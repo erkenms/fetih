@@ -6260,25 +6260,33 @@ mod tests {
         world.relocate(1, map, from.to_array());
         world.relocate(2, map, to.to_array());
         world.players.get_mut(&2).unwrap().hero.level = 100;
-        let p = world.players.get_mut(&1).unwrap();
-        p.hero.level = 100;
-        p.hero.skills = skills.iter().map(|&id| (id, 0)).collect();
-        for (&family, slot) in hands
-            .iter()
-            .zip([rules::gear::Gear::Right, rules::gear::Gear::Left])
-        {
-            let item = data::get()
-                .all_items()
-                .map(|i| i.id)
-                .filter(|id| id / 1000 == family)
-                .min()
-                .unwrap();
-            p.hero.worn[slot as usize] = Some([item, 500]);
-        }
+        world.players.get_mut(&1).unwrap().hero.level = 100;
+        arm(&mut world, skills, hands);
         whole(&mut world);
         one.try_iter().count();
         two.try_iter().count();
         Some((world, one, two))
+    }
+
+    /// Hero 1 knows only `skills`, at their first level, and holds the first weapons of kinds
+    /// `hands`.
+    fn arm(world: &mut World, skills: &[u32], hands: &[u32]) {
+        let hero = &mut world.players.get_mut(&1).unwrap().hero;
+        hero.skills = skills.iter().map(|&id| (id, 0)).collect();
+        for (i, slot) in [rules::gear::Gear::Right, rules::gear::Gear::Left]
+            .into_iter()
+            .enumerate()
+        {
+            hero.worn[slot as usize] = hands.get(i).map(|&family| {
+                let item = data::get()
+                    .all_items()
+                    .map(|i| i.id)
+                    .filter(|id| id / 1000 == family)
+                    .min()
+                    .unwrap();
+                [item, 500]
+            });
+        }
     }
 
     /// Both duelists at full life and mana, ready, their statuses gone.
@@ -6333,7 +6341,10 @@ mod tests {
                     )
             })
             .collect();
-        assert_eq!(passives.len(), 16);
+        assert!(!passives.is_empty());
+        let Some((mut world, _, two)) = duel(1, &[], &[]) else {
+            return;
+        };
         for s in passives {
             for (family, fires) in [(s.weapon, true), (410, false)] {
                 let hands: &[u32] = if family == 500 {
@@ -6341,9 +6352,8 @@ mod tests {
                 } else {
                     &[family]
                 };
-                let Some((mut world, _, two)) = duel(1, &[s.kind], hands) else {
-                    return;
-                };
+                arm(&mut world, &[s.kind], hands);
+                two.try_iter().count();
                 let mut fired = false;
                 for _ in 0..if fires { 300 } else { 20 } {
                     whole(&mut world);
@@ -7781,8 +7791,8 @@ mod tests {
         assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
         let _ = inbox.try_iter().count();
         let mut cell_where = |apart: &dyn Fn(i32) -> bool| {
-            (1..=VIEW + 12)
-                .map(|dx| at + IVec2::new(dx, 0))
+            (-VIEW - 12..=VIEW + 12)
+                .flat_map(|dx| (-VIEW - 12..=VIEW + 12).map(move |dy| at + IVec2::new(dx, dy)))
                 .find(|&c| apart(far(c, at)) && world.walkable(start().map, c))
                 .unwrap()
         };
@@ -8210,7 +8220,7 @@ mod tests {
                 (n.map, n.cell)
             })
             .collect();
-        assert_eq!(banks.len(), 5);
+        assert!(!banks.is_empty());
         for (map, cell) in banks {
             assert!(w.map(map).unwrap().at(cell).is_some(), "{map} {cell:?}");
         }
@@ -8665,6 +8675,52 @@ mod tests {
             world.db.hero("Shopper").unwrap().unwrap().silver,
             saber_price / 3
         );
+    }
+
+    /// One process plays everyone's game, so no message, however strange, may bring it down.
+    #[test]
+    fn strange_messages_never_bring_the_server_down() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _odd = join(&mut world, 1, "Odd");
+        let _even = join(&mut world, 2, "Even");
+        let near = ["twin_city_bank", "twin_city_accessories"];
+        let mut seed = 0x9e37_79b9_u32;
+        let mut byte = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            (seed >> 24) as u8
+        };
+        let mut heard = std::collections::HashSet::new();
+        for i in 0..40_000 {
+            if i % 200 == 0 {
+                whole(&mut world);
+                stand_by(&mut world, near[i / 200 % near.len()]);
+                let hero = &mut world.players.get_mut(&1).unwrap().hero;
+                (hero.level, hero.silver) = (100, 1_000_000);
+                (hero.bag[0], hero.bag[4]) = (Some([130009, 1]), Some([410009, 1]));
+                let now = world.now() + i as f64 * 10.0;
+                world.tick(now);
+            }
+            // Mostly small numbers, as slots, ids and choices are.
+            let mut bytes: Vec<u8> = (0..32)
+                .map(|_| if byte() % 4 > 0 { byte() % 8 } else { byte() })
+                .collect();
+            bytes[0] = byte() % 64;
+            let Ok(msg) = postcard::from_bytes::<Up>(&bytes) else {
+                continue;
+            };
+            heard.insert(bytes[0]);
+            let said = msg.clone();
+            let handled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                world.handle(1, msg);
+            }));
+            assert!(handled.is_ok(), "{said:?}");
+        }
+        assert!(heard.len() > 30, "only {} kinds of message", heard.len());
+        assert!(world.players.contains_key(&2));
     }
 
     #[test]

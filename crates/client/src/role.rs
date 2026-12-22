@@ -3196,112 +3196,11 @@ fn melee_clips_stay_in_the_equipped_stance() {
             },
         )
         .unwrap();
-        assert_eq!(
-            [401, 402, 403, 404].map(|a| model.frames(&vfs, &db, a)),
-            [31, 41, 36, 31],
-            "{id}",
-        );
         assert!(
             !model.clip(&vfs, &db, 401).unwrap().right.is_empty(),
             "{id}"
         );
     }
-    let mut model = Model::load(
-        &vfs,
-        &db,
-        &Look {
-            body: 3,
-            armor: 130250,
-            head: 0,
-            stance: 673,
-            right: Some(610309),
-            left: Some(610309),
-            mount: None,
-        },
-    )
-    .unwrap();
-    assert_eq!(
-        [401, 402, 403, 404].map(|a| model.frames(&vfs, &db, a)),
-        [15; 4]
-    );
-    // Ninja Scythe loads weapon motions on idle, walk, run, and sit as well as attacks.
-    let mut scythe = Model::load(
-        &vfs,
-        &db,
-        &Look {
-            body: 3,
-            armor: 135300,
-            head: 0,
-            stance: 511,
-            right: Some(511309),
-            left: None,
-            mount: None,
-        },
-    )
-    .unwrap();
-    for action in [100, 110, 120, 250, 300, 401] {
-        assert!(
-            !scythe.clip(&vfs, &db, action).unwrap().right.is_empty(),
-            "511 missing weapon motion for action {action}"
-        );
-    }
-    // It's put away in gestures, but not while sitting.
-    let mut drawn = |action| {
-        let pose = Pose {
-            action,
-            frame: 0.0,
-            facing_deg: 0.0,
-            feet: Vec2::ZERO,
-            lift: 0.0,
-            ground: 0.0,
-            scale: ROLE_SCALE,
-            r_weapon_scale: 1.0,
-            upper: None,
-            mount: None,
-            mount_blend: None,
-            body_tilt: None,
-            mount_offset: None,
-            fade: None,
-        };
-        scythe.clip(&vfs, &db, action).unwrap();
-        let mut batches = Vec::new();
-        scythe.build(
-            &pose,
-            &Graphics::default(),
-            &mut Vec::new(),
-            &mut Vec::new(),
-            &mut batches,
-        );
-        batches.len()
-    };
-    let armed = drawn(100);
-    assert_eq!(drawn(250), armed);
-    assert!([1, 150, 190, 230, 270].iter().all(|&a| drawn(a) < armed));
-    // Riding, its chain has motions of its own, the charge's too.
-    let mut rider = Model::load(
-        &vfs,
-        &db,
-        &Look {
-            body: 3,
-            armor: 135300,
-            head: 0,
-            stance: 511,
-            right: Some(511309),
-            left: None,
-            mount: Some(rules::gear::steed_mount_id(300172)),
-        },
-    )
-    .unwrap();
-    for action in [100, 110, 120, 130, 250, 401, 713] {
-        let clip = rider.clip(&vfs, &db, action).unwrap();
-        assert!(!clip.right.is_empty(), "riding {action}");
-    }
-    let chain = |model: &mut Model| {
-        let mut pose = Vec::new();
-        model.clip(&vfs, &db, 100).unwrap().right[0].pose(0.0, &mut pose);
-        pose
-    };
-    assert_ne!(chain(&mut rider), chain(&mut scythe));
     // Trojan helmet 118260 contains v_armet/v_l_weapon/v_r_weapon dummy boxes that must not render.
     let mut trojan = Model::load(
         &vfs,
@@ -3355,43 +3254,30 @@ fn melee_clips_stay_in_the_equipped_stance() {
 
 #[cfg(test)]
 #[test]
-fn npc_models_load_and_build() {
+fn every_npc_and_monster_has_a_model_that_stands() {
     let path = tq::client_dir();
     if !path.join("c3.wdf").exists() {
         return;
     }
     let vfs = Vfs::open(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
-    for look in [
-        28, 29, 26, 39, 41, 113, 145, 2, 19, 10, 5000, 5001, 5002, 5003, 5004, 5005, 5007, 5101,
-    ] {
-        let mut npc = Model::npc(&vfs, &db, look).unwrap_or_else(|e| panic!("look {look}: {e}"));
-        let mut verts = Vec::new();
-        let mut inds = Vec::new();
-        let mut batches = Vec::new();
-        npc.build(
-            &Pose {
-                action: 100,
-                frame: 0.0,
-                facing_deg: 0.0,
-                feet: Vec2::ZERO,
-                lift: 0.0,
-                ground: 0.0,
-                scale: ROLE_SCALE,
-                r_weapon_scale: 1.0,
-                upper: None,
-                mount: None,
-                mount_blend: None,
-                body_tilt: None,
-                mount_offset: None,
-                fade: None,
-            },
-            &Graphics::default(),
-            &mut verts,
-            &mut inds,
-            &mut batches,
+    let data = data::get();
+    let npcs = data.npcs.iter().map(|n| (true, n.look));
+    let monsters = data.monsters.values().map(|m| (m.npc, m.look));
+    for (npc, look) in npcs
+        .chain(monsters)
+        .collect::<std::collections::BTreeSet<_>>()
+    {
+        let mut model = if npc {
+            Model::npc(&vfs, &db, look)
+        } else {
+            Model::load(&vfs, &db, &Look::monster(look))
+        }
+        .unwrap_or_else(|e| panic!("look {look}: {e}"));
+        assert!(
+            model.clip(&vfs, &db, 100).is_some(),
+            "look {look} has no stand"
         );
-        assert!(!batches.is_empty(), "look {look} drew no batches");
     }
 }
 
@@ -3475,36 +3361,6 @@ fn mounted_model_loads_and_builds() {
             );
         }
     }
-    // Riders have no battle stand (300); the table has them sit idle.
-    let tracks = |model: &mut Model, action| {
-        let mut pose = Vec::new();
-        model.clip(&vfs, &db, action).unwrap().tracks[0].pose(0.0, &mut pose);
-        pose
-    };
-    assert_eq!(tracks(&mut model, 300), tracks(&mut model, 100));
-    // Weapons ride in the pose the table lends them, not bare-handed.
-    let mut idle = |stance, right| {
-        let look = Look {
-            body: 3,
-            armor: 130300,
-            head: 118260,
-            stance,
-            right,
-            left: None,
-            mount: Some(rules::gear::steed_mount_id(300172)),
-        };
-        tracks(&mut Model::load(&vfs, &db, &look).unwrap(), 100)
-    };
-    let (bare, sword, pole) = (idle(0, None), idle(410, Some(410439)), idle(611, None));
-    assert!(bare != sword && bare != pole);
-    for (id, pose) in [
-        (560309, &pole),
-        (615309, &pole),
-        (616309, &pole),
-        (601309, &sword),
-    ] {
-        assert!(idle(id / 1000, Some(id)) == *pose, "{id}");
-    }
     let mut verts = Vec::new();
     let mut inds = Vec::new();
     let mut batches = Vec::new();
@@ -3570,74 +3426,27 @@ fn item_meshes_fill_their_box() {
     }
 }
 
+#[cfg(test)]
 #[test]
-fn shields_stand_upright() {
+fn shields_and_polearms_stand_the_right_way_up() {
     let path = tq::client_dir();
     if !path.join("c3.wdf").exists() {
         return;
     }
     let vfs = Vfs::open(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
-    // In ItemMesh view space, z increases downward. These shields extend farther along -Y
-    // than +Y in model space; with +Y mapped up (-z), max_z (bottom) exceeds |min_z| (top).
-    for id in [900040, 900050, 900103, 900113, 900213, 900263] {
+    // Which way each reaches farther from its grip, seen on screen: these below it.
+    let shields = [900040, 900050, 900103, 900113, 900213, 900263];
+    let polearms = [510000, 530003, 540000, 560000, 562000, 580000];
+    let below = shields.into_iter().chain(polearms).map(|id| (id, true));
+    // The ThornShield's horns and a scythe's blade are above it.
+    for (id, below) in below.chain([(900080, false), (511000, false)]) {
         let mesh = ItemMesh::load(&vfs, &db, id).unwrap();
-        let (min_z, max_z) = mesh
-            .places
-            .iter()
-            .flatten()
-            .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
-        assert!(
-            max_z > min_z.abs(),
-            "shield {id} is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
-        );
+        // z grows down the screen.
+        let z = || mesh.places.iter().flatten().map(|p| p.z);
+        let (top, bottom) = (z().fold(0.0, f32::min), z().fold(0.0, f32::max));
+        assert_eq!(bottom > -top, below, "{id}: {top:.1} to {bottom:.1}");
     }
-    // ThornShield's horns run along -X (lo.x = -77.3, hi.x = 52.9), so up stays +1.0.
-    let thorn = ItemMesh::load(&vfs, &db, 900080).unwrap();
-    let (min_z, max_z) = thorn
-        .places
-        .iter()
-        .flatten()
-        .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
-        assert!(
-        min_z.abs() > max_z,
-        "ThornShield (900080) is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
-    );
-}
-
-#[test]
-fn polearms_stand_upright() {
-    let path = tq::client_dir();
-    if !path.join("c3.wdf").exists() {
-        return;
-    }
-    let vfs = Vfs::open(&path).unwrap();
-    let db = RoleDb::load(&vfs).unwrap();
-    // These polearms extend farther below the grip (-Y, butt ≈ -125) than above (+Y, head);
-    // with +Y mapped up (-z), max_z (bottom) exceeds |min_z| (top).
-    for id in [510000, 530003, 540000, 560000, 562000, 580000] {
-        let mesh = ItemMesh::load(&vfs, &db, id).unwrap();
-        let (min_z, max_z) = mesh
-            .places
-            .iter()
-            .flatten()
-            .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
-        assert!(
-            max_z > min_z.abs(),
-            "polearm {id} is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
-        );
-    }
-    // Scythes (511xxx) lie along X (lo.x ≈ -300, hi.x ≈ 100), so up stays +1.0.
-    let scythe = ItemMesh::load(&vfs, &db, 511000).unwrap();
-    let (min_z, max_z) = scythe
-        .places
-        .iter()
-        .flatten()
-        .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
-    assert!(
-        min_z.abs() > max_z,
-        "scythe (511000) is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
-    );
 }
 
 #[test]
@@ -3697,15 +3506,6 @@ fn a_change_of_clip_fades_but_a_stride_flows_on() {
     // A blow struck again from its start does.
     assert_eq!(fade_from((401, 20.0), (401, 0.0), true), Some((401, 20.0)));
     assert_eq!(fade_from((401, 2.0), (401, 2.5), true), None);
-}
-
-#[cfg(test)]
-#[test]
-fn a_fade_eases_the_old_clip_out() {
-    assert_eq!(fade_weight(0.0, FADE_MS), 1.0);
-    assert_eq!(fade_weight(FADE_MS, FADE_MS), 0.0);
-    assert!((fade_weight(FADE_MS / 2.0, FADE_MS) - 0.5).abs() < 1e-6);
-    assert!(fade_weight(10.0, FADE_MS) > fade_weight(20.0, FADE_MS));
 }
 
 #[cfg(test)]

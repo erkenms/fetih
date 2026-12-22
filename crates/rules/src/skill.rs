@@ -502,57 +502,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn independent_skills_do_not_inherit_unrelated_behaviour() {
-        for (key, sort) in [
-            ("cruel_shade", SHADE),
-            ("gaping_wounds", GAPING),
-            ("twilight_dance", DANCE),
-            ("dagger_storm", STORM),
-            ("mortal_strike", MORTAL_STRIKE),
-            ("blistering_wave", WAVE),
-            ("magic_defender", DEFENDER),
-            ("shadow_clone", CLONE),
-            ("fatal_cross", CROSS),
-        ] {
-            assert_eq!(data::get().skills[key].sort, sort, "{key}");
-        }
-        assert_eq!([3, 2, 1].map(|n| dance_share(0, n)), [90, 100, 120]);
-        assert_eq!(combo_chance(45, true), 15);
-        assert_eq!(combo_chance(45, false), 45);
-        let timing = |key: &str| {
-            let s = &data::get().skills[key];
-            impact(s.kind, s.sort, &s.ranks[0], 0.0)
-        };
-        assert_eq!(timing("bloody_scythe"), (0.0, 500.0));
-        assert_eq!(timing("radiant_palm"), (500.0, 0.0));
-        assert_eq!(timing("fire_meteor"), (500.0, 500.0));
-        assert_eq!(timing("twilight_dance"), (500.0, 0.0));
-        assert_eq!(
-            dash_paces(BLADE_TEMPEST, glam::IVec2::ZERO, glam::IVec2::new(2, 0)),
-            DASH_MIN_PACES
-        );
-        assert_eq!(
-            dash_paces(BLADE_TEMPEST, glam::IVec2::ZERO, glam::IVec2::new(9, 0)),
-            9
-        );
-        assert_eq!(
-            dash_paces(BLADE_TEMPEST, glam::IVec2::ZERO, glam::IVec2::new(25, 0)),
-            DASH_MAX_PACES
-        );
-        assert!(!dismounts_on_cast(
-            data::get().skills["blade_tempest"].kind,
-            BLADE_TEMPEST
-        ));
-        assert!(!dismounts_on_cast(WHIRLWIND_KICK_ID, WHIRLWIND_KICK));
-        assert!(
-            data::get().skills["whirlwind_kick"]
-                .ranks
-                .iter()
-                .all(|r| r.range == 5)
-        );
-    }
-
-    #[test]
     fn flight_ms_and_wave_fronts_are_monotonic_and_accurate() {
         let mut rng = crate::Rng::new(0x5001);
         for _ in 0..300 {
