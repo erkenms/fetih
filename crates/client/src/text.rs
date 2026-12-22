@@ -145,7 +145,8 @@ impl Font {
         lines
     }
 
-    /// Centre of the visible glyphs relative to draw's origin, including accents and descenders.
+    /// Centre of the visible glyphs relative to draw's origin; down, that of the capitals, so
+    /// that words side by side stand on one line.
     pub fn ink_center(&self, s: &str, size: f32, dpi: f32) -> Vec2 {
         let px = size * dpi;
         let baseline = self
@@ -153,7 +154,7 @@ impl Font {
             .horizontal_line_metrics(px)
             .map_or(px, |m| m.ascent)
             .round();
-        let (mut lo, mut hi) = (Vec2::MAX, Vec2::MIN);
+        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
         let mut x = 0.;
         let mut last = None;
         for c in s.chars() {
@@ -161,14 +162,13 @@ impl Font {
             x += self.kern(last.replace(g), g, px);
             let m = self.0.metrics_indexed(g, px);
             if m.width > 0 && m.height > 0 {
-                let right = x + m.xmin as f32 + m.width as f32;
-                let bottom = baseline - m.ymin as f32;
-                lo = lo.min(Vec2::new(x + m.xmin as f32, bottom - m.height as f32));
-                hi = hi.max(Vec2::new(right, bottom));
+                lo = lo.min(x + m.xmin as f32);
+                hi = hi.max(x + m.xmin as f32 + m.width as f32);
             }
             x += m.advance_width;
         }
-        (lo + hi) * (0.5 / dpi)
+        let capital = self.0.metrics_indexed(self.glyph('H'), px).height as f32;
+        Vec2::new((lo + hi) / 2.0, baseline - capital / 2.0) / dpi
     }
 
     /// Where the figures' ink starts and ends below `draw`'s top, at `size` px.

@@ -712,6 +712,12 @@ def small_parts(img):
         yield name, one
 
 
+def whisper_window(img):
+    k = img.width / 2400
+    yield "whisper_window", shrink(picture(*unkey(img)), (449 * SCALE, 395 * SCALE),
+                                   (154 * k, 40 * k, 2246 * k, 1880 * k))
+
+
 def npc_faces(img):
     k = img.width / 2400
     whole = picture(*unkey(img, False))
@@ -724,7 +730,7 @@ PAINTED = {f.__name__: f for f in [blue_window, character_window, menu_buttons, 
                                    arena_parts, arena_results, hero_frame, landscape_right,
                                    subclass_emblems, ranking_board, flowers, gifts_heart,
                                    status_cards, tree_nodes, kill_digits, flower_marks,
-                                   digits, small_parts, npc_faces]}
+                                   digits, small_parts, npc_faces, whisper_window]}
 PAINTED |= {name: sheet(name) for name in SHEETS}
 PAINTED |= {f"skills_{i + 1}": skills(i * 20) for i in range(5)}
 # The one a sheet of many is dated by.

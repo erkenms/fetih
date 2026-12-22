@@ -15,25 +15,32 @@ pub(super) const LIST_KEY: &str = "0-2002";
 pub(super) const BLACK_KEY: &str = "0-239";
 pub(super) const HISTORY_KEY: &str = "0-218";
 
-const WINDOW_SIZE: Vec2 = Vec2::new(449.0, 372.0);
-const TITLE_AT: Vec2 = Vec2::new(90.0, 14.0);
-const TITLE_SIZE: Vec2 = Vec2::new(269.0, 21.0);
-const PORTRAIT_PEER: Vec2 = Vec2::new(361.0, 73.0);
-const PORTRAIT_SELF: Vec2 = Vec2::new(361.0, 260.0);
+// `whisper_window` has these painted; the rest stands on their middles and edges.
+const WINDOW_SIZE: Vec2 = Vec2::new(449.0, 395.0);
+const PLATE: Vec2 = Vec2::new(224.5, 24.5);
+const LOG_BOX: (Vec2, Vec2) = (Vec2::new(16.0, 44.0), Vec2::new(324.5, 221.5));
+const PORTRAIT_PEER: Vec2 = Vec2::new(361.0, 50.0);
+const PORTRAIT_SELF: Vec2 = Vec2::new(361.0, 287.0);
 const PORTRAIT_SIZE: Vec2 = Vec2::splat(64.0);
-const NOBLE_BADGE_AT: Vec2 = Vec2::new(360.0, 27.0);
-const NOBLE_TITLE_AT: Vec2 = Vec2::new(394.0, 37.0);
+/// The middles of the rows between and under the fields, and of the portraits' column.
+const TOOLS_Y: f32 = 281.0;
+const FOOT_Y: f32 = 373.0;
+const SIDE_X: f32 = 393.0;
 const LOG_AT: Vec2 = Vec2::new(21.0, 48.0);
-const LOG_SIZE: Vec2 = Vec2::new(317.0, 204.0);
-const INPUT_AT: Vec2 = Vec2::new(21.0, 264.0);
-const INPUT_SIZE: Vec2 = Vec2::new(317.0, 60.0);
+const LOG_SIZE: Vec2 = Vec2::new(316.0, 214.0);
+const INPUT_AT: Vec2 = Vec2::new(21.0, 300.0);
+const INPUT_SIZE: Vec2 = Vec2::new(316.0, 53.0);
 
 /// `CDlgEmotion::RefreshEmotion`: 21 (`0x15`) emotes per page, 7 columns × 3 rows.
 const EMOTE_COLS: usize = 7;
 const EMOTE_ROWS: usize = 3;
 const EMOTE_PER_PAGE: usize = EMOTE_COLS * EMOTE_ROWS;
-const EMOTE_CELL: f32 = 34.0;
-const EMOTE_SIZE: Vec2 = Vec2::new(LOG_SIZE.x, 135.0);
+const EMOTE_CELL: Vec2 = Vec2::new(46.0, 32.0);
+/// Below the log's fifth row.
+const EMOTE_TOP: f32 = LOG_AT.y + 2.0 + 5.0 * CHAT_LINE;
+/// The painted fields' ground and edge, in linear light.
+const FIELD: [f32; 4] = [0.0122, 0.0325, 0.056, 1.0];
+const FIELD_EDGE: [f32; 4] = [0.4412, 0.3924, 0.3263, 1.0];
 
 /// `CChatInfoMgr::AddNewMsgText` sender header color (`0xFFC8FA96`).
 const HEADER_COLOR: [f32; 4] = [
@@ -58,7 +65,7 @@ const UNREAD_COOLDOWN_MS: f64 = 200.0;
 /// Refresh interval for open PM windows' online/offline status.
 const STATUS_REFRESH_MS: f64 = 5000.0;
 
-const STATUS_GEM: f32 = 16.0;
+const STATUS_GEM: f32 = 14.0;
 
 const CONCEAL_TEX: &str = "data/interface/Style01/chatsystem/CSConceal.dds";
 const CONCEAL_CLICK_TEX: &str = "data/interface/Style01/chatsystem/CSConcealClick.dds";
@@ -1384,37 +1391,19 @@ impl Ui {
             let prev = f.set_snap_origin(origin);
             let first = self.hot.len();
 
-            self.panel(gfx, f, origin, WINDOW_SIZE);
-            for (at, size) in [
-                (TITLE_AT, TITLE_SIZE),
-                (LOG_AT - 4.0, LOG_SIZE + 8.0),
-                (INPUT_AT - 4.0, INPUT_SIZE + 8.0),
-            ] {
-                Self::well(gfx, f, origin + at, size);
-            }
-            for at in [PORTRAIT_PEER, PORTRAIT_SELF] {
-                Self::art(gfx, f, "portrait", origin + at - 6.0, PORTRAIT_SIZE + 12.0);
-            }
+            Self::art(gfx, f, "whisper_window", origin, WINDOW_SIZE);
             self.hot
                 .push((WINDOW_KEY.into(), origin, WINDOW_SIZE, false));
-
-            // Title bar (`2232-2001`): target hero name centered inside gold frame.
-            let title_text = self.pm.sessions[i].name.clone();
-            let title_px = self.font.fit(&title_text, TITLE_SIZE.x - 10.0, PX);
-            let tw = self.font.width(&title_text, title_px);
-            let tx = origin.x + TITLE_AT.x + ((TITLE_SIZE.x - tw) * 0.5).floor();
-            let ty = origin.y + TITLE_AT.y + ((TITLE_SIZE.y - title_px) * 0.5).floor();
-            self.font.draw(
+            let name = self.pm.sessions[i].name.clone();
+            self.title_word(
                 gfx,
                 f,
-                &title_text,
-                Vec2::new(tx + 1.0, ty + 1.0),
-                title_px,
-                BLACK,
+                &name,
+                origin + PLATE,
+                (240.0, 14.0),
+                arena::GOLD,
                 dpi,
             );
-            self.font
-                .draw(gfx, f, &title_text, Vec2::new(tx, ty), title_px, WHITE, dpi);
 
             // Portraits: target (`2232-2003`) and self (`2232-2004`).
             let peer_face = profile::face(self.pm.sessions[i].body, self.pm.sessions[i].face);
@@ -1428,93 +1417,72 @@ impl Ui {
 
             if let Some(online) = self.pm.sessions[i].online {
                 let gem = if online { "gem_online" } else { "gem_offline" };
-                let at = origin + PORTRAIT_PEER - 6.0;
+                let at = origin + PORTRAIT_PEER - 4.0;
                 Self::art(gfx, f, gem, at, Vec2::splat(STATUS_GEM));
             }
 
-            // Nobility badge & title above target portrait (`2232-2015` / `2232-2011`).
+            // Nobility badge and title under the portrait (`2232-2015`, `2232-2011`).
             let tier = nobility::tier(
                 self.pm.sessions[i].donated,
                 self.pm.sessions[i].nobility_rank,
             );
             if tier > 0 {
                 let woman = rules::hero::Look::is_female(self.pm.sessions[i].body);
-                nobility::badge(gfx, f, origin + NOBLE_BADGE_AT, 32.0, tier, woman);
-                let rank_name = nobility::title(tier, woman);
-                let rpx = self.font.fit(rank_name, 52.0, 12.0);
-                let rat = origin + NOBLE_TITLE_AT;
-                self.font
-                    .draw(gfx, f, rank_name, rat + Vec2::ONE, rpx, BLACK, dpi);
-                self.font.draw(gfx, f, rank_name, rat, rpx, GOLD_COLOR, dpi);
+                let badge = origin + Vec2::new(SIDE_X - 16.0, 125.0);
+                nobility::badge(gfx, f, badge, 32.0, tier, woman);
+                let middle = origin + Vec2::new(SIDE_X, 167.0);
+                let title = nobility::title(tier, woman);
+                self.title_word(gfx, f, title, middle, (80.0, 13.0), arena::GOLD, dpi);
             }
 
             // Pressed under the names `#{i}` gives them below.
             let close = format!("2232-2334#{i}");
-            self.close_button(gfx, f, &close, origin + Vec2::new(414.0, 15.0));
-            for (key, word, at) in [
-                ("2232-2234", "pm_send", Vec2::new(278.0, 337.0)),
-                ("2232-2336", "noble_close", Vec2::new(361.0, 337.0)),
-                ("2232-2337", "pm_tip_details", Vec2::new(361.0, 200.0)),
+            self.close_button(gfx, f, &close, origin + Vec2::new(415.0, PLATE.y - 8.0));
+            let right = LOG_BOX.0.x + LOG_BOX.1.x + 1.0 - arena::SMALL.x / 2.0;
+            for (key, word, middle) in [
+                ("2232-2337", "pm_tip_details", Vec2::new(right, TOOLS_Y)),
+                ("2232-2234", "pm_send", Vec2::new(right, FOOT_Y)),
+                ("2232-2336", "noble_close", Vec2::new(SIDE_X, FOOT_Y)),
             ] {
                 let key = format!("{key}#{i}");
                 let word = (data::text(word), arena::GOLD);
-                let place = (origin + at, arena::SMALL);
+                let place = (origin + middle - arena::SMALL / 2.0, arena::SMALL);
                 self.art_button(gfx, f, &key, "button_small", place, word, dpi);
             }
-            for (key, section, pos, size) in [
-                (
-                    "2232-2331",
-                    "csemotion",
-                    Vec2::new(18.0, 337.0),
-                    Vec2::new(23.0, 23.0),
-                ),
-                (
-                    "2232-2332",
-                    "csdialog",
-                    Vec2::new(47.0, 337.0),
-                    Vec2::new(23.0, 23.0),
-                ),
-                (
-                    "2232-2333",
-                    "csblacklist",
-                    Vec2::new(76.0, 337.0),
-                    Vec2::new(23.0, 23.0),
-                ),
-            ] {
-                let held = self.down.as_deref() == Some(&format!("{key}#{i}"));
-                let active =
-                    held || (key == "2232-2331" && self.pm.sessions[i].emotion_page.is_some());
-                self.pic_button(gfx, f, key, section, origin + pos, size, active);
+            for (n, (key, art)) in [
+                ("2232-2331", "emotion"),
+                ("2232-2332", "history"),
+                ("2232-2333", "blacklist"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                let at = Vec2::new(LOG_BOX.0.x + n as f32 * 28.0, TOOLS_Y - 10.0);
+                let place = (origin + at, Vec2::splat(20.0));
+                self.art_icon(gfx, f, &format!("{key}#{i}"), art, place, dpi);
             }
 
-            // Level label & value (`2232-2012` / `2232-2013`).
+            // Level and spouse (`2232-2012`, `2232-2014`: two hearts if it's the hero).
+            let mut x = 116.0;
             if let Some(level) = self.pm.sessions[i].level {
-                let lv = data::text("tip_level").replace("%s", &level.to_string());
-                let x = PORTRAIT_PEER.x
-                    + ((PORTRAIT_SIZE.x - self.font.width(&lv, 12.0)) / 2.0).floor();
-                let lv_at = origin + Vec2::new(x, 150.0);
-                self.font
-                    .draw(gfx, f, &lv, lv_at + Vec2::ONE, 12.0, BLACK, dpi);
-                self.font.draw(gfx, f, &lv, lv_at, 12.0, WHITE, dpi);
+                let word = data::text("tip_level").replace("%s", &level.to_string());
+                let half = self.title.width(&word, 13.0) / 2.0;
+                let middle = origin + Vec2::new(x + half, TOOLS_Y);
+                self.title_word(gfx, f, &word, middle, (120.0, 13.0), kit::CREAM, dpi);
+                x += half * 2.0 + 10.0;
             }
-
-            // Spouse heart (`2232-2014`: double heart if married to hero, single heart otherwise).
-            let spouse = self.pm.sessions[i].spouse.clone();
-            let is_my_spouse = spouse
+            let mine = self.pm.sessions[i]
+                .spouse
                 .as_deref()
-                .is_some_and(|sp| sp.eq_ignore_ascii_case(&self.me));
-            let (heart_sec, heart_size) = if is_my_spouse {
-                ("cschathearts2", Vec2::new(28.0, 23.0))
+                .is_some_and(|s| s.eq_ignore_ascii_case(&self.me));
+            let (art, size) = if mine {
+                ("our_marriage", Vec2::new(25.0, 18.0))
             } else {
-                ("cschathearts1", Vec2::new(23.0, 23.0))
+                ("spouse", Vec2::new(18.0, 16.0))
             };
-            let x = PORTRAIT_PEER.x + ((PORTRAIT_SIZE.x - heart_size.x) / 2.0).floor();
-            let heart_at = origin + Vec2::new(x, 170.0);
-            if let Some(path) = self.picture(heart_sec, 0).map(str::to_owned) {
-                self.pic(gfx, f, &path, heart_at);
-            }
-            self.hot
-                .push(("2232-2014".into(), heart_at, heart_size, false));
+            let at = origin + Vec2::new(x, TOOLS_Y - size.y / 2.0);
+            Self::art(gfx, f, art, at, size);
+            self.hot.push(("2232-2014".into(), at, size, false));
 
             // Message log (`2232-2005`, scrollable, `#C8FA96` sender name + white body with emotes).
             let log_at = origin + LOG_AT;
@@ -1567,28 +1535,24 @@ impl Ui {
 
             // Inline emotion picker (`2232-2338`, `CSEmotionBG.bmp`, 7×3 per page).
             if let Some(page) = self.pm.sessions[i].emotion_page {
-                let pop_at = origin + LOG_AT + Vec2::Y * (LOG_SIZE.y - EMOTE_SIZE.y);
-                kit::fill(gfx, f, pop_at, EMOTE_SIZE, kit::WELL);
-                kit::outline(gfx, f, pop_at, EMOTE_SIZE, kit::BRASS);
-                self.hot
-                    .push(("2232-2338".into(), pop_at, EMOTE_SIZE, false));
+                let pop_at = origin + Vec2::new(LOG_BOX.0.x, EMOTE_TOP);
+                let size = Vec2::new(LOG_BOX.1.x, LOG_BOX.0.y + LOG_BOX.1.y - EMOTE_TOP);
+                kit::fill(gfx, f, pop_at, size, FIELD);
+                kit::outline(gfx, f, pop_at, size, FIELD_EDGE);
+                self.hot.push(("2232-2338".into(), pop_at, size, false));
                 let first_e = page * EMOTE_PER_PAGE;
                 let count = EMOTE_PER_PAGE.min(self.emotions.len().saturating_sub(first_e));
                 for e in 0..count {
                     let col = (e % EMOTE_COLS) as f32;
                     let row = (e / EMOTE_COLS) as f32;
-                    let cell = pop_at + Vec2::new(8.0 + col * EMOTE_CELL, 4.0 + row * 32.0);
-                    self.emotion(gfx, f, first_e + e, cell + Vec2::new(4.0, 2.0), now);
-                    self.hot.push((
-                        format!("pm-emote {}", first_e + e),
-                        cell,
-                        Vec2::new(EMOTE_CELL, 32.0),
-                        true,
-                    ));
+                    let cell = pop_at + Vec2::new(2.0, 6.0) + Vec2::new(col, row) * EMOTE_CELL;
+                    self.emotion(gfx, f, first_e + e, cell + Vec2::new(11.0, 4.0), now);
+                    self.hot
+                        .push((format!("pm-emote {}", first_e + e), cell, EMOTE_CELL, true));
                 }
                 let pages = self.emotions.len().div_ceil(EMOTE_PER_PAGE).max(1);
-                let prev_at = pop_at + Vec2::new(EMOTE_SIZE.x - 62.0, EMOTE_SIZE.y - 26.0);
-                let next_at = pop_at + Vec2::new(EMOTE_SIZE.x - 20.0, EMOTE_SIZE.y - 26.0);
+                let prev_at = pop_at + Vec2::new(size.x / 2.0 - 32.0, size.y - 26.0);
+                let next_at = pop_at + Vec2::new(size.x / 2.0 + 18.0, size.y - 26.0);
                 for (key, art, at) in [
                     ("2338-2002", "ranking_back", prev_at),
                     ("2338-2003", "ranking_next", next_at),
@@ -1597,16 +1561,8 @@ impl Ui {
                     self.art_icon(gfx, f, &format!("{key}#{i}"), art, place, dpi);
                 }
                 let pg = format!("{}/{pages}", page + 1);
-                let pg_w = self.font.width(&pg, 11.0);
-                self.font.draw(
-                    gfx,
-                    f,
-                    &pg,
-                    Vec2::new(prev_at.x + 15.0 + (27.0 - pg_w) * 0.5, prev_at.y + 5.0),
-                    11.0,
-                    kit::CREAM,
-                    dpi,
-                );
+                let middle = pop_at + Vec2::new(size.x / 2.0, size.y - 15.0);
+                self.title_word(gfx, f, &pg, middle, (40.0, 12.0), kit::CREAM, dpi);
             }
 
             // Suffix all hit boxes in this window with `#{i}`.
