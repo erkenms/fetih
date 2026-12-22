@@ -1,0 +1,239 @@
+//! Draws the window, after the Windows client's patcher (`AutoPatch.exe`): 640 × 466, a
+//! painting, and under it a strip with a line of text and a bar (`AutoPatch/GUI.ini`).
+
+use anyhow::{Context, Result};
+use image::{RgbaImage, imageops};
+
+pub const SIZE: (u32, u32) = (640, 466);
+/// The bar's well, and the line of text over it.
+const BAR: [f32; 4] = [24.0, 437.0, 592.0, 17.0];
+const LINE: f32 = 429.0;
+/// The buttons, from the right (`button_large`, 92 × 30), and their words' size.
+const BUTTON: [f32; 4] = [532.0, 373.0, 92.0, 30.0];
+const BUTTON_PX: f32 = 15.0;
+const PX: f32 = 12.0;
+/// The game's name, where the patcher's paintings have it.
+const NAME: (f32, f32, f32) = (620.0, 38.0, 36.0);
+
+type Color = [u8; 3];
+/// As the login panel's words, and under the pointer.
+const GOLD: Color = [0xdb, 0xa9, 0x4c];
+const INK: Color = [255, 245, 219];
+/// A button's words (`kit::CREAM`).
+const CREAM: Color = [236, 226, 196];
+const WHITE: Color = [255; 3];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Action {
+    Play,
+    Retry,
+    Repair,
+    Language,
+}
+
+/// What the window shows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct View {
+    pub line: String,
+    /// How full the bar is, 0 to 1.
+    pub bar: f32,
+    /// From the right.
+    pub buttons: Vec<Action>,
+    pub links: Vec<Action>,
+}
+
+pub struct Art {
+    window: RgbaImage,
+    bar: RgbaImage,
+    button: RgbaImage,
+    text: fontdue::Font,
+    title: fontdue::Font,
+    /// The first two at the size last drawn.
+    scaled: Option<(f32, RgbaImage, RgbaImage)>,
+}
+
+fn word(action: Action) -> &'static str {
+    match action {
+        Action::Play => data::text("launcher_play"),
+        Action::Retry => data::text("launcher_retry"),
+        Action::Repair => data::text("launcher_repair"),
+        Action::Language => data::lang().name(),
+    }
+}
+
+pub fn icon() -> Option<RgbaImage> {
+    let icon = include_bytes!(concat!(env!("OUT_DIR"), "/icon.png"));
+    Some(image::load_from_memory(icon).ok()?.into_rgba8())
+}
+
+impl Art {
+    pub fn load() -> Result<Self> {
+        let picture = |bytes: &[u8]| -> Result<RgbaImage> {
+            Ok(image::load_from_memory(bytes)
+                .context("built without its art (pack launcher)")?
+                .into_rgba8())
+        };
+        let font = |bytes: &[u8]| {
+            fontdue::Font::from_bytes(bytes, Default::default())
+                .map_err(|e| anyhow::anyhow!("built without its fonts: {e}"))
+        };
+        Ok(Self {
+            window: picture(include_bytes!(concat!(env!("OUT_DIR"), "/window.jpg")))?,
+            bar: picture(include_bytes!(concat!(env!("OUT_DIR"), "/bar.png")))?,
+            button: picture(include_bytes!(concat!(env!("OUT_DIR"), "/button.png")))?,
+            text: font(include_bytes!(concat!(env!("OUT_DIR"), "/Arimo.ttf")))?,
+            title: font(include_bytes!(concat!(
+                env!("OUT_DIR"),
+                "/Caladea-Bold.ttf"
+            )))?,
+            scaled: None,
+        })
+    }
+
+    /// Where each control is, in the window's own pixels.
+    fn places(&self, view: &View) -> Vec<(Action, [f32; 4])> {
+        let [x, y, w, h] = BUTTON;
+        let buttons = view.buttons.iter().enumerate();
+        let mut places: Vec<_> = buttons
+            .map(|(i, &action)| (action, [x - i as f32 * (w + 8.0), y, w, h]))
+            .collect();
+        let mut right = BAR[0] + BAR[2] - 3.0;
+        for &action in &view.links {
+            let width = width(&self.text, word(action), PX);
+            places.push((action, [right - width, LINE - 11.0, width, 16.0]));
+            right -= width + 16.0;
+        }
+        places
+    }
+
+    pub fn hit(&self, view: &View, (x, y): (f32, f32)) -> Option<Action> {
+        let places = self.places(view).into_iter();
+        places
+            .rev()
+            .find(|(_, [left, top, w, h])| {
+                (*left..left + w).contains(&x) && (*top..top + h).contains(&y)
+            })
+            .map(|(action, _)| action)
+    }
+
+    /// The window at `scale`; `over` is under the pointer, and `held` pressed.
+    pub fn draw(&mut self, view: &View, scale: f32, over: Option<Action>, held: bool) -> RgbaImage {
+        if self.scaled.as_ref().is_none_or(|(at, ..)| *at != scale) {
+            let to = |v: f32| (v * scale).round() as u32;
+            let (w, h) = (to(SIZE.0 as f32), to(SIZE.1 as f32));
+            let window = resized(&self.window, w, h);
+            let bar = resized(&self.bar, to(BAR[2]), to(BAR[3]));
+            self.scaled = Some((scale, window, bar));
+        }
+        let (_, window, bar) = self.scaled.as_ref().unwrap();
+        let mut out = window.clone();
+        let at = |v: f32| (v * scale).round() as i64;
+
+        let full = (bar.width() as f32 * view.bar.clamp(0.0, 1.0)).round() as u32;
+        let shown = imageops::crop_imm(bar, 0, 0, full, bar.height()).to_image();
+        imageops::overlay(&mut out, &shown, at(BAR[0]), at(BAR[1]));
+
+        let mut pen = Pen { out, scale };
+        let (right, baseline, px) = NAME;
+        let left = right - width(&self.title, data::APP_NAME, px);
+        pen.write(&self.title, data::APP_NAME, left, baseline, px, GOLD);
+        let places = self.places(view);
+        let links = places.iter().filter(|(a, _)| view.links.contains(a));
+        let room = links.map(|(_, r)| r[0]).fold(BAR[0] + BAR[2], f32::min) - BAR[0] - 12.0;
+        let fit = PX * (room / width(&self.text, &view.line, PX)).min(1.0);
+        pen.write(&self.text, &view.line, BAR[0] + 3.0, LINE, fit, WHITE);
+        for (action, [x, y, w, h]) in places {
+            let on = over == Some(action);
+            if view.links.contains(&action) {
+                let color = if on { INK } else { GOLD };
+                pen.write(&self.text, word(action), x, LINE, PX, color);
+                continue;
+            }
+            // Darker while held, as the client's.
+            let tint = |v: u8| if on && held { v / 2 + v / 8 } else { v };
+            let mut face = resized(&self.button, at(w) as u32, at(h) as u32);
+            for p in face.pixels_mut() {
+                let [r, g, b, a] = p.0;
+                p.0 = [tint(r), tint(g), tint(b), a];
+            }
+            imageops::overlay(&mut pen.out, &face, at(x), at(y));
+            let word = word(action);
+            let px = BUTTON_PX * ((w - 18.0) / width(&self.title, word, BUTTON_PX)).min(1.0);
+            let left = x + (w - width(&self.title, word, px)) / 2.0;
+            let color = if on && !held { INK } else { CREAM.map(tint) };
+            pen.write(&self.title, word, left, y + h / 2.0 + px * 0.33, px, color);
+        }
+        pen.out
+    }
+}
+
+fn resized(img: &RgbaImage, w: u32, h: u32) -> RgbaImage {
+    if img.dimensions() == (w, h) {
+        return img.clone();
+    }
+    imageops::resize(img, w.max(1), h.max(1), imageops::FilterType::Lanczos3)
+}
+
+fn width(font: &fontdue::Font, text: &str, px: f32) -> f32 {
+    let advance = |c| font.metrics(c, px).advance_width;
+    text.chars().map(advance).sum()
+}
+
+struct Pen {
+    out: RgbaImage,
+    scale: f32,
+}
+
+impl Pen {
+    /// Writes with a dark edge, as over the painting and the strip's pattern plain letters
+    /// are lost.
+    fn write(
+        &mut self,
+        font: &fontdue::Font,
+        text: &str,
+        x: f32,
+        baseline: f32,
+        px: f32,
+        color: Color,
+    ) {
+        let edge = (self.scale.round() as i32).max(1);
+        let around = (-1..=1).flat_map(|x| (-1..=1).map(move |y| (x * edge, y * edge)));
+        for shift in around.filter(|&s| s != (0, 0)) {
+            self.letters(font, text, (x, baseline), px, shift, [10, 14, 22], 0.45);
+        }
+        self.letters(font, text, (x, baseline), px, (0, 0), color, 1.0);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn letters(
+        &mut self,
+        font: &fontdue::Font,
+        text: &str,
+        (x, baseline): (f32, f32),
+        px: f32,
+        shift: (i32, i32),
+        color: Color,
+        strength: f32,
+    ) {
+        let mut x = x * self.scale;
+        let baseline = (baseline * self.scale).round() as i32 + shift.1;
+        for c in text.chars() {
+            let (m, coverage) = font.rasterize(c, px * self.scale);
+            let left = x.round() as i32 + m.xmin + shift.0;
+            let top = baseline - m.ymin - m.height as i32;
+            for (i, &a) in coverage.iter().enumerate() {
+                let (dx, dy) = ((i % m.width) as i32, (i / m.width) as i32);
+                let (Ok(px), Ok(py)) = (u32::try_from(left + dx), u32::try_from(top + dy)) else {
+                    continue;
+                };
+                if let Some(under) = self.out.get_pixel_mut_checked(px, py) {
+                    let a = f32::from(a) / 255.0 * strength;
+                    for (u, c) in under.0.iter_mut().zip(color) {
+                        *u = (f32::from(*u) * (1.0 - a) + f32::from(c) * a).round() as u8;
+                    }
+                }
+            }
+            x += m.advance_width;
+        }
+    }
+}

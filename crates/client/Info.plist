@@ -10,6 +10,8 @@
     <string>icon</string>
     <key>CFBundleExecutable</key>
     <string>client</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.fetihoyun.client</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
 </dict>
