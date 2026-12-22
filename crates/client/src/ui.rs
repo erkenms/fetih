@@ -1323,19 +1323,15 @@ enum Channel {
     Talk,
     Whisper,
     Team,
-    Guild,
-    Clan,
     Broadcast,
     World,
 }
 
 /// `CMenuTalk` (window `174`) buttons.
-const CHANNELS: [(Channel, &str); 7] = [
+const CHANNELS: [(Channel, &str); 5] = [
     (Channel::Talk, "174-1182"),
     (Channel::Whisper, "174-1183"),
     (Channel::Team, "174-1184"),
-    (Channel::Guild, "174-1546"),
-    (Channel::Clan, "174-1550"),
     (Channel::Broadcast, "174-1549"),
     (Channel::World, "174-2444"),
 ];
@@ -1347,8 +1343,6 @@ impl Channel {
             Channel::Ghost => data::text("channel_ghost"),
             Channel::Whisper => data::text("channel_whisper"),
             Channel::Team => data::text("channel_team"),
-            Channel::Guild => data::text("channel_guild"),
-            Channel::Clan => data::text("channel_clan"),
             Channel::Broadcast => data::text("channel_broadcast"),
             Channel::World => data::text("channel_world"),
         }
@@ -1361,8 +1355,6 @@ impl Channel {
             Channel::Ghost => data::text("tag_ghost"),
             Channel::Whisper => data::text("tag_whisper"),
             Channel::Team => data::text("tag_team"),
-            Channel::Guild => data::text("tag_guild"),
-            Channel::Clan => data::text("tag_clan"),
             Channel::Broadcast => data::text("tag_broadcast"),
             Channel::World => data::text("tag_world"),
         }
@@ -5642,7 +5634,7 @@ impl Ui {
         }
     }
 
-    /// The character page: `Dialog7`'s lines, 26 px apart, and its box, with the tree's points.
+    /// The character page: `Dialog7`'s lines and its box, with the tree's points.
     fn role(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
         let Some(at) = self.at("0-132") else { return };
         let right = at.x + self.size("0-132").x - 12.0;
@@ -5662,8 +5654,6 @@ impl Ui {
                 data::text("role_spouse"),
                 hero.spouse.as_deref().unwrap_or("—"),
             ),
-            (data::text("role_guild"), "—"),
-            (data::text("role_position"), "—"),
             (
                 data::text("role_title"),
                 self.nobility.title(hero.body <= 2),
@@ -5674,7 +5664,7 @@ impl Ui {
                 gfx,
                 f,
                 &self.font,
-                at + Vec2::new(12.0, 12.0 + i as f32 * 23.0),
+                at + Vec2::new(12.0, 14.0 + i as f32 * 30.0),
                 right,
                 label,
                 value,

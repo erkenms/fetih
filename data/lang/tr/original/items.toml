@@ -4,18 +4,6 @@
 name = "GMKaftanı"
 about = "Sabit"
 
-[150000]
-name = "DaimaAşk"
-about = "Sevgililer Günü Yüzüğ? Sabit."
-
-[150310]
-name = "DaimaAşk"
-about = "[Sevgililer Günü] Sabit, Erkekler için"
-
-[150320]
-name = "DaimaAşk"
-about = "[Sevgililer Günü] Sabit, Kadınlar için"
-
 [200000]
 name = "MorKaplan"
 about = "Mor renkli Kaplan Zırh? At Yarışı Mağazasında satılıyor."
@@ -167,18 +155,6 @@ name = "AteşÇubuğu"
 name = "TatlıKabak"
 about = "Sabit"
 
-[422020]
-name = "KırmızıGül"
-about = "[Sevgililer Günü] Romantizm ve sonsuz aşkı simgeler."
-
-[422030]
-name = "BeyazGül"
-about = "[Sevgililer Günü] Saflık ve masumiyeti simgeler."
-
-[422040]
-name = "PembeGül"
-about = "[Sevgililer Günü] Güzellik ve asaleti simgeler."
-
 [511301]
 name = "NinjaTırpanı"
 
@@ -324,41 +300,6 @@ about = "Süper. Gelen Saldırıyı 100 puan düşürmek için sadece Yıldız K
 name = "OÖBileti"
 about = "Her ayın ilk günü ya da her cumartesi OÖ Turnuvasına katıl"
 
-[710002]
-name = "KümesYumurtası"
-about = "[ŞükranGünü] Kümes Kraliçesinin sihirli yumurtası mümkün olduğunca çabuk İkiz Şehre döndürülmelidir!"
-
-[710003]
-name = "Davulsopası"
-about = "[ŞükranGünü] Muhteşem bir fiyata İkiz Şehir kasabına (424,298) satılabilen lezzetli bir sülün yemeği!"
-
-[710004]
-name = "Fesleğen"
-about = "[Şükrüngünü] Hindiyi pişirmek için beş gizli ottan biri gereklidir."
-
-[710005]
-name = "Tuz"
-about = "[Şükrüngünü] Hindiyi pişirmek için beş gizli ottan biri gereklidir."
-
-[710006]
-name = "Adaçayı"
-about = "[Şükrüngünü] Hindiyi pişirmek için beş gizli ottan biri gereklidir."
-
-[710007]
-name = "Biberiye"
-about = "[Şükrüngünü] Hindiyi pişirmek için beş gizli ottan biri gereklidir."
-
-[710008]
-name = "KırmızıBiber"
-about = "[Şükrüngünü] Hindiyi pişirmek için beş gizli ottan biri gereklidir."
-
-[710009]
-about = "[ŞükranGünü] Bu tüy bir sülünden yolundu."
-
-[710010]
-name = "RostoHindi"
-about = "[ŞükranGünü] Kaçırılmaması gereken özel bir şükrangünü yemeği!"
-
 [710011]
 name = "SavaşçıTılsımı"
 about = "[Antik Şeytan Görevi] AntikŞeytanı çıkarmak için 5 farklı sınıfın tılsımlarını topla"
@@ -411,14 +352,6 @@ about = "Demircinin sılahıdır. Rüzgar Esnafı onu yükseltip yeni bir sılah
 name = "S10YektaYaprakKılıç"
 about = "Demircinin sılahıdır. Büyü Esnafı onun kalitesini yükseltip yeni bir sılah haline getirdi."
 
-[710025]
-name = "KüçükKabak"
-about = "Koca Kabaklar veya diğer ödüllerle değişmek için kullanılır."
-
-[710026]
-name = "KocaKabak"
-about = "CadılarBayramı kutlama etkinliklerine katılmak için kullanılır."
-
 [710027]
 name = "Şeker"
 about = "Labirent’teki maceralarına devam etmek için 3 Şeker topla ve Cemil’e ver."
@@ -457,10 +390,6 @@ about = "[Hayalet Festivali] Fişekçilik ustalığını simgeleyen güzel bir �
 [710038]
 name = "FişekMadalyaS1"
 about = "[Hayalet Festivali] Fişekçilik ustalığını simgeleyen güzel bir ödül madalyas?"
-
-[710040]
-name = "ParlakYeşim"
-about = "Bunu al ve Yılbaşı Kartı yapma materyelleri için İkiz Şehirdeki (424,363) Noel Baba’dan değiştir."
 
 [710041]
 name = "CevapKağıdı"
@@ -510,57 +439,9 @@ about = "868 Numarası kağıtta yazılıyd? Belki de bu bir sorunun cevabıdır
 name = "CevapKağıdı"
 about = "233 Numarası kağıtta yazılıyd? Belki de bu bir sorunun cevabıdır."
 
-[710060]
-name = "KırmızıPaskYum"
-about = "Bu Şanslı Kutu Görevinde kullanılır."
-
-[710061]
-name = "YeşilPaskYum"
-about = "Bu Şanslı Kutu Görevinde kullanılır."
-
-[710062]
-name = "MaviPaskYum"
-about = "Bu Şanslı Kutu Görevinde kullanılır."
-
-[710063]
-name = "SarıPaskYum"
-about = "Bu Şanslı Kutu Görevinde kullanılır."
-
 [710064]
 name = "BeyazYumurta"
 about = "Bu Terasadan gelmiştir ve diğer Şeritli Yumurtalarla değişim için kullanılır."
-
-[710065]
-name = "KırmızıŞeritliYum"
-about = "Bu Paskalya Yumurta Değişim Görevinde kullanılır."
-
-[710066]
-name = "MorŞeritliYum"
-about = "Bu Paskalya Yumurta Değişim Görevinde kullanılır."
-
-[710067]
-name = "SarıŞeritliYum"
-about = "Bu Paskalya Yumurta Değişim Görevinde kullanılır."
-
-[710068]
-name = "YeşilŞeritliYum"
-about = "Bu Paskalya Yumurta Değişim Görevinde kullanılır."
-
-[710069]
-name = "PembeŞeritliYum"
-about = "Bu Paskalya Yumurta Değişim Görevinde kullanılır."
-
-[710070]
-name = "MaviŞeritliYum"
-about = "Bu Paskalya Yumurta Değişim Görevinde kullanılır."
-
-[710071]
-name = "KahveŞeritliYum"
-about = "Bu Paskalya Yumurta Değişim Görevinde kullanılır."
-
-[710072]
-name = "RenkliTaş"
-about = "5 Renkli Taş ile bir Paskalya Gümüş Paketi Anka Kalesindeki Terasa’dan değiştirilebilir."
 
 [710074]
 name = "HayatVanilyası"
@@ -573,18 +454,6 @@ about = "Bu Ölümsüz Bay’ı kurtarmak için kullanılır."
 [710077]
 name = "TemizHap"
 about = "Bu Ölümsüz Bay’ı kurtarmak için kullanılır."
-
-[710100]
-name = "PaskalyaYumurtası"
-about = "[Paskalya 2007] Bunu Market’teki (436 331) Karolin’e teslim et."
-
-[710101]
-name = "BoyalıYumurta"
-about = "[Paskalya 2007] Rüzgar Ovası ve Orman’daki Canavar bedenlerindeki kötü ruhları toplamak için kullanılır."
-
-[710102]
-name = "RönesansYumurta"
-about = "[Paskalya 2007] İçinde 20 kötü ruh var.Bunu İkiz Şehir (45,383)’deki TanrıçaCeya’ya teslim et."
 
 [710119]
 name = "BülbülBurun"
@@ -617,70 +486,6 @@ about = "Sadece seviye 100 olduğun zaman 10 Trcb Topu değerindeki Tcrb ile de�
 [710185]
 name = "KutsalSu"
 about = "Çıra sadece Kutsal Su ile dikilebilir."
-
-[710186]
-name = "OlimpikÇıra"
-about = "Alev Sehpasını sadece Olimpik Çıra ile tutuşturabilirsin."
-
-[710187]
-name = "FutbolBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 1inci raund)"
-
-[710188]
-name = "PoloBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 1inci raund)"
-
-[710189]
-name = "GüreşBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 1inci raund)"
-
-[710190]
-name = "OkçulukBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 1inci raund)"
-
-[710191]
-name = "AtyarışıBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 1inci raund)"
-
-[710192]
-name = "FutbolBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 2inci raund)"
-
-[710193]
-name = "PoloBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 2inci raund)"
-
-[710194]
-name = "GüreşBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 2inci raund)"
-
-[710195]
-name = "OkçulukBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 2inci raund)"
-
-[710196]
-name = "AtyarışıBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 2inci raund)"
-
-[710197]
-name = "FutbolBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 3üncü raund)"
-
-[710198]
-name = "PoloBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 3üncü raund)"
-
-[710199]
-name = "GüreşBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 3üncü raund)"
-
-[710200]
-name = "OkçulukBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 3üncü raund)"
-
-[710201]
-name = "AtyarışıBileti"
-about = "Bir Piyango bileti sana umulmadık bir sürpriz getirebilir.( 3üncü raund)"
 
 [710202]
 name = "SetBToplar"
@@ -721,10 +526,6 @@ about = "Başdöndürücü ışık sahibinin galibiyetini açığa çıkartır. 
 [710211]
 name = "BronzMadalya"
 about = "Bu gerçek kahramanlar için bir semboldür. Bunu bazı hediyelerle değiştirebilirsin."
-
-[710212]
-name = "PiyangoBileti"
-about = "Bir piyango şansıyla değişmek için bileti kullan. Kullanıldıktan sonra kaybolur."
 
 [710213]
 name = "GiysiBileti"
@@ -810,64 +611,8 @@ about = "Evdeki bir dekorasyon. Bunu Çiftçi Lin’e ver."
 name = "GüneşYeşimi"
 about = "Evdeki bir dekorasyon. Bunu Çiftçi Lin’e ver."
 
-[710587]
-name = "KabakTohumu"
-about = "5 Kabak Tohumu topla ve bir Büyük Kabak için Kral Jack’den takas et."
-
 [710591]
 name = "DahiŞişe"
-
-[710592]
-name = "KabakŞişesi"
-about = "Ruh toplamak için Kral Jack’den büyülü bir egzotik şişe."
-
-[710613]
-name = "YılbaşıKartı"
-about = "Yeterli ruh topland? Onu 1/6 Tcrb Topu değerinde tecrübe için Balkabağı’na ver."
-
-[710614]
-name = "ŞeftaliÇiçeği"
-about = "Onu Ara. 24-28 arasında Yılbaşı Ağaçlarına as ve ertesi gün Noel Baba’dan bir Yılbaşı Hediyesi alacaksın."
-
-[710615]
-name = "YılbaşıÇorab?l)"
-about = "Bunu ve Yılbaşı Çorabını (r) İkiz Şehir’deki Noel Baba’dan (424,363) Yılbaşı Kartı yapma materyalleri için deği?"
-
-[710616]
-name = "YılbaşıÇorab?r)"
-about = "Bunu ve Yılbaşı Çorabını (r) İkiz Şehir’deki Noel Baba’dan (424,363) Yılbaşı Kartı yapma materyalleri için deği?"
-
-[710617]
-name = "ÇiçekYüzük"
-about = "5 Yüzük Satıcısından aldığın 5 Yüzüğün tümünü 1 Kart yapma materyali için İkiz Şehir’deki Noel Baba (424,363) ile değiş"
-
-[710618]
-name = "ÇimYüzük"
-about = "5 Yüzük Satıcısından aldığın 5 Yüzüğün tümünü 1 Kart yapma materyali için İkiz Şehir’deki Noel Baba (424,363) ile değiş"
-
-[710619]
-name = "ÖkseotuYüzük"
-about = "5 Yüzük Satıcısından aldığın 5 Yüzüğün tümünü 1 Kart yapma materyali için İkiz Şehir’deki Noel Baba (424,363) ile değiş"
-
-[710620]
-name = "MelekYüzük"
-about = "5 Yüzük Satıcısından aldığın 5 Yüzüğün tümünü 1 Kart yapma materyali için İkiz Şehir’deki Noel Baba (424,363) ile değiş"
-
-[710621]
-name = "YemyeşilYüzük"
-about = "5 Yüzük Satıcısından aldığın 5 Yüzüğün tümünü 1 Kart yapma materyali için İkiz Şehir’deki Noel Baba (424,363) ile değiş"
-
-[710622]
-name = "PembeAltınYumurta(g)"
-about = "Bunu al ve Yılbaşı Kartı yapma materyelleri için İkiz Şehirdeki (424,363) Noel Baba’dan değiştir."
-
-[710623]
-name = "KarAltınYumurta(g)"
-about = "Bunu al ve Yılbaşı Kartı yapma materyelleri için İkiz Şehirdeki (424,363) Noel Baba’dan değiştir."
-
-[710624]
-name = "MelekAltınYumurta(g)"
-about = "Bunu al ve Yılbaşı Kartı yapma materyelleri için İkiz Şehirdeki (424,363) Noel Baba’dan değiştir."
 
 [710634]
 name = "NinjaMektubu"
@@ -876,17 +621,6 @@ name = "NinjaMektubu"
 name = "NinjaSihri"
 about = "[Antik Şeytan Görevi] AntikŞeytan’ı çıkarmak için 5 farklı sınıfın Tılsımlarını topla"
 
-[710641]
-about = "8 şişe süt al ve Yılbaşı Kartı yapma materyalleri için İkiz Şehir’deki Noel Baba ile değiş (424,363)."
-
-[710642]
-name = "ÇiçekBoyama"
-about = "Bunu ve Yılbaşı Çorabını (r) İkiz Şehir’deki Noel Baba’dan (424,363) Yılbaşı Kartı yapma materyalleri için deği?"
-
-[710646]
-name = "Kopuz"
-about = "Bunu ve Yılbaşı Çorabını (r) İkiz Şehir’deki Noel Baba’dan (424,363) Yılbaşı Kartı yapma materyalleri için deği?"
-
 [710647]
 name = "DoğanınSesi"
 about = "Bunu Anka Kalesi’ndeki Müzisyen (212,266) ile Kopuz için deği?"
@@ -894,54 +628,6 @@ about = "Bunu Anka Kalesi’ndeki Müzisyen (212,266) ile Kopuz için deği?"
 [710648]
 name = "Sertİçkiler"
 about = "Bunu İkiz Şehir’deki Davulcu (455,291) ile Davul Notası için deği?"
-
-[710649]
-name = "DavulNotası"
-about = "Bunu al ve Yılbaşı Kartı yapma materyelleri için İkiz Şehirdeki (424,363) Noel Baba’dan değiştir."
-
-[710650]
-name = "KokmuşCan’ınDenizKabuğu"
-about = "7 farklı Can’dan alınan 7 farklı DenizKabuğunu birarada 1 Yılbaşı Kartı yapma materyali için İkiz Şehir’deki Noel Baba (424,363) ile deği?"
-
-[710651]
-name = "UzunCan’ınDenizKabuğu"
-about = "7 farklı Can’dan alınan 7 farklı DenizKabuğunu birarada 1 Yılbaşı Kartı yapma materyali için İkiz Şehir’deki Noel Baba (424,363) ile deği?"
-
-[710652]
-name = "KısaCan’ınDenizKabuğu"
-about = "7 farklı Can’dan alınan 7 farklı DenizKabuğunu birarada 1 Yılbaşı Kartı yapma materyali için İkiz Şehir’deki Noel Baba (424,363) ile deği?"
-
-[710653]
-name = "KüçükCan’ınDenizKabuğu"
-about = "7 farklı Can’dan alınan 7 farklı DenizKabuğunu birarada 1 Yılbaşı Kartı yapma materyali için İkiz Şehir’deki Noel Baba (424,363) ile deği?"
-
-[710654]
-name = "DönekCan’ınDenizKabuğu"
-about = "7 farklı Can’dan alınan 7 farklı DenizKabuğunu birarada 1 Yılbaşı Kartı yapma materyali için İkiz Şehir’deki Noel Baba (424,363) ile deği?"
-
-[710655]
-name = "DışardakiCan’ınDenizKabuğu"
-about = "7 farklı Can’dan alınan 7 farklı DenizKabuğunu birarada 1 Yılbaşı Kartı yapma materyali için İkiz Şehir’deki Noel Baba (424,363) ile deği?"
-
-[710656]
-name = "İçeridekiCan’ınDenizKabuğu"
-about = "7 farklı Can’dan alınan 7 farklı DenizKabuğunu birarada 1 Yılbaşı Kartı yapma materyali için İkiz Şehir’deki Noel Baba (424,363) ile deği?"
-
-[710657]
-name = "MaviMelodiYüzük"
-about = "Bunu al ve Yılbaşı Kartı yapma materyelleri için İkiz Şehirdeki (424,363) Noel Baba’dan değiştir."
-
-[710667]
-name = "BaharatlıSosis"
-about = "Görev itemi. Bunu al ve İkizlerden bir Yeni Yıl Paketi alacaksın."
-
-[710668]
-name = "PirinçKeki"
-about = "Görev itemi. Bunu al ve İkizlerden bir Yeni Yıl Paketi alacaksın."
-
-[710669]
-name = "MeyveSepeti(k)"
-about = "Görev itemi. Bunu al ve İkizlerden bir Yeni Yıl Paketi alacaksın."
 
 [710671]
 name = "YılKabağı"
@@ -1616,10 +1302,6 @@ about = "Kek yapmak için kullanılır."
 name = "Yumurta"
 about = "Kek yapmak için kullanılır."
 
-[710972]
-name = "Tahta"
-about = "Boya ve Ahşap ile yapılır. Bunu Karnaval’da kullan."
-
 [710979]
 name = "OymaTahta"
 about = "Maskeyi yapmak için Boyaları kullan."
@@ -1907,38 +1589,6 @@ about = "Odunları yakmak için kullanılır."
 name = "Odun"
 about = "Şeker Kabını ısıtmak için kullanılır."
 
-[711117]
-name = "GösterişliYılbaşıAğacı"
-about = "Bunu Yılbaşı Ağacı Elçisi’ne (458,364) vererek ödüllerini al!"
-
-[711121]
-name = "Su"
-about = "Onu Yeşil Yılbaşı yap. Kampın için 10 Besin puanı verir."
-
-[711122]
-name = "KemikliEt"
-about = "Onu Yeşil Yılbaşı yap. Kampın için 10 Besin puanı verir."
-
-[711123]
-name = "Gübre"
-about = "Onu Yeşil Yılbaşı yap. Kampın için 10 Besin puanı verir."
-
-[711124]
-name = "MinikKarÇantası"
-about = "Bay Kardanadam Yılbaşı. Kampına 10 Kar puanı ekler."
-
-[711125]
-name = "KüçükKarÇantası"
-about = "Bay Kardanadam Yılbaşı. Kampına 10 Kar puanı ekler."
-
-[711126]
-name = "BüyükKarÇantası"
-about = "Bay Kardanadam Yılbaşı. Kampına 10 Kar puanı ekler."
-
-[711127]
-name = "YılbaşıÇorabı"
-about = "Boş Çorap. Yılbaşı Ağacını çoraplarla donat ve ertesi gün hediyelerle dolu bir çorap al."
-
 [711128]
 name = "Kartopu"
 about = "Kardanadam yapmak için bir materyal. Lütfen bunu Kardanadam Yapıcı’ya teslim et."
@@ -1967,10 +1617,6 @@ about = "Güzel vazo."
 name = "KarBotu"
 about = "Bir çift komforlu ve sıcak bot."
 
-[711137]
-name = "KızarmışHindi"
-about = "Kızarmış Hindi. Yılbaşı Akşamı için geleneksel bir yemek."
-
 [711138]
 name = "MüsveddeDefteri"
 about = "Elyazısı pratiği için bir notdefteri."
@@ -1978,22 +1624,6 @@ about = "Elyazısı pratiği için bir notdefteri."
 [711139]
 name = "İnciKolye"
 about = "Güzel bir inci kolye. Kızların favori mücevheri."
-
-[711140]
-name = "YılbaşıMumu"
-about = "Yağmacı Patron’a karşı savaşında sana yardım edecek sihirli bir kandil."
-
-[711142]
-name = "KarÇiy"
-about = "Yılbaşı Ağacını dikmek için bir materyal. Lütfen Lonca Bahçıvanı’na teslim et."
-
-[711143]
-name = "DonmuşKemik"
-about = "Yılbaşı Ağacını dikmek için bir materyal. Lütfen Lonca Bahçıvanı’na teslim et."
-
-[711144]
-name = "KurtDişi"
-about = "Yılbaşı Ağacını dikmek için bir materyal. Lütfen Lonca Bahçıvanı’na teslim et."
 
 [711145]
 name = "YıldızParçası"
@@ -2220,10 +1850,6 @@ about = "Bunu Neja'nın vücuduna koyarsan Neja tekrar hayata dönecek!"
 [711503]
 about = "Tanrı sevenler için özel bir Token. Bunu İkiz Şehirdeki (451,350) TanrıSevenŞen’e göster."
 
-[711504]
-name = "KüçükPiyangoBileti"
-about = "Piyango Merkezindeki Şans Kutularından çekilişe katılmak için 3 Küçük Piyango Bileti ödeyebilirsin!"
-
 [711519]
 name = "GörevTokeni"
 about = "Her saatte bir token alabilir ve token karşılığında Marvern’den hediye isteyebilirsin. Sadece 29 Ekim geçerli!"
@@ -2310,10 +1936,6 @@ about = "Zefel'den Haydut Lord' mektup, İkiz Şehrin savunma planını kapsıyo
 name = "HaydutPostu"
 about = "Anka Kalesi veya Adadaki Haydutlardan çalınmış. General Serdar'a ver ve seni Haydut kılığına soksun."
 
-[711629]
-name = "Hatıra"
-about = "Güzel bir yıldönümü hatıras? İkiz Şehirde bulunan General Serdar'a ulaştır."
-
 [711637]
 name = "Karanfil"
 about = "Sonsuz anne sevgisininin sembolüdür. Annelere verilecek hediyelerin en iyisidir."
@@ -2359,26 +1981,6 @@ about = "Taoist Çu‘ya vererek 2 saatliğine kutsanma zamanı verecek."
 
 [720004]
 name = "DövmeKaydı"
-
-[720020]
-name = "StatüSarmalı"
-about = "Lonca Heykelini yerleştirmek için bunu kullan"
-
-[720021]
-name = "LoncaNakil1"
-about = "Birinci Lonca Nakilini ayarla."
-
-[720022]
-name = "LoncaNakil2"
-about = "İkinci Lonca Nakilini ayarla."
-
-[720023]
-name = "LoncaNakil3"
-about = "Üçüncü Lonca Nakilini ayarla."
-
-[720024]
-name = "LoncaNakil4"
-about = "Dördüncü Lonca Nakilini ayarla."
 
 [720027]
 name = "MeteorSarmalı"
@@ -2483,14 +2085,6 @@ about = "MP’ni doldurmak için bunu kullan."
 name = "YenidünyaŞarabı"
 about = "EG Daireni doldurmak için bunu kullan."
 
-[720093]
-name = "Çikolata"
-about = "[Paskalya 2007] Paskalya 2007 için özel. CP’ni doldurmak için bunu kullan."
-
-[720094]
-name = "PaskalyaHavaifişekleri"
-about = "[Paskalya 2007] Paskalya 2007 için özel."
-
 [720098]
 name = "1saatlikDuaTaşı"
 about = "Bir saatlik Cennet Kutsalı elde etmek için sağ tıkla."
@@ -2507,33 +2101,9 @@ about = "Bir saatlik saldırı bonusu elde etmek için sağ tıkla."
 name = "Savunmaİks(1s)"
 about = "Bir saatlik savunma bonusu elde etmek için sağ tıkla."
 
-[720121]
-name = "PaskalyaAltınPaketi"
-about = "En iyi Şanslı Kutu Görevi ödülünü almak için a?"
-
-[720122]
-name = "PaskalyaGümüşPaketi"
-about = "Güzel Şanslı Kutu Görevi ödülünü almak için a?"
-
-[720123]
-name = "PaskalyaBronzPaketi"
-about = "İyi Güzel Şanslı Kutu Görevi ödülünü almak için a?"
-
-[720124]
-name = "PaskalyaAlevPaketi"
-about = "Bu Paskalya Yumurta Değişim Görevi hediyesidir."
-
-[720125]
-name = "ŞanslıKutuPaketi"
-about = "Bu, Paskalya Yumurtasını Ara Görevi hediyesidir."
-
 [720126]
 name = "AkıllıPaket"
 about = "Bu, Ölümsüz Efsane Görevi hediyesidir."
-
-[720127]
-name = "PaskalyaKılıkYumurtası"
-about = "Bu, Ateş Faresi olmak için kullanılır."
 
 [720128]
 name = "PişmanlıkTılsımı"
@@ -2579,54 +2149,6 @@ about = "Büyücü İblis’i salmak için sağ tıkla. Ödülleri almak için o
 name = "RafineriRozeti"
 about = "Rafineri paketlerle değişmek için kullanılır."
 
-[720150]
-name = "YılbaşıÇorabı"
-about = "[2007 Christmas] Sağ tıklayıp onu giy ve bir Yılbaşı Cin’ine dönüş."
-
-[720151]
-name = "İlahiSayfa1"
-about = "[2007 Yılbaşı] Çalınan İlahinin ilk müzik yaprağı. İçeriğini kontrol etmek için sağ tıkla."
-
-[720152]
-name = "İlahiSayfa2"
-about = "[2007 Yılbaşı] Çalınan İlahinin ikinci müzik yaprağı. İçeriğini kontrol etmek için sağ tıkla."
-
-[720153]
-name = "İlahiSayfa3"
-about = "[2007 Yılbaşı] Çalınan İlahinin üçüncü müzik yaprağı. İçeriğini kontrol etmek için sağ tıkla."
-
-[720154]
-name = "İlahiSayfa4"
-about = "[2007 Yılbaşı] Çalınan İlahinin dördüncü müzik yaprağı. İçeriğini kontrol etmek için sağ tıkla."
-
-[720155]
-name = "İlahiSayfa5"
-about = "[2007 Yılbaşı] Çalınan İlahinin beşinci müzik yaprağı. İçeriğini kontrol etmek için sağ tıkla."
-
-[720156]
-name = "MüzikKitabı"
-about = "[2007 Yılbaşı] Bütün ilahiyi öğrenmedin. Lütfen onu İkiz Şehirdeki (428,261) KondüktörDarwin’e teslim et."
-
-[720157]
-name = "YılbaşıŞekeri"
-about = "[2007 Yılbaşı] Bu Şekeradam’ın ödül? Sağ tıklayarak senin için ne varmış öğren."
-
-[720158]
-name = "YılbaşıŞekerÇantası"
-about = "[2007 Yılbaşı] Bu Şekeradamın ödül? Sağ tıklayarak 3 YılbaşıŞekeri elde et."
-
-[720159]
-name = "ÇalınmışHediye"
-about = "[2007 Yılbaşı] Lütfen bunu İkiz Şehir (449,369)’deki Noel Baba’ya teslim et."
-
-[720160]
-name = "YılbaşıHediyesi"
-about = "[2007 Yılbaşı] Noel Baba’nın sana ödülüdür. Sağ tıklayarak hediyelerini al."
-
-[720161]
-name = "ŞekerÇantası"
-about = "[2007 Yılbaşı] Kayıp şeker. Eğer Şekeradam’a 5 tane götürürsen, seni ödüllendirecek."
-
 [720162]
 name = "ParlakPaket"
 about = "Ödülleri almak için sağ tıkla. Onu elde etmek için Dana ve Soyguncuları öldür."
@@ -2654,10 +2176,6 @@ about = "Dönüşmek için onu tut. Kullanmak için sağ tıkla."
 [720168]
 name = "TuhafTaş"
 about = "Ev Labirenti 2’de iken ,Taşı kullanmak için sağ tıkla."
-
-[720169]
-name = "CadılarBayramıDavetiyesi"
-about = "Okumak için sağ tıkla."
 
 [720170]
 name = "KılıkHapıA"
@@ -3034,10 +2552,6 @@ about = "Kutsama göndermek için sağ tıkla ve bütün oyuncular bunu görecek
 name = "DönüşümTokeni"
 about = "Rastgele bir canavara dönüşmek için sağ tıkla."
 
-[720265]
-name = "RenkliHavaifişek"
-about = "Havaifişekleri ateşlemek ve yılbaşını kutlamak için sağ tıkla!"
-
 [720267]
 name = "NilüferTurta"
 about = "Süper Turta. CP:+4815"
@@ -3114,10 +2628,6 @@ about = "Ambalajı boyamak için sağ tıkla."
 name = "Kürek"
 about = "Güherçileyi çıkarmak için sağ tıkla."
 
-[720295]
-name = "YılbaşıKesesi"
-about = "Yılbaşı akçelerini saklamak için kullanılır. Toplamda ne kadar olduğunu kontrol etmek için sağ tıkla."
-
 [720296]
 name = "YılbaşıAğacıTohumu"
 about = "Evine dikmek için sağ tıkla. Onu Çiy ile sula."
@@ -3181,10 +2691,6 @@ about = "Yeme Yarışması için. 10 yemek puanı içmek için sağ tıkla. Baze
 name = "Puding"
 about = "Yeme Yarışması için. 5 yemek puanı yemek için sağ tıkla. Bazen üzerinde garip bir şekilde hareket edebilir.."
 
-[720356]
-name = "ŞenPaket"
-about = "10 Yılbaşı Akçesi için sağ tıkla."
-
 [720357]
 name = "3günlükKutsal"
 about = "3 Günlük Cennet Kutsalı için sağ tıkla."
@@ -3197,14 +2703,6 @@ about = "Bir partner dansı öğrenmek için sağ tıkla, Saadet."
 name = "KızarmışHindi"
 about = "CP&MP’ni tazele. Onlardan 20 tanesi seni bir Hindiye dönüştürür"
 
-[720361]
-name = "KabağınÇantası"
-about = "Onu aç ve bir sürprizle karşılaş"
-
-[720362]
-name = "ŞişkoKabak"
-about = "Şuayip tarafından isteniyor"
-
 [720363]
 name = "Ispanak"
 about = "CP&MP’ni tazeleyebilir"
@@ -3213,45 +2711,13 @@ about = "CP&MP’ni tazeleyebilir"
 name = "FasulyeSapı"
 about = "CP&MP’ni tazeleyebilir"
 
-[720365]
-name = "Şampuan"
-about = "Kabak Şampuanı"
-
-[720366]
-name = "AşkMektubu"
-about = "Bir kabağın aşk mektubu"
-
-[720367]
-name = "Güller"
-about = "Şükrüngünü hediyesi"
-
-[720368]
-name = "ŞımarıkKabak"
-about = "O seni bir canavara dönüştürür"
-
-[720369]
-name = "ŞükranGünüÇantası"
-about = "Onu aç ve bir sürprizle karşılaş"
-
 [720370]
 name = "800pKızarmışHindi"
 about = "O seni bir Hindiye dönüştürür"
 
-[720371]
-name = "KötüKabak"
-about = "O seni bir canavara dönüştürür"
-
-[720372]
-name = "YılbaşıÇantası"
-about = "Hediyeleri tutmak için kullanılır"
-
 [720374]
 name = "HediyeÇantası"
 about = "Hediye içerir"
-
-[720378]
-name = "YılbaşıŞekeri"
-about = "MP tazele"
 
 [720379]
 name = "Yumurta"
@@ -3403,10 +2869,6 @@ about = "1 Soket +3 Elit Kemik Bilezik, 1 Süper Anka Cevheri, 2 Tcrb Topu, 1 Du
 [720574]
 name = "ElitKüpePaketi"
 about = "1 Soket +3 Elit Okyanusun Kalbi, 1 Süper Dragon Cevheri, 2 Tcrb Topu, 1 Dua Taşı(O) ve 1 Meteor Sarmalı almak için sağ tıkla"
-
-[720575]
-name = "YılbaşıKutusu"
-about = "1 Yılbaşı Şapkas? 1 Havaifişek çubuğu ve 10 Piyango Bileti almak için sağ tıkla."
 
 [720576]
 name = "+3TaşPaketi"
@@ -4040,10 +3502,6 @@ about = "Süper Cennet Yelpazesi ve Dua Taşı (K) (Kısıtl? almak için sağ t
 name = "TcrbTopuPaketi"
 about = "10 Tcrb Topu ve bir Tcrb İksiri almak için sağ tıkla."
 
-[720758]
-name = "PiyangoBiletiPaketi"
-about = "10 Piyango Bileti ve bir Tcrb İksiri almak için sağ tıkla."
-
 [720759]
 name = "DuaTaşıPaketi"
 about = "Dua Taşı (B) ve Dua Taşı (K) (Kısıtl? almak için sağ tıkla."
@@ -4107,10 +3565,6 @@ about = "YedekDepo(B) için sağ tıkla."
 [720774]
 name = "ÖğrenimKitab?Arena)"
 about = "Arenadan bir ödül. Takas edilemez. Sağ tıkla ve 50 Öğrenim Puanı al. Böyle bir kitabı günde bir kez kullanabilirsin."
-
-[720775]
-name = "ÖğrenimKitab?Yarış)"
-about = "At Yarışından bir ödül. Takas edilemez. Sağ tıkla ve 50 Öğrenim Puanı al. Böyle bir kitabı günde bir kez kullanabilirsin."
 
 [720779]
 name = "HaftaSonuPaketi"
@@ -4200,42 +3654,6 @@ about = "15 Rafineri Çuvalı toplayıp bir Rafineri Paketi ile takas et."
 name = "MeçRuhu"
 about = "Svy99+ oyuncular PalaUstası'nı çıkartmak için bunu günde bir kez kullanabilir. PalaUstası'nı yenerek Ejder/Savaşçı Ruhu elde edebilirsin!"
 
-[720873]
-name = "PiyangoBiletiPaketi(5)"
-about = "Sağ tıklayıp aç ve 5 Piyango Bileti edin."
-
-[720874]
-name = "AtYarışıPuanıPaketi(10K)"
-about = "Sağ tıkla ve 10K At Yarışı Puanı edin."
-
-[720875]
-name = "AtYarışıPuanıPaketi(8K)"
-about = "Sağ tıkla ve 8K At Yarışı Puanı edin."
-
-[720876]
-name = "AtYarışıPuanıPaketi(7K)"
-about = "Sağ tıkla ve 7K At Yarışı Puanı edin."
-
-[720877]
-name = "AtYarışıPuanıPaketi(6K)"
-about = "Sağ tıkla ve 6K At Yarışı Puanı edin."
-
-[720878]
-name = "AtYarışıPuanıPaketi(5K)"
-about = "Sağ tıkla ve 5K At Yarışı Puanı edin."
-
-[720880]
-name = "AtYarışıPuanıPaketi(3K)"
-about = "Sağ tıkla ve 3K At Yarışı Puanı edin."
-
-[720881]
-name = "AtYarışıPuanıPaketi(2K)"
-about = "Sağ tıkla ve 2K At Yarışı Puanı edin."
-
-[720882]
-name = "PiyangoBiletiPaketi(Büyük)"
-about = "Sağ tıklayıp aç ve 5 Piyango Bileti Paketi (5) edin."
-
 [720883]
 name = "TevazüKitabıPaketi(10)"
 about = "Sağ tıklayıp aç ve 10 Tevazü Kitabı edin."
@@ -4252,17 +3670,9 @@ about = "Sağ tıklayıp aç ve 5 Süper Kaplumbağa Cevheri edin."
 name = "YetenekUstalığıPaketi(5)"
 about = "Sağ tıklayıp aç ve 5 Yetenek Ustalığı Paketi (1) edin."
 
-[720887]
-name = "10KAtYarışıPuanıPaketi(5)"
-about = "Sağ tıklayıp aç ve 5 At Yarışı Puanı Paketi (10K) edin."
-
 [720888]
 name = "Sınıf5ParaÇantas?5)"
 about = "Sağ tıklayıp aç ve 5 Sınıf5 Para Çantası edin."
-
-[720889]
-name = "PiyangoBiletiPaketi(3)"
-about = "Sağ tıklayıp aç ve 3 Piyango Bileti Paketi (5) edin."
 
 [720890]
 name = "TevazüKitabıPaketi(5)"
@@ -4288,30 +3698,6 @@ about = "Sağ tıklayıp aç ve 5 Sabır Kitabı edin."
 name = "SabırKitabıPaketi(4)"
 about = "Sağ tıklayıp aç ve 4 Sabır Kitabı edin."
 
-[720896]
-name = "8KAtYarışıPuanıPaketi(5)"
-about = "Sağ tıklayıp aç ve 5 At Yarışı Puanı Paketi (8K) edin."
-
-[720897]
-name = "7KAtYarışıPuanıPaketi(5)"
-about = "Sağ tıklayıp aç ve 5 At Yarışı Puanı Paketi (7K) edin."
-
-[720898]
-name = "6KAtYarışıPuanıPaketi(5)"
-about = "Sağ tıklayıp aç ve 5 At Yarışı Puanı Paketi (6K) edin."
-
-[720899]
-name = "5KAtYarışıPuanıPaketi(5)"
-about = "Sağ tıklayıp aç ve 5 At Yarışı Puanı Paketi (5K) edin."
-
-[720900]
-name = "3KAtYarışıPuanıPaketi(5)"
-about = "Sağ tıklayıp aç ve 5 At Yarışı Puanı Paketi (3K) edin."
-
-[720901]
-name = "2KAtYarışıPuanıPaketi(5)"
-about = "Sağ tıklayıp aç ve 5 At Yarışı Puanı Paketi (2K) edin."
-
 [720902]
 name = "YetenekUstalığıPaketi(1)"
 about = "Sağ tıklayıp aç ve 1 Yetenek Ustalığı Kitabı edin."
@@ -4327,10 +3713,6 @@ about = "Sağ tıkla ve rasgele bir Silah Aksesuar Paketi (1) edin."
 [720911]
 name = "RafineriPaketi"
 about = "Açıldığında, Evre 2 rafineri item çıkma ihtimali 50%, Evre3 rafineri itemin 40%, Evre 4 rafineri itemin 10% olmaktadır."
-
-[720912]
-name = "RomantizmKutusu"
-about = "Çin Sevgililer Günü'nün özel hediyelerini edinmek için sağ tıklayıp kutunu a?"
 
 [720913]
 name = "SilahRuhuPaketi"
@@ -4519,10 +3901,6 @@ about = "Sağ tıklayarak 4,000 FP edin."
 [721049]
 name = "PembeFPÇantası"
 about = "Sağ tıklayarak 5,000 FP edin."
-
-[721050]
-name = "LoncaPaketi"
-about = "Bu paketi bir ay içerisinde 7 defa açabilir ve her defada farklı hediyeler edinebilirsin."
 
 [721056]
 name = "GriFPÇantası"
@@ -5019,18 +4397,6 @@ about = "[Birinci intibah görevi] İlk intibah’ı tamamlamak için bunu alara
 [721260]
 name = "KofPaket"
 about = "Hediye elde etmek için a?"
-
-[721261]
-name = "Bomba"
-about = "Lonca Kapısını patlatır ve kullananı öldürür."
-
-[721262]
-name = "Güherçile"
-about = "[Lonca Kapısını Patlat Görevi] Bomba materyali."
-
-[721263]
-name = "Sülfür"
-about = "[Lonca Kapısını Patlat Görevi] Bomba materyali."
 
 [721273]
 name = "UzunTokmakYeteneği"
@@ -5585,37 +4951,6 @@ about = "[Hazine Labirenti Görevi] Ödülü almak için aç"
 name = "BulutKutusu"
 about = "[Hazine Labirenti Görevi] Ödülü almak için aç"
 
-[721600]
-name = "GülKartı"
-about = "[SevgililerGün?008] Bu güzel gül kartı sevgi niyetlerini taşır."
-
-[721601]
-name = "ZambakKartı"
-about = "[SevgililerGün?008] Bu güzel zambak kartı sevgi niyetlerini taşır."
-
-[721602]
-name = "KaranfilKartı"
-about = "[SevgililerGün?008] Bu güzel karanfil kartı sevgi niyetlerini taşır."
-
-[721603]
-name = "AşkTorbası"
-about = "[SevgililerGün?008] Çöpçatan’ın güzel hazinesi eşsiz güzelliğin buketini sarabilir."
-
-[721604]
-about = "[SevgililerGün?008] Günışığı Ağacı’ndan parlak bir çiçek.Buket için Aşk Havuzu’nda diğer 3 çiçekle kombine et!"
-
-[721605]
-name = "ÖfkeÇiçeği"
-about = "[SevgililerGün?008] Gazap Ağacı’ndan koparılmış vahşi bir çiçek. Buket için Aşk Havuzu’nda diğer 3 çiçekle kombine et!"
-
-[721606]
-name = "Gözyaşıçiçeği"
-about = "[SevgililerGün?008] Gözyaşı Ağacı’ndan ağlayan bir çiçek. Buket için Aşk Havuzu’nda diğer 3 çiçekle kombine et!"
-
-[721607]
-name = "Barışçiçeği"
-about = "[SevgililerGün?008] Neşe Ağacı’ndan renkli bir çiçek. Buket için Aşk Havuzu’nda diğer 3 çiçekle kombine et!"
-
 [721608]
 name = "AşkBuketi"
 about = "Eşsiz güzelliğin buketi, zarif bir rüya gibi."
@@ -5628,25 +4963,9 @@ about = "Kırmızı gül aşkın sembolüdür. Onu Prenses Kiao’ya uygun olan 
 name = "BeyazGül"
 about = "Beyaz gül arkadaşlığın sembolüdür. Onu prensese layık olmayan bir prense ver."
 
-[721611]
-name = "PrensPortresi"
-about = "[SevgililerGün?008] Prens Hu’nun Suluboya Portresi her kızın hayalidir..."
-
-[721612]
-name = "GüçPalası"
-about = "[SevgililerGün?008] Prens Lu’nun palası kuşaktan kuşağa geçen bir mirastır. Sadece en güçlü olan onu takabilir."
-
-[721613]
-name = "AltınSandık"
-about = "[SevgililerGün?008] Değerli mücevherlerle kapl? Prens Wu’nun parlak altın sandığı ne alınabilir ne de satılabilir."
-
 [721614]
 name = "ÇiçekYüzük"
 about = "Bu yüzük DüşlerDiyarı’nın sevgi ve güzelliğinden yapılmıştır."
-
-[721615]
-name = "AşkTohumu"
-about = "[SevgililerGün?008] Bu tohum Çiçek Yüzük’ün sahibi Düşler Kraliçesiyle konuşmak için gereklidir."
 
 [721616]
 name = "Davetiye"
@@ -5655,26 +4974,6 @@ about = "[SevgililerGün?008] Malikane’ye bir davetiye. Kullanmak için sağ t
 [721617]
 name = "PembeGül"
 about = "Sade ve hoş kokulu bir çiçek. Yeni tanışanlar için ilk buluşmalarda uygun bir hediye."
-
-[721618]
-name = "AğaçlıkFlüt"
-about = "[SevgililerGün?008] Sadece Tılsımlı Meşe’den yapılmış bu flüt Antik bir ağacın ruhunu uyandırabilir."
-
-[721619]
-name = "PrensÖdülü"
-about = "[SevgililerGün?008] Prensin en kıymetli hediyesi. Açmak için sağ tıkla."
-
-[721620]
-name = "PrensKutsalı"
-about = "[SevgililerGün?008] Prensin ödül? Oyuncunun OÖ değerini düşürmek için sağ tıkla."
-
-[721621]
-name = "KoyukırmızıBuket"
-about = "[SevgililerGün?008] Bu güzel cevher gerçek aşkın sembolüdür."
-
-[721622]
-name = "KremBuket"
-about = "[SevgililerGün?008] Bu güzel cevher aşkın değil ama uzun süreli arkadaşlığın sembolüdür."
 
 [721623]
 name = "Saldırıİks(15d)"
@@ -5938,10 +5237,6 @@ about = "Kullanıldığında kullananın 30 OÖ Puanını düşürür."
 name = "GörevŞansıA"
 about = "Sağ tıkla ve İblis Yokedici Görevini yapmaya ekstra şans kazan. Günde bir kez kullanılabilir."
 
-[721775]
-name = "OlimpikPaket"
-about = "Bu sana, Saldırı Defans veya İsabet bonusu gibi rasgele tipte bir bonus verecek."
-
 [721776]
 about = "Saksağan Ustasına ver. Her 100 şişe 2 Saksağan’ı çıkartabilir."
 
@@ -6085,62 +5380,6 @@ about = "Bunu Meçhul Savaşçıya ver."
 name = "HayaletKılıçUzundiş"
 about = "Bunlardan 5 tane al ve Meçhul Savaşçıya ver."
 
-[721850]
-name = "AşkKutusu"
-about = "[Güz-Ortası] Barış Keki, Koca Keki ve Hanım Keki koyabileceğin bir kutu. Takas edilemez."
-
-[721851]
-name = "ÇiçekKutusu"
-about = "[Güz-Ortası] Fındıklı Kek ve Tatlı Fasulyeli Kek koyabileceğin bir kutu. Takas edilemez."
-
-[721852]
-name = "AyKutusu"
-about = "[Güz-Ortası] Kutsal Kek ve Şekerli Kek koyabileceğin bir kutu. Takas edilemez."
-
-[721853]
-name = "ToplanmaKutusu"
-about = "[Güz-Ortası] Susamlı Kek ve Jambonlu Kek koyabileceğin bir kutu. Takas edilemez."
-
-[721854]
-name = "Seçmeler"
-about = "[Güz-Ortası] Takas edilemez. Okumak için sağ tıkla."
-
-[721855]
-name = "BaladŞiiri"
-about = "[Güz-Ortası] Takas edilemez. Okumak için sağ tıkla."
-
-[721856]
-name = "Şiir"
-about = "[Güz-Ortası] Takas edilemez. Okumak için sağ tıkla."
-
-[721857]
-name = "KreşŞiiri"
-about = "[Güz-Ortası] Takas edilemez. Okumak için sağ tıkla."
-
-[721858]
-name = "AşkPaketi"
-about = "[Güz-Ortası] Seçmeler ile değişmek için bunu İkiz Şehir’deki Konfiçyus’a (395,294) götür. Takas edilemez."
-
-[721859]
-name = "ÇiçekPaketi"
-about = "[Güz-Ortası] Balad Şiiri ile değişmek için Anka Kalesi’ndeki (162,261) Dul’a götür. Takas edilemez."
-
-[721860]
-name = "AyPaketi"
-about = "[Güz-Ortası] Bir Şiir ile değişmek için Rüzgar Ovası’ndaki Şair’e (557,642) götür. Takas edilemez."
-
-[721861]
-name = "ToplanmaPaketi"
-about = "[Güz-Ortası] Kreş Şiiri ile değilmek için Akçaağaç Ormanı’ndaki Hizmetçikız’a (782,462) götür. Takas edilemez."
-
-[721862]
-name = "GüzHavaifişeği"
-about = "[Güz-Ortası] Güz-Yarısı Günü için takas edilemeyen havaifişek. Right click to use in Twin City (440,379)."
-
-[721863]
-name = "HavaifişekPaketi"
-about = "[Güz-Ortası] Paket halinde 5 Güz Havaifişeği. Kullanmak için sağ tıkla. Takas edilemez."
-
 [721870]
 name = "BudistKutsalKitabı"
 about = "Luiz bunu arıyor."
@@ -6277,22 +5516,6 @@ about = "Run Yeşimi ve Ay Yeşimini birleştiren özel bir ta? Kullanmak için 
 name = "OkyanusTaşı"
 about = "Güneş Yeşimi ve Ay Yeşimini birleştiren özel bir ta? Kullanmak için sağ tıkla."
 
-[721954]
-name = "DönüşümŞekeri"
-about = "CadılarBayramı şekeri. 1 dakikalığına dönüşmek için sağ tıkla."
-
-[721955]
-name = "HavaifişekÇantası"
-about = "CadılarBayramını kutlamak için sağ tıkla!"
-
-[721960]
-name = "BüyükKabak"
-about = "Hayaletlerin canlanmasına yardım etmek için sağ tıkla ve ödülünü al."
-
-[721961]
-name = "ŞımarıkKabak"
-about = "Uykusuz Vadi’deki herkesi Kabaklara dönüştürmek için sağ tıkla."
-
 [721962]
 name = "KralHavaifişekleri"
 about = "Havaifişekleri yakmak için sağ tıkla. (Sadece Anka Kalesi’nde kullanılır.)"
@@ -6304,30 +5527,6 @@ about = "Karanlığı çıkarmak için ve havaifişekleri yakmak için sağ tık
 [721964]
 name = "İçenFiskıye"
 about = "Su ile doldurmak için sağ tıkla. İlginç birşeyler bulacaksın."
-
-[721965]
-name = "CadılarbayramıRehberi"
-about = "CadılarBayramı etkinliği hakkındaki detayları öğrenmek için sağ tıkla."
-
-[721970]
-name = "KabakKutusu"
-about = "Kral Jack’den bir CadılarBayramı hediyesi almak için sağ tıkla."
-
-[721976]
-name = "10-BiletPaketi"
-about = "Bu özel paketden 10 Piyango Bileti almak için sağ tıkla."
-
-[721977]
-name = "3-BiletPaketi"
-about = "Bu özel paketden 3 Piyango Bileti almak için sağ tıkla."
-
-[721978]
-name = "5-BiletPaketi"
-about = "Bu özel paketden 5 Piyango Bileti almak için sağ tıkla."
-
-[721979]
-name = "8-BiletPaketi"
-about = "Bu özel paketden 8 Piyango Bileti almak için sağ tıkla."
 
 [722000]
 name = "SiyahKemik"
@@ -6356,74 +5555,6 @@ about = "Tuzağı aktive et"
 [722020]
 name = "MistikAnahtar"
 about = "Tuzağı aktive et"
-
-[722022]
-name = "Yumurta(Jüpiter)"
-about = "Paskalya Görevi."
-
-[722023]
-name = "Yumurta(Merkür)"
-about = "Paskalya Görevi."
-
-[722024]
-name = "Yumurta(Mars)"
-about = "Paskalya Görevi."
-
-[722025]
-name = "Yumurta(Satürn)"
-about = "Paskalya Görevi."
-
-[722026]
-name = "Yumurta(Dünya)"
-about = "Paskalya Görevi."
-
-[722027]
-name = "Yumurta(Pluto)"
-about = "Paskalya Görevi."
-
-[722028]
-name = "Yumurta(Neptün)"
-about = "Paskalya Görevi."
-
-[722029]
-name = "Yumurta(Uranüs)"
-about = "Paskalya Görevi."
-
-[722031]
-name = "Yumurta(Ay)"
-about = "Paskalya Görevi."
-
-[722032]
-name = "Yumurta(Yıldız)"
-about = "Paskalya Görevi."
-
-[722033]
-name = "Yumurta(Galaksi)"
-about = "Paskalya Görevi."
-
-[722034]
-name = "Yumurtaİpi"
-about = "Paskalya Görevi. 13 yumurtayı asmak için onu kullan."
-
-[722035]
-name = "YumurtaZinciri"
-about = "Paskalya Görevi. PaskalyaAğacı’na as."
-
-[722036]
-name = "YumurtaAğacıYaprağı"
-about = "Paskalya Görevi. Tavşankız’dan bir ödül almak için deği?"
-
-[722037]
-name = "SihirliYumurta"
-about = "Paskalya Görevi. Horoz görünümü almak için bunu kullan."
-
-[722041]
-name = "Yumurta(Venüs)"
-about = "Paskalya Görevi."
-
-[722042]
-name = "Yumurta(Güne?"
-about = "Paskalya Görevi."
 
 [722046]
 name = "LapaTarifi"
@@ -6472,34 +5603,6 @@ about = "Un, Maltoz , Tuz ve Yağ ve TazeMeyveden yapılmıştır. Yemek için s
 [722057]
 name = "GüçTcrbTopu"
 about = "Mevcut tecrübenin %10’unu kazanmak için sağ tıkla."
-
-[722058]
-name = "YılbaşıMektubu"
-about = "Okumak için sağ tıkla."
-
-[722059]
-name = "YılbaşıHediyesi"
-about = "Açmak için sağ tıkla."
-
-[722061]
-name = "YılbaşıÇelengi"
-about = "Bunu al ve İkiz Şehir’deki Noel Baba (424,363) ile Yılbaşı Kartı yapma materyalleri ile deği?"
-
-[722066]
-name = "YılbaşıŞarkıkitabı"
-about = "12 günlük Yılbaşı görevleri hakkındaki bilgiler için sağ tıklayarak oku."
-
-[722067]
-name = "FlintKağıt"
-about = "Buna, Perdahlı Kağıt ve Kart Paketine sahip isen onların her birine sağ tıklayarak Yılbaşı Kartı yap."
-
-[722068]
-name = "PerdahlıKağıt"
-about = "Bu, Flint Kağıt ve Kart Paketine sahipsen onların her birine sağ tıklayarak Yılbaşı Kartı yap."
-
-[722069]
-name = "KartPaketi"
-about = "Bu, Flint Kağıt ve Perdahlı Kağıda sahipsen onların her birine sağ tıklayarak Yılbaşı Kartı yap."
 
 [722070]
 name = "YarımHarita1"
@@ -6613,14 +5716,6 @@ about = "3 dakikalığına Sıçan olmak için sağ tıkla."
 name = "MaskelerKutusu"
 about = "Görünüşünü değiştiren daha çok levhalar için sağ tıklayarak a?"
 
-[722115]
-name = "YılbaşıPınarı"
-about = "Sağ tıklayarak kullan ve 1/3 Tcrb Topu al."
-
-[722116]
-name = "YılbaşıMembası"
-about = "Sağ tıklayarak kullan ve 1/2 Tcrb Topu al."
-
 [722117]
 name = "DilekYeşimi"
 about = "Sağ tıklayarak kullan ve 1 günlük Cennet Kutsalı al."
@@ -6645,41 +5740,13 @@ about = "İkiz Şehir’deki İmparatorluk Elçisi’nden (428,379) havaifişek 
 name = "ZambakTohumu"
 about = "İkiz Şehir’deki İmparatorluk Elçisi’nden (428,379) havaifişek ya da bir paket için bunu kullanarak deği?"
 
-[722126]
-name = "TalihPaketi"
-about = "Çin Yeni Yılı için büyük bir paket. Kullanmak için sağ tıkla."
-
-[722127]
-name = "KutlamaPaketi"
-about = "Çin Yeni Yılı için büyük bir paket. Kullanmak için sağ tıkla."
-
-[722128]
-name = "FestivalPaketi"
-about = "Çin Yeni Yılı için büyük bir paket. Kullanmak için sağ tıkla."
-
-[722129]
-name = "SıcaklıkPaketi"
-about = "Çin Yeni Yılı için büyük bir paket. Kullanmak için sağ tıkla. (sadece kadınlar için)."
-
-[722130]
-name = "SıcaklıkPaketi"
-about = "Çin Yeni Yılı için büyük bir paket. Kullanmak için sağ tıkla. (sadece erkekler için)."
-
 [722131]
 name = "İspanyolHavaifişek"
 about = "Bir havafişeği. Lütfen İkiz Şehir meydanında onu ateşle."
 
-[722132]
-name = "TekerkHavaifişek"
-about = "Çin Yeni Yılı için havaifişek. Lütfen İkiz Şehir meydanında onu ateşle."
-
 [722133]
 name = "EjderHavaifişek"
 about = "Bir havafişeği. Lütfen İkiz Şehir meydanında onu ateşle."
-
-[722134]
-name = "KralHavaifişek"
-about = "Çin Yeni Yılı için havaifişek. Lütfen İkiz Şehir meydanında onu ateşle."
 
 [722135]
 name = "KaderKutusu"
@@ -6788,66 +5855,6 @@ about = "Toprakla dolu bir kabak. Onu Sakin Hayalet’e ver. Kullanmak için sa�
 [722164]
 name = "Kürek"
 about = "Vahşi Hayalet bunu sana verdi ve hazineyi çıkarmana izin verdi."
-
-[722167]
-name = "SihirliAyna"
-about = "[CadılarBayramı Görevi] Belirli noktalardaki hayaletleri bulmak için sağ tıkla."
-
-[722171]
-name = "SihirliToz"
-about = "[CadılarBayramı Görevi] Hayalete dönüşmek için sağ tıkla."
-
-[722172]
-name = "HayaletÇanta"
-about = "[CadılarBayramı Görevi] Hayalete dönüşmek için sağ tıkla."
-
-[722173]
-name = "TalipŞeker"
-about = "[CadılarBayramı Görevi] Hayalete dönüşmek için sağ tıkla."
-
-[722174]
-name = "ÇığlıkMeyvesi"
-about = "[CadılarBayramı Görevi] Hayalete dönüşmek için sağ tıkla."
-
-[722175]
-name = "HayaletTılsımı"
-about = "[CadılarBayramı Görevi] Hayalete dönüşmek için sağ tıkla."
-
-[722176]
-name = "Kabak"
-about = "[CadılarBayramı Görevi] Sağ tıkla ve neler olacağını gör."
-
-[722177]
-name = "EkşiKabak"
-about = "[CadılarBayramı Görevi] Sağ tıkla ve neler olacağını gör."
-
-[722178]
-name = "SürprizKutusu"
-about = "[CadılarBayramı Görevi] Hediyelerini almak için a?"
-
-[722179]
-name = "Lolipop"
-about = "[CadılarBayramı Görevi] Hayalete dönüşmek için sağ tıkla."
-
-[722180]
-name = "HayaletŞapkası"
-about = "[CadılarBayramı Görevi] Hayalete dönüşmek için sağ tıkla."
-
-[722181]
-name = "FantomŞapka"
-about = "[CadılarBayramı Görevi] Hayalete dönüşmek için sağ tıkla."
-
-[722182]
-name = "CadılarbayramıGülü"
-about = "[CadılarBayramı Görevi] Hayalete dönüşmek için sağ tıkla."
-
-[722183]
-name = "İskeletMaske"
-about = "[CadılarBayramı Görevi] Hayalete dönüşmek için sağ tıkla."
-
-[722184]
-name = "ŞekerKabak"
-about = "[CadılarBayramı Görevi] Hayalete dönüşmek için sağ tıkla."
 
 [722185]
 name = "SarhoşGökçe"
@@ -7266,90 +6273,6 @@ about = "İntibah Suyu Tarifi. Materyalleri görmek için sağ tıkla."
 name = "TilkiKalbi"
 about = "Winninin kalbi."
 
-[722400]
-name = "Un"
-about = "[Güz-Ortası] Takas edilemeyen Ay Çöreği materyali."
-
-[722401]
-name = "ÇiğYağ"
-about = "[Güz-Ortası] Takas edilemeyen Ay Çöreği materyali."
-
-[722402]
-name = "Su"
-about = "[Güz-Ortası] Takas edilebilen Ay Çöreği materyali."
-
-[722403]
-name = "Şeker"
-about = "[Güz-Ortası] Takas edilebilen Ay Çöreği materyali."
-
-[722404]
-name = "Tuz"
-about = "[Güz-Ortası] Takas edilebilen Ay Çöreği materyali."
-
-[722405]
-name = "Meyve"
-about = "[Güz-Ortası] Takas edilebilen Ay Çöreği materyali."
-
-[722406]
-name = "Tavuk"
-about = "[Güz-Ortası] Takas edilebilen Ay Çöreği materyali."
-
-[722407]
-name = "AromaUn"
-about = "[Güz-Ortası] Takas edilebilen Ay Çöreği materyali."
-
-[722408]
-name = "KalpYeşim"
-about = "[Güz-Ortası] Seni Keresteci Wu’ya gönderebilecek bir yeşim. Her 30 dakikada bir kullanılabilir."
-
-[722409]
-name = "FındıklıKek"
-about = "[Güz-Ortası] CP’ni kısmen tazeleyecek bir Ay Çöreği. Her 2 dakikada bir kullanılabilir."
-
-[722410]
-name = "TatlıFasulyeliKek"
-about = "[Güz-Ortası] Mana’nı kısmen tazeleyecek bir Ay Çöreği. Her 2 dakikada bir kullanılabilir."
-
-[722411]
-name = "SusamlıKek"
-about = "[Güz-Ortası] Mana ve CP’ni kısmen tazeleyecek bir Ay Çöreği. Her 2 dakikada bir kullanılabilir."
-
-[722412]
-name = "JambonluKek"
-about = "[Güz-Ortası] CP’ni tamamen tazeleyecek bir Ay Çöreği. Her 2 dakikada bir kullanılabilir."
-
-[722413]
-name = "ŞekerliKek"
-about = "[Güz-Ortası] Mana’nı tamamen tazeleyecek bir Ay Çöreği. Her 2 dakikada bir kullanılabilir."
-
-[722414]
-name = "BarışKek"
-about = "[Güz-Ortası] OÖ puanlarını azaltacak bir ay çöreği."
-
-[722415]
-name = "İtibarKek"
-about = "[Güz-Ortası] Havaifişekleri senin için yakacak bir ay çöreği."
-
-[722416]
-name = "KutsalKek"
-about = "[Güz-Ortası] Görünüşünü değiştirecek bir ay çöreği."
-
-[722417]
-name = "KocaKeki"
-about = "[Güz-Ortası] Sana Tcrb verecek özel bir ay çöreği. Günde toplamda en fazla 6 tane Koca Keki ya da Hanım Keki yiyebilirsin."
-
-[722418]
-name = "HanımKeki"
-about = "[Güz-Ortası] Sana Tcrb verecek özel bir ay çöreği. Günde toplamda en fazla 6 tane Koca Keki ya da Hanım Keki yiyebilirsin."
-
-[722419]
-name = "LoncaKeki"
-about = "[Güz-Ortası] Sana Tcrb verecek özel bir ay çöreği. Günde toplamda en fazla 5 tane Lonca Keki yiyebilirsin."
-
-[722420]
-name = "AyDavetiyesi"
-about = "[Güz-Ortası] Sana bu etkinlik hakkındaki detaylı bilgiyi verecek olan Keresteci Wu’dan bir Güz-Yarısı Davetiyesi."
-
 [722448]
 name = "BağışlamaTılsımı"
 about = "OÖ değerini düşürebilecek bir tılsım. Kullanmak için sağ tıkla."
@@ -7369,106 +6292,6 @@ about = "9 Zambak almak için sağ tıkla."
 [722453]
 name = "SevimliZambakPaketi"
 about = "11 Zambak almak için sağ tıkla."
-
-[722454]
-name = "SüperİkizŞehirKlanPaketi"
-about = "5 Tcrb Topu, 6 Semer ve 3 +2 Taş almak için sağ tıkla!"
-
-[722455]
-name = "ElitİkizŞehirKlanPaketi"
-about = "3 Tcrb Topu, 5 Semer ve 4 +1 Taş almak için sağ tıkla!"
-
-[722456]
-name = "YektaİkizŞehirKlanPaketi"
-about = "2 Tcrb Topu, 4 Semer ve 3 +1 Taş almak için sağ tıkla!"
-
-[722457]
-name = "RafineİkizŞehirKlanPaketi"
-about = "3 Semer ve 2 +1 Taş almak için sağ tıkla!"
-
-[722458]
-name = "NormalİkizŞehirKlanPaketi"
-about = "3 Semer ve 1 +1 Taş almak için sağ tıkla!"
-
-[722459]
-name = "SüperÇölŞehirKlanPaketi"
-about = "3 Tcrb Topu,5 Semer ve 2 +2 Taş almak için sağ tıkla!"
-
-[722460]
-name = "ElitÇölŞehirKlanPaketi"
-about = "2 Tcrb Topu, 4 Semer ve 3 +1 Taş almak için sağ tıkla!"
-
-[722461]
-name = "YektaÇölŞehirKlanPaketi"
-about = "3 Semer ve 2 +1 Taş almak için sağ tıkla!"
-
-[722462]
-name = "RafineÇölŞehirKlanPaketi"
-about = "3 Semer ve 1 +1 Taş almak için sağ tıkla!"
-
-[722463]
-name = "NormalÇölŞehirKlanPaketi"
-about = "3 Semer almak için sağ tıkla!"
-
-[722464]
-name = "SüperKuşAdasıKlanPaketi"
-about = "3 Tcrb Topu, 4 Semer ve 3 +1 Taş almak için sağ tıkla!"
-
-[722465]
-name = "ElitKuşAdasıKlanPaketi"
-about = "3 Semer ve 2 +1 Taş almak için sağ tıkla!"
-
-[722466]
-name = "YektaKuşAdasıKlanPaketi"
-about = "3 Semer ve 1 +1 Taş almak için sağ tıkla!"
-
-[722467]
-name = "RafineKuşAdasıKlanPaketi"
-about = "3 Semer almak için sağ tıkla!"
-
-[722468]
-name = "NormalKuşAdasıKlanPaketi"
-about = "3 Semer almak için sağ tıkla!"
-
-[722469]
-name = "SüperMaymunŞehriKlanPaketi"
-about = "2 Tcrb Topu, 3 Semer ve 2 +1 Taş almak için sağ tıkla!"
-
-[722470]
-name = "ElitMaymunŞehriKlanPaketi"
-about = "1 Tcrb Topu, 3 Semer ve 1 +1 Taş almak için sağ tıkla!"
-
-[722471]
-name = "YektaMaymunŞehriKlanPaketi"
-about = "1 Tcrb Topu ve 3 Semer almak için sağ tıkla!"
-
-[722472]
-name = "RafineMaymunŞehriKlanPaketi"
-about = "3 Semer almak için sağ tıkla!"
-
-[722473]
-name = "NormalMaymunŞehriKlanPaketi"
-about = "3 Semer almak için sağ tıkla!"
-
-[722474]
-name = "SüperAnkaKalesiKlanPaketi"
-about = "1 Tcrb Topu, 3 Semer ve 1 +1 Taş almak için sağ tıkla!"
-
-[722475]
-name = "ElitAnkaKalesiKlanPaketi"
-about = "1 Tcrb Topu ve 3 Semer almak için sağ tıkla!"
-
-[722476]
-name = "YektaAnkaKalesiKlanPaketi"
-about = "3 Semer almak için sağ tıkla!"
-
-[722477]
-name = "RafineAnkaKalesiKlanPaketi"
-about = "3 Semer almak için sağ tıkla!"
-
-[722478]
-name = "NormalAnkaKalesiKlanPaketi"
-about = "3 Semer almak için sağ tıkla!"
 
 [722480]
 name = "ResimParçası"
@@ -8122,48 +6945,9 @@ name = "PerdahlıKiremit"
 name = "AşkSarmalı"
 about = "AnkaKalesi’ndeki BayanRüzgarÇanı için Kuş Adası’ndan Püsküllü Küpe al"
 
-[722861]
-name = "DindiriciÖrneği"
-about = "NoelBaba için 10 Dindirici al"
-
-[722862]
-name = "BoyaÖrneği"
-about = "NoelBaba için her renkten 7 boya al"
-
-[722863]
-about = "NoelBaba için her şehrin sarmallarından al"
-
-[722864]
-name = "İlgiliDüğüm"
-about = "NoelBaba için KısaGürz al"
-
-[722865]
-name = "ElbiseÖrneği"
-about = "NoelBaba’ya örneğe göre 5 giysi al"
-
-[722866]
-name = "PostÖrneği"
-about = "NoelBaba’ya örneğe göre Zırhçıdan 5 post al"
-
-[722867]
-name = "AlışverişListesi"
-about = "NoelBabaya listeye göre itemler al"
-
-[722868]
-name = "MutlulukÇanı"
-about = "Onu NoelBabaya ver"
-
-[722869]
-name = "YılbaşıPaketi"
-about = "Rasgele ödüller verir"
-
 [722870]
 name = "Anahtar"
 about = "HediyeKutusu’nu açmak için onu kullan"
-
-[722871]
-name = "AşkSarmalı"
-about = "BayanRüzgarÇanı’ndan bir MutlulukÇanı al ve onu NoelBaba’ya ver"
 
 [722880]
 name = "Labirentİzni"
@@ -8211,18 +6995,6 @@ about = "Orkide Dükünün işaretidir."
 
 [722891]
 name = "RuhYoncası"
-
-[722892]
-name = "AnkaRozeti"
-about = "Karnaval’daki Bayan Liu’dan hediyelerle değişmek için kullanılır."
-
-[722894]
-name = "EğlenceAkçesi"
-about = "Bütün Karnaval görevlerine katılmak için kullanılır. 1 Karnaval puanı ile değişmek için sağ tıkla."
-
-[722895]
-name = "GelişmişEğlenceAkçesi"
-about = "Karnaval görevlerine katılarak alınd? 10 Eğlence akçesi ya da 10 Karnaval Puanı elde etmek için sağ tıkla."
 
 [722897]
 name = "CamitMağaraSarmalı"
@@ -8344,18 +7116,6 @@ about = "Soslu, en güzel yemek. 2/2,3/2 Tcrb Topu değeri arasında rasgele tec
 name = "ÜstKolokas"
 about = "Soslu, en güzel yemek. 5,000 CP ve MP tazelemek için sağ tıkla."
 
-[722966]
-name = "KusursuzMaske"
-about = "Boya ve Ahşap ile yapılır. Bunu Karnaval’da kullan."
-
-[722967]
-name = "İyiMaske"
-about = "Boya ve Ahşap ile yapılır. Bunu Karnaval’da kullan."
-
-[722968]
-name = "KabaMaske"
-about = "Boya ve Ahşap ile yapılır. Bunu Karnaval’da kullan."
-
 [722969]
 name = "Boyalar"
 about = "Maskeyi boyamak için kullanılır."
@@ -8363,10 +7123,6 @@ about = "Maskeyi boyamak için kullanılır."
 [722979]
 name = "BoğaPaketi"
 about = "Bu kampanyadan bir hediye."
-
-[722991]
-name = "KarnavalDavetiyesi"
-about = "Kontrol etmek için sağ tıkla."
 
 [722992]
 name = "OymaBıçağı"
@@ -8442,17 +7198,6 @@ name = "GalaksiTokeni"
 [723030]
 name = "SağlıkŞarabı"
 about = "İblis Mağarasına girebilmek için (Mistik Kale 674,340) Alkoliğe ver. Kar Ölüm Perisi (437,325) mağaraya mühürlenmiştir."
-
-[723050]
-name = "GerçekAşkTohumu"
-about = "[Sevgililer Günü] Bir gül almak için 20:00-24:00 arasında Zaman Yarası’nda Ralf’ı bul"
-
-[723051]
-about = "[Sevgililer Günü] At 8:00-12:00 find Shelley at Time Wound or find Sam in Desert City"
-
-[723052]
-name = "Hindi"
-about = "[Sevgililer Günü] Onu kullan ya da DüşlerDiyarı’ndaki Minik Kurt’a götür"
 
 [723085]
 name = "RuhTaşı"
@@ -8573,62 +7318,6 @@ about = "[Bahar Festivali] İkiz Şehir’deki Zaman Taşı ya da Minik Kabak’
 [723233]
 name = "YeniyılKeki"
 about = "[Bahar Festivali] İkiz Şehir’deki Zaman Taşı ya da Minik Kabak’ı bul"
-
-[723234]
-name = "KristalTaş"
-about = "[Bahar Festivali] Yeni Yıl Hediyelerini almak için bunu Horoza ver"
-
-[723240]
-name = "SıradanYumurta"
-about = "Paskalya Görevi."
-
-[723241]
-name = "SiyahYumurta"
-about = "Paskalya Görevi."
-
-[723242]
-name = "GökkuşağıYumurta"
-about = "Paskalya Görevi."
-
-[723243]
-name = "MenekşeYumurta"
-about = "Paskalya Görevi."
-
-[723244]
-name = "EsmerYumurta"
-about = "Paskalya Görevi."
-
-[723245]
-name = "MaviYumurta"
-about = "Paskalya Görevi."
-
-[723246]
-name = "YeşilYumurta"
-about = "Paskalya Görevi."
-
-[723247]
-name = "KırmızıYumurta"
-about = "Paskalya Görevi."
-
-[723248]
-name = "ŞansTokmağı"
-about = "Paskalya Görevi. ÇılgınTavşan’dan onu iste."
-
-[723249]
-name = "MucizeÇiçek"
-about = "Paskalya Görevi. Tavşan görünümü almak için onu kullan."
-
-[723250]
-name = "MucizeÇiçek"
-about = "Paskalya Görevi. Yumurta görünümü almak için onu kullan."
-
-[723251]
-name = "Altınİngot"
-about = "Paskalya Görevi. 666 gümüş."
-
-[723253]
-name = "BüyükAltınBar"
-about = "Paskalya Görevi. 999 gümüş."
 
 [723268]
 name = "MeteorKutusu"
@@ -8753,195 +7442,21 @@ about = "Market (319,232)Li Ustadan bir silah ile değiştirebilirsin."
 name = "S120SüperSilahBileti"
 about = "Market (319,232)Li Ustadan bir silah ile değiştirebilirsin."
 
-[723451]
-name = "GülTohumu"
-about = "[Sevgililer Günü] Gül yetiştirmek için onu ŞeftaliBahçesi’ne dik."
-
-[723452]
-name = "SevgiliÇantası"
-about = "Görevİtemi"
-
-[723453]
-name = "BeyazGül"
-about = "[Sevgililer Günü] BeyazBuket yapmak için 9 BeyazGül topla."
-
-[723454]
-name = "KırmızıGül"
-about = "[Sevgililer Günü] KırmızıBuket yapmak için 9 KırmızıGül topla."
-
-[723455]
-name = "PembeGül"
-about = "[Sevgililer Günü] PembeBuket yapmak için 9 PembeGül topla."
-
-[723456]
-name = "BeyazBuket"
-about = "[Sevgililer Günü] 99 Gül buketi yapmak için 11 BeyazBuket topla."
-
-[723457]
-name = "KırmızıBuket"
-about = "[Sevgililer Günü] 99 Gül buketi yapmak için 11 KırmızıBuket topla."
-
-[723458]
-name = "PembeBuket"
-about = "[Sevgililer Günü] 99 Gül buketi yapmak için 11 PembeBuket topla."
-
-[723459]
-about = "[Sevgililer Günü] Özel görsel efektler göstermek için üzerine sağ tıkla."
-
-[723460]
-name = "DilekÇantası"
-about = "[Sevgililer Günü] Özel görsel efektler göstermek için üzerine sağ tıkla."
-
-[723461]
-name = "UçanÇiçekler"
-about = "[Sevgililer Günü] Özel görsel efektler göstermek için üzerine sağ tıkla."
-
-[723462]
-name = "KarDansı"
-about = "[Sevgililer Günü] Özel görsel efektler göstermek için üzerine sağ tıkla."
-
-[723463]
-name = "AşkDeryası"
-about = "[Sevgililer Günü] Özel görsel efektler göstermek için üzerine sağ tıkla."
-
-[723464]
-name = "BeyazTurna"
-about = "[Sevgililer Günü] Bir dilek dilemek için onu AyÇeşmesi’nin yanında SevgiliÇantası ile uçur."
-
-[723465]
-name = "SarıTurna"
-about = "[Sevgililer Günü] İki dilek dilemek için onu AyÇeşmesi’nin yanında SevgiliÇantası ile uçur."
-
-[723466]
-name = "MaviTurna"
-about = "[Sevgililer Günü] Üç dilek dilemek için onu AyÇeşmesi’nin yanında SevgiliÇantası ile uçur."
-
-[723467]
-name = "LordTokeni"
-about = "Kaç tane Lord Tokenine sahip olduğuna bağlı olarak, özel hediyeler ve FP Lonca Şefi’nde mevcuttur!"
-
-[723470]
-name = "Kandil"
-about = "[C.Bayramı 2007] Mum kandil,özellikle keçimsi parafinler tarafından taşınır! Kabak fener yapmak için harikadır!"
-
-[723471]
-name = "Kabak"
-about = "[C.Bayramı 2007] Keçimsi kabaklar tarafından taşınan bir kabak! Kabak fenerleri oymak için harikadır!"
-
-[723472]
-name = "KabakFener"
-about = "[C.Bayramı 2007] Kabak Fener’e bazı normal diyaloglar ve görevdeki ödülleri talep etme hakkında diyaloglar lazım."
-
-[723473]
-name = "TaşResin"
-about = "[C.Bayramı 2007] Taş Golemleri öldürdükten sonra, Onların özel resinleri Kristal Bilmececi’nin düşünmesine yardım edebilir."
-
-[723474]
-name = "Hermet’inSarmalı"
-about = "[C.Bayramı 2007] Bu sarmal, kimseye yararı olmayan inzivaya çekilmiş bir münzevinin yazılarını içerir."
-
-[723475]
-name = "BoşMatara"
-about = "[C.Bayramı 2007] Bu matara kan-emicilerin yapışkan kanlarını doldurmak için potansiyel yer olmaktan başka bir işe yaramaz!"
-
-[723476]
-name = "VampirKanı"
-about = "[C.Bayramı 2007] Çok sıcak kangren edici zehir damlas? İnsanları vampire dönüştürür,fakat ayrıca Şeytanlarla takas yaparken de yararlıdır."
-
-[723477]
-name = "YapışkanKanı"
-about = "[C.Bayramı 2007] Neden böyle birşeyi yerden kazırsın ki? Kim bilir! Ama en azından onu türüne göre bir kaba koy!"
-
-[723478]
-name = "KurtadamKürkü"
-about = "[C.Bayramı 2007] Bu kurtadam kürkü ekstra yünlü koyunderisi gibi gözüken daha sıradan bir şey görünüyor.."
-
-[723479]
-name = "YarasaDerisi"
-about = "[C.Bayramı 2007] Bu siyahımsı deri hem sıkı hem yumuşaktır. Yani bu vampirlerin derilerini nasıl sıkı PVC yaptığıdır!"
-
-[723480]
-name = "UyuzDeri"
-about = "[C.Bayramı 2007] Adından da anlaşılabileceği gibi,bu deri uyuz, kirli ve berbat kokuludur."
-
-[723481]
-name = "VampirPelerini"
-
-[723482]
-name = "ŞekerAmbalajı"
-about = "[C.Bayramı 2007] Bu buruşmuş şeker kağıdının pek bir değeri yok, ama Kabak Fenere verilirse farklı­"
-
-[723483]
-name = "VampirŞekeri"
-about = "[C.Bayramı 2007] Efsanevi vampir şekeri! Ama o ne yapabilir ki? Sadece onu yiyenler bilebilir!"
-
 [723484]
 name = "TazelemePlazması"
 about = "Bu büyülü item tamamen CPni tazeler!"
-
-[723485]
-name = "TazelemePaketi"
-about = "[C.Bayramı 2007] Aç ve 3 Tazeleme Plazması elde et!"
 
 [723486]
 name = "KurtuluşSembolü"
 about = "Arşı Ala’dan bağışlama verilerek oyuncuların OÖ değerini azaltır!"
 
-[723487]
-name = "TabutAnahtarı"
-about = "[C.Bayramı 2007] Bu görünüşte kullanışsız anahtar bir vampirin tabutunu açacak."
-
-[723488]
-name = "VampirŞekli"
-about = "[C.Bayramı 2007] Kan Kırmızısı taş insanları vampir görünüşüne dönüştürebilir."
-
-[723489]
-name = "VampirŞekli"
-about = "[C.Bayramı 2007] Bu görünüşte kullanışsız anahtar bir vampirin tabutunu açacak."
-
-[723490]
-name = "ŞokPaketi"
-about = "[C.Bayramı 2007] Aç ve 5 Vampir Şekli elde et!"
-
-[723491]
-name = "SihirliMısırkoçanı"
-about = "[Şükrangünü] Hafif ısırıklı boyutta mısır!"
-
-[723492]
-name = "Mısırkoçanı"
-about = "[Şükrangünü] Birçok hafif ısırıklı boyutta,Mısır Koçanı"
-
 [723493]
 name = "ÇiyŞişesi"
 about = "Sülünlerden Çiy toplamak için sağ tıkla."
 
-[723495]
-name = "YılbaşıÇorabı"
-about = "Hediyelerle dolu bir çorap. İçindeki hediyeyi almak için sağ tıkla."
-
-[723496]
-name = "HediyeÇuvalı"
-about = "Çocuklar için Noel Babadan bir Hediye çuval? Açmak için sağ tıkla."
-
-[723497]
-name = "YılbaşıMeşalesi"
-about = "İpi yakmak ve mağarayı aydınlatmak için kullanılan bir meşale. Kullanmak için sağ tıkla."
-
 [723498]
 name = "PanzehirHapı"
 about = "Mağaradaki zehirli gazı temizlemek için kullanılan sihirli panzehir hap? 30 dakika etkilidir."
-
-[723499]
-name = "DilekKartı"
-about = "Çocukların Noel Babaya içinde dilekleri bulunan Dilek Kart? Dilekleri okumak için sağ tıkla."
-
-[723505]
-name = "Isılçatlayıcı"
-about = "Mutlu Çin Yeni Yıl?"
-
-[723543]
-name = "TebrikKartı"
-about = "Mutlu Çin Yeni Yıl?"
 
 [723575]
 name = "RafineCevherBileti"
@@ -9319,34 +7834,6 @@ about = "10 HayatMeyvesi almak için üzerine sağ tıkla."
 name = "HayatMeyvesi"
 about = "HP ve MP tazelemek için sağ tıkla."
 
-[723745]
-name = "1-YıldızVipPaketi"
-about = "3 10- Bilet Paketi ve 1 3-Bilet Paketi almak için sağ tıkla. Bu paketten toplamda 33 Piyango Bileti elde edeceksin."
-
-[723746]
-name = "2-YıldızVipPaketi"
-about = "5 10- Bilet Paketi ve 1 5-Bilet Paketi almak için sağ tıkla. Bu paketten toplamda 33 Piyango Bileti elde edeceksin."
-
-[723747]
-name = "3-YıldızVipPaketi"
-about = "8 10- Bilet Paketi ve 1 8-Bilet Paketi almak için sağ tıkla. Bu paketten toplamda 33 Piyango Bileti elde edeceksin."
-
-[723748]
-name = "4-YıldızVipPaketi"
-about = "6 Güç Tcrb Topu almak için sağ tıkla."
-
-[723749]
-name = "5-YıldızVipPaketi"
-about = "8 Güç Tcrb Topu almak için sağ tıkla."
-
-[723750]
-name = "6-YıldızVipPaketi"
-about = "10 Güç Tcrb Topu almak için sağ tıkla."
-
-[723751]
-name = "ŞükranGünüPaketi"
-about = "[ŞükranGünü Hediyesi] Ödül olarak birçok item içerir."
-
 [723752]
 name = "99AşkGülü"
 about = "Aşkı temsil eder. Sadece bir kez kullanılabilir."
@@ -9502,106 +7989,6 @@ about = "Usta Li (Market,319 232)den +3 Süper bir Silah ile takas et. Bıraktı
 [723790]
 name = "AntikHap"
 about = "500 CP ve MP elde et.Seviye 50 altı için mevcuttur."
-
-[723792]
-name = "YılbaşıPaketi1"
-about = "Rafine Kylin Cehveri ve 99 Aşk Gülü almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723793]
-name = "YılbaşıPaketi2"
-about = "+3 Taş ve 99 Aşk Gülü almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723794]
-name = "YılbaşıPaketi3"
-about = "Meteor ve 99 Aşk Gülü almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723795]
-name = "YılbaşıPaketi4"
-about = "Rafine Menekşe Cevheri ve 99 Aşk Gülü almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723796]
-name = "YılbaşıPaketi5"
-about = "Siyah Lale ve 99 Aşk Gülü almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723797]
-name = "YılbaşıPaketi6"
-about = "Tcrb İksiri ve 99 Aşk Gülü almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723798]
-name = "YılbaşıPaketi7"
-about = "Rafine Ay Cevheri ve 99 Aşk Gülü almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723799]
-name = "YılbaşıPaketi8"
-about = "EjderTopu ve 99 Aşk Gülü almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723800]
-name = "YılbaşıPaketi9"
-about = "Ninja Tılsımı ve 99 Aşk Gülü almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723801]
-name = "YılbaşıPaketi10"
-about = "Şanslı Tılsım ve 99 Aşk Gülü almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723802]
-name = "YılbaşıPaketi11"
-about = "Düğün Elbesesi (E) ve 99 Aşk Gülü almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723803]
-name = "YılbaşıPaketi12"
-about = "Düğün Elbisesi (K) ve 99 Aşk Gülü almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723804]
-name = "YılbaşıPaketi13"
-about = "Rafine Kylin Cevheri ve Havaifişek almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723805]
-name = "YılbaşıPaketi14"
-about = "+3 Taş ve Havaifişek almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723806]
-name = "YılbaşıPaketi15"
-about = "Meteor ve Havaifişek almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723807]
-name = "YılbaşıPaketi16"
-about = "Rafine Menekşe Cevheri ve Havaifişek almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723808]
-name = "YılbaşıPaketi17"
-about = "Siyah Lale ve Havaifişek almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723809]
-name = "YılbaşıPaketi18"
-about = "Tcrb İksiri ve Havaifişek almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723810]
-name = "YılbaşıPaketi19"
-about = "Rafine Ay Cevheri ve Havaifişek almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723811]
-name = "YılbaşıPaketi20"
-about = "EjderTopu ve Havaifişek almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723812]
-name = "YılbaşıPaketi21"
-about = "NinjaTılsımı ve Havaifişek almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723813]
-name = "YılbaşıPaketi22"
-about = "Şanslı Tılsım ve Havaifişek almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723814]
-name = "YılbaşıPaketi23"
-about = "Düğün Elbisesi (E) ve Havaifişek almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723815]
-name = "YılbaşıPaketi24"
-about = "Düğün Elbisesi (K) ve Havaifişek almak için sağ tıkla. Bıraktığında kaybolur."
-
-[723816]
-name = "YılbaşıHavifişekleri"
-about = "Bu harika Yılbaşı için Havaifişekleri ateşlemek için sağ tıkla."
 
 [723817]
 name = "7günDuaTaşı"
@@ -9887,86 +8274,6 @@ about = "Çirkin Ördek (K) içerir!"
 name = "DönenKıdemliS110Paketi"
 about = "Çirkin Ördek (K), +3 Ta? +1 Taş Paketi, +1 At Paketi Piyango Bileti ve 3 Orkide içerir!"
 
-[723960]
-name = "YılbaşıPaketi1"
-about = "+1 At Paketi ve Yılbaşı Havaifişekleri almak için sağ tıkla."
-
-[723961]
-name = "YılbaşıPaketi2"
-about = "+1 At Paketi ve Yılbaşı Şapkası almak için sağ tıkla."
-
-[723962]
-name = "YılbaşıPaketi3"
-about = "+2 Taş ve Yılbaşı Havaifişekleri almak için sağ tıkla."
-
-[723963]
-name = "YılbaşıPaketi4"
-about = "+2 Taş ve Yılbaşı Şapkası almak için sağ tıkla."
-
-[723964]
-name = "YılbaşıPaketi5"
-about = "Rafine Ay Cevheri ve Yılbaşı Havaifişekleri almak için sağ tıkla."
-
-[723965]
-name = "YılbaşıPaketi6"
-about = "Rafine Ay Cevheri ve Yılbaşı Şapkası almak için sağ tıkla."
-
-[723966]
-name = "YılbaşıPaketi7"
-about = "Rafine Ejder Cevheri ve Yılbaşı Havaifişekleri almak için sağ tıkla."
-
-[723967]
-name = "YılbaşıPaketi8"
-about = "Rafine Ejder Cevheri ve Yılbaşı Şapkası almak için sağ tıkla."
-
-[723968]
-name = "YılbaşıPaketi9"
-about = "Şanslı Tılsım ve Yılbaşı Havaifişekleri almak için sağ tıkla."
-
-[723969]
-name = "YılbaşıPaketi10"
-about = "Şanslı Tılsım ve Yılbaşı Şapkası almak için sağ tıkla."
-
-[723970]
-name = "YılbaşıPaketi11"
-about = "Dua Taşı (K) ve Yılbaşı Havaifişekleri almak için sağ tıkla."
-
-[723971]
-name = "YılbaşıPaketi12"
-about = "Dua Taşı (K) ve Yılbaşı Şapkası almak için sağ tıkla."
-
-[723972]
-name = "YılbaşıPaketi13"
-about = "+3 At Paketi ve Yılbaşı Havaifişekleri almak için sağ tıkla."
-
-[723973]
-name = "YılbaşıPaketi14"
-about = "+3 At Paketi ve Yılbaşı Şapkası almak için sağ tıkla."
-
-[723974]
-name = "YılbaşıPaketi15"
-about = "EjderTopu ve Yılbaşı Havaifişekleri almak için sağ tıkla."
-
-[723975]
-name = "YılbaşıPaketi16"
-about = "Ejder Topu ve Yılbaşı Şapkası almak için sağ tıkla."
-
-[723976]
-name = "YılbaşıPaketi17"
-about = "YedekDepo(K) ve Yılbaşı Havaifişekleri almak için sağ tıkla."
-
-[723977]
-name = "YılbaşıPaketi18"
-about = "Yedekdepo(K) ve Yılbaşı Şapkası almak için sağ tıkla."
-
-[723978]
-name = "YılbaşıPaketi19"
-about = "İyi Şans Giysisi ve Yılbaşı Havaifişekleri almak için sağ tıkla."
-
-[723979]
-name = "YılbaşıPaketi20"
-about = "İyi Şans Giysisi ve Yılbaşı Şapkası almak için sağ tıkla."
-
 [723981]
 name = "GiysiPaketi"
 about = "Rasgele bir Giysi için sağ tıkla."
@@ -9981,10 +8288,6 @@ about = "Bir Karayip Korsanı Giysisi, 3 Kalıcı Ta? ve rasgele bir sınıf tab
 
 [723984]
 about = "Bir Pekinli General Giysisi, 5 Kalıcı Ta? ve rasgele bir sınıf tabanlı zırh için sağ tıkla."
-
-[724002]
-name = "KüçükPiyangoBiletiPaketi"
-about = "Bu pakette 3 adet Küçük Piyango Bileti bulunuyor!"
 
 [724130]
 name = "Penetrasyon(İlk)Paketi"
@@ -11817,10 +10120,6 @@ about = "15 adet Silah Aksesuar Kuponu toplandığında, sağ tıklayarak bir Si
 name = "GelişmePaketi"
 about = "Her 5 seviyede 2 Tcrb İksiri(K), her 10 seviyede 2 Tcrb Topu(K) ve her 20 seviyede 1 Küçük Dua Taşı(K) verir. Svy120 son."
 
-[727306]
-name = "AtYarışıPuanıPaketi"
-about = "Sağ tıklayıp açtığında 200, 500, veya 800 At Yarışı Puanı elde etme şansın olabilir!"
-
 [727307]
 name = "K.MağaraTokenParçası"
 about = "Karanlık Mağara Tokeni Parças? 5 parça olduğunda bütünlenebilir."
@@ -12040,10 +10339,6 @@ about = "Seviye 100 Süper Bot, TCRB Topu(E) elde etmek için a?"
 name = "S120SüperGiysiPaketi"
 about = "Seviye 120 Süper Giysi, TCRB Topu(E) elde etmek için a?"
 
-[728305]
-name = "ŞanslıPiyangoPaketi"
-about = "10 adet Piyango Bileti ve 1 TCRB Topu (K) içerir."
-
 [728324]
 name = "RafineKorsanPaketi"
 about = "5 Temel Rafine ekipman? silah, kapşon, kolye, bot ve yüzük elde etmek için a?"
@@ -12208,18 +10503,6 @@ about = "Yeşim ve altın ile süslenmiş bir kutu. içinde gül yaprağı gibi 
 name = "GösterişliPaket"
 about = "Bir sürü değerli hediye içerir."
 
-[728661]
-name = "DahiHediyePaketi"
-about = "Karnaval zamanında verilen özel hediye paketi. Açmak için sağ tıkla."
-
-[728662]
-name = "BilgelikHediyePaketi"
-about = "Karnaval zamanında verilen özel hediye paketi. Açmak için sağ tıkla."
-
-[728663]
-name = "AkıllıHediyePaketi"
-about = "Karnaval zamanında verilen özel hediye paketi. Açmak için sağ tıkla."
-
 [728664]
 name = "ÇekiciYeşim"
 about = "Bu sahte yeşim Maskeli Soyguncunun dikkatini çekmek için yeteri kadar iyi. Kullanmak için sağ tıkla."
@@ -12240,46 +10523,6 @@ about = "E3-E6 arası rastgele bir Ejder Ruhu çıkarmak için sağ tıkla."
 name = "Meşale"
 about = "Kale içinde Haydut ve Depoları yakmak için sağ tıkla."
 
-[728710]
-name = "1NoluKart"
-about = "1 numaralı kart. Bunu Rüzgar Ovasında bulunan Piyango Sandığına (563,523) götür ve Çılgın Piyangoya kaydol."
-
-[728711]
-name = "2NoluKart"
-about = "2 numaralı kart. Bunu Rüzgar Ovasında bulunan Piyango Sandığına (563,523) götür ve Çılgın Piyangoya kaydol."
-
-[728712]
-name = "3NoluKart"
-about = "3 numaralı kart. Bunu Rüzgar Ovasında bulunan Piyango Sandığına (563,523) götür ve Çılgın Piyangoya kaydol."
-
-[728713]
-name = "4NoluKart"
-about = "4 numaralı kart. Bunu Rüzgar Ovasında bulunan Piyango Sandığına (563,523) götür ve Çılgın Piyangoya kaydol."
-
-[728714]
-name = "5NoluKart"
-about = "5 numaralı kart. Bunu Rüzgar Ovasında bulunan Piyango Sandığına (563,523) götür ve Çılgın Piyangoya kaydol."
-
-[728715]
-name = "6NoluKart"
-about = "6 numaralı kart. Bunu Rüzgar Ovasında bulunan Piyango Sandığına (563,523) götür ve Çılgın Piyangoya kaydol."
-
-[728716]
-name = "7NoluKart"
-about = "7 numaralı kart. Bunu Rüzgar Ovasında bulunan Piyango Sandığına (563,523) götür ve Çılgın Piyangoya kaydol."
-
-[728717]
-name = "8NoluKart"
-about = "8 numaralı kart. Bunu Rüzgar Ovasında bulunan Piyango Sandığına (563,523) götür ve Çılgın Piyangoya kaydol."
-
-[728718]
-name = "9NoluKart"
-about = "9 numaralı kart. Bunu Rüzgar Ovasında bulunan Piyango Sandığına (563,523) götür ve Çılgın Piyangoya kaydol."
-
-[728719]
-name = "0NoluKart"
-about = "0 numaralı kart. Bunu Rüzgar Ovasında bulunan Piyango Sandığına (563,523) götür ve Çılgın Piyangoya kaydol."
-
 [728720]
 name = "KutlamaÇantası"
 about = "Yıldönümü kutlaması için hazırland? Açıp 2 hediye elde etmek için sağ tıkla."
@@ -12287,10 +10530,6 @@ about = "Yıldönümü kutlaması için hazırland? Açıp 2 hediye elde etmek i
 [728721]
 name = "EğlencePaketi"
 about = "Hediye elde etmek için a? Günde en fazla 5 paket açabilirsin."
-
-[728722]
-name = "SüprizKutusu"
-about = "Yıldönümü kutlaması için hazırland? Hediye elde etmek için a?"
 
 [728723]
 name = "ŞanslıPaket"
@@ -12343,10 +10582,6 @@ about = "15 Özel TCRB Topu Parçasını birleştirip bir TCRB Topu yapmak için
 [728898]
 name = "UfakSınıf2ParaÇantası"
 about = "8 adet Ufak Sınıf2 Para Çantası karşılığında bir Sınıf2 Para Çantası elde etmek için sağ tıkla."
-
-[728899]
-name = "UfacıkAtYarışıPuanıÇantası"
-about = "Sağ tıklayarak 6 Ufacık At Yarışı Puanı Paketini bir At Yarışı Puanı Paketine dönüştürebilirsen."
 
 [728900]
 name = "UfakSınıf1ParaÇantası"
@@ -12552,66 +10787,6 @@ about = "3 FP elde etmek için sağ tıkla."
 name = "FPSırtÇantası"
 about = "3 FP elde etmek için sağ tıkla."
 
-[729921]
-name = "Besin"
-about = "[2008 Paskalya] Tavuk Üreticisi ürün?"
-
-[729922]
-name = "IlıkYumurta"
-about = "[2008 Paskalya] Kaydolmak için bu yumurtayı Paskalya Yöneticisine götür."
-
-[729927]
-name = "Tavukİbiği"
-about = "[2008 Paskalya] Tavuk partnerine güven verebilecek bir arma."
-
-[729928]
-name = "PaskalyaGülTohumu"
-about = "[2008 Paskalya] Onu bahçeye ekebilirsin."
-
-[729929]
-name = "AyçiçeğiTohumu"
-about = "[2008 Paskalya] Onu bahçeye ekebilirsin."
-
-[729930]
-name = "PaskalyaGülü"
-about = "[2008 Paskalya] Tavuğa estetik bir his verebilen Çiçek Kız’ın Gül?"
-
-[729931]
-name = "Ayçiçeği"
-about = "[2008 Paskalya] Tavuğa estetik bir his verebilen Çiçek Kız’ın Ayçiçeği."
-
-[729932]
-name = "Bira"
-about = "[2008 Paskalya] Tavuk Üreticisinden Bira Buğdayı ile değişebilirsin."
-
-[729933]
-name = "Şerbetçiotu"
-about = "[2008 Paskalya] Tavuk Üreticisi ürün?"
-
-[729934]
-name = "ÖzelYumurta"
-about = "[2008 Paskalya] Paskalya yumurtası ile değişebilirsin."
-
-[729935]
-name = "DikYumurta"
-about = "[2008 Paskalya] Paskalya Yöneticisinden bir ödül ile değiştirilebilen Paskalya Yumurtas?"
-
-[729936]
-name = "MorYumurta"
-about = "[2008 Paskalya] Paskalya Yöneticisinden bir ödül ile değiştirilebilen Paskalya Yumurtas?"
-
-[729937]
-name = "YakutYumurta"
-about = "[2008 Paskalya] Paskalya Yöneticisinden bir ödül ile değiştirilebilen Paskalya Yumurtas?"
-
-[729938]
-name = "PortakalYumurta"
-about = "[2008 Paskalya] Paskalya Yöneticisinden bir ödül ile değiştirilebilen Paskalya Yumurtas?"
-
-[729939]
-name = "Paskalyaİksiri"
-about = "[2008 Paskalya] Saldırıyı veya Savunmanı 20 dakikalığına yükseltmek için onu kullan."
-
 [729940]
 name = "MiğferParçası"
 about = "Demirci Çu, biraz miğfer parçaları ile senin için bir miğfer yapabilir."
@@ -12628,41 +10803,9 @@ about = "Hırsız Çen’den bir mektup. Onu Hırsız Wong’a ver."
 name = "YeşimRun"
 about = "Alev Taoistin arkasındaki Alev Taşını yakmak için sağ tıkla (350,327)."
 
-[729961]
-name = "AltınRun"
-about = "Lonca Arena’nın sağındaki Alev Taşını ateşlemek için sağ tıkla."
-
-[729962]
-name = "AltınRun"
-about = "Lonca Arena’daki köprünün yanındaki Alev Taşını ateşlemek için sağ tıkla (236,291)."
-
-[729963]
-name = "AltınRun"
-about = "Lonca Şehrinin sağ kapısının yanındaki Alev Taşını ateşlemek için sağ tıkla (194,168)."
-
-[729964]
-name = "RuhRun"
-about = "Lonca Şehrinin sağındaki Alev Taşını ateşlemek için sağ tıkla (115,53)."
-
-[729965]
-name = "RuhRun"
-about = "Lonca Arena’nın solundaki Alev Taşını ateşlemek için sağ tıkla (316,378)."
-
-[729966]
-name = "RuhRun"
-about = "Lonca Şehrinin sol kapısının yanındaki Alev Taşını ateşlemek için sağ tıkla (136,182)."
-
-[729967]
-name = "CennetRun"
-about = "Lonca Şehrinin solundaki Alev Taşını ateşlemek için sağ tıkla (38,94)."
-
 [729968]
 name = "CennetRun"
 about = "Alev Taoistin arkasındaki Alev Taşını yakmak için sağ tıkla (350,321)."
-
-[729969]
-name = "CennetRun"
-about = "Lonca Şehrindeki Taş Direğin yanındaki Alev Taşını ateşlemek için sağ tıkla (62,59)."
 
 [729970]
 name = "EjderRun"
@@ -14498,17 +12641,6 @@ about = "800 ekstra CP ve MP almak için üzerine giy."
 
 [2100045]
 about = "400 ekstra MP almak için üzerine giy."
-
-[2100055]
-name = "BronzÖdül"
-about = "Süper Lonca Savaşı Yarışmasında bir raund kazanan lonca tarafından elde edilen Cesaret Delili."
-
-[2100065]
-about = "Süper Lonca Savaşı Yarışmasında iki raund kazanan lonca tarafından elde edilen Cesaret Delili."
-
-[2100075]
-name = "AltınÖdül"
-about = "Süper Lonca Savaşı Yarışmasında üç raund kazanan lonca tarafından elde edilen Cesaret Delili."
 
 [2100085]
 name = "AltınGanimet"

@@ -7,18 +7,6 @@ name = "ToothNecklace"
 name = "GMRobe"
 about = "Fixed"
 
-[150000]
-name = "LoveForever"
-about = "Valentine's Day ring. Fixed."
-
-[150310]
-name = "LoveForever"
-about = "[Valentine's day] Fixed, for male"
-
-[150320]
-name = "LoveForever"
-about = "[Valentine's day] Fixed, for female"
-
 [200000]
 name = "PurpleTiger"
 about = "A Purple Tiger mount armor. You can get it from the Horse Racing Store."
@@ -195,10 +183,6 @@ about = "A Jasper Tiger mount armor. You have chance to get it after you defeat 
 name = "GreenDeer"
 about = "A Green Deer mount armor."
 
-[200323]
-name = "WildDeer"
-about = "A lovely reindeer selected by Santa Claus."
-
 [200407]
 name = "JadeHare"
 about = "A precious mount armor."
@@ -341,18 +325,6 @@ name = "FireStick"
 [422010]
 name = "SugarGourd"
 about = "Fixed"
-
-[422020]
-name = "RedRose"
-about = "[Valentine's day] Symbolizes romance and love forever."
-
-[422030]
-name = "WhiteRose"
-about = "[Valentine's day] Symbolizes purity and innocence."
-
-[422040]
-name = "PinkRose"
-about = "[Valentine's day] Symbolizes beauty and gentility."
 
 [511301]
 name = "NinjaScythe"
@@ -502,42 +474,6 @@ about = "Super. Embed it in Star Tower to reduce damage by 500."
 name = "PKTicket"
 about = "Take part in PK tournament on every Saturday or the 1st day of every month"
 
-[710002]
-name = "FowlEgg"
-about = "[Thanksgiving] The magical egg of the Fowl Empress must be returned to Twin City as soon as possible!"
-
-[710003]
-name = "Drumstick"
-about = "[Thanksgiving] A delicious pheasant snack, which can be sold to the Twin City butcher (424,298) at an exorbitant price!"
-
-[710004]
-name = "Basil"
-about = "[Thanksgiving] One of five secret herbs needed to cook turkey."
-
-[710005]
-name = "Salt"
-about = "[Thanksgiving] One of five secret herbs needed to cook turkey."
-
-[710006]
-name = "Sage"
-about = "[Thanksgiving] One of five secret herbs needed to cook turkey."
-
-[710007]
-name = "Rosemary"
-about = "[Thanksgiving] One of five secret herbs needed to cook turkey."
-
-[710008]
-name = "Paprika"
-about = "[Thanksgiving] One of five secret herbs needed to cook turkey."
-
-[710009]
-name = "Feather"
-about = "[Thanksgiving] This feather was hand plucked from a pheasant."
-
-[710010]
-name = "RoastTurkey"
-about = "[Thanksgiving] A special thanksgiving meal, not to be missed!"
-
 [710011]
 name = "WarriorAmulet"
 about = "[Ancient Devil Quest] Collect Amulets of five different classes to summon AncientDevil"
@@ -590,14 +526,6 @@ about = "The Blacksmith's weapon. It has been upgraded into a new weapon by Arti
 name = "L10UniqueLeafBlade"
 about = "The Blacksmith's weapon. It's quality has been upgraded by the Magic Artisan."
 
-[710025]
-name = "SmallPumpkin"
-about = "It's used to exchange for Huge Pumpkins or other rewards."
-
-[710026]
-name = "HugePumpkin"
-about = "It's used to join in the Halloween celebration events."
-
 [710027]
 name = "Candy"
 about = "Collect 3 Candies and give them to Jimmy to go on the adventure in the Maze."
@@ -637,10 +565,6 @@ about = "[Ghost Festival] A beautiful trophy medal, signifying pyrotechnic profi
 [710038]
 name = "PyroMedalLvl1"
 about = "[Ghost Festival] A beautiful trophy medal, signifying pyrotechnic proficiency."
-
-[710040]
-name = "BrightJade"
-about = "Take it and swap for Christmas Card making materials with Santa Claus in Twin City (424,363)."
 
 [710041]
 name = "AnswerSheet"
@@ -690,57 +614,9 @@ about = "The number 868 was written on the sheet. Maybe it is the answer to some
 name = "AnswerSheet"
 about = "The number 233 was written on the sheet. Maybe it is the answer to some question."
 
-[710060]
-name = "RedEasterEgg"
-about = "It's used in the Lucky Box Quest."
-
-[710061]
-name = "GreenEasterEgg"
-about = "It's used in the Lucky Box Quest."
-
-[710062]
-name = "BlueEasterEgg"
-about = "It's used in the Lucky Box Quest."
-
-[710063]
-name = "YellowEasterEgg"
-about = "It's used in the Lucky Box Quest."
-
 [710064]
 name = "WhiteEgg"
 about = "It's got from Tracy and used for exchange for other Striped Eggs."
-
-[710065]
-name = "RedStripedEgg"
-about = "It's used in the Easter Egg Exchange Quest."
-
-[710066]
-name = "PurpleStripedEgg"
-about = "It's used in the Easter Egg Exchange Quest."
-
-[710067]
-name = "YellowStripedEgg"
-about = "It's used in the Easter Egg Exchange Quest."
-
-[710068]
-name = "GreenStripedEgg"
-about = "It's used in the Easter Egg Exchange Quest."
-
-[710069]
-name = "PinkStripedEgg"
-about = "It's used in the Easter Egg Exchange Quest."
-
-[710070]
-name = "BlueStripedEgg"
-about = "It's used in the Easter Egg Exchange Quest."
-
-[710071]
-name = "BrownStripedEgg"
-about = "It's used in the Easter Egg Exchange Quest."
-
-[710072]
-name = "ColoredStone"
-about = "5 Colour Stones can exchange for an Easter Silver Pack at Tracy in Phoenix Castle."
 
 [710074]
 name = "LifeVanilla"
@@ -753,18 +629,6 @@ about = "It's used for saving Immortal Bai."
 [710077]
 name = "ClearPill"
 about = "It's used for saving Immortal Bai."
-
-[710100]
-name = "EasterEgg"
-about = "[Easter 2007] Hand it to Caroline (436 331) in Market."
-
-[710101]
-name = "PaintedEgg"
-about = "[Easter 2007] Be used to gather evil souls from monster bodies in Wind Plain and Forest."
-
-[710102]
-name = "RenascenceEgg"
-about = "[Easter 2007] 20 miserable souls in it. Hand it to GoddessGaea (435 383) in Twin City."
 
 [710119]
 name = "RobinBeak"
@@ -797,70 +661,6 @@ about = "You can swap it for EXP worth 10 EXP Balls only when you are at level 1
 [710185]
 name = "HolyWater"
 about = "The kindlings can only be planted with Holy Water."
-
-[710186]
-name = "OlympicKindling"
-about = "You can light up the Flame Tripod with the Olympic Kindling."
-
-[710187]
-name = "FootballTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 1st round)"
-
-[710188]
-name = "PoloTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 1st round)"
-
-[710189]
-name = "WrestlingTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 1st round)"
-
-[710190]
-name = "ArcheryTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 1st round)"
-
-[710191]
-name = "HorseRaceTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 1st round)"
-
-[710192]
-name = "FootballTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 2nd round)"
-
-[710193]
-name = "PoloTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 2nd round)"
-
-[710194]
-name = "WrestlingTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 2nd round)"
-
-[710195]
-name = "ArcheryTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 2nd round)"
-
-[710196]
-name = "HorseRaceTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 2nd round)"
-
-[710197]
-name = "FootballTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 3rd round)"
-
-[710198]
-name = "PoloTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 3rd round)"
-
-[710199]
-name = "WrestlingTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 3rd round)"
-
-[710200]
-name = "ArcheryTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 3rd round)"
-
-[710201]
-name = "HorseRaceTicket"
-about = "A lottery ticket may bring you unexpected surprise.( The 3rd round)"
 
 [710202]
 name = "BallsSetB"
@@ -901,10 +701,6 @@ about = "The dazzling light reveals the glory of its owners. You can swap it for
 [710211]
 name = "BronzeMedal"
 about = "It's a symbol for the ture heroes. You can swap it for some presents."
-
-[710212]
-name = "LotteryTicket"
-about = "Use the ticket to swap for a lottery chance. It will disappear after used."
 
 [710213]
 name = "GarmentTicket"
@@ -990,65 +786,9 @@ about = "A decoration in the house. Give it to Farmer Lynn."
 name = "SunJade"
 about = "A decoration in the house. Give it to Farmer Lynn."
 
-[710587]
-name = "PumpkinSeed"
-about = "Collect 5 Pumpkin Seeds and exchage them for a Big Pumpkin from King Jack."
-
 [710591]
 name = "GeniusBottle"
 about = "A magical exotic bottle from King Jack for collecting souls."
-
-[710592]
-name = "PumpkinBottle"
-about = "Collected enough souls. Give it to Pumpkin for experience of 1/6 EXP Ball."
-
-[710613]
-name = "ChristmasCard"
-about = "Hang it on the Christmas Trees during Dec 24 and 28, you'll get a Christmas Gift from Santa Claus the next day."
-
-[710614]
-name = "PeachFlower"
-about = "Take it and swap for Christmas Card making materials with Santa Claus in Twin City (424,363)."
-
-[710615]
-name = "ChristmasStocking(l)"
-about = "Swap it and the Christmas Stocking (r) with Santa Claus in Twin City (424,363) for Christmas Card making materials."
-
-[710616]
-name = "ChristmasStocking(r)"
-about = "Swap it and the Christmas Stocking (l) with Santa Claus in Twin City (424,363) for Christmas Card making materials."
-
-[710617]
-name = "FlowerRing"
-about = "Swap all 5 types of Rings you bought from 5 Ring Dealers for 1 Card making material with Santa Claus in Twin City (424,363)."
-
-[710618]
-name = "GrassRing"
-about = "Swap all 5 types of Rings you bought from 5 Ring Dealers for 1 Card making material with Santa Claus in Twin City (424,363)."
-
-[710619]
-name = "MistletoeRing"
-about = "Swap all 5 types of Rings you bought from 5 Ring Dealers for 1 Card making material with Santa Claus in Twin City (424,363)."
-
-[710620]
-name = "AngelRing"
-about = "Swap all 5 types of Rings you bought from 5 Ring Dealers for 1 Card making material with Santa Claus in Twin City (424,363)."
-
-[710621]
-name = "EvergreenRing"
-about = "Swap all 5 types of Rings you bought from 5 Ring Dealers for 1 Card making material with Santa Claus in Twin City (424,363)."
-
-[710622]
-name = "PinkGoldenEgg(g)"
-about = "Take it and swap for Christmas Card making materials with Santa Claus in Twin City (424,363)."
-
-[710623]
-name = "SnowGoldenEgg(g)"
-about = "Take it and swap for Christmas Card making materials with Santa Claus in Twin City (424,363)."
-
-[710624]
-name = "AngelGoldenEgg(g)"
-about = "Take it and swap for Christmas Card making materials with Santa Claus in Twin City (424,363)."
 
 [710634]
 name = "NinjaLetter"
@@ -1057,18 +797,6 @@ name = "NinjaLetter"
 name = "NinjaSpell"
 about = "[Ancient Devil Quest] Collect Amulets/Spell of five different classes to summon AncientDevil"
 
-[710641]
-name = "Milk"
-about = "Take 8 bottles of Milk and swap for Christmas Card making materials with Santa Claus in Twin City (424,363)."
-
-[710642]
-name = "FlowerPainting"
-about = "Take it and swap for Christmas Card making materials with Santa Claus in Twin City (424,363)."
-
-[710646]
-name = "Lute"
-about = "Take it and swap for Christmas Card making materials with Santa Claus in Twin City (424,363)."
-
 [710647]
 name = "SoundOfNature"
 about = "Swap it for the Lute from the Musician in Phoenix Castle (212,266)."
@@ -1076,54 +804,6 @@ about = "Swap it for the Lute from the Musician in Phoenix Castle (212,266)."
 [710648]
 name = "HardDrinks"
 about = "Swap it for the Drum Note from the Drummer in Twin City (455,291)."
-
-[710649]
-name = "DrumNote"
-about = "Take it and swap for Christmas Card making materials with Santa Claus in Twin City (424,363)."
-
-[710650]
-name = "SmellyJohn'sSeashell"
-about = "Swap 7 types of Seashells from 7 Johns together for 1 Christmas Card making material with Santa Claus in Twin City (424,363)."
-
-[710651]
-name = "LongJohn'sSeashell"
-about = "Swap 7 types of Seashells from 7 Johns together for 1 Christmas Card making material with Santa Claus in Twin City (424,363)."
-
-[710652]
-name = "ShortJohn'sSeashell"
-about = "Swap 7 types of Seashells from 7 Johns together for 1 Christmas Card making material with Santa Claus in Twin City (424,363)."
-
-[710653]
-name = "LittleJohn'sSeashell"
-about = "Swap 7 types of Seashells from 7 Johns together for 1 Christmas Card making material with Santa Claus in Twin City (424,363)."
-
-[710654]
-name = "ApostleJohn'sSeashell"
-about = "Swap 7 types of Seashells from 7 Johns together for 1 Christmas Card making material with Santa Claus in Twin City (424,363)."
-
-[710655]
-name = "OutdoorJohn'sSeashell"
-about = "Swap 7 types of Seashells from 7 Johns together for 1 Christmas Card making material with Santa Claus in Twin City (424,363)."
-
-[710656]
-name = "IndoorJohn'sSeashell"
-about = "Swap 7 types of Seashells from 7 Johns together for 1 Christmas Card making material with Santa Claus in Twin City (424,363)."
-
-[710657]
-name = "BlueMelodyRing"
-about = "Take it and swap for Christmas Card making materials with Santa Claus in Twin City (424,363)."
-
-[710667]
-name = "SpicySausages"
-about = "Quest item. Take it and you'll get a New Year Pack from twins."
-
-[710668]
-name = "RiceCake"
-about = "Quest item. Take it and you'll get a New Year Pack from twins."
-
-[710669]
-name = "FruitBasket(s)"
-about = "Quest item. Take it and you'll get a New Year Pack from twins."
 
 [710671]
 name = "YearGourd"
@@ -1862,10 +1542,6 @@ about = "Used for making cakes."
 name = "Egg"
 about = "Used for making cakes."
 
-[710972]
-name = "Wood"
-about = "It's made by the Wood and the Dyes. Use it in the Carnival."
-
 [710979]
 name = "CarvedWood"
 about = "Use the Dyes to make the mask."
@@ -2154,38 +1830,6 @@ about = "It's used to light the Firewood."
 name = "Firewood"
 about = "It's used to heat the pot of candies."
 
-[711117]
-name = "FlourishingChristmasTree"
-about = "Give it to the Christmas Tree Envoy (458,364) to get rewards!"
-
-[711121]
-name = "Water"
-about = "Make It Green Xmas. Adds 10 Nutrition points for your camp."
-
-[711122]
-name = "BoneMeal"
-about = "Make It Green Xmas. Adds 20 Nutrition points for your camp."
-
-[711123]
-name = "Manure"
-about = "Make It Green Xmas. Adds 30 Nutrition points for your camp."
-
-[711124]
-name = "LittleSnowBag"
-about = "Mr. Snowman Xmas. Adds 10 snow points for your camp."
-
-[711125]
-name = "SmallSnowBag"
-about = "Mr. Snowman Xmas. Adds 20 snow points for your camp."
-
-[711126]
-name = "BigSnowBag"
-about = "Mr. Snowman Xmas. Adds 30 snow points for your camp."
-
-[711127]
-name = "XmasStocking"
-about = "Empty stocking. Decorate the Xmas tree with the stocking to get a stocking full of gifts the next day."
-
 [711128]
 name = "Snowball"
 about = "A material for making snowman. Please hand in to the Snowman Maker."
@@ -2214,10 +1858,6 @@ about = "Beautiful vase."
 name = "SnowBoots"
 about = "A pair of warm and comfortable boots."
 
-[711137]
-name = "RoastTurkey"
-about = "Roast Turkey. A traditional dish for Christmas Dinner."
-
 [711138]
 name = "Copybook"
 about = "A copybook for practicing handwriting."
@@ -2225,22 +1865,6 @@ about = "A copybook for practicing handwriting."
 [711139]
 name = "PearlNecklace"
 about = "Beautiful pearl necklace. Favorite jewelry for girls."
-
-[711140]
-name = "XmasCandle"
-about = "A magic candle that will help you in the fight against Catern boss."
-
-[711142]
-name = "SnowDew"
-about = "A material for planting the Christmas tree. Please hand in to the Guild Gardener."
-
-[711143]
-name = "FrozenBone"
-about = "A material for planting the Christmas tree. Please hand in to the Guild Gardener."
-
-[711144]
-name = "WolfTooth"
-about = "A material for planting the Christmas tree. Please hand in to the Guild Gardener."
 
 [711145]
 name = "Starfragment"
@@ -2530,138 +2154,6 @@ about = "Obtained from the Poltergeists. It helps reveal ghosts' hidden secrets.
 name = "PTRInvitation"
 about = "Take it to Invitation Collector in Market (237,129). Top 2 servers with the most invitations can enter the Public Test Realm!"
 
-[711252]
-name = "FranceFancard"
-about = "If France enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711253]
-name = "MexicoFancard"
-about = "If Mexico enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711254]
-name = "UruguayFancard"
-about = "If Uruguay enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711255]
-name = "SouthAfricaFancard"
-about = "If SouthAfrica enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711256]
-name = "ArgentinaFancard"
-about = "If Argentina enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711257]
-name = "NigeriaFancard"
-about = "If Nigeria enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711258]
-name = "GreeceFancard"
-about = "If Greece enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711259]
-name = "SouthKoreaFancard"
-about = "If SouthKorea enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711260]
-name = "EnglandFancard"
-about = "If England enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711261]
-name = "USAFancard"
-about = "If USA enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711262]
-name = "SloveniaFancard"
-about = "If Slovenia enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711263]
-name = "AlgeriaFancard"
-about = "If Algeria enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711264]
-name = "GermanyFancard"
-about = "If Germany enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711265]
-name = "SerbiaFancard"
-about = "If Serbia enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711266]
-name = "GhanaFancard"
-about = "If Ghana enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711267]
-name = "AustraliaFancard"
-about = "If Australia enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711268]
-name = "NetherlandsFancard"
-about = "If Netherlands enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711269]
-name = "CameroonFancard"
-about = "If Cameroon enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711270]
-name = "DenmarkFancard"
-about = "If Denmark enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711271]
-name = "JapanFancard"
-about = "If Japan enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711272]
-name = "ItalyFancard"
-about = "If Italy enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711273]
-name = "ParaguayFancard"
-about = "If Paraguay enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711274]
-name = "SlovakiaFancard"
-about = "If Slovakia enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711275]
-name = "NewZealandFancard"
-about = "If NewZealand enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711276]
-name = "BrazilFancard"
-about = "If Brazil enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711277]
-name = "PortugalFancard"
-about = "If Portugal enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711278]
-name = "Coted'IvoireFancard"
-about = "If Coted'Ivoire enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711279]
-name = "KoreaDPRFancard"
-about = "If KoreaDPR enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711280]
-name = "SpainFancard"
-about = "If Spain enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711281]
-name = "ChileFancard"
-about = "If Chile enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711282]
-name = "SwitzerlandFancard"
-about = "If Switzerland enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711283]
-name = "HondurasFancard"
-about = "If Honduras enters the Round of 16, you can claim a gift from World Cup Envoy at Twin City (439, 361) during July 13th to July 19th."
-
-[711284]
-name = "WorldCupToken"
-about = "Collect 20 tokens to swap gift with World Cup Envoy."
-
 [711286]
 name = "BlueCard"
 about = "Give the card to the Card Collector (Twin City, 451,365) to answer some questions."
@@ -2884,10 +2376,6 @@ about = "A bucket of water. Hurry and deliver it to Han Cheng."
 name = "ColorfulStone"
 about = "With colorful veins, it's used to build and decorate a house."
 
-[711350]
-name = "PumpkinSeed"
-about = "Marsa's Pumpkin Seed. Return it to Marsa if you find it!"
-
 [711351]
 name = "BambooLiquid"
 about = "One of the carpenter's favourite tools."
@@ -2927,46 +2415,6 @@ about = "A sheep skin bag used to take in water."
 [711362]
 name = "QualityBezoar"
 about = "Quality Bezoar. Send it to Poison Master."
-
-[711384]
-name = "Dew(B)"
-about = "Used to plant Christmas Trees."
-
-[711385]
-name = "Dew(A)"
-about = "Used to plant Christmas Trees."
-
-[711386]
-name = "Fertilizer(B)"
-about = "Used to plant Christmas Trees."
-
-[711387]
-name = "Fertilizer(A)"
-about = "Used to plant Christmas Trees."
-
-[711388]
-name = "Pesticide(B)"
-about = "Used to plant Christmas Trees."
-
-[711389]
-name = "Pesticide(A)"
-about = "Used to plant Christmas Trees."
-
-[711390]
-name = "Snowball"
-about = "A frosty snowball, almost perfectly spherical! The Christmas Doll uses them to fight against the Demons."
-
-[711391]
-name = "MissingGift"
-about = "A small gift, decked with golden thread and wrapped in colorful paper. Return it to Santa Claus."
-
-[711392]
-name = "ChristmasStaffGift"
-about = "A special gift, wrapped with red and green bows and colorful paper. It's Santa's gift to the people helping out on Christmas!"
-
-[711393]
-name = "DisguiseHerb"
-about = "A magic Herb that can change the appearance of whoever eats it. The Christmas Envoy is looking for some."
 
 [711394]
 name = "BirthdayGift"
@@ -3220,10 +2668,6 @@ about = "Received from a soldier's corpse. Soldier Zhang may know something abou
 name = "ZenToken"
 about = "A token for the people with a Buddhist nature. Show it to Buddhist Zen in Twin City (451,350)."
 
-[711504]
-name = "SmallLotteryTicket"
-about = "Pay 3 Small Lottery Tickets to Lady Luck (Market 212,188) to play the lottery. You have chance to win a handsome prize!"
-
 [711506]
 name = "RedRose"
 about = "A 5 points Red Rose. Collect the Red Roses to gain points to be rewarded by Rose Fairy."
@@ -3307,26 +2751,6 @@ about = "One of the 7 Musical Notes. Can be used to swap for a reward with the M
 [711527]
 name = "Note'Ti'"
 about = "One of the 7 Musical Notes. Can be used to swap for a reward with the Musician, after you gather all 7 notes."
-
-[711528]
-name = "PaperCrane"
-about = "Easter keepsake. Gather 5 different keepsakes and swap them for a prize from Xiao Qi."
-
-[711529]
-name = "BeastHorn"
-about = "Easter keepsake. Gather 5 different keepsakes and swap them for a prize from Xiao Qi."
-
-[711530]
-name = "ColorfulShell"
-about = "Easter keepsake. Gather 5 different keepsakes and swap them for a prize from Xiao Qi."
-
-[711531]
-name = "RainbowCandy"
-about = "Easter keepsake. Gather 5 different keepsakes and swap them for a prize from Xiao Qi."
-
-[711532]
-name = "SilverBadge"
-about = "Easter keepsake. Gather 5 different keepsakes and swap them for a prize from Xiao Qi."
 
 [711533]
 name = "BrokenAncientTome"
@@ -3420,14 +2844,6 @@ about = "It's the perfect material to forge weapons of devastating power. Delive
 name = "SealingBead(Full)"
 about = "There are already 10 monsters sealed in the bead. Give it to Guan Yun."
 
-[711571]
-name = "StolenGem"
-about = "Gift for Thanksgiving Day. Retrieve 5 of them from the Pirate Octopus Gang and deliver them to Officer Chang."
-
-[711572]
-name = "StolenJade"
-about = "Gift for Thanksgiving Day. Retrieve 10 of them from the Pirate Octopus Gang and deliver them to Officer Chang."
-
 [711580]
 name = "WrappingPaper"
 about = "This beautiful red paper is the best thing to wrap a gift with."
@@ -3435,10 +2851,6 @@ about = "This beautiful red paper is the best thing to wrap a gift with."
 [711581]
 name = "ColorfulRibbon"
 about = "The ribbon will look great on any holiday gift."
-
-[711582]
-name = "ChristmasGift"
-about = "It contains a toy pack. You can exchange it for a Snow Cabinet Pack from Sion."
 
 [711599]
 name = "PirateCertificate"
@@ -3486,25 +2898,9 @@ about = "A letter from Zephel to the Bandit Lord, which records the defensive di
 name = "Bandit'sCoat"
 about = "Stolen from Bandits in Phoenix Castle or on the Island. Deliver it to General Cedric and he will disguise you as a bandit."
 
-[711629]
-name = "Souvenir"
-about = "A beautiful anniversary souvenir. Deliver it to General Cedric in Twin City."
-
 [711632]
 name = "GuQin"
 about = "An ancient Chinese musical instrument. Playing it makes you look like a superstar!"
-
-[711633]
-name = "WhiteEgg"
-about = "A normal egg. The Easter Bunny wants to use it to make the colorful Easter Eggs."
-
-[711634]
-name = "EasterEgg"
-about = "A gorgeously colored egg made with the special dye. They are very popular during Easter."
-
-[711635]
-name = "BeautifulEasterEgg"
-about = "A gaily colored egg made from the most beautiful of dyes. The best gift for Easter!"
 
 [711636]
 name = "SecretLetter"
@@ -3570,14 +2966,6 @@ about = "One of the materials needed to make a soul pill. It will disappear in 1
 name = "SoulGrass"
 about = "One of the materials needed to make a soul pill. It will disappear in 12 hours."
 
-[711665]
-name = "EntryTokenA"
-about = "With this token, you can participate the Cross-server CTF"
-
-[711666]
-name = "EntryTokenB"
-about = "With this token, you can participate the Cross-server CTF"
-
 [711679]
 name = "PerformerCard"
 about = "This special card is required to join the Performer sub-class. You can swap 15 Orchids for it from the Lead Performer."
@@ -3589,18 +2977,6 @@ about = "A mysterious book of martial art. Collect 6/9/12/18 Mighty Books and sw
 [711685]
 name = "BloodCore"
 about = "You got this magical core from the Giant Apes. Go unlock the Divine Box when you collect enough cores."
-
-[711686]
-name = "BronzeMedal"
-about = "Give this medal to the Medal Registrar to get 1 point in the Guild Medal Rush competition."
-
-[711687]
-name = "SilverMedal"
-about = "Give this medal to the Medal Registrar to get 5 points in the Guild Medal Rush competition."
-
-[711688]
-name = "GoldMedal"
-about = "Give this medal to the Medal Registrar to get 15 points in the Guild Medal Rush competition."
 
 [711690]
 name = "Fruit"
@@ -3646,17 +3022,9 @@ about = "A strange berry. BerryGirl (478,428) is looking for it."
 name = "FlameBerry"
 about = "A strange berry. BerryGirl (478,428) is looking for it."
 
-[711701]
-name = "PresentBox"
-about = "Santa Claus uses it to store presents. Deliver 400 boxes to him to get a reward."
-
 [711702]
 name = "CardCertificate"
 about = "Swap it for a card with the Card Swapper (512,428)."
-
-[711708]
-name = "SmallPresent"
-about = "Obtained from the Present Giver. Hang it on the Christmas Tree to make a wish."
 
 [711711]
 name = "TwinLotuses"
@@ -3714,14 +3082,6 @@ about = "The Pink Rabbit's favorite food, which can be found while hunting. Try 
 name = "ChocolateBar"
 about = "Violet Rabbit's favorite, which can be obtained from hunting. Try to use it to swap for an egg with the Violet Rabbit."
 
-[711731]
-name = "ToughEgg"
-about = "An Easter Egg with a hard shell. There is an Easter Coupon inside!"
-
-[711732]
-name = "EasterCoupon"
-about = "Found inside a Tough Egg. Give it to the Easter Egg Master to receive a prize!"
-
 [711733]
 name = "Rock"
 about = "Used to open the Tough Eggs."
@@ -3773,14 +3133,6 @@ about = "When you collect 15 Fancy Crystal, you can ask Luck Imp to transform yo
 [711763]
 name = "WishingGem"
 about = "This gem worth 10 CPs can be used to make a wish at the Wishing Elf. Talk to Fairy Sara for details."
-
-[711771]
-name = "SuperSpiritTooth"
-about = "Collect 20 Super Spirit Teeth to trade for a prize from the Guild Honor Officer."
-
-[711772]
-name = "CenturyGinseng"
-about = "Collect 50 Century Ginsengs to trade for a prize from the Guild Honor Officer."
 
 [711774]
 name = "PheasantHeart"
@@ -3934,41 +3286,9 @@ about = "The beating heart of a demon beast! Used to create a Magic Soul Scroll.
 name = "DarkLadyHeart"
 about = "The beating heart of a demon beast! Used to create a Magic Soul Scroll."
 
-[711812]
-name = "SoulStone"
-about = "Collect 20 Soul Stones to trade for a prize from the Guild Honor Officer."
-
 [711823]
 name = "RegretfulTear"
 about = "Predator's tear. Give it together with the Ancient Whip to the Tamer for a reward."
-
-[711885]
-name = "MatchToken"
-about = "Used to join the Cross-server Elite Team PK Tournament which begins on Dec. 21st, 2013. Can be distributed to team members."
-
-[711886]
-name = "Team9BetTicket"
-about = "An official bet ticket for Team 9 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[711887]
-name = "Team10BetTicket"
-about = "An official bet ticket for Team 10 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[711888]
-name = "Team11BetTicket"
-about = "An official bet ticket for Team 11 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[711889]
-name = "Team12BetTicket"
-about = "An official bet ticket for Team 12 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[711890]
-name = "Team13BetTicket"
-about = "An official bet ticket for Team 13 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[711891]
-name = "Team14BetTicket"
-about = "An official bet ticket for Team 14 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
 
 [711892]
 name = "LoyalToken"
@@ -3992,26 +3312,6 @@ about = "Give it to Mr.Like in Twin City (273,385) to show your affection to CO.
 
 [720004]
 name = "ForgingRec."
-
-[720020]
-name = "StatueScroll"
-about = "Use it to place the statue of the guild"
-
-[720021]
-name = "GuildTransport1"
-about = "Set up the first guild transport."
-
-[720022]
-name = "GuildTransport2"
-about = "Set up the second guild transport."
-
-[720023]
-name = "GuildTransport3"
-about = "Set up the third guild transport."
-
-[720024]
-name = "GuildTransport4"
-about = "Set up the fourth guild transport."
 
 [720027]
 name = "MeteorScroll"
@@ -4120,14 +3420,6 @@ about = "Use it to restore your MP."
 name = "LoquatWine"
 about = "Use it to restore your XP Circle."
 
-[720093]
-name = "Chocolate"
-about = "[Easter 2007] Special for Easter 2007. Use it to recover your HP."
-
-[720094]
-name = "EasterFireworks"
-about = "[Easter 2011] Special for Easter 2011."
-
 [720098]
 name = "1hourBlessingStone"
 about = "Right click to obtain a 1 hour Heaven Blessing."
@@ -4148,33 +3440,9 @@ about = "Right click to gain a 1 hour defense bonus."
 name = "DelicateFlowerBag"
 about = "Right click to receive 3 Orchids and 3 Lilies!"
 
-[720121]
-name = "EasterGoldPack"
-about = "Open to get the best Lucky Box Quest reward."
-
-[720122]
-name = "EasterSilverPack"
-about = "Open to get the alright Lucky Box Quest reward."
-
-[720123]
-name = "EasterBronzePack"
-about = "Open to get the good Lucky Box Quest reward."
-
-[720124]
-name = "EasterFlamePack"
-about = "It's the reward for the Easter Egg Exchange Quest."
-
-[720125]
-name = "LuckyBoxPack"
-about = "It's the reward for the Seek Easter Egg Quest."
-
 [720126]
 name = "WisePack"
 about = "It's the reward for the Immortal Legend Quest."
-
-[720127]
-name = "EasterDisguiseEgg"
-about = "It's used to become a Fire Rat."
 
 [720128]
 name = "PenitenceAmulet"
@@ -4220,54 +3488,6 @@ about = "Right click to release the Evil Enchantress. Kill it to win rewards."
 name = "RefineryBadge"
 about = "It's used to exchange for refinery packs."
 
-[720150]
-name = "XmasSocking"
-about = "[2007 Christmas] Right click on it to wear it and turn into a Christmas Elf."
-
-[720151]
-name = "CarolPage1"
-about = "[2007 Christmas] The first sheet music of the stolen carol. Right click on it to check the content."
-
-[720152]
-name = "CarolPage2"
-about = "[2007 Christmas] The second sheet music of the stolen carol. Right click on it to check the content."
-
-[720153]
-name = "CarolPage3"
-about = "[2007 Christmas] The third sheet music of the stolen carol. Right click on it to check the content."
-
-[720154]
-name = "CarolPage4"
-about = "[2007 Christmas] The fourth sheet music of the stolen carol. Right click on it to check the content."
-
-[720155]
-name = "CarolPage5"
-about = "[2007 Christmas] The fifth sheet music of the stolen carol. Right click on it to check the content."
-
-[720156]
-name = "MusicBook"
-about = "[2007 Christmas] You have learnt the whole carol. Please hand it to ConductorDarwen in the Twin City (428,261)."
-
-[720157]
-name = "XmasCandy"
-about = "[2007 Christmas] It's what Candyman rewards you. Right click on it to see what you will obtain."
-
-[720158]
-name = "XmasCandyBag"
-about = "[2007 Christmas] It's what Candyman rewards you. Right click on it to obtain 3 XmasCandies."
-
-[720159]
-name = "StolenGift"
-about = "[2007 Christmas] Please hand it to Santa in Twin City (449,369)."
-
-[720160]
-name = "XmasGift"
-about = "[2007 Christmas] The reward that Santa gave you. Right click on it to obtain the gifts."
-
-[720161]
-name = "BagOfSugar"
-about = "[2007 Christmas] The lost sugar. If you hand five to Candyman, he will reward you."
-
 [720162]
 name = "FlarePack"
 about = "Right click to get rewards. Kill the Calves and Robbers to get it."
@@ -4295,10 +3515,6 @@ about = "Hold it to transform. Right click to use it."
 [720168]
 name = "OddStone"
 about = "Right click to use the stone when you are in House Labyrinth 2."
-
-[720169]
-name = "HalloweenInvitation"
-about = "Right click to read."
 
 [720170]
 name = "GuisePillA"
@@ -4676,10 +3892,6 @@ about = "Right click to send blessing and all the players will see it."
 name = "TransformToken"
 about = "Right click to randomly transform into a monster."
 
-[720265]
-name = "ColorfulFirework"
-about = "Right click to light the firework and celebrate Christmas!"
-
 [720267]
 name = "LotusTart"
 about = "Superior tart. HP:+4815."
@@ -4756,10 +3968,6 @@ about = "Right click to dye the Wrapper."
 name = "Spade"
 about = "Right click to dig out the Saltpetre."
 
-[720295]
-name = "ChristmasPurse"
-about = "It's used to hold Christmas Coins. Right click to check yout total."
-
 [720296]
 name = "ChristmasTreeSeed"
 about = "Right click to plant in your house. Water it with Dew."
@@ -4824,10 +4032,6 @@ about = "For the Eating Contest. Right click to drink it for 10 food points. It 
 name = "Pudding"
 about = "For the Eating Contest. Right click to eat it for 5 food points. It may act peculiarly on you sometimes."
 
-[720356]
-name = "MerryPack"
-about = "Right click for 10 Xmas Coins."
-
 [720357]
 name = "3DaysBlessing"
 about = "Right click it to get 3 days' Heaven Blessing."
@@ -4840,14 +4044,6 @@ about = "Right click it to learn a partner dance, the Felicity."
 name = "RoastTurkey"
 about = "Recover HP&MP. 20 of them will turn you to a Turkey"
 
-[720361]
-name = "Pumpkin'sBag"
-about = "Open it and expect surprise"
-
-[720362]
-name = "FatPumpkin"
-about = "It is wanted by Shuanger"
-
 [720363]
 name = "Spinach"
 about = "It can recover your HP&MP"
@@ -4856,45 +4052,13 @@ about = "It can recover your HP&MP"
 name = "BeanStalk"
 about = "It can recover your HP&MP"
 
-[720365]
-name = "Shampoo"
-about = "Pumpkins' Shampoo"
-
-[720366]
-name = "LoveLetter"
-about = "A pumpkin's love letter"
-
-[720367]
-name = "Roses"
-about = "Thanksgiving gift"
-
-[720368]
-name = "NaughtyPumpkin"
-about = "It will change you to a monster"
-
-[720369]
-name = "ThanksgivingBag"
-about = "Open it and expect surprises"
-
 [720370]
 name = "800pRoastTurkey"
 about = "It will change you to a Turkey"
 
-[720371]
-name = "EvilPumpkin"
-about = "It will change you to a Monster"
-
-[720372]
-name = "ChristmasBag"
-about = "Used to hold gifts"
-
 [720374]
 name = "GiftBag"
 about = "Contains gifts"
-
-[720378]
-name = "ChristmasCandy"
-about = "Recover MP"
 
 [720379]
 name = "Egg"
@@ -5046,10 +4210,6 @@ about = "Right click to get a 1 Socket +3 Elite Bone Bracelet, 1 Super Phoenix G
 [720574]
 name = "EliteEarringsPack"
 about = "Right click to get a 1 Socket +3 Elite Heart of Ocean, 1 Super Dragon Gem, 2 EXP Balls, 1 Praying Stone (M) and 1 Meteor Scroll."
-
-[720575]
-name = "ChristmasBox"
-about = "Right click to get 1 Christmas Cap, 1 Firework Stick and 10 Lottery Tickets."
 
 [720576]
 name = "+3StonePack"
@@ -5651,14 +4811,6 @@ about = "Open it to receive 3 CPs (Bound)!"
 name = "CloudCPBox"
 about = "Open it to receive 5 CPs (Bound)!"
 
-[720744]
-name = "AnniversaryPack"
-about = "Obtained from the Wu Xing Box quest. Right click to open the pack."
-
-[720745]
-name = "AnniversaryDisguiseEgg"
-about = "Right click to disguise yourself as a Ratling."
-
 [720746]
 name = "+3StonePack"
 about = "Right click for a +3 Stone and an EXP Potion."
@@ -5706,10 +4858,6 @@ about = "Right click for a Super Heaven Fan and a Praying Stone (S) (Bound)."
 [720757]
 name = "EXPBallPack"
 about = "Right click for 10 EXP Balls and an EXP Potion."
-
-[720758]
-name = "LotteryTicketPack"
-about = "Right click for 10 Lottery Tickets and an EXP Potion."
 
 [720759]
 name = "PrayingStonePack"
@@ -5774,10 +4922,6 @@ about = "Right click for a Sash (L)."
 [720774]
 name = "StudyBook(Arena)"
 about = "A prize from the Arena. Untradable. Right click it to receive 50 Study Points. You can only use such a book once a day."
-
-[720775]
-name = "StudyBook(Race)"
-about = "A prize from the Horse Race. Untradable. Right click it to receive 50 Study Points. You can only use such a book once a day."
 
 [720776]
 name = "SoulBead"
@@ -5922,30 +5066,6 @@ about = "Set off the fireworks to celebrate Labor Day in Twin City (430,291)!"
 [720814]
 name = "LaborFireworks3"
 about = "Set off the fireworks to celebrate Labor Day in Twin City (428,253)!"
-
-[720815]
-name = "CupofVictory"
-about = "A gift for the top fan of the 2010 World Cup champions! Right click to open."
-
-[720816]
-name = "CupofVictoryPack"
-about = "A gift for the fans of the 2010 World Cup champions! Right click to open."
-
-[720817]
-name = "CupofGlory"
-about = "A gift for the top fan of the 2nd place team in the 2010 World Cup! Right click to open."
-
-[720818]
-name = "CupofGloryPack"
-about = "A gift for the fans of the 2nd place team in the 2010 World Cup! Right click to open."
-
-[720819]
-name = "CupofLife"
-about = "A gift for the top fan of the 3rd place team in the 2010 World Cup! Right click to open."
-
-[720820]
-name = "CupofLifePack"
-about = "A gift for the fans of the 3rd place team in the 2010 World Cup! Right click to open."
 
 [720821]
 name = "SemifinalPack(TopFans)"
@@ -6135,42 +5255,6 @@ about = "The medicine made by Apothecary. Right click to use it to transmute int
 name = "WearyPill"
 about = "A pill that can enfeeble the other creatures. Right click to use!"
 
-[720873]
-name = "LotteryTicketPack(5)"
-about = "Right click to open it and get 5 Lottery Tickets."
-
-[720874]
-name = "HorseRacingPointsPack(10K)"
-about = "Right click it to obtain 10K Horse Racing Points."
-
-[720875]
-name = "HorseRacingPointsPack(8K)"
-about = "Right click it to obtain 8K Horse Racing Points."
-
-[720876]
-name = "HorseRacingPointsPack(7K)"
-about = "Right click it to obtain 7K Horse Racing Points."
-
-[720877]
-name = "HorseRacingPointsPack(6K)"
-about = "Right click it to obtain 6K Horse Racing Points."
-
-[720878]
-name = "HorseRacingPointsPack(5K)"
-about = "Right click it to obtain 5K Horse Racing Points."
-
-[720880]
-name = "HorseRacingPointsPack(3K)"
-about = "Right click it to obtain 3K Horse Racing Points."
-
-[720881]
-name = "HorseRacingPointsPack(2K)"
-about = "Right click it to obtain 2K Horse Racing Points."
-
-[720882]
-name = "LotteryTicketPack(Big)"
-about = "Right click to open it and get 5 Lottery Ticket Packs (5)."
-
 [720883]
 name = "ModestyBookPack(10)"
 about = "Right click to open it and get 10 Modesty Books."
@@ -6187,17 +5271,9 @@ about = "Right click to open it and get 5 Super Tortoise Gems."
 name = "BigSkillProficiencyPack"
 about = "Right click to open it and get 5 Skill Proficiency Pack ."
 
-[720887]
-name = "10KHorseRacingPointsPack(5)"
-about = "Right click to open it and get 5 Horse Racing Points Packs (10K)."
-
 [720888]
 name = "Class5MoneyBag(5)"
 about = "Right click to open it and get 5 Class5 Money Bags."
-
-[720889]
-name = "LotteryTicketPack(3)"
-about = "Right click to open it and get 3 Lottery Ticket Packs (5)."
 
 [720890]
 name = "ModestyBookPack(5)"
@@ -6223,30 +5299,6 @@ about = "Right click to open it and get 5 Endurance Books."
 name = "EnduranceBookPack(4)"
 about = "Right click to open it and get 4 Endurance Books."
 
-[720896]
-name = "8KHorseRacingPointsPack(5)"
-about = "Right click to open it and get 5 Horse Racing Points Packs (8K)."
-
-[720897]
-name = "7KHorseRacingPointsPack(5)"
-about = "Right click to open it and get 5 Horse Racing Points Packs (7K)."
-
-[720898]
-name = "6KHorseRacingPointsPack(5)"
-about = "Right click to open it and get 5 Horse Racing Points Packs (6K)."
-
-[720899]
-name = "5KHorseRacingPointsPack(5)"
-about = "Right click to open it and get 5 Horse Racing Points Packs (5K)."
-
-[720900]
-name = "3KHorseRacingPointsPack(5)"
-about = "Right click to open it and get 5 Horse Racing Points Packs (3K)."
-
-[720901]
-name = "2KHorseRacingPointsPack(5)"
-about = "Right click to open it and get 5 Horse Racing Points Packs (2K)."
-
 [720902]
 name = "SkillProficiencyPack"
 about = "Right click to open it and get 1 Skill Proficiency Book."
@@ -6263,10 +5315,6 @@ about = "Right click to get 5 Weapon Accessory Pack (1)."
 name = "RefineryPack"
 about = "Open the Refinery Pack, you will have certain chance to get Level 2 to Level 4 refinery items."
 
-[720912]
-name = "RomanceBox"
-about = "Right click to open the box and get special gifts for Chinese Valentine's Day."
-
 [720913]
 name = "WeaponSoulPack"
 about = "Right click to receive a Wand Soul Lv30/Blade Soul Lv30/Bow Soul Lv30/Backsword Soul Lv25."
@@ -6274,14 +5322,6 @@ about = "Right click to receive a Wand Soul Lv30/Blade Soul Lv30/Bow Soul Lv30/B
 [720914]
 name = "UniqueCriticalStrikePack"
 about = "Right click to receive a Unique Critical Strike/Skill Critical Strike Refinery material."
-
-[720935]
-name = "HalloweenSack"
-about = "A gift from Marsa for this Halloween. Right click to open."
-
-[720936]
-name = "HalloweenPack"
-about = "A gift from Marsa for this Halloween. Right click to open."
 
 [720937]
 name = "JadeFlask(Empty)"
@@ -6310,14 +5350,6 @@ about = "Can be received by exchanging 3 Exorcism Tokens. Right click to open."
 [720954]
 name = "TeamArenaPack"
 about = "The reward for fighting in the Team Arena 20 times, or winning 9 times in a day. Open it to receive EXP worth 1 EXP Ball."
-
-[720955]
-name = "XmasGiftPack"
-about = "Xmas belongs to all creatures! Santa Claus has made some gifts for the monsters and asked you to distribute the gifts to them."
-
-[720956]
-name = "ChristmasFireworks"
-about = "A special Christmas Firework made by Santa Claus, himself! Set it off and your wishes will come true!"
 
 [720957]
 name = "DragonSoulPack"
@@ -6587,10 +5619,6 @@ about = "Right click to obtain 4,000 CPs."
 name = "PinkCPBag"
 about = "Right click to obtain 5,000 CPs."
 
-[721050]
-name = "GuildPack"
-about = "You can open this pack for 7 times in a month to get various kinds of gifts."
-
 [721056]
 name = "GrayCPBag"
 about = "Right click to obtain 5,400 CPs."
@@ -6674,10 +5702,6 @@ about = "A Romance Pack. You can open it 10 times in 10 different day to get the
 [721088]
 name = "PassionPack"
 about = "A Passion Pack. You can open it 10 times in 10 different day to get the gifts inside. Monk & Saint can't open the pack."
-
-[721089]
-name = "ChristmasSalesPack"
-about = "Christmas Gift Pack. Right click to receive nice gifts."
 
 [721091]
 name = "FiendLairPermit(F11)"
@@ -7083,10 +6107,6 @@ about = "[Windbell Quest] Take it to find the Soldier Leader in Love Canyon"
 name = "Windbell"
 about = "[Windbell Quest] Give it to Shirley"
 
-[721212]
-name = "LoverPack"
-about = "A Valentine's Day gift pack with an affectionate couple of mandarin duck. Right click to open it!"
-
 [721216]
 name = "RosePetal"
 about = "A petal from a beautiful Red Rose. Collect 15 Rose Petals to make 3 Red Roses."
@@ -7250,18 +6270,6 @@ about = "[First Rebirth Quest] A required material to complete the first rebirth
 [721260]
 name = "HollowPack"
 about = "Open to receive a gift."
-
-[721261]
-name = "Bomb"
-about = "Blows up the Guild gate and kills Bomb user."
-
-[721262]
-name = "Saltpeter"
-about = "[Blow Up the Guild Gate Quest] A Bomb material."
-
-[721263]
-name = "Sulphur"
-about = "[Blow Up the Guild Gate Quest] A Bomb material."
 
 [721266]
 name = "MonkChampionPack"
@@ -7462,26 +6470,6 @@ about = "Rose is the symbol of love and romance. Right click to use."
 [721320]
 name = "Script"
 about = "A magic Lovers Script."
-
-[721321]
-name = "Chocolate"
-about = "A box of delicious chocolates is one of the best gifts for Valentine's Day! Right click to use."
-
-[721324]
-name = "FaithPack"
-about = "A silk gift pack full of fabulous Valentine's Day gifts. Right click to open it!"
-
-[721325]
-name = "RomancePack"
-about = "A silk gift pack full of fabulous Valentine's Day gifts. Right click to open it!"
-
-[721326]
-name = "EternalPack"
-about = "A silk gift pack full of fabulous Valentine's Day gifts. Right click to open it!"
-
-[721329]
-name = "MoonlightPack"
-about = "You killed a Thrilling Spook and received a big pack, which contains Chinese Valentine's gifts!"
 
 [721347]
 name = "GrottoKey"
@@ -7874,38 +6862,6 @@ about = "[Treasure Labyrinth Quest] Open to get prize"
 name = "CloudBox"
 about = "[Treasure Labyrinth Quest] Open to get prize"
 
-[721600]
-name = "RoseCard"
-about = "[Valentines2008] This beautiful rose card carries the intentions of love."
-
-[721601]
-name = "LilyCard"
-about = "[Valentines2008] This beautiful lily card carries the intentions of love."
-
-[721602]
-name = "CarnationCard"
-about = "[Valentines2008] This beautiful carnation card carries the intentions of love."
-
-[721603]
-name = "LovePouch"
-about = "[Valentines2008] The matchmaker's beautiful treasure can wrap a bouquet of unearthly beauty."
-
-[721604]
-name = "Sunshineflower"
-about = "[Valentines2008] A bright flower, from the Tree of Sunshine. Combine with 3 other flowers at the love pond for a bouquet!"
-
-[721605]
-name = "Rageflower"
-about = "[Valentines2008] A wild flower, plucked from the Tree of Rage. Combine with 3 other flowers at the love pond for a bouquet!"
-
-[721606]
-name = "Teardropflower"
-about = "[Valentines2008] A weeping flower, from the Tree of Teardrops. Combine with 3 other flowers at the love pond for a bouquet!"
-
-[721607]
-name = "Peaceflower"
-about = "[Valentines2008] A colorful flower, granted by the Tree of Joy. Combine with 3 other flowers at the love pond for a bouquet!"
-
 [721608]
 name = "LoveBouquet"
 about = "A bouquet of unearthly beauty, graceful as a dream."
@@ -7918,25 +6874,9 @@ about = "The red rose symbolizes love. Give it to the prince who would suit Prin
 name = "WhiteRose"
 about = "The white rose symbolizes friendship. Give it to a prince who is not worthy of the princess."
 
-[721611]
-name = "PrinceAutograph"
-about = "[Valentines2008] An autographed watercolor portrait of Prince Hu is every girls' daydream..."
-
-[721612]
-name = "SwordOfStrength"
-about = "[Valentines2008] Prince Lu's sword is an ancient family heirloom. Only the strongest can wield it."
-
-[721613]
-name = "GoldenCoffer"
-about = "[Valentines2008] Covered in precious jewels. Prince Wu's resplendid golden coffer could neither be bought nor sold."
-
 [721614]
 name = "FloralRing"
 about = "This ring was forged by the beauty and love of Dreamland."
-
-[721615]
-name = "LoveSeed"
-about = "[Valentines2008] This seed is required to speak with the Dreamy Queen, owner of the Floral Ring."
 
 [721616]
 name = "Invitation"
@@ -7945,26 +6885,6 @@ about = "[Valentines2008] An invitation to the manor house. Right click to use, 
 [721617]
 name = "PinkRose"
 about = "A simple, yet fragrant flower. An appropriate gift for first meetings with new accquaintances."
-
-[721618]
-name = "WoodlandFlute"
-about = "[Valentines2008] Only this flute, made from enchanted oak can wake the spirit of an ancient tree."
-
-[721619]
-name = "PrinceReward"
-about = "[Valentines2008] The prince's most treasured gift. Right-click to open."
-
-[721620]
-name = "PrinceBlessing"
-about = "[Valentines2008] The prince's reward. Right-click to reduce the player's PK value."
-
-[721621]
-name = "CrimsonBouquet"
-about = "[Valentines2008] This beautiful gem symbolizes true love."
-
-[721622]
-name = "CreamBouquet"
-about = "[Valentines2008] This beautiful gem symbolizes long lasting friendship, but not love."
 
 [721623]
 name = "AttackPot(15m)"
@@ -8234,10 +7154,6 @@ about = "It can decrease 30 PK points for its user if used."
 name = "QuestChanceA"
 about = "Right click it and gain an extra chance for doing the Demon Exterminators Quest. Only can be used once a day."
 
-[721775]
-name = "OlympicPack"
-about = "It will give you a random type of bonus, such as Attack, Defense, or Accuracy bonus."
-
 [721776]
 name = "Manna"
 about = "Take it to the Magpie Master. Every 100 bottles can summon 2 Magpies."
@@ -8382,62 +7298,6 @@ about = "Give this to Obscure Warrior."
 name = "BladeGhostFang"
 about = "Take 5 of these and give them to Obscure Warrior."
 
-[721850]
-name = "LoveBox"
-about = "[Mid-Autumn] A box which you can put in the Peace Cake, Husband Cake and Wife Cake. It can't be traded."
-
-[721851]
-name = "FlowerBox"
-about = "[Mid-Autumn] A box which you can put in the Nut Cake and Sweet Bean Cake. It can't be traded."
-
-[721852]
-name = "LunarBox"
-about = "[Mid-Autumn] A box which you can put in the Blessing Cake and Sugar Cake. It can't be traded."
-
-[721853]
-name = "ReunionBox"
-about = "[Mid-Autumn] A box which you can put in the Sesame Cake and Ham Cake. It can't be traded."
-
-[721854]
-name = "TheAnalects"
-about = "[Mid-Autumn] It can't be traded. Right click to read."
-
-[721855]
-name = "Balladry"
-about = "[Mid-Autumn] It can't be traded. Right click to read."
-
-[721856]
-name = "Poem"
-about = "[Mid-Autumn] It can't be traded. Right click to read."
-
-[721857]
-name = "NurseryRhyme"
-about = "[Mid-Autumn] It can't be traded. Right click to read."
-
-[721858]
-name = "LovePackage"
-about = "[Mid-Autumn] Take it to Confucius in Twin City (395,294) to swap for the Analects. It can't be traded."
-
-[721859]
-name = "FlowerPackage"
-about = "[Mid-Autumn] Take it to the Widow in Phoenix Castle (162,261) to swap for a Balladry. It can't be traded."
-
-[721860]
-name = "LunarPackage"
-about = "[Mid-Autumn] Take it to the Poet in Wind Plain (557,642) to swap for a Poem. It can't be traded."
-
-[721861]
-name = "ReunionPackage"
-about = "[Mid-Autumn] Take it to the Servantgirl in Maple Forest (782,462) to swap for a Nursery Rhyme. It can't be traded."
-
-[721862]
-name = "AutumnFirework"
-about = "[Mid-Autumn] The firework for the Mid-Autumn Day, which cannot be traded. Right click to use in Twin City (440,379)."
-
-[721863]
-name = "FireworkPack"
-about = "[Mid-Autumn] 5 Autumn Fireworks in the pack. Right click to use. It cannot be traded."
-
 [721870]
 name = "ZenScripture"
 about = "Louis is looking for it."
@@ -8574,22 +7434,6 @@ about = "A special stone that is used to fuse into Rune Jade and Moon Jade. Righ
 name = "OceanStone"
 about = "A special stone that is used to fuse into Sun Jade and Moon Jade. Right click to use."
 
-[721954]
-name = "TransformCandy"
-about = "The candy for Halloween. Right click to transform for 1 minute."
-
-[721955]
-name = "FireworksBag"
-about = "Right click it to celebrate Halloween!"
-
-[721960]
-name = "BigPumpkin"
-about = "Right click to help ghosts regenerate and get your reward."
-
-[721961]
-name = "NaughtyPumpkin"
-about = "Right click to transform everyone in Sleepless Valley into Pumpkins."
-
 [721962]
 name = "King'sFireworks"
 about = "Right click to set off fireworks. (Only used in Phoenix Castle.)"
@@ -8601,30 +7445,6 @@ about = "Right click to summon darkness and set off fireworks. (Only used in Pho
 [721964]
 name = "DrinkingFountain"
 about = "Right click to fill it with water. You will find something interesting."
-
-[721965]
-name = "HalloweenGuide"
-about = "Right click to check details about the Halloween event."
-
-[721970]
-name = "PumpkinBox"
-about = "Right click to get a Halloween gift from King Jack."
-
-[721976]
-name = "10-TicketPack"
-about = "Right click to get 10 Lottery Tickets from this special pack."
-
-[721977]
-name = "3-TicketPack"
-about = "Right click to get 3 Lottery Tickets from this special pack."
-
-[721978]
-name = "5-TicketPack"
-about = "Right click to get 5 Lottery Tickets from this special pack."
-
-[721979]
-name = "8-TicketPack"
-about = "Right click to get 8 Lottery Tickets from this special pack."
 
 [722000]
 name = "BlackBone"
@@ -8653,74 +7473,6 @@ about = "Activate the trap"
 [722020]
 name = "MysticKey"
 about = "Activate the trap"
-
-[722022]
-name = "Egg(Jupiter)"
-about = "Easter Quest."
-
-[722023]
-name = "Egg(Mercury)"
-about = "Easter Quest."
-
-[722024]
-name = "Egg(Mars)"
-about = "Easter Quest."
-
-[722025]
-name = "Egg(Saturn)"
-about = "Easter Quest."
-
-[722026]
-name = "Egg(Earth)"
-about = "Easter Quest."
-
-[722027]
-name = "Egg(Pluto)"
-about = "Easter Quest."
-
-[722028]
-name = "Egg(Neptune)"
-about = "Easter Quest."
-
-[722029]
-name = "Egg(Uranus)"
-about = "Easter Quest."
-
-[722031]
-name = "Egg(Moon)"
-about = "Easter Quest."
-
-[722032]
-name = "Egg(Star)"
-about = "Easter Quest."
-
-[722033]
-name = "Egg(Galaxy)"
-about = "Easter Quest."
-
-[722034]
-name = "EggRope"
-about = "Easter Quest. Use it to string up thirteen eggs."
-
-[722035]
-name = "ChainOfEggs"
-about = "Easter Quest. Hang it on the EasterTree."
-
-[722036]
-name = "LeafOfEggTree"
-about = "Easter Quest. Use it to exchange for a reward with RabbitGirl."
-
-[722037]
-name = "MagicEgg"
-about = "Easter Quest. Use it to take an appearance of a rooster."
-
-[722041]
-name = "Egg(Venus)"
-about = "Easter Quest."
-
-[722042]
-name = "Egg(Sun)"
-about = "Easter Quest."
 
 [722046]
 name = "PorridgeRecipe"
@@ -8769,34 +7521,6 @@ about = "Made of Flour, Maltose, Salt, Oil, Fresh Fruit. Right click to eat."
 [722057]
 name = "PowerEXPBall"
 about = "Use it to gain 10% of your current EXP. Right click to use."
-
-[722058]
-name = "ChristmasLetter"
-about = "Right click to read it."
-
-[722059]
-name = "ChristmasGift"
-about = "Right click to open it."
-
-[722061]
-name = "ChristmasWreath"
-about = "Take it and swap for Christmas Card making materials with Santa Claus in Twin City (424,363)."
-
-[722066]
-name = "ChristmasSongbook"
-about = "Right click to read it for information about the 12 Days of Christmas quests."
-
-[722067]
-name = "FlintPaper"
-about = "If you have this, the Glazed Paper and the Card Pack, right click either of them to make ae Christmas Card."
-
-[722068]
-name = "GlazedPaper"
-about = "If you have this, the Flint Paper and the Card Pack, right click either of them to make a Christmas Card."
-
-[722069]
-name = "CardPack"
-about = "If you have this, the Glazed Paper and the Flint Paper, right click either of them to make a Christmas Card."
 
 [722070]
 name = "HalfMap1"
@@ -8910,14 +7634,6 @@ about = "Right click it to become a Ratling for 3 minutes."
 name = "MasqueBox"
 about = "Right click to open it for more Plates that can transform your appearance."
 
-[722115]
-name = "ChristmasSpring"
-about = "Right click to use it and get 1/3 EXP Ball."
-
-[722116]
-name = "ChristmasFountain"
-about = "Right click to use it and get 1/2 EXP Ball."
-
 [722117]
 name = "WishJade"
 about = "Right click to use it and get 1 day's Heaven Blessing."
@@ -8942,41 +7658,13 @@ about = "Use it to swap for a firework or a pack from the Imperial Envoy in Twin
 name = "LilySeed"
 about = "Use it to swap for a firework or a pack from the Imperial Envoy in Twin City (428,379)."
 
-[722126]
-name = "FortunePack"
-about = "A big pack for Chinese New Year. Right click to use."
-
-[722127]
-name = "CelebrationPack"
-about = "A big pack for Chinese New Year. Right click to use."
-
-[722128]
-name = "FestivalPack"
-about = "A big pack for Chinese New Year. Right click to use."
-
-[722129]
-name = "WarmthPack"
-about = "A big pack for Chinese New Year. Right click to use (for female only)."
-
-[722130]
-name = "WarmthPack"
-about = "A big pack for Chinese New Year. Right click to use (for male only)."
-
 [722131]
 name = "InfantaFirework"
 about = "A firework. Please set it off on the square of Twin City."
 
-[722132]
-name = "MonarchFirework"
-about = "A firework for Chinese New Year. Please set it off on the square of Twin City."
-
 [722133]
 name = "DragonFirework"
 about = "A firework. Please set it off on the square of Twin City."
-
-[722134]
-name = "RoyalFirework"
-about = "A firework for Chinese New Year. Please set it off on the square of Twin City."
 
 [722135]
 name = "FateBox"
@@ -9085,66 +7773,6 @@ about = "A gourd filled with soil. Give it to the Tranquil Ghost. Right click to
 [722164]
 name = "Shovel"
 about = "Wild Ghost give this to you and let you dig out the treasure."
-
-[722167]
-name = "MagicMirror"
-about = "[Halloween Quest] Right click on it to find ghosts out in the specific locations."
-
-[722171]
-name = "MagicDust"
-about = "[Halloween Quest] Right click on it to transform into a ghost."
-
-[722172]
-name = "PhantomBag"
-about = "[Halloween Quest] Right click on it to transform into a ghost."
-
-[722173]
-name = "PretenderCandy"
-about = "[Halloween Quest] Right click on it to transform into a ghost."
-
-[722174]
-name = "ScreamFruit"
-about = "[Halloween Quest] Right click on it to transform into a ghost."
-
-[722175]
-name = "PhantomAmulet"
-about = "[Halloween Quest] Right click on it to transform into a ghost."
-
-[722176]
-name = "Pumpkin"
-about = "[Halloween Quest] Right click on it to see what will happen."
-
-[722177]
-name = "GrimacePumpkin"
-about = "[Halloween Quest] Right click on it to see what will happen."
-
-[722178]
-name = "SurpriseBox"
-about = "[Halloween Quest] Open it to get presents."
-
-[722179]
-name = "Lollipop"
-about = "[Halloween Quest] Right click on it to transform into a ghost."
-
-[722180]
-name = "GhostHat"
-about = "[Halloween Quest] Right click on it to transform into a ghost."
-
-[722181]
-name = "PhantomHat"
-about = "[Halloween Quest] Right click on it to transform into a ghost."
-
-[722182]
-name = "HalloweenRose"
-about = "[Halloween Quest] Right click on it to transform into a ghost."
-
-[722183]
-name = "SkeletonMask"
-about = "[Halloween Quest] Right click on it to transform into a ghost."
-
-[722184]
-name = "SugarPumpkin"
-about = "[Halloween Quest] Right click on it to transform into a ghost."
 
 [722185]
 name = "DrunkCelestial"
@@ -9563,90 +8191,6 @@ about = "Recipe for Reborn Water. Right clikc to see the materials."
 name = "FoxHeart"
 about = "The heart of Winni."
 
-[722400]
-name = "Flour"
-about = "[Mid-Autumn] Moon cake material, which cannot be traded."
-
-[722401]
-name = "UnboiledOil"
-about = "[Mid-Autumn] Moon cake material, which cannot be traded."
-
-[722402]
-name = "Water"
-about = "[Mid-Autumn] Moon cake material, which can be traded."
-
-[722403]
-name = "Sugar"
-about = "[Mid-Autumn] Moon cake material, which can be traded."
-
-[722404]
-name = "Salt"
-about = "[Mid-Autumn] Moon cake material, which can be traded."
-
-[722405]
-name = "Fruit"
-about = "[Mid-Autumn] Moon cake material, which can be traded."
-
-[722406]
-name = "Chicken"
-about = "[Mid-Autumn] Moon cake material, which can be traded."
-
-[722407]
-name = "AromaFlour"
-about = "[Mid-Autumn] Moon cake material, which can be traded."
-
-[722408]
-name = "HeartJade"
-about = "[Mid-Autumn] A jade that can send you to Lumberman Woo. It can be used every 30 minutes."
-
-[722409]
-name = "NutCake"
-about = "[Mid-Autumn] A moon cake that will partly recover your HP. It can only be used every 2 minutes."
-
-[722410]
-name = "SweetBeanCake"
-about = "[Mid-Autumn] A moon cake that will partly recover your Mana. It can only be used every 2 minutes."
-
-[722411]
-name = "SesameCake"
-about = "[Mid-Autumn] A moon cake that will partly recover your HP and Mana. It can only be used every 2 minutes."
-
-[722412]
-name = "HamCake"
-about = "[Mid-Autumn] A moon cake that will fully recover your HP. It can only be used every 2 minutes."
-
-[722413]
-name = "SugarCake"
-about = "[Mid-Autumn] A moon cake that will fully recover your Mana. It can only be used every 2 minutes."
-
-[722414]
-name = "PeaceCake"
-about = "[Mid-Autumn] A moon cake that will decrease your PK points."
-
-[722415]
-name = "HonorCake"
-about = "[Mid-Autumn] A moon cake that will let off fireworks for you."
-
-[722416]
-name = "BlessingCake"
-about = "[Mid-Autumn] A moon cake that will change your appearance."
-
-[722417]
-name = "HusbandCake"
-about = "[Mid-Autumn] A special moon cake that will give you EXP. You can't eat more than 6 Husband Cakes and Wife Cakes in total each day."
-
-[722418]
-name = "WifeCake"
-about = "[Mid-Autumn] A special moon cake that will give you EXP. You can't eat more than 6 Husband Cakes and Wife Cakes in total each day."
-
-[722419]
-name = "GuildCake"
-about = "[Mid-Autumn] A special moon cake that will give you EXP. You can't eat more than 5 Guild Cakes each day."
-
-[722420]
-name = "MoonInvitation"
-about = "[Mid-Autumn] A Mid-Autumn Initation from Lumberman Woo, who will tell you the detailed information about this event."
-
 [722448]
 name = "AtonementAmulet"
 about = "An Amulet that can decrease your PK value. Right click to use."
@@ -9666,106 +8210,6 @@ about = "Right click to get 9 Lilies."
 [722453]
 name = "SincereLilyPack"
 about = "Right click to get 11 Lilies."
-
-[722454]
-name = "SuperTwinCityClanPack"
-about = "Right click to receive 5 Exp Balls, 6 Saddles and 3 +2 Stones!"
-
-[722455]
-name = "EliteTwinCityClanPack"
-about = "Right click to receive 3 Exp Balls, 5 Saddles and 4 +1 Stones!"
-
-[722456]
-name = "UniqueTwinCityClanPack"
-about = "Right click to receive 2 Exp Balls, 4 Saddles and 3 +1 Stones!"
-
-[722457]
-name = "RefinedTwinCityClanPack"
-about = "Right click to receive 3 Saddles and 2 +1 Stones!"
-
-[722458]
-name = "NormalTwinCityClanPack"
-about = "Right click to receive 3 Saddles and 1 +1 Stone!"
-
-[722459]
-name = "SuperDesertCityClanPack"
-about = "Right click to receive 3 Exp Balls, 5 Saddles and 2 +2 Stones!"
-
-[722460]
-name = "EliteDesertCityClanPack"
-about = "Right click to receive 2 Exp Balls, 4 Saddles and 3 +1 Stones!"
-
-[722461]
-name = "UniqueDesertCityClanPack"
-about = "Right click to receive 3 Saddles and 2 +1 Stones!"
-
-[722462]
-name = "RefinedDesertCityClanPack"
-about = "Right click to receive 3 Saddles and 1 +1 Stone!"
-
-[722463]
-name = "NormalDesertCityClanPack"
-about = "Right click to receive 3 Saddles!"
-
-[722464]
-name = "SuperBirdIslandClanPack"
-about = "Right click to receive 3 Exp Balls, 4 Saddles and 3 +1 Stones!"
-
-[722465]
-name = "EliteBirdIslandClanPack"
-about = "Right click to receive 3 Saddles and 2 +1 Stones!"
-
-[722466]
-name = "UniqueBirdIslandClanPack"
-about = "Right click to receive 3 Saddles and 1 +1 Stone!"
-
-[722467]
-name = "RefinedBirdIslandClanPack"
-about = "Right click to receive 3 Saddles!"
-
-[722468]
-name = "NormalBirdIslandClanPack"
-about = "Right click to receive 3 Saddles!"
-
-[722469]
-name = "SuperApeCityClanPack"
-about = "Right click to receive 2 Exp Balls, 3 Saddles and 2 +1 Stones!"
-
-[722470]
-name = "EliteApeCityClanPack"
-about = "Right click to receive 1 Exp Ball, 3 Saddles and 1 +1 Stone!"
-
-[722471]
-name = "UniqueApeCityClanPack"
-about = "Right click to receive 1 Exp Ball, 3 Saddles!"
-
-[722472]
-name = "RefinedApeCityClanPack"
-about = "Right click to receive 3 Saddles!"
-
-[722473]
-name = "NormalApeCityClanPack"
-about = "Right click to receive 3 Saddles!"
-
-[722474]
-name = "SuperPhoenixCastleClanPack"
-about = "Right click to receive 1 Exp Ball, 3 Saddles and 1 +1 Stone!"
-
-[722475]
-name = "ElitePhoenixCastleClanPack"
-about = "Right click to receive 1 Exp Ball, 3 Saddles!"
-
-[722476]
-name = "UniquePhoenixCastleClanPack"
-about = "Right click to receive 3 Saddles!"
-
-[722477]
-name = "RefinedPhoenixCastleClanPack"
-about = "Right click to receive 3 Saddles!"
-
-[722478]
-name = "NormalPhoenixCastleClanPack"
-about = "Right click to receive 3 Saddles!"
 
 [722480]
 name = "DrawingPiece"
@@ -10422,49 +8866,9 @@ name = "GlazedTile"
 name = "LoveScroll"
 about = "Buy TasselEarring in BirdIsland for MissWindbell in PhoenixCastle"
 
-[722861]
-name = "StancherSample"
-about = "Buy ten Stanchers for SantaClaus"
-
-[722862]
-name = "DyeSample"
-about = "Buy seven dyes of each color for SantaClaus"
-
-[722863]
-name = "Mezuza"
-about = "Buy SantaClaus citygates of each town"
-
-[722864]
-name = "ConcernedKnot"
-about = "Buy SantaClaus a ShortClub"
-
-[722865]
-name = "DressSample"
-about = "Buy SantaClaus five dresses as per the sample"
-
-[722866]
-name = "CoatSample"
-about = "Buy SantaClaus five coats from Armorer as per the sample"
-
-[722867]
-name = "ShopList"
-about = "Buy SantaClaus the items as per the list"
-
-[722868]
-name = "HappinessBell"
-about = "Give it to SantaClaus"
-
-[722869]
-name = "ChristmasPack"
-about = "Gives random prize"
-
 [722870]
 name = "Key"
 about = "Use it to open GiftChest"
-
-[722871]
-name = "LoveScroll"
-about = "Get a HappinessBell from MissWindbell and give it to SantaClaus"
 
 [722880]
 name = "LabyrinthPermit"
@@ -10512,18 +8916,6 @@ about = "It is the sign of the Orchid Duke."
 
 [722891]
 name = "SoulClover"
-
-[722892]
-name = "PhoenixBadge"
-about = "It's used to exchange for rewards from Miss Liu in the Carnival."
-
-[722894]
-name = "JoyCoin"
-about = "Used to join all the Carnival quests. Right click to exchange for 1 Carnival point."
-
-[722895]
-name = "AdvancedJoyCoin"
-about = "Received by joining the Carnival quests. Right click to obtain 10 Joy Coins or 10 Carnival points."
 
 [722897]
 name = "FrozenGrottoScroll"
@@ -10645,18 +9037,6 @@ about = "Supreme food with Sauce. Right click to randomly obtain EXP worth 2/3-3
 name = "SupremeDasheen"
 about = "Supreme food with Sauce. Right click to restore 5,000 HP and MP."
 
-[722966]
-name = "FlawlessMask"
-about = "It's made by the Wood and the Dyes. Use it in the Carnival."
-
-[722967]
-name = "FineMask"
-about = "It's made by the Wood and the Dyes. Use it in the Carnival."
-
-[722968]
-name = "CrudeMask"
-about = "It's made by the Wood and the Dyes. Use it in the Carnival."
-
 [722969]
 name = "Dyes"
 about = "SuperiorIt's used to dye the mask."
@@ -10664,10 +9044,6 @@ about = "SuperiorIt's used to dye the mask."
 [722979]
 name = "TaurusPack"
 about = "A gift from this campaign."
-
-[722991]
-name = "CarnivalInvitation"
-about = "Right click to check."
 
 [722992]
 name = "CarvingKnife"
@@ -10743,18 +9119,6 @@ name = "GalaxyToken"
 [723030]
 name = "HealthWine"
 about = "Deliver it to the Alcoholist (Mystic Castle 674,340) to enter the Demon Cave. Snow Banshee is sealed in the cave (437,325)."
-
-[723050]
-name = "TrueLoveSeed"
-about = "[Valentine's day] At 20:00-24:00 find Ralph at Time Wound to get a rose"
-
-[723051]
-name = "Rose"
-about = "[Valentine's day] At 8:00-12:00 find Shelley at Time Wound or find Sam in Desert City"
-
-[723052]
-name = "Turkey"
-about = "[Valentine's day] Use it or take it to Little Wolf in Dreamland"
 
 [723085]
 name = "SoulStone"
@@ -10875,62 +9239,6 @@ about = "[Spring Festival] Find Little Gourd or Time Stone in Twin City"
 [723233]
 name = "NewYearCake"
 about = "[Spring Festival] Find Little Gourd or Time Stone in Twin City"
-
-[723234]
-name = "CrystalStone"
-about = "[Spring Festival] Give it to Rooster to get New Year Gifts"
-
-[723240]
-name = "OrdinaryEgg"
-about = "Easter Quest."
-
-[723241]
-name = "BlackEgg"
-about = "Easter Quest."
-
-[723242]
-name = "RainbowEgg"
-about = "Easter Quest."
-
-[723243]
-name = "VioletEgg"
-about = "Easter Quest."
-
-[723244]
-name = "BrownEgg"
-about = "Easter Quest."
-
-[723245]
-name = "BlueEgg"
-about = "Easter Quest."
-
-[723246]
-name = "GreenEgg"
-about = "Easter Quest."
-
-[723247]
-name = "RedEgg"
-about = "Easter Quest."
-
-[723248]
-name = "LuckHammer"
-about = "Easter Quest. Ask CrazyBunny for it."
-
-[723249]
-name = "MiracleFlower"
-about = "Easter Quest. Use it to take the appearance of bunny."
-
-[723250]
-name = "MiracleFlower"
-about = "Easter Quest. Use it to take the appearance of egg."
-
-[723251]
-name = "GoldIngots"
-about = "Easter Quest. 666 silvers."
-
-[723253]
-name = "GreatGoldBars"
-about = "Easter Quest. 999 silvers."
 
 [723268]
 name = "MeteorBox"
@@ -11056,197 +9364,21 @@ about = "You can exchange it for a weapon from Equipment Swapper in the Market (
 name = "L120SuperWeaponTicket"
 about = "You can exchange it for a weapon from Equipment Swapper in the Market (199,212)."
 
-[723451]
-name = "RoseSeed"
-about = "[Valentine's day] Plant it in the PeachGrove to grow roses."
-
-[723452]
-name = "ValentineBag"
-about = "[Valentine's day] Make wishes by the MoonWell in the PeachGrove with it for your beloved."
-
-[723453]
-name = "WhiteRose"
-about = "[Valentine's day] Collect 9 WhiteRoses to make a WhiteBouquet."
-
-[723454]
-name = "RedRose"
-about = "[Valentine's day] Collect 9 RedRoses to make a RedBouquet."
-
-[723455]
-name = "PinkRose"
-about = "[Valentine's day] Collect 9 PinkRoses to make a PinkBouquet."
-
-[723456]
-name = "WhiteBouquet"
-about = "[Valentine's day] Collect 11 WhiteBouquets to make a bouquet of 99Roses."
-
-[723457]
-name = "RedBouquet"
-about = "[Valentine's day] Collect 11 RedBouquets to make a bouquet of 99Roses."
-
-[723458]
-name = "PinkBouquet"
-about = "[Valentine's day] Collect 11 PinkBouquets to make a bouquet of 99Roses."
-
-[723459]
-name = "99Roses"
-about = "[Valentine's day] Right click on it to display special visual effects."
-
-[723460]
-name = "BagwithWishes"
-about = "[Valentine's day] Right click on it to display special visual effects."
-
-[723461]
-name = "FlyingFlowers"
-about = "[Valentine's day] Right click on it to display special visual effects."
-
-[723462]
-name = "DanceofSnow"
-about = "[Valentine's day] Right click on it to display special visual effects."
-
-[723463]
-name = "LoveOcean"
-about = "[Valentine's day] Right click on it to display special visual effects."
-
-[723464]
-name = "WhiteCrane"
-about = "[Valentine's day] Fly it by the MoonWell with a ValentineBag to make a wish."
-
-[723465]
-name = "YellowCrane"
-about = "[Valentine's day] Fly it by the MoonWell with a ValentineBag to make 2 wishes."
-
-[723466]
-name = "BlueCrane"
-about = "[Valentine's day] Fly it by the MoonWell with a ValentineBag to make 3 wishes."
-
-[723467]
-name = "LordToken"
-about = "Depending on how many Lord Tokens you have, special rewards and CPs are available at the Guild Chief!"
-
-[723470]
-name = "Candle"
-about = "[Halloween 2007] A wax candle, typically carried by Parafin Goaties! Excellent for making jack-o¡¯-lanterns!"
-
-[723471]
-name = "Pumpkin"
-about = "[Halloween 2007] A pumpkin, typically carried by Pumpkin Goaties! Excellent for carving jack-o¡¯-lanterns!"
-
-[723472]
-name = "jack-o'-lantern"
-about = "[Halloween 2007] Jack-o'-lantern needs some normal dialogues and dialogues about claiming prizes in the quest."
-
-[723473]
-name = "PetrifiedResin"
-about = "[Halloween 2007] After killing stoned golems, their special resin can be used to help the Crystal Oracle think."
-
-[723474]
-name = "Hermet'sScroll"
-about = "[Halloween 2007] This scroll contains incoherent ramblings of an estranged hermit, seemingly of no value to anyone."
-
-[723475]
-name = "EmptyFlask"
-about = "[Halloween 2007] This flask contains nothing but potential space to fill with the sticky plasma of blood-suckers!"
-
-[723476]
-name = "VampireBlood"
-about = "[Halloween 2007] A drop of sizzling necrotizing poison! Turns people into vampires, but is also useful when trading with Demons."
-
-[723477]
-name = "StickyPlasma"
-about = "[Halloween 2007] Why would you ever scrape something like this off the floor? Who knows! But at least put it into a container of sorts!"
-
-[723478]
-name = "WerewolfFur"
-about = "[Halloween 2007] This werewolf fur seems rather mundane, appearing more like an extra wooly sheepskin.."
-
-[723479]
-name = "BatLeather"
-about = "[Halloween 2007] This blackish skin is both stretchy and soft. So THAT¡¯s how vampires make all their skin-tight PVC!"
-
-[723480]
-name = "MangySkin"
-about = "[Halloween 2007] As noted in it¡¯s name, this skin is mangy, dirty and smells disgusting."
-
-[723481]
-name = "Vampire'sCloak"
-about = "[Halloween 2007] Lavar en lavadora, con agua fria, separado no usar, blanqueador, secar solo, con aire, no usar calor, plancha si se necesita."
-
-[723482]
-name = "CandyWrapper"
-about = "[Halloween 2007] This scrunched up candy wrapper appears to have no value at all. But if given to a jack-o¡¯-lantern¡­"
-
-[723483]
-name = "VampireCandy"
-about = "[Halloween 2007] The fabled vampire candy! But what could it do? Only those who eat it will know!"
-
 [723484]
 name = "RecoveryPlasm"
 about = "This magical item fully recovers a players HP!"
-
-[723485]
-name = "RecoveryPack"
-about = "[Halloween] Open and obtain 3 Recovery Plasms!"
 
 [723486]
 name = "SalvationSymbol"
 about = "Lessen players' PK value, granting atonement from the heavens above!"
 
-[723487]
-name = "CoffinKey"
-about = "[Halloween 2007] This apparently useless key will open a vampire's coffin."
-
-[723488]
-name = "VampireMorpher"
-about = "[Halloween 2007] The blood red stone can transmute people to look like vampires."
-
-[723489]
-name = "VampireMorpher"
-about = "[Halloween 2007] This apparently useless key will open a vampire's coffin."
-
-[723490]
-name = "ShockPack"
-about = "[Halloween 2007] Open and obtain 5 Vampire Morpher!"
-
-[723491]
-name = "MagicCorncob"
-about = "[Thanksgiving] A snack sized bite of corn!"
-
-[723492]
-name = "Corncob"
-about = "[Thanksgiving] A large corncob, containing many snack sized bites."
-
 [723493]
 name = "DewBottle"
 about = "Right click to collect Dew from Pheasants."
 
-[723495]
-name = "XmasStocking"
-about = "A stocking full of gifts. Right click to get the gift inside."
-
-[723496]
-name = "GiftSack"
-about = "A gift sack with Santa Claus' gifts for children. Right click to open it."
-
-[723497]
-name = "XmasTorch"
-about = "A torch used for lighting the cave and burn the rope. Right click to use."
-
 [723498]
 name = "DetoxicatePill"
 about = "Magic detoxicate pill used for detoxicate the toxic gas in the cave. Effective for 30 minutes. Right click to use."
-
-[723499]
-name = "WishingCard"
-about = "Children's wishing card to Santa Claus with their wishes in it. Right click to read the wishes."
-
-[723505]
-name = "Firecracker"
-about = "Happy Chinese New Year!"
-
-[723543]
-name = "GreetingCard"
-about = "Happy Chinese New Year!"
 
 [723574]
 name = "SuperGemTicket"
@@ -11628,34 +9760,6 @@ about = "Right click on it to get 10 LifeFruits."
 name = "LifeFruit"
 about = "Recover your HP and MP."
 
-[723745]
-name = "1-StarVIPPack"
-about = "Right click to get 3 10-Ticket Packs and 1 3-Ticket Pack. You will obtain 33 Lottery Tickets altogether from this pack."
-
-[723746]
-name = "2-StarVIPPack"
-about = "Right click to get 5 10-Ticket Packs and 1 5-Ticket Pack. You will obtain 55 Lottery Tickets altogether from this pack."
-
-[723747]
-name = "3-StarVIPPack"
-about = "Right click to get 8 10-Ticket Packs and 1 8-Ticket Pack. You will obtain 88 Lottery Tickets altogether from this pack."
-
-[723748]
-name = "4-StarVIPPack"
-about = "Right click to get 6 Power EXP Balls."
-
-[723749]
-name = "5-StarVIPPack"
-about = "Right click to get 8 Power EXP Balls."
-
-[723750]
-name = "6-StarVIPPack"
-about = "Right click to get 10 Power EXP Balls."
-
-[723751]
-name = "ThanksgivingPack"
-about = "[Thanksgiving Gift] It contains a lot of items as rewards."
-
 [723752]
 name = "99LoveRoses"
 about = "It represents love. It can be used only once."
@@ -11811,106 +9915,6 @@ about = "Swap it for a 1 Socket +3 Super weapon at Equipment Swapper (Market, 19
 [723790]
 name = "AncientPill"
 about = "Obtain 500 HP and MP. Available for those who are beneath Level 50."
-
-[723792]
-name = "ChristmasPack1"
-about = "Right click to obtain a Refined Kylin Gem and 99 Love Roses. Disappears after discarded."
-
-[723793]
-name = "ChristmasPack2"
-about = "Right click to obtain a +3 Stone and 99 Love Roses. Disappears after discarded."
-
-[723794]
-name = "ChristmasPack3"
-about = "Right click to obtain a Meteor and 99 Love Roses. Disappears after discarded."
-
-[723795]
-name = "ChristmasPack4"
-about = "Right click to obtain a Refined Violet Gem and 99 Love Roses. Disappears after discarded."
-
-[723796]
-name = "ChristmasPack5"
-about = "Right click to obtain a Black Tulip and 99 Love Roses. Disappears after discarded."
-
-[723797]
-name = "ChristmasPack6"
-about = "Right click to obtain an EXP Potion and 99 Love Roses. Disappears after discarded."
-
-[723798]
-name = "ChristmasPack7"
-about = "Right click to obtain a Refined Moon Gem and 99 Love Roses. Disappears after discarded."
-
-[723799]
-name = "ChristmasPack8"
-about = "Right click to obtain a Dragonball and 99 Love Roses. Disappears after discarded."
-
-[723800]
-name = "ChristmasPack9"
-about = "Right click to obtain a Ninja Amulet and 99 Love Roses. Disappears after discarded."
-
-[723801]
-name = "ChristmasPack10"
-about = "Right click to obtain a Lucky Amulet and 99 Love Roses. Disappears after discarded."
-
-[723802]
-name = "ChristmasPack11"
-about = "Right click to obtain a Wedding Gown (M) and 99 Love Roses. Disappears after discarded."
-
-[723803]
-name = "ChristmasPack12"
-about = "Right click to obtain a Wedding Gown (F) and 99 Love Roses. Disappears after discarded."
-
-[723804]
-name = "ChristmasPack13"
-about = "Right click to obtain a Refined Kylin Gem and Fireworks. Disappears after discarded."
-
-[723805]
-name = "ChristmasPack14"
-about = "Right click to obtain a +3 Stone and Fireworks. Disappears after discarded."
-
-[723806]
-name = "ChristmasPack15"
-about = "Right click to obtain a Meteor and Fireworks. Disappears after discarded."
-
-[723807]
-name = "ChristmasPack16"
-about = "Right click to obtain a Refined Violet Gem and Fireworks. Disappears after discarded."
-
-[723808]
-name = "ChristmasPack17"
-about = "Right click to obtain a Black Tulip and Fireworks. Disappears after discarded."
-
-[723809]
-name = "ChristmasPack18"
-about = "Right click to obtain an EXP Potion and Fireworks. Disappears after discarded."
-
-[723810]
-name = "ChristmasPack19"
-about = "Right click to obtain a Refined Moon Gem and Fireworks. Disappears after discarded."
-
-[723811]
-name = "ChristmasPack20"
-about = "Right click to obtain a Dragonball and Fireworks. Disappears after discarded."
-
-[723812]
-name = "ChristmasPack21"
-about = "Right click to obtain a Ninja Amulet and Fireworks. Disappears after discarded."
-
-[723813]
-name = "ChristmasPack22"
-about = "Right click to obtain a Lucky Amulet and Fireworks. Disappears after discarded."
-
-[723814]
-name = "ChristmasPack23"
-about = "Right click to obtain a Wedding Gown (M) and Fireworks. Disappears after discarded."
-
-[723815]
-name = "ChristmasPack24"
-about = "Right click to obtain a Wedding Gown (F) and Fireworks. Disappears after discarded."
-
-[723816]
-name = "ChristmasFireworks"
-about = "Right click to set off the fireworks for this delightful Christmas."
 
 [723817]
 name = "7Days'BlessingStone"
@@ -12196,86 +10200,6 @@ about = "It contains 1 Ugly Duck (Bound)!"
 name = "ReturnedVeteranL110Pack"
 about = "It contains 1 Ugly Duck (Bound), 1 +3 Stone, 1 +1 Steed Packs, 1 Lottery Ticket and 3 Orchids!"
 
-[723960]
-name = "ChristmasPack1"
-about = "Right click to get +1 Steed Pack and Christmas Fireworks."
-
-[723961]
-name = "ChristmasPack2"
-about = "Right click to get +1 Steed Pack and 1 Christmas Cap."
-
-[723962]
-name = "ChristmasPack3"
-about = "Right click to get +2 Stone and Christmas Fireworks."
-
-[723963]
-name = "ChristmasPack4"
-about = "Right click to get +2 Stone and 1 Christmas Cap."
-
-[723964]
-name = "ChristmasPack5"
-about = "Right click to get 1 Refined Moon Gem and Christmas Fireworks."
-
-[723965]
-name = "ChristmasPack6"
-about = "Right click to get 1 Refined Moon Gem and 1 Christmas Cap."
-
-[723966]
-name = "ChristmasPack7"
-about = "Right click to get 1 Refined Dragon Gem and Christmas Fireworks."
-
-[723967]
-name = "ChristmasPack8"
-about = "Right click to get 1 Refined Dragon Gem and 1 Christmas Cap."
-
-[723968]
-name = "ChristmasPack9"
-about = "Right click to get 1 Lucky Amulet and Christmas Fireworks."
-
-[723969]
-name = "ChristmasPack10"
-about = "Right click to get 1 Lucky Amulet and 1 Christmas Cap."
-
-[723970]
-name = "ChristmasPack11"
-about = "Right click to get 1 Praying Stone(s) and Christmas Fireworks."
-
-[723971]
-name = "ChristmasPack12"
-about = "Right click to get 1 Praying Stone(s) and 1 Christmas Cap."
-
-[723972]
-name = "ChristmasPack13"
-about = "Right click to get +3 Steed Pack and Christmas Fireworks."
-
-[723973]
-name = "ChristmasPack14"
-about = "Right click to get +3 Steed Pack and 1 Christmas Cap."
-
-[723974]
-name = "ChristmasPack15"
-about = "Right click to get 1 Dragon Ball and Christmas Fireworks."
-
-[723975]
-name = "ChristmasPack16"
-about = "Right click to get 1 Dragon Ball and 1 Christmas Cap."
-
-[723976]
-name = "ChristmasPack17"
-about = "Right click to get 1 Sash(S) and Christmas Fireworks."
-
-[723977]
-name = "ChristmasPack18"
-about = "Right click to get 1 Sash(S) and 1 Christmas Cap."
-
-[723978]
-name = "ChristmasPack19"
-about = "Right click to get 1 Good Luck Garment and Christmas Fireworks."
-
-[723979]
-name = "ChristmasPack20"
-about = "Right click to get 1 Good Luck Garment and 1 Christmas Cap."
-
 [723981]
 name = "GarmentPack"
 about = "Right click to get a random Garment."
@@ -12295,10 +10219,6 @@ about = "Right click to get a Peking General Garment, 5 Permanent Stones, and a 
 [723993]
 name = "LifePill"
 about = "Right click to use, and restore 12,000 HP."
-
-[724002]
-name = "SmallLotteryTicketPack"
-about = "Open to get 3 Small Lottery Tickets, which are used to pay Lady Luck (Market 212,188) to play the lottery."
 
 [724130]
 name = "Penetration(Primary)Pack"
@@ -14212,61 +12132,9 @@ about = "Open it to receive Heaven's Blessing, some experience and the Note 'Ti'
 name = "2LoveForeverRings"
 about = "A pair of Love Forever rings. One for the gentleman, the other for the lady."
 
-[727236]
-name = "FlameEgg"
-about = "Open it to receive an Easter gift!"
-
 [727238]
 name = "HolidayFireworks"
 about = "Right click to set off the fireworks."
-
-[727239]
-name = "EasterCake"
-about = "It improves your attack for 10 minutes. Right click to use."
-
-[727240]
-name = "EasterSweet"
-about = "Right click to randomly disguise yourself as a monster. Effects last for 5 minutes."
-
-[727241]
-name = "EasterBugle"
-about = "Right click to shout your wishes across the world!"
-
-[727242]
-name = "EasterPill"
-about = "When you eat this pill, you might lose 500 HP and slow down or restore 1,000 HP."
-
-[727244]
-name = "WindPlainTreasureMap"
-about = "It tells you the location of the Jade Easter Egg in Wind Plain. Right click it after you arrive at the destination."
-
-[727245]
-name = "MapleForestTreasureMap"
-about = "It tells you the location of the Jade Easter Egg in Maple Forest. Right click it after you arrive at the destination."
-
-[727246]
-name = "LoveCanyonTreasureMap"
-about = "It tells you the location of the Jade Easter Egg in Love Canyon. Right click it after you arrive at the destination."
-
-[727247]
-name = "BirdIslandTreasureMap"
-about = "It tells you the location of the Gorgeous Easter Egg in Bird Island. Right click it after you arrive at the destination."
-
-[727248]
-name = "DesertTreasureMap"
-about = "It tells you the location of the Gorgeous Easter Egg in Desert. Right click it after you arrive at the destination."
-
-[727249]
-name = "MysticCastleTreasureMap"
-about = "It tells you the location of the Gorgeous Easter Egg in Mystic Castle. Right click it after you arrive at the destination."
-
-[727250]
-name = "FrozenGrotto1TreasureMap"
-about = "It tells you the location of the Gorgeous Easter Egg in Frozen Grotto 1. Right click it after you arrive at the destination."
-
-[727251]
-name = "FrozenGrotto2TreasureMap"
-about = "It tells you the location of the Gorgeous Easter Egg in Frozen Grotto 2. Right click it after you arrive at the destination."
 
 [727252]
 name = "SaffronPotion"
@@ -14452,14 +12320,6 @@ about = "Right click to get a Weapon Accessory."
 name = "FlamePack"
 about = "A Gift Pack made by Xiao Qi. Open it to receive valuable gifts!"
 
-[727302]
-name = "JadeEasterEgg"
-about = "A beautiful green jade Easter Egg! Right click to open it and see what's inside!"
-
-[727303]
-name = "GorgeousEasterEgg"
-about = "A gaily colored Easter Egg! Right click to open it and see what's inside!"
-
 [727304]
 name = "AvesPack"
 about = "An Aves Pack. Open it to receive valuable gifts!"
@@ -14467,10 +12327,6 @@ about = "An Aves Pack. Open it to receive valuable gifts!"
 [727305]
 name = "Purple0LightPack"
 about = "A Purple Light Pack. Open it to receive valuable gifts!"
-
-[727306]
-name = "HorseRacingPointsPack"
-about = "Right click to open it and you will have chance to get 200, 500, or 800 Horse Racing Points!"
 
 [727307]
 name = "BlackBurrowTokenScrap"
@@ -14496,34 +12352,6 @@ about = "Open to select a Phase 6 Dragon Soul."
 name = "WeaponAccessoryPack"
 about = "Open to randomly receive a permanent weapon accessory."
 
-[727319]
-name = "VIPPack1"
-about = "Open to receive a Permanent Stone, a P4 Dragon Soul Pack and a Weapon Accessory Pack."
-
-[727320]
-name = "VIPPack2"
-about = "Open to receive a Permanent Stone, a P4 Dragon Soul Pack, a Weapon Accessory Pack, 2 +3 Steeds and a Class5 Money Bag."
-
-[727321]
-name = "VIPPack3"
-about = "Open to receive a Permanent Stone, a P4 Dragon Soul Pack, a Weapon Accessory Pack and a Super Heaven Fan."
-
-[727322]
-name = "VIPPack4"
-about = "Open to receive a Permanent Stone, a P6 Dragon Soul Pack, a Weapon Accessory Pack and a Tough Drill."
-
-[727323]
-name = "VIPPack5"
-about = "Open to receive a Permanent Stone, a P6 Dragon Soul Pack, a Weapon Accessory Pack, a Tough Drill and a Super Tortoise Gem."
-
-[727324]
-name = "VIPPack6"
-about = "Open to receive a Big Permanent Stone, a P6 Dragon Soul Pack and a Weapon Accessory Pack."
-
-[727325]
-name = "VIPPack7"
-about = "Open to receive a +6 Random Steed Pack, a White Collar Suit, an Iron Will Flag and an Arcane Shield."
-
 [727336]
 name = "EbonyCPBox"
 about = "Open it to receive 1 CP!"
@@ -14539,10 +12367,6 @@ about = "Open to receive a Big Permanent Stone and a Class 5 Money Bag!"
 [727341]
 name = "WealthPack3"
 about = "Open to receive a Super Heaven Fan, a Super Star Tower, or a Super Tortoise Gem and a +4 Stone!"
-
-[727344]
-name = "PremiumPack"
-about = "A special gift for the 8th anniversary celebration! Open it to receive a surprise!"
 
 [727346]
 name = "EquipmentPack"
@@ -14615,10 +12439,6 @@ about = "Open at Lv 120 to get 1 Power EXP Ball(B), and 1 Praying Stone (S)(B) a
 [727380]
 name = "BoundCPPack"
 about = "You have chance to receive some Bound CPs."
-
-[727381]
-name = "VIP7Gift"
-about = "Open it to receive 1 White Collar Suit, 1 Iron Will Flag and 1 Arcane Shield."
 
 [727382]
 name = "WeekendGiveawayPack"
@@ -14744,34 +12564,6 @@ about = "Right click to get 10 stolen Saddles."
 name = "+6SteedPack"
 about = "Right click for a random +6 Steed"
 
-[727824]
-name = "Top1GuildLeaderPack"
-about = "Open to get 1 Jade Hare, Weapon Accessory Pack and Power EXP Splinter (B). You'll also get a School Uniform or Beggar¡¯s Rags!"
-
-[727825]
-name = "Top1GuildMemberPack"
-about = "Open to get Modesty Book Pack (10), Refinery Pack (10), Weapon Accessory Pack (10), EXP Ball Pack (10) and Money Pack (Class 10)!"
-
-[727826]
-name = "Top2GuildLeaderPack"
-about = "Open to get Delight of Speed, Weapon Accessory and Power EXP Splinter (B). You'll also get a Rage Tiger or Thunder Tiger!"
-
-[727827]
-name = "Top2GuildMemberPack"
-about = "Open to get 1 Modesty Book Pack (8), Refinery Pack (8), Weapon Accessory Pack (8), EXP Ball Pack (8) and Money Pack (2*Class 9)!"
-
-[727828]
-name = "Top3GuildLeaderPack"
-about = "Open to get 1 Divine Robe, Weapon Accessory and Power EXP Splinter (B). You'll also get a Dream Deer or Celestial Deer."
-
-[727829]
-name = "Top3GuildMemberPack"
-about = "Open to get 1 Modesty Book Pack (6), Refinery Pack (6), Weapon Accessory Pack (6), EXP Ball Pack (6) and Money Pack (Class 9)!"
-
-[727830]
-name = "Top10GuildLeaderPack"
-about = "Open to get 1 Random Garment, Mount Armor (Phase 1) and Power EXP Splinter (B)!"
-
 [727831]
 name = "ModestyBookPack(10)"
 about = "Right click to receive 10 Modesty Books!"
@@ -14835,10 +12627,6 @@ about = "Right click to receive 6 EXP Balls."
 [727846]
 name = "EXPBallPack(4)"
 about = "Right click to receive 4 EXP Balls."
-
-[727848]
-name = "Top10GuildMemberPack"
-about = "Open to get 1 Modesty Book Pack (4), Refinery Pack (4), Weapon Accessory Pack (4), EXP Ball Pack (4) and Money Pack (Class 7)!"
 
 [727849]
 name = "MountArmorPack"
@@ -15256,57 +13044,9 @@ about = "It's made of Elite Devil Essence and other materials. Right click to re
 name = "SuperElixir"
 about = "It's made of Super Devil Essence and other materials. Right click to receive 5 EXP Ball Scrap."
 
-[727958]
-name = "AlchemyToken"
-about = "Guild Leaders use it to summon an Alchemy Oven in the Alchemy Lab."
-
-[727959]
-name = "GuildMemberPack"
-about = "Right click to get the prize inside."
-
-[727960]
-name = "UltimateGuildPack"
-about = "Right click to get the prize inside."
-
 [727991]
 name = "UltraStonePack"
 about = "A gift pack contains a +8 Stone and two +5 Stones. Right click to open it."
-
-[727992]
-name = "PlainStone"
-about = "Use it to collect monster souls in Wind Plain. Exchange it for a prize from the Guild Protector, once you collect 300 souls."
-
-[727993]
-name = "ForestStone"
-about = "Use it to collect monster souls in Maple Forest. Exchange it for a prize from the Guild Protector, once you collect 300 souls."
-
-[727994]
-name = "CanyonStone"
-about = "Use it to collect monster souls in Love Canyon. Exchange it for a prize from the Guild Protector, once you collect 300 souls."
-
-[727995]
-name = "DesertStone"
-about = "Use it to collect monster souls in Desert. Exchange it for a prize from the Guild Protector, once you collect 300 souls."
-
-[727996]
-name = "IslandStone"
-about = "Use it to collect monster souls in Bird Island. Exchange it for a prize from the Guild Protector, once you collect 300 souls."
-
-[727997]
-name = "CaveStone"
-about = "Use it to collect monster souls in Mystic Cave. Exchange it for a prize from the Guild Protector, once you collect 300 souls."
-
-[727998]
-name = "GrottoStone"
-about = "Use it to collect monster souls in Frozen Grotto. Exchange it for a prize from the Guild Protector, once you collect 300 souls."
-
-[727999]
-name = "ProtectorToken"
-about = "Guild Leaders can use it in the Memorial Hall to summon a Guild Protector."
-
-[728000]
-name = "MoonPack"
-about = "An official Mid-autumn Festival gift pack. You can open up to 5 packs a day."
 
 [728001]
 name = "BrotherhoodPack"
@@ -15335,10 +13075,6 @@ about = "An intricately decorated CP Chest. Right click to open it to get the CP
 [728008]
 name = "ExultancyPack"
 about = "It contains plenty of fancy gifts."
-
-[728025]
-name = "DivineToken"
-about = "Guild Leaders use it to summon a fairy in the Errantry Hall."
 
 [728026]
 name = "CashRainForecast"
@@ -15496,10 +13232,6 @@ about = "Right click to receive a +6 Blazehoof Steed, Super Riding Crop, Bound P
 name = "+6SpottedSteedPack"
 about = "Right click to receive a +6 Spotted Steed, Super Riding Crop, Bound Praying Stone (L), Permanent Stone and P-9 Mount Armor."
 
-[728069]
-name = "Mid-autumnPack"
-about = "This big pack is your Mid-autumn Festival gift! Open it and see what's inside!"
-
 [728070]
 name = "L1SuperStarterPack"
 about = "Right click to get 1 L5 Super Starter Pack, 500 silver, 5 Stanchers and 5 Agrypnotics."
@@ -15636,22 +13368,6 @@ about = "The card Fairy Yan gave you. Use all 5 cards to compose 1 gift pack. Th
 name = "WeaponAccessoryBox"
 about = "It contains 1 Weapon Accessory."
 
-[728127]
-name = "WisdomPack"
-about = "The pack is provided for heroes who have shown great wisdom in the Guild Recruitment event."
-
-[728128]
-name = "FancyPack"
-about = "The pack is provided for heroes who have shown great fancy in the Guild Recruitment event."
-
-[728129]
-name = "CreativityPack"
-about = "The pack is provided for heroes who have shown a great creativity in the Guild Recruitment event."
-
-[728130]
-name = "TalentPack"
-about = "The pack is provided for heroes who have shown talents in the Guild Recruitment event."
-
 [728131]
 name = "TigerPack"
 about = "You can choose a Rage Tiger or Thunder Tiger form the pack."
@@ -15667,10 +13383,6 @@ about = "You can choose a Dream Deer or Celestial Deer from the pack."
 [728134]
 name = "BlendedPack"
 about = "You can choose a Sapphire Tiger or Marsh Deer from the pack."
-
-[728136]
-name = "SummoningSpell"
-about = "Received from the Guild Controller. The Guild Leader can use it to summon Guan Yun in the Hall of Glory."
 
 [728138]
 name = "TalonOfJustice"
@@ -15784,18 +13496,6 @@ about = "You can use it to swap for a Gold Coin Pack V from the Fortune-teller. 
 name = "LuckySpell"
 about = "Use it to upgrade your token."
 
-[728171]
-name = "HolyArmorPack"
-about = "Provided for the leader of the winning guild in the contest. It contains 1 Holy Armor. (Damage: -1%; Term: 7 days)"
-
-[728172]
-name = "WarriorArmorPack"
-about = "Provided for the leader of the second place guild in the contest. It contains 1 Warrior Armor. (Damage: -1%; Term: 7 days)"
-
-[728173]
-name = "FighterArmorPack"
-about = "Provided for the leader of the third place guild in the contest. It contains 1 Fighter Armor. (Damage: -1%; Term: 7 days)"
-
 [728176]
 name = "LuckyDice"
 about = "It is a necessary tool when accepting the Fortune Challenge, which decides how far you can go. Right click to use."
@@ -15831,10 +13531,6 @@ about = "It contains 1 Gold Coin."
 [728193]
 name = "GoldCoinBag"
 about = "It can be used to store Gold Coins and show your current coin total."
-
-[728194]
-name = "SnowCabinetPack"
-about = "You can swap a Christmas Gift for it from Sion. Open it to get a random number of Gold Coins from 1-5."
 
 [728195]
 name = "LockPack"
@@ -15911,10 +13607,6 @@ about = "Open it to get a random Dance Skill Book."
 [728221]
 name = "CelestialBirdPack"
 about = "Right click to get 1 blessed 1% Celestial Bird mount armor."
-
-[728222]
-name = "ChristmasDecorationPack"
-about = "Open it to get a random gift."
 
 [728227]
 name = "FineTimber"
@@ -16004,10 +13696,6 @@ about = "It contains 1 Permanent Stone and 1 Study Book(Race) (B)."
 name = "SuperStabilizationPack"
 about = "It contains 1 Big Permanent Stone and 1 Modesty Book (B)."
 
-[728305]
-name = "LuckyLotteryPack"
-about = "It contains 10 Lottery Tickets and 1 Exp Ball (B)."
-
 [728324]
 name = "RefinedPiratePack"
 about = "Open to get 5 elementary Refined equipment: weapon, hood, necklace, boots and ring."
@@ -16059,18 +13747,6 @@ about = "Open it to get a random Pirate equipment (Level 90-100), Martial Soul o
 [728361]
 name = "+3StonePack"
 about = "Right click for a +3 Stone and an EXP Ball (B)."
-
-[728364]
-name = "MiniChristmasPack"
-about = "Open it to get a random gift."
-
-[728365]
-name = "ChristmasPack"
-about = "Open it to get a random gift."
-
-[728366]
-name = "SuperChristmasPack"
-about = "Open it to get 2 random gifts."
 
 [728367]
 name = "DeerPotion"
@@ -16171,42 +13847,6 @@ about = "Use it to upgrade the skill proficiency of Gale Bomb."
 [728497]
 name = "ScurvyBombBook"
 about = "Use it to upgrade the skill proficiency of Scurvy Bomb."
-
-[728509]
-name = "VIPPackA"
-about = "It contains 1 Permanent Stone, 1 P4 Dragon Soul Pack, 1 Weapon Accessory Pack and 1 Super Riding Crop."
-
-[728510]
-name = "VIPPackB"
-about = "It contains 1 Permanent Stone, 1 P4 Dragon Soul Pack, 1 Weapon Accessory Pack, 1 Super Riding Crop(B), 99 Roses and 1 Moon Box."
-
-[728511]
-name = "VIPPackC"
-about = "It contains 1 Permanent Stone, 1 P4 Dragon Soul Pack, 1 Weapon Accessory Pack, 1 +3 Steed, 999 Red Roses and 1 Class 5 Money Bag."
-
-[728512]
-name = "VIPPackD"
-about = "It contains 2 Permanent Stones, 1 P4 Dragon Soul Pack, 1 Weapon Accessory Pack, 999 Lilies and 1 Sash (S)."
-
-[728513]
-name = "VIPPackE"
-about = "It contains 3 Permanent Stones, 1 P6 Dragon Soul Pack, 1 Weapon Accessory Pack, 999 Lilies and 1 Modesty Book."
-
-[728514]
-name = "VIPPackF"
-about = "It contains 4 Permanent Stones, 1 P6 Dragon Soul Pack, 1 Weapon Accessory Pack, 999 Roses, 1 Super Tortoise Gem & Modesty Book."
-
-[728515]
-name = "VIPPackG"
-about = "It contains 1 +3 Random Steed Pack, 1 Somesault Cloud, 1 Night Evil, 999 Roses and 1 Modesty Book."
-
-[728516]
-name = "VIPPackH"
-about = "It contains 1 Somesault Cloud, 1 Night Evil, 999 Roses, 1 Modesty Book and 1 Felicity DanceBook."
-
-[728517]
-name = "VIPPackI"
-about = "It contains 3 Permanent Stones, 1 P6 Dragon Soul Pack, 1 Weapon Accessory Pack, 999 Roses, 1 Super Tortoise Gem & Modesty Book."
 
 [728524]
 name = "+3RandomSteedPack"
@@ -16448,10 +14088,6 @@ about = "It contains 1 tiger Mount Armor and 1 P4 Dragon Soul."
 name = "PirateSpiritPack"
 about = "It contains 1 Class5 Money Bag and 1 Penance Potion."
 
-[728642]
-name = "PirateLotteryPack"
-about = "It contains 1 Small Lottery Ticket Pack."
-
 [728643]
 name = "PirateDragonPack"
 about = "It contains 1 Dragon Ball and 1 P6 Dragon Soul."
@@ -16459,34 +14095,6 @@ about = "It contains 1 Dragon Ball and 1 P6 Dragon Soul."
 [728644]
 name = "5CPsPack"
 about = "It lasts for 30 days, and you can claim 5 CPs per day."
-
-[728645]
-name = "Incubator"
-about = "A special device used to warm and hatch Easter Eggs."
-
-[728646]
-name = "LargeIncubator"
-about = "Up to 3 Easter Eggs can be hatched inside, at the same time."
-
-[728647]
-name = "EasterEgg"
-about = "Right click to begin hatching. You can claim an incubator from Mora (Twin City, 423, 362)."
-
-[728648]
-name = "SuperEasterEgg"
-about = "Right click to begin hatching. You can claim an incubator from Mora (Twin City, 423, 362)."
-
-[728649]
-name = "EasterBunny"
-about = "Swap this lovely Easter Bunny for a Super Easter Egg from Mora (Twin City, 423, 362)."
-
-[728654]
-name = "Madder"
-about = "It can be used to make the Easter special pigments."
-
-[728655]
-name = "Ochre"
-about = "It can be used to make the Easter special pigments."
 
 [728656]
 name = "RoughStone"
@@ -16507,18 +14115,6 @@ about = "A polished stone. Can be exchanged for a Praying Stone(S) or Floursh Pa
 [728660]
 name = "FlourishPack"
 about = "It contains plenty of precious gifts."
-
-[728661]
-name = "CleverGiftPack"
-about = "This is a special gift pack given out during the Carnival. Right click to open."
-
-[728662]
-name = "WisdomGiftPack"
-about = "This is a special gift pack given out during the Carnival. Right click to open."
-
-[728663]
-name = "GeniusGiftPack"
-about = "This is a special gift pack given out during the Carnival. Right click to open."
 
 [728664]
 name = "AlluringJade"
@@ -16544,46 +14140,6 @@ about = "Right click to open and receive a P3 to P6 Dragon Soul at random."
 name = "Torch"
 about = "Right click to use it and burn bandits' Warehouses in the Stronghold."
 
-[728710]
-name = "CardNo.1"
-about = "A card with number 1. Bring it to the Lotto Chest (563,523) in Wind Plain and sign up for Crazy Lotto."
-
-[728711]
-name = "CardNo.2"
-about = "A card with number 2. Bring it to the Lotto Chest (563,523) in Wind Plain and sign up for Crazy Lotto."
-
-[728712]
-name = "CardNo.3"
-about = "A card with number 3. Bring it to the Lotto Chest (563,523) in Wind Plain and sign up for Crazy Lotto."
-
-[728713]
-name = "CardNo.4"
-about = "A card with number 4. Bring it to the Lotto Chest (563,523) in Wind Plain and sign up for Crazy Lotto."
-
-[728714]
-name = "CardNo.5"
-about = "A card with number 5. Bring it to the Lotto Chest (563,523) in Wind Plain and sign up for Crazy Lotto."
-
-[728715]
-name = "CardNo.6"
-about = "A card with number 6. Bring it to the Lotto Chest (563,523) in Wind Plain and sign up for Crazy Lotto."
-
-[728716]
-name = "CardNo.7"
-about = "A card with number 7. Bring it to the Lotto Chest (563,523) in Wind Plain and sign up for Crazy Lotto."
-
-[728717]
-name = "CardNo.8"
-about = "A card with number 8. Bring it to the Lotto Chest (563,523) in Wind Plain and sign up for Crazy Lotto."
-
-[728718]
-name = "CardNo.9"
-about = "A card with number 9. Bring it to the Lotto Chest (563,523) in Wind Plain and sign up for Crazy Lotto."
-
-[728719]
-name = "CardNo.0"
-about = "A card with number 0. Bring it to the Lotto Chest (563,523) in Wind Plain and sign up for Crazy Lotto."
-
 [728720]
 name = "CelebrationBag"
 about = "Prepared for anniversary celebration. Right click to open and receive 2 gifts."
@@ -16591,10 +14147,6 @@ about = "Prepared for anniversary celebration. Right click to open and receive 2
 [728721]
 name = "JoyPack"
 about = "Open to receive a gift. You can open up to 5 packs at most in a day."
-
-[728722]
-name = "SurpriseBox"
-about = "Prepared for anniversary celebration. Open to receive a gift."
 
 [728723]
 name = "LuckyPack"
@@ -16639,14 +14191,6 @@ about = "Can only be found in Love Canyon, which is used to make the special egg
 [728734]
 name = "DesertSpringWater"
 about = "Can only be found in the Desert, which is used to make the special egg dye."
-
-[728735]
-name = "Dye"
-about = "A bottle of egg dye. Right click to dye a white egg into an Easter Egg."
-
-[728736]
-name = "BeautifulDye"
-about = "A bottle of special egg dye. Right click to dye a White Egg into a Beautiful Easter Egg."
 
 [728737]
 name = "EmptyBottle"
@@ -16951,10 +14495,6 @@ about = "Right click to combine 15 Special EXP Ball Scraps and get an EXP Ball."
 [728898]
 name = "TinyClass2MoneyPouch"
 about = "Right click to exchange 8 Tiny Class2 Money Pouches for a Class2 Money Bag."
-
-[728899]
-name = "TinyHorseRacingPointsBag"
-about = "Right click to exchange 6 Tiny Horse Racing Points Bags for a Horse Racing Points Pack(3K)."
 
 [728900]
 name = "TinyClass1MoneyPouch"
@@ -17428,10 +14968,6 @@ about = "Prize for participating in the dice game (team). Open to receive a gift
 name = "EXPBallBag"
 about = "Open to receive 3 EXP Balls."
 
-[729139]
-name = "SmallLotteryTicketBag"
-about = "Open to receive 9 Small Lottery Tickets."
-
 [729140]
 name = "+3StoneBag"
 about = "Open to receive 3 +3 Stones."
@@ -17479,18 +15015,6 @@ about = "Right click to receive 7-day Heaven Blessing."
 [729180]
 name = "PirateCDTicket"
 about = "It can be used to exchange for a pirate edition of Conquer CD."
-
-[729181]
-name = "3-starSouvenirBox"
-about = "For Level 3 VIP. Open to receive a Permanent Stone and an optional gift (a Super Star Tower or +5 Stone)."
-
-[729182]
-name = "4-starSouvenirBox"
-about = "For Level 4 VIP. Open to receive a Permanent Stone, an Anniversary Suit and an optional gift (a Tough Drill or 2 +5 Stones)."
-
-[729183]
-name = "5-starSouvenirBox"
-about = "For Level 5/6 VIP. Open to receive a Permanent Stone, Anniversary Suit, Super Tortoise Gem, Celestial Bird and an optional gift."
 
 [729185]
 name = "JoyofBirthPack"
@@ -17656,50 +15180,6 @@ about = "Use it on a target to transform the target into a Ratling."
 name = "WingedSnakeAmulet"
 about = "Use it on a target to transform the target into a Winged Snake."
 
-[729242]
-name = "Vital Pill"
-about = "Right click to receive 500 Chi Points that can be used to study the Chi System."
-
-[729243]
-name = "LotteryCard"
-about = "It is an invitation card for the Hot Lottery. Right click to find details and try your luck to win grand profits!"
-
-[729244]
-name = "8thPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 45 CPs."
-
-[729245]
-name = "6thPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 450 CPs."
-
-[729246]
-name = "5thPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 900 CPs."
-
-[729247]
-name = "4thPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 2250 CPs."
-
-[729248]
-name = "3rdPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 4500 CPs."
-
-[729249]
-name = "2ndPrize"
-about = "This is a prize you won from the Ho Lottery. Right click to receive 9000 CPs."
-
-[729250]
-name = "1stPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 22500 CPs."
-
-[729251]
-name = "TopPrize"
-about = "This is a prize you won from the Ho Lottery. Right click to receive 45000 CPs."
-
-[729252]
-name = "Vigor Pill"
-about = "Right click to receive 10 Chi Points."
-
 [729254]
 name = "MovementOfSpring"
 about = "Complete this music score to get a reward."
@@ -17811,14 +15291,6 @@ about = "Right click to open and receive a 7-day Holy Armor, 15,000 CPs,6 FieryL
 [729285]
 name = "FantasticChampionPack"
 about = "Right click to open and receive a 7-day Holy Armor, 12,000 CPs and 20 Fancy Azure garments."
-
-[729302]
-name = "AnniversarySuitPack"
-about = "Right click to receive an Anniversary Suit (Male/Female)."
-
-[729304]
-name = "ChiToken"
-about = "Swap 7 Chi Tokens for EXP worth 3 EXP Balls and 200 Chi Points, once per day. It's not working if you've got 25,000 Chi Points."
 
 [729305]
 name = "LuckyStarPack"
@@ -18068,33 +15540,9 @@ about = "Open to get 1 suit of Super +1 equipment (B) (around Level 50)."
 name = "BronzeSuitPack(B)"
 about = "Open to get 1 suit of Super equipment (B) (around Level 50)."
 
-[729475]
-name = "7thPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 225 CPs."
-
-[729476]
-name = "ChiPill(100)"
-about = "Right click it to receive 100 Chi Points that can be used to study the Chi system."
-
-[729477]
-name = "ChiPill(200)"
-about = "Right click it to receive 200 Chi Points that can be used to study the Chi system."
-
-[729478]
-name = "ChiPill(300)"
-about = "Right click it to receive 300 Chi Points that can be used to study the Chi system."
-
-[729479]
-name = "ChiPill(400)"
-about = "Right click it to receive 400 Chi Points that can be used to study the Chi system."
-
 [729480]
 name = "SalesPamphlet"
 about = "From July 24th-31st, players who hold an Honor Scroll can find Merchant Jessica to buy Bound Super items!"
-
-[729481]
-name = "VitalPill"
-about = "Right click it to receive 500 Chi Points that can be used to study the Chi system."
 
 [729485]
 name = "WeaponAccessoryBag"
@@ -18119,18 +15567,6 @@ about = "A precious gift pack you got from the summer events. Right click to ope
 [729504]
 name = "HonorScroll"
 about = "From December 5th-31st, you have a chance to buy a Super item from Merchant Jessica. Right click to head to Jessica!"
-
-[729505]
-name = "CTFGoldPack"
-about = "Open to receive an Holy Armor (7 days), 8,000 CPs and 20 Flame Robes."
-
-[729506]
-name = "CTFSilverPack"
-about = "Open to receive a Warrior Armor (7 days) and 7,000 CPs."
-
-[729507]
-name = "CTFCopperPack"
-about = "Open to receive a Fighter Armor (7 days) and 6,000 CPs."
 
 [729508]
 name = "XPFruit"
@@ -18163,34 +15599,6 @@ about = "It contains a nice Mount Armor (ChaosBull, GreenEyedBeast or CelestialB
 [729536]
 name = "FortuneCPsBag"
 about = "Right click to open and receive random amount of CPs from 9 - 999."
-
-[729537]
-name = "6thPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 35 CPs."
-
-[729538]
-name = "5thPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 70 CPs."
-
-[729539]
-name = "4thPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 175 CPs."
-
-[729540]
-name = "3rdPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 350 CPs."
-
-[729541]
-name = "2ndPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 700 CPs."
-
-[729542]
-name = "1stPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 1750 CPs."
-
-[729543]
-name = "TopPrize"
-about = "This is a prize you won from the Hot Lottery. Right click to receive 3500 CPs."
 
 [729562]
 name = "ElitePenitenceAmuletPack"
@@ -18231,10 +15639,6 @@ about = "Open to get 1 +3 Super equipment. (Level 70 Snakeskin Boots/Level 70 Pe
 [729571]
 name = "SuperTalismanPack"
 about = "Open to get 1 Super Star Tower/Heaven Fan."
-
-[729572]
-name = "ChiPack"
-about = "Open to restore 500 Chi Points once a day."
 
 [729573]
 name = "SuperTrainingPack"
@@ -18319,10 +15723,6 @@ about = "Right click to open and receive a Beach Suit , a Punk Rocker or a Monke
 [729608]
 name = "VitalPillBox"
 about = "Right click to open and receive 3 Vital Pill(B)s"
-
-[729609]
-name = "LuckyTicketBox"
-about = "Right click to open and receive 3 Small Lottery Ticket Packs."
 
 [729610]
 name = "PenitenceAmuletBox"
@@ -18448,21 +15848,9 @@ about = "It contains a Permanent Stone and a random steed of +2 Maroon Steed, +2
 name = "BigPermanentStoneBox"
 about = "It contains a Big Permanent Stone and an optional P6 Dragon Soul."
 
-[729657]
-name = "RoyalTicketPack"
-about = "Right click to open and receive 12 Small Lottery Ticket Packs."
-
 [729658]
 name = "MoneyChest"
 about = "Right click to open and receive the Silver inside."
-
-[729659]
-name = "ChiPointChest"
-about = "Right click to open this chest and receive the Chi Points inside."
-
-[729660]
-name = "ChiRainLetter"
-about = "Right click to read this letter and learn more about the Chi Rain."
 
 [729661]
 name = "PrettyEXPBallBag"
@@ -18552,10 +15940,6 @@ about = "Right click to open and select one of the about Lv.50 Super armors in t
 name = "SuperEquipmentBag"
 about = "Right click to open and select one of the about Lv.50 Super equipment in this pack."
 
-[729687]
-name = "SummoningToken"
-about = "Right click to use in the Hall of Loyalty and summon a Medal Registrar serving your guild."
-
 [729688]
 name = "PurpleWishingCard"
 about = "Use it to send your well wishes to your love. Right click to use."
@@ -18615,10 +15999,6 @@ about = "Right click to use and inflict 10 times damage on monsters for 1 minute
 [729703]
 name = "SuperSpiritBead"
 about = "Collect 500 monster spirits inside it. Use to get 360 minutes of EXP, 48 hours of Blessing, 100 Study Points and a Chi Token."
-
-[729706]
-name = "GloryGarmentPack"
-about = "1st prize of the Guild Medal Rush. It contains 5 7-day -1 Family Business garments and 5 7-day -1 Nobody Suits."
 
 [729707]
 name = "LuckyTreeSeed"
@@ -18820,10 +16200,6 @@ about = "It contains 10 Vital Pills and a Praying Stone(S)(B). Right click to op
 name = "ToughDrillPromotionPack"
 about = "It contains a Tough Drill and a Glitzy Super Gem Pack. Right click to open."
 
-[729792]
-name = "SmallLotteryTicketBox"
-about = "It contains 30 Small Lottery Tickets and an EXP Ball(B). Right click to open."
-
 [729793]
 name = "ExemptionTokenPack"
 about = "Right click to open and receive an Exemption Token(B)."
@@ -19000,66 +16376,6 @@ about = "A delicate money bad. Open to receive some Silver."
 name = "FreshFish"
 about = "A big fresh fish. Feed it to the Big Stomach."
 
-[729921]
-name = "Feed"
-about = "[2008 Easter] Hen Breeder's product."
-
-[729922]
-name = "TepidEgg"
-about = "[2008 Easter] Take this egg to Easter Manager to register."
-
-[729927]
-name = "HenCrest"
-about = "[2008 Easter] A Crest that can give confidence to your hen partner."
-
-[729928]
-name = "EasterRoseSeed"
-about = "[2008 Easter] You can seed it in the Garden."
-
-[729929]
-name = "SunflowerSeed"
-about = "[2008 Easter] You can seed it in the Garden."
-
-[729930]
-name = "EasterRose"
-about = "[2008 Easter] Flower Girl's Rose that can give aesthetic feeling to the hen."
-
-[729931]
-name = "Sunflower"
-about = "[2008 Easter] Flower Girl's Sunflower that can give aesthetic feeling to the hen."
-
-[729932]
-name = "Beer"
-about = "[2008 Easter] You can swap it for the Beer Wheat from the Hen Breeder."
-
-[729933]
-name = "Hops"
-about = "[2008 Easter] Hen Breeder's product."
-
-[729934]
-name = "SpecialEgg"
-about = "[2008 Easter] You can swap it for an Easter egg."
-
-[729935]
-name = "VertEgg"
-about = "[2008 Easter] An Easter egg that can be swapped for the prize from Easter Manager."
-
-[729936]
-name = "PurpleEgg"
-about = "[2008 Easter] An Easter egg that can be swapped for the prize from Easter Manager."
-
-[729937]
-name = "RubyEgg"
-about = "[2008 Easter] An Easter egg that can be swapped for the prize from Easter Manager."
-
-[729938]
-name = "OrangeEgg"
-about = "[2008 Easter] An Easter egg that can be swapped for the prize from Easter Manager."
-
-[729939]
-name = "EasterPotion"
-about = "[2008 Easter] Use it to have your attack or defense up for 20 minutes."
-
 [729940]
 name = "HelmetFragment"
 about = "Ironsmith Chou can make a helmet by some helmet fragments for you."
@@ -19076,41 +16392,9 @@ about = "A Letter from Thief Chen. Give it to Thief Wong."
 name = "JadeRune"
 about = "Right click to light up the Flame Stone (350,327) behind the Flame Taoist."
 
-[729961]
-name = "GoldRune"
-about = "Right click to light up the Flame Stone (317,270) on the right of the Guild Arena."
-
-[729962]
-name = "GoldRune"
-about = "Right click to light up the Flame Stone (236,291) near the bridge in the Guild Arena."
-
-[729963]
-name = "GoldRune"
-about = "Right click to light up the Flame Stone (194,168) near the right gate of the Guild City."
-
-[729964]
-name = "SpiritRune"
-about = "Right click to light up the Flame Stone (115,53) on the right of the Guild City."
-
-[729965]
-name = "SpiritRune"
-about = "Right click to light up the Flame Stone (316,378) on the left of the Guild Arena."
-
-[729966]
-name = "SpiritRune"
-about = "Right click to light up the Flame Stone (136,182) near the left gate of the Guild City."
-
-[729967]
-name = "HeavenRune"
-about = "Right click to light up the Flame Stone (38,94) on the left of the Guild City."
-
 [729968]
 name = "HeavenRune"
 about = "Right click to light up the Flame Stone (350,321) near the Flame Taoist."
-
-[729969]
-name = "HeavenRune"
-about = "Right click to light up the Flame Stone (62,59) near the Stone Pole in the Guild City."
 
 [729970]
 name = "DragonRune"
@@ -21150,18 +18434,6 @@ about = "Equip it to get extra 800 HP and 800 MP."
 name = "MagicalBottle"
 about = "Equip it to get extra 400 MP."
 
-[2100055]
-name = "BronzePrize"
-about = "Proof of courage, gained by the guild who wins one round during the Super Guild War Contest."
-
-[2100065]
-name = "SilverPrize"
-about = "Gained by the guild who wins two rounds in the Super Guild War Contest."
-
-[2100075]
-name = "GoldPrize"
-about = "Gained by the guild who wins over 3 rounds in the Super Guild War Contest."
-
 [2100085]
 name = "GoldTrophy"
 about = "Collecting 12 Gold Trophies will entitle you to a magical special Gold Cup!"
@@ -21370,10 +18642,6 @@ about = "Open to receive 10 Red, Yellow, Blue and Green Cloud Fireworks, respect
 name = "SilkyBall"
 about = "Thrown by the host. Guest right click to use it to receive wishes from the new couple."
 
-[3000051]
-name = "SmallChiPill"
-about = "Use to receive 5 Chi Points."
-
 [3000055]
 name = "EXPRainForecast"
 about = "The forecast for the expected EXP Rain that will fall. Right click to read it!"
@@ -21381,38 +18649,6 @@ about = "The forecast for the expected EXP Rain that will fall. Right click to r
 [3000056]
 name = "EXPChest"
 about = "A delicate EXP Chest. Right click to open it to get the EXP Ball Scraps inside."
-
-[3000057]
-name = "BlueFlame"
-about = "Use it and Red Flame to combine Carnival Fireworks. Right click to use."
-
-[3000058]
-name = "RedFlame"
-about = "Use it and Blue Flame to combine Carnival Fireworks. Right click to use."
-
-[3000059]
-name = "CarnivalFireworks"
-about = "Beautiful fireworks stand for victory and honor. It can be used every 5 minutes. Validity period: 12 hours."
-
-[3000060]
-name = "20PointsChiPack"
-about = "Right click to get 20 Chi Points."
-
-[3000061]
-name = "40PointsChiPack"
-about = "Right click to get 40 Chi Points."
-
-[3000062]
-name = "60PointsChiPack"
-about = "Right click to get 60 Chi Points."
-
-[3000063]
-name = "150PointsChiPack"
-about = "Right click to get 150 Chi Points."
-
-[3000064]
-name = "ChristmasCandy"
-about = "Obtained from the carnival. Right click to eat."
 
 [3000067]
 name = "LuckyNovemberPack"
@@ -21522,22 +18758,6 @@ about = "Usable on Nov. 16th-30th. Compose 9+ tokens for a Blessed Ticket, 18 to
 name = "BlessedTicket"
 about = "It's a ticket to enter the Blessed Land, where the Cash Rain is going on! (Feb.28th)"
 
-[3000120]
-name = "MiniLotteryPack"
-about = "Right click to get 2 Small Lottery Tickets."
-
-[3000121]
-name = "StandardLotteryPack"
-about = "Right click to get 3 Small Lottery Tickets."
-
-[3000122]
-name = "BigLotteryPack"
-about = "Right click to get 5 Small Lottery Tickets."
-
-[3000123]
-name = "LuxuryLotteryPack"
-about = "Right click to get 7 Small Lottery Tickets."
-
 [3000127]
 name = "GoldenForcePack"
 about = "This force pack with rare treasures inside will definitely forges you to be an invincible conqueror. Right click to open."
@@ -21614,10 +18834,6 @@ about = "Extracted from cacao beans, it can be combined with nutlets, mint, milk
 name = "LovePea"
 about = "It's said the Love Pea was born from the tear of a widow, whose husband was killed in battle. Swap it with Sugar for a present."
 
-[3000156]
-name = "HolidayPack"
-about = "A new year gift. Open to receive a surprise."
-
 [3000158]
 name = "Fireworks"
 about = "Right click to set it off."
@@ -21625,10 +18841,6 @@ about = "Right click to set it off."
 [3000159]
 name = "Reindeer"
 about = "A model of Reindeer Chunk. Expires on Feb. 28th. Right click to use."
-
-[3000160]
-name = "ChristmasTree"
-about = "A well-decorated Christmas tree. Expires on Feb. 28th. Right click to use."
 
 [3000161]
 name = "No.0Snowman"
@@ -21938,46 +19150,6 @@ about = "Right click to use and receive 15 minutes of double EXP."
 name = "SweetEXPPotion"
 about = "Right click to use and receive 15 minutes of triple EXP."
 
-[3000314]
-name = "SantaClaus'sLetter"
-about = "A letter from Santa Claus. Right click to read."
-
-[3000315]
-name = "ChristmasFavorPack"
-about = "Right click to open and receive wonderful gifts."
-
-[3000316]
-name = "FancyChristmasPack"
-about = "A gift pack from Santa Claus. Right click to open and receive your surprises!"
-
-[3000317]
-name = "LuxuryChristmasPack"
-about = "A gift pack from Santa Claus. Right click to open and receive your surprises!"
-
-[3000318]
-name = "1st-RebornChristmasPack"
-about = "A gift pack that Santa Claus prepared for 1st-Reborn heroes. Right click to open and receive your surprises!"
-
-[3000319]
-name = "1st-RebornFancyPack"
-about = "A gift pack that Santa Claus prepared for 1st-Reborn heroes. Right click to open and receive your surprises!"
-
-[3000320]
-name = "1st-RebornLuxuryPack"
-about = "A gift pack that Santa Claus prepared for 1st-Reborn heroes. Right click to open and receive your surprises!"
-
-[3000321]
-name = "2nd-RebornChristmasPack"
-about = "A gift pack that Santa Claus prepared for 2nd-Reborn heroes. Right click to open and receive your surprises!"
-
-[3000322]
-name = "2nd-RebornFancyPack"
-about = "A gift pack that Santa Claus prepared for 2nd-Reborn heroes. Right click to open and receive your surprises!"
-
-[3000323]
-name = "2nd-RebornLuxuryPack"
-about = "A gift pack that Santa Claus prepared for 2nd-Reborn heroes. Right click to open and receive your surprises!"
-
 [3000326]
 name = "ArdorPack"
 about = "Open to get an EXP Ball (B), a Bound 3*EXP Potion (30 minutes), 2 Meteors and a +1 Stone (B)."
@@ -21989,10 +19161,6 @@ about = "Open to get 2 EXP Balls (B), 2 Bound 3*EXP Potions (30 min), 3 Meteors,
 [3000328]
 name = "ArdorPack"
 about = "Open to get 3 EXP Balls (B), 3 Bound 3*EXP Potions (30 min), 2 +1 Stones, +1 Steed Pack, a Vital Pill(B), 2 Cordiality Books(B) and 5 Meteors."
-
-[3000330]
-name = "GloryReturningPack"
-about = "Open to receive 10 EXP Balls (B), a Modesty Book (B), 10 Vital Pills (B), 2 Small Lottery Tickets and a Christmas garment."
 
 [3000331]
 name = "HeroReturningPack"
@@ -22009,10 +19177,6 @@ about = "Open to receive 2 Penitence Amulet Packs."
 [3000334]
 name = "NormalStonePack"
 about = "Open to receive a +3 Stone (B) and a +1 Stone (B)."
-
-[3000335]
-name = "ChristmasGarment(30-day)"
-about = "Open to receive a Christmas garment (30 days)."
 
 [3000336]
 name = "NormalCultivationPack"
@@ -22062,21 +19226,9 @@ about = "Open to receive 4 Vital Pills (B) and 2 Modesty Books (B)."
 name = "CPPack(100)"
 about = "Wait 7 days and open it to receive 100 CPs."
 
-[3000348]
-name = "ChristmasGarment(P)"
-about = "Open to receive a permanent Christmas garment."
-
 [3000351]
 name = "WishingPack"
 about = "Open to randomly receive a +3 Stone, Dragon Ball, some CPs or other surprise!"
-
-[3000352]
-name = "SmallLuckyPack"
-about = "Open to receive 12 Lottery Tickets."
-
-[3000353]
-name = "BigLuckyPack"
-about = "Open to receive 77 Lottery Tickets."
 
 [3000354]
 name = "SmallVitalPillPack"
@@ -22146,14 +19298,6 @@ about = "It records how to weave Magic Grass into a Magic Stocking. Right click 
 name = "Stocking-makingInstruction"
 about = "It records how to weave Magic Grass into a Magic Stocking. Right click to read."
 
-[3000423]
-name = "ChristmasHat"
-about = "A cute hat. Deliver it to Supplier Mai."
-
-[3000424]
-name = "ChristmasStocking"
-about = "A cute stocking. Deliver it to Supplier Mai."
-
 [3000425]
 name = "MagicHat"
 about = "Made by Magic Grass. Right click to remove the magic and then deliver it to the Supplier Mai."
@@ -22209,10 +19353,6 @@ about = "The Cabernet in charming red was made by Brewmaster Kang, striking the 
 [3000463]
 name = "SacredToken"
 about = "Right click to use and receive 10 CPs. Unavailable in the Ancient Battlefield. If killed, you'll lose 1 Sacred Token."
-
-[3000464]
-name = "BlissfulFirework"
-about = "Right click to set it off in the Carnival Town."
 
 [3000465]
 name = "+3StonePassionPack"
@@ -22282,10 +19422,6 @@ about = "You have a chance to sober the Dazed Drunkards up by using this barrel 
 name = "StrongRope"
 about = "This rope is strong enough to truss up the Drunk Soldier. Right click to use."
 
-[3000483]
-name = "CarnivalPack"
-about = "It contains many delicate gifts. Right click to open."
-
 [3000485]
 name = "SweetWine"
 about = "Right click to drink the wine and receive EXP or Heaven Blessing."
@@ -22321,10 +19457,6 @@ about = "Open to received 10 EXP Balls (B), 4 Vital Pills (B), 300 Study Points 
 [3000499]
 name = "HeroReturningPack"
 about = "Open to receive a Power EXP Ball (B), 5 Vital Pills (B), a Modesty Book (B), a permanent Ice Phoenix (B) and Fox Spirit (B)."
-
-[3000500]
-name = "LuckyBox"
-about = "Open to receive 36 Lottery Tickets."
 
 [3000502]
 name = "1-StarDragonBall"
@@ -22382,10 +19514,6 @@ about = "Received by handing in the 1-6 Star Dragon Balls. Open to receive a gif
 name = "7-StarGrandPack"
 about = "Received by handing in the 1-7 Star Dragon Balls. Open to receive a gift!"
 
-[3000524]
-name = "NewYearGiftPack"
-about = "Open to get some gorgeous gifts for the new year!"
-
 [3000527]
 name = "+6StonePremiumPack"
 about = "Open to get a +6 Stone and a random gift (Tough Drill/Permanent Stone/Vital Pill/Class 5 Money Bag/+3 Stone)."
@@ -22406,21 +19534,9 @@ about = "Open to get a Big Permanent Stone & a random gift (Tough Drill/Super To
 name = "VitalPillPremiumPack"
 about = "Open to get 10 Vital Pills and a random gift (Permanent Stone/+3 Maroon Steed/Class 5 Money Bag/Lottery Ticket/EXP Ball)."
 
-[3000537]
-name = "EasterHopePack"
-about = "Open to receive an Easter gift."
-
 [3000538]
 name = "SurpriseEggMaker"
 about = "Put it in your house and it will make 1 Surprise Egg every 30 min, if you keep online. 5 at most, every day. Expires on April 5."
-
-[3000539]
-name = "SurpriseEgg"
-about = "An Easter egg filled with a surprise. Right click to open. Expiration date: April 5th."
-
-[3000540]
-name = "EasterCandy"
-about = "Use it to fully restore HP and MP. Expiration Date: May 1st. You need to wait for 5 minutes to use another."
 
 [3000548]
 name = "EnergyStone"
@@ -22465,14 +19581,6 @@ about = "Right click to open and receive a suit of Level 90 Elite equipment."
 [3000590]
 name = "L110GearPack"
 about = "Right click to open and receive a suit of Level 110 equipment."
-
-[3000593]
-name = "AnniversaryJoyPack"
-about = "A gift pack given during the anniversary. It contains many precious gifts. Right click to open."
-
-[3000596]
-name = "CarnivalFirework"
-about = "Right click to set off this firework and receive 10 minutes of EXP."
 
 [3000597]
 name = "SunnyFox"
@@ -22525,10 +19633,6 @@ about = "A delicate key. Use it to open the treasure chest, and you have a chanc
 [3000628]
 name = "GoldKey"
 about = "The key is made of the finest gold. Use it to open the Golden Treasure Chest."
-
-[3000630]
-name = "CarnivalTicket"
-about = "When you collect 7 tickets, you can swap them for a reward from the Anniversary Envoy."
 
 [3000631]
 name = "GrassCrystal"
@@ -22650,10 +19754,6 @@ about = "1 Refined Gem, Chi Pill (B), L2 Passion Box, 2 EXP Balls (B), Sweet EXP
 name = "SpringPremiumPack"
 about = "1 Vital Pill (B), L2 Passion Box, 2 +1 Stones, +1 Steeds, 3 EXP Balls (B), Sweet EXP Potions (B), 5 Meteors & 50 Study Points."
 
-[3000710]
-name = "LotteryTicketPack(11)"
-about = "Open to receive 11 Lottery Tickets."
-
 [3000711]
 name = "+2StonePack(11)"
 about = "Open to receive 11 +2 Stones."
@@ -22690,17 +19790,9 @@ about = "Open to receive 10 EXP Balls (B), 2 Sweet EXP Potions (B), 2 +3 Steeds,
 name = "ElementaryMasterPack"
 about = "Open to receive 10 EXP Balls (B), a Sweet EXP Potion (B), a +3 Steed, a Meteor Scroll and a +3 Stone."
 
-[3000720]
-name = "TopGuildPack"
-about = "Prepared for the top guild. Open to receive a Super Lucky Ticket Pack, a Gold Good Luck Pack and a Class 5 Money Bag (5)."
-
 [3000721]
 name = "SuperLuckyTicketPack"
 about = "Open to receive 5 Lucky Ticket Packs."
-
-[3000722]
-name = "LuckyTicketPack"
-about = "Open to receive 10 Small Lottery Ticket Packs."
 
 [3000723]
 name = "GoldGoodLuckPack"
@@ -22777,10 +19869,6 @@ about = "It was produced when making the Stunning Fireworks with a wrong method.
 [3000778]
 name = "ThunderBomb"
 about = "It was produced after successfully remaking the Weird Firecrackers. Detonate it to get lots of EXP."
-
-[3000831]
-name = "AnniversarySuitPack"
-about = "This pack contains a gorgeous Anniversary Suit. Right click to open."
 
 [3000837]
 name = "PenitenceAmuletLuckyBox"
@@ -23118,22 +20206,6 @@ about = "Open to receive 27,600 CPs."
 name = "CPPack(10000)"
 about = "Open to receive 10,000 CPs."
 
-[3001034]
-name = "ChiPointPack(10000)"
-about = "Open to receive 10,000 Chi Points."
-
-[3001035]
-name = "ChiPointPack(5000)"
-about = "Open to receive 5,000 Chi Points."
-
-[3001036]
-name = "ChiPointPack(1000)"
-about = "Open to receive 1,000 Chi Points."
-
-[3001037]
-name = "ChiPointPack(20)"
-about = "Open to receive 20 Chi Points."
-
 [3001038]
 name = "StudyPointPack"
 about = "Open to receive 10,000 Study Points."
@@ -23234,18 +20306,6 @@ about = "Pay 1,188 CPs to open this pack, and receive a set of Level 70 Super ge
 name = "FavoredSupportPack"
 about = "Pay 249 CPs to get a nice pack from which you can claim a MeteorScroll and a +2Stone, up to 7 times. Expiration: June 30th."
 
-[3001096]
-name = "BonnyAnniversaryPack"
-about = "For non-reborn heroes. Open to get EXP worth 1/2 EXP Ball, 2*EXP Potion (B), 2 Dragon Gems or Phoenix Gems."
-
-[3001097]
-name = "CharmingAnniversaryPack"
-about = "For 1st-reborn heroes. Open to get EXP, 2*EXP Potion, Refined Dragon/Phoenix Gem, 100 Study Points, or Small Lottery Ticket."
-
-[3001098]
-name = "DreamyAnniversaryPack"
-about = "Open to get 2EXPBalls, 3*EXPPotion(B), RefinedTortoiseGem, 300StudyPoints, 100ChiPoints, 2SmallLotteryTickets or 50CPs."
-
 [3001099]
 name = "7-DayGarmentBag"
 about = "Right click to open, and claim a 7-day Garment."
@@ -23261,18 +20321,6 @@ about = "Right click to open, and claim a 7-day -1 Mount Armor."
 [3001102]
 name = "InspiringLetter"
 about = "You can probably find some good news from this letter. Right click to read."
-
-[3001107]
-name = "DiamondAnniversaryPack"
-about = "This pack which contains many precious gifts is rewarded to the real hero during the 10th Anniversary."
-
-[3001108]
-name = "PlatinumAnniversaryPack"
-about = "This pack which contains many valuable gifts is rewarded to the real hero during the 10th Anniversary."
-
-[3001109]
-name = "GoldenAnniversaryPack"
-about = "This pack which contains many nice gifts is rewarded to the real hero during the 10th Anniversary."
 
 [3001110]
 name = "HonorReturnerPack"
@@ -23314,54 +20362,6 @@ about = "It contains a Big Permanent Stone and a Permanent Stone. Right click to
 name = "UltimateChampionPack"
 about = "Rewarded to the winner of the World Fighting League, this pack contains a Golden Dragon Hammer and 3,000 CPs."
 
-[3001138]
-name = "Level1AnniversaryChest"
-about = "Use a Level 1 Anniversary Key or pay 10 CPs to open it and get the item inside. Pay 1 CP to upgrade it to Level 2."
-
-[3001139]
-name = "Level2AnniversaryChest"
-about = "Use a Level 2 Anniversary Key or pay 20 CPs to open it and get the item inside. Pay 1 CP to upgrade it to Level 3."
-
-[3001140]
-name = "Level3AnniversaryChest"
-about = "Use a Level 3 Anniversary Key or pay 50 CPs to open it and get the item inside. Pay 1 CP to upgrade it to Level 4."
-
-[3001141]
-name = "Level4AnniversaryChest"
-about = "Use a Level 4 Anniversary Key or pay 100 CPs to open it and get the item inside. Pay 1 CP to upgrade it to Level 5."
-
-[3001142]
-name = "Level5AnniversaryChest"
-about = "Use a Level 5 Anniversary Key or pay 200 CPs to open it and get the item inside. Pay 1 CP to upgrade it to Level 6."
-
-[3001143]
-name = "Level6AnniversaryChest"
-about = "Open to receive a precious item. Fee: 500 CPs. Pay 1 CP to upgrade it to a Level 7 Anniversary Chest."
-
-[3001144]
-name = "Level7AnniversaryChest"
-about = "Open to receive a precious item. Fee: 1,000 CPs."
-
-[3001145]
-name = "Level1AnniversaryKey"
-about = "Used to open a Level 1 Anniversary Chest."
-
-[3001146]
-name = "Level2AnniversaryKey"
-about = "Used to open a Level 2 Anniversary Chest."
-
-[3001147]
-name = "Level3AnniversaryKey"
-about = "Used to open a Level 3 Anniversary Chest."
-
-[3001148]
-name = "Level4AnniversaryKey"
-about = "Used to open a Level 4 Anniversary Chest."
-
-[3001149]
-name = "Level5AnniversaryKey"
-about = "Used to open a Level 5 Anniversary Chest."
-
 [3001158]
 name = "BakerPack(A)"
 about = "Chef Carr gave it to you as a reward for the Delicate Cake you submitted."
@@ -23390,45 +20390,9 @@ about = "Thales gave it to you to thank you for finding his son."
 name = "VirtuePack(C)"
 about = "Thales gave it to you to thank you for finding his son."
 
-[3001180]
-name = "OptionalVIPPack"
-about = "Open to receive 2 Permanent Stones or a Talisman."
-
-[3001181]
-name = "JoyfulVIPPack"
-about = "It contains a Permanent Stones, a Tough Drill and a Vital Pill. Right click to open."
-
-[3001182]
-name = "SweetVIPPack"
-about = "It contains a Permanent Stones, a Tough Drill and a Super Tortoise Gem. Right click to open."
-
-[3001183]
-name = "AmazingVIPPack"
-about = "It contains a +6 Precious Steed Pack, a Fatal Allure Garment and a permanent -1 Somersault Cloud Mount Armor."
-
 [3001184]
 name = "+6PreciousSteedPack"
 about = "Right click to open and choose a +6 rare steed as your reward."
-
-[3001185]
-name = "VIP7MountArmorPack"
-about = "Claim a 30-day -1 Snow Fox (P-Strike: +2%; M-Strike: +2%; Immunity: +2%). You can pay 9,999 CPs to make it permanent."
-
-[3001186]
-name = "VIP6MountArmorPack"
-about = "Open to receive a 30-day -1 Snow Fox (P-Strike: +2%; M-Strike: +2%). You can pay 7,999 CPs to make it permanent."
-
-[3001187]
-name = "VIP5MountArmorPack"
-about = "Claim a 30-day -1 Snow Fox (P-Strike: +1%; M-Strike: +1%; Immunity: +1%). You can pay 5,999 CPs to make it permanent."
-
-[3001188]
-name = "VIP4MountArmorPack"
-about = "Open to receive a 30-day -1 Snow Fox (P-Strike: +1%; M-Strike: +1%). You can pay 4,999 CPs to make it permanent."
-
-[3001189]
-name = "VIP3MountArmorPack"
-about = "Open to receive a 30-day -1 Snow Fox. You can pay 3,999 CPs to make it permanent."
 
 [3001202]
 name = "BlessedGarmentPack"
@@ -23766,30 +20730,6 @@ about = "Open to select a +6 Rare Steed."
 name = "EndeavorScroll"
 about = "Use it, once a day, to reset the quests provided by the DailyQuestEnvoy, and get one more chance to use the Chi Token per day."
 
-[3001408]
-name = "30PointsChiPack"
-about = "Right click to receive 30 Chi Points."
-
-[3001409]
-name = "50PointsChiPack"
-about = "Right click to receive 50 Chi Points."
-
-[3001410]
-name = "80PointsChiPack"
-about = "Right click to receive 80 Chi Points."
-
-[3001411]
-name = "200PointsChiPack"
-about = "Right click to receive 200 Chi Points."
-
-[3001412]
-name = "400PointsChiPack"
-about = "Right click to receive 400 Chi Points."
-
-[3001413]
-name = "500PointsChiPack"
-about = "Right click to receive 500 Chi Points."
-
 [3001414]
 name = "+2MaroonSteedBox"
 about = "Right click to open, and receive a +2 Maroon Steed."
@@ -24106,10 +21046,6 @@ about = "Open to receive an EXP Ball (B) and a Sweet EXP Potion (B), each day. T
 name = "GratitudePack"
 about = "Credit TQ Point Cards (more than 80 USD) to open it and receive a full set of Level 100 Super outfits, including Fan and Tower. Expires on August 31st."
 
-[3001499]
-name = "ChiPointPack(2000)"
-about = "Open to receive 2,000 Chi Points."
-
 [3001505]
 name = "CouragePack"
 about = "Open to receive a Level 70 Super Outfit Pack, Class 1 Favor Pack, Glory EXP Pack and 1,000 CPs (B)."
@@ -24213,10 +21149,6 @@ about = "Right click to awaken the Wishing Elf in the lamp. Talk to Fairy Sara f
 [3001604]
 name = "SuperEquipmentPack"
 about = "Right click to open, and receive a piece of Level 100 Super equipment for your class."
-
-[3001607]
-name = "PowerChiPack"
-about = "It contains 20 Vital Pills and 1 Power EXP Ball. Right click to open."
 
 [3001624]
 name = "PrimaryEXPPack"
@@ -24338,10 +21270,6 @@ about = "A tasty chocolate with a strawberry flavor."
 name = "ForestGallantToken"
 about = "If you have this token, you will get silvers(Max 30000000) from the one defeated by you. Each fighting consumes one."
 
-[3001781]
-name = "CarnivalHalloweenPack"
-about = "Open to receive some EXP and a special gift!"
-
 [3001786]
 name = "+6StoneSalePack"
 about = "Once you pay the fee, open to receive 1 +6 Stone. You can use it 5 times. The more times you open it, the less it costs!"
@@ -24382,10 +21310,6 @@ about = "Open to receive 1 +3 Stone. There is a chance to have CPs refunded (Max
 name = "DeformingConcoction"
 about = "Use to turn into a strange, deformed creature."
 
-[3001797]
-name = "LotteryBox"
-about = "Open to receive 2 Lottery Tickets."
-
 [3001798]
 name = "SuperDragonBallBox"
 about = "Open to receive 5 Dragon Balls."
@@ -24406,10 +21330,6 @@ about = "Open to receive a Sunshine Box and a Super Sunshine Box. For heroes who
 name = "SunshineBox"
 about = "Open to receive one of the following items: Lottery Ticket, +3 Stone, Dragon Ball, Permanent Stone or +6 Stone."
 
-[3001803]
-name = "SuperSunshineBox"
-about = "Open to receive 1 Lottery Ticket."
-
 [3001804]
 name = "HarvestBox"
 about = "Open to receive a Cheer Box and a Super Cheer Box. For heroes whose Credit Exchange Points reach 70."
@@ -24417,10 +21337,6 @@ about = "Open to receive a Cheer Box and a Super Cheer Box. For heroes whose Cre
 [3001805]
 name = "CheerBox"
 about = "Open to receive one of the following items: Lottery Box, Dragon Ball, Permanent Stone, Tortoise Gem or +6 Stone."
-
-[3001806]
-name = "SuperCheerBox"
-about = "Open to receive Lottery Box."
 
 [3001807]
 name = "ReputationBox"
@@ -24474,22 +21390,6 @@ about = "Open to receive 2,000 CPs."
 name = "HeavenRhinoSalePack"
 about = "Open to receive 1 1% Blessed Heaven Rhino."
 
-[3001828]
-name = "FancyChiBox"
-about = "You can buy Vital Pills from this magical box. The more you buy, the more gifts you will get. Limited gifts to present."
-
-[3001829]
-name = "GrandBountyPack"
-about = "Open to receive 5 Chi Point Packs (5000)."
-
-[3001830]
-name = "FavoredBountyPack"
-about = "Open to receive 7 Chi Point Packs (2500)."
-
-[3001836]
-name = "ChiPointPack(2500)"
-about = "It contains 2,500 Chi Points. Right click to open."
-
 [3001837]
 name = "PaulowniaFeedbackPack"
 about = "Pay 500 CPs and open to receive 15 CPs or Small Lottery Ticket."
@@ -24517,34 +21417,6 @@ about = "Pay 30,000 CPs to receive 1800 CPs or the items: Tough Drill, 2000 Chi 
 [3001843]
 name = "OpalFeedbackPack"
 about = "Pay 50,000 CPs and open to receive 3,500 CPs or the items: +6 Stone, 10,000 Chi Point Pack, Permanent Stone, 2 +4 Stones."
-
-[3001844]
-name = "2000ChiPointPack"
-about = "Open to receive 2,000 Chi Points."
-
-[3001845]
-name = "10000ChiPointPack"
-about = "Open to receive 10,000 Chi Points."
-
-[3001847]
-name = "SummonToken"
-about = "Right click to summon the Guild Honor Officer. It only can be used in the Guild Contest map."
-
-[3001848]
-name = "DemonRune"
-about = "Collect 100 demon souls to trade for a prize from the Guild Honor Officer."
-
-[3001849]
-name = "GuildHonorPack"
-about = "Guild members can open it for a surprise reward!"
-
-[3001850]
-name = "LeaderHonorPack"
-about = "Guild Leaders can open it and kill the Joy Fox to get +1 Stones, +1 Steed Packs, Meteors, EXP Balls and Class 1 Money Bags."
-
-[3001851]
-name = "LeaderPrivilegePack"
-about = "Guild Leaders can pay 2,000, 1,500, or 1,000 CPs to open it 3 times and receive the prize worth of 2,500 CPs!"
 
 [3001860]
 name = "PheasantPack"
@@ -24758,18 +21630,6 @@ about = "Using it beside a Birdman can turn you into a Birdman."
 name = "BloodyDevilMakeupBag"
 about = "Using it beside a Bloody Devil can turn you into a Bloody Devil."
 
-[3002018]
-name = "Guild Lottery Ticket Pack"
-about = "Found on the body of the Treasure Fox, open it to receive 1 Small Lottery Ticket."
-
-[3002029]
-name = "ProtectionPill"
-about = "You can get it by slaying monsters in Jiang Hu Mode. Each pill can restore study once."
-
-[3002030]
-name = "SuperProtectionPill"
-about = "Made from 99 Protection Pills, this pill can be used to restore study in Jiang Hu once."
-
 [3002043]
 name = "FieryTorch"
 about = "Use it to drive Amos's lazy turkeys on 9:00 and 21:00 of event time and the time compensated for the hero who asked for leave."
@@ -24785,54 +21645,6 @@ about = "Use to recover MP in the wild places of the 5 main cities, before Nov. 
 [3002046]
 name = "RedChocolateCandy"
 about = "Use to recover HP in the wild places of the 5 main cities, before Nov. 15th, 2013."
-
-[3002048]
-name = "LargePumpkin"
-about = "Use it to make a Pumpkin Lamp to summon Pumpkin Fairy Jack."
-
-[3002049]
-name = "PumpkinLamp"
-about = "Exorcist Helsing has asked for this. Use it to summon Pumpkin Fairy Jack."
-
-[3002050]
-name = "Cross-serverCTF1stPlacePack"
-about = "The 1st Place winner opens to get a 30-day Armor of Holy Light, a Super Batch Flame Pack, six -1 Snow Foxes (Valid for 30 days),& CPs!"
-
-[3002051]
-name = "Cross-serverCTF2ndPlacePack"
-about = "The 2nd place winner can open to receive a 7-day Hero's Armor, six -1 Snow Foxes (Valid for 30 days), and a CP prize!"
-
-[3002052]
-name = "Cross-serverCTF3rdPlacePack"
-about = "The 3rd place winner can open to receive a 7-day Fighter's Armor, six -1 Snow Foxes (Valid for 30 days), and a CP prize!"
-
-[3002061]
-name = "RottenPumpkin"
-about = "Carry it to find monsters for different seasonings. It's an ingredient used to make the Weird Pumpkin Pie."
-
-[3002062]
-name = "WeirdPumpkinPie"
-about = "Trade it for a gift from Uncle Pumpkin."
-
-[3002063]
-name = "MoldyFlour"
-about = "It's an ingredient used to make the Weird Pumpkin Pie."
-
-[3002064]
-name = "SmallRedEgg"
-about = "It's an ingredient used to make the Weird Pumpkin Pie."
-
-[3002065]
-name = "DrySugar"
-about = "It's an ingredient used to make the Weird Pumpkin Pie."
-
-[3002066]
-name = "DilutedOil"
-about = "It's an ingredient used to make the Weird Pumpkin Pie."
-
-[3002067]
-name = "WeirdSesame"
-about = "It's an ingredient used to make the Weird Pumpkin Pie."
 
 [3002115]
 name = "ExpertShooter-Paper"
@@ -24881,10 +21693,6 @@ about = "Open to receive a +6 Stone and 5 Dragon Balls."
 [3002129]
 name = "ValuedSteedPack"
 about = "Open to receive a +6 Steed."
-
-[3002130]
-name = "ValuedVitalPillPack"
-about = "Open to receive 5 Chi Point Packs (10,000)."
 
 [3002131]
 name = "Phase6SoulPack"
@@ -24942,10 +21750,6 @@ about = "Open to receive one of the following items: Super Star Tower, Super Hea
 name = "SpecialTalismanPack"
 about = "Open to receive a Super Star Tower, a Super Heaven Fan and a Super Riding Crop."
 
-[3002146]
-name = "SurpriseHalloweenPack"
-about = "1st-Reborn heroes can open this pack 25 times, receiving prizes like an Equipment Pack, Permanent Stone, Dragon Ball, CPs, Vital Pills, and more! Pack expires in 30 days."
-
 [3002152]
 name = "RedCranberry"
 about = "Collect 5 Red Cranberries and use them on specific days to receive surprise. Right click to use."
@@ -24966,21 +21770,9 @@ about = "Collect 5 Blue Cranberries and use them on specific days to receive sur
 name = "PurpleCranberry"
 about = "Collect 5 Purple Cranberries and use them on specific days to receive surprise. Right click to use."
 
-[3002157]
-name = "UltraGratefulPack"
-about = "A special offer for Thanksgiving Day. Open to receive a certain amount of EXP and a delicate gift."
-
 [3002160]
 name = "CornStack"
 about = "A stack of corns. Reload the cannon with these corns to eliminate the zombies."
-
-[3002164]
-name = "FestivalInvitation"
-about = "An invitation to Thanksgiving Day celebration. Right click to use."
-
-[3002165]
-name = "SuperHalloweenPack"
-about = "Open to receive many different treasures."
 
 [3002169]
 name = "SmallAmuletBag"
@@ -25009,10 +21801,6 @@ about = "Open to receive a random +Stone."
 [3002175]
 name = "GhostlyCPPack"
 about = "Open to receive a random amount of Bound CPs (Max: 100,000)."
-
-[3002176]
-name = "GhostlyChiPack"
-about = "Open to receive a random amount of Chi Points (Max: 1,000,000)."
 
 [3002200]
 name = "ShabbyPackingPaper"
@@ -25070,10 +21858,6 @@ about = "Open to get a Garment Bay Box, Small Lottery Ticket, Steed Pack, +1 Sto
 name = "DelicateDemonBox"
 about = "Open to get a Garment Bay Box, Chi Point Tortoise Gem, +1 Stone, CPs, Double Potion, Small Lottery Ticket, or Meteor!"
 
-[3002218]
-name = "BroadcastHorn"
-about = "Use it to broadcast a message via the Cross-server channel."
-
 [3002219]
 name = "LuxuryTreasurePack"
 about = "Open to receive a +8 Stone and a Tough Drill."
@@ -25094,10 +21878,6 @@ about = "Open to receive 4 Batch Flame Packs."
 name = "BatchFlamePack"
 about = "Open to receive 5 Flame Robes."
 
-[3002237]
-name = "GuildHonorPack"
-about = "Guild members can open it for a surprise!"
-
 [3002240]
 name = "Ingredient"
 about = "A slab of beef, used to make different delicacies."
@@ -25113,18 +21893,6 @@ about = "A good heaping of flour, used to make different delicacies."
 [3002243]
 name = "Ingredient"
 about = "A bundle of vegetables, used to make different delicacies."
-
-[3002244]
-name = "XmasStockingDrawing"
-about = "A drawing of Xmas stockings. It says:'Need 5 Magic Grasses.'"
-
-[3002245]
-name = "XmasStocking"
-about = "Hang it on the Xmas Tree to get a surprise reward."
-
-[3002246]
-name = "MagicGrass"
-about = "Use it to weave an Xmas Stocking."
 
 [3002247]
 name = "NewYearCelebrationPack"
@@ -25342,69 +22110,9 @@ about = "It contains 30 minutes of EXP. Besides, you have a chance of obtaining 
 name = "MileHeartBox"
 about = "Open to receive an optional +6 Steed and 5 Dragon Balls."
 
-[3002345]
-name = "CPPack"
-about = "Join A Royal Thanksgiving event to receive this prize! Non-Reborn heroes can open it to receive 1-2 CPs or EXP."
-
-[3002346]
-name = "1st-RebornCPPack"
-about = "Join A Royal Thanksgiving event to receive this prize! 1st-Reborn heroes can open it to receive 1-3 CPs."
-
-[3002347]
-name = "2nd-RebornCPPack"
-about = "Join A Royal Thanksgiving event to receive this prize! 2nd-Reborn heroes can open it to receive 1, 3, or 5 CPs."
-
-[3002348]
-name = "LittleLotteryTicketPack"
-about = "Join A Royal Thanksgiving event to get it! Non-Reborn heroes can open it to receive 1-2 Lottery Ticket Fragments or EXP."
-
-[3002349]
-name = "1st-RebornLotteryTicketPack"
-about = "Join A Royal Thanksgiving event to get it! 1st-Reborn heroes can open it to receive 1-3 Lottery Ticket Fragments."
-
-[3002350]
-name = "2nd-RebornLotteryTicketPack"
-about = "Join A Royal Thanksgiving event to get it! 2nd-Reborn heroes can open it to receive 1, 3, or 5 Lottery Ticket Fragments."
-
-[3002351]
-name = "GoldenCPPack"
-about = "Join A Royal Thanksgiving event to receive this prize! Non-Reborn heroes can open it to receive 30 CPs."
-
-[3002352]
-name = "1st-RebornGoldenCPPack"
-about = "Join A Royal Thanksgiving event to receive this prize! 1st-Reborn heroes can open it to receive 100 CPs."
-
-[3002353]
-name = "2nd-RebornGoldenCPPack"
-about = "Join A Royal Thanksgiving event to receive this prize! 2nd-Reborn heroes can open it to receive 300 CPs."
-
-[3002354]
-name = "GoldenLotteryPack"
-about = "Join A Royal Thanksgiving event to receive this prize! Non-Reborn heroes can open it to receive 2 Lottery Tickets!"
-
-[3002355]
-name = "1st-RebornGoldenLotteryPack"
-about = "Join A Royal Thanksgiving event to receive this prize! 1st-Reborn heroes can open it to receive 5 Lottery Tickets!"
-
-[3002356]
-name = "2nd-RebornGoldenLotteryPack"
-about = "Join A Royal Thanksgiving event to receive this prize! 2nd-Reborn heroes can open it to receive 10 Lottery Tickets!"
-
-[3002357]
-name = "LotteryTicketFragment"
-about = "Collect 15 Lottery Ticket Fragments to combine them into a Small Lottery Ticket!"
-
 [3002358]
 name = "SealedDragonToken"
 about = "Use it around the Devil Land (130,110) to summon the Sealed Dragon. Killing the dragon will earn you the treasure from his hoard!"
-
-[3002359]
-name = "WarSoulPack"
-about = "Worth 264 CPs and contain 30 Fearless Packs. Guild leader give them out. If pay 119 CPs, may get 60-150. Trade 3 packs for a Bloody War Soul Pack."
-
-[3002360]
-name = "BloodyWarSoulPack"
-about = "Worth 880 CPs and contain 100 Fearless Packs. Guild leader distributes them. Pay 399 CPs to get 200-500 Fearless Packs."
 
 [3002361]
 name = "FearlessPack"
@@ -25418,10 +22126,6 @@ about = "Open to receive a day of Heaven's Blessing, 60 minutes of EXP, 100 Stud
 name = "AutumnThankPack"
 about = "Heroes open it 10 times, a day. If buying 100 packs, you will get 10 extra packs. Open to get super equipment or other gifts!"
 
-[3002431]
-name = "JusticeScroll"
-about = "This scroll enables you to use the Chi Token again after the first use. Only once in a day."
-
 [3002432]
 name = "BlessedMountArmorPack"
 about = "Open to select a 30-day -1 Mount Armor."
@@ -25433,10 +22137,6 @@ about = "1st-reborn in old server or Lv. 15 of 1st-rebirth in new server hero op
 [3002491]
 name = "2nd-RebornPrivilegePack"
 about = "2nd-reborn in old server or Lv. 15 of 1st-rebirth in new server hero opens for gift, before Nov. 27th, 2013. Be worth 2499 CPs."
-
-[3002492]
-name = "VIPPrivilegePack"
-about = "Lv. 15 of 1st-rebirth in new server hero opens for gift, before Nov. 27th, 2013. It contains many rewards!"
 
 [3002493]
 name = "Level50SuperWeaponPack"
@@ -25474,38 +22174,6 @@ about = "Use it to make lots of Light Velocity Boxes. Also, there will be other 
 name = "NormalPaper"
 about = "Use it to make the Light Velocity Box."
 
-[3002515]
-name = "MiniChristmasCreditBox"
-about = "A prize pack received when a hero's credit points reach 50. Open to receive 160 CPs(B), from Dec. 24th to 31st."
-
-[3002516]
-name = "NormalChristmasCreditBox"
-about = "A prize pack received when a hero's credit points reach 150. Open to receive 800 CPs(B), from Dec. 24th to 31st."
-
-[3002517]
-name = "FineChristmasBox"
-about = "A prize pack received when a hero's credit points reach 300. Open to receive 2,150 CPs(B), from Dec. 24th to 31st."
-
-[3002518]
-name = "DelicateChristmasBox"
-about = "A prize pack received when a hero's credit points reach 500. Open to receive 4,600 CPs(B), from Dec. 24th to 31st."
-
-[3002519]
-name = "LuxuryChristmasBox"
-about = "A prize pack received when a hero's credit points reach 800. Open to receive 9,000 CPs(B), from Dec. 24th to 31st."
-
-[3002520]
-name = "BrilliantChristmasBox"
-about = "A prize pack received when a hero's credit points reach 1,300. Open to receive 17,300 CPs(B), from Dec. 24th to 31st."
-
-[3002521]
-name = "LegendaryChristmasBox"
-about = "A prize pack received when a hero's credit points reach 2,000. Open to receive 30,750 CPs(B), from Dec. 24th to 31st."
-
-[3002522]
-name = "SupremacyChristmasBox"
-about = "A prize pack received when a hero's credit points reach 3,000. Open to receive 55,300 CPs(B), from Dec. 24th to 31st."
-
 [3002523]
 name = "AncientWhip"
 about = "An ancient weapon specially made to deal with the Predators. Right click to use."
@@ -25542,66 +22210,6 @@ about = "Use it to keep your EXP under protection for 1 hour."
 name = "EXPCarePillScrap"
 about = "Collect it by killing people who're under EXP protection. Each 10 scraps can be combined into an EXP Care Pill (B)."
 
-[3002561]
-name = "XmasGiftBag"
-about = "It will tell you where the next gift should be delivered."
-
-[3002570]
-name = "RedNewYearBox"
-about = "It contains a New Year's gift! Use the Red New Year Box Key to open it."
-
-[3002571]
-name = "OrangeNewYearBox"
-about = "It contains a New Year's gift! Use the Orange New Year Box Key to open it."
-
-[3002572]
-name = "YellowNewYearBox"
-about = "It contains a New Year's gift! Use the Yellow New Year Box Key to open it."
-
-[3002573]
-name = "GreenNewYearBox"
-about = "It contains a New Year's gift! Use the Green New Year Box Key to open it."
-
-[3002574]
-name = "CyanNewYearBox"
-about = "It contains a New Year's gift! Use the Cyan New Year Box Key to open it."
-
-[3002575]
-name = "BlueNewYearBox"
-about = "It contains a New Year's gift! Use the Blue New Year Box Key to open it."
-
-[3002576]
-name = "PurpleNewYearBox"
-about = "It contains a New Year's gift! Use the Purple New Year Box Key to open it."
-
-[3002577]
-name = "RedNewYearBoxKey"
-about = "Use it to open the Red New Year Box. If the key and the box can't match, find Mr. Lightning or other heroes to exchange them."
-
-[3002578]
-name = "OrangeNewYearBoxKey"
-about = "Use it to open the Orange New Year Box. If the key and the box can't match, find Mr. Lightning or other heroes to exchange them."
-
-[3002579]
-name = "YellowNewYearBoxKey"
-about = "Use it to open the Yellow New Year Box. If the key and the box can't match, find Mr. Lightning or other heroes to exchange them."
-
-[3002580]
-name = "GreenNewYearBoxKey"
-about = "Use it to open the Green New Year Box. If the key and the box can't match, find Mr. Lightning or other heroes to exchange them."
-
-[3002581]
-name = "CyanNewYearBoxKey"
-about = "Use it to open the Cyan New Year Box. If the key and the box can't match, find Mr. Lightning or other heroes to exchange them."
-
-[3002582]
-name = "BlueNewYearBoxKey"
-about = "Use it to open the Blue New Year Box. If the key and the box can't match, find Mr. Lightning or other heroes to exchange them."
-
-[3002583]
-name = "PurpleNewYearBoxKey"
-about = "Use it to open the Purple New Year Box. If the key and the box can't match, find Mr. Lightning or other heroes to exchange them."
-
 [3002584]
 name = "ElfBag"
 about = "Use it to catch the Little Elves!"
@@ -25630,10 +22238,6 @@ about = "Given by Gardener Lily, it can be used to water flowers."
 name = "GardenHoe"
 about = "Given by Gardener Lily, it can be used to weed out weeds."
 
-[3002591]
-name = "ThanksgivingInvitationLetter"
-about = "Open it to learn about A Royal Thanksgiving event at 12:00-12:30 and 20:00-20:30 on Nov. 10th and Nov. 24th."
-
 [3002592]
 name = "SnowPack"
 about = "Open to receive 2 Vital Pills, 500 Study Points and 100 CPs(B)."
@@ -25641,54 +22245,6 @@ about = "Open to receive 2 Vital Pills, 500 Study Points and 100 CPs(B)."
 [3002593]
 name = "MelodyPack"
 about = "Open to receive 10 Vital Pills and 1,000 CPs(B)!"
-
-[3002594]
-name = "MerryChristmasPack"
-about = "Open to receive 30 Vital Pills, 3,000 CPs(B) and a -1 permanent Winged Frostcat Armor."
-
-[3002595]
-name = "VIPFortunePack"
-about = "Open to receive a Class 5 Money Bag."
-
-[3002596]
-name = "VIPLuckyPack"
-about = "Open to receive 5 Lottery Tickets."
-
-[3002597]
-name = "VIPRefineryPack"
-about = "Open to receive a +4 Stone."
-
-[3002598]
-name = "VIPDragonBallPack"
-about = "Open to receive 5 Dragon Balls."
-
-[3002599]
-name = "VIPSocketPack"
-about = "Open to receive a Tough Drill and a Heaven Demon Box."
-
-[3002600]
-name = "VIPStudyPack"
-about = "Open to receive 20,000 Chi Points or 4,500 CPs(B)."
-
-[3002601]
-name = "VIPFlawlessPack"
-about = "Open to receive a bound Upgrade Cert. (Class5), a Luxury Wedding Pack(B), a Fatal Allure Garment and a -1 Somersault Cloud."
-
-[3002602]
-name = "VIPHonorPack"
-about = "Open to receive a Heaven Demon Box."
-
-[3002603]
-name = "GoldenXmasPack"
-about = "2nd-Reborn heroes open it for rewards once a day, up to 8 times. Pay CPs to open it after the 5th time, and reward are better."
-
-[3002604]
-name = "SilverXmasPack"
-about = "Lv. 70, 1st Reborn heroes open it once a day, up to 8 times. Pay CPs after the 5th time, and reward are better."
-
-[3002605]
-name = "BronzeXmasPack"
-about = "Lv. 70 to Lv. 69, 1st Reborn heroes open it once a day up to 8 times. Pay CPs after the 5th time, and reward are better."
 
 [3002606]
 name = "$5000TravelFundPack"
@@ -25746,30 +22302,6 @@ about = "Credit another 20,000 CPs to claim. Open to receive 3,000 CPs and have 
 name = "10000RebatePack"
 about = "Credit another 50,000 CPs to claim. Open to receive 10,000 CPs and have a chance to get +8 Trojan Special Weapon"
 
-[3002625]
-name = "800ChiPack"
-about = "Consume 8000 Chi Points to claim 800 Chi Points Rebate."
-
-[3002626]
-name = "3000ChiPack"
-about = "Consume 20,000 Chi Points to claim 3,000 Chi Points Rebate."
-
-[3002627]
-name = "8000ChiPack"
-about = "Consume 40,000 Chi Points to claim 8,000 Chi Points Rebate."
-
-[3002628]
-name = "24000ChiPack"
-about = "Consume 80,000 Chi Points to claim 24,000 Chi Points Rebate."
-
-[3002629]
-name = "55000ChiPack"
-about = "Consume 160,000 Chi Points to claim 55,000 Chi Points Rebate."
-
-[3002630]
-name = "150000ChiPack"
-about = "Consume 320,000 Chi Points to claim 150,000 Chi Points Rebate."
-
 [3002685]
 name = "1st-RebornPrivilegePack"
 about = "1st-reborn in old server or Lv. 15 of 1st-rebirth in new server hero opens for gift, before Dec. 31th, 2013. Be worth 1499 CPs."
@@ -25778,65 +22310,13 @@ about = "1st-reborn in old server or Lv. 15 of 1st-rebirth in new server hero op
 name = "2nd-RebornPrivilegePack"
 about = "2nd-reborn in old server or Lv. 15 of 1st-rebirth in new server hero opens for gift, before Dec. 31th, 2013. Be worth 2499 CPs."
 
-[3002687]
-name = "VIPPrivilegePack"
-about = "Lv. 15 of 1st-rebirth in new server hero opens for gift, before Dec. 31th, 2013. It contains many rewards!"
-
 [3002688]
 name = "2050CPPack"
 about = "The heroes who are 2nd-reborn in the new server can open it to receive 2,050 CPs, before Jan. 23th, 2014."
 
-[3002692]
-name = "Lv.1XmasBox"
-about = "Use a Lv.1 Xmas Box Key or 10 CPs to open, and have a chance to get a +2 Stone! Pay 1 CP to upgrade it to Lv.2 for better gifts."
-
-[3002693]
-name = "Lv.2XmasBox"
-about = "Use a Lv.2 Xmas Box Key or 20 CPs to open, and have a chance to get a +3 Stone! Pay 1 CP to upgrade it to Lv.3 for better gifts."
-
-[3002694]
-name = "Lv.3XmasBox"
-about = "Use a Lv.3 Xmas Box Key or 50 CPs to open, and have a chance to get a +4 Stone! Pay 1 CP to upgrade it to Lv.4 for better gifts."
-
-[3002695]
-name = "Lv.4XmasBox"
-about = "Use a Lv.4 Xmas Box Key or 100 CPs to open, and have a chance to get a Permanent Stone! (Pay 1 CP to upgrade it to Lv.5.)"
-
-[3002696]
-name = "Lv.5XmasBox"
-about = "Use a Lv.5 Xmas Box Key or 200 CPs to open, and have a chance to get a Super Talisman! (Pay 1 CP to upgrade it to Lv.6.)"
-
-[3002697]
-name = "Lv.6XmasBox"
-about = "Pay 500 CPs to open, and have a chance to get a Tough Drill! (Pay 1 CP to upgrade it to Lv.7 for better rewards.)"
-
-[3002698]
-name = "Lv.7XmasBox"
-about = "The best Xmas box! Pay 1,000 CPs to open, and have a chance to get a Big Permanent Stone!"
-
 [3002699]
 name = "BlessingGarmentPack"
 about = "Open to select one of the 6 permanent blessed garments as your reward."
-
-[3002700]
-name = "Lv.1XmasBoxKey"
-about = "Use it to open the Lv.1 Xmas Box."
-
-[3002701]
-name = "Lv.2XmasBoxKey"
-about = "Use it to open the Lv.2 Xmas Box."
-
-[3002702]
-name = "Lv.3XmasBoxKey"
-about = "Use it to open the Lv.3 Xmas Box."
-
-[3002703]
-name = "Lv.4XmasBoxKey"
-about = "Use it to open the Lv.4 Xmas Box."
-
-[3002704]
-name = "Lv.5XmasBoxKey"
-about = "Use it to open the Lv.5 Xmas Box."
 
 [3002706]
 name = "PenitenceAmuletPack"
@@ -25849,18 +22329,6 @@ about = "Open the pack to receive 5 Refined Dragon Gems."
 [3002708]
 name = "RefinedPhoenixGemPack"
 about = "Open the pack to receive 5 Refined Phoenix Gems."
-
-[3002710]
-name = "EliteCTF1stPlacePack"
-about = "1st place hero in Elite CS CTF can open it to receive 25,000 CPs, two Holy Armors and a permanent -1 Winged Frostcat Armor."
-
-[3002711]
-name = "EliteCTF2ndPlacePack"
-about = "2nd place hero in Elite CS CTF can open it to receive 5,000 CPs and two Warrior Armors."
-
-[3002712]
-name = "EliteCTF3rdPlacePack"
-about = "3rd place hero in Elite CS CTF can open it to receive 2,000 CPs and two Fighter Armors."
 
 [3002713]
 name = "FierySand"
@@ -26010,138 +22478,6 @@ about = "It contains an Exemption Token(B). Opening it will cost you 999 CPs."
 name = "Level100PrivilegePack"
 about = "Lv. 100+ heroes in old server and Lv.15+ of 1st rebirth in new server heroes open it before Dec. 31th, 2013. Worth 1299 CPs."
 
-[3002756]
-name = "Team1BetTicket"
-about = "An official bet ticket for Team 1 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[3002757]
-name = "Team2BetTicket"
-about = "An official bet ticket for Team 2 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[3002758]
-name = "Team3BetTicket"
-about = "An official bet ticket for Team 3 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[3002759]
-name = "Team4BetTicket"
-about = "An official bet ticket for Team 4 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[3002760]
-name = "Team5BetTicket"
-about = "An official bet ticket for Team 5 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[3002761]
-name = "Team6BetTicket"
-about = "An official bet ticket for Team 6 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[3002762]
-name = "Team7BetTicket"
-about = "An official bet ticket for Team 7 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[3002763]
-name = "Team8BetTicket"
-about = "An official bet ticket for Team 8 of the Cross-server Team PK Tournament on Dec. 7th, 2013."
-
-[3002765]
-name = "CPPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! Non-Reborn heroes can open it to receive 1-3 CPs."
-
-[3002766]
-name = "1st-RebornCPPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 1st-Reborn heroes can open it to receive 2-4 CPs."
-
-[3002767]
-name = "2nd-RebornCPPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 2nd-Reborn heroes can open it to receive 3-5 CPs."
-
-[3002768]
-name = "LittleLotteryTicketPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! Non-Reborn heroes can open it to receive 1-3 Lottery Ticket Fragments."
-
-[3002769]
-name = "1st-RebornLotteryTicketPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 1st-Reborn heroes can open it to receive 2-4 Lottery Ticket Fragments."
-
-[3002770]
-name = "2nd-RebornLotteryTicketPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 2nd-Reborn heroes can open it to receive 3-5 Lottery Ticket Fragments."
-
-[3002771]
-name = "GoldenCPPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! Non-Reborn heroes can open it to receive 50 CPs."
-
-[3002772]
-name = "1st-RebornGoldenCPPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 1st-Reborn heroes can open it to receive 100 CPs."
-
-[3002773]
-name = "2nd-RebornGoldenCPPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 2nd-Reborn heroes can open it to receive 200 CPs."
-
-[3002774]
-name = "GoldenLotteryPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! Non-Reborn heroes can open it to receive 2 Lottery Tickets!"
-
-[3002775]
-name = "1st-RebornGoldenLotteryPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 1st-Reborn heroes can open it to receive 4 Lottery Tickets!"
-
-[3002776]
-name = "2nd-RebornGoldenLotteryPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 2nd-Reborn heroes can open it to receive 8 Lottery Tickets!"
-
-[3002777]
-name = "SilverPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! Non-Reborn heroes can open it to receive 100000-300000 Silver."
-
-[3002778]
-name = "1st-RebornSilverPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 1st-Reborn heroes can open it to receive 200000-400000 Silver."
-
-[3002779]
-name = "2nd-RebornSilverPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 2nd-Reborn heroes can open it to receive 300000-500000 Silver."
-
-[3002780]
-name = "MeteorPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! Non-Reborn heroes can open it to receive 1-3 Meteors."
-
-[3002781]
-name = "1st-RebornMeteorPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 1st-Reborn heroes can open it to receive 2-4 Meteors."
-
-[3002782]
-name = "2nd-RebornMeteorPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 2nd-Reborn heroes can open it to receive 3-5 Meteors."
-
-[3002783]
-name = "GoldenSilverPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! Non-Reborn heroes can open it to receive 3000000 Silver."
-
-[3002784]
-name = "1st-RebornGoldenSilverPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 1st-Reborn heroes can open it to receive 5000000 Silver."
-
-[3002785]
-name = "2nd-RebornGoldenSilverPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 2nd-Reborn heroes can open it to receive 10000000 Silver."
-
-[3002786]
-name = "GoldenMeteorPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! Non-Reborn heroes can open it to receive 2 Meteor Scrolls."
-
-[3002787]
-name = "1st-RebornGoldenMeteorPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 1st-Reborn heroes can open it to receive 4 Meteor Scrolls."
-
-[3002788]
-name = "2nd-RebornGoldenMeteorPack"
-about = "Join the 'A Rewarding Xmas' event to receive this prize! 2nd-Reborn heroes can open it to receive 8 Meteor Scrolls."
-
-[3002789]
-name = "XmasInvitationCard"
-about = "Make sure you join in the 'A Rewarding Xmas' event at 12:00-12:30 and 20:00-20:30 on Dec. 8th, 15th, 22nd and 29th!"
-
 [3002823]
 name = "BlissfulSuccessPack"
 about = "Open to get EXP, a special gift, and have a chance to get an extra reward. You can open up to 11 such packs in a day."
@@ -26258,54 +22594,6 @@ about = "Loong loves juicy oranges the most. Use it to make Loong happy."
 name = "Brush"
 about = "A high quality paint brush, which gives a great start for making fine artistic works."
 
-[3002890]
-name = "RedPaint"
-about = "A bottle of red paint, which can be used to color the Easter eggs."
-
-[3002891]
-name = "PurplePaint"
-about = "A bottle of purple paint, which can be used to color the Easter eggs."
-
-[3002892]
-name = "YellowPaint"
-about = "A bottle of yellow paint, which can be used to color the Easter eggs."
-
-[3002893]
-name = "GreenPaint"
-about = "A bottle of green paint, which can be used to color the Easter eggs."
-
-[3002894]
-name = "BluePaint"
-about = "A bottle of blue paint, which can be used to color the Easter eggs."
-
-[3002895]
-name = "FireEasterEgg"
-about = "An attractive Easter egg with red circles, which is a symbol of passion."
-
-[3002896]
-name = "VioletEasterEgg"
-about = "A lovely Easter egg with purple circles, which is a symbol of revival."
-
-[3002897]
-name = "GoldenEasterEgg"
-about = "A dazzling Easter egg with yellow circles, which is a symbol of fortune."
-
-[3002898]
-name = "ForestEasterEgg"
-about = "A fresh Easter egg with green circles, which is a symbol of vitality."
-
-[3002899]
-name = "SkyEasterEgg"
-about = "A beautiful Easter egg with blue circles, which is a symbol of hope."
-
-[3002900]
-name = "FancyEasterEgg"
-about = "A unique Easter egg with an unusual pattern. Present it to people in Twin City."
-
-[3002926]
-name = "FreeTrainingPill"
-about = "Use this pill to have a training for free in Jiang Hu."
-
 [3002973]
 name = "L80AspirationPack"
 about = "It contains L100 Aspiration Pack, EXP Ball(B), Double EXP Potions(B), Small Praying Stone(B), +1 Stones(B), Meteor Scroll(B), and Elite Crop(B)."
@@ -26362,14 +22650,6 @@ about = "Open to receive 60 minutes of EXP, 1-day Heaven Blessing, 2 bottles of 
 name = "IronChest"
 about = "Open to receive 30 minutes of EXP, a bottle of Exp Potion (B) and a Meteor (B)."
 
-[3002996]
-name = "GoldenChest"
-about = "Open to get PointToken, EXP, Blessing, PenitencePack(M)(B), and a shot to win +6Stone, PermanentStone, ProtectionPill(B), etc."
-
-[3002997]
-name = "SilverChest"
-about = "Open to receive 120 minutes of EXP, 2-day Heaven Blessing, 3 Meteors (B), a Vital Pill (B) and a Protection Pill (B)."
-
 [3002998]
 name = "CopperChest"
 about = "Open to receive 90 minutes of EXP, 1-day Heaven Blessing, 2 bottles of EXP Potion (B), 2 Meteors (B) and 100 Study Points (B)."
@@ -26390,25 +22670,9 @@ about = "It contains a set of Refined equipment."
 name = "EXPBallScrap"
 about = "Right click to use and receive 30 minutes of EXP."
 
-[3003010]
-name = "EasterEgg"
-about = "Open this egg to get a surprise gift or a Vivid Bunny."
-
 [3003011]
 name = "VividBunny"
 about = "A newborn rabbit. Give it to Tusky."
-
-[3003015]
-name = "SmartEgg"
-about = "Obtained from the Easter Egg, it may surprise you! Right click to open."
-
-[3003016]
-name = "PureEgg"
-about = "Obtained from the Easter Egg, it may surprise you! Right click to open."
-
-[3003017]
-name = "WaterEgg"
-about = "Obtained from the Easter Egg, it may surprise you! Right click to open."
 
 [3003080]
 name = "1075PtsPack"
@@ -26498,213 +22762,9 @@ about = "This pack worth 2,269 CPs contains amazing gifts. Can be opened when yo
 name = "2nd-RebirthBenefitPack"
 about = "This pack worth 4,699 CPs contains amazing gifts. Can be opened when you: 1. get 1st-reborn before April 3rd; 2. get 2nd -reborn."
 
-[3003114]
-name = "VIPBenefitPack"
-about = "This pack worth 5,749 CPs contains wonderful gifts. VIP2 heroes can open it before April 3rd."
-
-[3003115]
-name = "GuildBenefitPack"
-about = "This pack worth 689 CPs contains brilliant gifts. Can be opened when you: 1. get 1st-reborn before April 3rd; 2. get 2nd -reborn."
-
-[3003116]
-name = "L9GuildLeaderPack"
-about = "Boost the guild to Lv.9 within 30 days after the server opens, so the Guild Leader can open it for nice gifts worth 14,437 CPs."
-
-[3003124]
-name = "FavoredTrainingPill"
-about = "It's equivalent to 10 CPs, which can be used to pay the cost of Normal Training in Jiang Hu."
-
-[3003125]
-name = "SpecialTrainingPill"
-about = "Use it to increase the rate of acquiring an Ultra attribute while training in Jiang Hu."
-
-[3003126]
-name = "SeniorTrainingPill"
-about = "Use it to sharply increase the rate of acquiring an Ultra attribute while training in Jiang Hu."
-
-[3003127]
-name = "FruitfulChiBox"
-about = "Right click to open, and receive 20,000 Chi Points."
-
-[3003128]
-name = "GorgeousChiBox"
-about = "Right click to open, and receive 30,000 Chi Points."
-
-[3003129]
-name = "MarvelousChiBox"
-about = "Right click to open, and receive 50,000 Chi Points."
-
-[3003132]
-name = "FavoredTrainingPack(1)"
-about = "Open to receive 1 Favored Training Pill."
-
-[3003133]
-name = "FavoredTrainingPack(2)"
-about = "Open to receive 2 Favored Training Pills."
-
-[3003134]
-name = "FavoredTrainingPack(5)"
-about = "Open to receive 5 Favored Training Pills."
-
-[3003135]
-name = "FavoredTrainingPack(10)"
-about = "Open to receive 10 Favored Training Pills."
-
-[3003136]
-name = "FavoredTrainingPack(20)"
-about = "Open to receive 20 Favored Training Pills."
-
-[3003137]
-name = "FavoredTrainingPack(50)"
-about = "Open to receive 50 Favored Training Pills."
-
-[3003138]
-name = "FavoredTrainingPack(100)"
-about = "Open to receive 100 Favored Training Pills."
-
-[3003139]
-name = "SpecialTrainingPack(1)"
-about = "Open to receive 1 Special Training Pill."
-
-[3003140]
-name = "SpecialTrainingPack(2)"
-about = "Open to receive 2 Special Training Pills."
-
-[3003141]
-name = "SpecialTrainingPack(5)"
-about = "Open to receive 5 Special Training Pills."
-
-[3003142]
-name = "SpecialTrainingPack(10)"
-about = "Open to receive 10 Special Training Pills."
-
-[3003143]
-name = "SpecialTrainingPack(20)"
-about = "Open to receive 20 Special Training Pills."
-
-[3003144]
-name = "SpecialTrainingPack(50)"
-about = "Open to receive 50 Special Training Pills."
-
-[3003145]
-name = "SpecialTrainingPack(100)"
-about = "Open to receive 100 Special Training Pills."
-
-[3003146]
-name = "SeniorTrainingBox(1)"
-about = "Open to receive 1 Senior Training Pill."
-
-[3003147]
-name = "SeniorTrainingBox(2)"
-about = "Open to receive 2 Senior Training Pills."
-
-[3003148]
-name = "SeniorTrainingBox(5)"
-about = "Open to receive 5 Senior Training Pills."
-
-[3003149]
-name = "SeniorTrainingBox(10)"
-about = "Open to receive 10 Senior Training Pills."
-
-[3003150]
-name = "SeniorTrainingBox(20)"
-about = "Open to receive 20 Senior Training Pills."
-
-[3003151]
-name = "SeniorTrainingBox(50)"
-about = "Open to receive 50 Senior Training Pills."
-
-[3003152]
-name = "SeniorTrainingBox(100)"
-about = "Open to receive 100 Senior Training Pills."
-
-[3003153]
-name = "SpecialTrainingPillPack"
-about = "Open to get 6 Special Training Pills."
-
-[3003157]
-name = "PrimaryRBPack"
-about = "Credit 5,000 CPs to claim it which contains 10 Favored Training Pills and 3 Senior Training Pills."
-
-[3003158]
-name = "MediumRBPack"
-about = "Credit 10,000 CPs to claim it which contains 10 Favored Training Pills and 4 Senior Training Pills."
-
-[3003159]
-name = "SeniorRBPack"
-about = "Credit 20,000 CPs to claim it which contains 15 Favored Training Pills and 11 Senior Training Pills."
-
-[3003160]
-name = "FantasyRBPack"
-about = "Credit 35,000 CPs to claim it which contains 25 Favored Training Pills and 20 Senior Training Pills."
-
-[3003161]
-name = "LuxuryRBPack"
-about = "Credit 55,000 CPs to claim it which contains 40 Favored Training Pills and 34 Senior Training Pills."
-
-[3003162]
-name = "SuperbRBPack"
-about = "Credit 100,000 CPs to claim it which contains 100 Favored Training Pills and 98 Senior Training Pills."
-
-[3003168]
-name = "GoldJiangHuPack"
-about = "Awards the No.1 in the JiangHu Ranking a Super Skill Soul, a -1% Winged Frostcat Armor, a -1% Fatal Allure, and 10,000 CPs."
-
-[3003169]
-name = "SilverJiangHuPack"
-about = "Awards the No.2 in the JiangHu Ranking a Super Skill Soul, a -1% Snow Fox, a 60-day -1% Fatal Allure and 8,000 CPs."
-
-[3003170]
-name = "BronzeJiangHuPack"
-about = "Awards the No.3 in the JiangHu Ranking a Super Skill Soul, a -1% Somersault Cloud, a 30-day -1% Fatal Allure and 5,000 CPs."
-
-[3003171]
-name = "GeniusJiangHuPack"
-about = "Awards the No.4 in the JiangHu Ranking a Super Skill Soul, a 90-day -1% Somersault Cloud and 3,000 CPs."
-
-[3003172]
-name = "AdvancedJiangHuPack"
-about = "Awards the No.5 in the JiangHu Ranking a Super Skill Soul, a 60-day -1% Somersault Cloud and 2,000 CPs."
-
-[3003173]
-name = "MediumJiangHuPack"
-about = "Awards the No.6 in the JiangHu Ranking a Super Skill Soul, a 30-day -1% Somersault Cloud and 1,000 CPs."
-
-[3003174]
-name = "LuckyJiangHuPack"
-about = "Awards the No.7-10 in the JiangHu Ranking a Super Skill Soul, a 30-day -1% Somersault Cloud."
-
-[3003175]
-name = "IndividualGoldPack"
-about = "Awarded to the No.1 in the JiangHu Ranking of a server, it contains a Skill Soul and 10 Senior Training Pills."
-
-[3003176]
-name = "IndividualSilverPack"
-about = "Awarded to the No.2 in the JiangHu Ranking of a server, it contains a Skill Soul and 10 Favored Training Pills."
-
-[3003177]
-name = "IndividualBronzePack"
-about = "Awarded to the No.3 in the JiangHu Ranking of a server, it contains a Skill Soul and 10 Special Training Pills."
-
 [3003181]
 name = "VigorousPack"
 about = "Open it to get wonderful gifts, and have a chance to win valuable items. Right click to open."
-
-[3003184]
-name = "FortitudeBox"
-about = "Awards 5 Permanent Stones to the fighter who joined this week's CS City Challenge the most times."
-
-[3003185]
-name = "ValiancyBox"
-about = "Awards the one with the most wins in this week's CS City Challenge a SuperSkillSoul and a 7-dayFighterArmor(Def+400&M-Def+2%%)."
-
-[3003186]
-name = "TenacityBox"
-about = "Awards a Big Permanent Stone and 3000 CPs to the fighter who joined this month's CS City Challenge the most times."
-
-[3003187]
-name = "SuperFighterBox"
-about = "Awards a WeddingEmceeInvitation, a fine 30-dayHolyArmor and 3000CPs to the one with most wins in this month's CS City Challenge."
 
 [3003188]
 name = "TreasureMapFragment"
@@ -26721,10 +22781,6 @@ about = "A bottle of rum made by Captain Jack. Drink it to get 2 minutes of Stor
 [3003191]
 name = "PirateCode"
 about = "This is a guide book for pirates. Give it to Captain Jack, and you'll be nicely rewarded."
-
-[3003194]
-name = "NewBranch"
-about = "This magical branch was picked from the Easter Tree, and can help you transform."
 
 [3003210]
 name = "LuckyHammer"
@@ -26806,10 +22862,6 @@ about = "A skill soul for Tornado. Traps enemies with terrifying storms and thun
 name = "PowerEXPBallScrap"
 about = "Collect 15 Power EXP Ball Scraps, and combine them into a Power EXP Ball."
 
-[3003239]
-name = "ValiantChiPack"
-about = "Open it to get 3,000 Chi Points."
-
 [3003240]
 name = "IntelligentStudyPack"
 about = "Open it to get 5,000 Study Points."
@@ -26890,10 +22942,6 @@ about = "Right click to play Ti."
 name = "EternalLovePack"
 about = "This romantic pack contains lots of wonderful gifts. Right click to open."
 
-[3003263]
-name = "SincereHeartPack"
-about = "Earn the most points in Valentine's Day quest to claim it which contains 2 Cogs of the Heart garments, 99 Roses and 99 Kisses."
-
 [3003268]
 name = "MoneyHorsePack"
 about = "Open to get a 1% blessed Money Horse mount armor."
@@ -26921,14 +22969,6 @@ about = "It is for the hero whose credit amount reaches 50000 CPs. Open to recei
 [3003290]
 name = "RomancePack"
 about = "For the hero with credit amount of 100000 CPs: 1 Upgrade Cert.(C-5), 1 Emcee Invitation, 2*999 Tulips and 2 Aladdin's Carpets."
-
-[3003303]
-name = "Peony"
-about = "A blooming peony. Collect 10 peonies to make a bouquet and decorate the Easter Island."
-
-[3003304]
-name = "PeonyBouquet"
-about = "A beautiful bouquet of Peonies used to decorate the Easter Island."
 
 [3003305]
 name = "PotencyPotion"
@@ -26981,18 +23021,6 @@ about = "This antique blade is quite intelligent. Combine with its spirit perfec
 [3003341]
 name = "TrojanToken"
 about = "A special token given by the government."
-
-[3003360]
-name = "GrandAnniversaryBox"
-about = "Open it within the event time to get EXP, a Carnival Firework and a wonderful gift, or it'll expire and disappear."
-
-[3003361]
-name = "GrandAnniversaryBox"
-about = "Open it within the event time to get EXP, 2 Carnival Fireworks and a wonderful gift, or it'll expire and disappear."
-
-[3003362]
-name = "GrandAnniversaryBox"
-about = "Open it within the event time to get EXP, 3 Carnival Fireworks and a wonderful gift, or it'll expire and disappear."
 
 [3003370]
 name = "WeaponAccessoryBox"
@@ -27154,10 +23182,6 @@ about = "For the 'Finding Ms. Conquer' 2nd Place across all servers : a Cogs of 
 name = "GracefulPack"
 about = "For the 'Finding Ms. Conquer' 3rd Place across all servers : a Cogs of the Heart, a Aladdin's Carpet and a 3rd Place Lady Pack."
 
-[3003481]
-name = "AnniversaryGarmentPack"
-about = "Open it to choose a 1-day rare garment for yourself."
-
 [3003482]
 name = "ExtraApprovalPack"
 about = "A bonus of 100 CPs for the verified contestant of 'Finding Ms. Conquer' on a monthly basis, from April to September."
@@ -27202,30 +23226,6 @@ about = "Log into the game 20 days in April, to win a rebate of 10,000 CPs. Open
 name = "LetterofBeneficialCredit"
 about = "'Great Wall Street' credit event has begun! During March 13th - 27th, click 'Rewards' button to start your financial life."
 
-[3003495]
-name = "Timber"
-about = "Submit it to the Guild Summit Envoy for your Guild's construction. Every Timber also gives 5 points to your Guild."
-
-[3003496]
-name = "Marble"
-about = "Submit it to the Guild Summit Envoy for your Guild's construction. Every Marble also gives 5 points to your Guild."
-
-[3003497]
-name = "Granite"
-about = "Submit it to the Guild Summit Envoy for your Guild's construction. Every Granite also gives 5 points to your Guild."
-
-[3003498]
-name = "GoldBrick"
-about = "Submit it to the Guild Summit Envoy for your Guild's construction. Every Gold Bricks also gives 100 points to your Guild."
-
-[3003499]
-name = "Bomb"
-about = "Submit it to the Guild Summit Envoy to attack other Guild's Base once."
-
-[3003500]
-name = "Defense"
-about = "Submit it to the Guild Summit Envoy to resist a Bomb attack for the Guild."
-
 [3003501]
 name = "BombDebris"
 about = "Collect 3 debris to make a Power Bomb. Right click to use."
@@ -27233,14 +23233,6 @@ about = "Collect 3 debris to make a Power Bomb. Right click to use."
 [3003502]
 name = "DefenseDebris"
 about = "Collect 3 debris to make a Defense. Right click to use."
-
-[3003504]
-name = "10GoldBricksPack"
-about = "It contains 10 for the Supreme Guild Summit event. Right click to use."
-
-[3003505]
-name = "20GoldBricksPack"
-about = "It contains 20 for the Supreme Guild Summit event. Right click to use."
 
 [3003506]
 name = "Palette"
@@ -27298,26 +23290,6 @@ about = "Please give it to the Blue Fox. It may jump into your Mascot Bag."
 name = "EnduranceBookPack"
 about = "Open it to get 4 Endurance Books."
 
-[3003520]
-name = "30GoldBricksPack"
-about = "It contains 30 for the Supreme Guild Summit event. Right click to use."
-
-[3003521]
-name = "55GoldBricksBox"
-about = "It contains 55 for the Supreme Guild Summit event. Right click to use."
-
-[3003522]
-name = "90GoldBricksBox"
-about = "It contains 90 for the Supreme Guild Summit event. Right click to use."
-
-[3003523]
-name = "120GoldBricksBox"
-about = "It contains 120 for the Supreme Guild Summit event. Right click to use."
-
-[3003524]
-name = "TruckofMarbles"
-about = "Submit it to the Guild Summit Envoy for your Guild's construction, contributing 500 Fine Marbles and 2500 points to the Guild."
-
 [3003525]
 name = "KindSupportPack"
 about = "A gift presented to participants. Open to get surprises!"
@@ -27325,10 +23297,6 @@ about = "A gift presented to participants. Open to get surprises!"
 [3003526]
 name = "ActiveContributionPack"
 about = "It's awarded to heroes who submit construction materials and earn points everyday."
-
-[3003527]
-name = "PowerfulPraisePack"
-about = "A gift for heroes who register their Power. It contains a Vital Pill, a Senior Training Pill, and a Favored Training Pill."
 
 [3003530]
 name = "RodOfRosesAccessoryPack"
@@ -27374,65 +23342,9 @@ about = "A thank you gift from Beauty."
 name = "Lillith*"
 about = "A thank you gift from Lillith*."
 
-[3003601]
-name = "FreshReturnPack"
-about = "It contains a 7-day 1%% blessed Fancy Azure (B), a 7-day 1%% blessed Chaos Bull (B), 10 Free Training Pills, a P6 Soul Pack (B), a Unique Refinery Pack (B), 8000 Chi Points and a Fresh Sign-in Pack!"
-
-[3003602]
-name = "FairReturnPack"
-about = "It contains a 30-day 1%% blessed Fairy Tale (B), a 30-day 1%% blessed Chaos Bull (B), 20 Free Training Pills, a P6 Soul Pack (B), an Elite Refinery Pack (B), 10000 Chi Points and a Skillful Sign-in Pa"
-
-[3003603]
-name = "DelicateReturnPack"
-about = "It contains a 30-day 1%% blessed Unique Fairy Tale (B), a 30-day 1%% blessed Chaos Bull (B), 30 Free Training Pills, a P6 Soul Pack (B), an Elite Refinery Pack (B), 15000 Chi Points and a Famed Sign-i"
-
-[3003604]
-name = "RareReturnPack"
-about = "It contains a 30-day 1%% blessed Unique Fairy Tale (B), a 90-day 1%% blessed Chaos Bull (B), 30 Free Training Pills, a P6 Soul Pack (B), a Super Refinery Pack (B), 18000 Chi Points and an Expert Sign-"
-
-[3003605]
-name = "BrilliantReturnPack"
-about = "It contains a 30-day 1%% blessed Splendid Fairy Tale (B), a 90-day 1%% blessed Chaos Bull (B), 30 Free Training Pills, a P6 Soul Pack (B), a Super Refinery Pack (B), 20000 Chi Points and a Master Sign"
-
-[3003606]
-name = "LegendaryReturnPack"
-about = "It contains a 30-day 1%% blessed Supreme Fairy Tale (B), a 180-day 1%% blessed Chaos Bull (B), 40 Free Training Pills, a P6 Soul Pack (B), a Super Refinery Pack (B), 20000 Chi Points and a Supreme Sig"
-
-[3003607]
-name = "FreshSign-inPack"
-about = "Open to receive 1%% EXP, 500 Study Points, 3 Free Training Pills, 100 CPs (B) and 500 Chi Points once a day. After opening it 7 times in total, you'll receive an Earthshaking Pack."
-
-[3003608]
-name = "SkillfulSign-inPack"
-about = "Open to receive 1%% EXP, 800 Study Points, 4 Free Training Pills, 150 CPs (B) and 800 Chi Points once a day. After opening it 7 times in total, you'll receive an Earthshaking Pack."
-
-[3003609]
-name = "FamedSign-inPack"
-about = "Open to receive 2%% EXP, 1000 Study Points, 5 Free Training Pills, 200 CPs (B) and 1000 Chi Points once a day. After opening it 7 times in total, you'll receive an Earthshaking Pack."
-
-[3003610]
-name = "ExpertSign-inPack"
-about = "Open to receive 2%% EXP, 1000 Study Points, 6 Free Training Pills, 200 CPs (B) and 1000 Chi Points once a day. After opening it 10 times in total, you'll receive an Earthshaking Pack."
-
-[3003611]
-name = "MasterSign-inPack"
-about = "Open to receive 2%% EXP, 1000 Study Points, 8 Free Training Pills, 200 CPs (B) and 1500 Chi Points once a day. After opening it 15 times in total, you'll receive an Earthshaking Pack."
-
-[3003612]
-name = "SupremeSign-inPack"
-about = "Open to receive 3%% EXP, 1200 Study Points, 10 Free Training Pills, 250 CPs (B) and 1500 Chi Points once a day. After opening it 15 times in total, you'll receive an Earthshaking Pack."
-
 [3003613]
 name = "EarthshakingPack"
 about = "Use it to buy wonderful items at low prices."
-
-[3003614]
-name = "SuperChiPack"
-about = "Open to get 15000 Chi Points."
-
-[3003615]
-name = "ToughTrainingPack"
-about = "Open to get 50 Favored Training Pills (B) and 5 Senior Training Pills (B)."
 
 [3003617]
 name = "UniqueRefineryPack"
@@ -27506,18 +23418,6 @@ about = "Open to claim a Super Star Tower, a Super Heaven Fan, or a Super Riding
 name = "ExemptionTokenPack"
 about = "It contains an Exemption Token(B). Right click to open."
 
-[3003649]
-name = "SwiftJiangHuPack"
-about = "Open to get 10 Favored Training Pills and 10 Senior Training Pills for the Jiang Hu training."
-
-[3003650]
-name = "BraveJiangHuPack"
-about = "Open to get 50 Favored Training Pills and 50 Senior Training Pills for the Jiang Hu training."
-
-[3003651]
-name = "SmallLotteryTicketPack"
-about = "It contains 30 Small Lottery Tickets. Right click to open."
-
 [3003652]
 name = "+3SteedPack"
 about = "Open to get a +3 Steed."
@@ -27525,30 +23425,6 @@ about = "Open to get a +3 Steed."
 [3003653]
 name = "+6SteedPack"
 about = "Open to get a +6 Steed."
-
-[3003654]
-name = "500ChiPtsBag"
-about = "Awarded to the people who've consumed 12,000 Chi Points during the event, it contains 500 Chi Points."
-
-[3003655]
-name = "2300ChiPtsBag"
-about = "Awarded to the people who've consumed 30,000 Chi Points during the event, it contains 2,300 Chi Points."
-
-[3003656]
-name = "5400ChiPtsBag"
-about = "Awarded to the people who've consumed 60,000 Chi Points during the event, it contains 5,400 Chi Points."
-
-[3003657]
-name = "15200ChiPtsBag"
-about = "Awarded to the people who've consumed 120,000 Chi Points during the event, it contains 15,200 Chi Points."
-
-[3003658]
-name = "32100ChiPtsBag"
-about = "Awarded to the people who've consumed 220,000 Chi Points during the event, it contains 32,100 Chi Points."
-
-[3003659]
-name = "74000ChiPtsBag"
-about = "Awarded to the people who've consumed 400,000 Chi Points during the event, it contains 74,000 Chi Points."
 
 [3003678]
 name = "SurprisingDragonBall"
@@ -27565,18 +23441,6 @@ about = "Open it to get a random activated 3-day weapon accessory (B)."
 [3003687]
 name = "3-dayBlessedAccessoryBox"
 about = "Open it to get a random 3-day weapon accessory."
-
-[3003698]
-name = "GuildSquareToken"
-about = "With this token, Guild members can enter the Guild Square."
-
-[3003699]
-name = "GuildSquareTokenPack"
-about = "It contains 50 Guild Square Tokens, which can be used to enter the Guild Square."
-
-[3003700]
-name = "GuildSquareTokenBox"
-about = "It contains 10 Guild Square Token Packs (500 tokens in total). Guild members can enter the Guild Square with a token."
 
 [3003701]
 name = "WindPlainTreasureMap"
@@ -27794,10 +23658,6 @@ about = "You can sell it to kids or eat it"
 name = "KiwiPeanutYoghourtIceCream"
 about = "You can sell it to kids or eat it"
 
-[3003810]
-name = "CTFChampionBox"
-about = "This is a box for the champion of CTF Contest, containing 6 trucks of Marbles and 150 Gold Bricks."
-
 [3003822]
 name = "OilBucket"
 about = "Use it to make Racoon Noodles in the Big Wok."
@@ -27821,10 +23681,6 @@ about = "Please find Howard to get your reward."
 [3003830]
 name = "SuperSkillSoulBook"
 about = "This book contains all Super Skill Souls."
-
-[3003831]
-name = "EasterInvitationEgg"
-about = "Right click to read the special invitation."
 
 [3003832]
 name = "PandaEgg"
@@ -27953,10 +23809,6 @@ about = "Open it to get 7 Meteor Scrolls."
 [3003870]
 name = "+2StonePack"
 about = "Open it to get 7 +2 Stones."
-
-[3003871]
-name = "PoisonousSpice"
-about = "Feed it to the Fox Egg of other Guilds in 1 hour to decrease 10 Nutrition Points."
 
 [3003873]
 name = "HandmadeFlower"
@@ -28353,14 +24205,6 @@ about = "It's a cool token for the winner of the Team PK Tournament. Please hand
 name = "ElitePKCelebrityToken"
 about = "It's a cool token for the winner of the Elite PK Tournament. Please hand in to Hall of Fame Registrar."
 
-[3004010]
-name = "CTFCelebrityToken"
-about = "It's a cool token for the winner of the CTF Contest. Please hand in to Hall of Fame Registrar."
-
-[3004011]
-name = "GuildWarCelebrityToken"
-about = "It's a cool token for the winner of the Guild War. Please hand in to Hall of Fame Registrar."
-
 [3004016]
 name = "DBScrollBox"
 about = "It can be opened 5 times before June 10th. Pay 1929, 1859, 1799, 1699, and 1609 CPs to open and get 10 Dragon Balls."
@@ -28389,69 +24233,9 @@ about = "Open the bag to get 3000 CPs."
 name = "10000CPsBag"
 about = "Open the bag to get 10000 CPs."
 
-[3004038]
-name = "500ChiBag"
-about = "Open the bag to get 500 Chi Points."
-
-[3004039]
-name = "900ChiBag"
-about = "Open the bag to get 900 Chi Points."
-
-[3004040]
-name = "2900ChiBag"
-about = "Open the bag to get 2900 Chi Points."
-
-[3004041]
-name = "4200ChiBag"
-about = "Open the bag to get 4200 Chi Points."
-
-[3004042]
-name = "7100ChiBag"
-about = "Open the bag to get 7100 Chi Points."
-
-[3004043]
-name = "11700ChiBag"
-about = "Open the bag to get 11700 Chi Points."
-
-[3004044]
-name = "18100ChiBag"
-about = "Open the bag to get 18100 Chi Points."
-
-[3004045]
-name = "25500ChiBag"
-about = "Open the bag to get 25500 Chi Points."
-
-[3004046]
-name = "34000ChiBag"
-about = "Open the bag to get 34000 Chi Points."
-
-[3004047]
-name = "48000ChiBag"
-about = "Open the bag to get 48000 Chi Points."
-
 [3004077]
 name = "ShadowCloneInvitation"
 about = "A brand new server 'Shadow Clone' will open in May! Numerous wonderful events await you! Open it to learn more details!"
-
-[3004078]
-name = "SilverChip"
-about = "Handing in enough Silver Chips to the World Cup Manager in Wind Plain (295,361), you can swap for rewards on the World Cup event page."
-
-[3004079]
-name = "GoldChip"
-about = "Handing in enough Gold Chips to the World Cup Manager in Wind Plain (295,361), you can swap for rewards on the World Cup event page."
-
-[3004080]
-name = "Champagne"
-about = "Handing in enough Champagnes to the World Cup Manager in Wind Plain (295,361), you can cheer for your favorite team on the World Cup event page."
-
-[3004081]
-name = "Boo"
-about = "Handing in enough Boos to the World Cup Manager in Wind Plain (295,361), you can boo the team you don't like on the World Cup event page."
-
-[3004082]
-name = "JoyDragonBallBag"
-about = "Open it to get 1 Dragon Ball and 10 Favored Training Pills."
 
 [3004083]
 name = "JoyPermanentStoneBag"
@@ -28521,45 +24305,9 @@ about = "Open it to get a 1% Winged Frostcat Armor, 5000 CPs, and a 1% Fatal All
 name = "SuperGemBox"
 about = "Open it to get 1 Super Dragon Gem or 1 Super Phoenix Gem."
 
-[3004100]
-name = "FancyAnniversaryBox"
-about = "Have a chance to get Meteor, +1 Stone, EXP, Saddle, Dragon Gem, Phoenix Gem, EXP Potion, or Blessing."
-
-[3004101]
-name = "GrandAnniversaryBox"
-about = "Have a chance to get Dragon Gem, Phoenix Gem, Meteor, +1 Stone, Steed, Study Points, Penitence Amulet, Refinery Pack, or Silver."
-
-[3004102]
-name = "GloriousAnniversaryBox"
-about = "Have a chance to get Tortoise Gem, +1 Stone & +1 Steed, Chi Points, Training Pill, Silver, Meteor Scroll, or Study Points."
-
 [3004105]
 name = "+3SteedPack"
 about = "Open it to get a +3 White Steed, a +3 Black Horse, or a +3 Maroon Steed."
-
-[3004127]
-name = "WoodTrainingBox"
-about = "Open to get 5 Favored Training Pills."
-
-[3004128]
-name = "BronzeTrainingBox"
-about = "Open to get 5 Favored Training Pills and 1 Senior Training Pill."
-
-[3004129]
-name = "IronTrainingBox"
-about = "Open to get 20 Favored Training Pills and 5 Senior Training Pills."
-
-[3004130]
-name = "SilverTrainingBox"
-about = "Open to get 20 Favored Training Pills and 15 Senior Training Pills."
-
-[3004131]
-name = "GoldTrainingBox"
-about = "Open to get 45 Favored Training Pills and 25 Senior Training Pills."
-
-[3004132]
-name = "GemTrainingBox"
-about = "Open to get 100 Favored Training Pills and 100 Senior Training Pills."
 
 [3004136]
 name = "M-Defense(Sacred)Material"
@@ -28633,50 +24381,6 @@ about = "A tradable level 6 refinery material. Use it to increase Penetration by
 name = "Breakthrough(Sacred)Material"
 about = "A tradable level 6 refinery material. Use it to refine and increase Break by 14%."
 
-[3004170]
-name = "+3StonePromoPack"
-about = "Open it get a +3 Stone and 15 Silver Chips."
-
-[3004171]
-name = "+4StonePromoPack"
-about = "Open it get a +4 Stone and 50 Silver Chips."
-
-[3004172]
-name = "+5StonePromoPack"
-about = "Open it get a +5 Stone and 110 Silver Chips."
-
-[3004173]
-name = "+6StonePromoPack"
-about = "Open it get a +6 Stone and 270 Silver Chips."
-
-[3004174]
-name = "+8StonePromoPack"
-about = "Open it get a +8 Stone and 1400 Silver Chips."
-
-[3004175]
-name = "SkillSoulPromoPack"
-about = "Open it to get a skill soul and 900 Silver Chips."
-
-[3004176]
-name = "TortoiseGemPromoPack"
-about = "Open it get a Super Tortoise Gem and 115 Silver Chips."
-
-[3004177]
-name = "+3MaroonPromoPack"
-about = "Open it get a +3 Maroon Steed and 15 Silver Chips."
-
-[3004178]
-name = "+6MaroonPromoPack"
-about = "Open it get a +6 Maroon Steed and 270 Silver Chips."
-
-[3004179]
-name = "DBScrollPack"
-about = "Open it get a Dragon Scroll and 115 Silver Chips."
-
-[3004180]
-name = "SilverChipBox"
-about = "Open to get 100 Silver Chips."
-
 [3004181]
 name = "SavageBone"
 about = "Use it to explore the P7 Sacred Treasures in the market (197,206)."
@@ -28684,54 +24388,6 @@ about = "Use it to explore the P7 Sacred Treasures in the market (197,206)."
 [3004182]
 name = "OceanTear"
 about = "Use it to immunize all control skills for 80 seconds. The effect will expire if you're killed."
-
-[3004183]
-name = "LegendBag"
-about = "An exclusive bag for Guild SkillzDatKillz! It contains 10 Legend Flag Bags! Please use it before Dec. 31st, 2014."
-
-[3004184]
-name = "GloryBag"
-about = "An exclusive bag for Guild MakeMeFamous! It contains 10 Glory Flag Bags! Please use it before Dec. 31st, 2014."
-
-[3004185]
-name = "HonorBag"
-about = "An exclusive bag for Guild SeventhH¨¦aven! It contains 10 Honor Flag Bags! Please use it before Dec. 31st, 2014."
-
-[3004186]
-name = "LegendFlagBag"
-about = "An exclusive bag for Guild SkillzDatKillz! It contains 50 Legend Flags! Please use it before Dec. 31st, 2014."
-
-[3004187]
-name = "GloryFlagBag"
-about = "An exclusive bag for Guild MakeMeFamous! It contains 50 Glory Flags! Please use it before Dec. 31st, 2014."
-
-[3004188]
-name = "HonorFlagBag"
-about = "An exclusive bag for Guild SeventhH¨¦aven! It contains 50 Honor Flags! Please use it before Dec. 31st, 2014."
-
-[3004189]
-name = "LegendFlag"
-about = "An exclusive flag for Guild SkillzDatKillz! Use it to get a 30-day Supreme Guild halo before Dec. 31st, 2014."
-
-[3004190]
-name = "GloryFlag"
-about = "An exclusive flag for Guild MakeMeFamous! Use it to get a 30-day Supreme Guild halo before Dec. 31st, 2014."
-
-[3004191]
-name = "HonorFlag"
-about = "An exclusive flag for Guild SeventhH¨¦aven! Use it to get a 30-day Supreme Guild halo before Dec. 31st, 2014."
-
-[3004192]
-name = "LegendBook"
-about = "A books records the quotation of 1st Supreme Guild Leader Robin. Read it to get 20 minutes' EXP or 2 hours' Blessing."
-
-[3004193]
-name = "GloryBook"
-about = "A books records the quotation of 2nd Supreme Guild Leader xHolic. Read it to get 10 minutes' EXP or 1 hour's Blessing."
-
-[3004194]
-name = "HonorBook"
-about = "A books records the quotation of 3rd Supreme Guild Leader * PureHeart * . Read it to get 10 minutes' EXP or 1 hour's Blessing."
 
 [3004196]
 name = "PrimePenetrationPack"
@@ -28908,10 +24564,6 @@ about = "Right click to summon a Purple Banshee in your house once a day. Defeat
 [3004260]
 name = "SoulScroll"
 about = "Collect 7 scrolls to get a Dragon Soul Pack."
-
-[3004261]
-name = "FervorBag"
-about = "Open it to get 1 Dragon Ball and 10 Favored Training Pills."
 
 [3004262]
 name = "PassionBag"

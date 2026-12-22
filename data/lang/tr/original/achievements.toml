@@ -60,14 +60,6 @@ about = "Giysilerinin rengini değiştir."
 name = "Plastik cerrahi!"
 about = "Avatarını değiştir."
 
-[10017]
-name = "Yeni, cesur bir dünya!"
-about = "Lonca Portalını kullan."
-
-[10018]
-name = "İyi şanslar!"
-about = "Piyangodan hazine elde et."
-
 [10019]
 name = "Güvenlik!"
 about = "Muhafız çıkar."
@@ -83,14 +75,6 @@ about = "Markette dans et."
 [10100]
 name = "Yanlız değilsin!"
 about = "Arkadaş ekledin."
-
-[10101]
-name = "İyi öğretmen!"
-about = "Çırak ekledin."
-
-[10102]
-name = "İyi öğrenci!"
-about = "Usta ekledin."
 
 [10103]
 name = "Başka bir müşteri!"
@@ -128,93 +112,17 @@ about = "Başka birini aydınlat."
 name = "Anlaşıldı!"
 about = "Aydınlatıl."
 
-[10300]
-name = "Burası senin evin!"
-about = "Loncaya gir."
-
-[10301]
-name = "Kral benim!"
-about = "Lonca Lideri ol."
-
 [10303]
 name = "Bu bir onur!"
 about = "Onursal Memur olarak atan."
-
-[10304]
-name = "Loncanın iki numarası!"
-about = "Loncanın Başkan Vekili ol."
-
-[10305]
-name = "Saygı duyulan!"
-about = "Loncanın Yöneticisi ol."
-
-[10306]
-name = "Hürmetkar!"
-about = "Loncanın Amiri ol."
-
-[10307]
-name = "İyi hissediyorum!"
-about = "Loncanın idarecisi ol."
-
-[10308]
-name = "Cephaneci!"
-about = "Ekipmanını Cephaneliğe kaydet."
-
-[10309]
-name = "Kahraman!"
-about = "Düşman loncanın adamını öldür."
-
-[10310]
-name = "İştirakçi!"
-about = "Lonca ödülü elde et."
-
-[10312]
-name = "Sonsuza kadar ayakta kal!"
-about = "Bayrak Çekişmesinde başarılı bir şekilde bayrak yerleştir."
 
 [10313]
 name = "Şehri yok et!"
 about = "Kalenin kapılarında bomba patlat."
 
-[10314]
-name = "Sütuna dokun!"
-about = "Lonca Savaşı sırasında sütuna saldır."
-
-[10315]
-name = "Bayrak sahibi!"
-about = "Bayrak Çekişmesinde bir raund kazan."
-
 [10316]
 name = "Arena benim!"
 about = "Arenayı işgal et."
-
-[10317]
-name = "Canavar öldüren!"
-about = "Lonca canavarını öldür."
-
-[10400]
-name = "Biz bir aileyiz!"
-about = "Klana gir."
-
-[10401]
-name = "İkiz Şehir benim evim!"
-about = "Klanın İkiz Şehri işgal etti."
-
-[10402]
-name = "Çöl Şehir benim evim!"
-about = "Klanın Çöl Şehri işgal etti."
-
-[10403]
-name = "Kuş Adası benim evim!"
-about = "Klanın Kuş Adası işgal etti."
-
-[10404]
-name = "Maymun Şehir benim evim!"
-about = "Klanın Maymun Şehri işgal etti."
-
-[10405]
-name = "Anka Şehir benim evim!"
-about = "Klanın Anka Şehri işgal etti."
 
 [20000]
 name = "Seviye 130!"
@@ -728,10 +636,6 @@ about = "Orkide Bahçesine git."
 [40702]
 name = "Ay Platformu!"
 about = "Ay Platformuna git."
-
-[40703]
-name = "Lonca Bölgesi!"
-about = "Lonca Bölgesine git."
 
 [40706]
 about = "Markete git."

@@ -64,13 +64,6 @@ IntentionDesp = "The TC Captain asked to to Speak with the Armorer."
 Intention1 = "Pay a visit to the [npc Armorer,0004,1002,284,266]"
 Content = "Now you have acquired the basic ability to survive in this cruel world. Now have a word with the Armorer, to learn more about your equipment!"
 
-[9]
-Name = "Guild"
-Prize = "EXP: 1/12 of an EXP Ball"
-IntentionDesp = "Pay a visit to the Guild Director to learn about Guilds."
-Intention1 = "Visit [npc GuildDirector,10003,1002,270,292]"
-Content = "To join a Guild is the best choice for all beginners, but you should meet the Guild Leader's approval, first. If you have reached level 90, and have 1,000,000 silver, you can set up a Guild on your own!"
-
 [10]
 Name = "Steed Riding"
 Prize = "EXP: 1/12 of an EXP Ball"
@@ -873,19 +866,6 @@ IntentionDesp = "Come to Arena Manager Wang between 13:00 and 14:00 or 20:30 and
 Intention1 = "Speak with [npc ArenaManagerWang,1881,1002,336,134] in Twin City."
 Content = "Want to test your power and abilities in battle? The Power Arena can give you that chance! Speak to Arena Manager Wang between 13:00 and 14:00, or 20:30 and 21:30, to accept the challenge! The Power Arena has 7 stages. Defeat the guardians on each stage to get the Refinery Badges, and then swap them for Refinery Packs with Arena Manager Wang!"
 
-[136]
-Name = "Clan War"
-Prize = "Clan Packs"
-IntentionDesp = "Everyday before 20:00, Clan Leaders can sign up at the officer in the corresponding Clan War map to register for the battle to be held on that map. After 21:00, you can apply to join in the next round of the Clan War.¡¡¡¡"
-Content = "Do you want a place for your own clan to call home? Everyday before 20:00, Clan Leaders can sign up at the officer in the corresponding Clan War map to register for the upcoming battle. After 21:00, you can apply to join in the next round of the Clan War. Fight with your clan to conquer the land and make it your own!"
-
-[137]
-Name = "Guild War"
-Prize = "3,000 CPs"
-IntentionDesp = "The Guild War will be held from Friday - Sunday. The exact time varies, each week. When the Guild War starts, you can speak with the Guild Controller in Twin City to enter the Guild War map."
-Intention1 = "Speak with [npc GuildController,0380,1002,222,237] in Twin City."
-Content = "The Guild War will be held on Friday to Sunday. The exact time varies, each week. When the Guild War starts, you can speak with the Guild Controller in Twin City to enter the Guild War map. Destroy the Guild Statue to occupy the Guild War map for your guild!"
-
 [138]
 Name = "Team PK Tournament"
 Prize = "Team PK Packs"
@@ -905,13 +885,6 @@ Name = "Team Qualifier"
 Prize = "Honor Point, EXP Ball"
 IntentionDesp = "From 11:00-14:00 and 19:00-23:00 each day, create a team to compete in the Team Qualifier to win fabulous prize."
 Content = "From 11:00-14:00 and 19:00-23:00 each day, Level 70+ players can create a team to compete in the Team Qualifier! After signing up, the system will automatically find an opponent for you. Win battles to gain Arena Points, and use them to get great prizes!"
-
-[141]
-Name = "Capture the Flag"
-Prize = "3000 CPs, 12,000,000 Silver"
-IntentionDesp = "The Capture the Flag Contest will be held on every Saturday, from 21:00-22:00. Speak with the Guild Controller in Twin City to join the contest!"
-Intention1 = "Speak with [npc GuildController,0380,1002,222,237] in Twin City."
-Content = "All guild members can talk to the Guild Controller from 21:00 to 22:00 to enter the CTF Arena and fight with their guild to capture the Flag of Honor! There is no level limitation for participants."
 
 [142]
 Name = "VIP Garment Event"
@@ -1255,13 +1228,6 @@ Prize = "Viva Pack, Dream Pack"
 IntentionDesp = "The Fireworks Contest is held from June 18th-19th. During the event, all monsters have chance to drop wrapping or materials, which are used to make skyrockets. The skyrockets come in 3 levels. The higher the better. Talk to the Firework Master to learn more details."
 Intention1 = "Light skyrockets in the appointed place to swap for handsome prizes."
 Content = "The Fireworks Contest is held from June 18th-19th. During the event, all monsters have chance to drop wrapping or materials, which are used to make skyrockets. The skyrockets come in 3 levels. The higher the better. Talk to the Firework Master to learn more details."
-
-[191]
-Name = "Alchemy Challenge"
-Prize = "Alchemy Pack[item 727959,0,0,0,0,0,0]\nGuild Alchemy Pack[item 727960,0,0,0,0,0,0]"
-IntentionDesp = "Guild Leaders can talk to Alchemist Bao to sign up for the competition."
-Intention1 = "Talk to [npc AlchemistBao,100072,1002,440,369]"
-Content = "The Alchemy Challenge will be held in the Alchemy Lab, from August 1st to 2nd. Guild Leaders can talk to Alchemist Bao to sign up for the contest. You'll have to work with your guild members, if you hope to win!"
 
 [192]
 Name = "Monster Elimination"
@@ -3851,13 +3817,6 @@ IntentionDesp = "Speak with the Daily Quest Envoy to enter the Garden, and then 
 Intention1 = "Speak with the [npc DailyQuestEnvoy,9998,1002,299,295] in TwinCity."
 Content = "The Magnolia Envoy is inviting heroes to help her plant beautiful Magnolias. All Level 80+ heroes can claim 1 seed from her, each day. Go and plant the most beautiful magnolia in the Flower Garden!"
 
-[545]
-Name = "Worship Leaders (Daily)"
-Prize = "5 hours of Blessing, 60 minutes of EXP, 50 Study Points, Chi Token, etc. [item 729304,0,0,0,0,0,0]"
-IntentionDesp = "Worship Guild Leaders in the Ancestral Hall."
-Intention1 = "Speak with the [npc DailyQuestEnvoy,9998,1002,299,295] in Twin City."
-Content = "Find the Daily Quest Envoy to worship 3 Supreme Guild Leaders in the Ancestral Hall."
-
 [546]
 Name = "Eth. Has A Price"
 Prize = "The higher level you've reached, the better reward you'll receive. Level 130+: 600 minutes of EXP, 50 Study Points, 1 Chi Token. [item 729304,0,0,0,0,0,0]"
@@ -3969,13 +3928,6 @@ Prize = "Moon Box [item 721090,0,0,0,0,0,0]"
 Intention1 = "Collect the Peace Token, Chaos Token, Deserted Token, Prosperous Token, Disturbed Token and the Calm Token."
 Intention2 = "Obtain the Soul Jade."
 Content = "Fortuneteller (412,512) found a mysterious 'Eight-Diagram Tactics', including the Peace, Chaos, Deserted, Prosperous, Disturbed, Calm, Death and Life Tactics. Kill the monsters in the tactics except the Death and Life Tactics and collect corresponding tokens. You can speak with the ghost in the tactic to leave. If you were teleported to the Death Tactic, you'll get stuck to death unless you have 2 different tokens. After you've gathered all the token of Peace, Chaos, Deserted, Prosperous, Disturbed and Calm, talk to the ghost to enter the Life Tactic and make a Soul Jade. Release lonely ghosts in the tactic with the power of Soul Jade and you will be rewarded with a Moon Box."
-
-[562]
-Name = "Guild Medal Rush"
-Prize = "A delicate gift pack and an extra prize for the person or guild with the highest score."
-IntentionDesp = "The Guild Leaders sign up for this competition with the Medal Envoy."
-Intention1 = "Talk to [npc MedalEnvoy,10102,1002,428,389]."
-Content = "The Guild Medal Rush will be held on Sep. 22nd - 30th. All the Guild Leaders are invited to sign up for this competition with the Medal Envoy! A delicate gifts will be rewarded to you after finishing the challenge. Besides, an extra prize will be rewarded to the person or guild who comes out first in the competition."
 
 [563]
 Name = "Raging Birds"
@@ -4089,47 +4041,12 @@ IntentionDesp = "Collect materials for the Daily Quest Envoy."
 Intention1 = "Help the [npc DailyQuestkEnvoy,9998,1002,299,295] collect materials[chk_quest 6366,1,1,1]."
 Content = "If you've reached Level 75, go help the Daily Quest Envoy (TwinCity 426,396) collect rare materials. You'll get a high pay!"
 
-[578]
-Name = "Guild Contest"
-Prize = "Guild Honor Pack, Leader Honor Pack, Leader Privilege Pack, EXP"
-IntentionDesp = "Head to the Demon Land and finish one of the following quests.\n\\tUse the Demon Rune to collect the demon souls.\n\\tCollect the Soul Stones.\n\\tCollect the Century Ginseng."
-Intention1 = "¡¤Head to Twin City and accept the quest from the [npc Guild Honor Officer,16012,1002,350,332,0,0xFFFFEE00]."
-Content = "The Guild Honor Officer in Twin City will hold a Guild Contest on Oct. 19th - 20th, 26th -27th, Nov. 2nd - 3rd and 9th - 10th. There are many awesome rewards for the winning guilds, so don't miss it!"
-
-[579]
-Name = "Guild Contest"
-Prize = "Guild Honor Pack, Leader Honor Pack, Leader Privilege Pack, EXP"
-IntentionDesp = "Head to the Demon Land and finish one of the following quests.\n\\tUse the Demon Rune to collect the demon souls.\n\\tCollect the Soul Stones.\n\\tCollect the Century Ginseng."
-Intention1 = "¡¤Head to Twin City and accept the quest from the [npc Guild Honor Officer,16012,1002,350,332,0,0xFFFFEE00]."
-Content = "The Guild Honor Officer in Twin City will hold a Guild Contest on Oct. 19th - 20th, 26th -27th, Nov. 2nd - 3rd and 9th - 10th. There are many awesome rewards for the winning guilds, so don't miss it!"
-
-[580]
-Name = "Guild Contest"
-Prize = "Guild Honor Pack, Leader Honor Pack, Leader Privilege Pack, EXP"
-IntentionDesp = "Head to the Demon Land and finish one of the following quests.\n\\tUse the Demon Rune to collect the demon souls.\n\\tCollect the Soul Stones.\n\\tCollect the Century Ginseng."
-Intention1 = "¡¤Head to Twin City and accept the quest from the [npc Guild Honor Officer,16012,1002,350,332,0,0xFFFFEE00]."
-Content = "The Guild Honor Officer in Twin City will hold a Guild Contest on Oct. 19th - 20th, 26th -27th, Nov. 2nd - 3rd and 9th - 10th. There are many awesome rewards for the winning guilds, so don't miss it!"
-
-[581]
-Name = "Guild Contest"
-Prize = "Guild Honor Pack, Leader Honor Pack, Leader Privilege Pack, EXP"
-IntentionDesp = "Head to the Sealing Demon Land and finish one of the following quests.\n\\tUse the Demon Rune to collect the demon souls.\n\\tCollect the Soul Stones.\n\\tCollect the Century Ginseng."
-Intention1 = "¡¤Head to Twin City and accept the quest from the [npc Guild Honor Officer,16012,1002,350,332,0,0xFFFFEE00]."
-Content = "The Guild Honor Officer in Twin City will hold a Guild Contest on Oct. 19th - 20th, 26th -27th, Nov. 2nd - 3rd and 9th - 10th. There are many awesome rewards for the winning guilds, so don't miss it!"
-
 [582]
 Name = "Treasury [Daily]"
 Prize = "EXP, Chi Points, Study Points, Chi Tokens, Talent Status Level, Free Courses, Protection Pills, Super Protection Pills, Heaven Key Scraps, etc. [item 729304,0,0,0,0,0,0][item 3002307,0,0,0,0,0,0][item 3002029,0,0,0,0,0,0][item 3002030,0,0,0,0,0,0]"
 IntentionDesp = "Talk to the Daily Quest Envoy to enter the Heaven Treasury that is full of Mystery Chests."
 Intention1 = "Talk to the [npc DailyQuestEnvoy,9998,1002,299,295] in Twin City."
 Content = "The Heaven Treasury is the top place that keeps fabulous treasures. If you've reached Level 110 or been reborn, you can talk to the Daily Quest Envoy to enter the Heaven Treasury and harvest wonderful rewards."
-
-[583]
-Name = "Fighter's Training"
-Prize = "Chi Points, Study Points, Protection Pills, Super Protection Pills, CP(B), etc. [item 729242,0,0,0,0,0,0][item 723342,0,0,0,0,0,0][item 3002029,0,0,0,0,0,0][item 3002030,0,0,0,0,0,0]"
-IntentionDesp = "Perform a certain amount of Free Training and Normal Training in Jiang Hu."
-Intention1 = "Talk to [npc Mr.Wang,10495,1002,323,295] in Twin City."
-Content = "Mr. Wang designed a special training course for fighters of Jiang Hu. After completing a certain amount of Free Training and Normal Training in a day, the fighters can claim wonderful rewards."
 
 [584]
 Name = "Mythical Flower"

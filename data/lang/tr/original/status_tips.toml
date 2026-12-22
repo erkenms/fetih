@@ -26,11 +26,6 @@ Note = "İkinci intibah karakterler şanslı zaman toplamak için kutsama yetene
 [31]
 Name = "Çevrimiçi Eğitim"
 
-[44]
-Name = "Paylaşılan Usta Savaş Gücü"
-Num = "Usta mevcut Savaş Gücü: %u ve sen Ustandan : %u Savaş Gücü paylaşabilirsin."
-Note = "Çırak, Ustasının Savaş Gücünden paylaşabilir. Usta çevrimiçi olmalıdır ve Çıraktan daha fazla Savaş Gücü olmalıdır.(Eğer hem Usta Savaş Gücü, hem de Klan Savaş Gücü mevcutsa, yüksek değerde olanı paylaşırsın.)"
-
 [45]
 Name = "Çiçek Gönder"
 Note = "Bir çiçeğin var. Bu ikona tıkla ve çiçek göndermek istediğin bayan oyuncuyu seç."
@@ -64,17 +59,11 @@ Name = "Karşı-Ölüm tuşu açık."
 [55]
 Name = "Aydınlanma Puanı"
 
-[56]
-Name = "Lonca Aydınlanma Puanı"
-
 [57]
 Name = "Aydinlat"
 
 [58]
 Name = "Binek"
-
-[59]
-Name = "Paylaşılan Klan Savaş Gücü"
 
 [60]
 Name = "Paylaşılan Savaş Gücü yok"

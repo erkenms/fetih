@@ -64,12 +64,6 @@ IntentionDesp = "İŞ Kaptanı senden Zırhçı ile konuşmanı istedi."
 Intention1 = "[npc Zırhçı,0004,1002,0412,0366]'ya uğra"
 Content = "Şimdi bu acımasız dünyada hayatta kalmanın temel kurallarını öğrendin. Zırhçı ile konuş ve ekipmanların hakkında bilgi al!"
 
-[9]
-Prize = "TCRB: 1/12 TCRB Topu değerinde Tecrübe"
-IntentionDesp = "Lonca Yöneticisine uğra ve Loncalar hakkında bilgi al."
-Intention1 = "[npc LoncaYöneticisi,10003,1002,0398,0392]ne uğra"
-Content = "Bütün acemiler için en iyisi bir loncaya girmektir, fakat öncelikle Lonca Liderinin aradığı özelliklere sahip olmalısın. Eğer seviye 90'a ulaşmış ve 1,000,000 gümüşe sahipsen kendi Loncanı kurabilirsin!"
-
 [10]
 Name = "Takas Market"
 Prize = "TCRB: 1/12 TCRB Topu değerinde Tecrübe"
@@ -916,19 +910,6 @@ IntentionDesp = "Güç Arenası için, Arena Yöneticisi Wang’a saat 13:00 ve 
 Intention1 = "İkiz Şehir'deki [npc ArenaYöneticisiWang,1881,1002,433,0373] ile konuş."
 Content = "Gücünü ve yeteneklerini bir savaşta denemek ister misin? Güç Arenası sana bu şansı verebilir! Arena Yöneticisi Wang ile saat 13:00 ve 14:00 ya da 20:30 ve 21:30 arası konuş ve kabul et! Güç Arenası 7 bölüme ayrılır. Rafineri Rozetlerini almak için, her bölümde ki muhafızları öldür ve onları Rafine Paketleri ile değiştirmek için, Arena Yöneticisi Wang'e ver!"
 
-[153]
-Name = "Klan Savaşı"
-Prize = "Klan Paketleri"
-IntentionDesp = "Hergün saat 20:00 önce, Klan Liderleri savaşacakları harita için,o haritanın bulunduğu yerdeki memura kaydolabilirler 21:00 sonra, ancak bir sonraki raunda girebilirsin.¡¡¡¡"
-Content = "Evim diyebileceğin bir yer istiyor musun? Hergün 20:00'den önce.Yakında olacak savaş için Klan Liderleri savaşacakları harita için,o haritanın bulunduğu yerdeki memura kaydolabilirler 21:00'dan sonra, ancak bir sonraki raunda girebilirsin. Klanın ile feth etmeye çalış ve oranın sahibi ol!"
-
-[154]
-Name = "Lonca Savaşı"
-Prize = "3,000 FP"
-IntentionDesp = "Lonca Savaşı cumadan pazara kadar sürer. Saat her hafta değişir. Lonca Savaşı başlayınca, İkiz Şehirdeki Lonca Kontrolörü ile konuşup Lonca Savaşı haritasına girebilirsi."
-Intention1 = "İkiz Şehir'deki [npc LoncaKontrolörü,0380,1002,350,337] ile konuş."
-Content = "Lonca Savaşı cumadan pazara kadar sürer. saat her hafta değişir. Lonca Savaşı başlayınca, İkiz Şehirdeki Lonca Kontrolörü ile konuşup Lonca Savaşı haritasına girebilirsin. Kendi Loncan için, Lonca Statüsünü yok ederek orayı işgal et!"
-
 [155]
 Name = "Takım OÖ Turnuvası"
 Prize = "Takım OÖ Paketleri"
@@ -948,13 +929,6 @@ Name = "Takım Nitelendiricisi"
 Prize = "İtibar Puanı, TCRB Topu"
 IntentionDesp = "Hergün 11:00-14:00 ve 19:00-23:00 saatleri arasında, takım kurup Takım Nitelendiricisinde yarışabilir ve harika ödüller kazanabilirsin."
 Content = "Hergün 11:00-14:00 ve 19:00-23:00 saatleri arasında, Seviye 70+ oyuncular takım kurup Takım Nitelendiricisinde yarışabilirsin! Kaydolduktan sonra sistem otomatik olarak sana bir rakip bulacaktır. Savaşları kazan Arena Puanı elde et ve o puanları kullanarak harika ödüller elde edebilirsin!"
-
-[158]
-Name = "Bayrak Çekişmesi"
-Prize = "3000 FP, 12,000,000 Gümüş"
-IntentionDesp = "Bayrak Çekişme yarışması her cumartesi, saat 21:00-22:00 arası yapılır. Kaydolmak için İkiz Şehirde bulunan LoncaKontrolörü ile konuş!"
-Intention1 = "İkiz Şehir'deki [npc LoncaKontrolörü,0380,1002,350,337] ile konuş."
-Content = "Bütün Lonca üyeleri Lonca Kontrolörü ile konuşup saat 21:00'dan 22:00'ye kadar BÇ arenasına girebilir ve savaşmaya başlayabilirler! Seviye sınırlaması yoktur."
 
 [159]
 Name = "VIP Giysi Etkinliği"
@@ -1309,13 +1283,6 @@ Prize = "Sözlü Paket, Düş Paketi"
 IntentionDesp = "Havai Fişek Yarışması Haziranın 18-19'u arasında yapılır. Etkinlik zamanında, bütün canavarların, Havai Fişek yapımında kullanılan ambalaj ve materyal düşürme şansı vardır. Havai Fişeklerin 3 Seviyesi vardır. En yükseği en iyisi. Detaylar için Havai Fişek Ustası ile konuş."
 Intention1 = "Havai Fişekleri belirlenmiş yerde ateşle ve güzel ödüller kazan."
 Content = "Havai Fişek Yarışması Haziranın 18-19'u arasında yapılır. Etkinlik zamanında, bütün canavarların, Havai Fişek yapımında kullanılan ambalaj ve materyal düşürme şansı vardır. Havai Fişeklerin 3 Seviyesi vardır. En yükseği en iyisi. Detaylar için Havai Fişek Ustası ile konuş."
-
-[211]
-Name = "Alchemy Challenge"
-Prize = "Simya Paket[item 727959,0,0,0,0,0,0]\nGuild Alchemy Pack[item 727960,0,0,0,0,0,0]"
-IntentionDesp = "Yarışmaya katılmak için Lonca Başkanları Simyacı Bavar ile konuşabilirler."
-Intention1 = "[npc SimyacıBavar,100072,1002,440,369] ile konuş."
-Content = "En İyi Simyacı Ağustosun 1-2 arasında Simya Laboratuvarında düzenlenecek. Yarışmaya katılmak isteyen Lonca Başkanları Simyacı Bavar ile konuşabilirler. Hedefiniz kazanmak ise loncanızla takım çalışması yapmalısınız!"
 
 [212]
 Name = "Canavar Tasfiyesi"
