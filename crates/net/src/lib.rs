@@ -12,13 +12,14 @@ pub const PORT: u16 = 5816;
 pub type Cell = [i32; 2];
 
 pub use data::MapId;
-/// An item type and how many.
-pub type Stack = [u32; 2];
+/// An item type, how many and its blessing.
+pub type Stack = [u32; 3];
 pub use rules::gear::{BAG_SLOTS, WORN_SLOTS};
 /// Three seconds lying down and twenty as a ghost before a hero can revive.
 pub const REVIVE_MS: u32 = 23_000;
 pub use rules::hero::MELEE_RANGE;
 
+pub use rules::arena::Mode as ArenaMode;
 pub use rules::gear::{Gear, Spot};
 pub use rules::hero::{Look, Subclass, Subclasses};
 pub use rules::pk::{Infamy, Mode as PkMode};
@@ -116,7 +117,7 @@ impl BankTab {
         let mut occupied = [false; BANK_SIDE * BANK_SIDE];
         for (i, slot) in self.slots.iter().enumerate() {
             if Some(i) != skip
-                && let Some([id, _]) = slot
+                && let Some([id, ..]) = slot
             {
                 let Some(area) = footprint(i, *id, BANK_SIDE, BANK_SIDE) else {
                     return false;
@@ -273,6 +274,33 @@ pub struct Donor {
     pub woman: bool,
 }
 
+/// The level from which a hero has a flower or a kiss to send free, once a day.
+pub const FREE_GIFT_LEVEL: u32 = 50;
+/// How near another hero must be to be given a present.
+pub const GIFT_REACH: i32 = 18;
+pub const TOP_GIFTS: usize = 100;
+
+/// What a hero was given, by `data::Present::to`'s order.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Gifts {
+    pub today: [u64; 4],
+    pub total: [u64; 4],
+    /// Today's, by who gave it.
+    pub senders: Vec<(String, [u64; 4])>,
+    /// Today's free one is still to be sent.
+    pub free: bool,
+}
+
+/// Beside the name of a woman among the ten given most of a flower.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FlowerMark {
+    pub flower: data::Present,
+    /// 1 for the first, 2 for the next two, 3 for the rest.
+    pub tier: u8,
+    /// Of today's flowers, not all.
+    pub today: bool,
+}
+
 /// A hero as the server keeps it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Hero {
@@ -295,6 +323,8 @@ pub struct Hero {
     pub mp: u32,
     pub silver: u32,
     pub donated: u64,
+    /// The day it last sent its free flower or kiss.
+    pub gift_day: i64,
     /// Unix milliseconds, or 0 when the timer is inactive.
     pub died_at: u64,
     pub shackled_until: u64,
@@ -707,6 +737,94 @@ pub struct SpawnArea {
     pub respawn_secs: u32,
 }
 
+/// What a player asks of the Arena Qualifier.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ArenaAct {
+    /// Asks for `Down::ArenaBoard`.
+    Board(ArenaMode),
+    /// Asks for a page of `Down::ArenaRanking`.
+    Ranking(ArenaMode, u32),
+    /// A team is signed up by its leader.
+    SignUp(ArenaMode),
+    Accept,
+    /// Out of the queue, a call or a fight, whichever the hero is in.
+    Leave,
+}
+
+pub const ARENA_PAGE: usize = 10;
+
+/// A hero as the arena ranks it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ArenaRow {
+    /// 0 before its first fight.
+    pub rank: u32,
+    pub name: String,
+    pub points: u32,
+    pub profession: u8,
+    pub level: u32,
+    pub body: u32,
+    pub face: u16,
+    pub wins: u32,
+    pub losses: u32,
+}
+
+/// The hero's own numbers besides its row.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ArenaToday {
+    pub wins: u32,
+    pub fights: u32,
+    /// All the honor it ever earned.
+    pub honor: u32,
+}
+
+/// One side of a fight under way, by its leader.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub struct ArenaSide {
+    pub name: String,
+    pub body: u32,
+    pub face: u16,
+    pub fighters: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct ArenaBoard {
+    pub mode: ArenaMode,
+    pub me: ArenaRow,
+    pub today: ArenaToday,
+    /// Yesterday's first ten, as they then stood.
+    pub top: Vec<ArenaRow>,
+    pub fights: Vec<[ArenaSide; 2]>,
+    /// How many heroes or teams are waiting for an opponent.
+    pub waiting: u32,
+}
+
+/// Where a hero stands with the arena.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub enum ArenaState {
+    #[default]
+    Idle,
+    Waiting {
+        mode: ArenaMode,
+        for_ms: u32,
+    },
+    /// An opponent is found; `leads` who answers for its side.
+    Called {
+        mode: ArenaMode,
+        left_ms: u32,
+        leads: bool,
+        accepted: bool,
+        rivals: Vec<ArenaRow>,
+    },
+    Fighting {
+        mode: ArenaMode,
+        /// The leaders, the hero's own side first.
+        names: [String; 2],
+        foes: Vec<u32>,
+        ready_ms: u32,
+        left_ms: u32,
+    },
+}
+
 /// Client to server. It says what the player wants; the server says what came of it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Up {
@@ -805,6 +923,7 @@ pub enum Up {
     },
     PickUp(u32),
     Team(TeamAction),
+    Arena(ArenaAct),
     TradeSilver(u32),
     /// Clicked NPC `id` to start talking.
     NpcTalk(u32),
@@ -818,6 +937,18 @@ pub enum Up {
     Booth(BoothAction),
     /// Ask the beautician NPC to change the hero's avatar (`playerface` ID).
     SetFace(u16),
+    /// Give hero `to` the present in bag slot `slot`, or today's free one.
+    Gift {
+        to: u32,
+        slot: Option<usize>,
+    },
+    /// Asks for `Down::GiftRanks`.
+    GiftRanks(data::Present),
+    /// Raises the blessing of the bag slot's `stack` a step, for the gems it takes.
+    Bless {
+        slot: usize,
+        stack: Stack,
+    },
     /// Accept or decline a marriage proposal from hero `from`.
     MarryReply {
         from: u32,
@@ -996,6 +1127,7 @@ pub enum Down {
     Appear {
         id: u32,
         donated: u64,
+        flower_mark: Option<FlowerMark>,
         name: String,
         role: Role,
         profession: u8,
@@ -1319,6 +1451,22 @@ pub enum Down {
         total: u64,
     },
     Donated(u32, u64),
+    /// Whom the most of a present was given, ever.
+    GiftRanks {
+        present: data::Present,
+        top: Vec<(String, u64)>,
+    },
+    Gifts(Gifts),
+    /// Hero `from` gave hero `to` a present, to both and whoever sees either.
+    Gift {
+        from: u32,
+        to: u32,
+        /// Their names.
+        names: [String; 2],
+        present: data::Present,
+        count: u32,
+    },
+    FlowerMark(u32, Option<FlowerMark>),
     BankOpen(Bank),
     BankUpdate(Bank),
     BankClose,
@@ -1330,6 +1478,10 @@ pub enum Down {
     },
     /// Open `CDlgNpcFace` to pick a new hero avatar.
     FaceOpen,
+    /// Open `CDlgReduceDmg` to bless equipment.
+    BlessOpen,
+    /// The blessing asked for was given.
+    Blessed,
     /// A parked steed belonging to hero `owner`.
     SteedAppear {
         owner: u32,
@@ -1396,6 +1548,23 @@ pub enum Down {
     BroadcastLast {
         from: String,
         body: String,
+    },
+    ArenaBoard(Box<ArenaBoard>),
+    ArenaRanking {
+        mode: ArenaMode,
+        page: u32,
+        /// How many are ranked.
+        total: u32,
+        rows: Vec<ArenaRow>,
+    },
+    ArenaState(ArenaState),
+    /// The damage each side of the hero's fight dealt, its own first.
+    ArenaScore([u32; 2]),
+    /// The hero's fight is over: its arena points now, and by how much they changed.
+    ArenaResult {
+        won: bool,
+        points: u32,
+        change: i32,
     },
     EditError(String),
 }

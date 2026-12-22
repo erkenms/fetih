@@ -455,6 +455,7 @@ mod tests {
         Some(Stack {
             id: item(key),
             amount: 1,
+            bless: 0,
         })
     }
 

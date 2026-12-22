@@ -33,8 +33,8 @@ pub struct Character {
     pub body: u32,
     pub level: u32,
     pub subclasses: net::Subclasses,
-    pub worn: Vec<Option<[u32; 2]>>,
-    pub alt: Vec<Option<[u32; 2]>>,
+    pub worn: Vec<Option<net::Stack>>,
+    pub alt: Vec<Option<net::Stack>>,
     pub alt_on: bool,
 }
 
@@ -118,14 +118,16 @@ impl Renderer {
             if !key.starts_with("gear ") {
                 continue;
             }
-            let Some(item) = ui
+            let Some((item, bless)) = ui
                 .spot_at(*at + *area / 2.)
                 .and_then(|s| ui.inv.get(s))
-                .and_then(|s| data::get().item(s.id))
+                .and_then(|s| Some((data::get().item(s.id)?, s.bless)))
             else {
                 continue;
             };
-            let tip = capture(gfx, |gfx, f| ui.item_tip(gfx, f, &hero, item, None, DPI))?;
+            let tip = capture(gfx, |gfx, f| {
+                ui.item_tip(gfx, f, &hero, item, bless, None, DPI)
+            })?;
             let pos = *at - origin;
             tips.push(Tip {
                 name: &item.name,

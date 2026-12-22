@@ -15,10 +15,12 @@ use tq::map::DMap;
 
 use crate::db::Db;
 
+pub(crate) mod arena;
 mod booth;
 mod broadcast;
 mod edit;
 mod fight;
+mod gift;
 mod guard;
 mod sense;
 use crate::npc::{self, Npc, Reply};
@@ -646,6 +648,8 @@ struct Player {
     viewing_booth: Option<u32>,
     /// The hero it asked to trade.
     asked: Option<u32>,
+    /// The arena match it's fighting.
+    bout: Option<arena::Bout>,
     team: Option<u32>,
     team_rules: TeamRules,
     /// One outgoing invitation or application, and when it expires.
@@ -783,6 +787,8 @@ pub struct World {
     db: Db,
     donors: Vec<net::Donor>,
     broadcasts: broadcast::Broadcasts,
+    gifts: gift::Board,
+    arena: arena::Arena,
     kinds: &'static HashMap<String, data::Monster>,
     spawns: Vec<Spawn>,
     exits: HashMap<MapId, Vec<data::Exit>>,
@@ -864,10 +870,13 @@ impl World {
             .map(|(id, m)| (id, m.exits.clone()))
             .collect();
         let map_revives = data::get().maps().map(|(id, m)| (id, m.revive)).collect();
+        let epoch_ms = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0;
         let mut world = Self {
             vfs,
             donors: db.donors()?,
             broadcasts: broadcast::Broadcasts::load(db.broadcasts()?),
+            gifts: gift::Board::load(&db, crate::npc::day(epoch_ms))?,
+            arena: arena::Arena::load(db.arena()?, epoch_ms),
             db,
             kinds,
             spawns,
@@ -897,7 +906,7 @@ impl World {
             pending: Vec::new(),
             fallen: HashMap::new(),
             start: Instant::now(),
-            epoch_ms: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0,
+            epoch_ms,
             data_dir: None,
         };
         for npc in npc::from_data() {
@@ -1167,6 +1176,7 @@ impl World {
         Down::Appear {
             id,
             donated: p.hero.donated,
+            flower_mark: self.gifts.mark(&p.hero),
             name: p.hero.name.clone(),
             role: p.hero.role,
             profession: p.hero.profession,
@@ -1210,7 +1220,7 @@ impl World {
         if let Some(npc_id) = p.talking_npc.take() {
             let is_shop = npcs
                 .get(&npc_id)
-                .is_some_and(|n| n.bank || !n.shop.is_empty());
+                .is_some_and(|n| n.bank || n.blesses || !n.shop.is_empty());
             p.tell(if is_shop {
                 Down::ShopClose
             } else {
@@ -1242,8 +1252,10 @@ impl World {
             .players
             .iter()
             .find(|(_, p)| p.hero.name == name)
-            .map(|(&id, p)| (id, p.hero.clone()));
-        let mut hero = if let Some((old, hero)) = old {
+            .map(|(&id, _)| id);
+        let mut hero = if let Some(old) = old {
+            self.leave_match(old);
+            let hero = self.players[&old].hero.clone();
             // Told why, and cut off once its writer has sent that.
             self.players[&old].tell(Down::Replaced);
             self.left(old);
@@ -1261,6 +1273,12 @@ impl World {
         if !self.walkable(hero.map, IVec2::from_array(hero.cell)) {
             let start = self.home();
             (hero.map, hero.cell) = (start.map, start.at);
+        }
+        // The server stopped in the middle of its match, which costs it nothing.
+        if Self::left_in_arena(&hero) {
+            let start = self.home();
+            (hero.map, hero.cell) = (start.map, start.at);
+            (hero.hp, hero.died_at) = (0, 0);
         }
         // Not into one who stands where it left off.
         hero.cell = self
@@ -1298,6 +1316,7 @@ impl World {
             booth: None,
             viewing_booth: None,
             asked: None,
+            bout: None,
             team: None,
             team_rules: TeamRules::default(),
             team_request: None,
@@ -1351,6 +1370,8 @@ impl World {
         player.tell(Down::Entered(map));
         player.tell(Down::Portals(self.portals(map)));
         self.send_nobility(&player);
+        self.send_gifts(&player);
+        player.tell(Down::FlowerMark(conn, self.gifts.mark(&player.hero)));
         self.send_last_broadcast(&player);
         if player.hero.role.commands() {
             player.tell(self.editable(map));
@@ -1364,6 +1385,8 @@ impl World {
         if !self.players.contains_key(&conn) {
             return;
         }
+        self.arena_withdraw(conn);
+        self.leave_match(conn);
         self.cancel_trade(conn);
         self.close_booth(conn);
         self.clear_marry_requests(conn);
@@ -1436,8 +1459,9 @@ impl World {
             )
             .collect();
         for q in others {
-            let near =
-                self.players[&q].hero.map == map && far(self.players[&q].cell(), cell) <= VIEW;
+            let near = self.players[&q].hero.map == map
+                && self.players[&q].room() == self.players[&id].room()
+                && far(self.players[&q].cell(), cell) <= VIEW;
             let seen = self.players[&id].heroes.contains(&q);
             if near && !seen {
                 self.players.get_mut(&id).unwrap().heroes.insert(q);
@@ -1608,6 +1632,8 @@ impl World {
         self.fight_tick(now);
         self.tick_steeds(now);
         self.tick_broadcasts(now);
+        self.tick_gifts(now);
+        self.tick_arena(now);
         let expired: Vec<_> = self
             .players
             .iter()
@@ -1875,13 +1901,14 @@ impl World {
         monster: Option<u32>,
     ) -> HashSet<IVec2> {
         let now = self.now();
+        let room = hero.and_then(|id| self.players.get(&id)?.room());
         let near = |c: IVec2| far(c, around) <= reach;
         let heroes = self
             .player_blocks
             .near(map, around, reach)
             .filter(|&id| Some(id) != hero)
             .map(|id| &self.players[&id])
-            .filter(|p| p.hero.map == map && p.body(now))
+            .filter(|p| p.hero.map == map && p.room() == room && p.body(now))
             .map(Player::cell);
         let monsters = self
             .monster_blocks
@@ -1985,7 +2012,7 @@ impl World {
         let Some(&Some(stack)) = p.hero.bag.get(slot) else {
             return;
         };
-        if p.dead() || p.is_offered(slot) {
+        if p.dead() || p.is_offered(slot) || p.bout.is_some() {
             return;
         }
         let map = p.hero.map;
@@ -2065,7 +2092,7 @@ impl World {
             if self.below(drop.denominator) < drop.numerator
                 && let Some(at) = self.ground_cell(map, cell)
             {
-                self.put_ground(map, at, [drop.item, 1], Some(killer), now);
+                self.put_ground(map, at, [drop.item, 1, 0], Some(killer), now);
             }
         }
     }
@@ -2247,6 +2274,7 @@ impl World {
             members: Vec::new(),
             rules: TeamRules::default(),
         });
+        self.arena_team_changed(id);
         let members = self.team_members(leader);
         if dismiss {
             for &member in &members {
@@ -2316,6 +2344,12 @@ impl World {
             )
         {
             p.notice(NO_TEAM_IN_JAIL);
+            return;
+        }
+        if self.arena_called(id)
+            && !matches!(action, TeamAction::Decline(_) | TeamAction::Toggle(_))
+        {
+            p.notice("arena_team_stays");
             return;
         }
         match action {
@@ -2391,6 +2425,7 @@ impl World {
                     self.clear_team_request(other);
                     self.clear_team_requests(member);
                     self.players.get_mut(&member).unwrap().team = Some(leader);
+                    self.arena_team_changed(leader);
                     self.send_team(leader);
                 } else {
                     let request = Down::TeamRequest {
@@ -2444,10 +2479,7 @@ impl World {
         let room =
             |w: &World, id: u32, gave: &[(usize, net::Stack)], got: &[(usize, net::Stack)]| {
                 let taken: Vec<usize> = gave.iter().map(|&(slot, _)| slot).collect();
-                let stacks: Vec<_> = got
-                    .iter()
-                    .map(|&(_, [id, amount])| rules::gear::Stack { id, amount })
-                    .collect();
+                let stacks: Vec<_> = got.iter().map(|&(_, stack)| stack.into()).collect();
                 w.players[&id].inv().room_for(&taken, &stacks)
             };
         let (Some(to_a), Some(to_b)) = (
@@ -2558,6 +2590,13 @@ impl World {
     /// Takes hero `id` off where it was and shows it the roles around `cell` of `map`, as if
     /// it had just come in.
     fn relocate(&mut self, id: u32, map: MapId, cell: net::Cell) {
+        // Out of its match by a game master's hand.
+        if self.players[&id].room().is_some()
+            && self.players[&id].hero.map != map
+            && map != arena::map()
+        {
+            self.drop_fighter(id);
+        }
         self.cancel_trade(id);
         self.close_booth(id);
         self.close_booth_view(id);
@@ -2621,6 +2660,7 @@ impl World {
             Reply::OpenFace => {
                 self.players[&conn].tell(Down::FaceOpen);
             }
+            Reply::OpenBless => self.players[&conn].tell(Down::BlessOpen),
             Reply::OpenBooth => {
                 self.open_booth_npc(conn, npc_id);
             }
@@ -2681,13 +2721,13 @@ impl World {
                 let Some(slot) = hero
                     .bag
                     .iter_mut()
-                    .find(|s| s.is_some_and(|[id, _]| id == item))
+                    .find(|s| s.is_some_and(|[id, ..]| id == item))
                 else {
                     return false;
                 };
                 *slot = slot
-                    .filter(|&[_, amount]| amount > 1)
-                    .map(|[id, amount]| [id, amount - 1]);
+                    .filter(|&[_, amount, _]| amount > 1)
+                    .map(|[id, amount, bless]| [id, amount - 1, bless]);
             }
             hero.profession = to;
             true
@@ -2938,15 +2978,8 @@ impl World {
                 let Some(ex_name) = self.players[&conn].hero.spouse.clone() else {
                     return;
                 };
-                let meteors: u32 = self.players[&conn]
-                    .hero
-                    .bag
-                    .iter()
-                    .flatten()
-                    .filter(|[id, _]| *id == METEOR_ID)
-                    .map(|[_, amt]| *amt)
-                    .sum();
-                if meteors < DIVORCE_METEORS {
+                let mut hero = self.players[&conn].hero.clone();
+                if !take_items(&mut hero.bag, METEOR_ID, DIVORCE_METEORS) {
                     show(
                         self,
                         npc::DialogBuilder::new()
@@ -2954,23 +2987,6 @@ impl World {
                             .close(Line::new("understood")),
                     );
                     return;
-                }
-                let mut hero = self.players[&conn].hero.clone();
-                let mut left = DIVORCE_METEORS;
-                for slot in &mut hero.bag {
-                    if left == 0 {
-                        break;
-                    }
-                    if let Some([id, amount]) = slot
-                        && *id == METEOR_ID
-                    {
-                        let take = (*amount).min(left);
-                        left -= take;
-                        *amount -= take;
-                        if *amount == 0 {
-                            *slot = None;
-                        }
-                    }
                 }
                 hero.spouse = None;
                 let ex_conn = self
@@ -3124,7 +3140,7 @@ impl World {
         };
         self.edit_items(conn, |hero| {
             hero.silver -= price;
-            hero.bag[slot] = Some([type_id, amount]);
+            hero.bag[slot] = Some([type_id, amount, 0]);
             true
         });
     }
@@ -3141,7 +3157,7 @@ impl World {
         {
             return;
         }
-        let Some([type_id, _]) = p.hero.bag.get(slot).and_then(|s| *s) else {
+        let Some([type_id, ..]) = p.hero.bag.get(slot).and_then(|s| *s) else {
             return;
         };
         let price = data::get().item(type_id).map_or(0, |i| i.price) / 3;
@@ -3511,6 +3527,11 @@ impl World {
                 self.run_npc(conn, npc_id, option, &clean);
             }
             Up::Donate(amount) => self.donate(conn, amount),
+            Up::Gift { to, slot } => self.give(conn, to, slot),
+            Up::GiftRanks(present) => self.players[&conn].tell(Down::GiftRanks {
+                present,
+                top: self.gifts.top(present),
+            }),
             Up::Bank(action) => {
                 let p = &self.players[&conn];
                 let at_bank = p
@@ -3570,6 +3591,23 @@ impl World {
                     self.send_team(leader);
                 }
             }
+            Up::Bless { slot, stack } => {
+                let p = &self.players[&conn];
+                if p.dead()
+                    || p.trade.is_some()
+                    || p.booth.is_some()
+                    || !p
+                        .talking_npc
+                        .and_then(|id| self.npcs.get(&id))
+                        .is_some_and(|n| n.blesses && n.in_view(p.hero.map, p.cell()))
+                {
+                    return;
+                }
+                let gem = data::get().items["super_tortoise_gem"];
+                if self.edit_items(conn, |hero| bless(hero, slot, stack, gem)) {
+                    self.players[&conn].tell(Down::Blessed);
+                }
+            }
             Up::ShopBuy {
                 npc: npc_id,
                 item: type_id,
@@ -3578,7 +3616,10 @@ impl World {
             Up::Revive => {
                 let now = self.now();
                 let p = &self.players[&conn];
-                if !p.dead() || now < (p.hero.died_at + u64::from(net::REVIVE_MS)) as f64 {
+                if !p.dead()
+                    || p.bout.is_some()
+                    || now < (p.hero.died_at + u64::from(net::REVIVE_MS)) as f64
+                {
                     return;
                 }
                 if p.shackled(now) {
@@ -3645,7 +3686,7 @@ impl World {
                     } else {
                         q.hero.alt_on && q.hero.alt.get(i).and_then(|s| *s).is_some()
                     };
-                    worn.push(inv.wearing(g).map(|s| [s.id, s.amount]));
+                    worn.push(inv.wearing(g).map(Into::into));
                     let pos = if use_alt {
                         q.hero.alt_pos.get(i)
                     } else {
@@ -3671,7 +3712,7 @@ impl World {
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else {
                     return;
                 };
-                if p.trade.is_some() || p.booth.is_some() {
+                if p.trade.is_some() || p.booth.is_some() || p.bout.is_some() {
                     p.notice(TRADE_BUSY);
                     return;
                 }
@@ -3772,6 +3813,7 @@ impl World {
                 }
             }
             Up::Team(action) => self.team_action(conn, action),
+            Up::Arena(act) => self.arena_act(conn, act),
             Up::TradeAgree(revision) => {
                 let p = &self.players[&conn];
                 let Some(trade) = &p.trade else { return };
@@ -3896,7 +3938,8 @@ impl World {
         if let net::Spot::Bag(slot) = spot
             && let Some(city) = data::get().item(stack.id).and_then(|item| item.teleport)
         {
-            if p.jailed() || p.shackled(now) {
+            if p.jailed() || p.shackled(now) || p.bout.is_some() {
+                p.inventory();
                 return;
             }
             let Some(data::Place { map, at }) = self.map_revives[&city] else {
@@ -3999,7 +4042,12 @@ impl World {
         let Some(p) = self.players.get(&id) else {
             return;
         };
-        if p.dead() || p.booth.is_some() || p.fight.status.held(now) || p.fight.status.flying(now) {
+        if p.dead()
+            || p.booth.is_some()
+            || p.bout.is_some()
+            || p.fight.status.held(now)
+            || p.fight.status.flying(now)
+        {
             return;
         }
         if p.fight.status.mounted {
@@ -4378,7 +4426,9 @@ impl World {
             return;
         }
         let now = self.now();
-        let known = |kind: u32| data::get().item(kind).is_some();
+        let fits = |&[id, amount, bless]: &net::Stack| {
+            amount > 0 && data::get().item(id).is_some() && rules::gear::valid_bless(id, bless)
+        };
         match command {
             SpeedPreview(active) => self.players.get_mut(&id).unwrap().speed_preview = active,
             Editing(active) => self.players.get_mut(&id).unwrap().editing = active,
@@ -4392,16 +4442,12 @@ impl World {
             SpawnItem { stack, cell } => {
                 let map = p.hero.map;
                 let cell = IVec2::from_array(cell);
-                if stack[1] > 0
-                    && known(stack[0])
-                    && self.walkable(map, cell)
-                    && !self.ground_occupied(map, cell)
-                {
+                if fits(&stack) && self.walkable(map, cell) && !self.ground_occupied(map, cell) {
                     self.put_ground(map, cell, stack, None, now);
                 }
             }
             Give(stack) => {
-                if stack[1] == 0 || !known(stack[0]) {
+                if !fits(&stack) {
                     return;
                 }
                 let mut inv = p.inv();
@@ -4409,10 +4455,7 @@ impl World {
                     p.notice(BAG_FULL);
                     return;
                 };
-                inv.bag[slot] = Some(rules::gear::Stack {
-                    id: stack[0],
-                    amount: stack[1],
-                });
+                inv.bag[slot] = Some(stack.into());
                 self.players.get_mut(&id).unwrap().apply_inv(&inv);
             }
             Become {
@@ -4473,7 +4516,7 @@ impl World {
                 skills,
             } => {
                 let fits = |slots: &[Option<net::Stack>], len| {
-                    slots.len() <= len && slots.iter().flatten().all(|s| s[1] > 0 && known(s[0]))
+                    slots.len() <= len && slots.iter().flatten().all(fits)
                 };
                 let skills_known = skills.iter().all(|&(kind, level)| {
                     data::get()
@@ -4633,6 +4676,39 @@ fn bank_action(hero: &mut net::Hero, action: net::BankAction) -> bool {
         }
     }
     true
+}
+
+/// Takes `count` of item `id` out of `bag`; false, and nothing taken, if it holds fewer.
+fn take_items(bag: &mut [Option<net::Stack>], id: u32, count: u32) -> bool {
+    let held = bag.iter().flatten().filter(|s| s[0] == id);
+    if held.map(|s| s[1]).sum::<u32>() < count {
+        return false;
+    }
+    let mut left = count;
+    for slot in bag {
+        if let Some([_, amount, _]) = slot.as_mut().filter(|s| s[0] == id) {
+            let take = left.min(*amount);
+            left -= take;
+            *amount -= take;
+            if *amount == 0 {
+                *slot = None;
+            }
+        }
+    }
+    true
+}
+
+/// Raises the blessing of `stack`, if it still lies in bag slot `slot`, for its gems.
+fn bless(hero: &mut net::Hero, slot: usize, stack: net::Stack, gem: u32) -> bool {
+    let [id, amount, bless] = stack;
+    if !rules::gear::can_bless(id) || hero.bag.get(slot) != Some(&Some(stack)) {
+        return false;
+    }
+    let Some((next, gems)) = rules::gear::next_bless(bless) else {
+        return false;
+    };
+    hero.bag[slot] = Some([id, amount, next]);
+    take_items(&mut hero.bag, gem, gems)
 }
 
 #[cfg(test)]
@@ -5327,7 +5403,7 @@ mod tests {
         world.put_ground(
             map,
             edge,
-            [data::get().items["meteor"], 1],
+            [data::get().items["meteor"], 1, 0],
             None,
             world.now(),
         );
@@ -5463,7 +5539,7 @@ mod tests {
 
         let cell = IVec2::from_array(start().at);
         let now = world.now();
-        let stack = [data::get().items["stancher"], 1];
+        let stack = [data::get().items["stancher"], 1, 0];
         world.put_ground(start().map, cell, stack, Some(1), now);
         let item = world.next_ground - 1;
         world.handle(2, Up::PickUp(item));
@@ -5473,7 +5549,7 @@ mod tests {
         assert!(world.ground.contains_key(&item));
         world.handle(2, Up::PickUp(item));
         assert_eq!(world.players[&2].hero.bag[0], Some(stack));
-        assert!(!world.shares_loot(&world.players[&2], 1, [data::get().items["meteor"], 1]));
+        assert!(!world.shares_loot(&world.players[&2], 1, [data::get().items["meteor"], 1, 0]));
         world.handle(1, Up::Team(TeamAction::Toggle(TeamRule::Recruiting)));
         world.handle(3, Up::Team(TeamAction::Join(1)));
         assert!(
@@ -5579,6 +5655,104 @@ mod tests {
     }
 
     #[test]
+    fn presents_are_spent_ranked_and_kept() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _man = join(&mut world, 1, "Giver");
+        let woman = join(&mut world, 2, "Lady");
+        let watcher = join(&mut world, 3, "Onlooker");
+        world.players.get_mut(&2).unwrap().hero.body = 1;
+        let item = |key: &str, count| {
+            let what = data::PresentStack {
+                kind: data::Present::by_key(key).unwrap(),
+                count,
+            };
+            data::get()
+                .all_items()
+                .find(|i| i.present == Some(what))
+                .unwrap()
+                .id
+        };
+        let bag = &mut world.players.get_mut(&1).unwrap().hero.bag;
+        bag[0] = Some([item("lily", 99), 1, 0]);
+        bag[1] = Some([item("kiss", 9), 1, 0]);
+        bag[2] = Some([1050000, 500, 0]);
+        let _ = (woman.try_iter().count(), watcher.try_iter().count());
+
+        // Not to a man, not a man's gift to a woman, and only presents.
+        for (to, slot) in [(3, 0), (1, 0), (2, 1), (2, 2), (2, 7), (9, 0)] {
+            let slot = Some(slot);
+            world.handle(1, Up::Gift { to, slot });
+        }
+        // Nor the free one below its level.
+        world.handle(1, Up::Gift { to: 2, slot: None });
+        assert!(!woman.try_iter().any(|m| matches!(m, Down::Gift { .. })));
+
+        let give = Up::Gift {
+            to: 2,
+            slot: Some(0),
+        };
+        world.handle(1, give.clone());
+        world.handle(1, give);
+        assert_eq!(world.players[&1].hero.bag[0], None);
+        assert!(world.players[&1].hero.bag[1].is_some());
+        world.players.get_mut(&1).unwrap().hero.level = net::FREE_GIFT_LEVEL;
+        for _ in 0..2 {
+            world.handle(1, Up::Gift { to: 2, slot: None });
+        }
+
+        let told: Vec<_> = woman.try_iter().collect();
+        let gifts = told.iter().rev().find_map(|m| match m {
+            Down::Gifts(g) => Some(g.clone()),
+            _ => None,
+        });
+        assert_eq!(
+            gifts.unwrap(),
+            net::Gifts {
+                today: [1, 99, 0, 0],
+                total: [1, 99, 0, 0],
+                senders: vec![("Giver".into(), [1, 99, 0, 0])],
+                free: true,
+            }
+        );
+        let seen: Vec<_> = watcher.try_iter().collect();
+        assert_eq!(
+            seen.iter()
+                .filter(|m| matches!(m, Down::Gift { from: 1, to: 2, .. }))
+                .count(),
+            2
+        );
+        assert!(seen.iter().any(|m| matches!(
+            m,
+            Down::FlowerMark(
+                2,
+                Some(net::FlowerMark {
+                    tier: 1,
+                    today: false,
+                    ..
+                })
+            )
+        )));
+
+        // The next day starts today's counts again, and gives another free one.
+        let day = world.gifts.day;
+        world.epoch_ms += 24.0 * 3_600_000.0;
+        world.tick_gifts(world.now());
+        assert_eq!(world.gifts.day, day + 1);
+        world.handle(1, Up::Gift { to: 2, slot: None });
+        let saved = world.db.hero("Giver").unwrap().unwrap();
+        assert_eq!((saved.bag[0], saved.gift_day), (None, day + 1));
+        let board = gift::Board::load(&world.db, day + 1).unwrap();
+        for present in data::Present::ALL {
+            assert_eq!(board.top(present), world.gifts.top(present));
+        }
+        assert_eq!(board.top(data::Present::RedRose), [("Lady".to_string(), 2)]);
+        let lady = &world.players[&2].hero;
+        assert_eq!(board.mark(lady), world.gifts.mark(lady));
+    }
+
+    #[test]
     fn view_equip_sends_active_gear_and_blocks_invisible_targets() {
         let Some(mut world) = test_world() else {
             return;
@@ -5591,8 +5765,8 @@ mod tests {
         target.hero.alt.resize(net::WORN_SLOTS, None);
         target.hero.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
         target.hero.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
-        let weapon = [410003, 1];
-        let alt_weapon = [420003, 1];
+        let weapon = [410003, 1, 0];
+        let alt_weapon = [420003, 1, 0];
         target.hero.worn[rules::gear::Gear::Right as usize] = Some(weapon);
         target.hero.alt[rules::gear::Gear::Right as usize] = Some(alt_weapon);
         target.hero.alt_pos[rules::gear::Gear::Right as usize] = [1, 2];
@@ -5662,7 +5836,7 @@ mod tests {
         };
         let one = join_as(&mut world, 1, "First", net::Role::GameMaster);
         let two = join(&mut world, 2, "Second");
-        let stack = [data::get().items["meteor"], 1];
+        let stack = [data::get().items["meteor"], 1, 0];
         let cell = start().at;
         assert!(data::get().item(stack[0]).is_some());
         // Only a game master's panel makes items.
@@ -5751,7 +5925,7 @@ mod tests {
 
         let now = world.now();
         let item = world.next_ground;
-        let stack = [data::get().items["stancher"], 1];
+        let stack = [data::get().items["stancher"], 1, 0];
         world.put_ground(start().map, IVec2::from_array(cell), stack, Some(1), now);
         world.handle(2, Up::PickUp(item));
         assert!(world.ground.contains_key(&item));
@@ -5920,7 +6094,7 @@ mod tests {
             world.hurt_monster(1, id, u32::MAX, None, false, false);
             assert_eq!(world.next_ground, next + 1);
             let item = &world.ground[&next];
-            assert_eq!(item.stack, [meteor, 1]);
+            assert_eq!(item.stack, [meteor, 1, 0]);
             assert_eq!(item.owner, Some(1));
         }
     }
@@ -6284,7 +6458,7 @@ mod tests {
                     .filter(|id| id / 1000 == family)
                     .min()
                     .unwrap();
-                [item, 500]
+                [item, 500, 0]
             });
         }
     }
@@ -6944,7 +7118,7 @@ mod tests {
             let dest = map(city).get().revive.unwrap();
             let scroll = data::get().items[key];
             assert!(world.npcs[&pharmacist].shop.contains(&scroll), "{key}");
-            world.players.get_mut(&1).unwrap().hero.bag[0] = Some([scroll, 1]);
+            world.players.get_mut(&1).unwrap().hero.bag[0] = Some([scroll, 1, 0]);
             world.handle(1, Up::Use(net::Spot::Bag(0)));
             let hero = &world.players[&1].hero;
             assert_eq!((hero.map, hero.cell), (dest.map, dest.at), "{key}");
@@ -6954,17 +7128,17 @@ mod tests {
         }
         let city = map("ape_city");
         let scroll = data::get().items["ape_city_gate"];
-        world.players.get_mut(&1).unwrap().hero.bag[0] = Some([scroll, 2]);
+        world.players.get_mut(&1).unwrap().hero.bag[0] = Some([scroll, 2, 0]);
         world.map_revives.insert(city, None);
         world.handle(1, Up::Use(net::Spot::Bag(0)));
-        assert_eq!(world.players[&1].hero.bag[0], Some([scroll, 2]));
+        assert_eq!(world.players[&1].hero.bag[0], Some([scroll, 2, 0]));
         assert_eq!(world.players[&1].hero.map, map("desert_city"));
 
         world.map_revives.insert(city, Some(start()));
         world.handle(1, Up::Use(net::Spot::Bag(0)));
         let hero = &world.players[&1].hero;
         assert_eq!((hero.map, hero.cell), (start().map, start().at));
-        assert_eq!(hero.bag[0], Some([scroll, 1]));
+        assert_eq!(hero.bag[0], Some([scroll, 1, 0]));
     }
 
     #[test]
@@ -6975,13 +7149,13 @@ mod tests {
         let gm = join_as(&mut world, 1, "Maker", net::Role::GameMaster);
         let _player = join(&mut world, 2, "Plain");
         let potion = data::get().items["stancher"];
-        world.handle(2, Up::Command(net::Command::Give([potion, 1])));
+        world.handle(2, Up::Command(net::Command::Give([potion, 1, 0])));
         assert!(
             world.players[&2].hero.bag.iter().all(Option::is_none),
             "only a game master gives"
         );
-        world.handle(1, Up::Command(net::Command::Give([potion, 1])));
-        assert_eq!(world.players[&1].hero.bag[0], Some([potion, 1]));
+        world.handle(1, Up::Command(net::Command::Give([potion, 1, 0])));
+        assert_eq!(world.players[&1].hero.bag[0], Some([potion, 1, 0]));
         let max = world.players[&1].stats().max_hp;
         world.players.get_mut(&1).unwrap().hero.hp = 1;
         world.handle(1, Up::Use(net::Spot::Bag(0)));
@@ -7043,7 +7217,7 @@ mod tests {
             }),
         );
         for helm in [111009, 111019] {
-            world.handle(1, Up::Command(net::Command::Give([helm, 1])));
+            world.handle(1, Up::Command(net::Command::Give([helm, 1, 0])));
         }
         world.handle(1, Up::Use(net::Spot::Bag(0)));
         world.handle(1, Up::WearAlt(true));
@@ -7062,7 +7236,8 @@ mod tests {
                 Some(111019),
                 Some(rules::gear::Stack {
                     id: 111009,
-                    amount: 1
+                    amount: 1,
+                    bless: 0,
                 })
             )
         );
@@ -7072,7 +7247,7 @@ mod tests {
         assert!(kept.alt_on);
         assert_eq!(
             (kept.worn[0], kept.alt[0]),
-            (Some([111009, 1]), Some([111019, 1]))
+            (Some([111009, 1, 0]), Some([111019, 1, 0]))
         );
         world.handle(1, Up::WearAlt(false));
         assert_eq!(world.players[&1].inv().worn(net::Gear::Head), Some(111009));
@@ -7898,12 +8073,12 @@ mod tests {
         assert_eq!(rank(&world), 12);
         let hero = &mut world.players.get_mut(&1).unwrap().hero;
         hero.bag = vec![None; hero.bag.len().max(40)];
-        (hero.bag[3], hero.bag[4]) = (Some([emerald, 1]), Some([emerald, 1]));
+        (hero.bag[3], hero.bag[4]) = (Some([emerald, 1, 0]), Some([emerald, 1, 0]));
         talk(&mut world, &inbox, "trojan_star");
         pick(&mut world, 13);
         assert_eq!(rank(&world), 13);
         let bag = &world.players[&1].hero.bag;
-        assert_eq!((bag[3], bag[4]), (None, Some([emerald, 1])));
+        assert_eq!((bag[3], bag[4]), (None, Some([emerald, 1, 0])));
         assert_eq!(world.db.hero("Climber").unwrap().unwrap().profession, 13);
 
         // A taoist picks a path; the last rank goes no further.
@@ -8055,8 +8230,8 @@ mod tests {
 
         let seller_rx = join(&mut w, 1, "Vendor");
         let buyer_rx = join(&mut w, 2, "Shopper");
-        let bag_item = [1088001, 1]; // Meteor (1x1)
-        let bank_item = [130009, 1]; // Armor (2x3)
+        let bag_item = [1088001, 1, 0]; // Meteor (1x1)
+        let bank_item = [130009, 1, 0]; // Armor (2x3)
         {
             let h = &mut w.players.get_mut(&1).unwrap().hero;
             h.silver = 1000;
@@ -8225,7 +8400,7 @@ mod tests {
             assert!(w.map(map).unwrap().at(cell).is_some(), "{map} {cell:?}");
         }
         let inbox = join(&mut w, 1, "Saver");
-        let stack = [130009, 1];
+        let stack = [130009, 1, 0];
         let h = &mut w.players.get_mut(&1).unwrap().hero;
         h.silver = 900_000;
         h.bag[0] = Some(stack);
@@ -8363,9 +8538,9 @@ mod tests {
         );
         // Dye hair red (1060080 -> color digit 5), violet (1060040 -> 9), white (1060090 -> 4).
         let p = w.players.get_mut(&1).unwrap();
-        p.hero.bag[0] = Some([1_060_080, 1]);
-        p.hero.bag[1] = Some([1_060_040, 1]);
-        p.hero.bag[2] = Some([1_060_090, 1]);
+        p.hero.bag[0] = Some([1_060_080, 1, 0]);
+        p.hero.bag[1] = Some([1_060_040, 1, 0]);
+        p.hero.bag[2] = Some([1_060_090, 1, 0]);
         w.handle(1, Up::Use(net::Spot::Bag(0)));
         assert_eq!(w.players[&1].hero.hair, 542);
         assert_eq!(w.players[&1].hero.bag[0], None);
@@ -8375,11 +8550,64 @@ mod tests {
         w.handle(1, Up::Use(net::Spot::Bag(2)));
         assert_eq!(w.players[&1].hero.hair, 442);
         // Same color dye is not consumed.
-        w.players.get_mut(&1).unwrap().hero.bag[0] = Some([1_060_090, 1]);
+        w.players.get_mut(&1).unwrap().hero.bag[0] = Some([1_060_090, 1, 0]);
         w.handle(1, Up::Use(net::Spot::Bag(0)));
-        assert_eq!(w.players[&1].hero.bag[0], Some([1_060_090, 1]));
+        assert_eq!(w.players[&1].hero.bag[0], Some([1_060_090, 1, 0]));
         w.db.save(&w.players[&1].hero).unwrap();
         assert_eq!(w.db.hero("Haircut").unwrap().unwrap().hair, 442);
+    }
+
+    #[test]
+    fn ethereal_blesses_bagged_gear_for_gems_and_blessings_soften_blows() {
+        let Some(mut w) = test_world() else {
+            return;
+        };
+        let inbox = join(&mut w, 1, "Pious");
+        let _foe = join(&mut w, 2, "Foe");
+        let gem = data::get().items["super_tortoise_gem"];
+        let armor = |bless| [130009, 1, bless];
+        w.players.get_mut(&1).unwrap().hero.bag = vec![None; net::BAG_SLOTS];
+        let bag = &mut w.players.get_mut(&1).unwrap().hero.bag;
+        (bag[0], bag[2], bag[3]) = (Some(armor(0)), Some([gem, 4, 0]), Some([gem, 1, 0]));
+        let ask = |stack| Up::Bless { slot: 0, stack };
+
+        w.handle(1, ask(armor(0)));
+        assert_eq!(w.players[&1].hero.bag[0], Some(armor(0)), "not at Ethereal");
+
+        let ethereal = npc(&w, "ethereal");
+        let (map, at) = (w.npcs[&ethereal].map, w.npcs[&ethereal].cell);
+        w.relocate(1, map, at.to_array());
+        w.handle(1, Up::NpcTalk(ethereal));
+        assert!(inbox.try_iter().any(|m| matches!(m, Down::BlessOpen)));
+        w.handle(1, ask(armor(0)));
+        assert!(inbox.try_iter().any(|m| matches!(m, Down::Blessed)));
+        let bag = &w.players[&1].hero.bag;
+        assert_eq!((bag[0], bag[2], bag[3]), (Some(armor(1)), None, None));
+        w.handle(1, ask(armor(1)));
+        assert_eq!(w.players[&1].hero.bag[0], Some(armor(1)), "no gems left");
+
+        let bag = &mut w.players.get_mut(&1).unwrap().hero.bag;
+        bag[2] = Some([gem, 10, 0]);
+        w.handle(1, ask(armor(0)));
+        assert_eq!(w.players[&1].hero.bag[2], Some([gem, 10, 0]), "a stale ask");
+        for bless in [1, 3, 5, 7] {
+            w.handle(1, ask(armor(bless)));
+        }
+        let bag = &w.players[&1].hero.bag;
+        assert_eq!((bag[0], bag[2]), (Some(armor(7)), Some([gem, 1, 0])));
+        let saved = w.db.hero("Pious").unwrap().unwrap();
+        assert_eq!(saved.bag[0], Some(armor(7)));
+
+        let mut took = |bless| {
+            let p = w.players.get_mut(&1).unwrap();
+            p.hero.worn = vec![None; net::WORN_SLOTS];
+            p.hero.worn[rules::gear::Gear::Body as usize] = Some(armor(bless));
+            p.hero.hp = 1_000_000;
+            let now = w.now();
+            w.hurt_hero(2, 1, 100_000, false, now)
+        };
+        let (plain, blessed) = (took(0), took(7));
+        assert_eq!(blessed, plain * 93 / 100);
     }
 
     #[test]
@@ -8529,12 +8757,12 @@ mod tests {
         assert_eq!(w.players[&1].hero.spouse.as_deref(), Some("Eve"));
 
         // Give 2 Meteors: still not enough.
-        w.players.get_mut(&1).unwrap().hero.bag[0] = Some([METEOR_ID, 2]);
+        w.players.get_mut(&1).unwrap().hero.bag[0] = Some([METEOR_ID, 2, 0]);
         reply(&mut w, 1, OPT_DIVORCE_YES);
         assert_eq!(last_dlg(&in1).text[0].key, "divorce_meteors");
 
         // Give 1 more Meteor in a second slot, then divorce while Eve is online.
-        w.players.get_mut(&1).unwrap().hero.bag[1] = Some([METEOR_ID, 1]);
+        w.players.get_mut(&1).unwrap().hero.bag[1] = Some([METEOR_ID, 1, 0]);
         reply(&mut w, 1, OPT_DIVORCE_YES);
         assert_eq!(last_dlg(&in1).text[0].key, "divorce_done");
         assert_eq!(w.players[&1].hero.bag[0], None);
@@ -8562,12 +8790,12 @@ mod tests {
         );
         assert_eq!(w.players[&1].hero.spouse.as_deref(), Some("Eve"));
         w.left(2);
-        w.players.get_mut(&1).unwrap().hero.bag[0] = Some([METEOR_ID, 4]);
+        w.players.get_mut(&1).unwrap().hero.bag[0] = Some([METEOR_ID, 4, 0]);
         w.handle(1, Up::NpcTalk(ls));
         reply(&mut w, 1, OPT_DIVORCE_ASK);
         reply(&mut w, 1, OPT_DIVORCE_YES);
         assert_eq!(last_dlg(&in1).text[0].key, "divorce_done");
-        assert_eq!(w.players[&1].hero.bag[0], Some([METEOR_ID, 1]));
+        assert_eq!(w.players[&1].hero.bag[0], Some([METEOR_ID, 1, 0]));
         assert_eq!(w.players[&1].hero.spouse, None);
         assert_eq!(w.db.hero("Adam").unwrap().unwrap().spouse, None);
         assert_eq!(w.db.hero("Eve").unwrap().unwrap().spouse, None);
@@ -8644,7 +8872,7 @@ mod tests {
         assert!(
             matches!(inbox.try_recv().unwrap(), Down::Inventory { silver, .. } if silver == saber_price)
         );
-        assert_eq!(world.players[&1].hero.bag[0], Some([1050000, 500]));
+        assert_eq!(world.players[&1].hero.bag[0], Some([1050000, 500, 0]));
 
         world.handle(
             1,
@@ -8657,7 +8885,7 @@ mod tests {
             inbox.try_recv().unwrap(),
             Down::Inventory { silver: 0, .. }
         ));
-        assert_eq!(world.players[&1].hero.bag[1], Some([614003, 1]));
+        assert_eq!(world.players[&1].hero.bag[1], Some([614003, 1, 0]));
 
         // Sell the saber back for a third of its price.
         world.handle(
@@ -8700,7 +8928,7 @@ mod tests {
                 stand_by(&mut world, near[i / 200 % near.len()]);
                 let hero = &mut world.players.get_mut(&1).unwrap().hero;
                 (hero.level, hero.silver) = (100, 1_000_000);
-                (hero.bag[0], hero.bag[4]) = (Some([130009, 1]), Some([410009, 1]));
+                (hero.bag[0], hero.bag[4]) = (Some([130009, 1, 0]), Some([410009, 1, 0]));
                 let now = world.now() + i as f64 * 10.0;
                 world.tick(now);
             }
@@ -8792,12 +9020,12 @@ mod tests {
         assert!(!world.players[&1].fight.status.mounted);
 
         // Give Rider a Golden Steed (+12) and Rival a Maroon Steed (+0).
-        world.handle(1, Up::Command(net::Command::Give([300172, 1])));
+        world.handle(1, Up::Command(net::Command::Give([300172, 1, 0])));
         world.handle(1, Up::Use(net::Spot::Bag(0)));
         assert_eq!(world.players[&1].inv().steed(), Some(300172));
         assert_eq!(world.players[&1].fight.status.vigor, 3000);
 
-        world.handle(2, Up::Command(net::Command::Give([300000, 1])));
+        world.handle(2, Up::Command(net::Command::Give([300000, 1, 0])));
         world.handle(2, Up::Use(net::Spot::Bag(0)));
         assert_eq!(world.players[&2].inv().steed(), Some(300000));
         assert_eq!(world.players[&2].fight.status.vigor, 1000);
@@ -8979,7 +9207,7 @@ mod tests {
                 xp: 0,
             }),
         );
-        world.handle(1, Up::Command(net::Command::Give([203009, 1])));
+        world.handle(1, Up::Command(net::Command::Give([203009, 1, 0])));
         world.handle(1, Up::Use(net::Spot::Bag(0)));
         assert_eq!(world.players[&1].inv().crop(), Some(203009));
         assert_eq!(world.players[&1].inv().max_vigor(), 4000);
@@ -9027,7 +9255,7 @@ mod tests {
         let at = start().at;
         world.place_player(2, map, [at[0] + 2, at[1]]);
         world.refresh(2);
-        world.handle(1, Up::Command(net::Command::Give([300000, 1])));
+        world.handle(1, Up::Command(net::Command::Give([300000, 1, 0])));
         world.handle(1, Up::Use(net::Spot::Bag(0)));
         world.handle(
             1,
@@ -9428,8 +9656,8 @@ mod tests {
         world.relocate(2, map, (from + IVec2::new(1, 0)).to_array());
         world.relocate(3, map, (from + IVec2::new(3, 0)).to_array());
         let p = world.players.get_mut(&1).unwrap();
-        p.hero.worn[rules::gear::Gear::Right as usize] = Some([614013, 1]);
-        p.hero.worn[rules::gear::Gear::Left as usize] = Some([614013, 1]);
+        p.hero.worn[rules::gear::Gear::Right as usize] = Some([614013, 1, 0]);
+        p.hero.worn[rules::gear::Gear::Left as usize] = Some([614013, 1, 0]);
         p.hero.skills = vec![(11980, 0), (11990, 0), (12070, 0)];
         for id in [2, 3] {
             world.players.get_mut(&id).unwrap().hero.hp = 50_000;
@@ -9564,7 +9792,7 @@ mod tests {
         world.relocate(2, map, away.to_array());
         for id in [1, 2] {
             let p = world.players.get_mut(&id).unwrap();
-            p.hero.worn[rules::gear::Gear::Right as usize] = Some([560009, 1]);
+            p.hero.worn[rules::gear::Gear::Right as usize] = Some([560009, 1, 0]);
             p.hero.hp = p.stats().max_hp;
         }
         let hp = [1, 2].map(|id| world.players[&id].hero.hp);
@@ -9726,5 +9954,197 @@ mod tests {
         assert_eq!(world.broadcasts.page(0, None).1, 0);
         assert_eq!(world.players[&1].hero.silver, 9_999);
         assert!(rx.try_iter().any(|m| matches!(m, Down::Notice(_))));
+    }
+
+    fn qualify(world: &mut World, n: u32) -> Vec<Receiver<Down>> {
+        (1..=n)
+            .map(|id| {
+                let inbox = join(world, id, &format!("Fighter{id}"));
+                world.players.get_mut(&id).unwrap().hero.level = 100;
+                inbox
+            })
+            .collect()
+    }
+
+    fn result(inbox: &Receiver<Down>) -> Option<(bool, u32, i32)> {
+        inbox.try_iter().find_map(|m| match m {
+            Down::ArenaResult {
+                won,
+                points,
+                change,
+            } => Some((won, points, change)),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn an_arena_match_is_called_fought_scored_and_left() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let solo = net::ArenaMode::Solo;
+        let inboxes = qualify(&mut world, 3);
+        let homes = [1, 2].map(|id| (world.players[&id].hero.map, world.players[&id].hero.cell));
+        world.players.get_mut(&3).unwrap().hero.level = 39;
+        world.handle(3, Up::Arena(net::ArenaAct::SignUp(solo)));
+        assert_eq!(world.arena_state(3), net::ArenaState::Idle);
+
+        world.players.get_mut(&1).unwrap().hero.hp = 7;
+        for id in [1, 2] {
+            world.handle(id, Up::Arena(net::ArenaAct::SignUp(solo)));
+        }
+        let now = world.now();
+        world.tick_arena(now);
+        assert!(matches!(
+            world.arena_state(1),
+            net::ArenaState::Called {
+                accepted: false,
+                ..
+            }
+        ));
+        for id in [1, 2] {
+            world.handle(id, Up::Arena(net::ArenaAct::Accept));
+        }
+        world.tick_arena(now);
+        let ground = arena::map();
+        assert!([1, 2].iter().all(|id| world.players[id].hero.map == ground));
+        assert_eq!(world.players[&1].hero.hp, world.players[&1].stats().max_hp);
+
+        // Another room's hero on the same map is neither seen nor hurt.
+        let cell = world.players[&1].hero.cell;
+        world.relocate(3, ground, cell);
+        assert!(!world.players[&1].heroes.contains(&3));
+        assert!(!world.pk_allows(3, 1, now + rules::arena::READY_MS));
+
+        // Only once they're ready, whatever their mode, and it's no crime.
+        world.handle(1, Up::PkMode(net::PkMode::Peace));
+        assert!(!world.pk_allows(1, 2, now));
+        let fight = now + rules::arena::READY_MS + 1.0;
+        assert!(world.pk_allows(1, 2, fight));
+        world.take_blow(2, net::Target::Hero(1), 1, fight);
+        assert!(!world.players[&1].infamy(fight).crime);
+        world.take_blow(2, net::Target::Hero(1), 1_000_000, fight);
+        assert!(world.players[&2].dead());
+        assert_eq!(world.players[&1].hero.pk_points, 0);
+
+        world.tick_arena(fight);
+        assert_eq!(result(&inboxes[0]), Some((true, 1516, 16)));
+        assert_eq!(result(&inboxes[1]), Some((false, 1484, -16)));
+        world.tick_arena(fight + rules::arena::OVER_MS);
+        for (id, (map, cell)) in [1, 2].into_iter().zip(homes) {
+            let hero = &world.players[&id].hero;
+            assert!(!world.players[&id].dead());
+            assert_eq!(hero.map, map);
+            assert!(far(IVec2::from_array(hero.cell), IVec2::from_array(cell)) <= ARRIVAL);
+            assert_eq!(world.arena_state(id), net::ArenaState::Idle);
+        }
+        assert_eq!(world.players[&1].hero.hp, 7);
+
+        // The day's end ranks them and pays honor, and all of it is kept.
+        world.tick_arena(now + 86_400_000.0);
+        let mut kept = world.db.arena().unwrap();
+        kept.sort_by_key(|(_, _, r)| r.last_rank);
+        assert_eq!(kept.len(), 2);
+        assert_eq!((kept[0].1.as_str(), kept[0].2.points), ("Fighter1", 1516));
+        assert_eq!(kept[0].2.honor, rules::arena::honor(solo, 1));
+        assert_eq!((kept[1].2.last_rank, kept[1].2.today_fights), (2, 0));
+    }
+
+    #[test]
+    fn who_leaves_or_never_answers_an_arena_call_loses() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let inboxes = qualify(&mut world, 2);
+        let call = |world: &mut World| {
+            for id in [1, 2] {
+                world.handle(id, Up::Arena(net::ArenaAct::SignUp(net::ArenaMode::Solo)));
+            }
+            let now = world.now();
+            world.tick_arena(now);
+            world.handle(1, Up::Arena(net::ArenaAct::Accept));
+            now
+        };
+        let now = call(&mut world);
+        world.tick_arena(now + rules::arena::CALL_MS - 1.0);
+        assert_eq!(result(&inboxes[0]), None);
+        world.tick_arena(now + rules::arena::CALL_MS);
+        assert!(result(&inboxes[0]).unwrap().0);
+        assert!(!result(&inboxes[1]).unwrap().0);
+        assert_eq!(world.arena_state(1), net::ArenaState::Idle);
+
+        // Out of the game in the middle of the fight.
+        let now = call(&mut world);
+        world.handle(2, Up::Arena(net::ArenaAct::Accept));
+        world.tick_arena(now);
+        assert!(world.players[&2].bout.is_some());
+        world.left(2);
+        world.tick_arena(now);
+        assert!(result(&inboxes[0]).unwrap().0);
+        world.tick_arena(now + rules::arena::OVER_MS);
+        assert!(world.players[&1].bout.is_none());
+        let _back = join(&mut world, 2, "Fighter2");
+        assert_ne!(world.players[&2].hero.map, arena::map());
+        assert!(!world.players[&2].dead());
+    }
+
+    #[test]
+    fn arena_teams_fight_until_one_has_nobody_standing() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let team = net::ArenaMode::Team;
+        let inboxes = qualify(&mut world, 5);
+        for (leader, member) in [(1, 2), (3, 4)] {
+            for id in [leader, member] {
+                world.players.get_mut(&id).unwrap().team = Some(leader);
+            }
+        }
+        for id in [2, 5] {
+            world.handle(id, Up::Arena(net::ArenaAct::SignUp(team)));
+            assert_eq!(
+                world.arena_state(id),
+                net::ArenaState::Idle,
+                "{id} leads no team"
+            );
+        }
+        // A team that changes is no longer the one that signed up.
+        world.handle(1, Up::Arena(net::ArenaAct::SignUp(team)));
+        assert!(matches!(
+            world.arena_state(2),
+            net::ArenaState::Waiting { .. }
+        ));
+        world.handle(2, Up::Team(net::TeamAction::Leave));
+        assert_eq!(world.arena_state(1), net::ArenaState::Idle);
+        world.players.get_mut(&2).unwrap().team = Some(1);
+
+        for id in [1, 3] {
+            world.handle(id, Up::Arena(net::ArenaAct::SignUp(team)));
+        }
+        let now = world.now();
+        world.tick_arena(now);
+        for id in [1, 3] {
+            world.handle(id, Up::Arena(net::ArenaAct::Accept));
+        }
+        world.tick_arena(now);
+        world.handle(2, Up::Team(net::TeamAction::Leave));
+        assert_eq!(
+            world.players[&2].team,
+            Some(1),
+            "a team stays as it is in a match"
+        );
+        let fight = now + rules::arena::READY_MS + 1.0;
+        assert!(world.pk_allows(1, 4, fight) && !world.pk_allows(1, 2, fight));
+
+        world.take_blow(3, net::Target::Hero(1), 1_000_000, fight);
+        world.tick_arena(fight);
+        assert_eq!(result(&inboxes[0]), None, "one still stands");
+        world.take_blow(4, net::Target::Hero(2), 1_000_000, fight);
+        world.tick_arena(fight);
+        for (inbox, won) in inboxes.iter().zip([true, true, false, false]) {
+            assert_eq!(result(inbox).unwrap().0, won);
+        }
+        world.tick_arena(fight + rules::arena::OVER_MS);
+        assert!((1..=4).all(|id| !world.players[&id].dead() && world.players[&id].bout.is_none()));
     }
 }

@@ -77,6 +77,7 @@ struct Sent {
 /// Another hero.
 pub struct Peer {
     pub donated: u64,
+    pub flower_mark: Option<net::FlowerMark>,
     pub id: u32,
     pub name: String,
     pub face: u16,
@@ -1266,9 +1267,54 @@ impl Game {
             Down::BroadcastLast { from, body } => self.ui.broadcast_last(&from, &body),
             Down::NpcDialogClose => self.ui.close_npc_dialog(),
             Down::Nobility { top, rank, total } => self.ui.nobility.update(top, rank, total),
+            Down::ArenaBoard(board) => self.ui.arena.board(board),
+            Down::ArenaRanking {
+                mode,
+                page,
+                total,
+                rows,
+            } => self.ui.arena.ranking(mode, page, total, rows),
+            Down::ArenaState(state) => self.ui.arena.state(state, now),
+            Down::ArenaScore(score) => self.ui.arena.score(score),
+            Down::ArenaResult {
+                won,
+                points,
+                change,
+            } => self.ui.arena.result(won, points, change),
             Down::Donated(id, total) => {
                 if let Some(peer) = o.peer_mut(id) {
                     peer.donated = total;
+                }
+            }
+            Down::Gifts(gifts) => self.ui.gifts.mine = gifts,
+            Down::GiftRanks { present, top } => self.ui.gifts.ranks(present, top),
+            Down::FlowerMark(id, mark) => {
+                if id == o.id {
+                    self.ui.gifts.mark = mark;
+                } else if let Some(peer) = o.peer_mut(id) {
+                    peer.flower_mark = mark;
+                }
+            }
+            Down::Gift {
+                from,
+                to,
+                names,
+                present,
+                count,
+            } => {
+                let effects = crate::ui::gifts::role_effects(present, count);
+                for (id, effect) in [from, to].into_iter().zip(effects) {
+                    let target = (id != o.id).then_some(crate::Target::Peer(id));
+                    self.hit_fx.push((target, effect, now));
+                }
+                let sound = if from == o.id { 1 } else { 2 };
+                self.sound
+                    .play(&self.vfs, &format!("sound/flower{sound}.wav"));
+                if [from, to].contains(&o.id) {
+                    for effect in crate::ui::gifts::screen_effects(present, count) {
+                        self.gift_fx.push((effect, now));
+                    }
+                    self.ui.gift_given(from == o.id, names, present, count);
                 }
             }
             Down::BankOpen(bank) => self.ui.open_bank(bank),
@@ -1309,6 +1355,8 @@ impl Game {
                 }
             }
             Down::FaceOpen => self.ui.open_face(self.hero.body, self.hero.face, &self.vfs),
+            Down::BlessOpen => self.ui.open_bless(),
+            Down::Blessed => self.ui.blessed(now),
             Down::FaceChanged { id, face } => {
                 if o.id == id {
                     self.hero.face = face;
@@ -1982,6 +2030,7 @@ impl Game {
             }
             Down::Appear {
                 donated,
+                flower_mark,
                 id,
                 name,
                 role,
@@ -2008,6 +2057,7 @@ impl Game {
                     level,
                 );
                 hero.remote = true;
+                hero.body = look.body;
                 hero.effects = effects;
                 hero.infamy = infamy;
                 hero.spouse = spouse.clone();
@@ -2028,6 +2078,7 @@ impl Game {
                 }
                 o.peers.push(Peer {
                     donated,
+                    flower_mark,
                     id,
                     name,
                     face,
@@ -2116,6 +2167,7 @@ impl Game {
                     && let Some(model) = model(&self.vfs, &self.db, look)
                 {
                     let was_mounted = p.hero.mounted;
+                    p.hero.body = look.body;
                     let now_mounted = look.mount.is_some();
                     p.model = model;
                     p.hero.mounted = now_mounted;
@@ -2324,8 +2376,14 @@ impl Game {
         for (option, input) in self.ui.npc_replies.drain(..) {
             o.send(Up::NpcReply { option, input });
         }
+        for act in self.ui.arena.acts.drain(..) {
+            o.send(Up::Arena(act));
+        }
         if let Some(amount) = self.ui.nobility.pending.take() {
             o.send(Up::Donate(amount));
+        }
+        for act in self.ui.gifts.acts.drain(..) {
+            o.send(act);
         }
         for act in self.ui.bank_acts.drain(..) {
             o.send(Up::Bank(act));
@@ -2338,6 +2396,10 @@ impl Game {
         }
         if let Some(face) = self.ui.face_pick.take() {
             o.send(Up::SetFace(face));
+        }
+        if let Some((slot, stack)) = self.ui.bless_ask.take() {
+            let stack = stack.into();
+            o.send(Up::Bless { slot, stack });
         }
         for act in self.ui.shop_acts.drain(..) {
             o.send(match act {
@@ -2419,6 +2481,7 @@ mod tests {
         g.apply(
             net::Down::Appear {
                 donated: 0,
+                flower_mark: None,
                 id: 2,
                 name: "Rival".into(),
                 role: net::Role::Player,
@@ -2559,6 +2622,7 @@ mod tests {
         game.apply(
             Down::Appear {
                 donated: 0,
+                flower_mark: None,
                 id: 2,
                 name: "Rival".into(),
                 role: net::Role::Player,

@@ -19,6 +19,7 @@ mod settings;
 mod skill;
 mod sound;
 mod text;
+mod trip;
 mod ui;
 pub use ui::profile;
 mod world;
@@ -125,7 +126,7 @@ fn args() -> Result<Args> {
                 a.lang = Some(lang.with_context(|| format!("no language {code}"))?);
             }
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; gift NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT,BLESS; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -743,6 +744,9 @@ struct Game {
     shake_blur: f32,
     /// Standalone one-shot hit effects (e.g. `hitstar`, `sou_swo_stb`, `RapidReplace`).
     hit_fx: Vec<(Option<Target>, String, f64)>,
+    trip: Option<trip::Trip>,
+    /// What a present given or got plays over the screen, from when.
+    gift_fx: Vec<(String, f64)>,
     /// When each spell may be cast again (`CoolDown`).
     cooldowns: HashMap<u32, f64>,
     status: rules::status::Status,
@@ -808,6 +812,10 @@ fn hit_fx_ms(name: &str) -> f64 {
     match name {
         SHACKLE_CAST => 101.0 * 33.0,
         SHACKLE_HIT => 81.0 * 33.0,
+        // Those a present plays on who gives and gets it.
+        _ if name.contains("-flower-") || name.starts_with("sen_") || name.starts_with("obt_") => {
+            101.0 * 33.0
+        }
         _ => 2500.0,
     }
 }
@@ -1095,6 +1103,8 @@ impl Game {
             shake: 0.0,
             shake_blur: 0.0,
             hit_fx: Vec::new(),
+            trip: None,
+            gift_fx: Vec::new(),
             cooldowns: HashMap::new(),
             status: rules::status::Status {
                 shackled_until: saved.shackled_until.saturating_sub(now_ms) as f64,
@@ -1155,6 +1165,7 @@ impl Game {
         self.landing_action = None;
         self.casts.clear();
         self.hit_fx.clear();
+        self.gift_fx.clear();
         self.counters.clear();
         self.pending_jump_mark = None;
         self.drag_mark = None;
@@ -1296,6 +1307,7 @@ impl Game {
                 let peer = &self.online.peers[i];
                 self.ui.picking_view
                     || self.ui.picking_trader
+                    || self.ui.gifts.picking.is_some()
                     || self.ui.picking_team.is_some()
                     || !peer.hero.dead() && self.may_attack(peer)
                     || (self.online.npcs.iter())
@@ -1342,6 +1354,13 @@ impl Game {
             } else {
                 net::TeamAction::Join(id)
             }));
+            return true;
+        }
+        if !self.hero.dead()
+            && self.ui.gifts.picking.is_some()
+            && let Some(peer) = self.peer_at(p).map(|i| &self.online.peers[i])
+        {
+            self.ui.give_picked(peer.id, peer.hero.body);
             return true;
         }
         if let Some(id) = self.armed_xp.take()
@@ -1651,6 +1670,9 @@ impl Game {
 
     /// Whether the hero's attacks may hit `peer`: where heroes fight, as its PK mode lets it.
     fn may_attack(&self, peer: &online::Peer) -> bool {
+        if let Some(foe) = self.ui.arena.foe(peer.id) {
+            return foe;
+        }
         self.pvp()
             && rules::pk::may_attack(
                 self.hero.pk_mode,
@@ -1825,6 +1847,7 @@ impl Game {
                 Some(Stack {
                     id: knife,
                     amount: 1,
+                    bless: 0,
                 }),
             )
         } else if let Some(bow) = self.bow() {
@@ -1881,6 +1904,7 @@ impl Game {
         let hit = self.ui.use_item(&self.hero);
         if hit != Hit::Missed {
             self.hit(hit, p, now);
+        } else if self.ui.gifts.picking.take().is_some() {
         } else if let Some(id) = self.continued_xp(now) {
             self.aim_spell(id, p, now);
         }
@@ -2332,6 +2356,7 @@ impl Game {
                     Stack {
                         id,
                         amount: u32::MAX,
+                        bless: 0,
                     },
                 )
             }),
@@ -2538,6 +2563,7 @@ impl Game {
                 self.held_arrows = Some(Stack {
                     id: quiver.id,
                     amount: spent,
+                    bless: 0,
                 });
             } else if !knife {
                 for _ in 0..spent {
@@ -3450,6 +3476,9 @@ impl Game {
         }
         self.hit_fx
             .retain(|(_, name, at)| now < at + hit_fx_ms(name));
+        self.gift_fx.retain(|(name, at)| {
+            (self.effects.period(&self.vfs, name)).is_some_and(|period| now < at + period)
+        });
     }
 
     fn team_spell_targets(&self, aim: Aim, reach: i32) -> Vec<Option<Target>> {
@@ -3784,6 +3813,7 @@ impl Game {
     }
 
     fn update(&mut self, now: f64) {
+        self.ui.arena.now = now;
         self.hear_server(now);
         self.editor_tick(now);
         self.hero_numbers.retain(|n| !n.done(now));
@@ -3843,6 +3873,7 @@ impl Game {
             Some(knife) if !is_bow(knife) => Some(Stack {
                 id: knife,
                 amount: 1,
+                bless: 0,
             }),
             Some(_) if self.attack_target().is_some() => self.ui.ready_arrows(&self.hero),
             _ => self.ui.inv.arrows(),
@@ -3918,6 +3949,7 @@ impl Game {
         }
         let prev = self.hero.cell;
         let displaced = self.hero.displaced();
+        self.go_on(now);
         self.hero.bodies = self.bodies(now);
         self.hero.seed = self.online.id;
         let jumped = self.hero.update(
@@ -5131,6 +5163,12 @@ impl Game {
         for (target, name, at) in &self.hit_fx {
             cast_fx.push((*target, name.as_str(), 0.0, now - *at, false, 0.0));
         }
+        if let Some(trip) = &self.trip {
+            cast_fx.push((None, trip::UNDERWAY, 0.0, now - trip.since, true, 0.0));
+        }
+        if data::lang() != data::Lang::En {
+            cast_fx.retain(|fx| ![trip::UNDERWAY, trip::ARRIVED].contains(&fx.1));
+        }
         let role_start = bases.len();
         // Where each role is drawn: right after its host part, or at its own base.
         let mut slots = Vec::with_capacity(roles.len());
@@ -5302,6 +5340,10 @@ impl Game {
                 }
                 match role {
                     Role::Hero | Role::Peer(_) => {
+                        let flowers = match role {
+                            Role::Peer(i) => self.online.peers[i].flower_mark,
+                            _ => self.ui.gifts.mark,
+                        };
                         let (id, hero, model, effects, shackled, target_filter, hull_out, extra_fx) =
                             match role {
                                 Role::Hero => {
@@ -5429,6 +5471,10 @@ impl Game {
                             effects,
                             now,
                         );
+                        if let Some(mark) = flowers.filter(|_| !hero.dead() && !effects.invisible) {
+                            let name = ui::gifts::charm(mark);
+                            self.effects.draw(&self.vfs, gfx, f, name, at, depth, now);
+                        }
                         if hero.dead() && now < shackled {
                             self.effects
                                 .draw(&self.vfs, gfx, f, SHACKLED, at, depth, now);
@@ -5773,6 +5819,24 @@ impl Game {
                 repeat,
             );
         }
+        for (effect, start) in &self.gift_fx {
+            // The flowers are offset to the middle from the top left, the gifts' light isn't.
+            let from = if effect == "dot_cha_lig" {
+                screen_center
+            } else {
+                camera.origin
+            };
+            self.effects.draw_screen(
+                &self.vfs,
+                gfx,
+                f,
+                effect,
+                from,
+                cover,
+                now - start,
+                false,
+            );
+        }
         if let Some((effect, start)) = self.region_title.playing {
             self.effects.draw_screen(
                 &self.vfs,
@@ -6108,14 +6172,19 @@ impl Game {
                                anchor: Vec2,
                                name: &str,
                                infamy: net::Infamy,
-                               donated: u64| {
+                               donated: u64,
+                               flowers: Option<net::FlowerMark>| {
             let head = to_screen(anchor);
             if !on_screen(head) {
                 return;
             }
             let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
             let (color, shadow) = name_colors(infamy, now);
-            self.ui.noble_badge(gfx, ui_frame, name, donated, top, dpi);
+            let badge = self.ui.noble_badge(gfx, ui_frame, name, donated, top, dpi);
+            if let Some(mark) = flowers {
+                self.ui
+                    .flower_mark(gfx, ui_frame, name, mark, top, badge, dpi, now);
+            }
             self.ui
                 .role_name(gfx, ui_frame, name, argb(color), argb(shadow), top, dpi);
         };
@@ -6243,6 +6312,7 @@ impl Game {
                         &p.name,
                         p.hero.infamy,
                         p.donated,
+                        p.flower_mark,
                     );
                 }
             }
@@ -6254,7 +6324,21 @@ impl Game {
                     &self.hero.name,
                     self.hero.infamy,
                     self.ui.nobility.total,
+                    self.ui.gifts.mark,
                 );
+            }
+            let words = if data::lang() == data::Lang::En {
+                None
+            } else if self.trip.is_some() {
+                Some("path_going")
+            } else {
+                let arrived = |fx: &(_, String, _)| fx.1 == trip::ARRIVED;
+                self.hit_fx.iter().any(arrived).then_some("path_there")
+            };
+            if let Some(words) = words {
+                let head = to_screen(self.hero.bubble_world_pos());
+                self.ui
+                    .path_banner(gfx, &mut self.ui_frame, data::text(words), head, dpi);
             }
             match hovered_role {
                 Some(Unit::Monster(i)) => {
@@ -6284,6 +6368,7 @@ impl Game {
                         &p.name,
                         p.hero.infamy,
                         p.donated,
+                        p.flower_mark,
                     );
                 }
                 Some(Unit::Hero) => {
@@ -6309,12 +6394,16 @@ impl Game {
                         &self.hero.name,
                         self.hero.infamy,
                         self.ui.nobility.total,
+                        self.ui.gifts.mark,
                     );
                 }
                 Some(Unit::Npc(_)) | None => {}
             }
         }
-        if let Some(left) = self.hero.revive_ms(now) {
+        // The fallen are out until the match is over.
+        if let Some(left) = self.hero.revive_ms(now)
+            && !self.ui.arena.fighting()
+        {
             self.ui
                 .revival(gfx, &mut self.hud_frame, &self.effects, left);
         } else if !self.hero.dead() {
@@ -6465,7 +6554,12 @@ impl Game {
                     self.hero.mp = self.hero.mp.saturating_add(mp).min(stats.max_mp);
                 }
             }
+            Hit::Travel(goal) => {
+                self.sound.click(&self.vfs);
+                self.set_out(goal, now);
+            }
             Hit::Walk(pos, travel) => {
+                self.end_trip();
                 self.pickup = None;
                 self.target = None;
                 self.foe = None;
@@ -6922,6 +7016,9 @@ impl Game {
         {
             return false;
         }
+        if matches!(action, Move | Jump | Charge | Step(_) | Attack | Sit) {
+            self.end_trip();
+        }
         let hit = match action {
             Settings => Hit::Settings,
             Inventory => self.ui.activate("130-1007"),
@@ -6931,6 +7028,7 @@ impl Game {
                 self.ui.show_big_map(true);
                 return false;
             }
+            Path => self.ui.toggle_path(),
             UnreadPm => {
                 self.ui.open_unread_pm(now);
                 return false;
@@ -6969,6 +7067,7 @@ impl Game {
                 {
                     return true;
                 }
+                self.end_trip();
                 self.pickup = None;
                 self.target = None;
                 self.landing_action = None;
@@ -8785,7 +8884,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.ui.activate(&format!("npc option {opt}"));
                 }
                 // As clicking another hero: to fight it, or after the Trade/View button.
-                "foe" | "trader" | "viewer" | "invite" | "join" => {
+                "foe" | "trader" | "viewer" | "invite" | "join" | "gift" => {
                     let who = text.as_deref().unwrap_or_default();
                     let id = game
                         .online
@@ -8796,6 +8895,11 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     let id = id.with_context(|| format!("no hero {who} in sight"))?;
                     match name.as_str() {
                         "foe" => game.foe = Some(id),
+                        "gift" => {
+                            let peer = game.online.peers.iter().find(|p| p.id == id);
+                            let body = peer.map_or(0, |p| p.hero.body);
+                            game.ui.give_picked(id, body);
+                        }
                         "invite" => game.send(net::Up::Team(net::TeamAction::Invite(id))),
                         "join" => game.send(net::Up::Team(net::TeamAction::Join(id))),
                         "viewer" => game.send(net::Up::ViewEquip { hero: id }),
@@ -8818,6 +8922,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 "give" => game.send_command(net::Command::Give([
                     target.x as u32,
                     target.y.max(1) as u32,
+                    n.get(2).map_or(0, |&b| b as u32),
                 ])),
                 "pickup" => {
                     anyhow::ensure!(
@@ -9437,6 +9542,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             worn_pos: Vec::new(),
             alt_pos: Vec::new(),
             donated: 0,
+            gift_day: 0,
             bank: Default::default(),
             name: "Hero".into(),
             role: net::Role::GameMaster,
@@ -9788,6 +9894,7 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
     game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
         id: 300000,
         amount: 1,
+        bless: 0,
     });
     let goal = game.hero.cell + IVec2::new(0, 6);
     game.hero.walk_to(&game.world, goal);
@@ -9838,6 +9945,7 @@ fn a_parked_steed_waits_comes_when_called_and_rests_once_sent_off() {
     game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
         id: 300172,
         amount: 1,
+        bless: 0,
     });
     let start = IVec2::new(300, 290);
     game.hero.blink(&game.world, start, 0.0);
@@ -9946,6 +10054,7 @@ fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
     game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
         id: 300172,
         amount: 1,
+        bless: 0,
     });
     game.hero.vigor = 1000;
     let start = IVec2::new(300, 290);
@@ -10068,6 +10177,7 @@ fn dismounting_in_mid_air_waits_for_touchdown_and_toggles_cleanly() {
     game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
         id: 300000,
         amount: 1,
+        bless: 0,
     });
     game.hero.vigor = 1000;
     game.hit(Hit::Ride, Vec2::ZERO, 0.0);
@@ -10241,8 +10351,13 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     let ammo = Stack {
         id: 1050000,
         amount: 1,
+        bless: 0,
     };
-    game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id: bow, amount: 1 });
+    game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
+        id: bow,
+        amount: 1,
+        bless: 0,
+    });
     game.ui.inv.bag = [None; ui::BAG];
     game.ui.inv.bag[0] = Some(ammo);
     game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
@@ -10325,10 +10440,12 @@ fn archer(game: &mut Game, arrows: u32) {
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
         id: 500209,
         amount: 1,
+        bless: 0,
     });
     game.ui.inv.worn[Gear::Left as usize] = Some(Stack {
         id: 1050000,
         amount: arrows,
+        bless: 0,
     });
     game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
 }
@@ -10428,6 +10545,7 @@ fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
         id: 410309,
         amount: 1,
+        bless: 0,
     });
     place(
         &mut game,
@@ -10449,11 +10567,13 @@ fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
         id: 601309,
         amount: 1,
+        bless: 0,
     });
     assert!(!game.aim_spell(6000, at, 0.0));
     game.ui.inv.worn[Gear::Left as usize] = Some(Stack {
         id: 601309,
         amount: 1,
+        bless: 0,
     });
     assert!(game.aim_spell(6000, at, 0.0));
     assert!(game.aim_spell(6001, at, 0.0));
@@ -10830,6 +10950,7 @@ fn ninja_bloody_scythe_casts_while_moving_and_charging() {
     game.ui.inv.worn[Gear::Crop as usize] = Some(Stack {
         id: 203009,
         amount: 1,
+        bless: 0,
     });
     game.hero.mounted = true;
     game.hero.run = true;
@@ -11542,7 +11663,11 @@ fn trace_angle_aligns_minus_x_nose_with_flight_direction() {
 
 #[cfg(test)]
 fn wield(game: &mut Game, id: u32) {
-    game.ui.inv.worn[Gear::Right as usize] = Some(Stack { id, amount: 1 });
+    game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
+        id,
+        amount: 1,
+        bless: 0,
+    });
     game.ui.inv.worn[Gear::Left as usize] = None;
     game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
 }
@@ -11621,7 +11746,11 @@ fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
     // A throwing knife alone and one in each hand.
     for left in [None, Some(613009)] {
         wield(&mut game, 613009);
-        game.ui.inv.worn[Gear::Left as usize] = left.map(|id| Stack { id, amount: 1 });
+        game.ui.inv.worn[Gear::Left as usize] = left.map(|id| Stack {
+            id,
+            amount: 1,
+            bless: 0,
+        });
         game.refresh_model();
         let (hero, vfs, db) = (&mut game.hero, &game.vfs, &game.db);
         let held = hero.swing(0.0, 401, 0.0, skill::SWING_MS, vfs, db, &mut game.model);

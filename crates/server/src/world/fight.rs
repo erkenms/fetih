@@ -139,7 +139,7 @@ impl Fighter {
     }
 
     /// Nothing ails it any more.
-    fn cleanse(&mut self) {
+    pub(super) fn cleanse(&mut self) {
         self.status.cleanse();
         (self.poisoner, self.bleed, self.broken_until) = (None, None, 0.0);
     }
@@ -395,10 +395,13 @@ impl World {
     }
 
     /// Whether hero `by`'s PK mode lets it attack hero `q`.
-    fn pk_allows(&self, by: u32, q: u32, now: f64) -> bool {
+    pub(super) fn pk_allows(&self, by: u32, q: u32, now: f64) -> bool {
         let (Some(p), Some(q)) = (self.players.get(&by), self.players.get(&q)) else {
             return false;
         };
+        if let Some(allowed) = self.arena_allows(p, q, now) {
+            return allowed;
+        }
         rules::pk::may_attack(
             p.hero.pk_mode,
             p.team.is_some() && p.team == q.team,
@@ -412,7 +415,7 @@ impl World {
             || !self
                 .players
                 .get(&id)
-                .is_some_and(|q| q.infamy(now).innocent() && !q.jailed())
+                .is_some_and(|q| q.infamy(now).innocent() && !q.jailed() && q.room().is_none())
         {
             return;
         }
@@ -438,7 +441,7 @@ impl World {
         let Some(q) = self.players.get(&id) else {
             return;
         };
-        if by == id || q.jailed() {
+        if by == id || q.jailed() || q.room().is_some() {
             return;
         }
         let black = q.infamy(now).black();
@@ -1080,6 +1083,7 @@ impl World {
         self.tell_near(id, Down::Struck { id, by, damage, hp });
         if let Target::Hero(by) = by {
             self.leech(by, dealt);
+            self.arena_hit(by, id, dealt);
             self.pk_attack(by, id, now);
         }
         if hp == 0 {
@@ -1176,6 +1180,7 @@ impl World {
                 cut,
             )
         };
+        let damage = reduce(damage, self.players[&id].worn_inv().blessing());
         self.take_blow(id, Target::Hero(by), damage, now);
         self.send_back(id, Target::Hero(by), damage, now);
         damage
@@ -2097,6 +2102,7 @@ impl World {
                 }
                 let damage = mitigate(self.range(lo, hi), defense);
                 let damage = self.block(id, damage, now);
+                let damage = reduce(damage, self.players[&id].worn_inv().blessing());
                 self.take_blow(id, Target::Monster(monster), damage, now);
                 self.send_back(id, Target::Monster(monster), damage, now);
                 self.strike_back(id, Target::Monster(monster), damage, now);
@@ -2836,6 +2842,8 @@ impl World {
         let shackle = skill_id == SOUL_SHACKLE;
         let map = p.hero.map;
         if !target.dead()
+            // The fallen are out until the match is over.
+            || target.room().is_some()
             || target.hero.map != map
             || !p.heroes.contains(&q)
             || (shackle && (map.get().peaceful || !self.pk_allows(id, q, now)))

@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// Bumped on each change to the tables below; an older file is refused, not migrated.
-const SCHEMA: i64 = 12;
+const SCHEMA: i64 = 14;
 
 /// How long a website login lasts, in seconds: one the browser forgets when closed, and one
 /// it is asked to remember.
@@ -106,6 +106,8 @@ pub fn open(path: &Path) -> Result<Connection> {
             mp INTEGER NOT NULL,
             silver INTEGER NOT NULL DEFAULT 0,
             donated INTEGER NOT NULL DEFAULT 0,
+            -- The day it last sent its free flower or kiss, counted as `present.day` is.
+            gift_day INTEGER NOT NULL DEFAULT 0,
             died_at INTEGER NOT NULL DEFAULT 0,
             shackled_until INTEGER NOT NULL DEFAULT 0,
             protected_until INTEGER NOT NULL DEFAULT 0,
@@ -133,6 +135,7 @@ pub fn open(path: &Path) -> Result<Connection> {
             slot INTEGER NOT NULL,
             type INTEGER NOT NULL,
             amount INTEGER NOT NULL,
+            bless INTEGER NOT NULL DEFAULT 0,
             col INTEGER NOT NULL DEFAULT 0,
             row INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (hero, worn, slot)
@@ -149,6 +152,35 @@ pub fn open(path: &Path) -> Result<Connection> {
             sender TEXT NOT NULL,
             body TEXT NOT NULL,
             addition INTEGER NOT NULL DEFAULT 0
+        );
+        -- Flowers and gifts given: data::Present's key, and the day in Istanbul since 1970.
+        CREATE TABLE IF NOT EXISTS present (
+            receiver TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
+            sender TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
+            kind TEXT NOT NULL,
+            day INTEGER NOT NULL,
+            amount INTEGER NOT NULL,
+            PRIMARY KEY (receiver, sender, kind, day)
+        );
+        CREATE INDEX IF NOT EXISTS present_day ON present(day);
+        CREATE TABLE IF NOT EXISTS arena (
+            hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
+            -- net::ArenaMode's number: 0 solo, 1 team.
+            mode INTEGER NOT NULL,
+            points INTEGER NOT NULL,
+            wins INTEGER NOT NULL,
+            losses INTEGER NOT NULL,
+            honor INTEGER NOT NULL,
+            -- The day, since 1970, that today's numbers are of.
+            day INTEGER NOT NULL,
+            today_wins INTEGER NOT NULL,
+            today_fights INTEGER NOT NULL,
+            -- How it stood when the day before ended; rank 0 if it didn't fight then.
+            last_rank INTEGER NOT NULL,
+            last_points INTEGER NOT NULL,
+            last_wins INTEGER NOT NULL,
+            last_losses INTEGER NOT NULL,
+            PRIMARY KEY (hero, mode)
         );
         PRAGMA user_version = {SCHEMA};"
     ))?;

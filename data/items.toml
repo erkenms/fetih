@@ -5,7 +5,8 @@
 # (`_refined`, `_unique`, `_elite`, `_super`): `type` ends in 3 and the others end in 6 to 9.
 # A stat that differs by grade is a list, one a grade, or `{ base, step }`. `kind` names a
 # `text.toml` `kind_…` line; `needs`, the profession (`classes.toml`) that may use it, or a
-# higher rank of its class; `hair`, the hair it puts on the hero while worn.
+# higher rank of its class; `hair`, the hair it puts on the hero while worn; `present`, what it
+# is when given to another hero.
 
 [iron_helmet]
 type = 111003
@@ -13984,6 +13985,12 @@ kind = "quest"
 price = 0
 range = 0
 
+[super_tortoise_gem]
+type = 700073
+kind = "rare"
+price = 0
+range = 0
+
 [meteor]
 type = 1088001
 kind = "rare"
@@ -16122,3 +16129,195 @@ kind = "shield_accessory"
 [wheel_4]
 type = 380030
 kind = "shield_accessory"
+
+[red_rose]
+type = 751001
+kind = "flower"
+price = 1000
+present = { kind = "red_rose", count = 1 }
+
+[red_rose_9]
+type = 751009
+kind = "bouquet"
+price = 9000
+present = { kind = "red_rose", count = 9 }
+
+[red_rose_99]
+type = 751099
+kind = "bouquet"
+price = 99000
+present = { kind = "red_rose", count = 99 }
+
+[red_rose_999]
+type = 751999
+kind = "bouquet"
+price = 999000
+present = { kind = "red_rose", count = 999 }
+
+[lily]
+type = 752001
+kind = "flower"
+price = 1000
+present = { kind = "lily", count = 1 }
+
+[lily_9]
+type = 752009
+kind = "bouquet"
+price = 9000
+present = { kind = "lily", count = 9 }
+
+[lily_99]
+type = 752099
+kind = "bouquet"
+price = 99000
+present = { kind = "lily", count = 99 }
+
+[lily_999]
+type = 752999
+kind = "bouquet"
+price = 999000
+present = { kind = "lily", count = 999 }
+
+[orchid]
+type = 753001
+kind = "flower"
+price = 1000
+present = { kind = "orchid", count = 1 }
+
+[orchid_9]
+type = 753009
+kind = "bouquet"
+price = 9000
+present = { kind = "orchid", count = 9 }
+
+[orchid_99]
+type = 753099
+kind = "bouquet"
+price = 99000
+present = { kind = "orchid", count = 99 }
+
+[orchid_999]
+type = 753999
+kind = "bouquet"
+price = 999000
+present = { kind = "orchid", count = 999 }
+
+[tulip]
+type = 754001
+kind = "flower"
+price = 1000
+present = { kind = "tulip", count = 1 }
+
+[tulip_9]
+type = 754009
+kind = "bouquet"
+price = 9000
+present = { kind = "tulip", count = 9 }
+
+[tulip_99]
+type = 754099
+kind = "bouquet"
+price = 99000
+present = { kind = "tulip", count = 99 }
+
+[tulip_999]
+type = 754999
+kind = "bouquet"
+price = 999000
+present = { kind = "tulip", count = 999 }
+
+[kiss]
+type = 755001
+kind = "gift"
+price = 1000
+present = { kind = "kiss", count = 1 }
+
+[kiss_9]
+type = 755009
+kind = "gift"
+price = 9000
+present = { kind = "kiss", count = 9 }
+
+[kiss_99]
+type = 755099
+kind = "gift"
+price = 99000
+present = { kind = "kiss", count = 99 }
+
+[kiss_999]
+type = 755999
+kind = "gift"
+price = 999000
+present = { kind = "kiss", count = 999 }
+
+[love_letter]
+type = 756001
+kind = "gift"
+price = 1000
+present = { kind = "love_letter", count = 1 }
+
+[love_letter_9]
+type = 756009
+kind = "gift"
+price = 9000
+present = { kind = "love_letter", count = 9 }
+
+[love_letter_99]
+type = 756099
+kind = "gift"
+price = 99000
+present = { kind = "love_letter", count = 99 }
+
+[love_letter_999]
+type = 756999
+kind = "gift"
+price = 999000
+present = { kind = "love_letter", count = 999 }
+
+[beer]
+type = 757001
+kind = "gift"
+price = 1000
+present = { kind = "beer", count = 1 }
+
+[beer_9]
+type = 757009
+kind = "gift"
+price = 9000
+present = { kind = "beer", count = 9 }
+
+[beer_99]
+type = 757099
+kind = "gift"
+price = 99000
+present = { kind = "beer", count = 99 }
+
+[beer_999]
+type = 757999
+kind = "gift"
+price = 999000
+present = { kind = "beer", count = 999 }
+
+[jade]
+type = 758001
+kind = "gift"
+price = 1000
+present = { kind = "jade", count = 1 }
+
+[jade_9]
+type = 758009
+kind = "gift"
+price = 9000
+present = { kind = "jade", count = 9 }
+
+[jade_99]
+type = 758099
+kind = "gift"
+price = 99000
+present = { kind = "jade", count = 99 }
+
+[jade_999]
+type = 758999
+kind = "gift"
+price = 999000
+present = { kind = "jade", count = 999 }

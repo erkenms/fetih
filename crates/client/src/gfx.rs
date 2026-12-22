@@ -2895,6 +2895,10 @@ impl Gfx {
                 wave_step as f32,
                 0.0,
                 0.0,
+                sun.x,
+                sun.y,
+                daylight.map_or(0.0, |d| d.strength),
+                daylight.map_or(0.0, |d| d.amount),
                 shade_min.x,
                 shade_min.y,
                 1.0 / shade_span.x,
@@ -2907,10 +2911,6 @@ impl Gfx {
                 0.0,
                 0.0,
                 0.0,
-                sun.x,
-                sun.y,
-                daylight.map_or(0.0, |d| d.strength),
-                daylight.map_or(0.0, |d| d.amount),
             ];
             self.queue
                 .write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));

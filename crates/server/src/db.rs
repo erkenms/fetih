@@ -4,6 +4,8 @@ use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use std::path::Path;
 
+use crate::world::arena::{Face, Record};
+
 /// Heroes an account may have.
 const HEROES: usize = 3;
 
@@ -27,6 +29,55 @@ impl Db {
                 })
             })?
             .collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// What each hero was given of each present, ever.
+    pub fn present_totals(&self) -> Result<Vec<(String, data::Present, u64)>> {
+        let mut stmt = self
+            .0
+            .prepare("SELECT receiver, kind, sum(amount) FROM present GROUP BY receiver, kind")?;
+        let rows = stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get::<_, String>(1)?, r.get(2)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(name, kind, n)| Some((name, data::Present::by_key(&kind)?, n)))
+            .collect())
+    }
+
+    /// What was given on `day`: to whom, by whom, what and how many.
+    pub fn presents_on(&self, day: i64) -> Result<Vec<(String, String, data::Present, u64)>> {
+        let mut stmt = self
+            .0
+            .prepare("SELECT receiver, sender, kind, amount FROM present WHERE day = ?1")?;
+        let rows = stmt
+            .query_map([day], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get::<_, String>(2)?, r.get(3)?))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows
+            .into_iter()
+            .filter_map(|(to, from, kind, n)| Some((to, from, data::Present::by_key(&kind)?, n)))
+            .collect())
+    }
+
+    /// Saves `hero`, without what it gave, and the present together.
+    pub fn save_present(
+        &mut self,
+        hero: &net::Hero,
+        to: &str,
+        what: data::PresentStack,
+        day: i64,
+    ) -> Result<()> {
+        let tx = self.0.transaction()?;
+        Self::write_hero(&tx, hero)?;
+        tx.execute(
+            "INSERT INTO present (receiver, sender, kind, day, amount) VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT DO UPDATE SET amount = amount + excluded.amount",
+            params![to, hero.name, what.kind.key(), day, what.count],
+        )?;
+        tx.commit()?;
+        Ok(())
     }
 
     pub fn broadcasts(&self) -> Result<Vec<net::BroadcastEntry>> {
@@ -62,6 +113,69 @@ impl Db {
                     entry.addition
                 ])?;
             }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn arena(&self) -> Result<Vec<(net::ArenaMode, String, Record)>> {
+        let mut stmt = self.0.prepare(
+            "SELECT arena.mode, hero.name, points, wins, losses, honor, day, today_wins, today_fights,
+                last_rank, last_points, last_wins, last_losses, profession, level, body, face
+             FROM arena JOIN hero ON hero.name = arena.hero",
+        )?;
+        Ok(stmt
+            .query_map([], |r| {
+                Ok((
+                    net::ArenaMode::from_number(r.get(0)?).unwrap_or_default(),
+                    r.get(1)?,
+                    Record {
+                        points: r.get(2)?,
+                        wins: r.get(3)?,
+                        losses: r.get(4)?,
+                        honor: r.get(5)?,
+                        day: r.get(6)?,
+                        today_wins: r.get(7)?,
+                        today_fights: r.get(8)?,
+                        last_rank: r.get(9)?,
+                        last_points: r.get(10)?,
+                        last_wins: r.get(11)?,
+                        last_losses: r.get(12)?,
+                        face: Face {
+                            profession: r.get(13)?,
+                            level: r.get(14)?,
+                            body: r.get(15)?,
+                            face: r.get(16)?,
+                        },
+                    },
+                ))
+            })?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn save_arena(&mut self, rows: &[(net::ArenaMode, String, Record)]) -> Result<()> {
+        let tx = self.0.transaction()?;
+        for (mode, name, r) in rows {
+            tx.execute(
+                "INSERT OR REPLACE INTO arena (hero, mode, points, wins, losses, honor, day,
+                    today_wins, today_fights, last_rank, last_points, last_wins, last_losses)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                params![
+                    name,
+                    mode.number(),
+                    r.points,
+                    r.wins,
+                    r.losses,
+                    r.honor,
+                    r.day,
+                    r.today_wins,
+                    r.today_fights,
+                    r.last_rank,
+                    r.last_points,
+                    r.last_wins,
+                    r.last_losses
+                ],
+            )?;
         }
         tx.commit()?;
         Ok(())
@@ -237,7 +351,7 @@ impl Db {
             .query_row(
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
-                    subclasses, study, bank, body, tree, donated, face, hair, spouse, last_booth
+                    subclasses, study, bank, body, tree, donated, face, hair, spouse, last_booth, gift_day
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -266,6 +380,7 @@ impl Db {
                         mp: r.get(8)?,
                         silver: r.get(9)?,
                         donated: r.get(23)?,
+                        gift_day: r.get(28)?,
                         died_at: r.get(10)?,
                         shackled_until: r.get(11)?,
                         protected_until: r.get(12)?,
@@ -316,19 +431,19 @@ impl Db {
             )
             .optional()?
             .map(|mut hero| -> Result<_> {
-                let mut items = self.0.prepare("SELECT worn, slot, type, amount, col, row FROM item WHERE hero = ?1")?;
+                let mut items = self.0.prepare("SELECT worn, slot, type, amount, bless, col, row FROM item WHERE hero = ?1")?;
                 let rows = items.query_map([name], |r| {
                     Ok((
                         r.get::<_, bool>(0)?,
                         r.get::<_, usize>(1)?,
-                        [r.get(2)?, r.get(3)?],
-                        [r.get::<_, u8>(4)?, r.get::<_, u8>(5)?],
+                        [r.get(2)?, r.get(3)?, r.get(4)?],
+                        [r.get::<_, u8>(5)?, r.get::<_, u8>(6)?],
                     ))
                 })?;
                 for row in rows {
-                    let (worn, slot, [id, amount], pos) = row?;
+                    let (worn, slot, [id, amount, bless], pos) = row?;
                     let id = store::item_id(id);
-                    let stack = [id, amount];
+                    let stack = [id, amount, bless];
                     let (slots, positions, slot) = match (worn, slot.checked_sub(net::WORN_SLOTS)) {
                         (false, _) => (&mut hero.bag, None, slot),
                         (true, None) => (&mut hero.worn, Some(&mut hero.worn_pos), slot),
@@ -377,18 +492,18 @@ impl Db {
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14,
                 pk_points = ?15, pk_mode = ?16, alt_on = ?17, subclasses = ?18,
-                study = ?19, bank = ?20, tree = ?21, donated = ?22, face = ?23, hair = ?24, spouse = ?25, last_booth = ?26 WHERE name = ?1",
+                study = ?19, bank = ?20, tree = ?21, donated = ?22, face = ?23, hair = ?24, spouse = ?25, last_booth = ?26, gift_day = ?27 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
                 hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
                 skill_list(&hero.skills), hero.pk_points, hero.pk_mode.number(), hero.alt_on,
                 subclass_list(&hero.subclasses),
-                hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?, tree_list(&hero.tree), hero.donated, hero.face, hero.hair, hero.spouse.as_deref().unwrap_or(""), postcard::to_stdvec(&hero.last_booth)?],
+                hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?, tree_list(&hero.tree), hero.donated, hero.face, hero.hair, hero.spouse.as_deref().unwrap_or(""), postcard::to_stdvec(&hero.last_booth)?, hero.gift_day],
         )?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {
             tx.execute("DELETE FROM item WHERE hero = ?1", [&hero.name])?;
             let mut add = tx.prepare_cached(
-                "INSERT INTO item (hero, worn, slot, type, amount, col, row) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                "INSERT INTO item (hero, worn, slot, type, amount, bless, col, row) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             )?;
             for (worn, first, slots, positions) in [
                 (false, 0, &hero.bag, None),
@@ -396,11 +511,20 @@ impl Db {
                 (true, net::WORN_SLOTS, &hero.alt, Some(&hero.alt_pos)),
             ] {
                 for (slot, stack) in slots.iter().enumerate() {
-                    if let Some([id, amount]) = stack {
+                    if let Some([id, amount, bless]) = stack {
                         let [col, row] = positions
                             .and_then(|p| p.get(slot).copied())
                             .unwrap_or([0, 0]);
-                        add.execute(params![hero.name, worn, first + slot, id, amount, col, row])?;
+                        add.execute(params![
+                            hero.name,
+                            worn,
+                            first + slot,
+                            id,
+                            amount,
+                            bless,
+                            col,
+                            row
+                        ])?;
                     }
                 }
             }
@@ -522,20 +646,20 @@ mod account_tests {
         hero.subclasses = store::subclasses(&format!("{}:3", data::get().subclasses[0].key), 70);
         assert_eq!(hero.subclasses.joined.len(), 1);
         hero.bag = vec![None; net::BAG_SLOTS];
-        hero.bag[0] = Some([130009, 1]);
-        hero.bag[net::BAG_SLOTS - 1] = Some([1050000, 321]);
+        hero.bag[0] = Some([130009, 1, 7]);
+        hero.bag[net::BAG_SLOTS - 1] = Some([1050000, 321, 0]);
         hero.worn = vec![None; net::WORN_SLOTS];
-        hero.worn[net::WORN_SLOTS - 1] = Some([410009, 1]);
+        hero.worn[net::WORN_SLOTS - 1] = Some([410009, 1, 3]);
         hero.worn_pos = vec![[0, 0]; net::WORN_SLOTS];
         hero.worn_pos[net::WORN_SLOTS - 1] = [1, 2];
         (hero.alt, hero.alt_pos, hero.alt_on) = (hero.worn.clone(), hero.worn_pos.clone(), true);
         hero.bank.silver = 9;
         hero.bank.tabs.push(net::BankTab::new(2));
-        hero.bank.tabs[1].slots[99] = Some([1050000, 5]);
+        hero.bank.tabs[1].slots[99] = Some([1050000, 5, 0]);
         hero.last_booth = vec![net::BoothEntry {
             cell: 3,
             source: net::BankSlot::Tab(1, 99),
-            stack: [1050000, 5],
+            stack: [1050000, 5, 0],
             price: 700,
         }];
         db.save(&hero)?;

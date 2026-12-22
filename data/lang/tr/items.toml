@@ -5551,6 +5551,10 @@ name = "Zümrüt"
 name = "AyKutusu"
 about = "Bir hediye almak için aç. Seviye 110’den terfi etmek için gerekli item"
 
+[super_tortoise_gem]
+name = "SüperKaplumbağaCevheri"
+about = "Kutsanmış öznitelik eklemek için gerekli item."
+
 [meteor]
 name = "Meteor"
 # about = "Used to upgrade level of items on the Forging interface."
@@ -7310,3 +7314,131 @@ name = "Dümen"
 
 [wheel_4]
 # name = "Wheel"
+
+[red_rose]
+name = "1KırmızıGül"
+about = "1 Kırmızı Gül, adanmış bir kalbi simgeler."
+
+[red_rose_9]
+name = "9KırmızıGül"
+about = "9 Kırmızı Gül, çok özelsin demenin güzel bir yoludur."
+
+[red_rose_99]
+name = "99KırmızıGül"
+about = "99 Kırmızı Gül, dört dörtlük bir hanım içindir."
+
+[red_rose_999]
+name = "999KırmızıGül"
+about = "999 Kırmızı Gül, gerçek aşkın sonsuza dek sürdüğünü anlatır."
+
+[lily]
+name = "1Zambak"
+about = "1 Zambak, narin bir kalbi simgeler."
+
+[lily_9]
+name = "9Zambak"
+about = "9 Zambak, söz vermenin güzel bir yoludur."
+
+[lily_99]
+name = "99Zambak"
+about = "99 Zambak, dört dörtlük bir hanım içindir."
+
+[lily_999]
+name = "999Zambak"
+about = "999 Zambak, gerçek aşkın sonsuza dek sürdüğünü anlatır."
+
+[orchid]
+name = "1Orkide"
+about = "1 Orkide, saf dostluğu anlatır."
+
+[orchid_9]
+name = "9Orkide"
+about = "9 Orkide, seni seviyorum der."
+
+[orchid_99]
+name = "99Orkide"
+about = "99 Orkide, kusursuz bir hanım içindir."
+
+[orchid_999]
+name = "999Orkide"
+about = "999 Orkide, gerçek aşkın sonsuza dek sürdüğünü anlatır."
+
+[tulip]
+name = "1Lale"
+about = "1 Lale, sıcak bir kalbi anlatır."
+
+[tulip_9]
+name = "9Lale"
+about = "9 Lale, seni seviyorum der."
+
+[tulip_99]
+name = "99Lale"
+about = "99 Lale, kusursuz bir hanım içindir."
+
+[tulip_999]
+name = "999Lale"
+about = "999 Lale, gerçek aşkın sonsuza dek sürdüğünü anlatır."
+
+[kiss]
+name = "1Öpücük"
+about = "Sevgini göstermek için bu Öpücüğü bir erkek oyuncuya gönder!"
+
+[kiss_9]
+name = "9Öpücük"
+about = "Sevgini göstermek için 9 Öpücüğü bir erkek oyuncuya gönder!"
+
+[kiss_99]
+name = "99Öpücük"
+about = "Sevgini göstermek için 99 Öpücüğü bir erkek oyuncuya gönder!"
+
+[kiss_999]
+name = "999Öpücük"
+about = "Sevgini göstermek için 999 Öpücüğü bir erkek oyuncuya gönder!"
+
+[love_letter]
+name = "1AşkMektubu"
+about = "Sevgini göstermek için bu Aşk Mektubunu bir erkek oyuncuya gönder!"
+
+[love_letter_9]
+name = "9AşkMektubu"
+about = "Sevgini göstermek için 9 Aşk Mektubunu bir erkek oyuncuya gönder!"
+
+[love_letter_99]
+name = "99AşkMektubu"
+about = "Sevgini göstermek için 99 Aşk Mektubunu bir erkek oyuncuya gönder!"
+
+[love_letter_999]
+name = "999AşkMektubu"
+about = "Sevgini göstermek için 999 Aşk Mektubunu bir erkek oyuncuya gönder!"
+
+[beer]
+name = "1KutuBira"
+about = "Sevgini göstermek için bu Kutu Birayı bir erkek oyuncuya gönder!"
+
+[beer_9]
+name = "9KutuBira"
+about = "Sevgini göstermek için 9 Kutu Birayı bir erkek oyuncuya gönder!"
+
+[beer_99]
+name = "99KutuBira"
+about = "Sevgini göstermek için 99 Kutu Birayı bir erkek oyuncuya gönder!"
+
+[beer_999]
+name = "999KutuBira"
+about = "Sevgini göstermek için 999 Kutu Birayı bir erkek oyuncuya gönder!"
+
+[jade]
+name = "1Yeşim"
+about = "Sevgini göstermek için bu Yeşimi bir erkek oyuncuya gönder!"
+
+[jade_9]
+name = "9Yeşim"
+about = "Sevgini göstermek için 9 Yeşimi bir erkek oyuncuya gönder!"
+
+[jade_99]
+name = "99Yeşim"
+about = "Sevgini göstermek için 99 Yeşimi bir erkek oyuncuya gönder!"
+
+[jade_999]
+name = "999Yeşim"
+about = "Sevgini göstermek için 999 Yeşimi bir erkek oyuncuya gönder!"

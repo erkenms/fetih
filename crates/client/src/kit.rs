@@ -1,6 +1,8 @@
 //! Pieces our own interface is drawn with: the client's frames and ornaments, and inside
 //! them text and fills in the colours of its art.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use glam::{Vec2, Vec3};
 use tq::Vfs;
 use tq::tex::Rgba;
@@ -23,7 +25,7 @@ pub const KEY_CAP: [f32; 4] = [0.003, 0.006, 0.0116, 0.9];
 const INSET: [f32; 4] = [12.0 / 255.0, 26.0 / 255.0, 36.0 / 255.0, 0.55];
 const TITLE_PX: f32 = 13.0;
 
-const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
+pub const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
     [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0]
 }
 
@@ -254,7 +256,9 @@ impl Plate {
             pixels,
         };
         let at = Vec2::new((x.0 + ends) as f32, y.0 as f32);
-        let key = format!("plate {} {}", at.x, at.y);
+        let mut hash = DefaultHasher::new();
+        strip.pixels.hash(&mut hash);
+        let key = format!("plate {:x}", hash.finish());
         Self {
             key,
             strip,
@@ -320,12 +324,17 @@ const PILLS: [&str; 7] = [
 pub const PILL: (u32, u32) = (46, 22);
 /// The ends kept whole; the words come up to them.
 const CAP: u32 = 6;
+/// The same for the plum buttons, whose words come closer to the ends.
+const PLUM_CAP: u32 = 4;
 /// The near black of a pressed button's words.
 const LABEL_DOWN: [f32; 4] = rgb(6, 40, 44);
 
 /// A button a label sizes: the ends of the channel buttons, and between them each row in the
 /// colour their words leave of it, up and pressed, each `2 * CAP + 1` wide.
 pub struct Pill {
+    /// Its textures, up and pressed.
+    keys: [&'static str; 2],
+    cap: u32,
     up: Rgba,
     down: Rgba,
 }
@@ -344,9 +353,39 @@ impl Pill {
         if ups.is_empty() || downs.is_empty() {
             return None;
         }
-        let up = blank(&ups, |p| p[0] > 110 && p[0] as i32 > p[2] as i32 + 20);
-        let down = blank(&downs, |p| (p[0] as u32 + p[1] as u32 + p[2] as u32) < 210);
-        Some(Self { up, down })
+        let up = blank(&ups, PILL.0, CAP, |p| p[0] > 110 && p[0] as i32 > p[2] as i32 + 20);
+        let down = blank(&downs, PILL.0, CAP, |p| (p[0] as u32 + p[1] as u32 + p[2] as u32) < 210);
+        Some(Self {
+            keys: ["pill up", "pill down"],
+            cap: CAP,
+            up,
+            down,
+        })
+    }
+
+    /// The buttons of the flower and gift windows, all 87 wide.
+    pub fn plum(vfs: &Vfs) -> Option<Self> {
+        const SIZE: (u32, u32) = (87, 22);
+        let read = |click: &str| {
+            ["Lily", "WhiteRose"]
+                .map(|n| format!("Pos{n}Btn{}", if click.is_empty() { "Normal" } else { click }))
+                .into_iter()
+                .chain([format!("PosTodayGive{click}")])
+                .map(|n| {
+                    let path = format!("data/interface/Style01/PosyTaxis/{n}.dds");
+                    let t = tq::tex::decode(&vfs.read(&path)?).ok()?;
+                    (t.width >= SIZE.0 && t.height >= SIZE.1).then_some(t)
+                })
+                .collect::<Option<Vec<Rgba>>>()
+        };
+        let cream = |p: &[u8]| p[0] > 120 && p[1] > 90;
+        let dark = |p: &[u8]| p[0] < 100;
+        Some(Self {
+            keys: ["plum up", "plum down"],
+            cap: PLUM_CAP,
+            up: blank(&read("")?, SIZE.0, PLUM_CAP, cream),
+            down: blank(&read("Click")?, SIZE.0, PLUM_CAP, dark),
+        })
     }
 
     /// How wide a button for `label` needs to be.
@@ -393,14 +432,14 @@ impl Pill {
         color: [f32; 4],
         dpi: f32,
     ) -> Vec2 {
-        let key = if down { "pill down" } else { "pill up" };
+        let key = self.keys[usize::from(down)];
         if !gfx.has(key) {
             gfx.upload(key, if down { &self.down } else { &self.up });
         }
         let px = font.fit(label, width - 2.0 * CAP as f32, TITLE_PX);
         let text = font.width(label, px);
         let size = Vec2::new(width, PILL.1 as f32);
-        let (cap, w) = (CAP as f32, (2 * CAP + 1) as f32);
+        let (cap, w) = (self.cap as f32, (2 * self.cap + 1) as f32);
         let mid = (cap + 0.5) / w;
         f.quad(
             key,
@@ -435,8 +474,8 @@ impl Pill {
 
 /// The pills' ends, texel by texel the median of them all; each middle row the median of what
 /// `word` doesn't take, or the texel beside a word.
-fn blank(pills: &[Rgba], word: impl Fn(&[u8]) -> bool) -> Rgba {
-    let (w, h) = PILL;
+fn blank(pills: &[Rgba], w: u32, cap: u32, word: impl Fn(&[u8]) -> bool) -> Rgba {
+    let h = PILL.1;
     let px = |p: &Rgba, x: u32, y: u32| {
         let i = ((y * p.width + x) * 4) as usize;
         [
@@ -456,26 +495,26 @@ fn blank(pills: &[Rgba], word: impl Fn(&[u8]) -> bool) -> Rgba {
                 })
             })
     };
-    let out_w = 2 * CAP + 1;
+    let out_w = 2 * cap + 1;
     let mut pixels = Vec::with_capacity((out_w * h * 4) as usize);
     for y in 0..h {
         let row: Vec<[u8; 4]> = pills
             .iter()
             .flat_map(|p| {
-                (CAP..w - CAP)
+                (cap..w - cap)
                     .filter(|&x| !covered(p, x, y))
                     .map(move |x| px(p, x, y))
             })
             .collect();
         let middle = if row.is_empty() {
-            median(pills.iter().map(|p| px(p, CAP, y)).collect())
+            median(pills.iter().map(|p| px(p, cap, y)).collect())
         } else {
             median(row)
         };
         for x in 0..out_w {
             let texel = match x {
-                x if x < CAP => median(pills.iter().map(|p| px(p, x, y)).collect()),
-                x if x == CAP => middle,
+                x if x < cap => median(pills.iter().map(|p| px(p, x, y)).collect()),
+                x if x == cap => middle,
                 x => median(pills.iter().map(|p| px(p, w - out_w + x, y)).collect()),
             };
             pixels.extend(texel);
