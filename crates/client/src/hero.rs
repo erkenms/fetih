@@ -2533,7 +2533,6 @@ mod tests {
             let mut hero = Hero::new(&world, IVec2::splat(80), Profession(10), 1);
             let (mut sent, mut savings, mut walk) =
                 (hero.cell, SAVINGS_MS, rules::geo::Walk::default());
-            let mut least = SAVINGS_MS;
             // Quickly to and fro across the way, then still: the camera follows, so the hero
             // keeps going.
             let across = Vec2::new(-way.y, way.x).normalize() * 1.5;
@@ -2545,11 +2544,9 @@ mod tests {
                     let (cost, next) = walk.step(sent, hero.cell, 100.0);
                     assert!(savings >= cost, "{way}: turned back at frame {i}");
                     (savings, walk, sent) = ((savings - cost).min(SAVINGS_MS), next, hero.cell);
-                    least = least.min(savings);
                 }
             }
             assert!(world::cells_between(world.cell_to_world(IVec2::splat(80)), hero.pos) > 50.0);
-            eprintln!("{way}: least savings {least:.0} ms, last {savings:.0} ms");
         }
     }
 

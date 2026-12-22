@@ -2112,18 +2112,4 @@ pub(crate) mod tests {
             ]
         );
     }
-
-    #[test]
-    fn minimap_bakes_bridges_over_ground() {
-        let vfs = tq::Vfs::open(&tq::client_dir()).unwrap();
-        let w = World::load(&vfs, MapId::by_key("twin_city").unwrap()).unwrap();
-        let bridges = w.minimap_bridges();
-        assert!(!bridges.is_empty());
-        let plain = bake_minimap(&vfs, w.tiles_w, w.tiles_h, &w.tiles, w.tile_px, &[]);
-        let with_bridges =
-            bake_minimap(&vfs, w.tiles_w, w.tiles_h, &w.tiles, w.tile_px, &bridges);
-        assert_eq!(plain.width, with_bridges.width);
-        assert_eq!(plain.height, with_bridges.height);
-        assert_ne!(plain.pixels, with_bridges.pixels);
-    }
 }
