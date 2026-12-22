@@ -1266,6 +1266,20 @@ impl Game {
             Down::BroadcastLast { from, body } => self.ui.broadcast_last(&from, &body),
             Down::NpcDialogClose => self.ui.close_npc_dialog(),
             Down::Nobility { top, rank, total } => self.ui.nobility.update(top, rank, total),
+            Down::ArenaBoard(board) => self.ui.arena.board(board),
+            Down::ArenaRanking {
+                mode,
+                page,
+                total,
+                rows,
+            } => self.ui.arena.ranking(mode, page, total, rows),
+            Down::ArenaState(state) => self.ui.arena.state(state, now),
+            Down::ArenaScore(score) => self.ui.arena.score(score),
+            Down::ArenaResult {
+                won,
+                points,
+                change,
+            } => self.ui.arena.result(won, points, change),
             Down::Donated(id, total) => {
                 if let Some(peer) = o.peer_mut(id) {
                     peer.donated = total;
@@ -2325,6 +2339,9 @@ impl Game {
         }
         for (option, input) in self.ui.npc_replies.drain(..) {
             o.send(Up::NpcReply { option, input });
+        }
+        for act in self.ui.arena.acts.drain(..) {
+            o.send(Up::Arena(act));
         }
         if let Some(amount) = self.ui.nobility.pending.take() {
             o.send(Up::Donate(amount));

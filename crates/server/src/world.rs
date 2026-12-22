@@ -15,6 +15,7 @@ use tq::map::DMap;
 
 use crate::db::Db;
 
+pub(crate) mod arena;
 mod booth;
 mod broadcast;
 mod edit;
@@ -646,6 +647,8 @@ struct Player {
     viewing_booth: Option<u32>,
     /// The hero it asked to trade.
     asked: Option<u32>,
+    /// The arena match it's fighting.
+    bout: Option<arena::Bout>,
     team: Option<u32>,
     team_rules: TeamRules,
     /// One outgoing invitation or application, and when it expires.
@@ -783,6 +786,7 @@ pub struct World {
     db: Db,
     donors: Vec<net::Donor>,
     broadcasts: broadcast::Broadcasts,
+    arena: arena::Arena,
     kinds: &'static HashMap<String, data::Monster>,
     spawns: Vec<Spawn>,
     exits: HashMap<MapId, Vec<data::Exit>>,
@@ -864,10 +868,12 @@ impl World {
             .map(|(id, m)| (id, m.exits.clone()))
             .collect();
         let map_revives = data::get().maps().map(|(id, m)| (id, m.revive)).collect();
+        let epoch_ms = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0;
         let mut world = Self {
             vfs,
             donors: db.donors()?,
             broadcasts: broadcast::Broadcasts::load(db.broadcasts()?),
+            arena: arena::Arena::load(db.arena()?, epoch_ms),
             db,
             kinds,
             spawns,
@@ -897,7 +903,7 @@ impl World {
             pending: Vec::new(),
             fallen: HashMap::new(),
             start: Instant::now(),
-            epoch_ms: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0,
+            epoch_ms,
             data_dir: None,
         };
         for npc in npc::from_data() {
@@ -1242,8 +1248,10 @@ impl World {
             .players
             .iter()
             .find(|(_, p)| p.hero.name == name)
-            .map(|(&id, p)| (id, p.hero.clone()));
-        let mut hero = if let Some((old, hero)) = old {
+            .map(|(&id, _)| id);
+        let mut hero = if let Some(old) = old {
+            self.leave_match(old);
+            let hero = self.players[&old].hero.clone();
             // Told why, and cut off once its writer has sent that.
             self.players[&old].tell(Down::Replaced);
             self.left(old);
@@ -1261,6 +1269,12 @@ impl World {
         if !self.walkable(hero.map, IVec2::from_array(hero.cell)) {
             let start = self.home();
             (hero.map, hero.cell) = (start.map, start.at);
+        }
+        // The server stopped in the middle of its match, which costs it nothing.
+        if Self::left_in_arena(&hero) {
+            let start = self.home();
+            (hero.map, hero.cell) = (start.map, start.at);
+            (hero.hp, hero.died_at) = (0, 0);
         }
         // Not into one who stands where it left off.
         hero.cell = self
@@ -1298,6 +1312,7 @@ impl World {
             booth: None,
             viewing_booth: None,
             asked: None,
+            bout: None,
             team: None,
             team_rules: TeamRules::default(),
             team_request: None,
@@ -1364,6 +1379,8 @@ impl World {
         if !self.players.contains_key(&conn) {
             return;
         }
+        self.arena_withdraw(conn);
+        self.leave_match(conn);
         self.cancel_trade(conn);
         self.close_booth(conn);
         self.clear_marry_requests(conn);
@@ -1436,8 +1453,9 @@ impl World {
             )
             .collect();
         for q in others {
-            let near =
-                self.players[&q].hero.map == map && far(self.players[&q].cell(), cell) <= VIEW;
+            let near = self.players[&q].hero.map == map
+                && self.players[&q].room() == self.players[&id].room()
+                && far(self.players[&q].cell(), cell) <= VIEW;
             let seen = self.players[&id].heroes.contains(&q);
             if near && !seen {
                 self.players.get_mut(&id).unwrap().heroes.insert(q);
@@ -1608,6 +1626,7 @@ impl World {
         self.fight_tick(now);
         self.tick_steeds(now);
         self.tick_broadcasts(now);
+        self.tick_arena(now);
         let expired: Vec<_> = self
             .players
             .iter()
@@ -1875,13 +1894,14 @@ impl World {
         monster: Option<u32>,
     ) -> HashSet<IVec2> {
         let now = self.now();
+        let room = hero.and_then(|id| self.players.get(&id)?.room());
         let near = |c: IVec2| far(c, around) <= reach;
         let heroes = self
             .player_blocks
             .near(map, around, reach)
             .filter(|&id| Some(id) != hero)
             .map(|id| &self.players[&id])
-            .filter(|p| p.hero.map == map && p.body(now))
+            .filter(|p| p.hero.map == map && p.room() == room && p.body(now))
             .map(Player::cell);
         let monsters = self
             .monster_blocks
@@ -1985,7 +2005,7 @@ impl World {
         let Some(&Some(stack)) = p.hero.bag.get(slot) else {
             return;
         };
-        if p.dead() || p.is_offered(slot) {
+        if p.dead() || p.is_offered(slot) || p.bout.is_some() {
             return;
         }
         let map = p.hero.map;
@@ -2247,6 +2267,7 @@ impl World {
             members: Vec::new(),
             rules: TeamRules::default(),
         });
+        self.arena_team_changed(id);
         let members = self.team_members(leader);
         if dismiss {
             for &member in &members {
@@ -2316,6 +2337,12 @@ impl World {
             )
         {
             p.notice(NO_TEAM_IN_JAIL);
+            return;
+        }
+        if self.arena_called(id)
+            && !matches!(action, TeamAction::Decline(_) | TeamAction::Toggle(_))
+        {
+            p.notice("arena_team_stays");
             return;
         }
         match action {
@@ -2391,6 +2418,7 @@ impl World {
                     self.clear_team_request(other);
                     self.clear_team_requests(member);
                     self.players.get_mut(&member).unwrap().team = Some(leader);
+                    self.arena_team_changed(leader);
                     self.send_team(leader);
                 } else {
                     let request = Down::TeamRequest {
@@ -2555,6 +2583,13 @@ impl World {
     /// Takes hero `id` off where it was and shows it the roles around `cell` of `map`, as if
     /// it had just come in.
     fn relocate(&mut self, id: u32, map: MapId, cell: net::Cell) {
+        // Out of its match by a game master's hand.
+        if self.players[&id].room().is_some()
+            && self.players[&id].hero.map != map
+            && map != arena::map()
+        {
+            self.drop_fighter(id);
+        }
         self.cancel_trade(id);
         self.close_booth(id);
         self.close_booth_view(id);
@@ -3569,7 +3604,10 @@ impl World {
             Up::Revive => {
                 let now = self.now();
                 let p = &self.players[&conn];
-                if !p.dead() || now < (p.hero.died_at + u64::from(net::REVIVE_MS)) as f64 {
+                if !p.dead()
+                    || p.bout.is_some()
+                    || now < (p.hero.died_at + u64::from(net::REVIVE_MS)) as f64
+                {
                     return;
                 }
                 if p.shackled(now) {
@@ -3662,7 +3700,7 @@ impl World {
                 let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else {
                     return;
                 };
-                if p.trade.is_some() || p.booth.is_some() {
+                if p.trade.is_some() || p.booth.is_some() || p.bout.is_some() {
                     p.notice(TRADE_BUSY);
                     return;
                 }
@@ -3763,6 +3801,7 @@ impl World {
                 }
             }
             Up::Team(action) => self.team_action(conn, action),
+            Up::Arena(act) => self.arena_act(conn, act),
             Up::TradeAgree(revision) => {
                 let p = &self.players[&conn];
                 let Some(trade) = &p.trade else { return };
@@ -3887,7 +3926,8 @@ impl World {
         if let net::Spot::Bag(slot) = spot
             && let Some(city) = data::get().item(stack.id).and_then(|item| item.teleport)
         {
-            if p.jailed() || p.shackled(now) {
+            if p.jailed() || p.shackled(now) || p.bout.is_some() {
+                p.inventory();
                 return;
             }
             let Some(data::Place { map, at }) = self.map_revives[&city] else {
@@ -3990,7 +4030,12 @@ impl World {
         let Some(p) = self.players.get(&id) else {
             return;
         };
-        if p.dead() || p.booth.is_some() || p.fight.status.held(now) || p.fight.status.flying(now) {
+        if p.dead()
+            || p.booth.is_some()
+            || p.bout.is_some()
+            || p.fight.status.held(now)
+            || p.fight.status.flying(now)
+        {
             return;
         }
         if p.fight.status.mounted {
@@ -9799,5 +9844,197 @@ mod tests {
         assert_eq!(world.broadcasts.page(0, None).1, 0);
         assert_eq!(world.players[&1].hero.silver, 9_999);
         assert!(rx.try_iter().any(|m| matches!(m, Down::Notice(_))));
+    }
+
+    fn qualify(world: &mut World, n: u32) -> Vec<Receiver<Down>> {
+        (1..=n)
+            .map(|id| {
+                let inbox = join(world, id, &format!("Fighter{id}"));
+                world.players.get_mut(&id).unwrap().hero.level = 100;
+                inbox
+            })
+            .collect()
+    }
+
+    fn result(inbox: &Receiver<Down>) -> Option<(bool, u32, i32)> {
+        inbox.try_iter().find_map(|m| match m {
+            Down::ArenaResult {
+                won,
+                points,
+                change,
+            } => Some((won, points, change)),
+            _ => None,
+        })
+    }
+
+    #[test]
+    fn an_arena_match_is_called_fought_scored_and_left() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let solo = net::ArenaMode::Solo;
+        let inboxes = qualify(&mut world, 3);
+        let homes = [1, 2].map(|id| (world.players[&id].hero.map, world.players[&id].hero.cell));
+        world.players.get_mut(&3).unwrap().hero.level = 39;
+        world.handle(3, Up::Arena(net::ArenaAct::SignUp(solo)));
+        assert_eq!(world.arena_state(3), net::ArenaState::Idle);
+
+        world.players.get_mut(&1).unwrap().hero.hp = 7;
+        for id in [1, 2] {
+            world.handle(id, Up::Arena(net::ArenaAct::SignUp(solo)));
+        }
+        let now = world.now();
+        world.tick_arena(now);
+        assert!(matches!(
+            world.arena_state(1),
+            net::ArenaState::Called {
+                accepted: false,
+                ..
+            }
+        ));
+        for id in [1, 2] {
+            world.handle(id, Up::Arena(net::ArenaAct::Accept));
+        }
+        world.tick_arena(now);
+        let ground = arena::map();
+        assert!([1, 2].iter().all(|id| world.players[id].hero.map == ground));
+        assert_eq!(world.players[&1].hero.hp, world.players[&1].stats().max_hp);
+
+        // Another room's hero on the same map is neither seen nor hurt.
+        let cell = world.players[&1].hero.cell;
+        world.relocate(3, ground, cell);
+        assert!(!world.players[&1].heroes.contains(&3));
+        assert!(!world.pk_allows(3, 1, now + rules::arena::READY_MS));
+
+        // Only once they're ready, whatever their mode, and it's no crime.
+        world.handle(1, Up::PkMode(net::PkMode::Peace));
+        assert!(!world.pk_allows(1, 2, now));
+        let fight = now + rules::arena::READY_MS + 1.0;
+        assert!(world.pk_allows(1, 2, fight));
+        world.take_blow(2, net::Target::Hero(1), 1, fight);
+        assert!(!world.players[&1].infamy(fight).crime);
+        world.take_blow(2, net::Target::Hero(1), 1_000_000, fight);
+        assert!(world.players[&2].dead());
+        assert_eq!(world.players[&1].hero.pk_points, 0);
+
+        world.tick_arena(fight);
+        assert_eq!(result(&inboxes[0]), Some((true, 1516, 16)));
+        assert_eq!(result(&inboxes[1]), Some((false, 1484, -16)));
+        world.tick_arena(fight + rules::arena::OVER_MS);
+        for (id, (map, cell)) in [1, 2].into_iter().zip(homes) {
+            let hero = &world.players[&id].hero;
+            assert!(!world.players[&id].dead());
+            assert_eq!(hero.map, map);
+            assert!(far(IVec2::from_array(hero.cell), IVec2::from_array(cell)) <= ARRIVAL);
+            assert_eq!(world.arena_state(id), net::ArenaState::Idle);
+        }
+        assert_eq!(world.players[&1].hero.hp, 7);
+
+        // The day's end ranks them and pays honor, and all of it is kept.
+        world.tick_arena(now + 86_400_000.0);
+        let mut kept = world.db.arena().unwrap();
+        kept.sort_by_key(|(_, _, r)| r.last_rank);
+        assert_eq!(kept.len(), 2);
+        assert_eq!((kept[0].1.as_str(), kept[0].2.points), ("Fighter1", 1516));
+        assert_eq!(kept[0].2.honor, rules::arena::honor(solo, 1));
+        assert_eq!((kept[1].2.last_rank, kept[1].2.today_fights), (2, 0));
+    }
+
+    #[test]
+    fn who_leaves_or_never_answers_an_arena_call_loses() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let inboxes = qualify(&mut world, 2);
+        let call = |world: &mut World| {
+            for id in [1, 2] {
+                world.handle(id, Up::Arena(net::ArenaAct::SignUp(net::ArenaMode::Solo)));
+            }
+            let now = world.now();
+            world.tick_arena(now);
+            world.handle(1, Up::Arena(net::ArenaAct::Accept));
+            now
+        };
+        let now = call(&mut world);
+        world.tick_arena(now + rules::arena::CALL_MS - 1.0);
+        assert_eq!(result(&inboxes[0]), None);
+        world.tick_arena(now + rules::arena::CALL_MS);
+        assert!(result(&inboxes[0]).unwrap().0);
+        assert!(!result(&inboxes[1]).unwrap().0);
+        assert_eq!(world.arena_state(1), net::ArenaState::Idle);
+
+        // Out of the game in the middle of the fight.
+        let now = call(&mut world);
+        world.handle(2, Up::Arena(net::ArenaAct::Accept));
+        world.tick_arena(now);
+        assert!(world.players[&2].bout.is_some());
+        world.left(2);
+        world.tick_arena(now);
+        assert!(result(&inboxes[0]).unwrap().0);
+        world.tick_arena(now + rules::arena::OVER_MS);
+        assert!(world.players[&1].bout.is_none());
+        let _back = join(&mut world, 2, "Fighter2");
+        assert_ne!(world.players[&2].hero.map, arena::map());
+        assert!(!world.players[&2].dead());
+    }
+
+    #[test]
+    fn arena_teams_fight_until_one_has_nobody_standing() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let team = net::ArenaMode::Team;
+        let inboxes = qualify(&mut world, 5);
+        for (leader, member) in [(1, 2), (3, 4)] {
+            for id in [leader, member] {
+                world.players.get_mut(&id).unwrap().team = Some(leader);
+            }
+        }
+        for id in [2, 5] {
+            world.handle(id, Up::Arena(net::ArenaAct::SignUp(team)));
+            assert_eq!(
+                world.arena_state(id),
+                net::ArenaState::Idle,
+                "{id} leads no team"
+            );
+        }
+        // A team that changes is no longer the one that signed up.
+        world.handle(1, Up::Arena(net::ArenaAct::SignUp(team)));
+        assert!(matches!(
+            world.arena_state(2),
+            net::ArenaState::Waiting { .. }
+        ));
+        world.handle(2, Up::Team(net::TeamAction::Leave));
+        assert_eq!(world.arena_state(1), net::ArenaState::Idle);
+        world.players.get_mut(&2).unwrap().team = Some(1);
+
+        for id in [1, 3] {
+            world.handle(id, Up::Arena(net::ArenaAct::SignUp(team)));
+        }
+        let now = world.now();
+        world.tick_arena(now);
+        for id in [1, 3] {
+            world.handle(id, Up::Arena(net::ArenaAct::Accept));
+        }
+        world.tick_arena(now);
+        world.handle(2, Up::Team(net::TeamAction::Leave));
+        assert_eq!(
+            world.players[&2].team,
+            Some(1),
+            "a team stays as it is in a match"
+        );
+        let fight = now + rules::arena::READY_MS + 1.0;
+        assert!(world.pk_allows(1, 4, fight) && !world.pk_allows(1, 2, fight));
+
+        world.take_blow(3, net::Target::Hero(1), 1_000_000, fight);
+        world.tick_arena(fight);
+        assert_eq!(result(&inboxes[0]), None, "one still stands");
+        world.take_blow(4, net::Target::Hero(2), 1_000_000, fight);
+        world.tick_arena(fight);
+        for (inbox, won) in inboxes.iter().zip([true, true, false, false]) {
+            assert_eq!(result(inbox).unwrap().0, won);
+        }
+        world.tick_arena(fight + rules::arena::OVER_MS);
+        assert!((1..=4).all(|id| !world.players[&id].dead() && world.players[&id].bout.is_none()));
     }
 }
