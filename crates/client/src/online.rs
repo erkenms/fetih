@@ -2400,6 +2400,9 @@ mod tests {
         let island = net::MapId::by_key("bird_island").unwrap();
         g.apply(place(island, [717, 577]), 0.);
         assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Feathers);
+        let ape = net::MapId::by_key("ape_city").unwrap();
+        g.apply(place(ape, [566, 565]), 0.);
+        assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Chasm);
         g.apply(place(twin, [310, 277]), 0.);
         assert!(g.front.is_none());
     }

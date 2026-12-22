@@ -9,7 +9,12 @@ use glam::Vec2;
 use tq::Vfs;
 use wgpu::util::DeviceExt;
 
+use crate::air::Gust;
+use crate::chasm::{Corner, Slabs};
+
 const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
+/// Light past white, for what shines.
+const LIGHT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const SAMPLES: u32 = 4;
 /// Draws of a soft shadow, one per stencil bit.
@@ -821,6 +826,14 @@ pub struct Gfx {
     targets: Option<Targets>,
     finish: wgpu::RenderPipeline,
     finish_1x: wgpu::RenderPipeline,
+    slab: wgpu::RenderPipeline,
+    void: wgpu::RenderPipeline,
+    fill: wgpu::RenderPipeline,
+    show: wgpu::RenderPipeline,
+    /// What shines in a stage, its shafts, and those with its glow.
+    light: [wgpu::RenderPipeline; 3],
+    stage: Option<Stage>,
+    slab_corners: wgpu::Buffer,
     cloud_shade: wgpu::TextureView,
     cloud_shade_pipeline: wgpu::RenderPipeline,
     water_sky: wgpu::TextureView,
@@ -850,7 +863,9 @@ pub struct Gfx {
     pub blur: f32,
     /// The gust a hero arrives in: how far it has come over the view left behind, and how far
     /// it has passed on over the new one.
-    pub front: Option<(crate::air::Gust, [f32; 2])>,
+    pub front: Option<(Gust, [f32; 2])>,
+    /// The ground in slabs, in an arrival over a chasm.
+    pub slabs: Option<Slabs>,
     /// Whether the last frame's world is still in its target, rather than drawn straight out.
     finished: bool,
     /// Role cut-outs without alpha to coverage.
@@ -960,6 +975,22 @@ struct Targets {
     reflection: wgpu::TextureView,
     prepared: Option<(wgpu::TextureView, wgpu::BindGroup)>,
     ground_group: wgpu::BindGroup,
+}
+
+/// Where an arrival over a chasm is drawn, before its light is put on it.
+struct Stage {
+    size: (u32, u32),
+    color: wgpu::TextureView,
+    scene: wgpu::TextureView,
+    /// The void, half as large: its cliffs cost the most and are soft.
+    void: wgpu::TextureView,
+    void_group: wgpu::BindGroup,
+    /// The views left and reached, finished once, as slabs overlap.
+    shown: [(wgpu::TextureView, wgpu::BindGroup); 2],
+    /// A quarter as large.
+    light: [wgpu::TextureView; 3],
+    /// What each of `Gfx::light` reads, then the finish.
+    groups: [wgpu::BindGroup; 4],
 }
 
 /// A texture's levels, full size first, back to back, in its GPU format.
@@ -1575,6 +1606,73 @@ impl Gfx {
             COLOR,
         );
         let finish_1x = screen_pass(&finish_src, &finish_layouts, 1, false, false, "fs", COLOR);
+        let slab = {
+            let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("Slabs"),
+                source: wgpu::ShaderSource::Wgsl(finish_src.as_str().into()),
+            });
+            let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: None,
+                bind_group_layouts: &finish_layouts,
+                push_constant_ranges: &[],
+            });
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("Slabs"),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &shader,
+                    entry_point: Some("vs_slab"),
+                    compilation_options: Default::default(),
+                    buffers: &[wgpu::VertexBufferLayout {
+                        array_stride: size_of::<Corner>() as u64,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![
+                            0 => Float32x3, 1 => Float32x2, 2 => Float32x4, 3 => Float32,
+                            4 => Float32x3
+                        ],
+                    }],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &shader,
+                    entry_point: Some("fs_slab"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: LIGHT,
+                        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
+                primitive: Default::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState {
+                    count: SAMPLES,
+                    ..Default::default()
+                },
+                multiview: None,
+                cache: None,
+            })
+        };
+        let light_pass = |entry, samples| {
+            screen_pass(
+                &finish_src,
+                &finish_layouts,
+                samples,
+                false,
+                false,
+                entry,
+                LIGHT,
+            )
+        };
+        let void = light_pass("fs_void", 1);
+        let fill = light_pass("fs_fill", SAMPLES);
+        let show = light_pass("fs_show", 1);
+        let light = ["fs_bright", "fs_rays", "fs_glow"].map(|entry| light_pass(entry, 1));
+        let slab_corners = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("Slabs"),
+            size: 16,
+            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let cached_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: None,
             entries: &[
@@ -1706,6 +1804,13 @@ impl Gfx {
             targets: None,
             finish,
             finish_1x,
+            slab,
+            void,
+            fill,
+            show,
+            light,
+            stage: None,
+            slab_corners,
             cloud_shade,
             cloud_shade_pipeline,
             water_sky,
@@ -1727,6 +1832,7 @@ impl Gfx {
             now: 0.0,
             blur: 0.0,
             front: None,
+            slabs: None,
             finished: false,
             opaque_cut: opaque_cut.unwrap(),
             look: Graphics::default(),
@@ -2096,6 +2202,155 @@ impl Gfx {
         targets.left = self.finished.then_some(left);
     }
 
+    /// Whether the view left behind is still to be seen.
+    pub fn keeps_view(&self) -> bool {
+        self.targets.as_ref().is_some_and(|t| t.left.is_some())
+    }
+
+    /// The world's last touch, over the whole of `pass`.
+    fn draw_finish(&self, pass: &mut wgpu::RenderPass, targets: &Targets, one: bool) {
+        pass.set_pipeline(if one { &self.finish_1x } else { &self.finish });
+        let world = targets.left.as_ref().unwrap_or(&targets.world_group);
+        let stage = self.stage.as_ref().filter(|_| self.slabs.is_some());
+        self.bind_finish(pass, stage.map_or(world, |s| &s.groups[3]));
+        pass.draw(0..3, 0..1);
+    }
+
+    fn bind_finish(&self, pass: &mut wgpu::RenderPass, input: &wgpu::BindGroup) {
+        pass.set_bind_group(0, input, &[]);
+        pass.set_bind_group(1, &self.scene_group, &[]);
+        pass.set_bind_group(
+            2,
+            self.water_mask
+                .as_ref()
+                .map_or(&self.mask_fallback, |w| &w.group),
+            &[],
+        );
+        pass.set_bind_group(3, &self.repeat, &[]);
+    }
+
+    fn new_stage(&self, size: (u32, u32)) -> Stage {
+        let make = |(width, height): (u32, u32), sample_count| {
+            self.device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some("Stage"),
+                    size: wgpu::Extent3d {
+                        width,
+                        height,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: LIGHT,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                        | wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
+                })
+                .create_view(&Default::default())
+        };
+        let scene = make(size, 1);
+        let light = [(); 3].map(|()| make((size.0.div_ceil(4), size.1.div_ceil(4)), 1));
+        let void = make((size.0.div_ceil(2), size.1.div_ceil(2)), 1);
+        let [left, reached] = [(); 2].map(|()| make(size, 1));
+        let reads = [
+            [&left, &left],
+            [&reached, &reached],
+            [&void, &void],
+            [&scene, &scene],
+            [&light[0], &light[0]],
+            [&light[1], &light[0]],
+            [&scene, &light[2]],
+        ];
+        let [left_group, reached_group, void_group, groups @ ..] = reads.map(|views| {
+            self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: None,
+                layout: &self.water_layout,
+                entries: &[0, 1].map(|i| wgpu::BindGroupEntry {
+                    binding: i as u32,
+                    resource: wgpu::BindingResource::TextureView(views[i]),
+                }),
+            })
+        });
+        Stage {
+            size,
+            color: make(size, SAMPLES),
+            scene,
+            void,
+            void_group,
+            shown: [(left, left_group), (reached, reached_group)],
+            light,
+            groups,
+        }
+    }
+
+    /// The slabs over the void, and the light that comes up between them.
+    fn draw_stage(&self, encoder: &mut wgpu::CommandEncoder) {
+        let (Some(slabs), Some(stage), Some(targets)) = (&self.slabs, &self.stage, &self.targets)
+        else {
+            return;
+        };
+        let begin = |encoder: &mut wgpu::CommandEncoder, view, resolve_target| {
+            encoder
+                .begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("Stage"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view,
+                        resolve_target,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: match resolve_target {
+                                Some(_) => wgpu::StoreOp::Discard,
+                                None => wgpu::StoreOp::Store,
+                            },
+                        },
+                    })],
+                    ..Default::default()
+                })
+                .forget_lifetime()
+        };
+        for ((view, _), group) in stage
+            .shown
+            .iter()
+            .zip([targets.left.as_ref(), Some(&targets.world_group)])
+        {
+            let Some(group) = group else { continue };
+            let mut pass = begin(encoder, view, None);
+            pass.set_pipeline(&self.show);
+            self.bind_finish(&mut pass, group);
+            pass.draw(0..3, 0..1);
+        }
+        let mut pass = begin(encoder, &stage.void, None);
+        pass.set_pipeline(&self.void);
+        self.bind_finish(&mut pass, &targets.world_group);
+        pass.draw(0..3, 0..1);
+        drop(pass);
+        let mut pass = begin(encoder, &stage.color, Some(&stage.scene));
+        pass.set_pipeline(&self.fill);
+        self.bind_finish(&mut pass, &stage.void_group);
+        pass.draw(0..3, 0..1);
+        let [(_, left), (_, reached)] = &stage.shown;
+        pass.set_bind_group(0, reached, &[]);
+        pass.set_pipeline(&self.slab);
+        pass.set_vertex_buffer(0, self.slab_corners.slice(..));
+        let [old, new, near] = slabs.starts;
+        pass.draw(0..old, 0..1);
+        if targets.left.is_some() {
+            pass.set_bind_group(0, left, &[]);
+            pass.draw(old..new, 0..1);
+            pass.set_bind_group(0, reached, &[]);
+        }
+        pass.draw(new..near, 0..1);
+        pass.draw(near..slabs.corners.len() as u32, 0..1);
+        drop(pass);
+        for (i, pipeline) in self.light.iter().enumerate() {
+            let mut pass = begin(encoder, &stage.light[i], None);
+            pass.set_pipeline(pipeline);
+            self.bind_finish(&mut pass, &stage.groups[i]);
+            pass.draw(0..3, 0..1);
+        }
+    }
+
     pub fn render(
         &mut self,
         target: &wgpu::TextureView,
@@ -2201,7 +2456,11 @@ impl Gfx {
         }
         let mut front = self.front;
         let left = self.targets.as_mut().unwrap();
-        if front.is_none_or(|(_, [gathered, _])| gathered >= 1.0) {
+        if front.is_none_or(|(gust, [gathered, passed])| match gust {
+            // The new ground starts under the old.
+            Gust::Chasm => passed > 0.2,
+            _ => gathered >= 1.0,
+        }) {
             left.left = None;
         } else if left.left.is_none() {
             // Nothing to sweep over: it has come already.
@@ -2213,10 +2472,28 @@ impl Gfx {
                 .is_some_and(|(camera, _)| self.finish_on(camera));
         let [gathered, passed] = front.map_or([0.0; 2], |(_, sweep)| sweep);
         let arrival = front.map_or(0.0, |(gust, _)| match gust {
-            crate::air::Gust::Sand => 0.0,
-            crate::air::Gust::Leaves => 1.0,
-            crate::air::Gust::Feathers => 2.0,
+            Gust::Sand => 0.0,
+            Gust::Leaves => 1.0,
+            Gust::Feathers => 2.0,
+            Gust::Chasm => 3.0,
         });
+        if self.slabs.is_none() {
+            self.stage = None;
+        } else if self.stage.as_ref().is_none_or(|s| s.size != size) {
+            self.stage = Some(self.new_stage(size));
+        }
+        if let Some(slabs) = &self.slabs {
+            let bytes: &[u8] = bytemuck::cast_slice(&slabs.corners);
+            if bytes.len() as u64 > self.slab_corners.size() {
+                self.slab_corners = self.device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("Slabs"),
+                    size: bytes.len().next_power_of_two() as u64,
+                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                });
+            }
+            self.queue.write_buffer(&self.slab_corners, 0, bytes);
+        }
         if let Some((camera, frame)) = layers.first() {
             let mask = self.water_mask.as_ref().map_or((1, 1), |w| w.size);
             let g = &self.look;
@@ -2693,36 +2970,25 @@ impl Gfx {
                     }
                 }
                 drop(pass);
-                if i == last_part && finish && !overlay_1x {
-                    let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                        label: None,
-                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                            view: &targets.color,
-                            resolve_target: None,
-                            ops: wgpu::Operations {
-                                load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                                store: wgpu::StoreOp::Store,
-                            },
-                        })],
-                        ..Default::default()
-                    });
-                    pass.set_pipeline(&self.finish);
-                    pass.set_bind_group(
-                        0,
-                        targets.left.as_ref().unwrap_or(&targets.world_group),
-                        &[],
-                    );
-                    pass.set_bind_group(1, &self.scene_group, &[]);
-                    pass.set_bind_group(
-                        2,
-                        self.water_mask
-                            .as_ref()
-                            .map_or(&self.mask_fallback, |w| &w.group),
-                        &[],
-                    );
-                    pass.set_bind_group(3, &self.repeat, &[]);
-                    pass.draw(0..3, 0..1);
-                }
+            }
+            if finish {
+                self.draw_stage(&mut encoder);
+            }
+            if finish && !overlay_1x {
+                let targets = self.targets.as_ref().unwrap();
+                let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: None,
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &targets.color,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                });
+                self.draw_finish(&mut pass, targets, false);
             }
         }
         if overlay_1x {
@@ -2745,22 +3011,7 @@ impl Gfx {
                 ..Default::default()
             });
             if finish {
-                pass.set_pipeline(&self.finish_1x);
-                pass.set_bind_group(
-                    0,
-                    targets.left.as_ref().unwrap_or(&targets.world_group),
-                    &[],
-                );
-                pass.set_bind_group(1, &self.scene_group, &[]);
-                pass.set_bind_group(
-                    2,
-                    self.water_mask
-                        .as_ref()
-                        .map_or(&self.mask_fallback, |w| &w.group),
-                    &[],
-                );
-                pass.set_bind_group(3, &self.repeat, &[]);
-                pass.draw(0..3, 0..1);
+                self.draw_finish(&mut pass, targets, true);
             }
             for (n, (_, frame)) in layers.iter().enumerate().skip(1) {
                 if frame.draws.is_empty() {
@@ -3239,7 +3490,7 @@ struct Scene {
     motion: vec4<f32>,
     /// Sky reflection LUT bounds: origin (ground px), inverse span (1 / ground px).
     sky: vec4<f32>,
-    /// What the arrival is in: 0 dust, 1 leaves, 2 feathers.
+    /// What the arrival is in: 0 dust, 1 leaves, 2 feathers, 3 a chasm.
     arrival: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> scene: Scene;
@@ -3568,11 +3819,103 @@ fn heights(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone
     return col + vec3<f32>(1.0, 0.86, 0.62) * shine * (1.0 - 0.6 * clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
 }
 
-@fragment
-fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    let p = vec2<i32>(pos.xy);
+/// Where the void's light is: a little under the hero, who is mid-view.
+const BOTTOM = vec2<f32>(0.5, 0.57);
+
+/// How much of a chasm's own light is on the view: none as it starts and once the ground is whole.
+fn unearthly() -> f32 {
+    return smoothstep(0.03, 0.55, scene.motion.y) * (1.0 - smoothstep(0.45, 0.93, scene.motion.z));
+}
+
+/// The haze down a chasm: dawn at the bottom, violet around it, then night.
+fn mist(px: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
+    let p = (px - size * BOTTOM) / size.y;
+    let r = length(p * vec2<f32>(0.80, 1.10));
+    return vec3<f32>(0.003, 0.003, 0.010) + vec3<f32>(0.105, 0.050, 0.190) * exp(-r * r * 6.0)
+        + vec3<f32>(0.42, 0.17, 0.20) * exp(-r * r * 22.0) + vec3<f32>(0.75, 0.46, 0.20) * exp(-r * r * 70.0);
+}
+
+/// Broken rock, 0 to 1: beds lying across it, a few deep clefts down it, then ever finer grain.
+fn crag(q: vec2<f32>) -> f32 {
+    let bend = layer(q * 0.045) - 0.5;
+    let turned = vec2<f32>(q.x * 0.8 - q.y * 0.6, q.x * 0.6 + q.y * 0.8);
+    let beds = layer(vec2<f32>(q.x * 0.03 + 0.3, q.y * 0.16 + bend * 0.5));
+    let cleft = smoothstep(0.0, 0.13, abs(layer(q * vec2<f32>(0.13, 0.035) + bend * 0.3) - 0.5));
+    let lumps = layer(turned * 0.19 + 0.2) * 0.5 + layer(turned.yx * 0.43) * 0.3 + layer(turned * 1.07 + 0.4) * 0.2;
+    return clamp(0.5 + (beds - 0.5) * 0.9 + (lumps - 0.5) * 1.5, 0.0, 1.0) * (0.45 + 0.55 * cleft);
+}
+
+/// The void Ape City's canyons stand over, as one falls down it towards dawn: ledge under ledge
+/// of cliff going by, each a ragged ring that widens as it comes up past, sunk in ever more
+/// mist. From the nearest in, until something hides the rest.
+fn chasm(px: vec2<f32>, size: vec2<f32>, t: f32) -> vec3<f32> {
+    let p = (px - size * BOTTOM) / size.y;
+    let a = atan2(p.y, p.x) / 6.2831853;
+    let flat = length(p * vec2<f32>(0.80, 1.10));
+    let inward = -p / (length(p) + 1e-4);
+    let glow = mist(px, size);
+    // The dawn itself, past white, so it throws shafts.
+    let dawn = vec3<f32>(3.4, 2.0, 0.95) * exp(-flat * flat * 60.0);
+    var c = vec3<f32>(0.0);
+    var clear = 1.0;
+    let dive = t * 1.5;
+    let whole = floor(dive);
+    for (var i = 6; i >= 0; i--) {
+        let id = whole - f32(i);
+        let k = (f32(i) + fract(dive)) / 7.0;
+        let wide = 0.13 * exp2(k * 3.9);
+        let h = scatter(vec2<f32>(id, id * 0.37 + 3.0));
+        let ragged = (layer(vec2<f32>(a + h.x, h.y)) - 0.5) * 1.5
+            + (abs(layer(vec2<f32>(a * 2.0 + h.z, h.w)) - 0.5) - 0.1) * 1.1
+            + (layer(vec2<f32>(a * 7.0 + h.y, h.x)) - 0.5) * 0.26
+            + (layer(vec2<f32>(a * 23.0 + h.w, h.z)) - 0.5) * 0.09;
+        let up = (flat / wide - 1.0 - ragged) * wide;
+        if up <= 0.0 {
+            continue;
+        }
+        // The same rock all the way up, larger as it nears: none of it smears.
+        let q = p / wide * 6.0 + h.xy * 40.0;
+        let here = crag(q);
+        let slope = here - crag(q + inward * 0.35);
+        let lit = clamp(0.40 + slope * 3.0, 0.04, 1.5);
+        let low = exp(-up / wide * 2.2);
+        let far = pow(1.0 - k, 1.35);
+        let stone = mix(vec3<f32>(0.030, 0.017, 0.014), vec3<f32>(0.27, 0.165, 0.115), here * here);
+        var rock = stone * lit * (vec3<f32>(0.95, 0.50, 0.42) * low * 1.7 + vec3<f32>(0.17, 0.125, 0.27));
+        // The lip each ledge catches the dawn on.
+        rock += vec3<f32>(1.0, 0.52, 0.26) * exp(-up / wide * 13.0) * here * here * (0.62 - 0.42 * k);
+        rock *= 1.0 - 0.55 * smoothstep(0.35, 1.5, up / wide);
+        let there = smoothstep(0.0, 0.004, up) * smoothstep(1.0, 0.93, k);
+        c += clear * there * mix(rock, glow + dawn * far * far, clamp(far * 1.02, 0.0, 1.0));
+        clear *= 1.0 - there;
+        if clear < 0.02 {
+            break;
+        }
+    }
+    c += clear * (glow + dawn);
+
+    // Mist curling up past the lens, lit by the bottom.
+    for (var i = 0; i < 3; i++) {
+        let k = fract(f32(i) / 3.0 + t * 0.32);
+        let near = exp2(k * 2.6);
+        let spin = 1.9 * f32(i) + 0.30 * k + 0.05 * t;
+        let turn = mat2x2<f32>(cos(spin), sin(spin), -sin(spin), cos(spin));
+        var q = turn * p / near * 0.62 + vec2<f32>(0.37, 0.19) * f32(i);
+        q += vec2<f32>(layer(q * 1.1 + t * 0.02), layer(q * 1.1 + 0.4 - t * 0.017)) * 0.09;
+        let n = billows(q);
+        let puffs = smoothstep(-0.01, 0.22, n) * smoothstep(0.0, 0.3, k) * smoothstep(1.0, 0.6, k);
+        let lit = clamp(0.5 + (billows_lit(q) - billows_lit(q + turn * inward * 0.03)) * 5.0, 0.0, 1.0);
+        let cloud = mix(vec3<f32>(0.045, 0.030, 0.105), vec3<f32>(0.62, 0.32, 0.27), lit * exp(-flat * 2.3));
+        c = mix(c, cloud, puffs * (0.34 + 0.3 * exp(-flat * 3.0)));
+    }
+    return c * (1.0 - 0.55 * smoothstep(0.45, 1.05, flat));
+}
+
+/// The finished world at a pixel, which needn't be whole.
+fn picture(at: vec2<f32>) -> vec4<f32> {
+    let p = vec2<i32>(at);
     let hi = vec2<i32>(textureDimensions(world)) - 1;
-    let e = textureLoad(world, p, 0).rgb;
+    let e = textureSampleLevel(world, smp, at / vec2<f32>(textureDimensions(world)), 0.0).rgb;
     var c = e;
     if scene.look.w > 0.0 {
         let b = textureLoad(world, clamp(p + vec2(0, -1), vec2(0), hi), 0).rgb;
@@ -3589,9 +3932,10 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     }
 
     // The view left behind goes out of focus in an arrival's gust, the new one comes into it.
-    let soft = smoothstep(0.0, 1.0, scene.motion.y) * pow(1.0 - scene.motion.z, 2.0);
+    let chasm_opens = scene.arrival.x > 2.5;
+    let soft = select(1.0, 0.0, chasm_opens) * smoothstep(0.0, 1.0, scene.motion.y) * pow(1.0 - scene.motion.z, 2.0);
     if soft > 0.01 {
-        c = focusing(pos.xy, vec2<f32>(textureDimensions(world)), soft);
+        c = focusing(at, vec2<f32>(textureDimensions(world)), soft);
     }
 
     // A shaken view smears along its travel.
@@ -3607,14 +3951,14 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     }
 
     let size = vec2<f32>(textureDimensions(world));
-    let w = world_at(pos.xy);
+    let w = world_at(at);
     let t = scene.view.w;
     // Cloud shadows are pre-evaluated once per frame into a 512x512 LUT.
     if scene.look.y > 0.0 {
         let shade = textureSampleLevel(
             cloud_shade,
             smp,
-            clamp(pos.xy / size, vec2<f32>(0.5 / 512.0), vec2<f32>(511.5 / 512.0)),
+            clamp(at / size, vec2<f32>(0.5 / 512.0), vec2<f32>(511.5 / 512.0)),
             0.0,
         ).r;
         let k = shade * scene.look.y;
@@ -3623,20 +3967,20 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         let lit = mix(c * mix(vec3<f32>(1.0), sky, k), sky * luma, 0.2 * k);
         c = lit * (1.0 + 0.06 * scene.look.y * (1.0 - shade));
     }
-    let uv = pos.xy / size * 2.0 - 1.0;
+    let uv = at / size * 2.0 - 1.0;
     let sand = scene.map.x;
     let come = scene.motion.y;
     let gone = scene.motion.z;
     if sand > 0.0 {
-        c = sandstorm(c, pos.xy / scene.view.z, t, sand * carried(w), smoothstep(0.35, 1.15, length(uv)));
+        c = sandstorm(c, at / scene.view.z, t, sand * carried(w), smoothstep(0.35, 1.15, length(uv)));
     }
-    if come > 0.0 {
+    if come > 0.0 && !chasm_opens {
         if scene.arrival.x > 1.5 {
-            c = heights(c, pos.xy, size, t, come, gone);
+            c = heights(c, at, size, t, come, gone);
         } else if scene.arrival.x > 0.5 {
-            c = canopy(c, pos.xy, size, t, come, gone);
+            c = canopy(c, at, size, t, come, gone);
         } else {
-            c = gust(c, pos.xy, size, t, come, gone);
+            c = gust(c, at, size, t, come, gone);
         }
     }
 
@@ -3651,10 +3995,210 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     g *= 1.0 - k * 0.3 * smoothstep(0.55, 1.45, length(uv));
     if sand > 0.0 || come > 0.0 {
         // Smooth dust would band without a dither.
-        g += (fract(52.9829189 * fract(dot(pos.xy, vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+        g += (fract(52.9829189 * fract(dot(at, vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;
     }
     g = clamp(g, vec3<f32>(0.0), vec3<f32>(1.0));
     return vec4<f32>(g * g, 1.0);
+}
+
+@fragment
+fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    if scene.motion.y > 0.0 && scene.arrival.x > 2.5 {
+        return unveiled(pos.xy);
+    }
+    return picture(pos.xy);
+}
+
+/// A chasm's stage (`Gfx::draw_stage`) with its light on it, smeared a little along the fall.
+fn unveiled(px: vec2<f32>) -> vec4<f32> {
+    let size = vec2<f32>(textureDimensions(world));
+    let uv = px / size;
+    var c = textureSampleLevel(world, smp, uv, 0.0).rgb;
+    let k = unearthly();
+    if k <= 0.0 {
+        return vec4<f32>(c, 1.0);
+    }
+    let away = uv - BOTTOM;
+    let rush = away * smoothstep(0.16, 0.75, length(away)) * k * 0.014;
+    for (var i = 1; i < 6; i++) {
+        c += textureSampleLevel(world, smp, uv - rush * f32(i) / 5.0, 0.0).rgb;
+    }
+    c = c / 6.0 + textureSampleLevel(cloud_shade, smp, clamp(uv, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb * k;
+    // Past what a screen can show, light rolls off to white and leaves the rest alone.
+    let top = max(c.r, max(c.g, c.b));
+    let over = max(top - 0.7, 0.0);
+    let held = select(top, 0.7 + 0.3 * over / (over + 0.3), top > 0.7);
+    let rolled = mix(c * held / max(top, 1e-4), vec3<f32>(held), 0.35 * smoothstep(0.9, 3.0, top));
+    c = mix(c, rolled, smoothstep(0.0, 0.2, k));
+    let g = sqrt(max(c, vec3<f32>(0.0))) + (fract(52.9829189 * fract(dot(px, vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;
+    return vec4<f32>(g * g, 1.0);
+}
+
+@fragment
+fn fs_show(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    return picture(pos.xy);
+}
+
+@fragment
+fn fs_void(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    return vec4<f32>(chasm(pos.xy * 2.0, vec2<f32>(textureDimensions(world)), scene.view.w), 1.0);
+}
+
+@fragment
+fn fs_fill(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    return textureSampleLevel(world, smp, pos.xy * 0.5 / vec2<f32>(textureDimensions(world)), 0.0);
+}
+
+/// What shines, at a quarter of the size.
+@fragment
+fn fs_bright(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let at = pos.xy * 4.0 / vec2<f32>(textureDimensions(world));
+    let texel = 1.0 / vec2<f32>(textureDimensions(world));
+    var sum = vec3<f32>(0.0);
+    for (var i = 0; i < 4; i++) {
+        let o = vec2<f32>(f32(i % 2), f32(i / 2)) * 2.0 - 1.0;
+        let c = textureSampleLevel(world, smp, clamp(at + o * texel, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
+        let top = max(c.r, max(c.g, c.b));
+        sum += min(c * smoothstep(0.95, 1.7, top), vec3<f32>(3.0));
+    }
+    return vec4<f32>(sum / 4.0, 1.0);
+}
+
+const REACH: f32 = 0.62;
+const STEPS: i32 = 14;
+
+/// Shafts: each point gets what shines between it and the bottom.
+@fragment
+fn fs_rays(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let uv = pos.xy / vec2<f32>(textureDimensions(world));
+    var sum = vec3<f32>(0.0);
+    var weight = 1.0;
+    for (var i = 0; i < STEPS; i++) {
+        sum += textureSampleLevel(world, smp, mix(uv, BOTTOM, REACH * f32(i) / f32(STEPS)), 0.0).rgb * weight;
+        weight *= 0.90;
+    }
+    return vec4<f32>(sum / f32(STEPS), 1.0);
+}
+
+/// The steps between those of `fs_rays`, and a glow round what shines.
+@fragment
+fn fs_glow(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let size = vec2<f32>(textureDimensions(world));
+    let uv = pos.xy / size;
+    var sum = vec3<f32>(0.0);
+    for (var i = 0; i < STEPS; i++) {
+        sum += textureSampleLevel(world, smp, mix(uv, BOTTOM, REACH * f32(i) / f32(STEPS * STEPS)), 0.0).rgb;
+    }
+    var near = vec3<f32>(0.0);
+    for (var i = 0; i < 24; i++) {
+        let turn = f32(i) * 2.39996;
+        let r = 0.034 * sqrt((f32(i) + 0.5) / 24.0);
+        let at = uv + vec2<f32>(cos(turn), sin(turn)) * r * size.y / size;
+        near += textureSampleLevel(cloud_shade, smp, clamp(at, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb * (1.0 - 24.0 * r);
+    }
+    return vec4<f32>(sum / f32(STEPS) * 1.15 + near / 24.0 * 0.9, 1.0);
+}
+
+struct Slab {
+    @builtin(position) pos: vec4<f32>,
+    @location(0) painted: vec2<f32>,
+    @location(1) lit: vec4<f32>,
+    @location(2) loose: f32,
+    @location(3) normal: vec3<f32>,
+};
+
+@vertex
+fn vs_slab(@location(0) at: vec3<f32>, @location(1) painted: vec2<f32>, @location(2) lit: vec4<f32>, @location(3) loose: f32, @location(4) normal: vec3<f32>) -> Slab {
+    return Slab(vec4<f32>(at.xy * at.z, 0.0, at.z), painted, lit, loose, normal);
+}
+
+const GOLD = vec3<f32>(1.0, 0.56, 0.20);
+
+/// A slab of ground over the void (`chasm.rs`): the world as painted on top, cliff below; or a
+/// spark or a puff of dust. Colour comes out times its alpha, so sparks add.
+@fragment
+fn fs_slab(in: Slab) -> @location(0) vec4<f32> {
+    let size = vec2<f32>(textureDimensions(world));
+    let unit = size.y * 0.2;
+    let rim = in.lit.x;
+    let slope = vec2<f32>(dpdx(rim), dpdy(rim));
+    let haze = in.lit.z;
+    let deep = min(mist(in.pos.xy, size), vec3<f32>(0.55, 0.36, 0.34));
+    let from_light = (in.pos.xy - size * BOTTOM) / size.y;
+    let strange = unearthly();
+    if rim < -2.5 {
+        let d = length(in.painted);
+        let n = billows(in.painted * 0.11 + in.lit.y * vec2<f32>(7.0, 3.0) + scene.view.w * 0.02);
+        let thick = smoothstep(1.0, 0.25, d - n * 1.6) * in.lit.w;
+        let dusty = mix(vec3<f32>(0.20, 0.125, 0.075), vec3<f32>(0.66, 0.47, 0.30), clamp(0.55 - in.painted.y * 0.35 + n * 2.0, 0.0, 1.0));
+        return vec4<f32>(dusty, 1.0) * thick;
+    }
+    if rim < -1.5 {
+        let d = length(in.painted);
+        let hot = smoothstep(0.24, 0.06, d) * 7.0 + pow(max(1.0 - d, 0.0), 3.0) * 0.45;
+        let hue = mix(vec3<f32>(1.0, 0.36, 0.10), vec3<f32>(1.0, 0.72, 0.34), in.lit.y);
+        return vec4<f32>(hue * hot * in.lit.w, 0.0);
+    }
+    if rim < -0.5 {
+        let q = in.painted / unit * 3.0;
+        let here = crag(q);
+        let e = 0.22;
+        let bump = vec2<f32>(crag(q + vec2<f32>(e, 0.0)) - here, crag(q + vec2<f32>(0.0, e)) - here) / e;
+        let n0 = normalize(in.normal);
+        let along = normalize(cross(vec3<f32>(0.0, 0.85, 0.53), n0) + vec3<f32>(1e-4, 0.0, 0.0));
+        let n = normalize(n0 - (along * bump.x + cross(n0, along) * bump.y) * 1.1);
+        let stone = mix(vec3<f32>(0.060, 0.034, 0.024), vec3<f32>(0.52, 0.335, 0.190), smoothstep(0.10, 0.80, here));
+        let hollow = 0.35 + 0.65 * smoothstep(0.08, 0.40, here);
+        let sun = max(dot(n, normalize(vec3<f32>(-0.52, -0.55, -0.65))), 0.0);
+        let below = max(dot(n, normalize(vec3<f32>(-from_light * 1.6, 0.35))), 0.0) * exp(-dot(from_light, from_light) * 2.2);
+        let depth = in.painted.y / unit;
+        let under_lip = smoothstep(0.0, 0.10, depth) * 0.5 + 0.5;
+        var rock = stone * hollow * under_lip * (vec3<f32>(1.25, 1.05, 0.86) * sun * 1.35 + vec3<f32>(0.13, 0.11, 0.21));
+        rock += stone * (0.35 + 0.65 * hollow) * vec3<f32>(1.0, 0.50, 0.32) * below * 1.9 * strange;
+        // Edges the dawn is behind burn at the rim.
+        let grazing = pow(1.0 - abs(n0.z), 3.0);
+        rock += vec3<f32>(1.0, 0.45, 0.30) * grazing * exp(-dot(from_light, from_light) * 9.0) * 0.35 * strange;
+        return vec4<f32>(mix(rock, deep, haze * 0.94) * in.lit.w, in.lit.w);
+    }
+    // Past the screen's edge the ground goes on as its mirror image.
+    let turned = size - abs(size - abs(in.painted));
+    var c = textureSampleLevel(world, smp, clamp(turned, vec2<f32>(0.5), size - 0.5) / size, 0.0).rgb;
+    if in.loose <= 0.0 && haze <= 0.0 {
+        return vec4<f32>(c * in.lit.w, in.lit.w);
+    }
+    let loose = min(in.loose, 1.0);
+    let come = scene.motion.y;
+    let settling = scene.motion.z > 0.0;
+    // The sky it was painted under goes, and comes back.
+    c *= in.lit.y * mix(vec3<f32>(1.0), vec3<f32>(0.70, 0.66, 0.84), loose * strange);
+
+    // The broken edge, chamfered: its side to the sun bright, the other dark.
+    let ragged = rim + (layer(in.painted / unit * 2.1) - 0.5) * unit * 0.022;
+    let wide = unit * 0.020 * loose;
+    let out = -slope / (length(slope) + 1e-5);
+    let chamfer = smoothstep(wide * 3.4, wide * 1.2, ragged) * loose;
+    c *= 1.0 + chamfer * clamp(dot(out, vec2<f32>(-0.62, -0.78)) * 0.9 - 0.12, -0.6, 0.8);
+
+    // Light through the cracks: as they run, and again as each slab locks, then it cools.
+    let running = smoothstep(0.0, 0.16, come) * (1.0 - smoothstep(0.34, 0.66, come));
+    let heat = select(running, select(0.0, loose * loose, in.loose < 1.0), settling) * loose;
+    // It wells up more in some places than others.
+    let welling = smoothstep(0.34, 0.66, layer(in.painted / unit * 0.13 + scene.view.w * vec2<f32>(0.05, 0.09)));
+    let crack = smoothstep(wide * 1.3, wide * 0.4, ragged) * loose;
+    c = mix(c, vec3<f32>(0.030, 0.014, 0.014), crack * 0.92);
+    c += GOLD * crack * heat * (0.05 + 3.2 * welling);
+    c += GOLD * exp(-max(ragged, 0.0) / (unit * 0.075)) * heat * welling * 0.30;
+
+    // Where the hero stands, the old ground burns away to the new from under them.
+    var there = in.lit.w;
+    if in.loose > 1.5 {
+        let grain = layer(in.painted / unit * 0.55) * 0.7 + layer(in.painted / unit * 1.9) * 0.3;
+        let when = clamp(1.0 - rim / (unit * 0.62), 0.0, 1.0) * 0.62 + (grain - 0.5) * 0.7 + 0.14;
+        let past = in.lit.w * 1.25 - when;
+        there = smoothstep(0.0, 0.02, past);
+        c += vec3<f32>(1.0, 0.60, 0.26) * exp(-max(past, 0.0) * 26.0) * 3.4;
+    }
+    return vec4<f32>(mix(c, deep, haze * 0.94) * there, there);
 }
 "#;
 

@@ -1,5 +1,6 @@
 mod air;
 mod banners;
+mod chasm;
 mod create;
 mod editor;
 mod effect;
@@ -4085,6 +4086,7 @@ impl Game {
             self.region_title.update(self.hero.cell, now);
             let arriving = self.front_strength(now);
             let (wind, strength) = match &self.front {
+                Some(front) if front.gust == air::Gust::Chasm => ("sound/Shake.wav", arriving),
                 Some(front) if front.gust != air::Gust::Sand => ("sound/wind.wav", arriving),
                 _ => ("sound/sand.wav", self.sandstorm(now).max(arriving)),
             };
@@ -4463,10 +4465,12 @@ impl Game {
         } else if map.feathers {
             self.sound.play(&self.vfs, "sound/bird.wav");
             Some(air::Gust::Feathers)
+        } else if map.chasm {
+            Some(air::Gust::Chasm)
         } else {
             (map.sandstorm.is_some() && self.gm.graphics.sand > 0.0).then_some(air::Gust::Sand)
         };
-        self.front = gust.map(|gust| air::Front::new(gust, now));
+        self.front = gust.map(|gust| air::Front::new(gust, self.hero.pos, now));
     }
 
     /// How strong the gust the hero arrives in is now, 0 to 1.
@@ -4487,18 +4491,22 @@ impl Game {
             look.clouds = 0.0;
         }
         look.sand = self.sandstorm(now);
+        let pixels = Vec2::new(size.0 as f32, size.1 as f32);
         gfx.set_look(look);
         gfx.now = now;
         gfx.blur = self.shake_blur;
         gfx.front = None;
+        gfx.slabs = None;
         if !editing && let Some(front) = &mut self.front {
             if !front.kept {
                 front.kept = true;
                 gfx.keep_view();
             }
             gfx.front = Some((front.gust, front.sweep(now))).filter(|(_, [_, gone])| *gone < 1.0);
+            if gfx.front.is_some() {
+                gfx.slabs = front.slabs(camera, pixels, self.hero.pos, gfx.keeps_view(), now);
+            }
         }
-        let pixels = Vec2::new(size.0 as f32, size.1 as f32);
         let far = editing && self.gm.editor.far();
         let w = &self.world;
         gfx.set_water(w.id, (w.width as u32, w.height as u32), || w.water_mask());
