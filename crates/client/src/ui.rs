@@ -4831,10 +4831,14 @@ impl Ui {
                     );
                 for (col, &tab) in tabs.iter().enumerate() {
                     let key = format!("shop_tab {}", row * per_row + col);
-                    let down = tab == shop.tab || self.down.as_deref() == Some(&key);
-                    let button =
-                        self.pill
-                            .draw(gfx, f, pos, step - 2.0, tab.label(), Look::held(down), dpi);
+                    let look = if tab == shop.tab {
+                        Look::On
+                    } else {
+                        Look::held(self.down.as_deref() == Some(&key))
+                    };
+                    let button = self
+                        .pill
+                        .draw(gfx, f, pos, step - 2.0, tab.label(), look, dpi);
                     self.hot.push((key, pos, button, true));
                     pos.x += step;
                 }
@@ -5071,8 +5075,7 @@ impl Ui {
             }
             let field_at = origin + Vec2::new(field_x, input_y);
             let field_size = Vec2::new(150.0, 20.0);
-            kit::fill(gfx, f, field_at, field_size, [0.0, 0.0, 0.0, 0.65]);
-            kit::outline(gfx, f, field_at, field_size, [0.7, 0.6, 0.4, 0.9]);
+            kit::inset(gfx, f, field_at, field_size);
             self.hot
                 .push(("173-1093".into(), field_at, field_size, false));
             let text_at = field_at + Vec2::new(4.0, 3.0);

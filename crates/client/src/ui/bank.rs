@@ -105,13 +105,13 @@ impl Ui {
         self.panel(gfx, f, at, size);
         self.hot.push(("0-bank".into(), at, size, false));
         let buying = b.buying;
-        self.title.draw(
+        self.title_word(
             gfx,
             f,
             data::text("bank"),
-            at + Vec2::new(26., 14.),
-            PX,
-            kit::BRASS,
+            at + Vec2::new(size.x / 2., 19.),
+            (300., 18.),
+            arena::GOLD,
             dpi,
         );
         let balance = data::text("bank_balance").replace("%s", &data::number(b.data.silver));
@@ -263,7 +263,7 @@ impl Ui {
             } else {
                 input
             };
-            kit::fill(gfx, f, self.at(key).unwrap(), self.size(key), BLACK);
+            kit::inset(gfx, f, self.at(key).unwrap(), self.size(key));
             self.draw_field(
                 gfx,
                 f,

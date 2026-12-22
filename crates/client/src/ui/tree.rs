@@ -712,8 +712,7 @@ impl Ui {
         finds: Option<usize>,
         dpi: f32,
     ) {
-        kit::fill(gfx, f, at, SEARCH, [0.0, 0.0, 0.0, 0.65]);
-        kit::outline(gfx, f, at, SEARCH, [0.62, 0.52, 0.32, 0.9]);
+        kit::inset(gfx, f, at, SEARCH);
         self.hot.push(("tree-search".into(), at, SEARCH, true));
         let focused = self.chat_focus == ChatFocus::TreeSearch;
         let y = at.y + ((SEARCH.y - PX) / 2.0).floor();

@@ -16,6 +16,9 @@ const GEM_BOX: f32 = 40.0;
 const COVER: &str = "data/interface/compose/CoverPic.dds";
 /// The words on the empty boxes.
 const FAINT: [f32; 4] = kit::rgb(0x5c, 0x84, 0x98);
+/// The brass of the other windows, round the painting.
+const RIM: f32 = 6.0;
+const PUT_ALL_WIDER: f32 = 24.0;
 const WON: &str = "upequipwin";
 
 #[derive(Default)]
@@ -163,8 +166,9 @@ impl Ui {
         b.gems = b.gems.min(owned).min(next.map_or(0, |(_, needed)| needed));
         let (gems, won_at) = (b.gems, b.won_at);
 
-        self.control(gfx, f, WINDOW, false);
         let Some(at) = self.at(WINDOW) else { return };
+        self.panel(gfx, f, at - RIM, self.size(WINDOW) + 2.0 * RIM);
+        self.control(gfx, f, WINDOW, false);
         let title = data::text("bless_title");
         let middle = at + Vec2::new(221.5, 21.0);
         self.title_word(gfx, f, title, middle, (300.0, 17.0), arena::GOLD, dpi);
@@ -207,7 +211,8 @@ impl Ui {
         ] {
             let Some(at) = self.at(key) else { continue };
             let look = if on { Look::Up } else { Look::Off };
-            let place = (at, arena::SMALL);
+            let wider = Vec2::X * if key == PUT_ALL { PUT_ALL_WIDER } else { 0.0 };
+            let place = (at - wider, arena::SMALL + wider);
             self.word_button(gfx, f, key, place, data::text(word), look, dpi);
         }
 

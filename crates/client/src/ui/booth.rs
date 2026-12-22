@@ -523,8 +523,7 @@ impl Ui {
                 self.controls.get_mut("booth-price").unwrap().pos = field_pos;
                 let fp = self.at("booth-price").unwrap();
                 let fs = self.size("booth-price");
-                kit::fill(gfx, f, fp, fs, BLACK);
-                kit::outline(gfx, f, fp, fs, kit::BRASS);
+                kit::inset(gfx, f, fp, fs);
                 self.draw_field(
                     gfx,
                     f,
@@ -575,8 +574,7 @@ impl Ui {
                 self.controls.get_mut("booth-hawk-input").unwrap().pos = field_pos;
                 let fp = self.at("booth-hawk-input").unwrap();
                 let fs = self.size("booth-hawk-input");
-                kit::fill(gfx, f, fp, fs, BLACK);
-                kit::outline(gfx, f, fp, fs, kit::BRASS);
+                kit::inset(gfx, f, fp, fs);
                 self.draw_field(
                     gfx,
                     f,
