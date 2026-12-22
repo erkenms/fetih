@@ -806,9 +806,6 @@ impl Ui {
                     if active { Look::On } else { Look::held(held) },
                     dpi,
                 );
-                if active {
-                    kit::outline(gfx, f, Vec2::new(tx, tab_y), sz, kit::BRASS);
-                }
                 self.hot.push((key.into(), Vec2::new(tx, tab_y), sz, true));
                 tx += sz.x + 4.0;
             }
