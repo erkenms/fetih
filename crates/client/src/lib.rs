@@ -5346,6 +5346,10 @@ impl Game {
                             Role::Peer(i) => self.online.peers[i].flower_mark,
                             _ => self.ui.gifts.mark,
                         };
+                        let flare = match role {
+                            Role::Peer(i) => zoomnum::flare(&self.online.peers[i].numbers, now),
+                            _ => zoomnum::flare(&self.hero_numbers, now),
+                        };
                         let (id, hero, model, effects, shackled, target_filter, hull_out, extra_fx) =
                             match role {
                                 Role::Hero => {
@@ -5397,6 +5401,7 @@ impl Game {
                         }
                         draw_clones(w, hero, model, &pose, gfx, f);
                         let first = f.counts().0;
+                        f.glow = flare;
                         let layer = if effects.invisible {
                             if let Some(h) = hull_out {
                                 h.clear();
@@ -5539,6 +5544,7 @@ impl Game {
                                 gfx.texture_size(&b.texture);
                             }
                             let first = f.counts().0;
+                            f.glow = zoomnum::flare(&m.numbers, now);
                             f.monster(slot, m.pos, layer);
                             outline(f, first, Unit::Monster(i));
                             reflect_role(f, first, m.pos);

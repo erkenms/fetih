@@ -136,6 +136,13 @@ pub struct MonsterMesh {
     first: Option<u32>,
 }
 
+fn lit(mut v: Vertex, light: f32) -> Vertex {
+    for c in &mut v.color[..3] {
+        *c *= light;
+    }
+    v
+}
+
 /// One frame's geometry, back to front.
 #[derive(Default)]
 pub struct Frame {
@@ -149,7 +156,7 @@ pub struct Frame {
     /// View depth at the middle of the depth range; the world's camera sets it.
     pub depth_origin: f32,
     pub monsters: Vec<MonsterMesh>,
-    placements: Vec<(usize, Vec2, f32)>,
+    placements: Vec<(usize, Vec2, f32, f32)>,
     monster_vertices: u32,
     reused_indices: usize,
     /// Draws before this are the back layers.
@@ -157,6 +164,8 @@ pub struct Frame {
     /// Draws before this are the ground, which water is drawn into.
     ground: Option<usize>,
     pub role: RoleMesh,
+    /// How much brighter than it is the next role is drawn, as one just struck.
+    pub glow: f32,
     /// Pixels to a unit, if quads are to start and end on whole pixels.
     pub snap: f32,
     /// Active window origin `(logical, physical)`. Rounding relative to it keeps
@@ -570,9 +579,10 @@ impl Frame {
         let base = self.vertices.len() as u32;
         let first = self.indices.len() as u32;
         let origin = self.depth_origin;
+        let light = 1.0 + std::mem::take(&mut self.glow);
         self.vertices.extend(mesh.vertices.drain(..).map(|mut v| {
             v.pos[2] = depth_at(origin, depth + v.pos[2]);
-            v
+            lit(v, light)
         }));
         self.indices
             .extend(mesh.indices.drain(..).map(|i| i + base));
@@ -595,7 +605,8 @@ impl Frame {
         let batches = std::mem::take(&mut m.mesh.batches);
         let base = self.monster_vertices;
         self.monster_vertices += m.mesh.vertices.len() as u32;
-        self.placements.push((slot, at, depth));
+        let light = 1.0 + std::mem::take(&mut self.glow);
+        self.placements.push((slot, at, depth, light));
         self.role_draws(&batches, first, Some(base));
         self.monsters[slot].mesh.batches = batches;
     }
@@ -603,15 +614,17 @@ impl Frame {
     /// The vertices of the monsters, each pose moved to every place it stands.
     fn placed_monsters(&self) -> impl Iterator<Item = Vertex> {
         let origin = self.depth_origin;
-        self.placements.iter().flat_map(move |&(slot, at, depth)| {
-            self.monsters[slot].mesh.vertices.iter().map(move |&v| {
-                let mut p = v;
-                p.pos[0] += at.x;
-                p.pos[1] += at.y;
-                p.pos[2] = depth_at(origin, depth + p.pos[2]);
-                p
+        self.placements
+            .iter()
+            .flat_map(move |&(slot, at, depth, light)| {
+                self.monsters[slot].mesh.vertices.iter().map(move |&v| {
+                    let mut p = v;
+                    p.pos[0] += at.x;
+                    p.pos[1] += at.y;
+                    p.pos[2] = depth_at(origin, depth + p.pos[2]);
+                    lit(p, light)
+                })
             })
-        })
     }
 
     fn base(&self, draw: &Draw) -> i32 {

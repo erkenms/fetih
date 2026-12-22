@@ -48,6 +48,17 @@ pub fn split(total: u32, hits: usize, mut roll: impl FnMut() -> u32) -> Vec<u32>
     parts
 }
 
+/// How bright the one these land on flares, for as long as a blow is felt.
+pub fn flare(numbers: &[ZoomNum], now: f64) -> f32 {
+    const MS: f64 = 140.0;
+    const MOST: f64 = 1.1;
+    let blow = |n: &ZoomNum| match (now - n.start) / MS {
+        age if n.value > 0 && (0.0..1.0).contains(&age) => (1.0 - age) * (1.0 - age) * MOST,
+        _ => 0.0,
+    };
+    numbers.iter().map(blow).fold(0.0, f64::max) as f32
+}
+
 impl ZoomNum {
     pub fn done(&self, now: f64) -> bool {
         now - self.start > POP_MS + RISE_MS
