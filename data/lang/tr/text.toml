@@ -559,7 +559,6 @@ booth_bought = "%s eşyasını %s gümüşe aldın."
 booth_seller_full = "Satıcı daha fazla gümüş taşıyamıyor."
 booth_taken = "Bu tezgah dolu."
 booth_locked = "Bu eşya zaten tezgahta."
-booth_cant_here = "Burada tezgah kuramazsın."
 booth_no_room = "Tezgahta yeterli yer yok."
 
 # Genel yayın sırası.

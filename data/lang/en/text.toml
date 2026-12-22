@@ -558,7 +558,6 @@ booth_bought = "You bought %s for %s silver."
 booth_seller_full = "The seller can't hold any more silver."
 booth_taken = "This booth spot is taken."
 booth_locked = "That item is already listed."
-booth_cant_here = "You can't set up a booth here."
 booth_no_room = "Not enough space in the booth."
 
 # Broadcast queue.

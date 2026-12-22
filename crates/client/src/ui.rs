@@ -4453,6 +4453,7 @@ impl Ui {
         effects: &crate::effect::EffectDb,
         left: u32,
         dpi: f32,
+        now: f64,
     ) {
         let corner = self.screen - Vec2::new(2.0, kit::ORB_SHOWN.y - 4.0);
         if left > 0 {
@@ -4464,6 +4465,13 @@ impl Ui {
         if let Some(path) = self.picture("xpskilltype0", 0)
             && draw_part(gfx, f, path, at, size, (0.0, SPELL_CELL))
         {
+            let beat = 0.5 - 0.5 * (now / 1400.0 * std::f64::consts::TAU).cos() as f32;
+            let light = [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y].map(|p| Vertex {
+                pos: (at + size * p).extend(0.0).into(),
+                uv: [0.5, 0.5],
+                color: [1.0, 0.6, 0.2, 0.12 * beat],
+            });
+            f.soft("white", Soft::Light, &light);
             let word = data::text("revive_button");
             let px = self.title.fit(word, size.x - 8.0, 14.0);
             let room = size - Vec2::new(self.title.width(word, px), px * 1.2);

@@ -206,9 +206,7 @@ pub const STRIKE: u32 = 16;
 pub const STAR_ARROW: u32 = 38;
 pub const STAR_ARROW_PUSH: i32 = 4;
 pub const DRAGON_WHIRL: u32 = 40;
-pub const PERSEVERANCE: u32 = 41;
 pub const CRIPPLING_PALM: u32 = 49;
-pub const BREATH_FOCUS: u32 = 70;
 /// Cleanses a friend (Dispel); the client's own sort for it is `DISPEL_FLY`'s.
 pub const DISPEL: u32 = 78;
 pub const PERSEVERANCE_ID: u32 = 10311;
