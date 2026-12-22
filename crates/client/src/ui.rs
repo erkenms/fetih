@@ -7843,7 +7843,7 @@ impl Ui {
                 self.attributes_open = true;
             }
             "428-1681" => return self.swap_sets(),
-            "131-1028" => self.toggle_tree(),
+            "131-1028" => return self.toggle_tree(),
             k if k.starts_with("tree-") => return self.tree_click(k),
             "131-1027" => self.sheet = None,
             "451-1180" => self.attributes_open = false,

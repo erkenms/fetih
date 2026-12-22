@@ -7057,6 +7057,7 @@ impl Game {
                 return false;
             }
             Path => self.ui.toggle_path(),
+            Tree => self.ui.toggle_tree(),
             UnreadPm => {
                 self.ui.open_unread_pm(now);
                 return false;

@@ -266,7 +266,7 @@ fn first_look(class: &str) -> Vec2 {
 }
 
 impl Ui {
-    pub(super) fn toggle_tree(&mut self) {
+    pub fn toggle_tree(&mut self) -> Hit {
         self.tree = match self.tree {
             Some(_) => None,
             None => Some(TreeView {
@@ -281,6 +281,7 @@ impl Ui {
         if self.tree.is_none() && self.chat_focus == ChatFocus::TreeSearch {
             self.chat_focus = ChatFocus::None;
         }
+        Hit::Click
     }
 
     /// The window's place and its picture's scale.
@@ -1142,7 +1143,7 @@ impl Ui {
     /// A click on the window's `key`.
     pub(super) fn tree_click(&mut self, key: &str) -> Hit {
         match key {
-            "tree-close" => self.toggle_tree(),
+            "tree-close" => return self.toggle_tree(),
             "tree-search" => self.chat_focus = ChatFocus::TreeSearch,
             "tree-reset" if self.held_tree.spent() > 0 => self.tree_acts.push(TreeAct::Reset),
             "tree-sums" => {
