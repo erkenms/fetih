@@ -18,7 +18,7 @@ const LIGHT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const SAMPLES: u32 = 4;
 /// Draws of a soft shadow, one per stencil bit.
-const SHADOW_TAPS: u32 = 8;
+const SHADOW_TAPS: u32 = 7;
 /// Copies of a hovered role drawn round it for its outline: eight ways, at two widths.
 const OUTLINE_TAPS: u32 = 16;
 /// View-space units the world's depth range spans around `Frame::depth_origin`.
@@ -69,8 +69,8 @@ enum Kind {
     EffectRaw,
     Soft,
     SoftAdd,
-    Umbra,
-    Rays,
+    /// What stands before the sky, taken out of the light that comes from it.
+    Occluder,
     /// Marks the stencil where the ground is solid; roles' shadows fall only there.
     Ground,
     /// The hovered role's outline, red for a foe, blue for a friend, drawn just under it.
@@ -98,10 +98,6 @@ pub enum Soft {
     Over,
     /// Added on, as light.
     Light,
-    /// Black where the texture is solid, blurred by `color.r` mip levels.
-    Shadow,
-    /// Light streaming from the texture's bright parts, `color.rgb` times, screened on.
-    Rays,
     /// Not drawn: where the texture is solid is ground, for roles' shadows to fall on.
     Ground,
 }
@@ -157,6 +153,8 @@ pub struct Frame {
     placements: Vec<(usize, Vec2, f32)>,
     monster_vertices: u32,
     reused_indices: usize,
+    /// Draws before this are the back layers.
+    sky: usize,
     /// Draws before this are the ground, which water is drawn into.
     ground: Option<usize>,
     pub role: RoleMesh,
@@ -196,6 +194,7 @@ impl Frame {
         }
         self.tex_buf.clear();
         self.has_3d = false;
+        self.sky = 0;
         self.ground = None;
         self.snap_origin = None;
     }
@@ -211,6 +210,11 @@ impl Frame {
     fn draw_tex(&self, d: &Draw) -> &str {
         let start = d.tex_start as usize;
         &self.tex_buf[start..start + d.tex_len as usize]
+    }
+
+    /// Marks the back layers as drawn: what follows stands before them.
+    pub fn end_sky(&mut self) {
+        self.sky = self.draws.len();
     }
 
     /// Marks the ground as drawn: what follows stands on it.
@@ -421,8 +425,6 @@ impl Frame {
         let kind = match soft {
             Soft::Over => Kind::Soft,
             Soft::Light => Kind::SoftAdd,
-            Soft::Shadow => Kind::Umbra,
-            Soft::Rays => Kind::Rays,
             Soft::Ground => Kind::Ground,
         };
         let base = self.vertices.len() as u32;
@@ -815,8 +817,8 @@ pub struct Gfx {
     pub water_in_view: bool,
     /// The map whose water mask is up, and the mask.
     water_mask: Option<WaterMask>,
-    /// Water's group: the mask and the noise.
-    water_layout: wgpu::BindGroupLayout,
+    finish_layout: wgpu::BindGroupLayout,
+    daylight_passes: Vec<wgpu::RenderPipeline>,
     /// Water mask, noise, and precomputed sandstorm carried factor.
     mask_layout: wgpu::BindGroupLayout,
     noise: wgpu::TextureView,
@@ -835,6 +837,7 @@ pub struct Gfx {
     pub front: Option<(Gust, [f32; 2])>,
     /// The ground in slabs, in an arrival over a chasm.
     pub slabs: Option<Slabs>,
+    pub daylight: Option<Daylight>,
     /// Whether the last frame's world is still in its target, rather than drawn straight out.
     finished: bool,
     /// Role cut-outs without alpha to coverage.
@@ -930,6 +933,32 @@ impl GroundCache {
     }
 }
 
+/// The daylight's textures: the back layers where nothing stands before them (alpha), their
+/// bright parts smeared a little and then far away from the sun, and blurred a little and widely.
+const OPEN: usize = 0;
+const STREAKS: usize = 1;
+const BEAMS: usize = 2;
+const RIM: usize = 3;
+const SPILL: usize = 4;
+/// The passes after [`OPEN`]: what each reads, what it makes, and how (in [`LIGHT`]).
+const DAYLIGHT_PASSES: [(usize, usize, &str); 4] = [
+    (OPEN, STREAKS, "streaks"),
+    (STREAKS, BEAMS, "beams"),
+    (OPEN, RIM, "rim"),
+    (RIM, SPILL, "spill"),
+];
+
+/// Daylight coming from the back layers through what stands before them.
+#[derive(Clone, Copy)]
+pub struct Daylight {
+    /// Where the sun stands, in world pixels.
+    pub sun: Vec2,
+    /// How much of it the clouds let through, 0 to 1.
+    pub strength: f32,
+    /// How much of the view it's for, 0 to 1.
+    pub amount: f32,
+}
+
 struct Targets {
     cache: GroundCache,
     size: (u32, u32),
@@ -938,6 +967,8 @@ struct Targets {
     /// The world resolved, to sharpen into `color`.
     world: wgpu::TextureView,
     world_group: wgpu::BindGroup,
+    /// The daylight's textures, by [`OPEN`] to [`SPILL`], each with a group to read it.
+    light: Vec<(wgpu::TextureView, wgpu::BindGroup)>,
     /// The world as it last was on the map left behind.
     left: Option<wgpu::BindGroup>,
     ground: wgpu::TextureView,
@@ -1125,14 +1156,14 @@ impl Gfx {
                 operation: wgpu::BlendOperation::Add,
             },
         });
-        // Light that brightens the dark more than the bright, so it never clips.
-        let screen = Some(wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::OneMinusDst,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent::OVER,
+        let hide = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::Zero,
+            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+            operation: wgpu::BlendOperation::Add,
+        };
+        let occlude = Some(wgpu::BlendState {
+            color: hide,
+            alpha: hide,
         });
         // What `fs_raw` leaves to blending: its colour plus what's under it times its factor.
         let raw = Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING);
@@ -1248,20 +1279,6 @@ impl Gfx {
                 Kind::SoftAdd,
                 "fs_soft",
                 additive,
-                false,
-                wgpu::CompareFunction::Always,
-            ),
-            (
-                Kind::Umbra,
-                "fs_umbra",
-                blend,
-                false,
-                wgpu::CompareFunction::Always,
-            ),
-            (
-                Kind::Rays,
-                "fs_rays",
-                screen,
                 false,
                 wgpu::CompareFunction::Always,
             ),
@@ -1397,8 +1414,7 @@ impl Gfx {
             (Kind::XpLiquid, "fs_xp_liquid", blend),
             (Kind::Soft, "fs_soft", blend),
             (Kind::SoftAdd, "fs_soft", additive),
-            (Kind::Umbra, "fs_umbra", blend),
-            (Kind::Rays, "fs_rays", screen),
+            (Kind::Occluder, "fs_occluder", occlude),
         ] {
             let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: None,
@@ -1563,8 +1579,31 @@ impl Gfx {
                 },
             ],
         });
+        let finish_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: None,
+            entries: &[0, 1, 2, 3, 4, 5].map(texture_entry),
+        });
+        let light_src = format!("{COMMON}{DAYLIGHT}");
+        let daylight_passes = DAYLIGHT_PASSES
+            .map(|(_, _, entry)| {
+                screen_pass(
+                    &light_src,
+                    &[&texture_layout, &camera_layout, &sampler_layout],
+                    1,
+                    false,
+                    false,
+                    entry,
+                    LIGHT,
+                )
+            })
+            .into();
         let finish_src = format!("{COMMON}{FINISH}{CLOUDS}");
-        let finish_layouts = [&water_layout, &camera_layout, &mask_layout, &sampler_layout];
+        let finish_layouts = [
+            &finish_layout,
+            &camera_layout,
+            &mask_layout,
+            &sampler_layout,
+        ];
         let finish = screen_pass(
             &finish_src,
             &finish_layouts,
@@ -1722,7 +1761,7 @@ impl Gfx {
         });
         let scene = device.create_buffer(&wgpu::BufferDescriptor {
             label: None,
-            size: 96,
+            size: 112,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -1790,7 +1829,8 @@ impl Gfx {
             water_quads_buf,
             water_in_view: true,
             water_mask: None,
-            water_layout,
+            finish_layout,
+            daylight_passes,
             mask_layout,
             noise,
             noise_group,
@@ -1801,6 +1841,7 @@ impl Gfx {
             now: 0.0,
             blur: 0.0,
             front: None,
+            daylight: None,
             slabs: None,
             finished: false,
             opaque_cut: opaque_cut.unwrap(),
@@ -2084,6 +2125,7 @@ impl Gfx {
             || g.grade > 0.0
             || self.blur > 0.0
             || self.front.is_some()
+            || self.daylight.is_some()
     }
 
     fn slot(&self, levels: &Levels, size: Vec2, uv: [f32; 4]) -> Slot {
@@ -2123,7 +2165,46 @@ impl Gfx {
         }
     }
 
-    fn world_target(&self, size: (u32, u32)) -> (wgpu::TextureView, wgpu::BindGroup) {
+    /// Quarter-size: all that's read from them is smooth.
+    fn light_targets(&self, size: (u32, u32)) -> Vec<(wgpu::TextureView, wgpu::BindGroup)> {
+        [OPEN, STREAKS, BEAMS, RIM, SPILL]
+            .map(|i| {
+                let view = self
+                    .device
+                    .create_texture(&wgpu::TextureDescriptor {
+                        label: Some("Daylight"),
+                        size: wgpu::Extent3d {
+                            width: size.0.div_ceil(4),
+                            height: size.1.div_ceil(4),
+                            depth_or_array_layers: 1,
+                        },
+                        mip_level_count: 1,
+                        sample_count: 1,
+                        dimension: wgpu::TextureDimension::D2,
+                        format: if i == OPEN { COLOR } else { LIGHT },
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                            | wgpu::TextureUsages::TEXTURE_BINDING,
+                        view_formats: &[],
+                    })
+                    .create_view(&Default::default());
+                let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: None,
+                    layout: &self.texture_layout,
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&view),
+                    }],
+                });
+                (view, group)
+            })
+            .into()
+    }
+
+    fn world_target(
+        &self,
+        size: (u32, u32),
+        light: &[(wgpu::TextureView, wgpu::BindGroup)],
+    ) -> (wgpu::TextureView, wgpu::BindGroup) {
         let view = self
             .device
             .create_texture(&wgpu::TextureDescriptor {
@@ -2144,27 +2225,29 @@ impl Gfx {
             .create_view(&Default::default());
         let group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: None,
-            layout: &self.water_layout,
+            layout: &self.finish_layout,
             entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&view),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(&self.cloud_shade),
-                },
-            ],
+                (0, &view),
+                (1, &self.cloud_shade),
+                (2, &light[OPEN].0),
+                (3, &light[BEAMS].0),
+                (4, &light[RIM].0),
+                (5, &light[SPILL].0),
+            ]
+            .map(|(binding, view)| wgpu::BindGroupEntry {
+                binding,
+                resource: wgpu::BindingResource::TextureView(view),
+            }),
         });
         (view, group)
     }
 
     /// Keeps the last frame's world for the gust in `front` to sweep over.
     pub fn keep_view(&mut self) {
-        let Some(size) = self.targets.as_ref().map(|t| t.size) else {
+        let Some(t) = &self.targets else {
             return;
         };
-        let (world, group) = self.world_target(size);
+        let (world, group) = self.world_target(t.size, &t.light);
         let targets = self.targets.as_mut().unwrap();
         targets.world = world;
         let left = std::mem::replace(&mut targets.world_group, group);
@@ -2234,10 +2317,13 @@ impl Gfx {
         let [left_group, reached_group, void_group, groups @ ..] = reads.map(|views| {
             self.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: None,
-                layout: &self.water_layout,
-                entries: &[0, 1].map(|i| wgpu::BindGroupEntry {
+                layout: &self.finish_layout,
+                // No daylight is read on the stage.
+                entries: &[0, 1, 2, 3, 4, 5].map(|i| wgpu::BindGroupEntry {
                     binding: i as u32,
-                    resource: wgpu::BindingResource::TextureView(views[i]),
+                    resource: wgpu::BindingResource::TextureView(
+                        views.get(i).copied().unwrap_or(&self.cloud_shade),
+                    ),
                 }),
             })
         });
@@ -2346,7 +2432,8 @@ impl Gfx {
                 .create_view(&Default::default())
         };
         if self.targets.as_ref().is_none_or(|t| t.size != size) {
-            let (world, world_group) = self.world_target(size);
+            let light = self.light_targets(size);
+            let (world, world_group) = self.world_target(size, &light);
             let ground = make_target(COLOR, 1, wgpu::TextureUsages::TEXTURE_BINDING);
             // Half-resolution reflections: wave distortion hides 2x upsampling and cuts fillrate 4x.
             let reflection = self
@@ -2386,6 +2473,7 @@ impl Gfx {
                 depth: make_target(DEPTH, SAMPLES, wgpu::TextureUsages::empty()),
                 world,
                 world_group,
+                light,
                 left: None,
             });
         }
@@ -2435,6 +2523,8 @@ impl Gfx {
             // Nothing to sweep over: it has come already.
             front = front.map(|(gust, [_, passed])| (gust, [1.0, passed]));
         }
+        // The view left behind keeps the light it had.
+        let daylight = self.daylight.filter(|_| left.left.is_none());
         self.finished = layers.len() > 1
             && layers
                 .first()
@@ -2476,7 +2566,8 @@ impl Gfx {
             let sky_min_y = camera.origin.y * 2.0 - 2400.0 - WATER_SKY_PAD;
             let sky_span_x = size.0 as f32 / camera.scale + 2.0 * WATER_SKY_PAD;
             let sky_span_y = (size.1 as f32 / camera.scale) * 2.0 + 2.0 * WATER_SKY_PAD;
-            let scene: [f32; 24] = [
+            let sun = daylight.map_or(Vec2::ZERO, |d| (d.sun - camera.origin) * camera.scale);
+            let scene: [f32; 28] = [
                 camera.origin.x,
                 camera.origin.y,
                 camera.scale,
@@ -2501,6 +2592,10 @@ impl Gfx {
                 0.0,
                 0.0,
                 0.0,
+                sun.x,
+                sun.y,
+                daylight.map_or(0.0, |d| d.strength),
+                daylight.map_or(0.0, |d| d.amount),
             ];
             self.queue
                 .write_buffer(&self.scene, 0, bytemuck::cast_slice(&scene));
@@ -2584,13 +2679,7 @@ impl Gfx {
                 && frame.draws[..ground].iter().all(|d| {
                     matches!(
                         d.kind,
-                        Kind::Sprite
-                            | Kind::Orb
-                            | Kind::XpLiquid
-                            | Kind::Soft
-                            | Kind::SoftAdd
-                            | Kind::Umbra
-                            | Kind::Rays
+                        Kind::Sprite | Kind::Orb | Kind::XpLiquid | Kind::Soft | Kind::SoftAdd
                     )
                 });
             if finish && self.look.clouds > 0.0 {
@@ -2618,6 +2707,9 @@ impl Gfx {
                 );
                 pass.set_bind_group(3, &self.repeat, &[]);
                 pass.draw(0..3, 0..1);
+            }
+            if finish && daylight.is_some() {
+                self.draw_daylight(&mut encoder, n, frame);
             }
             if water {
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -3016,6 +3108,66 @@ impl Gfx {
             }
         }
         self.queue.submit([encoder.finish()]);
+    }
+
+    /// Fills the daylight's textures for layer `n`: the back layers with all that stands before
+    /// them cut out, and what light they give.
+    fn draw_daylight(&self, encoder: &mut wgpu::CommandEncoder, n: usize, frame: &Frame) {
+        let light = &self.targets.as_ref().unwrap().light;
+        let onto = |view, encoder: &mut wgpu::CommandEncoder| {
+            encoder
+                .begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("Daylight"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    ..Default::default()
+                })
+                .forget_lifetime()
+        };
+        let mut pass = onto(&light[OPEN].0, encoder);
+        let layer = &self.layers[n];
+        pass.set_vertex_buffer(0, layer.vertices.slice(..));
+        pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.set_bind_group(0, &layer.group, &[]);
+        let mut current = None;
+        for (i, d) in frame.draws.iter().enumerate() {
+            let kind = match d.kind {
+                Kind::Sprite if i < frame.sky => Kind::Soft,
+                Kind::Sprite | Kind::Opaque | Kind::Alpha if i >= frame.sky => Kind::Occluder,
+                _ => continue,
+            };
+            let Some(Slot::Ready { group, .. }) = self.textures.get(frame.draw_tex(d)) else {
+                continue;
+            };
+            let state = (kind, d.clamp_uv);
+            if current != Some(state) {
+                pass.set_pipeline(&self.pipelines_1x[&(kind as u8)]);
+                let sampler = if d.clamp_uv {
+                    &self.clamp
+                } else {
+                    &self.repeat
+                };
+                pass.set_bind_group(2, sampler, &[]);
+                current = Some(state);
+            }
+            pass.set_bind_group(1, group, &[]);
+            pass.draw_indexed(d.first..d.first + d.count, frame.base(d), 0..1);
+        }
+        drop(pass);
+        for ((from, to, _), pipeline) in DAYLIGHT_PASSES.iter().zip(&self.daylight_passes) {
+            let mut pass = onto(&light[*to].0, encoder);
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, &light[*from].1, &[]);
+            pass.set_bind_group(1, &self.scene_group, &[]);
+            pass.set_bind_group(2, &self.clamp, &[]);
+            pass.draw(0..3, 0..1);
+        }
     }
 
     pub fn screenshot(
@@ -3461,6 +3613,8 @@ struct Scene {
     sky: vec4<f32>,
     /// What the arrival is in: 0 dust, 1 leaves, 2 feathers, 3 a chasm.
     arrival: vec4<f32>,
+    /// Daylight: where the sun stands (screen px), its strength, how much of the view it's for.
+    sun: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> scene: Scene;
 
@@ -3486,11 +3640,75 @@ fn water_cell(w: vec2<f32>) -> vec2<f32> {
 }
 "#;
 
+/// What the finish lights a view with where the back layers shine through: see [`DAYLIGHT_PASSES`].
+const DAYLIGHT: &str = r#"
+@group(0) @binding(0) var open: texture_2d<f32>;
+@group(2) @binding(0) var smp: sampler;
+
+const TAPS = 14;
+
+/// The light met going `reach` of the way to the sun, less of it the further off.
+fn march(uv: vec2<f32>, reach: f32, fade: f32, bright: bool) -> vec3<f32> {
+    let size = vec2<f32>(textureDimensions(open)) * 4.0;
+    let way = (scene.sun.xy / size - uv) * reach / f32(TAPS);
+    var sum = vec3<f32>(0.0);
+    var all = 0.0;
+    for (var i = 0; i < TAPS; i++) {
+        let c = textureSampleLevel(open, smp, uv + way * f32(i), 0.0).rgb;
+        let k = 1.0 - fade * f32(i) / f32(TAPS);
+        let gap = select(1.0, smoothstep(0.22, 0.75, dot(c, vec3<f32>(0.2126, 0.7152, 0.0722))), bright);
+        sum += c * gap * k;
+        all += k;
+    }
+    return sum / all;
+}
+
+/// The mean over a disc, `radius` of the view's height wide.
+fn disc(uv: vec2<f32>, radius: f32) -> vec4<f32> {
+    let size = vec2<f32>(textureDimensions(open));
+    var sum = vec4<f32>(0.0);
+    for (var i = 0; i < 28; i++) {
+        let a = f32(i) * 2.39996;
+        let off = vec2<f32>(cos(a) * size.y / size.x, sin(a)) * sqrt((f32(i) + 0.5) / 28.0);
+        sum += textureSampleLevel(open, smp, uv + off * radius, 0.0);
+    }
+    return sum / 28.0;
+}
+
+fn uv_at(pos: vec4<f32>) -> vec2<f32> {
+    return pos.xy / vec2<f32>(textureDimensions(open));
+}
+
+@fragment
+fn streaks(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    return vec4<f32>(march(uv_at(pos), 0.05, 0.0, true), 1.0);
+}
+
+@fragment
+fn beams(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    return vec4<f32>(march(uv_at(pos), 0.62, 0.75, false), 1.0);
+}
+
+@fragment
+fn rim(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    return disc(uv_at(pos), 0.045);
+}
+
+@fragment
+fn spill(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    return disc(uv_at(pos), 0.26);
+}
+"#;
+
 /// The world's last touch: AMD FSR1's contrast-adaptive sharpening (RCAS), limited so it
 /// never rings past its neighbours, then cloud shadows, a sandstorm's dust and the grade.
 const FINISH: &str = r#"
 @group(0) @binding(0) var world: texture_2d<f32>;
 @group(0) @binding(1) var cloud_shade: texture_2d<f32>;
+@group(0) @binding(2) var open: texture_2d<f32>;
+@group(0) @binding(3) var beams: texture_2d<f32>;
+@group(0) @binding(4) var rim: texture_2d<f32>;
+@group(0) @binding(5) var spill: texture_2d<f32>;
 @group(2) @binding(0) var mask: texture_2d<f32>;
 @group(2) @binding(1) var noise_tex: texture_2d<f32>;
 @group(2) @binding(2) var carried_tex: texture_2d<f32>;
@@ -3559,6 +3777,55 @@ fn sandstorm(c: vec3<f32>, px: vec2<f32>, t: f32, storm: f32, edge: f32) -> vec3
     let veiled = mix(sun, dust, amount * (0.08 + 0.55 * bank));
     let blown_sand = vec3<f32>(0.93, 0.70, 0.39);
     return mix(veiled, blown_sand, streams * amount * 0.38);
+}
+
+/// The clock starts over each hour: what drifts goes a whole number of noise's repeats in it, and
+/// what sways a whole number of turns.
+const REPEAT = 1.0 / 3600.0;
+const TURN = 6.2831853 / 3600.0;
+
+/// Light from the back layers: it falls on what stands by an opening, wraps round its edges and
+/// streams past them in shafts, and through the leaves overhead it dapples the rest.
+fn daylight(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, w: vec2<f32>, t: f32) -> vec3<f32> {
+    let half = 2.0 / size;
+    let uv = clamp(px / size, half, 1.0 - half);
+    let sky = textureSampleLevel(open, smp, uv, 0.0).a;
+    let near = textureSampleLevel(rim, smp, uv, 0.0).rgb;
+    let wide = textureSampleLevel(spill, smp, uv, 0.0).rgb;
+    let sun = scene.sun.z;
+
+    // Leaf shade lies flat on the ground, half as tall as wide, and sways.
+    let flat = vec2<f32>(w.x, w.y * 2.0);
+    let sway = vec2<f32>(sin(t * 178.0 * TURN), cos(t * 132.0 * TURN)) * 9.0
+        + vec2<f32>(sin(t * 516.0 * TURN + w.x * 0.004), 0.0) * 4.0;
+    let leaves = layer((flat + sway) / 620.0) * 0.55 + layer((flat.yx - sway * 1.7) / 270.0 + 0.37) * 0.45;
+    let clearing = smoothstep(0.42, 0.60, layer(flat / 4300.0 + t * 4.0 * REPEAT));
+    let dapple = smoothstep(0.50, 0.56, leaves) * (0.15 + 0.85 * clearing);
+    let warm = vec3<f32>(1.0, 0.86, 0.60);
+
+    // Shafts between the leaves up by the sun, thick or thin, slowly shifting.
+    let from_sun = (px - scene.sun.xy) / size.y;
+    let side = atan2(from_sun.x, from_sun.y);
+    let slow = t * 22.0 * REPEAT;
+    let gaps = smoothstep(0.37, 0.67, layer(vec2<f32>(side * 0.62 + slow, 0.13))) * 0.50
+        + smoothstep(0.41, 0.65, layer(vec2<f32>(side * 1.5 - slow, 0.57))) * 0.32
+        + smoothstep(0.44, 0.62, layer(vec2<f32>(side * 3.4 + slow, 0.83))) * 0.18;
+    let dust = 0.72 + 0.56 * layer(px / size.y * vec2<f32>(0.20, 0.28) + vec2<f32>(-14.0, 7.0) * t * REPEAT);
+    let shaft = textureSampleLevel(beams, smp, uv, 0.0).rgb * gaps * sun;
+
+    // By an opening all is seen against the light: dark, but where the shafts and the glow of
+    // the sky fall on it and round its edges.
+    let glow = dot(wide, vec3<f32>(0.2126, 0.7152, 0.0722));
+    var ground = c * mix(vec3<f32>(0.92, 0.94, 0.95), vec3<f32>(1.0) + warm * 0.27 * sun, dapple);
+    ground *= 1.0 - 0.30 * smoothstep(0.0, 0.16, glow)
+        + (glow * 0.8 + shaft * 2.3) * vec3<f32>(1.08, 0.98, 0.84) * sun;
+    ground += near * vec3<f32>(1.0, 0.92, 0.70) * 0.13 * sun * (1.0 - clamp(ground, vec3<f32>(0.0), vec3<f32>(1.0)));
+    // What's at the view's edges frames the light.
+    ground *= 1.0 - 0.24 * smoothstep(0.55, 1.35, length(uv * 2.0 - 1.0));
+    var col = mix(ground, c, sky);
+    let beam = shaft * dust * vec3<f32>(1.0, 0.93, 0.74) * 0.66;
+    col += beam * (1.0 - 0.80 * clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
+    return mix(c, col, scene.sun.w);
 }
 
 /// Dust boiling up: a broad shape with rounder, finer puffs on it, creased where they meet.
@@ -3936,6 +4203,9 @@ fn picture(at: vec2<f32>) -> vec4<f32> {
         let lit = mix(c * mix(vec3<f32>(1.0), sky, k), sky * luma, 0.2 * k);
         c = lit * (1.0 + 0.06 * scene.look.y * (1.0 - shade));
     }
+    if scene.sun.w > 0.0 {
+        c = daylight(c, at, size, w, t);
+    }
     let uv = at / size * 2.0 - 1.0;
     let sand = scene.map.x;
     let come = scene.motion.y;
@@ -3962,8 +4232,8 @@ fn picture(at: vec2<f32>) -> vec4<f32> {
     g = mix(g, g * g * (3.0 - 2.0 * g), k * 0.3);
     g += k * 0.035 * (vec3<f32>(1.0, 0.55, 0.1) * luma - vec3<f32>(0.25, 0.05, -0.35) * (1.0 - luma));
     g *= 1.0 - k * 0.3 * smoothstep(0.55, 1.45, length(uv));
-    if sand > 0.0 || come > 0.0 {
-        // Smooth dust would band without a dither.
+    if sand > 0.0 || come > 0.0 || scene.sun.w > 0.0 {
+        // Smooth dust and light would band without a dither.
         g += (fract(52.9829189 * fract(dot(at, vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;
     }
     g = clamp(g, vec3<f32>(0.0), vec3<f32>(1.0));
@@ -4460,7 +4730,7 @@ fn vs(
         // A shadow is sharp where it meets the feet and blurs with its caster's height,
         // which the role puts in the colour.
         let reach = cam.options.y * mix(0.1, 1.0, color.r);
-        xy += vec2<f32>(cos(a), sin(a) * 0.5) * sqrt(f32(tap) / 8.0) * reach;
+        xy += vec2<f32>(cos(a), sin(a) * 0.5) * sqrt(f32(tap) / 7.0) * reach;
     }
     let s = (xy - cam.origin) * cam.scale;
     o.pos = vec4<f32>(s.x - 1.0, 1.0 - s.y, p.z, 1.0);
@@ -4681,28 +4951,21 @@ fn fs_soft(i: Out) -> @location(0) vec4<f32> {
 }
 
 @fragment
-fn fs_rays(i: Out) -> @location(0) vec4<f32> {
-    let c = textureSample(tex, smp, i.uv);
-    let bright = smoothstep(0.45, 0.95, dot(c.rgb, vec3<f32>(0.3, 0.59, 0.11)));
-    return vec4<f32>(c.rgb * i.color.rgb * (bright * c.a * i.color.a), 0.0);
-}
-
-@fragment
 fn fs_ground(i: Out) -> @location(0) vec4<f32> {
     if (textureSample(tex, smp, i.uv).a < 0.5) { discard; }
     return vec4<f32>(0.0);
 }
 
 @fragment
-fn fs_umbra(i: Out) -> @location(0) vec4<f32> {
-    return vec4<f32>(0.0, 0.0, 0.0, textureSampleBias(tex, smp, i.uv, i.color.r).a * i.color.a);
+fn fs_occluder(i: Out) -> @location(0) vec4<f32> {
+    return vec4<f32>(0.0, 0.0, 0.0, textureSample(tex, smp, i.uv).a * i.color.a);
 }
 
 @fragment
 fn fs_shadow(i: Out) -> @location(0) vec4<f32> {
     if (textureSample(tex, smp, i.uv).a < 0.1) { discard; }
-    // Each tap's share of 0.35, so all of them together darken as one hard shadow did.
-    return vec4<f32>(0.0, 0.0, 0.0, 1.0 - pow(0.65, 1.0 / 8.0));
+    // Each tap's share of the client's one hard shadow, which took 0.35 off display values.
+    return vec4<f32>(0.0, 0.0, 0.0, 1.0 - pow(0.65, 2.2 / 7.0));
 }
 
 // Alpha to coverage, with the cut-out at 0.1 sharpened to about a pixel wide.
