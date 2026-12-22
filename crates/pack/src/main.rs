@@ -210,8 +210,10 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
             .map(|id| format!("data/playerface/{id}.dds"))
             .filter(|p| vfs.exists(p)),
     );
-    let mut seen = HashSet::new();
-    paths.retain(|p| seen.insert(p.to_ascii_lowercase()));
+    // Maps give them in another order each time, and what moves in the file, players download
+    // again.
+    paths.sort_by_cached_key(|p| p.to_ascii_lowercase());
+    paths.dedup_by_key(|p| p.to_ascii_lowercase());
     let textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
     println!("{} interface pictures", textures.len());
     let baked = bake::bake(vfs, &textures, 4, tool, &local.join("upscale"))?;
