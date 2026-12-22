@@ -1,0 +1,831 @@
+//! The Arena Qualifier: the queue, the call, the fight and the ranking. Handlers only note what
+//! players want; `tick_arena` alone moves a match on.
+
+use net::{ArenaAct, ArenaMode as Mode, ArenaRow, ArenaState};
+use rules::arena;
+
+use super::*;
+
+/// Where the two sides start, left and right on the screen.
+const STARTS: [IVec2; 2] = [IVec2::new(45, 57), IVec2::new(57, 45)];
+/// How far from there a team spreads.
+const SPREAD: i32 = 3;
+/// The most fights a board lists.
+const FIGHTS: usize = 60;
+const DAY_MS: f64 = 86_400_000.0;
+
+/// A hero's name in the arena, one for each mode.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Record {
+    pub points: u32,
+    pub wins: u32,
+    pub losses: u32,
+    pub honor: u32,
+    /// The day, since 1970, that today's numbers are of.
+    pub day: u32,
+    pub today_wins: u32,
+    pub today_fights: u32,
+    /// How it stood when the day before ended; rank 0 if it didn't fight then.
+    pub last_rank: u32,
+    pub last_points: u32,
+    pub last_wins: u32,
+    pub last_losses: u32,
+    pub face: Face,
+}
+
+/// What others see of a hero in the arena, on or offline.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Face {
+    pub profession: u8,
+    pub level: u32,
+    pub body: u32,
+    pub face: u16,
+}
+
+impl Record {
+    fn new(day: u32, face: Face) -> Self {
+        Self {
+            points: arena::START_POINTS,
+            wins: 0,
+            losses: 0,
+            honor: 0,
+            day,
+            today_wins: 0,
+            today_fights: 0,
+            last_rank: 0,
+            last_points: 0,
+            last_wins: 0,
+            last_losses: 0,
+            face,
+        }
+    }
+
+    fn row(&self, name: &str, rank: u32) -> ArenaRow {
+        ArenaRow {
+            rank,
+            name: name.into(),
+            points: self.points,
+            profession: self.face.profession,
+            level: self.face.level,
+            body: self.face.body,
+            face: self.face.face,
+            wins: self.wins,
+            losses: self.losses,
+        }
+    }
+}
+
+struct Entry {
+    mode: Mode,
+    leader: u32,
+    heroes: Vec<u32>,
+    since: f64,
+}
+
+struct Side {
+    leader: u32,
+    /// Those still in it.
+    heroes: Vec<u32>,
+    /// All who were called, for whom the fight counts whether they stay or not.
+    names: Vec<String>,
+    points: u32,
+    accepted: bool,
+    score: u32,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Stage {
+    Called { until: f64 },
+    Fighting { from: f64, until: f64 },
+    Over { until: f64 },
+}
+
+struct Match {
+    mode: Mode,
+    sides: [Side; 2],
+    stage: Stage,
+}
+
+/// What a fighter goes back to, and which side of which match it's on.
+pub(super) struct Bout {
+    room: u32,
+    side: usize,
+    map: MapId,
+    cell: net::Cell,
+    hp: u32,
+    mp: u32,
+    market_from: Option<MapId>,
+}
+
+pub(super) struct Arena {
+    day: u32,
+    records: [HashMap<String, Record>; 2],
+    queue: Vec<Entry>,
+    matches: BTreeMap<u32, Match>,
+    next: u32,
+}
+
+impl Arena {
+    pub(super) fn load(rows: Vec<(Mode, String, Record)>, now: f64) -> Self {
+        let mut records = [HashMap::new(), HashMap::new()];
+        // Days end for all at once, so the latest is everyone's.
+        let day = rows.iter().map(|(_, _, r)| r.day).max();
+        for (mode, name, record) in rows {
+            records[mode as usize].insert(name, record);
+        }
+        Self {
+            day: day.unwrap_or((now / DAY_MS) as u32),
+            records,
+            queue: Vec::new(),
+            matches: BTreeMap::new(),
+            next: 1,
+        }
+    }
+
+    /// Everyone who has fought, best first; equal points by name.
+    fn ranked(&self, mode: Mode) -> Vec<(&String, &Record)> {
+        let mut all: Vec<_> = self.records[mode as usize]
+            .iter()
+            .filter(|(_, r)| r.wins + r.losses > 0)
+            .collect();
+        all.sort_unstable_by(|a, b| b.1.points.cmp(&a.1.points).then(a.0.cmp(b.0)));
+        all
+    }
+
+    fn match_of(&self, id: u32) -> Option<(u32, usize)> {
+        self.matches.iter().find_map(|(&room, m)| {
+            let side = m.sides.iter().position(|s| s.heroes.contains(&id))?;
+            Some((room, side))
+        })
+    }
+}
+
+/// Every match is fought here, each in a room of its own.
+pub(super) fn map() -> MapId {
+    MapId::by_key("new_arena").expect("maps.toml: the arena")
+}
+
+impl Player {
+    pub(super) fn room(&self) -> Option<u32> {
+        self.bout.as_ref().map(|b| b.room)
+    }
+
+    fn arena_face(&self) -> Face {
+        Face {
+            profession: self.hero.profession,
+            level: self.hero.level,
+            body: self.hero.body,
+            face: self.hero.face,
+        }
+    }
+
+    /// Whether it can be taken to a fight as it is.
+    fn fit(&self, now: f64) -> bool {
+        !self.dead() && !self.editing && !self.jailed() && !self.shackled(now)
+    }
+}
+
+impl World {
+    /// Whether `hero` was saved in the middle of a match.
+    pub(super) fn left_in_arena(hero: &net::Hero) -> bool {
+        hero.map == map()
+    }
+
+    pub(super) fn arena_act(&mut self, id: u32, act: ArenaAct) {
+        match act {
+            ArenaAct::Board(mode) => self.send_board(id, mode),
+            ArenaAct::Ranking(mode, page) => {
+                let ranked = self.arena.ranked(mode);
+                let last = ranked.len().saturating_sub(1) / net::ARENA_PAGE;
+                let first = (page as usize).min(last) * net::ARENA_PAGE;
+                let rows = (first + 1..)
+                    .zip(ranked.iter().skip(first).take(net::ARENA_PAGE))
+                    .map(|(rank, (name, r))| r.row(name, rank as u32))
+                    .collect();
+                self.players[&id].tell(Down::ArenaRanking {
+                    mode,
+                    page: (first / net::ARENA_PAGE) as u32,
+                    total: ranked.len() as u32,
+                    rows,
+                });
+            }
+            ArenaAct::SignUp(mode) => {
+                if let Err(why) = self.sign_up(id, mode) {
+                    self.players[&id].notice(why);
+                }
+            }
+            ArenaAct::Accept => {
+                let fit = self.players[&id].fit(self.now());
+                let Some((room, side)) = self.arena.match_of(id) else {
+                    return;
+                };
+                let m = self.arena.matches.get_mut(&room).unwrap();
+                if m.sides[side].leader != id || !matches!(m.stage, Stage::Called { .. }) {
+                    return;
+                }
+                if !fit {
+                    self.players[&id].notice("arena_unfit");
+                    return;
+                }
+                m.sides[side].accepted = true;
+                for hero in m.sides[side].heroes.clone() {
+                    self.send_arena_state(hero);
+                }
+            }
+            ArenaAct::Leave => {
+                if self.arena.queue.iter().any(|e| e.leader == id) {
+                    self.arena_withdraw(id);
+                } else if self.arena.queue.iter().any(|e| e.heroes.contains(&id)) {
+                    self.players[&id].notice("arena_need_leader");
+                } else {
+                    self.leave_match(id);
+                }
+            }
+        }
+    }
+
+    fn sign_up(&mut self, id: u32, mode: Mode) -> Result<(), &'static str> {
+        let now = self.now();
+        let p = &self.players[&id];
+        let heroes = match mode {
+            Mode::Solo => vec![id],
+            Mode::Team if p.team != Some(id) => return Err("arena_need_leader"),
+            Mode::Team => self.team_members(id),
+        };
+        if mode == Mode::Team && heroes.len() < 2 {
+            return Err("arena_need_team");
+        }
+        if heroes
+            .iter()
+            .any(|h| self.players[h].hero.level < arena::LEVEL)
+        {
+            return Err("arena_need_level");
+        }
+        if !p.fit(now) {
+            return Err("arena_unfit");
+        }
+        if heroes.iter().any(|&h| self.arena_holds(h)) {
+            return Err("arena_busy");
+        }
+        for h in &heroes {
+            let p = &self.players[h];
+            let (day, face) = (self.arena.day, p.arena_face());
+            self.arena.records[mode as usize]
+                .entry(p.hero.name.clone())
+                .and_modify(|r| r.face = face.clone())
+                .or_insert_with(|| Record::new(day, face));
+        }
+        self.arena.queue.push(Entry {
+            mode,
+            leader: id,
+            heroes: heroes.clone(),
+            since: now,
+        });
+        for h in heroes {
+            self.send_arena_state(h);
+        }
+        Ok(())
+    }
+
+    /// Whether hero `id` is signed up, called or fighting.
+    fn arena_holds(&self, id: u32) -> bool {
+        self.arena.queue.iter().any(|e| e.heroes.contains(&id)) || self.arena_called(id)
+    }
+
+    /// Whether hero `id` is called or fighting, when its team must stay as it is.
+    pub(super) fn arena_called(&self, id: u32) -> bool {
+        self.arena.match_of(id).is_some()
+    }
+
+    /// Takes the entry hero `id` is part of out of the queue.
+    pub(super) fn arena_withdraw(&mut self, id: u32) {
+        let Some(i) = self.arena.queue.iter().position(|e| e.heroes.contains(&id)) else {
+            return;
+        };
+        for hero in self.arena.queue.remove(i).heroes {
+            self.send_arena_state(hero);
+        }
+    }
+
+    /// The team `leader` leads changed: what it signed up as is no more.
+    pub(super) fn arena_team_changed(&mut self, leader: u32) {
+        if self
+            .arena
+            .queue
+            .iter()
+            .any(|e| e.mode == Mode::Team && e.heroes.contains(&leader))
+        {
+            self.arena_withdraw(leader);
+        }
+    }
+
+    /// Hero `id` is going, out of the game or by its own wish: out of its match, and home.
+    pub(super) fn leave_match(&mut self, id: u32) {
+        if self.players.get(&id).is_some_and(|p| p.bout.is_some()) {
+            self.arena_return(id);
+        }
+        self.drop_fighter(id);
+    }
+
+    /// Hero `id` is out of its match, wherever it stands.
+    pub(super) fn drop_fighter(&mut self, id: u32) {
+        let Some((room, side)) = self.arena.match_of(id) else {
+            return;
+        };
+        let m = self.arena.matches.get_mut(&room).unwrap();
+        let side = &mut m.sides[side];
+        side.heroes.retain(|&h| h != id);
+        if side.leader == id {
+            match m.stage {
+                // Its leader gave the whole side's answer.
+                Stage::Called { .. } => {
+                    let rest = std::mem::take(&mut side.heroes);
+                    for hero in rest {
+                        self.send_arena_state(hero);
+                    }
+                }
+                _ => side.leader = side.heroes.first().copied().unwrap_or(0),
+            }
+        }
+        self.players.get_mut(&id).unwrap().bout = None;
+        self.send_arena_state(id);
+    }
+
+    /// Whether hero `by` may hurt `q`, if either is in a match: only a foe, while they fight.
+    pub(super) fn arena_allows(&self, by: &Player, q: &Player, now: f64) -> Option<bool> {
+        let (Some(a), Some(b)) = (&by.bout, &q.bout) else {
+            return (by.bout.is_some() || q.bout.is_some()).then_some(false);
+        };
+        Some(
+            a.room == b.room
+                && a.side != b.side
+                && self.arena.matches.get(&a.room).is_some_and(
+                    |m| matches!(m.stage, Stage::Fighting { from, .. } if now >= from),
+                ),
+        )
+    }
+
+    /// Hero `by` took `dealt` life off hero `id`.
+    pub(super) fn arena_hit(&mut self, by: u32, id: u32, dealt: u32) {
+        let bout = |id| {
+            let b = self.players.get(&id)?.bout.as_ref()?;
+            Some((b.room, b.side))
+        };
+        let (Some((room, side)), Some((other, against))) = (bout(by), bout(id)) else {
+            return;
+        };
+        let Some(m) = self.arena.matches.get_mut(&room) else {
+            return;
+        };
+        if room != other
+            || side == against
+            || dealt == 0
+            || !matches!(m.stage, Stage::Fighting { .. })
+        {
+            return;
+        }
+        m.sides[side].score = m.sides[side].score.saturating_add(dealt);
+        let m = &self.arena.matches[&room];
+        for i in 0..2 {
+            for hero in &m.sides[i].heroes {
+                self.players[hero].tell(Down::ArenaScore([m.sides[i].score, m.sides[1 - i].score]));
+            }
+        }
+    }
+
+    fn send_board(&self, id: u32, mode: Mode) {
+        let p = &self.players[&id];
+        let arena = &self.arena;
+        let ranked = arena.ranked(mode);
+        let rank = ranked
+            .iter()
+            .position(|(name, _)| **name == p.hero.name)
+            .map_or(0, |i| i as u32 + 1);
+        let new = Record::new(arena.day, p.arena_face());
+        let me = arena.records[mode as usize]
+            .get(&p.hero.name)
+            .unwrap_or(&new);
+        let mut top: Vec<_> = arena.records[mode as usize]
+            .iter()
+            .filter(|(_, r)| (1..=10).contains(&r.last_rank))
+            .map(|(name, r)| ArenaRow {
+                points: r.last_points,
+                wins: r.last_wins,
+                losses: r.last_losses,
+                ..r.row(name, r.last_rank)
+            })
+            .collect();
+        top.sort_unstable_by_key(|r| r.rank);
+        let fights = arena
+            .matches
+            .values()
+            .filter(|m| m.mode == mode && matches!(m.stage, Stage::Fighting { .. }))
+            .take(FIGHTS)
+            .filter_map(|m| {
+                let side = |s: &Side| {
+                    let p = self.players.get(&s.leader)?;
+                    Some(net::ArenaSide {
+                        name: p.hero.name.clone(),
+                        body: p.hero.body,
+                        face: p.hero.face,
+                        fighters: s.heroes.len() as u32,
+                    })
+                };
+                Some([side(&m.sides[0])?, side(&m.sides[1])?])
+            })
+            .collect();
+        p.tell(Down::ArenaBoard(Box::new(net::ArenaBoard {
+            mode,
+            me: ArenaRow {
+                rank,
+                level: p.hero.level,
+                ..me.row(&p.hero.name, rank)
+            },
+            today: net::ArenaToday {
+                wins: me.today_wins,
+                fights: me.today_fights,
+                honor: me.honor,
+            },
+            top,
+            fights,
+            waiting: arena.queue.iter().filter(|e| e.mode == mode).count() as u32,
+        })));
+    }
+
+    pub(super) fn arena_state(&self, id: u32) -> ArenaState {
+        let now = self.now();
+        let left = |until: f64| (until - now).max(0.0) as u32;
+        if let Some(e) = self.arena.queue.iter().find(|e| e.heroes.contains(&id)) {
+            return ArenaState::Waiting {
+                mode: e.mode,
+                for_ms: (now - e.since) as u32,
+            };
+        }
+        let Some((room, side)) = self.arena.match_of(id) else {
+            return ArenaState::Idle;
+        };
+        let m = &self.arena.matches[&room];
+        let (mine, theirs) = (&m.sides[side], &m.sides[1 - side]);
+        match m.stage {
+            Stage::Called { until } => {
+                let ranked = self.arena.ranked(m.mode);
+                ArenaState::Called {
+                    mode: m.mode,
+                    left_ms: left(until),
+                    leads: mine.leader == id,
+                    accepted: mine.accepted,
+                    rivals: theirs
+                        .names
+                        .iter()
+                        .filter_map(|name| {
+                            let rank = ranked
+                                .iter()
+                                .position(|(n, _)| *n == name)
+                                .map_or(0, |i| i as u32 + 1);
+                            Some(
+                                self.arena.records[m.mode as usize]
+                                    .get(name)?
+                                    .row(name, rank),
+                            )
+                        })
+                        .collect(),
+                }
+            }
+            Stage::Fighting { from, until } => ArenaState::Fighting {
+                mode: m.mode,
+                names: [&mine.names[0], &theirs.names[0]].map(Clone::clone),
+                foes: theirs.heroes.clone(),
+                ready_ms: left(from),
+                left_ms: left(until),
+            },
+            // It stands as it was till they go home.
+            Stage::Over { until } => ArenaState::Fighting {
+                mode: m.mode,
+                names: [&mine.names[0], &theirs.names[0]].map(Clone::clone),
+                foes: Vec::new(),
+                ready_ms: 0,
+                left_ms: left(until),
+            },
+        }
+    }
+
+    fn send_arena_state(&self, id: u32) {
+        if let Some(p) = self.players.get(&id) {
+            p.tell(Down::ArenaState(self.arena_state(id)));
+        }
+    }
+
+    pub(super) fn tick_arena(&mut self, now: f64) {
+        let day = (now / DAY_MS) as u32;
+        if day > self.arena.day {
+            self.end_day(day);
+        }
+        for mode in Mode::ALL {
+            self.call_pairs(mode, now);
+        }
+        let rooms: Vec<u32> = self.arena.matches.keys().copied().collect();
+        for room in rooms {
+            self.tick_match(room, now);
+        }
+    }
+
+    /// Ranks the day that ended, pays its honor and starts the new one.
+    fn end_day(&mut self, day: u32) {
+        self.arena.day = day;
+        let mut ended = Vec::new();
+        for mode in Mode::ALL {
+            let ranks: HashMap<String, u32> = self
+                .arena
+                .ranked(mode)
+                .iter()
+                .zip(1..)
+                .map(|((name, _), rank)| ((*name).clone(), rank))
+                .collect();
+            for (name, r) in &mut self.arena.records[mode as usize] {
+                let rank = ranks
+                    .get(name)
+                    .copied()
+                    .filter(|_| r.today_fights > 0)
+                    .unwrap_or(0);
+                r.honor = r.honor.saturating_add(arena::honor(mode, rank));
+                (r.last_rank, r.last_points) = (rank, r.points);
+                (r.last_wins, r.last_losses) = (r.today_wins, r.today_fights - r.today_wins);
+                (r.day, r.today_wins, r.today_fights) = (day, 0, 0);
+                // Signed up and never fought: nothing to keep.
+                if r.wins + r.losses > 0 {
+                    ended.push((mode, name.clone(), r.clone()));
+                }
+            }
+        }
+        self.save_arena(&ended);
+    }
+
+    fn save_arena(&mut self, rows: &[(Mode, String, Record)]) {
+        if let Err(e) = self.db.save_arena(rows) {
+            eprintln!("saving {} arena records: {e:#}", rows.len());
+        }
+    }
+
+    /// Calls the closest of those waiting for `mode`, pair by pair.
+    fn call_pairs(&mut self, mode: Mode, now: f64) {
+        loop {
+            let arena = &mut self.arena;
+            let average = |e: &Entry| {
+                let sum: u32 = e
+                    .heroes
+                    .iter()
+                    .filter_map(|h| {
+                        let name = &self.players.get(h)?.hero.name;
+                        Some(arena.records[mode as usize].get(name)?.points)
+                    })
+                    .sum();
+                sum / e.heroes.len().max(1) as u32
+            };
+            let waiting: Vec<(usize, arena::Entrant)> = arena
+                .queue
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| e.mode == mode)
+                .map(|(i, e)| {
+                    let entrant = arena::Entrant {
+                        points: average(e),
+                        fighters: e.heroes.len(),
+                        waited_ms: now - e.since,
+                    };
+                    (i, entrant)
+                })
+                .collect();
+            let entrants: Vec<_> = waiting.iter().map(|&(_, e)| e).collect();
+            let Some((a, b)) = arena::pair(&entrants) else {
+                return;
+            };
+            // The later first, so taking it out leaves the other's place.
+            let second = arena.queue.remove(waiting[b].0);
+            let first = arena.queue.remove(waiting[a].0);
+            let side = |e: Entry, points| Side {
+                leader: e.leader,
+                names: e
+                    .heroes
+                    .iter()
+                    .map(|h| self.players[h].hero.name.clone())
+                    .collect(),
+                heroes: e.heroes,
+                points,
+                accepted: false,
+                score: 0,
+            };
+            let sides = [
+                side(first, entrants[a].points),
+                side(second, entrants[b].points),
+            ];
+            let called: Vec<u32> = sides.iter().flat_map(|s| s.heroes.clone()).collect();
+            let room = arena.next;
+            arena.next += 1;
+            arena.matches.insert(
+                room,
+                Match {
+                    mode,
+                    sides,
+                    stage: Stage::Called {
+                        until: now + arena::CALL_MS,
+                    },
+                },
+            );
+            for hero in called {
+                self.send_arena_state(hero);
+            }
+        }
+    }
+
+    fn tick_match(&mut self, room: u32, now: f64) {
+        let m = &self.arena.matches[&room];
+        match m.stage {
+            Stage::Called { until } => {
+                let gone = m.sides.iter().any(|s| s.heroes.is_empty());
+                let ready = m.sides.iter().all(|s| s.accepted);
+                if !gone && !ready && now < until {
+                    return;
+                }
+                let comes = [0, 1].map(|i| {
+                    let s = &m.sides[i];
+                    // One who gave up leaves the other the win, answered yet or not.
+                    let answered = s.accepted || gone;
+                    answered && s.heroes.iter().any(|h| self.players[h].fit(now))
+                });
+                match comes {
+                    [true, true] => self.start_match(room, now),
+                    _ => {
+                        self.decide(room, comes.iter().position(|&c| c));
+                        self.close_match(room);
+                    }
+                }
+            }
+            Stage::Fighting { until, .. } => {
+                let stands = [0, 1].map(|i| {
+                    let heroes = &m.sides[i].heroes;
+                    heroes.iter().any(|h| !self.players[h].dead())
+                });
+                if stands == [true, true] && now < until {
+                    return;
+                }
+                let winner = match stands {
+                    [true, false] => Some(0),
+                    [false, true] => Some(1),
+                    // An even fight has no winner.
+                    _ => match m.sides[0].score.cmp(&m.sides[1].score) {
+                        std::cmp::Ordering::Greater => Some(0),
+                        std::cmp::Ordering::Less => Some(1),
+                        std::cmp::Ordering::Equal => None,
+                    },
+                };
+                self.decide(room, winner);
+                let m = self.arena.matches.get_mut(&room).unwrap();
+                m.stage = Stage::Over {
+                    until: now + arena::OVER_MS,
+                };
+                for hero in m
+                    .sides
+                    .iter()
+                    .flat_map(|s| s.heroes.clone())
+                    .collect::<Vec<_>>()
+                {
+                    self.send_arena_state(hero);
+                }
+            }
+            Stage::Over { until } => {
+                if now >= until {
+                    self.close_match(room);
+                }
+            }
+        }
+    }
+
+    /// Takes both sides to the arena, whole and with nothing on them, those who can come.
+    fn start_match(&mut self, room: u32, now: f64) {
+        let m = self.arena.matches.get_mut(&room).unwrap();
+        let from = now + arena::READY_MS;
+        m.stage = Stage::Fighting {
+            from,
+            until: from + m.mode.fight_ms(),
+        };
+        let mut left = Vec::new();
+        for side in &mut m.sides {
+            side.heroes.retain(|h| {
+                let fit = self.players[h].fit(now);
+                if !fit {
+                    left.push(*h);
+                }
+                fit
+            });
+            if !side.heroes.contains(&side.leader) {
+                side.leader = side.heroes[0];
+            }
+        }
+        let sides = [0, 1].map(|i| m.sides[i].heroes.clone());
+        for (side, heroes) in sides.iter().enumerate() {
+            for &id in heroes {
+                let p = self.players.get_mut(&id).unwrap();
+                p.bout = Some(Bout {
+                    room,
+                    side,
+                    map: p.hero.map,
+                    cell: p.hero.cell,
+                    hp: p.hero.hp,
+                    mp: p.hero.mp,
+                    market_from: p.market_from,
+                });
+                let cell = self.open_cell(id, map(), STARTS[side], SPREAD).to_array();
+                self.players[&id].tell(Down::Place { map: map(), cell });
+                self.relocate(id, map(), cell);
+                self.freshen(id, None, now);
+            }
+        }
+        for id in sides.iter().flatten().chain(&left) {
+            self.send_arena_state(*id);
+        }
+    }
+
+    /// Nothing ails or helps hero `id` any more; its life and mana are `vitals`, or full.
+    fn freshen(&mut self, id: u32, vitals: Option<(u32, u32)>, now: f64) {
+        let p = self.players.get_mut(&id).unwrap();
+        let max = p.stats();
+        let (hp, mp) = vitals.unwrap_or((max.max_hp, max.max_mp));
+        (p.hero.hp, p.hero.mp) = (hp.clamp(1, max.max_hp.max(1)), mp.min(max.max_mp));
+        p.hero.protected_until = 0;
+        p.fight.cleanse();
+        p.fight.status.reset();
+        p.fight.praying = false;
+        p.fight.xp_at = now;
+        p.dirty = true;
+        self.refresh_look(id);
+        self.send_me(id);
+    }
+
+    /// Puts hero `id` back where it was called from, as it was.
+    fn arena_return(&mut self, id: u32) {
+        let now = self.now();
+        let Some(bout) = self.players.get_mut(&id).and_then(|p| p.bout.take()) else {
+            return;
+        };
+        let cell = self
+            .open_cell(id, bout.map, IVec2::from_array(bout.cell), ARRIVAL)
+            .to_array();
+        let p = &self.players[&id];
+        p.tell(Down::Place {
+            map: bout.map,
+            cell,
+        });
+        let dead = p.dead();
+        self.relocate(id, bout.map, cell);
+        self.players.get_mut(&id).unwrap().market_from = bout.market_from;
+        if dead {
+            self.rise(id, now);
+        }
+        self.freshen(id, Some((bout.hp, bout.mp)), now);
+        let p = self.players.get_mut(&id).unwrap();
+        p.hero.protected_until = now as u64 + PROTECTION_MS;
+        Self::save_player(&mut self.db, p);
+    }
+
+    /// The match is `winner`'s, or neither's: moves everyone's points and tells them.
+    fn decide(&mut self, room: u32, winner: Option<usize>) {
+        let m = &self.arena.matches[&room];
+        let records = &mut self.arena.records[m.mode as usize];
+        let mut changed = Vec::new();
+        for (i, side) in m.sides.iter().enumerate() {
+            let won = winner == Some(i);
+            let stake = arena::stake(side.points, m.sides[1 - i].points, won);
+            for name in &side.names {
+                let Some(r) = records.get_mut(name) else {
+                    continue;
+                };
+                let before = r.points;
+                r.points = r.points.saturating_add_signed(stake);
+                r.wins += u32::from(won);
+                r.losses += u32::from(!won);
+                r.today_wins += u32::from(won);
+                r.today_fights += 1;
+                if let Some(p) = self.players.values().find(|p| p.hero.name == *name) {
+                    p.tell(Down::ArenaResult {
+                        won,
+                        points: r.points,
+                        change: r.points as i32 - before as i32,
+                    });
+                }
+                changed.push((m.mode, name.clone(), r.clone()));
+            }
+        }
+        self.save_arena(&changed);
+    }
+
+    /// Everyone still there goes home.
+    fn close_match(&mut self, room: u32) {
+        let Some(m) = self.arena.matches.remove(&room) else {
+            return;
+        };
+        for id in m.sides.into_iter().flat_map(|s| s.heroes) {
+            self.arena_return(id);
+            self.send_arena_state(id);
+        }
+    }
+}

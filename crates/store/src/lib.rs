@@ -163,6 +163,25 @@ pub fn open(path: &Path) -> Result<Connection> {
             PRIMARY KEY (receiver, sender, kind, day)
         );
         CREATE INDEX IF NOT EXISTS present_day ON present(day);
+        CREATE TABLE IF NOT EXISTS arena (
+            hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
+            -- net::ArenaMode's number: 0 solo, 1 team.
+            mode INTEGER NOT NULL,
+            points INTEGER NOT NULL,
+            wins INTEGER NOT NULL,
+            losses INTEGER NOT NULL,
+            honor INTEGER NOT NULL,
+            -- The day, since 1970, that today's numbers are of.
+            day INTEGER NOT NULL,
+            today_wins INTEGER NOT NULL,
+            today_fights INTEGER NOT NULL,
+            -- How it stood when the day before ended; rank 0 if it didn't fight then.
+            last_rank INTEGER NOT NULL,
+            last_points INTEGER NOT NULL,
+            last_wins INTEGER NOT NULL,
+            last_losses INTEGER NOT NULL,
+            PRIMARY KEY (hero, mode)
+        );
         PRAGMA user_version = {SCHEMA};"
     ))?;
     Ok(c)

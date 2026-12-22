@@ -4,6 +4,8 @@ use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 use std::path::Path;
 
+use crate::world::arena::{Face, Record};
+
 /// Heroes an account may have.
 const HEROES: usize = 3;
 
@@ -111,6 +113,69 @@ impl Db {
                     entry.addition
                 ])?;
             }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn arena(&self) -> Result<Vec<(net::ArenaMode, String, Record)>> {
+        let mut stmt = self.0.prepare(
+            "SELECT arena.mode, hero.name, points, wins, losses, honor, day, today_wins, today_fights,
+                last_rank, last_points, last_wins, last_losses, profession, level, body, face
+             FROM arena JOIN hero ON hero.name = arena.hero",
+        )?;
+        Ok(stmt
+            .query_map([], |r| {
+                Ok((
+                    net::ArenaMode::from_number(r.get(0)?).unwrap_or_default(),
+                    r.get(1)?,
+                    Record {
+                        points: r.get(2)?,
+                        wins: r.get(3)?,
+                        losses: r.get(4)?,
+                        honor: r.get(5)?,
+                        day: r.get(6)?,
+                        today_wins: r.get(7)?,
+                        today_fights: r.get(8)?,
+                        last_rank: r.get(9)?,
+                        last_points: r.get(10)?,
+                        last_wins: r.get(11)?,
+                        last_losses: r.get(12)?,
+                        face: Face {
+                            profession: r.get(13)?,
+                            level: r.get(14)?,
+                            body: r.get(15)?,
+                            face: r.get(16)?,
+                        },
+                    },
+                ))
+            })?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
+    pub fn save_arena(&mut self, rows: &[(net::ArenaMode, String, Record)]) -> Result<()> {
+        let tx = self.0.transaction()?;
+        for (mode, name, r) in rows {
+            tx.execute(
+                "INSERT OR REPLACE INTO arena (hero, mode, points, wins, losses, honor, day,
+                    today_wins, today_fights, last_rank, last_points, last_wins, last_losses)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                params![
+                    name,
+                    mode.number(),
+                    r.points,
+                    r.wins,
+                    r.losses,
+                    r.honor,
+                    r.day,
+                    r.today_wins,
+                    r.today_fights,
+                    r.last_rank,
+                    r.last_points,
+                    r.last_wins,
+                    r.last_losses
+                ],
+            )?;
         }
         tx.commit()?;
         Ok(())

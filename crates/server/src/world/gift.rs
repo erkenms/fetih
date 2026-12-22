@@ -159,7 +159,7 @@ impl World {
         if p.dead()
             || woman == rules::hero::Look::is_female(p.hero.body)
             || now < q.fight.status.invisible_until
-            || q.hero.map != p.hero.map
+            || !p.heroes.contains(&to)
             || far(q.cell(), p.cell()) > net::GIFT_REACH
         {
             return;
