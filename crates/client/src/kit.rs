@@ -23,7 +23,7 @@ pub const KEY_CAP: [f32; 4] = [0.003, 0.006, 0.0116, 0.9];
 const INSET: [f32; 4] = [12.0 / 255.0, 26.0 / 255.0, 36.0 / 255.0, 0.55];
 const TITLE_PX: f32 = 13.0;
 
-const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
+pub const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
     [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0]
 }
 
