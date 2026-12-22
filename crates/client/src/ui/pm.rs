@@ -8,10 +8,10 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use super::friends::{Friends, LIST_KEY, LIST_SIZE};
 use super::*;
 
 pub(super) const WINDOW_KEY: &str = "0-2232";
-pub(super) const LIST_KEY: &str = "0-2002";
 pub(super) const BLACK_KEY: &str = "0-239";
 pub(super) const HISTORY_KEY: &str = "0-218";
 
@@ -64,20 +64,13 @@ const UNREAD_COOLDOWN_MS: f64 = 200.0;
 /// Refresh interval for open PM windows' online/offline status.
 const STATUS_REFRESH_MS: f64 = 5000.0;
 
-const STATUS_GEM: f32 = 14.0;
+pub(super) const STATUS_GEM: f32 = 14.0;
 
 const CONCEAL_TEX: &str = "data/interface/Style01/chatsystem/CSConceal.dds";
 const CONCEAL_CLICK_TEX: &str = "data/interface/Style01/chatsystem/CSConcealClick.dds";
 const MORE_TEX: &str = "data/interface/Style01/chatsystem/CSMore.dds";
 const MORE_CLICK_TEX: &str = "data/interface/Style01/chatsystem/CSMoreClick.dds";
 const FLASH_TEX: &str = "data/main/CSSashGloom.dds";
-
-/// `CDlgFriendList` (`CHATGUI.ini` 0-2002, `CSChatListGB01.bmp`).
-const LIST_SIZE: Vec2 = Vec2::new(183.0, 362.0);
-const LIST_CLOSE_AT: Vec2 = Vec2::new(154.0, 9.0);
-const LIST_INNER_AT: Vec2 = Vec2::new(13.0, 31.0);
-const LIST_INNER_SIZE: Vec2 = Vec2::new(157.0, 315.0);
-const LIST_ROW_H: f32 = 26.0;
 
 /// `CDlgBlack` (`GUI.ini` 0-239, `BlackNameRecord` cap 50, edit limit 15 = `0xf`).
 const BLACKLIST_MAX: usize = 50;
@@ -138,8 +131,7 @@ pub(crate) struct PmUi {
     pub moving: Option<usize>,
 
     pub list_open: bool,
-    pub list_scroll: usize,
-    list_rect: Option<(Vec2, Vec2)>,
+    pub friends: Friends,
 
     pub blacklist: Vec<String>,
     pub blacklist_open: bool,
@@ -176,8 +168,7 @@ impl PmUi {
             hidden_names: Vec::new(),
             moving: None,
             list_open: false,
-            list_scroll: 0,
-            list_rect: None,
+            friends: Friends::new(),
             blacklist: Vec::new(),
             blacklist_open: false,
             blacklist_input: TextInput::new(BLACKLIST_NAME_LIMIT),
@@ -417,8 +408,9 @@ impl Ui {
         );
     }
 
-    pub fn keep_pm_in(&mut self, blacklist_file: PathBuf, log_dir: PathBuf) {
+    pub fn keep_pm_in(&mut self, blacklist_file: PathBuf, friends: PathBuf, log_dir: PathBuf) {
         self.pm.keep_in(blacklist_file, log_dir);
+        self.pm.friends.keep_in(friends);
     }
 
     /// Sets the hero's own appearance for the self portrait in PM windows.
@@ -429,6 +421,7 @@ impl Ui {
 
     /// Updates a PM session with live details from the server (`Down::WhisperDetails`).
     pub fn apply_whisper_details(&mut self, d: net::WhisperDetails) {
+        self.friend_details(&d);
         if let Some(s) = self
             .pm
             .sessions
@@ -794,6 +787,9 @@ impl Ui {
         }
         if self.pm.list_open {
             self.pm.list_open = false;
+            if self.chat_focus == ChatFocus::Friend {
+                self.chat_focus = ChatFocus::None;
+            }
             return true;
         }
         for i in (0..self.pm.sessions.len()).rev() {
@@ -921,6 +917,10 @@ impl Ui {
                 self.moving = Some(("239", self.mouse - offset));
                 true
             }
+            "2002-name" => {
+                self.chat_focus = ChatFocus::Friend;
+                true
+            }
             "239-1700" => {
                 self.chat_focus = ChatFocus::Blacklist;
                 true
@@ -1007,6 +1007,9 @@ impl Ui {
             return Some(Hit::Click);
         }
 
+        if self.friends_activate(down) {
+            return Some(Hit::Click);
+        }
         match down {
             "pm-conceal" => {
                 self.toggle_conceal_pm();
@@ -1018,6 +1021,9 @@ impl Ui {
             }
             "2002-2334" => {
                 self.pm.list_open = false;
+                if self.chat_focus == ChatFocus::Friend {
+                    self.chat_focus = ChatFocus::None;
+                }
                 Some(Hit::Click)
             }
             "239-1696" => {
@@ -1167,16 +1173,17 @@ impl Ui {
             return true;
         }
         if self.pm.list_open
-            && let Some((at, size)) = self.pm.list_rect
+            && let Some((at, size)) = self.pm.friends.rect
             && inside(at, size)
         {
             if delta < 0 {
-                self.pm.list_scroll = self
+                self.pm.friends.scroll = self
                     .pm
-                    .list_scroll
+                    .friends
+                    .scroll
                     .saturating_add(delta.unsigned_abs() as usize);
             } else {
-                self.pm.list_scroll = self.pm.list_scroll.saturating_sub(delta as usize);
+                self.pm.friends.scroll = self.pm.friends.scroll.saturating_sub(delta as usize);
             }
             return true;
         }
@@ -1356,7 +1363,8 @@ impl Ui {
     pub(super) fn pm_windows(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
         self.pm_dock(gfx, f, dpi, now);
         self.pm_chat_windows(gfx, f, dpi, now);
-        self.pm_contact_list(gfx, f, dpi, now);
+        self.ask_friends(now);
+        self.contact_list(gfx, f, dpi, now);
         self.pm_blacklist_window(gfx, f, dpi, now);
         self.pm_history_window(gfx, f, dpi, now);
     }
@@ -1616,68 +1624,6 @@ impl Ui {
         }
     }
 
-    /// `CDlgFriendList` (`CHATGUI.ini` 0-2002, `CSChatListGB01.bmp`).
-    fn pm_contact_list(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
-        if !self.pm.list_open {
-            self.pm.list_rect = None;
-            return;
-        }
-        let Some(home) = self.at(LIST_KEY) else {
-            return;
-        };
-        let prev = f.set_snap_origin(home);
-        let title = data::text("pm_contacts");
-        self.titled_panel(gfx, f, LIST_KEY, (home, LIST_SIZE), title, false, dpi);
-        Self::well(gfx, f, home + LIST_INNER_AT, LIST_INNER_SIZE);
-
-        self.close_button(gfx, f, "2002-2334", home + LIST_CLOSE_AT);
-
-        let inner_at = home + LIST_INNER_AT;
-        self.pm.list_rect = Some((inner_at, LIST_INNER_SIZE));
-        let order = self.pm.dock_indices();
-        let visible = (LIST_INNER_SIZE.y / LIST_ROW_H) as usize;
-        let max_scroll = order.len().saturating_sub(visible);
-        self.pm.list_scroll = self.pm.list_scroll.min(max_scroll);
-        for (r, &idx) in order
-            .iter()
-            .skip(self.pm.list_scroll)
-            .take(visible)
-            .enumerate()
-        {
-            let s = &self.pm.sessions[idx];
-            let row_at = inner_at + Vec2::new(2.0, 2.0 + r as f32 * LIST_ROW_H);
-            let row_size = Vec2::new(LIST_INNER_SIZE.x - 4.0, LIST_ROW_H - 2.0);
-            let key = format!("pm-list {idx}");
-            let hovered = self.hit(self.mouse) == Some(key.as_str());
-            if hovered {
-                kit::fill(gfx, f, row_at, row_size, [0.16, 0.28, 0.38, 0.65]);
-            }
-            let face_path = profile::face(s.body, s.face);
-            if gfx.texture_size(&face_path).is_some() {
-                f.sprite(&face_path, row_at + Vec2::new(2.0, 2.0), Vec2::splat(20.0));
-            }
-            let color = if s.unread && ((now / FLASH_MS) as u64).is_multiple_of(2) {
-                GOLD_COLOR
-            } else if s.unread {
-                HEADER_COLOR
-            } else {
-                WHITE
-            };
-            let npx = self.font.fit(&s.name, row_size.x - 28.0, PX);
-            self.font.draw(
-                gfx,
-                f,
-                &s.name,
-                row_at + Vec2::new(26.0, 4.0),
-                npx,
-                color,
-                dpi,
-            );
-            self.hot.push((key, row_at, row_size, true));
-        }
-        f.restore_snap_origin(prev);
-    }
-
     /// `CDlgBlack` (`GUI.ini` 0-239): client-side blacklist (up to 50 names).
     fn pm_blacklist_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
         if !self.pm.blacklist_open {
@@ -1768,7 +1714,7 @@ impl Ui {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn draw_single_input(
+    pub(super) fn draw_single_input(
         &self,
         gfx: &mut Gfx,
         f: &mut Frame,
@@ -2017,7 +1963,11 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let bl = dir.join("blacklist.txt");
         let logs = dir.join("logs");
-        ui.keep_pm_in(bl.clone(), logs.clone());
+        ui.keep_pm_in(
+            bl.clone(),
+            std::env::temp_dir().join("fetih-no-friends"),
+            logs.clone(),
+        );
 
         ui.open_blacklist(Some("Spammer"));
         ui.blacklist_add_current();

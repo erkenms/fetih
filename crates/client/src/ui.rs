@@ -29,6 +29,7 @@ mod booth;
 mod broadcast;
 pub mod cards;
 mod face;
+mod friends;
 pub mod gifts;
 mod nobility;
 pub mod path;
@@ -1376,6 +1377,7 @@ enum ChatFocus {
     /// A whisper window's line.
     Whisper(usize),
     Blacklist,
+    Friend,
     BankName,
     BankSilver,
     BoothPrice,
@@ -2846,6 +2848,7 @@ impl Ui {
                 "130-1503" => held |= sheet,
                 "130-1007" => held |= self.bag,
                 "403-2542" => held |= self.arena.open.is_some(),
+                "130-1024" => held |= self.pm.list_open,
                 "130-1006" => {
                     held |= self.pk_flashing(hero.pk_mode, now);
                     art = PK_MODES
@@ -4231,6 +4234,7 @@ impl Ui {
             ChatFocus::Message => Some(&mut self.chat_input),
             ChatFocus::Whisper(i) => self.pm.sessions.get_mut(i).map(|w| &mut w.input),
             ChatFocus::Blacklist => Some(&mut self.pm.blacklist_input),
+            ChatFocus::Friend => Some(&mut self.pm.friends.input),
             ChatFocus::BankName => self.bank.as_mut().map(|b| &mut b.name),
             ChatFocus::Donation => self.nobility.amount.as_mut(),
             ChatFocus::BankSilver => self.bank.as_mut().map(|b| &mut b.amount),
@@ -4278,6 +4282,10 @@ impl Ui {
                 }
                 ChatFocus::Blacklist => {
                     self.blacklist_add_current();
+                    true
+                }
+                ChatFocus::Friend => {
+                    self.add_typed_friend();
                     true
                 }
                 ChatFocus::Message => {
@@ -7683,6 +7691,7 @@ impl Ui {
                 }
             }
             "130-1006" => self.pk_open = !self.pk_open,
+            "130-1024" => self.pm.list_open = !self.pm.list_open,
             "191-0" | "191-1" | "191-2" | "191-3" => {
                 self.pk_open = false;
                 return Hit::PkMode(PK_MODES[usize::from(key.as_bytes()[4] - b'0')].0);

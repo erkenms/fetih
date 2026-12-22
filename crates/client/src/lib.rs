@@ -1055,6 +1055,7 @@ impl Game {
             ui.bar.keep_in(dir.join("item bars").join(&hero.name));
             ui.keep_pm_in(
                 dir.join("blacklists").join(&hero.name),
+                dir.join("friends").join(&hero.name),
                 dir.join("chat logs").join(&hero.name),
             );
         }
