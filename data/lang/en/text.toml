@@ -123,8 +123,6 @@ tag_world = "[World]"
 # Who a line is to when it's to no one in particular.
 everyone = "All"
 whisper_offline = "%s is not online."
-pm_online = "Online"
-pm_offline = "Offline"
 pm_contacts = "Contacts"
 pm_blacklist = "Blacklist"
 pm_history = "Chat History"

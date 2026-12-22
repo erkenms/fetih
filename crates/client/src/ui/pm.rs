@@ -15,17 +15,17 @@ pub(super) const LIST_KEY: &str = "0-2002";
 pub(super) const BLACK_KEY: &str = "0-239";
 pub(super) const HISTORY_KEY: &str = "0-218";
 
-const WINDOW_SIZE: Vec2 = Vec2::new(449.0, 319.0);
+const WINDOW_SIZE: Vec2 = Vec2::new(449.0, 372.0);
 const TITLE_AT: Vec2 = Vec2::new(90.0, 14.0);
 const TITLE_SIZE: Vec2 = Vec2::new(269.0, 21.0);
 const PORTRAIT_PEER: Vec2 = Vec2::new(361.0, 73.0);
-const PORTRAIT_SELF: Vec2 = Vec2::new(361.0, 213.0);
+const PORTRAIT_SELF: Vec2 = Vec2::new(361.0, 260.0);
 const PORTRAIT_SIZE: Vec2 = Vec2::splat(64.0);
 const NOBLE_BADGE_AT: Vec2 = Vec2::new(360.0, 27.0);
 const NOBLE_TITLE_AT: Vec2 = Vec2::new(394.0, 37.0);
 const LOG_AT: Vec2 = Vec2::new(21.0, 48.0);
-const LOG_SIZE: Vec2 = Vec2::new(317.0, 135.0);
-const INPUT_AT: Vec2 = Vec2::new(21.0, 216.0);
+const LOG_SIZE: Vec2 = Vec2::new(317.0, 204.0);
+const INPUT_AT: Vec2 = Vec2::new(21.0, 264.0);
 const INPUT_SIZE: Vec2 = Vec2::new(317.0, 60.0);
 
 /// `CDlgEmotion::RefreshEmotion`: 21 (`0x15`) emotes per page, 7 columns × 3 rows.
@@ -33,6 +33,7 @@ const EMOTE_COLS: usize = 7;
 const EMOTE_ROWS: usize = 3;
 const EMOTE_PER_PAGE: usize = EMOTE_COLS * EMOTE_ROWS;
 const EMOTE_CELL: f32 = 34.0;
+const EMOTE_SIZE: Vec2 = Vec2::new(LOG_SIZE.x, 135.0);
 
 /// `CChatInfoMgr::AddNewMsgText` sender header color (`0xFFC8FA96`).
 const HEADER_COLOR: [f32; 4] = [
@@ -57,20 +58,13 @@ const UNREAD_COOLDOWN_MS: f64 = 200.0;
 /// Refresh interval for open PM windows' online/offline status.
 const STATUS_REFRESH_MS: f64 = 5000.0;
 
-/// The box under the peer's portrait.
-const STATUS_BOX_AT: Vec2 = Vec2::new(354.0, 153.0);
-const STATUS_BOX_SIZE: Vec2 = Vec2::new(78.0, 33.0);
-const OFFLINE_COLOR: [f32; 4] = [0.68, 0.62, 0.62, 1.0];
+const STATUS_GEM: f32 = 16.0;
 
 const CONCEAL_TEX: &str = "data/interface/Style01/chatsystem/CSConceal.dds";
 const CONCEAL_CLICK_TEX: &str = "data/interface/Style01/chatsystem/CSConcealClick.dds";
 const MORE_TEX: &str = "data/interface/Style01/chatsystem/CSMore.dds";
 const MORE_CLICK_TEX: &str = "data/interface/Style01/chatsystem/CSMoreClick.dds";
 const FLASH_TEX: &str = "data/main/CSSashGloom.dds";
-const ONLINE_ORB_TEX: &str = "data/interface/Roulette/Big/GreenballPic.dds";
-const ONLINE_RING_TEX: &str = "data/interface/JiangHu/BallFrame3.dds";
-const OFFLINE_ORB_TEX: &str = "data/interface/Style01/SkillBall/SkillBallPic16.dds";
-const OFFLINE_RING_TEX: &str = "data/interface/JiangHu/BallFrame1.dds";
 
 /// `CDlgFriendList` (`CHATGUI.ini` 0-2002, `CSChatListGB01.bmp`).
 const LIST_SIZE: Vec2 = Vec2::new(183.0, 362.0);
@@ -1395,7 +1389,6 @@ impl Ui {
                 (TITLE_AT, TITLE_SIZE),
                 (LOG_AT - 4.0, LOG_SIZE + 8.0),
                 (INPUT_AT - 4.0, INPUT_SIZE + 8.0),
-                (STATUS_BOX_AT, STATUS_BOX_SIZE),
             ] {
                 Self::well(gfx, f, origin + at, size);
             }
@@ -1433,64 +1426,10 @@ impl Ui {
                 f.sprite(&self_face, origin + PORTRAIT_SELF, PORTRAIT_SIZE);
             }
 
-            // Online / Offline socketed gem indicator inside the framed box beneath the peer portrait.
             if let Some(online) = self.pm.sessions[i].online {
-                let (label, color, orb_tex, orb_uv, ring_tex) = if online {
-                    (
-                        data::text("pm_online"),
-                        HEADER_COLOR,
-                        ONLINE_ORB_TEX,
-                        [0.0, 0.0, 24.0 / 32.0, 24.0 / 32.0],
-                        ONLINE_RING_TEX,
-                    )
-                } else {
-                    (
-                        data::text("pm_offline"),
-                        OFFLINE_COLOR,
-                        OFFLINE_ORB_TEX,
-                        [4.0 / 32.0, 4.0 / 32.0, 28.0 / 32.0, 28.0 / 32.0],
-                        OFFLINE_RING_TEX,
-                    )
-                };
-                let ring_size = 18.0;
-                let orb_size = 12.0;
-                let gap = 5.0;
-                let lpx = self
-                    .font
-                    .fit(label, STATUS_BOX_SIZE.x - ring_size - gap - 8.0, 12.0);
-                let lw = self.font.width(label, lpx);
-                let total_w = ring_size + gap + lw;
-                let bx = origin.x + STATUS_BOX_AT.x + ((STATUS_BOX_SIZE.x - total_w) * 0.5).floor();
-                let ring_at = Vec2::new(
-                    bx,
-                    origin.y + STATUS_BOX_AT.y + ((STATUS_BOX_SIZE.y - ring_size) * 0.5).floor(),
-                );
-                let orb_at = ring_at + Vec2::splat((ring_size - orb_size) * 0.5);
-                if gfx.texture_size(orb_tex).is_some() {
-                    f.quad(orb_tex, orb_at, Vec2::splat(orb_size), orb_uv, WHITE);
-                }
-                if gfx.texture_size(ring_tex).is_some() {
-                    f.quad(
-                        ring_tex,
-                        ring_at,
-                        Vec2::splat(ring_size),
-                        [10.0 / 64.0, 9.0 / 64.0, 54.0 / 64.0, 54.0 / 64.0],
-                        WHITE,
-                    );
-                }
-                let by = origin.y + STATUS_BOX_AT.y + ((STATUS_BOX_SIZE.y - lpx) * 0.5).floor();
-                let lx = bx + ring_size + gap;
-                self.font.draw(
-                    gfx,
-                    f,
-                    label,
-                    Vec2::new(lx + 1.0, by + 1.0),
-                    lpx,
-                    BLACK,
-                    dpi,
-                );
-                self.font
-                    .draw(gfx, f, label, Vec2::new(lx, by), lpx, color, dpi);
+                let gem = if online { "gem_online" } else { "gem_offline" };
+                let at = origin + PORTRAIT_PEER - 6.0;
+                Self::art(gfx, f, gem, at, Vec2::splat(STATUS_GEM));
             }
 
             // Nobility badge & title above target portrait (`2232-2015` / `2232-2011`).
@@ -1513,9 +1452,9 @@ impl Ui {
             let close = format!("2232-2334#{i}");
             self.close_button(gfx, f, &close, origin + Vec2::new(414.0, 15.0));
             for (key, word, at) in [
-                ("2232-2234", "pm_send", Vec2::new(300.0, 288.0)),
-                ("2232-2336", "noble_close", Vec2::new(370.0, 288.0)),
-                ("2232-2337", "pm_tip_details", Vec2::new(278.0, 188.0)),
+                ("2232-2234", "pm_send", Vec2::new(278.0, 337.0)),
+                ("2232-2336", "noble_close", Vec2::new(361.0, 337.0)),
+                ("2232-2337", "pm_tip_details", Vec2::new(361.0, 200.0)),
             ] {
                 let key = format!("{key}#{i}");
                 let word = (data::text(word), arena::GOLD);
@@ -1526,19 +1465,19 @@ impl Ui {
                 (
                     "2232-2331",
                     "csemotion",
-                    Vec2::new(18.0, 188.0),
+                    Vec2::new(18.0, 337.0),
                     Vec2::new(23.0, 23.0),
                 ),
                 (
                     "2232-2332",
                     "csdialog",
-                    Vec2::new(47.0, 188.0),
+                    Vec2::new(47.0, 337.0),
                     Vec2::new(23.0, 23.0),
                 ),
                 (
                     "2232-2333",
                     "csblacklist",
-                    Vec2::new(76.0, 188.0),
+                    Vec2::new(76.0, 337.0),
                     Vec2::new(23.0, 23.0),
                 ),
             ] {
@@ -1551,7 +1490,9 @@ impl Ui {
             // Level label & value (`2232-2012` / `2232-2013`).
             if let Some(level) = self.pm.sessions[i].level {
                 let lv = data::text("tip_level").replace("%s", &level.to_string());
-                let lv_at = origin + Vec2::new(112.0, 193.0);
+                let x = PORTRAIT_PEER.x
+                    + ((PORTRAIT_SIZE.x - self.font.width(&lv, 12.0)) / 2.0).floor();
+                let lv_at = origin + Vec2::new(x, 150.0);
                 self.font
                     .draw(gfx, f, &lv, lv_at + Vec2::ONE, 12.0, BLACK, dpi);
                 self.font.draw(gfx, f, &lv, lv_at, 12.0, WHITE, dpi);
@@ -1567,7 +1508,8 @@ impl Ui {
             } else {
                 ("cschathearts1", Vec2::new(23.0, 23.0))
             };
-            let heart_at = origin + Vec2::new(228.0, 188.0);
+            let x = PORTRAIT_PEER.x + ((PORTRAIT_SIZE.x - heart_size.x) / 2.0).floor();
+            let heart_at = origin + Vec2::new(x, 170.0);
             if let Some(path) = self.picture(heart_sec, 0).map(str::to_owned) {
                 self.pic(gfx, f, &path, heart_at);
             }
@@ -1625,10 +1567,11 @@ impl Ui {
 
             // Inline emotion picker (`2232-2338`, `CSEmotionBG.bmp`, 7×3 per page).
             if let Some(page) = self.pm.sessions[i].emotion_page {
-                let pop_at = origin + LOG_AT;
-                kit::fill(gfx, f, pop_at, LOG_SIZE, kit::WELL);
-                kit::outline(gfx, f, pop_at, LOG_SIZE, kit::BRASS);
-                self.hot.push(("2232-2338".into(), pop_at, LOG_SIZE, false));
+                let pop_at = origin + LOG_AT + Vec2::Y * (LOG_SIZE.y - EMOTE_SIZE.y);
+                kit::fill(gfx, f, pop_at, EMOTE_SIZE, kit::WELL);
+                kit::outline(gfx, f, pop_at, EMOTE_SIZE, kit::BRASS);
+                self.hot
+                    .push(("2232-2338".into(), pop_at, EMOTE_SIZE, false));
                 let first_e = page * EMOTE_PER_PAGE;
                 let count = EMOTE_PER_PAGE.min(self.emotions.len().saturating_sub(first_e));
                 for e in 0..count {
@@ -1644,8 +1587,8 @@ impl Ui {
                     ));
                 }
                 let pages = self.emotions.len().div_ceil(EMOTE_PER_PAGE).max(1);
-                let prev_at = pop_at + Vec2::new(LOG_SIZE.x - 62.0, LOG_SIZE.y - 26.0);
-                let next_at = pop_at + Vec2::new(LOG_SIZE.x - 20.0, LOG_SIZE.y - 26.0);
+                let prev_at = pop_at + Vec2::new(EMOTE_SIZE.x - 62.0, EMOTE_SIZE.y - 26.0);
+                let next_at = pop_at + Vec2::new(EMOTE_SIZE.x - 20.0, EMOTE_SIZE.y - 26.0);
                 for (key, art, at) in [
                     ("2338-2002", "ranking_back", prev_at),
                     ("2338-2003", "ranking_next", next_at),

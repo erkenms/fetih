@@ -124,8 +124,6 @@ tag_world = "[Dünya]"
 # Who a line is to when it's to no one in particular.
 everyone = "Hepsi"
 whisper_offline = "%s çevrimiçi değil."
-pm_online = "Çevrimiçi"
-pm_offline = "Çevrimdışı"
 pm_contacts = "Kişiler"
 pm_blacklist = "Kara Liste"
 pm_history = "Sohbet Geçmişi"
