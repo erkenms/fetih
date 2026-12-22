@@ -175,6 +175,8 @@ impl Steed {
 pub struct Npc {
     pub id: u32,
     pub name: String,
+    /// Its key in `npcs.toml` when its name is that file's, said again in a new language.
+    pub key: Option<String>,
     pub dir: u8,
     pub cell: IVec2,
     pub pos: Vec2,
@@ -208,6 +210,16 @@ pub struct Npc {
 }
 
 impl Npc {
+    /// Its name in the language set now, when it's `npcs.toml`'s.
+    pub fn relang(&mut self) {
+        if let Some(n) = self.key.as_deref().and_then(|k| data::get().npc(k)) {
+            self.name = n.name.clone();
+        }
+        if let Some(next) = &mut self.turning {
+            next.relang();
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn load(
         vfs: &Vfs,
@@ -274,6 +286,7 @@ impl Npc {
         Some(Npc {
             id,
             name,
+            key: None,
             dir,
             cell,
             pos,
@@ -1243,6 +1256,7 @@ impl Game {
                     Some(data::Job::Booth(num)) => Some(num),
                     _ => None,
                 });
+                let named = name.is_none().then(|| key.clone());
                 let name = name
                     .or_else(|| data::get().npc(&key).map(|n| n.name.clone()))
                     .unwrap_or(key);
@@ -1251,6 +1265,7 @@ impl Game {
                     Npc::load(&self.vfs, &self.db, &self.world, id, name, look, dir, cell)
                 {
                     npc.booth = booth;
+                    npc.key = named;
                     o.npcs.push(npc);
                 }
             }
@@ -1264,6 +1279,7 @@ impl Game {
                 else {
                     return;
                 };
+                next.key = npc.key.clone();
                 let art = &self.ui.magics[&crate::skill::SHADOW_SKILL].ranks[0].art;
                 // A model drawn without a clip for the cast falls apart.
                 for form in [&mut *npc, &mut next] {

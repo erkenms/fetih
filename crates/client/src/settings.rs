@@ -351,6 +351,7 @@ enum Control {
     Status,
     Kills,
     HoldAim,
+    Language(data::Lang),
     Bind(usize),
     Reset,
     Confirm,
@@ -383,7 +384,7 @@ impl Window {
         let size = Vec2::new(
             506.,
             match self.tab {
-                Tab::General => 308.,
+                Tab::General => 376.,
                 Tab::Controls => 445.,
                 Tab::Bars => 362.,
             },
@@ -437,6 +438,28 @@ impl Game {
         }
     }
 
+    /// Speaks `lang` from now on: what is open says it at once, and what came into view by
+    /// name is named again.
+    fn set_lang(&mut self, lang: data::Lang) {
+        if data::lang() == lang {
+            return;
+        }
+        data::set_lang(lang);
+        if self.settings.persist {
+            crate::keep_lang();
+        }
+        self.kinds = &data::get().monsters;
+        for m in &mut self.monsters {
+            if let Some(kind) = self.kinds.get(&m.kind.key) {
+                m.kind.name.clone_from(&kind.name);
+            }
+        }
+        for npc in &mut self.online.npcs {
+            npc.relang();
+        }
+        crate::skill::relang(&mut self.ui.magics);
+    }
+
     pub(crate) fn toggle_settings(&mut self) {
         self.settings_release();
         self.settings.toggle();
@@ -484,6 +507,12 @@ impl Game {
         }
         self.ui.blur_chat();
         self.leave_field(now);
+        if let Some(c @ Language(lang)) = control {
+            self.settings.board.pressed = Some(c);
+            self.set_lang(lang);
+            self.sound.click(&self.vfs);
+            return true;
+        }
         let w = &mut self.settings;
         let Some(c) = control else { return true };
         w.board.pressed = Some(c);
@@ -644,6 +673,17 @@ impl Game {
                     c,
                     content + Vec2::new((i % 2) as f32 * 242., 122. + (i / 2) as f32 * 30.),
                     on,
+                );
+            }
+            let row = content + Vec2::Y * 222.;
+            heading(&mut p, "settings_language", row, 458.);
+            for (i, lang) in data::Lang::ALL.into_iter().enumerate() {
+                p.pill(
+                    lang.name(),
+                    Control::Language(lang),
+                    row + Vec2::new(i as f32 * 158., 24.),
+                    152.,
+                    data::lang() == lang,
                 );
             }
             return;
