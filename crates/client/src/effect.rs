@@ -764,7 +764,12 @@ impl EffectDb {
                     let cols = line.len();
                     let base = self.verts.len() as u32;
                     for s in 0..=seg {
-                        let m = shape.frames[(f_idx + n - (s % n)) % n];
+                        // `Shape_Draw`'s trail grows from where it starts.
+                        let m = shape.frames[if s as f64 <= now / interval {
+                            (f_idx + n - (s % n)) % n
+                        } else {
+                            0
+                        }];
                         let u = s as f32 / seg as f32;
                         for (k, &pt) in line.iter().enumerate() {
                             let q = view.transform_point3(
