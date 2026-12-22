@@ -713,9 +713,42 @@ def small_parts(img):
 
 
 def whisper_window(img):
+    """Painted taller and with a longer name plate than the client draws. The ground repeats
+    every 76 rows, so what goes is a number of those."""
     k = img.width / 2400
-    yield "whisper_window", shrink(picture(*unkey(img)), (449 * SCALE, 395 * SCALE),
-                                   (154 * k, 40 * k, 2246 * k, 1880 * k))
+    a = np.asarray(shrink(picture(*unkey(img)), (449 * SCALE, 395 * SCALE),
+                          (154 * k, 40 * k, 2246 * k, 1880 * k))).astype(float)
+
+    def ramp(n, at, half=6):
+        return np.clip((np.arange(n) - at + half) / (2 * half), 0, 1)
+
+    # The plate's ends, 50 pixels nearer each other, on ground from between the fields and, over
+    # the portrait, from between the portraits.
+    top = a[:200].copy()
+    ground = a[1064:1264].copy()
+    low = ramp(200, 98)[:, None, None]
+    ground[86:] = ground[86:] * (1 - low[86:]) + a[988 + 86:988 + 200] * low[86:]
+    side = ramp(a.shape[1], 1392)[None, :, None]
+    ground = ground * (1 - side) + a[532:732] * side
+    x = np.arange(a.shape[1])
+    hole = np.minimum(ramp(200, 50, 4), 1 - ramp(200, 148, 4))[:, None] * \
+        ((x > 340) & (x < 1454))
+    top += (ground - top) * hole[..., None]
+    top[53:144, 552:897] = a[53:144, 352:697]
+    top[53:144, 897:1242] = a[53:144, 1097:1442]
+    a[:200] = top
+
+    def without(part, cuts):
+        for at, rows in cuts:
+            low = ramp(len(part) - rows, at)[:, None, None]
+            part = part[:-rows] * (1 - low) + part[rows:] * low
+        return part
+
+    # Left the message field and the strip under it, right the ground between the portraits.
+    left = without(a, [(1090, 76), (500, 228)])
+    right = without(a, [(600, 304)])
+    yield "whisper_window", Image.fromarray(
+        (left * (1 - side) + right * side).round().astype(np.uint8), "RGBA")
 
 
 def npc_faces(img):

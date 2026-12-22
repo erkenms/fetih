@@ -16,28 +16,27 @@ pub(super) const BLACK_KEY: &str = "0-239";
 pub(super) const HISTORY_KEY: &str = "0-218";
 
 // `whisper_window` has these painted; the rest stands on their middles and edges.
-const WINDOW_SIZE: Vec2 = Vec2::new(449.0, 395.0);
+const WINDOW_SIZE: Vec2 = Vec2::new(449.0, 319.0);
 const PLATE: Vec2 = Vec2::new(224.5, 24.5);
-const LOG_BOX: (Vec2, Vec2) = (Vec2::new(16.0, 44.0), Vec2::new(324.5, 221.5));
+const LOG_BOX: (Vec2, Vec2) = (Vec2::new(16.0, 44.0), Vec2::new(324.5, 164.5));
 const PORTRAIT_PEER: Vec2 = Vec2::new(361.0, 50.0);
-const PORTRAIT_SELF: Vec2 = Vec2::new(361.0, 287.0);
+const PORTRAIT_SELF: Vec2 = Vec2::new(361.0, 211.0);
 const PORTRAIT_SIZE: Vec2 = Vec2::splat(64.0);
-/// The middles of the rows between and under the fields, and of the portraits' column.
-const TOOLS_Y: f32 = 281.0;
-const FOOT_Y: f32 = 373.0;
+/// The middles of the row under the fields and of the portraits' column.
+const FOOT_Y: f32 = 297.0;
 const SIDE_X: f32 = 393.0;
 const LOG_AT: Vec2 = Vec2::new(21.0, 48.0);
-const LOG_SIZE: Vec2 = Vec2::new(316.0, 214.0);
-const INPUT_AT: Vec2 = Vec2::new(21.0, 300.0);
+const LOG_SIZE: Vec2 = Vec2::new(316.0, 157.0);
+const INPUT_AT: Vec2 = Vec2::new(21.0, 224.0);
 const INPUT_SIZE: Vec2 = Vec2::new(316.0, 53.0);
 
 /// `CDlgEmotion::RefreshEmotion`: 21 (`0x15`) emotes per page, 7 columns × 3 rows.
 const EMOTE_COLS: usize = 7;
 const EMOTE_ROWS: usize = 3;
 const EMOTE_PER_PAGE: usize = EMOTE_COLS * EMOTE_ROWS;
-const EMOTE_CELL: Vec2 = Vec2::new(46.0, 32.0);
-/// Below the log's fifth row.
-const EMOTE_TOP: f32 = LOG_AT.y + 2.0 + 5.0 * CHAT_LINE;
+const EMOTE_CELL: Vec2 = Vec2::new(46.0, 30.0);
+/// Below the log's second row.
+const EMOTE_TOP: f32 = LOG_AT.y + 2.0 + 2.0 * CHAT_LINE;
 /// The painted fields' ground and edge, in linear light.
 const FIELD: [f32; 4] = [0.0122, 0.0325, 0.056, 1.0];
 const FIELD_EDGE: [f32; 4] = [0.4412, 0.3924, 0.3263, 1.0];
@@ -1400,7 +1399,7 @@ impl Ui {
                 f,
                 &name,
                 origin + PLATE,
-                (240.0, 14.0),
+                (140.0, 14.0),
                 arena::GOLD,
                 dpi,
             );
@@ -1421,16 +1420,16 @@ impl Ui {
                 Self::art(gfx, f, gem, at, Vec2::splat(STATUS_GEM));
             }
 
-            // Nobility badge and title under the portrait (`2232-2015`, `2232-2011`).
+            // Nobility badge and title under Details (`2232-2015`, `2232-2011`).
             let tier = nobility::tier(
                 self.pm.sessions[i].donated,
                 self.pm.sessions[i].nobility_rank,
             );
             if tier > 0 {
                 let woman = rules::hero::Look::is_female(self.pm.sessions[i].body);
-                let badge = origin + Vec2::new(SIDE_X - 16.0, 125.0);
+                let badge = origin + Vec2::new(SIDE_X - 16.0, 150.0);
                 nobility::badge(gfx, f, badge, 32.0, tier, woman);
-                let middle = origin + Vec2::new(SIDE_X, 167.0);
+                let middle = origin + Vec2::new(SIDE_X, 191.0);
                 let title = nobility::title(tier, woman);
                 self.title_word(gfx, f, title, middle, (80.0, 13.0), arena::GOLD, dpi);
             }
@@ -1440,7 +1439,7 @@ impl Ui {
             self.close_button(gfx, f, &close, origin + Vec2::new(415.0, PLATE.y - 8.0));
             let right = LOG_BOX.0.x + LOG_BOX.1.x + 1.0 - arena::SMALL.x / 2.0;
             for (key, word, middle) in [
-                ("2232-2337", "pm_tip_details", Vec2::new(right, TOOLS_Y)),
+                ("2232-2337", "pm_tip_details", Vec2::new(SIDE_X, 135.0)),
                 ("2232-2234", "pm_send", Vec2::new(right, FOOT_Y)),
                 ("2232-2336", "noble_close", Vec2::new(SIDE_X, FOOT_Y)),
             ] {
@@ -1457,7 +1456,7 @@ impl Ui {
             .into_iter()
             .enumerate()
             {
-                let at = Vec2::new(LOG_BOX.0.x + n as f32 * 28.0, TOOLS_Y - 10.0);
+                let at = Vec2::new(LOG_BOX.0.x + n as f32 * 28.0, FOOT_Y - 10.0);
                 let place = (origin + at, Vec2::splat(20.0));
                 self.art_icon(gfx, f, &format!("{key}#{i}"), art, place, dpi);
             }
@@ -1467,7 +1466,7 @@ impl Ui {
             if let Some(level) = self.pm.sessions[i].level {
                 let word = data::text("tip_level").replace("%s", &level.to_string());
                 let half = self.title.width(&word, 13.0) / 2.0;
-                let middle = origin + Vec2::new(x + half, TOOLS_Y);
+                let middle = origin + Vec2::new(x + half, FOOT_Y);
                 self.title_word(gfx, f, &word, middle, (120.0, 13.0), kit::CREAM, dpi);
                 x += half * 2.0 + 10.0;
             }
@@ -1480,7 +1479,7 @@ impl Ui {
             } else {
                 ("spouse", Vec2::new(18.0, 16.0))
             };
-            let at = origin + Vec2::new(x, TOOLS_Y - size.y / 2.0);
+            let at = origin + Vec2::new(x, FOOT_Y - size.y / 2.0);
             Self::art(gfx, f, art, at, size);
             self.hot.push(("2232-2014".into(), at, size, false));
 
