@@ -5551,6 +5551,10 @@ name = "Zümrüt"
 name = "AyKutusu"
 about = "Bir hediye almak için aç. Seviye 110’den terfi etmek için gerekli item"
 
+[super_tortoise_gem]
+name = "SüperKaplumbağaCevheri"
+about = "Kutsanmış öznitelik eklemek için gerekli item."
+
 [meteor]
 name = "Meteor"
 # about = "Used to upgrade level of items on the Forging interface."

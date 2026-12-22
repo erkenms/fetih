@@ -167,7 +167,7 @@ impl World {
         let what = match slot {
             Some(slot) => {
                 let held = p.hero.bag.get(slot).copied().flatten();
-                let present = held.and_then(|[item, _]| data::get().item(item)?.present);
+                let present = held.and_then(|[item, ..]| data::get().item(item)?.present);
                 match present {
                     Some(what) if !p.is_offered(slot) => what,
                     _ => return,
@@ -190,7 +190,7 @@ impl World {
             Some(slot) => {
                 hero.bag[slot] = hero.bag[slot]
                     .filter(|s| s[1] > 1)
-                    .map(|[item, n]| [item, n - 1]);
+                    .map(|[item, n, bless]| [item, n - 1, bless]);
             }
             None => hero.gift_day = self.gifts.day,
         }

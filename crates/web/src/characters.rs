@@ -155,12 +155,13 @@ pub fn profile(c: &Connection, slug: &str, profiles: &Mutex<Profiles>) -> Result
         return Ok(None);
     };
     {
-        let mut stmt = tx.prepare("SELECT slot,type,amount FROM item WHERE hero=? AND worn=1")?;
+        let mut stmt =
+            tx.prepare("SELECT slot,type,amount,bless FROM item WHERE hero=? AND worn=1")?;
         let mut rows = stmt.query([&name])?;
         while let Some(row) = rows.next()? {
             let slot: usize = row.get(0)?;
             if let Some(dest) = ch.worn.iter_mut().chain(&mut ch.alt).nth(slot) {
-                *dest = Some([store::item_id(row.get(1)?), row.get(2)?]);
+                *dest = Some([store::item_id(row.get(1)?), row.get(2)?, row.get(3)?]);
             }
         }
     }
@@ -195,7 +196,7 @@ mod tests {
         let first = board.get_attr("ranks")?.get_item_by_index(0)?;
         assert_eq!(first.get_attr("place")?, Value::from(2));
         let mut worn = vec![None; net::WORN_SLOTS];
-        worn[0] = Some([151269, 1]);
+        worn[0] = Some([151269, 1, 0]);
         let ch = Character {
             profession: 15,
             body: 3,

@@ -5,6 +5,7 @@
 # - `booth`, market booth carpet with its number;
 # - `beautician`, opens the avatar picker;
 # - `barber`, changes hairstyle and color;
+# - `blesses`, blesses equipment for Super Tortoise Gems;
 # - `matchmaker`, marries eligible couples;
 # - `love_stone`, marries eligible couples and divorces for 3 Meteors;
 # - `sells`, a stock in shops.toml (a shop has no face);
@@ -517,6 +518,13 @@ map = "market"
 at = [192, 193]
 dir = 0
 love_stone = true
+
+[ethereal]
+look = 846
+map = "market"
+at = [320, 228]
+dir = 0
+blesses = true
 
 [twin_city_bank]
 look = 8

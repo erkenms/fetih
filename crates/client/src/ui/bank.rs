@@ -219,7 +219,10 @@ impl Ui {
         self.bank.as_mut().unwrap().grid = grid;
         for i in 0..len {
             let s = self.bank.as_ref().unwrap().data.tabs[tab].slots[i];
-            let Some([id, amount]) = s else { continue };
+            let Some(stack) = s.map(Stack::from) else {
+                continue;
+            };
+            let id = stack.id;
             if drag.is_some_and(|(j, _)| i == j) {
                 continue;
             }
@@ -230,7 +233,7 @@ impl Ui {
             self.grid_item(
                 gfx,
                 f,
-                Stack { id, amount },
+                stack,
                 pos,
                 size,
                 !self.dragging() && self.hit(self.mouse) == Some(&key),
@@ -296,8 +299,8 @@ impl Ui {
             .strip_prefix("bank-item ")?
             .parse()
             .ok()?;
-        let [id, amount] = b.data.tabs[b.tab].slots.get(i).copied().flatten()?;
-        Some((i, Stack { id, amount }))
+        let stack = b.data.tabs[b.tab].slots.get(i).copied().flatten()?;
+        Some((i, stack.into()))
     }
 
     pub(super) fn bank_drag(&self) -> Option<Stack> {
@@ -427,7 +430,7 @@ impl Ui {
         self.bank_acts.push(BankAction::Move {
             from,
             to,
-            stack: [stack.id, stack.amount],
+            stack: stack.into(),
         });
         true
     }

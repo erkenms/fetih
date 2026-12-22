@@ -12,8 +12,8 @@ pub const PORT: u16 = 5816;
 pub type Cell = [i32; 2];
 
 pub use data::MapId;
-/// An item type and how many.
-pub type Stack = [u32; 2];
+/// An item type, how many and its blessing.
+pub type Stack = [u32; 3];
 pub use rules::gear::{BAG_SLOTS, WORN_SLOTS};
 /// Three seconds lying down and twenty as a ghost before a hero can revive.
 pub const REVIVE_MS: u32 = 23_000;
@@ -116,7 +116,7 @@ impl BankTab {
         let mut occupied = [false; BANK_SIDE * BANK_SIDE];
         for (i, slot) in self.slots.iter().enumerate() {
             if Some(i) != skip
-                && let Some([id, _]) = slot
+                && let Some([id, ..]) = slot
             {
                 let Some(area) = footprint(i, *id, BANK_SIDE, BANK_SIDE) else {
                     return false;
@@ -854,6 +854,11 @@ pub enum Up {
     },
     /// Asks for `Down::GiftRanks`.
     GiftRanks(data::Present),
+    /// Raises the blessing of the bag slot's `stack` a step, for the gems it takes.
+    Bless {
+        slot: usize,
+        stack: Stack,
+    },
     /// Accept or decline a marriage proposal from hero `from`.
     MarryReply {
         from: u32,
@@ -1383,6 +1388,10 @@ pub enum Down {
     },
     /// Open `CDlgNpcFace` to pick a new hero avatar.
     FaceOpen,
+    /// Open `CDlgReduceDmg` to bless equipment.
+    BlessOpen,
+    /// The blessing asked for was given.
+    Blessed,
     /// A parked steed belonging to hero `owner`.
     SteedAppear {
         owner: u32,
