@@ -817,6 +817,8 @@ struct Game {
     drag_active: bool,
     /// A spell whose key is held to aim it (`Preferences::hold_aim`), and that key.
     aiming: Option<(u32, Button)>,
+    /// The spell whose reach is drawn, whether aimed, and since when.
+    reaching: Option<(u32, bool, f64)>,
     /// The other hero the hero is fighting, and its blows on their way.
     foe: Option<u32>,
 }
@@ -1153,6 +1155,7 @@ impl Game {
             press_origin: None,
             drag_active: false,
             aiming: None,
+            reaching: None,
             foe: None,
         };
         // The hero's first moves, so its first steps don't wait on the disk.
@@ -3762,6 +3765,12 @@ impl Game {
 
     fn update(&mut self, now: f64) {
         self.ui.arena.now = now;
+        let spell = self.aiming.map(|(id, _)| id);
+        self.reaching = spell.or_else(|| self.ui.hovered_spell()).map(|id| {
+            let key = (id, spell.is_some());
+            let last = self.reaching.filter(|&(id, aimed, _)| (id, aimed) == key);
+            last.unwrap_or((key.0, key.1, now))
+        });
         self.hear_server(now);
         self.editor_tick(now);
         self.hero_numbers.retain(|n| !n.done(now));
@@ -6893,6 +6902,7 @@ impl Game {
             cell: self.hero.visual_cell(&self.world),
             aim: target.or_else(|| Some(self.world.cell_at(mouse?))),
             target: target.filter(|_| shape.picks()),
+            since: self.reaching?.2,
         })
     }
 

@@ -109,35 +109,49 @@ pub struct View {
     pub aim: Option<Vec2>,
     /// The role it would take, for one that picks its target.
     pub target: Option<Vec2>,
+    /// When it came up.
+    pub since: f64,
 }
 
-const RIM_TEX: &str = "reach rim";
-const BAND_TEX: &str = "reach band";
-const CHEVRON_TEX: &str = "reach chevron";
-const CREST_TEX: &str = "reach crest";
-/// The Monk's metal aura (`halo_jin_cyc`): a golden seal where an area lands.
-const SEAL: &str = "c3/effect/other/halo_jin_cyc/3.dds";
-/// The click rings' brass (`CLICK_BRASS`), linear: how far a spell may go.
-const BRASS: [f32; 3] = [0.672, 0.381, 0.040];
-/// Ember: what it hurts.
-const EMBER: [f32; 3] = [0.95, 0.30, 0.03];
-/// Pale gold: where it moves someone.
-const PALE: [f32; 3] = [0.86, 0.72, 0.38];
-/// How much of an edge's texture lies outside and inside its line, in cells.
-const EDGE: (f32, f32) = (0.04, 0.63);
-/// An edge's ornament repeats this often, in cells.
-const TILE: f32 = 0.5;
-/// The widest a line's crest gets either side, in cells.
-const CREST: f32 = 1.4;
-/// Added on the ground, so it is kept dim.
-const SEAL_LIGHT: f32 = 0.4;
-/// Seconds a seal takes to turn once.
-const SEAL_TURN: f64 = 24.0;
-/// Between chevrons on a way, in cells, and how fast they go, in cells a second.
-const CHEVRONS: (f32, f64) = (1.2, 2.5);
+const LINE_TEX: &str = "reach line";
+const GLOW_TEX: &str = "reach glow";
+const FLOW_TEX: &str = "reach flow";
 
-/// Uploads a white texture `w` by `h`: `ink` gives how bright and how solid it is at a point.
-fn paint(gfx: &mut Gfx, key: &str, (w, h): (u32, u32), ink: impl Fn(Vec2) -> (f32, f32)) {
+/// The colours of a figure's light, linear: its line, the glow the line sheds, and its fill.
+#[derive(Clone, Copy)]
+struct Tone {
+    line: [f32; 3],
+    glow: [f32; 3],
+}
+
+/// What the hero's spell covers.
+const ICE: Tone = Tone {
+    line: [0.62, 0.93, 1.0],
+    glow: [0.05, 0.48, 1.0],
+};
+/// Where it moves someone.
+const GOLD: Tone = Tone {
+    line: [1.0, 0.86, 0.48],
+    glow: [0.85, 0.42, 0.05],
+};
+/// Whom it takes.
+const RED: Tone = Tone {
+    line: [1.0, 0.52, 0.36],
+    glow: [0.90, 0.07, 0.02],
+};
+/// How much of a line's texture lies outside and inside a figure's edge, in cells.
+const STROKE: (f32, f32) = (0.16, 0.24);
+/// A figure's corners and curves are cut this fine, in cells.
+const TILE: f32 = 0.5;
+/// Between the waves of light down a line, in cells, and how fast they go, in cells a second.
+const FLOW: (f32, f64) = (2.4, 4.0);
+/// Seconds the light on a circle takes to go round.
+const TURN: f64 = 6.0;
+/// Milliseconds a figure takes to open.
+const OPEN: f64 = 140.0;
+
+/// Uploads a white texture `w` by `h`, as solid as `ink` says at each point.
+fn paint(gfx: &mut Gfx, key: &str, (w, h): (u32, u32), ink: impl Fn(Vec2) -> f32) {
     if gfx.has(key) {
         return;
     }
@@ -145,10 +159,8 @@ fn paint(gfx: &mut Gfx, key: &str, (w, h): (u32, u32), ink: impl Fn(Vec2) -> (f3
     for y in 0..h {
         for x in 0..w {
             let at = (Vec2::new(x as f32, y as f32) + 0.5) / Vec2::new(w as f32, h as f32);
-            let (light, solid) = ink(at);
-            let byte = (light.clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0).round() as u8;
-            let alpha = (solid.clamp(0.0, 1.0) * 255.0).round() as u8;
-            pixels.extend([byte, byte, byte, alpha]);
+            let alpha = (ink(at).clamp(0.0, 1.0) * 255.0).round() as u8;
+            pixels.extend([255, 255, 255, alpha]);
         }
     }
     gfx.upload(
@@ -161,87 +173,21 @@ fn paint(gfx: &mut Gfx, key: &str, (w, h): (u32, u32), ink: impl Fn(Vec2) -> (f3
     );
 }
 
-/// `metal` over a dark `shade`: how bright and how solid they are together.
-fn over(metal: f32, shade: f32) -> (f32, f32) {
-    let solid = metal + shade * (1.0 - metal);
-    let light = if solid > 0.0 {
-        0.06 + 0.94 * metal / solid
-    } else {
-        0.0
-    };
-    (light, solid)
-}
-
-/// 1 on a stroke `half` wide either side, fading off over `soft`.
-fn stroke(off: f32, half: f32, soft: f32) -> f32 {
-    crate::smoothstep(half + soft, half, off.abs())
-}
-
 fn ensure_textures(gfx: &mut Gfx) {
-    // Down an edge's texture, how far inside its line, in cells.
-    let inside = |v: f32| v * (EDGE.0 + EDGE.1) - EDGE.0;
-    // Nothing shows past the line: whoever stands on the edge is hit.
-    let cut = |d: f32| crate::smoothstep(-0.012, 0.012, d);
-    let glow = |d: f32| 0.34 * crate::smoothstep(EDGE.1, 0.0, d).powi(2) * f32::from(d > 0.0);
-    paint(gfx, RIM_TEX, (4, 128), |at| {
-        let d = inside(at.y);
-        let line = stroke(d - 0.035, 0.024, 0.02);
-        let (light, solid) = over(line, 0.5 * stroke(d - 0.035, 0.03, 0.07));
-        // The light it sheds inward is as bright as the line.
-        let glow = 0.5 * glow(d) * (1.0 - solid);
-        (
-            (light * solid + glow) / (solid + glow).max(1e-3),
-            (solid + glow) * cut(d),
-        )
+    // Down its texture a line is sharp, its middle just inside the edge.
+    paint(gfx, LINE_TEX, (4, 128), |at| {
+        let d = at.y * (STROKE.0 + STROKE.1) - STROKE.0 - 0.03;
+        let halo = 0.30 * (-(d / 0.07).powi(2)).exp();
+        crate::smoothstep(0.045, 0.018, d.abs()).max(halo)
     });
-    paint(gfx, BAND_TEX, (64, 128), |at| {
-        let d = inside(at.y);
-        let line = stroke(d - 0.045, 0.034, 0.02);
-        let thin = 0.75 * stroke(d - 0.27, 0.010, 0.016);
-        // A lozenge between two clouds' tips, twice a cell.
-        let x = (at.x - 0.5) * TILE;
-        let lozenge = (x.abs() / 0.075 + (d - 0.155).abs() / 0.055 - 1.0) * 0.055;
-        let lozenge = 0.9 * crate::smoothstep(0.012, -0.004, lozenge);
-        let tip = (x.abs() - TILE / 2.0).abs();
-        let bead = 0.7 * crate::smoothstep(0.034, 0.018, Vec2::new(tip, d - 0.155).length());
-        let metal = line.max(thin).max(lozenge).max(bead);
-        let shade = 0.55 * stroke(d - 0.13, 0.15, 0.08);
-        let (light, solid) = over(metal, shade);
-        let glow = glow(d) * (1.0 - solid);
-        (
-            (light * solid + glow) / (solid + glow).max(1e-3),
-            (solid + glow) * cut(d),
-        )
-    });
-    paint(gfx, CHEVRON_TEX, (64, 64), |at| {
-        let (x, y) = (at.x - 0.5, (at.y - 0.5).abs());
-        // Its arms sweep back and thin out to their tips.
-        let off = x - (0.26 - 1.05 * y + 0.5 * y * y);
-        let half = 0.10 * (1.0 - y / 0.42).max(0.0);
-        let arm = f32::from(y < 0.42);
-        let metal = stroke(off + half, half, 0.03) * arm;
-        over(metal, 0.45 * stroke(off + half, half, 0.10) * arm)
-    });
-    // A spearhead between two swept blades, its point at the right; `x` runs back from there.
-    paint(gfx, CREST_TEX, (256, 256), |at| {
-        let (x, y) = ((1.0 - at.x) * 2.0, (at.y * 2.0 - 1.0).abs());
-        // The spearhead widens fast and tapers long.
-        let half = if x < 0.86 {
-            0.23 * ((x - 0.5) / 0.36).max(0.0)
-        } else {
-            0.23 * (1.0 - (x - 0.86) / 0.60).max(0.0).powf(1.3)
-        };
-        let on = f32::from(half > 0.0);
-        let ridge = 0.55 * stroke(y, 0.006, 0.014) * f32::from(x > 0.62);
-        let head = stroke(y, half, 0.02) * on * (1.0 - ridge);
-        // The blades run out to the sides, bending back.
-        let t = ((y - 0.13) / 0.67).clamp(0.0, 1.0);
-        let thick = 0.085 * (4.0 * t * (1.0 - t)).sqrt() * (1.2 - 0.4 * t);
-        let (off, out) = (x - (0.72 + 0.35 * y + 0.45 * y * y), f32::from(thick > 0.0));
-        let wing = stroke(off, thick, 0.025) * out;
-        let dark = stroke(off, thick, 0.10) * out;
-        let shade = (stroke(y, half, 0.10) * on).max(dark);
-        over(head.max(wing), 0.5 * shade)
+    paint(gfx, GLOW_TEX, (4, 128), |at| (1.0 - at.y).powf(2.4));
+    // A wave: a soft arrowhead, sharp in front, its light trailing off behind and to its sides.
+    paint(gfx, FLOW_TEX, (128, 128), |at| {
+        let y = (at.y * 2.0 - 1.0).abs();
+        let behind = 0.97 - 0.46 * y - at.x;
+        let front = crate::smoothstep(-0.02, 0.02, behind);
+        let trail = (1.0 - behind.max(0.0) / 0.5).max(0.0);
+        front * (0.45 * trail * trail + 0.55 * trail.powi(12)) * (1.0 - y.powi(3))
     });
 }
 
@@ -249,36 +195,36 @@ fn tint(color: [f32; 3], alpha: f32) -> [f32; 4] {
     [color[0], color[1], color[2], alpha]
 }
 
-/// What a figure is drawn with: its colour, how strong its edge is, and its fill at its middle
-/// and at its edge.
+/// What a figure is drawn with: how strong its line is, its glow and how much of the way to its
+/// middle that goes, and its fill at its middle and its edge.
 #[derive(Clone, Copy)]
 struct Ink {
-    color: [f32; 3],
-    edge: f32,
+    tone: Tone,
+    line: f32,
+    glow: (f32, f32),
     fill: (f32, f32),
-    ornate: bool,
 }
 
 /// How far the hero may aim.
 const REACH: Ink = Ink {
-    color: BRASS,
-    edge: 0.85,
-    fill: (0.0, 0.05),
-    ornate: false,
+    tone: ICE,
+    line: 0.5,
+    glow: (0.16, 0.1),
+    fill: (0.0, 0.0),
 };
-/// Where it hurts.
-const HURT: Ink = Ink {
-    color: EMBER,
-    edge: 1.0,
-    fill: (0.05, 0.20),
-    ornate: true,
+/// What it covers.
+const COVER: Ink = Ink {
+    tone: ICE,
+    line: 1.0,
+    glow: (0.45, 0.4),
+    fill: (0.04, 0.12),
 };
-/// Where someone comes to stand.
-const STAND: Ink = Ink {
-    color: PALE,
-    edge: 1.0,
-    fill: (0.05, 0.22),
-    ornate: false,
+/// A role's feet.
+const FEET: Ink = Ink {
+    tone: RED,
+    line: 1.0,
+    glow: (0.8, 0.7),
+    fill: (0.16, 0.24),
 };
 
 fn circle(middle: Vec2, radius: f32) -> Vec<Vec2> {
@@ -327,12 +273,14 @@ fn fan(from: Vec2, dir: Vec2, reach: f32, half: f32) -> Vec<Vec2> {
 
 struct Pen<'a> {
     world: &'a World,
+    now: f64,
+    /// How far the figures have opened, 0 to 1.
+    open: f32,
     fills: Vec<Vertex>,
-    rims: Vec<Vertex>,
-    bands: Vec<Vertex>,
-    chevrons: Vec<Vertex>,
-    seals: Vec<Vertex>,
-    crests: Vec<Vertex>,
+    glows: Vec<Vertex>,
+    flows: Vec<Vertex>,
+    shades: Vec<Vertex>,
+    lines: Vec<Vertex>,
 }
 
 impl Pen<'_> {
@@ -341,18 +289,25 @@ impl Pen<'_> {
         self.world.stacked(c.round().as_ivec2()) as f32
     }
 
-    fn vertex(&self, c: Vec2, lift: f32, uv: [f32; 2], color: [f32; 4]) -> Vertex {
+    fn vertex(&self, c: Vec2, lift: f32, uv: [f32; 2], color: [f32; 3], alpha: f32) -> Vertex {
         let at = self.world.point_at(c) - Vec2::Y * lift;
         Vertex {
             pos: [at.x, at.y, 0.0],
             uv,
-            color,
+            color: tint(color, alpha * self.open),
         }
     }
 
-    /// A closed figure round `middle`, `shade` making it stronger or weaker by place.
-    fn figure(&mut self, middle: Vec2, ring: &[Vec2], ink: Ink, shade: impl Fn(Vec2) -> f32) {
-        let lift = self.lift(middle);
+    /// A closed figure all of which can be seen from its `middle`, on the ground of `foot`,
+    /// `shade` making it stronger or weaker by place.
+    fn figure(
+        &mut self,
+        (middle, foot): (Vec2, Vec2),
+        ring: &[Vec2],
+        ink: Ink,
+        shade: impl Fn(Vec2) -> f32,
+    ) {
+        let lift = self.lift(foot);
         let n = ring.len();
         let area: f32 = (0..n).map(|i| ring[i].perp_dot(ring[(i + 1) % n])).sum();
         let normal = |i: usize| {
@@ -367,135 +322,166 @@ impl Pen<'_> {
         let shades: Vec<f32> = ring.iter().map(|&c| shade(c)).collect();
         let miters: Vec<Vec2> = (0..n).map(miter).collect();
         let core = [0.5, 0.5];
-        let heart = tint(ink.color, ink.fill.0 * shade(middle));
+        let Tone { line, glow } = ink.tone;
         for i in 0..n {
             let j = (i + 1) % n;
-            let (a, b) = (ring[i], ring[j]);
-            let (sa, sb) = (shades[i], shades[j]);
-            let m = self.vertex(middle, lift, core, heart);
-            let rim = |s: f32| tint(ink.color, ink.fill.1 * s);
-            let fill = [
-                m,
-                self.vertex(a, lift, core, rim(sa)),
-                self.vertex(b, lift, core, rim(sb)),
-                m,
-            ];
-            self.fills.extend(fill);
-            let (out, inn) = EDGE;
-            let line = |s: f32| tint(ink.color, ink.edge * s);
-            let strip = [
-                self.vertex(a - miters[i] * out, lift, [0.0, 0.0], line(sa)),
-                self.vertex(b - miters[j] * out, lift, [1.0, 0.0], line(sb)),
-                self.vertex(b + miters[j] * inn, lift, [1.0, 1.0], line(sb)),
-                self.vertex(a + miters[i] * inn, lift, [0.0, 1.0], line(sa)),
-            ];
-            if ink.ornate {
-                self.bands.extend(strip);
-            } else {
-                self.rims.extend(strip);
+            let strip = |pen: &Self, (out, inn): (f32, f32), color, alpha: f32| {
+                let at = |k: usize, off: f32, u, v| {
+                    let c = ring[k] + miters[k] * off;
+                    pen.vertex(c, lift, [u, v], color, alpha * shades[k])
+                };
+                [
+                    at(i, -out, 0.0, 0.0),
+                    at(j, -out, 1.0, 0.0),
+                    at(j, inn, 1.0, 1.0),
+                    at(i, inn, 0.0, 1.0),
+                ]
+            };
+            if ink.fill.1 > 0.0 {
+                let heart = self.vertex(middle, lift, core, glow, ink.fill.0 * shade(middle));
+                let rim = |k: usize| self.vertex(ring[k], lift, core, glow, ink.fill.1 * shades[k]);
+                let fill = [heart, rim(i), rim(j), heart];
+                self.fills.extend(fill);
             }
+            // Toward the middle, not square to the edge: strips would cross in the corners.
+            let light = [(i, 0.0), (j, 0.0), (j, 1.0), (i, 1.0)].map(|(k, v)| {
+                let c = ring[k].lerp(middle, v * ink.glow.1);
+                self.vertex(c, lift, [0.5, v], glow, ink.glow.0 * shades[k])
+            });
+            self.glows.extend(light);
+            // A dark line under the bright one, so it shows on pale ground too.
+            let wide = (STROKE.0 * 1.7, STROKE.1 * 1.7);
+            let shadow = strip(self, wide, [0.0, 0.015, 0.04], 0.55 * ink.line);
+            self.shades.extend(shadow);
+            let bright = strip(self, STROKE, line, ink.line);
+            self.lines.extend(bright);
         }
     }
 
-    fn disc(&mut self, middle: Vec2, radius: f32, ink: Ink) {
-        self.figure(middle, &circle(middle, radius), ink, |_| 1.0);
+    /// The light on a circle at `c`: `lobes` brighter stretches going round.
+    fn sweep(now: f64, middle: Vec2, lobes: f32, low: f32) -> impl Fn(Vec2) -> f32 {
+        let turn = (now / 1000.0 / TURN).fract() as f32 * TAU;
+        move |c| {
+            let off = c - middle;
+            if off == Vec2::ZERO {
+                return 1.0;
+            }
+            let wave = 0.5 + 0.5 * (lobes * (off.to_angle() - turn)).cos();
+            low + (1.0 - low) * wave * wave
+        }
     }
 
     /// The ring how far the hero may aim.
     fn reach(&mut self, hero: Vec2, far: f32) {
-        self.disc(hero, far, REACH);
+        self.figure((hero, hero), &circle(hero, far), REACH, |_| 1.0);
     }
 
-    /// An area that hurts, a seal turning in it.
-    fn blast(&mut self, middle: Vec2, radius: f32, now: f64) {
-        self.disc(middle, radius, HURT);
-        let turn = (now / 1000.0 / SEAL_TURN).fract() as f32 * TAU;
-        let lift = self.lift(middle);
-        let light = [1.0, 1.0, 1.0, SEAL_LIGHT];
-        // The seal's own rim stays inside the edge's ornament.
-        let s = (radius - 0.3).max(0.5);
-        for (x, y, uv) in [
-            (-s, -s, [0.0, 0.0]),
-            (s, -s, [1.0, 0.0]),
-            (s, s, [1.0, 1.0]),
-            (-s, s, [0.0, 1.0]),
-        ] {
-            let at = middle + Vec2::from_angle(turn).rotate(Vec2::new(x, y));
-            self.seals.push(self.vertex(at, lift, uv, light));
+    /// An area it covers, opening from its middle.
+    fn blast(&mut self, middle: Vec2, radius: f32) {
+        let ring = circle(middle, radius * (0.82 + 0.18 * self.open));
+        self.figure(
+            (middle, middle),
+            &ring,
+            COVER,
+            Self::sweep(self.now, middle, 2.0, 0.62),
+        );
+    }
+
+    /// The feet of one it takes, or where one comes to stand.
+    fn feet(&mut self, at: Vec2, tone: Tone) {
+        let ink = Ink { tone, ..FEET };
+        let ring = circle(at, 0.9 * (1.4 - 0.4 * self.open));
+        self.figure((at, at), &ring, ink, Self::sweep(self.now, at, 3.0, 0.5));
+    }
+
+    /// A line it covers, out of nothing at the hero to its bright point.
+    fn lane(&mut self, hero: Vec2, dir: Vec2, length: f32, width: f32) {
+        let ink = Ink {
+            glow: (0.45, 0.8),
+            fill: (0.0, 0.22),
+            ..COVER
+        };
+        let middle = hero + dir * (length + BODY - width).max(0.0);
+        self.figure((middle, hero), &line(hero, dir, length, width), ink, |c| {
+            crate::smoothstep(-0.2, 0.85 * length, (c - hero).dot(dir))
+        });
+        // Waves of light run down it.
+        let (gap, speed) = FLOW;
+        let first = (self.now / 1000.0 * speed).rem_euclid(f64::from(gap)) as f32;
+        let far = length + BODY;
+        let (long, side) = (gap.min(length), dir.perp() * width * 0.94);
+        let lift = self.lift(hero);
+        for k in 0..(far / gap).ceil() as usize {
+            let front = first + k as f32 * gap;
+            let ends = crate::smoothstep(0.6, 0.6 * length, front)
+                * crate::smoothstep(far, far - 0.6, front);
+            let (a, b) = (hero + dir * (front - long).max(0.0), hero + dir * front);
+            let u = ((long - front) / long).max(0.0);
+            let quad = [
+                (a - side, [u, 0.0]),
+                (b - side, [1.0, 0.0]),
+                (b + side, [1.0, 1.0]),
+            ]
+            .into_iter()
+            .chain([(a + side, [u, 1.0])])
+            .map(|(c, uv)| self.vertex(c, lift, uv, ICE.line, 0.5 * ends))
+            .collect::<Vec<_>>();
+            self.flows.extend(quad);
         }
     }
 
-    /// A line that hurts, stronger toward the crest in its point.
-    fn lane(&mut self, hero: Vec2, dir: Vec2, length: f32, width: f32) {
-        self.figure(hero, &line(hero, dir, length, width), HURT, |c| {
-            0.45 + 0.55 * crate::smoothstep(0.0, 0.6 * length, (c - hero).dot(dir))
-        });
-        // Clear of the edge's ornament.
-        let tip = hero + dir * (length + BODY - 0.35);
-        let size = width.min(CREST);
-        let (back, side) = (dir * 2.0 * size, dir.perp() * size);
-        let (lift, color) = (self.lift(hero), tint(EMBER, 1.0));
-        let quad = [
-            self.vertex(tip - back - side, lift, [0.0, 0.0], color),
-            self.vertex(tip - side, lift, [1.0, 0.0], color),
-            self.vertex(tip + side, lift, [1.0, 1.0], color),
-            self.vertex(tip - back + side, lift, [0.0, 1.0], color),
-        ];
-        self.crests.extend(quad);
-    }
-
-    /// Chevrons on their way from `a` to `b`.
-    fn way(&mut self, a: Vec2, b: Vec2, color: [f32; 3], now: f64) {
-        let far = a.distance(b);
+    /// The way someone goes from `a` to `b`: a thread of light, brighter toward its end.
+    fn way(&mut self, a: Vec2, b: Vec2, tone: Tone) {
         let Some(dir) = (b - a).try_normalize() else {
             return;
         };
-        let (gap, speed) = CHEVRONS;
-        let first = (now / 1000.0 * speed).rem_euclid(f64::from(gap)) as f32;
-        let (along, across) = (dir * 0.42, dir.perp() * 0.42);
-        for k in 0..(far / gap).ceil() as usize {
-            let d = first + k as f32 * gap;
-            let ends = crate::smoothstep(0.2, 1.0, d) * crate::smoothstep(0.3, 1.1, far - d);
-            if ends <= 0.0 {
-                continue;
-            }
-            let at = a + dir * d;
-            let (lift, color) = (self.lift(at), tint(color, 0.9 * ends));
-            let quad = [
-                self.vertex(at - along - across, lift, [0.0, 0.0], color),
-                self.vertex(at + along - across, lift, [1.0, 0.0], color),
-                self.vertex(at + along + across, lift, [1.0, 1.0], color),
-                self.vertex(at - along + across, lift, [0.0, 1.0], color),
-            ];
-            self.chevrons.extend(quad);
+        // It ends where the feet's ring begins.
+        let b = b - dir * 0.9;
+        if (b - a).dot(dir) <= 0.0 {
+            return;
         }
+        let side = dir.perp() * (STROKE.0 + STROKE.1) / 2.0;
+        let lift = self.lift(a);
+        let strip = |pen: &Self, wide: f32, color, alpha: f32| {
+            [
+                pen.vertex(a - side * wide, lift, [0.0, 0.0], color, 0.0),
+                pen.vertex(b - side * wide, lift, [1.0, 0.0], color, alpha),
+                pen.vertex(b + side * wide, lift, [1.0, 1.0], color, alpha),
+                pen.vertex(a + side * wide, lift, [0.0, 1.0], color, 0.0),
+            ]
+        };
+        let shadow = strip(self, 1.7, [0.0, 0.015, 0.04], 0.5);
+        self.shades.extend(shadow);
+        let bright = strip(self, 1.0, tone.line, 0.95);
+        self.lines.extend(bright);
     }
 }
 
 impl View {
     pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, world: &World, now: f64) {
         ensure_textures(gfx);
+        let t = ((now - self.since) / OPEN).clamp(0.0, 1.0) as f32;
         let mut pen = Pen {
             world,
+            now,
+            open: 1.0 - (1.0 - t).powi(3),
             fills: Vec::new(),
-            rims: Vec::new(),
-            bands: Vec::new(),
-            chevrons: Vec::new(),
-            seals: Vec::new(),
-            crests: Vec::new(),
+            glows: Vec::new(),
+            flows: Vec::new(),
+            shades: Vec::new(),
+            lines: Vec::new(),
         };
-        self.sketch(&mut pen, now);
+        self.sketch(&mut pen);
         f.soft("white", Soft::Over, &pen.fills);
-        if gfx.texture_size(SEAL).is_some() {
-            f.soft(SEAL, Soft::Light, &pen.seals);
-        }
-        f.soft(RIM_TEX, Soft::Over, &pen.rims);
-        f.soft(BAND_TEX, Soft::Over, &pen.bands);
-        f.soft(CHEVRON_TEX, Soft::Over, &pen.chevrons);
-        f.soft(CREST_TEX, Soft::Over, &pen.crests);
+        // Colour for pale ground, and light for dark.
+        f.soft(GLOW_TEX, Soft::Over, &pen.glows);
+        f.soft(GLOW_TEX, Soft::Light, &pen.glows);
+        f.soft(FLOW_TEX, Soft::Light, &pen.flows);
+        f.soft(LINE_TEX, Soft::Over, &pen.shades);
+        f.soft(LINE_TEX, Soft::Over, &pen.lines);
     }
 
-    fn sketch(&self, pen: &mut Pen, now: f64) {
+    fn sketch(&self, pen: &mut Pen) {
         let (hero, far) = (self.hero, self.shape.far());
         let Some((aim, dir)) = self
             .aim
@@ -512,56 +498,58 @@ impl View {
             Shape::Target(_) => {
                 pen.reach(hero, far);
                 if let Some(target) = self.target {
-                    pen.disc(target, 0.9, HURT);
+                    pen.feet(target, RED);
                 }
             }
             Shape::Hook(reach) => {
                 pen.reach(hero, far);
                 if let Some(target) = self.target {
-                    pen.disc(target, 0.9, HURT);
+                    pen.feet(target, RED);
                 }
                 let from = self.target.unwrap_or(place(hero, aim, reach));
                 let back = (self.cell.as_vec2() - from.round()).as_ivec2().as_vec2();
                 let world = pen.world;
                 let end =
                     rules::geo::walkable_line(self.cell, back, DRAG_PACES, |c| world.walkable(c));
-                pen.way(from, end.as_vec2(), PALE, now);
-                pen.disc(end.as_vec2(), 0.9, STAND);
+                pen.way(from, end.as_vec2(), GOLD);
+                pen.feet(end.as_vec2(), GOLD);
             }
-            Shape::Around(radius) => pen.blast(hero, edge(radius), now),
+            Shape::Around(radius) => pen.blast(hero, edge(radius)),
             Shape::Ground { reach, radius } => {
                 pen.reach(hero, far);
-                pen.blast(place(hero, aim, reach), edge(radius), now);
+                pen.blast(place(hero, aim, reach), edge(radius));
             }
             Shape::Leap { reach, radius } => {
                 let end = landing(reach);
                 pen.reach(hero, far);
-                pen.blast(end, edge(radius), now);
-                pen.way(hero, end, PALE, now);
-                pen.disc(end, 0.9, STAND);
+                pen.blast(end, edge(radius));
+                pen.way(hero, end, GOLD);
+                pen.feet(end, GOLD);
             }
             Shape::Line { length, width } => {
                 pen.lane(hero, dir, length, width);
-                pen.way(hero, hero + dir * (length + BODY - 1.6 * width), EMBER, now);
             }
             Shape::Dash(reach) => {
                 let end = landing(reach);
                 let length = end.distance(hero) + TEMPEST_REACH;
                 pen.reach(hero, far);
                 pen.lane(hero, dir, length, TEMPEST_WIDTH);
-                pen.way(hero, end, PALE, now);
-                pen.disc(end, 0.9, STAND);
+                pen.way(hero, end, GOLD);
+                pen.feet(end, GOLD);
             }
             Shape::Waves { count, radius } => {
                 for wave in 0..count {
                     let middle = dance_wave(hero, aim, wave, radius);
-                    pen.blast(middle, edge(radius), now);
+                    pen.blast(middle, edge(radius));
                 }
             }
             Shape::Fan { reach, half } => {
-                pen.figure(hero, &fan(hero, dir, edge(reach), half), HURT, |c| {
-                    0.25 + 0.75 * crate::smoothstep(0.0, 0.45, c.distance(hero) / far)
-                });
+                pen.figure(
+                    (hero, hero),
+                    &fan(hero, dir, edge(reach), half),
+                    COVER,
+                    |c| crate::smoothstep(0.02, 0.8, c.distance(hero) / far),
+                );
             }
         }
     }
