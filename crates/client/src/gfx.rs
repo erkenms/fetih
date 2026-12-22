@@ -601,19 +601,18 @@ impl Frame {
         self.monsters[slot].mesh.batches = batches;
     }
 
-    fn write_monsters(&self, mut dst: &mut [Vertex]) {
-        for &(slot, at, depth) in &self.placements {
-            let src = &self.monsters[slot].mesh.vertices;
-            let (out, remaining) = dst.split_at_mut(src.len());
-            for (v, &source) in out.iter_mut().zip(src) {
-                let mut p = source;
+    /// The vertices of the monsters, each pose moved to every place it stands.
+    fn placed_monsters(&self) -> impl Iterator<Item = Vertex> {
+        let origin = self.depth_origin;
+        self.placements.iter().flat_map(move |&(slot, at, depth)| {
+            self.monsters[slot].mesh.vertices.iter().map(move |&v| {
+                let mut p = v;
                 p.pos[0] += at.x;
                 p.pos[1] += at.y;
-                p.pos[2] = depth_at(self.depth_origin, depth + p.pos[2]);
-                *v = p;
-            }
-            dst = remaining;
-        }
+                p.pos[2] = depth_at(origin, depth + p.pos[2]);
+                p
+            })
+        })
     }
 
     fn base(&self, draw: &Draw) -> i32 {
@@ -693,8 +692,8 @@ fn shared_mesh_keeps_each_placement_and_resets_between_frames() {
         assert_eq!(frame.base(&frame.draws[1]), 0);
         assert_eq!(frame.base(&frame.draws[2]), 7);
         assert_eq!(frame.draws[0].first, frame.draws[2].first);
-        let mut vertices = [Vertex::zeroed(); 6];
-        frame.write_monsters(&mut vertices);
+        let vertices: Vec<_> = frame.placed_monsters().collect();
+        assert_eq!(vertices.len(), 6);
         assert_eq!(vertices[0].pos, [1.0, 0.0, depth_at(0.0, 0.0)]);
         assert_eq!(vertices[3].pos, [0.0, 1.0, depth_at(0.0, 1.0)]);
     }
@@ -1350,7 +1349,7 @@ impl Gfx {
                 address_mode_v: mode,
                 mag_filter: wgpu::FilterMode::Linear,
                 min_filter: wgpu::FilterMode::Linear,
-                mipmap_filter: wgpu::FilterMode::Linear,
+                mipmap_filter: wgpu::MipmapFilterMode::Linear,
                 ..Default::default()
             });
             device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -1371,8 +1370,12 @@ impl Gfx {
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: None,
-            bind_group_layouts: &[&camera_layout, &texture_layout, &sampler_layout],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[
+                Some(&camera_layout),
+                Some(&texture_layout),
+                Some(&sampler_layout),
+            ],
+            immediate_size: 0,
         });
         let blend = Some(wgpu::BlendState::ALPHA_BLENDING);
         let additive = Some(wgpu::BlendState {
@@ -1412,7 +1415,11 @@ impl Gfx {
             .then(|| {
                 device.create_shader_module(wgpu::ShaderModuleDescriptor {
                     label: None,
-                    source: wgpu::ShaderSource::Wgsl([SHADER, DUAL_SHADER].concat().into()),
+                    source: wgpu::ShaderSource::Wgsl(
+                        ["enable dual_source_blending;", SHADER, DUAL_SHADER]
+                            .concat()
+                            .into(),
+                    ),
                 })
             });
         let mut pipelines = HashMap::new();
@@ -1610,8 +1617,8 @@ impl Gfx {
                 primitive: wgpu::PrimitiveState::default(),
                 depth_stencil: Some(wgpu::DepthStencilState {
                     format: DEPTH,
-                    depth_write_enabled: depth_write,
-                    depth_compare: depth_cmp,
+                    depth_write_enabled: Some(depth_write),
+                    depth_compare: Some(depth_cmp),
                     stencil: wgpu::StencilState {
                         front: face,
                         back: face,
@@ -1626,7 +1633,7 @@ impl Gfx {
                     alpha_to_coverage_enabled: fs == "fs_opaque",
                     ..Default::default()
                 },
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             });
             if fs == "fs_opaque_cut" {
@@ -1673,7 +1680,7 @@ impl Gfx {
                 primitive: wgpu::PrimitiveState::default(),
                 depth_stencil: None,
                 multisample: wgpu::MultisampleState::default(),
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             });
             pipelines_1x.insert(kind as u8, pipeline);
@@ -1688,7 +1695,7 @@ impl Gfx {
             }],
         }];
         let screen_pass = |source: &str,
-                           layouts: &[&wgpu::BindGroupLayout],
+                           layouts: &[Option<&wgpu::BindGroupLayout>],
                            samples: u32,
                            depth: bool,
                            quad: bool,
@@ -1702,7 +1709,7 @@ impl Gfx {
             let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: None,
                 bind_group_layouts: layouts,
-                push_constant_ranges: &[],
+                immediate_size: 0,
             });
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: None,
@@ -1722,8 +1729,8 @@ impl Gfx {
                 primitive: Default::default(),
                 depth_stencil: depth.then_some(wgpu::DepthStencilState {
                     format: DEPTH,
-                    depth_write_enabled: false,
-                    depth_compare: wgpu::CompareFunction::Always,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::Always),
                     stencil: Default::default(),
                     bias: Default::default(),
                 }),
@@ -1731,7 +1738,7 @@ impl Gfx {
                     count: samples,
                     ..Default::default()
                 },
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             })
         };
@@ -1846,7 +1853,7 @@ impl Gfx {
             .map(|(_, _, entry)| {
                 screen_pass(
                     &light_src,
-                    &[&texture_layout, &camera_layout, &sampler_layout],
+                    &[&texture_layout, &camera_layout, &sampler_layout].map(Some),
                     1,
                     false,
                     false,
@@ -1861,7 +1868,8 @@ impl Gfx {
             &camera_layout,
             &mask_layout,
             &sampler_layout,
-        ];
+        ]
+        .map(Some);
         let finish = screen_pass(
             &finish_src,
             &finish_layouts,
@@ -1888,7 +1896,7 @@ impl Gfx {
             let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: None,
                 bind_group_layouts: &finish_layouts,
-                push_constant_ranges: &[],
+                immediate_size: 0,
             });
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("Slabs"),
@@ -1922,7 +1930,7 @@ impl Gfx {
                     count: SAMPLES,
                     ..Default::default()
                 },
-                multiview: None,
+                multiview_mask: None,
                 cache: None,
             })
         };
@@ -1986,14 +1994,16 @@ impl Gfx {
             &camera_layout,
             &mask_layout,
             &sampler_layout,
-        ];
+        ]
+        .map(Some);
         let cached_layouts = [
             &cached_layout,
             &camera_layout,
             &mask_layout,
             &sampler_layout,
-        ];
-        let sky_layouts = [&water_layout, &camera_layout, &mask_layout, &sampler_layout];
+        ]
+        .map(Some);
+        let sky_layouts = [&water_layout, &camera_layout, &mask_layout, &sampler_layout].map(Some);
         let cloud_shade_pipeline = screen_pass(
             &src,
             &sky_layouts,
@@ -2652,6 +2662,7 @@ impl Gfx {
                     label: Some("Stage"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view,
+                        depth_slice: None,
                         resolve_target,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -2961,9 +2972,10 @@ impl Gfx {
                         .queue
                         .write_buffer_with(&layer.vertices, 0, size)
                         .unwrap();
-                    let (ordinary, rest) = upload.split_at_mut(vbytes.len());
+                    let (mut ordinary, rest) = upload.slice(..).split_at(vbytes.len());
                     ordinary.copy_from_slice(vbytes);
-                    frame.write_monsters(bytemuck::cast_slice_mut(rest));
+                    let (rest, _) = rest.into_chunks::<{ size_of::<Vertex>() }>();
+                    rest.write_iter(frame.placed_monsters().map(bytemuck::cast));
                 }
                 self.queue.write_buffer(&layer.indices, 0, ibytes);
             }
@@ -2997,6 +3009,7 @@ impl Gfx {
                     label: Some("Cloud shade LUT"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.cloud_shade,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -3026,6 +3039,7 @@ impl Gfx {
                     label: Some("Water sky LUT"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &self.water_sky,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -3047,6 +3061,7 @@ impl Gfx {
                     label: Some("Reflections"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &targets.reflection,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
@@ -3140,6 +3155,7 @@ impl Gfx {
                     label: Some("Ground"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &targets.ground,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load,
@@ -3273,6 +3289,7 @@ impl Gfx {
                             label: Some("Water classification"),
                             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                                 view: &prepared.classes,
+                                depth_slice: None,
                                 resolve_target: None,
                                 ops: wgpu::Operations {
                                     load,
@@ -3301,6 +3318,7 @@ impl Gfx {
                     let attachments = prepared.waves.each_ref().map(|view| {
                         Some(wgpu::RenderPassColorAttachment {
                             view,
+                            depth_slice: None,
                             resolve_target: None,
                             ops: wgpu::Operations {
                                 load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
@@ -3335,6 +3353,7 @@ impl Gfx {
                     label: None,
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &targets.color,
+                        depth_slice: None,
                         resolve_target: resolve,
                         ops: wgpu::Operations {
                             load: if lone {
@@ -3453,6 +3472,7 @@ impl Gfx {
                     label: None,
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view: &targets.color,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
@@ -3471,6 +3491,7 @@ impl Gfx {
                 label: None,
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: target,
+                    depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
                         load: if finish {
@@ -3532,6 +3553,7 @@ impl Gfx {
                     label: Some("Daylight"),
                     color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                         view,
+                        depth_slice: None,
                         resolve_target: None,
                         ops: wgpu::Operations {
                             load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
@@ -3631,7 +3653,7 @@ impl Gfx {
         buf.slice(..).map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        self.device.poll(wgpu::Maintain::Wait);
+        self.device.poll(wgpu::PollType::wait_indefinitely())?;
         rx.recv()
             .context("screenshot readback channel closed")?
             .context("map screenshot buffer")?;
@@ -3665,7 +3687,7 @@ pub fn device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue)> {
         required_features: features,
         ..Default::default()
     };
-    Ok(pollster::block_on(adapter.request_device(&desc, None))?)
+    Ok(pollster::block_on(adapter.request_device(&desc))?)
 }
 
 pub fn surface_format(caps: &wgpu::SurfaceCapabilities) -> Result<wgpu::TextureFormat> {
@@ -5723,8 +5745,8 @@ fn fs_xp_liquid(i: Out) -> @location(0) vec4<f32> {
 /// `fs_raw` with a factor for each channel, where the GPU blends with a second colour.
 const DUAL_SHADER: &str = r#"
 struct RawOut {
-    @location(0) add: vec4<f32>,
-    @location(0) @second_blend_source keep: vec4<f32>,
+    @location(0) @blend_src(0) add: vec4<f32>,
+    @location(0) @blend_src(1) keep: vec4<f32>,
 };
 
 @fragment
@@ -6005,8 +6027,7 @@ mod effect_tests {
     #[test]
     fn raw_effects_blend_like_the_original() {
         let instance = wgpu::Instance::default();
-        let Some(adapter) = pollster::block_on(instance.request_adapter(&Default::default()))
-        else {
+        let Ok(adapter) = pollster::block_on(instance.request_adapter(&Default::default())) else {
             return;
         };
         let (device, queue) = device(&adapter).unwrap();

@@ -50,6 +50,7 @@ use role::{Look, Model, Pose, RoleDb};
 use settings::{Action, Binding, Button};
 use sound::Sound;
 use ui::{Gear, Hit, Stack, Ui};
+use wgpu::CurrentSurfaceTexture;
 use world::World;
 use zoomnum::{KillCount, ZoomNum};
 
@@ -8244,7 +8245,9 @@ impl Launcher {
             return Some(app);
         }
         let s = self.state.as_mut()?;
-        let Ok(out) = s.surface.get_current_texture() else {
+        let (CurrentSurfaceTexture::Success(out) | CurrentSurfaceTexture::Suboptimal(out)) =
+            s.surface.get_current_texture()
+        else {
             s.surface.configure(&s.gfx.device, &s.config);
             return None;
         };
@@ -9506,7 +9509,9 @@ impl App {
             s.surface.configure(&s.gfx.device, &s.config);
         }
         // Waiting for the drawable first keeps `now` in step with the display.
-        let Ok(out) = s.surface.get_current_texture() else {
+        let (CurrentSurfaceTexture::Success(out) | CurrentSurfaceTexture::Suboptimal(out)) =
+            s.surface.get_current_texture()
+        else {
             s.surface.configure(&s.gfx.device, &s.config);
             return;
         };
