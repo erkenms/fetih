@@ -98,6 +98,33 @@ fn wet_bits(water: &[u8]) -> Vec<u64> {
     wet
 }
 
+/// A bridge (surface 15) and the bare strips beside it (0) hide the water they cross:
+/// a run of them from water to water is water too.
+fn span_bridges(width: usize, cells: &[tq::map::Cell], water: &mut [u8]) {
+    let height = cells.len() / width;
+    for (lines, length, line, step) in [(height, width, width, 1), (width, height, 1, width)] {
+        for start in (0..lines).map(|l| l * line) {
+            let mut bank = None;
+            let mut bridge = false;
+            for i in (0..length).map(|n| start + n * step) {
+                match cells[i].surface {
+                    1 => {
+                        if let Some(bank) = bank.filter(|_| bridge) {
+                            for j in (bank..i).step_by(step) {
+                                water[j] = 255;
+                            }
+                        }
+                        (bank, bridge) = (Some(i), false);
+                    }
+                    15 => bridge = true,
+                    0 => {}
+                    _ => bank = None,
+                }
+            }
+        }
+    }
+}
+
 // Some maps use ground or vegetation footprints in the middle of painted water.
 // Keep those cells only where water encloses them. The shader checks the paint.
 fn water_coverage(art: &str, width: usize, cells: &[tq::map::Cell]) -> Vec<u8> {
@@ -110,6 +137,7 @@ fn water_coverage(art: &str, width: usize, cells: &[tq::map::Cell]) -> Vec<u8> {
             _ => 0,
         })
         .collect();
+    span_bridges(width, cells, &mut water);
     if !matches!(art, "desert" | "brave" | "faction" | "p-arena") {
         return water;
     }
@@ -1504,6 +1532,29 @@ pub(crate) mod tests {
         let mask = world.water_mask();
         assert_eq!(&mask[20..28], &[0, 0, 192, 16, 255, 32, 255, 48]);
         assert_eq!(water_coverage("n-newplain", 5, &cells)[11], 0);
+    }
+
+    #[test]
+    fn water_runs_under_a_bridge_but_not_its_landings() {
+        let cells: Vec<_> = [
+            [13, 0, 15, 0, 13],
+            [1, 0, 15, 0, 1],
+            [1, 0, 15, 0, 1],
+            [1, 0, 0, 0, 1],
+            [1, 0, 15, 0, 13],
+        ]
+        .as_flattened()
+        .iter()
+        .map(|&surface| tq::map::Cell {
+            surface,
+            ..Default::default()
+        })
+        .collect();
+        let water = water_coverage("woods", 5, &cells);
+        assert_eq!(water[..5], [0; 5]);
+        assert_eq!(water[5..15], [255; 10]);
+        assert_eq!(water[15..20], [255, 0, 0, 0, 255]);
+        assert_eq!(water[20..], [255, 0, 0, 0, 0]);
     }
 
     #[test]
