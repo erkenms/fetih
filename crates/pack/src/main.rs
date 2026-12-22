@@ -429,14 +429,14 @@ fn icon(vfs: &Vfs, local: &Path, gap: u32) -> Result<()> {
     Ok(())
 }
 
-/// Fonts from Google Fonts, at a fixed revision: the client draws digits with glyphs it
-/// finds by number in these files (`text.rs`). Kept in `build/fonts` once fetched.
+/// Fonts from Google Fonts, at a fixed revision. Kept in `build/fonts` once fetched.
 const FONTS: &str =
     "https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl";
-const FONT_FILES: [(&str, &str); 3] = [
-    ("alegreya/Alegreya%5Bwght%5D.ttf", "Alegreya.ttf"),
-    ("alegreyasc/AlegreyaSC-Bold.ttf", "AlegreyaSC-Bold.ttf"),
-    ("alegreya/OFL.txt", "OFL.txt"),
+const FONT_FILES: [(&str, &str); 4] = [
+    ("arimo/Arimo%5Bwght%5D.ttf", "Arimo.ttf"),
+    ("caladea/Caladea-Bold.ttf", "Caladea-Bold.ttf"),
+    ("arimo/OFL.txt", "Arimo-OFL.txt"),
+    ("caladea/OFL.txt", "Caladea-OFL.txt"),
 ];
 
 /// Writes `pack/files/`, which the client reads over its own: the fonts, under `fonts/`, and

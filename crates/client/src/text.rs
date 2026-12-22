@@ -4,41 +4,50 @@ use tq::Vfs;
 
 use crate::gfx::{Frame, GLYPH_ATLAS, Gfx};
 
-/// Text size: the client writes in Arial 12 (`ini/Font.ini`); Alegreya is smaller on the same size.
-pub const PX: f32 = 13.0;
+/// Text size, the client's (`ini/Font.ini`: Arial 12).
+pub const PX: f32 = 12.0;
 
-/// A font, the name its glyphs are kept under, and the glyph of its tabular lining `0`: the
-/// bundled fonts default to old-style figures, which read as letters (`0` as `o`).
-pub struct Font(fontdue::Font, &'static str, u16);
+/// Where the client's own font is: part of the system, not ours to ship.
+#[cfg(windows)]
+const ARIAL: &str = r"C:\Windows\Fonts\arial.ttf";
+#[cfg(not(windows))]
+const ARIAL: &str = "/System/Library/Fonts/Supplemental/Arial.ttf";
+
+/// A font and the name its glyphs are kept under.
+pub struct Font(fontdue::Font, &'static str);
 
 impl Font {
-    /// Alegreya, for text (SIL Open Font License), which `pack` puts in the client's files.
+    /// Arial, for text; where the system has none, Arimo, whose letters are as wide.
     pub fn text(vfs: &Vfs) -> Result<Self> {
-        Self::open(vfs, "Alegreya", "fonts/Alegreya.ttf", 1728)
+        match std::fs::read(ARIAL) {
+            Ok(bytes) => Self::parse(bytes, "Arial"),
+            Err(_) => Self::open(vfs, "Arimo", "fonts/Arimo.ttf"),
+        }
     }
 
-    /// Alegreya SC, for titles and buttons.
+    /// Caladea, for titles and buttons: free, and near the Cambria painted on the client's.
     pub fn title(vfs: &Vfs) -> Result<Self> {
-        Self::open(vfs, "Alegreya SC", "fonts/AlegreyaSC-Bold.ttf", 1183)
+        Self::open(vfs, "Caladea", "fonts/Caladea-Bold.ttf")
     }
 
-    fn open(vfs: &Vfs, name: &'static str, path: &str, zero: u16) -> Result<Self> {
+    fn open(vfs: &Vfs, name: &'static str, path: &str) -> Result<Self> {
         let bytes = vfs
             .read(path)
             .with_context(|| format!("no {path}; run `cargo run -p pack files`"))?;
+        Self::parse(bytes, name)
+    }
+
+    fn parse(bytes: Vec<u8>, name: &'static str) -> Result<Self> {
         let settings = fontdue::FontSettings {
             scale: 16.0,
             ..Default::default()
         };
         let font = fontdue::Font::from_bytes(bytes, settings).map_err(anyhow::Error::msg)?;
-        Ok(Self(font, name, zero))
+        Ok(Self(font, name))
     }
 
     fn glyph(&self, c: char) -> u16 {
-        match c.to_digit(10) {
-            Some(d) => self.2 + d as u16,
-            None => self.0.lookup_glyph_index(c),
-        }
+        self.0.lookup_glyph_index(c)
     }
 
     pub fn width(&self, s: &str, px: f32) -> f32 {
@@ -168,7 +177,7 @@ impl Font {
             .0
             .horizontal_line_metrics(size)
             .map_or(size, |m| m.ascent);
-        let m = self.0.metrics_indexed(self.2, size);
+        let m = self.0.metrics_indexed(self.glyph('0'), size);
         let bottom = ascent - m.ymin as f32;
         (bottom - m.height as f32, bottom)
     }

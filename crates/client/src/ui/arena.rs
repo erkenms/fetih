@@ -281,12 +281,12 @@ impl Ui {
         color: [f32; 4],
         dpi: f32,
     ) {
-        let px = self.font.fit(s, w, px);
-        let at = f.snap_point(middle - self.font.ink_center(s, px, dpi));
+        let px = self.title.fit(s, w, px);
+        let at = f.snap_point(middle - self.title.ink_center(s, px, dpi));
         for step in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
-            self.font.draw(gfx, f, s, at + step, px, BLACK, dpi);
+            self.title.draw(gfx, f, s, at + step, px, BLACK, dpi);
         }
-        self.font.draw(gfx, f, s, at, px, color, dpi);
+        self.title.draw(gfx, f, s, at, px, color, dpi);
     }
 
     /// `word` on a band that fades out to both sides.

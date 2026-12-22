@@ -916,7 +916,7 @@ mod tests {
     fn screen() -> Option<Creation> {
         if !tq::client_dir().join("c3.wdf").exists()
             || !std::path::Path::new(crate::PACK_DIR)
-                .join("files/fonts/Alegreya.ttf")
+                .join("files/fonts/Caladea-Bold.ttf")
                 .exists()
         {
             return None;

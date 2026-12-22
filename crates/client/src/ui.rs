@@ -174,7 +174,7 @@ const MENU: [(&str, &str); 8] = [
     ("130-1024", "social"),
 ];
 /// A menu button's word along its bottom, and what darkens one held down.
-const MENU_PX: f32 = 18.0;
+const MENU_PX: f32 = 14.0;
 const MENU_WORD: [f32; 4] = [0.16, 0.46, 0.79, 1.0];
 const MENU_HELD: [f32; 4] = [0.45, 0.45, 0.45, 1.0];
 const MENU_STEP: f32 = 50.0;
@@ -3132,15 +3132,15 @@ impl Ui {
         let tint = if held { MENU_HELD } else { WHITE };
         f.quad(&path, at, kit::BUTTON, [0.0, 0.0, 1.0, 1.0], tint);
         let word = data::text(&format!("menu_{art}"));
-        let px = self.font.fit(word, kit::BUTTON.x - 5.0, MENU_PX);
-        let (_, bottom) = self.font.figures(px);
-        let x = (kit::BUTTON.x - self.font.width(word, px)) / 2.0;
+        let px = self.title.fit(word, kit::BUTTON.x - 5.0, MENU_PX);
+        let (_, bottom) = self.title.figures(px);
+        let x = (kit::BUTTON.x - self.title.width(word, px)) / 2.0;
         let at = f.snap_point(at + Vec2::new(x, 42.0 - bottom));
         for step in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
-            self.font.draw(gfx, f, word, at + step, px, BLACK, dpi);
+            self.title.draw(gfx, f, word, at + step, px, BLACK, dpi);
         }
         let color = std::array::from_fn(|i| MENU_WORD[i] * tint[i]);
-        self.font.draw(gfx, f, word, at, px, color, dpi);
+        self.title.draw(gfx, f, word, at, px, color, dpi);
     }
 
     /// Moves what's being dragged to the mouse: a row (`row_offset`), both rows, or a window.
