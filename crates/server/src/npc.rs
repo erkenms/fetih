@@ -23,6 +23,11 @@ pub fn assassin_hours(epoch_ms: f64) -> bool {
     !(6.0..21.0).contains(&hour)
 }
 
+/// Days since 1970 in Istanbul.
+pub fn day(epoch_ms: f64) -> i64 {
+    ((epoch_ms / HOUR_MS + 3.0) / 24.0).floor() as i64
+}
+
 #[derive(Default)]
 pub struct DialogBuilder {
     face: Option<u16>,

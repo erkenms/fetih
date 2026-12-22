@@ -397,6 +397,72 @@ pub struct Item {
     pub hair: Option<u32>,
     /// The city whose revive point this scroll uses.
     pub teleport: Option<MapId>,
+    pub present: Option<PresentStack>,
+}
+
+/// What one hero gives another: flowers to a woman, the rest to a man.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Present {
+    RedRose,
+    Lily,
+    Orchid,
+    Tulip,
+    Kiss,
+    LoveLetter,
+    Beer,
+    Jade,
+}
+
+impl Present {
+    pub const ALL: [Self; 8] = [
+        Self::RedRose,
+        Self::Lily,
+        Self::Orchid,
+        Self::Tulip,
+        Self::Kiss,
+        Self::LoveLetter,
+        Self::Beer,
+        Self::Jade,
+    ];
+
+    /// The four a woman or a man is given.
+    pub fn to(woman: bool) -> [Self; 4] {
+        std::array::from_fn(|i| Self::ALL[if woman { i } else { i + 4 }])
+    }
+
+    pub fn for_woman(self) -> bool {
+        (self as usize) < 4
+    }
+
+    /// Its place among the four of [`Self::to`].
+    pub fn index(self) -> usize {
+        self as usize % 4
+    }
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::RedRose => "red_rose",
+            Self::Lily => "lily",
+            Self::Orchid => "orchid",
+            Self::Tulip => "tulip",
+            Self::Kiss => "kiss",
+            Self::LoveLetter => "love_letter",
+            Self::Beer => "beer",
+            Self::Jade => "jade",
+        }
+    }
+
+    pub fn by_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.key() == key)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PresentStack {
+    pub kind: Present,
+    pub count: u32,
 }
 
 /// Each coat has a block of consecutive item numbers, starting with lineage +0.
@@ -486,6 +552,7 @@ struct RawItem {
     range: Option<Graded<u32>>,
     hair: Option<u32>,
     teleport: Option<String>,
+    present: Option<PresentStack>,
 }
 
 fn one() -> u32 {
@@ -658,6 +725,7 @@ fn load_items(
                 attack_range: r.range.as_ref().map_or(1, |_| Graded::at(&r.range, grade)),
                 hair: r.hair,
                 teleport,
+                present: r.present,
             };
             if let Some(k) = formula {
                 let at = |base| gear.stat(base, r.level, id);
