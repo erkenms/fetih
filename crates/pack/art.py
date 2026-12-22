@@ -110,6 +110,8 @@ SHEETS = {
 }
 # Two sets of ten on `digits`, five a row; the client's pictures of them.
 DIGITS = [f"{INTERFACE}{of}/{n}.dds" for of in ("stall", "arena/num") for n in range(10)]
+# Those our NPCs have, four a row on `npc_faces`.
+NPC_FACES = [1, 6, 7, 15, 24, 25, 30, 34, 37, 41, 64, 73]
 # Beside a name, five a row on `flower_marks`: the most given, a few, one.
 MARKS = ["rr", "ly", "tp", "wr", "today"]
 # The light round the most given, yellow round a few; roses have none.
@@ -118,7 +120,7 @@ HALO = {"ly": (70, 200, 235), "tp": (255, 130, 90), "wr": (60, 200, 110)}
 STARS = [(6, 6), (26, 9), (28, 22), (9, 25)]
 # Four a row on `small_parts`, as `FITTED`; those of brass or wood to the edge.
 SMALL = ["scroll_close", "scroll_help", "scroll_back", "scroll_next",
-         "versus", "online", "booth_sign", "feather"]
+         "versus", "gem_online", "booth_sign", "feather"]
 # Brass to the edge, which the key's magenta may have reddened.
 BRASS = {"hud_frames", "window_frames", "tabs_buttons"}
 # On blue, seven a row.
@@ -212,7 +214,6 @@ FITTED = {
        for name, old in (("close", "close"), ("help", "help"),
                          ("back", "leftarrowhead"), ("next", "rightarrowhead"))},
     "versus": INTERFACE + "arena/vslpic.dds", "booth_sign": INTERFACE + "stall/numbg.dds",
-    "online": "data/interface/roulette/big/greenballpic.dds",
     "feather": "data/itemminicon/711383.dds",
     "ranking_close": [INTERFACE + "exercise/exerciseclose.dds",
                       INTERFACE + "exercise/exercisecloseclick.dds"],
@@ -700,17 +701,30 @@ def digits(img):
 def small_parts(img):
     k = img.width / 2400
     for i, name in enumerate(SMALL):
-        whole = picture(*unkey(img, name not in ("online", "feather")))
+        whole = picture(*unkey(img, name not in ("gem_online", "feather")))
         x, y = i % 4 * 600 * k, i // 4 * 675 * k
         one = whole.crop([round(v) for v in (x, y, x + 600 * k, y + 675 * k)])
-        yield name, one.crop(one.getchannel("A").point(lambda a: 255 * (a > 128)).getbbox())
+        one = one.crop(one.getchannel("A").point(lambda a: 255 * (a > 128)).getbbox())
+        if name == "gem_online":
+            one = shrink(one, (16 * SCALE, 16 * SCALE))
+            red, green, blue, alpha = one.split()
+            yield "gem_offline", Image.merge("RGBA", (green, red, blue, alpha))
+        yield name, one
+
+
+def npc_faces(img):
+    k = img.width / 2400
+    whole = picture(*unkey(img, False))
+    for i, face in enumerate(NPC_FACES):
+        x, y = (i % 4 * 600 + 44) * k, (i // 4 * 600 + 44) * k
+        yield f"npc_{face}", shrink(whole, (64 * SCALE, 64 * SCALE), (x, y, x + 512 * k, y + 512 * k))
 
 
 PAINTED = {f.__name__: f for f in [blue_window, character_window, menu_buttons, engravings,
                                    arena_parts, arena_results, hero_frame, landscape_right,
                                    subclass_emblems, ranking_board, flowers, gifts_heart,
                                    status_cards, tree_nodes, kill_digits, flower_marks,
-                                   digits, small_parts]}
+                                   digits, small_parts, npc_faces]}
 PAINTED |= {name: sheet(name) for name in SHEETS}
 PAINTED |= {f"skills_{i + 1}": skills(i * 20) for i in range(5)}
 # The one a sheet of many is dated by.
@@ -719,7 +733,8 @@ FIRST = {"menu_buttons": "menu_empty", "engravings": "engraving_head",
          "hero_frame": "hero_dragon", "landscape_right": "hero_landscape",
          "subclass_emblems": "silver", "flowers": "flowers_rose_top", "gifts_heart": "heart",
          "status_cards": "card_none", "tree_nodes": "node_ring_1", "kill_digits": "kill_0",
-         "flower_marks": "mark_rr1", "digits": "digit_0", "small_parts": SMALL[0]}
+         "flower_marks": "mark_rr1", "digits": "digit_0", "small_parts": SMALL[0],
+         "npc_faces": "npc_1"}
 FIRST |= {f"skills_{i + 1}": f"icon_{Path(SKILLS[i * 20 + 1]).stem}" for i in range(5)}
 FIRST |= {name: next(iter(parts)) for name, (_, parts) in SHEETS.items()}
 
@@ -841,6 +856,14 @@ def over():
         new.paste(ours(f"icon_{Path(path).stem}"), (0, 0))
         yield path, new
 
+    for face in NPC_FACES:
+        path = f"data/npcface/{face}.dds"
+        part = np.asarray(ours(f"npc_{face}")).astype(np.float32)
+        old = np.asarray(original(path).convert("RGBA").resize((64 * SCALE, 64 * SCALE)))
+        # Its skin as light as the client's, which the painter may miss.
+        shown = part[..., 3] > 250
+        light = np.log(old[shown, :3].mean() / 255) / np.log(part[shown, :3].mean() / 255)
+        yield path, picture((part[..., :3] / 255) ** light * 255, part[..., 3] / 255)
     for i, path in enumerate(DIGITS):
         yield path, ours(f"digit_{i}")
     y, x = np.mgrid[0:32 * SCALE, 0:32 * SCALE] / SCALE
