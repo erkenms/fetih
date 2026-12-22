@@ -6,7 +6,7 @@ use net::{SubclassAct, Subclasses};
 use super::arena::{CARD_EDGE, GOLD, SMALL};
 use super::{LINE, MSG_BODY, Ui, WHITE};
 use crate::gfx::{Frame, Gfx};
-use crate::kit;
+use crate::kit::{self, Look};
 
 const PX: f32 = 13.0;
 /// `CDlgQuery::OnBtnSubProfession`: below this the window doesn't open.
@@ -120,8 +120,8 @@ impl Ui {
                 self.font.draw(gfx, f, word, word_at, PX, GOLD, dpi);
             } else {
                 let (key, at) = (format!("594-up {i}"), corner - SMALL);
-                let word = (data::text("subclass_raise"), kit::CREAM);
-                self.art_button(gfx, f, &key, "button_small", (at, SMALL), word, dpi);
+                let word = data::text("subclass_raise");
+                self.word_button(gfx, f, &key, (at, SMALL), word, Look::Up, dpi);
             }
         }
 

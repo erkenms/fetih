@@ -13,6 +13,12 @@ const ARIAL: &str = r"C:\Windows\Fonts\arial.ttf";
 #[cfg(not(windows))]
 const ARIAL: &str = "/System/Library/Fonts/Supplemental/Arial.ttf";
 
+/// What the words on the client's buttons are painted in.
+#[cfg(windows)]
+const GEORGIA: &str = r"C:\Windows\Fonts\georgia.ttf";
+#[cfg(not(windows))]
+const GEORGIA: &str = "/System/Library/Fonts/Supplemental/Georgia.ttf";
+
 /// A font and the name its glyphs are kept under.
 pub struct Font(fontdue::Font, &'static str);
 
@@ -25,7 +31,15 @@ impl Font {
         }
     }
 
-    /// Caladea, for titles and buttons: free, and near the Cambria painted on the client's.
+    /// Georgia, for buttons; where the system has none, the titles' font.
+    pub fn button(vfs: &Vfs) -> Result<Self> {
+        match std::fs::read(GEORGIA) {
+            Ok(bytes) => Self::parse(bytes, "Georgia"),
+            Err(_) => Self::title(vfs),
+        }
+    }
+
+    /// Caladea, for titles: free, and near the Cambria painted on the client's.
     pub fn title(vfs: &Vfs) -> Result<Self> {
         Self::open(vfs, "Caladea", "fonts/Caladea-Bold.ttf")
     }

@@ -12,7 +12,7 @@ use std::f32::consts::TAU;
 use super::{ChatFocus, Hit, Ui, WHITE, arena};
 use crate::gfx::{Frame, Gfx, Soft, Vertex};
 use crate::hero::Hero;
-use crate::kit::{self, PILL_H};
+use crate::kit::{self, Look, PILL_H};
 
 /// `JianghuBG`'s window, its title's middle, the panels under its title band (where the tree
 /// shows) and the band under the panels, in its texels.
@@ -690,13 +690,13 @@ impl Ui {
             ("tree-reset", data::text("tree_reset")),
             ("tree-sums", data::text("tree_sums")),
         ] {
-            let width = crate::kit::Pill::width(&self.title, label);
+            let width = self.pill.width(label);
             right -= width;
             let pill_at = Vec2::new(right, (foot_y - PILL_H / 2.0).round());
             let down = self.down.as_deref() == Some(key);
             let size = self
                 .pill
-                .draw(gfx, f, &self.title, pill_at, 0.0, label, down, dpi);
+                .draw(gfx, f, pill_at, 0.0, label, Look::held(down), dpi);
             self.hot.push((key.into(), pill_at, size, true));
             right -= 8.0 * scale;
         }

@@ -7,7 +7,7 @@ use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
 use crate::gm::Action;
-use crate::kit::{self, BRASS, BRASS_DARK, CREAM, Pill};
+use crate::kit::{self, BRASS, BRASS_DARK, CREAM, Look};
 use crate::text::PX;
 use crate::ui::{TextInput, Ui};
 
@@ -491,7 +491,7 @@ impl Panel<'_> {
                 let x = if label.is_empty() { 0.0 } else { LABEL };
                 let mut w = width - x;
                 if let Some((label, action)) = button {
-                    let b = Pill::width(&self.ui.title, label) + 8.0;
+                    let b = self.ui.pill.width(label) + 8.0;
                     w -= b + GAP;
                     self.pill(label, action, at + Vec2::X * (width - b), b, false);
                 }
@@ -666,19 +666,18 @@ impl<A: Copy + PartialEq> Panel<'_, A> {
         let width = if width > 0.0 {
             width
         } else {
-            Pill::width(&self.ui.title, label) + 8.0
+            self.ui.pill.width(label) + 8.0
         };
         let over = self.control(action, at, Vec2::new(width, 22.0));
-        let down = on || self.board.pressed == Some(action);
-        // The pressed art is bright, so its label is dark.
-        let color = match (down, over) {
-            (true, _) => [0.0, 0.01, 0.02, 1.0],
-            (_, true) => CREAM,
-            _ => BRASS,
+        let look = if self.board.pressed == Some(action) {
+            Look::Held
+        } else if on || over {
+            Look::On
+        } else {
+            Look::Up
         };
         let (ui, gfx, f) = (self.ui, &mut *self.gfx, &mut *self.f);
-        ui.pill
-            .draw_colored(gfx, f, &ui.title, at, width, label, down, color, self.dpi);
+        ui.pill.draw(gfx, f, at, width, label, look, self.dpi);
         width
     }
 

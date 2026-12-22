@@ -49,7 +49,6 @@ ENGRAVINGS = {
 ARENA_PARTS = {
     "arena_crest": (126, 28, 188, 17, True),
     "arena_tab": (52, 59, 142, 28, True), "arena_tab_on": (246, 59, 142, 28, True),
-    "button_large": (48, 101, 92, 30, True), "button_small": (328, 105, 64, 22, True),
     "portrait": (18, 160, 77, 77, True), "portrait_small": (51, 265, 37, 37, True),
     "arena_first": (113, 145, 100, 106, True), "arena_second": (230, 146, 87, 104, False),
     "arena_third": (335, 146, 87, 104, False),
@@ -749,6 +748,13 @@ def whisper_window(img):
         (left * (1 - side) + right * side).round().astype(np.uint8), "RGBA")
 
 
+def buttons(img):
+    """The client's empty button in its four looks, redrawn from its own pictures."""
+    for i, name in enumerate(("button", "button_over", "button_down", "button_off")):
+        yield name, shrink(img.convert("RGBA"), (64 * SCALE, 22 * SCALE),
+                           (0, i * 352, 1024, i * 352 + 352))
+
+
 def npc_faces(img):
     k = img.width / 2400
     whole = picture(*unkey(img, False))
@@ -761,7 +767,7 @@ PAINTED = {f.__name__: f for f in [blue_window, character_window, menu_buttons, 
                                    arena_parts, arena_results, hero_frame, landscape_right,
                                    subclass_emblems, ranking_board, flowers, gifts_heart,
                                    status_cards, tree_nodes, kill_digits, flower_marks,
-                                   digits, small_parts, npc_faces, whisper_window]}
+                                   digits, small_parts, npc_faces, whisper_window, buttons]}
 PAINTED |= {name: sheet(name) for name in SHEETS}
 PAINTED |= {f"skills_{i + 1}": skills(i * 20) for i in range(5)}
 # The one a sheet of many is dated by.
@@ -771,7 +777,7 @@ FIRST = {"menu_buttons": "menu_empty", "engravings": "engraving_head",
          "subclass_emblems": "silver", "flowers": "flowers_rose_top", "gifts_heart": "heart",
          "status_cards": "card_none", "tree_nodes": "node_ring_1", "kill_digits": "kill_0",
          "flower_marks": "mark_rr1", "digits": "digit_0", "small_parts": SMALL[0],
-         "npc_faces": "npc_1"}
+         "npc_faces": "npc_1", "buttons": "button"}
 FIRST |= {f"skills_{i + 1}": f"icon_{Path(SKILLS[i * 20 + 1]).stem}" for i in range(5)}
 FIRST |= {name: next(iter(parts)) for name, (_, parts) in SHEETS.items()}
 

@@ -206,8 +206,9 @@ impl Ui {
             (CANCEL, "create_cancel", true),
         ] {
             let Some(at) = self.at(key) else { continue };
-            let word = (data::text(word), if on { arena::GOLD } else { FAINT });
-            self.art_button(gfx, f, key, "button_small", (at, arena::SMALL), word, dpi);
+            let look = if on { Look::Up } else { Look::Off };
+            let place = (at, arena::SMALL);
+            self.word_button(gfx, f, key, place, data::text(word), look, dpi);
         }
 
         let lines = match (item, next) {

@@ -15,7 +15,7 @@ use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
 use crate::hero::{Hero, Profession, Stats, Travel};
-use crate::kit::{self, Grip, Orbs, Pill};
+use crate::kit::{self, Grip, Look, Orbs, Pill};
 use crate::role::{ItemMesh, RoleDb};
 use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
@@ -2409,7 +2409,7 @@ impl Ui {
             alt_pos: [[0, 0]; net::WORN_SLOTS],
             font: Font::text(vfs)?,
             title: Font::title(vfs)?,
-            pill: Pill::new(vfs).context("no art/button_small.png in the pack (pack files)")?,
+            pill: Pill::new(vfs)?,
             tree: None,
             tree_sky: data::MapId::by_key("star_land")
                 .and_then(|map| World::load(vfs, map).ok())
@@ -2670,11 +2670,11 @@ impl Ui {
         // The channel buttons are one column, as wide as its longest label.
         let min = CHANNELS
             .iter()
-            .map(|(c, _)| Pill::width(&self.title, c.label()))
+            .map(|(c, _)| self.pill.width(c.label()))
             .fold(self.size(key).x, f32::max);
         let size = self
             .pill
-            .draw(gfx, f, &self.title, at, min, label, down, dpi);
+            .draw(gfx, f, at, min, label, Look::held(down), dpi);
         self.hot.push((key.to_string(), at, size, true));
     }
 
@@ -2793,6 +2793,9 @@ impl Ui {
         self.screen = screen;
         self.scale = dpi;
         self.clock = now;
+        self.pill.under = self
+            .control_at(self.mouse)
+            .map(|&(_, at, size, _)| (at, size));
         self.hot.clear();
         f.clear();
         f.snap = dpi;
@@ -3106,7 +3109,7 @@ impl Ui {
                     let down = self.down.as_deref() == Some(key);
                     let button = self
                         .pill
-                        .draw(gfx, f, &self.font, pos, width, label, down, dpi);
+                        .draw(gfx, f, pos, width, label, Look::held(down), dpi);
                     self.hot.push((key.into(), pos, button, true));
                 }
             }
@@ -4692,9 +4695,8 @@ impl Ui {
             ),
         ] {
             let place = (at + Vec2::new(x, y), arena::SMALL);
-            let color = if held { subclass::GREY } else { kit::CREAM };
-            let word = (data::text(word), color);
-            self.art_button(gfx, f, key, "button_small", place, word, dpi);
+            let look = if held { Look::Off } else { Look::Up };
+            self.word_button(gfx, f, key, place, data::text(word), look, dpi);
         }
         self.close_button(gfx, f, "137-1138", at + Vec2::new(SIZE.x - 32.0, 9.0));
     }
@@ -4729,8 +4731,8 @@ impl Ui {
                 BOX.y - arena::SMALL.y - 14.0,
             );
         for (key, word) in keys.into_iter().zip(["confirm_yes", "confirm_no"]) {
-            let word = (data::text(word), kit::CREAM);
-            self.art_button(gfx, f, key, "button_small", (pos, arena::SMALL), word, dpi);
+            let place = (pos, arena::SMALL);
+            self.word_button(gfx, f, key, place, data::text(word), Look::Up, dpi);
             pos.x += arena::SMALL.x + gap;
         }
     }
@@ -4810,17 +4812,9 @@ impl Ui {
                 for (col, &tab) in tabs.iter().enumerate() {
                     let key = format!("shop_tab {}", row * per_row + col);
                     let down = tab == shop.tab || self.down.as_deref() == Some(&key);
-                    let button = self.pill.draw_colored(
-                        gfx,
-                        f,
-                        &self.title,
-                        pos,
-                        step - 2.0,
-                        tab.label(),
-                        down,
-                        if down { WHITE } else { kit::BRASS },
-                        dpi,
-                    );
+                    let button =
+                        self.pill
+                            .draw(gfx, f, pos, step - 2.0, tab.label(), Look::held(down), dpi);
                     self.hot.push((key, pos, button, true));
                     pos.x += step;
                 }
@@ -4871,9 +4865,9 @@ impl Ui {
             ("152-1104", "shop_close", false),
         ] {
             let Some(at) = self.at(key) else { continue };
-            let color = if held { kit::BRASS } else { kit::CREAM };
-            let word = (data::text(word), color);
-            self.art_button(gfx, f, key, "button_small", (at, arena::SMALL), word, dpi);
+            let look = if held { Look::On } else { Look::Up };
+            let place = (at, arena::SMALL);
+            self.word_button(gfx, f, key, place, data::text(word), look, dpi);
         }
     }
 
@@ -5157,8 +5151,8 @@ impl Ui {
     fn answer_buttons(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
         for (key, word) in [("456-1665", "confirm_yes"), ("456-1664", "confirm_no")] {
             if let Some(at) = self.at(key) {
-                let word = (data::text(word), arena::GOLD);
-                self.art_button(gfx, f, key, "button_small", (at, arena::SMALL), word, dpi);
+                let place = (at, arena::SMALL);
+                self.word_button(gfx, f, key, place, data::text(word), Look::Up, dpi);
             }
         }
     }
@@ -5234,9 +5228,9 @@ impl Ui {
                     "141-1648" => self.team_settings,
                     _ => false,
                 };
-                let color = if on { MSG_BODY } else { arena::GOLD };
-                let word = (data::text(word), color);
-                self.art_button(gfx, f, key, "button_small", (at, arena::SMALL), word, dpi);
+                let look = if on { Look::On } else { Look::Up };
+                let place = (at, arena::SMALL);
+                self.word_button(gfx, f, key, place, data::text(word), look, dpi);
             }
             if leader && self.team_settings {
                 for (key, word, on) in [
@@ -5479,8 +5473,7 @@ impl Ui {
                 body + Vec2::new(6.0, 9.0) + cell * ACTION_STEP,
                 ACTION_BUTTON,
             );
-            let word = (word.as_str(), arena::GOLD);
-            self.art_button(gfx, f, key, "button_small", place, word, dpi);
+            self.word_button(gfx, f, key, place, word, Look::Up, dpi);
         }
         let ActionPanel::Emoticons(page) = panel else {
             return;
@@ -5600,6 +5593,9 @@ impl Ui {
     /// Clears the interface: what is drawn next is all that is on the screen.
     pub(crate) fn clear(&mut self, f: &mut Frame, screen: Vec2, dpi: f32) {
         (self.screen, self.scale) = (screen, dpi);
+        self.pill.under = self
+            .control_at(self.mouse)
+            .map(|&(_, at, size, _)| (at, size));
         self.hot.clear();
         f.clear();
         f.snap = dpi;

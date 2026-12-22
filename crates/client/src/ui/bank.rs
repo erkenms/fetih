@@ -92,7 +92,7 @@ impl Ui {
             let width = if i == b.tab && editing {
                 138.
             } else {
-                Pill::width(&self.title, &t.name).max(30.) + if i == b.tab { 25. } else { 0. }
+                self.pill.width(&t.name).max(30.) + if i == b.tab { 25. } else { 0. }
             };
             tabs.push((place(width), width));
         }
@@ -127,12 +127,9 @@ impl Ui {
         let mut button = |key: &str, x, y, w, label: &str| {
             let pos = at + Vec2::new(x, y);
             let down = self.down.as_deref() == Some(key);
-            let size =
-                self.pill
-                    .draw_colored(gfx, f, &self.title, pos, w, label, down, kit::BRASS, dpi);
+            let size = self.pill.draw(gfx, f, pos, w, label, Look::held(down), dpi);
             self.hot.push((key.into(), pos, size, true));
         };
-        button("bank-close", 406., 10., 30., "×");
         button(
             "bank-deposit",
             310.,
@@ -151,15 +148,13 @@ impl Ui {
             let active = i == b.tab;
             let held = self.down.as_deref() == Some(format!("bank-tab {i}").as_str());
             let label = &b.data.tabs[i].name;
-            let size = self.pill.draw_colored(
+            let size = self.pill.draw(
                 gfx,
                 f,
-                &self.title,
                 at + pos,
                 width,
                 if active { "" } else { label },
-                active || held,
-                kit::BRASS,
+                if active { Look::On } else { Look::held(held) },
                 dpi,
             );
             self.hot
@@ -215,6 +210,7 @@ impl Ui {
         let tab = b.tab;
         let len = b.data.tabs[tab].slots.len();
         self.bank.as_mut().unwrap().grid = grid;
+        self.close_button(gfx, f, "bank-close", at + Vec2::new(414., 12.));
         for i in 0..len {
             let s = self.bank.as_ref().unwrap().data.tabs[tab].slots[i];
             let Some(stack) = s.map(Stack::from) else {

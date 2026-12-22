@@ -636,11 +636,10 @@ impl Ui {
                         let b5_sz = self.pill.draw(
                             gfx,
                             f,
-                            &self.font,
                             b5_at,
                             56.0,
                             &up_label,
-                            self.down.as_deref() == Some(key5.as_str()),
+                            Look::held(self.down.as_deref() == Some(key5.as_str())),
                             dpi,
                         );
                         self.hot.push((key5, b5_at, b5_sz, true));
@@ -648,11 +647,10 @@ impl Ui {
                         let b1_sz = self.pill.draw(
                             gfx,
                             f,
-                            &self.font,
                             b1_at,
                             56.0,
                             &top_label,
-                            self.down.as_deref() == Some(key1.as_str()),
+                            Look::held(self.down.as_deref() == Some(key1.as_str())),
                             dpi,
                         );
                         self.hot.push((key1, b1_at, b1_sz, true));
@@ -707,11 +705,10 @@ impl Ui {
                         let bsz = self.pill.draw(
                             gfx,
                             f,
-                            &self.font,
                             bat,
                             bw,
                             label,
-                            self.down.as_deref() == Some(key.as_str()),
+                            Look::held(self.down.as_deref() == Some(key.as_str())),
                             dpi,
                         );
                         self.hot.push((key, bat, bsz, true));
@@ -800,15 +797,13 @@ impl Ui {
             for (key, which, label, width) in tabs {
                 let held = self.down.as_deref() == Some(key);
                 let active = self.broadcast.tab == which;
-                let sz = self.pill.draw_colored(
+                let sz = self.pill.draw(
                     gfx,
                     f,
-                    &self.title,
                     Vec2::new(tx, tab_y),
                     width,
                     label,
-                    held,
-                    if active { kit::BRASS } else { kit::CREAM },
+                    if active { Look::On } else { Look::held(held) },
                     dpi,
                 );
                 if active {
@@ -883,26 +878,22 @@ impl Ui {
             let btn_y = at.y + CONFIRM_SIZE.y - PAD - kit::PILL_H;
             let ok_at = Vec2::new(at.x + 56.0, btn_y);
             let cancel_at = Vec2::new(at.x + CONFIRM_SIZE.x - 56.0 - 72.0, btn_y);
-            let ok_sz = self.pill.draw_colored(
+            let ok_sz = self.pill.draw(
                 gfx,
                 f,
-                &self.title,
                 ok_at,
                 72.0,
                 data::text("broadcast_yes"),
-                self.down.as_deref() == Some("broadcast-confirm-ok"),
-                kit::BRASS,
+                Look::held(self.down.as_deref() == Some("broadcast-confirm-ok")),
                 dpi,
             );
-            let cancel_sz = self.pill.draw_colored(
+            let cancel_sz = self.pill.draw(
                 gfx,
                 f,
-                &self.title,
                 cancel_at,
                 72.0,
                 data::text("broadcast_no"),
-                self.down.as_deref() == Some("broadcast-confirm-cancel"),
-                kit::BRASS,
+                Look::held(self.down.as_deref() == Some("broadcast-confirm-cancel")),
                 dpi,
             );
             self.hot

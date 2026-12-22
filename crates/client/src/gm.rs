@@ -2308,7 +2308,7 @@ impl Game {
 }
 
 fn wide_of(p: &Panel, label: &str) -> f32 {
-    crate::kit::Pill::width(&p.ui.title, label) + 8.0
+    p.ui.pill.width(label) + 8.0
 }
 
 /// The button with the map's name, which drops the list of maps.

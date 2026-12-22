@@ -347,6 +347,27 @@ impl Ui {
         self.hot.push((key.into(), at, size, true));
     }
 
+    /// The client's button with `word` on it; darker while held.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn word_button(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        key: &str,
+        place: (Vec2, Vec2),
+        word: &str,
+        look: Look,
+        dpi: f32,
+    ) {
+        let look = if look != Look::Off && self.down.as_deref() == Some(key) {
+            Look::Held
+        } else {
+            look
+        };
+        self.pill.draw_in(gfx, f, place, word, look, dpi);
+        self.hot.push((key.into(), place.0, place.1, true));
+    }
+
     /// A button that is only its picture.
     pub(super) fn art_icon(
         &mut self,
@@ -485,21 +506,13 @@ impl Ui {
         } else {
             (2482, "arena_sign_off")
         };
-        for (id, word, art, x, y, size) in [
-            (id, word, "button_large", 552.0, 439.0, LARGE),
-            (1573, "arena_renew", "button_small", 361.0, 407.0, SMALL),
-            (2562, "arena_ranking", "button_small", 577.0, 407.0, SMALL),
+        for (id, word, x, y, size) in [
+            (id, word, 552.0, 439.0, LARGE),
+            (1573, "arena_renew", 361.0, 407.0, SMALL),
+            (2562, "arena_ranking", 577.0, 407.0, SMALL),
         ] {
             let place = (at + Vec2::new(x, y), size);
-            self.art_button(
-                gfx,
-                f,
-                &key(id),
-                art,
-                place,
-                (data::text(word), kit::CREAM),
-                dpi,
-            );
+            self.word_button(gfx, f, &key(id), place, data::text(word), Look::Up, dpi);
         }
         self.arena_turn(
             gfx,
@@ -799,8 +812,7 @@ impl Ui {
                 ("407-2689", "arena_quit", 160.0),
             ] {
                 let place = (at + Vec2::new(x, 68.0), SMALL);
-                let word = (data::text(word), kit::CREAM);
-                self.art_button(gfx, f, key, "button_small", place, word, dpi);
+                self.word_button(gfx, f, key, place, data::text(word), Look::Up, dpi);
             }
         }
 
@@ -917,8 +929,8 @@ impl Ui {
         self.hot.push(("0-411".into(), at, size, false));
         if self.arena.result.is_none() {
             let place = (Vec2::new(at.x + size.x + 4.0, at.y + 2.0), SMALL);
-            let word = (data::text("arena_quit"), kit::CREAM);
-            self.art_button(gfx, f, "412-2482", "button_small", place, word, dpi);
+            let word = data::text("arena_quit");
+            self.word_button(gfx, f, "412-2482", place, word, Look::Up, dpi);
         }
         if self.arena.quitting && self.arena.result.is_none() {
             let at = at + Vec2::new(0.0, size.y + 6.0);
@@ -936,7 +948,7 @@ impl Ui {
                 let label = data::text(label);
                 let button = self
                     .pill
-                    .draw(gfx, f, &self.title, at, 100.0, label, down, dpi);
+                    .draw(gfx, f, at, 100.0, label, Look::held(down), dpi);
                 self.hot.push((key.into(), at, button, true));
             }
         }
@@ -972,8 +984,7 @@ impl Ui {
                 ("408-2482", "arena_exit", 166.0),
             ] {
                 let place = (at + Vec2::new(x, 119.0), SMALL);
-                let word = (data::text(word), kit::CREAM);
-                self.art_button(gfx, f, key, "button_small", place, word, dpi);
+                self.word_button(gfx, f, key, place, data::text(word), Look::Up, dpi);
             }
         }
     }

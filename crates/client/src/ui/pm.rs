@@ -1438,9 +1438,9 @@ impl Ui {
                 ("2232-2336", "noble_close", Vec2::new(SIDE_X, FOOT_Y)),
             ] {
                 let key = format!("{key}#{i}");
-                let word = (data::text(word), arena::GOLD);
+                let word = data::text(word);
                 let place = (origin + middle - arena::SMALL / 2.0, arena::SMALL);
-                self.art_button(gfx, f, &key, "button_small", place, word, dpi);
+                self.word_button(gfx, f, &key, place, word, Look::Up, dpi);
             }
             for (n, (key, art)) in [
                 ("2232-2331", "emotion"),
@@ -1747,9 +1747,9 @@ impl Ui {
             ("239-1697", BLACKLIST_DEL_AT, "pm_delete"),
             ("239-1698", BLACKLIST_ADD_AT, "pm_add"),
         ] {
-            let word = (data::text(label_key), arena::GOLD);
+            let word = data::text(label_key);
             let place = (at + pos, arena::SMALL);
-            self.art_button(gfx, f, key, "button_small", place, word, dpi);
+            self.word_button(gfx, f, key, place, word, Look::Up, dpi);
         }
 
         // Count footer (`N / 50`).
@@ -1935,9 +1935,9 @@ impl Ui {
         let del_w = 108.0;
         let del_at = Vec2::new(l_at.x + HISTORY_LOG_SIZE.x - del_w, btn_y);
         let del_size = Vec2::new(del_w, 22.0);
-        let word = (data::text("pm_delete_log"), arena::GOLD);
+        let word = data::text("pm_delete_log");
         let place = (del_at, del_size);
-        self.art_button(gfx, f, "218-1655", "button_small", place, word, dpi);
+        self.word_button(gfx, f, "218-1655", place, word, Look::Up, dpi);
         f.restore_snap_origin(prev);
     }
 }

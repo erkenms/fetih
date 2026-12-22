@@ -181,36 +181,43 @@ pub fn line(
 }
 
 pub const PILL_H: f32 = 22.0;
-/// The ends kept whole; the words come up to them.
-const CAP: f32 = 6.0;
-/// How much more green and blue the art's glass has while pressed: the client's cyan.
-const LIT: f32 = 2.4;
-/// The near black of a pressed button's words.
-const LABEL_DOWN: [f32; 4] = rgb(6, 40, 44);
+/// The corners of a button kept whole; its words come up to them.
+const CAP: f32 = 7.0;
 
-/// A button a label sizes: its art's ends, and its middle stretched between them.
+/// How a button looks: the client's normal, emboss, click and unclick pictures.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Look {
+    Up,
+    /// Chosen, or under the mouse.
+    On,
+    Held,
+    Off,
+}
+
+impl Look {
+    pub fn held(held: bool) -> Self {
+        if held { Self::Held } else { Self::Up }
+    }
+}
+
+/// The client's button with a word on it, in any size.
 pub struct Pill {
-    up: Rgba,
-    down: Rgba,
+    font: Font,
+    /// The button the mouse is on.
+    pub under: Option<(Vec2, Vec2)>,
 }
 
 impl Pill {
-    pub fn new(vfs: &Vfs) -> Option<Self> {
-        let up = vfs.picture("art/button_small.png")?;
-        let mut down = up.clone();
-        for p in down.pixels.as_chunks_mut::<4>().0 {
-            // The brass around the glass is redder than blue.
-            if p[2] > p[0] {
-                p[1] = (f32::from(p[1]) * LIT) as u8;
-                p[2] = (f32::from(p[2]) * LIT) as u8;
-            }
-        }
-        Some(Self { up, down })
+    pub fn new(vfs: &Vfs) -> anyhow::Result<Self> {
+        Ok(Self {
+            font: Font::button(vfs)?,
+            under: None,
+        })
     }
 
     /// How wide a button for `label` needs to be.
-    pub fn width(font: &Font, label: &str) -> f32 {
-        (font.width(label, TITLE_PX) + 2.0 * CAP).ceil()
+    pub fn width(&self, label: &str) -> f32 {
+        (self.font.width(label, TITLE_PX) + 2.0 * CAP).ceil()
     }
 
     /// Draws the button at `at`, at least `min` wide, and gives its size.
@@ -219,81 +226,69 @@ impl Pill {
         &self,
         gfx: &mut Gfx,
         f: &mut Frame,
-        font: &Font,
         at: Vec2,
         min: f32,
         label: &str,
-        down: bool,
+        look: Look,
         dpi: f32,
     ) -> Vec2 {
-        self.draw_colored(
-            gfx,
-            f,
-            font,
-            at,
-            min.max(Self::width(font, label)),
-            label,
-            down,
-            if down { LABEL_DOWN } else { CREAM },
-            dpi,
-        )
+        let size = Vec2::new(min.max(self.width(label)), PILL_H);
+        self.draw_in(gfx, f, (at, size), label, look, dpi);
+        size
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw_colored(
+    pub fn draw_in(
         &self,
         gfx: &mut Gfx,
         f: &mut Frame,
-        font: &Font,
-        at: Vec2,
-        width: f32,
+        (at, size): (Vec2, Vec2),
         label: &str,
-        down: bool,
-        color: [f32; 4],
+        look: Look,
         dpi: f32,
-    ) -> Vec2 {
-        let (key, art) = if down {
-            ("pill down", &self.down)
+    ) {
+        let look = if look == Look::Up && self.under == Some((at, size)) {
+            Look::On
         } else {
-            ("pill up", &self.up)
+            look
         };
-        if !gfx.has(key) {
-            gfx.upload(key, art);
+        // The words' colours are in linear light.
+        let (art, color) = match look {
+            Look::Up => ("art/button.png", [0.930, 0.730, 0.402, 1.0]),
+            Look::On => ("art/button_over.png", [0.0, 0.009, 0.013, 1.0]),
+            Look::Held => ("art/button_down.png", [0.202, 0.262, 0.332, 1.0]),
+            Look::Off => ("art/button_off.png", [0.730, 0.730, 0.730, 1.0]),
+        };
+        if let Some(whole) = gfx.texture_size(art) {
+            let cap = CAP / PILL_H * whole.y / whole;
+            let (from, to) = (f.snap_point(at), f.snap_point(at + size));
+            let xs = [from.x, from.x + CAP, to.x - CAP, to.x];
+            let ys = [from.y, from.y + CAP, to.y - CAP, to.y];
+            let us = [0.0, cap.x, 1.0 - cap.x, 1.0];
+            let vs = [0.0, cap.y, 1.0 - cap.y, 1.0];
+            for (i, j) in (0..9).map(|n| (n % 3, n / 3)) {
+                let at = Vec2::new(xs[i], ys[j]);
+                let size = Vec2::new(xs[i + 1], ys[j + 1]) - at;
+                f.quad(
+                    art,
+                    at,
+                    size,
+                    [us[i], vs[j], us[i + 1], vs[j + 1]],
+                    [1.0; 4],
+                );
+            }
         }
-        let px = font.fit(label, width - 2.0 * CAP, TITLE_PX);
-        let text = font.width(label, px);
-        let size = Vec2::new(width, PILL_H);
-        let w = art.width as f32 * PILL_H / art.height as f32;
-        // No more of the middle than fits: squeezed, it would blur.
-        let half = (w.min(size.x) / 2.0 - CAP - 0.5).max(0.0);
-        f.quad(
-            key,
-            at,
-            Vec2::new(CAP, size.y),
-            [0.0, 0.0, CAP / w, 1.0],
-            [1.0; 4],
-        );
-        f.quad(
-            key,
-            at + Vec2::new(CAP, 0.0),
-            Vec2::new(size.x - 2.0 * CAP, size.y),
-            [0.5 - half / w, 0.0, 0.5 + half / w, 1.0],
-            [1.0; 4],
-        );
-        f.quad(
-            key,
-            at + Vec2::new(size.x - CAP, 0.0),
-            Vec2::new(CAP, size.y),
-            [1.0 - CAP / w, 0.0, 1.0, 1.0],
-            [1.0; 4],
-        );
-        let pos = at
-            + Vec2::new(
-                ((size.x - text) / 2.0).round(),
-                ((size.y - px) / 2.0).round() - 1.0,
-            );
-        font.draw(gfx, f, label, pos, px, color, dpi);
-        size
+        let px = (TITLE_PX * size.y / PILL_H).min(17.0);
+        let px = self.font.fit(label, size.x - 2.0 * CAP, px);
+        let middle = at + size / 2.0 - self.font.ink_center(label, px, dpi);
+        let to = f.snap_point(middle);
+        if look == Look::On {
+            // Twice, or its thin strokes let the bright glass through.
+            self.font.draw(gfx, f, label, to, px, color, dpi);
+        } else {
+            let shade = [0.0, 0.0, 0.0, 0.75];
+            self.font.draw(gfx, f, label, to + 1.0, px, shade, dpi);
+        }
+        self.font.draw(gfx, f, label, to, px, color, dpi);
     }
 }
 

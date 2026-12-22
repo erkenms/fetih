@@ -122,8 +122,8 @@ impl Ui {
             self.art_icon(gfx, f, key, art, (at, Vec2::splat(24.0)), dpi);
         }
         let agree = (origin + Vec2::new(96.0, 187.0), arena::SMALL);
-        let word = (data::text("face_change"), arena::GOLD);
-        self.art_button(gfx, f, "face-agree", "button_small", agree, word, dpi);
+        let word = data::text("face_change");
+        self.word_button(gfx, f, "face-agree", agree, word, Look::Up, dpi);
 
         let cost =
             data::text("face_cost").replace("%s", &data::number(rules::hero::Look::FACE_PRICE));

@@ -430,17 +430,15 @@ impl Ui {
 
         if mine {
             let hawk_label = data::text("booth_hawk");
-            let hawk_w = Pill::width(&self.title, hawk_label).max(70.0);
+            let hawk_w = self.pill.width(hawk_label).max(70.0);
             let hawk_pos = at + Vec2::new(PAD, footer_y);
-            let hawk_sz = self.pill.draw_colored(
+            let hawk_sz = self.pill.draw(
                 gfx,
                 f,
-                &self.title,
                 hawk_pos,
                 hawk_w,
                 hawk_label,
-                self.down.as_deref() == Some("booth-hawk"),
-                kit::BRASS,
+                Look::held(self.down.as_deref() == Some("booth-hawk")),
                 dpi,
             );
             self.hot
@@ -462,40 +460,30 @@ impl Ui {
                 }
             }
             let bank_label = data::text("booth_bank");
-            let bank_w = Pill::width(&self.title, bank_label).max(66.0);
+            let bank_w = self.pill.width(bank_label).max(66.0);
             let last_label = data::text("booth_last");
-            let last_w = Pill::width(&self.title, last_label).max(90.0);
+            let last_w = self.pill.width(last_label).max(90.0);
             let bank_x = size.x - PAD - bank_w;
             let last_x = bank_x - last_w - 6.0;
-            let last_tint = if can_restore {
-                kit::BRASS
+            let last_look = if can_restore {
+                Look::held(self.down.as_deref() == Some("booth-last"))
             } else {
-                [0.55, 0.55, 0.55, 0.85]
+                Look::Off
             };
             let last_pos = at + Vec2::new(last_x, footer_y);
-            let last_sz = self.pill.draw_colored(
-                gfx,
-                f,
-                &self.title,
-                last_pos,
-                last_w,
-                last_label,
-                self.down.as_deref() == Some("booth-last"),
-                last_tint,
-                dpi,
-            );
+            let last_sz = self
+                .pill
+                .draw(gfx, f, last_pos, last_w, last_label, last_look, dpi);
             self.hot
                 .push(("booth-last".into(), last_pos, last_sz, true));
             let bank_pos = at + Vec2::new(bank_x, footer_y);
-            let bank_sz = self.pill.draw_colored(
+            let bank_sz = self.pill.draw(
                 gfx,
                 f,
-                &self.title,
                 bank_pos,
                 bank_w,
                 bank_label,
-                self.down.as_deref() == Some("booth-bank"),
-                kit::BRASS,
+                Look::held(self.down.as_deref() == Some("booth-bank")),
                 dpi,
             );
             self.hot
@@ -549,9 +537,7 @@ impl Ui {
                 self.hot.push(("booth-price".into(), fp, fs, false));
                 let ok = data::text("booth_ok");
                 let cancel = data::text("booth_cancel");
-                let w = Pill::width(&self.title, ok)
-                    .max(Pill::width(&self.title, cancel))
-                    .max(70.0);
+                let w = self.pill.width(ok).max(self.pill.width(cancel)).max(70.0);
                 let gap = 12.0;
                 let start_x = (box_sz.x - 2.0 * w - gap) * 0.5;
                 let btn_y = box_sz.y - kit::PILL_H - 14.0;
@@ -567,9 +553,7 @@ impl Ui {
                             btn_y,
                         );
                     let down = self.down.as_deref() == Some(key);
-                    let sz = self
-                        .pill
-                        .draw(gfx, f, &self.title, pos, w, label, down, dpi);
+                    let sz = self.pill.draw(gfx, f, pos, w, label, Look::held(down), dpi);
                     self.hot.push((key.into(), pos, sz, true));
                 }
             }
@@ -605,9 +589,7 @@ impl Ui {
                 self.hot.push(("booth-hawk-input".into(), fp, fs, false));
                 let ok = data::text("booth_ok");
                 let cancel = data::text("booth_cancel");
-                let w = Pill::width(&self.title, ok)
-                    .max(Pill::width(&self.title, cancel))
-                    .max(70.0);
+                let w = self.pill.width(ok).max(self.pill.width(cancel)).max(70.0);
                 let gap = 12.0;
                 let start_x = (box_sz.x - 2.0 * w - gap) * 0.5;
                 let btn_y = box_sz.y - kit::PILL_H - 14.0;
@@ -618,9 +600,7 @@ impl Ui {
                             btn_y,
                         );
                     let down = self.down.as_deref() == Some(key);
-                    let sz = self
-                        .pill
-                        .draw(gfx, f, &self.title, pos, w, label, down, dpi);
+                    let sz = self.pill.draw(gfx, f, pos, w, label, Look::held(down), dpi);
                     self.hot.push((key.into(), pos, sz, true));
                 }
             }
