@@ -3088,7 +3088,7 @@ impl Ui {
         });
         if self.big_map {
             snap_window(gfx, f, "big map", None, &mut |gfx, f| {
-                self.big_map(gfx, f, world, hero.pos, &hero.trail(world));
+                self.big_map(gfx, f, world, hero.pos, &hero.trail(world), dpi);
             });
         }
 
@@ -5778,6 +5778,7 @@ impl Ui {
         world: &World,
         hero_pos: Vec2,
         hero_route: &[Vec2],
+        dpi: f32,
     ) {
         let view = big_map_view(self.screen, world_rect(world));
         self.big_map_view = view;
@@ -5786,7 +5787,41 @@ impl Ui {
             .push(("minimap-frame".into(), outer_pos, outer_size, false));
         self.hot.push(("big-map".into(), view.at, view.size, false));
         self.draw_map(gfx, f, view, world, hero_pos, hero_route);
+        self.landmarks(gfx, f, view, world, dpi);
         self.frame(gfx, f, outer_pos, outer_size);
+    }
+
+    /// The big map's names, each over its place; one that would cover another before it is left
+    /// out.
+    fn landmarks(&self, gfx: &mut Gfx, f: &mut Frame, view: MapView, world: &World, dpi: f32) {
+        const EDGE: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
+        let mut taken: Vec<(Vec2, Vec2)> = Vec::new();
+        for (name, color, cell) in path::landmarks(world.id) {
+            let gate = color == path::GATE;
+            let (font, px) = if gate {
+                (&self.title, 16.0)
+            } else {
+                (&self.font, 12.0)
+            };
+            let spot = view.to_screen(world.cell_to_world(cell.into())).round();
+            let size = Vec2::new(font.width(&name, px), px);
+            let room = (view.at + view.size - size - 4.0).max(view.at + 4.0);
+            let at = (spot - Vec2::new(size.x / 2.0, size.y + 5.0)).round();
+            let at = at.clamp(view.at + 4.0, room);
+            let (from, to) = (at - 2.0, at + size + Vec2::new(2.0, 6.0));
+            let covers = |&(a, b): &(Vec2, Vec2)| from.cmplt(b).all() && to.cmpgt(a).all();
+            if taken.iter().any(covers) {
+                continue;
+            }
+            taken.push((from, to));
+            kit::fill(gfx, f, spot - 3.0, Vec2::splat(6.0), EDGE);
+            kit::fill(gfx, f, spot - 2.0, Vec2::splat(4.0), color);
+            for i in 0..8 {
+                let off = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4) * 1.2;
+                font.draw(gfx, f, &name, at + off, px, EDGE, dpi);
+            }
+            font.draw(gfx, f, &name, at, px, color, dpi);
+        }
     }
 
     /// The map's ground, the hero's route, its steed and the hero in `view`, cut to its box.
@@ -5865,6 +5900,11 @@ impl Ui {
         if let Some(path) = self.hero_icon.as_deref()
             && let Some(size) = gfx.texture_size(path)
         {
+            let size = if view == self.big_map_view {
+                size * 2.0
+            } else {
+                size
+            };
             draw_clipped(
                 f,
                 path,

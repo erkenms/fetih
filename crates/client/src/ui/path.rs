@@ -28,6 +28,11 @@ const WORDS: (f32, f32) = (31.0, 158.0);
 const PX: f32 = 14.0;
 const ARROW: f32 = 21.0;
 
+/// A name's colour on the big map: a gate's as the place titles, the others' as over heads.
+pub(super) const GATE: [f32; 4] = crate::kit::rgb(0xd8, 0xee, 0xff);
+const GROUND: [f32; 4] = crate::kit::rgb(0xff, 0x8a, 0x70);
+const SERVICE: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
+
 /// Where pathfinding takes a hero.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Spot {
@@ -179,6 +184,33 @@ fn groups(map: MapId) -> Vec<Group> {
         rows,
     })
     .collect()
+}
+
+/// What the big map names, the most wanted first: gates, monsters' grounds, then who is of use.
+pub(super) fn landmarks(map: MapId) -> Vec<(String, [f32; 4], data::Cell)> {
+    let data = data::get();
+    let mut marks: Vec<(u8, String, [f32; 4], data::Cell)> = groups(map)
+        .into_iter()
+        .flat_map(|g| g.rows)
+        .filter_map(|row| match row.goal.spot {
+            Spot::Map => {
+                let exit = map.get().exits.iter().find(|e| e.to == row.goal.map)?;
+                Some((0, row.name, GATE, exit.at))
+            }
+            Spot::Ground(key) => {
+                let camps = data.spawns.iter();
+                let camps = camps.filter(|s| s.map == map && s.monster == key);
+                let camp = camps.max_by_key(|s| s.amount)?;
+                Some((1, format!("{} {}", row.name, row.level), GROUND, camp.at))
+            }
+            Spot::Npc(key) => {
+                let npc = data.npcs.iter().find(|n| n.key == key)?;
+                Some((2, npc.name.clone(), SERVICE, npc.place.at))
+            }
+        })
+        .collect();
+    marks.sort_by_key(|m| m.0);
+    marks.into_iter().map(|(_, n, c, at)| (n, c, at)).collect()
 }
 
 #[cfg(test)]
