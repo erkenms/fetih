@@ -5844,7 +5844,9 @@ impl Game {
             self.effects
                 .draw_screen(&self.vfs, gfx, f, effect, from, cover, now - start, false);
         }
-        if let Some((effect, start)) = self.region_title.playing {
+        if let Some((effect, start)) = self.region_title.playing
+            && data::lang() == data::Lang::En
+        {
             self.effects.draw_screen(
                 &self.vfs,
                 gfx,
@@ -6363,6 +6365,13 @@ impl Game {
                     self.ui.nobility.total,
                     self.ui.gifts.mark,
                 );
+            }
+            if let Some((effect, start)) = self.region_title.playing
+                && data::lang() != data::Lang::En
+            {
+                let name = data::text(&data::place_key(effect));
+                self.ui
+                    .place_title(gfx, &mut self.ui_frame, name, now - start, dpi);
             }
             let words = if data::lang() == data::Lang::En {
                 None

@@ -250,6 +250,11 @@ pub struct TitleRegion {
     pub areas: Vec<[Cell; 2]>,
 }
 
+/// The key in `text.toml` of a title's name, for the languages its effect doesn't speak.
+pub fn place_key(effect: &str) -> String {
+    format!("place_{}", effect.to_lowercase())
+}
+
 /// Sandstorms that come and go over a map.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1952,6 +1957,12 @@ fn load(lang: Lang) -> Result<Data, String> {
     }
 
     let text = Words::load(lang, "text.toml")?.lines;
+    for title in maps.iter().flat_map(|m| &m.titles) {
+        let key = place_key(&title.effect);
+        if !text.contains_key(&key) {
+            return Err(format!("text.toml: no {key}"));
+        }
+    }
 
     let (items, item_types) = load_items(lang, map, &classes, &text)?;
     let item = |file: &str, key: &str| {

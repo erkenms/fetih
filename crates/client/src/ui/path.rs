@@ -383,6 +383,38 @@ impl Ui {
         }
     }
 
+    /// The name of the place come to: as the client's painted ones, it drops in from three
+    /// times its size, stands in a blue glow and fades.
+    pub(crate) fn place_title(&self, gfx: &mut Gfx, f: &mut Frame, name: &str, age: f64, dpi: f32) {
+        const PX: f32 = 56.0;
+        const DROP_MS: f64 = 160.0;
+        const STAND_MS: f64 = 1900.0;
+        const FADE_MS: f64 = 500.0;
+        if !(0.0..STAND_MS + FADE_MS).contains(&age) {
+            return;
+        }
+        let drop = 1.0 - (age / DROP_MS).min(1.0) as f32;
+        let shown = (1.0 - drop) * (1.0 - ((age - STAND_MS) / FADE_MS).max(0.0) as f32);
+        // Drawn from the glyphs of its full size, however large it stands.
+        let scale = 1.0 + 2.0 * drop * drop;
+        let (px, dpi) = (PX * scale, dpi / scale);
+        let middle = Vec2::new(self.screen.x / 2.0, self.screen.y * 0.2);
+        let at = middle - self.title.ink_center(name, px, dpi);
+        let mut ring = |radius: f32, [r, g, b, a]: [f32; 4]| {
+            for i in 0..12 {
+                let off = Vec2::from_angle(i as f32 * std::f32::consts::TAU / 12.0);
+                let at = at + off * radius * scale;
+                self.title
+                    .draw(gfx, f, name, at, px, [r, g, b, a * shown], dpi);
+            }
+        };
+        ring(5.0, [0.0, 0.06, 0.2, 0.07]);
+        ring(3.0, [0.02, 0.25, 0.8, 0.12]);
+        ring(1.2, [0.1, 0.5, 1.0, 0.2]);
+        self.title
+            .draw(gfx, f, name, at, px, [1.0, 1.0, 1.0, shown], dpi);
+    }
+
     pub(crate) fn toggle_path(&mut self) -> Hit {
         self.path.menu = match (&self.path.menu, self.path.here) {
             (None, Some(here)) => Menu::new(here, here),
