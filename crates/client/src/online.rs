@@ -1001,16 +1001,11 @@ impl Game {
         if let Heal(value) = impact
             && value > 0
         {
-            let color = if by == self.online.id {
-                zoomnum::HERO_BLOW
-            } else {
-                [1.; 3]
-            };
             let number = ZoomNum {
                 value,
                 start: now,
                 dx: 0.,
-                color,
+                color: zoomnum::HEAL,
             };
             if mine {
                 self.hero_numbers.push(number);
@@ -2424,7 +2419,7 @@ mod tests {
     }
 
     #[test]
-    fn healing_numbers_follow_the_caster_and_skip_overheal() {
+    fn healing_numbers_are_green_and_skip_overheal() {
         let Some(mut g) = crate::test_game() else {
             return;
         };
@@ -2433,8 +2428,7 @@ mod tests {
             g.apply_skill_impact(id, by, None, net::SkillImpact::Heal(amount), 400.);
         }
         assert_eq!(g.hero_numbers.len(), 2);
-        assert_eq!(g.hero_numbers[0].color, crate::zoomnum::HERO_BLOW);
-        assert_eq!(g.hero_numbers[1].color, [1.; 3]);
+        assert_eq!(g.hero_numbers[0].color, crate::zoomnum::HEAL);
         assert_eq!(g.hero_numbers[1].value, 23);
     }
 

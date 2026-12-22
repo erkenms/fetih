@@ -24,6 +24,9 @@ pub const SPREAD: u32 = 30;
 pub const ABOVE_FEET: f32 = 100.0;
 /// `CMsgInteract::Process`: the hero's own blows are `0xffff00`, everyone else's white.
 pub const HERO_BLOW: [f32; 3] = [1.0, 1.0, 0.0];
+/// What the hero loses.
+pub const HERO_HURT: [f32; 3] = [1.0, 0.03, 0.02];
+pub const HEAL: [f32; 3] = [0.1, 1.0, 0.1];
 
 pub struct ZoomNum {
     pub value: u32,

@@ -1470,7 +1470,7 @@ impl Game {
             value: damage,
             start: now,
             dx,
-            color: [1.0; 3],
+            color: zoomnum::HERO_HURT,
         });
         if hp > 0 {
             self.hero.flinch(now, &self.vfs, &self.db, &mut self.model);
