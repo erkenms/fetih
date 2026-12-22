@@ -1981,6 +1981,7 @@ impl World {
         p.tell(Down::Place {
             map,
             cell: p.hero.cell,
+            scroll: false,
         });
         p.tell(Down::Entered(map));
         p.tell(Down::Portals(self.portals(map)));
@@ -2442,6 +2443,7 @@ impl World {
         self.players[&id].tell(Down::Place {
             map: jail.map,
             cell: jail.at,
+            scroll: false,
         });
         self.relocate(id, jail.map, jail.at);
         self.rise(id, now);
@@ -2581,7 +2583,11 @@ impl World {
                     self.players.get_mut(&conn).unwrap().market_from = Some(from);
                 }
                 let to = to.to_array();
-                self.players[&conn].tell(Down::Place { map, cell: to });
+                self.players[&conn].tell(Down::Place {
+                    map,
+                    cell: to,
+                    scroll: false,
+                });
                 self.relocate(conn, map, to);
             }
         }
@@ -3131,6 +3137,7 @@ impl World {
                     self.players[&conn].tell(Down::Place {
                         map,
                         cell: from.to_array(),
+                        scroll: false,
                     });
                     return;
                 }
@@ -3521,7 +3528,11 @@ impl World {
                     rise.map,
                     self.open_cell(conn, rise.map, at, ARRIVAL).to_array(),
                 );
-                self.players[&conn].tell(Down::Place { map, cell: to });
+                self.players[&conn].tell(Down::Place {
+                    map,
+                    cell: to,
+                    scroll: false,
+                });
                 self.relocate(conn, map, to);
                 self.rise(conn, now);
             }
@@ -3828,7 +3839,11 @@ impl World {
             inv.spend(slot);
             let p = self.players.get_mut(&id).unwrap();
             p.apply_inv(&inv);
-            p.tell(Down::Place { map, cell: at });
+            p.tell(Down::Place {
+                map,
+                cell: at,
+                scroll: true,
+            });
             self.relocate(id, map, at);
             return;
         }
@@ -6816,7 +6831,7 @@ mod tests {
             assert_eq!((hero.map, hero.cell), (dest.map, dest.at), "{key}");
             assert_eq!(hero.bag[0], None);
             assert!(inbox.try_iter().any(|msg| matches!(msg,
-                Down::Place { map, cell } if (map, cell) == (dest.map, dest.at))));
+                Down::Place { map, cell, .. } if (map, cell) == (dest.map, dest.at))));
         }
         let city = map("ape_city");
         let scroll = data::get().items["ape_city_gate"];
@@ -7875,7 +7890,7 @@ mod tests {
         let msgs: Vec<_> = inbox.try_iter().collect();
         let home = world.home();
         assert!(msgs.iter().any(
-            |m| matches!(m, Down::Place { map, cell } if *map == home.map && *cell == home.at)
+            |m| matches!(m, Down::Place { map, cell, .. } if *map == home.map && *cell == home.at)
         ));
         assert_eq!(world.players[&1].hero.map, self::map("twin_city"));
         assert_eq!(world.players[&1].hero.cell, home.at);

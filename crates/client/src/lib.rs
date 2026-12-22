@@ -3757,7 +3757,7 @@ impl Game {
         self.left_map();
         self.forget_monsters();
         self.gm.editor.enter_map(self.hero.pos);
-        self.arrive(now);
+        self.front = None;
         Ok(())
     }
 
@@ -4359,7 +4359,7 @@ impl Game {
         }
     }
 
-    /// The hero has come from afar: in a gust, on a map that has one.
+    /// The hero has flown in on a scroll: in a gust, on a map that has one.
     fn arrive(&mut self, now: f64) {
         let map = self.world.id.get();
         let gust = if map.leaves {

@@ -735,7 +735,11 @@ impl World {
                     market_from: p.market_from,
                 });
                 let cell = self.open_cell(id, map(), STARTS[side], SPREAD).to_array();
-                self.players[&id].tell(Down::Place { map: map(), cell });
+                self.players[&id].tell(Down::Place {
+                    map: map(),
+                    cell,
+                    scroll: false,
+                });
                 self.relocate(id, map(), cell);
                 self.freshen(id, None, now);
             }
@@ -774,6 +778,7 @@ impl World {
         p.tell(Down::Place {
             map: bout.map,
             cell,
+            scroll: false,
         });
         let dead = p.dead();
         self.relocate(id, bout.map, cell);
