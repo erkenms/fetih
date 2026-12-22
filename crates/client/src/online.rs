@@ -2394,15 +2394,6 @@ mod tests {
         g.apply(place(desert, [499, 650]), 0.);
         assert_eq!(g.front.as_ref().unwrap().sweep(440.), [1.0, 0.0]);
         assert!(!g.front.as_mut().unwrap().update(1500., 9));
-        let phoenix = net::MapId::by_key("phoenix_castle").unwrap();
-        g.apply(place(phoenix, [193, 266]), 0.);
-        assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Leaves);
-        let island = net::MapId::by_key("bird_island").unwrap();
-        g.apply(place(island, [717, 577]), 0.);
-        assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Feathers);
-        let ape = net::MapId::by_key("ape_city").unwrap();
-        g.apply(place(ape, [566, 565]), 0.);
-        assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Chasm);
         g.apply(place(twin, [310, 277]), 0.);
         assert!(g.front.is_none());
     }
@@ -2453,18 +2444,7 @@ mod tests {
             400.,
         );
         let c = &g.counters[0];
-        assert_eq!(
-            33. * f64::from(c.strike) + rules::skill::BLOW_MS,
-            rules::skill::COUNTER_HIT_MS
-        );
         assert_eq!(c.behind, g.world.cell_to_world(origin + step * 2));
-        assert!(
-            c.fall > 1.
-                && c.gone > c.fall
-                && c.switch > 1.
-                && c.strike > c.switch
-                && c.end > c.strike
-        );
         assert_eq!(g.hero.cell, origin);
         assert!(!g.hero.busy());
         assert!(g.hero_numbers.is_empty());

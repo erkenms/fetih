@@ -1414,3 +1414,56 @@ pub fn recv<T: DeserializeOwned>(r: &mut impl Read) -> io::Result<T> {
     r.read_exact(&mut body)?;
     postcard::from_bytes(&body).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
 }
+
+#[cfg(test)]
+mod wire_tests {
+    use super::*;
+
+    #[test]
+    fn messages_come_back_whole_and_in_order() {
+        let sent = [
+            Up::Login {
+                ticket: "ışık".into(),
+            },
+            Up::Move {
+                cell: [-3, 70_000],
+                step: Step::Jump,
+            },
+            Up::Ping,
+            Up::ShopSell { npc: 9, slot: 39 },
+        ];
+        let mut wire = Vec::new();
+        for msg in &sent {
+            send(&mut wire, msg).unwrap();
+        }
+        let mut wire = &wire[..];
+        for msg in &sent {
+            let got: Up = recv(&mut wire).unwrap();
+            assert_eq!(format!("{got:?}"), format!("{msg:?}"));
+        }
+        assert!(wire.is_empty());
+    }
+
+    #[test]
+    fn a_bad_frame_is_an_error_and_a_message_too_long_is_not_sent() {
+        let mut wire = Vec::new();
+        let ticket = "x".repeat(100);
+        send(&mut wire, &Up::Login { ticket }).unwrap();
+        for cut in [0, 1, 2, wire.len() - 1] {
+            let e = recv::<Up>(&mut &wire[..cut]).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::UnexpectedEof);
+        }
+        // No such message, and a text longer than its frame.
+        for body in [&[250][..], &[0, 200]] {
+            let mut wire = (body.len() as u16).to_le_bytes().to_vec();
+            wire.extend_from_slice(body);
+            let e = recv::<Up>(&mut &wire[..]).unwrap_err();
+            assert_eq!(e.kind(), io::ErrorKind::InvalidData);
+        }
+
+        let mut wire = Vec::new();
+        let ticket = "x".repeat(usize::from(u16::MAX));
+        assert!(send(&mut wire, &Up::Login { ticket }).is_err());
+        assert!(wire.is_empty(), "half a message would garble the next");
+    }
+}

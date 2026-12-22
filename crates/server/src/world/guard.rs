@@ -181,10 +181,11 @@ impl World {
 
     /// Guard `id`'s turn to think.
     pub(super) fn keep_watch(&mut self, id: u32, now: f64) {
+        // In the air too, or a runner's way since it took off looks like a jump.
+        self.follow(id, now);
         if now < self.monsters[&id].duty.lands {
             return;
         }
-        self.follow(id, now);
         if now >= self.monsters[&id].duty.looks_out {
             self.duty(id).looks_out = now + LOOK_OUT_MS;
             self.look_out(id, now);

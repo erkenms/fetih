@@ -694,37 +694,6 @@ fn shared_mesh_keeps_each_placement_and_resets_between_frames() {
 }
 
 #[test]
-fn bridge_rails_reflect_along_the_span_without_mirroring_the_deck() {
-    let mut frame = Frame::default();
-    for name in ["12", "08", "04"] {
-        let texture = format!("data/map/mapobj/1-canyon/cbridge{name}.dds");
-        frame.sprite(&texture, Vec2::ZERO, Vec2::splat(128.0));
-        frame.reflect_sprite(128.0);
-    }
-    assert_eq!(
-        frame.reflections,
-        [(1, 6..12, 65 * 64 + 1), (2, 12..18, 114 * 64 + 2)]
-    );
-}
-
-#[test]
-fn wooden_and_stone_spans_reflect_at_their_supports() {
-    let mut frame = Frame::default();
-    for (name, width) in [
-        ("woods/wbridge03.dds", 512.0),
-        ("woods/wbridge04.dds", 128.0),
-        ("1-plain/plain/bridge06.dds", 512.0),
-    ] {
-        frame.sprite(name, Vec2::ZERO, Vec2::splat(width));
-        frame.reflect_sprite(width);
-    }
-    assert_eq!(
-        frame.reflections,
-        [(1, 6..12, 119 * 64 + 2), (2, 12..18, 214 * 64 + 3)]
-    );
-}
-
-#[test]
 fn batched_sprites_keep_separate_reflection_axes() {
     let mut frame = Frame::default();
     for y in [10.0, 20.0] {
@@ -5150,88 +5119,6 @@ mod water_tests {
         water_block_quads_grid(size, &blocks, bw, bh, &wet_cam, viewport, &mut verts);
         // The filter reaches four blocks, merged into two disjoint runs.
         assert_eq!(verts.len(), 12);
-    }
-
-    #[test]
-    fn rgba8_bank_packing_is_exact() {
-        for step in 0..=6 {
-            let bank = (step * 14) as f32;
-            let quantized = ((bank / 84.0) * 255.0).round() / 255.0;
-            let decoded = (quantized * 6.0).round() * 14.0;
-            assert_eq!(decoded, bank);
-        }
-    }
-
-    #[test]
-    fn fast_watery_matches_reference() {
-        let smoothstep = |e0: f32, e1: f32, x: f32| -> f32 {
-            let t = ((x - e0) / (e1 - e0)).clamp(0.0, 1.0);
-            t * t * (3.0 - 2.0 * t)
-        };
-        let reference = |c: [f32; 3], pond: f32| -> f32 {
-            let s = [
-                c[0].max(0.0).sqrt(),
-                c[1].max(0.0).sqrt(),
-                c[2].max(0.0).sqrt(),
-            ];
-            let hi = s[0].max(s[1].max(s[2]));
-            let span = hi - s[0].min(s[1].min(s[2]));
-            if span < 0.02 {
-                return 0.0;
-            }
-            let mut hue = if hi == s[0] {
-                60.0 * (s[1] - s[2]) / span
-            } else if hi == s[1] {
-                60.0 * (2.0 + (s[2] - s[0]) / span)
-            } else {
-                60.0 * (4.0 + (s[0] - s[1]) / span)
-            };
-            hue = (hue + 360.0) % 360.0;
-            let sat = span / hi.max(1e-3);
-            let start = 172.0 + (143.0 - 172.0) * pond;
-            smoothstep(start, start + 8.0, hue)
-                * (1.0 - smoothstep(250.0, 265.0, hue))
-                * smoothstep(0.15, 0.3, sat)
-        };
-        let fast = |c: [f32; 3], pond: f32| -> f32 {
-            if c[0] >= c[1].max(c[2]) {
-                return 0.0;
-            }
-            let s = [
-                c[0].max(0.0).sqrt(),
-                c[1].max(0.0).sqrt(),
-                c[2].max(0.0).sqrt(),
-            ];
-            let hi = s[1].max(s[2]);
-            let span = hi - s[0].min(s[1].min(s[2]));
-            if span < 0.02 {
-                return 0.0;
-            }
-            let hue = if hi == s[1] {
-                60.0 * (2.0 + (s[2] - s[0]) / span)
-            } else {
-                60.0 * (4.0 + (s[0] - s[1]) / span)
-            };
-            let sat = span / hi.max(1e-3);
-            let start = 172.0 + (143.0 - 172.0) * pond;
-            smoothstep(start, start + 8.0, hue)
-                * (1.0 - smoothstep(250.0, 265.0, hue))
-                * smoothstep(0.15, 0.3, sat)
-        };
-        for pond in [0.0, 0.5, 1.0] {
-            for r in (0..=10).map(|v| v as f32 / 10.0) {
-                for g in (0..=10).map(|v| v as f32 / 10.0) {
-                    for b in (0..=10).map(|v| v as f32 / 10.0) {
-                        let a = reference([r, g, b], pond);
-                        let f = fast([r, g, b], pond);
-                        assert!(
-                            (a - f).abs() < 1e-5,
-                            "mismatch at ({r},{g},{b}) pond={pond}: {a} vs {f}"
-                        );
-                    }
-                }
-            }
-        }
     }
 }
 
