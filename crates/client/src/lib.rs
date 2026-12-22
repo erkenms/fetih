@@ -4718,6 +4718,8 @@ impl Game {
                 pose.facing_deg.to_bits(),
                 pose.lift.to_bits(),
                 pose.ground.to_bits(),
+                pose.fade
+                    .map(|(action, frame, w)| (action, frame.to_bits(), w.to_bits())),
             );
             let slot = *unique.entry(key).or_insert_with(|| {
                 let slot = jobs.len();
@@ -7375,6 +7377,7 @@ impl Counter {
             pose.action = 909;
             pose.frame = if age < c.switch { age } else { age - c.strike };
             pose.facing_deg = c.origin.facing_deg;
+            pose.fade = None;
         }
         false
     }
@@ -9907,6 +9910,37 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
     game.hit(hit, Vec2::ZERO, 10.0);
     assert!(!game.hero.mounted && game.hero.busy());
     assert!(game.armed_xp.is_none());
+}
+
+#[test]
+fn a_leaping_steed_fades_from_what_it_did_last() {
+    let Some(game) = test_game() else { return };
+    let start = game.hero.cell;
+    let mount = rules::gear::steed_mount_id(300172);
+    let mut steed = online::Steed::spawn(
+        &game.vfs,
+        &game.db,
+        &game.world,
+        1,
+        String::new(),
+        mount,
+        start,
+        0.0,
+        true,
+        0.0,
+    )
+    .unwrap();
+    let from = |steed: &mut online::Steed, now| {
+        let pose = steed.pose(now, &game.world, &game.vfs, &game.db);
+        pose.mount_blend.map(|(action, _, _)| action)
+    };
+    // It got up from sitting long before it leaps.
+    steed.begin_transition(false, false, 1000.0, 0.0, 300.0);
+    steed.go(&game.world, start + IVec2::new(2, 0), 400, true, 2000.0);
+    assert_eq!(from(&mut steed, 2010.0), Some(100));
+    steed.update(2400.0, 10.0);
+    assert_eq!(from(&mut steed, 2410.0), Some(hero::JUMP));
+    assert_eq!(from(&mut steed, 3000.0), None);
 }
 
 #[test]
