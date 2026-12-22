@@ -350,20 +350,8 @@ impl Ui {
             dpi,
         );
 
-        let close_pos = at + Vec2::new(size.x - PAD - 30.0, 9.0);
-        let close_sz = self.pill.draw_colored(
-            gfx,
-            f,
-            &self.title,
-            close_pos,
-            30.0,
-            "×",
-            self.down.as_deref() == Some("booth-close"),
-            kit::BRASS,
-            dpi,
-        );
-        self.hot
-            .push(("booth-close".into(), close_pos, close_sz, true));
+        let close_at = at + Vec2::new(size.x - PAD - 16.0, 11.0);
+        self.close_button(gfx, f, "booth-close", close_at);
 
         self.item_grid(gfx, f, grid, COLS, ROWS);
         self.hot.push((

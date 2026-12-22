@@ -334,7 +334,7 @@ impl Ui {
             f.quad(&path, at, size, [0.0, 0.0, 1.0, 1.0], tint);
         }
         let color = std::array::from_fn(|i| color[i] * tint[i]);
-        let px = if size == SMALL { 12.0 } else { 15.0 };
+        let px = if size.y <= SMALL.y { 12.0 } else { 15.0 };
         self.title_word(
             gfx,
             f,
