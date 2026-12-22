@@ -175,6 +175,8 @@ pub struct Map {
     pub leaves: bool,
     /// Heroes arrive through high cloud and falling feathers.
     pub feathers: bool,
+    /// Heroes arrive over the void, as the ground breaks up and the map's own rises.
+    pub chasm: bool,
     pub music: Vec<MusicRegion>,
     pub titles: Vec<TitleRegion>,
     pub revive: Option<Place>,
@@ -220,18 +222,22 @@ pub struct Sandstorm {
     pub shelters: Vec<[Cell; 2]>,
 }
 
-/// The light and air drawn over a map's back layers and ground.
+/// Daylight, mist and pollen in a part of a map.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Air {
-    /// Colour and strength of the haze over the back layers.
-    pub haze: [f32; 4],
-    /// How dark the ground's shadow falls on the back layers.
-    pub shade: f32,
-    /// Which way sunlight falls, in screen axes.
+    /// Where it is: the least and greatest cells of each place.
+    pub within: Vec<[Cell; 2]>,
+    /// Where the back layers show through the ground, with thicker pollen around.
+    pub glades: Vec<Glade>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Glade {
+    pub at: Cell,
+    /// Where the sun stands on the back puzzle, in its pixels.
     pub sun: [f32; 2],
-    /// Cells where sunbeams break through, with pollen drifting in them.
-    pub glades: Vec<Cell>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -1542,6 +1548,8 @@ struct RawMap {
     #[serde(default)]
     feathers: bool,
     #[serde(default)]
+    chasm: bool,
+    #[serde(default)]
     music: Vec<MusicRegion>,
     #[serde(default)]
     titles: Vec<TitleRegion>,
@@ -1739,6 +1747,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             sandstorm: m.sandstorm.clone(),
             leaves: m.leaves,
             feathers: m.feathers,
+            chasm: m.chasm,
             music: m.music.clone(),
             titles: m.titles.clone(),
             cells: m.cells(key)?,

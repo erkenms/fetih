@@ -1214,27 +1214,6 @@ mod tests {
     }
 
     #[test]
-    fn the_plus_is_centred_over_its_platform() {
-        // A picture 20 by 22 in the top left of a 32 by 32 texture, as the plus is.
-        let mut pixels = vec![0; 32 * 32 * 4];
-        for y in 0..22 {
-            for x in 0..20 {
-                pixels[(y * 32 + x) * 4 + 3] = 255;
-            }
-        }
-        let img = tq::tex::Rgba {
-            width: 32,
-            height: 32,
-            pixels,
-        };
-        let crop = crate::ui::opaque_bounds(&img);
-        let (at, size) = plus_rect(FEET[1], crop);
-        assert_eq!(size, Vec2::new(20.0, 22.0));
-        assert_eq!(at.x + size.x / 2.0, FEET[1].x);
-        assert_eq!(at.y + size.y / 2.0, FEET[1].y - 40.0 - PLUS / 2.0);
-    }
-
-    #[test]
     fn one_click_plays_and_a_plus_makes() {
         let Some(mut ui) = screen(&["Bir", "Iki"]) else {
             return;

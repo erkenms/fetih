@@ -211,3 +211,150 @@ fn serve(
     world.send(Event::Left { conn })?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::mpsc::Receiver;
+
+    /// A database file of its own with one account, gone with the test.
+    struct Accounts(PathBuf);
+
+    impl Accounts {
+        fn new(test: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("fetih-{test}-{}", std::process::id()));
+            let kept = Self(dir);
+            let c = store::open(&kept.file()).unwrap();
+            c.execute(
+                "INSERT INTO account (id, email, password) VALUES (1, 'a@example.org', '')",
+                [],
+            )
+            .unwrap();
+            kept
+        }
+
+        fn file(&self) -> PathBuf {
+            self.0.join("fetih.db")
+        }
+
+        fn ticket(&self) -> String {
+            store::new_ticket(&store::connect(&self.file()).unwrap(), 1).unwrap()
+        }
+    }
+
+    impl Drop for Accounts {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// A client's end of a connection `serve` listens to, and what the world hears of it.
+    fn connect(db: &Path) -> (TcpStream, Receiver<Event>) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        client.set_read_timeout(Some(LOGIN_WAIT)).unwrap();
+        let (stream, peer) = listener.accept().unwrap();
+        let (tx, rx) = mpsc::channel();
+        let db = db.to_owned();
+        thread::spawn(move || {
+            let waiting = admit(peer.ip()).unwrap();
+            let _ = serve(7, stream, waiting, &db, &tx);
+            release(peer.ip());
+        });
+        (client, rx)
+    }
+
+    fn login(client: &mut TcpStream, ticket: String) -> Down {
+        net::send(client, &Up::Login { ticket }).unwrap();
+        net::recv(client).unwrap()
+    }
+
+    fn refused(msg: Down) -> String {
+        match msg {
+            Down::Refused(why) => why,
+            other => panic!("not refused: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_ticket_lets_in_once_and_only_to_its_accounts_heroes() {
+        let kept = Accounts::new("login");
+        let ticket = kept.ticket();
+        let (mut client, world) = connect(&kept.file());
+        let Down::Roster { heroes, slots } = login(&mut client, ticket.clone()) else {
+            panic!("no roster");
+        };
+        assert_eq!((heroes.iter().flatten().count(), slots), (0, 3));
+
+        // Refused a hero, it may try again on the same connection.
+        let enter = Up::Enter {
+            name: "Baskasi".into(),
+        };
+        net::send(&mut client, &enter).unwrap();
+        assert_eq!(refused(net::recv(&mut client).unwrap()), "cant_load_hero");
+        let create = |name: &str| Up::Create {
+            name: name.into(),
+            profession: 10,
+            body: 3,
+            platform: 0,
+        };
+        net::send(&mut client, &create("!")).unwrap();
+        assert_eq!(refused(net::recv(&mut client).unwrap()), "name_rules");
+        net::send(&mut client, &create("Bir")).unwrap();
+        let joined = world.recv_timeout(LOGIN_WAIT).unwrap();
+        assert!(matches!(&joined, Event::Joined { conn: 7, name, .. } if name == "Bir"));
+
+        // Now it plays: the world hears it until it goes.
+        net::send(&mut client, &Up::Ping).unwrap();
+        let heard = world.recv_timeout(LOGIN_WAIT).unwrap();
+        assert!(matches!(
+            heard,
+            Event::Up {
+                conn: 7,
+                msg: Up::Ping
+            }
+        ));
+        client.shutdown(Shutdown::Both).unwrap();
+        let left = world.recv_timeout(LOGIN_WAIT).unwrap();
+        assert!(matches!(left, Event::Left { conn: 7 }));
+
+        let (mut client, _world) = connect(&kept.file());
+        assert_eq!(refused(login(&mut client, ticket)), "ticket_expired");
+    }
+
+    #[test]
+    fn strangers_and_the_banned_are_turned_away() {
+        let kept = Accounts::new("strangers");
+        let (mut client, world) = connect(&kept.file());
+        assert_eq!(
+            refused(login(&mut client, "guess".into())),
+            "ticket_expired"
+        );
+        assert!(world.recv().is_err(), "the world never hears of it");
+
+        // Anything but a login first closes the connection.
+        let (mut client, _world) = connect(&kept.file());
+        net::send(&mut client, &Up::Ping).unwrap();
+        assert!(net::recv::<Down>(&mut client).is_err());
+
+        let c = store::connect(&kept.file()).unwrap();
+        store::set_role(&c, "a@example.org", net::Role::Banned).unwrap();
+        let (mut client, _world) = connect(&kept.file());
+        assert_eq!(refused(login(&mut client, kept.ticket())), "banned");
+    }
+
+    #[test]
+    fn an_address_holds_only_so_many_connections() {
+        let ip: IpAddr = "192.0.2.1".parse().unwrap();
+        for _ in 0..PER_ADDRESS {
+            assert!(admit(ip).is_some());
+        }
+        assert!(admit(ip).is_none());
+        release(ip);
+        assert!(admit(ip).is_some());
+        for _ in 0..PER_ADDRESS {
+            release(ip);
+        }
+        assert!(!OPEN.lock().unwrap().contains_key(&ip));
+    }
+}
