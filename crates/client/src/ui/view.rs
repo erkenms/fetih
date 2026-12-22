@@ -125,12 +125,8 @@ impl Ui {
         let inv = view.inv;
         let worn_pos = view.worn_pos;
         let size = self.size(WINDOW_KEY);
-        if let Some(path) = self.picture("openhole_equipoutbg", 0).map(str::to_owned) {
-            self.pic(gfx, f, &path, at);
-        }
+        self.sheet_window(gfx, f, at, data::text("page_equipment"), dpi);
         self.hot.push((WINDOW_KEY.into(), at, size, false));
-        self.sheet_plate
-            .draw(gfx, f, &self.title, at, data::text("page_equipment"), dpi);
         self.draw_level_orb(gfx, f, at, info.level);
         self.button(gfx, f, CLOSE_KEY, "public_closesignbtn");
 

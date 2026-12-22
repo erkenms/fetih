@@ -153,6 +153,19 @@ exit_switch = "Change character"
 exit_game = "Exit"
 exit_question = "What would you like to do now?"
 
+# The menu's buttons, and the PK modes.
+menu_status = "Status"
+menu_items = "Item"
+menu_quest = "Quest"
+menu_trade = "Trade"
+menu_team = "Team"
+menu_arena = "Arena"
+menu_social = "Social"
+menu_peace = "Peace"
+menu_pk = "PK"
+menu_pk_team = "Team"
+menu_capture = "Capture"
+
 # The character window: its pages, the hero's lines and attributes.
 page_role = "Status"
 page_equipment = "Equipment"

@@ -154,6 +154,19 @@ path_there = "Hedefe ulaşıldı!"
 exit_game = "Çıkış"
 exit_question = "Şimdi ne yapmak istersiniz?"
 
+# The menu's buttons, and the PK modes.
+menu_status = "Statü"
+menu_items = "Eşya"
+menu_quest = "Görev"
+menu_trade = "Takas"
+menu_team = "Takım"
+menu_arena = "Arena"
+menu_social = "Sosyal"
+menu_peace = "Barış"
+menu_pk = "PK"
+menu_pk_team = "Takım"
+menu_capture = "Yakala"
+
 # The character window: its pages, the hero's lines and attributes.
 page_role = "Statü"
 page_equipment = "Ekipman"

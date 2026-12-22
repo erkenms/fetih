@@ -62,71 +62,24 @@ pub fn inset(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
     outline(gfx, f, at, size, BRASS_DARK);
 }
 
-/// A menu button's frame (51 × 49) at `w` wide, its picture taken out of the well.
-pub fn well(button: &Rgba, w: u32) -> Rgba {
-    let h = 49u32;
-    let px = |x: u32, y: u32| {
-        let i = ((y * button.width + x) * 4) as usize;
-        [
-            button.pixels[i],
-            button.pixels[i + 1],
-            button.pixels[i + 2],
-            button.pixels[i + 3],
-        ]
-    };
-    let mut pixels = Vec::with_capacity((w * h * 4) as usize);
-    for y in 0..h {
-        let t = y as f32 / (h - 1) as f32;
-        let navy = [
-            (26.0 - 8.0 * t).round() as u8,
-            (43.0 - 11.0 * t).round() as u8,
-            (69.0 - 15.0 * t).round() as u8,
-            255,
-        ];
-        for x in 0..w {
-            let mut c = if x < 5 {
-                px(x, y)
-            } else if x >= w - 5 {
-                px(51 - (w - x), y)
-            } else if !(5..h - 5).contains(&y) {
-                px(7, y)
-            } else {
-                navy
-            };
-            if (5..w - 5).contains(&x) && (5..h - 5).contains(&y) {
-                c = if x == 5 || y == 5 {
-                    [16, 29, 48, 255]
-                } else {
-                    navy
-                };
-            }
-            pixels.extend(c);
-        }
-    }
-    Rgba {
-        width: w,
-        height: h,
-        pixels,
-    }
-}
+/// A menu button's size, and the one with nothing in it (`pack/art.py`).
+pub const BUTTON: Vec2 = Vec2::new(51.0, 49.0);
+pub const EMPTY_BUTTON: &str = "art/menu_empty.png";
 
-/// A drag tab from a menu button's own frame, with a move icon.
+/// A drag tab, a menu button's frame made narrow, with a move icon.
 pub struct Grip {
-    img: Rgba,
+    icon: Rgba,
 }
 
 impl Grip {
     /// Overlaps the first button's 1 px outer edge.
-    const WIDTH: u32 = 27;
+    const WIDTH: f32 = 27.0;
     pub const STEP: f32 = 26.0;
 
-    pub fn new(button: &Rgba) -> Self {
-        let Rgba {
-            width: w,
-            height: h,
-            mut pixels,
-        } = well(button, Self::WIDTH);
-        // Centred in the 17 px well (x 5..=21), with a 1 px shadow.
+    pub fn new() -> Self {
+        // With a 1 px shadow.
+        let (w, h) = (17u32, 17u32);
+        let mut pixels = vec![0; (w * h * 4) as usize];
         const ICON: [&[u8; 15]; 15] = [
             b".......X.......",
             b"......XXX......",
@@ -144,7 +97,6 @@ impl Grip {
             b"......XXX......",
             b".......X.......",
         ];
-        let (ox, oy) = (6u32, (h - 15) / 2);
         let put = |buf: &mut [u8], x: u32, y: u32, c: [u8; 4]| {
             let i = ((y * w + x) * 4) as usize;
             buf[i..i + 4].copy_from_slice(&c);
@@ -152,12 +104,7 @@ impl Grip {
         for (iy, row) in ICON.iter().enumerate() {
             for (ix, &ch) in row.iter().enumerate() {
                 if ch == b'X' {
-                    put(
-                        &mut pixels,
-                        ox + ix as u32 + 1,
-                        oy + iy as u32 + 1,
-                        [10, 16, 28, 255],
-                    );
+                    put(&mut pixels, ix as u32 + 1, iy as u32 + 1, [10, 16, 28, 255]);
                 }
             }
         }
@@ -175,12 +122,12 @@ impl Grip {
                     } else {
                         [188, 170, 118, 255]
                     };
-                    put(&mut pixels, ox + ix as u32, oy + iy as u32, col);
+                    put(&mut pixels, ix as u32, iy as u32, col);
                 }
             }
         }
         Self {
-            img: Rgba {
+            icon: Rgba {
                 width: w,
                 height: h,
                 pixels,
@@ -189,13 +136,26 @@ impl Grip {
     }
 
     pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2) {
+        if gfx.texture_size(EMPTY_BUTTON).is_some() {
+            let half = Vec2::new(Self::WIDTH / 2.0, BUTTON.y);
+            let u = half.x / BUTTON.x;
+            f.quad(EMPTY_BUTTON, at, half, [0.0, 0.0, u, 1.0], [1.0; 4]);
+            let right = at + Vec2::X * half.x;
+            f.quad(
+                EMPTY_BUTTON,
+                right,
+                half,
+                [1.0 - u, 0.0, 1.0, 1.0],
+                [1.0; 4],
+            );
+        }
         if !gfx.has("menu grip") {
-            gfx.upload("menu grip", &self.img);
+            gfx.upload("menu grip", &self.icon);
         }
         f.quad(
             "menu grip",
-            at,
-            Vec2::new(self.img.width as f32, self.img.height as f32),
+            at + Vec2::new(6.0, 17.0),
+            Vec2::splat(17.0),
             [0.0, 0.0, 1.0, 1.0],
             [1.0; 4],
         );

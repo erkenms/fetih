@@ -115,11 +115,25 @@ fn percent(value: f32) -> String {
 fn gear_page(alt: bool) -> &'static str {
     if alt { "0-428" } else { "0-135" }
 }
-/// `Main3_RoleBG`'s frame, its corners `PANEL_CORNER` texels, edges `PANEL_EDGE`; its plain
-/// blue between rows 130 and 350.
-const PANEL_CORNER: f32 = 24.0;
+/// The windows' frame (`Main3_RoleBG` painted again, `pack/art.py`), in the client's pixels.
+/// Between its corners (left, top, right, bottom) the key pattern repeats, a turn of it
+/// `PANEL_TURN` long: one from `x` for the top and bottom, `PANEL_TURNS` at once from `y` for
+/// the sides, where the brass has no nicks to repeat.
+const PANEL: &str = "art/blue_window.png";
+const PANEL_SIZE: Vec2 = Vec2::new(204.0, 507.0);
+const PANEL_CORNER: [f32; 4] = [24.0, 37.35, 34.75, 29.0];
 const PANEL_EDGE: f32 = 10.0;
-const PANEL_FILL: (f32, f32) = (130.0, 350.0);
+const PANEL_FROM: Vec2 = Vec2::new(96.6, 177.6);
+const PANEL_TURN: Vec2 = Vec2::new(36.3, 6.6765);
+const PANEL_TURNS: f32 = 15.0;
+/// The character window's picture, `DialogQuery_Mission1BG` and `2BG` painted as one, and its
+/// title plate.
+const SHEET: &str = "art/character_window.png";
+const SHEET_SIZE: Vec2 = Vec2::new(266.0, 552.0);
+const SHEET_PLATE: (Vec2, Vec2) = (Vec2::new(59.0, 27.0), Vec2::new(51.0, 14.0));
+/// The gold rules between the attributes, and the colour they had in the client's picture.
+const ATTR_RULES: [f32; 2] = [74.0, 309.0];
+const RULE: [f32; 4] = [0.3, 0.258, 0.053, 1.0];
 /// Where an item dragged over the bag would go: free, onto one item it swaps with, or nowhere.
 const FITS: [f32; 4] = [0.2, 0.8, 0.3, 0.35];
 const SWAPS: [f32; 4] = [0.95, 0.8, 0.2, 0.35];
@@ -157,31 +171,34 @@ const ICON_FADE: f32 = 5.0;
 const ARROW_MARGIN: f32 = 4.0;
 /// A dragged item's model comes this far in front of those in the bag.
 const DRAGGED_NEARER: f32 = 10_000.0;
-/// `Main3_RoleBG` (204 × 507) has room for far more lines than we have, so the attribute panel
-/// shows these bands of it, top to bottom: the header and first block, the first gold rule
-/// (row 122), the second block's top, the second rule (row 414), and the third block with the
-/// bottom edge. GUI.ini's blocks move up to match (see `Ui::new`), and the panel is 402 tall.
-const ATTR_BANDS: [(f32, f32); 5] = [
-    (0.0, 70.0),
-    (118.0, 126.0),
-    (126.0, 353.0),
-    (410.0, 418.0),
-    (418.0, 507.0),
-];
+/// The attribute panel is shorter than the client's, which has room for far more lines:
+/// GUI.ini's blocks move up to match (see `Ui::new`).
+const ATTR_H: f32 = 402.0;
 /// The bar's buttons, out of it: a row the grip on its left moves (window `0-menu`). The buttons
 /// are 50 px apart as on the bar; their pictures are 51 × 49 whatever their controls' sizes.
-const MENU: [&str; 8] = [
-    "130-1503", "130-1007", "130-1009", "130-1010", "130-1011", "403-2542", "130-1006", "130-1024",
+const MENU: [(&str, &str); 8] = [
+    ("130-1503", "status"),
+    ("130-1007", "items"),
+    ("130-1009", "quest"),
+    ("130-1010", "trade"),
+    ("130-1011", "team"),
+    ("403-2542", "arena"),
+    ("130-1006", "peace"),
+    ("130-1024", "social"),
 ];
+/// A menu button's word along its bottom, and what darkens one held down.
+const MENU_PX: f32 = 18.0;
+const MENU_WORD: [f32; 4] = [0.16, 0.46, 0.79, 1.0];
+const MENU_HELD: [f32; 4] = [0.45, 0.45, 0.45, 1.0];
 const MENU_STEP: f32 = 50.0;
 /// The PK mode button (`130-1006`) shows the mode's picture (`CDlgMain::RefreshPkModeBtn`) and
 /// opens `CDlgPk` (window 191): the modes in a row of 50 × 45 buttons, in `CDlgPk::ResetData`'s
 /// order, whose right end is 1 px in from the button's and whose bottom is 5 px over its top.
 const PK_MODES: [(net::PkMode, &str); 4] = [
-    (net::PkMode::Pk, "button47"),
-    (net::PkMode::Peace, "button49"),
-    (net::PkMode::Team, "button48"),
-    (net::PkMode::Capture, "button412"),
+    (net::PkMode::Pk, "pk"),
+    (net::PkMode::Peace, "peace"),
+    (net::PkMode::Team, "pk_team"),
+    (net::PkMode::Capture, "capture"),
 ];
 const PK_BUTTON: Vec2 = Vec2::new(50.0, 45.0);
 const PK_GAP: f32 = 5.0;
@@ -2048,11 +2065,9 @@ pub struct Ui {
     pub(crate) pill: Pill,
     plum: Pill,
     /// The character window's title plate (`OpenHole_EquipOutBG`).
-    sheet_plate: Plate,
     orbs: Orbs,
     xp_well: tq::tex::Rgba,
     menu_grip: Grip,
-    skill_slot: tq::tex::Rgba,
     screen: Vec2,
     pub mouse: Vec2,
     /// Pixels to a unit: see `crate::ui_scale`.
@@ -2376,7 +2391,7 @@ impl Ui {
                 .and_modify(|c| c.pos.x += ((EMOTION_W - 226.0) / 2.0).floor());
         }
         if let Some(panel) = controls.get_mut("0-451") {
-            panel.size.y = ATTR_BANDS.iter().map(|(a, b)| b - a).sum();
+            panel.size.y = ATTR_H;
         }
         if let Some(bag) = controls.get_mut("0-153") {
             let grid = Vec2::new(COLUMNS as f32, ROWS_BAG as f32) * GRID;
@@ -2414,10 +2429,6 @@ impl Ui {
                 .first(section)
                 .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
         };
-        // The plate's inside is 57..112 × 27..41, its words in the middle.
-        let sheet_plate = decode_pic("openhole_equipoutbg")
-            .map(|img| Plate::new(&img, (57, 112), (27, 41), 4))
-            .context("no character window picture")?;
         // The title band's words are 268..400 × 8..24.
         let subclass_plate =
             decode_pic("fitwork_fitworkbg").map(|img| Plate::new(&img, (262, 406), (5, 28), 4));
@@ -2452,12 +2463,6 @@ impl Ui {
                 })
                 .collect(),
         };
-        let button = controls
-            .get(MENU[0])
-            .and_then(|c| c.ani.as_deref())
-            .and_then(&decode_pic)
-            .context("no menu button picture")?;
-        let (menu_grip, skill_slot) = (Grip::new(&button), kit::well(&button, 51));
         let slot_fx = vfs
             .read("ani/effect.ani")
             .map(|d| tq::map::ani(&d))
@@ -2521,7 +2526,6 @@ impl Ui {
             title: Font::title(vfs)?,
             pill: Pill::new(vfs).context("no chat buttons in data/main")?,
             plum: Pill::plum(vfs).context("no buttons in PosyTaxis")?,
-            sheet_plate,
             subclass_plate,
             tree: None,
             tree_plate,
@@ -2536,8 +2540,7 @@ impl Ui {
             tree_search: TextInput::new(24),
             orbs,
             xp_well,
-            menu_grip,
-            skill_slot,
+            menu_grip: Grip::new(),
             screen: Vec2::new(1024.0, 768.0),
             mouse: Vec2::ZERO,
             scale: 1.0,
@@ -2633,7 +2636,7 @@ impl Ui {
     fn at(&self, key: &str) -> Option<Vec2> {
         let (window, id) = key.split_once('-')?;
         let c = self.controls.get(key)?;
-        if let Some(i) = MENU.iter().position(|k| *k == key) {
+        if let Some(i) = MENU.iter().position(|(k, _)| *k == key) {
             return Some(self.at("0-menu")? + Vec2::new(Grip::STEP + i as f32 * MENU_STEP, 0.0));
         }
         if let Some(group) = ROWS.iter().find(|g| key.strip_prefix("0-") == Some(**g)) {
@@ -2952,64 +2955,38 @@ impl Ui {
                 .push(("0-menu".into(), at, Vec2::new(Grip::STEP, MENU_H), false));
         }
         let sheet = self.sheet.is_some();
-        for key in MENU {
-            let on = match key {
-                "130-1503" => sheet,
-                "130-1007" => self.bag,
-                "403-2542" => self.arena.open.is_some(),
-                _ => false,
-            };
-            if key == "130-1006" {
-                if self.pk_mode != Some(hero.pk_mode) {
-                    let prev = self.pk_mode.replace(hero.pk_mode);
-                    self.pk_flash = if hero.pk_mode == net::PkMode::Pk {
-                        Some((now, PK_FLASH_FREE_MS))
-                    } else if prev.is_some() {
-                        Some((now, PK_FLASH_OTHER_MS))
-                    } else {
-                        None
-                    };
+        for (key, art) in MENU {
+            let mut held = self.down.as_deref() == Some(key);
+            let mut art = art;
+            match key {
+                "130-1503" => held |= sheet,
+                "130-1007" => held |= self.bag,
+                "403-2542" => held |= self.arena.open.is_some(),
+                "130-1006" => {
+                    held |= self.pk_flashing(hero.pk_mode, now);
+                    art = PK_MODES
+                        .iter()
+                        .find(|(m, _)| *m == hero.pk_mode)
+                        .map_or(art, |(_, art)| art);
                 }
-                let mut flashing = false;
-                if let Some((start, dur)) = self.pk_flash {
-                    let elapsed = (now - start).max(0.0);
-                    if elapsed > dur {
-                        self.pk_flash = None;
-                    } else {
-                        flashing = ((elapsed / PK_FLASH_STEP_MS) as u64) % 2 == 1;
-                    }
-                }
-                let section = PK_MODES
-                    .iter()
-                    .find(|(m, _)| *m == hero.pk_mode)
-                    .map_or("button412", |(_, s)| s);
-                self.control_as(
-                    gfx,
-                    f,
-                    key,
-                    Some(section),
-                    self.down.as_deref() == Some(key) || flashing,
-                );
-            } else if key == "403-2542" {
-                self.control_as(gfx, f, key, Some("arena_arenabtn"), on);
-            } else {
-                self.control(gfx, f, key, on);
+                _ => {}
             }
+            let Some(at) = self.at(key) else { continue };
+            self.menu_button(gfx, f, art, at, held, dpi);
+            self.hot.push((key.into(), at, self.size(key), true));
         }
         if self.pk_open
             && let Some(button) = self.at("130-1006")
         {
             let right = button.x + PK_BUTTON.x - 1.0;
-            for (i, (_, section)) in PK_MODES.iter().enumerate() {
+            for (i, (_, art)) in PK_MODES.iter().enumerate() {
                 let key = format!("191-{i}");
                 let at = Vec2::new(
                     right - (PK_MODES.len() - i) as f32 * PK_BUTTON.x,
                     button.y - PK_GAP - PK_BUTTON.y,
                 );
                 let held = self.down.as_deref() == Some(key.as_str());
-                if let Some(path) = self.picture(section, held as usize).map(str::to_owned) {
-                    self.pic(gfx, f, &path, at);
-                }
+                self.menu_button(gfx, f, art, at, held, dpi);
                 self.hot.push((key, at, PK_BUTTON, true));
             }
         }
@@ -3224,6 +3201,49 @@ impl Ui {
         self.bar_chooser(gfx, f, &hero.skills);
     }
 
+    /// Whether the PK mode's button is in the dark half of its flash.
+    fn pk_flashing(&mut self, mode: net::PkMode, now: f64) -> bool {
+        if self.pk_mode != Some(mode) {
+            let prev = self.pk_mode.replace(mode);
+            self.pk_flash = if mode == net::PkMode::Pk {
+                Some((now, PK_FLASH_FREE_MS))
+            } else if prev.is_some() {
+                Some((now, PK_FLASH_OTHER_MS))
+            } else {
+                None
+            };
+        }
+        let Some((start, lasts)) = self.pk_flash else {
+            return false;
+        };
+        let elapsed = (now - start).max(0.0);
+        if elapsed > lasts {
+            self.pk_flash = None;
+            return false;
+        }
+        ((elapsed / PK_FLASH_STEP_MS) as u64) % 2 == 1
+    }
+
+    /// A menu button and its word, in the language played in.
+    fn menu_button(&self, gfx: &mut Gfx, f: &mut Frame, art: &str, at: Vec2, held: bool, dpi: f32) {
+        let path = format!("art/menu_{art}.png");
+        if gfx.texture_size(&path).is_none() {
+            return;
+        }
+        let tint = if held { MENU_HELD } else { WHITE };
+        f.quad(&path, at, kit::BUTTON, [0.0, 0.0, 1.0, 1.0], tint);
+        let word = data::text(&format!("menu_{art}"));
+        let px = self.font.fit(word, kit::BUTTON.x - 5.0, MENU_PX);
+        let (_, bottom) = self.font.figures(px);
+        let x = (kit::BUTTON.x - self.font.width(word, px)) / 2.0;
+        let at = f.snap_point(at + Vec2::new(x, 42.0 - bottom));
+        for step in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
+            self.font.draw(gfx, f, word, at + step, px, BLACK, dpi);
+        }
+        let color = std::array::from_fn(|i| MENU_WORD[i] * tint[i]);
+        self.font.draw(gfx, f, word, at, px, color, dpi);
+    }
+
     /// Moves what's being dragged to the mouse: a row (`row_offset`), both rows, or a window.
     fn follow_mouse(&mut self, dt: f32) {
         if let Some((group, grab)) = self.moving
@@ -3413,7 +3433,7 @@ impl Ui {
             return;
         }
         let slot = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
-        let size = Vec2::new(self.skill_slot.width as f32, MENU_H);
+        let size = kit::BUTTON;
         let cells = self.popup(gfx, f, (slot, size), listed.len());
         for (skill, at) in listed.iter().zip(cells) {
             let size = Vec2::splat(SKILL_ICON);
@@ -3784,13 +3804,13 @@ impl Ui {
         self.menu_grip.draw(gfx, f, row);
         self.hot
             .push(("0-skills".into(), row, Vec2::new(Grip::STEP, MENU_H), false));
-        if !gfx.has("skill slot") {
-            gfx.upload("skill slot", &self.skill_slot);
-        }
-        let slot = Vec2::new(self.skill_slot.width as f32, self.skill_slot.height as f32);
+        let slot = kit::BUTTON;
+        let ready = gfx.texture_size(kit::EMPTY_BUTTON).is_some();
         for k in 0..QUICK {
             let at = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
-            f.quad("skill slot", at, slot, [0.0, 0.0, 1.0, 1.0], WHITE);
+            if ready {
+                f.quad(kit::EMPTY_BUTTON, at, slot, [0.0, 0.0, 1.0, 1.0], WHITE);
+            }
             if let Some(id) = self.quick[k] {
                 let well = (at + SKILL_WELL.0, SKILL_WELL.1);
                 self.spell_art(gfx, f, id, well.0, well.1, SPELL_ICON);
@@ -5777,23 +5797,13 @@ impl Ui {
     }
 
     fn attributes(&mut self, gfx: &mut Gfx, f: &mut Frame, stats: &Stats, dpi: f32) {
-        if let (Some(at), Some(path)) = (
-            self.at("0-451"),
-            self.picture("main3_rolebg", 0).map(str::to_owned),
-        ) && let Some(tex) = gfx.texture_size(&path)
-        {
-            let mut y = 0.0;
-            for (top, bottom) in ATTR_BANDS {
-                let w = 204.0;
-                let uv = [0.0, top / tex.y, w / tex.x, bottom / tex.y];
-                f.quad(
-                    &path,
-                    at + Vec2::new(0.0, y),
-                    Vec2::new(w, bottom - top),
-                    uv,
-                    WHITE,
-                );
-                y += bottom - top;
+        if let Some(at) = self.at("0-451") {
+            let size = Vec2::new(PANEL_SIZE.x, ATTR_H);
+            self.panel(gfx, f, at, size);
+            for y in ATTR_RULES {
+                let (at, size) =
+                    f.snap_rect(at + Vec2::new(11.0, y), Vec2::new(size.x - 22.0, 1.0));
+                kit::fill(gfx, f, at, size, RULE);
             }
         }
         self.hot.push((
@@ -5874,87 +5884,77 @@ impl Ui {
         }
     }
 
-    /// A window of ours: `Main3_RoleBG`'s frame round its plain blue, at any size.
+    /// A window of ours, the blue one's frame round its plain ground, at any size.
     fn panel(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
-        let Some(path) = self.picture("main3_rolebg", 0).map(str::to_owned) else {
+        if gfx.texture_size(PANEL).is_none() {
             return;
+        }
+        let quad = |f: &mut Frame, pos: Vec2, size: Vec2, from: Vec2, span: Vec2| {
+            let (a, b) = (from / PANEL_SIZE, (from + span) / PANEL_SIZE);
+            f.quad(PANEL, at + pos, size, [a.x, a.y, b.x, b.y], WHITE);
         };
-        let Some(tex) = gfx.texture_size(&path) else {
+        let [left, top, right, bottom] = PANEL_CORNER;
+        let far = size - Vec2::new(right, bottom);
+        let from_far = PANEL_SIZE - Vec2::new(right, bottom);
+        let middle = far - Vec2::new(left, top);
+        quad(
+            f,
+            Vec2::splat(PANEL_EDGE),
+            size - 2.0 * PANEL_EDGE,
+            Vec2::new(left, top),
+            from_far - Vec2::new(left, top),
+        );
+        for (y, v, h) in [(0.0, 0.0, top), (far.y, from_far.y, bottom)] {
+            for (x, u, w) in [(0.0, 0.0, left), (far.x, from_far.x, right)] {
+                let size = Vec2::new(w, h);
+                quad(f, Vec2::new(x, y), size, Vec2::new(u, v), size);
+            }
+        }
+        // Whole turns, each a little longer or shorter so they fill the edge.
+        let turns = (middle.x / PANEL_TURN.x).round().max(1.0);
+        let turn = middle.x / turns;
+        for i in 0..turns as u32 {
+            let x = left + i as f32 * turn;
+            for (y, v, h) in [(0.0, 0.0, top), (far.y, from_far.y, bottom)] {
+                quad(
+                    f,
+                    Vec2::new(x, y),
+                    Vec2::new(turn, h),
+                    Vec2::new(PANEL_FROM.x, v),
+                    Vec2::new(PANEL_TURN.x, h),
+                );
+            }
+        }
+        let turns = (middle.y / PANEL_TURN.y).round().max(1.0);
+        let turn = middle.y / turns;
+        let mut done = 0.0;
+        while done < turns {
+            let n = PANEL_TURNS.min(turns - done);
+            let y = top + done * turn;
+            for (x, u, w) in [(0.0, 0.0, left), (far.x, from_far.x, right)] {
+                quad(
+                    f,
+                    Vec2::new(x, y),
+                    Vec2::new(w, n * turn),
+                    Vec2::new(u, PANEL_FROM.y),
+                    Vec2::new(w, n * PANEL_TURN.y),
+                );
+            }
+            done += n;
+        }
+    }
+
+    /// The character window and the title on its plate.
+    fn sheet_window(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, title: &str, dpi: f32) {
+        if gfx.texture_size(SHEET).is_none() {
             return;
-        };
-        let picture = Vec2::new(204.0, 507.0);
-        let (c, e) = (PANEL_CORNER, PANEL_EDGE);
-        let quad = |f: &mut Frame, pos: Vec2, size: Vec2, from: Vec2, to: Vec2| {
-            f.quad(
-                &path,
-                at + pos,
-                size,
-                [from.x / tex.x, from.y / tex.y, to.x / tex.x, to.y / tex.y],
-                WHITE,
-            );
-        };
-        let (fill_top, fill_bottom) = PANEL_FILL;
-        quad(
-            f,
-            Vec2::splat(e),
-            size - 2.0 * e,
-            Vec2::new(c, fill_top),
-            Vec2::new(picture.x - c, fill_bottom),
-        );
-        let middle = size - 2.0 * c;
-        let (right, bottom) = (size.x - c, size.y - c);
-        let (pr, pb) = (picture.x - c, picture.y - c);
-        // Corners, then the edges between them, each a band of the picture's own.
-        quad(f, Vec2::ZERO, Vec2::splat(c), Vec2::ZERO, Vec2::splat(c));
-        quad(
-            f,
-            Vec2::new(right, 0.0),
-            Vec2::splat(c),
-            Vec2::new(pr, 0.0),
-            Vec2::new(picture.x, c),
-        );
-        quad(
-            f,
-            Vec2::new(0.0, bottom),
-            Vec2::splat(c),
-            Vec2::new(0.0, pb),
-            Vec2::new(c, picture.y),
-        );
-        quad(
-            f,
-            Vec2::new(right, bottom),
-            Vec2::splat(c),
-            Vec2::new(pr, pb),
-            picture,
-        );
-        quad(
-            f,
-            Vec2::new(c, 0.0),
-            Vec2::new(middle.x, c),
-            Vec2::new(c, 0.0),
-            Vec2::new(pr, c),
-        );
-        quad(
-            f,
-            Vec2::new(c, bottom),
-            Vec2::new(middle.x, c),
-            Vec2::new(c, pb),
-            Vec2::new(pr, picture.y),
-        );
-        quad(
-            f,
-            Vec2::new(0.0, c),
-            Vec2::new(c, middle.y),
-            Vec2::new(0.0, fill_top),
-            Vec2::new(c, fill_bottom),
-        );
-        quad(
-            f,
-            Vec2::new(right, c),
-            Vec2::new(c, middle.y),
-            Vec2::new(pr, fill_top),
-            Vec2::new(picture.x, fill_bottom),
-        );
+        }
+        f.quad(SHEET, at, SHEET_SIZE, [0.0, 0.0, 1.0, 1.0], WHITE);
+        let (plate, room) = SHEET_PLATE;
+        let px = self.title.fit(title, room.x, 13.0);
+        let middle = at + plate + room / 2.0;
+        let at = f.snap_point(middle - self.title.ink_center(title, px, dpi));
+        self.title.draw(gfx, f, title, at, px, kit::BRASS, dpi);
     }
 
     /// Items on display use their own models when available, otherwise their cropped icons.
@@ -6134,14 +6134,15 @@ impl Ui {
 
     fn draw_sheet(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, stats: &Stats, dpi: f32) {
         if let Some(page) = self.sheet {
-            self.control(gfx, f, "0-131", false);
             if let Some(at) = self.at("0-131") {
                 let title = match page {
                     Page::Role => data::text("page_role"),
                     Page::Equipment => data::text("page_equipment"),
                     Page::Alternate => data::text("page_alternate"),
                 };
-                self.sheet_plate.draw(gfx, f, &self.title, at, title, dpi);
+                self.sheet_window(gfx, f, at, title, dpi);
+                self.hot
+                    .push(("0-131".into(), at, self.size("0-131"), false));
                 self.draw_level_orb(gfx, f, at, hero.level);
             }
             self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
