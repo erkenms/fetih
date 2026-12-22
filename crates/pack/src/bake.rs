@@ -167,7 +167,13 @@ pub fn bake(
                 tool.join("models").join(MODEL),
             ])
             .spawn()
-            .with_context(|| format!("no Python in {}", tool.join("venv").display()))?;
+            .with_context(|| {
+                format!(
+                    "{} pictures aren't upscaled, and {} has no upscaler",
+                    todo.len(),
+                    tool.display()
+                )
+            })?;
         finish_all(last, &input, &output, &done);
         if !model.wait()?.success() {
             bail!("upscale.py failed");
