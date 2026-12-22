@@ -28,6 +28,7 @@ mod broadcast;
 pub mod bar;
 pub mod cards;
 mod face;
+mod arena;
 mod nobility;
 mod pm;
 pub mod profile;
@@ -167,8 +168,8 @@ const ATTR_BANDS: [(f32, f32); 5] = [
 ];
 /// The bar's buttons, out of it: a row the grip on its left moves (window `0-menu`). The buttons
 /// are 50 px apart as on the bar; their pictures are 51 × 49 whatever their controls' sizes.
-const MENU: [&str; 7] = [
-    "130-1503", "130-1007", "130-1009", "130-1010", "130-1011", "130-1006", "130-1024",
+const MENU: [&str; 8] = [
+    "130-1503", "130-1007", "130-1009", "130-1010", "130-1011", "403-2542", "130-1006", "130-1024",
 ];
 const MENU_STEP: f32 = 50.0;
 /// The PK mode button (`130-1006`) shows the mode's picture (`CDlgMain::RefreshPkModeBtn`) and
@@ -201,7 +202,13 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 18] = [
+const GROUPS: [(&str, &[&str]); 24] = [
+    ("402", &["402", "404", "530"]),
+    ("406", &["406"]),
+    ("531", &["531"]),
+    ("407", &["407"]),
+    ("411", &["411"]),
+    ("408", &["408"]),
     ("noble", &["noble"]),
     ("bank", &["bank"]),
     ("booth", &["booth"]),
@@ -2120,6 +2127,7 @@ pub struct Ui {
     /// The bag slot whose stack is to be blessed.
     pub bless_ask: Option<(usize, Stack)>,
     pub nobility: nobility::Nobility,
+    pub arena: arena::Arena,
     pub bank_acts: Vec<net::BankAction>,
     pub booth_acts: Vec<net::BoothAction>,
     /// The empty booth `CDlgMsgBox` asks about before vending starts there.
@@ -2586,6 +2594,7 @@ impl Ui {
             bless: None,
             bless_ask: None,
             nobility: Default::default(),
+            arena: Default::default(),
             bank_acts: vec![],
             booth_acts: vec![],
             booth_ask: None,
@@ -2926,6 +2935,7 @@ impl Ui {
             let on = match key {
                 "130-1503" => sheet,
                 "130-1007" => self.bag,
+                "403-2542" => self.arena.open.is_some(),
                 _ => false,
             };
             if key == "130-1006" {
@@ -2959,6 +2969,8 @@ impl Ui {
                     Some(section),
                     self.down.as_deref() == Some(key) || flashing,
                 );
+            } else if key == "403-2542" {
+                self.control_as(gfx, f, key, Some("arena_arenabtn"), on);
             } else {
                 self.control(gfx, f, key, on);
             }
@@ -3115,6 +3127,14 @@ impl Ui {
         snap_window(f, noble_at, &mut |f| {
             self.noble_window(gfx, f, hero.body <= 2, dpi, now);
         });
+        let arena_at = self.at("0-402");
+        snap_window(f, arena_at, &mut |f| {
+            self.arena_window(gfx, f, dpi, now);
+        });
+        self.arena_ranking(gfx, f, dpi);
+        self.arena_score(gfx, f, dpi, now);
+        self.arena_call(gfx, f, dpi, now);
+        self.arena_result(gfx, f, dpi);
         self.npc_dialog_window(gfx, f, dpi, now);
         let sub_at = self.at("0-594");
         snap_window(f, sub_at, &mut |f| {
@@ -3801,6 +3821,7 @@ impl Ui {
             || self.picking_team.take().is_some()
             || self.tree.take().is_some()
             || self.nobility.page.take().is_some()
+            || self.arena.escape()
         {
             return;
         }
@@ -7473,6 +7494,9 @@ impl Ui {
     pub fn activate(&mut self, key: &str) -> Hit {
         if key.starts_with("noble-") {
             self.noble_click(key);
+            return Hit::Click;
+        }
+        if self.arena_click(key) {
             return Hit::Click;
         }
         if key.starts_with("booth-") {

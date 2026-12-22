@@ -1651,6 +1651,9 @@ impl Game {
 
     /// Whether the hero's attacks may hit `peer`: where heroes fight, as its PK mode lets it.
     fn may_attack(&self, peer: &online::Peer) -> bool {
+        if let Some(foe) = self.ui.arena.foe(peer.id) {
+            return foe;
+        }
         self.pvp()
             && rules::pk::may_attack(
                 self.hero.pk_mode,
@@ -3787,6 +3790,7 @@ impl Game {
     }
 
     fn update(&mut self, now: f64) {
+        self.ui.arena.now = now;
         self.hear_server(now);
         self.editor_tick(now);
         self.hero_numbers.retain(|n| !n.done(now));
@@ -6316,7 +6320,10 @@ impl Game {
                 Some(Unit::Npc(_)) | None => {}
             }
         }
-        if let Some(left) = self.hero.revive_ms(now) {
+        // The fallen are out until the match is over.
+        if let Some(left) = self.hero.revive_ms(now)
+            && !self.ui.arena.fighting()
+        {
             self.ui
                 .revival(gfx, &mut self.hud_frame, &self.effects, left);
         } else if !self.hero.dead() {
