@@ -302,7 +302,7 @@ pub struct Pill {
 impl Pill {
     pub fn new(vfs: &Vfs) -> Option<Self> {
         let read = |name: String| {
-            let t = tq::tex::decode(&vfs.read(&format!("data/main/{name}.dds"))?).ok()?;
+            let t = vfs.picture(&format!("data/main/{name}.dds"))?;
             (t.width >= PILL.0 && t.height >= PILL.1).then_some(t)
         };
         let ups: Vec<Rgba> = PILLS.iter().filter_map(|n| read(n.to_string())).collect();
@@ -342,7 +342,7 @@ impl Pill {
                 .chain([format!("PosTodayGive{click}")])
                 .map(|n| {
                     let path = format!("data/interface/Style01/PosyTaxis/{n}.dds");
-                    let t = tq::tex::decode(&vfs.read(&path)?).ok()?;
+                    let t = vfs.picture(&path)?;
                     (t.width >= SIZE.0 && t.height >= SIZE.1).then_some(t)
                 })
                 .collect::<Option<Vec<Rgba>>>()

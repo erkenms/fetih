@@ -1674,7 +1674,6 @@ tab = "kung_fu"
 represent = 1
 levels = 1
 percent = 100
-cooldown = 60000
 
 [spook]
 type = 7002

@@ -11,10 +11,11 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ART = (Path(__file__).parents[2] / "art").resolve()
 SOURCES = ART.parent / "sources"
+ORIGINALS = Path(__file__).parents[2] / "build/originals/mac/data"
 SCALE = 4
 
 # Only made smaller, to this size.
@@ -52,6 +53,14 @@ ARENA_PARTS = {
     "button_back": (220, 274, 26, 19, False), "button_start": (297, 274, 26, 19, False),
 }
 
+# On a sheet 2048 wide: where the client's picture starts, how much it was enlarged, and what
+# of it to keep, in its own pixels.
+HERO_PARTS = {
+    "hero_dragon": (40, 20, 2.6, (0, 0, 494, 140)),
+    "hero_dragons": (40, 410, 2.6, (0, 0, 320, 74)),
+    "hero_panel": (40, 640, 2.6, (0, 0, 508, 98)),
+}
+
 
 def source(name):
     found = [p for p in SOURCES.iterdir() if p.name.split(".")[0] == name]
@@ -69,7 +78,7 @@ def blur(a, sigma):
     reach = 3 * sigma
     weights = np.exp(-np.arange(-reach, reach + 1) ** 2 / (2 * sigma**2))
     for axis in (0, 1):
-        ends = [(reach, reach) if i == axis else (0, 0) for i in (0, 1)]
+        ends = [(reach, reach) if i == axis else (0, 0) for i in range(a.ndim)]
         wide = np.pad(a, ends, "edge")
         n = a.shape[axis]
         a = sum(w * wide.take(range(i, i + n), axis) for i, w in enumerate(weights / weights.sum()))
@@ -86,6 +95,7 @@ def unkey(img, brass=True):
     # The JPEG spreads the key's colour past the edge, where often only brass stands.
     edge = np.clip(blur(ground, 4) * 20, 0, 1)
     if brass:
+        rgb[..., 1] += edge * (np.minimum(rgb[..., 1], rgb[..., 0] * 0.9) - rgb[..., 1])
         for channel, most in ((0, 1.35), (2, 0.8)):
             clean = np.minimum(rgb[..., channel], rgb[..., 1] * most)
             rgb[..., channel] += edge * (clean - rgb[..., channel])
@@ -193,19 +203,124 @@ def arena_results(img):
         yield name, shrink(whole, (305 * SCALE, 155 * SCALE), box)
 
 
+def client(name):
+    return Image.open(ORIGINALS / name).convert("RGBA")
+
+
+def hero_frame(img):
+    k = img.width / 2048
+    rgb, alpha = unkey(img)
+    # The panel's fields as dark as the client's.
+    y, x = np.mgrid[0:img.height, 0:img.width] / k
+    field = (x > 580) & (x < 980) & (y > 725) & (y < 885)
+    blue = np.clip((rgb[..., 2] - rgb[..., 0] - 4) / 16, 0, 1) * field
+    rgb *= 1 - 0.45 * blue[..., None]
+    whole = picture(rgb, alpha)
+    for name, (x, y, times, (x0, y0, x1, y1)) in HERO_PARTS.items():
+        box = [(at + v * times) * k for at, v in ((x, x0), (y, y0), (x, x1), (y, y1))]
+        yield name, shrink(whole, ((x1 - x0) * SCALE, (y1 - y0) * SCALE), box)
+
+    k = img.width / 2000
+    for name, box, size in (("hero_button", (60, 1054, 554, 1180), (120, 30)),
+                            ("hero_button_on", (666, 1054, 1160, 1180), (120, 30)),
+                            ("hero_field", (44, 1280, 666, 1375), (160, 24))):
+        part = shrink(whole, (size[0] * SCALE, size[1] * SCALE), [v * k for v in box])
+        if name != "hero_field":
+            # Drawn at any width with a word on it: its weave made even and faint.
+            p = np.asarray(part).astype(np.float32).copy()
+            edge = 7 * SCALE
+            cloth = p[edge:-edge, edge:-edge, :3]
+            cloth += (np.median(cloth, 1, keepdims=True) - cloth) * 0.75
+            part = Image.fromarray(p.round().astype(np.uint8), "RGBA")
+        yield name, part
+    rod = picture(*unkey(img, False))
+    yield "hero_rod", shrink(rod, (103 * SCALE, 699 * SCALE), [v * k for v in (1659, 98, 1851, 1394)])
+
+    # The bars, a piece as wide as twenty of the pattern's repeats: the client's shades, each
+    # row's own, without the blocks of its JPEG.
+    trim = shrink(img, (240 * SCALE, 11 * SCALE), [v * k for v in (60, 932, 1233, 974)])
+    # Every repeat the same, or the pieces' ends would show.
+    repeats = np.asarray(trim).reshape(11 * SCALE, 20, 12 * SCALE, 4)
+    trim = Image.fromarray(np.tile(np.median(repeats, 1).astype(np.uint8), (1, 20, 1)), "RGBA")
+    for name, original, top in (("hero_bar_up", "login/image398.png", 80),
+                                ("hero_bar_down", "login/image399.png", 32)):
+        rows = np.median(np.asarray(client(original)), axis=1).astype(np.float32)
+        solid = rows[:, 3] > 250
+        rows[~solid, :3] = 0
+        shades = np.stack([np.interp((np.arange(len(rows) * SCALE) + 0.5) / SCALE - 0.5,
+                                     np.arange(len(rows)), c) for c in rows.T], 1)
+        bar = np.repeat(shades[:, None], 240 * SCALE, 1).round().astype(np.uint8)
+        bar = Image.fromarray(bar, "RGBA")
+        bar.paste(trim, (0, top * SCALE))
+        yield name, bar
+
+    # The stroke under a class's name, where none of the names are written, and the red seal
+    # without its words.
+    names = [np.asarray(client(f"role/image{i}.png")).astype(np.float32)
+             for i in (87, 103, 114, 125, 136, 147)]
+    light = np.max([n[..., :3].min(2) * n[..., 3] / 255 for n in names], 0)
+    stroke = blur(np.pad(light, 6), 3)
+    stroke = Image.fromarray(np.clip(stroke, 0, 255).astype(np.uint8), "L")
+    stroke = stroke.resize((stroke.width * 2, stroke.height * 2), Image.BICUBIC)
+    name = Image.new("RGBA", stroke.size, (255, 253, 236, 0))
+    name.putalpha(stroke)
+    yield "hero_name", name
+    seal = client("role/chooseyourclass.png").crop((9, 13, 100, 59))
+    clear = np.asarray(seal).copy()
+    clear[6:-6, 6:-6] = 0
+    seal = Image.fromarray(clear, "RGBA")
+    yield "hero_seal", shrink(seal, (seal.width * SCALE, seal.height * SCALE))
+
+
+def paper(img):
+    """The silk's own colour behind the ink, as it would be without it."""
+    small = img.resize((253, 142), Image.LANCZOS).filter(ImageFilter.MaxFilter(15))
+    small = blur(np.asarray(small).astype(np.float32), 7)
+    small = Image.fromarray(np.clip(small, 0, 255).astype(np.uint8))
+    return np.asarray(small.resize(img.size, Image.BICUBIC)).astype(np.float32)
+
+
+def landscape_right(img):
+    """The scroll's two halves in one, which meet in the mist: the painting's ink, which the
+    model drew darker, thinned to the client's, on the client's silk."""
+    base = Image.open(ORIGINALS / "role/scrollbg.jpg").convert("RGB")
+    times, half = 2.5, 1013
+    size, at = (round(half * times), round(570 * times)), round(853 * times)
+    whole = np.zeros((size[1], at + size[0], 3), np.float32)
+    for part, x in ((Image.open(source("landscape_left")), 0), (img, 853)):
+        part = part.convert("RGB").resize(size, Image.LANCZOS)
+        old = base.crop((x, 0, x + half, 570)).resize(size, Image.BICUBIC)
+        silk = paper(old)
+        ink, was = (-np.log(np.clip(np.asarray(i).astype(np.float32), 1, 255) / p)
+                    for i, p in ((part, paper(part)), (old, silk)))
+        # The silk's grain, which the model drew as worms, is fainter than any line.
+        depth = np.abs(ink.mean(2, keepdims=True) - np.median(ink))
+        ink = np.median(ink) + (ink - np.median(ink)) * (0.45 + 0.55 * np.clip(depth / 0.12, 0, 1))
+        made = silk * np.exp(-ink * was.mean() / ink.mean())
+        seam = np.ones(size[0], np.float32)
+        if x:
+            seam[:size[0] - at] = np.linspace(0, 1, size[0] - at)
+            place = whole[:, at:]
+        else:
+            place = whole[:, :size[0]]
+        place += (made - place) * seam[None, :, None]
+    yield "hero_landscape", Image.fromarray(np.clip(whole, 0, 255).round().astype(np.uint8))
+
+
 PAINTED = {f.__name__: f for f in [blue_window, character_window, menu_buttons, engravings,
-                                   arena_parts, arena_results]}
+                                   arena_parts, arena_results, hero_frame, landscape_right]}
 # The one a sheet of many is dated by.
 FIRST = {"menu_buttons": "menu_empty", "engravings": "engraving_head",
-         "arena_parts": "arena_crest", "arena_results": "arena_victory"}
+         "arena_parts": "arena_crest", "arena_results": "arena_victory",
+         "hero_frame": "hero_dragon", "landscape_right": "hero_landscape"}
 
 
 def main():
     names = sys.argv[1:]
     for name in names or [*RESIZED, *PAINTED]:
         path = source(name)
-        made = ART / f"{FIRST.get(name, name)}.png"
-        if not names and made.exists() and made.stat().st_mtime >= path.stat().st_mtime:
+        made = next(ART.glob(f"{FIRST.get(name, name)}.*"), None)
+        if not names and made and made.stat().st_mtime >= path.stat().st_mtime:
             continue
         img = Image.open(path)
         if name in RESIZED:
@@ -213,7 +328,11 @@ def main():
         else:
             out = PAINTED[name](img)
         for key, picture in out:
-            picture.save(ART / f"{key}.png")
+            # A PNG of a whole landscape is ten times as big.
+            if picture.mode == "RGB":
+                picture.save(ART / f"{key}.jpg", quality=93, subsampling=0)
+            else:
+                picture.save(ART / f"{key}.png")
             print(key, *picture.size)
 
 

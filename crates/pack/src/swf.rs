@@ -1,5 +1,5 @@
 //! The bitmaps in the Windows client's Flash login (`data/main/flash`), which the Mac client
-//! draws natively with art of its own, but not the account panel or the server list; and the
+//! draws natively with art of its own, but not the account panel's buttons; and the
 //! login's opening, a video of two fire dragons that become the upper bar's.
 
 use std::collections::HashMap;
@@ -142,21 +142,11 @@ fn opening(file: &Path, to: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Writes the account panel, its two buttons and one server's picture into `to`, named by
-/// what they are.
+/// Writes the account panel's two buttons into `to`, named by what they do, and the opening.
 pub fn login_art(client: &Path, to: &Path) -> Result<()> {
-    let flash = client.join("data/main/flash");
+    let login = client.join(crate::LOGIN_FLASH);
     std::fs::create_dir_all(to)?;
-    let login = bitmaps(&flash.join("loginFlash.swf"))?;
-    let take = |set: &HashMap<u16, RgbaImage>, id: u16| {
-        set.get(&id)
-            .cloned()
-            .with_context(|| format!("no bitmap {id}"))
-    };
-    let mut panel = take(&login, 4)?;
-    unlabel(&mut panel);
-    unfold(&mut panel);
-    panel.save(to.join("panel.png"))?;
+    let set = bitmaps(&login)?;
     for (id, name) in [
         (7, "save"),
         (9, "save_over"),
@@ -165,41 +155,9 @@ pub fn login_art(client: &Path, to: &Path) -> Result<()> {
         (16, "clear_over"),
         (18, "clear_down"),
     ] {
-        take(&login, id)?.save(to.join(format!("{name}.png")))?;
+        set.get(&id)
+            .with_context(|| format!("no bitmap {id}"))?
+            .save(to.join(format!("{name}.png")))?;
     }
-    // `Group1/server2`: a misty mountain, the server's picture.
-    take(&bitmaps(&flash.join("Group1/server2.swf"))?, 1)?.save(to.join("server.png"))?;
-    opening(&flash.join("loginFlash.swf"), &to.join("opening"))
+    opening(&login, &to.join("opening"))
 }
-
-/// Paints the panel's English "Account:" and "Password:" over with its plate, so the labels
-/// can be drawn in the player's language: each row of the label takes the plate's colour
-/// just left of it.
-fn unlabel(panel: &mut RgbaImage) {
-    let [x0, y0, x1, y1] = LABELS;
-    for y in y0..y1 {
-        let plate = *panel.get_pixel(x0 - 1, y);
-        for x in x0..x1 {
-            panel.put_pixel(x, y, plate);
-        }
-    }
-}
-
-/// Fills the account field's drop-down slot (a list of saved accounts; we keep one) with the
-/// end of the password field below it, so both fields are one width.
-fn unfold(panel: &mut RgbaImage) {
-    let [x0, x1, from, to, rows] = SLOT;
-    for y in 0..rows {
-        for x in x0..x1 {
-            let p = *panel.get_pixel(x, from + y);
-            panel.put_pixel(x, to + y, p);
-        }
-    }
-}
-
-/// The drop-down's columns, the password field's first inner row, the account field's, and
-/// their height, measured.
-const SLOT: [u32; 5] = [330, 358, 67, 37, 23];
-
-/// Where the panel's labels are, measured on its picture: left, top, right and bottom.
-const LABELS: [u32; 4] = [147, 37, 209, 87];

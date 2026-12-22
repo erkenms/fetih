@@ -227,11 +227,7 @@ mod tests {
                 Face::Picture(section) => game.ui.card_pictures.get(section).cloned(),
                 Face::Skill(id) => game.ui.picture(&Magic::icon(id), 0).map(str::to_owned),
             };
-            assert!(
-                path.is_some_and(|p| game.vfs.read(&p).is_some()),
-                "{}",
-                card.name
-            );
+            assert!(path.is_some_and(|p| game.vfs.exists(&p)), "{}", card.name);
         }
     }
 

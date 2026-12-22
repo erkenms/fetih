@@ -99,35 +99,21 @@ pub struct Peer {
 const NPC_FRAME_MS: f64 = 33.0;
 const NPC_GREET_HOLD_MS: f64 = 1000.0;
 
-/// A parked steed sitting or charging on the map.
+/// A steed sitting where its rider got off.
 pub struct Steed {
     pub owner: u32,
     pub name: String,
     pub cell: IVec2,
     pub pos: Vec2,
-    pub facing: f32,
-    pub visual_facing: f32,
-    pub sitting: bool,
-    pub charging: bool,
-    pub state_at: f64,
-    /// Outgoing clip `(action, frame)` cross-faded smoothly into the new state.
-    pub prev_action: Option<(u32, f32)>,
-    pub blend_ms: f64,
-    /// Expressive transition pitch impulse (`+` = rear up, `-` = dip/brake).
-    pub pitch_impulse: f32,
-    pub move_from: Vec2,
-    pub move_to: Vec2,
-    pub move_start: f64,
-    pub move_ms: f32,
-    /// Ground heights where a jump left and lands, and its peak.
-    pub jump: Option<[f32; 3]>,
-    pub last_dust: f64,
+    facing: f32,
+    /// When it began to sit down.
+    since: f64,
     pub model: Model,
 }
 
 const STEED_FRAME_MS: f64 = 33.0;
-const STEED_BLEND_MS: f64 = 320.0;
-const STEED_TURN_DEG_MS: f32 = 0.42;
+const STEED_SIT_MS: f64 = 380.0;
+const STEED_DIP_DEG: f32 = -6.0;
 
 impl Steed {
     pub fn spawn(
@@ -139,195 +125,47 @@ impl Steed {
         mount: u32,
         cell: IVec2,
         facing: f32,
-        sitting: bool,
         now: f64,
     ) -> Option<Self> {
-        let model = Model::steed(vfs, db, mount).ok()?;
-        let pos = world.cell_to_world(cell);
         Some(Self {
             owner,
             name,
             cell,
-            pos,
+            pos: world.cell_to_world(cell),
             facing,
-            visual_facing: facing,
-            sitting,
-            charging: false,
-            state_at: now,
-            prev_action: None,
-            blend_ms: STEED_BLEND_MS,
-            pitch_impulse: 0.0,
-            move_from: pos,
-            move_to: pos,
-            move_start: now,
-            move_ms: 0.0,
-            jump: None,
-            last_dust: now,
-            model,
+            since: now,
+            model: Model::steed(vfs, db, mount).ok()?,
         })
-    }
-
-    pub fn current_action(&self) -> u32 {
-        if self.jump.is_some() {
-            crate::hero::JUMP
-        } else if self.charging {
-            713
-        } else if self.sitting {
-            250
-        } else {
-            100
-        }
-    }
-
-    pub fn begin_transition(
-        &mut self,
-        sitting: bool,
-        charging: bool,
-        now: f64,
-        pitch: f32,
-        blend_ms: f64,
-    ) {
-        self.leave_clip(now, pitch, blend_ms);
-        self.sitting = sitting;
-        self.charging = charging;
-    }
-
-    /// Fades out what it plays now over `blend_ms`, for what it does next.
-    fn leave_clip(&mut self, now: f64, pitch: f32, blend_ms: f64) {
-        let frame = if self.jump.is_some() {
-            f32::MAX
-        } else {
-            ((now - self.state_at).max(0.0) / STEED_FRAME_MS) as f32
-        };
-        self.prev_action = Some((self.current_action(), frame));
-        self.blend_ms = blend_ms;
-        self.pitch_impulse = pitch;
-        self.state_at = now;
-    }
-
-    pub fn start_sit_from_stand(&mut self, now: f64) {
-        self.prev_action = Some((100, 0.0));
-        self.blend_ms = 380.0;
-        self.pitch_impulse = -6.0;
-        self.sitting = true;
-        self.charging = false;
-        self.state_at = now;
-    }
-
-    pub fn update(&mut self, now: f64, dt_ms: f32) {
-        if self.move_ms > 0.0 {
-            let t = self.move_t(now);
-            self.pos = self.move_from.lerp(self.move_to, t);
-            if t >= 1.0 {
-                self.move_ms = 0.0;
-                if self.jump.is_some() {
-                    self.leave_clip(now, 0.0, f64::from(role::FADE_MS));
-                    self.jump = None;
-                }
-            }
-        }
-        let delta = (self.facing - self.visual_facing + 540.0).rem_euclid(360.0) - 180.0;
-        let step = (dt_ms * STEED_TURN_DEG_MS).max(0.0);
-        if delta.abs() <= step {
-            self.visual_facing = self.facing;
-        } else {
-            self.visual_facing = (self.visual_facing + delta.signum() * step).rem_euclid(360.0);
-        }
-    }
-
-    fn move_t(&self, now: f64) -> f32 {
-        ((now - self.move_start) / f64::from(self.move_ms.max(1.0))).clamp(0.0, 1.0) as f32
-    }
-
-    /// Moves to `target` over `ms`, leaping there when `jump`, as a hero's jump arcs.
-    pub fn go(&mut self, world: &World, target: IVec2, ms: u32, jump: bool, now: f64) {
-        if target != self.cell {
-            self.facing = rules::geo::facing(self.cell, target);
-        }
-        let to = world.cell_to_world(target);
-        if jump {
-            self.leave_clip(now, 0.0, f64::from(role::FADE_INTO_ACTION_MS));
-        }
-        self.jump = jump.then(|| {
-            let h = |c| world.stacked(c) as f32;
-            let peak =
-                (h(world.highest(self.cell, target)) + self.pos.distance(to) / 3.0).trunc() + 20.0;
-            [h(self.cell), h(target), peak]
-        });
-        self.cell = target;
-        self.move_from = self.pos;
-        self.move_to = to;
-        self.move_start = now;
-        self.move_ms = ms as f32;
     }
 
     pub fn bubble_world_pos(&self, world: &World) -> Vec2 {
         let ground = world.stacked(self.cell) as f32;
-        let height = if self.sitting { 136.0 } else { 160.0 };
-        self.pos - Vec2::new(0.0, ground + height)
+        self.pos - Vec2::new(0.0, ground + 136.0)
     }
 
     pub fn pose(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb) -> role::Pose {
-        let action = self.current_action();
-        let frames = self.model.frames(vfs, db, action).max(1) as f32;
-        let elapsed = (now - self.state_at).max(0.0);
-        let frame = if self.jump.is_some() {
-            (self.move_t(now) * frames).min(frames - 1.0)
-        } else if action == 250 {
-            ((elapsed / STEED_FRAME_MS) as f32).min(frames - 1.0)
-        } else {
-            ((elapsed / STEED_FRAME_MS) as f32) % frames
-        };
-        let mount_blend = self.prev_action.and_then(|(pa, pf)| {
-            let t = (elapsed / self.blend_ms).clamp(0.0, 1.0) as f32;
-            if t >= 1.0 {
-                return None;
-            }
-            let pf_max = self.model.frames(vfs, db, pa).max(1) as f32;
-            let smooth = t * t * (3.0 - 2.0 * t);
-            let f_clamped = if matches!(pa, 250 | crate::hero::JUMP) {
-                pf.min(pf_max - 1.0)
-            } else {
-                pf % pf_max
-            };
-            Some((pa, f_clamped, 1.0 - smooth))
-        });
-        let pitch_t = (elapsed / self.blend_ms).clamp(0.0, 1.0) as f32;
-        let horse_pitch = if pitch_t < 1.0 && self.pitch_impulse.abs() > 0.01 {
-            self.pitch_impulse * (std::f32::consts::PI * pitch_t).sin() * (1.0 - pitch_t * 0.4)
-        } else {
-            0.0
-        };
+        let frames = self.model.frames(vfs, db, crate::hero::SIT).max(1) as f32;
+        let elapsed = (now - self.since).max(0.0);
+        let t = (elapsed / STEED_SIT_MS).min(1.0) as f32;
+        let standing = 1.0 - t * t * (3.0 - 2.0 * t);
         let ground = world.stacked(self.cell) as f32;
-        let lift = match self.jump {
-            Some([start, end, peak]) => {
-                let t = self.move_t(now);
-                if t <= 0.5 {
-                    start + (peak - start) * (std::f32::consts::PI * t).sin()
-                } else {
-                    end + (peak - end) * (std::f32::consts::PI * (1.0 - t)).sin()
-                }
-            }
-            None => ground,
-        };
-        let mount_offset = (horse_pitch.abs() > 0.01).then_some(role::MountOffset {
-            horse_pitch,
-            ..Default::default()
-        });
         role::Pose {
-            action,
-            frame,
-            facing_deg: self.visual_facing,
+            action: crate::hero::SIT,
+            frame: ((elapsed / STEED_FRAME_MS) as f32).min(frames - 1.0),
+            facing_deg: self.facing,
             feet: self.pos,
-            lift,
-            ground: ground.min(lift),
+            lift: ground,
+            ground,
             scale: role::ROLE_SCALE,
             r_weapon_scale: 1.0,
             upper: None,
             mount: None,
-            mount_blend,
+            mount_blend: (t < 1.0).then_some((crate::hero::STAND, 0.0, standing)),
             body_tilt: None,
-            mount_offset,
+            mount_offset: (t < 1.0).then(|| role::MountOffset {
+                horse_pitch: STEED_DIP_DEG * (std::f32::consts::PI * t).sin() * (1.0 - t * 0.4),
+                ..Default::default()
+            }),
             fade: None,
         }
     }
@@ -770,8 +608,7 @@ impl Online {
             None if h.charging() => (h.cell, Step::Charge),
             None => (
                 h.cell,
-                if !h.dead() && h.run && (!h.mounted || h.vigor > 0) && h.defensive_stance.is_none()
-                {
+                if !h.dead() && h.run && h.defensive_stance.is_none() {
                     Step::Run
                 } else {
                     Step::Walk
@@ -780,7 +617,9 @@ impl Online {
         };
         // The server turns back a step onto a cell no one stands on; wait for the next.
         if to != self.sent.cell && world.walkable(to) {
-            h.spend_vigor(step, (to - self.sent.cell).abs().max_element() as u32);
+            if step == Step::Charge {
+                h.spend_vigor((to - self.sent.cell).abs().max_element() as u32);
+            }
             self.sent.cell = to;
             self.send(Up::Move {
                 cell: to.to_array(),
@@ -1948,8 +1787,15 @@ impl Game {
                 mount,
                 cell,
                 facing,
-                sitting,
             } => {
+                let cell = IVec2::from_array(cell);
+                // The hero's own sat down as it got off, unless it's back on already.
+                if owner == o.id
+                    && (self.hero.mounted
+                        || o.steeds.iter().any(|s| s.owner == owner && s.cell == cell))
+                {
+                    return;
+                }
                 o.steeds.retain(|s| s.owner != owner);
                 if let Some(steed) = Steed::spawn(
                     &self.vfs,
@@ -1958,46 +1804,20 @@ impl Game {
                     owner,
                     name,
                     mount,
-                    IVec2::from_array(cell),
+                    cell,
                     facing,
-                    sitting,
                     now,
                 ) {
                     o.steeds.push(steed);
-                }
-            }
-            Down::SteedMove {
-                owner,
-                cell,
-                ms,
-                jump,
-            } => {
-                if let Some(s) = o.steeds.iter_mut().find(|s| s.owner == owner) {
-                    s.go(&self.world, IVec2::from_array(cell), ms, jump, now);
-                    if !s.charging {
-                        s.begin_transition(false, true, now, 10.0, 280.0);
-                    }
-                }
-            }
-            Down::SteedSit { owner, sitting } => {
-                if let Some(s) = o.steeds.iter_mut().find(|s| s.owner == owner) {
-                    if sitting {
-                        let pitch = if s.charging { -9.0 } else { -5.0 };
-                        s.begin_transition(true, false, now, pitch, 340.0);
-                        s.move_ms = 0.0;
-                        let pos = s.pos;
-                        self.spawn_dust_burst(pos, 5, 22.0, now);
-                    } else if !s.charging {
-                        s.begin_transition(false, true, now, 10.0, 280.0);
-                        let pos = s.pos;
-                        self.spawn_dust_burst(pos, 6, 28.0, now);
-                    }
                 }
             }
             Down::SteedGone { owner, mounted } => {
                 if let Some(i) = o.steeds.iter().position(|s| s.owner == owner) {
                     let pos = o.steeds.remove(i).pos;
                     if mounted {
+                        if let Some(p) = o.peer_mut(owner) {
+                            p.hero.begin_mount(now, &self.world, Some(pos));
+                        }
                         self.spawn_dust_burst(pos, 5, 20.0, now);
                     } else {
                         self.spawn_dust_burst(pos, 7, 26.0, now);
@@ -2011,8 +1831,8 @@ impl Game {
                     let was_mounted = p.hero.mounted;
                     p.hero.mounted = effects.mounted;
                     if effects.mounted && !was_mounted {
-                        if p.hero.airborne() {
-                            p.hero.begin_air_mount(now, &self.world);
+                        if !p.hero.mounting() {
+                            p.hero.begin_mount(now, &self.world, None);
                         }
                     } else if !effects.mounted && was_mounted {
                         p.hero.begin_dismount_hop(now);
@@ -2174,8 +1994,8 @@ impl Game {
                     p.model = model;
                     p.hero.mounted = now_mounted;
                     if now_mounted && !was_mounted {
-                        if p.hero.airborne() {
-                            p.hero.begin_air_mount(now, &self.world);
+                        if !p.hero.mounting() {
+                            p.hero.begin_mount(now, &self.world, None);
                         }
                     } else if !now_mounted && was_mounted {
                         p.hero.begin_dismount_hop(now);

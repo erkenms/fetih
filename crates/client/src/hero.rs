@@ -10,7 +10,7 @@ use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, UpperPose, facing, turn
 use crate::skill::Skill;
 use crate::world::{self, Body, GAP, JUMP_RANGE, World};
 
-const STAND: u32 = 100;
+pub const STAND: u32 = 100;
 /// `CRole::WalkSwitchFoot`: each step changes foot, left (110) then right (111).
 const WALK: [u32; 2] = [110, 111];
 const RUN: [u32; 2] = [120, 121];
@@ -237,18 +237,17 @@ pub enum Travel {
 enum MountAnim {
     /// Mid-air mount: horse gallops in underneath while rider drops from jump arc onto saddle.
     Air,
-    /// Vault onto a parked steed: horse stays planted while rider leaps onto its back.
-    Vault,
+    /// On the ground: the steed comes under the rider as it leaps, rising from where it sat or
+    /// running in from farther off.
+    Leap,
 }
 
-/// Smooth mount transition state (air drop or vault onto a parked steed).
+/// Smooth mount transition state.
 #[derive(Clone, Copy)]
 struct MountDrop {
     kind: MountAnim,
     /// Initial screen offset from the hero's ground position to the horse.
     lead: Vec2,
-    /// Initial screen offset from the steed to the rider's starting position (for `Vault`).
-    rider_lead: Vec2,
     start: f64,
     /// Duration of the transition before the saddle settle bounce.
     duration: f32,
@@ -256,6 +255,10 @@ struct MountDrop {
     jump_rem: f32,
     /// Rider's height above ground when mounting started (`Air` only).
     start_arc: f32,
+    /// Where the jump lands (`Air` only).
+    landing: Vec2,
+    /// How far before the landing the horse's way is open ground, in pixels (`Air` only).
+    open: f32,
     mount_action: u32,
 }
 
@@ -264,7 +267,13 @@ const MOUNT_DROP_SETTLE_MS: f32 = 200.0;
 const MOUNT_DROP_SPEED: f32 = 0.44;
 const MOUNT_DROP_MIN_DIST: f32 = 110.0;
 const MOUNT_DROP_MAX_DIST: f32 = 220.0;
-const VAULT_MOUNT_MS: f32 = 380.0;
+/// How much of its way the horse takes to fade in where the way opens.
+const MOUNT_DROP_FADE_DIST: f32 = 90.0;
+/// How far behind its rider a called steed runs in from, in world pixels.
+const MOUNT_RUN_IN: f32 = 170.0;
+const LEAP_MOUNT_MS: f32 = 380.0;
+/// How long the vigor bar over the hero takes to fade once it no longer means to charge.
+const VIGOR_FADE_MS: f64 = 900.0;
 const DISMOUNT_HOP_MS: f32 = 340.0;
 
 pub struct Hero {
@@ -307,11 +316,13 @@ pub struct Hero {
     /// Start time and lateral side sign (`+1` or `-1`) for the dismount hop-off.
     dismount_hop: Option<(f64, f32)>,
     pub vigor: u32,
-    /// When the server last changed `vigor`, when the hero last stepped, struck or cast, and
-    /// the vigor the bar shows, which eases to the vigor there is.
+    /// Whether its steed is too winded to charge (`gear::winded`), when `vigor` last changed,
+    /// the vigor the bar shows, which eases to the vigor there is, and when the hero last meant
+    /// to charge.
+    pub winded: bool,
     pub vigor_at: f64,
-    pub busy_at: f64,
     pub vigor_shown: f32,
+    charge_at: f64,
     pub max_vigor: u32,
     pub mount_speed: f32,
     pub(crate) movement: Movement,
@@ -430,8 +441,9 @@ impl Hero {
             dismount_hop: None,
             vigor: 1000,
             vigor_at: 0.0,
-            busy_at: 0.0,
+            winded: false,
             vigor_shown: 1000.0,
+            charge_at: f64::NEG_INFINITY,
             max_vigor: 1000,
             mount_speed: 1.0,
             movement: Movement::default(),
@@ -572,7 +584,7 @@ impl Hero {
 
     /// Haste and the steed bonus do not stack.
     fn own_speed(&self, now: f64) -> f32 {
-        if self.mounted && self.vigor > 0 && (self.running(now) || self.charging()) {
+        if self.mounted && (self.running(now) || self.charging()) {
             self.haste(now)
                 .max(self.movement.steed.unwrap_or(self.mount_speed).max(1.0))
                 * self.pace
@@ -581,12 +593,6 @@ impl Hero {
         } else {
             self.haste(now) * self.pace
         }
-    }
-
-    /// Mounted jumps spend vigor by the cell.
-    fn affords_jump(&self, to: IVec2) -> bool {
-        !self.mounted
-            || self.vigor >= rules::gear::JUMP_VIGOR * (to - self.cell).abs().max_element() as u32
     }
 
     pub fn is_moving(&self) -> bool {
@@ -698,8 +704,40 @@ impl Hero {
         matches!(self.act, Act::Jump { .. })
     }
 
+    /// The steed comes and the hero gets on: up from where it sat at `parked`, if it did, unless
+    /// the hero is on its way somewhere.
+    pub fn begin_mount(&mut self, now: f64, world: &World, parked: Option<Vec2>) {
+        if self.airborne() {
+            self.begin_air_mount(now, world);
+            return;
+        }
+        self.dismount_hop = None;
+        let rad = self.facing.to_radians();
+        let behind = -Vec2::new(rad.sin(), -rad.cos()) * MOUNT_RUN_IN;
+        let lead = parked
+            .filter(|_| !self.ordered())
+            .map_or(behind, |p| p - self.pos);
+        let near = lead.length() < MOUNT_RUN_IN * 0.7;
+        if !near && !self.ordered() {
+            // It runs in nose first, and its rider looks the way it goes.
+            self.facing = facing(-lead);
+            self.aim = self.facing;
+        }
+        self.mount_drop = Some(MountDrop {
+            kind: MountAnim::Leap,
+            lead,
+            start: now,
+            duration: LEAP_MOUNT_MS,
+            jump_rem: 0.0,
+            start_arc: 0.0,
+            landing: self.pos,
+            open: f32::INFINITY,
+            mount_action: if near { STAND } else { CHARGE },
+        });
+    }
+
     /// Starts the grounded horse arrival transition while the hero is mid-jump.
-    pub fn begin_air_mount(&mut self, now: f64, world: &World) {
+    fn begin_air_mount(&mut self, now: f64, world: &World) {
         let Act::Jump {
             origin,
             to,
@@ -710,6 +748,7 @@ impl Hero {
         else {
             return;
         };
+        self.dismount_hop = None;
         let rem = ((start + f64::from(ms)) - now).max(0.0) as f32;
         let duration = rem.max(MOUNT_DROP_MIN_MS);
         let end = world.cell_to_world(to);
@@ -721,39 +760,56 @@ impl Hero {
             Vec2::new(rad.sin(), -rad.cos())
         };
         let dist = (duration * MOUNT_DROP_SPEED).clamp(MOUNT_DROP_MIN_DIST, MOUNT_DROP_MAX_DIST);
+        // Back from the landing to the middle of the last cell it could have come through.
+        let back = end - dir * (end.distance(self.pos) + dist);
+        let reach = world.reach(end, back);
+        let open = if reach >= 1.0 {
+            f32::INFINITY
+        } else {
+            let half = 0.5 / world::cells_between(end, back);
+            end.distance(back) * (reach - half).max(0.0)
+        };
         self.mount_drop = Some(MountDrop {
             kind: MountAnim::Air,
             lead: -dir * dist,
-            rider_lead: Vec2::ZERO,
             start: now,
             duration,
             jump_rem: rem,
             start_arc: (self.lift - self.ground).max(0.0),
+            landing: end,
+            open,
             mount_action: CHARGE,
         });
         self.dismount_hop = None;
     }
 
-    /// Starts a vault onto a stationary parked steed at the hero's new `self.pos`.
-    pub fn begin_vault_mount(&mut self, now: f64, from_pos: Vec2, steed_facing: f32) {
-        self.facing = steed_facing;
-        self.aim = steed_facing;
-        self.mount_drop = Some(MountDrop {
-            kind: MountAnim::Vault,
-            lead: Vec2::ZERO,
-            rider_lead: from_pos - self.pos,
-            start: now,
-            duration: VAULT_MOUNT_MS,
-            jump_rem: 0.0,
-            start_arc: 0.0,
-            mount_action: STAND,
-        });
-        self.dismount_hop = None;
+    /// Where the horse arriving under a jump is from the rider's feet, and how much of it shows:
+    /// it comes into sight only where its way to the landing is open ground.
+    fn arrival(&self, drop: &MountDrop, now: f64) -> (Vec2, f32) {
+        let elapsed = (now - drop.start).max(0.0) as f32;
+        let inv = 1.0 - (elapsed / drop.duration).clamp(0.0, 1.0);
+        let behind = drop.lead * inv * inv * inv;
+        if drop.open.is_infinite() {
+            return (behind, 1.0);
+        }
+        let ahead = if self.airborne() && elapsed <= drop.jump_rem {
+            drop.landing - self.pos
+        } else {
+            Vec2::ZERO
+        };
+        let left = ahead.length() + behind.length();
+        let shown = (drop.open.max(MOUNT_DROP_FADE_DIST) - left) / MOUNT_DROP_FADE_DIST;
+        let way = drop.lead.normalize_or_zero();
+        (ahead + way * left.min(drop.open), shown.clamp(0.0, 1.0))
     }
 
     /// Starts a brief weighty side-saddle hop down off the steed after dismounting.
     pub fn begin_dismount_hop(&mut self, now: f64) {
         self.dismount_hop = Some((now, 1.0));
+    }
+
+    pub fn mounting(&self) -> bool {
+        self.mount_drop.is_some()
     }
 
     pub fn clear_mount_drop(&mut self) {
@@ -1337,11 +1393,8 @@ impl Hero {
         if self.defensive_stance.is_some_and(|(_, until)| now >= until) {
             self.defensive_stance = None;
         }
-        if matches!(
-            self.act,
-            Act::Move { .. } | Act::Jump { .. } | Act::Dash { .. } | Act::Attack { .. }
-        ) {
-            self.busy_at = now;
+        if self.charge && self.mounted {
+            self.charge_at = now;
         }
         self.show_aura(now, dt);
         let vigor = self.vigor_now(now);
@@ -1470,16 +1523,6 @@ impl Hero {
         if !can_jump {
             self.hops.clear();
         }
-        // A steed short of vigor for the next hop goes the rest of the way on foot.
-        if let Some(&end) = self.hops.back()
-            && self.queued_jump.is_none()
-            && !self.affords_jump(self.hops[0])
-        {
-            self.hops.clear();
-            self.route = world
-                .travel(self.pos, world.cell_to_world(end), &self.among())
-                .into();
-        }
         if self.queued_jump.is_none() && !self.hops.is_empty() {
             // The farthest cell of the way one jump reaches.
             let mut pick = 0;
@@ -1487,7 +1530,7 @@ impl Hero {
                 if (c - self.cell).as_vec2().length().round() > JUMP_RANGE {
                     break;
                 }
-                if world.can_jump(self.cell, c) && self.affords_jump(c) {
+                if world.can_jump(self.cell, c) {
                     pick = i;
                 }
             }
@@ -1499,7 +1542,6 @@ impl Hero {
             .filter(|_| can_jump)
             .and_then(|t| world.jump_target(self.cell, t))
             .map(|c| self.clear_landing(world, c, now))
-            .filter(|&c| self.affords_jump(c))
         {
             let (from, to) = (self.pos, world.cell_to_world(cell));
             let h = |c| world.stacked(c) as f32;
@@ -1835,45 +1877,39 @@ impl Hero {
     }
 
     pub fn running(&self, now: f64) -> bool {
-        !self.dead()
-            && self.run
-            && (!self.mounted || self.vigor > 0)
-            && self.defensive_stance.is_none_or(|(_, until)| now >= until)
+        !self.dead() && self.run && self.defensive_stance.is_none_or(|(_, until)| now >= until)
     }
 
-    /// Vigor there is: the server's, plus the part of the second of rest it's regaining, as
-    /// the server counts seconds from when the rest began.
+    /// Vigor there is: the server's, plus the part of the second it's regaining, as the server
+    /// counts seconds from the last charge.
     fn vigor_now(&self, now: f64) -> f32 {
-        let rest = if self.mounted {
-            self.vigor_at.max(self.busy_at + rules::gear::REST_MS)
-        } else {
-            self.vigor_at
-        };
         let eased = !self.mounted || matches!(self.act, Act::Gesture { action: SIT, .. });
-        let since = ((now - rest) / 1000.0).clamp(0.0, 1.0) as f32;
-        (self.vigor as f32 + rules::gear::vigor_regen(eased) as f32 * since)
+        let since = ((now - self.vigor_at) / 1000.0).clamp(0.0, 1.0) as f32;
+        (self.vigor as f32 + rules::gear::vigor_regen(self.max_vigor, eased) as f32 * since)
             .min(self.max_vigor as f32)
     }
 
-    /// Takes off what a step sent to the server spends, before the server says so.
-    pub fn spend_vigor(&mut self, step: net::Step, cells: u32) {
-        let per_cell = match step {
-            net::Step::Charge => rules::gear::CHARGE_VIGOR,
-            net::Step::Jump => rules::gear::JUMP_VIGOR,
-            net::Step::Run => rules::gear::RUN_VIGOR,
-            net::Step::Walk => 0,
-        };
-        if self.mounted {
-            self.vigor = self.vigor.saturating_sub(per_cell * cells);
-        }
+    /// Takes off what `cells` charged spend, before the server says so.
+    pub fn spend_vigor(&mut self, cells: u32) {
+        self.vigor = self.vigor.saturating_sub(rules::gear::CHARGE_VIGOR * cells);
+        self.winded = rules::gear::winded(self.winded, self.vigor, self.max_vigor);
+        self.vigor_at = self.last_update;
     }
 
-    /// Mounted with over a tenth of its vigor left, and charging.
+    /// How much the vigor bar over the hero shows: while it means to charge, and a while after.
+    pub fn vigor_bar(&self, now: f64) -> f32 {
+        if !self.mounted {
+            return 0.0;
+        }
+        1.0 - ((now - self.charge_at) / VIGOR_FADE_MS).clamp(0.0, 1.0) as f32
+    }
+
+    /// Mounted on a steed not too winded, and charging.
     pub fn charging(&self) -> bool {
         !self.dead()
             && self.charge
             && self.mounted
-            && rules::gear::can_charge(self.vigor, self.max_vigor)
+            && !self.winded
             && self.defensive_stance.is_none()
     }
 
@@ -2025,7 +2061,6 @@ impl Hero {
             if elapsed < drop.duration {
                 let s = (elapsed / drop.duration).clamp(0.0, 1.0);
                 let inv = 1.0 - s;
-                let ease = 1.0 - inv * inv * inv;
                 let smooth = |x: f32| {
                     let c = x.clamp(0.0, 1.0);
                     c * c * (3.0 - 2.0 * c)
@@ -2046,10 +2081,10 @@ impl Hero {
                         } else {
                             -6.0 * (PI * s).sin()
                         };
+                        let (feet, alpha) = self.arrival(&drop, now);
                         mount_offset = Some(role::MountOffset {
-                            feet: drop.lead * (1.0 - ease),
-                            rider_feet: Vec2::ZERO,
-                            alpha: 1.0,
+                            feet,
+                            alpha,
                             horse_lift: 0.0,
                             horse_pitch: -3.5 * s * s,
                             rider_lift: arc_h,
@@ -2060,13 +2095,13 @@ impl Hero {
                             drop_t: s,
                         });
                     }
-                    MountAnim::Vault => {
+                    MountAnim::Leap => {
                         let frames = model.frames(vfs, db, drop.mount_action).max(1) as f32;
                         mount_pose =
                             Some((drop.mount_action, (elapsed / ATTACK_FRAME_MS) % frames));
-                        // Horse stays planted and springs cleanly from sitting (250) to standing (100).
+                        // One close by springs cleanly from sitting (250) to standing (100).
                         let sit_w = 1.0 - smooth(s / 0.62);
-                        if sit_w > 0.01 {
+                        if sit_w > 0.01 && drop.mount_action == STAND {
                             let sit_frames = model.frames(vfs, db, SIT).max(1) as f32;
                             mount_blend = Some((SIT, (sit_frames - 1.0).max(0.0), sit_w));
                         }
@@ -2081,9 +2116,7 @@ impl Hero {
                             0.0
                         };
                         // Athletic high leap clearing the horse's back & plumes cleanly, with skeletal cross-fade.
-                        let dist = drop.rider_lead.length();
-                        let peak = (88.0 + dist * 0.16).clamp(88.0, 122.0);
-                        let arc = peak * (4.0 * s * (1.0 - s));
+                        let arc = 88.0 * (4.0 * s * (1.0 - s));
                         let unmounted = s < 0.52;
                         let rider_blend = if !unmounted && s < 0.88 {
                             let w = 1.0 - smooth((s - 0.52) / 0.36);
@@ -2103,14 +2136,10 @@ impl Hero {
                         } else {
                             -9.0 * (PI * ((s - 0.5) / 0.5)).sin()
                         };
-                        let rider_roll = if drop.rider_lead.x >= 0.0 {
-                            14.0
-                        } else {
-                            -14.0
-                        } * (PI * s).sin();
+                        let rider_roll =
+                            if drop.lead.x <= 0.0 { 14.0 } else { -14.0 } * (PI * s).sin();
                         mount_offset = Some(role::MountOffset {
-                            feet: Vec2::ZERO,
-                            rider_feet: drop.rider_lead * (1.0 - ease),
+                            feet: drop.lead * inv * inv,
                             alpha: 1.0,
                             horse_lift,
                             horse_pitch,
@@ -2133,7 +2162,6 @@ impl Hero {
                     let settle = -8.0 * osc * env;
                     mount_offset = Some(role::MountOffset {
                         feet: Vec2::ZERO,
-                        rider_feet: Vec2::ZERO,
                         alpha: 1.0,
                         horse_lift: settle * 0.45,
                         horse_pitch: -3.5 * osc * env,
@@ -2497,6 +2525,60 @@ mod tests {
             hero.collide(world, from, now);
         }
         hero.cell = world.world_to_cell(hero.pos);
+    }
+
+    #[test]
+    fn a_horse_called_in_mid_air_shows_only_on_open_ground_before_the_landing() {
+        let mut world = flat_world(60);
+        let called = |world: &World| {
+            let mut hero = Hero::new(world, IVec2::new(20, 30), Profession(10), 1);
+            let to = IVec2::new(34, 30);
+            hero.act = Act::Jump {
+                action: JUMP,
+                landing: None,
+                origin: hero.pos,
+                to,
+                start: 0.0,
+                ms: 600.0,
+                frame_ms: 30.0,
+                heights: [0.0, 0.0, 100.0],
+            };
+            hero.follow(200.0, world);
+            hero.begin_air_mount(200.0, world);
+            hero
+        };
+        let seen = |hero: &mut Hero, world: &World| -> Vec<(IVec2, f32)> {
+            (200..600)
+                .step_by(10)
+                .map(|now| {
+                    hero.follow(f64::from(now), world);
+                    let drop = hero.mount_drop.unwrap();
+                    let (off, alpha) = hero.arrival(&drop, f64::from(now));
+                    (world.world_to_cell(hero.pos + off), alpha)
+                })
+                .collect()
+        };
+        let run = seen(&mut called(&world), &world);
+        assert!(run.iter().all(|&(_, alpha)| alpha == 1.0));
+
+        // A wall or a gap across the way, ending three cells, then one, before the landing.
+        for last in [30, 33] {
+            for x in 24..=last {
+                for y in 0..60 {
+                    world.set_blocked([x, y], true);
+                }
+            }
+            let run = seen(&mut called(&world), &world);
+            assert!(run.iter().any(|&(_, alpha)| alpha == 0.0));
+            for (cell, alpha) in &run {
+                assert!(
+                    *alpha == 0.0 || cell.x > last && world.walkable(*cell),
+                    "{cell} at {alpha}"
+                );
+            }
+            assert!(run.windows(2).all(|w| w[0].1 <= w[1].1));
+            assert!(run.last().unwrap().1 > 0.7, "it is there to land on");
+        }
     }
 
     #[test]

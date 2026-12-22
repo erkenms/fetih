@@ -5,7 +5,7 @@ pub struct Stage(World, Receiver<Down>);
 
 impl Stage {
     pub fn new() -> Self {
-        let mut w = World::new(Vfs::open(&tq::client_dir()).unwrap(),
+        let mut w = World::new(Vfs::pack(&tq::pack_dir()).unwrap(),
             Db::open(std::path::Path::new(":memory:")).unwrap()).unwrap();
         w.epoch_ms = 100000.;
         let mut inbox = None;

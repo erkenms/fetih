@@ -126,7 +126,7 @@ impl Game {
             return false;
         }
         trip.ordered = now;
-        // A steed gallops, as its jumps cost vigor; on foot, jumping is the fastest.
+        // A steed gallops; on foot, jumping is the fastest.
         let travel = if self.hero.mounted {
             Travel::Run
         } else {
@@ -196,11 +196,11 @@ fn leg(world: &World, cell: IVec2, goal: &Goal) -> Option<Vec<IVec2>> {
 
 #[test]
 fn every_place_in_the_menu_has_a_way_from_every_door() {
-    let root = tq::client_dir();
+    let root = tq::pack_dir();
     if !root.exists() {
         return;
     }
-    let vfs = tq::Vfs::open(&root).unwrap();
+    let vfs = tq::Vfs::pack(&root).unwrap();
     let twin = data::MapId::by_key("twin_city").unwrap();
     let mut maps = vec![twin];
     maps.extend(reachable(twin).into_iter().map(|w| w.0));

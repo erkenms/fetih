@@ -231,30 +231,16 @@ impl World {
             self.players[&conn].notice(BOOTH_TAKEN);
             return;
         }
-        let now = self.now();
-        let was_mounted = {
-            let p = self.players.get_mut(&conn).unwrap();
-            let mounted = std::mem::replace(&mut p.fight.status.mounted, false);
-            if mounted {
-                p.fight.status.cool(
-                    rules::skill::RIDING_ID,
-                    now + rules::gear::RIDING_COOLDOWN_MS,
-                );
-            }
-            p.viewing_booth = None;
-            p.gesture = rules::hero::SIT;
-            p.booth = Some(Booth {
-                npc: npc_id,
-                number,
-                hawk: String::new(),
-                items: Vec::new(),
-            });
-            mounted
-        };
-        if was_mounted {
-            self.refresh_look(conn);
-            self.send_me(conn);
-        }
+        self.dismount(conn, 0.0);
+        let p = self.players.get_mut(&conn).unwrap();
+        p.viewing_booth = None;
+        p.gesture = rules::hero::SIT;
+        p.booth = Some(Booth {
+            npc: npc_id,
+            number,
+            hawk: String::new(),
+            items: Vec::new(),
+        });
         self.booth_by_npc.insert(npc_id, (conn, String::new()));
         self.tell_watchers(
             conn,

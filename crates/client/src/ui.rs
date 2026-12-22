@@ -1667,6 +1667,17 @@ impl TextInput {
     }
 }
 
+/// How full the hero's vigor bar is, and its fill: grey while the steed is winded.
+pub(crate) fn vigor(hero: &Hero) -> (f32, [f32; 4]) {
+    let ratio = (hero.vigor_shown / hero.max_vigor.max(1) as f32).clamp(0.0, 1.0);
+    let color = if hero.winded {
+        [0.55, 0.55, 0.55, 1.0]
+    } else {
+        vigor_color(ratio)
+    };
+    (ratio, color)
+}
+
 /// The vigor bar's fill: red when spent, through orange and yellow, to green when full.
 fn vigor_color(ratio: f32) -> [f32; 4] {
     const STOPS: [(f32, [f32; 3]); 4] = [
@@ -2324,17 +2335,12 @@ impl Ui {
         pic_files.push(&magic_ani);
         let pictures = tq::map::AniTable::parse_many(&pic_files);
         drop((chat_ani, control1_ani, control_ani, magic_ani));
-        let decode_pic = |section: &str| {
-            pictures
-                .first(section)
-                .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
-        };
+        let decode_pic = |section: &str| pictures.first(section).and_then(|p| vfs.picture(p));
         // The title band's words are 268..400 × 8..24.
         let subclass_plate =
             decode_pic("fitwork_fitworkbg").map(|img| Plate::new(&img, (262, 406), (5, 28), 4));
         let tree_plate = vfs
-            .read("data/interface/JiangHu/JianghuBG.dds")
-            .and_then(|d| tq::tex::decode(&d).ok())
+            .picture("data/interface/JiangHu/JianghuBG.dds")
             .map(|img| Plate::new(&img, tree::TITLE.0, tree::TITLE.1, 4));
         let bar = controls
             .get("0-130")
@@ -3510,10 +3516,10 @@ impl Ui {
             );
             let vigor_at = at + Vec2::Y * (btn.y + bar::LINE);
             let vigor = Vec2::new(btn.x, VIGOR_H);
-            let ratio = (hero.vigor_shown / hero.max_vigor.max(1) as f32).clamp(0.0, 1.0);
+            let (ratio, color) = self::vigor(hero);
             if ratio > 0.0 {
                 let fill = Vec2::new(vigor.x * ratio, vigor.y);
-                kit::fill(gfx, f, vigor_at, fill, vigor_color(ratio));
+                kit::fill(gfx, f, vigor_at, fill, color);
             }
             let edge = if hero.mounted { RIDING } else { kit::BRASS };
             bar::brass(gfx, f, (pos, panel), &[], &[bar::STEED - bar::LINE], edge);
@@ -5890,7 +5896,7 @@ impl Ui {
             let frames = self.slot_fx.get(ani).cloned().unwrap_or_default();
             for (i, path) in frames.iter().enumerate() {
                 if self.glows.insert((ani, shape, i))
-                    && let Some(img) = models.0.read(path).and_then(|d| tq::tex::decode(&d).ok())
+                    && let Some(img) = models.0.picture(path)
                 {
                     gfx.upload(&glow_key(ani, shape, i), &quality_glow(&img, shape));
                 }
@@ -5901,8 +5907,7 @@ impl Ui {
         {
             let crop = models
                 .0
-                .read(&path)
-                .and_then(|d| tq::tex::decode(&d).ok())
+                .picture(&path)
                 .map_or([0.0, 0.0, 1.0, 1.0], |img| opaque_bounds(&img));
             self.icon_crops.insert(path, crop);
         }
@@ -5921,8 +5926,7 @@ impl Ui {
             {
                 let crop = models
                     .0
-                    .read(&path)
-                    .and_then(|d| tq::tex::decode(&d).ok())
+                    .picture(&path)
                     .map_or([0.0, 0.0, 1.0, 1.0], |img| opaque_bounds(&img));
                 self.icon_crops.insert(path, crop);
             }

@@ -54,13 +54,6 @@ const SAVE_MS: f64 = 30_000.0;
 /// A step within 5 cells of home every 2.5 to 7 s.
 const WANDER: i32 = 5;
 const WANDER_MS: (u32, u32) = (2500, 7000);
-/// How far its owner may go from where a recalled steed's way leads before it finds a new one
-/// (farther when the steed is far), how many cells it looks at for one, and how long it waits
-/// for vigor to jump or, having no way, for its owner.
-const STEED_REPLAN: i32 = 2;
-const STEED_SEARCH: usize = 4000;
-const STEED_WAIT_MS: f64 = 250.0;
-const STEED_LOST_MS: f64 = 1000.0;
 const NEIGHBORS: [IVec2; 8] = [
     IVec2::new(-1, -1),
     IVec2::NEG_Y,
@@ -256,108 +249,6 @@ impl Map {
             }
         }
         false
-    }
-
-    fn region(&self, c: IVec2) -> u32 {
-        self.at(c)
-            .and_then(|i| self.region.get(i).copied())
-            .unwrap_or(0)
-    }
-
-    /// How a hero goes from `from` to within `reach` of `to`: each cell it lands on, and
-    /// whether it jumps there. It walks where it can; only where walking never gets there does
-    /// it jump, as up onto a roof. A step costs `step_ms`, a jump `jump_ms`; `None` when no way
-    /// turns up among `budget` cells.
-    fn hero_route(
-        &self,
-        from: IVec2,
-        to: IVec2,
-        reach: i32,
-        step_ms: f64,
-        jump_ms: f64,
-        budget: usize,
-    ) -> Option<Vec<(IVec2, bool)>> {
-        let (a, b) = (self.region(from), self.region(to));
-        if a != 0 && a == b {
-            let walked = self.search(from, to, reach, step_ms, None, budget * 8);
-            if walked.is_some() {
-                return walked;
-            }
-        }
-        self.search(from, to, reach, step_ms, Some(jump_ms), budget)
-    }
-
-    /// A* over steps and, with `jump_ms`, jumps that land in another region.
-    fn search(
-        &self,
-        from: IVec2,
-        to: IVec2,
-        reach: i32,
-        step_ms: f64,
-        jump_ms: Option<f64>,
-        budget: usize,
-    ) -> Option<Vec<(IVec2, bool)>> {
-        use std::cmp::Reverse;
-        use std::collections::BinaryHeap;
-        let range = rules::geo::JUMP_RANGE as i32;
-        // A step's cost a cell. Jumps cross cells cheaper, so with them the guess overshoots and
-        // the way found is a good one, not the shortest: the shortest takes too long to find.
-        let per_cell = step_ms;
-        let guess = |c: IVec2| ((far(c, to) - reach).max(0) as f64 * per_cell) as u64;
-        let (step, jump) = (step_ms as u64, jump_ms.map(|j| j as u64));
-        let mut best = HashMap::from([(from, 0u64)]);
-        let mut came: HashMap<IVec2, (IVec2, bool)> = HashMap::new();
-        let mut open = BinaryHeap::from([Reverse((guess(from), 0u64, from.x, from.y))]);
-        let mut looked = 0;
-        while let Some(Reverse((_, cost, x, y))) = open.pop() {
-            let cell = IVec2::new(x, y);
-            if best.get(&cell).is_some_and(|&b| b < cost) {
-                continue;
-            }
-            if far(cell, to) <= reach {
-                let mut way = Vec::new();
-                let mut at = cell;
-                while let Some(&(prev, jumped)) = came.get(&at) {
-                    way.push((at, jumped));
-                    at = prev;
-                }
-                way.reverse();
-                return Some(way);
-            }
-            looked += 1;
-            if looked > budget {
-                return None;
-            }
-            let mut go = |next: IVec2, jumped: bool, add: u64| {
-                let cost = cost + add;
-                if best.get(&next).is_none_or(|&b| cost < b) {
-                    best.insert(next, cost);
-                    came.insert(next, (cell, jumped));
-                    open.push(Reverse((cost + guess(next), cost, next.x, next.y)));
-                }
-            };
-            for d in NEIGHBORS {
-                if self.can_step(cell, cell + d) {
-                    go(cell + d, false, step);
-                }
-            }
-            let Some(jump) = jump else { continue };
-            // A jump that leaves its region needs leave it only from the region's rim.
-            let here = self.region(cell);
-            if NEIGHBORS.iter().all(|&d| self.region(cell + d) == here) {
-                continue;
-            }
-            for dy in -range..=range {
-                for dx in -range..=range {
-                    let next = cell + IVec2::new(dx, dy);
-                    let there = self.region(next);
-                    if there != 0 && there != here && self.can_jump(cell, next) {
-                        go(next, true, jump);
-                    }
-                }
-            }
-        }
-        None
     }
 
     fn ground(&self, c: IVec2) -> Ground {
@@ -750,7 +641,7 @@ impl Player {
     }
 }
 
-/// A dismounted steed left waiting on a map by `Shift + G`.
+/// A steed sitting where its rider got off.
 #[derive(Clone)]
 struct ParkedSteed {
     owner: u32,
@@ -759,14 +650,7 @@ struct ParkedSteed {
     cell: IVec2,
     mount: u32,
     facing: f32,
-    sitting: bool,
-    charging: bool,
-    next_step_at: f64,
     expires_at: f64,
-    /// Its way back to its owner: each cell it lands on and whether it jumps there, and the
-    /// owner's cell the way was found to.
-    route: VecDeque<(IVec2, bool)>,
-    route_to: IVec2,
 }
 
 impl ParkedSteed {
@@ -777,7 +661,6 @@ impl ParkedSteed {
             mount: self.mount,
             cell: self.cell.to_array(),
             facing: self.facing,
-            sitting: self.sitting,
         }
     }
 }
@@ -1556,7 +1439,6 @@ impl World {
             Down::GroundGone,
             |g| Some(self.ground[&g].appearance(g)),
         );
-        let steeds_map = &self.steeds;
         sync_seen(
             &mut p.steeds,
             &self.steed_blocks,
@@ -1564,15 +1446,14 @@ impl World {
             cell,
             out,
             |s| {
-                steeds_map
-                    .get(&s)
-                    .is_some_and(|st| st.map == map && (s == id || far(st.cell, cell) <= VIEW))
+                let steed = &self.steeds[&s];
+                steed.map == map && far(steed.cell, cell) <= VIEW
             },
             |s| Down::SteedGone {
                 owner: s,
                 mounted: false,
             },
-            |s| steeds_map.get(&s).map(ParkedSteed::appearance),
+            |s| Some(self.steeds[&s].appearance()),
         );
     }
 
@@ -3201,10 +3082,8 @@ impl World {
                 } else {
                     1.0
                 };
-                // The client learns vigor ran out a round trip late: gallop on for a second.
-                let galloping = st.mounted && (st.vigor > 0 || now - p.fight.vigor_out < 1000.0);
                 let worn = p.worn_inv();
-                let mount_speed = if galloping {
+                let mount_speed = if st.mounted {
                     f64::from(worn.mount_speed(&p.hero.subclasses))
                 } else {
                     1.0
@@ -3235,14 +3114,14 @@ impl World {
                     _ => p.walk.step(from, to, cell_ms),
                 };
                 let shackled = p.shackled(now) || st.stunned(now);
-                // The client stops charging and jumps by vigor it last heard of; only refuse a
-                // steed with none left.
+                // The client learns its steed is winded a round trip late: charge on for a second.
                 let balked = match step {
                     _ if p.dead() => {
                         step != net::Step::Walk || now < p.hero.died_at as f64 + GHOST_MS
                     }
-                    net::Step::Charge => !galloping,
-                    net::Step::Jump => st.mounted && !galloping,
+                    net::Step::Charge => {
+                        !st.mounted || st.winded && now - p.fight.winded_at >= 1000.0
+                    }
                     _ => false,
                 };
                 // A shackled soul can't move (`StatusTips.ini`).
@@ -3264,21 +3143,10 @@ impl World {
                     (from, to, now + air + AIR_SLACK_MS)
                 });
                 // A step back is given back, but never past what may be saved.
-                (p.moved_at, p.move_savings, p.fight.busy_at) =
-                    (now, (savings - cost).min(limit), now);
-                if p.fight.status.mounted {
-                    let vigor_cost = d as u32
-                        * match step {
-                            net::Step::Charge => rules::gear::CHARGE_VIGOR,
-                            net::Step::Jump => rules::gear::JUMP_VIGOR,
-                            net::Step::Run => rules::gear::RUN_VIGOR,
-                            net::Step::Walk => 0,
-                        };
-                    let vigor = &mut p.fight.status.vigor;
-                    if *vigor > 0 && *vigor <= vigor_cost {
-                        p.fight.vigor_out = now;
-                    }
-                    *vigor = vigor.saturating_sub(vigor_cost);
+                (p.moved_at, p.move_savings) = (now, (savings - cost).min(limit));
+                if step == net::Step::Charge {
+                    p.fight
+                        .spend_vigor(d as u32 * rules::gear::CHARGE_VIGOR, now);
                 }
                 self.cancel_trade_if_far(conn, to);
                 self.close_booth(conn);
@@ -3349,9 +3217,8 @@ impl World {
                 guards,
             } => {
                 self.close_booth(conn);
-                let now = self.now();
                 let f = &mut self.players.get_mut(&conn).unwrap().fight;
-                (f.busy_at, f.guards) = (now, guards);
+                f.guards = guards;
                 self.swing(conn, target, action);
             }
             Up::Cast {
@@ -3361,15 +3228,11 @@ impl World {
                 guards,
             } => {
                 self.close_booth(conn);
-                let now = self.now();
                 let f = &mut self.players.get_mut(&conn).unwrap().fight;
-                (f.busy_at, f.guards) = (now, guards);
+                f.guards = guards;
                 self.cast(conn, skill, aim, from);
             }
-            Up::ParkSteed { facing } => {
-                self.close_booth(conn);
-                self.park_steed(conn, facing);
-            }
+            Up::Dismount { facing } => self.get_off(conn, facing),
             Up::Command(command) => self.command(conn, command),
             Up::Swap { from, to } => self.swap(conn, from, to),
             Up::PlaceGear { spot, pos } => self.place_gear(conn, spot, pos),
@@ -4017,75 +3880,60 @@ impl World {
         if steed.is_none() {
             p.fight.status.mounted = false;
         }
-        let drop_parked = steed.is_none();
         let max_vigor = inv.max_vigor().max(rules::gear::BASE_VIGOR);
         if steed != prev_steed {
             p.fight.status.vigor = max_vigor;
         } else {
             p.fight.status.vigor = p.fight.status.vigor.min(max_vigor);
         }
+        let st = &mut p.fight.status;
+        st.winded = rules::gear::winded(st.winded, st.vigor, max_vigor);
         let max = p.stats();
         (p.hero.hp, p.hero.mp) = (p.hero.hp.min(max.max_hp), p.hero.mp.min(max.max_mp));
         p.inventory();
         self.refresh_look(id);
         self.send_me(id);
-        if drop_parked {
+        if steed != prev_steed {
             self.remove_steed(id, false);
         }
     }
 
-    fn tell_steed_watchers(&self, owner: u32, msg: Down) {
-        for p in self.players.values().filter(|p| p.steeds.contains(&owner)) {
-            p.tell(msg.clone());
-        }
-    }
-
-    fn remove_steed(&mut self, owner: u32, mounted: bool) -> Option<ParkedSteed> {
-        let steed = self.steeds.remove(&owner)?;
+    /// The steed hero `owner` left on the map goes: under it again when `mounted`.
+    fn remove_steed(&mut self, owner: u32, mounted: bool) {
+        let Some(steed) = self.steeds.remove(&owner) else {
+            return;
+        };
         self.steed_blocks.remove(owner, steed.map, steed.cell);
         for p in self.players.values_mut() {
             if p.steeds.remove(&owner) {
                 p.tell(Down::SteedGone { owner, mounted });
             }
         }
-        Some(steed)
     }
 
-    fn park_steed(&mut self, id: u32, facing: f32) {
+    /// Hero `id` gets off its steed, which sits down there. No steed waits in an arena room.
+    fn get_off(&mut self, id: u32, facing: f32) {
         let now = self.now();
         let Some(p) = self.players.get(&id) else {
             return;
         };
-        if p.dead()
-            || p.booth.is_some()
-            || p.bout.is_some()
-            || p.fight.status.held(now)
-            || p.fight.status.flying(now)
-        {
+        let st = &p.fight.status;
+        let Some(item) = p.inv().steed().filter(|_| st.mounted && !st.held(now)) else {
+            // Its client took it off already.
+            p.tell(Down::Status(Box::new(st.shifted(-now))));
             return;
-        }
-        if p.fight.status.mounted {
-            let Some(steed_item) = p.inv().steed() else {
-                return;
-            };
-            let steed = ParkedSteed {
-                owner: id,
-                name: p.hero.name.clone(),
-                map: p.hero.map,
-                cell: p.cell(),
-                mount: rules::gear::steed_mount_id(steed_item),
-                facing,
-                sitting: true,
-                charging: false,
-                next_step_at: now,
-                expires_at: now + rules::gear::STEED_PARK_MS,
-                route: VecDeque::new(),
-                route_to: p.cell(),
-            };
-            self.remove_steed(id, false);
-            let p = self.players.get_mut(&id).unwrap();
-            p.fight.status.mounted = false;
-            p.gesture = 0;
+        };
+        let steed = p.bout.is_none().then(|| ParkedSteed {
+            owner: id,
+            name: p.hero.name.clone(),
+            map: p.hero.map,
+            cell: p.cell(),
+            mount: rules::gear::steed_mount_id(item),
+            facing,
+            expires_at: now + rules::gear::STEED_PARK_MS,
+        });
+        self.players.get_mut(&id).unwrap().gesture = 0;
+        if let Some(steed) = steed {
             let (map, cell) = (steed.map, steed.cell);
             let appear = steed.appearance();
             self.steed_blocks.insert(id, map, cell);
@@ -4097,221 +3945,26 @@ impl World {
                     vp.tell(appear.clone());
                 }
             }
-            self.refresh_look(id);
-            self.send_me(id);
-            return;
         }
-        if let Some(steed) = self.steeds.get_mut(&id)
-            && steed.charging
-        {
-            steed.charging = false;
-            steed.sitting = true;
-            self.tell_steed_watchers(
-                id,
-                Down::SteedSit {
-                    owner: id,
-                    sitting: true,
-                },
-            );
-        }
-    }
-
-    /// A recalled steed's next move toward its owner at `to`, as its owner would go: walking
-    /// where it can, jumping where only a jump gets there, charging while its vigor lasts. It
-    /// takes how long the move lasts and whether it jumped, or `None` when it waits; a jump
-    /// waits for a tick of its own (`walked`).
-    fn steed_step(&mut self, owner: u32, to: IVec2, now: f64, walked: bool) -> Option<(f64, bool)> {
-        let st = self.steeds.get(&owner)?;
-        let (map, from) = (st.map, st.cell);
-        let start = st.next_step_at.max(now - TICK.as_secs_f64() * 1000.0);
-        let replan =
-            st.route.is_empty() || far(st.route_to, to) > STEED_REPLAN.max(far(from, to) / 4);
-        let p = &self.players[&owner];
-        let worn = p.worn_inv();
-        let mount_speed = f64::from(worn.mount_speed(&p.hero.subclasses)).max(1.0);
-        let (vigor, max_vigor) = (p.fight.status.vigor, worn.max_vigor());
-        let (step_ms, step_vigor) = if rules::gear::can_charge(vigor, max_vigor) {
-            (
-                RUN_CELL_MS / f64::from(rules::gear::CHARGE_PACE) / mount_speed,
-                rules::gear::CHARGE_VIGOR,
-            )
-        } else if vigor > 0 {
-            (RUN_CELL_MS / mount_speed, rules::gear::RUN_VIGOR)
-        } else {
-            (RUN_CELL_MS, 0)
-        };
-        if replan {
-            let way = self.map(map).and_then(|grid| {
-                grid.hero_route(
-                    from,
-                    to,
-                    rules::gear::STEED_UNITE_CELLS,
-                    step_ms,
-                    JUMP_MS,
-                    STEED_SEARCH,
-                )
-            });
-            let st = self.steeds.get_mut(&owner).unwrap();
-            st.route = way.unwrap_or_default().into();
-            st.route_to = to;
-        }
-        let st = self.steeds.get_mut(&owner).unwrap();
-        let Some(&(next, jumped)) = st.route.front() else {
-            // No way there yet: it waits for its owner to come where it can reach.
-            st.next_step_at = now + STEED_LOST_MS;
-            return None;
-        };
-        if jumped && walked {
-            return None;
-        }
-        let ok = self.map(map).is_some_and(|grid| {
-            if jumped {
-                grid.can_jump(from, next)
-            } else {
-                grid.can_step(from, next)
-            }
-        });
-        let st = self.steeds.get_mut(&owner).unwrap();
-        if !ok {
-            st.route.clear();
-            st.next_step_at = now + STEED_WAIT_MS;
-            return None;
-        }
-        // Like a mounted hero, it jumps only with vigor left.
-        if jumped && vigor == 0 {
-            st.next_step_at = now + STEED_WAIT_MS;
-            return None;
-        }
-        let (ms, spent) = if jumped {
-            let frame = rules::geo::jump_frame_ms(JUMP_FRAME_MS, rules::geo::pixels(from, next));
-            (
-                f64::from(rules::geo::JUMP_FRAMES * frame).max(JUMP_MS),
-                far(from, next) as u32 * rules::gear::JUMP_VIGOR,
-            )
-        } else {
-            (step_ms, step_vigor)
-        };
-        st.route.pop_front();
-        st.cell = next;
-        st.facing = rules::geo::facing(from, next);
-        st.next_step_at = start + ms;
-        self.steed_blocks.move_role(owner, (map, from), (map, next));
-        let p = self.players.get_mut(&owner).unwrap();
-        p.fight.status.vigor = vigor.saturating_sub(spent);
-        Some((ms, jumped))
-    }
-
-    /// Shows those who see it, and always its owner, a recalled steed gone from `from` to where
-    /// it is now over `ms`.
-    fn show_steed_move(&mut self, owner: u32, from: IVec2, ms: f64, jump: bool) {
-        let Some(st) = self.steeds.get(&owner) else {
-            return;
-        };
-        let (map, next, appear) = (st.map, st.cell, st.appearance());
-        for viewer in self.player_blocks.near(map, from, VIEW) {
-            let p = self.players.get_mut(&viewer).unwrap();
-            if viewer != owner && far(p.cell(), next) > VIEW && p.steeds.remove(&owner) {
-                p.tell(Down::SteedGone {
-                    owner,
-                    mounted: false,
-                });
-            }
-        }
-        let viewers: HashSet<u32> = self
-            .player_blocks
-            .near(map, next, VIEW)
-            .chain([owner])
-            .collect();
-        for viewer in viewers {
-            let Some(p) = self.players.get_mut(&viewer) else {
-                continue;
-            };
-            if p.hero.map != map || (viewer != owner && far(p.cell(), next) > VIEW) {
-                continue;
-            }
-            if p.steeds.insert(owner) {
-                p.tell(appear.clone());
-            } else {
-                p.tell(Down::SteedMove {
-                    owner,
-                    cell: next.to_array(),
-                    ms: ms as u32,
-                    jump,
-                });
-            }
-        }
-        self.send_me(owner);
+        self.dismount(id, 0.0);
     }
 
     fn tick_steeds(&mut self, now: f64) {
-        let owners: Vec<u32> = self.steeds.keys().copied().collect();
-        for owner in owners {
-            let Some(steed) = self.steeds.get(&owner) else {
-                continue;
-            };
-            let (steed_map, steed_cell, charging, next_step_at, expires_at) = (
-                steed.map,
-                steed.cell,
-                steed.charging,
-                steed.next_step_at,
-                steed.expires_at,
-            );
-            let Some(p) = self.players.get(&owner) else {
-                self.remove_steed(owner, false);
-                continue;
-            };
-            if p.dead()
-                || p.hero.map != steed_map
-                || p.inv().steed().is_none()
-                || p.fight.status.mounted
-            {
-                self.remove_steed(owner, false);
-                continue;
-            }
-            if !charging {
-                if now >= expires_at {
-                    self.remove_steed(owner, false);
-                }
-                continue;
-            }
-            if now < next_step_at {
-                continue;
-            }
-            let target = p.cell();
-            // Steps a tick at its pace, but a jump alone.
-            let mut moved: Option<(f64, bool)> = None;
-            while far(self.steeds[&owner].cell, target) > rules::gear::STEED_UNITE_CELLS
-                && self.steeds[&owner].next_step_at <= now
-                && !moved.is_some_and(|(_, jumped)| jumped)
-            {
-                let Some((ms, jumped)) = self.steed_step(owner, target, now, moved.is_some())
-                else {
-                    break;
-                };
-                moved = Some((moved.map_or(0.0, |(sum, _)| sum) + ms, jumped));
-            }
-            if let Some((ms, jumped)) = moved {
-                self.show_steed_move(owner, steed_cell, ms, jumped);
-                continue;
-            }
-            // Once it has come, it unites with its owner.
-            if far(steed_cell, target) <= rules::gear::STEED_UNITE_CELLS {
-                self.remove_steed(owner, true);
-                let p = self.players.get_mut(&owner).unwrap();
-                p.gesture = 0;
-                p.fight.status.mounted = true;
-                self.tell_watchers(
-                    owner,
-                    Down::Cast {
-                        by: owner,
-                        skill: rules::skill::RIDING_ID,
-                        level: 0,
-                        aim: net::Aim::Me,
-                    },
-                );
-                self.refresh_look(owner);
-                self.send_me(owner);
-            }
+        let gone: Vec<u32> = self
+            .steeds
+            .values()
+            .filter(|s| {
+                now >= s.expires_at
+                    || self.players.get(&s.owner).is_none_or(|p| {
+                        p.dead()
+                            || p.hero.map != s.map
+                            || far(p.cell(), s.cell) > rules::gear::STEED_LEAVE_CELLS
+                    })
+            })
+            .map(|s| s.owner)
+            .collect();
+        for owner in gone {
+            self.remove_steed(owner, false);
         }
     }
 
@@ -4517,7 +4170,7 @@ impl World {
                     let max = p.stats();
                     let max_vigor = p.worn_inv().max_vigor().max(rules::gear::BASE_VIGOR);
                     (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
-                    p.fight.status.vigor = max_vigor;
+                    (p.fight.status.vigor, p.fight.status.winded) = (max_vigor, false);
                     p.dirty = true;
                 }
                 self.send_me(id);
@@ -4798,12 +4451,12 @@ mod tests {
     }
 
     fn test_world() -> Option<World> {
-        let path = tq::client_dir();
+        let path = tq::pack_dir();
         if !path.exists() {
             return None;
         }
         let db = Db::open(Path::new(":memory:")).unwrap();
-        Some(World::new(Vfs::open(&path).unwrap(), db).unwrap())
+        Some(World::new(Vfs::pack(&path).unwrap(), db).unwrap())
     }
 
     #[test]
@@ -9113,57 +8766,54 @@ mod tests {
         assert_eq!(world.players[&1].effects(world.now()).mount_speed, 1.37);
         assert_eq!(world.players[&2].effects(world.now()).mount_speed, 1.25);
 
-        // Galloping spends vigor.
-        world.handle(
-            1,
-            Up::Move {
-                cell: next,
-                step: net::Step::Run,
-            },
-        );
-        assert!(world.players[&1].fight.status.vigor < 3000);
-        // A spent steed neither charges nor jumps, once the client has had time to hear so.
+        // Only a charge spends vigor.
+        for (cell, step, left) in [
+            (next, net::Step::Run, 3000),
+            (at, net::Step::Jump, 3000),
+            (next, net::Step::Charge, 2998),
+        ] {
+            world.players.get_mut(&1).unwrap().move_savings = MOVE_SAVINGS_MS;
+            world.handle(1, Up::Move { cell, step });
+            let rider = &world.players[&1];
+            assert_eq!(rider.cell(), IVec2::from_array(cell), "{step:?}");
+            assert_eq!(rider.fight.status.vigor, left, "{step:?}");
+        }
+        // A winded steed doesn't charge, once the client has had time to hear so; it runs and
+        // jumps as ever.
         let rider = world.players.get_mut(&1).unwrap();
-        (
-            rider.fight.status.vigor,
-            rider.fight.vigor_out,
-            rider.move_savings,
-        ) = (0, f64::NEG_INFINITY, MOVE_SAVINGS_MS);
-        for step in [net::Step::Charge, net::Step::Jump] {
-            world.handle(1, Up::Move { cell: at, step });
-            assert_eq!(
-                world.players[&1].cell(),
-                IVec2::from_array(next),
-                "{step:?} without vigor"
-            );
+        rider.fight.spend_vigor(3000, 0.0);
+        assert!(rider.fight.status.winded);
+        rider.fight.winded_at = f64::NEG_INFINITY;
+        for (cell, step, goes) in [
+            (at, net::Step::Charge, false),
+            (at, net::Step::Jump, true),
+            (next, net::Step::Run, true),
+        ] {
+            world.players.get_mut(&1).unwrap().move_savings = MOVE_SAVINGS_MS;
+            world.handle(1, Up::Move { cell, step });
+            let there = world.players[&1].cell() == IVec2::from_array(cell);
+            assert_eq!(there, goes, "{step:?} winded");
         }
 
-        // Vigor comes back a second after the rider last did anything, four a second.
+        // Vigor comes back whatever the rider does but charge: a 90th a second, a 30th unridden.
         let now = world.now();
-        let rider = world.players.get_mut(&1).unwrap();
-        (
-            rider.fight.status.vigor,
-            rider.fight.busy_at,
-            rider.fight.vigor_at,
-        ) = (100, now - 500.0, 0.0);
+        for (mounted, since, vigor) in [
+            (true, 500.0, 100),
+            (true, 2500.0, 100 + 2 * 34),
+            (false, 1000.0, 200),
+        ] {
+            let f = &mut world.players.get_mut(&1).unwrap().fight;
+            (f.status.mounted, f.status.vigor, f.vigor_at) = (mounted, 100, now - since);
+            world.fight_tick(now);
+            let st = &world.players[&1].fight.status;
+            assert_eq!(st.vigor, vigor, "{since} ms, mounted {mounted}");
+            assert!(st.winded);
+        }
+        // Until a fifth is back.
+        let f = &mut world.players.get_mut(&1).unwrap().fight;
+        (f.status.vigor, f.vigor_at) = (599, now - 1000.0);
         world.fight_tick(now);
-        assert_eq!(
-            world.players[&1].fight.status.vigor, 100,
-            "busy half a second ago"
-        );
-        let rider = world.players.get_mut(&1).unwrap();
-        (rider.fight.busy_at, rider.fight.vigor_at) = (now - 2500.0, 0.0);
-        world.fight_tick(now);
-        assert_eq!(world.players[&1].fight.status.vigor, 104);
-        // Unridden, sixteen a second, however busy its hero.
-        let rider = world.players.get_mut(&1).unwrap();
-        (
-            rider.fight.status.mounted,
-            rider.fight.busy_at,
-            rider.fight.vigor_at,
-        ) = (false, now, now - 1000.0);
-        world.fight_tick(now);
-        assert_eq!(world.players[&1].fight.status.vigor, 120);
+        assert!(!world.players[&1].fight.status.winded);
         world.players.get_mut(&1).unwrap().fight.status.mounted = true;
 
         // Rival (lineage 0) fails to Spook Rider (lineage 12).
@@ -9192,14 +8842,11 @@ mod tests {
         assert_eq!(world.players[&2].look.mount, None);
 
         // Rival is now on the 60 s riding cooldown after being Spooked off.
-        let now = world.now();
-        assert!(
-            world.players[&2]
-                .fight
-                .status
-                .cooldown(rules::skill::RIDING_ID)
-                > now
-        );
+        let locked = |world: &World, id: u32| {
+            let st = &world.players[&id].fight.status;
+            st.cooldown(rules::skill::RIDING_ID) - world.now()
+        };
+        assert!((locked(&world, 2) - 60_000.0).abs() < 1000.0);
         world.handle(
             2,
             Up::Cast {
@@ -9269,6 +8916,7 @@ mod tests {
             !world.players[&1].fight.status.mounted,
             "attacking without a riding crop must dismount"
         );
+        assert!((locked(&world, 1) - 5_000.0).abs() < 1000.0);
         assert_eq!(world.players[&1].look.mount, None);
 
         // Equip a Super Riding Crop (level 30+): adds +1000 max vigor and enables mounted combat.
@@ -9329,230 +8977,88 @@ mod tests {
     }
 
     #[test]
-    fn parked_steed_lifecycle() {
+    fn a_steed_sits_where_its_rider_gets_off_until_it_is_left_or_fought_by() {
         let Some(mut world) = test_world() else {
             return;
         };
-        let rx1 = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
+        let _rx1 = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
         let rx2 = join_as(&mut world, 2, "Watcher", net::Role::Player);
-        let map = start().map;
-        let at = start().at;
+        let (map, at) = (start().map, start().at);
         world.place_player(2, map, [at[0] + 2, at[1]]);
         world.refresh(2);
         world.handle(1, Up::Command(net::Command::Give([300000, 1, 0])));
         world.handle(1, Up::Use(net::Spot::Bag(0)));
-        world.handle(
-            1,
-            Up::Cast {
-                skill: rules::skill::RIDING_ID,
-                aim: net::Aim::Me,
-                from: HERE,
-                guards: false,
-            },
-        );
-        assert!(world.players[&1].fight.status.mounted);
+        let drain = |rx: &Receiver<Down>| rx.try_iter().collect::<Vec<_>>();
+        let gone = |rx: &Receiver<Down>, by_owner: bool| {
+            drain(rx)
+                .iter()
+                .any(|m| matches!(m, Down::SteedGone { owner: 1, mounted } if *mounted == by_owner))
+        };
+        let ride = |world: &mut World| {
+            let (skill, aim) = (rules::skill::RIDING_ID, net::Aim::Me);
+            world.handle(
+                1,
+                Up::Cast {
+                    skill,
+                    aim,
+                    from: HERE,
+                    guards: false,
+                },
+            );
+            assert!(world.players[&1].fight.status.mounted);
+        };
+        // Leaves the steed, seen by the watcher.
+        let get_off = |world: &mut World| {
+            world.place_player(1, map, at);
+            ride(world);
+            drain(&rx2);
+            world.handle(1, Up::Dismount { facing: 90.0 });
+            let st = &world.players[&1].fight.status;
+            assert!(!st.mounted && st.cooldown(rules::skill::RIDING_ID) == 0.0);
+            assert!(
+                drain(&rx2)
+                    .iter()
+                    .any(|m| matches!(m, Down::SteedAppear { owner: 1, .. }))
+            );
+        };
 
-        // Shift+G parks the steed sitting on the map with no riding cooldown.
-        world.handle(1, Up::ParkSteed { facing: 90.0 });
-        assert!(!world.players[&1].fight.status.mounted);
+        // It comes from any distance at once, and its rider doesn't move.
+        get_off(&mut world);
+        let away = [at[0] + 10, at[1]];
+        world.place_player(1, map, away);
+        ride(&mut world);
+        assert_eq!(world.players[&1].cell(), IVec2::from_array(away));
+        assert!(!world.steeds.contains_key(&1) && gone(&rx2, true));
+
+        // It goes after a minute,
+        get_off(&mut world);
+        let now = world.now();
+        world.tick_steeds(now);
         assert!(world.steeds.contains_key(&1));
-        assert!(world.steeds[&1].sitting && !world.steeds[&1].charging);
-        assert!(
-            world.players[&1]
-                .fight
-                .status
-                .cooldown(rules::skill::RIDING_ID)
-                <= world.now()
-        );
-        let drain = |rx: &Receiver<Down>| {
-            let mut out = Vec::new();
-            while let Ok(m) = rx.try_recv() {
-                out.push(m);
-            }
-            out
-        };
-        assert!(drain(&rx2).iter().any(|m| matches!(
-            m,
-            Down::SteedAppear {
-                owner: 1,
-                sitting: true,
-                ..
-            }
-        )));
-        let _ = drain(&rx1);
+        world.tick_steeds(now + rules::gear::STEED_PARK_MS + 1000.0);
+        assert!(!world.steeds.contains_key(&1) && gone(&rx2, false));
 
-        // Close recall (within 3 cells): rider vaults onto the parked steed's cell.
-        let steed_cell = world.steeds[&1].cell;
-        let near = [steed_cell.x + 2, steed_cell.y];
-        world.place_player(1, map, near);
-        world.handle(
-            1,
-            Up::Cast {
-                skill: rules::skill::RIDING_ID,
-                aim: net::Aim::Me,
-                from: HERE,
-                guards: false,
-            },
-        );
-        assert!(world.players[&1].fight.status.mounted);
+        // once its owner is far,
+        get_off(&mut world);
+        for (cells, stays) in [(15, true), (16, false)] {
+            world.place_player(1, map, [at[0] + cells, at[1]]);
+            world.tick_steeds(now);
+            assert_eq!(world.steeds.contains_key(&1), stays, "{cells} cells off");
+        }
+
+        // when its owner is hurt or hurts something,
+        get_off(&mut world);
+        world.take_blow(1, net::Target::Hero(2), 1, now);
         assert!(!world.steeds.contains_key(&1));
-        if world.walkable(map, steed_cell) {
-            assert_eq!(world.players[&1].cell(), steed_cell);
-        }
-        assert!(drain(&rx1).iter().any(|m| matches!(
-            m,
-            Down::SteedGone {
-                owner: 1,
-                mounted: true
-            }
-        )));
-
-        // Park again and walk far away; recall starts charging; Shift+G cancels recall.
-        world.handle(1, Up::ParkSteed { facing: 0.0 });
-        let parked_at = world.steeds[&1].cell;
-        let far_cell = [parked_at.x + 8, parked_at.y];
-        world.place_player(1, map, far_cell);
-        let _ = drain(&rx1);
-        world.handle(
-            1,
-            Up::Cast {
-                skill: rules::skill::RIDING_ID,
-                aim: net::Aim::Me,
-                from: HERE,
-                guards: false,
-            },
-        );
-        assert!(world.steeds[&1].charging && !world.steeds[&1].sitting);
-        assert!(drain(&rx1).iter().any(|m| matches!(
-            m,
-            Down::SteedSit {
-                owner: 1,
-                sitting: false
-            }
-        )));
-        world.handle(1, Up::ParkSteed { facing: 0.0 });
-        assert!(!world.steeds[&1].charging && world.steeds[&1].sitting);
-        assert!(drain(&rx1).iter().any(|m| matches!(
-            m,
-            Down::SteedSit {
-                owner: 1,
-                sitting: true
-            }
-        )));
-
-        // Recall again and tick forward until the charging steed unites with its owner.
-        world.handle(
-            1,
-            Up::Cast {
-                skill: rules::skill::RIDING_ID,
-                aim: net::Aim::Me,
-                from: HERE,
-                guards: false,
-            },
-        );
-        let mut t = world.now();
-        for _ in 0..200 {
-            t += 50.0;
-            world.tick_steeds(t);
-            if !world.steeds.contains_key(&1) {
-                break;
-            }
-        }
-        assert!(world.players[&1].fight.status.mounted);
+        get_off(&mut world);
+        let monster = *world.monsters.iter().find(|(_, m)| m.hp > 1).unwrap().0;
+        world.hurt_monster(1, monster, 1, None, false, false);
         assert!(!world.steeds.contains_key(&1));
 
-        // 60 s expiry removes an un-recalled parked steed normally (mounted: false).
-        world.handle(1, Up::ParkSteed { facing: 0.0 });
-        let _ = drain(&rx1);
-        let expire = world.steeds[&1].expires_at + 1.0;
-        world.tick_steeds(expire);
+        // and when its owner leaves the map.
+        get_off(&mut world);
+        world.relocate(1, MapId::by_key("phoenix_castle").unwrap(), [200, 200]);
         assert!(!world.steeds.contains_key(&1));
-        assert!(drain(&rx1).iter().any(|m| matches!(
-            m,
-            Down::SteedGone {
-                owner: 1,
-                mounted: false
-            }
-        )));
-
-        // Changing maps removes a parked steed normally.
-        world.handle(
-            1,
-            Up::Cast {
-                skill: rules::skill::RIDING_ID,
-                aim: net::Aim::Me,
-                from: HERE,
-                guards: false,
-            },
-        );
-        world.handle(1, Up::ParkSteed { facing: 0.0 });
-        assert!(world.steeds.contains_key(&1));
-        let other = MapId::by_key("phoenix_castle").unwrap();
-        world.relocate(1, other, [200, 200]);
-        assert!(!world.steeds.contains_key(&1));
-    }
-
-    /// A hero's way: round walls it can't cross, never up a step taller than `geo::STEP`, and
-    /// up onto a roof only by a jump.
-    #[test]
-    fn hero_route_walks_round_walls_and_jumps_onto_roofs() {
-        let (w, h) = (40, 30);
-        let mut map = Map {
-            width: w,
-            height: h,
-            blocked: vec![false; (w * h) as usize],
-            water: vec![false; (w * h) as usize],
-            altitude: vec![0; (w * h) as usize],
-            region: Vec::new(),
-        };
-        let i = |x: i32, y: i32| (y * w + x) as usize;
-        // A wall at x = 20 with a gap at its bottom row.
-        for y in 0..h - 1 {
-            map.blocked[i(20, y)] = true;
-        }
-        // A roof at x 30..=34, y 2..=6, 150 high: a jump climbs it, a walk doesn't.
-        for y in 2..=6 {
-            for x in 30..=34 {
-                map.altitude[i(x, y)] = 150;
-            }
-        }
-        map.rebuild_regions();
-        let check = |from: IVec2, to: IVec2| {
-            let way = map
-                .hero_route(from, to, 1, 50.0, 400.0, 5000)
-                .expect("a way");
-            let mut at = from;
-            for &(next, jumped) in &way {
-                if jumped {
-                    assert!(map.can_jump(at, next), "{at} jumps to {next}");
-                } else {
-                    assert!(map.can_step(at, next), "{at} steps to {next}");
-                }
-                at = next;
-            }
-            assert!(far(at, to) <= 1);
-            way
-        };
-        // Round the wall through its gap, walking.
-        let way = check(IVec2::new(10, 5), IVec2::new(25, 5));
-        assert!(way.iter().all(|&(_, jumped)| !jumped));
-        assert!(way.iter().any(|&(c, _)| c == IVec2::new(20, h - 1)));
-        // Onto the roof: one jump, and no step climbs it.
-        let way = check(IVec2::new(25, 15), IVec2::new(32, 4));
-        assert_eq!(way.iter().filter(|&&(_, jumped)| jumped).count(), 1);
-        // Down off it again.
-        check(IVec2::new(32, 4), IVec2::new(25, 15));
-        // Too high to jump: no way at all, rather than through.
-        for y in 2..=6 {
-            for x in 30..=34 {
-                map.altitude[i(x, y)] = 400;
-            }
-        }
-        map.rebuild_regions();
-        assert_eq!(
-            map.hero_route(IVec2::new(25, 15), IVec2::new(32, 4), 1, 50.0, 400.0, 5000),
-            None
-        );
     }
 
     #[test]

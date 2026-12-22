@@ -48,6 +48,10 @@ impl SyncFile {
     }
 }
 
+/// A pack's file of the originals that go in as they are, and its index: a path, its offset and
+/// its size a line.
+pub const FILES: (&str, &str) = ("files.bin", "files.txt");
+
 /// A pack's files of upscaled copies, each with its index: the maps', the interface's, and
 /// the models'.
 pub const BLOBS: [(&str, &str); 3] = [
@@ -56,8 +60,12 @@ pub const BLOBS: [(&str, &str); 3] = [
     ("roles.bc7", "roles.txt"),
 ];
 
-/// The client's files: loose files win over the `c3.wdf` and `data.wdf` packages, which our
-/// copy of the originals (`tq::client_dir`) doesn't have.
+/// Where each path's file is: its offset and size.
+type Places = HashMap<String, (u64, usize)>;
+
+/// The game's files: a pack's alone, or for `pack` a client's, whose loose files win over its
+/// `c3.wdf` and `data.wdf` packages (our copy of the originals, `tq::client_dir`, has none).
+#[derive(Default)]
 pub struct Vfs {
     /// Loose files from the pack (`build/pack/files`), and on case-sensitive filesystems also
     /// the client folder's loose files.
@@ -66,6 +74,8 @@ pub struct Vfs {
     /// walking the entire folder at startup.
     client_root: Option<PathBuf>,
     packages: Vec<Package>,
+    /// A pack's `FILES`, each path's offset and size.
+    files: Option<(SyncFile, Places)>,
     /// Upscaled copies from a pack: its files of them (`BLOBS`), and which file and where in
     /// it each texture's copy is.
     blobs: Vec<SyncFile>,
@@ -82,6 +92,7 @@ struct HdEntry {
     width: u32,
     height: u32,
     border: u32,
+    original: (u32, u32),
 }
 
 /// An upscaled copy: BC7 blocks, every level down to 1×1, and the texels of its neighbours
@@ -90,6 +101,8 @@ pub struct Hd {
     pub width: u32,
     pub height: u32,
     pub border: u32,
+    /// The original's size, which the interface is laid out in.
+    pub original: (u32, u32),
     pub data: Vec<u8>,
 }
 
@@ -100,6 +113,14 @@ struct Package {
 }
 
 impl Vfs {
+    /// A pack alone.
+    pub fn pack(dir: &Path) -> Result<Self> {
+        if !dir.join(FILES.1).exists() {
+            bail!("no pack in {} (cargo run --release -p pack)", dir.display());
+        }
+        Ok(Self::default().with_pack(dir))
+    }
+
     pub fn open(root: &Path) -> Result<Self> {
         let packages: Vec<_> = ["c3.wdf", "data.wdf"]
             .iter()
@@ -127,20 +148,36 @@ impl Vfs {
             loose,
             client_root,
             packages,
-            blobs: Vec::new(),
-            hd_paths: String::new(),
-            hd: Vec::new(),
+            ..Self::default()
         })
     }
 
-    /// Takes a pack built by `pack`: `files/`, read over the client's own, and the upscaled
-    /// copies, each file of them (`BLOBS`) with an index that has a line a texture: its path,
-    /// then the copy's offset in the file, width, height and border.
-    pub fn with_pack(mut self, dir: &Path) -> Self {
-        let files = dir.join("files");
-        if files.is_dir() {
-            let _ = index_dir(&files, &files, &mut self.loose);
+    /// Reads the files in `dir` over the others.
+    pub fn with_files(mut self, dir: &Path) -> Self {
+        if dir.is_dir() {
+            let _ = index_dir(dir, dir, &mut self.loose);
         }
+        self
+    }
+
+    /// Takes a pack built by `pack`: `files/`, read over the others, `FILES`, and the upscaled
+    /// copies, each file of them (`BLOBS`) with an index that has a line a texture: its path,
+    /// then the copy's offset in the file, width, height and border, and the original's size.
+    pub fn with_pack(self, dir: &Path) -> Self {
+        let mut this = self.with_files(&dir.join("files"));
+        if let Ok(file) = File::open(dir.join(FILES.0)) {
+            let index = std::fs::read_to_string(dir.join(FILES.1)).unwrap_or_default();
+            let files = index.lines().filter_map(|l| {
+                let mut f = l.split('\t');
+                let path = f.next()?.to_owned();
+                Some((path, (f.next()?.parse().ok()?, f.next()?.parse().ok()?)))
+            });
+            this.files = Some((SyncFile::new(file), files.collect()));
+        }
+        this.with_copies(dir)
+    }
+
+    fn with_copies(mut self, dir: &Path) -> Self {
         for (blob, index) in BLOBS {
             let Ok(f) = File::open(dir.join(blob)) else {
                 continue;
@@ -152,7 +189,8 @@ impl Vfs {
                 let mut f = l.split('\t');
                 let Some(raw_path) = f.next() else { continue };
                 let mut n = || f.next()?.parse::<u64>().ok();
-                let (Some(at), Some(width), Some(height), Some(border)) = (n(), n(), n(), n())
+                let (Some(at), Some(width), Some(height), Some(border), Some(w), Some(h)) =
+                    (n(), n(), n(), n(), n(), n())
                 else {
                     continue;
                 };
@@ -167,6 +205,7 @@ impl Vfs {
                     width: width as u32,
                     height: height as u32,
                     border: border as u32,
+                    original: (w as u32, h as u32),
                 });
             }
         }
@@ -198,26 +237,38 @@ impl Vfs {
         self
     }
 
-    /// The texture's upscaled copy, if the pack has one.
-    pub fn hd(&self, path: &str) -> Option<Hd> {
-        let key = normalize(path);
+    fn copy(&self, key: &str) -> Option<&HdEntry> {
         let paths = &self.hd_paths;
         let i = self
             .hd
             .binary_search_by(|e| {
                 let s = &paths[e.path_start as usize..e.path_start as usize + e.path_len as usize];
-                s.cmp(key.as_str())
+                s.cmp(key)
             })
             .ok()?;
-        let e = &self.hd[i];
+        Some(&self.hd[i])
+    }
+
+    /// The texture's upscaled copy, if the pack has one.
+    pub fn hd(&self, path: &str) -> Option<Hd> {
+        let e = self.copy(&normalize(path))?;
         let mut data = vec![0; crate::tex::bc7_len(e.width, e.height)];
         self.blobs[e.file as usize].read_exact_at(&mut data, e.at)?;
         Some(Hd {
             width: e.width,
             height: e.height,
             border: e.border,
+            original: e.original,
             data,
         })
+    }
+
+    /// A picture's pixels at its original size: its copy's level that big, or its own file.
+    pub fn picture(&self, path: &str) -> Option<crate::tex::Rgba> {
+        if let Some(copy) = self.hd(path) {
+            return copy.shrunk();
+        }
+        crate::tex::decode(&self.read(path)?).ok()
     }
 
     pub fn read(&self, path: &str) -> Option<Vec<u8>> {
@@ -230,30 +281,15 @@ impl Vfs {
         {
             return Some(bytes);
         }
+        if let Some((file, index)) = &self.files
+            && let Some(&(at, size)) = index.get(&key)
+        {
+            let mut data = vec![0; size];
+            file.read_exact_at(&mut data, at)?;
+            return Some(data);
+        }
         let hash = hash(&key);
         self.packages.iter().find_map(|p| p.read(hash))
-    }
-
-    /// Reads at most `limit` leading bytes of a file (for probing headers such as texture dimensions).
-    pub fn read_head(&self, path: &str, limit: usize) -> Option<Vec<u8>> {
-        let key = normalize(path);
-        let read_file = |p: &Path| -> Option<Vec<u8>> {
-            let mut f = File::open(p).ok()?;
-            let mut buf = vec![0u8; limit];
-            let n = f.read(&mut buf).ok()?;
-            buf.truncate(n);
-            Some(buf)
-        };
-        if let Some(p) = self.loose.get(&key) {
-            return read_file(p);
-        }
-        if let Some(root) = &self.client_root
-            && let Some(bytes) = read_file(&root.join(&key))
-        {
-            return Some(bytes);
-        }
-        let hash = hash(&key);
-        self.packages.iter().find_map(|p| p.read_head(hash, limit))
     }
 
     pub fn exists(&self, path: &str) -> bool {
@@ -266,8 +302,46 @@ impl Vfs {
         {
             return true;
         }
+        if self.copy(&key).is_some()
+            || self
+                .files
+                .as_ref()
+                .is_some_and(|(_, files)| files.contains_key(&key))
+        {
+            return true;
+        }
         let h = hash(&key);
         self.packages.iter().any(|p| p.contains(h))
+    }
+}
+
+impl Hd {
+    fn shrunk(&self) -> Option<crate::tex::Rgba> {
+        let (w, h) = self.original;
+        let level = ((self.width - 2 * self.border) / w).ilog2();
+        let size = |n: u32, level: u32| (n >> level).max(1);
+        let from: usize = (0..level)
+            .map(|l| size(self.width, l).div_ceil(4) * size(self.height, l).div_ceil(4) * 16)
+            .sum::<u32>() as usize;
+        let (across, down) = (size(self.width, level), size(self.height, level));
+        let wide = across.next_multiple_of(4) as usize;
+        let mut whole = vec![0; wide * down.next_multiple_of(4) as usize * 4];
+        let blocks = self.data.get(from..)?.as_chunks::<16>().0.iter();
+        let count = (across.div_ceil(4) * down.div_ceil(4)) as usize;
+        for (i, block) in blocks.take(count).enumerate() {
+            let (x, y) = (i % (wide / 4) * 4, i / (wide / 4) * 4);
+            bcdec_rs::bc7(block, &mut whole[(y * wide + x) * 4..], wide * 4);
+        }
+        let edge = (self.border >> level) as usize;
+        let pixels = (edge..edge + h as usize)
+            .flat_map(|y| &whole[(y * wide + edge) * 4..][..w as usize * 4])
+            .copied()
+            .collect();
+        Some(crate::tex::Rgba {
+            width: w,
+            height: h,
+            pixels,
+        })
     }
 }
 
@@ -318,14 +392,6 @@ impl Package {
     fn read(&self, hash: u32) -> Option<Vec<u8>> {
         let (offset, size) = self.find(hash)?;
         let mut buf = vec![0u8; size as usize];
-        self.file.read_exact_at(&mut buf, offset as u64)?;
-        Some(buf)
-    }
-
-    fn read_head(&self, hash: u32, limit: usize) -> Option<Vec<u8>> {
-        let (offset, size) = self.find(hash)?;
-        let n = (size as usize).min(limit);
-        let mut buf = vec![0u8; n];
         self.file.read_exact_at(&mut buf, offset as u64)?;
         Some(buf)
     }
