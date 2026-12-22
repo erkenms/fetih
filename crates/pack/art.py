@@ -109,8 +109,20 @@ SHEETS = {
 }
 # Two sets of ten on `digits`, five a row; the client's pictures of them.
 DIGITS = [f"{INTERFACE}{of}/{n}.dds" for of in ("stall", "arena/num") for n in range(10)]
-# Those our NPCs have, four a row on `npc_faces`.
-NPC_FACES = [1, 6, 7, 15, 24, 25, 30, 34, 37, 41, 64, 73]
+# Painted darker than the client's, and the power that lights them again.
+DARK = {23: 0.84, 34: 0.78}
+# Those with purple hair or caps, near the ground's magenta.
+PURPLE = {4, 11, 32, 36}
+# The client's NPC faces, by its files' numbers, four a row on `npc_faces` and those after it.
+NPC_FACES = [
+    [1, 6, 7, 15, 24, 25, 30, 34, 37, 41, 64, 73],
+    [2, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 16],
+    [17, 18, 19, 20, 21, 22, 23, 26, 27, 28, 29, 31],
+    [32, 33, 35, 36, 38, 39, 40, 42, 43, 44, 45, 46],
+    [47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58],
+    [59, 60, 61, 62, 63, 65, 66, 67, 68, 69, 70, 71],
+    [72, 74, 215, 217, 218, 253, 254, 255, 256, 257, 321, 355],
+]
 # Beside a name, five a row on `flower_marks`: the most given, a few, one.
 MARKS = ["rr", "ly", "tp", "wr", "today"]
 # The light round the most given, yellow round a few; roses have none.
@@ -256,10 +268,13 @@ def blur(a, sigma):
     return a.astype(np.float32)
 
 
-def unkey(img, brass=True):
-    """Takes the magenta ground out, from half covered texels too."""
+def unkey(img, brass=True, purple=False):
+    """Takes the magenta ground out, from half covered texels too. `purple`: the art has some,
+    so only what stands by the ground may be of it."""
     p = np.asarray(img.convert("RGB")).astype(np.float32)
     ground = np.clip((np.minimum(p[..., 0], p[..., 2]) - p[..., 1] - 12) / 215, 0, 1)
+    if purple:
+        ground *= blur((ground > 0.85).astype(np.float32), 2) > 0.02
     alpha = 1 - ground
     key = np.array([255, 0, 255], np.float32)
     rgb = (p - ground[..., None] * key) / np.maximum(alpha, 0.05)[..., None]
@@ -755,21 +770,27 @@ def buttons(img):
                            (0, i * 352, 1024, i * 352 + 352))
 
 
-def npc_faces(img):
-    k = img.width / 2400
-    whole = picture(*unkey(img, False))
-    for i, face in enumerate(NPC_FACES):
-        x, y = (i % 4 * 600 + 44) * k, (i // 4 * 600 + 44) * k
-        yield f"npc_{face}", shrink(whole, (64 * SCALE, 64 * SCALE), (x, y, x + 512 * k, y + 512 * k))
+def npc_faces(faces):
+    def cut(img):
+        k = img.width / 2400
+        plain, purple = unkey(img, False), unkey(img, False, purple=True)
+        for i, face in enumerate(faces):
+            x, y = (i % 4 * 600 + 44) * k, (i // 4 * 600 + 44) * k
+            rgb, alpha = purple if face in PURPLE else plain
+            part = picture((rgb / 255) ** DARK.get(face, 1) * 255, alpha)
+            yield f"npc_{face}", shrink(part, (64 * SCALE, 64 * SCALE), (x, y, x + 512 * k, y + 512 * k))
+    return cut
 
 
 PAINTED = {f.__name__: f for f in [blue_window, character_window, menu_buttons, engravings,
                                    arena_parts, arena_results, hero_frame, landscape_right,
                                    subclass_emblems, ranking_board, flowers, gifts_heart,
                                    status_cards, tree_nodes, kill_digits, flower_marks,
-                                   digits, small_parts, npc_faces, whisper_window, buttons]}
+                                   digits, small_parts, whisper_window, buttons]}
 PAINTED |= {name: sheet(name) for name in SHEETS}
 PAINTED |= {f"skills_{i + 1}": skills(i * 20) for i in range(5)}
+FACE_SHEETS = {f"npc_faces_{i + 1}" if i else "npc_faces": faces for i, faces in enumerate(NPC_FACES)}
+PAINTED |= {name: npc_faces(faces) for name, faces in FACE_SHEETS.items()}
 # The one a sheet of many is dated by.
 FIRST = {"menu_buttons": "menu_empty", "engravings": "engraving_head",
          "arena_parts": "arena_crest", "arena_results": "arena_victory",
@@ -777,9 +798,10 @@ FIRST = {"menu_buttons": "menu_empty", "engravings": "engraving_head",
          "subclass_emblems": "silver", "flowers": "flowers_rose_top", "gifts_heart": "heart",
          "status_cards": "card_none", "tree_nodes": "node_ring_1", "kill_digits": "kill_0",
          "flower_marks": "mark_rr1", "digits": "digit_0", "small_parts": SMALL[0],
-         "npc_faces": "npc_1", "buttons": "button"}
+         "buttons": "button"}
 FIRST |= {f"skills_{i + 1}": f"icon_{Path(SKILLS[i * 20 + 1]).stem}" for i in range(5)}
 FIRST |= {name: next(iter(parts)) for name, (_, parts) in SHEETS.items()}
+FIRST |= {name: f"npc_{faces[0]}" for name, faces in FACE_SHEETS.items()}
 
 
 def original(path):
@@ -899,14 +921,6 @@ def over():
         new.paste(ours(f"icon_{Path(path).stem}"), (0, 0))
         yield path, new
 
-    for face in NPC_FACES:
-        path = f"data/npcface/{face}.dds"
-        part = np.asarray(ours(f"npc_{face}")).astype(np.float32)
-        old = np.asarray(original(path).convert("RGBA").resize((64 * SCALE, 64 * SCALE)))
-        # Its skin as light as the client's, which the painter may miss.
-        shown = part[..., 3] > 250
-        light = np.log(old[shown, :3].mean() / 255) / np.log(part[shown, :3].mean() / 255)
-        yield path, picture((part[..., :3] / 255) ** light * 255, part[..., 3] / 255)
     for i, path in enumerate(DIGITS):
         yield path, ours(f"digit_{i}")
     y, x = np.mgrid[0:32 * SCALE, 0:32 * SCALE] / SCALE

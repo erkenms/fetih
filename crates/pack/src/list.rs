@@ -260,7 +260,10 @@ pub fn write(vfs: &Vfs, client: &Path, root: &Path, local: &Path) -> Result<Vec<
         }
     }
     for face in data.npcs.iter().filter_map(|npc| npc.face) {
-        need.add("face", &format!("data/npcface/{face}.dds"));
+        let path = format!("art/npc_{face}.png");
+        if !root.join(&path).exists() {
+            need.missing.push(format!("face\t{path}"));
+        }
     }
 
     // Skills: every effect, terrain and sound of their levels.

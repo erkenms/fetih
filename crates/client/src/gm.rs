@@ -479,7 +479,7 @@ fn rank(choice: &Choice, query: &str) -> Option<u8> {
 }
 
 fn face_path(face: u16) -> String {
-    format!("data/npcface/{face}.dds")
+    format!("art/npc_{face}.png")
 }
 
 fn pair_text(at: [i32; 2]) -> String {

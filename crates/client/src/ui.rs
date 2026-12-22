@@ -4998,7 +4998,7 @@ impl Ui {
             .push(("0-173".into(), origin, Vec2::new(W, h), false));
 
         if let Some(face) = face {
-            let path = format!("data/npcface/{face}.dds");
+            let path = format!("art/npc_{face}.png");
             if gfx.texture_size(&path).is_some() {
                 f.sprite(&path, origin + FACE_POS, FACE_SIZE);
             }

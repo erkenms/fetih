@@ -550,7 +550,7 @@ fn launcher(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
         .encode_image(&image::DynamicImage::from(whole).into_rgb8())?;
     // As long as the bar's well (`GUI.ini`), without its magenta corners.
     part(&bar?, (8, 0, 592, 17), (592, 17)).save(out.join("bar.png"))?;
-    let button = image::open(root.join("art/button_large.png"))?.into_rgba8();
+    let button = image::open(root.join("art/button.png"))?.into_rgba8();
     imageops::resize(&button, 184, 60, imageops::FilterType::Lanczos3)
         .save(out.join("button.png"))?;
     std::fs::copy(local.join("pack/icon.png"), out.join("icon.png"))?;
