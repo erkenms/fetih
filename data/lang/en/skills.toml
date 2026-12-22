@@ -3,11 +3,11 @@
 
 [cyclone]
 name = "Cyclone"
-about = "+Attack frequency"
+about = "XP skill. Doubles your movement speed and makes you attack faster for {secs} seconds."
 
 [accuracy]
 name = "Accuracy"
-about = "Increase hit rate"
+about = "XP skill. Triples your chance to get past an enemy's dodge for {secs} seconds."
 
 [hercules]
 name = "Hercules"
@@ -15,7 +15,7 @@ about = "Need 2 one-handed weapons (including Trojan's Epic Weapon) in both hand
 
 [spirit_healing]
 name = "SpiritHealing"
-about = "Recover HP"
+about = "Recovers {power} of your HP."
 
 [fast_blade]
 name = "FastBlade"
@@ -27,7 +27,7 @@ about = "Equip a sword or Trojan Epic Weapon to cast. Attack all targets within 
 
 [cruel_shade]
 name = "CruelShade"
-about = "Cost stamina to make enemy lose HP"
+about = "Takes {share}% of the target's current HP, from up to {distance} paces."
 
 [super_cyclone]
 name = "SuperCyclone"
@@ -79,23 +79,23 @@ about = "XP skill. Increases the damage on monsters by 10 times while under XP s
 
 [shield]
 name = "Shield"
-about = "Increase defense"
+about = "XP skill. Raises your physical defense to {share}% for {secs} seconds."
 
 [roar]
 name = "Roar"
-about = "Increase all teammates' XP"
+about = "XP skill. Fills the XP of all your teammates in sight."
 
 [dash]
 name = "Dash"
-about = "Knock back and attack the target"
+about = "Must have a shield equipped. Inflicts {share}% damage on a target beside you and knocks it 2 paces back."
 
 [flying_moon]
 name = "FlyingMoon"
-about = "XP skill, +magic attack"
+about = "XP skill. Attacks a single target from up to {distance} paces. M-Attack: +{power}."
 
 [iron_shirt]
 name = "IronShirt"
-about = "+Physical defense"
+about = "XP skill. Raises your physical defense to {share}% for {secs} seconds."
 
 [shield_block]
 name = "ShieldBlock"
@@ -115,7 +115,7 @@ about = "Equip a 2-handed weapon and ride on a steed with a Riding Crop to cast.
 
 [speed_gun]
 name = "SpeedGun"
-about = "Passive skill"
+about = "Passive skill. Must have a spear equipped. Grants you a {percent}% chance to cause {share}% damage to all targets in a line of {range} paces."
 
 [wide_strike]
 name = "WideStrike"
@@ -131,7 +131,7 @@ about = "Passive skill. Should have a Poleaxe equipped. Has a {percent}% chance 
 
 [stranded_monster]
 name = "StrandedMonster"
-about = "Area attack"
+about = "Passive skill. Must have a halbert equipped. Grants you a {percent}% chance to cause {share}% damage to all targets in front of you within {range} paces."
 
 [viper_fang]
 name = "ViperFang"
@@ -143,7 +143,7 @@ about = "A passive skill. Allows you to equip both a 2-handed weapon and a shiel
 
 [reflect]
 name = "Reflect"
-about = "Reflect the damage on you"
+about = "Sends {share}% of the damage you take back to the attacker for {secs} seconds. Cooldown: {cool} seconds. Cost: {mana} MP."
 
 [scatter]
 name = "ScatterFire"
@@ -199,11 +199,11 @@ about = "Requires a bow to be equipped. Fly for {secs} seconds and dodge physica
 
 [freezing_arrow]
 name = "FreezingArrow"
-about = "Stun the target"
+about = "Passive skill. Must have a bow equipped. Grants your arrows a {percent}% chance to stun the target for {secs} second(s)."
 
 [poisonous_arrows]
 name = "PoisonousArrows"
-about = "Poison the target"
+about = "Passive skill. Must have a bow equipped. Grants your arrows a {percent}% chance to poison the target, taking {share}% of its current HP every {secs} seconds, {times} times."
 
 [star_arrow]
 name = "StarArrow"
@@ -375,75 +375,75 @@ about = "Passive skill. Must have a whip equipped. Grants you a {percent}% chanc
 
 [boom]
 name = "Boom"
-about = "Stun the target"
+about = "Passive skill. Must have a hammer equipped. Grants you a {percent}% chance to stun the target for {secs} seconds."
 
 [meditation]
 name = "Meditation"
-about = "Recover MP"
+about = "Recovers {power} of your MP."
 
 [thunder]
 name = "Thunder"
-about = "Magic attack"
+about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}. Cost: {mana} MP."
 
 [cure]
 name = "Cure"
-about = "Recover HP"
+about = "Recovers {power} HP for you or another hero within {distance} paces. Cost: {mana} MP."
 
 [lightning]
 name = "Lightning"
-about = "Magic attack"
+about = "XP skill. Attacks all targets within {range} paces of you. M-Attack: +{power}."
 
 [fire]
 name = "Fire"
-about = "Magic attack"
+about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}. Cost: {mana} MP."
 
 [speed_lightning]
 name = "SpeedLightning"
-about = "XP skill, area attack"
+about = "XP skill. Attacks all targets within {range} paces of you. M-Attack: +{power}."
 
 [revive]
 name = "Revive"
-about = "Revive"
+about = "XP skill. Revives a fallen hero within {distance} paces."
 
 [healing_rain]
 name = "HealingRain"
-about = "Recover all teammates' HP"
+about = "Recovers {power} HP for you and all teammates within {distance} paces. Cost: {mana} MP."
 
 [invisibility]
 name = "Invisibility"
-about = "Invisible for {secs} secs"
+about = "Makes you invisible for {secs} seconds: monsters and other heroes can't strike you. Cost: {mana} MP."
 
 [pray]
 name = "Pray"
-about = "Revive a teammate"
+about = "Revives a fallen hero within {distance} paces. Cost: {mana} MP."
 
 [advanced_cure]
 name = "AdvancedCure"
-about = "Recover HP"
+about = "Recovers {power} HP for you or another hero within {distance} paces. Cost: {mana} MP."
 
 [nectar]
 name = "Nectar"
-about = "Recover teammates' HP"
+about = "Recovers {power} HP for you and all teammates within {distance} paces. Cost: {mana} MP."
 
 [volcano]
 name = "Volcano"
-about = "Magic attack"
+about = "XP skill. Attacks all targets within {range} paces of you. M-Attack: +{power}."
 
 [fire_meteor]
 name = "FireMeteor"
-about = "Magic attack"
+about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}. Cooldown: {cool} seconds. Cost: {mana} MP."
 
 [fire_ring]
 name = "FireRing"
-about = "Magic attack"
+about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}. Cost: {mana} MP."
 
 [fire_circle]
 name = "FireCircle"
-about = "Area attack"
+about = "Attacks all targets within {range} paces of the spot you aim at. M-Attack: +{power}. Cost: {mana} MP."
 
 [bomb]
 name = "Bomb"
-about = "Magic attack"
+about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}. Cost: {mana} MP."
 
 [fire_of_hell]
 name = "FireofHell"
@@ -451,11 +451,11 @@ about = "Attack all targets within {range} spaces, increasing M-Attack by {power
 
 [tornado]
 name = "Tornado"
-about = "Attack single target. M-Attack: +{power}. Cost: {mana} MP."
+about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}. Cost: {mana} MP."
 
 [restore]
 name = "Restore"
-about = "Revive"
+about = "XP skill. Revives a fallen hero within {distance} paces."
 
 [snow]
 name = "Snow"
@@ -471,7 +471,7 @@ about = "Summons a spectral sword to attack a single target. +{power} M-Atk. {pe
 
 [pervade]
 name = "Pervade"
-about = "Area attack"
+about = "Attacks all targets within {range} paces of the spot you aim at. M-Attack: +{power}. Cost: {mana} MP."
 
 [azure_shield]
 name = "AzureShield"
@@ -479,11 +479,11 @@ about = "Casts a shield over the target and nullifies {power} Dmg for {secs} sec
 
 [dispel]
 name = "Dispel"
-about = "Dispel all adverse status effects on a target."
+about = "Clears poison, stun and all other ailments from you or another hero within {distance} paces. Cooldown: {cool} seconds. Cost: {mana} MP."
 
 [bless]
 name = "Bless"
-about = "Pray for lucky time"
+about = "Pray to gather Lucky Time, up to 2 hours; heroes beside you gather it too. While it lasts, you have a 5% chance to double a blow, and a 5% chance to escape one."
 
 [riding]
 name = "Riding"

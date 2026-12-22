@@ -2,11 +2,11 @@
 
 [cyclone]
 name = "Kasırga"
-about = "+Saldırı Yoğunluğu"
+about = "EG yeteneği. {secs} saniye boyunca hareket hızını ikiye katlar, daha hızlı saldırırsın."
 
 [accuracy]
 name = "İsabet"
-about = "Vuruş oranını yükseltir"
+about = "EG yeteneği. {secs} saniye boyunca rakiplerin saldırından kaçma şansını üçte bire indirir."
 
 [hercules]
 name = "Herkül"
@@ -14,7 +14,7 @@ about = "Kullanmak için iki elinde aynı silah olmalı. {range} adım içindeki
 
 [spirit_healing]
 name = "CanTazeleyici"
-about = "CP Tazeler"
+about = "{power} CP'ni tazeler."
 
 [fast_blade]
 name = "HızlıKılıç"
@@ -26,7 +26,7 @@ about = "Kullanmak için pala tut. {range} adım içindeki arka arkaya duran her
 
 [cruel_shade]
 name = "ZalimGölge"
-about = "Direnç harcayarak düşmana CP kaybettirir"
+about = "{distance} adıma kadar uzaktaki hedefin mevcut CP'sini %{share} azaltır."
 
 [super_cyclone]
 name = "SüperKasırga"
@@ -78,23 +78,23 @@ about = "EG yeteneği. EG durumundayken canavarlara verilen hasarı 10 katına �
 
 [shield]
 name = "Kalkan"
-about = "Savunmayı artırır"
+about = "EG yeteneği. {secs} saniye boyunca F-Savunmanı %{share} yapar."
 
 [roar]
 name = "Kükre"
-about = "Bütün takım arkadaşlarının EG'sini artır"
+about = "EG yeteneği. Görüş alanındaki tüm takım arkadaşlarının EG'sini doldurur."
 
 [dash]
 name = "Savur"
-about = "Geri itme ve hedefe saldırma"
+about = "Kalkan kuşanmalısın. Yanındaki hedefe %{share} hasar verir ve onu 2 adım geri iter."
 
 [flying_moon]
 name = "UçanAy"
-about = "EG yeteneği, +Büyülü saldırı"
+about = "EG yeteneği. {distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}."
 
 [iron_shirt]
 name = "DemirGömlek"
-about = "+Fiziksel Savunma"
+about = "EG yeteneği. {secs} saniye boyunca F-Savunmanı %{share} yapar."
 
 [shield_block]
 name = "KalkanBloğu"
@@ -114,7 +114,7 @@ about = "2 elli silah ve At Tılsımı kuşanıp binek üzerinde kullanılır. {
 
 [speed_gun]
 name = "HızlıSilah"
-about = "Pasif yetenek"
+about = "Pasif yetenek. Mızrak kuşanmalısın. %{percent} şansla {range} adımlık bir hattaki tüm hedeflere %{share} hasar verir."
 
 [wide_strike]
 name = "GenişDarbe"
@@ -130,7 +130,7 @@ about = "Pasif yetenek. Uzun Balta kuşanmalısın. %{percent} şansla önündek
 
 [stranded_monster]
 name = "ÇaresizCanavar"
-about = "Alan saldırısı"
+about = "Pasif yetenek. Teber kuşanmalısın. %{percent} şansla önünde {range} adım içindeki tüm hedeflere %{share} hasar verir."
 
 [viper_fang]
 name = "EngerekDişi"
@@ -142,7 +142,7 @@ about = "Pasif yetenek. 2 elli silah ile kalkanı beraber giymene izin verir. 2 
 
 [reflect]
 name = "Yansıtma"
-about = "Gelen Hasar hedefe yansır"
+about = "{secs} saniye boyunca aldığın hasarın %{share} kadarını saldırana geri yollar. Soğuma: {cool} saniye. Harcanım: {mana} MP."
 
 [scatter]
 name = "ÇokluOkAteş"
@@ -198,11 +198,11 @@ about = "Yay kuşanmalısın. {secs} saniye uçar ve fiziksel hasardan korunursu
 
 [freezing_arrow]
 name = "DondurucuOk"
-about = "Hedefi afallatır"
+about = "Pasif yetenek. Yay kuşanmalısın. Okların %{percent} şansla hedefi {secs} saniye afallatır."
 
 [poisonous_arrows]
 name = "ZehirliOk"
-about = "Hedefi zehirler"
+about = "Pasif yetenek. Yay kuşanmalısın. Okların %{percent} şansla hedefi zehirler; {times} kez, her {secs} saniyede mevcut CP'sini %{share} azaltır."
 
 [star_arrow]
 name = "YıldızOk"
@@ -374,75 +374,75 @@ about = "Pasif yetenek. Kamçı kuşanmalısın. %{percent} şansla önündeki y
 
 [boom]
 name = "Bum"
-about = "Hedefi afallatır"
+about = "Pasif yetenek. Tokmak kuşanmalısın. %{percent} şansla hedefi {secs} saniye afallatır."
 
 [meditation]
 name = "Meditasyon"
-about = "MP Tazeler"
+about = "{power} MP'ni tazeler."
 
 [thunder]
 name = "Yıldırım"
-about = "Büyülü saldırı"
+about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
 
 [cure]
 name = "Şifa"
-about = "CP Tazeler"
+about = "Senin ya da {distance} adım içindeki bir kahramanın {power} CP'sini tazeler. Harcanım: {mana} MP."
 
 [lightning]
 name = "Şimşek"
-about = "Büyülü saldırı"
+about = "EG yeteneği. Çevrende {range} adım içindeki tüm hedeflere saldırır. B-Saldırı: +{power}."
 
 [fire]
 name = "Ateş"
-about = "Büyülü saldırı"
+about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
 
 [speed_lightning]
 name = "HızlıŞimşek"
-about = "EG yeteneği, alan saldırısı"
+about = "EG yeteneği. Çevrende {range} adım içindeki tüm hedeflere saldırır. B-Saldırı: +{power}."
 
 [revive]
 name = "Canlan"
-about = "Canlandır"
+about = "EG yeteneği. {distance} adım içinde ölmüş bir kahramanı diriltir."
 
 [healing_rain]
 name = "ŞifaYağmuru"
-about = "Bütün takımdaşlarının CP'sini artırır"
+about = "Senin ve {distance} adım içindeki tüm takım arkadaşlarının {power} CP'sini tazeler. Harcanım: {mana} MP."
 
 [invisibility]
 name = "Görünmezlik"
-about = "{secs} saniyeliğine görünmezsin"
+about = "{secs} saniye görünmez olursun; canavarlar ve diğer kahramanlar sana vuramaz. Harcanım: {mana} MP."
 
 [pray]
 name = "Dua"
-about = "Bir takım arkadaşını canlandır"
+about = "{distance} adım içinde ölmüş bir kahramanı diriltir. Harcanım: {mana} MP."
 
 [advanced_cure]
 name = "GelişmişŞifa"
-about = "CP Tazeler"
+about = "Senin ya da {distance} adım içindeki bir kahramanın {power} CP'sini tazeler. Harcanım: {mana} MP."
 
 [nectar]
 name = "Nektar"
-about = "Takımdaşlarının CP'sini tazeler"
+about = "Senin ve {distance} adım içindeki tüm takım arkadaşlarının {power} CP'sini tazeler. Harcanım: {mana} MP."
 
 [volcano]
 name = "Volkan"
-about = "Büyülü saldırı"
+about = "EG yeteneği. Çevrende {range} adım içindeki tüm hedeflere saldırır. B-Saldırı: +{power}."
 
 [fire_meteor]
 name = "AteşMeteor"
-about = "Büyülü saldırı"
+about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}. Soğuma: {cool} saniye. Harcanım: {mana} MP."
 
 [fire_ring]
 name = "AteşYüzüğü"
-about = "Büyülü saldırı"
+about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
 
 [fire_circle]
 name = "AteşÇemberi"
-about = "Alan saldırısı"
+about = "Nişan aldığın noktanın {range} adım çevresindeki tüm hedeflere saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
 
 [bomb]
 name = "Bomba"
-about = "Büyülü saldırı"
+about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
 
 [fire_of_hell]
 name = "CehennemAteşi"
@@ -450,11 +450,11 @@ about = "{range} adım içindeki tüm hedeflere saldırır. B-Saldırı: +{power
 
 [tornado]
 name = "Yıldırım"
-about = "Tek hedefe saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
+about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
 
 [restore]
 name = "Doldur"
-about = "Diriltir"
+about = "EG yeteneği. {distance} adım içinde ölmüş bir kahramanı diriltir."
 
 [snow]
 name = "Kar"
@@ -470,7 +470,7 @@ about = "Tek hedefe saldırmak için tayfsal pala çıkarır. +{power} B-Sal. %{
 
 [pervade]
 name = "Yayılma"
-about = "Alan saldırısı"
+about = "Nişan aldığın noktanın {range} adım çevresindeki tüm hedeflere saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
 
 [azure_shield]
 name = "GökmavisiKalkan"
@@ -478,11 +478,11 @@ about = "Hedef üzerine kalkan atar ve {secs} saniye boyunca {power} Hsr yok ede
 
 [dispel]
 name = "Arındırma"
-about = "Hedefteki olumsuz etkileri giderir"
+about = "Senin ya da {distance} adım içindeki bir kahramanın zehir, afallama ve diğer tüm olumsuz etkilerini giderir. Soğuma: {cool} saniye. Harcanım: {mana} MP."
 
 [bless]
 name = "Kutsama"
-about = "Şans zamanı için dua et"
+about = "Dua ederek en çok 2 saat Şans Zamanı biriktir; yanındaki kahramanlar da biriktirir. Şans sürdükçe vuruşunun ikiye katlanma ve sana gelen vuruştan kurtulma şansın %5'tir."
 
 [riding]
 name = "Sürüş"
