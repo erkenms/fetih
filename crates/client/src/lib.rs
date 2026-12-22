@@ -4491,6 +4491,7 @@ impl Game {
         gfx.now = now;
         gfx.blur = self.shake_blur;
         gfx.front = None;
+        gfx.daylight = None;
         if !editing && let Some(front) = &mut self.front {
             if !front.kept {
                 front.kept = true;
@@ -4538,9 +4539,14 @@ impl Game {
         let middle = Vec2::new(32.0 * w.width as f32, 16.0 * w.height as f32);
         let enlarge = (view / Vec2::new(1024.0, 768.0)).max_element().max(1.0);
         let seen = view / enlarge;
-        let air = w.id.get().air.as_ref();
-        let mut back_tiles = Vec::new();
-        let mut sun = None;
+        let sky = w.id.get().air.as_ref().map(|air| air::Sky {
+            air,
+            world: w,
+            min: view_min,
+            max: view_max,
+            t: (now / 1000.0 % 100_000.0) as f32,
+        });
+        let mut daylight = None;
         for back in &w.backs {
             let count = IVec2::new(back.tiles_w, back.tiles_h);
             let size = count.as_vec2() * tile;
@@ -4561,50 +4567,27 @@ impl Game {
                 t0 = t0.max(IVec2::ZERO);
                 t1 = t1.min(count);
             }
-            // Far up the light from the puzzle's middle, so its light holds still on the art.
-            if let Some(air) = air {
-                let down = Vec2::from_array(air.sun).normalize_or(Vec2::Y);
-                let source = origin + size / 2.0 - down * size.y * 0.9;
-                sun.get_or_insert(view_mid + (source - look) * enlarge);
+            if let Some(sky) = &sky {
+                let on_back = |p| view_mid + (origin + p - look) * enlarge;
+                daylight = daylight.or_else(|| sky.daylight(on_back));
             }
-            // Light streams in from just past the view, so the air looks a tile further.
-            let (mut r0, mut r1) = (t0 - 1, t1 + 1);
-            if !rolls {
-                r0 = r0.max(IVec2::ZERO);
-                r1 = r1.min(count);
-            }
-            for ty in r0.y..r1.y {
-                for tx in r0.x..r1.x {
+            for ty in t0.y..t1.y {
+                for tx in t0.x..t1.x {
                     let i = IVec2::new(tx, ty).rem_euclid(count);
                     if let Some(path) = &back.tiles[(i.y * count.x + i.x) as usize]
                         && let Some((_, uv)) = gfx.ground_tile(path)
                     {
                         let at = origin + tile * Vec2::new(tx as f32, ty as f32);
                         let pos = view_mid + (at - look) * enlarge;
-                        let seen = (t0.x..t1.x).contains(&tx) && (t0.y..t1.y).contains(&ty);
-                        if seen {
-                            f.quad(path, pos, tile * enlarge + 0.5 / camera.scale, uv, [1.0; 4]);
-                        }
-                        if air.is_some() {
-                            back_tiles.push((path.as_str(), pos, tile * enlarge, uv));
-                        }
+                        f.quad(path, pos, tile * enlarge + 0.5 / camera.scale, uv, [1.0; 4]);
                     }
                 }
             }
         }
-        let sky = air.map(|air| air::Sky {
-            air,
-            glades: air
-                .glades
-                .iter()
-                .map(|&c| w.cell_to_world(IVec2::from_array(c)))
-                .collect(),
-            min: view_min,
-            max: view_max,
-            t: (now / 1000.0 % 100_000.0) as f32,
-        });
+        f.end_sky();
+        gfx.daylight = daylight;
         if let Some(sky) = &sky {
-            air::behind(gfx, f, sky, &back_tiles, sun.unwrap_or(view_mid));
+            air::behind(gfx, f, sky);
         }
         let t0 = ((view_min - w.tile_origin) / tile)
             .floor()
@@ -4631,9 +4614,6 @@ impl Game {
                     ground.push((path.as_str(), at, tile, uv));
                 }
             }
-        }
-        if let Some(sky) = &sky {
-            air::shade(f, sky.air, &ground);
         }
         for &(path, at, size, uv) in &ground {
             f.quad(path, at, size + 0.5 / camera.scale, uv, [1.0; 4]);
