@@ -7,7 +7,8 @@ use data::{Air, Glade, Sandstorm};
 use glam::{DVec2, IVec2, Quat, Vec2, Vec3};
 use tq::tex::Rgba;
 
-use crate::gfx::{Daylight, Frame, Gfx, Soft, Vertex};
+use crate::chasm::{self, Slabs};
+use crate::gfx::{Camera, Daylight, Frame, Gfx, Soft, Vertex};
 use crate::world::World;
 
 const MIST: &str = "air mist";
@@ -241,22 +242,32 @@ pub enum Gust {
     Leaves,
     /// High cloud and feathers.
     Feathers,
+    /// The void the ground breaks up over.
+    Chasm,
 }
 
 /// The gust a hero arrives in: it sweeps over the view left behind, and as it passes on
-/// downwind, the new one comes out of it.
+/// downwind, the new one comes out of it. In a chasm, `chasm.rs` draws both.
 pub struct Front {
     pub gust: Gust,
     landed: f64,
     opens: f64,
+    /// Where the hero landed, in the world.
+    at: Vec2,
+    /// How the view left behind is cut up.
+    cut: Option<chasm::Cut>,
+    rims: chasm::Rims,
     /// Whether the renderer has kept the view left behind.
     pub kept: bool,
 }
 
 impl Front {
-    pub fn new(gust: Gust, now: f64) -> Self {
+    pub fn new(gust: Gust, at: Vec2, now: f64) -> Self {
         let mut front = Self {
             gust,
+            at,
+            cut: None,
+            rims: chasm::Rims::default(),
             landed: now,
             opens: now,
             kept: false,
@@ -269,6 +280,7 @@ impl Front {
         match self.gust {
             Gust::Sand => 420.0,
             Gust::Leaves | Gust::Feathers => 480.0,
+            Gust::Chasm => 980.0,
         }
     }
 
@@ -277,13 +289,14 @@ impl Front {
             Gust::Sand => 1500.0,
             Gust::Leaves => 2100.0,
             Gust::Feathers => 2200.0,
+            Gust::Chasm => 2750.0,
         }
     }
 
     /// The last leaves and feathers are still falling a while after the view has cleared.
     fn gone_ms(&self) -> f64 {
         match self.gust {
-            Gust::Sand => self.whole_ms(),
+            Gust::Sand | Gust::Chasm => self.whole_ms(),
             Gust::Leaves => 3400.0,
             Gust::Feathers => 4200.0,
         }
@@ -306,12 +319,49 @@ impl Front {
         ]
     }
 
+    /// The ground in slabs over the void, on a screen `size` px big, for a hero at `hero` in
+    /// the world; `hold` as in `chasm::slabs`.
+    pub fn slabs(
+        &mut self,
+        camera: &Camera,
+        size: Vec2,
+        hero: Vec2,
+        hold: bool,
+        now: f64,
+    ) -> Option<Slabs> {
+        if self.gust != Gust::Chasm {
+            return None;
+        }
+        let on_screen = |p: Vec2| (p - camera.origin) * camera.scale;
+        let cut = chasm::Cut {
+            land: on_screen(self.at),
+            // Room for a hero, and few across a view zoomed out.
+            unit: (size.y * 0.2).max(150.0 * camera.scale),
+        };
+        let old = *self.cut.get_or_insert(cut);
+        let times = chasm::Times {
+            now: now - self.landed,
+            opens: self.opens - self.landed,
+            whole: self.whole_ms(),
+        };
+        let hero = on_screen(hero);
+        Some(chasm::slabs(
+            size,
+            old,
+            cut,
+            hero,
+            times,
+            hold,
+            &mut self.rims,
+        ))
+    }
+
     /// Over the finished world, `view` big in the interface's units: what flies by on the wind.
     pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, view: Vec2, now: f64) {
         let t = ((now - self.landed) / 1000.0) as f32;
         let end = (self.gone_ms() / 1000.0) as f32;
         match self.gust {
-            Gust::Sand => {}
+            Gust::Sand | Gust::Chasm => {}
             Gust::Leaves => leaves(gfx, f, view, t, end),
             Gust::Feathers => feathers(gfx, f, view, t, end),
         }
@@ -633,13 +683,13 @@ fn tint(c: [f32; 3], a: f32) -> [f32; 4] {
     [c[0], c[1], c[2], a]
 }
 
-fn smooth(from: f32, to: f32, x: f32) -> f32 {
+pub fn smooth(from: f32, to: f32, x: f32) -> f32 {
     let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
 }
 
 /// A steady random number in `0..1` for `(i, k)`.
-fn hash(i: u32, k: u32) -> f32 {
+pub fn hash(i: u32, k: u32) -> f32 {
     let mut x = i.wrapping_mul(0x9E37_79B9) ^ k.wrapping_mul(0x85EB_CA6B);
     x ^= x >> 16;
     x = x.wrapping_mul(0x7FEB_352D);

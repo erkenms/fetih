@@ -5,6 +5,7 @@
 # pollen `within` these areas; `glades` are where its back layers show through the ground, each
 # with where the sun stands on their picture, in its pixels. `leaves`: heroes arrive in
 # sunlight and blown leaves. `feathers`: they arrive through high cloud and falling feathers.
+# `chasm`: the ground breaks up over the void as they arrive, and the map's own rises.
 # Music uses the first matching region. Each area includes both corners. Omit areas
 # on the last region for a map-wide fallback. Tracks are sound/<track>.mp3. The intro
 # plays once on entry, then tracks repeat in order. Durations and delays are seconds.
@@ -384,6 +385,7 @@ delay = 5
 [ape_city]
 art = "canyon"
 clouds = true
+chasm = true
 revive = { map = "ape_city", at = [566, 565] }
 exits = [
     { at = [376, 8], to = "twin_city", land = [524, 807] },

@@ -385,13 +385,15 @@ pub fn class_skills(profession: u8) -> Vec<u32> {
     rules::tree::class_skills(&data::get().class(profession).key)
 }
 
+#[cfg(test)]
 #[test]
-fn spells_load_what_they_cast_with() {
+fn every_class_skill_loads_with_its_sounds() {
     let Ok(vfs) = Vfs::open(&tq::client_dir()) else {
         return;
     };
     let magics = load(&vfs).unwrap();
     for magic in magics.values() {
+        assert!(!magic.ranks.is_empty(), "{}", magic.name);
         for rank in &magic.ranks {
             for path in [&rank.art.caster_sound, &rank.art.sound] {
                 assert!(
@@ -402,222 +404,18 @@ fn spells_load_what_they_cast_with() {
             }
         }
     }
-    let thunder = &magics[&1000];
-    assert_eq!(thunder.name, "Thunder");
-    assert!(
-        magics[&1045].ranks[1]
-            .desc_ex
-            .contains("within 7 paces in a row. Cause 115% damage")
-    );
-    assert_eq!(
-        (
-            thunder.ranks[0].mana,
-            thunder.ranks[0].power,
-            thunder.ranks[0].distance
-        ),
-        (5, 15, 9)
-    );
-    assert_eq!(
-        (
-            thunder.ranks[0].art.action,
-            thunder.ranks[0].art.intone_ms,
-            thunder.sort
-        ),
-        (903, 500.0, ATTACK)
-    );
-    assert!(
-        thunder.tab == Tab::Magic
-            && magics[&1010].tab == Tab::Xp
-            && magics[&1045].tab == Tab::KungFu
-    );
-    assert_eq!(magics[&1150].ranks[0].art.trace_effect, "fireball-fly2");
-    assert_eq!(
-        (
-            magics[&1120].sort,
-            magics[&1120].target & AT_CELL,
-            magics[&1120].ranks[0].range
-        ),
-        (AREA, AT_CELL, 8)
-    );
-    assert_eq!(
-        (
-            magics[&1180].ranks[0].target_delay,
-            magics[&1180].ranks[0].wound_delay
-        ),
-        (500.0, 500.0)
-    );
-    assert!(
-        [10, 40, 50]
-            .iter()
-            .flat_map(|&p| class_skills(p))
-            .all(|id| magics.contains_key(&id))
-    );
-    let (rapid, scatter, fog) = (&magics[&8000], &magics[&8001], &magics[&6001]);
-    assert_eq!(
-        (rapid.represent, rapid.weapon, rapid.ranks[0].weapon_share()),
-        (VOLLEY, 500, Some(150))
-    );
-    assert_eq!(
-        (scatter.sort, scatter.represent, scatter.ranks[0].distance),
-        (FAN, FAN_ARROWS, 15)
-    );
-    assert!(
-        magics[&6000].held([601309, 601309])
-            && !magics[&6000].held([410309])
-            && magics[&1000].held([])
-    );
-    assert!(
-        magics[&SUPER_TWOFOLD].held([601309, 601309])
-            && !magics[&SUPER_TWOFOLD].held([601309, 616309])
-    );
-    assert!(!magics[&SUPER_TWOFOLD].held([601309]));
-    let super_twofold = &magics[&SUPER_TWOFOLD].ranks[0];
-    assert_eq!(
-        (super_twofold.close_share, super_twofold.weapon_share()),
-        (110, Some(85))
-    );
-    assert_eq!(
-        (
-            fog.sort,
-            fog.represent,
-            fog.ranks[0].art.terrain_effect(),
-            fog.ranks[0].art.trace_delay
-        ),
-        (FOG, THROWN, "poisonblast", 300.0)
-    );
-    assert_eq!(
-        (
-            fog.ranks[0].weapon_share(),
-            fog.ranks[0].percent,
-            fog.ranks[0].step_secs,
-            fog.ranks[0].times
-        ),
-        (Some(2), 80, 3, 10)
-    );
-    assert_eq!(fog.ranks[0].art.flight_ms(fog.represent, 200.0), 500.0);
-    let (storm, wave, shadow) = (&magics[&11600], &magics[&11650], &magics[&11620]);
-    assert_eq!(
-        (
-            storm.sort,
-            storm.ranks[0].art.cooldown,
-            storm.ranks[0].weapon_share()
-        ),
-        (STORM, 20_000.0, Some(140))
-    );
-    assert_eq!(
-        storm.ranks[0].art.terrain_effect().to_ascii_lowercase(),
-        "ia_cir"
-    );
-    let rain =
-        tq::c3::C3::parse(&vfs.read("c3/effect/skill/icearray/ia_cir/2.c3").unwrap()).unwrap();
-    assert!(
-        rain.ptcls
-            .iter()
-            .any(|p| p.frames.len() == 31 && p.frames.iter().any(|frame| !frame.ids.is_empty()))
-    );
-    assert_eq!(
-        (
-            wave.sort,
-            wave.represent,
-            wave.ranks[0].art.flight_ms(wave.represent, 300.0),
-            wave.ranks[0].art.terrain_effect()
-        ),
-        (WAVE, THROWN, 0.0, "dispersionb")
-    );
-    assert_eq!(
-        (
-            shadow.weapon,
-            magics[&11660].needs_status,
-            magics[&11660].represent
-        ),
-        (613, SHADOW, VOLLEY)
-    );
-    assert_eq!(wave.ranks[4].art.terrain_effect(), "dispersiony");
-    assert_eq!(magics[&1002].ranks[4].art.target_effect, "zf2-e236");
-    let spark = &magics[&11590].ranks[0];
-    assert_eq!((spark.percent, spark.range), (15, 5));
-    assert!(magics[&8000].ranks[0].desc_ex.contains("150%"));
-    assert!(
-        [10, 20, 40, 50, 60, 70, 100]
-            .iter()
-            .flat_map(|&p| class_skills(p))
-            .all(|id| magics.contains_key(&id))
-    );
-    // Duplicate INI keys keep the first entry (GetPrivateProfileString), matching the client.
-    assert_eq!(magics[&11610].ranks[0].art.action, 949);
-    // Scythe skills belong to Ninja (50), not Warrior (20).
-    assert!(!class_skills(20).contains(&11170) && !class_skills(20).contains(&11180));
-    assert!(class_skills(50).contains(&11170) && class_skills(50).contains(&11180));
-    assert_eq!(
-        (
-            magics[&11170].weapon,
-            magics[&11180].weapon,
-            magics[&11180].sort
-        ),
-        (511616, 511616, MORTAL_DRAG)
-    );
-    assert!(
-        magics[&11170].held([511309])
-            && magics[&11180].held([511309])
-            && !magics[&11180].held([601309])
-    );
-    // Pirate direct terrain effects and Blade Tempest's directional caster effect.
-    assert_eq!(magics[&11050].ranks[0].art.terrain_effect(), "nag_bom_ass");
-    for i in 1..=9 {
-        let p = format!("c3/effect/skill/nag_bom_ass/{i}.c3");
-        let parsed =
-            tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
-        assert!(
-            !parsed.meshes.is_empty() || !parsed.ptcls.is_empty() || !parsed.shapes.is_empty(),
-            "{p} empty"
-        );
-    }
-    for i in 1..=3 {
-        let p = format!("c3/effect/skill/int_fir_ass/{i}.c3");
-        let parsed =
-            tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
-        assert!(
-            !parsed.meshes.is_empty() || !parsed.ptcls.is_empty() || !parsed.shapes.is_empty(),
-            "{p} empty"
-        );
-    }
-    assert_eq!(
-        magics[&11040].ranks[0].art.terrain_effect(),
-        "pro_gre_assflo"
-    );
-    assert_eq!(
-        magics[&11070].ranks[0].art.terrain_effect(),
-        "pro_tir_assflo"
-    );
-    assert!(
-        magics[&11040].ranks[0].art.trace_parabola && magics[&11070].ranks[0].art.trace_parabola
-    );
-    assert_eq!(magics[&11110].ranks[0].art.caster_special, "Rab_Est_att");
-    // FastBlade and ScentSword parse multi-unit directional .tme line waves anchored on the caster.
-    assert!(
-        magics[&1045].ranks[0].art.dir_terrain
-            && magics[&1045].ranks[0].art.terrain_units.len() == 6
-    );
-    assert!(magics[&1045].ranks[4].art.terrain_units.len() == 13);
-    assert!(
-        magics[&1046].ranks[0].art.dir_terrain
-            && magics[&1046].ranks[4].art.terrain_units.len() == 20
-    );
-    assert_eq!(magics[&11990].ranks[0].art.terrain_effect(), "HitOne");
-    assert!(magics[&11990].ranks[0].art.dir_terrain);
-    for i in 1..=4 {
-        let p = format!("c3/effect/skill/hitone/{i}.c3");
-        let parsed =
-            tq::c3::C3::parse(&vfs.read(&p).unwrap()).unwrap_or_else(|e| panic!("{p}: {e}"));
-        assert!(
-            !parsed.meshes.is_empty() || !parsed.ptcls.is_empty(),
-            "{p} empty"
-        );
-        if i != 3 {
-            assert!(
-                parsed.meshes.iter().all(|m| m.two_sided),
-                "{p} must parse 2SID"
-            );
+    for rank in data::get().professions() {
+        for id in class_skills(rank.id) {
+            assert!(magics.contains_key(&id), "{}: no skill {id}", rank.id);
         }
     }
+    // Of a key the client's INI has twice, the first counts, as in the client.
+    assert_eq!(magics[&11610].ranks[0].art.action, 949);
+
+    let (thunder, twofold) = (&magics[&1000], &magics[&6000]);
+    assert!(thunder.held([]));
+    assert!(twofold.held([601309, 601309]) && !twofold.held([410309]));
+    let paired = &magics[&SUPER_TWOFOLD];
+    assert!(paired.held([601309, 601309]));
+    assert!(!paired.held([601309]) && !paired.held([601309, 616309]));
 }

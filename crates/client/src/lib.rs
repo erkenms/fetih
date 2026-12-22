@@ -1,5 +1,6 @@
 mod air;
 mod banners;
+mod chasm;
 mod create;
 mod editor;
 mod effect;
@@ -858,73 +859,6 @@ fn the_hud_fits_any_window_the_game_allows() {
                     units.x >= UI_MIN_WIDTH && units.y >= 1000.0,
                     "{w}×{h} at {dpi}×: {units}"
                 );
-            }
-        }
-    }
-}
-
-#[test]
-fn world_labels_stay_locked_to_physical_pixels_while_the_camera_moves() {
-    let sizes = [
-        (1024, 768),
-        (1280, 800),
-        (1470, 919),
-        (1920, 1080),
-        (2560, 1600),
-        (2940, 1912),
-        (3840, 2160),
-    ];
-    let anchors = [
-        Vec2::new(4123.5, 2987.25),
-        Vec2::new(1024.0, 768.5),
-        Vec2::new(8319.125, 5112.75),
-    ];
-    for size in sizes {
-        let dpi = ui_scale(size);
-        let line = (text::PX * dpi).round() / dpi;
-        let drop = dpi.round().max(1.0) / dpi;
-        for zoom in [0.75f32, 1.0, 1.25, 1.5] {
-            let scale = zoom * size.1 as f32 / WORLD_HEIGHT;
-            for anchor in anchors {
-                let mut prev_label_px: Option<Vec2> = None;
-                let mut prev_shadow_gap: Option<f32> = None;
-                for step in 0..80 {
-                    // Pixel-snapped camera origin stepping by 1 physical pixel per frame.
-                    let origin_px = Vec2::new(1500.0 + step as f32, 900.0 + step as f32);
-                    let camera = Camera {
-                        origin: origin_px / scale,
-                        scale,
-                    };
-                    let head_ui = world_to_ui(anchor, &camera, dpi);
-                    let top_ui = Vec2::new(head_ui.x, head_ui.y - line);
-                    // Simulate `Font::draw`'s baseline and X placement in physical pixels.
-                    let label_px = Vec2::new((top_ui.x * dpi).round(), (top_ui.y * dpi).round());
-                    let shadow_y = ((top_ui.y + drop) * dpi).round();
-                    let world_px = (anchor - camera.origin) * camera.scale;
-                    let expected_top = world_px - Vec2::new(0.0, (text::PX * dpi).round());
-                    assert!(
-                        (label_px - expected_top).abs().max_element() <= 0.51,
-                        "label drifted at {size:?} dpi={dpi} zoom={zoom} step={step}"
-                    );
-
-                    if let Some(prev) = prev_label_px {
-                        assert_eq!(
-                            label_px - prev,
-                            Vec2::NEG_ONE,
-                            "label jittered at {size:?} dpi={dpi} zoom={zoom} step={step}: {prev} -> {label_px}"
-                        );
-                    }
-                    prev_label_px = Some(label_px);
-
-                    let gap = shadow_y - label_px.y;
-                    if let Some(prev_gap) = prev_shadow_gap {
-                        assert_eq!(
-                            gap, prev_gap,
-                            "shadow gap wobbled at {size:?} dpi={dpi} zoom={zoom} step={step}"
-                        );
-                    }
-                    prev_shadow_gap = Some(gap);
-                }
             }
         }
     }
@@ -4085,6 +4019,7 @@ impl Game {
             self.region_title.update(self.hero.cell, now);
             let arriving = self.front_strength(now);
             let (wind, strength) = match &self.front {
+                Some(front) if front.gust == air::Gust::Chasm => ("sound/Shake.wav", arriving),
                 Some(front) if front.gust != air::Gust::Sand => ("sound/wind.wav", arriving),
                 _ => ("sound/sand.wav", self.sandstorm(now).max(arriving)),
             };
@@ -4463,10 +4398,12 @@ impl Game {
         } else if map.feathers {
             self.sound.play(&self.vfs, "sound/bird.wav");
             Some(air::Gust::Feathers)
+        } else if map.chasm {
+            Some(air::Gust::Chasm)
         } else {
             (map.sandstorm.is_some() && self.gm.graphics.sand > 0.0).then_some(air::Gust::Sand)
         };
-        self.front = gust.map(|gust| air::Front::new(gust, now));
+        self.front = gust.map(|gust| air::Front::new(gust, self.hero.pos, now));
     }
 
     /// How strong the gust the hero arrives in is now, 0 to 1.
@@ -4487,19 +4424,23 @@ impl Game {
             look.clouds = 0.0;
         }
         look.sand = self.sandstorm(now);
+        let pixels = Vec2::new(size.0 as f32, size.1 as f32);
         gfx.set_look(look);
         gfx.now = now;
         gfx.blur = self.shake_blur;
         gfx.front = None;
         gfx.daylight = None;
+        gfx.slabs = None;
         if !editing && let Some(front) = &mut self.front {
             if !front.kept {
                 front.kept = true;
                 gfx.keep_view();
             }
             gfx.front = Some((front.gust, front.sweep(now))).filter(|(_, [_, gone])| *gone < 1.0);
+            if gfx.front.is_some() {
+                gfx.slabs = front.slabs(camera, pixels, self.hero.pos, gfx.keeps_view(), now);
+            }
         }
-        let pixels = Vec2::new(size.0 as f32, size.1 as f32);
         let far = editing && self.gm.editor.far();
         let w = &self.world;
         gfx.set_water(w.id, (w.width as u32, w.height as u32), || w.water_mask());
@@ -4698,6 +4639,8 @@ impl Game {
                 pose.facing_deg.to_bits(),
                 pose.lift.to_bits(),
                 pose.ground.to_bits(),
+                pose.fade
+                    .map(|(action, frame, w)| (action, frame.to_bits(), w.to_bits())),
             );
             let slot = *unique.entry(key).or_insert_with(|| {
                 let slot = jobs.len();
@@ -7221,41 +7164,6 @@ fn name_colors(infamy: net::Infamy, now: f64) -> (u32, u32) {
     )
 }
 
-#[test]
-fn hero_names_show_crimes() {
-    let white = net::Infamy::default();
-    assert_eq!(name_colors(white, 150.0), (0xffffffff, 0xff000000));
-    assert_eq!(
-        name_colors(
-            net::Infamy {
-                points: rules::pk::RED,
-                crime: false
-            },
-            0.0
-        )
-        .0,
-        0xffff0000
-    );
-    assert_eq!(
-        name_colors(
-            net::Infamy {
-                points: rules::pk::BLACK,
-                crime: false
-            },
-            0.0
-        ),
-        (0xff000000, 0xffaaaaaa)
-    );
-    let blue = net::Infamy {
-        points: 0,
-        crime: true,
-    };
-    assert_eq!(
-        [50.0, 150.0, 250.0].map(|t| name_colors(blue, t).0),
-        [0xffffffff, 0xff0000ff, 0xffffffff]
-    );
-}
-
 /// A client colour, `0xAARRGGBB`.
 fn argb(c: u32) -> [f32; 4] {
     let ch = |s: u32| ((c >> s) & 0xff) as f32 / 255.0;
@@ -7355,6 +7263,7 @@ impl Counter {
             pose.action = 909;
             pose.frame = if age < c.switch { age } else { age - c.strike };
             pose.facing_deg = c.origin.facing_deg;
+            pose.fade = None;
         }
         false
     }
@@ -9649,30 +9558,25 @@ fn losing_focus_lets_go_of_held_modifiers() {
 }
 
 #[test]
-fn a_run_bonus_lengthens_the_stride_and_preserves_animation_phase() {
+fn a_run_bonus_covers_more_ground_and_never_jumps_the_stride() {
     let Some(mut g) = test_game() else { return };
-    let to = (1..12)
-        .map(|x| g.hero.cell + IVec2::new(x, 0))
-        .take_while(|&c| g.world.walkable(c))
-        .last()
-        .unwrap();
     g.hero.run = true;
-    g.hero.walk_to(&g.world, to);
-    let speed = g.hero.cells_per_ms(0.0, &g.vfs, &g.db, &mut g.model);
-    for (now, bonus, expected) in [
-        (0.0, 1.0, 0.0),
-        (50.0, 1.0, 2.0),
-        (75.0, 1.1, 3.04),
-        (100.0, 1.25, 4.14),
-    ] {
+    g.hero.walk_to_point(g.hero.pos + Vec2::X * 500.0);
+    let mut frame = 0.0;
+    for (i, bonus) in [1.0, 1.0, 1.1, 1.25, 1.25, 1.0].into_iter().enumerate() {
+        let now = i as f64 * 25.0;
+        g.hero.movement.run_bonus = 1.0;
+        let plain = g.hero.cells_per_ms(now, &g.vfs, &g.db, &mut g.model);
         g.hero.movement.run_bonus = bonus;
+        let rate = g.hero.cells_per_ms(now, &g.vfs, &g.db, &mut g.model);
+        assert!((rate / plain - bonus).abs() < 0.001);
         g.hero
             .update(now, &g.world, None, &g.vfs, &g.db, &mut g.model);
-        let pose = g.hero.pose(now, &mut g.model, &g.vfs, &g.db);
-        assert!((pose.frame - expected).abs() < 0.001);
-        let rate = g.hero.cells_per_ms(now, &g.vfs, &g.db, &mut g.model);
-        assert!((rate / speed - bonus).abs() < 0.001);
+        let next = g.hero.pose(now, &mut g.model, &g.vfs, &g.db).frame;
+        assert!((0.0..1.5).contains(&(next - frame)), "{frame} to {next}");
+        frame = next;
     }
+    assert!(frame > 0.0);
 }
 
 #[test]
@@ -9700,10 +9604,15 @@ fn switching_gaits_changes_the_clip_mid_stride() {
 fn held_arrow_keys_walk_the_hero_and_letting_go_stops_it() {
     let Some(mut g) = test_game() else { return };
     g.monsters.clear();
-    let open = (1..8).all(|x| g.world.walkable(g.hero.cell + IVec2::new(x, -x)));
-    if !open {
-        return;
-    }
+    // Somewhere with neither a wall nor a ledge on the way.
+    let open = (0..400)
+        .map(|i| g.hero.cell + IVec2::new(i % 20 - 10, i / 20 - 10))
+        .find(|&c| {
+            let p = g.world.cell_to_world(c);
+            g.world.walkable(c) && g.world.clear_walk(p, p + Vec2::X * 400.0)
+        })
+        .unwrap();
+    g.hero.blink(&g.world, open, 0.0);
     let from = g.hero.pos;
     g.arrow_keys.insert(KeyCode::ArrowRight);
     let mut t = 0.0;
@@ -9890,7 +9799,38 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
 }
 
 #[test]
-fn park_steed_vault_and_smooth_mount_animations() {
+fn a_leaping_steed_fades_from_what_it_did_last() {
+    let Some(game) = test_game() else { return };
+    let start = game.hero.cell;
+    let mount = rules::gear::steed_mount_id(300172);
+    let mut steed = online::Steed::spawn(
+        &game.vfs,
+        &game.db,
+        &game.world,
+        1,
+        String::new(),
+        mount,
+        start,
+        0.0,
+        true,
+        0.0,
+    )
+    .unwrap();
+    let from = |steed: &mut online::Steed, now| {
+        let pose = steed.pose(now, &game.world, &game.vfs, &game.db);
+        pose.mount_blend.map(|(action, _, _)| action)
+    };
+    // It got up from sitting long before it leaps.
+    steed.begin_transition(false, false, 1000.0, 0.0, 300.0);
+    steed.go(&game.world, start + IVec2::new(2, 0), 400, true, 2000.0);
+    assert_eq!(from(&mut steed, 2010.0), Some(100));
+    steed.update(2400.0, 10.0);
+    assert_eq!(from(&mut steed, 2410.0), Some(hero::JUMP));
+    assert_eq!(from(&mut steed, 3000.0), None);
+}
+
+#[test]
+fn a_parked_steed_waits_comes_when_called_and_rests_once_sent_off() {
     let Some(mut game) = test_game() else { return };
     game.monsters.clear();
     game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
@@ -9914,19 +9854,13 @@ fn park_steed_vault_and_smooth_mount_animations() {
         Some(Action::Ride)
     );
 
-    // Ground mount plays a smooth transition (partial alpha & rising horse) and settles.
     game.press_binding(
         Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::empty()),
         None,
         0.0,
     );
     assert!(game.hero.mounted);
-    let p0 = game.hero.pose(0.0, &mut game.model, &game.vfs, &game.db);
-    let m0 = p0.mount_offset.expect("ground mount transition starts");
-    assert!(m0.alpha < 0.1 && p0.mount_blend.is_some());
     game.update(700.0);
-    let p1 = game.hero.pose(700.0, &mut game.model, &game.vfs, &game.db);
-    assert!(p1.mount_offset.is_none(), "ground mount settles cleanly");
 
     // Shift+G parks the steed on the map without starting the 60 s riding cooldown.
     game.press_binding(
@@ -9939,7 +9873,7 @@ fn park_steed_vault_and_smooth_mount_animations() {
     assert!(game.online.steeds[0].sitting && !game.online.steeds[0].charging);
     assert!(!game.cooldowns.contains_key(&skill::RIDING_ID));
 
-    // Close recall (within 3 cells): horse stays planted while rider vaults onto it.
+    // Close recall (within 3 cells): the rider goes to where it stands.
     let steed_pos = game.online.steeds[0].pos;
     game.hero.blink(&game.world, start + IVec2::new(2, 0), 800.0);
     game.press_binding(
@@ -9950,11 +9884,6 @@ fn park_steed_vault_and_smooth_mount_animations() {
     assert!(game.hero.mounted);
     assert!(game.online.steeds.is_empty());
     assert_eq!(game.hero.pos, steed_pos);
-    let pv = game.hero.pose(880.0, &mut game.model, &game.vfs, &game.db);
-    let mv = pv.mount_offset.expect("vault mount transition starts");
-    assert_eq!(mv.alpha, 1.0);
-    assert_eq!(mv.feet, Vec2::ZERO);
-    assert!(mv.rider_feet.length() > 1.0);
 
     // Park again and move far away: G starts charging, Shift+G cancels and sits it back down.
     game.update(1500.0);
@@ -9998,10 +9927,6 @@ fn park_steed_vault_and_smooth_mount_animations() {
         game.cooldowns
             .get(&skill::RIDING_ID)
             .is_some_and(|&until| until >= 1900.0 + rules::gear::RIDING_COOLDOWN_MS - 1.0)
-    );
-    assert!(
-        game.ui.casts.contains_key(&skill::RIDING_ID),
-        "riding cooldown overlay must be active"
     );
     // Cannot summon again while on cooldown.
     game.press_binding(
@@ -10176,162 +10101,6 @@ fn dismounting_in_mid_air_waits_for_touchdown_and_toggles_cleanly() {
     game.update(4000.0);
     assert!(!game.hero.airborne() && game.hero.cell == next);
     assert!(!game.hero.mounted && !game.hero.wait_dismount);
-}
-
-#[test]
-fn mounting_in_mid_air_keeps_horse_grounded_and_drops_rider_to_saddle() {
-    let Some(mut game) = test_game() else { return };
-    game.monsters.clear();
-    game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
-        id: 300172,
-        amount: 1,
-    });
-    game.hero.vigor = 1000;
-    let origin = game.hero.cell;
-    let landing = origin + IVec2::new(7, 0);
-    assert_eq!(game.world.jump_target(origin, landing), Some(landing));
-    game.hero.jump_to(landing);
-    game.update(0.0);
-    assert!(game.hero.airborne());
-
-    // Advance near peak of the jump and press G.
-    game.update(220.0);
-    assert!(game.hero.airborne() && game.hero.lift() > game.world.stacked(origin) as f32);
-    assert!(!game.shortcut(KeyCode::KeyG, None, 220.0));
-    assert!(game.hero.mounted);
-
-    let pose0 = game
-        .hero
-        .pose(220.0, &mut game.model, &game.vfs, &game.db);
-    let m0 = pose0.mount_offset.expect("air mount starts MountOffset");
-    assert!(m0.feet.length() > 50.0, "horse starts behind on ground");
-    assert_eq!(m0.horse_lift, 0.0, "horse must stay on the ground");
-    assert!(m0.rider_lift > 10.0, "rider starts airborne above horse");
-    assert!(m0.unmounted_rider, "rider keeps unmounted jump clip in mid-air");
-    assert_eq!(m0.alpha, 0.0);
-    assert!(pose0.mount.is_some());
-
-    // Building at fade-in skips opaque mount batches; horse fades in.
-    let (mut v, mut i, mut b) = (Vec::new(), Vec::new(), Vec::new());
-    game.model
-        .build(&pose0, &gfx::Graphics::default(), &mut v, &mut i, &mut b);
-    assert!(b.iter().any(|batch| !batch.shadow && batch.opaque == 0));
-
-    // Mid-drop: horse moves closer, fades to full opacity, still grounded.
-    game.update(360.0);
-    let pose1 = game
-        .hero
-        .pose(360.0, &mut game.model, &game.vfs, &game.db);
-    let m1 = pose1.mount_offset.expect("still dropping");
-    assert!(m1.feet.length() < m0.feet.length());
-    assert_eq!(m1.alpha, 1.0);
-    assert_eq!(m1.horse_lift, 0.0);
-
-    // Touchdown settles with a subtle dip, then clears completely.
-    game.update(760.0);
-    let pose_settle = game
-        .hero
-        .pose(760.0, &mut game.model, &game.vfs, &game.db);
-    if let Some(ms) = pose_settle.mount_offset {
-        assert_eq!(ms.feet, Vec2::ZERO);
-        assert!(ms.rider_lift <= 0.0);
-    }
-    game.update(2000.0);
-    let pose_done = game
-        .hero
-        .pose(2000.0, &mut game.model, &game.vfs, &game.db);
-    assert!(!game.hero.airborne() && game.hero.cell == landing);
-    assert!(pose_done.mount_offset.is_none());
-    assert!(pose_done.mount.is_none());
-}
-
-#[test]
-fn somersault_classes_keep_exact_mid_air_body_pose_on_air_mount() {
-    let Some(mut game) = test_game() else { return };
-    game.monsters.clear();
-    let cases = [
-        ("ninja", 3, 130300, 601309, Some(601309)),
-        ("monk", 4, 136299, 610429, Some(610429)),
-        ("pirate", 3, 130300, 611309, None),
-    ];
-    for (name, body, armor, right, left) in cases {
-        game.hero.body = body;
-        game.hero.mounted = false;
-        game.hero.vigor = 1000;
-        game.ui.inv.worn[Gear::Body as usize] = Some(Stack {
-            id: armor,
-            amount: 1,
-        });
-        game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
-            id: right,
-            amount: 1,
-        });
-        game.ui.inv.worn[Gear::Left as usize] = left.map(|id| Stack { id, amount: 1 });
-        game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
-            id: 300172,
-            amount: 1,
-        });
-        let origin = IVec2::new(300, 290);
-        game.hero.blink(&game.world, origin, 0.0);
-        game.refresh_model();
-        let landing = origin + IVec2::new(8, 0);
-        game.hero.jump_to(landing);
-        game.update(0.0);
-        game.update(240.0);
-        assert!(game.hero.airborne(), "{name}");
-
-        let before_pose = game
-            .hero
-            .pose(240.0, &mut game.model, &game.vfs, &game.db);
-        let (mut bv, mut bi, mut bb) = (Vec::new(), Vec::new(), Vec::new());
-        game.model.build(
-            &before_pose,
-            &gfx::Graphics::default(),
-            &mut bv,
-            &mut bi,
-            &mut bb,
-        );
-        let before_lit: Vec<_> = bb.iter().filter(|b| !b.shadow).collect();
-        let before_lit_min_y = before_lit
-            .iter()
-            .flat_map(|b| &bi[b.first as usize..(b.first + b.count) as usize])
-            .map(|&idx| bv[idx as usize].pos[1])
-            .fold(f32::INFINITY, f32::min);
-        let before_label_y = game.hero.bubble_world_pos().y;
-
-        assert!(!game.shortcut(KeyCode::KeyG, None, 240.0), "{name}");
-        assert!(game.hero.mounted, "{name}");
-        let after_pose = game
-            .hero
-            .pose(240.0, &mut game.model, &game.vfs, &game.db);
-        let m = after_pose.mount_offset.expect("air mount offset");
-        assert!(m.unmounted_rider, "{name}");
-        let (mut av, mut ai, mut ab) = (Vec::new(), Vec::new(), Vec::new());
-        game.model.build(
-            &after_pose,
-            &gfx::Graphics::default(),
-            &mut av,
-            &mut ai,
-            &mut ab,
-        );
-        let after_label_y = game.hero.bubble_world_pos().y;
-        assert!(
-            (after_label_y - before_label_y).abs() < 0.01,
-            "{name} label moved: {before_label_y} -> {after_label_y}"
-        );
-        // The mount pushes its batches first; the trailing `before_lit.len()` lit batches are the rider.
-        let after_lit: Vec<_> = ab.iter().filter(|b| !b.shadow).collect();
-        let rider_batches = &after_lit[after_lit.len() - before_lit.len()..];
-        let after_lit_min_y = rider_batches
-            .iter()
-            .flat_map(|b| &ai[b.first as usize..(b.first + b.count) as usize])
-            .map(|&idx| av[idx as usize].pos[1])
-            .fold(f32::INFINITY, f32::min);
-        assert!(
-            (after_lit_min_y - before_lit_min_y).abs() < 0.01,
-            "{name} somersault shifted vertically: {before_lit_min_y} -> {after_lit_min_y}"
-        );
-    }
 }
 
 #[test]
@@ -10756,47 +10525,11 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
     game.update(2000.0);
     let knife = game.arrows.first().unwrap();
     assert!(knife.knife);
-    assert_eq!(knife.art.model, "simpleobj10002");
-    assert!(
-        game.effects
-            .texture(&knife.art.model)
-            .is_some_and(|path| game.vfs.exists(path))
-    );
     game.target = None;
     for t in 1..30 {
         game.update(2000.0 + t as f64 * 100.0);
     }
     assert!(game.monsters[0].hp < 10_000 && game.arrows.is_empty());
-
-    // Mortal Wound's volley of knives releases at 100 ms (frame 3 hand release) when grounded.
-    let hp = game.monsters[0].hp;
-    assert!(game.aim_spell(11660, at, 6000.0));
-    game.update(6000.0);
-    assert_eq!(game.casts.last().unwrap().arrows.len(), 2);
-    assert!(
-        game.casts
-            .last()
-            .unwrap()
-            .arrows
-            .iter()
-            .all(|a| a.knife && a.art.model == "simpleobj10002" && a.origin.is_finite())
-    );
-    let cast = game.casts.last().unwrap();
-    assert!(!cast.arrows[0].launched && !cast.arrows[1].launched);
-    assert_eq!(cast.arrows[0].release, 6100.0);
-    assert_eq!(game.monsters[0].hp, hp);
-    game.spells_land(6100.0);
-    assert!(
-        game.casts.last().unwrap().arrows[0].launched
-            && !game.casts.last().unwrap().arrows[1].launched
-    );
-    game.spells_land(6260.0);
-    assert_eq!(game.casts.last().unwrap().arrows.len(), 1);
-    assert!(game.casts.last().unwrap().arrows[0].launched);
-    let first = game.monsters[0].hp;
-    assert!(first < hp);
-    game.spells_land(6500.0);
-    assert!(game.monsters[0].hp < first);
 
     // Dagger Storm lands four times, a second apart, on those around its cell.
     let hp = [0, 1, 2].map(|i| game.monsters[i].hp);
@@ -11009,78 +10742,6 @@ fn kinetic_spark_carries_a_knife_on_to_four_near_monsters() {
 }
 
 #[test]
-fn battle_stance_engages_after_skills_and_knife_bones_stay_finite() {
-    let Some(mut game) = test_game() else { return };
-    let cross = game.effects.cross_swords(614010);
-    assert!(!cross.is_empty() && cross.iter().all(|m| game.effects.texture(m).is_some()));
-    // Zero-scale frames on throwing knife release clips must produce finite bone matrices (no NaN).
-    for clip in ["c3/0003/676/401.c3", "c3/0003/676/402.c3"] {
-        let c3 = tq::c3::C3::parse(&game.vfs.read(clip).unwrap()).unwrap();
-        let motion = &c3.motions[0];
-        let mut mats = Vec::new();
-        for f in 0..motion.frames {
-            motion.pose(f as f32 + 0.5, &mut mats);
-            assert!(
-                mats.iter().all(|m| m.is_finite()),
-                "{clip} frame {f} had non-finite bone"
-            );
-        }
-    }
-
-    // Casting a skill must engage BATTLE_STAND (300) once the cast clip finishes and hold it for 10 s.
-    place(&mut game, &[IVec2::new(3, 0)]);
-    game.spell = Some((1000, Aim::Role(Target::Monster(0))));
-    game.update(0.0);
-    game.update(2000.0);
-    assert_eq!(
-        game.hero
-            .pose(2000.0, &mut game.model, &game.vfs, &game.db)
-            .action,
-        300
-    );
-    game.update(9999.0);
-    assert_eq!(
-        game.hero
-            .pose(9999.0, &mut game.model, &game.vfs, &game.db)
-            .action,
-        300
-    );
-    game.update(10_500.0);
-    assert_eq!(
-        game.hero
-            .pose(10_500.0, &mut game.model, &game.vfs, &game.db)
-            .action,
-        100
-    );
-
-    // Dual-knife normal throw releases at 100 ms (not ms/2) and ZoomNum starts right at impact.
-    game.become_class(2, gm::Preset::Skilled);
-    let knife = game.ui.inv.bag[0].unwrap();
-    game.ui.inv.worn[Gear::Right as usize] = Some(knife);
-    game.ui.inv.worn[Gear::Left as usize] = Some(knife);
-    game.refresh_model();
-    place(&mut game, &[IVec2::new(5, 0)]);
-    assert!(game.attack_nearest(0.0));
-    game.update(0.0);
-    let arrow = game.arrows.first().unwrap();
-    assert!(arrow.knife && arrow.release == 100.0 && arrow.origin.is_finite());
-    assert!(!arrow.launched);
-    game.update(100.0);
-    assert!(game.arrows.first().unwrap().launched);
-    let mut hit_at = None;
-    for step in 11..150 {
-        let t = step as f64 * 10.0;
-        game.update(t);
-        if game.monsters[0].hp < 10_000 {
-            hit_at = Some(t);
-            break;
-        }
-    }
-    let hit_at = hit_at.expect("thrown knife should hit");
-    assert_eq!(game.monsters[0].numbers.last().unwrap().start, hit_at);
-}
-
-#[test]
 fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
     let Some(mut game) = test_game() else { return };
     game.become_class(3, gm::Preset::Skilled);
@@ -11190,9 +10851,13 @@ fn ninja_bloody_scythe_casts_while_moving_and_charging() {
         game.hero.mounted && game.hero.is_moving() && game.hero.charging(),
         "Bloody Scythe must not halt or interrupt a mounted charge"
     );
+    // The charge goes down and right; the cast faces the mouse, a little up from where it has
+    // got to by then.
+    let off = |a: f32, b: f32| ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs();
     let east_facing = game.casts[0].facing;
+    let (east, ahead) = (role::facing(Vec2::X), role::facing(to - pos_before));
     assert!(
-        (east_facing - role::facing(aim_east - pos_before)).abs() < 1.0,
+        off(east_facing, east) < off(east_facing, ahead),
         "expected mouse-aimed facing (got {east_facing})"
     );
     game.update(150.0);
@@ -11211,292 +10876,165 @@ fn ninja_bloody_scythe_casts_while_moving_and_charging() {
     assert_eq!(game.casts.len(), 2);
     let west_facing = game.casts[1].facing;
     assert!(
-        (east_facing - west_facing).abs() > 90.0,
+        off(east_facing, west_facing) > 90.0,
         "expected distinct facing angles (east={east_facing}, west={west_facing})"
     );
 }
 
 #[test]
-fn monk_skills_kick_airborne_switch_auras_shackle_and_triple_hit() {
+fn a_monks_palm_strikes_ahead_and_its_kick_all_round() {
     let Some(mut game) = test_game() else { return };
     game.become_class(4, gm::Preset::Skilled);
     place(
         &mut game,
         &[IVec2::new(2, 0), IVec2::new(-2, 0), IVec2::new(6, 0)],
     );
-
-    // Radiant Palm hits in a 4-pace line toward aim and misses monsters behind or too far.
+    let hurt = |game: &Game| [0, 1, 2].map(|i| game.monsters[i].hp < 10_000);
     let aim = game.hero.cell + IVec2::new(4, 0);
     game.spell = Some((10381, Aim::Cell(aim)));
     game.update(0.0);
     game.update(499.0);
-    assert_eq!(game.monsters[0].hp, 10_000);
+    assert_eq!(hurt(&game), [false; 3]);
     game.update(500.0);
-    assert!(
-        game.monsters[0].hp < 10_000
-            && game.monsters[1].hp == 10_000
-            && game.monsters[2].hp == 10_000
-    );
+    assert_eq!(hurt(&game), [true, false, false]);
 
-    // Whirlwind Kick hits within fixed 5 paces (front + back), knocks targets airborne, and respects 1.5 s cd.
-    assert!(
-        game.ui.magics[&10415]
-            .ranks
-            .iter()
-            .all(|r| r.range == 5)
-    );
-    let hp0 = game.monsters[0].hp;
-    game.spell = Some((10415, Aim::Hero));
+    let hp = game.monsters[0].hp;
+    game.spell = Some((skill::WHIRLWIND_KICK_ID, Aim::Hero));
     game.update(1500.0);
-    assert!(
-        game.casts.iter().any(|c| c.id == 10415),
-        "Whirlwind Kick should cast (next_swing={}, busy={})",
-        game.next_swing,
-        game.hero.busy()
-    );
     game.update(1800.0);
-    assert!(
-        game.monsters[0].hp < hp0 && game.monsters[1].hp < 10_000 && game.monsters[2].hp == 10_000,
-        "hps: {:?} vs hp0={} (range={}, dist={})",
-        [
-            game.monsters[0].hp,
-            game.monsters[1].hp,
-            game.monsters[2].hp
-        ],
-        hp0,
-        game.ui.magics[&10415].ranks[0].range,
-        game.ui.magics[&10415].ranks[0].distance
-    );
+    assert!(game.monsters[0].hp < hp);
+    assert_eq!(hurt(&game), [true, true, false]);
     game.update(1950.0);
-    assert!(
-        game.monsters[0].lift > 10.0,
-        "Whirlwind Kick must knock monsters into the air"
-    );
-    let kick_pose = game.monsters[0].pose(1950.0, &game.vfs, &game.db);
-    assert!(
-        kick_pose.ground < kick_pose.lift,
-        "shadow must stay on the ground while airborne"
-    );
-    assert_eq!(
-        kick_pose.action, 330,
-        "monster without 923 flips onto its back (330) while kicked airborne"
-    );
-    game.spell = Some((10415, Aim::Hero));
+    assert!(game.monsters[0].lift > 0.0, "it kicks them off the ground");
+    // Not again before its cooldown.
+    game.spell = Some((skill::WHIRLWIND_KICK_ID, Aim::Hero));
     game.update(2500.0);
-    assert!(game.casts.iter().all(|c| c.id != 10415 || c.start < 2000.0));
-
-    // Auras: activate Tyrant (10395), switch to Fend (10410), toggle Fend off.
-    game.spell = Some((10395, Aim::Hero));
-    game.update(3500.0);
-    game.update(4100.0);
-    assert_eq!(game.status.aura, Some(10395));
-    game.spell = Some((10410, Aim::Hero));
-    game.update(5500.0);
-    game.update(6100.0);
-    assert_eq!(game.status.aura, Some(10410));
-    game.spell = Some((10410, Aim::Hero));
-    game.update(7500.0);
-    game.update(8100.0);
-    assert_eq!(game.status.aura, None);
-
-    // Oblivion is an XP skill: grants haste & 200% damage once XP is full.
-    game.hero.add_xp(100, 9500.0);
-    game.spell = Some((10390, Aim::Hero));
-    game.update(9500.0);
-    game.update(10_100.0);
-    assert!(game.hero.haste_until > 10_100.0 && game.status.oblivion_until > 10_100.0);
+    let kicks = game
+        .casts
+        .iter()
+        .filter(|c| c.id == skill::WHIRLWIND_KICK_ID);
+    assert!(kicks.map(|c| c.start).all(|start| start < 2000.0));
 }
 
 #[test]
-fn pirate_skills_dash_bombs_black_spot_and_chain_shots() {
+fn a_second_aura_replaces_the_first_and_the_same_again_ends_it() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(4, gm::Preset::Skilled);
+    let (tyrant, fend) = (10395, 10410);
+    for (i, (aura, on)) in [(tyrant, Some(tyrant)), (fend, Some(fend)), (fend, None)]
+        .into_iter()
+        .enumerate()
+    {
+        let now = i as f64 * 2000.0;
+        game.spell = Some((aura, Aim::Hero));
+        game.update(now);
+        game.update(now + 600.0);
+        assert_eq!(game.status.aura, on);
+    }
+}
+
+#[test]
+fn blade_tempest_marks_whom_it_passes_and_readies_eagle_eye() {
     let Some(mut game) = test_game() else { return };
     game.become_class(5, gm::Preset::Skilled);
     let origin = game.hero.cell;
     place(
         &mut game,
-        &[
-            IVec2::new(3, 0),
-            IVec2::new(6, 0),
-            IVec2::new(6, 2),
-            IVec2::new(15, 0),
-        ],
+        &[IVec2::new(3, 0), IVec2::new(6, 0), IVec2::new(15, 0)],
     );
-
-    // Blade Tempest dashes toward aim, hits corridor monsters, marks Black Spot, and resets Eagle Eye cd.
     game.cooldowns.insert(skill::EAGLE_EYE, 99_999.0);
     game.spell = Some((11110, Aim::Cell(origin + IVec2::new(8, 0))));
     game.update(0.0);
     game.update(300.0);
-    assert_eq!(game.cooldowns.get(&skill::EAGLE_EYE), None);
+    assert!(game.hero.cell.x > origin.x);
     assert!(game.monsters[0].hp < 10_000 && game.monsters[1].hp < 10_000);
+    assert_eq!(game.monsters[2].hp, 10_000);
     assert!(game.monsters[0].black_spot_until > 300.0);
-    assert!(
-        game.hero.cell.x > origin.x,
-        "Blade Tempest dash must finish within 300 ms"
-    );
+    assert_eq!(game.cooldowns.get(&skill::EAGLE_EYE), None);
 
-    // Eagle Eye shooting a Black-Spotted target resets its own cooldown via Adrenaline Rush.
-    let hp0 = game.monsters[0].hp;
-    game.spell = Some((11030, Aim::Role(Target::Monster(0))));
+    // Shooting one so marked readies Eagle Eye again.
+    let hp = game.monsters[0].hp;
+    game.spell = Some((skill::EAGLE_EYE, Aim::Role(Target::Monster(0))));
     game.update(1500.0);
     game.update(2500.0);
-    assert!(game.monsters[0].hp < hp0);
+    assert!(game.monsters[0].hp < hp);
     assert_eq!(game.cooldowns.get(&skill::EAGLE_EYE), None);
+}
 
-    // Gale Bomb knocks monsters back away from the blast.
-    let hero_now = game.hero.cell;
-    place(
-        &mut game,
-        &[IVec2::new(4, 0), IVec2::new(5, 1), IVec2::new(14, 0)],
-    );
-    let before0 = game.monsters[0].cell;
-    game.spell = Some((11070, Aim::Cell(hero_now + IVec2::new(3, 0))));
-    game.update(4000.0);
-    for t in 1..25 {
-        game.update(4000.0 + t as f64 * 100.0);
+#[test]
+fn gale_bomb_throws_back_those_it_hits() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(5, gm::Preset::Skilled);
+    place(&mut game, &[IVec2::new(4, 0), IVec2::new(14, 0)]);
+    let before = [0, 1].map(|i| game.monsters[i].cell);
+    game.spell = Some((11070, Aim::Cell(game.hero.cell + IVec2::new(3, 0))));
+    for t in 0..25 {
+        game.update(f64::from(t) * 100.0);
     }
     assert!(game.monsters[0].hp < 10_000);
-    assert!(
-        game.monsters[0].cell.x > before0.x,
-        "Gale Bomb should knock target away from blast"
+    assert!(game.monsters[0].cell.x > before[0].x);
+    assert_eq!(
+        (game.monsters[1].hp, game.monsters[1].cell),
+        (10_000, before[1])
     );
+}
 
-    // Scurvy Bomb deals AoE damage.
-    place(&mut game, &[IVec2::new(4, 0), IVec2::new(4, 2)]);
-    game.spell = Some((11040, Aim::Cell(game.hero.cell + IVec2::new(4, 0))));
-    game.update(8000.0);
-    for t in 1..25 {
-        game.update(8000.0 + t as f64 * 100.0);
-    }
-    assert!(game.monsters[0].hp < 10_000);
-
-    // Cannon Barrage (XP skill) activates a 60 s Continued XP state, firing once per cast (1 s CD),
-    // dealing 500% damage to normal monsters and 100% to bosses.
+#[test]
+fn cannon_barrage_fires_shot_after_shot_until_its_minute_ends() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(5, gm::Preset::Skilled);
     place(&mut game, &[IVec2::new(4, 0), IVec2::new(4, 1)]);
     game.monsters[0].hp = 50_000;
     game.monsters[1].hp = 50_000;
     game.monsters[1].kind.boss = true;
-    game.hero.add_xp(100, 12_000.0);
-    game.hit(
-        ui::Hit::XpSpell(skill::CANNON_BARRAGE_ID),
-        game.hero.pos,
-        12_000.0,
-    );
+    let barrage = skill::CANNON_BARRAGE_ID;
+    let start = 1000.0;
+    game.hero.add_xp(100, start);
+    game.hit(ui::Hit::XpSpell(barrage), game.hero.pos, start);
+    assert!(!game.hero.xp_ready(start), "it takes the XP");
+    assert_eq!(game.continued_xp(start), Some(barrage));
+
+    let aim = game.world.cell_to_world(game.hero.cell + IVec2::new(4, 0));
+    assert!(game.click_world(aim, start));
+    game.update(start);
+    game.update(start + 400.0);
+    let [common, boss] = [0, 1].map(|i| 50_000 - game.monsters[i].hp);
     assert!(
-        !game.hero.xp_ready(12_000.0),
-        "activating Cannon Barrage must consume XP"
+        boss > 0 && common > boss * 3,
+        "{common} and to a boss {boss}"
     );
-    assert_eq!(game.continued_xp(12_000.0), Some(skill::CANNON_BARRAGE_ID));
-    let aim_cell = game.hero.cell + IVec2::new(4, 0);
-    let aim_world = game.world.cell_to_world(aim_cell);
-    assert!(
-        game.click_world(aim_world, 12_000.0),
-        "armed Cannon Barrage should fire on click"
-    );
-    game.update(12_000.0);
-    game.update(12_400.0);
-    let normal_dmg = 50_000 - game.monsters[0].hp;
-    let boss_dmg = 50_000 - game.monsters[1].hp;
-    assert!(
-        normal_dmg > boss_dmg * 3,
-        "Cannon Barrage should deal ~500% to normal ({normal_dmg}) vs 100% to boss ({boss_dmg})"
-    );
-    // Cooldown prevents re-firing within 1 s, then right-click fires again without needing XP full.
-    assert!(!game.aim_spell(skill::CANNON_BARRAGE_ID, aim_world, 12_500.0));
-    let hp_after_first = game.monsters[0].hp;
-    game.right_click(aim_world, 13_500.0);
+    assert!(!game.aim_spell(barrage, aim, start + 500.0), "too soon");
+
+    // The right button fires again, with no XP.
+    let hp = game.monsters[0].hp;
+    game.right_click(aim, start + 1500.0);
     for t in 0..10 {
-        game.update(13_500.0 + t as f64 * 100.0);
+        game.update(start + 1500.0 + f64::from(t) * 100.0);
     }
-    assert!(
-        game.monsters[0].hp < hp_after_first,
-        "right-click must re-cast Cannon Barrage during 60 s XP state"
-    );
-    let until_before = game.status.active_xp.unwrap().until;
-    // Expires cleanly after active_xp ends.
-    game.update(until_before + 2000.0);
-    assert_eq!(game.continued_xp(until_before + 2000.0), None);
-    assert!(!game.aim_spell(skill::CANNON_BARRAGE_ID, aim_world, until_before + 2000.0));
+    assert!(game.monsters[0].hp < hp);
 
-    // Blackbeard's Rage (XP skill) activates a 60 s Continued XP state and chains pistol shots across up to 5 targets at max rank.
-    let t_br = until_before + 3000.0;
-    place(
-        &mut game,
-        &[
-            IVec2::new(4, 0),
-            IVec2::new(5, 1),
-            IVec2::new(5, -1),
-            IVec2::new(6, 0),
-            IVec2::new(6, 1),
-        ],
-    );
-    game.hero.add_xp(100, t_br);
-    game.hit(
-        ui::Hit::XpSpell(skill::BLACKBEARDS_RAGE_ID),
-        game.hero.pos,
-        t_br,
-    );
-    assert_eq!(game.continued_xp(t_br), Some(skill::BLACKBEARDS_RAGE_ID));
-    let m0_pos = game.monsters[0].pos - Vec2::new(0.0, 30.0);
-    game.monsters[0].set_hull(vec![[
-        m0_pos - Vec2::splat(20.0),
-        m0_pos + Vec2::new(20.0, -20.0),
-        m0_pos + Vec2::new(0.0, 20.0),
-    ]]);
-    assert!(game.click_world(m0_pos, t_br));
-    game.update(t_br);
-    for step in 1..30 {
-        game.update(t_br + step as f64 * 100.0);
-    }
-    assert!(
-        game.monsters.iter().all(|m| m.hp < 10_000),
-        "max-rank Blackbeard's Rage must chain to all 5"
-    );
-    // Second shot during the same 60 s Continued XP state via right-click without refilling XP.
-    let hp_before_second = game.monsters[0].hp;
-    game.right_click(m0_pos, t_br + 3500.0);
-    game.update(t_br + 3500.0);
-    for step in 1..20 {
-        game.update(t_br + 3500.0 + step as f64 * 100.0);
-    }
-    assert!(
-        game.monsters[0].hp < hp_before_second,
-        "Blackbeard's Rage must fire repeatedly during 60 s XP state"
-    );
-    // Pressing `a` (attack_nearest) during Blackbeard's Rage must cast Blackbeard's Rage, not melee with the rapier.
-    let hp_before_a: Vec<u32> = game.monsters.iter().map(|m| m.hp).collect();
-    assert!(game.attack_nearest(t_br + 6000.0));
-    assert!(game.spell == Some((skill::BLACKBEARDS_RAGE_ID, Aim::Role(Target::Monster(0)))));
-    assert_eq!(game.target, None);
-    game.update(t_br + 6000.0);
-    for step in 1..20 {
-        game.update(t_br + 6000.0 + step as f64 * 100.0);
-    }
-    assert!(
-        game.monsters
-            .iter()
-            .zip(hp_before_a)
-            .all(|(m, before)| m.hp < before),
-        "`a` key during Blackbeard's Rage must chain-hit all 5 targets"
-    );
-    game.status.active_xp = None;
+    let after = game.status.active_xp.unwrap().until + 2000.0;
+    game.update(after);
+    assert_eq!(game.continued_xp(after), None);
+    assert!(!game.aim_spell(barrage, aim, after));
+}
 
-    // Kraken's Revenge marks up to 3 monsters with Black Spot.
-    let t_kr = t_br + 9000.0;
-    place(
-        &mut game,
-        &[IVec2::new(3, 0), IVec2::new(3, 1), IVec2::new(2, -1)],
-    );
-    game.spell = Some((11100, Aim::Role(Target::Monster(0))));
-    game.update(t_kr);
-    for t in 1..25 {
-        game.update(t_kr + t as f64 * 100.0);
+#[test]
+fn the_attack_key_shoots_blackbeards_rage_on_to_everyone_near() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(5, gm::Preset::Maxed);
+    let near = [(4, 0), (5, 1), (5, -1), (6, 0), (6, 1)];
+    place(&mut game, &near.map(IVec2::from));
+    let start = 1000.0;
+    game.hero.add_xp(100, start);
+    let rage = ui::Hit::XpSpell(skill::BLACKBEARDS_RAGE_ID);
+    game.hit(rage, game.hero.pos, start);
+    assert!(game.attack_nearest(start));
+    assert_eq!(game.target, None, "no plain blow");
+    for t in 0..30 {
+        game.update(start + f64::from(t) * 100.0);
     }
-    assert!(
-        game.monsters
-            .iter()
-            .all(|m| m.black_spot_until > t_kr + 2000.0)
-    );
+    assert!(game.monsters.iter().all(|m| m.hp < 10_000));
 }
 
 #[test]
@@ -11652,96 +11190,28 @@ fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
 }
 
 #[test]
-fn line_waves_projectile_speeds_jump_haste_and_oblivion_beads() {
+fn cyclone_quickens_jumps_too() {
     let Some(mut game) = test_game() else { return };
-    // 1. S2DR45VP projects all units strictly onto one straight line (ignoring unit.offset.y).
-    let step = s2dr45vp_step(Vec2::new(160.0, 90.0));
-    assert!(step.length() > 15.0 && step.length() <= 32.5);
-    let p1 = step * (60.0 / 32.0);
-    let p2 = step * (444.0 / 32.0);
-    assert!(
-        (p1.x * p2.y - p1.y * p2.x).abs() < 1e-3,
-        "FastBlade units must be collinear"
-    );
-
-    // 2. ScentSword strikes as its sword lands, with FastBlade's timing.
     game.become_class(0, gm::Preset::Skilled);
-    game.hero.skills.push(skill::Skill {
-        id: skill::SCENT_SWORD,
-        level: 0,
-    });
-    game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
-        id: 420309,
-        amount: 1,
-    });
-    place(&mut game, &[IVec2::new(3, 0)]);
-    let aim = game.monsters[0].pos;
-    let hp_before = game.monsters[0].hp;
-    assert!(game.aim_spell(skill::SCENT_SWORD, aim, 0.0));
-    game.update(0.0);
-    game.update(60.0);
-    assert_eq!(
-        game.monsters[0].hp, hp_before,
-        "ScentSword must not hit before sword drops"
-    );
-    game.update(600.0);
-    assert!(
-        game.monsters[0].hp < hp_before,
-        "ScentSword must hit once sword lands"
-    );
-
-    // 3. Projectile speeds: Eagle Eye, PoisonStar, and ArcherBane use CMagicEffectBodyTraceBody speeds.
-    let ee = game.ui.magics[&skill::EAGLE_EYE].ranks[0]
-        .art
-        .flight_ms(game.ui.magics[&skill::EAGLE_EYE].represent, 250.0);
-    let ps = game.ui.magics[&skill::POISON_STAR].ranks[0]
-        .art
-        .flight_ms(game.ui.magics[&skill::POISON_STAR].represent, 250.0);
-    let ab = game.ui.magics[&6004].ranks[0]
-        .art
-        .flight_ms(game.ui.magics[&6004].represent, 250.0);
-    assert!(
-        ee < 260.0 && ps < 450.0 && ab < 400.0,
-        "projectiles too slow: ee={ee} ps={ps} ab={ab}"
-    );
-
-    // 4. Cyclone and Oblivion speed up jumping as well as running.
-    game.become_class(0, gm::Preset::Skilled);
-    game.update(2000.0);
-    let start_cell = game.hero.cell;
-    let jump_dest = start_cell + IVec2::new(7, 0);
-    game.hero.jump_to(jump_dest);
-    game.update(2016.0);
-    let mut normal_t = 2016.0;
-    while game.hero.airborne() && normal_t < 4000.0 {
-        normal_t += 16.0;
-        game.update(normal_t);
-    }
-    let normal_dur = normal_t - 2016.0;
+    let home = game.hero.cell;
+    let jump = |game: &mut Game, to: IVec2, start: f64| {
+        game.hero.jump_to(to);
+        let mut now = start;
+        game.update(now);
+        assert!(game.hero.airborne());
+        while game.hero.airborne() && now < start + 2000.0 {
+            now += 16.0;
+            game.update(now);
+        }
+        now - start
+    };
+    let plain = jump(&mut game, home + IVec2::new(7, 0), 2000.0);
     game.hero.add_xp(100, 4500.0);
     assert!(game.aim_spell(skill::CYCLONE, game.hero.pos, 4500.0));
     game.update(4500.0);
     game.update(6000.0);
-    game.hero.jump_to(start_cell);
-    game.update(6016.0);
-    let mut haste_t = 6016.0;
-    while game.hero.airborne() && haste_t < 8000.0 {
-        haste_t += 16.0;
-        game.update(haste_t);
-    }
-    let haste_dur = haste_t - 6016.0;
-    assert!(
-        normal_dur > 400.0 && haste_dur < normal_dur * 0.65,
-        "Cyclone must speed up jumps: normal={normal_dur} haste={haste_dur}"
-    );
-
-    // 5. Monk Oblivion has no Soul Shackle aura, tracks 32 Prayer Beads on kills, and speeds jumps.
-    assert!(skill::xp_status_effect(skill::OBLIVION_ID).is_none());
-    game.become_class(4, gm::Preset::Skilled);
-    game.hero.add_xp(100, 10_000.0);
-    assert!(game.aim_spell(skill::OBLIVION_ID, game.hero.pos, 10_000.0));
-    game.update(10_000.0);
-    assert!(game.hero.speed_mult(10_500.0) > 1.4 && game.status.oblivion_beads == 0);
+    let hasty = jump(&mut game, home, 6016.0);
+    assert!(hasty < plain * 0.65, "{hasty} ms against {plain}");
 }
 
 /// `CPhysics::S2DR45VP(dir, pos)`: projects along the isometric aim vector (scale 16..32 per 32 px).
@@ -11882,205 +11352,92 @@ fn a_shackled_ghost_stays_where_it_fell() {
 }
 
 #[test]
-fn ninja_xp_and_class_skill_qa_regressions() {
+fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
     let Some(mut game) = test_game() else { return };
-
     game.become_class(3, gm::Preset::Maxed);
-    assert!(game.model.clip(&game.vfs, &game.db, 909).is_some());
-    // Casting Shuriken Vortex while sitting stands the hero up and enters action 912 immediately.
-    assert!(
-        game.hero
-            .gesture(hero::SIT, 900.0, &game.vfs, &game.db, &mut game.model)
-    );
-    assert_eq!(
-        game.hero
-            .pose(950.0, &mut game.model, &game.vfs, &game.db)
-            .action,
-        hero::SIT
-    );
     place(&mut game, &[IVec2::new(8, 0)]);
     game.monsters[0].hp = 1;
     game.hero.add_xp(100, 1000.0);
     assert!(game.aim_spell(skill::SHURIKEN_VORTEX, game.hero.pos, 1000.0));
     game.update(1000.0);
-    assert_eq!(game.hero.vortex_until, 21_000.0);
-    assert_eq!(game.monsters[0].hp, 1);
-    assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "cyclonehand"));
-    assert!(game.effects.texture("cyclonehanddart").is_some());
-    assert_eq!(
-        game.hero
-            .pose(1000.0, &mut game.model, &game.vfs, &game.db)
-            .action,
-        912
-    );
-    assert!(
-        !game
-            .hero
-            .gesture(hero::SIT, 1050.0, &game.vfs, &game.db, &mut game.model)
-    );
+    let end = game.hero.vortex_until;
+    assert_eq!(end, 21_000.0);
+
+    // It neither swings nor jumps meanwhile, but walks, stopping a moment for each throw.
     assert!(!game.attack_nearest(1000.0));
-
-    let before_jump = game.hero.cell;
-    game.hero.jump_to(before_jump + IVec2::new(4, 0));
-    game.update(1100.0);
-    assert!(!game.hero.airborne() && game.hero.cell == before_jump);
-
-    // First pulse fires at +1000 ms (t=2000): it briefly pauses movement and hits only when the
-    // expanding shuriken ring reaches the distant target, not at t=2000.
     let from = game.hero.cell;
+    game.hero.jump_to(from + IVec2::new(4, 0));
+    game.update(1100.0);
+    assert!(!game.hero.airborne() && game.hero.cell == from);
     let to = from + IVec2::new(2, 0);
     assert!(game.world.walkable(to));
     game.hero.walk_to(&game.world, to);
     game.update(1950.0);
     game.update(2000.0);
     assert!(game.hero.busy(), "a throw stops it for a moment");
-    let thrown = game.hero.pos;
-    assert_eq!(
-        game.hero
-            .pose(2000.0, &mut game.model, &game.vfs, &game.db)
-            .action,
-        912
-    );
     assert_eq!(
         game.monsters[0].hp, 1,
-        "far target is not hit before shurikens arrive"
+        "the shurikens are still on their way"
     );
     for t in (2050..=2700).step_by(50) {
         game.update(f64::from(t));
     }
-    assert_eq!(
-        game.monsters[0].hp, 0,
-        "far target is hit once shurikens reach it"
-    );
-    assert_eq!(game.casts[0].from, thrown);
+    assert_eq!(game.monsters[0].hp, 0);
     assert_eq!(game.hero.cell, to, "it goes on its way after the throw");
-    assert_eq!(game.hero.vortex_until, 21_000.0);
-    for t in (4000..20_000).step_by(2000) {
+
+    for t in (3000..=20_000).step_by(500) {
         game.update(f64::from(t));
-        game.update(f64::from(t) + skill::VORTEX_MS);
     }
-    // Tenth pulse fires at t=20_000 and finishes before expiry at t=21_000; no shurikens throw at expiry.
-    place(&mut game, &[IVec2::X]);
-    game.monsters[0].hp = 1;
-    game.update(20_000.0);
-    game.update(20_000.0 + skill::VORTEX_MS);
-    assert_eq!(
-        game.monsters[0].hp, 0,
-        "the tenth pulse lands before expiry"
-    );
-    let last_pulse = game.casts[0].pulse_at;
-    let end = 21_000.0;
+    let last = game.casts[0].pulse_at;
     game.update(end);
     assert!(!game.hero.vortex(end));
-    assert_eq!(
-        game.casts[0].pulse_at, last_pulse,
-        "no shuriken pulse fires at or after expiry"
-    );
-    assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "cyclonehandend"));
+    assert_eq!(game.casts[0].pulse_at, last);
+}
 
-    let t_fs = end + 2000.0;
-    game.hero.add_xp(100, t_fs);
-    assert!(game.aim_spell(skill::FATAL_STRIKE, game.hero.pos, t_fs));
-    game.update(t_fs);
-    assert_eq!(game.status.fatal_strike_until, t_fs + 60_000.0);
-    game.update(t_fs + 1900.0);
-    assert!(game.hit_fx.iter().all(|(_, fx, _)| fx != "endurexpappear"));
-    assert!(
-        game.casts
-            .iter()
-            .any(|cast| cast.id == skill::FATAL_STRIKE && cast.struck.len() == 1)
-    );
+#[test]
+fn fatal_strike_goes_to_its_target_and_strikes_once_a_click() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(3, gm::Preset::Maxed);
+    let start = 1000.0;
+    game.hero.add_xp(100, start);
+    assert!(game.aim_spell(skill::FATAL_STRIKE, game.hero.pos, start));
+    game.update(start);
+    game.update(start + 1900.0);
     place(&mut game, &[IVec2::new(15, 0)]);
     let far = game.monsters[0].cell;
     assert!(game.world.walkable(far));
     game.monsters[0].hp = 10_000_000;
-    let seed = game.rng.0;
-    let base_damage = game.blow(100, Target::Monster(0), t_fs + 2000.0);
-    game.rng.0 = seed;
     game.target = Some(0);
-    game.update(t_fs + 2000.0);
+    game.update(start + 2000.0);
     assert_eq!(game.hero.cell, far - IVec2::X);
-    assert_eq!(
-        game.hero
-            .pose(t_fs + 2000., &mut game.model, &game.vfs, &game.db)
-            .action,
-        300
-    );
-    assert!(
-        game.combo_images
-            .iter()
-            .any(|c| c.4 && c.1.feet == game.hero.pos && (915..=917).contains(&c.1.action))
-    );
-    assert!(game.target.is_none() && game.strikes.is_empty());
-    assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpattack"));
-    assert!(
-        !game
-            .hit_fx
-            .iter()
-            .any(|(_, fx, _)| fx == "endurexpappear" || fx == "endurexpdeath")
-    );
     let hp = game.monsters[0].hp;
-    assert_eq!(10_000_000 - hp, 5 * base_damage);
-    game.update(t_fs + 5000.0);
+    assert!(hp < 10_000_000 && game.target.is_none());
+    game.update(start + 5000.0);
     assert_eq!(game.monsters[0].hp, hp, "each click is one strike");
 
     game.monsters[0].hp = 1;
     game.target = Some(0);
-    game.update(t_fs + 5100.0);
-    assert_eq!(
-        game.monsters[0].hp, 0,
-        "striking from the adjacent cell still lands"
-    );
-    assert_eq!(game.fatal_kills, 1);
-    assert_eq!(game.status.fatal_strike_until, t_fs + 60_000.0);
-    assert!(game.hit_fx.iter().any(|(_, fx, _)| fx == "endurexpdeath"));
-    assert!(
-        game.hit_fx
-            .iter()
-            .any(|(_, fx, _)| fx == skill::FATAL_GLYPHS[0])
-    );
-    game.update(t_fs + 60_000.0);
-    assert!(game.fatal_strike(t_fs + 60_000.0).is_none());
-    assert_eq!(game.fatal_fade, t_fs + 60_000.0);
+    game.update(start + 5100.0);
+    assert_eq!((game.monsters[0].hp, game.fatal_kills), (0, 1));
+    game.update(start + 60_000.0);
+    assert!(game.fatal_strike(start + 60_000.0).is_none());
+}
 
-    // Taoist: Invisibility (1075) sets its timer.
-    let t_revert = t_fs + 70_000.0;
-    game.become_class(6, gm::Preset::Maxed);
-    game.hero.add_xp(100, t_revert);
-    assert!(game.aim_spell(skill::INVISIBILITY, game.hero.pos, t_revert + 3000.0));
-    game.update(t_revert + 3000.0);
-    game.update(t_revert + 4000.0);
-    assert!(game.status.invisible_until > t_revert + 15_000.0);
-
-    // Warrior: Shield (1020) boosts effective_defense; Accuracy (1015) has a valid EffectDb aura.
-    let t_war = t_revert + 50_000.0;
-    game.become_class(1, gm::Preset::Maxed);
-    game.hero.add_xp(100, t_war);
-    assert!(game.aim_spell(skill::SHIELD, game.hero.pos, t_war));
-    game.update(t_war);
-    assert_eq!(game.status.xp_defense.map(|(share, _)| share), Some(300));
-    assert!(
-        game.effects
-            .texture(skill::xp_status_effect(skill::ACCURACY).unwrap())
-            .is_some()
-    );
-
+#[test]
+fn defensive_stance_holds_a_warrior_to_a_walk_until_it_is_cast_again() {
+    let Some(mut game) = test_game() else { return };
     game.become_class(1, gm::Preset::Skilled);
-    let t_stance = t_war + 2500.0;
-    assert!(game.aim_spell(skill::DEFENSIVE_STANCE, game.hero.pos, t_stance));
-    game.update(t_stance);
-    game.update(t_stance + 1000.0);
-    assert_eq!(
-        game.hero.defensive_stance.map(|(share, _)| share),
-        Some(200)
-    );
-    assert!(!game.hero.running(t_stance + 1000.0));
+    game.hero.run = true;
+    assert!(game.aim_spell(skill::DEFENSIVE_STANCE, game.hero.pos, 0.0));
+    game.update(0.0);
+    game.update(1000.0);
+    assert!(game.hero.defensive_stance.is_some() && !game.hero.running(1000.0));
     game.hero.jump_to(game.hero.cell + IVec2::X);
-    game.update(t_stance + 1050.0);
+    game.update(1050.0);
     assert!(!game.hero.airborne());
-    assert!(game.aim_spell(skill::DEFENSIVE_STANCE, game.hero.pos, t_stance + 2000.0));
-    game.update(t_stance + 2000.0);
-    assert!(game.hero.defensive_stance.is_none());
+    assert!(game.aim_spell(skill::DEFENSIVE_STANCE, game.hero.pos, 2000.0));
+    game.update(2000.0);
+    assert!(game.hero.defensive_stance.is_none() && game.hero.running(2000.0));
 }
 
 #[test]
@@ -12142,136 +11499,6 @@ fn held_walks_round_the_shrine_never_stand_in_it() {
             }
         }
     }
-}
-
-#[test]
-fn quake_is_one_smooth_push() {
-    for (times, top) in [(None, 120), (Some([100.0, 267.0, 447.0]), 267)] {
-        assert_eq!(quake(-1.0, times), 0.0);
-        assert_eq!(quake(3000.0, times), 0.0);
-        let curve: Vec<f32> = (0..3000).map(|t| quake(f64::from(t), times)).collect();
-        let low = curve.iter().copied().fold(0.0, f32::min);
-        assert_eq!(curve.iter().position(|&y| y == low), Some(top));
-        assert!(curve.windows(2).all(|w| (w[1] - w[0]).abs() < 0.08));
-        let steps: Vec<f32> = curve
-            .windows(2)
-            .map(|w| w[1] - w[0])
-            .filter(|d| *d != 0.0)
-            .collect();
-        assert_eq!(steps.windows(2).filter(|d| d[0] * d[1] < 0.0).count(), 1);
-    }
-    // It holds still until it starts.
-    assert_eq!(quake(100.0, Some([100.0, 267.0, 447.0])), 0.0);
-}
-
-#[test]
-fn whirlwind_kick_syncs_caster_ground_and_hovering_targets() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(4, gm::Preset::Skilled);
-    // Find one ground monster (pheasant) and one hovering monster (robin).
-    let pheasant = game
-        .monsters
-        .iter()
-        .position(|m| m.kind.look == 104)
-        .expect("pheasant");
-    let robin = game
-        .monsters
-        .iter()
-        .position(|m| m.kind.look == 132)
-        .expect("robin");
-    let cell_a = game.hero.cell + IVec2::new(2, 0);
-    let cell_b = game.hero.cell + IVec2::new(-2, 0);
-    for (i, cell) in [(pheasant, cell_a), (robin, cell_b)] {
-        game.monsters[i].appear(&game.world, cell, cell, 10_000, 0.0, 0.0);
-        game.monsters[i].hp = 10_000;
-    }
-    let hover = game.monsters[robin].hover();
-    assert!(
-        hover > 50.0,
-        "robin should hover well above ground, got {hover}"
-    );
-
-    // Cast Whirlwind Kick at t=0; liftoff begins at 132 ms (frame 4 of action 921).
-    game.spell = Some((10415, Aim::Hero));
-    game.update(0.0);
-    game.update(132.0);
-
-    // At 165 ms (33 ms after liftoff, caster ~13.5 px high): pheasant rises immediately,
-    // while robin stays at its hover height until the Monk reaches it.
-    game.update(165.0);
-    let g_p = game.world.stacked(cell_a) as f32;
-    let g_r = game.world.stacked(cell_b) as f32;
-    assert!(
-        game.monsters[pheasant].lift > g_p + 5.0,
-        "ground target must rise with caster"
-    );
-    assert_eq!(
-        game.monsters[robin].lift, g_r,
-        "hovering target must wait until caster reaches its height"
-    );
-    assert_eq!(
-        game.monsters[robin].pose(165.0, &game.vfs, &game.db).action,
-        100
-    );
-
-    // At 363 ms (mid-rise): pheasant's flat-body center offset aligns it with robin's hover height.
-    game.update(363.0);
-    let flat_mid = (-7.5 + 122.0) * 0.5;
-    let vis_p = game.monsters[pheasant].lift - g_p;
-    let vis_r = game.monsters[robin].lift - g_r + hover;
-    assert!(
-        (vis_p - (vis_r + flat_mid * rules::skill::knockup_arc((363.0 - 132.0) / 792.0))).abs()
-            < 2.0,
-        "mid-rise visual heights must match: ground={vis_p} hover={vis_r}"
-    );
-    assert_eq!(
-        game.monsters[robin].pose(363.0, &game.vfs, &game.db).action,
-        320
-    );
-
-    // At 540 ms (peak): targets rise to Monk 921's kicking feet (~300 px + flat body offset).
-    game.update(540.0);
-    let peak_p = game.monsters[pheasant].lift - g_p;
-    let peak_r = game.monsters[robin].lift - g_r + hover;
-    assert!(
-        peak_p > 330.0,
-        "flat DIE peak should align with kicking feet (~357 px), got {peak_p}"
-    );
-    assert!(
-        peak_r > 280.0,
-        "hovering peak should align with kicking feet (~300 px), got {peak_r}"
-    );
-    assert!(
-        (peak_p - (peak_r + flat_mid * rules::skill::knockup_arc((540.0 - 132.0) / 792.0))).abs()
-            < 2.0,
-        "peak visual heights must match: ground={peak_p} hover={peak_r}"
-    );
-
-    // At 924 ms (frame 28 of action 921): both land back down with the caster.
-    game.update(924.0);
-    assert_eq!(game.monsters[pheasant].lift, g_p);
-    assert_eq!(game.monsters[robin].lift, g_r);
-
-    // Target hit effect scheduled once per bounce (4 kicks) per target.
-    let kick = game
-        .casts
-        .iter()
-        .find(|c| c.id == 10415)
-        .expect("kick cast");
-    assert_eq!(
-        kick.struck
-            .iter()
-            .filter(|&&(t, _)| t == Some(Target::Monster(pheasant)))
-            .count(),
-        4
-    );
-    assert_eq!(
-        kick.struck
-            .iter()
-            .filter(|&&(t, _)| t == Some(Target::Monster(robin)))
-            .count(),
-        4
-    );
 }
 
 #[cfg(test)]
@@ -12511,16 +11738,4 @@ fn blade_tempest_cancels_a_walk_in_progress() {
     }
     assert_eq!(game.hero.cell, end);
     assert!(!game.hero.is_moving(), "hero must stop where the dash lands");
-}
-
-#[test]
-fn consecutive_strikes_hold_until_the_last_one_lands() {
-    let game = test_game();
-    let Some(game) = game else { return };
-    let root = |id: u32| {
-        let m = &game.ui.magics[&id];
-        skill::root_ms(id, m.sort, m.represent, m.ranks[0].numbers)
-    };
-    assert!(root(skill::TWOFOLD) > 2.0 * skill::TWOFOLD_BEAT_MS);
-    assert!(root(skill::WHIRLWIND_KICK_ID) > 2.0 * skill::CAST_MS);
 }

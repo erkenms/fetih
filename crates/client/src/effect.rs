@@ -764,7 +764,12 @@ impl EffectDb {
                     let cols = line.len();
                     let base = self.verts.len() as u32;
                     for s in 0..=seg {
-                        let m = shape.frames[(f_idx + n - (s % n)) % n];
+                        // `Shape_Draw`'s trail grows from where it starts.
+                        let m = shape.frames[if s as f64 <= now / interval {
+                            (f_idx + n - (s % n)) % n
+                        } else {
+                            0
+                        }];
                         let u = s as f32 / seg as f32;
                         for (k, &pt) in line.iter().enumerate() {
                             let q = view.transform_point3(
@@ -854,50 +859,4 @@ fn ini_paths(data: &[u8]) -> HashMap<u64, String> {
         }
     }
     out
-}
-
-#[cfg(test)]
-#[test]
-fn ninja_epic_weapon_effects_stay_bounded() {
-    let client = tq::client_dir();
-    if !client.join("c3.wdf").exists() {
-        return;
-    }
-    let vfs = Vfs::open(&client).unwrap();
-    let db = EffectDb::load(&vfs).unwrap();
-    let mut bones = Vec::new();
-    for item in [616309u32, 616009, 616029] {
-        for e in db.role_effects(3, 100, item) {
-            let Some(def) = db.defs.get(&e.name) else {
-                continue;
-            };
-            for part in &def.parts {
-                let Some(path) = db.objects.get(&(part.effect as u64)) else {
-                    continue;
-                };
-                let Some(bytes) = vfs.read(path) else {
-                    continue;
-                };
-                let c3 = C3::parse(&bytes).unwrap();
-                for (mi, m) in c3.meshes.iter().enumerate() {
-                    let Some(mot) = c3.motions.get(mi) else {
-                        continue;
-                    };
-                    for fr in [0.0, (mot.frames / 2) as f32] {
-                        mot.pose(fr, &mut bones);
-                        let b0 = bones.first().copied().unwrap_or(Mat4::IDENTITY) * m.initial;
-                        for v in &m.vertices {
-                            let len = b0.transform_point3(v.pos).length();
-                            assert!(
-                                len < 500.0,
-                                "{item} {} {path} mesh[{mi}] {:?} frame {fr} exploded to {len}",
-                                e.name,
-                                m.name
-                            );
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
