@@ -146,21 +146,8 @@ const GLOW_EDGE: f32 = 0.4;
 const QUALITY_GLOW: f32 = 0.7;
 /// An item's picture keeps this far in from the cells it takes.
 const ITEM_PAD: f32 = 3.0;
-/// Inside the frames of OpenHole_EquipInBG, excluding their bevels (x, y, side).
-const ENGRAVINGS: [(Gear, [usize; 3]); 9] = [
-    (Gear::Head, [157, 12, 32]),
-    (Gear::Boots, [11, 159, 32]),
-    (Gear::Neck, [157, 61, 32]),
-    (Gear::Ring, [11, 59, 32]),
-    (Gear::RightAccessory, [158, 158, 30]),
-    (Gear::LeftAccessory, [158, 158, 30]),
-    (Gear::Steed, [11, 209, 32]),
-    (Gear::Crop, [109, 312, 32]),
-    (Gear::Garment, [157, 252, 32]),
-];
-const ENGRAVING_DEPTH: (f32, f32) = (6.0, 8.0);
-/// Engravings are cut deeper than the picture's: their colour darkened by this.
-const ENGRAVING_SHADE: f32 = 0.5;
+/// How much of its engraving an empty slot shows.
+const ENGRAVED: [f32; 4] = [0.8, 0.92, 1.0, 0.32];
 /// An icon whose shape is this many times off its long box's zooms in, losing at most
 /// `ICON_CUT` of its length, faded over `ICON_FADE` px where it is cut.
 const ICON_ZOOM_FROM: f32 = 1.5;
@@ -1738,100 +1725,11 @@ fn grid_rect(f: &Frame, at: Vec2, size: Vec2) -> (Vec2, Vec2) {
     (at, size - f.hairline())
 }
 
-fn engraving_key(gear: Gear) -> String {
-    format!("engraving/{gear:?}")
-}
-
-/// Extract the darker engraving without the background of its slot.
-fn engraving(
-    img: &tq::tex::Rgba,
-    gear: Gear,
-    scale: usize,
-    [x, y, w, h]: [usize; 4],
-) -> tq::tex::Rgba {
-    let [x, y, w, h] = [x, y, w, h].map(|v| v * scale);
-    let px = |i: usize, j: usize| {
-        let at = ((y + j).min(img.height as usize - 1) * img.width as usize
-            + (x + i).min(img.width as usize - 1))
-            * 4;
-        [img.pixels[at], img.pixels[at + 1], img.pixels[at + 2]]
-    };
-    let lum = |p: [u8; 3]| (p[0] as f32 + p[1] as f32 + p[2] as f32) / 3.0;
-    let mut all: Vec<f32> = (0..w * h).map(|k| lum(px(k % w, k / w))).collect();
-    all.sort_by(f32::total_cmp);
-    // The ground is most of the slot; the engraving is under it.
-    let ground = all[all.len() * 3 / 4];
-    let mut pixels = Vec::with_capacity(w * h * 4);
-    for j in 0..h {
-        for i in 0..w {
-            let p = px(i, j);
-            let (i, j) = (i / scale, j / scale);
-            // The bevel and the engraved strokes share dark texels. Exclude the
-            // frame corners before lifting the larger engravings out of their slots.
-            let inside = match gear {
-                Gear::Garment => match j {
-                    0..=8 => (8..29).contains(&i),
-                    9..=15 => (7..29).contains(&i),
-                    16..=28 => (4..30).contains(&i),
-                    _ => (4..10).contains(&i) || (25..30).contains(&i),
-                },
-                Gear::Ring => j > 0 && (7..29).contains(&i),
-                Gear::Left => match j {
-                    0..=5 => (14..42).contains(&i) || (47..=53).contains(&(i + j)),
-                    6..=13 => (12..46).contains(&i) || (47..=54).contains(&(i + j)),
-                    14..=30 => (12..46).contains(&i),
-                    31..=41 => (3..43).contains(&i),
-                    42..=50 => (49..=80).contains(&(i + j)),
-                    _ => (25..33).contains(&i),
-                },
-                Gear::Right => {
-                    (43..=56).contains(&(i + j))
-                        || ((29..=45).contains(&j) && (3..=20).contains(&i))
-                }
-                Gear::Body => match j {
-                    0..=5 => (10..40).contains(&i),
-                    6..=12 => (4..46).contains(&i),
-                    13..=20 => true,
-                    _ => (7..43).contains(&i),
-                },
-                Gear::Head => match j {
-                    0 => false,
-                    1..=7 => (14..29).contains(&i),
-                    8..=12 => (12..20).contains(&i),
-                    _ => (6..23).contains(&i),
-                },
-                Gear::Boots => match j {
-                    0..=1 => false,
-                    2..=10 => (7..27).contains(&i),
-                    11..=24 => (9..24).contains(&i),
-                    _ => (4..31).contains(&i),
-                },
-                _ => true,
-            };
-            let a = if !inside {
-                0.0
-            } else if matches!(
-                gear,
-                Gear::Left
-                    | Gear::Right
-                    | Gear::Body
-                    | Gear::Head
-                    | Gear::Boots
-                    | Gear::Ring
-                    | Gear::Garment
-            ) {
-                ((65.0 - lum(p)) / 10.0).clamp(0.0, 1.0)
-            } else {
-                ((ground - lum(p) - ENGRAVING_DEPTH.0) / ENGRAVING_DEPTH.1).clamp(0.0, 1.0)
-            };
-            let dark = |c: u8| (c as f32 * ENGRAVING_SHADE) as u8;
-            pixels.extend([dark(p[0]), dark(p[1]), dark(p[2]), (a * 255.0) as u8]);
-        }
-    }
-    tq::tex::Rgba {
-        width: w as u32,
-        height: h as u32,
-        pixels,
+/// What goes into an empty slot, as if carved behind it.
+fn engraving(gfx: &mut Gfx, f: &mut Frame, gear: Gear, at: Vec2, size: Vec2) {
+    let path = format!("art/engraving_{gear:?}.png").to_lowercase();
+    if gfx.texture_size(&path).is_some() {
+        f.quad(&path, at, size, [0.0, 0.0, 1.0, 1.0], ENGRAVED);
     }
 }
 
@@ -2051,7 +1949,6 @@ pub struct Ui {
     item_meshes: HashMap<u32, Option<ItemMesh>>,
     /// Quality glows made so far, by animation, item size and frame.
     glows: HashSet<(&'static str, (usize, usize), usize)>,
-    engraved: Option<bool>,
     clock: f64,
     /// The part of each icon its picture takes, as texture coordinates.
     icon_crops: HashMap<String, [f32; 4]>,
@@ -2516,7 +2413,6 @@ impl Ui {
             inv: Inventory::default(),
             item_meshes: HashMap::new(),
             glows: HashSet::new(),
-            engraved: None,
             clock: 0.0,
             icon_crops: HashMap::new(),
             grid_at: Vec2::ZERO,
@@ -5959,47 +5855,6 @@ impl Ui {
 
     /// Items on display use their own models when available, otherwise their cropped icons.
     fn load_meshes(&mut self, gfx: &mut Gfx, models: (&Vfs, &RoleDb)) {
-        let hd = gfx.look().hd;
-        if self.engraved != Some(hd) {
-            self.engraved = Some(hd);
-            let picture = |name| {
-                let path = self.picture(name, 0)?;
-                let read = |p: &str| tq::tex::decode(&models.0.read(p)?).ok();
-                if hd
-                    && let Some(stem) = std::path::Path::new(path).file_stem()?.to_str()
-                    && let Some(img) = read(&format!("engravings/{stem}.png"))
-                {
-                    return Some((img, 4));
-                }
-                Some((read(path)?, 1))
-            };
-            if let Some((img, scale)) = picture("openhole_equipinbg") {
-                for (gear, [x, y, side]) in ENGRAVINGS {
-                    gfx.upload(
-                        &engraving_key(gear),
-                        &engraving(&img, gear, scale, [x, y, side, side]),
-                    );
-                }
-            }
-            // Dialog16 has the larger originals, with the entire hilt inside the frame.
-            if let Some((img, scale)) = picture("dialog16") {
-                gfx.upload(
-                    &engraving_key(Gear::Right),
-                    &engraving(&img, Gear::Right, scale, [137, 176, 52, 50]),
-                );
-                gfx.upload(
-                    &engraving_key(Gear::Body),
-                    &engraving(&img, Gear::Body, scale, [137, 251, 51, 50]),
-                );
-            }
-            // The left hand is a separate sword-and-shield overlay on Dialog16.
-            if let Some((img, scale)) = picture("dlgsubweapon_lweapon") {
-                gfx.upload(
-                    &engraving_key(Gear::Left),
-                    &engraving(&img, Gear::Left, scale, [7, 6, 53, 54]),
-                );
-            }
-        }
         let ids: Vec<u32> = self
             .inv
             .bag
@@ -6221,39 +6076,7 @@ impl Ui {
                 self.item_well(gfx, f, item_pos, item_inner);
                 self.framed_item(gfx, f, stack, item_pos, item_inner, hovered);
             } else {
-                let key = engraving_key(gear);
-                let uv = [0., 0., 1., 1.];
-                if let Some(source) = gfx.texture_size(&key) {
-                    let centre = pos + inner * 0.5;
-                    let margin = if w > 1.0 { 7.0 } else { ITEM_PAD };
-                    let scale = ((inner - 2.0 * margin) / source).min_element();
-                    let shown = source * scale;
-                    let shown = match gear {
-                        Gear::Boots => shown * 0.70,
-                        Gear::Head => shown * 0.85,
-                        Gear::Left => shown * Vec2::new(1.0, 1.15),
-                        _ => shown,
-                    };
-                    if gear == Gear::Right {
-                        // The diagonal blade has clear corners on either side of the hilt.
-                        let axis = Vec2::from_angle(-0.28);
-                        let half = shown * 0.59;
-                        let corners = [
-                            Vec2::NEG_ONE,
-                            Vec2::new(1., -1.),
-                            Vec2::ONE,
-                            Vec2::new(-1., 1.),
-                        ];
-                        f.quad_points(
-                            &key,
-                            corners.map(|p| centre + axis.rotate(p * half)),
-                            uv,
-                            WHITE,
-                        );
-                    } else {
-                        f.quad(&key, centre - shown * 0.5, shown, uv, WHITE);
-                    }
-                }
+                engraving(gfx, f, gear, pos, inner);
             }
             if let Some(from) = self.drag
                 && let Some(stack) = self.inv.get(from)

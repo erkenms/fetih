@@ -196,38 +196,7 @@ impl Ui {
                 self.item_well(gfx, f, item_pos, item_inner);
                 self.framed_item(gfx, f, stack, item_pos, item_inner, hovered);
             } else {
-                let key = engraving_key(gear);
-                let uv = [0., 0., 1., 1.];
-                if let Some(source) = gfx.texture_size(&key) {
-                    let centre = pos + inner * 0.5;
-                    let margin = if w > 1.0 { 7.0 } else { ITEM_PAD };
-                    let scale = ((inner - 2.0 * margin) / source).min_element();
-                    let shown = source * scale;
-                    let shown = match gear {
-                        Gear::Boots => shown * 0.70,
-                        Gear::Head => shown * 0.85,
-                        Gear::Left => shown * Vec2::new(1.0, 1.15),
-                        _ => shown,
-                    };
-                    if gear == Gear::Right {
-                        let axis = Vec2::from_angle(-0.28);
-                        let half = shown * 0.59;
-                        let corners = [
-                            Vec2::NEG_ONE,
-                            Vec2::new(1., -1.),
-                            Vec2::ONE,
-                            Vec2::new(-1., 1.),
-                        ];
-                        f.quad_points(
-                            &key,
-                            corners.map(|p| centre + axis.rotate(p * half)),
-                            uv,
-                            WHITE,
-                        );
-                    } else {
-                        f.quad(&key, centre - shown * 0.5, shown, uv, WHITE);
-                    }
-                }
+                engraving(gfx, f, gear, pos, inner);
             }
         }
         if let Some(spouse) = &info.spouse {
