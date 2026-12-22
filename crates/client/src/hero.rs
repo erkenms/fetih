@@ -843,6 +843,12 @@ impl Hero {
         self.charge = travel == Travel::Charge;
     }
 
+    /// Jumps the way `cells` go, as far a jump as each allows.
+    pub fn hop_along(&mut self, cells: Vec<IVec2>) {
+        self.halt();
+        self.hops = cells.into();
+    }
+
     pub fn walk_to(&mut self, world: &World, target: IVec2) {
         self.travel_to(world.cell_to_world(target), Travel::Run);
     }
