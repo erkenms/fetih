@@ -1,0 +1,537 @@
+//! `launcher`: updates the game and starts it. `--home DIR` keeps it in another folder,
+//! `--lang en|tr` speaks a language for one run, `--check` only says whether this launcher
+//! works, and `--shots DIR` draws the window as it can look.
+
+// A window alone, with no console behind it.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod window;
+
+use std::fs::File;
+use std::num::NonZeroU32;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::Ordering::Relaxed;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, bail};
+use winit::application::ApplicationHandler;
+use winit::dpi::LogicalSize;
+use winit::event::{ElementState, MouseButton, WindowEvent};
+use winit::event_loop::{
+    ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy, OwnedDisplayHandle,
+};
+use winit::keyboard::{Key, NamedKey};
+use winit::window::{CursorIcon, Window, WindowId};
+
+use launcher::Problem;
+use launcher::install::{Home, Recovery};
+use launcher::net::{Progress, Source};
+use window::{Action, Art, SIZE, View};
+
+/// A game that stops with an error before this didn't start.
+const STARTS: Duration = Duration::from_secs(10);
+
+/// What the launcher is doing, or waits with.
+#[derive(Debug, PartialEq)]
+enum Stage {
+    Checking,
+    /// Fetching a newer launcher.
+    Launcher,
+    Updating,
+    Repairing,
+    Starting,
+    /// May be played; with something to say, by its key in `text.toml`.
+    Ready(&'static str),
+    Failed(Problem),
+}
+
+struct Shared {
+    home: Home,
+    source: Source,
+    progress: Progress,
+    stage: Mutex<Stage>,
+}
+
+fn main() -> Result<()> {
+    let mut args = std::env::args().skip(1);
+    let (mut root, mut check, mut shots) = (Home::default_root(), false, None);
+    let mut lang = data::saved_lang();
+    while let Some(flag) = args.next() {
+        let mut value = || args.next().with_context(|| format!("{flag} needs a value"));
+        match flag.as_str() {
+            "--home" => root = Some(value()?.into()),
+            "--lang" => lang = data::Lang::by_code(&value()?),
+            "--shots" => shots = Some(PathBuf::from(value()?)),
+            "--check" => check = true,
+            // Finder's process number.
+            other if other.starts_with("-psn") => {}
+            other => bail!("unknown flag {other}"),
+        }
+    }
+    if let Some(lang) = lang {
+        data::set_lang(lang);
+    }
+    let home = Home {
+        root: root.context("no home folder")?,
+    };
+    let source = Source::new(launcher::URL, launcher::manifest::keys(launcher::KEYS)?);
+    if check {
+        return works(&source);
+    }
+    if let Some(dir) = shots {
+        return draw_all(&dir);
+    }
+    if let Some(newer) = home.newer() {
+        become_program(&newer);
+    }
+
+    let event_loop = EventLoop::<Told>::with_user_event().build()?;
+    let shared = Arc::new(Shared {
+        home,
+        source,
+        progress: Progress::default(),
+        stage: Mutex::new(Stage::Checking),
+    });
+    let (jobs, todo) = channel();
+    jobs.send(Action::Retry)?;
+    let (worker, proxy) = (shared.clone(), event_loop.create_proxy());
+    std::thread::spawn(move || work(&worker, &todo, &proxy));
+    let mut app = App {
+        shared,
+        jobs,
+        art: Art::load()?,
+        shown: None,
+        context: softbuffer::Context::new(event_loop.owned_display_handle())
+            .map_err(|e| anyhow::anyhow!("no display: {e}"))?,
+        pointer: (-1.0, -1.0),
+        held: None,
+        speed: Vec::new(),
+        view: View::default(),
+    };
+    event_loop.run_app(&mut app)?;
+    Ok(())
+}
+
+/// What a new launcher must be able to do to replace this one: read the manifest, download a
+/// part, so it can be replaced too, and draw its window.
+fn works(source: &Source) -> Result<()> {
+    let (_, manifest) = source.manifest().map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    let parts = manifest.files().flat_map(|f| &f.parts);
+    let part = parts.min_by_key(|p| p.2).context("no parts")?;
+    let part = source.part(part, &Progress::default());
+    part.map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    Art::load()?.draw(&View::default(), 1.0, None, false);
+    Ok(())
+}
+
+/// Runs another launcher in this one's place; returns if it can't.
+fn become_program(program: &Path) {
+    let mut command = Command::new(program);
+    command.args(std::env::args_os().skip(1));
+    #[cfg(unix)]
+    let failed = std::os::unix::process::CommandExt::exec(&mut command);
+    #[cfg(not(unix))]
+    let failed = match command.spawn() {
+        Ok(_) => std::process::exit(0),
+        Err(e) => e,
+    };
+    eprintln!("{}: {failed}", program.display());
+}
+
+/// What the worker tells the window.
+#[derive(Debug)]
+enum Told {
+    Changed,
+    Quit,
+}
+
+/// Does what the window asks for, one job after another.
+fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>) {
+    let (home, source, progress) = (&shared.home, &shared.source, &shared.progress);
+    let stage = |stage| {
+        *shared.stage.lock().unwrap() = stage;
+        let _ = window.send_event(Told::Changed);
+    };
+    let mut lock: Option<File> = None;
+    let update = |lock: &mut Option<File>| -> Result<(), Problem> {
+        stage(Stage::Checking);
+        if lock.is_none() {
+            *lock = Some(home.lock()?);
+        }
+        let (sealed, manifest) = source.manifest()?;
+        progress.begin(0);
+        stage(Stage::Launcher);
+        if let Some(id) = home.update_launcher(source, &manifest, progress)? {
+            *lock = None;
+            if home.hand_over(&id) {
+                let _ = window.send_event(Told::Quit);
+                return Err(Problem::Stopped);
+            }
+            *lock = Some(home.lock()?);
+        }
+        progress.begin(0);
+        stage(Stage::Updating);
+        home.update(source, &sealed, &manifest, progress)
+    };
+    for job in todo {
+        let done = match job {
+            Action::Retry => update(&mut lock).map(|()| "launcher_ready"),
+            Action::Repair => {
+                progress.begin(0);
+                stage(Stage::Repairing);
+                home.repair(source, progress).map(|repaired| {
+                    if repaired {
+                        "launcher_repaired"
+                    } else {
+                        "launcher_whole"
+                    }
+                })
+            }
+            Action::Play => {
+                stage(Stage::Starting);
+                match starts(home) {
+                    true => {
+                        let _ = home.proven();
+                        let _ = window.send_event(Told::Quit);
+                        return;
+                    }
+                    false => {
+                        progress.begin(0);
+                        stage(Stage::Repairing);
+                        home.recover(source, progress).map(|done| match done {
+                            Recovery::Repaired => "launcher_repaired",
+                            Recovery::RolledBack => "launcher_rolled_back",
+                            Recovery::Nothing => "launcher_broken",
+                        })
+                    }
+                }
+            }
+            Action::Language => continue,
+        };
+        match done {
+            Ok(said) => stage(Stage::Ready(said)),
+            Err(Problem::Stopped) => return,
+            Err(problem) => {
+                eprintln!("{problem:?}");
+                stage(Stage::Failed(problem));
+            }
+        }
+    }
+}
+
+/// Starts the game, and says whether it kept running or was closed in order.
+fn starts(home: &Home) -> bool {
+    let mut game = match home.play() {
+        Ok(game) => game,
+        Err(e) => {
+            eprintln!("start: {e:?}");
+            return false;
+        }
+    };
+    let start = Instant::now();
+    while start.elapsed() < STARTS {
+        match game.try_wait() {
+            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+            Ok(Some(status)) => {
+                eprintln!("the game stopped: {status}");
+                return status.success();
+            }
+            Err(_) => return false,
+        }
+    }
+    true
+}
+
+/// Bytes in the words of the player's language: `312 MB`, `3.4 GB`.
+fn bytes(n: u64) -> String {
+    let mb = n as f64 / 1e6;
+    if mb >= 1000.0 {
+        format!("{} GB", data::number(format!("{:.2}", mb / 1000.0)))
+    } else if mb >= 100.0 {
+        format!("{mb:.0} MB")
+    } else {
+        format!("{} MB", data::number(format!("{mb:.1}")))
+    }
+}
+
+fn say(key: &str, fills: &[String]) -> String {
+    let line = data::try_text(key).unwrap_or(key);
+    let mut line = line.to_string();
+    for fill in fills {
+        line = line.replacen("%s", fill, 1);
+    }
+    line
+}
+
+/// The window for a stage; `rate` is in bytes a second.
+fn view(stage: &Stage, done: u64, total: u64, rate: Option<f64>, playable: bool) -> View {
+    let how_far = done as f32 / total.max(1) as f32;
+    let amount = [bytes(done), bytes(total)];
+    let (line, bar) = match stage {
+        Stage::Launcher | Stage::Updating if total > 0 => {
+            let key = match stage {
+                Stage::Launcher => "launcher_own",
+                _ => "launcher_updating",
+            };
+            let mut line = say(key, &amount);
+            if let Some(rate) = rate {
+                line += &format!("   {}/s", bytes(rate as u64));
+            }
+            (line, how_far)
+        }
+        Stage::Checking | Stage::Launcher | Stage::Updating => {
+            (data::text("launcher_checking").into(), 0.0)
+        }
+        Stage::Repairing => (say("launcher_repairing", &amount), how_far),
+        Stage::Starting => (data::text("launcher_starting").into(), 1.0),
+        Stage::Ready(said) => (say(said, &[]), 1.0),
+        Stage::Failed(problem) => {
+            let line = match problem {
+                Problem::Offline => data::text("launcher_offline").into(),
+                Problem::Refused => data::text("launcher_refused").into(),
+                Problem::Damaged => data::text("launcher_damaged").into(),
+                Problem::DiskFull(0) => data::text("launcher_disk_full").into(),
+                Problem::DiskFull(more) => say("launcher_disk_room", &[bytes(*more)]),
+                Problem::Running => data::text("launcher_running").into(),
+                Problem::Busy => data::text("launcher_busy").into(),
+                Problem::Unsupported => data::text("launcher_unsupported").into(),
+                Problem::Stopped => String::new(),
+                Problem::Io(why) => say("launcher_io", std::slice::from_ref(why)),
+            };
+            (line, 0.0)
+        }
+    };
+    let (buttons, links) = match stage {
+        Stage::Ready(_) => (vec![Action::Play], vec![Action::Language, Action::Repair]),
+        Stage::Failed(Problem::Busy) => (vec![Action::Retry], vec![Action::Language]),
+        Stage::Failed(_) if playable => (
+            vec![Action::Play, Action::Retry],
+            vec![Action::Language, Action::Repair],
+        ),
+        Stage::Failed(_) => (vec![Action::Retry], vec![Action::Language]),
+        _ => (vec![], vec![Action::Language]),
+    };
+    View {
+        line,
+        bar,
+        buttons,
+        links,
+    }
+}
+
+type Surface = softbuffer::Surface<OwnedDisplayHandle, Arc<Window>>;
+
+struct App {
+    shared: Arc<Shared>,
+    jobs: Sender<Action>,
+    art: Art,
+    shown: Option<(Arc<Window>, Surface)>,
+    context: softbuffer::Context<OwnedDisplayHandle>,
+    /// In the window's own pixels.
+    pointer: (f32, f32),
+    held: Option<Action>,
+    /// When how much had come, over the last seconds.
+    speed: Vec<(Instant, u64)>,
+    view: View,
+}
+
+impl App {
+    /// Takes the stage and the bar's progress into the view.
+    fn look(&mut self) {
+        let progress = &self.shared.progress;
+        let (done, total) = (progress.done.load(Relaxed), progress.total.load(Relaxed));
+        let now = Instant::now();
+        if self.speed.last().is_some_and(|&(_, had)| done < had) {
+            self.speed.clear();
+        }
+        self.speed.push((now, done));
+        self.speed
+            .retain(|(at, _)| now - *at < Duration::from_secs(5));
+        let (since, had) = self.speed[0];
+        let time = (now - since).as_secs_f64();
+        let rate = (time > 1.0).then(|| (done - had) as f64 / time);
+        let stage = self.shared.stage.lock().unwrap();
+        let playable = matches!(*stage, Stage::Failed(_)) && self.shared.home.playable().is_some();
+        let view = view(&stage, done, total, rate, playable);
+        drop(stage);
+        if view != self.view {
+            self.view = view;
+            self.redraw();
+        }
+    }
+
+    fn redraw(&self) {
+        if let Some((window, _)) = &self.shown {
+            window.request_redraw();
+        }
+    }
+
+    fn act(&mut self, action: Action) {
+        if action == Action::Language {
+            let at = data::Lang::ALL.iter().position(|&l| l == data::lang());
+            let next = (at.unwrap() + 1) % data::Lang::ALL.len();
+            data::set_lang(data::Lang::ALL[next]);
+            data::keep_lang();
+        } else {
+            // Its button goes at once, so it isn't pressed twice.
+            *self.shared.stage.lock().unwrap() = Stage::Checking;
+            let _ = self.jobs.send(action);
+        }
+        self.look();
+    }
+
+    fn draw(&mut self) -> Result<()> {
+        let over = self.art.hit(&self.view, self.pointer);
+        let Some((window, surface)) = &mut self.shown else {
+            return Ok(());
+        };
+        let held = self.held.is_some() && self.held == over;
+        let scale = window.scale_factor() as f32;
+        let size = window.inner_size();
+        let (Some(w), Some(h)) = (NonZeroU32::new(size.width), NonZeroU32::new(size.height)) else {
+            return Ok(());
+        };
+        let image = self.art.draw(&self.view, scale, over, held);
+        let fail = |e: softbuffer::SoftBufferError| anyhow::anyhow!("window: {e}");
+        surface.resize(w, h).map_err(fail)?;
+        let mut buffer = surface.buffer_mut().map_err(fail)?;
+        for (y, row) in buffer.chunks_exact_mut(w.get() as usize).enumerate() {
+            for (x, to) in row.iter_mut().enumerate() {
+                let p = image.get_pixel_checked(x as u32, y as u32);
+                let [r, g, b, _] = p.map_or([0; 4], |p| p.0);
+                *to = u32::from_be_bytes([0, r, g, b]);
+            }
+        }
+        window.pre_present_notify();
+        buffer.present().map_err(fail)
+    }
+}
+
+impl ApplicationHandler<Told> for App {
+    fn resumed(&mut self, el: &ActiveEventLoop) {
+        if self.shown.is_some() {
+            return;
+        }
+        let icon = window::icon().and_then(|i| {
+            let (w, h) = i.dimensions();
+            winit::window::Icon::from_rgba(i.into_raw(), w, h).ok()
+        });
+        let attributes = Window::default_attributes()
+            .with_title(data::APP_NAME)
+            .with_inner_size(LogicalSize::new(SIZE.0, SIZE.1))
+            .with_resizable(false)
+            .with_window_icon(icon);
+        let window = Arc::new(el.create_window(attributes).expect("window"));
+        let surface = softbuffer::Surface::new(&self.context, window.clone()).expect("surface");
+        self.shown = Some((window, surface));
+        self.look();
+    }
+
+    fn user_event(&mut self, el: &ActiveEventLoop, told: Told) {
+        match told {
+            Told::Changed => self.look(),
+            Told::Quit => el.exit(),
+        }
+    }
+
+    fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        let busy = !matches!(
+            *self.shared.stage.lock().unwrap(),
+            Stage::Ready(_) | Stage::Failed(_)
+        );
+        el.set_control_flow(if busy {
+            self.look();
+            ControlFlow::WaitUntil(Instant::now() + Duration::from_millis(100))
+        } else {
+            ControlFlow::Wait
+        });
+    }
+
+    fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        match event {
+            WindowEvent::CloseRequested => el.exit(),
+            WindowEvent::RedrawRequested => match self.draw() {
+                Ok(()) => self.shared.home.alive(),
+                Err(e) => eprintln!("{e:#}"),
+            },
+            WindowEvent::CursorMoved { position, .. } => {
+                let Some((window, _)) = &self.shown else {
+                    return;
+                };
+                let p = position.to_logical::<f32>(window.scale_factor());
+                let before = self.art.hit(&self.view, self.pointer);
+                self.pointer = (p.x, p.y);
+                let over = self.art.hit(&self.view, self.pointer);
+                if over != before {
+                    window.set_cursor(match over {
+                        Some(_) => CursorIcon::Pointer,
+                        None => CursorIcon::Default,
+                    });
+                    self.redraw();
+                }
+            }
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Left,
+                ..
+            } => {
+                let over = self.art.hit(&self.view, self.pointer);
+                match state {
+                    ElementState::Pressed => self.held = over,
+                    ElementState::Released => {
+                        let held = self.held.take();
+                        if let Some(action) = held.filter(|_| held == over) {
+                            self.act(action);
+                        }
+                    }
+                }
+                self.redraw();
+            }
+            WindowEvent::KeyboardInput { event, .. }
+                if event.state == ElementState::Pressed
+                    && !event.repeat
+                    && event.logical_key == Key::Named(NamedKey::Enter) =>
+            {
+                if let Some(&first) = self.view.buttons.first() {
+                    self.act(first);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Every look of the window, in both languages, to look at.
+fn draw_all(dir: &Path) -> Result<()> {
+    std::fs::create_dir_all(dir)?;
+    let mut art = Art::load()?;
+    let stages = [
+        ("checking", Stage::Checking, false),
+        ("launcher", Stage::Launcher, false),
+        ("updating", Stage::Updating, false),
+        ("repairing", Stage::Repairing, false),
+        ("ready", Stage::Ready("launcher_ready"), true),
+        ("rolled-back", Stage::Ready("launcher_rolled_back"), true),
+        ("broken", Stage::Ready("launcher_broken"), true),
+        ("offline", Stage::Failed(Problem::Offline), true),
+        (
+            "disk",
+            Stage::Failed(Problem::DiskFull(2_300_000_000)),
+            false,
+        ),
+        ("refused", Stage::Failed(Problem::Refused), true),
+        ("busy", Stage::Failed(Problem::Busy), true),
+    ];
+    for lang in data::Lang::ALL {
+        data::set_lang(lang);
+        for (name, stage, playable) in &stages {
+            let view = view(stage, 1_284_000_000, 3_512_000_000, Some(11.8e6), *playable);
+            let file = dir.join(format!("{name}-{}.png", lang.code()));
+            art.draw(&view, 2.0, None, false).save(file)?;
+        }
+    }
+    Ok(())
+}

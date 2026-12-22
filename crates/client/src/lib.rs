@@ -26,12 +26,13 @@ mod world;
 mod zoomnum;
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
+use data::{APP_NAME, keep_lang, saved_lang, support_dir};
 use glam::{IVec2, Mat4, Vec2, Vec3};
 use rules::gear::{is_arrow, is_bow};
 use tq::{Vfs, cursor::CursorArt};
@@ -53,8 +54,6 @@ use ui::{Gear, Hit, Stack, Ui};
 use wgpu::CurrentSurfaceTexture;
 use world::World;
 use zoomnum::{KillCount, ZoomNum};
-
-const APP_NAME: &str = "Fetih Online";
 
 #[derive(Clone)]
 struct Args {
@@ -7691,37 +7690,6 @@ struct Saved {
     session: Option<String>,
 }
 
-/// The client's own folder: in `Application Support` on a Mac, the configuration folder
-/// elsewhere.
-fn support_dir() -> Option<PathBuf> {
-    let dir = if cfg!(target_os = "macos") {
-        PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support")
-    } else if let Some(appdata) = std::env::var_os("APPDATA") {
-        PathBuf::from(appdata)
-    } else {
-        std::env::var_os("XDG_CONFIG_HOME").map_or_else(
-            || Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")),
-            |d| Some(PathBuf::from(d)),
-        )?
-    };
-    Some(dir.join(APP_NAME))
-}
-
-/// The language the player chose, kept beside the account.
-fn saved_lang() -> Option<data::Lang> {
-    let code = std::fs::read_to_string(support_dir()?.join("language")).ok()?;
-    data::Lang::by_code(code.trim())
-}
-
-fn keep_lang() {
-    let Some(dir) = support_dir() else { return };
-    let written = std::fs::create_dir_all(&dir)
-        .and_then(|()| std::fs::write(dir.join("language"), data::lang().code()));
-    if let Err(e) = written {
-        eprintln!("keeping the language in {}: {e}", dir.display());
-    }
-}
-
 impl Saved {
     fn file() -> Option<PathBuf> {
         Some(support_dir()?.join("account"))
@@ -8418,7 +8386,12 @@ fn launch_macos_bundle() -> Result<()> {
     use std::os::unix::{fs::symlink, process::CommandExt};
 
     let executable = std::env::current_exe()?;
-    if executable.ancestors().nth(3).and_then(Path::extension) == Some("app".as_ref()) {
+    if executable
+        .ancestors()
+        .nth(3)
+        .and_then(|app| app.extension())
+        == Some("app".as_ref())
+    {
         return Ok(());
     }
 
@@ -9060,7 +9033,7 @@ fn open_window(
         );
     // On a Mac the Dock and Cmd-Tab draw the bundle's icon (`launch_macos_bundle`).
     #[cfg(not(target_os = "macos"))]
-    let icon = std::fs::read(tq::pack_dir().join("icon.png")).ok();
+    let icon = std::fs::read(vfs.root.join("icon.png")).ok();
     #[cfg(not(target_os = "macos"))]
     let attributes = if let Some(image) =
         icon.and_then(|png| image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok())

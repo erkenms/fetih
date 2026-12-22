@@ -1,0 +1,558 @@
+//! The installed game, all in one folder of its own:
+//!
+//! ```text
+//! lock          held by the launcher that runs
+//! state         which version is played (`State`)
+//! parts/ab/…    every file's parts, unpacked; versions share them
+//! versions/12/  manifest, client/, pack/, and lock, held by a game that plays it
+//! launcher/     newer launchers than the one the player downloaded (`own.rs`)
+//! ```
+//!
+//! A version is put together beside the one played and takes its name whole; then `state` names
+//! it. Whatever stops an update before that leaves the last version as it was.
+
+use std::collections::{BTreeMap, HashSet};
+use std::fs;
+use std::io::{ErrorKind, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+
+use crate::Problem;
+use crate::manifest::{FORMAT, File, Manifest, Part, platform};
+use crate::net::{Progress, Source, is};
+
+const DOWNLOADS: usize = 6;
+/// Room an update leaves on the disk.
+const SPARE: u64 = 256 << 20;
+
+pub struct Home {
+    pub root: PathBuf,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct State {
+    /// The version played.
+    pub current: Option<u64>,
+    /// The last one that ran, kept until the current one has.
+    pub previous: Option<u64>,
+    /// Whether the current version has run.
+    pub proven: bool,
+    /// A version that didn't run: not taken again.
+    pub bad: Option<u64>,
+    /// The latest version published; an older manifest is a replayed one.
+    pub seen: u64,
+}
+
+/// What was done about a game that stopped as it started.
+#[derive(Debug, PartialEq)]
+pub enum Recovery {
+    Repaired,
+    RolledBack,
+    /// Its files are right and there is no version before it.
+    Nothing,
+}
+
+/// The files a version needs here, by the folder they go in.
+fn wanted(manifest: &Manifest) -> Result<[(&'static str, &[File]); 2], Problem> {
+    let client = manifest.client.get(&platform());
+    match client {
+        Some(client) if manifest.format <= FORMAT => {
+            Ok([("client", client), ("pack", &manifest.pack)])
+        }
+        _ => Err(Problem::Unsupported),
+    }
+}
+
+/// Every part of the files, once.
+pub(crate) fn parts<'a>(files: impl IntoIterator<Item = &'a File>) -> Vec<Part> {
+    let mut seen = HashSet::new();
+    let parts = files.into_iter().flat_map(|f| &f.parts);
+    parts.filter(|p| seen.insert(&p.0)).cloned().collect()
+}
+
+/// Writes a file whole, or leaves the one there.
+pub(crate) fn write(path: &Path, data: &[u8]) -> Result<(), Problem> {
+    fs::create_dir_all(path.parent().unwrap())?;
+    let mut name = path.file_name().unwrap().to_owned();
+    name.push(".tmp");
+    let new = path.with_file_name(name);
+    let written = fs::File::create(&new).and_then(|mut f| {
+        f.write_all(data)?;
+        f.sync_all()
+    });
+    if let Err(e) = written.and_then(|()| rename(&new, path)) {
+        let _ = fs::remove_file(&new);
+        return Err(e.into());
+    }
+    Ok(())
+}
+
+/// On Windows a virus scanner may hold what was just written for a moment.
+pub(crate) fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut tries = 0;
+    loop {
+        match fs::rename(from, to) {
+            Err(e) if cfg!(windows) && e.kind() == ErrorKind::PermissionDenied && tries < 20 => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            done => return done,
+        }
+    }
+}
+
+pub(crate) fn remove_dir(dir: &Path) -> std::io::Result<()> {
+    match fs::remove_dir_all(dir) {
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+        done => done,
+    }
+}
+
+/// Does `work` for each item on `threads` threads, until one fails.
+fn each<T: Sync>(
+    items: &[T],
+    threads: usize,
+    work: impl Fn(&T) -> Result<(), Problem> + Sync,
+) -> Result<(), Problem> {
+    let (next, failed) = (AtomicUsize::new(0), Mutex::new(None));
+    std::thread::scope(|s| {
+        for _ in 0..threads.min(items.len()) {
+            s.spawn(|| {
+                while failed.lock().unwrap().is_none()
+                    && let Some(item) = items.get(next.fetch_add(1, Relaxed))
+                {
+                    if let Err(e) = work(item) {
+                        failed.lock().unwrap().get_or_insert(e);
+                    }
+                }
+            });
+        }
+    });
+    failed.into_inner().unwrap().map_or(Ok(()), Err)
+}
+
+impl Home {
+    /// The player's own, where no administrator is needed.
+    pub fn default_root() -> Option<PathBuf> {
+        let folder = if cfg!(target_os = "macos") {
+            data::support_dir()?
+        } else if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+            PathBuf::from(local).join(data::APP_NAME)
+        } else {
+            let share = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from);
+            share
+                .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")))?
+                .join(data::APP_NAME)
+        };
+        Some(folder.join("game"))
+    }
+
+    /// Takes the folder for this launcher; a second one gets `Busy`.
+    pub fn lock(&self) -> Result<fs::File, Problem> {
+        fs::create_dir_all(&self.root)?;
+        let file = fs::File::create(self.root.join("lock"))?;
+        file.try_lock().map_err(|_| Problem::Busy)?;
+        Ok(file)
+    }
+
+    pub fn state(&self) -> State {
+        fs::read(self.root.join("state"))
+            .ok()
+            .and_then(|s| serde_json::from_slice(&s).ok())
+            .unwrap_or_default()
+    }
+
+    fn keep(&self, state: &State) -> Result<(), Problem> {
+        write(
+            &self.root.join("state"),
+            &serde_json::to_vec(state).unwrap(),
+        )
+    }
+
+    fn version(&self, version: u64) -> PathBuf {
+        self.root.join("versions").join(version.to_string())
+    }
+
+    fn part(&self, part: &Part) -> PathBuf {
+        self.root.join(part.key())
+    }
+
+    /// An installed version's manifest, as signed. Its signature was checked when it came.
+    fn installed(&self, version: u64) -> Option<(Vec<u8>, Manifest)> {
+        let sealed = fs::read(self.version(version).join("manifest")).ok()?;
+        let body = &sealed[sealed.iter().position(|&b| b == b'\n')? + 1..];
+        let manifest = serde_json::from_slice(body).ok()?;
+        Some((sealed, manifest))
+    }
+
+    /// Whether the version's files and parts are all there, at their sizes.
+    fn whole(&self, version: u64) -> bool {
+        let Some((_, manifest)) = self.installed(version) else {
+            return false;
+        };
+        let Ok(folders) = wanted(&manifest) else {
+            return false;
+        };
+        let is_size = |path: PathBuf, size| fs::metadata(path).is_ok_and(|m| m.len() == size);
+        folders.iter().all(|(folder, files)| {
+            files.iter().all(|file| {
+                if file.split {
+                    let list = self.version(version).join(folder).join(&file.path);
+                    let mut parts = file.parts.iter();
+                    list.with_added_extension("parts").exists()
+                        && parts.all(|p| is_size(self.part(p), u64::from(p.1)))
+                } else {
+                    let path = self.version(version).join(folder).join(&file.path);
+                    is_size(path, file.size())
+                }
+            })
+        })
+    }
+
+    /// The version to play now, if one is there whole.
+    pub fn playable(&self) -> Option<u64> {
+        self.state().current.filter(|&v| self.whole(v))
+    }
+
+    /// Whether a game is running from this version.
+    fn played(&self, version: u64) -> bool {
+        fs::File::open(self.version(version).join("pack/lock"))
+            .is_ok_and(|lock| matches!(lock.try_lock(), Err(fs::TryLockError::WouldBlock)))
+    }
+
+    /// Installs what the manifest names, unless it is there or was tried and didn't run.
+    pub fn update(
+        &self,
+        source: &Source,
+        sealed: &[u8],
+        manifest: &Manifest,
+        progress: &Progress,
+    ) -> Result<(), Problem> {
+        let mut state = self.state();
+        let old = manifest.version < state.seen || state.bad == Some(manifest.version);
+        if old && self.playable().is_some() {
+            return Ok(());
+        }
+        if state.current == Some(manifest.version) && self.playable().is_some() {
+            return Ok(());
+        }
+        if manifest.version < state.seen {
+            return Err(Problem::Refused);
+        }
+        wanted(manifest)?;
+        self.clean(manifest)?;
+        self.install(source, sealed, manifest, progress)?;
+        if state.current != Some(manifest.version) {
+            if state.proven || state.previous.is_none() {
+                state.previous = state.current;
+            }
+            state.current = Some(manifest.version);
+            state.proven = false;
+        }
+        state.seen = state.seen.max(manifest.version);
+        self.keep(&state)
+    }
+
+    /// Downloads the parts that are missing and puts the version together from them.
+    fn install(
+        &self,
+        source: &Source,
+        sealed: &[u8],
+        manifest: &Manifest,
+        progress: &Progress,
+    ) -> Result<(), Problem> {
+        let folders = wanted(manifest)?;
+        let dir = self.version(manifest.version);
+        self.assembled(source, &dir, &folders, progress, |new| {
+            write(&new.join("manifest"), sealed)?;
+            write(&new.join("pack/lock"), b"")
+        })
+    }
+
+    /// Fills `dir` with the folders of files, from parts already here and from `source`.
+    /// `finish` adds to it before it takes its name.
+    pub(crate) fn assembled(
+        &self,
+        source: &Source,
+        dir: &Path,
+        folders: &[(&str, &[File])],
+        progress: &Progress,
+        finish: impl Fn(&Path) -> Result<(), Problem>,
+    ) -> Result<(), Problem> {
+        let (new, old) = (
+            dir.with_added_extension("new"),
+            dir.with_added_extension("old"),
+        );
+        let all = parts(folders.iter().flat_map(|(_, files)| *files));
+        // A part found damaged as it is put in place is gone, and downloaded again.
+        for _ in 0..3 {
+            self.fetch(source, &all, folders, progress)?;
+            remove_dir(&new)?;
+            let made = folders
+                .iter()
+                .try_for_each(|(folder, files)| self.assemble(&new.join(folder), files))
+                .and_then(|()| finish(&new));
+            match made {
+                Ok(()) => {
+                    remove_dir(&old)?;
+                    if dir.exists() {
+                        rename(dir, &old)?;
+                    }
+                    rename(&new, dir)?;
+                    let _ = remove_dir(&old);
+                    return Ok(());
+                }
+                Err(e) => {
+                    let _ = remove_dir(&new);
+                    if !matches!(e, Problem::Damaged) {
+                        return Err(e);
+                    }
+                }
+            }
+        }
+        Err(Problem::Damaged)
+    }
+
+    /// Downloads those of the parts that aren't here.
+    fn fetch(
+        &self,
+        source: &Source,
+        parts: &[Part],
+        folders: &[(&str, &[File])],
+        progress: &Progress,
+    ) -> Result<(), Problem> {
+        let missing: Vec<Part> = parts
+            .iter()
+            .filter(|p| fs::metadata(self.part(p)).map_or(true, |m| m.len() != u64::from(p.1)))
+            .cloned()
+            .collect();
+        let copies = folders
+            .iter()
+            .flat_map(|(_, files)| *files)
+            .filter(|f| !f.split)
+            .map(File::size)
+            .sum::<u64>();
+        let need = missing.iter().map(|p| u64::from(p.1)).sum::<u64>() + copies + SPARE;
+        if let Ok(free) = fs4::available_space(&self.root)
+            && free < need
+        {
+            return Err(Problem::DiskFull(need - free));
+        }
+        progress.begin(missing.iter().map(|p| u64::from(p.2)).sum());
+        self.download(source, &missing, progress)
+    }
+
+    fn download(
+        &self,
+        source: &Source,
+        parts: &[Part],
+        progress: &Progress,
+    ) -> Result<(), Problem> {
+        each(parts, DOWNLOADS, |part| {
+            let data = source.part(part, progress)?;
+            write(&self.part(part), &data)
+        })
+    }
+
+    /// Writes the files into `dir` from their parts; those that stay in them, as a list of them
+    /// (`tq::vfs`).
+    fn assemble(&self, dir: &Path, files: &[File]) -> Result<(), Problem> {
+        for file in files {
+            let path = dir.join(&file.path);
+            if file.split {
+                // From versions/12/pack, or wherever `dir` is in the folder.
+                let up = dir.strip_prefix(&self.root).unwrap().components().count();
+                let mut list = format!("{}parts\n", "../".repeat(up));
+                for Part(name, size, _) in &file.parts {
+                    list += &format!("{}/{name} {size}\n", &name[..2]);
+                }
+                write(&path.with_added_extension("parts"), list.as_bytes())?;
+                continue;
+            }
+            let mut whole = Vec::with_capacity(file.size() as usize);
+            for part in &file.parts {
+                let data = fs::read(self.part(part))?;
+                if !is(part, &data) {
+                    fs::remove_file(self.part(part))?;
+                    return Err(Problem::Damaged);
+                }
+                whole.extend(data);
+            }
+            write(&path, &whole)?;
+            #[cfg(unix)]
+            if file.exec {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&path, fs::Permissions::from_mode(0o755))?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Checks every byte of the version played and makes what is wrong right. Says whether
+    /// anything was.
+    pub fn repair(&self, source: &Source, progress: &Progress) -> Result<bool, Problem> {
+        let state = self.state();
+        let installed = state
+            .current
+            .and_then(|v| Some((v, self.installed(v)?)))
+            // Its own manifest is what broke: take it all from the source's.
+            .map_or_else(
+                || {
+                    let (sealed, manifest) = source.manifest()?;
+                    Ok::<_, Problem>((manifest.version, (sealed, manifest)))
+                },
+                Ok,
+            )?;
+        let (version, (sealed, manifest)) = installed;
+        if self.played(version) {
+            return Err(Problem::Running);
+        }
+        let folders = wanted(&manifest)?;
+        let all = parts(folders.iter().flat_map(|(_, files)| *files));
+        progress.begin(all.iter().map(|p| u64::from(p.1)).sum());
+        let damaged = Mutex::new(Vec::new());
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+        each(&all, threads, |part| {
+            progress.stopped()?;
+            let path = self.part(part);
+            if !fs::read(&path).is_ok_and(|data| is(part, &data)) {
+                damaged.lock().unwrap().push(part.clone());
+            }
+            progress.done.fetch_add(u64::from(part.1), Relaxed);
+            Ok(())
+        })?;
+        let damaged = damaged.into_inner().unwrap();
+        let right = damaged.is_empty()
+            && state.current == Some(version)
+            && folders.iter().all(|(folder, files)| {
+                files
+                    .iter()
+                    .filter(|f| !f.split)
+                    .all(|file| matches(&self.version(version).join(folder).join(&file.path), file))
+            })
+            && self.whole(version);
+        if right {
+            return Ok(false);
+        }
+        // Each takes the place of the damaged one, which stays if there is no network.
+        progress.begin(damaged.iter().map(|p| u64::from(p.2)).sum());
+        self.download(source, &damaged, progress)?;
+        self.install(source, &sealed, &manifest, progress)?;
+        if state.current != Some(version) {
+            let seen = state.seen.max(version);
+            self.keep(&State {
+                current: Some(version),
+                seen,
+                ..Default::default()
+            })?;
+        }
+        Ok(true)
+    }
+
+    /// Starts the version played.
+    pub fn play(&self) -> Result<Child, Problem> {
+        let version = self.state().current.ok_or(Problem::Unsupported)?;
+        let (_, manifest) = self.installed(version).ok_or(Problem::Damaged)?;
+        let [(folder, client), (pack, _)] = wanted(&manifest)?;
+        let dir = self.version(version);
+        let program = client.iter().find(|f| f.exec).ok_or(Problem::Damaged)?;
+        Ok(Command::new(dir.join(folder).join(&program.path))
+            .arg("--pack")
+            .arg(dir.join(pack))
+            .args(&manifest.args)
+            .current_dir(&dir)
+            .spawn()?)
+    }
+
+    /// The version played has run, so the one before isn't needed.
+    pub fn proven(&self) -> Result<(), Problem> {
+        let mut state = self.state();
+        if !state.proven {
+            state.proven = true;
+            state.previous = None;
+            self.keep(&state)?;
+        }
+        Ok(())
+    }
+
+    /// The game stopped as it started: its files are made right, or if they are, the version
+    /// before is played again.
+    pub fn recover(&self, source: &Source, progress: &Progress) -> Result<Recovery, Problem> {
+        if self.repair(source, progress)? {
+            return Ok(Recovery::Repaired);
+        }
+        let mut state = self.state();
+        match state.previous.filter(|&v| !state.proven && self.whole(v)) {
+            Some(previous) => {
+                state.bad = state.current;
+                state.current = Some(previous);
+                state.previous = None;
+                state.proven = true;
+                self.keep(&state)?;
+                Ok(Recovery::RolledBack)
+            }
+            None => Ok(Recovery::Nothing),
+        }
+    }
+
+    /// Removes versions and parts nothing names any more: not the version played, the one
+    /// before it, `next`, nor one a game runs from. Touches only names this file writes.
+    pub fn clean(&self, next: &Manifest) -> Result<(), Problem> {
+        let state = self.state();
+        let names = |dir: &Path| -> Vec<String> {
+            let entries = fs::read_dir(dir).into_iter().flatten().flatten();
+            entries
+                .filter_map(|e| e.file_name().into_string().ok())
+                .collect()
+        };
+        let mut kept: BTreeMap<u64, Manifest> = BTreeMap::new();
+        let versions = self.root.join("versions");
+        for name in names(&versions) {
+            let number = name.split('.').next().unwrap().parse::<u64>();
+            let Ok(version) = number else { continue };
+            let needed = [state.current, state.previous].contains(&Some(version));
+            if name != version.to_string() || !needed && !self.played(version) {
+                // One still in use on Windows goes another time.
+                let _ = remove_dir(&versions.join(&name));
+            } else if let Some((_, manifest)) = self.installed(version) {
+                kept.insert(version, manifest);
+            }
+        }
+        let used: HashSet<&str> = kept
+            .values()
+            .chain([next])
+            .flat_map(Manifest::files)
+            .flat_map(|f| f.parts.iter().map(|p| p.0.as_str()))
+            .collect();
+        let folder = self.root.join("parts");
+        for ab in names(&folder).iter().filter(|n| n.len() == 2) {
+            for name in names(&folder.join(ab)) {
+                let part = name.strip_suffix(".tmp");
+                let ours = part.unwrap_or(&name).len() == 64;
+                if ours && (part.is_some() || !used.contains(name.as_str())) {
+                    let _ = fs::remove_file(folder.join(ab).join(name));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Whether the file on disk is the one named.
+pub fn matches(path: &Path, file: &File) -> bool {
+    let Ok(data) = fs::read(path) else {
+        return false;
+    };
+    let mut rest = &data[..];
+    data.len() as u64 == file.size()
+        && file.parts.iter().all(|part| {
+            let (now, later) = rest.split_at(part.1 as usize);
+            rest = later;
+            is(part, now)
+        })
+}

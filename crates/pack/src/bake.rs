@@ -98,6 +98,12 @@ pub fn bake(
     cache: &Path,
 ) -> Result<HashMap<String, Baked>> {
     let (input, output, done) = (cache.join("in"), cache.join("out"), cache.join("done"));
+    // A copy in BC7 alone is enough, which is all a build machine without the model has; and a
+    // picture refused once is so again.
+    let bc7 = cache.join("bc7");
+    let copy =
+        |name: &str| done.join(name).exists() || bc7.join(name).with_extension("bc7").exists();
+    let known = |name: &str| copy(name) || bc7.join(name).with_extension("none").exists();
     for d in [&input, &output, &done] {
         std::fs::create_dir_all(d)?;
     }
@@ -123,7 +129,7 @@ pub fn bake(
         };
         let img = bleed(&img);
         let name = format!("{:016x}.png", fnv(salt.as_bytes(), &img));
-        if !done.join(&name).exists() && !input.join(&name).exists() {
+        if !known(&name) && !input.join(&name).exists() {
             RgbaImage::from_raw(img.width, img.height, img.pixels)
                 .unwrap()
                 .save(input.join(&name))?;
@@ -140,7 +146,7 @@ pub fn bake(
     let mut seen = std::collections::HashSet::new();
     let todo: Vec<&Job> = jobs
         .iter()
-        .filter(|j| !done.join(&j.name).exists() && seen.insert(&j.name))
+        .filter(|j| !known(&j.name) && seen.insert(&j.name))
         .collect();
     if !todo.is_empty() {
         println!("{} of {} textures to upscale", todo.len(), jobs.len());
@@ -161,7 +167,13 @@ pub fn bake(
                 tool.join("models").join(MODEL),
             ])
             .spawn()
-            .with_context(|| format!("no Python in {}", tool.join("venv").display()))?;
+            .with_context(|| {
+                format!(
+                    "{} pictures aren't upscaled, and {} has no upscaler",
+                    todo.len(),
+                    tool.display()
+                )
+            })?;
         finish_all(last, &input, &output, &done);
         if !model.wait()?.success() {
             bail!("upscale.py failed");
@@ -180,7 +192,7 @@ pub fn bake(
     finish_all(last, &input, &output, &done);
     Ok(jobs
         .into_iter()
-        .filter(|j| done.join(&j.name).exists())
+        .filter(|j| copy(&j.name))
         .map(|j| {
             let border = if j.margin > 0 { BORDER } else { 0 };
             (
@@ -224,10 +236,16 @@ fn finish_all(jobs: &[&Job], input: &Path, output: &Path, done: &Path) {
                             let _ = std::fs::remove_file(output.join(&job.name));
                         }
                         Some(_) => eprintln!("{}: can't save its copy", job.path),
-                        None => eprintln!(
-                            "{} came back as another picture; it stays as it was",
-                            job.path
-                        ),
+                        None => {
+                            eprintln!(
+                                "{} came back as another picture; it stays as it was",
+                                job.path
+                            );
+                            let kept = done.with_file_name("bc7");
+                            let _ = std::fs::create_dir_all(&kept);
+                            let none = kept.join(&job.name).with_extension("none");
+                            let _ = std::fs::write(none, "");
+                        }
                     }
                 }
             });

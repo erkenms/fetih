@@ -5,7 +5,7 @@
 //! only the interface pictures `assets/ui.txt` names (made with the client's `--textures`), every spell
 //! and item icon, emote and kill-count digit, and the hero creation art; `pack roles` bakes only the textures of every 3D model
 //! (heroes' gear, steeds, monsters and NPCs); `pack icon [close|inset|flush]` builds just the desktop
-//! icon; `pack list` writes `build/assets.tsv`, every file the game needs and what it is;
+//! icon; `pack launcher` makes the launcher's art and fonts, in `build/launcher`; `pack list` writes `build/assets.tsv`, every file the game needs and what it is;
 //! `pack originals` copies those of the installed clients into `build/originals` and iCloud;
 //! `pack picker` draws every map to choose from.
 
@@ -87,6 +87,10 @@ fn main() -> Result<()> {
         }
         Some("list") => {
             list::write(&vfs.with_pack(&local.join("pack")), &client, &root, &local)?;
+        }
+        Some("launcher") => {
+            icon(&vfs, &local, ICON_GAP)?;
+            launcher(&vfs, &root, &tool, &local)?;
         }
         Some("originals") => {
             let packed = Vfs::open(&client)?
@@ -220,8 +224,10 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
             .map(|id| format!("data/playerface/{id}.dds"))
             .filter(|p| vfs.exists(p)),
     );
-    let mut seen = HashSet::new();
-    paths.retain(|p| seen.insert(p.to_ascii_lowercase()));
+    // Maps give them in another order each time, and what moves in the file, players download
+    // again.
+    paths.sort_by_cached_key(|p| p.to_ascii_lowercase());
+    paths.dedup_by_key(|p| p.to_ascii_lowercase());
     let textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
     println!("{} interface pictures", textures.len());
     let mut baked = bake::bake(vfs, &textures, 4, tool, &local.join("upscale"))?;
@@ -373,11 +379,11 @@ fn write(
 }
 
 /// `bc7` of a copy, kept in `build/upscale/bc7` after its width and height, and made again only
-/// when the copy is newer. Delete the folder when `bc7` changes.
+/// when the copy is newer. Delete its `.bc7` files when `bc7` changes.
 fn compressed(file: &Path, dir: &Path) -> Result<(u32, u32, Vec<u8>)> {
     let kept = dir.join(file.file_name().unwrap()).with_extension("bc7");
     let made = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified());
-    if made(&kept).is_ok_and(|at| made(file).is_ok_and(|copy| copy <= at)) {
+    if made(&kept).is_ok_and(|at| made(file).map_or(true, |copy| copy <= at)) {
         let mut data = std::fs::read(&kept)?;
         let side = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
         let (width, height) = (side(0), side(4));
@@ -511,6 +517,52 @@ fn icon(vfs: &Vfs, local: &Path, gap: u32) -> Result<()> {
     Ok(())
 }
 
+/// The launcher's window at twice its size, after the Windows client's patcher: 640 × 466, a
+/// painting over a strip with a bar in it. Its own paintings carry Conquer's name, so the
+/// painting is the part of another above that name.
+fn launcher(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
+    const PAINTING: (u32, u32, u32, u32) = (108, 0, 509, 330);
+    const PICTURE: u32 = 415;
+    let paths = LAUNCHER_ART.map(|path| (path.to_string(), None));
+    let baked = bake::bake(vfs, &paths, 4, tool, &local.join("upscale"))?;
+    let copy = |path: &str| -> Result<RgbaImage> {
+        let file = &baked
+            .get(path)
+            .with_context(|| format!("no copy of {path}"))?
+            .file;
+        Ok(image::open(file)
+            .with_context(|| format!("{} (its picture is needed)", file.display()))?
+            .into_rgba8())
+    };
+    let part = |img: &RgbaImage, (x, y, w, h): (u32, u32, u32, u32), to: (u32, u32)| {
+        let part = imageops::crop_imm(img, x * 4, y * 4, w * 4, h * 4).to_image();
+        imageops::resize(&part, to.0 * 2, to.1 * 2, imageops::FilterType::Lanczos3)
+    };
+    let [painting, window, bar] = LAUNCHER_ART.map(copy);
+    let (painting, window) = (painting?, window?);
+    let mut whole = part(&window, (0, 0, 640, 466), (640, 466));
+    let painting = part(&painting, PAINTING, (640, PICTURE));
+    imageops::replace(&mut whole, &painting, 0, 0);
+    let out = local.join("launcher");
+    std::fs::create_dir_all(&out)?;
+    let jpeg = std::fs::File::create(out.join("window.jpg"))?;
+    image::codecs::jpeg::JpegEncoder::new_with_quality(jpeg, 92)
+        .encode_image(&image::DynamicImage::from(whole).into_rgb8())?;
+    // As long as the bar's well (`GUI.ini`), without its magenta corners.
+    part(&bar?, (8, 0, 592, 17), (592, 17)).save(out.join("bar.png"))?;
+    let button = image::open(root.join("art/button_large.png"))?.into_rgba8();
+    imageops::resize(&button, 184, 60, imageops::FilterType::Lanczos3)
+        .save(out.join("button.png"))?;
+    std::fs::copy(local.join("pack/icon.png"), out.join("icon.png"))?;
+    for font in ["Arimo.ttf", "Caladea-Bold.ttf"] {
+        let kept = local.join("fonts").join(font);
+        std::fs::copy(&kept, out.join(font))
+            .with_context(|| format!("no {} (pack files)", kept.display()))?;
+    }
+    println!("launcher art in {}", out.display());
+    Ok(())
+}
+
 /// Fonts from Google Fonts, at a fixed revision. Kept in `build/fonts` once fetched.
 const FONTS: &str =
     "https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl";
@@ -525,6 +577,12 @@ const FONT_FILES: [(&str, &str); 4] = [
 const ICON_ART: &str = "data/main/DialogRoleChoose1024.dds";
 /// Flash that `swf::login_art` reads.
 const LOGIN_FLASH: &str = "data/main/flash/loginFlash.swf";
+/// The patcher's pictures (`AutoPatch.exe`): a painting, its window with one bar, and the bar.
+const LAUNCHER_ART: [&str; 3] = [
+    "autopatch/2.bmp",
+    "autopatch/s1.bmp",
+    "autopatch/schedule.bmp",
+];
 /// What `web/art.py` shows on the website.
 const WEB_ART: [&str; 14] = [
     "autopatch/1.bmp",
@@ -544,7 +602,7 @@ const WEB_ART: [&str; 14] = [
 ];
 
 /// Copies the original files `needed` from the installed clients into `build/originals`, and
-/// all there is there into `originals.zip` in iCloud Drive. What is there stays as it is, also
+/// all there is there into `originals.zip` in iCloud Drive, if we use it. What is there stays as it is, also
 /// when nothing needs it any more.
 fn originals(vfs: &Vfs, needed: &[String], client: &Path, root: &Path, local: &Path) -> Result<()> {
     let out = local.join("originals");
@@ -561,7 +619,8 @@ fn originals(vfs: &Vfs, needed: &[String], client: &Path, root: &Path, local: &P
         copied += 1;
         Ok(())
     };
-    let extra = WEB_ART.iter().chain([&LOGIN_FLASH, &ICON_ART]);
+    let extra = WEB_ART.iter().chain(&LAUNCHER_ART);
+    let extra = extra.chain([&LOGIN_FLASH, &ICON_ART]);
     for path in needed.iter().map(String::as_str).chain(extra.copied()) {
         if out.join(path).exists() {
             continue;
@@ -588,6 +647,10 @@ fn originals(vfs: &Vfs, needed: &[String], client: &Path, root: &Path, local: &P
     }
     println!("{copied} files copied into {}", out.display());
 
+    // While `art` is in iCloud Drive, they are kept there too.
+    if !root.join("art").is_symlink() {
+        return Ok(());
+    }
     let store = root.join("art").canonicalize()?.with_file_name("originals");
     std::fs::create_dir_all(&store)?;
     let made = local.join("originals.zip");
@@ -695,7 +758,8 @@ fn files(client: &Path, root: &Path, local: &Path) -> Result<()> {
     // Our own art, kept out of git (`art` links to it in iCloud Drive).
     if let Ok(art) = std::fs::read_dir(root.join("art")) {
         std::fs::create_dir_all(out.join("art"))?;
-        for file in art.flatten().filter(|f| f.path().is_file()) {
+        let ours = |f: &std::fs::DirEntry| f.path().is_file() && f.file_name() != ".DS_Store";
+        for file in art.flatten().filter(ours) {
             std::fs::copy(file.path(), out.join("art").join(file.file_name()))?;
         }
     }

@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
+use std::path::PathBuf;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -97,6 +98,39 @@ pub fn lang() -> Lang {
 
 pub fn set_lang(lang: Lang) {
     LANG.store(lang as u8, Ordering::Relaxed);
+}
+
+pub const APP_NAME: &str = "Fetih Online";
+
+/// The game's own folder: in `Application Support` on a Mac, the configuration folder
+/// elsewhere.
+pub fn support_dir() -> Option<PathBuf> {
+    let dir = if cfg!(target_os = "macos") {
+        PathBuf::from(std::env::var_os("HOME")?).join("Library/Application Support")
+    } else if let Some(appdata) = std::env::var_os("APPDATA") {
+        PathBuf::from(appdata)
+    } else {
+        std::env::var_os("XDG_CONFIG_HOME").map_or_else(
+            || Some(PathBuf::from(std::env::var_os("HOME")?).join(".config")),
+            |d| Some(PathBuf::from(d)),
+        )?
+    };
+    Some(dir.join(APP_NAME))
+}
+
+/// The language the player chose, kept beside the account.
+pub fn saved_lang() -> Option<Lang> {
+    let code = std::fs::read_to_string(support_dir()?.join("language")).ok()?;
+    Lang::by_code(code.trim())
+}
+
+pub fn keep_lang() {
+    let Some(dir) = support_dir() else { return };
+    let written = std::fs::create_dir_all(&dir)
+        .and_then(|()| std::fs::write(dir.join("language"), lang().code()));
+    if let Err(e) = written {
+        eprintln!("keeping the language in {}: {e}", dir.display());
+    }
 }
 
 /// A file of `data/lang/` in one language, by dotted keys.

@@ -25,19 +25,11 @@ impl SyncFile {
         }
     }
 
-    fn read_exact_at(&self, mut buf: &mut [u8], mut offset: u64) -> Option<()> {
+    fn read_exact_at(&self, buf: &mut [u8], offset: u64) -> Option<()> {
         #[cfg(unix)]
         {
             use std::os::unix::fs::FileExt;
-            while !buf.is_empty() {
-                let n = self.0.read_at(buf, offset).ok()?;
-                if n == 0 {
-                    return None;
-                }
-                buf = &mut buf[n..];
-                offset += n as u64;
-            }
-            Some(())
+            self.0.read_exact_at(buf, offset).ok()
         }
         #[cfg(not(unix))]
         {
@@ -45,6 +37,52 @@ impl SyncFile {
             f.seek(SeekFrom::Start(offset)).ok()?;
             f.read_exact(buf).ok()
         }
+    }
+}
+
+/// One of a pack's big files: whole, as `pack` writes it, or in the parts the launcher keeps
+/// (`NAME.parts`: their folder, seen from the pack, then a part's name and size a line).
+enum Blob {
+    Whole(SyncFile),
+    /// Where each part ends in the file, and the part. Opened for each read: a Mac app may keep
+    /// only 256 files open.
+    Parts(Vec<(u64, PathBuf)>),
+}
+
+impl Blob {
+    fn open(dir: &Path, name: &str) -> Option<Self> {
+        if let Ok(file) = File::open(dir.join(name)) {
+            return Some(Self::Whole(SyncFile::new(file)));
+        }
+        let list = std::fs::read_to_string(dir.join(format!("{name}.parts"))).ok()?;
+        let mut lines = list.lines();
+        let folder = dir.join(lines.next()?);
+        let mut end = 0;
+        let parts = lines.map(|line| {
+            let (part, size) = line.split_once(' ')?;
+            end += size.parse::<u64>().ok()?;
+            Some((end, folder.join(part)))
+        });
+        Some(Self::Parts(parts.collect::<Option<_>>()?))
+    }
+
+    fn read_exact_at(&self, mut buf: &mut [u8], mut offset: u64) -> Option<()> {
+        let parts = match self {
+            Self::Whole(file) => return file.read_exact_at(buf, offset),
+            Self::Parts(parts) => parts,
+        };
+        let mut i = parts.partition_point(|&(end, _)| end <= offset);
+        while !buf.is_empty() {
+            let (end, part) = parts.get(i)?;
+            let start = i.checked_sub(1).map_or(0, |i| parts[i].0);
+            let here = buf.len().min((end - offset) as usize);
+            let (now, rest) = buf.split_at_mut(here);
+            SyncFile::new(File::open(part).ok()?).read_exact_at(now, offset - start)?;
+            buf = rest;
+            offset = *end;
+            i += 1;
+        }
+        Some(())
     }
 }
 
@@ -67,6 +105,8 @@ type Places = HashMap<String, (u64, usize)>;
 /// `c3.wdf` and `data.wdf` packages (our copy of the originals, `tq::client_dir`, has none).
 #[derive(Default)]
 pub struct Vfs {
+    /// The pack's folder.
+    pub root: PathBuf,
     /// Loose files from the pack (`build/pack/files`), and on case-sensitive filesystems also
     /// the client folder's loose files.
     loose: HashMap<String, PathBuf>,
@@ -75,13 +115,15 @@ pub struct Vfs {
     client_root: Option<PathBuf>,
     packages: Vec<Package>,
     /// A pack's `FILES`, each path's offset and size.
-    files: Option<(SyncFile, Places)>,
+    files: Option<(Blob, Places)>,
     /// Upscaled copies from a pack: its files of them (`BLOBS`), and which file and where in
     /// it each texture's copy is.
-    blobs: Vec<SyncFile>,
+    blobs: Vec<Blob>,
     /// Compact sorted HD texture index backed by one flat path buffer.
     hd_paths: String,
     hd: Vec<HdEntry>,
+    /// The installed pack's `lock`, held so the launcher doesn't remove a version being played.
+    _playing: Option<File>,
 }
 
 struct HdEntry {
@@ -165,26 +207,31 @@ impl Vfs {
     /// then the copy's offset in the file, width, height and border, and the original's size.
     pub fn with_pack(self, dir: &Path) -> Self {
         let mut this = self.with_files(&dir.join("files"));
-        if let Ok(file) = File::open(dir.join(FILES.0)) {
+        this.root = dir.to_path_buf();
+        if let Some(file) = Blob::open(dir, FILES.0) {
             let index = std::fs::read_to_string(dir.join(FILES.1)).unwrap_or_default();
             let files = index.lines().filter_map(|l| {
                 let mut f = l.split('\t');
                 let path = f.next()?.to_owned();
                 Some((path, (f.next()?.parse().ok()?, f.next()?.parse().ok()?)))
             });
-            this.files = Some((SyncFile::new(file), files.collect()));
+            this.files = Some((file, files.collect()));
+        }
+        this._playing = File::open(dir.join("lock")).ok();
+        if let Some(lock) = &this._playing {
+            let _ = lock.try_lock_shared();
         }
         this.with_copies(dir)
     }
 
     fn with_copies(mut self, dir: &Path) -> Self {
         for (blob, index) in BLOBS {
-            let Ok(f) = File::open(dir.join(blob)) else {
+            let Some(f) = Blob::open(dir, blob) else {
                 continue;
             };
             let index = std::fs::read_to_string(dir.join(index)).unwrap_or_default();
             let file = self.blobs.len() as u16;
-            self.blobs.push(SyncFile::new(f));
+            self.blobs.push(f);
             for l in index.lines() {
                 let mut f = l.split('\t');
                 let Some(raw_path) = f.next() else { continue };
@@ -461,4 +508,32 @@ fn hash(path: &str) -> u32 {
         y = ny;
     }
     x ^ y
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_in_parts_reads_like_the_whole_one() {
+        let dir = std::env::temp_dir().join(format!("fetih-parts-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("parts")).unwrap();
+        let whole: Vec<u8> = (0..100).collect();
+        let mut list = "parts\n".to_string();
+        for (name, range) in [("a", 0..10), ("b", 10..11), ("c", 11..100)] {
+            list += &format!("{name} {}\n", range.len());
+            std::fs::write(dir.join("parts").join(name), &whole[range]).unwrap();
+        }
+        std::fs::write(dir.join("blob.parts"), list).unwrap();
+        let blob = Blob::open(&dir, "blob").unwrap();
+        for from in 0..=100 {
+            for to in from..=100 {
+                let mut read = vec![0; to - from];
+                blob.read_exact_at(&mut read, from as u64).unwrap();
+                assert_eq!(read, whole[from..to]);
+            }
+        }
+        assert!(blob.read_exact_at(&mut [0; 2], 99).is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }
