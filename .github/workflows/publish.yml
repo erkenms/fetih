@@ -1,0 +1,167 @@
+# Builds what is ticked and publishes it to players. The rest stays as last published.
+# Actions are named by commit: this repository is public, and two jobs hold keys.
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      client:
+        description: Client, for the three systems
+        type: boolean
+        default: true
+      pack:
+        description: Pack, from the private bucket
+        type: boolean
+        default: true
+      launcher:
+        description: Launcher, for the three systems
+        type: boolean
+        default: false
+
+# One at a time: a release's new parts have no version naming them until it ends.
+concurrency:
+  group: publish
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The launcher's art and icon, for the machines that build it. It ends up in public anyway,
+  # so it may be an artifact of a public repository; the originals may not.
+  art:
+    if: inputs.client || inputs.launcher
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: publish
+      - run: cargo build --release -p publish
+      - run: ./target/release/publish pull launcher
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_KEY_ID: ${{ secrets.R2_PRIVATE_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_PRIVATE_SECRET }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: art
+          path: build/launcher
+          retention-days: 1
+          if-no-files-found: error
+
+  programs:
+    needs: art
+    strategy:
+      matrix:
+        include:
+          - platform: macos-aarch64
+            os: macos-latest
+          - platform: windows-x86_64
+            os: windows-latest
+          # The oldest there is: its programs run on every later system.
+          - platform: linux-x86_64
+            os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Windows without the Visual C++ package installed.
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -Ctarget-feature=+crt-static
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: art
+          path: build/launcher
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+      - name: Build
+        run: |
+          for name in ${{ inputs.client && 'client' || '' }} ${{ inputs.launcher && 'launcher' || '' }}; do
+            cargo build --release -p $name --bin $name
+            out="out/$name/${{ matrix.platform }}"
+            mkdir -p "$out"
+            case "$RUNNER_OS" in
+              macOS) crates/publish/bundle.sh $name target/release/$name build/launcher/icon.png "$out" ;;
+              Windows) cp target/release/$name.exe "$out/" ;;
+              Linux) strip -o "$out/$name" target/release/$name ;;
+            esac
+          done
+      - name: The launcher as players download it
+        if: inputs.launcher
+        run: |
+          mkdir -p out/download
+          case "$RUNNER_OS" in
+            macOS) ditto -c -k --keepParent "out/launcher/${{ matrix.platform }}/Fetih Online.app" out/download/Fetih-Online-macOS.zip ;;
+            Windows) cp out/launcher/${{ matrix.platform }}/launcher.exe out/download/Fetih-Online-Windows.exe ;;
+            Linux) tar -czf out/download/Fetih-Online-Linux.tar.gz -C out/launcher/${{ matrix.platform }} launcher ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: programs-${{ matrix.platform }}
+          path: out
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: programs
+    # Also when only the pack is published, which needs no programs.
+    if: ${{ !cancelled() && !failure() && (inputs.pack || inputs.client || inputs.launcher) }}
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: publish
+      - run: cargo build --release -p publish
+      # Originals 1.1 GB, BC7 copies 3.9 GB and the pack 4.7 GB: more than half of what the
+      # machine promises (14 GB), so what it brings for other languages goes.
+      - name: Make room
+        if: inputs.pack
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup
+          df -h .
+          [ "$(df --output=avail -BG . | tail -1 | tr -dc 0-9)" -ge 13 ]
+      - name: Fetch what the pack is built from
+        if: inputs.pack
+        run: ./target/release/publish pull originals bc7 art fonts
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_KEY_ID: ${{ secrets.R2_PRIVATE_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_PRIVATE_SECRET }}
+      - name: Build the pack
+        if: inputs.pack
+        run: cargo run --release -p pack && df -h .
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.client || inputs.launcher
+        with:
+          pattern: programs-*
+          path: out
+          merge-multiple: true
+      - name: Publish
+        run: |
+          : "${SERVER:?no variable FETIH_SERVER}" "${WEB:?no variable FETIH_WEB}"
+          what=()
+          if ${{ inputs.pack }}; then what+=(--pack build/pack); fi
+          for name in client launcher; do
+            for dir in out/$name/*/; do
+              if [ -d "$dir" ]; then what+=(--$name "$(basename "$dir")=$dir"); fi
+            done
+          done
+          ./target/release/publish release "${what[@]}" --args "--server $SERVER --web $WEB"
+          if [ -d out/download ]; then ./target/release/publish download out/download/*; fi
+          ./target/release/publish prune --delete
+        env:
+          SERVER: ${{ vars.FETIH_SERVER }}
+          WEB: ${{ vars.FETIH_WEB }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_KEY_ID: ${{ secrets.R2_PUBLIC_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_PUBLIC_SECRET }}
+          FETIH_SIGNING_KEY: ${{ secrets.FETIH_SIGNING_KEY }}
