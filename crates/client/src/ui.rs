@@ -2845,7 +2845,22 @@ impl Ui {
         let stats = hero.stats(self.worn_items());
         self.know_hero(hero.level, hero.dead(), &hero.subclasses);
 
-        self.chat(gfx, f, dpi, now);
+        // Each window shows once its pictures are in, so its words never come before its frame.
+        let snap_window = |gfx: &mut Gfx,
+                           f: &mut Frame,
+                           name: &str,
+                           at: Option<Vec2>,
+                           draw: &mut dyn FnMut(&mut Gfx, &mut Frame)| {
+            let window = gfx.begin_window(f, name);
+            let prev = at.and_then(|p| f.set_snap_origin(p));
+            draw(gfx, f);
+            f.restore_snap_origin(prev);
+            gfx.end_window(f, window);
+        };
+
+        snap_window(gfx, f, "chat", None, &mut |gfx, f| {
+            self.chat(gfx, f, dpi, now);
+        });
         if let Some(at) = self.at("0-menu") {
             self.menu_grip.draw(gfx, f, at);
             self.hot
@@ -2887,10 +2902,18 @@ impl Ui {
                 self.hot.push((key, at, PK_BUTTON, true));
             }
         }
-        self.skill_row(gfx, f, dpi, now);
-        self.item_bar(gfx, f, dpi, now);
-        self.view_button(gfx, f);
-        self.xp_hud(gfx, f, hero, active_xp, xp_skills, dpi, now);
+        snap_window(gfx, f, "skills", None, &mut |gfx, f| {
+            self.skill_row(gfx, f, dpi, now);
+        });
+        snap_window(gfx, f, "items", None, &mut |gfx, f| {
+            self.item_bar(gfx, f, dpi, now);
+        });
+        snap_window(gfx, f, "view button", None, &mut |gfx, f| {
+            self.view_button(gfx, f);
+        });
+        snap_window(gfx, f, "xp", None, &mut |gfx, f| {
+            self.xp_hud(gfx, f, hero, active_xp, xp_skills, dpi, now);
+        });
         // Over the rows.
         self.orbs.update(
             hero.hp as f32 / stats.max_hp.max(1) as f32,
@@ -2914,41 +2937,46 @@ impl Ui {
         ));
         self.hot
             .push(("0-orb".into(), self.screen - shown, shown, false));
-        self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world), dpi);
-        if let Some(mut cards) = cards {
-            if self.gifts.free(hero.level) {
-                cards.push(cards::Card {
-                    face: cards::Face::Free,
-                    name: data::text(if hero.body <= 2 {
-                        "card_free_kiss"
-                    } else {
-                        "card_free_flower"
-                    })
-                    .into(),
-                    left: None,
-                });
+        snap_window(gfx, f, "minimap", None, &mut |gfx, f| {
+            self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world), dpi);
+        });
+        let mut cards = cards;
+        snap_window(gfx, f, "cards", None, &mut |gfx, f| {
+            if let Some(mut cards) = cards.take() {
+                if self.gifts.free(hero.level) {
+                    cards.push(cards::Card {
+                        face: cards::Face::Free,
+                        name: data::text(if hero.body <= 2 {
+                            "card_free_kiss"
+                        } else {
+                            "card_free_flower"
+                        })
+                        .into(),
+                        left: None,
+                    });
+                }
+                let has_luck = cards
+                    .iter()
+                    .any(|c| c.face == cards::Face::Lucky && c.left.is_some());
+                let lucky = self.show_cards(gfx, f, cards, hero.body <= 2, now);
+                let animate = if has_luck {
+                    self.lucky_finish = effects
+                        .period(models.0, "Lucky")
+                        .map(|p| now + p - (now % p));
+                    true
+                } else if self.lucky_finish.is_some_and(|end| now < end) {
+                    true
+                } else {
+                    self.lucky_finish = None;
+                    false
+                };
+                if animate {
+                    effects.draw_screen(models.0, gfx, f, "Lucky", lucky, 1.0, now, true);
+                } else {
+                    effects.draw_screen_still(models.0, gfx, f, "Lucky", lucky, 1.0);
+                }
             }
-            let has_luck = cards
-                .iter()
-                .any(|c| c.face == cards::Face::Lucky && c.left.is_some());
-            let lucky = self.show_cards(gfx, f, cards, hero.body <= 2, now);
-            let animate = if has_luck {
-                self.lucky_finish = effects
-                    .period(models.0, "Lucky")
-                    .map(|p| now + p - (now % p));
-                true
-            } else if self.lucky_finish.is_some_and(|end| now < end) {
-                true
-            } else {
-                self.lucky_finish = None;
-                false
-            };
-            if animate {
-                effects.draw_screen(models.0, gfx, f, "Lucky", lucky, 1.0, now, true);
-            } else {
-                effects.draw_screen_still(models.0, gfx, f, "Lucky", lucky, 1.0);
-            }
-        }
+        });
         if self.sheet.is_some() {
             self.open_lower("131");
         }
@@ -2970,132 +2998,161 @@ impl Ui {
         {
             self.load_meshes(gfx, models);
         }
-        let snap_window = |f: &mut Frame, at: Option<Vec2>, draw: &mut dyn FnMut(&mut Frame)| {
-            let prev = at.and_then(|p| f.set_snap_origin(p));
-            draw(f);
-            f.restore_snap_origin(prev);
-        };
         let sheet_at = self.at("0-131");
-        snap_window(f, sheet_at, &mut |f| {
+        let mut figure = Some(figure);
+        snap_window(gfx, f, "0-131", sheet_at, &mut |gfx, f| {
             self.draw_sheet(gfx, f, hero, &stats, dpi);
+            if let Some((feet, alt)) = self.figure()
+                && let Some(figure) = figure.take()
+            {
+                figure(gfx, f, effects, feet, alt);
+            }
         });
-        if let Some((feet, alt)) = self.figure() {
-            figure(gfx, f, effects, feet, alt);
-        }
         let view_at = self.at("0-258");
-        snap_window(f, view_at, &mut |f| {
+        let mut view_figure = Some(view_figure);
+        snap_window(gfx, f, "0-258", view_at, &mut |gfx, f| {
             self.view_window(gfx, f, dpi);
+            if let Some(feet) = self.view_figure()
+                && let Some(view_figure) = view_figure.take()
+            {
+                view_figure(gfx, f, effects, feet);
+            }
         });
-        if let Some(feet) = self.view_figure() {
-            view_figure(gfx, f, effects, feet);
-        }
 
         if self.bag {
             let bag_at = self.at("0-153");
-            snap_window(f, bag_at, &mut |f| {
+            snap_window(gfx, f, "0-153", bag_at, &mut |gfx, f| {
                 self.bag_window(gfx, f, hero, dpi);
             });
         }
 
         let team_at = self.at("0-141");
-        snap_window(f, team_at, &mut |f| {
+        snap_window(gfx, f, "0-141", team_at, &mut |gfx, f| {
             self.team_window(gfx, f, dpi);
         });
         let trade_at = self.at("0-137");
-        snap_window(f, trade_at, &mut |f| {
+        snap_window(gfx, f, "0-137", trade_at, &mut |gfx, f| {
             self.trade_window(gfx, f, dpi, now);
         });
         let shop_at = self.at("0-152");
-        snap_window(f, shop_at, &mut |f| {
+        snap_window(gfx, f, "0-152", shop_at, &mut |gfx, f| {
             self.shop_window(gfx, f, dpi);
         });
         let bank_at = self.at("0-bank");
-        snap_window(f, bank_at, &mut |f| {
+        snap_window(gfx, f, "0-bank", bank_at, &mut |gfx, f| {
             self.bank_window(gfx, f, dpi, now);
         });
         let booth_at = self.at("0-booth");
-        snap_window(f, booth_at, &mut |f| {
+        snap_window(gfx, f, "0-booth", booth_at, &mut |gfx, f| {
             self.booth_window(gfx, f, dpi, now);
         });
-        self.broadcast_banner(gfx, f, effects, models.0, dpi, now);
+        snap_window(gfx, f, "broadcast banner", None, &mut |gfx, f| {
+            self.broadcast_banner(gfx, f, effects, models.0, dpi, now);
+        });
         let broadcast_at = self.at("0-broadcast");
-        snap_window(f, broadcast_at, &mut |f| {
+        snap_window(gfx, f, "0-broadcast", broadcast_at, &mut |gfx, f| {
             self.broadcast_window(gfx, f, dpi, now);
         });
         let face_at = self.at("0-212");
-        snap_window(f, face_at, &mut |f| {
+        snap_window(gfx, f, "0-212", face_at, &mut |gfx, f| {
             self.face_window(gfx, f, dpi);
         });
         let bless_at = self.at("0-426");
-        snap_window(f, bless_at, &mut |f| {
+        snap_window(gfx, f, "0-426", bless_at, &mut |gfx, f| {
             self.bless_window(gfx, f, effects, models.0, dpi, now);
         });
         let noble_at = self.at("0-noble");
-        snap_window(f, noble_at, &mut |f| {
+        snap_window(gfx, f, "0-noble", noble_at, &mut |gfx, f| {
             self.noble_window(gfx, f, hero.body <= 2, dpi, now);
         });
         let gift_at = self.at("0-gift");
-        snap_window(f, gift_at, &mut |f| {
+        snap_window(gfx, f, "0-gift", gift_at, &mut |gfx, f| {
             self.gift_window(gfx, f, hero.body <= 2, dpi);
         });
         let arena_at = self.at("0-402");
-        snap_window(f, arena_at, &mut |f| {
+        snap_window(gfx, f, "0-402", arena_at, &mut |gfx, f| {
             self.arena_window(gfx, f, dpi, now);
         });
-        self.arena_ranking(gfx, f, dpi);
-        self.arena_score(gfx, f, dpi, now);
-        self.arena_call(gfx, f, dpi, now);
-        self.arena_result(gfx, f, dpi);
-        self.npc_dialog_window(gfx, f, dpi, now);
+        snap_window(gfx, f, "arena ranking", None, &mut |gfx, f| {
+            self.arena_ranking(gfx, f, dpi);
+        });
+        snap_window(gfx, f, "arena score", None, &mut |gfx, f| {
+            self.arena_score(gfx, f, dpi, now);
+        });
+        snap_window(gfx, f, "arena call", None, &mut |gfx, f| {
+            self.arena_call(gfx, f, dpi, now);
+        });
+        snap_window(gfx, f, "arena result", None, &mut |gfx, f| {
+            self.arena_result(gfx, f, dpi);
+        });
+        snap_window(gfx, f, "npc", None, &mut |gfx, f| {
+            self.npc_dialog_window(gfx, f, dpi, now);
+        });
         let sub_at = self.at("0-594");
-        snap_window(f, sub_at, &mut |f| {
+        snap_window(gfx, f, "0-594", sub_at, &mut |gfx, f| {
             self.subclass_window(gfx, f, dpi);
         });
-        self.tree_window(gfx, f, hero, dpi);
-        self.pm_windows(gfx, f, dpi, now);
-        self.path_menu(gfx, f, dpi);
+        snap_window(gfx, f, "tree", None, &mut |gfx, f| {
+            self.tree_window(gfx, f, hero, dpi);
+        });
+        snap_window(gfx, f, "pm", None, &mut |gfx, f| {
+            self.pm_windows(gfx, f, dpi, now);
+        });
+        snap_window(gfx, f, "path", None, &mut |gfx, f| {
+            self.path_menu(gfx, f, dpi);
+        });
         let heart_at = self.at("0-heart");
-        snap_window(f, heart_at, &mut |f| {
+        snap_window(gfx, f, "0-heart", heart_at, &mut |gfx, f| {
             self.heart_window(gfx, f, dpi);
         });
         if self.big_map {
-            self.big_map(gfx, f, world, hero.pos, &hero.trail(world));
+            snap_window(gfx, f, "big map", None, &mut |gfx, f| {
+                self.big_map(gfx, f, world, hero.pos, &hero.trail(world));
+            });
         }
 
-        self.booth_start_window(gfx, f, dpi);
-        if self.exit
-            && let Some(at) = self.at("0-454")
-        {
-            let size = self.size("0-454");
-            self.control(gfx, f, "0-454", false);
+        snap_window(gfx, f, "booth start", None, &mut |gfx, f| {
+            self.booth_start_window(gfx, f, dpi);
+        });
+        snap_window(gfx, f, "0-454", None, &mut |gfx, f| {
+            if self.exit
+                && let Some(at) = self.at("0-454")
+            {
+                let size = self.size("0-454");
+                self.control(gfx, f, "0-454", false);
 
-            let question = data::text("exit_question");
-            let px = 17.;
-            let x = ((size.x - self.font.width(question, px)) * 0.5).round();
-            let pos = at + Vec2::new(x, 18.);
-            self.font
-                .draw(gfx, f, question, pos + Vec2::ONE, px, BLACK, dpi);
-            self.font
-                .draw(gfx, f, question, pos, px, [1., 0.78, 0.32, 1.], dpi);
+                let question = data::text("exit_question");
+                let px = 17.;
+                let x = ((size.x - self.font.width(question, px)) * 0.5).round();
+                let pos = at + Vec2::new(x, 18.);
+                self.font
+                    .draw(gfx, f, question, pos + Vec2::ONE, px, BLACK, dpi);
+                self.font
+                    .draw(gfx, f, question, pos, px, [1., 0.78, 0.32, 1.], dpi);
 
-            let width = 120.;
-            let center = at + Vec2::X * ((size.x - width) * 0.5);
-            for (key, label, offset) in [
-                ("454-1669", data::text("exit_game"), Vec2::new(-64., 50.)),
-                ("454-1672", data::text("exit_switch"), Vec2::new(64., 50.)),
-                ("454-settings", data::text("settings"), Vec2::new(-64., 83.)),
-                ("454-1671", data::text("exit_resume"), Vec2::new(64., 83.)),
-            ] {
-                let pos = center + offset;
-                let down = self.down.as_deref() == Some(key);
-                let button = self
-                    .pill
-                    .draw(gfx, f, &self.font, pos, width, label, down, dpi);
-                self.hot.push((key.into(), pos, button, true));
+                let width = 120.;
+                let center = at + Vec2::X * ((size.x - width) * 0.5);
+                for (key, label, offset) in [
+                    ("454-1669", data::text("exit_game"), Vec2::new(-64., 50.)),
+                    ("454-1672", data::text("exit_switch"), Vec2::new(64., 50.)),
+                    ("454-settings", data::text("settings"), Vec2::new(-64., 83.)),
+                    ("454-1671", data::text("exit_resume"), Vec2::new(64., 83.)),
+                ] {
+                    let pos = center + offset;
+                    let down = self.down.as_deref() == Some(key);
+                    let button = self
+                        .pill
+                        .draw(gfx, f, &self.font, pos, width, label, down, dpi);
+                    self.hot.push((key.into(), pos, button, true));
+                }
             }
-        }
-        self.chooser(gfx, f, &hero.skills);
-        self.bar_chooser(gfx, f, &hero.skills);
+        });
+        snap_window(gfx, f, "chooser", None, &mut |gfx, f| {
+            self.chooser(gfx, f, &hero.skills);
+        });
+        snap_window(gfx, f, "bar chooser", None, &mut |gfx, f| {
+            self.bar_chooser(gfx, f, &hero.skills);
+        });
     }
 
     /// Whether the PK mode's button is in the dark half of its flash.
@@ -6617,7 +6674,14 @@ impl Ui {
         }
     }
 
+    /// What's held or hovered, over all windows: a tip shows once its pictures are in.
     pub fn overlay(&self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
+        let window = gfx.begin_window(f, "tip");
+        self.held_or_tip(gfx, f, hero, dpi);
+        gfx.end_window(f, window);
+    }
+
+    fn held_or_tip(&self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
         if let Some((id, _)) = self.held {
             if self.hit(self.mouse) != self.down.as_deref() {
                 let size = Vec2::splat(SKILL_ICON);
