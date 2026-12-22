@@ -1431,7 +1431,7 @@ impl Model {
                 let (part_feet, part_lift, part_jump, part_slide, alpha) =
                     if let Some(m) = mount_offset {
                         if *is_mount {
-                            if shadow && m.alpha < 0.25 {
+                            if m.alpha <= 0.0 || shadow && m.alpha < 0.25 {
                                 continue;
                             }
                             let pj = m.horse_lift.max(0.0) / pose.scale;
