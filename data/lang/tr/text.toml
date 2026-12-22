@@ -110,6 +110,8 @@ labyrinth_stay = "Hazır değilim!"
 
 # A skill's tip: its level.
 skill_level = "Seviye: %s"
+skill_mana = "MP: %s"
+skill_wait = "Bekleme: %s sn"
 
 # Chat: the channel buttons, and what a line in each starts with.
 channel_talk = "Konuş"

@@ -84,7 +84,7 @@ const TIP_GROUND: [f32; 4] = [0.0, 0.0, 0.0, 0.78];
 /// the mouse.
 const MAGIC_TIP_PX: f32 = 12.0;
 const MAGIC_TIP_LINE: f32 = 14.0;
-const MAGIC_TIP_WRAP: f32 = 180.0;
+const MAGIC_TIP_WRAP: f32 = 220.0;
 const MAGIC_TIP_PAD: f32 = 5.0;
 const MAGIC_TIP_FRAME: [f32; 4] = [0.8, 0.8, 0.8, 1.0];
 const GRID: f32 = 41.0;
@@ -6785,6 +6785,8 @@ impl Ui {
             id
         } else {
             match self.hit(self.mouse)?.split_once(' ')? {
+                // The list to choose from stands where the tip would.
+                ("quick", _) if self.chooser.is_some() => return None,
                 ("quick", k) => self.quick[k.parse::<usize>().ok()?]?,
                 ("spell" | "choose" | "xp", id) => id.parse().ok()?,
                 _ => return None,
@@ -6804,12 +6806,13 @@ impl Ui {
             return;
         };
         let level = data::text("skill_level").replace("%s", &(skill.level + 1).to_string());
-        self.text_tip(
-            gfx,
-            f,
-            &[magic.name.clone(), level, rank.desc_ex.clone()],
-            dpi,
-        );
+        let lines = [
+            magic.name.clone(),
+            level,
+            crate::skill::price(magic, rank),
+            rank.desc_ex.clone(),
+        ];
+        self.text_tip(gfx, f, &lines, dpi);
     }
 
     /// `CMyShellDlg::ShowMagicTip`'s box: wrapped lines under a yellow name, above the mouse.

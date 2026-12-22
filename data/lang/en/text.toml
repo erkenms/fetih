@@ -109,6 +109,8 @@ labyrinth_stay = "I am not ready!"
 
 # A skill's tip: its level.
 skill_level = "Level: %s"
+skill_mana = "MP: %s"
+skill_wait = "Cooldown: %s s"
 
 # Chat: the channel buttons, and what a line in each starts with.
 channel_talk = "Talk"

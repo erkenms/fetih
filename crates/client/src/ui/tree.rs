@@ -1241,7 +1241,10 @@ impl Ui {
                     .iter()
                     .find(|s| s.id == *id)
                     .map_or(0, |s| s.level);
-                if let Some(r) = self.magics.get(id).and_then(|m| m.ranks.get(level)) {
+                if let Some(m) = self.magics.get(id)
+                    && let Some(r) = m.ranks.get(level)
+                {
+                    lines.push(crate::skill::price(m, r));
                     lines.push(r.desc_ex.clone());
                 }
             }

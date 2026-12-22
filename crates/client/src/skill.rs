@@ -394,6 +394,20 @@ pub fn about(template: &str, rank: &data::Rank) -> String {
     out
 }
 
+/// What a cast at this level takes that its `about` doesn't say: mana, and a wait if it is a
+/// second or more.
+pub fn price(skill: &data::Skill, rank: &data::Rank) -> String {
+    let mut parts = Vec::new();
+    if rank.mana > 0 && !skill.about.contains("{mana}") {
+        parts.push(data::text("skill_mana").replace("%s", &data::number(rank.mana)));
+    }
+    if rank.cooldown >= 1000.0 && !skill.about.contains("{cool}") {
+        let secs = (rank.cooldown / 100.0).round() / 10.0;
+        parts.push(data::text("skill_wait").replace("%s", &data::number(secs)));
+    }
+    parts.join("   ")
+}
+
 /// The skills of a class's region of the passive tree, by magic type: the class presets'.
 pub fn class_skills(profession: u8) -> Vec<u32> {
     rules::tree::class_skills(&data::get().class(profession).key)

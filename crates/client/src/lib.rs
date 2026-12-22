@@ -8725,10 +8725,12 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                 // A key held down to the end, so `--shot` sees what it aims.
                 "hold" => {
                     let name = text.as_deref().unwrap_or_default();
-                    let key = settings::script_key(name)
+                    let bare = name.strip_prefix("shift-");
+                    let key = settings::script_key(bare.unwrap_or(name))
                         .with_context(|| format!("unknown shortcut {name}"))?;
                     game.ui.prefs.hold_aim = true;
-                    let binding = Binding::new(Button::Key(key), ModifiersState::empty());
+                    let mods = bare.map_or(ModifiersState::empty(), |_| ModifiersState::SHIFT);
+                    let binding = Binding::new(Button::Key(key), mods);
                     game.press_binding(binding, game.game_mouse(&camera), now);
                 }
                 "press" => {
