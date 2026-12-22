@@ -971,7 +971,8 @@ def over():
         outside = frame.getchannel("A").point(lambda a: 255 * (a > 128)).copy()
         ImageDraw.floodfill(outside, (0, 0), 64)
         ground = old.getpixel((size[0] // 2, size[1] // 2))
-        inside = outside.point(lambda a: ground[3] * (a != 64))
+        # The client's 40 % is too clear to read white words over a light floor.
+        inside = outside.point(lambda a: max(ground[3], 184) * (a != 64))
         cloth = Image.new("RGBA", frame.size, ground)
         cloth.putalpha(inside)
         cloth.alpha_composite(frame)
