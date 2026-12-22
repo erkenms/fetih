@@ -1309,6 +1309,8 @@ impl Game {
                 }
             }
             Down::FaceOpen => self.ui.open_face(self.hero.body, self.hero.face, &self.vfs),
+            Down::BlessOpen => self.ui.open_bless(),
+            Down::Blessed => self.ui.blessed(now),
             Down::FaceChanged { id, face } => {
                 if o.id == id {
                     self.hero.face = face;
@@ -2338,6 +2340,10 @@ impl Game {
         }
         if let Some(face) = self.ui.face_pick.take() {
             o.send(Up::SetFace(face));
+        }
+        if let Some((slot, stack)) = self.ui.bless_ask.take() {
+            let stack = stack.into();
+            o.send(Up::Bless { slot, stack });
         }
         for act in self.ui.shop_acts.drain(..) {
             o.send(match act {
