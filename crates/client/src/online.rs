@@ -967,6 +967,11 @@ impl Game {
         });
     }
 
+    fn level_up(&mut self, target: Option<crate::Target>, now: f64) {
+        self.hit_fx.push((target, "LevelUp".into(), now));
+        self.sound.impact(&self.vfs, "sound/LevelUp.wav", now);
+    }
+
     fn spell_effect(&mut self, id: u32, spell: u32, level: usize, now: f64) {
         if let Some(rank) = self.ui.magics.get(&spell).and_then(|m| m.ranks.get(level)) {
             // Breath Focus is never cast: what its caster shows, it shows here.
@@ -1428,6 +1433,9 @@ impl Game {
             }
             Down::Died(id) if id == o.id => self.die(now),
             Down::Vitals { hp, mp, level, exp } => {
+                if level > self.hero.level {
+                    self.level_up(None, now);
+                }
                 (self.hero.hp, self.hero.mp, self.hero.level, self.hero.exp) = (hp, mp, level, exp);
             }
             Down::Status(status) => self.apply_status(&status.shifted(now), now),
@@ -1449,7 +1457,11 @@ impl Game {
             }
             Down::Leveled { id, level } => {
                 if let Some(p) = o.peer_mut(id) {
+                    let up = level > p.hero.level;
                     p.hero.level = level;
+                    if up {
+                        self.level_up(Some(crate::Target::Peer(id)), now);
+                    }
                 }
             }
             Down::Miss {
