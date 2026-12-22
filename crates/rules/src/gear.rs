@@ -397,7 +397,7 @@ impl Inventory {
     }
 
     /// Whether `g` is worn from the alternate set.
-    fn from_alt(&self, g: Gear) -> bool {
+    fn worn_from_alt(&self, g: Gear) -> bool {
         let own = match g {
             Gear::Right | Gear::Left => {
                 self.alt[Gear::Right as usize].or(self.alt[Gear::Left as usize])
@@ -409,7 +409,7 @@ impl Inventory {
 
     /// What the hero wears in `g`, from either set.
     pub fn wearing(&self, g: Gear) -> Option<Stack> {
-        if self.from_alt(g) {
+        if self.worn_from_alt(g) {
             self.alt[g as usize]
         } else {
             self.worn[g as usize]
@@ -427,7 +427,7 @@ impl Inventory {
 
     /// The worn arrows' place.
     pub fn quiver(&mut self) -> &mut Option<Stack> {
-        let set = if self.from_alt(Gear::Left) {
+        let set = if self.worn_from_alt(Gear::Left) {
             &mut self.alt
         } else {
             &mut self.worn
@@ -809,7 +809,7 @@ impl Inventory {
     /// and says what is worn.
     pub fn ready_arrows(&mut self, profession: Profession, level: u32) -> Option<Stack> {
         if let Some(slot) = self.arrow_slot(profession, level) {
-            let to = if self.from_alt(Gear::Left) {
+            let to = if self.worn_from_alt(Gear::Left) {
                 Spot::Alt(Gear::Left)
             } else {
                 Spot::Worn(Gear::Left)

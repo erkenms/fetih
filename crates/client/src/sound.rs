@@ -281,12 +281,12 @@ impl Sound {
     }
 }
 
-fn action_sound<'a>(
-    actions: &'a HashMap<(u32, u32, u32), String>,
+fn action_sound(
+    actions: &HashMap<(u32, u32, u32), String>,
     body: u32,
     stance: u32,
     action: u32,
-) -> Option<&'a str> {
+) -> Option<&str> {
     // ActionSound.ini omits Ninja Scythe (511) and solo Katana (601), and most
     // stances only list 401..=403 even though attacks cycle through 404.
     let fallback_stance = match stance {

@@ -1351,7 +1351,7 @@ impl World {
         );
         player.fight.status.shackled_until = player.hero.shackled_until as f64;
         player.look = player.derived_look(self.now());
-        let hero = player.hero.clone();
+        let hero = Box::new(player.hero.clone());
         player.tell(Down::Welcome {
             id: conn,
             hero,

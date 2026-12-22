@@ -682,8 +682,7 @@ impl Monster {
                     if extra > 0.0
                         && hits > 0
                         && now < still
-                        && t >= BLOW_START
-                        && t < BLOW_START + BLOW_SPAN
+                        && (BLOW_START..BLOW_START + BLOW_SPAN).contains(&t)
                     {
                         let bounce = ((t - BLOW_START) / BLOW_SPAN * hits as f32).fract();
                         (extra - peak_lift * DIP * (std::f32::consts::PI * bounce).sin()).max(0.0)
@@ -926,7 +925,8 @@ fn cached_height(
 ) -> Option<(f32, f32)> {
     use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
-    static CACHE: OnceLock<Mutex<HashMap<(bool, u32, u32), Option<(f32, f32)>>>> = OnceLock::new();
+    type Heights = HashMap<(bool, u32, u32), Option<(f32, f32)>>;
+    static CACHE: OnceLock<Mutex<Heights>> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     if let Some(&hit) = cache.lock().unwrap().get(&(npc, look, size)) {
         return hit;

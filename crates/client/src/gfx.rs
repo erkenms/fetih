@@ -1040,8 +1040,8 @@ impl GroundCache {
                 alive = true;
                 continue;
             }
-            for quad in frame.quads(d).chunks_exact(4) {
-                tiles.push((group.clone(), quad.try_into().unwrap()));
+            for quad in frame.quads(d).as_chunks::<4>().0 {
+                tiles.push((group.clone(), *quad));
             }
         }
         let old_tiles = std::mem::replace(&mut self.tiles, tiles);

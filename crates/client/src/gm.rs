@@ -1832,7 +1832,7 @@ impl Game {
         gfx: &Gfx,
         now: f64,
     ) -> Vec<Row<'a>> {
-        let rows = match win {
+        match win {
             Win::Hero => {
                 let classes = CLASSES.iter().enumerate();
                 let presets = [
@@ -1951,8 +1951,7 @@ impl Game {
                     Row::Buttons(vec![("Restore defaults", Action::ResetGraphics)]),
                 ]
             }
-        };
-        rows
+        }
     }
 
     fn editor_panels(
@@ -2094,7 +2093,7 @@ impl Game {
             }
         };
         let revive = o.revive.map_or("None".into(), |(m, at)| place(m, at));
-        let mut groups: Vec<(&str, Vec<(Thing, String, String)>)> = vec![
+        let mut groups: Vec<(&str, Vec<_>)> = vec![
             (
                 "Points",
                 vec![

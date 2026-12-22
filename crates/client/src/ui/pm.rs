@@ -942,7 +942,7 @@ impl Ui {
     }
 
     pub(super) fn pm_release(&mut self, down: Option<&str>) -> Option<Hit> {
-        let Some(down) = down else { return None };
+        let down = down?;
         let over = self.hit(self.mouse);
         if over != Some(down) {
             return None;

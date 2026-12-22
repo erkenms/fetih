@@ -605,12 +605,15 @@ const GRADES: [(&str, u32); 5] = [
     ("_super", 6),
 ];
 
+/// Item types by key, and items by type.
+type ItemTables = (HashMap<String, u32>, HashMap<u32, Item>);
+
 fn load_items(
     lang: Lang,
     map: impl Fn(&str, &str) -> Result<MapId, String>,
     classes: &[Class],
     text: &HashMap<String, String>,
-) -> Result<(HashMap<String, u32>, HashMap<u32, Item>), String> {
+) -> Result<ItemTables, String> {
     let raw: BTreeMap<String, RawItem> = parse("items.toml")?;
     let gear: RawGear = parse("gear.toml")?;
     let words = Words::load(lang, "items.toml")?;
@@ -692,6 +695,8 @@ fn load_items(
             .transpose()?;
         let called = words.get(&format!("{key}.name"))?;
         let description = words.get(&format!("{key}.about")).unwrap_or_default();
+        // A steed has more grades than GRADES.
+        #[expect(clippy::needless_range_loop)]
         for grade in 0..grades {
             let (id, grade_key, name) = if steed {
                 let key = if grade == 0 {

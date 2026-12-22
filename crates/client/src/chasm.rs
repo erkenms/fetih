@@ -4,6 +4,7 @@
 //! a lump of cliff; the void behind them is `chasm` there.
 
 use std::collections::HashMap;
+use std::f32::consts::TAU;
 
 use glam::{IVec2, Quat, Vec2, Vec3};
 
@@ -209,14 +210,14 @@ fn drifting(lens: &Lens, unit: f32, times: Times, out: &mut Vec<Corner>) {
     lumps.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (deep, i) in lumps {
         let h = |k| hash(i + 5200, k);
-        let way = Vec2::from_angle(6.28 * h(3)) * Vec2::new(1.25, 0.95);
+        let way = Vec2::from_angle(TAU * h(3)) * Vec2::new(1.25, 0.95);
         let off = way * (0.55 + 1.5 * h(4)) * lens.size.y;
         let at = (lens.size * Vec2::new(0.5, 0.56) + off).extend(deep * lens.size.y);
         let size = unit * (0.10 + 0.42 * h(5).powi(2));
         let axis = Vec3::new(h(6) - 0.5, h(7) - 0.5, h(8) - 0.5).normalize_or(Vec3::X);
         let pose = Pose {
             fall: 0.0,
-            turn: Quat::from_axis_angle(axis, 6.28 * h(9) + now / 1000.0 * (0.4 + 0.9 * h(10))),
+            turn: Quat::from_axis_angle(axis, TAU * h(9) + now / 1000.0 * (0.4 + 0.9 * h(10))),
             haze: smooth(0.2, 4.0, deep),
             alpha: shown * (1.0 - smooth(3.8, 4.5, deep)) * smooth(0.0, 0.35, deep),
             loose: 1.0,
@@ -237,15 +238,15 @@ fn embers(lens: &Lens, land: Vec2, times: Times, out: &mut Vec<Corner>) {
             continue;
         }
         let near = h(3).powi(3);
-        let way = Vec2::from_angle(6.28 * h(4));
+        let way = Vec2::from_angle(TAU * h(4));
         let home = land + way * Vec2::new(1.25, 0.9) * (0.10 + 0.75 * h(5).sqrt()) * lens.size.y;
-        let sway = |k| (now * (2.0 + 3.0 * h(k)) + 6.28 * h(k + 1)).sin() * 0.022;
+        let sway = |k| (now * (2.0 + 3.0 * h(k)) + TAU * h(k + 1)).sin() * 0.022;
         let up = age * life * (0.16 + 0.34 * h(6) + 0.3 * near);
         let at = home + (way * 0.12 * age + Vec2::new(sway(7), sway(9) - up)) * lens.size.y;
         let z = (0.35 - (0.5 + 0.7 * near) * age) * lens.size.y;
         let size = lens.size.y * (0.0014 + 0.0026 * h(11) + 0.0045 * near);
         let glow = smooth(0.0, 0.15, age) * (1.0 - smooth(0.45, 1.0, age));
-        let twinkle = 0.65 + 0.35 * (now * (9.0 + 14.0 * h(12)) + 6.28 * h(13)).sin();
+        let twinkle = 0.65 + 0.35 * (now * (9.0 + 14.0 * h(12)) + TAU * h(13)).sin();
         // Its halo is most of the square.
         square(
             lens,
@@ -270,7 +271,7 @@ fn dust(lens: &Lens, cut: Cut, since: f32, out: &mut Vec<Corner>) {
                 if id == IVec2::ZERO || !(0.0..1.0).contains(&age) {
                     continue;
                 }
-                let way = Vec2::from_angle(6.28 * (n as f32 + h(3)) / 3.0);
+                let way = Vec2::from_angle(TAU * (n as f32 + h(3)) / 3.0);
                 let open = 1.0 - (1.0 - age).powi(3);
                 let at = mid + way * Vec2::new(0.62, 0.44) * cut.unit * (0.85 + 0.35 * open)
                     - Vec2::Y * 0.12 * open * cut.unit;
@@ -329,7 +330,7 @@ fn breaking(id: IVec2, r: f32, now: f32) -> Option<Pose> {
     }
     let fall = 0.5 * GRAVITY * t * t;
     // It trembles before it goes.
-    let shake = loose * 0.006 * (now * 0.09 + 6.28 * chance(id, 23)).sin();
+    let shake = loose * 0.006 * (now * 0.09 + TAU * chance(id, 23)).sin();
     (fall < 3.2).then(|| Pose {
         fall,
         turn: tumble(id, shake + (0.9 + 1.4 * chance(id, 24)) * t.powf(1.5)),
@@ -586,7 +587,7 @@ fn pebbles(lens: &Lens, cut: Cut, now: f32, out: &mut Vec<Corner>) {
     let mut far = Vec::new();
     for i in 0..110 {
         let h = |k| hash(i + 4000, k);
-        let way = Vec2::from_angle(6.28 * h(1));
+        let way = Vec2::from_angle(TAU * h(1));
         let r = 0.18 + 0.85 * h(2);
         let home = cut.land + way * r * lens.size.length() * 0.5;
         let t = (now - 250.0 - 400.0 * (1.0 - r) - 200.0 * h(3)) / 1000.0;
@@ -603,7 +604,7 @@ fn pebbles(lens: &Lens, cut: Cut, now: f32, out: &mut Vec<Corner>) {
             + (way * 0.25 * h(5) * t * lens.size.y).extend(0.0);
         let size = cut.unit * (0.025 + 0.085 * h(6).powi(3));
         let axis = Vec3::new(h(7) - 0.5, h(8) - 0.5, h(9) - 0.5).normalize_or(Vec3::X);
-        let turn = Quat::from_axis_angle(axis, 6.28 * h(10) + t * (3.0 + 8.0 * h(11)));
+        let turn = Quat::from_axis_angle(axis, TAU * h(10) + t * (3.0 + 8.0 * h(11)));
         far.push((fall, i, at, size, turn));
     }
     far.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -624,7 +625,7 @@ fn lump(lens: &Lens, seed: u32, at: Vec3, size: f32, pose: &Pose, out: &mut Vec<
     const SIDES: u32 = 7;
     let ring = |n: u32, up: f32, wide: f32| {
         let k = n % SIDES + SIDES * (up > 0.0) as u32;
-        let angle = (n as f32 + 0.5 * hash(seed, 80 + k)) / SIDES as f32 * std::f32::consts::TAU;
+        let angle = (n as f32 + 0.5 * hash(seed, 80 + k)) / SIDES as f32 * TAU;
         let p = Vec2::from_angle(angle) * wide * (0.75 + 0.5 * hash(seed, 60 + k));
         at + pose.turn * (p.extend(up + 0.3 * hash(seed, 100 + k) - 0.15) * size)
     };

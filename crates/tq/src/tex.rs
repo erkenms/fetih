@@ -306,7 +306,7 @@ fn mipmaps_preserve_every_srgb_gray() {
         pixels: (0..=255).flat_map(|v| [v, v, v, 255].repeat(2)).collect(),
     };
     let levels = mips(&img);
-    for (v, pixel) in levels[1].pixels.chunks_exact(4).enumerate() {
-        assert_eq!(pixel, [v as u8, v as u8, v as u8, 255]);
+    for (v, pixel) in levels[1].pixels.as_chunks::<4>().0.iter().enumerate() {
+        assert_eq!(*pixel, [v as u8, v as u8, v as u8, 255]);
     }
 }

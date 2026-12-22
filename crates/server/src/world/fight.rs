@@ -2001,8 +2001,7 @@ impl World {
         if let Target::Hero(q) = target {
             let st = &self.players[&by].fight.status;
             let accuracy = if now < st.accuracy_until { 300 } else { 100 };
-            let accuracy =
-                (accuracy as i32 + self.players[&by].gift(data::Gift::Accuracy)).max(1) as u32;
+            let accuracy = (accuracy + self.players[&by].gift(data::Gift::Accuracy)).max(1) as u32;
             let dodge = self.players[&q].stats().dodge.min(100) * 100 / accuracy.max(100);
             if dodge > 0 && self.below(100) < dodge {
                 self.tell_near(

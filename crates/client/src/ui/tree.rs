@@ -123,13 +123,13 @@ fn texture_uv(gfx: &mut Gfx, path: &str, uv: [f32; 4]) -> Option<(Vec2, [f32; 4]
 /// The polygon's part in the box (Sutherland–Hodgman).
 fn clip_polygon(mut poly: Vec<Vec2>, (at, size): (Vec2, Vec2)) -> Vec<Vec2> {
     let (lo, hi) = (at, at + size);
-    let sides: [(fn(Vec2, Vec2, Vec2) -> f32, usize); 4] = [
-        (|p, lo, _| p.x - lo.x, 0),
-        (|p, _, hi| hi.x - p.x, 0),
-        (|p, lo, _| p.y - lo.y, 1),
-        (|p, _, hi| hi.y - p.y, 1),
+    let sides: [fn(Vec2, Vec2, Vec2) -> f32; 4] = [
+        |p, lo, _| p.x - lo.x,
+        |p, _, hi| hi.x - p.x,
+        |p, lo, _| p.y - lo.y,
+        |p, _, hi| hi.y - p.y,
     ];
-    for (inside, _) in sides {
+    for inside in sides {
         let mut out = Vec::with_capacity(poly.len() + 4);
         for (i, &b) in poly.iter().enumerate() {
             let a = poly[(i + poly.len() - 1) % poly.len()];

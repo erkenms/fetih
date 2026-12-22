@@ -8449,13 +8449,10 @@ fn headless_front(args: &mut Args, mut front: Front) -> Result<Option<Game>> {
                 other => bail!("{other} before a hero plays"),
             }
         }
-        match step {
-            Some(game) => {
-                commands.reverse();
-                args.script = commands.join(";");
-                return Ok(Some(game));
-            }
-            None => {}
+        if let Some(game) = step {
+            commands.reverse();
+            args.script = commands.join(";");
+            return Ok(Some(game));
         }
         if let Some(dir) = &args.frames {
             std::fs::create_dir_all(dir)?;
@@ -9614,7 +9611,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         for msg in [
             net::Down::Welcome {
                 id: 1,
-                hero,
+                hero: Box::new(hero),
                 now_ms: 0,
             },
             net::Down::Entered(data::get().home().map),

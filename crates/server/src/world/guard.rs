@@ -1068,7 +1068,7 @@ mod tests {
         let guard = leap_ms(from, to) / HASTE + f64::from(HASTY_REST_MS.1);
         // Cells a ms: the hero jumps 16, the guard leaps 15.
         assert!(15.0 / guard > 16.0 / hero, "{guard} vs {hero}");
-        assert!(RUN_MS / HASTE < 100.0);
+        const { assert!(RUN_MS / HASTE < 100.0) };
     }
 
     #[test]

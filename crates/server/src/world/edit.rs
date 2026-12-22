@@ -889,7 +889,7 @@ fn put_spawn(doc: &mut DocumentMut, map: &str, index: usize, area: &SpawnArea) -
         set(row, "spread", i64::from(area.spread));
         set(row, "amount", i64::from(area.amount));
         set(row, "respawn", i64::from(area.respawn_secs));
-        if area.dir % 8 == 0 {
+        if area.dir.is_multiple_of(8) {
             row.remove("dir");
         } else {
             set(row, "dir", i64::from(area.dir % 8));

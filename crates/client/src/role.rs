@@ -1067,17 +1067,18 @@ impl Model {
         });
         let mut dummies = std::mem::take(&mut self.dummies);
         dummies.clear();
-        let mut groups: Vec<(
-            &SubMesh,
-            Option<&Motion>,
-            Option<&Motion>,
+        type Group<'a> = (
+            &'a SubMesh,
+            Option<&'a Motion>,
+            Option<&'a Motion>,
             Mat4,
             f32,
             f32,
             bool,
             Option<usize>,
-            Option<&Motion>,
-        )> = Vec::new();
+            Option<&'a Motion>,
+        );
+        let mut groups: Vec<Group> = Vec::new();
         let sample_frame = if hold_tracks.is_some() {
             0.0
         } else {
@@ -2125,17 +2126,20 @@ fn leg_joints(sm: &SubMesh, r: &Rig, pivots: &[Option<Vec3>]) -> (LegJoints, Leg
     )
 }
 
+/// Its thigh, calf, foot and toe bones, its joints, and the stand's hip and ankle.
+type Leg = (
+    usize,
+    usize,
+    usize,
+    std::ops::RangeInclusive<usize>,
+    LegJoints,
+    Option<(Vec3, Vec3)>,
+);
+
 struct HipTurn {
     yaw: f32,
     rot: Mat4,
-    legs: [(
-        usize,
-        usize,
-        usize,
-        std::ops::RangeInclusive<usize>,
-        LegJoints,
-        Option<(Vec3, Vec3)>,
-    ); 2],
+    legs: [Leg; 2],
 }
 
 impl HipTurn {

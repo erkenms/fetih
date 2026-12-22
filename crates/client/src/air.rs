@@ -3,6 +3,8 @@
 //! whose light the world's finish draws (`gfx::Daylight`). And a sandstorm's gusts and flying
 //! grains; its dust is in the world's finish (`gfx::FINISH`).
 
+use std::f32::consts::TAU;
+
 use data::{Air, Glade, Sandstorm};
 use glam::{DVec2, IVec2, Quat, Vec2, Vec3};
 use tq::tex::Rgba;
@@ -100,7 +102,7 @@ pub fn behind(gfx: &mut Gfx, f: &mut Frame, sky: &Sky) {
             sky.mid() + (glade - sky.mid()) * follow + local + Vec2::Y * (150.0 + 170.0 * near);
         let size = Vec2::new(900.0 + 700.0 * h(3), 300.0 + 220.0 * h(4));
         let ends = 1.0 - smooth(0.6, 1.0, local.x.abs() / (room.x / 2.0));
-        let breath = 0.8 + 0.2 * (sky.t * (0.10 + 0.08 * h(5)) + 6.28 * h(6)).sin();
+        let breath = 0.8 + 0.2 * (sky.t * (0.10 + 0.08 * h(5)) + TAU * h(6)).sin();
         // Sunlit up in the glade, cool and green deep down in it.
         let low = smooth(-0.5, 0.5, local.y / room.y);
         let [r, g, b] = Vec3::new(0.80, 0.90, 0.62)
@@ -177,7 +179,7 @@ fn pollen(f: &mut Frame, sky: &Sky, kind: &Pollen) {
     for i in 0..kind.count {
         let h = |k| hash(i + (kind.follow * 1e5) as u32, k);
         let wind = Vec2::new(9.0 + 12.0 * h(1), 5.0 * h(2) - 4.0) * kind.follow;
-        let wave = |pace: f32, k| (t * pace + 6.28 * h(k)).sin();
+        let wave = |pace: f32, k| (t * pace + TAU * h(k)).sin();
         let wander = Vec2::new(
             wave(0.25 + 0.4 * h(3), 4) * 42.0 + wave(0.9 + 0.7 * h(5), 6) * 9.0,
             wave(0.2 + 0.35 * h(7), 8) * 34.0 + wave(0.8 + 0.6 * h(9), 10) * 8.0,
@@ -406,7 +408,7 @@ fn leaves(gfx: &mut Gfx, f: &mut Frame, view: Vec2, t: f32, end: f32) {
             .normalize()
             .rotate(Vec2::from_angle(0.5 * h(4) - 0.25));
         let speed = view.y * (0.55 + 1.1 * deep + 0.35 * h(5));
-        let swing = |t: f32| (t * (1.6 + 1.4 * h(6)) + 6.28 * h(7)).sin();
+        let swing = |t: f32| (t * (1.6 + 1.4 * h(6)) + TAU * h(7)).sin();
         let place = |t: f32| {
             home + way * speed * (blown(t) - blown(at_home))
                 + Vec2::new(swing(t), 0.35 * swing(t * 1.7)) * size * 0.9
@@ -420,8 +422,8 @@ fn leaves(gfx: &mut Gfx, f: &mut Frame, view: Vec2, t: f32, end: f32) {
         // It turns over as fast as the wind takes it.
         let turned = blown(t) * (1.6 + 1.8 * h(9)) + 0.9 * t;
         let axis = Vec3::new(h(10) - 0.5, h(11) - 0.5, 0.5 * h(12) - 0.25).normalize_or(Vec3::X);
-        let turn = Quat::from_axis_angle(axis, turned + 6.28 * h(13))
-            * Quat::from_rotation_z(6.28 * h(14));
+        let turn =
+            Quat::from_axis_angle(axis, turned + TAU * h(13)) * Quat::from_rotation_z(TAU * h(14));
         let curl = Vec2::new(0.55 * h(15) - 0.15, 0.6 * h(16) - 0.3);
         let kind = [0, 1, 1, 2, 2, 3][(h(17) * 6.0) as usize] as f32;
         let corner = |u: f32, v: f32| {
@@ -480,7 +482,7 @@ fn feathers(gfx: &mut Gfx, f: &mut Frame, view: Vec2, t: f32, end: f32) {
             .rotate(Vec2::from_angle(0.7 * h(4) - 0.35));
         let speed = view.y * (0.45 + 0.9 * deep + 0.35 * h(5));
         let pace = 2.3 + 1.3 * h(6);
-        let phase = 6.28 * h(7);
+        let phase = TAU * h(7);
         // Its fall: it slides to a side, slows as it tips up there, and slides back.
         let calm = smooth(0.7, 1.7, t);
         let rock = |t: f32| (t * pace + phase).sin();
@@ -501,7 +503,7 @@ fn feathers(gfx: &mut Gfx, f: &mut Frame, view: Vec2, t: f32, end: f32) {
         let axis = Vec3::new(h(12) - 0.5, h(13) - 0.5, 0.3).normalize();
         let turn = Quat::from_rotation_z(0.55 * calm * rock(t))
             * Quat::from_axis_angle(axis, whirl)
-            * Quat::from_rotation_z(6.28 * h(14) + 0.25 * t)
+            * Quat::from_rotation_z(TAU * h(14) + 0.25 * t)
             * Quat::from_rotation_x(0.5 * h(15) - 0.25)
             * Quat::from_rotation_y(0.7 * rock(t + 0.4 / pace));
         let curl = Vec2::new(0.9 * h(16) + 0.3, 0.32 * h(17) + 0.10);
@@ -607,8 +609,8 @@ pub fn sand(
         // Few are near.
         let near = h(1).powi(3);
         let speed = 400.0 + 200.0 * h(2) + 500.0 * near;
-        let bob =
-            (t * (1.5 + 2.5 * h(3)) as f64 + 6.28 * h(4) as f64).sin() * (6.0 + 16.0 * h(5)) as f64;
+        let bob = (t * (1.5 + 2.5 * h(3)) as f64 + std::f64::consts::TAU * h(4) as f64).sin()
+            * (6.0 + 16.0 * h(5)) as f64;
         let at = DVec2::new(h(6) as f64, h(7) as f64) * ROOM
             + WIND * (speed as f64 * t)
             + DVec2::Y * bob

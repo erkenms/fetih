@@ -123,9 +123,9 @@ impl Tree {
         let mut cost = vec![u32::MAX; t.nodes.len()];
         let mut from = vec![usize::MAX; t.nodes.len()];
         let mut queue = std::collections::BinaryHeap::new();
-        for i in 0..t.nodes.len() {
+        for (i, cost) in cost.iter_mut().enumerate() {
             if self.passes(class, i) {
-                cost[i] = 0;
+                *cost = 0;
                 queue.push(std::cmp::Reverse((0, i)));
             }
         }

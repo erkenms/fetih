@@ -614,7 +614,7 @@ impl Lobby {
         Ok(match net::recv(&mut self.reader)? {
             Down::Welcome { id, hero, now_ms } => {
                 let online = Online::welcomed(self.stream, self.reader, id, &hero);
-                Ok((online, hero, now_ms))
+                Ok((online, *hero, now_ms))
             }
             Down::Refused(why) => Err((self, why)),
             other => bail!("server said {other:?} to {msg:?}"),
@@ -1631,11 +1631,7 @@ impl Game {
                 by, skill, level, ..
             }
             | Down::Flight {
-                by,
-                skill,
-                level,
-                target: _,
-                ..
+                by, skill, level, ..
             } => {
                 let (aim, leg) = match msg {
                     Down::Cast { aim, .. } => (aim, None),

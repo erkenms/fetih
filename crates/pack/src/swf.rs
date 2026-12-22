@@ -88,7 +88,7 @@ fn bitmaps(file: &Path) -> Result<HashMap<u16, RgbaImage>> {
                 let mut argb = Vec::new();
                 flate2::read::ZlibDecoder::new(&body[7..]).read_to_end(&mut argb)?;
                 let mut img = RgbaImage::new(w.into(), h.into());
-                for (px, c) in img.pixels_mut().zip(argb.chunks_exact(4)) {
+                for (px, c) in img.pixels_mut().zip(argb.as_chunks::<4>().0) {
                     let a = c[0];
                     let un = |v: u8| match a {
                         0 => 0,

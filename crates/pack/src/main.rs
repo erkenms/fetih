@@ -8,6 +8,9 @@
 //! (heroes' gear, steeds, monsters and NPCs); `pack icon [close|inset|flush]` builds just the desktop
 //! icon; `pack picker` draws every map to choose from.
 
+// intel_tex_2 ships objects without a platform, which ld mentions at each link.
+#![allow(linker_messages)]
+
 mod bake;
 mod maps;
 mod picker;

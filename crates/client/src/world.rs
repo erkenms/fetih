@@ -390,8 +390,8 @@ impl World {
             let start = (y * self.width + x0) as usize;
             let end = (y * self.width + x1) as usize;
             let mut mask = u64::MAX << (start % 64);
-            for word in start / 64..end / 64 {
-                if self.wet[word] & mask != 0 {
+            for word in &self.wet[start / 64..end / 64] {
+                if word & mask != 0 {
                     return true;
                 }
                 mask = u64::MAX;

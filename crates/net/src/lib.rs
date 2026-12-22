@@ -1105,7 +1105,7 @@ pub struct WhisperDetails {
 pub enum Down {
     Welcome {
         id: u32,
-        hero: Hero,
+        hero: Box<Hero>,
         now_ms: u64,
     },
     /// Why not, by its key in `text.toml`.
