@@ -1117,10 +1117,12 @@ pub enum Down {
     },
     /// Answers `Up::Ping`.
     Pong,
-    /// The server put the hero here.
+    /// The server put the hero here; `scroll` when a teleport scroll took it, which the client
+    /// shows by an arrival.
     Place {
         map: MapId,
         cell: Cell,
+        scroll: bool,
     },
     /// From now on what's said of roles is of `map`'s.
     Entered(MapId),

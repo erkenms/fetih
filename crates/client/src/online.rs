@@ -1209,19 +1209,19 @@ impl Game {
     }
 
     fn apply(&mut self, msg: Down, now: f64) {
-        if let Down::Place { map, cell } = msg {
+        if let Down::Place { map, cell, scroll } = msg {
             let cell = IVec2::from_array(cell);
             if map != self.world.id {
                 if let Err(e) = self.change_map(map, Some(cell), now) {
                     eprintln!("the server put the hero on map {map}, which failed: {e:#}");
                 }
             } else {
-                let far = (cell - self.hero.cell).abs().max_element() > 40;
                 self.hero.halt();
                 self.hero.teleport(&self.world, cell, now);
-                if far {
-                    self.arrive(now);
-                }
+            }
+            // Only a scroll's flight is shown; portals, guides and revivals just put the hero there.
+            if scroll {
+                self.arrive(now);
             }
             self.online.sent.cell = self.hero.cell;
             return;
@@ -2445,23 +2445,27 @@ mod tests {
     }
 
     #[test]
-    fn a_gust_hides_far_jumps_on_a_map_that_has_one_only() {
+    fn a_gust_shows_a_scroll_s_flight_on_a_map_that_has_one_only() {
         let Some(mut g) = crate::test_game() else {
             return;
         };
-        let place = |map, cell| net::Down::Place { map, cell };
+        let place = |map, cell, scroll| net::Down::Place { map, cell, scroll };
         let twin = net::MapId::by_key("twin_city").unwrap();
         let desert = net::MapId::by_key("desert_city").unwrap();
-        g.apply(place(twin, [310, 277]), 0.);
+        g.apply(place(twin, [310, 277], true), 0.);
         assert!(g.front.is_none());
-        g.apply(place(desert, [900, 640]), 0.);
+        // Through a portal or a guide, no gust.
+        g.apply(place(desert, [900, 640], false), 0.);
+        assert!(g.front.is_none());
+        g.apply(place(twin, [310, 277], false), 0.);
+        g.apply(place(desert, [900, 640], true), 0.);
         assert!(g.front.take().is_some());
-        g.apply(place(desert, [902, 640]), 0.);
+        g.apply(place(desert, [902, 640], false), 0.);
         assert!(g.front.is_none());
-        g.apply(place(desert, [499, 650]), 0.);
+        g.apply(place(desert, [499, 650], true), 0.);
         assert_eq!(g.front.as_ref().unwrap().sweep(440.), [1.0, 0.0]);
         assert!(!g.front.as_mut().unwrap().update(1500., 9));
-        g.apply(place(twin, [310, 277]), 0.);
+        g.apply(place(twin, [310, 277], true), 0.);
         assert!(g.front.is_none());
     }
 
