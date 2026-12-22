@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
@@ -720,8 +719,6 @@ pub struct Camera {
 /// The renderer's settings, as the developer panel sets them.
 #[derive(Clone, Copy, PartialEq)]
 pub struct Graphics {
-    /// Textures upscaled ahead by `pack`, where the pack has a copy.
-    pub hd: bool,
     /// The edge-adaptive filter for magnified textures; plain bilinear without.
     pub filter: bool,
     /// Alpha-to-coverage on role cut-outs; a hard cut without.
@@ -750,7 +747,6 @@ pub struct Graphics {
 impl Default for Graphics {
     fn default() -> Self {
         Self {
-            hd: true,
             filter: true,
             smooth_edges: true,
             sharpen: 0.85,
@@ -797,7 +793,6 @@ pub struct Gfx {
     /// Each texture's levels and the size it's drawn at, which an upscaled copy keeps.
     loaded: Receiver<LoadedTexture>,
     /// Whether the loaders take the pack's upscaled copies.
-    hd: Arc<AtomicBool>,
     targets: Option<Targets>,
     finish: wgpu::RenderPipeline,
     finish_1x: wgpu::RenderPipeline,
@@ -1259,25 +1254,18 @@ impl Gfx {
         let (requests, jobs) = channel::<String>();
         let (done, loaded) = channel();
         let jobs = Arc::new(Mutex::new(jobs));
-        let hd = Arc::new(AtomicBool::new(
-            device
-                .features()
-                .contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
-        ));
+        let bc = device
+            .features()
+            .contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
         for _ in 0..4 {
-            let (jobs, done, vfs, hd) = (jobs.clone(), done.clone(), vfs.clone(), hd.clone());
+            let (jobs, done, vfs) = (jobs.clone(), done.clone(), vfs.clone());
             std::thread::spawn(move || {
                 loop {
                     let Ok(path) = jobs.lock().unwrap().recv() else {
                         break;
                     };
-                    let img = if hd.load(Ordering::Relaxed)
-                        && let Some(copy) = vfs.hd(&path)
-                        && let Some((w, h)) = vfs
-                            .read_head(&path, 256)
-                            .and_then(|d| tq::tex::dimensions(&d))
-                            .or_else(|| vfs.read(&path).and_then(|d| tq::tex::dimensions(&d)))
-                    {
+                    let img = if bc && let Some(copy) = vfs.hd(&path) {
+                        let (w, h) = copy.original;
                         let size = Vec2::new(w as f32, h as f32);
                         let (u, v) = (
                             copy.border as f32 / copy.width as f32,
@@ -1292,8 +1280,7 @@ impl Gfx {
                         };
                         Some((levels, size, [u, v, 1.0 - u, 1.0 - v]))
                     } else {
-                        vfs.read(&path)
-                            .and_then(|d| tq::tex::decode(&d).ok())
+                        vfs.picture(&path)
                             .filter(|img| img.width > 0 && img.height > 0)
                             .map(|img| {
                                 let size = Vec2::new(img.width as f32, img.height as f32);
@@ -2143,7 +2130,6 @@ impl Gfx {
                 y: 1,
                 row_h: 0,
             },
-            hd,
             tick: 0,
         };
         gfx.upload(
@@ -2309,23 +2295,9 @@ impl Gfx {
         &self.look
     }
 
-    /// Takes the panel's settings; turning upscaled textures on or off reloads every file's
-    /// texture, the old one shown until the new one lands.
+    /// Takes the panel's settings.
     pub fn set_look(&mut self, look: Graphics) {
-        let hd = look.hd != self.look.hd;
         self.look = look;
-        if hd {
-            let bc = self
-                .device
-                .features()
-                .contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
-            self.hd.store(look.hd && bc, Ordering::Relaxed);
-            for path in &self.files {
-                if matches!(self.textures.get(path), Some(Slot::Ready { .. })) {
-                    let _ = self.requests.send(path.clone());
-                }
-            }
-        }
     }
 
     /// Puts up the map's water: coverage and distance to shore. `mask` is only

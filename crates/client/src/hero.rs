@@ -255,6 +255,10 @@ struct MountDrop {
     jump_rem: f32,
     /// Rider's height above ground when mounting started (`Air` only).
     start_arc: f32,
+    /// Where the jump lands (`Air` only).
+    landing: Vec2,
+    /// How far before the landing the horse's way is open ground, in pixels (`Air` only).
+    open: f32,
     mount_action: u32,
 }
 
@@ -263,6 +267,8 @@ const MOUNT_DROP_SETTLE_MS: f32 = 200.0;
 const MOUNT_DROP_SPEED: f32 = 0.44;
 const MOUNT_DROP_MIN_DIST: f32 = 110.0;
 const MOUNT_DROP_MAX_DIST: f32 = 220.0;
+/// How much of its way the horse takes to fade in where the way opens.
+const MOUNT_DROP_FADE_DIST: f32 = 90.0;
 /// How far behind its rider a called steed runs in from, in world pixels.
 const MOUNT_RUN_IN: f32 = 170.0;
 const LEAP_MOUNT_MS: f32 = 380.0;
@@ -732,6 +738,8 @@ impl Hero {
             duration: LEAP_MOUNT_MS,
             jump_rem: 0.0,
             start_arc: 0.0,
+            landing: self.pos,
+            open: f32::INFINITY,
             mount_action: if near { STAND } else { CHARGE },
         });
     }
@@ -760,6 +768,15 @@ impl Hero {
             Vec2::new(rad.sin(), -rad.cos())
         };
         let dist = (duration * MOUNT_DROP_SPEED).clamp(MOUNT_DROP_MIN_DIST, MOUNT_DROP_MAX_DIST);
+        // Back from the landing to the middle of the last cell it could have come through.
+        let back = end - dir * (end.distance(self.pos) + dist);
+        let reach = world.reach(end, back);
+        let open = if reach >= 1.0 {
+            f32::INFINITY
+        } else {
+            let half = 0.5 / world::cells_between(end, back);
+            end.distance(back) * (reach - half).max(0.0)
+        };
         self.mount_drop = Some(MountDrop {
             kind: MountAnim::Air,
             lead: -dir * dist,
@@ -767,9 +784,31 @@ impl Hero {
             duration,
             jump_rem: rem,
             start_arc: (self.lift - self.ground).max(0.0),
+            landing: end,
+            open,
             mount_action: CHARGE,
         });
         self.dismount_hop = None;
+    }
+
+    /// Where the horse arriving under a jump is from the rider's feet, and how much of it shows:
+    /// it comes into sight only where its way to the landing is open ground.
+    fn arrival(&self, drop: &MountDrop, now: f64) -> (Vec2, f32) {
+        let elapsed = (now - drop.start).max(0.0) as f32;
+        let inv = 1.0 - (elapsed / drop.duration).clamp(0.0, 1.0);
+        let behind = drop.lead * inv * inv * inv;
+        if drop.open.is_infinite() {
+            return (behind, 1.0);
+        }
+        let ahead = if self.airborne() && elapsed <= drop.jump_rem {
+            drop.landing - self.pos
+        } else {
+            Vec2::ZERO
+        };
+        let left = ahead.length() + behind.length();
+        let shown = (drop.open.max(MOUNT_DROP_FADE_DIST) - left) / MOUNT_DROP_FADE_DIST;
+        let way = drop.lead.normalize_or_zero();
+        (ahead + way * left.min(drop.open), shown.clamp(0.0, 1.0))
     }
 
     /// Starts a brief weighty side-saddle hop down off the steed after dismounting.
@@ -2030,7 +2069,6 @@ impl Hero {
             if elapsed < drop.duration {
                 let s = (elapsed / drop.duration).clamp(0.0, 1.0);
                 let inv = 1.0 - s;
-                let ease = 1.0 - inv * inv * inv;
                 let smooth = |x: f32| {
                     let c = x.clamp(0.0, 1.0);
                     c * c * (3.0 - 2.0 * c)
@@ -2051,9 +2089,10 @@ impl Hero {
                         } else {
                             -6.0 * (PI * s).sin()
                         };
+                        let (feet, alpha) = self.arrival(&drop, now);
                         mount_offset = Some(role::MountOffset {
-                            feet: drop.lead * (1.0 - ease),
-                            alpha: 1.0,
+                            feet,
+                            alpha,
                             horse_lift: 0.0,
                             horse_pitch: -3.5 * s * s,
                             rider_lift: arc_h,
@@ -2494,6 +2533,60 @@ mod tests {
             hero.collide(world, from, now);
         }
         hero.cell = world.world_to_cell(hero.pos);
+    }
+
+    #[test]
+    fn a_horse_called_in_mid_air_shows_only_on_open_ground_before_the_landing() {
+        let mut world = flat_world(60);
+        let called = |world: &World| {
+            let mut hero = Hero::new(world, IVec2::new(20, 30), Profession(10), 1);
+            let to = IVec2::new(34, 30);
+            hero.act = Act::Jump {
+                action: JUMP,
+                landing: None,
+                origin: hero.pos,
+                to,
+                start: 0.0,
+                ms: 600.0,
+                frame_ms: 30.0,
+                heights: [0.0, 0.0, 100.0],
+            };
+            hero.follow(200.0, world);
+            hero.begin_air_mount(200.0, world);
+            hero
+        };
+        let seen = |hero: &mut Hero, world: &World| -> Vec<(IVec2, f32)> {
+            (200..600)
+                .step_by(10)
+                .map(|now| {
+                    hero.follow(f64::from(now), world);
+                    let drop = hero.mount_drop.unwrap();
+                    let (off, alpha) = hero.arrival(&drop, f64::from(now));
+                    (world.world_to_cell(hero.pos + off), alpha)
+                })
+                .collect()
+        };
+        let run = seen(&mut called(&world), &world);
+        assert!(run.iter().all(|&(_, alpha)| alpha == 1.0));
+
+        // A wall or a gap across the way, ending three cells, then one, before the landing.
+        for last in [30, 33] {
+            for x in 24..=last {
+                for y in 0..60 {
+                    world.set_blocked([x, y], true);
+                }
+            }
+            let run = seen(&mut called(&world), &world);
+            assert!(run.iter().any(|&(_, alpha)| alpha == 0.0));
+            for (cell, alpha) in &run {
+                assert!(
+                    *alpha == 0.0 || cell.x > last && world.walkable(*cell),
+                    "{cell} at {alpha}"
+                );
+            }
+            assert!(run.windows(2).all(|w| w[0].1 <= w[1].1));
+            assert!(run.last().unwrap().1 > 0.7, "it is there to land on");
+        }
     }
 
     #[test]

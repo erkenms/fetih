@@ -4443,12 +4443,12 @@ mod tests {
     }
 
     fn test_world() -> Option<World> {
-        let path = tq::client_dir();
+        let path = tq::pack_dir();
         if !path.exists() {
             return None;
         }
         let db = Db::open(Path::new(":memory:")).unwrap();
-        Some(World::new(Vfs::open(&path).unwrap(), db).unwrap())
+        Some(World::new(Vfs::pack(&path).unwrap(), db).unwrap())
     }
 
     #[test]

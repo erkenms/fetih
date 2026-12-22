@@ -388,7 +388,7 @@ pub fn class_skills(profession: u8) -> Vec<u32> {
 #[cfg(test)]
 #[test]
 fn every_class_skill_loads_with_its_sounds() {
-    let Ok(vfs) = Vfs::open(&tq::client_dir()) else {
+    let Ok(vfs) = Vfs::pack(&tq::pack_dir()) else {
         return;
     };
     let magics = load(&vfs).unwrap();

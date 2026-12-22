@@ -364,11 +364,11 @@ mod tests {
 
     #[test]
     fn client_sounds_parse_and_decode() {
-        let root = tq::client_dir();
+        let root = tq::pack_dir();
         if !root.exists() {
             return;
         }
-        let vfs = Vfs::open(&root).unwrap();
+        let vfs = Vfs::pack(&root).unwrap();
         let actions = parse_actions(&vfs.read("ini/ActionSound.ini").unwrap());
         for (key, expected) in [
             ((3, 999, 110), "sound/walk.wav"),
@@ -410,11 +410,11 @@ mod tests {
 
     #[test]
     fn every_weapon_stance_has_decodable_attack_sounds() {
-        let root = tq::client_dir();
+        let root = tq::pack_dir();
         if !root.exists() {
             return;
         }
-        let vfs = Vfs::open(&root).unwrap();
+        let vfs = Vfs::pack(&root).unwrap();
         let actions = parse_actions(&vfs.read("ini/ActionSound.ini").unwrap());
 
         let mut kinds: Vec<u32> = data::get()

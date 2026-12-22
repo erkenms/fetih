@@ -98,6 +98,33 @@ fn wet_bits(water: &[u8]) -> Vec<u64> {
     wet
 }
 
+/// A bridge (surface 15) and the bare strips beside it (0) hide the water they cross:
+/// a run of them from water to water is water too.
+fn span_bridges(width: usize, cells: &[tq::map::Cell], water: &mut [u8]) {
+    let height = cells.len() / width;
+    for (lines, length, line, step) in [(height, width, width, 1), (width, height, 1, width)] {
+        for start in (0..lines).map(|l| l * line) {
+            let mut bank = None;
+            let mut bridge = false;
+            for i in (0..length).map(|n| start + n * step) {
+                match cells[i].surface {
+                    1 => {
+                        if let Some(bank) = bank.filter(|_| bridge) {
+                            for j in (bank..i).step_by(step) {
+                                water[j] = 255;
+                            }
+                        }
+                        (bank, bridge) = (Some(i), false);
+                    }
+                    15 => bridge = true,
+                    0 => {}
+                    _ => bank = None,
+                }
+            }
+        }
+    }
+}
+
 // Some maps use ground or vegetation footprints in the middle of painted water.
 // Keep those cells only where water encloses them. The shader checks the paint.
 fn water_coverage(art: &str, width: usize, cells: &[tq::map::Cell]) -> Vec<u8> {
@@ -110,6 +137,7 @@ fn water_coverage(art: &str, width: usize, cells: &[tq::map::Cell]) -> Vec<u8> {
             _ => 0,
         })
         .collect();
+    span_bridges(width, cells, &mut water);
     if !matches!(art, "desert" | "brave" | "faction" | "p-arena") {
         return water;
     }
@@ -672,7 +700,7 @@ impl World {
     }
 
     /// How far (0 to 1) a straight walk from `from` to `to` gets before a cell it can't step into.
-    fn reach(&self, from: Vec2, to: Vec2) -> f32 {
+    pub fn reach(&self, from: Vec2, to: Vec2) -> f32 {
         self.trace(from, to, |cell, next, corner| {
             // Through a corner, a walker rounds into either cell beside it.
             if let Some(step) = corner
@@ -1112,7 +1140,7 @@ pub fn bake_minimap(
                     let Some(path) = jobs.lock().unwrap().next() else {
                         break;
                     };
-                    if let Some(img) = vfs.read(path).and_then(|d| tq::tex::decode(&d).ok())
+                    if let Some(img) = vfs.picture(path)
                         && img.width > 0
                         && img.height > 0
                     {
@@ -1209,8 +1237,7 @@ impl Overview {
                         let Some(path) = jobs.lock().unwrap().next() else {
                             break;
                         };
-                        let Some(img) = vfs.read(path).and_then(|d| tq::tex::decode(&d).ok())
-                        else {
+                        let Some(img) = vfs.picture(path) else {
                             continue;
                         };
                         let size = |n: u32| ((n as f32 * scale).round() as u32).max(1);
@@ -1505,6 +1532,29 @@ pub(crate) mod tests {
         let mask = world.water_mask();
         assert_eq!(&mask[20..28], &[0, 0, 192, 16, 255, 32, 255, 48]);
         assert_eq!(water_coverage("n-newplain", 5, &cells)[11], 0);
+    }
+
+    #[test]
+    fn water_runs_under_a_bridge_but_not_its_landings() {
+        let cells: Vec<_> = [
+            [13, 0, 15, 0, 13],
+            [1, 0, 15, 0, 1],
+            [1, 0, 15, 0, 1],
+            [1, 0, 0, 0, 1],
+            [1, 0, 15, 0, 13],
+        ]
+        .as_flattened()
+        .iter()
+        .map(|&surface| tq::map::Cell {
+            surface,
+            ..Default::default()
+        })
+        .collect();
+        let water = water_coverage("woods", 5, &cells);
+        assert_eq!(water[..5], [0; 5]);
+        assert_eq!(water[5..15], [255; 10]);
+        assert_eq!(water[15..20], [255, 0, 0, 0, 255]);
+        assert_eq!(water[20..], [255, 0, 0, 0, 0]);
     }
 
     #[test]
@@ -1875,11 +1925,11 @@ pub(crate) mod tests {
         use crate::hero::{Hero, Profession};
         use crate::role::{Look, Model, RoleDb};
 
-        let root = tq::client_dir();
+        let root = tq::pack_dir();
         if !root.exists() {
             return;
         }
-        let vfs = Vfs::open(&root).unwrap();
+        let vfs = Vfs::pack(&root).unwrap();
         let db = RoleDb::load(&vfs).unwrap();
         let look = Look {
             body: 3,
@@ -1931,11 +1981,11 @@ pub(crate) mod tests {
         use crate::hero::{Hero, Profession};
         use crate::role::{Look, Model, RoleDb};
 
-        let root = tq::client_dir();
+        let root = tq::pack_dir();
         if !root.exists() {
             return;
         }
-        let vfs = Vfs::open(&root).unwrap();
+        let vfs = Vfs::pack(&root).unwrap();
         let db = RoleDb::load(&vfs).unwrap();
         let look = Look {
             body: 3,
@@ -2019,11 +2069,11 @@ pub(crate) mod tests {
 
     #[test]
     fn client_portals_resolve_and_trigger() {
-        let root = tq::client_dir();
+        let root = tq::pack_dir();
         if !root.exists() {
             return;
         }
-        let vfs = Vfs::open(&root).unwrap();
+        let vfs = Vfs::pack(&root).unwrap();
 
         // Every exit takes whoever steps onto it where the data says.
         for key in ["twin_city", "job_center", "stable"] {

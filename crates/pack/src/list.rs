@@ -192,7 +192,7 @@ pub fn write(vfs: &Vfs, client: &Path, root: &Path, local: &Path) -> Result<Vec<
     let sizes: HashMap<String, u64> = loose.into_iter().collect();
     // The Mac client's and the login's art, which `files` wrote.
     let mut written = Vec::new();
-    let files = local.join("pack/files");
+    let files = local.join("files");
     walk(&files, &files, &mut written)?;
     let written = written.iter().map(|(path, _)| path);
     for path in names.plain.iter().chain(sizes.keys()).chain(written) {

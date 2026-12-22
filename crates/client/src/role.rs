@@ -1431,7 +1431,7 @@ impl Model {
                 let (part_feet, part_lift, part_jump, part_slide, alpha) =
                     if let Some(m) = mount_offset {
                         if *is_mount {
-                            if shadow && m.alpha < 0.25 {
+                            if m.alpha <= 0.0 || shadow && m.alpha < 0.25 {
                                 continue;
                             }
                             let pj = m.horse_lift.max(0.0) / pose.scale;
@@ -3143,11 +3143,11 @@ pub fn ease(from: f32, to: f32, deg_ms: f32, dt: f32) -> f32 {
 #[cfg(test)]
 #[test]
 fn melee_clips_stay_in_the_equipped_stance() {
-    let path = tq::client_dir();
+    let path = tq::pack_dir();
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::open(&path).unwrap();
+    let vfs = Vfs::pack(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
     for (id, actions) in [
         (614303, [950, 951]),
@@ -3250,11 +3250,11 @@ fn melee_clips_stay_in_the_equipped_stance() {
 #[cfg(test)]
 #[test]
 fn every_npc_and_monster_has_a_model_that_stands() {
-    let path = tq::client_dir();
+    let path = tq::pack_dir();
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::open(&path).unwrap();
+    let vfs = Vfs::pack(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
     let data = data::get();
     let npcs = data.npcs.iter().map(|n| (true, n.look));
@@ -3279,11 +3279,11 @@ fn every_npc_and_monster_has_a_model_that_stands() {
 #[cfg(test)]
 #[test]
 fn mounted_model_loads_and_builds() {
-    let path = tq::client_dir();
+    let path = tq::pack_dir();
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::open(&path).unwrap();
+    let vfs = Vfs::pack(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
     let mut model = Model::load(
         &vfs,
@@ -3388,11 +3388,11 @@ fn mounted_model_loads_and_builds() {
 #[cfg(test)]
 #[test]
 fn item_meshes_fill_their_box() {
-    let path = tq::client_dir();
+    let path = tq::pack_dir();
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::open(&path).unwrap();
+    let vfs = Vfs::pack(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
     assert!(
         ItemMesh::load(&vfs, &db, 610003).is_none(),
@@ -3424,11 +3424,11 @@ fn item_meshes_fill_their_box() {
 #[cfg(test)]
 #[test]
 fn shields_and_polearms_stand_the_right_way_up() {
-    let path = tq::client_dir();
+    let path = tq::pack_dir();
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::open(&path).unwrap();
+    let vfs = Vfs::pack(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
     // Which way each reaches farther from its grip, seen on screen: these below it.
     let shields = [900040, 900050, 900103, 900113, 900213, 900263];
@@ -3446,11 +3446,11 @@ fn shields_and_polearms_stand_the_right_way_up() {
 
 #[test]
 fn alternating_strides_meet_at_the_boundary() {
-    let path = tq::client_dir();
+    let path = tq::pack_dir();
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::open(&path).unwrap();
+    let vfs = Vfs::pack(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
     for body in 1..=4 {
         let mut model = Model::load(
@@ -3535,11 +3535,11 @@ fn a_fade_turns_a_limb_about_its_joint() {
 #[cfg(test)]
 #[test]
 fn bodies_stay_whole_between_motions() {
-    let path = tq::client_dir();
+    let path = tq::pack_dir();
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::open(&path).unwrap();
+    let vfs = Vfs::pack(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
     let plain = Graphics {
         smoothing: 0,

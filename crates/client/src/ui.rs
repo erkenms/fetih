@@ -2335,17 +2335,12 @@ impl Ui {
         pic_files.push(&magic_ani);
         let pictures = tq::map::AniTable::parse_many(&pic_files);
         drop((chat_ani, control1_ani, control_ani, magic_ani));
-        let decode_pic = |section: &str| {
-            pictures
-                .first(section)
-                .and_then(|p| tq::tex::decode(&vfs.read(p)?).ok())
-        };
+        let decode_pic = |section: &str| pictures.first(section).and_then(|p| vfs.picture(p));
         // The title band's words are 268..400 × 8..24.
         let subclass_plate =
             decode_pic("fitwork_fitworkbg").map(|img| Plate::new(&img, (262, 406), (5, 28), 4));
         let tree_plate = vfs
-            .read("data/interface/JiangHu/JianghuBG.dds")
-            .and_then(|d| tq::tex::decode(&d).ok())
+            .picture("data/interface/JiangHu/JianghuBG.dds")
             .map(|img| Plate::new(&img, tree::TITLE.0, tree::TITLE.1, 4));
         let bar = controls
             .get("0-130")
@@ -5901,7 +5896,7 @@ impl Ui {
             let frames = self.slot_fx.get(ani).cloned().unwrap_or_default();
             for (i, path) in frames.iter().enumerate() {
                 if self.glows.insert((ani, shape, i))
-                    && let Some(img) = models.0.read(path).and_then(|d| tq::tex::decode(&d).ok())
+                    && let Some(img) = models.0.picture(path)
                 {
                     gfx.upload(&glow_key(ani, shape, i), &quality_glow(&img, shape));
                 }
@@ -5912,8 +5907,7 @@ impl Ui {
         {
             let crop = models
                 .0
-                .read(&path)
-                .and_then(|d| tq::tex::decode(&d).ok())
+                .picture(&path)
                 .map_or([0.0, 0.0, 1.0, 1.0], |img| opaque_bounds(&img));
             self.icon_crops.insert(path, crop);
         }
@@ -5932,8 +5926,7 @@ impl Ui {
             {
                 let crop = models
                     .0
-                    .read(&path)
-                    .and_then(|d| tq::tex::decode(&d).ok())
+                    .picture(&path)
                     .map_or([0.0, 0.0, 1.0, 1.0], |img| opaque_bounds(&img));
                 self.icon_crops.insert(path, crop);
             }

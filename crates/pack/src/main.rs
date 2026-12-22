@@ -1,9 +1,8 @@
-//! Builds what the game ships, into `build/pack`, from the Windows client:
+//! Builds all the game and the server read, into `build/pack`, from the originals:
 //! `cargo run --release -p pack`. `assets/maps.txt` names the maps that go in; `pack files`
-//! writes only the files the client reads over its own (fonts, our own art in `art/`, the
-//! Mac client's hero creation art, and the login art of the Windows client's Flash); `pack ui`
-//! bakes only the
-//! interface pictures `assets/ui.txt` names (made with the client's `--textures`), every spell
+//! writes only the fonts, our own art in `art/`, the Mac client's hero creation art, the login
+//! art of the Windows client's Flash and every file that has no upscaled copy; `pack ui` bakes
+//! only the interface pictures `assets/ui.txt` names (made with the client's `--textures`), every spell
 //! and item icon, emote and kill-count digit, and the hero creation art; `pack roles` bakes only the textures of every 3D model
 //! (heroes' gear, steeds, monsters and NPCs); `pack icon [close|inset|flush]` builds just the desktop
 //! icon; `pack list` writes `build/assets.tsv`, every file the game needs and what it is;
@@ -51,7 +50,9 @@ fn main() -> Result<()> {
         };
         return icon(&Vfs::open(&client)?, &local, gap);
     }
-    let vfs = Vfs::open(&client)?;
+    // `files` writes the Mac client's and the Flash's art here, to be baked.
+    let stage = local.join("files");
+    let vfs = Vfs::open(&client)?.with_files(&stage);
     let listed: Vec<String> = std::fs::read_to_string(root.join("assets/maps.txt"))?
         .split_whitespace()
         .map(str::to_ascii_lowercase)
@@ -72,14 +73,25 @@ fn main() -> Result<()> {
             picker::write(&vfs, &out, &listed.iter().cloned().collect(), &names)?;
             println!("{}", out.join("index.html").display());
         }
-        Some("files") => files(&client, &root, &local)?,
-        Some("ui") => ui(&vfs.with_pack(&local.join("pack")), &root, &tool, &local)?,
-        Some("roles") => roles(&vfs, &tool, &local)?,
+        Some("files") => {
+            files(&client, &root, &local)?;
+            rest(&client, &root, &local)?;
+        }
+        Some("ui") => {
+            ui(&vfs, &root, &tool, &local)?;
+            rest(&client, &root, &local)?;
+        }
+        Some("roles") => {
+            roles(&vfs, &tool, &local)?;
+            rest(&client, &root, &local)?;
+        }
         Some("list") => {
             list::write(&vfs.with_pack(&local.join("pack")), &client, &root, &local)?;
         }
         Some("originals") => {
-            let packed = Vfs::open(&client)?.with_pack(&local.join("pack"));
+            let packed = Vfs::open(&client)?
+                .with_files(&stage)
+                .with_pack(&local.join("pack"));
             let needed = list::write(&packed, &client, &root, &local)?;
             originals(&vfs, &needed, &client, &root, &local)?;
         }
@@ -88,7 +100,10 @@ fn main() -> Result<()> {
             files(&client, &root, &local)?;
             build(&vfs, &listed, &tool, &local)?;
             roles(&vfs, &tool, &local)?;
-            ui(&vfs.with_pack(&local.join("pack")), &root, &tool, &local)?;
+            // Opened again for the art `files` wrote.
+            let vfs = Vfs::open(&client)?.with_files(&stage);
+            ui(&vfs, &root, &tool, &local)?;
+            rest(&client, &root, &local)?;
         }
         Some(other) => anyhow::bail!("unknown command {other}"),
     }
@@ -131,7 +146,7 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
     println!("{} maps, {} textures", arts.len(), textures.len());
     let baked = bake::bake(vfs, &textures, 2, tool, &local.join("upscale"))?;
     let paths: Vec<_> = textures.iter().map(|(path, _)| path.clone()).collect();
-    write(&paths, &baked, out, tq::vfs::BLOBS[0])
+    write(&paths, &baked, out, 2, tq::vfs::BLOBS[0])
 }
 
 /// Bakes the interface's pictures at 4× into `build/pack`'s `ui.bc7` and `ui.txt`: those in
@@ -149,7 +164,7 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
         paths.extend(ani.into_values().flatten());
     }
     paths.extend(CREATION_ART.iter().chain([&LOGIN_ART]).flat_map(|dir| {
-        let files = std::fs::read_dir(local.join("pack/files").join(dir))
+        let files = std::fs::read_dir(local.join("files").join(dir))
             .into_iter()
             .flatten();
         let mut names: Vec<_> = files
@@ -196,7 +211,7 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     let textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
     println!("{} interface pictures", textures.len());
     let baked = bake::bake(vfs, &textures, 4, tool, &local.join("upscale"))?;
-    write(&paths, &baked, &local.join("pack"), tq::vfs::BLOBS[1])
+    write(&paths, &baked, &local.join("pack"), 4, tq::vfs::BLOBS[1])
 }
 
 /// Bakes the textures of every 3D model at 2× into `build/pack`'s `roles.bc7` and
@@ -235,7 +250,41 @@ fn roles(vfs: &Vfs, tool: &Path, local: &Path) -> Result<()> {
     let textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
     println!("{} model textures", textures.len());
     let baked = bake::bake(vfs, &textures, 2, tool, &local.join("upscale"))?;
-    write(&paths, &baked, &local.join("pack"), tq::vfs::BLOBS[2])
+    write(&paths, &baked, &local.join("pack"), 2, tq::vfs::BLOBS[2])
+}
+
+/// Writes the files the game needs that have no copy into `build/pack`'s `tq::vfs::FILES`.
+fn rest(client: &Path, root: &Path, local: &Path) -> Result<()> {
+    let out = local.join("pack");
+    let from = Vfs::open(client)?.with_files(&local.join("files"));
+    let packed = Vfs::open(client)?
+        .with_files(&local.join("files"))
+        .with_pack(&out);
+    let needed = list::write(&packed, client, root, local)?;
+    let (blob, index) = tq::vfs::FILES;
+    let (new_blob, new_index) = (
+        out.join(format!("{blob}.tmp")),
+        out.join(format!("{index}.tmp")),
+    );
+    let mut file = std::io::BufWriter::new(std::fs::File::create(&new_blob)?);
+    let (mut text, mut at, mut count) = (String::new(), 0, 0);
+    for path in needed.iter().filter(|path| packed.hd(path).is_none()) {
+        let data = from.read(path).with_context(|| format!("no {path}"))?;
+        file.write_all(&data)?;
+        let _ = writeln!(text, "{path}\t{at}\t{}", data.len());
+        at += data.len();
+        count += 1;
+    }
+    file.flush()?;
+    std::fs::write(&new_index, text)?;
+    std::fs::rename(new_blob, out.join(blob))?;
+    std::fs::rename(new_index, out.join(index))?;
+    println!(
+        "{count} files, {} MB, in {}",
+        at >> 20,
+        out.join(blob).display()
+    );
+    Ok(())
 }
 
 /// Writes the copies of `paths` there are, in BC7, into `out`'s `blob` file, and its index, a
@@ -245,6 +294,7 @@ fn write(
     paths: &[String],
     baked: &std::collections::HashMap<String, bake::Baked>,
     out: &Path,
+    times: u32,
     (blob, index): (&str, &str),
 ) -> Result<()> {
     std::fs::create_dir_all(out)?;
@@ -278,9 +328,11 @@ fn write(
             file.write_all(&data)?;
             let _ = writeln!(
                 index_text,
-                "{}\t{at}\t{width}\t{height}\t{}",
+                "{}\t{at}\t{width}\t{height}\t{}\t{}\t{}",
                 path.to_ascii_lowercase(),
-                b.border
+                b.border,
+                (width - 2 * b.border) / times,
+                (height - 2 * b.border) / times,
             );
             at += data.len() as u64;
         }
@@ -452,10 +504,7 @@ const FONT_FILES: [(&str, &str); 4] = [
 /// The picture whose engraved ring is the desktop icon.
 const ICON_ART: &str = "data/main/DialogRoleChoose1024.dds";
 /// Flash that `swf::login_art` reads.
-const LOGIN_FLASH: [&str; 2] = [
-    "data/main/flash/loginFlash.swf",
-    "data/main/flash/Group1/server2.swf",
-];
+const LOGIN_FLASH: &str = "data/main/flash/loginFlash.swf";
 /// What `web/art.py` shows on the website.
 const WEB_ART: [&str; 14] = [
     "autopatch/1.bmp",
@@ -492,7 +541,7 @@ fn originals(vfs: &Vfs, needed: &[String], client: &Path, root: &Path, local: &P
         copied += 1;
         Ok(())
     };
-    let extra = WEB_ART.iter().chain(&LOGIN_FLASH).chain([&ICON_ART]);
+    let extra = WEB_ART.iter().chain([&LOGIN_FLASH, &ICON_ART]);
     for path in needed.iter().map(String::as_str).chain(extra.copied()) {
         if out.join(path).exists() {
             continue;
@@ -544,9 +593,38 @@ const CREATION_ART: [&str; 3] = ["data/role", "data/role/effect1", "data/login"]
 /// What `swf::login_art` takes from the Windows client's Flash login.
 const LOGIN_ART: &str = "data/login/flash";
 
+/// The glow around the creation screens' heroes without its dither, which shows as dots when
+/// upscaled: its pale half-clear texels blurred among themselves, the hero left as it is.
+fn smooth_glow(img: &image::DynamicImage) -> RgbaImage {
+    let mut img = img.to_rgba8();
+    let glows = |p: &image::Rgba<u8>| p[3] < 70 || p[3] < 253 && p[0] > 170 && p[1] > 160;
+    let layer = |f: &dyn Fn([f32; 4]) -> [f32; 4]| {
+        let layer = image::Rgba32FImage::from_fn(img.width(), img.height(), |x, y| {
+            let p = img.get_pixel(x, y);
+            image::Rgba(if glows(p) {
+                f(p.0.map(|v| f32::from(v) / 255.0))
+            } else {
+                [0.0; 4]
+            })
+        });
+        imageops::blur(&layer, 2.0)
+    };
+    let color = layer(&|[r, g, b, a]| [r * a, g * a, b * a, a]);
+    let count = layer(&|_| [1.0; 4]);
+    for ((p, c), n) in img.pixels_mut().zip(color.pixels()).zip(count.pixels()) {
+        let [r, g, b, a] = c.0;
+        if glows(p) && a > 0.0 {
+            p.0 = [r / a, g / a, b / a, a / n[0]].map(|v| (v * 255.0).round() as u8);
+        }
+    }
+    img
+}
+
 fn files(client: &Path, root: &Path, local: &Path) -> Result<()> {
     let out = local.join("pack/files");
+    let stage = local.join("files");
     let _ = std::fs::remove_dir_all(&out);
+    let _ = std::fs::remove_dir_all(&stage);
     std::fs::create_dir_all(out.join("fonts"))?;
     for (url, name) in FONT_FILES {
         let kept = local.join("fonts").join(name);
@@ -564,19 +642,35 @@ fn files(client: &Path, root: &Path, local: &Path) -> Result<()> {
     }
     println!("fonts in {}", out.join("fonts").display());
     let mac = tq::mac_client_dir();
+    let code = ["create", "select", "login"]
+        .map(|f| std::fs::read_to_string(root.join(format!("crates/client/src/{f}.rs"))))
+        .into_iter()
+        .collect::<std::io::Result<String>>()?;
     for dir in CREATION_ART {
-        let to = out.join(dir);
+        let to = stage.join(dir);
         std::fs::create_dir_all(&to)?;
         let from = std::fs::read_dir(mac.join(dir))
             .with_context(|| format!("no {dir} in {} (FETIH_MAC_CLIENT)", mac.display()))?;
         for file in from.flatten().filter(|f| f.path().is_file()) {
-            std::fs::copy(file.path(), to.join(file.file_name()))?;
+            let name = file.file_name().into_string().unwrap_or_default();
+            let stem = name.trim_end_matches(".png");
+            let named = [format!("\"{stem}\""), format!("{dir}/{name}\"")];
+            // The glow's frames are named by number.
+            if !dir.ends_with("effect1") && !named.iter().any(|n| code.contains(n)) {
+                continue;
+            }
+            let img = image::open(file.path())?;
+            if dir == "data/role" && img.color().has_alpha() && img.height() > 300 {
+                smooth_glow(&img).save(to.join(name))?;
+            } else {
+                std::fs::copy(file.path(), to.join(name))?;
+            }
         }
     }
-    swf::login_art(client, &out.join(LOGIN_ART))?;
+    swf::login_art(client, &stage.join(LOGIN_ART))?;
     println!(
         "hero creation and login art in {}",
-        out.join("data").display()
+        stage.join("data").display()
     );
     // Our own art, kept out of git (`art` links to it in iCloud Drive).
     if let Ok(art) = std::fs::read_dir(root.join("art")) {

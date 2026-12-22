@@ -84,8 +84,7 @@ pub(crate) struct PathUi {
 impl PathUi {
     pub(super) fn new(vfs: &tq::Vfs) -> Self {
         let plate = |name| {
-            let art = vfs.read(&format!("data/interface/Style01/path/{name}.dds"))?;
-            let picture = tq::tex::decode(&art).ok()?;
+            let picture = vfs.picture(&format!("data/interface/Style01/path/{name}.dds"))?;
             Some(Plate::new(&picture, BUTTON_WORD.0, BUTTON_WORD.1, 3))
         };
         Self {

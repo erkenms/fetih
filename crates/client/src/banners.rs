@@ -2,10 +2,7 @@
 //! on blank cloth sampled from each wall, inside the original wooden stands.
 use crate::{Frame, Gfx, World};
 use glam::Vec2;
-use tq::{
-    Vfs,
-    tex::{Rgba, decode},
-};
+use tq::{Vfs, tex::Rgba};
 
 // Top left of the cloth in 512px puzzle tiles, from left to right.
 const FLAGS: [(f32, f32, &str); 7] = [
@@ -45,8 +42,8 @@ pub fn draw(w: &World, vfs: &Vfs, gfx: &mut Gfx, f: &mut Frame) {
 }
 
 fn print(vfs: &Vfs, path: &str, name: &str, left: bool) -> Option<Rgba> {
-    let tile = decode(&vfs.read(path)?).ok()?;
-    let icon = decode(&vfs.read(&format!("data/interface/Style01/FitWork/{name}Pic.dds"))?).ok()?;
+    let tile = vfs.picture(path)?;
+    let icon = vfs.picture(&format!("data/interface/Style01/FitWork/{name}Pic.dds"))?;
     let icon = image::RgbaImage::from_raw(icon.width, icon.height, icon.pixels)?;
     let icon = image::imageops::resize(&icon, 112, 160, image::imageops::FilterType::Triangle);
     let mut pixels = Vec::with_capacity(80 * 200 * 4);
