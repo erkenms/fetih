@@ -3362,7 +3362,7 @@ impl Game {
                             && !p.hero.dead()
                         {
                             if sort == skill::BLADE_TEMPEST {
-                                self.cooldowns.remove(&skill::EAGLE_EYE);
+                                self.ready_eagle_eye(now);
                             } else if id == skill::EAGLE_EYE && p.hero.effects.marked {
                                 self.adrenaline_rush(now);
                             }
@@ -3459,8 +3459,13 @@ impl Game {
         targets
     }
 
-    fn adrenaline_rush(&mut self, now: f64) {
+    fn ready_eagle_eye(&mut self, now: f64) {
         self.cooldowns.remove(&skill::EAGLE_EYE);
+        self.ui.sync_cast(skill::EAGLE_EYE, now, now);
+    }
+
+    fn adrenaline_rush(&mut self, now: f64) {
+        self.ready_eagle_eye(now);
         if self.spell_rank(skill::ADRENALINE_ID).is_some() {
             self.hit_fx.push((None, "RapidReplace".into(), now));
             self.sound.play(&self.vfs, "sound/SpeedRldin.wav");
@@ -3500,7 +3505,7 @@ impl Game {
             }
             skill::BLADE_TEMPEST => {
                 self.try_black_spot(monster, now, true);
-                self.cooldowns.remove(&skill::EAGLE_EYE);
+                self.ready_eagle_eye(now);
             }
             _ if id == skill::EAGLE_EYE && had_black_spot => self.adrenaline_rush(now),
             _ => self.try_black_spot(monster, now, false),

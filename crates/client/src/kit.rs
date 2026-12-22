@@ -414,6 +414,50 @@ impl Orbs {
         self.mana.update(mp_ratio, dt);
     }
 
+    /// Reddens the edges of a screen of `size` while life is low, in time with a heart, and as a
+    /// blow takes much of it.
+    pub fn danger(&self, gfx: &mut Gfx, f: &mut Frame, size: Vec2, now: f64) {
+        const LOW: f32 = 0.3;
+        const BEAT_MS: f64 = 1000.0;
+        let life = &self.life;
+        if life.level <= 0.0 {
+            return;
+        }
+        let beat = (-4.0 * (now / BEAT_MS).fract() as f32).exp();
+        let low = crate::smoothstep(LOW, 0.05, life.level) * (0.45 + 0.4 * beat);
+        let blow = 0.8 * crate::smoothstep(0.06, 0.4, life.trail - life.level);
+        let alpha = low.max(blow);
+        if alpha <= 0.01 {
+            return;
+        }
+        if !gfx.has("danger") {
+            const SIDE: u32 = 128;
+            let pixels = (0..SIDE * SIDE).flat_map(|i| {
+                let at = Vec2::new((i % SIDE) as f32, (i / SIDE) as f32) + 0.5;
+                let off = (at / (SIDE as f32 / 2.0) - 1.0).abs();
+                let far = (off.x.powi(4) + off.y.powi(4)).powf(0.25);
+                let edge = crate::smoothstep(0.8, 1.2, far);
+                [255, 255, 255, (255.0 * edge).round() as u8]
+            });
+            let pixels = pixels.collect();
+            gfx.upload(
+                "danger",
+                &Rgba {
+                    width: SIDE,
+                    height: SIDE,
+                    pixels,
+                },
+            );
+        }
+        f.quad(
+            "danger",
+            Vec2::ZERO,
+            size,
+            [0.0, 0.0, 1.0, 1.0],
+            [0.22, 0.0, 0.0, alpha],
+        );
+    }
+
     /// The orb whose ring's picture has its corner at `at`, `ORB_SIDE` across.
     pub fn draw(&mut self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, mana: bool, now: f64) {
         if !gfx.has("orb ring") {

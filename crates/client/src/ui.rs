@@ -13,7 +13,7 @@ pub use rules::gear::{Gear, Inventory, Spot, Stack};
 use tq::Vfs;
 use winit::keyboard::KeyCode;
 
-use crate::gfx::{Frame, Gfx};
+use crate::gfx::{Frame, Gfx, Soft, Vertex};
 use crate::hero::{Hero, Profession, Stats, Travel};
 use crate::kit::{self, Grip, Look, Orbs, Pill};
 use crate::role::{ItemMesh, RoleDb};
@@ -58,6 +58,9 @@ const KEY_RAISE: f32 = -1.0;
 /// A spell gone off darkens its slots' wells, the dark draining down from the top until it can
 /// go again; a wait of `COOL_COUNT_MS` or more counts down its seconds over it.
 const COOL_COUNT_MS: f64 = 3000.0;
+/// A spell that made its hero wait this long lights up as it is ready, for so long.
+const READY_WAIT_MS: f64 = 1500.0;
+const READY_MS: f64 = 450.0;
 const COOL_SHADE: [f32; 4] = [0.0, 0.0, 0.0, 0.65];
 const COOL_PX: f32 = 18.0;
 /// A spell's picture, 50 px a side.
@@ -2869,6 +2872,7 @@ impl Ui {
                 self.hot.push((key, at, PK_BUTTON, true));
             }
         }
+        self.orbs.danger(gfx, f, self.screen, now);
         snap_window(gfx, f, "skills", None, &mut |gfx, f| {
             self.skill_row(gfx, f, dpi, now);
         });
@@ -3639,14 +3643,18 @@ impl Ui {
 
     /// Spell `id` has gone off, and can go again at `ready`.
     pub fn cast(&mut self, id: u32, now: f64, ready: f64) {
-        self.casts.retain(|_, &mut (_, ready)| now < ready);
+        self.casts
+            .retain(|_, &mut (_, ready)| now < ready + READY_MS);
         self.casts.insert(id, (now, ready));
     }
 
     /// Syncs a server-driven cooldown overlay without resetting its start time when unchanged.
     pub fn sync_cast(&mut self, id: u32, now: f64, ready: f64) {
         if ready <= now {
-            self.casts.remove(&id);
+            // Ready before its time: it shows so.
+            if let Some((_, until)) = self.casts.get_mut(&id) {
+                *until = until.min(now);
+            }
             return;
         }
         if let Some(&(_, prev)) = self.casts.get(&id)
@@ -3673,8 +3681,18 @@ impl Ui {
         let Some(&(since, ready)) = self.casts.get(&id) else {
             return;
         };
+        let corners = [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y];
         if now >= ready {
-            self.casts.remove(&id);
+            let left = 1.0 - ((now - ready) / READY_MS) as f32;
+            if left > 0.0 && ready - since >= READY_WAIT_MS {
+                let color = [1.0, 0.72, 0.3, 0.6 * left * left];
+                let light = corners.map(|p| Vertex {
+                    pos: (at + size * p).extend(0.0).into(),
+                    uv: [0.5, 0.5],
+                    color,
+                });
+                f.soft("white", Soft::Light, &light);
+            }
             return;
         }
         let drained = (size.y * ((now - since) / (ready - since)) as f32).round();
