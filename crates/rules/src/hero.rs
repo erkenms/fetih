@@ -438,6 +438,7 @@ mod tests {
                 Some(Stack {
                     id: 500209,
                     amount: 1,
+                    bless: 0,
                 }),
             );
             inv.set(
@@ -445,6 +446,7 @@ mod tests {
                 Some(Stack {
                     id: 1050000,
                     amount: 50,
+                    bless: 0,
                 }),
             );
 
@@ -454,6 +456,7 @@ mod tests {
                 Some(Stack {
                     id: 300172,
                     amount: 1,
+                    bless: 0,
                 }),
             );
             assert!(effective_look(&inv, 3, 0, true, true, true).is_ghost());

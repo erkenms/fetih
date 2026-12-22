@@ -232,3 +232,9 @@ data/interface/Roulette/Big/GreenballPic.dds
 data/interface/Style01/SkillBall/SkillBallPic16.dds
 data/main/CSSashGloom.dds
 data/main/DialogChat.dds
+data/interface/Complex/GodblessBG.dds
+data/interface/style01/Equipgod/AllenterBtnNormal.dds
+data/interface/style01/Equipgod/AllenterBtnClick.dds
+data/interface/style01/Equipgod/PormptBtnNormal.dds
+data/interface/style01/Equipgod/PormptBtnClick.dds
+data/interface/style01/Equipgod/PormptBtnUnClick.dds

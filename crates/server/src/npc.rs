@@ -92,6 +92,7 @@ pub enum Reply {
     OpenBank,
     OpenFace,
     OpenBooth,
+    OpenBless,
     ChangeHair(u32),
     Marriage(u8),
     /// Makes the hero this profession, for one of `item`.
@@ -123,6 +124,7 @@ pub struct Npc {
     pub barber: bool,
     pub marry: bool,
     pub divorce: bool,
+    pub blesses: bool,
     pub booth: Option<u32>,
     handler: Handler,
 }
@@ -171,6 +173,7 @@ impl Npc {
             barber: false,
             marry: false,
             divorce: false,
+            blesses: false,
             booth: None,
             handler: std::sync::Arc::new(handler),
         }
@@ -242,6 +245,7 @@ pub fn from_data() -> Vec<Npc> {
             barber: matches!(npc.job, Some(Job::Barber)),
             marry: matches!(npc.job, Some(Job::Marriage { .. })),
             divorce: matches!(npc.job, Some(Job::Marriage { divorce: true })),
+            blesses: matches!(npc.job, Some(Job::Blesses)),
             booth: match npc.job {
                 Some(Job::Booth(n)) => Some(n),
                 _ => None,
@@ -275,6 +279,11 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
         Some(Job::Beautician) => {
             return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
                 Reply::OpenFace
+            });
+        }
+        Some(Job::Blesses) => {
+            return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
+                Reply::OpenBless
             });
         }
         Some(Job::Barber) => {
@@ -419,7 +428,7 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
         return understood(dialog.text(Line::new("promote_top")));
     }
     let asks = data.promotions.ranks[usize::from(hero.profession % 10)];
-    let carried = |item| hero.bag.iter().flatten().any(|&[id, _]| id == item);
+    let carried = |item| hero.bag.iter().flatten().any(|&[id, ..]| id == item);
     let low = hero.level < asks.level;
     let lacks = asks.item.filter(|&item| !carried(item));
     if !low && lacks.is_none() && next.iter().any(|p| p.id == option) {

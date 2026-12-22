@@ -5551,6 +5551,10 @@ about = "[Lv.70 Promotion] This item is required to get promoted when you reach 
 name = "MoonBox"
 about = "Open to get a present. A required item to get promoted in lv 110"
 
+[super_tortoise_gem]
+name = "SuperTortoiseGem"
+about = "A required item to add blessed attributes."
+
 [meteor]
 name = "Meteor"
 about = "Used to upgrade level of items on the Forging interface."

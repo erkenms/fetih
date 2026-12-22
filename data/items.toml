@@ -13984,6 +13984,12 @@ kind = "quest"
 price = 0
 range = 0
 
+[super_tortoise_gem]
+type = 700073
+kind = "rare"
+price = 0
+range = 0
+
 [meteor]
 type = 1088001
 kind = "rare"
