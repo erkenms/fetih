@@ -1,6 +1,8 @@
 //! Pieces our own interface is drawn with: the client's frames and ornaments, and inside
 //! them text and fills in the colours of its art.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use glam::{Vec2, Vec3};
 use tq::Vfs;
 use tq::tex::Rgba;
@@ -254,7 +256,9 @@ impl Plate {
             pixels,
         };
         let at = Vec2::new((x.0 + ends) as f32, y.0 as f32);
-        let key = format!("plate {} {}", at.x, at.y);
+        let mut hash = DefaultHasher::new();
+        strip.pixels.hash(&mut hash);
+        let key = format!("plate {:x}", hash.finish());
         Self {
             key,
             strip,

@@ -31,6 +31,7 @@ mod face;
 mod arena;
 pub mod gifts;
 mod nobility;
+pub mod path;
 mod pm;
 pub mod profile;
 mod subclass;
@@ -1963,6 +1964,8 @@ pub enum Hit {
     XpSpell(u32),
     Ride,
     Revive,
+    /// A place to be taken to.
+    Travel(path::Goal),
     /// A minimap point to go to; `true` to jump there (Ctrl).
     Walk(Vec2, Travel),
     PkMode(net::PkMode),
@@ -2056,6 +2059,7 @@ pub struct Ui {
     /// The whole map over the screen while Shift+M is held.
     big_map: bool,
     big_map_view: MapView,
+    pub(crate) path: path::PathUi,
     bag: bool,
     sheet: Option<Page>,
     attributes_open: bool,
@@ -2538,6 +2542,7 @@ impl Ui {
             minimap_view: MapView::default(),
             big_map: false,
             big_map_view: MapView::default(),
+            path: path::PathUi::new(vfs),
             bag: false,
             sheet: None,
             attributes_open: true,
@@ -3027,7 +3032,7 @@ impl Ui {
         ));
         self.hot
             .push(("0-orb".into(), self.screen - shown, shown, false));
-        self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
+        self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world), dpi);
         if let Some(mut cards) = cards {
             if self.gifts.free(hero.level) {
                 cards.push(cards::Card {
@@ -3166,6 +3171,7 @@ impl Ui {
         });
         self.tree_window(gfx, f, hero, dpi);
         self.pm_windows(gfx, f, dpi, now);
+        self.path_menu(gfx, f, dpi);
         let heart_at = self.at("0-heart");
         snap_window(f, heart_at, &mut |f| {
             self.heart_window(gfx, f, dpi);
@@ -3849,6 +3855,7 @@ impl Ui {
             || self.picking_team.take().is_some()
             || self.tree.take().is_some()
             || self.nobility.page.take().is_some()
+            || self.close_path()
             || self.gifts.picking.take().is_some()
             || self.gifts.close()
             || self.arena.escape()
@@ -5505,6 +5512,7 @@ impl Ui {
         self.hot.push((key.to_string(), at, size, true));
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn minimap(
         &mut self,
         gfx: &mut Gfx,
@@ -5513,6 +5521,7 @@ impl Ui {
         world: &World,
         hero_pos: Vec2,
         hero_route: &[Vec2],
+        dpi: f32,
     ) {
         let (bg_min, bg_size) = world_rect(world);
         let inner_size = (bg_size * (MINIMAP_MAX / bg_size.max_element()))
@@ -5536,6 +5545,7 @@ impl Ui {
             Vec2::new(38.0, 37.0),
             run,
         );
+        self.path_button(gfx, f, right, dpi);
         if !self.minimap_open {
             return;
         }
@@ -7533,6 +7543,9 @@ impl Ui {
         if key.starts_with("noble-") {
             self.noble_click(key);
             return Hit::Click;
+        }
+        if key.starts_with("path-") {
+            return self.path_click(key);
         }
         if key.starts_with("gift-") {
             self.gift_click(key);

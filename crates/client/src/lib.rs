@@ -19,6 +19,7 @@ mod settings;
 mod skill;
 mod sound;
 mod text;
+mod trip;
 mod ui;
 pub use ui::profile;
 mod world;
@@ -743,6 +744,7 @@ struct Game {
     shake_blur: f32,
     /// Standalone one-shot hit effects (e.g. `hitstar`, `sou_swo_stb`, `RapidReplace`).
     hit_fx: Vec<(Option<Target>, String, f64)>,
+    trip: Option<trip::Trip>,
     /// What a present given or got plays over the screen, from when.
     gift_fx: Vec<(String, f64)>,
     /// When each spell may be cast again (`CoolDown`).
@@ -1101,6 +1103,7 @@ impl Game {
             shake: 0.0,
             shake_blur: 0.0,
             hit_fx: Vec::new(),
+            trip: None,
             gift_fx: Vec::new(),
             cooldowns: HashMap::new(),
             status: rules::status::Status {
@@ -3946,6 +3949,7 @@ impl Game {
         }
         let prev = self.hero.cell;
         let displaced = self.hero.displaced();
+        self.go_on(now);
         self.hero.bodies = self.bodies(now);
         self.hero.seed = self.online.id;
         let jumped = self.hero.update(
@@ -5157,6 +5161,12 @@ impl Game {
         for (target, name, at) in &self.hit_fx {
             cast_fx.push((*target, name.as_str(), 0.0, now - *at, false, 0.0));
         }
+        if let Some(trip) = &self.trip {
+            cast_fx.push((None, trip::UNDERWAY, 0.0, now - trip.since, true, 0.0));
+        }
+        if data::lang() != data::Lang::En {
+            cast_fx.retain(|fx| ![trip::UNDERWAY, trip::ARRIVED].contains(&fx.1));
+        }
         let role_start = bases.len();
         // Where each role is drawn: right after its host part, or at its own base.
         let mut slots = Vec::with_capacity(roles.len());
@@ -6315,6 +6325,19 @@ impl Game {
                     self.ui.gifts.mark,
                 );
             }
+            let words = if data::lang() == data::Lang::En {
+                None
+            } else if self.trip.is_some() {
+                Some("path_going")
+            } else {
+                let arrived = |fx: &(_, String, _)| fx.1 == trip::ARRIVED;
+                self.hit_fx.iter().any(arrived).then_some("path_there")
+            };
+            if let Some(words) = words {
+                let head = to_screen(self.hero.bubble_world_pos());
+                self.ui
+                    .path_banner(gfx, &mut self.ui_frame, data::text(words), head, dpi);
+            }
             match hovered_role {
                 Some(Unit::Monster(i)) => {
                     draw_monster_tag(gfx, &mut self.ui_frame, &self.monsters[i]);
@@ -6529,7 +6552,12 @@ impl Game {
                     self.hero.mp = self.hero.mp.saturating_add(mp).min(stats.max_mp);
                 }
             }
+            Hit::Travel(goal) => {
+                self.sound.click(&self.vfs);
+                self.set_out(goal, now);
+            }
             Hit::Walk(pos, travel) => {
+                self.end_trip();
                 self.pickup = None;
                 self.target = None;
                 self.foe = None;
@@ -6986,6 +7014,9 @@ impl Game {
         {
             return false;
         }
+        if matches!(action, Move | Jump | Charge | Step(_) | Attack | Sit) {
+            self.end_trip();
+        }
         let hit = match action {
             Settings => Hit::Settings,
             Inventory => self.ui.activate("130-1007"),
@@ -6995,6 +7026,7 @@ impl Game {
                 self.ui.show_big_map(true);
                 return false;
             }
+            Path => self.ui.toggle_path(),
             UnreadPm => {
                 self.ui.open_unread_pm(now);
                 return false;
@@ -7033,6 +7065,7 @@ impl Game {
                 {
                     return true;
                 }
+                self.end_trip();
                 self.pickup = None;
                 self.target = None;
                 self.landing_action = None;

@@ -166,6 +166,13 @@ data/interface/Style01/nobility/nob_infante32.dds
 data/interface/Style01/nobility/nob_marquis32.dds
 data/interface/Style01/nobility/nob_nobility32.dds
 data/interface/Style01/nobility/nob_uncle32.dds
+data/interface/Style01/path/path_auto-1.dds
+data/interface/Style01/path/path_auto-2.dds
+data/interface/Style01/path/path_bottom.dds
+data/interface/Style01/path/path_menutitle.dds
+data/interface/Style01/path/path_target1.dds
+data/interface/Style01/path/path_target2.dds
+data/interface/Style01/path/path_title.dds
 data/interface/Style01/checontribute/exploitbeadrollBG.dds
 data/interface/Style01/checontribute/helpNormal.dds
 data/interface/Style01/checontribute/helpClick.dds
