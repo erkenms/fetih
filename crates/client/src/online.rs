@@ -1345,8 +1345,7 @@ impl Game {
             Down::Revived(id) if id == o.id => self.revive(now),
             Down::TradeAsked(id) => {
                 if let Some(p) = o.peers.iter().find(|p| p.id == id) {
-                    let name = net::Arg::Name(p.name.clone());
-                    self.ui.notice(net::Line::new("trade_asked").with(name));
+                    self.ui.trade_request(id, p.name.clone());
                 }
             }
             Down::PeerEquip(info) => {
@@ -2071,6 +2070,7 @@ impl Game {
                 self.casts.retain(|c| c.replay != Some(id));
                 self.combo_images.retain(|(by, ..)| *by != id);
                 o.peers.retain(|p| p.id != id);
+                self.ui.trade_request_gone(id);
                 if self.foe == Some(id) {
                     self.foe = None;
                 }
@@ -2260,6 +2260,7 @@ impl Game {
         }
         for act in trade {
             o.send(match act {
+                TradeAct::Accept(hero) => Up::TradeAsk { hero },
                 TradeAct::Offer { slot, cell } => Up::TradeOffer { slot, cell },
                 TradeAct::Silver(amount) => Up::TradeSilver(amount),
                 TradeAct::Agree(revision) => Up::TradeAgree(revision),

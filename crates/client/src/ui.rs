@@ -1544,7 +1544,12 @@ pub struct Trade {
 
 /// What the trade window asks of the server.
 pub enum TradeAct {
-    Offer { slot: usize, cell: usize },
+    /// Agrees to trade with the hero who asked.
+    Accept(u32),
+    Offer {
+        slot: usize,
+        cell: usize,
+    },
     Silver(u32),
     Agree(u64),
     Cancel,
@@ -2046,6 +2051,7 @@ pub struct Ui {
     team_rules: net::TeamRules,
     team_requests: Vec<TeamRequest>,
     marry_request: Option<(u32, String)>,
+    trade_request: Option<(u32, String)>,
     pub marry_acts: Vec<(u32, bool)>,
     pub(crate) pm: pm::PmUi,
     /// The hero's name and appearance, for its own whispers.
@@ -2272,8 +2278,6 @@ impl Ui {
             let at = Vec2::new(0.0, 24.0 * i as f32);
             place(&format!("268-{}", 1650 + i), at, Some(TEAM_RULE));
         }
-        place("456-3023", Vec2::new(24.0, 19.0), None);
-        place("456-1458", Vec2::new(24.0, 41.0), None);
         place("0-145", bar, Some(CHAT_BAR));
         place("145-1094", Vec2::new(1.0, 1.0), None);
         place("0-357", Vec2::new(0.0, bar.y - slider - 2.0), None);
@@ -2487,6 +2491,7 @@ impl Ui {
             team_rules: net::TeamRules::default(),
             team_requests: Vec::new(),
             marry_request: None,
+            trade_request: None,
             marry_acts: Vec::new(),
             pm: pm::PmUi::new(),
             me: String::new(),
@@ -4476,6 +4481,7 @@ impl Ui {
 
     pub fn open_trade(&mut self, name: String, level: u32, revision: u64) {
         self.picking_trader = false;
+        self.trade_request = None;
         let mut silver_input = TextInput::new(10);
         silver_input.insert("0");
         self.trade = Some(Trade {
@@ -5157,6 +5163,16 @@ impl Ui {
         self.marry_request = Some((from, name));
     }
 
+    pub fn trade_request(&mut self, from: u32, name: String) {
+        if !self.pm.is_blacklisted(&name) {
+            self.trade_request = Some((from, name));
+        }
+    }
+
+    pub fn trade_request_gone(&mut self, from: u32) {
+        self.trade_request.take_if(|(id, _)| *id == from);
+    }
+
     pub fn marry_request_gone(&mut self, from: u32) {
         if self
             .marry_request
@@ -5171,20 +5187,43 @@ impl Ui {
         self.team.first().is_some_and(|p| p.id == self.team_self)
     }
 
-    fn ask_panel(&mut self, gfx: &mut Gfx, f: &mut Frame) {
+    /// What `name` asks, with Yes and No under it.
+    fn ask(&mut self, gfx: &mut Gfx, f: &mut Frame, name: &str, words: &str, dpi: f32) {
+        const GAP: f32 = 12.0;
         let Some(at) = self.at("0-456") else { return };
         let size = self.size("0-456");
         self.panel(gfx, f, at, size);
         self.hot.push(("0-456".into(), at, size, false));
-    }
-
-    /// Yes and No under what another asks.
-    fn answer_buttons(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+        let middle = at + Vec2::new(size.x / 2.0, 16.0);
+        self.title_word(
+            gfx,
+            f,
+            name,
+            middle,
+            (size.x - 40.0, 14.0),
+            arena::GOLD,
+            dpi,
+        );
+        let px = self.font.fit(words, size.x - 30.0, PX);
+        let x = ((size.x - self.font.width(words, px)) / 2.0).round();
+        self.font
+            .draw(gfx, f, words, at + Vec2::new(x, 41.0), px, WHITE, dpi);
+        let mut at = at
+            + Vec2::new(
+                (size.x - GAP) / 2.0 - arena::SMALL.x,
+                size.y - arena::SMALL.y - 19.0,
+            );
         for (key, word) in [("456-1665", "confirm_yes"), ("456-1664", "confirm_no")] {
-            if let Some(at) = self.at(key) {
-                let place = (at, arena::SMALL);
-                self.word_button(gfx, f, key, place, data::text(word), Look::Up, dpi);
-            }
+            self.word_button(
+                gfx,
+                f,
+                key,
+                (at, arena::SMALL),
+                data::text(word),
+                Look::Up,
+                dpi,
+            );
+            at.x += arena::SMALL.x + GAP;
         }
     }
 
@@ -5290,25 +5329,22 @@ impl Ui {
                 self.close_button(gfx, f, "141-1642", at);
             }
         }
-        if let Some((_, name)) = &self.marry_request {
-            let line = data::text("marry_request").to_string();
-            let name = name.clone();
-            self.ask_panel(gfx, f);
-            self.text(gfx, f, "456-3023", &name, dpi);
-            self.text(gfx, f, "456-1458", &line, dpi);
-            self.answer_buttons(gfx, f, dpi);
-        } else if let Some(request) = self.team_requests.first() {
-            let line = data::text(if request.invite {
-                "team_invite"
-            } else {
-                "team_apply"
+        let asked = if let Some((_, name)) = &self.marry_request {
+            Some((name.clone(), "marry_request"))
+        } else if let Some((_, name)) = &self.trade_request {
+            Some((name.clone(), "trade_request"))
+        } else {
+            self.team_requests.first().map(|request| {
+                let key = if request.invite {
+                    "team_invite"
+                } else {
+                    "team_apply"
+                };
+                (request.name.clone(), key)
             })
-            .to_string();
-            let name = request.name.clone();
-            self.ask_panel(gfx, f);
-            self.text(gfx, f, "456-3023", &name, dpi);
-            self.text(gfx, f, "456-1458", &line, dpi);
-            self.answer_buttons(gfx, f, dpi);
+        };
+        if let Some((name, key)) = asked {
+            self.ask(gfx, f, &name, data::text(key), dpi);
         }
     }
 
@@ -7783,6 +7819,10 @@ impl Ui {
             "456-1665" | "456-1664" => {
                 if let Some((id, _)) = self.marry_request.take() {
                     self.marry_acts.push((id, key == "456-1665"));
+                } else if let Some((id, _)) = self.trade_request.take() {
+                    if key == "456-1665" {
+                        self.trade_acts.push(TradeAct::Accept(id));
+                    }
                 } else if !self.team_requests.is_empty() {
                     let id = self.team_requests.remove(0).id;
                     self.team_acts.push(if key == "456-1665" {

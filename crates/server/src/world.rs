@@ -3606,17 +3606,19 @@ impl World {
                     p.notice(TRADE_BUSY);
                     return;
                 }
-                if hero == conn
-                    || p.dead()
-                    || q.dead()
-                    || q.trade.is_some()
-                    || q.booth.is_some()
-                    || q.hero.map != p.hero.map
-                    || far(q.cell(), p.cell()) > TRADE_REACH
-                {
+                if hero == conn || p.dead() || q.dead() || q.hero.map != p.hero.map {
+                    return;
+                }
+                if q.trade.is_some() || q.booth.is_some() {
+                    p.notice("trade_other_busy");
+                    return;
+                }
+                if far(q.cell(), p.cell()) > TRADE_REACH {
+                    p.notice("trade_far");
                     return;
                 }
                 if q.asked != Some(conn) {
+                    p.notice("trade_sent");
                     self.players.get_mut(&conn).unwrap().asked = Some(hero);
                     self.players[&hero].tell(Down::TradeAsked(conn));
                     return;
