@@ -61,6 +61,10 @@ HERO_PARTS = {
     "hero_panel": (40, 640, 2.6, (0, 0, 508, 98)),
 }
 
+# On their sheet, three a row; the last two aren't square.
+EMBLEMS = ["subclass_martial_artist", "subclass_warlock", "subclass_chi_master", "subclass_sage",
+           "subclass_apothecary", "subclass_performer", "subclass_wrangler", "silver", "study"]
+
 
 def source(name):
     found = [p for p in SOURCES.iterdir() if p.name.split(".")[0] == name]
@@ -307,12 +311,95 @@ def landscape_right(img):
     yield "hero_landscape", Image.fromarray(np.clip(whole, 0, 255).round().astype(np.uint8))
 
 
+def lift(whole, box):
+    """A thing in `box` with the soft shadow it throws on the window under it."""
+    thing = np.asarray(whole.crop([round(v) for v in box])).astype(np.float32)
+    k = 2
+    under = np.pad(blur(thing[..., 3], 3 * k), ((2 * k, 0), (2 * k, 0)))[:-2 * k, :-2 * k] * 0.55
+    over = thing[..., 3:] / 255
+    alpha = thing[..., 3] + under * (1 - over[..., 0])
+    rgb = thing[..., :3] * thing[..., 3:] / np.maximum(alpha, 1)[..., None]
+    return picture(rgb, alpha / 255)
+
+
+def subclass_emblems(img):
+    """Nine on grey, three a row: the emblems, the ingots of a sum of silver, and the badge of
+    study points."""
+    cell = img.width / 3
+    ground = np.abs(np.asarray(img.convert("RGB")).astype(int) - 128).max(2) < 14
+    ground = Image.fromarray((ground * 255).astype(np.uint8), "L").copy()
+    ImageDraw.floodfill(ground, (2, 2), 128)
+    alpha = Image.fromarray(((np.asarray(ground) != 128) * 255).astype(np.uint8), "L")
+    alpha = alpha.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.GaussianBlur(1))
+    whole = img.convert("RGBA")
+    whole.putalpha(alpha)
+    for i, name in enumerate(EMBLEMS):
+        x, y = i % 3 * cell, i // 3 * cell
+        one = whole.crop([round(v) for v in (x, y, x + cell, y + cell)])
+        box = one.getchannel("A").point(lambda a: 255 * (a > 128)).getbbox()
+        one = one.crop(box)
+        width = {"silver": 38, "study": 24}.get(name, 49) * SCALE
+        height = round(width * one.height / one.width) if name in ("silver", "study") else width
+        yield name, shrink(one, (width, height))
+
+
+def ranking_board(img):
+    k = img.width / 2048
+    whole = picture(*unkey(img))
+    box = [v * k for v in (120, 50, 120 + 502 * 3.6, 50 + 462 * 3.6)]
+    yield "ranking_board", shrink(whole, (502 * SCALE, 462 * SCALE), box)
+    for name, x in (("ranking_button", 130), ("ranking_button_on", 640)):
+        box = [v * k for v in (x, 1840, x + 87 * 5, 1840 + 22 * 5)]
+        # The one held down is pink, too near the ground's magenta for `brass`.
+        sheet = whole if x == 130 else picture(*unkey(img, False))
+        part = np.asarray(shrink(sheet, (87 * SCALE, 22 * SCALE), box)).copy()
+        # Drawn at any width: nothing but the rows' own shades between its ends.
+        cloth = part[3 * SCALE:-3 * SCALE, 3 * SCALE:-3 * SCALE]
+        cloth[:] = np.median(cloth, 1, keepdims=True)
+        yield name, Image.fromarray(part, "RGBA")
+    for name, x in (("ranking_back", 1200), ("ranking_next", 1440), ("ranking_close", 1680)):
+        box = [v * k for v in (x - 10, 1830, x + 110, 1950)]
+        yield name, shrink(whole, (24 * SCALE, 24 * SCALE), box)
+
+
+def flowers(img):
+    """On blue, for the magenta is a petal's."""
+    k = img.width / 2752
+    p = np.asarray(img.convert("RGB")).astype(np.float32)
+    ground = np.clip((p[..., 2] - p[..., :2].max(2) - 12) / 215, 0, 1)
+    rgb = (p - ground[..., None] * np.array([0, 0, 255])) / np.maximum(1 - ground, 0.05)[..., None]
+    edge = np.clip(blur(ground, 3) * 20, 0, 1)
+    rgb[..., 2] -= edge * np.maximum(rgb[..., 2] - rgb[..., :2].max(2), 0)
+    whole = picture(np.clip(rgb, 0, 255), 1 - ground)
+    for i, name in enumerate(("rose", "orchid", "lily", "tulip")):
+        x = i * 688
+        for corner, at, size in (("top", (x, 16), (352, 400)), ("bottom", (x + 90, 820), (258, 354))):
+            box = [v * k for v in (*at, at[0] + size[0] * 1.95, at[1] + size[1] * 1.95)]
+            part = whole.crop([round(v) for v in box])
+            # The tip of its neighbour's vine.
+            part.paste((0, 0, 0, 0), (0, 0, 10, part.height))
+            part = lift(part, (0, 0, *part.size))
+            yield f"flowers_{name}_{corner}", shrink(part, (size[0] * 2, size[1] * 2))
+
+
+def gifts_heart(img):
+    k = img.width / 2752
+    whole = picture(*unkey(img, False))
+    for name, (x, y), (w, h) in (("gifts_top", (30, 130), (285, 470)),
+                                 ("gifts_bottom", (2230, 330), (180, 320)),
+                                 ("heart", (810, 200), (512, 420))):
+        box = [v * k for v in (x, y, x + w * 2.7, y + h * 2.7)]
+        yield name, shrink(lift(whole, box), (w * 2, h * 2))
+
+
 PAINTED = {f.__name__: f for f in [blue_window, character_window, menu_buttons, engravings,
-                                   arena_parts, arena_results, hero_frame, landscape_right]}
+                                   arena_parts, arena_results, hero_frame, landscape_right,
+                                   subclass_emblems, ranking_board, flowers, gifts_heart]}
 # The one a sheet of many is dated by.
 FIRST = {"menu_buttons": "menu_empty", "engravings": "engraving_head",
          "arena_parts": "arena_crest", "arena_results": "arena_victory",
-         "hero_frame": "hero_dragon", "landscape_right": "hero_landscape"}
+         "hero_frame": "hero_dragon", "landscape_right": "hero_landscape",
+         "subclass_emblems": "silver", "flowers": "flowers_rose_top", "gifts_heart": "heart"}
 
 
 def main():
