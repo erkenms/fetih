@@ -23,8 +23,8 @@ const PORTRAIT_SELF: Vec2 = Vec2::new(361.0, 213.0);
 const PORTRAIT_SIZE: Vec2 = Vec2::splat(64.0);
 const NOBLE_BADGE_AT: Vec2 = Vec2::new(360.0, 27.0);
 const NOBLE_TITLE_AT: Vec2 = Vec2::new(394.0, 37.0);
-const LOG_AT: Vec2 = Vec2::new(21.0, 78.0);
-const LOG_SIZE: Vec2 = Vec2::new(317.0, 105.0);
+const LOG_AT: Vec2 = Vec2::new(21.0, 48.0);
+const LOG_SIZE: Vec2 = Vec2::new(317.0, 135.0);
 const INPUT_AT: Vec2 = Vec2::new(21.0, 216.0);
 const INPUT_SIZE: Vec2 = Vec2::new(317.0, 60.0);
 
@@ -57,7 +57,7 @@ const UNREAD_COOLDOWN_MS: f64 = 200.0;
 /// Refresh interval for open PM windows' online/offline status.
 const STATUS_REFRESH_MS: f64 = 5000.0;
 
-/// Framed box right underneath the peer portrait (`CSBottomBG.bmp`: x=354..432, y=153..186).
+/// The box under the peer's portrait.
 const STATUS_BOX_AT: Vec2 = Vec2::new(354.0, 153.0);
 const STATUS_BOX_SIZE: Vec2 = Vec2::new(78.0, 33.0);
 const OFFLINE_COLOR: [f32; 4] = [0.68, 0.62, 0.62, 1.0];
@@ -74,23 +74,21 @@ const OFFLINE_RING_TEX: &str = "data/interface/JiangHu/BallFrame1.dds";
 
 /// `CDlgFriendList` (`CHATGUI.ini` 0-2002, `CSChatListGB01.bmp`).
 const LIST_SIZE: Vec2 = Vec2::new(183.0, 362.0);
-const LIST_CLOSE_AT: Vec2 = Vec2::new(147.0, 6.0);
-const LIST_CLOSE_SIZE: Vec2 = Vec2::new(17.0, 16.0);
-const LIST_INNER_AT: Vec2 = Vec2::new(10.0, 35.0);
-const LIST_INNER_SIZE: Vec2 = Vec2::new(161.0, 315.0);
+const LIST_CLOSE_AT: Vec2 = Vec2::new(154.0, 9.0);
+const LIST_INNER_AT: Vec2 = Vec2::new(13.0, 31.0);
+const LIST_INNER_SIZE: Vec2 = Vec2::new(157.0, 315.0);
 const LIST_ROW_H: f32 = 26.0;
 
 /// `CDlgBlack` (`GUI.ini` 0-239, `BlackNameRecord` cap 50, edit limit 15 = `0xf`).
 const BLACKLIST_MAX: usize = 50;
 const BLACKLIST_NAME_LIMIT: usize = 15;
-const BLACKLIST_SIZE: Vec2 = Vec2::new(248.0, 235.0);
+const BLACKLIST_SIZE: Vec2 = Vec2::new(242.0, 216.0);
 const BLACKLIST_LIST_AT: Vec2 = Vec2::new(25.0, 41.0);
 const BLACKLIST_LIST_SIZE: Vec2 = Vec2::new(196.0, 75.0);
 const BLACKLIST_EDIT_AT: Vec2 = Vec2::new(102.0, 122.0);
 const BLACKLIST_EDIT_SIZE: Vec2 = Vec2::new(108.0, 18.0);
 const BLACKLIST_DEL_AT: Vec2 = Vec2::new(39.0, 160.0);
 const BLACKLIST_ADD_AT: Vec2 = Vec2::new(148.0, 160.0);
-const BLACKLIST_BTN_SIZE: Vec2 = Vec2::new(59.0, 19.0);
 const BLACKLIST_ROW_H: f32 = 18.0;
 
 /// Local PM History window (`0-218`).
@@ -1392,9 +1390,17 @@ impl Ui {
             let prev = f.set_snap_origin(origin);
             let first = self.hot.len();
 
-            // Background `CSBottomBG.bmp`.
-            if let Some(path) = self.picture("csbottombg", 0).map(str::to_owned) {
-                self.pic(gfx, f, &path, origin);
+            self.panel(gfx, f, origin, WINDOW_SIZE);
+            for (at, size) in [
+                (TITLE_AT, TITLE_SIZE),
+                (LOG_AT - 4.0, LOG_SIZE + 8.0),
+                (INPUT_AT - 4.0, INPUT_SIZE + 8.0),
+                (STATUS_BOX_AT, STATUS_BOX_SIZE),
+            ] {
+                Self::well(gfx, f, origin + at, size);
+            }
+            for at in [PORTRAIT_PEER, PORTRAIT_SELF] {
+                Self::art(gfx, f, "portrait", origin + at - 6.0, PORTRAIT_SIZE + 12.0);
             }
             self.hot
                 .push((WINDOW_KEY.into(), origin, WINDOW_SIZE, false));
@@ -1503,50 +1509,37 @@ impl Ui {
                 self.font.draw(gfx, f, rank_name, rat, rpx, GOLD_COLOR, dpi);
             }
 
-            // Action buttons (`CSCloseico`, `CSSend`, `CSClose`, `CSEmotion`, `CSDialog`,
-            // `CSBlacklist`, `CSChatparticular`).
+            // Pressed under the names `#{i}` gives them below.
+            let close = format!("2232-2334#{i}");
+            self.close_button(gfx, f, &close, origin + Vec2::new(414.0, 15.0));
+            for (key, word, at) in [
+                ("2232-2234", "pm_send", Vec2::new(300.0, 288.0)),
+                ("2232-2336", "noble_close", Vec2::new(370.0, 288.0)),
+                ("2232-2337", "pm_tip_details", Vec2::new(278.0, 188.0)),
+            ] {
+                let key = format!("{key}#{i}");
+                let word = (data::text(word), arena::GOLD);
+                let place = (origin + at, arena::SMALL);
+                self.art_button(gfx, f, &key, "button_small", place, word, dpi);
+            }
             for (key, section, pos, size) in [
-                (
-                    "2232-2334",
-                    "cscloseico",
-                    Vec2::new(412.0, 17.0),
-                    Vec2::new(17.0, 16.0),
-                ),
-                (
-                    "2232-2234",
-                    "cssend",
-                    Vec2::new(300.0, 290.0),
-                    Vec2::new(64.0, 22.0),
-                ),
-                (
-                    "2232-2336",
-                    "csclose",
-                    Vec2::new(373.0, 290.0),
-                    Vec2::new(64.0, 22.0),
-                ),
                 (
                     "2232-2331",
                     "csemotion",
-                    Vec2::new(51.0, 189.0),
+                    Vec2::new(18.0, 188.0),
                     Vec2::new(23.0, 23.0),
                 ),
                 (
                     "2232-2332",
                     "csdialog",
-                    Vec2::new(89.0, 189.0),
+                    Vec2::new(47.0, 188.0),
                     Vec2::new(23.0, 23.0),
                 ),
                 (
                     "2232-2333",
                     "csblacklist",
-                    Vec2::new(128.0, 189.0),
+                    Vec2::new(76.0, 188.0),
                     Vec2::new(23.0, 23.0),
-                ),
-                (
-                    "2232-2337",
-                    "cschatparticular",
-                    Vec2::new(320.0, 194.0),
-                    Vec2::new(49.0, 13.0),
                 ),
             ] {
                 let held = self.down.as_deref() == Some(&format!("{key}#{i}"));
@@ -1557,19 +1550,11 @@ impl Ui {
 
             // Level label & value (`2232-2012` / `2232-2013`).
             if let Some(level) = self.pm.sessions[i].level {
-                if let Some(path) = self.picture("cschatgrade", 0).map(str::to_owned) {
-                    self.pic(gfx, f, &path, origin + Vec2::new(161.0, 194.0));
-                }
-                let lv = level.to_string();
-                let lv_at = origin + Vec2::new(203.0, 192.0);
+                let lv = data::text("tip_level").replace("%s", &level.to_string());
+                let lv_at = origin + Vec2::new(112.0, 193.0);
                 self.font
                     .draw(gfx, f, &lv, lv_at + Vec2::ONE, 12.0, BLACK, dpi);
                 self.font.draw(gfx, f, &lv, lv_at, 12.0, WHITE, dpi);
-            }
-
-            // Static Add Friend button (`2232-2340`, `CSAddFriend`).
-            if let Some(path) = self.picture("csaddfriend", 0).map(str::to_owned) {
-                self.pic(gfx, f, &path, origin + Vec2::new(225.0, 190.0));
             }
 
             // Spouse heart (`2232-2014`: double heart if married to hero, single heart otherwise).
@@ -1582,7 +1567,7 @@ impl Ui {
             } else {
                 ("cschathearts1", Vec2::new(23.0, 23.0))
             };
-            let heart_at = origin + Vec2::new(290.0, 189.0);
+            let heart_at = origin + Vec2::new(228.0, 188.0);
             if let Some(path) = self.picture(heart_sec, 0).map(str::to_owned) {
                 self.pic(gfx, f, &path, heart_at);
             }
@@ -1641,12 +1626,8 @@ impl Ui {
             // Inline emotion picker (`2232-2338`, `CSEmotionBG.bmp`, 7×3 per page).
             if let Some(page) = self.pm.sessions[i].emotion_page {
                 let pop_at = origin + LOG_AT;
-                if let Some(path) = self.picture("csemotionbg", 0).map(str::to_owned) {
-                    self.pic(gfx, f, &path, pop_at);
-                } else {
-                    kit::fill(gfx, f, pop_at, LOG_SIZE, kit::WELL);
-                    kit::outline(gfx, f, pop_at, LOG_SIZE, kit::BRASS);
-                }
+                kit::fill(gfx, f, pop_at, LOG_SIZE, kit::WELL);
+                kit::outline(gfx, f, pop_at, LOG_SIZE, kit::BRASS);
                 self.hot.push(("2232-2338".into(), pop_at, LOG_SIZE, false));
                 let first_e = page * EMOTE_PER_PAGE;
                 let count = EMOTE_PER_PAGE.min(self.emotions.len().saturating_sub(first_e));
@@ -1665,24 +1646,13 @@ impl Ui {
                 let pages = self.emotions.len().div_ceil(EMOTE_PER_PAGE).max(1);
                 let prev_at = pop_at + Vec2::new(LOG_SIZE.x - 62.0, LOG_SIZE.y - 26.0);
                 let next_at = pop_at + Vec2::new(LOG_SIZE.x - 20.0, LOG_SIZE.y - 26.0);
-                self.pic_button(
-                    gfx,
-                    f,
-                    "2338-2002",
-                    "cspgle",
-                    prev_at,
-                    Vec2::new(15.0, 22.0),
-                    self.down.as_deref() == Some(&format!("2338-2002#{i}")),
-                );
-                self.pic_button(
-                    gfx,
-                    f,
-                    "2338-2003",
-                    "cspgri",
-                    next_at,
-                    Vec2::new(15.0, 22.0),
-                    self.down.as_deref() == Some(&format!("2338-2003#{i}")),
-                );
+                for (key, art, at) in [
+                    ("2338-2002", "ranking_back", prev_at),
+                    ("2338-2003", "ranking_next", next_at),
+                ] {
+                    let place = (at - Vec2::X * 4.0, Vec2::splat(22.0));
+                    self.art_icon(gfx, f, &format!("{key}#{i}"), art, place, dpi);
+                }
                 let pg = format!("{}/{pages}", page + 1);
                 let pg_w = self.font.width(&pg, 11.0);
                 self.font.draw(
@@ -1698,7 +1668,10 @@ impl Ui {
 
             // Suffix all hit boxes in this window with `#{i}`.
             for (key, ..) in &mut self.hot[first..] {
-                key.push_str(&format!("#{i}"));
+                let suffix = format!("#{i}");
+                if !key.ends_with(&suffix) {
+                    key.push_str(&suffix);
+                }
             }
 
             f.restore_snap_origin(prev);
@@ -1776,37 +1749,11 @@ impl Ui {
             return;
         };
         let prev = f.set_snap_origin(home);
-        if let Some(path) = self.picture("cschatlistgb01", 0).map(str::to_owned) {
-            self.pic(gfx, f, &path, home);
-        } else {
-            self.panel(gfx, f, home, LIST_SIZE);
-        }
-        self.hot.push((LIST_KEY.into(), home, LIST_SIZE, false));
-
-        // Header title and close button (`2002-2334`).
         let title = data::text("pm_contacts");
-        let tpx = self.font.fit(title, 128.0, PX);
-        self.font
-            .draw(gfx, f, title, home + Vec2::new(13.0, 9.0), tpx, BLACK, dpi);
-        self.font.draw(
-            gfx,
-            f,
-            title,
-            home + Vec2::new(12.0, 8.0),
-            tpx,
-            kit::CREAM,
-            dpi,
-        );
-        let held = self.down.as_deref() == Some("2002-2334");
-        self.pic_button(
-            gfx,
-            f,
-            "2002-2334",
-            "cslistcloseico",
-            home + LIST_CLOSE_AT,
-            LIST_CLOSE_SIZE,
-            held,
-        );
+        self.titled_panel(gfx, f, LIST_KEY, (home, LIST_SIZE), title, false, dpi);
+        Self::well(gfx, f, home + LIST_INNER_AT, LIST_INNER_SIZE);
+
+        self.close_button(gfx, f, "2002-2334", home + LIST_CLOSE_AT);
 
         let inner_at = home + LIST_INNER_AT;
         self.pm.list_rect = Some((inner_at, LIST_INNER_SIZE));
@@ -1862,35 +1809,13 @@ impl Ui {
         }
         let Some(at) = self.at(BLACK_KEY) else { return };
         let prev = f.set_snap_origin(at);
-        if let Some(path) = self.picture("dialog36", 0).map(str::to_owned) {
-            // `DialogChat.dds` is 256×256 with the ornate frame in the top-left 242×237 texels.
-            self.pic(gfx, f, &path, at);
-        } else {
-            self.panel(gfx, f, at, BLACKLIST_SIZE);
-        }
-        self.hot
-            .push((BLACK_KEY.into(), at, Vec2::new(242.0, 237.0), false));
-
-        // Title and close button.
         let title = data::text("pm_blacklist");
-        let tw = self.font.width(title, PX);
-        let title_at = at + Vec2::new(((242.0 - tw) * 0.5).floor(), 18.0);
-        self.font
-            .draw(gfx, f, title, title_at + Vec2::ONE, PX, BLACK, dpi);
-        self.font.draw(gfx, f, title, title_at, PX, GOLD_COLOR, dpi);
-        self.pic_button(
-            gfx,
-            f,
-            "239-1696",
-            "public_closesignbtn",
-            at + Vec2::new(214.0, 18.0),
-            Vec2::splat(14.0),
-            self.down.as_deref() == Some("239-1696"),
-        );
+        self.titled_panel(gfx, f, BLACK_KEY, (at, BLACKLIST_SIZE), title, false, dpi);
+        self.close_button(gfx, f, "239-1696", at + Vec2::new(213.0, 9.0));
 
         // List (`239-1695`).
         let list_at = at + BLACKLIST_LIST_AT;
-        kit::inset(gfx, f, list_at, BLACKLIST_LIST_SIZE);
+        Self::well(gfx, f, list_at, BLACKLIST_LIST_SIZE);
         self.pm.blacklist_rect = Some((list_at, BLACKLIST_LIST_SIZE));
         let visible = (BLACKLIST_LIST_SIZE.y / BLACKLIST_ROW_H) as usize;
         let max_scroll = self.pm.blacklist.len().saturating_sub(visible);
@@ -1924,7 +1849,7 @@ impl Ui {
             dpi,
         );
         let edit_at = at + BLACKLIST_EDIT_AT;
-        kit::inset(gfx, f, edit_at, BLACKLIST_EDIT_SIZE);
+        Self::well(gfx, f, edit_at, BLACKLIST_EDIT_SIZE);
         self.hot
             .push(("239-1700".into(), edit_at, BLACKLIST_EDIT_SIZE, false));
         let focused = self.chat_focus == ChatFocus::Blacklist;
@@ -1945,34 +1870,9 @@ impl Ui {
             ("239-1697", BLACKLIST_DEL_AT, "pm_delete"),
             ("239-1698", BLACKLIST_ADD_AT, "pm_add"),
         ] {
-            let btn_at = at + pos;
-            let held = self.down.as_deref() == Some(key);
-            kit::fill(
-                gfx,
-                f,
-                btn_at,
-                BLACKLIST_BTN_SIZE,
-                if held { kit::BRASS_DARK } else { kit::WELL },
-            );
-            kit::outline(gfx, f, btn_at, BLACKLIST_BTN_SIZE, kit::BRASS);
-            let lbl = data::text(label_key);
-            let lpx = self.font.fit(lbl, BLACKLIST_BTN_SIZE.x - 6.0, 12.0);
-            let lw = self.font.width(lbl, lpx);
-            self.font.draw(
-                gfx,
-                f,
-                lbl,
-                btn_at
-                    + Vec2::new(
-                        ((BLACKLIST_BTN_SIZE.x - lw) * 0.5).floor(),
-                        ((BLACKLIST_BTN_SIZE.y - lpx) * 0.5).floor(),
-                    ),
-                lpx,
-                kit::CREAM,
-                dpi,
-            );
-            self.hot
-                .push((key.into(), btn_at, BLACKLIST_BTN_SIZE, true));
+            let word = (data::text(label_key), arena::GOLD);
+            let place = (at + pos, arena::SMALL);
+            self.art_button(gfx, f, key, "button_small", place, word, dpi);
         }
 
         // Count footer (`N / 50`).
@@ -2052,32 +1952,19 @@ impl Ui {
             return;
         };
         let prev = f.set_snap_origin(at);
-        self.panel(gfx, f, at, HISTORY_SIZE);
-        self.hot.push((HISTORY_KEY.into(), at, HISTORY_SIZE, false));
+        let title = data::text("pm_history");
+        self.titled_panel(gfx, f, HISTORY_KEY, (at, HISTORY_SIZE), title, false, dpi);
 
-        // Title and close button (`218-1657`).
-        self.title.draw(
-            gfx,
-            f,
-            data::text("pm_history"),
-            at + Vec2::new(20.0, 14.0),
-            PX,
-            kit::BRASS,
-            dpi,
-        );
-        self.pic_button(
+        self.close_button(
             gfx,
             f,
             "218-1657",
-            "public_closesignbtn",
-            at + Vec2::new(HISTORY_SIZE.x - 32.0, 14.0),
-            Vec2::splat(16.0),
-            self.down.as_deref() == Some("218-1657"),
+            at + Vec2::new(HISTORY_SIZE.x - 32.0, 9.0),
         );
 
         // Left column: contacts list.
         let c_at = at + HISTORY_CONTACTS_AT;
-        kit::inset(gfx, f, c_at, HISTORY_CONTACTS_SIZE);
+        Self::well(gfx, f, c_at, HISTORY_CONTACTS_SIZE);
         self.pm.history_contacts_rect = Some((c_at, HISTORY_CONTACTS_SIZE));
         let c_vis = (HISTORY_CONTACTS_SIZE.y / HISTORY_ROW_H) as usize;
         let c_max = self.pm.history_contacts.len().saturating_sub(c_vis);
@@ -2113,7 +2000,7 @@ impl Ui {
 
         // Right column: saved messages for selected contact.
         let l_at = at + HISTORY_LOG_AT;
-        kit::inset(gfx, f, l_at, HISTORY_LOG_SIZE);
+        Self::well(gfx, f, l_at, HISTORY_LOG_SIZE);
         self.pm.history_log_rect = Some((l_at, HISTORY_LOG_SIZE));
         let rows = ((HISTORY_LOG_SIZE.y - 6.0) / CHAT_LINE) as usize;
         let mut wrapped: Vec<Vec<Piece>> = Vec::new();
@@ -2161,49 +2048,19 @@ impl Ui {
 
         // Bottom controls: Page Up (`218-2406`), Page Down (`218-1569`), Delete Log (`218-1655`).
         let btn_y = at.y + HISTORY_SIZE.y - 36.0;
-        self.pic_button(
-            gfx,
-            f,
-            "218-2406",
-            "cspgle",
-            Vec2::new(l_at.x, btn_y),
-            Vec2::new(15.0, 22.0),
-            self.down.as_deref() == Some("218-2406"),
-        );
-        self.pic_button(
-            gfx,
-            f,
-            "218-1569",
-            "cspgri",
-            Vec2::new(l_at.x + 24.0, btn_y),
-            Vec2::new(15.0, 22.0),
-            self.down.as_deref() == Some("218-1569"),
-        );
+        for (key, art, x) in [
+            ("218-2406", "ranking_back", 0.0),
+            ("218-1569", "ranking_next", 26.0),
+        ] {
+            let place = (Vec2::new(l_at.x + x, btn_y - 1.0), Vec2::splat(24.0));
+            self.art_icon(gfx, f, key, art, place, dpi);
+        }
         let del_w = 108.0;
         let del_at = Vec2::new(l_at.x + HISTORY_LOG_SIZE.x - del_w, btn_y);
         let del_size = Vec2::new(del_w, 22.0);
-        let del_held = self.down.as_deref() == Some("218-1655");
-        kit::fill(
-            gfx,
-            f,
-            del_at,
-            del_size,
-            if del_held { kit::BRASS_DARK } else { kit::WELL },
-        );
-        kit::outline(gfx, f, del_at, del_size, kit::BRASS);
-        let del_lbl = data::text("pm_delete_log");
-        let lpx = self.font.fit(del_lbl, del_w - 8.0, 12.0);
-        let lw = self.font.width(del_lbl, lpx);
-        self.font.draw(
-            gfx,
-            f,
-            del_lbl,
-            del_at + Vec2::new(((del_w - lw) * 0.5).floor(), ((22.0 - lpx) * 0.5).floor()),
-            lpx,
-            kit::CREAM,
-            dpi,
-        );
-        self.hot.push(("218-1655".into(), del_at, del_size, true));
+        let word = (data::text("pm_delete_log"), arena::GOLD);
+        let place = (del_at, del_size);
+        self.art_button(gfx, f, "218-1655", "button_small", place, word, dpi);
         f.restore_snap_origin(prev);
     }
 }

@@ -347,6 +347,25 @@ impl Ui {
         self.hot.push((key.into(), at, size, true));
     }
 
+    /// A button that is only its picture.
+    pub(super) fn art_icon(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        key: &str,
+        art: &str,
+        (at, size): (Vec2, Vec2),
+        dpi: f32,
+    ) {
+        self.art_button(gfx, f, key, art, (at, size), ("", WHITE), dpi);
+    }
+
+    /// A dark field in a window, for what is listed or written in it.
+    pub(super) fn well(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
+        kit::fill(gfx, f, at, size, CARD);
+        kit::outline(gfx, f, at, size, kit::BRASS_DARK);
+    }
+
     /// An arrow button, or one to the end of the list; `on` for those to the right.
     fn arena_turn(
         &mut self,

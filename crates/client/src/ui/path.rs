@@ -10,11 +10,10 @@ use glam::Vec2;
 
 use super::{Hit, MINIMAP_MARGIN, RED, Ui, WHITE};
 use crate::gfx::{Frame, Gfx};
-use crate::kit::{BRASS, Plate};
+use crate::kit::BRASS;
 
 /// `path_auto`'s size, and its word's place in it.
 const BUTTON: Vec2 = Vec2::new(82.0, 27.0);
-const BUTTON_WORD: ((u32, u32), (u32, u32)) = ((2, 79), (4, 21));
 /// `path_title`, `path_target` and `path_bottom` are this wide; a row and the title this tall.
 const WIDTH: f32 = 189.0;
 const ROW: f32 = 32.0;
@@ -71,30 +70,12 @@ struct Menu {
 #[derive(Default)]
 pub(crate) struct PathUi {
     menu: Option<Menu>,
-    /// The button up and pressed, their words taken out.
-    plates: Vec<Plate>,
     /// Where the hero is being taken.
     goal: Option<Goal>,
     /// The button's place, the hero's map, and whether there's anywhere to go from it.
     at: Vec2,
     here: Option<MapId>,
     anywhere: bool,
-}
-
-impl PathUi {
-    pub(super) fn new(vfs: &tq::Vfs) -> Self {
-        let plate = |name| {
-            let picture = vfs.picture(&format!("data/interface/Style01/path/{name}.dds"))?;
-            Some(Plate::new(&picture, BUTTON_WORD.0, BUTTON_WORD.1, 3))
-        };
-        Self {
-            plates: ["path_auto-1", "path_auto-2"]
-                .into_iter()
-                .filter_map(plate)
-                .collect(),
-            ..Self::default()
-        }
-    }
 }
 
 /// The maps portals lead to from `from`, nearest first, and the map each way goes to first.
@@ -244,9 +225,8 @@ impl Ui {
         let on = self.path.menu.is_some() || self.down.as_deref() == Some("path-button");
         let at = self.path.at;
         self.pic_button(gfx, f, "path-button", "path_auto", at, BUTTON, on);
-        if let Some(plate) = self.path.plates.get(on as usize) {
-            plate.draw(gfx, f, &self.font, at, data::text("bind_path"), dpi);
-        }
+        let (middle, room) = (at + Vec2::new(40.5, 13.0), (BUTTON.x - 14.0, 14.0));
+        self.title_word(gfx, f, data::text("bind_path"), middle, room, BRASS, dpi);
     }
 
     pub(super) fn path_menu(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {

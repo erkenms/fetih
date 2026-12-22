@@ -9,16 +9,15 @@ use net::TreeAct;
 
 use std::f32::consts::TAU;
 
-use super::{ChatFocus, Hit, Ui, WHITE};
+use super::{ChatFocus, Hit, Ui, WHITE, arena};
 use crate::gfx::{Frame, Gfx, Soft, Vertex};
 use crate::hero::Hero;
 use crate::kit::{self, PILL_H};
 
-const BG: &str = "data/interface/JiangHu/JianghuBG.dds";
-/// `JianghuBG`'s window, its title's words, the panels under its title band (where the tree
+/// `JianghuBG`'s window, its title's middle, the panels under its title band (where the tree
 /// shows) and the band under the panels, in its texels.
 const WINDOW: Vec2 = Vec2::new(723.0, 523.0);
-pub(super) const TITLE: ((u32, u32), (u32, u32)) = ((300, 425), (19, 41));
+const TITLE: Vec2 = Vec2::new(361.5, 27.0);
 const VIEW: (Vec2, Vec2) = (Vec2::new(13.0, 43.0), Vec2::new(697.0, 439.0));
 const FOOT: (f32, f32) = (483.0, 515.0);
 /// Tree units a texel of the sky, whose moon is the tree's middle; its copies around it keep
@@ -329,30 +328,18 @@ impl Ui {
         self.tree = Some(view);
 
         let (at, scale) = self.tree_frame();
-        // The window catches the mouse while its picture loads.
-        let tex = gfx.texture_size(BG);
         let window = WINDOW * scale;
-        if let Some(tex) = tex {
-            f.quad(
-                BG,
-                at,
-                window,
-                [0.0, 0.0, WINDOW.x / tex.x, WINDOW.y / tex.y],
-                WHITE,
-            );
-        }
+        self.panel(gfx, f, at, window);
         self.hot.push(("tree-frame".into(), at, window, false));
-        if let Some(plate) = &self.tree_plate {
-            plate.draw_scaled(
-                gfx,
-                f,
-                &self.title,
-                at,
-                scale,
-                data::text("tree_title"),
-                dpi,
-            );
-        }
+        self.title_word(
+            gfx,
+            f,
+            data::text("tree_title"),
+            at + TITLE * scale,
+            (300.0, 18.0),
+            arena::GOLD,
+            dpi,
+        );
         let close = self.size("131-1027");
         let close_at = at + Vec2::new(window.x - close.x - 14.0 * scale, 20.0 * scale);
         let held = self.down.as_deref() == Some("tree-close");

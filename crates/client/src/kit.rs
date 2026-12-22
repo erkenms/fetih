@@ -1,8 +1,6 @@
 //! Pieces our own interface is drawn with: the client's frames and ornaments, and inside
 //! them text and fills in the colours of its art.
 
-use std::hash::{DefaultHasher, Hash, Hasher};
-
 use glam::{Vec2, Vec3};
 use tq::Vfs;
 use tq::tex::Rgba;
@@ -180,101 +178,6 @@ pub fn line(
     font.draw(gfx, f, label, at, px, BRASS, dpi);
     let x = right - font.width(value, px);
     font.draw(gfx, f, value, Vec2::new(x, at.y), px, CREAM, dpi);
-}
-
-/// A window's title plate with its picture's words taken out: the rows of the plate between
-/// `x` (texels of the picture) in the colour of their clean ends, `ends` texels each side.
-pub struct Plate {
-    key: String,
-    strip: Rgba,
-    /// Where the strip goes in the picture, and its size.
-    at: Vec2,
-    size: Vec2,
-}
-
-impl Plate {
-    pub fn new(picture: &Rgba, x: (u32, u32), y: (u32, u32), ends: u32) -> Self {
-        let mut pixels = Vec::new();
-        for row in y.0..y.1 {
-            let texels: Vec<[u8; 4]> = (x.0..x.0 + ends)
-                .chain(x.1 - ends..x.1)
-                .map(|col| {
-                    let i = ((row * picture.width + col) * 4) as usize;
-                    [
-                        picture.pixels[i],
-                        picture.pixels[i + 1],
-                        picture.pixels[i + 2],
-                        picture.pixels[i + 3],
-                    ]
-                })
-                .collect();
-            pixels.extend(median(texels));
-        }
-        let strip = Rgba {
-            width: 1,
-            height: y.1 - y.0,
-            pixels,
-        };
-        let at = Vec2::new((x.0 + ends) as f32, y.0 as f32);
-        let mut hash = DefaultHasher::new();
-        strip.pixels.hash(&mut hash);
-        let key = format!("plate {:x}", hash.finish());
-        Self {
-            key,
-            strip,
-            at,
-            size: Vec2::new((x.1 - x.0 - 2 * ends) as f32, (y.1 - y.0) as f32),
-        }
-    }
-
-    /// Covers the words of the picture drawn at `window` and writes `title` there.
-    pub fn draw(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        font: &Font,
-        window: Vec2,
-        title: &str,
-        dpi: f32,
-    ) {
-        self.draw_scaled(gfx, f, font, window, 1.0, title, dpi);
-    }
-
-    /// As `draw`, for the picture drawn `scale` times its size.
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw_scaled(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        font: &Font,
-        window: Vec2,
-        scale: f32,
-        title: &str,
-        dpi: f32,
-    ) {
-        if !gfx.has(&self.key) {
-            gfx.upload(&self.key, &self.strip);
-        }
-        let (at, size) = (window + self.at * scale, self.size * scale);
-        f.quad(&self.key, at, size, [0.5, 0.0, 0.5, 1.0], [1.0; 4]);
-        let px = font.fit(title, size.x, TITLE_PX);
-        let w = font.width(title, px);
-        let pos = at
-            + Vec2::new(
-                ((size.x - w) / 2.0).round(),
-                ((size.y - px) / 2.0).round() - 1.0,
-            );
-        font.draw(gfx, f, title, pos, px, BRASS, dpi);
-    }
-}
-
-fn median(mut v: Vec<[u8; 4]>) -> [u8; 4] {
-    let mut out = [0; 4];
-    for (c, o) in out.iter_mut().enumerate() {
-        v.sort_by_key(|p| p[c]);
-        *o = v[v.len() / 2][c];
-    }
-    out
 }
 
 pub const PILL_H: f32 = 22.0;

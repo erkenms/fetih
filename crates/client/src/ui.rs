@@ -15,7 +15,7 @@ use winit::keyboard::KeyCode;
 
 use crate::gfx::{Frame, Gfx};
 use crate::hero::{Hero, Profession, Stats, Travel};
-use crate::kit::{self, Grip, Orbs, Pill, Plate};
+use crate::kit::{self, Grip, Orbs, Pill};
 use crate::role::{ItemMesh, RoleDb};
 use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
@@ -307,6 +307,8 @@ const SMALL_WINDOW: [f32; 4] = [0.013, 0.0176, 0.0409, 1.0];
 const CHAT_X: f32 = 2.0;
 const XP_BAR_HEIGHT: f32 = 10.0;
 const VIGOR_H: f32 = 5.0;
+/// The word on the Walk/Run button, in its figure's blue.
+const GAIT: [f32; 4] = kit::rgb(0x9c, 0xd4, 0xf4);
 /// The steed button's edge while it's ridden.
 const RIDING: [f32; 4] = [1.0, 0.85, 0.3, 1.0];
 const CHAT_W: f32 = 420.0;
@@ -314,6 +316,8 @@ const CHAT_BAR: Vec2 = Vec2::new(360.0, 24.0);
 const CHAT_ORB_GAP: f32 = 6.0;
 const CHAT_LINE: f32 = PX + 4.0;
 const CHAT_LINES_OPEN: usize = 16;
+/// A line of the team leader's options.
+const TEAM_RULE: Vec2 = Vec2::new(118.0, 25.0);
 /// `CDlgGameMsgPrefix` (window 357), standing on the bar: its `Slider0` handle runs 300 px down
 /// from the window's top, and the messages show `(300 - handle) / (font size + 2) + 1` lines;
 /// it starts 5 lines and 10 px above the bottom.
@@ -1963,7 +1967,6 @@ pub struct Ui {
     pub(crate) pill: Pill,
     /// The character window's title plate (`OpenHole_EquipOutBG`).
     orbs: Orbs,
-    xp_well: tq::tex::Rgba,
     menu_grip: Grip,
     screen: Vec2,
     pub mouse: Vec2,
@@ -2075,7 +2078,6 @@ pub struct Ui {
     dead: bool,
     tree: Option<tree::TreeView>,
     /// `JianghuBG`'s title plate, for the passive tree window.
-    tree_plate: Option<Plate>,
     /// Star Land's sky behind the tree: its tiles' size and its puzzle.
     tree_sky: Option<(f32, crate::world::Back)>,
     pub tree_acts: Vec<net::TreeAct>,
@@ -2250,8 +2252,33 @@ impl Ui {
                 c.size = size.unwrap_or(c.size);
             });
         };
-        // Leave room for the longer Turkish invitation button.
-        place("141-1641", Vec2::new(80.0, 60.0), None);
+        // The team window's buttons in a row under the faces, the leader's options hanging from
+        // theirs.
+        place(
+            "0-141",
+            Vec2::new(380.0, 0.0),
+            Some(Vec2::new(290.0, 104.0)),
+        );
+        for (i, key) in ["141-1640", "141-1641", "141-1648", "141-1649"]
+            .iter()
+            .enumerate()
+        {
+            place(
+                key,
+                Vec2::new(15.0 + 66.0 * i as f32, 68.0),
+                Some(arena::SMALL),
+            );
+        }
+        for i in 0..5 {
+            let at = Vec2::new(17.0 + 49.0 * i as f32, 15.0);
+            place(&format!("141-{}", 1643 + i), at, None);
+        }
+        place("141-1642", Vec2::new(265.0, 9.0), Some(Vec2::splat(16.0)));
+        place("0-268", Vec2::new(527.0, 92.0), None);
+        for i in 0..3 {
+            let at = Vec2::new(0.0, 24.0 * i as f32);
+            place(&format!("268-{}", 1650 + i), at, Some(TEAM_RULE));
+        }
         place("456-3023", Vec2::new(24.0, 19.0), None);
         place("456-1458", Vec2::new(24.0, 41.0), None);
         place("0-145", bar, Some(CHAT_BAR));
@@ -2326,15 +2353,6 @@ impl Ui {
         pic_files.push(&magic_ani);
         let pictures = tq::map::AniTable::parse_many(&pic_files);
         drop((chat_ani, control1_ani, control_ani, magic_ani));
-        let decode_pic = |section: &str| pictures.first(section).and_then(|p| vfs.picture(p));
-        let tree_plate = vfs
-            .picture("data/interface/JiangHu/JianghuBG.dds")
-            .map(|img| Plate::new(&img, tree::TITLE.0, tree::TITLE.1, 4));
-        let bar = controls
-            .get("0-130")
-            .and_then(|c| c.ani.as_deref())
-            .and_then(&decode_pic)
-            .context("no main bar picture")?;
         let ring = vfs
             .read("art/orb_frame.png")
             .and_then(|d| image::load_from_memory(&d).ok())
@@ -2345,18 +2363,6 @@ impl Ui {
             height: ring.height(),
             pixels: ring.into_raw(),
         });
-        // Thin the small well in MainDialogBG while keeping both rows of brass trim.
-        let xp_well = tq::tex::Rgba {
-            width: 107,
-            height: XP_BAR_HEIGHT as u32,
-            pixels: [37, 38, 39, 41, 44, 48, 52, 55, 56, 57]
-                .into_iter()
-                .flat_map(|y| {
-                    let start = (y * bar.width as usize + 113) * 4;
-                    bar.pixels[start..start + 107 * 4].iter().copied()
-                })
-                .collect(),
-        };
         let slot_fx = vfs
             .read("ani/effect.ani")
             .map(|d| tq::map::ani(&d))
@@ -2419,7 +2425,6 @@ impl Ui {
             title: Font::title(vfs)?,
             pill: Pill::new(vfs).context("no art/button_small.png in the pack (pack files)")?,
             tree: None,
-            tree_plate,
             tree_sky: data::MapId::by_key("star_land")
                 .and_then(|map| World::load(vfs, map).ok())
                 .and_then(|w| Some((w.tile_px, w.backs.into_iter().next()?))),
@@ -2430,7 +2435,6 @@ impl Ui {
             tree_known: Vec::new(),
             tree_search: TextInput::new(24),
             orbs,
-            xp_well,
             menu_grip: Grip::new(),
             screen: Vec2::new(1024.0, 768.0),
             mouse: Vec2::ZERO,
@@ -2440,7 +2444,7 @@ impl Ui {
             minimap_view: MapView::default(),
             big_map: false,
             big_map_view: MapView::default(),
-            path: path::PathUi::new(vfs),
+            path: path::PathUi::default(),
             bag: false,
             sheet: None,
             attributes_open: true,
@@ -3471,11 +3475,11 @@ impl Ui {
         let size = Vec2::new(self.screen.x - 2.0 * x, height);
         let cap = 10.0;
         if size.x > 2.0 * cap {
-            let texture = "xp well";
-            if !gfx.has(texture) {
-                gfx.upload(texture, &self.xp_well);
+            let texture = "art/experience.png";
+            if gfx.texture_size(texture).is_none() {
+                return;
             }
-            let u = cap / self.xp_well.width as f32;
+            let u = cap / 107.0;
             let mid = size.x - 2.0 * cap;
             f.quad(
                 texture,
@@ -4928,7 +4932,6 @@ impl Ui {
         const LINK_W: f32 = 210.0;
         const BOTTOM_PAD: f32 = 10.0;
         const CLOSE_POS: Vec2 = Vec2::new(512.0, 8.0);
-        const CLOSE_SIZE: Vec2 = Vec2::splat(20.0);
         const YELLOW: [f32; 4] = MSG_BODY;
 
         let line_h = PX + 4.0;
@@ -5015,15 +5018,7 @@ impl Ui {
             }
         }
 
-        self.pic_button(
-            gfx,
-            f,
-            "173-1180",
-            "button5",
-            origin + CLOSE_POS,
-            CLOSE_SIZE,
-            self.down.as_deref() == Some("173-1180"),
-        );
+        self.close_button(gfx, f, "173-1180", origin + CLOSE_POS);
 
         for (i, line) in text_lines.iter().enumerate() {
             let pos = origin + Vec2::new(text_x, TEXT_Y + i as f32 * line_h);
@@ -5111,6 +5106,9 @@ impl Ui {
                 Vec2::splat(20.0),
                 self.down.as_deref() == Some("173-1549"),
             );
+            let middle = field_at + Vec2::new(field_size.x + 15.5, 9.5);
+            let ok = data::text("create_ok");
+            self.title_word(gfx, f, ok, middle, (15.0, 9.0), arena::GOLD, dpi);
         }
         f.restore_snap_origin(prev);
     }
@@ -5156,9 +5154,29 @@ impl Ui {
         self.team.first().is_some_and(|p| p.id == self.team_self)
     }
 
+    /// Yes and No under what another asks.
+    fn answer_buttons(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+        for (key, word) in [("456-1665", "confirm_yes"), ("456-1664", "confirm_no")] {
+            if let Some(at) = self.at(key) {
+                let word = (data::text(word), arena::GOLD);
+                self.art_button(gfx, f, key, "button_small", (at, arena::SMALL), word, dpi);
+            }
+        }
+    }
+
     fn team_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
         if self.team_open {
-            self.control(gfx, f, "0-141", false);
+            if let Some(at) = self.at("0-141") {
+                let size = self.size("0-141");
+                self.panel(gfx, f, at, size);
+                self.hot.push(("0-141".into(), at, size, false));
+            }
+            for i in 0..5 {
+                if let Some(at) = self.at(&format!("141-{}", 1643 + i)) {
+                    let size = Vec2::splat(49.0);
+                    Self::art(gfx, f, "portrait_small", at - 1.0, size);
+                }
+            }
             let members = self.team.clone();
             let leader = self.team_is_leader();
             for (i, member) in members.iter().enumerate() {
@@ -5189,49 +5207,64 @@ impl Ui {
                         .draw(gfx, f, &member.name, pos + 4.0, PX, WHITE, dpi);
                 }
             }
-            let first = if members.is_empty() {
-                "button190"
-            } else if leader {
-                "button192"
-            } else {
-                "button193"
-            };
-            self.control_as(
-                gfx,
-                f,
+            let mut buttons = vec![(
                 "141-1640",
-                Some(first),
-                self.picking_team == Some(true) || self.down.as_deref() == Some("141-1640"),
-            );
+                if members.is_empty() {
+                    "team_create"
+                } else if leader {
+                    "team_ask"
+                } else {
+                    "team_leave"
+                },
+            )];
             if members.is_empty() || leader {
-                let picked =
-                    self.picking_team == Some(false) || self.down.as_deref() == Some("141-1641");
-                self.control_as(
-                    gfx,
-                    f,
-                    "141-1641",
-                    Some(if leader { "button194" } else { "button191" }),
-                    picked,
-                );
+                let key = if leader { "team_dismiss" } else { "team_join" };
+                buttons.push(("141-1641", key));
             }
             if leader {
-                self.control_as(gfx, f, "141-1648", Some("button197"), self.team_settings);
-                if self.team_settings {
-                    self.control_as(
-                        gfx,
-                        f,
-                        "268-1650",
-                        Some("check190"),
-                        !self.team_rules.recruiting,
-                    );
-                    self.control_as(gfx, f, "268-1651", Some("check191"), self.team_rules.silver);
-                    self.control_as(gfx, f, "268-1652", Some("check192"), self.team_rules.items);
+                buttons.push(("141-1648", "team_options"));
+                if self.team_selected.is_some_and(|id| id != members[0].id) {
+                    buttons.push(("141-1649", "team_kick"));
                 }
             }
-            if leader && self.team_selected.is_some_and(|id| id != members[0].id) {
-                self.button(gfx, f, "141-1649", "button195");
+            for (key, word) in buttons {
+                let Some(at) = self.at(key) else { continue };
+                let on = match key {
+                    "141-1640" => self.picking_team == Some(true),
+                    "141-1641" => self.picking_team == Some(false),
+                    "141-1648" => self.team_settings,
+                    _ => false,
+                };
+                let color = if on { MSG_BODY } else { arena::GOLD };
+                let word = (data::text(word), color);
+                self.art_button(gfx, f, key, "button_small", (at, arena::SMALL), word, dpi);
             }
-            self.button(gfx, f, "141-1642", "button5");
+            if leader && self.team_settings {
+                for (key, word, on) in [
+                    ("268-1650", "team_closed", !self.team_rules.recruiting),
+                    ("268-1651", "team_silver", self.team_rules.silver),
+                    ("268-1652", "team_items", self.team_rules.items),
+                ] {
+                    let Some(at) = self.at(key) else { continue };
+                    kit::fill(gfx, f, at, TEAM_RULE, SMALL_WINDOW);
+                    kit::outline(gfx, f, at, TEAM_RULE, kit::BRASS_DARK);
+                    let tick = at + Vec2::new(5.0, 5.5);
+                    let size = Vec2::splat(14.0);
+                    if on {
+                        Self::art(gfx, f, "tick", tick, size);
+                    } else {
+                        Self::well(gfx, f, tick, size);
+                    }
+                    let word = data::text(word);
+                    let px = self.font.fit(word, TEAM_RULE.x - 28.0, PX);
+                    let words = at + Vec2::new(24.0, ((TEAM_RULE.y - px) / 2.0).floor());
+                    self.font.draw(gfx, f, word, words, px, kit::CREAM, dpi);
+                    self.hot.push((key.into(), at, TEAM_RULE, true));
+                }
+            }
+            if let Some(at) = self.at("141-1642") {
+                self.close_button(gfx, f, "141-1642", at);
+            }
         }
         if let Some((_, name)) = &self.marry_request {
             let line = data::text("marry_request").to_string();
@@ -5239,8 +5272,7 @@ impl Ui {
             self.control_as(gfx, f, "0-456", Some("dialog15"), false);
             self.text(gfx, f, "456-3023", &name, dpi);
             self.text(gfx, f, "456-1458", &line, dpi);
-            self.button(gfx, f, "456-1665", "button8");
-            self.button(gfx, f, "456-1664", "button7");
+            self.answer_buttons(gfx, f, dpi);
         } else if let Some(request) = self.team_requests.first() {
             let line = data::text(if request.invite {
                 "team_invite"
@@ -5252,8 +5284,7 @@ impl Ui {
             self.control_as(gfx, f, "0-456", Some("dialog15"), false);
             self.text(gfx, f, "456-3023", &name, dpi);
             self.text(gfx, f, "456-1458", &line, dpi);
-            self.button(gfx, f, "456-1665", "button8");
-            self.button(gfx, f, "456-1664", "button7");
+            self.answer_buttons(gfx, f, dpi);
         }
     }
 
@@ -5598,6 +5629,15 @@ impl Ui {
             Vec2::new(right - 38.0, MINIMAP_MARGIN + 2.0),
             Vec2::new(38.0, 37.0),
             run,
+        );
+        self.title_word(
+            gfx,
+            f,
+            data::text(if run { "gait_run" } else { "gait_walk" }),
+            Vec2::new(right - 19.0, MINIMAP_MARGIN + 31.0),
+            (40.0, 14.0),
+            GAIT,
+            dpi,
         );
         self.path_button(gfx, f, right, dpi);
         if !self.minimap_open {

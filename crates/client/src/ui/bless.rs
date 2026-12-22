@@ -14,6 +14,8 @@ const GEM_STEP: f32 = 45.0;
 const GEM_BOX: f32 = 40.0;
 /// `ItemCoverReduceDmg`, over the boxes that take no gem.
 const COVER: &str = "data/interface/compose/CoverPic.dds";
+/// The words on the empty boxes.
+const FAINT: [f32; 4] = kit::rgb(0x5c, 0x84, 0x98);
 const WON: &str = "upequipwin";
 
 #[derive(Default)]
@@ -163,11 +165,21 @@ impl Ui {
 
         self.control(gfx, f, WINDOW, false);
         let Some(at) = self.at(WINDOW) else { return };
+        let title = data::text("bless_title");
+        let middle = at + Vec2::new(221.5, 21.0);
+        self.title_word(gfx, f, title, middle, (300.0, 17.0), arena::GOLD, dpi);
         let box_size = Vec2::splat(64.0);
         for (key, shown) in [(ITEM, item.is_some()), (PREVIEW, next.is_some())] {
             let Some(pos) = self.at(key) else { continue };
             if shown && let Some((_, stack)) = item {
                 self.icon_at(gfx, f, stack.id, pos, box_size, 64.0);
+            } else {
+                let word = data::text(if key == ITEM {
+                    "bless_equipment"
+                } else {
+                    "bless_preview"
+                });
+                self.title_word(gfx, f, word, pos + 32.5, (58.0, 14.0), FAINT, dpi);
             }
             self.hot.push((key.into(), pos, self.size(key), true));
         }
@@ -180,20 +192,22 @@ impl Ui {
                 && gfx.texture_size(COVER).is_some()
             {
                 f.sprite(COVER, pos, size);
+            } else {
+                let word = data::text("bless_gem");
+                self.title_word(gfx, f, word, pos + size / 2.0, (34.0, 13.0), FAINT, dpi);
             }
         }
         if let Some(pos) = self.at(GEMS) {
             self.hot.push((GEMS.into(), pos, self.size(GEMS), true));
         }
-        self.button(gfx, f, PUT_ALL, "equipgod_allenterbtn");
-        self.button(gfx, f, CANCEL, "openhole_cancelbtn");
-        if next.is_some() {
-            self.button(gfx, f, UPGRADE, "equipgod_pormptbtn");
-        } else if let (Some(pos), Some(path)) = (
-            self.at(UPGRADE),
-            self.picture("equipgod_pormptbtn", 2).map(str::to_owned),
-        ) {
-            self.pic(gfx, f, &path, pos);
+        for (key, word, on) in [
+            (PUT_ALL, "bless_put_all", true),
+            (UPGRADE, "bless_upgrade", next.is_some()),
+            (CANCEL, "create_cancel", true),
+        ] {
+            let Some(at) = self.at(key) else { continue };
+            let word = (data::text(word), if on { arena::GOLD } else { FAINT });
+            self.art_button(gfx, f, key, "button_small", (at, arena::SMALL), word, dpi);
         }
 
         let lines = match (item, next) {

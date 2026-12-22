@@ -1,11 +1,10 @@
 //! Avatar picker (`CDlgNpcFace`, window 212 in `GUI.ini`).
 use super::*;
 
-const BG: &str = "data/main/DialogNpcFace.dds";
-const SIZE: Vec2 = Vec2::new(256.0, 240.0);
+const SIZE: Vec2 = Vec2::new(256.0, 256.0);
 const PER_PAGE: usize = 6;
 
-// Exact inner bounds of the 6 recessed frames measured from DialogNpcFace.dds (256x256).
+// The client's six frames.
 const SLOTS: [(Vec2, Vec2); PER_PAGE] = [
     (Vec2::new(22.0, 41.0), Vec2::splat(64.0)),
     (Vec2::new(97.0, 41.0), Vec2::splat(64.0)),
@@ -14,35 +13,6 @@ const SLOTS: [(Vec2, Vec2); PER_PAGE] = [
     (Vec2::new(97.0, 112.0), Vec2::splat(64.0)),
     (Vec2::new(171.0, 112.0), Vec2::splat(64.0)),
 ];
-
-const CLOSE_TOP: (&str, Vec2, Vec2, &str, &str) = (
-    "face-close",
-    Vec2::new(230.0, 22.0),
-    Vec2::splat(14.0),
-    "data/main/CloseBtnS.dds",
-    "data/main/CloseBtnSClick.dds",
-);
-const UP: (&str, Vec2, Vec2, &str, &str) = (
-    "face-up",
-    Vec2::new(20.0, 187.0),
-    Vec2::new(62.0, 22.0),
-    "data/main/NpcFaceBtnUp.dds",
-    "data/main/NpcFaceBtnUpClick.dds",
-);
-const AGREE: (&str, Vec2, Vec2, &str, &str) = (
-    "face-agree",
-    Vec2::new(97.0, 187.0),
-    Vec2::new(62.0, 22.0),
-    "data/main/HotkeyChange.dds",
-    "data/main/HotkeyChangeClick.dds",
-);
-const DOWN: (&str, Vec2, Vec2, &str, &str) = (
-    "face-down",
-    Vec2::new(173.0, 187.0),
-    Vec2::new(62.0, 22.0),
-    "data/main/NpcFaceBtnDown.dds",
-    "data/main/NpcFaceBtnDownClick.dds",
-);
 
 pub(super) struct FaceUi {
     pub list: Vec<u16>,
@@ -113,20 +83,26 @@ impl Ui {
     }
 
     pub(super) fn face_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
-        let Some(ui) = &self.face else { return };
-        let origin = self.at("0-212").unwrap_or(Vec2::new(0.0, 65.0));
-        // DDS textures are padded to powers of two (256x256 bg, 64x32 buttons, 16x16 close);
-        // draw at native texture size rather than stretching into the GUI.ini hitbox.
-        if let Some(tex) = gfx.texture_size(BG) {
-            f.sprite(BG, origin, tex);
+        if self.face.is_none() {
+            return;
         }
-        self.hot.push(("0-212".into(), origin, SIZE, false));
-
+        let origin = self.at("0-212").unwrap_or(Vec2::new(0.0, 65.0));
+        self.titled_panel(
+            gfx,
+            f,
+            "0-212",
+            (origin, SIZE),
+            data::text("face_title"),
+            false,
+            dpi,
+        );
         for (i, &(pos, size)) in SLOTS.iter().enumerate() {
+            let at = origin + pos;
+            Self::art(gfx, f, "portrait_small", at - 2.0, size + 4.0);
+            let Some(ui) = &self.face else { return };
             let Some(&id) = ui.list.get(ui.page * PER_PAGE + i) else {
                 continue;
             };
-            let at = origin + pos;
             let path = format!("data/playerface/{id}.dds");
             if let Some(tex) = gfx.texture_size(&path) {
                 f.sprite(&path, at, tex);
@@ -137,25 +113,24 @@ impl Ui {
             self.hot.push((format!("face-slot {i}"), at, size, true));
         }
 
-        for (key, pos, hit, normal, pressed) in [CLOSE_TOP, UP, AGREE, DOWN] {
-            let at = origin + pos;
-            let path = if self.down.as_deref() == Some(key) {
-                pressed
-            } else {
-                normal
-            };
-            if let Some(tex) = gfx.texture_size(path) {
-                f.sprite(path, at, tex);
-            }
-            self.hot.push((key.into(), at, hit, true));
+        self.close_button(gfx, f, "face-close", origin + Vec2::new(227.0, 9.0));
+        for (key, art, x) in [
+            ("face-up", "ranking_back", 40.0),
+            ("face-down", "ranking_next", 192.0),
+        ] {
+            let at = origin + Vec2::new(x, 186.0);
+            self.art_icon(gfx, f, key, art, (at, Vec2::splat(24.0)), dpi);
         }
+        let agree = (origin + Vec2::new(96.0, 187.0), arena::SMALL);
+        let word = (data::text("face_change"), arena::GOLD);
+        self.art_button(gfx, f, "face-agree", "button_small", agree, word, dpi);
 
         let cost =
             data::text("face_cost").replace("%s", &data::number(rules::hero::Look::FACE_PRICE));
         let lines = self.font.wrap(&cost, SIZE.x - 24.0, PX);
         let drop = Vec2::splat(dpi.round().max(1.0) / dpi);
         let line_h = PX + 2.0;
-        let top_y = origin.y + 210.0;
+        let top_y = origin.y + 214.0;
         for (i, line) in lines.iter().enumerate() {
             let half = (self.font.width(line, PX) * dpi * 0.5).round() / dpi;
             let at = Vec2::new(origin.x + SIZE.x * 0.5 - half, top_y + i as f32 * line_h);
