@@ -5270,6 +5270,29 @@ impl Game {
                                 [1.0; 4],
                             );
                         } else {
+                            // These decks end where the next begins, and both soft edges let
+                            // the water through. Carry the two beams 1 pixel past the joint.
+                            let joint = match texture.rsplit('/').next() {
+                                Some("wbridge01.dds") => 446.0,
+                                Some("wbridge03.dds") => 462.0,
+                                _ => 0.0,
+                            };
+                            if joint > 0.0 {
+                                for (top, bottom) in [(199.0, 222.0), (249.0, 284.0)] {
+                                    f.quad(
+                                        texture,
+                                        s.pos + Vec2::new(joint - 1.0, top),
+                                        Vec2::new(2.0, bottom - top),
+                                        [
+                                            (joint - 2.0) / size.x,
+                                            top / size.y,
+                                            (joint - 1.0) / size.x,
+                                            bottom / size.y,
+                                        ],
+                                        [1.0; 4],
+                                    );
+                                }
+                            }
                             f.sprite(texture, s.pos, size);
                         }
                         if reflect
