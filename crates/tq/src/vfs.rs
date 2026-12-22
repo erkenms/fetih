@@ -25,19 +25,11 @@ impl SyncFile {
         }
     }
 
-    fn read_exact_at(&self, mut buf: &mut [u8], mut offset: u64) -> Option<()> {
+    fn read_exact_at(&self, buf: &mut [u8], offset: u64) -> Option<()> {
         #[cfg(unix)]
         {
             use std::os::unix::fs::FileExt;
-            while !buf.is_empty() {
-                let n = self.0.read_at(buf, offset).ok()?;
-                if n == 0 {
-                    return None;
-                }
-                buf = &mut buf[n..];
-                offset += n as u64;
-            }
-            Some(())
+            self.0.read_exact_at(buf, offset).ok()
         }
         #[cfg(not(unix))]
         {
