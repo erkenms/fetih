@@ -396,9 +396,8 @@ impl EffectDb {
         let frame = (age / interval).max(0.0) as f32;
         let mut pose = Vec::new();
         motion.pose(frame, &mut pose);
-        let p = Mat4::from_rotation_x(TILT_DEG.to_radians()).transform_point3(
-            pose.first()?.w_axis.truncate(),
-        );
+        let p = Mat4::from_rotation_x(TILT_DEG.to_radians())
+            .transform_point3(pose.first()?.w_axis.truncate());
         Some(Vec2::new(p.x + def.offset[0], -p.y + def.offset[1]))
     }
 

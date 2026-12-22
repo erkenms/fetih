@@ -75,7 +75,12 @@ fn slot_clear(hero: &mut net::Hero, slot: BankSlot) {
             }
         }
         BankSlot::Tab(t, i) => {
-            if let Some(s) = hero.bank.tabs.get_mut(t).and_then(|tab| tab.slots.get_mut(i)) {
+            if let Some(s) = hero
+                .bank
+                .tabs
+                .get_mut(t)
+                .and_then(|tab| tab.slots.get_mut(i))
+            {
                 *s = None;
             }
         }
@@ -231,9 +236,10 @@ impl World {
             let p = self.players.get_mut(&conn).unwrap();
             let mounted = std::mem::replace(&mut p.fight.status.mounted, false);
             if mounted {
-                p.fight
-                    .status
-                    .cool(rules::skill::RIDING_ID, now + rules::gear::RIDING_COOLDOWN_MS);
+                p.fight.status.cool(
+                    rules::skill::RIDING_ID,
+                    now + rules::gear::RIDING_COOLDOWN_MS,
+                );
             }
             p.viewing_booth = None;
             p.gesture = rules::hero::SIT;
@@ -517,9 +523,9 @@ impl World {
         buyer_hero.bag[free_cell] = Some(entry.stack);
         slot_clear(&mut seller_hero, entry.source);
         seller_hero.silver = seller_silver;
-        seller_hero
-            .last_booth
-            .retain(|e| !(e.cell == entry.cell && e.source == entry.source && e.stack == entry.stack));
+        seller_hero.last_booth.retain(|e| {
+            !(e.cell == entry.cell && e.source == entry.source && e.stack == entry.stack)
+        });
 
         if !self.save_items(&[&buyer_hero, &seller_hero]) {
             return;

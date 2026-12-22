@@ -21,14 +21,14 @@ use crate::skill::{Magic, Skill, Tab};
 use crate::text::{Font, PX};
 use crate::world::World;
 
+mod arena;
 mod bank;
+pub mod bar;
 mod bless;
 mod booth;
 mod broadcast;
-pub mod bar;
 pub mod cards;
 mod face;
-mod arena;
 pub mod gifts;
 mod nobility;
 pub mod path;
@@ -459,7 +459,11 @@ mod inventory_tests {
                 }
                 f.restore_snap_origin(prev);
                 if let Some(ref want) = expected {
-                    assert_eq!(&layout, want, "cell layout shifted at snap={} step={k}", f.snap);
+                    assert_eq!(
+                        &layout, want,
+                        "cell layout shifted at snap={} step={k}",
+                        f.snap
+                    );
                 } else {
                     expected = Some(layout);
                 }
@@ -2858,7 +2862,11 @@ impl Ui {
         }
     }
 
-    fn sync_gear_pos(&mut self, before_worn: [Option<u32>; net::WORN_SLOTS], before_alt: [Option<u32>; net::WORN_SLOTS]) {
+    fn sync_gear_pos(
+        &mut self,
+        before_worn: [Option<u32>; net::WORN_SLOTS],
+        before_alt: [Option<u32>; net::WORN_SLOTS],
+    ) {
         for gear in Gear::ALL {
             let i = gear as usize;
             let new_worn = self.inv.worn[i].map(|s| s.id);
@@ -3562,7 +3570,15 @@ impl Ui {
             let (at, btn) = (pos + bar::LINE, Vec2::splat(bar::STEED - 2.0 * bar::LINE));
             kit::fill(gfx, f, at, btn, kit::WELL);
             self.bar_spell(gfx, f, crate::skill::RIDING_ID, at, btn);
-            self.cast_look(gfx, f, crate::skill::RIDING_ID, (at, btn), COOL_PX, dpi, now);
+            self.cast_look(
+                gfx,
+                f,
+                crate::skill::RIDING_ID,
+                (at, btn),
+                COOL_PX,
+                dpi,
+                now,
+            );
             self.bar_key(
                 gfx,
                 f,
@@ -5085,7 +5101,11 @@ impl Ui {
     }
 
     pub fn marry_request_gone(&mut self, from: u32) {
-        if self.marry_request.as_ref().is_some_and(|(id, _)| *id == from) {
+        if self
+            .marry_request
+            .as_ref()
+            .is_some_and(|(id, _)| *id == from)
+        {
             self.marry_request = None;
         }
     }
@@ -5295,15 +5315,7 @@ impl Ui {
         self.emotion_sized(gfx, f, n, at, EMOTION, now);
     }
 
-    fn emotion_sized(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        n: usize,
-        at: Vec2,
-        size: f32,
-        now: f64,
-    ) {
+    fn emotion_sized(&self, gfx: &mut Gfx, f: &mut Frame, n: usize, at: Vec2, size: f32, now: f64) {
         let Some(frames) = self.emotions.get(n) else {
             return;
         };
@@ -6001,9 +6013,11 @@ impl Ui {
                     .iter()
                     .flat_map(|b| b.data.tabs[b.tab].slots.iter().flatten().map(|s| s[0])),
             )
-            .chain(self.view_equip.iter().flat_map(|v| {
-                v.inv.worn.iter().flatten().map(|s| s.id)
-            }))
+            .chain(
+                self.view_equip
+                    .iter()
+                    .flat_map(|v| v.inv.worn.iter().flatten().map(|s| s.id)),
+            )
             .chain(self.shop.iter().flat_map(|shop| {
                 shop.pages[shop.page]
                     .iter()

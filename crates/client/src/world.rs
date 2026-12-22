@@ -1122,10 +1122,7 @@ pub fn bake_minimap(
                         } else {
                             (size(img.width), size(img.height))
                         };
-                        decoded
-                            .lock()
-                            .unwrap()
-                            .insert(path, downsample(&img, w, h));
+                        decoded.lock().unwrap().insert(path, downsample(&img, w, h));
                     }
                 }
             });

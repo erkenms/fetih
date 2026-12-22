@@ -2085,9 +2085,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             _ if n.beautician => {
                 return Err(format!("{file}: a beautician does nothing else"));
             }
-            (None, true)
-                if n.barber && !n.matchmaker && !n.love_stone && n.booth.is_none() =>
-            {
+            (None, true) if n.barber && !n.matchmaker && !n.love_stone && n.booth.is_none() => {
                 Some(Job::Barber)
             }
             _ if n.barber => {

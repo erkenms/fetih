@@ -295,9 +295,15 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
             return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, barber);
         }
         Some(Job::Marriage { .. }) => {
-            return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, option, _| {
-                Reply::Marriage(option)
-            });
+            return Npc::new(
+                id,
+                &npc.name,
+                npc.look,
+                npc.dir,
+                map,
+                cell,
+                |_, option, _| Reply::Marriage(option),
+            );
         }
         Some(Job::Promotes(class)) => {
             return Npc::new(

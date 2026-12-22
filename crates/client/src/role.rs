@@ -941,8 +941,8 @@ impl Model {
                 body_sm.mesh.initial,
                 &mut upper_scratch,
             );
-            let rig = Rig::for_bone_count(scratch.len())
-                .filter(|_| scratch.len() == upper_scratch.len());
+            let rig =
+                Rig::for_bone_count(scratch.len()).filter(|_| scratch.len() == upper_scratch.len());
             let pivots = rig.as_ref().map(|_| bone_pivots(body_sm, scratch.len()));
             let shift = rig
                 .as_ref()
@@ -954,67 +954,64 @@ impl Model {
                     delta.is_finite().then(|| Mat4::from_translation(delta))
                 })
                 .unwrap_or(Mat4::IDENTITY);
-            let hip_turn = rig
-                .as_ref()
-                .zip(pivots.as_deref())
-                .and_then(|(r, p)| {
-                    let lower_yaw = shoulder_yaw(&scratch, p, r)?;
-                    let upper_yaw = shoulder_yaw(&upper_scratch, p, r)?;
-                    let delta_yaw = wrap_rad(upper_yaw - lower_yaw);
-                    // Natural hip-shoulder lag: peaks at ±28° at ±90°, 0° at 0°/180°/360° (C∞ continuous).
-                    let max_lag = 28.0_f32.to_radians();
-                    let yaw = wrap_rad(delta_yaw - max_lag * delta_yaw.sin()) * u.weight;
-                    if yaw.abs() < 1e-4 {
-                        return None;
-                    }
-                    let spine_bind = p[r.spine].or(p[r.pelvis])?;
-                    let spine_pos = scratch[r.spine].transform_point3(spine_bind);
-                    if !spine_pos.is_finite() {
-                        return None;
-                    }
-                    let mut stand_bones = Vec::new();
-                    let stand_motion = stand
-                        .and_then(|c| c.tracks.get(bi))
-                        .or(body_sm.own_motion.as_ref());
-                    sample_skin(stand_motion, 0.0, body_sm.mesh.initial, &mut stand_bones);
-                    let stand_ok = stand_bones.len() == scratch.len();
-                    let joints = leg_joints(body_sm, r, p);
-                    let leg_data = [
-                        (
-                            r.l_thigh,
-                            r.l_calf,
-                            r.l_foot,
-                            r.l_toes.clone(),
-                            joints.0,
-                            stand_ok.then(|| {
-                                let (h, _, a) = joints.0;
-                                (
-                                    stand_bones[r.l_thigh].transform_point3(h),
-                                    stand_bones[r.l_calf].transform_point3(a),
-                                )
-                            }),
-                        ),
-                        (
-                            r.r_thigh,
-                            r.r_calf,
-                            r.r_foot,
-                            r.r_toes.clone(),
-                            joints.1,
-                            stand_ok.then(|| {
-                                let (h, _, a) = joints.1;
-                                (
-                                    stand_bones[r.r_thigh].transform_point3(h),
-                                    stand_bones[r.r_calf].transform_point3(a),
-                                )
-                            }),
-                        ),
-                    ];
-                    Some(HipTurn {
-                        yaw,
-                        rot: rot_around(spine_pos, Vec3::Z, yaw),
-                        legs: leg_data,
-                    })
-                });
+            let hip_turn = rig.as_ref().zip(pivots.as_deref()).and_then(|(r, p)| {
+                let lower_yaw = shoulder_yaw(&scratch, p, r)?;
+                let upper_yaw = shoulder_yaw(&upper_scratch, p, r)?;
+                let delta_yaw = wrap_rad(upper_yaw - lower_yaw);
+                // Natural hip-shoulder lag: peaks at ±28° at ±90°, 0° at 0°/180°/360° (C∞ continuous).
+                let max_lag = 28.0_f32.to_radians();
+                let yaw = wrap_rad(delta_yaw - max_lag * delta_yaw.sin()) * u.weight;
+                if yaw.abs() < 1e-4 {
+                    return None;
+                }
+                let spine_bind = p[r.spine].or(p[r.pelvis])?;
+                let spine_pos = scratch[r.spine].transform_point3(spine_bind);
+                if !spine_pos.is_finite() {
+                    return None;
+                }
+                let mut stand_bones = Vec::new();
+                let stand_motion = stand
+                    .and_then(|c| c.tracks.get(bi))
+                    .or(body_sm.own_motion.as_ref());
+                sample_skin(stand_motion, 0.0, body_sm.mesh.initial, &mut stand_bones);
+                let stand_ok = stand_bones.len() == scratch.len();
+                let joints = leg_joints(body_sm, r, p);
+                let leg_data = [
+                    (
+                        r.l_thigh,
+                        r.l_calf,
+                        r.l_foot,
+                        r.l_toes.clone(),
+                        joints.0,
+                        stand_ok.then(|| {
+                            let (h, _, a) = joints.0;
+                            (
+                                stand_bones[r.l_thigh].transform_point3(h),
+                                stand_bones[r.l_calf].transform_point3(a),
+                            )
+                        }),
+                    ),
+                    (
+                        r.r_thigh,
+                        r.r_calf,
+                        r.r_foot,
+                        r.r_toes.clone(),
+                        joints.1,
+                        stand_ok.then(|| {
+                            let (h, _, a) = joints.1;
+                            (
+                                stand_bones[r.r_thigh].transform_point3(h),
+                                stand_bones[r.r_calf].transform_point3(a),
+                            )
+                        }),
+                    ),
+                ];
+                Some(HipTurn {
+                    yaw,
+                    rot: rot_around(spine_pos, Vec3::Z, yaw),
+                    legs: leg_data,
+                })
+            });
             (rig, shift, hip_turn)
         } else {
             (None, Mat4::IDENTITY, None)
@@ -2603,7 +2600,8 @@ fn dangle_pose(
         }
     }
 
-    let center = |b: usize| -> Option<Vec3> { (cnt.get(b).copied()? > 0).then(|| sum[b] / cnt[b] as f32) };
+    let center =
+        |b: usize| -> Option<Vec3> { (cnt.get(b).copied()? > 0).then(|| sum[b] / cnt[b] as f32) };
     let link = |a: usize, b: usize| -> Option<Vec3> {
         let &(s, c) = links.get(&(a.min(b), a.max(b)))?;
         (c > 0).then(|| s / c as f32)
@@ -2769,17 +2767,17 @@ fn dangle_pose(
         * rot_around(r_sh, side, r_arm_fwd);
 
     // Elbows bend forward/up with phase delay; gentle outward flare keeps weapons clear of torso.
-    let l_elb_bend = (0.44 + 0.20 * p + (phase * 4.9 - 0.5).sin() * (0.24 + 0.18 * p)).max(0.14) * b;
-    let r_elb_bend = (0.46 + 0.20 * p + (phase * 5.3 + 2.6).sin() * (0.24 + 0.18 * p)).max(0.14) * b;
+    let l_elb_bend =
+        (0.44 + 0.20 * p + (phase * 4.9 - 0.5).sin() * (0.24 + 0.18 * p)).max(0.14) * b;
+    let r_elb_bend =
+        (0.46 + 0.20 * p + (phase * 5.3 + 2.6).sin() * (0.24 + 0.18 * p)).max(0.14) * b;
     let l_elb_open = (0.06 + (phase * 4.2 + 0.5).cos() * 0.14) * b;
     let r_elb_open = (0.06 + (phase * 4.6 + 3.6).cos() * 0.14) * b;
 
-    let m_l_fore = m_l_upper
-        * rot_around(l_elbow, side, l_elb_bend)
-        * rot_around(l_elbow, back, l_elb_open);
-    let m_r_fore = m_r_upper
-        * rot_around(r_elbow, side, r_elb_bend)
-        * rot_around(r_elbow, back, -r_elb_open);
+    let m_l_fore =
+        m_l_upper * rot_around(l_elbow, side, l_elb_bend) * rot_around(l_elbow, back, l_elb_open);
+    let m_r_fore =
+        m_r_upper * rot_around(r_elbow, side, r_elb_bend) * rot_around(r_elbow, back, -r_elb_open);
 
     // Wrists flop gently, carrying held weapons with believable inertia.
     let l_wrist_flop = ((phase * 5.6 - 0.9).sin() * (0.20 + 0.14 * p)) * b;
@@ -2830,11 +2828,7 @@ fn dangle_pose(
         * rot_around(l_sh.lerp(r_sh, 0.5), side, -cape_billow);
     let skirt_kick = (l_kick + r_kick) * 0.42;
     let m_skirt = m_pelvis
-        * rot_around(
-            pelvis_c,
-            screen_back,
-            (sx * 0.34).clamp(-0.40, 0.40) * b,
-        )
+        * rot_around(pelvis_c, screen_back, (sx * 0.34).clamp(-0.40, 0.40) * b)
         * rot_around(pelvis_c, side, skirt_kick);
 
     let mut deltas = vec![m_pelvis; n];

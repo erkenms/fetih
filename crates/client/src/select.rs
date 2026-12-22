@@ -446,7 +446,8 @@ impl Select {
             left -= h;
         }
 
-        let toward = (-held.swing_x / MAX_SWING_X * TURN_MAX_DEG).clamp(-TURN_MAX_DEG, TURN_MAX_DEG);
+        let toward =
+            (-held.swing_x / MAX_SWING_X * TURN_MAX_DEG).clamp(-TURN_MAX_DEG, TURN_MAX_DEG);
         held.facing = crate::role::turn(held.facing, toward, TURN_DEG_MS * dt_ms);
     }
 

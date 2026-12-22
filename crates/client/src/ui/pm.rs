@@ -35,7 +35,12 @@ const EMOTE_PER_PAGE: usize = EMOTE_COLS * EMOTE_ROWS;
 const EMOTE_CELL: f32 = 34.0;
 
 /// `CChatInfoMgr::AddNewMsgText` sender header color (`0xFFC8FA96`).
-const HEADER_COLOR: [f32; 4] = [0xC8 as f32 / 255.0, 0xFA as f32 / 255.0, 0x96 as f32 / 255.0, 1.0];
+const HEADER_COLOR: [f32; 4] = [
+    0xC8 as f32 / 255.0,
+    0xFA as f32 / 255.0,
+    0x96 as f32 / 255.0,
+    1.0,
+];
 const GOLD_COLOR: [f32; 4] = [1.0, 0.86, 0.38, 1.0];
 const SUB_COLOR: [f32; 4] = [0.78, 0.84, 0.90, 1.0];
 
@@ -449,7 +454,12 @@ impl Ui {
     }
 
     /// Finds or creates a PM session for `name`. Does NOT open its window unless `open` is true.
-    pub(super) fn ensure_pm_session(&mut self, name: &str, level: Option<u32>, open: bool) -> usize {
+    pub(super) fn ensure_pm_session(
+        &mut self,
+        name: &str,
+        level: Option<u32>,
+        open: bool,
+    ) -> usize {
         if let Some(i) = self
             .pm
             .sessions
@@ -566,8 +576,7 @@ impl Ui {
         let s = &mut self.pm.sessions[i];
         s.online = Some(true);
         s.lines.push(line.clone());
-        s.lines
-            .drain(..s.lines.len().saturating_sub(WHISPER_LINES));
+        s.lines.drain(..s.lines.len().saturating_sub(WHISPER_LINES));
         if !already_open {
             s.unread = true;
         }
@@ -597,8 +606,7 @@ impl Ui {
         let s = &mut self.pm.sessions[i];
         s.unread = false;
         s.lines.push(line.clone());
-        s.lines
-            .drain(..s.lines.len().saturating_sub(WHISPER_LINES));
+        s.lines.drain(..s.lines.len().saturating_sub(WHISPER_LINES));
         if self.pm.history_open
             && self
                 .pm
@@ -640,8 +648,7 @@ impl Ui {
             time: now_stamp(),
         };
         w.lines.push(line.clone());
-        w.lines
-            .drain(..w.lines.len().saturating_sub(WHISPER_LINES));
+        w.lines.drain(..w.lines.len().saturating_sub(WHISPER_LINES));
         let seq = self.pm.bump_seq();
         self.pm.sessions[i].seq = seq;
         self.pm.append_log(&name, &line);
@@ -871,9 +878,7 @@ impl Ui {
                 .any(|c| c.eq_ignore_ascii_case(name))
         {
             self.pm.history_contacts.push(name.clone());
-            self.pm
-                .history_contacts
-                .sort_by_key(|a| a.to_lowercase());
+            self.pm.history_contacts.sort_by_key(|a| a.to_lowercase());
         }
         self.pm.history_contact = chosen.clone();
         self.pm.history_lines = chosen
@@ -906,8 +911,7 @@ impl Ui {
                 "2232-2007" => self.chat_focus = ChatFocus::Whisper(i),
                 WINDOW_KEY => {
                     let offset = self.pm.sessions[i].offset;
-                    (self.moving, self.pm.moving) =
-                        (Some(("2232", self.mouse - offset)), Some(i));
+                    (self.moving, self.pm.moving) = (Some(("2232", self.mouse - offset)), Some(i));
                 }
                 _ => self.down = Some(format!("{control}#{i}")),
             }
@@ -993,9 +997,10 @@ impl Ui {
                         *page += 1;
                     }
                 }
-                other if let Some(idx) = other
-                    .strip_prefix("pm-emote ")
-                    .and_then(|s| s.parse::<usize>().ok()) =>
+                other
+                    if let Some(idx) = other
+                        .strip_prefix("pm-emote ")
+                        .and_then(|s| s.parse::<usize>().ok()) =>
                 {
                     if let Some(ch) = char::from_u32(EMOTE + idx as u32) {
                         let mut buf = [0u8; 4];
@@ -1058,9 +1063,10 @@ impl Ui {
                 self.pm.history_scroll = self.pm.history_scroll.saturating_sub(10);
                 Some(Hit::Click)
             }
-            other if let Some(idx) = other
-                .strip_prefix("pm-dock ")
-                .and_then(|s| s.parse::<usize>().ok()) =>
+            other
+                if let Some(idx) = other
+                    .strip_prefix("pm-dock ")
+                    .and_then(|s| s.parse::<usize>().ok()) =>
             {
                 if idx < self.pm.sessions.len() {
                     let top = self.bring_pm_to_front(idx);
@@ -1076,9 +1082,10 @@ impl Ui {
                 }
                 Some(Hit::Click)
             }
-            other if let Some(idx) = other
-                .strip_prefix("pm-list ")
-                .and_then(|s| s.parse::<usize>().ok()) =>
+            other
+                if let Some(idx) = other
+                    .strip_prefix("pm-list ")
+                    .and_then(|s| s.parse::<usize>().ok()) =>
             {
                 if idx < self.pm.sessions.len() {
                     let top = self.bring_pm_to_front(idx);
@@ -1094,18 +1101,20 @@ impl Ui {
                 }
                 Some(Hit::Click)
             }
-            other if let Some(idx) = other
-                .strip_prefix("pm-black-row ")
-                .and_then(|s| s.parse::<usize>().ok()) =>
+            other
+                if let Some(idx) = other
+                    .strip_prefix("pm-black-row ")
+                    .and_then(|s| s.parse::<usize>().ok()) =>
             {
                 if idx < self.pm.blacklist.len() {
                     self.pm.blacklist_selected = Some(idx);
                 }
                 Some(Hit::Click)
             }
-            other if let Some(idx) = other
-                .strip_prefix("pm-hist-contact ")
-                .and_then(|s| s.parse::<usize>().ok()) =>
+            other
+                if let Some(idx) = other
+                    .strip_prefix("pm-hist-contact ")
+                    .and_then(|s| s.parse::<usize>().ok()) =>
             {
                 if let Some(name) = self.pm.history_contacts.get(idx).cloned() {
                     self.select_history_contact(&name);
@@ -1117,9 +1126,8 @@ impl Ui {
     }
 
     pub(super) fn scroll_pm(&mut self, delta: i32) -> bool {
-        let inside = |at: Vec2, size: Vec2| {
-            self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all()
-        };
+        let inside =
+            |at: Vec2, size: Vec2| self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all();
         if self.pm.history_open {
             if let Some((at, size)) = self.pm.history_log_rect
                 && inside(at, size)
@@ -1161,10 +1169,7 @@ impl Ui {
                     .blacklist_scroll
                     .saturating_add(delta.unsigned_abs() as usize);
             } else {
-                self.pm.blacklist_scroll = self
-                    .pm
-                    .blacklist_scroll
-                    .saturating_sub(delta as usize);
+                self.pm.blacklist_scroll = self.pm.blacklist_scroll.saturating_sub(delta as usize);
             }
             return true;
         }
@@ -1275,7 +1280,12 @@ impl Ui {
                     conceal_tex,
                     art_at,
                     art_size,
-                    [0.0, 0.0, (art_size.x / ts.x).min(1.0), (art_size.y / ts.y).min(1.0)],
+                    [
+                        0.0,
+                        0.0,
+                        (art_size.x / ts.x).min(1.0),
+                        (art_size.y / ts.y).min(1.0),
+                    ],
                     WHITE,
                 );
             }
@@ -1340,7 +1350,12 @@ impl Ui {
                 more_tex,
                 more_at,
                 more_art,
-                [0.0, 0.0, (more_art.x / ts.x).min(1.0), (more_art.y / ts.y).min(1.0)],
+                [
+                    0.0,
+                    0.0,
+                    (more_art.x / ts.x).min(1.0),
+                    (more_art.y / ts.y).min(1.0),
+                ],
                 WHITE,
             );
         }
@@ -1434,7 +1449,9 @@ impl Ui {
                 let ring_size = 18.0;
                 let orb_size = 12.0;
                 let gap = 5.0;
-                let lpx = self.font.fit(label, STATUS_BOX_SIZE.x - ring_size - gap - 8.0, 12.0);
+                let lpx = self
+                    .font
+                    .fit(label, STATUS_BOX_SIZE.x - ring_size - gap - 8.0, 12.0);
                 let lw = self.font.width(label, lpx);
                 let total_w = ring_size + gap + lw;
                 let bx = origin.x + STATUS_BOX_AT.x + ((STATUS_BOX_SIZE.x - total_w) * 0.5).floor();
@@ -1457,13 +1474,24 @@ impl Ui {
                 }
                 let by = origin.y + STATUS_BOX_AT.y + ((STATUS_BOX_SIZE.y - lpx) * 0.5).floor();
                 let lx = bx + ring_size + gap;
+                self.font.draw(
+                    gfx,
+                    f,
+                    label,
+                    Vec2::new(lx + 1.0, by + 1.0),
+                    lpx,
+                    BLACK,
+                    dpi,
+                );
                 self.font
-                    .draw(gfx, f, label, Vec2::new(lx + 1.0, by + 1.0), lpx, BLACK, dpi);
-                self.font.draw(gfx, f, label, Vec2::new(lx, by), lpx, color, dpi);
+                    .draw(gfx, f, label, Vec2::new(lx, by), lpx, color, dpi);
             }
 
             // Nobility badge & title above target portrait (`2232-2015` / `2232-2011`).
-            let tier = nobility::tier(self.pm.sessions[i].donated, self.pm.sessions[i].nobility_rank);
+            let tier = nobility::tier(
+                self.pm.sessions[i].donated,
+                self.pm.sessions[i].nobility_rank,
+            );
             if tier > 0 {
                 let woman = rules::hero::Look::is_female(self.pm.sessions[i].body);
                 nobility::badge(gfx, f, origin + NOBLE_BADGE_AT, 32.0, tier, woman);
@@ -1478,16 +1506,52 @@ impl Ui {
             // Action buttons (`CSCloseico`, `CSSend`, `CSClose`, `CSEmotion`, `CSDialog`,
             // `CSBlacklist`, `CSChatparticular`).
             for (key, section, pos, size) in [
-                ("2232-2334", "cscloseico", Vec2::new(412.0, 17.0), Vec2::new(17.0, 16.0)),
-                ("2232-2234", "cssend", Vec2::new(300.0, 290.0), Vec2::new(64.0, 22.0)),
-                ("2232-2336", "csclose", Vec2::new(373.0, 290.0), Vec2::new(64.0, 22.0)),
-                ("2232-2331", "csemotion", Vec2::new(51.0, 189.0), Vec2::new(23.0, 23.0)),
-                ("2232-2332", "csdialog", Vec2::new(89.0, 189.0), Vec2::new(23.0, 23.0)),
-                ("2232-2333", "csblacklist", Vec2::new(128.0, 189.0), Vec2::new(23.0, 23.0)),
-                ("2232-2337", "cschatparticular", Vec2::new(320.0, 194.0), Vec2::new(49.0, 13.0)),
+                (
+                    "2232-2334",
+                    "cscloseico",
+                    Vec2::new(412.0, 17.0),
+                    Vec2::new(17.0, 16.0),
+                ),
+                (
+                    "2232-2234",
+                    "cssend",
+                    Vec2::new(300.0, 290.0),
+                    Vec2::new(64.0, 22.0),
+                ),
+                (
+                    "2232-2336",
+                    "csclose",
+                    Vec2::new(373.0, 290.0),
+                    Vec2::new(64.0, 22.0),
+                ),
+                (
+                    "2232-2331",
+                    "csemotion",
+                    Vec2::new(51.0, 189.0),
+                    Vec2::new(23.0, 23.0),
+                ),
+                (
+                    "2232-2332",
+                    "csdialog",
+                    Vec2::new(89.0, 189.0),
+                    Vec2::new(23.0, 23.0),
+                ),
+                (
+                    "2232-2333",
+                    "csblacklist",
+                    Vec2::new(128.0, 189.0),
+                    Vec2::new(23.0, 23.0),
+                ),
+                (
+                    "2232-2337",
+                    "cschatparticular",
+                    Vec2::new(320.0, 194.0),
+                    Vec2::new(49.0, 13.0),
+                ),
             ] {
                 let held = self.down.as_deref() == Some(&format!("{key}#{i}"));
-                let active = held || (key == "2232-2331" && self.pm.sessions[i].emotion_page.is_some());
+                let active =
+                    held || (key == "2232-2331" && self.pm.sessions[i].emotion_page.is_some());
                 self.pic_button(gfx, f, key, section, origin + pos, size, active);
             }
 
@@ -1498,7 +1562,8 @@ impl Ui {
                 }
                 let lv = level.to_string();
                 let lv_at = origin + Vec2::new(203.0, 192.0);
-                self.font.draw(gfx, f, &lv, lv_at + Vec2::ONE, 12.0, BLACK, dpi);
+                self.font
+                    .draw(gfx, f, &lv, lv_at + Vec2::ONE, 12.0, BLACK, dpi);
                 self.font.draw(gfx, f, &lv, lv_at, 12.0, WHITE, dpi);
             }
 
@@ -1521,7 +1586,8 @@ impl Ui {
             if let Some(path) = self.picture(heart_sec, 0).map(str::to_owned) {
                 self.pic(gfx, f, &path, heart_at);
             }
-            self.hot.push(("2232-2014".into(), heart_at, heart_size, false));
+            self.hot
+                .push(("2232-2014".into(), heart_at, heart_size, false));
 
             // Message log (`2232-2005`, scrollable, `#C8FA96` sender name + white body with emotes).
             let log_at = origin + LOG_AT;
@@ -1529,7 +1595,11 @@ impl Ui {
             let mut wrapped: Vec<Vec<Piece>> = Vec::new();
             let lines = self.pm.sessions[i].lines.clone();
             for line in &lines {
-                self.wrap_chat(&[(HEADER_COLOR, &line.sender)], LOG_SIZE.x - 12.0, &mut wrapped);
+                self.wrap_chat(
+                    &[(HEADER_COLOR, &line.sender)],
+                    LOG_SIZE.x - 12.0,
+                    &mut wrapped,
+                );
                 self.wrap_chat(&[(WHITE, &line.body)], LOG_SIZE.x - 12.0, &mut wrapped);
             }
             let max_scroll = wrapped.len().saturating_sub(rows);
@@ -1562,7 +1632,8 @@ impl Ui {
 
             // Multi-line input box (`2232-2007`).
             let input_at = origin + INPUT_AT;
-            self.hot.push(("2232-2007".into(), input_at, INPUT_SIZE, false));
+            self.hot
+                .push(("2232-2007".into(), input_at, INPUT_SIZE, false));
             let focused = self.chat_focus == ChatFocus::Whisper(i);
             let input = self.pm.sessions[i].input.clone();
             self.draw_multiline_input(gfx, f, input_at, INPUT_SIZE, &input, focused, dpi, now);
@@ -1681,10 +1752,7 @@ impl Ui {
                 let pieces = self.pieces(&input.text[a..b], WHITE);
                 self.rich(gfx, f, &pieces, Vec2::new(at.x + pad, y), dpi, now);
             }
-            if focused
-                && first_row + r == cursor_row
-                && ((now as u64) / 500).is_multiple_of(2)
-            {
+            if focused && first_row + r == cursor_row && ((now as u64) / 500).is_multiple_of(2) {
                 let before = &input.text[a..input.cursor.clamp(a, b)];
                 let cx = at.x + pad + self.rich_width(before).round();
                 kit::fill(
@@ -1720,8 +1788,15 @@ impl Ui {
         let tpx = self.font.fit(title, 128.0, PX);
         self.font
             .draw(gfx, f, title, home + Vec2::new(13.0, 9.0), tpx, BLACK, dpi);
-        self.font
-            .draw(gfx, f, title, home + Vec2::new(12.0, 8.0), tpx, kit::CREAM, dpi);
+        self.font.draw(
+            gfx,
+            f,
+            title,
+            home + Vec2::new(12.0, 8.0),
+            tpx,
+            kit::CREAM,
+            dpi,
+        );
         let held = self.down.as_deref() == Some("2002-2334");
         self.pic_button(
             gfx,
@@ -1854,7 +1929,16 @@ impl Ui {
             .push(("239-1700".into(), edit_at, BLACKLIST_EDIT_SIZE, false));
         let focused = self.chat_focus == ChatFocus::Blacklist;
         let input = self.pm.blacklist_input.clone();
-        self.draw_single_input(gfx, f, edit_at, BLACKLIST_EDIT_SIZE, &input, focused, dpi, now);
+        self.draw_single_input(
+            gfx,
+            f,
+            edit_at,
+            BLACKLIST_EDIT_SIZE,
+            &input,
+            focused,
+            dpi,
+            now,
+        );
 
         // Delete (`239-1697`) and Add (`239-1698`) buttons.
         for (key, pos, label_key) in [
@@ -1887,7 +1971,8 @@ impl Ui {
                 kit::CREAM,
                 dpi,
             );
-            self.hot.push((key.into(), btn_at, BLACKLIST_BTN_SIZE, true));
+            self.hot
+                .push((key.into(), btn_at, BLACKLIST_BTN_SIZE, true));
         }
 
         // Count footer (`N / 50`).
@@ -1934,8 +2019,15 @@ impl Ui {
         }
         let ty = at.y + ((size.y - 12.0) * 0.5).floor();
         if start < end {
-            self.font
-                .draw(gfx, f, &text[start..end], Vec2::new(at.x + pad_x, ty), 12.0, WHITE, dpi);
+            self.font.draw(
+                gfx,
+                f,
+                &text[start..end],
+                Vec2::new(at.x + pad_x, ty),
+                12.0,
+                WHITE,
+                dpi,
+            );
         }
         if focused && ((now as u64) / 500).is_multiple_of(2) {
             let cx = at.x + pad_x + self.font.width(&text[start..cursor], 12.0).round();
@@ -1956,7 +2048,9 @@ impl Ui {
             self.pm.history_log_rect = None;
             return;
         }
-        let Some(at) = self.at(HISTORY_KEY) else { return };
+        let Some(at) = self.at(HISTORY_KEY) else {
+            return;
+        };
         let prev = f.set_snap_origin(at);
         self.panel(gfx, f, at, HISTORY_SIZE);
         self.hot.push((HISTORY_KEY.into(), at, HISTORY_SIZE, false));

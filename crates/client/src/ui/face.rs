@@ -150,8 +150,8 @@ impl Ui {
             self.hot.push((key.into(), at, hit, true));
         }
 
-        let cost = data::text("face_cost")
-            .replace("%s", &data::number(rules::hero::Look::FACE_PRICE));
+        let cost =
+            data::text("face_cost").replace("%s", &data::number(rules::hero::Look::FACE_PRICE));
         let lines = self.font.wrap(&cost, SIZE.x - 24.0, PX);
         let drop = Vec2::splat(dpi.round().max(1.0) / dpi);
         let line_h = PX + 2.0;

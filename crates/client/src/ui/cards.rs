@@ -170,7 +170,10 @@ impl Ui {
     /// The lines of the tip of the card under the mouse.
     pub(super) fn card_tip(&self) -> Option<Vec<String>> {
         let key = self.hit(self.mouse)?;
-        let card = match key.strip_prefix("card ").and_then(|i| i.parse::<usize>().ok()) {
+        let card = match key
+            .strip_prefix("card ")
+            .and_then(|i| i.parse::<usize>().ok())
+        {
             Some(i) => self.cards.get(i)?,
             None => self.cards.iter().find(|c| c.face.button() == Some(key))?,
         };

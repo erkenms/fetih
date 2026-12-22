@@ -46,9 +46,18 @@ impl BroadcastTab {
 
 #[derive(Clone, Debug)]
 enum BroadcastConfirm {
-    Send { body: String },
-    Urgent { id: u32, target_rank: u32, body: String },
-    UrgentTop { id: u32, body: String },
+    Send {
+        body: String,
+    },
+    Urgent {
+        id: u32,
+        target_rank: u32,
+        body: String,
+    },
+    UrgentTop {
+        id: u32,
+        body: String,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -268,9 +277,9 @@ impl Ui {
                     .and_then(|s| s.parse::<u32>().ok())
                 {
                     if let Some(e) = self.broadcast.queue.iter().find(|e| e.id == id) {
-                        let target_rank = (e.position as usize)
-                            .saturating_sub(BROADCAST_URGENT_ADVANCE) as u32
-                            + 1;
+                        let target_rank =
+                            (e.position as usize).saturating_sub(BROADCAST_URGENT_ADVANCE) as u32
+                                + 1;
                         self.broadcast.confirm = Some(BroadcastConfirm::Urgent {
                             id,
                             target_rank,
@@ -310,9 +319,7 @@ impl Ui {
         self.broadcast
             .received
             .iter()
-            .filter(|r| {
-                !self.broadcast.tab.is_mine() || r.sender.eq_ignore_ascii_case(&self.me)
-            })
+            .filter(|r| !self.broadcast.tab.is_mine() || r.sender.eq_ignore_ascii_case(&self.me))
             .collect()
     }
 
@@ -394,12 +401,8 @@ impl Ui {
             self.font
                 .draw(gfx, f, label, Vec2::new(tx, ty), PX, kit::CREAM, dpi);
         }
-        self.hot.push((
-            "broadcast-query".into(),
-            banner_at,
-            BANNER_BTN_SIZE,
-            true,
-        ));
+        self.hot
+            .push(("broadcast-query".into(), banner_at, BANNER_BTN_SIZE, true));
 
         let Some((sender, body, started)) = self.broadcast.banner.clone() else {
             return;
@@ -541,7 +544,14 @@ impl Ui {
 
         if !revealed_body.is_empty() {
             let pieces = self.pieces(&revealed_body, BLACK);
-            self.rich(gfx, f, &pieces, Vec2::new(body_x + 1.0, text_y + 1.0), dpi, now);
+            self.rich(
+                gfx,
+                f,
+                &pieces,
+                Vec2::new(body_x + 1.0, text_y + 1.0),
+                dpi,
+                now,
+            );
             // `CDlgShowPigeon::Show` passes `CGameMsg::GetChannelColor(0x7d1)` (`0xFFFFFF00` default).
             let pieces = self.pieces(&revealed_body, MSG_BODY);
             self.rich(gfx, f, &pieces, Vec2::new(body_x, text_y), dpi, now);
@@ -598,8 +608,15 @@ impl Ui {
                     let name_x = row_at.x + 24.0;
                     let mine = entry.sender.eq_ignore_ascii_case(&me);
                     let name_color = if mine { WHITE } else { SENDER_COLOR };
-                    self.font
-                        .draw(gfx, f, &entry.sender, Vec2::new(name_x, row_at.y), PX, name_color, dpi);
+                    self.font.draw(
+                        gfx,
+                        f,
+                        &entry.sender,
+                        Vec2::new(name_x, row_at.y),
+                        PX,
+                        name_color,
+                        dpi,
+                    );
 
                     if mine && entry.position > 0 {
                         let btn_y = row_at.y - 1.0;
@@ -644,8 +661,15 @@ impl Ui {
                     if entry.addition > 0 {
                         let add = format!("+{}", short_cost(entry.addition));
                         let ax = at.x + PAD + ROW_W - self.font.width(&add, PX);
-                        self.font
-                            .draw(gfx, f, &add, Vec2::new(ax, row_at.y), PX, ADDITION_COLOR, dpi);
+                        self.font.draw(
+                            gfx,
+                            f,
+                            &add,
+                            Vec2::new(ax, row_at.y),
+                            PX,
+                            ADDITION_COLOR,
+                            dpi,
+                        );
                     }
 
                     let body_at = row_at + Vec2::new(0.0, 15.0);
@@ -674,8 +698,7 @@ impl Ui {
                     let row_at = at + Vec2::new(PAD, ROWS_TOP + row_i as f32 * ROW_H);
                     let mine = sender.eq_ignore_ascii_case(&self.me);
                     let name_color = if mine { WHITE } else { SENDER_COLOR };
-                    self.font
-                        .draw(gfx, f, &sender, row_at, PX, name_color, dpi);
+                    self.font.draw(gfx, f, &sender, row_at, PX, name_color, dpi);
                     if !mine {
                         let key = format!("broadcast-contact {global_idx}");
                         let label = data::text("broadcast_contact");
@@ -748,10 +771,30 @@ impl Ui {
             // Bottom tabs inside frame border.
             let tab_y = at.y + size.y - PAD - kit::PILL.1 as f32;
             let tabs = [
-                ("broadcast-tab-queue", BroadcastTab::Queue, data::text("broadcast_tab_queue"), 68.0),
-                ("broadcast-tab-my-queue", BroadcastTab::MyQueue, data::text("broadcast_tab_my_queue"), 84.0),
-                ("broadcast-tab-sent", BroadcastTab::Sent, data::text("broadcast_tab_sent"), 70.0),
-                ("broadcast-tab-my-sent", BroadcastTab::MySent, data::text("broadcast_tab_my_sent"), 72.0),
+                (
+                    "broadcast-tab-queue",
+                    BroadcastTab::Queue,
+                    data::text("broadcast_tab_queue"),
+                    68.0,
+                ),
+                (
+                    "broadcast-tab-my-queue",
+                    BroadcastTab::MyQueue,
+                    data::text("broadcast_tab_my_queue"),
+                    84.0,
+                ),
+                (
+                    "broadcast-tab-sent",
+                    BroadcastTab::Sent,
+                    data::text("broadcast_tab_sent"),
+                    70.0,
+                ),
+                (
+                    "broadcast-tab-my-sent",
+                    BroadcastTab::MySent,
+                    data::text("broadcast_tab_my_sent"),
+                    72.0,
+                ),
             ];
             let mut tx = at.x + PAD;
             for (key, which, label, width) in tabs {
@@ -780,7 +823,8 @@ impl Ui {
         if let Some(confirm) = self.broadcast.confirm.clone() {
             let at = ((self.screen - CONFIRM_SIZE) / 2.0).floor();
             self.panel(gfx, f, at, CONFIRM_SIZE);
-            self.hot.push(("broadcast-modal".into(), at, CONFIRM_SIZE, false));
+            self.hot
+                .push(("broadcast-modal".into(), at, CONFIRM_SIZE, false));
 
             let (question, body) = match &confirm {
                 BroadcastConfirm::Send { body } => (
@@ -818,7 +862,12 @@ impl Ui {
                 dpi,
             );
 
-            for (i, line) in self.wrap_rich(body, inner_w).into_iter().take(2).enumerate() {
+            for (i, line) in self
+                .wrap_rich(body, inner_w)
+                .into_iter()
+                .take(2)
+                .enumerate()
+            {
                 let lx = at.x + ((CONFIRM_SIZE.x - self.rich_width(&line)) / 2.0).max(PAD);
                 let pieces = self.pieces(&line, WHITE);
                 self.rich(
@@ -856,8 +905,14 @@ impl Ui {
                 kit::BRASS,
                 dpi,
             );
-            self.hot.push(("broadcast-confirm-ok".into(), ok_at, ok_sz, true));
-            self.hot.push(("broadcast-confirm-cancel".into(), cancel_at, cancel_sz, true));
+            self.hot
+                .push(("broadcast-confirm-ok".into(), ok_at, ok_sz, true));
+            self.hot.push((
+                "broadcast-confirm-cancel".into(),
+                cancel_at,
+                cancel_sz,
+                true,
+            ));
         }
     }
 }
@@ -899,7 +954,10 @@ mod tests {
         ui.broadcast_receive("Alice", "First", 100.0);
         ui.broadcast_receive("Hero", "Second", 200.0);
         assert_eq!(
-            ui.broadcast.banner.as_ref().map(|(s, b, _)| (s.as_str(), b.as_str())),
+            ui.broadcast
+                .banner
+                .as_ref()
+                .map(|(s, b, _)| (s.as_str(), b.as_str())),
             Some(("Hero", "Second"))
         );
         ui.activate("broadcast-query");
@@ -924,6 +982,9 @@ mod tests {
         ui.activate("broadcast-urgent 7");
         assert!(ui.broadcast.has_confirm());
         ui.activate("broadcast-confirm-ok");
-        assert_eq!(ui.broadcast_acts.last(), Some(&BroadcastAct::Urgent { id: 7 }));
+        assert_eq!(
+            ui.broadcast_acts.last(),
+            Some(&BroadcastAct::Urgent { id: 7 })
+        );
     }
 }

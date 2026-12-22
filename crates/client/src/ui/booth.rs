@@ -1,5 +1,7 @@
 use super::*;
-use net::{BOOTH_COLS as COLS, BOOTH_HAWK_LIMIT, BOOTH_ROWS as ROWS, BankSlot, BoothAction, BoothView};
+use net::{
+    BOOTH_COLS as COLS, BOOTH_HAWK_LIMIT, BOOTH_ROWS as ROWS, BankSlot, BoothAction, BoothView,
+};
 
 pub(super) const WINDOW_KEY: &str = "0-booth";
 /// `CDlgMsgBox` asking to start vending, centred on the screen.
@@ -142,7 +144,14 @@ impl Ui {
     pub(super) fn booth_start_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
         if self.booth_ask.is_some() {
             let ask = data::text("booth_start");
-            self.confirm(gfx, f, dpi, ASK_KEY, ask, ["booth-start-ok", "booth-start-cancel"]);
+            self.confirm(
+                gfx,
+                f,
+                dpi,
+                ASK_KEY,
+                ask,
+                ["booth-start-ok", "booth-start-cancel"],
+            );
         }
     }
 
@@ -174,7 +183,10 @@ impl Ui {
                 b.drag = None;
                 b.drag_start = None;
             }
-            if matches!(self.chat_focus, ChatFocus::BoothPrice | ChatFocus::BoothHawk) {
+            if matches!(
+                self.chat_focus,
+                ChatFocus::BoothPrice | ChatFocus::BoothHawk
+            ) {
                 self.chat_focus = ChatFocus::None;
             }
         } else {
@@ -210,13 +222,14 @@ impl Ui {
     }
 
     pub fn close_booth(&mut self) {
-        if self.booth.take().is_some()
-            && self.bank.is_none()
-            && std::mem::take(&mut self.shop_bag)
+        if self.booth.take().is_some() && self.bank.is_none() && std::mem::take(&mut self.shop_bag)
         {
             self.bag = false;
         }
-        if matches!(self.chat_focus, ChatFocus::BoothPrice | ChatFocus::BoothHawk) {
+        if matches!(
+            self.chat_focus,
+            ChatFocus::BoothPrice | ChatFocus::BoothHawk
+        ) {
             self.chat_focus = ChatFocus::None;
         }
     }
@@ -236,7 +249,10 @@ impl Ui {
             return false;
         };
         if b.prompt.take().is_some() {
-            if matches!(self.chat_focus, ChatFocus::BoothPrice | ChatFocus::BoothHawk) {
+            if matches!(
+                self.chat_focus,
+                ChatFocus::BoothPrice | ChatFocus::BoothHawk
+            ) {
                 self.chat_focus = ChatFocus::None;
             }
             return true;
@@ -324,8 +340,15 @@ impl Ui {
             )
         };
         let head_px = self.font.fit(&heading, size.x - 92.0, PX);
-        self.title
-            .draw(gfx, f, &heading, at + Vec2::new(PAD, 12.0), head_px, kit::BRASS, dpi);
+        self.title.draw(
+            gfx,
+            f,
+            &heading,
+            at + Vec2::new(PAD, 12.0),
+            head_px,
+            kit::BRASS,
+            dpi,
+        );
 
         let close_pos = at + Vec2::new(size.x - PAD - 30.0, 9.0);
         let close_sz = self.pill.draw_colored(
@@ -339,7 +362,8 @@ impl Ui {
             kit::BRASS,
             dpi,
         );
-        self.hot.push(("booth-close".into(), close_pos, close_sz, true));
+        self.hot
+            .push(("booth-close".into(), close_pos, close_sz, true));
 
         self.item_grid(gfx, f, grid, COLS, ROWS);
         self.hot.push((
@@ -375,19 +399,26 @@ impl Ui {
             let bar_w = (sz.x - 3.0).max(1.0);
             kit::fill(gfx, f, bar_at, Vec2::new(bar_w, bar_h), PRICE_BG);
             let tx = bar_at.x + ((bar_w - tw) * 0.5).round().max(1.0);
-            self.font
-                .draw(gfx, f, &tag, Vec2::new(tx, bar_at.y + 1.0), tag_px, kit::BRASS, dpi);
+            self.font.draw(
+                gfx,
+                f,
+                &tag,
+                Vec2::new(tx, bar_at.y + 1.0),
+                tag_px,
+                kit::BRASS,
+                dpi,
+            );
         }
 
         if mine
             && prompt.is_none()
-            && let Some(stack) = self
-                .booth_drag()
-                .or_else(|| self.bank_drag())
-                .or_else(|| match self.drag {
-                    Some(Spot::Bag(i)) => self.inv.bag[i],
-                    _ => None,
-                })
+            && let Some(stack) =
+                self.booth_drag()
+                    .or_else(|| self.bank_drag())
+                    .or_else(|| match self.drag {
+                        Some(Spot::Bag(i)) => self.inv.bag[i],
+                        _ => None,
+                    })
             && hovered_key
                 .as_deref()
                 .is_some_and(|k| k == "booth-grid" || k.starts_with("booth-item "))
@@ -424,7 +455,8 @@ impl Ui {
                 kit::BRASS,
                 dpi,
             );
-            self.hot.push(("booth-hawk".into(), hawk_pos, hawk_sz, true));
+            self.hot
+                .push(("booth-hawk".into(), hawk_pos, hawk_sz, true));
             if !hawk.is_empty() {
                 let text_x = PAD + hawk_w + 8.0;
                 let max_w = size.x - PAD - text_x - 210.0;
@@ -464,7 +496,8 @@ impl Ui {
                 last_tint,
                 dpi,
             );
-            self.hot.push(("booth-last".into(), last_pos, last_sz, true));
+            self.hot
+                .push(("booth-last".into(), last_pos, last_sz, true));
             let bank_pos = at + Vec2::new(bank_x, footer_y);
             let bank_sz = self.pill.draw_colored(
                 gfx,
@@ -477,7 +510,8 @@ impl Ui {
                 kit::BRASS,
                 dpi,
             );
-            self.hot.push(("booth-bank".into(), bank_pos, bank_sz, true));
+            self.hot
+                .push(("booth-bank".into(), bank_pos, bank_sz, true));
         } else if !hawk.is_empty() {
             let px = self.font.fit(&hawk, size.x - PAD * 2.0, 13.0);
             self.font.draw(
@@ -497,9 +531,7 @@ impl Ui {
                 let box_at = (at + (size - box_sz) * 0.5).round();
                 self.panel(gfx, f, box_at, box_sz);
                 self.hot.push(("booth-modal".into(), box_at, box_sz, false));
-                let item_name = data::get()
-                    .item(stack.id)
-                    .map_or("", |i| i.name.as_str());
+                let item_name = data::get().item(stack.id).map_or("", |i| i.name.as_str());
                 let header = format!("{item_name} — {}", data::text("booth_price"));
                 let hpx = self.font.fit(&header, box_sz.x - 40.0, 13.0);
                 self.font.draw(
@@ -513,7 +545,7 @@ impl Ui {
                 );
                 let field_pos = box_at - at + Vec2::new(55.0, 42.0);
                 self.controls.get_mut("booth-price").unwrap().pos = field_pos;
-        let fp = self.at("booth-price").unwrap();
+                let fp = self.at("booth-price").unwrap();
                 let fs = self.size("booth-price");
                 kit::fill(gfx, f, fp, fs, BLACK);
                 kit::outline(gfx, f, fp, fs, kit::BRASS);
@@ -536,9 +568,20 @@ impl Ui {
                 let start_x = (box_sz.x - 2.0 * w - gap) * 0.5;
                 let btn_y = box_sz.y - kit::PILL.1 as f32 - 14.0;
                 for (key, label) in [("booth-price-ok", ok), ("booth-price-cancel", cancel)] {
-                    let pos = box_at + Vec2::new(start_x + if key == "booth-price-ok" { 0.0 } else { w + gap }, btn_y);
+                    let pos = box_at
+                        + Vec2::new(
+                            start_x
+                                + if key == "booth-price-ok" {
+                                    0.0
+                                } else {
+                                    w + gap
+                                },
+                            btn_y,
+                        );
                     let down = self.down.as_deref() == Some(key);
-                    let sz = self.pill.draw(gfx, f, &self.title, pos, w, label, down, dpi);
+                    let sz = self
+                        .pill
+                        .draw(gfx, f, &self.title, pos, w, label, down, dpi);
                     self.hot.push((key.into(), pos, sz, true));
                 }
             }
@@ -581,18 +624,21 @@ impl Ui {
                 let start_x = (box_sz.x - 2.0 * w - gap) * 0.5;
                 let btn_y = box_sz.y - kit::PILL.1 as f32 - 14.0;
                 for (key, label) in [("booth-hawk-ok", ok), ("booth-hawk-cancel", cancel)] {
-                    let pos = box_at + Vec2::new(start_x + if key == "booth-hawk-ok" { 0.0 } else { w + gap }, btn_y);
+                    let pos = box_at
+                        + Vec2::new(
+                            start_x + if key == "booth-hawk-ok" { 0.0 } else { w + gap },
+                            btn_y,
+                        );
                     let down = self.down.as_deref() == Some(key);
-                    let sz = self.pill.draw(gfx, f, &self.title, pos, w, label, down, dpi);
+                    let sz = self
+                        .pill
+                        .draw(gfx, f, &self.title, pos, w, label, down, dpi);
                     self.hot.push((key.into(), pos, sz, true));
                 }
             }
             Some(BoothPrompt::Buy { stack, price, .. }) => {
-                let item_name = data::get()
-                    .item(stack.id)
-                    .map_or("", |i| i.name.as_str());
-                let ask = data::text("booth_buy")
-                    .replace("%s", item_name);
+                let item_name = data::get().item(stack.id).map_or("", |i| i.name.as_str());
+                let ask = data::text("booth_buy").replace("%s", item_name);
                 // Replace second %s with price.
                 let ask = ask.replacen("%s", &data::number(price), 1);
                 self.confirm(
@@ -687,7 +733,10 @@ impl Ui {
             }
             "booth-hawk-cancel" | "booth-price-cancel" | "booth-buy-cancel" => {
                 b.prompt = None;
-                if matches!(self.chat_focus, ChatFocus::BoothPrice | ChatFocus::BoothHawk) {
+                if matches!(
+                    self.chat_focus,
+                    ChatFocus::BoothPrice | ChatFocus::BoothHawk
+                ) {
                     self.chat_focus = ChatFocus::None;
                 }
             }

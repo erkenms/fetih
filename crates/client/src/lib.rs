@@ -479,7 +479,12 @@ fn push_ellipse_quad(verts: &mut Vec<gfx::Vertex>, center: Vec2, rx: f32, a: f32
     }
     // 2:1 isometric ellipse matching the 64x32 floor diamond.
     let ry = rx * 0.5;
-    let c = [CLICK_BRASS[0], CLICK_BRASS[1], CLICK_BRASS[2], a.clamp(0.0, 1.0)];
+    let c = [
+        CLICK_BRASS[0],
+        CLICK_BRASS[1],
+        CLICK_BRASS[2],
+        a.clamp(0.0, 1.0),
+    ];
     verts.extend([
         gfx::Vertex {
             pos: [center.x - rx, center.y - ry, 0.0],
@@ -526,7 +531,12 @@ fn draw_click_marks(
             } else {
                 let fade_in = (age as f32 / 60.0).min(1.0);
                 let pulse = (age as f32 * 0.008).sin() * 1.4;
-                push_ellipse_quad(&mut rings, center, (26.0 + pulse) * ring_scale, fade_in * 0.98);
+                push_ellipse_quad(
+                    &mut rings,
+                    center,
+                    (26.0 + pulse) * ring_scale,
+                    fade_in * 0.98,
+                );
             }
         } else {
             let t = (age / CLICK_WALK_MS).clamp(0.0, 1.0) as f32;
@@ -1619,7 +1629,11 @@ impl Game {
         self.status = st.clone();
         self.hero.effects.clones = st.clones;
         self.cooldowns = st.cooldowns.iter().copied().collect();
-        let riding_ready = self.cooldowns.get(&skill::RIDING_ID).copied().unwrap_or(0.0);
+        let riding_ready = self
+            .cooldowns
+            .get(&skill::RIDING_ID)
+            .copied()
+            .unwrap_or(0.0);
         self.ui.sync_cast(skill::RIDING_ID, now, riding_ready);
         self.sync_steed();
         if knocked_off {
@@ -2483,8 +2497,15 @@ impl Game {
                 0.0
             }
         } else if action > 0 {
-            self.hero
-                .cast(now, cast_to, action, root, &self.vfs, &self.db, &mut self.model)
+            self.hero.cast(
+                now,
+                cast_to,
+                action,
+                root,
+                &self.vfs,
+                &self.db,
+                &mut self.model,
+            )
         } else {
             0.0
         };
@@ -3916,7 +3937,8 @@ impl Game {
                         && self
                             .spell_rank(id)
                             .is_some_and(|(_, magic, _)| magic.sort == skill::BLADE_TEMPEST);
-                    if now >= self.next_cast && !skill::casts_while_moving(id) && !wait_mounted_jump {
+                    if now >= self.next_cast && !skill::casts_while_moving(id) && !wait_mounted_jump
+                    {
                         onward = self.hero.onward();
                         self.hero.halt();
                     }
@@ -4624,7 +4646,11 @@ impl Game {
                 // Reproject using the current frame's camera so the ring never lags behind the cursor
                 // while the hero runs or the camera scrolls.
                 match live_mouse {
-                    Some(p) => (p, self.world.stacked(self.world.world_to_cell(p)) as f32, is_jump),
+                    Some(p) => (
+                        p,
+                        self.world.stacked(self.world.world_to_cell(p)) as f32,
+                        is_jump,
+                    ),
                     None => (fallback_pos, fallback_ground, is_jump),
                 }
             });
@@ -5718,14 +5744,31 @@ impl Game {
                 if alpha <= 0.01 {
                     continue;
                 }
-                let p = d.pos + d.vel * ((now - d.start) as f32 * 0.001) - Vec2::new(0.0, d.ground + size * 0.2);
+                let p = d.pos + d.vel * ((now - d.start) as f32 * 0.001)
+                    - Vec2::new(0.0, d.ground + size * 0.2);
                 let half = size * 0.5;
                 let c = [1.0, 1.0, 1.0, alpha];
                 let verts = [
-                    gfx::Vertex { pos: [p.x - half, p.y - half * 0.65, 0.0], uv: [0.0, 0.0], color: c },
-                    gfx::Vertex { pos: [p.x + half, p.y - half * 0.65, 0.0], uv: [1.0, 0.0], color: c },
-                    gfx::Vertex { pos: [p.x + half, p.y + half * 0.65, 0.0], uv: [1.0, 1.0], color: c },
-                    gfx::Vertex { pos: [p.x - half, p.y + half * 0.65, 0.0], uv: [0.0, 1.0], color: c },
+                    gfx::Vertex {
+                        pos: [p.x - half, p.y - half * 0.65, 0.0],
+                        uv: [0.0, 0.0],
+                        color: c,
+                    },
+                    gfx::Vertex {
+                        pos: [p.x + half, p.y - half * 0.65, 0.0],
+                        uv: [1.0, 0.0],
+                        color: c,
+                    },
+                    gfx::Vertex {
+                        pos: [p.x + half, p.y + half * 0.65, 0.0],
+                        uv: [1.0, 1.0],
+                        color: c,
+                    },
+                    gfx::Vertex {
+                        pos: [p.x - half, p.y + half * 0.65, 0.0],
+                        uv: [0.0, 1.0],
+                        color: c,
+                    },
                 ];
                 let depth = gfx::ground_depth(d.pos, d.ground) - 18.0;
                 f.effect(
@@ -5756,13 +5799,10 @@ impl Game {
         if let Some(sky) = &sky {
             air::before(f, sky);
         }
-        let sand = gfx
-            .look()
-            .sand
-            .max(match gfx.front {
-                Some((air::Gust::Sand, [come, gone])) => come * (1.0 - gone),
-                _ => 0.0,
-            });
+        let sand = gfx.look().sand.max(match gfx.front {
+            Some((air::Gust::Sand, [come, gone])) => come * (1.0 - gone),
+            _ => 0.0,
+        });
         air::sand(gfx, f, (view_min, view_max), now / 1000.0, sand, |p| {
             self.world.dry(p)
         });
@@ -5826,16 +5866,8 @@ impl Game {
             } else {
                 camera.origin
             };
-            self.effects.draw_screen(
-                &self.vfs,
-                gfx,
-                f,
-                effect,
-                from,
-                cover,
-                now - start,
-                false,
-            );
+            self.effects
+                .draw_screen(&self.vfs, gfx, f, effect, from, cover, now - start, false);
         }
         if let Some((effect, start)) = self.region_title.playing {
             self.effects.draw_screen(
@@ -6067,27 +6099,31 @@ impl Game {
         // `C2DMapItem::Show`: name centred above the item, which the zoom moves but doesn't size.
         // Always shown (like role names) with the hovered item drawn last so it stays readable.
         if !hide_tags {
-            let draw_item_tag =
-                |gfx: &mut Gfx, ui_frame: &mut gfx::Frame, map_icons: &tq::map::AniTable, ui: &ui::Ui, world: &World, g: &GroundItem| {
-                    let key1 = g.type_id.to_string();
-                    let key2 = (3_000_000 + g.type_id).to_string();
-                    let icon_h = Self::ground_item_section(map_icons, &key1, &key2)
-                        .and_then(|s| map_icons.get(s, 0))
-                        .and_then(|p| gfx.texture_size(p))
-                        .map_or(52.0, |sz| Self::ground_item_draw_size(sz).y);
-                    let anchor = world.cell_to_world(g.cell)
-                        - Vec2::new(0.0, world.stacked(g.cell) as f32 + icon_h * 0.5);
-                    let head = to_screen(anchor);
-                    if head.x < -100.0
-                        || head.x > screen.x + 100.0
-                        || head.y < 0.0
-                        || head.y > screen.y + 40.0
-                    {
-                        return;
-                    }
-                    let top = Vec2::new(head.x, head.y - line);
-                    ui.ground_label(gfx, ui_frame, g.type_id, top, dpi);
-                };
+            let draw_item_tag = |gfx: &mut Gfx,
+                                 ui_frame: &mut gfx::Frame,
+                                 map_icons: &tq::map::AniTable,
+                                 ui: &ui::Ui,
+                                 world: &World,
+                                 g: &GroundItem| {
+                let key1 = g.type_id.to_string();
+                let key2 = (3_000_000 + g.type_id).to_string();
+                let icon_h = Self::ground_item_section(map_icons, &key1, &key2)
+                    .and_then(|s| map_icons.get(s, 0))
+                    .and_then(|p| gfx.texture_size(p))
+                    .map_or(52.0, |sz| Self::ground_item_draw_size(sz).y);
+                let anchor = world.cell_to_world(g.cell)
+                    - Vec2::new(0.0, world.stacked(g.cell) as f32 + icon_h * 0.5);
+                let head = to_screen(anchor);
+                if head.x < -100.0
+                    || head.x > screen.x + 100.0
+                    || head.y < 0.0
+                    || head.y > screen.y + 40.0
+                {
+                    return;
+                }
+                let top = Vec2::new(head.x, head.y - line);
+                ui.ground_label(gfx, ui_frame, g.type_id, top, dpi);
+            };
             for (i, g) in self.ground.iter().enumerate() {
                 if hovered_ground != Some(i) {
                     draw_item_tag(
@@ -6250,7 +6286,11 @@ impl Game {
                             let h = (count / 2) * 12;
                             if count % 2 > 0 { h + 6 } else { h }
                         } as f32;
-                        let (base_x, base_y) = if count == 1 { (13.0, 12.0) } else { (18.0, 15.0) };
+                        let (base_x, base_y) = if count == 1 {
+                            (13.0, 12.0)
+                        } else {
+                            (18.0, 15.0)
+                        };
                         let mut dx = at.x + (base_x - half) * s;
                         let mut dy = at.y + base_y * s;
                         for ch in digits.bytes() {
@@ -7282,9 +7322,7 @@ fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Receiver<tq::tex::Rgba> {
         world.minimap_bridges(),
     );
     std::thread::spawn(move || {
-        let _ = tx.send(world::bake_minimap(
-            &vfs, tw, th, &tiles, tile_px, &bridges,
-        ));
+        let _ = tx.send(world::bake_minimap(&vfs, tw, th, &tiles, tile_px, &bridges));
     });
     rx
 }
@@ -9952,15 +9990,24 @@ fn a_parked_steed_waits_comes_when_called_and_rests_once_sent_off() {
 
     // Shift+G resolves to ParkSteed; G and Ctrl+G resolve to Ride.
     assert_eq!(
-        game.resolve(Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::SHIFT)),
+        game.resolve(Binding::new(
+            Button::Key(KeyCode::KeyG),
+            ModifiersState::SHIFT
+        )),
         Some(Action::ParkSteed)
     );
     assert_eq!(
-        game.resolve(Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::empty())),
+        game.resolve(Binding::new(
+            Button::Key(KeyCode::KeyG),
+            ModifiersState::empty()
+        )),
         Some(Action::Ride)
     );
     assert_eq!(
-        game.resolve(Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::CONTROL)),
+        game.resolve(Binding::new(
+            Button::Key(KeyCode::KeyG),
+            ModifiersState::CONTROL
+        )),
         Some(Action::Ride)
     );
 
@@ -9985,7 +10032,8 @@ fn a_parked_steed_waits_comes_when_called_and_rests_once_sent_off() {
 
     // Close recall (within 3 cells): the rider goes to where it stands.
     let steed_pos = game.online.steeds[0].pos;
-    game.hero.blink(&game.world, start + IVec2::new(2, 0), 800.0);
+    game.hero
+        .blink(&game.world, start + IVec2::new(2, 0), 800.0);
     game.press_binding(
         Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::empty()),
         None,
@@ -10002,7 +10050,8 @@ fn a_parked_steed_waits_comes_when_called_and_rests_once_sent_off() {
         None,
         1500.0,
     );
-    game.hero.blink(&game.world, start + IVec2::new(10, 0), 1600.0);
+    game.hero
+        .blink(&game.world, start + IVec2::new(10, 0), 1600.0);
     game.press_binding(
         Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::empty()),
         None,
@@ -10104,7 +10153,12 @@ fn floor_click_marks_walk_and_jump_landings() {
     game.monsters.clear();
     let start = game.hero.cell;
     let walk_to = game.world.cell_to_world(start + IVec2::new(3, 0));
-    game.mouse_press(MouseButton::Left, ModifiersState::empty(), Some(walk_to), 0.0);
+    game.mouse_press(
+        MouseButton::Left,
+        ModifiersState::empty(),
+        Some(walk_to),
+        0.0,
+    );
     assert_eq!(game.click_marks.len(), 1);
     assert_eq!(game.click_marks[0].jump_cell, None);
     assert_eq!(game.click_marks[0].pos, walk_to);
@@ -10121,7 +10175,10 @@ fn floor_click_marks_walk_and_jump_landings() {
     game.update(160.0);
     assert_eq!(game.click_marks.len(), 1);
     assert!(game.drag_active);
-    assert_eq!(game.drag_mark.map(|(p, _, j)| (p, j)), Some((dragged, false)));
+    assert_eq!(
+        game.drag_mark.map(|(p, _, j)| (p, j)),
+        Some((dragged, false))
+    );
     game.mouse_release(MouseButton::Left, Some(dragged), 170.0);
     game.steer(ModifiersState::empty(), Some(dragged));
     game.update(CLICK_WALK_MS + 200.0);
@@ -11868,5 +11925,8 @@ fn blade_tempest_cancels_a_walk_in_progress() {
         game.update(100.0 + f64::from(t) * 20.0);
     }
     assert_eq!(game.hero.cell, end);
-    assert!(!game.hero.is_moving(), "hero must stop where the dash lands");
+    assert!(
+        !game.hero.is_moving(),
+        "hero must stop where the dash lands"
+    );
 }

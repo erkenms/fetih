@@ -1541,10 +1541,7 @@ impl World {
             },
         );
         if let Some(npc_id) = p.talking_npc
-            && self
-                .npcs
-                .get(&npc_id)
-                .is_none_or(|n| !n.in_view(map, cell))
+            && self.npcs.get(&npc_id).is_none_or(|n| !n.in_view(map, cell))
         {
             Self::close_npc(&self.npcs, p);
         }
@@ -2849,7 +2846,11 @@ impl World {
         };
         match option {
             0 => {
-                self.players.get_mut(&conn).unwrap().marry_candidates.clear();
+                self.players
+                    .get_mut(&conn)
+                    .unwrap()
+                    .marry_candidates
+                    .clear();
                 let mut dlg = npc::DialogBuilder::new();
                 if let Some(spouse) = self.players[&conn].hero.spouse.clone() {
                     dlg = dlg.text(Line::new("marry_already").with(Arg::Name(spouse)));
@@ -2927,7 +2928,11 @@ impl World {
                 let Some(target) = self.players[&conn].marry_candidates.get(idx).copied() else {
                     return;
                 };
-                self.players.get_mut(&conn).unwrap().marry_candidates.clear();
+                self.players
+                    .get_mut(&conn)
+                    .unwrap()
+                    .marry_candidates
+                    .clear();
                 if !self.can_marry_pair(conn, target, npc_id) {
                     show(
                         self,
@@ -3017,7 +3022,13 @@ impl World {
                 }
                 let my_name = hero.name.clone();
                 self.set_items(conn, hero);
-                self.tell_near(conn, Down::Spouse { id: conn, spouse: None });
+                self.tell_near(
+                    conn,
+                    Down::Spouse {
+                        id: conn,
+                        spouse: None,
+                    },
+                );
                 if let Some(ex_id) = ex_conn {
                     self.tell_near(
                         ex_id,
@@ -3442,8 +3453,7 @@ impl World {
                                 to.clone(),
                             )));
                             p.tell(Down::Notice(
-                                net::Line::new("whisper_offline")
-                                    .with(net::Arg::Name(to)),
+                                net::Line::new("whisper_offline").with(net::Arg::Name(to)),
                             ));
                         }
                     }
@@ -3667,7 +3677,8 @@ impl World {
                     q.hero.alt_on,
                 );
                 let hands_alt = q.hero.alt_on
-                    && (q.hero
+                    && (q
+                        .hero
                         .alt
                         .get(Gear::Right as usize)
                         .and_then(|s| *s)
@@ -3818,9 +3829,7 @@ impl World {
                 let p = &self.players[&conn];
                 let Some(trade) = &p.trade else { return };
                 let with = trade.with;
-                if revision != trade.revision
-                    || far(p.cell(), self.players[&with].cell()) > VIEW
-                {
+                if revision != trade.revision || far(p.cell(), self.players[&with].cell()) > VIEW {
                     return;
                 }
                 let p = self.players.get_mut(&conn).unwrap();
@@ -5229,7 +5238,10 @@ mod tests {
         assert_eq!(world.spawns[first].toml, None);
         assert_eq!(world.spawns[second].toml, Some(0));
         assert_eq!(world.portals(map).len(), portals.len() + 1);
-        assert_eq!(world.map_revives[&map], Some(data::Place { map: to, at: land }));
+        assert_eq!(
+            world.map_revives[&map],
+            Some(data::Place { map: to, at: land })
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -5786,7 +5798,13 @@ mod tests {
         assert!(saw_refusal);
 
         // Visible target returns active (alternate) weapon and position.
-        world.players.get_mut(&2).unwrap().fight.status.invisible_until = 0.0;
+        world
+            .players
+            .get_mut(&2)
+            .unwrap()
+            .fight
+            .status
+            .invisible_until = 0.0;
         world.handle(1, Up::ViewEquip { hero: 2 });
         let mut got = None;
         while let Ok(msg) = one.try_recv() {
@@ -5796,7 +5814,10 @@ mod tests {
         }
         let info = got.expect("expected Down::PeerEquip");
         assert_eq!(info.name, "Target");
-        assert_eq!(info.worn[rules::gear::Gear::Right as usize], Some(alt_weapon));
+        assert_eq!(
+            info.worn[rules::gear::Gear::Right as usize],
+            Some(alt_weapon)
+        );
         assert_eq!(info.worn_pos[rules::gear::Gear::Right as usize], [1, 2]);
     }
 
@@ -7408,13 +7429,21 @@ mod tests {
         }
         let d = alice_details.expect("sender receives target whisper details");
         assert!(d.online);
-        assert_eq!((d.id, d.name.as_str(), d.level, d.face, d.nobility_rank), (2, "Bob", 85, 12, 1));
+        assert_eq!(
+            (d.id, d.name.as_str(), d.level, d.face, d.nobility_rank),
+            (2, "Bob", 85, 12, 1)
+        );
         assert_eq!(d.spouse.as_deref(), Some("Alice"));
         let mut bob_said = None;
         let mut bob_details = None;
         for msg in bob.try_iter() {
             match msg {
-                Down::Said { channel: net::WHISPER_CHAT, from, to, body } => {
+                Down::Said {
+                    channel: net::WHISPER_CHAT,
+                    from,
+                    to,
+                    body,
+                } => {
                     bob_said = Some((from, to, body));
                 }
                 Down::WhisperDetails(d) => bob_details = Some(d),
@@ -7426,7 +7455,11 @@ mod tests {
 
         // Cross-map ViewEquip succeeds for online heroes.
         world.handle(1, Up::ViewEquip { hero: 2 });
-        assert!(alice.try_iter().any(|m| matches!(m, Down::PeerEquip(e) if e.name == "Bob")));
+        assert!(
+            alice
+                .try_iter()
+                .any(|m| matches!(m, Down::PeerEquip(e) if e.name == "Bob"))
+        );
     }
 
     #[test]
@@ -8167,10 +8200,9 @@ mod tests {
         );
         let msgs: Vec<_> = inbox.try_iter().collect();
         let home = world.home();
-        assert!(
-            msgs.iter()
-                .any(|m| matches!(m, Down::Place { map, cell } if *map == home.map && *cell == home.at))
-        );
+        assert!(msgs.iter().any(
+            |m| matches!(m, Down::Place { map, cell } if *map == home.map && *cell == home.at)
+        ));
         assert_eq!(world.players[&1].hero.map, self::map("twin_city"));
         assert_eq!(world.players[&1].hero.cell, home.at);
         assert_eq!(world.players[&1].hero.silver, 150);
@@ -8266,11 +8298,7 @@ mod tests {
 
         // Open bank directly from booth without a bank NPC.
         w.handle(1, Up::Booth(OpenBank));
-        assert!(
-            seller_rx
-                .try_iter()
-                .any(|m| matches!(m, Down::BankOpen(_)))
-        );
+        assert!(seller_rx.try_iter().any(|m| matches!(m, Down::BankOpen(_))));
 
         // List bag item at cell 0 for 1200 silver and bank item at cell 2 for 2500 silver.
         w.handle(
@@ -8728,8 +8756,14 @@ mod tests {
         );
         assert_eq!(w.players[&1].hero.spouse.as_deref(), Some("Eve"));
         assert_eq!(w.players[&2].hero.spouse.as_deref(), Some("Adam"));
-        assert_eq!(w.db.hero("Adam").unwrap().unwrap().spouse.as_deref(), Some("Eve"));
-        assert_eq!(w.db.hero("Eve").unwrap().unwrap().spouse.as_deref(), Some("Adam"));
+        assert_eq!(
+            w.db.hero("Adam").unwrap().unwrap().spouse.as_deref(),
+            Some("Eve")
+        );
+        assert_eq!(
+            w.db.hero("Eve").unwrap().unwrap().spouse.as_deref(),
+            Some("Adam")
+        );
         assert!(
             in1.try_iter()
                 .any(|m| matches!(m, Down::Spouse { id: 1, spouse: Some(ref s) } if s == "Eve"))
@@ -9133,7 +9167,13 @@ mod tests {
 
         // Rival is now on the 60 s riding cooldown after being Spooked off.
         let now = world.now();
-        assert!(world.players[&2].fight.status.cooldown(rules::skill::RIDING_ID) > now);
+        assert!(
+            world.players[&2]
+                .fight
+                .status
+                .cooldown(rules::skill::RIDING_ID)
+                > now
+        );
         world.handle(
             2,
             Up::Cast {
@@ -9145,7 +9185,14 @@ mod tests {
         assert!(!world.players[&2].fight.status.mounted);
 
         // Once the cooldown ends, Rival remounts, then Rider uses WarCry to dismount Rival in AoE.
-        world.players.get_mut(&2).unwrap().fight.status.cooldowns.clear();
+        world
+            .players
+            .get_mut(&2)
+            .unwrap()
+            .fight
+            .status
+            .cooldowns
+            .clear();
         world.handle(
             2,
             Up::Cast {
@@ -9214,7 +9261,14 @@ mod tests {
         world.handle(1, Up::Command(net::Command::Refill));
         assert_eq!(world.players[&1].fight.status.vigor, 4000);
         // Attacking without a crop put Riding on cooldown; clear it to test mounted combat.
-        world.players.get_mut(&1).unwrap().fight.status.cooldowns.clear();
+        world
+            .players
+            .get_mut(&1)
+            .unwrap()
+            .fight
+            .status
+            .cooldowns
+            .clear();
         world.handle(
             1,
             Up::Cast {

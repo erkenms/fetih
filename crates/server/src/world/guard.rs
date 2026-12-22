@@ -10,7 +10,7 @@ use rules::geo::{self, paces};
 use rules::skill::BLOW_MS;
 
 use super::{
-    Gait, JUMP_FRAME_MS, JUMP_MS, Map, Monster, NEIGHBORS, STEP_MS, KEEP_SIGHT, World, squeezes,
+    Gait, JUMP_FRAME_MS, JUMP_MS, KEEP_SIGHT, Map, Monster, NEIGHBORS, STEP_MS, World, squeezes,
 };
 
 /// How far past its reach a guard's blow still lands: it lunges after who runs.

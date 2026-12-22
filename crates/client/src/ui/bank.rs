@@ -64,9 +64,7 @@ impl Ui {
     }
 
     pub fn close_bank(&mut self) {
-        if self.bank.take().is_some()
-            && self.booth.is_none()
-            && std::mem::take(&mut self.shop_bag)
+        if self.bank.take().is_some() && self.booth.is_none() && std::mem::take(&mut self.shop_bag)
         {
             self.bag = false;
         }

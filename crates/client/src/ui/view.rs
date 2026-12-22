@@ -76,7 +76,10 @@ impl Ui {
 
     pub(super) fn view_btn_at(&self) -> Vec2 {
         let bar = self.bar_at();
-        Vec2::new(bar.x + bar::SIZE.x - BTN_SIZE.x, bar.y - BTN_SIZE.y - BTN_GAP)
+        Vec2::new(
+            bar.x + bar::SIZE.x - BTN_SIZE.x,
+            bar.y - BTN_SIZE.y - BTN_GAP,
+        )
     }
 
     /// `CDlgViewData` (`580-4168`, `Button411`): magnifying-glass toggle button.
@@ -133,8 +136,15 @@ impl Ui {
 
         let page = at + PAGE_OFFSET;
         let name_px = self.font.fit(&info.name, HEADER_W, PX);
-        self.font
-            .draw(gfx, f, &info.name, page + Vec2::new(1.0, 2.0), name_px, NAME_COLOR, dpi);
+        self.font.draw(
+            gfx,
+            f,
+            &info.name,
+            page + Vec2::new(1.0, 2.0),
+            name_px,
+            NAME_COLOR,
+            dpi,
+        );
         let class_name = self.profession_name(Profession(info.profession));
         if !class_name.is_empty() {
             let class_px = self.font.fit(class_name, HEADER_W, 12.0);
@@ -156,16 +166,29 @@ impl Ui {
             self.item_well(gfx, f, pos, inner);
             for col in 1..w as usize {
                 let x = f.snap_point(pos + Vec2::X * (col as f32 * DOLL_GRID)).x - line;
-                kit::fill(gfx, f, Vec2::new(x, pos.y), Vec2::new(line, inner.y), [0., 0., 0., 0.65]);
+                kit::fill(
+                    gfx,
+                    f,
+                    Vec2::new(x, pos.y),
+                    Vec2::new(line, inner.y),
+                    [0., 0., 0., 0.65],
+                );
             }
             for row in 1..h as usize {
                 let y = f.snap_point(pos + Vec2::Y * (row as f32 * DOLL_GRID)).y - line;
-                kit::fill(gfx, f, Vec2::new(pos.x, y), Vec2::new(inner.x, line), [0., 0., 0., 0.65]);
+                kit::fill(
+                    gfx,
+                    f,
+                    Vec2::new(pos.x, y),
+                    Vec2::new(inner.x, line),
+                    [0., 0., 0., 0.65],
+                );
             }
             if let Some(stack) = inv.worn[gear as usize] {
                 let (iw, ih) = rules::gear::size(stack.id);
                 let (iw, ih) = (iw.min(w as usize), ih.min(h as usize));
-                let [col, row] = rules::gear::clamp_gear_pos(gear, stack.id, worn_pos[gear as usize]);
+                let [col, row] =
+                    rules::gear::clamp_gear_pos(gear, stack.id, worn_pos[gear as usize]);
                 let (item_pos, item_size) = f.snap_rect(
                     pos + Vec2::new(col as f32, row as f32) * DOLL_GRID,
                     Vec2::new(iw as f32, ih as f32) * DOLL_GRID,
@@ -214,8 +237,15 @@ impl Ui {
         if let Some(spouse) = &info.spouse {
             let line = format!("{}: {spouse}", data::text("role_spouse"));
             let px = self.font.fit(&line, 198.0, 12.0);
-            self.font
-                .draw(gfx, f, &line, page + Vec2::new(1.0, 412.0), px, SUB_COLOR, dpi);
+            self.font.draw(
+                gfx,
+                f,
+                &line,
+                page + Vec2::new(1.0, 412.0),
+                px,
+                SUB_COLOR,
+                dpi,
+            );
         }
     }
 }

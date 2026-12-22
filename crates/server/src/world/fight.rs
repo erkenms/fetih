@@ -1484,9 +1484,10 @@ impl World {
             return false;
         }
         p.fight.status.mounted = false;
-        p.fight
-            .status
-            .cool(rules::skill::RIDING_ID, now + rules::gear::RIDING_COOLDOWN_MS);
+        p.fight.status.cool(
+            rules::skill::RIDING_ID,
+            now + rules::gear::RIDING_COOLDOWN_MS,
+        );
         self.refresh_look(id);
         self.send_me(id);
         true
@@ -2187,8 +2188,7 @@ impl World {
                 .cloned()
             {
                 if paces(steed.cell, p.cell()) <= rules::gear::STEED_VAULT_CELLS {
-                    let move_owner =
-                        steed.cell != p.cell() && self.walkable(steed.map, steed.cell);
+                    let move_owner = steed.cell != p.cell() && self.walkable(steed.map, steed.cell);
                     self.remove_steed(id, true);
                     if move_owner {
                         let cell = steed.cell.to_array();

@@ -1325,10 +1325,10 @@ impl Game {
                     && let Some(npc) = o.npcs.iter().find(|n| n.id == view.npc)
                 {
                     // Face away from the ShopFlag across the carpet toward buyers.
-                    let face_to = npc
-                        .carpet
-                        .as_ref()
-                        .map_or(self.world.cell_to_world(npc.cell + IVec2::new(4, 0)), |(_, pos, _)| *pos);
+                    let face_to = npc.carpet.as_ref().map_or(
+                        self.world.cell_to_world(npc.cell + IVec2::new(4, 0)),
+                        |(_, pos, _)| *pos,
+                    );
                     self.hero.turn_to(face_to);
                 }
                 self.ui.open_booth(view);

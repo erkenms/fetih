@@ -353,8 +353,12 @@ impl Pill {
         if ups.is_empty() || downs.is_empty() {
             return None;
         }
-        let up = blank(&ups, PILL.0, CAP, |p| p[0] > 110 && p[0] as i32 > p[2] as i32 + 20);
-        let down = blank(&downs, PILL.0, CAP, |p| (p[0] as u32 + p[1] as u32 + p[2] as u32) < 210);
+        let up = blank(&ups, PILL.0, CAP, |p| {
+            p[0] > 110 && p[0] as i32 > p[2] as i32 + 20
+        });
+        let down = blank(&downs, PILL.0, CAP, |p| {
+            (p[0] as u32 + p[1] as u32 + p[2] as u32) < 210
+        });
         Some(Self {
             keys: ["pill up", "pill down"],
             cap: CAP,
@@ -368,7 +372,12 @@ impl Pill {
         const SIZE: (u32, u32) = (87, 22);
         let read = |click: &str| {
             ["Lily", "WhiteRose"]
-                .map(|n| format!("Pos{n}Btn{}", if click.is_empty() { "Normal" } else { click }))
+                .map(|n| {
+                    format!(
+                        "Pos{n}Btn{}",
+                        if click.is_empty() { "Normal" } else { click }
+                    )
+                })
                 .into_iter()
                 .chain([format!("PosTodayGive{click}")])
                 .map(|n| {

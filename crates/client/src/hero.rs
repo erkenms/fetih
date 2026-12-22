@@ -803,7 +803,12 @@ impl Hero {
             (true, _) => 180.0,
             (false, Act::Jump { .. }) => 150.0,
             (false, Act::Gesture { action: SIT, .. }) => 85.0,
-            (false, Act::Gesture { action: 270 | 271, .. }) => 70.0,
+            (
+                false,
+                Act::Gesture {
+                    action: 270 | 271, ..
+                },
+            ) => 70.0,
             (false, _) => 128.0,
         };
         self.pos - Vec2::new(0.0, self.lift + height)
@@ -1179,11 +1184,9 @@ impl Hero {
     ) -> f32 {
         let mount_stride = if self.mounted {
             match self.last_mount_stride {
-                Some((m_act, m_frame, m_step, at)) if now - at < 100.0 => Some((
-                    m_act,
-                    m_frame + (now - at).max(0.0) as f32 / m_step,
-                    m_step,
-                )),
+                Some((m_act, m_frame, m_step, at)) if now - at < 100.0 => {
+                    Some((m_act, m_frame + (now - at).max(0.0) as f32 / m_step, m_step))
+                }
                 _ => Some((CHARGE, 0.0, self.movement.frame_ms)),
             }
         } else {
@@ -2043,7 +2046,8 @@ impl Hero {
                             drop.start_arc.max(24.0) * (1.0 - s * s)
                         };
                         let frames = model.frames(vfs, db, drop.mount_action).max(1) as f32;
-                        mount_pose = Some((drop.mount_action, (elapsed / ATTACK_FRAME_MS) % frames));
+                        mount_pose =
+                            Some((drop.mount_action, (elapsed / ATTACK_FRAME_MS) % frames));
                         let air_rider = self.airborne() && elapsed <= drop.jump_rem;
                         let rider_pitch = if air_rider {
                             0.0
@@ -2066,7 +2070,8 @@ impl Hero {
                     }
                     MountAnim::Vault => {
                         let frames = model.frames(vfs, db, drop.mount_action).max(1) as f32;
-                        mount_pose = Some((drop.mount_action, (elapsed / ATTACK_FRAME_MS) % frames));
+                        mount_pose =
+                            Some((drop.mount_action, (elapsed / ATTACK_FRAME_MS) % frames));
                         // Horse stays planted and springs cleanly from sitting (250) to standing (100).
                         let sit_w = 1.0 - smooth(s / 0.62);
                         if sit_w > 0.01 {
@@ -2106,8 +2111,11 @@ impl Hero {
                         } else {
                             -9.0 * (PI * ((s - 0.5) / 0.5)).sin()
                         };
-                        let rider_roll = if drop.rider_lead.x >= 0.0 { 14.0 } else { -14.0 }
-                            * (PI * s).sin();
+                        let rider_roll = if drop.rider_lead.x >= 0.0 {
+                            14.0
+                        } else {
+                            -14.0
+                        } * (PI * s).sin();
                         mount_offset = Some(role::MountOffset {
                             feet: Vec2::ZERO,
                             rider_feet: drop.rider_lead * (1.0 - ease),
