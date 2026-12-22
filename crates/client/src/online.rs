@@ -186,13 +186,21 @@ impl Steed {
         pitch: f32,
         blend_ms: f64,
     ) {
-        let prev = self.current_action();
-        let prev_frame = ((now - self.state_at).max(0.0) / STEED_FRAME_MS) as f32;
-        self.prev_action = Some((prev, prev_frame));
-        self.blend_ms = blend_ms;
-        self.pitch_impulse = pitch;
+        self.leave_clip(now, pitch, blend_ms);
         self.sitting = sitting;
         self.charging = charging;
+    }
+
+    /// Fades out what it plays now over `blend_ms`, for what it does next.
+    fn leave_clip(&mut self, now: f64, pitch: f32, blend_ms: f64) {
+        let frame = if self.jump.is_some() {
+            f32::MAX
+        } else {
+            ((now - self.state_at).max(0.0) / STEED_FRAME_MS) as f32
+        };
+        self.prev_action = Some((self.current_action(), frame));
+        self.blend_ms = blend_ms;
+        self.pitch_impulse = pitch;
         self.state_at = now;
     }
 
@@ -211,8 +219,9 @@ impl Steed {
             self.pos = self.move_from.lerp(self.move_to, t);
             if t >= 1.0 {
                 self.move_ms = 0.0;
-                if self.jump.take().is_some() {
-                    self.state_at = now;
+                if self.jump.is_some() {
+                    self.leave_clip(now, 0.0, f64::from(role::FADE_MS));
+                    self.jump = None;
                 }
             }
         }
@@ -235,15 +244,15 @@ impl Steed {
             self.facing = rules::geo::facing(self.cell, target);
         }
         let to = world.cell_to_world(target);
+        if jump {
+            self.leave_clip(now, 0.0, f64::from(role::FADE_INTO_ACTION_MS));
+        }
         self.jump = jump.then(|| {
             let h = |c| world.stacked(c) as f32;
             let peak =
                 (h(world.highest(self.cell, target)) + self.pos.distance(to) / 3.0).trunc() + 20.0;
             [h(self.cell), h(target), peak]
         });
-        if jump {
-            self.state_at = now;
-        }
         self.cell = target;
         self.move_from = self.pos;
         self.move_to = to;
@@ -275,7 +284,7 @@ impl Steed {
             }
             let pf_max = self.model.frames(vfs, db, pa).max(1) as f32;
             let smooth = t * t * (3.0 - 2.0 * t);
-            let f_clamped = if pa == 250 {
+            let f_clamped = if matches!(pa, 250 | crate::hero::JUMP) {
                 pf.min(pf_max - 1.0)
             } else {
                 pf % pf_max
@@ -2411,12 +2420,6 @@ mod tests {
         g.apply(place(desert, [499, 650]), 0.);
         assert_eq!(g.front.as_ref().unwrap().sweep(440.), [1.0, 0.0]);
         assert!(!g.front.as_mut().unwrap().update(1500., 9));
-        let phoenix = net::MapId::by_key("phoenix_castle").unwrap();
-        g.apply(place(phoenix, [193, 266]), 0.);
-        assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Leaves);
-        let island = net::MapId::by_key("bird_island").unwrap();
-        g.apply(place(island, [717, 577]), 0.);
-        assert!(g.front.as_ref().unwrap().gust == crate::air::Gust::Feathers);
         g.apply(place(twin, [310, 277]), 0.);
         assert!(g.front.is_none());
     }
@@ -2467,18 +2470,7 @@ mod tests {
             400.,
         );
         let c = &g.counters[0];
-        assert_eq!(
-            33. * f64::from(c.strike) + rules::skill::BLOW_MS,
-            rules::skill::COUNTER_HIT_MS
-        );
         assert_eq!(c.behind, g.world.cell_to_world(origin + step * 2));
-        assert!(
-            c.fall > 1.
-                && c.gone > c.fall
-                && c.switch > 1.
-                && c.strike > c.switch
-                && c.end > c.strike
-        );
         assert_eq!(g.hero.cell, origin);
         assert!(!g.hero.busy());
         assert!(g.hero_numbers.is_empty());

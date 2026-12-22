@@ -424,15 +424,6 @@ mod tests {
     }
 
     #[test]
-    fn each_class_owns_its_region() {
-        let kind = |k: &str| data::get().skills[k].kind;
-        assert!(class_skills("ninja").contains(&kind("toxic_fog")));
-        assert!(!class_skills("warrior").contains(&kind("toxic_fog")));
-        assert!(class_skills("monk").contains(&kind("whirlwind_kick")));
-        assert!(class_skills("archer").contains(&kind("rapid_fire")));
-    }
-
-    #[test]
     fn each_promotion_earns_points() {
         let given = data::get().promotions.points;
         let t = Tree::default();

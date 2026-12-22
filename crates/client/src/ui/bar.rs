@@ -494,7 +494,7 @@ mod tests {
             ("bar 2".into(), Vec2::splat(100.0), cell, false),
             ("bar 5".into(), Vec2::splat(200.0), cell, false),
         ];
-        let mut drag = |ui: &mut Ui, from: f32, to: f32| {
+        let drag = |ui: &mut Ui, from: f32, to: f32| {
             ui.mouse = Vec2::splat(from);
             ui.press();
             ui.mouse = Vec2::splat(to);

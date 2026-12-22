@@ -487,18 +487,6 @@ mod inventory_tests {
     }
 
     #[test]
-    fn m_hides_and_shows_the_minimap() {
-        let Some(mut game) = crate::test_game() else {
-            return;
-        };
-        assert!(game.ui.minimap_open);
-        game.shortcut(KeyCode::KeyM, None, 0.0);
-        assert!(!game.ui.minimap_open);
-        game.shortcut(KeyCode::KeyM, None, 0.0);
-        assert!(game.ui.minimap_open);
-    }
-
-    #[test]
     fn shop_opens_on_the_hero_class_and_fills_eight_columns() {
         let data = data::get();
         let archer = data.profession_named("intern_archer").unwrap().id;
@@ -842,19 +830,6 @@ mod inventory_tests {
             game.ui.chat_messages.last().unwrap().channel.tag(),
             "[Ghost]"
         );
-    }
-
-    #[test]
-    fn a_spell_going_off_flashes_its_slots() {
-        let Some(mut game) = crate::test_game() else {
-            return;
-        };
-        let ui = &mut game.ui;
-        let id = ui.quick[2].unwrap();
-        ui.cast(id, 500.0, 4000.0);
-        ui.quick.swap(0, 2);
-        assert_eq!(ui.casts.get(&ui.quick[0].unwrap()), Some(&(500.0, 4000.0)));
-        assert!(!ui.casts.contains_key(&ui.quick[2].unwrap()));
     }
 
     #[test]

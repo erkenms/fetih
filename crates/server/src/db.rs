@@ -562,4 +562,62 @@ mod account_tests {
         assert!(db.banned(accounts[0])?);
         Ok(())
     }
+
+    fn one_hero() -> Result<Db> {
+        let db = Db::open(Path::new(":memory:"))?;
+        db.0.execute(
+            "INSERT INTO account (id, email, password) VALUES (1, 'a@example.org', '')",
+            [],
+        )?;
+        db.create("Bir", 1, 10, 4, 0)?.unwrap();
+        Ok(db)
+    }
+
+    #[test]
+    fn a_hero_comes_back_as_it_was_saved() -> Result<()> {
+        let mut db = one_hero()?;
+        let mut hero = db.hero("Bir")?.unwrap();
+        (hero.level, hero.exp, hero.hp, hero.mp) = (99, u64::from(u32::MAX) * 8, 1234, 56);
+        (hero.silver, hero.donated) = (2_000_000_000, 40_000_000_000);
+        (hero.map, hero.cell) = (net::MapId::by_key("desert_city").unwrap(), [549, 654]);
+        (hero.died_at, hero.shackled_until, hero.protected_until) = (1, 2, 1_900_000_000_000);
+        (hero.pk_points, hero.pk_mode) = (30, net::PkMode::Team);
+        (hero.face, hero.hair) = (7, 415);
+        hero.spouse = Some("İpek".into());
+        hero.subclasses = store::subclasses(&format!("{}:3", data::get().subclasses[0].key), 70);
+        assert_eq!(hero.subclasses.joined.len(), 1);
+        hero.bag = vec![None; net::BAG_SLOTS];
+        hero.bag[0] = Some([130009, 1]);
+        hero.bag[net::BAG_SLOTS - 1] = Some([1050000, 321]);
+        hero.worn = vec![None; net::WORN_SLOTS];
+        hero.worn[net::WORN_SLOTS - 1] = Some([410009, 1]);
+        hero.worn_pos = vec![[0, 0]; net::WORN_SLOTS];
+        hero.worn_pos[net::WORN_SLOTS - 1] = [1, 2];
+        (hero.alt, hero.alt_pos, hero.alt_on) = (hero.worn.clone(), hero.worn_pos.clone(), true);
+        hero.bank.silver = 9;
+        hero.bank.tabs.push(net::BankTab::new(2));
+        hero.bank.tabs[1].slots[99] = Some([1050000, 5]);
+        hero.last_booth = vec![net::BoothEntry {
+            cell: 3,
+            source: net::BankSlot::Tab(1, 99),
+            stack: [1050000, 5],
+            price: 700,
+        }];
+        db.save(&hero)?;
+        assert_eq!(
+            format!("{:#?}", db.hero("bir")?.unwrap()),
+            format!("{hero:#?}")
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn a_hero_whose_map_is_gone_comes_back_at_the_start() -> Result<()> {
+        let db = one_hero()?;
+        db.0.execute("UPDATE hero SET map = 'atlantis', x = 900, y = 900", [])?;
+        let hero = db.hero("Bir")?.unwrap();
+        let home = data::get().home();
+        assert_eq!((hero.map, hero.cell), (home.map, home.at));
+        Ok(())
+    }
 }

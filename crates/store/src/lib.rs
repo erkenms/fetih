@@ -335,4 +335,39 @@ mod tests {
         );
         Ok(())
     }
+
+    #[test]
+    fn tickets_and_sessions_run_out() -> Result<()> {
+        let c = open(Path::new(":memory:"))?;
+        c.execute(
+            "INSERT INTO account (id, email, password) VALUES (1, 'a@b.co', '')",
+            [],
+        )?;
+        let (ticket, login) = (new_ticket(&c, 1)?, new_session(&c, 1, SESSION_LIFE)?);
+        for table in ["ticket", "session"] {
+            c.execute(&format!("UPDATE {table} SET expires = unixepoch()"), [])?;
+        }
+        assert_eq!(redeem(&c, &ticket)?, None);
+        assert!(session(&c, &login)?.is_none());
+        // The next one made clears them away.
+        new_session(&c, 1, SESSION_LIFE)?;
+        let kept: i64 = c.query_row("SELECT count(*) FROM session", [], |r| r.get(0))?;
+        assert_eq!(kept, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_of_another_schema_is_refused_and_left_alone() -> Result<()> {
+        let file = std::env::temp_dir().join(format!("fetih-schema-{}.db", std::process::id()));
+        let c = Connection::open(&file)?;
+        c.execute_batch("CREATE TABLE hero (name TEXT); INSERT INTO hero VALUES ('Eski');")?;
+        c.pragma_update(None, "user_version", SCHEMA - 1)?;
+        let refused = open(&file).is_err();
+        let name: String = c.query_row("SELECT name FROM hero", [], |r| r.get(0))?;
+        drop(c);
+        std::fs::remove_file(&file)?;
+        assert!(refused);
+        assert_eq!(name, "Eski");
+        Ok(())
+    }
 }
