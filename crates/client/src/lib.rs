@@ -124,7 +124,7 @@ fn args() -> Result<Args> {
                 a.lang = Some(lang.with_context(|| format!("no language {code}"))?);
             }
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; gift NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -742,6 +742,8 @@ struct Game {
     shake_blur: f32,
     /// Standalone one-shot hit effects (e.g. `hitstar`, `sou_swo_stb`, `RapidReplace`).
     hit_fx: Vec<(Option<Target>, String, f64)>,
+    /// What a present given or got plays over the screen, from when.
+    gift_fx: Vec<(String, f64)>,
     /// When each spell may be cast again (`CoolDown`).
     cooldowns: HashMap<u32, f64>,
     status: rules::status::Status,
@@ -807,6 +809,10 @@ fn hit_fx_ms(name: &str) -> f64 {
     match name {
         SHACKLE_CAST => 101.0 * 33.0,
         SHACKLE_HIT => 81.0 * 33.0,
+        // Those a present plays on who gives and gets it.
+        _ if name.contains("-flower-") || name.starts_with("sen_") || name.starts_with("obt_") => {
+            101.0 * 33.0
+        }
         _ => 2500.0,
     }
 }
@@ -1161,6 +1167,7 @@ impl Game {
             shake: 0.0,
             shake_blur: 0.0,
             hit_fx: Vec::new(),
+            gift_fx: Vec::new(),
             cooldowns: HashMap::new(),
             status: rules::status::Status {
                 shackled_until: saved.shackled_until.saturating_sub(now_ms) as f64,
@@ -1221,6 +1228,7 @@ impl Game {
         self.landing_action = None;
         self.casts.clear();
         self.hit_fx.clear();
+        self.gift_fx.clear();
         self.counters.clear();
         self.pending_jump_mark = None;
         self.drag_mark = None;
@@ -1362,6 +1370,7 @@ impl Game {
                 let peer = &self.online.peers[i];
                 self.ui.picking_view
                     || self.ui.picking_trader
+                    || self.ui.gifts.picking.is_some()
                     || self.ui.picking_team.is_some()
                     || !peer.hero.dead() && self.may_attack(peer)
                     || (self.online.npcs.iter())
@@ -1408,6 +1417,13 @@ impl Game {
             } else {
                 net::TeamAction::Join(id)
             }));
+            return true;
+        }
+        if !self.hero.dead()
+            && self.ui.gifts.picking.is_some()
+            && let Some(peer) = self.peer_at(p).map(|i| &self.online.peers[i])
+        {
+            self.ui.give_picked(peer.id, peer.hero.body);
             return true;
         }
         if let Some(id) = self.armed_xp.take()
@@ -1947,6 +1963,7 @@ impl Game {
         let hit = self.ui.use_item(&self.hero);
         if hit != Hit::Missed {
             self.hit(hit, p, now);
+        } else if self.ui.gifts.picking.take().is_some() {
         } else if let Some(id) = self.continued_xp(now) {
             self.aim_spell(id, p, now);
         }
@@ -3516,6 +3533,9 @@ impl Game {
         }
         self.hit_fx
             .retain(|(_, name, at)| now < at + hit_fx_ms(name));
+        self.gift_fx.retain(|(name, at)| {
+            (self.effects.period(&self.vfs, name)).is_some_and(|period| now < at + period)
+        });
     }
 
     fn team_spell_targets(&self, aim: Aim, reach: i32) -> Vec<Option<Target>> {
@@ -5377,6 +5397,10 @@ impl Game {
                 }
                 match role {
                     Role::Hero | Role::Peer(_) => {
+                        let flowers = match role {
+                            Role::Peer(i) => self.online.peers[i].flower_mark,
+                            _ => self.ui.gifts.mark,
+                        };
                         let (id, hero, model, effects, shackled, target_filter, hull_out, extra_fx) =
                             match role {
                                 Role::Hero => {
@@ -5504,6 +5528,10 @@ impl Game {
                             effects,
                             now,
                         );
+                        if let Some(mark) = flowers.filter(|_| !hero.dead() && !effects.invisible) {
+                            let name = ui::gifts::charm(mark);
+                            self.effects.draw(&self.vfs, gfx, f, name, at, depth, now);
+                        }
                         if hero.dead() && now < shackled {
                             self.effects
                                 .draw(&self.vfs, gfx, f, SHACKLED, at, depth, now);
@@ -5848,6 +5876,24 @@ impl Game {
                 repeat,
             );
         }
+        for (effect, start) in &self.gift_fx {
+            // The flowers are offset to the middle from the top left, the gifts' light isn't.
+            let from = if effect == "dot_cha_lig" {
+                screen_center
+            } else {
+                camera.origin
+            };
+            self.effects.draw_screen(
+                &self.vfs,
+                gfx,
+                f,
+                effect,
+                from,
+                cover,
+                now - start,
+                false,
+            );
+        }
         if let Some((effect, start)) = self.region_title.playing {
             self.effects.draw_screen(
                 &self.vfs,
@@ -6183,14 +6229,19 @@ impl Game {
                                anchor: Vec2,
                                name: &str,
                                infamy: net::Infamy,
-                               donated: u64| {
+                               donated: u64,
+                               flowers: Option<net::FlowerMark>| {
             let head = to_screen(anchor);
             if !on_screen(head) {
                 return;
             }
             let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
             let (color, shadow) = name_colors(infamy, now);
-            self.ui.noble_badge(gfx, ui_frame, name, donated, top, dpi);
+            let badge = self.ui.noble_badge(gfx, ui_frame, name, donated, top, dpi);
+            if let Some(mark) = flowers {
+                self.ui
+                    .flower_mark(gfx, ui_frame, name, mark, top, badge, dpi, now);
+            }
             self.ui
                 .role_name(gfx, ui_frame, name, argb(color), argb(shadow), top, dpi);
         };
@@ -6318,6 +6369,7 @@ impl Game {
                         &p.name,
                         p.hero.infamy,
                         p.donated,
+                        p.flower_mark,
                     );
                 }
             }
@@ -6329,6 +6381,7 @@ impl Game {
                     &self.hero.name,
                     self.hero.infamy,
                     self.ui.nobility.total,
+                    self.ui.gifts.mark,
                 );
             }
             match hovered_role {
@@ -6359,6 +6412,7 @@ impl Game {
                         &p.name,
                         p.hero.infamy,
                         p.donated,
+                        p.flower_mark,
                     );
                 }
                 Some(Unit::Hero) => {
@@ -6384,6 +6438,7 @@ impl Game {
                         &self.hero.name,
                         self.hero.infamy,
                         self.ui.nobility.total,
+                        self.ui.gifts.mark,
                     );
                 }
                 Some(Unit::Npc(_)) | None => {}
@@ -8894,7 +8949,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     game.ui.activate(&format!("npc option {opt}"));
                 }
                 // As clicking another hero: to fight it, or after the Trade/View button.
-                "foe" | "trader" | "viewer" | "invite" | "join" => {
+                "foe" | "trader" | "viewer" | "invite" | "join" | "gift" => {
                     let who = text.as_deref().unwrap_or_default();
                     let id = game
                         .online
@@ -8905,6 +8960,11 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                     let id = id.with_context(|| format!("no hero {who} in sight"))?;
                     match name.as_str() {
                         "foe" => game.foe = Some(id),
+                        "gift" => {
+                            let peer = game.online.peers.iter().find(|p| p.id == id);
+                            let body = peer.map_or(0, |p| p.hero.body);
+                            game.ui.give_picked(id, body);
+                        }
                         "invite" => game.send(net::Up::Team(net::TeamAction::Invite(id))),
                         "join" => game.send(net::Up::Team(net::TeamAction::Join(id))),
                         "viewer" => game.send(net::Up::ViewEquip { hero: id }),
@@ -9546,6 +9606,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             worn_pos: Vec::new(),
             alt_pos: Vec::new(),
             donated: 0,
+            gift_day: 0,
             bank: Default::default(),
             name: "Hero".into(),
             role: net::Role::GameMaster,

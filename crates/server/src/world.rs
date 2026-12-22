@@ -19,6 +19,7 @@ mod booth;
 mod broadcast;
 mod edit;
 mod fight;
+mod gift;
 mod guard;
 mod sense;
 use crate::npc::{self, Npc, Reply};
@@ -783,6 +784,7 @@ pub struct World {
     db: Db,
     donors: Vec<net::Donor>,
     broadcasts: broadcast::Broadcasts,
+    gifts: gift::Board,
     kinds: &'static HashMap<String, data::Monster>,
     spawns: Vec<Spawn>,
     exits: HashMap<MapId, Vec<data::Exit>>,
@@ -864,10 +866,12 @@ impl World {
             .map(|(id, m)| (id, m.exits.clone()))
             .collect();
         let map_revives = data::get().maps().map(|(id, m)| (id, m.revive)).collect();
+        let epoch_ms = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0;
         let mut world = Self {
             vfs,
             donors: db.donors()?,
             broadcasts: broadcast::Broadcasts::load(db.broadcasts()?),
+            gifts: gift::Board::load(&db, crate::npc::day(epoch_ms))?,
             db,
             kinds,
             spawns,
@@ -897,7 +901,7 @@ impl World {
             pending: Vec::new(),
             fallen: HashMap::new(),
             start: Instant::now(),
-            epoch_ms: SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs_f64() * 1000.0,
+            epoch_ms,
             data_dir: None,
         };
         for npc in npc::from_data() {
@@ -1167,6 +1171,7 @@ impl World {
         Down::Appear {
             id,
             donated: p.hero.donated,
+            flower_mark: self.gifts.mark(&p.hero),
             name: p.hero.name.clone(),
             role: p.hero.role,
             profession: p.hero.profession,
@@ -1351,6 +1356,8 @@ impl World {
         player.tell(Down::Entered(map));
         player.tell(Down::Portals(self.portals(map)));
         self.send_nobility(&player);
+        self.send_gifts(&player);
+        player.tell(Down::FlowerMark(conn, self.gifts.mark(&player.hero)));
         self.send_last_broadcast(&player);
         if player.hero.role.commands() {
             player.tell(self.editable(map));
@@ -1608,6 +1615,7 @@ impl World {
         self.fight_tick(now);
         self.tick_steeds(now);
         self.tick_broadcasts(now);
+        self.tick_gifts(now);
         let expired: Vec<_> = self
             .players
             .iter()
@@ -3511,6 +3519,11 @@ impl World {
                 self.run_npc(conn, npc_id, option, &clean);
             }
             Up::Donate(amount) => self.donate(conn, amount),
+            Up::Gift { to, slot } => self.give(conn, to, slot),
+            Up::GiftRanks(present) => self.players[&conn].tell(Down::GiftRanks {
+                present,
+                top: self.gifts.top(present),
+            }),
             Up::Bank(action) => {
                 let p = &self.players[&conn];
                 let at_bank = p
@@ -5576,6 +5589,104 @@ mod tests {
         assert_eq!(donors.len(), 2);
         assert_eq!(donors[0].name, "Second");
         assert_eq!(donors[1].total, 300_000);
+    }
+
+    #[test]
+    fn presents_are_spent_ranked_and_kept() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _man = join(&mut world, 1, "Giver");
+        let woman = join(&mut world, 2, "Lady");
+        let watcher = join(&mut world, 3, "Onlooker");
+        world.players.get_mut(&2).unwrap().hero.body = 1;
+        let item = |key: &str, count| {
+            let what = data::PresentStack {
+                kind: data::Present::by_key(key).unwrap(),
+                count,
+            };
+            data::get()
+                .all_items()
+                .find(|i| i.present == Some(what))
+                .unwrap()
+                .id
+        };
+        let bag = &mut world.players.get_mut(&1).unwrap().hero.bag;
+        bag[0] = Some([item("lily", 99), 1]);
+        bag[1] = Some([item("kiss", 9), 1]);
+        bag[2] = Some([1050000, 500]);
+        let _ = (woman.try_iter().count(), watcher.try_iter().count());
+
+        // Not to a man, not a man's gift to a woman, and only presents.
+        for (to, slot) in [(3, 0), (1, 0), (2, 1), (2, 2), (2, 7), (9, 0)] {
+            let slot = Some(slot);
+            world.handle(1, Up::Gift { to, slot });
+        }
+        // Nor the free one below its level.
+        world.handle(1, Up::Gift { to: 2, slot: None });
+        assert!(!woman.try_iter().any(|m| matches!(m, Down::Gift { .. })));
+
+        let give = Up::Gift {
+            to: 2,
+            slot: Some(0),
+        };
+        world.handle(1, give.clone());
+        world.handle(1, give);
+        assert_eq!(world.players[&1].hero.bag[0], None);
+        assert!(world.players[&1].hero.bag[1].is_some());
+        world.players.get_mut(&1).unwrap().hero.level = net::FREE_GIFT_LEVEL;
+        for _ in 0..2 {
+            world.handle(1, Up::Gift { to: 2, slot: None });
+        }
+
+        let told: Vec<_> = woman.try_iter().collect();
+        let gifts = told.iter().rev().find_map(|m| match m {
+            Down::Gifts(g) => Some(g.clone()),
+            _ => None,
+        });
+        assert_eq!(
+            gifts.unwrap(),
+            net::Gifts {
+                today: [1, 99, 0, 0],
+                total: [1, 99, 0, 0],
+                senders: vec![("Giver".into(), [1, 99, 0, 0])],
+                free: true,
+            }
+        );
+        let seen: Vec<_> = watcher.try_iter().collect();
+        assert_eq!(
+            seen.iter()
+                .filter(|m| matches!(m, Down::Gift { from: 1, to: 2, .. }))
+                .count(),
+            2
+        );
+        assert!(seen.iter().any(|m| matches!(
+            m,
+            Down::FlowerMark(
+                2,
+                Some(net::FlowerMark {
+                    tier: 1,
+                    today: false,
+                    ..
+                })
+            )
+        )));
+
+        // The next day starts today's counts again, and gives another free one.
+        let day = world.gifts.day;
+        world.epoch_ms += 24.0 * 3_600_000.0;
+        world.tick_gifts(world.now());
+        assert_eq!(world.gifts.day, day + 1);
+        world.handle(1, Up::Gift { to: 2, slot: None });
+        let saved = world.db.hero("Giver").unwrap().unwrap();
+        assert_eq!((saved.bag[0], saved.gift_day), (None, day + 1));
+        let board = gift::Board::load(&world.db, day + 1).unwrap();
+        for present in data::Present::ALL {
+            assert_eq!(board.top(present), world.gifts.top(present));
+        }
+        assert_eq!(board.top(data::Present::RedRose), [("Lady".to_string(), 2)]);
+        let lady = &world.players[&2].hero;
+        assert_eq!(board.mark(lady), world.gifts.mark(lady));
     }
 
     #[test]

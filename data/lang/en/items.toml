@@ -7310,3 +7310,131 @@ name = "Wok"
 
 [wheel_4]
 name = "Wheel"
+
+[red_rose]
+name = "1RedRose"
+about = "1 Red Rose symbolizes a dedicated heart."
+
+[red_rose_9]
+name = "9RedRoses"
+about = "9 Red Roses are a good way of saying: You are so special."
+
+[red_rose_99]
+name = "99RedRoses"
+about = "99 Red Roses are meant for a 100% lady."
+
+[red_rose_999]
+name = "999RedRoses"
+about = "999 Red Roses mean true love lasts forever."
+
+[lily]
+name = "1Lily"
+about = "1 Lily symbolizes a tender heart."
+
+[lily_9]
+name = "9Lilies"
+about = "9 Lilies are a good way of making a commitment."
+
+[lily_99]
+name = "99Lilies"
+about = "99 Lilies are meant for a 100% lady."
+
+[lily_999]
+name = "999Lilies"
+about = "999 Lilies mean true love lasts forever."
+
+[orchid]
+name = "1Orchid"
+about = "1 Orchid stands for pure friendship."
+
+[orchid_9]
+name = "9Orchids"
+about = "9 Orchids say: I love you."
+
+[orchid_99]
+name = "99Orchids"
+about = "99 Orchids are meant for a perfect lady."
+
+[orchid_999]
+name = "999Orchids"
+about = "999 Orchids mean true love lasts forever."
+
+[tulip]
+name = "1Tulip"
+about = "1 Tulip stands for a warm heart."
+
+[tulip_9]
+name = "9Tulips"
+about = "9 Tulips say: I love you."
+
+[tulip_99]
+name = "99Tulips"
+about = "99 Tulips are meant for a perfect lady."
+
+[tulip_999]
+name = "999Tulips"
+about = "999 Tulips mean true love lasts forever."
+
+[kiss]
+name = "1Kiss"
+about = "Send this Kiss to a male player to show your love!"
+
+[kiss_9]
+name = "9Kisses"
+about = "Send 9 Kisses to a male player to show your love!"
+
+[kiss_99]
+name = "99Kisses"
+about = "Send 99 Kisses to a male player to show your love!"
+
+[kiss_999]
+name = "999Kisses"
+about = "Send 999 Kisses to a male player to show your love!"
+
+[love_letter]
+name = "1LoveLetter"
+about = "Send this Love Letter to a male player to show your love!"
+
+[love_letter_9]
+name = "9LoveLetters"
+about = "Send 9 Love Letters to a male player to show your love!"
+
+[love_letter_99]
+name = "99LoveLetters"
+about = "Send 99 Love Letters to a male player to show your love!"
+
+[love_letter_999]
+name = "999LoveLetters"
+about = "Send 999 Love Letters to a male player to show your love!"
+
+[beer]
+name = "1TinOfBeer"
+about = "Send this Tin of Beer to a male player to show your love!"
+
+[beer_9]
+name = "9TinsOfBeer"
+about = "Send 9 Tins of Beer to a male player to show your love!"
+
+[beer_99]
+name = "99TinsOfBeer"
+about = "Send 99 Tins of Beer to a male player to show your love!"
+
+[beer_999]
+name = "999TinsOfBeer"
+about = "Send 999 Tins of Beer to a male player to show your love!"
+
+[jade]
+name = "1Jade"
+about = "Send this Jade to a male player to show your love!"
+
+[jade_9]
+name = "9Jades"
+about = "Send 9 Jades to a male player to show your love!"
+
+[jade_99]
+name = "99Jades"
+about = "Send 99 Jades to a male player to show your love!"
+
+[jade_999]
+name = "999Jades"
+about = "Send 999 Jades to a male player to show your love!"

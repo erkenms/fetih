@@ -273,6 +273,33 @@ pub struct Donor {
     pub woman: bool,
 }
 
+/// The level from which a hero has a flower or a kiss to send free, once a day.
+pub const FREE_GIFT_LEVEL: u32 = 50;
+/// How near another hero must be to be given a present.
+pub const GIFT_REACH: i32 = 18;
+pub const TOP_GIFTS: usize = 100;
+
+/// What a hero was given, by `data::Present::to`'s order.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Gifts {
+    pub today: [u64; 4],
+    pub total: [u64; 4],
+    /// Today's, by who gave it.
+    pub senders: Vec<(String, [u64; 4])>,
+    /// Today's free one is still to be sent.
+    pub free: bool,
+}
+
+/// Beside the name of a woman among the ten given most of a flower.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FlowerMark {
+    pub flower: data::Present,
+    /// 1 for the first, 2 for the next two, 3 for the rest.
+    pub tier: u8,
+    /// Of today's flowers, not all.
+    pub today: bool,
+}
+
 /// A hero as the server keeps it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Hero {
@@ -295,6 +322,8 @@ pub struct Hero {
     pub mp: u32,
     pub silver: u32,
     pub donated: u64,
+    /// The day it last sent its free flower or kiss.
+    pub gift_day: i64,
     /// Unix milliseconds, or 0 when the timer is inactive.
     pub died_at: u64,
     pub shackled_until: u64,
@@ -818,6 +847,13 @@ pub enum Up {
     Booth(BoothAction),
     /// Ask the beautician NPC to change the hero's avatar (`playerface` ID).
     SetFace(u16),
+    /// Give hero `to` the present in bag slot `slot`, or today's free one.
+    Gift {
+        to: u32,
+        slot: Option<usize>,
+    },
+    /// Asks for `Down::GiftRanks`.
+    GiftRanks(data::Present),
     /// Accept or decline a marriage proposal from hero `from`.
     MarryReply {
         from: u32,
@@ -996,6 +1032,7 @@ pub enum Down {
     Appear {
         id: u32,
         donated: u64,
+        flower_mark: Option<FlowerMark>,
         name: String,
         role: Role,
         profession: u8,
@@ -1319,6 +1356,22 @@ pub enum Down {
         total: u64,
     },
     Donated(u32, u64),
+    /// Whom the most of a present was given, ever.
+    GiftRanks {
+        present: data::Present,
+        top: Vec<(String, u64)>,
+    },
+    Gifts(Gifts),
+    /// Hero `from` gave hero `to` a present, to both and whoever sees either.
+    Gift {
+        from: u32,
+        to: u32,
+        /// Their names.
+        names: [String; 2],
+        present: data::Present,
+        count: u32,
+    },
+    FlowerMark(u32, Option<FlowerMark>),
     BankOpen(Bank),
     BankUpdate(Bank),
     BankClose,

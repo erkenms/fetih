@@ -27,6 +27,7 @@ mod broadcast;
 pub mod bar;
 pub mod cards;
 mod face;
+pub mod gifts;
 mod nobility;
 mod pm;
 pub mod profile;
@@ -200,7 +201,9 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 17] = [
+const GROUPS: [(&str, &[&str]); 19] = [
+    ("gift", &["gift"]),
+    ("heart", &["heart"]),
     ("noble", &["noble"]),
     ("bank", &["bank"]),
     ("booth", &["booth"]),
@@ -2045,6 +2048,7 @@ pub struct Ui {
     pub(crate) font: Font,
     pub(crate) title: Font,
     pub(crate) pill: Pill,
+    plum: Pill,
     /// The character window's title plate (`OpenHole_EquipOutBG`).
     sheet_plate: Plate,
     orbs: Orbs,
@@ -2133,6 +2137,7 @@ pub struct Ui {
     face: Option<face::FaceUi>,
     pub face_pick: Option<u16>,
     pub nobility: nobility::Nobility,
+    pub gifts: gifts::Gifts,
     pub bank_acts: Vec<net::BankAction>,
     pub booth_acts: Vec<net::BoothAction>,
     /// The empty booth `CDlgMsgBox` asks about before vending starts there.
@@ -2267,6 +2272,7 @@ impl Ui {
         Self::register_booth_controls(&mut controls);
         Self::register_broadcast_controls(&mut controls);
         Self::register_pm_controls(&mut controls);
+        Self::register_gift_controls(&mut controls);
         for (key, x, y, w, h) in [
             ("0-noble", 100., 50., 684., 512.),
             ("noble-amount", 106., 161., 105., 20.),
@@ -2511,6 +2517,7 @@ impl Ui {
             font: Font::text(vfs)?,
             title: Font::title(vfs)?,
             pill: Pill::new(vfs).context("no chat buttons in data/main")?,
+            plum: Pill::plum(vfs).context("no buttons in PosyTaxis")?,
             sheet_plate,
             subclass_plate,
             tree: None,
@@ -2597,6 +2604,7 @@ impl Ui {
             face: None,
             face_pick: None,
             nobility: Default::default(),
+            gifts: Default::default(),
             bank_acts: vec![],
             booth_acts: vec![],
             booth_ask: None,
@@ -3019,11 +3027,23 @@ impl Ui {
         self.hot
             .push(("0-orb".into(), self.screen - shown, shown, false));
         self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world));
-        if let Some(cards) = cards {
+        if let Some(mut cards) = cards {
+            if self.gifts.free(hero.level) {
+                cards.push(cards::Card {
+                    face: cards::Face::Free,
+                    name: data::text(if hero.body <= 2 {
+                        "card_free_kiss"
+                    } else {
+                        "card_free_flower"
+                    })
+                    .into(),
+                    left: None,
+                });
+            }
             let has_luck = cards
                 .iter()
                 .any(|c| c.face == cards::Face::Lucky && c.left.is_some());
-            let lucky = self.show_cards(gfx, f, cards, hero.body <= 2);
+            let lucky = self.show_cards(gfx, f, cards, hero.body <= 2, now);
             let animate = if has_luck {
                 self.lucky_finish = effects
                     .period(models.0, "Lucky")
@@ -3122,6 +3142,10 @@ impl Ui {
         snap_window(f, noble_at, &mut |f| {
             self.noble_window(gfx, f, hero.body <= 2, dpi, now);
         });
+        let gift_at = self.at("0-gift");
+        snap_window(f, gift_at, &mut |f| {
+            self.gift_window(gfx, f, hero.body <= 2, dpi);
+        });
         self.npc_dialog_window(gfx, f, dpi, now);
         let sub_at = self.at("0-594");
         snap_window(f, sub_at, &mut |f| {
@@ -3129,6 +3153,10 @@ impl Ui {
         });
         self.tree_window(gfx, f, hero, dpi);
         self.pm_windows(gfx, f, dpi, now);
+        let heart_at = self.at("0-heart");
+        snap_window(f, heart_at, &mut |f| {
+            self.heart_window(gfx, f, dpi);
+        });
         if self.big_map {
             self.big_map(gfx, f, world, hero.pos, &hero.trail(world));
         }
@@ -3808,6 +3836,8 @@ impl Ui {
             || self.picking_team.take().is_some()
             || self.tree.take().is_some()
             || self.nobility.page.take().is_some()
+            || self.gifts.picking.take().is_some()
+            || self.gifts.close()
         {
             return;
         }
@@ -7367,10 +7397,18 @@ impl Ui {
         true
     }
 
-    /// Uses up one of bag slot `slot`'s `id`, if it's a potion or a city's scroll.
+    /// Uses up one of bag slot `slot`'s `id`, if it's a potion or a city's scroll, or picks
+    /// whom to give a present.
     fn use_bagged(&mut self, slot: usize, id: u32) -> Option<Hit> {
         if rules::gear::potion(id).is_some() {
             return Some(Hit::Potion(slot));
+        }
+        if data::get().item(id)?.present.is_some() {
+            self.picking_trader = false;
+            self.picking_view = false;
+            self.picking_team = None;
+            self.gifts.picking = Some(Some(id));
+            return Some(Hit::Click);
         }
         if data::get().item(id)?.teleport.is_none() && rules::hero::Look::dye_color(id).is_none() {
             return None;
@@ -7433,6 +7471,10 @@ impl Ui {
     pub fn activate(&mut self, key: &str) -> Hit {
         if key.starts_with("noble-") {
             self.noble_click(key);
+            return Hit::Click;
+        }
+        if key.starts_with("gift-") {
+            self.gift_click(key);
             return Hit::Click;
         }
         if key.starts_with("booth-") {
@@ -7542,6 +7584,7 @@ impl Ui {
             }
             "130-1010" => {
                 self.picking_trader = !self.picking_trader;
+                self.gifts.picking = None;
                 if self.picking_trader {
                     self.picking_view = false;
                     self.notice("pick_trader");
@@ -7549,6 +7592,7 @@ impl Ui {
             }
             view::BTN_KEY => {
                 self.picking_view = !self.picking_view;
+                self.gifts.picking = None;
                 if self.picking_view {
                     self.picking_trader = false;
                 }
@@ -7583,6 +7627,7 @@ impl Ui {
                     self.team_acts.push(net::TeamAction::Create);
                 } else if self.team_is_leader() {
                     self.picking_team = (self.picking_team != Some(true)).then_some(true);
+                    self.gifts.picking = None;
                 } else {
                     self.team_acts.push(net::TeamAction::Leave);
                 }
@@ -7590,6 +7635,7 @@ impl Ui {
             "141-1641" => {
                 if self.team.is_empty() {
                     self.picking_team = (self.picking_team != Some(false)).then_some(false);
+                    self.gifts.picking = None;
                 } else if self.team_is_leader() {
                     self.team_acts.push(net::TeamAction::Dismiss);
                 }

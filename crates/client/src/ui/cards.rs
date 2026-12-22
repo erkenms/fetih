@@ -17,6 +17,9 @@ const LUCKY_OFF: Vec2 = Vec2::new(14.0, -3.0);
 /// The pictures fill 25 px of a 32 px texture.
 const PICTURE: f32 = 25.0;
 
+const FLOWERS: &str = "data/interface/flower/girlflower2.dds";
+const GIFTS: &str = "data/interface/ManGiftArrange/PresentIco.dds";
+
 pub const PRAY: &str = "card pray";
 
 #[derive(Clone, Copy, PartialEq)]
@@ -24,9 +27,27 @@ pub enum Face {
     /// Drawn by the game: its picture is an effect.
     Lucky,
     Nobility,
+    Flowers,
+    Gifts,
+    /// Today's free flower or kiss, to be sent.
+    Free,
     /// A section of `ani/effect.ani`.
     Picture(&'static str),
     Skill(u32),
+}
+
+impl Face {
+    /// What a click on it does.
+    fn button(self) -> Option<&'static str> {
+        match self {
+            Self::Lucky => Some(PRAY),
+            Self::Nobility => Some("noble-open"),
+            Self::Flowers => Some("gift-flowers"),
+            Self::Gifts => Some("gift-gifts"),
+            Self::Free => Some("gift-free"),
+            Self::Picture(_) | Self::Skill(_) => None,
+        }
+    }
 }
 
 pub struct Card {
@@ -49,6 +70,16 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
         Card {
             face: Nobility,
             name: data::text("nobility").into(),
+            left: None,
+        },
+        Card {
+            face: Flowers,
+            name: data::text("flowers_ranking").into(),
+            left: None,
+        },
+        Card {
+            face: Gifts,
+            name: data::text("gifts_ranking").into(),
             left: None,
         },
     ];
@@ -105,12 +136,17 @@ impl Ui {
         f: &mut Frame,
         cards: Vec<Card>,
         woman: bool,
+        now: f64,
     ) -> Vec2 {
         let size = Vec2::splat(CELL);
         for (i, card) in cards.iter().enumerate() {
             let at = AT + STEP * Vec2::new((i % ACROSS) as f32, (i / ACROSS) as f32);
             let path = match card.face {
                 Face::Lucky => None,
+                Face::Flowers => Some(FLOWERS.into()),
+                Face::Gifts => Some(GIFTS.into()),
+                Face::Free if woman => self.card_pictures.get("flykiss").cloned(),
+                Face::Free => Some(Self::free_flower_picture(now)),
                 Face::Nobility => self.card_pictures.get(self.nobility.card(woman)).cloned(),
                 Face::Picture(section) => self.card_pictures.get(section).cloned(),
                 Face::Skill(id) => self.picture(&Magic::icon(id), 0).map(str::to_owned),
@@ -122,19 +158,10 @@ impl Ui {
                 };
                 super::draw_part(gfx, f, &path, at, size, part);
             }
-            let key = if card.face == Face::Nobility {
-                "noble-open".into()
-            } else if card.face == Face::Lucky {
-                PRAY.into()
-            } else {
-                format!("card {i}")
-            };
-            self.hot.push((
-                key,
-                at,
-                size,
-                matches!(card.face, Face::Nobility | Face::Lucky),
-            ));
+            let key = card.face.button();
+            let button = key.is_some();
+            let key = key.map_or_else(|| format!("card {i}"), str::to_owned);
+            self.hot.push((key, at, size, button));
         }
         self.cards = cards;
         AT + size / 2.0 - LUCKY_OFF
@@ -142,8 +169,11 @@ impl Ui {
 
     /// The lines of the tip of the card under the mouse.
     pub(super) fn card_tip(&self) -> Option<Vec<String>> {
-        let key = self.hit(self.mouse)?.strip_prefix("card ")?;
-        let card = self.cards.get(key.parse().unwrap_or(0))?;
+        let key = self.hit(self.mouse)?;
+        let card = match key.strip_prefix("card ").and_then(|i| i.parse::<usize>().ok()) {
+            Some(i) => self.cards.get(i)?,
+            None => self.cards.iter().find(|c| c.face.button() == Some(key))?,
+        };
         let mut lines = vec![card.name.clone()];
         if let Some(left) = card.left {
             let secs = (left / 1000.0).ceil() as u64;
@@ -180,10 +210,12 @@ mod tests {
             ..Default::default()
         };
         let cards = of(&st, 0.0);
-        assert_eq!(cards.len(), 11);
+        assert_eq!(cards.len(), 13);
         for card in cards {
             let path = match card.face {
-                Face::Lucky => continue,
+                Face::Lucky | Face::Free => continue,
+                Face::Flowers => Some(FLOWERS.into()),
+                Face::Gifts => Some(GIFTS.into()),
                 Face::Nobility => game
                     .ui
                     .card_pictures
@@ -209,11 +241,11 @@ mod tests {
             ..Default::default()
         };
         let faces = |st: &_, now| of(st, now).iter().map(|c| c.face).collect::<Vec<_>>();
-        assert_eq!(faces(&st, 0.0).len(), 5);
-        assert_eq!(faces(&st, 1000.0).len(), 4);
-        assert_eq!(of(&st, 500.0)[2].left, Some(1500.0));
+        assert_eq!(faces(&st, 0.0).len(), 7);
+        assert_eq!(faces(&st, 1000.0).len(), 6);
+        assert_eq!(of(&st, 500.0)[4].left, Some(1500.0));
         st.counter_kill = false;
-        assert!(faces(&st, 2000.0) == [Face::Lucky, Face::Nobility]);
+        assert!(faces(&st, 2000.0) == [Face::Lucky, Face::Nobility, Face::Flowers, Face::Gifts]);
         assert_eq!(of(&st, 2000.0)[0].left, None);
         st.luck = rules::status::Luck::new(5000.0, 2000.0);
         assert_eq!(of(&st, 3000.0)[0].left, Some(4000.0));

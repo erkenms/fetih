@@ -504,6 +504,13 @@ at = [462, 589]
 dir = 0
 matchmaker = true
 
+[florist]
+look = 1728
+map = "market"
+at = [203, 183]
+dir = 0
+sells = "florist"
+
 [love_stone]
 look = 160
 map = "market"

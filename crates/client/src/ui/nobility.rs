@@ -125,7 +125,8 @@ impl Nobility {
 }
 
 impl Ui {
-    /// Draws the nobility badge to the left of the player's name (`CPlayer::ShowInfo`).
+    /// Draws the nobility badge to the left of the player's name (`CPlayer::ShowInfo`), and
+    /// says how much room it took.
     pub fn noble_badge(
         &self,
         gfx: &mut Gfx,
@@ -134,7 +135,7 @@ impl Ui {
         total: u64,
         top: Vec2,
         dpi: f32,
-    ) {
+    ) -> f32 {
         let donor = self
             .nobility
             .top
@@ -151,6 +152,9 @@ impl Ui {
                 top.y - snap((side - crate::text::PX) / 2.0),
             );
             badge(gfx, f, at, side, i, donor.is_some_and(|(_, d)| d.woman));
+            side + 4.
+        } else {
+            0.
         }
     }
 
