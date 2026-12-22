@@ -141,9 +141,9 @@ fn quoted<'a>(text: &'a str, comment: &str) -> Vec<&'a str> {
 }
 
 /// The files needed, by path in lower case, each with what needs it.
-struct Need<'a> {
+pub struct Need<'a> {
     vfs: &'a Vfs,
-    files: BTreeMap<String, (&'static str, usize)>,
+    pub files: BTreeMap<String, (&'static str, usize)>,
     missing: Vec<String>,
 }
 
@@ -175,6 +175,18 @@ impl Need<'_> {
 /// Writes `build/assets.tsv`, a line a file: its state, what needs it, its size and its path.
 /// Returns the client's files needed.
 pub fn write(vfs: &Vfs, client: &Path, root: &Path, local: &Path) -> Result<Vec<String>> {
+    let (need, sizes) = find(vfs, client, root, local)?;
+    save(&need, &sizes, client, root, local)?;
+    Ok(need.files.into_keys().collect())
+}
+
+/// The client's files needed, and the size of each there is.
+pub fn find<'a>(
+    vfs: &'a Vfs,
+    client: &Path,
+    root: &Path,
+    local: &Path,
+) -> Result<(Need<'a>, HashMap<String, u64>)> {
     let names = Names::read(root)?;
     let data = data::get();
     let mut need = Need {
@@ -560,8 +572,7 @@ pub fn write(vfs: &Vfs, client: &Path, root: &Path, local: &Path) -> Result<Vec<
         need.all("effect", parts.iter().filter_map(|p| texture(p.texture)));
     }
 
-    save(&need, &sizes, client, root, local)?;
-    Ok(need.files.into_keys().collect())
+    Ok((need, sizes))
 }
 
 fn save(

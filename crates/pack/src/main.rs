@@ -78,7 +78,7 @@ fn main() -> Result<()> {
             rest(&client, &root, &local)?;
         }
         Some("ui") => {
-            ui(&vfs, &root, &tool, &local)?;
+            ui(&vfs, &client, &root, &tool, &local)?;
             rest(&client, &root, &local)?;
         }
         Some("roles") => {
@@ -106,7 +106,7 @@ fn main() -> Result<()> {
             roles(&vfs, &tool, &local)?;
             // Opened again for the art `files` wrote.
             let vfs = Vfs::open(&client)?.with_files(&stage);
-            ui(&vfs, &root, &tool, &local)?;
+            ui(&vfs, &client, &root, &tool, &local)?;
             rest(&client, &root, &local)?;
         }
         Some(other) => anyhow::bail!("unknown command {other}"),
@@ -162,7 +162,7 @@ pub fn repainted(root: &Path, path: &str) -> PathBuf {
 /// Bakes the interface's pictures at 4× into `build/pack`'s `ui.bc7` and `ui.txt`: those in
 /// `assets/ui.txt`, every spell and item icon, emote and kill-count digit, and the hero creation
 /// and login art `files` wrote.
-fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
+fn ui(vfs: &Vfs, client: &Path, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     let list = std::fs::read_to_string(root.join("assets/ui.txt"))?;
     let mut paths: Vec<String> = list
         .lines()
@@ -228,8 +228,15 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     // again.
     paths.sort_by_cached_key(|p| p.to_ascii_lowercase());
     paths.dedup_by_key(|p| p.to_ascii_lowercase());
-    let textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
-    println!("{} interface pictures", textures.len());
+    let (needed, _) = list::find(vfs, client, root, local)?;
+    paths.retain(|p| needed.files.contains_key(&p.to_ascii_lowercase()));
+    println!("{} interface pictures", paths.len());
+    // Ours need no copy of the client's.
+    let textures: Vec<_> = paths
+        .iter()
+        .filter(|p| !repainted(root, p).exists())
+        .map(|p| (p.clone(), None))
+        .collect();
     let mut baked = bake::bake(vfs, &textures, 4, tool, &local.join("upscale"))?;
     for path in &paths {
         let file = repainted(root, path);
