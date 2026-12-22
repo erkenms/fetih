@@ -6635,6 +6635,7 @@ impl Game {
                 self.mark_walk(pos, now);
             }
             Hit::Drop(slot) => self.drop_item(slot, world_mouse),
+            Hit::DropHere(slot) => self.drop_item(slot, self.hero.pos),
             Hit::Revive => {
                 self.sound.click(&self.vfs);
                 self.send(net::Up::Revive);

@@ -72,6 +72,8 @@ const CHOOSER_COLUMNS: usize = 6;
 const CHOOSER_PAD: f32 = 3.0;
 const WHITE: [f32; 4] = [1.0; 4];
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+const BETTER: [f32; 4] = [0.15, 0.9, 0.15, 1.0];
+const WORSE: [f32; 4] = [1.0, 0.2, 0.12, 1.0];
 /// The attribute panel's lines.
 const LINE: f32 = 16.0;
 const TIP_PX: f32 = 14.0;
@@ -1906,7 +1908,9 @@ pub enum Hit {
     /// A minimap point to go to; `true` to jump there (Ctrl).
     Walk(Vec2, Travel),
     PkMode(net::PkMode),
+    /// Lets a bag slot's item fall under the mouse, or at the hero's feet.
     Drop(usize),
+    DropHere(usize),
     Quit,
     SwitchHero,
 }
@@ -2052,6 +2056,9 @@ pub struct Ui {
     team_requests: Vec<TeamRequest>,
     marry_request: Option<(u32, String)>,
     trade_request: Option<(u32, String)>,
+    /// What the hero is asked about before it is gone: its bag slot and the shop it goes to,
+    /// if not the ground.
+    losing: Option<(usize, Stack, Option<u32>)>,
     pub marry_acts: Vec<(u32, bool)>,
     pub(crate) pm: pm::PmUi,
     /// The hero's name and appearance, for its own whispers.
@@ -2492,6 +2499,7 @@ impl Ui {
             team_requests: Vec::new(),
             marry_request: None,
             trade_request: None,
+            losing: None,
             marry_acts: Vec::new(),
             pm: pm::PmUi::new(),
             me: String::new(),
@@ -3831,6 +3839,7 @@ impl Ui {
             || self.bar.chooser.take().is_some()
             || std::mem::take(&mut self.chat_menu)
             || self.action_panel.take().is_some()
+            || self.losing.take().is_some()
             || self.subclass_ask.take().is_some()
             || self.booth_ask.take().is_some()
             || self.cancel_bank_buy()
@@ -5337,7 +5346,23 @@ impl Ui {
                 self.close_button(gfx, f, "141-1642", at);
             }
         }
-        let asked = if let Some((_, name)) = &self.marry_request {
+        // It may have been moved, or the shop left, before the answer.
+        let shop = self.shop.as_ref().map(|s| s.npc);
+        self.losing.take_if(|(slot, stack, to)| {
+            self.inv.bag[*slot] != Some(*stack) || to.is_some() && *to != shop
+        });
+        let asked = if let Some((_, stack, shop)) = &self.losing {
+            let name = data::get().item(stack.id).map_or("", |i| &i.name);
+            let name = quality(stack.id).map_or(name.into(), |(q, ..)| format!("{q} {name}"));
+            Some((
+                name,
+                if shop.is_some() {
+                    "ask_sell"
+                } else {
+                    "ask_drop"
+                },
+            ))
+        } else if let Some((_, name)) = &self.marry_request {
             Some((name.clone(), "marry_request"))
         } else if let Some((_, name)) = &self.trade_request {
             Some((name.clone(), "trade_request"))
@@ -7050,9 +7075,17 @@ impl Ui {
             Some((prefix, color, _)) => (format!("{prefix} {}", item.name), color),
             None => (item.name.clone(), WHITE),
         };
-        let mut lines = vec![(title, title_color)];
+        // What the hero wears where this would go, to say what changing them brings.
+        let worn = Gear::of(item.id)
+            .filter(|_| hero.profession.meets(item.profession))
+            .and_then(|g| self.inv.worn(g))
+            .filter(|&id| id != item.id)
+            .and_then(|id| data::get().item(id));
+        type Stat = fn(&Item) -> u32;
+        let gain = |stat: Stat| worn.map_or(0, |w| i64::from(stat(item)) - i64::from(stat(w)));
+        let mut lines = vec![(title, title_color, 0)];
         if !item.kind.is_empty() {
-            lines.push((item.kind.to_string(), WHITE));
+            lines.push((item.kind.to_string(), WHITE, 0));
         }
         if item.profession != 0 {
             let name = self.profession_name(Profession(item.profession));
@@ -7061,13 +7094,14 @@ impl Ui {
             } else {
                 RED
             };
-            lines.push((data::text("tip_class").replace("%s", name), color));
+            lines.push((data::text("tip_class").replace("%s", name), color, 0));
         }
         if item.level > 0 {
             let color = if hero.level >= item.level { WHITE } else { RED };
             lines.push((
                 data::text("tip_level").replace("%s", &item.level.to_string()),
                 color,
+                0,
             ));
         }
         if item.max_attack > 0 {
@@ -7076,18 +7110,25 @@ impl Ui {
                 data::number(item.min_attack),
                 data::number(item.max_attack)
             );
-            lines.push((data::text("tip_attack").replace("%s", &range), WHITE));
+            lines.push((
+                data::text("tip_attack").replace("%s", &range),
+                WHITE,
+                gain(|i| i.min_attack.midpoint(i.max_attack)),
+            ));
         }
-        for (key, value) in [
-            ("tip_defense", item.defense),
-            ("tip_magic_attack", item.magic_attack),
-            ("tip_magic_defense", item.magic_defense),
-            ("tip_dodge", item.dodge),
-            ("tip_hp", item.hp),
-            ("tip_mp", item.mp),
-        ] {
-            if value > 0 {
-                lines.push((data::text(key).replace("%s", &data::number(value)), WHITE));
+        let stats: [(&str, Stat); 6] = [
+            ("tip_defense", |i| i.defense),
+            ("tip_magic_attack", |i| i.magic_attack),
+            ("tip_magic_defense", |i| i.magic_defense),
+            ("tip_dodge", |i| i.dodge),
+            ("tip_hp", |i| i.hp),
+            ("tip_mp", |i| i.mp),
+        ];
+        for (key, stat) in stats {
+            let (value, gain) = (stat(item), gain(stat));
+            if value > 0 || gain != 0 {
+                let line = data::text(key).replace("%s", &data::number(value));
+                lines.push((line, WHITE, gain));
             }
         }
         const CYAN: [f32; 4] = [0.45, 0.85, 1.0, 1.0];
@@ -7096,16 +7137,19 @@ impl Ui {
                 data::text("tip_speed")
                     .replace("%s", &rules::gear::steed_speed_percent(item.id).to_string()),
                 CYAN,
+                0,
             ));
             lines.push((
                 data::text("tip_vigor")
                     .replace("%s", &rules::gear::steed_max_vigor(item.id).to_string()),
                 CYAN,
+                0,
             ));
             lines.push((
                 data::text("tip_lineage")
                     .replace("%s", &rules::gear::steed_lineage(item.id).to_string()),
                 CYAN,
+                0,
             ));
         }
         if rules::gear::is_crop(item.id) {
@@ -7114,6 +7158,7 @@ impl Ui {
                 lines.push((
                     data::text("tip_speed").replace("%s", &bonus.to_string()),
                     CYAN,
+                    0,
                 ));
             }
             lines.push((
@@ -7122,17 +7167,18 @@ impl Ui {
                     &format!("+{}", rules::gear::crop_extra_vigor(item.id)),
                 ),
                 CYAN,
+                0,
             ));
         }
         if bless > 0 {
             let cut = data::percent(bless);
-            lines.push((data::text("tip_bless").replace("%s", &cut), BLESS_TIP));
+            lines.push((data::text("tip_bless").replace("%s", &cut), BLESS_TIP, 0));
         }
         if let Some(price) = price_line {
-            lines.push((price, MSG_BODY));
+            lines.push((price, MSG_BODY, 0));
         }
         if !item.description.is_empty() {
-            lines.push((item.description.to_string(), WHITE));
+            lines.push((item.description.to_string(), WHITE, 0));
         }
         let id = item.id;
         self.tip(gfx, f, id, &lines, dpi)
@@ -7146,21 +7192,25 @@ impl Ui {
         gfx: &mut Gfx,
         f: &mut Frame,
         id: u32,
-        lines: &[(String, [f32; 4])],
+        lines: &[(String, [f32; 4], i64)],
         dpi: f32,
     ) -> (Vec2, Vec2) {
         let lines: Vec<_> = lines
             .iter()
-            .flat_map(|(line, color)| {
+            .flat_map(|(line, color, gain)| {
                 self.font
                     .wrap(line, TIP_WRAP, TIP_PX)
                     .into_iter()
-                    .map(move |w| (w, *color))
+                    .map(move |w| (w, *color, *gain))
             })
             .collect();
+        let change = |gain: i64| match gain {
+            0 => String::new(),
+            _ => format!("  {gain:+}"),
+        };
         let text_w = lines
             .iter()
-            .map(|(line, _)| self.font.width(line, TIP_PX))
+            .map(|(line, _, gain)| self.font.width(&format!("{line}{}", change(*gain)), TIP_PX))
             .fold(0.0, f32::max);
         let size = Vec2::new(
             (92.0 + text_w).ceil(),
@@ -7177,9 +7227,15 @@ impl Ui {
         f.quad("white", at, size, full, TIP_GROUND);
         kit::outline(gfx, f, at, size, WHITE);
         self.icon_at(gfx, f, id, at + 10.0, Vec2::splat(64.0), 64.0);
-        for (row, (line, color)) in lines.iter().enumerate() {
+        for (row, (line, color, gain)) in lines.iter().enumerate() {
             let p = at + Vec2::new(82.0, 4.0 + row as f32 * TIP_LINE);
             self.font.draw(gfx, f, line, p, TIP_PX, *color, dpi);
+            if *gain != 0 {
+                let p = p + Vec2::X * self.font.width(line, TIP_PX);
+                let color = if *gain > 0 { BETTER } else { WORSE };
+                self.font
+                    .draw(gfx, f, &change(*gain), p, TIP_PX, color, dpi);
+            }
         }
         (at, size)
     }
@@ -7297,10 +7353,8 @@ impl Ui {
                 && self.inv.bag[i].is_some()
                 && !self.offered(i)
             {
-                self.shop_acts.push(ShopAct::Sell {
-                    npc: shop.npc,
-                    slot: i,
-                });
+                let npc = shop.npc;
+                self.sell(i, npc);
                 return Hit::Click;
             }
             if self.inv.get(spot).is_some() && !matches!(spot, Spot::Bag(i) if self.offered(i)) {
@@ -7428,10 +7482,8 @@ impl Ui {
             && let Some(shop) = &self.shop
             && (hit == "0-152" || hit.starts_with("shop "))
         {
-            self.shop_acts.push(ShopAct::Sell {
-                npc: shop.npc,
-                slot: i,
-            });
+            let npc = shop.npc;
+            self.sell(i, npc);
             return Hit::Handled;
         }
         if let Spot::Bag(i) = from
@@ -7482,9 +7534,30 @@ impl Ui {
         if let Spot::Bag(i) = from
             && self.hit(self.mouse).is_none()
         {
+            if self.ask_losing(i, None) {
+                return Hit::Handled;
+            }
             return Hit::Drop(i);
         }
         Hit::Handled
+    }
+
+    fn sell(&mut self, slot: usize, npc: u32) {
+        if !self.ask_losing(slot, Some(npc)) {
+            self.shop_acts.push(ShopAct::Sell { npc, slot });
+        }
+    }
+
+    /// Asks before a precious thing is sold to `shop` or dropped; false if this one isn't.
+    fn ask_losing(&mut self, slot: usize, shop: Option<u32>) -> bool {
+        let Some(stack) = self.inv.bag[slot] else {
+            return false;
+        };
+        let precious = stack.bless > 0 || quality(stack.id).is_some_and(|_| stack.id % 10 >= 8);
+        if precious {
+            self.losing = Some((slot, stack, shop));
+        }
+        precious
     }
 
     /// A right press on a row's grip takes both rows as they stand.
@@ -7868,7 +7941,14 @@ impl Ui {
                 }
             }
             "456-1665" | "456-1664" => {
-                if let Some((id, _)) = self.marry_request.take() {
+                if let Some((slot, stack, shop)) = self.losing.take() {
+                    if key == "456-1665" && self.inv.bag[slot] == Some(stack) {
+                        match shop {
+                            Some(npc) => self.shop_acts.push(ShopAct::Sell { npc, slot }),
+                            None => return Hit::DropHere(slot),
+                        }
+                    }
+                } else if let Some((id, _)) = self.marry_request.take() {
                     self.marry_acts.push((id, key == "456-1665"));
                 } else if let Some((id, _)) = self.trade_request.take() {
                     if key == "456-1665" {
