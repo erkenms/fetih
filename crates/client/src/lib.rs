@@ -6404,7 +6404,7 @@ impl Game {
         {
             let window = gfx.begin_window(&self.hud_frame, "revival");
             self.ui
-                .revival(gfx, &mut self.hud_frame, &self.effects, left);
+                .revival(gfx, &mut self.hud_frame, &self.effects, left, dpi);
             gfx.end_window(&mut self.hud_frame, window);
         } else if !self.hero.dead() {
             let window = gfx.begin_window(&self.hud_frame, "booth buttons");

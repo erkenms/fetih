@@ -167,6 +167,33 @@ OVER = {
     **{f"kill_{c}": ((0, 0), [f"c3/effect/countb/countb{'z' if c == 'cut' else c}.dds"])
        for c in [*"0123456789", "cut"]},
 }
+# The skills' icons, five a row on `skills_1` to `skills_5`: 50 a side in the client's pictures,
+# whose frames differ a little. The first is empty, for a word. Path of Shadow's, 11620, is
+# still the client's.
+SKILLS = [f"data/main/{name}.dds" for name in """
+    xpskilltype0 bless magicskilltype1000 magicskilltype1001 magicskilltype1002
+    magicskilltype11030 magicskilltype11040 magicskilltype11070 magicskilltype11100 magicskilltype11110
+    magicskilltype11120 magicskilltype11130 magicskilltype11160 magicskilltype11170 magicskilltype11180
+    magicskilltype11190 magicskilltype11200 magicskilltype11230 magicskilltype11590 magicskilltype11600
+    magicskilltype11620 magicskilltype11650 magicskilltype11660 magicskilltype11670 magicskilltype11960
+    magicskilltype11980 magicskilltype11990 magicskilltype12070 magicskilltype12080 magicskilltype12090
+    magicskilltype12110 skill10 skill10310 skill10311 skill10313
+    skill10315 skill10381 skill10395 skill10400 skill10405
+    skill10410 skill10415 skill10420 skill10421 skill10422
+    skill10423 skill10424 skill10425 skill10430 skill10435
+    skill10470 skill10490 skill11 skill11000 skill11005
+    skill11140 skill13 skill18 skill19 skill2
+    skill20 skill22 skill23 skill24 skill26
+    skill27 skill28 skill29 skill3 skill30000
+    skill31 skill33 skill34 skill36 skill39
+    skill7 skill7001 skill7002 skill7003 skill8
+    skill9 xpskilltype1015 xpskilltype1020 xpskilltype10390 xpskilltype11050
+    xpskilltype11060 xpskilltype11610 xpskilltype11970""".split()]
+SKILLS += [f"data/main3/skill{n}.dds" for n in (6000, 6001, 6002, 6003, 6004, 6010, 6011)]
+KEPT = "data/main/magicskilltype11620.dds"
+# The client's Dash is a word too; ours is a symbol.
+SKILLS.append("data/main/magicskilltype1051.dds")
+
 # As large as the client's lies in its own picture; those with other states as in `OVER`.
 FITTED = {
     "ranking_close": [INTERFACE + "exercise/exerciseclose.dds",
@@ -614,17 +641,36 @@ def glow(cover, x, y, k):
     return picture(np.clip(colour / np.maximum(alpha, 0.01)[..., None], 0, 255), alpha)
 
 
+def skills(first):
+    def cut(img):
+        k = img.width / 2400
+        _, alpha = unkey(img)
+        for i, path in enumerate(SKILLS[first:first + 20]):
+            if path == KEPT:
+                continue
+            x, y = i % 5 * 480 * k, i // 5 * 450 * k
+            box = [round(v) for v in (x, y, x + 480 * k, y + 450 * k)]
+            tile = alpha[box[1]:box[3], box[0]:box[2]] > 0.9
+            # A solid square, cut inside the key's fringe: some are as purple as the key.
+            across, down = (np.flatnonzero(tile.mean(axis) > 0.5) for axis in (0, 1))
+            box = [box[0] + across[0] + 2, box[1] + down[0] + 2, box[0] + across[-1] - 1, box[1] + down[-1] - 1]
+            yield f"icon_{Path(path).stem}", shrink(img, (50 * SCALE, 50 * SCALE), box)
+    return cut
+
+
 PAINTED = {f.__name__: f for f in [blue_window, character_window, menu_buttons, engravings,
                                    arena_parts, arena_results, hero_frame, landscape_right,
                                    subclass_emblems, ranking_board, flowers, gifts_heart,
                                    status_cards, tree_nodes, kill_digits]}
 PAINTED |= {name: sheet(name) for name in SHEETS}
+PAINTED |= {f"skills_{i + 1}": skills(i * 20) for i in range(5)}
 # The one a sheet of many is dated by.
 FIRST = {"menu_buttons": "menu_empty", "engravings": "engraving_head",
          "arena_parts": "arena_crest", "arena_results": "arena_victory",
          "hero_frame": "hero_dragon", "landscape_right": "hero_landscape",
          "subclass_emblems": "silver", "flowers": "flowers_rose_top", "gifts_heart": "heart",
          "status_cards": "card_none", "tree_nodes": "node_ring_1", "kill_digits": "kill_0"}
+FIRST |= {f"skills_{i + 1}": f"icon_{Path(SKILLS[i * 20 + 1]).stem}" for i in range(5)}
 FIRST |= {name: next(iter(parts)) for name, (_, parts) in SHEETS.items()}
 
 
@@ -729,6 +775,13 @@ def over():
         pendant = shrink(pendant, (round(pendant.width * by), 18 * SCALE))
         middle = 12 * SCALE
         new.alpha_composite(pendant, (middle - pendant.width // 2, middle - pendant.height // 2))
+        yield path, new
+
+    for path in SKILLS:
+        if path == KEPT:
+            continue
+        new = canvas(original(path))
+        new.paste(ours(f"icon_{Path(path).stem}"), (0, 0))
         yield path, new
 
     # The menu's pieces, which it stacks.

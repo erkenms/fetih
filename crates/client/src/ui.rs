@@ -4416,6 +4416,7 @@ impl Ui {
         f: &mut Frame,
         effects: &crate::effect::EffectDb,
         left: u32,
+        dpi: f32,
     ) {
         let corner = self.screen - Vec2::new(2.0, kit::ORB_SHOWN.y - 4.0);
         if left > 0 {
@@ -4427,6 +4428,11 @@ impl Ui {
         if let Some(path) = self.picture("xpskilltype0", 0)
             && draw_part(gfx, f, path, at, size, (0.0, SPELL_CELL))
         {
+            let word = data::text("revive_button");
+            let px = self.title.fit(word, size.x - 8.0, 14.0);
+            let room = size - Vec2::new(self.title.width(word, px), px * 1.2);
+            self.title
+                .draw(gfx, f, word, at + room / 2.0, px, kit::BRASS, dpi);
             self.hot.push(("revive".into(), at, size, true));
         }
     }
