@@ -180,6 +180,8 @@ pub struct Status {
     /// Mounted on the equipped steed, and its current vigor (`MountMovePoint`).
     pub mounted: bool,
     pub vigor: u32,
+    /// Whether it is too winded to charge (`gear::winded`).
+    pub winded: bool,
     /// When each skill may be cast again, by magic type.
     pub cooldowns: Vec<(u32, f64)>,
 }
@@ -224,6 +226,7 @@ impl Default for Status {
             luck: Luck::new(0.0, 0.0),
             mounted: false,
             vigor: crate::gear::BASE_VIGOR,
+            winded: false,
             cooldowns: Vec::new(),
         }
     }
@@ -286,6 +289,7 @@ impl Status {
             },
             mounted: self.mounted,
             vigor: self.vigor,
+            winded: self.winded,
             cooldowns: self
                 .cooldowns
                 .iter()

@@ -126,7 +126,7 @@ impl Game {
             return false;
         }
         trip.ordered = now;
-        // A steed gallops, as its jumps cost vigor; on foot, jumping is the fastest.
+        // A steed gallops; on foot, jumping is the fastest.
         let travel = if self.hero.mounted {
             Travel::Run
         } else {

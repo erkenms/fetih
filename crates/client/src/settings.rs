@@ -142,7 +142,6 @@ pub(crate) enum Action {
     Secondary,
     Sit,
     Ride,
-    ParkSteed,
     Step(KeyCode),
     Inventory,
     Character,
@@ -192,14 +191,6 @@ const CONTROLS: &[(Action, &str, Binding)] = {
         ),
         (Sit, "bind_sit", key(Space)),
         (Ride, "bind_ride", key(KeyG)),
-        (
-            ParkSteed,
-            "bind_park_steed",
-            Binding {
-                modifier: Modifier::Shift,
-                ..key(KeyG)
-            },
-        ),
         (Inventory, "bind_inventory", key(KeyI)),
         (Character, "bind_character", key(KeyS)),
         (Map, "bind_map", key(KeyM)),

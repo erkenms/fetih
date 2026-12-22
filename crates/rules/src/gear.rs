@@ -87,31 +87,27 @@ pub fn steed_speed_percent(id: u32) -> u32 {
 
 /// A charge covers ground this many times as fast as a gallop.
 pub const CHARGE_PACE: f32 = 2.0;
-/// Vigor a gallop, charge and mounted jump spend a cell.
-pub const RUN_VIGOR: u32 = 1;
+/// Vigor a charge spends a cell; nothing else spends any.
 pub const CHARGE_VIGOR: u32 = 2;
-pub const JUMP_VIGOR: u32 = 4;
 
-/// A steed only charges above a tenth of its vigor.
-pub fn can_charge(vigor: u32, max_vigor: u32) -> bool {
-    vigor >= CHARGE_VIGOR && vigor * 10 >= max_vigor
+/// Whether a steed is too winded to charge: from when its vigor runs out until a fifth is back.
+pub fn winded(was: bool, vigor: u32, max_vigor: u32) -> bool {
+    vigor < CHARGE_VIGOR || was && vigor * 5 < max_vigor
 }
 
-/// How long a rider does nothing (no step, blow or spell) before its steed regains vigor.
-pub const REST_MS: f64 = 1000.0;
-/// How long a parked steed waits on the map before disappearing.
+/// Vigor a steed regains each second it doesn't charge: all of it in 90 s under its rider, in
+/// 30 s unridden or with its rider sitting.
+pub fn vigor_regen(max_vigor: u32, eased: bool) -> u32 {
+    max_vigor.div_ceil(if eased { 30 } else { 90 })
+}
+
+/// How long a steed left on the map waits, and how far its owner may go from it.
 pub const STEED_PARK_MS: f64 = 60_000.0;
-/// Within this many cells, mounting a parked steed keeps it in place and vaults the rider on.
-pub const STEED_VAULT_CELLS: i32 = 3;
-/// Distance at which a charging steed unites with its owner.
-pub const STEED_UNITE_CELLS: i32 = 1;
-/// Cooldown applied to Riding (`7001`) when dismissing or being knocked off a steed.
-pub const RIDING_COOLDOWN_MS: f64 = 60_000.0;
-
-/// Vigor a steed regains a second: standing under its rider, or unridden or its rider sitting.
-pub fn vigor_regen(eased: bool) -> u32 {
-    if eased { 16 } else { 4 }
-}
+pub const STEED_LEAVE_CELLS: i32 = 15;
+/// How long a hero can't ride after an enemy knocks it off its steed.
+pub const KNOCKED_OFF_MS: f64 = 60_000.0;
+/// How long it can't after its own blow or spell took it off.
+pub const FOUGHT_OFF_MS: f64 = 5_000.0;
 
 /// The cells an item takes in the bag, columns by rows.
 pub fn size(id: u32) -> (usize, usize) {
@@ -1210,10 +1206,22 @@ mod tests {
         assert_eq!(inv.mount_speed(&jobs), 1.5);
         let mut rng = crate::Rng::new(0x2002);
         for _ in 0..500 {
-            let max_v = rng.range(0, 5000) as u32;
-            let v = rng.range(0, 5000) as u32;
-            if can_charge(v, max_v) {
-                assert!(v >= CHARGE_VIGOR && v * 10 >= max_v);
+            let max = rng.range(1000, 5000) as u32;
+            // Charged till it's winded, then rested till it isn't.
+            let (mut v, mut spent) = (max, false);
+            while !spent {
+                v = v.saturating_sub(CHARGE_VIGOR);
+                spent = winded(spent, v, max);
+            }
+            assert!(v < CHARGE_VIGOR);
+            for (eased, secs) in [(false, 90), (true, 30)] {
+                let (mut v, mut spent) = (v, spent);
+                for sec in 1..=secs {
+                    v = (v + vigor_regen(max, eased)).min(max);
+                    spent = winded(spent, v, max);
+                    assert_eq!(spent, v * 5 < max, "{v} of {max} after {sec} s");
+                }
+                assert_eq!(v, max);
             }
         }
     }

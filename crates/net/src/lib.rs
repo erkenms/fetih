@@ -31,7 +31,7 @@ pub enum Step {
     Walk,
     Run,
     Jump,
-    /// A mounted dash, twice a gallop's pace, two vigor a cell.
+    /// A mounted dash, twice a gallop's pace, the one step that spends vigor.
     Charge,
 }
 
@@ -968,8 +968,8 @@ pub enum Up {
     PkMode(PkMode),
     Subclass(SubclassAct),
     Tree(TreeAct),
-    /// Dismounts leaving the steed parked on the map, or cancels a recall charge.
-    ParkSteed {
+    /// Gets off the steed, which sits down there.
+    Dismount {
         facing: f32,
     },
     /// Only game masters are heard.
@@ -1489,21 +1489,8 @@ pub enum Down {
         mount: u32,
         cell: Cell,
         facing: f32,
-        sitting: bool,
     },
-    /// A recalled parked steed charging one step, or jumping, to `cell` over `ms`.
-    SteedMove {
-        owner: u32,
-        cell: Cell,
-        ms: u32,
-        jump: bool,
-    },
-    /// A parked steed sat down to rest or stood up to charge.
-    SteedSit {
-        owner: u32,
-        sitting: bool,
-    },
-    /// A parked steed left the map; `mounted` is true when it united with its owner.
+    /// A parked steed left the map; `mounted` is true when its owner got on it.
     SteedGone {
         owner: u32,
         mounted: bool,

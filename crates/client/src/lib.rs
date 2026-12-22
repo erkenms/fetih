@@ -369,6 +369,8 @@ struct DustPuff {
 }
 
 const DUST_TEX: &str = "steed dust";
+/// How long after the hero gets on or off its steed the server may still say otherwise.
+const RIDE_LAG_MS: f64 = 600.0;
 
 fn ensure_dust_texture(gfx: &mut Gfx) {
     if gfx.has(DUST_TEX) {
@@ -791,9 +793,11 @@ struct Game {
     online: online::Online,
     /// Numbers over the hero: what it took.
     hero_numbers: Vec<ZoomNum>,
-    /// Hoof and boot dust puffs for mounts, dismounts, vaults, and recall charges.
+    /// The hero just got on or off its steed: when to go by what the server says of it again,
+    /// and whether it has said otherwise since.
+    ride_due: Option<(f64, bool)>,
+    /// Hoof and boot dust puffs for mounts and dismounts.
     dust: Vec<DustPuff>,
-    dust_at: f64,
     /// Golden brass floor circle for clicks, drags, and jump landings.
     click_marks: Vec<ClickMark>,
     pending_jump_mark: Option<Vec2>,
@@ -1142,7 +1146,7 @@ impl Game {
             online,
             hero_numbers: Vec::new(),
             dust: Vec::new(),
-            dust_at: 0.0,
+            ride_due: None,
             click_marks: Vec::new(),
             pending_jump_mark: None,
             drag_mark: None,
@@ -1602,23 +1606,10 @@ impl Game {
             st.haste_scale,
         );
         (h.flurry_until, h.defensive_stance) = (st.flurry_until, st.defensive_stance);
-        let mounted_changed = h.mounted != st.mounted;
-        let was_mounted = h.mounted;
-        let knocked_off = !st.mounted && was_mounted;
-        h.mounted = st.mounted;
-        if st.mounted && !was_mounted {
-            if h.airborne() {
-                h.begin_air_mount(now, &self.world);
-            }
-        } else if knocked_off {
-            h.begin_dismount_hop(now);
-            h.clear_mount_state();
-        } else if !st.mounted {
-            h.clear_mount_state();
-        }
         if h.vigor != st.vigor {
             (h.vigor, h.vigor_at) = (st.vigor, now);
         }
+        h.winded = st.winded;
         let transformed = self.status.shadow != st.shadow;
         self.status = st.clone();
         self.hero.effects.clones = st.clones;
@@ -1629,12 +1620,26 @@ impl Game {
             .copied()
             .unwrap_or(0.0);
         self.ui.sync_cast(skill::RIDING_ID, now, riding_ready);
-        self.sync_steed();
-        if knocked_off {
-            self.steed_leaves(now);
+        // Word of a hero just on or off its steed may be older than that.
+        match &mut self.ride_due {
+            None => self.follow_ride(now),
+            Some((_, otherwise)) => *otherwise = self.hero.mounted != st.mounted,
         }
-        if transformed || mounted_changed {
+        self.sync_steed();
+        if transformed {
             self.refresh_model();
+        }
+    }
+
+    /// Puts the hero on its steed or takes it off, as the server last said.
+    fn follow_ride(&mut self, now: f64) {
+        if self.hero.mounted == self.status.mounted {
+            return;
+        }
+        if self.status.mounted {
+            self.get_on(now);
+        } else {
+            self.steed_leaves(now);
         }
     }
 
@@ -2337,16 +2342,8 @@ impl Game {
         if self.hero.mp < mana {
             return;
         }
-        if (skill::dismounts_on_cast(id, sort) || self.ui.inv.crop().is_none()) && self.hero.mounted
-        {
-            self.steed_leaves(now);
-            self.hero.mounted = false;
-            self.hero.begin_dismount_hop(now);
-            self.hero.clear_mount_state();
-            let until = now + rules::gear::RIDING_COOLDOWN_MS;
-            self.cooldowns.insert(skill::RIDING_ID, until);
-            self.ui.cast(skill::RIDING_ID, now, until);
-            self.refresh_model();
+        if skill::dismounts_on_cast(id, sort) || self.ui.inv.crop().is_none() {
+            self.fight_off(now);
         }
         let ranged = matches!(represent, skill::VOLLEY | skill::FAN_ARROWS);
         let mut shots = match (represent, aim.target()) {
@@ -3719,15 +3716,8 @@ impl Game {
         {
             return;
         }
-        if self.hero.mounted && self.ui.inv.crop().is_none() {
-            self.steed_leaves(now);
-            self.hero.mounted = false;
-            self.hero.begin_dismount_hop(now);
-            self.hero.clear_mount_state();
-            let until = now + rules::gear::RIDING_COOLDOWN_MS;
-            self.cooldowns.insert(skill::RIDING_ID, until);
-            self.ui.cast(skill::RIDING_ID, now, until);
-            self.refresh_model();
+        if self.ui.inv.crop().is_none() {
+            self.fight_off(now);
         }
         let haste = if now < self.hero.haste_until {
             skill::HASTE_SWING_SCALE
@@ -3844,25 +3834,14 @@ impl Game {
         if self.status.stunned(now) {
             self.hero.halt();
         }
+        if let Some((_, otherwise)) = self.ride_due.take_if(|(due, _)| now >= *due)
+            && otherwise
+        {
+            self.follow_ride(now);
+        }
         self.hero.pace = (self.hero.tree.pace(self.ui.worn_items()) * self.status.slow(now)) as f32;
         for m in &mut self.monsters {
             m.update(now, &self.world, &self.vfs, &self.db);
-        }
-        let dt_steed = if self.dust_at == 0.0 {
-            16.0
-        } else {
-            (now - self.dust_at).clamp(0.0, 100.0) as f32
-        };
-        self.dust_at = now;
-        let mut charge_dust = Vec::new();
-        for s in &mut self.online.steeds {
-            s.update(now, dt_steed);
-            if s.charging && s.jump.is_none() && now - s.last_dust >= 85.0 {
-                s.last_dust = now;
-                let rad = s.visual_facing.to_radians();
-                let back = Vec2::new(-rad.sin(), rad.cos()) * 22.0;
-                charge_dust.push(s.pos + back);
-            }
         }
         self.ui.steed_mark = self
             .online
@@ -3870,9 +3849,6 @@ impl Game {
             .iter()
             .find(|s| s.owner == self.online.id)
             .map(|s| s.pos);
-        for pos in charge_dust {
-            self.spawn_dust_burst(pos, 2, 16.0, now);
-        }
         self.dust.retain(|d| now - d.start < d.life);
         self.refresh_shadow();
         if self
@@ -4040,7 +4016,7 @@ impl Game {
                 && !self.hero.vortex(now)
                 && !self.status.held(now)
             {
-                self.dismount_now(now);
+                self.get_off(now);
             }
         }
         if self.hero.cell != prev
@@ -6345,6 +6321,16 @@ impl Game {
                 }
             }
             for s in &self.online.steeds {
+                // Its owner's own name says whose it is while they stand by it.
+                let owner = if s.owner == self.online.id {
+                    Some(self.hero.cell)
+                } else {
+                    let peer = self.online.peers.iter().find(|p| p.id == s.owner);
+                    peer.map(|p| p.hero.cell)
+                };
+                if owner.is_some_and(|c| (c - s.cell).abs().max_element() <= 1) {
+                    continue;
+                }
                 let head = to_screen(s.bubble_world_pos(&self.world));
                 if on_screen(head) {
                     let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
@@ -6372,6 +6358,18 @@ impl Game {
                         p.flower_mark,
                     );
                 }
+            }
+            // The vigor bar, over the hero while it means to charge: as wide as a life bar.
+            let shown = self.hero.vigor_bar(now);
+            if shown > 0.0 {
+                let head = to_screen(self.hero.bubble_world_pos());
+                let size = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;
+                let at = Vec2::new(head.x - snap(size.x * dpi / 2.0), head.y);
+                let faded = |[r, g, b, a]: [f32; 4]| [r, g, b, a * shown];
+                kit::fill(gfx, &mut self.ui_frame, at, size, faded(argb(0xb0000000)));
+                let (ratio, color) = ui::vigor(&self.hero);
+                let fill = Vec2::new(snap(size.x * dpi * ratio), size.y);
+                kit::fill(gfx, &mut self.ui_frame, at, fill, faded(color));
             }
             if !matches!(hovered_role, Some(Unit::Hero)) {
                 draw_player_tag(
@@ -6658,14 +6656,34 @@ impl Game {
         }
     }
 
-    /// The steed goes the moment its rider leaves it, in a puff of dust.
+    /// The steed goes the moment its rider is off it, in a puff of dust.
     fn steed_leaves(&mut self, now: f64) {
         self.spawn_dust_burst(self.hero.pos, 7, 26.0, now);
+        self.off_steed(now);
     }
 
-    /// Gets on the steed or off it, going on where the hero was going.
-    /// Dismounting in mid-air waits for touchdown; mounting in mid-air brings the horse along
-    /// the ground while the rider drops onto the saddle.
+    fn off_steed(&mut self, now: f64) {
+        self.hero.mounted = false;
+        self.hero.begin_dismount_hop(now);
+        self.hero.clear_mount_state();
+        self.refresh_model();
+        self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
+    }
+
+    /// The hero's own blow or spell takes it off its steed.
+    fn fight_off(&mut self, now: f64) {
+        if !self.hero.mounted {
+            return;
+        }
+        self.steed_leaves(now);
+        self.ride_due = Some((now + RIDE_LAG_MS, false));
+        let until = now + rules::gear::FOUGHT_OFF_MS;
+        self.cooldowns.insert(skill::RIDING_ID, until);
+        self.ui.cast(skill::RIDING_ID, now, until);
+    }
+
+    /// Gets on the steed or off it, going on where the hero was going. In mid-air, getting off
+    /// waits for touchdown.
     fn ride(&mut self, now: f64) {
         if self.hero.dead()
             || self.hero.vortex(now)
@@ -6677,50 +6695,13 @@ impl Game {
         if self.hero.mounted {
             if self.hero.airborne() {
                 self.hero.wait_dismount = !self.hero.wait_dismount;
-                return;
+            } else {
+                self.get_off(now);
             }
-            self.dismount_now(now);
             return;
         }
         if self.ui.inv.steed().is_none() {
             self.ui.notice("need_steed");
-            return;
-        }
-        if let Some(i) = self
-            .online
-            .steeds
-            .iter()
-            .position(|s| s.owner == self.online.id)
-        {
-            self.hero.stop_gesture(now);
-            if self.ui.inv.crop().is_none() {
-                self.target = None;
-                self.foe = None;
-                self.spell = None;
-            }
-            let dist = (self.online.steeds[i].cell - self.hero.cell)
-                .abs()
-                .max_element();
-            self.send_cast(skill::RIDING_ID, net::Aim::Me);
-            if dist <= rules::gear::STEED_VAULT_CELLS {
-                let steed = self.online.steeds.remove(i);
-                let old_pos = self.hero.pos;
-                self.hero.pos = steed.pos;
-                self.hero.cell = steed.cell;
-                self.hero.wait_dismount = false;
-                self.hero.mounted = true;
-                self.hero.begin_vault_mount(now, old_pos, steed.facing);
-                self.spawn_dust_burst(old_pos, 4, 14.0, now);
-                self.spawn_dust_burst(steed.pos, 6, 22.0, now);
-                self.sync_steed();
-                self.refresh_model();
-                self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
-            } else {
-                let s = &mut self.online.steeds[i];
-                let pos = s.pos;
-                s.begin_transition(false, true, now, 10.0, 280.0);
-                self.spawn_dust_burst(pos, 6, 28.0, now);
-            }
             return;
         }
         if self
@@ -6738,95 +6719,50 @@ impl Game {
             self.spell = None;
         }
         self.send_cast(skill::RIDING_ID, net::Aim::Me);
+        self.ride_due = Some((now + RIDE_LAG_MS, false));
+        self.get_on(now);
+        self.sync_steed();
+    }
+
+    /// The steed comes under the hero, from where it sits if it does.
+    fn get_on(&mut self, now: f64) {
+        let me = self.online.id;
+        let parked = self.online.steeds.iter().position(|s| s.owner == me);
+        let parked = parked.map(|i| self.online.steeds.remove(i).pos);
         self.hero.wait_dismount = false;
         self.hero.mounted = true;
-        if self.hero.airborne() {
-            self.hero.begin_air_mount(now, &self.world);
-        } else {
-            self.spawn_dust_burst(self.hero.pos, 7, 26.0, now);
-        }
-        self.sync_steed();
+        self.hero.begin_mount(now, &self.world, parked);
+        self.spawn_dust_burst(parked.unwrap_or(self.hero.pos), 7, 26.0, now);
         self.refresh_model();
         self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
     }
 
-    fn dismount_now(&mut self, now: f64) {
-        self.send_cast(skill::RIDING_ID, net::Aim::Me);
-        self.steed_leaves(now);
-        self.hero.mounted = false;
-        self.hero.begin_dismount_hop(now);
-        self.hero.clear_mount_state();
-        let until = now + rules::gear::RIDING_COOLDOWN_MS;
-        self.cooldowns.insert(skill::RIDING_ID, until);
-        self.ui.cast(skill::RIDING_ID, now, until);
-        self.sync_steed();
-        self.refresh_model();
-        self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
-    }
-
-    /// Dismounts leaving the steed parked on the map, or cancels a recall charge.
-    fn park_steed(&mut self, now: f64) {
-        if self.hero.dead()
-            || self.hero.vortex(now)
-            || self.hero.flying(now)
-            || self.status.held(now)
-        {
+    /// Gets off the steed, which sits down there; it leaves an arena room.
+    fn get_off(&mut self, now: f64) {
+        let Some(item) = self.ui.inv.steed() else {
             return;
-        }
-        if self.hero.mounted {
-            if self.hero.airborne() {
-                return;
-            }
-            let Some(steed_item) = self.ui.inv.steed() else {
-                return;
-            };
-            self.send(net::Up::ParkSteed {
-                facing: self.hero.facing(),
-            });
-            let mount = rules::gear::steed_mount_id(steed_item);
-            self.online.steeds.retain(|s| s.owner != self.online.id);
-            if let Some(mut s) = online::Steed::spawn(
+        };
+        let facing = self.hero.facing();
+        self.send(net::Up::Dismount { facing });
+        self.ride_due = Some((now + RIDE_LAG_MS, false));
+        if self.world.id.key() != "new_arena"
+            && let Some(mut steed) = online::Steed::spawn(
                 &self.vfs,
                 &self.db,
                 &self.world,
                 self.online.id,
                 self.hero.name.clone(),
-                mount,
+                rules::gear::steed_mount_id(item),
                 self.hero.cell,
-                self.hero.facing(),
-                true,
+                facing,
                 now,
-            ) {
-                s.pos = self.hero.pos;
-                s.move_from = self.hero.pos;
-                s.move_to = self.hero.pos;
-                s.start_sit_from_stand(now);
-                self.online.steeds.push(s);
-                self.spawn_dust_burst(self.hero.pos, 6, 24.0, now);
-            }
-            self.hero.mounted = false;
-            self.hero.begin_dismount_hop(now);
-            self.hero.clear_mount_state();
-            self.sync_steed();
-            self.refresh_model();
-            self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
-            return;
-        }
-        if let Some(i) = self
-            .online
-            .steeds
-            .iter()
-            .position(|s| s.owner == self.online.id && s.charging)
+            )
         {
-            self.send(net::Up::ParkSteed {
-                facing: self.hero.facing(),
-            });
-            let s = &mut self.online.steeds[i];
-            let pos = s.pos;
-            s.begin_transition(true, false, now, -9.0, 340.0);
-            s.move_ms = 0.0;
-            self.spawn_dust_burst(pos, 6, 26.0, now);
+            steed.pos = self.hero.pos;
+            self.online.steeds.push(steed);
         }
+        self.spawn_dust_burst(self.hero.pos, 6, 24.0, now);
+        self.off_steed(now);
     }
 
     /// Prays for Lucky Time in the pose the hero holds, or sits down to; again, it stands up.
@@ -7150,10 +7086,6 @@ impl Game {
                 return self.spell_key(id, button, p, now);
             }
             Ride => Hit::Ride,
-            ParkSteed => {
-                self.park_steed(now);
-                return false;
-            }
             Item(k) => {
                 if let Some(ui::bar::Quick::Skill(id)) = self.ui.bar.slots[k] {
                     return mouse.is_some_and(|p| self.spell_key(id, button, p, now));
@@ -9909,13 +9841,18 @@ fn a_held_charge_covers_twice_a_gallop() {
         &mut game.model,
     );
     assert!(game.hero.charging(), "a far trip charges the whole way");
-    (game.hero.vigor, game.hero.max_vigor) = (99, 1000);
+    // It charges till nothing is left, then gallops on.
+    (game.hero.vigor, game.hero.max_vigor) = (3, 1000);
     game.hero.charge_to_point(to);
-    assert!(!game.hero.charging(), "no charge under a tenth of vigor");
+    assert!(game.hero.charging());
+    game.hero.spend_vigor(1);
+    assert!(game.hero.winded && !game.hero.charging());
+    game.hero.run = true;
+    assert!(game.hero.running(16.0) && game.hero.speed_mult(16.0) >= 1.0);
 }
 
 #[test]
-fn a_steed_jumps_at_its_riders_pace_while_it_has_the_vigor() {
+fn a_steed_jumps_at_its_riders_pace_however_winded() {
     let Some(mut game) = test_game() else { return };
     let start = game.hero.cell;
     let Some(to) = (2..6)
@@ -9927,7 +9864,8 @@ fn a_steed_jumps_at_its_riders_pace_while_it_has_the_vigor() {
     let mut jump_ms = |mounted: bool, vigor: u32| {
         let g = &mut game;
         g.hero.blink(&g.world, start, 0.0);
-        (g.hero.mounted, g.hero.run, g.hero.vigor) = (mounted, true, vigor);
+        (g.hero.mounted, g.hero.run) = (mounted, true);
+        (g.hero.vigor, g.hero.winded) = (vigor, vigor == 0);
         g.hero.jump_to(to);
         (0..200).map(|t| f64::from(t * 16)).find(|&t| {
             g.hero
@@ -9937,7 +9875,7 @@ fn a_steed_jumps_at_its_riders_pace_while_it_has_the_vigor() {
     };
     let afoot = jump_ms(false, 0).expect("jumps on foot");
     assert_eq!(jump_ms(true, 1000), Some(afoot));
-    assert_eq!(jump_ms(true, 0), None, "no jump without vigor");
+    assert_eq!(jump_ms(true, 0), Some(afoot));
 }
 
 #[test]
@@ -9963,38 +9901,7 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
 }
 
 #[test]
-fn a_leaping_steed_fades_from_what_it_did_last() {
-    let Some(game) = test_game() else { return };
-    let start = game.hero.cell;
-    let mount = rules::gear::steed_mount_id(300172);
-    let mut steed = online::Steed::spawn(
-        &game.vfs,
-        &game.db,
-        &game.world,
-        1,
-        String::new(),
-        mount,
-        start,
-        0.0,
-        true,
-        0.0,
-    )
-    .unwrap();
-    let from = |steed: &mut online::Steed, now| {
-        let pose = steed.pose(now, &game.world, &game.vfs, &game.db);
-        pose.mount_blend.map(|(action, _, _)| action)
-    };
-    // It got up from sitting long before it leaps.
-    steed.begin_transition(false, false, 1000.0, 0.0, 300.0);
-    steed.go(&game.world, start + IVec2::new(2, 0), 400, true, 2000.0);
-    assert_eq!(from(&mut steed, 2010.0), Some(100));
-    steed.update(2400.0, 10.0);
-    assert_eq!(from(&mut steed, 2410.0), Some(hero::JUMP));
-    assert_eq!(from(&mut steed, 3000.0), None);
-}
-
-#[test]
-fn a_parked_steed_waits_comes_when_called_and_rests_once_sent_off() {
+fn one_key_gets_on_and_off_the_steed() {
     let Some(mut game) = test_game() else { return };
     game.monsters.clear();
     game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
@@ -10004,113 +9911,71 @@ fn a_parked_steed_waits_comes_when_called_and_rests_once_sent_off() {
     });
     let start = IVec2::new(300, 290);
     game.hero.blink(&game.world, start, 0.0);
+    let press = |game: &mut Game, mods, now| {
+        game.press_binding(Binding::new(Button::Key(KeyCode::KeyG), mods), None, now);
+    };
+    let plain = ModifiersState::empty();
+    press(&mut game, plain, 0.0);
+    assert!(game.hero.mounted && game.online.steeds.is_empty());
 
-    // Shift+G resolves to ParkSteed; G and Ctrl+G resolve to Ride.
-    assert_eq!(
-        game.resolve(Binding::new(
-            Button::Key(KeyCode::KeyG),
-            ModifiersState::SHIFT
-        )),
-        Some(Action::ParkSteed)
-    );
-    assert_eq!(
-        game.resolve(Binding::new(
-            Button::Key(KeyCode::KeyG),
-            ModifiersState::empty()
-        )),
-        Some(Action::Ride)
-    );
-    assert_eq!(
-        game.resolve(Binding::new(
-            Button::Key(KeyCode::KeyG),
-            ModifiersState::CONTROL
-        )),
-        Some(Action::Ride)
-    );
-
-    game.press_binding(
-        Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::empty()),
-        None,
-        0.0,
-    );
-    assert!(game.hero.mounted);
-    game.update(700.0);
-
-    // Shift+G parks the steed on the map without starting the 60 s riding cooldown.
-    game.press_binding(
-        Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::SHIFT),
-        None,
-        700.0,
-    );
+    // Off: it sits there, and nothing keeps the hero from getting straight back on.
+    press(&mut game, plain, 100.0);
     assert!(!game.hero.mounted);
     assert_eq!(game.online.steeds.len(), 1);
-    assert!(game.online.steeds[0].sitting && !game.online.steeds[0].charging);
+    assert_eq!(game.online.steeds[0].pos, game.hero.pos);
     assert!(!game.cooldowns.contains_key(&skill::RIDING_ID));
 
-    // Close recall (within 3 cells): the rider goes to where it stands.
-    let steed_pos = game.online.steeds[0].pos;
-    game.hero
-        .blink(&game.world, start + IVec2::new(2, 0), 800.0);
-    game.press_binding(
-        Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::empty()),
-        None,
-        850.0,
-    );
-    assert!(game.hero.mounted);
-    assert!(game.online.steeds.is_empty());
-    assert_eq!(game.hero.pos, steed_pos);
+    // Near or far, it comes to the hero, who is on it at once and stays where it is.
+    for (away, mods) in [(2, plain), (10, ModifiersState::SHIFT)] {
+        let cell = start + IVec2::new(away, 0);
+        game.hero.blink(&game.world, cell, 200.0);
+        press(&mut game, mods, 250.0);
+        assert!(game.hero.mounted && game.hero.mounting());
+        assert!(game.online.steeds.is_empty());
+        assert_eq!(game.hero.cell, cell);
+        press(&mut game, plain, 300.0);
+        assert_eq!(game.online.steeds.len(), 1);
+    }
 
-    // Park again and move far away: G starts charging, Shift+G cancels and sits it back down.
-    game.update(1500.0);
-    game.press_binding(
-        Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::SHIFT),
-        None,
-        1500.0,
-    );
-    game.hero
-        .blink(&game.world, start + IVec2::new(10, 0), 1600.0);
-    game.press_binding(
-        Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::empty()),
-        None,
-        1650.0,
-    );
+    // Locked, the key does nothing, then or once the lock ends.
+    game.cooldowns.insert(skill::RIDING_ID, 1000.0);
+    press(&mut game, plain, 900.0);
     assert!(!game.hero.mounted);
-    assert!(game.online.steeds[0].charging && !game.online.steeds[0].sitting);
-    game.press_binding(
-        Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::SHIFT),
-        None,
-        1700.0,
-    );
-    assert!(!game.online.steeds[0].charging && game.online.steeds[0].sitting);
-
-    // Dismissing via G sends the steed off, leaving none on the map, and sets the 60 s riding
-    // cooldown.
-    game.online.steeds.clear();
-    game.press_binding(
-        Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::empty()),
-        None,
-        1800.0,
-    );
+    game.update(1100.0);
+    assert!(!game.hero.mounted);
+    press(&mut game, plain, 1200.0);
     assert!(game.hero.mounted);
-    game.press_binding(
-        Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::empty()),
-        None,
-        1900.0,
-    );
+}
+
+#[test]
+fn late_word_of_the_steed_never_undoes_the_key() {
+    let Some(mut game) = test_game() else { return };
+    game.monsters.clear();
+    game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
+        id: 300172,
+        amount: 1,
+        bless: 0,
+    });
+    let on = rules::status::Status {
+        mounted: true,
+        ..rules::status::Status::default()
+    };
+    game.apply_status(&on, 0.0);
+    assert!(game.hero.mounted);
+    game.ride(100.0);
     assert!(!game.hero.mounted);
-    assert!(game.online.steeds.is_empty());
-    assert!(
-        game.cooldowns
-            .get(&skill::RIDING_ID)
-            .is_some_and(|&until| until >= 1900.0 + rules::gear::RIDING_COOLDOWN_MS - 1.0)
-    );
-    // Cannot summon again while on cooldown.
-    game.press_binding(
-        Binding::new(Button::Key(KeyCode::KeyG), ModifiersState::empty()),
-        None,
-        2000.0,
-    );
+    // Sent before the server heard of it.
+    game.apply_status(&on, 150.0);
     assert!(!game.hero.mounted);
+    game.apply_status(&rules::status::Status::default(), 200.0);
+    game.update(100.0 + RIDE_LAG_MS);
+    assert!(!game.hero.mounted);
+    // The server won't have it: the hero is put back.
+    game.apply_status(&on, 1000.0);
+    game.ride(1100.0);
+    game.apply_status(&on, 1200.0);
+    game.update(1100.0 + RIDE_LAG_MS);
+    assert!(game.hero.mounted);
 }
 
 #[test]
