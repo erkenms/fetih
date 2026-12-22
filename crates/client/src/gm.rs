@@ -294,7 +294,6 @@ pub(crate) enum Action {
     FillXp,
     Give,
     ClearBag,
-    Hd,
     Filter,
     Edges,
     Vsync,
@@ -1037,7 +1036,6 @@ impl Game {
                 self.ui.inv.bag.fill(None);
                 self.send_outfit();
             }
-            Action::Hd => self.gm.graphics.hd ^= true,
             Action::Filter => self.gm.graphics.filter ^= true,
             Action::Edges => self.gm.graphics.smooth_edges ^= true,
             Action::Vsync => self.gm.graphics.vsync ^= true,
@@ -1928,7 +1926,6 @@ impl Game {
                     Row::Line("Textures", gfx.textures().to_string()),
                     Row::Checks(vec![
                         ("VSync", Action::Vsync, g.vsync),
-                        ("Upscaled art", Action::Hd, g.hd),
                         ("Edge filter", Action::Filter, g.filter),
                         ("Smooth edges", Action::Edges, g.smooth_edges),
                     ]),

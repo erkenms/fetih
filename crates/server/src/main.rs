@@ -68,7 +68,7 @@ fn release(ip: IpAddr) {
 }
 
 fn main() -> Result<()> {
-    let mut client = tq::client_dir();
+    let mut pack = tq::pack_dir();
     let mut db = PathBuf::from(store::DEFAULT_DB);
     let mut bind = format!("0.0.0.0:{}", net::PORT);
     // Where game masters' NPC and spawn edits go, to be committed; none when it isn't there.
@@ -78,14 +78,14 @@ fn main() -> Result<()> {
     while let Some(flag) = it.next() {
         let mut value = || it.next().with_context(|| format!("{flag} needs a value"));
         match flag.as_str() {
-            "--client" => client = value()?.into(),
+            "--pack" => pack = value()?.into(),
             "--db" => db = value()?.into(),
             "--bind" => bind = value()?,
             "--data" => data = value()?.into(),
             // `--role EMAIL=ROLE` sets an account's role and stops.
             "--role" => grant = Some(value()?),
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --db FILE --data DIR --bind ADDR:PORT --role EMAIL=ROLE"
+                "unknown flag {other}\nflags: --pack DIR --db FILE --data DIR --bind ADDR:PORT --role EMAIL=ROLE"
             ),
         }
     }
@@ -102,7 +102,7 @@ fn main() -> Result<()> {
         eprintln!("{email} is now {}", role.key());
         return Ok(());
     }
-    let mut world = World::new(Vfs::open(&client)?, Db::open(&db)?)?;
+    let mut world = World::new(Vfs::pack(&pack)?, Db::open(&db)?)?;
     if data.join("npcs.toml").is_file() {
         world = world.with_data_dir(data)?;
     }

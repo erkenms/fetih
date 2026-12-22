@@ -10,7 +10,15 @@ pub use vfs::Vfs;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// The original files we use of the Windows client (5939): `FETIH_CLIENT`, else
+/// All the game and the server read, built by `pack`: `FETIH_PACK`, else `build/pack`.
+pub fn pack_dir() -> PathBuf {
+    std::env::var_os("FETIH_PACK").map_or_else(
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/pack"),
+        PathBuf::from,
+    )
+}
+
+/// The original files `pack` builds from, which we use of the Windows client (5939): `FETIH_CLIENT`, else
 /// `build/originals`, unpacked from the archive `pack originals` made.
 pub fn client_dir() -> PathBuf {
     std::env::var_os("FETIH_CLIENT").map_or_else(

@@ -1112,7 +1112,7 @@ pub fn bake_minimap(
                     let Some(path) = jobs.lock().unwrap().next() else {
                         break;
                     };
-                    if let Some(img) = vfs.read(path).and_then(|d| tq::tex::decode(&d).ok())
+                    if let Some(img) = vfs.picture(path)
                         && img.width > 0
                         && img.height > 0
                     {
@@ -1209,8 +1209,7 @@ impl Overview {
                         let Some(path) = jobs.lock().unwrap().next() else {
                             break;
                         };
-                        let Some(img) = vfs.read(path).and_then(|d| tq::tex::decode(&d).ok())
-                        else {
+                        let Some(img) = vfs.picture(path) else {
                             continue;
                         };
                         let size = |n: u32| ((n as f32 * scale).round() as u32).max(1);
@@ -1875,11 +1874,11 @@ pub(crate) mod tests {
         use crate::hero::{Hero, Profession};
         use crate::role::{Look, Model, RoleDb};
 
-        let root = tq::client_dir();
+        let root = tq::pack_dir();
         if !root.exists() {
             return;
         }
-        let vfs = Vfs::open(&root).unwrap();
+        let vfs = Vfs::pack(&root).unwrap();
         let db = RoleDb::load(&vfs).unwrap();
         let look = Look {
             body: 3,
@@ -1931,11 +1930,11 @@ pub(crate) mod tests {
         use crate::hero::{Hero, Profession};
         use crate::role::{Look, Model, RoleDb};
 
-        let root = tq::client_dir();
+        let root = tq::pack_dir();
         if !root.exists() {
             return;
         }
-        let vfs = Vfs::open(&root).unwrap();
+        let vfs = Vfs::pack(&root).unwrap();
         let db = RoleDb::load(&vfs).unwrap();
         let look = Look {
             body: 3,
@@ -2019,11 +2018,11 @@ pub(crate) mod tests {
 
     #[test]
     fn client_portals_resolve_and_trigger() {
-        let root = tq::client_dir();
+        let root = tq::pack_dir();
         if !root.exists() {
             return;
         }
-        let vfs = Vfs::open(&root).unwrap();
+        let vfs = Vfs::pack(&root).unwrap();
 
         // Every exit takes whoever steps onto it where the data says.
         for key in ["twin_city", "job_center", "stable"] {

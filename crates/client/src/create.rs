@@ -914,16 +914,10 @@ mod tests {
     use super::*;
 
     fn screen() -> Option<Creation> {
-        if !tq::client_dir().exists()
-            || !std::path::Path::new(crate::PACK_DIR)
-                .join("files/fonts/Caladea-Bold.ttf")
-                .exists()
-        {
+        if !tq::pack_dir().join("files/fonts/Caladea-Bold.ttf").exists() {
             return None;
         }
-        let vfs = Vfs::open(&tq::client_dir())
-            .unwrap()
-            .with_pack(std::path::Path::new(crate::PACK_DIR));
+        let vfs = Vfs::pack(&tq::pack_dir()).unwrap();
         Some(Creation::new(&vfs, "Duru", 0.).unwrap())
     }
 

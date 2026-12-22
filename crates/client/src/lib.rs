@@ -55,17 +55,15 @@ use world::World;
 use zoomnum::{KillCount, ZoomNum};
 
 const APP_NAME: &str = "Fetih Online";
-const PACK_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/pack");
 
 #[derive(Clone)]
 struct Args {
-    client: PathBuf,
+    pack: PathBuf,
     shot: Option<PathBuf>,
     frames: Option<PathBuf>,
     /// Adds every texture the shot loaded to this file, a path a line (`pack` bakes the
     /// interface's, `assets/ui.txt`).
     textures: Option<PathBuf>,
-    hd: bool,
     size: (u32, u32),
     script: String,
     zoom: f32,
@@ -84,11 +82,10 @@ struct Args {
 
 fn args() -> Result<Args> {
     let mut a = Args {
-        client: tq::client_dir(),
+        pack: tq::pack_dir(),
         shot: None,
         frames: None,
         textures: None,
-        hd: true,
         size: (1280, 800),
         script: String::new(),
         zoom: 1.0,
@@ -104,11 +101,10 @@ fn args() -> Result<Args> {
     while let Some(flag) = it.next() {
         let mut value = || it.next().with_context(|| format!("{flag} needs a value"));
         match flag.as_str() {
-            "--client" => a.client = value()?.into(),
+            "--pack" => a.pack = value()?.into(),
             "--shot" => a.shot = Some(value()?.into()),
             "--frames" => a.frames = Some(value()?.into()),
             "--textures" => a.textures = Some(value()?.into()),
-            "--no-hd" => a.hd = false,
             "--size" => {
                 let p = pair(&value()?.replace('x', ","))?;
                 a.size = (p.x as u32, p.y as u32);
@@ -127,7 +123,7 @@ fn args() -> Result<Args> {
                 a.lang = Some(lang.with_context(|| format!("no language {code}"))?);
             }
             other => bail!(
-                "unknown flag {other}\nflags: --client DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --no-hd --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; gift NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT,BLESS; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --pack DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; gift NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT,BLESS; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -926,9 +922,7 @@ fn teach(hero: &mut Hero, ui: &mut Ui, skills: Vec<skill::Skill>) {
 /// The client's files, read over by the pack's upscaled copies, until the game ships with its
 /// pack.
 fn open_vfs(args: &Args) -> Result<Arc<Vfs>> {
-    Ok(Arc::new(
-        Vfs::open(&args.client)?.with_pack(Path::new(PACK_DIR)),
-    ))
+    Ok(Arc::new(Vfs::pack(&args.pack)?))
 }
 
 /// Makes the hero `--name` of `--class` (a trojan with none), a small man.
@@ -1157,7 +1151,6 @@ impl Game {
             aiming: None,
             foe: None,
         };
-        game.gm.graphics.hd = args.hd;
         // The hero's first moves, so its first steps don't wait on the disk.
         for action in hero::FIRST_MOVES {
             game.model.frames(&game.vfs, &game.db, action);
@@ -8491,7 +8484,7 @@ fn launch_macos_bundle() -> Result<()> {
     std::fs::rename(plist, contents.join("Info.plist"))?;
 
     // Mission Control and Finder draw the bundle's icon file, not the one set at run time.
-    if let Ok(png) = std::fs::read(Path::new(PACK_DIR).join("icon.png")) {
+    if let Ok(png) = std::fs::read(tq::pack_dir().join("icon.png")) {
         let resources = contents.join("Resources");
         std::fs::create_dir_all(&resources)?;
         let path = resources.join("icon.icns");
@@ -9119,7 +9112,7 @@ fn open_window(
         );
     // On a Mac the Dock and Cmd-Tab draw the bundle's icon (`launch_macos_bundle`).
     #[cfg(not(target_os = "macos"))]
-    let icon = std::fs::read(Path::new(PACK_DIR).join("icon.png")).ok();
+    let icon = std::fs::read(tq::pack_dir().join("icon.png")).ok();
     #[cfg(not(target_os = "macos"))]
     let attributes = if let Some(image) =
         icon.and_then(|png| image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok())
@@ -9633,17 +9626,16 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
 
 #[cfg(test)]
 fn test_game_on(server: String) -> Option<Game> {
-    let client = tq::client_dir();
-    if !client.exists() {
+    let pack = tq::pack_dir();
+    if !pack.exists() {
         return None;
     }
     Some(
         Game::new(&Args {
-            client,
+            pack,
             shot: Some(PathBuf::new()),
             frames: None,
             textures: None,
-            hd: false,
             size: (960, 600),
             script: String::new(),
             zoom: 1.0,

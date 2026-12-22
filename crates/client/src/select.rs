@@ -772,8 +772,7 @@ impl Select {
                 };
                 let vfs = &self.vfs;
                 let crop = *self.plus_crops.entry(picture).or_insert_with(|| {
-                    vfs.read(picture)
-                        .and_then(|d| tq::tex::decode(&d).ok())
+                    vfs.picture(picture)
                         .map_or([0.0, 0.0, 1.0, 1.0], |img| crate::ui::opaque_bounds(&img))
                 });
                 if let Some((_, [u0, v0, u1, v1])) = pen.gfx.ground_tile(picture) {
@@ -1118,11 +1117,11 @@ mod tests {
     use super::*;
 
     fn screen(heroes: &[&str]) -> Option<Select> {
-        let pack = std::path::Path::new(crate::PACK_DIR);
-        if !tq::client_dir().exists() || !pack.join("files/fonts").exists() {
+        let pack = tq::pack_dir();
+        if !pack.join("files/fonts").exists() {
             return None;
         }
-        let vfs = Vfs::open(&tq::client_dir()).unwrap().with_pack(pack);
+        let vfs = Vfs::pack(&pack).unwrap();
         let heroes = heroes
             .iter()
             .map(|name| {

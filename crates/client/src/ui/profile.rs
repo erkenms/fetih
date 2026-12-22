@@ -1,8 +1,7 @@
 //! Offscreen equipment page with one transparent overlay per occupied slot.
 use super::*;
-use crate::{Camera, EffectDb, Model, PACK_DIR, gfx, sheet_figure};
+use crate::{Camera, EffectDb, Model, gfx, sheet_figure};
 use std::{
-    path::Path,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -15,9 +14,9 @@ pub(super) fn face(body: u32, face: u16) -> String {
 }
 
 pub fn portrait() -> Result<Vec<u8>> {
-    let vfs = Vfs::open(&tq::client_dir())?.with_pack(Path::new(PACK_DIR));
+    let vfs = Vfs::pack(&tq::pack_dir())?;
     let path = face(3, 0);
-    let img = tq::tex::decode(&vfs.read(&path).context(path)?)?;
+    let img = vfs.picture(&path).context(path)?;
     png(image::RgbaImage::from_raw(img.width, img.height, img.pixels).context("portrait size")?)
 }
 
@@ -64,7 +63,7 @@ const DPI: f32 = 2.0;
 
 impl Renderer {
     pub fn new() -> Result<Self> {
-        let vfs = Arc::new(Vfs::open(&tq::client_dir())?.with_pack(Path::new(PACK_DIR)));
+        let vfs = Arc::new(Vfs::pack(&tq::pack_dir())?);
         let adapter =
             pollster::block_on(wgpu::Instance::default().request_adapter(&Default::default()))
                 .context("no GPU")?;
