@@ -13,7 +13,7 @@ const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const SAMPLES: u32 = 4;
 /// Draws of a soft shadow, one per stencil bit.
-const SHADOW_TAPS: u32 = 8;
+const SHADOW_TAPS: u32 = 7;
 /// Copies of a hovered role drawn round it for its outline: eight ways, at two widths.
 const OUTLINE_TAPS: u32 = 16;
 /// View-space units the world's depth range spans around `Frame::depth_origin`.
@@ -3947,7 +3947,7 @@ fn vs(
         // A shadow is sharp where it meets the feet and blurs with its caster's height,
         // which the role puts in the colour.
         let reach = cam.options.y * mix(0.1, 1.0, color.r);
-        xy += vec2<f32>(cos(a), sin(a) * 0.5) * sqrt(f32(tap) / 8.0) * reach;
+        xy += vec2<f32>(cos(a), sin(a) * 0.5) * sqrt(f32(tap) / 7.0) * reach;
     }
     let s = (xy - cam.origin) * cam.scale;
     o.pos = vec4<f32>(s.x - 1.0, 1.0 - s.y, p.z, 1.0);
@@ -4188,8 +4188,8 @@ fn fs_umbra(i: Out) -> @location(0) vec4<f32> {
 @fragment
 fn fs_shadow(i: Out) -> @location(0) vec4<f32> {
     if (textureSample(tex, smp, i.uv).a < 0.1) { discard; }
-    // Each tap's share of 0.35, so all of them together darken as one hard shadow did.
-    return vec4<f32>(0.0, 0.0, 0.0, 1.0 - pow(0.65, 1.0 / 8.0));
+    // Each tap's share of the client's one hard shadow, which took 0.35 off display values.
+    return vec4<f32>(0.0, 0.0, 0.0, 1.0 - pow(0.65, 2.2 / 7.0));
 }
 
 // Alpha to coverage, with the cut-out at 0.1 sharpened to about a pixel wide.
