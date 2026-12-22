@@ -2034,6 +2034,7 @@ dependencies = [
  "flate2",
  "image",
  "intel_tex_2",
+ "rules",
  "tq",
 ]
 

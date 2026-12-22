@@ -11,4 +11,5 @@ data = { path = "../data" }
 flate2 = "1"
 image.workspace = true
 intel_tex_2.workspace = true
+rules = { path = "../rules" }
 tq = { path = "../tq" }

@@ -6,12 +6,14 @@
 //! interface pictures `assets/ui.txt` names (made with the client's `--textures`), every spell
 //! and item icon, emote and kill-count digit, and the hero creation art; `pack roles` bakes only the textures of every 3D model
 //! (heroes' gear, steeds, monsters and NPCs); `pack icon [close|inset|flush]` builds just the desktop
-//! icon; `pack picker` draws every map to choose from.
+//! icon; `pack list` writes `build/assets.tsv`, every file the game needs and what it is;
+//! `pack picker` draws every map to choose from.
 
 // intel_tex_2 ships objects without a platform, which ld mentions at each link.
 #![allow(linker_messages)]
 
 mod bake;
+mod list;
 mod maps;
 mod picker;
 mod swf;
@@ -72,6 +74,7 @@ fn main() -> Result<()> {
         Some("files") => files(&client, &root, &local)?,
         Some("ui") => ui(&vfs.with_pack(&local.join("pack")), &root, &tool, &local)?,
         Some("roles") => roles(&vfs, &tool, &local)?,
+        Some("list") => list::write(&vfs.with_pack(&local.join("pack")), &client, &root, &local)?,
         None => {
             icon(&vfs, &local, ICON_GAP)?;
             files(&client, &root, &local)?;

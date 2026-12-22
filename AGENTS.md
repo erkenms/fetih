@@ -15,7 +15,7 @@
   - **World editing**: A GM's F12 bar (`gm.rs`) opens the world editor (`editor.rs`); Tab goes between it and play, where the bar has windows for the hero, items, monsters, movement and graphics. The editor's camera is free of the hero and zooms out to the whole map; the map's name switches maps. Click or drag NPCs, monster spawns, portals and the revive and start points, near or far; Block and Open paint walkability. Edits save at once to `data/maps.toml`, `data/npcs.toml`, `data/spawns.toml` and, for NPC names, `data/lang/*/npcs.toml` (`--data DIR`): commit those files. Cmd-Z and Cmd-Shift-Z undo and redo them in the current GM session. NPCs can stand on blocked cells. A GM editing the world can't be hurt. Its widgets (`panel.rs`) are drawn with the client's art.
 - **`crates/net`**: Wire protocol messages.
 - **`crates/rules`**: Shared client/server rules.
-- **`crates/pack`**: Builds `build/pack`. `pack files` copies the hero creation art from the Mac client 1383 (`FETIH_MAC_CLIENT`); `pack ui` bakes it.
+- **`crates/pack`**: Builds `build/pack`. `pack files` copies the hero creation art from the Mac client 1383 (`FETIH_MAC_CLIENT`); `pack ui` bakes it. `pack list` writes `build/assets.tsv`: every file the game can need, found from `data/`, the client's tables and the names in our code, as `original`, `upscaled`, `ours` or `unused`.
 
 ## Directories
 
