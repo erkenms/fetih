@@ -30,7 +30,7 @@
   - **Presents**: Items with `present` in `items.toml`: flowers go to women, gifts to men (`crates/server/src/world/gift.rs`), kept by receiver, sender, kind and day in the `present` table; days change at midnight in Istanbul.
   - **Passive tree**: `tree.toml` owns skill points, every node (class starts, skills, stat bonuses, keystones, weapon masteries) and their links; heroes learn skills only there.
 - **`assets/`**: Kept client art lists (`maps.txt`, `ui.txt`).
-- **`art`** (gitignored link into iCloud Drive's `Fetih/art`): our own art as the client draws it. Paintings go in `Fetih/sources` beside it, as big as they come; `build/tools/venv/bin/python crates/pack/art.py` cuts and shrinks the new ones into `art`, and `pack files` ships them. Paint no words: the client writes them (`menu_*` in `text.toml`).
+- **`art`** (gitignored link into iCloud Drive's `Fetih/art`): our own art as the client draws it. Paintings go in `Fetih/sources` beside it, as big as they come; `build/tools/venv/bin/python crates/pack/art.py` cuts and shrinks the new ones into `art`, and `pack files` ships them. It also redraws the client's own pictures from ours into `art/over`, which `pack ui` takes instead of the upscaled copies. Paint no words: the client writes them (`menu_*` in `text.toml`).
 - **`build/`** (gitignored, regenerable): `originals/`, `tools/` (upscaler venv/models), `upscale/`, `fonts/`, `files/` (hero creation and login art on its way into the pack), `pack/` (ships to R2), `picker/`.
 - **`state/`** (gitignored): `fetih.db`.
 - Put screenshots, frames, and scratch files in the system temp dir, never in the repo.

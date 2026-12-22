@@ -570,7 +570,9 @@ fn save(
 ) -> Result<()> {
     let mut lines: Vec<(&str, &str, u64, String)> = Vec::new();
     for (path, (what, size)) in &need.files {
-        let state = if need.vfs.hd(path).is_some() {
+        let state = if crate::repainted(root, path).exists() {
+            "ours"
+        } else if need.vfs.hd(path).is_some() {
             "upscaled"
         } else {
             "original"

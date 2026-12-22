@@ -149,6 +149,12 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
     write(&paths, &baked, out, 2, tq::vfs::BLOBS[0])
 }
 
+/// Our copy of one of the client's pictures, at 4×, if `art.py` made one.
+pub fn repainted(root: &Path, path: &str) -> PathBuf {
+    let name = path.to_ascii_lowercase().replace(['/', '\\'], "__");
+    root.join("art/over").join(name + ".png")
+}
+
 /// Bakes the interface's pictures at 4× into `build/pack`'s `ui.bc7` and `ui.txt`: those in
 /// `assets/ui.txt`, every spell and item icon, emote and kill-count digit, and the hero creation
 /// and login art `files` wrote.
@@ -159,6 +165,14 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(str::to_string)
         .collect();
+    for file in std::fs::read_dir(root.join("art/over"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        let name = file.file_name().to_string_lossy().replace("__", "/");
+        paths.extend(name.strip_suffix(".png").map(str::to_string));
+    }
     for list in ["ani/Magic.Ani", "ani/emotionico.ani"] {
         let ani = vfs.read(list).map(|d| tq::map::ani(&d)).unwrap_or_default();
         paths.extend(ani.into_values().flatten());
@@ -210,7 +224,13 @@ fn ui(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     paths.retain(|p| seen.insert(p.to_ascii_lowercase()));
     let textures: Vec<_> = paths.iter().map(|p| (p.clone(), None)).collect();
     println!("{} interface pictures", textures.len());
-    let baked = bake::bake(vfs, &textures, 4, tool, &local.join("upscale"))?;
+    let mut baked = bake::bake(vfs, &textures, 4, tool, &local.join("upscale"))?;
+    for path in &paths {
+        let file = repainted(root, path);
+        if file.exists() {
+            baked.insert(path.clone(), bake::Baked { file, border: 0 });
+        }
+    }
     write(&paths, &baked, &local.join("pack"), 4, tq::vfs::BLOBS[1])
 }
 
@@ -298,6 +318,7 @@ fn write(
     (blob, index): (&str, &str),
 ) -> Result<()> {
     std::fs::create_dir_all(out)?;
+    let kept = &out.with_file_name("upscale").join("bc7");
     let (new_blob, new_index) = (
         out.join(format!("{blob}.tmp")),
         out.join(format!("{index}.tmp")),
@@ -316,7 +337,7 @@ fn write(
                 .map(|part| {
                     s.spawn(move || {
                         part.iter()
-                            .map(|(_, b)| compressed(&b.file))
+                            .map(|(_, b)| compressed(&b.file, kept))
                             .collect::<Vec<_>>()
                     })
                 })
@@ -353,8 +374,7 @@ fn write(
 
 /// `bc7` of a copy, kept in `build/upscale/bc7` after its width and height, and made again only
 /// when the copy is newer. Delete the folder when `bc7` changes.
-fn compressed(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
-    let dir = file.parent().unwrap().with_file_name("bc7");
+fn compressed(file: &Path, dir: &Path) -> Result<(u32, u32, Vec<u8>)> {
     let kept = dir.join(file.file_name().unwrap()).with_extension("bc7");
     let made = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified());
     if made(&kept).is_ok_and(|at| made(file).is_ok_and(|copy| copy <= at)) {
@@ -365,7 +385,7 @@ fn compressed(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
         return Ok((width, height, data));
     }
     let (width, height, data) = bc7(file)?;
-    std::fs::create_dir_all(&dir)?;
+    std::fs::create_dir_all(dir)?;
     // Textures with the same pixels share a copy, and two threads may keep it at once.
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let next = NEXT.fetch_add(1, Ordering::Relaxed);
