@@ -336,6 +336,20 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
     Ok(out)
 }
 
+/// The spells' names and tips in the language set now; their art stays.
+pub fn relang(magics: &mut HashMap<u32, Magic>) {
+    for (&id, magic) in magics {
+        let Some(skill) = data::get().skill_of(id) else {
+            continue;
+        };
+        magic.data = skill;
+        for (rank, numbers) in magic.ranks.iter_mut().zip(&skill.ranks) {
+            rank.numbers = numbers;
+            rank.desc_ex = about(&skill.about, numbers);
+        }
+    }
+}
+
 /// A spell the hero knows, at the level whose numbers it casts with.
 #[derive(Clone, Copy)]
 pub struct Skill {
