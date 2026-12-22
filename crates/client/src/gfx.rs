@@ -6058,8 +6058,6 @@ mod water_tests {
 mod effect_tests {
     use super::*;
 
-    /// Effects drawn over grey and coloured ground come out about as the original's blending of
-    /// the same sRGB values does, where a GPU is at hand.
     #[test]
     fn a_window_waits_for_its_pictures_then_stays() {
         let instance = wgpu::Instance::default();
@@ -6111,6 +6109,8 @@ mod effect_tests {
         assert_eq!(window(&mut gfx, &mut f, &["frame", "icon"]), 1);
     }
 
+    /// Effects drawn over grey and coloured ground come out about as the original's blending of
+    /// the same sRGB values does, where a GPU is at hand.
     #[test]
     fn raw_effects_blend_like_the_original() {
         let instance = wgpu::Instance::default();
