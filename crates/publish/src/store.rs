@@ -147,6 +147,8 @@ impl Store {
                 loop {
                     let mut list = bucket.list_objects_v2(Some(credentials));
                     list.with_prefix(prefix);
+                    // It would get names in URL encoding and leave them so.
+                    list.query_mut().remove("encoding-type");
                     if let Some(token) = next {
                         list.with_continuation_token(token);
                     }
