@@ -188,7 +188,8 @@ mod tests {
             INSERT INTO hero(name,account,profession,level,exp,map,x,y,hp,mp) VALUES
             ('GM',2,15,139,0,'',0,0,0,0),('Banned',3,15,138,0,'',0,0,0,0),
             ('Ada',1,25,90,2,'',0,0,0,0),('İpek',1,15,90,1,'',0,0,0,0);
-            INSERT INTO item(hero,worn,slot,type,amount) VALUES ('İpek',0,0,42,1),('İpek',1,0,151269,1);",
+            INSERT INTO item(hero,worn,slot,type,amount) VALUES
+            ('İpek',0,0,42,1),('İpek',1,0,151269,1);",
         )?;
         let board = rankings(&c, "ara=ipek&sinif=trojan")?;
         assert_eq!(board.get_attr("count")?, Value::from(1));

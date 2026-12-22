@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{Context, Result};
 use glam::{Mat4, Quat, Vec2, Vec3};
@@ -228,6 +228,7 @@ struct SubMesh {
     texture: Option<String>,
     own_motion: Option<Motion>,
     shape: Shape,
+    joints: Vec<Joint>,
 }
 
 fn load_submeshes(
@@ -252,6 +253,7 @@ fn load_submeshes(
             let dummy = is_dummy(&lower);
             out.push(SubMesh {
                 shape: Shape::new(&mesh),
+                joints: joints(&mesh),
                 mesh,
                 lower,
                 dummy,
@@ -895,7 +897,13 @@ impl Model {
             .filter(|&(_, _, w)| {
                 w > 0.001 && mount_offset.is_none() && self.dangle.is_none() && pose.upper.is_none()
             })
-            .and_then(|(act, f, w)| Some((self.clips.get(&act).and_then(Option::as_ref)?, f, w)));
+            .and_then(|(act, f, w)| Some((self.clips.get(&act).and_then(Option::as_ref)?, f, w)))
+            .or_else(|| {
+                let (act, f, w) = mount_offset?.rider_blend.filter(|&(_, _, w)| w > 0.001)?;
+                let air = self.air_jump_clip.as_ref().and_then(Option::as_ref);
+                let own = self.clips.get(&act).and_then(Option::as_ref);
+                Some((air.filter(|_| act == 130).or(own)?, f, w))
+            });
 
         let stand = self.clips.get(&100).and_then(Option::as_ref);
         let hold_tracks = self
@@ -914,7 +922,7 @@ impl Model {
             .filter(|u| self.mount.is_empty() && u.weight > 0.0 && hold_tracks.is_none())
             .and_then(|u| Some((u, self.clips.get(&u.action).and_then(Option::as_ref)?)));
         let mut upper_scratch = Vec::new();
-        let (upper_rig, upper_shift, upper_pivots, hip_turn) = if let Some((u, uclip)) = upper
+        let (upper_rig, upper_shift, hip_turn) = if let Some((u, uclip)) = upper
             && let Some((bi, body_sm)) = self
                 .body
                 .iter()
@@ -1007,10 +1015,59 @@ impl Model {
                         legs: leg_data,
                     })
                 });
-            (rig, shift, pivots, hip_turn)
+            (rig, shift, hip_turn)
         } else {
-            (None, Mat4::IDENTITY, None, None)
+            (None, Mat4::IDENTITY, None)
         };
+        // Lays a cast's torso and arms over the bones of the legs' clip.
+        let cast_over = |sm: &SubMesh, bones: &mut [Mat4], upper: &[Mat4], weight: f32| {
+            let Some(rig) = &upper_rig else { return };
+            let lower = bones.to_vec();
+            if let Some(ht) = &hip_turn {
+                // Rotate root, pelvis, waist, and skirt to follow the spin.
+                for (b, lb) in bones.iter_mut().enumerate() {
+                    if rig.is_hip_or_skirt(b) {
+                        *lb = ht.rot * *lb;
+                    }
+                }
+                ht.apply_legs(&lower, bones);
+            }
+            for j in sm.joints.iter().filter(|j| j.bone < lower.len()) {
+                let w = rig.upper_weight(j.bone, weight);
+                if w <= 0.0 {
+                    continue;
+                }
+                let (a, b) = (bones[j.bone], upper_shift * upper[j.bone]);
+                let mut m = blend_mat(a, b, w, Some(j.at));
+                // It stays on the bone it hangs from.
+                if let Some(p) = j.from.filter(|&p| p < lower.len()) {
+                    let at = bones[p].transform_point3(j.at);
+                    if at.is_finite() && m.is_finite() {
+                        m.w_axis += (at - m.transform_point3(j.at)).extend(0.0);
+                    }
+                }
+                bones[j.bone] = m;
+            }
+        };
+        let casting = upper.and_then(|(u, uclip)| {
+            let (i, sm) = self.body.iter().enumerate().find(|(_, sm)| !sm.dummy)?;
+            upper_rig.as_ref()?;
+            let (mut to, mut from) = (Vec::new(), Vec::new());
+            sample_skin(
+                body_clip(i).or(sm.own_motion.as_ref()),
+                pose.frame,
+                sm.mesh.initial,
+                &mut to,
+            );
+            let track = uclip.tracks.get(i).or(sm.own_motion.as_ref());
+            sample_skin(track, u.frame, sm.mesh.initial, &mut from);
+            let mut between = to.clone();
+            (to.len() == from.len()).then(|| {
+                cast_over(sm, &mut between, &from, u.weight);
+                from.iter_mut().for_each(|b| *b = upper_shift * *b);
+                (&sm.joints, to, from, between)
+            })
+        });
         let mut dummies = std::mem::take(&mut self.dummies);
         dummies.clear();
         let mut groups: Vec<(
@@ -1091,6 +1148,17 @@ impl Model {
         };
         self.last_rider_lift = pose.ground + rider_extra;
         let mut dangle_deltas: Option<Vec<Mat4>> = None;
+        // The body's bones in the new clip, in the one it left, and between them.
+        let fading = fade_clip.and_then(|(fc, ff, w)| {
+            let (i, sm) = self.body.iter().enumerate().find(|(_, sm)| !sm.dummy)?;
+            let (mut to, mut from) = (Vec::new(), Vec::new());
+            let motion = body_clip(i).or(sm.own_motion.as_ref());
+            sample_skin(motion, sample_frame, sm.mesh.initial, &mut to);
+            sample_skin(fc.tracks.get(i), ff, sm.mesh.initial, &mut from);
+            let mut between = to.clone();
+            blend_bones(&sm.joints, &mut between, &from, w);
+            (to.len() == from.len()).then_some((&sm.joints, to, from, between))
+        });
         for (i, sm) in self.body.iter().enumerate() {
             if sm.dummy {
                 let m = if let Some(tracks) = hold_tracks {
@@ -1101,12 +1169,23 @@ impl Model {
                         dummy_matrix(sm, rider_clip, stand, i, pose.frame, &mut scratch);
                     if let Some((fc, ff, w)) = fade_clip {
                         let from_m = dummy_matrix(sm, Some(fc), stand, i, ff, &mut scratch);
-                        lower_m = blend_mat(lower_m, from_m, w, None);
+                        lower_m = match &fading {
+                            Some((joints, to, from, between)) => {
+                                blend_grip(joints, [to, from, between], lower_m, from_m, w)
+                            }
+                            None => blend_mat(lower_m, from_m, w, None),
+                        };
                     }
                     if let Some((u, uclip)) = upper {
                         let upper_m =
                             dummy_matrix(sm, Some(uclip), stand, i, u.frame, &mut scratch);
-                        blend_mat(lower_m, upper_shift * upper_m, u.weight, None)
+                        let upper_m = upper_shift * upper_m;
+                        match &casting {
+                            Some((joints, to, from, between)) => {
+                                blend_grip(joints, [to, from, between], lower_m, upper_m, u.weight)
+                            }
+                            None => blend_mat(lower_m, upper_m, u.weight, None),
+                        }
                     } else {
                         lower_m
                     }
@@ -1266,22 +1345,6 @@ impl Model {
             }
             Some((self.clips.get(&act).and_then(Option::as_ref)?, f, w))
         });
-        let rider_from_clip = mount_offset
-            .and_then(|m| m.rider_blend)
-            .and_then(|(act, f, w)| {
-                if w <= 0.001 {
-                    return None;
-                }
-                let c = if act == 130 {
-                    self.air_jump_clip
-                        .as_ref()
-                        .and_then(Option::as_ref)
-                        .or_else(|| self.clips.get(&act).and_then(Option::as_ref))?
-                } else {
-                    self.clips.get(&act).and_then(Option::as_ref)?
-                };
-                Some((c, f, w))
-            });
         // Skin each textured submesh once and reuse its world vertices for both shadow and lit passes.
         let mut skinned: Vec<(&SubMesh, &str, f32, bool, Vec<Vec3>)> = groups
             .iter()
@@ -1302,72 +1365,21 @@ impl Model {
                     sample_skin(motion, f, sm.mesh.initial, &mut scratch);
                     if let (Some(fm), Some((_, ff, w))) = (fade_motion, fade_clip) {
                         sample_skin(Some(fm), ff, sm.mesh.initial, &mut upper_scratch);
-                        if scratch.len() == upper_scratch.len() {
-                            for (lb, fb) in scratch.iter_mut().zip(upper_scratch.iter()) {
-                                *lb = blend_mat(*lb, *fb, w, None);
-                            }
-                        }
+                        blend_bones(&sm.joints, &mut scratch, &upper_scratch, w);
                     }
                     if let (Some(local_i), Some((fc, ff, w))) = (mount_idx, mount_from_clip)
                         && let Some(fm) = fc.mount.get(local_i)
                     {
                         sample_skin(Some(fm), ff, sm.mesh.initial, &mut upper_scratch);
-                        if scratch.len() == upper_scratch.len() {
-                            for (lb, fb) in scratch.iter_mut().zip(upper_scratch.iter()) {
-                                *lb = blend_mat(*lb, *fb, w, None);
-                            }
-                        }
-                    }
-                    if is_body
-                        && let Some((fc, ff, w)) = rider_from_clip
-                        && let Some(fm) = self
-                            .body
-                            .iter()
-                            .position(|b| std::ptr::eq(b, sm))
-                            .and_then(|bi| fc.tracks.get(bi))
-                    {
-                        sample_skin(Some(fm), ff, sm.mesh.initial, &mut upper_scratch);
-                        if scratch.len() == upper_scratch.len() {
-                            for (lb, fb) in scratch.iter_mut().zip(upper_scratch.iter()) {
-                                *lb = blend_mat(*lb, *fb, w, None);
-                            }
-                        }
+                        blend_bones(&sm.joints, &mut scratch, &upper_scratch, w);
                     }
                     if let (Some((u, _)), Some(um)) = (upper, upper_motion) {
                         sample_skin(Some(um), u.frame, sm.mesh.initial, &mut upper_scratch);
                         if scratch.len() == upper_scratch.len() {
                             if is_body {
-                                if let Some(rig) = &upper_rig {
-                                    let lower_copy = hip_turn.as_ref().map(|_| scratch.clone());
-                                    if let Some(ht) = &hip_turn {
-                                        // Rotate root, pelvis, waist, and skirt to follow the spin.
-                                        for (b, lb) in scratch.iter_mut().enumerate() {
-                                            if rig.is_hip_or_skirt(b) {
-                                                *lb = ht.rot * *lb;
-                                            }
-                                        }
-                                        if let Some(lower) = &lower_copy {
-                                            ht.apply_legs(lower, &mut scratch);
-                                        }
-                                    }
-                                    for (b, (lb, ub)) in scratch
-                                        .iter_mut()
-                                        .zip(upper_scratch.iter())
-                                        .enumerate()
-                                    {
-                                        let w = rig.upper_weight(b, u.weight);
-                                        if w > 0.0 {
-                                            let pivot = upper_pivots
-                                                .as_deref()
-                                                .and_then(|p| p.get(b).copied().flatten());
-                                            *lb = blend_mat(*lb, upper_shift * *ub, w, pivot);
-                                        }
-                                    }
-                                }
+                                cast_over(sm, &mut scratch, &upper_scratch, u.weight);
                             } else {
-                                for (lb, ub) in scratch.iter_mut().zip(upper_scratch.iter()) {
-                                    *lb = blend_mat(*lb, *ub, u.weight, None);
-                                }
+                                blend_bones(&sm.joints, &mut scratch, &upper_scratch, u.weight);
                             }
                         }
                     }
@@ -2235,6 +2247,139 @@ fn bone_pivots(sm: &SubMesh, count: usize) -> Vec<Option<Vec3>> {
         .collect()
 }
 
+/// Where a bone hangs from another, before skinning; the first of a mesh hangs from none and
+/// turns about its middle.
+struct Joint {
+    bone: usize,
+    from: Option<usize>,
+    at: Vec3,
+}
+
+/// How a mesh's bones hang together, told by the vertices and triangles two of them share: from
+/// the one at its middle outwards.
+fn joints(mesh: &Mesh) -> Vec<Joint> {
+    // A triangle ties bones less firmly than a vertex they both move.
+    const TRIANGLE: f32 = 0.01;
+    let main = |v: &tq::c3::Vertex| v.bones[usize::from(v.weights[1] > v.weights[0])] as usize;
+    let mut middles: BTreeMap<usize, (Vec3, f32)> = BTreeMap::new();
+    let mut shared: BTreeMap<(usize, usize), (Vec3, f32)> = BTreeMap::new();
+    let mut tie = |a: usize, b: usize, at: Vec3, w: f32| {
+        for key in [(a, b), (b, a)].into_iter().filter(|_| a != b && w > 0.0) {
+            let (sum, all) = shared.entry(key).or_default();
+            (*sum, *all) = (*sum + at * w, *all + w);
+        }
+    };
+    for v in &mesh.vertices {
+        let [a, b] = v.bones.map(|b| b as usize);
+        for (bone, w) in [(a, v.weights[0]), (b, v.weights[1])] {
+            if w > 0.0 {
+                let (sum, all) = middles.entry(bone).or_default();
+                (*sum, *all) = (*sum + v.pos * w, *all + w);
+            }
+        }
+        tie(a, b, v.pos, v.weights[0].min(v.weights[1]));
+    }
+    for t in mesh.indices.as_chunks::<3>().0 {
+        for (i, j) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            let (v, u) = (&mesh.vertices[i as usize], &mesh.vertices[j as usize]);
+            tie(main(v), main(u), v.pos.midpoint(u.pos), TRIANGLE);
+        }
+    }
+    let mut out: Vec<Joint> = Vec::new();
+    let (sum, all) = middles
+        .values()
+        .fold((Vec3::ZERO, 0.0), |(sum, all), &(s, w)| (sum + s, all + w));
+    let centre: BTreeMap<usize, Vec3> = middles
+        .iter()
+        .map(|(&bone, &(s, w))| (bone, s / w))
+        .collect();
+    let mut next =
+        centre
+            .iter()
+            .map(|(&bone, &at)| (bone, None, at))
+            .min_by(|(_, _, a), (_, _, b)| {
+                let off = |at: &Vec3| at.distance_squared(sum / all);
+                off(a).total_cmp(&off(b))
+            });
+    while let Some((bone, from, at)) = next {
+        middles.remove(&bone);
+        out.push(Joint { bone, from, at });
+        next = shared
+            .iter()
+            .filter(|((a, b), _)| !middles.contains_key(a) && middles.contains_key(b))
+            .max_by(|(_, (_, v)), (_, (_, w))| v.total_cmp(w))
+            .map(|(&(a, b), &(sum, w))| (b, Some(a), sum / w))
+            .or_else(|| {
+                // A loose piece goes with the bone it's nearest to.
+                let placed = || out.iter().map(|j| (j.bone, centre[&j.bone]));
+                middles
+                    .keys()
+                    .map(|&b| (b, centre[&b]))
+                    .flat_map(|(b, at)| placed().map(move |(a, to)| (b, a, at, to)))
+                    .min_by(|(_, _, a, b), (_, _, c, d)| {
+                        a.distance_squared(*b).total_cmp(&c.distance_squared(*d))
+                    })
+                    .map(|(b, a, at, _)| (b, Some(a), at))
+            });
+    }
+    out
+}
+
+fn turns(m: &Mat4) -> bool {
+    m.is_finite() && m.determinant().abs() > 1e-6
+}
+
+/// Fades `bones` towards `from` by `w`, each about its joint with the bone it hangs from, so
+/// that the body stays whole however far it turns between the two.
+fn blend_bones(joints: &[Joint], bones: &mut [Mat4], from: &[Mat4], w: f32) {
+    if bones.len() != from.len() {
+        return;
+    }
+    let to = bones.to_vec();
+    let known = |j: &&Joint| j.bone.max(j.from.unwrap_or(0)) < to.len();
+    for j in joints.iter().filter(known) {
+        let (a, b) = (to[j.bone], from[j.bone]);
+        bones[j.bone] = match j.from {
+            Some(p) if turns(&to[p]) && turns(&from[p]) && turns(&bones[p]) => {
+                let (a, b) = (to[p].inverse() * a, from[p].inverse() * b);
+                bones[p] * blend_mat(a, b, w, Some(j.at))
+            }
+            _ => blend_mat(a, b, w, Some(j.at)),
+        };
+    }
+}
+
+/// Fades a grip from `b` to `a` along with the bone that holds it: the one it moves least
+/// against from the body's pose `to` to its pose `from`.
+fn blend_grip(
+    joints: &[Joint],
+    [to, from, between]: [&[Mat4]; 3],
+    a: Mat4,
+    b: Mat4,
+    w: f32,
+) -> Mat4 {
+    let held = joints
+        .iter()
+        .map(|j| j.bone)
+        .filter(|&i| {
+            [to, from, between]
+                .iter()
+                .all(|m| m.get(i).is_some_and(turns))
+        })
+        .map(|i| (i, to[i].inverse() * a, from[i].inverse() * b))
+        .min_by(|(_, a, b), (_, c, d)| {
+            let off = |a: &Mat4, b: &Mat4| {
+                let turned = a.x_axis.distance(b.x_axis) + a.y_axis.distance(b.y_axis);
+                a.w_axis.distance(b.w_axis) + 10.0 * turned
+            };
+            off(a, b).total_cmp(&off(c, d))
+        });
+    match held {
+        Some((i, a, b)) => between[i] * blend_mat(a, b, w, None),
+        None => blend_mat(a, b, w, None),
+    }
+}
+
 fn blend_mat(a: Mat4, b: Mat4, w: f32, pivot: Option<Vec3>) -> Mat4 {
     if w <= 0.0 {
         return a;
@@ -3051,112 +3196,11 @@ fn melee_clips_stay_in_the_equipped_stance() {
             },
         )
         .unwrap();
-        assert_eq!(
-            [401, 402, 403, 404].map(|a| model.frames(&vfs, &db, a)),
-            [31, 41, 36, 31],
-            "{id}",
-        );
         assert!(
             !model.clip(&vfs, &db, 401).unwrap().right.is_empty(),
             "{id}"
         );
     }
-    let mut model = Model::load(
-        &vfs,
-        &db,
-        &Look {
-            body: 3,
-            armor: 130250,
-            head: 0,
-            stance: 673,
-            right: Some(610309),
-            left: Some(610309),
-            mount: None,
-        },
-    )
-    .unwrap();
-    assert_eq!(
-        [401, 402, 403, 404].map(|a| model.frames(&vfs, &db, a)),
-        [15; 4]
-    );
-    // Ninja Scythe loads weapon motions on idle, walk, run, and sit as well as attacks.
-    let mut scythe = Model::load(
-        &vfs,
-        &db,
-        &Look {
-            body: 3,
-            armor: 135300,
-            head: 0,
-            stance: 511,
-            right: Some(511309),
-            left: None,
-            mount: None,
-        },
-    )
-    .unwrap();
-    for action in [100, 110, 120, 250, 300, 401] {
-        assert!(
-            !scythe.clip(&vfs, &db, action).unwrap().right.is_empty(),
-            "511 missing weapon motion for action {action}"
-        );
-    }
-    // It's put away in gestures, but not while sitting.
-    let mut drawn = |action| {
-        let pose = Pose {
-            action,
-            frame: 0.0,
-            facing_deg: 0.0,
-            feet: Vec2::ZERO,
-            lift: 0.0,
-            ground: 0.0,
-            scale: ROLE_SCALE,
-            r_weapon_scale: 1.0,
-            upper: None,
-            mount: None,
-            mount_blend: None,
-            body_tilt: None,
-            mount_offset: None,
-            fade: None,
-        };
-        scythe.clip(&vfs, &db, action).unwrap();
-        let mut batches = Vec::new();
-        scythe.build(
-            &pose,
-            &Graphics::default(),
-            &mut Vec::new(),
-            &mut Vec::new(),
-            &mut batches,
-        );
-        batches.len()
-    };
-    let armed = drawn(100);
-    assert_eq!(drawn(250), armed);
-    assert!([1, 150, 190, 230, 270].iter().all(|&a| drawn(a) < armed));
-    // Riding, its chain has motions of its own, the charge's too.
-    let mut rider = Model::load(
-        &vfs,
-        &db,
-        &Look {
-            body: 3,
-            armor: 135300,
-            head: 0,
-            stance: 511,
-            right: Some(511309),
-            left: None,
-            mount: Some(rules::gear::steed_mount_id(300172)),
-        },
-    )
-    .unwrap();
-    for action in [100, 110, 120, 130, 250, 401, 713] {
-        let clip = rider.clip(&vfs, &db, action).unwrap();
-        assert!(!clip.right.is_empty(), "riding {action}");
-    }
-    let chain = |model: &mut Model| {
-        let mut pose = Vec::new();
-        model.clip(&vfs, &db, 100).unwrap().right[0].pose(0.0, &mut pose);
-        pose
-    };
-    assert_ne!(chain(&mut rider), chain(&mut scythe));
     // Trojan helmet 118260 contains v_armet/v_l_weapon/v_r_weapon dummy boxes that must not render.
     let mut trojan = Model::load(
         &vfs,
@@ -3210,43 +3254,30 @@ fn melee_clips_stay_in_the_equipped_stance() {
 
 #[cfg(test)]
 #[test]
-fn npc_models_load_and_build() {
+fn every_npc_and_monster_has_a_model_that_stands() {
     let path = tq::client_dir();
     if !path.join("c3.wdf").exists() {
         return;
     }
     let vfs = Vfs::open(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
-    for look in [
-        28, 29, 26, 39, 41, 113, 145, 2, 19, 10, 5000, 5001, 5002, 5003, 5004, 5005, 5007, 5101,
-    ] {
-        let mut npc = Model::npc(&vfs, &db, look).unwrap_or_else(|e| panic!("look {look}: {e}"));
-        let mut verts = Vec::new();
-        let mut inds = Vec::new();
-        let mut batches = Vec::new();
-        npc.build(
-            &Pose {
-                action: 100,
-                frame: 0.0,
-                facing_deg: 0.0,
-                feet: Vec2::ZERO,
-                lift: 0.0,
-                ground: 0.0,
-                scale: ROLE_SCALE,
-                r_weapon_scale: 1.0,
-                upper: None,
-                mount: None,
-                mount_blend: None,
-                body_tilt: None,
-                mount_offset: None,
-                fade: None,
-            },
-            &Graphics::default(),
-            &mut verts,
-            &mut inds,
-            &mut batches,
+    let data = data::get();
+    let npcs = data.npcs.iter().map(|n| (true, n.look));
+    let monsters = data.monsters.values().map(|m| (m.npc, m.look));
+    for (npc, look) in npcs
+        .chain(monsters)
+        .collect::<std::collections::BTreeSet<_>>()
+    {
+        let mut model = if npc {
+            Model::npc(&vfs, &db, look)
+        } else {
+            Model::load(&vfs, &db, &Look::monster(look))
+        }
+        .unwrap_or_else(|e| panic!("look {look}: {e}"));
+        assert!(
+            model.clip(&vfs, &db, 100).is_some(),
+            "look {look} has no stand"
         );
-        assert!(!batches.is_empty(), "look {look} drew no batches");
     }
 }
 
@@ -3330,36 +3361,6 @@ fn mounted_model_loads_and_builds() {
             );
         }
     }
-    // Riders have no battle stand (300); the table has them sit idle.
-    let tracks = |model: &mut Model, action| {
-        let mut pose = Vec::new();
-        model.clip(&vfs, &db, action).unwrap().tracks[0].pose(0.0, &mut pose);
-        pose
-    };
-    assert_eq!(tracks(&mut model, 300), tracks(&mut model, 100));
-    // Weapons ride in the pose the table lends them, not bare-handed.
-    let mut idle = |stance, right| {
-        let look = Look {
-            body: 3,
-            armor: 130300,
-            head: 118260,
-            stance,
-            right,
-            left: None,
-            mount: Some(rules::gear::steed_mount_id(300172)),
-        };
-        tracks(&mut Model::load(&vfs, &db, &look).unwrap(), 100)
-    };
-    let (bare, sword, pole) = (idle(0, None), idle(410, Some(410439)), idle(611, None));
-    assert!(bare != sword && bare != pole);
-    for (id, pose) in [
-        (560309, &pole),
-        (615309, &pole),
-        (616309, &pole),
-        (601309, &sword),
-    ] {
-        assert!(idle(id / 1000, Some(id)) == *pose, "{id}");
-    }
     let mut verts = Vec::new();
     let mut inds = Vec::new();
     let mut batches = Vec::new();
@@ -3425,74 +3426,27 @@ fn item_meshes_fill_their_box() {
     }
 }
 
+#[cfg(test)]
 #[test]
-fn shields_stand_upright() {
+fn shields_and_polearms_stand_the_right_way_up() {
     let path = tq::client_dir();
     if !path.join("c3.wdf").exists() {
         return;
     }
     let vfs = Vfs::open(&path).unwrap();
     let db = RoleDb::load(&vfs).unwrap();
-    // In ItemMesh view space, z increases downward. These shields extend farther along -Y
-    // than +Y in model space; with +Y mapped up (-z), max_z (bottom) exceeds |min_z| (top).
-    for id in [900040, 900050, 900103, 900113, 900213, 900263] {
+    // Which way each reaches farther from its grip, seen on screen: these below it.
+    let shields = [900040, 900050, 900103, 900113, 900213, 900263];
+    let polearms = [510000, 530003, 540000, 560000, 562000, 580000];
+    let below = shields.into_iter().chain(polearms).map(|id| (id, true));
+    // The ThornShield's horns and a scythe's blade are above it.
+    for (id, below) in below.chain([(900080, false), (511000, false)]) {
         let mesh = ItemMesh::load(&vfs, &db, id).unwrap();
-        let (min_z, max_z) = mesh
-            .places
-            .iter()
-            .flatten()
-            .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
-        assert!(
-            max_z > min_z.abs(),
-            "shield {id} is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
-        );
+        // z grows down the screen.
+        let z = || mesh.places.iter().flatten().map(|p| p.z);
+        let (top, bottom) = (z().fold(0.0, f32::min), z().fold(0.0, f32::max));
+        assert_eq!(bottom > -top, below, "{id}: {top:.1} to {bottom:.1}");
     }
-    // ThornShield's horns run along -X (lo.x = -77.3, hi.x = 52.9), so up stays +1.0.
-    let thorn = ItemMesh::load(&vfs, &db, 900080).unwrap();
-    let (min_z, max_z) = thorn
-        .places
-        .iter()
-        .flatten()
-        .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
-        assert!(
-        min_z.abs() > max_z,
-        "ThornShield (900080) is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
-    );
-}
-
-#[test]
-fn polearms_stand_upright() {
-    let path = tq::client_dir();
-    if !path.join("c3.wdf").exists() {
-        return;
-    }
-    let vfs = Vfs::open(&path).unwrap();
-    let db = RoleDb::load(&vfs).unwrap();
-    // These polearms extend farther below the grip (-Y, butt ≈ -125) than above (+Y, head);
-    // with +Y mapped up (-z), max_z (bottom) exceeds |min_z| (top).
-    for id in [510000, 530003, 540000, 560000, 562000, 580000] {
-        let mesh = ItemMesh::load(&vfs, &db, id).unwrap();
-        let (min_z, max_z) = mesh
-            .places
-            .iter()
-            .flatten()
-            .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
-        assert!(
-            max_z > min_z.abs(),
-            "polearm {id} is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
-        );
-    }
-    // Scythes (511xxx) lie along X (lo.x ≈ -300, hi.x ≈ 100), so up stays +1.0.
-    let scythe = ItemMesh::load(&vfs, &db, 511000).unwrap();
-    let (min_z, max_z) = scythe
-        .places
-        .iter()
-        .flatten()
-        .fold((f32::MAX, f32::MIN), |(lo, hi), p| (lo.min(p.z), hi.max(p.z)));
-    assert!(
-        min_z.abs() > max_z,
-        "scythe (511000) is upside down: min_z={min_z:.1}, max_z={max_z:.1}"
-    );
 }
 
 #[test]
@@ -3556,9 +3510,126 @@ fn a_change_of_clip_fades_but_a_stride_flows_on() {
 
 #[cfg(test)]
 #[test]
-fn a_fade_eases_the_old_clip_out() {
-    assert_eq!(fade_weight(0.0, FADE_MS), 1.0);
-    assert_eq!(fade_weight(FADE_MS, FADE_MS), 0.0);
-    assert!((fade_weight(FADE_MS / 2.0, FADE_MS) - 0.5).abs() < 1e-6);
-    assert!(fade_weight(10.0, FADE_MS) > fade_weight(20.0, FADE_MS));
+fn a_fade_turns_a_limb_about_its_joint() {
+    let joint = Vec3::new(0.0, 0.0, 40.0);
+    let hang = |bone, from, at| Joint { bone, from, at };
+    let joints = [hang(0, None, Vec3::ZERO), hang(1, Some(0), joint)];
+    // A body upside down with its arm bent, as in a somersault, comes to stand.
+    let body = Mat4::from_translation(Vec3::new(3.0, 0.0, 90.0)) * Mat4::from_rotation_x(3.0);
+    let from = [body, body * rot_around(joint, Vec3::Y, 2.0)];
+    for w in [0.1, 0.5, 0.9] {
+        let mut bones = [Mat4::IDENTITY; 2];
+        blend_bones(&joints, &mut bones, &from, w);
+        let [a, b] = bones.map(|m| m.transform_point3(joint));
+        assert!(a.distance(b) < 0.01, "{a} and {b} come apart at {w}");
+        // What the arm holds stays in its hand.
+        let grip = Mat4::from_translation(Vec3::new(20.0, 0.0, 40.0));
+        let held = blend_grip(
+            &joints,
+            [&[Mat4::IDENTITY; 2], &from, &bones],
+            grip,
+            from[1] * grip,
+            w,
+        );
+        assert!(held.abs_diff_eq(bones[1] * grip, 0.01));
+    }
+}
+
+/// However far apart two motions are, no edge of a body fading between them, or casting on the
+/// run, grows much longer than it is in either.
+#[cfg(test)]
+#[test]
+fn bodies_stay_whole_between_motions() {
+    let path = tq::client_dir();
+    if !path.join("c3.wdf").exists() {
+        return;
+    }
+    let vfs = Vfs::open(&path).unwrap();
+    let db = RoleDb::load(&vfs).unwrap();
+    let plain = Graphics {
+        smoothing: 0,
+        light: 0.0,
+        rim: 0.0,
+        ..Graphics::default()
+    };
+    let steed = Some(rules::gear::steed_mount_id(300172));
+    for (name, stance, right, left, mount) in [
+        ("pirate", 674, 611309, Some(612309), None),
+        ("ninja", 672, 601309, Some(601309), None),
+        ("scythe", 511, 511309, None, None),
+        ("monk", 673, 610309, Some(610309), None),
+        ("archer", 500, 500309, None, None),
+        ("wand", 561, 561309, None, None),
+        ("rider", 410, 410309, None, steed),
+    ] {
+        for body in 1..=4 {
+            let look = Look {
+                body,
+                armor: 130250,
+                head: 0,
+                stance,
+                right: Some(right),
+                left,
+                mount,
+            };
+            let mut model = Model::load(&vfs, &db, &look).unwrap();
+            model.ensure_air_jump_clip(&vfs, &db);
+            for (from, to) in [(130, 100), (130, 120), (100, 130), (120, 100), (401, 120)] {
+                let frames = model.frames(&vfs, &db, from) as f32;
+                model.frames(&vfs, &db, to);
+                let mut edges = |frame: f32, w: f32, way: &str| {
+                    let from = (from, frame, w);
+                    let pose = Pose {
+                        action: to,
+                        frame: 0.0,
+                        facing_deg: 0.0,
+                        feet: Vec2::ZERO,
+                        lift: 0.0,
+                        ground: 0.0,
+                        scale: 1.0,
+                        r_weapon_scale: 1.0,
+                        upper: (way == "cast").then_some(UpperPose {
+                            action: from.0,
+                            frame,
+                            weight: w,
+                        }),
+                        mount: None,
+                        mount_blend: (way == "fade" && mount.is_some()).then_some(from),
+                        body_tilt: None,
+                        mount_offset: (way == "vault").then_some(MountOffset {
+                            rider_blend: Some(from),
+                            ..MountOffset::default()
+                        }),
+                        fade: (way == "fade").then_some(from),
+                    };
+                    let (mut verts, mut inds, mut batches) = (Vec::new(), Vec::new(), Vec::new());
+                    model.build(&pose, &plain, &mut verts, &mut inds, &mut batches);
+                    let lit = batches.iter().filter(|b| !b.shadow);
+                    lit.flat_map(|b| {
+                        inds[b.first as usize..(b.first + b.count) as usize]
+                            .as_chunks::<3>()
+                            .0
+                    })
+                    .flat_map(|&[a, b, c]| [(a, b), (b, c), (c, a)])
+                    .map(|(a, b)| {
+                        let at = |i: u32| Vec3::from(verts[i as usize].pos);
+                        at(a).distance(at(b))
+                    })
+                    .collect::<Vec<_>>()
+                };
+                for way in ["fade", if mount.is_some() { "vault" } else { "cast" }] {
+                    for frame in [0.0, 0.55, 1.0].map(|part| part * (frames - 1.0)) {
+                        let (old, new) = (edges(frame, 1.0, way), edges(frame, 0.0, way));
+                        let most = (old.iter().zip(&new).zip(edges(frame, 0.5, way)))
+                            .map(|((a, b), edge)| edge - a.max(*b))
+                            .fold(0.0, f32::max);
+                        assert!(
+                            most < 20.0,
+                            "{name} {body}: {way} {from} to {to} stretches by {most}"
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

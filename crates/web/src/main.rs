@@ -474,3 +474,253 @@ impl Site {
             )))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+    use std::net::TcpStream;
+
+    /// The website on a free port, with a database of its own that goes with the test.
+    struct Running {
+        dir: PathBuf,
+        site: Site,
+        server: Server,
+        asked: std::cell::Cell<u8>,
+    }
+
+    struct Answer {
+        status: u16,
+        head: String,
+        body: String,
+    }
+
+    impl Answer {
+        fn cookie(&self) -> Option<&str> {
+            let (_, rest) = self.head.split_once("session=")?;
+            Some(&rest[..rest.find(';')?]).filter(|token| !token.is_empty())
+        }
+    }
+
+    impl Running {
+        fn new(test: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("fetih-web-{test}-{}", std::process::id()));
+            let db = dir.join("fetih.db");
+            store::open(&db).unwrap();
+            Self {
+                dir,
+                site: Site {
+                    root: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web").into(),
+                    db,
+                    tries: Mutex::default(),
+                    profiles: Mutex::default(),
+                    hashing: Mutex::default(),
+                    queued: AtomicUsize::new(0),
+                },
+                server: Server::http("127.0.0.1:0").unwrap(),
+                asked: std::cell::Cell::new(0),
+            }
+        }
+
+        fn db(&self) -> Connection {
+            store::connect(&self.site.db).unwrap()
+        }
+
+        fn ask(&self, method: &str, path: &str, headers: &str, body: &str) -> Answer {
+            let mut stream =
+                TcpStream::connect(self.server.server_addr().to_ip().unwrap()).unwrap();
+            write!(
+                stream,
+                "{method} {path} HTTP/1.1\r\nHost: fetih.test\r\nConnection: close\r\n\
+                 Content-Length: {}\r\n{headers}\r\n{body}",
+                body.len()
+            )
+            .unwrap();
+            let mut request = self.server.recv().unwrap();
+            let response = self.site.handle(&mut request).unwrap();
+            request.respond(response).unwrap();
+            let mut all = String::new();
+            stream.read_to_string(&mut all).unwrap();
+            let (head, body) = all.split_once("\r\n\r\n").unwrap();
+            Answer {
+                status: head.split(' ').nth(1).unwrap().parse().unwrap(),
+                head: head.into(),
+                body: body.into(),
+            }
+        }
+
+        fn get(&self, path: &str, session: &str) -> Answer {
+            self.ask("GET", path, &format!("Cookie: session={session}\r\n"), "")
+        }
+
+        /// A form sent from the site's own page, each by another visitor.
+        fn post(&self, path: &str, session: &str, form: &str) -> Answer {
+            self.asked.set(self.asked.get() + 1);
+            let headers = format!(
+                "Origin: https://fetih.test\r\nCookie: session={session}\r\n\
+                 CF-Connecting-IP: 192.0.2.{}\r\n",
+                self.asked.get()
+            );
+            self.ask("POST", path, &headers, form)
+        }
+    }
+
+    impl Drop for Running {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    #[test]
+    fn an_account_is_made_and_signs_in_and_out() {
+        let web = Running::new("account");
+        for (form, why) in [
+            ("email=a@b&password=password&confirm=password", "bad_email"),
+            (
+                "email=a@b.co&password=short&confirm=short",
+                "short_password",
+            ),
+            (
+                "email=a@b.co&password=password&confirm=passwort",
+                "passwords_differ",
+            ),
+        ] {
+            let answer = web.post("/register", "", form);
+            assert!(
+                answer.cookie().is_none() && answer.body.contains(say(why)),
+                "{why}"
+            );
+        }
+        let form = "email=a%40b.co&password=password&confirm=password";
+        let made = web.post("/register", "", form);
+        assert_eq!(made.status, 303);
+        assert!(made.head.contains("HttpOnly"));
+        let session = made.cookie().unwrap();
+        assert!(web.get("/", session).body.contains("a@b.co"));
+        assert!(!web.get("/", "guess").body.contains("a@b.co"));
+
+        let again = web.post(
+            "/register",
+            "",
+            "email=A@B.co&password=password&confirm=password",
+        );
+        assert!(again.cookie().is_none() && again.body.contains(say("email_taken")));
+        let wrong = web.post("/login", "", "email=a@b.co&password=passwort");
+        assert!(wrong.cookie().is_none() && wrong.body.contains(say("wrong_password")));
+        assert!(
+            web.post("/login", "", "email=a@b.co&password=password")
+                .cookie()
+                .is_some()
+        );
+
+        web.post("/logout", session, "");
+        assert!(!web.get("/", session).body.contains("a@b.co"));
+    }
+
+    #[test]
+    fn a_new_password_ends_the_other_logins() {
+        let web = Running::new("password");
+        let form = "email=a@b.co&password=password&confirm=password";
+        let old = web.post("/register", "", form);
+        let here = web.post("/login", "", "email=a@b.co&password=password");
+        let (old, here) = (old.cookie().unwrap(), here.cookie().unwrap());
+
+        let form = "current=guess&password=yeniparola&confirm=yeniparola";
+        let wrong = web.post("/password", here, form);
+        assert!(wrong.body.contains(say("wrong_current_password")));
+        assert!(web.get("/", old).body.contains("a@b.co"));
+
+        let form = "current=password&password=yeniparola&confirm=yeniparola";
+        assert!(
+            web.post("/password", here, form)
+                .body
+                .contains(say("password_changed"))
+        );
+        assert!(!web.get("/", old).body.contains("a@b.co"));
+        assert!(web.get("/", here).body.contains("a@b.co"));
+        let login = |password| web.post("/login", "", &format!("email=a@b.co&password={password}"));
+        assert!(login("password").cookie().is_none());
+        assert!(login("yeniparola").cookie().is_some());
+        // Signed out, there is no password to change.
+        assert_eq!(web.post("/password", "", form).status, 303);
+    }
+
+    #[test]
+    fn the_game_gets_tickets_and_keeps_a_login() {
+        let web = Running::new("ticket");
+        let form = "email=a@b.co&password=password&confirm=password";
+        assert_eq!(web.post("/register", "", form).status, 303);
+        // The game sends no origin and no cookie.
+        let ask = |path: &str, form: &str| web.ask("POST", path, "", form);
+        let wrong = ask("/ticket", "email=a@b.co&password=guess");
+        assert_eq!((wrong.status, &*wrong.body), (403, "wrong_password"));
+
+        let once = ask("/ticket", "email=a@b.co&password=password");
+        assert_eq!((once.status, once.body.lines().count()), (200, 1));
+        assert_eq!(store::redeem(&web.db(), &once.body).unwrap(), Some(1));
+
+        let kept = ask("/ticket", "email=a@b.co&password=password&remember=on");
+        let login = format!("session={}", kept.body.lines().nth(1).unwrap());
+        let ticket = ask("/ticket", &login).body;
+        assert_eq!(store::redeem(&web.db(), &ticket).unwrap(), Some(1));
+
+        store::set_role(&web.db(), "a@b.co", Role::Banned).unwrap();
+        let banned = ask("/ticket", &login);
+        assert_eq!((banned.status, &*banned.body), (403, "banned"));
+        store::set_role(&web.db(), "a@b.co", Role::Player).unwrap();
+        assert_eq!(ask("/forget", &login).status, 200);
+        let ended = ask("/ticket", &login);
+        assert_eq!((ended.status, &*ended.body), (403, "session_ended"));
+    }
+
+    #[test]
+    fn other_sites_long_forms_and_guessing_are_turned_away() {
+        let web = Running::new("abuse");
+        let form = "email=a@b.co&password=password&confirm=password";
+        for origin in ["", "Origin: https://evil.test\r\n", "Origin: null\r\n"] {
+            assert_eq!(web.ask("POST", "/register", origin, form).status, 403);
+        }
+        assert_eq!(web.post("/register", "", &"x".repeat(4097)).status, 413);
+
+        let guess = |ip: &str| {
+            let from = format!("CF-Connecting-IP: {ip}\r\n");
+            web.ask("POST", "/ticket", &from, "email=x@b.co&password=guess")
+        };
+        for _ in 0..TRIES {
+            assert_eq!(guess("198.51.100.1").status, 403);
+        }
+        let stopped = guess("198.51.100.1");
+        assert_eq!((stopped.status, &*stopped.body), (429, "too_many_tries"));
+        assert_eq!(guess("198.51.100.2").status, 403, "others may still try");
+    }
+
+    #[test]
+    fn every_page_opens_and_nothing_else_does() {
+        let web = Running::new("pages");
+        for page in std::fs::read_dir(web.site.root.join("pages")).unwrap() {
+            let name = page.unwrap().file_name().into_string().unwrap();
+            let path = match name.strip_suffix(".html").unwrap() {
+                "anasayfa" => "/".into(),
+                "hesap" => "/kayit".into(),
+                // A hero's own page, tested with its data.
+                "karakter" => continue,
+                slug => format!("/{slug}"),
+            };
+            let page = web.get(&path, "");
+            assert_eq!(page.status, 200, "{path}");
+            assert!(page.body.contains("</html>"), "{path}");
+        }
+        for path in [
+            "/yok",
+            "/hesap",
+            "/karakter/yok",
+            "/text.toml",
+            "/art.py",
+            "/art/../text.toml",
+            "/../Cargo.toml",
+            "/pages/hesap.html",
+        ] {
+            assert_eq!(web.get(path, "").status, 404, "{path}");
+        }
+    }
+}
