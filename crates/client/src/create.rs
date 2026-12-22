@@ -34,7 +34,6 @@ pub(crate) const fn rgba(rgb: u32) -> [f32; 4] {
 /// (a first rank's profession) and whether it's a woman.
 struct Role {
     key: &'static str,
-    name: &'static str,
     picture: &'static str,
     silhouette: &'static str,
     face: &'static str,
@@ -47,20 +46,20 @@ struct Role {
 
 #[rustfmt::skip]
 const ROLES: [Role; 14] = [
-    Role { key: "female_archer", name: "image87", picture: "image82", silhouette: "image156", face: "image34", rect: [150.0, 250.0, 120.0, 430.0], nudge: -80.0, stand: [10.0, 0.0], profession: 40, woman: true },
-    Role { key: "male_archer", name: "image103", picture: "image100", silhouette: "image154", face: "image32", rect: [330.0, 330.0, 170.0, 350.0], nudge: -150.0, stand: [-20.0, 0.0], profession: 40, woman: false },
-    Role { key: "female_taoist", name: "image114", picture: "image111", silhouette: "female_taoist_mask", face: "image26", rect: [540.0, 210.0, 160.0, 480.0], nudge: -70.0, stand: [50.0, 0.0], profession: 100, woman: true },
-    Role { key: "male_taoist", name: "image125", picture: "image122", silhouette: "image146", face: "image24", rect: [740.0, 210.0, 170.0, 480.0], nudge: -70.0, stand: [0.0, 0.0], profession: 100, woman: false },
-    Role { key: "female_warrior", name: "image136", picture: "image133", silhouette: "image160", face: "image38", rect: [1010.0, 210.0, 160.0, 500.0], nudge: -180.0, stand: [-10.0, 10.0], profession: 20, woman: true },
-    Role { key: "male_warrior", name: "image147", picture: "image144", silhouette: "male_warrior_mask", face: "image36", rect: [1210.0, 210.0, 230.0, 500.0], nudge: -230.0, stand: [10.0, 10.0], profession: 20, woman: false },
-    Role { key: "male_pirate", name: "male_pirate_name", picture: "male_piratec", silhouette: "male_pirate_mask", face: "male_pirate_face", rect: [1490.0, 210.0, 200.0, 500.0], nudge: -130.0, stand: [-100.0, 50.0], profession: 70, woman: false },
-    Role { key: "female_pirate", name: "female_pirate_name", picture: "female_piratec", silhouette: "female_pirate_mask", face: "female_pirate_face", rect: [1760.0, 210.0, 180.0, 500.0], nudge: -70.0, stand: [0.0, 50.0], profession: 70, woman: true },
-    Role { key: "monk", name: "image158", picture: "image155", silhouette: "monk_mask", face: "image44", rect: [1980.0, 190.0, 200.0, 500.0], nudge: -100.0, stand: [-40.0, 100.0], profession: 60, woman: false },
-    Role { key: "saint", name: "image180", picture: "image177", silhouette: "image168", face: "image46", rect: [2230.0, 190.0, 190.0, 500.0], nudge: -130.0, stand: [-40.0, 100.0], profession: 60, woman: true },
-    Role { key: "male_ninja", name: "image169", picture: "image166", silhouette: "image162", face: "image40", rect: [2470.0, 190.0, 200.0, 500.0], nudge: -70.0, stand: [0.0, 0.0], profession: 50, woman: false },
-    Role { key: "female_ninja", name: "image192", picture: "image188", silhouette: "image164", face: "image42", rect: [2700.0, 190.0, 160.0, 500.0], nudge: -70.0, stand: [0.0, 0.0], profession: 50, woman: true },
-    Role { key: "male_trojan", name: "image202", picture: "image199", silhouette: "image150", face: "image28", rect: [2930.0, 210.0, 200.0, 500.0], nudge: -150.0, stand: [-70.0, 0.0], profession: 10, woman: false },
-    Role { key: "female_trojan", name: "image213", picture: "image210", silhouette: "image152", face: "image30", rect: [3160.0, 290.0, 160.0, 400.0], nudge: -50.0, stand: [50.0, 0.0], profession: 10, woman: true },
+    Role { key: "female_archer", picture: "image82", silhouette: "image156", face: "image34", rect: [150.0, 250.0, 120.0, 430.0], nudge: -80.0, stand: [10.0, 0.0], profession: 40, woman: true },
+    Role { key: "male_archer", picture: "image100", silhouette: "image154", face: "image32", rect: [330.0, 330.0, 170.0, 350.0], nudge: -150.0, stand: [-20.0, 0.0], profession: 40, woman: false },
+    Role { key: "female_taoist", picture: "image111", silhouette: "female_taoist_mask", face: "image26", rect: [540.0, 210.0, 160.0, 480.0], nudge: -70.0, stand: [50.0, 0.0], profession: 100, woman: true },
+    Role { key: "male_taoist", picture: "image122", silhouette: "image146", face: "image24", rect: [740.0, 210.0, 170.0, 480.0], nudge: -70.0, stand: [0.0, 0.0], profession: 100, woman: false },
+    Role { key: "female_warrior", picture: "image133", silhouette: "image160", face: "image38", rect: [1010.0, 210.0, 160.0, 500.0], nudge: -180.0, stand: [-10.0, 10.0], profession: 20, woman: true },
+    Role { key: "male_warrior", picture: "image144", silhouette: "male_warrior_mask", face: "image36", rect: [1210.0, 210.0, 230.0, 500.0], nudge: -230.0, stand: [10.0, 10.0], profession: 20, woman: false },
+    Role { key: "male_pirate", picture: "male_piratec", silhouette: "male_pirate_mask", face: "male_pirate_face", rect: [1490.0, 210.0, 200.0, 500.0], nudge: -130.0, stand: [-100.0, 50.0], profession: 70, woman: false },
+    Role { key: "female_pirate", picture: "female_piratec", silhouette: "female_pirate_mask", face: "female_pirate_face", rect: [1760.0, 210.0, 180.0, 500.0], nudge: -70.0, stand: [0.0, 50.0], profession: 70, woman: true },
+    Role { key: "monk", picture: "image155", silhouette: "monk_mask", face: "image44", rect: [1980.0, 190.0, 200.0, 500.0], nudge: -100.0, stand: [-40.0, 100.0], profession: 60, woman: false },
+    Role { key: "saint", picture: "image177", silhouette: "image168", face: "image46", rect: [2230.0, 190.0, 190.0, 500.0], nudge: -130.0, stand: [-40.0, 100.0], profession: 60, woman: true },
+    Role { key: "male_ninja", picture: "image166", silhouette: "image162", face: "image40", rect: [2470.0, 190.0, 200.0, 500.0], nudge: -70.0, stand: [0.0, 0.0], profession: 50, woman: false },
+    Role { key: "female_ninja", picture: "image188", silhouette: "image164", face: "image42", rect: [2700.0, 190.0, 160.0, 500.0], nudge: -70.0, stand: [0.0, 0.0], profession: 50, woman: true },
+    Role { key: "male_trojan", picture: "image199", silhouette: "image150", face: "image28", rect: [2930.0, 210.0, 200.0, 500.0], nudge: -150.0, stand: [-70.0, 0.0], profession: 10, woman: false },
+    Role { key: "female_trojan", picture: "image210", silhouette: "image152", face: "image30", rect: [3160.0, 290.0, 160.0, 400.0], nudge: -50.0, stand: [50.0, 0.0], profession: 10, woman: true },
 ];
 
 /// `Role_EffectSelect`: light rising under the chosen one, a frame each 35 ms.
@@ -80,6 +79,16 @@ const CLICK_SLOP: f32 = 6.0;
 const FLING_FADE: f32 = 1.0 / 220.0;
 /// How long a picture takes to light up or dim when chosen.
 const FADE_MS: f64 = 180.0;
+
+/// The scroll's landscape and its size on the stage; the second screen shows it from a little
+/// further in.
+pub(crate) const LANDSCAPE: &str = "art/hero_landscape.jpg";
+const LANDSCAPE_SIZE: Vec2 = Vec2::new(1866.0, 570.0);
+const MAKE_SCROLL: f32 = -86.0;
+const ROD: &str = "art/hero_rod.png";
+/// A class's name and what the seals say, in linear light as all colours drawn.
+const NAME_INK: [f32; 4] = [0.024, 0.015, 0.009, 1.0];
+const SEAL_INK: [f32; 4] = [0.27, 0.04, 0.034, 1.0];
 
 /// A picture in `data/role`: a PNG unless its name says otherwise.
 fn art(name: &str) -> String {
@@ -156,6 +165,7 @@ pub struct Creation {
     trail: Vec<(f64, f32)>,
     last: f64,
     font: Font,
+    title: Font,
     /// Pictures' sizes, once loaded.
     sizes: HashMap<String, Vec2>,
     /// Set when a button was clicked, for its sound.
@@ -193,6 +203,7 @@ impl Creation {
             trail: Vec::new(),
             last: now,
             font: Font::text(vfs)?,
+            title: Font::title(vfs)?,
             sizes: HashMap::new(),
             clicked: false,
         })
@@ -304,18 +315,18 @@ impl Creation {
     fn buttons(&self) -> &'static [(Button, [f32; 4])] {
         match (self.page, self.confirm.is_some()) {
             (Page::Choose, _) => &[
-                (Button::Back, [50.0, 710.0, 130.0, 32.0]),
-                (Button::Next, [850.0, 710.0, 130.0, 32.0]),
+                (Button::Back, [56.0, 713.0, 120.0, 30.0]),
+                (Button::Next, [856.0, 713.0, 120.0, 30.0]),
             ],
             (Page::Make, false) => &[
-                (Button::Back, [50.0, 710.0, 130.0, 32.0]),
-                (Button::Create, [850.0, 710.0, 160.0, 32.0]),
-                (Button::Big, [780.0, 240.0, 70.0, 40.0]),
-                (Button::Small, [900.0, 240.0, 70.0, 40.0]),
+                (Button::Back, [56.0, 713.0, 120.0, 30.0]),
+                (Button::Create, [854.0, 713.0, 153.0, 30.0]),
+                (Button::Big, [784.0, 242.0, 80.0, 34.0]),
+                (Button::Small, [891.0, 242.0, 80.0, 34.0]),
             ],
             (Page::Make, true) => &[
-                (Button::Ok, [375.0, 520.0, 95.0, 32.0]),
-                (Button::Cancel, [550.0, 520.0, 95.0, 32.0]),
+                (Button::Ok, [377.0, 521.0, 100.0, 28.0]),
+                (Button::Cancel, [549.0, 521.0, 100.0, 28.0]),
             ],
         }
     }
@@ -550,20 +561,17 @@ impl Creation {
         }
         pen.clip = f32::INFINITY;
         if self.page == Page::Choose {
-            pen.image(&art("chooseyourclass"), Vec2::new(50., 110.), 1.);
+            pen.seal(&self.font, data::text("create_pick_class"));
         }
         // The first screen's bars, so the frame stays when the player comes here.
         crate::select::draw_bars(&mut pen, span, 0.0, 0.0);
         crate::select::draw_dragon(&mut pen, 0.0);
-        pen.image(&art("dbottom"), Vec2::new(360.0, 630.0), 1.0);
+        pen.stretch("art/hero_dragons.png", [360., 630., 320., 74.], 1.0);
         if self.page == Page::Choose {
             let (scroll, _) = self.offsets(now);
-            pen.image(
-                &art("image1"),
-                Vec2::new(scroll + (left - SCROLL[1]).min(0.), 40.0),
-                1.0,
-            );
-            pen.image(&art("image1"), Vec2::new(scroll + 2980.0, 40.0), 1.0);
+            for x in [scroll + (left - SCROLL[1]).min(0.), scroll + 2980.0] {
+                pen.stretch(ROD, [x + 7., 40., 103., 699.], 1.0);
+            }
             // `Role_Scrolling`: the rod the scroll unrolls from rides the reveal's edge.
             if self.closing.is_some() || !self.settled(now) && reveal < right {
                 pen.image(&art("image92"), Vec2::new(reveal - 70.0, 40.0), 1.0);
@@ -647,15 +655,15 @@ impl Creation {
 
     fn draw_buttons(&self, pen: &mut Pen, alpha: f32) {
         for &(button, rect) in self.buttons() {
-            let picture = match button {
-                Button::Back => ["back", "backc"],
-                Button::Next => ["next", "nextc"],
-                Button::Create => ["image305", "image307"],
-                Button::Big => ["bigbtn", "bigbtnc"],
-                Button::Small => ["smallbtn", "smallbtnc"],
-                Button::Ok => ["image13", "image17"],
-                Button::Cancel => ["image6", "image10"],
-            };
+            let word = data::text(match button {
+                Button::Back => "create_back",
+                Button::Next => "create_next",
+                Button::Create => "create_make",
+                Button::Big => "body_big",
+                Button::Small => "body_small",
+                Button::Ok => "create_ok",
+                Button::Cancel => "create_cancel",
+            });
             let on = match button {
                 Button::Big if self.big => true,
                 Button::Small if !self.big => true,
@@ -664,17 +672,23 @@ impl Creation {
                         || matches!(self.press, Some((_, Some(b), _)) if b == button)
                 }
             };
-            pen.image(
-                &art(picture[usize::from(on)]),
-                Vec2::new(rect[0], rect[1]),
-                alpha,
-            );
+            let picture = if on {
+                "art/hero_button_on.png"
+            } else {
+                "art/hero_button.png"
+            };
+            pen.frame(picture, Vec2::new(120., 30.), 8., rect, alpha);
+            let [x, y, w, h] = rect;
+            let size = self.title.fit(word, w - 20., 17.);
+            let ink = [1., 0.87, 0.55, alpha];
+            let at = Vec2::new(x + w / 2., y + h / 2. - size * 0.62);
+            pen.center(&self.title, word, at.x, at.y, size, ink);
         }
     }
 
     fn draw_choose(&self, pen: &mut Pen, [left, right]: [f32; 2], now: f64) {
         let (scroll, shift) = self.offsets(now);
-        pen.parchment(&art("scrollbg.jpg"), [left, right], scroll);
+        pen.parchment([left, right], scroll);
         let lit = Self::fade(self.chose_at, now);
         for (i, r) in ROLES.iter().enumerate() {
             let x = r.rect[0] + shift;
@@ -691,7 +705,11 @@ impl Creation {
             }
             if i == self.chosen {
                 let dx = if i == PIRATE { -10.0 } else { -50.0 };
-                pen.image(&art(r.name), Vec2::new(x + dx, r.rect[1]), lit);
+                let at = Vec2::new(x + dx, r.rect[1]);
+                pen.stretch("art/hero_name.png", [at.x - 6., at.y - 6., 268., 46.], lit);
+                let name = data::text(&format!("role_{}", r.key));
+                let ink = [NAME_INK[0], NAME_INK[1], NAME_INK[2], lit];
+                pen.center(&self.title, name, at.x + 128., at.y + 2., 24., ink);
             }
         }
         // `EffectSelect` around the chosen one, once still: 40 left of its box, at 180, its
@@ -704,7 +722,7 @@ impl Creation {
     }
 
     fn draw_make(&self, pen: &mut Pen, [left, right]: [f32; 2], now: f64) {
-        pen.parchment(&art("createbg.jpg"), [left, right], 0.);
+        pen.parchment([left, right], MAKE_SCROLL);
         let r = &ROLES[self.chosen];
         let figure = art(r.silhouette);
         if let Some(size) = pen.size(&figure) {
@@ -716,14 +734,9 @@ impl Creation {
             pen.stretch(&figure, small, small_alpha);
             pen.glow(if self.big { big } else { small }, now, 1.0);
         }
-        pen.image(&art("image217"), Vec2::new(50.0, 110.0), 1.0);
-        // The first 93 pixels of editbg contain a label. Only draw the field.
-        pen.quad(
-            &art("editbg"),
-            [780., 155., 195., 40.],
-            1.,
-            [93. / 254., 1.],
-        );
+        pen.seal(&self.font, data::text("create_pick_body"));
+        let field = [780., 156., 195., 38.];
+        pen.frame("art/hero_field.png", Vec2::new(160., 24.), 6., field, 1.);
         let shown = |x: f32| ((pen.clip - x) / 100.0).clamp(0.0, 1.0);
         let ink = [0., 0., 0., shown(680.)];
         for (key, y) in [("create_name", 163.), ("create_body", 248.)] {
@@ -853,8 +866,44 @@ impl Pen<'_> {
         self.quad(path, r, alpha, [0., 1.]);
     }
 
-    pub fn parchment(&mut self, path: &str, [left, right]: [f32; 2], origin: f32) {
-        let Some(size) = self.size(path) else { return };
+    /// The seal in the scroll's corner, with what to do.
+    fn seal(&mut self, font: &Font, text: &str) {
+        let shown = [59., 123., 91., 46.];
+        self.stretch("art/hero_seal.png", shown, 1.);
+        self.paragraphs(font, text, [66., 129., 77., 34.], 14., SEAL_INK, true);
+    }
+
+    /// A picture `size` big over `r`, its edges and corners, `edge` wide, kept as they are.
+    fn frame(&mut self, path: &str, size: Vec2, edge: f32, r: [f32; 4], alpha: f32) {
+        let Some((_, [u0, v0, u1, v1])) = self.gfx.ground_tile(path) else {
+            return;
+        };
+        let spans = |at: f32, long: f32, own: f32| {
+            let k = edge / own;
+            [
+                (at, edge, 0., k),
+                (at + edge, long - 2. * edge, k, 1. - k),
+                (at + long - edge, edge, 1. - k, 1.),
+            ]
+        };
+        for (y, h, va, vb) in spans(r[1], r[3], size.y) {
+            for (x, w, ua, ub) in spans(r[0], r[2], size.x) {
+                let shown = ((self.clip - x) / w).clamp(0., 1.);
+                let ub = ua + (ub - ua) * shown;
+                let [u, v] = [u1 - u0, v1 - v0];
+                self.f.quad(
+                    path,
+                    Vec2::new(x, y),
+                    Vec2::new(w * shown, h),
+                    [u0 + u * ua, v0 + v * va, u0 + u * ub, v0 + v * vb],
+                    [1., 1., 1., alpha],
+                );
+            }
+        }
+    }
+
+    pub fn parchment(&mut self, [left, right]: [f32; 2], origin: f32) {
+        let (path, size) = (LANDSCAPE, LANDSCAPE_SIZE);
         let foot = crate::select::BAR_FOOT;
         let first = ((left - origin) / size.x).floor() as i32;
         let end = ((right - origin) / size.x).ceil() as i32;

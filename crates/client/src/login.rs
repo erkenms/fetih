@@ -26,7 +26,8 @@ const PASSWORD_LIMIT: usize = 64;
 const INK: [f32; 4] = [1.0, 0.96, 0.86, 1.0];
 const TEXT: f32 = 15.0;
 
-pub const PANEL_ART: &str = "data/login/flash/panel.png";
+pub const PANEL_ART: &str = "art/hero_panel.png";
+const PANEL_SIZE: Vec2 = Vec2::new(508.0, 98.0);
 
 fn art(name: &str) -> String {
     format!("data/login/flash/{name}.png")
@@ -263,9 +264,8 @@ impl Panel {
         let k = low.scale;
         let at = |r: [f32; 4]| low.rect([r[0], r[1] + down, r[2], r[3]]);
         let p = low.point(PANEL + Vec2::new(0.0, down));
-        if let Some(size) = pen.size(&art("panel")) {
-            pen.stretch(&art("panel"), [p.x, p.y, size.x * k, size.y * k], 1.0);
-        }
+        let size = PANEL_SIZE * k;
+        pen.stretch(PANEL_ART, [p.x, p.y, size.x, size.y], 1.0);
         let server = data::text("server_name");
         let dots = "•".repeat(self.password.chars().count());
         let rows = if self.signed_in {

@@ -104,9 +104,12 @@ const OPENING_DRAGON: Vec2 = Vec2::new(258.0, 326.0);
 const OPENING_WAIT_MS: f64 = 3000.0;
 /// Where the dragon sits on the upper bar, at the movie's size.
 const DRAGON: Vec2 = Vec2::new(265.0, 28.0);
-const DRAGON_ART: &str = "data/role/dtop.png";
-const BAR_UP: &str = "data/login/image398.png";
-const BAR_DOWN: &str = "data/login/image399.png";
+const DRAGON_ART: &str = "art/hero_dragon.png";
+const DRAGON_SIZE: Vec2 = Vec2::new(494.0, 140.0);
+/// Pieces of the bars, side by side along the screen.
+const BAR_UP: &str = "art/hero_bar_up.png";
+const BAR_DOWN: &str = "art/hero_bar_down.png";
+const BAR_PIECE: f32 = 240.0;
 /// Into the game the shut bars part off the screen, the dark beyond them too: how long, and
 /// how far past their places.
 const REVEAL_MS: f64 = 900.0;
@@ -742,6 +745,8 @@ impl Select {
         self.panel
             .draw(&mut pen, &self.font, Self::low(), down, now, self.opened);
         draw_dragon(&mut pen, up);
+        // Big, so asked for before the creation screens open.
+        pen.size(crate::create::LANDSCAPE);
         self.sizes = sizes;
     }
 
@@ -1013,17 +1018,18 @@ pub(crate) fn draw_bars(pen: &mut Pen, [left, right]: [f32; 2], up: f32, down: f
     let lift = down * BARS;
     pen.stretch("", [left, -BEYOND, width, BEYOND + up], 1.0);
     pen.stretch("", [left, 768.0 + lift, width, BEYOND - lift], 1.0);
-    pen.stretch(BAR_UP, [left, up, width, top], 1.0);
-    pen.stretch(BAR_DOWN, [left, 768.0 - bottom + lift, width, bottom], 1.0);
+    let piece = BAR_PIECE * BARS;
+    for i in (left / piece).floor() as i32..(right / piece).ceil() as i32 {
+        let x = i as f32 * piece;
+        pen.stretch(BAR_UP, [x, up, piece, top], 1.0);
+        pen.stretch(BAR_DOWN, [x, 768.0 - bottom + lift, piece, bottom], 1.0);
+    }
 }
 
 /// The upper bar's dragon, over all else as the bars shut.
 pub(crate) fn draw_dragon(pen: &mut Pen, up: f32) {
-    if let Some(size) = pen.size(DRAGON_ART) {
-        let size = size * BARS;
-        let at = dragon(up);
-        pen.stretch(DRAGON_ART, [at.x, at.y, size.x, size.y], 1.0);
-    }
+    let (at, size) = (dragon(up), DRAGON_SIZE * BARS);
+    pen.stretch(DRAGON_ART, [at.x, at.y, size.x, size.y], 1.0);
 }
 
 /// The first screen over the game while it loads: the bars shut on the hero going in, and

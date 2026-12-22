@@ -504,10 +504,7 @@ const FONT_FILES: [(&str, &str); 4] = [
 /// The picture whose engraved ring is the desktop icon.
 const ICON_ART: &str = "data/main/DialogRoleChoose1024.dds";
 /// Flash that `swf::login_art` reads.
-const LOGIN_FLASH: [&str; 2] = [
-    "data/main/flash/loginFlash.swf",
-    "data/main/flash/Group1/server2.swf",
-];
+const LOGIN_FLASH: &str = "data/main/flash/loginFlash.swf";
 /// What `web/art.py` shows on the website.
 const WEB_ART: [&str; 14] = [
     "autopatch/1.bmp",
@@ -544,7 +541,7 @@ fn originals(vfs: &Vfs, needed: &[String], client: &Path, root: &Path, local: &P
         copied += 1;
         Ok(())
     };
-    let extra = WEB_ART.iter().chain(&LOGIN_FLASH).chain([&ICON_ART]);
+    let extra = WEB_ART.iter().chain([&LOGIN_FLASH, &ICON_ART]);
     for path in needed.iter().map(String::as_str).chain(extra.copied()) {
         if out.join(path).exists() {
             continue;
@@ -596,6 +593,33 @@ const CREATION_ART: [&str; 3] = ["data/role", "data/role/effect1", "data/login"]
 /// What `swf::login_art` takes from the Windows client's Flash login.
 const LOGIN_ART: &str = "data/login/flash";
 
+/// The glow around the creation screens' heroes without its dither, which shows as dots when
+/// upscaled: its pale half-clear texels blurred among themselves, the hero left as it is.
+fn smooth_glow(img: &image::DynamicImage) -> RgbaImage {
+    let mut img = img.to_rgba8();
+    let glows = |p: &image::Rgba<u8>| p[3] < 70 || p[3] < 253 && p[0] > 170 && p[1] > 160;
+    let layer = |f: &dyn Fn([f32; 4]) -> [f32; 4]| {
+        let layer = image::Rgba32FImage::from_fn(img.width(), img.height(), |x, y| {
+            let p = img.get_pixel(x, y);
+            image::Rgba(if glows(p) {
+                f(p.0.map(|v| f32::from(v) / 255.0))
+            } else {
+                [0.0; 4]
+            })
+        });
+        imageops::blur(&layer, 2.0)
+    };
+    let color = layer(&|[r, g, b, a]| [r * a, g * a, b * a, a]);
+    let count = layer(&|_| [1.0; 4]);
+    for ((p, c), n) in img.pixels_mut().zip(color.pixels()).zip(count.pixels()) {
+        let [r, g, b, a] = c.0;
+        if glows(p) && a > 0.0 {
+            p.0 = [r / a, g / a, b / a, a / n[0]].map(|v| (v * 255.0).round() as u8);
+        }
+    }
+    img
+}
+
 fn files(client: &Path, root: &Path, local: &Path) -> Result<()> {
     let out = local.join("pack/files");
     let stage = local.join("files");
@@ -618,13 +642,29 @@ fn files(client: &Path, root: &Path, local: &Path) -> Result<()> {
     }
     println!("fonts in {}", out.join("fonts").display());
     let mac = tq::mac_client_dir();
+    let code = ["create", "select", "login"]
+        .map(|f| std::fs::read_to_string(root.join(format!("crates/client/src/{f}.rs"))))
+        .into_iter()
+        .collect::<std::io::Result<String>>()?;
     for dir in CREATION_ART {
         let to = stage.join(dir);
         std::fs::create_dir_all(&to)?;
         let from = std::fs::read_dir(mac.join(dir))
             .with_context(|| format!("no {dir} in {} (FETIH_MAC_CLIENT)", mac.display()))?;
         for file in from.flatten().filter(|f| f.path().is_file()) {
-            std::fs::copy(file.path(), to.join(file.file_name()))?;
+            let name = file.file_name().into_string().unwrap_or_default();
+            let stem = name.trim_end_matches(".png");
+            let named = [format!("\"{stem}\""), format!("{dir}/{name}\"")];
+            // The glow's frames are named by number.
+            if !dir.ends_with("effect1") && !named.iter().any(|n| code.contains(n)) {
+                continue;
+            }
+            let img = image::open(file.path())?;
+            if dir == "data/role" && img.color().has_alpha() && img.height() > 300 {
+                smooth_glow(&img).save(to.join(name))?;
+            } else {
+                std::fs::copy(file.path(), to.join(name))?;
+            }
         }
     }
     swf::login_art(client, &stage.join(LOGIN_ART))?;
