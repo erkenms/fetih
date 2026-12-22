@@ -30,6 +30,27 @@ RESIZED = {
 BUTTONS = ["status", "items", "quest", "trade", "team", "arena", "social",
            "peace", "pk", "pk_team", "capture", "empty"]
 BUTTON = (51, 49)
+# The slots on a sheet 2360 wide, by `Gear`. It also has, for slots we may get, a bottle, steed
+# armour, a fan, a tower and wings.
+ENGRAVINGS = {
+    "right": (105, 53, 500, 1000), "left": (655, 53, 500, 1000), "body": (1205, 53, 500, 750),
+    "head": (1755, 53, 500, 500), "boots": (1755, 603, 500, 500),
+    "neck": (105, 1153, 316, 316), "ring": (471, 1153, 316, 316),
+    "rightaccessory": (837, 1153, 316, 316), "leftaccessory": (1203, 1153, 316, 316),
+    "garment": (1569, 1153, 316, 316), "steed": (105, 1519, 316, 316),
+    "crop": (837, 1519, 316, 316),
+}
+# On a sheet 440 wide: the box, and whether it is brass to its edge.
+ARENA_PARTS = {
+    "arena_crest": (126, 28, 188, 17, True),
+    "arena_tab": (52, 59, 142, 28, True), "arena_tab_on": (246, 59, 142, 28, True),
+    "button_large": (48, 101, 92, 30, True), "button_small": (328, 105, 64, 22, True),
+    "portrait": (18, 160, 77, 77, True), "portrait_small": (51, 265, 37, 37, True),
+    "arena_first": (113, 145, 100, 106, True), "arena_second": (230, 146, 87, 104, False),
+    "arena_third": (335, 146, 87, 104, False),
+    "arena_versus": (138, 273, 31, 20, False),
+    "button_back": (220, 274, 26, 19, False), "button_start": (297, 274, 26, 19, False),
+}
 
 
 def source(name):
@@ -55,18 +76,22 @@ def blur(a, sigma):
     return a.astype(np.float32)
 
 
-def unkey(img):
+def unkey(img, brass=True):
     """Takes the magenta ground out, from half covered texels too."""
     p = np.asarray(img.convert("RGB")).astype(np.float32)
     ground = np.clip((np.minimum(p[..., 0], p[..., 2]) - p[..., 1] - 12) / 215, 0, 1)
     alpha = 1 - ground
     key = np.array([255, 0, 255], np.float32)
     rgb = (p - ground[..., None] * key) / np.maximum(alpha, 0.05)[..., None]
-    # The JPEG spreads the key's colour past the edge; only brass stands there.
+    # The JPEG spreads the key's colour past the edge, where often only brass stands.
     edge = np.clip(blur(ground, 4) * 20, 0, 1)
-    for channel, most in ((0, 1.35), (2, 0.8)):
-        brass = np.minimum(rgb[..., channel], rgb[..., 1] * most)
-        rgb[..., channel] += edge * (brass - rgb[..., channel])
+    if brass:
+        for channel, most in ((0, 1.35), (2, 0.8)):
+            clean = np.minimum(rgb[..., channel], rgb[..., 1] * most)
+            rgb[..., channel] += edge * (clean - rgb[..., channel])
+    else:
+        spill = np.maximum(np.minimum(rgb[..., 0], rgb[..., 2]) - rgb[..., 1], 0)
+        rgb[..., [0, 2]] -= (edge * spill)[..., None]
     return np.clip(rgb, 0, 255), alpha
 
 
@@ -139,18 +164,47 @@ def menu_buttons(img):
         yield f"menu_{name}", button
 
 
-PAINTED = {f.__name__: f for f in [blue_window, character_window, menu_buttons]}
+def engravings(img):
+    """Things in the dark: what the light misses isn't there."""
+    k = img.width / 2360
+    for name, (x, y, w, h) in ENGRAVINGS.items():
+        side = 316 if w == 316 else 250
+        cell = (w // side * 37 * SCALE, h // side * 37 * SCALE)
+        box = [v * k for v in (x, y, x + w, y + h)]
+        light = np.asarray(img.convert("L").resize(cell, Image.LANCZOS, box=box)).astype(np.float32)
+        alpha = np.clip((light - 10) / 60, 0, 1)
+        grey = np.clip(light * 1.9, 0, 255)
+        yield f"engraving_{name}", picture(np.dstack([grey] * 3), alpha)
+
+
+def arena_parts(img):
+    k = img.width / 440
+    ways = {brass: picture(*unkey(img, brass)) for brass in (True, False)}
+    for name, (x, y, w, h, brass) in ARENA_PARTS.items():
+        box = [v * k for v in (x, y, x + w, y + h)]
+        yield name, shrink(ways[brass], (w * SCALE, h * SCALE), box)
+
+
+def arena_results(img):
+    k = img.width / 345
+    whole = picture(*unkey(img, False))
+    for name, y in (("arena_victory", 9), ("arena_defeat", 180)):
+        box = [v * k for v in (20, y, 325, y + 155)]
+        yield name, shrink(whole, (305 * SCALE, 155 * SCALE), box)
+
+
+PAINTED = {f.__name__: f for f in [blue_window, character_window, menu_buttons, engravings,
+                                   arena_parts, arena_results]}
+# The one a sheet of many is dated by.
+FIRST = {"menu_buttons": "menu_empty", "engravings": "engraving_head",
+         "arena_parts": "arena_crest", "arena_results": "arena_victory"}
 
 
 def main():
     names = sys.argv[1:]
     for name in names or [*RESIZED, *PAINTED]:
         path = source(name)
-        if name in RESIZED:
-            first = name
-        else:
-            first = "menu_empty" if name == "menu_buttons" else name
-        made = ART / f"{first}.png"
+        made = ART / f"{FIRST.get(name, name)}.png"
         if not names and made.exists() and made.stat().st_mtime >= path.stat().st_mtime:
             continue
         img = Image.open(path)
