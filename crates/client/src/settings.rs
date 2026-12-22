@@ -575,7 +575,14 @@ impl Game {
         true
     }
 
+    /// The settings window, shown once its pictures are in.
     pub(crate) fn draw_settings(&mut self, gfx: &mut Gfx, screen: Vec2, dpi: f32) {
+        let window = gfx.begin_window(&self.hud_frame, "settings");
+        self.settings_window(gfx, screen, dpi);
+        gfx.end_window(&mut self.hud_frame, window);
+    }
+
+    fn settings_window(&mut self, gfx: &mut Gfx, screen: Vec2, dpi: f32) {
         let w = &mut self.settings;
         let Some((at, size)) = w.bounds(screen) else {
             return;

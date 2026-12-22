@@ -6438,10 +6438,14 @@ impl Game {
         if let Some(left) = self.hero.revive_ms(now)
             && !self.ui.arena.fighting()
         {
+            let window = gfx.begin_window(&self.hud_frame, "revival");
             self.ui
                 .revival(gfx, &mut self.hud_frame, &self.effects, left);
+            gfx.end_window(&mut self.hud_frame, window);
         } else if !self.hero.dead() {
+            let window = gfx.begin_window(&self.hud_frame, "booth buttons");
             self.ui.booth_buttons(gfx, &mut self.hud_frame);
+            gfx.end_window(&mut self.hud_frame, window);
             if self.ui.prefs.kills && !self.ui.booth_active() {
                 self.kills
                     .draw(&self.effects, gfx, &mut self.ui_frame, screen, now);

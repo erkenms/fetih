@@ -1686,7 +1686,14 @@ impl Game {
     }
 
     /// Draws the bars and windows into `f`, over the interface.
+    /// The GM's bar and windows, shown once their pictures are in.
     pub(crate) fn build_gm(&mut self, gfx: &mut Gfx, screen: Vec2, dpi: f32, now: f64) {
+        let window = gfx.begin_window(&self.hud_frame, "gm");
+        self.gm_windows(gfx, screen, dpi, now);
+        gfx.end_window(&mut self.hud_frame, window);
+    }
+
+    fn gm_windows(&mut self, gfx: &mut Gfx, screen: Vec2, dpi: f32, now: f64) {
         // Asked while the board still has the last frame's windows.
         let cell = self.cell_line().filter(|_| self.editing());
         self.gm.board.begin();

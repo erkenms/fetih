@@ -854,6 +854,23 @@ pub struct Gfx {
     files: std::collections::HashSet<String>,
     glyphs: GlyphAtlas,
     tick: u64,
+    /// Pictures asked for while still loading, counted up: a window that asked for one waits.
+    waiting: u64,
+    /// The windows shown, by name, with the last tick each was: one shown stays.
+    windows: HashMap<String, u64>,
+}
+
+/// Where a window's draws begin in a [`Frame`], to take them back while it waits for a picture.
+pub struct Window {
+    name: String,
+    waiting: u64,
+    draws: usize,
+    vertices: usize,
+    indices: usize,
+    tex_buf: usize,
+    /// The draw before, which the window's first quad may have joined.
+    last: Option<u32>,
+    has_3d: bool,
 }
 
 /// The shaders' `Scene`, whose last four say how the kept pictures are wrapped.
@@ -2131,6 +2148,8 @@ impl Gfx {
                 row_h: 0,
             },
             tick: 0,
+            waiting: 0,
+            windows: HashMap::new(),
         };
         gfx.upload(
             "white",
@@ -2272,6 +2291,7 @@ impl Gfx {
             self.textures.retain(|k, s| {
                 !matches!(s, Slot::Ready { used, .. } if tick - *used > 180 && files.remove(k))
             });
+            self.windows.retain(|_, shown| tick - *shown <= 1);
         }
     }
 
@@ -2282,13 +2302,57 @@ impl Gfx {
                 *used = self.tick;
                 Some((*size, *uv))
             }
-            Some(_) => None,
+            Some(Slot::Loading) => {
+                self.waiting += 1;
+                None
+            }
+            Some(Slot::Missing) => None,
             None => {
+                self.waiting += 1;
                 self.textures.insert(path.to_string(), Slot::Loading);
                 let _ = self.requests.send(path.to_string());
                 None
             }
         }
+    }
+
+    /// Starts window `name` in `f`, a frame of quads over the world: see [`Gfx::end_window`].
+    pub fn begin_window(&self, f: &Frame, name: &str) -> Window {
+        Window {
+            name: name.to_string(),
+            waiting: self.waiting,
+            draws: f.draws.len(),
+            vertices: f.vertices.len(),
+            indices: f.indices.len(),
+            tex_buf: f.tex_buf.len(),
+            last: f.draws.last().map(|d| d.count),
+            has_3d: f.has_3d,
+        }
+    }
+
+    /// Takes back what the window drew since [`Gfx::begin_window`] while any picture it asked for
+    /// is still loading, so its frame, icons and words come in together and none stands in the
+    /// air without the frame under it. Once shown, it stays while it's drawn each frame.
+    pub fn end_window(&mut self, f: &mut Frame, w: Window) {
+        if f.draws.len() == w.draws && f.draws.last().map(|d| d.count) == w.last {
+            return;
+        }
+        let shown = self
+            .windows
+            .get(&w.name)
+            .is_some_and(|&t| self.tick - t <= 1);
+        if shown || self.waiting == w.waiting {
+            self.windows.insert(w.name, self.tick);
+            return;
+        }
+        f.draws.truncate(w.draws);
+        if let (Some(d), Some(count)) = (f.draws.last_mut(), w.last) {
+            d.count = count;
+        }
+        f.vertices.truncate(w.vertices);
+        f.indices.truncate(w.indices);
+        f.tex_buf.truncate(w.tex_buf);
+        f.has_3d = w.has_3d;
     }
 
     pub fn look(&self) -> &Graphics {
@@ -5996,6 +6060,57 @@ mod effect_tests {
 
     /// Effects drawn over grey and coloured ground come out about as the original's blending of
     /// the same sRGB values does, where a GPU is at hand.
+    #[test]
+    fn a_window_waits_for_its_pictures_then_stays() {
+        let instance = wgpu::Instance::default();
+        let Ok(adapter) = pollster::block_on(instance.request_adapter(&Default::default())) else {
+            return;
+        };
+        let (device, queue) = device(&adapter).unwrap();
+        let root = std::env::temp_dir().join(format!("fetih-window-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        for name in ["c3.wdf", "data.wdf"] {
+            let empty = [*b"PFDW", 0u32.to_le_bytes(), 12u32.to_le_bytes()].concat();
+            std::fs::write(root.join(name), empty).unwrap();
+        }
+        let vfs = Vfs::open(&root).unwrap();
+        std::fs::remove_dir_all(&root).unwrap();
+        let mut gfx = Gfx::new(device, queue, Arc::new(vfs));
+        for path in ["frame", "icon"] {
+            gfx.textures.insert(path.into(), Slot::Loading);
+        }
+        let uv = [0.0, 0.0, 1.0, 1.0];
+        let window = |gfx: &mut Gfx, f: &mut Frame, pictures: &[&str]| {
+            f.clear();
+            f.quad("white", Vec2::ZERO, Vec2::ONE, uv, [1.0; 4]);
+            let w = gfx.begin_window(f, "sheet");
+            for p in pictures {
+                if gfx.texture_size(p).is_some() {
+                    f.quad(p, Vec2::ZERO, Vec2::ONE, uv, [1.0; 4]);
+                }
+            }
+            // Joins the draw before the window.
+            f.quad("white", Vec2::ONE, Vec2::ONE, uv, [1.0; 4]);
+            f.glyph(GLYPH_ATLAS, Vec2::ONE, Vec2::ONE, uv, [1.0; 4]);
+            gfx.end_window(f, w);
+            f.draws.len()
+        };
+        let mut f = Frame::default();
+        assert_eq!(window(&mut gfx, &mut f, &["frame"]), 1);
+        assert_eq!((f.draws[0].count, f.indices.len()), (6, 6));
+        let picture = tq::tex::Rgba {
+            width: 1,
+            height: 1,
+            pixels: vec![255; 4],
+        };
+        gfx.upload("frame", &picture);
+        assert_eq!(window(&mut gfx, &mut f, &["frame"]), 4);
+        gfx.tick += 1;
+        assert_eq!(window(&mut gfx, &mut f, &["frame", "icon"]), 4);
+        gfx.tick += 2;
+        assert_eq!(window(&mut gfx, &mut f, &["frame", "icon"]), 1);
+    }
+
     #[test]
     fn raw_effects_blend_like_the_original() {
         let instance = wgpu::Instance::default();
