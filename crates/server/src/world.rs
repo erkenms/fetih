@@ -2054,7 +2054,6 @@ impl World {
             level: p.hero.level,
             body: p.hero.body,
             face: p.hero.face,
-            spouse: p.hero.spouse.clone(),
             donated: p.hero.donated,
             nobility_rank,
         }
@@ -2068,7 +2067,6 @@ impl World {
             level: 0,
             body: 0,
             face: 0,
-            spouse: None,
             donated: 0,
             nobility_rank: 0,
         }
@@ -7138,7 +7136,6 @@ mod tests {
             (d.id, d.name.as_str(), d.level, d.face, d.nobility_rank),
             (2, "Bob", 85, 12, 1)
         );
-        assert_eq!(d.spouse.as_deref(), Some("Alice"));
         let mut bob_said = None;
         let mut bob_details = None;
         for msg in bob.try_iter() {

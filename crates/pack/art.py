@@ -101,8 +101,8 @@ SHEETS = {
     }),
     "small_icons": (2048, {
         "emotion": (181, 264, 15, 18, 18), "history": (632, 256, 15, 21, 19),
-        "blacklist": (1128, 249, 15, 19, 20), "spouse": (1594, 279, 15, 18, 16),
-        "our_marriage": (124, 843, 15, 26, 16), "leader": (638, 828, 15, 19, 18),
+        "blacklist": (1128, 249, 15, 19, 20),
+        "leader": (638, 828, 15, 19, 18),
         "save": (116, 1444, 15, 22, 19), "clear": (562, 1437, 15, 20, 20),
         "tick": (1319, 1482, 15, 14, 14),
         "slider_knob": (1645, 1399, 15, 19, 25),
@@ -148,8 +148,6 @@ OVER = {
     "emotion": ((0, 2), [CHAT + "csemotion.bmp", CHAT + "csemotionclick.bmp"]),
     "history": ((1, 2), [CHAT + "csdialog.bmp", CHAT + "csdialogclick.bmp"]),
     "blacklist": ((2, 1), [CHAT + "csblacklist.bmp", CHAT + "csblacklistclick.bmp"]),
-    "spouse": ((3, 4), [CHAT + "cschatheart.bmp"]),
-    "our_marriage": ((1, 4), [CHAT + "cschatdoubleheart.bmp"]),
     "leader": ((0, 1), ["data/main/captainpic.dds"]),
     "tick": ((0, 0), ["data/interface/auction/fitpic.dds"]),
     "slider_knob": ((3, 2), [f"data/interface/automatic/sliderbtn{s}.dds"

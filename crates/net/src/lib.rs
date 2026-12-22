@@ -1101,7 +1101,6 @@ pub struct WhisperDetails {
     pub level: u32,
     pub body: u32,
     pub face: u16,
-    pub spouse: Option<String>,
     pub donated: u64,
     pub nobility_rank: usize,
 }

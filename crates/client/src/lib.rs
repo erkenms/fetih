@@ -7037,17 +7037,15 @@ impl Game {
                     && let Some(i) = self.peer_at(pos)
                 {
                     let p = &self.online.peers[i];
-                    let (id, name, level, body, face, spouse, donated) = (
+                    let (id, name, level, body, face, donated) = (
                         p.id,
                         p.name.clone(),
                         p.hero.level,
                         p.hero.body,
                         p.face,
-                        p.spouse.clone(),
                         p.donated,
                     );
-                    self.ui
-                        .open_pm_with(id, &name, level, body, face, spouse, donated);
+                    self.ui.open_pm_with(id, &name, level, body, face, donated);
                     return true;
                 }
                 if (action == Move || action == Charge && !self.hero.mounted || self.guard_at(pos))

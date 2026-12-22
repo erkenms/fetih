@@ -114,7 +114,6 @@ pub(crate) struct PmSession {
     pub level: Option<u32>,
     pub body: u32,
     pub face: u16,
-    pub spouse: Option<String>,
     pub donated: u64,
     pub nobility_rank: usize,
     pub lines: Vec<PmLine>,
@@ -444,7 +443,6 @@ impl Ui {
                 s.level = Some(d.level);
                 s.body = d.body;
                 s.face = d.face;
-                s.spouse = d.spouse;
                 s.donated = d.donated;
                 s.nobility_rank = d.nobility_rank;
             }
@@ -501,7 +499,6 @@ impl Ui {
             level,
             body: 3,
             face: 0,
-            spouse: None,
             donated: 0,
             nobility_rank: 0,
             lines: Vec::new(),
@@ -538,7 +535,6 @@ impl Ui {
         level: u32,
         body: u32,
         face: u16,
-        spouse: Option<String>,
         donated: u64,
     ) {
         let i = self.open_whisper(name, Some(level));
@@ -547,9 +543,8 @@ impl Ui {
         s.online = Some(true);
         s.body = body;
         s.face = face;
-        s.spouse = spouse;
         s.donated = donated;
-        // Re-query for authoritative nobility rank and latest spouse.
+        // Re-query for authoritative nobility rank.
         self.pm.detail_queries.push(name.into());
     }
 
@@ -1206,7 +1201,7 @@ impl Ui {
         false
     }
 
-    /// Hover tooltip text for PM dock controls, PM toolbar icons, and spouse heart.
+    /// Hover tooltip text for PM dock controls, and PM toolbar icons.
     /// Rendered from `Ui::overlay` via `text_tip` (never an item icon tooltip).
     pub(super) fn pm_tip(&self) -> Option<String> {
         let hit = self.hit(self.mouse)?;
@@ -1228,7 +1223,7 @@ impl Ui {
             return self.pm.sessions.get(idx).map(|s| s.name.clone());
         }
         if let Some((i, ctrl)) = Self::pm_key(hit)
-            && let Some(s) = self.pm.sessions.get(i)
+            && i < self.pm.sessions.len()
         {
             return match ctrl {
                 "2232-2331" => Some(data::text("pm_tip_emotion").to_string()),
@@ -1236,11 +1231,6 @@ impl Ui {
                 "2232-2333" => Some(data::text("pm_tip_blacklist").to_string()),
                 "2232-2334" => Some(data::text("pm_tip_minimize").to_string()),
                 "2232-2337" => Some(data::text("pm_tip_details").to_string()),
-                "2232-2014" => Some(format!(
-                    "{}: {}",
-                    data::text("role_spouse"),
-                    s.spouse.as_deref().unwrap_or("—")
-                )),
                 _ => None,
             };
         }
@@ -1420,16 +1410,21 @@ impl Ui {
                 Self::art(gfx, f, gem, at, Vec2::splat(STATUS_GEM));
             }
 
-            // Nobility badge and title under Details (`2232-2015`, `2232-2011`).
+            // The glass reaches as far over the portrait's corner as the gem does.
+            let look = origin + PORTRAIT_PEER + Vec2::new(45.2, -4.0);
+            let size = Vec2::new(25.2, 23.8);
+            self.art_icon(gfx, f, &format!("2232-2337#{i}"), "view", (look, size), dpi);
+
+            // Nobility badge and title under the portrait (`2232-2015`, `2232-2011`).
             let tier = nobility::tier(
                 self.pm.sessions[i].donated,
                 self.pm.sessions[i].nobility_rank,
             );
             if tier > 0 {
                 let woman = rules::hero::Look::is_female(self.pm.sessions[i].body);
-                let badge = origin + Vec2::new(SIDE_X - 16.0, 150.0);
+                let badge = origin + Vec2::new(SIDE_X - 16.0, 126.0);
                 nobility::badge(gfx, f, badge, 32.0, tier, woman);
-                let middle = origin + Vec2::new(SIDE_X, 191.0);
+                let middle = origin + Vec2::new(SIDE_X, 168.0);
                 let title = nobility::title(tier, woman);
                 self.title_word(gfx, f, title, middle, (80.0, 13.0), arena::GOLD, dpi);
             }
@@ -1439,7 +1434,6 @@ impl Ui {
             self.close_button(gfx, f, &close, origin + Vec2::new(415.0, PLATE.y - 8.0));
             let right = LOG_BOX.0.x + LOG_BOX.1.x + 1.0 - arena::SMALL.x / 2.0;
             for (key, word, middle) in [
-                ("2232-2337", "pm_tip_details", Vec2::new(SIDE_X, 135.0)),
                 ("2232-2234", "pm_send", Vec2::new(right, FOOT_Y)),
                 ("2232-2336", "noble_close", Vec2::new(SIDE_X, FOOT_Y)),
             ] {
@@ -1461,27 +1455,12 @@ impl Ui {
                 self.art_icon(gfx, f, &format!("{key}#{i}"), art, place, dpi);
             }
 
-            // Level and spouse (`2232-2012`, `2232-2014`: two hearts if it's the hero).
-            let mut x = 116.0;
             if let Some(level) = self.pm.sessions[i].level {
                 let word = data::text("tip_level").replace("%s", &level.to_string());
                 let half = self.title.width(&word, 13.0) / 2.0;
-                let middle = origin + Vec2::new(x + half, FOOT_Y);
+                let middle = origin + Vec2::new(116.0 + half, FOOT_Y);
                 self.title_word(gfx, f, &word, middle, (120.0, 13.0), kit::CREAM, dpi);
-                x += half * 2.0 + 10.0;
             }
-            let mine = self.pm.sessions[i]
-                .spouse
-                .as_deref()
-                .is_some_and(|s| s.eq_ignore_ascii_case(&self.me));
-            let (art, size) = if mine {
-                ("our_marriage", Vec2::new(25.0, 18.0))
-            } else {
-                ("spouse", Vec2::new(18.0, 16.0))
-            };
-            let at = origin + Vec2::new(x, FOOT_Y - size.y / 2.0);
-            Self::art(gfx, f, art, at, size);
-            self.hot.push(("2232-2014".into(), at, size, false));
 
             // Message log (`2232-2005`, scrollable, `#C8FA96` sender name + white body with emotes).
             let log_at = origin + LOG_AT;
