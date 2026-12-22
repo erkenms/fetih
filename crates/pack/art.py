@@ -65,6 +65,7 @@ HERO_PARTS = {
     "hero_panel": (40, 640, 2.6, (0, 0, 508, 98)),
 }
 
+INTERFACE = "data/interface/style01/"
 # On their sheet, three a row; the last two aren't square.
 EMBLEMS = ["subclass_martial_artist", "subclass_warlock", "subclass_chi_master", "subclass_sage",
            "subclass_apothecary", "subclass_performer", "subclass_wrangler", "silver", "study"]
@@ -107,6 +108,17 @@ SHEETS = {
         "slider_knob": (1645, 1399, 15, 19, 25),
     }),
 }
+# Two sets of ten on `digits`, five a row; the client's pictures of them.
+DIGITS = [f"{INTERFACE}{of}/{n}.dds" for of in ("stall", "arena/num") for n in range(10)]
+# Beside a name, five a row on `flower_marks`: the most given, a few, one.
+MARKS = ["rr", "ly", "tp", "wr", "today"]
+# The light round the most given, yellow round a few; roses have none.
+HALO = {"ly": (70, 200, 235), "tp": (255, 130, 90), "wr": (60, 200, 110)}
+# Where the most given glitters, in the client's pixels.
+STARS = [(6, 6), (26, 9), (28, 22), (9, 25)]
+# Four a row on `small_parts`, as `FITTED`; those of brass or wood to the edge.
+SMALL = ["scroll_close", "scroll_help", "scroll_back", "scroll_next",
+         "versus", "online", "booth_sign", "feather"]
 # Brass to the edge, which the key's magenta may have reddened.
 BRASS = {"hud_frames", "window_frames", "tabs_buttons"}
 # On blue, seven a row.
@@ -117,7 +129,6 @@ CARDS = ["none", "commoner", "guard", "nobility", "uncle", "marquis", "father", 
 
 # The client's pictures our parts go back into: where in the first, and those of its other
 # states, which get ours in the same light. Sizes are the first's.
-INTERFACE = "data/interface/style01/"
 CHAT = INTERFACE + "chatsystem/"
 PIC = "data/pic/"
 OVER = {
@@ -196,6 +207,13 @@ SKILLS.append("data/main/magicskilltype1051.dds")
 
 # As large as the client's lies in its own picture; those with other states as in `OVER`.
 FITTED = {
+    **{f"scroll_{name}": [f"{INTERFACE}checontribute/{old}{s}.dds"
+                          for s in ("normal", "emboss", "click")]
+       for name, old in (("close", "close"), ("help", "help"),
+                         ("back", "leftarrowhead"), ("next", "rightarrowhead"))},
+    "versus": INTERFACE + "arena/vslpic.dds", "booth_sign": INTERFACE + "stall/numbg.dds",
+    "online": "data/interface/roulette/big/greenballpic.dds",
+    "feather": "data/itemminicon/711383.dds",
     "ranking_close": [INTERFACE + "exercise/exerciseclose.dds",
                       INTERFACE + "exercise/exercisecloseclick.dds"],
     "card_flowers": "data/interface/flower/girlflower2.dds",
@@ -658,10 +676,41 @@ def skills(first):
     return cut
 
 
+def flower_marks(img):
+    k = img.width / 2400
+    # On cyan, which no flower has.
+    p = np.asarray(img.convert("RGB")).astype(np.float32)
+    ground = np.clip((np.minimum(p[..., 1], p[..., 2]) - p[..., 0] - 60) / 90, 0, 1)
+    rgb = (p - ground[..., None] * np.array([0, 255, 255])) / np.maximum(1 - ground, 0.05)[..., None]
+    whole = picture(np.clip(rgb, 0, 255), 1 - ground)
+    for i in range(15):
+        x, y = (i % 5 * 480 + 32) * k, (i // 5 * 600 + 92) * k
+        yield f"mark_{MARKS[i % 5]}{i // 5 + 1}", shrink(
+            whole, (32 * SCALE, 32 * SCALE), (x, y, x + 416 * k, y + 416 * k))
+
+
+def digits(img):
+    k = img.width / 2400
+    whole = picture(*unkey(img))
+    for i, path in enumerate(DIGITS):
+        x, y = (i % 5 * 480 + 136) * k, (i // 5 * 450 + 17) * k
+        yield f"digit_{i}", shrink(whole, (16 * SCALE, 32 * SCALE), (x, y, x + 208 * k, y + 416 * k))
+
+
+def small_parts(img):
+    k = img.width / 2400
+    for i, name in enumerate(SMALL):
+        whole = picture(*unkey(img, name not in ("online", "feather")))
+        x, y = i % 4 * 600 * k, i // 4 * 675 * k
+        one = whole.crop([round(v) for v in (x, y, x + 600 * k, y + 675 * k)])
+        yield name, one.crop(one.getchannel("A").point(lambda a: 255 * (a > 128)).getbbox())
+
+
 PAINTED = {f.__name__: f for f in [blue_window, character_window, menu_buttons, engravings,
                                    arena_parts, arena_results, hero_frame, landscape_right,
                                    subclass_emblems, ranking_board, flowers, gifts_heart,
-                                   status_cards, tree_nodes, kill_digits]}
+                                   status_cards, tree_nodes, kill_digits, flower_marks,
+                                   digits, small_parts]}
 PAINTED |= {name: sheet(name) for name in SHEETS}
 PAINTED |= {f"skills_{i + 1}": skills(i * 20) for i in range(5)}
 # The one a sheet of many is dated by.
@@ -669,7 +718,8 @@ FIRST = {"menu_buttons": "menu_empty", "engravings": "engraving_head",
          "arena_parts": "arena_crest", "arena_results": "arena_victory",
          "hero_frame": "hero_dragon", "landscape_right": "hero_landscape",
          "subclass_emblems": "silver", "flowers": "flowers_rose_top", "gifts_heart": "heart",
-         "status_cards": "card_none", "tree_nodes": "node_ring_1", "kill_digits": "kill_0"}
+         "status_cards": "card_none", "tree_nodes": "node_ring_1", "kill_digits": "kill_0",
+         "flower_marks": "mark_rr1", "digits": "digit_0", "small_parts": SMALL[0]}
 FIRST |= {f"skills_{i + 1}": f"icon_{Path(SKILLS[i * 20 + 1]).stem}" for i in range(5)}
 FIRST |= {name: next(iter(parts)) for name, (_, parts) in SHEETS.items()}
 
@@ -752,7 +802,14 @@ def over():
             old = original(path)
             new, box = canvas(first), inked(first)
             part = fitted(name, box)
-            part = part if path == paths[0] else lit(part, first, old)
+            if name.startswith("scroll_"):
+                # Pointed at and pressed, the client's change colour whole.
+                light = {"emboss": 1.3, "click": 0.8}.get(Path(path).stem.split("head")[-1]
+                                                          .removeprefix(name.split("_")[1]), 1)
+                part = Image.merge("RGBA", [c.point(lambda v: min(255, v * light))
+                                            for c in part.split()[:3]] + [part.getchannel("A")])
+            elif path != paths[0]:
+                part = lit(part, first, old)
             new.paste(part, (box[0] * SCALE, box[1] * SCALE))
             yield path, new
     # The flower not given yet opens and shuts.
@@ -783,6 +840,30 @@ def over():
         new = canvas(original(path))
         new.paste(ours(f"icon_{Path(path).stem}"), (0, 0))
         yield path, new
+
+    for i, path in enumerate(DIGITS):
+        yield path, ours(f"digit_{i}")
+    y, x = np.mgrid[0:32 * SCALE, 0:32 * SCALE] / SCALE
+    for kind in MARKS:
+        for tier in (1, 2, 3):
+            part = np.asarray(ours(f"mark_{kind}{tier}")).astype(np.float32) / 255
+            halo = np.zeros_like(x)
+            if kind in HALO and tier < 3:
+                halo = np.clip(blur(part[..., 3], 8) * 1.6, 0, 1) * (0.8 if tier == 1 else 0.5)
+            light = HALO.get(kind) if tier == 1 else (225, 215, 70)
+            rgb = np.array(light or (0, 0, 0)) / 255 * (halo * (1 - part[..., 3]))[..., None]
+            rgb, alpha = rgb + part[..., :3] * part[..., 3:], part[..., 3] + halo * (1 - part[..., 3])
+            for frame in range(4 if tier == 1 else 1):
+                star = np.zeros_like(x)
+                for j, (sx, sy) in enumerate(STARS if tier == 1 else ()):
+                    dx, dy = np.abs(x - sx), np.abs(y - sy)
+                    size = (1, 0.65, 0.3, 0.65)[(frame + j) % 4]
+                    ray = np.exp(-(np.hypot(dx, dy) / 1.4) ** 2) + np.exp(-dx * dy * 4 - (dx + dy) * 0.45)
+                    star = np.maximum(star, np.clip(ray, 0, 1) * size)
+                shown = rgb * (1 - star)[..., None] + star[..., None] * np.array([1, 1, 0.75])
+                whole = alpha + star * (1 - alpha)
+                yield (f"data/interface/flower/{kind}{tier}{frame + 1}.dds",
+                       picture(np.clip(shown / np.maximum(whole, 0.01)[..., None], 0, 1) * 255, whole))
 
     # The menu's pieces, which it stacks.
     menu = ours("path_menu")
