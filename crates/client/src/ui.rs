@@ -5429,11 +5429,11 @@ impl Ui {
     ) {
         let Some(at) = self.at("0-367") else { return };
         let body = at + Vec2::new(0.0, 20.0);
-        let size = Vec2::new(EMOTION_W, EMOTION_H);
-        kit::fill(gfx, f, body, size, SMALL_WINDOW);
-        kit::outline(gfx, f, body, size, kit::BRASS_DARK);
-        self.hot.push(("0-367".into(), body, size, false));
-        let tab = Vec2::new((EMOTION_W / 3.0).round(), 21.0);
+        let rim = Vec2::new(10.0, 12.0);
+        let size = Vec2::new(EMOTION_W, 20.0 + EMOTION_H) + 2.0 * rim;
+        self.panel(gfx, f, at - rim, size);
+        self.hot.push(("0-367".into(), at - rim, size, false));
+        let step = EMOTION_W / 3.0;
         for (i, (key, word, on)) in [
             (
                 "367-2475",
@@ -5454,27 +5454,10 @@ impl Ui {
         .into_iter()
         .enumerate()
         {
-            let at = at + Vec2::X * (i as f32 * (tab.x - 0.5)).floor();
-            kit::fill(gfx, f, at, tab, SMALL_WINDOW);
-            kit::outline(
-                gfx,
-                f,
-                at,
-                tab,
-                if on { kit::BRASS } else { kit::BRASS_DARK },
-            );
-            let color = if on { MSG_BODY } else { kit::BRASS };
-            let middle = at + tab / 2.0;
-            self.title_word(
-                gfx,
-                f,
-                data::text(word),
-                middle,
-                (tab.x - 10.0, 13.0),
-                color,
-                dpi,
-            );
-            self.hot.push((key.into(), at, tab, true));
+            let at = at + Vec2::new((i as f32 * step).floor() + 2.0, -1.0);
+            let look = if on { Look::On } else { Look::Up };
+            let place = (at, Vec2::new(step.floor() - 4.0, 22.0));
+            self.word_button(gfx, f, key, place, data::text(word), look, dpi);
         }
         let buttons: Vec<(String, String)> = match panel {
             ActionPanel::Actions => ACTIONS
