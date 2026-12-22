@@ -4524,7 +4524,9 @@ impl Game {
             let count = IVec2::new(back.tiles_w, back.tiles_h);
             let size = count.as_vec2() * tile;
             let rolls = back.roll != Vec2::ZERO;
-            let shift = (back.roll.as_dvec2() * now)
+            // By half screen pixels, so that the ground it shows through isn't redrawn each frame.
+            let half = 0.5 / f64::from(enlarge * camera.scale);
+            let shift = ((back.roll.as_dvec2() * now / half).floor() * half)
                 .rem_euclid(size.as_dvec2())
                 .as_vec2();
             let origin = back.origin + shift;
