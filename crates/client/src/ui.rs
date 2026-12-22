@@ -76,6 +76,8 @@ const LINE: f32 = 16.0;
 const TIP_PX: f32 = 14.0;
 const TIP_LINE: f32 = 16.0;
 const TIP_WRAP: f32 = 165.0;
+/// Under a tip's words. The client's is half-black, too clear over our sharper art.
+const TIP_GROUND: [f32; 4] = [0.0, 0.0, 0.0, 0.78];
 /// `CMyShellDlg::ShowMagicTip` as `ShowMsgDlg` calls it: 12 px white text wrapped at 30 half-
 /// width characters (180 px), 5 px in from a `0xffcccccc` frame whose bottom is 42 px over
 /// the mouse.
@@ -6781,16 +6783,22 @@ impl Ui {
         );
     }
 
-    /// `CMyShellDlg::ShowMagicTip`'s box: wrapped white lines, half-black, above the mouse.
+    /// `CMyShellDlg::ShowMagicTip`'s box: wrapped lines under a yellow name, above the mouse.
     fn text_tip(&self, gfx: &mut Gfx, f: &mut Frame, lines: &[String], dpi: f32) {
-        let lines: Vec<String> = lines
+        let titled = lines.len() > 1;
+        let lines: Vec<(String, [f32; 4])> = lines
             .iter()
-            .filter(|line| !line.is_empty())
-            .flat_map(|line| self.font.wrap(line, MAGIC_TIP_WRAP, MAGIC_TIP_PX))
+            .enumerate()
+            .filter(|(_, line)| !line.is_empty())
+            .flat_map(|(i, line)| {
+                let color = if titled && i == 0 { MSG_BODY } else { WHITE };
+                let wrapped = self.font.wrap(line, MAGIC_TIP_WRAP, MAGIC_TIP_PX);
+                wrapped.into_iter().map(move |line| (line, color))
+            })
             .collect();
         let text_w = lines
             .iter()
-            .map(|line| self.font.width(line, MAGIC_TIP_PX))
+            .map(|(line, _)| self.font.width(line, MAGIC_TIP_PX))
             .fold(0.0, f32::max);
         let size =
             (Vec2::new(text_w, lines.len() as f32 * MAGIC_TIP_LINE) + 2.0 * MAGIC_TIP_PAD).ceil();
@@ -6802,11 +6810,11 @@ impl Ui {
                 (self.mouse.y + 42.0).min(self.screen.y - size.y).max(0.0)
             },
         );
-        kit::fill(gfx, f, at, size, [0.0, 0.0, 0.0, 0.5]);
+        kit::fill(gfx, f, at, size, TIP_GROUND);
         kit::outline(gfx, f, at, size, MAGIC_TIP_FRAME);
-        for (row, line) in lines.iter().enumerate() {
+        for (row, (line, color)) in lines.iter().enumerate() {
             let p = at + MAGIC_TIP_PAD + Vec2::new(0.0, row as f32 * MAGIC_TIP_LINE);
-            self.font.draw(gfx, f, line, p, MAGIC_TIP_PX, WHITE, dpi);
+            self.font.draw(gfx, f, line, p, MAGIC_TIP_PX, *color, dpi);
         }
     }
 
@@ -7086,7 +7094,7 @@ impl Ui {
             at.y = (self.mouse.y - size.y - 12.0).max(0.0);
         }
         let full = [0.0, 0.0, 1.0, 1.0];
-        f.quad("white", at, size, full, [0.0, 0.0, 0.0, 0.5]);
+        f.quad("white", at, size, full, TIP_GROUND);
         kit::outline(gfx, f, at, size, WHITE);
         self.icon_at(gfx, f, id, at + 10.0, Vec2::splat(64.0), 64.0);
         for (row, (line, color)) in lines.iter().enumerate() {
