@@ -6,7 +6,7 @@ use net::{ArenaAct, ArenaMode, ArenaRow, ArenaSide, ArenaState};
 use super::*;
 
 /// The gold `CDlgArenaScore` writes its numbers in.
-const GOLD: [f32; 4] = kit::rgb(0xf8, 0xdb, 0xa7);
+pub(super) const GOLD: [f32; 4] = kit::rgb(0xf8, 0xdb, 0xa7);
 /// Fights a page of the combat list shows, and how far apart.
 const FIGHTS: usize = 6;
 const RANKING_LINE: f32 = 20.0;
@@ -20,11 +20,11 @@ const CREST_RISE: f32 = 13.0;
 const BAND: [f32; 3] = [0.012, 0.18, 0.235];
 const FIGHTS_GROUND: [f32; 4] = [0.0, 0.014, 0.042, 0.8];
 const STRIPE: [f32; 4] = [0.005, 0.045, 0.06, 0.55];
-const CARD: [f32; 4] = [0.0, 0.006, 0.016, 0.7];
-const CARD_EDGE: [f32; 4] = [0.02, 0.1, 0.2, 1.0];
+pub(super) const CARD: [f32; 4] = [0.0, 0.006, 0.016, 0.7];
+pub(super) const CARD_EDGE: [f32; 4] = [0.02, 0.1, 0.2, 1.0];
 const TAB: Vec2 = Vec2::new(142.0, 28.0);
 const LARGE: Vec2 = Vec2::new(92.0, 30.0);
-const SMALL: Vec2 = Vec2::new(64.0, 22.0);
+pub(super) const SMALL: Vec2 = Vec2::new(64.0, 22.0);
 const TURN: Vec2 = Vec2::new(26.0, 19.0);
 const TAB_WORD: [f32; 4] = kit::rgb(0x5f, 0xd8, 0xa8);
 
@@ -230,7 +230,8 @@ impl Ui {
         self.font.draw(gfx, f, s, at, px, color, dpi);
     }
 
-    fn arena_art(gfx: &mut Gfx, f: &mut Frame, name: &str, at: Vec2, size: Vec2) {
+    /// `art/{name}.png`, all of it.
+    pub(super) fn art(gfx: &mut Gfx, f: &mut Frame, name: &str, at: Vec2, size: Vec2) {
         let path = format!("art/{name}.png");
         if gfx.texture_size(&path).is_some() {
             f.quad(&path, at, size, [0.0, 0.0, 1.0, 1.0], WHITE);
@@ -239,7 +240,7 @@ impl Ui {
 
     /// A blue window with `title` on its upper edge, under the crest if it's a large one.
     #[allow(clippy::too_many_arguments)]
-    fn arena_panel(
+    pub(super) fn titled_panel(
         &mut self,
         gfx: &mut Gfx,
         f: &mut Frame,
@@ -255,9 +256,9 @@ impl Ui {
         let middle = at.x + (size.x / 2.0).round();
         if crest {
             let at = Vec2::new(middle - CREST.x / 2.0, at.y);
-            Self::arena_art(gfx, f, "arena_crest", at, CREST);
+            Self::art(gfx, f, "arena_crest", at, CREST);
         }
-        self.arena_word(
+        self.title_word(
             gfx,
             f,
             title,
@@ -271,7 +272,7 @@ impl Ui {
 
     /// A word on a button or a window's edge, its ink centred on `middle`.
     #[allow(clippy::too_many_arguments)]
-    fn arena_word(
+    pub(super) fn title_word(
         &self,
         gfx: &mut Gfx,
         f: &mut Frame,
@@ -308,12 +309,12 @@ impl Ui {
             kit::fill(gfx, f, from, to - from, [r, g, b, edge * edge]);
         }
         let middle = at + Vec2::new(w / 2.0, 8.5);
-        self.arena_word(gfx, f, word, middle, (w - 20.0, 13.0), kit::CREAM, dpi);
+        self.title_word(gfx, f, word, middle, (w - 20.0, 13.0), kit::CREAM, dpi);
     }
 
     /// A button of `art`, darker while held.
     #[allow(clippy::too_many_arguments)]
-    fn arena_button(
+    pub(super) fn art_button(
         &mut self,
         gfx: &mut Gfx,
         f: &mut Frame,
@@ -334,7 +335,7 @@ impl Ui {
         }
         let color = std::array::from_fn(|i| color[i] * tint[i]);
         let px = if size == SMALL { 12.0 } else { 15.0 };
-        self.arena_word(
+        self.title_word(
             gfx,
             f,
             word,
@@ -373,7 +374,7 @@ impl Ui {
         self.hot.push((key.into(), at, TURN, true));
     }
 
-    fn arena_close(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, at: Vec2) {
+    pub(super) fn close_button(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, at: Vec2) {
         let held = self.down.as_deref() == Some(key);
         self.pic_button(
             gfx,
@@ -432,8 +433,8 @@ impl Ui {
         let Some(at) = self.at("0-402") else { return };
         let team = mode == ArenaMode::Team;
         let title = data::text("arena_title");
-        self.arena_panel(gfx, f, "0-402", (at, SIZE), title, true, dpi);
-        self.arena_close(gfx, f, "402-3262", at + Vec2::new(627.0, 20.0));
+        self.titled_panel(gfx, f, "0-402", (at, SIZE), title, true, dpi);
+        self.close_button(gfx, f, "402-3262", at + Vec2::new(627.0, 20.0));
 
         let window = if team { "530" } else { "404" };
         let key = |id: u32| format!("{window}-{id}");
@@ -458,7 +459,7 @@ impl Ui {
                 ("arena_tab", TAB_WORD)
             };
             let place = (at + Vec2::new(x, 440.0), TAB);
-            self.arena_button(gfx, f, key, art, place, (data::text(word), color), dpi);
+            self.art_button(gfx, f, key, art, place, (data::text(word), color), dpi);
         }
         let (id, word) = if matches!(self.arena.state, ArenaState::Idle) {
             (1572, "arena_sign_up")
@@ -471,7 +472,7 @@ impl Ui {
             (2562, "arena_ranking", "button_small", 577.0, 407.0, SMALL),
         ] {
             let place = (at + Vec2::new(x, y), size);
-            self.arena_button(
+            self.art_button(
                 gfx,
                 f,
                 &key(id),
@@ -503,7 +504,7 @@ impl Ui {
         };
         let me = &board.me;
         let frame = at + Vec2::new(40.0, 77.0);
-        Self::arena_art(gfx, f, "portrait", frame, Vec2::splat(77.0));
+        Self::art(gfx, f, "portrait", frame, Vec2::splat(77.0));
         self.arena_face(gfx, f, (me.body, me.face), frame + 6.0, Vec2::splat(65.0));
         let name = (frame.x + 38.5, frame.y + 82.0);
         self.arena_centred(gfx, f, &me.name, name, 110.0, WHITE, dpi);
@@ -568,9 +569,9 @@ impl Ui {
                         Vec2::new(43.0, 61.0)
                     };
                 Self::arena_round_face(gfx, f, face, middle, side);
-                Self::arena_art(gfx, f, art, wreath, size);
+                Self::art(gfx, f, art, wreath, size);
                 let x = middle.x;
-                self.arena_word(
+                self.title_word(
                     gfx,
                     f,
                     &place,
@@ -582,7 +583,7 @@ impl Ui {
                 self.arena_centred(gfx, f, &row.name, (x, at.y + 322.0), 100.0, WHITE, dpi);
             } else {
                 let frame = at + Vec2::new(22.0 + (i - 3) as f32 * 46.5, 357.0);
-                Self::arena_art(gfx, f, "portrait_small", frame, Vec2::splat(37.0));
+                Self::art(gfx, f, "portrait_small", frame, Vec2::splat(37.0));
                 self.arena_face(gfx, f, face, frame + 2.0, Vec2::splat(33.0));
                 let at = (frame.x + 18.5, frame.y - 16.0);
                 self.arena_centred(gfx, f, &place, at, 37.0, GOLD, dpi);
@@ -602,14 +603,14 @@ impl Ui {
                     continue;
                 }
                 let frame = at + Vec2::new([75.0, 5.0][side], 0.0);
-                Self::arena_art(gfx, f, "portrait_small", frame, Vec2::splat(37.0));
+                Self::art(gfx, f, "portrait_small", frame, Vec2::splat(37.0));
                 let face = (fighter.body, fighter.face);
                 self.arena_face(gfx, f, face, frame + 2.0, Vec2::splat(33.0));
                 let name = (at.x + [66.0, 51.0][side], y + 36.0);
                 self.arena_centred(gfx, f, &fighter.name, name, 112.0, WHITE, dpi);
             }
             let versus = Vec2::new(at.x + 485.5, y + 10.0);
-            Self::arena_art(gfx, f, "arena_versus", versus, Vec2::new(31.0, 20.0));
+            Self::art(gfx, f, "arena_versus", versus, Vec2::new(31.0, 20.0));
         }
         let page = format!(
             "{}/{}",
@@ -693,8 +694,8 @@ impl Ui {
             ArenaMode::Solo => "arena_solo_ranking",
             ArenaMode::Team => "arena_team_ranking",
         });
-        self.arena_panel(gfx, f, &frame, (at, size), title, true, dpi);
-        self.arena_close(
+        self.titled_panel(gfx, f, &frame, (at, size), title, true, dpi);
+        self.close_button(
             gfx,
             f,
             &format!("{window}-1669"),
@@ -762,7 +763,7 @@ impl Ui {
         let at = f.snap_point(at);
         let size = self.size("0-407");
         let title = data::text("arena_countdown");
-        self.arena_panel(gfx, f, "0-407", (at, size), title, false, dpi);
+        self.titled_panel(gfx, f, "0-407", (at, size), title, false, dpi);
         let secs = self.arena.left(left_ms, now).div_ceil(1000);
         self.arena_number(gfx, f, secs, at.x + size.x / 2.0, at.y + 32.0);
         if accepted {
@@ -780,7 +781,7 @@ impl Ui {
             ] {
                 let place = (at + Vec2::new(x, 68.0), SMALL);
                 let word = (data::text(word), kit::CREAM);
-                self.arena_button(gfx, f, key, "button_small", place, word, dpi);
+                self.art_button(gfx, f, key, "button_small", place, word, dpi);
             }
         }
 
@@ -793,7 +794,7 @@ impl Ui {
             let Some(rival) = rivals.first() else { return };
             let at = at + Vec2::new(0.0, size.y + 4.0);
             let size = Vec2::new(size.x, 90.0);
-            self.arena_panel(gfx, f, "0-407", (at, size), title, false, dpi);
+            self.titled_panel(gfx, f, "0-407", (at, size), title, false, dpi);
             for (i, (label, value)) in [
                 ("arena_name", rival.name.clone()),
                 ("arena_rank", rank(rival.rank)),
@@ -813,7 +814,7 @@ impl Ui {
         } else {
             let team = Vec2::new(420.0, 54.0 + rivals.len() as f32 * RANKING_LINE + 14.0);
             let at = at + Vec2::new(((size.x - team.x) / 2.0).round(), size.y + 4.0);
-            self.arena_panel(gfx, f, "0-407", (at, team), title, false, dpi);
+            self.titled_panel(gfx, f, "0-407", (at, team), title, false, dpi);
             let columns = [
                 ("arena_name", 65.0, 110.0),
                 ("arena_level", 148.0, 50.0),
@@ -898,7 +899,7 @@ impl Ui {
         if self.arena.result.is_none() {
             let place = (Vec2::new(at.x + size.x + 4.0, at.y + 2.0), SMALL);
             let word = (data::text("arena_quit"), kit::CREAM);
-            self.arena_button(gfx, f, "412-2482", "button_small", place, word, dpi);
+            self.art_button(gfx, f, "412-2482", "button_small", place, word, dpi);
         }
         if self.arena.quitting && self.arena.result.is_none() {
             let at = at + Vec2::new(0.0, size.y + 6.0);
@@ -933,11 +934,11 @@ impl Ui {
         } else {
             ("arena_defeat", "arena_lost", [0.36, 0.33, 0.24, 1.0])
         };
-        Self::arena_art(gfx, f, art, at, Vec2::new(305.0, 155.0));
+        Self::art(gfx, f, art, at, Vec2::new(305.0, 155.0));
         self.hot.push(("0-408".into(), at, size, false));
         let word = data::text(word);
         let middle = at + Vec2::new(152.5, 58.0);
-        self.arena_word(gfx, f, word, middle, (230.0, 34.0), color, dpi);
+        self.title_word(gfx, f, word, middle, (230.0, 34.0), color, dpi);
         let line = data::text("arena_score").replace("%s", &format!("{points} ({change:+})"));
         let middle = at.x + 152.5;
         let ink = if won { [0.08, 0.01, 0.0, 1.0] } else { WHITE };
@@ -953,7 +954,7 @@ impl Ui {
             ] {
                 let place = (at + Vec2::new(x, 119.0), SMALL);
                 let word = (data::text(word), kit::CREAM);
-                self.arena_button(gfx, f, key, "button_small", place, word, dpi);
+                self.art_button(gfx, f, key, "button_small", place, word, dpi);
             }
         }
     }

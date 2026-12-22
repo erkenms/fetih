@@ -12,7 +12,7 @@ use std::f32::consts::TAU;
 use super::{ChatFocus, Hit, Ui, WHITE};
 use crate::gfx::{Frame, Gfx, Soft, Vertex};
 use crate::hero::Hero;
-use crate::kit::{self, PILL};
+use crate::kit::{self, PILL_H};
 
 const BG: &str = "data/interface/JiangHu/JianghuBG.dds";
 /// `JianghuBG`'s window, its title's words, the panels under its title band (where the tree
@@ -705,7 +705,7 @@ impl Ui {
         ] {
             let width = crate::kit::Pill::width(&self.title, label);
             right -= width;
-            let pill_at = Vec2::new(right, (foot_y - PILL.1 as f32 / 2.0).round());
+            let pill_at = Vec2::new(right, (foot_y - PILL_H / 2.0).round());
             let down = self.down.as_deref() == Some(key);
             let size = self
                 .pill

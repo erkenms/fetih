@@ -8888,10 +8888,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
                         _ => game.send(net::Up::TradeAsk { hero: id }),
                     }
                 }
-                "offer" => game
-                    .ui
-                    .trade_acts
-                    .push(ui::TradeAct::Offer(target.x as usize)),
+                "offer" => game.ui.offer_first(target.x as usize),
                 "silver" => {
                     let amount = text
                         .as_deref()

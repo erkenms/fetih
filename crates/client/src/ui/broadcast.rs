@@ -769,7 +769,7 @@ impl Ui {
             );
 
             // Bottom tabs inside frame border.
-            let tab_y = at.y + size.y - PAD - kit::PILL.1 as f32;
+            let tab_y = at.y + size.y - PAD - kit::PILL_H;
             let tabs = [
                 (
                     "broadcast-tab-queue",
@@ -880,7 +880,7 @@ impl Ui {
                 );
             }
 
-            let btn_y = at.y + CONFIRM_SIZE.y - PAD - kit::PILL.1 as f32;
+            let btn_y = at.y + CONFIRM_SIZE.y - PAD - kit::PILL_H;
             let ok_at = Vec2::new(at.x + 56.0, btn_y);
             let cancel_at = Vec2::new(at.x + CONFIRM_SIZE.x - 56.0 - 72.0, btn_y);
             let ok_sz = self.pill.draw_colored(

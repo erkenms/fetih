@@ -483,6 +483,8 @@ struct Trade {
     with: u32,
     /// Bag slots and what was in them when offered.
     offered: Vec<(usize, net::Stack)>,
+    /// Where each lies in the trade's grid.
+    cells: Vec<usize>,
     agreed: bool,
     silver: u32,
     revision: u64,
@@ -3635,6 +3637,7 @@ impl World {
                         Some(Trade {
                             with: b,
                             offered: Vec::new(),
+                            cells: Vec::new(),
                             agreed: false,
                             silver: 0,
                             revision,
@@ -3643,13 +3646,16 @@ impl World {
                     p.tell(open);
                 }
             }
-            Up::TradeOffer { slot } => {
+            Up::TradeOffer { slot, cell } => {
                 let p = &self.players[&conn];
                 let Some(trade) = &p.trade else { return };
                 let Some(&Some(stack)) = p.hero.bag.get(slot) else {
                     return;
                 };
-                if trade.offered.len() >= net::TRADE_SLOTS || p.is_offered(slot) {
+                let placed = trade.offered.iter().map(|&(_, stack)| stack[0]);
+                let placed = trade.cells.iter().copied().zip(placed);
+                let (columns, rows) = (net::TRADE_COLUMNS, net::TRADE_ROWS);
+                if p.is_offered(slot) || !rules::gear::fits(placed, cell, stack[0], columns, rows) {
                     return;
                 }
                 let with = trade.with;
@@ -3659,10 +3665,12 @@ impl World {
                     let trade = p.trade.as_mut().unwrap();
                     if mine {
                         trade.offered.push((slot, stack));
+                        trade.cells.push(cell);
                     }
                     (trade.agreed, trade.revision) = (false, revision);
                     p.tell(Down::TradeOffered {
                         slot: mine.then_some(slot),
+                        cell,
                         stack,
                         revision,
                     });
@@ -5586,7 +5594,18 @@ mod tests {
 
         world.handle(1, Up::TradeAsk { hero: 2 });
         world.handle(2, Up::TradeAsk { hero: 1 });
-        world.handle(2, Up::TradeOffer { slot: 0 });
+        // It must lie inside the grid.
+        let cell_past = net::TRADE_COLUMNS * net::TRADE_ROWS;
+        world.handle(
+            2,
+            Up::TradeOffer {
+                slot: 0,
+                cell: cell_past,
+            },
+        );
+        assert!(!world.players[&2].is_offered(0));
+        world.handle(2, Up::TradeOffer { slot: 0, cell: 7 });
+        assert!(world.players[&2].is_offered(0));
         world.handle(
             2,
             Up::Drop {

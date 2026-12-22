@@ -393,8 +393,9 @@ pub enum BroadcastAct {
     Urgent { id: u32 },
     UrgentTop { id: u32 },
 }
-/// `CDlgTrade`'s grid: 4 × 5.
-pub const TRADE_SLOTS: usize = 20;
+/// Each side's grid in a trade, of the bag's cells.
+pub const TRADE_COLUMNS: usize = 6;
+pub const TRADE_ROWS: usize = 6;
 /// NPC dialog option id that closes the dialog.
 pub const CLOSE_OPTION: u8 = 255;
 
@@ -901,9 +902,10 @@ pub enum Up {
     ViewEquip {
         hero: u32,
     },
-    /// Puts the bag slot's stack in the trade.
+    /// Puts the bag slot's stack in the trade, its top left at `cell`.
     TradeOffer {
         slot: usize,
+        cell: usize,
     },
     TradeAgree(u64),
     TradeCancel,
@@ -1306,6 +1308,7 @@ pub enum Down {
     /// A stack went into the trade; `slot` is `Some` for the hero's own bag slot.
     TradeOffered {
         slot: Option<usize>,
+        cell: usize,
         stack: Stack,
         revision: u64,
     },

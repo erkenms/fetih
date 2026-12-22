@@ -277,89 +277,37 @@ fn median(mut v: Vec<[u8; 4]>) -> [u8; 4] {
     out
 }
 
-/// The chat channel buttons (46 × 22) share one frame and ground under different words.
-const PILLS: [&str; 7] = [
-    "TalkBtnB", "TalkBtnD", "TalkBtnF", "TalkBtnG", "TalkBtnH", "TalkBtnM", "TalkBtnS",
-];
-pub const PILL: (u32, u32) = (46, 22);
+pub const PILL_H: f32 = 22.0;
 /// The ends kept whole; the words come up to them.
-const CAP: u32 = 6;
-/// The same for the plum buttons, whose words come closer to the ends.
-const PLUM_CAP: u32 = 4;
+const CAP: f32 = 6.0;
+/// How much more green and blue the art's glass has while pressed: the client's cyan.
+const LIT: f32 = 2.4;
 /// The near black of a pressed button's words.
 const LABEL_DOWN: [f32; 4] = rgb(6, 40, 44);
 
-/// A button a label sizes: the ends of the channel buttons, and between them each row in the
-/// colour their words leave of it, up and pressed, each `2 * CAP + 1` wide.
+/// A button a label sizes: its art's ends, and its middle stretched between them.
 pub struct Pill {
-    /// Its textures, up and pressed.
-    keys: [&'static str; 2],
-    cap: u32,
     up: Rgba,
     down: Rgba,
 }
 
 impl Pill {
     pub fn new(vfs: &Vfs) -> Option<Self> {
-        let read = |name: String| {
-            let t = vfs.picture(&format!("data/main/{name}.dds"))?;
-            (t.width >= PILL.0 && t.height >= PILL.1).then_some(t)
-        };
-        let ups: Vec<Rgba> = PILLS.iter().filter_map(|n| read(n.to_string())).collect();
-        let downs: Vec<Rgba> = PILLS
-            .iter()
-            .filter_map(|n| read(format!("{n}Click")))
-            .collect();
-        if ups.is_empty() || downs.is_empty() {
-            return None;
+        let up = vfs.picture("art/button_small.png")?;
+        let mut down = up.clone();
+        for p in down.pixels.as_chunks_mut::<4>().0 {
+            // The brass around the glass is redder than blue.
+            if p[2] > p[0] {
+                p[1] = (f32::from(p[1]) * LIT) as u8;
+                p[2] = (f32::from(p[2]) * LIT) as u8;
+            }
         }
-        let up = blank(&ups, PILL.0, CAP, |p| {
-            p[0] > 110 && p[0] as i32 > p[2] as i32 + 20
-        });
-        let down = blank(&downs, PILL.0, CAP, |p| {
-            (p[0] as u32 + p[1] as u32 + p[2] as u32) < 210
-        });
-        Some(Self {
-            keys: ["pill up", "pill down"],
-            cap: CAP,
-            up,
-            down,
-        })
-    }
-
-    /// The buttons of the flower and gift windows, all 87 wide.
-    pub fn plum(vfs: &Vfs) -> Option<Self> {
-        const SIZE: (u32, u32) = (87, 22);
-        let read = |click: &str| {
-            ["Lily", "WhiteRose"]
-                .map(|n| {
-                    format!(
-                        "Pos{n}Btn{}",
-                        if click.is_empty() { "Normal" } else { click }
-                    )
-                })
-                .into_iter()
-                .chain([format!("PosTodayGive{click}")])
-                .map(|n| {
-                    let path = format!("data/interface/Style01/PosyTaxis/{n}.dds");
-                    let t = vfs.picture(&path)?;
-                    (t.width >= SIZE.0 && t.height >= SIZE.1).then_some(t)
-                })
-                .collect::<Option<Vec<Rgba>>>()
-        };
-        let cream = |p: &[u8]| p[0] > 120 && p[1] > 90;
-        let dark = |p: &[u8]| p[0] < 100;
-        Some(Self {
-            keys: ["plum up", "plum down"],
-            cap: PLUM_CAP,
-            up: blank(&read("")?, SIZE.0, PLUM_CAP, cream),
-            down: blank(&read("Click")?, SIZE.0, PLUM_CAP, dark),
-        })
+        Some(Self { up, down })
     }
 
     /// How wide a button for `label` needs to be.
     pub fn width(font: &Font, label: &str) -> f32 {
-        (font.width(label, TITLE_PX) + 2.0 * CAP as f32).ceil()
+        (font.width(label, TITLE_PX) + 2.0 * CAP).ceil()
     }
 
     /// Draws the button at `at`, at least `min` wide, and gives its size.
@@ -383,7 +331,7 @@ impl Pill {
             min.max(Self::width(font, label)),
             label,
             down,
-            if down { LABEL_DOWN } else { BRASS },
+            if down { LABEL_DOWN } else { CREAM },
             dpi,
         )
     }
@@ -401,34 +349,39 @@ impl Pill {
         color: [f32; 4],
         dpi: f32,
     ) -> Vec2 {
-        let key = self.keys[usize::from(down)];
+        let (key, art) = if down {
+            ("pill down", &self.down)
+        } else {
+            ("pill up", &self.up)
+        };
         if !gfx.has(key) {
-            gfx.upload(key, if down { &self.down } else { &self.up });
+            gfx.upload(key, art);
         }
-        let px = font.fit(label, width - 2.0 * CAP as f32, TITLE_PX);
+        let px = font.fit(label, width - 2.0 * CAP, TITLE_PX);
         let text = font.width(label, px);
-        let size = Vec2::new(width, PILL.1 as f32);
-        let (cap, w) = (self.cap as f32, (2 * self.cap + 1) as f32);
-        let mid = (cap + 0.5) / w;
+        let size = Vec2::new(width, PILL_H);
+        let w = art.width as f32 * PILL_H / art.height as f32;
+        // No more of the middle than fits: squeezed, it would blur.
+        let half = (w.min(size.x) / 2.0 - CAP - 0.5).max(0.0);
         f.quad(
             key,
             at,
-            Vec2::new(cap, size.y),
-            [0.0, 0.0, cap / w, 1.0],
+            Vec2::new(CAP, size.y),
+            [0.0, 0.0, CAP / w, 1.0],
             [1.0; 4],
         );
         f.quad(
             key,
-            at + Vec2::new(cap, 0.0),
-            Vec2::new(size.x - 2.0 * cap, size.y),
-            [mid, 0.0, mid, 1.0],
+            at + Vec2::new(CAP, 0.0),
+            Vec2::new(size.x - 2.0 * CAP, size.y),
+            [0.5 - half / w, 0.0, 0.5 + half / w, 1.0],
             [1.0; 4],
         );
         f.quad(
             key,
-            at + Vec2::new(size.x - cap, 0.0),
-            Vec2::new(cap, size.y),
-            [(cap + 1.0) / w, 0.0, 1.0, 1.0],
+            at + Vec2::new(size.x - CAP, 0.0),
+            Vec2::new(CAP, size.y),
+            [1.0 - CAP / w, 0.0, 1.0, 1.0],
             [1.0; 4],
         );
         let pos = at
@@ -438,61 +391,6 @@ impl Pill {
             );
         font.draw(gfx, f, label, pos, px, color, dpi);
         size
-    }
-}
-
-/// The pills' ends, texel by texel the median of them all; each middle row the median of what
-/// `word` doesn't take, or the texel beside a word.
-fn blank(pills: &[Rgba], w: u32, cap: u32, word: impl Fn(&[u8]) -> bool) -> Rgba {
-    let h = PILL.1;
-    let px = |p: &Rgba, x: u32, y: u32| {
-        let i = ((y * p.width + x) * 4) as usize;
-        [
-            p.pixels[i],
-            p.pixels[i + 1],
-            p.pixels[i + 2],
-            p.pixels[i + 3],
-        ]
-    };
-    let inside = |x: u32, y: u32| (4..w - 4).contains(&x) && (4..h - 4).contains(&y);
-    let covered = |p: &Rgba, x: u32, y: u32| {
-        inside(x, y)
-            && (-1..=1).any(|dy: i32| {
-                (-1..=1).any(|dx: i32| {
-                    let (nx, ny) = (x as i32 + dx, y as i32 + dy);
-                    inside(nx as u32, ny as u32) && word(&px(p, nx as u32, ny as u32))
-                })
-            })
-    };
-    let out_w = 2 * cap + 1;
-    let mut pixels = Vec::with_capacity((out_w * h * 4) as usize);
-    for y in 0..h {
-        let row: Vec<[u8; 4]> = pills
-            .iter()
-            .flat_map(|p| {
-                (cap..w - cap)
-                    .filter(|&x| !covered(p, x, y))
-                    .map(move |x| px(p, x, y))
-            })
-            .collect();
-        let middle = if row.is_empty() {
-            median(pills.iter().map(|p| px(p, cap, y)).collect())
-        } else {
-            median(row)
-        };
-        for x in 0..out_w {
-            let texel = match x {
-                x if x < cap => median(pills.iter().map(|p| px(p, x, y)).collect()),
-                x if x == cap => middle,
-                x => median(pills.iter().map(|p| px(p, w - out_w + x, y)).collect()),
-            };
-            pixels.extend(texel);
-        }
-    }
-    Rgba {
-        width: out_w,
-        height: h,
-        pixels,
     }
 }
 

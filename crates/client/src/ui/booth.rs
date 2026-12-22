@@ -566,7 +566,7 @@ impl Ui {
                     .max(70.0);
                 let gap = 12.0;
                 let start_x = (box_sz.x - 2.0 * w - gap) * 0.5;
-                let btn_y = box_sz.y - kit::PILL.1 as f32 - 14.0;
+                let btn_y = box_sz.y - kit::PILL_H - 14.0;
                 for (key, label) in [("booth-price-ok", ok), ("booth-price-cancel", cancel)] {
                     let pos = box_at
                         + Vec2::new(
@@ -622,7 +622,7 @@ impl Ui {
                     .max(70.0);
                 let gap = 12.0;
                 let start_x = (box_sz.x - 2.0 * w - gap) * 0.5;
-                let btn_y = box_sz.y - kit::PILL.1 as f32 - 14.0;
+                let btn_y = box_sz.y - kit::PILL_H - 14.0;
                 for (key, label) in [("booth-hawk-ok", ok), ("booth-hawk-cancel", cancel)] {
                     let pos = box_at
                         + Vec2::new(

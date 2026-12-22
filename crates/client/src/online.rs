@@ -1359,9 +1359,10 @@ impl Game {
             } => self.ui.open_trade(name, level, revision),
             Down::TradeOffered {
                 slot,
+                cell,
                 stack,
                 revision,
-            } => self.ui.trade_offered(slot, stack, revision),
+            } => self.ui.trade_offered(slot, cell, stack, revision),
             Down::TradeSilver {
                 mine,
                 amount,
@@ -2247,7 +2248,7 @@ impl Game {
         }
         for act in trade {
             o.send(match act {
-                TradeAct::Offer(slot) => Up::TradeOffer { slot },
+                TradeAct::Offer { slot, cell } => Up::TradeOffer { slot, cell },
                 TradeAct::Silver(amount) => Up::TradeSilver(amount),
                 TradeAct::Agree(revision) => Up::TradeAgree(revision),
                 TradeAct::Cancel => Up::TradeCancel,

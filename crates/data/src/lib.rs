@@ -987,7 +987,6 @@ pub struct Subclass {
     /// With `{gift}` where the number goes.
     #[serde(skip)]
     pub about: String,
-    pub picture: String,
     /// The NPC that takes it on.
     pub master: String,
     /// Its gift at each level, from 1.

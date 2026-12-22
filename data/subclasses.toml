@@ -5,7 +5,7 @@
 # `gift` is what it gives: critical_strike (% chance a blow does 1.5 times), skill_critical_strike
 # (% chance a spell does 2 times), immunity (% off a foe's chances of both), penetration (% of
 # the target's magic defense a spell goes through), detoxication (% off poison), attack (to
-# physical and magic attack), max_life. `picture` is its picture in the window. `gifts`: per level 1-9. `study`: the study points
+# physical and magic attack), max_life. `gifts`: per level 1-9. `study`: the study points
 # from each level to the next.
 # `dances`: in the dance window's order, a dance the hero may do from its level on, and the
 # action it plays.
@@ -13,7 +13,6 @@
 [[subclass]]
 key = "martial_artist"
 gift = "critical_strike"
-picture = "FitWork_MartialartsPic"
 master = "martial_artist_master"
 gifts = [1, 2, 3, 4, 6, 8, 10, 12, 15]
 study = [300, 900, 1800, 2700, 3600, 5100, 6900, 8700]
@@ -21,7 +20,6 @@ study = [300, 900, 1800, 2700, 3600, 5100, 6900, 8700]
 [[subclass]]
 key = "warlock"
 gift = "skill_critical_strike"
-picture = "FitWork_FimagePic"
 master = "warlock_master"
 gifts = [1, 2, 3, 4, 6, 8, 10, 12, 15]
 study = [300, 900, 1800, 2700, 3600, 5100, 6900, 8700]
@@ -29,7 +27,6 @@ study = [300, 900, 1800, 2700, 3600, 5100, 6900, 8700]
 [[subclass]]
 key = "chi_master"
 gift = "immunity"
-picture = "FitWork_HardgongPic"
 master = "chi_master_master"
 gifts = [1, 2, 3, 4, 6, 8, 10, 12, 15]
 study = [600, 1800, 3600, 5400, 7200, 10200, 13800, 17400]
@@ -37,7 +34,6 @@ study = [600, 1800, 3600, 5400, 7200, 10200, 13800, 17400]
 [[subclass]]
 key = "sage"
 gift = "penetration"
-picture = "FitWork_SkdivisionPic"
 master = "sage_master"
 gifts = [1, 2, 3, 4, 6, 8, 10, 12, 15]
 study = [400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]
@@ -45,7 +41,6 @@ study = [400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]
 [[subclass]]
 key = "apothecary"
 gift = "detoxication"
-picture = "FitWork_PoisonousPic"
 master = "apothecary_master"
 gifts = [8, 16, 24, 32, 40, 48, 56, 64, 72]
 study = [100, 200, 300, 400, 500, 1000, 4000, 9000]
@@ -53,7 +48,6 @@ study = [100, 200, 300, 400, 500, 1000, 4000, 9000]
 [[subclass]]
 key = "performer"
 gift = "attack"
-picture = "FitWork_DadivisionPic"
 master = "performer_master"
 gifts = [100, 200, 300, 400, 500, 600, 700, 800, 1000]
 study = [400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]
@@ -82,7 +76,6 @@ dances = [
 [[subclass]]
 key = "wrangler"
 gift = "max_life"
-picture = "FitWork_FitrainerPic"
 master = "wrangler_master"
 gifts = [100, 200, 300, 400, 500, 600, 800, 1000, 1200]
 study = [400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]

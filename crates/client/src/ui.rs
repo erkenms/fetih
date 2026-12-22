@@ -66,11 +66,6 @@ const SPELL_CELL: f32 = 50.0;
 /// a row, the first nearest the slot.
 const CHOOSER_COLUMNS: usize = 6;
 const CHOOSER_PAD: f32 = 3.0;
-const CELL: f32 = 43.0;
-/// The bag picture's 40 px frames start 2 px right of and 1 px above its grid control.
-const FRAME: Vec2 = Vec2::new(2.0, -1.0);
-/// Item icons are 64 × 64, shown at this size inside a 40 px frame.
-const ICON: f32 = 36.0;
 const WHITE: [f32; 4] = [1.0; 4];
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 /// The attribute panel's lines.
@@ -87,26 +82,27 @@ const MAGIC_TIP_WRAP: f32 = 180.0;
 const MAGIC_TIP_PAD: f32 = 5.0;
 const MAGIC_TIP_FRAME: [f32; 4] = [0.8, 0.8, 0.8, 1.0];
 const GRID: f32 = 41.0;
-const GRID_AT: Vec2 = Vec2::new(26.0, 29.0);
+const GRID_AT: Vec2 = Vec2::new(18.0, 37.0);
 const BAG_FOOT: f32 = 44.0;
 /// Figure's feet on the equipment page, between the slot columns.
-const FIGURE_X: f32 = 100.0;
+const FIGURE: Vec2 = Vec2::new(104.0, 232.0);
 /// Equipment slots in page pixels (left, top), then width and height in cells.
-const DOLL_GRID: f32 = 37.0;
+const DOLL_GRID: f32 = 35.0;
 const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
-    (Gear::Ring, [1.0, 43.0, 1.0, 1.0]),
-    (Gear::Neck, [38.0, 43.0, 1.0, 1.0]),
-    (Gear::Head, [135.0, 6.0, 2.0, 2.0]),
-    (Gear::Left, [1.0, 87.0, 2.0, 4.0]),
-    (Gear::Right, [135.0, 87.0, 2.0, 4.0]),
-    (Gear::LeftAccessory, [19.0, 242.0, 1.0, 1.0]),
-    (Gear::RightAccessory, [153.0, 242.0, 1.0, 1.0]),
-    (Gear::Boots, [1.0, 286.0, 2.0, 2.0]),
-    (Gear::Body, [135.0, 286.0, 2.0, 3.0]),
-    (Gear::Steed, [1.0, 367.0, 1.0, 1.0]),
-    (Gear::Crop, [38.0, 367.0, 1.0, 1.0]),
-    (Gear::Garment, [75.0, 367.0, 1.0, 1.0]),
+    (Gear::Ring, [9.0, 51.0, 1.0, 1.0]),
+    (Gear::Neck, [44.0, 51.0, 1.0, 1.0]),
+    (Gear::Head, [129.0, 16.0, 2.0, 2.0]),
+    (Gear::Left, [9.0, 100.0, 2.0, 4.0]),
+    (Gear::Right, [129.0, 100.0, 2.0, 4.0]),
+    (Gear::LeftAccessory, [26.0, 254.0, 1.0, 1.0]),
+    (Gear::RightAccessory, [146.0, 254.0, 1.0, 1.0]),
+    (Gear::Boots, [9.0, 303.0, 2.0, 2.0]),
+    (Gear::Body, [129.0, 303.0, 2.0, 3.0]),
+    (Gear::Steed, [9.0, 387.0, 1.0, 1.0]),
+    (Gear::Crop, [44.0, 387.0, 1.0, 1.0]),
+    (Gear::Garment, [79.0, 387.0, 1.0, 1.0]),
 ];
+
 fn percent(value: f32) -> String {
     data::percent(format!("{value:.1}"))
 }
@@ -237,8 +233,10 @@ const GROUPS: [(&str, &[&str]); 26] = [
     ("skills", &["skills"]),
 ];
 /// `CDlgTrade`'s grids: 4 × 5 cells.
-const TRADE_COLUMNS: usize = 4;
-const TRADE_SLOTS: usize = net::TRADE_SLOTS;
+const TRADE_GRID: Vec2 = Vec2::new(
+    net::TRADE_COLUMNS as f32 * GRID,
+    net::TRADE_ROWS as f32 * GRID,
+);
 /// A new whisper window opens this far down and right of the last.
 const WHISPER_STEP: Vec2 = Vec2::new(24.0, 24.0);
 const WHISPER_LINES: usize = 100;
@@ -1520,9 +1518,9 @@ impl ShopUi {
 pub struct Trade {
     name: String,
     level: u32,
-    /// The bag slots put in, and what the other put in.
-    pub offered: Vec<usize>,
-    theirs: Vec<Stack>,
+    /// The bag slots put in and what the other put in, each with its cell in the grid.
+    pub offered: Vec<(usize, usize)>,
+    theirs: Vec<(usize, Stack)>,
     agreed: bool,
     they_agreed: bool,
     silver: u32,
@@ -1534,7 +1532,7 @@ pub struct Trade {
 
 /// What the trade window asks of the server.
 pub enum TradeAct {
-    Offer(usize),
+    Offer { slot: usize, cell: usize },
     Silver(u32),
     Agree(u64),
     Cancel,
@@ -1963,7 +1961,6 @@ pub struct Ui {
     pub(crate) font: Font,
     pub(crate) title: Font,
     pub(crate) pill: Pill,
-    plum: Pill,
     /// The character window's title plate (`OpenHole_EquipOutBG`).
     orbs: Orbs,
     xp_well: tq::tex::Rgba,
@@ -2071,7 +2068,6 @@ pub struct Ui {
     /// The subclass whose upgrade `CDlgMsgBox` asks about.
     subclass_ask: Option<usize>,
     /// `CDlgSubProfession`'s title plate.
-    subclass_plate: Option<Plate>,
     pub subclass_acts: Vec<net::SubclassAct>,
     /// The hero as the subclass window reads it.
     subclasses: net::Subclasses,
@@ -2296,12 +2292,15 @@ impl Ui {
         if let Some(arena) = controls.get_mut("0-402") {
             arena.size = arena::SIZE;
         }
+        if let Some(page) = controls.get("0-135").map(|c| c.pos) {
+            controls.entry("0-428".into()).and_modify(|c| c.pos = page);
+        }
+        controls
+            .entry("428-1681".into())
+            .and_modify(|c| c.pos = Vec2::new(9.0, 16.0));
         if let Some(bag) = controls.get_mut("0-153") {
             let grid = Vec2::new(COLUMNS as f32, ROWS_BAG as f32) * GRID;
-            let size = Vec2::new(
-                bag.size.x + grid.x - 5.0 * 43.0,
-                GRID_AT.y + grid.y + BAG_FOOT,
-            );
+            let size = Vec2::new(2.0 * GRID_AT.x + grid.x, GRID_AT.y + grid.y + BAG_FOOT);
             bag.pos.x += bag.size.x - size.x;
             bag.size = size;
         }
@@ -2328,9 +2327,6 @@ impl Ui {
         let pictures = tq::map::AniTable::parse_many(&pic_files);
         drop((chat_ani, control1_ani, control_ani, magic_ani));
         let decode_pic = |section: &str| pictures.first(section).and_then(|p| vfs.picture(p));
-        // The title band's words are 268..400 × 8..24.
-        let subclass_plate =
-            decode_pic("fitwork_fitworkbg").map(|img| Plate::new(&img, (262, 406), (5, 28), 4));
         let tree_plate = vfs
             .picture("data/interface/JiangHu/JianghuBG.dds")
             .map(|img| Plate::new(&img, tree::TITLE.0, tree::TITLE.1, 4));
@@ -2421,9 +2417,7 @@ impl Ui {
             alt_pos: [[0, 0]; net::WORN_SLOTS],
             font: Font::text(vfs)?,
             title: Font::title(vfs)?,
-            pill: Pill::new(vfs).context("no chat buttons in data/main")?,
-            plum: Pill::plum(vfs).context("no buttons in PosyTaxis")?,
-            subclass_plate,
+            pill: Pill::new(vfs).context("no art/button_small.png in the pack (pack files)")?,
             tree: None,
             tree_plate,
             tree_sky: data::MapId::by_key("star_land")
@@ -2637,26 +2631,6 @@ impl Ui {
         }
     }
 
-    /// Quality background animation (`ani/effect.ani`, 100 ms per frame) behind a slot's icon.
-    fn slot_light(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2, now: f64) {
-        let Some((_, _, ani)) = quality(id) else {
-            return;
-        };
-        let Some(frames) = self.slot_fx.get(ani) else {
-            return;
-        };
-        if let Some(path) = anim_frame(gfx, frames, now, 100) {
-            f.sprite(path, at, size);
-        }
-    }
-
-    fn draw_item_slot(&self, gfx: &mut Gfx, f: &mut Frame, stack: Stack, at: Vec2, now: f64) {
-        let size = Vec2::splat(40.0);
-        self.slot_light(gfx, f, stack.id, at, size, now);
-        self.icon_at(gfx, f, stack.id, at, size, ICON);
-        self.stack_count(gfx, f, stack, at + size);
-    }
-
     /// Draws a control's own picture, frame 1 while `on`, and makes it clickable.
     fn control(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, on: bool) {
         let section = self.controls.get(key).and_then(|c| c.ani.clone());
@@ -2744,7 +2718,7 @@ impl Ui {
             Page::Alternate => true,
             _ => return None,
         };
-        Some((self.at(gear_page(alt))? + Vec2::new(FIGURE_X, 225.0), alt))
+        Some((self.at(gear_page(alt))? + FIGURE, alt))
     }
 
     fn spot_offered(&self, spot: Spot) -> bool {
@@ -4470,7 +4444,7 @@ impl Ui {
     fn offered(&self, slot: usize) -> bool {
         self.trade
             .as_ref()
-            .is_some_and(|t| t.offered.contains(&slot))
+            .is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot))
     }
 
     pub fn open_trade(&mut self, name: String, level: u32, revision: u64) {
@@ -4540,12 +4514,18 @@ impl Ui {
         true
     }
 
-    pub fn trade_offered(&mut self, slot: Option<usize>, stack: net::Stack, revision: u64) {
+    pub fn trade_offered(
+        &mut self,
+        slot: Option<usize>,
+        cell: usize,
+        stack: net::Stack,
+        revision: u64,
+    ) {
         let Some(t) = &mut self.trade else { return };
         if let Some(slot) = slot {
-            t.offered.push(slot);
+            t.offered.push((slot, cell));
         } else {
-            t.theirs.push(stack.into());
+            t.theirs.push((cell, stack.into()));
         }
         (t.agreed, t.they_agreed, t.revision) = (false, false, revision);
     }
@@ -4560,43 +4540,121 @@ impl Ui {
         }
     }
 
-    fn trade_item_under_mouse(&self) -> Option<Stack> {
-        let t = self.trade.as_ref()?;
-        let key = self.hit(self.mouse)?;
-        let cell = ((self.mouse - self.at(key)?) / CELL).floor();
-        let i = cell.y as usize * TRADE_COLUMNS + (cell.x as usize).min(TRADE_COLUMNS - 1);
-        match key {
-            "137-1140" => t.theirs.get(i).copied(),
-            "137-1141" => self.inv.bag[*t.offered.get(i)?],
-            _ => None,
+    /// The items in the trade's grid `key`, by cell.
+    fn trade_items(&self, key: &str) -> Vec<(usize, Stack)> {
+        let Some(t) = &self.trade else {
+            return Vec::new();
+        };
+        if key == "137-1140" {
+            return t.theirs.clone();
+        }
+        t.offered
+            .iter()
+            .filter_map(|&(slot, cell)| Some((cell, self.inv.bag[slot]?)))
+            .collect()
+    }
+
+    fn trade_fits(&self, cell: usize, id: u32) -> bool {
+        let placed = self.trade_items("137-1141");
+        let placed = placed.iter().map(|&(cell, stack)| (cell, stack.id));
+        rules::gear::fits(placed, cell, id, net::TRADE_COLUMNS, net::TRADE_ROWS)
+    }
+
+    /// The cell what is dragged from `from` would take in the hero's grid, and whether it can.
+    fn trade_drop(&self, from: Spot) -> Option<(usize, bool)> {
+        let id = self.inv.get(from)?.id;
+        let grid = self.at("137-1141")?;
+        let cell = self.grid_drop(id, grid, net::TRADE_COLUMNS, net::TRADE_ROWS);
+        Some((cell, self.trade_fits(cell, id)))
+    }
+
+    /// Offers the bag slot's stack where it first fits, for a script.
+    pub fn offer_first(&mut self, slot: usize) {
+        if let Some(&Some(stack)) = self.inv.bag.get(slot)
+            && let Some(cell) = (0..net::TRADE_COLUMNS * net::TRADE_ROWS)
+                .find(|&cell| self.trade_fits(cell, stack.id))
+        {
+            self.trade_acts.push(TradeAct::Offer { slot, cell });
         }
     }
 
-    /// `CDlgTrade`: the other's stacks on the left, the hero's on the right.
+    fn trade_item_under_mouse(&self) -> Option<Stack> {
+        let key = self
+            .hit(self.mouse)
+            .filter(|k| matches!(*k, "137-1140" | "137-1141"))?;
+        let at = ((self.mouse - self.at(key)?) / GRID).floor();
+        let (columns, rows) = (net::TRADE_COLUMNS, net::TRADE_ROWS);
+        let under = at.y as usize * columns + at.x as usize;
+        self.trade_items(key).into_iter().find_map(|(cell, stack)| {
+            rules::gear::footprint(cell, stack.id, columns, rows)?
+                .any(|c| c == under)
+                .then_some(stack)
+        })
+    }
+
+    /// `CDlgTrade` without its row of gems: the other's stacks on the left, the hero's on the right.
     fn trade_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+        const GAP: f32 = 16.0;
+        const TOP: f32 = 60.0;
+        const RIGHT: f32 = GRID_AT.x + TRADE_GRID.x + GAP;
+        const FOOT: f32 = TOP + TRADE_GRID.y;
+        const SIZE: Vec2 = Vec2::new(RIGHT + TRADE_GRID.x + GRID_AT.x, FOOT + 106.0);
+        const COIN: Vec2 = Vec2::new(38.0, 19.0);
         let Some(t) = &self.trade else { return };
         let (name, level, agreed, they_agreed) = (t.name.clone(), t.level, t.agreed, t.they_agreed);
         let their_silver = data::number(t.their_silver);
         let silver_input = t.silver_input.clone();
-        let theirs = t.theirs.clone();
-        let mine: Vec<Stack> = t.offered.iter().filter_map(|&i| self.inv.bag[i]).collect();
-        self.control(gfx, f, "0-137", false);
+        self.controls.get_mut("0-137").unwrap().size = SIZE;
+        let field = Vec2::new(TRADE_GRID.x - COIN.x - 4.0, 19.0);
+        for (key, x, y, size) in [
+            ("137-1146", GRID_AT.x + 2.0, 38.0, Vec2::new(180.0, 18.0)),
+            ("137-1149", RIGHT - GAP - 30.0, 38.0, Vec2::new(30.0, 16.0)),
+            ("137-1140", GRID_AT.x, TOP, TRADE_GRID),
+            ("137-1141", RIGHT, TOP, TRADE_GRID),
+            ("137-1142", GRID_AT.x + COIN.x + 4.0, FOOT + 10.0, field),
+            ("137-1570", RIGHT + COIN.x + 4.0, FOOT + 10.0, field),
+        ] {
+            let control = self.controls.get_mut(key).unwrap();
+            (control.pos, control.size) = (Vec2::new(x, y), size);
+        }
+        let Some(at) = self.at("0-137") else { return };
+        let title = data::text("menu_trade");
+        self.titled_panel(gfx, f, "0-137", (at, SIZE), title, false, dpi);
         self.text(gfx, f, "137-1146", &name, dpi);
         if let Some(at) = self.at("137-1149") {
+            let at = at - Vec2::Y;
             self.font
                 .draw(gfx, f, &level.to_string(), at, PX, MSG_BODY, dpi);
         }
-        for (key, stacks) in [("137-1140", &theirs), ("137-1141", &mine)] {
+        for key in ["137-1140", "137-1141"] {
             let Some(grid) = self.at(key) else { continue };
-            self.hot.push((key.into(), grid, self.size(key), false));
-            for (i, &stack) in stacks.iter().enumerate().take(TRADE_SLOTS) {
-                let at = grid
-                    + CELL * Vec2::new((i % TRADE_COLUMNS) as f32, (i / TRADE_COLUMNS) as f32)
-                    + FRAME;
-                self.draw_item_slot(gfx, f, stack, at, now);
+            self.hot.push((key.into(), grid, TRADE_GRID, false));
+            self.item_grid(gfx, f, grid, net::TRADE_COLUMNS, net::TRADE_ROWS);
+            for (cell, stack) in self.trade_items(key) {
+                let pos = grid + cell_pos(cell, net::TRADE_COLUMNS) * GRID;
+                self.grid_item(gfx, f, stack, pos, footprint(stack.id), false);
             }
         }
-        self.text(gfx, f, "137-1142", &their_silver, dpi);
+        if let Some(from @ Spot::Bag(_)) = self.drag
+            && !agreed
+            && self.hit(self.mouse) == Some("137-1141")
+            && let (Some((cell, fits)), Some(stack)) = (self.trade_drop(from), self.inv.get(from))
+            && let Some(grid) = self.at("137-1141")
+        {
+            let pos = grid + cell_pos(cell, net::TRADE_COLUMNS) * GRID;
+            let color = if fits { FITS } else { BLOCKED };
+            Self::drop_preview(gfx, f, pos, footprint(stack.id), color);
+        }
+        for key in ["137-1142", "137-1570"] {
+            let Some(field) = self.at(key) else { continue };
+            kit::fill(gfx, f, field, self.size(key), arena::CARD);
+            kit::outline(gfx, f, field, self.size(key), arena::CARD_EDGE);
+            Self::art(gfx, f, "silver", field - Vec2::X * (COIN.x + 4.0), COIN);
+        }
+        if let Some(field) = self.at("137-1142") {
+            let at = field + Vec2::new(4.0, 3.0);
+            self.font.draw(gfx, f, &their_silver, at, PX, WHITE, dpi);
+        }
         self.draw_field(
             gfx,
             f,
@@ -4606,21 +4664,46 @@ impl Ui {
             dpi,
             now,
         );
-        self.control(gfx, f, "137-1181", they_agreed);
-        self.button(gfx, f, "137-1145", "faction_confirm_sbtn");
-        // `CDlgTrade::OnInitDialog` gives Agree `Button8` and the corner X `Button5`.
-        self.control_as(
-            gfx,
-            f,
-            "137-1139",
-            Some("button8"),
-            agreed || self.down.as_deref() == Some("137-1139"),
-        );
-        self.button(gfx, f, "137-1138", "button5");
-        self.control(gfx, f, "137-1571", self.down.as_deref() == Some("137-1571"));
+        let (word, color) = if they_agreed {
+            ("trade_agreed", kit::rgb(0x5f, 0xd8, 0xa8))
+        } else {
+            ("trade_waiting", subclass::GREY)
+        };
+        let word_at = at + Vec2::new(GRID_AT.x + COIN.x + 8.0, FOOT + 40.0);
+        self.font
+            .draw(gfx, f, data::text(word), word_at, PX, color, dpi);
+        for (key, x, y, word, held) in [
+            (
+                "137-1145",
+                SIZE.x - GRID_AT.x - 64.0,
+                FOOT + 35.0,
+                "trade_set",
+                false,
+            ),
+            (
+                "137-1139",
+                SIZE.x / 2.0 - 72.0,
+                FOOT + 68.0,
+                "trade_agree",
+                agreed,
+            ),
+            (
+                "137-1571",
+                SIZE.x / 2.0 + 8.0,
+                FOOT + 68.0,
+                "trade_cancel",
+                false,
+            ),
+        ] {
+            let place = (at + Vec2::new(x, y), arena::SMALL);
+            let color = if held { subclass::GREY } else { kit::CREAM };
+            let word = (data::text(word), color);
+            self.art_button(gfx, f, key, "button_small", place, word, dpi);
+        }
+        self.close_button(gfx, f, "137-1138", at + Vec2::new(SIZE.x - 32.0, 9.0));
     }
 
-    /// `msgbox.ini` Default452, with the translated buttons centred as a pair.
+    /// A question over `window`, answered by `keys`.
     fn confirm(
         &mut self,
         gfx: &mut Gfx,
@@ -4630,40 +4713,29 @@ impl Ui {
         ask: &str,
         keys: [&str; 2],
     ) {
-        const BOX: Vec2 = Vec2::new(290.0, 108.0);
-        const ASK_TEXT: (Vec2, f32) = (Vec2::new(10.0, 10.0), 265.0);
+        const BOX: Vec2 = Vec2::new(300.0, 122.0);
+        const ASK_TEXT: (Vec2, f32) = (Vec2::new(24.0, 24.0), 252.0);
         const ASK_PX: f32 = 14.0;
         let Some(origin) = self.at(window) else {
             return;
         };
-        let Some(bg) = self.picture("dialog15", 0).map(str::to_owned) else {
-            return;
-        };
         let at = (origin + (self.size(window) - BOX) / 2.0).round();
-        self.part(gfx, f, &bg, (Vec2::ZERO, BOX), at, BOX, WHITE);
+        self.panel(gfx, f, at, BOX);
         self.hot.push(("0-452".into(), at, BOX, false));
         for (i, row) in self.font.wrap(ask, ASK_TEXT.1, ASK_PX).iter().enumerate() {
             let row_at = at + ASK_TEXT.0 + Vec2::new(0.0, i as f32 * LINE);
             self.font.draw(gfx, f, row, row_at, ASK_PX, MSG_BODY, dpi);
         }
-        let labels = [data::text("confirm_yes"), data::text("confirm_no")];
-        let width = labels
-            .iter()
-            .map(|label| Pill::width(&self.title, label))
-            .fold(60.0, f32::max);
         let gap = 12.0;
         let mut pos = at
             + Vec2::new(
-                (BOX.x - 2.0 * width - gap) / 2.0,
-                BOX.y - kit::PILL.1 as f32 - 10.0,
+                (BOX.x - gap) / 2.0 - arena::SMALL.x,
+                BOX.y - arena::SMALL.y - 14.0,
             );
-        for (key, label) in keys.into_iter().zip(labels) {
-            let down = self.down.as_deref() == Some(key);
-            let size = self
-                .pill
-                .draw(gfx, f, &self.title, pos, width, label, down, dpi);
-            self.hot.push((key.into(), pos, size, true));
-            pos.x += width + gap;
+        for (key, word) in keys.into_iter().zip(["confirm_yes", "confirm_no"]) {
+            let word = (data::text(word), kit::CREAM);
+            self.art_button(gfx, f, key, "button_small", (pos, arena::SMALL), word, dpi);
+            pos.x += arena::SMALL.x + gap;
         }
     }
 
@@ -4673,24 +4745,19 @@ impl Ui {
         self.bless = None;
         let shop = ShopUi::new(npc, items, profession);
         let bottom = shop.top() + SHOP_ROWS as f32 * GRID;
+        let right = GRID_AT.x + SHOP_COLS as f32 * GRID;
         for (key, x, y) in [
-            ("152-1550", 28.0, bottom + 10.0),
-            ("152-1551", 106.0, bottom + 10.0),
-            ("152-1553", 226.0, bottom + 8.0),
-            ("152-1104", 294.0, bottom + 8.0),
+            ("152-1550", GRID_AT.x, bottom + 10.0),
+            ("152-1551", 98.0, bottom + 10.0),
+            ("152-1553", right - 136.0, bottom + 10.0),
+            ("152-1104", right - 64.0, bottom + 10.0),
         ] {
             if let Some(c) = self.controls.get_mut(key) {
                 c.pos = Vec2::new(x, y);
-                if key == "152-1104" {
-                    c.size = Vec2::new(62.0, 20.0);
-                }
             }
         }
         if let Some(shop) = self.controls.get_mut("0-152") {
-            shop.size = Vec2::new(
-                2.0 * GRID_AT.x + SHOP_COLS as f32 * GRID + 3.0,
-                bottom + BAG_FOOT,
-            );
+            shop.size = Vec2::new(2.0 * GRID_AT.x + SHOP_COLS as f32 * GRID, bottom + BAG_FOOT);
         }
         self.shop = Some(shop);
         self.bag = true;
@@ -4803,14 +4870,15 @@ impl Ui {
         if has_next {
             self.button(gfx, f, "152-1551", "button204");
         }
-        self.control_as(
-            gfx,
-            f,
-            "152-1553",
-            Some("sellbtn"),
-            selling || self.down.as_deref() == Some("152-1553"),
-        );
-        self.button(gfx, f, "152-1104", "public_closebtn");
+        for (key, word, held) in [
+            ("152-1553", "shop_sell", selling),
+            ("152-1104", "shop_close", false),
+        ] {
+            let Some(at) = self.at(key) else { continue };
+            let color = if held { kit::BRASS } else { kit::CREAM };
+            let word = (data::text(word), color);
+            self.art_button(gfx, f, key, "button_small", (at, arena::SMALL), word, dpi);
+        }
     }
 
     pub fn open_npc_dialog(&mut self, dialog: net::NpcDialog) {
@@ -5929,6 +5997,11 @@ impl Ui {
                     .iter()
                     .flat_map(|v| v.inv.worn.iter().flatten().map(|s| s.id)),
             )
+            .chain(
+                self.trade
+                    .iter()
+                    .flat_map(|t| t.theirs.iter().map(|(_, s)| s.id)),
+            )
             .chain(self.shop.iter().flat_map(|shop| {
                 shop.pages[shop.page]
                     .iter()
@@ -5948,15 +6021,6 @@ impl Ui {
                     gfx.upload(&glow_key(ani, shape, i), &quality_glow(&img, shape));
                 }
             }
-        }
-        if let Some(path) = self.picture("button120", 0).map(str::to_owned)
-            && !self.icon_crops.contains_key(&path)
-        {
-            let crop = models
-                .0
-                .picture(&path)
-                .map_or([0.0, 0.0, 1.0, 1.0], |img| opaque_bounds(&img));
-            self.icon_crops.insert(path, crop);
         }
         for id in ids {
             // A garment shows its own icon; only one the client has none for, its model.
@@ -6217,7 +6281,7 @@ impl Ui {
         self.hot.push(("0-153".into(), at, size, false));
         let close = self.size("131-1027");
         let held = self.down.as_deref() == Some("153-close");
-        let close_at = at + Vec2::new(10.0, ((GRID_AT.y - close.y) / 2.0).round() + 1.0);
+        let close_at = at + Vec2::new(10.0, 9.0);
         self.pic_button(
             gfx,
             f,
@@ -6282,23 +6346,11 @@ impl Ui {
             let pos = grid + cell_pos(cell, COLUMNS) * GRID;
             Self::drop_preview(gfx, f, pos, footprint(stack.id), color);
         }
-        if let Some(icon) = self.picture("button120", 0).map(str::to_owned) {
-            let line = grid + Vec2::new(0.0, ROWS_BAG as f32 * GRID + 8.0);
-            self.pic(gfx, f, &icon, line);
-            let amount = data::number(self.silver);
-            // The picture is much taller than the coin in it: centre on the coin's own rows.
-            let icon_h = gfx.texture_size(&icon).map_or(PX, |s| s.y);
-            let uv = self
-                .icon_crops
-                .get(&icon)
-                .copied()
-                .unwrap_or([0.0, 0.0, 1.0, 1.0]);
-            let coin_mid = (uv[1] + uv[3]) / 2.0 * icon_h;
-            let (top, bottom) = self.font.figures(PX);
-            let y = (coin_mid - (top + bottom) / 2.0).round();
-            self.font
-                .draw(gfx, f, &amount, line + Vec2::new(44.0, y), PX, WHITE, dpi);
-        }
+        let line = grid + Vec2::new(0.0, ROWS_BAG as f32 * GRID + 10.0);
+        Self::art(gfx, f, "silver", line, Vec2::new(38.0, 19.0));
+        let amount = data::number(self.silver);
+        let at = line + Vec2::new(44.0, 3.0);
+        self.font.draw(gfx, f, &amount, at, PX, WHITE, dpi);
     }
 
     /// An item where it lies: in its quality's colour, its picture and count.
@@ -7217,10 +7269,10 @@ impl Ui {
             return Hit::Handled;
         }
         if let (Spot::Bag(i), Some("137-1141")) = (from, self.hit(self.mouse))
-            && let Some(t) = &mut self.trade
+            && let Some(agreed) = self.trade.as_ref().map(|t| t.agreed)
         {
-            if !t.agreed && t.offered.len() < TRADE_SLOTS {
-                self.trade_acts.push(TradeAct::Offer(i));
+            if !agreed && let Some((cell, true)) = self.trade_drop(from) {
+                self.trade_acts.push(TradeAct::Offer { slot: i, cell });
             }
             return Hit::Handled;
         }

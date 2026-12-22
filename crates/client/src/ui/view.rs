@@ -71,7 +71,7 @@ impl Ui {
 
     pub fn view_figure(&self) -> Option<Vec2> {
         self.view_equip.as_ref()?;
-        Some(self.at(WINDOW_KEY)? + PAGE_OFFSET + Vec2::new(FIGURE_X, 225.0))
+        Some(self.at(WINDOW_KEY)? + PAGE_OFFSET + FIGURE)
     }
 
     pub(super) fn view_btn_at(&self) -> Vec2 {

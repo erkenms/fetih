@@ -165,6 +165,23 @@ pub fn footprint(
         .then(|| (0..h).flat_map(move |dy| (0..w).map(move |dx| cell + dy * columns + dx)))
 }
 
+/// Whether `id` can lie at `cell` of a grid among the items `placed` there, by cell and id.
+pub fn fits(
+    placed: impl IntoIterator<Item = (usize, u32)>,
+    cell: usize,
+    id: u32,
+    columns: usize,
+    rows: usize,
+) -> bool {
+    let Some(area) = footprint(cell, id, columns, rows) else {
+        return false;
+    };
+    let area: Vec<usize> = area.collect();
+    placed.into_iter().all(|(at, other)| {
+        footprint(at, other, columns, rows).is_none_or(|mut a| a.all(|c| !area.contains(&c)))
+    })
+}
+
 /// Throwing knives, by item number / 1000.
 pub const KNIFE: u32 = 613;
 /// Shields, by item type / 1000.
