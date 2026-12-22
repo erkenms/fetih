@@ -2290,6 +2290,9 @@ impl Ui {
         if let Some(panel) = controls.get_mut("0-451") {
             panel.size.y = ATTR_H;
         }
+        if let Some(arena) = controls.get_mut("0-402") {
+            arena.size = arena::SIZE;
+        }
         if let Some(bag) = controls.get_mut("0-153") {
             let grid = Vec2::new(COLUMNS as f32, ROWS_BAG as f32) * GRID;
             let size = Vec2::new(
