@@ -6888,25 +6888,49 @@ impl Ui {
         f.sprite(&path, at, size);
     }
 
-    /// `C2DMapItem::Show`: its name centred on `top` in quality colour (`CItem::GetTipNameColor`)
-    /// or `0xffff00`, outlined 1 px in black so every rarity stays readable on bright floors.
-    pub fn ground_label(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, top: Vec2, dpi: f32) {
-        let Some(item) = data::get().item(id) else {
-            return;
-        };
-        let color = quality(id).map_or(MSG_BODY, |(_, color, _)| color);
-        let half = (self.font.width(&item.name, PX) * dpi / 2.0).round() / dpi;
-        let at = Vec2::new(top.x - half, top.y);
-        let px = dpi.round().max(1.0) / dpi;
-        for off in [
-            Vec2::new(-px, 0.0),
-            Vec2::new(px, 0.0),
-            Vec2::new(0.0, -px),
-            Vec2::new(0.0, px),
-        ] {
-            self.font.draw(gfx, f, &item.name, at + off, PX, BLACK, dpi);
+    /// `C2DMapItem::Show`: each item's name centred on its `top` in quality colour
+    /// (`CItem::GetTipNameColor`) or `0xffff00`, outlined 1 px in black so every rarity stays
+    /// readable on bright floors. One that would lie on another goes over it; the one under the
+    /// mouse stands on a plate, over the others.
+    pub fn ground_labels(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        mut tags: Vec<(u32, Vec2, bool)>,
+        line: f32,
+        dpi: f32,
+    ) {
+        tags.sort_by(|a, b| b.1.y.total_cmp(&a.1.y));
+        let mut laid: Vec<(Vec2, Vec2)> = Vec::new();
+        let mut names = Vec::new();
+        for (id, top, lit) in tags {
+            let Some(item) = data::get().item(id) else {
+                continue;
+            };
+            let width = self.font.width(&item.name, PX);
+            let mut at = Vec2::new(top.x - (width * dpi / 2.0).round() / dpi, top.y);
+            let size = Vec2::new(width + 4.0, line);
+            while let Some((other, _)) = laid.iter().find(|&&(other, wide)| {
+                at.cmplt(other + wide - 0.01).all() && other.cmplt(at + size - 0.01).all()
+            }) {
+                at.y = other.y - line;
+            }
+            laid.push((at, size));
+            names.push((id, &item.name, at, size, lit));
         }
-        self.font.draw(gfx, f, &item.name, at, PX, color, dpi);
+        names.sort_by_key(|n| n.4);
+        for (id, name, at, size, lit) in names {
+            let color = quality(id).map_or(MSG_BODY, |(_, color, _)| color);
+            if lit {
+                let plate = (at - Vec2::new(5.0, 3.0), size + Vec2::new(6.0, 5.0));
+                kit::fill(gfx, f, plate.0, plate.1, [0.0, 0.0, 0.0, 0.7]);
+            }
+            let px = dpi.round().max(1.0) / dpi;
+            for off in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
+                self.font.draw(gfx, f, name, at + off * px, PX, BLACK, dpi);
+            }
+            self.font.draw(gfx, f, name, at, PX, color, dpi);
+        }
     }
 
     pub fn over_ui(&self) -> bool {

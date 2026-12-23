@@ -6165,55 +6165,28 @@ impl Game {
         let free = self.ui.mouse.x >= 0.0 && !self.ui.over_ui() && !self.ui.dragging();
         let hovered_ground = free.then(|| self.ground_at(world_mouse)).flatten();
         // `C2DMapItem::Show`: name centred above the item, which the zoom moves but doesn't size.
-        // Always shown (like role names) with the hovered item drawn last so it stays readable.
         if !hide_tags {
-            let draw_item_tag = |gfx: &mut Gfx,
-                                 ui_frame: &mut gfx::Frame,
-                                 map_icons: &tq::map::AniTable,
-                                 ui: &ui::Ui,
-                                 world: &World,
-                                 g: &GroundItem| {
+            let tag = |i: usize| {
+                let g = &self.ground[i];
                 let key1 = g.type_id.to_string();
                 let key2 = (3_000_000 + g.type_id).to_string();
-                let icon_h = Self::ground_item_section(map_icons, &key1, &key2)
-                    .and_then(|s| map_icons.get(s, 0))
+                let icon_h = Self::ground_item_section(&self.map_icons, &key1, &key2)
+                    .and_then(|s| self.map_icons.get(s, 0))
                     .and_then(|p| gfx.texture_size(p))
                     .map_or(52.0, |sz| Self::ground_item_draw_size(sz).y);
-                let anchor = world.cell_to_world(g.cell)
-                    - Vec2::new(0.0, world.stacked(g.cell) as f32 + icon_h * 0.5);
+                let anchor = self.world.cell_to_world(g.cell)
+                    - Vec2::new(0.0, self.world.stacked(g.cell) as f32 + icon_h * 0.5);
                 let head = to_screen(anchor);
-                if head.x < -100.0
-                    || head.x > screen.x + 100.0
-                    || head.y < 0.0
-                    || head.y > screen.y + 40.0
-                {
-                    return;
-                }
+                let seen = head.x >= -100.0
+                    && head.x <= screen.x + 100.0
+                    && head.y >= 0.0
+                    && head.y <= screen.y + 40.0;
                 let top = Vec2::new(head.x, head.y - line);
-                ui.ground_label(gfx, ui_frame, g.type_id, top, dpi);
+                seen.then_some((g.type_id, top, hovered_ground == Some(i)))
             };
-            for (i, g) in self.ground.iter().enumerate() {
-                if hovered_ground != Some(i) {
-                    draw_item_tag(
-                        gfx,
-                        &mut self.ui_frame,
-                        &self.map_icons,
-                        &self.ui,
-                        &self.world,
-                        g,
-                    );
-                }
-            }
-            if let Some(i) = hovered_ground {
-                draw_item_tag(
-                    gfx,
-                    &mut self.ui_frame,
-                    &self.map_icons,
-                    &self.ui,
-                    &self.world,
-                    &self.ground[i],
-                );
-            }
+            let tags = (0..self.ground.len()).filter_map(tag).collect();
+            self.ui
+                .ground_labels(gfx, &mut self.ui_frame, tags, line, dpi);
         }
         let hovered_role = self.hovered;
         let on_screen = |head: Vec2| {
