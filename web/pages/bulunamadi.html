@@ -1,0 +1,8 @@
+{% extends "index.html" %}
+{% set title = "Bulunamadı" %}
+
+{% block content %}
+{% call box(title, "scroll") %}
+<p>{{ "Bu isimde bir karakter yok." if path[:10] == "/karakter/" else "Aradığın sayfa yok." }}</p>
+{% endcall %}
+{% endblock %}

@@ -419,26 +419,24 @@ impl Site {
             "/kayit" => "hesap",
             "/parola" if account.is_some() => "hesap",
             "/parola" => return Ok(redirect("/")),
-            "/karakter" => return Ok(text(404, "Sayfa bulunamadı")),
             p if p.starts_with("/karakter/") => {
                 hero = characters::profile(c, &p["/karakter/".len()..], &self.profiles)?;
-                if hero.is_none() {
-                    return Ok(text(404, "Karakter bulunamadı"));
-                }
-                "karakter"
+                if hero.is_some() { "karakter" } else { "" }
             }
             // A page has its own address only, and its address names its file.
             p => p
                 .strip_prefix('/')
                 .filter(|slug| {
-                    !matches!(*slug, "" | "anasayfa" | "hesap")
+                    !matches!(*slug, "" | "anasayfa" | "hesap" | "karakter")
                         && slug.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
                 })
                 .unwrap_or(""),
         };
-        let file = self.root.join(format!("pages/{page}.html"));
-        if page.is_empty() || !file.is_file() {
-            return Ok(text(404, "Sayfa bulunamadı"));
+        let mut file = self.root.join(format!("pages/{page}.html"));
+        let mut status = 200;
+        if page.is_empty() || page == "bulunamadi" || !file.is_file() {
+            status = 404;
+            file = self.root.join("pages/bulunamadi.html");
         }
         let board = (path == "/siralamalar")
             .then(|| characters::rankings(c, query))
@@ -466,6 +464,7 @@ impl Site {
             now => SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64
         })?;
         Ok(Response::from_string(html)
+            .with_status_code(status)
             .with_header(header("Content-Type", "text/html; charset=utf-8"))
             .with_header(header("Cache-Control", "no-store"))
             .with_header(header(
@@ -704,14 +703,18 @@ mod tests {
                 "hesap" => "/kayit".into(),
                 // A hero's own page, tested with its data.
                 "karakter" => continue,
+                // What a wrong address shows.
+                "bulunamadi" => continue,
                 slug => format!("/{slug}"),
             };
             let page = web.get(&path, "");
             assert_eq!(page.status, 200, "{path}");
             assert!(page.body.contains("</html>"), "{path}");
         }
+        assert!(web.get("/yok", "").body.contains("</html>"));
         for path in [
             "/yok",
+            "/bulunamadi",
             "/hesap",
             "/karakter/yok",
             "/text.toml",
