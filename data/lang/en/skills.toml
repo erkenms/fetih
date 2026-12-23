@@ -387,7 +387,7 @@ about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}
 
 [cure]
 name = "Cure"
-about = "Recovers {power} HP for you or another hero within {distance} paces. Cost: {mana} MP."
+about = "Recovers {power} HP for you or another character within {distance} paces. Cost: {mana} MP."
 
 [lightning]
 name = "Lightning"
@@ -403,7 +403,7 @@ about = "XP skill. Attacks all targets within {range} paces of you. M-Attack: +{
 
 [revive]
 name = "Revive"
-about = "XP skill. Revives a fallen hero within {distance} paces."
+about = "XP skill. Revives a fallen character within {distance} paces."
 
 [healing_rain]
 name = "HealingRain"
@@ -411,15 +411,15 @@ about = "Recovers {power} HP for you and all teammates within {distance} paces. 
 
 [invisibility]
 name = "Invisibility"
-about = "Makes you invisible for {secs} seconds: monsters and other heroes can't strike you. Cost: {mana} MP."
+about = "Makes you invisible for {secs} seconds: monsters and other characters can't strike you. Cost: {mana} MP."
 
 [pray]
 name = "Pray"
-about = "Revives a fallen hero within {distance} paces. Cost: {mana} MP."
+about = "Revives a fallen character within {distance} paces. Cost: {mana} MP."
 
 [advanced_cure]
 name = "AdvancedCure"
-about = "Recovers {power} HP for you or another hero within {distance} paces. Cost: {mana} MP."
+about = "Recovers {power} HP for you or another character within {distance} paces. Cost: {mana} MP."
 
 [nectar]
 name = "Nectar"
@@ -455,7 +455,7 @@ about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}
 
 [restore]
 name = "Restore"
-about = "XP skill. Revives a fallen hero within {distance} paces."
+about = "XP skill. Revives a fallen character within {distance} paces."
 
 [snow]
 name = "Snow"
@@ -479,11 +479,11 @@ about = "Casts a shield over the target and nullifies {power} Dmg for {secs} sec
 
 [dispel]
 name = "Dispel"
-about = "Clears poison, stun and all other ailments from you or another hero within {distance} paces. Cooldown: {cool} seconds. Cost: {mana} MP."
+about = "Clears poison, stun and all other ailments from you or another character within {distance} paces. Cooldown: {cool} seconds. Cost: {mana} MP."
 
 [bless]
 name = "Bless"
-about = "Pray to gather Lucky Time, up to 2 hours; heroes beside you gather it too. While it lasts, you have a 5% chance to double a blow, and a 5% chance to escape one."
+about = "Pray to gather Lucky Time, up to 2 hours; characters beside you gather it too. While it lasts, you have a 5% chance to double a blow, and a 5% chance to escape one."
 
 [riding]
 name = "Riding"
