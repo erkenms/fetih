@@ -1976,6 +1976,8 @@ pub struct Ui {
     /// Quality glows made so far, by animation, item size and frame.
     glows: HashSet<(&'static str, (usize, usize), usize)>,
     clock: f64,
+    /// The last thing that couldn't be done and why, and when it was said.
+    refused: Option<(String, f64)>,
     /// The part of each icon its picture takes, as texture coordinates.
     icon_crops: HashMap<String, [f32; 4]>,
     /// The bag grid's top left, as last drawn.
@@ -2426,6 +2428,7 @@ impl Ui {
             item_meshes: HashMap::new(),
             glows: HashSet::new(),
             clock: 0.0,
+            refused: None,
             icon_crops: HashMap::new(),
             grid_at: Vec2::ZERO,
             worn_pos: [[0, 0]; net::WORN_SLOTS],
@@ -4448,6 +4451,37 @@ impl Ui {
             self.receive_whisper(sender, body, None);
         }
         matches!(channel, Channel::Talk | Channel::Ghost)
+    }
+
+    /// Says over the bars why something can't be done.
+    pub fn refuse(&mut self, key: &str) {
+        self.refused = Some((data::text(key).into(), self.clock));
+    }
+
+    pub fn refuse_line(&mut self, line: &net::Line) {
+        self.refused = Some((line.say(), self.clock));
+    }
+
+    pub(crate) fn refusal(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+        const PX: f32 = 18.0;
+        const STAND_MS: f64 = 1400.0;
+        const FADE_MS: f64 = 400.0;
+        let clock = self.clock;
+        self.refused
+            .take_if(|(_, at)| clock - *at > STAND_MS + FADE_MS);
+        let Some((words, at)) = &self.refused else {
+            return;
+        };
+        let shown = 1.0 - ((clock - at - STAND_MS) / FADE_MS).max(0.0) as f32;
+        let middle = Vec2::new(self.screen.x / 2.0, self.screen.y * 0.74);
+        let at = middle - self.title.ink_center(words, PX, dpi);
+        for i in 0..8 {
+            let off = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4) * 1.2;
+            let edge = [0.0, 0.0, 0.0, 0.8 * shown];
+            self.title.draw(gfx, f, words, at + off, PX, edge, dpi);
+        }
+        let color = [1.0, 0.55, 0.38, shown];
+        self.title.draw(gfx, f, words, at, PX, color, dpi);
     }
 
     /// A line from the system.

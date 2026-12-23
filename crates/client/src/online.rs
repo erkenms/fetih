@@ -1337,7 +1337,10 @@ impl Game {
                 o.revive = revive;
                 self.gm.editor.arrived = true;
             }
-            Down::Notice(line) => self.ui.notice(line),
+            Down::Notice(line) => {
+                self.ui.refuse_line(&line);
+                self.ui.notice(line);
+            }
             Down::Revived(id) if id == o.id => self.revive(now),
             Down::TradeAsked(id) => {
                 if let Some(p) = o.peers.iter().find(|p| p.id == id) {

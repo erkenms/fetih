@@ -427,6 +427,8 @@ struct ClickMark {
 const CLICK_RING_TEX: &str = "click ring";
 /// Radius of the ring center in texture UV space (0..=0.5), leaving margin for its rim and mips.
 const CLICK_RING_UV_RADIUS: f32 = 0.40;
+/// How early a cooling skill may be asked for.
+const EARLY_MS: f64 = 400.0;
 const CLICK_WALK_MS: f64 = 520.0;
 const CLICK_LAND_MS: f64 = 260.0;
 /// Warm Chinese golden brass (#D6A638) in linear RGB for `fs_soft`.
@@ -1870,6 +1872,7 @@ impl Game {
             )
         } else if let Some(bow) = self.bow() {
             let Some(ammo) = self.ui.available_arrows(&self.hero) else {
+                self.ui.refuse("need_arrows");
                 return false;
             };
             self.attack_range(Some(bow), Some(ammo))
@@ -1943,12 +1946,20 @@ impl Game {
         let Some((skill, magic, rank)) = self.spell_rank(id) else {
             return false;
         };
-        if !self.can_cast(skill, magic)
-            || !self.xp_castable(id, magic, now)
-            || self.hero.mp < rank.mana
-            || self.status.held(now)
-            || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
-        {
+        let why = self.cast_block(skill, magic).or_else(|| {
+            if !self.xp_castable(id, magic, now) {
+                Some("need_xp")
+            } else {
+                (self.hero.mp < rank.mana).then_some("need_mana")
+            }
+        });
+        if let Some(why) = why {
+            self.ui.refuse(why);
+            return false;
+        }
+        // One pressed just before it is ready is cast as soon as it is.
+        let ready = self.cooldowns.get(&id).copied().unwrap_or(0.0);
+        if self.status.held(now) || now + EARLY_MS < ready {
             return false;
         }
         let friendly = || self.peer_at(p).map(|i| &self.online.peers[i]);
@@ -1976,6 +1987,7 @@ impl Game {
             | skill::WARCRY_SORT => Aim::Hero,
             skill::SPOOK_SORT => {
                 let Some(peer) = friendly().filter(|p| !p.hero.dead()) else {
+                    self.ui.refuse("need_target");
                     return false;
                 };
                 Aim::Role(Target::Peer(peer.id))
@@ -1989,13 +2001,17 @@ impl Game {
                 if id == skill::POISON_STAR || id == skill::ARCHER_BANE =>
             {
                 let Some(target @ Target::Peer(_)) = self.hostile_at(p, meant) else {
+                    self.ui.refuse("need_target");
                     return false;
                 };
                 Aim::Role(target)
             }
             skill::STATUS if magic.target == 0 => match self.hostile_at(p, meant) {
                 Some(target) => Aim::Role(target),
-                None => return false,
+                None => {
+                    self.ui.refuse("need_target");
+                    return false;
+                }
             },
             skill::STATUS => Aim::Hero,
             // A role is aimed at as it is when cast.
@@ -2014,7 +2030,10 @@ impl Game {
             | skill::CRIPPLING_PALM
             | skill::BLACKBEARDS_RAGE => match self.hostile_at(p, meant) {
                 Some(target) => Aim::Role(target),
-                None => return false,
+                None => {
+                    self.ui.refuse("need_target");
+                    return false;
+                }
             },
             _ => return false,
         };
@@ -2085,12 +2104,20 @@ impl Game {
     }
 
     fn can_cast(&self, known: skill::Skill, magic: &skill::Magic) -> bool {
+        self.cast_block(known, magic).is_none()
+    }
+
+    /// Why the hero can't cast it as it stands, by its key in `text.toml`.
+    fn cast_block(&self, known: skill::Skill, magic: &skill::Magic) -> Option<&'static str> {
         // Passive skills trigger automatically on attacks/hits, never manually cast.
-        if magic.passive() || (self.world.id.key() == "market" && !magic.market) {
-            return false;
+        if magic.passive() {
+            return Some("skill_passive");
+        }
+        if self.world.id.key() == "market" && !magic.market {
+            return Some("not_in_market");
         }
         if matches!(magic.sort, skill::SPOOK_SORT | skill::WARCRY_SORT) {
-            return self.hero.mounted;
+            return (!self.hero.mounted).then_some("need_mounted");
         }
         let arrows = if magic.weapon == 500 {
             skill::arrows_per_cast(magic.represent, known.level)
@@ -2101,12 +2128,18 @@ impl Game {
             skill::SHADOW => self.status.shadow,
             _ => !(self.status.shadow && magic.weapon == 500),
         };
-        form && magic.held(self.hands())
-            && (arrows == 0
-                || self
-                    .ui
-                    .available_arrows(&self.hero)
-                    .is_some_and(|stack| stack.amount >= arrows))
+        if !form {
+            return Some("wrong_form");
+        }
+        if !magic.held(self.hands()) {
+            return Some("need_weapon");
+        }
+        let enough = arrows == 0
+            || self
+                .ui
+                .available_arrows(&self.hero)
+                .is_some_and(|stack| stack.amount >= arrows);
+        (!enough).then_some("need_arrows")
     }
 
     fn hands(&self) -> impl Iterator<Item = u32> + use<> {
@@ -6495,6 +6528,9 @@ impl Game {
                 Some(Unit::Npc(_)) | None => {}
             }
         }
+        let window = gfx.begin_window(&self.hud_frame, "refusal");
+        self.ui.refusal(gfx, &mut self.hud_frame, dpi);
+        gfx.end_window(&mut self.hud_frame, window);
         // The fallen are out until the match is over.
         if let Some(left) = self.hero.revive_ms(now)
             && !self.ui.arena.fighting()
@@ -6754,7 +6790,7 @@ impl Game {
             return;
         }
         if self.ui.inv.steed().is_none() {
-            self.ui.notice("need_steed");
+            self.ui.refuse("need_steed");
             return;
         }
         if self
