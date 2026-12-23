@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 use std::fs::OpenOptions;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::friends::{Friends, LIST_KEY};
@@ -82,7 +82,6 @@ const BLACKLIST_EDIT_AT: Vec2 = Vec2::new(102.0, 122.0);
 const BLACKLIST_EDIT_SIZE: Vec2 = Vec2::new(108.0, 18.0);
 const BLACKLIST_DEL_AT: Vec2 = Vec2::new(39.0, 160.0);
 const BLACKLIST_ADD_AT: Vec2 = Vec2::new(148.0, 160.0);
-const BLACKLIST_ROW_H: f32 = 18.0;
 
 /// Local PM History window (`0-218`).
 pub(super) const HISTORY_SIZE: Vec2 = Vec2::new(560.0, 380.0);
@@ -90,14 +89,65 @@ const HISTORY_CONTACTS_AT: Vec2 = Vec2::new(18.0, 44.0);
 const HISTORY_CONTACTS_SIZE: Vec2 = Vec2::new(136.0, 286.0);
 const HISTORY_LOG_AT: Vec2 = Vec2::new(164.0, 44.0);
 const HISTORY_LOG_SIZE: Vec2 = Vec2::new(378.0, 286.0);
-const HISTORY_ROW_H: f32 = 22.0;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// How a list of names looks: its rows and their words' place, the chosen row's ground and ink.
+struct Names {
+    /// What their buttons are called.
+    key: &'static str,
+    row: f32,
+    gap: f32,
+    pad: Vec2,
+    chosen: [f32; 4],
+    ink: [f32; 4],
+}
+
+const BLACKLIST_NAMES: Names = Names {
+    key: "pm-black-row",
+    row: 18.0,
+    gap: 0.0,
+    pad: Vec2::new(4.0, 2.0),
+    chosen: [0.0, 0.0, 0.5, 0.85],
+    ink: WHITE,
+};
+const HISTORY_NAMES: Names = Names {
+    key: "pm-hist-contact",
+    row: 22.0,
+    gap: 1.0,
+    pad: Vec2::new(5.0, 4.0),
+    chosen: [0.16, 0.28, 0.38, 0.85],
+    ink: GOLD_COLOR,
+};
+
+#[derive(Clone)]
 pub(crate) struct PmLine {
     pub sender: String,
     pub target: String,
     pub body: String,
     pub time: String,
+}
+
+/// Lines said, as they stand in a window of theirs.
+#[derive(Default)]
+pub(crate) struct Log {
+    pub lines: Vec<PmLine>,
+    /// The lines broken to the window's width, until a line comes.
+    rows: Option<Vec<Vec<Piece>>>,
+    /// Rows up from the last.
+    scroll: usize,
+}
+
+impl Log {
+    fn of(lines: Vec<PmLine>) -> Self {
+        Self {
+            lines,
+            ..Self::default()
+        }
+    }
+
+    fn push(&mut self, line: PmLine) {
+        self.lines.push(line);
+        self.rows = None;
+    }
 }
 
 pub(crate) struct PmSession {
@@ -109,12 +159,13 @@ pub(crate) struct PmSession {
     pub face: u16,
     pub donated: u64,
     pub nobility_rank: usize,
-    pub lines: Vec<PmLine>,
+    pub log: Log,
     pub input: TextInput,
     pub offset: Vec2,
     pub open: bool,
+    /// Open until all windows were hidden.
+    concealed: bool,
     pub unread: bool,
-    pub scroll: usize,
     pub emotion_page: Option<usize>,
     pub last_detail_ms: f64,
     pub last_query_ms: f64,
@@ -127,7 +178,6 @@ pub(crate) struct PmUi {
     next_seq: u64,
     saved_pos: HashMap<String, Vec2>,
     pub all_hidden: bool,
-    hidden_names: Vec<String>,
     pub moving: Option<usize>,
 
     pub list_open: bool,
@@ -139,17 +189,13 @@ pub(crate) struct PmUi {
     pub blacklist_selected: Option<usize>,
     pub blacklist_scroll: usize,
     blacklist_file: Option<PathBuf>,
-    blacklist_rect: Option<(Vec2, Vec2)>,
 
     pub history_open: bool,
     pub history_contact: Option<String>,
     pub history_contacts: Vec<String>,
-    pub history_lines: Vec<PmLine>,
+    pub history: Log,
     pub history_contact_scroll: usize,
-    pub history_scroll: usize,
     log_dir: Option<PathBuf>,
-    history_contacts_rect: Option<(Vec2, Vec2)>,
-    history_log_rect: Option<(Vec2, Vec2)>,
 
     /// Outgoing detail queries for `online.rs` (`Up::WhisperDetails`).
     pub detail_queries: Vec<String>,
@@ -165,7 +211,6 @@ impl PmUi {
             next_seq: 0,
             saved_pos: HashMap::new(),
             all_hidden: false,
-            hidden_names: Vec::new(),
             moving: None,
             list_open: false,
             friends: Friends::new(),
@@ -175,16 +220,12 @@ impl PmUi {
             blacklist_selected: None,
             blacklist_scroll: 0,
             blacklist_file: None,
-            blacklist_rect: None,
             history_open: false,
             history_contact: None,
             history_contacts: Vec::new(),
-            history_lines: Vec::new(),
+            history: Log::default(),
             history_contact_scroll: 0,
-            history_scroll: 0,
             log_dir: None,
-            history_contacts_rect: None,
-            history_log_rect: None,
             detail_queries: Vec::new(),
             equip_views: Vec::new(),
             last_unread_ms: -UNREAD_COOLDOWN_MS,
@@ -195,11 +236,10 @@ impl PmUi {
     pub fn keep_in(&mut self, blacklist_file: PathBuf, log_dir: PathBuf) {
         self.blacklist.clear();
         if let Ok(text) = std::fs::read_to_string(&blacklist_file) {
-            for line in text.lines() {
-                let name = line.trim();
+            for name in text.lines().map(str::trim) {
                 if !name.is_empty()
                     && self.blacklist.len() < BLACKLIST_MAX
-                    && !self.blacklist.iter().any(|n| n.eq_ignore_ascii_case(name))
+                    && !self.is_blacklisted(name)
                 {
                     self.blacklist.push(name.to_string());
                 }
@@ -214,16 +254,8 @@ impl PmUi {
     }
 
     fn save_blacklist(&self) {
-        let Some(file) = &self.blacklist_file else {
-            return;
-        };
-        let body = self.blacklist.join("\n");
-        let written = file
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| std::fs::write(file, body));
-        if let Err(e) = written {
-            eprintln!("saving blacklist to {}: {e}", file.display());
+        if let Some(file) = &self.blacklist_file {
+            bar::write(file, self.blacklist.join("\n"));
         }
     }
 
@@ -254,32 +286,20 @@ impl PmUi {
 
     fn load_log(&self, contact: &str) -> Vec<PmLine> {
         let Some(path) = self.log_path(contact) else {
-            return self
-                .sessions
-                .iter()
-                .find(|s| s.name.eq_ignore_ascii_case(contact))
-                .map(|s| s.lines.clone())
-                .unwrap_or_default();
+            let session = self.with(contact).map(|i| &self.sessions[i]);
+            return session.map_or_else(Vec::new, |s| s.log.lines.clone());
         };
-        let Ok(text) = std::fs::read_to_string(&path) else {
-            return Vec::new();
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let read = |row: &str| {
+            let mut parts = row.splitn(4, '\t').map(str::to_string);
+            Some(PmLine {
+                time: parts.next()?,
+                sender: parts.next()?,
+                target: parts.next()?,
+                body: parts.next()?,
+            })
         };
-        let mut out = Vec::new();
-        for row in text.lines() {
-            let mut parts = row.splitn(4, '\t');
-            let (Some(time), Some(sender), Some(target), Some(body)) =
-                (parts.next(), parts.next(), parts.next(), parts.next())
-            else {
-                continue;
-            };
-            out.push(PmLine {
-                time: time.to_string(),
-                sender: sender.to_string(),
-                target: target.to_string(),
-                body: body.to_string(),
-            });
-        }
-        out
+        text.lines().filter_map(read).collect()
     }
 
     fn scan_history_contacts(&self) -> Vec<String> {
@@ -305,11 +325,27 @@ impl PmUi {
     }
 
     fn delete_log(&self, contact: &str) {
-        if let Some(path) = self.log_path(contact)
-            && Path::new(&path).exists()
-        {
+        if let Some(path) = self.log_path(contact) {
             let _ = std::fs::remove_file(path);
         }
+    }
+
+    /// The session with `name`.
+    pub fn with(&self, name: &str) -> Option<usize> {
+        let same = |s: &PmSession| s.name.eq_ignore_ascii_case(name);
+        self.sessions.iter().position(same)
+    }
+
+    /// Asks the server about session `i`'s hero.
+    fn ask(&mut self, i: usize) {
+        self.detail_queries.push(self.sessions[i].name.clone());
+    }
+
+    /// Closes window `i`, to open again where it stands.
+    fn hide(&mut self, i: usize) {
+        let s = &mut self.sessions[i];
+        (s.open, s.emotion_page) = (false, None);
+        self.saved_pos.insert(s.name.to_lowercase(), s.offset);
     }
 
     fn bump_seq(&mut self) -> u64 {
@@ -327,23 +363,17 @@ impl PmUi {
 
 /// Encodes a contact name as lowercase hex so any UTF-8 hero name maps to a safe filename.
 fn encode_contact_key(name: &str) -> String {
-    let mut out = String::with_capacity(name.len() * 2);
-    for b in name.to_lowercase().as_bytes() {
-        use std::fmt::Write;
-        let _ = write!(&mut out, "{b:02x}");
-    }
-    out
+    let bytes = name.to_lowercase().into_bytes();
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn decode_contact_key(hex: &str) -> Option<String> {
     if !hex.len().is_multiple_of(2) || hex.is_empty() {
         return None;
     }
-    let mut bytes = Vec::with_capacity(hex.len() / 2);
-    for i in (0..hex.len()).step_by(2) {
-        bytes.push(u8::from_str_radix(&hex[i..i + 2], 16).ok()?);
-    }
-    String::from_utf8(bytes).ok()
+    let byte = |i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok();
+    let bytes: Option<Vec<u8>> = (0..hex.len()).step_by(2).map(byte).collect();
+    String::from_utf8(bytes?).ok()
 }
 
 /// Formats the current wall clock as `YYYY-MM-DD HH:MM` (UTC) without external crates.
@@ -384,12 +414,8 @@ impl Ui {
     /// Updates a PM session with live details from the server (`Down::WhisperDetails`).
     pub fn apply_whisper_details(&mut self, d: net::WhisperDetails) {
         self.friend_details(&d);
-        if let Some(s) = self
-            .pm
-            .sessions
-            .iter_mut()
-            .find(|s| s.name.eq_ignore_ascii_case(&d.name))
-        {
+        if let Some(i) = self.pm.with(&d.name) {
+            let s = &mut self.pm.sessions[i];
             s.online = Some(d.online);
             s.details_asked = true;
             if d.online {
@@ -411,29 +437,19 @@ impl Ui {
         level: Option<u32>,
         open: bool,
     ) -> usize {
-        if let Some(i) = self
-            .pm
-            .sessions
-            .iter()
-            .position(|s| s.name.eq_ignore_ascii_case(name))
-        {
-            let seq = self.pm.bump_seq();
+        if open {
+            self.pm.all_hidden = false;
+        }
+        let seq = self.pm.bump_seq();
+        if let Some(i) = self.pm.with(name) {
             let s = &mut self.pm.sessions[i];
-            if level.is_some() {
-                s.level = level;
-            }
             s.seq = seq;
+            s.level = level.or(s.level);
             if open {
-                s.open = true;
-                s.unread = false;
-                if self.pm.all_hidden {
-                    self.pm.all_hidden = false;
-                }
+                (s.open, s.unread) = (true, false);
             }
-            if !s.details_asked {
-                s.details_asked = true;
-                let query = s.name.clone();
-                self.pm.detail_queries.push(query);
+            if !std::mem::replace(&mut s.details_asked, true) {
+                self.pm.ask(i);
             }
             return i;
         }
@@ -446,7 +462,6 @@ impl Ui {
                 .find(|s| s.open)
                 .map_or(Vec2::ZERO, |w| w.offset + WHISPER_STEP)
         });
-        let seq = self.pm.bump_seq();
         self.pm.sessions.push(PmSession {
             name: name.into(),
             id: None,
@@ -456,12 +471,12 @@ impl Ui {
             face: 0,
             donated: 0,
             nobility_rank: 0,
-            lines: Vec::new(),
+            log: Log::default(),
             input: TextInput::new(CHAT_MSG_LIMIT),
             offset,
             open,
+            concealed: false,
             unread: false,
-            scroll: 0,
             emotion_page: None,
             last_detail_ms: -DETAIL_COOLDOWN_MS,
             last_query_ms: self.clock,
@@ -469,10 +484,28 @@ impl Ui {
             details_asked: true,
         });
         self.pm.detail_queries.push(name.into());
-        if open && self.pm.all_hidden {
-            self.pm.all_hidden = false;
-        }
         self.pm.sessions.len() - 1
+    }
+
+    /// Keeps what `sender` said to `target` in session `i`, in its file and in the history if
+    /// that shows it.
+    fn record(&mut self, i: usize, sender: &str, target: &str, body: &str) {
+        let line = PmLine {
+            sender: sender.into(),
+            target: target.into(),
+            body: body.into(),
+            time: now_stamp(),
+        };
+        let pm = &mut self.pm;
+        pm.append_log(&pm.sessions[i].name, &line);
+        let s = &mut pm.sessions[i];
+        let contact = pm.history_contact.as_ref();
+        if pm.history_open && contact.is_some_and(|c| c.eq_ignore_ascii_case(&s.name)) {
+            pm.history.push(line.clone());
+        }
+        s.log.push(line);
+        let old = s.log.lines.len().saturating_sub(WHISPER_LINES);
+        s.log.lines.drain(..old);
     }
 
     /// Opens `name`'s PM window (or brings it to front), clearing unread without stealing focus.
@@ -506,65 +539,22 @@ impl Ui {
     /// Records an incoming whisper: creates/updates the session without auto-opening a closed
     /// window, and flashes its dock icon until clicked or replied to via `@name`.
     pub(super) fn receive_whisper(&mut self, sender: &str, body: &str, level: Option<u32>) {
-        let already_open = self
-            .pm
-            .sessions
-            .iter()
-            .find(|s| s.name.eq_ignore_ascii_case(sender))
-            .is_some_and(|s| s.open && !self.pm.all_hidden);
         let i = self.ensure_pm_session(sender, level, false);
-        let line = PmLine {
-            sender: sender.into(),
-            target: self.me.clone(),
-            body: body.into(),
-            time: now_stamp(),
-        };
-        let contact = self.pm.sessions[i].name.clone();
-        self.pm.append_log(&contact, &line);
+        let me = self.me.clone();
+        self.record(i, sender, &me, body);
         let s = &mut self.pm.sessions[i];
         s.online = Some(true);
-        s.lines.push(line.clone());
-        s.lines.drain(..s.lines.len().saturating_sub(WHISPER_LINES));
-        if !already_open {
-            s.unread = true;
-        }
+        s.unread |= !s.open;
         self.calls = self.calls.or(Some(UserAttentionType::Informational));
-        if self.pm.history_open
-            && self
-                .pm
-                .history_contact
-                .as_deref()
-                .is_some_and(|c| c.eq_ignore_ascii_case(&contact))
-        {
-            self.pm.history_lines.push(line);
-        }
     }
 
     /// Records a whisper sent from the main chat bar (`@name body`): stops unread flashing
     /// for `target`, keeps the session on the dock without popping open a closed window.
     pub(super) fn record_chat_bar_whisper(&mut self, sender: &str, target: &str, body: &str) {
         let i = self.ensure_pm_session(target, None, false);
-        let line = PmLine {
-            sender: sender.into(),
-            target: self.pm.sessions[i].name.clone(),
-            body: body.into(),
-            time: now_stamp(),
-        };
-        let contact = self.pm.sessions[i].name.clone();
-        self.pm.append_log(&contact, &line);
-        let s = &mut self.pm.sessions[i];
-        s.unread = false;
-        s.lines.push(line.clone());
-        s.lines.drain(..s.lines.len().saturating_sub(WHISPER_LINES));
-        if self.pm.history_open
-            && self
-                .pm
-                .history_contact
-                .as_deref()
-                .is_some_and(|c| c.eq_ignore_ascii_case(&contact))
-        {
-            self.pm.history_lines.push(line);
-        }
+        let target = self.pm.sessions[i].name.clone();
+        self.record(i, sender, &target, body);
+        self.pm.sessions[i].unread = false;
     }
 
     /// Sends what is typed in PM window `i`.
@@ -585,31 +575,11 @@ impl Ui {
 
     /// Says `body` in PM session `i`.
     pub(super) fn whisper(&mut self, i: usize, body: String) {
-        let w = &mut self.pm.sessions[i];
-        w.scroll = 0;
-        w.unread = false;
-        let name = w.name.clone();
-        let me = self.me.clone();
-        let line = PmLine {
-            sender: me.clone(),
-            target: name.clone(),
-            body: body.clone(),
-            time: now_stamp(),
-        };
-        w.lines.push(line.clone());
-        w.lines.drain(..w.lines.len().saturating_sub(WHISPER_LINES));
         let seq = self.pm.bump_seq();
-        self.pm.sessions[i].seq = seq;
-        self.pm.append_log(&name, &line);
-        if self.pm.history_open
-            && self
-                .pm
-                .history_contact
-                .as_deref()
-                .is_some_and(|c| c.eq_ignore_ascii_case(&name))
-        {
-            self.pm.history_lines.push(line);
-        }
+        let w = &mut self.pm.sessions[i];
+        (w.log.scroll, w.unread, w.seq) = (0, false, seq);
+        let (me, name) = (self.me.clone(), w.name.clone());
+        self.record(i, &me, &name, &body);
         let index = CHANNELS
             .iter()
             .position(|(c, _)| *c == Channel::Whisper)
@@ -630,56 +600,53 @@ impl Ui {
             return false;
         }
         self.pm.last_unread_ms = now;
-        let target = self
-            .pm
-            .dock_indices()
-            .into_iter()
-            .find(|&i| self.pm.sessions[i].unread);
-        let Some(i) = target else { return false };
-        let top = self.bring_pm_to_front(i);
-        self.pm.sessions[top].open = true;
-        self.pm.sessions[top].unread = false;
-        if self.pm.all_hidden {
-            self.pm.all_hidden = false;
+        let order = self.pm.dock_indices();
+        let unread = order.into_iter().find(|&i| self.pm.sessions[i].unread);
+        if let Some(i) = unread {
+            self.show_pm(i);
         }
+        unread.is_some()
+    }
+
+    /// Opens window `i` in front, to type in.
+    fn show_pm(&mut self, i: usize) -> usize {
+        let top = self.bring_pm_to_front(i);
+        let s = &mut self.pm.sessions[top];
+        (s.open, s.unread) = (true, false);
+        self.pm.all_hidden = false;
         self.chat_focus = ChatFocus::Whisper(top);
-        true
+        top
     }
 
     /// `CChatInfoMgr::SwitchShowAllChatDlg`: toggles hide/restore of all open PM windows.
     pub(super) fn toggle_conceal_pm(&mut self) {
-        if !self.pm.all_hidden {
-            let open_names: Vec<String> = self
-                .pm
-                .sessions
-                .iter()
-                .filter(|s| s.open)
-                .map(|s| s.name.clone())
-                .collect();
-            if open_names.is_empty() {
-                return;
+        if self.pm.all_hidden {
+            for s in self.pm.sessions.iter_mut().filter(|s| s.concealed) {
+                (s.open, s.unread) = (true, false);
             }
-            self.pm.hidden_names = open_names;
-            for s in &mut self.pm.sessions {
-                if s.open {
-                    self.pm.saved_pos.insert(s.name.to_lowercase(), s.offset);
-                    s.open = false;
-                    s.emotion_page = None;
+            self.pm.all_hidden = false;
+        } else if self.pm.sessions.iter().any(|s| s.open) {
+            for i in 0..self.pm.sessions.len() {
+                self.pm.sessions[i].concealed = self.pm.sessions[i].open;
+                if self.pm.sessions[i].open {
+                    self.pm.hide(i);
                 }
             }
             self.pm.all_hidden = true;
             if matches!(self.chat_focus, ChatFocus::Whisper(_)) {
                 self.chat_focus = ChatFocus::None;
             }
-        } else {
-            let names = std::mem::take(&mut self.pm.hidden_names);
-            for s in &mut self.pm.sessions {
-                if names.iter().any(|n| n.eq_ignore_ascii_case(&s.name)) {
-                    s.open = true;
-                    s.unread = false;
-                }
-            }
-            self.pm.all_hidden = false;
+        }
+    }
+
+    /// Keeps the focus on its window as window `i` goes to `to`, or away.
+    fn refocus(&mut self, i: usize, to: Option<usize>) {
+        if let ChatFocus::Whisper(f) = self.chat_focus {
+            self.chat_focus = match to {
+                Some(to) if f == i => ChatFocus::Whisper(to),
+                None if f == i => ChatFocus::None,
+                _ => ChatFocus::Whisper(f - usize::from(f > i)),
+            };
         }
     }
 
@@ -690,69 +657,50 @@ impl Ui {
         let session = self.pm.sessions.remove(i);
         self.pm.sessions.push(session);
         let top = self.pm.sessions.len() - 1;
-        if let ChatFocus::Whisper(f) = self.chat_focus {
-            self.chat_focus = if f == i {
-                ChatFocus::Whisper(top)
-            } else if f > i {
-                ChatFocus::Whisper(f - 1)
-            } else {
-                ChatFocus::Whisper(f)
-            };
-        }
+        self.refocus(i, Some(top));
         top
     }
 
     fn minimize_pm(&mut self, i: usize) {
-        if let Some(s) = self.pm.sessions.get_mut(i) {
-            self.pm.saved_pos.insert(s.name.to_lowercase(), s.offset);
-            s.open = false;
-            s.emotion_page = None;
-        }
-        if self.chat_focus == ChatFocus::Whisper(i) {
+        self.pm.hide(i);
+        self.lose_focus(ChatFocus::Whisper(i));
+    }
+
+    fn close_pm_session(&mut self, i: usize) {
+        self.pm.hide(i);
+        self.pm.sessions.remove(i);
+        self.refocus(i, None);
+    }
+
+    /// Stops typing in `field`.
+    pub(super) fn lose_focus(&mut self, field: ChatFocus) {
+        if self.chat_focus == field {
             self.chat_focus = ChatFocus::None;
         }
     }
 
-    fn close_pm_session(&mut self, i: usize) {
-        if i < self.pm.sessions.len() {
-            let removed = self.pm.sessions.remove(i);
-            self.pm
-                .saved_pos
-                .insert(removed.name.to_lowercase(), removed.offset);
-            self.pm
-                .hidden_names
-                .retain(|n| !n.eq_ignore_ascii_case(&removed.name));
-            if let ChatFocus::Whisper(f) = self.chat_focus {
-                self.chat_focus = if f == i {
-                    ChatFocus::None
-                } else if f > i {
-                    ChatFocus::Whisper(f - 1)
-                } else {
-                    ChatFocus::Whisper(f)
-                };
-            }
-        }
+    fn close_blacklist(&mut self) {
+        self.pm.blacklist_open = false;
+        self.lose_focus(ChatFocus::Blacklist);
+    }
+
+    fn close_contacts(&mut self) {
+        self.pm.list_open = false;
+        self.lose_focus(ChatFocus::Friend);
     }
 
     /// Closes the top-most PM sub-window (emotion popup, blacklist, history, contact list, or
     /// open PM window) on Escape. Returns true if something was closed.
     pub(super) fn close_top_pm(&mut self) -> bool {
         if self.pm.blacklist_open {
-            self.pm.blacklist_open = false;
-            if self.chat_focus == ChatFocus::Blacklist {
-                self.chat_focus = ChatFocus::None;
-            }
+            self.close_blacklist();
             return true;
         }
-        if self.pm.history_open {
-            self.pm.history_open = false;
+        if std::mem::take(&mut self.pm.history_open) {
             return true;
         }
         if self.pm.list_open {
-            self.pm.list_open = false;
-            if self.chat_focus == ChatFocus::Friend {
-                self.chat_focus = ChatFocus::None;
-            }
+            self.close_contacts();
             return true;
         }
         for i in (0..self.pm.sessions.len()).rev() {
@@ -779,19 +727,17 @@ impl Ui {
 
     pub(super) fn blacklist_add_current(&mut self) {
         let name = self.pm.blacklist_input.text.trim().to_string();
-        if name.is_empty() {
+        let refused = if name.is_empty() {
             return;
-        }
-        if name.eq_ignore_ascii_case(&self.me) {
-            self.refuse("pm_black_self");
-            return;
-        }
-        if self.pm.is_blacklisted(&name) {
-            self.refuse("pm_black_exists");
-            return;
-        }
-        if self.pm.blacklist.len() >= BLACKLIST_MAX {
-            self.refuse("pm_black_full");
+        } else if name.eq_ignore_ascii_case(&self.me) {
+            Some("pm_black_self")
+        } else if self.pm.is_blacklisted(&name) {
+            Some("pm_black_exists")
+        } else {
+            (self.pm.blacklist.len() >= BLACKLIST_MAX).then_some("pm_black_full")
+        };
+        if let Some(key) = refused {
+            self.refuse(key);
             return;
         }
         self.pm.blacklist.push(name);
@@ -801,16 +747,10 @@ impl Ui {
     }
 
     fn blacklist_delete_selected(&mut self) {
-        let Some(i) = self.pm.blacklist_selected else {
-            return;
-        };
-        if i < self.pm.blacklist.len() {
-            self.pm.blacklist.remove(i);
-            self.pm.blacklist_selected = if self.pm.blacklist.is_empty() {
-                None
-            } else {
-                Some(i.min(self.pm.blacklist.len() - 1))
-            };
+        let list = &mut self.pm.blacklist;
+        if let Some(i) = self.pm.blacklist_selected.filter(|&i| i < list.len()) {
+            list.remove(i);
+            self.pm.blacklist_selected = list.len().checked_sub(1).map(|last| i.min(last));
             self.pm.save_blacklist();
         }
     }
@@ -822,29 +762,21 @@ impl Ui {
             .map(str::to_string)
             .or_else(|| self.pm.history_contact.clone())
             .or_else(|| self.pm.history_contacts.first().cloned());
-        if let Some(ref name) = chosen
-            && !self
-                .pm
-                .history_contacts
-                .iter()
-                .any(|c| c.eq_ignore_ascii_case(name))
-        {
-            self.pm.history_contacts.push(name.clone());
-            self.pm.history_contacts.sort_by_key(|a| a.to_lowercase());
+        if let Some(name) = &chosen {
+            let same = |c: &String| c.eq_ignore_ascii_case(name);
+            if !self.pm.history_contacts.iter().any(same) {
+                self.pm.history_contacts.push(name.clone());
+                self.pm.history_contacts.sort_by_key(|a| a.to_lowercase());
+            }
         }
-        self.pm.history_contact = chosen.clone();
-        self.pm.history_lines = chosen
-            .as_deref()
-            .map(|c| self.pm.load_log(c))
-            .unwrap_or_default();
-        self.pm.history_scroll = 0;
+        self.select_history_contact(chosen);
         self.pm.history_open = true;
     }
 
-    fn select_history_contact(&mut self, name: &str) {
-        self.pm.history_contact = Some(name.to_string());
-        self.pm.history_lines = self.pm.load_log(name);
-        self.pm.history_scroll = 0;
+    fn select_history_contact(&mut self, contact: Option<String>) {
+        let lines = contact.as_deref().map(|c| self.pm.load_log(c));
+        self.pm.history = Log::of(lines.unwrap_or_default());
+        self.pm.history_contact = contact;
     }
 
     /// A PM window control key: `(session_index, control_key)`.
@@ -869,41 +801,12 @@ impl Ui {
             }
             return true;
         }
-        match key {
-            LIST_KEY => {
-                let offset = self.offsets.get("2002").copied().unwrap_or(Vec2::ZERO);
-                self.moving = Some(("2002", self.mouse - offset));
-                true
-            }
-            BLACK_KEY => {
-                let offset = self.offsets.get("239").copied().unwrap_or(Vec2::ZERO);
-                self.moving = Some(("239", self.mouse - offset));
-                true
-            }
-            "2002-name" => {
-                self.chat_focus = ChatFocus::Friend;
-                true
-            }
-            "239-1700" => {
-                self.chat_focus = ChatFocus::Blacklist;
-                true
-            }
-            HISTORY_KEY => {
-                let offset = self.offsets.get("218").copied().unwrap_or(Vec2::ZERO);
-                self.moving = Some(("218", self.mouse - offset));
-                true
-            }
-            _ => false,
-        }
-    }
-
-    pub(super) fn pm_release(&mut self, down: Option<&str>) -> Option<Hit> {
-        let down = down?;
-        let over = self.hit(self.mouse);
-        if over != Some(down) {
-            return None;
-        }
-        self.pm_activate(down)
+        self.chat_focus = match key {
+            "2002-name" => ChatFocus::Friend,
+            "239-1700" => ChatFocus::Blacklist,
+            _ => return false,
+        };
+        true
     }
 
     pub(super) fn pm_activate(&mut self, down: &str) -> Option<Hit> {
@@ -917,16 +820,14 @@ impl Ui {
                 "2232-2334" => self.minimize_pm(i),
                 "2232-2336" => self.close_pm_session(i),
                 "2232-2331" => {
-                    let cur = self.pm.sessions[i].emotion_page;
-                    self.pm.sessions[i].emotion_page = if cur.is_some() { None } else { Some(0) };
+                    let page = &mut self.pm.sessions[i].emotion_page;
+                    *page = page.is_none().then_some(0);
                 }
                 "2232-2332" => {
-                    let name = self.pm.sessions[i].name.clone();
-                    self.open_pm_history(Some(&name));
+                    self.open_pm_history(Some(&self.pm.sessions[i].name.clone()));
                 }
                 "2232-2333" => {
-                    let name = self.pm.sessions[i].name.clone();
-                    self.open_blacklist(Some(&name));
+                    self.open_blacklist(Some(&self.pm.sessions[i].name.clone()));
                 }
                 "2232-2337" => {
                     let s = &mut self.pm.sessions[i];
@@ -935,8 +836,7 @@ impl Ui {
                         if let Some(id) = s.id {
                             self.pm.equip_views.push(id);
                         } else {
-                            let name = s.name.clone();
-                            self.pm.detail_queries.push(name);
+                            self.pm.ask(i);
                         }
                     }
                 }
@@ -947,10 +847,8 @@ impl Ui {
                 }
                 "2338-2003" => {
                     let pages = self.emotions.len().div_ceil(EMOTE_PER_PAGE).max(1);
-                    if let Some(page) = &mut self.pm.sessions[i].emotion_page
-                        && *page + 1 < pages
-                    {
-                        *page += 1;
+                    if let Some(page) = &mut self.pm.sessions[i].emotion_page {
+                        *page = (*page + 1).min(pages - 1);
                     }
                 }
                 other if let Some(idx) = index::<u32>(other, "pm-emote ") => {
@@ -970,218 +868,94 @@ impl Ui {
             return Some(Hit::Click);
         }
         match down {
-            "pm-conceal" => {
-                self.toggle_conceal_pm();
-                Some(Hit::Click)
-            }
-            "pm-more" => {
-                self.pm.list_open = !self.pm.list_open;
-                Some(Hit::Click)
-            }
-            "2002-2334" => {
-                self.pm.list_open = false;
-                if self.chat_focus == ChatFocus::Friend {
-                    self.chat_focus = ChatFocus::None;
-                }
-                Some(Hit::Click)
-            }
-            "239-1696" => {
-                self.pm.blacklist_open = false;
-                if self.chat_focus == ChatFocus::Blacklist {
-                    self.chat_focus = ChatFocus::None;
-                }
-                Some(Hit::Click)
-            }
-            "239-1698" => {
-                self.blacklist_add_current();
-                Some(Hit::Click)
-            }
-            "239-1697" => {
-                self.blacklist_delete_selected();
-                Some(Hit::Click)
-            }
-            "218-1657" => {
-                self.pm.history_open = false;
-                Some(Hit::Click)
-            }
+            "pm-conceal" => self.toggle_conceal_pm(),
+            "pm-more" => self.pm.list_open = !self.pm.list_open,
+            "2002-2334" => self.close_contacts(),
+            "239-1696" => self.close_blacklist(),
+            "239-1698" => self.blacklist_add_current(),
+            "239-1697" => self.blacklist_delete_selected(),
+            "218-1657" => self.pm.history_open = false,
             "218-1655" => {
-                if let Some(contact) = self.pm.history_contact.clone() {
-                    self.pm.delete_log(&contact);
-                    self.pm.history_lines.clear();
-                    self.pm.history_scroll = 0;
+                if let Some(contact) = &self.pm.history_contact {
+                    self.pm.delete_log(contact);
+                    self.pm.history = Log::default();
                     self.pm.history_contacts = self.pm.scan_history_contacts();
                 }
-                Some(Hit::Click)
             }
-            "218-2406" => {
-                self.pm.history_scroll = self.pm.history_scroll.saturating_add(10);
-                Some(Hit::Click)
-            }
+            "218-2406" => self.pm.history.scroll += 10,
             "218-1569" => {
-                self.pm.history_scroll = self.pm.history_scroll.saturating_sub(10);
-                Some(Hit::Click)
+                self.pm.history.scroll = self.pm.history.scroll.saturating_sub(10);
             }
-            other if let Some(idx) = index::<usize>(other, "pm-dock ") => {
-                if idx < self.pm.sessions.len() {
-                    let top = self.bring_pm_to_front(idx);
-                    self.pm.sessions[top].open = true;
-                    self.pm.sessions[top].unread = false;
-                    if self.pm.all_hidden {
-                        self.pm.all_hidden = false;
+            _ => {
+                if let Some(i) = index(down, "pm-dock ").or_else(|| index(down, "pm-list ")) {
+                    if i < self.pm.sessions.len() {
+                        let top = self.show_pm(i);
+                        self.pm.sessions[top].last_query_ms = now;
+                        self.pm.ask(top);
                     }
-                    self.pm.sessions[top].last_query_ms = self.clock;
-                    let name = self.pm.sessions[top].name.clone();
-                    self.pm.detail_queries.push(name);
-                    self.chat_focus = ChatFocus::Whisper(top);
-                }
-                Some(Hit::Click)
-            }
-            other if let Some(idx) = index(other, "pm-list ") => {
-                if idx < self.pm.sessions.len() {
-                    let top = self.bring_pm_to_front(idx);
-                    self.pm.sessions[top].open = true;
-                    self.pm.sessions[top].unread = false;
-                    if self.pm.all_hidden {
-                        self.pm.all_hidden = false;
+                } else if let Some(i) = index(down, "pm-black-row ") {
+                    self.pm.blacklist_selected = Some(i);
+                } else if let Some(i) = index::<usize>(down, "pm-hist-contact ") {
+                    if let Some(name) = self.pm.history_contacts.get(i) {
+                        self.select_history_contact(Some(name.clone()));
                     }
-                    self.pm.sessions[top].last_query_ms = self.clock;
-                    let name = self.pm.sessions[top].name.clone();
-                    self.pm.detail_queries.push(name);
-                    self.chat_focus = ChatFocus::Whisper(top);
+                } else {
+                    return None;
                 }
-                Some(Hit::Click)
             }
-            other if let Some(idx) = index(other, "pm-black-row ") => {
-                if idx < self.pm.blacklist.len() {
-                    self.pm.blacklist_selected = Some(idx);
-                }
-                Some(Hit::Click)
-            }
-            other if let Some(idx) = index::<usize>(other, "pm-hist-contact ") => {
-                if let Some(name) = self.pm.history_contacts.get(idx).cloned() {
-                    self.select_history_contact(&name);
-                }
-                Some(Hit::Click)
-            }
-            _ => None,
         }
+        Some(Hit::Click)
     }
 
     pub(super) fn scroll_pm(&mut self, delta: i32) -> bool {
-        let inside =
-            |at: Vec2, size: Vec2| self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all();
-        if self.pm.history_open {
-            if let Some((at, size)) = self.pm.history_log_rect
-                && inside(at, size)
-            {
-                if delta > 0 {
-                    self.pm.history_scroll = self.pm.history_scroll.saturating_add(delta as usize);
-                } else {
-                    self.pm.history_scroll = self
-                        .pm
-                        .history_scroll
-                        .saturating_sub(delta.unsigned_abs() as usize);
-                }
-                return true;
-            }
-            if let Some((at, size)) = self.pm.history_contacts_rect
-                && inside(at, size)
-            {
-                if delta < 0 {
-                    self.pm.history_contact_scroll = self
-                        .pm
-                        .history_contact_scroll
-                        .saturating_add(delta.unsigned_abs() as usize);
-                } else {
-                    self.pm.history_contact_scroll = self
-                        .pm
-                        .history_contact_scroll
-                        .saturating_sub(delta as usize);
-                }
-                return true;
-            }
-        }
-        if self.pm.blacklist_open
-            && let Some((at, size)) = self.pm.blacklist_rect
-            && inside(at, size)
+        let over = |key, at, size| {
+            let home = self.at(key);
+            home.is_some_and(|home| kit::inside(self.mouse, home + at, size))
+        };
+        let whisper = |s: &PmSession| s.open && over(WINDOW_KEY, s.offset + LOG_AT, LOG_SIZE);
+        // Lists go down as logs go up.
+        let (scroll, by) = if self.pm.history_open
+            && over(HISTORY_KEY, HISTORY_LOG_AT, HISTORY_LOG_SIZE)
         {
-            if delta < 0 {
-                self.pm.blacklist_scroll = self
-                    .pm
-                    .blacklist_scroll
-                    .saturating_add(delta.unsigned_abs() as usize);
-            } else {
-                self.pm.blacklist_scroll = self.pm.blacklist_scroll.saturating_sub(delta as usize);
-            }
-            return true;
-        }
-        if self.pm.list_open
-            && let Some((at, size)) = self.pm.friends.rect
-            && inside(at, size)
+            (&mut self.pm.history.scroll, delta)
+        } else if self.pm.history_open
+            && over(HISTORY_KEY, HISTORY_CONTACTS_AT, HISTORY_CONTACTS_SIZE)
         {
-            if delta < 0 {
-                self.pm.friends.scroll = self
-                    .pm
-                    .friends
-                    .scroll
-                    .saturating_add(delta.unsigned_abs() as usize);
-            } else {
-                self.pm.friends.scroll = self.pm.friends.scroll.saturating_sub(delta as usize);
-            }
-            return true;
-        }
-        // Check open PM windows from top-most to bottom-most.
-        if let Some(home) = self.at(WINDOW_KEY) {
-            for i in (0..self.pm.sessions.len()).rev() {
-                if !self.pm.sessions[i].open {
-                    continue;
-                }
-                let origin = home + self.pm.sessions[i].offset;
-                if inside(origin + LOG_AT, LOG_SIZE) {
-                    let s = &mut self.pm.sessions[i];
-                    if delta > 0 {
-                        s.scroll = s.scroll.saturating_add(delta as usize);
-                    } else {
-                        s.scroll = s.scroll.saturating_sub(delta.unsigned_abs() as usize);
-                    }
-                    return true;
-                }
-            }
-        }
-        false
+            (&mut self.pm.history_contact_scroll, -delta)
+        } else if self.pm.blacklist_open && over(BLACK_KEY, BLACKLIST_LIST_AT, BLACKLIST_LIST_SIZE)
+        {
+            (&mut self.pm.blacklist_scroll, -delta)
+        } else if self.pm.list_open && over(LIST_KEY, friends::INNER_AT, friends::INNER_SIZE) {
+            (&mut self.pm.friends.scroll, -delta)
+        } else if let Some(i) = self.pm.sessions.iter().rposition(whisper) {
+            (&mut self.pm.sessions[i].log.scroll, delta)
+        } else {
+            return false;
+        };
+        *scroll = scroll.saturating_add_signed(by as isize);
+        true
     }
 
     /// Hover tooltip text for PM dock controls, and PM toolbar icons.
     /// Rendered from `Ui::overlay` via `text_tip` (never an item icon tooltip).
     pub(super) fn pm_tip(&self) -> Option<String> {
         let hit = self.hit(self.mouse)?;
-        if hit == "pm-conceal" {
-            let key = if self.pm.all_hidden {
-                "pm_tip_restore"
-            } else {
-                "pm_tip_conceal"
-            };
-            return Some(data::text(key).to_string());
-        }
-        if hit == "pm-more" {
-            return Some(data::text("pm_contacts").to_string());
-        }
-        if let Some(idx) = index::<usize>(hit, "pm-dock ") {
-            return self.pm.sessions.get(idx).map(|s| s.name.clone());
-        }
-        if let Some((i, ctrl)) = Self::pm_key(hit)
-            && i < self.pm.sessions.len()
-        {
-            return match ctrl {
-                "2232-2331" => Some(data::text("pm_tip_emotion").to_string()),
-                "2232-2332" => Some(data::text("pm_tip_history").to_string()),
-                "2232-2333" => Some(data::text("pm_tip_blacklist").to_string()),
-                "2232-2334" => Some(data::text("pm_tip_minimize").to_string()),
-                "2232-2337" => Some(data::text("pm_tip_details").to_string()),
-                _ => None,
-            };
-        }
-        None
+        let control = Self::pm_key(hit).map_or(hit, |(_, control)| control);
+        let key = match control {
+            "pm-conceal" if self.pm.all_hidden => "pm_tip_restore",
+            "pm-conceal" => "pm_tip_conceal",
+            "pm-more" => "pm_contacts",
+            "2232-2331" => "pm_tip_emotion",
+            "2232-2332" => "pm_tip_history",
+            "2232-2333" => "pm_tip_blacklist",
+            "2232-2334" => "pm_tip_minimize",
+            "2232-2337" => "pm_tip_details",
+            _ => {
+                let i = index::<usize>(hit, "pm-dock ")?;
+                return self.pm.sessions.get(i).map(|s| s.name.clone());
+            }
+        };
+        Some(data::text(key).to_string())
     }
 
     /// Draws the PM dock (`CSConceal` + up to 6 `32×32` face icons + `CSMore`) above the
@@ -1199,32 +973,13 @@ impl Ui {
         // or concealed PM window to toggle; flashes at 200 ms while concealed.
         let any_open = self.pm.sessions.iter().any(|s| s.open);
         if any_open || self.pm.all_hidden {
-            let conceal_held = self.held("pm-conceal");
-            let conceal_flash =
-                self.pm.all_hidden && ((now / CONCEAL_FLASH_MS) as u64).is_multiple_of(2);
-            let conceal_tex = if conceal_held || conceal_flash {
-                CONCEAL_CLICK_TEX
-            } else {
-                CONCEAL_TEX
-            };
+            let flash = self.pm.all_hidden && ((now / CONCEAL_FLASH_MS) as u64).is_multiple_of(2);
+            let lit = flash || self.held("pm-conceal");
+            let tex = if lit { CONCEAL_CLICK_TEX } else { CONCEAL_TEX };
             // Solid art is 15×27 with visual centroid y=12.45; offset +4 centers it in the 32px row.
-            let art_size = Vec2::new(15.0, 27.0);
-            let hit_size = Vec2::new(24.0, DOCK_ICON);
             let art_at = Vec2::new(x + 4.0, origin.y + 4.0);
-            if let Some(ts) = pen.gfx.texture_size(conceal_tex) {
-                pen.f.quad(
-                    conceal_tex,
-                    art_at,
-                    art_size,
-                    [
-                        0.0,
-                        0.0,
-                        (art_size.x / ts.x).min(1.0),
-                        (art_size.y / ts.y).min(1.0),
-                    ],
-                    WHITE,
-                );
-            }
+            Self::corner(pen, tex, art_at, Vec2::new(15.0, 27.0));
+            let hit_size = Vec2::new(24.0, DOCK_ICON);
             self.hot
                 .push(("pm-conceal".into(), Vec2::new(x, origin.y), hit_size, true));
             x += hit_size.x + DOCK_GAP;
@@ -1239,34 +994,22 @@ impl Ui {
             let s = &self.pm.sessions[idx];
             let base = Vec2::new(x, origin.y);
             let shake_on = s.unread && beat.is_multiple_of(2);
-            let shake = if shake_on {
-                if (beat / 2).is_multiple_of(2) {
-                    Vec2::new(-1.0, 1.0)
-                } else {
-                    Vec2::new(1.0, 1.0)
-                }
+            let side = if (beat / 2).is_multiple_of(2) {
+                -1.0
             } else {
-                Vec2::ZERO
+                1.0
             };
-            let at = base + shake;
-            let face_path = profile::face(s.body, s.face);
-            if pen.gfx.texture_size(&face_path).is_some() {
-                pen.f.sprite(&face_path, at, Vec2::splat(DOCK_ICON));
+            let at = if shake_on {
+                base + Vec2::new(side, 1.0)
             } else {
-                pen.fill(at, Vec2::splat(DOCK_ICON), kit::WELL);
-            }
+                base
+            };
+            pen.picture(&profile::face(s.body, s.face), at, Vec2::splat(DOCK_ICON));
             if shake_on {
-                if pen.gfx.texture_size(FLASH_TEX).is_some() {
-                    pen.f.sprite(FLASH_TEX, at, Vec2::splat(DOCK_ICON));
-                } else {
-                    pen.outline(at, Vec2::splat(DOCK_ICON), GOLD_COLOR);
-                }
+                pen.picture(FLASH_TEX, at, Vec2::splat(DOCK_ICON));
             }
-            pen.outline(
-                at,
-                Vec2::splat(DOCK_ICON),
-                if s.open { GOLD_COLOR } else { kit::BRASS_DARK },
-            );
+            let edge = if s.open { GOLD_COLOR } else { kit::BRASS_DARK };
+            pen.outline(at, Vec2::splat(DOCK_ICON), edge);
             self.hot
                 .push((format!("pm-dock {idx}"), base, Vec2::splat(DOCK_ICON), true));
             x += DOCK_ICON + DOCK_GAP;
@@ -1275,35 +1018,29 @@ impl Ui {
         // `CSMore` (`>>`, toggles `CDlgFriendList` 0-2002).
         // Solid art is 19×20 with visual centroid y=9.13; offset +7 centers it in the 32px row.
         let more_held = self.held("pm-more") || self.pm.list_open;
-        let more_tex = if more_held { MORE_CLICK_TEX } else { MORE_TEX };
-        let more_art = Vec2::new(19.0, 20.0);
+        let tex = if more_held { MORE_CLICK_TEX } else { MORE_TEX };
         let more_hit = Vec2::new(26.0, DOCK_ICON);
         let more_at = Vec2::new(x + 3.0, origin.y + 7.0);
-        if let Some(ts) = pen.gfx.texture_size(more_tex) {
-            pen.f.quad(
-                more_tex,
-                more_at,
-                more_art,
-                [
-                    0.0,
-                    0.0,
-                    (more_art.x / ts.x).min(1.0),
-                    (more_art.y / ts.y).min(1.0),
-                ],
-                WHITE,
-            );
-        }
+        Self::corner(pen, tex, more_at, Vec2::new(19.0, 20.0));
         self.hot
             .push(("pm-more".into(), Vec2::new(x, origin.y), more_hit, true));
+    }
+
+    /// The picture in the top left corner of the texture `tex`.
+    pub(super) fn corner(pen: &mut Pen, tex: &str, at: Vec2, size: Vec2) {
+        if let Some(whole) = pen.gfx.texture_size(tex) {
+            let part = (size / whole).min(Vec2::ONE);
+            let uv = [0.0, 0.0, part.x, part.y];
+            pen.f.quad(tex, at, size, uv, WHITE);
+        }
     }
 
     /// Draws all open PM windows (`0-2232`), contact list (`0-2002`), blacklist (`0-239`), and
     /// chat history log (`0-218`).
     pub(super) fn pm_windows(&mut self, pen: &mut Pen) {
-        let now = self.clock;
         self.pm_dock(pen);
         self.pm_chat_windows(pen);
-        self.ask_friends(now);
+        self.ask_friends(self.clock);
         self.contact_list(pen);
         self.pm_blacklist_window(pen);
         self.pm_history_window(pen);
@@ -1321,8 +1058,7 @@ impl Ui {
             }
             if now - self.pm.sessions[i].last_query_ms >= STATUS_REFRESH_MS {
                 self.pm.sessions[i].last_query_ms = now;
-                let q = self.pm.sessions[i].name.clone();
-                self.pm.detail_queries.push(q);
+                self.pm.ask(i);
             }
             self.pm.sessions[i].offset = self.pm.sessions[i].offset.clamp(-home, limit);
             let origin = home + self.pm.sessions[i].offset;
@@ -1400,48 +1136,18 @@ impl Ui {
             }
 
             // Message log (`2232-2005`, scrollable, `#C8FA96` sender name + white body with emotes).
-            let log_at = origin + LOG_AT;
-            let rows = (LOG_SIZE.y / CHAT_LINE) as usize;
-            let mut wrapped: Vec<Vec<Piece>> = Vec::new();
-            let lines = self.pm.sessions[i].lines.clone();
-            for line in &lines {
-                self.wrap_chat(
-                    &[(HEADER_COLOR, &line.sender)],
-                    LOG_SIZE.x - 12.0,
-                    &mut wrapped,
-                );
-                self.wrap_chat(&[(WHITE, &line.body)], LOG_SIZE.x - 12.0, &mut wrapped);
-            }
-            let max_scroll = wrapped.len().saturating_sub(rows);
-            self.pm.sessions[i].scroll = self.pm.sessions[i].scroll.min(max_scroll);
-            let end = wrapped.len() - self.pm.sessions[i].scroll;
-            let start = end.saturating_sub(rows);
-            for (r, row) in wrapped[start..end].iter().enumerate() {
-                self.rich(
-                    pen,
-                    row,
-                    log_at + Vec2::new(4.0, 2.0 + r as f32 * CHAT_LINE),
-                );
-            }
-            if max_scroll > 0 {
-                let track_h = LOG_SIZE.y - 6.0;
-                let thumb_h = ((rows as f32 / wrapped.len() as f32) * track_h).clamp(14.0, track_h);
-                let frac = 1.0 - (self.pm.sessions[i].scroll as f32 / max_scroll as f32);
-                let thumb_y = log_at.y + 3.0 + frac * (track_h - thumb_h);
-                pen.fill(
-                    Vec2::new(log_at.x + LOG_SIZE.x - 5.0, thumb_y),
-                    Vec2::new(3.0, thumb_h),
-                    kit::BRASS,
-                );
-            }
+            let mut log = std::mem::take(&mut self.pm.sessions[i].log);
+            let ink = Vec2::new(4.0, 2.0);
+            self.said_log(pen, &mut log, (origin + LOG_AT, LOG_SIZE), 3.0, ink, false);
+            self.pm.sessions[i].log = log;
 
             // Multi-line input box (`2232-2007`).
             let input_at = origin + INPUT_AT;
             self.hot
                 .push(("2232-2007".into(), input_at, INPUT_SIZE, false));
             let focused = self.chat_focus == ChatFocus::Whisper(i);
-            let input = self.pm.sessions[i].input.clone();
-            self.draw_multiline_input(pen, input_at, INPUT_SIZE, &input, focused);
+            let input = &self.pm.sessions[i].input;
+            self.draw_multiline_input(pen, input_at, INPUT_SIZE, input, focused);
 
             // Inline emotion picker (`2232-2338`, `CSEmotionBG.bmp`, 7×3 per page).
             if let Some(page) = self.pm.sessions[i].emotion_page {
@@ -1476,8 +1182,8 @@ impl Ui {
             }
 
             // Suffix all hit boxes in this window with `#{i}`.
+            let suffix = format!("#{i}");
             for (key, ..) in &mut self.hot[first..] {
-                let suffix = format!("#{i}");
                 if !key.ends_with(&suffix) {
                     key.push_str(&suffix);
                 }
@@ -1487,7 +1193,74 @@ impl Ui {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    /// A log's rows in its box, `ink` from its corner, and beside them where they stand among
+    /// all, `edge` from its sides. `stamped`, each says when.
+    fn said_log(
+        &self,
+        pen: &mut Pen,
+        log: &mut Log,
+        (at, size): (Vec2, Vec2),
+        edge: f32,
+        ink: Vec2,
+        stamped: bool,
+    ) {
+        let rows = log.rows.get_or_insert_with(|| {
+            let mut rows = Vec::new();
+            let width = size.x - 8.0 - ink.x;
+            for line in &log.lines {
+                let stamp = format!("[{}] {}", line.time, line.sender);
+                let head = if stamped { &stamp } else { &line.sender };
+                self.wrap_chat(&[(HEADER_COLOR, head)], width, &mut rows);
+                self.wrap_chat(&[(WHITE, &line.body)], width, &mut rows);
+            }
+            rows
+        });
+        let shown = ((size.y - 6.0) / CHAT_LINE) as usize;
+        let most = rows.len().saturating_sub(shown);
+        log.scroll = log.scroll.min(most);
+        for (r, row) in rows[most - log.scroll..].iter().take(shown).enumerate() {
+            self.rich(pen, row, at + ink + Vec2::Y * (r as f32 * CHAT_LINE));
+        }
+        if most > 0 {
+            let track = size.y - 2.0 * edge;
+            let least = 8.0 + 2.0 * edge;
+            let thumb = (shown as f32 / rows.len() as f32 * track).clamp(least, track);
+            let along = 1.0 - log.scroll as f32 / most as f32;
+            let thumb_at = Vec2::new(size.x - edge - 2.0, edge + along * (track - thumb));
+            pen.fill(at + thumb_at, Vec2::new(3.0, thumb), kit::BRASS);
+        }
+    }
+
+    /// The names of a list in its box from the `scroll`th on: gives which that was.
+    fn name_list(
+        &mut self,
+        pen: &mut Pen,
+        (at, size): (Vec2, Vec2),
+        look: Names,
+        names: &[String],
+        chosen: Option<usize>,
+        scroll: usize,
+    ) -> usize {
+        Self::well(pen, at, size);
+        let shown = (size.y / look.row) as usize;
+        let scroll = scroll.min(names.len().saturating_sub(shown));
+        for (r, name) in names[scroll..].iter().take(shown).enumerate() {
+            let i = scroll + r;
+            let row_at = at + Vec2::new(2.0, 2.0 + r as f32 * look.row);
+            let row = Vec2::new(size.x - 4.0, look.row - look.gap);
+            let lit = chosen == Some(i);
+            if lit {
+                pen.fill(row_at, row, look.chosen);
+            }
+            let ink = if lit { look.ink } else { WHITE };
+            let width = row.x - look.pad.x - 2.0 - look.gap;
+            self.fitted(pen, name, row_at + look.pad, width, PX, ink);
+            self.hot
+                .push((format!("{} {i}", look.key), row_at, row, true));
+        }
+        scroll
+    }
+
     fn draw_multiline_input(
         &self,
         pen: &mut Pen,
@@ -1496,7 +1269,6 @@ impl Ui {
         input: &TextInput,
         focused: bool,
     ) {
-        let now = self.clock;
         let pad = 4.0;
         let max_w = (size.x - pad * 2.0).max(1.0);
         let max_rows = ((size.y - pad * 2.0) / CHAT_LINE).floor().max(1.0) as usize;
@@ -1506,11 +1278,7 @@ impl Ui {
         let mut w = 0.0f32;
         let mut buf = [0u8; 4];
         for (byte_i, ch) in input.text.char_indices() {
-            let cw = if self.emote_index(ch).is_some() {
-                INLINE_EMOTION
-            } else {
-                self.font.width(ch.encode_utf8(&mut buf), PX)
-            };
+            let cw = self.rich_width(ch.encode_utf8(&mut buf));
             if w + cw > max_w && byte_i > row_start {
                 rows.push((row_start, byte_i));
                 row_start = byte_i;
@@ -1531,14 +1299,10 @@ impl Ui {
             if a < b {
                 self.rich_line(pen, &input.text[a..b], Vec2::new(at.x + pad, y), WHITE);
             }
-            if focused && first_row + r == cursor_row && ((now as u64) / 500).is_multiple_of(2) {
+            if focused && first_row + r == cursor_row {
                 let before = &input.text[a..input.cursor.clamp(a, b)];
-                let cx = at.x + pad + self.rich_width(before).round();
-                pen.fill(
-                    pen.f.snap_point(Vec2::new(cx, y)),
-                    Vec2::new(pen.f.hairline(), PX),
-                    WHITE,
-                );
+                let x = at.x + pad + self.rich_width(before).round();
+                self.cursor(pen, Vec2::new(x, y), PX);
             }
         }
     }
@@ -1546,7 +1310,6 @@ impl Ui {
     /// `CDlgBlack` (`GUI.ini` 0-239): client-side blacklist (up to 50 names).
     fn pm_blacklist_window(&mut self, pen: &mut Pen) {
         if !self.pm.blacklist_open {
-            self.pm.blacklist_rect = None;
             return;
         }
         let Some(at) = self.at(BLACK_KEY) else { return };
@@ -1556,44 +1319,23 @@ impl Ui {
         self.close_button(pen, "239-1696", at + Vec2::new(213.0, 9.0));
 
         // List (`239-1695`).
-        let list_at = at + BLACKLIST_LIST_AT;
-        Self::well(pen, list_at, BLACKLIST_LIST_SIZE);
-        self.pm.blacklist_rect = Some((list_at, BLACKLIST_LIST_SIZE));
-        let visible = (BLACKLIST_LIST_SIZE.y / BLACKLIST_ROW_H) as usize;
-        let max_scroll = self.pm.blacklist.len().saturating_sub(visible);
-        self.pm.blacklist_scroll = self.pm.blacklist_scroll.min(max_scroll);
-        for (r, idx) in (self.pm.blacklist_scroll..self.pm.blacklist.len())
-            .take(visible)
-            .enumerate()
-        {
-            let name = self.pm.blacklist[idx].clone();
-            let row_at = list_at + Vec2::new(2.0, 2.0 + r as f32 * BLACKLIST_ROW_H);
-            let row_size = Vec2::new(BLACKLIST_LIST_SIZE.x - 4.0, BLACKLIST_ROW_H);
-            if self.pm.blacklist_selected == Some(idx) {
-                pen.fill(row_at, row_size, [0.0, 0.0, 0.5, 0.85]);
-            }
-            let npx = self.font.fit(&name, row_size.x - 6.0, 12.0);
-            pen.text(&self.font, &name, row_at + Vec2::new(4.0, 2.0), npx, WHITE);
-            self.hot
-                .push((format!("pm-black-row {idx}"), row_at, row_size, true));
-        }
+        let place = (at + BLACKLIST_LIST_AT, BLACKLIST_LIST_SIZE);
+        let names = std::mem::take(&mut self.pm.blacklist);
+        let (chosen, scroll) = (self.pm.blacklist_selected, self.pm.blacklist_scroll);
+        let look = BLACKLIST_NAMES;
+        self.pm.blacklist_scroll = self.name_list(pen, place, look, &names, chosen, scroll);
+        self.pm.blacklist = names;
 
         // Name label + input (`239-1700`).
-        let name_lbl = data::text("pm_name");
-        pen.text(
-            &self.font,
-            name_lbl,
-            at + Vec2::new(28.0, 124.0),
-            12.0,
-            kit::CREAM,
-        );
+        let label_at = at + Vec2::new(28.0, 124.0);
+        pen.text(&self.font, data::text("pm_name"), label_at, PX, kit::CREAM);
         let edit_at = at + BLACKLIST_EDIT_AT;
         Self::well(pen, edit_at, BLACKLIST_EDIT_SIZE);
         self.hot
             .push(("239-1700".into(), edit_at, BLACKLIST_EDIT_SIZE, false));
         let focused = self.chat_focus == ChatFocus::Blacklist;
-        let input = self.pm.blacklist_input.clone();
-        self.draw_single_input(pen, edit_at, BLACKLIST_EDIT_SIZE, &input, focused);
+        let input = &self.pm.blacklist_input;
+        self.type_field(pen, (edit_at, BLACKLIST_EDIT_SIZE), true, input, focused);
 
         // Delete (`239-1697`) and Add (`239-1698`) buttons.
         for (key, pos, label_key) in [
@@ -1607,67 +1349,15 @@ impl Ui {
 
         // Count footer (`N / 50`).
         let count = format!("{} / {BLACKLIST_MAX}", self.pm.blacklist.len());
-        let cw = self.font.width(&count, 11.0);
-        pen.text(
-            &self.font,
-            &count,
-            at + Vec2::new(((242.0 - cw) * 0.5).floor(), 196.0),
-            11.0,
-            SUB_COLOR,
-        );
+        let wide = self.font.width(&count, 11.0);
+        let count_at = at + Vec2::new(((BLACKLIST_SIZE.x - wide) * 0.5).floor(), 196.0);
+        pen.text(&self.font, &count, count_at, 11.0, SUB_COLOR);
         pen.f.restore_snap_origin(prev);
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn draw_single_input(
-        &self,
-        pen: &mut Pen,
-        at: Vec2,
-        size: Vec2,
-        input: &TextInput,
-        focused: bool,
-    ) {
-        let now = self.clock;
-        let pad_x = 4.0;
-        let inner_w = (size.x - pad_x * 2.0).max(1.0);
-        let (text, cursor) = (input.text.as_str(), input.cursor);
-        let mut start = 0;
-        while start < cursor && self.font.width(&text[start..cursor], 12.0) > inner_w {
-            start = TextInput::next(text, start);
-        }
-        let mut end = start;
-        while end < text.len() {
-            let next = TextInput::next(text, end);
-            if self.font.width(&text[start..next], 12.0) > inner_w {
-                break;
-            }
-            end = next;
-        }
-        let ty = at.y + ((size.y - 12.0) * 0.5).floor();
-        if start < end {
-            pen.text(
-                &self.font,
-                &text[start..end],
-                Vec2::new(at.x + pad_x, ty),
-                12.0,
-                WHITE,
-            );
-        }
-        if focused && ((now as u64) / 500).is_multiple_of(2) {
-            let cx = at.x + pad_x + self.font.width(&text[start..cursor], 12.0).round();
-            pen.fill(
-                pen.f.snap_point(Vec2::new(cx, at.y + 2.0)),
-                Vec2::new(pen.f.hairline(), (size.y - 4.0).max(1.0)),
-                WHITE,
-            );
-        }
     }
 
     /// Local PM History Log window (`0-218`).
     fn pm_history_window(&mut self, pen: &mut Pen) {
         if !self.pm.history_open {
-            self.pm.history_contacts_rect = None;
-            self.pm.history_log_rect = None;
             return;
         }
         let Some(at) = self.at(HISTORY_KEY) else {
@@ -1680,77 +1370,21 @@ impl Ui {
         self.close_button(pen, "218-1657", at + Vec2::new(HISTORY_SIZE.x - 32.0, 9.0));
 
         // Left column: contacts list.
-        let c_at = at + HISTORY_CONTACTS_AT;
-        Self::well(pen, c_at, HISTORY_CONTACTS_SIZE);
-        self.pm.history_contacts_rect = Some((c_at, HISTORY_CONTACTS_SIZE));
-        let c_vis = (HISTORY_CONTACTS_SIZE.y / HISTORY_ROW_H) as usize;
-        let c_max = self.pm.history_contacts.len().saturating_sub(c_vis);
-        self.pm.history_contact_scroll = self.pm.history_contact_scroll.min(c_max);
-        for (r, idx) in (self.pm.history_contact_scroll..self.pm.history_contacts.len())
-            .take(c_vis)
-            .enumerate()
-        {
-            let name = self.pm.history_contacts[idx].clone();
-            let row_at = c_at + Vec2::new(2.0, 2.0 + r as f32 * HISTORY_ROW_H);
-            let row_size = Vec2::new(HISTORY_CONTACTS_SIZE.x - 4.0, HISTORY_ROW_H - 1.0);
-            let selected = self
-                .pm
-                .history_contact
-                .as_deref()
-                .is_some_and(|c| c.eq_ignore_ascii_case(&name));
-            if selected {
-                pen.fill(row_at, row_size, [0.16, 0.28, 0.38, 0.85]);
-            }
-            let npx = self.font.fit(&name, row_size.x - 8.0, 12.0);
-            pen.text(
-                &self.font,
-                &name,
-                row_at + Vec2::new(5.0, 4.0),
-                npx,
-                if selected { GOLD_COLOR } else { WHITE },
-            );
-            self.hot
-                .push((format!("pm-hist-contact {idx}"), row_at, row_size, true));
-        }
+        let place = (at + HISTORY_CONTACTS_AT, HISTORY_CONTACTS_SIZE);
+        let names = std::mem::take(&mut self.pm.history_contacts);
+        let contact = self.pm.history_contact.as_ref();
+        let chosen = contact.and_then(|c| names.iter().position(|n| n.eq_ignore_ascii_case(c)));
+        let (look, scroll) = (HISTORY_NAMES, self.pm.history_contact_scroll);
+        self.pm.history_contact_scroll = self.name_list(pen, place, look, &names, chosen, scroll);
+        self.pm.history_contacts = names;
 
         // Right column: saved messages for selected contact.
         let l_at = at + HISTORY_LOG_AT;
         Self::well(pen, l_at, HISTORY_LOG_SIZE);
-        self.pm.history_log_rect = Some((l_at, HISTORY_LOG_SIZE));
-        let rows = ((HISTORY_LOG_SIZE.y - 6.0) / CHAT_LINE) as usize;
-        let mut wrapped: Vec<Vec<Piece>> = Vec::new();
-        let lines = self.pm.history_lines.clone();
-        for line in &lines {
-            let header = format!("[{}] {}", line.time, line.sender);
-            self.wrap_chat(
-                &[(HEADER_COLOR, &header)],
-                HISTORY_LOG_SIZE.x - 14.0,
-                &mut wrapped,
-            );
-            self.wrap_chat(
-                &[(WHITE, &line.body)],
-                HISTORY_LOG_SIZE.x - 14.0,
-                &mut wrapped,
-            );
-        }
-        let max_scroll = wrapped.len().saturating_sub(rows);
-        self.pm.history_scroll = self.pm.history_scroll.min(max_scroll);
-        let end = wrapped.len() - self.pm.history_scroll;
-        let start = end.saturating_sub(rows);
-        for (r, row) in wrapped[start..end].iter().enumerate() {
-            self.rich(pen, row, l_at + Vec2::new(6.0, 4.0 + r as f32 * CHAT_LINE));
-        }
-        if max_scroll > 0 {
-            let track_h = HISTORY_LOG_SIZE.y - 8.0;
-            let thumb_h = ((rows as f32 / wrapped.len() as f32) * track_h).clamp(16.0, track_h);
-            let frac = 1.0 - (self.pm.history_scroll as f32 / max_scroll as f32);
-            let thumb_y = l_at.y + 4.0 + frac * (track_h - thumb_h);
-            pen.fill(
-                Vec2::new(l_at.x + HISTORY_LOG_SIZE.x - 6.0, thumb_y),
-                Vec2::new(3.0, thumb_h),
-                kit::BRASS,
-            );
-        }
+        let mut log = std::mem::take(&mut self.pm.history);
+        let ink = Vec2::new(6.0, 4.0);
+        self.said_log(pen, &mut log, (l_at, HISTORY_LOG_SIZE), 4.0, ink, true);
+        self.pm.history = log;
 
         // Bottom controls: Page Up (`218-2406`), Page Down (`218-1569`), Delete Log (`218-1655`).
         let btn_y = at.y + HISTORY_SIZE.y - 36.0;
@@ -1797,7 +1431,7 @@ mod tests {
         assert_eq!(ui.pm.sessions.len(), 1);
         assert!(!ui.pm.sessions[0].open);
         assert!(!ui.pm.sessions[0].unread);
-        assert_eq!(ui.pm.sessions[0].lines.len(), 2);
+        assert_eq!(ui.pm.sessions[0].log.lines.len(), 2);
 
         // Next incoming whisper marks unread again; unread hotkey opens it and clears unread.
         ui.hear(net::WHISPER_CHAT, "Alice", "Hero", "ping");
@@ -1866,8 +1500,8 @@ mod tests {
         // Local PM log appends and reloads cleanly.
         ui.hear(net::WHISPER_CHAT, "Friend", "Hero", "meet at market");
         ui.open_pm_history(Some("Friend"));
-        assert_eq!(ui.pm.history_lines.len(), 1);
-        assert_eq!(ui.pm.history_lines[0].body, "meet at market");
+        assert_eq!(ui.pm.history.lines.len(), 1);
+        assert_eq!(ui.pm.history.lines[0].body, "meet at market");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

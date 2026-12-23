@@ -8,8 +8,8 @@ use std::path::PathBuf;
 pub(super) const LIST_KEY: &str = "0-2002";
 pub(super) const LIST_SIZE: Vec2 = Vec2::new(214.0, 388.0);
 const CLOSE_AT: Vec2 = Vec2::new(LIST_SIZE.x - 29.0, 9.0);
-const INNER_AT: Vec2 = Vec2::new(13.0, 34.0);
-const INNER_SIZE: Vec2 = Vec2::new(188.0, 302.0);
+pub(super) const INNER_AT: Vec2 = Vec2::new(13.0, 34.0);
+pub(super) const INNER_SIZE: Vec2 = Vec2::new(188.0, 302.0);
 const ROW: Vec2 = Vec2::new(184.0, 26.0);
 const HEADING_H: f32 = 22.0;
 const FACE: f32 = 22.0;
@@ -38,7 +38,6 @@ pub(crate) struct Friends {
     pub all: Vec<Friend>,
     pub input: TextInput,
     pub scroll: usize,
-    pub rect: Option<(Vec2, Vec2)>,
     /// Typed, and a friend once the server says that hero is on.
     wanted: Option<String>,
     asked: f64,
@@ -57,7 +56,6 @@ impl Friends {
             all: Vec::new(),
             input: TextInput::new(NAME_LIMIT),
             scroll: 0,
-            rect: None,
             wanted: None,
             asked: -ASK_MS,
             file: None,
@@ -92,13 +90,7 @@ impl Friends {
             .iter()
             .map(|f| format!("{}\t{}\t{}\t{}\n", f.name, f.level, f.body, f.face))
             .collect();
-        let written = file
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| std::fs::write(file, body));
-        if let Err(e) = written {
-            eprintln!("saving friends to {}: {e}", file.display());
-        }
+        bar::write(file, body);
     }
 
     pub fn has(&self, name: &str) -> bool {
@@ -258,7 +250,6 @@ impl Ui {
     }
 
     pub(super) fn contact_list(&mut self, pen: &mut Pen) {
-        self.pm.friends.rect = None;
         if !self.pm.list_open {
             return;
         }
@@ -271,7 +262,6 @@ impl Ui {
         self.close_button(pen, "2002-2334", home + CLOSE_AT);
         let inner = home + INNER_AT;
         pen.inset(inner, INNER_SIZE);
-        self.pm.friends.rect = Some((inner, INNER_SIZE));
 
         let rows = self.pm.contact_rows();
         let tall = |r: &Row| match r {
@@ -303,9 +293,9 @@ impl Ui {
         pen.inset(field, FIELD_SIZE);
         self.hot
             .push(("2002-name".into(), field, FIELD_SIZE, false));
-        let input = self.pm.friends.input.clone();
         let focused = self.chat_focus == ChatFocus::Friend;
-        self.draw_single_input(pen, field, FIELD_SIZE, &input, focused);
+        let input = &self.pm.friends.input;
+        self.type_field(pen, (field, FIELD_SIZE), true, input, focused);
         let place = (home + ADD_AT, ADD_SIZE);
         let word = data::text("pm_add");
         self.word_button(pen, "2002-add", place, word, Look::Up);
@@ -322,11 +312,7 @@ impl Ui {
             }
             Row::Friend(i) => {
                 let p = &self.pm.friends.all[i];
-                let unread = self
-                    .pm
-                    .sessions
-                    .iter()
-                    .any(|s| s.unread && s.name.eq_ignore_ascii_case(&p.name));
+                let unread = (self.pm.with(&p.name)).is_some_and(|i| self.pm.sessions[i].unread);
                 (
                     format!("friend {i}"),
                     format!("friend-out {i}"),
@@ -352,35 +338,29 @@ impl Ui {
                 )
             }
         };
-        let over = self.hit(self.mouse).map(str::to_owned);
-        let on_mark = over.as_deref() == Some(mark.as_str());
-        if on_mark || over.as_deref() == Some(key.as_str()) {
+        let mark_at = at + Vec2::new(ROW.x - MARK.x, 2.0);
+        let on_mark = self.over(mark_at, MARK);
+        if self.over(at, ROW) {
             pen.fill(at, ROW, [0.16, 0.28, 0.38, 0.65]);
         }
         let away = online != Some(true);
         let dim = if away { 0.55 } else { 1.0 };
-        if pen.gfx.texture_size(&face).is_some() {
+        if pen.gfx.has(&face) {
+            let face_at = at + Vec2::new(4.0, 2.0);
             let tint = [dim, dim, dim, 1.0];
-            let size = Vec2::splat(FACE);
-            pen.f.quad(
-                &face,
-                at + Vec2::new(4.0, 2.0),
-                size,
-                [0.0, 0.0, 1.0, 1.0],
-                tint,
-            );
+            pen.f
+                .quad(&face, face_at, Vec2::splat(FACE), kit::WHOLE, tint);
         }
         if let Some(online) = online {
             let gem = if online { "gem_online" } else { "gem_offline" };
             let size = Vec2::splat(STATUS_GEM * 0.75);
-            Self::art(pen, gem, at + Vec2::new(0.0, 0.0), size);
+            Self::art(pen, gem, at, size);
         }
         let color = if unread && ((now / 300.0) as u64).is_multiple_of(2) {
             arena::GOLD
         } else {
             [dim, dim, dim, 1.0]
         };
-        let y = 6.0;
         let level = if level > 0 {
             level.to_string()
         } else {
@@ -388,21 +368,15 @@ impl Ui {
         };
         let right = ROW.x - MARK.x - 4.0;
         let wide = self.font.width(&level, PX);
-        let px = self.font.fit(&name, right - wide - 38.0, PX);
-        pen.text(&self.font, &name, at + Vec2::new(32.0, y), px, color);
-        pen.text(
-            &self.font,
-            &level,
-            at + Vec2::new(right - wide, y),
-            PX,
-            color,
-        );
+        let name_at = at + Vec2::new(32.0, 6.0);
+        self.fitted(pen, &name, name_at, right - wide - 38.0, PX, color);
+        let level_at = at + Vec2::new(right - wide, 6.0);
+        pen.text(&self.font, &level, level_at, PX, color);
         self.hot.push((key, at, ROW, true));
-        let place = at + Vec2::new(ROW.x - MARK.x, 2.0);
         let color = if on_mark { WHITE } else { kit::BRASS };
-        let sign_at = place + Vec2::new((MARK.x - self.font.width(sign, 16.0)) / 2.0, 2.0);
+        let sign_at = mark_at + Vec2::new((MARK.x - self.font.width(sign, 16.0)) / 2.0, 2.0);
         pen.text(&self.font, sign, sign_at, 16.0, color);
-        self.hot.push((mark, place, MARK, true));
+        self.hot.push((mark, mark_at, MARK, true));
     }
 }
 

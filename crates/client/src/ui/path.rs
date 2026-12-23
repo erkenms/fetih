@@ -243,10 +243,6 @@ impl Menu {
     }
 }
 
-fn over(p: Vec2, at: Vec2, size: Vec2) -> bool {
-    p.cmpge(at).all() && p.cmplt(at + size).all()
-}
-
 /// How long a place's or a king's title shows.
 pub(crate) const TITLE_MS: f64 = 2400.0;
 
@@ -288,13 +284,13 @@ impl Ui {
         };
         let in_submenu = menu.open.is_some_and(|i| {
             let (at, size) = submenu(i, &menu);
-            over(self.mouse, at, size)
+            crate::kit::inside(self.mouse, at, size)
         });
         // The mouse on a group opens it (`ShowAutoRunEntry`); one with one place is that place.
         if !in_submenu {
             for (i, group) in menu.groups.iter().enumerate() {
                 let row = rows_at + Vec2::Y * ROW * i as f32;
-                if over(self.mouse, row, Vec2::new(WIDTH, ROW)) {
+                if crate::kit::inside(self.mouse, row, Vec2::new(WIDTH, ROW)) {
                     menu.open = (group.rows.len() > 1).then_some(i);
                 }
             }
@@ -362,7 +358,8 @@ impl Ui {
     #[allow(clippy::too_many_arguments)]
     fn path_place(&mut self, pen: &mut Pen, key: String, row: &Row, at: Vec2, live: bool) {
         let size = Vec2::new(WIDTH, ROW);
-        let lit = live && over(self.mouse, at, size) || self.path.goal.as_ref() == Some(&row.goal);
+        let lit = live && crate::kit::inside(self.mouse, at, size)
+            || self.path.goal.as_ref() == Some(&row.goal);
         self.path_picture(pen, "path_target", lit as usize, at);
         let color = if self.level < row.level { RED } else { WHITE };
         self.path_words(pen, at, &row.name, &row.detail, color);

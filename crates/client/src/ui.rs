@@ -3815,8 +3815,8 @@ impl Ui {
             self.close_face();
         } else if self.booth_visible() {
             self.dismiss_booth_window();
-        } else if self.broadcast_open() {
-            self.close_broadcast();
+        } else if self.broadcast.open {
+            self.broadcast.open = false;
         } else if self.shop_open() {
             self.close_shop();
         } else if self.view_equip.take().is_some() {
@@ -4175,6 +4175,17 @@ impl Ui {
         lines
     }
 
+    /// As much of its start as is no wider than `max`.
+    fn rich_prefix<'a>(&self, s: &'a str, max: f32) -> &'a str {
+        let mut width = 0.0;
+        let mut buf = [0u8; 4];
+        let end = s.char_indices().find(|(_, c)| {
+            width += self.rich_width(c.encode_utf8(&mut buf));
+            width > max
+        });
+        end.map_or(s, |(i, _)| &s[..i])
+    }
+
     fn rich_width(&self, s: &str) -> f32 {
         let mut buf = [0u8; 4];
         s.chars()
@@ -4190,45 +4201,52 @@ impl Ui {
 
     #[allow(clippy::too_many_arguments)]
     fn draw_field(&mut self, pen: &mut Pen, key: &str, input: Option<&TextInput>, focused: bool) {
-        let now = self.clock;
         let Some(at) = self.at(key) else { return };
         let size = self.size(key);
         self.hot.push((key.to_string(), at, size, false));
 
         let input = input.unwrap_or(&self.chat_input);
-        let pad_x = 4.0;
-        let inner_w = (size.x - pad_x * 2.0).max(1.0);
+        self.type_field(pen, (at, size), false, input, focused);
+    }
 
+    /// What is typed in a field, from where the cursor shows, and the cursor. `plain` is for a
+    /// name: no shadow, no emotions.
+    fn type_field(
+        &self,
+        pen: &mut Pen,
+        (at, size): (Vec2, Vec2),
+        plain: bool,
+        input: &TextInput,
+        focused: bool,
+    ) {
+        let left = at.x + 4.0;
+        let width = (size.x - 8.0).max(1.0);
         let (text, cursor) = (input.text.as_str(), input.cursor);
         let mut start = 0;
-        while start < cursor && self.rich_width(&text[start..cursor]) > inner_w {
+        while start < cursor && self.rich_width(&text[start..cursor]) > width {
             start = TextInput::next(text, start);
         }
-        let mut end = start;
-        while end < text.len() {
-            let next = TextInput::next(text, end);
-            if self.rich_width(&text[start..next]) > inner_w {
-                break;
-            }
-            end = next;
-        }
-
+        let shown = self.rich_prefix(&text[start..], width);
         let text_y = at.y + ((size.y - PX) / 2.0).floor();
-        if start < end {
-            self.rich_line(
-                pen,
-                &text[start..end],
-                Vec2::new(at.x + pad_x, text_y),
-                WHITE,
-            );
+        let text_at = Vec2::new(left, text_y);
+        if plain {
+            pen.text(&self.font, shown, text_at, PX, WHITE);
+        } else {
+            self.rich_line(pen, shown, text_at, WHITE);
         }
-        if focused && ((now as u64) / 500).is_multiple_of(2) {
-            let cx = at.x + pad_x + self.rich_width(&text[start..cursor]).round();
-            pen.fill(
-                pen.f.snap_point(Vec2::new(cx, at.y + 3.0)),
-                Vec2::new(pen.f.hairline(), (size.y - 6.0).max(1.0)),
-                WHITE,
-            );
+        if focused {
+            let inset = if plain { 2.0 } else { 3.0 };
+            let x = left + self.rich_width(&text[start..cursor]).round();
+            let height = (size.y - 2.0 * inset).max(1.0);
+            self.cursor(pen, Vec2::new(x, at.y + inset), height);
+        }
+    }
+
+    /// Where the next letter goes, blinking.
+    fn cursor(&self, pen: &mut Pen, at: Vec2, height: f32) {
+        if ((self.clock as u64) / 500).is_multiple_of(2) {
+            let bar = Vec2::new(pen.f.hairline(), height);
+            pen.fill(pen.f.snap_point(at), bar, WHITE);
         }
     }
 
@@ -5125,7 +5143,7 @@ impl Ui {
 
         for link in links {
             let at = origin + link.pos;
-            let hovered = self.mouse.cmpge(at).all() && self.mouse.cmplt(at + link.size).all();
+            let hovered = kit::inside(self.mouse, at, link.size);
             let color = if hovered { RED } else { WHITE };
             for (i, line) in link.lines.iter().enumerate() {
                 pen.text(
@@ -5323,7 +5341,7 @@ impl Ui {
                     pen.outline(at, size, MSG_BODY);
                 }
                 self.hot.push((key, at, size, true));
-                if self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all() {
+                if kit::inside(self.mouse, at, size) {
                     let label = Vec2::new(self.font.width(&member.name, PX).ceil() + 8.0, PX + 8.0);
                     let mut pos = at + Vec2::new(size.x + 4.0, (size.y - label.y) / 2.0);
                     if pos.x + label.x > self.screen.x {
@@ -5661,7 +5679,7 @@ impl Ui {
         let Some((at, size)) = self.chat_log_rect else {
             return false;
         };
-        if !(self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all()) {
+        if !kit::inside(self.mouse, at, size) {
             return false;
         }
         if delta > 0 {
@@ -7428,13 +7446,13 @@ impl Ui {
     /// Whether the mouse is on a control just drawn there.
     fn over(&self, at: Vec2, size: Vec2) -> bool {
         let covered = self.under.is_some() && self.drawing != self.under;
-        !covered && self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all()
+        !covered && kit::inside(self.mouse, at, size)
     }
 
     fn control_index(&self, p: Vec2) -> Option<usize> {
         self.hot
             .iter()
-            .rposition(|(_, at, size, _)| p.cmpge(*at).all() && p.cmplt(*at + *size).all())
+            .rposition(|(_, at, size, _)| kit::inside(p, *at, *size))
     }
 
     /// The place under `p`: in the bag, the item over the cell, or the empty cell.
@@ -7603,9 +7621,6 @@ impl Ui {
         }
         if let Some(key) = down.as_deref().filter(|k| k.starts_with("tree-")) {
             return self.tree_release(key);
-        }
-        if let Some(hit) = self.pm_release(down.as_deref()) {
-            return hit;
         }
         if let Some((group, _)) = moving
             && ROWS.contains(&group)

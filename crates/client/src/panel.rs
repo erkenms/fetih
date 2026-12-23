@@ -172,10 +172,6 @@ impl<A> Default for Board<A> {
     }
 }
 
-fn inside(p: Vec2, at: Vec2, size: Vec2) -> bool {
-    p.cmpge(at).all() && p.cmplt(at + size).all()
-}
-
 impl<A: Copy + PartialEq> Board<A> {
     pub fn begin(&mut self) {
         self.controls.clear();
@@ -184,7 +180,9 @@ impl<A: Copy + PartialEq> Board<A> {
     }
 
     pub fn over(&self, p: Vec2) -> bool {
-        self.windows.iter().any(|&(at, size)| inside(p, at, size))
+        self.windows
+            .iter()
+            .any(|&(at, size)| kit::inside(p, at, size))
     }
 
     pub fn over_control(&self, p: Vec2) -> bool {
@@ -196,11 +194,11 @@ impl<A: Copy + PartialEq> Board<A> {
         let window = self
             .windows
             .iter()
-            .rposition(|&(at, size)| inside(p, at, size))?;
+            .rposition(|&(at, size)| kit::inside(p, at, size))?;
         self.controls
             .iter()
             .rev()
-            .find(|c| c.window == window && inside(p, c.at, c.size))
+            .find(|c| c.window == window && kit::inside(p, c.at, c.size))
             .map(|c| c.action)
     }
 }
@@ -282,7 +280,12 @@ impl Board {
 
     /// Scrolls the list under `p`.
     pub fn scroll(&mut self, p: Vec2, lines: i32) {
-        if let Some(s) = self.scrolls.iter().rev().find(|s| inside(p, s.at, s.size)) {
+        if let Some(s) = self
+            .scrolls
+            .iter()
+            .rev()
+            .find(|s| kit::inside(p, s.at, s.size))
+        {
             let by = -lines as isize * s.step as isize;
             let offset = &mut self.offsets[s.list as usize];
             *offset = offset.saturating_add_signed(by);
@@ -348,8 +351,8 @@ impl<A: Copy + PartialEq> Panel<'_, '_, A> {
             size,
         });
         let covered = self.board.before.get(self.board.windows.len()..);
-        inside(self.ui.mouse, at, size)
-            && !covered.is_some_and(|w| w.iter().any(|&(a, s)| inside(self.ui.mouse, a, s)))
+        kit::inside(self.ui.mouse, at, size)
+            && !covered.is_some_and(|w| w.iter().any(|&(a, s)| kit::inside(self.ui.mouse, a, s)))
     }
 
     /// The window's frame and ground.

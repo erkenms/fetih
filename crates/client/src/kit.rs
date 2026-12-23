@@ -38,6 +38,11 @@ pub struct Pen<'a> {
     pub dpi: f32,
 }
 
+/// Whether `p` is on what is at `at`, `size` big.
+pub(crate) fn inside(p: Vec2, at: Vec2, size: Vec2) -> bool {
+    p.cmpge(at).all() && p.cmplt(at + size).all()
+}
+
 impl<'a> Pen<'a> {
     pub fn new(gfx: &'a mut Gfx, f: &'a mut Frame, dpi: f32) -> Self {
         Self { gfx, f, dpi }

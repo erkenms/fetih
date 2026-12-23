@@ -25,7 +25,7 @@ const CONFIRM_SIZE: Vec2 = Vec2::new(320.0, 152.0);
 /// `CDlgShowPigeon::NewPigeonArrive` plays `ini/3DEffect.ini` `[Pigeon]` once.
 const PIGEON_EFFECT: &str = "Pigeon";
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Default, PartialEq)]
 pub(super) enum BroadcastTab {
     #[default]
     Queue,
@@ -33,6 +33,34 @@ pub(super) enum BroadcastTab {
     Sent,
     MySent,
 }
+
+/// The tabs at the window's foot: their buttons, words and least widths.
+const TABS: [(BroadcastTab, &str, &str, f32); 4] = [
+    (
+        BroadcastTab::Queue,
+        "broadcast-tab-queue",
+        "broadcast_tab_queue",
+        68.0,
+    ),
+    (
+        BroadcastTab::MyQueue,
+        "broadcast-tab-my-queue",
+        "broadcast_tab_my_queue",
+        84.0,
+    ),
+    (
+        BroadcastTab::Sent,
+        "broadcast-tab-sent",
+        "broadcast_tab_sent",
+        70.0,
+    ),
+    (
+        BroadcastTab::MySent,
+        "broadcast-tab-my-sent",
+        "broadcast_tab_my_sent",
+        72.0,
+    ),
+];
 
 impl BroadcastTab {
     fn is_queue(self) -> bool {
@@ -44,24 +72,14 @@ impl BroadcastTab {
     }
 }
 
-#[derive(Clone, Debug)]
-enum BroadcastConfirm {
-    Send {
-        body: String,
-    },
-    Urgent {
-        id: u32,
-        target_rank: u32,
-        body: String,
-    },
-    UrgentTop {
-        id: u32,
-        body: String,
-    },
+/// What is asked about before it is done, and the line it is about.
+struct Confirm {
+    act: BroadcastAct,
+    question: net::Line,
+    body: String,
 }
 
-#[derive(Clone, Debug)]
-pub(super) struct ReceivedBroadcast {
+pub(super) struct Received {
     sender: String,
     body: String,
 }
@@ -73,16 +91,27 @@ pub(super) struct BroadcastUi {
     pub page: u32,
     pub total: u32,
     pub queue: Vec<BroadcastEntry>,
-    pub received: Vec<ReceivedBroadcast>,
+    pub received: Vec<Received>,
+    /// The last one's sender, words and when it came.
     pub banner: Option<(String, String, f64)>,
     banner_animate: bool,
-    confirm: Option<BroadcastConfirm>,
+    confirm: Option<Confirm>,
 }
 
 impl BroadcastUi {
-    #[cfg(test)]
-    pub(super) fn has_confirm(&self) -> bool {
-        self.confirm.is_some()
+    /// Those sent that the tab lists.
+    fn sent(&self, me: &str) -> impl Iterator<Item = &Received> {
+        let mine = self.tab.is_mine();
+        (self.received.iter()).filter(move |r| !mine || r.sender.eq_ignore_ascii_case(me))
+    }
+
+    fn pages(&self, me: &str) -> u32 {
+        let total = if self.tab.is_queue() {
+            self.total
+        } else {
+            self.sent(me).count() as u32
+        };
+        total.div_ceil(BROADCAST_PAGE_SIZE as u32).max(1)
     }
 }
 
@@ -94,6 +123,10 @@ fn short_cost(n: u32) -> String {
     }
 }
 
+fn question(key: &'static str, cost: u32) -> net::Line {
+    net::Line::new(key).with(net::Arg::Number(cost))
+}
+
 impl Ui {
     pub fn broadcast_page(
         &mut self,
@@ -102,17 +135,16 @@ impl Ui {
         total: u32,
         entries: Vec<BroadcastEntry>,
     ) {
-        if self.broadcast.tab.is_queue() && self.broadcast.tab.is_mine() == mine {
-            self.broadcast.page = page;
-            self.broadcast.total = total;
-            self.broadcast.queue = entries;
+        let b = &mut self.broadcast;
+        if b.tab.is_queue() && b.tab.is_mine() == mine {
+            (b.page, b.total, b.queue) = (page, total, entries);
         }
     }
 
     pub fn broadcast_queued(&mut self, rank: u32) {
-        self.notice(net::Line::new("broadcast_queued").with(net::Arg::Number(rank)));
-        if self.broadcast.open && self.broadcast.tab.is_queue() {
-            self.query_broadcast(self.broadcast.page);
+        self.notice(question("broadcast_queued", rank));
+        if self.broadcast.open {
+            self.query_broadcast();
         }
     }
 
@@ -120,213 +152,122 @@ impl Ui {
         if top {
             self.notice("broadcast_promoted_top");
         } else {
-            self.notice(net::Line::new("broadcast_promoted").with(net::Arg::Number(rank)));
+            self.notice(question("broadcast_promoted", rank));
         }
-        if self.broadcast.open && self.broadcast.tab.is_queue() {
-            self.query_broadcast(self.broadcast.page);
+        if self.broadcast.open {
+            self.query_broadcast();
         }
     }
 
     pub fn broadcast_receive(&mut self, sender: &str, body: &str, now: f64) {
-        if self.pm.is_blacklisted(sender) {
-            return;
+        if !self.pm.is_blacklisted(sender) {
+            self.broadcast_last(sender, body);
+            self.broadcast.banner = Some((sender.into(), body.into(), now));
+            self.broadcast.banner_animate = true;
         }
-        self.broadcast.received.insert(
-            0,
-            ReceivedBroadcast {
-                sender: sender.to_string(),
-                body: body.to_string(),
-            },
-        );
-        self.broadcast.received.truncate(SENT_CAP);
-        self.broadcast.banner = Some((sender.to_string(), body.to_string(), now));
-        self.broadcast.banner_animate = true;
     }
 
     pub fn broadcast_last(&mut self, sender: &str, body: &str) {
-        self.broadcast.received.insert(
-            0,
-            ReceivedBroadcast {
-                sender: sender.to_string(),
-                body: body.to_string(),
-            },
-        );
-        self.broadcast.received.truncate(SENT_CAP);
-        self.broadcast.banner = Some((sender.to_string(), body.to_string(), 0.0));
-        self.broadcast.banner_animate = false;
+        let b = &mut self.broadcast;
+        let received = Received {
+            sender: sender.into(),
+            body: body.into(),
+        };
+        b.received.insert(0, received);
+        b.received.truncate(SENT_CAP);
+        b.banner = Some((sender.into(), body.into(), 0.0));
+        b.banner_animate = false;
     }
 
     pub(super) fn prompt_broadcast_send(&mut self, body: &str) -> bool {
-        let trimmed = body.trim();
-        if trimmed.is_empty() {
+        let body = body.trim().to_string();
+        if body.is_empty() {
             return false;
         }
-        if trimmed.chars().count() > BROADCAST_MAX_CHARS {
+        if body.chars().count() > BROADCAST_MAX_CHARS {
             self.refuse("broadcast_too_long");
             return false;
         }
-        self.broadcast.confirm = Some(BroadcastConfirm::Send {
-            body: trimmed.to_string(),
+        self.broadcast.confirm = Some(Confirm {
+            act: BroadcastAct::Send { body: body.clone() },
+            question: question("broadcast_confirm_send", BROADCAST_COST),
+            body,
         });
         true
-    }
-
-    pub(super) fn broadcast_open(&self) -> bool {
-        self.broadcast.open
-    }
-
-    pub(super) fn close_broadcast(&mut self) {
-        self.broadcast.open = false;
     }
 
     pub(super) fn close_broadcast_confirm(&mut self) -> bool {
         self.broadcast.confirm.take().is_some()
     }
 
-    pub(super) fn query_broadcast(&mut self, page: u32) {
-        let act = if self.broadcast.tab.is_mine() {
-            BroadcastAct::QueryMine { page }
-        } else {
-            BroadcastAct::QueryAll { page }
-        };
-        self.broadcast_acts.push(act);
+    /// Asks for the page shown, if the server has it.
+    fn query_broadcast(&mut self) {
+        let page = self.broadcast.page;
+        match self.broadcast.tab {
+            BroadcastTab::Queue => self.broadcast_acts.push(BroadcastAct::QueryAll { page }),
+            BroadcastTab::MyQueue => self.broadcast_acts.push(BroadcastAct::QueryMine { page }),
+            _ => {}
+        }
     }
 
     pub(super) fn broadcast_click(&mut self, key: &str) {
+        let b = &mut self.broadcast;
+        if let Some(&(tab, ..)) = TABS.iter().find(|t| t.1 == key) {
+            (b.tab, b.page) = (tab, 0);
+            self.query_broadcast();
+            return;
+        }
         match key {
             "broadcast-query" => {
-                self.broadcast.open = !self.broadcast.open;
-                if self.broadcast.open && self.broadcast.tab.is_queue() {
-                    self.query_broadcast(self.broadcast.page);
+                b.open = !b.open;
+                if b.open {
+                    self.query_broadcast();
                 }
             }
-            "broadcast-close" => {
-                self.broadcast.open = false;
+            "broadcast-close" => b.open = false,
+            "broadcast-prev" if b.page > 0 => {
+                b.page -= 1;
+                self.query_broadcast();
             }
-            "broadcast-tab-queue" => {
-                self.broadcast.tab = BroadcastTab::Queue;
-                self.broadcast.page = 0;
-                self.query_broadcast(0);
-            }
-            "broadcast-tab-my-queue" => {
-                self.broadcast.tab = BroadcastTab::MyQueue;
-                self.broadcast.page = 0;
-                self.query_broadcast(0);
-            }
-            "broadcast-tab-sent" => {
-                self.broadcast.tab = BroadcastTab::Sent;
-                self.broadcast.page = 0;
-            }
-            "broadcast-tab-my-sent" => {
-                self.broadcast.tab = BroadcastTab::MySent;
-                self.broadcast.page = 0;
-            }
-            "broadcast-prev" => {
-                if self.broadcast.page > 0 {
-                    let page = self.broadcast.page - 1;
-                    self.broadcast.page = page;
-                    if self.broadcast.tab.is_queue() {
-                        self.query_broadcast(page);
-                    }
-                }
-            }
-            "broadcast-next" => {
-                let total = self.current_broadcast_total();
-                let max_page = if total == 0 {
-                    0
-                } else {
-                    (total - 1) / BROADCAST_PAGE_SIZE as u32
-                };
-                if self.broadcast.page < max_page {
-                    let page = self.broadcast.page + 1;
-                    self.broadcast.page = page;
-                    if self.broadcast.tab.is_queue() {
-                        self.query_broadcast(page);
-                    }
-                }
+            "broadcast-next" if b.page + 1 < b.pages(&self.me) => {
+                b.page += 1;
+                self.query_broadcast();
             }
             "broadcast-confirm-ok" => {
-                if let Some(confirm) = self.broadcast.confirm.take() {
-                    let act = match confirm {
-                        BroadcastConfirm::Send { body } => BroadcastAct::Send { body },
-                        BroadcastConfirm::Urgent { id, .. } => BroadcastAct::Urgent { id },
-                        BroadcastConfirm::UrgentTop { id, .. } => BroadcastAct::UrgentTop { id },
-                    };
-                    self.broadcast_acts.push(act);
-                }
+                self.broadcast_acts.extend(b.confirm.take().map(|c| c.act));
             }
-            "broadcast-confirm-cancel" => {
-                self.broadcast.confirm = None;
-            }
+            "broadcast-confirm-cancel" => b.confirm = None,
             _ => {
-                if let Some(id) = index(key, "broadcast-urgent ") {
-                    if let Some(e) = self.broadcast.queue.iter().find(|e| e.id == id) {
-                        let target_rank =
-                            (e.position as usize).saturating_sub(BROADCAST_URGENT_ADVANCE) as u32
-                                + 1;
-                        self.broadcast.confirm = Some(BroadcastConfirm::Urgent {
-                            id,
-                            target_rank,
-                            body: e.body.clone(),
-                        });
-                    }
-                } else if let Some(id) = index(key, "broadcast-top ") {
-                    if let Some(e) = self.broadcast.queue.iter().find(|e| e.id == id) {
-                        self.broadcast.confirm = Some(BroadcastConfirm::UrgentTop {
-                            id,
-                            body: e.body.clone(),
-                        });
-                    }
-                } else if let Some(idx) = index::<usize>(key, "broadcast-contact ") {
-                    let name = self.filtered_received().get(idx).map(|r| r.sender.clone());
-                    if let Some(name) = name {
+                let entry = |id: u32| b.queue.iter().find(|e| e.id == id);
+                if let Some(e) = index(key, "broadcast-urgent ").and_then(entry) {
+                    let rank = e.position.saturating_sub(BROADCAST_URGENT_ADVANCE as u32) + 1;
+                    b.confirm = Some(Confirm {
+                        act: BroadcastAct::Urgent { id: e.id },
+                        question: question("broadcast_confirm_urgent", BROADCAST_URGENT_COST)
+                            .with(net::Arg::Number(rank)),
+                        body: e.body.clone(),
+                    });
+                } else if let Some(e) = index(key, "broadcast-top ").and_then(entry) {
+                    b.confirm = Some(Confirm {
+                        act: BroadcastAct::UrgentTop { id: e.id },
+                        question: question("broadcast_confirm_top", BROADCAST_TOP_COST),
+                        body: e.body.clone(),
+                    });
+                } else {
+                    let name = if key == "broadcast-banner-sender" {
+                        b.banner.as_ref().map(|(sender, ..)| sender)
+                    } else {
+                        index(key, "broadcast-contact ")
+                            .and_then(|i| b.sent(&self.me).nth(i))
+                            .map(|r| &r.sender)
+                    };
+                    let other = name.filter(|n| !n.eq_ignore_ascii_case(&self.me));
+                    if let Some(name) = other.cloned() {
                         self.open_whisper(&name, None);
                     }
-                } else if key == "broadcast-banner-sender"
-                    && let Some((sender, _, _)) = &self.broadcast.banner
-                    && !sender.eq_ignore_ascii_case(&self.me)
-                {
-                    let name = sender.clone();
-                    self.open_whisper(&name, None);
                 }
             }
         }
-    }
-
-    fn filtered_received(&self) -> Vec<&ReceivedBroadcast> {
-        self.broadcast
-            .received
-            .iter()
-            .filter(|r| !self.broadcast.tab.is_mine() || r.sender.eq_ignore_ascii_case(&self.me))
-            .collect()
-    }
-
-    fn current_broadcast_total(&self) -> u32 {
-        if self.broadcast.tab.is_queue() {
-            self.broadcast.total
-        } else {
-            self.filtered_received().len() as u32
-        }
-    }
-
-    fn truncate_rich(&self, s: &str, max_w: f32) -> String {
-        if self.rich_width(s) <= max_w {
-            return s.to_string();
-        }
-        let ell_w = self.font.width("…", PX);
-        let mut out = String::new();
-        let mut w = 0.0;
-        let mut buf = [0u8; 4];
-        for c in s.chars() {
-            let cw = self.rich_width(c.encode_utf8(&mut buf));
-            if w + cw + ell_w > max_w && !out.is_empty() {
-                out.push('…');
-                break;
-            }
-            out.push(c);
-            w += cw;
-        }
-        out
     }
 
     /// Top-left position of the broadcast strip (`CDlgShowPigeon`, dialog `295`),
@@ -335,8 +276,8 @@ impl Ui {
         self.at("357-1198").map_or_else(
             || Vec2::new(8.0, (self.screen.y - kit::ORB_SHOWN.y - 120.0).max(24.0)),
             |base| {
-                let thumb = base + Vec2::new(0.0, self.chat_slider);
-                Vec2::new(8.0, (thumb.y - BANNER_BTN_SIZE.y - 10.0).floor())
+                let thumb = base.y + self.chat_slider;
+                Vec2::new(8.0, (thumb - BANNER_BTN_SIZE.y - 10.0).floor())
             },
         )
     }
@@ -353,175 +294,68 @@ impl Ui {
         effects: &mut crate::effect::EffectDb,
         vfs: &tq::Vfs,
     ) {
-        let now = self.clock;
         // Original `CMyShellDlg` (`0x6b171f..0x6b1751`): place `CDlgShowPigeon` at
         // `(slider.left, slider.top - slider.width)` using `CDlgGameMsgPrefix` (`357-1198`).
-        let banner_at = self.broadcast_banner_at();
+        let at = self.broadcast_banner_at();
         let held = self.held("broadcast-query");
         let tex = if held { QUERY_CLICK_TEX } else { QUERY_TEX };
-        if let Some(ts) = pen.gfx.texture_size(tex) {
-            pen.f.quad(
-                tex,
-                banner_at,
-                BANNER_BTN_SIZE,
-                [0.0, 0.0, BANNER_BTN_SIZE.x / ts.x, BANNER_BTN_SIZE.y / ts.y],
-                WHITE,
-            );
-        } else {
-            let color = if held { kit::BRASS } else { kit::WELL };
-            pen.fill(banner_at, BANNER_BTN_SIZE, color);
-            pen.outline(banner_at, BANNER_BTN_SIZE, kit::BRASS_DARK);
-            let label = "BC";
-            let tx = banner_at.x + ((BANNER_BTN_SIZE.x - self.font.width(label, PX)) / 2.0).floor();
-            let ty = banner_at.y + ((BANNER_BTN_SIZE.y - PX) / 2.0).floor();
-            pen.text(&self.font, label, Vec2::new(tx, ty), PX, kit::CREAM);
-        }
+        Self::corner(pen, tex, at, BANNER_BTN_SIZE);
         self.hot
-            .push(("broadcast-query".into(), banner_at, BANNER_BTN_SIZE, true));
+            .push(("broadcast-query".into(), at, BANNER_BTN_SIZE, true));
 
-        let Some((sender, body, started)) = self.broadcast.banner.clone() else {
+        let Some((sender, body, started)) = &self.broadcast.banner else {
             return;
         };
-        let text_x = banner_at.x + BANNER_BTN_SIZE.x + 6.0;
-        let text_y = banner_at.y + 4.0;
+        let text_at = at + Vec2::new(BANNER_BTN_SIZE.x + 6.0, 4.0);
         let sep = ": ";
-        let sender_w = self.font.width(&sender, PX);
+        let sender_w = self.font.width(sender, PX);
         let sep_w = self.font.width(sep, PX);
-        let max_body_w = (self.screen.x - text_x - sender_w - sep_w - 220.0).max(160.0);
-
-        // Subtle backing strip so white text reads clearly over bright ground tiles.
-        let sep_x = text_x + sender_w;
-        let body_x = sep_x + sep_w;
-        let shown: String = if self.rich_width(&body) <= max_body_w {
+        let max_body_w = (self.screen.x - text_at.x - sender_w - sep_w - 220.0).max(160.0);
+        let age = (self.clock - started).max(0.0);
+        let shown = if self.rich_width(body) <= max_body_w {
             body
         } else {
-            let chars: Vec<char> = body.chars().collect();
-            let elapsed = (now - started).max(0.0);
-            let skip = if elapsed > STOP_MS {
-                (((elapsed - STOP_MS) / ROLL_MS) as usize) % (chars.len() + 6)
-            } else {
-                0
-            };
-            let mut out = String::new();
-            let mut w = 0.0;
-            let mut buf = [0u8; 4];
-            for &c in chars.iter().skip(skip) {
-                let cw = self.rich_width(c.encode_utf8(&mut buf));
-                if w + cw > max_body_w {
-                    break;
-                }
-                out.push(c);
-                w += cw;
-            }
-            out
+            let steps = ((age - STOP_MS).max(0.0) / ROLL_MS) as usize;
+            let skip = steps % (body.chars().count() + 6);
+            let from = body.char_indices().nth(skip).map_or(body.len(), |c| c.0);
+            self.rich_prefix(&body[from..], max_body_w)
         };
-        // Anchor the Pigeon directly over the text line (measured +5.5px from `-1.5`).
-        let animate = self.broadcast.banner_animate;
-        let age = (now - started).max(0.0);
+        // The Pigeon flies over the text line and reveals what's behind it.
+        let shown_w = self.rich_width(shown);
+        let full_w = sender_w + sep_w + shown_w;
         let period = effects.period(vfs, PIGEON_EFFECT).unwrap_or(2145.0);
-        let effect_at = Vec2::new(banner_at.x, banner_at.y + 4.0);
-        let full_w = sender_w + sep_w + self.rich_width(&shown);
-        // Reveal directly behind the Pigeon's actual rendered X position from `1.C3`.
-        let visible_w = if !animate || age >= period {
-            full_w
-        } else if let Some(off) = effects.first_part_offset(vfs, PIGEON_EFFECT, age) {
-            (effect_at.x + off.x - text_x).clamp(0.0, full_w)
-        } else {
-            full_w
-        };
-
-        let reveal_prefix = |s: &str, budget: f32| -> String {
-            if budget <= 0.0 {
-                return String::new();
-            }
-            let mut out = String::new();
-            let mut used = 0.0;
-            let mut buf = [0u8; 4];
-            for c in s.chars() {
-                let cw = self.rich_width(c.encode_utf8(&mut buf));
-                if used + cw > budget {
-                    break;
-                }
-                out.push(c);
-                used += cw;
-            }
-            out
-        };
-
-        let shown_sender = if visible_w >= sender_w {
-            sender.clone()
-        } else {
-            reveal_prefix(&sender, visible_w)
-        };
-        let shown_sep = if visible_w > sender_w {
-            if visible_w >= sender_w + sep_w {
-                sep.to_string()
+        let effect_at = at + Vec2::new(0.0, 4.0);
+        let animate = self.broadcast.banner_animate && age < period;
+        let visible_w = animate
+            .then(|| effects.first_part_offset(vfs, PIGEON_EFFECT, age))
+            .flatten()
+            .map_or(full_w, |off| {
+                (effect_at.x + off.x - text_at.x).clamp(0.0, full_w)
+            });
+        let reveal = |s: &'_ str, from: f32, width: f32| {
+            if visible_w >= from + width {
+                s.len()
             } else {
-                reveal_prefix(sep, visible_w - sender_w)
+                self.rich_prefix(s, visible_w - from).len()
             }
-        } else {
-            String::new()
         };
-        let revealed_body = if visible_w > sender_w + sep_w {
-            let body_budget = visible_w - sender_w - sep_w;
-            if body_budget >= self.rich_width(&shown) {
-                shown
-            } else {
-                reveal_prefix(&shown, body_budget)
-            }
-        } else {
-            String::new()
-        };
-
-        if !shown_sender.is_empty() {
-            // Draw sender name + ": " with 1px black shadow matching `CDlgShowPigeon::Show`.
-            pen.text(
-                &self.font,
-                &shown_sender,
-                Vec2::new(text_x + 1.0, text_y + 1.0),
-                PX,
-                BLACK,
-            );
-            pen.text(
-                &self.font,
-                &shown_sender,
-                Vec2::new(text_x, text_y),
-                PX,
-                SENDER_COLOR,
-            );
-        }
+        // 1px black shadow, as `CDlgShowPigeon::Show`.
+        let name = &sender[..reveal(sender, 0.0, sender_w)];
+        pen.shaded(&self.font, name, text_at, 1.0, PX, SENDER_COLOR);
+        let sep_at = text_at + Vec2::X * sender_w;
+        let sep = &sep[..reveal(sep, sender_w, sep_w)];
+        pen.shaded(&self.font, sep, sep_at, 1.0, PX, WHITE);
+        let body_at = sep_at + Vec2::X * sep_w;
+        let revealed = &shown[..reveal(shown, sender_w + sep_w, shown_w)];
+        self.rich_line(pen, revealed, body_at + 1.0, BLACK);
+        // `CGameMsg::GetChannelColor(0x7d1)` (`0xFFFFFF00` default).
+        self.rich_line(pen, revealed, body_at, MSG_BODY);
         if !sender.eq_ignore_ascii_case(&self.me) {
-            self.hot.push((
-                "broadcast-banner-sender".into(),
-                Vec2::new(text_x, text_y),
-                Vec2::new(sender_w, PX + 2.0),
-                true,
-            ));
+            let size = Vec2::new(sender_w, PX + 2.0);
+            self.hot
+                .push(("broadcast-banner-sender".into(), text_at, size, true));
         }
-
-        if !shown_sep.is_empty() {
-            pen.text(
-                &self.font,
-                &shown_sep,
-                Vec2::new(sep_x + 1.0, text_y + 1.0),
-                PX,
-                BLACK,
-            );
-            pen.text(&self.font, &shown_sep, Vec2::new(sep_x, text_y), PX, WHITE);
-        }
-
-        if !revealed_body.is_empty() {
-            self.rich_line(
-                pen,
-                &revealed_body,
-                Vec2::new(body_x + 1.0, text_y + 1.0),
-                BLACK,
-            );
-            // `CDlgShowPigeon::Show` passes `CGameMsg::GetChannelColor(0x7d1)` (`0xFFFFFF00` default).
-            self.rich_line(pen, &revealed_body, Vec2::new(body_x, text_y), MSG_BODY);
-        }
-
-        if animate && age < period {
+        if animate {
             effects.draw_screen(
                 vfs,
                 pen.gfx,
@@ -535,284 +369,141 @@ impl Ui {
         }
     }
 
+    /// A line of the list: who sent it and what.
+    fn broadcast_row(&self, pen: &mut Pen, at: Vec2, name_x: f32, sender: &str, body: &str) {
+        let mine = sender.eq_ignore_ascii_case(&self.me);
+        let name_color = if mine { WHITE } else { SENDER_COLOR };
+        let name_at = at + Vec2::X * name_x;
+        pen.text(&self.font, sender, name_at, PX, name_color);
+        let body_at = at + Vec2::new(0.0, 15.0);
+        if self.rich_width(body) <= ROW_W {
+            self.rich_line(pen, body, body_at, kit::CREAM);
+        } else {
+            let start = self.rich_prefix(body, ROW_W - self.font.width("…", PX));
+            self.rich_line(pen, &format!("{start}…"), body_at, kit::CREAM);
+        }
+        let rule = Vec2::new(ROW_W, pen.f.hairline());
+        let rule_at = at + Vec2::new(0.0, ROW_H - 3.0);
+        pen.fill(rule_at, rule, [0.5, 0.5, 1.0, 0.25]);
+    }
+
     /// Broadcast queue and history window (`CDlgPigeonQuery`, dialog `294`).
     pub(super) fn broadcast_window(&mut self, pen: &mut Pen) {
-        if self.broadcast.open
-            && let Some(at) = self.at(WINDOW_KEY)
-        {
-            let size = self.size(WINDOW_KEY);
-            let title = data::text("channel_broadcast");
-            self.titled_panel(pen, WINDOW_KEY, (at, size), title, false);
+        self.broadcast_list(pen);
+        self.broadcast_ask(pen);
+    }
 
-            self.close_button(pen, "broadcast-close", at + Vec2::new(size.x - 32.0, 9.0));
+    fn broadcast_list(&mut self, pen: &mut Pen) {
+        let Some(at) = self.at(WINDOW_KEY).filter(|_| self.broadcast.open) else {
+            return;
+        };
+        let size = WINDOW_SIZE;
+        let title = data::text("channel_broadcast");
+        self.titled_panel(pen, WINDOW_KEY, (at, size), title, false);
+        self.close_button(pen, "broadcast-close", at + Vec2::new(size.x - 32.0, 9.0));
 
-            // Rows (10 per page).
-            let tab = self.broadcast.tab;
-            if tab.is_queue() {
-                let entries = self.broadcast.queue.clone();
-                let me = self.me.clone();
-                for (i, entry) in entries.iter().take(BROADCAST_PAGE_SIZE).enumerate() {
-                    let row_at = at + Vec2::new(PAD, ROWS_TOP + i as f32 * ROW_H);
-                    let rank = entry.position + 1;
-                    let rank_s = format!("{rank}.");
-                    pen.text(&self.font, &rank_s, row_at, PX, ORDER_COLOR);
-                    let name_x = row_at.x + 24.0;
-                    let mine = entry.sender.eq_ignore_ascii_case(&me);
-                    let name_color = if mine { WHITE } else { SENDER_COLOR };
-                    pen.text(
-                        &self.font,
-                        &entry.sender,
-                        Vec2::new(name_x, row_at.y),
-                        PX,
-                        name_color,
-                    );
-
-                    if mine && entry.position > 0 {
-                        let btn_y = row_at.y - 1.0;
-                        let up_label = format!(
-                            "{} ({})",
-                            data::text("broadcast_urgent_five"),
-                            short_cost(BROADCAST_URGENT_COST)
-                        );
-                        let top_label = format!(
-                            "{} ({})",
-                            data::text("broadcast_urgent_top"),
-                            short_cost(BROADCAST_TOP_COST)
-                        );
-                        let key5 = format!("broadcast-urgent {}", entry.id);
-                        let key1 = format!("broadcast-top {}", entry.id);
-                        let b5_at = Vec2::new(at.x + 132.0, btn_y);
-                        let b5_sz = self.pill.show(
-                            pen,
-                            b5_at,
-                            56.0,
-                            &up_label,
-                            Look::held(self.held(&key5)),
-                        );
-                        self.hot.push((key5, b5_at, b5_sz, true));
-                        let b1_at = Vec2::new(b5_at.x + b5_sz.x + 4.0, btn_y);
-                        let b1_sz = self.pill.show(
-                            pen,
-                            b1_at,
-                            56.0,
-                            &top_label,
-                            Look::held(self.held(&key1)),
-                        );
-                        self.hot.push((key1, b1_at, b1_sz, true));
+        let row_at = |i: usize| at + Vec2::new(PAD, ROWS_TOP + i as f32 * ROW_H);
+        if self.broadcast.tab.is_queue() {
+            let queue = std::mem::take(&mut self.broadcast.queue);
+            for (i, entry) in queue.iter().take(BROADCAST_PAGE_SIZE).enumerate() {
+                let row = row_at(i);
+                let rank = format!("{}.", entry.position + 1);
+                pen.text(&self.font, &rank, row, PX, ORDER_COLOR);
+                self.broadcast_row(pen, row, 24.0, &entry.sender, &entry.body);
+                if entry.position > 0 && entry.sender.eq_ignore_ascii_case(&self.me) {
+                    let mut to = Vec2::new(at.x + 132.0, row.y - 1.0);
+                    for (kind, word, cost) in [
+                        ("urgent", "broadcast_urgent_five", BROADCAST_URGENT_COST),
+                        ("top", "broadcast_urgent_top", BROADCAST_TOP_COST),
+                    ] {
+                        let key = format!("broadcast-{kind} {}", entry.id);
+                        let label = format!("{} ({})", data::text(word), short_cost(cost));
+                        to.x += self.pill_at(pen, &key, to, 56.0, &label).x + 4.0;
                     }
-
-                    if entry.addition > 0 {
-                        let add = format!("+{}", short_cost(entry.addition));
-                        let ax = at.x + PAD + ROW_W - self.font.width(&add, PX);
-                        pen.text(
-                            &self.font,
-                            &add,
-                            Vec2::new(ax, row_at.y),
-                            PX,
-                            ADDITION_COLOR,
-                        );
-                    }
-
-                    let body_at = row_at + Vec2::new(0.0, 15.0);
-                    let body = self.truncate_rich(&entry.body, ROW_W);
-                    self.rich_line(pen, &body, body_at, kit::CREAM);
-                    pen.fill(
-                        row_at + Vec2::new(0.0, ROW_H - 3.0),
-                        Vec2::new(ROW_W, pen.f.hairline()),
-                        [0.5, 0.5, 1.0, 0.25],
-                    );
                 }
-            } else {
-                let start = self.broadcast.page as usize * BROADCAST_PAGE_SIZE;
-                let items: Vec<(usize, String, String)> = self
-                    .filtered_received()
-                    .into_iter()
-                    .enumerate()
-                    .skip(start)
-                    .take(BROADCAST_PAGE_SIZE)
-                    .map(|(idx, r)| (idx, r.sender.clone(), r.body.clone()))
-                    .collect();
-                for (row_i, (global_idx, sender, body)) in items.into_iter().enumerate() {
-                    let row_at = at + Vec2::new(PAD, ROWS_TOP + row_i as f32 * ROW_H);
-                    let mine = sender.eq_ignore_ascii_case(&self.me);
-                    let name_color = if mine { WHITE } else { SENDER_COLOR };
-                    pen.text(&self.font, &sender, row_at, PX, name_color);
-                    if !mine {
-                        let key = format!("broadcast-contact {global_idx}");
-                        let label = data::text("broadcast_contact");
-                        let bw = 54.0;
-                        let bat = Vec2::new(at.x + PAD + ROW_W - bw, row_at.y - 1.0);
-                        let bsz = self
-                            .pill
-                            .show(pen, bat, bw, label, Look::held(self.held(&key)));
-                        self.hot.push((key, bat, bsz, true));
-                    }
-                    let body_at = row_at + Vec2::new(0.0, 15.0);
-                    let fitted = self.truncate_rich(&body, ROW_W);
-                    self.rich_line(pen, &fitted, body_at, kit::CREAM);
-                    pen.fill(
-                        row_at + Vec2::new(0.0, ROW_H - 3.0),
-                        Vec2::new(ROW_W, pen.f.hairline()),
-                        [0.5, 0.5, 1.0, 0.25],
-                    );
+                if entry.addition > 0 {
+                    let add = format!("+{}", short_cost(entry.addition));
+                    let left = ROW_W - self.font.width(&add, PX);
+                    let add_at = row + Vec2::X * left;
+                    pen.text(&self.font, &add, add_at, PX, ADDITION_COLOR);
                 }
             }
-
-            // Page up / down controls on the right side (matching GUI.ini 294-1531 / 294-1532).
-            let arrow = Vec2::splat(20.0);
-            let up_at = at + Vec2::new(size.x - PAD - 12.0, ROWS_TOP);
-            let down_at = at + Vec2::new(size.x - PAD - 12.0, ROWS_TOP + 9.0 * ROW_H + 8.0);
-            self.picture_button(
-                pen,
-                "broadcast-prev",
-                "button173",
-                up_at,
-                arrow,
-                self.held("broadcast-prev"),
-            );
-            self.picture_button(
-                pen,
-                "broadcast-next",
-                "button174",
-                down_at,
-                arrow,
-                self.held("broadcast-next"),
-            );
-
-            // Page counter.
-            let total = self.current_broadcast_total();
-            let pages = total.div_ceil(BROADCAST_PAGE_SIZE as u32).max(1);
-            let page_text = format!("{}/{pages}", self.broadcast.page + 1);
-            let px = at.x + size.x - PAD - 12.0 + (20.0 - self.font.width(&page_text, PX)) / 2.0;
-            pen.text(
-                &self.font,
-                &page_text,
-                Vec2::new(px.floor(), ROWS_TOP + at.y + 4.5 * ROW_H),
-                PX,
-                kit::CREAM,
-            );
-
-            // Bottom tabs inside frame border.
-            let tab_y = at.y + size.y - PAD - kit::PILL_H;
-            let tabs = [
-                (
-                    "broadcast-tab-queue",
-                    BroadcastTab::Queue,
-                    data::text("broadcast_tab_queue"),
-                    68.0,
-                ),
-                (
-                    "broadcast-tab-my-queue",
-                    BroadcastTab::MyQueue,
-                    data::text("broadcast_tab_my_queue"),
-                    84.0,
-                ),
-                (
-                    "broadcast-tab-sent",
-                    BroadcastTab::Sent,
-                    data::text("broadcast_tab_sent"),
-                    70.0,
-                ),
-                (
-                    "broadcast-tab-my-sent",
-                    BroadcastTab::MySent,
-                    data::text("broadcast_tab_my_sent"),
-                    72.0,
-                ),
-            ];
-            let mut tx = at.x + PAD;
-            for (key, which, label, width) in tabs {
-                let held = self.held(key);
-                let active = self.broadcast.tab == which;
-                let sz = self.pill.show(
-                    pen,
-                    Vec2::new(tx, tab_y),
-                    width,
-                    label,
-                    if active { Look::On } else { Look::held(held) },
-                );
-                self.hot.push((key.into(), Vec2::new(tx, tab_y), sz, true));
-                tx += sz.x + 4.0;
+            self.broadcast.queue = queue;
+        } else {
+            let start = self.broadcast.page as usize * BROADCAST_PAGE_SIZE;
+            let sent = self.broadcast.sent(&self.me).enumerate().skip(start);
+            let mut contacts = Vec::new();
+            for (i, (n, r)) in sent.take(BROADCAST_PAGE_SIZE).enumerate() {
+                self.broadcast_row(pen, row_at(i), 0.0, &r.sender, &r.body);
+                if !r.sender.eq_ignore_ascii_case(&self.me) {
+                    contacts.push((i, n));
+                }
+            }
+            let word = data::text("broadcast_contact");
+            for (i, n) in contacts {
+                let to = row_at(i) + Vec2::new(ROW_W - 54.0, -1.0);
+                self.pill_at(pen, &format!("broadcast-contact {n}"), to, 54.0, word);
             }
         }
 
-        // Confirmation dialog (`CDlgPigeonConfirm`, dialog `296`).
-        if let Some(confirm) = self.broadcast.confirm.clone() {
-            let at = ((self.screen - CONFIRM_SIZE) / 2.0).floor();
-            self.window(pen, at, CONFIRM_SIZE);
-            self.hot
-                .push(("broadcast-modal".into(), at, CONFIRM_SIZE, false));
+        // Page up / down controls on the right side (matching GUI.ini 294-1531 / 294-1532).
+        let right = at + Vec2::new(size.x - PAD - 12.0, ROWS_TOP);
+        for (key, section, y) in [
+            ("broadcast-prev", "button173", 0.0),
+            ("broadcast-next", "button174", 9.0 * ROW_H + 8.0),
+        ] {
+            let held = self.held(key);
+            let to = right + Vec2::Y * y;
+            self.picture_button(pen, key, section, to, Vec2::splat(20.0), held);
+        }
+        let pages = self.broadcast.pages(&self.me);
+        let page = format!("{}/{pages}", self.broadcast.page + 1);
+        let x = right.x + (20.0 - self.font.width(&page, PX)) / 2.0;
+        let page_at = Vec2::new(x.floor(), right.y + 4.5 * ROW_H);
+        pen.text(&self.font, &page, page_at, PX, kit::CREAM);
 
-            let (question, body) = match &confirm {
-                BroadcastConfirm::Send { body } => (
-                    net::Line::new("broadcast_confirm_send")
-                        .with(net::Arg::Number(BROADCAST_COST))
-                        .say(),
-                    body.as_str(),
-                ),
-                BroadcastConfirm::Urgent {
-                    target_rank, body, ..
-                } => (
-                    net::Line::new("broadcast_confirm_urgent")
-                        .with(net::Arg::Number(BROADCAST_URGENT_COST))
-                        .with(net::Arg::Number(*target_rank))
-                        .say(),
-                    body.as_str(),
-                ),
-                BroadcastConfirm::UrgentTop { body, .. } => (
-                    net::Line::new("broadcast_confirm_top")
-                        .with(net::Arg::Number(BROADCAST_TOP_COST))
-                        .say(),
-                    body.as_str(),
-                ),
+        let mut to = at + Vec2::new(PAD, size.y - PAD - kit::PILL_H);
+        for (tab, key, word, width) in TABS {
+            let look = if self.broadcast.tab == tab {
+                Look::On
+            } else {
+                Look::held(self.held(key))
             };
+            let button = self.pill.show(pen, to, width, data::text(word), look);
+            self.hot.push((key.into(), to, button, true));
+            to.x += button.x + 4.0;
+        }
+    }
 
-            let inner_w = CONFIRM_SIZE.x - PAD * 2.0;
-            let qx = at.x + ((CONFIRM_SIZE.x - self.font.width(&question, PX)) / 2.0).max(PAD);
-            pen.text(
-                &self.font,
-                &question,
-                Vec2::new(qx.floor(), at.y + 30.0),
-                PX,
-                kit::BRASS,
-            );
-
-            for (i, line) in self
-                .wrap_rich(body, inner_w)
-                .into_iter()
-                .take(2)
-                .enumerate()
-            {
-                let lx = at.x + ((CONFIRM_SIZE.x - self.rich_width(&line)) / 2.0).max(PAD);
-                let at = Vec2::new(lx.floor(), at.y + 56.0 + i as f32 * 16.0);
-                self.rich_line(pen, &line, at, WHITE);
-            }
-
-            let btn_y = at.y + CONFIRM_SIZE.y - PAD - kit::PILL_H;
-            let ok_at = Vec2::new(at.x + 56.0, btn_y);
-            let cancel_at = Vec2::new(at.x + CONFIRM_SIZE.x - 56.0 - 72.0, btn_y);
-            let ok_sz = self.pill.show(
+    /// Confirmation dialog (`CDlgPigeonConfirm`, dialog `296`).
+    fn broadcast_ask(&mut self, pen: &mut Pen) {
+        let Some(Confirm { question, body, .. }) = &self.broadcast.confirm else {
+            return;
+        };
+        let at = ((self.screen - CONFIRM_SIZE) / 2.0).floor();
+        self.window(pen, at, CONFIRM_SIZE);
+        let middle = |width: f32| (at.x + ((CONFIRM_SIZE.x - width) / 2.0).max(PAD)).floor();
+        let question = question.say();
+        let ask_at = Vec2::new(middle(self.font.width(&question, PX)), at.y + 30.0);
+        pen.text(&self.font, &question, ask_at, PX, kit::BRASS);
+        let lines = self.wrap_rich(body, CONFIRM_SIZE.x - PAD * 2.0);
+        for (i, line) in lines.iter().take(2).enumerate() {
+            let y = at.y + 56.0 + i as f32 * 16.0;
+            self.rich_line(
                 pen,
-                ok_at,
-                72.0,
-                data::text("broadcast_yes"),
-                Look::held(self.held("broadcast-confirm-ok")),
+                line,
+                Vec2::new(middle(self.rich_width(line)), y),
+                WHITE,
             );
-            let cancel_sz = self.pill.show(
-                pen,
-                cancel_at,
-                72.0,
-                data::text("broadcast_no"),
-                Look::held(self.held("broadcast-confirm-cancel")),
-            );
-            self.hot
-                .push(("broadcast-confirm-ok".into(), ok_at, ok_sz, true));
-            self.hot.push((
-                "broadcast-confirm-cancel".into(),
-                cancel_at,
-                cancel_sz,
-                true,
-            ));
+        }
+        self.hot
+            .push(("broadcast-modal".into(), at, CONFIRM_SIZE, false));
+        for (key, word, x) in [
+            ("broadcast-confirm-ok", "broadcast_yes", 56.0),
+            ("broadcast-confirm-cancel", "broadcast_no", 192.0),
+        ] {
+            let to = at + Vec2::new(x, CONFIRM_SIZE.y - PAD - kit::PILL_H);
+            self.pill_at(pen, key, to, 72.0, data::text(word));
         }
     }
 }
@@ -833,9 +524,9 @@ mod tests {
         ui.chat_text("Selling dragon ball!");
         assert!(ui.submit_chat("Hero", 0.0));
         assert!(ui.said.is_empty());
-        assert!(ui.broadcast.has_confirm());
+        assert!(ui.broadcast.confirm.is_some());
         ui.activate("broadcast-confirm-ok");
-        assert!(!ui.broadcast.has_confirm());
+        assert!(ui.broadcast.confirm.is_none());
         assert_eq!(
             ui.broadcast_acts,
             vec![BroadcastAct::Send {
@@ -864,8 +555,8 @@ mod tests {
         assert!(ui.broadcast.open);
         assert_eq!(ui.broadcast_acts, vec![BroadcastAct::QueryAll { page: 0 }]);
         ui.activate("broadcast-tab-my-sent");
-        assert_eq!(ui.filtered_received().len(), 1);
-        assert_eq!(ui.filtered_received()[0].body, "Second");
+        let sent: Vec<_> = ui.broadcast.sent(&ui.me).map(|r| r.body.as_str()).collect();
+        assert_eq!(sent, ["Second"]);
         ui.activate("broadcast-tab-my-queue");
         ui.broadcast_page(
             true,
@@ -880,7 +571,7 @@ mod tests {
             }],
         );
         ui.activate("broadcast-urgent 7");
-        assert!(ui.broadcast.has_confirm());
+        assert!(ui.broadcast.confirm.is_some());
         ui.activate("broadcast-confirm-ok");
         assert_eq!(
             ui.broadcast_acts.last(),
