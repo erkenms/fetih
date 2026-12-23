@@ -17,6 +17,10 @@ on:
         description: Launcher, for the three systems
         type: boolean
         default: false
+      server:
+        description: Game server and website, on their machine
+        type: boolean
+        default: false
 
 # One at a time: a release's new parts have no version naming them until it ends.
 concurrency:
@@ -44,8 +48,8 @@ jobs:
       - run: ./target/release/publish pull game/launcher
         env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_KEY_ID: ${{ secrets.R2_PRIVATE_KEY_ID }}
-          R2_SECRET: ${{ secrets.R2_PRIVATE_SECRET }}
+          R2_KEY_ID: ${{ secrets.R2_SOURCE_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_SOURCE_SECRET }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: art
@@ -111,8 +115,8 @@ jobs:
 
   publish:
     needs: programs
-    # Also when only the pack is published, which needs no programs.
-    if: ${{ !cancelled() && !failure() && (inputs.pack || inputs.client || inputs.launcher) }}
+    # Also for the pack or the server alone, which need no programs.
+    if: ${{ !cancelled() && !failure() && (inputs.pack || inputs.client || inputs.launcher || inputs.server) }}
     runs-on: ubuntu-latest
     environment: release
     steps:
@@ -134,8 +138,8 @@ jobs:
         run: ./target/release/publish pull game
         env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_KEY_ID: ${{ secrets.R2_PRIVATE_KEY_ID }}
-          R2_SECRET: ${{ secrets.R2_PRIVATE_SECRET }}
+          R2_KEY_ID: ${{ secrets.R2_SOURCE_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_SOURCE_SECRET }}
       - name: Build the pack
         if: inputs.pack
         run: cargo run --release -p pack && df -h .
@@ -146,6 +150,7 @@ jobs:
           path: out
           merge-multiple: true
       - name: Publish
+        if: inputs.pack || inputs.client || inputs.launcher
         run: |
           : "${SERVER:?no variable FETIH_SERVER}" "${WEB:?no variable FETIH_WEB}"
           what=()
@@ -162,6 +167,26 @@ jobs:
           SERVER: ${{ vars.FETIH_SERVER }}
           WEB: ${{ vars.FETIH_WEB }}
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-          R2_KEY_ID: ${{ secrets.R2_PUBLIC_KEY_ID }}
-          R2_SECRET: ${{ secrets.R2_PUBLIC_SECRET }}
+          R2_KEY_ID: ${{ secrets.R2_DOWNLOAD_KEY_ID }}
+          R2_SECRET: ${{ secrets.R2_DOWNLOAD_SECRET }}
           FETIH_SIGNING_KEY: ${{ secrets.FETIH_SIGNING_KEY }}
+      # Last: the server turns away clients built from other rules than its own.
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        if: inputs.server
+      - name: Deploy the server
+        if: inputs.server
+        run: |
+          : "${HOST:?no variable FETIH_MACHINE}" "${KNOWN:?no variable FETIH_MACHINE_KEY}"
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$KEY" >~/.ssh/id_ed25519)
+          echo "$HOST $KNOWN" >>~/.ssh/known_hosts
+          if ${{ inputs.pack }}; then
+            find assets/game -mindepth 1 -maxdepth 1 ! -name web -exec rm -rf {} +
+            deploy/deploy.sh "root@$HOST" --pack
+          else
+            deploy/deploy.sh "root@$HOST"
+          fi
+        env:
+          HOST: ${{ vars.FETIH_MACHINE }}
+          KNOWN: ${{ vars.FETIH_MACHINE_KEY }}
+          KEY: ${{ secrets.DEPLOY_KEY }}

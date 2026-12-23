@@ -1,0 +1,173 @@
+# The game server, the website and their backups. What isn't in this repo is in /var/lib/fetih:
+#   fetih.db     accounts and heroes
+#   pack/        `build/pack` without the maps' pictures, sent by deploy.sh
+#   web-art/     `assets/game/web`, sent by deploy.sh
+#   secrets/     backup.env: R2_ENDPOINT, R2_KEY_ID and R2_SECRET, for the backups' bucket
+#                tunnel.env: TUNNEL_TOKEN, of the Cloudflare Tunnel to http://localhost:8080
+{
+  pkgs,
+  lib,
+  server,
+  web,
+  ...
+}:
+let
+  state = "/var/lib/fetih";
+  db = "${state}/fetih.db";
+  bucket = "fetihoyun-backups";
+
+  # The website's files, with its art where it looks for it.
+  site = pkgs.runCommand "fetih-site" { } ''
+    mkdir -p $out/assets/game
+    cp -r ${../web} $out/web
+    ln -s ${state}/web-art $out/assets/game/web
+  '';
+
+  r2 = ''
+    export RCLONE_CONFIG=/dev/null RCLONE_S3_PROVIDER=Cloudflare RCLONE_S3_NO_CHECK_BUCKET=true
+    export RCLONE_S3_ENDPOINT="$R2_ENDPOINT" RCLONE_S3_REGION=auto
+    export RCLONE_S3_ACCESS_KEY_ID="$R2_KEY_ID" RCLONE_S3_SECRET_ACCESS_KEY="$R2_SECRET"
+    bucket=''${BACKUPS:-:s3:${bucket}}
+  '';
+  tools = with pkgs; [
+    coreutils
+    rclone
+    sqlite
+    zstd
+  ];
+  backup = pkgs.writeShellApplication {
+    name = "fetih-backup";
+    runtimeInputs = tools;
+    text = ''
+      ${r2}
+      dir=$(mktemp -d)
+      trap 'rm -rf "$dir"' EXIT
+      sqlite3 -readonly ${db} ".timeout 20000" ".backup '$dir/fetih.db'"
+      [ "$(sqlite3 "$dir/fetih.db" 'PRAGMA quick_check')" = ok ]
+      zstd -q --rm "$dir/fetih.db"
+      name=$(date -u +%Y-%m-%d/%H%M%SZ).db.zst
+      rclone copyto "$dir/fetih.db.zst" "$bucket/$name"
+      echo "$name"
+    '';
+  };
+  restore = pkgs.writeShellApplication {
+    name = "fetih-restore";
+    runtimeInputs = tools ++ [ pkgs.systemd ];
+    text = ''
+      # fetih-restore: names the backups. fetih-restore NAME: puts one in place of the database.
+      set -a
+      # shellcheck disable=SC1091
+      [ -n "''${BACKUPS:-}" ] || . ${state}/secrets/backup.env
+      set +a
+      ${r2}
+      if [ $# = 0 ]; then
+        rclone lsf -R --files-only "$bucket" | sort
+        exit
+      fi
+      dir=$(mktemp -d ${state}/restore.XXXXXX)
+      trap 'rm -rf "$dir"' EXIT
+      rclone copyto "$bucket/$1" "$dir/fetih.db.zst"
+      zstd -q -d "$dir/fetih.db.zst"
+      [ "$(sqlite3 "$dir/fetih.db" 'PRAGMA integrity_check')" = ok ]
+      chown fetih:fetih "$dir/fetih.db"
+      systemctl stop fetih-server fetih-web
+      old=${state}/before-restore-$(date -u +%Y%m%dT%H%M%SZ)
+      mkdir "$old"
+      for file in ${db}*; do
+        [ ! -e "$file" ] || mv "$file" "$old/"
+      done
+      mv "$dir/fetih.db" ${db}
+      systemctl start fetih-server fetih-web
+      echo "restored $1; the database it replaced is in $old"
+    '';
+  };
+
+  service = {
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network.target" ];
+    # Before the first deployment there is no pack to run on.
+    unitConfig.ConditionPathExists = "${state}/pack/files.txt";
+    environment.FETIH_PACK = "${state}/pack";
+    serviceConfig = {
+      User = "fetih";
+      ReadWritePaths = [ state ];
+      UMask = "0027";
+      Restart = "always";
+      RestartSec = 2;
+      NoNewPrivileges = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateTmp = true;
+    };
+  };
+in
+{
+  users.users.fetih = {
+    isSystemUser = true;
+    group = "fetih";
+  };
+  users.groups.fetih = { };
+  systemd.tmpfiles.rules = [
+    "d ${state} 0750 fetih fetih"
+    "d ${state}/secrets 0700 root root"
+  ];
+  networking.firewall.allowedTCPPorts = [ 5816 ];
+  environment.systemPackages = [
+    backup
+    restore
+    server
+  ];
+
+  systemd.services.fetih-server = lib.recursiveUpdate service {
+    description = "Fetih Online game server";
+    # Heroes are saved as it stops.
+    serviceConfig.ExecStart = "${lib.getExe' server "server"} --db ${db}";
+    serviceConfig.TimeoutStopSec = 60;
+    serviceConfig.OOMScoreAdjust = -500;
+  };
+
+  # It draws heroes' pages with the game's renderer, on the processor.
+  hardware.graphics.enable = true;
+  systemd.services.fetih-web = lib.recursiveUpdate service {
+    description = "Fetih Online website";
+    environment = {
+      LD_LIBRARY_PATH = lib.makeLibraryPath [ pkgs.vulkan-loader ];
+      VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/lvp_icd.x86_64.json";
+    };
+    serviceConfig.ExecStart = "${lib.getExe' web "web"} --db ${db} --root ${site}/web";
+    serviceConfig.MemoryMax = "900M";
+  };
+
+  systemd.services.fetih-tunnel = {
+    description = "Cloudflare Tunnel to the website";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    unitConfig.ConditionPathExists = "${state}/secrets/tunnel.env";
+    serviceConfig = {
+      EnvironmentFile = "${state}/secrets/tunnel.env";
+      ExecStart = "${lib.getExe pkgs.cloudflared} tunnel --no-autoupdate run";
+      DynamicUser = true;
+      Restart = "always";
+      RestartSec = 5;
+    };
+  };
+
+  systemd.services.fetih-backup = {
+    description = "Copy of the database to R2";
+    unitConfig.ConditionPathExists = "${state}/secrets/backup.env";
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      EnvironmentFile = "${state}/secrets/backup.env";
+      ExecStart = lib.getExe backup;
+      PrivateTmp = true;
+    };
+  };
+  systemd.timers.fetih-backup = {
+    wantedBy = [ "timers.target" ];
+    timerConfig.OnCalendar = "hourly";
+    timerConfig.Persistent = true;
+  };
+}
