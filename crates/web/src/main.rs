@@ -77,9 +77,9 @@ fn main() -> Result<()> {
                 for mut request in server.incoming_requests() {
                     let response = site.handle(&mut request).unwrap_or_else(|e| {
                         eprintln!("web: {e:#}");
-                        Response::from_string("Sunucu hatası").with_status_code(500)
+                        text(500, "Sunucu hatası")
                     });
-                    let _ = request.respond(response);
+                    let _ = request.respond(guarded(response));
                 }
             });
         }
@@ -118,22 +118,36 @@ fn redirect(to: &str) -> Reply {
         .with_header(header("Location", to))
 }
 
-/// The visitor's address. Behind a Cloudflare Tunnel (`cloudflared` on this machine) every
-/// request comes from here, and Cloudflare names the visitor.
-fn visitor(req: &Request) -> Option<IpAddr> {
-    let peer = req.remote_addr()?.ip();
-    if peer.is_loopback()
-        && let Ok(ip) = field(req, "CF-Connecting-IP").parse()
-    {
-        return Some(ip);
+/// With the headers every answer has. Under `no-referrer` browsers would send our own forms
+/// with the origin `null`, which [`Site::post`] turns away.
+fn guarded(reply: Reply) -> Reply {
+    reply
+        .with_header(header("X-Content-Type-Options", "nosniff"))
+        .with_header(header("X-Frame-Options", "DENY"))
+        .with_header(header("Referrer-Policy", "same-origin"))
+}
+
+/// What the Cloudflare Tunnel (`cloudflared` on this machine) says of a request in the header
+/// `name`; nothing if the request came from another machine.
+fn forwarded<'a>(req: &'a Request, name: &'static str) -> &'a str {
+    if req.remote_addr().is_some_and(|a| a.ip().is_loopback()) {
+        field(req, name)
+    } else {
+        ""
     }
-    Some(peer)
+}
+
+/// The visitor's address. Behind the tunnel every request comes from here, and Cloudflare
+/// names the visitor.
+fn visitor(req: &Request) -> Option<IpAddr> {
+    let named = forwarded(req, "CF-Connecting-IP").parse().ok();
+    named.or_else(|| Some(req.remote_addr()?.ip()))
 }
 
 /// The session cookie: `age` in seconds, or none to end with the browser.
 fn cookie(req: &Request, token: &str, age: Option<i64>) -> Header {
     let age = age.map_or(String::new(), |age| format!("; Max-Age={age}"));
-    let secure = if field(req, "X-Forwarded-Proto") == "https" {
+    let secure = if forwarded(req, "X-Forwarded-Proto") == "https" {
         "; Secure"
     } else {
         ""
@@ -539,7 +553,7 @@ mod tests {
             .unwrap();
             let mut request = self.server.recv().unwrap();
             let response = self.site.handle(&mut request).unwrap();
-            request.respond(response).unwrap();
+            request.respond(guarded(response)).unwrap();
             let mut all = String::new();
             stream.read_to_string(&mut all).unwrap();
             let (head, body) = all.split_once("\r\n\r\n").unwrap();
@@ -616,6 +630,40 @@ mod tests {
 
         web.post("/logout", session, "");
         assert!(!web.get("/", session).body.contains("a@b.co"));
+    }
+
+    #[test]
+    fn the_session_cookie_is_secure_behind_the_tunnel() {
+        let web = Running::new("cookie");
+        let form = "email=a@b.co&password=password&confirm=password";
+        let made = web.post("/register", "", form);
+        assert!(made.head.contains("HttpOnly; SameSite=Lax"));
+        assert!(!made.head.contains("; Secure"), "development has no https");
+
+        let tunnel = "Origin: https://fetih.test\r\nX-Forwarded-Proto: https\r\n";
+        for (path, form) in [
+            ("/login", "email=a@b.co&password=password"),
+            ("/logout", ""),
+        ] {
+            let answer = web.ask("POST", path, tunnel, form);
+            assert_eq!(answer.status, 303, "{path}");
+            assert!(answer.head.contains("; Secure"), "{path}");
+        }
+    }
+
+    #[test]
+    fn every_answer_has_the_guarding_headers() {
+        let web = Running::new("headers");
+        for path in ["/", "/site.css", "/yok", "/parola"] {
+            let head = web.get(path, "").head;
+            for line in [
+                "X-Content-Type-Options: nosniff",
+                "X-Frame-Options: DENY",
+                "Referrer-Policy: same-origin",
+            ] {
+                assert!(head.contains(line), "{path}: {line}");
+            }
+        }
     }
 
     #[test]
