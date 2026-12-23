@@ -2423,6 +2423,18 @@ impl Game {
         }
     }
 
+    /// Lets an arrow go, from where the hero is by now if it `moved`.
+    fn launch(&mut self, arrow: &mut Arrow, moved: bool, now: f64) {
+        if moved {
+            arrow.origin = self.projectile_origin(now, arrow.knife, arrow.action);
+            arrow.from = self.hero.pos;
+        }
+        arrow.launched = true;
+        if let Some(path) = &arrow.art.sound {
+            self.sound.play(&self.vfs, path);
+        }
+    }
+
     fn projectile_origin(&mut self, at: f64, knife: bool, action: u32) -> Vec2 {
         let pose = self.hero.pose(at, &mut self.model, &self.db);
         // Dual-knife clip 676/402 throws from the left hand; 401 and 403 throw from the right.
@@ -2651,15 +2663,11 @@ impl Game {
                 if self.ui.magics[&cast.id].sort == skill::VORTEX {
                     let gap = f64::from(rank.step_secs.max(1)) * 1000.0;
                     let first = gap * 0.5;
-                    let total = f64::from(rank.times.max(1)) * gap;
                     if age >= first
-                        && age < total
+                        && age < f64::from(rank.times.max(1)) * gap
                         && let Some(p) = self.online.peers.iter().find(|p| p.id == by)
                     {
-                        let idx = ((age - first) / gap)
-                            .floor()
-                            .min(f64::from(rank.times.max(1) - 1));
-                        let pulse_at = cast.start + first + idx * gap;
+                        let pulse_at = cast.start + first + ((age - first) / gap).floor() * gap;
                         let cast = &mut self.casts[c];
                         if !cast.pulse_at.is_finite() || pulse_at > cast.pulse_at {
                             cast.from = p.hero.pos;
@@ -2750,51 +2758,34 @@ impl Game {
             let step = f64::from(secs) * 1000.0;
             let sound = rank.art.sound.clone();
             let volley = self.ui.magics[&id].represent == skill::VOLLEY;
-            let mut k = 0;
-            while k < self.casts[c].arrows.len() {
-                let arrow = &self.casts[c].arrows[k];
-                if !arrow.launched
-                    && now >= arrow.release
-                    && (id == skill::MORTAL_WOUND || arrow.from != self.hero.pos)
-                {
-                    let (knife, act) = (arrow.knife, arrow.action);
-                    let origin = self.projectile_origin(now, knife, act);
-                    let arrow = &mut self.casts[c].arrows[k];
-                    arrow.origin = origin;
-                    arrow.from = self.hero.pos;
-                    arrow.release = now;
-                }
-                let target = self.casts[c].arrows[k].target;
-                let Some((pos, lift)) = target.point(&self.monsters, &self.online.peers) else {
-                    if volley && !self.casts[c].arrows.remove(k).launched {
+            for mut arrow in std::mem::take(&mut self.casts[c].arrows) {
+                let Some((pos, lift)) = self.target_point(arrow.target) else {
+                    if volley && !arrow.launched {
                         self.loose_held(1);
                     }
                     continue;
                 };
-                let arrow = &mut self.casts[c].arrows[k];
                 if now >= arrow.release && !arrow.launched {
-                    arrow.launched = true;
-                    if let Some(path) = &arrow.art.sound {
-                        self.sound.play(&self.vfs, path);
+                    let moved = id == skill::MORTAL_WOUND || arrow.from != self.hero.pos;
+                    if moved {
+                        arrow.release = now;
                     }
+                    self.launch(&mut arrow, moved, now);
                     if volley {
                         self.loose_held(1);
                     }
                 }
-                let arrow = &self.casts[c].arrows[k];
-                if arrow.launched && arrow.flight(arrow_destination(pos, lift), now).1 >= 1.0 {
-                    let arrow = self.casts[c].arrows.remove(k);
-                    let alive = self.target_alive(arrow.target);
-                    if !arrow.knife {
-                        self.casts[c].struck.push((Some(arrow.target), now));
-                    }
-                    self.sound.impact(&self.vfs, &sound, now);
-                    if arrow.knife && alive {
-                        self.spark(arrow.target, now);
-                    }
+                if !arrow.launched || arrow.flight(arrow_destination(pos, lift), now).1 < 1.0 {
+                    self.casts[c].arrows.push(arrow);
                     continue;
                 }
-                k += 1;
+                if !arrow.knife {
+                    self.casts[c].struck.push((Some(arrow.target), now));
+                }
+                self.sound.impact(&self.vfs, &sound, now);
+                if arrow.knife && self.target_alive(arrow.target) {
+                    self.spark(arrow.target, now);
+                }
             }
             if self.casts[c].targets.is_none() && now >= land {
                 let bolt = self.casts[c].damage.is_some();
@@ -3046,42 +3037,19 @@ impl Game {
                 self.try_black_spot(i, now, false);
             }
         }
-        let mut k = 0;
-        while k < self.arrows.len() {
-            let &Arrow {
-                target,
-                launched,
-                release,
-                from,
-                knife,
-                action,
-                ..
-            } = &self.arrows[k];
-            let alive = self.target_alive(target);
-            let Some((pos, lift)) = self.target_point(target).filter(|_| alive) else {
-                self.arrows.remove(k);
+        for mut arrow in std::mem::take(&mut self.arrows) {
+            let alive = self.target_alive(arrow.target);
+            let Some((pos, lift)) = self.target_point(arrow.target).filter(|_| alive) else {
                 continue;
             };
-            if now < release {
-                k += 1;
+            if now >= arrow.release && !arrow.launched {
+                let moved = arrow.from != self.hero.pos;
+                self.launch(&mut arrow, moved, now);
+            }
+            if !arrow.launched || arrow.flight(arrow_destination(pos, lift), now).1 < 1.0 {
+                self.arrows.push(arrow);
                 continue;
             }
-            if !launched {
-                if from != self.hero.pos {
-                    let origin = self.projectile_origin(now, knife, action);
-                    let arrow = &mut self.arrows[k];
-                    (arrow.origin, arrow.from) = (origin, self.hero.pos);
-                }
-                self.arrows[k].launched = true;
-                if let Some(path) = &self.arrows[k].art.sound {
-                    self.sound.play(&self.vfs, path);
-                }
-            }
-            if self.arrows[k].flight(arrow_destination(pos, lift), now).1 < 1.0 {
-                k += 1;
-                continue;
-            }
-            let arrow = self.arrows.remove(k);
             if let Some(effect) = arrow.art.target_effect {
                 self.hit_fx.push((Some(arrow.target), effect, now));
             }
@@ -6649,9 +6617,8 @@ impl Saved {
     }
 
     fn load() -> Self {
-        let text = Self::file()
-            .and_then(|f| std::fs::read_to_string(f).ok())
-            .unwrap_or_default();
+        let read = |file| std::fs::read_to_string(file).ok();
+        let text = Self::file().and_then(read).unwrap_or_default();
         let mut lines = text.lines();
         Self {
             email: lines.next().unwrap_or_default().to_string(),
@@ -6732,11 +6699,7 @@ impl Front {
     /// Signs in with `--email` and `--password`, else with the remembered login, else waits
     /// for the player to.
     fn new(args: &Args, vfs: Arc<Vfs>, keep: bool) -> Result<Self> {
-        let saved = if keep {
-            Saved::load()
-        } else {
-            Saved::default()
-        };
+        let saved = keep.then(Saved::load).unwrap_or_default();
         let by_password = !args.email.is_empty() && !args.password.is_empty();
         // The website and the server answer while the screen loads.
         let joining = saved
@@ -6785,12 +6748,8 @@ impl Front {
         let select = select::Select::new(self.vfs.clone(), &self.saved.email, "", 0.0)?;
         self.select = Some(Box::new(select));
         if why == "lost_server" {
-            let again = self.login().is_some();
-            self.sign_out(if again {
-                "reconnecting"
-            } else {
-                "cant_connect"
-            });
+            let again = self.login().map(|_| "reconnecting");
+            self.sign_out(again.unwrap_or("cant_connect"));
             self.reconnect();
             return Ok(());
         }
@@ -7284,11 +7243,8 @@ impl Launcher {
                     MouseScrollDelta::LineDelta(x, y) => (x + y) * 40.0,
                     MouseScrollDelta::PixelDelta(p) => {
                         let size = |s: &WindowState| (s.config.width, s.config.height);
-                        let stage = self
-                            .state
-                            .as_ref()
-                            .map(|s| create::Creation::view(size(s)).0);
-                        (p.x + p.y) as f32 / stage.map_or(1.0, |stage| stage.scale)
+                        let scale = |s| create::Creation::view(size(s)).0.scale;
+                        (p.x + p.y) as f32 / self.state.as_ref().map_or(1.0, scale)
                     }
                 };
                 self.front.scroll(dx, now);
@@ -7387,13 +7343,9 @@ fn named_key(name: &str) -> Option<KeyCode> {
 fn headless_front(args: &mut Args, front: &mut Front) -> Result<Option<Game>> {
     let (mut gfx, _) = offscreen(&front.vfs)?;
     let mut frame = Frame::default();
-    let mut commands: Vec<String> = args
-        .script
-        .split(';')
-        .map(|c| c.trim().to_string())
-        .filter(|c| !c.is_empty())
-        .collect();
-    commands.reverse();
+    let commands = args.script.split(';').map(str::trim);
+    let commands = commands.filter(|c| !c.is_empty()).map(str::to_string);
+    let mut commands: Vec<String> = commands.rev().collect();
     let (camera, span) = create::Creation::view(args.size);
     let dt = 1000.0 / 60.0;
     let (mut now, mut wait_until, mut index) = (0.0f64, 0.0, 0);
@@ -7550,9 +7502,7 @@ fn icns(png: &[u8]) -> Result<Vec<u8>> {
 
 #[test]
 fn the_camera_glides_to_the_zoom_asked_for() {
-    let Some(mut game) = test_game_on(test_server(Vec::new(), false)) else {
-        return;
-    };
+    let Some(mut game) = alone() else { return };
     game.update(0.0);
     assert_eq!(game.zoom, 1.0);
     game.ui.prefs.zoom = 2.0;
@@ -8489,11 +8439,17 @@ fn test_game_on(server: String) -> Option<Game> {
     Some(Game::new(&args).unwrap())
 }
 
+/// A game on a quiet server, with nobody near the hero.
 #[cfg(test)]
-/// A game on a quiet server, with eight monsters round the hero where the server puts the
+fn alone() -> Option<Game> {
+    test_game_on(test_server(Vec::new(), false))
+}
+
+/// The same with eight monsters round the hero where the server puts the
 /// start's, each 4 to 12 cells off and reachable.
+#[cfg(test)]
 fn test_game() -> Option<Game> {
-    let mut game = test_game_on(test_server(Vec::new(), false))?;
+    let mut game = alone()?;
     let centre = game.hero.cell;
     let names = ["pheasant", "turtledove", "robin", "apparition"];
     for (id, name) in (1..).zip(names.iter().cycle().take(8)) {
@@ -8547,6 +8503,14 @@ fn stride(g: &mut Game, now: f64) {
     let _ = (g.hero).update(now, &g.world, None, &g.db, &mut g.model);
 }
 
+#[cfg(test)]
+fn head_for(g: &mut Game, to: Vec2, charge: bool) {
+    match charge {
+        true => g.hero.charge_to_point(to),
+        false => g.hero.walk_to_point(to),
+    }
+}
+
 /// The farthest cell in a row to the right, fewer than `cells` off, that a walk gets to.
 #[cfg(test)]
 fn eastward(g: &Game, cells: i32) -> IVec2 {
@@ -8598,17 +8562,14 @@ fn switching_gaits_changes_the_clip_mid_stride() {
         g.hero.run = run;
         stride(&mut g, now);
         let action = g.hero.pose(now, &mut g.model, &g.db).action;
-        assert!(
-            (first..=first + 1).contains(&action),
-            "action {action} at {now}"
-        );
+        let clips = [first, first + 1];
+        assert!(clips.contains(&action), "action {action} at {now}");
     }
 }
 
 #[test]
 fn held_arrow_keys_walk_the_hero_and_letting_go_stops_it() {
-    let Some(mut g) = test_game() else { return };
-    g.monsters.clear();
+    let Some(mut g) = alone() else { return };
     // Somewhere with neither a wall nor a ledge on the way.
     let open = (0..400)
         .map(|i| g.hero.cell + IVec2::new(i % 20 - 10, i / 20 - 10))
@@ -8636,22 +8597,15 @@ fn held_arrow_keys_walk_the_hero_and_letting_go_stops_it() {
         g.update(t);
         t += 16.0;
     }
-    assert!(
-        g.hero.pos.distance(stopped) < 1.0,
-        "walked on after letting go"
-    );
+    assert!(g.hero.pos.distance(stopped) < 1.0, "walked on, let go");
     g.arrow_keys.insert(KeyCode::ArrowUp);
     g.ui.focus_chat();
-    assert!(
-        !g.steer_by_keys(false),
-        "arrow keys in a text field don't walk"
-    );
+    assert!(!g.steer_by_keys(false), "they walk in a text field");
 }
 
 #[test]
 fn walking_changes_foot_each_step() {
-    let Some(mut game) = test_game() else { return };
-    game.monsters.clear();
+    let Some(mut game) = alone() else { return };
     game.hero.run = false;
     let to = eastward(&game, 12);
     assert!((to - game.hero.cell).x >= 4);
@@ -8661,8 +8615,9 @@ fn walking_changes_foot_each_step() {
         game.update(f64::from(t));
         actions.push(motion(&mut game, f64::from(t)).0);
     }
+    let feet = [110, 111];
     assert!(
-        actions.contains(&110) && actions.contains(&111),
+        feet.iter().all(|foot| actions.contains(foot)),
         "{actions:?}"
     );
 }
@@ -8704,11 +8659,7 @@ fn a_held_charge_covers_twice_a_gallop() {
         g.hero.mounted = true;
         let from = g.hero.pos;
         for t in (0..=400).step_by(16) {
-            if charge {
-                g.hero.charge_to_point(to)
-            } else {
-                g.hero.walk_to_point(to)
-            }
+            head_for(g, to, charge);
             stride(g, f64::from(t));
         }
         let d = g.hero.pos.distance(from);
@@ -8716,10 +8667,8 @@ fn a_held_charge_covers_twice_a_gallop() {
         d
     };
     let (gallop, charge) = (gone(false), gone(true));
-    assert!(
-        (charge / gallop - 2.0).abs() < 0.2,
-        "gallop {gallop} charge {charge}"
-    );
+    let times = charge / gallop;
+    assert!((times - 2.0).abs() < 0.2, "{times} times a gallop");
     game.hero.mounted = true;
     game.hero.travel_to(to, Travel::Charge);
     stride(&mut game, 16.0);
@@ -8762,8 +8711,7 @@ fn a_steed_jumps_at_its_riders_pace_however_winded() {
 
 #[test]
 fn riding_starts_and_ends_at_once_and_on_the_run() {
-    let Some(mut game) = test_game() else { return };
-    game.monsters.clear();
+    let Some(mut game) = alone() else { return };
     game.hit(Hit::Ride, Vec2::ZERO, 0.0);
     assert!(!game.hero.mounted, "no steed, no ride");
     wear(&mut game, Gear::Steed, 300000);
@@ -8776,8 +8724,7 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
 
 #[test]
 fn one_key_gets_on_and_off_the_steed() {
-    let Some(mut game) = test_game() else { return };
-    game.monsters.clear();
+    let Some(mut game) = alone() else { return };
     wear(&mut game, Gear::Steed, 300172);
     let start = IVec2::new(300, 290);
     game.hero.blink(&game.world, start, 0.0);
@@ -8819,8 +8766,7 @@ fn one_key_gets_on_and_off_the_steed() {
 
 #[test]
 fn late_word_of_the_steed_never_undoes_the_key() {
-    let Some(mut game) = test_game() else { return };
-    game.monsters.clear();
+    let Some(mut game) = alone() else { return };
     wear(&mut game, Gear::Steed, 300172);
     let on = rules::status::Status {
         mounted: true,
@@ -8846,8 +8792,7 @@ fn late_word_of_the_steed_never_undoes_the_key() {
 
 #[test]
 fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
-    let Some(mut game) = test_game() else { return };
-    game.monsters.clear();
+    let Some(mut game) = alone() else { return };
     wear(&mut game, Gear::Steed, 300172);
     game.hero.vigor = 1000;
     let start = IVec2::new(300, 290);
@@ -8886,8 +8831,7 @@ fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
 
 #[test]
 fn floor_click_marks_walk_and_jump_landings() {
-    let Some(mut game) = test_game() else { return };
-    game.monsters.clear();
+    let Some(mut game) = alone() else { return };
     let start = game.hero.cell;
     let walk_to = game.world.cell_to_world(start + IVec2::new(3, 0));
     let plain = ModifiersState::empty();
@@ -8908,10 +8852,8 @@ fn floor_click_marks_walk_and_jump_landings() {
     game.update(160.0);
     assert_eq!(game.click_marks.len(), 1);
     assert!(game.drag_active);
-    assert_eq!(
-        game.drag_mark.map(|(p, _, j)| (p, j)),
-        Some((dragged, false))
-    );
+    let mark = game.drag_mark.map(|(at, _, jump)| (at, jump));
+    assert_eq!(mark, Some((dragged, false)));
     game.mouse_release(MouseButton::Left, Some(dragged), 170.0);
     game.steer(plain, Some(dragged));
     game.update(CLICK_WALK_MS + 200.0);
@@ -8958,8 +8900,7 @@ fn floor_click_marks_walk_and_jump_landings() {
 
 #[test]
 fn dismounting_in_mid_air_waits_for_touchdown_and_toggles_cleanly() {
-    let Some(mut game) = test_game() else { return };
-    game.monsters.clear();
+    let Some(mut game) = alone() else { return };
     wear(&mut game, Gear::Steed, 300000);
     game.hero.vigor = 1000;
     game.hit(Hit::Ride, Vec2::ZERO, 0.0);
@@ -9124,10 +9065,8 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     assert_eq!(arrow.art.trail.as_deref(), Some("arrow500209"));
     let pose = game.hero.pose(arrow.release, &mut game.model, &game.db);
     let to = arrow_destination(game.monsters[target].pos, game.monsters[target].lift);
-    assert_eq!(
-        arrow.flight(to, arrow.release).0,
-        game.model.weapon_grip(&pose, true).unwrap()
-    );
+    let grip = game.model.weapon_grip(&pose, true);
+    assert_eq!(Some(arrow.flight(to, arrow.release).0), grip);
     assert_eq!(game.hero.cell, origin);
     assert!(game.ui.inv.bag[0].is_none() && game.ui.inv.arrows().is_none());
 
@@ -9155,9 +9094,7 @@ fn a_skill_key_casts_its_slot_on_the_monster_under_the_mouse() {
     assert!(!game.shortcut(KeyCode::KeyQ, Some(body + Vec2::splat(500.0)), 0.0));
     assert!(game.spell.is_none());
     assert!(game.shortcut(KeyCode::KeyQ, Some(body), 0.0));
-    assert!(
-        matches!(game.spell, Some((cast, Aim::Role(Target::Monster(m)))) if cast == id && m == i)
-    );
+    assert!(game.spell == Some((id, Aim::Role(Target::Monster(i)))));
 }
 
 #[cfg(test)]
@@ -9292,6 +9229,20 @@ fn scatter_shoots_the_nearest_in_its_fan_it_has_arrows_for() {
     }
 }
 
+/// It hung the game: a hero shot at may leave sight before the arrow lands.
+#[test]
+fn an_arrow_whose_target_is_gone_goes_too() {
+    let Some(mut game) = test_game() else { return };
+    archer(&mut game, 5);
+    place(&mut game, &[(6, 0)]);
+    game.spell = Some((8001, ground(&game, 6, 0)));
+    game.update(0.0);
+    assert_eq!(game.casts[0].arrows.len(), 1);
+    game.monsters.clear();
+    game.spells_land(10.0);
+    assert!(game.casts[0].arrows.is_empty());
+}
+
 #[test]
 fn toxic_fog_poisons_around_its_cell_until_it_wears_off() {
     let Some(mut game) = test_game() else { return };
@@ -9387,20 +9338,16 @@ fn mortal_wound_releases_from_the_moving_hero_during_a_jump() {
     game.update(200.0);
     assert!(game.hero.airborne() && game.hero.lift() > 0.0);
     let first = &game.casts.last().unwrap().arrows[0];
-    assert_eq!(
-        (first.launched, first.release, first.from),
-        (true, 200.0, game.hero.pos)
-    );
+    assert!(first.launched && first.release == 200.0);
+    assert_eq!(first.from, game.hero.pos);
     assert!(first.origin.y < first.from.y - game.hero.lift());
 
     game.update(350.0);
     let mut casts = game.casts.iter();
     let cast = casts.find(|c| c.id == skill::MORTAL_WOUND).unwrap();
     let second = cast.arrows.last().unwrap();
-    assert_eq!(
-        (second.launched, second.release, second.from),
-        (true, 350.0, game.hero.pos)
-    );
+    assert!(second.launched && second.release == 350.0);
+    assert_eq!(second.from, game.hero.pos);
     assert!(second.origin.y < second.from.y - game.hero.lift());
     game.update(2000.0);
     assert_eq!(game.hero.cell, landing);
@@ -9520,11 +9467,8 @@ fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
     game.spell = Some((11180, Aim::Role(Target::Monster(0))));
     game.update(2000.0);
     game.update(2400.0);
-    assert!(
-        (game.hero.r_weapon_scale - 0.4).abs() < 0.01,
-        "scythe should scale to target distance (got {})",
-        game.hero.r_weapon_scale
-    );
+    let scale = game.hero.r_weapon_scale;
+    assert!((scale - 0.4).abs() < 0.01, "{scale} for its distance");
     assert_eq!(game.monsters[0].cell, start_cell);
     // Hook triggers at 2000 + DRAG_HOOK_MS (561 ms), swing completes at +DRAG_SWING_MS (297 ms).
     game.update(2000.0 + skill::DRAG_HOOK_MS);
@@ -9533,12 +9477,8 @@ fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
     game.update(2000.0 + skill::DRAG_HOOK_MS + skill::DRAG_SWING_MS + 50.0);
     assert_eq!(game.hero.r_weapon_scale, 1.0);
     assert_eq!(landed(&game, 11180), [0]);
-    assert!(
-        game.monsters[0].cell.x < origin.x,
-        "target must land behind hero (got {:?} vs hero {:?})",
-        game.monsters[0].cell,
-        origin
-    );
+    let landed = game.monsters[0].cell;
+    assert!(landed.x < origin.x, "{landed} is not behind {origin}");
     // Still on 6 s cooldown right after cast.
     game.spell = Some((11180, Aim::Role(Target::Monster(1))));
     game.update(4000.0);
@@ -9570,35 +9510,24 @@ fn ninja_bloody_scythe_casts_while_moving_and_charging() {
     assert!(game.aim_spell(skill::BLOODY_SCYTHE, aim_east, 50.0));
     game.update(100.0);
     assert_eq!(game.casts.len(), 1);
-    assert!(
-        game.hero.mounted && game.hero.is_moving() && game.hero.charging(),
-        "Bloody Scythe must not halt or interrupt a mounted charge"
-    );
+    assert!(game.hero.mounted && game.hero.is_moving() && game.hero.charging());
     // The charge goes down and right; the cast faces the mouse, a little up from where it has
     // got to by then.
     let off = |a: f32, b: f32| ((a - b + 180.0).rem_euclid(360.0) - 180.0).abs();
     let east_facing = game.casts[0].facing;
     let (east, ahead) = (role::facing(Vec2::X), role::facing(to - pos_before));
-    assert!(
-        off(east_facing, east) < off(east_facing, ahead),
-        "expected mouse-aimed facing (got {east_facing})"
-    );
+    let to_mouse = off(east_facing, east) < off(east_facing, ahead);
+    assert!(to_mouse, "it faces {east_facing}");
     game.update(150.0);
-    assert!(
-        game.hero.pos.distance(pos_before) > 1.0,
-        "hero must keep advancing right after casting"
-    );
+    assert!(game.hero.pos.distance(pos_before) > 1.0, "it goes on");
 
     // Once it is ready again, aim West with the mouse without moving West first.
     run_on(&mut game, 150.0, 4200.0, 50.0);
     let aim_west = game.hero.pos + Vec2::new(-200.0, 0.0);
     assert!(game.aim_spell(skill::BLOODY_SCYTHE, aim_west, 4200.0));
     game.update(4250.0);
-    let west_facing = game.casts.last().unwrap().facing;
-    assert!(
-        off(east_facing, west_facing) > 90.0,
-        "expected distinct facing angles (east={east_facing}, west={west_facing})"
-    );
+    let turned = off(east_facing, game.casts.last().unwrap().facing);
+    assert!(turned > 90.0, "turned {turned}");
 }
 
 #[test]
@@ -9698,10 +9627,7 @@ fn failed_skill_cast_does_not_interrupt_walking() {
     game.cooldowns.insert(11110, 5000.0);
     assert!(!game.aim_spell(11110, aim, 150.0));
     game.update(200.0);
-    assert!(
-        game.hero.busy() && game.spell.is_none(),
-        "cooldown must not stop walking"
-    );
+    assert!(game.hero.busy() && game.spell.is_none());
 }
 
 #[test]
@@ -9715,14 +9641,9 @@ fn blocked_blade_tempest_still_faces_cursor() {
         hero.facing()
     });
     let expected_west = role::facing(west - game.hero.pos);
-    assert!(
-        (facing_west - expected_west).abs() < 1e-3,
-        "hero must face cursor when dash is blocked: got {facing_west}, expected {expected_west}"
-    );
-    assert!(
-        (facing_west - facing_east).abs() > 1.0,
-        "hero facing must change toward new cursor direction"
-    );
+    let wrong = (facing_west - expected_west).abs();
+    assert!(wrong < 1e-3, "{wrong} degrees off the cursor");
+    assert!((facing_west - facing_east).abs() > 1.0);
 }
 
 #[test]
@@ -9737,13 +9658,9 @@ fn directional_skill_effect_faces_this_cast_not_the_last() {
         game.next_cast = 0.0;
         assert!(game.aim_spell(11110, aim, now));
         game.update(now + 50.0);
-        let cast = game.casts.last().expect("Blade Tempest cast");
-        assert!(
-            (cast.facing - expected).abs() < 1.0,
-            "effect must face this cast's aim {expected}, got {}",
-            cast.facing
-        );
-        facings.push(cast.facing);
+        let facing = game.casts.last().expect("Blade Tempest cast").facing;
+        assert!((facing - expected).abs() < 1.0, "{facing}, not {expected}");
+        facings.push(facing);
         run_on(&mut game, now + 150.0, now + 2050.0, 100.0);
         now += 2500.0;
     }
@@ -9778,19 +9695,8 @@ fn s2dr45vp_step(delta: Vec2) -> Vec2 {
     if delta == Vec2::ZERO {
         return Vec2::new(32.0, 0.0);
     }
-    let ratio = if delta.x == 0.0 {
-        0.0
-    } else if delta.y == 0.0 {
-        2.0
-    } else {
-        (delta.x / delta.y).abs()
-    };
-    let scale = if ratio > 2.0 {
-        32.0
-    } else {
-        16.0 + 8.0 * ratio
-    };
-    delta.normalize() * scale
+    let ratio = (delta.x / delta.y).abs().min(2.0);
+    delta.normalize() * (16.0 + 8.0 * ratio)
 }
 
 #[test]
@@ -9849,12 +9755,8 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
     assert!(game.hero.dead());
     game.revive(25_000.0);
     let stats = game.hero.stats(game.ui.worn_items());
-    assert!(
-        !game.hero.dead()
-            && game.hero.hp == stats.max_hp
-            && game.model.look() != 98
-            && game.hero.revive_ms(25_000.0).is_none()
-    );
+    assert!(!game.hero.dead() && game.hero.revive_ms(25_000.0).is_none());
+    assert!(game.hero.hp == stats.max_hp && game.model.look() != 98);
 }
 
 #[test]
@@ -9896,10 +9798,7 @@ fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
     game.update(2000.0);
     assert!(game.hero.is_moving());
     let vortex = skill::SHURIKEN_VORTEX;
-    assert!(
-        struck(&game, vortex).is_empty(),
-        "the shurikens are still on their way"
-    );
+    assert!(struck(&game, vortex).is_empty(), "they are on their way");
     run_on(&mut game, 2050.0, 2700.0, 50.0);
     assert_eq!(struck(&game, vortex), [0]);
     assert_eq!(game.hero.cell, to);
@@ -9933,10 +9832,8 @@ fn fatal_strike_flashes_to_each_foe_once_in_five_seconds() {
     assert_eq!(game.hero.cell, far - IVec2::X);
     assert!(game.fatal_strike(foe, start + 6900.0).is_none());
     assert!(game.fatal_strike(foe, start + 7100.0).is_some());
-    assert!(
-        game.fatal_strike(Target::Monster(1), start + 2100.0)
-            .is_some()
-    );
+    let other = Target::Monster(1);
+    assert!(game.fatal_strike(other, start + 2100.0).is_some());
 
     // Its weapon is epic for as long.
     assert!(game.ui.inv.epic.is_some());
@@ -9954,13 +9851,11 @@ fn walks_at_any_pace_keep_off_blocked_cells() {
             w.travel(from, w.cell_to_world(IVec2::from(b)), &[]).into();
         for k in 1..100 {
             let (mut pos, mut route, mut leg) = (from, route.clone(), (Vec2::NAN, Vec2::NAN));
+            let step = k as f32 * 0.0013;
             while !route.is_empty() {
-                world::advance(&mut pos, &mut leg, &mut route, k as f32 * 0.0013);
-                assert!(
-                    w.walkable(w.world_to_cell(pos)),
-                    "{a:?} at {} a frame",
-                    k as f32 * 0.0013
-                );
+                world::advance(&mut pos, &mut leg, &mut route, step);
+                let on = w.world_to_cell(pos);
+                assert!(w.walkable(on), "{a:?} at {step} a frame");
             }
         }
     }
@@ -9988,17 +9883,10 @@ fn held_walks_round_the_shrine_never_stand_in_it() {
             let fixed = g.hero.pos + off;
             for t in (0..=2500).step_by(16) {
                 let to = if follow { g.hero.pos + off } else { fixed };
-                if charge {
-                    g.hero.charge_to_point(to)
-                } else {
-                    g.hero.walk_to_point(to)
-                }
+                head_for(g, to, charge);
                 stride(g, f64::from(t));
-                assert!(
-                    g.world.walkable(g.hero.cell),
-                    "toward {k}/16 at {t} ms stood on {}",
-                    g.hero.cell
-                );
+                let on = g.hero.cell;
+                assert!(g.world.walkable(on), "toward {k}/16 at {t} ms on {on}");
             }
         }
     }
@@ -10098,24 +9986,14 @@ fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
             (_, Some(_)) => skill::THROW_MS,
             _ => skill::BLOW_MS,
         };
-        assert_eq!(
-            held(&mut game),
-            hit,
-            "class {class}, stance {}",
-            game.model.stance()
-        );
+        assert_eq!(held(&mut game), hit, "class {class}");
     }
     // A throwing knife alone and one in each hand.
     for left in [None, Some(613009)] {
         wield(&mut game, 613009);
         game.ui.inv.worn[Gear::Left as usize] = left.map(|id| stack(id, 1));
         game.refresh_model();
-        assert_eq!(
-            held(&mut game),
-            skill::THROW_MS,
-            "stance {}",
-            game.model.stance()
-        );
+        assert_eq!(held(&mut game), skill::THROW_MS, "{left:?}");
     }
 }
 
@@ -10173,9 +10051,8 @@ fn a_spell_is_cast_in_stride_and_between_blows() {
 
 #[test]
 fn blade_tempest_breaks_off_a_jump_and_dashes_from_the_air() {
-    let Some(mut game) = test_game() else { return };
-    place(&mut game, &[]);
-    game.become_class(5, gm::Preset::Skilled);
+    let Some(mut game) = skilled(5) else { return };
+    game.monsters.clear();
     let from = game.hero.cell;
     let to = from + IVec2::new(6, 0);
     assert!(game.world.can_jump(from, to));
@@ -10191,10 +10068,7 @@ fn blade_tempest_breaks_off_a_jump_and_dashes_from_the_air() {
     game.update(400.0);
     assert!(!game.hero.airborne());
     let end = game.hero.dash_dest().expect("it dashes at once");
-    assert_eq!(
-        end.x, over.x,
-        "from the cell under it, not where it would land"
-    );
+    assert_eq!(end.x, over.x, "from the cell under it");
     game.update(410.0);
     assert!(game.hero.pos.distance(pos) < 64.0, "it doesn't snap");
     assert!(game.hero.lift() > lift * 0.5, "it comes down as it goes");
@@ -10205,9 +10079,8 @@ fn blade_tempest_breaks_off_a_jump_and_dashes_from_the_air() {
 
 #[test]
 fn blade_tempest_cancels_a_walk_in_progress() {
-    let Some(mut game) = test_game() else { return };
-    place(&mut game, &[]);
-    game.become_class(5, gm::Preset::Skilled);
+    let Some(mut game) = skilled(5) else { return };
+    game.monsters.clear();
     let blade_tempest = data::get().skills["blade_tempest"].kind;
     let start = game.hero.cell;
     let walk_to = start + IVec2::new(10, 0);
@@ -10221,8 +10094,5 @@ fn blade_tempest_cancels_a_walk_in_progress() {
     let end = game.hero.dash_dest().expect("it dashes");
     run_on(&mut game, 120.0, 900.0, 20.0);
     assert_eq!(game.hero.cell, end);
-    assert!(
-        !game.hero.is_moving(),
-        "hero must stop where the dash lands"
-    );
+    assert!(!game.hero.is_moving(), "it stops there");
 }
