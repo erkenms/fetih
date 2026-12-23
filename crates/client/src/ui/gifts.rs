@@ -333,9 +333,13 @@ impl Ui {
         w: f32,
         dpi: f32,
     ) {
-        let held = self.down.as_deref() == Some(key.as_str());
-        let (art, color) = if held {
-            ("art/ranking_button_on.png", kit::rgb(24, 0, 24))
+        // The list on show keeps its button down.
+        let shown = self.gifts.open.as_ref().is_some_and(|o| match o.present {
+            Some(p) => key.strip_prefix("gift-rank ") == Some(p.key()),
+            None => key == "gift-senders",
+        });
+        let (art, color) = if shown || self.down.as_deref() == Some(key.as_str()) {
+            ("art/ranking_button_on.png", WHITE)
         } else {
             ("art/ranking_button.png", kit::rgb(247, 219, 173))
         };
