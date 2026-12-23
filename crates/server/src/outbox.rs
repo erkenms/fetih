@@ -7,6 +7,9 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use net::Down;
 
+/// Bytes that may wait for one who reads slower than it's told things.
+const MOST: usize = 8 << 20;
+
 #[derive(Default)]
 struct Waiting {
     frames: Vec<u8>,
@@ -64,6 +67,9 @@ impl Outbox {
             eprintln!("a message too long: {e}");
             waiting.closed = true;
         }
+        if waiting.frames.len() > MOST {
+            (waiting.frames, waiting.closed) = (Vec::new(), true);
+        }
     }
 
     /// Has the writer send what was said since it last did.
@@ -115,5 +121,21 @@ impl Frames {
 impl Drop for Frames {
     fn drop(&mut self) {
         self.0.close();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn one_that_never_reads_is_cut_off() {
+        let (out, frames) = outbox();
+        let line = Down::Refused("x".repeat(60_000));
+        for _ in 0..=MOST / 60_000 {
+            out.tell(&line);
+        }
+        out.tell(&line);
+        assert!(!frames.next(&mut Vec::new()));
     }
 }
