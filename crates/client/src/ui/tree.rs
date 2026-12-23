@@ -1,5 +1,5 @@
-//! The passive tree window: `data/tree.toml` before our painted sky, which moves less than the
-//! tree does, panned by dragging and zoomed by the wheel. A node is a ring of Jiang
+//! The passive tree window: `data/tree.toml` round the moon, before a sky that stays put,
+//! panned by dragging and zoomed by the wheel. A node is a ring of Jiang
 //! Hu's (`BallFrame`) around a skill's icon, a weapon's or a skill ball's, cut round; a class
 //! starts at its hero's silhouette from the creation screen.
 
@@ -20,9 +20,10 @@ const WINDOW: Vec2 = Vec2::new(1240.0, 900.0);
 const ROUND: [f32; 4] = [10.0, 30.0, 10.0, 38.0];
 /// The controls' middle, over the window's bottom.
 const FOOT: f32 = 23.0;
-/// The sky, and its side over the view's: how far it can move behind the tree.
-const SKY: &str = "tree_sky";
-const SKY_SIDE: f32 = 1.8;
+const SKY: &str = "art/tree_sky.png";
+/// It with its glow, and that picture's side in tree units: the disc fills the tree's open middle.
+const MOON: &str = "art/tree_moon.png";
+const MOON_SIDE: f32 = 1200.0;
 /// Its light: the nodes and their paths stand out of it.
 const SKY_LIGHT: [f32; 4] = [0.68, 0.68, 0.72, 1.0];
 /// How far from the middle the view may look, in tree units.
@@ -334,15 +335,16 @@ impl Ui {
 
         let clip = self.tree_view_rect();
         kit::fill(gfx, f, clip.0, clip.1, [0.0, 0.0, 0.02, 1.0]);
-        // The view's middle is the moon's when it looks at the tree's; the sky's edge is where
-        // the view's is when it looks as far as it may.
-        let side = clip.1.max_element() * SKY_SIDE;
-        let slack = (Vec2::splat(side) - clip.1) / 2.0;
-        let sky = clip.0 - slack - view.look / REACH * slack;
-        let path = format!("art/{SKY}.png");
-        if gfx.texture_size(&path).is_some() {
-            let whole = [0.0, 0.0, 1.0, 1.0];
-            self.tree_quad(f, &path, sky, Vec2::splat(side), whole, SKY_LIGHT, clip);
+        let whole = [0.0, 0.0, 1.0, 1.0];
+        if let Some(size) = gfx.texture_size(SKY) {
+            let size = size * (clip.1 / size).max_element();
+            let at = clip.0 + (clip.1 - size) / 2.0;
+            self.tree_quad(f, SKY, at, size, whole, SKY_LIGHT, clip);
+        }
+        if gfx.texture_size(MOON).is_some() {
+            let size = Vec2::splat(MOON_SIDE * view.zoom);
+            let at = self.tree_to_screen(&view, Vec2::ZERO) - size / 2.0;
+            self.tree_quad(f, MOON, at, size, whole, SKY_LIGHT, clip);
         }
         self.hot.push(("tree-bg".into(), clip.0, clip.1, false));
         kit::outline(gfx, f, clip.0, clip.1, [0.0, 0.0, 0.0, 0.8]);

@@ -32,8 +32,9 @@ RESIZED = {
     "nobility_main": (960, 1056),
     "nobility_right": (536, 487),
     "orb_frame": (1024, 1024),
-    "tree_sky": (2048, 2048),
 }
+# In the sign-in sky: its middle and how far it reaches.
+MOON = (665, 438, 207)
 # On the sheet, four a row.
 BUTTONS = ["status", "items", "quest", "trade", "team", "arena", "social",
            "peace", "pk", "pk_team", "capture", "empty"]
@@ -512,6 +513,29 @@ def landscape_right(img):
     yield "hero_landscape", Image.fromarray(np.clip(whole, 0, 255).round().astype(np.uint8))
 
 
+def tree_sky(img):
+    """The night over the mountains without its moon, and by itself the sign-in sky's, the same
+    but larger, which hangs in the tree's middle."""
+    rgb = np.asarray(img.convert("RGB").resize((2048, 2048), Image.LANCZOS)).astype(np.float32)
+    at, halo = (1024, 1025), 360
+    y, x = np.mgrid[0:2048, 0:2048]
+    far = np.hypot(x - at[0], y - at[1])
+    # More of the Milky Way it hangs before, from up along it.
+    along = np.roll(rgb, (430, 430), (0, 1))
+    hole = np.clip((halo - far) / 130, 0, 1)[..., None]
+    night = rgb + (along - rgb) * hole * hole * (3 - 2 * hole)
+    yield "tree_sky", picture(night[:1240], np.ones((1240, 2048)))
+    moon, half = MOON[2], 512
+    rgb = Image.open(source("login_sky")).convert("RGB")
+    rgb = rgb.crop([MOON[0] - half, MOON[1] - half, MOON[0] + half, MOON[1] + half])
+    y, x = np.mgrid[0:2 * half, 0:2 * half] + 0.5 - half
+    far = np.hypot(x, y)
+    disc = np.clip(moon - far + 0.5, 0, 1)
+    glow = 0.34 * np.clip((half - far) / (half - moon), 0, 1) ** 2.6
+    over = np.array([150, 176, 205]) * (1 - disc[..., None]) + np.asarray(rgb) * disc[..., None]
+    yield "tree_moon", picture(over, np.maximum(disc, glow))
+
+
 def lift(whole, box):
     """A thing in `box` with the soft shadow it throws on the window under it."""
     thing = np.asarray(whole.crop([round(v) for v in box])).astype(np.float32)
@@ -805,7 +829,7 @@ PAINTED = {f.__name__: f for f in [blue_window, character_window, menu_buttons, 
                                    arena_parts, arena_results, hero_frame, landscape_right,
                                    subclass_emblems, ranking_board, flowers, gifts_heart,
                                    status_cards, tree_nodes, kill_digits, flower_marks,
-                                   digits, small_parts, whisper_window, buttons]}
+                                   digits, small_parts, whisper_window, buttons, tree_sky]}
 PAINTED |= {name: sheet(name) for name in SHEETS}
 PAINTED |= {f"skills_{i + 1}": skills(i * 20) for i in range(5)}
 FACE_SHEETS = {f"npc_faces_{i + 1}" if i else "npc_faces": faces for i, faces in enumerate(NPC_FACES)}
