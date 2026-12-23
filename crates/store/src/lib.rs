@@ -335,12 +335,13 @@ pub fn end_session(c: &Connection, token: &str) -> Result<()> {
     Ok(())
 }
 
-/// Ends every session of `account` but the one `token` keeps.
+/// Ends every session of `account` but the one `token` keeps, and its unused tickets.
 pub fn end_other_sessions(c: &Connection, account: i64, token: &str) -> Result<()> {
     c.execute(
         "DELETE FROM session WHERE account = ? AND digest != ?",
         params![account, digest(token)],
     )?;
+    c.execute("DELETE FROM ticket WHERE account = ?", [account])?;
     Ok(())
 }
 
@@ -391,7 +392,9 @@ mod tests {
         let two = new_session(&c, id, SESSION_LIFE)?;
         let stored: String = c.query_row("SELECT digest FROM session LIMIT 1", [], |r| r.get(0))?;
         assert!(stored != one && stored != two);
+        let ticket = new_ticket(&c, id)?;
         end_other_sessions(&c, id, &two)?;
+        assert_eq!(redeem(&c, &ticket)?, None);
         assert!(session(&c, &one)?.is_none());
         assert_eq!(session(&c, &two)?.unwrap().1, "a@b.co");
 
