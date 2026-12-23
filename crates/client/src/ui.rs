@@ -2136,6 +2136,8 @@ pub struct Ui {
     /// The shop or bank opened the bag, so the bag closes with it.
     shop_bag: bool,
     pub shop_acts: Vec<ShopAct>,
+    /// Sounds to play, each where the original's windows play it.
+    pub sounds: Vec<&'static str>,
     pub item_acts: Vec<ItemAct>,
     subclass: bool,
     /// The subclass whose upgrade `CDlgMsgBox` asks about.
@@ -2577,6 +2579,7 @@ impl Ui {
             shop: None,
             shop_bag: false,
             shop_acts: Vec::new(),
+            sounds: Vec::new(),
             item_acts: Vec::new(),
             subclass: false,
             subclass_ask: None,
@@ -2832,6 +2835,11 @@ impl Ui {
         let swapped = self.inv.swap(hero.profession, hero.level, from, to);
         if swapped {
             self.sync_gear_pos(before_worn, before_alt);
+            match (from, to) {
+                (_, Spot::Worn(_) | Spot::Alt(_)) => self.sounds.push("sound/Equip.wav"),
+                (Spot::Worn(_) | Spot::Alt(_), _) => self.sounds.push("sound/Unequip.wav"),
+                _ => {}
+            }
             self.item_acts.push(ItemAct::Swap { from, to });
         }
         swapped
@@ -7828,6 +7836,7 @@ impl Ui {
     fn sell(&mut self, slot: usize, npc: u32) {
         if !self.ask_losing(slot, Some(npc)) {
             self.shop_acts.push(ShopAct::Sell { npc, slot });
+            self.sounds.push("sound/Sell.wav");
         }
     }
 
@@ -7967,6 +7976,7 @@ impl Ui {
     /// Goes to the other set of gear (`CDlgSubWeapon::OnBtnChgEquipMode`).
     fn swap_sets(&mut self) -> Hit {
         self.inv.alt_on = !self.inv.alt_on;
+        self.sounds.push("sound/Equip.wav");
         self.item_acts.push(ItemAct::WearAlt(self.inv.alt_on));
         Hit::Gear
     }
@@ -8017,7 +8027,10 @@ impl Ui {
             .use_spot(hero.profession, spot, self.sheet == Some(Page::Alternate));
         match to {
             Some(to) if self.swap(hero, spot, to) => Hit::Gear,
-            _ => Hit::Handled,
+            _ => {
+                self.sounds.push("sound/error.wav");
+                Hit::Handled
+            }
         }
     }
 
@@ -8231,7 +8244,10 @@ impl Ui {
                 if let Some((slot, stack, shop)) = self.losing.take() {
                     if key == "456-1665" && self.inv.bag[slot] == Some(stack) {
                         match shop {
-                            Some(npc) => self.shop_acts.push(ShopAct::Sell { npc, slot }),
+                            Some(npc) => {
+                                self.shop_acts.push(ShopAct::Sell { npc, slot });
+                                self.sounds.push("sound/Sell.wav");
+                            }
                             None => return Hit::DropHere(slot),
                         }
                     }
@@ -8252,6 +8268,9 @@ impl Ui {
             }
             "130-1007" => {
                 self.bag = !self.bag;
+                if !self.bag {
+                    self.sounds.push("sound/DlgClose.wav");
+                }
                 self.shop_bag = false;
             }
             "145-1094" => self.chat_menu = !self.chat_menu,
@@ -8313,6 +8332,7 @@ impl Ui {
                 }
             }
             "153-close" => {
+                self.sounds.push("sound/DlgClose.wav");
                 self.bag = false;
                 self.shop_bag = false;
             }

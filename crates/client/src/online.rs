@@ -805,6 +805,9 @@ impl Game {
 
     /// What the hero did with its things, in order.
     fn send_item_acts(&mut self) {
+        for sound in self.ui.sounds.drain(..) {
+            self.sound.play(&self.vfs, sound);
+        }
         for act in self.ui.item_acts.drain(..) {
             self.online.send(match act {
                 ItemAct::Swap { from, to } => Up::Swap { from, to },

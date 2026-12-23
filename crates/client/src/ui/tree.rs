@@ -1171,6 +1171,8 @@ impl Ui {
                     // Shown now; the server's answer stands.
                     self.held_tree.raise(self.tree_profession, i);
                 }
+                self.sounds.push("sound/AddPoint.wav");
+                return Hit::Handled;
             }
         }
         Hit::Click
@@ -1192,6 +1194,7 @@ impl Ui {
             self.tree_acts
                 .push(TreeAct::Lower(tree().nodes[i].key.clone()));
             self.held_tree.lower(&self.class, i);
+            self.sounds.push("sound/AddPoint.wav");
         }
         key.starts_with("tree-")
     }
