@@ -226,10 +226,12 @@ fn finish_all(jobs: &[&Job], input: &Path, output: &Path, done: &Path) {
                         continue;
                     };
                     let img = img.to_rgba8();
+                    let (width, height) = img.dimensions();
+                    let pixels = img.into_raw();
                     let img = Rgba {
-                        width: img.width(),
-                        height: img.height(),
-                        pixels: img.into_raw(),
+                        width,
+                        height,
+                        pixels,
                     };
                     match finish(&img, job.margin, job.times, &big.to_rgb8()) {
                         Some(copy) if copy.save(done.join(&job.name)).is_ok() => {
@@ -453,59 +455,36 @@ const STEP: f32 = 16.0;
 /// Returns the shift for a texel at (x, y), in the tile's coordinates.
 fn level(img: &Rgba, tiles: &[Option<(Rgba, f32)>]) -> impl Fn(i32, i32) -> [f32; 3] {
     let (w, h) = (img.width as i32, img.height as i32);
-    fn px_at(t: &Rgba, x: i32, y: i32, w: i32, h: i32) -> [f32; 3] {
-        let i = ((y.clamp(0, h - 1) * w + x.clamp(0, w - 1)) * 4) as usize;
-        [
-            t.pixels[i] as f32,
-            t.pixels[i + 1] as f32,
-            t.pixels[i + 2] as f32,
-        ]
-    }
-    let smooth = |d: Vec<[f32; 3]>| {
-        let mut d = d;
+    let texel = |t: &Rgba, x: i32, y: i32| {
+        let i = ((y * w + x) * 4) as usize;
+        [0, 1, 2].map(|c| f32::from(t.pixels[i + c]))
+    };
+    let smooth = |mut d: Vec<[f32; 3]>| {
         for _ in 0..3 {
             let prev = d.clone();
             for (i, v) in d.iter_mut().enumerate() {
-                let lo = i.saturating_sub(8);
-                let hi = (i + 9).min(prev.len());
-                let n = (hi - lo) as f32;
-                *v = [0, 1, 2].map(|c| prev[lo..hi].iter().map(|p| p[c]).sum::<f32>() / n);
+                let near = &prev[i.saturating_sub(8)..(i + 9).min(prev.len())];
+                *v = [0, 1, 2].map(|c| near.iter().map(|p| p[c]).sum::<f32>() / near.len() as f32);
             }
         }
         d
     };
-    type EdgeFn = fn(&Rgba, &Rgba, i32, i32, i32) -> ([f32; 3], [f32; 3]);
-    // The step at each edge (left, right, top, bottom) along it, and this side's share.
-    let step = |n: usize, edge: EdgeFn| {
-        tiles[n]
-            .as_ref()
-            .filter(|(_, share)| *share > 0.0)
-            .map(|(t, share)| {
-                let len = if n == 3 || n == 5 { h } else { w };
-                // A painted tone step is a few levels; more is the picture changing there.
-                let d = smooth(
-                    (0..len)
-                        .map(|i| {
-                            let (mine, theirs) = edge(img, t, i, w, h);
-                            [0, 1, 2].map(|c| (theirs[c] - mine[c]).clamp(-STEP, STEP))
-                        })
-                        .collect(),
-                );
-                (d, *share)
-            })
+    // The step along the edge with neighbour `n`, and this side's share: `ends` gives where the
+    // texels that meet there are, in this tile and in the neighbour.
+    let step = |n: usize, len: i32, ends: &dyn Fn(i32) -> [(i32, i32); 2]| {
+        let (t, share) = tiles[n].as_ref().filter(|(_, share)| *share > 0.0)?;
+        // A painted tone step is a few levels; more is the picture changing there.
+        let steps = (0..len).map(|i| {
+            let [(x, y), (tx, ty)] = ends(i);
+            let (mine, theirs) = (texel(img, x, y), texel(t, tx, ty));
+            [0, 1, 2].map(|c| (theirs[c] - mine[c]).clamp(-STEP, STEP))
+        });
+        Some((smooth(steps.collect()), *share))
     };
-    let left = step(3, |a, b, y, w, h| {
-        (px_at(a, 0, y, w, h), px_at(b, w - 1, y, w, h))
-    });
-    let right = step(5, |a, b, y, w, h| {
-        (px_at(a, w - 1, y, w, h), px_at(b, 0, y, w, h))
-    });
-    let top = step(1, |a, b, x, w, h| {
-        (px_at(a, x, 0, w, h), px_at(b, x, h - 1, w, h))
-    });
-    let bottom = step(7, |a, b, x, w, h| {
-        (px_at(a, x, h - 1, w, h), px_at(b, x, 0, w, h))
-    });
+    let left = step(3, h, &|y| [(0, y), (w - 1, y)]);
+    let right = step(5, h, &|y| [(w - 1, y), (0, y)]);
+    let top = step(1, w, &|x| [(x, 0), (x, h - 1)]);
+    let bottom = step(7, w, &|x| [(x, h - 1), (x, 0)]);
     move |x: i32, y: i32| {
         let fade = |d: f32| (1.0 - d / LEVEL).clamp(0.0, 1.0).powi(2);
         let mut out = [0.0f32; 3];
@@ -535,60 +514,29 @@ fn bleed(img: &Rgba) -> Rgba {
     let (w, h) = (img.width as i32, img.height as i32);
     let mut px = img.pixels.clone();
     let mut known: Vec<bool> = px.as_chunks::<4>().0.iter().map(|p| p[3] > 0).collect();
-    if known.iter().all(|&k| k) {
-        return Rgba {
-            width: img.width,
-            height: img.height,
-            pixels: px,
-        };
-    }
     for _ in 0..8 {
-        let mut next = known.clone();
-        let mut out = px.clone();
-        let mut changed = false;
-        for y in 0..h {
-            for x in 0..w {
-                let i = (y * w + x) as usize;
-                if known[i] {
-                    continue;
-                }
-                let mut sum = [0u32; 3];
-                let mut n = 0u32;
-                for (dx, dy) in [
-                    (-1, 0),
-                    (1, 0),
-                    (0, -1),
-                    (0, 1),
-                    (-1, -1),
-                    (1, -1),
-                    (-1, 1),
-                    (1, 1),
-                ] {
-                    let (nx, ny) = (x + dx, y + dy);
-                    if nx < 0 || ny < 0 || nx >= w || ny >= h {
-                        continue;
-                    }
+        if known.iter().all(|&k| k) {
+            break;
+        }
+        let (from, was) = (px.clone(), known.clone());
+        for (i, known) in known.iter_mut().enumerate().filter(|(_, known)| !**known) {
+            let (x, y) = (i as i32 % w, i as i32 / w);
+            let (mut sum, mut n) = ([0u32; 3], 0);
+            for ny in (y - 1).max(0)..(y + 2).min(h) {
+                for nx in (x - 1).max(0)..(x + 2).min(w) {
                     let j = (ny * w + nx) as usize;
-                    if known[j] {
-                        for c in 0..3 {
-                            sum[c] += px[j * 4 + c] as u32;
-                        }
+                    if was[j] {
+                        sum = [0, 1, 2].map(|c| sum[c] + u32::from(from[j * 4 + c]));
                         n += 1;
                     }
                 }
-                if let Some(r) = sum[0].checked_div(n) {
-                    out[i * 4] = r as u8;
-                    out[i * 4 + 1] = (sum[1] / n) as u8;
-                    out[i * 4 + 2] = (sum[2] / n) as u8;
-                    next[i] = true;
-                    changed = true;
+            }
+            if n > 0 {
+                *known = true;
+                for c in 0..3 {
+                    px[i * 4 + c] = (sum[c] / n) as u8;
                 }
             }
-        }
-        px = out;
-        known = next;
-        if !changed {
-            break;
         }
     }
     Rgba {
