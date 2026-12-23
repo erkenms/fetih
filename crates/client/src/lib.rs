@@ -581,6 +581,13 @@ enum Pointer {
     Pickup,
     Button,
     View,
+    /// Picking whom to trade with, team up with, or give a flower or another present.
+    Trade,
+    Invite,
+    Flower,
+    Kiss,
+    /// Over what the shop would buy.
+    Sell,
     /// Picking a spell's target: over none it takes, and over one.
     Sight,
     Locked,
@@ -605,12 +612,28 @@ fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; POINTERS] {
     };
     let button = find_cmd("12");
     let view = find_cmd("20");
-    let [normal, attack, pickup, button, view] = [
+    let [
+        normal,
+        attack,
+        pickup,
+        button,
+        view,
+        trade,
+        invite,
+        flower,
+        kiss,
+        sell,
+    ] = [
         "Data/Cursor/Normal.ani",
         "Data/Cursor/pk.ani",
         "Data/Cursor/pickup.ani",
         button.as_deref().unwrap_or("Data/Cursor/Button.cur"),
         view.as_deref().unwrap_or("Data/Cursor/Descyr.cur"),
+        "Data/Cursor/Trade.ani",
+        "Data/Cursor/Invite.ani",
+        "Data/Cursor/Flower.ani",
+        "Data/Cursor/Flykiss.ani",
+        "Data/Cursor/Sell.ani",
     ]
     .map(|path| {
         CursorArt::load(vfs, path)
@@ -619,7 +642,9 @@ fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; POINTERS] {
     });
     let sights = [false, true].map(|on| Some(reach::sight(on)));
     let [sight, locked] = sights;
-    [normal, attack, pickup, button, view, sight, locked]
+    [
+        normal, attack, pickup, button, view, trade, invite, flower, kiss, sell, sight, locked,
+    ]
 }
 
 /// Plays the original `region.ini` 3D map and area entrance title effects (`CGameMap::ProcessRegion`).
@@ -6600,6 +6625,31 @@ impl Game {
         self.draw_settings(gfx, screen, dpi);
     }
 
+    /// The pointer while a click picks a hero.
+    fn picking(&self) -> Option<Pointer> {
+        if self.ui.picking_view {
+            return Some(Pointer::View);
+        }
+        if self.ui.picking_trader {
+            return Some(Pointer::Trade);
+        }
+        if self.ui.picking_team.is_some() {
+            return Some(Pointer::Invite);
+        }
+        let present = self
+            .ui
+            .gifts
+            .picking?
+            .and_then(|id| data::get().item(id)?.present);
+        // The day's free one goes to the other sex.
+        let flower = present.map_or(self.hero.body > 2, |p| p.kind.for_woman());
+        Some(if flower {
+            Pointer::Flower
+        } else {
+            Pointer::Kiss
+        })
+    }
+
     fn pointer_frame(&mut self, camera: &Camera, now: f64) -> Option<(usize, usize)> {
         let world_mouse = self.game_mouse(camera)?;
         let kind = if !self.editing() && self.settings.over(self.ui.mouse) {
@@ -6617,8 +6667,12 @@ impl Game {
             }
         } else if self.ui.dragging() {
             Pointer::Normal
-        } else if self.ui.picking_view && !self.ui.over_ui() {
-            Pointer::View
+        } else if let Some(kind) = self.picking()
+            && !self.ui.over_ui()
+        {
+            kind
+        } else if self.ui.over_sold() {
+            Pointer::Sell
         } else if self.ui.over_button() {
             Pointer::Button
         } else if self.ui.over_ui() {

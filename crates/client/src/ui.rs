@@ -7785,6 +7785,19 @@ impl Ui {
         self.control_at(p).map(|(key, ..)| key.as_str())
     }
 
+    /// The bag slot under the mouse and the shop, if a click there sells what it holds.
+    fn sold(&self) -> Option<(usize, u32)> {
+        let shop = self.shop.as_ref().filter(|shop| shop.selling)?;
+        let Spot::Bag(i) = self.spot_at(self.mouse)? else {
+            return None;
+        };
+        (self.inv.bag[i].is_some() && !self.offered(i)).then_some((i, shop.npc))
+    }
+
+    pub fn over_sold(&self) -> bool {
+        self.sold().is_some()
+    }
+
     pub fn over_button(&self) -> bool {
         self.control_at(self.mouse)
             .is_some_and(|&(_, _, _, button)| button)
@@ -7901,12 +7914,7 @@ impl Ui {
             return Hit::Handled;
         }
         if let Some(spot) = self.spot_at(self.mouse) {
-            if let (Spot::Bag(i), Some(shop)) = (spot, self.shop.as_ref())
-                && shop.selling
-                && self.inv.bag[i].is_some()
-                && !self.offered(i)
-            {
-                let npc = shop.npc;
+            if let Some((i, npc)) = self.sold() {
                 self.sell(i, npc);
                 return Hit::Click;
             }
