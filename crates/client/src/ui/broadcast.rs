@@ -568,31 +568,10 @@ impl Ui {
             && let Some(at) = self.at(WINDOW_KEY)
         {
             let size = self.size(WINDOW_KEY);
-            self.panel(gfx, f, at, size);
-            self.hot.push((WINDOW_KEY.into(), at, size, false));
+            let title = data::text("channel_broadcast");
+            self.titled_panel(gfx, f, WINDOW_KEY, (at, size), title, false, dpi);
 
-            self.title.draw(
-                gfx,
-                f,
-                data::text("channel_broadcast"),
-                at + Vec2::new(PAD, 14.0),
-                PX,
-                kit::BRASS,
-                dpi,
-            );
-
-            let close_at = at + Vec2::new(size.x - PAD - 12.0, 14.0);
-            let close_size = Vec2::splat(16.0);
-            let held = self.down.as_deref() == Some("broadcast-close");
-            self.pic_button(
-                gfx,
-                f,
-                "broadcast-close",
-                "public_closesignbtn",
-                close_at,
-                close_size,
-                held,
-            );
+            self.close_button(gfx, f, "broadcast-close", at + Vec2::new(size.x - 32.0, 9.0));
 
             // Rows (10 per page).
             let tab = self.broadcast.tab;
