@@ -32,7 +32,7 @@
   - **Skills (in progress)**: `skills.toml` and `classes.toml` (classes, ranks); numbers and art still come from `magictype.dat` and `MagicEffect.ini`.
   - **Guards**: Monsters with `guard = true` (`crates/server/src/world/guard.rs`). `city_guard` (red) stands inside cities, `gate_guard` (blue) at their doors, `road_guard` (yellow) outside. In `spawns.toml`, `spread = 0` stands at its post facing `dir`; a larger `spread` patrols.
   - **Ranks**: A species has an elite, a messenger (`messenger`: lightning, each bolt sends one more monster), an aide and a king (`king`: comes when six of its aides fall on a map, leaves after five idle minutes). In `spawns.toml` an aide and its messenger lead each camp; kings are never placed. A pack at a ground's rim is what a hero of its level beats with plain blows.
-  - **Promotion**: `promotions.toml` owns each rank's level, item and tree points; a class's Job Center master (`promotes` in `npcs.toml`) raises it. Masters are drawn as heroes from `NpcX.ini`.
+  - **Promotion**: `promotions.toml` owns each rank's level, item and tree points; a class's Job Center master (`promotes` in `npcs.toml`) raises it, and the Quest button shows the class's ranks (`ui/quest.rs`). Masters are drawn as heroes from `NpcX.ini`.
   - **Presents**: Items with `present` in `items.toml`: flowers go to women, gifts to men (`crates/server/src/world/gift.rs`), kept by receiver, sender, kind and day in the `present` table; days change at midnight in Istanbul.
   - **Passive tree**: `tree.toml` owns skill points, every node (class starts, skills, stat bonuses, keystones, weapon masteries) and their links; heroes learn skills only there.
 - **`assets/`**: Kept client art lists (`maps.txt`, `ui.txt`).

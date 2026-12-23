@@ -3928,6 +3928,7 @@ impl World {
         {
             if p.jailed() || p.shackled(now) || p.bout.is_some() {
                 p.inventory();
+                p.notice("cannot_use");
                 return;
             }
             let Some(data::Place { map, at }) = self.map_revives[&city] else {
@@ -3965,6 +3966,7 @@ impl World {
             let hair = color * 100 + (current % 100);
             if hair == current || !rules::hero::Look::valid_hair(hair) {
                 p.inventory();
+                p.notice("dye_same");
                 return;
             }
             inv.spend(slot);
