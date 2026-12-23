@@ -242,6 +242,10 @@ const SIZES: [(u8, &str); 3] = [
     (120, "settings_large"),
 ];
 
+/// How far the wheel takes the camera.
+pub(crate) const FARTHEST: f32 = 0.5;
+pub(crate) const NEAREST: f32 = 3.0;
+
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Preferences {
@@ -252,6 +256,8 @@ pub(crate) struct Preferences {
     pub fullscreen: bool,
     /// How large the interface is, in percent.
     pub interface: u8,
+    /// How near the camera is.
+    pub zoom: f32,
     pub shake: bool,
     pub players: bool,
     pub monsters: bool,
@@ -270,6 +276,7 @@ impl Default for Preferences {
             background: true,
             fullscreen: false,
             interface: 100,
+            zoom: 1.0,
             shake: true,
             players: true,
             monsters: true,
@@ -293,6 +300,7 @@ impl Preferences {
         prefs.music = prefs.music.min(100);
         prefs.effects = prefs.effects.min(100);
         prefs.interface = prefs.interface.clamp(SIZES[0].0, SIZES[2].0);
+        prefs.zoom = prefs.zoom.clamp(FARTHEST, NEAREST);
         if (0..CONTROLS.len())
             .any(|i| !prefs.binding(i).allowed() || prefs.find(prefs.binding(i)) != Some(i))
         {
@@ -457,7 +465,7 @@ impl Game {
         self.save_settings();
     }
 
-    fn save_settings(&self) {
+    pub(crate) fn save_settings(&self) {
         if self.settings.persist {
             self.ui.prefs.save()
         }

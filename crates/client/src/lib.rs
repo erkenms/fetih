@@ -65,7 +65,7 @@ struct Args {
     textures: Option<PathBuf>,
     size: (u32, u32),
     script: String,
-    zoom: f32,
+    zoom: Option<f32>,
     /// A new hero's class; with none, a window shows the hero creation screens.
     profession: Option<String>,
     /// The server played on (`host` or `host:port`).
@@ -87,7 +87,7 @@ fn args() -> Result<Args> {
         textures: None,
         size: (1280, 800),
         script: String::new(),
-        zoom: 1.0,
+        zoom: None,
         profession: None,
         server: "127.0.0.1".into(),
         name: String::new(),
@@ -109,7 +109,7 @@ fn args() -> Result<Args> {
                 a.size = (p.x as u32, p.y as u32);
             }
             "--script" => a.script = value()?,
-            "--zoom" => a.zoom = value()?.parse()?,
+            "--zoom" => a.zoom = Some(value()?.parse()?),
             "--class" => a.profession = Some(value()?),
             "--server" => a.server = value()?,
             "--name" => a.name = value()?,
@@ -832,7 +832,10 @@ struct Game {
     ui_frame: Frame,
     /// The windows, at `ui_scale`.
     hud_frame: Frame,
+    /// How near the camera is, on its way to the player's own (`Preferences::zoom`), and when it
+    /// last moved.
     zoom: f32,
+    zoomed: f64,
     quit: bool,
     /// Back to the first screen, and why, by its key in `text.toml`.
     back: Option<&'static str>,
@@ -1125,6 +1128,10 @@ impl Game {
             settings.persist = true;
             sound.levels(&ui.prefs);
         }
+        if let Some(zoom) = args.zoom {
+            ui.prefs.zoom = zoom;
+        }
+        let zoom = ui.prefs.zoom;
         let region_title = RegionTitle::new(map);
         let map_icons = tq::map::AniTable::parse(
             &vfs.read("ani/MapItemIcon.Ani")
@@ -1209,7 +1216,8 @@ impl Game {
             curtain: None,
             front: None,
             glide: None,
-            zoom: args.zoom,
+            zoom,
+            zoomed: 0.0,
             online,
             hero_numbers: Vec::new(),
             dust: Vec::new(),
@@ -3916,6 +3924,7 @@ impl Game {
 
     fn update(&mut self, now: f64) {
         self.ui.arena.now = now;
+        self.ease_zoom(now);
         let spell = self.aiming.map(|(id, _)| id);
         self.reaching = spell.or_else(|| self.ui.hovered_spell()).map(|id| {
             let key = (id, spell.is_some());
@@ -4503,6 +4512,20 @@ impl Game {
     /// Draws the first screen's bars over a `viewport`, the camera to show them with.
     fn draw_curtain(&mut self, gfx: &mut Gfx, viewport: (u32, u32), now: f64) -> Option<Camera> {
         Some(self.curtain.as_mut()?.draw(gfx, viewport, now))
+    }
+
+    /// Glides to where the wheel asks the camera to be, and keeps that for the next time.
+    fn ease_zoom(&mut self, now: f64) {
+        let passed = (now - std::mem::replace(&mut self.zoomed, now)) as f32;
+        let to = self.ui.prefs.zoom;
+        if self.zoom == to {
+            return;
+        }
+        self.zoom *= (to / self.zoom).powf(1.0 - (-passed / 50.0).exp());
+        if (self.zoom / to - 1.0).abs() < 0.001 {
+            self.zoom = to;
+            self.save_settings();
+        }
     }
 
     fn camera(&self, size: (u32, u32)) -> Camera {
@@ -8591,12 +8614,7 @@ impl Launcher {
             return Some(app);
         }
         let s = self.state.as_mut()?;
-        let (CurrentSurfaceTexture::Success(out) | CurrentSurfaceTexture::Suboptimal(out)) =
-            s.surface.get_current_texture()
-        else {
-            s.surface.configure(&s.gfx.device, &s.config);
-            return None;
-        };
+        let out = s.canvas()?;
         s.gfx.receive();
         let size = (s.config.width, s.config.height);
         let (camera, span) = create::Creation::view(size);
@@ -8710,8 +8728,7 @@ impl ApplicationHandler for Launcher {
             app.about_to_wait(el);
             self.leave_play(el);
         } else if let Some(s) = &self.state {
-            el.set_control_flow(ControlFlow::Poll);
-            s.window.request_redraw();
+            s.pace(el);
         }
     }
 }
@@ -8895,6 +8912,24 @@ fn icns(png: &[u8]) -> Result<Vec<u8>> {
     icns.extend_from_slice(&(body.len() as u32 + 8).to_be_bytes());
     icns.extend_from_slice(&body);
     Ok(icns)
+}
+
+#[test]
+fn the_camera_glides_to_the_zoom_asked_for() {
+    let Some(mut game) = test_game_on(test_server(Vec::new(), false)) else {
+        return;
+    };
+    game.update(0.0);
+    assert_eq!(game.zoom, 1.0);
+    game.ui.prefs.zoom = 2.0;
+    let mut last = 1.0;
+    for i in 1..=60 {
+        game.update(i as f64 * 1000.0 / 60.0);
+        assert!(game.zoom >= last && game.zoom <= 2.0);
+        assert!(i > 1 || game.zoom < 1.5);
+        last = game.zoom;
+    }
+    assert_eq!(last, 2.0);
 }
 
 #[test]
@@ -9540,6 +9575,7 @@ fn open_window(
         window,
         surface,
         config,
+        due: Instant::now(),
         gfx,
         adapter,
     }
@@ -9553,6 +9589,41 @@ struct WindowState {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
     gfx: Gfx,
+    /// When to draw next.
+    due: Instant,
+}
+
+impl WindowState {
+    /// What to draw on, once the display is ready for it; `None` while it shows nothing, as when
+    /// it sleeps.
+    fn canvas(&mut self) -> Option<wgpu::SurfaceTexture> {
+        use CurrentSurfaceTexture::*;
+        let mut out = self.surface.get_current_texture();
+        if matches!(out, Outdated | Lost | Validation) {
+            self.surface.configure(&self.gfx.device, &self.config);
+            out = self.surface.get_current_texture();
+        }
+        let out = match out {
+            Success(out) | Suboptimal(out) => Some(out),
+            _ => None,
+        };
+        // Behind another window it needs no more than 30 pictures a second.
+        self.due = Instant::now();
+        if out.is_none() || !self.window.has_focus() {
+            self.due += std::time::Duration::from_millis(33);
+        }
+        out
+    }
+
+    /// Asks for the next picture, or sleeps until it is due.
+    fn pace(&self, el: &ActiveEventLoop) {
+        if self.due > Instant::now() {
+            el.set_control_flow(ControlFlow::WaitUntil(self.due));
+        } else {
+            el.set_control_flow(ControlFlow::Poll);
+            self.window.request_redraw();
+        }
+    }
 }
 
 struct App {
@@ -9722,7 +9793,8 @@ impl ApplicationHandler for App {
                     MouseScrollDelta::LineDelta(_, y) => y * 0.1,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32 * 0.002,
                 };
-                self.game.zoom = (self.game.zoom * (1.0 + d)).clamp(0.5, 3.0);
+                let zoom = &mut self.game.ui.prefs.zoom;
+                *zoom = (*zoom * (1.0 + d)).clamp(settings::FARTHEST, settings::NEAREST);
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 let code = match event.physical_key {
@@ -9848,8 +9920,7 @@ impl ApplicationHandler for App {
                 std::time::Duration::from_millis(16),
             ));
         } else if let Some(s) = &self.state {
-            el.set_control_flow(ControlFlow::Poll);
-            s.window.request_redraw();
+            s.pace(el);
         }
     }
 }
@@ -9867,10 +9938,8 @@ impl App {
             s.surface.configure(&s.gfx.device, &s.config);
         }
         // Waiting for the drawable first keeps `now` in step with the display.
-        let (CurrentSurfaceTexture::Success(out) | CurrentSurfaceTexture::Suboptimal(out)) =
-            s.surface.get_current_texture()
-        else {
-            s.surface.configure(&s.gfx.device, &s.config);
+        let Some(out) = s.canvas() else {
+            self.game.update(self.now());
             return;
         };
         let now = self.now();
@@ -10003,7 +10072,7 @@ fn test_game_on(server: String) -> Option<Game> {
             textures: None,
             size: (960, 600),
             script: String::new(),
-            zoom: 1.0,
+            zoom: None,
             profession: None,
             server,
             name: "Hero".into(),
