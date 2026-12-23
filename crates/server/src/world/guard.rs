@@ -2,15 +2,13 @@
 //! heroes whose names flash, call each other to them, look for those they lose sight of, and walk
 //! back when it's over.
 
-use std::collections::HashSet;
-
 use glam::{IVec2, Vec2};
 use net::{Down, Target};
 use rules::geo::{self, paces};
 use rules::skill::BLOW_MS;
 
 use super::{
-    Gait, JUMP_FRAME_MS, JUMP_MS, KEEP_SIGHT, Map, Monster, NEIGHBORS, STEP_MS, World, squeezes,
+    Gait, JUMP_FRAME_MS, JUMP_MS, KEEP_SIGHT, Map, Monster, NEIGHBORS, STEP_MS, World, grid::Held,
 };
 
 /// How far past its reach a guard's blow still lands: it lunges after who runs.
@@ -172,8 +170,8 @@ impl World {
         let m = &self.monsters[&id];
         self.monster_blocks
             .near(m.map, m.cell, CALL)
-            .filter(|&g| g != id && self.is_guard(g))
-            .map(|g| &self.monsters[&g])
+            .filter(|&(g, _)| g != id && self.is_guard(g))
+            .map(|(g, _)| &self.monsters[&g])
             .filter(|g| g.duty.target == Some(target))
             .map(|g| (g.cell, g.duty.spot.unwrap_or(g.cell), g.duty.swung_at))
             .collect()
@@ -332,8 +330,8 @@ impl World {
         let nearest = self
             .player_blocks
             .near(map, cell, sight)
-            .map(|q| (paces(self.players[&q].cell(), cell), q))
-            .filter(|&(d, q)| d <= sight && self.wanted(id, q, now) && self.sees(id, q, now))
+            .map(|(q, at)| (paces(at, cell), q))
+            .filter(|&(_, q)| self.wanted(id, q, now) && self.sees(id, q, now))
             .min();
         if let Some((d, q)) = nearest {
             // It leaves the one it's after only for one much nearer.
@@ -353,19 +351,17 @@ impl World {
         let prey = self
             .monster_blocks
             .near(map, cell, CLEAR)
-            .filter(|q| {
-                let m = &self.monsters[q];
-                let kind = m.kind;
-                m.hp > 0 && !kind.guard && !kind.passive && paces(m.cell, home) <= clear
+            .filter(|&(q, at)| {
+                let m = &self.monsters[&q];
+                m.hp > 0 && !m.kind.guard && !m.kind.passive && paces(at, home) <= clear
             })
-            .map(|q| {
+            .map(|(q, at)| {
                 let taken = self
                     .monster_blocks
                     .near(map, cell, CLEAR)
-                    .filter(|&g| g != id && self.is_guard(g))
-                    .any(|g| self.monsters[&g].duty.target == Some(Target::Monster(q)));
-                let d = paces(self.monsters[&q].cell, cell);
-                (d + if taken { CLEAR } else { 0 }, q)
+                    .filter(|&(g, _)| g != id && self.is_guard(g))
+                    .any(|(g, _)| self.monsters[&g].duty.target == Some(Target::Monster(q)));
+                (paces(at, cell) + if taken { CLEAR } else { 0 }, q)
             })
             .min();
         if let Some((_, q)) = prey {
@@ -404,17 +400,13 @@ impl World {
         let others: Vec<(u32, bool)> = self
             .monster_blocks
             .near(map, cell, FAR_CALL)
-            .filter(|&g| {
+            .filter(|&(g, _)| {
                 g != id
                     && self.is_guard(g)
-                    && paces(self.monsters[&g].cell, cell) <= FAR_CALL
                     && !matches!(self.monsters[&g].duty.target, Some(Target::Hero(_)))
                     && self.wanted(g, q, now)
             })
-            .map(|g| {
-                let near = paces(self.monsters[&g].cell, cell) <= CALL && self.sees(g, q, now);
-                (g, near)
-            })
+            .map(|(g, at)| (g, paces(at, cell) <= CALL && self.sees(g, q, now)))
             .collect();
         for (g, near) in others {
             if near {
@@ -599,7 +591,7 @@ impl World {
     /// Whether a role other than guard `id` stands on `cell` of its map, or it's a door.
     fn held(&self, id: u32, cell: IVec2) -> bool {
         self.taken(self.monsters[&id].map, cell, 0, id)
-            .contains(&cell)
+            .contains(cell)
     }
 
     /// Leaps beside where one at `at`, running straight at `pace`, will be as it lands, `side`
@@ -686,14 +678,14 @@ impl World {
             return false;
         };
         // Where another stands, beside it will do.
-        let to = if taken.contains(&to) {
+        let to = if taken.contains(to) {
             if paces(from, to) <= 1 {
                 return true;
             }
             let Some(near) = NEIGHBORS
                 .into_iter()
                 .map(|d| to + d)
-                .filter(|&c| map.walkable(c) && !taken.contains(&c))
+                .filter(|&c| map.walkable(c) && !taken.contains(c))
                 .min_by_key(|&c| (c - from).length_squared())
             else {
                 return false;
@@ -704,7 +696,7 @@ impl World {
         };
         let known = m.duty.route.first() == Some(&to)
             && m.duty.route.last().is_some_and(|&c| {
-                paces(c, from) == 1 && map.can_step(from, c) && !taken.contains(&c)
+                paces(c, from) == 1 && map.can_step(from, c) && !taken.contains(c)
             });
         let mut route = if known {
             m.duty.route.clone()
@@ -720,7 +712,7 @@ impl World {
             let next = cells + geo_cells(end, cell);
             // It turns corners where they are, and stops short of who came in the way.
             if cells > 0.0
-                && (next > stride || cell - end != (end - from).signum() || taken.contains(&cell))
+                && (next > stride || cell - end != (end - from).signum() || taken.contains(cell))
             {
                 break;
             }
@@ -849,18 +841,17 @@ impl World {
         let passing = self
             .player_blocks
             .near(map, cell, PASSING)
-            .filter(|q| {
-                let p = &self.players[q];
-                p.cell() != cell
+            .filter(|&(q, at)| {
+                let p = &self.players[&q];
+                at != cell
                     && !p.dead()
                     && now >= p.fight.status.invisible_until
-                    && paces(p.cell(), cell) <= PASSING
-                    && off(facing, geo::facing(cell, p.cell())).abs() <= NECK
+                    && off(facing, geo::facing(cell, at)).abs() <= NECK
             })
-            .min_by_key(|q| paces(self.players[q].cell(), cell));
+            .min_by_key(|&(_, at)| paces(at, cell));
         let roll = self.below(100);
         match passing {
-            Some(q) if roll < 60 => {
+            Some((q, _)) if roll < 60 => {
                 let until = now + self.between((2000, 5000));
                 self.duty(id).watches = Some((q, until));
                 self.say(id, "guard_greet", 8, now);
@@ -990,10 +981,8 @@ fn geo_cells(a: IVec2, b: IVec2) -> f32 {
 
 /// The cells to walk from `from` to `to`: straight if it can, else the shortest way round that
 /// strays no more than `DETOUR` cells, off the cells others hold.
-fn way(map: &Map, from: IVec2, to: IVec2, taken: &HashSet<IVec2>) -> Option<Vec<IVec2>> {
-    let open = |cell: IVec2, next: IVec2| {
-        map.can_step(cell, next) && !taken.contains(&next) && !squeezes(cell, next, taken)
-    };
+fn way(map: &Map, from: IVec2, to: IVec2, taken: &Held) -> Option<Vec<IVec2>> {
+    let open = |cell, next| map.can_step(cell, next) && taken.lets_by(cell, next);
     let (mut straight, mut cell) = (Vec::new(), from);
     while cell != to {
         let next = cell + (to - cell).signum();

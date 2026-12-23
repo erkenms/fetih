@@ -22,9 +22,11 @@ mod broadcast;
 mod edit;
 mod fight;
 mod gift;
+mod grid;
 mod guard;
 mod sense;
 use crate::npc::{self, Npc, Reply};
+use grid::{Blocks, Held, IdMap, IdSet};
 
 /// How far a hero sees, in cells either way: roles farther off leave its screen, and an NPC,
 /// booth or trade window it has open closes. The client shows 900 world pixels top to bottom
@@ -277,14 +279,12 @@ impl Map {
         to: IVec2,
         reach: i32,
         home: IVec2,
-        taken: &HashSet<IVec2>,
+        taken: &Held,
     ) -> Option<IVec2> {
         if far(from, to) <= reach || far(home, to) > LEASH + reach {
             return None;
         }
-        let open = |from: IVec2, next: IVec2| {
-            self.can_step(from, next) && !taken.contains(&next) && !squeezes(from, next, taken)
-        };
+        let open = |from, next| self.can_step(from, next) && taken.lets_by(from, next);
         // A displaced monster outside its leash walks straight back toward home so it cannot lock.
         if far(home, from) > LEASH {
             return NEIGHBORS
@@ -364,55 +364,6 @@ impl Map {
             }
         }
         Err(best)
-    }
-}
-
-/// Whether a diagonal step from `from` to `to` squeezes between two held cells.
-fn squeezes(from: IVec2, to: IVec2, taken: &HashSet<IVec2>) -> bool {
-    let d = to - from;
-    d.x != 0
-        && d.y != 0
-        && taken.contains(&(from + IVec2::new(d.x, 0)))
-        && taken.contains(&(from + IVec2::new(0, d.y)))
-}
-
-#[derive(Default)]
-struct Blocks(HashMap<(MapId, IVec2), HashSet<u32>>);
-
-impl Blocks {
-    fn key(map: MapId, cell: IVec2) -> (MapId, IVec2) {
-        (map, cell.div_euclid(IVec2::splat(VIEW)))
-    }
-
-    fn insert(&mut self, id: u32, map: MapId, cell: IVec2) {
-        self.0.entry(Self::key(map, cell)).or_default().insert(id);
-    }
-
-    fn remove(&mut self, id: u32, map: MapId, cell: IVec2) {
-        let key = Self::key(map, cell);
-        if let std::collections::hash_map::Entry::Occupied(mut block) = self.0.entry(key) {
-            block.get_mut().remove(&id);
-            if block.get().is_empty() {
-                block.remove();
-            }
-        }
-    }
-
-    fn move_role(&mut self, id: u32, from: (MapId, IVec2), to: (MapId, IVec2)) {
-        if Self::key(from.0, from.1) != Self::key(to.0, to.1) {
-            self.remove(id, from.0, from.1);
-            self.insert(id, to.0, to.1);
-        }
-    }
-
-    fn near(&self, map: MapId, cell: IVec2, reach: i32) -> impl Iterator<Item = u32> + '_ {
-        let (_, min) = Self::key(map, cell - IVec2::splat(reach));
-        let (_, max) = Self::key(map, cell + IVec2::splat(reach));
-        (min.y..=max.y)
-            .flat_map(move |y| (min.x..=max.x).map(move |x| (map, IVec2::new(x, y))))
-            .filter_map(|key| self.0.get(&key))
-            .flatten()
-            .copied()
     }
 }
 
@@ -544,11 +495,11 @@ struct Player {
     gesture: u32,
     out: Sender<Down>,
     stream: TcpStream,
-    heroes: HashSet<u32>,
-    monsters: HashSet<u32>,
-    npcs: HashSet<u32>,
-    ground: HashSet<u32>,
-    steeds: HashSet<u32>,
+    heroes: IdSet,
+    monsters: IdSet,
+    npcs: IdSet,
+    ground: IdSet,
+    steeds: IdSet,
     talking_npc: Option<u32>,
     /// The map this hero came to the market from, so MarketController can send it back.
     market_from: Option<MapId>,
@@ -702,23 +653,25 @@ pub struct World {
     gifts: gift::Board,
     arena: arena::Arena,
     spawns: Vec<Spawn>,
-    exits: HashMap<MapId, Vec<data::Exit>>,
-    cells: HashMap<MapId, BTreeMap<net::Cell, bool>>,
-    map_revives: HashMap<MapId, Option<data::Place>>,
-    maps: HashMap<MapId, Option<Map>>,
-    players: HashMap<u32, Player>,
+    exits: IdMap<MapId, Vec<data::Exit>>,
+    /// The cells of a map's portals and where others land on it, which monsters keep off.
+    doors: IdMap<MapId, Vec<IVec2>>,
+    cells: IdMap<MapId, BTreeMap<net::Cell, bool>>,
+    map_revives: IdMap<MapId, Option<data::Place>>,
+    maps: IdMap<MapId, Option<Map>>,
+    players: IdMap<u32, Player>,
     /// Lucky Time left to heroes that went, ms, by name.
     luck: HashMap<String, f64>,
     player_blocks: Blocks,
-    monsters: HashMap<u32, Monster>,
+    monsters: IdMap<u32, Monster>,
     monster_blocks: Blocks,
-    npcs: HashMap<u32, Npc>,
+    npcs: IdMap<u32, Npc>,
     npc_blocks: Blocks,
     /// Occupied booth carpet NPC ID -> (owner connection ID, hawk message).
-    booth_by_npc: HashMap<u32, (u32, String)>,
-    ground: HashMap<u32, GroundItem>,
+    booth_by_npc: IdMap<u32, (u32, String)>,
+    ground: IdMap<u32, GroundItem>,
     ground_blocks: Blocks,
-    steeds: HashMap<u32, ParkedSteed>,
+    steeds: IdMap<u32, ParkedSteed>,
     steed_blocks: Blocks,
     next_ground: u32,
     trade_revision: u64,
@@ -791,23 +744,24 @@ impl World {
             db,
             spawns,
             exits,
+            doors: IdMap::default(),
             cells: data::get()
                 .maps()
                 .map(|(id, m)| (id, m.cells.clone()))
                 .collect(),
             map_revives,
-            maps: HashMap::new(),
-            players: HashMap::new(),
+            maps: IdMap::default(),
+            players: IdMap::default(),
             luck: HashMap::new(),
             player_blocks: Blocks::default(),
-            monsters: HashMap::new(),
+            monsters: IdMap::default(),
             monster_blocks: Blocks::default(),
-            npcs: HashMap::new(),
+            npcs: IdMap::default(),
             npc_blocks: Blocks::default(),
-            booth_by_npc: HashMap::new(),
-            ground: HashMap::new(),
+            booth_by_npc: IdMap::default(),
+            ground: IdMap::default(),
             ground_blocks: Blocks::default(),
-            steeds: HashMap::new(),
+            steeds: IdMap::default(),
             steed_blocks: Blocks::default(),
             next_ground: 1,
             trade_revision: 0,
@@ -820,6 +774,7 @@ impl World {
             epoch_ms,
             data_dir: None,
         };
+        world.set_doors();
         for npc in npc::from_data() {
             world.add_npc(npc);
         }
@@ -1015,13 +970,11 @@ impl World {
         let nearest = self
             .monster_blocks
             .near(map, cell, CALL)
-            .filter_map(|id| {
-                let m = &self.monsters[&id];
-                let kind = m.kind;
-                let distance = far(m.cell, cell);
-                (m.hp > 0 && m.target.is_none() && distance <= CALL && !kind.guard && !kind.passive)
-                    .then_some((distance, id))
+            .filter(|(id, _)| {
+                let m = &self.monsters[id];
+                m.hp > 0 && m.target.is_none() && !m.kind.guard && !m.kind.passive
             })
+            .map(|(id, at)| (far(at, cell), id))
             .min();
         if let Some((_, called)) = nearest {
             let m = self.monsters.get_mut(&called).unwrap();
@@ -1041,7 +994,7 @@ impl World {
         for _ in 0..20 {
             let c = at + IVec2::new(self.below(r) as i32 - spread, self.below(r) as i32 - spread);
             if self.maps.get(&map)?.as_ref()?.walkable(c) {
-                if !taken.contains(&c) {
+                if !taken.contains(c) {
                     return Some(c);
                 }
                 held.get_or_insert(c);
@@ -1052,7 +1005,7 @@ impl World {
         NEIGHBORS
             .into_iter()
             .map(|d| at + d)
-            .find(|&c| m.walkable(c) && !taken.contains(&c))
+            .find(|&c| m.walkable(c) && !taken.contains(c))
             .or(held)
     }
 
@@ -1100,7 +1053,7 @@ impl World {
         }
     }
 
-    fn close_npc(npcs: &HashMap<u32, Npc>, p: &mut Player) {
+    fn close_npc(npcs: &IdMap<u32, Npc>, p: &mut Player) {
         if let Some(npc_id) = p.talking_npc.take() {
             let is_shop = npcs
                 .get(&npc_id)
@@ -1180,11 +1133,11 @@ impl World {
             gesture: 0,
             out,
             stream,
-            heroes: HashSet::new(),
-            monsters: HashSet::new(),
-            npcs: HashSet::new(),
-            ground: HashSet::new(),
-            steeds: HashSet::new(),
+            heroes: IdSet::default(),
+            monsters: IdSet::default(),
+            npcs: IdSet::default(),
+            ground: IdSet::default(),
+            steeds: IdSet::default(),
             talking_npc: None,
             market_from: None,
             displaced_until: 0.0,
@@ -1331,36 +1284,32 @@ impl World {
     /// it to the heroes it came near.
     fn refresh(&mut self, id: u32) {
         let p = &self.players[&id];
-        let (map, cell) = (p.hero.map, p.cell());
-        let others: Vec<_> = p
-            .heroes
-            .iter()
-            .copied()
-            .chain(
-                self.player_blocks
-                    .near(map, cell, VIEW)
-                    .filter(|q| *q != id && !p.heroes.contains(q)),
-            )
+        let (map, cell, room) = (p.hero.map, p.cell(), p.room());
+        let sees =
+            |q: &Player| q.hero.map == map && q.room() == room && far(q.cell(), cell) <= VIEW;
+        let lost = p.heroes.iter().copied();
+        let lost: Vec<u32> = lost.filter(|q| !sees(&self.players[q])).collect();
+        let found: Vec<u32> = self
+            .player_blocks
+            .near(map, cell, VIEW)
+            .map(|(q, _)| q)
+            .filter(|q| *q != id && !p.heroes.contains(q) && sees(&self.players[q]))
             .collect();
-        for q in others {
-            let near = self.players[&q].hero.map == map
-                && self.players[&q].room() == self.players[&id].room()
-                && far(self.players[&q].cell(), cell) <= VIEW;
-            let seen = self.players[&id].heroes.contains(&q);
-            if near && !seen {
-                self.players.get_mut(&id).unwrap().heroes.insert(q);
-                self.players.get_mut(&q).unwrap().heroes.insert(id);
-                self.players[&id].tell(self.appearance(q));
-                self.players[&q].tell(self.appearance(id));
-            } else if seen && !near {
-                self.players.get_mut(&id).unwrap().heroes.remove(&q);
-                self.players.get_mut(&q).unwrap().heroes.remove(&id);
-                self.players[&id].tell(Down::Gone(q));
-                self.players[&q].tell(Down::Gone(id));
+        for q in lost {
+            for (a, b) in [(id, q), (q, id)] {
+                let a = self.players.get_mut(&a).unwrap();
+                a.heroes.remove(&b);
+                a.tell(Down::Gone(b));
+            }
+        }
+        for q in found {
+            for (a, b) in [(id, q), (q, id)] {
+                self.players.get_mut(&a).unwrap().heroes.insert(b);
+                self.players[&a].tell(self.appearance(b));
             }
         }
         fn sync_seen(
-            seen: &mut HashSet<u32>,
+            seen: &mut IdSet,
             blocks: &Blocks,
             map: MapId,
             cell: IVec2,
@@ -1376,9 +1325,8 @@ impl World {
                 }
                 keep
             });
-            for k in blocks.near(map, cell, VIEW) {
+            for (k, _) in blocks.near(map, cell, VIEW) {
                 if !seen.contains(&k)
-                    && near(k)
                     && let Some(msg) = appear(k)
                 {
                     seen.insert(k);
@@ -1461,17 +1409,14 @@ impl World {
         let (map, from) = (m.map, m.cell);
         m.go(cell, gait, now);
         self.monster_blocks.move_role(id, (map, from), (map, cell));
-        for hero in self.player_blocks.near(map, from, VIEW) {
+        for (hero, at) in self.player_blocks.near(map, from, VIEW) {
             let p = self.players.get_mut(&hero).unwrap();
-            if far(p.cell(), cell) > VIEW && p.monsters.remove(&id) {
+            if far(at, cell) > VIEW && p.monsters.remove(&id) {
                 p.tell(Down::MonsterGone(id));
             }
         }
-        for hero in self.player_blocks.near(map, cell, VIEW) {
+        for (hero, _) in self.player_blocks.near(map, cell, VIEW) {
             let p = self.players.get_mut(&hero).unwrap();
-            if far(p.cell(), cell) > VIEW {
-                continue;
-            }
             let msg = if p.monsters.insert(id) {
                 monster_appear(m, id, now)
             } else {
@@ -1576,7 +1521,7 @@ impl World {
                 self.monsters.get_mut(&id).unwrap().next_wander = now + wait as f64;
                 if far(home, goal) <= WANDER
                     && self.can_step(map, cell, goal)
-                    && !self.taken(map, goal, 0, id).contains(&goal)
+                    && !self.taken(map, goal, 0, id).contains(goal)
                 {
                     self.move_monster(id, goal, Gait::Walk);
                 }
@@ -1619,20 +1564,20 @@ impl World {
             let nearest = self
                 .player_blocks
                 .near(map, cell, sight + sense::NOISE_CELLS)
-                .filter_map(|id| {
+                .filter_map(|(id, at)| {
                     let p = &self.players[&id];
-                    let distance = far(p.cell(), cell);
+                    let distance = far(at, cell);
                     let noisy = p.noisy(now).then_some(bent.noise);
                     // One it fought it looks out for all round.
                     let range = if knows(id) {
                         sight as f32
                     } else {
-                        sense::range(sight, facing, cell, p.cell(), noisy)
+                        sense::range(sight, facing, cell, at, noisy)
                     };
                     (p.hurtable(now)
                         && now >= p.fight.status.invisible_until
                         && distance as f32 <= range
-                        && far(p.cell(), home) <= LEASH + reach)
+                        && far(at, home) <= LEASH + reach)
                         .then_some((distance, id))
                 })
                 .min()
@@ -1703,7 +1648,13 @@ impl World {
     /// Steps toward `to`; false when it has nowhere to step.
     fn step(&mut self, id: u32, to: IVec2, reach: i32, now: f64) -> bool {
         let m = &self.monsters[&id];
-        let taken = self.taken(m.map, m.cell, 2 * LEASH + 1, id);
+        // Past its leash it only looks at the cells round it.
+        let (around, across) = if far(m.cell, m.home) <= LEASH {
+            (m.home, LEASH + 1)
+        } else {
+            (m.cell, 1)
+        };
+        let taken = self.taken(m.map, around, across, id);
         let next = self.maps[&m.map]
             .as_ref()
             .and_then(|map| map.monster_step(m.cell, to, reach, m.home, &taken));
@@ -1725,7 +1676,7 @@ impl World {
         let m = &self.monsters[&id];
         self.player_blocks
             .near(m.map, m.cell, VIEW)
-            .map(|hero| &self.players[&hero])
+            .map(|(hero, _)| &self.players[&hero])
             .filter(move |p| p.monsters.contains(&id))
     }
 
@@ -1759,9 +1710,7 @@ impl World {
     }
 
     fn ground_occupied(&self, map: MapId, cell: IVec2) -> bool {
-        self.ground_blocks
-            .near(map, cell, 0)
-            .any(|id| self.ground[&id].cell == cell)
+        self.ground_blocks.near(map, cell, 0).next().is_some()
     }
 
     /// The cells of `map` within `reach` of `around` that a role stands on with its body:
@@ -1774,53 +1723,47 @@ impl World {
         reach: i32,
         hero: Option<u32>,
         monster: Option<u32>,
-    ) -> HashSet<IVec2> {
+    ) -> Held {
         let now = self.now();
         let room = hero.and_then(|id| self.players.get(&id)?.room());
-        let near = |c: IVec2| far(c, around) <= reach;
-        let heroes = self
-            .player_blocks
-            .near(map, around, reach)
-            .filter(|&id| Some(id) != hero)
-            .map(|id| &self.players[&id])
-            .filter(|p| p.hero.map == map && p.room() == room && p.body(now))
-            .map(Player::cell);
-        let monsters = self
-            .monster_blocks
-            .near(map, around, reach)
-            .filter(|&id| Some(id) != monster)
-            .map(|id| &self.monsters[&id])
-            .filter(|m| m.map == map && m.hp > 0)
-            .map(|m| m.cell);
-        let npcs = self
-            .npc_blocks
-            .near(map, around, reach)
-            .map(|id| &self.npcs[&id])
-            .filter(|n| n.map == map)
-            .map(|n| n.cell);
-        heroes
-            .chain(monsters)
-            .chain(npcs)
-            .filter(|&c| near(c))
-            .collect()
+        let mut held = Held::new(around, reach);
+        for (id, cell) in self.player_blocks.near(map, around, reach) {
+            let p = &self.players[&id];
+            if Some(id) != hero && p.room() == room && p.body(now) {
+                held.insert(cell);
+            }
+        }
+        for (id, cell) in self.monster_blocks.near(map, around, reach) {
+            if Some(id) != monster && self.monsters[&id].hp > 0 {
+                held.insert(cell);
+            }
+        }
+        for (_, cell) in self.npc_blocks.near(map, around, reach) {
+            held.insert(cell);
+        }
+        held
     }
 
     /// What monster `me` keeps off near `around`: the cells others hold, and the map's portals
     /// and where they land, so it never stands in a door or on one who comes through.
-    fn taken(&self, map: MapId, around: IVec2, reach: i32, me: u32) -> HashSet<IVec2> {
+    fn taken(&self, map: MapId, around: IVec2, reach: i32, me: u32) -> Held {
         let mut taken = self.holders(map, around, reach, None, Some(me));
+        for &cell in self.doors.get(&map).into_iter().flatten() {
+            taken.insert(cell);
+        }
+        taken
+    }
+
+    fn set_doors(&mut self) {
+        self.doors.clear();
         for (&from, exits) in &self.exits {
             for e in exits {
-                let doors = [(from == map, e.at), (e.to == map, e.land)];
-                for (here, cell) in doors {
-                    let cell = IVec2::from_array(cell);
-                    if here && far(cell, around) <= reach {
-                        taken.insert(cell);
-                    }
+                for (map, cell) in [(from, e.at), (e.to, e.land)] {
+                    let doors = self.doors.entry(map).or_default();
+                    doors.push(IVec2::from_array(cell));
                 }
             }
         }
-        taken
     }
 
     /// A walkable cell no role stands on, nearest `near` within `reach`, for hero `hero` to
@@ -1836,7 +1779,7 @@ impl World {
         };
         (-reach..=reach)
             .flat_map(|y| (-reach..=reach).map(move |x| IVec2::new(x, y)))
-            .filter(|&d| m.walkable(near + d) && !held.contains(&(near + d)))
+            .filter(|&d| m.walkable(near + d) && !held.contains(near + d))
             .min_by_key(|&d| (far(d, IVec2::ZERO), (d.x + d.y).abs()))
             .map(|d| near + d)
             .unwrap_or(near)
@@ -1859,12 +1802,10 @@ impl World {
             expires: now + GROUND_MS,
             owner,
         };
-        for hero in self.player_blocks.near(map, cell, VIEW) {
+        for (hero, _) in self.player_blocks.near(map, cell, VIEW) {
             let p = self.players.get_mut(&hero).unwrap();
-            if far(p.cell(), cell) <= VIEW {
-                p.ground.insert(id);
-                p.tell(ground.appearance(id));
-            }
+            p.ground.insert(id);
+            p.tell(ground.appearance(id));
         }
         self.ground_blocks.insert(id, map, cell);
         self.ground.insert(id, ground);
@@ -1873,7 +1814,7 @@ impl World {
     fn remove_ground(&mut self, id: u32) {
         let item = self.ground.remove(&id).unwrap();
         self.ground_blocks.remove(id, item.map, item.cell);
-        for hero in self.player_blocks.near(item.map, item.cell, VIEW) {
+        for (hero, _) in self.player_blocks.near(item.map, item.cell, VIEW) {
             let p = self.players.get_mut(&hero).unwrap();
             if p.ground.remove(&id) {
                 p.tell(Down::GroundGone(id));
@@ -4052,12 +3993,10 @@ impl World {
             let appear = steed.appearance();
             self.steed_blocks.insert(id, map, cell);
             self.steeds.insert(id, steed);
-            for viewer in self.player_blocks.near(map, cell, VIEW) {
+            for (viewer, _) in self.player_blocks.near(map, cell, VIEW) {
                 let vp = self.players.get_mut(&viewer).unwrap();
-                if vp.hero.map == map && far(vp.cell(), cell) <= VIEW {
-                    vp.steeds.insert(id);
-                    vp.tell(appear.clone());
-                }
+                vp.steeds.insert(id);
+                vp.tell(appear.clone());
             }
         }
         self.dismount(id, 0.0);

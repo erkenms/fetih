@@ -129,7 +129,7 @@ impl Player {
         }
     }
 
-    fn booth_at_bank(&self, npcs: &std::collections::HashMap<u32, crate::npc::Npc>) -> bool {
+    fn booth_at_bank(&self, npcs: &super::IdMap<u32, crate::npc::Npc>) -> bool {
         self.talking_npc
             .and_then(|id| npcs.get(&id))
             .is_some_and(|n| n.bank && n.in_view(self.hero.map, self.cell()))

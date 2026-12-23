@@ -579,7 +579,7 @@ impl World {
         geo::line(from, to)
             .into_iter()
             .rev()
-            .find(|&c| m.walkable(c) && !held.contains(&c))
+            .find(|&c| m.walkable(c) && !held.contains(c))
             .unwrap_or(from)
     }
 
@@ -3091,7 +3091,7 @@ impl World {
                     .get(&map)
                     .and_then(Option::as_ref)
                     .and_then(|m| {
-                        geo::strike_landing(cell, here, |c| m.walkable(c) && !held.contains(&c))
+                        geo::strike_landing(cell, here, |c| m.walkable(c) && !held.contains(c))
                     })
                     .unwrap_or(cell);
                 self.displace(by, target, to, Displacement::Drag, spell, now);

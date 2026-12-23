@@ -259,10 +259,11 @@ impl World {
     /// hides it from those who no longer do.
     fn show_npc(&mut self, id: u32, from: IVec2) {
         let npc = &self.npcs[&id];
-        let near: std::collections::HashSet<u32> = self
+        let near: super::IdSet = self
             .player_blocks
             .near(npc.map, from, VIEW)
             .chain(self.player_blocks.near(npc.map, npc.cell, VIEW))
+            .map(|(hero, _)| hero)
             .collect();
         for hero in near {
             let p = self.players.get_mut(&hero).unwrap();
@@ -435,6 +436,7 @@ impl World {
         } else {
             list[index] = exit;
         }
+        self.set_doors();
         self.tell_portals(map);
         self.tell_editable(map);
         Ok(())
@@ -449,6 +451,7 @@ impl World {
             remove_portal(doc, map.key(), index)
         })?;
         self.exits.get_mut(&map).unwrap().remove(index);
+        self.set_doors();
         self.tell_portals(map);
         self.tell_editable(map);
         Ok(())
@@ -723,6 +726,7 @@ impl World {
             }
             Change::Portals(map, exits) => {
                 swap(self.exits.get_mut(map).unwrap(), exits);
+                self.set_doors();
                 self.tell_portals(*map);
                 self.tell_editable(*map);
             }
