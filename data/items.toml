@@ -6,7 +6,8 @@
 # A stat that differs by grade is a list, one a grade, or `{ base, step }`. `kind` names a
 # `text.toml` `kind_…` line; `needs`, the profession (`classes.toml`) that may use it, or a
 # higher rank of its class; `sex`, `male` or `female`, whom a garment is cut for; `hair`, the hair
-# it puts on the hero while worn; `present`, what it is when given to another hero.
+# it puts on the hero while worn; `present`, what it is when given to another hero;
+# `firework`, the effect it goes off with.
 
 [iron_helmet]
 type = 111003
@@ -13390,12 +13391,14 @@ type = 720031
 kind = "leisure"
 price = 20000
 range = 0
+firework = "firework-2love"
 
 [my_wish]
 type = 720032
 kind = "leisure"
 price = 20000
 range = 0
+firework = "firework-1love"
 
 [soft_shield]
 type = 900003

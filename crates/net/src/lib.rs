@@ -1558,6 +1558,11 @@ pub enum Down {
         id: u32,
         face: u16,
     },
+    /// The firework `item` went off at `cell`.
+    Firework {
+        item: u32,
+        cell: Cell,
+    },
     /// Hero `id` changed its hairstyle (`color * 100 + style`).
     HairChanged {
         id: u32,

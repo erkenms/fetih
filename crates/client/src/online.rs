@@ -1517,6 +1517,13 @@ impl Game {
                 self.hero.subclasses = s;
                 self.refresh_model();
             }
+            Down::Firework { item, cell } => {
+                if let Some(effect) = data::get().item(item).and_then(|i| i.firework.as_deref()) {
+                    let at = self.world.cell_to_world(cell.into());
+                    self.fireworks.push((effect, at, now));
+                    self.sound.impact(&self.vfs, "sound/firework1.wav", now);
+                }
+            }
             Down::Rose(id) => {
                 let target = (o.id != id).then_some(crate::Target::Peer(id));
                 self.level_up(target, now);

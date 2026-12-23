@@ -804,6 +804,8 @@ struct Game {
     trip: Option<trip::Trip>,
     /// What a present given or got plays over the screen, from when.
     gift_fx: Vec<(String, f64)>,
+    /// The effect of each, where it went off, and when.
+    fireworks: Vec<(&'static str, Vec2, f64)>,
     /// When each spell may be cast again (`CoolDown`).
     cooldowns: HashMap<u32, f64>,
     status: rules::status::Status,
@@ -1178,6 +1180,7 @@ impl Game {
             hit_fx: Vec::new(),
             trip: None,
             gift_fx: Vec::new(),
+            fireworks: Vec::new(),
             cooldowns: HashMap::new(),
             status: rules::status::Status {
                 shackled_until: saved.shackled_until.saturating_sub(now_ms) as f64,
@@ -1241,6 +1244,7 @@ impl Game {
         self.casts.clear();
         self.hit_fx.clear();
         self.gift_fx.clear();
+        self.fireworks.clear();
         self.counters.clear();
         self.pending_jump_mark = None;
         self.drag_mark = None;
@@ -3571,6 +3575,10 @@ impl Game {
         }
         self.hit_fx
             .retain(|(_, name, at)| now < at + hit_fx_ms(name));
+        self.fireworks.retain(|&(name, _, at)| {
+            let length = self.effects.period(&self.vfs, name);
+            length.is_some_and(|length| now - at < length)
+        });
         self.gift_fx.retain(|(name, at)| {
             (self.effects.period(&self.vfs, name)).is_some_and(|period| now < at + period)
         });
@@ -5981,6 +5989,11 @@ impl Game {
                 None,
                 *age,
             );
+        }
+        for &(name, at, start) in &self.fireworks {
+            let age = now - start;
+            self.effects
+                .draw_once(&self.vfs, gfx, f, name, at, 0.0, None, age, 0.0);
         }
         if let Some(sky) = &sky {
             air::before(f, sky);

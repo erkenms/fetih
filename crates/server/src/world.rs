@@ -3947,6 +3947,18 @@ impl World {
             self.relocate(id, map, at);
             return;
         }
+        if let net::Spot::Bag(slot) = spot
+            && data::get()
+                .item(stack.id)
+                .is_some_and(|i| i.firework.is_some())
+        {
+            let cell = p.cell().to_array();
+            inv.spend(slot);
+            self.players.get_mut(&id).unwrap().apply_inv(&inv);
+            let item = stack.id;
+            self.tell_near(id, Down::Firework { item, cell });
+            return;
+        }
         if let (Some(color), net::Spot::Bag(slot)) = (rules::hero::Look::dye_color(stack.id), spot)
         {
             let current = rules::hero::Look::resolved_hair(p.hero.hair);
@@ -5654,6 +5666,25 @@ mod tests {
         assert_eq!(world.db.hero("Seller").unwrap().unwrap().silver, 35);
         assert_eq!(world.db.hero("Buyer").unwrap().unwrap().silver, 95);
         assert!(world.players[&1].trade.is_none() && world.players[&2].trade.is_none());
+    }
+
+    #[test]
+    fn everyone_near_sees_a_firework() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let one = join(&mut world, 1, "First");
+        let two = join(&mut world, 2, "Second");
+        let item = data::get().items["my_wish"];
+        world.players.get_mut(&1).unwrap().hero.bag[0] = Some([item, 1, 0]);
+        world.handle(1, Up::Use(net::Spot::Bag(0)));
+        assert_eq!(world.players[&1].hero.bag[0], None);
+        for hero in [&one, &two] {
+            assert!(
+                hero.try_iter()
+                    .any(|msg| matches!(msg, Down::Firework { item: i, .. } if i == item))
+            );
+        }
     }
 
     #[test]

@@ -8250,7 +8250,11 @@ impl Ui {
             self.gifts.picking = Some(Some(id));
             return Some(Hit::Click);
         }
-        if data::get().item(id)?.teleport.is_none() && rules::hero::Look::dye_color(id).is_none() {
+        let item = data::get().item(id)?;
+        if item.teleport.is_none()
+            && item.firework.is_none()
+            && rules::hero::Look::dye_color(id).is_none()
+        {
             return None;
         }
         self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));

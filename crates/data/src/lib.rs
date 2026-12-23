@@ -440,6 +440,8 @@ pub struct Item {
     pub hair: Option<u32>,
     /// The city whose revive point this scroll uses.
     pub teleport: Option<MapId>,
+    /// The effect it goes off with, for all near to see.
+    pub firework: Option<String>,
     pub present: Option<PresentStack>,
 }
 
@@ -603,6 +605,7 @@ struct RawItem {
     range: Option<Graded<u32>>,
     hair: Option<u32>,
     teleport: Option<String>,
+    firework: Option<String>,
     present: Option<PresentStack>,
 }
 
@@ -782,6 +785,7 @@ fn load_items(
                 attack_range: r.range.as_ref().map_or(1, |_| Graded::at(&r.range, grade)),
                 hair: r.hair,
                 teleport,
+                firework: r.firework.clone(),
                 present: r.present,
             };
             if let Some(k) = formula {
