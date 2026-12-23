@@ -138,6 +138,9 @@ in
     description = "Fetih Online website";
     serviceConfig.ExecStart = "${lib.getExe' web "web"} --db ${db} --root ${site}/web --sheet ${sheet}";
     serviceConfig.MemoryMax = "300M";
+    # It ends itself when out of files, as many visitors can make it.
+    serviceConfig.LimitNOFILE = 65536;
+    unitConfig.StartLimitIntervalSec = 0;
     # The game goes first.
     serviceConfig.CPUWeight = 20;
   };
