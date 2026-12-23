@@ -1887,9 +1887,9 @@ impl Game {
             }
             Win::Movement => {
                 let h = &mut self.hero;
-                let speed = h.cells_per_ms(now, &self.vfs, &self.db, &mut self.model) * 1000.0;
+                let speed = h.cells_per_ms(now, &self.db, &mut self.model) * 1000.0;
                 let frame_ms = h.step_frame_ms(now);
-                let action = h.step_actions(&self.vfs, &self.db, &mut self.model)[0];
+                let action = h.step_actions(&self.db, &mut self.model)[0];
                 let frames = self.model.frames(&self.vfs, &self.db, action);
                 let stride = speed * frame_ms * frames as f32 / 1000.0;
                 vec![

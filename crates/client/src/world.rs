@@ -1969,7 +1969,7 @@ pub(crate) mod tests {
         if !root.exists() {
             return;
         }
-        let vfs = Vfs::pack(&root).unwrap();
+        let vfs = std::sync::Arc::new(Vfs::pack(&root).unwrap());
         let db = RoleDb::load(&vfs).unwrap();
         let look = Look {
             body: 3,
@@ -1987,7 +1987,7 @@ pub(crate) mod tests {
         let mut now = 0.0;
         let tick = |hero: &mut Hero, model: &mut Model, now: &mut f64| {
             *now += 8.0;
-            hero.update(*now, &world, None, &vfs, &db, model);
+            hero.update(*now, &world, None, &db, model);
         };
 
         hero.walk_to_point(origin + Vec2::new(40.0, 7.0));
@@ -2007,12 +2007,12 @@ pub(crate) mod tests {
         assert!(!hero.busy());
 
         // A cursor held on the hero doesn't move or turn it.
-        let facing = hero.pose(now, &mut model, &vfs, &db).facing_deg;
+        let facing = hero.pose(now, &mut model, &db).facing_deg;
         for offset in [Vec2::X * 2.0, Vec2::NEG_X * 3.0, Vec2::Y] {
             hero.walk_to_point(back + offset);
             tick(&mut hero, &mut model, &mut now);
             assert_eq!(hero.pos, back);
-            assert_eq!(hero.pose(now, &mut model, &vfs, &db).facing_deg, facing);
+            assert_eq!(hero.pose(now, &mut model, &db).facing_deg, facing);
         }
     }
 
@@ -2025,7 +2025,7 @@ pub(crate) mod tests {
         if !root.exists() {
             return;
         }
-        let vfs = Vfs::pack(&root).unwrap();
+        let vfs = std::sync::Arc::new(Vfs::pack(&root).unwrap());
         let db = RoleDb::load(&vfs).unwrap();
         let look = Look {
             body: 3,
@@ -2046,7 +2046,7 @@ pub(crate) mod tests {
         for _ in 0..400 {
             now += 16.0;
             hero.walk_to_point(goal);
-            hero.update(now, &world, None, &vfs, &db, &mut model);
+            hero.update(now, &world, None, &db, &mut model);
             let at = world.cell_at(hero.pos);
             assert!(
                 at.distance(monster.at) >= GAP - 1e-3,
@@ -2064,7 +2064,7 @@ pub(crate) mod tests {
         hero.bodies = vec![body(4.0, 4.0, true)];
         for _ in 0..120 {
             now += 16.0;
-            hero.update(now, &world, None, &vfs, &db, &mut model);
+            hero.update(now, &world, None, &db, &mut model);
         }
         assert!(world.cell_at(hero.pos).distance(Vec2::splat(4.0)) >= GAP);
         assert!(!hero.busy());
@@ -2075,7 +2075,7 @@ pub(crate) mod tests {
         hero.jump_to(IVec2::splat(9));
         for _ in 0..120 {
             now += 16.0;
-            hero.update(now, &world, None, &vfs, &db, &mut model);
+            hero.update(now, &world, None, &db, &mut model);
         }
         assert_ne!(hero.cell, IVec2::splat(9));
         assert_eq!((hero.cell - IVec2::splat(9)).abs().max_element(), 1);

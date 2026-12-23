@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use anyhow::{Context, Result};
 use glam::{Mat4, Quat, Vec2, Vec3};
@@ -42,6 +43,7 @@ struct NpcFigure {
 }
 
 pub struct RoleDb {
+    pub vfs: Arc<Vfs>,
     objects: dbc::PathTable,
     textures: dbc::PathTable,
     motions: dbc::PathTable,
@@ -87,10 +89,11 @@ impl RoleDb {
             .map_or((1.0, None), |f| (f.scale, f.effect.as_deref()))
     }
 
-    pub fn load(vfs: &Vfs) -> Result<Self> {
+    pub fn load(vfs: &Arc<Vfs>) -> Result<Self> {
         let read = |p: &str| vfs.read(p).with_context(|| format!("no {p}"));
         let trans = vfs.read("ini/BodyMotionTrans.ini").unwrap_or_default();
         Ok(Self {
+            vfs: vfs.clone(),
             objects: dbc::PathTable::parse(read("ini/3DObj.dbc")?, false)?,
             textures: dbc::PathTable::parse(read("ini/3DTexture.dbc")?, false)?,
             motions: dbc::PathTable::parse(read("ini/3dmotion.dbc")?, true)?,
@@ -3164,7 +3167,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::pack(&path).unwrap();
+    let vfs = Arc::new(Vfs::pack(&path).unwrap());
     let db = RoleDb::load(&vfs).unwrap();
     for (id, actions) in [
         (614303, [950, 951]),
@@ -3266,7 +3269,7 @@ fn every_npc_and_monster_has_a_model_that_stands() {
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::pack(&path).unwrap();
+    let vfs = Arc::new(Vfs::pack(&path).unwrap());
     let db = RoleDb::load(&vfs).unwrap();
     let data = data::get();
     let npcs = data.npcs.iter().map(|n| (true, n.look));
@@ -3295,7 +3298,7 @@ fn mounted_model_loads_and_builds() {
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::pack(&path).unwrap();
+    let vfs = Arc::new(Vfs::pack(&path).unwrap());
     let db = RoleDb::load(&vfs).unwrap();
     let mut model = Model::load(
         &vfs,
@@ -3404,7 +3407,7 @@ fn item_meshes_fill_their_box() {
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::pack(&path).unwrap();
+    let vfs = Arc::new(Vfs::pack(&path).unwrap());
     let db = RoleDb::load(&vfs).unwrap();
     assert!(
         ItemMesh::load(&vfs, &db, 610003).is_none(),
@@ -3440,7 +3443,7 @@ fn shields_and_polearms_stand_the_right_way_up() {
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::pack(&path).unwrap();
+    let vfs = Arc::new(Vfs::pack(&path).unwrap());
     let db = RoleDb::load(&vfs).unwrap();
     // Which way each reaches farther from its grip, seen on screen: these below it.
     let shields = [900040, 900050, 900103, 900113, 900213, 900263];
@@ -3462,7 +3465,7 @@ fn alternating_strides_meet_at_the_boundary() {
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::pack(&path).unwrap();
+    let vfs = Arc::new(Vfs::pack(&path).unwrap());
     let db = RoleDb::load(&vfs).unwrap();
     for body in 1..=4 {
         let mut model = Model::load(
@@ -3551,7 +3554,7 @@ fn bodies_stay_whole_between_motions() {
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::pack(&path).unwrap();
+    let vfs = Arc::new(Vfs::pack(&path).unwrap());
     let db = RoleDb::load(&vfs).unwrap();
     let plain = Graphics {
         smoothing: 0,
@@ -3646,7 +3649,7 @@ fn every_headgear_shows_a_model_or_the_hair() {
     if !path.exists() {
         return;
     }
-    let vfs = Vfs::pack(&path).unwrap();
+    let vfs = Arc::new(Vfs::pack(&path).unwrap());
     let db = RoleDb::load(&vfs).unwrap();
     let mut bare = std::collections::BTreeSet::new();
     for &id in data::get().items.values() {

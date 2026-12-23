@@ -284,7 +284,7 @@ impl Select {
         heroes.resize(self.slots, None);
         self.models = heroes
             .iter()
-            .map(|h| crate::online::model(&self.vfs, &self.db, h.as_ref()?.look))
+            .map(|h| crate::online::model(&self.db, h.as_ref()?.look))
             .collect();
         self.hops = heroes.iter().map(|_| None).collect();
         self.heroes = heroes;

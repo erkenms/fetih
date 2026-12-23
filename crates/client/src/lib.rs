@@ -1443,7 +1443,7 @@ impl Game {
         let dx = zoomnum::aside(&mut self.rng);
         zoomnum::wound(&mut self.hero_numbers, damage, dx, now);
         if hp > 0 {
-            self.hero.flinch(now, &self.vfs, &self.db, &mut self.model);
+            self.hero.flinch(now, &self.db, &mut self.model);
         }
     }
 
@@ -1983,7 +1983,7 @@ impl Game {
         }
         self.hero.mp -= mana;
         self.hero
-            .cast(now, pos, action, root, &self.vfs, &self.db, &mut self.model);
+            .cast(now, pos, action, root, &self.db, &mut self.model);
         self.cast_done(id, root, cooldown, now);
         self.send_cast(id, net::Aim::Role(net::Target::Hero(hero)));
         true
@@ -2166,7 +2166,7 @@ impl Game {
             self.send_cast(id, net_aim);
             // CHero::TryBrowbeatAll / CHero::BrowbeatSingle play emotion 701 (0x2bd) and "ride_suck".
             self.hero
-                .cast(now, to, 701, root, &self.vfs, &self.db, &mut self.model);
+                .cast(now, to, 701, root, &self.db, &mut self.model);
             let or = |own: String, other: &str| if own.is_empty() { other.into() } else { own };
             self.hit_fx.push((None, or(attacker_fx, "ride_suck"), now));
             self.sound.play(&self.vfs, &or(release_sound, &sound));
@@ -2261,19 +2261,19 @@ impl Game {
         // A moving BloodyScythe faces the cursor without turning the hero, so take its aim now.
         let look = (id == skill::BLOODY_SCYTHE && cast_to != self.hero.pos)
             .then(|| role::facing(cast_to - self.hero.pos));
-        let (hero, vfs, db) = (&mut self.hero, &self.vfs, &self.db);
+        let (hero, db) = (&mut self.hero, &self.db);
         let ms = if matches!(sort, skill::BLADE_TEMPEST | skill::DRAGON_WHIRL) {
             let dash = self.world.dash(hero.cell, origin, spot, reach);
             dest = Some(dash.0);
-            let ms = hero.dash(now, to, dash, action, vfs, db, &mut self.model);
+            let ms = hero.dash(now, to, dash, action, db, &mut self.model);
             root = root.max(f64::from(ms));
             ms
         } else if action == 0 {
             0.0
         } else if moving_cast && hero.is_moving() {
-            hero.cast_overlay(now, action, vfs, db, &mut self.model)
+            hero.cast_overlay(now, action, db, &mut self.model)
         } else {
-            hero.cast(now, cast_to, action, root, vfs, db, &mut self.model)
+            hero.cast(now, cast_to, action, root, db, &mut self.model)
         };
         // Read the facing only after cast/dash has turned the hero toward the aim; read before,
         // it is the last cast's direction and the effect plays the wrong way.
@@ -2452,7 +2452,7 @@ impl Game {
     }
 
     fn projectile_origin(&mut self, at: f64, knife: bool, action: u32) -> Vec2 {
-        let pose = self.hero.pose(at, &mut self.model, &self.vfs, &self.db);
+        let pose = self.hero.pose(at, &mut self.model, &self.db);
         // Dual-knife clip 676/402 throws from the left hand; 401 and 403 throw from the right.
         let right = self.ui.inv.worn(Gear::Right);
         let left = !knife
@@ -2717,7 +2717,7 @@ impl Game {
                 if self.casts[c].arrows.iter().any(|a| now < a.release)
                     && let Some(p) = self.online.peers.iter_mut().find(|p| p.id == by)
                 {
-                    let pose = p.hero.pose(now, &mut p.model, &self.vfs, &self.db);
+                    let pose = p.hero.pose(now, &mut p.model, &self.db);
                     for arrow in self.casts[c].arrows.iter_mut().filter(|a| now < a.release) {
                         let grip = p.model.weapon_grip(&pose, !arrow.knife);
                         (arrow.from, arrow.origin) = (
@@ -3202,8 +3202,8 @@ impl Game {
             1.0
         };
         let gap = skill::SWING_MS * haste * self.hero.tree.swing_scale(self.ui.worn_items());
-        let (hero, vfs, db) = (&mut self.hero, &self.vfs, &self.db);
-        let (action, hit) = hero.attack(now, pos, gap, vfs, db, &mut self.model, &mut self.rng);
+        let (model, rng) = (&mut self.model, &mut self.rng);
+        let (action, hit) = self.hero.attack(now, pos, gap, &self.db, model, rng);
         self.send_swing(target, action);
         self.next_swing = now + gap;
         self.next_cast = self.next_cast.max(now + hit);
@@ -3391,8 +3391,8 @@ impl Game {
         self.go_on(now);
         self.hero.bodies = self.bodies(now);
         self.hero.seed = self.online.id;
-        let (world, vfs, db) = (&self.world, &self.vfs, &self.db);
-        let jumped = (self.hero).update(now, world, chase, vfs, db, &mut self.model);
+        let (world, db) = (&self.world, &self.db);
+        let jumped = (self.hero).update(now, world, chase, db, &mut self.model);
         if let Some(action) = jumped {
             self.sound.action(&self.vfs, 3, self.model.stance(), action);
         }
@@ -3502,8 +3502,8 @@ impl Game {
                 skill::SHURIKEN_VORTEX => {
                     self.hero.vortex_until = 0.0;
                     let action = self.ui.magics[&ult.id].ranks[0].art.action;
-                    let (hero, vfs, db) = (&mut self.hero, &self.vfs, &self.db);
-                    hero.play(now, action, hero.facing(), vfs, db, &mut self.model);
+                    let facing = self.hero.facing();
+                    (self.hero).play(now, action, facing, &self.db, &mut self.model);
                     self.hit_fx.push((None, "cyclonehandend".into(), now));
                     self.sound.play(&self.vfs, "sound/stormend.wav");
                 }
@@ -3524,7 +3524,7 @@ impl Game {
             && now - self.last_ghost >= 400.0
         {
             self.last_ghost = now;
-            let pose = self.hero.pose(now, &mut self.model, &self.vfs, &self.db);
+            let pose = self.hero.pose(now, &mut self.model, &self.db);
             self.ghosts.push((pose, now));
         }
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
@@ -4190,7 +4190,7 @@ impl Game {
             p.model.ready = None;
             if in_view(p.hero.pos) {
                 roles.push((p.hero.visual_cell(w), Role::Peer(i)));
-                let pose = p.hero.pose(now, &mut p.model, &self.vfs, &self.db);
+                let pose = p.hero.pose(now, &mut p.model, &self.db);
                 skins.push((&mut p.model, pose));
             }
         }
@@ -4198,7 +4198,7 @@ impl Game {
             n.model.ready = None;
             if in_view(n.pos) {
                 roles.push((n.cell, Role::Npc(i)));
-                let pose = n.pose(now, &self.vfs, &self.db);
+                let pose = n.pose(now, &self.db);
                 skins.push((&mut n.model, pose));
             }
         }
@@ -4897,7 +4897,7 @@ impl Game {
                                 }
                                 _ => unreachable!(),
                             };
-                        let pose = hero.pose(now, model, &self.vfs, &self.db);
+                        let pose = hero.pose(now, model, &self.db);
                         let first = f.counts().0;
                         f.glow = flare;
                         let layer = if effects.invisible {
@@ -5090,14 +5090,14 @@ impl Game {
                     }
                     Role::Steed(i) => {
                         let s = &mut self.online.steeds[i];
-                        let pose = s.pose(now, w, &self.vfs, &self.db);
+                        let pose = s.pose(now, w, &self.db);
                         let first = f.counts().0;
                         draw_model_alpha(&mut s.model, &pose, gfx, f, 1.0, true);
                         reflect_role(f, first, s.pos);
                     }
                     Role::Npc(i) => {
                         let n = &mut self.online.npcs[i];
-                        let pose = n.pose(now, &self.vfs, &self.db);
+                        let pose = n.pose(now, &self.db);
                         let first = f.counts().0;
                         let (layer, h) = draw_model_hull(&mut n.model, &pose, gfx, f);
                         outline(f, first, Unit::Npc(i));
@@ -5902,7 +5902,6 @@ impl Game {
         self.ride_due = Some((now + RIDE_LAG_MS, false));
         if self.world.id.key() != "new_arena"
             && let Some(mut steed) = online::Steed::spawn(
-                &self.vfs,
                 &self.db,
                 &self.world,
                 self.online.id,
@@ -5938,10 +5937,7 @@ impl Game {
     }
 
     fn gesture(&mut self, action: u32, now: f64) -> bool {
-        if !self
-            .hero
-            .gesture(action, now, &self.vfs, &self.db, &mut self.model)
-        {
+        if !self.hero.gesture(action, now, &self.db, &mut self.model) {
             return false;
         }
         self.target = None;
@@ -6569,15 +6565,11 @@ fn draw_combo(
         if *by == id && now >= *start && now < start + lifetime {
             // `CPlayer::ShowImage`: a Fatal Strike's still keeps `info.ini` [KOImage] Alpha=90 and
             // halves green; the rest fade.
+            let left = (1.0 - (now - start) / lifetime) as f32;
             let tint = if *ko {
                 [1.0, 0.5, 1.0, 0.9]
             } else {
-                [
-                    1.0,
-                    1.0,
-                    1.0,
-                    0.42 * (1.0 - (now - start) / lifetime) as f32,
-                ]
+                [1.0, 1.0, 1.0, 0.42 * left]
             };
             draw_model_with(model, pose, gfx, f, tint, false, false);
         }
@@ -6797,16 +6789,12 @@ fn play(mut args: Args) -> Result<()> {
     }
     let event_loop = EventLoop::new()?;
     event_loop.set_control_flow(ControlFlow::Poll);
-    let playing = match entered {
-        Some(entered) => {
-            front.select = None;
-            Some(Box::new(App::new(
-                Game::enter(&args, vfs.clone(), entered)?,
-                None,
-            )))
-        }
-        None => None,
-    };
+    let mut playing = None;
+    if let Some(entered) = entered {
+        front.select = None;
+        let game = Game::enter(&args, vfs.clone(), entered)?;
+        playing = Some(Box::new(App::new(game, None)));
+    }
     let mut launcher = Launcher {
         title: playing.is_none().then(|| title(&vfs)),
         sound: None,
@@ -6850,11 +6838,8 @@ impl Saved {
     /// Only the player may read it: the login opens the account.
     fn store(&self) {
         let Some(file) = Self::file() else { return };
-        let text = format!(
-            "{}\n{}\n",
-            self.email,
-            self.session.as_deref().unwrap_or("")
-        );
+        let session = self.session.as_deref().unwrap_or("");
+        let text = format!("{}\n{session}\n", self.email);
         let written = file
             .parent()
             .map_or(Ok(()), std::fs::create_dir_all)
@@ -6977,12 +6962,8 @@ impl Front {
 
     /// The first screen again after play, saying `why`.
     fn back(&mut self, why: &str) -> Result<()> {
-        self.select = Some(Box::new(select::Select::new(
-            self.vfs.clone(),
-            &self.saved.email,
-            "",
-            0.,
-        )?));
+        let select = select::Select::new(self.vfs.clone(), &self.saved.email, "", 0.0)?;
+        self.select = Some(Box::new(select));
         if why == "lost_server" {
             let again = self.login().is_some();
             self.sign_out(if again {
@@ -7480,12 +7461,12 @@ impl Launcher {
                 let dx = match delta {
                     MouseScrollDelta::LineDelta(x, y) => (x + y) * 40.0,
                     MouseScrollDelta::PixelDelta(p) => {
-                        let scale = self.state.as_ref().map_or(1.0, |s| {
-                            create::Creation::view((s.config.width, s.config.height))
-                                .0
-                                .scale
-                        });
-                        (p.x + p.y) as f32 / scale
+                        let size = |s: &WindowState| (s.config.width, s.config.height);
+                        let stage = self
+                            .state
+                            .as_ref()
+                            .map(|s| create::Creation::view(size(s)).0);
+                        (p.x + p.y) as f32 / stage.map_or(1.0, |stage| stage.scale)
                     }
                 };
                 self.front.scroll(dx, now);
@@ -7493,19 +7474,13 @@ impl Launcher {
             WindowEvent::ModifiersChanged(mods) => self.mods = mods.state(),
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 if let PhysicalKey::Code(code) = event.physical_key {
-                    if event.repeat
-                        && matches!(
-                            code,
-                            KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Escape
-                        )
-                    {
+                    use KeyCode::{Enter, Escape, NumpadEnter};
+                    if event.repeat && matches!(code, Enter | NumpadEnter | Escape) {
                         return None;
                     }
-                    let step = self
-                        .front
-                        .key(code, typed(&event, self.mods).as_deref(), now)
-                        .map(|()| None);
-                    return self.step(step, el);
+                    let text = typed(&event, self.mods);
+                    let step = self.front.key(code, text.as_deref(), now);
+                    return self.step(step.map(|()| None), el);
                 }
             }
             WindowEvent::RedrawRequested => return self.redraw(el),
@@ -7559,6 +7534,28 @@ fn offscreen(vfs: &Arc<Vfs>) -> Result<(Gfx, wgpu::Adapter)> {
         pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
     let (device, queue) = gfx::device(&adapter)?;
     Ok((Gfx::new(device, queue, vfs.clone()), adapter))
+}
+
+/// A key by the name scripts give it.
+fn named_key(name: &str) -> Option<KeyCode> {
+    Some(match name {
+        "space" => KeyCode::Space,
+        "f12" => KeyCode::F12,
+        "cmd-z" | "cmd-shift-z" => KeyCode::KeyZ,
+        "cmd-d" => KeyCode::KeyD,
+        "tab" => KeyCode::Tab,
+        "home" => KeyCode::Home,
+        "delete" => KeyCode::Delete,
+        "back" => KeyCode::Backspace,
+        "plus" => KeyCode::Equal,
+        "minus" => KeyCode::Minus,
+        "enter" => KeyCode::Enter,
+        "up" => KeyCode::ArrowUp,
+        "down" => KeyCode::ArrowDown,
+        "left" => KeyCode::ArrowLeft,
+        "right" => KeyCode::ArrowRight,
+        _ => return settings::script_key(name),
+    })
 }
 
 /// Runs the screens before the game without a window, by the script's first commands (`wait
@@ -7618,13 +7615,8 @@ fn headless_front(args: &mut Args, front: &mut Front) -> Result<Option<Game>> {
                 "type" => front.key(KeyCode::KeyA, Some(rest), now)?,
                 "key" => {
                     let key = match rest {
-                        "enter" => KeyCode::Enter,
                         "esc" => KeyCode::Escape,
-                        "back" => KeyCode::Backspace,
-                        "tab" => KeyCode::Tab,
-                        "left" => KeyCode::ArrowLeft,
-                        "right" => KeyCode::ArrowRight,
-                        other => bail!("unknown key {other}"),
+                        _ => named_key(rest).with_context(|| format!("unknown key {rest}"))?,
                     };
                     front.key(key, None, now)?;
                 }
@@ -7657,12 +7649,8 @@ fn launch_macos_bundle() -> Result<()> {
     use std::os::unix::{fs::symlink, process::CommandExt};
 
     let executable = std::env::current_exe()?;
-    if executable
-        .ancestors()
-        .nth(3)
-        .and_then(|app| app.extension())
-        == Some("app".as_ref())
-    {
+    let app = executable.ancestors().nth(3);
+    if app.and_then(|app| app.extension()) == Some("app".as_ref()) {
         return Ok(());
     }
 
@@ -7725,12 +7713,9 @@ fn icns(png: &[u8]) -> Result<Vec<u8>> {
         (b"ic09", 512),
     ] {
         let mut entry = Vec::new();
-        image
-            .resize_exact(size, size, image::imageops::FilterType::Lanczos3)
-            .write_to(
-                &mut std::io::Cursor::new(&mut entry),
-                image::ImageFormat::Png,
-            )?;
+        let shrunk = image.resize_exact(size, size, image::imageops::FilterType::Lanczos3);
+        let mut to = std::io::Cursor::new(&mut entry);
+        shrunk.write_to(&mut to, image::ImageFormat::Png)?;
         body.extend_from_slice(kind);
         body.extend_from_slice(&(entry.len() as u32 + 8).to_be_bytes());
         body.extend_from_slice(&entry);
@@ -7826,36 +7811,22 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
         std::fs::create_dir_all(dir)?;
     }
     while !game.quit && game.back.is_none() {
-        let idle = game.curtain.is_none()
-            && !game.hero.busy()
-            && game.target.is_none()
-            && game.strikes.is_empty()
-            && game.arrows.is_empty()
-            && game.spell.is_none()
-            && game.casts.is_empty();
+        let still = game.curtain.is_none() && !game.hero.busy() && game.casts.is_empty();
+        let fights = game.target.is_some() || game.spell.is_some();
+        let idle = still && !fights && game.strikes.is_empty() && game.arrows.is_empty();
         if now >= wait_until && commands.is_empty() {
             game.held = None;
             if idle {
                 break;
             }
         }
+        // The player's own hands need not wait for the hero.
         let input_command = commands.last().is_some_and(|(name, _, _)| {
             matches!(
                 name.as_str(),
-                "mouse"
-                    | "pointer"
-                    | "aim"
-                    | "devtext"
-                    | "click"
-                    | "ctrl-click"
-                    | "down"
-                    | "up"
-                    | "key"
-                    | "hold"
-                    | "wait"
-                    | "slot"
-                    | "scroll"
-            )
+                "mouse" | "pointer" | "aim" | "click" | "ctrl-click"
+            ) || matches!(name.as_str(), "down" | "up" | "key" | "hold" | "devtext")
+                || matches!(name.as_str(), "wait" | "slot" | "scroll")
         });
         if now >= wait_until
             && (input_command || idle)
@@ -7871,12 +7842,14 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 }
                 "jump" => game.hero.jump_to(target),
                 "charge" => game.hero.charge_to_point(game.world.cell_to_world(target)),
-                "leap" => game
-                    .hero
-                    .travel_to(game.world.cell_to_world(target), Travel::Leap),
-                "far-charge" => game
-                    .hero
-                    .travel_to(game.world.cell_to_world(target), Travel::Charge),
+                "leap" | "far-charge" => {
+                    let how = if name == "leap" {
+                        Travel::Leap
+                    } else {
+                        Travel::Charge
+                    };
+                    (game.hero).travel_to(game.world.cell_to_world(target), how);
+                }
                 "esc" => {
                     if (game.editing() || !game.settings.escape())
                         && !game.gm_key(Some(KeyCode::Escape), None, false, false, false, now)
@@ -7896,24 +7869,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 "key" => {
                     let name = text.as_str();
                     let (bare, mods) = shifted(name);
-                    let key = match bare.as_str() {
-                        "space" => KeyCode::Space,
-                        "f12" => KeyCode::F12,
-                        "cmd-z" | "cmd-shift-z" => KeyCode::KeyZ,
-                        "cmd-d" => KeyCode::KeyD,
-                        "tab" => KeyCode::Tab,
-                        "home" => KeyCode::Home,
-                        "delete" => KeyCode::Delete,
-                        "plus" => KeyCode::Equal,
-                        "minus" => KeyCode::Minus,
-                        "enter" => KeyCode::Enter,
-                        "up" => KeyCode::ArrowUp,
-                        "down" => KeyCode::ArrowDown,
-                        "left" => KeyCode::ArrowLeft,
-                        "right" => KeyCode::ArrowRight,
-                        _ => settings::script_key(&bare)
-                            .with_context(|| format!("unknown shortcut {name}"))?,
-                    };
+                    let key =
+                        named_key(&bare).with_context(|| format!("unknown shortcut {name}"))?;
                     let binding = Binding::new(Button::Key(key), mods);
                     let taken = (!game.editing() && game.capture_binding(binding))
                         || game.gm_key(
@@ -7958,17 +7915,12 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                     game.ui.chat_text(&text);
                 }
                 "devtext" => {
-                    anyhow::ensure!(
-                        game.gm_key(None, Some(&text), false, false, false, now),
-                        "No focused field"
-                    );
+                    let typed = game.gm_key(None, Some(&text), false, false, false, now);
+                    anyhow::ensure!(typed, "No focused field");
                 }
                 "mouse" | "pointer" => {
-                    mouse = if name == "mouse" {
-                        target.as_vec2() * game.ui.scale
-                    } else {
-                        target.as_vec2()
-                    };
+                    let scale = if name == "mouse" { game.ui.scale } else { 1.0 };
+                    mouse = target.as_vec2() * scale;
                     game.set_mouse(mouse, args.size);
                     game.gm_move();
                     game.settings_move();
@@ -8006,15 +7958,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 "rclick" | "down" | "up" | "click" | "ctrl-click" => {
                     let world_mouse = game.game_mouse(&camera);
                     game.build_view(&mut gfx, &camera, args.size, now);
-                    let button = if name == "rclick" {
-                        MouseButton::Right
-                    } else {
-                        MouseButton::Left
-                    };
-                    let mods = if name == "ctrl-click" {
-                        ModifiersState::CONTROL
-                    } else {
-                        ModifiersState::empty()
+                    let (button, mods) = match name.as_str() {
+                        "rclick" => (MouseButton::Right, ModifiersState::empty()),
+                        "ctrl-click" => (MouseButton::Left, ModifiersState::CONTROL),
+                        _ => (MouseButton::Left, ModifiersState::empty()),
                     };
                     if name != "up" {
                         game.mouse_press(button, mods, world_mouse, now);
@@ -8099,19 +8046,15 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                     n.get(2).map_or(0, |&b| b as u32),
                 ])),
                 "pickup" => {
-                    anyhow::ensure!(
-                        game.click_ground(game.ground_pos(target), now),
-                        "no ground item at {target}"
-                    );
+                    let found = game.click_ground(game.ground_pos(target), now);
+                    anyhow::ensure!(found, "no ground item at {target}");
                 }
                 // Prays for the dead hero named.
                 "raise" => {
                     let id = game.peer_named(&text)?.id;
                     let peer = game.online.peers.iter().position(|p| p.id == id);
-                    anyhow::ensure!(
-                        game.on_the_dead(skill::PRAY, peer.unwrap(), now),
-                        "can't {name} {text}"
-                    );
+                    let prays = game.on_the_dead(skill::PRAY, peer.unwrap(), now);
+                    anyhow::ensure!(prays, "can't {name} {text}");
                 }
                 "preset" => {
                     let preset = [gm::Preset::Starter, gm::Preset::Skilled, gm::Preset::Maxed];
@@ -8151,22 +8094,14 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
     if let Some(out) = &args.shot {
         settle(&mut gfx, game, args.size, now, show_cursor)?.save(out)?;
         if let Some(list) = &args.textures {
-            use std::io::Write;
-            let mut file = std::fs::OpenOptions::new()
-                .create(true)
-                .append(true)
-                .open(list)?;
+            let mut options = std::fs::OpenOptions::new();
+            let mut file = options.create(true).append(true).open(list)?;
             for path in gfx.loaded() {
-                writeln!(file, "{path}")?;
+                std::io::Write::write_fmt(&mut file, format_args!("{path}\n"))?;
             }
         }
-        println!(
-            "{} on map {} at cell {},{}",
-            out.display(),
-            game.world.id,
-            game.hero.cell.x,
-            game.hero.cell.y
-        );
+        let (out, map, at) = (out.display(), game.world.id, game.hero.cell);
+        println!("{out} on map {map} at cell {},{}", at.x, at.y);
     }
     commands.reverse();
     let left = (commands.iter()).map(|(name, rest, _)| format!("{name} {rest}"));
@@ -8838,14 +8773,14 @@ fn maxed(class: usize) -> Option<Game> {
 /// The clip and frame the hero is drawn in.
 #[cfg(test)]
 fn motion(g: &mut Game, now: f64) -> (u32, f32) {
-    let pose = g.hero.pose(now, &mut g.model, &g.vfs, &g.db);
+    let pose = g.hero.pose(now, &mut g.model, &g.db);
     (pose.action, pose.frame)
 }
 
 /// Moves the hero alone on to `now`.
 #[cfg(test)]
 fn stride(g: &mut Game, now: f64) {
-    let _ = (g.hero).update(now, &g.world, None, &g.vfs, &g.db, &mut g.model);
+    let _ = (g.hero).update(now, &g.world, None, &g.db, &mut g.model);
 }
 
 /// The farthest cell in a row to the right, fewer than `cells` off, that a walk gets to.
@@ -8878,12 +8813,12 @@ fn a_run_bonus_covers_more_ground_and_never_jumps_the_stride() {
     for (i, bonus) in [1.0, 1.0, 1.1, 1.25, 1.25, 1.0].into_iter().enumerate() {
         let now = i as f64 * 25.0;
         g.hero.movement.run_bonus = 1.0;
-        let plain = g.hero.cells_per_ms(now, &g.vfs, &g.db, &mut g.model);
+        let plain = g.hero.cells_per_ms(now, &g.db, &mut g.model);
         g.hero.movement.run_bonus = bonus;
-        let rate = g.hero.cells_per_ms(now, &g.vfs, &g.db, &mut g.model);
+        let rate = g.hero.cells_per_ms(now, &g.db, &mut g.model);
         assert!((rate / plain - bonus).abs() < 0.001);
         stride(&mut g, now);
-        let next = g.hero.pose(now, &mut g.model, &g.vfs, &g.db).frame;
+        let next = g.hero.pose(now, &mut g.model, &g.db).frame;
         assert!((0.0..1.5).contains(&(next - frame)), "{frame} to {next}");
         frame = next;
     }
@@ -8898,7 +8833,7 @@ fn switching_gaits_changes_the_clip_mid_stride() {
     for (now, run, first) in [(0.0, false, 110), (16.0, true, 120), (32.0, false, 110)] {
         g.hero.run = run;
         stride(&mut g, now);
-        let action = g.hero.pose(now, &mut g.model, &g.vfs, &g.db).action;
+        let action = g.hero.pose(now, &mut g.model, &g.db).action;
         assert!(
             (first..=first + 1).contains(&action),
             "action {action} at {now}"
@@ -8983,15 +8918,12 @@ fn mounted_bonuses_split_between_stride_and_cadence() {
         g.refresh_model();
         g.hero.walk_to_point(to);
         assert_eq!(g.hero.speed_mult(0.0), speed);
-        let gallop = g.hero.cells_per_ms(0.0, &g.vfs, &g.db, &mut g.model);
+        let gallop = g.hero.cells_per_ms(0.0, &g.db, &mut g.model);
         assert!((g.hero.step_frame_ms(0.0) - 25.0 / cadence).abs() < 0.001);
         g.hero.charge_to_point(to);
         assert!(g.hero.charging());
         assert!((g.hero.step_frame_ms(0.0) - 25.0 / cadence).abs() < 0.001);
-        assert_eq!(
-            g.hero.cells_per_ms(0.0, &g.vfs, &g.db, &mut g.model),
-            2.0 * gallop
-        );
+        assert_eq!(g.hero.cells_per_ms(0.0, &g.db, &mut g.model), 2.0 * gallop);
     }
 }
 
@@ -9379,7 +9311,7 @@ fn airborne_space_sits_at_touchdown_and_replaces_the_queued_attack() {
     game.update(2000.0);
     assert_eq!(game.hero.cell, landing);
     assert!(game.target.is_none());
-    let pose = game.hero.pose(2000.0, &mut game.model, &game.vfs, &game.db);
+    let pose = game.hero.pose(2000.0, &mut game.model, &game.db);
     assert_eq!((pose.action, pose.frame), (hero::SIT, 0.0));
 }
 
@@ -9426,9 +9358,7 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     let arrow = game.arrows.first().unwrap();
     assert_eq!(arrow.release, skill::DRAW_MS);
     assert_eq!(arrow.art.trail.as_deref(), Some("arrow500209"));
-    let pose = game
-        .hero
-        .pose(arrow.release, &mut game.model, &game.vfs, &game.db);
+    let pose = game.hero.pose(arrow.release, &mut game.model, &game.db);
     let to = arrow_destination(game.monsters[target].pos, game.monsters[target].lift);
     assert_eq!(
         arrow.flight(to, arrow.release).0,
@@ -10022,8 +9952,8 @@ fn blocked_blade_tempest_still_faces_cursor() {
     let east = off(&game, 6, 0);
     let west = off(&game, -6, 0);
     let [facing_east, facing_west] = [(0.0, east), (500.0, west)].map(|(now, aim)| {
-        let (hero, vfs, db) = (&mut game.hero, &game.vfs, &game.db);
-        hero.dash(now, aim, (hero.cell, None), 928, vfs, db, &mut game.model);
+        let (hero, db) = (&mut game.hero, &game.db);
+        hero.dash(now, aim, (hero.cell, None), 928, db, &mut game.model);
         hero.facing()
     });
     let expected_west = role::facing(west - game.hero.pos);
@@ -10123,9 +10053,7 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
     let Some(mut game) = test_game() else { return };
     game.target = Some(0);
     game.hero.run = false;
-    let walk = game
-        .hero
-        .cells_per_ms(0.0, &game.vfs, &game.db, &mut game.model);
+    let walk = game.hero.cells_per_ms(0.0, &game.db, &mut game.model);
     game.hero.run = true;
     // The server says when the hero falls.
     game.die(1000.0);
@@ -10138,9 +10066,7 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
     assert!(game.hero.ghost && game.model.look() == 98);
     assert!(!game.hero.running());
     game.hero.pace = 1.5;
-    let speed = game
-        .hero
-        .cells_per_ms(ghost, &game.vfs, &game.db, &mut game.model);
+    let speed = game.hero.cells_per_ms(ghost, &game.db, &mut game.model);
     assert!((speed / walk - 1.0).abs() < 0.001);
     let from = game.hero.cell;
     let to = game.world.jump_target(from, from + IVec2::X * 5).unwrap();
@@ -10399,13 +10325,13 @@ fn a_swing_is_drawn_striking_as_its_blow_lands_at_any_speed() {
         wield(&mut game, weapon);
         for (action, strike) in (401..).zip(strikes) {
             for gap in [skill::SWING_MS, skill::SWING_MS / 2.0] {
-                let (hero, vfs, db) = (&mut game.hero, &game.vfs, &game.db);
-                let hit = hero.swing(0.0, action, 0.0, gap, vfs, db, &mut game.model);
+                let (hero, db) = (&mut game.hero, &game.db);
+                let hit = hero.swing(0.0, action, 0.0, gap, db, &mut game.model);
                 assert_eq!(hit, skill::hit_ms(skill::BLOW_MS, gap));
-                let frame = hero.pose(hit, &mut game.model, vfs, db).frame;
+                let frame = hero.pose(hit, &mut game.model, db).frame;
                 assert!((frame - strike).abs() < 0.01, "{weapon} {action}: {frame}");
-                let frames = game.model.frames(vfs, db, action) as f32;
-                let end = hero.pose(gap, &mut game.model, vfs, db).frame;
+                let frames = game.model.frames(&db.vfs, db, action) as f32;
+                let end = hero.pose(gap, &mut game.model, db).frame;
                 assert!(end >= frames - 0.01, "{weapon} {action} ends by the next");
             }
         }
@@ -10422,8 +10348,8 @@ fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
             (_, Some(_)) => skill::THROW_MS,
             _ => skill::BLOW_MS,
         };
-        let (hero, vfs, db) = (&mut game.hero, &game.vfs, &game.db);
-        let held = hero.swing(0.0, 401, 0.0, skill::SWING_MS, vfs, db, &mut game.model);
+        let (hero, db) = (&mut game.hero, &game.db);
+        let held = hero.swing(0.0, 401, 0.0, skill::SWING_MS, db, &mut game.model);
         assert_eq!(held, hit, "class {class}, stance {}", game.model.stance());
     }
     // A throwing knife alone and one in each hand.
@@ -10431,8 +10357,8 @@ fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
         wield(&mut game, 613009);
         game.ui.inv.worn[Gear::Left as usize] = left.map(|id| stack(id, 1));
         game.refresh_model();
-        let (hero, vfs, db) = (&mut game.hero, &game.vfs, &game.db);
-        let held = hero.swing(0.0, 401, 0.0, skill::SWING_MS, vfs, db, &mut game.model);
+        let (hero, db) = (&mut game.hero, &game.db);
+        let held = hero.swing(0.0, 401, 0.0, skill::SWING_MS, db, &mut game.model);
         assert_eq!(held, skill::THROW_MS, "stance {}", game.model.stance());
     }
 }
@@ -10448,7 +10374,7 @@ fn a_struck_hero_strikes_back_at_once() {
     assert_eq!(game.strikes.len(), 1);
     // Nor does a blow break a swing.
     game.struck(1, 99, 50.0);
-    let pose = game.hero.pose(60.0, &mut game.model, &game.vfs, &game.db);
+    let pose = game.hero.pose(60.0, &mut game.model, &game.db);
     assert_eq!(pose.action, 401);
 }
 
