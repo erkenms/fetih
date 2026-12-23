@@ -20,8 +20,8 @@ publish prune [--keep 5] [--days 14] [--delete]  name, or remove, what is no lon
 publish key FILE                         make the key that signs
 all: [--store BUCKET|DIR/]";
 
-const PRIVATE: &str = "sources";
-const PUBLIC: &str = "fetih-public";
+const PRIVATE: &str = "fetihoyun-source";
+const PUBLIC: &str = "fetihoyun-download";
 
 fn signing_key() -> Result<SigningKey> {
     let key = std::env::var("FETIH_SIGNING_KEY").context("FETIH_SIGNING_KEY isn't set")?;
