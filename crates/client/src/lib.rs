@@ -8384,6 +8384,9 @@ impl Front {
                 }
             }
             Decided::Select(select::Outcome::Register) => browse(&format!("{}/kayit", self.web)),
+            Decided::Select(select::Outcome::Forgot) => {
+                browse(&format!("{}/parolami-unuttum", self.web));
+            }
             Decided::Select(select::Outcome::SignOut) => {
                 self.forget();
                 self.saved.session = None;

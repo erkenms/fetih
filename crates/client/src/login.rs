@@ -22,6 +22,7 @@ const SAVE: [f32; 4] = [625.0, 647.0, 22.0, 19.0];
 const CLEAR: [f32; 4] = [656.0, 648.0, 20.0, 20.0];
 const LANGUAGE: [f32; 4] = [656.0, 676.0, 60.0, 20.0];
 const REGISTER: [f32; 4] = [326.0, 676.0, 66.0, 20.0];
+const FORGOT: [f32; 4] = [274.0, 700.0, 118.0, 20.0];
 const NOTE: [f32; 4] = [262.0, 710.0, 500.0, 40.0];
 const EMAIL_LIMIT: usize = 254;
 const PASSWORD_LIMIT: usize = 64;
@@ -71,6 +72,7 @@ enum Hit {
     Clear,
     Language,
     Register,
+    Forgot,
 }
 
 /// What the player decided.
@@ -87,6 +89,8 @@ pub enum Outcome {
     Language,
     /// The website's page that makes accounts.
     Register,
+    /// Its page for a lost password.
+    Forgot,
 }
 
 pub struct Panel {
@@ -163,6 +167,7 @@ impl Panel {
             (Hit::Email, EMAIL),
             (Hit::Password, PASSWORD),
             (Hit::Register, REGISTER),
+            (Hit::Forgot, FORGOT),
         ];
         let buttons = [
             (Hit::Save, SAVE),
@@ -209,6 +214,10 @@ impl Panel {
             Hit::Register => {
                 self.clicked = true;
                 return Some(Outcome::Register);
+            }
+            Hit::Forgot => {
+                self.clicked = true;
+                return Some(Outcome::Forgot);
             }
             Hit::Language => {
                 self.clicked = true;
@@ -353,11 +362,14 @@ impl Panel {
         let mut words = vec![(Hit::Language, LANGUAGE, data::lang().name())];
         if !self.signed_in {
             words.push((Hit::Register, REGISTER, data::text("login_register")));
+            words.push((Hit::Forgot, FORGOT, data::text("login_forgot")));
         }
         for (hit, r, word) in words {
             let [x, y, w, h] = at(r);
+            // The two left of the panel end together beside it.
+            let along = if hit == Hit::Language { 0.5 } else { 1.0 };
             let pos = Vec2::new(
-                x + (w - font.width(word, size)) / 2.0,
+                x + (w - font.width(word, size)) * along,
                 y + h / 2.0 - 9.0 * k,
             );
             let ink = if over == Some(hit) { INK } else { GOLD };
