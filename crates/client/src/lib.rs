@@ -5086,6 +5086,7 @@ impl Game {
 
     /// The windows, the figure on the equipment page, then the tip.
     fn build_ui(&mut self, gfx: &mut Gfx, camera: &Camera, screen: Vec2, dpi: f32, now: f64) {
+        gfx.set_clock(now);
         if let Some(rx) = &self.minimap {
             if let Ok(img) = rx.try_recv() {
                 gfx.upload("minimap", &img);

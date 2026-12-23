@@ -2778,7 +2778,6 @@ impl Ui {
         }
         self.scale = dpi;
         self.clock = now;
-        pen.gfx.set_clock(now);
         self.pill.under = self
             .control_at(self.mouse)
             .map(|&(_, at, size, _)| (at, size));

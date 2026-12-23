@@ -318,8 +318,6 @@ pub(crate) struct Gm {
     pub reveal: bool,
     toast: Option<(String, Option<f64>)>,
     pub overview_key: String,
-    /// The bar opens on the world editor, or as it was shut.
-    reopen_editing: bool,
 }
 
 impl Default for Gm {
@@ -349,7 +347,6 @@ impl Default for Gm {
             reveal: false,
             toast: None,
             overview_key: String::new(),
-            reopen_editing: true,
         }
     }
 }
@@ -474,19 +471,14 @@ impl Game {
         self.gm.board.focus = None;
         self.gm.sure = false;
         if self.gm.open {
-            let editing = self.gm.editor.on;
             self.edit_world(false);
             self.gm.editor.on = false;
             self.gm.open = false;
-            self.gm.reopen_editing = editing;
             self.gm.board.begin();
             self.gm.board.begin();
         } else {
             self.gm.open = true;
             self.read_class();
-            if self.gm.reopen_editing {
-                self.edit_world(true);
-            }
         }
     }
 
@@ -2149,9 +2141,11 @@ mod tests {
             return;
         };
         game.toggle_gm();
-        assert!(game.editing(), "it opens on the world editor");
-        game.gm_key(Some(KeyCode::Tab), None, false, false, false, 0.0);
         assert!(game.gm.open && !game.editing());
+        game.gm_key(Some(KeyCode::Tab), None, false, false, false, 0.0);
+        assert!(game.editing());
+        game.gm_key(Some(KeyCode::Escape), None, false, false, false, 0.0);
+        assert!(game.gm.open && !game.editing(), "Escape plays on");
 
         game.gm.board.set(Field::Level, "3");
         game.run_gm_action(Action::SetLevel, 0.0).unwrap();
@@ -2177,6 +2171,7 @@ mod tests {
             return;
         };
         game.toggle_gm();
+        game.edit_world(true);
         game.gm_action(Action::Picker(Picker::Map), 0.0);
         game.gm_key(None, Some("desert_city"), false, false, false, 0.0);
         game.gm_key(Some(KeyCode::Enter), None, false, false, false, 0.0);

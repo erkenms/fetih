@@ -11,6 +11,7 @@ use tq::Vfs;
 use winit::keyboard::KeyCode;
 
 use crate::gfx::{Camera, Frame, Gfx, Levels};
+use crate::gm::Action;
 use crate::kit::{self, CREAM};
 use crate::monster::Monster;
 use crate::online::Npc;
@@ -706,7 +707,7 @@ impl Game {
         }
     }
 
-    /// Lets go of what is in hand, else of the tool, else of what is picked.
+    /// Lets go of what is in hand, else of the tool, else of what is picked, else plays on.
     pub(crate) fn editor_escape(&mut self, now: f64) {
         if self.put_back() {
             return;
@@ -719,8 +720,10 @@ impl Game {
             self.drop_new();
         } else if e.tool != Tool::Select {
             e.tool = Tool::Select;
-        } else {
+        } else if e.picked.is_some() {
             self.pick(None);
+        } else {
+            self.gm_action(Action::EditWorld(false), now);
         }
     }
 
@@ -730,6 +733,7 @@ impl Game {
             KeyCode::KeyD if select => self.duplicate(),
             _ if select => {}
             KeyCode::Escape => self.editor_escape(now),
+            KeyCode::Enter | KeyCode::NumpadEnter => self.gm_action(Action::PlayHere, now),
             KeyCode::KeyV => self.gm.editor.tool = Tool::Select,
             KeyCode::KeyB | KeyCode::KeyO => {
                 self.take_up(None);
@@ -1519,6 +1523,7 @@ mod tests {
         let mut game = crate::test_game()?;
         game.set_mouse(Vec2::new(800.0, 500.0), SIZE);
         game.toggle_gm();
+        game.edit_world(true);
         let npc = net::NpcEdit {
             key: "smith".into(),
             name: "Demirci".into(),
