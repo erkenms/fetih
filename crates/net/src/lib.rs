@@ -1122,7 +1122,7 @@ pub struct PeerEquip {
 }
 
 /// Another hero's details for a private message window (`MsgName` action 26).
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq, Eq)]
 pub struct WhisperDetails {
     pub id: u32,
     pub name: String,

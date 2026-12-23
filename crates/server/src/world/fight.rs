@@ -1173,7 +1173,7 @@ impl World {
         eprintln!("{} died", p.hero.name);
         super::World::save_player(&mut self.db, p);
         self.cancel_trade(id);
-        self.clear_team_requests(id);
+        self.clear_requests(id, super::Ask::Team);
         self.tell_near(id, Down::Died(id));
         self.pending.retain(|(_, what)| match what {
             Pending::Blow { by, .. } | Pending::Drag { by, .. } => *by != id,

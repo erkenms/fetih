@@ -13,17 +13,15 @@ pub(super) struct Broadcasts {
 }
 
 impl Broadcasts {
-    pub(super) fn load(mut entries: Vec<BroadcastEntry>) -> Self {
-        for (i, e) in entries.iter_mut().enumerate() {
-            e.position = i as u32;
-        }
-        let next_id = entries.iter().map(|e| e.id).max().unwrap_or(0) + 1;
-        Self {
+    pub(super) fn load(entries: Vec<BroadcastEntry>) -> Self {
+        let mut board = Self {
+            next_id: entries.iter().map(|e| e.id).max().unwrap_or(0) + 1,
             entries,
-            next_id,
             last_sent: None,
             last: None,
-        }
+        };
+        board.renumber();
+        board
     }
 
     pub(super) fn renumber(&mut self) {
@@ -57,12 +55,8 @@ impl Broadcasts {
             .filter(|e| only_sender.is_none_or(|s| e.sender.eq_ignore_ascii_case(s)))
             .collect();
         let total = matching.len() as u32;
-        let max_page = if matching.is_empty() {
-            0
-        } else {
-            (matching.len() - 1) / BROADCAST_PAGE_SIZE
-        } as u32;
-        let page = requested.min(max_page);
+        let max_page = matching.len().saturating_sub(1) / BROADCAST_PAGE_SIZE;
+        let page = requested.min(max_page as u32);
         let start = page as usize * BROADCAST_PAGE_SIZE;
         let entries = matching
             .into_iter()
@@ -74,13 +68,8 @@ impl Broadcasts {
     }
 
     pub(super) fn pop_due(&mut self, now: f64) -> Option<BroadcastEntry> {
-        if self.entries.is_empty() {
-            return None;
-        }
-        if self
-            .last_sent
-            .is_some_and(|t| now - t < BROADCAST_INTERVAL_MS)
-        {
+        let early = |sent| now - sent < BROADCAST_INTERVAL_MS;
+        if self.entries.is_empty() || self.last_sent.is_some_and(early) {
             return None;
         }
         let entry = self.entries.remove(0);
@@ -117,40 +106,25 @@ impl Broadcasts {
     }
 }
 
-fn sanitize(text: &str) -> String {
-    text.chars()
-        .filter(|c| !c.is_control())
-        .collect::<String>()
-        .trim()
-        .to_string()
-}
-
 impl World {
     pub(super) fn handle_broadcast(&mut self, conn: u32, act: BroadcastAct) {
         let Some(p) = self.players.get(&conn) else {
             return;
         };
         match act {
-            BroadcastAct::QueryAll { page } => {
-                let (page, total, entries) = self.broadcasts.page(page, None);
+            BroadcastAct::QueryAll { page } | BroadcastAct::QueryMine { page } => {
+                let mine = matches!(act, BroadcastAct::QueryMine { .. });
+                let sender = mine.then_some(p.hero.name.as_str());
+                let (page, total, entries) = self.broadcasts.page(page, sender);
                 p.tell(Down::BroadcastPage {
-                    mine: false,
-                    page,
-                    total,
-                    entries,
-                });
-            }
-            BroadcastAct::QueryMine { page } => {
-                let (page, total, entries) = self.broadcasts.page(page, Some(&p.hero.name));
-                p.tell(Down::BroadcastPage {
-                    mine: true,
+                    mine,
                     page,
                     total,
                     entries,
                 });
             }
             BroadcastAct::Send { body } => {
-                let text = sanitize(&body);
+                let text = typed(&body, usize::MAX).trim().to_string();
                 if text.is_empty() {
                     p.notice("broadcast_empty");
                     return;
@@ -159,15 +133,8 @@ impl World {
                     p.notice("broadcast_too_long");
                     return;
                 }
-                if p.hero.silver < BROADCAST_COST {
-                    p.notice(NO_SILVER);
-                    return;
-                }
                 let sender = p.hero.name.clone();
-                if !self.edit_items(conn, |hero| {
-                    hero.silver -= BROADCAST_COST;
-                    true
-                }) {
+                if !self.pay(conn, BROADCAST_COST, |_| {}) {
                     return;
                 }
                 let (_, rank) = self.broadcasts.enqueue(sender, text);
@@ -188,14 +155,7 @@ impl World {
                         return;
                     }
                 };
-                if p.hero.silver < cost {
-                    p.notice(NO_SILVER);
-                    return;
-                }
-                if !self.edit_items(conn, |hero| {
-                    hero.silver -= cost;
-                    true
-                }) {
+                if !self.pay(conn, cost, |_| {}) {
                     return;
                 }
                 let rank = self.broadcasts.promote(index, top, cost);

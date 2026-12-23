@@ -735,12 +735,7 @@ impl World {
                     market_from: p.market_from,
                 });
                 let cell = self.open_cell(id, map(), STARTS[side], SPREAD).to_array();
-                self.players[&id].tell(Down::Place {
-                    map: map(),
-                    cell,
-                    scroll: false,
-                });
-                self.relocate(id, map(), cell);
+                self.send_to(id, map(), cell);
                 self.freshen(id, None);
             }
         }
@@ -773,14 +768,8 @@ impl World {
         let cell = self
             .open_cell(id, bout.map, IVec2::from_array(bout.cell), ARRIVAL)
             .to_array();
-        let p = &self.players[&id];
-        p.tell(Down::Place {
-            map: bout.map,
-            cell,
-            scroll: false,
-        });
-        let dead = p.dead();
-        self.relocate(id, bout.map, cell);
+        let dead = self.players[&id].dead();
+        self.send_to(id, bout.map, cell);
         self.player(id).market_from = bout.market_from;
         if dead {
             self.rise(id, now);

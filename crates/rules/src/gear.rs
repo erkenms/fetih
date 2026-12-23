@@ -489,7 +489,7 @@ impl Inventory {
     }
 
     /// Whether `g` is worn from the alternate set.
-    fn worn_from_alt(&self, g: Gear) -> bool {
+    pub fn worn_from_alt(&self, g: Gear) -> bool {
         let own = match g {
             Gear::Right | Gear::Left => {
                 self.alt[Gear::Right as usize].or(self.alt[Gear::Left as usize])

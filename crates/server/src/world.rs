@@ -7,8 +7,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
+use data::Job;
 use glam::IVec2;
-use net::{Down, Look, MapId, TeamAction, TeamRule, TeamRules, Up};
+use net::{Arg, Down, Line, Look, MapId, TeamAction, TeamRule, TeamRules, Up};
 use rules::geo::{Ground, paces as far};
 use rules::hero::{GHOST_CELL_MS, GHOST_MS};
 use tq::Vfs;
@@ -88,11 +89,11 @@ const PROTECTION_MS: u64 = 5000;
 /// How near another hero must be to ask it to trade; the trade stays open while it's in view.
 const TRADE_REACH: i32 = 18;
 const TEAM_SIZE: usize = 5;
-const TEAM_REQUEST_MS: f64 = 30_000.0;
+/// How long a request to team up or marry stands.
+const REQUEST_MS: f64 = 30_000.0;
 const MARRY_LEVEL: u32 = 20;
 const METEOR_ID: u32 = 1088001;
 const DIVORCE_METEORS: u32 = 3;
-const MARRY_REQUEST_MS: f64 = 30_000.0;
 const OPT_MARRY_ASK: u8 = 1;
 const OPT_DIVORCE_ASK: u8 = 2;
 const OPT_DIVORCE_YES: u8 = 3;
@@ -101,14 +102,8 @@ const MAX_MARRY_CANDIDATES: usize = 10;
 /// The ground-item lifetime and killer's pickup window in fetih-legacy.
 const GROUND_MS: f64 = 60_000.0;
 const LOOT_OWNER_MS: f64 = 20_000.0;
-/// `data/text.toml` lines the server says.
-const NO_TEAM_IN_JAIL: &str = "no_team_in_jail";
-const TRADE_CANCELLED: &str = "trade_cancelled";
 /// How often a team hears how its members are.
 const TEAM_STATES_MS: f64 = 400.0;
-const TRADE_FULL: &str = "trade_full";
-const TRADE_BUSY: &str = "trade_busy";
-const TEAM_FULL: &str = "team_full";
 const BAG_FULL: &str = "bag_full";
 const NO_SILVER: &str = "no_silver";
 
@@ -142,6 +137,22 @@ struct Spawn {
     toml: Option<usize>,
     /// A game master's one monster, or a king, gone once dead.
     once: bool,
+}
+
+impl Spawn {
+    fn once(map: MapId, at: IVec2, spread: i32, kind: &'static data::Monster) -> Self {
+        Self {
+            map,
+            at,
+            spread,
+            amount: 1,
+            respawn_ms: 5000.0,
+            kind,
+            dir: 0,
+            toml: None,
+            once: true,
+        }
+    }
 }
 
 struct Map {
@@ -192,9 +203,7 @@ impl Map {
     }
 
     fn altitude(&self, c: IVec2) -> i32 {
-        self.at(c)
-            .and_then(|i| self.altitude.get(i))
-            .map_or(0, |&h| i32::from(h))
+        self.at(c).map_or(0, |i| i32::from(self.altitude[i]))
     }
 
     fn can_step(&self, from: IVec2, to: IVec2) -> bool {
@@ -226,12 +235,8 @@ impl Map {
         }) {
             return true;
         }
-        let same_region = self
-            .at(from)
-            .and_then(|a| self.region.get(a).copied())
-            .zip(self.at(to).and_then(|b| self.region.get(b).copied()))
-            .is_some_and(|(a, b)| a != 0 && a == b);
-        if !same_region {
+        let region = |c| self.at(c).map_or(0, |i| self.region[i]);
+        if region(from) == 0 || region(from) != region(to) {
             return false;
         }
         let limit = d + 1;
@@ -256,18 +261,12 @@ impl Map {
     }
 
     fn ground(&self, c: IVec2) -> Ground {
-        if !(0..self.width).contains(&c.x) || !(0..self.height).contains(&c.y) {
-            return Ground::Obstacle;
-        }
-        let i = (c.y * self.width + c.x) as usize;
-        if !self.blocked[i] {
-            Ground::Open {
-                height: self.altitude.get(i).copied().map_or(0, i32::from),
-            }
-        } else if self.water.get(i) == Some(&true) {
-            Ground::Water
-        } else {
-            Ground::Obstacle
+        match self.at(c) {
+            Some(i) if !self.blocked[i] => Ground::Open {
+                height: i32::from(self.altitude[i]),
+            },
+            Some(i) if self.water[i] => Ground::Water,
+            _ => Ground::Obstacle,
         }
     }
 
@@ -484,6 +483,34 @@ struct Trade {
     revision: u64,
 }
 
+#[derive(Clone, Copy)]
+enum Ask {
+    Team,
+    Marry,
+}
+
+/// One hero's question to another.
+#[derive(Clone, Copy)]
+struct Request {
+    to: u32,
+    until: f64,
+    /// Who would marry them.
+    npc: Option<u32>,
+}
+
+fn no_team() -> Down {
+    Down::TeamRoster {
+        members: Vec::new(),
+        rules: TeamRules::default(),
+    }
+}
+
+/// What a player typed, in one line of at most `limit` letters.
+fn typed(text: &str, limit: usize) -> String {
+    let letters = text.chars().filter(|c| !c.is_control());
+    letters.take(limit).collect()
+}
+
 struct GroundItem {
     stack: net::Stack,
     map: MapId,
@@ -542,10 +569,8 @@ struct Player {
     team_rules: TeamRules,
     /// What a leader's team was last told of its members.
     team_states: Vec<net::TeamState>,
-    /// One outgoing invitation or application, and when it expires.
-    team_request: Option<(u32, f64)>,
-    /// One outgoing marriage proposal: target hero, officiating NPC, and expiry time.
-    marry_request: Option<(u32, u32, f64)>,
+    /// What it asked another hero, by `Ask`.
+    requests: [Option<Request>; 2],
     /// Candidates shown on the open marriage NPC dialog, matched by option index.
     marry_candidates: Vec<u32>,
     /// Its name is blue until then.
@@ -566,6 +591,26 @@ impl Player {
 
     fn notice(&self, key: &str) {
         self.tell(Down::Notice(key.into()));
+    }
+
+    /// Its client may think it elsewhere.
+    fn put_back(&self) {
+        self.tell(Down::Place {
+            map: self.hero.map,
+            cell: self.hero.cell,
+            scroll: false,
+        });
+    }
+
+    fn asks(&self, ask: Ask) -> Option<&Request> {
+        self.requests[ask as usize].as_ref()
+    }
+
+    /// Its life and mana are no more than its stats allow.
+    fn fit_life(&mut self) {
+        let max = self.stats();
+        let hero = &mut self.hero;
+        (hero.hp, hero.mp) = (hero.hp.min(max.max_hp), hero.mp.min(max.max_mp));
     }
 
     fn hurtable(&self, now: f64) -> bool {
@@ -954,40 +999,18 @@ impl World {
     }
 
     fn king_comes(&mut self, king: &str, map: MapId, at: IVec2, now: f64) {
-        let place = Spawn {
-            map,
-            at,
-            spread: 2,
-            amount: 1,
-            respawn_ms: 5000.0,
-            kind: &data::get().monsters[king],
-            dir: 0,
-            toml: None,
-            once: true,
-        };
-        let spawn = self
-            .spawns
-            .iter()
+        let mut spawns = self.spawns.iter();
+        let spawn = spawns
             .position(|s| s.once && s.map == map && s.kind.key == king)
             .unwrap_or(self.spawns.len());
-        if spawn == self.spawns.len() {
-            self.spawns.push(place);
-        } else {
-            self.spawns[spawn] = place;
-        }
+        self.set_spawn(spawn, Spawn::once(map, at, 2, &data::get().monsters[king]));
         let Some(id) = self.add_monster(spawn, now) else {
             return;
         };
         self.monster(id).leaves = now + KING_STAYS_MS;
         self.busy.insert(id);
-        let heroes: Vec<u32> = self
-            .players
-            .iter()
-            .filter(|(_, p)| p.hero.map == map)
-            .map(|(&hero, _)| hero)
-            .collect();
         let cell = self.monsters[&id].cell.to_array();
-        for hero in heroes {
+        for hero in self.heroes_where(|p| p.hero.map == map) {
             self.refresh(hero);
             self.players[&hero].tell(Down::KingCame {
                 king: king.into(),
@@ -996,6 +1019,19 @@ impl World {
         }
         self.tell_monster_watchers(id, Down::MonsterBorn { id, cell });
         self.say(id, "king_comes", 100, now);
+    }
+
+    fn set_spawn(&mut self, index: usize, spawn: Spawn) {
+        if index == self.spawns.len() {
+            self.spawns.push(spawn);
+        } else {
+            self.spawns[index] = spawn;
+        }
+    }
+
+    fn heroes_where(&self, holds: impl Fn(&Player) -> bool) -> Vec<u32> {
+        let heroes = self.players.iter().filter(|(_, p)| holds(p));
+        heroes.map(|(&id, _)| id).collect()
     }
 
     /// Messenger `id` sends the nearest idle monster around it after `hero`.
@@ -1093,15 +1129,28 @@ impl World {
 
     fn close_npc(npcs: &IdMap<u32, Npc>, p: &mut Player) {
         if let Some(npc_id) = p.talking_npc.take() {
-            let is_shop = npcs
-                .get(&npc_id)
-                .is_some_and(|n| n.bank || n.blesses || !n.shop.is_empty());
+            let is_shop = npcs.get(&npc_id).is_some_and(|n| {
+                matches!(n.job, Some(Job::Bank | Job::Blesses)) || !n.shop.is_empty()
+            });
             p.tell(if is_shop {
                 Down::ShopClose
             } else {
                 Down::NpcDialogClose
             });
         }
+    }
+
+    /// Hero `p` has the window of an NPC of this job open, and it in view.
+    fn at_counter(&self, p: &Player, job: impl Fn(&Job) -> bool) -> bool {
+        p.talking_npc
+            .and_then(|id| self.npcs.get(&id))
+            .is_some_and(|n| n.job.is_some_and(&job) && n.in_view(p.hero.map, p.cell()))
+    }
+
+    /// NPC `npc_id` says `dialog` to hero `id`.
+    fn npc_says(&self, id: u32, npc_id: u32, dialog: net::NpcDialog) {
+        let face = self.npcs[&npc_id].face;
+        self.players[&id].tell(Down::NpcDialog(net::NpcDialog { face, ..dialog }));
     }
 
     fn cancel_trade_if_far(&mut self, id: u32, at: IVec2) {
@@ -1119,6 +1168,20 @@ impl World {
         }
         self.set_items(id, hero);
         true
+    }
+
+    /// Hero `id` pays `price` for what `edit` gives it, if it can.
+    fn pay(&mut self, id: u32, price: u32, edit: impl FnOnce(&mut net::Hero)) -> bool {
+        let p = &self.players[&id];
+        let Some(left) = p.hero.silver.checked_sub(price) else {
+            p.notice(NO_SILVER);
+            return false;
+        };
+        self.edit_items(id, |hero| {
+            hero.silver = left;
+            edit(hero);
+            true
+        })
     }
 
     fn joined(&mut self, conn: u32, name: &str, out: Outbox, stream: TcpStream) {
@@ -1145,14 +1208,13 @@ impl World {
                 }
             }
         };
-        if !self.walkable(hero.map, IVec2::from_array(hero.cell)) {
+        // The server stopped in the middle of its match, which costs it nothing.
+        let fought = Self::left_in_arena(&hero);
+        if fought || !self.walkable(hero.map, IVec2::from_array(hero.cell)) {
             let start = self.home();
             (hero.map, hero.cell) = (start.map, start.at);
         }
-        // The server stopped in the middle of its match, which costs it nothing.
-        if Self::left_in_arena(&hero) {
-            let start = self.home();
-            (hero.map, hero.cell) = (start.map, start.at);
+        if fought {
             (hero.hp, hero.died_at) = (0, 0);
         }
         // Not into one who stands where it left off.
@@ -1196,16 +1258,16 @@ impl World {
             team: None,
             team_rules: TeamRules::default(),
             team_states: Vec::new(),
-            team_request: None,
-            marry_request: None,
+            requests: [None; 2],
             marry_candidates: Vec::new(),
             crime_until: 0.0,
             pk_decay_at: self.now() + rules::pk::DECAY_MS,
         };
-        player.hero.worn.resize(net::WORN_SLOTS, None);
-        player.hero.alt.resize(net::WORN_SLOTS, None);
-        player.hero.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
-        player.hero.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
+        let own = &mut player.hero;
+        own.worn.resize(net::WORN_SLOTS, None);
+        own.alt.resize(net::WORN_SLOTS, None);
+        own.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
+        own.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
         let inv = player.inv();
         player.hero.bag = inv.stacks().0;
         player.refit();
@@ -1219,14 +1281,10 @@ impl World {
         }
         player.fight.status.vigor = player.inv().max_vigor().max(1000);
         // A new or newly risen hero comes in whole.
-        let stats = player.stats();
         if !player.dead() && player.hero.hp == 0 {
-            (player.hero.hp, player.hero.mp) = (stats.max_hp, stats.max_mp);
+            (player.hero.hp, player.hero.mp) = (u32::MAX, u32::MAX);
         }
-        (player.hero.hp, player.hero.mp) = (
-            player.hero.hp.min(stats.max_hp),
-            player.hero.mp.min(stats.max_mp),
-        );
+        player.fit_life();
         player.look = player.derived_look(self.now());
         let hero = Box::new(player.hero.clone());
         player.tell(Down::Welcome {
@@ -1244,15 +1302,11 @@ impl World {
                 });
             }
         }
-        player.tell(Down::Entered(map));
-        player.tell(Down::Portals(self.portals(map)));
+        self.tell_map(&player);
         self.send_nobility(&player);
         self.send_gifts(&player);
         player.tell(Down::FlowerMark(conn, self.gifts.mark(&player.hero)));
         self.send_last_broadcast(&player);
-        if player.hero.role.commands() {
-            player.tell(self.editable(map));
-        }
         self.player_blocks.insert(conn, map, player.cell());
         self.players.insert(conn, player);
         self.refresh(conn);
@@ -1266,7 +1320,7 @@ impl World {
         self.leave_match(conn);
         self.cancel_trade(conn);
         self.close_booth(conn);
-        self.clear_marry_requests(conn);
+        self.clear_requests(conn, Ask::Marry);
         self.leave_team(conn, false);
         for p in self.players.values_mut().filter(|p| p.asked == Some(conn)) {
             p.asked = None;
@@ -1293,12 +1347,7 @@ impl World {
     }
 
     fn save_all(&mut self) {
-        let dirty: Vec<u32> = self
-            .players
-            .iter()
-            .filter(|(_, p)| p.dirty)
-            .map(|(&id, _)| id)
-            .collect();
+        let dirty = self.heroes_where(|p| p.dirty);
         if dirty.is_empty() {
             return;
         }
@@ -1499,29 +1548,10 @@ impl World {
         self.tick_gifts(now);
         self.tick_arena(now);
         self.tick_teams(now);
-        let expired: Vec<_> = self
-            .players
-            .iter()
-            .filter_map(|(&id, p)| {
-                p.team_request
-                    .filter(|&(_, until)| now >= until)
-                    .map(|_| id)
-            })
-            .collect();
-        for id in expired {
-            self.clear_team_request(id);
-        }
-        let expired: Vec<_> = self
-            .players
-            .iter()
-            .filter_map(|(&id, p)| {
-                p.marry_request
-                    .filter(|&(_, _, until)| now >= until)
-                    .map(|_| id)
-            })
-            .collect();
-        for id in expired {
-            self.clear_marry_request(id);
+        for ask in [Ask::Team, Ask::Marry] {
+            for id in self.heroes_where(|p| p.asks(ask).is_some_and(|r| now >= r.until)) {
+                self.clear_request(id, ask);
+            }
         }
         let expired: Vec<_> = self
             .ground
@@ -1905,18 +1935,14 @@ impl World {
             p.cell()
         };
         // A bound one is gone, or another could pick it up.
-        let cell = if rules::gear::is_bound(stack) {
-            None
-        } else {
-            let Some(cell) = self.ground_cell(map, near) else {
-                return;
-            };
-            Some(cell)
-        };
-        if !self.edit_items(id, |hero| {
-            hero.bag[slot] = None;
-            true
-        }) {
+        let bound = rules::gear::is_bound(stack);
+        let cell = self.ground_cell(map, near).filter(|_| !bound);
+        if cell.is_none() && !bound
+            || !self.edit_items(id, |hero| {
+                hero.bag[slot] = None;
+                true
+            })
+        {
             return;
         }
         if let Some(cell) = cell {
@@ -1944,16 +1970,11 @@ impl World {
             return;
         }
         let stack = item.stack;
-        if p.inv().free_spot(stack[0]).is_none() {
+        let Some(cell) = p.inv().free_spot(stack[0]) else {
             p.notice(BAG_FULL);
             return;
-        }
+        };
         if !self.edit_items(id, |hero| {
-            let inv =
-                rules::gear::Inventory::from_stacks(&hero.bag, &hero.worn, &hero.alt, hero.alt_on);
-            let Some(cell) = inv.free_spot(stack[0]) else {
-                return false;
-            };
             hero.bag[cell] = Some(stack);
             true
         }) {
@@ -1967,11 +1988,8 @@ impl World {
         let Some(leader) = player.team else {
             return false;
         };
-        if !self
-            .players
-            .get(&owner)
-            .is_some_and(|p| p.team == Some(leader))
-        {
+        let owner = self.players.get(&owner);
+        if owner.is_none_or(|p| p.team != Some(leader)) {
             return false;
         }
         let rules = self.players[&leader].team_rules;
@@ -1995,17 +2013,8 @@ impl World {
 
     fn restore_place(&self, id: u32) {
         let p = &self.players[&id];
-        let map = p.hero.map;
-        p.tell(Down::Place {
-            map,
-            cell: p.hero.cell,
-            scroll: false,
-        });
-        p.tell(Down::Entered(map));
-        p.tell(Down::Portals(self.portals(map)));
-        if p.hero.role.commands() {
-            p.tell(self.editable(map));
-        }
+        p.put_back();
+        self.tell_map(p);
         for &hero in &p.heroes {
             p.tell(self.appearance(hero));
         }
@@ -2017,6 +2026,16 @@ impl World {
         }
         for &item in &p.ground {
             p.tell(self.ground[&item].appearance(item));
+        }
+    }
+
+    /// Tells hero `p` of the map it's on.
+    fn tell_map(&self, p: &Player) {
+        let map = p.hero.map;
+        p.tell(Down::Entered(map));
+        p.tell(Down::Portals(self.portals(map)));
+        if p.hero.role.commands() {
+            p.tell(self.editable(map));
         }
     }
 
@@ -2044,49 +2063,49 @@ impl World {
         })
     }
 
-    fn send_nobility(&self, p: &Player) {
-        let rank = if p.hero.donated == 0 {
+    fn nobility_rank(&self, hero: &net::Hero) -> usize {
+        if hero.donated == 0 {
             0
         } else {
-            self.donor_index(&p.hero) + 1
-        };
+            self.donor_index(hero) + 1
+        }
+    }
+
+    fn send_nobility(&self, p: &Player) {
         p.tell(Down::Nobility {
             top: self.donors.iter().take(net::TOP_DONORS).cloned().collect(),
-            rank,
+            rank: self.nobility_rank(&p.hero),
             total: p.hero.donated,
         });
     }
 
-    fn whisper_details(&self, id: u32) -> net::WhisperDetails {
-        let p = &self.players[&id];
-        let nobility_rank = if p.hero.donated == 0 {
-            0
-        } else {
-            self.donor_index(&p.hero) + 1
-        };
-        net::WhisperDetails {
-            id,
-            name: p.hero.name.clone(),
-            online: true,
-            level: p.hero.level,
-            body: p.hero.body,
-            face: p.hero.face,
-            donated: p.hero.donated,
-            nobility_rank,
-        }
+    /// Another hero than `me` by its name, in any case of letters.
+    fn named(&self, name: &str, me: u32) -> Option<u32> {
+        let mut heroes = self.players.iter();
+        heroes
+            .find(|&(&id, p)| id != me && p.hero.name.eq_ignore_ascii_case(name))
+            .map(|(&id, _)| id)
     }
 
-    fn offline_whisper_details(name: String) -> net::WhisperDetails {
-        net::WhisperDetails {
-            id: 0,
+    fn whisper_details(&self, id: u32) -> Down {
+        let hero = &self.players[&id].hero;
+        Down::WhisperDetails(net::WhisperDetails {
+            id,
+            name: hero.name.clone(),
+            online: true,
+            level: hero.level,
+            body: hero.body,
+            face: hero.face,
+            donated: hero.donated,
+            nobility_rank: self.nobility_rank(hero),
+        })
+    }
+
+    fn offline_whisper_details(name: String) -> Down {
+        Down::WhisperDetails(net::WhisperDetails {
             name,
-            online: false,
-            level: 0,
-            body: 0,
-            face: 0,
-            donated: 0,
-            nobility_rank: 0,
-        }
+            ..Default::default()
+        })
     }
 
     fn donate(&mut self, id: u32, amount: u32) {
@@ -2098,31 +2117,20 @@ impl World {
             p.notice("donation_min");
             return;
         }
-        if amount > p.hero.silver {
-            p.notice(NO_SILVER);
-            return;
-        }
         let previous = (p.hero.donated > 0).then(|| self.donor_index(&p.hero));
-        if !self.edit_items(id, |hero| {
-            hero.silver -= amount;
-            hero.donated += u64::from(amount);
-            true
-        }) {
+        if !self.pay(id, amount, |hero| hero.donated += u64::from(amount)) {
             return;
         }
         if let Some(i) = previous {
             self.donors.remove(i);
         }
         let hero = &self.players[&id].hero;
-        let index = self.donor_index(hero);
-        self.donors.insert(
-            index,
-            net::Donor {
-                name: hero.name.clone(),
-                total: hero.donated,
-                woman: hero.body <= 2,
-            },
-        );
+        let donor = net::Donor {
+            name: hero.name.clone(),
+            total: hero.donated,
+            woman: Look::is_female(hero.body),
+        };
+        self.donors.insert(self.donor_index(hero), donor);
         self.tell_watchers(id, Down::Donated(id, hero.donated));
         for player in self.players.values() {
             self.send_nobility(player);
@@ -2130,11 +2138,7 @@ impl World {
     }
 
     fn team_members(&self, leader: u32) -> Vec<u32> {
-        let mut members: Vec<_> = self
-            .players
-            .iter()
-            .filter_map(|(&id, p)| (p.team == Some(leader)).then_some(id))
-            .collect();
+        let mut members = self.heroes_where(|p| p.team == Some(leader));
         members.sort_unstable_by_key(|&id| (id != leader, id));
         members
     }
@@ -2196,68 +2200,46 @@ impl World {
     }
 
     fn leave_team(&mut self, id: u32, dismiss: bool) {
-        self.clear_team_requests(id);
+        self.clear_requests(id, Ask::Team);
         let p = self.player(id);
         let Some(leader) = p.team.take() else { return };
-        p.tell(Down::TeamRoster {
-            members: Vec::new(),
-            rules: TeamRules::default(),
-        });
+        p.tell(no_team());
         self.arena_team_changed(id);
         let members = self.team_members(leader);
         if dismiss {
-            for &member in &members {
-                self.clear_team_requests(member);
+            for member in members {
+                self.clear_requests(member, Ask::Team);
+                let p = self.player(member);
+                p.team = None;
+                p.tell(no_team());
             }
-        }
-        if let Some(&first) = members.first() {
+        } else if let Some(&first) = members.first() {
             let next = if id == leader { first } else { leader };
             for member in members {
-                let p = self.player(member);
-                p.team = (!dismiss).then_some(next);
-                if dismiss {
-                    p.tell(Down::TeamRoster {
-                        members: Vec::new(),
-                        rules: TeamRules::default(),
-                    });
-                }
+                self.player(member).team = Some(next);
             }
-            if !dismiss {
-                if leader != next {
-                    let rules = self.players[&leader].team_rules;
-                    self.player(next).team_rules = rules;
-                }
-                self.send_team(next);
-            }
+            let rules = self.players[&leader].team_rules;
+            self.player(next).team_rules = rules;
+            self.send_team(next);
         }
     }
 
-    fn clear_team_requests(&mut self, id: u32) {
-        self.clear_team_request(id);
-        let senders: Vec<u32> = self
-            .players
-            .iter_mut()
-            .filter_map(|(&from, p)| {
-                if p.team_request.is_some_and(|(to, _)| to == id) {
-                    p.team_request = None;
-                    Some(from)
-                } else {
-                    None
-                }
-            })
-            .collect();
-        if let Some(p) = self.players.get(&id) {
-            for from in senders {
-                p.tell(Down::TeamRequestGone(from));
-            }
+    /// What hero `id` asked others, or they it, is off.
+    fn clear_requests(&mut self, id: u32, ask: Ask) {
+        self.clear_request(id, ask);
+        for from in self.heroes_where(|p| p.asks(ask).is_some_and(|r| r.to == id)) {
+            self.clear_request(from, ask);
         }
     }
 
-    fn clear_team_request(&mut self, from: u32) {
-        if let Some((to, _)) = self.player(from).team_request.take()
-            && let Some(p) = self.players.get(&to)
+    fn clear_request(&mut self, from: u32, ask: Ask) {
+        if let Some(request) = self.player(from).requests[ask as usize].take()
+            && let Some(p) = self.players.get(&request.to)
         {
-            p.tell(Down::TeamRequestGone(from));
+            p.tell(match ask {
+                Ask::Team => Down::TeamRequestGone(from),
+                Ask::Marry => Down::MarryRequestGone(from),
+            });
         }
     }
 
@@ -2272,7 +2254,7 @@ impl World {
                     | TeamAction::Accept(_)
             )
         {
-            p.notice(NO_TEAM_IN_JAIL);
+            p.notice("no_team_in_jail");
             return;
         }
         if self.arena_called(id)
@@ -2283,7 +2265,7 @@ impl World {
         }
         match action {
             TeamAction::Create if p.team.is_none() && !p.dead() => {
-                self.clear_team_requests(id);
+                self.clear_requests(id, Ask::Team);
                 let p = self.player(id);
                 (p.team, p.team_rules) = (Some(id), TeamRules::default());
                 self.send_team(id);
@@ -2309,17 +2291,14 @@ impl World {
                 };
                 *enabled = !*enabled;
                 if matches!(rule, TeamRule::Recruiting) && !*enabled {
-                    self.clear_team_requests(id);
+                    self.clear_requests(id, Ask::Team);
                 }
                 self.send_team(id);
             }
             TeamAction::Decline(from) => {
-                if self
-                    .players
-                    .get(&from)
-                    .is_some_and(|p| p.team_request.is_some_and(|(to, _)| to == id))
-                {
-                    self.clear_team_request(from);
+                let asked = self.players.get(&from).and_then(|p| p.asks(Ask::Team));
+                if asked.is_some_and(|r| r.to == id) {
+                    self.clear_request(from, Ask::Team);
                 }
             }
             TeamAction::Invite(other) | TeamAction::Join(other) | TeamAction::Accept(other) => {
@@ -2333,8 +2312,8 @@ impl World {
                     TeamAction::Invite(_) if p.team == Some(id) && q.team.is_none() => (id, other),
                     TeamAction::Join(_) if p.team.is_none() && q.team == Some(other) => (other, id),
                     TeamAction::Accept(_)
-                        if q.team_request
-                            .is_some_and(|(to, until)| to == id && self.now() < until) =>
+                        if q.asks(Ask::Team)
+                            .is_some_and(|r| r.to == id && self.now() < r.until) =>
                     {
                         match (p.team, q.team) {
                             (Some(leader), None) if leader == id => (id, other),
@@ -2347,12 +2326,12 @@ impl World {
                 if !self.players[&leader].team_rules.recruiting
                     || self.team_members(leader).len() >= TEAM_SIZE
                 {
-                    p.notice(TEAM_FULL);
+                    p.notice("team_full");
                     return;
                 }
                 if matches!(action, TeamAction::Accept(_)) {
-                    self.clear_team_request(other);
-                    self.clear_team_requests(member);
+                    self.clear_request(other, Ask::Team);
+                    self.clear_requests(member, Ask::Team);
                     self.player(member).team = Some(leader);
                     self.arena_team_changed(leader);
                     self.send_team(leader);
@@ -2362,10 +2341,7 @@ impl World {
                         name: p.hero.name.clone(),
                         invite: leader == id,
                     };
-                    self.clear_team_request(id);
-                    self.players[&other].tell(request);
-                    let until = self.now() + TEAM_REQUEST_MS;
-                    self.player(id).team_request = Some((other, until));
+                    self.ask(id, other, Ask::Team, None, request);
                 }
             }
             _ => {}
@@ -2377,6 +2353,19 @@ impl World {
         self.trade_revision
     }
 
+    /// Hero `id` changed what it offers: neither agrees any more, and each hears of it, the
+    /// one whose offer it is by true.
+    fn revise_trade(&mut self, id: u32, change: impl Fn(bool, u64) -> Down) {
+        let revision = self.next_trade_revision();
+        let with = self.players[&id].trade.as_ref().unwrap().with;
+        for (hero, mine) in [(id, true), (with, false)] {
+            let p = self.player(hero);
+            let trade = p.trade.as_mut().unwrap();
+            (trade.agreed, trade.revision) = (false, revision);
+            p.tell(change(mine, revision));
+        }
+    }
+
     /// Ends hero `id`'s trade, if it has one, for both.
     fn cancel_trade(&mut self, id: u32) {
         let Some(trade) = self.players.get_mut(&id).and_then(|p| p.trade.take()) else {
@@ -2386,78 +2375,23 @@ impl World {
         if let Some(q) = self.players.get_mut(&trade.with) {
             q.trade = None;
             q.tell(Down::TradeClosed);
-            q.notice(TRADE_CANCELLED);
+            q.notice("trade_cancelled");
         }
     }
 
     /// Both agreed: each gets the other's stacks where they first fit in its bag, if it has
     /// room once its own are gone.
     fn finish_trade(&mut self, a: u32, b: u32) {
-        let give = |w: &World, id: u32| -> Option<Vec<(usize, net::Stack)>> {
-            let p = &w.players[&id];
-            let offered = &p.trade.as_ref()?.offered;
-            offered
-                .iter()
-                .all(|&(slot, stack)| p.hero.bag.get(slot) == Some(&Some(stack)))
-                .then(|| offered.clone())
-        };
-        let (Some(from_a), Some(from_b)) = (give(self, a), give(self, b)) else {
-            self.cancel_trade(a);
-            return;
-        };
-        let room =
-            |w: &World, id: u32, gave: &[(usize, net::Stack)], got: &[(usize, net::Stack)]| {
-                let taken: Vec<usize> = gave.iter().map(|&(slot, _)| slot).collect();
-                let stacks: Vec<_> = got.iter().map(|&(_, stack)| stack.into()).collect();
-                w.players[&id].inv().room_for(&taken, &stacks)
-            };
-        let (Some(to_a), Some(to_b)) = (
-            room(self, a, &from_a, &from_b),
-            room(self, b, &from_b, &from_a),
-        ) else {
-            self.players[&a].notice(TRADE_FULL);
-            self.players[&b].notice(TRADE_FULL);
-            self.cancel_trade(a);
-            return;
-        };
-        let a_silver = self.players[&a].trade.as_ref().unwrap().silver;
-        let b_silver = self.players[&b].trade.as_ref().unwrap().silver;
-        let balance = |id, gives, gets| {
-            self.players[&id]
-                .hero
-                .silver
-                .checked_sub(gives)?
-                .checked_add(gets)
-        };
-        let (Some(balance_a), Some(balance_b)) = (
-            balance(a, a_silver, b_silver),
-            balance(b, b_silver, a_silver),
-        ) else {
-            self.cancel_trade(a);
-            return;
-        };
-        let transfer = |id,
-                        silver,
-                        gave: &[(usize, net::Stack)],
-                        got: &[(usize, net::Stack)],
-                        to: &[usize]| {
-            let mut hero = self.players[&id].hero.clone();
-            hero.silver = silver;
-            for &(slot, _) in gave {
-                hero.bag[slot] = None;
+        let heroes = match (self.traded(a, b), self.traded(b, a)) {
+            (Ok(hero_a), Ok(hero_b)) if self.save_items(&[&hero_a, &hero_b]) => [hero_a, hero_b],
+            (Err(Some(why)), _) | (_, Err(Some(why))) => {
+                self.players[&a].notice(why);
+                self.players[&b].notice(why);
+                return self.cancel_trade(a);
             }
-            for (&cell, &(_, stack)) in to.iter().zip(got) {
-                hero.bag[cell] = Some(stack);
-            }
-            hero
+            _ => return self.cancel_trade(a),
         };
-        let hero_a = transfer(a, balance_a, &from_a, &from_b, &to_a);
-        let hero_b = transfer(b, balance_b, &from_b, &from_a, &to_b);
-        if !self.save_items(&[&hero_a, &hero_b]) {
-            self.cancel_trade(a);
-            return;
-        }
-        for (id, hero) in [(a, hero_a), (b, hero_b)] {
+        for (id, hero) in [a, b].into_iter().zip(heroes) {
             self.set_items(id, hero);
             let p = self.player(id);
             p.trade = None;
@@ -2467,6 +2401,34 @@ impl World {
             "{} and {} traded",
             self.players[&a].hero.name, self.players[&b].hero.name
         );
+    }
+
+    /// Hero `id` as its trade with `with` leaves it; else what to tell them, if anything.
+    fn traded(&self, id: u32, with: u32) -> Result<net::Hero, Option<&'static str>> {
+        let (p, q) = (&self.players[&id], &self.players[&with]);
+        let (gives, gets) = p.trade.as_ref().zip(q.trade.as_ref()).ok_or(None)?;
+        let mut hero = p.hero.clone();
+        for &(slot, stack) in &gives.offered {
+            if hero.bag.get(slot) != Some(&Some(stack)) {
+                return Err(None);
+            }
+            hero.bag[slot] = None;
+        }
+        let slots: Vec<usize> = gives.offered.iter().map(|&(slot, _)| slot).collect();
+        let stacks: Vec<_> = gets.offered.iter().map(|&(_, s)| s.into()).collect();
+        let cells = p.inv().room_for(&slots, &stacks);
+        for (cell, &(_, stack)) in cells
+            .ok_or(Some("trade_full"))?
+            .into_iter()
+            .zip(&gets.offered)
+        {
+            hero.bag[cell] = Some(stack);
+        }
+        let silver = hero.silver.checked_sub(gives.silver);
+        hero.silver = silver
+            .and_then(|left| left.checked_add(gets.silver))
+            .ok_or(None)?;
+        Ok(hero)
     }
 
     /// Hero `id` lives again where it stands.
@@ -2484,14 +2446,18 @@ impl World {
 
     /// Puts hero `id` in jail, alive.
     fn send_to_jail(&mut self, id: u32, now: f64) {
-        let jail = jail();
+        self.send_to(id, jail().map, jail().at);
+        self.rise(id, now);
+    }
+
+    /// Hero `id` is at `cell` of `map` from now on, its client told.
+    fn send_to(&mut self, id: u32, map: MapId, cell: net::Cell) {
         self.players[&id].tell(Down::Place {
-            map: jail.map,
-            cell: jail.at,
+            map,
+            cell,
             scroll: false,
         });
-        self.relocate(id, jail.map, jail.at);
-        self.rise(id, now);
+        self.relocate(id, map, cell);
     }
 
     fn place_player(&mut self, id: u32, map: MapId, cell: net::Cell) -> &mut Player {
@@ -2512,24 +2478,22 @@ impl World {
     /// Takes hero `id` off where it was and shows it the roles around `cell` of `map`, as if
     /// it had just come in.
     fn relocate(&mut self, id: u32, map: MapId, cell: net::Cell) {
+        let p = &self.players[&id];
+        let old_map = p.hero.map;
         // Out of its match by a game master's hand.
-        if self.players[&id].room().is_some()
-            && self.players[&id].hero.map != map
-            && map != arena::map()
-        {
+        if p.room().is_some() && old_map != map && map != arena::map() {
             self.drop_fighter(id);
         }
         self.cancel_trade(id);
         self.close_booth(id);
         self.close_booth_view(id);
-        self.clear_marry_requests(id);
-        self.clear_team_requests(id);
+        self.clear_requests(id, Ask::Marry);
+        self.clear_requests(id, Ask::Team);
         self.cancel_pending(id);
         if map == jail().map {
             self.leave_team(id, false);
         }
         self.tell_watchers(id, Down::Gone(id));
-        let old_map = self.players[&id].hero.map;
         if old_map != map {
             self.remove_steed(id, false);
         }
@@ -2543,15 +2507,8 @@ impl World {
         if map.key() != "market" {
             p.market_from = None;
         }
-        let p = self.players.get_mut(&id).unwrap();
-        Self::close_npc(&self.npcs, p);
-        p.tell(Down::Entered(map));
-        let portals = Down::Portals(self.portals(map));
-        self.players[&id].tell(portals);
-        if self.players[&id].hero.role.commands() {
-            let editable = self.editable(map);
-            self.players[&id].tell(editable);
-        }
+        Self::close_npc(&self.npcs, self.players.get_mut(&id).unwrap());
+        self.tell_map(&self.players[&id]);
         for q in seen {
             self.player(q).heroes.remove(&id);
         }
@@ -2568,34 +2525,24 @@ impl World {
     }
 
     fn run_npc(&mut self, conn: u32, npc_id: u32, option: u8, input: &str) {
-        let reply = self.npcs[&npc_id].talk(&self.players[&conn].hero, option, input);
+        let p = &self.players[&conn];
+        let reply = self.npcs[&npc_id].talk(&p.hero, option, input);
         match reply {
-            Reply::Show(dialog) => self.players[&conn].tell(Down::NpcDialog(dialog)),
-            Reply::Close => {
-                let p = self.players.get_mut(&conn).unwrap();
-                Self::close_npc(&self.npcs, p);
-            }
-            Reply::OpenBank => {
-                let p = &self.players[&conn];
-                p.tell(Down::BankOpen(p.hero.bank.clone()));
-            }
-            Reply::OpenFace => {
-                self.players[&conn].tell(Down::FaceOpen);
-            }
-            Reply::OpenBless => self.players[&conn].tell(Down::BlessOpen),
-            Reply::OpenBooth => {
-                self.open_booth_npc(conn, npc_id);
-            }
+            Reply::Show(dialog) => p.tell(Down::NpcDialog(dialog)),
+            Reply::Close => Self::close_npc(&self.npcs, self.players.get_mut(&conn).unwrap()),
+            Reply::OpenBank => p.tell(Down::BankOpen(p.hero.bank.clone())),
+            Reply::OpenFace => p.tell(Down::FaceOpen),
+            Reply::OpenBless => p.tell(Down::BlessOpen),
+            Reply::OpenBooth => self.open_booth_npc(conn, npc_id),
             Reply::ChangeHair(hair) => self.change_hair(conn, npc_id, hair),
             Reply::Marriage(option) => self.handle_marriage(conn, npc_id, option),
             Reply::OpenShop => {
                 let items = self.npcs[&npc_id].shop.clone();
-                self.players[&conn].tell(Down::ShopOpen { npc: npc_id, items });
+                p.tell(Down::ShopOpen { npc: npc_id, items });
             }
             Reply::Promote { to, item } => self.promote(conn, npc_id, to, item),
             Reply::Join(sub) => self.join_subclass(conn, npc_id, sub),
             Reply::Teleport { map, cell, fare } => {
-                let p = &self.players[&conn];
                 if p.dead() || p.hero.silver < fare {
                     return;
                 }
@@ -2613,24 +2560,13 @@ impl World {
                     return;
                 };
                 let to = self.open_cell(conn, map, to, ARRIVAL);
-                if fare > 0
-                    && !self.edit_items(conn, |hero| {
-                        hero.silver -= fare;
-                        true
-                    })
-                {
+                if fare > 0 && !self.pay(conn, fare, |_| {}) {
                     return;
                 }
                 if map.key() == "market" && from.key() != "market" {
                     self.player(conn).market_from = Some(from);
                 }
-                let to = to.to_array();
-                self.players[&conn].tell(Down::Place {
-                    map,
-                    cell: to,
-                    scroll: false,
-                });
-                self.relocate(conn, map, to);
+                self.send_to(conn, map, to.to_array());
             }
         }
     }
@@ -2647,10 +2583,7 @@ impl World {
             level: 1,
         });
         self.set_subclasses(conn, s);
-        self.players[&conn].tell(Down::NpcDialog(net::NpcDialog {
-            face: self.npcs[&npc_id].face,
-            ..npc::joined(sub)
-        }));
+        self.npc_says(conn, npc_id, npc::joined(sub));
         self.tell_near(conn, Down::Rose(conn));
     }
 
@@ -2658,406 +2591,236 @@ impl World {
         let Some(rank) = data::get().profession(to) else {
             return;
         };
-        if self.players[&conn].trade.is_some() {
+        if self.players[&conn].trade.is_some()
+            || !self.edit_items(conn, |hero| {
+                hero.profession = to;
+                item.is_none_or(|item| take_items(&mut hero.bag, item, 1))
+            })
+        {
             return;
         }
-        let done = self.edit_items(conn, |hero| {
-            if let Some(item) = item {
-                let Some(slot) = hero
-                    .bag
-                    .iter_mut()
-                    .find(|s| s.is_some_and(|[id, ..]| id == item))
-                else {
-                    return false;
-                };
-                *slot = slot
-                    .filter(|&[_, amount, _]| amount > 1)
-                    .map(|[id, amount, bless]| [id, amount - 1, bless]);
-            }
-            hero.profession = to;
-            true
-        });
-        if !done {
-            return;
-        }
-        let p = &self.players[&conn];
-        p.tell(Down::Profession(to));
-        p.tell(Down::NpcDialog(net::NpcDialog {
-            face: self.npcs[&npc_id].face,
-            ..npc::promoted(rank)
-        }));
+        self.players[&conn].tell(Down::Profession(to));
+        self.npc_says(conn, npc_id, npc::promoted(rank));
         self.tell_near(conn, Down::Rose(conn));
         self.send_me(conn);
     }
 
     fn change_hair(&mut self, conn: u32, npc_id: u32, hair: u32) {
-        use rules::hero::Look;
         let p = &self.players[&conn];
         if p.dead()
-            || !self
-                .npcs
-                .get(&npc_id)
-                .is_some_and(|n| n.barber && n.in_view(p.hero.map, p.cell()))
+            || !self.at_counter(p, |job| matches!(job, Job::Barber))
             || !Look::valid_hair(hair)
         {
             return;
         }
         if Look::resolved_hair(p.hero.hair) != hair {
-            if p.hero.silver < Look::HAIR_PRICE {
-                p.notice(NO_SILVER);
-                return;
-            }
-            if !self.edit_items(conn, |hero| {
-                hero.silver -= Look::HAIR_PRICE;
-                hero.hair = hair;
-                true
-            }) {
+            if !self.pay(conn, Look::HAIR_PRICE, |hero| hero.hair = hair) {
                 return;
             }
             self.refresh_look(conn);
             self.players[&conn].tell(Down::HairChanged { id: conn, hair });
         }
-        self.players[&conn].tell(Down::NpcDialog(net::NpcDialog {
-            face: self.npcs[&npc_id].face,
-            text: vec![net::Line::new("barber_done")],
-            options: vec![net::DialogOption {
-                id: npc::CLOSE_OPTION,
-                text: net::Line::new("understood"),
-            }],
-            input: None,
-        }));
-    }
-
-    fn clear_marry_requests(&mut self, id: u32) {
-        self.clear_marry_request(id);
-        let senders: Vec<u32> = self
-            .players
-            .iter_mut()
-            .filter_map(|(&from, p)| {
-                if p.marry_request.is_some_and(|(to, _, _)| to == id) {
-                    p.marry_request = None;
-                    Some(from)
-                } else {
-                    None
-                }
-            })
-            .collect();
-        if let Some(p) = self.players.get(&id) {
-            for from in senders {
-                p.tell(Down::MarryRequestGone(from));
-            }
-        }
-    }
-
-    fn clear_marry_request(&mut self, from: u32) {
-        if let Some((to, _, _)) = self.player(from).marry_request.take()
-            && let Some(p) = self.players.get(&to)
-        {
-            p.tell(Down::MarryRequestGone(from));
-        }
+        self.npc_says(conn, npc_id, npc::told("barber_done"));
     }
 
     fn can_marry_pair(&self, a: u32, b: u32, npc_id: u32) -> bool {
-        let Some(npc) = self.npcs.get(&npc_id).filter(|n| n.marry) else {
+        let Some(npc) = self.npcs.get(&npc_id) else {
             return false;
         };
         let (Some(pa), Some(pb)) = (self.players.get(&a), self.players.get(&b)) else {
             return false;
         };
+        let free = |p: &Player| {
+            !p.dead()
+                && p.trade.is_none()
+                && npc.in_reach(p.hero.map, p.cell())
+                && p.hero.level >= MARRY_LEVEL
+                && p.hero.spouse.is_none()
+        };
         a != b
-            && !pa.dead()
-            && !pb.dead()
-            && pa.trade.is_none()
-            && pb.trade.is_none()
-            && npc.in_reach(pa.hero.map, pa.cell())
-            && npc.in_reach(pb.hero.map, pb.cell())
-            && pa.hero.level >= MARRY_LEVEL
-            && pb.hero.level >= MARRY_LEVEL
-            && pa.hero.spouse.is_none()
-            && pb.hero.spouse.is_none()
-            && (pa.hero.body <= 2) != (pb.hero.body <= 2)
+            && matches!(npc.job, Some(Job::Marriage { .. }))
+            && free(pa)
+            && free(pb)
+            && Look::is_female(pa.hero.body) != Look::is_female(pb.hero.body)
     }
 
     fn handle_marriage(&mut self, conn: u32, npc_id: u32, option: u8) {
-        use net::{Arg, DialogOption, Line};
-        let Some(npc) = self.npcs.get(&npc_id).filter(|n| n.marry) else {
+        let npc = &self.npcs[&npc_id];
+        let Some(&Job::Marriage { divorce }) = npc.job else {
             return;
         };
-        let (face, divorce_allowed) = (npc.face, npc.divorce);
         let p = &self.players[&conn];
         if p.dead() || !npc.in_view(p.hero.map, p.cell()) {
             return;
         }
-        let show = |this: &Self, dlg: npc::DialogBuilder| {
-            let mut dialog = dlg.build();
-            dialog.face = face;
-            this.players[&conn].tell(Down::NpcDialog(dialog));
-        };
-        match option {
-            0 => {
-                self.player(conn).marry_candidates.clear();
-                let mut dlg = npc::DialogBuilder::new();
-                if let Some(spouse) = self.players[&conn].hero.spouse.clone() {
-                    dlg = dlg.text(Line::new("marry_already").with(Arg::Name(spouse)));
-                    if divorce_allowed {
-                        dlg = dlg.option(OPT_DIVORCE_ASK, Line::new("divorce_ask"));
-                    }
-                    dlg = dlg.close(Line::new("marry_leave"));
-                } else {
-                    let welcome = if divorce_allowed {
-                        Line::new("love_stone_welcome")
-                            .with(Arg::Number(MARRY_LEVEL))
-                            .with(Arg::Number(DIVORCE_METEORS))
+        let spouse = p.hero.spouse.clone().map(Arg::Name);
+        let dialog = match (option, spouse) {
+            (0, Some(spouse)) => {
+                let mut dialog =
+                    npc::DialogBuilder::new().text(Line::new("marry_already").with(spouse));
+                if divorce {
+                    dialog = dialog.option(OPT_DIVORCE_ASK, "divorce_ask");
+                }
+                dialog.close("marry_leave").build()
+            }
+            (0, None) => {
+                let level = Arg::Number(MARRY_LEVEL);
+                npc::DialogBuilder::new()
+                    .text(if divorce {
+                        let meteors = Arg::Number(DIVORCE_METEORS);
+                        Line::new("love_stone_welcome").with(level).with(meteors)
                     } else {
-                        Line::new("marry_welcome").with(Arg::Number(MARRY_LEVEL))
-                    };
-                    dlg = dlg
-                        .text(welcome)
-                        .option(OPT_MARRY_ASK, Line::new("marry_ask"))
-                        .close(Line::new("marry_leave"));
-                }
-                show(self, dlg);
+                        Line::new("marry_welcome").with(level)
+                    })
+                    .option(OPT_MARRY_ASK, "marry_ask")
+                    .close("marry_leave")
+                    .build()
             }
-            OPT_MARRY_ASK => {
-                if let Some(spouse) = self.players[&conn].hero.spouse.clone() {
-                    show(
-                        self,
-                        npc::DialogBuilder::new()
-                            .text(Line::new("marry_already").with(Arg::Name(spouse)))
-                            .close(Line::new("understood")),
-                    );
-                    return;
-                }
-                if self.players[&conn].hero.level < MARRY_LEVEL {
-                    show(
-                        self,
-                        npc::DialogBuilder::new()
-                            .text(Line::new("marry_level").with(Arg::Number(MARRY_LEVEL)))
-                            .close(Line::new("understood")),
-                    );
-                    return;
-                }
-                let mut candidates: Vec<(u32, String)> = self
-                    .players
-                    .keys()
-                    .copied()
-                    .filter(|&other| self.can_marry_pair(conn, other, npc_id))
-                    .map(|other| (other, self.players[&other].hero.name.clone()))
-                    .collect();
-                candidates.sort_by(|a, b| a.1.cmp(&b.1));
-                candidates.truncate(MAX_MARRY_CANDIDATES);
-                let ids: Vec<u32> = candidates.iter().map(|(id, _)| *id).collect();
-                self.player(conn).marry_candidates = ids;
-                if candidates.is_empty() {
-                    show(
-                        self,
-                        npc::DialogBuilder::new()
-                            .text(Line::new("marry_none_near"))
-                            .close(Line::new("understood")),
-                    );
-                    return;
-                }
-                let mut dlg = npc::DialogBuilder::new().text(Line::new("marry_pick"));
-                for (i, (_, name)) in candidates.into_iter().enumerate() {
-                    dlg = dlg.option(
-                        OPT_CANDIDATE_BASE + i as u8,
-                        Line::new("marry_candidate").with(Arg::Name(name)),
-                    );
-                }
-                show(self, dlg.close(Line::new("marry_leave")));
+            (OPT_MARRY_ASK, Some(spouse)) => npc::told(Line::new("marry_already").with(spouse)),
+            (OPT_MARRY_ASK, None) if p.hero.level < MARRY_LEVEL => {
+                npc::told(Line::new("marry_level").with(Arg::Number(MARRY_LEVEL)))
             }
-            opt if (OPT_CANDIDATE_BASE..OPT_CANDIDATE_BASE + MAX_MARRY_CANDIDATES as u8)
-                .contains(&opt) =>
-            {
-                let idx = usize::from(opt - OPT_CANDIDATE_BASE);
-                let Some(target) = self.players[&conn].marry_candidates.get(idx).copied() else {
-                    return;
-                };
-                self.player(conn).marry_candidates.clear();
-                if !self.can_marry_pair(conn, target, npc_id) {
-                    show(
-                        self,
-                        npc::DialogBuilder::new()
-                            .text(Line::new("marry_failed"))
-                            .close(Line::new("understood")),
-                    );
-                    return;
-                }
-                self.clear_marry_request(conn);
-                let until = self.now() + MARRY_REQUEST_MS;
-                let (from_name, target_name) = (
-                    self.players[&conn].hero.name.clone(),
-                    self.players[&target].hero.name.clone(),
-                );
-                self.player(conn).marry_request = Some((target, npc_id, until));
-                self.players[&target].tell(Down::MarryRequest {
-                    from: conn,
-                    name: from_name,
-                });
-                show(
-                    self,
-                    npc::DialogBuilder::new()
-                        .text(Line::new("marry_sent").with(Arg::Name(target_name)))
-                        .close(Line::new("understood")),
-                );
-            }
-            OPT_DIVORCE_ASK if divorce_allowed => {
-                let Some(spouse) = self.players[&conn].hero.spouse.clone() else {
-                    return;
-                };
-                show(
-                    self,
-                    npc::DialogBuilder::new()
-                        .text(
-                            Line::new("divorce_confirm")
-                                .with(Arg::Name(spouse))
-                                .with(Arg::Number(DIVORCE_METEORS)),
-                        )
-                        .option(OPT_DIVORCE_YES, Line::new("divorce_yes"))
-                        .close(Line::new("divorce_no")),
-                );
-            }
-            OPT_DIVORCE_YES if divorce_allowed => {
-                if self.players[&conn].trade.is_some() {
-                    return;
-                }
-                let Some(ex_name) = self.players[&conn].hero.spouse.clone() else {
-                    return;
-                };
-                let mut hero = self.players[&conn].hero.clone();
-                if !take_items(&mut hero.bag, METEOR_ID, DIVORCE_METEORS) {
-                    show(
-                        self,
-                        npc::DialogBuilder::new()
-                            .text(Line::new("divorce_meteors").with(Arg::Number(DIVORCE_METEORS)))
-                            .close(Line::new("understood")),
-                    );
-                    return;
-                }
-                hero.spouse = None;
-                let ex_conn = self
+            (OPT_MARRY_ASK, None) => {
+                let mut candidates: Vec<(String, u32)> = self
                     .players
                     .iter()
-                    .find(|(_, q)| q.hero.name.eq_ignore_ascii_case(&ex_name))
-                    .map(|(&id, _)| id);
-                let saved = if let Some(ex_id) = ex_conn {
-                    let mut ex_hero = self.players[&ex_id].hero.clone();
-                    ex_hero.spouse = None;
-                    let ok = self.save_items(&[&hero, &ex_hero]);
-                    if ok {
-                        let ex = self.player(ex_id);
-                        (ex.hero.spouse, ex.dirty) = (None, false);
-                    }
-                    ok
+                    .filter(|&(&other, _)| self.can_marry_pair(conn, other, npc_id))
+                    .map(|(&other, q)| (q.hero.name.clone(), other))
+                    .collect();
+                candidates.sort();
+                candidates.truncate(MAX_MARRY_CANDIDATES);
+                self.player(conn).marry_candidates = candidates.iter().map(|&(_, id)| id).collect();
+                if candidates.is_empty() {
+                    npc::told("marry_none_near")
                 } else {
-                    match self.db.save_divorce(&hero, &ex_name) {
-                        Ok(()) => true,
-                        Err(e) => {
-                            eprintln!("saving divorce: {e:#}");
-                            false
-                        }
+                    let mut dialog = npc::DialogBuilder::new().text("marry_pick");
+                    for (option, (name, _)) in (OPT_CANDIDATE_BASE..).zip(candidates) {
+                        let line = Line::new("marry_candidate").with(Arg::Name(name));
+                        dialog = dialog.option(option, line);
                     }
-                };
-                if !saved {
-                    return;
+                    dialog.close("marry_leave").build()
                 }
-                let my_name = hero.name.clone();
-                self.set_items(conn, hero);
-                self.tell_near(
-                    conn,
-                    Down::Spouse {
-                        id: conn,
-                        spouse: None,
-                    },
-                );
-                if let Some(ex_id) = ex_conn {
-                    self.tell_near(
-                        ex_id,
-                        Down::Spouse {
-                            id: ex_id,
-                            spouse: None,
-                        },
-                    );
-                    self.players[&ex_id].tell(Down::Notice(
-                        Line::new("divorce_told").with(Arg::Name(my_name)),
-                    ));
-                }
-                self.players[&conn].tell(Down::NpcDialog(net::NpcDialog {
-                    face,
-                    text: vec![Line::new("divorce_done")],
-                    options: vec![DialogOption {
-                        id: npc::CLOSE_OPTION,
-                        text: Line::new("understood"),
-                    }],
-                    input: None,
-                }));
             }
-            _ => {}
+            (OPT_CANDIDATE_BASE.., _) => {
+                let chosen = usize::from(option - OPT_CANDIDATE_BASE);
+                let Some(&target) = p.marry_candidates.get(chosen) else {
+                    return;
+                };
+                self.player(conn).marry_candidates.clear();
+                if self.can_marry_pair(conn, target, npc_id) {
+                    let name = self.players[&conn].hero.name.clone();
+                    let request = Down::MarryRequest { from: conn, name };
+                    self.ask(conn, target, Ask::Marry, Some(npc_id), request);
+                    let name = self.players[&target].hero.name.clone();
+                    npc::told(Line::new("marry_sent").with(Arg::Name(name)))
+                } else {
+                    npc::told("marry_failed")
+                }
+            }
+            (OPT_DIVORCE_ASK, Some(spouse)) if divorce => npc::DialogBuilder::new()
+                .text(
+                    Line::new("divorce_confirm")
+                        .with(spouse)
+                        .with(Arg::Number(DIVORCE_METEORS)),
+                )
+                .option(OPT_DIVORCE_YES, "divorce_yes")
+                .close("divorce_no")
+                .build(),
+            (OPT_DIVORCE_YES, Some(_)) if divorce && p.trade.is_none() => {
+                let mut hero = p.hero.clone();
+                if take_items(&mut hero.bag, METEOR_ID, DIVORCE_METEORS) {
+                    if !self.divorce(conn, hero) {
+                        return;
+                    }
+                    npc::told("divorce_done")
+                } else {
+                    npc::told(Line::new("divorce_meteors").with(Arg::Number(DIVORCE_METEORS)))
+                }
+            }
+            _ => return,
+        };
+        if option == 0 {
+            self.player(conn).marry_candidates.clear();
         }
+        self.npc_says(conn, npc_id, dialog);
+    }
+
+    /// Hero `id`, who is `hero` once it has paid, leaves its spouse, here or away.
+    fn divorce(&mut self, id: u32, mut hero: net::Hero) -> bool {
+        let Some(ex_name) = hero.spouse.take() else {
+            return false;
+        };
+        let ex = self.named(&ex_name, id);
+        let saved = if let Some(ex) = ex {
+            let mut ex_hero = self.players[&ex].hero.clone();
+            ex_hero.spouse = None;
+            self.save_items(&[&hero, &ex_hero])
+        } else {
+            let saved = self.db.save_divorce(&hero, &ex_name);
+            if let Err(e) = &saved {
+                eprintln!("saving divorce: {e:#}");
+            }
+            saved.is_ok()
+        };
+        if !saved {
+            return false;
+        }
+        let line = Line::new("divorce_told").with(Arg::Name(hero.name.clone()));
+        self.set_items(id, hero);
+        self.wed(id, None);
+        if let Some(ex) = ex {
+            self.wed(ex, None);
+            self.players[&ex].tell(Down::Notice(line));
+        }
+        true
+    }
+
+    /// Hero `id`, already saved so, has this spouse now, or none.
+    fn wed(&mut self, id: u32, spouse: Option<String>) {
+        let p = self.player(id);
+        (p.hero.spouse, p.dirty) = (spouse.clone(), false);
+        self.tell_near(id, Down::Spouse { id, spouse });
+    }
+
+    /// Hero `from` asks `to` something: `request`, which stands for a while.
+    fn ask(&mut self, from: u32, to: u32, ask: Ask, npc: Option<u32>, request: Down) {
+        self.clear_request(from, ask);
+        self.players[&to].tell(request);
+        let until = self.now() + REQUEST_MS;
+        self.player(from).requests[ask as usize] = Some(Request { to, until, npc });
     }
 
     fn handle_marry_reply(&mut self, conn: u32, from: u32, accept: bool) {
-        use net::{Arg, Line};
-        let Some((to, npc_id, until)) = self.players.get(&from).and_then(|p| p.marry_request)
-        else {
+        let asked = self.players.get(&from).and_then(|p| p.asks(Ask::Marry));
+        let Some(&Request { until, npc, .. }) = asked.filter(|r| r.to == conn) else {
             return;
         };
-        if to != conn {
-            return;
-        }
-        self.clear_marry_request(from);
+        self.clear_request(from, Ask::Marry);
         let now = self.now();
         if !accept {
             if now < until {
-                let name = self.players[&conn].hero.name.clone();
-                self.players[&from].tell(Down::Notice(
-                    Line::new("marry_declined").with(Arg::Name(name)),
-                ));
+                let name = Arg::Name(self.players[&conn].hero.name.clone());
+                self.players[&from].tell(Down::Notice(Line::new("marry_declined").with(name)));
             }
             return;
         }
-        if now >= until || !self.can_marry_pair(from, conn, npc_id) {
-            let line = Line::new("marry_failed");
-            self.players[&from].tell(Down::Notice(line.clone()));
-            self.players[&conn].tell(Down::Notice(line));
+        if now >= until || !npc.is_some_and(|npc| self.can_marry_pair(from, conn, npc)) {
+            self.players[&from].notice("marry_failed");
+            self.players[&conn].notice("marry_failed");
             return;
         }
-        let mut a = self.players[&from].hero.clone();
-        let mut b = self.players[&conn].hero.clone();
-        let (a_name, b_name) = (a.name.clone(), b.name.clone());
-        a.spouse = Some(b_name.clone());
-        b.spouse = Some(a_name.clone());
+        let [mut a, mut b] = [from, conn].map(|id| self.players[&id].hero.clone());
+        (a.spouse, b.spouse) = (Some(b.name.clone()), Some(a.name.clone()));
         if !self.save_items(&[&a, &b]) {
             return;
         }
-        let pa = self.players.get_mut(&from).unwrap();
-        (pa.hero.spouse, pa.dirty) = (Some(b_name.clone()), false);
-        Self::close_npc(&self.npcs, pa);
-        let pb = self.players.get_mut(&conn).unwrap();
-        (pb.hero.spouse, pb.dirty) = (Some(a_name.clone()), false);
-        Self::close_npc(&self.npcs, pb);
-        self.clear_marry_requests(from);
-        self.clear_marry_requests(conn);
-        self.tell_near(
-            from,
-            Down::Spouse {
-                id: from,
-                spouse: Some(b_name.clone()),
-            },
-        );
-        self.tell_near(
-            conn,
-            Down::Spouse {
-                id: conn,
-                spouse: Some(a_name.clone()),
-            },
-        );
-        let note = Down::Notice(
-            Line::new("marry_done")
-                .with(Arg::Name(a_name))
-                .with(Arg::Name(b_name)),
-        );
-        self.tell_everyone(note);
+        for (id, spouse) in [(from, a.spouse), (conn, b.spouse)] {
+            Self::close_npc(&self.npcs, self.players.get_mut(&id).unwrap());
+            self.clear_requests(id, Ask::Marry);
+            self.wed(id, spouse);
+        }
+        let line = Line::new("marry_done").with(Arg::Name(a.name));
+        self.tell_everyone(Down::Notice(line.with(Arg::Name(b.name))));
     }
 
     fn shop_buy(&mut self, conn: u32, npc_id: u32, type_id: u32) {
@@ -3068,13 +2831,10 @@ impl World {
         if p.dead() || !npc.in_view(p.hero.map, p.cell()) || !npc.shop.contains(&type_id) {
             return;
         }
-        let Some(price) = data::get()
-            .item(type_id)
-            .map(|i| i.price)
-            .filter(|&pr| pr > 0)
-        else {
+        let price = data::get().item(type_id).map_or(0, |i| i.price);
+        if price == 0 {
             return;
-        };
+        }
         if p.hero.silver < price {
             p.notice(NO_SILVER);
             return;
@@ -3083,12 +2843,8 @@ impl World {
             p.notice(BAG_FULL);
             return;
         };
-        let amount = rules::gear::bundle(type_id);
-        self.edit_items(conn, |hero| {
-            hero.silver -= price;
-            hero.bag[slot] = Some([type_id, amount, 0]);
-            true
-        });
+        let stack = [type_id, rules::gear::bundle(type_id), 0];
+        self.pay(conn, price, |hero| hero.bag[slot] = Some(stack));
     }
 
     fn shop_sell(&mut self, conn: u32, npc_id: u32, slot: usize) {
@@ -3184,11 +2940,7 @@ impl World {
                 if !self.can_move(map, from, to, step) || savings < cost || stunned || balked {
                     let p = self.player(conn);
                     (p.moved_at, p.move_savings) = (now, savings);
-                    self.players[&conn].tell(Down::Place {
-                        map,
-                        cell: from.to_array(),
-                        scroll: false,
-                    });
+                    p.put_back();
                     return;
                 }
                 let p = self.place_player(conn, map, cell);
@@ -3321,15 +3073,11 @@ impl World {
                 self.tell_watchers(conn, Down::Gestured { id: conn, action });
             }
             Up::Say { channel, to, body } => {
-                let body: String = body
-                    .chars()
-                    .filter(|c| !c.is_control())
-                    .take(net::SAY_LIMIT)
-                    .collect();
+                let body = typed(&body, net::SAY_LIMIT);
                 if body.trim().is_empty() {
                     return;
                 }
-                let to: String = to.chars().filter(|c| !c.is_control()).take(32).collect();
+                let to = typed(&to, 32);
                 let p = &self.players[&conn];
                 let channel = match channel {
                     net::TALK_CHAT | net::GHOST_CHAT if p.dead() && to.is_empty() => {
@@ -3356,25 +3104,19 @@ impl World {
                         self.tell_heroes(p.heroes.iter().copied().filter(hears), said);
                     }
                     net::WHISPER_CHAT => {
-                        if let Some((&q_id, q)) = self
-                            .players
-                            .iter()
-                            .find(|&(id, q)| *id != conn && q.hero.name.eq_ignore_ascii_case(&to))
-                        {
+                        if let Some(other) = self.named(&to, conn) {
+                            let q = &self.players[&other];
                             let mut said = said;
-                            if let Down::Said { ref mut to, .. } = said {
-                                *to = q.hero.name.clone();
+                            if let Down::Said { to, .. } = &mut said {
+                                to.clone_from(&q.hero.name);
                             }
                             q.tell(said);
-                            q.tell(Down::WhisperDetails(self.whisper_details(conn)));
-                            p.tell(Down::WhisperDetails(self.whisper_details(q_id)));
+                            q.tell(self.whisper_details(conn));
+                            p.tell(self.whisper_details(other));
                         } else {
-                            p.tell(Down::WhisperDetails(Self::offline_whisper_details(
-                                to.clone(),
-                            )));
-                            p.tell(Down::Notice(
-                                net::Line::new("whisper_offline").with(net::Arg::Name(to)),
-                            ));
+                            p.tell(Self::offline_whisper_details(to.clone()));
+                            let line = Line::new("whisper_offline").with(Arg::Name(to));
+                            p.tell(Down::Notice(line));
                         }
                     }
                     net::WORLD_CHAT => {
@@ -3391,16 +3133,10 @@ impl World {
                 }
             }
             Up::WhisperDetails { name } => {
-                if let Some((&q_id, _)) = self
-                    .players
-                    .iter()
-                    .find(|&(id, q)| *id != conn && q.hero.name.eq_ignore_ascii_case(&name))
-                {
-                    self.players[&conn].tell(Down::WhisperDetails(self.whisper_details(q_id)));
-                } else {
-                    self.players[&conn]
-                        .tell(Down::WhisperDetails(Self::offline_whisper_details(name)));
-                }
+                self.players[&conn].tell(match self.named(&name, conn) {
+                    Some(id) => self.whisper_details(id),
+                    None => Self::offline_whisper_details(name),
+                });
             }
             Up::Broadcast(act) => self.handle_broadcast(conn, act),
             Up::NpcTalk(npc_id) => {
@@ -3411,23 +3147,19 @@ impl World {
                 if p.dead() || !npc.in_reach(p.hero.map, p.cell()) {
                     return;
                 }
-                if npc.booth.is_some() {
+                if let Some(Job::Booth(_)) = npc.job {
                     self.open_booth_npc(conn, npc_id);
                     return;
                 }
                 if p.talking_npc != Some(npc_id)
                     && p.talking_npc
                         .and_then(|id| self.npcs.get(&id))
-                        .is_some_and(|n| n.bank)
+                        .is_some_and(|n| matches!(n.job, Some(Job::Bank)))
                 {
                     p.tell(Down::ShopClose);
                 }
-                let toward = p.cell().to_array();
-                for viewer in self.players.values_mut() {
-                    if viewer.npcs.contains(&npc_id) {
-                        viewer.tell(Down::NpcGreet { id: npc_id, toward });
-                    }
-                }
+                let toward = p.hero.cell;
+                self.tell_npc_watchers(npc_id, Down::NpcGreet { id: npc_id, toward });
                 self.player(conn).talking_npc = Some(npc_id);
                 self.run_npc(conn, npc_id, 0, "");
             }
@@ -3443,12 +3175,7 @@ impl World {
                     Self::close_npc(&self.npcs, p);
                     return;
                 }
-                let clean: String = input
-                    .chars()
-                    .filter(|c| !c.is_control())
-                    .take(256)
-                    .collect();
-                self.run_npc(conn, npc_id, option, &clean);
+                self.run_npc(conn, npc_id, option, &typed(&input, 256));
             }
             Up::Donate(amount) => self.donate(conn, amount),
             Up::Gift { to, slot } => self.give(conn, to, slot),
@@ -3458,10 +3185,7 @@ impl World {
             }),
             Up::Bank(action) => {
                 let p = &self.players[&conn];
-                let at_bank = p
-                    .talking_npc
-                    .and_then(|id| self.npcs.get(&id))
-                    .is_some_and(|n| n.bank && n.in_view(p.hero.map, p.cell()));
+                let at_bank = self.at_counter(p, |job| matches!(job, Job::Bank));
                 if p.dead()
                     || p.trade.is_some()
                     || (!at_bank && p.booth.is_none())
@@ -3491,26 +3215,11 @@ impl World {
             Up::SetFace(face) => {
                 let p = &self.players[&conn];
                 if p.dead()
-                    || !p
-                        .talking_npc
-                        .and_then(|id| self.npcs.get(&id))
-                        .is_some_and(|n| n.beautician && n.in_view(p.hero.map, p.cell()))
-                    || !rules::hero::Look::valid_face(p.hero.body, face)
+                    || !self.at_counter(p, |job| matches!(job, Job::Beautician))
+                    || !Look::valid_face(p.hero.body, face)
+                    || Look::resolved_face(p.hero.body, p.hero.face) == face
+                    || !self.pay(conn, Look::FACE_PRICE, |hero| hero.face = face)
                 {
-                    return;
-                }
-                if rules::hero::Look::resolved_face(p.hero.body, p.hero.face) == face {
-                    return;
-                }
-                if p.hero.silver < rules::hero::Look::FACE_PRICE {
-                    p.notice(NO_SILVER);
-                    return;
-                }
-                if !self.edit_items(conn, |hero| {
-                    hero.silver -= rules::hero::Look::FACE_PRICE;
-                    hero.face = face;
-                    true
-                }) {
                     return;
                 }
                 let team = self.players[&conn].team;
@@ -3524,10 +3233,7 @@ impl World {
                 if p.dead()
                     || p.trade.is_some()
                     || p.booth.is_some()
-                    || !p
-                        .talking_npc
-                        .and_then(|id| self.npcs.get(&id))
-                        .is_some_and(|n| n.blesses && n.in_view(p.hero.map, p.cell()))
+                    || !self.at_counter(p, |job| matches!(job, Job::Blesses))
                 {
                     return;
                 }
@@ -3563,16 +3269,8 @@ impl World {
                     fallback
                 };
                 let at = IVec2::from_array(rise.at);
-                let (map, to) = (
-                    rise.map,
-                    self.open_cell(conn, rise.map, at, ARRIVAL).to_array(),
-                );
-                self.players[&conn].tell(Down::Place {
-                    map,
-                    cell: to,
-                    scroll: false,
-                });
-                self.relocate(conn, map, to);
+                let to = self.open_cell(conn, rise.map, at, ARRIVAL);
+                self.send_to(conn, rise.map, to.to_array());
                 self.rise(conn, now);
             }
             Up::ViewEquip { hero } => {
@@ -3594,35 +3292,16 @@ impl World {
                     &q.hero.alt,
                     q.hero.alt_on,
                 );
-                let hands_alt = q.hero.alt_on
-                    && (q
-                        .hero
-                        .alt
-                        .get(Gear::Right as usize)
-                        .and_then(|s| *s)
-                        .is_some()
-                        || q.hero
-                            .alt
-                            .get(Gear::Left as usize)
-                            .and_then(|s| *s)
-                            .is_some());
-                let mut worn = Vec::with_capacity(net::WORN_SLOTS);
-                let mut worn_pos = Vec::with_capacity(net::WORN_SLOTS);
-                for g in Gear::ALL {
-                    let i = g as usize;
-                    let use_alt = if matches!(g, Gear::Right | Gear::Left) {
-                        hands_alt
+                let worn = inv.outfit().map(|s| s.map(Into::into)).to_vec();
+                let place = |g: Gear| {
+                    let places = if inv.worn_from_alt(g) {
+                        &q.hero.alt_pos
                     } else {
-                        q.hero.alt_on && q.hero.alt.get(i).and_then(|s| *s).is_some()
+                        &q.hero.worn_pos
                     };
-                    worn.push(inv.wearing(g).map(Into::into));
-                    let pos = if use_alt {
-                        q.hero.alt_pos.get(i)
-                    } else {
-                        q.hero.worn_pos.get(i)
-                    };
-                    worn_pos.push(pos.copied().unwrap_or([0, 0]));
-                }
+                    places.get(g as usize).copied().unwrap_or([0, 0])
+                };
+                let worn_pos = Gear::ALL.map(place).to_vec();
                 p.tell(Down::PeerEquip(net::PeerEquip {
                     id: hero,
                     name: q.hero.name.clone(),
@@ -3642,7 +3321,7 @@ impl World {
                     return;
                 };
                 if p.trade.is_some() || p.booth.is_some() || p.bout.is_some() {
-                    p.notice(TRADE_BUSY);
+                    p.notice("trade_busy");
                     return;
                 }
                 if hero == conn || p.dead() || q.dead() || q.hero.map != p.hero.map {
@@ -3700,57 +3379,37 @@ impl World {
                 {
                     return;
                 }
-                let with = trade.with;
-                let revision = self.next_trade_revision();
-                for (id, mine) in [(conn, true), (with, false)] {
-                    let p = self.player(id);
-                    let trade = p.trade.as_mut().unwrap();
-                    if mine {
-                        trade.offered.push((slot, stack));
-                        trade.cells.push(cell);
-                    }
-                    (trade.agreed, trade.revision) = (false, revision);
-                    p.tell(Down::TradeOffered {
-                        slot: mine.then_some(slot),
-                        cell,
-                        stack,
-                        revision,
-                    });
-                }
+                let trade = self.player(conn).trade.as_mut().unwrap();
+                trade.offered.push((slot, stack));
+                trade.cells.push(cell);
+                self.revise_trade(conn, |mine, revision| Down::TradeOffered {
+                    slot: mine.then_some(slot),
+                    cell,
+                    stack,
+                    revision,
+                });
             }
             Up::TradeSilver(amount) => {
                 let p = &self.players[&conn];
                 let Some(trade) = &p.trade else { return };
-                let amount = if amount > p.hero.silver {
+                let (had, revision) = (trade.silver, trade.revision);
+                if amount > p.hero.silver {
                     p.notice(NO_SILVER);
-                    trade.silver
-                } else {
-                    amount
-                };
-                let changed = amount != trade.silver;
-                let with = trade.with;
-                let revision = if changed {
-                    self.next_trade_revision()
-                } else {
-                    trade.revision
-                };
-                for (id, mine) in [(conn, true), (with, false)] {
-                    let p = self.player(id);
-                    let trade = p.trade.as_mut().unwrap();
-                    if mine {
-                        trade.silver = amount;
-                    }
-                    if changed {
-                        (trade.agreed, trade.revision) = (false, revision);
-                    }
-                    if changed || mine {
-                        p.tell(Down::TradeSilver {
-                            mine,
-                            amount,
-                            revision,
-                        });
-                    }
                 }
+                if amount > p.hero.silver || amount == had {
+                    p.tell(Down::TradeSilver {
+                        mine: true,
+                        amount: had,
+                        revision,
+                    });
+                    return;
+                }
+                self.player(conn).trade.as_mut().unwrap().silver = amount;
+                self.revise_trade(conn, |mine, revision| Down::TradeSilver {
+                    mine,
+                    amount,
+                    revision,
+                });
             }
             Up::Team(action) => self.team_action(conn, action),
             Up::Arena(act) => self.arena_act(conn, act),
@@ -3794,24 +3453,19 @@ impl World {
     }
 
     fn sync_gear_pos(&mut self, id: u32, inv: &rules::gear::Inventory) {
-        let p = self.player(id);
-        p.hero.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
-        p.hero.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
-        for gear in rules::gear::Gear::ALL {
-            let i = gear as usize;
-            let old_worn = p.hero.worn.get(i).copied().flatten().map(|s| s[0]);
-            let new_worn = inv.worn[i].map(|s| s.id);
-            if new_worn != old_worn {
-                p.hero.worn_pos[i] = new_worn
-                    .map(|item_id| rules::gear::default_gear_pos(gear, item_id))
-                    .unwrap_or([0, 0]);
-            }
-            let old_alt = p.hero.alt.get(i).copied().flatten().map(|s| s[0]);
-            let new_alt = inv.alt[i].map(|s| s.id);
-            if new_alt != old_alt {
-                p.hero.alt_pos[i] = new_alt
-                    .map(|item_id| rules::gear::default_gear_pos(gear, item_id))
-                    .unwrap_or([0, 0]);
+        let hero = &mut self.player(id).hero;
+        for (places, was, now) in [
+            (&mut hero.worn_pos, &hero.worn, &inv.worn),
+            (&mut hero.alt_pos, &hero.alt, &inv.alt),
+        ] {
+            places.resize(net::WORN_SLOTS, [0, 0]);
+            for gear in rules::gear::Gear::ALL {
+                let i = gear as usize;
+                let item = now[i].map(|s| s.id);
+                if item != was.get(i).copied().flatten().map(|s| s[0]) {
+                    places[i] =
+                        item.map_or([0, 0], |item| rules::gear::default_gear_pos(gear, item));
+                }
             }
         }
     }
@@ -3822,32 +3476,17 @@ impl World {
             p.inventory();
             return;
         }
-        let Some((gear, stack, slot_pos)) = (match spot {
-            net::Spot::Worn(gear) => {
-                let i = gear as usize;
-                p.hero.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
-                p.hero
-                    .worn
-                    .get(i)
-                    .copied()
-                    .flatten()
-                    .map(|s| (gear, s, &mut p.hero.worn_pos[i]))
-            }
-            net::Spot::Alt(gear) => {
-                let i = gear as usize;
-                p.hero.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
-                p.hero
-                    .alt
-                    .get(i)
-                    .copied()
-                    .flatten()
-                    .map(|s| (gear, s, &mut p.hero.alt_pos[i]))
-            }
-            net::Spot::Bag(_) => None,
-        }) else {
+        let hero = &mut p.hero;
+        let (gear, stacks, places) = match spot {
+            net::Spot::Worn(gear) => (gear, &hero.worn, &mut hero.worn_pos),
+            net::Spot::Alt(gear) => (gear, &hero.alt, &mut hero.alt_pos),
+            net::Spot::Bag(_) => return,
+        };
+        let Some(&Some([item, ..])) = stacks.get(gear as usize) else {
             return;
         };
-        *slot_pos = rules::gear::clamp_gear_pos(gear, stack[0], pos);
+        places.resize(net::WORN_SLOTS, [0, 0]);
+        places[gear as usize] = rules::gear::clamp_gear_pos(gear, item, pos);
         p.dirty = true;
         p.inventory();
     }
@@ -3883,9 +3522,12 @@ impl World {
             p.inventory();
             return;
         }
-        if let net::Spot::Bag(slot) = spot
-            && let Some(city) = data::get().item(stack.id).and_then(|item| item.teleport)
-        {
+        let net::Spot::Bag(slot) = spot else {
+            return self.put_on(id, spot);
+        };
+        inv.spend(slot);
+        let item = data::get().item(stack.id);
+        if let Some(city) = item.and_then(|item| item.teleport) {
             if p.jailed() || p.bout.is_some() {
                 p.inventory();
                 p.notice("cannot_use");
@@ -3897,7 +3539,6 @@ impl World {
             if !self.walkable(map, IVec2::from_array(at)) {
                 return;
             }
-            inv.spend(slot);
             let p = self.player(id);
             p.apply_inv(&inv);
             p.tell(Down::Place {
@@ -3906,38 +3547,24 @@ impl World {
                 scroll: true,
             });
             self.relocate(id, map, at);
-            return;
-        }
-        if let net::Spot::Bag(slot) = spot
-            && data::get()
-                .item(stack.id)
-                .is_some_and(|i| i.firework.is_some())
-        {
-            let cell = p.cell().to_array();
-            inv.spend(slot);
+        } else if item.is_some_and(|item| item.firework.is_some()) {
+            let (item, cell) = (stack.id, p.hero.cell);
             self.player(id).apply_inv(&inv);
-            let item = stack.id;
             self.tell_near(id, Down::Firework { item, cell });
-            return;
-        }
-        if let (Some(color), net::Spot::Bag(slot)) = (rules::hero::Look::dye_color(stack.id), spot)
-        {
-            let current = rules::hero::Look::resolved_hair(p.hero.hair);
+        } else if let Some(color) = Look::dye_color(stack.id) {
+            let current = Look::resolved_hair(p.hero.hair);
             let hair = color * 100 + (current % 100);
-            if hair == current || !rules::hero::Look::valid_hair(hair) {
+            if hair == current || !Look::valid_hair(hair) {
                 p.inventory();
                 p.notice("dye_same");
                 return;
             }
-            inv.spend(slot);
             let p = self.player(id);
             p.hero.hair = hair;
             p.apply_inv(&inv);
             self.refresh_look(id);
             self.players[&id].tell(Down::HairChanged { id, hair });
-            return;
-        }
-        if let (Some((hp, mp)), net::Spot::Bag(slot)) = (rules::gear::potion(stack.id), spot) {
+        } else if let Some((hp, mp)) = rules::gear::potion(stack.id) {
             // Poison Star keeps potions from working.
             let wait = rules::gear::potion_cooldown(stack.id);
             if now < p.fight.status.no_potion_until
@@ -3946,7 +3573,6 @@ impl World {
                 p.inventory();
                 return;
             }
-            inv.spend(slot);
             let p = self.player(id);
             let parts = rules::gear::POTION_PARTS;
             p.fight.potions[wait as usize - 1] = Some((
@@ -3955,18 +3581,22 @@ impl World {
                 parts,
                 now + rules::gear::POTION_EVERY_MS,
             ));
-            p.fight
-                .status
-                .cool(wait, now + rules::gear::POTION_COOLDOWN_MS);
+            let ready = now + rules::gear::POTION_COOLDOWN_MS;
+            p.fight.status.cool(wait, ready);
             p.apply_inv(&inv);
             self.send_me(id);
-            return;
+        } else {
+            self.put_on(id, spot);
         }
-        let Some(to) = inv.use_spot(p.profession(), spot, false) else {
-            p.inventory();
-            return;
-        };
-        self.swap(id, spot, to);
+    }
+
+    /// Puts on or takes off what is in `spot`.
+    fn put_on(&mut self, id: u32, spot: net::Spot) {
+        let p = &self.players[&id];
+        match p.inv().use_spot(p.profession(), spot, false) {
+            Some(to) => self.swap(id, spot, to),
+            None => p.inventory(),
+        }
     }
 
     /// Hero `id` now wears `inv`: its life and mana fit, and it looks it.
@@ -3987,8 +3617,7 @@ impl World {
         }
         let st = &mut p.fight.status;
         st.winded = rules::gear::winded(st.winded, st.vigor, max_vigor);
-        let max = p.stats();
-        (p.hero.hp, p.hero.mp) = (p.hero.hp.min(max.max_hp), p.hero.mp.min(max.max_mp));
+        p.fit_life();
         p.inventory();
         self.refresh_look(id);
         self.send_me(id);
@@ -4067,21 +3696,15 @@ impl World {
 
     /// `CMsgSubPro`: what the subclass window asks.
     fn subclass(&mut self, id: u32, act: net::SubclassAct) {
+        let net::SubclassAct::Raise(key) = act;
         let p = &self.players[&id];
-        if p.dead() {
+        let Some(cost) = p.hero.subclasses.raise_cost(&key).filter(|_| !p.dead()) else {
             return;
-        }
+        };
         let mut s = p.hero.subclasses.clone();
-        match act {
-            net::SubclassAct::Raise(key) => {
-                let Some(cost) = s.raise_cost(&key) else {
-                    return;
-                };
-                s.study -= cost;
-                if let Some(joined) = s.joined.iter_mut().find(|j| j.key == key) {
-                    joined.level += 1;
-                }
-            }
+        s.study -= cost;
+        if let Some(joined) = s.joined.iter_mut().find(|j| j.key == key) {
+            joined.level += 1;
         }
         self.set_subclasses(id, s);
         self.tell_near(id, Down::Rose(id));
@@ -4095,43 +3718,35 @@ impl World {
             return;
         }
         let profession = p.hero.profession;
-        let class = &data::get().class(profession).key;
         let tree = &data::get().tree;
         let mut t = p.hero.tree.clone();
-        let mut skills = p.hero.skills.clone();
-        let mut set = |node: usize, rank: u8| {
-            if let Some(kind) = rules::tree::skill_of(node) {
-                skills.retain(|&(k, _)| k != kind);
-                if rank > 0 {
-                    skills.push((kind, usize::from(rank) - 1));
-                }
-            }
-        };
-        match act {
-            net::TreeAct::Raise(key) | net::TreeAct::Lower(key) if tree.index(&key).is_none() => {
-                return;
-            }
+        let changed: Vec<usize> = match act {
             net::TreeAct::Raise(key) => {
-                let node = tree.index(&key).unwrap();
-                if !t.raise(profession, node) {
-                    return;
+                match tree.index(&key).filter(|&node| t.raise(profession, node)) {
+                    Some(node) => vec![node],
+                    None => return,
                 }
-                set(node, t.rank(node));
             }
             net::TreeAct::Lower(key) => {
-                let node = tree.index(&key).unwrap();
-                if !t.lower(class, node) {
-                    return;
+                let class = &data::get().class(profession).key;
+                match tree.index(&key).filter(|&node| t.lower(class, node)) {
+                    Some(node) => vec![node],
+                    None => return,
                 }
-                set(node, t.rank(node));
             }
             net::TreeAct::Reset => {
-                for node in 0..tree.nodes.len() {
-                    if t.rank(node) > 0 {
-                        set(node, 0);
-                    }
+                let had = std::mem::take(&mut t);
+                let nodes = 0..tree.nodes.len();
+                nodes.filter(|&node| had.rank(node) > 0).collect()
+            }
+        };
+        let mut skills = p.hero.skills.clone();
+        for node in changed {
+            if let Some(kind) = rules::tree::skill_of(node) {
+                skills.retain(|&(k, _)| k != kind);
+                if let Some(level) = t.rank(node).checked_sub(1) {
+                    skills.push((kind, usize::from(level)));
                 }
-                t = net::Tree::default();
             }
         }
         self.set_tree(id, t, skills);
@@ -4161,8 +3776,7 @@ impl World {
             p.hero.skills = skills;
             p.tell(Down::Skills(p.hero.skills.clone()));
         }
-        let max = p.stats();
-        (p.hero.hp, p.hero.mp) = (p.hero.hp.min(max.max_hp), p.hero.mp.min(max.max_mp));
+        p.fit_life();
         p.tell(Down::Tree(tree));
         self.send_me(id);
     }
@@ -4175,8 +3789,7 @@ impl World {
         p.hero.subclasses = s.clone();
         p.refit();
         p.dirty = true;
-        let max = p.stats();
-        p.hero.hp = p.hero.hp.min(max.max_hp);
+        p.fit_life();
         p.tell(Down::Subclasses(s));
         self.refresh_look(id);
         self.send_me(id);
@@ -4248,7 +3861,7 @@ impl World {
                 let p = self.player(id);
                 if other_class || p.hero.tree.spent() > rules::tree::points(profession) {
                     p.hero.tree = net::Tree::default();
-                    p.tell(Down::Tree(net::Tree::default()));
+                    p.tell(Down::Tree(p.hero.tree.clone()));
                     p.reset_skills(rules::skill::starter());
                 }
                 p.hero.profession = profession;
@@ -4415,11 +4028,9 @@ fn bank_action(hero: &mut net::Hero, action: net::BankAction) -> bool {
             if matches!((from, to), (Bag(_), Bag(_))) {
                 return false;
             }
-            let src = match from {
-                Bag(i) => hero.bag.get_mut(i),
-                Tab(t, i) => bank.tabs.get_mut(t).and_then(|t| t.slots.get_mut(i)),
+            let Some(src) = booth::slot_mut(hero, from) else {
+                return false;
             };
-            let Some(src) = src else { return false };
             if *src != Some(stack) {
                 return false;
             }
@@ -4436,7 +4047,7 @@ fn bank_action(hero: &mut net::Hero, action: net::BankAction) -> bool {
                     hero.bag[i] = Some(stack);
                 }
                 Tab(t, i) => {
-                    let Some(t) = bank.tabs.get_mut(t) else {
+                    let Some(t) = hero.bank.tabs.get_mut(t) else {
                         return false;
                     };
                     if !t.fits(i, stack[0], None) {

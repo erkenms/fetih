@@ -314,11 +314,7 @@ impl World {
             toml: Some(spawn.1),
             once: false,
         };
-        if spawn.0 == self.spawns.len() {
-            self.spawns.push(new);
-        } else {
-            self.spawns[spawn.0] = new;
-        }
+        self.set_spawn(spawn.0, new);
         self.restock(spawn.0);
         self.tell_editable(map);
         Ok(())
@@ -379,18 +375,8 @@ impl World {
         let map = self.players[&gm].hero.map;
         let kind = self::monster(&monster)?;
         ensure!(self.walkable(map, IVec2::from_array(cell)), "not walkable");
-        let spawn = Spawn {
-            dir: 0,
-            map,
-            at: IVec2::from_array(cell),
-            spread: 0,
-            amount: 1,
-            respawn_ms: 5000.0,
-            kind,
-            toml: None,
-            once: true,
-        };
-        self.spawns.push(spawn);
+        let at = IVec2::from_array(cell);
+        self.spawns.push(Spawn::once(map, at, 0, kind));
         self.restock(self.spawns.len() - 1);
         Ok(())
     }

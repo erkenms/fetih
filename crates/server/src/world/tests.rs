@@ -269,14 +269,7 @@ pub(super) fn new_world() -> Option<World> {
 
 #[test]
 fn monster_steps_around_a_wall_to_attack_range() {
-    let mut map = Map {
-        width: 9,
-        height: 9,
-        blocked: vec![false; 81],
-        altitude: Vec::new(),
-        water: Vec::new(),
-        region: Vec::new(),
-    };
+    let mut map = open_map(9, 9);
     for row in 1..map.height {
         map.blocked[(row * map.width + 4) as usize] = true;
     }
@@ -362,9 +355,9 @@ fn open_map(width: i32, height: i32) -> Map {
         width,
         height,
         blocked: vec![false; (width * height) as usize],
-        altitude: Vec::new(),
-        water: Vec::new(),
-        region: Vec::new(),
+        altitude: vec![0; (width * height) as usize],
+        water: vec![false; (width * height) as usize],
+        region: vec![0; (width * height) as usize],
     }
 }
 
@@ -847,7 +840,7 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     assert_eq!(team(&mut world, 2, Accept(1)), None, "nobody asked it");
     team(&mut world, 1, Invite(2));
     assert!(asked(&member, 1, true));
-    world.tick(world.now() + TEAM_REQUEST_MS);
+    world.tick(world.now() + REQUEST_MS);
     assert_eq!(team(&mut world, 2, Accept(1)), None, "too late");
     team(&mut world, 2, Join(1));
     assert!(asked(&leader, 2, false));
@@ -2400,23 +2393,28 @@ fn npc_dialog_visibility_branching_input_and_range() {
     let Some(mut world) = new_world() else { return };
     let (map, at) = (start().map, IVec2::from_array(start().at) + IVec2::X * 2);
     let guide = |_: &_, option, input: &str| {
-        let page = npc::DialogBuilder::new().face(1);
-        Reply::Show(match option {
+        let page = npc::DialogBuilder::new();
+        let mut page = match option {
             0 => page
                 .text("Welcome!")
                 .option(1, "Bana soru sor.")
                 .close("Goodbye.")
                 .build(),
-            1 => page
-                .text("Type your name:")
-                .input(2, 16, "Name")
-                .close("Cancel")
-                .build(),
+            1 => net::NpcDialog {
+                input: Some(net::DialogInput {
+                    id: 2,
+                    max_len: 16,
+                    prompt: "Name".into(),
+                }),
+                ..page.text("Type your name:").close("Cancel").build()
+            },
             2 => page
                 .text(net::Line::new(format!("Hello, {input}!")))
                 .build(),
             _ => return Reply::Close,
-        })
+        };
+        page.face = Some(1);
+        Reply::Show(page)
     };
     world.add_npc(Npc::new(9001, "Guide", 28, 0, map, at, guide));
 
@@ -2640,7 +2638,10 @@ fn market_booth_lists_from_bag_and_bank_sells_and_restores_unsold() {
     use net::{BankSlot::*, BoothAction::*};
     let Some(mut w) = new_world() else { return };
     let [b1, b2] = ["market_booth_44", "market_booth_43"].map(|key| npc(&w, key));
-    let booths = w.npcs.values().filter(|n| n.booth.is_some());
+    let booths = w
+        .npcs
+        .values()
+        .filter(|n| matches!(n.job, Some(Job::Booth(_))));
     let booths: Vec<_> = booths.map(|n| (n.map, n.cell)).collect();
     assert_eq!(booths.len(), 144);
     for (map, cell) in booths {
@@ -2749,7 +2750,7 @@ fn shared_bank_persists_and_checks_transfers() {
     let banks: Vec<_> = w
         .npcs
         .values()
-        .filter(|n| n.bank)
+        .filter(|n| matches!(n.job, Some(Job::Bank)))
         .map(|n| {
             assert!(n.shop.is_empty());
             (n.map, n.cell)
@@ -2825,7 +2826,7 @@ fn beautician_changes_face_and_persists() {
     let Some(mut w) = new_world() else { return };
     let id = npc(&w, "beautician");
     let (map, cell) = (w.npcs[&id].map, w.npcs[&id].cell);
-    assert!(w.npcs[&id].beautician);
+    assert!(matches!(w.npcs[&id].job, Some(Job::Beautician)));
     assert!(w.map(map).unwrap().at(cell).is_some(), "{map} {cell:?}");
     let inbox = join(&mut w, 1, "Stylist");
     stand_by(&mut w, "beautician");
@@ -2851,7 +2852,7 @@ fn barber_changes_hair_and_dyes_change_color() {
     let Some(mut w) = new_world() else { return };
     let id = npc(&w, "twin_city_barber");
     let (map, cell) = (w.npcs[&id].map, w.npcs[&id].cell);
-    assert!(w.npcs[&id].barber);
+    assert!(matches!(w.npcs[&id].job, Some(Job::Barber)));
     assert!(w.map(map).unwrap().at(cell).is_some(), "{map} {cell:?}");
     let inbox = join(&mut w, 1, "Haircut");
     stand_by(&mut w, "twin_city_barber");
@@ -3005,7 +3006,7 @@ fn marriage_and_divorce_follow_rules_and_persist() {
     ] {
         let n = &w.npcs[&id];
         assert_eq!((n.map, n.cell), (map(city), cell));
-        assert_eq!((n.marry, n.divorce), (true, divorce));
+        assert!(matches!(n.job, Some(&Job::Marriage { divorce: d }) if d == divorce));
     }
 
     let [in1, in2, in3] = [(1, "Adam", 3), (2, "Eve", 1), (3, "Bob", 4)].map(|(id, name, body)| {
@@ -3058,7 +3059,7 @@ fn marriage_and_divorce_follow_rules_and_persist() {
     assert!(in1.hears(|m| matches!(m, Down::Notice(l) if l.key == "marry_declined")));
     married(&w, [None, None]);
     propose(&mut w);
-    w.tick(w.now() + MARRY_REQUEST_MS);
+    w.tick(w.now() + REQUEST_MS);
     assert!(in2.hears(|m| matches!(m, Down::MarryRequestGone(1))));
     answer(&mut w, true);
     married(&w, [None, None]);
@@ -3213,7 +3214,11 @@ fn nothing_is_copied_or_lost_between_heroes() {
     let bank = &world.npcs[&npc(&world, "twin_city_bank")];
     let banker = bank.id;
     let bank = (bank.map, (bank.cell + IVec2::X).to_array());
-    let flag = world.npcs.values().find(|n| n.booth.is_some()).unwrap();
+    let flag = world
+        .npcs
+        .values()
+        .find(|n| matches!(n.job, Some(Job::Booth(_))))
+        .unwrap();
     let (flag, market) = (flag.id, (flag.map, (flag.cell + IVec2::X * 2).to_array()));
     for id in [1, 2] {
         let hero = &mut world.player(id).hero;

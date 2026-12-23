@@ -1,21 +1,13 @@
 //! Market booths: players sit at market carpets and sell items straight from their bag or bank.
 
+use data::Job;
 use glam::IVec2;
 use net::{
-    Arg, BOOTH_COLS, BOOTH_HAWK_LIMIT, BOOTH_ROWS, BOOTH_SLOTS, BankSlot, BoothAction, BoothEntry,
+    Arg, BOOTH_COLS, BOOTH_HAWK_LIMIT, BOOTH_ROWS, BankSlot, BoothAction, BoothEntry,
     BoothItemView, BoothView, Down, Line, MAX_BOOTH_PRICE, Stack,
 };
-use rules::gear::footprint;
 
-use super::{BAG_FULL, NO_SILVER, Player, World};
-
-const BOOTH_RESTORED: &str = "booth_restored";
-const BOOTH_NONE_TO_RESTORE: &str = "booth_none_to_restore";
-const BOOTH_SOLD: &str = "booth_sold";
-const BOOTH_BOUGHT: &str = "booth_bought";
-const BOOTH_SELLER_FULL: &str = "booth_seller_full";
-const BOOTH_TAKEN: &str = "booth_taken";
-const BOOTH_LOCKED: &str = "booth_locked";
+use super::{BAG_FULL, NO_SILVER, Player, World, typed};
 
 #[derive(Clone, Debug)]
 pub(super) struct Booth {
@@ -36,78 +28,39 @@ impl Booth {
 }
 
 fn fits_entries(items: &[BoothEntry], cell: usize, id: u32, skip: Option<usize>) -> bool {
-    if cell >= BOOTH_SLOTS {
-        return false;
-    }
-    let Some(mut cells) = footprint(cell, id, BOOTH_COLS, BOOTH_ROWS) else {
-        return false;
-    };
-    let mut occupied = [false; BOOTH_SLOTS];
-    for item in items {
-        if Some(item.cell) != skip {
-            let Some(area) = footprint(item.cell, item.stack[0], BOOTH_COLS, BOOTH_ROWS) else {
-                return false;
-            };
-            for c in area {
-                occupied[c] = true;
-            }
-        }
-    }
-    !cells.any(|c| occupied[c])
+    let placed = items.iter().filter(|item| Some(item.cell) != skip);
+    let placed = placed.map(|item| (item.cell, item.stack[0]));
+    rules::gear::fits(placed, cell, id, BOOTH_COLS, BOOTH_ROWS)
 }
 
 fn slot_get(hero: &net::Hero, slot: BankSlot) -> Option<Stack> {
     match slot {
-        BankSlot::Bag(i) => hero.bag.get(i).copied().flatten(),
-        BankSlot::Tab(t, i) => hero
-            .bank
-            .tabs
-            .get(t)
-            .and_then(|tab| tab.slots.get(i).copied().flatten()),
+        BankSlot::Bag(i) => *hero.bag.get(i)?,
+        BankSlot::Tab(t, i) => *hero.bank.tabs.get(t)?.slots.get(i)?,
     }
 }
 
-fn slot_clear(hero: &mut net::Hero, slot: BankSlot) {
+/// Where `slot` of the bag or bank is, if it has one.
+pub(super) fn slot_mut(hero: &mut net::Hero, slot: BankSlot) -> Option<&mut Option<Stack>> {
     match slot {
-        BankSlot::Bag(i) => {
-            if let Some(s) = hero.bag.get_mut(i) {
-                *s = None;
-            }
-        }
-        BankSlot::Tab(t, i) => {
-            if let Some(s) = hero
-                .bank
-                .tabs
-                .get_mut(t)
-                .and_then(|tab| tab.slots.get_mut(i))
-            {
-                *s = None;
-            }
-        }
+        BankSlot::Bag(i) => hero.bag.get_mut(i),
+        BankSlot::Tab(t, i) => hero.bank.tabs.get_mut(t)?.slots.get_mut(i),
     }
 }
 
-fn restorable_count(hero: &net::Hero, current: &[BoothEntry]) -> usize {
+/// What hero had in its last booth and can put beside `current` as it was.
+fn restorable(hero: &net::Hero, current: &[BoothEntry]) -> Vec<BoothEntry> {
     let mut placed = current.to_vec();
-    let mut count = 0;
     for entry in &hero.last_booth {
-        if placed.iter().any(|e| e.source == entry.source) {
-            continue;
-        }
-        if slot_get(hero, entry.source) != Some(entry.stack) {
-            continue;
-        }
-        if fits_entries(&placed, entry.cell, entry.stack[0], None) {
+        if placed.iter().all(|e| e.source != entry.source)
+            && slot_get(hero, entry.source) == Some(entry.stack)
+            && (1..=MAX_BOOTH_PRICE).contains(&entry.price)
+            && fits_entries(&placed, entry.cell, entry.stack[0], None)
+        {
             placed.push(*entry);
-            count += 1;
         }
     }
-    count
-}
-
-fn seat_cell(flag: IVec2, _dir: u8) -> IVec2 {
-    // Sit right beside the ShopFlag facing east across the carpet.
-    flag + IVec2::new(2, 0)
+    placed.split_off(current.len())
 }
 
 impl Player {
@@ -128,12 +81,6 @@ impl Player {
             _ => false,
         }
     }
-
-    fn booth_at_bank(&self, npcs: &super::IdMap<u32, crate::npc::Npc>) -> bool {
-        self.talking_npc
-            .and_then(|id| npcs.get(&id))
-            .is_some_and(|n| n.bank && n.in_view(self.hero.map, self.cell()))
-    }
 }
 
 impl World {
@@ -141,6 +88,12 @@ impl World {
         let p = self.players.get(&owner)?;
         let booth = p.booth.as_ref()?;
         let mine = owner == for_conn;
+        let items = booth.items.iter().map(|e| BoothItemView {
+            cell: e.cell,
+            stack: e.stack,
+            price: e.price,
+        });
+        let locked = booth.items.iter().filter(|_| mine).map(|e| e.source);
         Some(BoothView {
             owner,
             owner_name: p.hero.name.clone(),
@@ -148,22 +101,16 @@ impl World {
             number: booth.number,
             hawk: booth.hawk.clone(),
             mine,
-            items: booth
-                .items
-                .iter()
-                .map(|e| BoothItemView {
-                    cell: e.cell,
-                    stack: e.stack,
-                    price: e.price,
-                })
-                .collect(),
-            locked: if mine {
-                booth.items.iter().map(|e| e.source).collect()
-            } else {
-                Vec::new()
-            },
-            can_restore: mine && restorable_count(&p.hero, &booth.items) > 0,
+            items: items.collect(),
+            locked: locked.collect(),
+            can_restore: mine && !restorable(&p.hero, &booth.items).is_empty(),
         })
+    }
+
+    fn show_booth(&self, owner: u32, viewer: u32) {
+        if let Some(view) = self.booth_view(owner, viewer) {
+            self.players[&viewer].tell(Down::BoothOpen(view));
+        }
     }
 
     fn broadcast_booth_sign(&self, npc_id: u32, sign: Option<(u32, String)>) {
@@ -171,61 +118,48 @@ impl World {
     }
 
     fn broadcast_booth_view(&self, owner: u32) {
-        let viewers: Vec<u32> = std::iter::once(owner)
-            .chain(
-                self.players
-                    .iter()
-                    .filter(|&(&id, p)| id != owner && p.viewing_booth == Some(owner))
-                    .map(|(&id, _)| id),
-            )
-            .collect();
-        for viewer in viewers {
-            if let Some(view) = self.booth_view(owner, viewer) {
-                self.players[&viewer].tell(Down::BoothOpen(view));
-            }
+        self.show_booth(owner, owner);
+        for viewer in self.booth_viewers(owner) {
+            self.show_booth(owner, viewer);
         }
     }
 
+    fn booth_viewers(&self, owner: u32) -> Vec<u32> {
+        let mut viewers = self.heroes_where(|p| p.viewing_booth == Some(owner));
+        viewers.retain(|&id| id != owner);
+        viewers
+    }
+
     pub(super) fn open_booth_npc(&mut self, conn: u32, npc_id: u32) {
-        let Some(npc) = self.npcs.get(&npc_id).cloned() else {
+        let Some(npc) = self.npcs.get(&npc_id) else {
             return;
         };
-        let Some(number) = npc.booth else {
+        let Some(&Job::Booth(number)) = npc.job else {
             return;
         };
         let p = &self.players[&conn];
         if p.dead() || p.trade.is_some() || !npc.in_reach(p.hero.map, p.cell()) {
             return;
         }
-        if let Some(owner) = self.booth_by_npc.get(&npc_id).map(|(owner, _)| *owner) {
-            if owner == conn {
-                if let Some(view) = self.booth_view(owner, conn) {
-                    self.players[&conn].tell(Down::BoothOpen(view));
+        // Right beside the flag, facing east across the carpet.
+        let (map, seat) = (npc.map, npc.cell + IVec2::new(2, 0));
+        if let Some(&(owner, _)) = self.booth_by_npc.get(&npc_id) {
+            if owner == conn || self.players.contains_key(&owner) {
+                if owner != conn {
+                    self.player(conn).viewing_booth = Some(owner);
                 }
-                return;
-            }
-            if self.players.contains_key(&owner) {
-                self.player(conn).viewing_booth = Some(owner);
-                if let Some(view) = self.booth_view(owner, conn) {
-                    self.players[&conn].tell(Down::BoothOpen(view));
-                }
-                return;
+                return self.show_booth(owner, conn);
             }
             self.booth_by_npc.remove(&npc_id);
         }
         // No teleport: the client walks the hero beside the flag before opening the booth.
-        let seat = seat_cell(npc.cell, npc.dir);
-        if rules::geo::paces(p.cell(), seat) > 3 {
+        if rules::geo::paces(self.players[&conn].cell(), seat) > 3 {
             return;
         }
-        if self.players[&conn].booth.is_some() {
-            self.close_booth(conn);
-        }
-        let occupied = self.players.iter().any(|(&id, other)| {
-            id != conn && other.booth.is_some() && other.hero.map == npc.map && other.cell() == seat
-        });
-        if occupied {
-            self.players[&conn].notice(BOOTH_TAKEN);
+        self.close_booth(conn);
+        let sits = |p: &Player| p.booth.is_some() && p.hero.map == map && p.cell() == seat;
+        if !self.heroes_where(sits).is_empty() {
+            self.players[&conn].notice("booth_taken");
             return;
         }
         self.dismount(conn, 0.0);
@@ -239,46 +173,30 @@ impl World {
             items: Vec::new(),
         });
         self.booth_by_npc.insert(npc_id, (conn, String::new()));
-        self.tell_watchers(
+        self.tell_near(
             conn,
             Down::Gestured {
                 id: conn,
                 action: rules::hero::SIT,
             },
         );
-        self.players[&conn].tell(Down::Gestured {
-            id: conn,
-            action: rules::hero::SIT,
-        });
         self.broadcast_booth_sign(npc_id, Some((conn, String::new())));
-        if let Some(view) = self.booth_view(conn, conn) {
-            self.players[&conn].tell(Down::BoothOpen(view));
-        }
+        self.show_booth(conn, conn);
     }
 
     pub(super) fn close_booth(&mut self, conn: u32) {
-        let Some(p) = self.players.get_mut(&conn) else {
+        let Some(booth) = self.players.get_mut(&conn).and_then(|p| p.booth.take()) else {
             return;
         };
-        let Some(booth) = p.booth.take() else {
-            return;
-        };
-        let at_bank = p.booth_at_bank(&self.npcs);
         self.booth_by_npc.remove(&booth.npc);
         self.broadcast_booth_sign(booth.npc, None);
-        self.players[&conn].tell(Down::BoothClose);
-        if !at_bank {
-            self.players[&conn].tell(Down::BankClose);
+        let p = &self.players[&conn];
+        p.tell(Down::BoothClose);
+        if !self.at_counter(p, |job| matches!(job, Job::Bank)) {
+            p.tell(Down::BankClose);
         }
-        let viewers: Vec<u32> = self
-            .players
-            .iter()
-            .filter(|&(&id, p)| id != conn && p.viewing_booth == Some(conn))
-            .map(|(&id, _)| id)
-            .collect();
-        for viewer in viewers {
-            self.player(viewer).viewing_booth = None;
-            self.players[&viewer].tell(Down::BoothClose);
+        for viewer in self.booth_viewers(conn) {
+            self.close_booth_view(viewer);
         }
     }
 
@@ -291,6 +209,7 @@ impl World {
     }
 
     pub(super) fn booth_action(&mut self, conn: u32, action: BoothAction) {
+        let priced = 1..=MAX_BOOTH_PRICE;
         match action {
             BoothAction::OpenBank => {
                 let p = &self.players[&conn];
@@ -306,21 +225,14 @@ impl World {
                 }
             }
             BoothAction::Hawk(text) => {
-                let clean: String = text
-                    .chars()
-                    .filter(|c| !c.is_control())
-                    .take(BOOTH_HAWK_LIMIT)
-                    .collect();
-                let clean = clean.trim().to_string();
-                let Some(npc_id) = self.players.get_mut(&conn).and_then(|p| {
-                    let b = p.booth.as_mut()?;
-                    b.hawk = clean.clone();
-                    Some(b.npc)
-                }) else {
+                let hawk = typed(&text, BOOTH_HAWK_LIMIT).trim().to_string();
+                let Some(booth) = &mut self.player(conn).booth else {
                     return;
                 };
-                self.booth_by_npc.insert(npc_id, (conn, clean.clone()));
-                self.broadcast_booth_sign(npc_id, Some((conn, clean)));
+                booth.hawk.clone_from(&hawk);
+                let npc = booth.npc;
+                self.booth_by_npc.insert(npc, (conn, hawk.clone()));
+                self.broadcast_booth_sign(npc, Some((conn, hawk)));
                 self.broadcast_booth_view(conn);
             }
             BoothAction::Add {
@@ -329,120 +241,69 @@ impl World {
                 stack,
                 price,
             } => {
-                if price == 0 || price > MAX_BOOTH_PRICE {
-                    return;
-                }
                 let p = &self.players[&conn];
-                if p.dead() || p.trade.is_some() {
+                if !priced.contains(&price) || p.dead() || p.trade.is_some() {
                     return;
                 }
                 let Some(booth) = &p.booth else { return };
                 if booth.locks(source) {
-                    p.notice(BOOTH_LOCKED);
+                    p.notice("booth_locked");
                     return;
                 }
                 if slot_get(&p.hero, source) != Some(stack) || rules::gear::is_bound(stack) {
                     return;
                 }
-                if !booth.fits(cell, stack[0], None) {
-                    return;
-                }
-                let p = self.player(conn);
-                let booth = p.booth.as_mut().unwrap();
-                booth.items.push(BoothEntry {
-                    cell,
-                    source,
-                    stack,
-                    price,
+                self.edit_booth(conn, |booth| {
+                    let fits = booth.fits(cell, stack[0], None);
+                    if fits {
+                        booth.items.push(BoothEntry {
+                            cell,
+                            source,
+                            stack,
+                            price,
+                        });
+                    }
+                    fits
                 });
-                p.hero.last_booth = booth.items.clone();
-                p.dirty = true;
-                self.broadcast_booth_view(conn);
             }
-            BoothAction::Move { from, to } => {
-                let p = self.player(conn);
-                let Some(booth) = p.booth.as_mut() else {
-                    return;
+            BoothAction::Move { from, to } => self.edit_booth(conn, |booth| {
+                let Some(i) = booth.items.iter().position(|e| e.cell == from) else {
+                    return false;
                 };
-                let Some(idx) = booth.items.iter().position(|e| e.cell == from) else {
-                    return;
-                };
-                let id = booth.items[idx].stack[0];
-                if !booth.fits(to, id, Some(from)) {
-                    return;
+                let fits = booth.fits(to, booth.items[i].stack[0], Some(from));
+                if fits {
+                    booth.items[i].cell = to;
                 }
-                booth.items[idx].cell = to;
-                p.hero.last_booth = booth.items.clone();
-                p.dirty = true;
-                self.broadcast_booth_view(conn);
-            }
-            BoothAction::Reprice { cell, price } => {
-                if price == 0 || price > MAX_BOOTH_PRICE {
-                    return;
-                }
-                let p = self.player(conn);
-                let Some(booth) = p.booth.as_mut() else {
-                    return;
-                };
-                let Some(entry) = booth.items.iter_mut().find(|e| e.cell == cell) else {
-                    return;
-                };
-                entry.price = price;
-                p.hero.last_booth = booth.items.clone();
-                p.dirty = true;
-                self.broadcast_booth_view(conn);
-            }
-            BoothAction::Remove(cell) => {
-                let p = self.player(conn);
-                let Some(booth) = p.booth.as_mut() else {
-                    return;
-                };
+                fits
+            }),
+            BoothAction::Reprice { cell, price } => self.edit_booth(conn, |booth| {
+                let entry = booth.items.iter_mut().find(|e| e.cell == cell);
+                entry
+                    .filter(|_| priced.contains(&price))
+                    .map(|entry| entry.price = price)
+                    .is_some()
+            }),
+            BoothAction::Remove(cell) => self.edit_booth(conn, |booth| {
                 let before = booth.items.len();
                 booth.items.retain(|e| e.cell != cell);
-                if booth.items.len() == before {
-                    return;
-                }
-                p.hero.last_booth = booth.items.clone();
-                p.dirty = true;
-                self.broadcast_booth_view(conn);
-            }
+                booth.items.len() < before
+            }),
             BoothAction::RestoreLast => {
-                let p = self.player(conn);
-                if p.dead() {
-                    return;
-                }
-                let saved = p.hero.last_booth.clone();
-                let hero = &p.hero;
-                let Some(booth) = p.booth.as_mut() else {
+                let p = &self.players[&conn];
+                let Some(booth) = p.booth.as_ref().filter(|_| !p.dead()) else {
                     return;
                 };
-                let mut restored = 0u32;
-                for entry in saved {
-                    if booth.locks(entry.source) {
-                        continue;
-                    }
-                    if slot_get(hero, entry.source) != Some(entry.stack) {
-                        continue;
-                    }
-                    if entry.price == 0 || entry.price > MAX_BOOTH_PRICE {
-                        continue;
-                    }
-                    if !booth.fits(entry.cell, entry.stack[0], None) {
-                        continue;
-                    }
-                    booth.items.push(entry);
-                    restored += 1;
+                let restored = restorable(&p.hero, &booth.items);
+                if restored.is_empty() {
+                    p.notice("booth_none_to_restore");
+                    return self.broadcast_booth_view(conn);
                 }
-                if restored == 0 {
-                    p.tell(Down::Notice(Line::new(BOOTH_NONE_TO_RESTORE)));
-                } else {
-                    p.hero.last_booth = booth.items.clone();
-                    p.dirty = true;
-                    p.tell(Down::Notice(
-                        Line::new(BOOTH_RESTORED).with(Arg::Number(restored)),
-                    ));
-                }
-                self.broadcast_booth_view(conn);
+                let count = Arg::Number(restored.len() as u32);
+                p.tell(Down::Notice(Line::new("booth_restored").with(count)));
+                self.edit_booth(conn, |booth| {
+                    booth.items.extend(restored);
+                    true
+                });
             }
             BoothAction::Buy {
                 owner,
@@ -450,6 +311,17 @@ impl World {
                 stack,
                 price,
             } => self.booth_buy(conn, owner, cell, stack, price),
+        }
+    }
+
+    /// Changes what hero `conn` has in its booth, if `edit` does, and shows it to all there.
+    fn edit_booth(&mut self, conn: u32, edit: impl FnOnce(&mut Booth) -> bool) {
+        let p = self.player(conn);
+        let Some(booth) = &mut p.booth else { return };
+        if edit(booth) {
+            p.hero.last_booth = booth.items.clone();
+            p.dirty = true;
+            self.broadcast_booth_view(conn);
         }
     }
 
@@ -467,48 +339,41 @@ impl World {
             return;
         };
         let buyer = &self.players[&buyer_id];
-        if buyer.dead()
-            || buyer.trade.is_some()
-            || buyer.hero.map != npc.map
-            || !npc.in_view(buyer.hero.map, buyer.cell())
-        {
+        if buyer.dead() || buyer.trade.is_some() || !npc.in_view(buyer.hero.map, buyer.cell()) {
             return;
         }
-        let Some(entry) = booth
-            .items
-            .iter()
-            .copied()
-            .find(|e| e.cell == cell && e.stack == stack && e.price == price)
-        else {
+        let sold = |e: &BoothEntry| e.cell == cell && e.stack == stack && e.price == price;
+        let Some(&entry) = booth.items.iter().find(|e| sold(e)) else {
             return;
         };
-        if slot_get(&owner.hero, entry.source) != Some(entry.stack) {
+        if slot_get(&owner.hero, entry.source) != Some(stack) {
             return;
         }
-        if buyer.hero.silver < entry.price {
+        if buyer.hero.silver < price {
             buyer.notice(NO_SILVER);
             return;
         }
-        let Some(seller_silver) = owner.hero.silver.checked_add(entry.price) else {
-            buyer.notice(BOOTH_SELLER_FULL);
+        let Some(seller_silver) = owner.hero.silver.checked_add(price) else {
+            buyer.notice("booth_seller_full");
             return;
         };
-        let Some(free_cell) = buyer.inv().free_spot(entry.stack[0]) else {
+        let Some(free_cell) = buyer.inv().free_spot(stack[0]) else {
             buyer.notice(BAG_FULL);
             return;
         };
         let mut buyer_hero = buyer.hero.clone();
         let mut seller_hero = owner.hero.clone();
-        let buyer_name = buyer_hero.name.clone();
-        let from_bank = matches!(entry.source, BankSlot::Tab(..));
+        let buyer_name = Arg::Name(buyer_hero.name.clone());
 
-        buyer_hero.silver -= entry.price;
-        buyer_hero.bag[free_cell] = Some(entry.stack);
-        slot_clear(&mut seller_hero, entry.source);
+        buyer_hero.silver -= price;
+        buyer_hero.bag[free_cell] = Some(stack);
+        if let Some(slot) = slot_mut(&mut seller_hero, entry.source) {
+            *slot = None;
+        }
         seller_hero.silver = seller_silver;
-        seller_hero.last_booth.retain(|e| {
-            !(e.cell == entry.cell && e.source == entry.source && e.stack == entry.stack)
-        });
+        seller_hero
+            .last_booth
+            .retain(|e| (e.cell, e.source, e.stack) != (cell, entry.source, stack));
 
         if !self.save_items(&[&buyer_hero, &seller_hero]) {
             return;
@@ -517,23 +382,17 @@ impl World {
         self.set_items(owner_id, seller_hero);
 
         let owner = self.player(owner_id);
-        if let Some(booth) = owner.booth.as_mut() {
-            booth.items.retain(|e| e.cell != entry.cell);
+        if let Some(booth) = &mut owner.booth {
+            booth.items.retain(|e| e.cell != cell);
         }
-        if from_bank {
+        if matches!(entry.source, BankSlot::Tab(..)) {
             owner.tell(Down::BankUpdate(owner.hero.bank.clone()));
         }
-        owner.tell(Down::Notice(
-            Line::new(BOOTH_SOLD)
-                .with(Arg::Name(buyer_name))
-                .with(Arg::Item(entry.stack[0]))
-                .with(Arg::Number(entry.price)),
-        ));
-        self.players[&buyer_id].tell(Down::Notice(
-            Line::new(BOOTH_BOUGHT)
-                .with(Arg::Item(entry.stack[0]))
-                .with(Arg::Number(entry.price)),
-        ));
+        let (item, price) = (Arg::Item(stack[0]), Arg::Number(price));
+        let sold = Line::new("booth_sold").with(buyer_name);
+        owner.tell(Down::Notice(sold.with(item.clone()).with(price.clone())));
+        let bought = Line::new("booth_bought").with(item).with(price);
+        self.players[&buyer_id].tell(Down::Notice(bought));
         self.broadcast_booth_view(owner_id);
     }
 }
