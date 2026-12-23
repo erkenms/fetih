@@ -172,6 +172,23 @@ fn struck(inbox: &Inbox, id: u32) -> usize {
         .count()
 }
 
+/// `world` with a copy of the data it edits, in a folder of its own named after `test`.
+fn own_data(world: World, test: &str) -> (World, std::path::PathBuf) {
+    let dir = std::env::temp_dir().join(format!("fetih-{test}-{}", std::process::id()));
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
+    let langs = data::Lang::ALL.map(|lang| dir.join("lang").join(lang.code()));
+    for dir in &langs {
+        std::fs::create_dir_all(dir).unwrap();
+    }
+    for file in ["maps.toml", "spawns.toml"] {
+        std::fs::copy(data.join(file), dir.join(file)).unwrap();
+    }
+    for dir in langs.iter().chain([&dir]) {
+        std::fs::write(dir.join("npcs.toml"), "").unwrap();
+    }
+    (world.with_data_dir(dir.clone()).unwrap(), dir)
+}
+
 /// A living monster that fights back, and of which `is` holds.
 fn prey(world: &World, is: impl Fn(&Monster) -> bool) -> u32 {
     let fights = |m: &Monster| m.hp > 0 && !m.kind.passive && !m.kind.guard;
@@ -468,47 +485,32 @@ fn a_thrown_role_lands_short_of_one_in_the_way() {
 
 #[test]
 fn game_masters_edit_cells_and_place_npcs_on_blocked_ground() {
-    let Some(mut world) = new_world() else { return };
-    let dir = std::env::temp_dir().join(format!("fetih-cells-{}", std::process::id()));
-    std::fs::create_dir(&dir).unwrap();
-    let path = dir.join("maps.toml");
-    let original = include_str!("../../../../data/maps.toml");
-    std::fs::write(&path, original).unwrap();
-    std::fs::write(dir.join("npcs.toml"), "").unwrap();
-    for lang in data::Lang::ALL {
-        let dir = dir.join("lang").join(lang.code());
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("npcs.toml"), "").unwrap();
-    }
-    let names = || {
-        data::Lang::ALL.map(|lang| {
-            let file = dir.join("lang").join(lang.code()).join("npcs.toml");
-            std::fs::read_to_string(file).unwrap()
-        })
-    };
-    world = world.with_data_dir(dir.clone()).unwrap();
+    let Some(world) = new_world() else { return };
+    let (mut world, dir) = own_data(world, "cells");
+    let read = |file: &str| std::fs::read_to_string(dir.join(file)).unwrap();
+    let names = || data::Lang::ALL.map(|lang| read(&format!("lang/{}/npcs.toml", lang.code())));
+    let original = read("maps.toml");
     let gm = join_as(&mut world, 1, "Editor", net::Role::GameMaster);
     let player = join(&mut world, 2, "Observer");
-    let map = world.hero(1).map;
-    let at = world.players[&1].cell();
-    let mut nearby = NEIGHBORS
-        .into_iter()
-        .map(|d| at + d)
-        .filter(|&c| world.walkable(map, c) && !world.cells[&map].contains_key(&c.to_array()));
-    let near = nearby.next().unwrap();
-    let other = nearby.next().unwrap();
+    let (map, at) = (world.hero(1).map, world.players[&1].cell());
+    let free =
+        |c: &IVec2| world.walkable(map, *c) && !world.cells[&map].contains_key(&c.to_array());
+    let mut nearby = NEIGHBORS.into_iter().map(|d| at + d).filter(free);
+    let (near, other) = (nearby.next().unwrap(), nearby.next().unwrap());
     let cell = near.to_array();
-    let block = || {
-        Up::Command(Command::SetBlocked {
-            map,
-            cells: vec![cell, other.to_array(), cell],
-            blocked: true,
-        })
+    let open = |world: &mut World| [near, other].map(|c| world.walkable(map, c));
+    let cells = vec![cell, other.to_array(), cell];
+    let block = || Command::SetBlocked {
+        map,
+        cells: cells.clone(),
+        blocked: true,
     };
-    world.handle(2, block());
-    assert!(world.walkable(map, near));
-    world.handle(1, block());
-    assert!(!world.walkable(map, near));
+
+    // Only a game master blocks cells, undoes that and does it again.
+    world.commands(2, block());
+    assert_eq!(open(&mut world), [true; 2]);
+    world.commands(1, block());
+    assert_eq!(open(&mut world), [false; 2]);
     let grid = world.map(map).unwrap();
     assert_eq!(grid.region[grid.at(near).unwrap()], 0);
     assert!(
@@ -516,13 +518,15 @@ fn game_masters_edit_cells_and_place_npcs_on_blocked_ground() {
             .hears(|m| matches!(m, Down::Cells { changes, .. } if changes.contains(&(cell, true))))
     );
     world.commands(2, Command::Undo);
-    assert!(!world.walkable(map, other));
+    assert_eq!(open(&mut world), [false; 2]);
     world.commands(1, Command::Undo);
-    assert!(world.walkable(map, other) && world.walkable(map, near));
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
+    assert_eq!(open(&mut world), [true; 2]);
+    assert_eq!(read("maps.toml"), original);
     world.commands(1, Command::Redo);
-    assert!(!world.walkable(map, other) && !world.walkable(map, near));
+    assert_eq!(open(&mut world), [false; 2]);
     assert!(world.set_blocked(1, map, vec![[-1, 0]], false).is_err());
+
+    // An NPC may stand on a blocked cell, but not off the map.
     let edit = net::NpcEdit {
         key: String::new(),
         name: " Guide ".into(),
@@ -537,10 +541,11 @@ fn game_masters_edit_cells_and_place_npcs_on_blocked_ground() {
     let npc = &world.npcs[&id];
     assert_eq!((npc.cell, npc.dir, npc.face), (near, 1, Some(3)));
     assert_eq!(npc.name, "Guide");
-    // A copy can't share its key.
     let key = npc.key.clone();
     let line = format!("{key} = \"Guide\"\n");
-    assert_eq!(names(), [line.clone(), format!("# {line}")]);
+    let named = [line.clone(), format!("# {line}")];
+    assert_eq!(names(), named);
+    // A copy can't share its key.
     let copy = net::NpcEdit {
         key: key.clone(),
         ..edit
@@ -548,15 +553,9 @@ fn game_masters_edit_cells_and_place_npcs_on_blocked_ground() {
     world.add_editor_npc(1, copy, cell).unwrap();
     assert_ne!(world.npcs[&(id + 1)].key, key);
     world.history(1, false).unwrap();
-    assert_eq!(names(), [line.clone(), format!("# {line}")]);
-    let (_, edit, _) = gm
-        .try_iter()
-        .filter_map(|m| match m {
-            Down::Editable { npcs, .. } => npcs.into_iter().find(|n| n.0 == id),
-            _ => None,
-        })
-        .last()
-        .unwrap();
+    assert_eq!(names(), named);
+
+    let (_, edit, _) = editable(&gm).0.into_iter().find(|n| n.0 == id).unwrap();
     assert!(world.place_npc(1, id, edit.clone(), [-1, 0]).is_err());
     world.place_npc(1, id, edit.clone(), at.to_array()).unwrap();
     world.place_npc(1, id, edit, cell).unwrap();
@@ -564,91 +563,67 @@ fn game_masters_edit_cells_and_place_npcs_on_blocked_ground() {
     assert!(!reloaded.walkable(map, near));
     world.remove_npc(1, id).unwrap();
     assert_eq!(names(), ["", ""]);
-    world.history(1, false).unwrap();
-    assert_eq!(names()[0], line);
-    assert_eq!(world.npcs[&id].cell, near);
-    world.history(1, false).unwrap();
-    assert_eq!(world.npcs[&id].cell, at);
-    world.history(1, true).unwrap();
-    assert_eq!(world.npcs[&id].cell, near);
-    world
-        .set_blocked(1, map, vec![cell, other.to_array()], false)
-        .unwrap();
+    for (redo, stands) in [(false, near), (false, at), (true, near)] {
+        world.history(1, redo).unwrap();
+        assert_eq!(names()[0], line);
+        assert_eq!(world.npcs[&id].cell, stands);
+    }
+
+    // A new edit leaves nothing to do again, and one made to the file by hand is kept.
+    world.set_blocked(1, map, cells, false).unwrap();
     assert!(world.history(1, true).is_err());
-    assert!(world.walkable(map, near));
-    assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
-    std::fs::write(&path, "# external edit").unwrap();
+    assert_eq!(read("maps.toml"), original);
+    std::fs::write(dir.join("maps.toml"), "# external edit").unwrap();
     assert!(world.history(1, false).is_err());
-    assert!(world.walkable(map, near));
-    assert_eq!(std::fs::read_to_string(path).unwrap(), "# external edit");
+    assert_eq!(open(&mut world), [true; 2]);
+    assert_eq!(read("maps.toml"), "# external edit");
     std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn undo_redo_restores_spawn_indices_portals_and_points() {
-    let Some(mut world) = new_world() else { return };
-    let dir = std::env::temp_dir().join(format!("fetih-history-{}", std::process::id()));
-    std::fs::create_dir(&dir).unwrap();
-    let maps = include_str!("../../../../data/maps.toml");
-    let spawns = include_str!("../../../../data/spawns.toml");
-    std::fs::write(dir.join("maps.toml"), maps).unwrap();
-    std::fs::write(dir.join("spawns.toml"), spawns).unwrap();
-    world = world.with_data_dir(dir.clone()).unwrap();
+    let Some(world) = new_world() else { return };
+    let (mut world, dir) = own_data(world, "history");
+    let files = || {
+        ["maps", "spawns"]
+            .map(|f| std::fs::read_to_string(dir.join(f.to_owned() + ".toml")).unwrap())
+    };
+    let original = files();
     let _gm = join_as(&mut world, 1, "Mapper", net::Role::GameMaster);
     let start = world.home();
     let map = start.map;
-    let revive = world.map_revives[&map];
-    let portals = world.portals(map);
-    let first = world
-        .spawns
-        .iter()
-        .position(|s| s.map == map && s.toml == Some(0))
-        .unwrap();
-    let second = world
-        .spawns
-        .iter()
-        .position(|s| s.map == map && s.toml == Some(1))
-        .unwrap();
-    let to = self::map("job_center");
-    let land = [51, 70];
-    world.remove_spawn(1, first as u32).unwrap();
-    world
-        .place_portal(
-            1,
-            None,
-            net::PortalEdit {
-                at: start.at,
-                to,
-                land,
-            },
-        )
-        .unwrap();
-    world.set_revive(1, Some((to, land))).unwrap();
-    for _ in 0..3 {
-        world.history(1, false).unwrap();
-    }
-    assert_eq!(world.map_revives[&map], revive);
-    assert_eq!(world.portals(map), portals);
-    assert_eq!(world.spawns[first].toml, Some(0));
-    assert_eq!(world.spawns[second].toml, Some(1));
-    assert_eq!(
-        std::fs::read_to_string(dir.join("spawns.toml")).unwrap(),
+    // The first two spawns in the file, and the map's portals and revive point.
+    let [first, second] = [0, 1].map(|n| {
+        let mut spawns = world.spawns.iter();
         spawns
-    );
-    assert_eq!(
-        std::fs::read_to_string(dir.join("maps.toml")).unwrap(),
-        maps
-    );
-    for _ in 0..3 {
-        world.history(1, true).unwrap();
+            .position(|s| s.map == map && s.toml == Some(n))
+            .unwrap()
+    });
+    let state = |world: &mut World| {
+        let places = [first, second].map(|n| world.spawns[n].toml);
+        (places, world.portals(map), world.map_revives[&map])
+    };
+    let before = state(&mut world);
+    let (to, land) = (self::map("job_center"), [51, 70]);
+    let portal = net::PortalEdit {
+        at: start.at,
+        to,
+        land,
+    };
+    world.remove_spawn(1, first as u32).unwrap();
+    world.place_portal(1, None, portal).unwrap();
+    world.set_revive(1, Some((to, land))).unwrap();
+    let after = state(&mut world);
+    assert_eq!(after.0, [None, Some(0)]);
+    assert_eq!(after.1.len(), before.1.len() + 1);
+    assert_eq!(after.2, Some(data::Place { map: to, at: land }));
+    for (redo, wanted) in [(false, &before), (true, &after)] {
+        for _ in 0..3 {
+            world.history(1, redo).unwrap();
+        }
+        assert_eq!(state(&mut world), *wanted);
+        assert_eq!(files() == original, !redo);
     }
-    assert_eq!(world.spawns[first].toml, None);
-    assert_eq!(world.spawns[second].toml, Some(0));
-    assert_eq!(world.portals(map).len(), portals.len() + 1);
-    assert_eq!(
-        world.map_revives[&map],
-        Some(data::Place { map: to, at: land })
-    );
     std::fs::remove_dir_all(dir).unwrap();
 }
 
@@ -1650,45 +1625,33 @@ fn cast_at_two(world: &mut World, skill: u32) {
 
 #[test]
 fn a_weapons_passive_fires_on_its_blows_alone() {
-    let passives: Vec<_> = data::get()
-        .skills
-        .values()
-        .filter(|s| {
-            s.target == rules::skill::OWN_BLOWS
-                && matches!(
-                    s.sort,
-                    rules::skill::STRIKE
-                        | rules::skill::FAN
-                        | rules::skill::AREA
-                        | rules::skill::LINE
-                )
-        })
-        .collect();
+    use rules::skill::*;
+    let blows =
+        |s: &&data::Skill| s.target == OWN_BLOWS && matches!(s.sort, STRIKE | FAN | AREA | LINE);
+    let passives: Vec<_> = data::get().skills.values().filter(blows).collect();
     assert!(!passives.is_empty());
     let Some((mut world, _, two)) = duel(1, &[], &[]) else {
         return;
     };
     for s in passives {
         for (family, fires) in [(s.weapon, true), (410, false)] {
-            let hands: &[u32] = if family == 500 {
-                &[500, 1050]
-            } else {
-                &[family]
-            };
-            arm(&mut world, &[s.kind], hands);
+            // A bow takes arrows.
+            let hands = [family, 1050];
+            arm(
+                &mut world,
+                &[s.kind],
+                &hands[..1 + usize::from(family == 500)],
+            );
             two.forget();
-            let mut fired = false;
-            for _ in 0..if fires { 300 } else { 20 } {
+            let fired = (0..if fires { 300 } else { 20 }).any(|_| {
                 whole(&mut world);
                 swing_at_two(&mut world);
-                fired |= two.hears(|msg| {
-                    matches!(msg, Down::Cast { skill, .. } if skill == s.kind)
-                        || matches!(msg, Down::SkillImpact { spell: Some((k, _)), .. } if k == s.kind)
-                });
-                if fired {
-                    break;
-                }
-            }
+                two.hears(|msg| match msg {
+                    Down::Cast { skill, .. } => skill == s.kind,
+                    Down::SkillImpact { spell, .. } => spell.is_some_and(|(k, _)| k == s.kind),
+                    _ => false,
+                })
+            });
             assert_eq!(fired, fires, "{} with {family}", s.name);
         }
     }
@@ -1998,7 +1961,20 @@ fn monsters_hurt_heroes_but_hits_and_kills_give_no_experience() {
 fn city_scrolls_follow_live_revive_points() {
     let Some(mut world) = new_world() else { return };
     let inbox = join(&mut world, 1, "Traveler");
-    let pharmacist = npc(&world, "twin_city_pharmacist");
+    let shop = &world.npcs[&npc(&world, "twin_city_pharmacist")]
+        .shop
+        .clone();
+    // Reads one of so many, and gives how many are left and where that leads.
+    let read = |world: &mut World, scroll, count| {
+        world.player(1).hero.bag[0] = Some([scroll, count, 0]);
+        world.handle(1, Up::Use(net::Spot::Bag(0)));
+        let hero = world.hero(1);
+        let at = data::Place {
+            map: hero.map,
+            at: hero.cell,
+        };
+        (hero.bag[0].map_or(0, |s| s[1]), at)
+    };
     for (key, city) in [
         ("twin_city_gate", "twin_city"),
         ("castle_gate", "phoenix_castle"),
@@ -2008,81 +1984,52 @@ fn city_scrolls_follow_live_revive_points() {
     ] {
         let dest = map(city).get().revive.unwrap();
         let scroll = data::get().items[key];
-        assert!(world.npcs[&pharmacist].shop.contains(&scroll), "{key}");
-        world.player(1).hero.bag[0] = Some([scroll, 1, 0]);
-        world.handle(1, Up::Use(net::Spot::Bag(0)));
-        let hero = world.hero(1);
-        assert_eq!((hero.map, hero.cell), (dest.map, dest.at), "{key}");
-        assert_eq!(hero.bag[0], None);
+        assert!(shop.contains(&scroll), "{key}");
+        assert_eq!(read(&mut world, scroll, 1), (0, dest), "{key}");
         assert!(inbox.hears(
-            |msg| matches!(msg, Down::Place { map, cell, .. } if (map, cell) == (dest.map, dest.at))
+            |m| matches!(m, Down::Place { map, cell, .. } if (map, cell) == (dest.map, dest.at))
         ));
     }
-    let city = map("ape_city");
-    let scroll = data::get().items["ape_city_gate"];
-    world.player(1).hero.bag[0] = Some([scroll, 2, 0]);
+    let (city, scroll) = (map("ape_city"), data::get().items["ape_city_gate"]);
     world.map_revives.insert(city, None);
-    world.handle(1, Up::Use(net::Spot::Bag(0)));
-    assert_eq!(world.hero(1).bag[0], Some([scroll, 2, 0]));
-    assert_eq!(world.hero(1).map, map("desert_city"));
-
+    let (left, at) = read(&mut world, scroll, 2);
+    assert_eq!((left, at.map), (2, map("desert_city")));
     world.map_revives.insert(city, Some(start()));
-    world.handle(1, Up::Use(net::Spot::Bag(0)));
-    let hero = world.hero(1);
-    assert_eq!((hero.map, hero.cell), (start().map, start().at));
-    assert_eq!(hero.bag[0], Some([scroll, 1, 0]));
+    assert_eq!(read(&mut world, scroll, 2), (1, start()));
 }
 
 #[test]
 fn heroes_may_only_wear_and_drink_what_they_have() {
     let Some(mut world) = new_world() else { return };
-    let gm = join_as(&mut world, 1, "Maker", net::Role::GameMaster);
+    let _gm = join_as(&mut world, 1, "Maker", net::Role::GameMaster);
     let _player = join(&mut world, 2, "Plain");
-    let potion = data::get().items["stancher"];
-    world.commands(2, Command::Give([potion, 1, 0]));
-    assert!(
-        world.hero(2).bag.iter().all(Option::is_none),
-        "only a game master gives"
-    );
-    world.commands(1, Command::Give([potion, 1, 0]));
-    assert_eq!(world.hero(1).bag[0], Some([potion, 1, 0]));
+    let potion = [data::get().items["stancher"], 1, 0];
+    for (id, has) in [(2, None), (1, Some(potion))] {
+        world.commands(id, Command::Give(potion));
+        assert_eq!(world.hero(id).bag[0], has);
+    }
+    // It works over time, and the next one waits.
     let max = world.players[&1].stats().max_hp;
+    let mut life = vec![1];
     world.player(1).hero.hp = 1;
     world.handle(1, Up::Use(net::Spot::Bag(0)));
-    assert_eq!(world.hero(1).hp, 1, "a potion works over time");
+    assert_eq!((world.hero(1).hp, world.hero(1).bag[0]), (1, None));
     let drunk = world.now();
-    world.fight_tick(drunk + 600.0);
-    let sip = world.hero(1).hp;
-    world.fight_tick(drunk + 5100.0);
-    assert!(1 < sip && sip < world.hero(1).hp && world.hero(1).hp <= max);
-    world.commands(1, Command::Give([potion, 1, 0]));
+    for after in [600.0, 5100.0] {
+        world.fight_tick(drunk + after);
+        life.push(world.hero(1).hp);
+    }
+    assert!(
+        life[0] < life[1] && life[1] < life[2] && life[2] <= max,
+        "{life:?}"
+    );
+    world.commands(1, Command::Give(potion));
     world.handle(1, Up::Use(net::Spot::Bag(0)));
-    assert!(world.hero(1).bag[0].is_some(), "the next one waits");
-    world.player(1).hero.bag[0] = None;
-    assert_eq!(world.hero(1).bag[0], None);
-    drop(gm);
+    assert_eq!(world.hero(1).bag[0], Some(potion));
 
-    world.commands(
-        2,
-        Command::Become {
-            profession: 10,
-            level: 130,
-            exp: 0,
-            hp: 1,
-            mp: 0,
-        },
-    );
+    becomes(&mut world, 2, 10, 130);
     assert_eq!(world.hero(2).level, 1);
-    world.commands(
-        1,
-        Command::Become {
-            profession: 15,
-            level: 130,
-            exp: 0,
-            hp: 1,
-            mp: 0,
-        },
-    );
+    becomes(&mut world, 1, 15, 130);
     assert_eq!((world.hero(1).profession, world.hero(1).level), (15, 130));
     world.commands(1, Command::Refill);
     let p = &world.players[&1];
@@ -2093,53 +2040,25 @@ fn heroes_may_only_wear_and_drink_what_they_have() {
 fn the_alternate_set_is_worn_over_the_main_one_and_kept() {
     let Some(mut world) = new_world() else { return };
     let _gm = join_as(&mut world, 1, "Maker", net::Role::GameMaster);
-    let head = net::Spot::Worn(net::Gear::Head);
-    world.commands(
-        1,
-        Command::Become {
-            profession: 25,
-            level: 130,
-            exp: 0,
-            hp: 1,
-            mp: 0,
-        },
-    );
-    for helm in [111009, 111019] {
-        world.commands(1, Command::Give([helm, 1, 0]));
-    }
+    let head = net::Gear::Head;
+    let [main, alt] = [[111009, 1, 0], [111019, 1, 0]];
+    becomes(&mut world, 1, 25, 130);
+    world.commands(1, Command::Give(main));
+    world.commands(1, Command::Give(alt));
+    let wears = |world: &World| world.players[&1].inv().worn(head);
     world.handle(1, Up::Use(net::Spot::Bag(0)));
     world.handle(1, Up::WearAlt(true));
-    assert_eq!(world.players[&1].inv().worn(net::Gear::Head), Some(111009));
-    world.handle(
-        1,
-        Up::Swap {
-            from: net::Spot::Bag(2),
-            to: net::Spot::Alt(net::Gear::Head),
-        },
-    );
-    let inv = world.players[&1].inv();
-    assert_eq!(
-        (inv.worn(net::Gear::Head), inv.get(head)),
-        (
-            Some(111019),
-            Some(rules::gear::Stack {
-                id: 111009,
-                amount: 1,
-                bless: 0,
-                bound: false,
-            })
-        )
-    );
+    assert_eq!(wears(&world), Some(main[0]));
+    let (from, to) = (net::Spot::Bag(2), net::Spot::Alt(head));
+    world.handle(1, Up::Swap { from, to });
+    assert_eq!(wears(&world), Some(alt[0]));
 
     world.db.save(&world.players[&1].hero).unwrap();
     let kept = world.saved("Maker");
     assert!(kept.alt_on);
-    assert_eq!(
-        (kept.worn[0], kept.alt[0]),
-        (Some([111009, 1, 0]), Some([111019, 1, 0]))
-    );
+    assert_eq!((kept.worn[0], kept.alt[0]), (Some(main), Some(alt)));
     world.handle(1, Up::WearAlt(false));
-    assert_eq!(world.players[&1].inv().worn(net::Gear::Head), Some(111009));
+    assert_eq!(wears(&world), Some(main[0]));
 }
 
 #[test]
@@ -2147,31 +2066,30 @@ fn ghosts_can_only_walk_after_rising() {
     let Some(mut world) = new_world() else { return };
     let _hero = join(&mut world, 1, "Walker");
     let (map, from, _) = arena(&mut world, 1);
-    let to = from + IVec2::X;
     world.put(1, map, from);
-    let now = world.now();
-    world.player(1).hero.died_at = now as u64;
-    let step = |step| Up::Move {
-        cell: to.to_array(),
-        step,
+    let (to, diagonal) = (from + IVec2::X, from + IVec2::ONE);
+    let goes = |world: &mut World, dead_ms, savings, cell, step| {
+        let now = world.now();
+        let p = world.player(1);
+        p.hero.died_at = (now - dead_ms) as u64;
+        (p.moved_at, p.move_savings) = (now, savings);
+        world.moves(1, cell, step);
+        world.players[&1].cell() == cell
     };
-    world.handle(1, step(Step::Walk));
-    assert_eq!(world.players[&1].cell(), from);
-    world.player(1).hero.died_at -= GHOST_MS as u64;
-    for gait in [Step::Jump, Step::Run, Step::Charge] {
-        world.handle(1, step(gait));
-        assert_eq!(world.players[&1].cell(), from);
+    let enough = 2.0 * GHOST_CELL_MS;
+    assert!(
+        !goes(&mut world, 0.0, enough, to, Step::Walk),
+        "it lies there"
+    );
+    for step in [Step::Jump, Step::Run, Step::Charge] {
+        assert!(!goes(&mut world, GHOST_MS, enough, to, step), "{step:?}");
     }
-    let now = world.now();
-    let p = world.player(1);
-    (p.moved_at, p.move_savings) = (now, RUN_CELL_MS);
-    world.handle(1, step(Step::Walk));
-    assert_eq!(world.players[&1].cell(), from);
-    let p = world.player(1);
-    p.move_savings = 2.0 * GHOST_CELL_MS;
-    world.handle(1, step(Step::Walk));
-    assert_eq!(world.players[&1].cell(), to);
-    let diagonal = to + IVec2::Y;
+    assert!(
+        !goes(&mut world, GHOST_MS, RUN_CELL_MS, to, Step::Walk),
+        "a ghost is slow"
+    );
+    assert!(goes(&mut world, GHOST_MS, enough, to, Step::Walk));
+    // Two steps cost it no more than the straight way between.
     world.moves(1, diagonal, Step::Walk);
     let p = &world.players[&1];
     assert_eq!(p.cell(), diagonal);
@@ -2971,57 +2889,42 @@ fn barber_changes_hair_and_dyes_change_color() {
 
 #[test]
 fn a_bound_item_stays_with_its_hero() {
+    use net::BoothAction::{Add, Close};
     let Some(mut w) = new_world() else { return };
     let _one = join(&mut w, 1, "Owner");
     let _two = join(&mut w, 2, "Friend");
     let sword = [130009, 1, rules::gear::BOUND | 3];
-    let hold = |w: &mut World| {
-        let hero = &mut w.player(1).hero;
-        hero.bag = vec![None; net::BAG_SLOTS];
-        hero.bag[0] = Some(sword);
-    };
-    let kept = |w: &World| w.hero(1).bag[0] == Some(sword);
-    hold(&mut w);
+    w.player(1).hero.bag[0] = Some(sword);
 
-    // No shop takes it.
-    let smith = npc(&w, "twin_city_blacksmith");
-    let (city, at) = (w.npcs[&smith].map, w.npcs[&smith].cell + IVec2::X);
-    w.put(1, city, at);
-    w.put(2, city, at);
+    // No shop, trade or stall takes it.
+    let smith = "twin_city_blacksmith";
+    stand_by(&mut w, smith);
     let silver = w.hero(1).silver;
-    w.handle(
-        1,
-        Up::ShopSell {
-            npc: smith,
-            slot: 0,
-        },
-    );
-    assert!(kept(&w) && w.hero(1).silver == silver);
-
-    // No trade takes it.
+    let npc = npc(&w, smith);
+    w.handle(1, Up::ShopSell { npc, slot: 0 });
+    assert_eq!((w.hero(1).bag[0], w.hero(1).silver), (Some(sword), silver));
+    let (map, at) = (w.hero(1).map, w.players[&1].cell());
+    w.put(2, map, at);
     w.handle(1, Up::TradeAsk { hero: 2 });
     w.handle(2, Up::TradeAsk { hero: 1 });
     assert!(w.players[&1].trade.is_some());
     w.handle(1, Up::TradeOffer { slot: 0, cell: 0 });
     assert!(!w.players[&1].is_offered(0));
     w.handle(1, Up::TradeCancel);
-
-    // No stall takes it.
     stand_by(&mut w, "market_booth_44");
-    let post = npc(&w, "market_booth_44");
-    w.handle(1, Up::NpcTalk(post));
-    assert!(w.players[&1].booth.is_some());
+    w.handle(1, Up::NpcTalk(self::npc(&w, "market_booth_44")));
+    let (cell, source, stack, price) = (0, net::BankSlot::Bag(0), sword, 10);
     w.handle(
         1,
-        Up::Booth(net::BoothAction::Add {
-            cell: 0,
-            source: net::BankSlot::Bag(0),
-            stack: sword,
-            price: 10,
+        Up::Booth(Add {
+            cell,
+            source,
+            stack,
+            price,
         }),
     );
     assert!(w.players[&1].booth.as_ref().unwrap().items.is_empty());
-    w.handle(1, Up::Booth(net::BoothAction::Close));
+    w.handle(1, Up::Booth(Close));
 
     // Blessed further, it is bound still.
     let gem = data::get().items["super_tortoise_gem"];
@@ -4104,38 +4007,40 @@ fn result(inbox: &Inbox) -> Option<(bool, u32, i32)> {
 
 #[test]
 fn an_arena_match_is_called_fought_scored_and_left() {
+    use net::{ArenaAct::*, ArenaState};
     let Some(mut world) = new_world() else { return };
     let solo = net::ArenaMode::Solo;
     let inboxes = qualify(&mut world, 3);
-    let homes = [1, 2].map(|id| (world.hero(id).map, world.hero(id).cell));
-    edit(&mut world, 3, |hero| hero.level = 39);
-    world.handle(3, Up::Arena(net::ArenaAct::SignUp(solo)));
-    assert_eq!(world.arena_state(3), net::ArenaState::Idle);
+    let homes = [1, 2].map(|id| (world.hero(id).map, world.players[&id].cell()));
+    edit(&mut world, 3, |hero| hero.level = rules::arena::LEVEL - 1);
+    world.handle(3, Up::Arena(SignUp(solo)));
+    assert_eq!(world.arena_state(3), ArenaState::Idle);
 
     world.player(1).hero.hp = 7;
-    for id in [1, 2] {
-        world.handle(id, Up::Arena(net::ArenaAct::SignUp(solo)));
-    }
     let now = world.now();
-    world.tick_arena(now);
+    let both = |world: &mut World, act: net::ArenaAct| {
+        for id in [1, 2] {
+            world.handle(id, Up::Arena(act.clone()));
+        }
+        world.tick_arena(now);
+    };
+    both(&mut world, SignUp(solo));
+    let state = world.arena_state(1);
     assert!(matches!(
-        world.arena_state(1),
-        net::ArenaState::Called {
+        state,
+        ArenaState::Called {
             accepted: false,
             ..
         }
     ));
-    for id in [1, 2] {
-        world.handle(id, Up::Arena(net::ArenaAct::Accept));
-    }
-    world.tick_arena(now);
+    both(&mut world, Accept);
     let ground = arena::map();
-    assert!([1, 2].iter().all(|id| world.players[id].hero.map == ground));
+    assert_eq!([1, 2].map(|id| world.hero(id).map), [ground; 2]);
     assert_eq!(world.hero(1).hp, world.players[&1].stats().max_hp);
 
     // Another room's hero on the same map is neither seen nor hurt.
-    let cell = world.hero(1).cell;
-    world.relocate(3, ground, cell);
+    let cell = world.players[&1].cell();
+    world.put(3, ground, cell);
     assert!(!world.players[&1].heroes.contains(&3));
     assert!(!world.pk_allows(3, 1, now + rules::arena::READY_MS));
 
@@ -4155,11 +4060,9 @@ fn an_arena_match_is_called_fought_scored_and_left() {
     assert_eq!(result(&inboxes[1]), Some((false, 1484, -16)));
     world.tick_arena(fight + rules::arena::OVER_MS);
     for (id, (map, cell)) in [1, 2].into_iter().zip(homes) {
-        let hero = world.hero(id);
-        assert!(!world.players[&id].dead());
-        assert_eq!(hero.map, map);
-        assert!(far(IVec2::from_array(hero.cell), IVec2::from_array(cell)) <= ARRIVAL);
-        assert_eq!(world.arena_state(id), net::ArenaState::Idle);
+        let p = &world.players[&id];
+        assert!(!p.dead() && p.hero.map == map && far(p.cell(), cell) <= ARRIVAL);
+        assert_eq!(world.arena_state(id), ArenaState::Idle);
     }
     assert_eq!(world.hero(1).hp, 7);
 
@@ -4167,10 +4070,12 @@ fn an_arena_match_is_called_fought_scored_and_left() {
     world.tick_arena(now + 86_400_000.0);
     let mut kept = world.db.arena().unwrap();
     kept.sort_by_key(|(_, _, r)| r.last_rank);
-    assert_eq!(kept.len(), 2);
-    assert_eq!((kept[0].1.as_str(), kept[0].2.points), ("Fighter1", 1516));
-    assert_eq!(kept[0].2.honor, rules::arena::honor(solo, 1));
-    assert_eq!((kept[1].2.last_rank, kept[1].2.today_fights), (2, 0));
+    let [(_, name, best), (_, _, next)] = &kept[..] else {
+        panic!("{kept:?}")
+    };
+    assert_eq!((name.as_str(), best.points), ("Fighter1", 1516));
+    assert_eq!(best.honor, rules::arena::honor(solo, 1));
+    assert_eq!((next.last_rank, next.today_fights), (2, 0));
 }
 
 #[test]
