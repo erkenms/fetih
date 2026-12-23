@@ -37,16 +37,13 @@ impl Hasher for IdHasher {
     }
 }
 
-/// How many cells a block is wide.
-const BLOCK: i32 = 16;
-
-/// The cell each role of a kind stands on, by the block of its map it's in.
+/// The cell each role of a kind stands on, by the block of its map, `VIEW` cells wide, it's in.
 #[derive(Default)]
 pub struct Blocks(IdMap<(MapId, IVec2), Vec<(u32, IVec2)>>);
 
 impl Blocks {
     fn block(cell: IVec2) -> IVec2 {
-        cell.div_euclid(IVec2::splat(BLOCK))
+        cell.div_euclid(IVec2::splat(VIEW))
     }
 
     pub fn insert(&mut self, id: u32, map: MapId, cell: IVec2) {
@@ -84,16 +81,14 @@ impl Blocks {
 
     /// The roles within `VIEW` cells of any of `others`, and some a little farther.
     pub fn near_any(&self, others: &Blocks) -> impl Iterator<Item = u32> {
-        const WIDE: IVec2 = IVec2::splat(VIEW / BLOCK);
         let mut areas = HashSet::<_, BuildHasherDefault<IdHasher>>::default();
         for (&(map, block), _) in others.0.iter().filter(|(_, roles)| !roles.is_empty()) {
-            let area = block.div_euclid(WIDE);
             for y in -1..=1 {
-                areas.extend((-1..=1).map(|x| (map, area + IVec2::new(x, y))));
+                areas.extend((-1..=1).map(|x| (map, block + IVec2::new(x, y))));
             }
         }
         let near = self.0.iter();
-        near.filter(move |((map, block), _)| areas.contains(&(*map, block.div_euclid(WIDE))))
+        near.filter(move |(key, _)| areas.contains(key))
             .flat_map(|(_, roles)| roles.iter().map(|&(id, _)| id))
     }
 
