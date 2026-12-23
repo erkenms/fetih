@@ -14,7 +14,7 @@
 let
   state = "/var/lib/fetih";
   db = "${state}/fetih.db";
-  bucket = "fetihoyun-backups";
+  bucket = "fetihoyun-backup";
 
   # The website's files, with its art where it looks for it.
   site = pkgs.runCommand "fetih-site" { } ''

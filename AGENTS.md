@@ -25,7 +25,7 @@
   - **Files**: `machine.nix` has the disk, network and SSH keys, all that a new provider changes; `fetih.nix` the services, the Cloudflare Tunnel, the hourly backup; `programs.nix` builds `server` and `web`.
   - **Deploy**: Tick the server in the "Publish" workflow, with the pack to also send that and the website's art. It runs `deploy/deploy.sh`, which needs Nix on Linux; the machine never compiles. It puts the version before back if the new one doesn't come up, with the database as it was if that was upgraded.
   - **New machine**: `deploy/install.sh root@HOST` erases it and installs NixOS; then deploy with the pack, the secrets, `fetih-restore NAME`, and the DNS.
-  - **On it**: Everything not in this repo is in `/var/lib/fetih`; `fetih.nix` says what. `systemctl start fetih-backup` backs up now; `fetih-restore` lists the backups in `fetihoyun-backups`. Logs: `journalctl -u fetih-server`. `server --db /var/lib/fetih/fetih.db --role EMAIL=ROLE` sets a role.
+  - **On it**: Everything not in this repo is in `/var/lib/fetih`; `fetih.nix` says what. `systemctl start fetih-backup` backs up now; `fetih-restore` lists the backups in `fetihoyun-backup`. Logs: `journalctl -u fetih-server`. `server --db /var/lib/fetih/fetih.db --role EMAIL=ROLE` sets a role.
 - **`crates/launcher`**: What players download: installs, updates, repairs and starts the game (`install.rs` has the folder's layout), and replaces itself (`own.rs`). Development needs none of it. A test build names its site and key as it is compiled: `FETIH_UPDATE_URL`, `FETIH_UPDATE_KEYS`; `--home DIR` installs elsewhere; `--shots DIR` draws every look of its window. Raise `manifest::FORMAT` when older launchers would install a manifest wrongly.
 
 ## Directories
