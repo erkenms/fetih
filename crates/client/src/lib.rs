@@ -799,7 +799,8 @@ struct Game {
     hud_frame: Frame,
     zoom: f32,
     quit: bool,
-    switch_hero: bool,
+    /// Back to the first screen, and why, by its key in `text.toml`.
+    back: Option<&'static str>,
     /// The first screen's bars over the game as it starts.
     curtain: Option<select::Curtain>,
     front: Option<air::Front>,
@@ -1150,7 +1151,7 @@ impl Game {
             ui_frame: Frame::default(),
             hud_frame: Frame::default(),
             quit: false,
-            switch_hero: false,
+            back: None,
             curtain: None,
             front: None,
             glide: None,
@@ -6715,7 +6716,7 @@ impl Game {
                 self.send(net::Up::Revive);
             }
             Hit::Quit => self.quit = true,
-            Hit::SwitchHero => self.switch_hero = true,
+            Hit::SwitchHero => self.back = Some(""),
             Hit::Missed | Hit::Handled => {}
         }
     }
@@ -7798,13 +7799,16 @@ pub fn run() -> Result<()> {
     }
     if headless_run {
         let mut game = match entered {
-            Some(entered) => Game::enter(&args, vfs, entered)?,
-            None => match headless_front(&mut args, front)? {
-                Some(game) => game,
-                None => return Ok(()),
-            },
+            Some(entered) => Some(Game::enter(&args, vfs, entered)?),
+            None => headless_front(&mut args, &mut front)?,
         };
-        return headless(&args, &mut game);
+        while let Some(playing) = &mut game {
+            args.script = headless(&args, playing)?;
+            let Some(why) = playing.back else { break };
+            front.back(why)?;
+            game = headless_front(&mut args, &mut front)?;
+        }
+        return Ok(());
     }
     #[cfg(target_os = "macos")]
     {
@@ -7920,6 +7924,8 @@ struct Front {
     lobby: Option<online::Lobby>,
     /// The hero going in: the server's answer and the game, loading behind the screens.
     entering: Option<std::sync::mpsc::Receiver<Answer>>,
+    /// Tries for the lost server, one after another.
+    again: Option<std::sync::mpsc::Receiver<Result<online::Lobby>>>,
     args: Args,
     /// The website's login for this sign-in: kept in `saved` while "Save Account" is on, else
     /// ended when the screens are done.
@@ -7947,6 +7953,7 @@ impl Front {
             create: None,
             lobby: None,
             entering: None,
+            again: None,
             args: args.clone(),
             session: None,
             saved,
@@ -7954,7 +7961,7 @@ impl Front {
             vfs,
         };
         if !args.email.is_empty() && !args.password.is_empty() {
-            let (ticket, session) = online::ticket(&args.web, &args.email, &args.password, keep)?;
+            let (ticket, session) = online::ticket(&args.web, &args.email, &args.password, true)?;
             front.session = session;
             front.saved = Saved {
                 email: args.email.clone(),
@@ -7973,20 +7980,77 @@ impl Front {
             .expect("the first screen lasts until the game")
     }
 
-    fn switch_hero(&mut self) -> Result<()> {
+    /// The first screen again after play, saying `why`.
+    fn back(&mut self, why: &str) -> Result<()> {
         self.select = Some(Box::new(select::Select::new(
             self.vfs.clone(),
             &self.saved.email,
             "",
             0.,
         )?));
+        if why == "lost_server" {
+            let again = self.login().is_some();
+            self.sign_out(if again {
+                "reconnecting"
+            } else {
+                "cant_connect"
+            });
+            self.reconnect();
+            return Ok(());
+        }
         self.resume(0.);
+        if !why.is_empty() && self.lobby.is_some() {
+            self.select().panel.refused(why);
+        }
         Ok(())
+    }
+
+    fn login(&self) -> Option<String> {
+        self.session.clone().or_else(|| self.saved.session.clone())
+    }
+
+    /// Tries the login every few seconds, until the server is back or the player signs in.
+    fn reconnect(&mut self) {
+        let Some(session) = self.login() else {
+            return;
+        };
+        let (web, server) = (self.web.clone(), self.server.clone());
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            loop {
+                let lobby = online::ticket_by(&web, &session)
+                    .and_then(|ticket| online::Online::login(&server, &ticket));
+                let down = matches!(&lobby, Err(e) if e.to_string() == "cant_connect");
+                if tx.send(lobby).is_err() || !down {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_secs(3));
+            }
+        });
+        self.again = Some(rx);
+    }
+
+    fn reconnected(&mut self, now: f64) {
+        while let Some(tried) = self.again.as_ref().and_then(|rx| rx.try_recv().ok()) {
+            match tried {
+                Ok(lobby) => {
+                    self.session = self.login();
+                    let (email, keep) = (self.saved.email.clone(), self.saved.session.is_some());
+                    self.enter_lobby(lobby, &email, keep, now);
+                }
+                Err(e) if e.to_string() == "cant_connect" => {}
+                // The website's or the server's own no.
+                Err(_) => {
+                    self.again = None;
+                    self.resume(now);
+                }
+            }
+        }
     }
 
     /// Reuse the current login, or the saved one at startup.
     fn resume(&mut self, now: f64) {
-        let Some(session) = self.session.clone().or_else(|| self.saved.session.clone()) else {
+        let Some(session) = self.login() else {
             return;
         };
         let email = self.saved.email.clone();
@@ -8013,10 +8077,15 @@ impl Front {
 
     fn sign_in(&mut self, ticket: &str, email: &str, remember: bool, now: f64) -> Result<()> {
         let lobby = online::Online::login(&self.server, ticket)?;
+        self.enter_lobby(lobby, email, remember, now);
+        Ok(())
+    }
+
+    fn enter_lobby(&mut self, lobby: online::Lobby, email: &str, remember: bool, now: f64) {
+        self.again = None;
         let (heroes, slots) = (lobby.heroes.clone(), lobby.slots);
         self.select().sign_in(email, remember, heroes, slots, now);
         self.lobby = Some(lobby);
-        Ok(())
     }
 
     fn sign_out(&mut self, note: &str) {
@@ -8065,6 +8134,7 @@ impl Front {
             let decided = s.update(now).map(Decided::Create);
             self.decide(decided, now)?;
         }
+        self.reconnected(now);
         self.entered(now)
     }
 
@@ -8275,6 +8345,21 @@ impl Launcher {
         self.start.elapsed().as_secs_f64() * 1000.0
     }
 
+    /// Back to the first screen once the game asks for it.
+    fn leave_play(&mut self, el: &ActiveEventLoop) {
+        let Some(app) = &mut self.playing else { return };
+        let Some(why) = app.game.back else { return };
+        self.state = app.state.take();
+        self.playing = None;
+        if let Err(e) = self.front.back(why) {
+            eprintln!("{e:#}");
+            el.exit();
+            return;
+        }
+        self.sound = Some(Sound::title(&self.vfs, false));
+        self.start = Instant::now();
+    }
+
     /// Where the pointer is on the stage.
     fn stage_mouse(&self) -> Vec2 {
         let Some(s) = &self.state else {
@@ -8417,17 +8502,7 @@ impl ApplicationHandler for Launcher {
     fn window_event(&mut self, el: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
         if let Some(app) = &mut self.playing {
             app.window_event(el, id, event);
-            if app.game.switch_hero {
-                self.state = app.state.take();
-                self.playing = None;
-                if let Err(e) = self.front.switch_hero() {
-                    eprintln!("{e:#}");
-                    el.exit();
-                    return;
-                }
-                self.sound = Some(Sound::title(&self.vfs, false));
-                self.start = Instant::now();
-            }
+            self.leave_play(el);
         } else if let Some(mut app) = self.front_event(el, event) {
             if let Some(s) = &app.state {
                 s.window.set_cursor(CursorIcon::Default);
@@ -8440,6 +8515,7 @@ impl ApplicationHandler for Launcher {
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         if let Some(app) = &mut self.playing {
             app.about_to_wait(el);
+            self.leave_play(el);
         } else if let Some(s) = &self.state {
             el.set_control_flow(ControlFlow::Poll);
             s.window.request_redraw();
@@ -8451,7 +8527,7 @@ impl ApplicationHandler for Launcher {
 /// MS`, `pointer X,Y` on the 1024 × 768 stage, `down`, `up`, `click`, `type TEXT`, `key
 /// enter|esc|back|tab|left|right`); the rest is for the game. `None` if the script ends
 /// before a hero plays.
-fn headless_front(args: &mut Args, mut front: Front) -> Result<Option<Game>> {
+fn headless_front(args: &mut Args, front: &mut Front) -> Result<Option<Game>> {
     let instance = wgpu::Instance::default();
     let adapter =
         pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
@@ -8488,7 +8564,7 @@ fn headless_front(args: &mut Args, mut front: Front) -> Result<Option<Game>> {
         if now >= wait_until && step.is_none() && !waiting {
             let Some(command) = commands.pop() else {
                 if let Some(out) = &args.shot {
-                    shoot(&mut gfx, &mut front, &mut frame, now, true)?.save(out)?;
+                    shoot(&mut gfx, front, &mut frame, now, true)?.save(out)?;
                     println!("{}", out.display());
                 }
                 return Ok(None);
@@ -8528,9 +8604,13 @@ fn headless_front(args: &mut Args, mut front: Front) -> Result<Option<Game>> {
         }
         if let Some(dir) = &args.frames {
             std::fs::create_dir_all(dir)?;
-            let img = shoot(&mut gfx, &mut front, &mut frame, now, index == 0)?;
+            let img = shoot(&mut gfx, front, &mut frame, now, index == 0)?;
             img.save(dir.join(format!("front{index:05}.png")))?;
             index += 1;
+        }
+        // The server and the loading take real time.
+        if front.again.is_some() || front.entering.is_some() {
+            std::thread::sleep(std::time::Duration::from_secs_f64(dt / 1000.0));
         }
         now += dt;
         if now > 600_000.0 {
@@ -8663,7 +8743,7 @@ fn the_icon_file_holds_every_size_macos_asks_for() {
     );
 }
 
-fn headless(args: &Args, game: &mut Game) -> Result<()> {
+fn headless(args: &Args, game: &mut Game) -> Result<String> {
     let instance = wgpu::Instance::default();
     let adapter =
         pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
@@ -8701,7 +8781,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
     if let Some(dir) = &args.frames {
         std::fs::create_dir_all(dir)?;
     }
-    while !game.quit {
+    while !game.quit && game.back.is_none() {
         let idle = game.curtain.is_none()
             && !game.hero.busy()
             && game.target.is_none()
@@ -9123,7 +9203,12 @@ fn headless(args: &Args, game: &mut Game) -> Result<()> {
             game.hero.cell.y
         );
     }
-    Ok(())
+    commands.reverse();
+    let left = commands.into_iter().map(|(name, rest, _)| match rest {
+        Some(rest) => format!("{name} {rest}"),
+        None => name,
+    });
+    Ok(left.collect::<Vec<_>>().join(";"))
 }
 
 /// Renders once every texture the view needs has loaded.
@@ -11443,7 +11528,7 @@ fn oblivion_bead_x(k: u32, scale: f32) -> f32 {
 }
 
 #[test]
-fn losing_the_server_ends_the_game() {
+fn losing_the_server_leads_back_to_the_first_screen() {
     let Some(mut game) = test_game_on(test_server(Vec::new(), true)) else {
         return;
     };
@@ -11451,7 +11536,8 @@ fn losing_the_server_ends_the_game() {
         std::thread::sleep(std::time::Duration::from_millis(100));
         game.update(now);
     }
-    assert!(game.quit);
+    assert_eq!(game.back, Some("lost_server"));
+    assert!(!game.quit);
 }
 
 #[test]

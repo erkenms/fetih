@@ -519,7 +519,9 @@ login_remember = "Hesabı Hatırla"
 login_clear = "Hesabı Temizle"
 login_sign_out = "Çıkış yap"
 server_name = "Altay"
-cant_connect = "Sunucuya bağlantı başarısız.Lütfen daha sonra tekrar deneyin."
+cant_connect = "Sunucuya bağlantı başarısız. Lütfen daha sonra tekrar deneyin."
+reconnecting = "Bağlantı koptu. Yeniden bağlanılıyor…"
+logged_in_elsewhere = "Bu kahramana başka bir yerden girildi."
 select_level = "Seviye %s"
 
 # Nobility.

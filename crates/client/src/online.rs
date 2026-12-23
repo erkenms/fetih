@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::io::{BufReader, Write};
 use std::net::TcpStream;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
 use glam::{IVec2, Vec2};
@@ -29,6 +30,8 @@ const BOLT_SOUND: &str = "sound/thunder.wav";
 /// `CRole::CtrlAction` keeps a Fatal Strike's still this long.
 const KO_IMAGE_MS: f64 = 5000.0;
 const PING_MS: f64 = 2000.0;
+/// A server silent for this long is gone: a dead network closes nothing.
+const SILENT: Duration = Duration::from_secs(15);
 
 pub struct Online {
     stream: TcpStream,
@@ -55,6 +58,8 @@ pub struct Online {
     /// When the unanswered ping went, or the last one did.
     pinged: Option<f64>,
     waiting: bool,
+    /// When the server last said something.
+    heard: Instant,
     /// The last round trip in ms.
     pub ping: Option<u32>,
 }
@@ -594,6 +599,7 @@ impl Online {
             sent,
             pinged: None,
             waiting: false,
+            heard: Instant::now(),
             ping: None,
         }
     }
@@ -858,15 +864,19 @@ impl Game {
                 Err(TryRecvError::Disconnected) => break true,
             }
         };
+        if !said.is_empty() || !o.waiting {
+            o.heard = Instant::now();
+        }
+        let silent = o.heard.elapsed() > SILENT;
         for msg in said {
             self.apply(msg, now);
         }
-        if self.quit {
+        if self.back.is_some() {
             return;
         }
-        if closed {
-            eprintln!("the server closed the connection");
-            self.quit = true;
+        if closed || silent {
+            eprintln!("lost the server");
+            self.back = Some("lost_server");
             return;
         }
         let o = &mut self.online;
@@ -1094,7 +1104,7 @@ impl Game {
             }
             Down::Replaced => {
                 eprintln!("{} logged in elsewhere", self.hero.name);
-                self.quit = true;
+                self.back = Some("logged_in_elsewhere");
             }
             Down::Entered(map) => {
                 let reset = o.entered.is_some();

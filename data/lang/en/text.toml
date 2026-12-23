@@ -519,6 +519,8 @@ login_clear = "Clear Account"
 login_sign_out = "Sign out"
 server_name = "Altay"
 cant_connect = "Failed to connect to the server. Please try again later."
+reconnecting = "Connection lost. Reconnecting…"
+logged_in_elsewhere = "This hero was entered from another place."
 select_level = "Level %s"
 
 # Nobility.
