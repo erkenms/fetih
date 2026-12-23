@@ -109,6 +109,14 @@ impl Nobility {
             .max(2_000_001)
     }
 
+    /// What is still to give for title `i`: zero once it is reached.
+    fn left(&self, i: usize, me: &str) -> u64 {
+        match self.minimum(i, me).saturating_sub(self.total) {
+            0 => 0,
+            left => left.max(u64::from(net::MIN_DONATION)),
+        }
+    }
+
     fn pages(&self) -> usize {
         self.top.len().div_ceil(10).max(1)
     }
@@ -210,6 +218,14 @@ impl Ui {
                     .strip_prefix("noble-tier-")
                     .and_then(|i| i.parse().ok())
                     .filter(|i| (1..=6).contains(i));
+                if let Some(i) = n.lookup {
+                    let left = n.left(i, &self.me);
+                    let mut input = TextInput::new(10);
+                    if left > 0 {
+                        input.insert(&left.to_string());
+                    }
+                    n.amount = Some(input);
+                }
             }
         }
     }
@@ -435,16 +451,9 @@ impl Ui {
                 let y = 294. + j as f32 * 24.;
                 badge(gfx, f, pos(70., y - 4.), 24., i, woman);
                 text(gfx, f, 100., y, 85., title(i, woman), ink);
-                heading(
-                    gfx,
-                    f,
-                    222.,
-                    y,
-                    70.,
-                    ["1–3", "4–15", "16–50", "—", "—", "—"][j],
-                    16.,
-                    ink,
-                );
+                let places = ["1–3", "4–15", "16–50", "—", "—", "—"][j];
+                let x = 222. - self.font.width(places, 17.) / 2.;
+                text(gfx, f, x, y, 70., places, ink);
                 text(
                     gfx,
                     f,
@@ -529,15 +538,11 @@ impl Ui {
             left += w + 2.;
         }
         if let Some(i) = n.lookup {
-            let amount = n.minimum(i, &self.me).saturating_sub(n.total);
+            let amount = n.left(i, &self.me);
             let value = if amount == 0 {
                 data::text("noble_reached").to_owned()
             } else {
-                format!(
-                    "{}  {}",
-                    data::text("noble_left"),
-                    data::number(amount.max(u64::from(net::MIN_DONATION)))
-                )
+                format!("{}  {}", data::text("noble_left"), data::number(amount))
             };
             text(gfx, f, 70., y + 59., 90., title(i, woman), red);
             text(gfx, f, 390., y + 59., -222., &value, ink);
