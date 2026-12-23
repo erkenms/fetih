@@ -314,6 +314,12 @@ pub fn stance(right: Option<u32>, left: Option<u32>) -> u32 {
     }
 }
 
+/// Whether headgear `id` has a model of its own (`armet.dbc`); the hair shows under the rest:
+/// earrings, hoods, headbands and the lower coronets.
+fn covers_hair(id: u32) -> bool {
+    matches!(id / 1000, 111..=114 | 144) || (118_110..119_000).contains(&id)
+}
+
 /// How a hero of `body` (`Look::body`) with `hair` dressed in `inv` looks.
 pub fn look(inv: &Inventory, body: u32, hair: u32) -> Look {
     let round = |id: u32| id / 10 * 10;
@@ -328,6 +334,7 @@ pub fn look(inv: &Inventory, body: u32, hair: u32) -> Look {
             Some(h) => 119_000 + h,
             None => inv
                 .worn(Gear::Head)
+                .filter(|&id| covers_hair(id))
                 .map_or(119_000 + Look::resolved_hair(hair), round),
         },
         stance: stance(right, left),

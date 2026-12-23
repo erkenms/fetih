@@ -250,7 +250,7 @@ fn load_submeshes(
         for (i, mesh) in c3.meshes.into_iter().enumerate() {
             let own_motion = motions.get_mut(i).and_then(Option::take);
             let lower = mesh.name.to_ascii_lowercase();
-            let dummy = is_dummy(&lower);
+            let dummy = is_dummy(&mesh);
             out.push(SubMesh {
                 shape: Shape::new(&mesh),
                 joints: joints(&mesh),
@@ -2079,8 +2079,11 @@ fn parse_simple_objs(data: &[u8]) -> HashMap<u32, Vec<(u64, u64)>> {
         .collect()
 }
 
-fn is_dummy(name: &str) -> bool {
-    name.starts_with("v_") && !name.starts_with("v_body")
+/// Whether `mesh` only marks a place, for a weapon or an effect: a box or a ball of up to 40
+/// triangles named `v_…`. Some headgear has such a name too, and at least 64.
+fn is_dummy(mesh: &Mesh) -> bool {
+    let name = mesh.name.to_ascii_lowercase();
+    name.starts_with("v_") && !name.starts_with("v_body") && mesh.indices.len() <= 40 * 3
 }
 
 fn sample_skin(motion: Option<&Motion>, frame: f32, initial: Mat4, out: &mut Vec<Mat4>) {
@@ -3220,12 +3223,7 @@ fn melee_clips_stay_in_the_equipped_stance() {
         },
     )
     .unwrap();
-    assert!(
-        trojan
-            .head
-            .iter()
-            .any(|sm| is_dummy(&sm.mesh.name.to_ascii_lowercase()))
-    );
+    assert!(trojan.head.iter().any(|sm| sm.dummy));
     let mut verts = Vec::new();
     let mut inds = Vec::new();
     let mut batches = Vec::new();
@@ -3636,4 +3634,29 @@ fn bodies_stay_whole_between_motions() {
             }
         }
     }
+}
+#[test]
+fn every_headgear_shows_a_model_or_the_hair() {
+    let path = tq::pack_dir();
+    if !path.exists() {
+        return;
+    }
+    let vfs = Vfs::pack(&path).unwrap();
+    let db = RoleDb::load(&vfs).unwrap();
+    let mut bare = std::collections::BTreeSet::new();
+    for &id in data::get().items.values() {
+        if rules::gear::Gear::of(id) != Some(rules::gear::Gear::Head) {
+            continue;
+        }
+        let mut inv = rules::gear::Inventory::default();
+        inv.worn[rules::gear::Gear::Head as usize] = Some([id, 1, 0].into());
+        for body in 1..=4u32 {
+            let look = rules::hero::look(&inv, body, 0);
+            let model = Model::load(&vfs, &db, &look).unwrap();
+            if !model.head.iter().any(|m| !m.dummy) {
+                bare.insert((id / 10 * 10, body));
+            }
+        }
+    }
+    assert!(bare.is_empty(), "{bare:?}");
 }
