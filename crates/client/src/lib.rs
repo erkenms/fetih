@@ -137,6 +137,16 @@ fn pair(s: &str) -> Result<IVec2> {
     Ok(IVec2::new(x.trim().parse()?, y.trim().parse()?))
 }
 
+/// So many of an item, neither blessed nor bound.
+fn stack(id: u32, amount: u32) -> Stack {
+    Stack {
+        id,
+        amount,
+        bless: 0,
+        bound: false,
+    }
+}
+
 struct GroundItem {
     id: u32,
     type_id: u32,
@@ -145,7 +155,6 @@ struct GroundItem {
 
 struct Arrow {
     target: Target,
-    damage: u32,
     art: ArrowArt,
     from: Vec2,
     origin: Vec2,
@@ -228,8 +237,8 @@ impl Aim {
 }
 
 /// A spell on its way: the caster's motion from `start`, its trace from `start + intone`,
-/// what it lands on picked at `land` (`None` is the hero), and hurt or healed at `wound`; or
-/// an arrow skill's arrows, each hurting its target as it lands.
+/// what it lands on picked at `land` (`None` is the hero), and struck at `wound`; or an arrow
+/// skill's arrows, each striking its target as it lands. The server says what each took.
 struct Cast {
     /// Server playback never predicts hits or changes the local hero.
     replay: Option<u32>,
@@ -252,8 +261,8 @@ struct Cast {
     arrows: Vec<Arrow>,
     /// Whom its `Role3DEffectOfTarget` plays on, from when.
     struck: Vec<(Option<Target>, f64)>,
-    /// What it hurts by, when that's settled as it's cast (a spark's share of its knife).
-    damage: Option<u32>,
+    /// Set for a bolt, which strikes only the one it flies to.
+    damage: Option<()>,
     /// How many more times it lands, a second apart (Dagger Storm, Cannon Barrage, Shuriken Vortex).
     pulses: u32,
     /// When the current pulse began (used to replay Shuriken Vortex's terrain burst each pulse).
@@ -295,7 +304,6 @@ impl Cast {
         delta: Vec2,
         start: f64,
         flight: f64,
-        damage: u32,
     ) -> Self {
         Self {
             replay: None,
@@ -315,7 +323,7 @@ impl Cast {
             wounded: false,
             arrows: Vec::new(),
             struck: Vec::new(),
-            damage: Some(damage),
+            damage: Some(()),
             pulses: 1,
             pulse_at: start,
             dest: None,
@@ -1503,26 +1511,6 @@ impl Game {
         self.refresh_model();
     }
 
-    fn hit_monster(&mut self, i: usize, damage: u32, from: Option<Vec2>, _now: f64) {
-        if self.monsters[i].alive() {
-            self.monster_blow(i, damage, from, false, _now);
-        }
-    }
-
-    /// A blow the hero's client foresees; the server tells what it did.
-    fn monster_blow(&mut self, _i: usize, damage: u32, from: Option<Vec2>, fatal: bool, _now: f64) {
-        let _ = (damage, from, fatal);
-        #[cfg(test)]
-        let i = _i;
-        // Combat timing fixtures supply their own monsters without server messages.
-        #[cfg(test)]
-        if !self.online.knows_monster(self.monsters[i].id) {
-            let hp = self.monsters[i].hp.saturating_sub(damage);
-            self.monster_hurt(i, hp, from, _now);
-            self.monster_credit(i, damage, hp == 0, fatal, _now);
-        }
-    }
-
     fn monster_hurt(&mut self, i: usize, hp: u32, from: Option<Vec2>, now: f64) {
         self.monsters[i].confirm_hurt(now, hp, from, &self.world, &self.vfs, &self.db);
         if hp == 0 && self.target == Some(i) {
@@ -1883,18 +1871,10 @@ impl Game {
         if self.hero.vortex(now) {
             return false;
         }
-        let range = if let Some((reach, _)) = self.fatal(now) {
+        let range = if let Some(reach) = self.fatal(now) {
             reach
         } else if let Some(knife) = self.shooter().filter(|&id| !is_bow(id)) {
-            self.attack_range(
-                Some(knife),
-                Some(Stack {
-                    id: knife,
-                    amount: 1,
-                    bless: 0,
-                    bound: false,
-                }),
-            )
+            self.attack_range(Some(knife), Some(stack(knife, 1)))
         } else if let Some(bow) = self.bow() {
             let Some(ammo) = self.ui.available_arrows(&self.hero) else {
                 return false;
@@ -2167,15 +2147,6 @@ impl Game {
         }
     }
 
-    fn blow(&mut self, share: u32, now: f64) -> u32 {
-        let s = self.hero.stats(self.ui.worn_items());
-        let strength = self.status.strength(now).unwrap_or(100);
-        let damage = u64::from(self.rng.range(s.min_attack, s.max_attack)) * u64::from(share) / 100
-            * u64::from(strength)
-            / 100;
-        damage.max(1) as u32
-    }
-
     fn in_fan(&self, origin: Vec2, aim: Vec2, reach: i32, half: f32) -> Vec<Target> {
         rules::geo::in_fan(self.spans(), origin, aim, reach, half)
     }
@@ -2222,7 +2193,7 @@ impl Game {
         if id == skill::WHIRLWIND_KICK_ID {
             cooldown = cooldown.max(1500.0);
         }
-        let (reach, mana, share) = (rank.distance, rank.mana, rank.weapon_share().unwrap_or(100));
+        let (reach, mana) = (rank.distance, rank.mana);
         let (skill_level, range, times, step_secs) =
             (skill.level, rank.range, rank.times, rank.step_secs);
         let (impact, wound) = skill::impact(id, magic.sort, rank.numbers, flight);
@@ -2310,17 +2281,7 @@ impl Game {
         };
         let quiver = match weapon {
             _ if !ranged => None,
-            rules::gear::KNIFE => self.knife().map(|id| {
-                (
-                    id,
-                    Stack {
-                        id,
-                        amount: u32::MAX,
-                        bless: 0,
-                        bound: false,
-                    },
-                )
-            }),
+            rules::gear::KNIFE => self.knife().map(|id| (id, stack(id, u32::MAX))),
             _ => self.bow().zip(self.ui.ready_arrows(&self.hero)),
         };
         if ranged {
@@ -2356,22 +2317,15 @@ impl Game {
             }
             (_, skill::OBLIVION) => {
                 (self.hero.haste_until, self.hero.haste_scale) = (now + duration, 1.5);
-                self.status.strength = Some((share, now + duration));
                 self.status.oblivion_until = now + duration;
                 self.sound.play(&self.vfs, "sound/wuseng-ballline.wav");
                 Some(duration)
             }
             (skill::CYCLONE | skill::SUPER_CYCLONE, _) => {
                 (self.hero.haste_until, self.hero.haste_scale) = (now + duration, 1.5);
-                if id == skill::SUPER_CYCLONE {
-                    self.status.strength = Some((share, now + duration));
-                }
                 Some(duration)
             }
-            (skill::SUPERMAN, _) => {
-                self.status.strength = Some((share, now + duration));
-                Some(duration)
-            }
+            (skill::SUPERMAN | skill::IRON_SHIRT, _) => Some(duration),
             (skill::FATAL_STRIKE, _) => {
                 (
                     self.status.fatal_strike_until,
@@ -2383,10 +2337,6 @@ impl Game {
             }
             (skill::FLY, _) => {
                 self.hero.fly_until = now + duration;
-                Some(duration)
-            }
-            (skill::IRON_SHIRT, _) => {
-                self.status.toughness = Some((share, now + duration));
                 Some(duration)
             }
             (_, skill::VORTEX) => {
@@ -2470,19 +2420,10 @@ impl Game {
         let mut arrows = Vec::new();
         if let Some((bow, quiver)) = quiver {
             let volley = represent == skill::VOLLEY;
-            // A volley shares one blow; a fan's arrows each strike their own.
-            let whole = shots
-                .first()
-                .filter(|_| volley)
-                .map_or(0, |_| self.blow(share, now));
             let count = shots.len();
             let knife = weapon == rules::gear::KNIFE;
             let art = self.effects.arrow(bow, quiver.id);
             for (k, &target) in shots.iter().enumerate() {
-                let damage = match volley {
-                    true => whole / count as u32 + if k == 0 { whole % count as u32 } else { 0 },
-                    false => self.blow(share, now),
-                };
                 let draw = if id == skill::MORTAL_WOUND {
                     if airborne_throw { 0.0 } else { skill::THROW_MS }
                 } else {
@@ -2498,7 +2439,6 @@ impl Game {
                 let origin = self.projectile_origin(now + draw.min(ms as f64), knife, action);
                 arrows.push(Arrow {
                     target,
-                    damage: damage.max(1),
                     art: art.clone(),
                     from: self.hero.pos,
                     origin,
@@ -2515,12 +2455,7 @@ impl Game {
             };
             if volley && !knife {
                 self.loose_held(u32::MAX);
-                self.held_arrows = Some(Stack {
-                    id: quiver.id,
-                    amount: spent,
-                    bless: 0,
-                    bound: false,
-                });
+                self.held_arrows = Some(stack(quiver.id, spent));
             } else if !knife {
                 for _ in 0..spent {
                     self.ui.inv.spend_arrow();
@@ -2537,7 +2472,7 @@ impl Game {
         {
             let rank_idx = skill_level.min(4);
             let count = [3, 3, 4, 4, 5][rank_idx];
-            self.chain_bolts(id, skill_level, first, share, range, count, now);
+            self.chain_bolts(id, skill_level, first, range, count, now);
             return;
         }
 
@@ -2580,13 +2515,11 @@ impl Game {
     }
 
     /// Representation 109 (Blackbeard's Rage): chains shots from hero through `first` and up to `count - 1` nearby targets.
-    #[allow(clippy::too_many_arguments)]
     fn chain_bolts(
         &mut self,
         id: u32,
         level: usize,
         first: Target,
-        share: u32,
         reach: i32,
         count: usize,
         now: f64,
@@ -2607,9 +2540,8 @@ impl Game {
             let flight = self.ui.magics[&id].ranks[level]
                 .art
                 .flight_ms(skill::LIGHT_CHAIN, delta.length());
-            let damage = self.blow(share, now);
             self.casts.push(Cast::bolt(
-                id, level, target, from, lift, delta, start, flight, damage,
+                id, level, target, from, lift, delta, start, flight,
             ));
             from = pos;
             lift = height;
@@ -2618,7 +2550,7 @@ impl Game {
     }
 
     /// Representation 109 starts each trace at the previous target after the last trace lands.
-    fn spark(&mut self, hit: Target, damage: u32, now: f64) {
+    fn spark(&mut self, hit: Target, now: f64) {
         let known = (self.hero.skills.iter())
             .find(|s| self.ui.magics[&s.id].sort == skill::SPARK)
             .and_then(|s| self.spell_rank(s.id));
@@ -2637,7 +2569,6 @@ impl Game {
         let art = &self.ui.magics[&id].ranks[skill.level].art;
         let mut source = hit;
         let mut start = now;
-        let mut damage = damage as u64;
         for target in near {
             let Some((from, lift)) = source.point(&self.monsters, &self.online.peers) else {
                 break;
@@ -2647,7 +2578,6 @@ impl Game {
             };
             let delta = pos - from;
             let flight = art.flight_ms(represent, delta.length());
-            damage = (damage * 80 / 100).max(1);
             self.casts.push(Cast::bolt(
                 id,
                 skill.level,
@@ -2657,7 +2587,6 @@ impl Game {
                 delta,
                 start,
                 flight,
-                damage as u32,
             ));
             source = target;
             start += flight;
@@ -2693,7 +2622,7 @@ impl Game {
             .unwrap_or_else(|| pose.feet - Vec2::new(0.0, pose.lift + 60.0))
     }
 
-    fn expanding_hits(&mut self, c: usize, now: f64, reach: i32, share: u32, wave: bool) {
+    fn expanding_hits(&mut self, c: usize, now: f64, reach: i32, wave: bool) {
         let cast = &self.casts[c];
         if cast.wounded {
             return;
@@ -2737,13 +2666,8 @@ impl Game {
             self.sound.impact(&self.vfs, &art.sound, now);
         }
         self.casts[c].front = front;
-        for target in hits {
-            let damage = self.blow(share, now);
-            if let Target::Monster(i) = target {
-                self.hit_monster(i, damage, Some(from), now);
-            }
-            self.casts[c].struck.push((Some(target), now));
-        }
+        let struck = hits.into_iter().map(|target| (Some(target), now));
+        self.casts[c].struck.extend(struck);
         let reach = rules::geo::front(Vec2::X * rules::geo::edge(reach));
         if (wave && age >= skill::WAVE_MS) || (!wave && front >= reach.min(skill::FLURRY_RADIUS)) {
             self.casts[c].wounded = true;
@@ -2753,7 +2677,7 @@ impl Game {
 
     /// Shuriken Vortex (`6010`): each pulse stops the hero (`ActOfAttacker=913` under forced `912`
     /// spin) while the shuriken ring goes out, striking targets as it reaches them.
-    fn vortex_hits(&mut self, c: usize, now: f64, reach: i32, share: u32, gap: f64) {
+    fn vortex_hits(&mut self, c: usize, now: f64, reach: i32, gap: f64) {
         if self.casts[c].wounded {
             return;
         }
@@ -2824,13 +2748,8 @@ impl Game {
                 .map(|(hit, _, _)| hit)
                 .collect();
             self.casts[c].front = front;
-            for target in hits {
-                if let Target::Monster(i) = target {
-                    let damage = self.blow(share, now);
-                    self.hit_monster(i, damage, Some(from), now);
-                }
-                self.casts[c].struck.push((Some(target), now));
-            }
+            let struck = hits.into_iter().map(|target| (Some(target), now));
+            self.casts[c].struck.extend(struck);
         }
         if done {
             let cast = &mut self.casts[c];
@@ -2848,7 +2767,7 @@ impl Game {
 
     /// FastBlade (`1045`) and ScentSword (`1046`): strike each in the line as it is cast, right as
     /// the art gets to it: FastBlade's beams erupt from the ground, ScentSword's swords drop first.
-    fn line_hits(&mut self, c: usize, now: f64, reach: i32, share: u32) {
+    fn line_hits(&mut self, c: usize, now: f64, reach: i32) {
         let cast = &self.casts[c];
         if cast.wounded {
             return;
@@ -2867,7 +2786,6 @@ impl Game {
         if age < 0.0 {
             return;
         }
-        let power = self.ui.magics[&id].ranks[level].power;
         let impact_ms = if shot {
             0.0
         } else if cross {
@@ -2910,17 +2828,8 @@ impl Game {
             .map(|&(t, _)| t)
             .filter(|&t| self.hostiles().any(|(h, ..)| h == t))
             .collect();
-        for target in ready {
-            let damage = if shot {
-                (self.hero.stats(self.ui.worn_items()).magic_attack + power).max(1)
-            } else {
-                self.blow(share, now)
-            };
-            if let Target::Monster(i) = target {
-                self.hit_monster(i, damage, Some(from), now);
-            }
-            self.casts[c].struck.push((Some(target), now));
-        }
+        let struck = ready.into_iter().map(|target| (Some(target), now));
+        self.casts[c].struck.extend(struck);
         if age >= front(reach) + impact_ms + 50.0 {
             self.casts[c].wounded = true;
             self.casts[c].wound = now;
@@ -3007,21 +2916,11 @@ impl Game {
                 continue;
             };
             let rank = &magic.ranks[level];
-            let (sort, power, reach, mut share) =
+            let (sort, power, reach, share) =
                 (magic.sort, rank.power, rank.range, rank.weapon_share());
-            if sort == skill::DANCE {
-                share = Some(skill::dance_share(level, self.casts[c].pulses));
-            }
-            if id == skill::SUPER_TWOFOLD
-                && self
-                    .aim_point(aim)
-                    .is_some_and(|at| rules::geo::within(at, self.world.cell_at(from), 3))
-            {
-                share = Some(rank.close_share);
-            }
             if sort == skill::VORTEX {
                 let gap = f64::from(rank.step_secs.max(1)) * 1000.0;
-                self.vortex_hits(c, now, reach, share.unwrap_or(100), gap);
+                self.vortex_hits(c, now, reach, gap);
                 continue;
             }
             if matches!(sort, skill::WAVE | skill::FLURRY) {
@@ -3031,7 +2930,7 @@ impl Game {
                 } else {
                     reach
                 };
-                self.expanding_hits(c, now, reach, share.unwrap_or(100), sort == skill::WAVE);
+                self.expanding_hits(c, now, reach, sort == skill::WAVE);
                 continue;
             }
             if matches!(sort, skill::LINE | skill::CROSS | skill::SKILL_SHOT) {
@@ -3045,7 +2944,6 @@ impl Game {
                     } else {
                         reach.max(4)
                     },
-                    share.unwrap_or(100),
                 );
                 continue;
             }
@@ -3082,7 +2980,6 @@ impl Game {
                 }
             }
             let rank = &self.ui.magics[&id].ranks[level];
-            let turn_target = share.is_some() || !rank.art.trace_effect.is_empty();
             let pulse_delay = rank.art.trace_delay;
             let (chance, secs, times, distance) =
                 (rank.percent, rank.step_secs, rank.times, rank.distance);
@@ -3124,22 +3021,19 @@ impl Game {
                 if arrow.launched && arrow.flight(arrow_destination(pos, lift), now).1 >= 1.0 {
                     let arrow = self.casts[c].arrows.remove(k);
                     let alive = self.target_alive(arrow.target);
-                    if alive && let Target::Monster(i) = arrow.target {
-                        self.hit_monster(i, arrow.damage, Some(arrow.from), now);
-                    }
                     if !arrow.knife {
                         self.casts[c].struck.push((Some(arrow.target), now));
                     }
                     self.sound.impact(&self.vfs, &sound, now);
                     if arrow.knife && alive {
-                        self.spark(arrow.target, arrow.damage, now);
+                        self.spark(arrow.target, now);
                     }
                     continue;
                 }
                 k += 1;
             }
             if self.casts[c].targets.is_none() && now >= land {
-                let settled = self.casts[c].damage.is_some();
+                let bolt = self.casts[c].damage.is_some();
                 let direct = || {
                     aim.target()
                         .filter(|&target| self.target_alive(target))
@@ -3158,7 +3052,7 @@ impl Game {
                         .collect()
                 };
                 let targets = match (sort, self.aim_point(aim)) {
-                    _ if settled => direct(),
+                    _ if bolt => direct(),
                     (skill::HEAL | skill::SERENITY | skill::STATUS | skill::DISPEL, _) => support(),
                     (skill::SHIELD_BLOCK | skill::OBLIVION, _) => vec![None],
                     (skill::DANCE, Some(aim_c)) => {
@@ -3244,7 +3138,6 @@ impl Game {
                 continue;
             }
             self.casts[c].wounded = true;
-            let set = self.casts[c].damage;
             for target in self.casts[c].targets.clone().unwrap_or_default() {
                 match (target, sort) {
                     (None, skill::STATUS) if id == skill::REFLECT_ID => {
@@ -3253,13 +3146,7 @@ impl Game {
                     (None, skill::STATUS) if id == skill::AZURE_SHIELD => {
                         self.status.barrier = Some((power, now + step));
                     }
-                    (None, skill::STATUS) if id == skill::INVISIBILITY => {
-                        self.status.invisible_until = now + step;
-                    }
-                    (None, skill::SHIELD_BLOCK) => {
-                        self.status.shield_block = Some((power, now + step))
-                    }
-                    (None, skill::STATUS | skill::OBLIVION) => {}
+                    (None, skill::STATUS | skill::OBLIVION | skill::SHIELD_BLOCK) => {}
                     (None, skill::SERENITY | skill::DISPEL) => self.status.cleanse(),
                     (None, _) => {
                         let max = self.hero.stats(self.ui.worn_items()).max_hp;
@@ -3288,15 +3175,7 @@ impl Game {
                             });
                         }
                         _ => {
-                            let had_black_spot = now < self.monsters[i].black_spot_until;
-                            let damage = match (set, sort, share) {
-                                (Some(damage), _, _) => damage,
-                                (_, _, Some(share)) => self.blow(share, now),
-                                _ => (self.hero.stats(self.ui.worn_items()).magic_attack + power)
-                                    .max(1),
-                            };
-                            self.hit_monster(i, damage, turn_target.then_some(from), now);
-                            self.apply_post_hit(i, (id, sort), (from, aim), had_black_spot, now);
+                            self.apply_post_hit(i, (id, sort), (from, aim), now);
                         }
                     },
                     (Some(_), _) => {}
@@ -3354,7 +3233,6 @@ impl Game {
         monster: usize,
         (id, sort): (u32, u32),
         (from, aim): (Vec2, Aim),
-        had_black_spot: bool,
         now: f64,
     ) {
         let cell = self.monsters[monster].cell;
@@ -3384,13 +3262,15 @@ impl Game {
                 self.try_black_spot(monster, now, true);
                 self.ready_eagle_eye(now);
             }
-            _ if id == skill::EAGLE_EYE && had_black_spot => self.adrenaline_rush(now),
+            _ if id == skill::EAGLE_EYE && now < self.monsters[monster].black_spot_until => {
+                self.adrenaline_rush(now);
+            }
             _ => self.try_black_spot(monster, now, false),
         }
     }
 
-    /// Fatal Strike on: its reach and share, if the hero holds what it needs and shoots nothing.
-    fn fatal(&self, now: f64) -> Option<(i32, u32)> {
+    /// Fatal Strike on: its reach, if the hero holds what it needs and shoots nothing.
+    fn fatal(&self, now: f64) -> Option<i32> {
         if now >= self.status.fatal_strike_until
             || self.hero.flying(now)
             || self.shooter().is_some()
@@ -3398,13 +3278,11 @@ impl Game {
             return None;
         }
         let (_, magic, rank) = self.spell_rank(skill::FATAL_STRIKE)?;
-        magic
-            .held(self.hands())
-            .then_some((rank.distance, rank.weapon_share()?))
+        magic.held(self.hands()).then_some(rank.distance)
     }
 
     /// The same, if the hero didn't flash to `target` of late.
-    fn fatal_strike(&self, target: Target, now: f64) -> Option<(i32, u32)> {
+    fn fatal_strike(&self, target: Target, now: f64) -> Option<i32> {
         let struck = |&(t, at): &_| t == target && now < at + skill::FATAL_STRIKE_AGAIN_MS;
         self.fatal(now)
             .filter(|_| !self.fatal_struck.iter().any(struck))
@@ -3420,6 +3298,15 @@ impl Game {
         }
     }
 
+    /// Whether a swing still reaches its foe.
+    fn lands(&self, strike: &PendingStrike) -> bool {
+        let from = self.world.world_to_cell(strike.from);
+        self.target_alive(strike.target)
+            && self
+                .target_cell(strike.target)
+                .is_some_and(|to| rules::geo::near(to, from, strike.range))
+    }
+
     fn fight(&mut self, now: f64, bow: Option<u32>, ammo: Option<Stack>, range: i32) {
         if self.hero.dead() {
             self.target = None;
@@ -3429,17 +3316,10 @@ impl Game {
         while s < self.strikes.len() {
             if now >= self.strikes[s].at {
                 let strike = self.strikes.remove(s);
-                let cell = self.world.world_to_cell(strike.from);
-                if self.target_alive(strike.target)
-                    && self
-                        .target_cell(strike.target)
-                        .is_some_and(|to| rules::geo::near(to, cell, strike.range))
+                if self.lands(&strike)
+                    && let Target::Monster(i) = strike.target
                 {
-                    let damage = self.blow(100, now);
-                    if let Target::Monster(i) = strike.target {
-                        self.hit_monster(i, damage, Some(strike.from), now);
-                        self.try_black_spot(i, now, false);
-                    }
+                    self.try_black_spot(i, now, false);
                 }
                 continue;
             }
@@ -3483,14 +3363,11 @@ impl Game {
                 continue;
             }
             let arrow = self.arrows.remove(k);
-            if let Target::Monster(i) = arrow.target {
-                self.hit_monster(i, arrow.damage, Some(arrow.from), now);
-            }
             if let Some(effect) = arrow.art.target_effect {
                 self.hit_fx.push((Some(arrow.target), effect, now));
             }
             if arrow.knife {
-                self.spark(arrow.target, arrow.damage, now);
+                self.spark(arrow.target, now);
             }
         }
         if self.hero.vortex(now) {
@@ -3501,7 +3378,7 @@ impl Game {
         let Some(target) = self.attack_target() else {
             return;
         };
-        if let Some((reach, share)) = self.fatal_strike(target, now)
+        if let Some(reach) = self.fatal_strike(target, now)
             && let Some(cell) = self.target_cell(target)
             && rules::geo::near(cell, self.hero.cell, reach)
         {
@@ -3517,24 +3394,10 @@ impl Game {
             if landing.is_none() {
                 return;
             }
-            let from = self.hero.pos;
             self.send_swing(target, 0);
             self.fatal_struck
                 .retain(|&(t, at)| t != target && now < at + skill::FATAL_STRIKE_AGAIN_MS);
             self.fatal_struck.push((target, now));
-            if let Target::Monster(i) = target {
-                #[cfg(test)]
-                if !self.online.knows_monster(self.monsters[i].id) {
-                    self.fatal_attack(
-                        self.online.id,
-                        landing.unwrap(),
-                        rules::geo::facing(self.hero.cell, cell),
-                        now,
-                    );
-                }
-                let damage = self.blow(share, now);
-                self.monster_blow(i, damage, Some(from), true, now);
-            }
             self.next_swing = now + skill::FATAL_STRIKE_GAP_MS;
             return;
         }
@@ -3577,7 +3440,6 @@ impl Game {
         self.next_cast = self.next_cast.max(now + hit);
         self.sound.action(&self.vfs, 3, self.model.stance(), action);
         if let Some((bow, ammo)) = bow.zip(ammo) {
-            let damage = self.blow(100, now);
             let knife = !is_arrow(ammo.id);
             if !knife {
                 self.ui.inv.spend_arrow();
@@ -3586,7 +3448,6 @@ impl Game {
             let origin = self.projectile_origin(release, knife, action);
             self.arrows.push(Arrow {
                 target,
-                damage,
                 art: self.effects.arrow(bow, ammo.id),
                 from: self.hero.pos,
                 origin,
@@ -3708,12 +3569,7 @@ impl Game {
         // A spell is cast from its distance, bow or not; a knife is its own ammunition.
         let bow = self.shooter().filter(|_| self.spell.is_none());
         let ammo = match bow {
-            Some(knife) if !is_bow(knife) => Some(Stack {
-                id: knife,
-                amount: 1,
-                bless: 0,
-                bound: false,
-            }),
+            Some(knife) if !is_bow(knife) => Some(stack(knife, 1)),
             Some(_) if self.attack_target().is_some() => self.ui.ready_arrows(&self.hero),
             _ => self.ui.inv.arrows(),
         };
@@ -3780,10 +3636,7 @@ impl Game {
                 self.hero.halt();
                 self.target = None;
                 self.foe = None;
-            } else if near(
-                self.fatal_strike(target, now)
-                    .map_or(range, |(reach, _)| reach),
-            ) {
+            } else if near(self.fatal_strike(target, now).unwrap_or(range)) {
                 self.hero.halt();
             } else if bow.is_none() || ammo.is_some() {
                 chase = Some((cell, range));
@@ -3949,15 +3802,8 @@ impl Game {
         self.combo_images
             .retain(|(_, _, at, life, _)| now < at + life);
         self.refresh_shadow(now);
-        for i in 0..self.monsters.len() {
-            if let Some(taken) = self.monsters[i].poisoned(now) {
-                let _ = taken;
-                #[cfg(test)]
-                if !self.online.knows_monster(self.monsters[i].id) {
-                    self.monsters[i].hp -= taken;
-                    self.monster_number(i, taken, now);
-                }
-            }
+        for m in &mut self.monsters {
+            m.poisoned(now);
         }
         if !self.hero.airborne()
             && let Some(action) = self.landing_action.take()
@@ -9599,6 +9445,14 @@ fn test_game() -> Option<Game> {
     Some(game)
 }
 
+/// The same, played by a class as the game master's bar makes it.
+#[cfg(test)]
+fn test_hero(class: usize, preset: gm::Preset) -> Option<Game> {
+    let mut game = test_game()?;
+    game.become_class(class, preset);
+    Some(game)
+}
+
 #[test]
 fn losing_focus_lets_go_of_held_modifiers() {
     let Some(game) = test_game() else { return };
@@ -9842,12 +9696,7 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
     game.monsters.clear();
     game.hit(Hit::Ride, Vec2::ZERO, 0.0);
     assert!(!game.hero.mounted, "no steed, no ride");
-    game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
-        id: 300000,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
+    wear(&mut game, Gear::Steed, 300000);
     let goal = game.hero.cell + IVec2::new(0, 6);
     game.hero.walk_to(&game.world, goal);
     assert!(game.hero.busy());
@@ -9859,12 +9708,7 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
 fn one_key_gets_on_and_off_the_steed() {
     let Some(mut game) = test_game() else { return };
     game.monsters.clear();
-    game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
-        id: 300172,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
+    wear(&mut game, Gear::Steed, 300172);
     let start = IVec2::new(300, 290);
     game.hero.blink(&game.world, start, 0.0);
     let press = |game: &mut Game, mods, now| {
@@ -9907,12 +9751,7 @@ fn one_key_gets_on_and_off_the_steed() {
 fn late_word_of_the_steed_never_undoes_the_key() {
     let Some(mut game) = test_game() else { return };
     game.monsters.clear();
-    game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
-        id: 300172,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
+    wear(&mut game, Gear::Steed, 300172);
     let on = rules::status::Status {
         mounted: true,
         ..rules::status::Status::default()
@@ -9939,12 +9778,7 @@ fn late_word_of_the_steed_never_undoes_the_key() {
 fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
     let Some(mut game) = test_game() else { return };
     game.monsters.clear();
-    game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
-        id: 300172,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
+    wear(&mut game, Gear::Steed, 300172);
     game.hero.vigor = 1000;
     let start = IVec2::new(300, 290);
     game.hero.blink(&game.world, start, 0.0);
@@ -10071,12 +9905,7 @@ fn floor_click_marks_walk_and_jump_landings() {
 fn dismounting_in_mid_air_waits_for_touchdown_and_toggles_cleanly() {
     let Some(mut game) = test_game() else { return };
     game.monsters.clear();
-    game.ui.inv.worn[Gear::Steed as usize] = Some(Stack {
-        id: 300000,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
+    wear(&mut game, Gear::Steed, 300000);
     game.hero.vigor = 1000;
     game.hit(Hit::Ride, Vec2::ZERO, 0.0);
     assert!(game.hero.mounted);
@@ -10232,12 +10061,12 @@ fn melee_strike_misses_a_monster_that_moves_out_of_reach() {
     game.update(0.0);
     let impact = game.strikes[0].at;
 
+    assert!(game.lands(&game.strikes[0]));
     let monster = &mut game.monsters[0];
-    let hp = monster.hp;
     monster.cell += IVec2::Y * 5;
     monster.pos = game.world.cell_to_world(monster.cell);
+    assert!(!game.lands(&game.strikes[0]));
     game.update(impact);
-    assert_eq!(game.monsters[0].hp, hp);
     assert!(game.strikes.is_empty());
 }
 
@@ -10246,18 +10075,8 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     let Some(mut game) = test_game() else { return };
     game.hero.profession = game.ui.profession("InternArcher").unwrap();
     let bow = 500209;
-    let ammo = Stack {
-        id: 1050000,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    };
-    game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
-        id: bow,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
+    let ammo = stack(1050000, 1);
+    wear(&mut game, Gear::Right, bow);
     game.ui.inv.bag = [None; ui::BAG];
     game.ui.inv.bag[0] = Some(ammo);
     game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
@@ -10273,7 +10092,6 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
 
     game.monsters[target].cell = origin + IVec2::new(23, 0);
     game.monsters[target].pos = game.world.cell_to_world(game.monsters[target].cell);
-    game.monsters[target].hp = 10_000;
     assert!(game.shortcut(KeyCode::KeyA, None, 0.0));
     assert_eq!(game.target, Some(target));
     game.update(0.0);
@@ -10293,33 +10111,25 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
 
     game.update(skill::DRAW_MS);
     assert!(game.arrows.first().unwrap().launched);
-    assert_eq!(game.monsters[target].hp, 10_000);
 
     game.update(2000.0);
     assert!(game.arrows.is_empty());
-    assert!(game.monsters[target].hp < 10_000);
-    let hp = game.monsters[target].hp;
     game.update(2010.0);
-    assert!(game.target.is_none() && game.strikes.is_empty());
-    assert_eq!(game.monsters[target].hp, hp);
+    assert!(game.target.is_none() && game.strikes.is_empty() && game.arrows.is_empty());
     assert_eq!(game.hero.cell, origin);
 }
 
 #[test]
 fn a_skill_key_casts_its_slot_on_the_monster_under_the_mouse() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(2, gm::Preset::Skilled);
+    let Some(mut game) = test_hero(2, gm::Preset::Skilled) else {
+        return;
+    };
     let id = game.ui.quick[0].unwrap();
     assert_eq!(game.ui.magics[&id].sort, skill::ATTACK);
     let i = game.monsters.iter().position(|m| m.alive()).unwrap();
     let body = game.monsters[i].pos
         - Vec2::new(0.0, game.monsters[i].lift + game.monsters[i].height() / 2.0);
-    // Drawing sets the shape a monster is hit by.
-    game.monsters[i].set_hull(vec![[
-        body - Vec2::splat(20.0),
-        body + Vec2::new(20.0, -20.0),
-        body + Vec2::new(0.0, 20.0),
-    ]]);
+    shape(&mut game, i, body);
 
     assert!(!game.shortcut(KeyCode::KeyQ, None, 0.0));
     assert!(!game.shortcut(KeyCode::KeyQ, Some(body + Vec2::splat(500.0)), 0.0));
@@ -10331,50 +10141,108 @@ fn a_skill_key_casts_its_slot_on_the_monster_under_the_mouse() {
 }
 
 #[cfg(test)]
-fn archer(game: &mut Game, arrows: u32) {
-    game.hero.profession = game.ui.profession("InternArcher").unwrap();
+fn learn(game: &mut Game, class: &str) {
+    game.hero.profession = game.ui.profession(class).unwrap();
     let skills = skill::class_skills(game.hero.profession.0)
         .into_iter()
         .map(|id| skill::Skill { id, level: 0 })
         .collect();
     teach(&mut game.hero, &mut game.ui, skills);
-    game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
-        id: 500209,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
-    game.ui.inv.worn[Gear::Left as usize] = Some(Stack {
-        id: 1050000,
-        amount: arrows,
-        bless: 0,
-        bound: false,
-    });
+}
+
+#[cfg(test)]
+fn archer(game: &mut Game, arrows: u32) {
+    learn(game, "InternArcher");
+    wear(game, Gear::Right, 500209);
+    game.ui.inv.worn[Gear::Left as usize] = Some(stack(1050000, arrows));
     game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
 }
 
 #[cfg(test)]
-fn place(game: &mut Game, offsets: &[IVec2]) {
+fn place(game: &mut Game, offsets: &[(i32, i32)]) {
     game.monsters.truncate(offsets.len());
     for (m, &off) in game.monsters.iter_mut().zip(offsets) {
-        m.cell = game.hero.cell + off;
+        m.cell = game.hero.cell + IVec2::from(off);
         m.pos = game.world.cell_to_world(m.cell);
-        m.hp = 10_000;
     }
 }
 
+/// Gives a monster the shape the mouse finds it by, as drawing it does.
+#[cfg(test)]
+fn shape(game: &mut Game, monster: usize, at: Vec2) {
+    game.monsters[monster].set_hull(vec![[
+        at - Vec2::splat(20.0),
+        at + Vec2::new(20.0, -20.0),
+        at + Vec2::new(0.0, 20.0),
+    ]]);
+}
+
+#[cfg(test)]
+fn wear(game: &mut Game, at: Gear, id: u32) {
+    game.ui.inv.worn[at as usize] = Some(stack(id, 1));
+}
+
+/// Moves the weapon a class's hero carries second into its hands.
+#[cfg(test)]
+fn draw_second(game: &mut Game) {
+    game.ui.inv.worn[Gear::Left as usize] = None;
+    game.ui.inv.worn[Gear::Right as usize] = game.ui.inv.bag[0].take();
+    game.refresh_model();
+}
+
+/// Those a spell has struck, once its blow has landed.
+#[cfg(test)]
+fn landed(game: &Game, id: u32) -> Vec<usize> {
+    let done = game.casts.iter().all(|c| c.id != id || c.wounded);
+    if done { struck(game, id) } else { Vec::new() }
+}
+
+/// The monsters a spell's casts have struck so far, each once.
+#[cfg(test)]
+fn struck(game: &Game, id: u32) -> Vec<usize> {
+    let mut struck: Vec<usize> = (game.casts.iter().filter(|c| c.id == id))
+        .flat_map(|c| &c.struck)
+        .filter_map(|(target, _)| match target {
+            Some(Target::Monster(i)) => Some(*i),
+            _ => None,
+        })
+        .collect();
+    struck.sort();
+    struck.dedup();
+    struck
+}
+
+/// Updates every `step` ms from `from` to `to`, both too.
+#[cfg(test)]
+fn run_on(game: &mut Game, from: f64, to: f64, step: f64) {
+    for k in 0..=((to - from) / step) as u32 {
+        game.update(from + f64::from(k) * step);
+    }
+}
+
+/// Where the mouse points at a cell so far from the hero.
+#[cfg(test)]
+fn off(game: &Game, x: i32, y: i32) -> Vec2 {
+    game.world.cell_to_world(game.hero.cell + IVec2::new(x, y))
+}
+
+/// The ground so many cells from the hero, for a spell to be aimed at.
+#[cfg(test)]
+fn ground(game: &Game, x: i32, y: i32) -> Aim {
+    Aim::Ground((game.hero.cell + IVec2::new(x, y)).as_vec2())
+}
+
 #[test]
-fn rapid_fire_looses_two_arrows_a_gap_apart_that_share_one_blow() {
+fn rapid_fire_looses_two_arrows_a_gap_apart() {
     let Some(mut game) = test_game() else { return };
     archer(&mut game, 5);
-    place(&mut game, &[IVec2::new(5, 0)]);
+    place(&mut game, &[(5, 0)]);
     game.spell = Some((8000, Aim::Role(Target::Monster(0))));
     game.update(0.0);
     let releases: Vec<f64> = game.casts[0].arrows.iter().map(|a| a.release).collect();
     let first = skill::DRAW_MS;
     assert_eq!(releases, [first, first + skill::VOLLEY_GAP_MS]);
     assert_eq!(game.ui.inv.arrows().unwrap().amount, 5);
-    let dealt: u32 = game.casts[0].arrows.iter().map(|a| a.damage).sum();
     game.update(first + 50.0);
     assert_eq!(game.ui.inv.arrows().unwrap().amount, 4);
     // The second arrow leaves from where the archer has stepped to.
@@ -10382,95 +10250,41 @@ fn rapid_fire_looses_two_arrows_a_gap_apart_that_share_one_blow() {
     game.hero.pos = game.world.cell_to_world(game.hero.cell);
     game.update(1000.0);
     assert_eq!(game.casts[0].arrows.last().unwrap().from, game.hero.pos);
-    for t in (11..40).map(|k| k as f64 * 100.0) {
-        game.update(t);
-    }
+    run_on(&mut game, 1100.0, 3900.0, 100.0);
     assert_eq!(game.ui.inv.arrows().unwrap().amount, 3);
     assert!(game.casts.iter().all(|c| c.arrows.is_empty()));
-    assert_eq!(game.monsters[0].hp, 10_000 - dealt);
+    assert_eq!(game.casts[0].struck.len(), 2);
 }
 
 #[test]
-fn scatter_shoots_each_monster_in_its_fan_and_not_behind() {
-    let Some(mut game) = test_game() else { return };
-    archer(&mut game, 20);
-    place(
-        &mut game,
-        &[
-            IVec2::new(6, 0),
-            IVec2::new(4, 3),
-            IVec2::new(-5, 0),
-            IVec2::new(20, 0),
-        ],
-    );
-    let aim = game.hero.cell + IVec2::new(8, 0);
-    game.spell = Some((8001, Aim::Ground(aim.as_vec2())));
-    game.update(0.0);
-    let shots: Vec<_> = game.casts[0].arrows.iter().map(|a| a.target).collect();
-    assert_eq!(shots, [Target::Monster(1), Target::Monster(0)]);
-    assert_eq!(game.ui.inv.arrows().unwrap().amount, 18);
+fn scatter_shoots_the_nearest_in_its_fan_it_has_arrows_for() {
+    for (arrows, shot, left) in [(20, vec![1, 0], Some(18)), (1, vec![1], None)] {
+        let Some(mut game) = test_game() else { return };
+        archer(&mut game, arrows);
+        // The third is behind, and the last too far.
+        place(&mut game, &[(6, 0), (4, 3), (-5, 0), (20, 0)]);
+        game.spell = Some((8001, ground(&game, 8, 0)));
+        game.update(0.0);
+        let shots: Vec<_> = game.casts[0].arrows.iter().map(|a| a.target).collect();
+        let foes: Vec<_> = shot.into_iter().map(Target::Monster).collect();
+        assert_eq!(shots, foes);
+        assert_eq!(game.ui.inv.arrows().map(|a| a.amount), left);
+    }
 }
 
 #[test]
-fn scatter_shoots_only_the_nearest_it_has_arrows_for() {
+fn toxic_fog_poisons_around_its_cell_until_it_wears_off() {
     let Some(mut game) = test_game() else { return };
-    archer(&mut game, 1);
-    place(&mut game, &[IVec2::new(6, 0), IVec2::new(4, 3)]);
-    game.spell = Some((
-        8001,
-        Aim::Ground((game.hero.cell + IVec2::new(8, 0)).as_vec2()),
-    ));
-    game.update(0.0);
-    let shots: Vec<_> = game.casts[0].arrows.iter().map(|a| a.target).collect();
-    assert_eq!(shots, [Target::Monster(1)]);
-    assert_eq!(game.ui.inv.arrows(), None);
-}
-
-#[test]
-fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
-    let Some(mut game) = test_game() else { return };
-    game.hero.profession = game.ui.profession("InternNinja").unwrap();
-    let skills = skill::class_skills(game.hero.profession.0)
-        .into_iter()
-        .map(|id| skill::Skill { id, level: 0 })
-        .collect();
-    teach(&mut game.hero, &mut game.ui, skills);
-    game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
-        id: 410309,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
-    place(
-        &mut game,
-        &[
-            IVec2::new(6, 0),
-            IVec2::new(6, 4),
-            IVec2::new(6, 5),
-            IVec2::new(-6, 0),
-        ],
-    );
-    let at = game.world.cell_to_world(game.hero.cell + IVec2::new(6, 0));
+    learn(&mut game, "InternNinja");
+    wear(&mut game, Gear::Right, 410309);
+    place(&mut game, &[(6, 0), (6, 4), (6, 5), (-6, 0)]);
+    let at = off(&game, 6, 0);
     // Twofold Blades wants a katana; the fog nothing.
-    game.monsters[0].set_hull(vec![[
-        at - Vec2::splat(20.0),
-        at + Vec2::new(20.0, -20.0),
-        at + Vec2::new(0.0, 20.0),
-    ]]);
+    shape(&mut game, 0, at);
     assert!(!game.aim_spell(6000, at, 0.0));
-    game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
-        id: 601309,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
+    wear(&mut game, Gear::Right, 601309);
     assert!(!game.aim_spell(6000, at, 0.0));
-    game.ui.inv.worn[Gear::Left as usize] = Some(Stack {
-        id: 601309,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
+    wear(&mut game, Gear::Left, 601309);
     assert!(game.aim_spell(6000, at, 0.0));
     assert!(game.aim_spell(6001, at, 0.0));
     // A seed whose roll lands the fog.
@@ -10481,52 +10295,42 @@ fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
     let i = (0..2)
         .find(|&i| game.monsters[i].poison.is_some())
         .expect("the fog lands with this seed");
-    game.monsters[i].hp = 3;
-    for t in 1..30 {
-        game.update(5000.0 + t as f64 * 3000.0);
-    }
-    assert_eq!(game.monsters[i].hp, 1);
+    run_on(&mut game, 8000.0, 92_000.0, 3000.0);
     assert!(game.monsters[i].poison.is_none());
 }
 
 #[test]
 fn archer_throws_the_knife_before_transforming() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(2, gm::Preset::Skilled);
-    game.ui.inv.worn[Gear::Left as usize] = None;
-    game.ui.inv.worn[Gear::Right as usize] = game.ui.inv.bag[0].take();
-    game.refresh_model();
-    place(&mut game, &[IVec2::new(6, 0)]);
+    let Some(mut game) = test_hero(2, gm::Preset::Skilled) else {
+        return;
+    };
+    draw_second(&mut game);
+    place(&mut game, &[(6, 0)]);
     let from = game.hero.cell;
     assert!(game.attack_nearest(0.0));
     game.update(0.0);
     let arrow = game.arrows.first().unwrap();
     assert!(arrow.knife);
     assert!(arrow.origin.is_finite());
+    let first = arrow.release;
     assert_eq!(game.model.armor(), rules::hero::SHADOW_ARMOR);
 
+    game.update(first);
+    assert!(game.arrows[0].launched);
     game.update(1000.0);
-    assert!(game.monsters[0].hp < 10_000);
+    assert!(game.arrows.iter().all(|a| a.release > first), "it landed");
     assert_eq!(game.hero.cell, from);
 }
 
 #[test]
 fn a_knife_in_hand_puts_on_the_suit_and_its_skills() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(2, gm::Preset::Skilled);
-    let knife = game.ui.inv.bag[0].take();
-    game.ui.inv.worn[Gear::Right as usize] = knife;
-    game.ui.inv.worn[Gear::Left as usize] = None;
-    place(
-        &mut game,
-        &[IVec2::new(6, 0), IVec2::new(6, 2), IVec2::new(-6, 0)],
-    );
-    let at = game.world.cell_to_world(game.hero.cell + IVec2::new(6, 0));
-    game.monsters[0].set_hull(vec![[
-        at - Vec2::splat(20.0),
-        at + Vec2::new(20.0, -20.0),
-        at + Vec2::new(0.0, 20.0),
-    ]]);
+    let Some(mut game) = test_hero(2, gm::Preset::Skilled) else {
+        return;
+    };
+    draw_second(&mut game);
+    place(&mut game, &[(6, 0), (6, 2), (-6, 0)]);
+    let at = off(&game, 6, 0);
+    shape(&mut game, 0, at);
 
     game.update(0.0);
     game.update(1000.0);
@@ -10539,34 +10343,14 @@ fn a_knife_in_hand_puts_on_the_suit_and_its_skills() {
     let knife = game.arrows.first().unwrap();
     assert!(knife.knife);
     game.target = None;
-    for t in 1..30 {
-        game.update(2000.0 + t as f64 * 100.0);
-    }
-    assert!(game.monsters[0].hp < 10_000 && game.arrows.is_empty());
+    run_on(&mut game, 2100.0, 4900.0, 100.0);
+    assert!(game.arrows.is_empty());
 
     // Dagger Storm lands four times, a second apart, on those around its cell.
-    let hp = [0, 1, 2].map(|i| game.monsters[i].hp);
-    game.spell = Some((
-        11600,
-        Aim::Ground((game.hero.cell + IVec2::new(6, 1)).as_vec2()),
-    ));
-    game.update(10_000.0);
-    let mut landed = 0;
-    for t in 1..60 {
-        game.update(10_000.0 + t as f64 * 100.0);
-        if t % 10 == 0 {
-            landed = game
-                .casts
-                .iter()
-                .filter(|c| c.id == 11600)
-                .map(|c| c.struck.len())
-                .sum::<usize>();
-        }
-    }
-    assert_eq!(landed, 8);
-    assert!(
-        game.monsters[0].hp < hp[0] && game.monsters[1].hp < hp[1] && game.monsters[2].hp == hp[2]
-    );
+    game.spell = Some((11600, ground(&game, 6, 1)));
+    run_on(&mut game, 10_000.0, 15_000.0, 100.0);
+    assert_eq!(game.casts.last().unwrap().struck.len(), 8);
+    assert_eq!(landed(&game, 11600), [0, 1]);
 
     // The knife out of hand ends the form.
     game.ui.inv.worn[Gear::Right as usize] = None;
@@ -10577,11 +10361,11 @@ fn a_knife_in_hand_puts_on_the_suit_and_its_skills() {
 
 #[test]
 fn mortal_wound_releases_from_the_moving_hero_during_a_jump() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(2, gm::Preset::Skilled);
-    game.ui.inv.worn[Gear::Right as usize] = game.ui.inv.bag[0].take();
-    game.ui.inv.worn[Gear::Left as usize] = None;
-    place(&mut game, &[IVec2::new(-6, 0)]);
+    let Some(mut game) = test_hero(2, gm::Preset::Skilled) else {
+        return;
+    };
+    draw_second(&mut game);
+    place(&mut game, &[(-6, 0)]);
     let landing = game.hero.cell + IVec2::new(7, 0);
     game.hero.jump_to(landing);
     game.update(0.0);
@@ -10616,54 +10400,38 @@ fn mortal_wound_releases_from_the_moving_hero_during_a_jump() {
 #[test]
 fn thunder_and_twofold_use_their_own_hit_timing_and_facing() {
     let Some(mut game) = test_game() else { return };
-    place(&mut game, &[IVec2::new(2, 0)]);
+    place(&mut game, &[(2, 0)]);
     let toward_target = role::facing(game.monsters[0].pos - game.hero.pos);
-    let toward_caster = role::facing(game.hero.pos - game.monsters[0].pos);
-    let facing = game.monsters[0].pose(0.0, &game.vfs, &game.db).facing_deg;
     game.spell = Some((1000, Aim::Role(Target::Monster(0))));
     game.cast_spell(0.0);
     assert_eq!(game.hero.facing(), toward_target);
     game.spells_land(315.0);
-    assert_eq!(game.monsters[0].hp, 10_000);
+    assert!(landed(&game, 1000).is_empty());
     game.spells_land(316.0);
-    assert_eq!(
-        game.monsters[0].pose(316.0, &game.vfs, &game.db).facing_deg,
-        facing
-    );
-    assert!(game.monsters[0].hp < 10_000);
+    assert_eq!(landed(&game, 1000), [0]);
 
     game.become_class(3, gm::Preset::Skilled);
-    game.monsters[0].hp = 10_000;
     game.spell = Some((skill::TWOFOLD, Aim::Role(Target::Monster(0))));
     let start = 2000.0;
     let beat = skill::TWOFOLD_BEAT_MS;
     game.update(start);
     assert_eq!(game.hero.facing(), toward_target);
-    game.update(start + beat - 1.0);
-    assert_eq!(game.monsters[0].hp, 10_000);
-    game.update(start + beat);
-    let hp = game.monsters[0].hp;
-    assert!(hp < 10_000);
-    assert_eq!(
-        game.monsters[0]
-            .pose(start + beat, &game.vfs, &game.db)
-            .facing_deg,
-        toward_caster
-    );
-    game.update(start + 2.0 * beat - 1.0);
-    assert_eq!(game.monsters[0].hp, hp);
+    for (at, left) in [(beat - 1.0, 2), (beat, 1), (2.0 * beat - 1.0, 1)] {
+        game.update(start + at);
+        let cast = game.casts.last().unwrap();
+        assert_eq!((cast.pulses, cast.wounded), (left, false), "at {at}");
+    }
     game.update(start + 2.0 * beat);
-    assert!(game.monsters[0].hp < hp);
+    assert_eq!(landed(&game, skill::TWOFOLD), [0]);
     assert_eq!(game.casts.last().unwrap().struck.len(), 1);
 }
 
 #[test]
 fn shadow_suit_stays_the_same_and_wave_follows_aim_from_the_caster() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(2, gm::Preset::Skilled);
-    game.ui.inv.worn[Gear::Right as usize] = game.ui.inv.bag[0].take();
-    game.ui.inv.worn[Gear::Left as usize] = None;
-    game.refresh_model();
+    let Some(mut game) = test_hero(2, gm::Preset::Skilled) else {
+        return;
+    };
+    draw_second(&mut game);
     let armour = game.model.armor();
     let cell = game.hero.cell;
     for level in [1, 130] {
@@ -10671,123 +10439,84 @@ fn shadow_suit_stays_the_same_and_wave_follows_aim_from_the_caster() {
         game.update(1000.0);
         assert_eq!(game.model.armor(), 899_050);
     }
-    place(
-        &mut game,
-        &[
-            IVec2::new(4, 0),
-            IVec2::new(14, 0),
-            IVec2::new(-6, 0),
-            IVec2::new(8, 10),
-            IVec2::new(3, 9),
-        ],
-    );
+    place(&mut game, &[(4, 0), (14, 0), (-6, 0), (8, 10), (3, 9)]);
     let cursor = game.world.cell_to_world(cell + IVec2::new(20, 0));
-    let hp = game.monsters[0].hp;
     assert!(game.aim_spell(11650, cursor, 2000.0));
     game.update(2000.0);
     assert_eq!(game.hero.cell, cell);
     assert_eq!(game.casts.last().unwrap().from, game.hero.pos);
-    assert_eq!(game.monsters[0].hp, hp);
-    assert_eq!(game.monsters[1].hp, hp);
+    assert!(struck(&game, 11650).is_empty());
     game.update(2250.0);
-    assert!(game.monsters[0].hp < hp);
-    assert_eq!(game.monsters[0].numbers.last().unwrap().start, 2250.0);
-    assert_eq!(game.monsters[1].hp, hp);
+    let first = (Some(Target::Monster(0)), 2250.0);
+    assert_eq!(game.casts.last().unwrap().struck, [first]);
     game.update(2600.0);
-    assert!(game.monsters[1].hp < hp);
-    assert_eq!(game.monsters[2].hp, hp);
-    assert!(game.monsters[3].hp < hp);
-    assert_eq!(game.monsters[4].hp, hp);
+    assert_eq!(struck(&game, 11650), [0, 1, 3]);
 
     assert!(game.aim_spell(11610, game.hero.pos, 3300.0));
     game.update(3300.0);
     assert!(game.hero.flurry_until > 3300.0);
-    assert_eq!(game.monsters[2].hp, hp);
+    assert!(!struck(&game, 11610).contains(&2));
     game.update(3650.0);
-    assert!(game.monsters[2].hp < hp);
+    assert!(struck(&game, 11610).contains(&2));
 
     assert_eq!(game.model.armor(), armour);
 }
 
 #[test]
 fn kinetic_spark_carries_a_knife_on_to_four_near_monsters() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(2, gm::Preset::Skilled);
-    place(&mut game, &[0, 1, 2, 3, 4, 5].map(|k| IVec2::new(6, k - 2)));
+    let Some(mut game) = test_hero(2, gm::Preset::Skilled) else {
+        return;
+    };
+    place(&mut game, &[0, 1, 2, 3, 4, 5].map(|k| (6, k - 2)));
     game.monsters[5].cell += IVec2::new(9, 0);
     for _ in 0..100 {
-        game.spark(Target::Monster(0), 1000, 0.0);
+        game.spark(Target::Monster(0), 0.0);
         if !game.casts.is_empty() {
             break;
         }
     }
-    let sparks: Vec<_> = game.casts.iter().map(|c| (c.aim, c.damage)).collect();
-    assert_eq!(sparks.len(), 4);
-    assert!(
-        sparks
-            .iter()
-            .all(|(aim, _)| !matches!(aim, Aim::Role(Target::Monster(0 | 5))))
-    );
-    assert_eq!(
-        sparks.iter().map(|s| s.1).collect::<Vec<_>>(),
-        [800, 640, 512, 409].map(Some)
-    );
+    let id = game.casts[0].id;
+    assert_eq!(game.casts.len(), 4);
+    let mut aims = game.casts.iter().map(|c| c.aim);
+    assert!(aims.all(|aim| !matches!(aim, Aim::Role(Target::Monster(0 | 5)))));
     assert!(
         game.casts
             .windows(2)
             .all(|pair| pair[1].start == pair[0].land)
     );
-    for t in 1..60 {
-        game.update(t as f64 * 100.0);
-    }
-    assert_eq!(game.monsters.iter().filter(|m| m.hp < 10_000).count(), 4);
+    run_on(&mut game, 100.0, 3000.0, 100.0);
+    assert_eq!(landed(&game, id), [1, 2, 3, 4]);
 }
 
 #[test]
 fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(3, gm::Preset::Skilled);
-    place(
-        &mut game,
-        &[IVec2::new(4, 0), IVec2::new(3, 0), IVec2::new(9, 0)],
-    );
+    let Some(mut game) = test_hero(3, gm::Preset::Skilled) else {
+        return;
+    };
+    place(&mut game, &[(4, 0), (3, 0), (9, 0)]);
     let at0 = game.monsters[0].pos;
-    game.monsters[0].set_hull(vec![[
-        at0 - Vec2::splat(20.0),
-        at0 + Vec2::new(20.0, -20.0),
-        at0 + Vec2::new(0.0, 20.0),
-    ]]);
+    shape(&mut game, 0, at0);
 
     // Katanas equipped: Scythe skills must be rejected.
     assert!(!game.aim_spell(11170, at0, 0.0));
     assert!(!game.aim_spell(11180, at0, 0.0));
 
     // Equip the Ninja Scythe (511) from bag[0].
-    let scythe = game.ui.inv.bag[0]
-        .take()
-        .expect("Ninja preset carries a scythe");
-    assert_eq!(scythe.id / 1000, 511);
-    game.ui.inv.worn[Gear::Right as usize] = Some(scythe);
-    game.ui.inv.worn[Gear::Left as usize] = None;
+    draw_second(&mut game);
+    assert_eq!(game.ui.inv.worn(Gear::Right).unwrap() / 1000, 511);
     game.refresh_model();
 
     // Bloody Scythe shows the impact first and wounds at 500 ms.
     game.spell = Some((11170, Aim::Hero));
     game.update(0.0);
     game.update(499.0);
-    assert_eq!(game.monsters[0].hp, 10_000);
+    assert!(landed(&game, 11170).is_empty());
     game.update(500.0);
-    assert!(
-        game.monsters[0].hp < 10_000
-            && game.monsters[1].hp < 10_000
-            && game.monsters[2].hp == 10_000
-    );
-    assert_eq!(game.monsters[0].numbers.last().unwrap().start, 500.0);
+    assert_eq!(landed(&game, 11170), [0, 1]);
 
     // Mortal Drag elongates the scythe, hooks at DRAG_HOOK_MS, and swings target behind the hero.
     let origin = game.hero.cell;
     let start_cell = game.monsters[0].cell;
-    let hp_before = game.monsters[0].hp;
     game.spell = Some((11180, Aim::Role(Target::Monster(0))));
     game.update(2000.0);
     game.update(2400.0);
@@ -10803,7 +10532,7 @@ fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
     assert!(game.monsters[0].lift > 0.0, "target should arc during drag");
     game.update(2000.0 + skill::DRAG_HOOK_MS + skill::DRAG_SWING_MS + 50.0);
     assert_eq!(game.hero.r_weapon_scale, 1.0);
-    assert!(game.monsters[0].hp < hp_before);
+    assert_eq!(landed(&game, 11180), [0]);
     assert!(
         game.monsters[0].cell.x < origin.x,
         "target must land behind hero (got {:?} vs hero {:?})",
@@ -10818,21 +10547,13 @@ fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
 
 #[test]
 fn ninja_bloody_scythe_casts_while_moving_and_charging() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(3, gm::Preset::Skilled);
-    let scythe = game.ui.inv.bag[0]
-        .take()
-        .expect("Ninja preset carries a scythe");
-    assert_eq!(scythe.id / 1000, 511);
-    game.ui.inv.worn[Gear::Right as usize] = Some(scythe);
-    game.ui.inv.worn[Gear::Left as usize] = None;
+    let Some(mut game) = test_hero(3, gm::Preset::Skilled) else {
+        return;
+    };
+    draw_second(&mut game);
+    assert_eq!(game.ui.inv.worn(Gear::Right).unwrap() / 1000, 511);
     // Equip a Riding Crop (203009) so mounted combat stays mounted.
-    game.ui.inv.worn[Gear::Crop as usize] = Some(Stack {
-        id: 203009,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
+    wear(&mut game, Gear::Crop, 203009);
     game.hero.mounted = true;
     game.hero.run = true;
     game.hero.vigor = 1000;
@@ -10886,27 +10607,22 @@ fn ninja_bloody_scythe_casts_while_moving_and_charging() {
 
 #[test]
 fn a_monks_palm_strikes_ahead_and_its_kick_all_round() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(4, gm::Preset::Skilled);
-    place(
-        &mut game,
-        &[IVec2::new(2, 0), IVec2::new(-2, 0), IVec2::new(6, 0)],
-    );
-    let hurt = |game: &Game| [0, 1, 2].map(|i| game.monsters[i].hp < 10_000);
+    let Some(mut game) = test_hero(4, gm::Preset::Skilled) else {
+        return;
+    };
+    place(&mut game, &[(2, 0), (-2, 0), (6, 0)]);
     let aim = game.hero.cell + IVec2::new(4, 0);
     game.spell = Some((10381, Aim::Ground(aim.as_vec2())));
     game.update(0.0);
     game.update(249.0);
-    assert_eq!(hurt(&game), [false; 3]);
+    assert!(landed(&game, 10381).is_empty());
     game.update(250.0);
-    assert_eq!(hurt(&game), [true, false, false]);
+    assert_eq!(landed(&game, 10381), [0]);
 
-    let hp = game.monsters[0].hp;
     game.spell = Some((skill::WHIRLWIND_KICK_ID, Aim::Hero));
     game.update(1500.0);
     game.update(1800.0);
-    assert!(game.monsters[0].hp < hp);
-    assert_eq!(hurt(&game), [true, true, false]);
+    assert_eq!(landed(&game, skill::WHIRLWIND_KICK_ID), [0, 1]);
     game.update(1950.0);
     assert!(game.monsters[0].lift > 0.0, "it kicks them off the ground");
     // Not again before its cooldown.
@@ -10921,95 +10637,76 @@ fn a_monks_palm_strikes_ahead_and_its_kick_all_round() {
 
 #[test]
 fn blade_tempest_marks_whom_it_passes_and_readies_eagle_eye() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(5, gm::Preset::Skilled);
+    let Some(mut game) = test_hero(5, gm::Preset::Skilled) else {
+        return;
+    };
     let origin = game.hero.cell;
-    place(
-        &mut game,
-        &[IVec2::new(3, 0), IVec2::new(6, 0), IVec2::new(15, 0)],
-    );
+    place(&mut game, &[(3, 0), (6, 0), (15, 0)]);
     game.cooldowns.insert(skill::EAGLE_EYE, 99_999.0);
     game.spell = Some((11110, Aim::Ground((origin + IVec2::new(8, 0)).as_vec2())));
     game.update(0.0);
     game.update(300.0);
     assert!(game.hero.cell.x > origin.x);
-    assert!(game.monsters[0].hp < 10_000 && game.monsters[1].hp < 10_000);
-    assert_eq!(game.monsters[2].hp, 10_000);
+    assert_eq!(landed(&game, 11110), [0, 1]);
     assert!(game.monsters[0].black_spot_until > 300.0);
     assert_eq!(game.cooldowns.get(&skill::EAGLE_EYE), None);
 
     // Shooting one so marked readies Eagle Eye again.
-    let hp = game.monsters[0].hp;
     game.spell = Some((skill::EAGLE_EYE, Aim::Role(Target::Monster(0))));
     game.update(1500.0);
     game.update(2500.0);
-    assert!(game.monsters[0].hp < hp);
+    assert_eq!(landed(&game, skill::EAGLE_EYE), [0]);
     assert_eq!(game.cooldowns.get(&skill::EAGLE_EYE), None);
 }
 
 #[test]
 fn gale_bomb_throws_back_those_it_hits() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(5, gm::Preset::Skilled);
-    place(&mut game, &[IVec2::new(4, 0), IVec2::new(14, 0)]);
+    let Some(mut game) = test_hero(5, gm::Preset::Skilled) else {
+        return;
+    };
+    place(&mut game, &[(4, 0), (14, 0)]);
     let before = [0, 1].map(|i| game.monsters[i].cell);
-    game.spell = Some((
-        11070,
-        Aim::Ground((game.hero.cell + IVec2::new(3, 0)).as_vec2()),
-    ));
-    for t in 0..25 {
-        game.update(f64::from(t) * 100.0);
-    }
-    assert!(game.monsters[0].hp < 10_000);
+    game.spell = Some((11070, ground(&game, 3, 0)));
+    run_on(&mut game, 0.0, 2400.0, 100.0);
+    assert_eq!(landed(&game, 11070), [0]);
     assert!(game.monsters[0].cell.x > before[0].x);
-    assert_eq!(
-        (game.monsters[1].hp, game.monsters[1].cell),
-        (10_000, before[1])
-    );
+    assert_eq!(game.monsters[1].cell, before[1]);
 }
 
 #[test]
 fn cannon_barrage_strikes_once_around_its_spot() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(5, gm::Preset::Skilled);
-    place(&mut game, &[IVec2::new(4, 0), IVec2::new(4, 1)]);
+    let Some(mut game) = test_hero(5, gm::Preset::Skilled) else {
+        return;
+    };
+    place(&mut game, &[(4, 0), (4, 1)]);
     let barrage = skill::CANNON_BARRAGE_ID;
     let start = 1000.0;
-    let aim = game.world.cell_to_world(game.hero.cell + IVec2::new(4, 0));
+    let aim = off(&game, 4, 0);
     assert!(game.aim_spell(barrage, aim, start));
-    for t in 0..20 {
-        game.update(start + f64::from(t) * 100.0);
-    }
-    let hp = [0, 1].map(|i| game.monsters[i].hp);
-    assert!(hp.iter().all(|&hp| hp < 10_000));
+    run_on(&mut game, start, start + 1900.0, 100.0);
+    assert_eq!(landed(&game, barrage), [0, 1]);
     assert!(!game.aim_spell(barrage, aim, start + 5000.0), "too soon");
 }
 
 #[test]
 fn blackbeards_rage_leaps_on_to_everyone_near() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(5, gm::Preset::Maxed);
+    let Some(mut game) = test_hero(5, gm::Preset::Maxed) else {
+        return;
+    };
     let pistol = (data::get().all_items()).find(|i| i.id / 1000 == 612);
-    game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
-        id: pistol.unwrap().id,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
-    let near = [(4, 0), (5, 1), (5, -1), (6, 0), (6, 1)];
-    place(&mut game, &near.map(IVec2::from));
+    wear(&mut game, Gear::Right, pistol.unwrap().id);
+    place(&mut game, &[(4, 0), (5, 1), (5, -1), (6, 0), (6, 1)]);
     let start = 1000.0;
     game.spell = Some((skill::BLACKBEARDS_RAGE_ID, Aim::Role(Target::Monster(0))));
-    for t in 0..30 {
-        game.update(start + f64::from(t) * 100.0);
-    }
-    assert!(game.monsters.iter().all(|m| m.hp < 10_000));
+    run_on(&mut game, start, start + 2900.0, 100.0);
+    assert_eq!(landed(&game, skill::BLACKBEARDS_RAGE_ID), [0, 1, 2, 3, 4]);
 }
 
 #[test]
 fn failed_skill_cast_does_not_interrupt_walking() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(5, gm::Preset::Skilled);
+    let Some(mut game) = test_hero(5, gm::Preset::Skilled) else {
+        return;
+    };
     let dest = game.hero.cell + IVec2::new(10, 0);
     let aim = game.world.cell_to_world(dest);
     game.hero.walk_to(&game.world, dest);
@@ -11028,10 +10725,11 @@ fn failed_skill_cast_does_not_interrupt_walking() {
 
 #[test]
 fn blocked_blade_tempest_still_faces_cursor() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(5, gm::Preset::Skilled);
-    let east = game.world.cell_to_world(game.hero.cell + IVec2::new(6, 0));
-    let west = game.world.cell_to_world(game.hero.cell + IVec2::new(-6, 0));
+    let Some(mut game) = test_hero(5, gm::Preset::Skilled) else {
+        return;
+    };
+    let east = off(&game, 6, 0);
+    let west = off(&game, -6, 0);
     game.hero.dash(
         0.0,
         east,
@@ -11065,8 +10763,9 @@ fn blocked_blade_tempest_still_faces_cursor() {
 
 #[test]
 fn directional_skill_effect_faces_this_cast_not_the_last() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(5, gm::Preset::Skilled);
+    let Some(mut game) = test_hero(5, gm::Preset::Skilled) else {
+        return;
+    };
     let mut now = 0.0;
     let mut facings = Vec::new();
     for step in [IVec2::new(6, 0), IVec2::new(0, -6), IVec2::new(-6, 0)] {
@@ -11093,8 +10792,9 @@ fn directional_skill_effect_faces_this_cast_not_the_last() {
 
 #[test]
 fn cyclone_quickens_jumps_too() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(0, gm::Preset::Skilled);
+    let Some(mut game) = test_hero(0, gm::Preset::Skilled) else {
+        return;
+    };
     let home = game.hero.cell;
     let jump = |game: &mut Game, to: IVec2, start: f64| {
         game.hero.jump_to(to);
@@ -11205,9 +10905,10 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
 
 #[test]
 fn a_held_attack_key_goes_on_to_the_next_foe() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(0, gm::Preset::Maxed);
-    place(&mut game, &[IVec2::new(1, 0), IVec2::new(2, 0)]);
+    let Some(mut game) = test_hero(0, gm::Preset::Maxed) else {
+        return;
+    };
+    place(&mut game, &[(1, 0), (2, 0)]);
     let key = Button::Key(KeyCode::KeyA);
     game.press_binding(Binding::new(key, ModifiersState::empty()), None, 0.0);
     assert_eq!(game.target, Some(0));
@@ -11225,10 +10926,10 @@ fn a_held_attack_key_goes_on_to_the_next_foe() {
 
 #[test]
 fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(3, gm::Preset::Maxed);
-    place(&mut game, &[IVec2::new(8, 0)]);
-    game.monsters[0].hp = 1;
+    let Some(mut game) = test_hero(3, gm::Preset::Maxed) else {
+        return;
+    };
+    place(&mut game, &[(8, 0)]);
     assert!(game.aim_spell(skill::SHURIKEN_VORTEX, game.hero.pos, 1000.0));
     game.update(1000.0);
     let end = game.hero.vortex_until;
@@ -11246,19 +10947,16 @@ fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
     game.update(1950.0);
     game.update(2000.0);
     assert!(game.hero.is_moving());
-    assert_eq!(
-        game.monsters[0].hp, 1,
+    let vortex = skill::SHURIKEN_VORTEX;
+    assert!(
+        struck(&game, vortex).is_empty(),
         "the shurikens are still on their way"
     );
-    for t in (2050..=2700).step_by(50) {
-        game.update(f64::from(t));
-    }
-    assert_eq!(game.monsters[0].hp, 0);
+    run_on(&mut game, 2050.0, 2700.0, 50.0);
+    assert_eq!(struck(&game, vortex), [0]);
     assert_eq!(game.hero.cell, to);
 
-    for t in (3000..=8500).step_by(500) {
-        game.update(f64::from(t));
-    }
+    run_on(&mut game, 3000.0, 8500.0, 500.0);
     let last = game.casts[0].pulse_at;
     game.update(end);
     assert!(!game.hero.vortex(end));
@@ -11267,21 +10965,26 @@ fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
 
 #[test]
 fn fatal_strike_flashes_to_each_foe_once_in_five_seconds() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(3, gm::Preset::Maxed);
+    let Some(mut game) = test_hero(3, gm::Preset::Maxed) else {
+        return;
+    };
     let start = 1000.0;
     assert!(game.aim_spell(skill::FATAL_STRIKE, game.hero.pos, start));
     game.update(start);
     game.update(start + 1900.0);
-    place(&mut game, &[IVec2::new(15, 0)]);
+    place(&mut game, &[(15, 0)]);
     let far = game.monsters[0].cell;
     assert!(game.world.walkable(far));
-    game.monsters[0].hp = 10_000_000;
     game.target = Some(0);
-    game.update(start + 2000.0);
-    assert_eq!(game.hero.cell, far - IVec2::X);
-    assert!(game.monsters[0].hp < 10_000_000);
     let foe = Target::Monster(0);
+    assert!(game.fatal_strike(foe, start + 2000.0).is_some());
+    game.update(start + 2000.0);
+    // The server says where it lands.
+    let from = game.hero.cell;
+    let landing = rules::geo::strike_landing(from, far, |c| game.world.walkable(c));
+    assert_eq!(landing, Some(far - IVec2::X));
+    game.fatal_attack(game.online.id, landing.unwrap(), 0.0, start + 2000.0);
+    assert_eq!(game.hero.cell, far - IVec2::X);
     assert!(game.fatal_strike(foe, start + 6900.0).is_none());
     assert!(game.fatal_strike(foe, start + 7100.0).is_some());
     assert!(
@@ -11368,7 +11071,6 @@ fn trace_angle_aligns_minus_x_nose_with_flight_direction() {
         Vec2::X,
         0.0,
         100.0,
-        10,
     );
     let tilt = Mat4::from_rotation_x((-30.0f32).to_radians());
     for delta in [
@@ -11395,12 +11097,7 @@ fn trace_angle_aligns_minus_x_nose_with_flight_direction() {
 
 #[cfg(test)]
 fn wield(game: &mut Game, id: u32) {
-    game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
-        id,
-        amount: 1,
-        bless: 0,
-        bound: false,
-    });
+    game.ui.inv.worn[Gear::Right as usize] = Some(stack(id, 1));
     game.ui.inv.worn[Gear::Left as usize] = None;
     game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
 }
@@ -11410,7 +11107,7 @@ fn a_swing_lets_go_once_it_hits_and_flows_into_the_next() {
     let Some(mut game) = test_game() else { return };
     // A spear, whose long swings the clip alone would land after the blow.
     wield(&mut game, 560009);
-    place(&mut game, &[IVec2::new(3, 0)]);
+    place(&mut game, &[(3, 0)]);
     let origin = game.hero.pos;
     assert!(game.attack_nearest(0.0));
     game.update(0.0);
@@ -11418,7 +11115,7 @@ fn a_swing_lets_go_once_it_hits_and_flows_into_the_next() {
 
     // Left alone, it swings again as soon as it may.
     game.update(skill::BLOW_MS);
-    assert!(game.monsters[0].hp < 10_000);
+    assert!(game.strikes.is_empty());
     assert!(!game.hero.busy());
     game.update(skill::SWING_MS - 10.0);
     assert!(game.strikes.is_empty());
@@ -11426,14 +11123,13 @@ fn a_swing_lets_go_once_it_hits_and_flows_into_the_next() {
     assert_eq!(game.strikes.len(), 1);
 
     // Told to walk mid-swing, it hits first and leaves at once.
-    let hp = game.monsters[0].hp;
     game.target = None;
     let away = game.hero.cell - IVec2::new(4, 0);
     game.hero.walk_to(&game.world, away);
     game.update(skill::SWING_MS + skill::BLOW_MS - 10.0);
-    assert!(game.hero.pos == origin && !game.hero.is_moving());
+    assert!(game.hero.pos == origin && !game.hero.is_moving() && !game.strikes.is_empty());
     game.update(skill::SWING_MS + skill::BLOW_MS);
-    assert!(game.hero.is_moving() && game.monsters[0].hp < hp);
+    assert!(game.hero.is_moving() && game.strikes.is_empty());
 }
 
 #[test]
@@ -11479,12 +11175,7 @@ fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
     // A throwing knife alone and one in each hand.
     for left in [None, Some(613009)] {
         wield(&mut game, 613009);
-        game.ui.inv.worn[Gear::Left as usize] = left.map(|id| Stack {
-            id,
-            amount: 1,
-            bless: 0,
-            bound: false,
-        });
+        game.ui.inv.worn[Gear::Left as usize] = left.map(|id| stack(id, 1));
         game.refresh_model();
         let (hero, vfs, db) = (&mut game.hero, &game.vfs, &game.db);
         let held = hero.swing(0.0, 401, 0.0, skill::SWING_MS, vfs, db, &mut game.model);
@@ -11495,7 +11186,7 @@ fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
 #[test]
 fn a_struck_hero_strikes_back_at_once() {
     let Some(mut game) = test_game() else { return };
-    place(&mut game, &[IVec2::X]);
+    place(&mut game, &[(1, 0)]);
     game.update(0.0);
     game.struck(1, 100, 10.0);
     assert!(game.attack_nearest(10.0));
@@ -11509,10 +11200,11 @@ fn a_struck_hero_strikes_back_at_once() {
 
 #[test]
 fn a_spell_is_cast_in_stride_and_between_blows() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(0, gm::Preset::Skilled);
+    let Some(mut game) = test_hero(0, gm::Preset::Skilled) else {
+        return;
+    };
     let hercules = data::get().skills["hercules"].kind;
-    place(&mut game, &[IVec2::X]);
+    place(&mut game, &[(1, 0)]);
     assert!(game.attack_nearest(0.0));
     game.update(0.0);
     assert!(game.aim_spell(hercules, game.hero.pos, 10.0));
@@ -11594,7 +11286,7 @@ fn blade_tempest_cancels_a_walk_in_progress() {
     game.update(0.0);
     game.update(50.0);
     assert!(game.hero.is_moving());
-    let aim = game.world.cell_to_world(game.hero.cell + IVec2::new(0, 6));
+    let aim = off(&game, 0, 6);
     assert!(game.aim_spell(blade_tempest, aim, 50.0));
     game.update(100.0);
     let end = game.hero.dash_dest().expect("it dashes");

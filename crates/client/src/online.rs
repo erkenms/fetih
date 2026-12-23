@@ -524,11 +524,6 @@ fn post(web: &str, path: &str, form: &[(&str, &str)]) -> Result<String> {
 }
 
 impl Online {
-    #[cfg(test)]
-    pub fn knows_monster(&self, id: u32) -> bool {
-        self.monsters.contains_key(&id)
-    }
-
     /// Logs in with a ticket from [`ticket`].
     pub fn login(addr: &str, ticket: &str) -> Result<Lobby> {
         let addr = if addr.contains(':') {
@@ -1590,7 +1585,6 @@ impl Game {
                             from,
                             origin,
                             art: self.effects.arrow(weapon, ammo),
-                            damage: 0,
                             release: start,
                             launched: true,
                             knife,
@@ -1680,7 +1674,7 @@ impl Game {
                     wounded: true,
                     arrows,
                     struck: Vec::new(),
-                    damage: leg.map(|_| 0),
+                    damage: leg.map(|_| ()),
                     pulses: 1,
                     pulse_at: if magic.sort == crate::skill::VORTEX {
                         f64::INFINITY
@@ -2560,7 +2554,6 @@ mod tests {
             0.0,
         );
         let mine = game.online.id;
-        game.hit_monster(0, 99, None, 10.0);
         assert_eq!((game.monsters[0].hp, game.hero.exp, game.hunted), (8, 0, 0));
         game.apply(
             Down::MonsterHurt {
@@ -2577,6 +2570,27 @@ mod tests {
         );
         // What it earned comes with the hero's numbers.
         assert_eq!((game.monsters[0].hp, game.hero.exp, game.hunted), (3, 0, 0));
+        let facing =
+            |game: &mut Game, now| game.monsters[0].pose(now, &game.vfs, &game.db).facing_deg;
+        let before = facing(&mut game, 20.0);
+        // It turns only toward a blow that says where it came from.
+        let from = game.monsters[0].pos + Vec2::new(64.0, 0.0);
+        for (from, faces) in [(None, before), (Some(from), role::facing(Vec2::X))] {
+            game.apply(
+                Down::MonsterHurt {
+                    id: 10,
+                    by: mine,
+                    damage: 1,
+                    dealt: 1,
+                    hp: 2,
+                    from: from.map(|p| p.to_array()),
+                    poison: false,
+                    fatal: false,
+                },
+                25.0,
+            );
+            assert_eq!(facing(&mut game, 25.0), faces);
+        }
         game.apply(
             Down::MonsterHurt {
                 id: 10,
