@@ -27,7 +27,7 @@ use winit::keyboard::{Key, NamedKey};
 use winit::window::{CursorIcon, Window, WindowId};
 
 use launcher::Problem;
-use launcher::install::{Home, Recovery};
+use launcher::install::{Home, Recovery, ended};
 use launcher::net::{Progress, Source};
 use window::{Action, Art, SIZE, View};
 
@@ -182,32 +182,26 @@ fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>)
             Action::Repair => {
                 progress.begin(0);
                 stage(Stage::Repairing);
-                home.repair(source, progress).map(|repaired| {
-                    if repaired {
-                        "launcher_repaired"
-                    } else {
-                        "launcher_whole"
-                    }
-                })
+                home.repair(source, progress)
+                    .map(|repaired| match repaired {
+                        true => "launcher_repaired",
+                        false => "launcher_whole",
+                    })
             }
             Action::Play => {
                 stage(Stage::Starting);
-                match starts(home) {
-                    true => {
-                        let _ = home.proven();
-                        let _ = window.send_event(Told::Quit);
-                        return;
-                    }
-                    false => {
-                        progress.begin(0);
-                        stage(Stage::Repairing);
-                        home.recover(source, progress).map(|done| match done {
-                            Recovery::Repaired => "launcher_repaired",
-                            Recovery::RolledBack => "launcher_rolled_back",
-                            Recovery::Nothing => "launcher_broken",
-                        })
-                    }
+                if starts(home) {
+                    let _ = home.proven();
+                    let _ = window.send_event(Told::Quit);
+                    return;
                 }
+                progress.begin(0);
+                stage(Stage::Repairing);
+                home.recover(source, progress).map(|done| match done {
+                    Recovery::Repaired => "launcher_repaired",
+                    Recovery::RolledBack => "launcher_rolled_back",
+                    Recovery::Nothing => "launcher_broken",
+                })
             }
             Action::Language => continue,
         };
@@ -231,18 +225,14 @@ fn starts(home: &Home) -> bool {
             return false;
         }
     };
-    let start = Instant::now();
-    while start.elapsed() < STARTS {
-        match game.try_wait() {
-            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
-            Ok(Some(status)) => {
-                eprintln!("the game stopped: {status}");
-                return status.success();
-            }
-            Err(_) => return false,
+    match ended(&mut game, STARTS) {
+        Ok(None) => true,
+        Ok(Some(status)) => {
+            eprintln!("the game stopped: {status}");
+            status.success()
         }
+        Err(_) => false,
     }
-    true
 }
 
 /// Bytes in the words of the player's language: `312 MB`, `3.4 GB`.
@@ -289,19 +279,24 @@ fn view(stage: &Stage, done: u64, total: u64, rate: Option<f64>, playable: bool)
         Stage::Starting => (data::text("launcher_starting").into(), 1.0),
         Stage::Ready(said) => (say(said, &[]), 1.0),
         Stage::Failed(problem) => {
-            let line = match problem {
-                Problem::Offline => data::text("launcher_offline").into(),
-                Problem::Refused => data::text("launcher_refused").into(),
-                Problem::Damaged => data::text("launcher_damaged").into(),
-                Problem::DiskFull(0) => data::text("launcher_disk_full").into(),
-                Problem::DiskFull(more) => say("launcher_disk_room", &[bytes(*more)]),
-                Problem::Running => data::text("launcher_running").into(),
-                Problem::Busy => data::text("launcher_busy").into(),
-                Problem::Unsupported => data::text("launcher_unsupported").into(),
-                Problem::Stopped => String::new(),
-                Problem::Io(why) => say("launcher_io", std::slice::from_ref(why)),
+            let key = match problem {
+                Problem::Offline => "launcher_offline",
+                Problem::Refused => "launcher_refused",
+                Problem::Damaged => "launcher_damaged",
+                Problem::DiskFull(0) => "launcher_disk_full",
+                Problem::DiskFull(_) => "launcher_disk_room",
+                Problem::Running => "launcher_running",
+                Problem::Busy => "launcher_busy",
+                Problem::Unsupported => "launcher_unsupported",
+                Problem::Stopped => "",
+                Problem::Io(_) => "launcher_io",
             };
-            (line, 0.0)
+            let fill = match problem {
+                Problem::DiskFull(more) => bytes(*more),
+                Problem::Io(why) => why.clone(),
+                _ => String::new(),
+            };
+            (say(key, &[fill]), 0.0)
         }
     };
     let (buttons, links) = match stage {

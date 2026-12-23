@@ -8,10 +8,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail, ensure};
 use ed25519_dalek::SigningKey;
+use launcher::install::each;
 use launcher::manifest::{FORMAT, File, Manifest, Part};
 
 use crate::cut;
-use crate::store::{FOREVER, FRESH, Store, each, walk};
+use crate::store::{FOREVER, FRESH, Store, walk};
 
 /// The pack's files that players' games read in parts (`tq::vfs`).
 const SPLIT: [&str; 4] = ["files.bin", "textures.bc7", "ui.bc7", "roles.bc7"];
@@ -76,7 +77,7 @@ fn upload(
     });
     let done: Mutex<BTreeMap<(usize, usize), Part>> = Mutex::default();
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    each(parts, threads, |(place, data)| {
+    each::<_, anyhow::Error>(parts, threads, |(place, data)| {
         let name = blake3::hash(&data).to_hex().to_string();
         let mut part = Part(name.clone(), data.len() as u32, 0);
         let there = held.lock().unwrap().get(&name).copied();
