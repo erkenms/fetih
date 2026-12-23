@@ -2,6 +2,7 @@
 
 use anyhow::{Context, Result, bail};
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use std::fmt::Display;
 use std::path::Path;
 
 use crate::world::arena::{Face, Record};
@@ -326,7 +327,7 @@ impl Db {
                 start.map.key(),
                 start.at[0],
                 start.at[1],
-                skill_list(&rules::skill::starter()),
+                list(rules::skill::starter()),
                 body,
                 platform,
             ],
@@ -496,20 +497,44 @@ impl Db {
     }
 
     fn write_hero(tx: &Transaction<'_>, hero: &net::Hero) -> Result<()> {
-        tx.execute(
+        let mut update = tx.prepare_cached(
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = 0, protected_until = ?11, profession = ?12, skills = ?13,
                 pk_points = ?14, pk_mode = ?15, alt_on = ?16, subclasses = ?17,
                 study = ?18, bank = ?19, tree = ?20, donated = ?21, face = ?22, hair = ?23, spouse = ?24, last_booth = ?25, gift_day = ?26 WHERE name = ?1",
-            params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
-                hero.died_at, hero.protected_until, hero.profession,
-                skill_list(&hero.skills), hero.pk_points, hero.pk_mode.number(), hero.alt_on,
-                subclass_list(&hero.subclasses),
-                hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?, tree_list(&hero.tree), hero.donated, hero.face, hero.hair, hero.spouse.as_deref().unwrap_or(""), postcard::to_stdvec(&hero.last_booth)?, hero.gift_day],
         )?;
+        update.execute(params![
+            hero.name,
+            hero.level,
+            hero.exp as i64,
+            hero.map.key(),
+            hero.cell[0],
+            hero.cell[1],
+            hero.hp,
+            hero.mp,
+            hero.silver,
+            hero.died_at,
+            hero.protected_until,
+            hero.profession,
+            list(hero.skills.iter().copied()),
+            hero.pk_points,
+            hero.pk_mode.number(),
+            hero.alt_on,
+            list(hero.subclasses.joined.iter().map(|j| (&j.key, j.level))),
+            hero.subclasses.study as i64,
+            postcard::to_stdvec(&hero.bank)?,
+            list(&hero.tree.0),
+            hero.donated,
+            hero.face,
+            hero.hair,
+            hero.spouse.as_deref().unwrap_or(""),
+            postcard::to_stdvec(&hero.last_booth)?,
+            hero.gift_day
+        ])?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {
-            tx.execute("DELETE FROM item WHERE hero = ?1", [&hero.name])?;
+            tx.prepare_cached("DELETE FROM item WHERE hero = ?1")?
+                .execute([&hero.name])?;
             let mut add = tx.prepare_cached(
                 "INSERT INTO item (hero, worn, slot, type, amount, bless, col, row) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             )?;
@@ -541,31 +566,12 @@ impl Db {
     }
 }
 
-/// Subclasses as the hero table keeps them: `key:level`, comma separated.
-fn subclass_list(s: &net::Subclasses) -> String {
-    s.joined
-        .iter()
-        .map(|j| format!("{}:{}", j.key, j.level))
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
-/// Skills as the hero table keeps them: `kind:level`, comma separated.
-fn skill_list(skills: &[(u32, usize)]) -> String {
-    skills
-        .iter()
-        .map(|(kind, level)| format!("{kind}:{level}"))
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
-/// The passive tree as the hero table keeps it: `key:rank`, comma separated.
-fn tree_list(tree: &net::Tree) -> String {
-    tree.0
-        .iter()
-        .map(|(key, rank)| format!("{key}:{rank}"))
-        .collect::<Vec<_>>()
-        .join(",")
+/// `key:value` pairs, comma separated, as the hero table keeps what it knows and has joined.
+fn list<K: Display, V: Display>(pairs: impl IntoIterator<Item = (K, V)>) -> String {
+    let pairs = pairs
+        .into_iter()
+        .map(|(key, value)| format!("{key}:{value}"));
+    pairs.collect::<Vec<_>>().join(",")
 }
 
 #[cfg(test)]
