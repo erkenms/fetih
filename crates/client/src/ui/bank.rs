@@ -122,7 +122,7 @@ impl Ui {
                 (label.as_str(), Look::held(self.held(&key)))
             };
             let size = self.pill.show(pen, at + pos, width, shown, look);
-            self.hot.push((key.into(), at + pos, size, true));
+            self.hot.push((key, at + pos, size, true));
             if !active {
                 continue;
             }

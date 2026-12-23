@@ -2021,6 +2021,9 @@ fn read_controls(data: &[u8]) -> HashMap<String, Control> {
     controls
 }
 
+/// Items as built, by their id and the place they were built for.
+type ItemMeshes = HashMap<(u32, [u32; 4]), RoleMesh>;
+
 pub struct Ui {
     pub(crate) prefs: crate::settings::Preferences,
     pub magics: HashMap<u32, Magic>,
@@ -2052,7 +2055,7 @@ pub struct Ui {
     /// Items' own models, for their pictures; none for an item drawn by its icon.
     item_meshes: HashMap<u32, Option<ItemMesh>>,
     /// The models as last drawn, by item, place and size, with these settings.
-    shown_items: RefCell<(Option<Graphics>, HashMap<(u32, [u32; 4]), RoleMesh>)>,
+    shown_items: RefCell<(Option<Graphics>, ItemMeshes)>,
     /// Quality glows made so far, by animation, item size and frame.
     glows: HashSet<(&'static str, (usize, usize), usize)>,
     clock: f64,
@@ -2205,8 +2208,6 @@ pub struct Ui {
     level: u32,
     dead: bool,
     tree: Option<tree::TreeView>,
-    /// Star Land's sky behind the tree: its tiles' size and its puzzle.
-    tree_sky: Option<(f32, crate::world::Back)>,
     pub tree_acts: Vec<net::TreeAct>,
     /// The hero as the tree window reads it: what it holds, its class, the skills it knows.
     held_tree: net::Tree,
@@ -2396,9 +2397,6 @@ impl Ui {
             title: Font::title(vfs)?,
             pill: Pill::new(vfs)?,
             tree: None,
-            tree_sky: data::MapId::by_key("star_land")
-                .and_then(|map| World::load(vfs, map).ok())
-                .and_then(|w| Some((w.tile_px, w.backs.into_iter().next()?))),
             tree_acts: Vec::new(),
             held_tree: Default::default(),
             class: String::new(),
@@ -4696,7 +4694,7 @@ impl Ui {
                         Look::held(self.held(&key))
                     };
                     let button = self.pill.show(pen, pos, step - 2.0, tab.label(), look);
-                    self.hot.push((key.into(), pos, button, true));
+                    self.hot.push((key, pos, button, true));
                     pos.x += step;
                 }
             }
@@ -5346,26 +5344,6 @@ impl Ui {
     /// A small window: the border on its dark blue.
     pub(crate) fn small_window(&self, pen: &mut Pen, at: Vec2, size: Vec2) {
         self.window(pen, at, size);
-    }
-
-    // As the passive tree draws them.
-    fn panel(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
-        self.window(&mut Pen::new(gfx, f, self.scale), at, size);
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn pic_button(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        key: &str,
-        section: &str,
-        at: Vec2,
-        size: Vec2,
-        on: bool,
-    ) {
-        let pen = &mut Pen::new(gfx, f, self.scale);
-        self.picture_button(pen, key, section, at, size, on);
     }
 
     /// Clears the interface: what is drawn next is all that is on the screen.
@@ -6488,7 +6466,7 @@ impl Ui {
                     return;
                 }
                 (Some(bar::Quick::SwapGear), _) => says("page_alternate", ""),
-                (_, Some("noble-open")) => Some(self.nobility.tip(hero.body <= 2).into()),
+                (_, Some("noble-open")) => Some(self.nobility.tip(hero.body <= 2)),
                 (_, Some("0-orb")) => {
                     let stats = hero.stats(self.worn_items());
                     let (key, now, most) = if self.mouse.x < self.screen.x / 2.0 {
@@ -6510,7 +6488,7 @@ impl Ui {
                 }
                 _ => (self.pm_tip().or_else(|| self.broadcast_tip()))
                     .map(|tip| vec![tip])
-                    .or_else(|| self.card_tip().map(Into::into)),
+                    .or_else(|| self.card_tip()),
             }
         };
         if let Some(words) = words {
@@ -7421,7 +7399,8 @@ impl Ui {
                         self.chat_channel = *ch;
                         if let Some(line) = to {
                             let rest = line.split_once(' ').map_or("", |(_, rest)| rest);
-                            self.chat_input.set(&rest.to_string());
+                            let rest = rest.to_owned();
+                            self.chat_input.set(&rest);
                         }
                     } else if to.is_none() {
                         self.chat_input.home();

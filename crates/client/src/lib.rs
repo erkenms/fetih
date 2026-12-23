@@ -4799,6 +4799,12 @@ impl Game {
                     }
                     // Its circle burns where it is aimed.
                     (skill::FIRE_CIRCLE_ID, _) => Some((0.0, target, 0.0)),
+                    // The scythe turns with its hero; the others break out of the ground it cast on.
+                    (id, skill::AREA | skill::WHIRLWIND_KICK)
+                        if cast.aim == Aim::Hero && id != skill::BLOODY_SCYTHE =>
+                    {
+                        Some((0.0, cast.from, cast.lift))
+                    }
                     _ => None,
                 };
                 if let Some((angle, from, lift)) = reach {

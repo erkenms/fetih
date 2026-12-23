@@ -50,11 +50,6 @@ const FLOAT: f32 = 4.0;
 const FLOAT_MS: f64 = 2600.0;
 /// How long the platforms take to show after signing in.
 const FADE_MS: f64 = 400.0;
-/// The sky's scale, and where its moon shows on the stage: big enough that the moon's mirrored
-/// copies stay off a 21:9 screen.
-const SKY_SCALE: f32 = 0.55;
-const MOON: Vec2 = Vec2::new(330.0, 210.0);
-pub(crate) const MOON_IN_SKY: Vec2 = Vec2::new(1120.0, 630.0);
 /// The heroes' standing action, a frame each 66 ms, as the equipment window shows them.
 const STAND: u32 = 100;
 const STAND_MS: f32 = 66.0;
@@ -874,37 +869,17 @@ impl Select {
         (STAND, (now as f32 / STAND_MS) % frames)
     }
 
-    /// Star Land's back puzzle, its moon at `MOON`, mirrored over again sideways on wide
-    /// screens so its edges meet.
+    /// The painted sky, as large as it must be to fill the screen.
     fn draw_sky(&self, pen: &mut Pen, [left, right]: [f32; 2]) {
-        let Some(sky) = self.world.backs.first() else {
+        const SKY: &str = "art/login_sky.png";
+        let Some(size) = pen.gfx.texture_size(SKY) else {
             return;
         };
-        let tile = self.world.tile_px;
-        let origin = MOON - MOON_IN_SKY * SKY_SCALE;
-        let size = tile * SKY_SCALE;
-        let first = ((left - origin.x) / size).floor() as i32;
-        let last = ((right - origin.x) / size).ceil() as i32;
-        for ty in 0..sky.tiles_h {
-            for tx in first..last {
-                let at = origin + Vec2::new(tx as f32, ty as f32) * size;
-                if at.y > 768.0 || at.y + size < 0.0 {
-                    continue;
-                }
-                let mirrored = tx.div_euclid(sky.tiles_w) % 2 != 0;
-                let mut column = tx.rem_euclid(sky.tiles_w);
-                if mirrored {
-                    column = sky.tiles_w - 1 - column;
-                }
-                let Some(path) = &sky.tiles[(ty * sky.tiles_w + column) as usize] else {
-                    continue;
-                };
-                let across = if mirrored { [1.0, 0.0] } else { [0.0, 1.0] };
-                // A hair more, so the tiles meet without a seam.
-                let r = [at.x, at.y, size + 0.5, size + 0.5];
-                pen.quad(path, r, 1.0, across);
-            }
-        }
+        let room = Vec2::new(right - left, 768.0);
+        let size = size * (room / size).max_element();
+        // Where it is too high, more goes under the lower bar: the moon is near its top.
+        let at = Vec2::new((left + right - size.x) / 2.0, (768.0 - size.y) * 0.25);
+        pen.quad(SKY, [at.x, at.y, size.x, size.y], 1.0, [0.0, 1.0]);
     }
 
     /// Platform `i`'s rock out of the ground puzzle, its top's middle on `feet`.

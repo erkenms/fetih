@@ -894,12 +894,10 @@ impl Ui {
                     }
                 } else if let Some(i) = index(down, "pm-black-row ") {
                     self.pm.blacklist_selected = Some(i);
-                } else if let Some(i) = index::<usize>(down, "pm-hist-contact ") {
-                    if let Some(name) = self.pm.history_contacts.get(i) {
-                        self.select_history_contact(Some(name.clone()));
-                    }
                 } else {
-                    return None;
+                    let i: usize = index(down, "pm-hist-contact ")?;
+                    let name = self.pm.history_contacts.get(i)?.clone();
+                    self.select_history_contact(Some(name));
                 }
             }
         }

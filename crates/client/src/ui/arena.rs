@@ -285,20 +285,6 @@ impl Ui {
         pen.text(&self.title, s, at, px, color);
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn title_word(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        s: &str,
-        middle: Vec2,
-        fit: (f32, f32),
-        color: [f32; 4],
-        dpi: f32,
-    ) {
-        self.heading(&mut Pen::new(gfx, f, dpi), s, middle, fit, color);
-    }
-
     /// `word` on a band that fades out to both sides.
     fn arena_heading(&self, pen: &mut Pen, word: &str, (at, w): (Vec2, f32)) {
         const STEPS: u32 = 64;
