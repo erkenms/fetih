@@ -1147,6 +1147,9 @@ pub enum Gift {
 }
 
 impl Gift {
+    /// How many there are.
+    pub const COUNT: usize = Self::Slow as usize + 1;
+
     /// Its name, as the character window says it.
     pub fn label(self) -> &'static str {
         use Gift::*;

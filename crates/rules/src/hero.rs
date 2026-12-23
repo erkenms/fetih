@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use data::Gift;
 
 use crate::gear::{Gear, Inventory, dressed, is_arrow};
-use crate::tree::Tree;
+use crate::tree::{Gifts, Tree};
 
 pub const MELEE_RANGE: i32 = 1;
 /// A ghost shows this long after its hero fell.
@@ -77,14 +77,6 @@ impl Subclasses {
             .filter_map(|j| Some((data::get().subclass(&j.key)?, j.level)))
     }
 
-    /// What the subclasses give of `gift`.
-    pub fn gift(&self, gift: data::Gift) -> u32 {
-        self.levels()
-            .filter(|(s, _)| s.gift == gift)
-            .map(|(s, level)| s.gift_at(level))
-            .sum()
-    }
-
     /// The study points for `key`'s next level, if the hero has them.
     pub fn raise_cost(&self, key: &str) -> Option<u64> {
         let (data, joined) = (data::get().subclass(key)?, self.get(key)?);
@@ -111,6 +103,19 @@ pub struct Stats {
     pub dodge: u32,
 }
 
+/// What `subclasses` and `tree` give a hero wearing `worn`.
+pub fn gifts<'a>(
+    subclasses: &Subclasses,
+    tree: &Tree,
+    worn: impl IntoIterator<Item = &'a data::Item>,
+) -> Gifts {
+    let mut gifts = tree.gifts(worn);
+    for (s, level) in subclasses.levels() {
+        gifts[s.gift] += s.gift_at(level) as i32;
+    }
+    gifts
+}
+
 /// What a hero of `profession` at `level` wearing `worn` with `subclasses` and `tree` has.
 pub fn stats<'a>(
     profession: Profession,
@@ -120,7 +125,8 @@ pub fn stats<'a>(
     tree: &Tree,
 ) -> Stats {
     let worn: Vec<&data::Item> = worn.into_iter().collect();
-    let gift = |g| subclasses.gift(g) as i64 + i64::from(tree.gift(g, worn.iter().copied()));
+    let gifts = gifts(subclasses, tree, worn.iter().copied());
+    let gift = |g| i64::from(gifts[g]);
     let lvl = level.saturating_sub(1);
     let mana_scale = match profession.0 {
         132..=135 | 142..=145 => u32::from(profession.0 % 10 + 1),

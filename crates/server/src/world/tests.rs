@@ -70,6 +70,13 @@ pub(super) fn join_class(
     inbox
 }
 
+/// Changes hero `id` as nothing in the world would.
+fn edit(world: &mut World, id: u32, change: impl FnOnce(&mut net::Hero)) {
+    let p = world.players.get_mut(&id).unwrap();
+    change(&mut p.hero);
+    p.refit();
+}
+
 pub(super) fn test_world() -> Option<World> {
     let path = tq::pack_dir();
     if !path.exists() {
@@ -989,7 +996,7 @@ fn presents_are_spent_ranked_and_kept() {
     world.handle(1, give);
     assert_eq!(world.players[&1].hero.bag[0], None);
     assert!(world.players[&1].hero.bag[1].is_some());
-    world.players.get_mut(&1).unwrap().hero.level = net::FREE_GIFT_LEVEL;
+    edit(&mut world, 1, |hero| hero.level = net::FREE_GIFT_LEVEL);
     for _ in 0..2 {
         world.handle(1, Up::Gift { to: 2, slot: None });
     }
@@ -1063,6 +1070,7 @@ fn view_equip_sends_active_gear_and_blocks_invisible_targets() {
     target.hero.alt[rules::gear::Gear::Right as usize] = Some(alt_weapon);
     target.hero.alt_pos[rules::gear::Gear::Right as usize] = [1, 2];
     target.hero.alt_on = true;
+    target.refit();
 
     // Invisible target is refused with `cannot_view_equip`.
     target.fight.status.invisible_until = now + 5000.0;
@@ -1711,6 +1719,7 @@ fn tree_thorns_strike_back_and_regeneration_heals() {
     let p = world.players.get_mut(&2).unwrap();
     p.hero.tree.0.insert("warrior_beyond".into(), 7);
     p.hero.tree.0.insert("pirate_c3".into(), 1);
+    p.refit();
     let back = |msg: &Down| {
         matches!(
             msg,
@@ -1759,8 +1768,8 @@ fn duel(
     let (map, from, to) = arena(&mut world, gap);
     world.relocate(1, map, from.to_array());
     world.relocate(2, map, to.to_array());
-    world.players.get_mut(&2).unwrap().hero.level = 100;
-    world.players.get_mut(&1).unwrap().hero.level = 100;
+    edit(&mut world, 2, |hero| hero.level = 100);
+    edit(&mut world, 1, |hero| hero.level = 100);
     arm(&mut world, skills, hands);
     whole(&mut world);
     one.try_iter().count();
@@ -1792,6 +1801,7 @@ fn arm(world: &mut World, skills: &[u32], hands: &[u32]) {
 /// Both duelists at full life and mana, ready, their statuses gone.
 fn whole(world: &mut World) {
     for p in world.players.values_mut() {
+        p.refit();
         p.fight.status.reset();
         p.fight.rest();
         p.fight.steady_at = 0.0;
@@ -2827,6 +2837,7 @@ fn swings_and_the_death_lifecycle() {
     let p = world.players.get_mut(&1).unwrap();
     (p.hero.profession, p.hero.level, p.hero.mp) = (135, 130, 5000);
     p.hero.skills.push((1100, 0));
+    p.refit();
     p.fight.rest();
     world.handle(
         1,
@@ -3302,7 +3313,8 @@ fn subclass_masters_take_heroes_on_for_study_points() {
         assert_eq!(own.get("sage").unwrap().level, 1);
     }
     let hero = &world.players[&1].hero;
-    assert_eq!(hero.subclasses.gift(data::Gift::Penetration), 1);
+    let gifts = rules::hero::gifts(&hero.subclasses, &net::Tree::default(), []);
+    assert_eq!(gifts[data::Gift::Penetration], 1);
 }
 
 #[test]
@@ -3882,6 +3894,7 @@ fn ethereal_blesses_bagged_gear_for_gems_and_blessings_soften_blows() {
         p.hero.worn = vec![None; net::WORN_SLOTS];
         p.hero.worn[rules::gear::Gear::Body as usize] = Some(armor(bless));
         p.hero.hp = 1_000_000;
+        p.refit();
         let now = w.now();
         w.hurt_hero(2, 1, 100_000, false, now)
     };
@@ -3943,13 +3956,13 @@ fn marriage_and_divorce_follow_rules_and_persist() {
     assert_eq!(last_dlg(&in1).text[0].key, "marry_level");
 
     // At level 20, same-sex Bob is excluded, low-level Eve is excluded.
-    w.players.get_mut(&1).unwrap().hero.level = 20;
-    w.players.get_mut(&3).unwrap().hero.level = 20;
+    edit(&mut w, 1, |hero| hero.level = 20);
+    edit(&mut w, 3, |hero| hero.level = 20);
     reply(&mut w, 1, OPT_MARRY_ASK);
     assert_eq!(last_dlg(&in1).text[0].key, "marry_none_near");
 
     // Bring Eve to level 20; now Eve appears as candidate option 10.
-    w.players.get_mut(&2).unwrap().hero.level = 20;
+    edit(&mut w, 2, |hero| hero.level = 20);
     reply(&mut w, 1, OPT_MARRY_ASK);
     let pick = last_dlg(&in1);
     assert_eq!(pick.text[0].key, "marry_pick");
@@ -4206,9 +4219,10 @@ fn strange_messages_never_bring_the_server_down() {
         if i % 200 == 0 {
             whole(&mut world);
             stand_by(&mut world, near[i / 200 % near.len()]);
-            let hero = &mut world.players.get_mut(&1).unwrap().hero;
-            (hero.level, hero.silver) = (100, 1_000_000);
-            (hero.bag[0], hero.bag[4]) = (Some([130009, 1, 0]), Some([410009, 1, 0]));
+            edit(&mut world, 1, |hero| {
+                (hero.level, hero.silver) = (100, 1_000_000);
+                (hero.bag[0], hero.bag[4]) = (Some([130009, 1, 0]), Some([410009, 1, 0]));
+            });
             let now = world.now() + i as f64 * 10.0;
             world.tick(now);
         }
@@ -4255,6 +4269,7 @@ fn nothing_is_copied_or_lost_between_heroes() {
         for (slot, item) in [(0, 410009), (2, 130009), (4, 410009), (6, 1088001)] {
             hero.bag[slot] = Some([item, 1, bless]);
         }
+        world.players.get_mut(&id).unwrap().refit();
     }
     // Each hero's items differ in their blessing, so a copy can't hide as another's.
     let wealth = |world: &World| {
@@ -5095,6 +5110,7 @@ fn trojan_epic_skills_hit_once_and_advance_as_expected() {
     p.hero.worn[rules::gear::Gear::Right as usize] = Some([614013, 1, 0]);
     p.hero.worn[rules::gear::Gear::Left as usize] = Some([614013, 1, 0]);
     p.hero.skills = vec![(11980, 0), (11990, 0), (12070, 0)];
+    p.refit();
     for id in [2, 3] {
         world.players.get_mut(&id).unwrap().hero.hp = 50_000;
     }
@@ -5231,6 +5247,7 @@ fn heroes_trade_blows_from_as_far_as_their_weapons_reach() {
     for id in [1, 2] {
         let p = world.players.get_mut(&id).unwrap();
         p.hero.worn[rules::gear::Gear::Right as usize] = Some([560009, 1, 0]);
+        p.refit();
         p.hero.hp = p.stats().max_hp;
     }
     let hp = [1, 2].map(|id| world.players[&id].hero.hp);
@@ -5297,7 +5314,7 @@ fn broadcast_queue_charges_silver_persists_promotes_and_releases() {
     world.players.get_mut(&1).unwrap().hero.silver = 100_000;
     world.players.get_mut(&2).unwrap().hero.silver = 100_000;
     // No level restriction: level 1 hero can broadcast immediately.
-    world.players.get_mut(&1).unwrap().hero.level = 1;
+    edit(&mut world, 1, |hero| hero.level = 1);
 
     for i in 0..7 {
         world.handle(
@@ -5398,7 +5415,7 @@ fn qualify(world: &mut World, n: u32) -> Vec<Receiver<Down>> {
     (1..=n)
         .map(|id| {
             let inbox = join(world, id, &format!("Fighter{id}"));
-            world.players.get_mut(&id).unwrap().hero.level = 100;
+            edit(world, id, |hero| hero.level = 100);
             inbox
         })
         .collect()
@@ -5423,7 +5440,7 @@ fn an_arena_match_is_called_fought_scored_and_left() {
     let solo = net::ArenaMode::Solo;
     let inboxes = qualify(&mut world, 3);
     let homes = [1, 2].map(|id| (world.players[&id].hero.map, world.players[&id].hero.cell));
-    world.players.get_mut(&3).unwrap().hero.level = 39;
+    edit(&mut world, 3, |hero| hero.level = 39);
     world.handle(3, Up::Arena(net::ArenaAct::SignUp(solo)));
     assert_eq!(world.arena_state(3), net::ArenaState::Idle);
 

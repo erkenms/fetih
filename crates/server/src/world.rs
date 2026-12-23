@@ -515,6 +515,7 @@ struct Player {
     editing: bool,
     dirty: bool,
     fight: fight::Fighter,
+    fit: fight::Fit,
     trade: Option<Trade>,
     booth: Option<booth::Booth>,
     /// Owner conn ID of the booth this hero is currently viewing.
@@ -1128,6 +1129,7 @@ impl World {
         let map = hero.map;
         let mut player = Player {
             history: edit::History::default(),
+            fit: fight::Fit::of(&hero),
             hero,
             look: Look::default(),
             gesture: 0,
@@ -1169,6 +1171,7 @@ impl World {
         player.hero.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
         let inv = player.inv();
         player.hero.bag = inv.stacks().0;
+        player.refit();
         for (skill, level) in rules::skill::starter() {
             if !player.hero.skills.iter().any(|&(kind, _)| kind == skill) {
                 player.hero.skills.push((skill, level));
@@ -1965,6 +1968,7 @@ impl World {
     fn set_items(&mut self, id: u32, hero: net::Hero) {
         let p = self.players.get_mut(&id).unwrap();
         (p.hero, p.dirty) = (hero, false);
+        p.refit();
         p.inventory();
     }
 
@@ -3091,7 +3095,7 @@ impl World {
                 };
                 // A steed jumps no faster than its rider.
                 // The tree's pace and a slow are to steps, not jumps.
-                let pace = p.hero.tree.pace(worn.worn_items()) * st.slow(now);
+                let pace = p.gifts().pace() * st.slow(now);
                 // Allow two cell crossings to arrive together.
                 let limit = if p.dead() {
                     2.0 * GHOST_CELL_MS
@@ -4111,6 +4115,7 @@ impl World {
         }
         let p = self.players.get_mut(&id).unwrap();
         p.hero.tree = tree.clone();
+        p.refit();
         p.dirty = true;
         if skills != p.hero.skills {
             p.hero.skills = skills;
@@ -4128,6 +4133,7 @@ impl World {
             return;
         }
         p.hero.subclasses = s.clone();
+        p.refit();
         p.dirty = true;
         let max = p.stats();
         p.hero.hp = p.hero.hp.min(max.max_hp);
@@ -4208,6 +4214,7 @@ impl World {
                 p.hero.profession = profession;
                 p.hero.level = level.clamp(1, rules::hero::MAX_LEVEL);
                 p.hero.exp = exp.min(rules::hero::level_exp(p.hero.level).saturating_sub(1));
+                p.refit();
                 let max = p.stats();
                 if !p.dead() {
                     (p.hero.hp, p.hero.mp) = (hp.clamp(1, max.max_hp), mp.min(max.max_mp));

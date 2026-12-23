@@ -211,43 +211,21 @@ impl Tree {
         )
     }
 
-    /// What it gives of `gift` to a hero wearing `worn`.
-    pub fn gift<'a>(&self, gift: Gift, worn: impl IntoIterator<Item = &'a Item>) -> i32 {
+    /// What it gives a hero wearing `worn`.
+    pub fn gifts<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> Gifts {
         let kinds: Vec<&str> = worn.into_iter().map(|i| i.kind_key.as_str()).collect();
-        self.0
-            .iter()
-            .filter_map(|(key, &rank)| Some((&tree().nodes[tree().index(key)?], rank)))
-            .filter(|(n, _)| {
-                n.weapons.is_empty() || n.weapons.iter().any(|w| kinds.contains(&w.as_str()))
-            })
-            .flat_map(|(n, rank)| {
-                n.give
-                    .iter()
-                    .filter(move |&&(g, _)| g == gift)
-                    .map(move |&(_, v)| v * i32::from(rank))
-            })
-            .sum()
-    }
-
-    /// What it makes of the gap between a hero's blows, wearing `worn`: a share of it.
-    pub fn swing_scale<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> f64 {
-        100.0 / f64::from(100 + self.gift(Gift::AttackSpeed, worn).clamp(-50, 100))
-    }
-
-    /// What it makes of a hero's walking and running speed: a share of it.
-    pub fn pace<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> f64 {
-        f64::from(100 + self.gift(Gift::MoveSpeed, worn).clamp(-50, 100)) / 100.0
-    }
-
-    /// The cells more a hero reaches with a blow: by range if it shoots, else by reach.
-    pub fn reach<'a>(&self, worn: impl IntoIterator<Item = &'a Item>, shoots: bool) -> i32 {
-        let gift = if shoots { Gift::Range } else { Gift::Reach };
-        self.gift(gift, worn).clamp(0, 6)
-    }
-
-    /// What it makes of how long a hero's buffs last: a share of it.
-    pub fn buff_scale<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> f64 {
-        f64::from(100 + self.gift(Gift::BuffDuration, worn).clamp(-50, 200)) / 100.0
+        let mut gifts = Gifts::default();
+        for (key, &rank) in &self.0 {
+            let Some(node) = tree().index(key).map(|i| &tree().nodes[i]) else {
+                continue;
+            };
+            if node.weapons.is_empty() || node.weapons.iter().any(|w| kinds.contains(&w.as_str())) {
+                for &(gift, value) in &node.give {
+                    gifts[gift] += value * i32::from(rank);
+                }
+            }
+        }
+        gifts
     }
 
     /// The skills it teaches, by magic type, at their levels.
@@ -258,6 +236,52 @@ impl Tree {
                 NodeKind::Skill(kind) => Some((kind, usize::from(rank) - 1)),
                 _ => None,
             })
+    }
+}
+
+/// What a hero is given of each gift.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Gifts([i32; Gift::COUNT]);
+
+impl Default for Gifts {
+    fn default() -> Self {
+        Self([0; Gift::COUNT])
+    }
+}
+
+impl std::ops::Index<Gift> for Gifts {
+    type Output = i32;
+
+    fn index(&self, gift: Gift) -> &i32 {
+        &self.0[gift as usize]
+    }
+}
+
+impl std::ops::IndexMut<Gift> for Gifts {
+    fn index_mut(&mut self, gift: Gift) -> &mut i32 {
+        &mut self.0[gift as usize]
+    }
+}
+
+impl Gifts {
+    /// What they make of the gap between a hero's blows: a share of it.
+    pub fn swing_scale(&self) -> f64 {
+        100.0 / f64::from(100 + self[Gift::AttackSpeed].clamp(-50, 100))
+    }
+
+    /// What they make of a hero's walking and running speed: a share of it.
+    pub fn pace(&self) -> f64 {
+        f64::from(100 + self[Gift::MoveSpeed].clamp(-50, 100)) / 100.0
+    }
+
+    /// The cells more a hero reaches with a blow: by range if it shoots, else by reach.
+    pub fn reach(&self, shoots: bool) -> i32 {
+        self[if shoots { Gift::Range } else { Gift::Reach }].clamp(0, 6)
+    }
+
+    /// What they make of how long a hero's buffs last: a share of it.
+    pub fn buff_scale(&self) -> f64 {
+        f64::from(100 + self[Gift::BuffDuration].clamp(-50, 200)) / 100.0
     }
 }
 
@@ -349,8 +373,8 @@ mod tests {
             [(data.skills["twofold_blades"].kind, 1)]
         );
         let katana = data.item(data.items["metal_katana"]).unwrap();
-        assert_eq!(t.gift(Gift::ArmorPiercing, [katana]), 2 + 2);
-        assert_eq!(t.gift(Gift::ArmorPiercing, []), 2);
+        assert_eq!(t.gifts([katana])[Gift::ArmorPiercing], 2 + 2);
+        assert_eq!(t.gifts([])[Gift::ArmorPiercing], 2);
     }
 
     #[test]
@@ -362,10 +386,10 @@ mod tests {
             .all_items()
             .find(|i| i.kind_key == "throwing_knife")
             .unwrap();
-        assert_eq!(t.pace([]), 1.05);
-        assert_eq!(t.swing_scale([]), 1.0);
-        assert_eq!(t.swing_scale([knife]), 100.0 / 106.0);
-        assert_eq!(t.reach([], true), 0);
+        assert_eq!(t.gifts([]).pace(), 1.05);
+        assert_eq!(t.gifts([]).swing_scale(), 1.0);
+        assert_eq!(t.gifts([knife]).swing_scale(), 100.0 / 106.0);
+        assert_eq!(t.gifts([]).reach(true), 0);
     }
 
     #[test]

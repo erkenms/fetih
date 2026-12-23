@@ -6419,11 +6419,8 @@ impl Ui {
         ));
         self.button(gfx, f, "451-1180", "public_closesignbtn");
         let n = |v: u32| data::number(v);
-        let worn: Vec<&Item> = self.worn_items().collect();
-        let gift = |g| {
-            let v = self.subclasses.gift(g) as i32 + self.held_tree.gift(g, worn.iter().copied());
-            percent(v as f32)
-        };
+        let gifts = rules::hero::gifts(&self.subclasses, &self.held_tree, self.worn_items());
+        let gift = |g| percent(gifts[g] as f32);
         let sections: [(&str, Vec<(&str, String)>); 3] = [
             (
                 "451-3038",

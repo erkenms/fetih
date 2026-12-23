@@ -9,6 +9,7 @@ use rules::geo::{self, paces};
 use rules::hero::{self, Look, Profession, Stats, mitigate};
 use rules::skill::*;
 use rules::status::{Poison, Status, Ult};
+use rules::tree::Gifts;
 
 use super::{Player, World};
 
@@ -236,7 +237,39 @@ fn skill(id: u32) -> Option<&'static data::Skill> {
     data::get().skill_of(id)
 }
 
+/// What its class, level, gear, subclasses and passive tree make of a hero: kept with it, as
+/// every blow asks for it many times.
+#[derive(Debug, PartialEq)]
+pub(super) struct Fit {
+    /// What it wears, without its bag.
+    worn: Inventory,
+    stats: Stats,
+    gifts: Gifts,
+}
+
+impl Fit {
+    pub(super) fn of(hero: &net::Hero) -> Self {
+        let worn = Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on);
+        let (items, class) = (worn.worn_items(), Profession(hero.profession));
+        Self {
+            stats: hero::stats(class, hero.level, items, &hero.subclasses, &hero.tree),
+            gifts: hero::gifts(&hero.subclasses, &hero.tree, worn.worn_items()),
+            worn,
+        }
+    }
+}
+
 impl Player {
+    /// To call after each change of what `Fit` is made of.
+    pub(super) fn refit(&mut self) {
+        self.fit = Fit::of(&self.hero);
+    }
+
+    fn fitted(&self) -> &Fit {
+        debug_assert!(self.fit == Fit::of(&self.hero), "changed without a refit");
+        &self.fit
+    }
+
     pub(super) fn effects(&self, now: f64) -> net::Effects {
         let mut effects = net::Effects::at(&self.fight.status, now);
         if effects.mounted {
@@ -262,13 +295,14 @@ impl Player {
     pub(super) fn worn_inv(&self) -> Inventory {
         Inventory {
             epic: self.fight.status.epic,
-            ..Inventory::from_stacks(&[], &self.hero.worn, &self.hero.alt, self.hero.alt_on)
+            ..self.fitted().worn
         }
     }
 
     pub(super) fn set_inv(&mut self, inv: &Inventory) {
         (self.hero.bag, self.hero.worn, self.hero.alt) = inv.stacks();
         self.hero.alt_on = inv.alt_on;
+        self.refit();
         self.dirty = true;
     }
 
@@ -277,20 +311,16 @@ impl Player {
     }
 
     pub(super) fn stats(&self) -> Stats {
-        let inv = self.worn_inv();
-        hero::stats(
-            self.profession(),
-            self.hero.level,
-            inv.worn_items(),
-            &self.hero.subclasses,
-            &self.hero.tree,
-        )
+        self.fitted().stats
+    }
+
+    pub(super) fn gifts(&self) -> &Gifts {
+        &self.fitted().gifts
     }
 
     /// What its subclasses and passive tree give of `gift`, for what it wears.
     pub(super) fn gift(&self, gift: data::Gift) -> i32 {
-        let inv = self.worn_inv();
-        self.hero.subclasses.gift(gift) as i32 + self.hero.tree.gift(gift, inv.worn_items())
+        self.gifts()[gift]
     }
 
     /// `gift` as a share of 100: none below 0, all above 100.
@@ -1290,10 +1320,7 @@ impl World {
                     .black_spot_until = until(secs.min(60))
             }
             Buff { share, secs } => {
-                let scale = self.players[&by]
-                    .hero
-                    .tree
-                    .buff_scale(self.players[&by].worn_inv().worn_items());
+                let scale = self.players[&by].gifts().buff_scale();
                 let until = |secs: u32| now + f64::from(secs) * 1000.0 * scale;
                 let st = &mut self.players.get_mut(&id).unwrap().fight.status;
                 let value = Some((share, until(secs.min(300))));
@@ -1484,7 +1511,7 @@ impl World {
         let Some((level, s, rank)) = p.known(GAPING_WOUNDS) else {
             return;
         };
-        if !held(s.weapon, p.inv().hands()) {
+        if !held(s.weapon, p.worn_inv().hands()) {
             return;
         }
         let chance = if double {
@@ -1552,9 +1579,11 @@ impl World {
     /// didn't flash to `target` of late.
     fn fatal_strike(&self, id: u32, target: Target, now: f64) -> Option<(i32, u32)> {
         let p = &self.players[&id];
-        let inv = p.inv();
-        if now >= p.fight.status.fatal_strike_until
-            || p.fight.status.flying(now)
+        if now >= p.fight.status.fatal_strike_until {
+            return None;
+        }
+        let inv = p.worn_inv();
+        if p.fight.status.flying(now)
             || inv.bow().or(inv.knife()).is_some()
             || p.fight
                 .struck
@@ -1602,7 +1631,7 @@ impl World {
             let Some(landing) = landing else {
                 return;
             };
-            if self.players[&id].inv().crop().is_none() {
+            if self.players[&id].worn_inv().crop().is_none() {
                 self.dismount(id, rules::gear::FOUGHT_OFF_MS);
             }
             if landing != cell {
@@ -1642,10 +1671,7 @@ impl World {
         let mut inv = p.inv();
         let bow = inv.bow();
         let knife = bow.is_none().then(|| inv.knife()).flatten();
-        let more = p
-            .hero
-            .tree
-            .reach(inv.worn_items(), bow.is_some() || knife.is_some());
+        let more = p.gifts().reach(bow.is_some() || knife.is_some());
         let range = if let Some(bow) = bow {
             let Some(ammo) = inv.ready_arrows(profession, level) else {
                 return;
@@ -1661,9 +1687,7 @@ impl World {
         }
         let no_crop = inv.crop().is_none();
         let hasted = p.fight.status.hasted(now);
-        let gap = SWING_MS
-            * if hasted { HASTE_SWING_SCALE } else { 1.0 }
-            * p.hero.tree.swing_scale(inv.worn_items());
+        let gap = SWING_MS * if hasted { HASTE_SWING_SCALE } else { 1.0 } * p.gifts().swing_scale();
         let hit = if bow.is_some() {
             DRAW_MS
         } else if knife.is_some() {
@@ -1722,7 +1746,7 @@ impl World {
         };
         // Monk Triple Attack (10490) and Pirate Windstorm (11140): two more blows, now and then.
         let p = &self.players[&id];
-        let hands = p.inv();
+        let hands = p.worn_inv();
         let combo = p.hero.skills.iter().find_map(|&(kind, level)| {
             let s = skill(kind)?;
             (s.sort == TRIPLE_HIT && held(s.weapon, hands.hands()))
@@ -1994,7 +2018,7 @@ impl World {
             if p.booth.is_some() {
                 return;
             }
-            if p.inv().steed().is_none() {
+            if p.worn_inv().steed().is_none() {
                 p.notice("need_steed");
                 return;
             }
@@ -2054,7 +2078,7 @@ impl World {
             if !geo::near(at, cell, rank.distance + SLACK_CELLS) {
                 return;
             }
-            let caster_lineage = p.inv().steed().map_or(0, rules::gear::steed_lineage);
+            let caster_lineage = p.worn_inv().steed().map_or(0, rules::gear::steed_lineage);
             let caster_name = p.hero.name.clone();
             let candidates: Vec<u32> = match (s.sort, aim) {
                 (SPOOK_SORT, Aim::Role(Target::Hero(q))) => vec![q],
@@ -2091,9 +2115,12 @@ impl World {
                     continue;
                 };
                 let target_mounted = target.fight.status.mounted;
-                let target_lineage = target.inv().steed().map_or(0, rules::gear::steed_lineage)
+                let target_lineage = target
+                    .worn_inv()
+                    .steed()
+                    .map_or(0, rules::gear::steed_lineage)
                     + target
-                        .inv()
+                        .worn_inv()
                         .crop()
                         .map_or(0, rules::gear::crop_lineage_bonus);
                 let target_name = target.hero.name.clone();
@@ -2147,8 +2174,7 @@ impl World {
         let map = p.hero.map;
         let profession = p.profession();
         let hero_level = p.hero.level;
-        let duration =
-            f64::from(rank.step_secs) * 1000.0 * p.hero.tree.buff_scale(p.worn_inv().worn_items());
+        let duration = f64::from(rank.step_secs) * 1000.0 * p.gifts().buff_scale();
         let share = rank.weapon_share().unwrap_or(100);
         let ranged = matches!(s.represent, VOLLEY | FAN_ARROWS);
         let mut shots = match (s.represent, aim) {

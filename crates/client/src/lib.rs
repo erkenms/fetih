@@ -1802,7 +1802,11 @@ impl Game {
     fn attack_range(&self, bow: Option<u32>, ammo: Option<Stack>) -> i32 {
         let ammo = bow.and(ammo).map(|s| s.id);
         rules::gear::attack_range(self.ui.inv.worn(Gear::Right), ammo)
-            + self.hero.tree.reach(self.ui.worn_items(), ammo.is_some())
+            + self
+                .hero
+                .tree
+                .gifts(self.ui.worn_items())
+                .reach(ammo.is_some())
     }
 
     fn bow(&self) -> Option<u32> {
@@ -2227,7 +2231,7 @@ impl Game {
             (skill.level, rank.range, rank.times, rank.step_secs);
         let (impact, wound) = skill::impact(id, magic.sort, rank.numbers, flight);
         let duration =
-            f64::from(step_secs) * 1000.0 * self.hero.tree.buff_scale(self.ui.worn_items());
+            f64::from(step_secs) * 1000.0 * self.hero.tree.gifts(self.ui.worn_items()).buff_scale();
         let (represent, sort, weapon) = (magic.represent, magic.sort, magic.weapon);
         let any_way = skill::directional(sort) || skill::placed(magic);
         let airborne_throw = id == skill::MORTAL_WOUND && self.hero.airborne();
@@ -3562,7 +3566,8 @@ impl Game {
         } else {
             1.0
         };
-        let gap = skill::SWING_MS * haste * self.hero.tree.swing_scale(self.ui.worn_items());
+        let gap =
+            skill::SWING_MS * haste * self.hero.tree.gifts(self.ui.worn_items()).swing_scale();
         let (action, hit) = self.hero.attack(
             now,
             pos,
@@ -3693,7 +3698,8 @@ impl Game {
         {
             self.follow_ride(now);
         }
-        self.hero.pace = (self.hero.tree.pace(self.ui.worn_items()) * self.status.slow(now)) as f32;
+        self.hero.pace =
+            (self.hero.tree.gifts(self.ui.worn_items()).pace() * self.status.slow(now)) as f32;
         for m in &mut self.monsters {
             m.update(now, &self.world, &self.vfs, &self.db);
         }
