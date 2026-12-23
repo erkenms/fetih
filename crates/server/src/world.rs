@@ -8794,6 +8794,187 @@ mod tests {
         assert!(world.players.contains_key(&2));
     }
 
+    /// Trading, banking, selling at a stall, dropping and wearing, in any order, neither make
+    /// nor lose an item or a coin.
+    #[test]
+    fn nothing_is_copied_or_lost_between_heroes() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let _one = join(&mut world, 1, "One");
+        let _two = join(&mut world, 2, "Two");
+        let bank = &world.npcs[&npc(&world, "twin_city_bank")];
+        let banker = bank.id;
+        let bank = (bank.map, (bank.cell + IVec2::X).to_array());
+        let flag = world.npcs.values().find(|n| n.booth.is_some()).unwrap();
+        let (flag, market) = (flag.id, (flag.map, (flag.cell + IVec2::X * 2).to_array()));
+        for id in [1, 2] {
+            let hero = &mut world.players.get_mut(&id).unwrap().hero;
+            (hero.level, hero.silver, hero.bank.silver) = (100, 5_000, 5_000);
+            hero.bag.fill(None);
+            let bless = id;
+            for (slot, item) in [(0, 410009), (2, 130009), (4, 410009), (6, 1088001)] {
+                hero.bag[slot] = Some([item, 1, bless]);
+            }
+        }
+        // Each hero's items differ in their blessing, so a copy can't hide as another's.
+        let wealth = |world: &World| {
+            let mut stacks: Vec<net::Stack> = world.ground.values().map(|g| g.stack).collect();
+            let mut silver = 0;
+            for p in world.players.values() {
+                let h = &p.hero;
+                silver += u64::from(h.silver) + u64::from(h.bank.silver);
+                let tabs = h.bank.tabs.iter().flat_map(|t| &t.slots);
+                let all = h.bag.iter().chain(&h.worn).chain(&h.alt).chain(tabs);
+                stacks.extend(all.flatten());
+            }
+            stacks.sort();
+            (stacks, silver)
+        };
+        let before = wealth(&world);
+        let mut seed = 0x2545_f491_u32;
+        let mut pick = move |n: usize| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            (seed >> 8) as usize % n
+        };
+        let mut now = world.now();
+        let (mut traded, mut sold, mut dropped, mut banked) = (0, 0, 0, 0);
+        for i in 0..150_000 {
+            if i % 100 == 0 {
+                whole(&mut world);
+                let (map, cell) = if i / 100 % 2 == 0 { bank } else { market };
+                for id in [1, 2] {
+                    world.relocate(id, map, cell);
+                }
+                if i / 100 % 2 == 0 {
+                    world.handle(1, Up::NpcTalk(banker));
+                    world.handle(2, Up::NpcTalk(banker));
+                } else {
+                    world.handle(1 + (i / 200 % 2) as u32, Up::NpcTalk(flag));
+                }
+            }
+            now += 5.0;
+            if i % 20 == 0 {
+                world.tick(now);
+            }
+            let me = 1 + pick(2) as u32;
+            let you = 3 - me;
+            let hero = &world.players[&me].hero;
+            let full: Vec<usize> = (0..hero.bag.len())
+                .filter(|&i| hero.bag[i].is_some())
+                .collect();
+            let bag = match full.len() {
+                n if n > 0 && pick(4) > 0 => full[pick(n)],
+                _ => pick(12),
+            };
+            let place = if pick(2) == 0 {
+                net::BankSlot::Bag(bag)
+            } else {
+                net::BankSlot::Tab(pick(2), pick(12))
+            };
+            let to = if pick(2) == 0 {
+                net::BankSlot::Bag(pick(12))
+            } else {
+                net::BankSlot::Tab(pick(2), pick(12))
+            };
+            let held = match place {
+                net::BankSlot::Bag(slot) => hero.bag[slot],
+                net::BankSlot::Tab(tab, slot) => {
+                    hero.bank.tabs.get(tab).and_then(|t| t.slots[slot])
+                }
+            };
+            let silver = 1 + pick(6_000) as u32;
+            let msg = match pick(20) {
+                0 => Up::TradeAsk { hero: you },
+                1 | 2 => Up::TradeOffer {
+                    slot: bag,
+                    cell: pick(net::TRADE_COLUMNS * net::TRADE_ROWS),
+                },
+                3 => Up::TradeSilver(silver),
+                4 | 5 => Up::TradeAgree(world.trade_revision),
+                6 if pick(8) == 0 => Up::TradeCancel,
+                7 => Up::Bank(net::BankAction::Deposit(silver)),
+                8 => Up::Bank(net::BankAction::Withdraw(silver)),
+                9 | 10 if held.is_some() => Up::Bank(net::BankAction::Move {
+                    from: place,
+                    to,
+                    stack: held.unwrap(),
+                }),
+                11 => Up::Bank(net::BankAction::Tidy(pick(2))),
+                12 => Up::Swap {
+                    from: net::Spot::Bag(bag),
+                    to: net::Spot::Bag(pick(12)),
+                },
+                13 => {
+                    let gear = net::Gear::ALL[pick(6)];
+                    Up::Use(match pick(3) {
+                        0 => net::Spot::Bag(bag),
+                        1 => net::Spot::Worn(gear),
+                        _ => net::Spot::Alt(gear),
+                    })
+                }
+                14 => Up::Tidy,
+                15 if pick(4) == 0 => Up::Drop {
+                    slot: bag,
+                    near: hero.cell,
+                },
+                16 if !world.ground.is_empty() => {
+                    let item = *world.ground.keys().min().unwrap();
+                    let (map, cell) = (world.ground[&item].map, world.ground[&item].cell);
+                    world.relocate(me, map, cell.to_array());
+                    Up::PickUp(item)
+                }
+                17 if held.is_some() => Up::Booth(net::BoothAction::Add {
+                    cell: pick(12),
+                    source: place,
+                    stack: held.unwrap(),
+                    price: silver,
+                }),
+                18 => match world.players[&you].booth.as_ref().map(|b| &b.items[..]) {
+                    Some(items) if !items.is_empty() => {
+                        let entry = items[pick(items.len())];
+                        Up::Booth(net::BoothAction::Buy {
+                            owner: you,
+                            cell: entry.cell,
+                            stack: entry.stack,
+                            price: entry.price,
+                        })
+                    }
+                    _ => continue,
+                },
+                19 => Up::WearAlt(pick(2) == 0),
+                _ => continue,
+            };
+            let mine = |world: &World| {
+                let hero = &world.players[&me].hero;
+                (hero.silver, hero.bag.iter().flatten().count())
+            };
+            let (said, had, trading) = (msg.clone(), mine(&world), {
+                let trade = &world.players[&me].trade;
+                trade.as_ref().is_some_and(|t| !t.offered.is_empty())
+            });
+            world.handle(me, msg);
+            for item in world.ground.values_mut() {
+                (item.expires, item.owner) = (f64::INFINITY, None);
+            }
+            assert_eq!(wealth(&world), before, "after {said:?}");
+            let changed = mine(&world) != had;
+            match said {
+                Up::TradeAgree(_) if trading && changed => traded += 1,
+                Up::Booth(net::BoothAction::Buy { .. }) if changed => sold += 1,
+                Up::Drop { .. } if changed => dropped += 1,
+                Up::Bank(net::BankAction::Move { .. }) if changed => banked += 1,
+                _ => {}
+            }
+        }
+        assert!(
+            traded.min(sold).min(dropped).min(banked) > 20,
+            "{traded} trades, {sold} sales, {dropped} drops, {banked} moves"
+        );
+    }
+
     #[test]
     fn only_game_masters_teleport_and_the_banned_stay_out() {
         let Some(mut world) = test_world() else {
