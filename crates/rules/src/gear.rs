@@ -981,10 +981,18 @@ mod tests {
     use super::*;
 
     fn stack(id: u32) -> Option<Stack> {
+        some(id, 1)
+    }
+
+    fn some(id: u32, amount: u32) -> Option<Stack> {
+        blessed(id, amount, 0)
+    }
+
+    fn blessed(id: u32, amount: u32, bless: u32) -> Option<Stack> {
         Some(Stack {
             id,
-            amount: 1,
-            bless: 0,
+            amount,
+            bless,
             bound: false,
         })
     }
@@ -1096,15 +1104,7 @@ mod tests {
         inv.set(Spot::Worn(Gear::Head), stack(111009));
         inv.set(Spot::Worn(Gear::Body), stack(130009));
         inv.set(Spot::Worn(Gear::Right), stack(500209));
-        inv.set(
-            Spot::Worn(Gear::Left),
-            Some(Stack {
-                id: 1050000,
-                amount: 2,
-                bless: 0,
-                bound: false,
-            }),
-        );
+        inv.set(Spot::Worn(Gear::Left), some(1050000, 2));
         inv.bag[0] = stack(111019);
         inv.bag[2] = stack(420309);
         inv.bag[4] = stack(300172);
@@ -1117,16 +1117,7 @@ mod tests {
             "an empty alternate set wears the main one"
         );
         inv.spend_arrow();
-        assert_eq!(
-            inv.arrows(),
-            Some(Stack {
-                id: 1050000,
-                amount: 1,
-                bless: 0,
-                bound: false,
-            }),
-            "from the main set's quiver"
-        );
+        assert_eq!(inv.arrows(), some(1050000, 1), "from the main set's quiver");
         assert!(inv.swap_unchecked(Spot::Bag(0), Spot::Alt(Gear::Head)));
         assert_eq!(
             (inv.worn(Gear::Head), inv.worn(Gear::Body)),
@@ -1175,15 +1166,7 @@ mod tests {
             worn: [None; WORN_SLOTS],
             ..Inventory::default()
         };
-        inv.set(
-            ammo,
-            Some(Stack {
-                id: 1050000,
-                amount: 2,
-                bless: 0,
-                bound: false,
-            }),
-        );
+        inv.set(ammo, some(1050000, 2));
         inv.set(bow, stack(500209));
         inv.set(sword, stack(420309));
         assert!(!inv.swap_unchecked(ammo, left));
@@ -1239,12 +1222,7 @@ mod tests {
         for &id in &pool {
             let amount = if is_arrow(id) { 50 } else { 1 };
             let cell = inv.free_spot(id).unwrap();
-            inv.bag[cell] = Some(Stack {
-                id,
-                amount,
-                bless: 0,
-                bound: false,
-            });
+            inv.bag[cell] = some(id, amount);
         }
         let multiset = |inv: &Inventory| {
             let mut items: Vec<(u32, u32)> = inv
@@ -1438,19 +1416,11 @@ mod tests {
             assert!(!can_bless(plain), "{plain}");
         }
 
-        let blessed = |id, bless| {
-            Some(Stack {
-                id,
-                amount: 1,
-                bless,
-                bound: false,
-            })
-        };
         let mut inv = Inventory::default();
-        inv.worn[Gear::Body as usize] = blessed(130009, 7);
-        inv.worn[Gear::Ring as usize] = blessed(150009, 3);
-        inv.bag[0] = blessed(150009, 5);
-        inv.alt[Gear::Ring as usize] = blessed(150009, 1);
+        inv.worn[Gear::Body as usize] = blessed(130009, 1, 7);
+        inv.worn[Gear::Ring as usize] = blessed(150009, 1, 3);
+        inv.bag[0] = blessed(150009, 1, 5);
+        inv.alt[Gear::Ring as usize] = blessed(150009, 1, 1);
         assert_eq!(inv.blessing(), 10);
         inv.alt_on = true;
         assert_eq!(inv.blessing(), 8, "the alternate ring is worn instead");

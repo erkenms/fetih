@@ -425,20 +425,11 @@ mod tests {
             let p = Profession(profs[rng.usize(profs.len())]);
             let l1 = rng.range(1, 130) as u32;
             let l2 = l1 + rng.range(0, 10) as u32;
-            let s1 = stats(
-                p,
-                l1,
-                std::iter::empty(),
-                &Subclasses::default(),
-                &Tree::default(),
-            );
-            let s2 = stats(
-                p,
-                l2,
-                std::iter::empty(),
-                &Subclasses::default(),
-                &Tree::default(),
-            );
+            let bare = |level| {
+                let none = std::iter::empty();
+                stats(p, level, none, &Subclasses::default(), &Tree::default())
+            };
+            let (s1, s2) = (bare(l1), bare(l2));
             assert!(
                 s2.max_hp >= s1.max_hp
                     && s2.max_mp >= s1.max_mp
@@ -447,43 +438,22 @@ mod tests {
             );
 
             let mut inv = Inventory::default();
-            inv.set(
-                Spot::Worn(Gear::Right),
-                Some(Stack {
-                    id: 500209,
-                    amount: 1,
+            let mut wear = |gear, id, amount| {
+                let stack = Stack {
+                    id,
+                    amount,
                     bless: 0,
                     bound: false,
-                }),
-            );
-            inv.set(
-                Spot::Worn(Gear::Left),
-                Some(Stack {
-                    id: 1050000,
-                    amount: 50,
-                    bless: 0,
-                    bound: false,
-                }),
-            );
-
-            // Precedence: ghost > shadow + mount.
-            inv.set(
-                Spot::Worn(Gear::Steed),
-                Some(Stack {
-                    id: 300172,
-                    amount: 1,
-                    bless: 0,
-                    bound: false,
-                }),
-            );
-            assert!(effective_look(&inv, 3, 0, true, true).is_ghost());
-            let knife = Stack {
-                id: 613003,
-                amount: 1,
-                bless: 0,
-                bound: false,
+                };
+                inv.set(Spot::Worn(gear), Some(stack));
+                inv
             };
-            inv.set(Spot::Worn(Gear::Right), Some(knife));
+            wear(Gear::Right, 500209, 1);
+            wear(Gear::Left, 1050000, 50);
+            // Precedence: ghost > shadow + mount.
+            let mounted = wear(Gear::Steed, 300172, 1);
+            assert!(effective_look(&mounted, 3, 0, true, true).is_ghost());
+            let inv = wear(Gear::Right, 613003, 1);
             let mounted_shadow = effective_look(&inv, 3, 0, false, true);
             assert!(mounted_shadow.mount.is_some());
             assert_eq!(mounted_shadow.armor, SHADOW_ARMOR);
