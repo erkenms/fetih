@@ -248,31 +248,3 @@ impl Store {
         Ok(())
     }
 }
-
-/// Does `work` for each item on `threads` threads; the first failure stops the rest.
-pub fn each<T: Send>(
-    items: impl Iterator<Item = Result<T>> + Send,
-    threads: usize,
-    work: impl Fn(T) -> Result<()> + Sync,
-) -> Result<()> {
-    let items = std::sync::Mutex::new(Some(items));
-    std::thread::scope(|s| {
-        let threads: Vec<_> = (0..threads)
-            .map(|_| {
-                s.spawn(|| {
-                    loop {
-                        // Dropped at a failure, which ends the others' loops.
-                        let next = items.lock().unwrap().as_mut().and_then(Iterator::next);
-                        let Some(item) = next else { return Ok(()) };
-                        if let Err(e) = item.and_then(&work) {
-                            *items.lock().unwrap() = None;
-                            return Err(e);
-                        }
-                    }
-                })
-            })
-            .collect();
-        let done: Vec<Result<()>> = threads.into_iter().map(|t| t.join().unwrap()).collect();
-        done.into_iter().collect()
-    })
-}

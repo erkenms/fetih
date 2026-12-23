@@ -279,11 +279,9 @@ pub fn find<'a>(
     }
 
     // Skills: every effect, terrain and sound of their levels.
-    let magic: String = read("ini/MagicEffect.ini")?
-        .iter()
-        .map(|&b| b as char)
-        .collect();
-    let magic = tq::ini_text(&magic);
+    let latin =
+        |p: &str| Ok::<String, anyhow::Error>(read(p)?.into_iter().map(char::from).collect());
+    let magic = tq::ini_text(&latin("ini/MagicEffect.ini")?);
     let kinds = data
         .skills
         .values()
@@ -481,18 +479,13 @@ pub fn find<'a>(
 
     // How they move. A body's motion is `look`, `stance`, `action`, 1, 3 and 4 digits wide apart
     // or, as before, 3 and 3; a rider's has its steed's kind before.
-    let trans: String = read("ini/BodyMotionTrans.ini")?
-        .iter()
-        .map(|&b| b as char)
-        .collect();
+    let trans = latin("ini/BodyMotionTrans.ini")?;
     let looks = trans
         .lines()
         .skip_while(|l| !l.starts_with("*Look"))
         .skip(1);
     for line in looks.take_while(|l| !l.starts_with('*')) {
-        let mut ids = line
-            .split_whitespace()
-            .filter_map(|n| n.parse::<u32>().ok());
+        let mut ids = line.split_whitespace().filter_map(|n| n.parse().ok());
         if let (Some(from), Some(to)) = (ids.next(), ids.next())
             && bodies.contains(&from)
         {
@@ -514,12 +507,10 @@ pub fn find<'a>(
         }),
     );
     let moves = dbc::paths(&read("ini/mountmotion.dbc")?, true)?;
-    need.all(
-        "motion",
-        moves
-            .iter()
-            .filter_map(|(key, path)| kinds.contains(&(key / 10_000_000 % 1000)).then_some(path)),
-    );
+    let mine = moves
+        .iter()
+        .filter(|(key, _)| kinds.contains(&(*key / 10_000_000 % 1000)));
+    need.all("motion", mine.map(|(_, path)| path));
     let moves = dbc::paths(&read("ini/weaponmotion.dbc")?, true)?;
     need.all(
         "motion",
@@ -567,12 +558,8 @@ pub fn find<'a>(
     let objects = dbc::paths(&read("ini/3DEffectobj.dbc")?, false)?;
     for effect in shown.iter().filter_map(|name| effects.get(name)) {
         let parts = &effect.parts;
-        need.all(
-            "effect",
-            parts
-                .iter()
-                .filter_map(|p| objects.get(&u64::from(p.effect))),
-        );
+        let object = |p: &dbc::EffectPart| objects.get(&u64::from(p.effect));
+        need.all("effect", parts.iter().filter_map(object));
         need.all("effect", parts.iter().filter_map(|p| texture(p.texture)));
     }
 

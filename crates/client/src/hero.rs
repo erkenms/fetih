@@ -3,7 +3,6 @@ use std::f32::consts::{PI, SQRT_2};
 
 use data::Item;
 use glam::{IVec2, Vec2};
-use tq::Vfs;
 
 use crate::monster::Rng;
 use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, UpperPose, facing, turn};
@@ -161,6 +160,25 @@ enum Act {
     },
 }
 
+impl Default for Act {
+    fn default() -> Self {
+        Self::Stand { since: 0.0 }
+    }
+}
+
+impl Act {
+    /// A motion at its own pace for `ms`, holding the hero for `hold` of it.
+    fn motion(action: u32, start: f64, ms: f32, hold: f32) -> Self {
+        Self::Attack {
+            action,
+            start,
+            ms,
+            hold,
+            pace: Pace::PLAIN,
+        }
+    }
+}
+
 /// How a clip is played: to frame `strike` in `ms`, then a frame each `after` ms.
 #[derive(Clone, Copy)]
 struct Pace {
@@ -225,6 +243,11 @@ fn gesture_loop(action: u32) -> Option<u32> {
 
 pub use rules::hero::{Profession, Stats};
 
+fn smooth(x: f32) -> f32 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
 /// How a far trip goes: at the hero's own pace, jumping cell to cell, or at a charge.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Travel {
@@ -276,6 +299,7 @@ const LEAP_MOUNT_MS: f32 = 380.0;
 const VIGOR_FADE_MS: f64 = 900.0;
 const DISMOUNT_HOP_MS: f32 = 340.0;
 
+#[derive(Default)]
 pub struct Hero {
     pub name: String,
     pub profession: Profession,
@@ -308,8 +332,8 @@ pub struct Hero {
     /// Player asked to dismount while airborne; hold until touchdown.
     pub wait_dismount: bool,
     mount_drop: Option<MountDrop>,
-    /// Start time and lateral side sign (`+1` or `-1`) for the dismount hop-off.
-    dismount_hop: Option<(f64, f32)>,
+    /// When it hopped down off its steed.
+    dismount_hop: Option<f64>,
     pub vigor: u32,
     /// Whether its steed is too winded to charge (`gear::winded`), when `vigor` last changed,
     /// the vigor the bar shows, which eases to the vigor there is, and when the hero last meant
@@ -402,79 +426,18 @@ impl Hero {
             name: "Hero".into(),
             profession,
             body: 3,
-            face: 0,
-            hair: 0,
-            spouse: None,
             level,
-            hp: 0,
-            mp: 0,
-            effects: net::Effects::default(),
-            infamy: net::Infamy::default(),
-            pk_mode: net::PkMode::default(),
-            fly_until: 0.0,
-            flurry_until: 0.0,
-            vortex_until: 0.0,
-            haste_until: 0.0,
             haste_scale: 1.0,
             pace: 1.0,
-            mounted: false,
-            remote: false,
-            stepped_at: 0.0,
-            speed: 0.0,
-            wait_dismount: false,
-            mount_drop: None,
-            dismount_hop: None,
             vigor: 1000,
-            vigor_at: 0.0,
-            winded: false,
             vigor_shown: 1000.0,
             charge_at: f64::NEG_INFINITY,
             max_vigor: 1000,
             mount_speed: 1.0,
-            movement: Movement::default(),
             r_weapon_scale: 1.0,
-            exp: 0,
-            skills: Vec::new(),
-            subclasses: Default::default(),
-            tree: Default::default(),
-            died: None,
-            ghost: false,
-            cell: IVec2::ZERO,
-            pos: Vec2::ZERO,
             run: true,
-            facing: 0.0,
-            aim: 0.0,
-            act: Act::Stand { since: 0.0 },
-            combo: None,
-            last_attack: None,
-            last_battle: None,
-            goal: None,
-            far: None,
-            hops: VecDeque::new(),
-            route: VecDeque::new(),
             leg: (Vec2::NAN, Vec2::NAN),
-            settle: None,
-            searched: None,
-            chasing: None,
-            bodies: Vec::new(),
-            seed: 0,
-            planned: None,
-            wedged: None,
-            pause: None,
-            phasing: false,
-            next_look: 0.0,
-            stacked: None,
-            queued_jump: None,
-            charge: false,
-            queued_turn: None,
-            cast_anim: None,
-            last_mount_stride: None,
-            foot: 0,
-            lift: 0.0,
-            ground: 0.0,
-            last_update: 0.0,
-            shown: None,
-            fade: None,
+            ..Self::default()
         };
         let s = hero.stats([]);
         hero.hp = s.max_hp;
@@ -589,34 +552,22 @@ impl Hero {
     }
 
     pub fn busy(&self) -> bool {
-        let acting = match self.act {
-            Act::Stand { .. } => false,
-            Act::Gesture { action, .. } => gesture_loop(action).is_none(),
-            _ => self.held(self.last_update),
-        };
-        acting || self.ordered()
+        matches!(self.act, Act::Move { .. }) || self.busy_in_place() || self.ordered()
     }
 
     /// Whether the hero is held in an action that stops a moving cast (jumping, dashing, attacking).
     pub fn busy_in_place(&self) -> bool {
         match self.act {
-            Act::Stand { .. } | Act::Move { .. } => false,
+            Act::Move { .. } => false,
             Act::Gesture { action, .. } => gesture_loop(action).is_none(),
             _ => self.held(self.last_update),
         }
     }
 
     /// Plays a cast animation over movement without stopping the hero.
-    pub fn cast_overlay(
-        &mut self,
-        now: f64,
-        action: u32,
-        vfs: &Vfs,
-        db: &RoleDb,
-        model: &mut Model,
-    ) -> f32 {
+    pub fn cast_overlay(&mut self, now: f64, action: u32, db: &RoleDb, model: &mut Model) -> f32 {
         self.last_battle = Some(now);
-        let frames = model.frames(vfs, db, action) as f32;
+        let frames = model.frames(&db.vfs, db, action) as f32;
         let ms = frames * ATTACK_FRAME_MS;
         self.cast_anim = Some((action, now, ms));
         ms
@@ -652,16 +603,14 @@ impl Hero {
             return;
         }
         self.dismount_hop = None;
-        let rad = self.facing.to_radians();
-        let behind = -Vec2::new(rad.sin(), -rad.cos()) * MOUNT_RUN_IN;
+        let behind = -self.ahead() * MOUNT_RUN_IN;
         let lead = parked
             .filter(|_| !self.ordered())
             .map_or(behind, |p| p - self.pos);
         let near = lead.length() < MOUNT_RUN_IN * 0.7;
         if !near && !self.ordered() {
             // It runs in nose first, and its rider looks the way it goes.
-            self.facing = facing(-lead);
-            self.aim = self.facing;
+            self.face(facing(-lead));
         }
         self.mount_drop = Some(MountDrop {
             kind: MountAnim::Leap,
@@ -696,8 +645,7 @@ impl Hero {
         let dir = if delta.length_squared() > 1.0 {
             delta.normalize()
         } else {
-            let rad = self.facing.to_radians();
-            Vec2::new(rad.sin(), -rad.cos())
+            self.ahead()
         };
         let dist = (duration * MOUNT_DROP_SPEED).clamp(MOUNT_DROP_MIN_DIST, MOUNT_DROP_MAX_DIST);
         // Back from the landing to the middle of the last cell it could have come through.
@@ -720,7 +668,6 @@ impl Hero {
             open,
             mount_action: CHARGE,
         });
-        self.dismount_hop = None;
     }
 
     /// Where the horse arriving under a jump is from the rider's feet, and how much of it shows:
@@ -743,17 +690,28 @@ impl Hero {
         (ahead + way * left.min(drop.open), shown.clamp(0.0, 1.0))
     }
 
+    /// Another player's hero is seen on a steed, or off it.
+    pub fn show_mounted(&mut self, on: bool, now: f64, world: &World) {
+        let was = std::mem::replace(&mut self.mounted, on);
+        if on {
+            if !was && !self.mounting() {
+                self.begin_mount(now, world, None);
+            }
+            return;
+        }
+        if was {
+            self.begin_dismount_hop(now);
+        }
+        self.mount_drop = None;
+    }
+
     /// Starts a brief weighty side-saddle hop down off the steed after dismounting.
     pub fn begin_dismount_hop(&mut self, now: f64) {
-        self.dismount_hop = Some((now, 1.0));
+        self.dismount_hop = Some(now);
     }
 
     pub fn mounting(&self) -> bool {
         self.mount_drop.is_some()
-    }
-
-    pub fn clear_mount_drop(&mut self) {
-        self.mount_drop = None;
     }
 
     pub fn clear_mount_state(&mut self) {
@@ -785,18 +743,13 @@ impl Hero {
     /// bodies 1..=4 so animations (quiver reach, mounted charge) never bounce the label.
     pub fn bubble_world_pos(&self) -> Vec2 {
         let mounted = self.mounted && !(self.airborne() && self.mount_drop.is_some());
-        let height = match (mounted, &self.act) {
-            (true, Act::Jump { .. }) => 214.0,
-            (true, Act::Gesture { action: SIT, .. }) => 130.0,
+        let height = match (mounted, self.posture()) {
+            (true, _) if self.airborne() => 214.0,
+            (true, SIT) => 130.0,
             (true, _) => 180.0,
-            (false, Act::Jump { .. }) => 150.0,
-            (false, Act::Gesture { action: SIT, .. }) => 85.0,
-            (
-                false,
-                Act::Gesture {
-                    action: 270 | 271, ..
-                },
-            ) => 70.0,
+            (false, _) if self.airborne() => 150.0,
+            (false, SIT) => 85.0,
+            (false, 270 | 271) => 70.0,
             (false, _) => 128.0,
         };
         self.pos - Vec2::new(0.0, self.lift + height)
@@ -808,6 +761,26 @@ impl Hero {
 
     pub fn facing(&self) -> f32 {
         self.facing
+    }
+
+    /// The way it would face to look at a point: as it does, at its own feet.
+    pub fn facing_to(&self, target: Vec2) -> f32 {
+        if target == self.pos {
+            self.facing
+        } else {
+            facing(target - self.pos)
+        }
+    }
+
+    /// Faces `deg` at once, without turning there.
+    fn face(&mut self, deg: f32) {
+        (self.aim, self.facing) = (deg, deg);
+    }
+
+    /// The way it faces on the ground.
+    fn ahead(&self) -> Vec2 {
+        let rad = self.facing.to_radians();
+        Vec2::new(rad.sin(), -rad.cos())
     }
 
     pub fn lift(&self) -> f32 {
@@ -889,14 +862,7 @@ impl Hero {
         (self.planned, self.wedged, self.pause) = (None, None, None);
     }
 
-    pub fn gesture(
-        &mut self,
-        action: u32,
-        now: f64,
-        vfs: &Vfs,
-        db: &RoleDb,
-        model: &mut Model,
-    ) -> bool {
+    pub fn gesture(&mut self, action: u32, now: f64, db: &RoleDb, model: &mut Model) -> bool {
         if (self.mounted && action != SIT)
             || self.vortex(now)
             || matches!(self.act, Act::Jump { .. } | Act::Dash { .. })
@@ -905,7 +871,7 @@ impl Hero {
         {
             return false;
         }
-        let Some(clip) = model.clip(vfs, db, action) else {
+        let Some(clip) = model.clip(&db.vfs, db, action) else {
             return false;
         };
         self.halt();
@@ -950,33 +916,20 @@ impl Hero {
         self.died.is_some()
     }
 
-    pub fn defend(
-        &mut self,
-        now: f64,
-        dodge_facing: Option<f32>,
-        vfs: &Vfs,
-        db: &RoleDb,
-        model: &mut Model,
-    ) {
+    pub fn defend(&mut self, now: f64, dodge_facing: Option<f32>, db: &RoleDb, model: &mut Model) {
         // CMsgInteract::Process keeps ongoing movement and attacks on a zero-damage blow.
         if matches!(self.act, Act::Stand { .. }) && !self.dead() && !self.vortex(now) {
             let (action, direction) = dodge_facing.map_or((461, self.facing), |dir| (310, dir));
-            self.play(now, action, direction, vfs, db, model);
+            self.play(now, action, direction, db, model);
         }
     }
 
     /// Flinches at a blow, if standing; it can strike back or walk off at once.
-    pub fn flinch(&mut self, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
+    pub fn flinch(&mut self, now: f64, db: &RoleDb, model: &mut Model) {
         if matches!(self.act, Act::Stand { .. }) && !self.ghost && !self.vortex(now) {
-            let ms = model.frames(vfs, db, HURT) as f32 * ATTACK_FRAME_MS;
+            let ms = model.frames(&db.vfs, db, HURT) as f32 * ATTACK_FRAME_MS;
             if ms > 0.0 {
-                self.act = Act::Attack {
-                    action: HURT,
-                    start: now,
-                    ms,
-                    hold: 0.0,
-                    pace: Pace::PLAIN,
-                };
+                self.act = Act::motion(HURT, now, ms, 0.0);
             }
         }
     }
@@ -992,7 +945,6 @@ impl Hero {
         now: f64,
         target: Vec2,
         gap: f64,
-        vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
         rng: &mut Rng,
@@ -1013,7 +965,7 @@ impl Hero {
         } else {
             facing(target - self.pos)
         };
-        (action, self.swing(now, action, aim, gap, vfs, db, model))
+        (action, self.swing(now, action, aim, gap, db, model))
     }
 
     /// Swings as `action`, facing `aim` degrees, the next swing `gap` ms off: the clip strikes
@@ -1025,14 +977,13 @@ impl Hero {
         action: u32,
         aim: f32,
         gap: f64,
-        vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
     ) -> f64 {
         let way = self.route.back().copied().or(self.goal.map(|(to, _)| to));
         self.halt();
         self.settle = way;
-        (self.aim, self.facing) = (aim, aim);
+        self.face(aim);
         self.last_battle = Some(now);
         let (strike, hit) = match model.stance() {
             500 => (DRAW_FRAME, rules::skill::DRAW_MS),
@@ -1047,7 +998,7 @@ impl Hero {
             ),
         };
         let hit = rules::skill::hit_ms(hit, gap);
-        let frames = model.frames(vfs, db, action) as f32;
+        let frames = model.frames(&db.vfs, db, action) as f32;
         let strike = strike.min(frames - 1.0);
         let left = frames - strike;
         let after = ATTACK_FRAME_MS.min((gap - hit) as f32 / left);
@@ -1076,17 +1027,15 @@ impl Hero {
         target: Vec2,
         action: u32,
         root: f64,
-        vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
     ) -> f32 {
         self.halt();
         if target != self.pos {
-            self.aim = facing(target - self.pos);
-            self.facing = self.aim;
+            self.face(facing(target - self.pos));
         }
         self.last_battle = Some(now);
-        let frames = model.frames(vfs, db, action) as f32;
+        let frames = model.frames(&db.vfs, db, action) as f32;
         let pace = if model.stance() == 500 && frames > DRAW_FRAME {
             Pace {
                 strike: DRAW_FRAME,
@@ -1120,7 +1069,6 @@ impl Hero {
         motion: net::Displacement,
         now: f64,
         world: &World,
-        vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
     ) {
@@ -1132,12 +1080,12 @@ impl Hero {
             _ if self.mounted => (HURT, None),
             Drag | Blast | Knockback => (482, None),
         };
-        let action = if model.clip(vfs, db, action).is_some() {
+        let action = if model.clip(&db.vfs, db, action).is_some() {
             action
         } else {
             HURT
         };
-        let landing = landing.filter(|&action| model.clip(vfs, db, action).is_some());
+        let landing = landing.filter(|&action| model.clip(&db.vfs, db, action).is_some());
         let height = world.stacked(cell) as f32;
         let peak = if matches!(motion, Knockup) {
             height + motion.lift()
@@ -1165,28 +1113,22 @@ impl Hero {
         aim: Vec2,
         (to, leap): (IVec2, Option<(IVec2, IVec2)>),
         action: u32,
-        vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
     ) -> f32 {
-        let mount_stride = if self.mounted {
-            match self.last_mount_stride {
-                Some((m_act, m_frame, m_step, at)) if now - at < 100.0 => {
-                    Some((m_act, m_frame + (now - at).max(0.0) as f32 / m_step, m_step))
-                }
-                _ => Some((CHARGE, 0.0, self.movement.frame_ms)),
+        let mount_stride = self.mounted.then(|| match self.last_mount_stride {
+            Some((action, frame, step, at)) if now - at < 100.0 => {
+                (action, frame + (now - at).max(0.0) as f32 / step, step)
             }
-        } else {
-            None
-        };
+            _ => (CHARGE, 0.0, self.movement.frame_ms),
+        });
         self.halt();
         if aim != self.pos {
-            self.aim = facing(aim - self.pos);
-            self.facing = self.aim;
+            self.face(facing(aim - self.pos));
         }
         self.last_battle = Some(now);
         // CRole::ProcessAction ends action 0x3a0 (928) after frame 9 (~297 ms); TraceEffectAliveTime=250.
-        let clip_ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
+        let clip_ms = model.frames(&db.vfs, db, action) as f32 * ATTACK_FRAME_MS;
         let ms = clip_ms.clamp(250.0, 9.0 * ATTACK_FRAME_MS);
         self.act = Act::Dash {
             action,
@@ -1203,9 +1145,9 @@ impl Hero {
     }
 
     /// Bends down to pick up an item on the hero's cell (action 280).
-    pub fn start_pick(&mut self, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
+    pub fn start_pick(&mut self, now: f64, db: &RoleDb, model: &mut Model) {
         self.halt();
-        let frames = model.frames(vfs, db, PICK) as f32;
+        let frames = model.frames(&db.vfs, db, PICK) as f32;
         self.act = Act::Pick {
             start: now,
             ms: frames * PICK_FRAME_MS,
@@ -1218,18 +1160,17 @@ impl Hero {
         now: f64,
         world: &World,
         chase: Option<(IVec2, i32)>,
-        vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
     ) -> Option<u32> {
-        let started = self.advance(now, world, chase, vfs, db, model);
-        self.note_clip(now, vfs, db, model);
+        let started = self.advance(now, world, chase, db, model);
+        self.note_clip(now, db, model);
         started
     }
 
     /// Starts fading out the clip it shows if this update changed it.
-    fn note_clip(&mut self, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) {
-        let pose = self.pose(now, model, vfs, db);
+    fn note_clip(&mut self, now: f64, db: &RoleDb, model: &mut Model) {
+        let pose = self.pose(now, model, db);
         let shown = (pose.action, pose.frame);
         let action = matches!(
             self.act,
@@ -1253,7 +1194,6 @@ impl Hero {
         now: f64,
         world: &World,
         chase: Option<(IVec2, i32)>,
-        vfs: &Vfs,
         db: &RoleDb,
         model: &mut Model,
     ) -> Option<u32> {
@@ -1269,7 +1209,7 @@ impl Hero {
         {
             self.mount_drop = None;
         }
-        if let Some((hop, _)) = self.dismount_hop
+        if let Some(hop) = self.dismount_hop
             && now - hop >= f64::from(DISMOUNT_HOP_MS)
         {
             self.dismount_hop = None;
@@ -1291,7 +1231,7 @@ impl Hero {
         };
         if !done {
             if let Some(to) = self.settle {
-                let step = dt * self.cells_per_ms(now, vfs, db, model);
+                let step = dt * self.cells_per_ms(now, db, model);
                 let left = world::cells_between(self.pos, to);
                 if left > step {
                     self.pos = self.pos.lerp(to, step / left);
@@ -1306,35 +1246,31 @@ impl Hero {
         self.settle = None;
         let mut resume_move = None;
         if let Act::Jump { to, .. } | Act::Dash { to, .. } = self.act {
-            if let Act::Dash {
-                start,
-                mount_stride: Some((m_act, m_frame, m_step)),
-                ..
-            } = self.act
-            {
-                resume_move = Some((m_act, m_frame + (now - start).max(0.0) as f32 / m_step));
-            }
             let from = self.cell;
             self.cell = to;
             self.pos = world.cell_to_world(to);
-            let landing = match self.act {
-                Act::Jump { landing, .. } => landing,
-                _ => None,
-            };
+            let mut landing = None;
+            match self.act {
+                Act::Dash {
+                    start,
+                    mount_stride,
+                    ..
+                } => {
+                    let gone = (now - start).max(0.0) as f32;
+                    resume_move =
+                        mount_stride.map(|(action, frame, step)| (action, frame + gone / step));
+                }
+                Act::Jump { landing: on, .. } => landing = on,
+                _ => {}
+            }
             self.act = Act::Stand { since: now };
             if self.wait_dismount {
                 self.follow(now, world);
                 return None;
             }
             if let Some(action) = landing {
-                let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
-                self.act = Act::Attack {
-                    action,
-                    start: now,
-                    ms,
-                    hold: ms,
-                    pace: Pace::PLAIN,
-                };
+                let ms = model.frames(&db.vfs, db, action) as f32 * ATTACK_FRAME_MS;
+                self.act = Act::motion(action, now, ms, ms);
                 self.follow(now, world);
                 return None;
             }
@@ -1348,8 +1284,7 @@ impl Hero {
         }
 
         if let Some(f) = self.queued_turn.take() {
-            self.aim = f;
-            self.facing = f;
+            self.face(f);
         }
         if let Some((to, leap)) = self.far.take() {
             self.searched = None;
@@ -1390,15 +1325,14 @@ impl Hero {
             let base = self.movement.jump_ms;
             let frame_ms = rules::geo::jump_frame_ms(base, d) / self.haste(now);
             let peak = (h(world.highest(self.cell, cell)) + d / 3.0).trunc() + 20.0;
-            self.aim = facing(to - from);
-            self.facing = self.aim;
+            self.face(facing(to - from));
             self.act = Act::Jump {
                 action: JUMP,
                 landing: None,
                 origin: from,
                 to: cell,
                 start: now,
-                ms: model.frames(vfs, db, JUMP) as f32 * frame_ms,
+                ms: model.frames(&db.vfs, db, JUMP) as f32 * frame_ms,
                 frame_ms,
                 heights: [h(self.cell), h(cell), peak],
             };
@@ -1436,13 +1370,13 @@ impl Hero {
             {
                 match gesture_loop(action) {
                     Some(next) if next == action => {}
-                    Some(next) if self.gesture(next, now, vfs, db, model) => started = Some(next),
+                    Some(next) if self.gesture(next, now, db, model) => started = Some(next),
                     _ => self.stop_gesture(now),
                 }
             }
             self.step_off(world, now);
         } else {
-            let pace = self.cells_per_ms(now, vfs, db, model);
+            let pace = self.cells_per_ms(now, db, model);
             self.speed = if matches!(self.act, Act::Move { .. }) && self.speed > 0.0 {
                 self.speed + (pace - self.speed) * (1.0 - (-dt / PACE_EASE_MS).exp())
             } else {
@@ -1466,36 +1400,35 @@ impl Hero {
                 if let Some(d) = heading {
                     self.aim = facing(d);
                 }
-                let feet = self.step_actions(vfs, db, model);
+                let feet = self.step_actions(db, model);
                 let step_ms = self.step_frame_ms(now);
                 let next = match &mut self.act {
                     Act::Move { frame, action } if feet.contains(action) => {
-                        let frames = model.frames(vfs, db, *action) as f32;
+                        let frames = model.frames(&db.vfs, db, *action) as f32;
                         // Its legs keep time with how fast it goes as the pace eases.
                         *frame += dt / step_ms * (self.speed / pace).clamp(0.5, 2.0);
                         (*frame >= frames).then_some((None, *frame % frames))
                     }
                     _ => match resume_move.filter(|(a, _)| feet.contains(a)) {
                         Some((action, frame)) => {
-                            let frames = model.frames(vfs, db, action).max(1) as f32;
+                            let frames = model.frames(&db.vfs, db, action).max(1) as f32;
                             Some((Some(action), frame % frames))
                         }
                         None => Some((None, 0.0)),
                     },
                 };
                 if let Some((keep, frame)) = next {
-                    let action = if let Some(a) = keep {
-                        a
-                    } else {
-                        if feet[0] != CHARGE {
-                            self.foot ^= 1;
-                        }
-                        if model.clip(vfs, db, feet[self.foot]).is_some() {
-                            feet[self.foot]
+                    if keep.is_none() && feet[0] != CHARGE {
+                        self.foot ^= 1;
+                    }
+                    let action = keep.unwrap_or_else(|| {
+                        let foot = feet[self.foot];
+                        if model.clip(&db.vfs, db, foot).is_some() {
+                            foot
                         } else {
                             feet[0]
                         }
-                    };
+                    });
                     self.act = Act::Move { frame, action };
                     started = keep.is_none().then_some(action);
                 }
@@ -1524,10 +1457,7 @@ impl Hero {
     fn plan(&mut self, world: &World, to: Vec2, range: i32, now: f64) {
         let cell = world.world_to_cell(to);
         self.planned = Some((to, range));
-        if self
-            .pause
-            .is_some_and(|(at, until)| at == cell && now < until)
-        {
+        if (self.pause).is_some_and(|(at, until)| at == cell && now < until) {
             self.route.clear();
             self.searched = None;
             // Still on its way: it tries again once the pause is over.
@@ -1538,11 +1468,8 @@ impl Hero {
         if range == 0 && self.at_feet(world, to) {
             // Walking, it ends the step it's on if that was toward here, else stops: aiming at
             // a point this close would swing it round each time the cursor moves a pixel.
-            if !self
-                .route
-                .back()
-                .is_some_and(|&end| world::cells_between(end, to) < NUDGE)
-            {
+            let end = self.route.back();
+            if end.is_none_or(|&end| world::cells_between(end, to) >= NUDGE) {
                 self.route.clear();
             }
             self.searched = None;
@@ -1572,16 +1499,20 @@ impl Hero {
         if !self.solid(now) || now < self.next_look {
             return;
         }
-        let bodies = self.among();
-        if world.clear_among(self.pos, next, &bodies) {
+        if world.clear_among(self.pos, next, &self.among()) {
             return;
         }
         self.next_look = now + LOOK_MS;
+        self.replan(world);
+    }
+
+    /// Finds another way to where it is going, from where it is.
+    fn replan(&mut self, world: &World) {
         self.searched = None;
         if self.planned.is_some() {
             self.goal = self.goal.or(self.planned);
         } else if let Some(&end) = self.route.back() {
-            self.route = world.travel(self.pos, end, &bodies).into();
+            self.route = world.travel(self.pos, end, &self.among()).into();
         }
     }
 
@@ -1592,11 +1523,8 @@ impl Hero {
 
     /// The roles it walks round now: while it passes through heroes and NPCs, monsters only.
     fn among(&self) -> Vec<Body> {
-        self.bodies
-            .iter()
-            .filter(|b| !(self.phasing && b.soft))
-            .copied()
-            .collect()
+        let met = |b: &&Body| !(self.phasing && b.soft);
+        self.bodies.iter().filter(met).copied().collect()
     }
 
     /// Keeps the step it just took from `from` out of the roles round it: it slides round one
@@ -1610,14 +1538,8 @@ impl Hero {
         let want = self.pos;
         let got = world.shove(from, want, &self.bodies, self.phasing);
         let at = world.cell_at(got);
-        if self.phasing
-            && !self
-                .bodies
-                .iter()
-                .any(|b| b.soft && b.at.distance(at) < GAP + 0.1)
-        {
-            self.phasing = false;
-        }
+        let through = |b: &Body| b.soft && b.at.distance(at) < GAP + 0.1;
+        self.phasing &= self.bodies.iter().any(through);
         if got == want {
             self.wedged = None;
             return Bump::Clear;
@@ -1627,11 +1549,8 @@ impl Hero {
         if let Some(&next) = self.route.front() {
             self.leg = (got, next);
         }
-        let (asked, gone) = (
-            world::cells_between(from, want),
-            world::cells_between(from, got),
-        );
-        if gone >= 0.25 * asked {
+        let gone = world::cells_between(from, got);
+        if gone >= 0.25 * world::cells_between(from, want) {
             self.wedged = None;
             return Bump::Slid;
         }
@@ -1643,12 +1562,7 @@ impl Hero {
         let (since, soft) = match self.wedged {
             Some((since, all)) => (since, all && soft),
             None => {
-                self.searched = None;
-                if self.planned.is_some() {
-                    self.goal = self.goal.or(self.planned);
-                } else if let Some(&end) = self.route.back() {
-                    self.route = world.travel(got, end, &self.among()).into();
-                }
+                self.replan(world);
                 (now, soft)
             }
         };
@@ -1689,11 +1603,7 @@ impl Hero {
     /// Where a jump to `cell` lands clear of the roles round it: there, or the cell beside it
     /// nearest, that the jump reaches.
     fn clear_landing(&self, world: &World, cell: IVec2, now: f64) -> IVec2 {
-        let free = |c: IVec2| {
-            self.bodies
-                .iter()
-                .all(|b| b.at.distance(c.as_vec2()) >= GAP)
-        };
+        let free = |c: IVec2| (self.bodies.iter()).all(|b| b.at.distance(c.as_vec2()) >= GAP);
         if !self.solid(now) || free(cell) {
             return cell;
         }
@@ -1750,19 +1660,18 @@ impl Hero {
         !self.dead() && self.charge && self.mounted && !self.winded
     }
 
-    pub(crate) fn step_actions(&self, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> [u32; 2] {
+    pub(crate) fn step_actions(&self, db: &RoleDb, model: &mut Model) -> [u32; 2] {
         let charging = self.charging();
-        let run = charging || self.running();
-        if charging && model.clip(vfs, db, CHARGE).is_some() {
+        if charging && model.clip(&db.vfs, db, CHARGE).is_some() {
             [CHARGE; 2]
-        } else if !run {
-            WALK
-        } else {
+        } else if charging || self.running() {
             RUN
+        } else {
+            WALK
         }
     }
 
-    pub(crate) fn cells_per_ms(&self, now: f64, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> f32 {
+    pub(crate) fn cells_per_ms(&self, now: f64, db: &RoleDb, model: &mut Model) -> f32 {
         if self.dead() {
             return 1.0 / rules::hero::GHOST_CELL_MS as f32;
         }
@@ -1778,16 +1687,15 @@ impl Hero {
         // Even a ride or charge uses the base run clip as its distance clock.
         let base = if run { RUN[0] } else { WALK[0] };
         let pace = if charging { m.charge } else { 1.0 };
-        stride * pace * self.speed_mult(now) / (model.frames(vfs, db, base) as f32 * m.frame_ms)
+        stride * pace * self.speed_mult(now) / (model.frames(&db.vfs, db, base) as f32 * m.frame_ms)
     }
 
     pub(crate) fn step_frame_ms(&self, now: f64) -> f32 {
         // Charge has its own full gallop cycle, authored for twice the ground speed.
-        let speed = if self.charging() {
-            self.speed_mult(now) * self.movement.charge / rules::gear::CHARGE_PACE
-        } else {
-            self.speed_mult(now)
-        };
+        let mut speed = self.speed_mult(now);
+        if self.charging() {
+            speed = speed * self.movement.charge / rules::gear::CHARGE_PACE;
+        }
         let cadence = if (self.mounted || self.running()) && speed > 1.0 {
             // Give cadence 40% of the extra speed. Limit stride growth to 25% under haste.
             (1.0 + (speed - 1.0) * 0.4).max(speed / 1.25)
@@ -1855,12 +1763,7 @@ impl Hero {
                 }
                 self.lift += above * (1.0 - t);
             }
-            Act::Move { .. }
-            | Act::Stand { .. }
-            | Act::Pick { .. }
-            | Act::Attack { .. }
-            | Act::Gesture { .. }
-            | Act::Dead { .. } => {
+            _ => {
                 self.ground = h(self.cell);
                 self.lift = self.ground + if self.flying(now) { 80.0 } else { 0.0 };
             }
@@ -1878,7 +1781,7 @@ impl Hero {
         }
     }
 
-    pub fn pose(&self, now: f64, model: &mut Model, vfs: &Vfs, db: &RoleDb) -> Pose {
+    pub fn pose(&self, now: f64, model: &mut Model, db: &RoleDb) -> Pose {
         let flying = self.flying(now);
         let vortex = self.vortex(now);
         let mut upper = None;
@@ -1892,48 +1795,34 @@ impl Hero {
             if elapsed < drop.duration {
                 let s = (elapsed / drop.duration).clamp(0.0, 1.0);
                 let inv = 1.0 - s;
-                let smooth = |x: f32| {
-                    let c = x.clamp(0.0, 1.0);
-                    c * c * (3.0 - 2.0 * c)
-                };
+                let frames = model.frames(&db.vfs, db, drop.mount_action).max(1) as f32;
+                mount_pose = Some((drop.mount_action, (elapsed / ATTACK_FRAME_MS) % frames));
                 match drop.kind {
                     MountAnim::Air => {
-                        let arc_h = if self.airborne() && elapsed <= drop.jump_rem {
-                            (self.lift - self.ground).max(0.0)
-                        } else {
-                            drop.start_arc.max(24.0) * (1.0 - s * s)
-                        };
-                        let frames = model.frames(vfs, db, drop.mount_action).max(1) as f32;
-                        mount_pose =
-                            Some((drop.mount_action, (elapsed / ATTACK_FRAME_MS) % frames));
                         let air_rider = self.airborne() && elapsed <= drop.jump_rem;
-                        let rider_pitch = if air_rider {
-                            0.0
+                        let (rider_lift, rider_pitch) = if air_rider {
+                            ((self.lift - self.ground).max(0.0), 0.0)
                         } else {
-                            -6.0 * (PI * s).sin()
+                            let arc = drop.start_arc.max(24.0) * (1.0 - s * s);
+                            (arc, -6.0 * (PI * s).sin())
                         };
                         let (feet, alpha) = self.arrival(&drop, now);
                         mount_offset = Some(role::MountOffset {
                             feet,
                             alpha,
-                            horse_lift: 0.0,
                             horse_pitch: -3.5 * s * s,
-                            rider_lift: arc_h,
+                            rider_lift,
                             rider_pitch,
-                            rider_roll: 0.0,
-                            rider_blend: None,
                             unmounted_rider: air_rider,
                             drop_t: s,
+                            ..Default::default()
                         });
                     }
                     MountAnim::Leap => {
-                        let frames = model.frames(vfs, db, drop.mount_action).max(1) as f32;
-                        mount_pose =
-                            Some((drop.mount_action, (elapsed / ATTACK_FRAME_MS) % frames));
                         // One close by springs cleanly from sitting (250) to standing (100).
                         let sit_w = 1.0 - smooth(s / 0.62);
                         if sit_w > 0.01 && drop.mount_action == STAND {
-                            let sit_frames = model.frames(vfs, db, SIT).max(1) as f32;
+                            let sit_frames = model.frames(&db.vfs, db, SIT).max(1) as f32;
                             mount_blend = Some((SIT, (sit_frames - 1.0).max(0.0), sit_w));
                         }
                         let horse_pitch = if s < 0.58 {
@@ -1951,7 +1840,7 @@ impl Hero {
                         let unmounted = s < 0.52;
                         let rider_blend = if !unmounted && s < 0.88 {
                             let w = 1.0 - smooth((s - 0.52) / 0.36);
-                            let jf = model.frames(vfs, db, JUMP).max(1) as f32;
+                            let jf = model.frames(&db.vfs, db, JUMP).max(1) as f32;
                             Some((JUMP, (jf * 0.55).min(jf - 1.0), w))
                         } else {
                             None
@@ -1971,7 +1860,6 @@ impl Hero {
                             if drop.lead.x <= 0.0 { 14.0 } else { -14.0 } * (PI * s).sin();
                         mount_offset = Some(role::MountOffset {
                             feet: drop.lead * inv * inv,
-                            alpha: 1.0,
                             horse_lift,
                             horse_pitch,
                             rider_lift,
@@ -1980,6 +1868,7 @@ impl Hero {
                             rider_blend,
                             unmounted_rider: unmounted,
                             drop_t: s,
+                            ..Default::default()
                         });
                     }
                 }
@@ -1992,27 +1881,24 @@ impl Hero {
                     let osc = (PI * b).sin();
                     let settle = -8.0 * osc * env;
                     mount_offset = Some(role::MountOffset {
-                        feet: Vec2::ZERO,
-                        alpha: 1.0,
                         horse_lift: settle * 0.45,
                         horse_pitch: -3.5 * osc * env,
                         rider_lift: settle,
                         rider_pitch: -4.0 * osc * env,
-                        rider_roll: 0.0,
-                        rider_blend: None,
-                        unmounted_rider: false,
                         drop_t: 1.0,
+                        ..Default::default()
                     });
                 }
             }
         }
-        let (action, frame) = if vortex && !self.dead() && model.clip(vfs, db, 912).is_some() {
+        let (mut action, mut frame) = if vortex
+            && !self.dead()
+            && model.clip(&db.vfs, db, 912).is_some()
+        {
             // CRole::SetActionData forces action 912 for every living state while status 46 is set.
-            let frames = model.frames(vfs, db, 912).max(1) as f32;
-            (
-                912,
-                (((now / f64::from(ATTACK_FRAME_MS)) % f64::from(frames)) as f32).max(0.0),
-            )
+            let frames = model.frames(&db.vfs, db, 912).max(1) as f32;
+            let frame = (now / f64::from(ATTACK_FRAME_MS)) % f64::from(frames);
+            (912, (frame as f32).max(0.0))
         } else if let Some((cast_action, start, ms)) = self.cast_anim
             && matches!(self.act, Act::Move { .. })
             && now - start < f64::from(ms)
@@ -2023,10 +1909,6 @@ impl Hero {
                 && let Act::Move { frame, action } = self.act
             {
                 // Keep the legs running while cross-fading the torso, arms, and scythe.
-                let smooth = |t: f32| {
-                    let x = t.clamp(0.0, 1.0);
-                    x * x * (3.0 - 2.0 * x)
-                };
                 let fade_in = (ms * 0.14).clamp(40.0, 90.0);
                 let fade_out = (ms * 0.30).clamp(120.0, 260.0);
                 let weight = if elapsed < fade_in {
@@ -2049,26 +1931,24 @@ impl Hero {
             match self.act {
                 Act::Stand { since } => {
                     let battle = self.last_battle.is_some_and(|last| now - last < BATTLE_MS);
-                    let (action, frame_ms) = if flying && model.clip(vfs, db, 501).is_some() {
+                    let (action, frame_ms) = if flying && model.clip(&db.vfs, db, 501).is_some() {
                         (501, STAND_MS)
                     } else if battle
                         // A rider's is its idle, which keeps its own pace.
                         && !self.mounted
-                        && model.clip(vfs, db, BATTLE_STAND).is_some()
+                        && model.clip(&db.vfs, db, BATTLE_STAND).is_some()
                     {
                         (BATTLE_STAND, ATTACK_FRAME_MS)
                     } else {
                         (STAND, STAND_MS)
                     };
-                    let frames = model.frames(vfs, db, action) as f32;
-                    (
-                        action,
-                        (((now - since) as f32 / frame_ms) % frames).max(0.0),
-                    )
+                    let frames = model.frames(&db.vfs, db, action) as f32;
+                    let frame = ((now - since) as f32 / frame_ms) % frames;
+                    (action, frame.max(0.0))
                 }
                 Act::Move { frame, action } => {
-                    if flying && model.clip(vfs, db, 510).is_some() {
-                        (510, frame % model.frames(vfs, db, 510) as f32)
+                    if flying && model.clip(&db.vfs, db, 510).is_some() {
+                        (510, frame % model.frames(&db.vfs, db, 510) as f32)
                     } else {
                         (action, frame)
                     }
@@ -2086,14 +1966,8 @@ impl Hero {
                     frames,
                 } => {
                     let frame = ((now - since) as f32 / GESTURE_FRAME_MS).max(0.0);
-                    (
-                        action,
-                        if gesture_loop(action) == Some(action) {
-                            frame % frames
-                        } else {
-                            frame
-                        },
-                    )
+                    let loops = gesture_loop(action) == Some(action);
+                    (action, if loops { frame % frames } else { frame })
                 }
                 Act::Dash {
                     action,
@@ -2103,14 +1977,11 @@ impl Hero {
                     ..
                 } => {
                     if self.mounted
-                        && let Some((m_act, m_start, m_step)) = mount_stride
-                        && let Some(mc) = model.clip(vfs, db, m_act)
+                        && let Some((stride, from, step)) = mount_stride
+                        && let Some(clip) = model.clip(&db.vfs, db, stride)
                     {
-                        let frames = mc.frames.max(1) as f32;
-                        mount_pose = Some((
-                            m_act,
-                            ((m_start + (now - start).max(0.0) as f32 / m_step) % frames).max(0.0),
-                        ));
+                        let frame = from + (now - start).max(0.0) as f32 / step;
+                        mount_pose = Some((stride, (frame % clip.frames.max(1) as f32).max(0.0)));
                     }
                     (action, (now - start) as f32 / frame_ms)
                 }
@@ -2121,23 +1992,20 @@ impl Hero {
                     ..
                 } => {
                     // Only a bow has a shot of its own in the air; the rest would stand still.
-                    let action = if flying && matches!(action, 401..=404) && model.stance() == 500 {
-                        520
-                    } else {
-                        action
-                    };
-                    (action, pace.frame((now - start) as f32))
+                    let shot = flying && matches!(action, 401..=404) && model.stance() == 500;
+                    (
+                        if shot { 520 } else { action },
+                        pace.frame((now - start) as f32),
+                    )
                 }
                 Act::Dead { since } => {
-                    let fell = model.frames(vfs, db, DIE) as f32;
+                    let fell = model.frames(&db.vfs, db, DIE) as f32;
                     let frame = (now - since) as f32 / ATTACK_FRAME_MS;
                     if frame < fell {
                         (DIE, frame)
-                    } else if model.clip(vfs, db, LIE).is_some() {
-                        (
-                            LIE,
-                            (frame - fell) % model.frames(vfs, db, LIE).max(1) as f32,
-                        )
+                    } else if model.clip(&db.vfs, db, LIE).is_some() {
+                        let frames = model.frames(&db.vfs, db, LIE).max(1) as f32;
+                        (LIE, (frame - fell) % frames)
                     } else {
                         (DIE, (fell - 1.0).max(0.0))
                     }
@@ -2145,7 +2013,7 @@ impl Hero {
             }
         };
         // The two follow-up motions straddle the server hits. They must not extend the attack lock.
-        let (action, frame) = if let Some((start, first, gap)) = self.combo
+        if let Some((start, first, gap)) = self.combo
             && (matches!(self.act, Act::Stand { .. })
                 || matches!(self.act, Act::Attack { start: t, .. } if t == start))
             && let phase = (now - start - rules::skill::BLOW_MS) / gap - 0.5
@@ -2158,27 +2026,24 @@ impl Hero {
             };
             let group = first - (first - 401) % count;
             let next = group + (first - group + 1 + phase as u32) % count;
-            let clip = if model.frames(vfs, db, next) > 1 {
+            action = if model.frames(&db.vfs, db, next) > 1 {
                 next
             } else {
                 first
             };
-            (
-                clip,
-                phase.fract() as f32 * model.frames(vfs, db, clip).saturating_sub(1) as f32,
-            )
-        } else {
-            (action, frame)
-        };
-        model.clip(vfs, db, action);
-        if let Some((m_act, _)) = mount_pose {
-            model.clip(vfs, db, m_act);
+            let last = model.frames(&db.vfs, db, action).saturating_sub(1);
+            frame = phase.fract() as f32 * last as f32;
         }
-        if let Some((b_act, _, _)) = mount_blend {
-            model.clip(vfs, db, b_act);
+        let shown = [
+            Some(action),
+            mount_pose.map(|(action, _)| action),
+            mount_blend.map(|(action, _, _)| action),
+        ];
+        for action in shown.into_iter().flatten() {
+            model.clip(&db.vfs, db, action);
         }
         if mount_offset.is_some_and(|m| m.unmounted_rider || m.rider_blend.is_some()) {
-            model.ensure_air_jump_clip(vfs, db);
+            model.ensure_air_jump_clip(&db.vfs, db);
         }
         let fade = self
             .fade
@@ -2191,29 +2056,26 @@ impl Hero {
             mount_blend = fade;
         }
         if let Some((from, _, _)) = fade {
-            model.clip(vfs, db, from);
+            model.clip(&db.vfs, db, from);
         }
         let (hop_lift, body_tilt, hop_side) = if !self.mounted
-            && let Some((hop, side_sign)) = self.dismount_hop
+            && let Some(hop) = self.dismount_hop
         {
             let s = ((now - hop).max(0.0) as f32 / DISMOUNT_HOP_MS).clamp(0.0, 1.0);
             let inv = 1.0 - s;
             let rad = self.facing.to_radians();
-            let side = Vec2::new(rad.cos(), rad.sin()) * side_sign;
-            let lift = if s < 0.62 {
+            let side = Vec2::new(rad.cos(), rad.sin());
+            let (lift, pitch) = if s < 0.62 {
                 let u = s / 0.62;
-                34.0 * (1.0 - u * u)
+                (34.0 * (1.0 - u * u), -8.0 * (1.0 - u))
             } else {
                 let u = (s - 0.62) / 0.38;
-                -5.0 * (PI * u).sin() * (1.0 - u * 0.5)
+                (
+                    -5.0 * (PI * u).sin() * (1.0 - u * 0.5),
+                    14.0 * (PI * u).sin(),
+                )
             };
-            let pitch = if s < 0.62 {
-                -8.0 * (1.0 - s / 0.62)
-            } else {
-                let u = (s - 0.62) / 0.38;
-                14.0 * (PI * u).sin()
-            };
-            let roll = side_sign * 14.0 * (PI * s).sin() * inv;
+            let roll = 14.0 * (PI * s).sin() * inv;
             let shift = side * 18.0 * (PI * s).sin() * (1.0 - s * 0.3);
             (lift, Some((pitch, roll)), shift)
         } else {
@@ -2286,41 +2148,47 @@ impl Hero {
     }
 
     /// Plays a motion that holds it from nothing, facing `facing` degrees.
-    pub fn play(
-        &mut self,
-        now: f64,
-        action: u32,
-        facing: f32,
-        vfs: &Vfs,
-        db: &RoleDb,
-        model: &mut Model,
-    ) {
+    pub fn play(&mut self, now: f64, action: u32, facing: f32, db: &RoleDb, model: &mut Model) {
         self.halt();
-        self.aim = facing;
-        self.facing = facing;
+        self.face(facing);
         self.last_battle = Some(now);
-        let ms = model.frames(vfs, db, action) as f32 * ATTACK_FRAME_MS;
+        let ms = model.frames(&db.vfs, db, action) as f32 * ATTACK_FRAME_MS;
         if ms > 0.0 && !self.airborne() {
-            self.act = Act::Attack {
-                action,
-                start: now,
-                ms,
-                hold: 0.0,
-                pace: Pace::PLAIN,
-            };
+            self.act = Act::motion(action, now, ms, 0.0);
         }
     }
 
     /// Lands from a Fatal Strike in battle stand (`CRole::CtrlAction`).
     pub fn fatal_attack(&mut self, now: f64, facing: f32) {
         self.halt();
-        self.aim = facing;
-        self.facing = facing;
+        self.face(facing);
         self.last_battle = Some(now);
     }
 
     pub fn visual_cell(&self, world: &World) -> IVec2 {
         world.world_to_cell(self.pos)
+    }
+}
+
+impl Pose {
+    /// A role standing at `feet` in `(action, frame)` with nothing blended in.
+    pub fn still(feet: Vec2, ground: f32, facing_deg: f32, (action, frame): (u32, f32)) -> Self {
+        Self {
+            action,
+            frame,
+            facing_deg,
+            feet,
+            lift: 0.0,
+            ground,
+            scale: ROLE_SCALE,
+            r_weapon_scale: 1.0,
+            upper: None,
+            mount: None,
+            mount_blend: None,
+            body_tilt: None,
+            mount_offset: None,
+            fade: None,
+        }
     }
 }
 

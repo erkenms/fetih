@@ -15,10 +15,10 @@ use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::{Child, Command, ExitStatus};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
-use std::time::Duration;
+use std::sync::atomic::Ordering::Relaxed;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -113,27 +113,41 @@ pub(crate) fn remove_dir(dir: &Path) -> std::io::Result<()> {
     }
 }
 
-/// Does `work` for each item on `threads` threads, until one fails.
-fn each<T: Sync>(
-    items: &[T],
+/// Does `work` for each item on `threads` threads; the first failure stops the rest.
+pub fn each<T: Send, E: Send>(
+    items: impl Iterator<Item = Result<T, E>> + Send,
     threads: usize,
-    work: impl Fn(&T) -> Result<(), Problem> + Sync,
-) -> Result<(), Problem> {
-    let (next, failed) = (AtomicUsize::new(0), Mutex::new(None));
+    work: impl Fn(T) -> Result<(), E> + Sync,
+) -> Result<(), E> {
+    let items = Mutex::new(Some(items));
     std::thread::scope(|s| {
-        for _ in 0..threads.min(items.len()) {
-            s.spawn(|| {
-                while failed.lock().unwrap().is_none()
-                    && let Some(item) = items.get(next.fetch_add(1, Relaxed))
-                {
-                    if let Err(e) = work(item) {
-                        failed.lock().unwrap().get_or_insert(e);
-                    }
+        let one = || {
+            loop {
+                // Dropped at a failure, which ends the others' loops.
+                let next = items.lock().unwrap().as_mut().and_then(Iterator::next);
+                let Some(item) = next else { return Ok(()) };
+                if let Err(e) = item.and_then(&work) {
+                    *items.lock().unwrap() = None;
+                    return Err(e);
                 }
-            });
+            }
+        };
+        let threads: Vec<_> = (0..threads).map(|_| s.spawn(one)).collect();
+        let done: Vec<Result<(), E>> = threads.into_iter().map(|t| t.join().unwrap()).collect();
+        done.into_iter().collect()
+    })
+}
+
+/// How the program ended, if it did within `time`.
+pub fn ended(child: &mut Child, time: Duration) -> std::io::Result<Option<ExitStatus>> {
+    let start = Instant::now();
+    while start.elapsed() < time {
+        if let Some(status) = child.try_wait()? {
+            return Ok(Some(status));
         }
-    });
-    failed.into_inner().unwrap().map_or(Ok(()), Err)
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Ok(None)
 }
 
 impl Home {
@@ -201,15 +215,13 @@ impl Home {
         let is_size = |path: PathBuf, size| fs::metadata(path).is_ok_and(|m| m.len() == size);
         folders.iter().all(|(folder, files)| {
             files.iter().all(|file| {
-                if file.split {
-                    let list = self.version(version).join(folder).join(&file.path);
-                    let mut parts = file.parts.iter();
-                    list.with_added_extension("parts").exists()
-                        && parts.all(|p| is_size(self.part(p), u64::from(p.1)))
-                } else {
-                    let path = self.version(version).join(folder).join(&file.path);
-                    is_size(path, file.size())
+                let path = self.version(version).join(folder).join(&file.path);
+                if !file.split {
+                    return is_size(path, file.size());
                 }
+                let mut parts = file.parts.iter();
+                path.with_added_extension("parts").exists()
+                    && parts.all(|p| is_size(self.part(p), u64::from(p.1)))
             })
         })
     }
@@ -353,7 +365,7 @@ impl Home {
         parts: &[Part],
         progress: &Progress,
     ) -> Result<(), Problem> {
-        each(parts, DOWNLOADS, |part| {
+        each(parts.iter().map(Ok), DOWNLOADS, |part| {
             let data = source.part(part, progress)?;
             write(&self.part(part), &data)
         })
@@ -417,7 +429,7 @@ impl Home {
         progress.begin(all.iter().map(|p| u64::from(p.1)).sum());
         let damaged = Mutex::new(Vec::new());
         let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-        each(&all, threads, |part| {
+        each(all.iter().map(Ok::<_, Problem>), threads, |part| {
             progress.stopped()?;
             let path = self.part(part);
             if !fs::read(&path).is_ok_and(|data| is(part, &data)) {

@@ -379,25 +379,31 @@ impl OrbFluid {
 /// Life and mana globes, shaded on the GPU (`fs_orb`), each in our own ring, lit and casting
 /// its shadow.
 pub struct Orbs {
-    ring: Option<Rgba>,
-    shadow: Option<Rgba>,
+    /// The ring and its shadow, painted while the rest of the game loads.
+    art: Option<std::thread::JoinHandle<[Rgba; 2]>>,
     life: OrbFluid,
     mana: OrbFluid,
     last_ms: Option<f64>,
 }
 
 impl Orbs {
-    /// From the ring's picture.
-    pub fn new(ring: &Rgba) -> Self {
-        let down = if ring.width > 512 && ring.height > 512 {
-            Some(half_rgba(ring))
-        } else {
-            None
+    /// From the ring's picture, a PNG.
+    pub fn new(ring: Vec<u8>) -> Self {
+        let paint = move || {
+            let ring = image::load_from_memory(&ring).expect("the orbs' ring");
+            let ring = ring.into_rgba8();
+            let mut ring = Rgba {
+                width: ring.width(),
+                height: ring.height(),
+                pixels: ring.into_raw(),
+            };
+            if ring.width > 512 && ring.height > 512 {
+                ring = half_rgba(&ring);
+            }
+            [light_brass(&ring), brass_shadow(&ring)]
         };
-        let src = down.as_ref().unwrap_or(ring);
         Self {
-            ring: Some(light_brass(src)),
-            shadow: Some(brass_shadow(src)),
+            art: Some(std::thread::spawn(paint)),
             life: OrbFluid::new(),
             mana: OrbFluid::new(),
             last_ms: None,
@@ -460,13 +466,10 @@ impl Orbs {
 
     /// The orb whose ring's picture has its corner at `at`, `ORB_SIDE` across.
     pub fn draw(&mut self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, mana: bool, now: f64) {
-        if !gfx.has("orb ring") {
-            if let Some(ring) = self.ring.take() {
-                gfx.upload("orb ring", &ring);
-            }
-            if let Some(shadow) = self.shadow.take() {
-                gfx.upload("orb shadow", &shadow);
-            }
+        if let Some(art) = self.art.take() {
+            let [ring, shadow] = art.join().expect("the orbs' art");
+            gfx.upload("orb ring", &ring);
+            gfx.upload("orb shadow", &shadow);
         }
         let r = GLOBE_R * ORB_SIDE;
         let fluid = if mana { &self.mana } else { &self.life };

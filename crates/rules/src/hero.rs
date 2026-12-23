@@ -17,7 +17,7 @@ pub const SIT: u32 = 250;
 /// The hair every hero has until heroes choose theirs.
 pub const HAIR: u32 = 321;
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct Profession(pub u8);
 
 impl Profession {

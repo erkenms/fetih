@@ -5,8 +5,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use anyhow::{Context, Result, ensure};
+use launcher::install::each;
 
-use crate::store::{FRESH, Held, Store, each, md5, walk};
+use crate::store::{FRESH, Held, Store, md5, walk};
 
 /// Its folders, by their names in the bucket.
 pub const NAMES: [&str; 8] = [
@@ -72,7 +73,7 @@ pub fn push(store: &Store, root: &Path, names: &[String], delete: bool) -> Resul
             .map(|(key, held)| (&key[name.len() + 1..], held))
             .collect();
         let sent = Mutex::new((0, 0));
-        each(files.iter().map(Ok), REQUESTS, |(path, file)| {
+        each::<_, anyhow::Error>(files.iter().map(Ok), REQUESTS, |(path, file)| {
             let data = std::fs::read(file).with_context(|| file.display().to_string())?;
             let there = held.get(path.as_str());
             if there.is_some_and(|h| h.size == data.len() as u64 && h.md5 == md5(&data)) {
@@ -111,7 +112,7 @@ pub fn pull(store: &Store, root: &Path, names: &[String], force: bool) -> Result
         let dir = folder(root, name);
         let held = store.list(&format!("{name}/"))?;
         let got = Mutex::new((0, 0));
-        each(held.iter().map(Ok), REQUESTS, |(key, held)| {
+        each::<_, anyhow::Error>(held.iter().map(Ok), REQUESTS, |(key, held)| {
             let path = dir.join(&key[name.len() + 1..]);
             if let Ok(data) = std::fs::read(&path) {
                 if data.len() as u64 == held.size && md5(&data) == held.md5 {

@@ -2452,18 +2452,15 @@ impl Ui {
         }
         pic_files.push(&control_ani);
         pic_files.push(&magic_ani);
+        // The longest list by far.
+        let icons = read("ani/ItemMinIcon.Ani")?;
+        let icons = std::thread::spawn(move || tq::map::AniTable::parse(&icons));
         let pictures = tq::map::AniTable::parse_many(&pic_files);
         drop((chat_ani, control1_ani, control_ani, magic_ani));
         let ring = vfs
             .read("art/orb_frame.png")
-            .and_then(|d| image::load_from_memory(&d).ok())
-            .context("no art/orb_frame.png in the pack (pack files)")?
-            .to_rgba8();
-        let orbs = Orbs::new(&tq::tex::Rgba {
-            width: ring.width(),
-            height: ring.height(),
-            pixels: ring.into_raw(),
-        });
+            .context("no art/orb_frame.png in the pack (pack files)")?;
+        let orbs = Orbs::new(ring);
         let slot_fx = vfs
             .read("ani/effect.ani")
             .map(|d| tq::map::ani(&d))
@@ -2480,12 +2477,9 @@ impl Ui {
         let arrow_icon = common
             .remove("noarrow")
             .and_then(|frames| frames.into_iter().next());
-        let card_pictures = vfs
-            .read("ani/effect.ani")
-            .map(|d| tq::map::ani(&d))
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|(key, frames)| Some((key, frames.into_iter().next()?)))
+        let card_pictures = slot_fx
+            .iter()
+            .filter_map(|(key, frames)| Some((key.clone(), frames.first()?.clone())))
             .collect();
         let emotion_ani = vfs
             .read("ani/emotionico.ani")
@@ -2505,7 +2499,7 @@ impl Ui {
             bar: bar::Bar::default(),
             controls,
             pictures,
-            icons: tq::map::AniTable::parse(&read("ani/ItemMinIcon.Ani")?),
+            icons: icons.join().unwrap(),
             slot_fx,
             hero_icon,
             steed_mark: None,

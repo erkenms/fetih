@@ -153,6 +153,20 @@ fn build(vfs: &Vfs, listed: &[String], tool: &Path, local: &Path) -> Result<()> 
     write(&paths, &baked, out, 2, tq::vfs::BLOBS[0])
 }
 
+/// The files in a folder, not those in folders of it, with their names.
+fn files_in(dir: &Path) -> std::io::Result<Vec<(PathBuf, String)>> {
+    let entries = std::fs::read_dir(dir)?.flatten();
+    let named = entries.map(|f| (f.path(), f.file_name().to_string_lossy().into_owned()));
+    Ok(named.filter(|(path, _)| path.is_file()).collect())
+}
+
+/// The Mac client's files of one of `CREATION_ART`'s folders.
+fn creation_art(dir: &str) -> Result<Vec<(PathBuf, String)>> {
+    let mac = tq::mac_client_dir();
+    files_in(&mac.join(dir))
+        .with_context(|| format!("no {dir} in {} (FETIH_MAC_CLIENT)", mac.display()))
+}
+
 /// Our copy of one of the client's pictures, at 4×, if `art.py` made one.
 pub fn repainted(root: &Path, path: &str) -> PathBuf {
     let name = path.to_ascii_lowercase().replace(['/', '\\'], "__");
@@ -169,30 +183,18 @@ fn ui(vfs: &Vfs, client: &Path, root: &Path, tool: &Path, local: &Path) -> Resul
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(str::to_string)
         .collect();
-    for file in std::fs::read_dir(root.join("art/over"))
-        .into_iter()
-        .flatten()
-        .flatten()
-    {
-        let name = file.file_name().to_string_lossy().replace("__", "/");
+    for (_, name) in files_in(&root.join("art/over")).unwrap_or_default() {
+        let name = name.replace("__", "/");
         paths.extend(name.strip_suffix(".png").map(str::to_string));
     }
     for list in ["ani/Magic.Ani", "ani/emotionico.ani"] {
         let ani = vfs.read(list).map(|d| tq::map::ani(&d)).unwrap_or_default();
         paths.extend(ani.into_values().flatten());
     }
-    paths.extend(CREATION_ART.iter().chain([&LOGIN_ART]).flat_map(|dir| {
-        let files = std::fs::read_dir(local.join("files").join(dir))
-            .into_iter()
-            .flatten();
-        let mut names: Vec<_> = files
-            .flatten()
-            .filter(|f| f.path().is_file())
-            .map(|f| format!("{dir}/{}", f.file_name().to_string_lossy()))
-            .collect();
-        names.sort();
-        names
-    }));
+    for dir in CREATION_ART.iter().chain([&LOGIN_ART]) {
+        let files = files_in(&local.join("files").join(dir)).unwrap_or_default();
+        paths.extend(files.iter().map(|(_, name)| format!("{dir}/{name}")));
+    }
     paths.extend(
         "0123456789z"
             .chars()
@@ -252,26 +254,14 @@ fn ui(vfs: &Vfs, client: &Path, root: &Path, tool: &Path, local: &Path) -> Resul
 fn roles(vfs: &Vfs, tool: &Path, local: &Path) -> Result<()> {
     let read = |p: &str| vfs.read(p).with_context(|| format!("no {p}"));
     let names = tq::dbc::paths(&read("ini/3DTexture.dbc")?, false)?;
-    let mut ids: Vec<u64> = Vec::new();
-    for table in [
-        "ini/armor.dbc",
-        "ini/armet.dbc",
-        "ini/weapon.dbc",
-        "ini/mount.dbc",
-    ] {
-        ids.extend(
-            tq::dbc::parts(&read(table)?)?
-                .values()
-                .flatten()
-                .map(|p| p.texture as u64),
-        );
+    let mut parts = Vec::new();
+    for table in ["armor", "armet", "weapon", "mount"] {
+        let table = tq::dbc::parts(&read(&format!("ini/{table}.dbc"))?)?;
+        parts.extend(table.into_values().flatten());
     }
-    ids.extend(
-        tq::dbc::simple_parts(&read("ini/3DSimpleObj.dbc")?)?
-            .values()
-            .flatten()
-            .map(|p| p.texture as u64),
-    );
+    let simple = tq::dbc::simple_parts(&read("ini/3DSimpleObj.dbc")?)?;
+    parts.extend(simple.into_values().flatten());
+    let mut ids: Vec<u64> = parts.iter().map(|p| u64::from(p.texture)).collect();
     ids.sort_unstable();
     let mut seen = HashSet::new();
     let paths: Vec<String> = ids
@@ -294,49 +284,58 @@ fn rest(client: &Path, root: &Path, local: &Path) -> Result<()> {
         .with_files(&local.join("files"))
         .with_pack(&out);
     let needed = list::write(&packed, client, root, local)?;
-    let (blob, index) = tq::vfs::FILES;
-    let (new_blob, new_index) = (
-        out.join(format!("{blob}.tmp")),
-        out.join(format!("{index}.tmp")),
-    );
-    let mut file = std::io::BufWriter::new(std::fs::File::create(&new_blob)?);
+    let mut file = NewBlob::create(&out, tq::vfs::FILES)?;
     let (mut text, mut at, mut count) = (String::new(), 0, 0);
     for path in needed.iter().filter(|path| packed.hd(path).is_none()) {
         let data = from.read(path).with_context(|| format!("no {path}"))?;
-        file.write_all(&data)?;
+        file.blob.write_all(&data)?;
         let _ = writeln!(text, "{path}\t{at}\t{}", data.len());
         at += data.len();
         count += 1;
     }
-    file.flush()?;
-    std::fs::write(&new_index, text)?;
-    std::fs::rename(new_blob, out.join(blob))?;
-    std::fs::rename(new_index, out.join(index))?;
-    println!(
-        "{count} files, {} MB, in {}",
-        at >> 20,
-        out.join(blob).display()
-    );
+    let place = file.finish(&text)?;
+    println!("{count} files, {} MB, in {}", at >> 20, place.display());
     Ok(())
 }
 
+/// A file of the pack and its index, which take their names once whole, so a stopped run leaves
+/// the last pack as it was.
+struct NewBlob {
+    blob: std::io::BufWriter<std::fs::File>,
+    /// Where the file and its index are written, and what they become.
+    places: [(PathBuf, PathBuf); 2],
+}
+
+impl NewBlob {
+    fn create(out: &Path, (blob, index): (&str, &str)) -> Result<Self> {
+        let places = [blob, index].map(|name| (out.join(format!("{name}.tmp")), out.join(name)));
+        let blob = std::io::BufWriter::new(std::fs::File::create(&places[0].0)?);
+        Ok(Self { blob, places })
+    }
+
+    fn finish(self, index: &str) -> Result<PathBuf> {
+        self.blob.into_inner()?;
+        std::fs::write(&self.places[1].0, index)?;
+        for (new, place) in &self.places {
+            std::fs::rename(new, place)?;
+        }
+        let [(_, blob), _] = self.places;
+        Ok(blob)
+    }
+}
+
 /// Writes the copies of `paths` there are, in BC7, into `out`'s `blob` file, and its index, a
-/// line a texture: the client's path, then where its copy is (see `Vfs::with_pack`). Both take
-/// their names once whole, so a stopped run leaves the last pack as it was.
+/// line a texture: the client's path, then where its copy is (see `Vfs::with_pack`).
 fn write(
     paths: &[String],
     baked: &std::collections::HashMap<String, bake::Baked>,
     out: &Path,
     times: u32,
-    (blob, index): (&str, &str),
+    names: (&str, &str),
 ) -> Result<()> {
     std::fs::create_dir_all(out)?;
     let kept = &out.with_file_name("upscale").join("bc7");
-    let (new_blob, new_index) = (
-        out.join(format!("{blob}.tmp")),
-        out.join(format!("{index}.tmp")),
-    );
-    let mut file = std::io::BufWriter::new(std::fs::File::create(&new_blob)?);
+    let mut file = NewBlob::create(out, names)?;
     let (mut index_text, mut at) = (String::new(), 0u64);
     let copies: Vec<_> = paths
         .iter()
@@ -359,7 +358,7 @@ fn write(
         });
         for ((path, b), e) in chunk.iter().zip(encoded) {
             let (width, height, data) = e?;
-            file.write_all(&data)?;
+            file.blob.write_all(&data)?;
             let _ = writeln!(
                 index_text,
                 "{}\t{at}\t{width}\t{height}\t{}\t{}\t{}",
@@ -371,11 +370,7 @@ fn write(
             at += data.len() as u64;
         }
     }
-    file.flush()?;
-    drop(file);
-    std::fs::write(&new_index, index_text)?;
-    std::fs::rename(new_blob, out.join(blob))?;
-    std::fs::rename(new_index, out.join(index))?;
+    file.finish(&index_text)?;
     println!(
         "{} textures, {} MB, in {}",
         copies.len(),
@@ -426,23 +421,13 @@ fn bc7(file: &Path) -> Result<(u32, u32, Vec<u8>)> {
             level.height.next_multiple_of(4),
         );
         let padded;
-        let pixels = if w == level.width && h == level.height {
+        let pixels = if (w, h) == (level.width, level.height) {
             &level.pixels
         } else {
-            padded = {
-                let mut p = vec![0u8; (w * h * 4) as usize];
-                for y in 0..h {
-                    for x in 0..w {
-                        let from = ((y.min(level.height - 1) * level.width
-                            + x.min(level.width - 1))
-                            * 4) as usize;
-                        let to = ((y * w + x) * 4) as usize;
-                        p[to..to + 4].copy_from_slice(&level.pixels[from..from + 4]);
-                    }
-                }
-                p
-            };
-            &padded
+            let img = RgbaImage::from_raw(level.width, level.height, level.pixels).unwrap();
+            let (right, bottom) = (level.width - 1, level.height - 1);
+            padded = RgbaImage::from_fn(w, h, |x, y| *img.get_pixel(x.min(right), y.min(bottom)));
+            padded.as_raw()
         };
         let surface = intel_tex_2::RgbaSurface {
             data: pixels,
@@ -641,14 +626,11 @@ fn originals(vfs: &Vfs, needed: &[String], client: &Path, root: &Path, local: &P
             ),
         }
     }
-    let mac = tq::mac_client_dir();
     for dir in CREATION_ART {
-        let files = std::fs::read_dir(mac.join(dir))
-            .with_context(|| format!("no {dir} in {} (FETIH_MAC_CLIENT)", mac.display()))?;
-        for file in files.flatten().filter(|f| f.path().is_file()) {
-            let path = format!("mac/{dir}/{}", file.file_name().to_string_lossy());
+        for (file, name) in creation_art(dir)? {
+            let path = format!("mac/{dir}/{name}");
             if !out.join(&path).exists() {
-                keep(&path, std::fs::read(file.path())?)?;
+                keep(&path, std::fs::read(file)?)?;
             }
         }
     }
@@ -675,8 +657,6 @@ fn originals(vfs: &Vfs, needed: &[String], client: &Path, root: &Path, local: &P
     Ok(())
 }
 
-/// Writes `pack/files/`, which the client reads over its own: the fonts, under `fonts/`, and
-/// our own art, under `art/`.
 /// The Mac client's folders of hero creation art (`CDlgRoleChoose`, `CDlgRoleCreate`), which
 /// the Windows client has only in Flash.
 const CREATION_ART: [&str; 3] = ["data/role", "data/role/effect1", "data/login"];
@@ -710,6 +690,8 @@ fn smooth_glow(img: &image::DynamicImage) -> RgbaImage {
     img
 }
 
+/// Writes `pack/files/`, which the client reads over its own: the fonts, under `fonts/`, and
+/// our own art, under `art/`.
 fn files(client: &Path, root: &Path, local: &Path) -> Result<()> {
     let out = local.join("pack/files");
     let stage = local.join("files");
@@ -731,7 +713,6 @@ fn files(client: &Path, root: &Path, local: &Path) -> Result<()> {
         std::fs::copy(&kept, out.join("fonts").join(name))?;
     }
     println!("fonts in {}", out.join("fonts").display());
-    let mac = tq::mac_client_dir();
     let code = ["create", "select", "login"]
         .map(|f| std::fs::read_to_string(root.join(format!("crates/client/src/{f}.rs"))))
         .into_iter()
@@ -739,21 +720,18 @@ fn files(client: &Path, root: &Path, local: &Path) -> Result<()> {
     for dir in CREATION_ART {
         let to = stage.join(dir);
         std::fs::create_dir_all(&to)?;
-        let from = std::fs::read_dir(mac.join(dir))
-            .with_context(|| format!("no {dir} in {} (FETIH_MAC_CLIENT)", mac.display()))?;
-        for file in from.flatten().filter(|f| f.path().is_file()) {
-            let name = file.file_name().into_string().unwrap_or_default();
+        for (file, name) in creation_art(dir)? {
             let stem = name.trim_end_matches(".png");
             let named = [format!("\"{stem}\""), format!("{dir}/{name}\"")];
             // The glow's frames are named by number.
             if !dir.ends_with("effect1") && !named.iter().any(|n| code.contains(n)) {
                 continue;
             }
-            let img = image::open(file.path())?;
+            let img = image::open(&file)?;
             if dir == "data/role" && img.color().has_alpha() && img.height() > 300 {
                 smooth_glow(&img).save(to.join(name))?;
             } else {
-                std::fs::copy(file.path(), to.join(name))?;
+                std::fs::copy(file, to.join(name))?;
             }
         }
     }
@@ -763,11 +741,10 @@ fn files(client: &Path, root: &Path, local: &Path) -> Result<()> {
         stage.join("data").display()
     );
     // Our own art, kept out of git (`art` links to it in iCloud Drive).
-    if let Ok(art) = std::fs::read_dir(root.join("art")) {
+    if let Ok(art) = files_in(&root.join("art")) {
         std::fs::create_dir_all(out.join("art"))?;
-        let ours = |f: &std::fs::DirEntry| f.path().is_file() && f.file_name() != ".DS_Store";
-        for file in art.flatten().filter(ours) {
-            std::fs::copy(file.path(), out.join("art").join(file.file_name()))?;
+        for (file, name) in art.into_iter().filter(|(_, name)| name != ".DS_Store") {
+            std::fs::copy(file, out.join("art").join(name))?;
         }
     }
     Ok(())

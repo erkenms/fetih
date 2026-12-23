@@ -54,19 +54,15 @@ pub struct Sound {
 impl Sound {
     pub fn load(vfs: &Vfs, map: net::MapId, headless: bool) -> Self {
         let sink = (!headless)
-            .then(|| {
-                let mut s = DeviceSinkBuilder::open_default_sink().ok()?;
-                s.log_on_drop(false);
-                Some(s)
-            })
-            .flatten();
-        let actions = if sink.is_some() {
-            vfs.read("ini/ActionSound.ini")
-                .map(|d| parse_actions(&d))
-                .unwrap_or_default()
-        } else {
-            HashMap::new()
-        };
+            .then(|| DeviceSinkBuilder::open_default_sink().ok())
+            .flatten()
+            .map(|mut sink| {
+                sink.log_on_drop(false);
+                sink
+            });
+        let actions = (vfs.read("ini/ActionSound.ini").filter(|_| sink.is_some()))
+            .map(|d| parse_actions(&d))
+            .unwrap_or_default();
         Self {
             sink,
             actions,
@@ -85,28 +81,24 @@ impl Sound {
     }
 
     /// The hero creation screens': `music.mp3` looped at `selectCharacter.ini`'s volume, 40.
-    pub fn title(vfs: &Vfs, headless: bool) -> Self {
-        let mut sound = Self::load(vfs, data::get().home().map, true);
-        if headless {
-            return sound;
-        }
+    pub fn title(vfs: &Vfs) -> Self {
+        let mut sound = Self::load(vfs, data::get().home().map, false);
         sound.levels(&Preferences::load());
-        sound.sink = DeviceSinkBuilder::open_default_sink().ok().map(|mut s| {
-            s.log_on_drop(false);
-            s
-        });
-        let Some(sink) = &sound.sink else {
-            return sound;
-        };
-        if let Some(bytes) = vfs.read("sound/music.mp3")
-            && let Ok(source) = Decoder::new_looped(Cursor::new(bytes))
-        {
-            let player = Player::connect_new(sink.mixer());
-            player.set_volume(0.4 * sound.music_gain);
-            player.append(source);
-            sound.music = Some(player);
-        }
+        sound.music = sound.looped(vfs, "sound/music.mp3", 0.4 * sound.music_gain);
         sound
+    }
+
+    fn player(&self, source: impl rodio::Source + Send + 'static, volume: f32) -> Option<Player> {
+        let player = Player::connect_new(self.sink.as_ref()?.mixer());
+        player.set_volume(volume);
+        player.append(source);
+        Some(player)
+    }
+
+    fn looped(&self, vfs: &Vfs, path: &str, volume: f32) -> Option<Player> {
+        self.sink.as_ref()?;
+        let source = Decoder::new_looped(Cursor::new(vfs.read(path)?)).ok()?;
+        self.player(source, volume)
     }
 
     pub fn levels(&mut self, prefs: &Preferences) {
@@ -128,7 +120,6 @@ impl Sound {
     /// Loops the wind in `path` as loud as it blows, 0 to 1; `CSandSys` plays `sand.wav` at
     /// 20 to 140 of 255.
     pub fn wind(&mut self, vfs: &Vfs, path: &'static str, strength: f32) {
-        let Some(sink) = &self.sink else { return };
         if strength <= 0.0 {
             self.wind = None;
             return;
@@ -138,19 +129,16 @@ impl Sound {
             && *playing == path
         {
             player.set_volume(volume);
-        } else if let Some(bytes) = vfs.read(path)
-            && let Ok(source) = Decoder::new_looped(Cursor::new(bytes))
-        {
-            let player = Player::connect_new(sink.mixer());
-            player.set_volume(volume);
-            player.append(source);
-            self.wind = Some((path, player));
+        } else {
+            self.wind = self.looped(vfs, path, volume).map(|p| (path, p));
         }
     }
 
     /// Plays a one-shot sound effect from the client's sound folder.
     pub fn play(&mut self, vfs: &Vfs, path: &str) {
-        let Some(sink) = &self.sink else { return };
+        if self.sink.is_none() {
+            return;
+        }
         let key = path.to_ascii_lowercase();
         let bytes = self
             .cache
@@ -161,10 +149,7 @@ impl Sound {
         };
         if let Ok(source) = Decoder::new(Cursor::new(bytes)) {
             self.playing.retain(|p| !p.empty());
-            let player = Player::connect_new(sink.mixer());
-            player.set_volume(self.effects_gain);
-            player.append(source);
-            self.playing.push(player);
+            self.playing.extend(self.player(source, self.effects_gain));
         }
     }
 
@@ -216,11 +201,7 @@ impl Sound {
             && self.region != Some(next)
         {
             self.region = Some(next);
-            let first = if self.regions[next].intro.is_some() {
-                None
-            } else {
-                Some(0)
-            };
+            let first = self.regions[next].intro.is_none().then_some(0);
             self.start_track(vfs, next, first, now_s);
             return;
         }
@@ -280,14 +261,13 @@ impl Sound {
         index: Option<usize>,
         start: f64,
     ) {
-        let Some(sink) = &self.sink else { return };
+        if self.sink.is_none() {
+            return;
+        }
         let Some(source) = (vfs.read(path)).and_then(|b| Decoder::new(Cursor::new(b)).ok()) else {
             return;
         };
-        let player = Player::connect_new(sink.mixer());
-        player.set_volume(0.0);
-        player.append(source);
-        self.music = Some(player);
+        self.music = self.player(source, 0.0);
         self.track = Some(Track::Playing {
             start,
             duration,
