@@ -351,14 +351,14 @@ impl Ui {
         let words = Vec2::new(self.font.width(label, px), px + 2.0);
         let p = pen.f.snap_point(at + (size - words) / 2.0);
         pen.text(&self.font, label, p, px, color);
-        self.hot.push((key, at, size, true));
+        self.touch(key, at, size, true);
     }
 
     fn gift_sign(&mut self, pen: &mut Pen, key: &str, art: &str, at: Vec2) {
         let held = self.held(key);
         let tint = if held { MENU_HELD } else { WHITE };
         gift_art(pen, art, at, SIGN, tint);
-        self.hot.push((key.into(), at, SIGN, true));
+        self.touch(key, at, SIGN, true);
     }
 
     pub(super) fn gift_window(&mut self, pen: &mut Pen, woman: bool) {
@@ -370,8 +370,7 @@ impl Ui {
         let at = self.at("0-gift").unwrap();
         let pos = |x: f32, y: f32| at + Vec2::new(x, y);
         let [x, y, w, h] = BODY;
-        self.hot
-            .push(("0-gift".into(), pos(x, y), Vec2::new(w, h), false));
+        self.touch("0-gift", pos(x, y), Vec2::new(w, h), false);
 
         let mut piece = |art: &str, [x, y, w, h]: [f32; 4]| {
             gift_art(pen, art, pos(x, y), Vec2::new(w, h), WHITE);
@@ -511,12 +510,12 @@ impl Ui {
         };
         let line = receipt.line();
         let at = self.at("0-heart").unwrap();
-        self.hot.push((
-            "0-heart".into(),
+        self.touch(
+            "0-heart",
             at + Vec2::new(80.0, 100.0),
             Vec2::new(330.0, 160.0),
             false,
-        ));
+        );
         gift_art(pen, "heart", at, HEART_SIZE, WHITE);
         let ink = Ink {
             color: WHITE,

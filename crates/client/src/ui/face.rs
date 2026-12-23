@@ -105,7 +105,7 @@ impl Ui {
             if ui.selected == Some(id) {
                 pen.outline(at, size, MSG_BODY);
             }
-            self.hot.push((format!("face-slot {i}"), at, size, true));
+            self.touch(format!("face-slot {i}"), at, size, true);
         }
 
         self.close_button(pen, "face-close", origin + Vec2::new(227.0, 9.0));

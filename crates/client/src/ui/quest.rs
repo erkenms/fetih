@@ -119,8 +119,7 @@ impl Ui {
                     CARD_EDGE
                 };
                 pen.outline(icon, size, edge);
-                self.hot
-                    .push((format!("quest-item {item}"), icon, size, false));
+                self.touch(format!("quest-item {item}"), icon, size, false);
             }
             if next {
                 let go = row + ROW - Vec2::new(SMALL.x + 10.0, (ROW.y + SMALL.y) / 2.0);

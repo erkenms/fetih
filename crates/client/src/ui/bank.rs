@@ -17,13 +17,14 @@ impl Ui {
     pub fn open_bank(&mut self, data: Bank) {
         let opened = self.npc_opens_bag();
         self.close_shop();
-        if self.booth.is_some()
-            && let Some(c) = self.controls.get_mut("0-bank")
-        {
-            c.pos = Vec2::new(582.0, 45.0);
+        let x = if self.booth.is_some() {
             self.offsets.remove("bank");
-        } else if let Some(c) = self.controls.get_mut("0-bank") {
-            c.pos = Vec2::new(32.0, 45.0);
+            582.0
+        } else {
+            32.0
+        };
+        if let Some(c) = self.controls.get_mut("0-bank") {
+            c.pos = Vec2::new(x, 45.0);
         }
         self.bank = Some(BankUi {
             data,
@@ -42,14 +43,14 @@ impl Ui {
         let Some(b) = &mut self.bank else { return };
         if data.tabs.len() > b.data.tabs.len() {
             b.drag = None;
-            if self.chat_focus == ChatFocus::BankName {
-                self.chat_focus = ChatFocus::None;
-            }
             b.tab = data.tabs.len() - 1;
             b.buying = false;
             b.name = TextInput::new(net::TAB_NAME);
+            b.data = data;
+            self.lose_focus(ChatFocus::BankName);
+        } else {
+            b.data = data;
         }
-        b.data = data;
     }
 
     pub(super) fn bank_buying(&self) -> bool {
@@ -68,9 +69,8 @@ impl Ui {
         {
             self.bag = false;
         }
-        if matches!(self.chat_focus, ChatFocus::BankName | ChatFocus::BankSilver) {
-            self.chat_focus = ChatFocus::None;
-        }
+        self.lose_focus(ChatFocus::BankName);
+        self.lose_focus(ChatFocus::BankSilver);
     }
 
     pub(super) fn bank_window(&mut self, pen: &mut Pen) {
@@ -122,7 +122,7 @@ impl Ui {
                 (label.as_str(), Look::held(self.held(&key)))
             };
             let size = self.pill.show(pen, at + pos, width, shown, look);
-            self.hot.push((key, at + pos, size, true));
+            self.hot.push((key.into(), at + pos, size, true));
             if !active {
                 continue;
             }
@@ -130,9 +130,7 @@ impl Ui {
             if editing {
                 let c = self.controls.get_mut("bank-name").unwrap();
                 c.pos = pos + Vec2::new(4., 2.);
-                if let Some(path) = self.picture("auctionlstcheck", 0).map(str::to_owned) {
-                    self.pic(pen, &path, icon + Vec2::new(3., 3.));
-                }
+                self.pic_of(pen, "auctionlstcheck", 0, icon + 3.);
                 self.hot
                     .push(("bank-rename".into(), icon, Vec2::splat(21.), true));
             } else {
@@ -146,12 +144,14 @@ impl Ui {
                     .push(("bank-edit".into(), icon, Vec2::splat(21.), true));
             }
         }
-        if let Some(pos) = plus
-            && let Some(path) = self
-                .picture("task_plusbtn", (b.buying || self.held("bank-buy")) as usize)
-                .map(str::to_owned)
-        {
-            self.pic(pen, &path, at + pos + Vec2::new(0., 2.));
+        if let Some(pos) = plus {
+            let on = b.buying || self.held("bank-buy");
+            self.pic_of(
+                pen,
+                "task_plusbtn",
+                on as usize,
+                at + pos + Vec2::new(0., 2.),
+            );
             self.hot
                 .push(("bank-buy".into(), at + pos, Vec2::new(20., 22.), true));
         }
@@ -191,15 +191,12 @@ impl Ui {
                 continue;
             }
             let pos = grid + cell_pos(i, SIDE) * GRID;
-            self.hot
-                .push((format!("bank-item {i}"), pos, footprint(stack.id), false));
+            self.touch(format!("bank-item {i}"), pos, footprint(stack.id), false);
             let locked = self.booth_locked(BankSlot::Tab(tab, i));
             self.grid_item(pen, stack, pos, false, locked);
         }
         if let Some(stack) = self.bank_drag().or_else(|| self.bag_drag())
-            && self
-                .hit(self.mouse)
-                .is_some_and(|k| k == "bank-grid" || k.starts_with("bank-item "))
+            && self.over(grid, side)
         {
             let cell = self.grid_drop(stack.id, grid, SIDE, SIDE);
             let fits =
@@ -223,11 +220,7 @@ impl Ui {
 
     pub(super) fn bank_item(&self) -> Option<(usize, Stack)> {
         let b = self.bank.as_ref()?;
-        let i: usize = self
-            .hit(self.mouse)?
-            .strip_prefix("bank-item ")?
-            .parse()
-            .ok()?;
+        let i: usize = index(self.hit(self.mouse)?, "bank-item ")?;
         let stack = b.data.tabs[b.tab].slots.get(i).copied().flatten()?;
         Some((i, stack.into()))
     }
@@ -250,8 +243,7 @@ impl Ui {
             "bank-close" => self.close_bank(),
             "bank-edit" => {
                 b.buying = false;
-                b.name = TextInput::new(net::TAB_NAME);
-                b.name.insert(&b.data.tabs[b.tab].name);
+                b.name = TextInput::with(net::TAB_NAME, &b.data.tabs[b.tab].name);
                 self.chat_focus = ChatFocus::BankName;
             }
             "bank-name" => self.chat_focus = ChatFocus::BankName,

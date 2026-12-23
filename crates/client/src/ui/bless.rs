@@ -184,7 +184,7 @@ impl Ui {
                 });
                 self.heading(pen, word, pos + 32.5, (58.0, 14.0), FAINT);
             }
-            self.hot.push((key.into(), pos, self.size(key), true));
+            self.touch(key, pos, self.size(key), true);
         }
         for i in 0..5 {
             let pos = at + GEM_AT + Vec2::X * (GEM_STEP * i as f32);
@@ -201,7 +201,7 @@ impl Ui {
             }
         }
         if let Some(pos) = self.at(GEMS) {
-            self.hot.push((GEMS.into(), pos, self.size(GEMS), true));
+            self.touch(GEMS, pos, self.size(GEMS), true);
         }
         for (key, word, on) in [
             (PUT_ALL, "bless_put_all", true),

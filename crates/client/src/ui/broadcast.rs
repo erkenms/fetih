@@ -300,8 +300,7 @@ impl Ui {
         let held = self.held("broadcast-query");
         let tex = if held { QUERY_CLICK_TEX } else { QUERY_TEX };
         Self::corner(pen, tex, at, BANNER_BTN_SIZE);
-        self.hot
-            .push(("broadcast-query".into(), at, BANNER_BTN_SIZE, true));
+        self.touch("broadcast-query", at, BANNER_BTN_SIZE, true);
 
         let Some((sender, body, started)) = &self.broadcast.banner else {
             return;
@@ -352,8 +351,7 @@ impl Ui {
         self.rich_line(pen, revealed, body_at, MSG_BODY);
         if !sender.eq_ignore_ascii_case(&self.me) {
             let size = Vec2::new(sender_w, PX + 2.0);
-            self.hot
-                .push(("broadcast-banner-sender".into(), text_at, size, true));
+            self.touch("broadcast-banner-sender", text_at, size, true);
         }
         if animate {
             effects.draw_screen(
@@ -470,7 +468,7 @@ impl Ui {
                 Look::held(self.held(key))
             };
             let button = self.pill.show(pen, to, width, data::text(word), look);
-            self.hot.push((key.into(), to, button, true));
+            self.touch(key, to, button, true);
             to.x += button.x + 4.0;
         }
     }
@@ -496,8 +494,7 @@ impl Ui {
                 WHITE,
             );
         }
-        self.hot
-            .push(("broadcast-modal".into(), at, CONFIRM_SIZE, false));
+        self.touch("broadcast-modal", at, CONFIRM_SIZE, false);
         for (key, word, x) in [
             ("broadcast-confirm-ok", "broadcast_yes", 56.0),
             ("broadcast-confirm-cancel", "broadcast_no", 192.0),

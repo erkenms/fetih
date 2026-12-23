@@ -141,7 +141,7 @@ impl Ui {
             let key = card.face.button();
             let button = key.is_some();
             let key = key.map_or_else(|| format!("card {i}"), str::to_owned);
-            self.hot.push((key, at, size, button));
+            self.touch(key, at, size, button);
         }
         self.cards = cards;
         AT + size / 2.0 - LUCKY_OFF

@@ -262,7 +262,7 @@ impl Ui {
             (size.x - 60.0, 16.0),
             GOLD,
         );
-        self.hot.push((key.into(), at, size, false));
+        self.touch(key, at, size, false);
     }
 
     /// A word on a button or a window's edge, its ink centred on `middle`.
@@ -334,7 +334,7 @@ impl Ui {
         let color = std::array::from_fn(|i| color[i] * tint[i]);
         let px = if size.y <= SMALL.y { 12.0 } else { 15.0 };
         self.heading(pen, word, at + size / 2.0, (size.x - 12.0, px), color);
-        self.hot.push((key.into(), at, size, true));
+        self.touch(key, at, size, true);
     }
 
     /// The client's button with `word` on it; darker while held.
@@ -353,7 +353,7 @@ impl Ui {
             look
         };
         self.pill.draw_in(pen, place, word, look);
-        self.hot.push((key.into(), place.0, place.1, true));
+        self.touch(key, place.0, place.1, true);
     }
 
     /// A button that is only its picture.
@@ -385,18 +385,12 @@ impl Ui {
             let (u0, u1) = if on { (1.0, 0.0) } else { (0.0, 1.0) };
             pen.f.quad(path, at, TURN, [u0, 0.0, u1, 1.0], tint);
         }
-        self.hot.push((key.into(), at, TURN, true));
+        self.touch(key, at, TURN, true);
     }
 
     pub(super) fn close_button(&mut self, pen: &mut Pen, key: &str, at: Vec2) {
         let held = self.held(key);
         self.picture_button(pen, key, "public_closesignbtn", at, Vec2::splat(16.0), held);
-    }
-
-    fn arena_pic(&self, pen: &mut Pen, section: &str, at: Vec2) {
-        if let Some(path) = self.picture(section, 0).map(str::to_owned) {
-            self.pic(pen, &path, at);
-        }
     }
 
     fn arena_face(&self, pen: &mut Pen, face: (u32, u16), at: Vec2, size: Vec2) {
@@ -428,7 +422,7 @@ impl Ui {
         let left = x - digits.len() as f32 * DIGIT / 2.0;
         for (i, d) in digits.chars().enumerate() {
             let at = Vec2::new(left + i as f32 * DIGIT, y);
-            self.arena_pic(pen, &format!("arena_num{d}"), at);
+            self.pic_of(pen, &format!("arena_num{d}"), 0, at);
         }
     }
 
@@ -855,7 +849,7 @@ impl Ui {
         let size = self.size("0-411");
         self.arena_frame(pen, at, size);
         let middle = at.x + size.x / 2.0;
-        self.arena_pic(pen, "arena_vslpic", Vec2::new(middle - 8.0, at.y + 16.0));
+        self.pic_of(pen, "arena_vslpic", 0, Vec2::new(middle - 8.0, at.y + 16.0));
         for (i, name) in names.iter().enumerate() {
             let x = at.x + size.x * [0.24, 0.76][i];
             self.arena_centred(pen, name, (x, at.y + 8.0), 125.0, WHITE);
@@ -868,7 +862,7 @@ impl Ui {
         let left = clock(left);
         let place = Vec2::new(middle, at.y + 43.0);
         self.heading(pen, &left, place, (60.0, 15.0), WHITE);
-        self.hot.push(("0-411".into(), at, size, false));
+        self.touch("0-411", at, size, false);
         if self.arena.result.is_none() {
             let place = (Vec2::new(at.x + size.x + 4.0, at.y + 2.0), SMALL);
             let word = data::text("arena_quit");
@@ -877,7 +871,7 @@ impl Ui {
         if self.arena.quitting && self.arena.result.is_none() {
             let at = at + Vec2::new(0.0, size.y + 6.0);
             self.arena_frame(pen, at, size);
-            self.hot.push(("0-411".into(), at, size, false));
+            self.touch("0-411", at, size, false);
             let question = data::text("arena_quit_question");
             let place = (middle, at.y + 10.0);
             self.arena_centred(pen, question, place, size.x - 20.0, WHITE);
@@ -889,7 +883,7 @@ impl Ui {
                 let at = Vec2::new(at.x + size.x * x - 50.0, at.y + 34.0);
                 let label = data::text(label);
                 let button = self.pill.show(pen, at, 100.0, label, Look::held(down));
-                self.hot.push((key.into(), at, button, true));
+                self.touch(key, at, button, true);
             }
         }
     }
@@ -906,7 +900,7 @@ impl Ui {
             ("arena_defeat", "arena_lost", [0.36, 0.33, 0.24, 1.0])
         };
         Self::art(pen, art, at, Vec2::new(305.0, 155.0));
-        self.hot.push(("0-408".into(), at, size, false));
+        self.touch("0-408", at, size, false);
         let word = data::text(word);
         let middle = at + Vec2::new(152.5, 58.0);
         self.heading(pen, word, middle, (230.0, 34.0), color);

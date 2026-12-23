@@ -118,20 +118,10 @@ impl Ui {
     /// Hides the window for our active booth without closing the booth itself
     /// (`CDlgMpcBooth::OnMpcboothBtnCloses`). For a visitor's booth, closes the view.
     pub(super) fn dismiss_booth_window(&mut self) {
-        let mine = self.booth.as_ref().is_some_and(|b| b.data.mine);
-        if mine {
-            if let Some(b) = &mut self.booth {
-                b.visible = false;
-                b.prompt = None;
-                b.drag = None;
-                b.drag_start = None;
-            }
-            if matches!(
-                self.chat_focus,
-                ChatFocus::BoothPrice | ChatFocus::BoothHawk
-            ) {
-                self.chat_focus = ChatFocus::None;
-            }
+        if let Some(b) = self.booth.as_mut().filter(|b| b.data.mine) {
+            (b.visible, b.prompt) = (false, None);
+            (b.drag, b.drag_start) = (None, None);
+            self.leave_booth_field();
         } else {
             self.booth_acts.push(BoothAction::Close);
             self.close_booth();
@@ -153,14 +143,14 @@ impl Ui {
         if let Some(path) = self.picture("xpskilltype2", 0)
             && draw_part(pen, path, quit_at, size, (0.0, SPELL_CELL))
         {
-            self.hot.push(("booth-quit".into(), quit_at, size, true));
+            self.touch("booth-quit", quit_at, size, true);
         }
         if hidden {
             let open_at = quit_at - Vec2::new(SPELL_CELL + 4.0, 0.0);
             if let Some(path) = self.picture("xpskilltype3", 0)
                 && draw_part(pen, path, open_at, size, (0.0, SPELL_CELL))
             {
-                self.hot.push(("booth-reopen".into(), open_at, size, true));
+                self.touch("booth-reopen", open_at, size, true);
             }
         }
     }
@@ -170,12 +160,12 @@ impl Ui {
         {
             self.bag = false;
         }
-        if matches!(
-            self.chat_focus,
-            ChatFocus::BoothPrice | ChatFocus::BoothHawk
-        ) {
-            self.chat_focus = ChatFocus::None;
-        }
+        self.leave_booth_field();
+    }
+
+    fn leave_booth_field(&mut self) {
+        self.lose_focus(ChatFocus::BoothPrice);
+        self.lose_focus(ChatFocus::BoothHawk);
     }
 
     pub(super) fn booth_locked(&self, slot: BankSlot) -> bool {
@@ -189,31 +179,22 @@ impl Ui {
     }
 
     pub(super) fn cancel_booth_prompt(&mut self) -> bool {
-        let Some(b) = &mut self.booth else {
-            return false;
-        };
-        if b.prompt.take().is_some() {
-            if matches!(
-                self.chat_focus,
-                ChatFocus::BoothPrice | ChatFocus::BoothHawk
-            ) {
-                self.chat_focus = ChatFocus::None;
-            }
-            return true;
+        let open = self.booth.as_mut().and_then(|b| b.prompt.take()).is_some();
+        if open {
+            self.leave_booth_field();
         }
-        false
+        open
     }
 
     pub(super) fn confirm_booth_prompt(&mut self) {
-        let Some(b) = &self.booth else { return };
-        match &b.prompt {
-            Some(BoothPrompt::Add { .. } | BoothPrompt::Reprice { .. }) => {
-                self.booth_click("booth-price-ok");
-            }
-            Some(BoothPrompt::Hawk) => self.booth_click("booth-hawk-ok"),
-            Some(BoothPrompt::Buy { .. }) => self.booth_click("booth-buy-ok"),
-            None => {}
-        }
+        let Some(prompt) = self.booth.as_ref().and_then(|b| b.prompt.as_ref()) else {
+            return;
+        };
+        self.booth_click(match prompt {
+            BoothPrompt::Add { .. } | BoothPrompt::Reprice { .. } => "booth-price-ok",
+            BoothPrompt::Hawk => "booth-hawk-ok",
+            BoothPrompt::Buy { .. } => "booth-buy-ok",
+        });
     }
 
     pub(super) fn booth_drag(&self) -> Option<Stack> {
@@ -222,38 +203,26 @@ impl Ui {
 
     pub(super) fn booth_item_under_mouse(&self) -> Option<(Stack, u32)> {
         let b = self.booth.as_ref()?;
-        let cell: usize = self
-            .hit(self.mouse)?
-            .strip_prefix("booth-item ")?
-            .parse()
-            .ok()?;
+        let cell: usize = index(self.hit(self.mouse)?, "booth-item ")?;
         let entry = b.data.items.iter().find(|e| e.cell == cell)?;
         Some((entry.stack.into(), entry.price))
     }
 
     pub(super) fn booth_right_click(&mut self) -> bool {
-        let Some(b) = &self.booth else {
-            return false;
-        };
-        if !b.data.mine || b.prompt.is_some() {
-            return false;
+        let hit = self.hit(self.mouse);
+        let cell = hit.and_then(|key| index::<usize>(key, "booth-item "));
+        let mut ours = self.booth.iter().filter(|b| b.data.mine);
+        let remove = ours.any(|b| b.prompt.is_none()) && cell.is_some();
+        if remove {
+            self.booth_acts.extend(cell.map(BoothAction::Remove));
         }
-        let Some(cell) = self
-            .hit(self.mouse)
-            .and_then(|k| k.strip_prefix("booth-item "))
-            .and_then(|s| s.parse::<usize>().ok())
-        else {
-            return false;
-        };
-        self.booth_acts.push(BoothAction::Remove(cell));
-        true
+        remove
     }
 
     pub(super) fn booth_window(&mut self, pen: &mut Pen) {
-        let Some(b) = &self.booth else { return };
-        if !b.visible {
+        let Some(b) = self.booth.as_ref().filter(|b| b.visible) else {
             return;
-        }
+        };
         let Some(at) = self.at(WINDOW_KEY) else {
             return;
         };
@@ -287,7 +256,7 @@ impl Ui {
 
         self.item_grid(pen, grid, COLS, ROWS);
         let area = Vec2::new(GRID * COLS as f32, GRID * ROWS as f32);
-        self.hot.push(("booth-grid".into(), grid, area, false));
+        self.touch("booth-grid", grid, area, false);
         self.booth.as_mut().unwrap().grid = grid;
         for entry in &items {
             if drag.is_some_and(|(cell, _)| cell == entry.cell) {
@@ -296,8 +265,7 @@ impl Ui {
             let stack = Stack::from(entry.stack);
             let pos = grid + cell_pos(entry.cell, COLS) * GRID;
             let sz = footprint(stack.id);
-            self.hot
-                .push((format!("booth-item {}", entry.cell), pos, sz, false));
+            self.touch(format!("booth-item {}", entry.cell), pos, sz, false);
             self.grid_item(pen, stack, pos, prompt.is_some(), false);
             let tag = short_silver(entry.price);
             let tag_px = 10.0;
@@ -344,8 +312,7 @@ impl Ui {
                 self.pill_at(pen, "booth-last", last_at, last_w, last);
             } else {
                 let last_size = self.pill.show(pen, last_at, last_w, last, Look::Off);
-                self.hot
-                    .push(("booth-last".into(), last_at, last_size, true));
+                self.touch("booth-last", last_at, last_size, true);
             }
             let bank_at = at + Vec2::new(bank_x, footer_y);
             self.pill_at(pen, "booth-bank", bank_at, 66.0, bank);
@@ -396,7 +363,7 @@ impl Ui {
         let (field, field_size) = (self.at(key).unwrap(), self.size(key));
         pen.inset(field, field_size);
         self.draw_field(pen, key, Some(input), focused);
-        self.hot.push((key.into(), field, field_size, false));
+        self.touch(key, field, field_size, false);
         let words = [data::text("booth_ok"), data::text("booth_cancel")];
         let w = words
             .map(|s| self.pill.width(s))
@@ -411,27 +378,22 @@ impl Ui {
         }
     }
 
-    pub(super) fn booth_press(&mut self, key: &str) -> bool {
+    pub(super) fn booth_press(&mut self, key: &str) {
         if key.starts_with("booth-start-") {
             self.down = Some(key.to_owned());
-            return true;
+            return;
         }
-        let Some(b) = &mut self.booth else {
-            return false;
-        };
-        if matches!(key, "booth-price" | "booth-hawk-input") {
-            self.chat_focus = if key == "booth-price" {
-                ChatFocus::BoothPrice
-            } else {
-                ChatFocus::BoothHawk
-            };
-            return true;
+        let Some(b) = &mut self.booth else { return };
+        match key {
+            "booth-price" => self.chat_focus = ChatFocus::BoothPrice,
+            "booth-hawk-input" => self.chat_focus = ChatFocus::BoothHawk,
+            "booth-grid" | "booth-modal" => {}
+            _ if !key.starts_with("booth-item ") => self.down = Some(key.to_owned()),
+            _ => {}
         }
         if let Some(cell) = index(key, "booth-item ") {
-            if b.prompt.is_some() {
-                return true;
-            }
-            if let Some(entry) = b.data.items.iter().find(|e| e.cell == cell) {
+            let listed = b.data.items.iter().find(|e| e.cell == cell);
+            if let Some(entry) = listed.filter(|_| b.prompt.is_none()) {
                 let stack = Stack::from(entry.stack);
                 if b.data.mine {
                     b.drag = Some((cell, stack));
@@ -444,13 +406,7 @@ impl Ui {
                     });
                 }
             }
-            return true;
         }
-        if matches!(key, "booth-grid" | "booth-modal") {
-            return true;
-        }
-        self.down = Some(key.to_owned());
-        true
     }
 
     pub(super) fn booth_click(&mut self, key: &str) {
@@ -474,8 +430,7 @@ impl Ui {
                 self.booth_acts.push(BoothAction::RestoreLast);
             }
             "booth-hawk" if b.data.mine => {
-                b.hawk = TextInput::new(BOOTH_HAWK_LIMIT);
-                b.hawk.insert(&b.data.hawk);
+                b.hawk = TextInput::with(BOOTH_HAWK_LIMIT, &b.data.hawk);
                 b.prompt = Some(BoothPrompt::Hawk);
                 self.chat_focus = ChatFocus::BoothHawk;
             }
@@ -487,19 +442,11 @@ impl Ui {
             }
             "booth-hawk-cancel" | "booth-price-cancel" | "booth-buy-cancel" => {
                 b.prompt = None;
-                if matches!(
-                    self.chat_focus,
-                    ChatFocus::BoothPrice | ChatFocus::BoothHawk
-                ) {
-                    self.chat_focus = ChatFocus::None;
-                }
+                self.leave_booth_field();
             }
             "booth-price-ok" => {
-                let Ok(price) = b.price.text.parse::<u32>() else {
-                    self.refuse("booth_price_zero");
-                    return;
-                };
-                if price == 0 || price > net::MAX_BOOTH_PRICE {
+                let price = b.price.text.parse::<u32>().unwrap_or(0);
+                if !(1..=net::MAX_BOOTH_PRICE).contains(&price) {
                     self.refuse("booth_price_zero");
                     return;
                 }
@@ -542,106 +489,66 @@ impl Ui {
         let on_grid = self
             .hit(self.mouse)
             .is_some_and(|hit| hit == "booth-grid" || hit.starts_with("booth-item "));
-        let (mine, origin, drag, start, prompt_open) = {
-            let Some(b) = &mut self.booth else {
-                return false;
-            };
-            if !b.data.mine {
-                b.drag = None;
-                b.drag_start = None;
-                return false;
-            }
-            (
-                b.data.mine,
-                b.grid,
-                b.drag.take(),
-                b.drag_start.take(),
-                b.prompt.is_some(),
-            )
-        };
-        if !mine {
+        let Some(b) = self.booth.as_mut().filter(|b| b.data.mine) else {
             return false;
-        }
-        if let Some((from, stack)) = drag {
-            let moved = start.is_some_and(|s| s.distance(self.mouse) >= 5.0);
-            if !moved {
-                let Some(b) = &mut self.booth else {
-                    return true;
+        };
+        let (origin, start) = (b.grid, b.drag_start.take());
+        if let Some((from, stack)) = b.drag.take() {
+            if start.is_some_and(|s| s.distance(self.mouse) < 5.0) {
+                let listed = b.data.items.iter().find(|e| e.cell == from);
+                let price = listed.map_or(0, |e| e.price);
+                let shown = if price > 0 {
+                    price.to_string()
+                } else {
+                    String::new()
                 };
-                let current_price = b
-                    .data
-                    .items
-                    .iter()
-                    .find(|e| e.cell == from)
-                    .map_or(0, |e| e.price);
-                b.price = TextInput::new(10);
-                if current_price > 0 {
-                    b.price.insert(&current_price.to_string());
-                }
+                b.price = TextInput::with(10, &shown);
                 b.prompt = Some(BoothPrompt::Reprice { cell: from, stack });
                 self.chat_focus = ChatFocus::BoothPrice;
                 return true;
             }
-            if on_grid {
-                let to = self.grid_drop(stack.id, origin, COLS, ROWS);
-                let fits = self
-                    .booth
-                    .as_ref()
-                    .is_some_and(|b| b.data.fits(to, stack.id, Some(from)));
-                if to != from && fits {
-                    self.booth_acts.push(BoothAction::Move { from, to });
-                } else if to != from {
-                    self.refuse("booth_no_room");
-                }
-            } else {
+            if !on_grid {
                 self.booth_acts.push(BoothAction::Remove(from));
+                return true;
+            }
+            let to = self.grid_drop(stack.id, origin, COLS, ROWS);
+            let fits = (self.booth.as_ref()).is_some_and(|b| b.data.fits(to, stack.id, Some(from)));
+            if to != from && fits {
+                self.booth_acts.push(BoothAction::Move { from, to });
+            } else if to != from {
+                self.refuse("booth_no_room");
             }
             return true;
         }
-        if !on_grid || prompt_open {
+        if !on_grid || b.prompt.is_some() {
             return false;
         }
-        let b_drag_out = self.bank.as_ref().and_then(|bk| {
-            let (i, s) = bk.drag?;
-            Some((BankSlot::Tab(bk.tab, i), s))
+        let banked = self.bank.as_mut().and_then(|bank| {
+            let (i, stack) = bank.drag.take()?;
+            Some((BankSlot::Tab(bank.tab, i), stack))
         });
-        let incoming = if let Some((source, stack)) = b_drag_out {
-            if let Some(bk) = &mut self.bank {
-                bk.drag = None;
-            }
-            if self.booth_locked(source) {
-                self.refuse("booth_locked");
-                return true;
-            }
-            Some((source, stack))
-        } else if let Some(Spot::Bag(i)) = self.drag
-            && let Some(stack) = self.inv.bag[i]
-        {
+        let (source, stack) = if let Some(banked) = banked {
+            banked
+        } else if let (Some(Spot::Bag(i)), Some(stack)) = (self.drag, self.bag_drag()) {
             self.drag = None;
-            let source = BankSlot::Bag(i);
-            if self.booth_locked(source) {
-                self.refuse("booth_locked");
-                return true;
-            }
-            Some((source, stack))
+            (BankSlot::Bag(i), stack)
         } else {
-            None
-        };
-        let Some((source, stack)) = incoming else {
             return false;
         };
-        if stack.bound {
-            self.refuse("bound_sell");
-            return true;
-        }
         let cell = self.grid_drop(stack.id, origin, COLS, ROWS);
-        let Some(b) = &mut self.booth else {
-            return true;
+        let fits = |b: &BoothUi| b.data.fits(cell, stack.id, None);
+        let refused = if self.booth_locked(source) {
+            Some("booth_locked")
+        } else if stack.bound {
+            Some("bound_sell")
+        } else {
+            (!self.booth.as_ref().is_some_and(fits)).then_some("booth_no_room")
         };
-        if !b.data.fits(cell, stack.id, None) {
-            self.refuse("booth_no_room");
+        if let Some(key) = refused {
+            self.refuse(key);
             return true;
         }
+        let b = self.booth.as_mut().unwrap();
         b.price = TextInput::new(10);
         b.prompt = Some(BoothPrompt::Add {
             cell,

@@ -291,8 +291,7 @@ impl Ui {
 
         let field = home + FIELD_AT;
         pen.inset(field, FIELD_SIZE);
-        self.hot
-            .push(("2002-name".into(), field, FIELD_SIZE, false));
+        self.touch("2002-name", field, FIELD_SIZE, false);
         let focused = self.chat_focus == ChatFocus::Friend;
         let input = &self.pm.friends.input;
         self.type_field(pen, (field, FIELD_SIZE), true, input, focused);
@@ -372,11 +371,11 @@ impl Ui {
         self.fitted(pen, &name, name_at, right - wide - 38.0, PX, color);
         let level_at = at + Vec2::new(right - wide, 6.0);
         pen.text(&self.font, &level, level_at, PX, color);
-        self.hot.push((key, at, ROW, true));
+        self.touch(key, at, ROW, true);
         let color = if on_mark { WHITE } else { kit::BRASS };
         let sign_at = mark_at + Vec2::new((MARK.x - self.font.width(sign, 16.0)) / 2.0, 2.0);
         pen.text(&self.font, sign, sign_at, 16.0, color);
-        self.hot.push((mark, mark_at, MARK, true));
+        self.touch(mark, mark_at, MARK, true);
     }
 }
 
@@ -408,8 +407,7 @@ mod tests {
         ui.apply_whisper_details(details("nobody", false));
         assert!(ui.pm.friends.all.is_empty() && said(ui).is_some());
 
-        ui.pm.friends.input.clear();
-        ui.pm.friends.input.insert("alice");
+        ui.pm.friends.input.set("alice");
         ui.add_typed_friend();
         ui.apply_whisper_details(details("Alice", true));
         assert_eq!(ui.pm.friends.all[0].name, "Alice");

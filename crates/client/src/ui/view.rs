@@ -77,7 +77,7 @@ impl Ui {
                 WHITE,
             );
         }
-        self.hot.push((BTN_KEY.into(), at, BTN_SIZE, true));
+        self.touch(BTN_KEY, at, BTN_SIZE, true);
     }
 
     pub(super) fn view_item_under_mouse(&self) -> Option<Stack> {
@@ -103,7 +103,7 @@ impl Ui {
         let worn_pos = view.worn_pos;
         let size = self.size(WINDOW_KEY);
         self.sheet_window(pen, at, data::text("page_equipment"));
-        self.hot.push((WINDOW_KEY.into(), at, size, false));
+        self.touch(WINDOW_KEY, at, size, false);
         self.draw_level_orb(pen, at, info.level);
         self.button(pen, CLOSE_KEY, "public_closesignbtn");
 

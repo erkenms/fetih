@@ -719,8 +719,7 @@ impl Ui {
     pub fn open_blacklist(&mut self, preset: Option<&str>) {
         self.pm.blacklist_open = true;
         if let Some(name) = preset {
-            self.pm.blacklist_input.clear();
-            self.pm.blacklist_input.insert(name);
+            self.pm.blacklist_input.set(name);
         }
         self.chat_focus = ChatFocus::Blacklist;
     }
@@ -980,8 +979,7 @@ impl Ui {
             let art_at = Vec2::new(x + 4.0, origin.y + 4.0);
             Self::corner(pen, tex, art_at, Vec2::new(15.0, 27.0));
             let hit_size = Vec2::new(24.0, DOCK_ICON);
-            self.hot
-                .push(("pm-conceal".into(), Vec2::new(x, origin.y), hit_size, true));
+            self.touch("pm-conceal", Vec2::new(x, origin.y), hit_size, true);
             x += hit_size.x + DOCK_GAP;
         }
 
@@ -1010,8 +1008,7 @@ impl Ui {
             }
             let edge = if s.open { GOLD_COLOR } else { kit::BRASS_DARK };
             pen.outline(at, Vec2::splat(DOCK_ICON), edge);
-            self.hot
-                .push((format!("pm-dock {idx}"), base, Vec2::splat(DOCK_ICON), true));
+            self.touch(format!("pm-dock {idx}"), base, Vec2::splat(DOCK_ICON), true);
             x += DOCK_ICON + DOCK_GAP;
         }
 
@@ -1022,8 +1019,7 @@ impl Ui {
         let more_hit = Vec2::new(26.0, DOCK_ICON);
         let more_at = Vec2::new(x + 3.0, origin.y + 7.0);
         Self::corner(pen, tex, more_at, Vec2::new(19.0, 20.0));
-        self.hot
-            .push(("pm-more".into(), Vec2::new(x, origin.y), more_hit, true));
+        self.touch("pm-more", Vec2::new(x, origin.y), more_hit, true);
     }
 
     /// The picture in the top left corner of the texture `tex`.
@@ -1066,8 +1062,7 @@ impl Ui {
             let first = self.hot.len();
 
             Self::art(pen, "whisper_window", origin, WINDOW_SIZE);
-            self.hot
-                .push((WINDOW_KEY.into(), origin, WINDOW_SIZE, false));
+            self.touch(WINDOW_KEY, origin, WINDOW_SIZE, false);
             let name = self.pm.sessions[i].name.clone();
             self.heading(pen, &name, origin + PLATE, (140.0, 14.0), arena::GOLD);
 
@@ -1143,8 +1138,7 @@ impl Ui {
 
             // Multi-line input box (`2232-2007`).
             let input_at = origin + INPUT_AT;
-            self.hot
-                .push(("2232-2007".into(), input_at, INPUT_SIZE, false));
+            self.touch("2232-2007", input_at, INPUT_SIZE, false);
             let focused = self.chat_focus == ChatFocus::Whisper(i);
             let input = &self.pm.sessions[i].input;
             self.draw_multiline_input(pen, input_at, INPUT_SIZE, input, focused);
@@ -1155,7 +1149,7 @@ impl Ui {
                 let size = Vec2::new(LOG_BOX.1.x, LOG_BOX.0.y + LOG_BOX.1.y - EMOTE_TOP);
                 pen.fill(pop_at, size, FIELD);
                 pen.outline(pop_at, size, FIELD_EDGE);
-                self.hot.push(("2232-2338".into(), pop_at, size, false));
+                self.touch("2232-2338", pop_at, size, false);
                 let first_e = page * EMOTE_PER_PAGE;
                 let count = EMOTE_PER_PAGE.min(self.emotions.len().saturating_sub(first_e));
                 for e in 0..count {
@@ -1163,8 +1157,7 @@ impl Ui {
                     let row = (e / EMOTE_COLS) as f32;
                     let cell = pop_at + Vec2::new(2.0, 6.0) + Vec2::new(col, row) * EMOTE_CELL;
                     self.emotion(pen, first_e + e, cell + Vec2::new(11.0, 4.0));
-                    self.hot
-                        .push((format!("pm-emote {}", first_e + e), cell, EMOTE_CELL, true));
+                    self.touch(format!("pm-emote {}", first_e + e), cell, EMOTE_CELL, true);
                 }
                 let pages = self.emotions.len().div_ceil(EMOTE_PER_PAGE).max(1);
                 let prev_at = pop_at + Vec2::new(size.x / 2.0 - 32.0, size.y - 26.0);
@@ -1255,8 +1248,7 @@ impl Ui {
             let ink = if lit { look.ink } else { WHITE };
             let width = row.x - look.pad.x - 2.0 - look.gap;
             self.fitted(pen, name, row_at + look.pad, width, PX, ink);
-            self.hot
-                .push((format!("{} {i}", look.key), row_at, row, true));
+            self.touch(format!("{} {i}", look.key), row_at, row, true);
         }
         scroll
     }
@@ -1331,8 +1323,7 @@ impl Ui {
         pen.text(&self.font, data::text("pm_name"), label_at, PX, kit::CREAM);
         let edit_at = at + BLACKLIST_EDIT_AT;
         Self::well(pen, edit_at, BLACKLIST_EDIT_SIZE);
-        self.hot
-            .push(("239-1700".into(), edit_at, BLACKLIST_EDIT_SIZE, false));
+        self.touch("239-1700", edit_at, BLACKLIST_EDIT_SIZE, false);
         let focused = self.chat_focus == ChatFocus::Blacklist;
         let input = &self.pm.blacklist_input;
         self.type_field(pen, (edit_at, BLACKLIST_EDIT_SIZE), true, input, focused);

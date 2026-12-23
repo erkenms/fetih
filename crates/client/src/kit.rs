@@ -30,6 +30,7 @@ pub const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
 /// The whole of a picture.
 pub const WHOLE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 const WHITE: [f32; 4] = [1.0; 4];
+pub const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
 /// What the interface is drawn with: the pictures and the frame, `dpi` pixels to a unit.
 pub struct Pen<'a> {
@@ -72,15 +73,56 @@ impl<'a> Pen<'a> {
 
     /// Words over their black shadow, `drop` down and right.
     pub fn shaded(&mut self, font: &Font, s: &str, at: Vec2, drop: f32, px: f32, color: [f32; 4]) {
-        self.text(font, s, at + drop, px, [0.0, 0.0, 0.0, 1.0]);
+        self.text(font, s, at + drop, px, BLACK);
         self.text(font, s, at, px, color);
     }
 
-    /// A picture over a box, once it's loaded.
-    pub fn picture(&mut self, path: &str, at: Vec2, size: Vec2) {
-        if self.gfx.texture_size(path).is_some() {
-            self.f.sprite(path, at, size);
+    /// Words with a black edge `px` wide all round: `round` its corners too.
+    pub fn edged(&mut self, font: &Font, s: &str, at: Vec2, px: f32, color: [f32; 4], round: bool) {
+        for step in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
+            self.text(font, s, at + step, px, BLACK);
         }
+        for step in [
+            Vec2::ONE,
+            -Vec2::ONE,
+            Vec2::new(1.0, -1.0),
+            Vec2::new(-1.0, 1.0),
+        ] {
+            if round {
+                self.text(font, s, at + step, px, BLACK);
+            }
+        }
+        self.text(font, s, at, px, color);
+    }
+
+    /// A picture over a box, once it's loaded: false until then.
+    pub fn picture(&mut self, path: &str, at: Vec2, size: Vec2) -> bool {
+        self.tinted(path, at, size, WHITE)
+    }
+
+    pub fn tinted(&mut self, path: &str, at: Vec2, size: Vec2, tint: [f32; 4]) -> bool {
+        let ready = self.gfx.texture_size(path).is_some();
+        if ready {
+            self.f.quad(path, at, size, WHOLE, tint);
+        }
+        ready
+    }
+
+    /// A picture stretched between its ends, each `cap` wide and `share` of the picture.
+    pub fn stretched(&mut self, path: &str, at: Vec2, size: Vec2, cap: f32, share: f32) -> bool {
+        let ready = self.gfx.texture_size(path).is_some();
+        if ready {
+            let (xs, us) = (
+                [0.0, cap, size.x - cap, size.x],
+                [0.0, share, 1.0 - share, 1.0],
+            );
+            for i in 0..3 {
+                let part = Vec2::new(xs[i + 1] - xs[i], size.y);
+                let uv = [us[i], 0.0, us[i + 1], 1.0];
+                self.f.quad(path, at + Vec2::X * xs[i], part, uv, WHITE);
+            }
+        }
+        ready
     }
 }
 

@@ -296,7 +296,7 @@ impl Ui {
             }
         }
 
-        self.hot.push(("path-menu".into(), at, size, false));
+        self.touch("path-menu", at, size, false);
         self.path_picture(pen, "path_title", 0, at);
         let name = &menu.maps[menu.shown].get().name;
         let (left, room) = (12.0 + ARROW, WIDTH - 2.0 * (12.0 + ARROW + 2.0));
@@ -328,14 +328,14 @@ impl Ui {
             self.path_picture(pen, "path_target", lit as usize, at);
             self.path_words(pen, at, group.name, "", WHITE);
             let size = Vec2::new(WIDTH, ROW);
-            self.hot.push((format!("path-group {i}"), at, size, true));
+            self.touch(format!("path-group {i}"), at, size, true);
         }
         let end = rows_at + Vec2::Y * (ROW * menu.groups.len() as f32 - FOOT_UP);
         self.path_picture(pen, "path_bottom", 0, end);
 
         if let Some(i) = menu.open {
             let (at, size) = submenu(i, &menu);
-            self.hot.push(("path-menu".into(), at, size, false));
+            self.touch("path-menu", at, size, false);
             self.path_picture(pen, "path_menutitle", 0, at);
             let rows = &menu.groups[i].rows;
             for (k, row) in rows.iter().enumerate() {
@@ -363,7 +363,7 @@ impl Ui {
         self.path_picture(pen, "path_target", lit as usize, at);
         let color = if self.level < row.level { RED } else { WHITE };
         self.path_words(pen, at, &row.name, &row.detail, color);
-        self.hot.push((key, at, size, true));
+        self.touch(key, at, size, true);
     }
 
     #[allow(clippy::too_many_arguments)]

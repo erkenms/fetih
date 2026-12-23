@@ -374,7 +374,7 @@ impl Ui {
             return;
         };
         plate(pen, bar, SIZE);
-        self.hot.push(("0-items".into(), bar, SIZE, false));
+        self.touch("0-items", bar, SIZE, false);
         for k in 0..SLOTS {
             let cell = Vec2::new((k % COLUMNS) as f32, (k / COLUMNS) as f32);
             let at = bar + LINE + cell * STEP;
@@ -402,7 +402,7 @@ impl Ui {
                 CAP,
                 CAP_PX,
             );
-            self.hot.push((format!("bar {k}"), at, size, false));
+            self.touch(format!("bar {k}"), at, size, false);
         }
         brass(pen, (bar, SIZE), &[STEP, 2.0 * STEP], &[STEP], kit::BRASS);
     }
@@ -448,8 +448,7 @@ impl Ui {
             if self.bar.slots[k] == Some(quick) {
                 pen.outline(at, size, kit::BRASS);
             }
-            self.hot
-                .push((format!("take {}", quick.key()), at, size, true));
+            self.touch(format!("take {}", quick.key()), at, size, true);
         }
     }
 }
