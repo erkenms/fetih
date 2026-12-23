@@ -1370,6 +1370,16 @@ impl Game {
                 self.gm.editor.arrived = true;
             }
             Down::Notice(line) => {
+                match line.key.as_str() {
+                    // A seller may be away from the screen.
+                    "booth_sold" => {
+                        self.ui.sounds.push("sound/Sell.wav");
+                        self.ui.calls = (self.ui.calls)
+                            .or(Some(winit::window::UserAttentionType::Informational));
+                    }
+                    "booth_bought" => self.ui.sounds.push("sound/Sell.wav"),
+                    _ => {}
+                }
                 self.ui.refuse(line.clone());
                 self.ui.notice(line);
             }

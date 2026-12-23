@@ -114,7 +114,6 @@ impl Ui {
     }
 
     pub fn open_booth(&mut self, data: BoothView) {
-        let mine = data.mine;
         if let Some(b) = &mut self.booth
             && b.data.owner == data.owner
             && b.data.npc == data.npc
@@ -123,12 +122,11 @@ impl Ui {
             b.visible = true;
             return;
         }
-        let opened = mine && self.npc_opens_bag();
-        if mine {
-            self.close_shop();
-            self.bag = true;
-            self.shop_bag = self.shop_bag || opened;
-        }
+        // From one stall straight to the next, the bag stays the stall's to close.
+        let opened = (self.booth.is_some() && self.shop_bag) | self.npc_opens_bag();
+        self.close_shop();
+        self.bag = true;
+        self.shop_bag = opened;
         self.booth = Some(BoothUi {
             data,
             visible: true,

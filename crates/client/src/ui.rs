@@ -5576,6 +5576,7 @@ impl Ui {
 
     pub fn marry_request(&mut self, from: u32, name: String) {
         self.marry_request = Some((from, name));
+        self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
 
     pub fn trade_request(&mut self, from: u32, name: String) {
