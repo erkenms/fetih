@@ -55,7 +55,7 @@ use wgpu::CurrentSurfaceTexture;
 use world::World;
 use zoomnum::{KillCount, ZoomNum};
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct Args {
     pack: PathBuf,
     shot: Option<PathBuf>,
@@ -82,19 +82,12 @@ struct Args {
 fn args() -> Result<Args> {
     let mut a = Args {
         pack: tq::pack_dir(),
-        shot: None,
-        frames: None,
-        textures: None,
         size: (1280, 800),
-        script: String::new(),
-        zoom: None,
-        profession: None,
         server: "127.0.0.1".into(),
-        name: String::new(),
         web: "http://127.0.0.1:8080".into(),
         email: std::env::var("FETIH_EMAIL").unwrap_or_default(),
         password: std::env::var("FETIH_PASSWORD").unwrap_or_default(),
-        lang: None,
+        ..Args::default()
     };
     let mut it = std::env::args().skip(1);
     while let Some(flag) = it.next() {
@@ -500,12 +493,8 @@ fn draw_click_marks(
             } else {
                 let fade_in = (age as f32 / 60.0).min(1.0);
                 let pulse = (age as f32 * 0.008).sin() * 1.4;
-                push_ellipse_quad(
-                    &mut rings,
-                    center,
-                    (26.0 + pulse) * ring_scale,
-                    fade_in * 0.98,
-                );
+                let r = (26.0 + pulse) * ring_scale;
+                push_ellipse_quad(&mut rings, center, r, fade_in * 0.98);
             }
         } else {
             let t = (age / CLICK_WALK_MS).clamp(0.0, 1.0) as f32;
@@ -553,48 +542,30 @@ fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; POINTERS] {
     let find_cmd = |wanted: &str| {
         ini_text.lines().find_map(|line| {
             let mut fields = line.split_ascii_whitespace();
-            let path = fields.next()?;
-            fields
-                .next()?
-                .split('-')
-                .any(|cmd| cmd == wanted)
-                .then_some(path.to_owned())
+            let (path, mut commands) = (fields.next()?, fields.next()?.split('-'));
+            commands.any(|cmd| cmd == wanted).then_some(path.to_owned())
         })
     };
     let button = find_cmd("12");
     let view = find_cmd("20");
-    let [
-        normal,
-        attack,
-        pickup,
-        button,
-        view,
-        trade,
-        invite,
-        flower,
-        kiss,
-        sell,
-    ] = [
-        "Data/Cursor/Normal.ani",
-        "Data/Cursor/pk.ani",
-        "Data/Cursor/pickup.ani",
-        button.as_deref().unwrap_or("Data/Cursor/Button.cur"),
-        view.as_deref().unwrap_or("Data/Cursor/Descyr.cur"),
-        "Data/Cursor/Trade.ani",
-        "Data/Cursor/Invite.ani",
-        "Data/Cursor/Flower.ani",
-        "Data/Cursor/Flykiss.ani",
-        "Data/Cursor/Sell.ani",
-    ]
-    .map(|path| {
-        CursorArt::load(vfs, path)
-            .map_err(|err| eprintln!("{path}: {err:#}"))
-            .ok()
-    });
-    let sights = [false, true].map(|on| Some(reach::sight(on)));
-    let [sight, locked] = sights;
+    let art = |path: &str| {
+        let art = CursorArt::load(vfs, path);
+        art.map_err(|err| eprintln!("{path}: {err:#}")).ok()
+    };
+    // As `Pointer` lists them.
     [
-        normal, attack, pickup, button, view, trade, invite, flower, kiss, sell, sight, locked,
+        art("Data/Cursor/Normal.ani"),
+        art("Data/Cursor/pk.ani"),
+        art("Data/Cursor/pickup.ani"),
+        art(button.as_deref().unwrap_or("Data/Cursor/Button.cur")),
+        art(view.as_deref().unwrap_or("Data/Cursor/Descyr.cur")),
+        art("Data/Cursor/Trade.ani"),
+        art("Data/Cursor/Invite.ani"),
+        art("Data/Cursor/Flower.ani"),
+        art("Data/Cursor/Flykiss.ani"),
+        art("Data/Cursor/Sell.ani"),
+        Some(reach::sight(false)),
+        Some(reach::sight(true)),
     ]
 }
 
@@ -631,21 +602,15 @@ impl RegionTitle {
     }
 
     fn rect_at(&self, cell: IVec2, now: f64) -> Option<(usize, &'static str)> {
-        self.regions.iter().enumerate().find_map(|(i, r)| {
-            if r.areas.is_empty() {
-                return None;
-            }
-            let inside = r.areas.iter().any(|&[[x, y], [right, bottom]]| {
-                x <= cell.x && cell.x <= right && y <= cell.y && cell.y <= bottom
-            });
-            if !inside {
-                return None;
-            }
-            if self.shown_at[i].is_some_and(|t| now - t < Self::COOLDOWN_MS) {
-                return None;
-            }
-            Some((i, r.effect.as_str()))
-        })
+        let holds = |r: &data::TitleRegion| {
+            r.areas.iter().any(|&[[x, y], [right, bottom]]| {
+                (x..=right).contains(&cell.x) && (y..=bottom).contains(&cell.y)
+            })
+        };
+        let due = |i: usize| self.shown_at[i].is_none_or(|t| now - t >= Self::COOLDOWN_MS);
+        let mut regions = self.regions.iter().enumerate();
+        let (i, region) = regions.find(|&(i, r)| holds(r) && due(i))?;
+        Some((i, region.effect.as_str()))
     }
 
     fn play(&mut self, (i, name): (usize, &'static str), now: f64) {
@@ -938,16 +903,10 @@ fn enter_named(
     if name.is_empty() {
         return Ok(Err(lobby));
     }
-    if lobby
-        .heroes
-        .iter()
-        .flatten()
-        .any(|h| h.name.to_lowercase() == name.to_lowercase())
-    {
-        return lobby
-            .enter(name)?
-            .map(Ok)
-            .map_err(|(_, why)| anyhow::anyhow!("could not play {name}: {why}"));
+    let called = |h: &net::Brief| h.name.to_lowercase() == name.to_lowercase();
+    if lobby.heroes.iter().flatten().any(called) {
+        let entered = lobby.enter(name)?.map(Ok);
+        return entered.map_err(|(_, why)| anyhow::anyhow!("could not play {name}: {why}"));
     }
     if args.profession.is_some() {
         return make_hero(args, lobby).map(Ok);
@@ -1000,12 +959,8 @@ impl Game {
             .restore(&saved.bag, &saved.worn, &saved.alt, saved.alt_on);
         ui.silver = saved.silver;
         let cell = IVec2::from_array(saved.cell);
-        let mut hero = Hero::new(
-            &world,
-            cell,
-            hero::Profession(saved.profession),
-            saved.level,
-        );
+        let profession = hero::Profession(saved.profession);
+        let mut hero = Hero::new(&world, cell, profession, saved.level);
         hero.subclasses = saved.subclasses.clone();
         hero.tree = saved.tree.clone();
         hero.body = saved.body;
@@ -1022,9 +977,8 @@ impl Game {
             (stats.max_hp, stats.max_mp)
         };
         if saved.died_at != 0 {
-            let age = now_ms
-                .saturating_sub(saved.died_at)
-                .min(u64::from(net::REVIVE_MS)) as f64;
+            let age = now_ms.saturating_sub(saved.died_at);
+            let age = age.min(u64::from(net::REVIVE_MS)) as f64;
             hero.hp = 0;
             hero.mp = saved.mp.min(stats.max_mp);
             hero.die(-age);
@@ -1045,11 +999,8 @@ impl Game {
             rules::hero::look(&ui.inv, hero.body, hero.hair)
         };
         let model = Model::load(&vfs, &db, &look)?;
-        let alt_model = Model::load(
-            &vfs,
-            &db,
-            &rules::hero::look(&ui.inv.alternate(), hero.body, hero.hair),
-        )?;
+        let alternate = rules::hero::look(&ui.inv.alternate(), hero.body, hero.hair);
+        let alt_model = Model::load(&vfs, &db, &alternate)?;
         ui.me = hero.name.clone();
         ui.set_self_portrait(hero.body, hero.face);
         if !headless && let Some(dir) = support_dir() {
@@ -1170,6 +1121,13 @@ impl Game {
         Ok(game)
     }
 
+    /// Lets go of whom and what the hero is after.
+    fn leave_be(&mut self) {
+        self.target = None;
+        self.foe = None;
+        self.pickup = None;
+    }
+
     /// Drops what the hero was about to do, and its blows and arrows on their way.
     fn drop_orders(&mut self) {
         self.target = None;
@@ -1200,17 +1158,13 @@ impl Game {
         self.status = Default::default();
         self.armed = None;
         self.fatal_struck.clear();
-        self.hero.effects = Default::default();
-        self.fatal_fade = 0.0;
-        self.fatal_kills = 0;
+        (self.fatal_fade, self.fatal_kills) = (0.0, 0);
         self.ghosts.clear();
         self.last_ghost = 0.0;
-        self.hero.fly_until = 0.0;
-        self.hero.flurry_until = 0.0;
-        self.hero.vortex_until = 0.0;
-        self.hero.haste_until = 0.0;
-        self.hero.haste_scale = 1.0;
-        self.hero.r_weapon_scale = 1.0;
+        let h = &mut self.hero;
+        h.effects = Default::default();
+        (h.fly_until, h.flurry_until, h.vortex_until) = (0.0, 0.0, 0.0);
+        (h.haste_until, h.haste_scale, h.r_weapon_scale) = (0.0, 1.0, 1.0);
     }
 
     /// Forgets the monsters, and the blows and spells on their way to them; the server shows
@@ -1771,17 +1725,17 @@ impl Game {
 
     fn refresh_model(&mut self) {
         self.sync_steed();
-        match Model::load(&self.vfs, &self.db, &self.hero_look()) {
-            Ok(model) => self.model = model,
-            Err(err) => eprintln!("hero appearance: {err:#}"),
-        }
-        match Model::load(
-            &self.vfs,
-            &self.db,
-            &rules::hero::look(&self.ui.inv.alternate(), self.hero.body, self.hero.hair),
-        ) {
-            Ok(model) => self.alt_model = model,
-            Err(err) => eprintln!("alternate set appearance: {err:#}"),
+        let (body, hair) = (self.hero.body, self.hero.hair);
+        let alternate = rules::hero::look(&self.ui.inv.alternate(), body, hair);
+        let looks = [self.hero_look(), alternate];
+        for (model, look) in [&mut self.model, &mut self.alt_model]
+            .into_iter()
+            .zip(looks)
+        {
+            match Model::load(&self.vfs, &self.db, &look) {
+                Ok(loaded) => *model = loaded,
+                Err(err) => eprintln!("hero appearance: {err:#}"),
+            }
         }
     }
 
@@ -4682,6 +4636,7 @@ impl Game {
                 ));
             }
         }
+        let (fx, vfs, icons) = (&mut self.effects, &self.vfs, &self.map_icons);
         for (target, name, at) in &self.hit_fx {
             cast_fx.push((*target, name.as_str(), 0.0, now - *at, false, 0.0));
         }
@@ -4789,14 +4744,12 @@ impl Game {
                     }
                 }
                 for &(_, g) in hosted_items.iter().filter(|(host, _)| *host == i) {
-                    let (icons, effects) = (&self.map_icons, &mut self.effects);
-                    Self::draw_ground_item(icons, effects, &self.vfs, w, gfx, f, g, now);
+                    Self::draw_ground_item(icons, fx, vfs, w, gfx, f, g, now);
                 }
             } else if i >= eff_start && i < item_start {
                 let e = visible_effects[i - eff_start];
                 let first = f.counts().0;
-                self.effects
-                    .draw(&self.vfs, gfx, f, &e.name, e.pos, None, now);
+                fx.draw(vfs, gfx, f, &e.name, e.pos, None, now);
                 // The Job Center pillar is painted into the ground. Its left edge
                 // is 43 pixels right of the portal and leans 1 pixel per 25 down.
                 if e.name == "Exit"
@@ -4812,9 +4765,9 @@ impl Game {
                 for name in
                     std::iter::once(arrow.art.model.as_str()).chain(arrow.art.trail.as_deref())
                 {
-                    self.effects.draw_attached(
-                        // ProcessArrow creates a small C3DMapSimpleObj, drawn at 65%.
-                        &self.vfs,
+                    // ProcessArrow creates a small C3DMapSimpleObj, drawn at 65%.
+                    fx.draw_attached(
+                        vfs,
                         gfx,
                         f,
                         name,
@@ -4828,8 +4781,8 @@ impl Game {
                     );
                 }
             } else if let Some(&(_, name, pos, age)) = storms.iter().find(|storm| storm.0 == i) {
-                self.effects.draw(
-                    &self.vfs,
+                fx.draw(
+                    vfs,
                     gfx,
                     f,
                     name,
@@ -4840,12 +4793,10 @@ impl Game {
             } else if let Some(&(_, name, pos, facing, age, depth)) =
                 grounds.iter().find(|g| g.0 == i)
             {
-                self.effects
-                    .draw_once(&self.vfs, gfx, f, name, pos, facing, Some(depth), age, 0.0);
+                fx.draw_once(vfs, gfx, f, name, pos, facing, Some(depth), age, 0.0);
             } else if i >= item_start && i < role_start {
-                let (icons, effects) = (&self.map_icons, &mut self.effects);
                 let g = free_items[i - item_start];
-                Self::draw_ground_item(icons, effects, &self.vfs, w, gfx, f, g, now);
+                Self::draw_ground_item(icons, fx, vfs, w, gfx, f, g, now);
             }
             for (&slot, &(_, role)) in slots.iter().zip(&roles) {
                 if slot != i {
@@ -4853,22 +4804,19 @@ impl Game {
                 }
                 match role {
                     Role::Hero | Role::Peer(_) => {
-                        let flowers = match role {
-                            Role::Peer(i) => self.online.peers[i].flower_mark,
-                            _ => self.ui.gifts.mark,
+                        let (unit, flowers, numbers) = match role {
+                            Role::Peer(i) => {
+                                let p = &self.online.peers[i];
+                                (Unit::Peer(i), p.flower_mark, &p.numbers)
+                            }
+                            _ => (Unit::Hero, self.ui.gifts.mark, &self.hero_numbers),
                         };
-                        let flare = match role {
-                            Role::Peer(i) => zoomnum::flare(&self.online.peers[i].numbers, now),
-                            _ => zoomnum::flare(&self.hero_numbers, now),
-                        };
+                        let flare = zoomnum::flare(numbers, now);
                         let (id, hero, model, effects, target_filter, hull_out, extra_fx) =
                             match role {
                                 Role::Hero => {
                                     for g in &hero_items {
-                                        let (icons, fx) = (&self.map_icons, &mut self.effects);
-                                        Self::draw_ground_item(
-                                            icons, fx, &self.vfs, w, gfx, f, g, now,
-                                        );
+                                        Self::draw_ground_item(icons, fx, vfs, w, gfx, f, g, now);
                                     }
                                     let mut eff = net::Effects::at(&self.status, now);
                                     eff.ult = self.status.ult.map(|ult| ult.id);
@@ -4908,32 +4856,13 @@ impl Game {
                             *hull_out = built;
                             layer
                         };
-                        outline(
-                            f,
-                            first,
-                            match role {
-                                Role::Peer(i) => Unit::Peer(i),
-                                _ => Unit::Hero,
-                            },
-                        );
+                        outline(f, first, unit);
                         reflect_role(f, first, pose.feet);
-                        let fx_pose = match pose.mount_offset {
-                            Some(_) => Pose {
-                                lift: model.last_rider_lift(),
-                                ..pose
-                            },
-                            None => Pose { ..pose },
-                        };
-                        draw_role_effects(
-                            model,
-                            &fx_pose,
-                            &mut self.effects,
-                            &self.vfs,
-                            gfx,
-                            f,
-                            layer,
-                            now,
-                        );
+                        let mut fx_pose = Pose { ..pose };
+                        if pose.mount_offset.is_some() {
+                            fx_pose.lift = model.last_rider_lift();
+                        }
+                        draw_role_effects(model, &fx_pose, fx, vfs, gfx, f, layer, now);
                         draw_combo(&self.combo_images, id, model, gfx, f, now);
                         if matches!(role, Role::Hero) {
                             // Oblivion moving afterimage ghosts (`CPlayer::AddImage`, 650 ms fade).
@@ -4948,28 +4877,19 @@ impl Game {
                         let at = hero.pos - Vec2::new(0.0, hero.lift());
                         let depth = Some(layer);
                         if let Some(name) = effects.ult.and_then(skill::ult_effect) {
-                            self.effects.draw(&self.vfs, gfx, f, name, at, depth, now);
+                            fx.draw(vfs, gfx, f, name, at, depth, now);
                         }
-                        draw_status(
-                            &mut self.effects,
-                            &self.vfs,
-                            gfx,
-                            f,
-                            at,
-                            layer,
-                            effects,
-                            now,
-                        );
+                        draw_status(fx, vfs, gfx, f, at, layer, effects, now);
                         if let Some(mark) = flowers.filter(|_| !hero.dead() && !effects.invisible) {
                             let name = ui::gifts::charm(mark);
-                            self.effects.draw(&self.vfs, gfx, f, name, at, depth, now);
+                            fx.draw(vfs, gfx, f, name, at, depth, now);
                         }
                         for (_, name, angle, age, repeat, fade) in
                             cast_fx.iter().filter(|fx| fx.0 == target_filter)
                         {
                             if *repeat {
-                                self.effects.draw_attached(
-                                    &self.vfs,
+                                fx.draw_attached(
+                                    vfs,
                                     gfx,
                                     f,
                                     name,
@@ -4982,8 +4902,8 @@ impl Game {
                                     *age,
                                 );
                             } else {
-                                self.effects.draw_once(
-                                    &self.vfs,
+                                fx.draw_once(
+                                    vfs,
                                     gfx,
                                     f,
                                     name,
@@ -4996,17 +4916,7 @@ impl Game {
                             }
                         }
                         for (name, start) in extra_fx {
-                            self.effects.draw_once(
-                                &self.vfs,
-                                gfx,
-                                f,
-                                name,
-                                at,
-                                0.0,
-                                Some(layer),
-                                now - start,
-                                0.0,
-                            );
+                            fx.draw_once(vfs, gfx, f, name, at, 0.0, Some(layer), now - start, 0.0);
                         }
                     }
                     Role::Monster(i, slot) => {
@@ -5032,8 +4942,8 @@ impl Game {
                             cast_fx.iter().filter(|fx| fx.0 == Some(Target::Monster(i)))
                         {
                             if skill::FATAL_GLYPHS.contains(name) {
-                                self.effects.draw_screen(
-                                    &self.vfs,
+                                fx.draw_screen(
+                                    vfs,
                                     gfx,
                                     f,
                                     name,
@@ -5043,8 +4953,8 @@ impl Game {
                                     false,
                                 );
                             } else {
-                                self.effects.draw_once(
-                                    &self.vfs,
+                                fx.draw_once(
+                                    vfs,
                                     gfx,
                                     f,
                                     name,
@@ -5058,8 +4968,8 @@ impl Game {
                         }
                         let body = m.body_anchor();
                         if m.poison.is_some() {
-                            self.effects.draw(
-                                &self.vfs,
+                            fx.draw(
+                                vfs,
                                 gfx,
                                 f,
                                 "poisonstate",
@@ -5069,15 +4979,7 @@ impl Game {
                             );
                         }
                         if m.alive() && now < m.black_spot_until {
-                            self.effects.draw(
-                                &self.vfs,
-                                gfx,
-                                f,
-                                "die_paa_ass",
-                                at,
-                                Some(layer),
-                                now,
-                            );
+                            fx.draw(vfs, gfx, f, "die_paa_ass", at, Some(layer), now);
                         }
                     }
                     Role::Figure(slot, cell) => {
@@ -5105,12 +5007,11 @@ impl Game {
                         n.hull = h;
                         if let Some(name) = &n.effect {
                             let at = n.pos - Vec2::new(0.0, n.ground);
-                            self.effects
-                                .draw(&self.vfs, gfx, f, name, at, Some(layer), now);
+                            fx.draw(vfs, gfx, f, name, at, Some(layer), now);
                         }
                         if let Some(start) = n.shadow_at {
-                            self.effects.draw_once(
-                                &self.vfs,
+                            fx.draw_once(
+                                vfs,
                                 gfx,
                                 f,
                                 "assassin",
@@ -5151,8 +5052,8 @@ impl Game {
             }
         }
         for (name, pos, angle, age) in &traces {
-            self.effects.draw_attached(
-                &self.vfs,
+            fx.draw_attached(
+                vfs,
                 gfx,
                 f,
                 name.as_ref(),
@@ -5167,8 +5068,7 @@ impl Game {
         }
         for &(name, at, start) in &self.fireworks {
             let age = now - start;
-            self.effects
-                .draw_once(&self.vfs, gfx, f, name, at, 0.0, None, age, 0.0);
+            fx.draw_once(vfs, gfx, f, name, at, 0.0, None, age, 0.0);
         }
         if let Some(sky) = &sky {
             air::before(f, sky);
@@ -5214,8 +5114,7 @@ impl Game {
             over.push((effect, screen_center, own, now - start, false));
         }
         for (name, at, scale, age, repeat) in over {
-            self.effects
-                .draw_screen(&self.vfs, gfx, f, name, at, scale, age, repeat);
+            fx.draw_screen(vfs, gfx, f, name, at, scale, age, repeat);
         }
         // `CPlayer::Show` hands `CZoomNum` a point 100 px over the feet, and it draws 3D quads
         // there in the scene, so the zoom sizes them with everything else.
@@ -5351,6 +5250,10 @@ impl Game {
                 .ground_labels(gfx, &mut self.ui_frame, tags, line, dpi);
         }
         let hovered_role = self.hovered;
+        let role_name =
+            |gfx: &mut Gfx, f: &mut Frame, name: &str, [color, shadow]: [u32; 2], top| {
+                (self.ui).role_name(gfx, f, name, argb(color), argb(shadow), top, dpi);
+            };
         let draw_monster_tag = |gfx: &mut Gfx, ui_frame: &mut gfx::Frame, m: &Monster| {
             // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
             // lands in tall models and floats over small ones: the bar (`ShowLife`'s 50 × 4 px
@@ -5391,15 +5294,7 @@ impl Game {
             };
             let gap = if m.kind.guard { 5.0 } else { 7.0 };
             let top = Vec2::new(head.x, at.y - snap((gap + text::PX) * dpi));
-            self.ui.role_name(
-                gfx,
-                ui_frame,
-                &m.kind.name,
-                argb(color),
-                argb(shadow),
-                top,
-                dpi,
-            );
+            role_name(gfx, ui_frame, &m.kind.name, [color, shadow], top);
         };
         let hero_tag = |u: Unit| match u {
             Unit::Peer(i) => {
@@ -5427,8 +5322,8 @@ impl Game {
                 self.ui
                     .role_face(gfx, ui_frame, name, hero.body, looks, top, size, dpi);
             }
-            let (color, shadow) = if foe {
-                (0xffff4040, 0xff000000)
+            let colors = if foe {
+                [0xffff4040, 0xff000000]
             } else {
                 name_colors(hero.infamy, now)
             };
@@ -5437,8 +5332,7 @@ impl Game {
                 self.ui
                     .flower_mark(gfx, ui_frame, name, mark, top, badge, dpi, now);
             }
-            self.ui
-                .role_name(gfx, ui_frame, name, argb(color), argb(shadow), top, dpi);
+            role_name(gfx, ui_frame, name, colors, top);
         };
         // Names are always on by default (like `CPlayer::s_bShowName`); draw the hovered role last
         // so it stays readable when tags overlap.
@@ -5456,39 +5350,26 @@ impl Game {
                     let at = to_screen(n.pos + Vec2::new(-25.0, -100.0 - n.ground));
                     let s = camera.scale / dpi;
                     if on_screen(at) && gfx.texture_size(bg_path).is_some() {
-                        self.ui_frame.quad(
-                            bg_path,
-                            at,
-                            Vec2::new(64.0, 64.0) * s,
-                            [0.0, 0.0, 1.0, 1.0],
-                            [1.0; 4],
-                        );
+                        let size = Vec2::splat(64.0) * s;
+                        (self.ui_frame).quad(bg_path, at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
                         let digits = num.to_string();
-                        let count = digits.len();
-                        let step_x = 12.0 * s;
-                        let step_y = -5.0 * s;
-                        let (half, base_x, base_y) = if count == 1 {
-                            (0.0, 13.0, 12.0)
-                        } else {
-                            (6.0 * count as f32, 18.0, 15.0)
+                        let (x, y) = match digits.len() {
+                            1 => (13.0, 12.0),
+                            count => (18.0 - 6.0 * count as f32, 15.0),
                         };
-                        let mut dx = at.x + (base_x - half) * s;
-                        let mut dy = at.y + base_y * s;
-                        for ch in digits.bytes() {
-                            if ch.is_ascii_digit() {
-                                let dpath =
-                                    format!("data/interface/Style01/Stall/{}.dds", ch as char);
-                                if gfx.texture_size(&dpath).is_some() {
-                                    self.ui_frame.quad(
-                                        &dpath,
-                                        Vec2::new(dx, dy),
-                                        Vec2::new(16.0 * s, 32.0 * s),
-                                        [0.0, 0.0, 1.0, 1.0],
-                                        [1.0; 4],
-                                    );
-                                }
-                                dx += step_x;
-                                dy += step_y;
+                        for (k, digit) in digits.chars().enumerate() {
+                            let path = format!("data/interface/Style01/Stall/{digit}.dds");
+                            if gfx.texture_size(&path).is_some() {
+                                let step = Vec2::new(12.0, -5.0) * k as f32;
+                                let to = at + (Vec2::new(x, y) + step) * s;
+                                let size = Vec2::new(16.0, 32.0) * s;
+                                (self.ui_frame).quad(
+                                    &path,
+                                    to,
+                                    size,
+                                    [0.0, 0.0, 1.0, 1.0],
+                                    [1.0; 4],
+                                );
                             }
                         }
                     }
@@ -5496,15 +5377,8 @@ impl Game {
                 }
                 let head = to_screen(n.pos - Vec2::new(0.0, n.ground + n.height));
                 if on_screen(head) {
-                    self.ui.role_name(
-                        gfx,
-                        &mut self.ui_frame,
-                        &n.name,
-                        argb(0xffffff00),
-                        argb(0xff000000),
-                        name_top(head),
-                        dpi,
-                    );
+                    let yellow = [0xffffff00, 0xff000000];
+                    role_name(gfx, &mut self.ui_frame, &n.name, yellow, name_top(head));
                 }
             }
             for s in &self.online.steeds {
@@ -5520,15 +5394,8 @@ impl Game {
                 let head = to_screen(s.bubble_world_pos(&self.world));
                 if on_screen(head) {
                     let label = data::text("steed_tag").replace("%s", &s.name);
-                    self.ui.role_name(
-                        gfx,
-                        &mut self.ui_frame,
-                        &label,
-                        argb(0xffffe680),
-                        argb(0xff000000),
-                        name_top(head),
-                        dpi,
-                    );
+                    let pale = [0xffffe680, 0xff000000];
+                    role_name(gfx, &mut self.ui_frame, &label, pale, name_top(head));
                 }
             }
             for i in 0..self.online.peers.len() {
@@ -5656,19 +5523,12 @@ impl Game {
 
     fn pointer_frame(&mut self, camera: &Camera, now: f64) -> Option<(usize, usize)> {
         let world_mouse = self.game_mouse(camera)?;
-        let kind = if !self.editing() && self.settings.over(self.ui.mouse) {
-            if self.settings.over_control(self.ui.mouse) {
-                Pointer::Button
-            } else {
-                Pointer::Normal
-            }
-        } else if self.gm.open && (self.editing() || self.gm.board.over(self.ui.mouse)) {
-            let mouse = self.ui.mouse;
-            if self.gm.board.over_control(mouse) || self.editing() && self.editor_over() {
-                Pointer::Button
-            } else {
-                Pointer::Normal
-            }
+        let mouse = self.ui.mouse;
+        let button = |on| if on { Pointer::Button } else { Pointer::Normal };
+        let kind = if !self.editing() && self.settings.over(mouse) {
+            button(self.settings.over_control(mouse))
+        } else if self.gm.open && (self.editing() || self.gm.board.over(mouse)) {
+            button(self.gm.board.over_control(mouse) || self.editing() && self.editor_over())
         } else if self.ui.dragging() {
             Pointer::Normal
         } else if let Some(kind) = self.picking()
@@ -5684,21 +5544,24 @@ impl Game {
         } else if let Some((id, _)) = self.aiming
             && self.reach_shape(id).is_some_and(reach::Shape::picks)
         {
-            if self.picked(id, world_mouse).is_some() {
+            let found = self.picked(id, world_mouse).is_some();
+            if found {
                 Pointer::Locked
             } else {
                 Pointer::Sight
             }
         } else if let Some(u) = self.unit_at(world_mouse, |u| self.clickable(u, self.ctrl)) {
-            match u {
-                Unit::Monster(_) => Pointer::Attack,
-                Unit::Peer(i)
-                    if !self.online.peers[i].hero.dead()
-                        && self.may_attack(&self.online.peers[i]) =>
-                {
-                    Pointer::Attack
+            let fights = match u {
+                Unit::Peer(i) => {
+                    let peer = &self.online.peers[i];
+                    !peer.hero.dead() && self.may_attack(peer)
                 }
-                _ => Pointer::Button,
+                _ => matches!(u, Unit::Monster(_)),
+            };
+            if fights {
+                Pointer::Attack
+            } else {
+                Pointer::Button
             }
         } else if self.ground_at(world_mouse).is_some() {
             Pointer::Pickup
@@ -5708,11 +5571,8 @@ impl Game {
         if kind != self.pointer.0 {
             self.pointer = (kind, now);
         }
-        let kind = if self.cursors[kind as usize].is_some() {
-            kind
-        } else {
-            Pointer::Normal
-        };
+        let drawn = self.cursors[kind as usize].is_some();
+        let kind = if drawn { kind } else { Pointer::Normal };
         let art = self.cursors[kind as usize].as_ref()?;
         Some((kind as usize, art.frame_at(now - self.pointer.1)))
     }
@@ -5773,9 +5633,7 @@ impl Game {
             }
             Hit::Walk(pos, travel) => {
                 self.end_trip();
-                self.pickup = None;
-                self.target = None;
-                self.foe = None;
+                self.leave_be();
                 self.spell = None;
                 self.landing_action = None;
                 self.pending_jump_mark = None;
@@ -5940,9 +5798,7 @@ impl Game {
         if !self.hero.gesture(action, now, &self.db, &mut self.model) {
             return false;
         }
-        self.target = None;
-        self.foe = None;
-        self.pickup = None;
+        self.leave_be();
         self.sound.action(&self.vfs, 3, self.model.stance(), action);
         true
     }
@@ -5956,9 +5812,7 @@ impl Game {
         }
         if self.hero.airborne() {
             self.hero.halt();
-            self.target = None;
-            self.foe = None;
-            self.pickup = None;
+            self.leave_be();
             self.landing_action = Some(action);
             return true;
         }
@@ -5966,8 +5820,8 @@ impl Game {
             LandingAction::Attack => {
                 let found = self.attack_nearest(now);
                 if !found {
-                    let bare =
-                        self.bow().is_some() && self.ui.available_arrows(&self.hero).is_none();
+                    let quiver = self.ui.available_arrows(&self.hero);
+                    let bare = self.bow().is_some() && quiver.is_none();
                     self.ui.refuse(if bare { "need_arrows" } else { "no_foe" });
                 }
                 found
@@ -6356,18 +6210,17 @@ fn arrow_step(keys: &HashSet<KeyCode>) -> Option<IVec2> {
 #[test]
 fn arrow_keys_point_the_hero_eight_ways() {
     use KeyCode::{ArrowDown as D, ArrowLeft as L, ArrowRight as R, ArrowUp as U};
-    let ways = [
-        [U].as_slice(),
-        &[U, R],
-        &[R],
-        &[D, R],
-        &[D],
-        &[D, L],
-        &[L],
-        &[U, L],
+    let pairs = [
+        [U, U],
+        [U, R],
+        [R, R],
+        [D, R],
+        [D, D],
+        [D, L],
+        [L, L],
+        [U, L],
     ];
-    let mut dirs: Vec<u8> = ways
-        .iter()
+    let mut dirs: Vec<u8> = (pairs.iter())
         .map(|keys| {
             let step = arrow_step(&keys.iter().copied().collect()).unwrap();
             assert_eq!(step.abs().max_element(), 1, "{keys:?} steps one cell");
@@ -6385,7 +6238,7 @@ fn arrow_keys_point_the_hero_eight_ways() {
     dirs.sort();
     assert_eq!(
         dirs,
-        (0..8).collect::<Vec<u8>>(),
+        [0, 1, 2, 3, 4, 5, 6, 7],
         "each key or pair faces its own way"
     );
     assert_eq!(arrow_step(&[U, D].into()), None, "opposite keys cancel");
@@ -6396,27 +6249,17 @@ fn arrow_keys_point_the_hero_eight_ways() {
 /// `CPlayer::ShowName`'s colours for a hero's name and its shadow: black from `pk::BLACK` PK
 /// points, red from `pk::RED`, else white; a blue name turns blue every other 100 ms. A name
 /// too dark to read gets a 0xaaaaaa shadow.
-fn name_colors(infamy: net::Infamy, now: f64) -> (u32, u32) {
-    let base = if infamy.black() {
-        0xff000000
+fn name_colors(infamy: net::Infamy, now: f64) -> [u32; 2] {
+    let color = if infamy.crime && (now / 100.0) as u64 % 2 == 1 {
+        0xff0000ff
+    } else if infamy.black() {
+        return [0xff000000, 0xffaaaaaa];
     } else if infamy.red() {
         0xffff0000
     } else {
         0xffffffff
     };
-    let color = if infamy.crime && (now / 100.0) as u64 % 2 == 1 {
-        0xff0000ff
-    } else {
-        base
-    };
-    (
-        color,
-        if color == 0xff000000 {
-            0xffaaaaaa
-        } else {
-            0xff000000
-        },
-    )
+    [color, 0xff000000]
 }
 
 /// A client colour, `0xAARRGGBB`.
@@ -8408,9 +8251,8 @@ impl ApplicationHandler for App {
                     if self.game.ui.prefs.fullscreen != full
                         && let Some(s) = &self.state
                     {
-                        s.window.set_fullscreen(
-                            (!full).then_some(winit::window::Fullscreen::Borderless(None)),
-                        );
+                        let whole = winit::window::Fullscreen::Borderless(None);
+                        s.window.set_fullscreen((!full).then_some(whole));
                     }
                 } else {
                     self.game.mouse_release(button, mouse, now);
@@ -8452,11 +8294,8 @@ impl ApplicationHandler for App {
                     && self.game.gm.board.focus.is_none()
                     && let Some(k) = code
                 {
-                    if !event.repeat
-                        && !self.mods.super_key()
-                        && self
-                            .game
-                            .capture_binding(Binding::new(Button::Key(k), self.mods))
+                    let binding = Binding::new(Button::Key(k), self.mods);
+                    if !event.repeat && !self.mods.super_key() && self.game.capture_binding(binding)
                     {
                         return;
                     }
@@ -8479,36 +8318,22 @@ impl ApplicationHandler for App {
                 let select = self.mods.control_key() || self.mods.super_key();
                 let writing = self.game.ui.chat_focused() || self.game.gm.board.focus.is_some();
                 let text = writing.then(|| typed(&event, self.mods)).flatten();
-                if self.game.gm_key(
-                    code,
-                    text.as_deref(),
-                    select,
-                    self.mods.shift_key(),
-                    event.repeat,
-                    self.now(),
-                ) {
+                let (typed, shift, now) = (text.as_deref(), self.mods.shift_key(), self.now());
+                if (self.game).gm_key(code, typed, select, shift, event.repeat, now) {
                     self.game.held = None;
                     return;
                 }
                 if self.game.ui.chat_focused() {
                     if let Some(code) = code {
-                        let now = self.now();
                         if self.game.ui.chat_key(code, &self.game.hero.name, now) {
                             self.game.sound.click(&self.game.vfs);
                         }
+                        use KeyCode::*;
                         if matches!(
                             code,
-                            KeyCode::Escape
-                                | KeyCode::Enter
-                                | KeyCode::NumpadEnter
-                                | KeyCode::Tab
-                                | KeyCode::Backspace
-                                | KeyCode::Delete
-                                | KeyCode::ArrowLeft
-                                | KeyCode::ArrowRight
-                                | KeyCode::Home
-                                | KeyCode::End
-                        ) {
+                            Escape | Enter | NumpadEnter | Tab | Backspace | Delete
+                        ) || matches!(code, ArrowLeft | ArrowRight | Home | End)
+                        {
                             return;
                         }
                     }
@@ -8600,10 +8425,9 @@ impl App {
         self.game.build_view(&mut s.gfx, &camera, size, now);
         let cursor = self.game.pointer_frame(&camera, now);
         if s.cursor != cursor {
-            if let Some((kind, index)) = cursor {
-                s.window.set_cursor(s.cursors[kind][index].clone());
-            } else {
-                s.window.set_cursor(CursorIcon::Default);
+            match cursor {
+                Some((kind, index)) => s.window.set_cursor(s.cursors[kind][index].clone()),
+                None => s.window.set_cursor(CursorIcon::Default),
             }
             s.cursor = cursor;
         }
@@ -8674,17 +8498,13 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             subclasses: Default::default(),
             tree: Default::default(),
         };
-        for msg in [
-            net::Down::Welcome {
-                id: 1,
-                hero: Box::new(hero),
-                now_ms: 0,
-            },
-            net::Down::Entered(data::get().home().map),
-        ]
-        .into_iter()
-        .chain(then)
-        {
+        let welcome = net::Down::Welcome {
+            id: 1,
+            hero: Box::new(hero),
+            now_ms: 0,
+        };
+        let entered = net::Down::Entered(data::get().home().map);
+        for msg in [welcome, entered].into_iter().chain(then) {
             net::send(&mut s, &msg).unwrap();
         }
         while !close && net::recv::<net::Up>(&mut s).is_ok() {}
@@ -8698,25 +8518,15 @@ fn test_game_on(server: String) -> Option<Game> {
     if !pack.exists() {
         return None;
     }
-    Some(
-        Game::new(&Args {
-            pack,
-            shot: Some(PathBuf::new()),
-            frames: None,
-            textures: None,
-            size: (960, 600),
-            script: String::new(),
-            zoom: None,
-            profession: None,
-            server,
-            name: "Hero".into(),
-            web: String::new(),
-            email: String::new(),
-            password: String::new(),
-            lang: None,
-        })
-        .unwrap(),
-    )
+    let args = Args {
+        pack,
+        shot: Some(PathBuf::new()),
+        size: (960, 600),
+        server,
+        name: "Hero".into(),
+        ..Args::default()
+    };
+    Some(Game::new(&args).unwrap())
 }
 
 #[cfg(test)]
@@ -8725,18 +8535,12 @@ fn test_game_on(server: String) -> Option<Game> {
 fn test_game() -> Option<Game> {
     let mut game = test_game_on(test_server(Vec::new(), false))?;
     let centre = game.hero.cell;
-    for (id, name) in (1..).zip(
-        ["pheasant", "turtledove", "robin", "apparition"]
-            .iter()
-            .cycle()
-            .take(8),
-    ) {
+    let names = ["pheasant", "turtledove", "robin", "apparition"];
+    for (id, name) in (1..).zip(names.iter().cycle().take(8)) {
         let kind = &game.kinds[*name];
         for _ in 0..30 {
-            let off = IVec2::new(
-                game.rng.below(25) as i32 - 12,
-                game.rng.below(25) as i32 - 12,
-            );
+            let mut away = || game.rng.below(25) as i32 - 12;
+            let off = IVec2::new(away(), away());
             let cell = centre + off;
             if off.abs().max_element() < 4
                 || !game.world.walkable(cell)
@@ -9720,11 +9524,8 @@ fn kinetic_spark_carries_a_knife_on_to_four_near_monsters() {
     assert_eq!(game.casts.len(), 4);
     let mut aims = game.casts.iter().map(|c| c.aim);
     assert!(aims.all(|aim| !matches!(aim, Aim::Role(Target::Monster(0 | 5)))));
-    assert!(
-        game.casts
-            .windows(2)
-            .all(|pair| pair[1].start == pair[0].land)
-    );
+    let mut hops = game.casts.windows(2);
+    assert!(hops.all(|pair| pair[1].start == pair[0].land));
     run_on(&mut game, 100.0, 3000.0, 100.0);
     assert_eq!(landed(&game, id), [1, 2, 3, 4]);
 }
@@ -9861,11 +9662,8 @@ fn a_monks_palm_strikes_ahead_and_its_kick_all_round() {
     // Not again before its cooldown.
     game.spell = Some((skill::WHIRLWIND_KICK_ID, Aim::Hero));
     game.update(2500.0);
-    let kicks = game
-        .casts
-        .iter()
-        .filter(|c| c.id == skill::WHIRLWIND_KICK_ID);
-    assert!(kicks.map(|c| c.start).all(|start| start < 2000.0));
+    let mut casts = game.casts.iter();
+    assert!(casts.all(|c| c.id != skill::WHIRLWIND_KICK_ID || c.start < 2000.0));
 }
 
 #[test]
@@ -10253,23 +10051,14 @@ fn trace_angle_aligns_minus_x_nose_with_flight_direction() {
         ..Cast::new(skill::EAGLE_EYE, 0, Aim::Hero, (Vec2::ZERO, 0.0), 0.0)
     };
     let tilt = Mat4::from_rotation_x((-30.0f32).to_radians());
-    for delta in [
-        Vec2::new(1.0, 0.0),
-        Vec2::new(1.0, 1.0),
-        Vec2::new(0.0, 1.0),
-        Vec2::new(-1.0, 1.0),
-        Vec2::new(-1.0, 0.0),
-        Vec2::new(-1.0, -1.0),
-        Vec2::new(0.0, -1.0),
-        Vec2::new(1.0, -1.0),
-    ] {
+    for eighth in 0..8 {
+        let delta = Vec2::from_angle(eighth as f32 * std::f32::consts::FRAC_PI_4);
         let angle = cast.trace_angle(delta);
         let q = (tilt * Mat4::from_rotation_z(angle.to_radians())).transform_point3(Vec3::NEG_X);
         let projected = Vec2::new(q.x, q.z).normalize();
-        let want = delta.normalize();
         assert!(
-            projected.dot(want) > 0.999,
-            "delta={delta:?} angle={angle} projected={projected:?} want={want:?}"
+            projected.dot(delta) > 0.999,
+            "{delta} at {angle} goes {projected}"
         );
     }
     assert_eq!(cast.trace_angle(Vec2::ZERO), cast.facing + 90.0);
@@ -10341,6 +10130,7 @@ fn a_swing_is_drawn_striking_as_its_blow_lands_at_any_speed() {
 #[test]
 fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
     let Some(mut game) = test_game() else { return };
+    let held = |g: &mut Game| (g.hero).swing(0.0, 401, 0.0, skill::SWING_MS, &g.db, &mut g.model);
     for class in 0..gm::CLASS_COUNT {
         game.become_class(class, gm::Preset::Skilled);
         let hit = match (game.bow(), game.knife()) {
@@ -10348,18 +10138,24 @@ fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
             (_, Some(_)) => skill::THROW_MS,
             _ => skill::BLOW_MS,
         };
-        let (hero, db) = (&mut game.hero, &game.db);
-        let held = hero.swing(0.0, 401, 0.0, skill::SWING_MS, db, &mut game.model);
-        assert_eq!(held, hit, "class {class}, stance {}", game.model.stance());
+        assert_eq!(
+            held(&mut game),
+            hit,
+            "class {class}, stance {}",
+            game.model.stance()
+        );
     }
     // A throwing knife alone and one in each hand.
     for left in [None, Some(613009)] {
         wield(&mut game, 613009);
         game.ui.inv.worn[Gear::Left as usize] = left.map(|id| stack(id, 1));
         game.refresh_model();
-        let (hero, db) = (&mut game.hero, &game.db);
-        let held = hero.swing(0.0, 401, 0.0, skill::SWING_MS, db, &mut game.model);
-        assert_eq!(held, skill::THROW_MS, "stance {}", game.model.stance());
+        assert_eq!(
+            held(&mut game),
+            skill::THROW_MS,
+            "stance {}",
+            game.model.stance()
+        );
     }
 }
 
