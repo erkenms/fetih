@@ -2445,13 +2445,10 @@ fn npc_dialog_visibility_branching_input_and_range() {
     assert!(matches!(hear(), Down::NpcDialogClose));
     assert!(world.players[&1].talking_npc.is_none());
 
-    // Past TALK_REACH but in view, an open dialog stays open; out of view, it closes.
+    // In view an open dialog stays open; out of view it closes, and the NPC is too far to talk.
     world.handle(1, Up::NpcTalk(9001));
     inbox.forget();
-    for (apart, talks) in [
-        (npc::TALK_REACH + 1..=VIEW, true),
-        (VIEW + 1..=VIEW + 12, false),
-    ] {
+    for (apart, talks) in [(VIEW / 2..=VIEW, true), (VIEW + 1..=VIEW + 12, false)] {
         let wide = -VIEW - 12..=VIEW + 12;
         let cell = wide
             .clone()
@@ -2461,6 +2458,10 @@ fn npc_dialog_visibility_branching_input_and_range() {
         world.place_player(1, map, cell.to_array());
         world.refresh(1);
         assert_eq!(inbox.hears(|m| matches!(m, Down::NpcDialogClose)), !talks);
+        assert_eq!(world.players[&1].talking_npc, talks.then_some(9001));
+        world.handle(1, Up::NpcTalk(9001));
+        let refused = |m: Down| matches!(m, Down::Notice(line) if line == "need_nearer".into());
+        assert_eq!(inbox.hears(refused), !talks);
         assert_eq!(world.players[&1].talking_npc, talks.then_some(9001));
     }
 }

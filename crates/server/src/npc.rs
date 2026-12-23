@@ -8,9 +8,6 @@ use net::{Arg, Cell, DialogOption, Down, Hero, Line, NpcDialog, NpcEdit};
 
 /// Option ID that closes the dialog without another server step (Conquer's `NoOption`).
 pub use net::CLOSE_OPTION;
-/// Maximum distance in cells from which a hero can start talking to an NPC; once its window is
-/// open, it stays open, and usable, as long as the NPC is in view (`world::VIEW`).
-pub const TALK_REACH: i32 = 18;
 
 const HOUR_MS: f64 = 3_600_000.0;
 
@@ -125,12 +122,7 @@ pub struct Npc {
 }
 
 impl Npc {
-    /// Close enough to start talking to it.
-    pub fn in_reach(&self, map: MapId, cell: IVec2) -> bool {
-        self.within(map, cell, TALK_REACH)
-    }
-
-    /// Close enough to keep its window open and use it.
+    /// Close enough to talk to it, and to keep its window open and use it.
     pub fn in_view(&self, map: MapId, cell: IVec2) -> bool {
         self.within(map, cell, crate::world::VIEW)
     }
@@ -443,14 +435,11 @@ mod reach_tests {
     use super::*;
 
     #[test]
-    fn a_window_opens_near_and_stays_open_in_view() {
+    fn an_npc_in_view_is_in_reach() {
         let home = data::get().home();
         let at = IVec2::from_array(home.at);
         let npc = Npc::new(1, "Guide", 28, 0, home.map, at, |_, _, _| Reply::Close);
         let off = |d: i32| at + IVec2::new(d, -d / 2);
-        assert!(npc.in_reach(home.map, off(TALK_REACH)));
-        assert!(!npc.in_reach(home.map, off(TALK_REACH + 1)));
-        assert!(npc.in_view(home.map, off(TALK_REACH + 1)));
         assert!(npc.in_view(home.map, off(crate::world::VIEW)));
         assert!(!npc.in_view(home.map, off(crate::world::VIEW + 1)));
     }

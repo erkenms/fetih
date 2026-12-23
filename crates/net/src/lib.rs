@@ -301,8 +301,6 @@ pub struct Donor {
 
 /// The level from which a hero has a flower or a kiss to send free, once a day.
 pub const FREE_GIFT_LEVEL: u32 = 50;
-/// How near another hero must be to be given a present.
-pub const GIFT_REACH: i32 = 18;
 pub const TOP_GIFTS: usize = 100;
 
 /// What a hero was given, by `data::Present::to`'s order.

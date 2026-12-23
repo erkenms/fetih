@@ -138,7 +138,7 @@ impl World {
             return;
         };
         let p = &self.players[&conn];
-        if p.dead() || p.trade.is_some() || !npc.in_reach(p.hero.map, p.cell()) {
+        if p.dead() || p.trade.is_some() || !npc.in_view(p.hero.map, p.cell()) {
             return;
         }
         // Right beside the flag, facing east across the carpet.

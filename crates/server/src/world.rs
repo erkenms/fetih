@@ -30,11 +30,11 @@ mod sense;
 use crate::npc::{self, Npc, Reply};
 use grid::{Blocks, Held, IdMap, IdSet};
 
-/// How far a hero sees, in cells either way: roles farther off leave its screen, and an NPC,
-/// booth or trade window it has open closes. The client shows 900 world pixels top to bottom
-/// at zoom 1 and 1440 across on a 16:10 screen, a cell being 64 × 32, so up to 25 cells off;
-/// the rest is room for big, sharp screens, to zoom out and to walk without roles popping in
-/// at the edge.
+/// How far a hero sees, in cells either way, and can talk, trade and give: roles farther off
+/// leave its screen, and an NPC, booth or trade window it has open closes. The client shows
+/// 900 world pixels top to bottom at zoom 1 and 1440 across on a 16:10 screen, a cell being
+/// 64 × 32, so up to 25 cells off; the rest is room for big, sharp screens, to zoom out and to
+/// walk without roles popping in at the edge.
 pub(crate) const VIEW: i32 = 48;
 /// How far a guard or monster keeps after a hero it already sees: the view's old 36 cells,
 /// kept apart so a wider view doesn't change how they fight.
@@ -86,8 +86,6 @@ const KING_COMES_MS: f64 = 2500.0;
 const KING_STAYS_MS: f64 = 300_000.0;
 /// The risen can't be hurt for 5 s (fetih-legacy's `Death.Protection`).
 const PROTECTION_MS: u64 = 5000;
-/// How near another hero must be to ask it to trade; the trade stays open while it's in view.
-const TRADE_REACH: i32 = 18;
 const TEAM_SIZE: usize = 5;
 /// How long a request to team up or marry stands.
 const REQUEST_MS: f64 = 30_000.0;
@@ -2630,7 +2628,7 @@ impl World {
         let free = |p: &Player| {
             !p.dead()
                 && p.trade.is_none()
-                && npc.in_reach(p.hero.map, p.cell())
+                && npc.in_view(p.hero.map, p.cell())
                 && p.hero.level >= MARRY_LEVEL
                 && p.hero.spouse.is_none()
         };
@@ -3141,7 +3139,11 @@ impl World {
                     return;
                 };
                 let p = &self.players[&conn];
-                if p.dead() || !npc.in_reach(p.hero.map, p.cell()) {
+                if p.dead() {
+                    return;
+                }
+                if !npc.in_view(p.hero.map, p.cell()) {
+                    p.notice("need_nearer");
                     return;
                 }
                 if let Some(Job::Booth(_)) = npc.job {
@@ -3328,7 +3330,7 @@ impl World {
                     p.notice("trade_other_busy");
                     return;
                 }
-                if far(q.cell(), p.cell()) > TRADE_REACH {
+                if far(q.cell(), p.cell()) > VIEW {
                     p.notice("trade_far");
                     return;
                 }
