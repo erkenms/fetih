@@ -934,12 +934,14 @@ impl Ui {
             let x = at.x + size.x * [0.24, 0.76][i];
             self.arena_centred(gfx, f, name, (x, at.y + 8.0), 125.0, WHITE, dpi);
             let score = data::number(self.arena.score[i]);
-            self.arena_centred(gfx, f, &score, (x, at.y + 30.0), 125.0, GOLD, dpi);
+            let place = Vec2::new(x, at.y + 37.0);
+            self.title_word(gfx, f, &score, place, (110.0, 21.0), GOLD, dpi);
         }
         // The fight's time stands still until they're ready.
         let left = self.arena.left(*left_ms, now).min(left_ms - ready_ms);
         let left = clock(left);
-        self.arena_centred(gfx, f, &left, (middle, at.y + 46.0), 60.0, WHITE, dpi);
+        let place = Vec2::new(middle, at.y + 43.0);
+        self.title_word(gfx, f, &left, place, (60.0, 15.0), WHITE, dpi);
         self.hot.push(("0-411".into(), at, size, false));
         if self.arena.result.is_none() {
             let place = (Vec2::new(at.x + size.x + 4.0, at.y + 2.0), SMALL);
