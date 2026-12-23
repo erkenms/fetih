@@ -766,6 +766,8 @@ struct Game {
     casts: Vec<Cast>,
     shake: f32,
     shake_blur: f32,
+    /// The hair style the hero tries on at the barber's.
+    tried_hair: Option<u32>,
     /// How far the world has paled for the dead hero, and when that was so.
     pale: (f32, f64),
     /// Standalone one-shot hit effects (e.g. `hitstar`, `sou_swo_stb`, `RapidReplace`).
@@ -1137,6 +1139,7 @@ impl Game {
             casts: Vec::new(),
             shake: 0.0,
             shake_blur: 0.0,
+            tried_hair: None,
             pale: (0.0, 0.0),
             hit_fx: Vec::new(),
             trip: None,
@@ -1822,14 +1825,20 @@ impl Game {
     }
 
     fn hero_look(&self) -> Look {
-        rules::hero::effective_look(
+        let mut look = rules::hero::effective_look(
             &self.ui.inv,
             self.hero.body,
             self.hero.hair,
             self.hero.ghost,
             self.status.shadow,
             self.hero.mounted,
-        )
+        );
+        if let Some(style) = self.tried_hair {
+            // Without its helmet, to be seen.
+            let color = Look::resolved_hair(self.hero.hair) / 100;
+            look.head = 119_000 + color * 100 + style;
+        }
+        look
     }
 
     fn refresh_model(&mut self) {
@@ -3846,6 +3855,11 @@ impl Game {
         });
         self.hear_server(now);
         self.editor_tick(now);
+        let hair = self.ui.hovered_hair().filter(|_| !self.hero.dead());
+        if hair != self.tried_hair {
+            self.tried_hair = hair;
+            self.refresh_model();
+        }
         self.hero_numbers.retain(|n| !n.done(now));
         if let Some(died) = self.hero.died {
             if !self.hero.ghost && now - died >= hero::GHOST_MS {

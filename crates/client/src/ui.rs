@@ -5129,6 +5129,18 @@ impl Ui {
         });
     }
 
+    /// The barber's hair style under the mouse.
+    pub fn hovered_hair(&self) -> Option<u32> {
+        let id = self.hit(self.mouse)?.strip_prefix("npc option ")?;
+        let id = id.parse::<u8>().ok()?;
+        let options = &self.npc_dialog.as_ref()?.dialog.options;
+        let text = &options.iter().find(|o| o.id == id)?.text;
+        match text.with[..] {
+            [net::Arg::Number(style)] if text.key == "barber_style_n" => Some(style),
+            _ => None,
+        }
+    }
+
     pub fn close_npc_dialog(&mut self) {
         self.npc_dialog = None;
         if self.chat_focus == ChatFocus::NpcInput {
