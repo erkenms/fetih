@@ -39,6 +39,8 @@ pub struct Sound {
     cache: HashMap<String, Option<Arc<[u8]>>>,
     regions: &'static [data::MusicRegion],
     music: Option<Player>,
+    /// Another window is in front.
+    pub away: bool,
     music_gain: f32,
     effects_gain: f32,
     playing: Vec<Player>,
@@ -71,6 +73,7 @@ impl Sound {
             cache: HashMap::new(),
             regions: &map.get().music,
             music: None,
+            away: false,
             music_gain: 1.,
             effects_gain: 1.,
             playing: Vec::new(),
@@ -107,8 +110,9 @@ impl Sound {
     }
 
     pub fn levels(&mut self, prefs: &Preferences) {
-        self.music_gain = f32::from(prefs.music) / 100.;
-        self.effects_gain = f32::from(prefs.effects) / 100.;
+        let on = f32::from(u8::from(prefs.background || !self.away));
+        self.music_gain = on * f32::from(prefs.music) / 100.;
+        self.effects_gain = on * f32::from(prefs.effects) / 100.;
         for player in &self.playing {
             player.set_volume(self.effects_gain);
         }

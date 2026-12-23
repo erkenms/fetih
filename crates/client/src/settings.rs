@@ -247,6 +247,8 @@ const SIZES: [(u8, &str); 3] = [
 pub(crate) struct Preferences {
     pub music: u8,
     pub effects: u8,
+    /// Whether it still sounds when another window is in front.
+    pub background: bool,
     pub fullscreen: bool,
     /// How large the interface is, in percent.
     pub interface: u8,
@@ -265,6 +267,7 @@ impl Default for Preferences {
         Self {
             music: 100,
             effects: 100,
+            background: true,
             fullscreen: false,
             interface: 100,
             shake: true,
@@ -361,6 +364,7 @@ enum Control {
     Tab(Tab),
     Music,
     Effects,
+    Background,
     Fullscreen,
     Shake,
     Players,
@@ -402,7 +406,7 @@ impl Window {
         let size = Vec2::new(
             506.,
             match self.tab {
-                Tab::General => 436.,
+                Tab::General => 466.,
                 Tab::Controls => {
                     let rows = control(Action::Skill(0)) - control(Action::Attack);
                     145. + ROW_STEP * rows as f32
@@ -569,6 +573,7 @@ impl Game {
             }
             _ => {
                 let check = match c {
+                    Background => &mut prefs.background,
                     Fullscreen => &mut prefs.fullscreen,
                     Shake => &mut prefs.shake,
                     Players => &mut prefs.players,
@@ -688,6 +693,13 @@ impl Game {
                     CREAM,
                 );
             }
+            p.check(
+                text("settings_background"),
+                Control::Background,
+                content + Vec2::Y * 86.,
+                prefs.background,
+            );
+            let content = content + Vec2::Y * 30.;
             heading(&mut p, "settings_display", content + Vec2::Y * 93., 458.);
             for (i, (label, c, on)) in [
                 ("settings_fullscreen", Control::Fullscreen, prefs.fullscreen),

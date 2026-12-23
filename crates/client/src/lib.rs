@@ -9642,7 +9642,13 @@ impl ApplicationHandler for App {
                 self.game.settings_move();
             }
             WindowEvent::CursorLeft { .. } => self.let_go(),
-            WindowEvent::Focused(false) => self.lose_focus(),
+            WindowEvent::Focused(on) => {
+                self.game.sound.away = !on;
+                self.game.sound.levels(&self.game.ui.prefs);
+                if !on {
+                    self.lose_focus();
+                }
+            }
             WindowEvent::MouseInput { state, button, .. } => {
                 self.place_mouse();
                 let mouse = self.cursor_world();
