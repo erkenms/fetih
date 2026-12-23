@@ -16,6 +16,7 @@ cant_load_hero = "The character could not be loaded."
 # Told to one hero, in the system channel.
 cant_revive = "You can't revive at the moment!"
 revive_button = "Revive"
+trade_done = "The trade is done."
 trade_cancelled = "The target cancelled the trade."
 trade_full = "You can't trade any more."
 trade_busy = "Close the current trade interface before you open a new one."

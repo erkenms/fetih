@@ -1429,7 +1429,13 @@ impl Game {
             Down::TeamRequest { from, name, invite } => self.ui.team_request(from, name, invite),
             Down::TeamRequestGone(from) => self.ui.team_request_gone(from),
             Down::TradeAgreed { mine } => self.ui.trade_agreed(mine),
-            Down::TradeClosed | Down::TradeDone => self.ui.close_trade(),
+            Down::TradeClosed => self.ui.close_trade(),
+            Down::TradeDone => {
+                self.ui.close_trade();
+                self.ui.refuse("trade_done");
+                self.ui.notice("trade_done");
+                self.ui.sounds.push("sound/Sell.wav");
+            }
             Down::Inventory {
                 bag,
                 worn,

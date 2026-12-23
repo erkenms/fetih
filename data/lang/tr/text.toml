@@ -17,6 +17,7 @@ cant_load_hero = "Karakter yüklenemedi."
 # Told to one hero, in the system channel.
 cant_revive = "Şu anda canlanamazsın!"
 revive_button = "Canlan"
+trade_done = "Takas tamamlandı."
 trade_cancelled = "Hedef takası iptal etti."
 trade_full = "Daha fazla takas edemezsin."
 trade_busy = "Yeni bir tane açmadan önce mevcut takas arayüzünü kapat."
