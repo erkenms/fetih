@@ -376,11 +376,12 @@ const EMOTE: u32 = 0xE000;
 /// `CDlgTalk::OnInitDialog`'s limit for `145-1542`: `0x58`.
 const CHAT_MSG_LIMIT: usize = net::SAY_LIMIT;
 /// `CSayHello::ShowWords`: shown 6000 ms (`0x176f`), wrapped at 130 px (`0x82`); the picture
-/// 100 px over the zoomed head, `DialogL` at x or `DialogR` 170 px left of it, the lines 12 px
-/// in and 8 px down, one font size apart.
+/// 112 px over the zoomed head, clear of the name, `DialogL` at x or `DialogR` 170 px left of it, the lines 12 px
+/// in and 8 px down.
 const BUBBLE_MS: f64 = 6000.0;
 const BUBBLE_WRAP_W: f32 = 130.0;
-const BUBBLE_Y: f32 = -100.0;
+const BUBBLE_LINE: f32 = PX + 2.0;
+const BUBBLE_Y: f32 = -112.0;
 const BUBBLE_LEFT_X: f32 = -170.0;
 const BUBBLE_TEXT_PAD: Vec2 = Vec2::new(12.0, 8.0);
 /// `CGameMsgUnit::Show` segment colours (`0xb8`, `0xc0`, `0xc4`, `0xffff00ff`, `CGameMsg` default `0xffffff00`).
@@ -4000,6 +4001,29 @@ impl Ui {
             let top_y = (bar.y - 4.0 - total_h).max(4.0);
             self.chat_log_rect = Some((Vec2::new(CHAT_X, top_y), Vec2::new(max_w, total_h)));
 
+            // A shade under the words, gone toward the right and the top.
+            let (dark, ink) = (if open { 0.72 } else { 0.56 }, [0.0, 0.01, 0.03]);
+            let (left, right) = (0.0, CHAT_X + max_w + 30.0);
+            let (head, foot) = (top_y - CHAT_LINE, top_y + total_h + 3.0);
+            let corner = |x: f32, y: f32, a: f32| Vertex {
+                pos: [x, y, 0.0],
+                uv: [0.5; 2],
+                color: [ink[0], ink[1], ink[2], a],
+            };
+            let middle = left + (right - left) * 0.55;
+            let mut shade = Vec::new();
+            for (x0, a0, x1, a1) in [(left, 1.0, middle, 0.75), (middle, 0.75, right, 0.0)] {
+                for (y0, b0, y1) in [(head, 0.0, top_y), (top_y, 1.0, foot)] {
+                    shade.extend([
+                        corner(x0, y0, dark * a0 * b0),
+                        corner(x1, y0, dark * a1 * b0),
+                        corner(x1, y1, dark * a1),
+                        corner(x0, y1, dark * a0),
+                    ]);
+                }
+            }
+            f.soft("white", Soft::Over, &shade);
+
             let cache = self.chat_cache.take().unwrap();
             for (i, row) in cache.1[start..end].iter().enumerate() {
                 let y = top_y + i as f32 * CHAT_LINE;
@@ -4123,26 +4147,39 @@ impl Ui {
     }
 
     fn wrap_chat(&self, spans: &[([f32; 4], &str)], max_w: f32, lines: &mut Vec<Vec<Piece>>) {
-        let mut cur: Vec<Piece> = Vec::new();
+        let join = |row: Vec<(Piece, f32)>| {
+            let mut line: Vec<Piece> = Vec::new();
+            for (piece, _) in row {
+                match (line.last_mut(), piece) {
+                    (Some(Piece::Text(c, buf)), Piece::Text(pc, ps)) if *c == pc => {
+                        buf.push_str(&ps)
+                    }
+                    (_, piece) => line.push(piece),
+                }
+            }
+            line
+        };
+        let mut row: Vec<(Piece, f32)> = Vec::new();
         let mut x = 0.0f32;
         for &(color, text) in spans {
             for piece in self.pieces(text, color) {
                 let w = self.piece_width(&piece);
-                if x + w > max_w && x > 0.0 {
-                    lines.push(std::mem::take(&mut cur));
-                    x = 0.0;
+                let blank = matches!(&piece, Piece::Text(_, s) if s == " ");
+                if x + w > max_w && !blank && !row.is_empty() {
+                    let space = |(p, _): &(Piece, f32)| matches!(p, Piece::Text(_, s) if s == " ");
+                    let rest = match row.iter().rposition(space) {
+                        Some(i) => row.split_off(i + 1),
+                        None => Vec::new(),
+                    };
+                    lines.push(join(std::mem::replace(&mut row, rest)));
+                    x = row.iter().map(|(_, w)| w).sum();
                 }
-                match (cur.last_mut(), piece) {
-                    (Some(Piece::Text(c, buf)), Piece::Text(pc, ps)) if *c == pc => {
-                        buf.push_str(&ps)
-                    }
-                    (_, piece) => cur.push(piece),
-                }
+                row.push((piece, w));
                 x += w;
             }
         }
-        if !cur.is_empty() {
-            lines.push(cur);
+        if !row.is_empty() {
+            lines.push(join(row));
         }
     }
 
@@ -5475,23 +5512,49 @@ impl Ui {
             (1, BUBBLE_LEFT_X)
         };
         let path = &self.dialog_bubble[frame];
-        let Some(size) = gfx.texture_size(path) else {
+        if gfx.texture_size(path).is_none() {
             return;
-        };
+        }
+        let lines = self.wrap_rich(text, BUBBLE_WRAP_W);
+        let wide = lines.iter().map(|l| self.rich_width(l)).fold(0.0, f32::max);
+        // Its box in the art, and what of that isn't stretched: the corners and the tail.
+        let (from, to, tail_end) = (Vec2::new(2.0, 3.0), Vec2::new(157.0, 78.0), 94.0);
+        let corner = 12.0;
+        let tail = 68.0;
+        let size = Vec2::new(
+            (wide + 2.0 * BUBBLE_TEXT_PAD.x).max(corner + tail),
+            lines.len() as f32 * BUBBLE_LINE + 2.0 * BUBBLE_TEXT_PAD.y,
+        );
         let offset = Vec2::new((dx * dpi).round(), (BUBBLE_Y * dpi).round()) / dpi;
-        let at = (head + offset).min(screen - size).max(Vec2::ZERO);
-        f.sprite(path, at, size);
-        let text_at = at + (BUBBLE_TEXT_PAD * dpi).round() / dpi;
-        let rows = ((size.y - 2.0 * BUBBLE_TEXT_PAD.y) / PX).floor().max(1.0) as usize;
-        for (i, line) in self
-            .wrap_rich(text, BUBBLE_WRAP_W)
-            .into_iter()
-            .take(rows)
-            .enumerate()
-        {
-            let pieces = self.pieces(&line, MSG_BODY);
-            let dy = (i as f32 * PX * dpi).round() / dpi;
-            self.rich(gfx, f, &pieces, text_at + Vec2::new(0.0, dy), dpi, now);
+        let mut at = head + offset + Vec2::new(from.x, to.y - size.y);
+        if !right_side {
+            at.x += to.x - from.x - size.x;
+        }
+        let foot = tail_end - to.y;
+        let at = at.min(screen - size - Vec2::new(0.0, foot)).max(Vec2::ZERO);
+        let (near, far) = if right_side {
+            (tail, corner)
+        } else {
+            (corner, tail)
+        };
+        let xs = [0.0, near, size.x - far, size.x];
+        let us = [from.x, from.x + near, to.x - far, to.x];
+        let ys = [0.0, corner, size.y - corner, size.y + foot];
+        let vs = [from.y, from.y + corner, to.y - corner, tail_end];
+        // The art is all but clear: a dark glass under it, so the words show on any ground.
+        for color in [[0.05, 0.1, 0.17, 1.7], [1.0, 1.0, 1.0, 0.7]] {
+            for i in 0..3 {
+                for j in 0..3 {
+                    let uv = [us[i], vs[j], us[i + 1], vs[j + 1]].map(|v| v / 256.0);
+                    let size = Vec2::new(xs[i + 1] - xs[i], ys[j + 1] - ys[j]);
+                    f.quad(path, at + Vec2::new(xs[i], ys[j]), size, uv, color);
+                }
+            }
+        }
+        for (i, line) in lines.iter().enumerate() {
+            let pieces = self.pieces(line, MSG_BODY);
+            let row = Vec2::new(0.0, (i as f32 * BUBBLE_LINE * dpi).round() / dpi);
+            self.rich(gfx, f, &pieces, at + BUBBLE_TEXT_PAD + row, dpi, now);
         }
     }
 
