@@ -19,6 +19,40 @@ const SHADOW: [u32; 2] = [899_050, 119_357];
 const DECOYS: [u32; 2] = [810, 812];
 const HEROES: [u32; 6] = [1, 2, 3, 4, 98, 99];
 
+/// Pictures named for the places they had that hold the client's painted words, which the game
+/// writes itself: what their paths start with.
+const WORDED: [&str; 29] = [
+    "c3/effect/altar/",
+    "c3/effect/desert/",
+    "c3/effect/market/",
+    "c3/effect/wonderland/",
+    "data/interface/flower/kissback",
+    "data/interface/openhole/cancelbtn",
+    "data/interface/style01/action/missionbtn",
+    "data/interface/style01/arena/arenabtn",
+    "data/interface/style01/equipgod/pormptbtn",
+    "data/interface/style01/fitwork/fitpro1bg",
+    "data/interface/style01/fitwork/fitpro2bg",
+    "data/interface/style01/log/log1bg",
+    "data/interface/style01/log/log2bg",
+    "data/main/chatbtn",
+    "data/main/chatimg",
+    "data/main/closebtn.",
+    "data/main/closebtnclick",
+    "data/main/dialognpcequip1bg",
+    "data/main/dialognpcface",
+    "data/main/dialogquery_role.",
+    "data/main/dialogtrade",
+    "data/main/goodbtn",
+    "data/main/groupbtn",
+    "data/main/organisebtn",
+    "data/main/pkarre",
+    "data/main/querybtn",
+    "data/main/relive0",
+    "data/main/sellbtn",
+    "data/main/skill38.",
+];
+
 /// Names in quotes, in lower case; one with `{}` in it stands for all it can be filled with.
 struct Names {
     plain: HashSet<String>,
@@ -563,6 +597,8 @@ pub fn find<'a>(
         need.all("effect", parts.iter().filter_map(|p| texture(p.texture)));
     }
 
+    need.files
+        .retain(|path, _| !WORDED.iter().any(|worded| path.starts_with(worded)));
     Ok((need, sizes))
 }
 
