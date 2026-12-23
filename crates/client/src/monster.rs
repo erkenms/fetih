@@ -134,6 +134,8 @@ pub struct Monster {
     /// Where the walk toward the route's next point began, and that point.
     leg: (Vec2, Vec2),
     last_update: f64,
+    /// The life its bar still shows as lost, draining to what is left.
+    pub life_shown: f32,
     pub lift: f32,
     ground: f32,
     model: Model,
@@ -165,6 +167,9 @@ pub struct Monster {
     fade: Option<(u32, f32, f64, f32)>,
 }
 
+/// How long a whole bar of lost life takes to drain away.
+const DRAIN_MS: f32 = 1200.0;
+
 impl Monster {
     pub fn new(vfs: &Vfs, db: &RoleDb, world: &World, kind: &Kind, cell: IVec2) -> Result<Self> {
         let look = Look::monster(kind.look);
@@ -190,6 +195,7 @@ impl Monster {
             route: VecDeque::new(),
             leg: (Vec2::NAN, Vec2::NAN),
             last_update: 0.0,
+            life_shown: 0.0,
             lift: world.stacked(cell) as f32,
             ground: world.stacked(cell) as f32,
             model,
@@ -637,6 +643,8 @@ impl Monster {
     fn advance_to(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb) {
         let dt = ((now - std::mem::replace(&mut self.last_update, now)) as f32).clamp(0.0, 50.0);
         self.numbers.retain(|n| !n.done(now));
+        let drained = self.life_shown - self.kind.life as f32 * dt / DRAIN_MS;
+        self.life_shown = drained.max(self.hp as f32);
         if self.kind.guard && self.alive() {
             let still = matches!(self.act, Act::Stand { .. }) && now >= self.ready_until;
             let pace = if still { GUARD_TURN } else { GUARD_TURN_FAST };

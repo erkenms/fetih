@@ -6153,7 +6153,10 @@ impl Game {
                 head.y - snap(4.0 * dpi) - size.y,
             );
             kit::fill(gfx, ui_frame, at, size, argb(0x557f7f7f));
-            let fill = snap(size.x * dpi * m.hp as f32 / m.kind.life as f32);
+            let part = |life: f32| snap(size.x * dpi * life / m.kind.life as f32);
+            let lost = Vec2::new(part(m.life_shown), size.y);
+            kit::fill(gfx, ui_frame, at, lost, argb(0xffffd890));
+            let fill = part(m.hp as f32);
             kit::fill(gfx, ui_frame, at, Vec2::new(fill, size.y), argb(0xffb80303));
             if !self.ui.prefs.monsters {
                 return;
