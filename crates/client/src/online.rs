@@ -248,9 +248,9 @@ impl Npc {
             smoothing: 0,
             ..Default::default()
         };
-        let (mut verts, mut idx, mut batches) = Default::default();
-        model.build(&pose, &plain, &mut verts, &mut idx, &mut batches);
-        let height = (verts.iter()).fold(80.0f32, |h, v| h.max(pos.y - ground - v.pos[1]));
+        let mut mesh = crate::gfx::RoleMesh::default();
+        model.build(&pose, &plain, &mut mesh);
+        let height = (mesh.vertices.iter()).fold(80.0f32, |h, v| h.max(pos.y - ground - v.pos[1]));
         Some(Npc {
             id,
             name,
@@ -2120,7 +2120,7 @@ mod tests {
             },
             400.,
         );
-        let shown = |(target, name, _): &(_, String, _)| *target == None && name == "poisonmiss";
+        let shown = |(target, name, _): &(_, String, _)| target.is_none() && name == "poisonmiss";
         assert!(g.hit_fx.iter().any(shown));
     }
 

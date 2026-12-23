@@ -6989,14 +6989,7 @@ impl Ui {
         if let Some(Some(mesh)) = self.item_meshes.get(&id) {
             let pad = Vec2::splat(ITEM_PAD);
             let look = *gfx.look();
-            mesh.build(
-                at + pad,
-                size - 2.0 * pad,
-                &look,
-                &mut f.role.vertices,
-                &mut f.role.indices,
-                &mut f.role.batches,
-            );
+            mesh.build(at + pad, size - 2.0 * pad, &look, &mut f.role);
             for b in &f.role.batches {
                 gfx.texture_size(&b.texture);
             }
