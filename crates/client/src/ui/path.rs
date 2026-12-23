@@ -10,7 +10,7 @@ use glam::Vec2;
 
 use super::{Hit, MINIMAP_MARGIN, RED, Ui, WHITE};
 use crate::gfx::{Frame, Gfx};
-use crate::kit::BRASS;
+use crate::kit::{BRASS, Pen};
 
 /// `path_auto`'s size, and its word's place in it.
 const BUTTON: Vec2 = Vec2::new(82.0, 27.0);
@@ -252,19 +252,19 @@ pub(crate) const TITLE_MS: f64 = 2400.0;
 
 impl Ui {
     /// Under the Walk/Run button at `right`; the menu hangs from it.
-    pub(super) fn path_button(&mut self, gfx: &mut Gfx, f: &mut Frame, right: f32, dpi: f32) {
+    pub(super) fn path_button(&mut self, pen: &mut Pen, right: f32) {
         self.path.at = Vec2::new(right - BUTTON.x, MINIMAP_MARGIN + 43.0);
         if !self.path.anywhere {
             return;
         }
         let on = self.path.menu.is_some() || self.down.as_deref() == Some("path-button");
         let at = self.path.at;
-        self.pic_button(gfx, f, "path-button", "path_auto", at, BUTTON, on);
+        self.picture_button(pen, "path-button", "path_auto", at, BUTTON, on);
         let (middle, room) = (at + Vec2::new(40.5, 13.0), (BUTTON.x - 14.0, 14.0));
-        self.title_word(gfx, f, data::text("bind_path"), middle, room, BRASS, dpi);
+        self.heading(pen, data::text("bind_path"), middle, room, BRASS);
     }
 
-    pub(super) fn path_menu(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+    pub(super) fn path_menu(&mut self, pen: &mut Pen) {
         let Some(mut menu) = self.path.menu.take() else {
             return;
         };
@@ -301,13 +301,13 @@ impl Ui {
         }
 
         self.hot.push(("path-menu".into(), at, size, false));
-        self.path_picture(gfx, f, "path_title", 0, at);
+        self.path_picture(pen, "path_title", 0, at);
         let name = &menu.maps[menu.shown].get().name;
         let (left, room) = (12.0 + ARROW, WIDTH - 2.0 * (12.0 + ARROW + 2.0));
         let px = self.title.fit(name, room, 15.0);
         let x = left + 2.0 + (room - self.title.width(name, px)) / 2.0;
         let name_at = at + Vec2::new(x.round(), 9.0);
-        self.title.draw(gfx, f, name, name_at, px, BRASS, dpi);
+        pen.text(&self.title, name, name_at, px, BRASS);
         if menu.maps.len() > 1 {
             for (key, section, x) in [
                 ("path-prev", "checont_leftarrow", 12.0),
@@ -315,13 +315,13 @@ impl Ui {
             ] {
                 let held = self.down.as_deref() == Some(key);
                 let (at, size) = (at + Vec2::new(x, 7.0), Vec2::splat(ARROW));
-                self.pic_button(gfx, f, key, section, at, size, held);
+                self.picture_button(pen, key, section, at, size, held);
             }
         }
         for (i, group) in menu.groups.iter().enumerate() {
             let at = rows_at + Vec2::Y * ROW * i as f32;
             if let [row] = &group.rows[..] {
-                self.path_place(gfx, f, format!("path-go {i} 0"), row, at, !in_submenu, dpi);
+                self.path_place(pen, format!("path-go {i} 0"), row, at, !in_submenu);
                 continue;
             }
             let going = group
@@ -329,76 +329,58 @@ impl Ui {
                 .iter()
                 .any(|r| Some(&r.goal) == self.path.goal.as_ref());
             let lit = going || menu.open == Some(i);
-            self.path_picture(gfx, f, "path_target", lit as usize, at);
-            self.path_words(gfx, f, at, group.name, "", WHITE, dpi);
+            self.path_picture(pen, "path_target", lit as usize, at);
+            self.path_words(pen, at, group.name, "", WHITE);
             let size = Vec2::new(WIDTH, ROW);
             self.hot.push((format!("path-group {i}"), at, size, true));
         }
         let end = rows_at + Vec2::Y * (ROW * menu.groups.len() as f32 - FOOT_UP);
-        self.path_picture(gfx, f, "path_bottom", 0, end);
+        self.path_picture(pen, "path_bottom", 0, end);
 
         if let Some(i) = menu.open {
             let (at, size) = submenu(i, &menu);
             self.hot.push(("path-menu".into(), at, size, false));
-            self.path_picture(gfx, f, "path_menutitle", 0, at);
+            self.path_picture(pen, "path_menutitle", 0, at);
             let rows = &menu.groups[i].rows;
             for (k, row) in rows.iter().enumerate() {
                 let at = at + Vec2::Y * (LID + ROW * k as f32);
-                self.path_place(gfx, f, format!("path-go {i} {k}"), row, at, true, dpi);
+                self.path_place(pen, format!("path-go {i} {k}"), row, at, true);
             }
             let end = at + Vec2::Y * (LID + ROW * rows.len() as f32 - FOOT_UP);
-            self.path_picture(gfx, f, "path_bottom", 0, end);
+            self.path_picture(pen, "path_bottom", 0, end);
         }
         self.path.menu = Some(menu);
     }
 
-    fn path_picture(&self, gfx: &mut Gfx, f: &mut Frame, section: &str, frame: usize, at: Vec2) {
+    fn path_picture(&self, pen: &mut Pen, section: &str, frame: usize, at: Vec2) {
         if let Some(path) = self.picture(section, frame) {
-            self.pic(gfx, f, path, at);
+            self.pic(pen, path, at);
         }
     }
 
     /// A place to go: lit under the mouse, if that's `live`, and while the hero goes there.
     #[allow(clippy::too_many_arguments)]
-    fn path_place(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        key: String,
-        row: &Row,
-        at: Vec2,
-        live: bool,
-        dpi: f32,
-    ) {
+    fn path_place(&mut self, pen: &mut Pen, key: String, row: &Row, at: Vec2, live: bool) {
         let size = Vec2::new(WIDTH, ROW);
         let lit = live && over(self.mouse, at, size) || self.path.goal.as_ref() == Some(&row.goal);
-        self.path_picture(gfx, f, "path_target", lit as usize, at);
+        self.path_picture(pen, "path_target", lit as usize, at);
         let color = if self.level < row.level { RED } else { WHITE };
-        self.path_words(gfx, f, at, &row.name, &row.detail, color, dpi);
+        self.path_words(pen, at, &row.name, &row.detail, color);
         self.hot.push((key, at, size, true));
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn path_words(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        at: Vec2,
-        name: &str,
-        detail: &str,
-        color: [f32; 4],
-        dpi: f32,
-    ) {
+    fn path_words(&self, pen: &mut Pen, at: Vec2, name: &str, detail: &str, color: [f32; 4]) {
         let (left, mut right) = WORDS;
         if !detail.is_empty() {
             let x = right - self.font.width(detail, PX);
             let at = at + Vec2::new(x, 6.0);
-            self.font.draw(gfx, f, detail, at, PX, color, dpi);
+            pen.text(&self.font, detail, at, PX, color);
             right = x - 6.0;
         }
         let px = self.font.fit(name, right - left, PX);
         let at = at + Vec2::new(left, 6.0 + (PX - px) / 2.0);
-        self.font.draw(gfx, f, name, at, px, WHITE, dpi);
+        pen.text(&self.font, name, at, px, WHITE);
     }
 
     /// The words over a hero underway or arrived, where the client's art says them in English:
@@ -411,10 +393,11 @@ impl Ui {
         head: Vec2,
         dpi: f32,
     ) {
+        let pen = &mut Pen::new(gfx, f, dpi);
         const PX: f32 = 24.0;
         let at = head - Vec2::new(self.font.width(words, PX) / 2.0, 62.0);
         for (off, color) in [(1.0, [0.0, 0.0, 0.0, 1.0]), (0.0, [1.0, 0.72, 0.13, 1.0])] {
-            self.font.draw(gfx, f, words, at + off, PX, color, dpi);
+            pen.text(&self.font, words, at + off, PX, color);
         }
     }
 
@@ -429,6 +412,7 @@ impl Ui {
         king: bool,
         dpi: f32,
     ) {
+        let pen = &mut Pen::new(gfx, f, dpi);
         const PX: f32 = 56.0;
         const DROP_MS: f64 = 160.0;
         const FADE_MS: f64 = 500.0;
@@ -440,15 +424,15 @@ impl Ui {
         let shown = (1.0 - drop) * (1.0 - ((age - STAND_MS) / FADE_MS).max(0.0) as f32);
         // Drawn from the glyphs of its full size, however large it stands.
         let scale = 1.0 + 2.0 * drop * drop;
-        let (px, dpi) = (PX * scale, dpi / scale);
+        let px = PX * scale;
+        pen.dpi /= scale;
         let middle = Vec2::new(self.screen.x / 2.0, self.screen.y * 0.2);
-        let at = middle - self.title.ink_center(name, px, dpi);
+        let at = middle - self.title.ink_center(name, px, pen.dpi);
         let mut ring = |radius: f32, [r, g, b, a]: [f32; 4]| {
             for i in 0..12 {
                 let off = Vec2::from_angle(i as f32 * std::f32::consts::TAU / 12.0);
                 let at = at + off * radius * scale;
-                self.title
-                    .draw(gfx, f, name, at, px, [r, g, b, a * shown], dpi);
+                pen.text(&self.title, name, at, px, [r, g, b, a * shown]);
             }
         };
         if king {
@@ -460,8 +444,7 @@ impl Ui {
             ring(3.0, [0.02, 0.25, 0.8, 0.12]);
             ring(1.2, [0.1, 0.5, 1.0, 0.2]);
         }
-        self.title
-            .draw(gfx, f, name, at, px, [1.0, 1.0, 1.0, shown], dpi);
+        pen.text(&self.title, name, at, px, [1.0, 1.0, 1.0, shown]);
     }
 
     pub(crate) fn toggle_path(&mut self) -> Hit {

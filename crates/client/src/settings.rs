@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use winit::event::MouseButton;
 use winit::keyboard::{KeyCode, ModifiersState};
 
-use crate::kit::{self, BRASS, BRASS_DARK, CREAM};
+use crate::kit::{BRASS, BRASS_DARK, CREAM, Pen};
 use crate::panel::{Board, Panel};
 use crate::{Game, Gfx, support_dir, text::PX};
 
@@ -639,12 +639,11 @@ impl Game {
         let prev = self.hud_frame.set_snap_origin(at);
         w.board.begin();
         w.at = Some(at);
+        let pen = &mut Pen::new(gfx, &mut self.hud_frame, dpi);
         let mut p = Panel {
             ui: &self.ui,
-            gfx,
-            f: &mut self.hud_frame,
+            pen,
             board: &mut w.board,
-            dpi,
         };
         p.window(at, size);
         p.control(Control::Drag, at, Vec2::new(size.x, 32.));
@@ -654,7 +653,7 @@ impl Game {
                 ((size.x - p.ui.title.width(title, PX + 2.)) / 2.).round(),
                 11.,
             );
-        p.ui.title.draw(p.gfx, p.f, title, pos, PX + 2., BRASS, dpi);
+        p.pen.text(&p.ui.title, title, pos, PX + 2., BRASS);
         p.close(Control::Close, at + Vec2::new(size.x - 30., 12.));
         for (i, (tab, label)) in [
             (Tab::General, "settings_general"),
@@ -857,13 +856,8 @@ fn heading(p: &mut Panel<Control>, label: &str, at: Vec2, width: f32) {
     let s = text(label);
     p.text(s, at, PX, BRASS);
     let x = p.width(s) + 9.;
-    kit::fill(
-        p.gfx,
-        p.f,
-        at + Vec2::new(x, 8.),
-        Vec2::new(width - x, 1.),
-        BRASS_DARK,
-    );
+    p.pen
+        .fill(at + Vec2::new(x, 8.), Vec2::new(width - x, 1.), BRASS_DARK);
 }
 
 #[cfg(test)]

@@ -83,7 +83,7 @@ impl Ui {
     }
 
     /// `CDlgViewData` (`580-4168`, `Button411`): magnifying-glass toggle button.
-    pub(super) fn view_button(&mut self, gfx: &mut Gfx, f: &mut Frame) {
+    pub(super) fn view_button(&mut self, pen: &mut Pen) {
         let at = self.view_btn_at();
         let active = self.picking_view || self.down.as_deref() == Some(BTN_KEY);
         let path = if active {
@@ -91,8 +91,8 @@ impl Ui {
         } else {
             "data/main/NpcEquip.dds"
         };
-        if let Some(tex) = gfx.texture_size(path) {
-            f.quad(
+        if let Some(tex) = pen.gfx.texture_size(path) {
+            pen.f.quad(
                 path,
                 at,
                 BTN_SIZE,
@@ -114,7 +114,7 @@ impl Ui {
         view.inv.worn[gear as usize]
     }
 
-    pub(super) fn view_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+    pub(super) fn view_window(&mut self, pen: &mut Pen) {
         let Some(view) = self.view_equip.as_ref() else {
             return;
         };
@@ -125,56 +125,50 @@ impl Ui {
         let inv = view.inv;
         let worn_pos = view.worn_pos;
         let size = self.size(WINDOW_KEY);
-        self.sheet_window(gfx, f, at, data::text("page_equipment"), dpi);
+        self.sheet_window(pen, at, data::text("page_equipment"));
         self.hot.push((WINDOW_KEY.into(), at, size, false));
-        self.draw_level_orb(gfx, f, at, info.level);
-        self.button(gfx, f, CLOSE_KEY, "public_closesignbtn");
+        self.draw_level_orb(pen, at, info.level);
+        self.button(pen, CLOSE_KEY, "public_closesignbtn");
 
         let page = at + PAGE_OFFSET;
         let name_px = self.font.fit(&info.name, HEADER_W, PX);
-        self.font.draw(
-            gfx,
-            f,
+        pen.text(
+            &self.font,
             &info.name,
             page + Vec2::new(1.0, 2.0),
             name_px,
             NAME_COLOR,
-            dpi,
         );
         let class_name = self.profession_name(Profession(info.profession));
         if !class_name.is_empty() {
             let class_px = self.font.fit(class_name, HEADER_W, 12.0);
-            self.font.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.font,
                 class_name,
                 page + Vec2::new(1.0, 20.0),
                 class_px,
                 SUB_COLOR,
-                dpi,
             );
         }
-        let line = f.hairline();
+        let line = pen.f.hairline();
         for (i, &(gear, [x, y, w, h])) in DOLL.iter().enumerate() {
-            let (pos, slot_size) = f.snap_rect(page + Vec2::new(x, y), Vec2::new(w, h) * DOLL_GRID);
+            let (pos, slot_size) = pen
+                .f
+                .snap_rect(page + Vec2::new(x, y), Vec2::new(w, h) * DOLL_GRID);
             let inner = slot_size - line;
-            kit::fill(gfx, f, pos, slot_size, BLACK);
-            self.item_well(gfx, f, pos, inner);
+            pen.fill(pos, slot_size, BLACK);
+            self.item_well(pen, pos, inner);
             for col in 1..w as usize {
-                let x = f.snap_point(pos + Vec2::X * (col as f32 * DOLL_GRID)).x - line;
-                kit::fill(
-                    gfx,
-                    f,
+                let x = pen.f.snap_point(pos + Vec2::X * (col as f32 * DOLL_GRID)).x - line;
+                pen.fill(
                     Vec2::new(x, pos.y),
                     Vec2::new(line, inner.y),
                     [0., 0., 0., 0.65],
                 );
             }
             for row in 1..h as usize {
-                let y = f.snap_point(pos + Vec2::Y * (row as f32 * DOLL_GRID)).y - line;
-                kit::fill(
-                    gfx,
-                    f,
+                let y = pen.f.snap_point(pos + Vec2::Y * (row as f32 * DOLL_GRID)).y - line;
+                pen.fill(
                     Vec2::new(pos.x, y),
                     Vec2::new(inner.x, line),
                     [0., 0., 0., 0.65],
@@ -185,7 +179,7 @@ impl Ui {
                 let (iw, ih) = (iw.min(w as usize), ih.min(h as usize));
                 let [col, row] =
                     rules::gear::clamp_gear_pos(gear, stack.id, worn_pos[gear as usize]);
-                let (item_pos, item_size) = f.snap_rect(
+                let (item_pos, item_size) = pen.f.snap_rect(
                     pos + Vec2::new(col as f32, row as f32) * DOLL_GRID,
                     Vec2::new(iw as f32, ih as f32) * DOLL_GRID,
                 );
@@ -193,23 +187,21 @@ impl Ui {
                 let key = format!("view-gear {i}");
                 let hovered = !self.dragging() && self.hit(self.mouse) == Some(key.as_str());
                 self.hot.push((key, item_pos, item_size, false));
-                self.item_well(gfx, f, item_pos, item_inner);
-                self.framed_item(gfx, f, stack, item_pos, item_inner, hovered);
+                self.item_well(pen, item_pos, item_inner);
+                self.framed_item(pen, stack, item_pos, item_inner, hovered);
             } else {
-                engraving(gfx, f, gear, pos, inner);
+                engraving(pen, gear, pos, inner);
             }
         }
         if let Some(spouse) = &info.spouse {
             let line = format!("{}: {spouse}", data::text("role_spouse"));
             let px = self.font.fit(&line, 198.0, 12.0);
-            self.font.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.font,
                 &line,
                 page + Vec2::new(1.0, 412.0),
                 px,
                 SUB_COLOR,
-                dpi,
             );
         }
     }

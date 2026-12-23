@@ -258,7 +258,7 @@ impl Ui {
         true
     }
 
-    pub(super) fn contact_list(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    pub(super) fn contact_list(&mut self, pen: &mut Pen) {
         self.pm.friends.rect = None;
         if !self.pm.list_open {
             return;
@@ -266,12 +266,12 @@ impl Ui {
         let Some(home) = self.at(LIST_KEY) else {
             return;
         };
-        let prev = f.set_snap_origin(home);
+        let prev = pen.f.set_snap_origin(home);
         let title = data::text("pm_contacts");
-        self.titled_panel(gfx, f, LIST_KEY, (home, LIST_SIZE), title, false, dpi);
-        self.close_button(gfx, f, "2002-2334", home + CLOSE_AT);
+        self.titled_panel(pen, LIST_KEY, (home, LIST_SIZE), title, false);
+        self.close_button(pen, "2002-2334", home + CLOSE_AT);
         let inner = home + INNER_AT;
-        kit::inset(gfx, f, inner, INNER_SIZE);
+        pen.inset(inner, INNER_SIZE);
         self.pm.friends.rect = Some((inner, INNER_SIZE));
 
         let rows = self.pm.contact_rows();
@@ -297,36 +297,28 @@ impl Ui {
             }
             let at = inner + Vec2::new(2.0, y);
             y += tall(row);
-            self.contact_row(gfx, f, row, at, dpi, now);
+            self.contact_row(pen, row, at);
         }
 
         let field = home + FIELD_AT;
-        kit::inset(gfx, f, field, FIELD_SIZE);
+        pen.inset(field, FIELD_SIZE);
         self.hot
             .push(("2002-name".into(), field, FIELD_SIZE, false));
         let input = self.pm.friends.input.clone();
         let focused = self.chat_focus == ChatFocus::Friend;
-        self.draw_single_input(gfx, f, field, FIELD_SIZE, &input, focused, dpi, now);
+        self.draw_single_input(pen, field, FIELD_SIZE, &input, focused);
         let place = (home + ADD_AT, ADD_SIZE);
         let word = data::text("pm_add");
-        self.word_button(gfx, f, "2002-add", place, word, Look::Up, dpi);
-        f.restore_snap_origin(prev);
+        self.word_button(pen, "2002-add", place, word, Look::Up);
+        pen.f.restore_snap_origin(prev);
     }
 
-    fn contact_row(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        row: &Row,
-        at: Vec2,
-        dpi: f32,
-        now: f64,
-    ) {
+    fn contact_row(&mut self, pen: &mut Pen, row: &Row, at: Vec2) {
+        let now = self.clock;
         let (key, mark, sign, name, online, level, face, unread) = match *row {
             Row::Heading(key) => {
                 let at = at + Vec2::new(5.0, 5.0);
-                self.font
-                    .draw(gfx, f, data::text(key), at, PX, arena::GOLD, dpi);
+                pen.text(&self.font, data::text(key), at, PX, arena::GOLD);
                 return;
             }
             Row::Friend(i) => {
@@ -364,14 +356,14 @@ impl Ui {
         let over = self.hit(self.mouse).map(str::to_owned);
         let on_mark = over.as_deref() == Some(mark.as_str());
         if on_mark || over.as_deref() == Some(key.as_str()) {
-            kit::fill(gfx, f, at, ROW, [0.16, 0.28, 0.38, 0.65]);
+            pen.fill(at, ROW, [0.16, 0.28, 0.38, 0.65]);
         }
         let away = online != Some(true);
         let dim = if away { 0.55 } else { 1.0 };
-        if gfx.texture_size(&face).is_some() {
+        if pen.gfx.texture_size(&face).is_some() {
             let tint = [dim, dim, dim, 1.0];
             let size = Vec2::splat(FACE);
-            f.quad(
+            pen.f.quad(
                 &face,
                 at + Vec2::new(4.0, 2.0),
                 size,
@@ -382,7 +374,7 @@ impl Ui {
         if let Some(online) = online {
             let gem = if online { "gem_online" } else { "gem_offline" };
             let size = Vec2::splat(STATUS_GEM * 0.75);
-            Self::art(gfx, f, gem, at + Vec2::new(0.0, 0.0), size);
+            Self::art(pen, gem, at + Vec2::new(0.0, 0.0), size);
         }
         let color = if unread && ((now / 300.0) as u64).is_multiple_of(2) {
             arena::GOLD
@@ -398,22 +390,19 @@ impl Ui {
         let right = ROW.x - MARK.x - 4.0;
         let wide = self.font.width(&level, PX);
         let px = self.font.fit(&name, right - wide - 38.0, PX);
-        self.font
-            .draw(gfx, f, &name, at + Vec2::new(32.0, y), px, color, dpi);
-        self.font.draw(
-            gfx,
-            f,
+        pen.text(&self.font, &name, at + Vec2::new(32.0, y), px, color);
+        pen.text(
+            &self.font,
             &level,
             at + Vec2::new(right - wide, y),
             PX,
             color,
-            dpi,
         );
         self.hot.push((key, at, ROW, true));
         let place = at + Vec2::new(ROW.x - MARK.x, 2.0);
         let color = if on_mark { WHITE } else { kit::BRASS };
         let sign_at = place + Vec2::new((MARK.x - self.font.width(sign, 16.0)) / 2.0, 2.0);
-        self.font.draw(gfx, f, sign, sign_at, 16.0, color, dpi);
+        pen.text(&self.font, sign, sign_at, 16.0, color);
         self.hot.push((mark, place, MARK, true));
     }
 }

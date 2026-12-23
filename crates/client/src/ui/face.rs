@@ -82,60 +82,58 @@ impl Ui {
         }
     }
 
-    pub(super) fn face_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+    pub(super) fn face_window(&mut self, pen: &mut Pen) {
         if self.face.is_none() {
             return;
         }
         let origin = self.at("0-212").unwrap_or(Vec2::new(0.0, 65.0));
         self.titled_panel(
-            gfx,
-            f,
+            pen,
             "0-212",
             (origin, SIZE),
             data::text("face_title"),
             false,
-            dpi,
         );
         for (i, &(pos, size)) in SLOTS.iter().enumerate() {
             let at = origin + pos;
-            Self::art(gfx, f, "portrait_small", at - 2.0, size + 4.0);
+            Self::art(pen, "portrait_small", at - 2.0, size + 4.0);
             let Some(ui) = &self.face else { return };
             let Some(&id) = ui.list.get(ui.page * PER_PAGE + i) else {
                 continue;
             };
             let path = format!("data/playerface/{id}.dds");
-            if let Some(tex) = gfx.texture_size(&path) {
-                f.sprite(&path, at, tex);
+            if let Some(tex) = pen.gfx.texture_size(&path) {
+                pen.f.sprite(&path, at, tex);
             }
             if ui.selected == Some(id) {
-                kit::outline(gfx, f, at, size, MSG_BODY);
+                pen.outline(at, size, MSG_BODY);
             }
             self.hot.push((format!("face-slot {i}"), at, size, true));
         }
 
-        self.close_button(gfx, f, "face-close", origin + Vec2::new(227.0, 9.0));
+        self.close_button(pen, "face-close", origin + Vec2::new(227.0, 9.0));
         for (key, art, x) in [
             ("face-up", "ranking_back", 40.0),
             ("face-down", "ranking_next", 192.0),
         ] {
             let at = origin + Vec2::new(x, 186.0);
-            self.art_icon(gfx, f, key, art, (at, Vec2::splat(24.0)), dpi);
+            self.art_icon(pen, key, art, (at, Vec2::splat(24.0)));
         }
         let agree = (origin + Vec2::new(96.0, 187.0), arena::SMALL);
         let word = data::text("face_change");
-        self.word_button(gfx, f, "face-agree", agree, word, Look::Up, dpi);
+        self.word_button(pen, "face-agree", agree, word, Look::Up);
 
         let cost =
             data::text("face_cost").replace("%s", &data::number(rules::hero::Look::FACE_PRICE));
         let lines = self.font.wrap(&cost, SIZE.x - 24.0, PX);
-        let drop = Vec2::splat(dpi.round().max(1.0) / dpi);
+        let drop = Vec2::splat(pen.f.hairline());
         let line_h = PX + 2.0;
         let top_y = origin.y + 214.0;
         for (i, line) in lines.iter().enumerate() {
-            let half = (self.font.width(line, PX) * dpi * 0.5).round() / dpi;
+            let half = pen.snap(self.font.width(line, PX) * 0.5);
             let at = Vec2::new(origin.x + SIZE.x * 0.5 - half, top_y + i as f32 * line_h);
-            self.font.draw(gfx, f, line, at + drop, PX, BLACK, dpi);
-            self.font.draw(gfx, f, line, at, PX, MSG_BODY, dpi);
+            pen.text(&self.font, line, at + drop, PX, BLACK);
+            pen.text(&self.font, line, at, PX, MSG_BODY);
         }
     }
 }

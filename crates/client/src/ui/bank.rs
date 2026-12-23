@@ -73,7 +73,7 @@ impl Ui {
         }
     }
 
-    pub(super) fn bank_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    pub(super) fn bank_window(&mut self, pen: &mut Pen) {
         let Some(b) = &self.bank else { return };
         let Some(at) = self.at("0-bank") else { return };
         let editing = self.chat_focus == ChatFocus::BankName;
@@ -104,32 +104,28 @@ impl Ui {
         let size = Vec2::new(462., footer + 38.);
         self.controls.get_mut("0-bank").unwrap().size = size;
         self.controls.get_mut("bank-silver").unwrap().pos.y = footer;
-        self.panel(gfx, f, at, size);
+        self.window(pen, at, size);
         self.hot.push(("0-bank".into(), at, size, false));
         let buying = b.buying;
-        self.title_word(
-            gfx,
-            f,
+        self.heading(
+            pen,
             data::text("bank"),
             at + Vec2::new(size.x / 2., 19.),
             (300., 18.),
             arena::GOLD,
-            dpi,
         );
         let balance = data::text("bank_balance").replace("%s", &data::number(b.data.silver));
-        self.font.draw(
-            gfx,
-            f,
+        pen.text(
+            &self.font,
             &balance,
             at + Vec2::new(26., footer + 4.),
             PX,
             WHITE,
-            dpi,
         );
         let mut button = |key: &str, x, y, w, label: &str| {
             let pos = at + Vec2::new(x, y);
             let down = self.down.as_deref() == Some(key);
-            let size = self.pill.draw(gfx, f, pos, w, label, Look::held(down), dpi);
+            let size = self.pill.show(pen, pos, w, label, Look::held(down));
             self.hot.push((key.into(), pos, size, true));
         };
         button(
@@ -150,14 +146,12 @@ impl Ui {
             let active = i == b.tab;
             let held = self.down.as_deref() == Some(format!("bank-tab {i}").as_str());
             let label = &b.data.tabs[i].name;
-            let size = self.pill.draw(
-                gfx,
-                f,
+            let size = self.pill.show(
+                pen,
                 at + pos,
                 width,
                 if active { "" } else { label },
                 if active { Look::On } else { Look::held(held) },
-                dpi,
             );
             self.hot
                 .push((format!("bank-tab {i}"), at + pos, size, true));
@@ -169,16 +163,16 @@ impl Ui {
                 let c = self.controls.get_mut("bank-name").unwrap();
                 c.pos = pos + Vec2::new(4., 2.);
                 if let Some(path) = self.picture("auctionlstcheck", 0).map(str::to_owned) {
-                    self.pic(gfx, f, &path, icon + Vec2::new(3., 3.));
+                    self.pic(pen, &path, icon + Vec2::new(3., 3.));
                 }
                 self.hot
                     .push(("bank-rename".into(), icon, Vec2::splat(21.), true));
             } else {
                 let x = ((width - 25. - self.title.width(label, 13.)) / 2.).round();
-                self.title
-                    .draw(gfx, f, label, at + pos + Vec2::new(x, 4.), 13., WHITE, dpi);
-                if gfx.texture_size(QUILL).is_some() {
-                    f.quad(QUILL, icon, Vec2::splat(20.), [1., 0., 0., 1.], WHITE);
+                pen.text(&self.title, label, at + pos + Vec2::new(x, 4.), 13., WHITE);
+                if pen.gfx.texture_size(QUILL).is_some() {
+                    pen.f
+                        .quad(QUILL, icon, Vec2::splat(20.), [1., 0., 0., 1.], WHITE);
                 }
                 self.hot
                     .push(("bank-edit".into(), icon, Vec2::splat(21.), true));
@@ -192,11 +186,11 @@ impl Ui {
                 )
                 .map(str::to_owned)
         {
-            self.pic(gfx, f, &path, at + pos + Vec2::new(0., 2.));
+            self.pic(pen, &path, at + pos + Vec2::new(0., 2.));
             self.hot
                 .push(("bank-buy".into(), at + pos, Vec2::new(20., 22.), true));
         }
-        self.item_grid(gfx, f, grid, SIDE, SIDE);
+        self.item_grid(pen, grid, SIDE, SIDE);
         self.hot.push((
             "bank-grid".into(),
             grid,
@@ -212,7 +206,7 @@ impl Ui {
         let tab = b.tab;
         let len = b.data.tabs[tab].slots.len();
         self.bank.as_mut().unwrap().grid = grid;
-        self.close_button(gfx, f, "bank-close", at + Vec2::new(414., 12.));
+        self.close_button(pen, "bank-close", at + Vec2::new(414., 12.));
         let look = if self.bank_tab_in_use() {
             Look::Off
         } else {
@@ -220,7 +214,7 @@ impl Ui {
         };
         let place = (at + Vec2::new(436. - arena::SMALL.x, 37.), arena::SMALL);
         let word = data::text("bag_tidy");
-        self.word_button(gfx, f, "bank-tidy", place, word, look, dpi);
+        self.word_button(pen, "bank-tidy", place, word, look);
         for i in 0..len {
             let s = self.bank.as_ref().unwrap().data.tabs[tab].slots[i];
             let Some(stack) = s.map(Stack::from) else {
@@ -235,17 +229,16 @@ impl Ui {
             let key = format!("bank-item {i}");
             self.hot.push((key.clone(), pos, size, false));
             self.grid_item(
-                gfx,
-                f,
+                pen,
                 stack,
                 pos,
                 size,
                 !self.dragging() && self.hit(self.mouse) == Some(&key),
             );
             if self.booth_locked(BankSlot::Tab(tab, i)) {
-                let (lp, ls) = grid_rect(f, pos, size);
-                kit::fill(gfx, f, lp, ls, [0.0, 0.0, 0.0, 0.45]);
-                kit::outline(gfx, f, lp, ls, kit::BRASS);
+                let (lp, ls) = grid_rect(pen.f, pos, size);
+                pen.fill(lp, ls, [0.0, 0.0, 0.0, 0.45]);
+                pen.outline(lp, ls, kit::BRASS);
             }
         }
         if let Some(stack) = self.bank_drag().or_else(|| match self.drag {
@@ -260,8 +253,7 @@ impl Ui {
                 self.bank.as_ref().unwrap().data.tabs[tab].fits(cell, stack.id, drag.map(|d| d.0));
             let pos = grid + cell_pos(cell, SIDE) * GRID;
             Self::drop_preview(
-                gfx,
-                f,
+                pen,
                 pos,
                 footprint(stack.id),
                 if fits { FITS } else { BLOCKED },
@@ -273,22 +265,12 @@ impl Ui {
             } else {
                 input
             };
-            kit::inset(gfx, f, self.at(key).unwrap(), self.size(key));
-            self.draw_field(
-                gfx,
-                f,
-                key,
-                Some(&input),
-                self.chat_focus == focus,
-                dpi,
-                now,
-            );
+            pen.inset(self.at(key).unwrap(), self.size(key));
+            self.draw_field(pen, key, Some(&input), self.chat_focus == focus);
         }
         if buying {
             self.confirm(
-                gfx,
-                f,
-                dpi,
+                pen,
                 "0-bank",
                 &data::text("bank_buy").replace("%s", &data::number(net::TAB_PRICE)),
                 ["bank-ok", "bank-cancel"],

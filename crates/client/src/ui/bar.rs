@@ -163,33 +163,32 @@ impl Ui {
 }
 
 /// A dark plate with a black line outside it.
-pub(super) fn plate(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
-    kit::outline(gfx, f, at - 1.0, size + 2.0, GROUND);
-    kit::fill(gfx, f, at, size, GROUND);
+pub(super) fn plate(pen: &mut Pen, at: Vec2, size: Vec2) {
+    pen.outline(at - 1.0, size + 2.0, GROUND);
+    pen.fill(at, size, GROUND);
 }
 
 /// The brass over a plate: round it, and down and across it this far in.
 pub(super) fn brass(
-    gfx: &mut Gfx,
-    f: &mut Frame,
+    pen: &mut Pen,
     (at, size): (Vec2, Vec2),
     down: &[f32],
     across: &[f32],
     color: [f32; 4],
 ) {
-    let width = f.hairline();
-    let (start, span) = f.snap_rect(at, size);
+    let width = pen.f.hairline();
+    let (start, span) = pen.f.snap_rect(at, size);
     for x in down {
-        let x = f.snap_point(at + Vec2::X * *x).x;
+        let x = pen.f.snap_point(at + Vec2::X * *x).x;
         let line = Vec2::new(width, span.y);
-        kit::fill(gfx, f, Vec2::new(x, start.y), line, color);
+        pen.fill(Vec2::new(x, start.y), line, color);
     }
     for y in across {
-        let y = f.snap_point(at + Vec2::Y * *y).y;
+        let y = pen.f.snap_point(at + Vec2::Y * *y).y;
         let line = Vec2::new(span.x, width);
-        kit::fill(gfx, f, Vec2::new(start.x, y), line, color);
+        pen.fill(Vec2::new(start.x, y), line, color);
     }
-    kit::outline(gfx, f, at, size, color);
+    pen.outline(at, size, color);
 }
 
 fn slot_of(key: &str) -> Option<usize> {
@@ -206,38 +205,37 @@ impl Ui {
     }
 
     /// A spell's picture with no frame, lit to stand out.
-    pub(super) fn bar_spell(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2) {
+    pub(super) fn bar_spell(&self, pen: &mut Pen, id: u32, at: Vec2, size: Vec2) {
         let Some(path) = self.spell_picture(id) else {
             return;
         };
-        let Some(tex) = gfx.texture_size(path) else {
+        let Some(tex) = pen.gfx.texture_size(path) else {
             return;
         };
         let (from, to) = (BARE_SPELL.0 / tex, BARE_SPELL.1 / tex);
-        f.quad(path, at, size, [from.x, from.y, to.x, to.y], SPELL_LIGHT);
+        pen.f
+            .quad(path, at, size, [from.x, from.y, to.x, to.y], SPELL_LIGHT);
     }
 
     /// A key's letter in the bottom left corner of a slot at `at`, `height` tall.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn bar_key(
         &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         label: &str,
         at: Vec2,
         height: f32,
         side: f32,
         px: f32,
-        dpi: f32,
     ) {
         let at = at + Vec2::Y * (height - side);
         let px = self.title.fit(label, height - 2., px);
         let width = side.max(self.title.width(label, px).ceil() + 2.);
-        kit::fill(gfx, f, at, Vec2::new(width, side), GROUND);
+        pen.fill(at, Vec2::new(width, side), GROUND);
         let x = at.x + ((width - self.title.width(label, px)) / 2.0).round();
         let (top, bottom) = self.title.figures(px);
         let at = Vec2::new(x, at.y + ((side - top - bottom) / 2.0).round());
-        self.title.draw(gfx, f, label, at, px, kit::CREAM, dpi);
+        pen.text(&self.title, label, at, px, kit::CREAM);
     }
 
     /// A potion run out gives its slot to the strongest one left that fills the same orb.
@@ -342,25 +340,19 @@ impl Ui {
         }
     }
 
-    pub(super) fn quick_art(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        quick: Quick,
-        at: Vec2,
-        size: f32,
-    ) {
+    pub(super) fn quick_art(&self, pen: &mut Pen, quick: Quick, at: Vec2, size: f32) {
         let size = Vec2::splat(size);
         match quick {
-            Quick::Skill(id) => self.bar_spell(gfx, f, id, at, size),
+            Quick::Skill(id) => self.bar_spell(pen, id, at, size),
             Quick::Item(id) => {
                 let gone = !self.inv.bag.iter().flatten().any(|s| s.id == id);
                 if let Some(path) = self.icon(id)
-                    && let Some(tex) = gfx.texture_size(path)
+                    && let Some(tex) = pen.gfx.texture_size(path)
                 {
                     let tint = if gone { GONE } else { WHITE };
                     let (from, to) = (ITEM_ICON.0 / tex, ITEM_ICON.1 / tex);
-                    f.quad(path, at, size, [from.x, from.y, to.x, to.y], tint);
+                    pen.f
+                        .quad(path, at, size, [from.x, from.y, to.x, to.y], tint);
                 }
             }
             Quick::SwapGear => {
@@ -370,62 +362,53 @@ impl Ui {
                     "swapuse_usemainsbtn"
                 };
                 if let Some(path) = self.picture(section, 0) {
-                    draw_part(gfx, f, path, at, size, SWAP_ICON);
+                    draw_part(pen, path, at, size, SWAP_ICON);
                 }
             }
         }
     }
 
-    pub(super) fn item_bar(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    pub(super) fn item_bar(&mut self, pen: &mut Pen) {
         self.restock_bar();
         let Some(bar) = self.at("0-items") else {
             return;
         };
-        plate(gfx, f, bar, SIZE);
+        plate(pen, bar, SIZE);
         self.hot.push(("0-items".into(), bar, SIZE, false));
         for k in 0..SLOTS {
             let cell = Vec2::new((k % COLUMNS) as f32, (k / COLUMNS) as f32);
             let at = bar + LINE + cell * STEP;
             let size = Vec2::splat(CELL);
-            kit::fill(gfx, f, at, size, kit::WELL);
+            pen.fill(at, size, kit::WELL);
             if let Some(quick) = self.bar.slots[k] {
-                self.quick_art(gfx, f, quick, at, CELL);
+                self.quick_art(pen, quick, at, CELL);
                 match quick {
-                    Quick::Skill(id) => self.cast_look(gfx, f, id, (at, size), COOL, dpi, now),
+                    Quick::Skill(id) => self.cast_look(pen, id, (at, size), COOL),
                     Quick::Item(id) => {
                         if rules::gear::potion(id).is_some() {
                             let wait = rules::gear::potion_cooldown(id);
-                            self.cast_look(gfx, f, wait, (at, size), COOL, dpi, now);
+                            self.cast_look(pen, wait, (at, size), COOL);
                         }
-                        self.bar_count(gfx, f, id, at + size, dpi);
+                        self.bar_count(pen, id, at + size);
                     }
                     Quick::SwapGear => {}
                 }
             }
             self.bar_key(
-                gfx,
-                f,
+                pen,
                 &self.prefs.cap(crate::settings::Action::Item(k)),
                 at,
                 CELL,
                 CAP,
                 CAP_PX,
-                dpi,
             );
             self.hot.push((format!("bar {k}"), at, size, false));
         }
-        brass(
-            gfx,
-            f,
-            (bar, SIZE),
-            &[STEP, 2.0 * STEP],
-            &[STEP],
-            kit::BRASS,
-        );
+        brass(pen, (bar, SIZE), &[STEP, 2.0 * STEP], &[STEP], kit::BRASS);
     }
 
     /// How many of `id` the bag holds, ending at `corner`.
-    fn bar_count(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, corner: Vec2, dpi: f32) {
+    fn bar_count(&self, pen: &mut Pen, id: u32, corner: Vec2) {
         let bag = self.inv.bag.iter().flatten();
         let count: u32 = bag.filter(|s| s.id == id).map(|s| s.amount).sum();
         if count < 2 {
@@ -433,14 +416,13 @@ impl Ui {
         }
         let text = count.to_string();
         let at = corner - Vec2::new(self.font.width(&text, COUNT_PX) + 2.0, COUNT_PX + 3.0);
-        self.font
-            .draw(gfx, f, &text, at + Vec2::ONE, COUNT_PX, BLACK, dpi);
-        self.font.draw(gfx, f, &text, at, COUNT_PX, kit::CREAM, dpi);
+        pen.text(&self.font, &text, at + Vec2::ONE, COUNT_PX, BLACK);
+        pen.text(&self.font, &text, at, COUNT_PX, kit::CREAM);
     }
 
     /// What the open slot can take: the bag's potions and scrolls, the skills against riders
     /// the hero knows, and the other set of gear.
-    pub(super) fn bar_chooser(&mut self, gfx: &mut Gfx, f: &mut Frame, skills: &[Skill]) {
+    pub(super) fn bar_chooser(&mut self, pen: &mut Pen, skills: &[Skill]) {
         let Some(k) = self.bar.chooser else { return };
         let mut listed: Vec<Quick> = Vec::new();
         for stack in self.inv.bag.iter().flatten() {
@@ -460,12 +442,12 @@ impl Ui {
             return;
         };
         let slot = Vec2::new(bar.x + LINE + (k % COLUMNS) as f32 * STEP, bar.y);
-        let cells = self.popup(gfx, f, (slot, Vec2::new(CELL, SIZE.y)), listed.len());
+        let cells = self.popup(pen, (slot, Vec2::new(CELL, SIZE.y)), listed.len());
         for (quick, at) in listed.into_iter().zip(cells) {
-            self.quick_art(gfx, f, quick, at, SKILL_ICON);
+            self.quick_art(pen, quick, at, SKILL_ICON);
             let size = Vec2::splat(SKILL_ICON);
             if self.bar.slots[k] == Some(quick) {
-                kit::outline(gfx, f, at, size, kit::BRASS);
+                pen.outline(at, size, kit::BRASS);
             }
             self.hot
                 .push((format!("take {}", quick.key()), at, size, true));

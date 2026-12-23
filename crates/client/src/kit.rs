@@ -27,31 +27,66 @@ pub const fn rgb(r: u8, g: u8, b: u8) -> [f32; 4] {
     [r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0]
 }
 
+/// The whole of a picture.
+pub const WHOLE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+const WHITE: [f32; 4] = [1.0; 4];
+
+/// What the interface is drawn with: the pictures and the frame, `dpi` pixels to a unit.
+pub struct Pen<'a> {
+    pub gfx: &'a mut Gfx,
+    pub f: &'a mut Frame,
+    pub dpi: f32,
+}
+
+impl<'a> Pen<'a> {
+    pub fn new(gfx: &'a mut Gfx, f: &'a mut Frame, dpi: f32) -> Self {
+        Self { gfx, f, dpi }
+    }
+
+    /// `v` on a whole pixel.
+    pub fn snap(&self, v: f32) -> f32 {
+        (v * self.dpi).round() / self.dpi
+    }
+
+    pub fn text(&mut self, font: &Font, s: &str, at: Vec2, px: f32, color: [f32; 4]) {
+        font.draw(self.gfx, self.f, s, at, px, color, self.dpi);
+    }
+
+    /// A plain rectangle.
+    pub fn fill(&mut self, at: Vec2, size: Vec2, color: [f32; 4]) {
+        fill(self.gfx, self.f, at, size, color);
+    }
+
+    pub fn outline(&mut self, at: Vec2, size: Vec2, color: [f32; 4]) {
+        outline(self.gfx, self.f, at, size, color);
+    }
+
+    pub fn inset(&mut self, at: Vec2, size: Vec2) {
+        inset(self.gfx, self.f, at, size);
+    }
+
+    /// A picture over a box, once it's loaded.
+    pub fn picture(&mut self, path: &str, at: Vec2, size: Vec2) {
+        if self.gfx.texture_size(path).is_some() {
+            self.f.sprite(path, at, size);
+        }
+    }
+}
+
 /// A plain rectangle.
 pub fn fill(_gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
-    f.quad("white", at, size, [0.0, 0.0, 1.0, 1.0], color);
+    f.quad("white", at, size, WHOLE, color);
 }
 
 /// A rectangle's 1 px outline.
 pub fn outline(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
     let (at, size) = f.snap_rect(at, size);
     let width = f.hairline();
-    fill(gfx, f, at, Vec2::new(size.x, width), color);
-    fill(
-        gfx,
-        f,
-        at + Vec2::new(0.0, size.y - width),
-        Vec2::new(size.x, width),
-        color,
-    );
-    fill(gfx, f, at, Vec2::new(width, size.y), color);
-    fill(
-        gfx,
-        f,
-        at + Vec2::new(size.x - width, 0.0),
-        Vec2::new(width, size.y),
-        color,
-    );
+    let (across, down) = (Vec2::new(size.x, width), Vec2::new(width, size.y));
+    fill(gfx, f, at, across, color);
+    fill(gfx, f, at + Vec2::Y * (size.y - width), across, color);
+    fill(gfx, f, at, down, color);
+    fill(gfx, f, at + Vec2::X * (size.x - width), down, color);
 }
 
 /// A box set into a window: darker, in a brass line.
@@ -133,51 +168,38 @@ impl Grip {
         }
     }
 
-    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2) {
-        if gfx.texture_size(EMPTY_BUTTON).is_some() {
+    pub fn draw(&self, pen: &mut Pen, at: Vec2) {
+        if pen.gfx.texture_size(EMPTY_BUTTON).is_some() {
             let half = Vec2::new(Self::WIDTH / 2.0, BUTTON.y);
             let u = half.x / BUTTON.x;
-            f.quad(EMPTY_BUTTON, at, half, [0.0, 0.0, u, 1.0], [1.0; 4]);
+            pen.f
+                .quad(EMPTY_BUTTON, at, half, [0.0, 0.0, u, 1.0], WHITE);
             let right = at + Vec2::X * half.x;
-            f.quad(
-                EMPTY_BUTTON,
-                right,
-                half,
-                [1.0 - u, 0.0, 1.0, 1.0],
-                [1.0; 4],
-            );
+            pen.f
+                .quad(EMPTY_BUTTON, right, half, [1.0 - u, 0.0, 1.0, 1.0], WHITE);
         }
-        if !gfx.has("menu grip") {
-            gfx.upload("menu grip", &self.icon);
+        if !pen.gfx.has("menu grip") {
+            pen.gfx.upload("menu grip", &self.icon);
         }
-        f.quad(
+        pen.f.quad(
             "menu grip",
             at + Vec2::new(6.0, 17.0),
             Vec2::splat(17.0),
-            [0.0, 0.0, 1.0, 1.0],
-            [1.0; 4],
+            WHOLE,
+            WHITE,
         );
     }
 }
 
 /// `label` left at `at` in brass, `value` in cream ending at `right`.
 #[allow(clippy::too_many_arguments)]
-pub fn line(
-    gfx: &mut Gfx,
-    f: &mut Frame,
-    font: &Font,
-    at: Vec2,
-    right: f32,
-    label: &str,
-    value: &str,
-    dpi: f32,
-) {
+pub fn line(pen: &mut Pen, font: &Font, at: Vec2, right: f32, label: &str, value: &str) {
     let width = font.width(label, PX) + font.width(value, PX);
     let px = PX * ((right - at.x - 4.0) / width).clamp(0.0, 1.0);
     let at = at + Vec2::Y * ((PX - px) * 0.5);
-    font.draw(gfx, f, label, at, px, BRASS, dpi);
+    pen.text(font, label, at, px, BRASS);
     let x = right - font.width(value, px);
-    font.draw(gfx, f, value, Vec2::new(x, at.y), px, CREAM, dpi);
+    pen.text(font, value, Vec2::new(x, at.y), px, CREAM);
 }
 
 pub const PILL_H: f32 = 22.0;
@@ -221,6 +243,12 @@ impl Pill {
     }
 
     /// Draws the button at `at`, at least `min` wide, and gives its size.
+    pub fn show(&self, pen: &mut Pen, at: Vec2, min: f32, label: &str, look: Look) -> Vec2 {
+        let size = Vec2::new(min.max(self.width(label)), PILL_H);
+        self.draw_in(pen, (at, size), label, look);
+        size
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
@@ -232,20 +260,10 @@ impl Pill {
         look: Look,
         dpi: f32,
     ) -> Vec2 {
-        let size = Vec2::new(min.max(self.width(label)), PILL_H);
-        self.draw_in(gfx, f, (at, size), label, look, dpi);
-        size
+        self.show(&mut Pen::new(gfx, f, dpi), at, min, label, look)
     }
 
-    pub fn draw_in(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        (at, size): (Vec2, Vec2),
-        label: &str,
-        look: Look,
-        dpi: f32,
-    ) {
+    pub fn draw_in(&self, pen: &mut Pen, (at, size): (Vec2, Vec2), label: &str, look: Look) {
         let look = if look == Look::Up && self.under == Some((at, size)) {
             Look::On
         } else {
@@ -258,9 +276,9 @@ impl Pill {
             Look::Held => ("art/button_down.png", [0.202, 0.262, 0.332, 1.0]),
             Look::Off => ("art/button_off.png", [0.730, 0.730, 0.730, 1.0]),
         };
-        if let Some(whole) = gfx.texture_size(art) {
+        if let Some(whole) = pen.gfx.texture_size(art) {
             let cap = CAP / PILL_H * whole.y / whole;
-            let (from, to) = (f.snap_point(at), f.snap_point(at + size));
+            let (from, to) = (pen.f.snap_point(at), pen.f.snap_point(at + size));
             let xs = [from.x, from.x + CAP, to.x - CAP, to.x];
             let ys = [from.y, from.y + CAP, to.y - CAP, to.y];
             let us = [0.0, cap.x, 1.0 - cap.x, 1.0];
@@ -268,27 +286,22 @@ impl Pill {
             for (i, j) in (0..9).map(|n| (n % 3, n / 3)) {
                 let at = Vec2::new(xs[i], ys[j]);
                 let size = Vec2::new(xs[i + 1], ys[j + 1]) - at;
-                f.quad(
-                    art,
-                    at,
-                    size,
-                    [us[i], vs[j], us[i + 1], vs[j + 1]],
-                    [1.0; 4],
-                );
+                pen.f
+                    .quad(art, at, size, [us[i], vs[j], us[i + 1], vs[j + 1]], WHITE);
             }
         }
         let px = (TITLE_PX * size.y / PILL_H).min(17.0);
         let px = self.font.fit(label, size.x - 2.0 * CAP, px);
-        let middle = at + size / 2.0 - self.font.ink_center(label, px, dpi);
-        let to = f.snap_point(middle);
+        let middle = at + size / 2.0 - self.font.ink_center(label, px, pen.dpi);
+        let to = pen.f.snap_point(middle);
         if look == Look::On {
             // Twice, or its thin strokes let the bright glass through.
-            self.font.draw(gfx, f, label, to, px, color, dpi);
+            pen.text(&self.font, label, to, px, color);
         } else {
             let shade = [0.0, 0.0, 0.0, 0.75];
-            self.font.draw(gfx, f, label, to + 1.0, px, shade, dpi);
+            pen.text(&self.font, label, to + 1.0, px, shade);
         }
-        self.font.draw(gfx, f, label, to, px, color, dpi);
+        pen.text(&self.font, label, to, px, color);
     }
 }
 
@@ -416,7 +429,7 @@ impl Orbs {
 
     /// Reddens the edges of a screen of `size` while life is low, in time with a heart, and as a
     /// blow takes much of it.
-    pub fn danger(&self, gfx: &mut Gfx, f: &mut Frame, size: Vec2, now: f64) {
+    pub fn danger(&self, pen: &mut Pen, size: Vec2, now: f64) {
         const LOW: f32 = 0.3;
         const BEAT_MS: f64 = 1000.0;
         let life = &self.life;
@@ -430,7 +443,7 @@ impl Orbs {
         if alpha <= 0.01 {
             return;
         }
-        if !gfx.has("danger") {
+        if !pen.gfx.has("danger") {
             const SIDE: u32 = 128;
             let pixels = (0..SIDE * SIDE).flat_map(|i| {
                 let at = Vec2::new((i % SIDE) as f32, (i / SIDE) as f32) + 0.5;
@@ -440,7 +453,7 @@ impl Orbs {
                 [255, 255, 255, (255.0 * edge).round() as u8]
             });
             let pixels = pixels.collect();
-            gfx.upload(
+            pen.gfx.upload(
                 "danger",
                 &Rgba {
                     width: SIDE,
@@ -449,43 +462,38 @@ impl Orbs {
                 },
             );
         }
-        f.quad(
-            "danger",
-            Vec2::ZERO,
-            size,
-            [0.0, 0.0, 1.0, 1.0],
-            [0.22, 0.0, 0.0, alpha],
-        );
+        pen.f
+            .quad("danger", Vec2::ZERO, size, WHOLE, [0.22, 0.0, 0.0, alpha]);
     }
 
     /// The orb whose ring's picture has its corner at `at`, `ORB_SIDE` across.
-    pub fn draw(&mut self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, mana: bool, now: f64) {
-        if !gfx.has("orb ring") {
+    pub fn draw(&mut self, pen: &mut Pen, at: Vec2, mana: bool, now: f64) {
+        if !pen.gfx.has("orb ring") {
             if let Some(ring) = self.ring.take() {
-                gfx.upload("orb ring", &ring);
+                pen.gfx.upload("orb ring", &ring);
             }
             if let Some(shadow) = self.shadow.take() {
-                gfx.upload("orb shadow", &shadow);
+                pen.gfx.upload("orb shadow", &shadow);
             }
         }
         let r = GLOBE_R * ORB_SIDE;
         let fluid = if mana { &self.mana } else { &self.life };
         let t = ((now / 1000.0) % 3600.0) as f32;
         let signed_t = if mana { -(t + 1.0) } else { t };
-        f.orb(
+        pen.f.orb(
             at + HOLE_CENTRE * ORB_SIDE - Vec2::splat(r),
             Vec2::splat(2.0 * r),
             [fluid.level, fluid.trail, fluid.slosh, signed_t],
         );
         let size = Vec2::splat(ORB_SIDE);
-        f.quad(
+        pen.f.quad(
             "orb shadow",
             at - size * SHADOW_PAD,
             size * (1.0 + 2.0 * SHADOW_PAD),
-            [0.0, 0.0, 1.0, 1.0],
-            [1.0; 4],
+            WHOLE,
+            WHITE,
         );
-        f.quad("orb ring", at, size, [0.0, 0.0, 1.0, 1.0], [1.0; 4]);
+        pen.f.quad("orb ring", at, size, WHOLE, WHITE);
     }
 }
 

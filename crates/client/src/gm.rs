@@ -10,9 +10,9 @@ use winit::keyboard::KeyCode;
 
 use crate::Game;
 use crate::editor::{AMOUNTS, BRUSHES, Editor, Layer, New, SPREADS, Thing, Tool};
-use crate::gfx::{Frame, Gfx, Graphics};
+use crate::gfx::{Gfx, Graphics};
 use crate::hero::Profession;
-use crate::kit::CREAM;
+use crate::kit::{CREAM, Pen};
 use crate::panel::{Board, Entry, Field, Icon, List, PAD, Panel, ROW, Row, TITLE};
 use crate::skill::{Skill, class_skills};
 use crate::text::PX;
@@ -1683,7 +1683,6 @@ impl Game {
         ]
     }
 
-    /// Draws the bars and windows into `f`, over the interface.
     /// The GM's bar and windows, shown once their pictures are in.
     pub(crate) fn build_gm(&mut self, gfx: &mut Gfx, screen: Vec2, dpi: f32, now: f64) {
         let window = gfx.begin_window(&self.hud_frame, "gm");
@@ -1704,17 +1703,16 @@ impl Game {
         // The windows are built from the game and drawn with its interface, so the board is out
         // of the way of both.
         let mut board = std::mem::take(&mut self.gm.board);
+        let pen = &mut Pen::new(gfx, &mut f, dpi);
         if self.editing() {
-            self.editor_panels(gfx, &mut f, &mut board, screen, dpi, cell);
+            self.editor_panels(pen, &mut board, screen, cell);
         } else {
-            self.play_panels(gfx, &mut f, &mut board, screen, dpi, now);
+            self.play_panels(pen, &mut board, screen, now);
         }
         let mut p = Panel {
             ui: &self.ui,
-            gfx,
-            f: &mut f,
+            pen,
             board: &mut board,
-            dpi,
         };
         if let Some((text, until)) = &mut self.gm.toast {
             let until = *until.get_or_insert(now + TOAST_MS);
@@ -1736,7 +1734,7 @@ impl Game {
         {
             let at = self.ui.mouse + Vec2::new(10.0, 8.0);
             let size = Vec2::splat(29.0);
-            self.ui.icon_at(p.gfx, p.f, id, at, size, 29.0);
+            self.ui.icon_at(p.pen, id, at, size, 29.0);
         }
         for &(at, size) in &board.windows {
             self.ui.cover(at, size);
@@ -1745,22 +1743,12 @@ impl Game {
         self.hud_frame = f;
     }
 
-    fn play_panels(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        board: &mut Board,
-        screen: Vec2,
-        dpi: f32,
-        now: f64,
-    ) {
+    fn play_panels(&mut self, pen: &mut Pen, board: &mut Board, screen: Vec2, now: f64) {
         let map = self.world.id.get().name.as_str();
         let mut p = Panel {
             ui: &self.ui,
-            gfx,
-            f,
+            pen,
             board,
-            dpi,
         };
         let labels = [map, "Edit world"];
         let names = labels.into_iter().chain(WINS.map(|w| w.1));
@@ -1780,20 +1768,18 @@ impl Game {
         p.close(Action::Close, at + Vec2::new(width - PAD - 15.0, 13.0));
         let choices = std::mem::take(&mut self.gm.choices);
         for win in self.gm.windows.clone() {
-            let rows = self.window_rows(win, board, &choices, gfx, now);
+            let rows = self.window_rows(win, board, &choices, pen.gfx, now);
             let n = win as usize;
             let home = Vec2::new(12.0 + 22.0 * n as f32, BAR + 14.0 + 22.0 * n as f32);
             let at = (home + self.gm.moved[n]).clamp(
                 Vec2::new(60.0 - WINDOW, 0.0),
                 (screen - 40.0).max(Vec2::splat(60.0)),
             );
-            let prev = f.set_snap_origin(at);
+            let prev = pen.f.set_snap_origin(at);
             let mut p = Panel {
                 ui: &self.ui,
-                gfx,
-                f,
+                pen,
                 board,
-                dpi,
             };
             let (close, grip) = (Some(Action::Window(win)), Some(Action::Grip(win)));
             let width = if matches!(win, Win::Items | Win::Monsters) {
@@ -1802,15 +1788,15 @@ impl Game {
                 WINDOW
             };
             p.rows(WINS[n].1, at, width, rows, close, grip);
-            f.restore_snap_origin(prev);
+            pen.f.restore_snap_origin(prev);
         }
         self.gm.choices = choices;
         if self.gm.picker == Some(Picker::Map) {
-            self.map_picker(gfx, f, board, Vec2::new(at.x, BAR + 4.0), dpi);
+            self.map_picker(pen, board, Vec2::new(at.x, BAR + 4.0));
         }
     }
 
-    fn map_picker(&self, gfx: &mut Gfx, f: &mut Frame, board: &mut Board, at: Vec2, dpi: f32) {
+    fn map_picker(&self, pen: &mut Pen, board: &mut Board, at: Vec2) {
         let picker = Picker::Map;
         let now = self.current(picker);
         let (shown, cursor) = (self.picker_shown(), self.gm.cursor);
@@ -1818,10 +1804,8 @@ impl Game {
         let rows = Self::picker_rows(board, &self.gm.choices, picker, shown, now, cursor);
         let mut p = Panel {
             ui: &self.ui,
-            gfx,
-            f,
+            pen,
             board,
-            dpi,
         };
         p.rows("Maps", at, PICKER, rows, Some(Action::ClosePicker), None);
     }
@@ -1955,20 +1939,16 @@ impl Game {
 
     fn editor_panels(
         &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         board: &mut Board,
         screen: Vec2,
-        dpi: f32,
         cell: Option<String>,
     ) {
         let e = &self.gm.editor;
         let mut p = Panel {
             ui: &self.ui,
-            gfx,
-            f,
+            pen,
             board,
-            dpi,
         };
         p.window(Vec2::ZERO, Vec2::new(screen.x, BAR));
         let mut x = Vec2::new(PAD, 10.0);
@@ -2038,15 +2018,13 @@ impl Game {
         if self.gm.editor.picking_landing() {
             return;
         }
-        self.outline(gfx, f, board, dpi);
+        self.outline(pen, board);
         let inspector = Vec2::new(screen.x - WINDOW - 4.0, BAR + 4.0);
         if let Some((title, rows)) = self.inspector() {
             let mut p = Panel {
                 ui: &self.ui,
-                gfx,
-                f,
+                pen,
                 board,
-                dpi,
             };
             let close = Some(Action::ClosePicked);
             p.rows(title, inspector, WINDOW, rows, close, None);
@@ -2055,7 +2033,7 @@ impl Game {
         let left = Vec2::new(OUTLINE + 8.0, BAR + 4.0);
         let (title, at) = match picker {
             Picker::Map => {
-                self.map_picker(gfx, f, board, Vec2::new(4.0, BAR + 4.0), dpi);
+                self.map_picker(pen, board, Vec2::new(4.0, BAR + 4.0));
                 return;
             }
             Picker::NewNpc => ("New NPC", left),
@@ -2072,16 +2050,14 @@ impl Game {
         let rows = Self::picker_rows(board, &self.gm.choices, picker, shown, current, cursor);
         let mut p = Panel {
             ui: &self.ui,
-            gfx,
-            f,
+            pen,
             board,
-            dpi,
         };
         p.rows(title, at, PICKER, rows, Some(Action::ClosePicker), None);
     }
 
     /// The list of all that is on the map.
-    fn outline(&mut self, gfx: &mut Gfx, f: &mut Frame, board: &mut Board, dpi: f32) {
+    fn outline(&mut self, pen: &mut Pen, board: &mut Board) {
         let query = fold(board.value(Field::Outline));
         let o = &self.online;
         let place = |map: net::MapId, at: net::Cell| {
@@ -2169,10 +2145,8 @@ impl Game {
             .collect();
         let mut p = Panel {
             ui: &self.ui,
-            gfx,
-            f,
+            pen,
             board,
-            dpi,
         };
         let rows = vec![
             Row::Buttons(vec![
@@ -2330,7 +2304,7 @@ fn drop_pill(p: &mut Panel, map: &str, at: Vec2, width: f32, on: bool) -> f32 {
     let wide = p.pill(map, Action::Picker(Picker::Map), at, width, on);
     if let Some(path) = p.ui.picture("auction_downarrowpic", 0) {
         let arrow = at + Vec2::new(wide - 18.0, 2.0);
-        p.ui.pic(p.gfx, p.f, path, arrow);
+        p.ui.pic(p.pen, path, arrow);
     }
     wide
 }

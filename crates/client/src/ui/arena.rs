@@ -216,43 +216,25 @@ impl Ui {
 
     /// `s` centred on `x`, no wider than `w`.
     #[allow(clippy::too_many_arguments)]
-    fn arena_centred(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        s: &str,
-        (x, y): (f32, f32),
-        w: f32,
-        color: [f32; 4],
-        dpi: f32,
-    ) {
+    fn arena_centred(&self, pen: &mut Pen, s: &str, (x, y): (f32, f32), w: f32, color: [f32; 4]) {
         let px = self.font.fit(s, w, PX);
         let at = Vec2::new(x - self.font.width(s, px) / 2.0, y);
-        self.arena_text(gfx, f, s, at, px, color, dpi);
+        self.arena_text(pen, s, at, px, color);
     }
 
     /// Over the see-through frames, text needs its shadow.
     #[allow(clippy::too_many_arguments)]
-    fn arena_text(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        s: &str,
-        at: Vec2,
-        px: f32,
-        color: [f32; 4],
-        dpi: f32,
-    ) {
-        let at = f.snap_point(at);
-        self.font.draw(gfx, f, s, at + Vec2::ONE, px, BLACK, dpi);
-        self.font.draw(gfx, f, s, at, px, color, dpi);
+    fn arena_text(&self, pen: &mut Pen, s: &str, at: Vec2, px: f32, color: [f32; 4]) {
+        let at = pen.f.snap_point(at);
+        pen.text(&self.font, s, at + Vec2::ONE, px, BLACK);
+        pen.text(&self.font, s, at, px, color);
     }
 
     /// `art/{name}.png`, all of it.
-    pub(super) fn art(gfx: &mut Gfx, f: &mut Frame, name: &str, at: Vec2, size: Vec2) {
+    pub(super) fn art(pen: &mut Pen, name: &str, at: Vec2, size: Vec2) {
         let path = format!("art/{name}.png");
-        if gfx.texture_size(&path).is_some() {
-            f.quad(&path, at, size, [0.0, 0.0, 1.0, 1.0], WHITE);
+        if pen.gfx.texture_size(&path).is_some() {
+            pen.f.quad(&path, at, size, [0.0, 0.0, 1.0, 1.0], WHITE);
         }
     }
 
@@ -260,35 +242,50 @@ impl Ui {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn titled_panel(
         &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         key: &str,
         (at, size): (Vec2, Vec2),
         title: &str,
         crest: bool,
-        dpi: f32,
     ) {
         let rise = if crest { CREST_RISE } else { 0.0 };
         let top = at + Vec2::Y * rise;
-        self.panel(gfx, f, top, size - Vec2::Y * rise);
+        self.window(pen, top, size - Vec2::Y * rise);
         let middle = at.x + (size.x / 2.0).round();
         if crest {
             let at = Vec2::new(middle - CREST.x / 2.0, at.y);
-            Self::art(gfx, f, "arena_crest", at, CREST);
+            Self::art(pen, "arena_crest", at, CREST);
         }
-        self.title_word(
-            gfx,
-            f,
+        self.heading(
+            pen,
             title,
             Vec2::new(middle, top.y + 15.5),
             (size.x - 60.0, 16.0),
             GOLD,
-            dpi,
         );
         self.hot.push((key.into(), at, size, false));
     }
 
     /// A word on a button or a window's edge, its ink centred on `middle`.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn heading(
+        &self,
+        pen: &mut Pen,
+        s: &str,
+        middle: Vec2,
+        (w, px): (f32, f32),
+        color: [f32; 4],
+    ) {
+        let px = self.title.fit(s, w, px);
+        let at = pen
+            .f
+            .snap_point(middle - self.title.ink_center(s, px, pen.dpi));
+        for step in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
+            pen.text(&self.title, s, at + step, px, BLACK);
+        }
+        pen.text(&self.title, s, at, px, color);
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn title_word(
         &self,
@@ -296,51 +293,39 @@ impl Ui {
         f: &mut Frame,
         s: &str,
         middle: Vec2,
-        (w, px): (f32, f32),
+        fit: (f32, f32),
         color: [f32; 4],
         dpi: f32,
     ) {
-        let px = self.title.fit(s, w, px);
-        let at = f.snap_point(middle - self.title.ink_center(s, px, dpi));
-        for step in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
-            self.title.draw(gfx, f, s, at + step, px, BLACK, dpi);
-        }
-        self.title.draw(gfx, f, s, at, px, color, dpi);
+        self.heading(&mut Pen::new(gfx, f, dpi), s, middle, fit, color);
     }
 
     /// `word` on a band that fades out to both sides.
-    fn arena_heading(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        word: &str,
-        (at, w): (Vec2, f32),
-        dpi: f32,
-    ) {
+    fn arena_heading(&self, pen: &mut Pen, word: &str, (at, w): (Vec2, f32)) {
         const STEPS: u32 = 64;
         let step = w / STEPS as f32;
         for i in 0..STEPS {
             let edge = (i.min(STEPS - 1 - i) as f32 / 20.0).min(1.0);
             let [r, g, b] = BAND;
-            let from = f.snap_point(at + Vec2::X * (i as f32 * step));
-            let to = f.snap_point(at + Vec2::new((i + 1) as f32 * step, 17.0));
-            kit::fill(gfx, f, from, to - from, [r, g, b, edge * edge]);
+            let from = pen.f.snap_point(at + Vec2::X * (i as f32 * step));
+            let to = pen
+                .f
+                .snap_point(at + Vec2::new((i + 1) as f32 * step, 17.0));
+            pen.fill(from, to - from, [r, g, b, edge * edge]);
         }
         let middle = at + Vec2::new(w / 2.0, 8.5);
-        self.title_word(gfx, f, word, middle, (w - 20.0, 13.0), kit::CREAM, dpi);
+        self.heading(pen, word, middle, (w - 20.0, 13.0), kit::CREAM);
     }
 
     /// A button of `art`, darker while held.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn art_button(
         &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         key: &str,
         art: &str,
         (at, size): (Vec2, Vec2),
         (word, color): (&str, [f32; 4]),
-        dpi: f32,
     ) {
         let tint = if self.down.as_deref() == Some(key) {
             MENU_HELD
@@ -348,20 +333,12 @@ impl Ui {
             WHITE
         };
         let path = format!("art/{art}.png");
-        if gfx.texture_size(&path).is_some() {
-            f.quad(&path, at, size, [0.0, 0.0, 1.0, 1.0], tint);
+        if pen.gfx.texture_size(&path).is_some() {
+            pen.f.quad(&path, at, size, [0.0, 0.0, 1.0, 1.0], tint);
         }
         let color = std::array::from_fn(|i| color[i] * tint[i]);
         let px = if size.y <= SMALL.y { 12.0 } else { 15.0 };
-        self.title_word(
-            gfx,
-            f,
-            word,
-            at + size / 2.0,
-            (size.x - 12.0, px),
-            color,
-            dpi,
-        );
+        self.heading(pen, word, at + size / 2.0, (size.x - 12.0, px), color);
         self.hot.push((key.into(), at, size, true));
     }
 
@@ -369,52 +346,40 @@ impl Ui {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn word_button(
         &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         key: &str,
         place: (Vec2, Vec2),
         word: &str,
         look: Look,
-        dpi: f32,
     ) {
         let look = if look != Look::Off && self.down.as_deref() == Some(key) {
             Look::Held
         } else {
             look
         };
-        self.pill.draw_in(gfx, f, place, word, look, dpi);
+        self.pill.draw_in(pen, place, word, look);
         self.hot.push((key.into(), place.0, place.1, true));
     }
 
     /// A button that is only its picture.
     pub(super) fn art_icon(
         &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         key: &str,
         art: &str,
         (at, size): (Vec2, Vec2),
-        dpi: f32,
     ) {
-        self.art_button(gfx, f, key, art, (at, size), ("", WHITE), dpi);
+        self.art_button(pen, key, art, (at, size), ("", WHITE));
     }
 
     /// A dark field in a window, for what is listed or written in it.
-    pub(super) fn well(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
-        kit::fill(gfx, f, at, size, CARD);
-        kit::outline(gfx, f, at, size, kit::BRASS_DARK);
+    pub(super) fn well(pen: &mut Pen, at: Vec2, size: Vec2) {
+        pen.fill(at, size, CARD);
+        pen.outline(at, size, kit::BRASS_DARK);
     }
 
     /// An arrow button, or one to the end of the list; `on` for those to the right.
-    fn arena_turn(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        key: &str,
-        end: bool,
-        on: bool,
-        at: Vec2,
-    ) {
+    fn arena_turn(&mut self, pen: &mut Pen, key: &str, end: bool, on: bool, at: Vec2) {
         let path = if end {
             "art/button_start.png"
         } else {
@@ -425,44 +390,34 @@ impl Ui {
         } else {
             WHITE
         };
-        if gfx.texture_size(path).is_some() {
+        if pen.gfx.texture_size(path).is_some() {
             let (u0, u1) = if on { (1.0, 0.0) } else { (0.0, 1.0) };
-            f.quad(path, at, TURN, [u0, 0.0, u1, 1.0], tint);
+            pen.f.quad(path, at, TURN, [u0, 0.0, u1, 1.0], tint);
         }
         self.hot.push((key.into(), at, TURN, true));
     }
 
-    pub(super) fn close_button(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, at: Vec2) {
+    pub(super) fn close_button(&mut self, pen: &mut Pen, key: &str, at: Vec2) {
         let held = self.down.as_deref() == Some(key);
-        self.pic_button(
-            gfx,
-            f,
-            key,
-            "public_closesignbtn",
-            at,
-            Vec2::splat(16.0),
-            held,
-        );
+        self.picture_button(pen, key, "public_closesignbtn", at, Vec2::splat(16.0), held);
     }
 
-    fn arena_pic(&self, gfx: &mut Gfx, f: &mut Frame, section: &str, at: Vec2) {
+    fn arena_pic(&self, pen: &mut Pen, section: &str, at: Vec2) {
         if let Some(path) = self.picture(section, 0).map(str::to_owned) {
-            self.pic(gfx, f, &path, at);
+            self.pic(pen, &path, at);
         }
     }
 
-    fn arena_face(&self, gfx: &mut Gfx, f: &mut Frame, face: (u32, u16), at: Vec2, size: Vec2) {
+    fn arena_face(&self, pen: &mut Pen, face: (u32, u16), at: Vec2, size: Vec2) {
         let path = profile::face(face.0, face.1);
-        if gfx.texture_size(&path).is_some() {
-            f.sprite(&path, at, size);
-        }
+        pen.picture(&path, at, size);
     }
 
     /// A face in a wreath: cut round, in lines, for the ring to hide the steps.
-    fn arena_round_face(gfx: &mut Gfx, f: &mut Frame, face: (u32, u16), middle: Vec2, side: f32) {
+    fn arena_round_face(pen: &mut Pen, face: (u32, u16), middle: Vec2, side: f32) {
         const LINES: u32 = 32;
         let path = profile::face(face.0, face.1);
-        if gfx.texture_size(&path).is_none() {
+        if pen.gfx.texture_size(&path).is_none() {
             return;
         }
         for i in 0..LINES {
@@ -470,42 +425,44 @@ impl Ui {
             let half = (0.25 - ((v0 + v1) / 2.0 - 0.5).powi(2)).sqrt();
             let from = middle + Vec2::new(-half, v0 - 0.5) * side;
             let size = Vec2::new(2.0 * half, v1 - v0) * side;
-            f.quad(&path, from, size, [0.5 - half, v0, 0.5 + half, v1], WHITE);
+            pen.f
+                .quad(&path, from, size, [0.5 - half, v0, 0.5 + half, v1], WHITE);
         }
     }
 
     /// `n` in the arena's own digits, centred on `x`.
-    fn arena_number(&self, gfx: &mut Gfx, f: &mut Frame, n: u32, x: f32, y: f32) {
+    fn arena_number(&self, pen: &mut Pen, n: u32, x: f32, y: f32) {
         const DIGIT: f32 = 16.0;
         let digits = n.to_string();
         let left = x - digits.len() as f32 * DIGIT / 2.0;
         for (i, d) in digits.chars().enumerate() {
             let at = Vec2::new(left + i as f32 * DIGIT, y);
-            self.arena_pic(gfx, f, &format!("arena_num{d}"), at);
+            self.arena_pic(pen, &format!("arena_num{d}"), at);
         }
     }
 
     /// The board of the open tab.
-    pub(super) fn arena_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    pub(super) fn arena_window(&mut self, pen: &mut Pen) {
+        let now = self.clock;
         let Some(mode) = self.arena.open else { return };
         let Some(at) = self.at("0-402") else { return };
         let team = mode == ArenaMode::Team;
         let title = data::text("arena_title");
-        self.titled_panel(gfx, f, "0-402", (at, SIZE), title, true, dpi);
-        self.close_button(gfx, f, "402-3262", at + Vec2::new(627.0, 20.0));
+        self.titled_panel(pen, "0-402", (at, SIZE), title, true);
+        self.close_button(pen, "402-3262", at + Vec2::new(627.0, 20.0));
 
         let window = if team { "530" } else { "404" };
         let key = |id: u32| format!("{window}-{id}");
         let ground = Vec2::new(296.0, 396.0);
-        let (fights, _) = f.snap_rect(at + Vec2::new(353.0, 39.0), ground);
-        kit::fill(gfx, f, fights, ground, FIGHTS_GROUND);
+        let (fights, _) = pen.f.snap_rect(at + Vec2::new(353.0, 39.0), ground);
+        pen.fill(fights, ground, FIGHTS_GROUND);
         for (word, x, y, w) in [
             ("arena_personal", 12.0, 40.0, 340.0),
             ("arena_top", 12.0, 203.0, 340.0),
             ("arena_fights", 354.0, 40.0, 294.0),
         ] {
             let place = (at + Vec2::new(x, y), w);
-            self.arena_heading(gfx, f, data::text(word), place, dpi);
+            self.arena_heading(pen, data::text(word), place);
         }
         for (key, word, x, on) in [
             ("402-2541", "arena_solo", 16.0, !team),
@@ -517,7 +474,7 @@ impl Ui {
                 ("arena_tab", TAB_WORD)
             };
             let place = (at + Vec2::new(x, 440.0), TAB);
-            self.art_button(gfx, f, key, art, place, (data::text(word), color), dpi);
+            self.art_button(pen, key, art, place, (data::text(word), color));
         }
         let (id, word) = if matches!(self.arena.state, ArenaState::Idle) {
             (1572, "arena_sign_up")
@@ -530,34 +487,20 @@ impl Ui {
             (2562, "arena_ranking", 577.0, 407.0, SMALL),
         ] {
             let place = (at + Vec2::new(x, y), size);
-            self.word_button(gfx, f, &key(id), place, data::text(word), Look::Up, dpi);
+            self.word_button(pen, &key(id), place, data::text(word), Look::Up);
         }
-        self.arena_turn(
-            gfx,
-            f,
-            &key(1570),
-            false,
-            false,
-            at + Vec2::new(449.0, 408.0),
-        );
-        self.arena_turn(
-            gfx,
-            f,
-            &key(1571),
-            false,
-            true,
-            at + Vec2::new(527.0, 408.0),
-        );
+        self.arena_turn(pen, &key(1570), false, false, at + Vec2::new(449.0, 408.0));
+        self.arena_turn(pen, &key(1571), false, true, at + Vec2::new(527.0, 408.0));
 
         let Some(board) = self.arena.board.as_ref().filter(|b| b.mode == mode) else {
             return;
         };
         let me = &board.me;
         let frame = at + Vec2::new(40.0, 77.0);
-        Self::art(gfx, f, "portrait", frame, Vec2::splat(77.0));
-        self.arena_face(gfx, f, (me.body, me.face), frame + 6.0, Vec2::splat(65.0));
+        Self::art(pen, "portrait", frame, Vec2::splat(77.0));
+        self.arena_face(pen, (me.body, me.face), frame + 6.0, Vec2::splat(65.0));
         let name = (frame.x + 38.5, frame.y + 82.0);
-        self.arena_centred(gfx, f, &me.name, name, 110.0, WHITE, dpi);
+        self.arena_centred(pen, &me.name, name, 110.0, WHITE);
         let today = &board.today;
         for (i, (label, value)) in [
             ("arena_rank", rank(me.rank)),
@@ -578,9 +521,9 @@ impl Ui {
             let at = at + Vec2::new(150.0, 70.0 + i as f32 * 23.0);
             let label = data::text(label);
             let px = self.font.fit(label, 115.0, PX);
-            self.arena_text(gfx, f, label, at, px, WHITE, dpi);
+            self.arena_text(pen, label, at, px, WHITE);
             let at = at + Vec2::X * 120.0;
-            self.arena_text(gfx, f, &value, at, PX, GOLD, dpi);
+            self.arena_text(pen, &value, at, PX, GOLD);
         }
 
         for row in &board.top {
@@ -618,25 +561,23 @@ impl Ui {
                     } else {
                         Vec2::new(43.0, 61.0)
                     };
-                Self::arena_round_face(gfx, f, face, middle, side);
-                Self::art(gfx, f, art, wreath, size);
+                Self::arena_round_face(pen, face, middle, side);
+                Self::art(pen, art, wreath, size);
                 let x = middle.x;
-                self.title_word(
-                    gfx,
-                    f,
+                self.heading(
+                    pen,
                     &place,
                     Vec2::new(x, wreath.y + if i == 0 { 13.0 } else { 23.0 }),
                     (40.0, 15.0),
                     GOLD,
-                    dpi,
                 );
-                self.arena_centred(gfx, f, &row.name, (x, at.y + 322.0), 100.0, WHITE, dpi);
+                self.arena_centred(pen, &row.name, (x, at.y + 322.0), 100.0, WHITE);
             } else {
                 let frame = at + Vec2::new(22.0 + (i - 3) as f32 * 46.5, 357.0);
-                Self::art(gfx, f, "portrait_small", frame, Vec2::splat(37.0));
-                self.arena_face(gfx, f, face, frame + 2.0, Vec2::splat(33.0));
+                Self::art(pen, "portrait_small", frame, Vec2::splat(37.0));
+                self.arena_face(pen, face, frame + 2.0, Vec2::splat(33.0));
                 let at = (frame.x + 18.5, frame.y - 16.0);
-                self.arena_centred(gfx, f, &place, at, 37.0, GOLD, dpi);
+                self.arena_centred(pen, &place, at, 37.0, GOLD);
             }
         }
 
@@ -645,22 +586,22 @@ impl Ui {
             let y = at.y + 61.0 + i as f32 * 57.0;
             for (side, fighter) in sides.iter().enumerate() {
                 let at = Vec2::new(at.x + [373.0, 512.0][side], y);
-                let (card, size) = f.snap_rect(at - Vec2::Y * 1.0, Vec2::new(116.0, 54.0));
-                kit::fill(gfx, f, card, size, CARD);
-                kit::outline(gfx, f, card, size, CARD_EDGE);
+                let (card, size) = pen.f.snap_rect(at - Vec2::Y * 1.0, Vec2::new(116.0, 54.0));
+                pen.fill(card, size, CARD);
+                pen.outline(card, size, CARD_EDGE);
                 if team {
-                    self.arena_team(gfx, f, fighter, at, dpi);
+                    self.arena_team(pen, fighter, at);
                     continue;
                 }
                 let frame = at + Vec2::new([75.0, 5.0][side], 0.0);
-                Self::art(gfx, f, "portrait_small", frame, Vec2::splat(37.0));
+                Self::art(pen, "portrait_small", frame, Vec2::splat(37.0));
                 let face = (fighter.body, fighter.face);
-                self.arena_face(gfx, f, face, frame + 2.0, Vec2::splat(33.0));
+                self.arena_face(pen, face, frame + 2.0, Vec2::splat(33.0));
                 let name = (at.x + [66.0, 51.0][side], y + 36.0);
-                self.arena_centred(gfx, f, &fighter.name, name, 112.0, WHITE, dpi);
+                self.arena_centred(pen, &fighter.name, name, 112.0, WHITE);
             }
             let versus = Vec2::new(at.x + 485.5, y + 10.0);
-            Self::art(gfx, f, "arena_versus", versus, Vec2::new(31.0, 20.0));
+            Self::art(pen, "arena_versus", versus, Vec2::new(31.0, 20.0));
         }
         let page = format!(
             "{}/{}",
@@ -668,7 +609,7 @@ impl Ui {
             pages(board.fights.len(), FIGHTS)
         );
         let middle = (at.x + 501.0, at.y + 410.0);
-        self.arena_centred(gfx, f, &page, middle, 46.0, WHITE, dpi);
+        self.arena_centred(pen, &page, middle, 46.0, WHITE);
 
         let (status, waited) = match self.arena.state {
             ArenaState::Idle => ("arena_not_joined", None),
@@ -687,49 +628,42 @@ impl Ui {
         let mut at = at + Vec2::new(17.0, 411.0);
         for (label, value) in lines {
             let label = data::text(label);
-            self.arena_text(gfx, f, label, at, PX, WHITE, dpi);
+            self.arena_text(pen, label, at, PX, WHITE);
             at.x += self.font.width(label, PX) + 5.0;
-            self.arena_text(gfx, f, &value, at, PX, GOLD, dpi);
+            self.arena_text(pen, &value, at, PX, GOLD);
             at.x += self.font.width(&value, PX) + 10.0;
         }
     }
 
-    fn arena_team(&self, gfx: &mut Gfx, f: &mut Frame, side: &ArenaSide, at: Vec2, dpi: f32) {
+    fn arena_team(&self, pen: &mut Pen, side: &ArenaSide, at: Vec2) {
         let middle = at.x + 58.0;
         let leader = data::text("arena_leader");
-        self.arena_centred(gfx, f, leader, (middle, at.y + 1.0), 100.0, WHITE, dpi);
-        self.arena_centred(gfx, f, &side.name, (middle, at.y + 17.0), 100.0, GOLD, dpi);
+        self.arena_centred(pen, leader, (middle, at.y + 1.0), 100.0, WHITE);
+        self.arena_centred(pen, &side.name, (middle, at.y + 17.0), 100.0, GOLD);
         let members = format!("{} {}", data::text("arena_members"), side.fighters);
-        self.arena_centred(gfx, f, &members, (middle, at.y + 33.0), 100.0, WHITE, dpi);
+        self.arena_centred(pen, &members, (middle, at.y + 33.0), 100.0, WHITE);
     }
 
     /// The lines of a list from `at`, every other one darker.
-    fn arena_stripes(gfx: &mut Gfx, f: &mut Frame, at: Vec2, w: f32, lines: usize) {
+    fn arena_stripes(pen: &mut Pen, at: Vec2, w: f32, lines: usize) {
         for i in (1..lines).step_by(2) {
             let at = at + Vec2::Y * (i as f32 * RANKING_LINE);
-            let (at, size) = f.snap_rect(at, Vec2::new(w, RANKING_LINE));
-            kit::fill(gfx, f, at, size, STRIPE);
+            let (at, size) = pen.f.snap_rect(at, Vec2::new(w, RANKING_LINE));
+            pen.fill(at, size, STRIPE);
         }
     }
 
     /// The columns of a list, each heading centred over its middle.
-    fn arena_columns(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        (at, w): (Vec2, f32),
-        columns: &[(&str, f32, f32)],
-        dpi: f32,
-    ) {
-        self.arena_heading(gfx, f, "", (at, w), dpi);
+    fn arena_columns(&self, pen: &mut Pen, (at, w): (Vec2, f32), columns: &[(&str, f32, f32)]) {
+        self.arena_heading(pen, "", (at, w));
         for &(word, x, w) in columns {
             let word = data::text(word).trim_end_matches(':');
             let at = (at.x + x, at.y + 2.0);
-            self.arena_centred(gfx, f, word, at, w, kit::CREAM, dpi);
+            self.arena_centred(pen, word, at, w, kit::CREAM);
         }
     }
 
-    pub(super) fn arena_ranking(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+    pub(super) fn arena_ranking(&mut self, pen: &mut Pen) {
         let Some(r) = &self.arena.ranking else { return };
         let window = match r.mode {
             ArenaMode::Solo => "406",
@@ -738,19 +672,14 @@ impl Ui {
         let mode = r.mode;
         let frame = format!("0-{window}");
         let Some(at) = self.at(&frame) else { return };
-        let at = f.snap_point(at);
+        let at = pen.f.snap_point(at);
         let size = Vec2::new(490.0, 326.0);
         let title = data::text(match mode {
             ArenaMode::Solo => "arena_solo_ranking",
             ArenaMode::Team => "arena_team_ranking",
         });
-        self.titled_panel(gfx, f, &frame, (at, size), title, true, dpi);
-        self.close_button(
-            gfx,
-            f,
-            &format!("{window}-1669"),
-            at + Vec2::new(457.0, 20.0),
-        );
+        self.titled_panel(pen, &frame, (at, size), title, true);
+        self.close_button(pen, &format!("{window}-1669"), at + Vec2::new(457.0, 20.0));
         for (id, end, on, x) in [
             (2600, true, false, 160.0),
             (2601, false, false, 190.0),
@@ -758,7 +687,7 @@ impl Ui {
             (2603, true, true, 304.0),
         ] {
             let at = at + Vec2::new(x, 286.0);
-            self.arena_turn(gfx, f, &format!("{window}-{id}"), end, on, at);
+            self.arena_turn(pen, &format!("{window}-{id}"), end, on, at);
         }
         let Some(r) = &self.arena.ranking else { return };
         let columns = [
@@ -770,9 +699,9 @@ impl Ui {
             ("arena_honor", 430.0, 64.0),
         ];
         let list = at + Vec2::new(12.0, 40.0);
-        self.arena_columns(gfx, f, (list, 466.0), &columns, dpi);
+        self.arena_columns(pen, (list, 466.0), &columns);
         let lines = list + Vec2::Y * 24.0;
-        Self::arena_stripes(gfx, f, lines, 466.0, net::ARENA_PAGE);
+        Self::arena_stripes(pen, lines, 466.0, net::ARENA_PAGE);
         let mine = self.arena.board.as_ref().map(|b| &b.me.name);
         for (i, row) in r.rows.iter().enumerate() {
             let y = lines.y + 4.0 + i as f32 * RANKING_LINE;
@@ -788,17 +717,18 @@ impl Ui {
             ];
             for (s, (_, x, w)) in cells.iter().zip(columns) {
                 let color = if mine == Some(&row.name) { GOLD } else { WHITE };
-                self.arena_centred(gfx, f, s, (list.x + x, y), w, color, dpi);
+                self.arena_centred(pen, s, (list.x + x, y), w, color);
             }
         }
         let count = pages(r.total as usize, net::ARENA_PAGE);
         let page = format!("{}/{count}", r.page + 1);
         let middle = (at.x + 245.0, at.y + 288.0);
-        self.arena_centred(gfx, f, &page, middle, 54.0, WHITE, dpi);
+        self.arena_centred(pen, &page, middle, 54.0, WHITE);
     }
 
     /// An opponent is found: answer in time.
-    pub(super) fn arena_call(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    pub(super) fn arena_call(&mut self, pen: &mut Pen) {
+        let now = self.clock;
         let ArenaState::Called {
             mode,
             left_ms,
@@ -810,19 +740,19 @@ impl Ui {
             return;
         };
         let Some(at) = self.at("0-407") else { return };
-        let at = f.snap_point(at);
+        let at = pen.f.snap_point(at);
         let size = self.size("0-407");
         let title = data::text("arena_countdown");
-        self.titled_panel(gfx, f, "0-407", (at, size), title, false, dpi);
+        self.titled_panel(pen, "0-407", (at, size), title, false);
         let secs = self.arena.left(left_ms, now).div_ceil(1000);
-        self.arena_number(gfx, f, secs, at.x + size.x / 2.0, at.y + 32.0);
+        self.arena_number(pen, secs, at.x + size.x / 2.0, at.y + 32.0);
         if accepted {
             let lines = self
                 .font
                 .wrap(data::text("arena_wait_for"), size.x - 40.0, PX);
             for (i, line) in lines.iter().enumerate() {
                 let at = (at.x + size.x / 2.0, at.y + 62.0 + i as f32 * 15.0);
-                self.arena_centred(gfx, f, line, at, size.x, WHITE, dpi);
+                self.arena_centred(pen, line, at, size.x, WHITE);
             }
         } else if leads {
             for (key, word, x) in [
@@ -830,7 +760,7 @@ impl Ui {
                 ("407-2689", "arena_quit", 160.0),
             ] {
                 let place = (at + Vec2::new(x, 68.0), SMALL);
-                self.word_button(gfx, f, key, place, data::text(word), Look::Up, dpi);
+                self.word_button(pen, key, place, data::text(word), Look::Up);
             }
         }
 
@@ -843,7 +773,7 @@ impl Ui {
             let Some(rival) = rivals.first() else { return };
             let at = at + Vec2::new(0.0, size.y + 4.0);
             let size = Vec2::new(size.x, 90.0);
-            self.titled_panel(gfx, f, "0-407", (at, size), title, false, dpi);
+            self.titled_panel(pen, "0-407", (at, size), title, false);
             for (i, (label, value)) in [
                 ("arena_name", rival.name.clone()),
                 ("arena_rank", rank(rival.rank)),
@@ -856,14 +786,14 @@ impl Ui {
                 let at =
                     at + Vec2::new(20.0 + (i % 2) as f32 * 135.0, 35.0 + (i / 2) as f32 * 22.0);
                 let label = data::text(label);
-                self.arena_text(gfx, f, label, at, PX, WHITE, dpi);
+                self.arena_text(pen, label, at, PX, WHITE);
                 let at = at + Vec2::X * (self.font.width(label, PX) + 5.0);
-                self.arena_text(gfx, f, &value, at, PX, GOLD, dpi);
+                self.arena_text(pen, &value, at, PX, GOLD);
             }
         } else {
             let team = Vec2::new(420.0, 54.0 + rivals.len() as f32 * RANKING_LINE + 14.0);
             let at = at + Vec2::new(((size.x - team.x) / 2.0).round(), size.y + 4.0);
-            self.titled_panel(gfx, f, "0-407", (at, team), title, false, dpi);
+            self.titled_panel(pen, "0-407", (at, team), title, false);
             let columns = [
                 ("arena_name", 65.0, 110.0),
                 ("arena_level", 148.0, 50.0),
@@ -872,9 +802,9 @@ impl Ui {
                 ("arena_points", 358.0, 72.0),
             ];
             let list = at + Vec2::new(12.0, 28.0);
-            self.arena_columns(gfx, f, (list, 396.0), &columns, dpi);
+            self.arena_columns(pen, (list, 396.0), &columns);
             let lines = list + Vec2::Y * 24.0;
-            Self::arena_stripes(gfx, f, lines, 396.0, rivals.len());
+            Self::arena_stripes(pen, lines, 396.0, rivals.len());
             for (i, rival) in rivals.iter().enumerate() {
                 let y = lines.y + 4.0 + i as f32 * RANKING_LINE;
                 let class = self.profession_name(Profession(rival.profession));
@@ -886,18 +816,21 @@ impl Ui {
                     data::number(rival.points),
                 ];
                 for (s, (_, x, w)) in cells.iter().zip(columns) {
-                    self.arena_centred(gfx, f, s, (list.x + x, y), w, WHITE, dpi);
+                    self.arena_centred(pen, s, (list.x + x, y), w, WHITE);
                 }
             }
         }
     }
 
     /// `Arena_TipPic`: a frame in nine, its corners' columns in order.
-    fn arena_frame(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
+    fn arena_frame(&self, pen: &mut Pen, at: Vec2, size: Vec2) {
         let paths: Vec<String> = (0..9)
             .filter_map(|i| self.picture("arena_tippic", i).map(str::to_owned))
             .collect();
-        let sizes: Vec<Vec2> = paths.iter().filter_map(|p| gfx.texture_size(p)).collect();
+        let sizes: Vec<Vec2> = paths
+            .iter()
+            .filter_map(|p| pen.gfx.texture_size(p))
+            .collect();
         if sizes.len() < 9 {
             return;
         }
@@ -907,7 +840,8 @@ impl Ui {
         for (column, w) in widths.into_iter().enumerate() {
             let mut y = at.y;
             for (row, h) in heights.into_iter().enumerate() {
-                f.sprite(&paths[column * 3 + row], Vec2::new(x, y), Vec2::new(w, h));
+                pen.f
+                    .sprite(&paths[column * 3 + row], Vec2::new(x, y), Vec2::new(w, h));
                 y += h;
             }
             x += w;
@@ -915,7 +849,8 @@ impl Ui {
     }
 
     /// The fight under way: both sides' damage, the time and the way out.
-    pub(super) fn arena_score(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    pub(super) fn arena_score(&mut self, pen: &mut Pen) {
+        let now = self.clock;
         let ArenaState::Fighting {
             names,
             ready_ms,
@@ -927,34 +862,34 @@ impl Ui {
         };
         let Some(at) = self.at("0-411") else { return };
         let size = self.size("0-411");
-        self.arena_frame(gfx, f, at, size);
+        self.arena_frame(pen, at, size);
         let middle = at.x + size.x / 2.0;
-        self.arena_pic(gfx, f, "arena_vslpic", Vec2::new(middle - 8.0, at.y + 16.0));
+        self.arena_pic(pen, "arena_vslpic", Vec2::new(middle - 8.0, at.y + 16.0));
         for (i, name) in names.iter().enumerate() {
             let x = at.x + size.x * [0.24, 0.76][i];
-            self.arena_centred(gfx, f, name, (x, at.y + 8.0), 125.0, WHITE, dpi);
+            self.arena_centred(pen, name, (x, at.y + 8.0), 125.0, WHITE);
             let score = data::number(self.arena.score[i]);
             let place = Vec2::new(x, at.y + 37.0);
-            self.title_word(gfx, f, &score, place, (110.0, 21.0), GOLD, dpi);
+            self.heading(pen, &score, place, (110.0, 21.0), GOLD);
         }
         // The fight's time stands still until they're ready.
         let left = self.arena.left(*left_ms, now).min(left_ms - ready_ms);
         let left = clock(left);
         let place = Vec2::new(middle, at.y + 43.0);
-        self.title_word(gfx, f, &left, place, (60.0, 15.0), WHITE, dpi);
+        self.heading(pen, &left, place, (60.0, 15.0), WHITE);
         self.hot.push(("0-411".into(), at, size, false));
         if self.arena.result.is_none() {
             let place = (Vec2::new(at.x + size.x + 4.0, at.y + 2.0), SMALL);
             let word = data::text("arena_quit");
-            self.word_button(gfx, f, "412-2482", place, word, Look::Up, dpi);
+            self.word_button(pen, "412-2482", place, word, Look::Up);
         }
         if self.arena.quitting && self.arena.result.is_none() {
             let at = at + Vec2::new(0.0, size.y + 6.0);
-            self.arena_frame(gfx, f, at, size);
+            self.arena_frame(pen, at, size);
             self.hot.push(("0-411".into(), at, size, false));
             let question = data::text("arena_quit_question");
             let place = (middle, at.y + 10.0);
-            self.arena_centred(gfx, f, question, place, size.x - 20.0, WHITE, dpi);
+            self.arena_centred(pen, question, place, size.x - 20.0, WHITE);
             for (key, label, x) in [
                 ("arena-quit", "arena_quit", 0.27),
                 ("arena-stay", "arena_stay", 0.73),
@@ -962,15 +897,13 @@ impl Ui {
                 let down = self.down.as_deref() == Some(key);
                 let at = Vec2::new(at.x + size.x * x - 50.0, at.y + 34.0);
                 let label = data::text(label);
-                let button = self
-                    .pill
-                    .draw(gfx, f, at, 100.0, label, Look::held(down), dpi);
+                let button = self.pill.show(pen, at, 100.0, label, Look::held(down));
                 self.hot.push((key.into(), at, button, true));
             }
         }
     }
 
-    pub(super) fn arena_result(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+    pub(super) fn arena_result(&mut self, pen: &mut Pen) {
         let Some((won, points, change, _)) = self.arena.result else {
             return;
         };
@@ -981,19 +914,19 @@ impl Ui {
         } else {
             ("arena_defeat", "arena_lost", [0.36, 0.33, 0.24, 1.0])
         };
-        Self::art(gfx, f, art, at, Vec2::new(305.0, 155.0));
+        Self::art(pen, art, at, Vec2::new(305.0, 155.0));
         self.hot.push(("0-408".into(), at, size, false));
         let word = data::text(word);
         let middle = at + Vec2::new(152.5, 58.0);
-        self.title_word(gfx, f, word, middle, (230.0, 34.0), color, dpi);
+        self.heading(pen, word, middle, (230.0, 34.0), color);
         let points = data::number(points);
         let line = data::text("arena_score").replace("%s", &format!("{points} ({change:+})"));
         let middle = at.x + 152.5;
         let ink = if won { [0.08, 0.01, 0.0, 1.0] } else { WHITE };
         let px = self.font.fit(&line, 240.0, 17.0);
         let left = middle - self.font.width(&line, px) / 2.0;
-        let place = f.snap_point(Vec2::new(left, at.y + 88.0));
-        self.font.draw(gfx, f, &line, place, px, ink, dpi);
+        let place = pen.f.snap_point(Vec2::new(left, at.y + 88.0));
+        pen.text(&self.font, &line, place, px, ink);
         // Until they're home, there's no signing up again.
         if !self.arena.fighting() {
             for (key, word, x) in [
@@ -1001,7 +934,7 @@ impl Ui {
                 ("408-2482", "arena_exit", 166.0),
             ] {
                 let place = (at + Vec2::new(x, 119.0), SMALL);
-                self.word_button(gfx, f, key, place, data::text(word), Look::Up, dpi);
+                self.word_button(pen, key, place, data::text(word), Look::Up);
             }
         }
     }

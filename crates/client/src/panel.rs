@@ -5,9 +5,9 @@ use std::ops::Range;
 use glam::Vec2;
 use winit::keyboard::KeyCode;
 
-use crate::gfx::{Frame, Gfx};
+use crate::gfx::Frame;
 use crate::gm::Action;
-use crate::kit::{self, BRASS, BRASS_DARK, CREAM, Look};
+use crate::kit::{self, BRASS, BRASS_DARK, CREAM, Look, Pen};
 use crate::text::PX;
 use crate::ui::{TextInput, Ui};
 
@@ -303,19 +303,17 @@ impl<A: Copy + PartialEq> Board<A> {
 const TRACK: [f32; 4] = kit::rgb(0x2c, 0xb4, 0xc4);
 const KNOB: f32 = 15.0;
 
-pub(crate) struct Panel<'a, A = Action> {
+pub(crate) struct Panel<'a, 'b, A = Action> {
     pub ui: &'a Ui,
-    pub gfx: &'a mut Gfx,
-    pub f: &'a mut Frame,
+    pub pen: &'a mut Pen<'b>,
     pub board: &'a mut Board<A>,
-    pub dpi: f32,
 }
 
-impl<A: Copy + PartialEq> Panel<'_, A> {
+impl<A: Copy + PartialEq> Panel<'_, '_, A> {
     pub fn text(&mut self, s: &str, at: Vec2, px: f32, color: [f32; 4]) {
         let font = &self.ui.font;
-        font.draw(self.gfx, self.f, s, at + Vec2::ONE, px, BLACK, self.dpi);
-        font.draw(self.gfx, self.f, s, at, px, color, self.dpi);
+        self.pen.text(font, s, at + Vec2::ONE, px, BLACK);
+        self.pen.text(font, s, at, px, color);
     }
 
     pub fn width(&self, s: &str) -> f32 {
@@ -337,7 +335,7 @@ impl<A: Copy + PartialEq> Panel<'_, A> {
 
     fn picture(&mut self, section: &str, frame: usize, at: Vec2) {
         if let Some(path) = self.ui.picture(section, frame) {
-            self.ui.pic(self.gfx, self.f, path, at);
+            self.ui.pic(self.pen, path, at);
         }
     }
 
@@ -357,7 +355,7 @@ impl<A: Copy + PartialEq> Panel<'_, A> {
     /// The window's frame and ground.
     pub fn window(&mut self, at: Vec2, size: Vec2) {
         self.board.windows.push((at, size));
-        self.ui.small_window(self.gfx, self.f, at, size);
+        self.ui.small_window(self.pen, at, size);
     }
 
     /// The part `from` of `SmallwindowBG` at any size, its corners `c` whole.
@@ -365,7 +363,7 @@ impl<A: Copy + PartialEq> Panel<'_, A> {
         let Some(path) = self.ui.picture("smallwindow_smallwindowbg", 0) else {
             return;
         };
-        let Some(tex) = self.gfx.texture_size(path) else {
+        let Some(tex) = self.pen.gfx.texture_size(path) else {
             return;
         };
         let cuts = |lo: f32, hi: f32, len: f32| {
@@ -378,14 +376,15 @@ impl<A: Copy + PartialEq> Panel<'_, A> {
         for (y, h, v0, v1) in cuts(from.0.y, from.1.y, size.y) {
             for (x, w, u0, u1) in cuts(from.0.x, from.1.x, size.x) {
                 let uv = [u0 / tex.x, v0 / tex.y, u1 / tex.x, v1 / tex.y];
-                self.f
+                self.pen
+                    .f
                     .quad(path, at + Vec2::new(x, y), Vec2::new(w, h), uv, [1.0; 4]);
             }
         }
     }
 }
 
-impl Panel<'_> {
+impl Panel<'_, '_> {
     /// A window of `rows` under its title, moved by `grip`; its size.
     pub fn rows(
         &mut self,
@@ -410,16 +409,8 @@ impl Panel<'_> {
             .min(PX + 1.0);
         let x = ((width - font.width(title, px)) / 2.0).round();
         let pos = at + Vec2::new(x, 11.0);
-        font.draw(
-            self.gfx,
-            self.f,
-            title,
-            pos + Vec2::ONE,
-            px,
-            BLACK,
-            self.dpi,
-        );
-        font.draw(self.gfx, self.f, title, pos, px, BRASS, self.dpi);
+        self.pen.text(font, title, pos + Vec2::ONE, px, BLACK);
+        self.pen.text(font, title, pos, px, BRASS);
         if let Some(close) = close {
             self.close(close, at + Vec2::new(width - PAD - 15.0, 11.0));
         }
@@ -433,14 +424,14 @@ impl Panel<'_> {
     }
 }
 
-impl<A: Copy + PartialEq> Panel<'_, A> {
+impl<A: Copy + PartialEq> Panel<'_, '_, A> {
     pub fn close(&mut self, action: A, at: Vec2) {
         let over = self.control(action, at - 3.0, Vec2::splat(21.0));
         self.picture("button5", over as usize, at);
     }
 }
 
-impl Panel<'_> {
+impl Panel<'_, '_> {
     fn row(&mut self, row: Row, at: Vec2, width: f32) {
         let text = at + Vec2::Y * 5.0;
         let right = at + Vec2::X * LABEL;
@@ -451,7 +442,7 @@ impl Panel<'_> {
                 let w = self.width(s) + 8.0;
                 let line = at + Vec2::new(w, 14.0);
                 let size = Vec2::new((width - w).max(0.0), 1.0);
-                kit::fill(self.gfx, self.f, line, size, BRASS_DARK);
+                self.pen.fill(line, size, BRASS_DARK);
             }
             Row::Line(label, value) => {
                 self.text(label, at + Vec2::Y, PX, BRASS);
@@ -552,30 +543,28 @@ impl Panel<'_> {
                     let Some(action) = e.action else { continue };
                     let over = self.control(action, at, Vec2::splat(CELL));
                     if let Icon::Picture(path) = e.icon
-                        && self.gfx.texture_size(path).is_some()
+                        && self.pen.gfx.texture_size(path).is_some()
                     {
-                        self.f.sprite(path, at + 2.0, Vec2::splat(CELL - 4.0));
+                        self.pen.f.sprite(path, at + 2.0, Vec2::splat(CELL - 4.0));
                     }
                     if over || e.on {
                         let line = if e.on { CREAM } else { BRASS };
-                        kit::outline(self.gfx, self.f, at, Vec2::splat(CELL), line);
+                        self.pen.outline(at, Vec2::splat(CELL), line);
                     }
                 }
             }
             Row::Picture(path, action) => {
                 let size = Vec2::splat(68.0);
                 let over = self.control(action, right, size);
-                kit::inset(self.gfx, self.f, right, size);
-                if self.gfx.texture_size(&path).is_some() {
-                    self.f.sprite(&path, right + 2.0, size - 4.0);
-                }
+                self.pen.inset(right, size);
+                self.pen.picture(&path, right + 2.0, size - 4.0);
                 if over {
-                    kit::outline(self.gfx, self.f, right, size, CREAM);
+                    self.pen.outline(right, size, CREAM);
                 }
             }
             Row::Graph(times) => {
                 let size = Vec2::new(width, 48.0);
-                kit::inset(self.gfx, self.f, at, size);
+                self.pen.inset(at, size);
                 let steady = 1000.0 / 60.0;
                 let bar = (size.x - 2.0) / times.len().max(1) as f32;
                 for (i, ms) in times.into_iter().enumerate() {
@@ -588,7 +577,7 @@ impl Panel<'_> {
                         BRASS_DARK
                     };
                     let at = at + Vec2::new(1.0 + i as f32 * bar, size.y - 1.0 - h);
-                    kit::fill(self.gfx, self.f, at, Vec2::new(bar, h), color);
+                    self.pen.fill(at, Vec2::new(bar, h), color);
                 }
             }
         }
@@ -621,7 +610,7 @@ impl Panel<'_> {
         let h = (tall * shown as f32 / total as f32).max(16.0);
         let y = (tall - h) * offset / (total - shown) as f32;
         let knob = well + Vec2::new(2.0, 2.0 + y);
-        kit::fill(self.gfx, self.f, knob, Vec2::new(6.0, h - 4.0), BRASS_DARK);
+        self.pen.fill(knob, Vec2::new(6.0, h - 4.0), BRASS_DARK);
         size.x - 24.0
     }
 
@@ -633,26 +622,28 @@ impl Panel<'_> {
         };
         let over = self.control(action, at, size);
         if e.on {
-            kit::fill(self.gfx, self.f, at, size, CHOSEN);
+            self.pen.fill(at, size, CHOSEN);
         } else if over {
-            kit::fill(self.gfx, self.f, at, size, HOVER);
+            self.pen.fill(at, size, HOVER);
         }
         let x = match e.icon {
             Icon::None => 5.0,
             Icon::Item(id) => {
                 let at = at + Vec2::new(3.0, 0.0);
                 let size = Vec2::splat(20.0);
-                self.ui.icon_at(self.gfx, self.f, id, at, size, 19.0);
+                self.ui.icon_at(self.pen, id, at, size, 19.0);
                 27.0
             }
             Icon::Picture(path) => {
-                if self.gfx.texture_size(path).is_some() {
-                    self.f.sprite(path, at + Vec2::X * 3.0, Vec2::splat(20.0));
+                if self.pen.gfx.texture_size(path).is_some() {
+                    self.pen
+                        .f
+                        .sprite(path, at + Vec2::X * 3.0, Vec2::splat(20.0));
                 }
                 27.0
             }
             Icon::Mark(color) => {
-                mark(self.f, at + Vec2::new(11.0, 10.0), 5.0, color);
+                mark(self.pen.f, at + Vec2::new(11.0, 10.0), 5.0, color);
                 21.0
             }
         };
@@ -663,7 +654,7 @@ impl Panel<'_> {
     }
 }
 
-impl<A: Copy + PartialEq> Panel<'_, A> {
+impl<A: Copy + PartialEq> Panel<'_, '_, A> {
     pub fn pill(&mut self, label: &str, action: A, at: Vec2, width: f32, on: bool) -> f32 {
         let width = if width > 0.0 {
             width
@@ -678,8 +669,7 @@ impl<A: Copy + PartialEq> Panel<'_, A> {
         } else {
             Look::Up
         };
-        let (ui, gfx, f) = (self.ui, &mut *self.gfx, &mut *self.f);
-        ui.pill.draw(gfx, f, at, width, label, look, self.dpi);
+        self.ui.pill.show(self.pen, at, width, label, look);
         width
     }
 
@@ -727,9 +717,9 @@ impl<A: Copy + PartialEq> Panel<'_, A> {
         let over = self.control(action, at, Vec2::new(width, ROW));
         let along = along.clamp(0.0, 1.0);
         let track = (at + Vec2::Y * 9.0, Vec2::new(width, 6.0));
-        kit::inset(self.gfx, self.f, track.0, track.1);
+        self.pen.inset(track.0, track.1);
         let run = Vec2::new((along * (width - KNOB) + KNOB / 2.0).round(), 4.0);
-        kit::fill(self.gfx, self.f, track.0 + 1.0, run, TRACK);
+        self.pen.fill(track.0 + 1.0, run, TRACK);
         let held = self.board.pressed == Some(action);
         let frame = if held { 2 } else { over as usize };
         let x = (along * (width - KNOB)).round();
@@ -737,15 +727,15 @@ impl<A: Copy + PartialEq> Panel<'_, A> {
     }
 }
 
-impl Panel<'_> {
+impl Panel<'_, '_> {
     fn input(&mut self, field: Field, at: Vec2, width: f32) {
         let size = Vec2::new(width, 22.0);
         let over = self.control(Action::Edit(field), at, size);
         let focused = self.board.focus == Some(field);
-        kit::inset(self.gfx, self.f, at, size);
+        self.pen.inset(at, size);
         if focused || over {
             let line = if focused { CREAM } else { BRASS };
-            kit::outline(self.gfx, self.f, at, size, line);
+            self.pen.outline(at, size, line);
         }
         let input = &self.board.inputs[field as usize];
         let (text, cursor) = (input.text.clone(), input.cursor);
@@ -770,7 +760,7 @@ impl Panel<'_> {
                 (self.width(&text[start..cursor]), 1.0, CREAM)
             };
             let at = pos + Vec2::new(x, -1.0);
-            kit::fill(self.gfx, self.f, at, Vec2::new(w, 16.0), color);
+            self.pen.fill(at, Vec2::new(w, 16.0), color);
         }
         self.text(shown, pos, PX, CREAM);
         if field == Field::Search || field == Field::Outline {

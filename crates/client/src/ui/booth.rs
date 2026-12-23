@@ -139,17 +139,10 @@ impl Ui {
         });
     }
 
-    pub(super) fn booth_start_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+    pub(super) fn booth_start_window(&mut self, pen: &mut Pen) {
         if self.booth_ask.is_some() {
             let ask = data::text("booth_start");
-            self.confirm(
-                gfx,
-                f,
-                dpi,
-                ASK_KEY,
-                ask,
-                ["booth-start-ok", "booth-start-cancel"],
-            );
+            self.confirm(pen, ASK_KEY, ask, ["booth-start-ok", "booth-start-cancel"]);
         }
     }
 
@@ -196,6 +189,7 @@ impl Ui {
     /// `CDlgXp::SetBooth()`: Quit Booth (`XpSkillType2`) and Open Booth (`XpSkillType3`)
     /// buttons in the same bottom-right slot as the Revive button.
     pub fn booth_buttons(&mut self, gfx: &mut Gfx, f: &mut Frame) {
+        let pen = &mut Pen::new(gfx, f, f.snap);
         let Some(b) = &self.booth else { return };
         if !b.data.mine {
             return;
@@ -205,14 +199,14 @@ impl Ui {
         let size = Vec2::splat(SPELL_CELL);
         let quit_at = corner - size;
         if let Some(path) = self.picture("xpskilltype2", 0)
-            && draw_part(gfx, f, path, quit_at, size, (0.0, SPELL_CELL))
+            && draw_part(pen, path, quit_at, size, (0.0, SPELL_CELL))
         {
             self.hot.push(("booth-quit".into(), quit_at, size, true));
         }
         if hidden {
             let open_at = quit_at - Vec2::new(SPELL_CELL + 4.0, 0.0);
             if let Some(path) = self.picture("xpskilltype3", 0)
-                && draw_part(gfx, f, path, open_at, size, (0.0, SPELL_CELL))
+                && draw_part(pen, path, open_at, size, (0.0, SPELL_CELL))
             {
                 self.hot.push(("booth-reopen".into(), open_at, size, true));
             }
@@ -303,7 +297,7 @@ impl Ui {
         true
     }
 
-    pub(super) fn booth_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    pub(super) fn booth_window(&mut self, pen: &mut Pen) {
         let Some(b) = &self.booth else { return };
         if !b.visible {
             return;
@@ -334,12 +328,12 @@ impl Ui {
                 data::text("booth_title").replace("%s", &owner_name)
             )
         };
-        self.titled_panel(gfx, f, WINDOW_KEY, (at, size), &heading, false, dpi);
+        self.titled_panel(pen, WINDOW_KEY, (at, size), &heading, false);
 
         let close_at = at + Vec2::new(size.x - PAD - 16.0, 11.0);
-        self.close_button(gfx, f, "booth-close", close_at);
+        self.close_button(pen, "booth-close", close_at);
 
-        self.item_grid(gfx, f, grid, COLS, ROWS);
+        self.item_grid(pen, grid, COLS, ROWS);
         self.hot.push((
             "booth-grid".into(),
             grid,
@@ -358,8 +352,7 @@ impl Ui {
             let key = format!("booth-item {}", entry.cell);
             self.hot.push((key.clone(), pos, sz, false));
             self.grid_item(
-                gfx,
-                f,
+                pen,
                 stack,
                 pos,
                 sz,
@@ -371,16 +364,14 @@ impl Ui {
             let bar_h = 13.0;
             let bar_at = pos + Vec2::new(1.0, sz.y - bar_h - 2.0);
             let bar_w = (sz.x - 3.0).max(1.0);
-            kit::fill(gfx, f, bar_at, Vec2::new(bar_w, bar_h), PRICE_BG);
+            pen.fill(bar_at, Vec2::new(bar_w, bar_h), PRICE_BG);
             let tx = bar_at.x + ((bar_w - tw) * 0.5).round().max(1.0);
-            self.font.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.font,
                 &tag,
                 Vec2::new(tx, bar_at.y + 1.0),
                 tag_px,
                 kit::BRASS,
-                dpi,
             );
         }
 
@@ -406,8 +397,7 @@ impl Ui {
                 .fits(cell, stack.id, drag.map(|d| d.0));
             let pos = grid + cell_pos(cell, COLS) * GRID;
             Self::drop_preview(
-                gfx,
-                f,
+                pen,
                 pos,
                 footprint(stack.id),
                 if fits { FITS } else { BLOCKED },
@@ -418,14 +408,12 @@ impl Ui {
             let hawk_label = data::text("booth_hawk");
             let hawk_w = self.pill.width(hawk_label).max(70.0);
             let hawk_pos = at + Vec2::new(PAD, footer_y);
-            let hawk_sz = self.pill.draw(
-                gfx,
-                f,
+            let hawk_sz = self.pill.show(
+                pen,
                 hawk_pos,
                 hawk_w,
                 hawk_label,
                 Look::held(self.down.as_deref() == Some("booth-hawk")),
-                dpi,
             );
             self.hot
                 .push(("booth-hawk".into(), hawk_pos, hawk_sz, true));
@@ -434,14 +422,12 @@ impl Ui {
                 let max_w = size.x - PAD - text_x - 210.0;
                 if max_w > 30.0 {
                     let px = self.font.fit(&hawk, max_w, 12.0);
-                    self.font.draw(
-                        gfx,
-                        f,
+                    pen.text(
+                        &self.font,
                         &hawk,
                         at + Vec2::new(text_x, footer_y + 5.0),
                         px,
                         WHITE,
-                        dpi,
                     );
                 }
             }
@@ -457,33 +443,27 @@ impl Ui {
                 Look::Off
             };
             let last_pos = at + Vec2::new(last_x, footer_y);
-            let last_sz = self
-                .pill
-                .draw(gfx, f, last_pos, last_w, last_label, last_look, dpi);
+            let last_sz = self.pill.show(pen, last_pos, last_w, last_label, last_look);
             self.hot
                 .push(("booth-last".into(), last_pos, last_sz, true));
             let bank_pos = at + Vec2::new(bank_x, footer_y);
-            let bank_sz = self.pill.draw(
-                gfx,
-                f,
+            let bank_sz = self.pill.show(
+                pen,
                 bank_pos,
                 bank_w,
                 bank_label,
                 Look::held(self.down.as_deref() == Some("booth-bank")),
-                dpi,
             );
             self.hot
                 .push(("booth-bank".into(), bank_pos, bank_sz, true));
         } else if !hawk.is_empty() {
             let px = self.font.fit(&hawk, size.x - PAD * 2.0, 13.0);
-            self.font.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.font,
                 &hawk,
                 at + Vec2::new(PAD, footer_y + 4.0),
                 px,
                 WHITE,
-                dpi,
             );
         }
 
@@ -494,27 +474,20 @@ impl Ui {
                 let input = price_input.grouped();
                 let focused = self.chat_focus == ChatFocus::BoothPrice;
                 let field = ("booth-price", &input, focused);
-                self.booth_prompt(gfx, f, (at, size), &title, field, dpi, now);
+                self.booth_prompt(pen, (at, size), &title, field);
             }
             Some(BoothPrompt::Hawk) => {
                 let focused = self.chat_focus == ChatFocus::BoothHawk;
                 let field = ("booth-hawk-input", &hawk_input, focused);
                 let title = data::text("booth_hawk");
-                self.booth_prompt(gfx, f, (at, size), title, field, dpi, now);
+                self.booth_prompt(pen, (at, size), title, field);
             }
             Some(BoothPrompt::Buy { stack, price, .. }) => {
                 let item_name = data::get().item(stack.id).map_or("", |i| i.name.as_str());
                 let ask = data::text("booth_buy").replace("%s", item_name);
                 // Replace second %s with price.
                 let ask = ask.replacen("%s", &data::number(price), 1);
-                self.confirm(
-                    gfx,
-                    f,
-                    dpi,
-                    WINDOW_KEY,
-                    &ask,
-                    ["booth-buy-ok", "booth-buy-cancel"],
-                );
+                self.confirm(pen, WINDOW_KEY, &ask, ["booth-buy-ok", "booth-buy-cancel"]);
             }
             None => {}
         }
@@ -524,21 +497,18 @@ impl Ui {
     #[allow(clippy::too_many_arguments)]
     fn booth_prompt(
         &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         (stall, stall_size): (Vec2, Vec2),
         title: &str,
         (key, input, focused): (&str, &TextInput, bool),
-        dpi: f32,
-        now: f64,
     ) {
         let size = Vec2::new(self.size(key).x + 70.0, 118.0);
         let at = (stall + (stall_size - size) * 0.5).round();
-        self.titled_panel(gfx, f, "booth-modal", (at, size), title, false, dpi);
+        self.titled_panel(pen, "booth-modal", (at, size), title, false);
         self.controls.get_mut(key).unwrap().pos = at - stall + Vec2::new(35.0, 44.0);
         let (field, field_size) = (self.at(key).unwrap(), self.size(key));
-        kit::inset(gfx, f, field, field_size);
-        self.draw_field(gfx, f, key, Some(input), focused, dpi, now);
+        pen.inset(field, field_size);
+        self.draw_field(pen, key, Some(input), focused);
         self.hot.push((key.into(), field, field_size, false));
         let words = [data::text("booth_ok"), data::text("booth_cancel")];
         let w = words
@@ -551,7 +521,7 @@ impl Ui {
             let key = format!("{kind}-{does}");
             let pos = at + Vec2::new(left + i as f32 * (w + 12.0), size.y - kit::PILL_H - 14.0);
             let look = Look::held(self.down.as_deref() == Some(&key));
-            let shown = self.pill.draw(gfx, f, pos, w, word, look, dpi);
+            let shown = self.pill.show(pen, pos, w, word, look);
             self.hot.push((key, pos, shown, true));
         }
     }

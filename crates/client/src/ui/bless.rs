@@ -152,13 +152,11 @@ impl Ui {
 
     pub(super) fn bless_window(
         &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         effects: &mut crate::effect::EffectDb,
         vfs: &Vfs,
-        dpi: f32,
-        now: f64,
     ) {
+        let now = self.clock;
         let (item, next, owned) = (self.bless_item(), self.bless_next(), self.inv.count(gem()));
         let Some(b) = &mut self.bless else { return };
         if item.is_none() {
@@ -168,23 +166,23 @@ impl Ui {
         let (gems, won_at) = (b.gems, b.won_at);
 
         let Some(at) = self.at(WINDOW) else { return };
-        self.panel(gfx, f, at - RIM, self.size(WINDOW) + 2.0 * RIM);
-        self.control(gfx, f, WINDOW, false);
+        self.window(pen, at - RIM, self.size(WINDOW) + 2.0 * RIM);
+        self.control(pen, WINDOW, false);
         let title = data::text("bless_title");
         let middle = at + Vec2::new(221.5, 21.0);
-        self.title_word(gfx, f, title, middle, (300.0, 17.0), arena::GOLD, dpi);
+        self.heading(pen, title, middle, (300.0, 17.0), arena::GOLD);
         let box_size = Vec2::splat(64.0);
         for (key, shown) in [(ITEM, item.is_some()), (PREVIEW, next.is_some())] {
             let Some(pos) = self.at(key) else { continue };
             if shown && let Some((_, stack)) = item {
-                self.icon_at(gfx, f, stack.id, pos, box_size, 64.0);
+                self.icon_at(pen, stack.id, pos, box_size, 64.0);
             } else {
                 let word = data::text(if key == ITEM {
                     "bless_equipment"
                 } else {
                     "bless_preview"
                 });
-                self.title_word(gfx, f, word, pos + 32.5, (58.0, 14.0), FAINT, dpi);
+                self.heading(pen, word, pos + 32.5, (58.0, 14.0), FAINT);
             }
             self.hot.push((key.into(), pos, self.size(key), true));
         }
@@ -192,14 +190,14 @@ impl Ui {
             let pos = at + GEM_AT + Vec2::X * (GEM_STEP * i as f32);
             let size = Vec2::splat(GEM_BOX);
             if i < gems {
-                self.icon_at(gfx, f, gem(), pos, size, GEM_BOX);
+                self.icon_at(pen, gem(), pos, size, GEM_BOX);
             } else if next.is_some_and(|(_, needed)| i >= needed)
-                && gfx.texture_size(COVER).is_some()
+                && pen.gfx.texture_size(COVER).is_some()
             {
-                f.sprite(COVER, pos, size);
+                pen.f.sprite(COVER, pos, size);
             } else {
                 let word = data::text("bless_gem");
-                self.title_word(gfx, f, word, pos + size / 2.0, (34.0, 13.0), FAINT, dpi);
+                self.heading(pen, word, pos + size / 2.0, (34.0, 13.0), FAINT);
             }
         }
         if let Some(pos) = self.at(GEMS) {
@@ -214,7 +212,7 @@ impl Ui {
             let look = if on { Look::Up } else { Look::Off };
             let wider = Vec2::X * if key == PUT_ALL { PUT_ALL_WIDER } else { 0.0 };
             let place = (at - wider, arena::SMALL + wider);
-            self.word_button(gfx, f, key, place, data::text(word), look, dpi);
+            self.word_button(pen, key, place, data::text(word), look);
         }
 
         let lines = match (item, next) {
@@ -245,13 +243,13 @@ impl Ui {
                 .enumerate()
             {
                 let pos = pos + Vec2::Y * (i as f32 * (PX + 3.0));
-                self.font.draw(gfx, f, line, pos, PX, WHITE, dpi);
+                pen.text(&self.font, line, pos, PX, WHITE);
             }
         }
         if let (Some(since), Some(pos)) = (won_at, self.at(ITEM)) {
             let age = now - since;
             if effects.period(vfs, WON).is_some_and(|p| age < p) {
-                effects.draw_screen(vfs, gfx, f, WON, pos, 1.0, age, false);
+                effects.draw_screen(vfs, pen.gfx, pen.f, WON, pos, 1.0, age, false);
             } else if let Some(b) = &mut self.bless {
                 b.won_at = None;
             }

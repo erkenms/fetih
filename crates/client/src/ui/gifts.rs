@@ -125,10 +125,10 @@ fn fill_in(key: &str, words: &[&str]) -> String {
     (words.iter()).fold(data::text(key).to_string(), |s, w| s.replacen("%s", w, 1))
 }
 
-fn gift_art(gfx: &mut Gfx, f: &mut Frame, art: &str, at: Vec2, size: Vec2, tint: [f32; 4]) {
+fn gift_art(pen: &mut Pen, art: &str, at: Vec2, size: Vec2, tint: [f32; 4]) {
     let path = format!("art/{art}.png");
-    if gfx.texture_size(&path).is_some() {
-        f.quad(&path, at, size, [0.0, 0.0, 1.0, 1.0], tint);
+    if pen.gfx.texture_size(&path).is_some() {
+        pen.f.quad(&path, at, size, [0.0, 0.0, 1.0, 1.0], tint);
     }
 }
 
@@ -281,6 +281,7 @@ impl Ui {
         dpi: f32,
         now: f64,
     ) {
+        let pen = &mut Pen::new(gfx, f, dpi);
         let kind = if mark.today {
             "today"
         } else {
@@ -293,15 +294,14 @@ impl Ui {
             1
         };
         let side = 32.0;
-        let snap = |v: f32| (v * dpi).round() / dpi;
+        let snap = |v: f32| pen.snap(v);
         let half_w = snap(self.font.width(name, PX) / 2.0);
         let at = Vec2::new(
             top.x - half_w - snap(side + left),
             top.y - snap((side - PX) / 2.0),
         );
         draw_part(
-            gfx,
-            f,
+            pen,
             &format!("data/interface/flower/{kind}{}{frame}.dds", mark.tier),
             at,
             Vec2::splat(side),
@@ -309,30 +309,21 @@ impl Ui {
         );
     }
 
-    fn gift_text(&self, gfx: &mut Gfx, f: &mut Frame, s: &str, at: Vec2, w: f32, ink: Ink) {
+    fn gift_text(&self, pen: &mut Pen, s: &str, at: Vec2, w: f32, ink: Ink) {
         let px = self.font.fit(s, w, LABEL_PX);
         let x = match ink.align {
             Align::Left => 0.0,
             Align::Center => (w - self.font.width(s, px)) / 2.0,
         };
-        let at = f.snap_point(at + Vec2::new(x, (LABEL_PX - px) / 2.0));
+        let at = pen.f.snap_point(at + Vec2::new(x, (LABEL_PX - px) / 2.0));
         for off in [Vec2::X, Vec2::Y, Vec2::ONE] {
-            self.font.draw(gfx, f, s, at + off, px, BLACK, ink.dpi);
+            pen.text(&self.font, s, at + off, px, BLACK);
         }
-        self.font.draw(gfx, f, s, at, px, ink.color, ink.dpi);
+        pen.text(&self.font, s, at, px, ink.color);
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn gift_button(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        key: String,
-        label: &str,
-        at: Vec2,
-        w: f32,
-        dpi: f32,
-    ) {
+    fn gift_button(&mut self, pen: &mut Pen, key: String, label: &str, at: Vec2, w: f32) {
         // The list on show keeps its button down.
         let shown = self.gifts.open.as_ref().is_some_and(|o| match o.present {
             Some(p) => key.strip_prefix("gift-rank ") == Some(p.key()),
@@ -343,7 +334,7 @@ impl Ui {
         } else {
             ("art/ranking_button.png", kit::rgb(247, 219, 173))
         };
-        if gfx.texture_size(art).is_some() {
+        if pen.gfx.texture_size(art).is_some() {
             let cap = BUTTON_CAP / BUTTON.x;
             for (x, wide, u0, u1) in [
                 (0.0, BUTTON_CAP, 0.0, cap),
@@ -351,25 +342,26 @@ impl Ui {
                 (w - BUTTON_CAP, BUTTON_CAP, 1.0 - cap, 1.0),
             ] {
                 let size = Vec2::new(wide, BUTTON.y);
-                f.quad(art, at + Vec2::new(x, 0.0), size, [u0, 0.0, u1, 1.0], WHITE);
+                pen.f
+                    .quad(art, at + Vec2::new(x, 0.0), size, [u0, 0.0, u1, 1.0], WHITE);
             }
         }
         let size = Vec2::new(w, BUTTON.y);
         let px = self.font.fit(label, w - 12.0, LABEL_PX);
         let words = Vec2::new(self.font.width(label, px), px + 2.0);
-        let p = f.snap_point(at + (size - words) / 2.0);
-        self.font.draw(gfx, f, label, p, px, color, dpi);
+        let p = pen.f.snap_point(at + (size - words) / 2.0);
+        pen.text(&self.font, label, p, px, color);
         self.hot.push((key, at, size, true));
     }
 
-    fn gift_sign(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, art: &str, at: Vec2) {
+    fn gift_sign(&mut self, pen: &mut Pen, key: &str, art: &str, at: Vec2) {
         let held = self.down.as_deref() == Some(key);
         let tint = if held { MENU_HELD } else { WHITE };
-        gift_art(gfx, f, art, at, SIGN, tint);
+        gift_art(pen, art, at, SIGN, tint);
         self.hot.push((key.into(), at, SIGN, true));
     }
 
-    pub(super) fn gift_window(&mut self, gfx: &mut Gfx, f: &mut Frame, woman: bool, dpi: f32) {
+    pub(super) fn gift_window(&mut self, pen: &mut Pen, woman: bool) {
         let Some(open) = &self.gifts.open else {
             return;
         };
@@ -382,7 +374,7 @@ impl Ui {
             .push(("0-gift".into(), pos(x, y), Vec2::new(w, h), false));
 
         let mut piece = |art: &str, [x, y, w, h]: [f32; 4]| {
-            gift_art(gfx, f, art, pos(x, y), Vec2::new(w, h), WHITE);
+            gift_art(pen, art, pos(x, y), Vec2::new(w, h), WHITE);
         };
         piece("ranking_board", BOARD);
         if whose {
@@ -406,11 +398,12 @@ impl Ui {
         let [x, y, w, h] = TITLE;
         let px = self.title.fit(title, w - 4.0, 18.0);
         let middle = pos(x, y) + Vec2::new(w, h) / 2.0;
-        let p = f.snap_point(middle - self.title.ink_center(title, px, dpi));
-        self.title
-            .draw(gfx, f, title, p, px, kit::rgb(255, 150, 82), dpi);
+        let p = pen
+            .f
+            .snap_point(middle - self.title.ink_center(title, px, pen.dpi));
+        pen.text(&self.title, title, p, px, kit::rgb(255, 150, 82));
 
-        let ink = |color, align| Ink { color, align, dpi };
+        let ink = |color, align| Ink { color, align };
         for p in Present::to(whose) {
             let [x, y, w] = CELLS[p.index()];
             if own {
@@ -422,22 +415,20 @@ impl Ui {
                     let label = fill_in(key, &[present_name(p, true)]);
                     let at = pos(x, y + dy);
                     let wide = self.font.width(&label, LABEL_PX).min(w - 52.0);
-                    self.gift_text(gfx, f, &label, at, wide, ink(label_color, Align::Left));
+                    self.gift_text(pen, &label, at, wide, ink(label_color, Align::Left));
                     let count = data::number(count);
                     let x = wide + 6.0;
                     let at = at + Vec2::new(x, 0.0);
-                    self.gift_text(gfx, f, &count, at, w - x, ink(WHITE, Align::Left));
+                    self.gift_text(pen, &count, at, w - x, ink(WHITE, Align::Left));
                 }
             }
             let dy = LINES[if own { 2 } else { 1 }];
             self.gift_button(
-                gfx,
-                f,
+                pen,
                 format!("gift-rank {}", p.key()),
                 &fill_in("gifts_board", &[present_name(p, false)]),
                 pos(x - 4.0, y + dy),
                 130.0,
-                dpi,
             );
         }
 
@@ -480,35 +471,28 @@ impl Ui {
         };
         for (head, (cx, cw)) in heads.iter().zip(&columns) {
             let at = pos(left + cx * wide, HEADER_Y);
-            self.gift_text(gfx, f, head, at, cw * wide, ink(HEADER, Align::Center));
+            self.gift_text(pen, head, at, cw * wide, ink(HEADER, Align::Center));
         }
         for (i, row) in rows.iter().skip(page * ROWS).take(ROWS).enumerate() {
             let mine = present.is_some() && row[1] == self.me;
             let color = if mine { HEADER } else { WHITE };
             for (cell, (cx, cw)) in row.iter().zip(&columns) {
                 let at = pos(left + cx * wide, ROWS_Y + i as f32 * ROW_H + 3.0);
-                self.gift_text(gfx, f, cell, at, cw * wide, ink(color, Align::Center));
+                self.gift_text(pen, cell, at, cw * wide, ink(color, Align::Center));
             }
         }
         if rows.is_empty() && present.is_none() {
             let s = data::text(if whose { "flowers_none" } else { "gifts_none" });
             let at = pos(left, ROWS_Y + 4.5 * ROW_H);
-            self.gift_text(gfx, f, s, at, wide, ink(WHITE, Align::Center));
+            self.gift_text(pen, s, at, wide, ink(WHITE, Align::Center));
         }
 
-        self.gift_sign(
-            gfx,
-            f,
-            "gift-prev",
-            "ranking_back",
-            pos(left, FOOTER_Y - 1.0),
-        );
+        self.gift_sign(pen, "gift-prev", "ranking_back", pos(left, FOOTER_Y - 1.0));
         let label = format!("{}/{pages}", page + 1);
         let at = pos(left + 24.0, FOOTER_Y + 3.0);
-        self.gift_text(gfx, f, &label, at, 50.0, ink(WHITE, Align::Center));
+        self.gift_text(pen, &label, at, 50.0, ink(WHITE, Align::Center));
         self.gift_sign(
-            gfx,
-            f,
+            pen,
             "gift-next",
             "ranking_next",
             pos(left + 76.0, FOOTER_Y - 1.0),
@@ -516,12 +500,12 @@ impl Ui {
         if own {
             let label = data::text("gift_senders");
             let at = pos(left + 130.0, FOOTER_Y);
-            self.gift_button(gfx, f, "gift-senders".into(), label, at, 130.0, dpi);
+            self.gift_button(pen, "gift-senders".into(), label, at, 130.0);
         }
-        self.gift_sign(gfx, f, "gift-close", "ranking_close", pos(CLOSE.x, CLOSE.y));
+        self.gift_sign(pen, "gift-close", "ranking_close", pos(CLOSE.x, CLOSE.y));
     }
 
-    pub(super) fn heart_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+    pub(super) fn heart_window(&mut self, pen: &mut Pen) {
         let Some(receipt) = &self.gifts.receipt else {
             return;
         };
@@ -533,24 +517,23 @@ impl Ui {
             Vec2::new(330.0, 160.0),
             false,
         ));
-        gift_art(gfx, f, "heart", at, HEART_SIZE, WHITE);
+        gift_art(pen, "heart", at, HEART_SIZE, WHITE);
         let ink = Ink {
             color: WHITE,
             align: Align::Center,
-            dpi,
         };
         let text = at + Vec2::new(130.0, 175.0);
-        self.gift_text(gfx, f, &line, text, 260.0, ink);
+        self.gift_text(pen, &line, text, 260.0, ink);
         for (i, key) in ["gift_whisper", "gift_thank", "gift_kiss"]
             .into_iter()
             .enumerate()
         {
             let at = at + Vec2::new(150.0 + 74.0 * i as f32, 223.0);
             let label = data::text(key);
-            self.gift_button(gfx, f, key.replace('_', "-"), label, at, 70.0, dpi);
+            self.gift_button(pen, key.replace('_', "-"), label, at, 70.0);
         }
         let close = at + Vec2::new(362.0, 146.0);
-        self.gift_sign(gfx, f, "gift-heart-close", "ranking_close", close);
+        self.gift_sign(pen, "gift-heart-close", "ranking_close", close);
     }
 
     pub(super) fn register_gift_controls(controls: &mut HashMap<String, Control>) {
@@ -601,7 +584,6 @@ enum Align {
 struct Ink {
     color: [f32; 4],
     align: Align,
-    dpi: f32,
 }
 
 #[cfg(test)]

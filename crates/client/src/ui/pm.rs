@@ -1247,7 +1247,8 @@ impl Ui {
 
     /// Draws the PM dock (`CSConceal` + up to 6 `32×32` face icons + `CSMore`) above the
     /// broadcast line with clear spacing.
-    pub(super) fn pm_dock(&mut self, gfx: &mut Gfx, f: &mut Frame, _dpi: f32, now: f64) {
+    pub(super) fn pm_dock(&mut self, pen: &mut Pen) {
+        let now = self.clock;
         if self.pm.sessions.is_empty() {
             return;
         }
@@ -1271,8 +1272,8 @@ impl Ui {
             let art_size = Vec2::new(15.0, 27.0);
             let hit_size = Vec2::new(24.0, DOCK_ICON);
             let art_at = Vec2::new(x + 4.0, origin.y + 4.0);
-            if let Some(ts) = gfx.texture_size(conceal_tex) {
-                f.quad(
+            if let Some(ts) = pen.gfx.texture_size(conceal_tex) {
+                pen.f.quad(
                     conceal_tex,
                     art_at,
                     art_size,
@@ -1310,21 +1311,19 @@ impl Ui {
             };
             let at = base + shake;
             let face_path = profile::face(s.body, s.face);
-            if gfx.texture_size(&face_path).is_some() {
-                f.sprite(&face_path, at, Vec2::splat(DOCK_ICON));
+            if pen.gfx.texture_size(&face_path).is_some() {
+                pen.f.sprite(&face_path, at, Vec2::splat(DOCK_ICON));
             } else {
-                kit::fill(gfx, f, at, Vec2::splat(DOCK_ICON), kit::WELL);
+                pen.fill(at, Vec2::splat(DOCK_ICON), kit::WELL);
             }
             if shake_on {
-                if gfx.texture_size(FLASH_TEX).is_some() {
-                    f.sprite(FLASH_TEX, at, Vec2::splat(DOCK_ICON));
+                if pen.gfx.texture_size(FLASH_TEX).is_some() {
+                    pen.f.sprite(FLASH_TEX, at, Vec2::splat(DOCK_ICON));
                 } else {
-                    kit::outline(gfx, f, at, Vec2::splat(DOCK_ICON), GOLD_COLOR);
+                    pen.outline(at, Vec2::splat(DOCK_ICON), GOLD_COLOR);
                 }
             }
-            kit::outline(
-                gfx,
-                f,
+            pen.outline(
                 at,
                 Vec2::splat(DOCK_ICON),
                 if s.open { GOLD_COLOR } else { kit::BRASS_DARK },
@@ -1341,8 +1340,8 @@ impl Ui {
         let more_art = Vec2::new(19.0, 20.0);
         let more_hit = Vec2::new(26.0, DOCK_ICON);
         let more_at = Vec2::new(x + 3.0, origin.y + 7.0);
-        if let Some(ts) = gfx.texture_size(more_tex) {
-            f.quad(
+        if let Some(ts) = pen.gfx.texture_size(more_tex) {
+            pen.f.quad(
                 more_tex,
                 more_at,
                 more_art,
@@ -1361,16 +1360,18 @@ impl Ui {
 
     /// Draws all open PM windows (`0-2232`), contact list (`0-2002`), blacklist (`0-239`), and
     /// chat history log (`0-218`).
-    pub(super) fn pm_windows(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
-        self.pm_dock(gfx, f, dpi, now);
-        self.pm_chat_windows(gfx, f, dpi, now);
+    pub(super) fn pm_windows(&mut self, pen: &mut Pen) {
+        let now = self.clock;
+        self.pm_dock(pen);
+        self.pm_chat_windows(pen);
         self.ask_friends(now);
-        self.contact_list(gfx, f, dpi, now);
-        self.pm_blacklist_window(gfx, f, dpi, now);
-        self.pm_history_window(gfx, f, dpi, now);
+        self.contact_list(pen);
+        self.pm_blacklist_window(pen);
+        self.pm_history_window(pen);
     }
 
-    fn pm_chat_windows(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    fn pm_chat_windows(&mut self, pen: &mut Pen) {
+        let now = self.clock;
         let Some(home) = self.at(WINDOW_KEY) else {
             return;
         };
@@ -1386,43 +1387,31 @@ impl Ui {
             }
             self.pm.sessions[i].offset = self.pm.sessions[i].offset.clamp(-home, limit);
             let origin = home + self.pm.sessions[i].offset;
-            let prev = f.set_snap_origin(origin);
+            let prev = pen.f.set_snap_origin(origin);
             let first = self.hot.len();
 
-            Self::art(gfx, f, "whisper_window", origin, WINDOW_SIZE);
+            Self::art(pen, "whisper_window", origin, WINDOW_SIZE);
             self.hot
                 .push((WINDOW_KEY.into(), origin, WINDOW_SIZE, false));
             let name = self.pm.sessions[i].name.clone();
-            self.title_word(
-                gfx,
-                f,
-                &name,
-                origin + PLATE,
-                (140.0, 14.0),
-                arena::GOLD,
-                dpi,
-            );
+            self.heading(pen, &name, origin + PLATE, (140.0, 14.0), arena::GOLD);
 
             // Portraits: target (`2232-2003`) and self (`2232-2004`).
             let peer_face = profile::face(self.pm.sessions[i].body, self.pm.sessions[i].face);
-            if gfx.texture_size(&peer_face).is_some() {
-                f.sprite(&peer_face, origin + PORTRAIT_PEER, PORTRAIT_SIZE);
-            }
+            pen.picture(&peer_face, origin + PORTRAIT_PEER, PORTRAIT_SIZE);
             let self_face = profile::face(self.me_body, self.me_face);
-            if gfx.texture_size(&self_face).is_some() {
-                f.sprite(&self_face, origin + PORTRAIT_SELF, PORTRAIT_SIZE);
-            }
+            pen.picture(&self_face, origin + PORTRAIT_SELF, PORTRAIT_SIZE);
 
             if let Some(online) = self.pm.sessions[i].online {
                 let gem = if online { "gem_online" } else { "gem_offline" };
                 let at = origin + PORTRAIT_PEER - 4.0;
-                Self::art(gfx, f, gem, at, Vec2::splat(STATUS_GEM));
+                Self::art(pen, gem, at, Vec2::splat(STATUS_GEM));
             }
 
             // The glass reaches as far over the portrait's corner as the gem does.
             let look = origin + PORTRAIT_PEER + Vec2::new(45.2, -4.0);
             let size = Vec2::new(25.2, 23.8);
-            self.art_icon(gfx, f, &format!("2232-2337#{i}"), "view", (look, size), dpi);
+            self.art_icon(pen, &format!("2232-2337#{i}"), "view", (look, size));
 
             // Nobility badge and title under the portrait (`2232-2015`, `2232-2011`).
             let tier = nobility::tier(
@@ -1432,15 +1421,15 @@ impl Ui {
             if tier > 0 {
                 let woman = rules::hero::Look::is_female(self.pm.sessions[i].body);
                 let badge = origin + Vec2::new(SIDE_X - 16.0, 126.0);
-                nobility::badge(gfx, f, badge, 32.0, tier, woman);
+                nobility::badge(pen, badge, 32.0, tier, woman);
                 let middle = origin + Vec2::new(SIDE_X, 168.0);
                 let title = nobility::title(tier, woman);
-                self.title_word(gfx, f, title, middle, (80.0, 13.0), arena::GOLD, dpi);
+                self.heading(pen, title, middle, (80.0, 13.0), arena::GOLD);
             }
 
             // Pressed under the names `#{i}` gives them below.
             let close = format!("2232-2334#{i}");
-            self.close_button(gfx, f, &close, origin + Vec2::new(415.0, PLATE.y - 8.0));
+            self.close_button(pen, &close, origin + Vec2::new(415.0, PLATE.y - 8.0));
             let right = LOG_BOX.0.x + LOG_BOX.1.x + 1.0 - arena::SMALL.x / 2.0;
             for (key, word, middle) in [
                 ("2232-2234", "pm_send", Vec2::new(right, FOOT_Y)),
@@ -1449,7 +1438,7 @@ impl Ui {
                 let key = format!("{key}#{i}");
                 let word = data::text(word);
                 let place = (origin + middle - arena::SMALL / 2.0, arena::SMALL);
-                self.word_button(gfx, f, &key, place, word, Look::Up, dpi);
+                self.word_button(pen, &key, place, word, Look::Up);
             }
             for (n, (key, art)) in [
                 ("2232-2331", "emotion"),
@@ -1461,14 +1450,14 @@ impl Ui {
             {
                 let at = Vec2::new(LOG_BOX.0.x + n as f32 * 28.0, FOOT_Y - 10.0);
                 let place = (origin + at, Vec2::splat(20.0));
-                self.art_icon(gfx, f, &format!("{key}#{i}"), art, place, dpi);
+                self.art_icon(pen, &format!("{key}#{i}"), art, place);
             }
 
             if let Some(level) = self.pm.sessions[i].level {
                 let word = data::text("tip_level").replace("%s", &level.to_string());
                 let half = self.title.width(&word, 13.0) / 2.0;
                 let middle = origin + Vec2::new(116.0 + half, FOOT_Y);
-                self.title_word(gfx, f, &word, middle, (120.0, 13.0), kit::CREAM, dpi);
+                self.heading(pen, &word, middle, (120.0, 13.0), kit::CREAM);
             }
 
             // Message log (`2232-2005`, scrollable, `#C8FA96` sender name + white body with emotes).
@@ -1490,12 +1479,9 @@ impl Ui {
             let start = end.saturating_sub(rows);
             for (r, row) in wrapped[start..end].iter().enumerate() {
                 self.rich(
-                    gfx,
-                    f,
+                    pen,
                     row,
                     log_at + Vec2::new(4.0, 2.0 + r as f32 * CHAT_LINE),
-                    dpi,
-                    now,
                 );
             }
             if max_scroll > 0 {
@@ -1503,9 +1489,7 @@ impl Ui {
                 let thumb_h = ((rows as f32 / wrapped.len() as f32) * track_h).clamp(14.0, track_h);
                 let frac = 1.0 - (self.pm.sessions[i].scroll as f32 / max_scroll as f32);
                 let thumb_y = log_at.y + 3.0 + frac * (track_h - thumb_h);
-                kit::fill(
-                    gfx,
-                    f,
+                pen.fill(
                     Vec2::new(log_at.x + LOG_SIZE.x - 5.0, thumb_y),
                     Vec2::new(3.0, thumb_h),
                     kit::BRASS,
@@ -1518,14 +1502,14 @@ impl Ui {
                 .push(("2232-2007".into(), input_at, INPUT_SIZE, false));
             let focused = self.chat_focus == ChatFocus::Whisper(i);
             let input = self.pm.sessions[i].input.clone();
-            self.draw_multiline_input(gfx, f, input_at, INPUT_SIZE, &input, focused, dpi, now);
+            self.draw_multiline_input(pen, input_at, INPUT_SIZE, &input, focused);
 
             // Inline emotion picker (`2232-2338`, `CSEmotionBG.bmp`, 7×3 per page).
             if let Some(page) = self.pm.sessions[i].emotion_page {
                 let pop_at = origin + Vec2::new(LOG_BOX.0.x, EMOTE_TOP);
                 let size = Vec2::new(LOG_BOX.1.x, LOG_BOX.0.y + LOG_BOX.1.y - EMOTE_TOP);
-                kit::fill(gfx, f, pop_at, size, FIELD);
-                kit::outline(gfx, f, pop_at, size, FIELD_EDGE);
+                pen.fill(pop_at, size, FIELD);
+                pen.outline(pop_at, size, FIELD_EDGE);
                 self.hot.push(("2232-2338".into(), pop_at, size, false));
                 let first_e = page * EMOTE_PER_PAGE;
                 let count = EMOTE_PER_PAGE.min(self.emotions.len().saturating_sub(first_e));
@@ -1533,7 +1517,7 @@ impl Ui {
                     let col = (e % EMOTE_COLS) as f32;
                     let row = (e / EMOTE_COLS) as f32;
                     let cell = pop_at + Vec2::new(2.0, 6.0) + Vec2::new(col, row) * EMOTE_CELL;
-                    self.emotion(gfx, f, first_e + e, cell + Vec2::new(11.0, 4.0), now);
+                    self.emotion(pen, first_e + e, cell + Vec2::new(11.0, 4.0));
                     self.hot
                         .push((format!("pm-emote {}", first_e + e), cell, EMOTE_CELL, true));
                 }
@@ -1545,11 +1529,11 @@ impl Ui {
                     ("2338-2003", "ranking_next", next_at),
                 ] {
                     let place = (at - Vec2::X * 4.0, Vec2::splat(22.0));
-                    self.art_icon(gfx, f, &format!("{key}#{i}"), art, place, dpi);
+                    self.art_icon(pen, &format!("{key}#{i}"), art, place);
                 }
                 let pg = format!("{}/{pages}", page + 1);
                 let middle = pop_at + Vec2::new(size.x / 2.0, size.y - 15.0);
-                self.title_word(gfx, f, &pg, middle, (40.0, 12.0), kit::CREAM, dpi);
+                self.heading(pen, &pg, middle, (40.0, 12.0), kit::CREAM);
             }
 
             // Suffix all hit boxes in this window with `#{i}`.
@@ -1560,22 +1544,20 @@ impl Ui {
                 }
             }
 
-            f.restore_snap_origin(prev);
+            pen.f.restore_snap_origin(prev);
         }
     }
 
     #[allow(clippy::too_many_arguments)]
     fn draw_multiline_input(
         &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         at: Vec2,
         size: Vec2,
         input: &TextInput,
         focused: bool,
-        dpi: f32,
-        now: f64,
     ) {
+        let now = self.clock;
         let pad = 4.0;
         let max_w = (size.x - pad * 2.0).max(1.0);
         let max_rows = ((size.y - pad * 2.0) / CHAT_LINE).floor().max(1.0) as usize;
@@ -1609,16 +1591,14 @@ impl Ui {
             let y = at.y + pad + r as f32 * CHAT_LINE;
             if a < b {
                 let pieces = self.pieces(&input.text[a..b], WHITE);
-                self.rich(gfx, f, &pieces, Vec2::new(at.x + pad, y), dpi, now);
+                self.rich(pen, &pieces, Vec2::new(at.x + pad, y));
             }
             if focused && first_row + r == cursor_row && ((now as u64) / 500).is_multiple_of(2) {
                 let before = &input.text[a..input.cursor.clamp(a, b)];
                 let cx = at.x + pad + self.rich_width(before).round();
-                kit::fill(
-                    gfx,
-                    f,
-                    f.snap_point(Vec2::new(cx, y)),
-                    Vec2::new(f.hairline(), PX),
+                pen.fill(
+                    pen.f.snap_point(Vec2::new(cx, y)),
+                    Vec2::new(pen.f.hairline(), PX),
                     WHITE,
                 );
             }
@@ -1626,20 +1606,20 @@ impl Ui {
     }
 
     /// `CDlgBlack` (`GUI.ini` 0-239): client-side blacklist (up to 50 names).
-    fn pm_blacklist_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    fn pm_blacklist_window(&mut self, pen: &mut Pen) {
         if !self.pm.blacklist_open {
             self.pm.blacklist_rect = None;
             return;
         }
         let Some(at) = self.at(BLACK_KEY) else { return };
-        let prev = f.set_snap_origin(at);
+        let prev = pen.f.set_snap_origin(at);
         let title = data::text("pm_blacklist");
-        self.titled_panel(gfx, f, BLACK_KEY, (at, BLACKLIST_SIZE), title, false, dpi);
-        self.close_button(gfx, f, "239-1696", at + Vec2::new(213.0, 9.0));
+        self.titled_panel(pen, BLACK_KEY, (at, BLACKLIST_SIZE), title, false);
+        self.close_button(pen, "239-1696", at + Vec2::new(213.0, 9.0));
 
         // List (`239-1695`).
         let list_at = at + BLACKLIST_LIST_AT;
-        Self::well(gfx, f, list_at, BLACKLIST_LIST_SIZE);
+        Self::well(pen, list_at, BLACKLIST_LIST_SIZE);
         self.pm.blacklist_rect = Some((list_at, BLACKLIST_LIST_SIZE));
         let visible = (BLACKLIST_LIST_SIZE.y / BLACKLIST_ROW_H) as usize;
         let max_scroll = self.pm.blacklist.len().saturating_sub(visible);
@@ -1652,42 +1632,30 @@ impl Ui {
             let row_at = list_at + Vec2::new(2.0, 2.0 + r as f32 * BLACKLIST_ROW_H);
             let row_size = Vec2::new(BLACKLIST_LIST_SIZE.x - 4.0, BLACKLIST_ROW_H);
             if self.pm.blacklist_selected == Some(idx) {
-                kit::fill(gfx, f, row_at, row_size, [0.0, 0.0, 0.5, 0.85]);
+                pen.fill(row_at, row_size, [0.0, 0.0, 0.5, 0.85]);
             }
             let npx = self.font.fit(&name, row_size.x - 6.0, 12.0);
-            self.font
-                .draw(gfx, f, &name, row_at + Vec2::new(4.0, 2.0), npx, WHITE, dpi);
+            pen.text(&self.font, &name, row_at + Vec2::new(4.0, 2.0), npx, WHITE);
             self.hot
                 .push((format!("pm-black-row {idx}"), row_at, row_size, true));
         }
 
         // Name label + input (`239-1700`).
         let name_lbl = data::text("pm_name");
-        self.font.draw(
-            gfx,
-            f,
+        pen.text(
+            &self.font,
             name_lbl,
             at + Vec2::new(28.0, 124.0),
             12.0,
             kit::CREAM,
-            dpi,
         );
         let edit_at = at + BLACKLIST_EDIT_AT;
-        Self::well(gfx, f, edit_at, BLACKLIST_EDIT_SIZE);
+        Self::well(pen, edit_at, BLACKLIST_EDIT_SIZE);
         self.hot
             .push(("239-1700".into(), edit_at, BLACKLIST_EDIT_SIZE, false));
         let focused = self.chat_focus == ChatFocus::Blacklist;
         let input = self.pm.blacklist_input.clone();
-        self.draw_single_input(
-            gfx,
-            f,
-            edit_at,
-            BLACKLIST_EDIT_SIZE,
-            &input,
-            focused,
-            dpi,
-            now,
-        );
+        self.draw_single_input(pen, edit_at, BLACKLIST_EDIT_SIZE, &input, focused);
 
         // Delete (`239-1697`) and Add (`239-1698`) buttons.
         for (key, pos, label_key) in [
@@ -1696,36 +1664,32 @@ impl Ui {
         ] {
             let word = data::text(label_key);
             let place = (at + pos, arena::SMALL);
-            self.word_button(gfx, f, key, place, word, Look::Up, dpi);
+            self.word_button(pen, key, place, word, Look::Up);
         }
 
         // Count footer (`N / 50`).
         let count = format!("{} / {BLACKLIST_MAX}", self.pm.blacklist.len());
         let cw = self.font.width(&count, 11.0);
-        self.font.draw(
-            gfx,
-            f,
+        pen.text(
+            &self.font,
             &count,
             at + Vec2::new(((242.0 - cw) * 0.5).floor(), 196.0),
             11.0,
             SUB_COLOR,
-            dpi,
         );
-        f.restore_snap_origin(prev);
+        pen.f.restore_snap_origin(prev);
     }
 
     #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_single_input(
         &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         at: Vec2,
         size: Vec2,
         input: &TextInput,
         focused: bool,
-        dpi: f32,
-        now: f64,
     ) {
+        let now = self.clock;
         let pad_x = 4.0;
         let inner_w = (size.x - pad_x * 2.0).max(1.0);
         let (text, cursor) = (input.text.as_str(), input.cursor);
@@ -1743,30 +1707,26 @@ impl Ui {
         }
         let ty = at.y + ((size.y - 12.0) * 0.5).floor();
         if start < end {
-            self.font.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.font,
                 &text[start..end],
                 Vec2::new(at.x + pad_x, ty),
                 12.0,
                 WHITE,
-                dpi,
             );
         }
         if focused && ((now as u64) / 500).is_multiple_of(2) {
             let cx = at.x + pad_x + self.font.width(&text[start..cursor], 12.0).round();
-            kit::fill(
-                gfx,
-                f,
-                f.snap_point(Vec2::new(cx, at.y + 2.0)),
-                Vec2::new(f.hairline(), (size.y - 4.0).max(1.0)),
+            pen.fill(
+                pen.f.snap_point(Vec2::new(cx, at.y + 2.0)),
+                Vec2::new(pen.f.hairline(), (size.y - 4.0).max(1.0)),
                 WHITE,
             );
         }
     }
 
     /// Local PM History Log window (`0-218`).
-    fn pm_history_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    fn pm_history_window(&mut self, pen: &mut Pen) {
         if !self.pm.history_open {
             self.pm.history_contacts_rect = None;
             self.pm.history_log_rect = None;
@@ -1775,20 +1735,15 @@ impl Ui {
         let Some(at) = self.at(HISTORY_KEY) else {
             return;
         };
-        let prev = f.set_snap_origin(at);
+        let prev = pen.f.set_snap_origin(at);
         let title = data::text("pm_history");
-        self.titled_panel(gfx, f, HISTORY_KEY, (at, HISTORY_SIZE), title, false, dpi);
+        self.titled_panel(pen, HISTORY_KEY, (at, HISTORY_SIZE), title, false);
 
-        self.close_button(
-            gfx,
-            f,
-            "218-1657",
-            at + Vec2::new(HISTORY_SIZE.x - 32.0, 9.0),
-        );
+        self.close_button(pen, "218-1657", at + Vec2::new(HISTORY_SIZE.x - 32.0, 9.0));
 
         // Left column: contacts list.
         let c_at = at + HISTORY_CONTACTS_AT;
-        Self::well(gfx, f, c_at, HISTORY_CONTACTS_SIZE);
+        Self::well(pen, c_at, HISTORY_CONTACTS_SIZE);
         self.pm.history_contacts_rect = Some((c_at, HISTORY_CONTACTS_SIZE));
         let c_vis = (HISTORY_CONTACTS_SIZE.y / HISTORY_ROW_H) as usize;
         let c_max = self.pm.history_contacts.len().saturating_sub(c_vis);
@@ -1806,17 +1761,15 @@ impl Ui {
                 .as_deref()
                 .is_some_and(|c| c.eq_ignore_ascii_case(&name));
             if selected {
-                kit::fill(gfx, f, row_at, row_size, [0.16, 0.28, 0.38, 0.85]);
+                pen.fill(row_at, row_size, [0.16, 0.28, 0.38, 0.85]);
             }
             let npx = self.font.fit(&name, row_size.x - 8.0, 12.0);
-            self.font.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.font,
                 &name,
                 row_at + Vec2::new(5.0, 4.0),
                 npx,
                 if selected { GOLD_COLOR } else { WHITE },
-                dpi,
             );
             self.hot
                 .push((format!("pm-hist-contact {idx}"), row_at, row_size, true));
@@ -1824,7 +1777,7 @@ impl Ui {
 
         // Right column: saved messages for selected contact.
         let l_at = at + HISTORY_LOG_AT;
-        Self::well(gfx, f, l_at, HISTORY_LOG_SIZE);
+        Self::well(pen, l_at, HISTORY_LOG_SIZE);
         self.pm.history_log_rect = Some((l_at, HISTORY_LOG_SIZE));
         let rows = ((HISTORY_LOG_SIZE.y - 6.0) / CHAT_LINE) as usize;
         let mut wrapped: Vec<Vec<Piece>> = Vec::new();
@@ -1847,23 +1800,14 @@ impl Ui {
         let end = wrapped.len() - self.pm.history_scroll;
         let start = end.saturating_sub(rows);
         for (r, row) in wrapped[start..end].iter().enumerate() {
-            self.rich(
-                gfx,
-                f,
-                row,
-                l_at + Vec2::new(6.0, 4.0 + r as f32 * CHAT_LINE),
-                dpi,
-                now,
-            );
+            self.rich(pen, row, l_at + Vec2::new(6.0, 4.0 + r as f32 * CHAT_LINE));
         }
         if max_scroll > 0 {
             let track_h = HISTORY_LOG_SIZE.y - 8.0;
             let thumb_h = ((rows as f32 / wrapped.len() as f32) * track_h).clamp(16.0, track_h);
             let frac = 1.0 - (self.pm.history_scroll as f32 / max_scroll as f32);
             let thumb_y = l_at.y + 4.0 + frac * (track_h - thumb_h);
-            kit::fill(
-                gfx,
-                f,
+            pen.fill(
                 Vec2::new(l_at.x + HISTORY_LOG_SIZE.x - 6.0, thumb_y),
                 Vec2::new(3.0, thumb_h),
                 kit::BRASS,
@@ -1877,15 +1821,15 @@ impl Ui {
             ("218-1569", "ranking_next", 26.0),
         ] {
             let place = (Vec2::new(l_at.x + x, btn_y - 1.0), Vec2::splat(24.0));
-            self.art_icon(gfx, f, key, art, place, dpi);
+            self.art_icon(pen, key, art, place);
         }
         let del_w = 108.0;
         let del_at = Vec2::new(l_at.x + HISTORY_LOG_SIZE.x - del_w, btn_y);
         let del_size = Vec2::new(del_w, 22.0);
         let word = data::text("pm_delete_log");
         let place = (del_at, del_size);
-        self.word_button(gfx, f, "218-1655", place, word, Look::Up, dpi);
-        f.restore_snap_origin(prev);
+        self.word_button(pen, "218-1655", place, word, Look::Up);
+        pen.f.restore_snap_origin(prev);
     }
 }
 

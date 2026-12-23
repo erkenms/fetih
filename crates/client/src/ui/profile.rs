@@ -114,7 +114,7 @@ impl Renderer {
             capture(gfx, |gfx, f| {
                 ui.hot.clear();
                 ui.load_meshes(gfx, (vfs, db));
-                ui.draw_sheet(gfx, f, &hero, &stats, DPI);
+                ui.draw_sheet(&mut Pen::new(gfx, f, DPI), &hero, &stats);
                 if let Some((feet, _)) = ui.figure() {
                     sheet_figure(&mut model, vfs, db, effects, gfx, f, feet, now);
                 }
@@ -134,7 +134,7 @@ impl Renderer {
                 continue;
             };
             let tip = capture(gfx, |gfx, f| {
-                ui.item_tip(gfx, f, &hero, item, stack, None, DPI)
+                ui.item_tip(&mut Pen::new(gfx, f, DPI), &hero, item, stack, None)
             })?;
             let pos = *at - origin;
             tips.push(Tip {

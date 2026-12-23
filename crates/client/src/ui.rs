@@ -18,7 +18,7 @@ use winit::window::UserAttentionType;
 
 use crate::gfx::{Frame, Gfx, Soft, Vertex};
 use crate::hero::{Hero, Profession, Stats, Travel};
-use crate::kit::{self, Grip, Look, Orbs, Pill};
+use crate::kit::{self, Grip, Look, Orbs, Pen, Pill};
 use crate::role::{ItemMesh, RoleDb};
 use crate::skill::{Magic, Skill};
 use crate::text::{Font, PX};
@@ -1810,17 +1810,11 @@ fn footprint(id: u32) -> Vec2 {
     Vec2::new(w as f32, h as f32) * GRID
 }
 
-// Snap the full footprint before reserving its right and bottom separators.
-fn grid_rect(f: &Frame, at: Vec2, size: Vec2) -> (Vec2, Vec2) {
-    let (at, size) = f.snap_rect(at, size);
-    (at, size - f.hairline())
-}
-
 /// What goes into an empty slot, as if carved behind it.
-fn engraving(gfx: &mut Gfx, f: &mut Frame, gear: Gear, at: Vec2, size: Vec2) {
+fn engraving(pen: &mut Pen, gear: Gear, at: Vec2, size: Vec2) {
     let path = format!("art/engraving_{gear:?}.png").to_lowercase();
-    if gfx.texture_size(&path).is_some() {
-        f.quad(&path, at, size, [0.0, 0.0, 1.0, 1.0], ENGRAVED);
+    if pen.gfx.texture_size(&path).is_some() {
+        pen.f.quad(&path, at, size, [0.0, 0.0, 1.0, 1.0], ENGRAVED);
     }
 }
 
@@ -1908,6 +1902,12 @@ fn quality_glow(frame: &tq::tex::Rgba, (w, h): (usize, usize)) -> tq::tex::Rgba 
     }
 }
 
+// Snap the full footprint before reserving its right and bottom separators.
+fn grid_rect(f: &Frame, at: Vec2, size: Vec2) -> (Vec2, Vec2) {
+    let (at, size) = f.snap_rect(at, size);
+    (at, size - f.hairline())
+}
+
 fn anim_frame<'a>(gfx: &mut Gfx, frames: &'a [String], now: f64, ms: u64) -> Option<&'a str> {
     if frames.is_empty() {
         return None;
@@ -1920,18 +1920,11 @@ fn anim_frame<'a>(gfx: &mut Gfx, frames: &'a [String], now: f64, ms: u64) -> Opt
     ready.then_some(path.as_str())
 }
 
-fn draw_part(
-    gfx: &mut Gfx,
-    f: &mut Frame,
-    path: &str,
-    at: Vec2,
-    size: Vec2,
-    part: (f32, f32),
-) -> bool {
-    let Some(tex) = gfx.texture_size(path) else {
+fn draw_part(pen: &mut Pen, path: &str, at: Vec2, size: Vec2, part: (f32, f32)) -> bool {
+    let Some(tex) = pen.gfx.texture_size(path) else {
         return false;
     };
-    f.quad(
+    pen.f.quad(
         path,
         at,
         size,
@@ -2735,44 +2728,27 @@ impl Ui {
     }
 
     /// Draws a picture; nothing while it loads.
-    pub(crate) fn pic(&self, gfx: &mut Gfx, f: &mut Frame, path: &str, at: Vec2) {
-        if let Some(size) = gfx.texture_size(path) {
-            f.sprite(path, at, size);
+    pub(crate) fn pic(&self, pen: &mut Pen, path: &str, at: Vec2) {
+        if let Some(size) = pen.gfx.texture_size(path) {
+            pen.f.sprite(path, at, size);
         }
     }
 
-    pub(crate) fn icon_at(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        id: u32,
-        at: Vec2,
-        box_size: Vec2,
-        size: f32,
-    ) {
+    pub(crate) fn icon_at(&self, pen: &mut Pen, id: u32, at: Vec2, box_size: Vec2, size: f32) {
         if let Some(path) = self.icon(id) {
             let at = at + ((box_size - size) / 2.0).floor();
-            if gfx.texture_size(path).is_some() {
-                f.sprite(path, at, Vec2::splat(size));
-            }
+            pen.picture(path, at, Vec2::splat(size));
         }
     }
 
     /// Draws a control's own picture, frame 1 while `on`, and makes it clickable.
-    fn control(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, on: bool) {
+    fn control(&mut self, pen: &mut Pen, key: &str, on: bool) {
         let section = self.controls.get(key).and_then(|c| c.ani.clone());
-        self.control_as(gfx, f, key, section.as_deref(), on);
+        self.control_as(pen, key, section.as_deref(), on);
     }
 
     /// The same with a picture GUI.ini doesn't name.
-    fn control_as(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        key: &str,
-        section: Option<&str>,
-        on: bool,
-    ) {
+    fn control_as(&mut self, pen: &mut Pen, key: &str, section: Option<&str>, on: bool) {
         let Some(at) = self.at(key) else { return };
         let size = self.size(key);
         if self.controls.get(key).is_some_and(|c| c.stacked) {
@@ -2781,43 +2757,39 @@ impl Ui {
                 .unwrap_or_default();
             let mut y = 0.0;
             for path in frames {
-                self.pic(gfx, f, &path, at + Vec2::new(0.0, y));
-                y += gfx.texture_size(&path).map_or(0.0, |s| s.y);
+                self.pic(pen, &path, at + Vec2::new(0.0, y));
+                y += pen.gfx.texture_size(&path).map_or(0.0, |s| s.y);
             }
         } else if let Some(path) = section
             .and_then(|a| self.picture(a, on as usize))
             .map(str::to_owned)
         {
-            self.pic(gfx, f, &path, at);
+            self.pic(pen, &path, at);
         }
         self.hot
             .push((key.to_string(), at, size, !key.starts_with("0-")));
     }
 
     /// A button GUI.ini leaves bare, in the picture other windows give theirs; frame 1 held.
-    fn button(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, section: &str) {
+    fn button(&mut self, pen: &mut Pen, key: &str, section: &str) {
         let held = self.down.as_deref() == Some(key);
-        self.control_as(gfx, f, key, Some(section), held);
+        self.control_as(pen, key, Some(section), held);
     }
 
     /// A button of ours where GUI.ini puts one, as wide as its label needs; pressed while held.
-    fn pill(&mut self, gfx: &mut Gfx, f: &mut Frame, key: &str, label: &str, dpi: f32) {
+    fn pill(&mut self, pen: &mut Pen, key: &str, label: &str) {
         let Some(at) = self.at(key) else { return };
-        let down = self.down.as_deref() == Some(key);
         // The channel buttons are one column, as wide as its longest label.
         let min = CHANNELS
             .iter()
             .map(|(c, _)| self.pill.width(c.label()))
             .fold(self.size(key).x, f32::max);
-        let size = self
-            .pill
-            .draw(gfx, f, at, min, label, Look::held(down), dpi);
-        self.hot.push((key.to_string(), at, size, true));
+        self.pill_at(pen, key, at, min, label);
     }
 
-    fn text(&self, gfx: &mut Gfx, f: &mut Frame, key: &str, s: &str, dpi: f32) {
+    fn text(&self, pen: &mut Pen, key: &str, s: &str) {
         if let Some(at) = self.at(key) {
-            self.font.draw(gfx, f, s, at, PX, WHITE, dpi);
+            pen.text(&self.font, s, at, PX, WHITE);
         }
     }
 
@@ -2932,6 +2904,7 @@ impl Ui {
         figure: impl FnOnce(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, Vec2, bool),
         view_figure: impl FnOnce(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, Vec2),
     ) {
+        let pen = &mut Pen::new(gfx, f, dpi);
         self.wearer = (hero.profession, hero.level, hero.body);
         if self.screen != screen {
             self.screen = screen;
@@ -2939,15 +2912,15 @@ impl Ui {
         }
         self.scale = dpi;
         self.clock = now;
-        gfx.set_clock(now);
+        pen.gfx.set_clock(now);
         self.pill.under = self
             .control_at(self.mouse)
             .map(|&(_, at, size, _)| (at, size));
         self.under = self.layer_at(self.mouse);
         self.layers.clear();
         self.hot.clear();
-        f.clear();
-        f.snap = dpi;
+        pen.f.clear();
+        pen.f.snap = dpi;
         let dt = ((now - self.last_draw) / 1000.0).clamp(0.0, 0.05) as f32;
         self.last_draw = now;
         self.follow_mouse(dt);
@@ -2962,11 +2935,9 @@ impl Ui {
         self.profession = hero.profession.0;
         self.know_hero(hero.level, hero.dead(), &hero.subclasses);
 
-        self.layer(gfx, f, "chat", None, |ui, gfx, f| {
-            ui.chat(gfx, f, dpi, now);
-        });
+        self.layer(pen, "chat", Self::chat);
         if let Some(at) = self.at("0-menu") {
-            self.menu_grip.draw(gfx, f, at);
+            self.menu_grip.draw(pen, at);
             self.hot
                 .push(("0-menu".into(), at, Vec2::new(Grip::STEP, MENU_H), false));
         }
@@ -2990,7 +2961,7 @@ impl Ui {
                 _ => {}
             }
             let Some(at) = self.at(key) else { continue };
-            self.menu_button(gfx, f, art, at, held, dpi);
+            self.menu_button(pen, art, at, held);
             self.hot.push((key.into(), at, self.size(key), true));
         }
         if self.pk_open
@@ -3004,22 +2975,16 @@ impl Ui {
                     button.y - PK_GAP - PK_BUTTON.y,
                 );
                 let held = self.down.as_deref() == Some(key.as_str());
-                self.menu_button(gfx, f, art, at, held, dpi);
+                self.menu_button(pen, art, at, held);
                 self.hot.push((key, at, PK_BUTTON, true));
             }
         }
-        self.orbs.danger(gfx, f, self.screen, now);
-        self.layer(gfx, f, "skills", None, |ui, gfx, f| {
-            ui.skill_row(gfx, f, dpi, now);
-        });
-        self.layer(gfx, f, "items", None, |ui, gfx, f| {
-            ui.item_bar(gfx, f, dpi, now);
-        });
-        self.layer(gfx, f, "view button", None, |ui, gfx, f| {
-            ui.view_button(gfx, f);
-        });
-        self.layer(gfx, f, "exp", None, |ui, gfx, f| {
-            ui.exp_bar(gfx, f, hero, dpi, now);
+        self.orbs.danger(pen, self.screen, now);
+        self.layer(pen, "skills", Self::skill_row);
+        self.layer(pen, "items", Self::item_bar);
+        self.layer(pen, "view button", Self::view_button);
+        self.layer(pen, "exp", |ui, pen| {
+            ui.exp_bar(pen, hero);
         });
         // Over the rows.
         self.orbs.update(
@@ -3033,8 +2998,8 @@ impl Ui {
             Vec2::new(-cut.x, y),
             Vec2::new(self.screen.x - kit::ORB_SIDE + cut.x, y),
         );
-        self.orbs.draw(gfx, f, left, false, now);
-        self.orbs.draw(gfx, f, right, true, now);
+        self.orbs.draw(pen, left, false, now);
+        self.orbs.draw(pen, right, true, now);
         let shown = kit::ORB_SHOWN;
         self.hot.push((
             "0-orb".into(),
@@ -3044,11 +3009,11 @@ impl Ui {
         ));
         self.hot
             .push(("0-orb".into(), self.screen - shown, shown, false));
-        self.layer(gfx, f, "minimap", None, |ui, gfx, f| {
-            ui.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world), dpi);
+        self.layer(pen, "minimap", |ui, pen| {
+            ui.minimap(pen, hero.run, world, hero.pos, &hero.trail(world));
         });
         let mut cards = cards;
-        self.layer(gfx, f, "cards", None, |ui, gfx, f| {
+        self.layer(pen, "cards", |ui, pen| {
             if let Some(mut cards) = cards.take() {
                 if ui.gifts.free(hero.level) {
                     cards.push(cards::Card {
@@ -3065,7 +3030,7 @@ impl Ui {
                 let has_luck = cards
                     .iter()
                     .any(|c| c.face == cards::Face::Lucky && c.left.is_some());
-                let lucky = ui.show_cards(gfx, f, cards, hero.body <= 2, now);
+                let lucky = ui.show_cards(pen, cards, hero.body <= 2);
                 let animate = if has_luck {
                     ui.lucky_finish = effects
                         .period(models.0, "Lucky")
@@ -3078,9 +3043,9 @@ impl Ui {
                     false
                 };
                 if animate {
-                    effects.draw_screen(models.0, gfx, f, "Lucky", lucky, 1.0, now, true);
+                    effects.draw_screen(models.0, pen.gfx, pen.f, "Lucky", lucky, 1.0, now, true);
                 } else {
-                    effects.draw_screen_still(models.0, gfx, f, "Lucky", lucky, 1.0);
+                    effects.draw_screen_still(models.0, pen.gfx, pen.f, "Lucky", lucky, 1.0);
                 }
             }
         });
@@ -3104,191 +3069,121 @@ impl Ui {
             || self.view_equip.is_some()
             || matches!(self.sheet, Some(Page::Equipment | Page::Alternate))
         {
-            self.load_meshes(gfx, models);
+            self.load_meshes(pen.gfx, models);
         }
-        let sheet_at = self.at("0-131");
         let mut figure = Some(figure);
-        self.layer(gfx, f, "0-131", sheet_at, |ui, gfx, f| {
-            ui.draw_sheet(gfx, f, hero, &stats, dpi);
+        self.layer(pen, "0-131", |ui, pen| {
+            ui.draw_sheet(pen, hero, &stats);
             if let Some((feet, alt)) = ui.figure()
                 && let Some(figure) = figure.take()
             {
-                figure(gfx, f, effects, feet, alt);
+                figure(pen.gfx, pen.f, effects, feet, alt);
             }
         });
-        let view_at = self.at("0-258");
         let mut view_figure = Some(view_figure);
-        self.layer(gfx, f, "0-258", view_at, |ui, gfx, f| {
-            ui.view_window(gfx, f, dpi);
+        self.layer(pen, "0-258", |ui, pen| {
+            ui.view_window(pen);
             if let Some(feet) = ui.view_figure()
                 && let Some(view_figure) = view_figure.take()
             {
-                view_figure(gfx, f, effects, feet);
+                view_figure(pen.gfx, pen.f, effects, feet);
             }
         });
-
+        let woman = hero.body <= 2;
         if self.bag {
-            let bag_at = self.at("0-153");
-            self.layer(gfx, f, "0-153", bag_at, |ui, gfx, f| {
-                ui.bag_window(gfx, f, hero, dpi);
-            });
+            self.layer(pen, "0-153", |ui, pen| ui.bag_window(pen, hero));
         }
-
-        let team_at = self.at("0-141");
-        self.layer(gfx, f, "0-141", team_at, |ui, gfx, f| {
-            ui.team_window(gfx, f, dpi);
+        self.layer(pen, "0-141", Self::team_window);
+        self.layer(pen, "0-137", |ui, pen| ui.trade_window(pen, hero));
+        self.layer(pen, "0-152", Self::shop_window);
+        self.layer(pen, "0-bank", Self::bank_window);
+        self.layer(pen, "0-booth", Self::booth_window);
+        self.layer(pen, "broadcast banner", |ui, pen| {
+            ui.broadcast_banner(pen, effects, models.0);
         });
-        let trade_at = self.at("0-137");
-        self.layer(gfx, f, "0-137", trade_at, |ui, gfx, f| {
-            ui.trade_window(gfx, f, hero, dpi, now);
+        self.layer(pen, "0-broadcast", Self::broadcast_window);
+        self.layer(pen, "0-212", Self::face_window);
+        self.layer(pen, "0-426", |ui, pen| {
+            ui.bless_window(pen, effects, models.0);
         });
-        let shop_at = self.at("0-152");
-        self.layer(gfx, f, "0-152", shop_at, |ui, gfx, f| {
-            ui.shop_window(gfx, f, dpi);
+        self.layer(pen, "0-noble", |ui, pen| ui.noble_window(pen, woman));
+        self.layer(pen, "0-gift", |ui, pen| ui.gift_window(pen, woman));
+        self.layer(pen, "0-402", Self::arena_window);
+        self.layer(pen, "arena ranking", Self::arena_ranking);
+        self.layer(pen, "arena score", Self::arena_score);
+        self.layer(pen, "arena call", Self::arena_call);
+        self.layer(pen, "arena result", Self::arena_result);
+        self.layer(pen, "npc", Self::npc_dialog_window);
+        self.layer(pen, "0-594", Self::subclass_window);
+        self.layer(pen, "0-quest", |ui, pen| ui.quest_window(pen, hero));
+        self.layer(pen, "tree", |ui, pen| {
+            ui.tree_window(pen.gfx, pen.f, hero, dpi);
         });
-        let bank_at = self.at("0-bank");
-        self.layer(gfx, f, "0-bank", bank_at, |ui, gfx, f| {
-            ui.bank_window(gfx, f, dpi, now);
-        });
-        let booth_at = self.at("0-booth");
-        self.layer(gfx, f, "0-booth", booth_at, |ui, gfx, f| {
-            ui.booth_window(gfx, f, dpi, now);
-        });
-        self.layer(gfx, f, "broadcast banner", None, |ui, gfx, f| {
-            ui.broadcast_banner(gfx, f, effects, models.0, dpi, now);
-        });
-        let broadcast_at = self.at("0-broadcast");
-        self.layer(gfx, f, "0-broadcast", broadcast_at, |ui, gfx, f| {
-            ui.broadcast_window(gfx, f, dpi, now);
-        });
-        let face_at = self.at("0-212");
-        self.layer(gfx, f, "0-212", face_at, |ui, gfx, f| {
-            ui.face_window(gfx, f, dpi);
-        });
-        let bless_at = self.at("0-426");
-        self.layer(gfx, f, "0-426", bless_at, |ui, gfx, f| {
-            ui.bless_window(gfx, f, effects, models.0, dpi, now);
-        });
-        let noble_at = self.at("0-noble");
-        self.layer(gfx, f, "0-noble", noble_at, |ui, gfx, f| {
-            ui.noble_window(gfx, f, hero.body <= 2, dpi, now);
-        });
-        let gift_at = self.at("0-gift");
-        self.layer(gfx, f, "0-gift", gift_at, |ui, gfx, f| {
-            ui.gift_window(gfx, f, hero.body <= 2, dpi);
-        });
-        let arena_at = self.at("0-402");
-        self.layer(gfx, f, "0-402", arena_at, |ui, gfx, f| {
-            ui.arena_window(gfx, f, dpi, now);
-        });
-        self.layer(gfx, f, "arena ranking", None, |ui, gfx, f| {
-            ui.arena_ranking(gfx, f, dpi);
-        });
-        self.layer(gfx, f, "arena score", None, |ui, gfx, f| {
-            ui.arena_score(gfx, f, dpi, now);
-        });
-        self.layer(gfx, f, "arena call", None, |ui, gfx, f| {
-            ui.arena_call(gfx, f, dpi, now);
-        });
-        self.layer(gfx, f, "arena result", None, |ui, gfx, f| {
-            ui.arena_result(gfx, f, dpi);
-        });
-        self.layer(gfx, f, "npc", None, |ui, gfx, f| {
-            ui.npc_dialog_window(gfx, f, dpi, now);
-        });
-        let sub_at = self.at("0-594");
-        self.layer(gfx, f, "0-594", sub_at, |ui, gfx, f| {
-            ui.subclass_window(gfx, f, dpi);
-        });
-        let quest_at = self.at("0-quest");
-        self.layer(gfx, f, "0-quest", quest_at, |ui, gfx, f| {
-            ui.quest_window(gfx, f, hero, dpi);
-        });
-        self.layer(gfx, f, "tree", None, |ui, gfx, f| {
-            ui.tree_window(gfx, f, hero, dpi);
-        });
-        self.layer(gfx, f, "pm", None, |ui, gfx, f| {
-            ui.pm_windows(gfx, f, dpi, now);
-        });
-        self.layer(gfx, f, "path", None, |ui, gfx, f| {
-            ui.path_menu(gfx, f, dpi);
-        });
-        let heart_at = self.at("0-heart");
-        self.layer(gfx, f, "0-heart", heart_at, |ui, gfx, f| {
-            ui.heart_window(gfx, f, dpi);
-        });
+        self.layer(pen, "pm", Self::pm_windows);
+        self.layer(pen, "path", Self::path_menu);
+        self.layer(pen, "0-heart", Self::heart_window);
         if self.big_map {
-            self.layer(gfx, f, "big map", None, |ui, gfx, f| {
-                ui.big_map(gfx, f, world, hero.pos, &hero.trail(world), dpi);
+            self.layer(pen, "big map", |ui, pen| {
+                ui.big_map(pen, world, hero.pos, &hero.trail(world));
             });
         }
+        self.layer(pen, "booth start", Self::booth_start_window);
+        self.stack_windows(pen.f, windows);
+        self.layer(pen, "exit", Self::exit_window);
+        self.layer(pen, "chooser", |ui, pen| ui.chooser(pen, &hero.skills));
+        self.layer(pen, "bar chooser", |ui, pen| {
+            ui.bar_chooser(pen, &hero.skills)
+        });
+    }
 
-        self.layer(gfx, f, "booth start", None, |ui, gfx, f| {
-            ui.booth_start_window(gfx, f, dpi);
-        });
-        self.stack_windows(f, windows);
-        self.layer(gfx, f, "0-454", None, |ui, gfx, f| {
-            if ui.exit
-                && let Some(at) = ui.at("0-454")
-            {
-                let size = ui.size("0-454");
-                ui.control(gfx, f, "0-454", false);
+    fn exit_window(&mut self, pen: &mut Pen) {
+        if !self.exit {
+            return;
+        }
+        let Some(at) = self.at("0-454") else { return };
+        let size = self.size("0-454");
+        self.control(pen, "0-454", false);
+        let question = data::text("exit_question");
+        let px = 17.;
+        let x = ((size.x - self.font.width(question, px)) * 0.5).round();
+        let pos = at + Vec2::new(x, 18.);
+        pen.text(&self.font, question, pos + Vec2::ONE, px, BLACK);
+        pen.text(&self.font, question, pos, px, [1., 0.78, 0.32, 1.]);
+        let width = 120.;
+        let center = at + Vec2::X * ((size.x - width) * 0.5);
+        for (key, label, offset) in [
+            ("454-1669", "exit_game", Vec2::new(-64., 50.)),
+            ("454-1672", "exit_switch", Vec2::new(64., 50.)),
+            ("454-settings", "settings", Vec2::new(-64., 83.)),
+            ("454-1671", "exit_resume", Vec2::new(64., 83.)),
+        ] {
+            self.pill_at(pen, key, center + offset, width, data::text(label));
+        }
+    }
 
-                let question = data::text("exit_question");
-                let px = 17.;
-                let x = ((size.x - ui.font.width(question, px)) * 0.5).round();
-                let pos = at + Vec2::new(x, 18.);
-                ui.font
-                    .draw(gfx, f, question, pos + Vec2::ONE, px, BLACK, dpi);
-                ui.font
-                    .draw(gfx, f, question, pos, px, [1., 0.78, 0.32, 1.], dpi);
-
-                let width = 120.;
-                let center = at + Vec2::X * ((size.x - width) * 0.5);
-                for (key, label, offset) in [
-                    ("454-1669", data::text("exit_game"), Vec2::new(-64., 50.)),
-                    ("454-1672", data::text("exit_switch"), Vec2::new(64., 50.)),
-                    ("454-settings", data::text("settings"), Vec2::new(-64., 83.)),
-                    ("454-1671", data::text("exit_resume"), Vec2::new(64., 83.)),
-                ] {
-                    let pos = center + offset;
-                    let down = ui.down.as_deref() == Some(key);
-                    let button = ui
-                        .pill
-                        .draw(gfx, f, pos, width, label, Look::held(down), dpi);
-                    ui.hot.push((key.into(), pos, button, true));
-                }
-            }
-        });
-        self.layer(gfx, f, "chooser", None, |ui, gfx, f| {
-            ui.chooser(gfx, f, &hero.skills);
-        });
-        self.layer(gfx, f, "bar chooser", None, |ui, gfx, f| {
-            ui.bar_chooser(gfx, f, &hero.skills);
-        });
+    /// A button with `label` on it, at least `min` wide: held while the mouse holds it.
+    fn pill_at(&mut self, pen: &mut Pen, key: &str, at: Vec2, min: f32, label: &str) -> Vec2 {
+        let look = Look::held(self.down.as_deref() == Some(key));
+        let size = self.pill.show(pen, at, min, label, look);
+        self.hot.push((key.into(), at, size, true));
+        size
     }
 
     /// Draws one window. It shows once its pictures are in, so its words never come before its
     /// frame.
-    fn layer(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        name: &'static str,
-        at: Option<Vec2>,
-        draw: impl FnOnce(&mut Self, &mut Gfx, &mut Frame),
-    ) {
-        let (draws, hot) = (f.cut(), self.hot.len());
-        let window = gfx.begin_window(f, name);
-        let prev = at.and_then(|p| f.set_snap_origin(p));
+    fn layer(&mut self, pen: &mut Pen, name: &'static str, draw: impl FnOnce(&mut Self, &mut Pen)) {
+        let (draws, hot) = (pen.f.cut(), self.hot.len());
+        let window = pen.gfx.begin_window(pen.f, name);
+        let at = name.starts_with("0-").then(|| self.at(name)).flatten();
+        let prev = at.and_then(|p| pen.f.set_snap_origin(p));
         self.drawing = Some(name);
-        draw(self, gfx, f);
+        draw(self, pen);
         self.drawing = None;
-        f.restore_snap_origin(prev);
-        gfx.end_window(f, window);
+        pen.f.restore_snap_origin(prev);
+        pen.gfx.end_window(pen.f, window);
         self.layers.push(Layer {
             name,
-            draws: draws..f.cut(),
+            draws: draws..pen.f.cut(),
             hot: hot..self.hot.len(),
         });
     }
@@ -3354,23 +3249,24 @@ impl Ui {
     }
 
     /// A menu button and its word, in the language played in.
-    fn menu_button(&self, gfx: &mut Gfx, f: &mut Frame, art: &str, at: Vec2, held: bool, dpi: f32) {
+    fn menu_button(&self, pen: &mut Pen, art: &str, at: Vec2, held: bool) {
         let path = format!("art/menu_{art}.png");
-        if gfx.texture_size(&path).is_none() {
+        if pen.gfx.texture_size(&path).is_none() {
             return;
         }
         let tint = if held { MENU_HELD } else { WHITE };
-        f.quad(&path, at, kit::BUTTON, [0.0, 0.0, 1.0, 1.0], tint);
+        pen.f
+            .quad(&path, at, kit::BUTTON, [0.0, 0.0, 1.0, 1.0], tint);
         let word = data::text(&format!("menu_{art}"));
         let px = self.title.fit(word, kit::BUTTON.x - 5.0, MENU_PX);
         let (_, bottom) = self.title.figures(px);
         let x = (kit::BUTTON.x - self.title.width(word, px)) / 2.0;
-        let at = f.snap_point(at + Vec2::new(x, 42.0 - bottom));
+        let at = pen.f.snap_point(at + Vec2::new(x, 42.0 - bottom));
         for step in [Vec2::X, -Vec2::X, Vec2::Y, -Vec2::Y] {
-            self.title.draw(gfx, f, word, at + step, px, BLACK, dpi);
+            pen.text(&self.title, word, at + step, px, BLACK);
         }
         let color = std::array::from_fn(|i| MENU_WORD[i] * tint[i]);
-        self.title.draw(gfx, f, word, at, px, color, dpi);
+        pen.text(&self.title, word, at, px, color);
     }
 
     /// Moves what's being dragged to the mouse: a row (`row_offset`), both rows, or a window.
@@ -3610,7 +3506,7 @@ impl Ui {
     }
 
     /// The spells slot `chooser` can take: see `CHOOSER_COLUMNS`.
-    fn chooser(&mut self, gfx: &mut Gfx, f: &mut Frame, skills: &[Skill]) {
+    fn chooser(&mut self, pen: &mut Pen, skills: &[Skill]) {
         let (Some(k), Some(row)) = (self.chooser, self.at("0-skills")) else {
             return;
         };
@@ -3625,12 +3521,12 @@ impl Ui {
         }
         let slot = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
         let size = kit::BUTTON;
-        let cells = self.popup(gfx, f, (slot, size), listed.len());
+        let cells = self.popup(pen, (slot, size), listed.len());
         for (id, at) in listed.into_iter().zip(cells) {
             let size = Vec2::splat(SKILL_ICON);
-            self.spell_art(gfx, f, id, at, size, SPELL_ICON);
+            self.spell_art(pen, id, at, size, SPELL_ICON);
             if self.quick[k] == Some(id) {
-                kit::outline(gfx, f, at, size, kit::BRASS);
+                pen.outline(at, size, kit::BRASS);
             }
             self.hot.push((format!("choose {id}"), at, size, true));
         }
@@ -3638,13 +3534,7 @@ impl Ui {
 
     /// A chooser's box over a slot (its corner and size), or under it near the screen's top:
     /// where its `count` cells go.
-    fn popup(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        (slot, slot_size): (Vec2, Vec2),
-        count: usize,
-    ) -> Vec<Vec2> {
+    fn popup(&mut self, pen: &mut Pen, (slot, slot_size): (Vec2, Vec2), count: usize) -> Vec<Vec2> {
         let cols = count.min(CHOOSER_COLUMNS);
         let rows = count.div_ceil(cols);
         let cell = SKILL_ICON;
@@ -3661,8 +3551,8 @@ impl Ui {
                 slot.y + slot_size.y - 1.0
             },
         );
-        kit::fill(gfx, f, at, size, kit::WELL);
-        kit::outline(gfx, f, at, size, kit::BRASS_DARK);
+        pen.fill(at, size, kit::WELL);
+        pen.outline(at, size, kit::BRASS_DARK);
         self.hot.push(("chooser".into(), at, size, false));
         (0..count)
             .map(|i| {
@@ -3705,7 +3595,8 @@ impl Ui {
 
     /// How far the hero is through its level, between the orbs, where the client had its XP; and
     /// the steed and the quiver by the life orb.
-    fn exp_bar(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32, now: f64) {
+    fn exp_bar(&mut self, pen: &mut Pen, hero: &Hero) {
+        let now = self.clock;
         let ratio = hero.exp_ratio();
         // It runs up to what a kill gave; a new level starts it over.
         self.exp_shown = if ratio < self.exp_shown || ratio - self.exp_shown < 1e-4 {
@@ -3722,26 +3613,26 @@ impl Ui {
         let cap = 10.0;
         if size.x > 2.0 * cap {
             let texture = "art/experience.png";
-            if gfx.texture_size(texture).is_none() {
+            if pen.gfx.texture_size(texture).is_none() {
                 return;
             }
             let u = cap / 107.0;
             let mid = size.x - 2.0 * cap;
-            f.quad(
+            pen.f.quad(
                 texture,
                 at,
                 Vec2::new(cap, size.y),
                 [0.0, 0.0, u, 1.0],
                 [1.0; 4],
             );
-            f.quad(
+            pen.f.quad(
                 texture,
                 at + Vec2::X * cap,
                 Vec2::new(mid, size.y),
                 [u, 0.0, 1.0 - u, 1.0],
                 [1.0; 4],
             );
-            f.quad(
+            pen.f.quad(
                 texture,
                 at + Vec2::X * (size.x - cap),
                 Vec2::new(cap, size.y),
@@ -3749,7 +3640,7 @@ impl Ui {
                 [1.0; 4],
             );
             if ratio > 0.0 {
-                f.xp_liquid(
+                pen.f.xp_liquid(
                     at + Vec2::new(cap, 2.0),
                     Vec2::new(mid, size.y - 4.0),
                     ratio,
@@ -3763,38 +3654,28 @@ impl Ui {
         if self.inv.steed().is_some() {
             let panel = Vec2::new(bar::STEED, bar::STEED + VIGOR_H + bar::LINE);
             let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - panel.y);
-            bar::plate(gfx, f, pos, panel);
+            bar::plate(pen, pos, panel);
             let (at, btn) = (pos + bar::LINE, Vec2::splat(bar::STEED - 2.0 * bar::LINE));
-            kit::fill(gfx, f, at, btn, kit::WELL);
-            self.bar_spell(gfx, f, crate::skill::RIDING_ID, at, btn);
-            self.cast_look(
-                gfx,
-                f,
-                crate::skill::RIDING_ID,
-                (at, btn),
-                COOL_PX,
-                dpi,
-                now,
-            );
+            pen.fill(at, btn, kit::WELL);
+            self.bar_spell(pen, crate::skill::RIDING_ID, at, btn);
+            self.cast_look(pen, crate::skill::RIDING_ID, (at, btn), COOL_PX);
             self.bar_key(
-                gfx,
-                f,
+                pen,
                 &self.prefs.cap(crate::settings::Action::Ride),
                 at,
                 btn.y,
                 KEY_CAP,
                 KEY_PX,
-                dpi,
             );
             let vigor_at = at + Vec2::Y * (btn.y + bar::LINE);
             let vigor = Vec2::new(btn.x, VIGOR_H);
             let (ratio, color) = self::vigor(hero);
             if ratio > 0.0 {
                 let fill = Vec2::new(vigor.x * ratio, vigor.y);
-                kit::fill(gfx, f, vigor_at, fill, color);
+                pen.fill(vigor_at, fill, color);
             }
             let edge = if hero.mounted { RIDING } else { kit::BRASS };
-            bar::brass(gfx, f, (pos, panel), &[], &[bar::STEED - bar::LINE], edge);
+            bar::brass(pen, (pos, panel), &[], &[bar::STEED - bar::LINE], edge);
             self.hot.push(("ride".into(), at, btn, true));
             self.hot.push((
                 "vigor".into(),
@@ -3806,12 +3687,12 @@ impl Ui {
         }
         if self.inv.worn(Gear::Right).is_some_and(rules::gear::is_bow)
             && let Some(icon) = &self.arrow_icon
-            && let Some(tex) = gfx.texture_size(icon)
+            && let Some(tex) = pen.gfx.texture_size(icon)
         {
             let height = bar::STEED;
             let draw = tex * (height / tex.y);
             let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - draw.y);
-            f.quad(icon, pos, draw, [0.0, 0.0, 1.0, 1.0], WHITE);
+            pen.f.quad(icon, pos, draw, [0.0, 0.0, 1.0, 1.0], WHITE);
             let count = self.inv.arrows().map_or(0, |s| s.amount);
             let amount = count.to_string();
             let px = PX;
@@ -3831,30 +3712,21 @@ impl Ui {
                 Vec2::new(-1.0, 1.0),
                 Vec2::new(1.0, 1.0),
             ] {
-                self.title
-                    .draw(gfx, f, &amount, text_at + d, px, BLACK, dpi);
+                pen.text(&self.title, &amount, text_at + d, px, BLACK);
             }
             let color = if count > 0 {
                 kit::CREAM
             } else {
                 [1.0, 0.32, 0.25, 1.0]
             };
-            self.title.draw(gfx, f, &amount, text_at, px, color, dpi);
+            pen.text(&self.title, &amount, text_at, px, color);
         }
     }
 
     /// Part of a spell's picture, from `part.0` to `part.1` texels each way, stretched over `size`.
-    fn spell_art(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        id: u32,
-        at: Vec2,
-        size: Vec2,
-        part: (f32, f32),
-    ) {
+    fn spell_art(&self, pen: &mut Pen, id: u32, at: Vec2, size: Vec2, part: (f32, f32)) {
         if let Some(path) = self.spell_picture(id) {
-            draw_part(gfx, f, path, at, size, part);
+            draw_part(pen, path, at, size, part);
         }
     }
 
@@ -3895,16 +3767,8 @@ impl Ui {
     /// A well (its corner and size) after its spell went off, seconds `px` tall: see
     /// `COOL_COUNT_MS`.
     #[allow(clippy::too_many_arguments)]
-    fn cast_look(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        id: u32,
-        (at, size): (Vec2, Vec2),
-        px: f32,
-        dpi: f32,
-        now: f64,
-    ) {
+    fn cast_look(&mut self, pen: &mut Pen, id: u32, (at, size): (Vec2, Vec2), px: f32) {
+        let now = self.clock;
         let Some(&(since, ready)) = self.casts.get(&id) else {
             return;
         };
@@ -3918,14 +3782,12 @@ impl Ui {
                     uv: [0.5, 0.5],
                     color,
                 });
-                f.soft("white", Soft::Light, &light);
+                pen.f.soft("white", Soft::Light, &light);
             }
             return;
         }
         let drained = (size.y * ((now - since) / (ready - since)) as f32).round();
-        kit::fill(
-            gfx,
-            f,
+        pen.fill(
             at + Vec2::new(0.0, drained),
             Vec2::new(size.x, size.y - drained),
             COOL_SHADE,
@@ -3935,62 +3797,51 @@ impl Ui {
             let middle = at + size / 2.0;
             let x = (middle.x - self.title.width(&secs, px) / 2.0).round();
             let at = Vec2::new(x, (middle.y - px * 0.55).round());
-            self.title
-                .draw(gfx, f, &secs, at + Vec2::ONE, px, BLACK, dpi);
-            self.title.draw(gfx, f, &secs, at, px, kit::CREAM, dpi);
+            pen.text(&self.title, &secs, at + Vec2::ONE, px, BLACK);
+            pen.text(&self.title, &secs, at, px, kit::CREAM);
         }
     }
 
     /// A key's cap, `side` px a side.
     #[allow(clippy::too_many_arguments)]
-    fn key_cap(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        label: &str,
-        at: Vec2,
-        side: f32,
-        px: f32,
-        dpi: f32,
-    ) {
+    fn key_cap(&self, pen: &mut Pen, label: &str, at: Vec2, side: f32, px: f32) {
         let px = self.title.fit(label, SKILL_WELL.1.x - 2., px);
         let width = side.max(self.title.width(label, px).ceil() + 2.);
-        kit::fill(gfx, f, at, Vec2::new(width, side), kit::KEY_CAP);
-        kit::outline(gfx, f, at, Vec2::new(width, side), kit::BRASS_DARK);
+        pen.fill(at, Vec2::new(width, side), kit::KEY_CAP);
+        pen.outline(at, Vec2::new(width, side), kit::BRASS_DARK);
         let x = at.x + ((width - self.title.width(label, px)) / 2.0).round();
         let at = Vec2::new(x, at.y + KEY_RAISE);
-        self.title.draw(gfx, f, label, at, px, kit::BRASS, dpi);
+        pen.text(&self.title, label, at, px, kit::BRASS);
     }
 
     /// The skill row: see `SKILL_ICON`.
-    fn skill_row(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    fn skill_row(&mut self, pen: &mut Pen) {
         let Some(row) = self.at("0-skills") else {
             return;
         };
-        self.menu_grip.draw(gfx, f, row);
+        self.menu_grip.draw(pen, row);
         self.hot
             .push(("0-skills".into(), row, Vec2::new(Grip::STEP, MENU_H), false));
         let slot = kit::BUTTON;
-        let ready = gfx.texture_size(kit::EMPTY_BUTTON).is_some();
+        let ready = pen.gfx.texture_size(kit::EMPTY_BUTTON).is_some();
         for k in 0..QUICK {
             let at = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
             if ready {
-                f.quad(kit::EMPTY_BUTTON, at, slot, [0.0, 0.0, 1.0, 1.0], WHITE);
+                pen.f
+                    .quad(kit::EMPTY_BUTTON, at, slot, [0.0, 0.0, 1.0, 1.0], WHITE);
             }
             if let Some(id) = self.quick[k] {
                 let well = (at + SKILL_WELL.0, SKILL_WELL.1);
-                self.spell_art(gfx, f, id, well.0, well.1, SPELL_ICON);
-                self.cast_look(gfx, f, id, well, COOL_PX, dpi, now);
+                self.spell_art(pen, id, well.0, well.1, SPELL_ICON);
+                self.cast_look(pen, id, well, COOL_PX);
             }
             let cap = at + SKILL_WELL.0 + Vec2::new(0.0, SKILL_WELL.1.y - KEY_CAP);
             self.key_cap(
-                gfx,
-                f,
+                pen,
                 &self.prefs.cap(crate::settings::Action::Skill(k)),
                 cap,
                 KEY_CAP,
                 KEY_PX,
-                dpi,
             );
             let key = format!("quick {k}");
             self.hot.push((key, at, slot, false));
@@ -3998,30 +3849,19 @@ impl Ui {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn wrapped(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        text: &str,
-        at: Vec2,
-        size: Vec2,
-        color: [f32; 4],
-        dpi: f32,
-    ) {
+    fn wrapped(&self, pen: &mut Pen, text: &str, at: Vec2, size: Vec2, color: [f32; 4]) {
         let mut px = PX;
         loop {
             let lines = self.font.wrap(text, size.x, px);
             let step = px + 2.0;
             if step * lines.len() as f32 <= size.y || px <= 9.0 {
                 for (i, line) in lines.iter().take((size.y / step) as usize).enumerate() {
-                    self.font.draw(
-                        gfx,
-                        f,
+                    pen.text(
+                        &self.font,
                         line,
                         at + Vec2::Y * (i as f32 * step),
                         px,
                         color,
-                        dpi,
                     );
                 }
                 break;
@@ -4160,7 +4000,7 @@ impl Ui {
 
     /// Chat panel (`CDlgTalk`, window 145), channel menu (`CMenuTalk`, window 174), and
     /// floating normal messages (`CGameMsg::ShowNormalMsg` + `CGameMsgUnit::Show`).
-    fn chat(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    fn chat(&mut self, pen: &mut Pen) {
         let (Some(bar), size) = (self.at("0-145"), self.size("0-145")) else {
             return;
         };
@@ -4232,12 +4072,12 @@ impl Ui {
                     ]);
                 }
             }
-            f.soft("white", Soft::Over, &shade);
+            pen.f.soft("white", Soft::Over, &shade);
 
             let cache = self.chat_cache.take().unwrap();
             for (i, row) in cache.1[start..end].iter().enumerate() {
                 let y = top_y + i as f32 * CHAT_LINE;
-                self.rich(gfx, f, row, Vec2::new(CHAT_X, y), dpi, now);
+                self.rich(pen, row, Vec2::new(CHAT_X, y));
             }
             self.chat_cache = Some(cache);
         } else {
@@ -4248,62 +4088,60 @@ impl Ui {
         if let Some(at) = self.at("357-1198") {
             let at = at + Vec2::new(0.0, self.chat_slider);
             if let Some(path) = self.picture("slider0", 0).map(str::to_owned) {
-                self.pic(gfx, f, &path, at);
+                self.pic(pen, &path, at);
             }
             self.hot
                 .push(("357-1198".into(), at, self.size("357-1198"), false));
         }
         if open {
-            kit::inset(gfx, f, bar, size);
+            pen.inset(bar, size);
             self.hot.push(("0-145".into(), bar, size, false));
             let label = if !self.dead && self.chat_input.text.starts_with('@') {
                 Channel::Whisper.label()
             } else {
                 self.outgoing_channel().label()
             };
-            self.pill(gfx, f, "145-1094", label, dpi);
+            self.pill(pen, "145-1094", label);
             let pill = self.hot.last().map_or(Vec2::ZERO, |(_, _, size, _)| *size);
             let x = 2.0 + pill.x + 4.0;
             if let Some(line) = self.controls.get_mut("145-1542") {
                 (line.pos, line.size) = (Vec2::new(x, 0.0), Vec2::new(size.x - x - 26.0, size.y));
             }
-            self.draw_field(gfx, f, "145-1542", None, focused, dpi, now);
-            self.button(gfx, f, "145-1096", "button513");
+            self.draw_field(pen, "145-1542", None, focused);
+            self.button(pen, "145-1096", "button513");
             if !self.dead {
-                self.offer_whispers(gfx, f, bar + Vec2::new(x, 0.0), dpi);
+                self.offer_whispers(pen, bar + Vec2::new(x, 0.0));
             }
         }
         if let Some(panel) = self.action_panel {
-            self.action_panel(gfx, f, panel, dpi, now);
+            self.action_panel(pen, panel);
         }
 
         if self.chat_menu && open {
             for (channel, key) in CHANNELS {
-                self.pill(gfx, f, key, channel.label(), dpi);
+                self.pill(pen, key, channel.label());
             }
         }
     }
 
     /// The names whispered to that the `@name` being typed could be, over the line at `at`.
-    fn offer_whispers(&mut self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, dpi: f32) {
+    fn offer_whispers(&mut self, pen: &mut Pen, at: Vec2) {
         let names = self.whisper_names();
         if names.is_empty() {
             return;
         }
         let size = Vec2::new(160.0, names.len() as f32 * CHAT_LINE + 4.0);
         let at = at - Vec2::new(0.0, size.y + 2.0);
-        kit::fill(gfx, f, at, size, kit::WELL);
-        kit::outline(gfx, f, at, size, kit::BRASS_DARK);
+        pen.fill(at, size, kit::WELL);
+        pen.outline(at, size, kit::BRASS_DARK);
         for (i, name) in names.iter().enumerate() {
             let row = at + Vec2::new(0.0, 2.0 + i as f32 * CHAT_LINE);
-            self.font.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.font,
                 name,
                 row + Vec2::new(6.0, 0.0),
                 PX,
                 if i == 0 { kit::CREAM } else { kit::BRASS },
-                dpi,
             );
             self.hot.push((
                 format!("whisper {name}"),
@@ -4443,16 +4281,8 @@ impl Ui {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn draw_field(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        key: &str,
-        input: Option<&TextInput>,
-        focused: bool,
-        dpi: f32,
-        now: f64,
-    ) {
+    fn draw_field(&mut self, pen: &mut Pen, key: &str, input: Option<&TextInput>, focused: bool) {
+        let now = self.clock;
         let Some(at) = self.at(key) else { return };
         let size = self.size(key);
         self.hot.push((key.to_string(), at, size, false));
@@ -4478,15 +4308,13 @@ impl Ui {
         let text_y = at.y + ((size.y - PX) / 2.0).floor();
         if start < end {
             let pieces = self.pieces(&text[start..end], WHITE);
-            self.rich(gfx, f, &pieces, Vec2::new(at.x + pad_x, text_y), dpi, now);
+            self.rich(pen, &pieces, Vec2::new(at.x + pad_x, text_y));
         }
         if focused && ((now as u64) / 500).is_multiple_of(2) {
             let cx = at.x + pad_x + self.rich_width(&text[start..cursor]).round();
-            kit::fill(
-                gfx,
-                f,
-                f.snap_point(Vec2::new(cx, at.y + 3.0)),
-                Vec2::new(f.hairline(), (size.y - 6.0).max(1.0)),
+            pen.fill(
+                pen.f.snap_point(Vec2::new(cx, at.y + 3.0)),
+                Vec2::new(pen.f.hairline(), (size.y - 6.0).max(1.0)),
                 WHITE,
             );
         }
@@ -4741,6 +4569,7 @@ impl Ui {
     }
 
     pub(crate) fn refusal(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+        let pen = &mut Pen::new(gfx, f, dpi);
         const PX: f32 = 18.0;
         const FADE_MS: f64 = 400.0;
         // As long as it takes to read.
@@ -4753,14 +4582,14 @@ impl Ui {
         };
         let shown = 1.0 - ((clock - at - stand(words)) / FADE_MS).max(0.0) as f32;
         let middle = Vec2::new(self.screen.x / 2.0, self.screen.y * 0.74);
-        let at = middle - self.title.ink_center(words, PX, dpi);
+        let at = middle - self.title.ink_center(words, PX, pen.dpi);
         for i in 0..8 {
             let off = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4) * 1.2;
             let edge = [0.0, 0.0, 0.0, 0.8 * shown];
-            self.title.draw(gfx, f, words, at + off, PX, edge, dpi);
+            pen.text(&self.title, words, at + off, PX, edge);
         }
         let color = [1.0, 0.55, 0.38, shown];
-        self.title.draw(gfx, f, words, at, PX, color, dpi);
+        pen.text(&self.title, words, at, PX, color);
     }
 
     /// A line from the system.
@@ -4783,15 +4612,16 @@ impl Ui {
         dpi: f32,
         now: f64,
     ) {
+        let pen = &mut Pen::new(gfx, f, dpi);
         let corner = self.screen - Vec2::new(2.0, kit::ORB_SHOWN.y - 4.0);
         if left > 0 {
-            crate::zoomnum::revive_countdown(effects, gfx, f, corner, left);
+            crate::zoomnum::revive_countdown(effects, pen.gfx, pen.f, corner, left);
             return;
         }
         let size = Vec2::splat(SPELL_CELL);
         let at = corner - size;
         if let Some(path) = self.picture("xpskilltype0", 0)
-            && draw_part(gfx, f, path, at, size, (0.0, SPELL_CELL))
+            && draw_part(pen, path, at, size, (0.0, SPELL_CELL))
         {
             let beat = 0.5 - 0.5 * (now / 1400.0 * std::f64::consts::TAU).cos() as f32;
             let light = [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y].map(|p| Vertex {
@@ -4799,12 +4629,11 @@ impl Ui {
                 uv: [0.5, 0.5],
                 color: [1.0, 0.6, 0.2, 0.12 * beat],
             });
-            f.soft("white", Soft::Light, &light);
+            pen.f.soft("white", Soft::Light, &light);
             let word = data::text("revive_button");
             let px = self.title.fit(word, size.x - 8.0, 14.0);
             let room = size - Vec2::new(self.title.width(word, px), px * 1.2);
-            self.title
-                .draw(gfx, f, word, at + room / 2.0, px, kit::BRASS, dpi);
+            pen.text(&self.title, word, at + room / 2.0, px, kit::BRASS);
             self.hot.push(("revive".into(), at, size, true));
         }
     }
@@ -4962,7 +4791,7 @@ impl Ui {
     }
 
     /// `CDlgTrade` without its row of gems: the other's stacks on the left, the hero's on the right.
-    fn trade_window(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32, now: f64) {
+    fn trade_window(&mut self, pen: &mut Pen, hero: &Hero) {
         const GAP: f32 = 16.0;
         const TOP: f32 = 60.0;
         const RIGHT: f32 = GRID_AT.x + TRADE_GRID.x + GAP;
@@ -4988,27 +4817,26 @@ impl Ui {
         }
         let Some(at) = self.at("0-137") else { return };
         let title = data::text("menu_trade");
-        self.titled_panel(gfx, f, "0-137", (at, SIZE), title, false, dpi);
-        self.text(gfx, f, "137-1146", &name, dpi);
+        self.titled_panel(pen, "0-137", (at, SIZE), title, false);
+        self.text(pen, "137-1146", &name);
         if let Some(at) = self.at("137-1149") {
             let at = at - Vec2::Y;
-            self.font
-                .draw(gfx, f, &level.to_string(), at, PX, MSG_BODY, dpi);
+            pen.text(&self.font, &level.to_string(), at, PX, MSG_BODY);
             let side = Vec2::X * (RIGHT - GRID_AT.x);
             let own = hero.level.to_string();
-            self.font.draw(gfx, f, &own, at + side, PX, MSG_BODY, dpi);
+            pen.text(&self.font, &own, at + side, PX, MSG_BODY);
         }
         if let Some(at) = self.at("137-1146") {
             let at = at + Vec2::X * (RIGHT - GRID_AT.x);
-            self.font.draw(gfx, f, &hero.name, at, PX, WHITE, dpi);
+            pen.text(&self.font, &hero.name, at, PX, WHITE);
         }
         for key in ["137-1140", "137-1141"] {
             let Some(grid) = self.at(key) else { continue };
             self.hot.push((key.into(), grid, TRADE_GRID, false));
-            self.item_grid(gfx, f, grid, net::TRADE_COLUMNS, net::TRADE_ROWS);
+            self.item_grid(pen, grid, net::TRADE_COLUMNS, net::TRADE_ROWS);
             for (cell, stack) in self.trade_items(key) {
                 let pos = grid + cell_pos(cell, net::TRADE_COLUMNS) * GRID;
-                self.grid_item(gfx, f, stack, pos, footprint(stack.id), false);
+                self.grid_item(pen, stack, pos, footprint(stack.id), false);
             }
         }
         if let Some(from @ Spot::Bag(_)) = self.drag
@@ -5019,26 +4847,23 @@ impl Ui {
         {
             let pos = grid + cell_pos(cell, net::TRADE_COLUMNS) * GRID;
             let color = if fits { FITS } else { BLOCKED };
-            Self::drop_preview(gfx, f, pos, footprint(stack.id), color);
+            Self::drop_preview(pen, pos, footprint(stack.id), color);
         }
         for key in ["137-1142", "137-1570"] {
             let Some(field) = self.at(key) else { continue };
-            kit::fill(gfx, f, field, self.size(key), arena::CARD);
-            kit::outline(gfx, f, field, self.size(key), arena::CARD_EDGE);
-            Self::art(gfx, f, "silver", field - Vec2::X * (COIN.x + 4.0), COIN);
+            pen.fill(field, self.size(key), arena::CARD);
+            pen.outline(field, self.size(key), arena::CARD_EDGE);
+            Self::art(pen, "silver", field - Vec2::X * (COIN.x + 4.0), COIN);
         }
         if let Some(field) = self.at("137-1142") {
             let at = field + Vec2::new(4.0, 3.0);
-            self.font.draw(gfx, f, &their_silver, at, PX, WHITE, dpi);
+            pen.text(&self.font, &their_silver, at, PX, WHITE);
         }
         self.draw_field(
-            gfx,
-            f,
+            pen,
             "137-1570",
             Some(&silver_input),
             self.chat_focus == ChatFocus::TradeSilver,
-            dpi,
-            now,
         );
         let (word, color) = if they_agreed {
             ("trade_agreed", kit::rgb(0x5f, 0xd8, 0xa8))
@@ -5046,8 +4871,7 @@ impl Ui {
             ("trade_waiting", subclass::GREY)
         };
         let word_at = at + Vec2::new(GRID_AT.x + COIN.x + 8.0, FOOT + 40.0);
-        self.font
-            .draw(gfx, f, data::text(word), word_at, PX, color, dpi);
+        pen.text(&self.font, data::text(word), word_at, PX, color);
         for (key, x, y, word, held) in [
             (
                 "137-1145",
@@ -5073,21 +4897,13 @@ impl Ui {
         ] {
             let place = (at + Vec2::new(x, y), arena::SMALL);
             let look = if held { Look::Off } else { Look::Up };
-            self.word_button(gfx, f, key, place, data::text(word), look, dpi);
+            self.word_button(pen, key, place, data::text(word), look);
         }
-        self.close_button(gfx, f, "137-1138", at + Vec2::new(SIZE.x - 32.0, 9.0));
+        self.close_button(pen, "137-1138", at + Vec2::new(SIZE.x - 32.0, 9.0));
     }
 
     /// A question over `window`, answered by `keys`.
-    fn confirm(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        dpi: f32,
-        window: &str,
-        ask: &str,
-        keys: [&str; 2],
-    ) {
+    fn confirm(&mut self, pen: &mut Pen, window: &str, ask: &str, keys: [&str; 2]) {
         const BOX: Vec2 = Vec2::new(300.0, 122.0);
         const ASK_TEXT: (Vec2, f32) = (Vec2::new(24.0, 24.0), 252.0);
         const ASK_PX: f32 = 14.0;
@@ -5095,11 +4911,11 @@ impl Ui {
             return;
         };
         let at = (origin + (self.size(window) - BOX) / 2.0).round();
-        self.panel(gfx, f, at, BOX);
+        self.window(pen, at, BOX);
         self.hot.push(("0-452".into(), at, BOX, false));
         for (i, row) in self.font.wrap(ask, ASK_TEXT.1, ASK_PX).iter().enumerate() {
             let row_at = at + ASK_TEXT.0 + Vec2::new(0.0, i as f32 * LINE);
-            self.font.draw(gfx, f, row, row_at, ASK_PX, MSG_BODY, dpi);
+            pen.text(&self.font, row, row_at, ASK_PX, MSG_BODY);
         }
         let gap = 12.0;
         let mut pos = at
@@ -5109,7 +4925,7 @@ impl Ui {
             );
         for (key, word) in keys.into_iter().zip(["confirm_yes", "confirm_no"]) {
             let place = (pos, arena::SMALL);
-            self.word_button(gfx, f, key, place, data::text(word), Look::Up, dpi);
+            self.word_button(pen, key, place, data::text(word), Look::Up);
             pos.x += arena::SMALL.x + gap;
         }
     }
@@ -5166,12 +4982,12 @@ impl Ui {
         self.bank.is_some() || self.shop.is_some() || self.bless.is_some()
     }
 
-    fn shop_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+    fn shop_window(&mut self, pen: &mut Pen) {
         let Some(shop) = &self.shop else { return };
         let Some(at) = self.at("0-152") else { return };
         let size = self.size("0-152");
         let name = shop.name.clone();
-        self.titled_panel(gfx, f, "0-152", (at, size), &name, false, dpi);
+        self.titled_panel(pen, "0-152", (at, size), &name, false);
         let Some(shop) = &self.shop else { return };
         let (page, selling, count) = (shop.page, shop.selling, shop.pages.len());
         let has_prev = page > 0;
@@ -5197,9 +5013,7 @@ impl Ui {
                     } else {
                         Look::held(self.down.as_deref() == Some(&key))
                     };
-                    let button = self
-                        .pill
-                        .draw(gfx, f, pos, step - 2.0, tab.label(), look, dpi);
+                    let button = self.pill.show(pen, pos, step - 2.0, tab.label(), look);
                     self.hot.push((key, pos, button, true));
                     pos.x += step;
                 }
@@ -5210,7 +5024,7 @@ impl Ui {
             .map(|&(cell, idx)| (cell, idx, shop.items[idx]))
             .collect();
         let grid = at + Vec2::new(GRID_AT.x, top);
-        self.item_grid(gfx, f, grid, SHOP_COLS, SHOP_ROWS);
+        self.item_grid(pen, grid, SHOP_COLS, SHOP_ROWS);
         for (cell, idx, id) in items {
             let pos = grid + cell_pos(cell, SHOP_COLS) * GRID;
             let size = footprint(id);
@@ -5218,8 +5032,7 @@ impl Ui {
             self.hot.push((key.clone(), pos, size, false));
             let hovered = self.drag.is_none() && self.hit(self.mouse) == Some(&key);
             self.grid_item(
-                gfx,
-                f,
+                pen,
                 Stack {
                     id,
                     amount: 500,
@@ -5238,13 +5051,13 @@ impl Ui {
                     75.0 - (self.font.width(&label, PX) / 2.0).round(),
                     top + SHOP_ROWS as f32 * GRID + 10.0,
                 );
-            self.font.draw(gfx, f, &label, pos, PX, WHITE, dpi);
+            pen.text(&self.font, &label, pos, PX, WHITE);
         }
         if has_prev {
-            self.button(gfx, f, "152-1550", "button203");
+            self.button(pen, "152-1550", "button203");
         }
         if has_next {
-            self.button(gfx, f, "152-1551", "button204");
+            self.button(pen, "152-1551", "button204");
         }
         for (key, word, held) in [
             ("152-1553", "shop_sell", selling),
@@ -5253,7 +5066,7 @@ impl Ui {
             let Some(at) = self.at(key) else { continue };
             let look = if held { Look::On } else { Look::Up };
             let place = (at, arena::SMALL);
-            self.word_button(gfx, f, key, place, data::text(word), look, dpi);
+            self.word_button(pen, key, place, data::text(word), look);
         }
     }
 
@@ -5301,7 +5114,8 @@ impl Ui {
 
     /// `CDlgTask` (window 173, `Dialog23`): 544 px wide, top-centered, portrait at (10, 12) 64×64
     /// (the client's, at 30, stands in the middle of a short window), yellow text at x=84 (wrap 420), 2-column white/red-hover links at x=22 and x=282 from y≥104.
-    fn npc_dialog_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    fn npc_dialog_window(&mut self, pen: &mut Pen) {
+        let now = self.clock;
         let Some(dlg) = self.npc_dialog.as_ref() else {
             return;
         };
@@ -5320,7 +5134,7 @@ impl Ui {
 
         let line_h = PX + 4.0;
         let face = (dlg.dialog.face.map(|face| format!("art/npc_{face}.png")))
-            .filter(|path| gfx.texture_size(path).is_some());
+            .filter(|path| pen.gfx.texture_size(path).is_some());
         let text_x = if face.is_some() { TEXT_X } else { LINK_X[0] };
         let text_w = TEXT_W + TEXT_X - text_x;
 
@@ -5376,15 +5190,14 @@ impl Ui {
         }
         let h = y + BOTTOM_PAD;
         let origin = Vec2::new((self.screen.x - W) * 0.5, 0.0);
-        let prev = f.set_snap_origin(origin);
+        let prev = pen.f.set_snap_origin(origin);
 
         if let Some(path) = self.picture("dialog23", 0).map(str::to_owned) {
             // Keep the ends of CDlgTask's 544×200 source rectangle at their native size.
             for (src, dst, height) in [(0., 0., 40.), (40., 40., h - 80.), (160., h - 40., 40.)] {
                 let source_h = if src == 40. { 120. } else { 40. };
                 self.part(
-                    gfx,
-                    f,
+                    pen,
                     &path,
                     (Vec2::Y * src, Vec2::new(W, source_h)),
                     origin + Vec2::Y * dst,
@@ -5397,14 +5210,14 @@ impl Ui {
             .push(("0-173".into(), origin, Vec2::new(W, h), false));
 
         if let Some(path) = face {
-            f.sprite(&path, origin + FACE_POS, FACE_SIZE);
+            pen.f.sprite(&path, origin + FACE_POS, FACE_SIZE);
         }
 
-        self.close_button(gfx, f, "173-1180", origin + CLOSE_POS);
+        self.close_button(pen, "173-1180", origin + CLOSE_POS);
 
         for (i, line) in text_lines.iter().enumerate() {
             let pos = origin + Vec2::new(text_x, TEXT_Y + i as f32 * line_h);
-            self.font.draw(gfx, f, line, pos, PX, YELLOW, dpi);
+            pen.text(&self.font, line, pos, PX, YELLOW);
         }
 
         for link in links {
@@ -5412,14 +5225,12 @@ impl Ui {
             let hovered = self.mouse.cmpge(at).all() && self.mouse.cmplt(at + link.size).all();
             let color = if hovered { RED } else { WHITE };
             for (i, line) in link.lines.iter().enumerate() {
-                self.font.draw(
-                    gfx,
-                    f,
+                pen.text(
+                    &self.font,
                     line,
                     at + Vec2::new(0.0, i as f32 * line_h),
                     PX,
                     color,
-                    dpi,
                 );
             }
             self.hot
@@ -5433,21 +5244,19 @@ impl Ui {
                 if index > 0 {
                     input_y += line_h;
                 }
-                self.font.draw(
-                    gfx,
-                    f,
+                pen.text(
+                    &self.font,
                     line,
                     origin + Vec2::new(LINK_X[0], input_y + 2.0),
                     PX,
                     WHITE,
-                    dpi,
                 );
                 field_x =
                     LINK_X[0] + self.font.width(line, PX) + if line.is_empty() { 0.0 } else { 8.0 };
             }
             let field_at = origin + Vec2::new(field_x, input_y);
             let field_size = Vec2::new(150.0, 20.0);
-            kit::inset(gfx, f, field_at, field_size);
+            pen.inset(field_at, field_size);
             self.hot
                 .push(("173-1093".into(), field_at, field_size, false));
             let text_at = field_at + Vec2::new(4.0, 3.0);
@@ -5466,21 +5275,17 @@ impl Ui {
                 }
                 end = next;
             }
-            self.font
-                .draw(gfx, f, &text[start..end], text_at, PX, WHITE, dpi);
+            pen.text(&self.font, &text[start..end], text_at, PX, WHITE);
             if self.chat_focus == ChatFocus::NpcInput && ((now / 500.0) as u64).is_multiple_of(2) {
                 let cx = self.font.width(&text[start..input.cursor], PX);
-                kit::fill(
-                    gfx,
-                    f,
-                    f.snap_point(text_at + Vec2::new(cx, 0.0)),
-                    Vec2::new(f.hairline(), PX),
+                pen.fill(
+                    pen.f.snap_point(text_at + Vec2::new(cx, 0.0)),
+                    Vec2::new(pen.f.hairline(), PX),
                     WHITE,
                 );
             }
-            self.pic_button(
-                gfx,
-                f,
+            self.picture_button(
+                pen,
                 "173-1549",
                 "button230",
                 field_at + Vec2::new(field_size.x + 6.0, 0.0),
@@ -5489,9 +5294,9 @@ impl Ui {
             );
             let middle = field_at + Vec2::new(field_size.x + 15.5, 9.5);
             let ok = data::text("create_ok");
-            self.title_word(gfx, f, ok, middle, (15.0, 9.0), arena::GOLD, dpi);
+            self.heading(pen, ok, middle, (15.0, 9.0), arena::GOLD);
         }
-        f.restore_snap_origin(prev);
+        pen.f.restore_snap_origin(prev);
     }
 
     pub fn team_roster(&mut self, roster: Vec<net::TeamMember>, rules: net::TeamRules, me: u32) {
@@ -5557,56 +5362,39 @@ impl Ui {
     }
 
     /// What `name` asks, with Yes and No under it.
-    fn ask(&mut self, gfx: &mut Gfx, f: &mut Frame, name: &str, words: &str, dpi: f32) {
+    fn ask(&mut self, pen: &mut Pen, name: &str, words: &str) {
         const GAP: f32 = 12.0;
         let Some(at) = self.at("0-456") else { return };
         let size = self.size("0-456");
-        self.panel(gfx, f, at, size);
+        self.window(pen, at, size);
         self.hot.push(("0-456".into(), at, size, false));
         let middle = at + Vec2::new(size.x / 2.0, 16.0);
-        self.title_word(
-            gfx,
-            f,
-            name,
-            middle,
-            (size.x - 40.0, 14.0),
-            arena::GOLD,
-            dpi,
-        );
+        self.heading(pen, name, middle, (size.x - 40.0, 14.0), arena::GOLD);
         let px = self.font.fit(words, size.x - 30.0, PX);
         let x = ((size.x - self.font.width(words, px)) / 2.0).round();
-        self.font
-            .draw(gfx, f, words, at + Vec2::new(x, 41.0), px, WHITE, dpi);
+        pen.text(&self.font, words, at + Vec2::new(x, 41.0), px, WHITE);
         let mut at = at
             + Vec2::new(
                 (size.x - GAP) / 2.0 - arena::SMALL.x,
                 size.y - arena::SMALL.y - 19.0,
             );
         for (key, word) in [("456-1665", "confirm_yes"), ("456-1664", "confirm_no")] {
-            self.word_button(
-                gfx,
-                f,
-                key,
-                (at, arena::SMALL),
-                data::text(word),
-                Look::Up,
-                dpi,
-            );
+            self.word_button(pen, key, (at, arena::SMALL), data::text(word), Look::Up);
             at.x += arena::SMALL.x + GAP;
         }
     }
 
-    fn team_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
+    fn team_window(&mut self, pen: &mut Pen) {
         if self.team_open {
             if let Some(at) = self.at("0-141") {
                 let size = self.size("0-141");
-                self.panel(gfx, f, at, size);
+                self.window(pen, at, size);
                 self.hot.push(("0-141".into(), at, size, false));
             }
             for i in 0..5 {
                 if let Some(at) = self.at(&format!("141-{}", 1643 + i)) {
                     let size = Vec2::splat(49.0);
-                    Self::art(gfx, f, "portrait_small", at - 1.0, size);
+                    Self::art(pen, "portrait_small", at - 1.0, size);
                 }
             }
             let members = self.team.clone();
@@ -5616,22 +5404,20 @@ impl Ui {
                 let Some(at) = self.at(&key) else { continue };
                 let size = self.size(&key);
                 let path = profile::face(member.body, member.face);
-                if gfx.texture_size(&path).is_some() {
-                    f.sprite(&path, at, size);
-                }
+                pen.picture(&path, at, size);
                 if i == 0
                     && let Some(path) = self.picture("teamleaderflag", 0)
                 {
-                    self.pic(gfx, f, path, at);
+                    self.pic(pen, path, at);
                 }
                 if let Some(life) = self.team_life(member.id) {
                     let bar = at + Vec2::new(1.0, size.y - 5.0);
                     let full = Vec2::new(size.x - 2.0, 4.0);
-                    kit::fill(gfx, f, bar - 1.0, full + 2.0, [0.0, 0.0, 0.0, 0.85]);
-                    kit::fill(gfx, f, bar, Vec2::new(full.x * life, full.y), LIFE);
+                    pen.fill(bar - 1.0, full + 2.0, [0.0, 0.0, 0.0, 0.85]);
+                    pen.fill(bar, Vec2::new(full.x * life, full.y), LIFE);
                 }
                 if self.team_selected == Some(member.id) {
-                    kit::outline(gfx, f, at, size, MSG_BODY);
+                    pen.outline(at, size, MSG_BODY);
                 }
                 self.hot.push((key, at, size, true));
                 if self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all() {
@@ -5640,9 +5426,8 @@ impl Ui {
                     if pos.x + label.x > self.screen.x {
                         pos.x = at.x - label.x - 4.0;
                     }
-                    kit::inset(gfx, f, pos, label);
-                    self.font
-                        .draw(gfx, f, &member.name, pos + 4.0, PX, WHITE, dpi);
+                    pen.inset(pos, label);
+                    pen.text(&self.font, &member.name, pos + 4.0, PX, WHITE);
                 }
             }
             let mut buttons = vec![(
@@ -5675,7 +5460,7 @@ impl Ui {
                 };
                 let look = if on { Look::On } else { Look::Up };
                 let place = (at, arena::SMALL);
-                self.word_button(gfx, f, key, place, data::text(word), look, dpi);
+                self.word_button(pen, key, place, data::text(word), look);
             }
             if leader && self.team_settings {
                 for (key, word, on) in [
@@ -5684,24 +5469,24 @@ impl Ui {
                     ("268-1652", "team_items", self.team_rules.items),
                 ] {
                     let Some(at) = self.at(key) else { continue };
-                    kit::fill(gfx, f, at, TEAM_RULE, SMALL_WINDOW);
-                    kit::outline(gfx, f, at, TEAM_RULE, kit::BRASS_DARK);
+                    pen.fill(at, TEAM_RULE, SMALL_WINDOW);
+                    pen.outline(at, TEAM_RULE, kit::BRASS_DARK);
                     let tick = at + Vec2::new(5.0, 5.5);
                     let size = Vec2::splat(14.0);
                     if on {
-                        Self::art(gfx, f, "tick", tick, size);
+                        Self::art(pen, "tick", tick, size);
                     } else {
-                        Self::well(gfx, f, tick, size);
+                        Self::well(pen, tick, size);
                     }
                     let word = data::text(word);
                     let px = self.font.fit(word, TEAM_RULE.x - 28.0, PX);
                     let words = at + Vec2::new(24.0, ((TEAM_RULE.y - px) / 2.0).floor());
-                    self.font.draw(gfx, f, word, words, px, kit::CREAM, dpi);
+                    pen.text(&self.font, word, words, px, kit::CREAM);
                     self.hot.push((key.into(), at, TEAM_RULE, true));
                 }
             }
             if let Some(at) = self.at("141-1642") {
-                self.close_button(gfx, f, "141-1642", at);
+                self.close_button(pen, "141-1642", at);
             }
         }
         // It may have been moved, or the shop left, before the answer.
@@ -5735,7 +5520,7 @@ impl Ui {
             })
         };
         if let Some((name, key)) = asked {
-            self.ask(gfx, f, &name, data::text(key), dpi);
+            self.ask(pen, &name, data::text(key));
         }
     }
 
@@ -5764,6 +5549,7 @@ impl Ui {
         dpi: f32,
         now: f64,
     ) {
+        let pen = &mut Pen::new(gfx, f, dpi);
         let Some((text, since)) = bubble else {
             return;
         };
@@ -5778,7 +5564,7 @@ impl Ui {
             (1, BUBBLE_LEFT_X)
         };
         let path = &self.dialog_bubble[frame];
-        if gfx.texture_size(path).is_none() {
+        if pen.gfx.texture_size(path).is_none() {
             return;
         }
         let lines = self.wrap_rich(text, BUBBLE_WRAP_W);
@@ -5813,14 +5599,15 @@ impl Ui {
                 for j in 0..3 {
                     let uv = [us[i], vs[j], us[i + 1], vs[j + 1]].map(|v| v / 256.0);
                     let size = Vec2::new(xs[i + 1] - xs[i], ys[j + 1] - ys[j]);
-                    f.quad(path, at + Vec2::new(xs[i], ys[j]), size, uv, color);
+                    pen.f
+                        .quad(path, at + Vec2::new(xs[i], ys[j]), size, uv, color);
                 }
             }
         }
         for (i, line) in lines.iter().enumerate() {
             let pieces = self.pieces(line, MSG_BODY);
-            let row = Vec2::new(0.0, (i as f32 * BUBBLE_LINE * dpi).round() / dpi);
-            self.rich(gfx, f, &pieces, at + BUBBLE_TEXT_PAD + row, dpi, now);
+            let row = Vec2::new(0.0, pen.snap(i as f32 * BUBBLE_LINE));
+            self.rich(pen, &pieces, at + BUBBLE_TEXT_PAD + row);
         }
     }
 
@@ -5842,35 +5629,36 @@ impl Ui {
     }
 
     /// A line of pieces, black-shadowed, inline emotions sized and centred within `CHAT_LINE`.
-    fn rich(&self, gfx: &mut Gfx, f: &mut Frame, pieces: &[Piece], at: Vec2, dpi: f32, now: f64) {
-        let drop = Vec2::splat(dpi.round().max(1.0) / dpi);
+    fn rich(&self, pen: &mut Pen, pieces: &[Piece], at: Vec2) {
+        let drop = Vec2::splat(pen.f.hairline());
         let mut x = at.x;
         for p in pieces {
             match p {
                 Piece::Text(color, text) => {
                     let p = Vec2::new(x, at.y);
-                    self.font.draw(gfx, f, text, p + drop, PX, BLACK, dpi);
-                    self.font.draw(gfx, f, text, p, PX, *color, dpi);
+                    pen.text(&self.font, text, p + drop, PX, BLACK);
+                    pen.text(&self.font, text, p, PX, *color);
                 }
                 Piece::Emotion(n) => {
                     let p = Vec2::new(x, at.y);
-                    self.emotion_sized(gfx, f, *n, p, INLINE_EMOTION, now);
+                    self.emotion_sized(pen, *n, p, INLINE_EMOTION);
                 }
             }
             x += self.piece_width(p);
         }
     }
 
-    fn emotion(&self, gfx: &mut Gfx, f: &mut Frame, n: usize, at: Vec2, now: f64) {
-        self.emotion_sized(gfx, f, n, at, EMOTION, now);
+    fn emotion(&self, pen: &mut Pen, n: usize, at: Vec2) {
+        self.emotion_sized(pen, n, at, EMOTION);
     }
 
-    fn emotion_sized(&self, gfx: &mut Gfx, f: &mut Frame, n: usize, at: Vec2, size: f32, now: f64) {
+    fn emotion_sized(&self, pen: &mut Pen, n: usize, at: Vec2, size: f32) {
+        let now = self.clock;
         let Some(frames) = self.emotions.get(n) else {
             return;
         };
-        if let Some(path) = anim_frame(gfx, frames, now, 300) {
-            f.quad(
+        if let Some(path) = anim_frame(pen.gfx, frames, now, 300) {
+            pen.f.quad(
                 path,
                 at,
                 Vec2::splat(size),
@@ -5880,19 +5668,12 @@ impl Ui {
         }
     }
 
-    fn action_panel(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        panel: ActionPanel,
-        dpi: f32,
-        now: f64,
-    ) {
+    fn action_panel(&mut self, pen: &mut Pen, panel: ActionPanel) {
         let Some(at) = self.at("0-367") else { return };
         let body = at + Vec2::new(0.0, 20.0);
         let rim = Vec2::new(10.0, 12.0);
         let size = Vec2::new(EMOTION_W, 20.0 + EMOTION_H) + 2.0 * rim;
-        self.panel(gfx, f, at - rim, size);
+        self.window(pen, at - rim, size);
         self.hot.push(("0-367".into(), at - rim, size, false));
         let step = EMOTION_W / 3.0;
         for (i, (key, word, on)) in [
@@ -5918,7 +5699,7 @@ impl Ui {
             let at = at + Vec2::new((i as f32 * step).floor() + 2.0, -1.0);
             let look = if on { Look::On } else { Look::Up };
             let place = (at, Vec2::new(step.floor() - 4.0, 22.0));
-            self.word_button(gfx, f, key, place, data::text(word), look, dpi);
+            self.word_button(pen, key, place, data::text(word), look);
         }
         let buttons: Vec<(String, String)> = match panel {
             ActionPanel::Actions => ACTIONS
@@ -5940,7 +5721,7 @@ impl Ui {
                 body + Vec2::new(6.0, 9.0) + cell * ACTION_STEP,
                 ACTION_BUTTON,
             );
-            self.word_button(gfx, f, key, place, word, Look::Up, dpi);
+            self.word_button(pen, key, place, word, Look::Up);
         }
         let ActionPanel::Emoticons(page) = panel else {
             return;
@@ -5951,14 +5732,14 @@ impl Ui {
         let step = Vec2::new(2.0 * gap + EMOTION, EMOTION);
         for i in 0..EMOTION_PAGE.min(self.emotions.len().saturating_sub(first)) {
             let cell = at + step * Vec2::new((i % 8) as f32, (i / 8) as f32);
-            self.emotion(gfx, f, first + i, cell + Vec2::new(gap, 0.0), now);
+            self.emotion(pen, first + i, cell + Vec2::new(gap, 0.0));
             self.hot
                 .push((format!("emotion {}", first + i), cell, step, true));
         }
         for (key, art) in [("274-1721", "ranking_back"), ("274-1722", "ranking_next")] {
             if let Some(at) = self.at(key) {
                 let place = (at + Vec2::new(9.0, -2.0), Vec2::splat(22.0));
-                self.art_icon(gfx, f, key, art, place, dpi);
+                self.art_icon(pen, key, art, place);
             }
         }
     }
@@ -6015,18 +5796,19 @@ impl Ui {
     }
 
     /// `SmallwindowBG`'s border round `size`, its meander (12 px a turn) repeated as needed.
-    fn frame(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
+    fn frame(&self, pen: &mut Pen, at: Vec2, size: Vec2) {
         let Some(path) = self.picture("smallwindow_smallwindowbg", 0) else {
             return;
         };
-        let Some(tex) = gfx.texture_size(path) else {
+        let Some(tex) = pen.gfx.texture_size(path) else {
             return;
         };
         let (c, e) = (FRAME_CORNER, FRAME_EDGE);
         let far = FRAME_CONTENT - c;
         let mut part = |pos: Vec2, size: Vec2, from: Vec2| {
             let (a, b) = (from / tex, (from + size) / tex);
-            f.quad(path, at + pos, size, [a.x, a.y, b.x, b.y], WHITE);
+            pen.f
+                .quad(path, at + pos, size, [a.x, a.y, b.x, b.y], WHITE);
         };
         for (x, u) in [(0.0, 0.0), (size.x - c, far.x)] {
             for (y, v) in [(0.0, 0.0), (size.y - c, far.y)] {
@@ -6052,8 +5834,28 @@ impl Ui {
     }
 
     /// A small window: the border on its dark blue.
-    pub(crate) fn small_window(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
-        self.panel(gfx, f, at, size);
+    pub(crate) fn small_window(&self, pen: &mut Pen, at: Vec2, size: Vec2) {
+        self.window(pen, at, size);
+    }
+
+    // As the passive tree draws them.
+    fn panel(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
+        self.window(&mut Pen::new(gfx, f, self.scale), at, size);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn pic_button(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        key: &str,
+        section: &str,
+        at: Vec2,
+        size: Vec2,
+        on: bool,
+    ) {
+        let pen = &mut Pen::new(gfx, f, self.scale);
+        self.picture_button(pen, key, section, at, size, on);
     }
 
     /// Clears the interface: what is drawn next is all that is on the screen.
@@ -6074,10 +5876,9 @@ impl Ui {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn pic_button(
+    fn picture_button(
         &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         key: &str,
         section: &str,
         at: Vec2,
@@ -6085,7 +5886,7 @@ impl Ui {
         on: bool,
     ) {
         if let Some(path) = self.picture(section, on as usize).map(str::to_owned) {
-            self.pic(gfx, f, &path, at);
+            self.pic(pen, &path, at);
         }
         self.hot.push((key.to_string(), at, size, true));
     }
@@ -6093,13 +5894,11 @@ impl Ui {
     #[allow(clippy::too_many_arguments)]
     fn minimap(
         &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         run: bool,
         world: &World,
         hero_pos: Vec2,
         hero_route: &[Vec2],
-        dpi: f32,
     ) {
         let (bg_min, bg_size) = world_rect(world);
         let inner_size = (bg_size * (MINIMAP_MAX / bg_size.max_element()))
@@ -6114,25 +5913,22 @@ impl Ui {
         } else {
             self.screen.x - MINIMAP_MARGIN
         };
-        self.pic_button(
-            gfx,
-            f,
+        self.picture_button(
+            pen,
             "579-4167",
             "check40",
             Vec2::new(right - 38.0, MINIMAP_MARGIN + 2.0),
             Vec2::new(38.0, 37.0),
             run,
         );
-        self.title_word(
-            gfx,
-            f,
+        self.heading(
+            pen,
             data::text(if run { "gait_run" } else { "gait_walk" }),
             Vec2::new(right - 19.0, MINIMAP_MARGIN + 31.0),
             (40.0, 14.0),
             GAIT,
-            dpi,
         );
-        self.path_button(gfx, f, right, dpi);
+        self.path_button(pen, right);
         if !self.minimap_open {
             return;
         }
@@ -6167,8 +5963,8 @@ impl Ui {
             origin,
             scale,
         };
-        self.draw_map(gfx, f, self.minimap_view, world, hero_pos, hero_route);
-        self.frame(gfx, f, outer_pos, outer_size);
+        self.draw_map(pen, self.minimap_view, world, hero_pos, hero_route);
+        self.frame(pen, outer_pos, outer_size);
 
         // Original client overlays the magnifying-glass buttons (0-1199 / 0-1200) inside the top-right.
         for (key, section, dx) in [
@@ -6176,9 +5972,8 @@ impl Ui {
             ("minimap-out", "button01", -22.0),
         ] {
             let held = self.down.as_deref() == Some(key);
-            self.pic_button(
-                gfx,
-                f,
+            self.picture_button(
+                pen,
                 key,
                 section,
                 Vec2::new(inner_max.x + dx, inner_pos.y + 4.0),
@@ -6189,29 +5984,21 @@ impl Ui {
     }
 
     /// The whole map, framed, as large as the screen holds and in its middle.
-    fn big_map(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        world: &World,
-        hero_pos: Vec2,
-        hero_route: &[Vec2],
-        dpi: f32,
-    ) {
+    fn big_map(&mut self, pen: &mut Pen, world: &World, hero_pos: Vec2, hero_route: &[Vec2]) {
         let view = big_map_view(self.screen, world_rect(world));
         self.big_map_view = view;
         let (outer_pos, outer_size) = (view.at - FRAME_EDGE, view.size + 2.0 * FRAME_EDGE);
         self.hot
             .push(("minimap-frame".into(), outer_pos, outer_size, false));
         self.hot.push(("big-map".into(), view.at, view.size, false));
-        self.draw_map(gfx, f, view, world, hero_pos, hero_route);
-        self.landmarks(gfx, f, view, world, dpi);
-        self.frame(gfx, f, outer_pos, outer_size);
+        self.draw_map(pen, view, world, hero_pos, hero_route);
+        self.landmarks(pen, view, world);
+        self.frame(pen, outer_pos, outer_size);
     }
 
     /// The big map's names, each over its place; one that would cover another before it is left
     /// out.
-    fn landmarks(&self, gfx: &mut Gfx, f: &mut Frame, view: MapView, world: &World, dpi: f32) {
+    fn landmarks(&self, pen: &mut Pen, view: MapView, world: &World) {
         const EDGE: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
         let mut taken: Vec<(Vec2, Vec2)> = Vec::new();
         for (name, color, cell) in path::landmarks(world.id) {
@@ -6232,21 +6019,20 @@ impl Ui {
                 continue;
             }
             taken.push((from, to));
-            kit::fill(gfx, f, spot - 3.0, Vec2::splat(6.0), EDGE);
-            kit::fill(gfx, f, spot - 2.0, Vec2::splat(4.0), color);
+            pen.fill(spot - 3.0, Vec2::splat(6.0), EDGE);
+            pen.fill(spot - 2.0, Vec2::splat(4.0), color);
             for i in 0..8 {
                 let off = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4) * 1.2;
-                font.draw(gfx, f, &name, at + off, px, EDGE, dpi);
+                pen.text(&font, &name, at + off, px, EDGE);
             }
-            font.draw(gfx, f, &name, at, px, color, dpi);
+            pen.text(&font, &name, at, px, color);
         }
     }
 
     /// The map's ground, the hero's route, its steed and the hero in `view`, cut to its box.
     fn draw_map(
         &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         view: MapView,
         world: &World,
         hero_pos: Vec2,
@@ -6255,8 +6041,8 @@ impl Ui {
         let (inner_pos, inner_size) = (view.at, view.size);
         let inner_max = inner_pos + inner_size;
         let (bg_min, bg_size) = world_rect(world);
-        kit::fill(gfx, f, inner_pos, inner_size, [0.04, 0.06, 0.09, 0.85]);
-        let draw_clipped = |f: &mut Frame, path: &str, p0: Vec2, size: Vec2| {
+        pen.fill(inner_pos, inner_size, [0.04, 0.06, 0.09, 0.85]);
+        let draw_clipped = |pen: &mut Pen, path: &str, p0: Vec2, size: Vec2| {
             let c0 = p0.max(inner_pos);
             let c1 = (p0 + size).min(inner_max);
             if c0.x < c1.x && c0.y < c1.y {
@@ -6266,12 +6052,12 @@ impl Ui {
                     (c1.x - p0.x) / size.x,
                     (c1.y - p0.y) / size.y,
                 ];
-                f.quad(path, c0, c1 - c0, uv, WHITE);
+                pen.f.quad(path, c0, c1 - c0, uv, WHITE);
             }
         };
 
-        if gfx.has("minimap") {
-            draw_clipped(f, "minimap", view.to_screen(bg_min), bg_size * view.scale);
+        if pen.gfx.has("minimap") {
+            draw_clipped(pen, "minimap", view.to_screen(bg_min), bg_size * view.scale);
         }
 
         if let Some(&goal) = hero_route.last() {
@@ -6291,8 +6077,8 @@ impl Ui {
                     let p = a.lerp(b, gap / len.max(1e-3));
                     if p.cmpge(inner_pos + 1.0).all() && p.cmple(inner_max - 1.0).all() {
                         let q = p.round();
-                        kit::fill(gfx, f, q - 2.0, Vec2::splat(4.0), [0.0, 0.0, 0.0, 0.5]);
-                        kit::fill(gfx, f, q - 1.0, Vec2::splat(2.0), [1.0, 0.88, 0.25, 0.95]);
+                        pen.fill(q - 2.0, Vec2::splat(4.0), [0.0, 0.0, 0.0, 0.5]);
+                        pen.fill(q - 1.0, Vec2::splat(2.0), [1.0, 0.88, 0.25, 0.95]);
                     }
                     gap += 4.0;
                 }
@@ -6301,8 +6087,8 @@ impl Ui {
             let p = view.to_screen(goal);
             if p.cmpge(inner_pos + 2.0).all() && p.cmple(inner_max - 2.0).all() {
                 let q = p.round();
-                kit::fill(gfx, f, q - 3.0, Vec2::splat(6.0), [0.0, 0.0, 0.0, 0.8]);
-                kit::fill(gfx, f, q - 2.0, Vec2::splat(4.0), [1.0, 0.35, 0.15, 1.0]);
+                pen.fill(q - 3.0, Vec2::splat(6.0), [0.0, 0.0, 0.0, 0.8]);
+                pen.fill(q - 2.0, Vec2::splat(4.0), [1.0, 0.35, 0.15, 1.0]);
             }
         }
 
@@ -6310,8 +6096,8 @@ impl Ui {
             let p = view.to_screen(at);
             if p.cmpge(inner_pos + 3.0).all() && p.cmple(inner_max - 3.0).all() {
                 let q = p.round();
-                kit::fill(gfx, f, q - 4.0, Vec2::splat(8.0), [0.0, 0.0, 0.0, 0.8]);
-                kit::fill(gfx, f, q - 3.0, Vec2::splat(6.0), [0.95, 0.95, 0.95, 1.0]);
+                pen.fill(q - 4.0, Vec2::splat(8.0), [0.0, 0.0, 0.0, 0.8]);
+                pen.fill(q - 3.0, Vec2::splat(6.0), [0.95, 0.95, 0.95, 1.0]);
             }
         }
 
@@ -6322,13 +6108,13 @@ impl Ui {
             let p = view.to_screen(world.cell_to_world(mate.cell.into()));
             if p.cmpge(inner_pos + 3.0).all() && p.cmple(inner_max - 3.0).all() {
                 let q = p.round();
-                kit::fill(gfx, f, q - 4.0, Vec2::splat(8.0), [0.0, 0.0, 0.0, 0.8]);
-                kit::fill(gfx, f, q - 3.0, Vec2::splat(6.0), TEAMMATE);
+                pen.fill(q - 4.0, Vec2::splat(8.0), [0.0, 0.0, 0.0, 0.8]);
+                pen.fill(q - 3.0, Vec2::splat(6.0), TEAMMATE);
             }
         }
 
         if let Some(path) = self.hero_icon.as_deref()
-            && let Some(size) = gfx.texture_size(path)
+            && let Some(size) = pen.gfx.texture_size(path)
         {
             let size = if view == self.big_map_view {
                 size * 2.0
@@ -6336,7 +6122,7 @@ impl Ui {
                 size
             };
             draw_clipped(
-                f,
+                pen,
                 path,
                 (view.to_screen(hero_pos) - size / 2.0).round(),
                 size,
@@ -6345,7 +6131,7 @@ impl Ui {
     }
 
     /// The character page: `Dialog7`'s lines and its box, with the tree's points.
-    fn role(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
+    fn role(&mut self, pen: &mut Pen, hero: &Hero) {
         let Some(at) = self.at("0-132") else { return };
         let right = at.x + self.size("0-132").x - 12.0;
         let level = hero.level.to_string();
@@ -6371,14 +6157,12 @@ impl Ui {
         ];
         for (i, (label, value)) in lines.iter().enumerate() {
             kit::line(
-                gfx,
-                f,
+                pen,
                 &self.font,
                 at + Vec2::new(12.0, 14.0 + i as f32 * 30.0),
                 right,
                 label,
                 value,
-                dpi,
             );
         }
         // Where the attribute points were: the passive tree's.
@@ -6386,29 +6170,28 @@ impl Ui {
             at + Vec2::new(8.0, 222.0),
             Vec2::new(self.size("0-132").x - 16.0, 36.0),
         );
-        kit::inset(gfx, f, box_at, box_size);
+        pen.inset(box_at, box_size);
         let left = hero.tree.left(hero.profession.0).to_string();
         let p = box_at + Vec2::new(10.0, 12.0);
         kit::line(
-            gfx,
-            f,
+            pen,
             &self.font,
             p,
             box_at.x + box_size.x - 10.0,
             data::text("tree_points"),
             &left,
-            dpi,
         );
     }
 
-    fn attributes(&mut self, gfx: &mut Gfx, f: &mut Frame, stats: &Stats, dpi: f32) {
+    fn attributes(&mut self, pen: &mut Pen, stats: &Stats) {
         if let Some(at) = self.at("0-451") {
             let size = Vec2::new(PANEL_SIZE.x, ATTR_H);
-            self.panel(gfx, f, at, size);
+            self.window(pen, at, size);
             for y in ATTR_RULES {
-                let (at, size) =
-                    f.snap_rect(at + Vec2::new(11.0, y), Vec2::new(size.x - 22.0, 1.0));
-                kit::fill(gfx, f, at, size, RULE);
+                let (at, size) = pen
+                    .f
+                    .snap_rect(at + Vec2::new(11.0, y), Vec2::new(size.x - 22.0, 1.0));
+                pen.fill(at, size, RULE);
             }
         }
         self.hot.push((
@@ -6417,7 +6200,7 @@ impl Ui {
             self.size("0-451"),
             false,
         ));
-        self.button(gfx, f, "451-1180", "public_closesignbtn");
+        self.button(pen, "451-1180", "public_closesignbtn");
         let n = |v: u32| data::number(v);
         let worn: Vec<&Item> = self.worn_items().collect();
         let gift = |g| {
@@ -6476,34 +6259,32 @@ impl Ui {
             let Some(at) = self.at(key) else { continue };
             for (i, (label, value)) in lines.iter().enumerate() {
                 kit::line(
-                    gfx,
-                    f,
+                    pen,
                     &self.font,
                     at + Vec2::new(0.0, i as f32 * LINE),
                     right,
                     label,
                     value,
-                    dpi,
                 );
             }
         }
     }
 
     /// A window of ours, the blue one's frame round its plain ground, at any size.
-    fn panel(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
-        if gfx.texture_size(PANEL).is_none() {
+    fn window(&self, pen: &mut Pen, at: Vec2, size: Vec2) {
+        if pen.gfx.texture_size(PANEL).is_none() {
             return;
         }
-        let quad = |f: &mut Frame, pos: Vec2, size: Vec2, from: Vec2, span: Vec2| {
+        let mut quad = |pos: Vec2, size: Vec2, from: Vec2, span: Vec2| {
             let (a, b) = (from / PANEL_SIZE, (from + span) / PANEL_SIZE);
-            f.quad(PANEL, at + pos, size, [a.x, a.y, b.x, b.y], WHITE);
+            pen.f
+                .quad(PANEL, at + pos, size, [a.x, a.y, b.x, b.y], WHITE);
         };
         let [left, top, right, bottom] = PANEL_CORNER;
         let far = size - Vec2::new(right, bottom);
         let from_far = PANEL_SIZE - Vec2::new(right, bottom);
         let middle = far - Vec2::new(left, top);
         quad(
-            f,
             Vec2::splat(PANEL_EDGE),
             size - 2.0 * PANEL_EDGE,
             Vec2::new(left, top),
@@ -6512,7 +6293,7 @@ impl Ui {
         for (y, v, h) in [(0.0, 0.0, top), (far.y, from_far.y, bottom)] {
             for (x, u, w) in [(0.0, 0.0, left), (far.x, from_far.x, right)] {
                 let size = Vec2::new(w, h);
-                quad(f, Vec2::new(x, y), size, Vec2::new(u, v), size);
+                quad(Vec2::new(x, y), size, Vec2::new(u, v), size);
             }
         }
         // Whole turns, each a little longer or shorter so they fill the edge.
@@ -6522,7 +6303,6 @@ impl Ui {
             let x = left + i as f32 * turn;
             for (y, v, h) in [(0.0, 0.0, top), (far.y, from_far.y, bottom)] {
                 quad(
-                    f,
                     Vec2::new(x, y),
                     Vec2::new(turn, h),
                     Vec2::new(PANEL_FROM.x, v),
@@ -6538,7 +6318,6 @@ impl Ui {
             let y = top + done * turn;
             for (x, u, w) in [(0.0, 0.0, left), (far.x, from_far.x, right)] {
                 quad(
-                    f,
                     Vec2::new(x, y),
                     Vec2::new(w, n * turn),
                     Vec2::new(u, PANEL_FROM.y),
@@ -6550,16 +6329,19 @@ impl Ui {
     }
 
     /// The character window and the title on its plate.
-    fn sheet_window(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, title: &str, dpi: f32) {
-        if gfx.texture_size(SHEET).is_none() {
+    fn sheet_window(&self, pen: &mut Pen, at: Vec2, title: &str) {
+        if pen.gfx.texture_size(SHEET).is_none() {
             return;
         }
-        f.quad(SHEET, at, SHEET_SIZE, [0.0, 0.0, 1.0, 1.0], WHITE);
+        pen.f
+            .quad(SHEET, at, SHEET_SIZE, [0.0, 0.0, 1.0, 1.0], WHITE);
         let (plate, room) = SHEET_PLATE;
         let px = self.title.fit(title, room.x, 13.0);
         let middle = at + plate + room / 2.0;
-        let at = f.snap_point(middle - self.title.ink_center(title, px, dpi));
-        self.title.draw(gfx, f, title, at, px, kit::BRASS, dpi);
+        let at = pen
+            .f
+            .snap_point(middle - self.title.ink_center(title, px, pen.dpi));
+        pen.text(&self.title, title, at, px, kit::BRASS);
     }
 
     /// Items on display use their own models when available, otherwise their cropped icons.
@@ -6631,7 +6413,7 @@ impl Ui {
 
     /// Dialog12's first slot is 40 × 40 at (28, 28). Compress the bevel to a
     /// hairline and stretch only the blue interior across a multi-cell item.
-    fn item_well(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
+    fn item_well(&self, pen: &mut Pen, at: Vec2, size: Vec2) {
         let Some(path) = self
             .controls
             .get("0-153")
@@ -6640,10 +6422,10 @@ impl Ui {
         else {
             return;
         };
-        let Some(tex) = gfx.texture_size(path) else {
+        let Some(tex) = pen.gfx.texture_size(path) else {
             return;
         };
-        let line = f.hairline();
+        let line = pen.f.hairline();
         let cuts = |len: f32| {
             [
                 (0.0, line, 28.0, 32.0),
@@ -6653,7 +6435,7 @@ impl Ui {
         };
         for (y, h, v0, v1) in cuts(size.y) {
             for (x, w, u0, u1) in cuts(size.x) {
-                f.quad(
+                pen.f.quad(
                     path,
                     at + Vec2::new(x, y),
                     Vec2::new(w, h),
@@ -6664,14 +6446,14 @@ impl Ui {
         }
     }
 
-    fn drop_preview(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
-        let (at, size) = grid_rect(f, at, size);
-        kit::fill(gfx, f, at, size, color);
+    fn drop_preview(pen: &mut Pen, at: Vec2, size: Vec2, color: [f32; 4]) {
+        let (at, size) = grid_rect(pen.f, at, size);
+        pen.fill(at, size, color);
         let [r, g, b, _] = color;
-        kit::outline(gfx, f, at, size, [r, g, b, 1.0]);
+        pen.outline(at, size, [r, g, b, 1.0]);
     }
 
-    fn draw_level_orb(&self, gfx: &mut Gfx, f: &mut Frame, at: Vec2, level: u32) {
+    fn draw_level_orb(&self, pen: &mut Pen, at: Vec2, level: u32) {
         // CDlgQuery::ShowBattleLevel uses 64 px CountB quads at (0.3, 0.25).
         // Narrow three digits to stay inside the badge's 34 px rim.
         let level = level.to_string();
@@ -6683,14 +6465,12 @@ impl Ui {
         pos.x -= step * (level.len() - 1) as f32 / 2.0;
         for digit in level.chars() {
             let path = format!("c3/effect/countb/countb{digit}.dds");
-            if gfx.texture_size(&path).is_some() {
-                f.sprite(&path, pos, size);
-            }
+            pen.picture(&path, pos, size);
             pos.x += step;
         }
     }
 
-    fn draw_sheet(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, stats: &Stats, dpi: f32) {
+    fn draw_sheet(&mut self, pen: &mut Pen, hero: &Hero, stats: &Stats) {
         if let Some(page) = self.sheet {
             if let Some(at) = self.at("0-131") {
                 let title = match page {
@@ -6698,43 +6478,41 @@ impl Ui {
                     Page::Equipment => data::text("page_equipment"),
                     Page::Alternate => data::text("page_alternate"),
                 };
-                self.sheet_window(gfx, f, at, title, dpi);
+                self.sheet_window(pen, at, title);
                 self.hot
                     .push(("0-131".into(), at, self.size("0-131"), false));
-                self.draw_level_orb(gfx, f, at, hero.level);
+                self.draw_level_orb(pen, at, hero.level);
             }
-            self.control_as(gfx, f, "131-1504", Some("check61"), page == Page::Role);
-            self.control_as(gfx, f, "131-1506", Some("check64"), page == Page::Equipment);
+            self.control_as(pen, "131-1504", Some("check61"), page == Page::Role);
+            self.control_as(pen, "131-1506", Some("check64"), page == Page::Equipment);
             self.control_as(
-                gfx,
-                f,
+                pen,
                 "131-1030",
                 Some("swapuse_standbybtn"),
                 page == Page::Alternate,
             );
-            self.control_as(gfx, f, "131-1028", Some("check65"), self.tree.is_some());
+            self.control_as(pen, "131-1028", Some("check65"), self.tree.is_some());
             self.control_as(
-                gfx,
-                f,
+                pen,
                 "131-3009",
                 Some("fitwork_queryfitworkbtn"),
                 self.subclass,
             );
-            self.button(gfx, f, "131-1027", "public_closesignbtn");
+            self.button(pen, "131-1027", "public_closesignbtn");
             if self.attributes_open && matches!(page, Page::Equipment | Page::Alternate) {
-                self.attributes(gfx, f, stats, dpi);
+                self.attributes(pen, stats);
             }
             match page {
-                Page::Role => self.role(gfx, f, hero, dpi),
-                Page::Equipment => self.equipment(gfx, f, hero, false),
-                Page::Alternate => self.equipment(gfx, f, hero, true),
+                Page::Role => self.role(pen, hero),
+                Page::Equipment => self.equipment(pen, hero, false),
+                Page::Alternate => self.equipment(pen, hero, true),
             }
         }
     }
 
     /// An equipment page: a slot for each piece of the main set, or of the alternate set with
     /// the button that switches sets, as big as it is in the bag.
-    fn equipment(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, alt: bool) {
+    fn equipment(&mut self, pen: &mut Pen, hero: &Hero, alt: bool) {
         let Some(page) = self.at(gear_page(alt)) else {
             return;
         };
@@ -6749,18 +6527,20 @@ impl Ui {
             };
             let (pos, size) = (page + Vec2::new(x, y), Vec2::new(w, h) * DOLL_GRID);
             self.hot.push((format!("gear-slot {i}"), pos, size, false));
-            let line = f.hairline();
-            let (pos, size) = f.snap_rect(pos, size);
+            let line = pen.f.hairline();
+            let (pos, size) = pen.f.snap_rect(pos, size);
             let inner = size - line;
-            kit::fill(gfx, f, pos, size, BLACK);
-            self.item_well(gfx, f, pos, inner);
+            pen.fill(pos, size, BLACK);
+            self.item_well(pen, pos, inner);
             for col in 1..w as usize {
-                let at = f.snap_point(pos + Vec2::X * (col as f32 * DOLL_GRID)) - Vec2::X * line;
-                kit::fill(gfx, f, at, Vec2::new(line, inner.y), [0., 0., 0., 0.65]);
+                let at =
+                    pen.f.snap_point(pos + Vec2::X * (col as f32 * DOLL_GRID)) - Vec2::X * line;
+                pen.fill(at, Vec2::new(line, inner.y), [0., 0., 0., 0.65]);
             }
             for row in 1..h as usize {
-                let at = f.snap_point(pos + Vec2::Y * (row as f32 * DOLL_GRID)) - Vec2::Y * line;
-                kit::fill(gfx, f, at, Vec2::new(inner.x, line), [0., 0., 0., 0.65]);
+                let at =
+                    pen.f.snap_point(pos + Vec2::Y * (row as f32 * DOLL_GRID)) - Vec2::Y * line;
+                pen.fill(at, Vec2::new(inner.x, line), [0., 0., 0., 0.65]);
             }
             if self.drag != Some(spot)
                 && let Some(stack) = self.inv.get(spot)
@@ -6768,7 +6548,7 @@ impl Ui {
                 let (iw, ih) = rules::gear::size(stack.id);
                 let (iw, ih) = (iw.min(w as usize), ih.min(h as usize));
                 let (col, row) = self.gear_cell(i, spot, stack.id);
-                let (item_pos, item_size) = f.snap_rect(
+                let (item_pos, item_size) = pen.f.snap_rect(
                     pos + Vec2::new(col as f32, row as f32) * DOLL_GRID,
                     Vec2::new(iw as f32, ih as f32) * DOLL_GRID,
                 );
@@ -6776,10 +6556,10 @@ impl Ui {
                 self.hot
                     .push((format!("gear {i}"), item_pos, item_size, false));
                 let hovered = !self.dragging() && self.spot_at(self.mouse) == Some(spot);
-                self.item_well(gfx, f, item_pos, item_inner);
-                self.framed_item(gfx, f, stack, item_pos, item_inner, hovered);
+                self.item_well(pen, item_pos, item_inner);
+                self.framed_item(pen, stack, item_pos, item_inner, hovered);
             } else {
-                engraving(gfx, f, gear, pos, inner);
+                engraving(pen, gear, pos, inner);
             }
             if let Some(from) = self.drag
                 && let Some(stack) = self.inv.get(from)
@@ -6793,13 +6573,13 @@ impl Ui {
                     let (iw, ih) = (iw.min(w as usize), ih.min(h as usize));
                     let (col, row) =
                         self.grid_cell_at(stack.id, pos, DOLL_GRID, w as usize, h as usize);
-                    let (drop_pos, drop_size) = f.snap_rect(
+                    let (drop_pos, drop_size) = pen.f.snap_rect(
                         pos + Vec2::new(col as f32, row as f32) * DOLL_GRID,
                         Vec2::new(iw as f32, ih as f32) * DOLL_GRID,
                     );
-                    Self::drop_preview(gfx, f, drop_pos, drop_size, FITS);
+                    Self::drop_preview(pen, drop_pos, drop_size, FITS);
                 } else if from != spot {
-                    Self::drop_preview(gfx, f, pos, size, FITS);
+                    Self::drop_preview(pen, pos, size, FITS);
                 }
             }
         }
@@ -6810,74 +6590,57 @@ impl Ui {
             } else {
                 "swapuse_usemainsbtn"
             };
-            self.button(gfx, f, "428-1681", section);
+            self.button(pen, "428-1681", section);
         }
     }
 
-    fn item_grid(&self, gfx: &mut Gfx, f: &mut Frame, grid: Vec2, columns: usize, rows: usize) {
+    fn item_grid(&self, pen: &mut Pen, grid: Vec2, columns: usize, rows: usize) {
         let size = Vec2::new(columns as f32, rows as f32) * GRID;
-        let line = f.hairline();
-        let (at, size) = f.snap_rect(grid, size);
-        kit::fill(gfx, f, at - line, size + line, BLACK);
+        let line = pen.f.hairline();
+        let (at, size) = pen.f.snap_rect(grid, size);
+        pen.fill(at - line, size + line, BLACK);
         for cell in 0..columns * rows {
             let pos = grid + cell_pos(cell, columns) * GRID;
-            let (pos, size) = grid_rect(f, pos, Vec2::splat(GRID));
-            self.item_well(gfx, f, pos, size);
+            let (pos, size) = grid_rect(pen.f, pos, Vec2::splat(GRID));
+            self.item_well(pen, pos, size);
         }
     }
 
-    fn grid_item(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        stack: Stack,
-        pos: Vec2,
-        size: Vec2,
-        hovered: bool,
-    ) {
-        let (pos, size) = grid_rect(f, pos, size);
-        self.item_well(gfx, f, pos, size);
+    fn grid_item(&mut self, pen: &mut Pen, stack: Stack, pos: Vec2, size: Vec2, hovered: bool) {
+        let (pos, size) = grid_rect(pen.f, pos, size);
+        self.item_well(pen, pos, size);
         let (profession, level, body) = self.wearer;
         let fits = |gear| {
             rules::gear::can_equip(profession, level, stack.id, gear)
                 && rules::gear::cut_for(stack.id, body)
         };
-        self.framed_item(gfx, f, stack, pos, size, hovered);
+        self.framed_item(pen, stack, pos, size, hovered);
         if Gear::of(stack.id).is_some_and(|gear| !fits(gear)) {
-            kit::fill(gfx, f, pos, size, UNFIT);
+            pen.fill(pos, size, UNFIT);
         }
     }
 
-    fn framed_item(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        stack: Stack,
-        pos: Vec2,
-        size: Vec2,
-        hovered: bool,
-    ) {
+    fn framed_item(&mut self, pen: &mut Pen, stack: Stack, pos: Vec2, size: Vec2, hovered: bool) {
         let mut rim = quality(stack.id).map_or([0.14, 0.23, 0.29, 1.0], |(_, color, _)| color);
         if hovered {
             rim = kit::BRASS;
-            kit::fill(gfx, f, pos, size, [1.0, 0.74, 0.32, 0.12]);
+            pen.fill(pos, size, [1.0, 0.74, 0.32, 0.12]);
         }
-        self.item_cell(gfx, f, stack, pos, size);
-        kit::outline(gfx, f, pos, size, rim);
+        self.item_cell(pen, stack, pos, size);
+        pen.outline(pos, size, rim);
     }
 
     /// The bag: its grid, the items over it, and the silver.
-    fn bag_window(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
+    fn bag_window(&mut self, pen: &mut Pen, hero: &Hero) {
         let Some(at) = self.at("0-153") else { return };
         let size = self.size("0-153");
-        self.panel(gfx, f, at, size);
+        self.window(pen, at, size);
         self.hot.push(("0-153".into(), at, size, false));
         let close = self.size("131-1027");
         let held = self.down.as_deref() == Some("153-close");
         let close_at = at + Vec2::new(10.0, 9.0);
-        self.pic_button(
-            gfx,
-            f,
+        self.picture_button(
+            pen,
             "153-close",
             "public_closesignbtn",
             close_at,
@@ -6887,7 +6650,7 @@ impl Ui {
 
         let grid = at + GRID_AT;
         self.grid_at = grid;
-        self.item_grid(gfx, f, grid, COLUMNS, ROWS_BAG);
+        self.item_grid(pen, grid, COLUMNS, ROWS_BAG);
         for cell in 0..BAG {
             let pos = grid + cell_pos(cell, COLUMNS) * GRID;
             self.hot
@@ -6903,17 +6666,16 @@ impl Ui {
             }
             let (pos, size) = (grid + cell_pos(i, COLUMNS) * GRID, footprint(stack.id));
             self.grid_item(
-                gfx,
-                f,
+                pen,
                 stack,
                 pos,
                 size,
                 !self.dragging() && hovered == Some(Spot::Bag(i)),
             );
             if self.booth_locked(net::BankSlot::Bag(i)) || self.blessing(i) {
-                let (lp, ls) = grid_rect(f, pos, size);
-                kit::fill(gfx, f, lp, ls, [0.0, 0.0, 0.0, 0.45]);
-                kit::outline(gfx, f, lp, ls, kit::BRASS);
+                let (lp, ls) = grid_rect(pen.f, pos, size);
+                pen.fill(lp, ls, [0.0, 0.0, 0.0, 0.45]);
+                pen.outline(lp, ls, kit::BRASS);
             }
         }
         if let Some(stack) = self
@@ -6943,13 +6705,13 @@ impl Ui {
                 _ => BLOCKED,
             };
             let pos = grid + cell_pos(cell, COLUMNS) * GRID;
-            Self::drop_preview(gfx, f, pos, footprint(stack.id), color);
+            Self::drop_preview(pen, pos, footprint(stack.id), color);
         }
         let line = grid + Vec2::new(0.0, ROWS_BAG as f32 * GRID + 10.0);
-        Self::art(gfx, f, "silver", line, Vec2::new(38.0, 19.0));
+        Self::art(pen, "silver", line, Vec2::new(38.0, 19.0));
         let amount = data::number(self.silver);
         let at = line + Vec2::new(44.0, 3.0);
-        self.font.draw(gfx, f, &amount, at, PX, WHITE, dpi);
+        pen.text(&self.font, &amount, at, PX, WHITE);
         let right = line + Vec2::new(COLUMNS as f32 * GRID - arena::SMALL.x, -2.0);
         let look = if self.bag_in_use() {
             Look::Off
@@ -6957,7 +6719,7 @@ impl Ui {
             Look::Up
         };
         let place = (right, arena::SMALL);
-        self.word_button(gfx, f, "bag-tidy", place, data::text("bag_tidy"), look, dpi);
+        self.word_button(pen, "bag-tidy", place, data::text("bag_tidy"), look);
     }
 
     /// Whether another window counts on where things in the bag lie.
@@ -6968,7 +6730,7 @@ impl Ui {
     }
 
     /// An item where it lies: in its quality's colour, its picture and count.
-    fn item_cell(&mut self, gfx: &mut Gfx, f: &mut Frame, stack: Stack, at: Vec2, size: Vec2) {
+    fn item_cell(&mut self, pen: &mut Pen, stack: Stack, at: Vec2, size: Vec2) {
         if let Some((_, _, ani)) = quality(stack.id)
             && let Some(frames) = self.slot_fx.get(ani).filter(|f| !f.is_empty())
         {
@@ -6977,8 +6739,8 @@ impl Ui {
                 rules::gear::size(stack.id),
                 (self.clock / 100.0) as usize % frames.len(),
             );
-            if gfx.has(&key) {
-                f.quad(
+            if pen.gfx.has(&key) {
+                pen.f.quad(
                     &key,
                     at,
                     size,
@@ -6987,39 +6749,31 @@ impl Ui {
                 );
             }
         }
-        self.item_picture(gfx, f, stack.id, at, size, 0.0);
-        self.stack_count(gfx, f, stack, at + size);
+        self.item_picture(pen, stack.id, at, size, 0.0);
+        self.stack_count(pen, stack, at + size);
     }
 
     /// An item's own model as large as fits in the box, or its icon.
-    fn item_picture(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        id: u32,
-        at: Vec2,
-        size: Vec2,
-        depth: f32,
-    ) {
+    fn item_picture(&self, pen: &mut Pen, id: u32, at: Vec2, size: Vec2, depth: f32) {
         if let Some(Some(mesh)) = self.item_meshes.get(&id) {
             let pad = Vec2::splat(ITEM_PAD);
-            let look = *gfx.look();
+            let look = *pen.gfx.look();
             mesh.build(
                 at + pad,
                 size - 2.0 * pad,
                 &look,
-                &mut f.role.vertices,
-                &mut f.role.indices,
-                &mut f.role.batches,
+                &mut pen.f.role.vertices,
+                &mut pen.f.role.indices,
+                &mut pen.f.role.batches,
             );
-            for b in &f.role.batches {
-                gfx.texture_size(&b.texture);
+            for b in &pen.f.role.batches {
+                pen.gfx.texture_size(&b.texture);
             }
-            f.take_role(depth);
+            pen.f.take_role(depth);
             return;
         }
         let Some(path) = self.icon(id) else { return };
-        let Some(tex) = gfx.texture_size(path) else {
+        let Some(tex) = pen.gfx.texture_size(path) else {
             return;
         };
         let uv = self
@@ -7031,9 +6785,9 @@ impl Ui {
         let room = size - 2.0 * ITEM_PAD;
         if is_arrow(id) {
             let shown = room - Vec2::new(0.0, 2.0 * ARROW_MARGIN);
-            f.quad(
+            pen.f.quad(
                 path,
-                f.snap_point(at + (size - shown) / 2.0),
+                pen.f.snap_point(at + (size - shown) / 2.0),
                 shown,
                 uv,
                 WHITE,
@@ -7053,7 +6807,7 @@ impl Ui {
         let shown = picture * fit[long] * zoom;
         let mut seen = shown;
         seen[long] = shown[long].min(room[long]);
-        let pos = f.snap_point(at + (size - seen) / 2.0);
+        let pos = pen.f.snap_point(at + (size - seen) / 2.0);
         let kept = seen[long] / shown[long];
         let (u0, u1) = (
             uv[long] + (uv[long + 2] - uv[long]) * (1.0 - kept) / 2.0,
@@ -7068,7 +6822,7 @@ impl Ui {
             s[long] = to - from;
             t[long] = u0 + (u1 - u0) * from / seen[long];
             t[long + 2] = u0 + (u1 - u0) * to / seen[long];
-            f.quad(path, p, s, t, [1.0, 1.0, 1.0, alpha]);
+            pen.f.quad(path, p, s, t, [1.0, 1.0, 1.0, alpha]);
         };
         band(fade, seen[long] - fade, 1.0);
         for k in 0..steps {
@@ -7148,7 +6902,7 @@ impl Ui {
         ))
     }
 
-    fn stack_count(&self, gfx: &mut Gfx, f: &mut Frame, stack: Stack, bottom_right: Vec2) {
+    fn stack_count(&self, pen: &mut Pen, stack: Stack, bottom_right: Vec2) {
         if !is_arrow(stack.id) || stack.amount < 2 {
             return;
         }
@@ -7156,7 +6910,7 @@ impl Ui {
         let mut at = bottom_right - Vec2::new(10.0, 16.0);
         for digit in stack.amount.to_string().chars().rev() {
             if let Some(path) = self.picture(&format!("main3_num{digit}pic"), 0) {
-                self.pic(gfx, f, path, at);
+                self.pic(pen, path, at);
             }
             at.x -= 8.0;
         }
@@ -7172,6 +6926,7 @@ impl Ui {
         fps: u32,
         dpi: f32,
     ) {
+        let pen = &mut Pen::new(gfx, f, dpi);
         let ping = ping.map_or("–".into(), |ms| format!("{ms} ms"));
         let s = [format!("{},{}", cell.x, cell.y), ping, fps.to_string()]
             .iter()
@@ -7180,15 +6935,13 @@ impl Ui {
             });
         let at = Vec2::new(5.0, 2.0);
         let width = self.font.width(&s, PX);
-        crate::kit::fill(
-            gfx,
-            f,
+        pen.fill(
             Vec2::ZERO,
             Vec2::new(at.x * 2.0 + width + 1.0, at.y * 2.0 + PX + 3.0),
             [0.0, 0.0, 0.0, 0.8],
         );
-        self.font.draw(gfx, f, &s, at + Vec2::ONE, PX, BLACK, dpi);
-        self.font.draw(gfx, f, &s, at, PX, MSG_BODY, dpi);
+        pen.text(&self.font, &s, at + Vec2::ONE, PX, BLACK);
+        pen.text(&self.font, &s, at, PX, MSG_BODY);
     }
 
     /// A role's name (`CPlayer::ShowName`): its top centred on `top`, shadowed 1 px down right.
@@ -7203,11 +6956,12 @@ impl Ui {
         top: Vec2,
         dpi: f32,
     ) {
-        let half = (self.font.width(text, PX) * dpi / 2.0).round() / dpi;
+        let pen = &mut Pen::new(gfx, f, dpi);
+        let half = pen.snap(self.font.width(text, PX) / 2.0);
         let at = Vec2::new(top.x - half, top.y);
-        let drop = Vec2::splat(dpi.round().max(1.0) / dpi);
-        self.font.draw(gfx, f, text, at + drop, PX, shadow, dpi);
-        self.font.draw(gfx, f, text, at, PX, color, dpi);
+        let drop = Vec2::splat(pen.f.hairline());
+        pen.text(&self.font, text, at + drop, PX, shadow);
+        pen.text(&self.font, text, at, PX, color);
     }
 
     /// `CPlayer::ShowInfo`: player avatar to the left of the name when hovered (never NPCs).
@@ -7222,15 +6976,16 @@ impl Ui {
         scale: f32,
         dpi: f32,
     ) {
+        let pen = &mut Pen::new(gfx, f, dpi);
         let path = profile::face(body, face);
-        if gfx.texture_size(&path).is_none() {
+        if pen.gfx.texture_size(&path).is_none() {
             return;
         }
-        let half = (self.font.width(text, PX) * dpi / 2.0).round() / dpi;
+        let half = pen.snap(self.font.width(text, PX) / 2.0);
         let size = (Vec2::splat(32.0) * scale).round() / dpi;
         let gap = (4.0 * scale).round() / dpi;
         let at = Vec2::new(top.x - half - gap - size.x, top.y - (size.y - PX) * 0.5);
-        f.sprite(&path, at, size);
+        pen.f.sprite(&path, at, size);
     }
 
     /// `C2DMapItem::Show`: each item's name centred on its `top` in quality colour
@@ -7245,6 +7000,7 @@ impl Ui {
         line: f32,
         dpi: f32,
     ) {
+        let pen = &mut Pen::new(gfx, f, dpi);
         tags.sort_by(|a, b| b.1.y.total_cmp(&a.1.y));
         let mut laid: Vec<(Vec2, Vec2)> = Vec::new();
         let mut names = Vec::new();
@@ -7253,7 +7009,7 @@ impl Ui {
                 continue;
             };
             let width = self.font.width(&item.name, PX);
-            let mut at = Vec2::new(top.x - (width * dpi / 2.0).round() / dpi, top.y);
+            let mut at = Vec2::new(top.x - pen.snap(width / 2.0), top.y);
             let size = Vec2::new(width + 4.0, line);
             while let Some((other, _)) = laid.iter().find(|&&(other, wide)| {
                 at.cmplt(other + wide - 0.01).all() && other.cmplt(at + size - 0.01).all()
@@ -7268,13 +7024,13 @@ impl Ui {
             let color = quality(id).map_or(MSG_BODY, |(_, color, _)| color);
             if lit {
                 let plate = (at - Vec2::new(5.0, 3.0), size + Vec2::new(6.0, 5.0));
-                kit::fill(gfx, f, plate.0, plate.1, [0.0, 0.0, 0.0, 0.7]);
+                pen.fill(plate.0, plate.1, [0.0, 0.0, 0.0, 0.7]);
             }
-            let px = dpi.round().max(1.0) / dpi;
+            let px = pen.f.hairline();
             for off in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
-                self.font.draw(gfx, f, name, at + off * px, PX, BLACK, dpi);
+                pen.text(&self.font, name, at + off * px, PX, BLACK);
             }
-            self.font.draw(gfx, f, name, at, PX, color, dpi);
+            pen.text(&self.font, name, at, PX, color);
         }
     }
 
@@ -7319,7 +7075,7 @@ impl Ui {
 
     /// `CMyShellDlg::ShowMagicTip`: its name, its level line and what it does; the passive
     /// tree raises it.
-    fn magic_tip(&self, gfx: &mut Gfx, f: &mut Frame, skill: Skill, dpi: f32) {
+    fn magic_tip(&self, pen: &mut Pen, skill: Skill) {
         let Some((magic, rank)) = self
             .magics
             .get(&skill.id)
@@ -7334,11 +7090,11 @@ impl Ui {
             crate::skill::price(magic, rank),
             rank.desc_ex.clone(),
         ];
-        self.text_tip(gfx, f, &lines, dpi);
+        self.text_tip(pen, &lines);
     }
 
     /// `CMyShellDlg::ShowMagicTip`'s box: wrapped lines under a yellow name, above the mouse.
-    fn text_tip(&self, gfx: &mut Gfx, f: &mut Frame, lines: &[String], dpi: f32) {
+    fn text_tip(&self, pen: &mut Pen, lines: &[String]) {
         let titled = lines.len() > 1;
         let lines: Vec<(String, [f32; 4])> = lines
             .iter()
@@ -7364,27 +7120,28 @@ impl Ui {
                 (self.mouse.y + 42.0).min(self.screen.y - size.y).max(0.0)
             },
         );
-        kit::fill(gfx, f, at, size, TIP_GROUND);
-        kit::outline(gfx, f, at, size, MAGIC_TIP_FRAME);
+        pen.fill(at, size, TIP_GROUND);
+        pen.outline(at, size, MAGIC_TIP_FRAME);
         for (row, (line, color)) in lines.iter().enumerate() {
             let p = at + MAGIC_TIP_PAD + Vec2::new(0.0, row as f32 * MAGIC_TIP_LINE);
-            self.font.draw(gfx, f, line, p, MAGIC_TIP_PX, *color, dpi);
+            pen.text(&self.font, line, p, MAGIC_TIP_PX, *color);
         }
     }
 
     /// What's held or hovered, over all windows: a tip shows once its pictures are in.
     pub fn overlay(&self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
-        let window = gfx.begin_window(f, "tip");
-        self.held_or_tip(gfx, f, hero, dpi);
-        gfx.end_window(f, window);
+        let pen = &mut Pen::new(gfx, f, dpi);
+        let window = pen.gfx.begin_window(pen.f, "tip");
+        self.held_or_tip(pen, hero);
+        pen.gfx.end_window(pen.f, window);
     }
 
-    fn held_or_tip(&self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
+    fn held_or_tip(&self, pen: &mut Pen, hero: &Hero) {
         if let Some(k) = self.bar.held {
             if let Some(quick) = self.bar.slots[k]
                 && self.hit(self.mouse) != self.down.as_deref()
             {
-                self.quick_art(gfx, f, quick, self.mouse - SKILL_ICON / 2.0, SKILL_ICON);
+                self.quick_art(pen, quick, self.mouse - SKILL_ICON / 2.0, SKILL_ICON);
             }
             return;
         }
@@ -7395,21 +7152,20 @@ impl Ui {
         {
             let size = footprint(stack.id);
             self.item_picture(
-                gfx,
-                f,
+                pen,
                 stack.id,
-                f.snap_point(self.mouse - size / 2.0),
+                pen.f.snap_point(self.mouse - size / 2.0),
                 size,
                 -DRAGGED_NEARER,
             );
             return;
         }
         if let Some(lines) = self.tree_tip(hero) {
-            self.text_tip(gfx, f, &lines, dpi);
+            self.text_tip(pen, &lines);
             return;
         }
         if let Some(skill) = self.spell_under_mouse(hero) {
-            self.magic_tip(gfx, f, skill, dpi);
+            self.magic_tip(pen, skill);
             return;
         }
         let dance = self
@@ -7425,32 +7181,32 @@ impl Ui {
             .map(|d| d.name.clone())
             .or_else(|| self.subclass_tip())
         {
-            self.text_tip(gfx, f, &[tip], dpi);
+            self.text_tip(pen, &[tip]);
             return;
         }
         match self.bar_under_mouse() {
             Some(bar::Quick::Item(id)) => {
                 if let Some(item) = data::get().item(id) {
-                    self.item_tip(gfx, f, hero, item, [id, 1, 0].into(), None, dpi);
+                    self.item_tip(pen, hero, item, [id, 1, 0].into(), None);
                 }
                 return;
             }
             Some(bar::Quick::SwapGear) => {
-                self.text_tip(gfx, f, &[data::text("page_alternate").into()], dpi);
+                self.text_tip(pen, &[data::text("page_alternate").into()]);
                 return;
             }
             _ => {}
         }
         if self.hit(self.mouse) == Some("noble-open") {
-            self.text_tip(gfx, f, &self.nobility.tip(hero.body <= 2), dpi);
+            self.text_tip(pen, &self.nobility.tip(hero.body <= 2));
             return;
         }
         if let Some(tip) = self.pm_tip().or_else(|| self.broadcast_tip()) {
-            self.text_tip(gfx, f, &[tip], dpi);
+            self.text_tip(pen, &[tip]);
             return;
         }
         if let Some(tip) = self.card_tip() {
-            self.text_tip(gfx, f, &tip, dpi);
+            self.text_tip(pen, &tip);
             return;
         }
         let gauge = match self.hit(self.mouse) {
@@ -7471,17 +7227,12 @@ impl Ui {
             _ => None,
         };
         if let Some(gauge) = gauge {
-            self.text_tip(gfx, f, &[gauge], dpi);
+            self.text_tip(pen, &[gauge]);
             return;
         }
         if self.hit(self.mouse) == Some("vigor") {
             let vigor = format!("{}/{}", hero.vigor_shown.round() as u32, hero.max_vigor);
-            self.text_tip(
-                gfx,
-                f,
-                &[data::text("tip_vigor").replace("%s", &vigor)],
-                dpi,
-            );
+            self.text_tip(pen, &[data::text("tip_vigor").replace("%s", &vigor)]);
             return;
         }
         let shop_item = self
@@ -7527,18 +7278,16 @@ impl Ui {
         let Some(item) = data::get().item(stack.id) else {
             return;
         };
-        self.item_tip(gfx, f, hero, item, stack, price_line, dpi);
+        self.item_tip(pen, hero, item, stack, price_line);
     }
 
     fn item_tip(
         &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         hero: &Hero,
         item: &Item,
         stack: Stack,
         price_line: Option<(String, [f32; 4])>,
-        dpi: f32,
     ) -> (Vec2, Vec2) {
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
         let title_color = quality(item.id).map_or(WHITE, |(_, color, _)| color);
@@ -7664,20 +7413,13 @@ impl Ui {
             lines.push((item.description.to_string(), WHITE, 0));
         }
         let id = item.id;
-        self.tip(gfx, f, id, &lines, dpi)
+        self.tip(pen, id, &lines)
     }
 
     /// `CDlgItemTip`, window 447: the icon at (10, 10), 14 px text from (75, 2) wrapped at 165;
     /// as wide as the text plus 75, as tall as it plus 2 but at least 74; half-black in a white
     /// frame (`CDlgItemTip::Show`), 42 px under the mouse (`BackGroundSelfAdaption`).
-    fn tip(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        id: u32,
-        lines: &[(String, [f32; 4], i64)],
-        dpi: f32,
-    ) -> (Vec2, Vec2) {
+    fn tip(&self, pen: &mut Pen, id: u32, lines: &[(String, [f32; 4], i64)]) -> (Vec2, Vec2) {
         let lines: Vec<_> = lines
             .iter()
             .flat_map(|(line, color, gain)| {
@@ -7707,17 +7449,16 @@ impl Ui {
             at.y = (self.mouse.y - size.y - 12.0).max(0.0);
         }
         let full = [0.0, 0.0, 1.0, 1.0];
-        f.quad("white", at, size, full, TIP_GROUND);
-        kit::outline(gfx, f, at, size, WHITE);
-        self.icon_at(gfx, f, id, at + 10.0, Vec2::splat(64.0), 64.0);
+        pen.f.quad("white", at, size, full, TIP_GROUND);
+        pen.outline(at, size, WHITE);
+        self.icon_at(pen, id, at + 10.0, Vec2::splat(64.0), 64.0);
         for (row, (line, color, gain)) in lines.iter().enumerate() {
             let p = at + Vec2::new(82.0, 4.0 + row as f32 * TIP_LINE);
-            self.font.draw(gfx, f, line, p, TIP_PX, *color, dpi);
+            pen.text(&self.font, line, p, TIP_PX, *color);
             if *gain != 0 {
                 let p = p + Vec2::X * self.font.width(line, TIP_PX);
                 let color = if *gain > 0 { BETTER } else { WORSE };
-                self.font
-                    .draw(gfx, f, &change(*gain), p, TIP_PX, color, dpi);
+                pen.text(&self.font, &change(*gain), p, TIP_PX, color);
             }
         }
         (at, size)

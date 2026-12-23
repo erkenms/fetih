@@ -40,7 +40,7 @@ pub(super) fn title(i: usize, woman: bool) -> &'static str {
     data::text(if woman { TITLES[i].1 } else { TITLES[i].0 })
 }
 
-pub(super) fn badge(gfx: &mut Gfx, f: &mut Frame, at: Vec2, side: f32, i: usize, woman: bool) {
+pub(super) fn badge(pen: &mut Pen, at: Vec2, side: f32, i: usize, woman: bool) {
     if i == 0 {
         return;
     }
@@ -50,8 +50,7 @@ pub(super) fn badge(gfx: &mut Gfx, f: &mut Frame, at: Vec2, side: f32, i: usize,
         TITLES[i].2
     };
     draw_part(
-        gfx,
-        f,
+        pen,
         &format!("data/interface/Style01/nobility/nob_{art}32.dds"),
         at,
         Vec2::splat(side),
@@ -144,6 +143,7 @@ impl Ui {
         top: Vec2,
         dpi: f32,
     ) -> f32 {
+        let pen = &mut Pen::new(gfx, f, dpi);
         let donor = self
             .nobility
             .top
@@ -153,13 +153,13 @@ impl Ui {
         let i = tier(total, donor.map_or(0, |(idx, _)| idx + 1));
         if i > 0 {
             let side = 24.;
-            let snap = |v: f32| (v * dpi).round() / dpi;
+            let snap = |v: f32| pen.snap(v);
             let half_w = snap(self.font.width(name, crate::text::PX) / 2.0);
             let at = Vec2::new(
                 top.x - half_w - snap(side + 4.0),
                 top.y - snap((side - crate::text::PX) / 2.0),
             );
-            badge(gfx, f, at, side, i, donor.is_some_and(|(_, d)| d.woman));
+            badge(pen, at, side, i, donor.is_some_and(|(_, d)| d.woman));
             side + 4.
         } else {
             0.
@@ -230,14 +230,8 @@ impl Ui {
         }
     }
 
-    pub(super) fn noble_window(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        woman: bool,
-        dpi: f32,
-        now: f64,
-    ) {
+    pub(super) fn noble_window(&mut self, pen: &mut Pen, woman: bool) {
+        let now = self.clock;
         let n = &self.nobility;
         if n.page.is_none() && self.down.as_deref() != Some("noble-open") {
             return;
@@ -245,7 +239,7 @@ impl Ui {
         const MAIN: &str = "art/nobility_main.png";
         const SIDE: &str = "art/nobility_right.png";
         const BUTTON: &str = "art/nobility_button.png";
-        let ready = [MAIN, SIDE, BUTTON].map(|path| gfx.texture_size(path).is_some());
+        let ready = [MAIN, SIDE, BUTTON].map(|path| pen.gfx.texture_size(path).is_some());
         let Some(page) = n.page else { return };
         let board = page > 0;
         let origin = self.at("0-noble").unwrap();
@@ -254,7 +248,7 @@ impl Ui {
         if at != origin {
             *self.offsets.entry("noble").or_default() += at - origin;
         }
-        f.set_snap_origin(at);
+        pen.f.set_snap_origin(at);
         let pos = |x, y| at + Vec2::new(x, y);
         self.controls.get_mut("0-noble").unwrap().size = size;
         self.hot
@@ -273,7 +267,7 @@ impl Ui {
         }
         // UVs trim the transparent margins of the three source PNGs.
         if !board {
-            f.quad(
+            pen.f.quad(
                 SIDE,
                 pos(437., 170.),
                 Vec2::new(247., 225.),
@@ -281,7 +275,7 @@ impl Ui {
                 WHITE,
             );
         }
-        f.quad(
+        pen.f.quad(
             MAIN,
             at,
             Vec2::new(460., 512.),
@@ -291,65 +285,57 @@ impl Ui {
         let ink = [0.024, 0.005, 0.001, 1.];
         let red = [0.15, 0.014, 0.003, 1.];
         let gold = [1., 0.70, 0.24, 1.];
-        let text = |gfx: &mut Gfx, f: &mut Frame, x, y, w: f32, s: &str, color| {
+        let text = |pen: &mut Pen, x, y, w: f32, s: &str, color| {
             let px = self.font.fit(s, w.abs(), 17.);
             let x = if w < 0. {
                 x - self.font.width(s, px)
             } else {
                 x
             };
-            let p = f.snap_point(pos(x, y - 2.));
-            self.font.draw(gfx, f, s, p, px, color, dpi);
-            self.font
-                .draw(gfx, f, s, p + Vec2::X * (0.32 / dpi), px, color, dpi);
+            let p = pen.f.snap_point(pos(x, y - 2.));
+            pen.text(&self.font, s, p, px, color);
+            pen.text(&self.font, s, p + Vec2::X * (0.32 / pen.dpi), px, color);
         };
-        let heading = |gfx: &mut Gfx, f: &mut Frame, x, y, w, s: &str, px: f32, color| {
+        let heading = |pen: &mut Pen, x, y, w, s: &str, px: f32, color| {
             let px = self.title.fit(s, w, px);
             let p = pos(x - self.title.width(s, px) / 2., y);
             if color == gold {
-                self.title.draw(gfx, f, s, p + Vec2::Y, px, BLACK, dpi);
+                pen.text(&self.title, s, p + Vec2::Y, px, BLACK);
             }
-            self.title.draw(gfx, f, s, p, px, color, dpi);
+            pen.text(&self.title, s, p, px, color);
         };
-        let rule = |gfx: &mut Gfx, f: &mut Frame, y| {
-            kit::fill(
-                gfx,
-                f,
-                pos(63., y),
-                Vec2::new(334., 1.),
-                [0.25, 0.08, 0.01, 0.48],
-            );
+        let rule = |pen: &mut Pen, y| {
+            pen.fill(pos(63., y), Vec2::new(334., 1.), [0.25, 0.08, 0.01, 0.48]);
         };
-        let mut button = |gfx: &mut Gfx, f: &mut Frame, key: &str, label: &str, x, y, w, h| {
+        let mut button = |pen: &mut Pen, key: &str, label: &str, x, y, w, h| {
             let held = self.down.as_deref() == Some(key);
-            let (p, size) = f.snap_rect(pos(x, y), Vec2::new(w, h));
+            let (p, size) = pen.f.snap_rect(pos(x, y), Vec2::new(w, h));
             let tint = if held {
                 [1.0, 1.0, 1.0, 1.]
             } else {
                 [1.52, 1.94, 1.58, 1.]
             };
-            f.quad(BUTTON, p, size, [0.141, 0.099, 0.859, 0.902], tint);
+            pen.f
+                .quad(BUTTON, p, size, [0.141, 0.099, 0.859, 0.902], tint);
             let px = self.title.fit(label, w - 8., (h - 5.).min(18.));
-            let origin = f.snap_point(p + size * 0.5 - self.title.ink_center(label, px, dpi));
-            let step = Vec2::Y / dpi;
+            let origin = pen
+                .f
+                .snap_point(p + size * 0.5 - self.title.ink_center(label, px, pen.dpi));
+            let step = Vec2::Y / pen.dpi;
             let origin = if held { origin + step } else { origin };
-            self.title.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.title,
                 label,
                 origin + step,
                 px,
                 [1., 0.58, 0.18, 0.73],
-                dpi,
             );
-            self.title
-                .draw(gfx, f, label, origin, px, [0.027, 0.004, 0., 1.], dpi);
+            pen.text(&self.title, label, origin, px, [0.027, 0.004, 0., 1.]);
             self.hot.push((key.into(), p, size, true));
         };
         let mine = tier(n.total, n.rank);
         heading(
-            gfx,
-            f,
+            pen,
             230.,
             19.,
             161.,
@@ -364,32 +350,23 @@ impl Ui {
                 (243., 94., "role_name"),
                 (350., 90., "noble_total"),
             ] {
-                heading(gfx, f, x, 65., w, data::text(key), 16., red);
+                heading(pen, x, 65., w, data::text(key), 16., red);
             }
-            rule(gfx, f, 84.);
-            let row = |gfx: &mut Gfx,
-                       f: &mut Frame,
-                       y,
-                       place: &str,
-                       i,
-                       woman,
-                       name: &str,
-                       total,
-                       color| {
-                text(gfx, f, 90., y, -26., place, color);
-                badge(gfx, f, pos(102., y - 3.), 21., i, woman);
-                text(gfx, f, 126., y, 67., title(i, woman), color);
-                text(gfx, f, 199., y, 99., name, color);
-                text(gfx, f, 394., y, -94., &data::number(total), color);
+            rule(pen, 84.);
+            let row = |pen: &mut Pen, y, place: &str, i, woman, name: &str, total, color| {
+                text(pen, 90., y, -26., place, color);
+                badge(pen, pos(102., y - 3.), 21., i, woman);
+                text(pen, 126., y, 67., title(i, woman), color);
+                text(pen, 199., y, 99., name, color);
+                text(pen, 394., y, -94., &data::number(total), color);
             };
-            row(gfx, f, 89., &n.place(), mine, woman, &self.me, n.total, red);
-            rule(gfx, f, 109.);
+            row(pen, 89., &n.place(), mine, woman, &self.me, n.total, red);
+            rule(pen, 109.);
             let start = (page - 1) * 10;
             for (j, d) in n.top.iter().skip(start).take(10).enumerate() {
                 let rank = start + j + 1;
                 row(
-                    gfx,
-                    f,
+                    pen,
                     114. + j as f32 * 22.,
                     &rank.to_string(),
                     tier(d.total, rank),
@@ -399,10 +376,9 @@ impl Ui {
                     ink,
                 );
             }
-            rule(gfx, f, 333.);
+            rule(pen, 333.);
             heading(
-                gfx,
-                f,
+                pen,
                 230.,
                 337.,
                 70.,
@@ -411,10 +387,10 @@ impl Ui {
                 ink,
             );
         } else {
-            badge(gfx, f, pos(65., 65.), 28., mine, woman);
-            text(gfx, f, 96., 71., 142., &self.me, ink);
-            text(gfx, f, 391., 71., -145., n.title(woman), red);
-            rule(gfx, f, 94.);
+            badge(pen, pos(65., 65.), 28., mine, woman);
+            text(pen, 96., 71., 142., &self.me, ink);
+            text(pen, 391., 71., -145., n.title(woman), red);
+            rule(pen, 94.);
             for (j, (label, value)) in [
                 ("noble_total", data::number(n.total)),
                 ("noble_rank", n.place()),
@@ -424,39 +400,29 @@ impl Ui {
             .enumerate()
             {
                 let y = 98. + j as f32 * 19.;
-                text(gfx, f, 70., y, 150., data::text(label), ink);
-                text(gfx, f, 390., y, -160., value, ink);
+                text(pen, 70., y, 150., data::text(label), ink);
+                text(pen, 390., y, -160., value, ink);
             }
-            rule(gfx, f, 238.);
-            heading(
-                gfx,
-                f,
-                230.,
-                244.,
-                290.,
-                data::text("noble_titles"),
-                18.,
-                red,
-            );
+            rule(pen, 238.);
+            heading(pen, 230., 244., 290., data::text("noble_titles"), 18., red);
             for (x, key) in [
                 (124., "role_title"),
                 (222., "noble_place"),
                 (338., "noble_required"),
             ] {
-                heading(gfx, f, x, 268., 111., data::text(key), 16., red);
+                heading(pen, x, 268., 111., data::text(key), 16., red);
             }
-            rule(gfx, f, 287.);
+            rule(pen, 287.);
             for j in 0..6 {
                 let i = 6 - j;
                 let y = 294. + j as f32 * 24.;
-                badge(gfx, f, pos(70., y - 4.), 24., i, woman);
-                text(gfx, f, 100., y, 85., title(i, woman), ink);
+                badge(pen, pos(70., y - 4.), 24., i, woman);
+                text(pen, 100., y, 85., title(i, woman), ink);
                 let places = ["1–3", "4–15", "16–50", "—", "—", "—"][j];
                 let x = 222. - self.font.width(places, 17.) / 2.;
-                text(gfx, f, x, y, 70., places, ink);
+                text(pen, x, y, 70., places, ink);
                 text(
-                    gfx,
-                    f,
+                    pen,
                     388.,
                     y,
                     -121.,
@@ -464,27 +430,17 @@ impl Ui {
                     red,
                 );
             }
-            heading(
-                gfx,
-                f,
-                564.,
-                200.,
-                190.,
-                data::text("noble_board"),
-                18.,
-                red,
-            );
+            heading(pen, 564., 200., 190., data::text("noble_board"), 18., red);
             for (j, d) in n.top.iter().take(4).enumerate() {
                 let y = 231. + j as f32 * 26.;
                 let i = tier(d.total, j + 1);
-                text(gfx, f, 472., y, 16., &(j + 1).to_string(), red);
-                badge(gfx, f, pos(488., y - 3.), 22., i, d.woman);
-                text(gfx, f, 513., y, 59., title(i, d.woman), red);
-                text(gfx, f, 576., y, 86., &d.name, ink);
+                text(pen, 472., y, 16., &(j + 1).to_string(), red);
+                badge(pen, pos(488., y - 3.), 22., i, d.woman);
+                text(pen, 513., y, 59., title(i, d.woman), red);
+                text(pen, 576., y, 86., &d.name, ink);
             }
             button(
-                gfx,
-                f,
+                pen,
                 "noble-top",
                 data::text("noble_more"),
                 519.,
@@ -498,8 +454,8 @@ impl Ui {
         self.controls.get_mut("noble-amount").unwrap().pos = field;
         // Only the recessed wood from the original ranking sheet.
         let wood = "data/interface/Style01/checontribute/exploitbeadrollBG.dds";
-        if gfx.texture_size(wood).is_some() {
-            f.quad(
+        if pen.gfx.texture_size(wood).is_some() {
+            pen.f.quad(
                 wood,
                 pos(110., y + 3.),
                 Vec2::new(107., 22.),
@@ -508,8 +464,7 @@ impl Ui {
             );
         }
         button(
-            gfx,
-            f,
+            pen,
             "noble-give",
             data::text("noble_give"),
             222.,
@@ -517,7 +472,7 @@ impl Ui {
             80.,
             29.,
         );
-        text(gfx, f, 394., y + 6., -87., data::text("noble_minimum"), ink);
+        text(pen, 394., y + 6., -87., data::text("noble_minimum"), ink);
         let widths = [6, 5, 4, 3, 2, 1].map(|i| self.title.width(title(i, woman), 17.));
         let scale = (276. / widths.iter().sum::<f32>()).min(1.);
         let padding = (324. - widths.iter().sum::<f32>() * scale) / 6.;
@@ -526,8 +481,7 @@ impl Ui {
             let i = 6 - j;
             let w = width * scale + padding;
             button(
-                gfx,
-                f,
+                pen,
                 &format!("noble-tier-{i}"),
                 title(i, woman),
                 left,
@@ -544,12 +498,11 @@ impl Ui {
             } else {
                 format!("{}  {}", data::text("noble_left"), data::number(amount))
             };
-            text(gfx, f, 70., y + 59., 90., title(i, woman), red);
-            text(gfx, f, 390., y + 59., -222., &value, ink);
+            text(pen, 70., y + 59., 90., title(i, woman), red);
+            text(pen, 390., y + 59., -222., &value, ink);
         }
         button(
-            gfx,
-            f,
+            pen,
             if board { "noble-titles" } else { "noble-close" },
             data::text(if board { "noble_back" } else { "noble_close" }),
             189.,
@@ -558,7 +511,7 @@ impl Ui {
             30.,
         );
         if let Some(ingot) = self.picture("button120", 0) {
-            self.pic(gfx, f, ingot, pos(66., y + 5.));
+            self.pic(pen, ingot, pos(66., y + 5.));
         }
         let field_at = at + field;
         let size = self.size("noble-amount");
@@ -567,10 +520,11 @@ impl Ui {
         if let Some(input) = &n.amount {
             let digits = data::number(&input.text);
             let px = self.title.fit(&digits, size.x - 10., 17.);
-            let (top, bottom) = self.title.figures(px * dpi);
-            let start =
-                f.snap_point(field_at + Vec2::new(5., size.y / 2. - (top + bottom) / (2. * dpi)));
-            self.title.draw(gfx, f, &digits, start, px, gold, dpi);
+            let (top, bottom) = self.title.figures(px * pen.dpi);
+            let start = pen.f.snap_point(
+                field_at + Vec2::new(5., size.y / 2. - (top + bottom) / (2. * pen.dpi)),
+            );
+            pen.text(&self.title, &digits, start, px, gold);
             if self.chat_focus == ChatFocus::Donation && ((now as u64) / 500).is_multiple_of(2) {
                 let cursor = digits
                     .char_indices()
@@ -578,11 +532,9 @@ impl Ui {
                     .nth(input.cursor)
                     .map_or(digits.len(), |(i, _)| i);
                 let x = start.x + self.title.width(&digits[..cursor], px);
-                kit::fill(
-                    gfx,
-                    f,
-                    f.snap_point(Vec2::new(x, field_at.y + 3.)),
-                    Vec2::new(f.hairline(), size.y - 6.),
+                pen.fill(
+                    pen.f.snap_point(Vec2::new(x, field_at.y + 3.)),
+                    Vec2::new(pen.f.hairline(), size.y - 6.),
                     gold,
                 );
             }
@@ -602,9 +554,8 @@ impl Ui {
             ),
         ] {
             if shown {
-                self.pic_button(
-                    gfx,
-                    f,
+                self.picture_button(
+                    pen,
                     key,
                     section,
                     pos(x, y),

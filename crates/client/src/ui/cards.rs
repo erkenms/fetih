@@ -4,7 +4,8 @@
 
 use glam::Vec2;
 
-use super::{Frame, Gfx, Ui};
+use super::Ui;
+use crate::kit::Pen;
 use crate::skill;
 
 /// `StatusTips.ini` `[Place]`: 5 × 5 cells of 30 px, 5 px apart.
@@ -115,14 +116,8 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
 
 impl Ui {
     /// Draws `cards`, and says where the Lucky Time card's effect plays.
-    pub(crate) fn show_cards(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        cards: Vec<Card>,
-        woman: bool,
-        now: f64,
-    ) -> Vec2 {
+    pub(crate) fn show_cards(&mut self, pen: &mut Pen, cards: Vec<Card>, woman: bool) -> Vec2 {
+        let now = self.clock;
         let size = Vec2::splat(CELL);
         for (i, card) in cards.iter().enumerate() {
             let at = AT + STEP * Vec2::new((i % ACROSS) as f32, (i / ACROSS) as f32);
@@ -141,7 +136,7 @@ impl Ui {
                     Face::Skill(_) => (0.0, super::SPELL_CELL),
                     _ => (0.0, PICTURE),
                 };
-                super::draw_part(gfx, f, &path, at, size, part);
+                super::draw_part(pen, &path, at, size, part);
             }
             let key = card.face.button();
             let button = key.is_some();

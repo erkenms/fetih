@@ -371,20 +371,18 @@ impl Ui {
     /// Top-of-screen broadcast strip (`CDlgShowPigeon`, dialog `295`).
     pub(super) fn broadcast_banner(
         &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
+        pen: &mut Pen,
         effects: &mut crate::effect::EffectDb,
         vfs: &tq::Vfs,
-        dpi: f32,
-        now: f64,
     ) {
+        let now = self.clock;
         // Original `CMyShellDlg` (`0x6b171f..0x6b1751`): place `CDlgShowPigeon` at
         // `(slider.left, slider.top - slider.width)` using `CDlgGameMsgPrefix` (`357-1198`).
         let banner_at = self.broadcast_banner_at();
         let held = self.down.as_deref() == Some("broadcast-query");
         let tex = if held { QUERY_CLICK_TEX } else { QUERY_TEX };
-        if let Some(ts) = gfx.texture_size(tex) {
-            f.quad(
+        if let Some(ts) = pen.gfx.texture_size(tex) {
+            pen.f.quad(
                 tex,
                 banner_at,
                 BANNER_BTN_SIZE,
@@ -393,13 +391,12 @@ impl Ui {
             );
         } else {
             let color = if held { kit::BRASS } else { kit::WELL };
-            kit::fill(gfx, f, banner_at, BANNER_BTN_SIZE, color);
-            kit::outline(gfx, f, banner_at, BANNER_BTN_SIZE, kit::BRASS_DARK);
+            pen.fill(banner_at, BANNER_BTN_SIZE, color);
+            pen.outline(banner_at, BANNER_BTN_SIZE, kit::BRASS_DARK);
             let label = "BC";
             let tx = banner_at.x + ((BANNER_BTN_SIZE.x - self.font.width(label, PX)) / 2.0).floor();
             let ty = banner_at.y + ((BANNER_BTN_SIZE.y - PX) / 2.0).floor();
-            self.font
-                .draw(gfx, f, label, Vec2::new(tx, ty), PX, kit::CREAM, dpi);
+            pen.text(&self.font, label, Vec2::new(tx, ty), PX, kit::CREAM);
         }
         self.hot
             .push(("broadcast-query".into(), banner_at, BANNER_BTN_SIZE, true));
@@ -500,23 +497,19 @@ impl Ui {
 
         if !shown_sender.is_empty() {
             // Draw sender name + ": " with 1px black shadow matching `CDlgShowPigeon::Show`.
-            self.font.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.font,
                 &shown_sender,
                 Vec2::new(text_x + 1.0, text_y + 1.0),
                 PX,
                 BLACK,
-                dpi,
             );
-            self.font.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.font,
                 &shown_sender,
                 Vec2::new(text_x, text_y),
                 PX,
                 SENDER_COLOR,
-                dpi,
             );
         }
         if !sender.eq_ignore_ascii_case(&self.me) {
@@ -529,54 +522,48 @@ impl Ui {
         }
 
         if !shown_sep.is_empty() {
-            self.font.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.font,
                 &shown_sep,
                 Vec2::new(sep_x + 1.0, text_y + 1.0),
                 PX,
                 BLACK,
-                dpi,
             );
-            self.font
-                .draw(gfx, f, &shown_sep, Vec2::new(sep_x, text_y), PX, WHITE, dpi);
+            pen.text(&self.font, &shown_sep, Vec2::new(sep_x, text_y), PX, WHITE);
         }
 
         if !revealed_body.is_empty() {
             let pieces = self.pieces(&revealed_body, BLACK);
-            self.rich(
-                gfx,
-                f,
-                &pieces,
-                Vec2::new(body_x + 1.0, text_y + 1.0),
-                dpi,
-                now,
-            );
+            self.rich(pen, &pieces, Vec2::new(body_x + 1.0, text_y + 1.0));
             // `CDlgShowPigeon::Show` passes `CGameMsg::GetChannelColor(0x7d1)` (`0xFFFFFF00` default).
             let pieces = self.pieces(&revealed_body, MSG_BODY);
-            self.rich(gfx, f, &pieces, Vec2::new(body_x, text_y), dpi, now);
+            self.rich(pen, &pieces, Vec2::new(body_x, text_y));
         }
 
         if animate && age < period {
-            effects.draw_screen(vfs, gfx, f, PIGEON_EFFECT, effect_at, 1.0, age, false);
+            effects.draw_screen(
+                vfs,
+                pen.gfx,
+                pen.f,
+                PIGEON_EFFECT,
+                effect_at,
+                1.0,
+                age,
+                false,
+            );
         }
     }
 
     /// Broadcast queue and history window (`CDlgPigeonQuery`, dialog `294`).
-    pub(super) fn broadcast_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    pub(super) fn broadcast_window(&mut self, pen: &mut Pen) {
         if self.broadcast.open
             && let Some(at) = self.at(WINDOW_KEY)
         {
             let size = self.size(WINDOW_KEY);
             let title = data::text("channel_broadcast");
-            self.titled_panel(gfx, f, WINDOW_KEY, (at, size), title, false, dpi);
+            self.titled_panel(pen, WINDOW_KEY, (at, size), title, false);
 
-            self.close_button(
-                gfx,
-                f,
-                "broadcast-close",
-                at + Vec2::new(size.x - 32.0, 9.0),
-            );
+            self.close_button(pen, "broadcast-close", at + Vec2::new(size.x - 32.0, 9.0));
 
             // Rows (10 per page).
             let tab = self.broadcast.tab;
@@ -587,19 +574,16 @@ impl Ui {
                     let row_at = at + Vec2::new(PAD, ROWS_TOP + i as f32 * ROW_H);
                     let rank = entry.position + 1;
                     let rank_s = format!("{rank}.");
-                    self.font
-                        .draw(gfx, f, &rank_s, row_at, PX, ORDER_COLOR, dpi);
+                    pen.text(&self.font, &rank_s, row_at, PX, ORDER_COLOR);
                     let name_x = row_at.x + 24.0;
                     let mine = entry.sender.eq_ignore_ascii_case(&me);
                     let name_color = if mine { WHITE } else { SENDER_COLOR };
-                    self.font.draw(
-                        gfx,
-                        f,
+                    pen.text(
+                        &self.font,
                         &entry.sender,
                         Vec2::new(name_x, row_at.y),
                         PX,
                         name_color,
-                        dpi,
                     );
 
                     if mine && entry.position > 0 {
@@ -617,25 +601,21 @@ impl Ui {
                         let key5 = format!("broadcast-urgent {}", entry.id);
                         let key1 = format!("broadcast-top {}", entry.id);
                         let b5_at = Vec2::new(at.x + 132.0, btn_y);
-                        let b5_sz = self.pill.draw(
-                            gfx,
-                            f,
+                        let b5_sz = self.pill.show(
+                            pen,
                             b5_at,
                             56.0,
                             &up_label,
                             Look::held(self.down.as_deref() == Some(key5.as_str())),
-                            dpi,
                         );
                         self.hot.push((key5, b5_at, b5_sz, true));
                         let b1_at = Vec2::new(b5_at.x + b5_sz.x + 4.0, btn_y);
-                        let b1_sz = self.pill.draw(
-                            gfx,
-                            f,
+                        let b1_sz = self.pill.show(
+                            pen,
                             b1_at,
                             56.0,
                             &top_label,
                             Look::held(self.down.as_deref() == Some(key1.as_str())),
-                            dpi,
                         );
                         self.hot.push((key1, b1_at, b1_sz, true));
                     }
@@ -643,26 +623,22 @@ impl Ui {
                     if entry.addition > 0 {
                         let add = format!("+{}", short_cost(entry.addition));
                         let ax = at.x + PAD + ROW_W - self.font.width(&add, PX);
-                        self.font.draw(
-                            gfx,
-                            f,
+                        pen.text(
+                            &self.font,
                             &add,
                             Vec2::new(ax, row_at.y),
                             PX,
                             ADDITION_COLOR,
-                            dpi,
                         );
                     }
 
                     let body_at = row_at + Vec2::new(0.0, 15.0);
                     let body = self.truncate_rich(&entry.body, ROW_W);
                     let pieces = self.pieces(&body, kit::CREAM);
-                    self.rich(gfx, f, &pieces, body_at, dpi, now);
-                    kit::fill(
-                        gfx,
-                        f,
+                    self.rich(pen, &pieces, body_at);
+                    pen.fill(
                         row_at + Vec2::new(0.0, ROW_H - 3.0),
-                        Vec2::new(ROW_W, f.hairline()),
+                        Vec2::new(ROW_W, pen.f.hairline()),
                         [0.5, 0.5, 1.0, 0.25],
                     );
                 }
@@ -680,32 +656,28 @@ impl Ui {
                     let row_at = at + Vec2::new(PAD, ROWS_TOP + row_i as f32 * ROW_H);
                     let mine = sender.eq_ignore_ascii_case(&self.me);
                     let name_color = if mine { WHITE } else { SENDER_COLOR };
-                    self.font.draw(gfx, f, &sender, row_at, PX, name_color, dpi);
+                    pen.text(&self.font, &sender, row_at, PX, name_color);
                     if !mine {
                         let key = format!("broadcast-contact {global_idx}");
                         let label = data::text("broadcast_contact");
                         let bw = 54.0;
                         let bat = Vec2::new(at.x + PAD + ROW_W - bw, row_at.y - 1.0);
-                        let bsz = self.pill.draw(
-                            gfx,
-                            f,
+                        let bsz = self.pill.show(
+                            pen,
                             bat,
                             bw,
                             label,
                             Look::held(self.down.as_deref() == Some(key.as_str())),
-                            dpi,
                         );
                         self.hot.push((key, bat, bsz, true));
                     }
                     let body_at = row_at + Vec2::new(0.0, 15.0);
                     let fitted = self.truncate_rich(&body, ROW_W);
                     let pieces = self.pieces(&fitted, kit::CREAM);
-                    self.rich(gfx, f, &pieces, body_at, dpi, now);
-                    kit::fill(
-                        gfx,
-                        f,
+                    self.rich(pen, &pieces, body_at);
+                    pen.fill(
                         row_at + Vec2::new(0.0, ROW_H - 3.0),
-                        Vec2::new(ROW_W, f.hairline()),
+                        Vec2::new(ROW_W, pen.f.hairline()),
                         [0.5, 0.5, 1.0, 0.25],
                     );
                 }
@@ -715,18 +687,16 @@ impl Ui {
             let arrow = Vec2::splat(20.0);
             let up_at = at + Vec2::new(size.x - PAD - 12.0, ROWS_TOP);
             let down_at = at + Vec2::new(size.x - PAD - 12.0, ROWS_TOP + 9.0 * ROW_H + 8.0);
-            self.pic_button(
-                gfx,
-                f,
+            self.picture_button(
+                pen,
                 "broadcast-prev",
                 "button173",
                 up_at,
                 arrow,
                 self.down.as_deref() == Some("broadcast-prev"),
             );
-            self.pic_button(
-                gfx,
-                f,
+            self.picture_button(
+                pen,
                 "broadcast-next",
                 "button174",
                 down_at,
@@ -739,14 +709,12 @@ impl Ui {
             let pages = total.div_ceil(BROADCAST_PAGE_SIZE as u32).max(1);
             let page_text = format!("{}/{pages}", self.broadcast.page + 1);
             let px = at.x + size.x - PAD - 12.0 + (20.0 - self.font.width(&page_text, PX)) / 2.0;
-            self.font.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.font,
                 &page_text,
                 Vec2::new(px.floor(), ROWS_TOP + at.y + 4.5 * ROW_H),
                 PX,
                 kit::CREAM,
-                dpi,
             );
 
             // Bottom tabs inside frame border.
@@ -781,14 +749,12 @@ impl Ui {
             for (key, which, label, width) in tabs {
                 let held = self.down.as_deref() == Some(key);
                 let active = self.broadcast.tab == which;
-                let sz = self.pill.draw(
-                    gfx,
-                    f,
+                let sz = self.pill.show(
+                    pen,
                     Vec2::new(tx, tab_y),
                     width,
                     label,
                     if active { Look::On } else { Look::held(held) },
-                    dpi,
                 );
                 self.hot.push((key.into(), Vec2::new(tx, tab_y), sz, true));
                 tx += sz.x + 4.0;
@@ -798,7 +764,7 @@ impl Ui {
         // Confirmation dialog (`CDlgPigeonConfirm`, dialog `296`).
         if let Some(confirm) = self.broadcast.confirm.clone() {
             let at = ((self.screen - CONFIRM_SIZE) / 2.0).floor();
-            self.panel(gfx, f, at, CONFIRM_SIZE);
+            self.window(pen, at, CONFIRM_SIZE);
             self.hot
                 .push(("broadcast-modal".into(), at, CONFIRM_SIZE, false));
 
@@ -828,14 +794,12 @@ impl Ui {
 
             let inner_w = CONFIRM_SIZE.x - PAD * 2.0;
             let qx = at.x + ((CONFIRM_SIZE.x - self.font.width(&question, PX)) / 2.0).max(PAD);
-            self.font.draw(
-                gfx,
-                f,
+            pen.text(
+                &self.font,
                 &question,
                 Vec2::new(qx.floor(), at.y + 30.0),
                 PX,
                 kit::BRASS,
-                dpi,
             );
 
             for (i, line) in self
@@ -847,35 +811,28 @@ impl Ui {
                 let lx = at.x + ((CONFIRM_SIZE.x - self.rich_width(&line)) / 2.0).max(PAD);
                 let pieces = self.pieces(&line, WHITE);
                 self.rich(
-                    gfx,
-                    f,
+                    pen,
                     &pieces,
                     Vec2::new(lx.floor(), at.y + 56.0 + i as f32 * 16.0),
-                    dpi,
-                    now,
                 );
             }
 
             let btn_y = at.y + CONFIRM_SIZE.y - PAD - kit::PILL_H;
             let ok_at = Vec2::new(at.x + 56.0, btn_y);
             let cancel_at = Vec2::new(at.x + CONFIRM_SIZE.x - 56.0 - 72.0, btn_y);
-            let ok_sz = self.pill.draw(
-                gfx,
-                f,
+            let ok_sz = self.pill.show(
+                pen,
                 ok_at,
                 72.0,
                 data::text("broadcast_yes"),
                 Look::held(self.down.as_deref() == Some("broadcast-confirm-ok")),
-                dpi,
             );
-            let cancel_sz = self.pill.draw(
-                gfx,
-                f,
+            let cancel_sz = self.pill.show(
+                pen,
                 cancel_at,
                 72.0,
                 data::text("broadcast_no"),
                 Look::held(self.down.as_deref() == Some("broadcast-confirm-cancel")),
-                dpi,
             );
             self.hot
                 .push(("broadcast-confirm-ok".into(), ok_at, ok_sz, true));

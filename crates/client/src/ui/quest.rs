@@ -8,9 +8,8 @@ use super::arena::{CARD, CARD_EDGE, GOLD, SMALL, STRIPE};
 use super::path::{Goal, Spot};
 use super::subclass::GREY;
 use super::{MSG_BODY, RED, Ui, WHITE};
-use crate::gfx::{Frame, Gfx};
 use crate::hero::Hero;
-use crate::kit::{self, Look};
+use crate::kit::{Look, Pen};
 
 const PX: f32 = 13.0;
 const TOP: f32 = 34.0;
@@ -58,30 +57,30 @@ impl Ui {
         self.inv.bag.iter().flatten().any(|s| s.id == item)
     }
 
-    pub(super) fn quest_window(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
+    pub(super) fn quest_window(&mut self, pen: &mut Pen, hero: &Hero) {
         let Some(at) = self.at("0-quest").filter(|_| self.quest) else {
             return;
         };
         let size = self.size("0-quest");
         let title = data::text("menu_quest");
-        self.titled_panel(gfx, f, "0-quest", (at, size), title, false, dpi);
-        self.close_button(gfx, f, "quest-close", at + Vec2::new(size.x - 32.0, 9.0));
+        self.titled_panel(pen, "0-quest", (at, size), title, false);
+        self.close_button(pen, "quest-close", at + Vec2::new(size.x - 32.0, 9.0));
 
         let profession = hero.profession.0;
         let (ranks, held) = ladder(profession);
         let points =
             data::text("quest_points").replace("%s", &data::get().promotions.points.to_string());
-        let thin = f.hairline();
+        let thin = pen.f.hairline();
         let list = at + Vec2::new(EDGE, TOP);
-        kit::fill(gfx, f, list, Vec2::new(ROW.x, ROW.y * 6.0), CARD);
+        pen.fill(list, Vec2::new(ROW.x, ROW.y * 6.0), CARD);
         for (i, rank) in ranks.iter().enumerate() {
             let row = list + Vec2::Y * ROW.y * i as f32;
             if i == held + 1 {
-                kit::fill(gfx, f, row, ROW, STRIPE);
+                pen.fill(row, ROW, STRIPE);
             }
             if i > 0 {
-                let line = f.snap_point(row);
-                kit::fill(gfx, f, line, Vec2::new(ROW.x, thin), CARD_EDGE);
+                let line = pen.f.snap_point(row);
+                pen.fill(line, Vec2::new(ROW.x, thin), CARD_EDGE);
             }
             let (name_color, color) = match i {
                 i if i == held => (GOLD, WHITE),
@@ -93,15 +92,13 @@ impl Ui {
             let px = self.font.fit(&name, LEVEL_X - 18.0, PX);
             let reached = i <= held;
             let y = if reached { 15.0 } else { 6.0 };
-            self.font
-                .draw(gfx, f, &name, row + Vec2::new(10.0, y), px, name_color, dpi);
+            pen.text(&self.font, &name, row + Vec2::new(10.0, y), px, name_color);
             if reached {
                 let tick = row + Vec2::new(ROW.x - SMALL.x / 2.0 - 10.0 - 8.0, 14.0);
-                Self::art(gfx, f, "tick", tick, Vec2::splat(16.0));
+                Self::art(pen, "tick", tick, Vec2::splat(16.0));
                 continue;
             }
-            self.font
-                .draw(gfx, f, &points, row + Vec2::new(10.0, 23.0), PX, GREY, dpi);
+            pen.text(&self.font, &points, row + Vec2::new(10.0, 23.0), PX, GREY);
             let asks = data::get().promotions.ranks[i - 1];
             let next = i == held + 1;
             let level = data::text("path_level").replace("%s", &asks.level.to_string());
@@ -111,25 +108,24 @@ impl Ui {
                 false => color,
             };
             let level_at = row + Vec2::new(LEVEL_X, 15.0);
-            self.font
-                .draw(gfx, f, &level, level_at, PX, level_color, dpi);
+            pen.text(&self.font, &level, level_at, PX, level_color);
             if let Some(item) = asks.item {
                 let (icon, size) = (row + Vec2::new(ITEM_X, 6.0), Vec2::splat(ICON));
-                kit::fill(gfx, f, icon, size, CARD);
-                self.icon_at(gfx, f, item, icon, size, ICON);
+                pen.fill(icon, size, CARD);
+                self.icon_at(pen, item, icon, size, ICON);
                 let edge = if next && !self.carries(item) {
                     RED
                 } else {
                     CARD_EDGE
                 };
-                kit::outline(gfx, f, icon, size, edge);
+                pen.outline(icon, size, edge);
                 self.hot
                     .push((format!("quest-item {item}"), icon, size, false));
             }
             if next {
                 let go = row + ROW - Vec2::new(SMALL.x + 10.0, (ROW.y + SMALL.y) / 2.0);
                 let word = data::text("quest_go");
-                self.word_button(gfx, f, "quest-go", (go, SMALL), word, Look::Up, dpi);
+                self.word_button(pen, "quest-go", (go, SMALL), word, Look::Up);
             }
         }
     }
