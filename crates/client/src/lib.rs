@@ -1013,15 +1013,28 @@ impl Game {
         vfs: Arc<Vfs>,
         (online, saved, now_ms): (online::Online, net::Hero, u64),
     ) -> Result<Self> {
-        let db = RoleDb::load(&vfs)?;
-        let effects = EffectDb::load(&vfs)?;
-        let mut ui = Ui::new(&vfs)?;
+        let headless = args.shot.is_some() || args.frames.is_some();
+        let map = saved.map;
+        let (db, effects, ui, world, mut sound) = std::thread::scope(|s| {
+            let db = s.spawn(|| RoleDb::load(&vfs));
+            let effects = s.spawn(|| EffectDb::load(&vfs));
+            let ui = s.spawn(|| Ui::new(&vfs));
+            let sound = s.spawn(|| Sound::load(&vfs, map, headless));
+            let world = World::load(&vfs, map);
+            (
+                db.join(),
+                effects.join(),
+                ui.join(),
+                world,
+                sound.join().unwrap(),
+            )
+        });
+        let (db, effects, world) = (db.unwrap()?, effects.unwrap()?, world?);
+        let mut ui = ui.unwrap()?;
         ui.scale = ui_scale(args.size, ui.prefs.interface);
         ui.inv
             .restore(&saved.bag, &saved.worn, &saved.alt, saved.alt_on);
         ui.silver = saved.silver;
-        let map = saved.map;
-        let world = World::load(&vfs, map)?;
         let cell = IVec2::from_array(saved.cell);
         let mut hero = Hero::new(
             &world,
@@ -1073,7 +1086,6 @@ impl Game {
             &db,
             &rules::hero::look(&ui.inv.alternate(), hero.body, hero.hair),
         )?;
-        let headless = args.shot.is_some() || args.frames.is_some();
         ui.me = hero.name.clone();
         ui.set_self_portrait(hero.body, hero.face);
         if !headless && let Some(dir) = support_dir() {
@@ -1086,7 +1098,6 @@ impl Game {
                 dir.join("chat logs").join(&hero.name),
             );
         }
-        let mut sound = Sound::load(&vfs, map, headless);
         let mut settings = settings::Window::default();
         if !headless {
             ui.prefs = settings::Preferences::load();
@@ -7352,7 +7363,8 @@ fn play(mut args: Args) -> Result<()> {
         None => None,
     };
     let mut launcher = Launcher {
-        sound: playing.is_none().then(|| Sound::title(&vfs, false)),
+        title: playing.is_none().then(|| title(&vfs)),
+        sound: None,
         playing,
         cursors: cursor_art(&vfs),
         vfs,
@@ -7435,6 +7447,11 @@ type Enter = Box<
         + Send,
 >;
 
+/// The account's heroes, by a login.
+fn join(web: &str, server: &str, session: &str) -> Result<online::Lobby> {
+    online::Online::login(server, &online::ticket_by(web, session)?)
+}
+
 /// The screens before the game, and the connection they lead to.
 struct Front {
     web: String,
@@ -7468,6 +7485,16 @@ impl Front {
         } else {
             Saved::default()
         };
+        let by_password = !args.email.is_empty() && !args.password.is_empty();
+        // The website and the server answer while the screen loads.
+        let joining = saved
+            .session
+            .clone()
+            .filter(|_| !by_password)
+            .map(|session| {
+                let (web, server) = (args.web.clone(), args.server.clone());
+                std::thread::spawn(move || join(&web, &server, &session))
+            });
         let select = select::Select::new(vfs.clone(), &saved.email, "", 0.0)?;
         let mut front = Self {
             web: args.web.clone(),
@@ -7483,7 +7510,7 @@ impl Front {
             keep,
             vfs,
         };
-        if !args.email.is_empty() && !args.password.is_empty() {
+        if by_password {
             let (ticket, session) = online::ticket(&args.web, &args.email, &args.password, true)?;
             front.session = session;
             front.saved = Saved {
@@ -7491,8 +7518,8 @@ impl Front {
                 session: None,
             };
             front.sign_in(&ticket, &args.email, false, 0.0)?;
-        } else {
-            front.resume(0.0);
+        } else if let Some(joining) = joining {
+            front.joined(joining.join().expect("signing in"), 0.0);
         }
         Ok(front)
     }
@@ -7541,8 +7568,7 @@ impl Front {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             loop {
-                let lobby = online::ticket_by(&web, &session)
-                    .and_then(|ticket| online::Online::login(&server, &ticket));
+                let lobby = join(&web, &server, &session);
                 let down = matches!(&lobby, Err(e) if e.to_string() == "cant_connect");
                 if tx.send(lobby).is_err() || !down {
                     return;
@@ -7556,11 +7582,7 @@ impl Front {
     fn reconnected(&mut self, now: f64) {
         while let Some(tried) = self.again.as_ref().and_then(|rx| rx.try_recv().ok()) {
             match tried {
-                Ok(lobby) => {
-                    self.session = self.login();
-                    let (email, keep) = (self.saved.email.clone(), self.saved.session.is_some());
-                    self.enter_lobby(lobby, &email, keep, now);
-                }
+                Ok(lobby) => self.joined(Ok(lobby), now),
                 Err(e) if e.to_string() == "cant_connect" => {}
                 // The website's or the server's own no.
                 Err(_) => {
@@ -7576,26 +7598,28 @@ impl Front {
         let Some(session) = self.login() else {
             return;
         };
-        let email = self.saved.email.clone();
-        let why = match online::ticket_by(&self.web, &session) {
-            Ok(ticket) => match self.sign_in(&ticket, &email, self.saved.session.is_some(), now) {
-                Ok(()) => {
-                    self.session = Some(session);
-                    return;
-                }
-                Err(e) => e.to_string(),
-            },
+        self.joined(join(&self.web, &self.server, &session), now);
+    }
+
+    /// What came of the login, the current or the saved one.
+    fn joined(&mut self, lobby: Result<online::Lobby>, now: f64) {
+        match lobby {
+            Ok(lobby) => {
+                self.session = self.login();
+                let (email, keep) = (self.saved.email.clone(), self.saved.session.is_some());
+                self.enter_lobby(lobby, &email, keep, now);
+            }
             Err(e) => {
+                let why = e.to_string();
                 // The website no longer knows it: the password is wanted again.
-                if e.to_string() == "session_ended" {
+                if why == "session_ended" {
                     self.session = None;
                     self.saved.session = None;
                     self.keep();
                 }
-                e.to_string()
+                self.sign_out(&why);
             }
-        };
-        self.sign_out(&why);
+        }
     }
 
     fn sign_in(&mut self, ticket: &str, email: &str, remember: bool, now: f64) -> Result<()> {
@@ -7882,12 +7906,19 @@ fn typed(event: &KeyEvent, mods: ModifiersState) -> Option<String> {
     event.text.as_ref().map(ToString::to_string)
 }
 
+fn title(vfs: &Arc<Vfs>) -> std::thread::JoinHandle<Sound> {
+    let vfs = vfs.clone();
+    std::thread::spawn(move || Sound::title(&vfs))
+}
+
 struct Launcher {
     playing: Option<Box<App>>,
     vfs: Arc<Vfs>,
     front: Front,
     /// The title's music, which goes on under the bars into the game.
     sound: Option<Sound>,
+    /// It, starting beside the window: opening the speakers takes a while.
+    title: Option<std::thread::JoinHandle<Sound>>,
     cursors: [Option<CursorArt>; POINTERS],
     state: Option<WindowState>,
     start: Instant,
@@ -7913,7 +7944,7 @@ impl Launcher {
             el.exit();
             return;
         }
-        self.sound = Some(Sound::title(&self.vfs, false));
+        self.title = Some(title(&self.vfs));
         self.start = Instant::now();
     }
 
@@ -7937,7 +7968,8 @@ impl Launcher {
             Ok(None) => None,
             Ok(Some(mut game)) => {
                 if let Some(curtain) = &mut game.curtain {
-                    curtain.title = self.sound.take();
+                    let late = || self.title.take()?.join().ok();
+                    curtain.title = self.sound.take().or_else(late);
                 }
                 Some(App::new(game, self.state.take()))
             }
@@ -7951,6 +7983,9 @@ impl Launcher {
 
     fn redraw(&mut self, el: &ActiveEventLoop) -> Option<App> {
         let now = self.now();
+        if let Some(title) = self.title.take_if(|t| t.is_finished()) {
+            self.sound = title.join().ok();
+        }
         let step = self.front.update(now);
         if let Some(app) = self.step(step, el) {
             return Some(app);
@@ -8197,10 +8232,13 @@ fn launch_macos_bundle() -> Result<()> {
     std::fs::rename(plist, contents.join("Info.plist"))?;
 
     // Mission Control and Finder draw the bundle's icon file, not the one set at run time.
-    if let Ok(png) = std::fs::read(tq::pack_dir().join("icon.png")) {
-        let resources = contents.join("Resources");
+    let resources = contents.join("Resources");
+    let path = resources.join("icon.icns");
+    let png = tq::pack_dir().join("icon.png");
+    let written = |p: &std::path::Path| std::fs::metadata(p)?.modified();
+    let fresh = matches!((written(&path), written(&png)), (Ok(icns), Ok(png)) if icns > png);
+    if !fresh && let Ok(png) = std::fs::read(png) {
         std::fs::create_dir_all(&resources)?;
-        let path = resources.join("icon.icns");
         let icns = icns(&png)?;
         if std::fs::read(&path).ok().as_deref() != Some(icns.as_slice()) {
             let temporary = resources.join(format!("icon.{pid}.icns"));

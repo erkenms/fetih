@@ -240,11 +240,18 @@ pub struct Select {
 impl Select {
     pub fn new(vfs: Arc<Vfs>, email: &str, note: &str, now: f64) -> anyhow::Result<Self> {
         let map = data::MapId::by_key(MAP).expect("Star Land is in data/maps.toml");
+        let (world, effects, db, font) = std::thread::scope(|s| {
+            let world = s.spawn(|| World::load(&vfs, map));
+            let effects = s.spawn(|| EffectDb::load(&vfs));
+            let font = s.spawn(|| Font::text(&vfs));
+            let db = RoleDb::load(&vfs);
+            (world.join(), effects.join(), db, font.join())
+        });
         Ok(Self {
-            world: World::load(&vfs, map)?,
-            effects: EffectDb::load(&vfs)?,
-            db: RoleDb::load(&vfs)?,
-            font: Font::text(&vfs)?,
+            world: world.unwrap()?,
+            effects: effects.unwrap()?,
+            db: db?,
+            font: font.unwrap()?,
             vfs,
             panel: Panel::new(email, note),
             heroes: Vec::new(),
