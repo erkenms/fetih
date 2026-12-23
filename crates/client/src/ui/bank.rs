@@ -360,15 +360,13 @@ impl Ui {
             }
             "bank-deposit" | "bank-withdraw" => {
                 let deposit = key == "bank-deposit";
-                let Ok(amount) = b.amount.text.parse::<u32>() else {
-                    return;
-                };
+                let has = if deposit { self.silver } else { b.data.silver };
+                // Asking for more than there is moves it all.
+                let amount = b.amount.text.parse::<u64>().unwrap_or(0);
+                let amount = amount.min(has.into()) as u32;
                 if amount == 0 {
-                    self.refuse("bank_amount");
-                    return;
-                }
-                if amount > if deposit { self.silver } else { b.data.silver } {
-                    self.refuse("no_silver");
+                    let empty = b.amount.text.is_empty() || has > 0;
+                    self.refuse(if empty { "bank_amount" } else { "no_silver" });
                     return;
                 }
                 self.bank_acts.push(if deposit {
