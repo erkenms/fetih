@@ -8,15 +8,20 @@ from PIL import Image, ImageFilter
 # The sheets, ten a row.
 CHARS = ("ABCÇDEFGĞH" "IİJKLMNOÖP" "QRSŞTUÜVWX" "YZabcçdefg"
          "ğhıijklmno" "öpqrsştuüv" "wxyz012345" "6789.,'-:!")
-# In the slanted ones, with a leg that runs on under the next letter.
+# In the slanted ones, with a leg that runs on towards the next letter.
 TAILED = set("KRk")
 # Standing flat on the line.
 FLAT = set("ABDEFHIİKLMPRTXYZfhıiklmnrxz1247")
+# Reaching under it, and those of them that stand as another does.
+UNDER = set("ÇGĞJQŞçfgğjpqşy,'-")
+AS = {"Ç": "C", "Ş": "S", "ç": "c", "ş": "s"}
 # To the em; the lines are Caladea's, for which the windows were laid out.
 EM, CAPITAL, ASCENT, DESCENT = 1000, 667, 900, 250
 # Between two letters, of the capitals' height: how wide the mean gap is, how deep a hollow
 # counts, how much of its mean, and how near ink may come.
 GAP, DEEP, MOST, NEAR = 0.23, 0.3, 0.11, 0.1
+# How many rows of ten up or down a leg is still beside.
+NEARBY = 5
 
 
 def letters(sheet):
@@ -35,7 +40,18 @@ def letters(sheet):
             lines.setdefault(row, []).append(rows[-1] + 1)
     capital = np.median([np.median(lines[i // 10]) - np.flatnonzero((out[c] > 128).any(1))[0]
                          for i, c in enumerate(CHARS) if c in "BDEFHIPR"])
-    return {c: (cell, np.median(lines[i // 10])) for i, (c, cell) in enumerate(out.items())}, capital
+    # Some are painted a little above their row's line: each comes down on it by its own foot, the
+    # ones that reach under it as the row does.
+    foot, rows = {}, {}
+    for i, c in enumerate(CHARS):
+        foot[c] = np.median(lines[i // 10])
+        if c not in UNDER:
+            foot[c] = min(foot[c], np.flatnonzero((out[c] > 128).any(1))[-1] + 1)
+            rows.setdefault(i // 10, []).append(foot[c])
+    for i, c in enumerate(CHARS):
+        if c in UNDER:
+            foot[c] = foot[AS[c]] if c in AS else np.median(rows[i // 10])
+    return {c: (cell, foot[c]) for c, cell in out.items()}, capital
 
 
 def outlines(cell):
@@ -99,7 +115,7 @@ def sides(shape, slant):
 
 
 def between(a, b, tail):
-    """How far right of `a` the letter `b` goes; its `tail` goes under it."""
+    """How far right of `a` the letter `b` goes; its `tail` is no part of the mean gap."""
     (_, right), (left, _) = a, b
     # From the line, or above the tail, to the top of the lower letter, but no lower than the
     # small ones.
@@ -117,7 +133,10 @@ def between(a, b, tail):
         return furthest - min(most, np.nan_to_num(furthest - inked, nan=deep).clip(0, deep).mean())
 
     at = GAP * CAPITAL + edge(right, -a[0]) + edge(-left, b[1])
-    touch = (right - left)[low if tail else 0:]
+    if tail:
+        # It would slip in under a round one: ink a little higher or lower counts too.
+        right = np.fmax.reduce([np.roll(right, n) for n in range(-NEARBY, NEARBY + 1)])
+    touch = right - left
     return max(at, near + np.nanmax(touch)) if np.isfinite(touch).any() else at
 
 
