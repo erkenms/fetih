@@ -1843,7 +1843,8 @@ impl World {
     }
 
     /// A walkable cell no role stands on, nearest `near` within `reach`, for hero `hero` to
-    /// come into the world on; `near` itself when there's none.
+    /// come into the world on, beside the others on the screen rather than behind them;
+    /// `near` itself when there's none.
     fn open_cell(&mut self, hero: u32, map: MapId, near: IVec2, reach: i32) -> IVec2 {
         if self.map(map).is_none() {
             return near;
@@ -1852,13 +1853,11 @@ impl World {
         let Some(m) = self.maps[&map].as_ref() else {
             return near;
         };
-        (0..=reach)
-            .flat_map(|r| {
-                (-r..=r)
-                    .flat_map(move |y| (-r..=r).map(move |x| near + IVec2::new(x, y)))
-                    .filter(move |&c| far(c, near) == r)
-            })
-            .find(|&c| m.walkable(c) && !held.contains(&c))
+        (-reach..=reach)
+            .flat_map(|y| (-reach..=reach).map(move |x| IVec2::new(x, y)))
+            .filter(|&d| m.walkable(near + d) && !held.contains(&(near + d)))
+            .min_by_key(|&d| (far(d, IVec2::ZERO), (d.x + d.y).abs()))
+            .map(|d| near + d)
             .unwrap_or(near)
     }
 

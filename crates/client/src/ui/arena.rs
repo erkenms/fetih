@@ -72,6 +72,10 @@ impl Arena {
         }
         if !matches!(self.state, ArenaState::Fighting { .. }) {
             self.score = [0; 2];
+            if matches!(state, ArenaState::Fighting { .. }) {
+                // Out of the way of the fight.
+                (self.open, self.ranking) = (None, None);
+            }
         }
         if !matches!(state, ArenaState::Fighting { .. }) {
             self.quitting = false;
@@ -102,6 +106,20 @@ impl Arena {
             }
             _ => None,
         }
+    }
+
+    /// Whether hero `id` is on the other side of the hero's match, begun or not.
+    pub fn opposes(&self, id: u32) -> bool {
+        matches!(&self.state, ArenaState::Fighting { foes, .. } if foes.contains(&id))
+    }
+
+    /// How long until the fight begins, once the hero stands in the arena.
+    pub fn ready_in(&self, now: f64) -> Option<u32> {
+        match &self.state {
+            ArenaState::Fighting { ready_ms, .. } => Some(self.left(*ready_ms, now)),
+            _ => None,
+        }
+        .filter(|&ms| ms > 0)
     }
 
     pub fn fighting(&self) -> bool {
@@ -922,10 +940,6 @@ impl Ui {
         let left = self.arena.left(*left_ms, now).min(left_ms - ready_ms);
         let left = clock(left);
         self.arena_centred(gfx, f, &left, (middle, at.y + 46.0), 60.0, WHITE, dpi);
-        let ready = self.arena.left(*ready_ms, now).div_ceil(1000);
-        if ready > 0 && !self.arena.quitting {
-            self.arena_number(gfx, f, ready, middle, at.y + size.y + 14.0);
-        }
         self.hot.push(("0-411".into(), at, size, false));
         if self.arena.result.is_none() {
             let place = (Vec2::new(at.x + size.x + 4.0, at.y + 2.0), SMALL);

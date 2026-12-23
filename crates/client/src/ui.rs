@@ -2030,7 +2030,7 @@ pub struct Ui {
     /// The character window's title plate (`OpenHole_EquipOutBG`).
     orbs: Orbs,
     menu_grip: Grip,
-    screen: Vec2,
+    pub screen: Vec2,
     pub mouse: Vec2,
     /// Pixels to a unit: see `crate::ui_scale`.
     pub scale: f32,

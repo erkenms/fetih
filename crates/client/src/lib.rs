@@ -1894,14 +1894,24 @@ impl Game {
         } else {
             self.attack_range(None, None).max(MELEE_TARGET_RANGE)
         };
-        let Some((i, _)) = self
+        let monsters = self
             .monsters
             .iter()
             .enumerate()
             .filter(|(_, m)| m.alive() && self.may_attack_monster(m, self.meant_guards))
-            .filter_map(|(i, m)| {
-                let gap = m.cell - self.hero.cell;
-                (gap.abs().max_element() <= range).then_some((i, gap.length_squared()))
+            .map(|(i, m)| (Target::Monster(i), m.cell));
+        // Heroes only in a match: elsewhere a blow at one is a crime.
+        let foes = self
+            .online
+            .peers
+            .iter()
+            .filter(|p| !p.hero.dead() && self.ui.arena.foe(p.id) == Some(true))
+            .map(|p| (Target::Peer(p.id), p.hero.cell));
+        let Some((nearest, _)) = monsters
+            .chain(foes)
+            .filter_map(|(target, cell)| {
+                let gap = cell - self.hero.cell;
+                (gap.abs().max_element() <= range).then_some((target, gap.length_squared()))
             })
             .min_by_key(|&(_, distance)| distance)
         else {
@@ -1913,11 +1923,13 @@ impl Game {
             self.target = None;
             self.foe = None;
             self.pickup = None;
-            self.spell = Some((skill::BLACKBEARDS_RAGE_ID, Aim::Role(Target::Monster(i))));
+            self.spell = Some((skill::BLACKBEARDS_RAGE_ID, Aim::Role(nearest)));
             return true;
         }
-        self.target = Some(i);
-        self.foe = None;
+        (self.target, self.foe) = match nearest {
+            Target::Monster(i) => (Some(i), None),
+            Target::Peer(id) => (None, Some(id)),
+        };
         self.spell = None;
         self.pickup = None;
         true
@@ -4500,11 +4512,12 @@ impl Game {
         gfx.set_look(look);
         gfx.now = now;
         gfx.blur = self.shake_blur;
-        // The dead see a pale world, and its colour comes back with their life.
-        let (to, rate) = if self.hero.dead() {
-            (1.0, 0.0025)
-        } else {
-            (0.0, 0.006)
+        // The dead see a pale world, and its colour comes back with their life. In a match they
+        // watch the others fight on.
+        let (to, rate) = match (self.hero.dead(), self.ui.arena.fighting()) {
+            (true, false) => (1.0, 0.0025),
+            (true, true) => (0.5, 0.0025),
+            _ => (0.0, 0.0035),
         };
         let step = (1.0 - (-rate * (now - self.pale.1).max(0.0)).exp()) as f32;
         self.pale = (self.pale.0 + (to - self.pale.0) * step, now);
@@ -6279,6 +6292,7 @@ impl Game {
                                ui_frame: &mut gfx::Frame,
                                anchor: Vec2,
                                name: &str,
+                               foe: bool,
                                infamy: net::Infamy,
                                donated: u64,
                                flowers: Option<net::FlowerMark>| {
@@ -6287,7 +6301,11 @@ impl Game {
                 return;
             }
             let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
-            let (color, shadow) = name_colors(infamy, now);
+            let (color, shadow) = if foe {
+                (0xffff4040, 0xff000000)
+            } else {
+                name_colors(infamy, now)
+            };
             let badge = self.ui.noble_badge(gfx, ui_frame, name, donated, top, dpi);
             if let Some(mark) = flowers {
                 self.ui
@@ -6432,6 +6450,7 @@ impl Game {
                         &mut self.ui_frame,
                         p.hero.bubble_world_pos(),
                         &p.name,
+                        self.ui.arena.opposes(p.id),
                         p.hero.infamy,
                         p.donated,
                         p.flower_mark,
@@ -6467,6 +6486,7 @@ impl Game {
                     &mut self.ui_frame,
                     self.hero.bubble_world_pos(),
                     &self.hero.name,
+                    false,
                     self.hero.infamy,
                     self.ui.nobility.total,
                     self.ui.gifts.mark,
@@ -6518,6 +6538,7 @@ impl Game {
                         &mut self.ui_frame,
                         anchor,
                         &p.name,
+                        self.ui.arena.opposes(p.id),
                         p.hero.infamy,
                         p.donated,
                         p.flower_mark,
@@ -6544,6 +6565,7 @@ impl Game {
                         &mut self.ui_frame,
                         anchor,
                         &self.hero.name,
+                        false,
                         self.hero.infamy,
                         self.ui.nobility.total,
                         self.ui.gifts.mark,
@@ -6555,6 +6577,10 @@ impl Game {
         let window = gfx.begin_window(&self.hud_frame, "refusal");
         self.ui.refusal(gfx, &mut self.hud_frame, dpi);
         gfx.end_window(&mut self.hud_frame, window);
+        if let Some(left) = self.ui.arena.ready_in(now) {
+            let at = self.ui.screen * Vec2::new(0.5, 0.3);
+            zoomnum::count_in(&self.effects, gfx, &mut self.hud_frame, at, left);
+        }
         // The fallen are out until the match is over.
         if let Some(left) = self.hero.revive_ms(now)
             && !self.ui.arena.fighting()

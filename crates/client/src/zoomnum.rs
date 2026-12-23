@@ -166,6 +166,18 @@ pub fn revive_countdown(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, corner
     }
 }
 
+/// The seconds to a fight, each landing at `at` and fading as the next comes.
+pub fn count_in(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, at: Vec2, left: u32) {
+    let age = 1.0 - (left % 1000) as f32 / 1000.0;
+    let land = 1.0 - (1.0 - (age / 0.18).min(1.0)).powi(3);
+    let gone = ((age - 0.65) / 0.35).max(0.0);
+    let text = left.div_ceil(1000).to_string();
+    let scale = 2.6 - 1.2 * land;
+    let color = [1.0, 0.62, 0.12, land * (1.0 - gone * gone)];
+    let first = at - Vec2::X * CHAR_PX * scale * (text.len() - 1) as f32 / 2.0;
+    string(effects, gfx, f, &text, first, scale, color);
+}
+
 /// `CKillImgString` with `CHero::Reset`'s `CountB` art: the hunted count right-aligned
 /// `KILL_BOTTOM` above the bottom, its digits then `CountBZ` (斩) as `KILL_DIGIT` lays them
 /// out. A new count spins the digits that change out over 100 ms while its

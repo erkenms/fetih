@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail};
 use glam::{IVec2, Vec2};
-use net::{Down, SkillImpact, Step, Up};
+use net::{ArenaState, Down, SkillImpact, Step, Up};
 use tq::Vfs;
 
 use crate::Game;
@@ -1146,7 +1146,13 @@ impl Game {
                 total,
                 rows,
             } => self.ui.arena.ranking(mode, page, total, rows),
-            Down::ArenaState(state) => self.ui.arena.state(state, now),
+            Down::ArenaState(state) => {
+                let called = |s: &ArenaState| matches!(s, ArenaState::Called { .. });
+                if called(&state) && !called(&self.ui.arena.state) {
+                    self.sound.play(&self.vfs, "sound/bell.wav");
+                }
+                self.ui.arena.state(state, now);
+            }
             Down::ArenaScore(score) => self.ui.arena.score(score),
             Down::ArenaResult {
                 won,
