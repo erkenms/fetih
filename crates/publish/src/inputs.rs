@@ -6,6 +6,7 @@ use std::sync::Mutex;
 
 use anyhow::{Context, Result, ensure};
 use launcher::install::each;
+use launcher::manifest::stays_inside;
 
 use crate::store::{FRESH, Held, Store, md5, walk};
 
@@ -85,6 +86,7 @@ pub fn pull(store: &Store, root: &Path, names: &[String], force: bool) -> Result
         let held = store.list(&format!("{name}/"))?;
         let got = Mutex::new((0, 0));
         each::<_, anyhow::Error>(held.iter().map(Ok), REQUESTS, |(key, held)| {
+            ensure!(stays_inside(key), "bad name {key:?}");
             let path = dir.join(&key[name.len() + 1..]);
             if let Ok(data) = std::fs::read(&path) {
                 if data.len() as u64 == held.size && md5(&data) == held.md5 {

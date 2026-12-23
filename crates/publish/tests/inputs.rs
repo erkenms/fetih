@@ -49,5 +49,7 @@ fn inputs_go_up_and_come_back_and_nothing_is_lost_unasked() {
     push(&store, &one, &names, true).unwrap();
     assert!(held("game/b").is_none());
     assert!(push(&store, &one, &["fonts".into()], false).is_err());
+    store.put(r"game/a\..\out", b"", "").unwrap();
+    assert!(pull(&store, &two, &names, false).is_err());
     fs::remove_dir_all(dir).unwrap();
 }
