@@ -8,6 +8,7 @@ use winit::keyboard::KeyCode;
 
 use crate::create::{GOLD, Pen, inside};
 use crate::text::Font;
+use crate::ui::TextInput;
 
 /// The account panel's top left; the fields, buttons and label edge are measured on it.
 const PANEL: Vec2 = Vec2::new(258.0, 606.0);
@@ -85,8 +86,8 @@ pub enum Outcome {
 }
 
 pub struct Panel {
-    email: String,
-    password: String,
+    email: TextInput,
+    password: TextInput,
     /// Set once signed in: the panel then shows the account, and its clear button signs out.
     pub signed_in: bool,
     /// Typing goes to the password, else to the e-mail.
@@ -101,11 +102,17 @@ pub struct Panel {
     pub clicked: bool,
 }
 
+fn typed_email(email: &str) -> TextInput {
+    let mut field = TextInput::new(EMAIL_LIMIT);
+    field.insert(email);
+    field
+}
+
 impl Panel {
     pub fn new(email: &str, note: &str) -> Self {
         Self {
-            email: email.into(),
-            password: String::new(),
+            email: typed_email(email),
+            password: TextInput::new(PASSWORD_LIMIT),
             signed_in: false,
             on_password: !email.is_empty(),
             remember: true,
@@ -118,7 +125,7 @@ impl Panel {
 
     /// Signed in as `email`, remembered or not.
     pub fn sign_in(&mut self, email: &str, remember: bool) {
-        self.email = email.into();
+        self.email = typed_email(email);
         self.password.clear();
         self.remember = remember;
         self.signed_in = true;
@@ -129,7 +136,7 @@ impl Panel {
     pub fn sign_out(&mut self, note: &str) {
         self.signed_in = false;
         self.password.clear();
-        self.on_password = !self.email.is_empty();
+        self.on_password = !self.email.text.is_empty();
         self.remember = true;
         self.note = note.into();
     }
@@ -139,7 +146,7 @@ impl Panel {
         self.note = why.into();
         if !self.signed_in {
             self.password.clear();
-            self.on_password = !self.email.is_empty();
+            self.on_password = !self.email.text.is_empty();
         }
     }
 
@@ -212,18 +219,18 @@ impl Panel {
 
     /// Lets the player in with what's typed, or puts the cursor where something is missing.
     fn submit(&mut self) -> Option<Outcome> {
-        if self.email.trim().is_empty() {
+        if self.email.text.trim().is_empty() {
             self.on_password = false;
             return None;
         }
-        if self.password.is_empty() {
+        if self.password.text.is_empty() {
             self.on_password = true;
             return None;
         }
         self.note.clear();
         Some(Outcome::SignIn {
-            email: self.email.trim().into(),
-            password: self.password.clone(),
+            email: self.email.text.trim().into(),
+            password: self.password.text.clone(),
             remember: self.remember,
         })
     }
@@ -236,23 +243,14 @@ impl Panel {
                 return self.submit();
             }
             KeyCode::Tab => self.on_password = !self.on_password,
-            KeyCode::Backspace => {
-                if self.on_password {
-                    self.password.pop();
-                } else {
-                    self.email.pop();
-                }
-            }
             _ => {
-                let (field, limit) = if self.on_password {
-                    (&mut self.password, PASSWORD_LIMIT)
+                let field = if self.on_password {
+                    &mut self.password
                 } else {
-                    (&mut self.email, EMAIL_LIMIT)
+                    &mut self.email
                 };
-                for c in text.unwrap_or_default().chars() {
-                    if !c.is_control() && field.chars().count() < limit {
-                        field.push(c);
-                    }
+                if !field.edit_key(key) {
+                    field.insert(text.unwrap_or_default());
                 }
             }
         }
@@ -267,15 +265,26 @@ impl Panel {
         let size = PANEL_SIZE * k;
         pen.stretch(PANEL_ART, [p.x, p.y, size.x, size.y], 1.0);
         let server = data::text("server_name");
-        let dots = "•".repeat(self.password.chars().count());
+        let hidden = |s: &str| "•".repeat(s.chars().count());
+        let dots = hidden(&self.password.text);
+        let caret = if self.on_password {
+            hidden(&self.password.text[..self.password.cursor]).len()
+        } else {
+            self.email.cursor
+        };
         let rows = if self.signed_in {
             [
-                ("login_email", EMAIL, self.email.as_str(), false),
+                ("login_email", EMAIL, self.email.text.as_str(), false),
                 ("login_server", PASSWORD, server, false),
             ]
         } else {
             [
-                ("login_email", EMAIL, self.email.as_str(), !self.on_password),
+                (
+                    "login_email",
+                    EMAIL,
+                    self.email.text.as_str(),
+                    !self.on_password,
+                ),
                 ("login_password", PASSWORD, dots.as_str(), self.on_password),
             ]
         };
@@ -290,17 +299,20 @@ impl Panel {
             let fit = size * (room / font.width(label, size)).min(1.0);
             let lx = edge - font.width(label, fit);
             font.draw(pen.gfx, pen.f, label, Vec2::new(lx, ly), fit, GOLD, pen.dpi);
-            // The end of what's typed, as much as fits.
-            let mut shown = text;
-            while font.width(shown, size) > w - 10.0 * k {
-                let mut chars = shown.chars();
-                chars.next();
-                shown = chars.as_str();
+            // As much of what's typed as fits, its start first unless the caret is further.
+            let room = w - 10.0 * k;
+            let caret = if focused { caret } else { 0 };
+            let (mut from, mut to) = (0, text.len());
+            while font.width(&text[from..caret], size) > room {
+                from += text[from..].chars().next().map_or(0, char::len_utf8);
+            }
+            while font.width(&text[from..to], size) > room {
+                to -= text[..to].chars().next_back().map_or(0, char::len_utf8);
             }
             let pos = Vec2::new(x + 4.0 * k, ly);
-            font.draw(pen.gfx, pen.f, shown, pos, size, INK, pen.dpi);
+            font.draw(pen.gfx, pen.f, &text[from..to], pos, size, INK, pen.dpi);
             if focused && ((now - opened) / 500.0) as i64 % 2 == 0 {
-                let caret = pos.x + font.width(shown, size) + 1.0;
+                let caret = pos.x + font.width(&text[from..caret], size) + 1.0;
                 pen.f.quad(
                     "white",
                     Vec2::new(caret, y + 5.0 * k),
@@ -376,7 +388,10 @@ mod tests {
         let mut ui = Panel::new("", "");
         assert!(ui.key(KeyCode::Enter, None).is_none());
         assert!(!ui.on_password);
-        ui.key(KeyCode::KeyA, Some("a@b.co"));
+        ui.key(KeyCode::KeyA, Some("a@bco"));
+        ui.key(KeyCode::ArrowLeft, None);
+        ui.key(KeyCode::ArrowLeft, None);
+        ui.key(KeyCode::KeyA, Some("."));
         assert!(ui.key(KeyCode::Enter, None).is_none());
         assert!(ui.on_password);
         ui.key(KeyCode::KeyA, Some("secret"));
@@ -392,7 +407,7 @@ mod tests {
         assert_eq!((email.as_str(), password.as_str()), ("a@b.co", "secre"));
         assert!(remember);
         ui.refused("wrong_password");
-        assert!(ui.password.is_empty() && ui.on_password);
+        assert!(ui.password.text.is_empty() && ui.on_password);
     }
 
     fn click(ui: &mut Panel, r: [f32; 4]) -> Option<Outcome> {
@@ -409,7 +424,7 @@ mod tests {
         assert!(click(&mut ui, SAVE).is_none());
         assert!(click(&mut ui, CLEAR).is_none());
         assert!(!ui.remember);
-        assert!(ui.email.is_empty() && ui.password.is_empty() && !ui.on_password);
+        assert!(ui.email.text.is_empty() && ui.password.text.is_empty() && !ui.on_password);
     }
 
     #[test]
@@ -427,6 +442,6 @@ mod tests {
         ));
         assert!(matches!(click(&mut ui, CLEAR), Some(Outcome::SignOut)));
         ui.sign_out("");
-        assert!(!ui.signed_in && ui.on_password && ui.email == "a@b.co");
+        assert!(!ui.signed_in && ui.on_password && ui.email.text == "a@b.co");
     }
 }
