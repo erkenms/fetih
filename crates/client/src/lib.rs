@@ -21,6 +21,7 @@ mod sound;
 mod text;
 mod trip;
 mod ui;
+pub use gfx::Gfx;
 pub use ui::profile;
 mod world;
 mod zoomnum;
@@ -29,7 +30,10 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc::Receiver;
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+use web_time::Instant;
 
 use anyhow::{Context, Result, bail};
 use data::{APP_NAME, keep_lang, saved_lang, support_dir};
@@ -43,7 +47,7 @@ use winit::keyboard::{Key, KeyCode, ModifiersState, PhysicalKey};
 use winit::window::{CursorIcon, CustomCursor, Window, WindowId};
 
 use effect::{ArrowArt, EffectDb};
-use gfx::{Camera, Frame, Gfx};
+use gfx::{Camera, Frame};
 use hero::{Hero, Travel};
 use monster::{Kind, Monster, Poison, Rng};
 use net::Displacement;
@@ -7085,6 +7089,9 @@ fn browse(url: &str) {
 fn typed(event: &KeyEvent, mods: ModifiersState) -> Option<String> {
     if mods.control_key() || mods.super_key() {
         let paste = matches!(&event.logical_key, Key::Character(c) if c.eq_ignore_ascii_case("v"));
+        #[cfg(target_arch = "wasm32")]
+        return paste.then(String::new);
+        #[cfg(not(target_arch = "wasm32"))]
         return paste.then(|| arboard::Clipboard::new()?.get_text())?.ok();
     }
     // On a Mac, Option writes the letters' other signs: a Turkish keyboard's @.

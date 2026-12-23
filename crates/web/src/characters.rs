@@ -1,16 +1,10 @@
-use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, VecDeque};
-use std::sync::Mutex;
+use std::collections::BTreeMap;
 
 use anyhow::Result;
-use base64::{Engine, engine::general_purpose::STANDARD};
-use client::profile::{self, Character, Renderer};
 use minijinja::{Value, context};
-use net::Role;
+use net::{Character, Role};
 use rules::hero::Look;
 use rusqlite::{Connection, OptionalExtension, params};
-
-use crate::{Reply, Response, header};
 
 const RANKED: &str = "WITH ranked AS (
     SELECT h.name,h.profession,h.level,h.body,h.face,
@@ -82,57 +76,7 @@ pub fn rankings(c: &Connection, query: &str) -> Result<Value> {
     })
 }
 
-/// The picture of face `id`, if there is one.
-pub fn portrait(id: u16) -> Result<Option<Reply>> {
-    static FACES: Mutex<BTreeMap<u16, Vec<u8>>> = Mutex::new(BTreeMap::new());
-    let mut faces = FACES.lock().unwrap_or_else(|e| e.into_inner());
-    let face = match faces.entry(id) {
-        Entry::Occupied(face) => face.into_mut(),
-        Entry::Vacant(none) => match profile::portrait(id)? {
-            Some(face) => none.insert(face),
-            None => return Ok(None),
-        },
-    };
-    Ok(Some(
-        Response::from_data(face.clone())
-            .with_header(header("Content-Type", "image/png"))
-            .with_header(header("Cache-Control", "public, max-age=3600")),
-    ))
-}
-
-#[derive(Default)]
-pub struct Profiles {
-    renderer: Option<Renderer>,
-    cache: VecDeque<(Character, Value)>,
-}
-
-impl Profiles {
-    fn sheet(&mut self, ch: Character) -> Result<Value> {
-        if let Some((_, sheet)) = self.cache.iter().find(|(key, _)| key == &ch) {
-            return Ok(sheet.clone());
-        }
-        if self.renderer.is_none() {
-            self.renderer = Some(Renderer::new()?);
-        }
-        let sheet = self.renderer.as_mut().unwrap().render(&ch)?;
-        let tips = sheet.tips.into_iter().map(|t| context! {
-            name => t.name, rect => t.rect, size => t.size, image => STANDARD.encode(t.image),
-        }).collect::<Vec<_>>();
-        let figure = context! {
-            rect => sheet.figure.rect, image => STANDARD.encode(sheet.figure.image),
-            json => sheet.figure.json,
-        };
-        let value =
-            context! {size => sheet.size, image => STANDARD.encode(sheet.image), figure, tips};
-        if self.cache.len() >= 32 {
-            self.cache.pop_front();
-        }
-        self.cache.push_back((ch, value.clone()));
-        Ok(value)
-    }
-}
-
-pub fn profile(c: &Connection, slug: &str, profiles: &Mutex<Profiles>) -> Result<Option<Value>> {
+pub fn profile(c: &Connection, slug: &str) -> Result<Option<Value>> {
     let Ok(name) = percent_encoding::percent_decode_str(slug).decode_utf8() else {
         return Ok(None);
     };
@@ -186,10 +130,7 @@ pub fn profile(c: &Connection, slug: &str, profiles: &Mutex<Profiles>) -> Result
     tx.commit()?;
     let level = ch.level;
     let profession = profession(ch.profession);
-    let sheet = profiles
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .sheet(ch)?;
+    let sheet = Value::from_serialize(&ch);
     Ok(Some(context! {name, place, profession, level, face, sheet}))
 }
 
@@ -213,26 +154,15 @@ mod tests {
         assert_eq!(board.get_attr("count")?, Value::from(1));
         let first = board.get_attr("ranks")?.get_item_by_index(0)?;
         assert_eq!(first.get_attr("place")?, Value::from(2));
-        let mut worn = vec![None; net::WORN_SLOTS];
-        worn[0] = Some([151269, 1, 0]);
-        let ch = Character {
-            profession: 15,
-            body: 3,
-            hair: 0,
-            level: 90,
-            subclasses: Default::default(),
-            worn,
-            alt: vec![None; net::WORN_SLOTS],
-            alt_on: false,
-        };
-        let profiles = Mutex::new(Profiles {
-            renderer: None,
-            cache: VecDeque::from([(ch, Value::from("cached"))]),
-        });
-        let hero = profile(&c, "%C4%B0pek", &profiles)?.unwrap();
-        assert_eq!(hero.get_attr("sheet")?, Value::from("cached"));
+        let hero = profile(&c, "%C4%B0pek")?.unwrap();
+        let worn = hero.get_attr("sheet")?.get_attr("worn")?;
+        assert_eq!(
+            worn.get_item_by_index(0)?,
+            Value::from_serialize([151269, 1, 0])
+        );
+        assert!(worn.get_item_by_index(1)?.is_none());
         assert_eq!(hero.get_attr("place")?, Value::from(2));
-        assert!(profile(&c, "missing", &profiles)?.is_none());
+        assert!(profile(&c, "missing")?.is_none());
         Ok(())
     }
 }

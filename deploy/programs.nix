@@ -1,10 +1,10 @@
-# The two programs, each built from the crates it uses alone: a change to the client doesn't
+# The programs, each built from the crates it uses alone: a change to the client doesn't
 # restart the game.
 {
   lib,
   rustPlatform,
-  pkg-config,
-  alsa-lib,
+  wasm-bindgen-cli_0_2_130,
+  lld,
 }:
 let
   fs = lib.fileset;
@@ -50,12 +50,20 @@ let
 in
 {
   server = program "server" [ "server" "store" "data" "rules" "net" "tq" ] [ ] { };
-  web =
-    program "web"
-      [ "web" "client" "store" "data" "rules" "net" "tq" ]
-      [ ../web ]
-      {
-        nativeBuildInputs = [ pkg-config ];
-        buildInputs = [ alsa-lib ];
-      };
+  web = program "web" [ "web" "store" "data" "rules" "net" "tq" ] [ ../web ] { };
+  # What draws heroes' pages in a browser, as crates/sheet/build.sh makes it.
+  sheet = program "sheet" [ "sheet" "client" "data" "rules" "net" "tq" ] [ ] {
+    nativeBuildInputs = [
+      wasm-bindgen-cli_0_2_130
+      lld
+    ];
+    env.CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_LINKER = "wasm-ld";
+    buildPhase = ''
+      cargo build --release --offline --target wasm32-unknown-unknown -p sheet
+    '';
+    installPhase = ''
+      wasm-bindgen --target web --no-typescript --out-dir $out \
+        target/wasm32-unknown-unknown/release/sheet.wasm
+    '';
+  };
 }

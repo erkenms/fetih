@@ -9,6 +9,7 @@
   lib,
   server,
   web,
+  sheet,
   ...
 }:
 let
@@ -126,18 +127,12 @@ in
     serviceConfig.OOMScoreAdjust = -500;
   };
 
-  # It draws heroes' pages with the game's renderer, on the processor.
-  hardware.graphics.enable = true;
   systemd.services.fetih-web = lib.recursiveUpdate service {
     description = "Fetih Online website";
-    environment = {
-      LD_LIBRARY_PATH = lib.makeLibraryPath [ pkgs.vulkan-loader ];
-      VK_DRIVER_FILES = "/run/opengl-driver/share/vulkan/icd.d/lvp_icd.x86_64.json";
-    };
-    serviceConfig.ExecStart = "${lib.getExe' web "web"} --db ${db} --root ${site}/web";
-    serviceConfig.MemoryMax = "900M";
-    # A hero's page takes both processors half a minute; the game goes first.
-    serviceConfig.CPUWeight = 5;
+    serviceConfig.ExecStart = "${lib.getExe' web "web"} --db ${db} --root ${site}/web --sheet ${sheet}";
+    serviceConfig.MemoryMax = "300M";
+    # The game goes first.
+    serviceConfig.CPUWeight = 20;
   };
 
   systemd.services.fetih-tunnel = {

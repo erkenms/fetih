@@ -374,9 +374,10 @@ th:last-child, td:last-child { text-align: right; }
   width: fit-content;
   max-width: 100%;
 }
-.sheet img { height: auto; margin: 0; }
-.sheet > img { display: block; max-width: 100%; }
-.sheet .figure { position: absolute; pointer-events: none; }
+.sheet > canvas { display: block; width: 470px; max-width: 100%; height: auto; }
+.sheet > p { display: none; margin: 0; text-align: center; }
+.sheet.failed > canvas { display: none; }
+.sheet.failed > p { display: block; }
 .sheet button {
   position: absolute;
   padding: 0;
@@ -387,7 +388,8 @@ th:last-child, td:last-child { text-align: right; }
   cursor: help;
 }
 .sheet button:focus-visible { outline: 2px solid var(--gold); }
-.sheet button img {
+.sheet button canvas {
+  height: auto;
   position: fixed;
   pointer-events: none;
   z-index: 2;

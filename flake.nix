@@ -9,7 +9,12 @@
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       programs = import ./deploy/programs.nix {
-        inherit (pkgs) lib rustPlatform pkg-config alsa-lib;
+        inherit (pkgs)
+          lib
+          rustPlatform
+          wasm-bindgen-cli_0_2_130
+          lld
+          ;
       };
     in
     {

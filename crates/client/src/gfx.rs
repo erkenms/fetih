@@ -12,9 +12,20 @@ use wgpu::util::DeviceExt;
 use crate::air::Gust;
 use crate::chasm::{Corner, Slabs};
 
-const COLOR: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
+const COLOR: wgpu::TextureFormat = if WEB {
+    wgpu::TextureFormat::Rgba8UnormSrgb
+} else {
+    wgpu::TextureFormat::Bgra8UnormSrgb
+};
 /// Light past white, for what shines.
-const LIGHT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+const LIGHT: wgpu::TextureFormat = if WEB {
+    wgpu::TextureFormat::Rgba8Unorm
+} else {
+    wgpu::TextureFormat::Rgba16Float
+};
+/// In a browser, where WebGL has no storage buffers and not every texture format, and which has
+/// no threads: it draws only pages, with no world.
+const WEB: bool = cfg!(target_arch = "wasm32");
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const SAMPLES: u32 = 4;
 /// Draws of a soft shadow, one per stencil bit.
@@ -186,15 +197,6 @@ impl RoleMesh {
             indices.as_chunks().0
         })
     }
-}
-
-/// A draw of a role or an effect: see [`Frame::solids`].
-pub struct Solid<'a> {
-    pub kind: &'static str,
-    pub clamp: bool,
-    pub texture: &'a str,
-    pub vertices: Vec<Vertex>,
-    pub tris: Vec<u32>,
 }
 
 #[derive(Default)]
@@ -634,49 +636,6 @@ impl Frame {
         self.role = mesh;
     }
 
-    /// Its roles and effects as triangles for another program to draw: x and y in pixels from
-    /// `from`, z in view depth from `depth`.
-    pub fn solids(&self, from: Vec2, depth: f32) -> Vec<Solid<'_>> {
-        let solid = |d: &Draw| {
-            let kind = match d.kind {
-                Kind::Opaque => "opaque",
-                Kind::AlphaDepth => "depth",
-                Kind::Alpha => "alpha",
-                Kind::EffectAlpha => "over",
-                Kind::EffectAdd => "add",
-                Kind::EffectRaw => "raw",
-                _ => return None,
-            };
-            let place = (d.place.checked_sub(1)).map_or(Place::STILL, |i| self.places[i as usize]);
-            let mut vertices = Vec::new();
-            let mut seen = HashMap::new();
-            let range = d.first as usize..(d.first + d.count) as usize;
-            let tris = self.indices[range].iter().map(|&i| {
-                *seen.entry(i).or_insert_with(|| {
-                    let mut v = self.vertices[i as usize];
-                    let z = place.depth + v.pos[2] * place.scale;
-                    v.pos = [
-                        v.pos[0] + place.at[0] - from.x,
-                        v.pos[1] + place.at[1] - from.y,
-                        (z - 0.5) * DEPTH_SPAN + self.depth_origin - depth,
-                    ];
-                    v.color[..3].iter_mut().for_each(|c| *c *= place.light);
-                    vertices.push(v);
-                    vertices.len() as u32 - 1
-                })
-            });
-            let tris = tris.collect();
-            Some(Solid {
-                kind,
-                clamp: d.clamp_uv,
-                texture: &self.names[d.name.0 as usize..d.name.1 as usize],
-                vertices,
-                tris,
-            })
-        };
-        self.draws.iter().filter_map(solid).collect()
-    }
-
     pub fn monster(&mut self, slot: usize, at: Vec2, depth: f32) {
         let mesh = std::mem::take(&mut self.monsters[slot].mesh);
         let first = self.monsters[slot].first;
@@ -1002,7 +961,11 @@ impl Layouts {
             min_binding_size: None,
         };
         let uniform = buffer(wgpu::BufferBindingType::Uniform);
-        let places = buffer(wgpu::BufferBindingType::Storage { read_only: true });
+        let places = if WEB {
+            uniform
+        } else {
+            buffer(wgpu::BufferBindingType::Storage { read_only: true })
+        };
         let fragment = wgpu::ShaderStages::FRAGMENT;
         let vertex = wgpu::ShaderStages::VERTEX;
         let textures = |n| layout(fragment, &vec![texture; n]);
@@ -1052,7 +1015,12 @@ impl Pipelines {
             scene,
             camera,
         } = layouts;
-        let sprites = (module(SHADER.into()), layout(&[camera, texture, sampler]));
+        let source = if WEB {
+            SHADER.replace(PLACES, PLACES_WEB)
+        } else {
+            SHADER.into()
+        };
+        let sprites = (module(source), layout(&[camera, texture, sampler]));
         let lit = (
             module([COMMON, DAYLIGHT].concat()),
             layout(&[texture, scene, sampler]),
@@ -1274,7 +1242,7 @@ impl Pipelines {
             ),
         };
         let todo = Arc::new(Mutex::new(todo.into_iter()));
-        for _ in 0..PIPELINE_THREADS {
+        for () in std::iter::repeat_n((), PIPELINE_THREADS) {
             let todo = todo.clone();
             let next = move || todo.lock().unwrap().next();
             std::thread::spawn(move || {
@@ -1305,6 +1273,10 @@ pub struct Gfx {
     /// Textures made so far, which tells them apart.
     made: u32,
     requests: Sender<String>,
+    /// Those asked for, which a browser loads itself ([`Gfx::load`]).
+    jobs: Arc<Mutex<Receiver<String>>>,
+    done: Sender<(String, Option<Loaded>)>,
+    copies: Copies,
     loaded: Receiver<(String, Option<Loaded>)>,
     targets: Option<Targets>,
     stage: Option<Stage>,
@@ -1373,7 +1345,8 @@ const WATER_SKY: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 /// Where the water is (see `classify`).
 const CLASSES: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 /// Threads that make the pipelines.
-const PIPELINE_THREADS: usize = 3;
+const PIPELINE_THREADS: usize = if WEB { 0 } else { 3 };
+const LOADERS: usize = if WEB { 0 } else { 4 };
 /// The floats of the shaders' `Scene`.
 const SCENE_FLOATS: usize = 40;
 const ATLAS_SIZE: u32 = 1024;
@@ -2017,14 +1990,14 @@ impl Gfx {
         let (done, loaded) = channel();
         let jobs = Arc::new(Mutex::new(jobs));
         let bc = wgpu::Features::TEXTURE_COMPRESSION_BC;
-        let copies = if device.adapter_info().device_type == wgpu::DeviceType::Cpu {
+        let copies = if WEB || device.adapter_info().device_type == wgpu::DeviceType::Cpu {
             Copies::Unpacked
         } else if device.features().contains(bc) {
             Copies::Packed
         } else {
             Copies::Shrunk
         };
-        for _ in 0..4 {
+        for () in std::iter::repeat_n((), LOADERS) {
             let (jobs, done, vfs) = (jobs.clone(), done.clone(), vfs.clone());
             let next = move || jobs.lock().unwrap().recv();
             std::thread::spawn(move || {
@@ -2102,6 +2075,9 @@ impl Gfx {
             textures: HashMap::from([(GLYPH_ATLAS.to_string(), atlas_slot)]),
             made: 0,
             requests,
+            jobs,
+            done,
+            copies,
             loaded,
             targets: None,
             stage: None,
@@ -2163,6 +2139,17 @@ impl Gfx {
         };
         gfx.upload("white", &white);
         gfx
+    }
+
+    /// The textures asked for since the last call, for [`Gfx::load`].
+    pub fn asked(&self) -> Vec<String> {
+        self.jobs.lock().unwrap().try_iter().collect()
+    }
+
+    /// Loads a texture here, where no thread does.
+    pub fn load(&self, vfs: &Vfs, path: String) {
+        let texture = load(vfs, &path, self.copies);
+        let _ = self.done.send((path, texture));
     }
 
     /// The textures read from the client's files, by path.
@@ -2458,11 +2445,7 @@ impl Gfx {
         });
         let (world, world_group) = self.world_target(size, &light);
         let ground = target(device, size, COLOR);
-        let still = buffer(
-            device,
-            wgpu::BufferUsages::STORAGE,
-            size_of::<Place>() as u64,
-        );
+        let still = buffer(device, PLACES_USAGE, PLACES_LEAST);
         self.queue
             .write_buffer(&still, 0, bytemuck::bytes_of(&Place::STILL));
         Targets {
@@ -2879,7 +2862,7 @@ impl Gfx {
         let (device, queue) = (&self.device, &self.queue);
         let layout = &self.layouts.camera;
         if n == self.layers.len() {
-            let places = buffer(device, wgpu::BufferUsages::STORAGE, 1 << 10);
+            let places = buffer(device, PLACES_USAGE, PLACES_LEAST);
             self.layers.push(Layer {
                 eye: Eye::new(device, layout, places),
                 vertices: buffer(device, wgpu::BufferUsages::VERTEX, 16 << 10),
@@ -4693,6 +4676,16 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     return vec4<f32>(mix(base.rgb, col, wet), 1.0);
 }
 "#;
+
+const PLACES: &str = "var<storage, read> places: array<Place>";
+/// As many as WebGL surely takes.
+const PLACES_WEB: &str = "var<uniform> places: array<Place, 512>";
+const PLACES_USAGE: wgpu::BufferUsages = if WEB {
+    wgpu::BufferUsages::UNIFORM
+} else {
+    wgpu::BufferUsages::STORAGE
+};
+const PLACES_LEAST: u64 = if WEB { 512 * 32 } else { 1 << 10 };
 
 const SHADER: &str = r#"
 struct Camera { origin: vec2<f32>, scale: vec2<f32>, options: vec4<f32> };

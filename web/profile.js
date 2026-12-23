@@ -1,6 +1,5 @@
-const sheet = document.querySelector(".sheet > img");
-const width = Number(sheet.getAttribute("width"));
-const height = Number(sheet.getAttribute("height"));
+const box = document.querySelector(".sheet");
+const page = box.querySelector("canvas");
 let active;
 
 function hideTip() {
@@ -8,21 +7,31 @@ function hideTip() {
   active = null;
 }
 
-for (const part of document.querySelectorAll(".sheet [data-rect]")) {
-  const [x, y, w, h] = part.dataset.rect.split(",").map(Number);
-  Object.assign(part.style, {
+function show(canvas, picture) {
+  if (canvas.width !== picture.width) canvas.width = picture.width;
+  if (canvas.height !== picture.height) canvas.height = picture.height;
+  canvas.getContext("bitmaprenderer").transferFromImageBitmap(picture);
+}
+
+function addItem(name, [x, y, w, h], picture) {
+  const slot = document.createElement("button");
+  slot.setAttribute("aria-label", name);
+  const [width, height] = [page.width / 2, page.height / 2];
+  Object.assign(slot.style, {
     left: x / width * 100 + "%",
     top: y / height * 100 + "%",
     width: w / width * 100 + "%",
     height: h / height * 100 + "%",
   });
-}
-
-for (const slot of document.querySelectorAll(".sheet button")) {
-  const tip = slot.querySelector("img");
-  let px, py;
-  function position() {
-    if (active !== tip || !tip.naturalWidth) return;
+  const tip = document.createElement("canvas");
+  tip.hidden = true;
+  tip.style.width = picture.width / 2 + "px";
+  show(tip, picture);
+  slot.append(tip);
+  box.append(slot);
+  function showAt(px, py) {
+    if (active !== tip) hideTip();
+    active = tip;
     tip.hidden = false;
     const { width, height } = tip.getBoundingClientRect();
     const below = py + 42;
@@ -30,19 +39,11 @@ for (const slot of document.querySelectorAll(".sheet button")) {
     tip.style.left = Math.max(1, Math.min(px, innerWidth - width - 12)) + "px";
     tip.style.top = Math.max(1, Math.min(top, innerHeight - height - 1)) + "px";
   }
-  tip.addEventListener("load", position);
-  function show(x, y) {
-    if (active !== tip) hideTip();
-    active = tip;
-    px = x;
-    py = y;
-    position();
-  }
   function showAtSlot() {
     const rect = slot.getBoundingClientRect();
-    show(rect.left, rect.top + rect.height / 2);
+    showAt(rect.left, rect.top + rect.height / 2);
   }
-  slot.addEventListener("pointermove", e => show(e.clientX, e.clientY));
+  slot.addEventListener("pointermove", e => showAt(e.clientX, e.clientY));
   slot.addEventListener("pointerleave", e => {
     if (e.pointerType !== "touch") hideTip();
   });
@@ -58,3 +59,26 @@ document.addEventListener("keydown", e => {
 });
 window.addEventListener("scroll", hideTip);
 window.addEventListener("resize", hideTip);
+
+// The figure moves while it is seen: the next picture is asked for once the last one came.
+const { version, hero } = box.dataset;
+const worker = new Worker("/sheet-worker.js?" + version, { type: "module" });
+let begun;
+function next() {
+  requestAnimationFrame(now => {
+    const { top, bottom } = page.getBoundingClientRect();
+    if (bottom < 0 || top > innerHeight) return next();
+    worker.postMessage(now - (begun ??= now));
+  });
+}
+worker.onmessage = ({ data }) => {
+  if (data.failed) box.classList.add("failed");
+  if (data.picture) {
+    show(page, data.picture);
+    box.classList.add("drawn");
+  }
+  if (data.tip) addItem(data.name, data.rect, data.tip);
+  if (data.ready || begun !== undefined) next();
+};
+worker.onerror = () => box.classList.add("failed");
+worker.postMessage({ files: `${location.origin}/game/${version}/`, hero });

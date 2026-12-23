@@ -2347,11 +2347,12 @@ impl Ui {
         let pictures = tq::map::AniTable::parse_many(&art.each_ref().map(Vec::as_slice));
         // The longest list by far.
         let icons = read("ani/ItemMinIcon.Ani")?;
-        let icons = std::thread::spawn(move || tq::map::AniTable::parse(&icons));
-        let ring = vfs
-            .read("art/orb_frame.png")
-            .context("no art/orb_frame.png in the pack (cargo run -p pack)")?;
-        let orbs = Orbs::new(ring);
+        let parse = move || tq::map::AniTable::parse(&icons);
+        #[cfg(target_arch = "wasm32")]
+        let icons = parse();
+        #[cfg(not(target_arch = "wasm32"))]
+        let icons = std::thread::spawn(parse);
+        let orbs = Orbs::new(vfs)?;
         let ani = |file: &str| vfs.read(file).map(|d| tq::map::ani(&d)).unwrap_or_default();
         let first = |frames: Option<Vec<String>>| frames.and_then(|f| f.into_iter().next());
         let mut common = ani("ani/common.ani");
@@ -2371,6 +2372,9 @@ impl Ui {
             bar: bar::Bar::default(),
             controls,
             pictures,
+            #[cfg(target_arch = "wasm32")]
+            icons,
+            #[cfg(not(target_arch = "wasm32"))]
             icons: icons.join().unwrap(),
             slot_fx,
             hero_icon: first(ani("ani/MiniMap.Ani").remove("hero")),

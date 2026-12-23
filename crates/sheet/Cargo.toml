@@ -1,0 +1,22 @@
+[package]
+name = "sheet"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+anyhow.workspace = true
+client = { path = "../client" }
+data = { path = "../data" }
+net = { path = "../net" }
+raw-window-handle = "0.6"
+serde_json = "1"
+tq = { path = "../tq" }
+wasm-bindgen = "=0.2.130"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["ImageBitmap", "OffscreenCanvas", "console"] }
+wgpu.workspace = true

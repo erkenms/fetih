@@ -10,6 +10,7 @@
 //! char[260] path, 3 scene char[260] ani, char[128] section, i32 × 6.
 
 use std::collections::HashMap;
+#[cfg(not(target_arch = "wasm32"))]
 use std::io::Cursor;
 
 use anyhow::{Context, Result, bail};
@@ -151,6 +152,7 @@ impl DMap {
     }
 
     pub fn load(file_bytes: &[u8]) -> Result<Self> {
+        #[cfg(not(target_arch = "wasm32"))]
         if file_bytes.starts_with(b"7z\xBC\xAF\x27\x1C") {
             let mut dmap = None;
             sevenz_rust::decompress_with_extract_fn(

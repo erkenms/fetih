@@ -103,6 +103,9 @@ type Places = HashMap<String, (u64, usize)>;
 
 /// The game's files: a pack's alone, or for `pack` a client's, whose loose files win over its
 /// `c3.wdf` and `data.wdf` packages (our copy of the originals, `tq::client_dir`, has none).
+///
+/// In a browser the website answers for a pack: `file/PATH` is a file, `copy/PATH` an upscaled
+/// copy as [`Hd::to_bytes`] has it.
 #[derive(Default)]
 pub struct Vfs {
     /// The pack's folder.
@@ -122,9 +125,14 @@ pub struct Vfs {
     /// Compact sorted HD texture index backed by one flat path buffer.
     hd_paths: String,
     hd: Vec<HdEntry>,
+    /// Asks the website for a file, in a browser.
+    ask: Option<Ask>,
     /// The installed pack's `lock`, held so the launcher doesn't remove a version being played.
     _playing: Option<File>,
 }
+
+/// Gives the bytes at a path.
+type Ask = fn(&str) -> Option<Vec<u8>>;
 
 struct HdEntry {
     path_start: u32,
@@ -161,6 +169,14 @@ impl Vfs {
             bail!("no pack in {} (cargo run --release -p pack)", dir.display());
         }
         Ok(Self::default().with_pack(dir))
+    }
+
+    /// What the website has of a pack.
+    pub fn web(ask: Ask) -> Self {
+        Self {
+            ask: Some(ask),
+            ..Self::default()
+        }
     }
 
     pub fn open(root: &Path) -> Result<Self> {
@@ -295,6 +311,9 @@ impl Vfs {
 
     /// The texture's upscaled copy, if the pack has one.
     pub fn hd(&self, path: &str) -> Option<Hd> {
+        if let Some(ask) = self.ask {
+            return Hd::from_bytes(&ask(&format!("copy/{}", normalize(path)))?);
+        }
         let e = self.copy(&normalize(path))?;
         let mut data = vec![0; crate::tex::bc7_len(e.width, e.height)];
         self.blobs[e.file as usize].read_exact_at(&mut data, e.at)?;
@@ -317,6 +336,9 @@ impl Vfs {
 
     pub fn read(&self, path: &str) -> Option<Vec<u8>> {
         let key = normalize(path);
+        if let Some(ask) = self.ask {
+            return ask(&format!("file/{key}"));
+        }
         if let Some(p) = self.loose.get(&key) {
             return std::fs::read(p).ok();
         }
@@ -338,6 +360,9 @@ impl Vfs {
 
     pub fn exists(&self, path: &str) -> bool {
         let key = normalize(path);
+        if self.ask.is_some() {
+            return self.hd(&key).is_some() || self.read(&key).is_some();
+        }
         if self.loose.contains_key(&key) {
             return true;
         }
@@ -360,6 +385,32 @@ impl Vfs {
 }
 
 impl Hd {
+    /// For a screen of two pixels to one of the original's: without the levels finer than that.
+    /// Its sizes, then its blocks.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let (mut w, mut h, mut border, mut from) = (self.width, self.height, self.border, 0);
+        while w - 2 * border >= 4 * self.original.0 && (w | h | border).is_multiple_of(2) {
+            from += (w.div_ceil(4) * h.div_ceil(4) * 16) as usize;
+            (w, h, border) = (w / 2, h / 2, border / 2);
+        }
+        let sizes = [w, h, border, self.original.0, self.original.1];
+        let mut out = sizes.map(u32::to_le_bytes).concat();
+        out.extend(&self.data[from..]);
+        out
+    }
+
+    fn from_bytes(bytes: &[u8]) -> Option<Self> {
+        let (sizes, data) = bytes.split_at_checked(20)?;
+        let n = |i: usize| u32::from_le_bytes(sizes.as_chunks::<4>().0[i]);
+        Some(Self {
+            width: n(0),
+            height: n(1),
+            border: n(2),
+            original: (n(3), n(4)),
+            data: data.to_vec(),
+        })
+    }
+
     /// A level's size and its pixels, for a processor to draw with: it would unpack a BC7 texel
     /// each time it reads one.
     pub fn unpacked(&self, level: u32) -> Option<(u32, u32, Vec<u8>)> {

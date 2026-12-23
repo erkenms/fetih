@@ -1,6 +1,7 @@
 //! Pieces our own interface is drawn with: the client's frames and ornaments, and inside
 //! them text and fills in the colours of its art.
 
+use anyhow::Context;
 use glam::{Vec2, Vec3};
 use tq::Vfs;
 use tq::tex::Rgba;
@@ -470,27 +471,35 @@ pub struct Orbs {
 }
 
 impl Orbs {
-    /// From the ring's picture, a PNG.
-    pub fn new(ring: Vec<u8>) -> Self {
-        let paint = move || {
-            let ring = image::load_from_memory(&ring).expect("the orbs' ring");
-            let ring = ring.into_rgba8();
-            let mut ring = Rgba {
-                width: ring.width(),
-                height: ring.height(),
-                pixels: ring.into_raw(),
-            };
-            if ring.width > 512 && ring.height > 512 {
-                ring = half_rgba(&ring);
-            }
-            [light_brass(&ring), brass_shadow(&ring)]
-        };
-        Self {
-            art: Some(std::thread::spawn(paint)),
+    pub fn new(vfs: &tq::Vfs) -> anyhow::Result<Self> {
+        Ok(Self {
+            // A browser draws none, and has no threads.
+            art: if cfg!(target_arch = "wasm32") {
+                None
+            } else {
+                let ring = vfs.read("art/orb_frame.png");
+                let ring = ring.context("no art/orb_frame.png in the pack (cargo run -p pack)")?;
+                Some(std::thread::spawn(|| Self::paint(ring)))
+            },
             life: OrbFluid::new(),
             mana: OrbFluid::new(),
             last_ms: None,
+        })
+    }
+
+    /// The ring and its shadow, from the ring's picture, a PNG.
+    fn paint(ring: Vec<u8>) -> [Rgba; 2] {
+        let ring = image::load_from_memory(&ring).expect("the orbs' ring");
+        let ring = ring.into_rgba8();
+        let mut ring = Rgba {
+            width: ring.width(),
+            height: ring.height(),
+            pixels: ring.into_raw(),
+        };
+        if ring.width > 512 && ring.height > 512 {
+            ring = half_rgba(&ring);
         }
+        [light_brass(&ring), brass_shadow(&ring)]
     }
 
     /// Moves both liquids on to `now` (ms).

@@ -465,6 +465,12 @@ pub fn forget(web: &str, session: &str) -> Result<()> {
 }
 
 /// The website alone sees the password; what went wrong comes back as a key of `text.toml`.
+#[cfg(target_arch = "wasm32")]
+fn post(_: &str, _: &str, _: &[(&str, &str)]) -> Result<String> {
+    bail!("cant_connect")
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn post(web: &str, path: &str, form: &[(&str, &str)]) -> Result<String> {
     match ureq::post(&format!("{web}/{path}")).send_form(form) {
         Ok(reply) => Ok(reply.into_string()?),

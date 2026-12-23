@@ -1,4 +1,5 @@
 mod characters;
+mod files;
 use std::collections::HashMap;
 use std::io::Read;
 use std::net::IpAddr;
@@ -26,8 +27,8 @@ const QUEUE: usize = 4;
 struct Site {
     root: PathBuf,
     db: PathBuf,
+    files: files::Files,
     tries: Mutex<HashMap<IpAddr, (Instant, u32)>>,
-    profiles: Mutex<characters::Profiles>,
     hashing: Mutex<()>,
     queued: AtomicUsize,
 }
@@ -48,12 +49,13 @@ fn main() -> Result<()> {
     let mut site = Site {
         root: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web").into(),
         db: store::DEFAULT_DB.into(),
+        files: files::Files::default(),
         tries: Mutex::default(),
-        profiles: Mutex::default(),
         hashing: Mutex::default(),
         queued: AtomicUsize::new(0),
     };
     let mut addr = "127.0.0.1:8080".to_string();
+    let mut sheet = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/sheet"));
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
         let value = args
@@ -62,10 +64,14 @@ fn main() -> Result<()> {
         match flag.as_str() {
             "--db" => site.db = value.into(),
             "--root" => site.root = value.into(),
+            "--sheet" => sheet = value.into(),
             "--bind" => addr = value,
-            _ => bail!("unknown flag {flag}\nflags: --db FILE --root DIR --bind ADDR:PORT"),
+            _ => bail!(
+                "unknown flag {flag}\nflags: --db FILE --root DIR --sheet DIR --bind ADDR:PORT"
+            ),
         }
     }
+    site.files = files::Files::open(&site.root, &sheet);
     store::open(&site.db)?;
     data::set_lang(data::Lang::Tr);
 
@@ -239,8 +245,12 @@ impl Site {
     fn file(&self, path: &str) -> Result<Option<Reply>> {
         if let Some(face) = path.strip_prefix("/portre/") {
             let id = face.strip_suffix(".png").and_then(|id| id.parse().ok());
-            let face = id.map(characters::portrait).transpose()?.flatten();
+            let face = id.and_then(|id| self.files.portrait(id));
             return Ok(Some(face.unwrap_or_else(|| text(404, ""))));
+        }
+        if let Some(path) = path.strip_prefix("/game/") {
+            let file = self.files.answer(path);
+            return Ok(Some(file.unwrap_or_else(|| text(404, ""))));
         }
         let name = path
             .strip_prefix("/art/")
@@ -258,7 +268,10 @@ impl Site {
         }
         let file = if path.starts_with("/art/") {
             self.root.join("../assets/game/web").join(name)
-        } else if matches!(name, "site.css" | "clock.js" | "figure.js" | "profile.js") {
+        } else if matches!(
+            name,
+            "site.css" | "clock.js" | "profile.js" | "sheet-worker.js"
+        ) {
             self.root.join(name)
         } else {
             return Ok(None);
@@ -436,7 +449,7 @@ impl Site {
             "/parola" if account.is_some() => "hesap",
             "/parola" => return Ok(redirect("/")),
             p if p.starts_with("/karakter/") => {
-                hero = characters::profile(c, &p["/karakter/".len()..], &self.profiles)?;
+                hero = characters::profile(c, &p["/karakter/".len()..])?;
                 if hero.is_some() { "karakter" } else { "" }
             }
             // A page has its own address only, and its address names its file.
@@ -472,6 +485,7 @@ impl Site {
             .optional()?;
         let html = env.get_template("page.html")?.render(context! {
             path, board, hero, online,
+            version => self.files.version,
             error => shown.error,
             login_error => shown.login_error,
             notice => shown.notice,
@@ -527,8 +541,8 @@ mod tests {
                 site: Site {
                     root: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web").into(),
                     db,
+                    files: files::Files::default(),
                     tries: Mutex::default(),
-                    profiles: Mutex::default(),
                     hashing: Mutex::default(),
                     queued: AtomicUsize::new(0),
                 },

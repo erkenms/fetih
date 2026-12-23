@@ -13,17 +13,22 @@ rules = { path = "../rules" }
 fontdue.workspace = true
 glam.workspace = true
 image.workspace = true
-base64 = "0.22"
 pollster.workspace = true
 rodio.workspace = true
 net = { path = "../net" }
 tq = { path = "../tq" }
-ureq = "2"
 wgpu.workspace = true
 winit = { workspace = true, features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 toml = "0.9"
-arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-foundation = { version = "0.2.2", features = ["NSProcessInfo", "NSString", "NSThread"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
+ureq = "2"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+web-time = "1"
+wgpu = { workspace = true, features = ["webgl", "fragile-send-sync-non-atomic-wasm"] }
