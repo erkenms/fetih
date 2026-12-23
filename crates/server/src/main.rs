@@ -154,9 +154,13 @@ fn serve(
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream.try_clone()?;
     let mut waiting = Some(waiting);
-    let Up::Login { ticket } = net::recv(&mut reader)? else {
+    let Up::Login { ticket, build } = net::recv(&mut reader)? else {
         bail!("spoke before logging in");
     };
+    if build != net::build() {
+        net::send(&mut writer, &Down::Refused("game_outdated".into()))?;
+        return Ok(());
+    }
     let db = Db(store::connect(db)?);
     let Some(account) = store::redeem(&db.0, &ticket)? else {
         net::send(&mut writer, &Down::Refused("ticket_expired".into()))?;
@@ -278,7 +282,8 @@ mod tests {
     }
 
     fn login(client: &mut TcpStream, ticket: String) -> Down {
-        net::send(client, &Up::Login { ticket }).unwrap();
+        let build = net::build();
+        net::send(client, &Up::Login { ticket, build }).unwrap();
         net::recv(client).unwrap()
     }
 
@@ -344,6 +349,19 @@ mod tests {
             "ticket_expired"
         );
         assert!(world.recv().is_err(), "the world never hears of it");
+
+        // A game of another build is told so, and its ticket still lets in the right one.
+        let ticket = kept.ticket();
+        let (mut client, _world) = connect(&kept.file());
+        let old = Up::Login {
+            ticket: ticket.clone(),
+            build: net::build() ^ 1,
+        };
+        net::send(&mut client, &old).unwrap();
+        let answer = net::recv(&mut client).unwrap();
+        assert_eq!(refused(answer), "game_outdated");
+        let (mut client, _world) = connect(&kept.file());
+        assert!(matches!(login(&mut client, ticket), Down::Roster { .. }));
 
         // Anything but a login first closes the connection.
         let (mut client, _world) = connect(&kept.file());

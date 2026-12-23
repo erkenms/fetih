@@ -873,9 +873,11 @@ pub enum ArenaState {
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum Up {
     /// The first message: logs in to the account a ticket from the website is for. The server
-    /// answers `Down::Roster`.
+    /// answers `Down::Roster`, or `Down::Refused` when `build` isn't its own [`build`]. This and
+    /// `Refused` stay as and where they are, so that builds of any age understand them.
     Login {
         ticket: String,
+        build: u32,
     },
     /// After `Down::Roster`: plays one of the account's heroes. A `Down::Refused` to this or to
     /// `Create` leaves the connection open for another try.
@@ -1619,6 +1621,11 @@ pub enum Down {
     EditError(String),
 }
 
+/// The same in a client and a server that understand each other.
+pub fn build() -> u32 {
+    env!("NET_BUILD").parse().expect("build.rs writes a number")
+}
+
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {
     let mut frame = postcard::to_extend(msg, vec![0u8; 2]).map_err(io::Error::other)?;
     let len = u16::try_from(frame.len() - 2).map_err(io::Error::other)?;
@@ -1660,6 +1667,7 @@ mod wire_tests {
         let sent = [
             Up::Login {
                 ticket: "ışık".into(),
+                build: build(),
             },
             Up::Move {
                 cell: [-3, 70_000],
@@ -1681,10 +1689,32 @@ mod wire_tests {
     }
 
     #[test]
+    fn builds_of_any_age_understand_the_first_message_and_its_refusal() {
+        let bytes = |msg: &dyn Fn(&mut Vec<u8>)| {
+            let mut wire = Vec::new();
+            msg(&mut wire);
+            wire
+        };
+        let login = Up::Login {
+            ticket: "ab".into(),
+            build: 5,
+        };
+        let refused = Down::Refused("no".into());
+        assert_eq!(
+            bytes(&|w| send(w, &login).unwrap()),
+            [5, 0, 0, 2, b'a', b'b', 5]
+        );
+        assert_eq!(
+            bytes(&|w| send(w, &refused).unwrap()),
+            [4, 0, 1, 2, b'n', b'o']
+        );
+    }
+
+    #[test]
     fn a_bad_frame_is_an_error_and_a_message_too_long_is_not_sent() {
         let mut wire = Vec::new();
         let ticket = "x".repeat(100);
-        send(&mut wire, &Up::Login { ticket }).unwrap();
+        send(&mut wire, &Up::Login { ticket, build: 0 }).unwrap();
         for cut in [0, 1, 2, wire.len() - 1] {
             let e = recv::<Up>(&mut &wire[..cut]).unwrap_err();
             assert_eq!(e.kind(), io::ErrorKind::UnexpectedEof);
@@ -1699,7 +1729,7 @@ mod wire_tests {
 
         let mut wire = Vec::new();
         let ticket = "x".repeat(usize::from(u16::MAX));
-        assert!(send(&mut wire, &Up::Login { ticket }).is_err());
+        assert!(send(&mut wire, &Up::Login { ticket, build: 0 }).is_err());
         assert!(wire.is_empty(), "half a message would garble the next");
     }
 }

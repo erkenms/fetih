@@ -547,6 +547,7 @@ impl Online {
             &mut stream,
             &Up::Login {
                 ticket: ticket.into(),
+                build: net::build(),
             },
         )?;
         let mut reader = BufReader::new(stream.try_clone()?);
