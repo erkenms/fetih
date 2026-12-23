@@ -3026,7 +3026,8 @@ impl World {
                             && far(to, IVec2::from_array(e.land)) <= LANDING
                     })
                 });
-                if !through || !self.walkable(map, to) {
+                let stunned = self.players[&conn].fight.status.stunned(self.now());
+                if !through || stunned || !self.walkable(map, to) {
                     self.restore_place(conn);
                     return;
                 }

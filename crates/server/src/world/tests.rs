@@ -687,14 +687,18 @@ fn game_masters_edit_portals_and_map_spawn_points() {
     world.commands(1, Command::PlacePortal { id: None, portal });
     assert!(player.hears(|m| matches!(m, Down::Portals(l) if l.contains(&portal))));
     let id = editable(&gm).2.last().unwrap().0;
-    world.handle(
-        2,
-        Up::Portal {
-            map: to,
-            cell: land,
-        },
-    );
-    assert_eq!(world.hero(2).map, to);
+    let from = world.hero(2).map;
+    for (stunned_until, reached) in [(world.now() + 60_000.0, from), (0.0, to)] {
+        world.player(2).fight.status.stunned_until = stunned_until;
+        world.handle(
+            2,
+            Up::Portal {
+                map: to,
+                cell: land,
+            },
+        );
+        assert_eq!(world.hero(2).map, reached);
+    }
 
     world.commands(1, Command::SetRevive(Some((to, land))));
     world.commands(1, Command::RemovePortal(id));
@@ -1548,6 +1552,8 @@ fn tree_thorns_strike_back_and_regeneration_heals() {
     });
     assert!(struck, "thorns sent a blow back");
     world.player(2).hero.hp = 1;
+    // The blows' own ticks may have healed it ahead of time.
+    world.player(2).fight.regen_at = world.now();
     let later = world.now() + 5000.0;
     world.fight_tick(later);
     let own = world.players[&2].stats().max_hp / 100;
