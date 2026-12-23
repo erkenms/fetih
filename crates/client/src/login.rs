@@ -21,6 +21,7 @@ const LABEL_RIGHT: f32 = 464.0;
 const SAVE: [f32; 4] = [625.0, 647.0, 22.0, 19.0];
 const CLEAR: [f32; 4] = [656.0, 648.0, 20.0, 20.0];
 const LANGUAGE: [f32; 4] = [656.0, 676.0, 60.0, 20.0];
+const REGISTER: [f32; 4] = [326.0, 676.0, 66.0, 20.0];
 const NOTE: [f32; 4] = [262.0, 710.0, 500.0, 40.0];
 const EMAIL_LIMIT: usize = 254;
 const PASSWORD_LIMIT: usize = 64;
@@ -69,6 +70,7 @@ enum Hit {
     Save,
     Clear,
     Language,
+    Register,
 }
 
 /// What the player decided.
@@ -83,6 +85,8 @@ pub enum Outcome {
     Remember(bool),
     /// The next language, please.
     Language,
+    /// The website's page that makes accounts.
+    Register,
 }
 
 pub struct Panel {
@@ -155,7 +159,11 @@ impl Panel {
     }
 
     fn hit(&self, p: Vec2) -> Option<Hit> {
-        let fields = [(Hit::Email, EMAIL), (Hit::Password, PASSWORD)];
+        let fields = [
+            (Hit::Email, EMAIL),
+            (Hit::Password, PASSWORD),
+            (Hit::Register, REGISTER),
+        ];
         let buttons = [
             (Hit::Save, SAVE),
             (Hit::Clear, CLEAR),
@@ -197,6 +205,10 @@ impl Panel {
                 if self.signed_in {
                     return Some(Outcome::Remember(self.remember));
                 }
+            }
+            Hit::Register => {
+                self.clicked = true;
+                return Some(Outcome::Register);
             }
             Hit::Language => {
                 self.clicked = true;
@@ -338,18 +350,19 @@ impl Panel {
                 pen.stretch(&art(&picture), [x, y, size.x * k, size.y * k], 1.0);
             }
         }
-        let [x, y, w, h] = at(LANGUAGE);
-        let name = data::lang().name();
-        let pos = Vec2::new(
-            x + (w - font.width(name, size)) / 2.0,
-            y + h / 2.0 - 9.0 * k,
-        );
-        let ink = if over == Some(Hit::Language) {
-            INK
-        } else {
-            GOLD
-        };
-        font.draw(pen.gfx, pen.f, name, pos, size, ink, pen.dpi);
+        let mut words = vec![(Hit::Language, LANGUAGE, data::lang().name())];
+        if !self.signed_in {
+            words.push((Hit::Register, REGISTER, data::text("login_register")));
+        }
+        for (hit, r, word) in words {
+            let [x, y, w, h] = at(r);
+            let pos = Vec2::new(
+                x + (w - font.width(word, size)) / 2.0,
+                y + h / 2.0 - 9.0 * k,
+            );
+            let ink = if over == Some(hit) { INK } else { GOLD };
+            font.draw(pen.gfx, pen.f, word, pos, size, ink, pen.dpi);
+        }
         // The movie's tips for its two buttons, over them.
         let tip = match over {
             Some(Hit::Save) => Some((data::text("login_remember"), SAVE)),

@@ -8301,6 +8301,7 @@ impl Front {
                     keep_lang();
                 }
             }
+            Decided::Select(select::Outcome::Register) => browse(&format!("{}/kayit", self.web)),
             Decided::Select(select::Outcome::SignOut) => {
                 self.forget();
                 self.saved.session = None;
@@ -8399,6 +8400,22 @@ impl Drop for Front {
     /// An unsaved login lasts until the client closes.
     fn drop(&mut self) {
         self.forget_unsaved();
+    }
+}
+
+/// Opens a page in the player's browser.
+fn browse(url: &str) {
+    let mut open = if cfg!(target_os = "macos") {
+        std::process::Command::new("open")
+    } else if cfg!(windows) {
+        let mut open = std::process::Command::new("rundll32");
+        open.arg("url.dll,FileProtocolHandler");
+        open
+    } else {
+        std::process::Command::new("xdg-open")
+    };
+    if let Err(e) = open.arg(url).spawn() {
+        eprintln!("opening {url}: {e}");
     }
 }
 
