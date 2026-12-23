@@ -923,6 +923,8 @@ pub enum Up {
     Use(Spot),
     /// Puts on the alternate set, or the main.
     WearAlt(bool),
+    /// Lays the bag out again (`Inventory::tidy`).
+    Tidy,
     Drop {
         slot: usize,
         near: Cell,

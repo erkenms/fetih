@@ -3250,6 +3250,7 @@ impl World {
             Up::PlaceGear { spot, pos } => self.place_gear(conn, spot, pos),
             Up::Use(spot) => self.use_item(conn, spot),
             Up::WearAlt(on) => self.wear_alt(conn, on),
+            Up::Tidy => self.tidy(conn),
             Up::PkMode(mode) => {
                 let p = self.players.get_mut(&conn).unwrap();
                 p.hero.pk_mode = mode;
@@ -3813,6 +3814,16 @@ impl World {
         *slot_pos = rules::gear::clamp_gear_pos(gear, stack[0], pos);
         p.dirty = true;
         p.inventory();
+    }
+
+    fn tidy(&mut self, id: u32) {
+        let p = &self.players[&id];
+        let mut inv = p.inv();
+        if p.dead() || (0..inv.bag.len()).any(|slot| p.is_offered(slot)) || !inv.tidy() {
+            p.inventory();
+            return;
+        }
+        self.dressed(id, &inv);
     }
 
     fn wear_alt(&mut self, id: u32, on: bool) {

@@ -594,6 +594,29 @@ impl Inventory {
         (0..BAG_SLOTS).find(|&cell| self.fits(cell, id))
     }
 
+    /// Lays the bag out again, the biggest things first and the same ones together, so that
+    /// what is empty is in one piece; false if that changes nothing.
+    pub fn tidy(&mut self) -> bool {
+        let mut stacks: Vec<Stack> = self.bag.iter().flatten().copied().collect();
+        stacks.sort_by_key(|s| {
+            let (w, h) = size(s.id);
+            (std::cmp::Reverse((h, w)), s.id, s.amount, s.bless)
+        });
+        let mut next = *self;
+        next.bag.fill(None);
+        for stack in stacks {
+            let Some(cell) = next.free_spot(stack.id) else {
+                return false;
+            };
+            next.bag[cell] = Some(stack);
+        }
+        if next.bag == self.bag {
+            return false;
+        }
+        *self = next;
+        true
+    }
+
     /// Whether all of `ids` fit in the bag once `taken` slots are emptied, each where
     /// `free_spot` would put it, in order.
     pub fn room_for(&self, taken: &[usize], ids: &[Stack]) -> Option<Vec<usize>> {
@@ -886,6 +909,24 @@ mod tests {
         assert_eq!(dressed(Some(380001), 900000), 380001);
         assert_eq!(dressed(Some(380001), 560000), 560000);
         assert_eq!(dressed(None, 560000), 560000);
+    }
+
+    #[test]
+    fn tidying_keeps_every_item_and_settles() {
+        let mut inv = Inventory::default();
+        for (cell, id) in [(3, 1000000), (8, 130009), (17, 410309), (40, 1000000)] {
+            inv.bag[cell] = stack(id);
+        }
+        let ids = |inv: &Inventory| {
+            let mut ids: Vec<u32> = inv.bag.iter().flatten().map(|s| s.id).collect();
+            ids.sort_unstable();
+            ids
+        };
+        let before = ids(&inv);
+        assert!(inv.tidy());
+        assert_eq!(ids(&inv), before);
+        assert_eq!(inv.bag[0], stack(130009));
+        assert!(!inv.tidy(), "tidy already");
     }
 
     #[test]

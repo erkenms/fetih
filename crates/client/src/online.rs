@@ -805,6 +805,7 @@ impl Game {
                 ItemAct::PlaceGear { spot, pos } => Up::PlaceGear { spot, pos },
                 ItemAct::Use(spot) => Up::Use(spot),
                 ItemAct::WearAlt(on) => Up::WearAlt(on),
+                ItemAct::Tidy => Up::Tidy,
             });
         }
     }

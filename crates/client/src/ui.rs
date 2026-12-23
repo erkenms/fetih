@@ -1401,6 +1401,7 @@ pub enum ItemAct {
     PlaceGear { spot: Spot, pos: [u8; 2] },
     Use(Spot),
     WearAlt(bool),
+    Tidy,
 }
 
 pub enum ShopAct {
@@ -6539,6 +6540,21 @@ impl Ui {
         let amount = data::number(self.silver);
         let at = line + Vec2::new(44.0, 3.0);
         self.font.draw(gfx, f, &amount, at, PX, WHITE, dpi);
+        let right = line + Vec2::new(COLUMNS as f32 * GRID - arena::SMALL.x, -2.0);
+        let look = if self.bag_in_use() {
+            Look::Off
+        } else {
+            Look::Up
+        };
+        let place = (right, arena::SMALL);
+        self.word_button(gfx, f, "bag-tidy", place, data::text("bag_tidy"), look, dpi);
+    }
+
+    /// Whether another window counts on where things in the bag lie.
+    fn bag_in_use(&self) -> bool {
+        (0..BAG).any(|i| {
+            self.offered(i) || self.blessing(i) || self.booth_locked(net::BankSlot::Bag(i))
+        })
     }
 
     /// An item where it lies: in its quality's colour, its picture and count.
@@ -8020,6 +8036,11 @@ impl Ui {
             k if k.starts_with("tree-") => return self.tree_click(k),
             "131-1027" => self.sheet = None,
             "451-1180" => self.attributes_open = false,
+            "bag-tidy" => {
+                if !self.bag_in_use() && self.inv.tidy() {
+                    self.item_acts.push(ItemAct::Tidy);
+                }
+            }
             "153-close" => {
                 self.bag = false;
                 self.shop_bag = false;
