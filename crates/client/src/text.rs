@@ -210,7 +210,8 @@ impl Font {
     ) {
         let px = size * dpi;
         let ascent = self.0.horizontal_line_metrics(px).map_or(px, |m| m.ascent);
-        let mut x = pos.x * dpi;
+        // Whole pixels: between two, a thin stem fades.
+        let mut x = (pos.x * dpi).round();
         let baseline = (f.snap_point(pos).y * dpi).round() + ascent.round();
         let mut last = None;
         for c in s.chars() {
@@ -224,7 +225,7 @@ impl Font {
                     (m.width as u32, m.height as u32, pixels)
                 });
                 let at = Vec2::new(
-                    x + m.xmin as f32,
+                    x.round() + m.xmin as f32,
                     baseline - m.height as f32 - m.ymin as f32,
                 );
                 let size = Vec2::new(m.width as f32, m.height as f32);
