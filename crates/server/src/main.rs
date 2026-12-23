@@ -26,6 +26,9 @@ use world::{Event, World};
 const LOGIN_WAIT: Duration = Duration::from_secs(10);
 /// How long the hero select and creation screens may sit idle.
 const LOBBY_WAIT: Duration = Duration::from_secs(30 * 60);
+/// A playing client pings every two seconds: one silent for this long is gone, as when its
+/// network died or its computer sleeps.
+const PLAY_WAIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 60 });
 
 /// Connections one address may hold: a household's players.
 const PER_ADDRESS: usize = 8;
@@ -198,7 +201,8 @@ fn serve(
         }
     };
     drop(waiting);
-    stream.set_read_timeout(None)?;
+    stream.set_read_timeout(Some(PLAY_WAIT))?;
+    stream.set_write_timeout(Some(PLAY_WAIT))?;
     let (out, outbox) = mpsc::channel::<Down>();
     thread::spawn(move || {
         let mut w = BufWriter::new(writer);
@@ -332,9 +336,10 @@ mod tests {
                 msg: Up::Ping
             }
         ));
-        client.shutdown(Shutdown::Both).unwrap();
+        // It goes silent, its network gone.
         let left = world.recv_timeout(LOGIN_WAIT).unwrap();
         assert!(matches!(left, Event::Left { conn: 7 }));
+        drop(client);
 
         let (mut client, _world) = connect(&kept.file());
         assert_eq!(refused(login(&mut client, ticket)), "ticket_expired");
