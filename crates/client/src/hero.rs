@@ -160,6 +160,12 @@ enum Act {
     },
 }
 
+impl Default for Act {
+    fn default() -> Self {
+        Self::Stand { since: 0.0 }
+    }
+}
+
 impl Act {
     /// A motion at its own pace for `ms`, holding the hero for `hold` of it.
     fn motion(action: u32, start: f64, ms: f32, hold: f32) -> Self {
@@ -293,6 +299,7 @@ const LEAP_MOUNT_MS: f32 = 380.0;
 const VIGOR_FADE_MS: f64 = 900.0;
 const DISMOUNT_HOP_MS: f32 = 340.0;
 
+#[derive(Default)]
 pub struct Hero {
     pub name: String,
     pub profession: Profession,
@@ -419,79 +426,18 @@ impl Hero {
             name: "Hero".into(),
             profession,
             body: 3,
-            face: 0,
-            hair: 0,
-            spouse: None,
             level,
-            hp: 0,
-            mp: 0,
-            effects: net::Effects::default(),
-            infamy: net::Infamy::default(),
-            pk_mode: net::PkMode::default(),
-            fly_until: 0.0,
-            flurry_until: 0.0,
-            vortex_until: 0.0,
-            haste_until: 0.0,
             haste_scale: 1.0,
             pace: 1.0,
-            mounted: false,
-            remote: false,
-            stepped_at: 0.0,
-            speed: 0.0,
-            wait_dismount: false,
-            mount_drop: None,
-            dismount_hop: None,
             vigor: 1000,
-            vigor_at: 0.0,
-            winded: false,
             vigor_shown: 1000.0,
             charge_at: f64::NEG_INFINITY,
             max_vigor: 1000,
             mount_speed: 1.0,
-            movement: Movement::default(),
             r_weapon_scale: 1.0,
-            exp: 0,
-            skills: Vec::new(),
-            subclasses: Default::default(),
-            tree: Default::default(),
-            died: None,
-            ghost: false,
-            cell: IVec2::ZERO,
-            pos: Vec2::ZERO,
             run: true,
-            facing: 0.0,
-            aim: 0.0,
-            act: Act::Stand { since: 0.0 },
-            combo: None,
-            last_attack: None,
-            last_battle: None,
-            goal: None,
-            far: None,
-            hops: VecDeque::new(),
-            route: VecDeque::new(),
             leg: (Vec2::NAN, Vec2::NAN),
-            settle: None,
-            searched: None,
-            chasing: None,
-            bodies: Vec::new(),
-            seed: 0,
-            planned: None,
-            wedged: None,
-            pause: None,
-            phasing: false,
-            next_look: 0.0,
-            stacked: None,
-            queued_jump: None,
-            charge: false,
-            queued_turn: None,
-            cast_anim: None,
-            last_mount_stride: None,
-            foot: 0,
-            lift: 0.0,
-            ground: 0.0,
-            last_update: 0.0,
-            shown: None,
-            fade: None,
+            ..Self::default()
         };
         let s = hero.stats([]);
         hero.hp = s.max_hp;
@@ -1170,16 +1116,12 @@ impl Hero {
         db: &RoleDb,
         model: &mut Model,
     ) -> f32 {
-        let mount_stride = if self.mounted {
-            match self.last_mount_stride {
-                Some((m_act, m_frame, m_step, at)) if now - at < 100.0 => {
-                    Some((m_act, m_frame + (now - at).max(0.0) as f32 / m_step, m_step))
-                }
-                _ => Some((CHARGE, 0.0, self.movement.frame_ms)),
+        let mount_stride = self.mounted.then(|| match self.last_mount_stride {
+            Some((action, frame, step, at)) if now - at < 100.0 => {
+                (action, frame + (now - at).max(0.0) as f32 / step, step)
             }
-        } else {
-            None
-        };
+            _ => (CHARGE, 0.0, self.movement.frame_ms),
+        });
         self.halt();
         if aim != self.pos {
             self.face(facing(aim - self.pos));
@@ -1304,21 +1246,23 @@ impl Hero {
         self.settle = None;
         let mut resume_move = None;
         if let Act::Jump { to, .. } | Act::Dash { to, .. } = self.act {
-            if let Act::Dash {
-                start,
-                mount_stride: Some((m_act, m_frame, m_step)),
-                ..
-            } = self.act
-            {
-                resume_move = Some((m_act, m_frame + (now - start).max(0.0) as f32 / m_step));
-            }
             let from = self.cell;
             self.cell = to;
             self.pos = world.cell_to_world(to);
-            let landing = match self.act {
-                Act::Jump { landing, .. } => landing,
-                _ => None,
-            };
+            let mut landing = None;
+            match self.act {
+                Act::Dash {
+                    start,
+                    mount_stride,
+                    ..
+                } => {
+                    let gone = (now - start).max(0.0) as f32;
+                    resume_move =
+                        mount_stride.map(|(action, frame, step)| (action, frame + gone / step));
+                }
+                Act::Jump { landing: on, .. } => landing = on,
+                _ => {}
+            }
             self.act = Act::Stand { since: now };
             if self.wait_dismount {
                 self.follow(now, world);
@@ -1474,18 +1418,17 @@ impl Hero {
                     },
                 };
                 if let Some((keep, frame)) = next {
-                    let action = if let Some(a) = keep {
-                        a
-                    } else {
-                        if feet[0] != CHARGE {
-                            self.foot ^= 1;
-                        }
-                        if model.clip(&db.vfs, db, feet[self.foot]).is_some() {
-                            feet[self.foot]
+                    if keep.is_none() && feet[0] != CHARGE {
+                        self.foot ^= 1;
+                    }
+                    let action = keep.unwrap_or_else(|| {
+                        let foot = feet[self.foot];
+                        if model.clip(&db.vfs, db, foot).is_some() {
+                            foot
                         } else {
                             feet[0]
                         }
-                    };
+                    });
                     self.act = Act::Move { frame, action };
                     started = keep.is_none().then_some(action);
                 }
@@ -1514,10 +1457,7 @@ impl Hero {
     fn plan(&mut self, world: &World, to: Vec2, range: i32, now: f64) {
         let cell = world.world_to_cell(to);
         self.planned = Some((to, range));
-        if self
-            .pause
-            .is_some_and(|(at, until)| at == cell && now < until)
-        {
+        if (self.pause).is_some_and(|(at, until)| at == cell && now < until) {
             self.route.clear();
             self.searched = None;
             // Still on its way: it tries again once the pause is over.
@@ -1528,11 +1468,8 @@ impl Hero {
         if range == 0 && self.at_feet(world, to) {
             // Walking, it ends the step it's on if that was toward here, else stops: aiming at
             // a point this close would swing it round each time the cursor moves a pixel.
-            if !self
-                .route
-                .back()
-                .is_some_and(|&end| world::cells_between(end, to) < NUDGE)
-            {
+            let end = self.route.back();
+            if end.is_none_or(|&end| world::cells_between(end, to) >= NUDGE) {
                 self.route.clear();
             }
             self.searched = None;
@@ -1562,16 +1499,20 @@ impl Hero {
         if !self.solid(now) || now < self.next_look {
             return;
         }
-        let bodies = self.among();
-        if world.clear_among(self.pos, next, &bodies) {
+        if world.clear_among(self.pos, next, &self.among()) {
             return;
         }
         self.next_look = now + LOOK_MS;
+        self.replan(world);
+    }
+
+    /// Finds another way to where it is going, from where it is.
+    fn replan(&mut self, world: &World) {
         self.searched = None;
         if self.planned.is_some() {
             self.goal = self.goal.or(self.planned);
         } else if let Some(&end) = self.route.back() {
-            self.route = world.travel(self.pos, end, &bodies).into();
+            self.route = world.travel(self.pos, end, &self.among()).into();
         }
     }
 
@@ -1582,11 +1523,8 @@ impl Hero {
 
     /// The roles it walks round now: while it passes through heroes and NPCs, monsters only.
     fn among(&self) -> Vec<Body> {
-        self.bodies
-            .iter()
-            .filter(|b| !(self.phasing && b.soft))
-            .copied()
-            .collect()
+        let met = |b: &&Body| !(self.phasing && b.soft);
+        self.bodies.iter().filter(met).copied().collect()
     }
 
     /// Keeps the step it just took from `from` out of the roles round it: it slides round one
@@ -1600,14 +1538,8 @@ impl Hero {
         let want = self.pos;
         let got = world.shove(from, want, &self.bodies, self.phasing);
         let at = world.cell_at(got);
-        if self.phasing
-            && !self
-                .bodies
-                .iter()
-                .any(|b| b.soft && b.at.distance(at) < GAP + 0.1)
-        {
-            self.phasing = false;
-        }
+        let through = |b: &Body| b.soft && b.at.distance(at) < GAP + 0.1;
+        self.phasing &= self.bodies.iter().any(through);
         if got == want {
             self.wedged = None;
             return Bump::Clear;
@@ -1617,11 +1549,8 @@ impl Hero {
         if let Some(&next) = self.route.front() {
             self.leg = (got, next);
         }
-        let (asked, gone) = (
-            world::cells_between(from, want),
-            world::cells_between(from, got),
-        );
-        if gone >= 0.25 * asked {
+        let gone = world::cells_between(from, got);
+        if gone >= 0.25 * world::cells_between(from, want) {
             self.wedged = None;
             return Bump::Slid;
         }
@@ -1633,12 +1562,7 @@ impl Hero {
         let (since, soft) = match self.wedged {
             Some((since, all)) => (since, all && soft),
             None => {
-                self.searched = None;
-                if self.planned.is_some() {
-                    self.goal = self.goal.or(self.planned);
-                } else if let Some(&end) = self.route.back() {
-                    self.route = world.travel(got, end, &self.among()).into();
-                }
+                self.replan(world);
                 (now, soft)
             }
         };
@@ -1679,11 +1603,7 @@ impl Hero {
     /// Where a jump to `cell` lands clear of the roles round it: there, or the cell beside it
     /// nearest, that the jump reaches.
     fn clear_landing(&self, world: &World, cell: IVec2, now: f64) -> IVec2 {
-        let free = |c: IVec2| {
-            self.bodies
-                .iter()
-                .all(|b| b.at.distance(c.as_vec2()) >= GAP)
-        };
+        let free = |c: IVec2| (self.bodies.iter()).all(|b| b.at.distance(c.as_vec2()) >= GAP);
         if !self.solid(now) || free(cell) {
             return cell;
         }
@@ -1742,13 +1662,12 @@ impl Hero {
 
     pub(crate) fn step_actions(&self, db: &RoleDb, model: &mut Model) -> [u32; 2] {
         let charging = self.charging();
-        let run = charging || self.running();
         if charging && model.clip(&db.vfs, db, CHARGE).is_some() {
             [CHARGE; 2]
-        } else if !run {
-            WALK
-        } else {
+        } else if charging || self.running() {
             RUN
+        } else {
+            WALK
         }
     }
 
@@ -1773,11 +1692,10 @@ impl Hero {
 
     pub(crate) fn step_frame_ms(&self, now: f64) -> f32 {
         // Charge has its own full gallop cycle, authored for twice the ground speed.
-        let speed = if self.charging() {
-            self.speed_mult(now) * self.movement.charge / rules::gear::CHARGE_PACE
-        } else {
-            self.speed_mult(now)
-        };
+        let mut speed = self.speed_mult(now);
+        if self.charging() {
+            speed = speed * self.movement.charge / rules::gear::CHARGE_PACE;
+        }
         let cadence = if (self.mounted || self.running()) && speed > 1.0 {
             // Give cadence 40% of the extra speed. Limit stride growth to 25% under haste.
             (1.0 + (speed - 1.0) * 0.4).max(speed / 1.25)
@@ -1881,23 +1799,19 @@ impl Hero {
                 mount_pose = Some((drop.mount_action, (elapsed / ATTACK_FRAME_MS) % frames));
                 match drop.kind {
                     MountAnim::Air => {
-                        let arc_h = if self.airborne() && elapsed <= drop.jump_rem {
-                            (self.lift - self.ground).max(0.0)
-                        } else {
-                            drop.start_arc.max(24.0) * (1.0 - s * s)
-                        };
                         let air_rider = self.airborne() && elapsed <= drop.jump_rem;
-                        let rider_pitch = if air_rider {
-                            0.0
+                        let (rider_lift, rider_pitch) = if air_rider {
+                            ((self.lift - self.ground).max(0.0), 0.0)
                         } else {
-                            -6.0 * (PI * s).sin()
+                            let arc = drop.start_arc.max(24.0) * (1.0 - s * s);
+                            (arc, -6.0 * (PI * s).sin())
                         };
                         let (feet, alpha) = self.arrival(&drop, now);
                         mount_offset = Some(role::MountOffset {
                             feet,
                             alpha,
                             horse_pitch: -3.5 * s * s,
-                            rider_lift: arc_h,
+                            rider_lift,
                             rider_pitch,
                             unmounted_rider: air_rider,
                             drop_t: s,
@@ -1977,13 +1891,14 @@ impl Hero {
                 }
             }
         }
-        let (action, frame) = if vortex && !self.dead() && model.clip(&db.vfs, db, 912).is_some() {
+        let (mut action, mut frame) = if vortex
+            && !self.dead()
+            && model.clip(&db.vfs, db, 912).is_some()
+        {
             // CRole::SetActionData forces action 912 for every living state while status 46 is set.
             let frames = model.frames(&db.vfs, db, 912).max(1) as f32;
-            (
-                912,
-                (((now / f64::from(ATTACK_FRAME_MS)) % f64::from(frames)) as f32).max(0.0),
-            )
+            let frame = (now / f64::from(ATTACK_FRAME_MS)) % f64::from(frames);
+            (912, (frame as f32).max(0.0))
         } else if let Some((cast_action, start, ms)) = self.cast_anim
             && matches!(self.act, Act::Move { .. })
             && now - start < f64::from(ms)
@@ -2028,10 +1943,8 @@ impl Hero {
                         (STAND, STAND_MS)
                     };
                     let frames = model.frames(&db.vfs, db, action) as f32;
-                    (
-                        action,
-                        (((now - since) as f32 / frame_ms) % frames).max(0.0),
-                    )
+                    let frame = ((now - since) as f32 / frame_ms) % frames;
+                    (action, frame.max(0.0))
                 }
                 Act::Move { frame, action } => {
                     if flying && model.clip(&db.vfs, db, 510).is_some() {
@@ -2053,14 +1966,8 @@ impl Hero {
                     frames,
                 } => {
                     let frame = ((now - since) as f32 / GESTURE_FRAME_MS).max(0.0);
-                    (
-                        action,
-                        if gesture_loop(action) == Some(action) {
-                            frame % frames
-                        } else {
-                            frame
-                        },
-                    )
+                    let loops = gesture_loop(action) == Some(action);
+                    (action, if loops { frame % frames } else { frame })
                 }
                 Act::Dash {
                     action,
@@ -2070,14 +1977,11 @@ impl Hero {
                     ..
                 } => {
                     if self.mounted
-                        && let Some((m_act, m_start, m_step)) = mount_stride
-                        && let Some(mc) = model.clip(&db.vfs, db, m_act)
+                        && let Some((stride, from, step)) = mount_stride
+                        && let Some(clip) = model.clip(&db.vfs, db, stride)
                     {
-                        let frames = mc.frames.max(1) as f32;
-                        mount_pose = Some((
-                            m_act,
-                            ((m_start + (now - start).max(0.0) as f32 / m_step) % frames).max(0.0),
-                        ));
+                        let frame = from + (now - start).max(0.0) as f32 / step;
+                        mount_pose = Some((stride, (frame % clip.frames.max(1) as f32).max(0.0)));
                     }
                     (action, (now - start) as f32 / frame_ms)
                 }
@@ -2088,12 +1992,11 @@ impl Hero {
                     ..
                 } => {
                     // Only a bow has a shot of its own in the air; the rest would stand still.
-                    let action = if flying && matches!(action, 401..=404) && model.stance() == 500 {
-                        520
-                    } else {
-                        action
-                    };
-                    (action, pace.frame((now - start) as f32))
+                    let shot = flying && matches!(action, 401..=404) && model.stance() == 500;
+                    (
+                        if shot { 520 } else { action },
+                        pace.frame((now - start) as f32),
+                    )
                 }
                 Act::Dead { since } => {
                     let fell = model.frames(&db.vfs, db, DIE) as f32;
@@ -2101,10 +2004,8 @@ impl Hero {
                     if frame < fell {
                         (DIE, frame)
                     } else if model.clip(&db.vfs, db, LIE).is_some() {
-                        (
-                            LIE,
-                            (frame - fell) % model.frames(&db.vfs, db, LIE).max(1) as f32,
-                        )
+                        let frames = model.frames(&db.vfs, db, LIE).max(1) as f32;
+                        (LIE, (frame - fell) % frames)
                     } else {
                         (DIE, (fell - 1.0).max(0.0))
                     }
@@ -2112,7 +2013,7 @@ impl Hero {
             }
         };
         // The two follow-up motions straddle the server hits. They must not extend the attack lock.
-        let (action, frame) = if let Some((start, first, gap)) = self.combo
+        if let Some((start, first, gap)) = self.combo
             && (matches!(self.act, Act::Stand { .. })
                 || matches!(self.act, Act::Attack { start: t, .. } if t == start))
             && let phase = (now - start - rules::skill::BLOW_MS) / gap - 0.5
@@ -2125,18 +2026,14 @@ impl Hero {
             };
             let group = first - (first - 401) % count;
             let next = group + (first - group + 1 + phase as u32) % count;
-            let clip = if model.frames(&db.vfs, db, next) > 1 {
+            action = if model.frames(&db.vfs, db, next) > 1 {
                 next
             } else {
                 first
             };
-            (
-                clip,
-                phase.fract() as f32 * model.frames(&db.vfs, db, clip).saturating_sub(1) as f32,
-            )
-        } else {
-            (action, frame)
-        };
+            let last = model.frames(&db.vfs, db, action).saturating_sub(1);
+            frame = phase.fract() as f32 * last as f32;
+        }
         let shown = [
             Some(action),
             mount_pose.map(|(action, _)| action),
@@ -2168,18 +2065,15 @@ impl Hero {
             let inv = 1.0 - s;
             let rad = self.facing.to_radians();
             let side = Vec2::new(rad.cos(), rad.sin());
-            let lift = if s < 0.62 {
+            let (lift, pitch) = if s < 0.62 {
                 let u = s / 0.62;
-                34.0 * (1.0 - u * u)
+                (34.0 * (1.0 - u * u), -8.0 * (1.0 - u))
             } else {
                 let u = (s - 0.62) / 0.38;
-                -5.0 * (PI * u).sin() * (1.0 - u * 0.5)
-            };
-            let pitch = if s < 0.62 {
-                -8.0 * (1.0 - s / 0.62)
-            } else {
-                let u = (s - 0.62) / 0.38;
-                14.0 * (PI * u).sin()
+                (
+                    -5.0 * (PI * u).sin() * (1.0 - u * 0.5),
+                    14.0 * (PI * u).sin(),
+                )
             };
             let roll = 14.0 * (PI * s).sin() * inv;
             let shift = side * 18.0 * (PI * s).sin() * (1.0 - s * 0.3);
