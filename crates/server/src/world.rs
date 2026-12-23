@@ -1920,18 +1920,23 @@ impl World {
             return;
         };
         let now = self.now();
-        if p.dead()
-            || item.map != p.hero.map
-            || far(item.cell, p.cell()) > 1
-            || now >= item.expires
-            || (now < item.expires - GROUND_MS + LOOT_OWNER_MS
-                && item
-                    .owner
-                    .is_some_and(|owner| owner != id && !self.shares_loot(p, owner, item.stack)))
+        if p.dead() || item.map != p.hero.map || far(item.cell, p.cell()) > 1 || now >= item.expires
         {
             return;
         }
+        if now < item.expires - GROUND_MS + LOOT_OWNER_MS
+            && item
+                .owner
+                .is_some_and(|owner| owner != id && !self.shares_loot(p, owner, item.stack))
+        {
+            p.notice("loot_not_yours");
+            return;
+        }
         let stack = item.stack;
+        if p.inv().free_spot(stack[0]).is_none() {
+            p.notice(BAG_FULL);
+            return;
+        }
         if !self.edit_items(id, |hero| {
             let inv =
                 rules::gear::Inventory::from_stacks(&hero.bag, &hero.worn, &hero.alt, hero.alt_on);

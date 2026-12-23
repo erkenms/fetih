@@ -740,6 +740,8 @@ struct Game {
     map_icons: tq::map::AniTable,
     ground: Vec<GroundItem>,
     pickup: Option<u32>,
+    /// What the pick-up key last went for.
+    picked: Option<u32>,
     /// Empty booth flag we are walking to: `(npc_id, seat_cell)`.
     pending_booth: Option<(u32, IVec2)>,
     kinds: &'static HashMap<String, Kind>,
@@ -1098,6 +1100,7 @@ impl Game {
             map_icons,
             ground: Vec::new(),
             pickup: None,
+            picked: None,
             pending_booth: None,
             kinds,
             monsters: Vec::new(),
@@ -4207,6 +4210,32 @@ impl Game {
         let Some(i) = self.ground_at(world_pos) else {
             return false;
         };
+        self.go_pick_up(i, now);
+        true
+    }
+
+    /// Goes to the nearest thing on the ground, or past one it stands on and couldn't take.
+    fn pick_up_nearest(&mut self, now: f64) -> bool {
+        const REACH: i32 = 12;
+        let away = |g: &GroundItem| (g.cell - self.hero.cell).abs().max_element();
+        let nearest = (0..self.ground.len())
+            .filter(|&i| away(&self.ground[i]) <= REACH)
+            .min_by_key(|&i| {
+                let g = &self.ground[i];
+                (self.picked == Some(g.id), away(g))
+            });
+        let Some(i) = nearest.filter(|_| !self.hero.dead()) else {
+            return false;
+        };
+        self.end_trip();
+        self.target = None;
+        self.landing_action = None;
+        self.picked = Some(self.ground[i].id);
+        self.go_pick_up(i, now);
+        true
+    }
+
+    fn go_pick_up(&mut self, i: usize, now: f64) {
         let cell = self.ground[i].cell;
         self.pickup = Some(self.ground[i].id);
         if self.hero.cell != cell {
@@ -4215,7 +4244,6 @@ impl Game {
         } else {
             self.hero.halt();
         }
-        true
     }
 
     fn ground_item_section<'a>(
@@ -7133,6 +7161,7 @@ impl Game {
             }
             Sit => return self.perform_action(LandingAction::Gesture(hero::SIT), now),
             Attack => return self.perform_action(LandingAction::Attack, now),
+            PickUp => return self.pick_up_nearest(now),
             Skill(k) => {
                 let (Some(id), Some(p)) = (self.ui.quick[k], mouse) else {
                     return false;

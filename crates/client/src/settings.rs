@@ -140,6 +140,7 @@ pub(crate) enum Action {
     Charge,
     Attack,
     Secondary,
+    PickUp,
     Sit,
     Ride,
     Step(KeyCode),
@@ -190,6 +191,7 @@ const CONTROLS: &[(Action, &str, Binding)] = {
                 modifier: Modifier::Plain,
             },
         ),
+        (PickUp, "bind_pick_up", key(KeyF)),
         (Sit, "bind_sit", key(Space)),
         (Ride, "bind_ride", key(KeyG)),
         (Inventory, "bind_inventory", key(KeyI)),
@@ -895,8 +897,8 @@ mod tests {
         assert!(g.settings.escape());
         assert!(g.settings.open);
         g.settings.pending = Some(Pending::Listen(q));
-        assert!(g.capture_binding(key(KeyF)));
-        assert_eq!(g.ui.prefs.cap(Action::Skill(0)), "F");
+        assert!(g.capture_binding(key(KeyH)));
+        assert_eq!(g.ui.prefs.cap(Action::Skill(0)), "H");
         assert!(!g.capture_binding(key(KeyQ)));
         assert!(g.settings.escape());
         assert!(!g.settings.open);
@@ -915,12 +917,12 @@ mod tests {
         g.release_button(b.button);
         assert!(g.arrow_keys.is_empty());
         let walk = g.ui.prefs.find(click(Modifier::Plain)).unwrap();
-        g.ui.prefs.assign(walk, key(KeyF));
-        g.press_binding(key(KeyF), Some(g.hero.pos + Vec2::X * 50.), 1.);
-        assert_eq!(g.held, Some(Button::Key(KeyF)));
+        g.ui.prefs.assign(walk, key(KeyH));
+        g.press_binding(key(KeyH), Some(g.hero.pos + Vec2::X * 50.), 1.);
+        assert_eq!(g.held, Some(Button::Key(KeyH)));
         g.release_button(Button::Mouse(MouseButton::Left));
         assert!(g.held.is_some());
-        g.release_button(Button::Key(KeyF));
+        g.release_button(Button::Key(KeyH));
         assert!(g.held.is_none());
     }
 }
