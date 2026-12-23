@@ -1719,19 +1719,39 @@ impl Levels {
 /// picture is in it.
 type Loaded = (Levels, Vec2, [f32; 4]);
 
-fn load(vfs: &Vfs, path: &str, bc: bool) -> Option<Loaded> {
-    if bc && let Some(copy) = vfs.hd(path) {
+/// How a device takes the pack's upscaled copies.
+#[derive(Clone, Copy, PartialEq)]
+enum Copies {
+    Packed,
+    /// For a processor that draws.
+    Unpacked,
+    /// It has no BC7: the pictures' original size, which takes less memory than unpacked ones.
+    Shrunk,
+}
+
+fn load(vfs: &Vfs, path: &str, copies: Copies) -> Option<Loaded> {
+    if copies != Copies::Shrunk
+        && let Some(copy) = vfs.hd(path)
+    {
         let (w, h) = copy.original;
         let (u, v) = (
             copy.border as f32 / copy.width as f32,
             copy.border as f32 / copy.height as f32,
         );
+        let count = copy.width.max(copy.height).ilog2() + 1;
+        let (format, data) = if copies == Copies::Packed {
+            (wgpu::TextureFormat::Bc7RgbaUnormSrgb, copy.data)
+        } else {
+            let levels = (0..count).map(|l| Some(copy.unpacked(l)?.2));
+            let data = levels.collect::<Option<Vec<_>>>()?.concat();
+            (wgpu::TextureFormat::Rgba8UnormSrgb, data)
+        };
         let levels = Levels {
-            format: wgpu::TextureFormat::Bc7RgbaUnormSrgb,
+            format,
             width: copy.width,
             height: copy.height,
-            count: copy.width.max(copy.height).ilog2() + 1,
-            data: copy.data,
+            count,
+            data,
         };
         return Some((
             levels,
@@ -1944,15 +1964,20 @@ impl Gfx {
         let (requests, jobs) = channel::<String>();
         let (done, loaded) = channel();
         let jobs = Arc::new(Mutex::new(jobs));
-        let bc = device
-            .features()
-            .contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
+        let bc = wgpu::Features::TEXTURE_COMPRESSION_BC;
+        let copies = if device.adapter_info().device_type == wgpu::DeviceType::Cpu {
+            Copies::Unpacked
+        } else if device.features().contains(bc) {
+            Copies::Packed
+        } else {
+            Copies::Shrunk
+        };
         for _ in 0..4 {
             let (jobs, done, vfs) = (jobs.clone(), done.clone(), vfs.clone());
             let next = move || jobs.lock().unwrap().recv();
             std::thread::spawn(move || {
                 while let Ok(path) = next() {
-                    let img = load(&vfs, &path, bc);
+                    let img = load(&vfs, &path, copies);
                     if done.send((path, img)).is_err() {
                         break;
                     }

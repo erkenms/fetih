@@ -360,9 +360,9 @@ impl Vfs {
 }
 
 impl Hd {
-    fn shrunk(&self) -> Option<crate::tex::Rgba> {
-        let (w, h) = self.original;
-        let level = ((self.width - 2 * self.border) / w).ilog2();
+    /// A level's size and its pixels, for a processor to draw with: it would unpack a BC7 texel
+    /// each time it reads one.
+    pub fn unpacked(&self, level: u32) -> Option<(u32, u32, Vec<u8>)> {
         let size = |n: u32, level: u32| (n >> level).max(1);
         let from: usize = (0..level)
             .map(|l| size(self.width, l).div_ceil(4) * size(self.height, l).div_ceil(4) * 16)
@@ -376,6 +376,17 @@ impl Hd {
             let (x, y) = (i % (wide / 4) * 4, i / (wide / 4) * 4);
             bcdec_rs::bc7(block, &mut whole[(y * wide + x) * 4..], wide * 4);
         }
+        let row = across as usize * 4;
+        let lines = whole.chunks_exact(wide * 4).take(down as usize);
+        let pixels = lines.flat_map(|line| &line[..row]).copied().collect();
+        Some((across, down, pixels))
+    }
+
+    fn shrunk(&self) -> Option<crate::tex::Rgba> {
+        let (w, h) = self.original;
+        let level = ((self.width - 2 * self.border) / w).ilog2();
+        let (across, _, whole) = self.unpacked(level)?;
+        let wide = across as usize;
         let edge = (self.border >> level) as usize;
         let pixels = (edge..edge + h as usize)
             .flat_map(|y| &whole[(y * wide + edge) * 4..][..w as usize * 4])

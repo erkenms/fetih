@@ -67,6 +67,9 @@ pub struct Renderer {
 // Pages show images at half their pixel size, sharp on 2x screens.
 const DPI: f32 = 2.0;
 
+/// Where on the page a figure moves, with the longest weapons: from where, and how big.
+const MOVES: [Vec2; 2] = [Vec2::new(0., 70.), Vec2::new(240., 310.)];
+
 impl Renderer {
     pub fn new() -> Result<Self> {
         let vfs = Arc::new(Vfs::pack(&tq::pack_dir())?);
@@ -109,7 +112,9 @@ impl Renderer {
         let end = ui.at("0-451").context("attributes")? + ui.size("0-451");
         let size = ui.size("0-131").max(end - origin);
         let frames = model.frames(vfs, db, crate::SHEET_ACTION).max(1);
-        let image = animation(frames, |now| {
+        let (from, area) = (origin + MOVES[0], MOVES[1]);
+        let at = (MOVES[0] * DPI).as_uvec2();
+        let image = animation(frames, at, |now| {
             ui.clock = now;
             capture(gfx, |gfx, f| {
                 ui.hot.clear();
@@ -118,7 +123,11 @@ impl Renderer {
                 if let Some((feet, _)) = ui.figure() {
                     sheet_figure(&mut model, vfs, db, effects, gfx, f, feet, now);
                 }
-                (origin, size)
+                if now == 0. {
+                    (origin, size)
+                } else {
+                    (from, area)
+                }
             })
         })?;
         let mut tips = Vec::new();
@@ -202,9 +211,11 @@ fn capture(
     }
 }
 
-// APNG replaces only the changing rectangle, keeping text and borders in the first frame.
+// APNG replaces only the changing rectangle, keeping text and borders in the first frame. The
+// other frames are drawn only from `at` on.
 fn animation(
     frames: u32,
+    at: glam::UVec2,
     mut draw: impl FnMut(f64) -> Result<image::RgbaImage>,
 ) -> Result<Vec<u8>> {
     let mut prev = draw(0.)?;
@@ -219,6 +230,10 @@ fn animation(
     writer.write_image_data(&prev)?;
     for i in 1..frames {
         let next = draw(f64::from(i) * f64::from(crate::SHEET_FRAME_MS))?;
+        let (w, h) = next.dimensions();
+        if i == 1 {
+            prev = image::imageops::crop_imm(&prev, at.x, at.y, w, h).to_image();
+        }
         let (mut x, mut y, mut right, mut bottom) = (w - 1, h - 1, 0, 0);
         for (a, b, p) in next.enumerate_pixels() {
             if p != prev.get_pixel(a, b) {
@@ -232,7 +247,7 @@ fn animation(
         let height = bottom.saturating_sub(y) + 1;
         writer.reset_frame_position()?;
         writer.set_frame_dimension(width, height)?;
-        writer.set_frame_position(x, y)?;
+        writer.set_frame_position(at.x + x, at.y + y)?;
         writer
             .write_image_data(&image::imageops::crop_imm(&next, x, y, width, height).to_image())?;
         prev = next;
