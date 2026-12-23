@@ -145,7 +145,7 @@ impl World {
     fn is_guard(&self, id: u32) -> bool {
         self.monsters
             .get(&id)
-            .is_some_and(|m| m.hp > 0 && self.kinds[&self.spawns[m.spawn].kind].guard)
+            .is_some_and(|m| m.hp > 0 && m.kind.guard)
     }
 
     fn duty(&mut self, id: u32) -> &mut Duty {
@@ -324,7 +324,7 @@ impl World {
     fn look_out(&mut self, id: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell, home, clear) = (m.map, m.cell, m.home, self.clear(m));
-        let sight = self.kinds[&self.spawns[m.spawn].kind].sight;
+        let sight = m.kind.sight;
         let current = match m.duty.target {
             Some(Target::Hero(q)) => Some(paces(self.players[&q].cell(), cell)),
             _ => None,
@@ -355,7 +355,7 @@ impl World {
             .near(map, cell, CLEAR)
             .filter(|q| {
                 let m = &self.monsters[q];
-                let kind = &self.kinds[&self.spawns[m.spawn].kind];
+                let kind = m.kind;
                 m.hp > 0 && !kind.guard && !kind.passive && paces(m.cell, home) <= clear
             })
             .map(|q| {
@@ -459,11 +459,7 @@ impl World {
 
     /// Hero `by` hit monster `id`: if a guard, that's a crime it answers at once.
     pub(super) fn defy_guard(&mut self, by: u32, id: u32, now: f64) {
-        if !self
-            .monsters
-            .get(&id)
-            .is_some_and(|m| self.kinds[&self.spawns[m.spawn].kind].guard)
-        {
+        if !self.monsters.get(&id).is_some_and(|m| m.kind.guard) {
             return;
         }
         self.turn_criminal(by, now);
@@ -505,7 +501,7 @@ impl World {
             _ => real,
         };
         let (cell, next_swing, next_step) = (m.cell, m.next_swing, m.next_step);
-        let reach = self.kinds[&self.spawns[m.spawn].kind].reach;
+        let reach = m.kind.reach;
         let (moving, pace, next_leap) = (m.duty.moving, m.duty.pace, m.duty.next_leap);
         let gap = paces(at, cell);
         let flying = match target {

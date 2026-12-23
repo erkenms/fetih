@@ -48,6 +48,11 @@ impl Change {
     }
 }
 
+fn monster(key: &str) -> Result<&'static data::Monster> {
+    let kind = data::get().monsters.get(key);
+    kind.with_context(|| format!("no monster {key}"))
+}
+
 impl World {
     pub(super) fn set_blocked(
         &mut self,
@@ -272,11 +277,7 @@ impl World {
 
     pub(super) fn place_spawn(&mut self, gm: u32, id: Option<u32>, area: SpawnArea) -> Result<()> {
         let map = self.players[&gm].hero.map;
-        ensure!(
-            self.kinds.contains_key(&area.monster),
-            "no monster {}",
-            area.monster
-        );
+        let kind = monster(&area.monster)?;
         ensure!(
             (0..=60).contains(&area.spread) && area.amount <= 100 && area.respawn_secs > 0,
             "out of range"
@@ -310,7 +311,7 @@ impl World {
             spread: area.spread,
             amount: area.amount,
             respawn_ms: f64::from(area.respawn_secs) * 1000.0,
-            kind: area.monster,
+            kind,
             toml: Some(spawn.1),
             once: false,
         };
@@ -377,7 +378,7 @@ impl World {
 
     pub(super) fn spawn_monster(&mut self, gm: u32, monster: String, cell: Cell) -> Result<()> {
         let map = self.players[&gm].hero.map;
-        ensure!(self.kinds.contains_key(&monster), "no monster {monster}");
+        let kind = self::monster(&monster)?;
         ensure!(self.walkable(map, IVec2::from_array(cell)), "not walkable");
         let spawn = Spawn {
             dir: 0,
@@ -386,7 +387,7 @@ impl World {
             spread: 0,
             amount: 1,
             respawn_ms: 5000.0,
-            kind: monster,
+            kind,
             toml: None,
             once: true,
         };
@@ -549,7 +550,7 @@ impl World {
             .filter(|(_, s)| s.map == map && s.toml.is_some())
             .map(|(i, s)| {
                 let area = SpawnArea {
-                    monster: s.kind.clone(),
+                    monster: s.kind.key.clone(),
                     at: s.at.to_array(),
                     dir: s.dir,
                     spread: s.spread,

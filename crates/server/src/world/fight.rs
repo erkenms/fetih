@@ -390,7 +390,7 @@ impl World {
                             && m.map == p.hero.map
                             && rules::pk::may_attack_monster(
                                 p.hero.pk_mode,
-                                self.kinds[&self.spawns[m.spawn].kind].guard,
+                                m.kind.guard,
                                 p.fight.guards || m.duty.after(by),
                             )
                     })
@@ -661,9 +661,10 @@ impl World {
         let impact = SkillImpact::Hold { secs, disarm };
         match target {
             Target::Monster(m) => {
-                let stands = self.monsters.get(&m).is_none_or(|m| {
-                    now < m.marks.steady_at || self.kinds[&self.spawns[m.spawn].kind].immovable()
-                });
+                let stands = self
+                    .monsters
+                    .get(&m)
+                    .is_none_or(|m| now < m.marks.steady_at || m.kind.immovable());
                 if !stands {
                     self.mark_monster(by, m, Some(spell), impact, now);
                 }
@@ -827,7 +828,7 @@ impl World {
         let Some(m) = self.monsters.get(&id) else {
             return;
         };
-        let kind = &self.kinds[&self.spawns[m.spawn].kind];
+        let kind = m.kind;
         // Neither gives anything, nor goes for what hits it as monsters do.
         let guard = kind.guard;
         let passive = kind.passive || guard;
@@ -1588,9 +1589,7 @@ impl World {
             && near(reach)
         {
             let stays = match target {
-                Target::Monster(m) => {
-                    self.kinds[&self.spawns[self.monsters[&m].spawn].kind].immovable()
-                }
+                Target::Monster(m) => self.monsters[&m].kind.immovable(),
                 Target::Hero(_) => false,
             };
             let map = p.hero.map;
@@ -1912,7 +1911,7 @@ impl World {
         let Some(m) = self.monsters.get(&monster).filter(|m| m.hp > 0) else {
             return;
         };
-        let kind = &self.kinds[&self.spawns[m.spawn].kind];
+        let kind = m.kind;
         let reach = kind.reach + if kind.guard { super::guard::LUNGE } else { 1 };
         let (map, cell, (lo, hi)) = (m.map, m.cell, kind.attack);
         match target {
