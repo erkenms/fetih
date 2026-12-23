@@ -588,7 +588,12 @@ mod inventory_tests {
         };
         let ui = &mut game.ui;
         ui.screen = Vec2::new(1280.0, 720.0);
-        ui.open_shop(1, vec![data::get().items["stancher"]], Profession(10));
+        ui.open_shop(
+            1,
+            String::new(),
+            vec![data::get().items["stancher"]],
+            Profession(10),
+        );
         ui.open_lower("152");
         let start = ui.at("0-152").unwrap();
         assert!(start.y >= WINDOW_TOP.floor());
@@ -1076,7 +1081,7 @@ mod inventory_tests {
         };
         let ui = &mut game.ui;
         let stock = vec![data::get().items["stancher"]];
-        let open = |ui: &mut Ui| ui.open_shop(1, stock.clone(), Profession(10));
+        let open = |ui: &mut Ui| ui.open_shop(1, String::new(), stock.clone(), Profession(10));
 
         // Opened by the shop, the bag goes with its close button, Escape or the server.
         ui.bag = false;
@@ -1544,6 +1549,7 @@ fn shop_category(id: u32) -> ShopTab {
 
 struct ShopUi {
     npc: u32,
+    name: String,
     items: Vec<u32>,
     tabs: Vec<ShopTab>,
     tab: ShopTab,
@@ -1557,8 +1563,8 @@ impl ShopUi {
     fn top(&self) -> f32 {
         match self.tabs.len() {
             0 | 1 => GRID_AT.y,
-            2..=5 => 40.0,
-            _ => 66.0,
+            2..=5 => 62.0,
+            _ => 88.0,
         }
     }
 
@@ -1582,6 +1588,7 @@ impl ShopUi {
         };
         let mut shop = Self {
             npc,
+            name: String::new(),
             items,
             tabs,
             tab,
@@ -5167,11 +5174,14 @@ impl Ui {
         }
     }
 
-    pub fn open_shop(&mut self, npc: u32, items: Vec<u32>, profession: Profession) {
+    pub fn open_shop(&mut self, npc: u32, name: String, items: Vec<u32>, profession: Profession) {
         let opened = self.npc_opens_bag();
         self.close_bank();
         self.bless = None;
-        let shop = ShopUi::new(npc, items, profession);
+        let shop = ShopUi {
+            name,
+            ..ShopUi::new(npc, items, profession)
+        };
         let bottom = shop.top() + SHOP_ROWS as f32 * GRID;
         let right = GRID_AT.x + SHOP_COLS as f32 * GRID;
         for (key, x, y) in [
@@ -5220,8 +5230,9 @@ impl Ui {
         let Some(shop) = &self.shop else { return };
         let Some(at) = self.at("0-152") else { return };
         let size = self.size("0-152");
-        self.panel(gfx, f, at, size);
-        self.hot.push(("0-152".into(), at, size, false));
+        let name = shop.name.clone();
+        self.titled_panel(gfx, f, "0-152", (at, size), &name, false, dpi);
+        let Some(shop) = &self.shop else { return };
         let (page, selling, count) = (shop.page, shop.selling, shop.pages.len());
         let has_prev = page > 0;
         let has_next = page + 1 < count;
@@ -5237,7 +5248,7 @@ impl Ui {
                 let mut pos = at
                     + Vec2::new(
                         ((size.x - step * tabs.len() as f32) / 2.0).round(),
-                        10.0 + row as f32 * 26.0,
+                        32.0 + row as f32 * 26.0,
                     );
                 for (col, &tab) in tabs.iter().enumerate() {
                     let key = format!("shop_tab {}", row * per_row + col);

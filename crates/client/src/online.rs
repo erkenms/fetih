@@ -1271,7 +1271,11 @@ impl Game {
             }
             Down::MarryRequest { from, name } => self.ui.marry_request(from, name),
             Down::MarryRequestGone(from) => self.ui.marry_request_gone(from),
-            Down::ShopOpen { npc, items } => self.ui.open_shop(npc, items, self.hero.profession),
+            Down::ShopOpen { npc, items } => {
+                let keeper = o.npcs.iter().find(|n| n.id == npc);
+                let name = keeper.map_or(String::new(), |n| n.name.clone());
+                self.ui.open_shop(npc, name, items, self.hero.profession);
+            }
             Down::ShopClose => self.ui.close_shop(),
             Down::NpcAppear {
                 id,
