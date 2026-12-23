@@ -95,6 +95,23 @@ impl<'a> Pen<'a> {
         self.text(font, s, at, px, color);
     }
 
+    /// Text in a round, soft edge of the colour `edge`.
+    pub fn ringed(
+        &mut self,
+        font: &Font,
+        s: &str,
+        at: Vec2,
+        px: f32,
+        color: [f32; 4],
+        edge: [f32; 4],
+    ) {
+        for i in 0..8 {
+            let off = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4) * 1.2;
+            self.text(font, s, at + off, px, edge);
+        }
+        self.text(font, s, at, px, color);
+    }
+
     /// A picture over a box, once it's loaded: false until then.
     pub fn picture(&mut self, path: &str, at: Vec2, size: Vec2) -> bool {
         self.tinted(path, at, size, WHITE)

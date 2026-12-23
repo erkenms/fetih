@@ -16,6 +16,7 @@ use crate::monster::Monster;
 use crate::online::Npc;
 use crate::panel::mark;
 use crate::text::PX;
+use crate::ui::world_rect;
 use crate::world::World;
 use crate::{Game, WORLD_HEIGHT};
 
@@ -69,6 +70,20 @@ pub(crate) enum New {
     Revive,
     /// Where a portal on another map lands.
     Landing,
+}
+
+impl New {
+    /// Its marks' colour, and what its name says.
+    fn shown(&self) -> ([f32; 4], String) {
+        match self {
+            New::Npc(npc) => (NPC, npc.name.clone()),
+            New::Spawn(s) => (MONSTER, spawn_name(s)),
+            New::Monster(key) => (MONSTER, monster_name(key).to_owned()),
+            New::Portal(to) => (PORTAL, format!("→ {}", to.get().name)),
+            New::Revive => (REVIVE, "Revive".into()),
+            New::Landing => (PORTAL, "Portal lands here".into()),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -220,11 +235,6 @@ impl Editor {
     }
 }
 
-fn ground(w: &World) -> (Vec2, Vec2) {
-    let size = Vec2::new(w.tiles_w as f32, w.tiles_h as f32) * w.tile_px;
-    (w.tile_origin, size)
-}
-
 /// The `k`th of a spawn's figures: where it stands and which way it looks, always the same.
 fn figure_at(world: &World, s: &net::SpawnArea, k: u32) -> Option<(IVec2, u8)> {
     if s.spread == 0 {
@@ -246,6 +256,10 @@ fn figure_at(world: &World, s: &net::SpawnArea, k: u32) -> Option<(IVec2, u8)> {
 
 fn monster_name(key: &str) -> &str {
     data::get().monsters.get(key).map_or(key, |m| &m.name)
+}
+
+fn spawn_name(s: &net::SpawnArea) -> String {
+    format!("{} ×{}", monster_name(&s.monster), s.amount)
 }
 
 impl Game {
@@ -306,7 +320,7 @@ impl Game {
 
     /// The zoom that shows the whole map.
     fn farthest(&self) -> f32 {
-        let (_, size) = ground(&self.world);
+        let (_, size) = world_rect(&self.world);
         let fit = (self.open_view().1 / size).min_element() * 0.95;
         (fit * WORLD_HEIGHT / self.gm.editor.view.y.max(1.0)).min(1.0)
     }
@@ -319,7 +333,7 @@ impl Game {
     }
 
     pub(crate) fn whole_map(&mut self) {
-        let (at, size) = ground(&self.world);
+        let (at, size) = world_rect(&self.world);
         self.fly(at + size / 2.0, self.farthest());
     }
 
@@ -428,7 +442,7 @@ impl Game {
         }
         // Cells go on past the ground's picture, and things stand there.
         let w = &self.world;
-        let (lo, size) = ground(w);
+        let (lo, size) = world_rect(w);
         let cells = Vec2::new(64.0 * w.width as f32, 32.0 * w.height as f32);
         let look = &mut self.gm.editor.look;
         *look = look.clamp(lo.min(Vec2::ZERO), (lo + size).max(cells));
@@ -446,20 +460,14 @@ impl Game {
             return;
         };
         let o = &self.online;
+        let at = cell.to_array();
+        let npcs = o.edit_npcs.iter().filter(|n| n.2 == cell).map(|n| n.0);
+        let spawns = o.spawns.iter().filter(|s| s.1.at == at).map(|s| s.0);
+        let portals = o.edit_portals.iter().filter(|p| p.1.at == at).map(|p| p.0);
         let found = match kind {
-            Thing::Npc(_) => {
-                let at = o.edit_npcs.iter().filter(|n| n.2 == cell);
-                at.map(|n| n.0).max().map(Thing::Npc)
-            }
-            Thing::Spawn(_) => {
-                let at = o.spawns.iter().filter(|s| s.1.at == cell.to_array());
-                at.map(|s| s.0).max().map(Thing::Spawn)
-            }
-            _ => {
-                let at = o.edit_portals.iter();
-                let at = at.filter(|p| p.1.at == cell.to_array());
-                at.map(|p| p.0).max().map(Thing::Portal)
-            }
+            Thing::Npc(_) => npcs.max().map(Thing::Npc),
+            Thing::Spawn(_) => spawns.max().map(Thing::Spawn),
+            _ => portals.max().map(Thing::Portal),
         };
         if found.is_some() {
             self.gm.editor.awaiting = None;
@@ -577,19 +585,17 @@ impl Game {
     }
 
     pub(crate) fn duplicate(&mut self) {
-        let Some(thing) = self.gm.editor.picked else {
-            return;
-        };
-        let new = match thing {
-            Thing::Npc(id) => self.edit_npc(id).map(|n| {
+        let new = match self.gm.editor.picked {
+            Some(Thing::Npc(id)) => self.edit_npc(id).map(|(_, npc, _)| {
+                let (key, shop) = (String::new(), false);
                 New::Npc(net::NpcEdit {
-                    key: String::new(),
-                    shop: false,
-                    ..n.1.clone()
+                    key,
+                    shop,
+                    ..npc.clone()
                 })
             }),
-            Thing::Spawn(id) => self.edit_spawn(id).cloned().map(New::Spawn),
-            Thing::Portal(id) => self.edit_portal(id).map(|p| New::Portal(p.to)),
+            Some(Thing::Spawn(id)) => self.edit_spawn(id).cloned().map(New::Spawn),
+            Some(Thing::Portal(id)) => self.edit_portal(id).map(|p| New::Portal(p.to)),
             _ => None,
         };
         if new.is_some() {
@@ -632,11 +638,8 @@ impl Game {
 
     pub(crate) fn edit_history(&mut self, redo: bool) {
         if self.gm.editor.stroke.take().is_none() {
-            self.send_command(if redo {
-                net::Command::Redo
-            } else {
-                net::Command::Undo
-            });
+            use net::Command::{Redo, Undo};
+            self.send_command(if redo { Redo } else { Undo });
         }
     }
 
@@ -693,7 +696,7 @@ impl Game {
         true
     }
 
-    /// Stands an NPC where its record has it.
+    /// Stands an NPC where its record has it, or where it is dragged to.
     fn stand(&mut self, thing: Thing) {
         if let Thing::Npc(id) = thing
             && let Some(cell) = self.cell_of(thing)
@@ -730,10 +733,8 @@ impl Game {
             KeyCode::KeyV => self.gm.editor.tool = Tool::Select,
             KeyCode::KeyB | KeyCode::KeyO => {
                 self.take_up(None);
-                self.gm.editor.tool = match key {
-                    KeyCode::KeyB => Tool::Block,
-                    _ => Tool::Open,
-                };
+                let block = key == KeyCode::KeyB;
+                self.gm.editor.tool = if block { Tool::Block } else { Tool::Open };
             }
             KeyCode::BracketLeft | KeyCode::BracketRight => {
                 let by = if key == KeyCode::BracketLeft { -1 } else { 1 };
@@ -745,9 +746,8 @@ impl Game {
             KeyCode::KeyF => self.focus_picked(),
             KeyCode::Equal | KeyCode::NumpadAdd => self.editor_zoom(1.25, false),
             KeyCode::Minus | KeyCode::NumpadSubtract => self.editor_zoom(0.8, false),
-            KeyCode::Comma | KeyCode::Period => {
-                self.turn(if key == KeyCode::Comma { -1 } else { 1 });
-            }
+            KeyCode::Comma => self.turn(-1),
+            KeyCode::Period => self.turn(1),
             KeyCode::KeyW
             | KeyCode::KeyA
             | KeyCode::KeyS
@@ -815,12 +815,8 @@ impl Game {
         let reach = 11.0 * self.ui.scale / e.scale();
         if !e.far() {
             if e.layer(Layer::Npcs) {
-                let npc = crate::online::nearest_at(
-                    &self.online.npcs,
-                    p,
-                    |n| n.id != IN_HAND && self.edit_npc(n.id).is_some() && n.covers(p),
-                    |n| n.pos,
-                );
+                let on = |n: &Npc| n.id != IN_HAND && self.edit_npc(n.id).is_some() && n.covers(p);
+                let npc = crate::online::nearest_at(&self.online.npcs, p, on, |n| n.pos);
                 if let Some(i) = npc {
                     return Some(Thing::Npc(self.online.npcs[i].id));
                 }
@@ -830,16 +826,12 @@ impl Game {
                 return Some(Thing::Hero);
             }
         }
-        let near = |cell: IVec2, reach: f32| {
-            let d = (self.world.cell_to_world(cell) - p).length();
-            (d < reach).then_some(d)
-        };
         let wide = reach.max(if e.far() { 0.0 } else { 30.0 });
         let mut found: Option<(f32, Thing)> = None;
         let mut try_one = |thing: Thing, reach: f32| {
-            if let Some(d) = self.cell_of(thing).and_then(|c| near(c, reach))
-                && found.is_none_or(|(best, _)| d < best)
-            {
+            let cell = self.cell_of(thing);
+            let far = cell.map(|c| (self.world.cell_to_world(c) - p).length());
+            if let Some(d) = far.filter(|&d| d < found.map_or(reach, |f| f.0.min(reach))) {
                 found = Some((d, thing));
             }
         };
@@ -887,13 +879,14 @@ impl Game {
         let thing = self.thing_at(p);
         self.gm.editor.held = Some(match thing {
             Some(thing) => {
-                let at = self.cell_of(thing).unwrap_or(cell);
+                let off = self.cell_of(thing).unwrap_or(cell) - cell;
                 self.pick(Some(thing));
+                let to = None;
                 Held::Thing {
                     thing,
                     from,
-                    off: at - cell,
-                    to: None,
+                    off,
+                    to,
                 }
             }
             None => Held::Ground { from, moved: false },
@@ -902,10 +895,8 @@ impl Game {
 
     /// Starts moving the view with another button.
     pub(crate) fn editor_grab(&mut self) {
-        self.gm.editor.held = Some(Held::Ground {
-            from: self.ui.mouse,
-            moved: true,
-        });
+        let (from, moved) = (self.ui.mouse, true);
+        self.gm.editor.held = Some(Held::Ground { from, moved });
     }
 
     /// Puts what is in hand on `cell`, keeping it in hand for `more`.
@@ -985,15 +976,12 @@ impl Game {
                 to,
                 thing,
             }) => {
-                let Some(cell) = cell else { return };
-                if to.is_some() || (*from - mouse).length() > 4.0 {
-                    let cell = cell + *off;
-                    *to = Some(cell);
-                    if let Thing::Npc(id) = *thing
-                        && let Some(npc) = self.online.npcs.iter_mut().find(|n| n.id == id)
-                    {
-                        npc.put(&self.world, cell);
-                    }
+                if let Some(cell) = cell
+                    && (to.is_some() || (*from - mouse).length() > 4.0)
+                {
+                    *to = Some(cell + *off);
+                    let thing = *thing;
+                    self.stand(thing);
                 }
             }
             _ => {
@@ -1032,14 +1020,13 @@ impl Game {
 
     fn send_stroke(&mut self, cells: HashSet<IVec2>) {
         let blocked = self.gm.editor.tool == Tool::Block;
-        let cells: Vec<_> = cells
-            .into_iter()
-            .filter(|&c| self.world.walkable(c) == blocked)
-            .map(|c| c.to_array())
-            .collect();
+        let mut cells = Vec::from_iter(cells);
+        cells.retain(|&c| self.world.walkable(c) == blocked);
         if !cells.is_empty() {
+            let cells = cells.into_iter().map(|c| c.to_array()).collect();
+            let map = self.world.id;
             self.send_command(net::Command::SetBlocked {
-                map: self.world.id,
+                map,
                 cells,
                 blocked,
             });
@@ -1163,17 +1150,17 @@ impl Game {
                 Some(New::Spawn(s)) => {
                     spawns.push((IN_HAND, net::SpawnArea { at, ..s.clone() }));
                 }
-                Some(New::Monster(monster)) => spawns.push((
-                    IN_HAND,
-                    net::SpawnArea {
+                Some(New::Monster(monster)) => {
+                    let one = net::SpawnArea {
                         monster: monster.clone(),
                         at,
                         dir: 0,
                         spread: 0,
                         amount: 1,
                         respawn_secs: 1,
-                    },
-                )),
+                    };
+                    spawns.push((IN_HAND, one));
+                }
                 _ => {}
             }
         }
@@ -1229,12 +1216,12 @@ impl Game {
             gfx.upload_levels(&key, &levels);
             e.overview = None;
         }
-        let (at, size) = ground(&self.world);
+        let (at, size) = world_rect(&self.world);
         let f = &mut self.frame;
         f.clear();
         f.depth_origin = crate::gfx::ground_depth(camera.origin, 0.0);
         let key = if gfx.has(&key) { &key } else { "minimap" };
-        f.quad(key, at, size, [0.0, 0.0, 1.0, 1.0], WHITE);
+        f.quad(key, at, size, kit::WHOLE, WHITE);
         f.end_ground();
     }
 
@@ -1246,10 +1233,9 @@ impl Game {
         if !self.editing() && !placing {
             return;
         }
-        let mouse = self
-            .world_mouse()
-            .filter(|_| !self.ui.over_ui() && !self.gm.board.over(self.ui.mouse))
-            .map(|p| self.world.world_to_cell(p));
+        let free = !self.ui.over_ui() && !self.gm.board.over(self.ui.mouse);
+        let mouse = self.world_mouse().filter(|_| free);
+        let mouse = mouse.map(|p| self.world.world_to_cell(p));
         let half = Vec2::new(32.0, 16.0) * zoom;
         if self.editing() && self.gm.editor.layer(Layer::Blocked) {
             self.draw_blocked(gfx, camera, screen, half, far);
@@ -1267,15 +1253,8 @@ impl Game {
                 let at = center(c);
                 if c.x % stride == 0 && c.y % stride == 0 && on_screen(at, half) {
                     let height = self.world.tile(c).unwrap().altitude.to_string();
-                    tag(
-                        gfx,
-                        &mut f,
-                        &self.ui,
-                        &height,
-                        at - Vec2::Y * 7.0,
-                        CREAM,
-                        dpi,
-                    );
+                    let at = at - Vec2::Y * 7.0;
+                    tag(gfx, &mut f, &self.ui, &height, at, CREAM, dpi);
                 }
             }
         }
@@ -1294,8 +1273,7 @@ impl Game {
             let mut things: Vec<(Thing, String)> = Vec::new();
             if e.layer(Layer::Monsters) {
                 for (id, s) in &self.online.spawns {
-                    let name = format!("{} ×{}", monster_name(&s.monster), s.amount);
-                    things.push((Thing::Spawn(*id), name));
+                    things.push((Thing::Spawn(*id), spawn_name(s)));
                 }
             }
             if e.layer(Layer::Npcs) {
@@ -1312,12 +1290,11 @@ impl Game {
             }
             things.push((Thing::Hero, self.hero.name.clone()));
             for (thing, name) in things {
-                let Some(cell) = self.cell_of(thing) else {
+                let Some(at) = self.cell_of(thing).map(center) else {
                     continue;
                 };
-                let at = center(cell);
                 let strong = e.picked == Some(thing) || e.hover == Some(thing);
-                let color = thing.color();
+                let (color, dot) = (thing.color(), if strong { 7.0 } else { 5.0 });
                 let mut reach = half + 40.0;
                 if let Thing::Spawn(id) = thing {
                     let spread = self.edit_spawn(id).map_or(0, |s| s.spread);
@@ -1338,12 +1315,12 @@ impl Game {
                                 f.sprite(icon, f.snap_point(at - size / 2.0), size);
                             }
                         }
-                        _ => mark(&mut f, at, if strong { 7.0 } else { 5.0 }, color),
+                        _ => mark(&mut f, at, dot, color),
                     }
                 } else {
                     match thing {
                         Thing::Npc(_) | Thing::Hero if !strong => {}
-                        Thing::Spawn(_) => mark(&mut f, at, if strong { 7.0 } else { 5.0 }, color),
+                        Thing::Spawn(_) => mark(&mut f, at, dot, color),
                         _ => ring(&mut f, at, color, strong),
                     }
                 }
@@ -1363,41 +1340,22 @@ impl Game {
         }
         if let (Some(new), Some(cell)) = (&e.adding, mouse) {
             let at = center(cell);
+            let (color, name) = new.shown();
             match new {
-                New::Npc(_) => ring(&mut f, at, NPC, true),
                 New::Spawn(s) => area(&mut f, at, s.spread, true),
-                New::Monster(_) => ring(&mut f, at, MONSTER, true),
-                New::Portal(_) | New::Landing => ring(&mut f, at, PORTAL, true),
-                New::Revive => ring(&mut f, at, REVIVE, true),
+                _ => ring(&mut f, at, color, true),
             }
-            let color = match new {
-                New::Npc(_) => NPC,
-                New::Spawn(_) | New::Monster(_) => MONSTER,
-                New::Portal(_) | New::Landing => PORTAL,
-                New::Revive => REVIVE,
-            };
             if far {
                 mark(&mut f, at, 7.0, color);
             }
-            let name = match new {
-                New::Npc(npc) => npc.name.clone(),
-                New::Spawn(s) => format!("{} ×{}", monster_name(&s.monster), s.amount),
-                New::Monster(key) => monster_name(key).to_owned(),
-                New::Portal(to) => format!("→ {}", to.get().name),
-                New::Revive => "Revive".into(),
-                New::Landing => "Portal lands here".into(),
-            };
             names.push((0, at + Vec2::Y * (half.y.max(8.0) + 3.0), name, CREAM));
         }
         if let (true, Some(cell)) = (self.editing() && e.tool != Tool::Select, mouse) {
             let n = e.brush as f32;
             let middle = cell.as_vec2() + (n - 1.0) / 2.0 - ((e.brush - 1) / 2) as f32;
             let at = to_screen(self.world.cell_to_world(IVec2::ZERO) + rules::geo::screen(middle));
-            let color = if e.tool == Tool::Block {
-                MONSTER
-            } else {
-                REVIVE
-            };
+            let block = e.tool == Tool::Block;
+            let color = if block { MONSTER } else { REVIVE };
             outline(&mut f, at, (half * n).max(Vec2::new(8.0, 4.0)), 2.0, color);
         }
         names.sort_by_key(|n| n.0);
@@ -1430,14 +1388,14 @@ impl Game {
         let e = &mut self.gm.editor;
         if far {
             if std::mem::take(&mut e.cells_changed) || !gfx.has("blocked") {
-                let cells = (0..w.width * w.height)
-                    .map(|i| !w.walkable(IVec2::new(i % w.width, i / w.width)));
+                let cells = (0..w.width * w.height).flat_map(|i| {
+                    let open = w.walkable(IVec2::new(i % w.width, i / w.width));
+                    [255, 255, 255, if open { 0 } else { 255 }]
+                });
                 let img = tq::tex::Rgba {
                     width: w.width as u32,
                     height: w.height as u32,
-                    pixels: cells
-                        .flat_map(|b| [255, 255, 255, if b { 255 } else { 0 }])
-                        .collect(),
+                    pixels: cells.collect(),
                 };
                 gfx.upload("blocked", &img);
             }
@@ -1448,7 +1406,7 @@ impl Game {
                 center(end) + Vec2::Y * half.y,
                 center(IVec2::new(0, end.y)) - Vec2::X * half.x,
             ];
-            f.quad_points("blocked", corners, [0.0, 0.0, 1.0, 1.0], BLOCKED);
+            f.quad_points("blocked", corners, kit::WHOLE, BLOCKED);
         } else {
             for c in cells_in(w, camera.origin, screen / zoom) {
                 let at = center(c);
@@ -1476,16 +1434,13 @@ impl Game {
 
     /// The cell and what is in it, for the bar along the bottom.
     pub(crate) fn cell_line(&self) -> Option<String> {
-        let p = self
-            .world_mouse()
-            .filter(|_| !self.gm.board.over(self.ui.mouse))?;
+        let covered = self.gm.board.over(self.ui.mouse);
+        let p = self.world_mouse().filter(|_| !covered)?;
         let cell = self.world.world_to_cell(p);
         let tile = self.world.tile(cell)?;
         let state = if tile.access == 0 { "open" } else { "blocked" };
-        Some(format!(
-            "{}, {}   {state}   height {}",
-            cell.x, cell.y, tile.altitude
-        ))
+        let (x, y, height) = (cell.x, cell.y, tile.altitude);
+        Some(format!("{x}, {y}   {state}   height {height}"))
     }
 
     /// Where the mouse shows a hand.
@@ -1538,12 +1493,8 @@ fn outline(f: &mut Frame, center: Vec2, half: Vec2, width: f32, color: [f32; 4])
     let corners = [Vec2::NEG_Y, Vec2::X, Vec2::Y, Vec2::NEG_X].map(|p| half * p);
     for i in 0..4 {
         let (a, b) = (corners[i], corners[(i + 1) % 4]);
-        f.quad_points(
-            "white",
-            [center + a, center + b, center + b * k, center + a * k],
-            [0.0, 0.0, 1.0, 1.0],
-            color,
-        );
+        let side = [center + a, center + b, center + b * k, center + a * k];
+        f.quad_points("white", side, kit::WHOLE, color);
     }
 }
 
@@ -1626,7 +1577,7 @@ mod tests {
         }
         assert!(game.gm.editor.far());
         let camera = game.camera(SIZE);
-        let (lo, size) = ground(&game.world);
+        let (lo, size) = world_rect(&game.world);
         let (middle, open) = game.open_view();
         let corner = (lo - camera.origin) * camera.scale;
         assert!(corner.cmpge(middle - open / 2.0).all());

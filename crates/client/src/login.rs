@@ -7,6 +7,8 @@ use glam::Vec2;
 use winit::keyboard::KeyCode;
 
 use crate::create::{GOLD, Pen, inside};
+use crate::kit::WHOLE;
+use crate::select::Outcome;
 use crate::text::Font;
 use crate::ui::TextInput;
 
@@ -31,10 +33,6 @@ const TEXT: f32 = 15.0;
 
 pub const PANEL_ART: &str = "art/hero_panel.png";
 const PANEL_SIZE: Vec2 = Vec2::new(508.0, 98.0);
-
-fn art(name: &str) -> String {
-    format!("data/login/flash/{name}.png")
-}
 
 /// The lower bar drawn `scale` times its size, its bottom and middle kept.
 #[derive(Clone, Copy)]
@@ -75,24 +73,6 @@ enum Hit {
     Forgot,
 }
 
-/// What the player decided.
-pub enum Outcome {
-    SignIn {
-        email: String,
-        password: String,
-        remember: bool,
-    },
-    SignOut,
-    /// Signed in, whether the login is kept.
-    Remember(bool),
-    /// The next language, please.
-    Language,
-    /// The website's page that makes accounts.
-    Register,
-    /// Its page for a lost password.
-    Forgot,
-}
-
 pub struct Panel {
     email: TextInput,
     password: TextInput,
@@ -110,16 +90,10 @@ pub struct Panel {
     pub clicked: bool,
 }
 
-fn typed_email(email: &str) -> TextInput {
-    let mut field = TextInput::new(EMAIL_LIMIT);
-    field.insert(email);
-    field
-}
-
 impl Panel {
     pub fn new(email: &str, note: &str) -> Self {
         Self {
-            email: typed_email(email),
+            email: TextInput::with(EMAIL_LIMIT, email),
             password: TextInput::new(PASSWORD_LIMIT),
             signed_in: false,
             on_password: !email.is_empty(),
@@ -133,7 +107,7 @@ impl Panel {
 
     /// Signed in as `email`, remembered or not.
     pub fn sign_in(&mut self, email: &str, remember: bool) {
-        self.email = typed_email(email);
+        self.email = TextInput::with(EMAIL_LIMIT, email);
         self.password.clear();
         self.remember = remember;
         self.signed_in = true;
@@ -174,12 +148,9 @@ impl Panel {
             (Hit::Clear, CLEAR),
             (Hit::Language, LANGUAGE),
         ];
-        let shown = if self.signed_in { &[][..] } else { &fields[..] };
-        shown
-            .iter()
-            .chain(&buttons)
-            .find(|(_, r)| inside(p, *r))
-            .map(|(h, _)| *h)
+        let shown = if self.signed_in { &[][..] } else { &fields };
+        let mut shown = shown.iter().chain(&buttons);
+        shown.find(|(_, r)| inside(p, *r)).map(|(h, _)| *h)
     }
 
     /// Whether the pointer is on the panel's controls.
@@ -201,34 +172,19 @@ impl Panel {
         if self.hit(self.mouse) != Some(pressed) {
             return None;
         }
+        self.clicked |= !matches!(pressed, Hit::Email | Hit::Password);
         match pressed {
             Hit::Email => self.on_password = false,
             Hit::Password => self.on_password = true,
             Hit::Save => {
-                self.clicked = true;
                 self.remember = !self.remember;
-                if self.signed_in {
-                    return Some(Outcome::Remember(self.remember));
-                }
+                return self.signed_in.then_some(Outcome::Remember(self.remember));
             }
-            Hit::Register => {
-                self.clicked = true;
-                return Some(Outcome::Register);
-            }
-            Hit::Forgot => {
-                self.clicked = true;
-                return Some(Outcome::Forgot);
-            }
-            Hit::Language => {
-                self.clicked = true;
-                return Some(Outcome::Language);
-            }
-            Hit::Clear if self.signed_in => {
-                self.clicked = true;
-                return Some(Outcome::SignOut);
-            }
+            Hit::Register => return Some(Outcome::Register),
+            Hit::Forgot => return Some(Outcome::Forgot),
+            Hit::Language => return Some(Outcome::Language),
+            Hit::Clear if self.signed_in => return Some(Outcome::SignOut),
             Hit::Clear => {
-                self.clicked = true;
                 self.email.clear();
                 self.password.clear();
                 self.note.clear();
@@ -293,24 +249,16 @@ impl Panel {
         } else {
             self.email.cursor
         };
-        let rows = if self.signed_in {
-            [
-                ("login_email", EMAIL, self.email.text.as_str(), false),
-                ("login_server", PASSWORD, server, false),
-            ]
+        let typing = !self.signed_in;
+        let second = if typing {
+            ("login_password", PASSWORD, dots.as_str(), self.on_password)
         } else {
-            [
-                (
-                    "login_email",
-                    EMAIL,
-                    self.email.text.as_str(),
-                    !self.on_password,
-                ),
-                ("login_password", PASSWORD, dots.as_str(), self.on_password),
-            ]
+            ("login_server", PASSWORD, server, false)
         };
+        let email = self.email.text.as_str();
+        let first = ("login_email", EMAIL, email, typing && !self.on_password);
         let size = TEXT * k;
-        for (key, r, text, focused) in rows {
+        for (key, r, text, focused) in [first, second] {
             let [x, y, w, h] = at(r);
             let label = data::text(key);
             let edge = low.point(Vec2::new(LABEL_RIGHT, 0.0)).x;
@@ -319,44 +267,33 @@ impl Panel {
             let room = (LABEL_RIGHT - LABEL_LEFT) * k;
             let fit = size * (room / font.width(label, size)).min(1.0);
             let lx = edge - font.width(label, fit);
-            font.draw(pen.gfx, pen.f, label, Vec2::new(lx, ly), fit, GOLD, pen.dpi);
+            pen.text(font, label, Vec2::new(lx, ly), fit, GOLD);
             // As much of what's typed as fits, its start first unless the caret is further.
             let room = w - 10.0 * k;
             let caret = if focused { caret } else { 0 };
-            let (mut from, mut to) = (0, text.len());
-            while font.width(&text[from..caret], size) > room {
-                from += text[from..].chars().next().map_or(0, char::len_utf8);
-            }
-            while font.width(&text[from..to], size) > room {
-                to -= text[..to].chars().next_back().map_or(0, char::len_utf8);
-            }
+            let shown = font.window(text, caret, size, room);
+            let from = shown.start;
             let pos = Vec2::new(x + 4.0 * k, ly);
-            font.draw(pen.gfx, pen.f, &text[from..to], pos, size, INK, pen.dpi);
+            pen.text(font, &text[shown], pos, size, INK);
             if focused && ((now - opened) / 500.0) as i64 % 2 == 0 {
                 let caret = pos.x + font.width(&text[from..caret], size) + 1.0;
-                pen.f.quad(
-                    "white",
-                    Vec2::new(caret, y + 5.0 * k),
-                    Vec2::new(1.0, h - 10.0 * k),
-                    [0.0, 0.0, 1.0, 1.0],
-                    INK,
-                );
+                let bar = Vec2::new(1.0, h - 10.0 * k);
+                (pen.f).quad("white", Vec2::new(caret, y + 5.0 * k), bar, WHOLE, INK);
             }
         }
         let over = self.hit(self.mouse);
         for (hit, r, name) in [(Hit::Save, SAVE, "save"), (Hit::Clear, CLEAR, "clear")] {
             let on = over == Some(hit);
             let pressed = self.press == Some(hit) && on || hit == Hit::Save && self.remember;
-            let picture = if pressed {
-                format!("{name}_down")
-            } else if on {
-                format!("{name}_over")
-            } else {
-                name.to_string()
+            let look = match (pressed, on) {
+                (true, _) => "_down",
+                (_, true) => "_over",
+                _ => "",
             };
+            let picture = format!("data/login/flash/{name}{look}.png");
             let [x, y, _, _] = at(r);
-            if let Some(size) = pen.size(&art(&picture)) {
-                pen.stretch(&art(&picture), [x, y, size.x * k, size.y * k], 1.0);
+            if let Some(size) = pen.size(&picture) {
+                pen.stretch(&picture, [x, y, size.x * k, size.y * k], 1.0);
             }
         }
         let mut words = vec![(Hit::Language, LANGUAGE, data::lang().name())];
@@ -368,34 +305,25 @@ impl Panel {
             let [x, y, w, h] = at(r);
             // The two left of the panel end together beside it.
             let along = if hit == Hit::Language { 0.5 } else { 1.0 };
-            let pos = Vec2::new(
-                x + (w - font.width(word, size)) * along,
-                y + h / 2.0 - 9.0 * k,
-            );
+            let x = x + (w - font.width(word, size)) * along;
+            let pos = Vec2::new(x, y + h / 2.0 - 9.0 * k);
             let ink = if over == Some(hit) { INK } else { GOLD };
-            font.draw(pen.gfx, pen.f, word, pos, size, ink, pen.dpi);
+            pen.text(font, word, pos, size, ink);
         }
         // The movie's tips for its two buttons, over them.
         let tip = match over {
-            Some(Hit::Save) => Some((data::text("login_remember"), SAVE)),
-            Some(Hit::Clear) if self.signed_in => Some((data::text("login_sign_out"), CLEAR)),
-            Some(Hit::Clear) => Some((data::text("login_clear"), CLEAR)),
+            Some(Hit::Save) => Some(("login_remember", SAVE)),
+            Some(Hit::Clear) if self.signed_in => Some(("login_sign_out", CLEAR)),
+            Some(Hit::Clear) => Some(("login_clear", CLEAR)),
             _ => None,
         };
         if let Some((tip, r)) = tip {
+            let tip = data::text(tip);
             let [x, y, w, _] = at(r);
             let tw = font.width(tip, 13.0) + 12.0;
             let at = Vec2::new(x + w / 2.0 - tw / 2.0, y - 24.0);
             pen.stretch("", [at.x, at.y, tw, 20.0], 0.75);
-            font.draw(
-                pen.gfx,
-                pen.f,
-                tip,
-                at + Vec2::new(6.0, 2.0),
-                13.0,
-                INK,
-                pen.dpi,
-            );
+            pen.text(font, tip, at + Vec2::new(6.0, 2.0), 13.0, INK);
         }
         if !self.note.is_empty() {
             let note = net::Line::new(&*self.note).say();
@@ -457,14 +385,10 @@ mod tests {
         let mut ui = Panel::new("", "");
         ui.sign_in("a@b.co", true);
         assert!(click(&mut ui, EMAIL).is_none());
-        assert!(matches!(
-            click(&mut ui, SAVE),
-            Some(Outcome::Remember(false))
-        ));
-        assert!(matches!(
-            click(&mut ui, SAVE),
-            Some(Outcome::Remember(true))
-        ));
+        for kept in [false, true] {
+            let saved = click(&mut ui, SAVE);
+            assert!(matches!(saved, Some(Outcome::Remember(on)) if on == kept));
+        }
         assert!(matches!(click(&mut ui, CLEAR), Some(Outcome::SignOut)));
         ui.sign_out("");
         assert!(!ui.signed_in && ui.on_password && ui.email.text == "a@b.co");

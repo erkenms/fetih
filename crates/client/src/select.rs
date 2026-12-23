@@ -12,6 +12,7 @@ use winit::keyboard::KeyCode;
 use crate::create::{GOLD, Pen, inside};
 use crate::effect::EffectDb;
 use crate::gfx::{Camera, Frame, Gfx};
+use crate::kit::WHOLE;
 use crate::login::{Low, Panel};
 use crate::role::{Model, Pose, ROLE_SCALE, RoleDb};
 use crate::sound::Sound;
@@ -117,7 +118,7 @@ const GONE: (f32, f32) = (-200.0, 200.0);
 /// Far enough past the stage's top and bottom that the dark covers any window.
 const BEYOND: f32 = 2000.0;
 
-/// What the player decided.
+/// What the player decided, on the account panel or the platforms.
 #[derive(Debug)]
 pub enum Outcome {
     SignIn {
@@ -126,10 +127,13 @@ pub enum Outcome {
         remember: bool,
     },
     SignOut,
+    /// Signed in, whether the login is kept.
     Remember(bool),
     /// The next language, please.
     Language,
+    /// The website's page that makes accounts.
     Register,
+    /// Its page for a lost password.
     Forgot,
     Enter(String),
     Create,
@@ -157,6 +161,12 @@ struct Held {
 }
 
 impl Held {
+    /// How high it hangs.
+    fn lift(&self, now: f64) -> f32 {
+        let t = ((now - self.since) / HELD_MS).clamp(0.0, 1.0) as f32;
+        HELD_LIFT * t * (2.0 - t)
+    }
+
     fn dangle(&self, now: f64) -> crate::role::Dangle {
         let elapsed = (now - self.since).max(0.0);
         let raw = (elapsed / DANGLE_BLEND_MS).clamp(0.0, 1.0) as f32;
@@ -273,12 +283,11 @@ impl Select {
         &mut self,
         email: &str,
         remember: bool,
-        heroes: Vec<Option<net::Brief>>,
+        mut heroes: Vec<Option<net::Brief>>,
         slots: u32,
         now: f64,
     ) {
         self.slots = (slots as usize).min(FEET.len());
-        let mut heroes = heroes;
         heroes.resize(self.slots, None);
         self.models = heroes
             .iter()
@@ -331,9 +340,8 @@ impl Select {
 
     /// Whether the bars are shut on a hero going in.
     pub fn shut(&self, now: f64) -> bool {
-        self.going
-            .as_ref()
-            .is_some_and(|g| now >= g.closes + CLOSE_MS)
+        let going = self.going.as_ref();
+        going.is_some_and(|g| now >= g.closes + CLOSE_MS)
     }
 
     /// The shut bars part into the game, which shows between them.
@@ -420,9 +428,7 @@ impl Select {
     /// Steps the held hero's damped spring pendulum and agitation from pointer motion.
     fn sway(&mut self, now: f64) {
         let mouse = self.mouse;
-        let Some(held) = &mut self.held else {
-            return;
-        };
+        let Some(held) = &mut self.held else { return };
         let dt_ms = ((now - held.stepped).max(0.0) as f32).min(500.0);
         if dt_ms <= 0.0 {
             return;
@@ -476,7 +482,7 @@ impl Select {
             return None;
         }
         if let Some(outcome) = self.panel.mouse_up() {
-            return Some(from_panel(outcome));
+            return Some(outcome);
         }
         self.chosen = self.slot_at(self.mouse)?;
         self.go(now)
@@ -504,26 +510,25 @@ impl Select {
 
     /// Platform `i`'s hero jumps onto it from `from`.
     fn hop(&mut self, i: usize, from: Vec2, now: f64) {
-        let frames = match self.models.get_mut(i) {
-            Some(Some(model)) => model.frames(&self.vfs, &self.db, JUMP),
-            _ => 0,
-        };
+        let frames = self.frames(i, JUMP);
         self.hops[i] = Some(Hop::new(from, Self::feet(i, now), now, frames));
     }
 
+    /// How many frames platform `i`'s hero takes for `action`.
+    fn frames(&mut self, i: usize, action: u32) -> u32 {
+        let model = self.models.get_mut(i).and_then(Option::as_mut);
+        model.map_or(0, |m| m.frames(&self.vfs, &self.db, action))
+    }
+
     fn held_feet(&self, held: &Held, now: f64) -> Vec2 {
-        let t = ((now - held.since) / HELD_MS).clamp(0.0, 1.0) as f32;
-        self.mouse + held.grab - Vec2::new(0.0, HELD_LIFT * t * (2.0 - t))
+        self.mouse + held.grab - Vec2::Y * held.lift(now)
     }
 
     /// Where platform `i`'s hero stands on the stage, held or jumping included, with its lift
     /// and, jumping, its frame and facing.
     fn place(&self, i: usize, now: f64) -> (Vec2, f32, Option<(f32, f32)>) {
         if let Some(held) = self.held.as_ref().filter(|h| h.slot == i) {
-            let feet = self.held_feet(held, now);
-            let t = ((now - held.since) / HELD_MS).clamp(0.0, 1.0) as f32;
-            let lift = HELD_LIFT * t * (2.0 - t);
-            return (feet + Vec2::new(0.0, lift), lift, None);
+            return (self.mouse + held.grab, held.lift(now), None);
         }
         let home = Self::feet(i, now);
         let Some(hop) = self.hops.get(i).and_then(Option::as_ref) else {
@@ -535,11 +540,8 @@ impl Select {
         }
         let ground = hop.from.lerp(home, t);
         let facing = crate::role::facing(home - hop.from);
-        (
-            ground,
-            hop.peak * (std::f32::consts::PI * t).sin(),
-            Some((t, facing)),
-        )
+        let lift = hop.peak * (std::f32::consts::PI * t).sin();
+        (ground, lift, Some((t, facing)))
     }
 
     /// Where platform `i`'s hero's feet show.
@@ -570,19 +572,16 @@ impl Select {
                 .wrapping_add(1442695040888963407);
             (seed >> 33) as usize % n
         };
-        let gestures = (0..self.heroes.len())
-            .map(|i| {
-                if i == self.chosen {
-                    GOING[pick(GOING.len())]
-                } else {
-                    STAYING[pick(STAYING.len())]
-                }
-            })
-            .collect::<Vec<u32>>();
-        let frames = match self.models.get_mut(self.chosen) {
-            Some(Some(model)) => model.frames(&self.vfs, &self.db, gestures[self.chosen]),
-            _ => 0,
+        let mut gesture = |i| {
+            let some = if i == self.chosen {
+                &GOING[..]
+            } else {
+                &STAYING
+            };
+            some[pick(some.len())]
         };
+        let gestures: Vec<u32> = (0..self.heroes.len()).map(&mut gesture).collect();
+        let frames = self.frames(self.chosen, gestures[self.chosen]);
         self.going = Some(Going {
             since: now,
             closes: now + frames as f64 * GESTURE_FRAME_MS + HOLD_MS,
@@ -593,13 +592,11 @@ impl Select {
 
     /// A key: signed out it types; signed in the arrows choose and Return goes on.
     pub fn key(&mut self, key: KeyCode, text: Option<&str>, now: f64) -> Option<Outcome> {
-        if let Some(held) = self.held.take() {
-            if key == KeyCode::Escape {
+        if self.held.is_some() {
+            if let Some(held) = self.held.take_if(|_| key == KeyCode::Escape) {
                 let at = self.held_feet(&held, now);
                 self.hop(held.slot, at, now);
                 self.cancelled = true;
-            } else {
-                self.held = Some(held);
             }
             return None;
         }
@@ -607,7 +604,7 @@ impl Select {
             return None;
         }
         if !self.panel.signed_in {
-            return self.panel.key(key, text).map(from_panel);
+            return self.panel.key(key, text);
         }
         if self.opening(now) {
             return None;
@@ -653,12 +650,9 @@ impl Select {
     /// Shut first, then the movie's three frames.
     fn parting(&self, now: f64) -> (f32, f32) {
         let t = ((now - self.opened) / TICK).max(0.0) as f32;
-        let at = |i: usize| {
-            if i == 0 {
-                SHUT
-            } else {
-                PART[(i - 1).min(PART.len() - 1)]
-            }
+        let at = |i: usize| match i {
+            0 => SHUT,
+            _ => PART[(i - 1).min(PART.len() - 1)],
         };
         let i = t.floor() as usize;
         let (a, b, f) = (at(i), at(i + 1), t.fract());
@@ -674,12 +668,10 @@ impl Select {
         let frames = (0..OPENING).map(|i| format!("data/login/flash/opening/{i:02}.png"));
         // The bars come on as it ends, the sky and heroes as they part.
         let bars = [BAR_UP, BAR_DOWN, DRAGON_ART, crate::login::PANEL_ART].map(String::from);
-        let asked = frames
-            .clone()
-            .chain(bars)
-            .filter(|f| pen.size(f).is_none())
-            .count()
-            == 0;
+        let mut asked = true;
+        for picture in frames.clone().chain(bars) {
+            asked &= pen.size(&picture).is_some();
+        }
         let ready = asked && pen.gfx.loading() == 0 || now - self.born >= OPENING_WAIT_MS;
         match opening_index(&mut self.opened, &mut self.playing, ready, now) {
             Some(i) => frames.into_iter().nth(i),
@@ -779,18 +771,13 @@ impl Select {
                 };
                 let vfs = &self.vfs;
                 let crop = *self.plus_crops.entry(picture).or_insert_with(|| {
-                    vfs.picture(picture)
-                        .map_or([0.0, 0.0, 1.0, 1.0], |img| crate::ui::opaque_bounds(&img))
+                    let img = vfs.picture(picture);
+                    img.map_or(WHOLE, |img| crate::ui::opaque_bounds(&img))
                 });
-                if let Some((_, [u0, v0, u1, v1])) = pen.gfx.ground_tile(picture) {
+                if let Some((_, uv)) = pen.gfx.ground_tile(picture) {
                     let (at, size) = plus_rect(Self::feet(i, now), crop);
-                    let uv = [
-                        u0 + (u1 - u0) * crop[0],
-                        v0 + (v1 - v0) * crop[1],
-                        u0 + (u1 - u0) * crop[2],
-                        v0 + (v1 - v0) * crop[3],
-                    ];
-                    pen.f.quad(picture, at, size, uv, [1.0, 1.0, 1.0, shown]);
+                    let tint = [1.0, 1.0, 1.0, shown];
+                    pen.f.quad(picture, at, size, part_of(uv, crop), tint);
                 }
             }
         }
@@ -798,38 +785,26 @@ impl Select {
             return;
         }
         // The held hero over the others.
-        let order = (0..self.slots)
-            .filter(|&i| Some(i) != held)
-            .chain(held)
-            .collect::<Vec<_>>();
-        for i in order {
+        let others = (0..self.slots).filter(|&i| Some(i) != held);
+        for i in others.chain(held) {
             if self.hero(i).is_none() {
                 continue;
             }
             let (ground, lift, jump) = self.place(i, now);
-            let gesture = self
-                .going
-                .as_ref()
-                .and_then(|g| Some((g.gestures.get(i).copied()?, now - g.since)));
+            let going = self.going.as_ref();
+            let gesture = going.and_then(|g| Some((*g.gestures.get(i)?, now - g.since)));
             if let Some(Some(model)) = self.models.get_mut(i) {
+                let (vfs, db) = (&self.vfs, &self.db);
                 let held = self.held.as_ref().filter(|h| h.slot == i);
-                let (action, frame, facing_deg) = match (held, jump) {
-                    (Some(held), _) => {
-                        model.ensure_hold_clip(&self.vfs, &self.db);
-                        model.dangle = Some(held.dangle(now));
-                        (STAND, 0.0, held.facing)
-                    }
-                    (None, Some((t, facing))) => {
-                        model.dangle = None;
-                        let frames = model.frames(&self.vfs, &self.db, JUMP) as f32;
-                        (JUMP, t * frames, facing)
-                    }
-                    (None, None) => {
-                        model.dangle = None;
-                        let (action, frame) =
-                            Self::action(model, &self.vfs, &self.db, gesture, now);
-                        (action, frame, 0.0)
-                    }
+                model.dangle = held.map(|h| h.dangle(now));
+                let (action, frame, facing_deg) = if let Some(held) = held {
+                    model.ensure_hold_clip(vfs, db);
+                    (STAND, 0.0, held.facing)
+                } else if let Some((t, facing)) = jump {
+                    (JUMP, t * model.frames(vfs, db, JUMP) as f32, facing)
+                } else {
+                    let (action, frame) = Self::action(model, vfs, db, gesture, now);
+                    (action, frame, 0.0)
                 };
                 let pose = Pose {
                     action,
@@ -848,38 +823,29 @@ impl Select {
                     fade: None,
                 };
                 let layer = crate::draw_model_alpha(model, &pose, pen.gfx, pen.f, shown, false);
-                crate::draw_role_effects(
-                    model,
-                    &pose,
-                    &mut self.effects,
-                    &self.vfs,
-                    pen.gfx,
-                    pen.f,
-                    layer,
-                    now,
-                );
+                let (effects, gfx, f) = (&mut self.effects, &mut *pen.gfx, &mut *pen.f);
+                crate::draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
             }
-            let Some(hero) = self.hero(i) else {
-                continue;
-            };
+            let Some(hero) = self.hero(i) else { continue };
             let feet = ground - Vec2::new(0.0, lift);
             let head = feet.y - HERO_HEIGHT * HERO_SCALE;
             let x = feet.x;
             let level = data::text("select_level").replace("%s", &hero.level.to_string());
-            let class = data::get()
-                .profession(hero.profession)
-                .map_or(String::new(), |p| p.name.clone());
+            let class = data::get().profession(hero.profession);
+            let class = class.map_or("", |p| &p.name);
             let line = format!("{level} · {class}");
-            let shadow = [0.0, 0.0, 0.0, shown];
             let lit = held == Some(i) || lit(i);
             let ink = if lit { 1.0 } else { 0.7 };
             let gold = if lit { GOLD } else { [0.6, 0.5, 0.3, 1.0] };
             let gold = [gold[0], gold[1], gold[2], shown];
-            pen.center(&self.font, &hero.name, x + 1.0, head - 31.0, 15.0, shadow);
-            let white = [ink, ink, ink, shown];
-            pen.center(&self.font, &hero.name, x, head - 32.0, 15.0, white);
-            pen.center(&self.font, &line, x + 1.0, head - 13.0, 12.0, shadow);
-            pen.center(&self.font, &line, x, head - 14.0, 12.0, gold);
+            for (s, y, px, color) in [
+                (&hero.name, head - 32.0, 15.0, [ink, ink, ink, shown]),
+                (&line, head - 14.0, 12.0, gold),
+            ] {
+                let shadow = [0.0, 0.0, 0.0, shown];
+                pen.center(&self.font, s, x + 1.0, y + 1.0, px, shadow);
+                pen.center(&self.font, s, x, y, px, color);
+            }
         }
     }
 
@@ -958,24 +924,25 @@ impl Select {
                 let Some(path) = &w.tiles[(ty * w.tiles_w + tx) as usize] else {
                     continue;
                 };
-                let Some((_, [u0, v0, u1, v1])) = pen.gfx.ground_tile(path) else {
+                let Some((_, uv)) = pen.gfx.ground_tile(path) else {
                     continue;
                 };
                 let corner = Vec2::new(tx as f32, ty as f32) * tile;
                 let (a, b) = (corner.max(min), (corner + tile).min(max));
                 let (fa, fb) = ((a - corner) / tile, (b - corner) / tile);
-                let uv = [
-                    u0 + (u1 - u0) * fa.x,
-                    v0 + (v1 - v0) * fa.y,
-                    u0 + (u1 - u0) * fb.x,
-                    v0 + (v1 - v0) * fb.y,
-                ];
+                let uv = part_of(uv, [fa.x, fa.y, fb.x, fb.y]);
                 let at = feet + (a - top) * ROCK_SCALE;
                 let size = (b - a) * ROCK_SCALE;
                 pen.f.quad(path, at, size, uv, [shade, shade, shade, alpha]);
             }
         }
     }
+}
+
+/// The part `cut` of a picture's place in its texture, both from 0 to 1.
+fn part_of([u0, v0, u1, v1]: [f32; 4], cut: [f32; 4]) -> [f32; 4] {
+    let (u, v) = (|t| u0 + (u1 - u0) * t, |t| v0 + (v1 - v0) * t);
+    [u(cut[0]), v(cut[1]), u(cut[2]), v(cut[3])]
 }
 
 /// Where the plus over an empty platform whose top is at `feet` shows, and how big: the part
@@ -1093,32 +1060,12 @@ impl Curtain {
     pub fn draw(&mut self, gfx: &mut Gfx, size: (u32, u32), now: f64) -> Camera {
         let (camera, span) = crate::create::Creation::view(size);
         let t = now + self.shift;
-        self.select
-            .draw(gfx, &mut self.frame, span, camera.scale, t);
+        (self.select).draw(gfx, &mut self.frame, span, camera.scale, t);
         camera
     }
 
     pub fn frame(&self) -> &Frame {
         &self.frame
-    }
-}
-
-fn from_panel(outcome: crate::login::Outcome) -> Outcome {
-    match outcome {
-        crate::login::Outcome::SignIn {
-            email,
-            password,
-            remember,
-        } => Outcome::SignIn {
-            email,
-            password,
-            remember,
-        },
-        crate::login::Outcome::SignOut => Outcome::SignOut,
-        crate::login::Outcome::Remember(on) => Outcome::Remember(on),
-        crate::login::Outcome::Language => Outcome::Language,
-        crate::login::Outcome::Register => Outcome::Register,
-        crate::login::Outcome::Forgot => Outcome::Forgot,
     }
 }
 

@@ -11,6 +11,7 @@ use tq::Vfs;
 use winit::keyboard::KeyCode;
 
 use crate::gfx::{Camera, Frame, Gfx};
+use crate::kit::{self, WHOLE};
 use crate::text::Font;
 use crate::ui::TextInput;
 
@@ -18,17 +19,8 @@ use crate::ui::TextInput;
 pub const STAGE: Vec2 = Vec2::new(1024.0, 768.0);
 /// One of the original's frames, in ms.
 const TICK: f64 = 1000.0 / 30.0;
-pub(crate) const GOLD: [f32; 4] = rgba(0xdba94c);
+pub(crate) const GOLD: [f32; 4] = kit::rgb(0xdb, 0xa9, 0x4c);
 const NAME_LIMIT: usize = 15;
-pub(crate) const fn rgba(rgb: u32) -> [f32; 4] {
-    [
-        ((rgb >> 16) & 255) as f32 / 255.0,
-        ((rgb >> 8) & 255) as f32 / 255.0,
-        (rgb & 255) as f32 / 255.0,
-        1.0,
-    ]
-}
-
 /// A choice on the first screen: its art, its hit box (`150-1200`…`150-1213`), where its
 /// picture is from the box's left, where its silhouette stands on the second screen, its class
 /// (a first rank's profession) and whether it's a woman.
@@ -89,6 +81,11 @@ const ROD: &str = "art/hero_rod.png";
 /// A class's name and what the seals say, in linear light as all colours drawn.
 const NAME_INK: [f32; 4] = [0.024, 0.015, 0.009, 1.0];
 const SEAL_INK: [f32; 4] = [0.27, 0.04, 0.034, 1.0];
+
+/// What of `s` a name can have.
+fn letters(s: &str) -> String {
+    s.chars().filter(|c| c.is_alphanumeric()).collect()
+}
 
 /// A picture in `data/role`: a PNG unless its name says otherwise.
 fn art(name: &str) -> String {
@@ -185,16 +182,7 @@ impl Creation {
             chose_at: f64::MIN,
             big: true,
             sized_at: f64::MIN,
-            name: {
-                let mut input = TextInput::new(NAME_LIMIT);
-                input.insert(
-                    &name
-                        .chars()
-                        .filter(|c| c.is_alphanumeric())
-                        .collect::<String>(),
-                );
-                input
-            },
+            name: TextInput::with(NAME_LIMIT, &letters(name)),
             confirm: None,
             note: String::new(),
             press: None,
@@ -332,10 +320,8 @@ impl Creation {
     }
 
     fn button_at(&self, p: Vec2) -> Option<Button> {
-        self.buttons()
-            .iter()
-            .find(|(_, r)| inside(p, *r))
-            .map(|(b, _)| *b)
+        let mut buttons = self.buttons().iter();
+        buttons.find(|(_, r)| inside(p, *r)).map(|(b, _)| *b)
     }
 
     /// The pointer, in stage units.
@@ -366,12 +352,8 @@ impl Creation {
         let (_, pressed, dragged) = self.press.take()?;
         if dragged {
             self.trail.retain(|(at, _)| now - at < 80.0);
-            let (moved, since) = self
-                .trail
-                .iter()
-                .fold((0.0, now), |(sum, first), &(at, dx)| {
-                    (sum + dx, first.min(at))
-                });
+            let moved: f32 = self.trail.iter().map(|t| t.1).sum();
+            let since = self.trail.iter().fold(now, |first, t| first.min(t.0));
             if now > since {
                 self.fling = (moved / (now - since) as f32).clamp(-6.0, 6.0);
             }
@@ -477,25 +459,16 @@ impl Creation {
             KeyCode::ArrowLeft | KeyCode::ArrowRight
                 if self.page == Page::Choose && self.settled(now) =>
             {
-                let step = if key == KeyCode::ArrowLeft {
-                    ROLES.len() - 1
-                } else {
-                    1
-                };
+                let left = key == KeyCode::ArrowLeft;
+                let step = if left { ROLES.len() - 1 } else { 1 };
                 self.choose((self.chosen + step) % ROLES.len(), now);
                 let [x, _, width, _] = ROLES[self.chosen].rect;
-                self.scroll(
-                    (STAGE.x / 2.0 - x - width / 2.0 - self.shift) / PARALLAX,
-                    now,
-                );
+                let off = STAGE.x / 2.0 - x - width / 2.0 - self.shift;
+                self.scroll(off / PARALLAX, now);
             }
             _ if typing && self.name.edit_key(key) => self.note.clear(),
             _ if typing => {
-                let typed: String = text
-                    .unwrap_or_default()
-                    .chars()
-                    .filter(|c| c.is_alphanumeric())
-                    .collect();
+                let typed = letters(text.unwrap_or_default());
                 if !typed.is_empty() {
                     self.name.insert(&typed);
                     self.note.clear();
@@ -522,13 +495,8 @@ impl Creation {
     fn stands(r: &Role, size: Vec2) -> [[f32; 4]; 2] {
         let [dx, dy] = r.stand;
         let big = [30.0 + dx, 680.0 - size.y + dy, size.x, size.y];
-        let small = [
-            30.0 + size.x + 2.0 * dx,
-            680.0 - 0.7 * size.y + dy,
-            0.7 * size.x,
-            0.7 * size.y,
-        ];
-        [big, small]
+        let (x, y) = (30.0 + size.x + 2.0 * dx, 680.0 - 0.7 * size.y + dy);
+        [big, [x, y, 0.7 * size.x, 0.7 * size.y]]
     }
 
     /// Fades from 0 to 1 over `FADE_MS` after `since`.
@@ -582,20 +550,12 @@ impl Creation {
         }
         let role = &ROLES[self.chosen];
         if self.page == Page::Choose {
-            let info = data::text(&format!(
-                "class_info_{}",
-                data::get().class(role.profession).key
-            ));
+            let class = &data::get().class(role.profession).key;
+            let info = data::text(&format!("class_info_{class}"));
             pen.paragraphs(&self.font, info, [192., 694., 640., 68.], 14., GOLD, true);
         } else if !self.note.is_empty() {
-            pen.center(
-                &self.font,
-                &net::Line::new(&*self.note).say(),
-                512.,
-                708.,
-                16.,
-                GOLD,
-            );
+            let note = net::Line::new(&*self.note).say();
+            pen.center(&self.font, &note, 512., 708., 16., GOLD);
         }
         let Some(asked) = self.confirm else {
             self.sizes = sizes;
@@ -606,28 +566,13 @@ impl Creation {
         let corner = Vec2::new(300.0, 300.0);
         pen.stretch("", [left, 0.0, width, STAGE.y], 0.6 * shade);
         // The right margin of the panel has the dividers without the raster lettering.
-        pen.f.quad(
-            "white",
-            corner,
-            Vec2::new(426., 274.),
-            [0., 0., 1., 1.],
-            [0.15, 0.11, 0.08, shade],
-        );
-        pen.quad(
-            &art("image3"),
-            [300., 300., 426., 274.],
-            shade,
-            [0.85, 0.96],
-        );
+        let (size, ground) = (Vec2::new(426., 274.), [0.15, 0.11, 0.08, shade]);
+        pen.f.quad("white", corner, size, WHOLE, ground);
+        let panel = [300., 300., 426., 274.];
+        pen.quad(&art("image3"), panel, shade, [0.85, 0.96]);
         let gold = [1., 0.81, 0.42, shade];
-        pen.center(
-            &self.font,
-            data::text("create_confirm"),
-            513.,
-            305.,
-            21.,
-            gold,
-        );
+        let ask = data::text("create_confirm");
+        pen.center(&self.font, ask, 513., 305., 21., gold);
         pen.image(&art(role.face), corner + Vec2::new(10., 50.), shade);
         let size = data::text(if self.big { "body_big" } else { "body_small" });
         let vocation = data::text(&format!("role_{}", role.key));
@@ -638,16 +583,11 @@ impl Creation {
         ] {
             let label = data::text(label);
             let x = 540. - self.font.width(label, 16.);
-            self.font
-                .draw(pen.gfx, pen.f, label, Vec2::new(x, y + 2.), 16., gold, dpi);
-            pen.fit(
-                &self.font,
-                value,
-                Vec2::new(554., y),
-                158.,
-                18.,
-                [1., 0.96, 0.86, shade],
-            );
+            pen.text(&self.font, label, Vec2::new(x, y + 2.), 16., gold);
+            // A long one shrinks to stay in the panel.
+            let px = self.font.fit(value, 158., 18.);
+            let at = Vec2::new(554., y + 18. - px);
+            pen.text(&self.font, value, at, px, [1., 0.96, 0.86, shade]);
         }
         self.draw_buttons(&mut pen, shade);
         self.sizes = sizes;
@@ -672,12 +612,9 @@ impl Creation {
                         || matches!(self.press, Some((_, Some(b), _)) if b == button)
                 }
             };
-            let picture = if on {
-                "art/hero_button_on.png"
-            } else {
-                "art/hero_button.png"
-            };
-            pen.frame(picture, Vec2::new(120., 30.), 8., rect, alpha);
+            let look = if on { "_on" } else { "" };
+            let picture = format!("art/hero_button{look}.png");
+            pen.frame(&picture, Vec2::new(120., 30.), 8., rect, alpha);
             let [x, y, w, h] = rect;
             let size = self.title.fit(word, w - 20., 17.);
             let ink = [1., 0.87, 0.55, alpha];
@@ -737,41 +674,27 @@ impl Creation {
         pen.seal(&self.font, data::text("create_pick_body"));
         let field = [780., 156., 195., 38.];
         pen.frame("art/hero_field.png", Vec2::new(160., 24.), 6., field, 1.);
-        let shown = |x: f32| ((pen.clip - x) / 100.0).clamp(0.0, 1.0);
+        let clip = pen.clip;
+        let shown = |x: f32| ((clip - x) / 100.0).clamp(0.0, 1.0);
         let ink = [0., 0., 0., shown(680.)];
         for (key, y) in [("create_name", 163.), ("create_body", 248.)] {
             let text = data::text(key);
-            self.font.draw(
-                pen.gfx,
-                pen.f,
-                text,
-                Vec2::new(765. - self.font.width(text, 18.), y),
-                18.,
-                ink,
-                pen.dpi,
-            );
+            let at = Vec2::new(765. - self.font.width(text, 18.), y);
+            pen.text(&self.font, text, at, 18., ink);
         }
         let alpha = shown(790.);
         let name = &self.name.text;
         let size = self.font.fit(name, 163., 18.);
         let pos = Vec2::new(794., 175. - size * 0.66);
         let color = [1., 0.96, 0.86, alpha];
-        self.font
-            .draw(pen.gfx, pen.f, name, pos, size, color, pen.dpi);
+        pen.text(&self.font, name, pos, size, color);
         if self.confirm.is_none() && (now / 500.) as i64 % 2 == 0 {
             let x = pos.x + self.font.width(&name[..self.name.cursor], size) + 2.;
-            pen.f.quad(
-                "white",
-                Vec2::new(x, 174. - size / 2.),
-                Vec2::new(1., size + 2.),
-                [0., 0., 1., 1.],
-                color,
-            );
+            let (at, bar) = (Vec2::new(x, 174. - size / 2.), Vec2::new(1., size + 2.));
+            pen.f.quad("white", at, bar, WHOLE, color);
         }
-        let about = data::text(&format!(
-            "class_about_{}",
-            data::get().class(r.profession).key
-        ));
+        let class = &data::get().class(r.profession).key;
+        let about = data::text(&format!("class_about_{class}"));
         pen.paragraphs(&self.font, about, [680., 345., 300., 310.], 15., ink, false);
     }
 }
@@ -793,7 +716,11 @@ pub(crate) struct Pen<'a> {
 impl Pen<'_> {
     pub fn center(&mut self, font: &Font, text: &str, x: f32, y: f32, size: f32, color: [f32; 4]) {
         let pos = Vec2::new(x - font.width(text, size) * 0.5, y);
-        font.draw(self.gfx, self.f, text, pos, size, color, self.dpi);
+        self.text(font, text, pos, size, color);
+    }
+
+    pub fn text(&mut self, font: &Font, s: &str, at: Vec2, px: f32, color: [f32; 4]) {
+        font.draw(self.gfx, self.f, s, at, px, color, self.dpi);
     }
 
     pub fn paragraphs(
@@ -815,15 +742,7 @@ impl Pen<'_> {
                     if center {
                         self.center(font, &line, x + w * 0.5, top, size, color);
                     } else {
-                        font.draw(
-                            self.gfx,
-                            self.f,
-                            &line,
-                            Vec2::new(x, top),
-                            size,
-                            color,
-                            self.dpi,
-                        );
+                        self.text(font, &line, Vec2::new(x, top), size, color);
                     }
                     top += step;
                 }
@@ -831,20 +750,6 @@ impl Pen<'_> {
             }
             size -= 0.5;
         }
-    }
-
-    pub fn fit(
-        &mut self,
-        font: &Font,
-        text: &str,
-        pos: Vec2,
-        width: f32,
-        size: f32,
-        color: [f32; 4],
-    ) {
-        let px = font.fit(text, width, size);
-        let pos = pos + Vec2::Y * (size - px);
-        font.draw(self.gfx, self.f, text, pos, px, color, self.dpi);
     }
 
     /// A picture's size once it's loaded.
@@ -891,30 +796,22 @@ impl Pen<'_> {
                 let shown = ((self.clip - x) / w).clamp(0., 1.);
                 let ub = ua + (ub - ua) * shown;
                 let [u, v] = [u1 - u0, v1 - v0];
-                self.f.quad(
-                    path,
-                    Vec2::new(x, y),
-                    Vec2::new(w * shown, h),
-                    [u0 + u * ua, v0 + v * va, u0 + u * ub, v0 + v * vb],
-                    [1., 1., 1., alpha],
-                );
+                let uv = [u0 + u * ua, v0 + v * va, u0 + u * ub, v0 + v * vb];
+                let size = Vec2::new(w * shown, h);
+                (self.f).quad(path, Vec2::new(x, y), size, uv, [1., 1., 1., alpha]);
             }
         }
     }
 
     pub fn parchment(&mut self, [left, right]: [f32; 2], origin: f32) {
-        let (path, size) = (LANDSCAPE, LANDSCAPE_SIZE);
+        let size = LANDSCAPE_SIZE;
         let foot = crate::select::BAR_FOOT;
         let first = ((left - origin) / size.x).floor() as i32;
         let end = ((right - origin) / size.x).ceil() as i32;
         for i in first..end {
             let uv = if i % 2 == 0 { [0., 1.] } else { [1., 0.] };
-            self.quad(
-                path,
-                [origin + i as f32 * size.x, foot, size.x, 679. - foot],
-                1.,
-                uv,
-            );
+            let at = [origin + i as f32 * size.x, foot, size.x, 679. - foot];
+            self.quad(LANDSCAPE, at, 1., uv);
         }
     }
 
@@ -922,29 +819,19 @@ impl Pen<'_> {
         if alpha <= 0.0 || x >= self.clip {
             return;
         }
-        let (texture, [u0, v0, u1, v1]) = if path.is_empty() {
-            ("white", [0.0, 0.0, 1.0, 1.0])
+        let (texture, light, [u0, v0, u1, v1]) = if path.is_empty() {
+            ("white", 0.0, WHOLE)
+        } else if let Some((_, uv)) = self.gfx.ground_tile(path) {
+            (path, 1.0, uv)
         } else {
-            match self.gfx.ground_tile(path) {
-                Some((_, uv)) => (path, uv),
-                None => return,
-            }
+            return;
         };
         let (u0, u1) = (u0 + (u1 - u0) * a, u0 + (u1 - u0) * b);
         let shown = ((self.clip - x) / w).min(1.0);
         let u1 = u0 + (u1 - u0) * shown;
-        let color = if path.is_empty() {
-            [0.0, 0.0, 0.0, alpha]
-        } else {
-            [1.0, 1.0, 1.0, alpha]
-        };
-        self.f.quad(
-            texture,
-            Vec2::new(x, y),
-            Vec2::new(w * shown, h),
-            [u0, v0, u1, v1],
-            color,
-        );
+        let (at, size) = (Vec2::new(x, y), Vec2::new(w * shown, h));
+        let color = [light, light, light, alpha];
+        self.f.quad(texture, at, size, [u0, v0, u1, v1], color);
     }
 
     /// `Role_EffectSelect` over `r`, each frame melting into the next.

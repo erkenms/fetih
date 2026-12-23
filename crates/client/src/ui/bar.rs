@@ -462,12 +462,7 @@ mod tests {
     }
 
     fn stack(key: &str) -> Option<Stack> {
-        Some(Stack {
-            id: item(key),
-            amount: 1,
-            bless: 0,
-            bound: false,
-        })
+        Some([item(key), 1, 0].into())
     }
 
     #[test]

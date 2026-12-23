@@ -52,7 +52,7 @@ pub(crate) enum Preset {
 }
 
 /// A class button: its first and last professions, the item families (id / 1000) each slot
-/// takes from, and what goes in the bag (the archer's knife for Path of Shadow).
+/// takes from besides `JEWELS`, and what goes in the bag (the archer's knife for Path of Shadow).
 struct Class {
     name: &'static str,
     first: u8,
@@ -82,11 +82,6 @@ const CLASSES: [Class; 7] = [
             (Gear::Body, &[130]),
             (Gear::Right, &[420]),
             (Gear::Left, &[410]),
-            JEWELS[0],
-            JEWELS[1],
-            JEWELS[2],
-            JEWELS[3],
-            JEWELS[4],
         ],
     },
     Class {
@@ -99,11 +94,6 @@ const CLASSES: [Class; 7] = [
             (Gear::Body, &[131]),
             (Gear::Right, &[410]),
             (Gear::Left, &[900]),
-            JEWELS[0],
-            JEWELS[1],
-            JEWELS[2],
-            JEWELS[3],
-            JEWELS[4],
         ],
     },
     Class {
@@ -116,11 +106,6 @@ const CLASSES: [Class; 7] = [
             (Gear::Body, &[133]),
             (Gear::Right, &[500]),
             (Gear::Left, &[1050]),
-            JEWELS[0],
-            JEWELS[1],
-            JEWELS[2],
-            JEWELS[3],
-            JEWELS[4],
         ],
     },
     Class {
@@ -133,11 +118,6 @@ const CLASSES: [Class; 7] = [
             (Gear::Body, &[135]),
             (Gear::Right, &[601]),
             (Gear::Left, &[601]),
-            JEWELS[0],
-            JEWELS[1],
-            JEWELS[2],
-            JEWELS[3],
-            JEWELS[4],
         ],
     },
     Class {
@@ -149,11 +129,6 @@ const CLASSES: [Class; 7] = [
             (Gear::Body, &[136]),
             (Gear::Right, &[610]),
             (Gear::Left, &[610]),
-            JEWELS[0],
-            JEWELS[1],
-            JEWELS[2],
-            JEWELS[3],
-            JEWELS[4],
         ],
     },
     Class {
@@ -165,11 +140,6 @@ const CLASSES: [Class; 7] = [
             (Gear::Body, &[139]),
             (Gear::Right, &[611]),
             (Gear::Left, &[612]),
-            JEWELS[0],
-            JEWELS[1],
-            JEWELS[2],
-            JEWELS[3],
-            JEWELS[4],
         ],
     },
     Class {
@@ -183,9 +153,6 @@ const CLASSES: [Class; 7] = [
             (Gear::Right, &[421]),
             (Gear::Neck, &[121]),
             (Gear::Ring, &[152]),
-            JEWELS[2],
-            JEWELS[3],
-            JEWELS[4],
         ],
     },
 ];
@@ -561,12 +528,8 @@ impl Game {
         let mouse = self.ui.mouse;
         if self.gm.board.over(mouse) {
             let action = self.gm.board.control_at(mouse);
-            let field = match action {
-                Some(Action::Edit(field)) => Some(field),
-                _ => None,
-            };
             // What was typed takes hold before the button does.
-            if self.gm.board.focus != field {
+            if self.gm.board.focus.map(Action::Edit) != action {
                 self.leave_field(now);
             }
             self.ui.blur_chat();
@@ -673,11 +636,8 @@ impl Game {
             return false;
         }
         if self.gm.board.over(self.ui.mouse) {
-            let lines = if lines.abs() < 1.0 {
-                lines.round()
-            } else {
-                lines
-            };
+            let small = lines.abs() < 1.0;
+            let lines = if small { lines.round() } else { lines };
             self.gm.board.scroll(self.ui.mouse, lines as i32);
             return true;
         }
@@ -841,12 +801,11 @@ impl Game {
                 self.change_npc(id, npc, at);
             }
             (Field::Respawn, Some(Thing::Spawn(id))) => {
-                let Some(mut spawn) = self.edit_spawn(id).cloned() else {
-                    return Ok(());
-                };
                 let secs = number()?;
                 ensure!(secs > 0, "Monsters take at least a second to come back");
-                if spawn.respawn_secs != secs {
+                if let Some(mut spawn) = self.edit_spawn(id).cloned()
+                    && spawn.respawn_secs != secs
+                {
                     spawn.respawn_secs = secs;
                     self.change_spawn(id, spawn, true);
                 }
@@ -992,24 +951,20 @@ impl Game {
             Action::Turn(by) => self.turn(by),
             Action::Duplicate => self.duplicate(),
             Action::Delete => self.delete_picked(),
-            Action::PutPoint => {
-                if self.gm.editor.picked == Some(Thing::Revive) {
-                    self.take_up(Some(New::Revive));
-                }
+            Action::PutPoint if self.gm.editor.picked == Some(Thing::Revive) => {
+                self.take_up(Some(New::Revive));
             }
-            Action::PickLanding => {
-                if let Some(Thing::Portal(id)) = self.gm.editor.picked {
-                    return self.pick_landing(id, now);
-                }
+            Action::PickLanding if let Some(Thing::Portal(id)) = self.gm.editor.picked => {
+                return self.pick_landing(id, now);
             }
+            Action::PutPoint | Action::PickLanding => {}
             Action::StopLanding => self.editor_escape(now),
             Action::GoThrough => {
-                let Some(Thing::Portal(id)) = self.gm.editor.picked else {
-                    return Ok(());
+                let portal = match self.gm.editor.picked {
+                    Some(Thing::Portal(id)) => self.edit_portal(id),
+                    _ => None,
                 };
-                let Some(&p) = self.edit_portal(id) else {
-                    return Ok(());
-                };
+                let Some(&p) = portal else { return Ok(()) };
                 let land = IVec2::from_array(p.land);
                 if p.to != self.world.id {
                     self.travel(p.to, Some(land), now)?;
@@ -1065,11 +1020,8 @@ impl Game {
         if self.gm.chosen.as_ref() == Some(&key) {
             return;
         }
-        let mut found: Vec<_> = self
-            .all_choices(picker)
-            .into_iter()
-            .filter_map(|c| Some((rank(&c, &key.1)?, c)))
-            .collect();
+        let all = self.all_choices(picker).into_iter();
+        let mut found: Vec<_> = all.filter_map(|c| Some((rank(&c, &key.1)?, c))).collect();
         found.sort_by_key(|f| f.0);
         self.gm.choices = found.into_iter().map(|f| f.1).collect();
         self.gm.cursor = 0;
@@ -1080,9 +1032,8 @@ impl Game {
         {
             self.gm.cursor = i;
             let shown = self.picker_shown();
-            self.gm
-                .board
-                .scroll_to(List::Picker, i.saturating_sub(shown / 2));
+            let top = i.saturating_sub(shown / 2);
+            self.gm.board.scroll_to(List::Picker, top);
         }
         self.gm.chosen = Some(key);
     }
@@ -1149,33 +1100,25 @@ impl Game {
 
     /// What the thing a picker changes is now.
     fn current(&self, picker: Picker) -> Option<Value> {
-        let picked = self.gm.editor.picked;
-        let npc = match picked {
-            Some(Thing::Npc(id)) => self.edit_npc(id).map(|n| &n.1),
-            _ => None,
-        };
+        let (mut npc, mut spawn, mut portal) = (None, None, None);
+        match self.gm.editor.picked {
+            Some(Thing::Npc(id)) => npc = self.edit_npc(id).map(|n| &n.1),
+            Some(Thing::Spawn(id)) => spawn = self.edit_spawn(id),
+            Some(Thing::Portal(id)) => portal = self.edit_portal(id),
+            _ => {}
+        }
+        let kind = |key: &str| monster(key).map(|m| Value::Monster(&m.key));
         match (picker, &self.gm.editor.adding) {
             (Picker::Map, _) => Some(Value::Map(self.world.id)),
             (Picker::Item, _) => self.gm.item.map(Value::Item),
             (Picker::NewNpc, Some(New::Npc(npc))) => Some(Value::Look(npc.look)),
-            (Picker::Monster, Some(New::Monster(key))) => {
-                monster(key).map(|m| Value::Monster(&m.key))
-            }
-            (Picker::NewSpawn, Some(New::Spawn(s))) => {
-                monster(&s.monster).map(|m| Value::Monster(&m.key))
-            }
+            (Picker::Monster, Some(New::Monster(key))) => kind(key),
+            (Picker::NewSpawn, Some(New::Spawn(s))) => kind(&s.monster),
             (Picker::NewPortal, Some(New::Portal(to))) => Some(Value::Map(*to)),
             (Picker::Look, _) => npc.map(|n| Value::Look(n.look)),
             (Picker::Face, _) => npc.map(|n| Value::Face(n.face)),
-            (Picker::Kind, _) => match picked {
-                Some(Thing::Spawn(id)) => monster(&self.edit_spawn(id)?.monster),
-                _ => None,
-            }
-            .map(|m| Value::Monster(&m.key)),
-            (Picker::Destination, _) => match picked {
-                Some(Thing::Portal(id)) => Some(Value::Map(self.edit_portal(id)?.to)),
-                _ => None,
-            },
+            (Picker::Kind, _) => kind(&spawn?.monster),
+            (Picker::Destination, _) => portal.map(|p| Value::Map(p.to)),
             (Picker::ReviveMap, _) => self.online.revive.map(|r| Value::Map(r.0)),
             _ => None,
         }
@@ -1278,10 +1221,9 @@ impl Game {
                 self.change_npc(id, npc, at);
             }
             (Some(Thing::Spawn(id)), Value::Monster(key)) => {
-                let Some(mut spawn) = self.edit_spawn(id).cloned() else {
-                    return Ok(());
-                };
-                if spawn.monster != key {
+                if let Some(mut spawn) = self.edit_spawn(id).cloned()
+                    && spawn.monster != key
+                {
                     spawn.monster = key.to_owned();
                     self.change_spawn(id, spawn, true);
                 }
@@ -1336,23 +1278,10 @@ impl Game {
             (amount as usize, 1)
         };
         ensure!(
-            count <= crate::ui::BAG
-                && self
-                    .ui
-                    .inv
-                    .room_for(
-                        &[],
-                        &vec![
-                            Stack {
-                                id,
-                                amount: each,
-                                bless: 0,
-                                bound: false,
-                            };
-                            count
-                        ]
-                    )
-                    .is_some(),
+            count <= crate::ui::BAG && {
+                let stacks = vec![Stack::from([id, each, 0]); count];
+                self.ui.inv.room_for(&[], &stacks).is_some()
+            },
             "Not enough room in the bag"
         );
         for _ in 0..count {
@@ -1370,12 +1299,7 @@ impl Game {
                     other.amount = other.amount.checked_add(1).context("The stack is full")?;
                 }
                 _ if inv.fits(cell, id) => {
-                    inv.bag[cell] = Some(Stack {
-                        id,
-                        amount: 1,
-                        bless: 0,
-                        bound: false,
-                    })
+                    inv.bag[cell] = Some([id, 1, 0].into());
                 }
                 _ => bail!("No room there in the bag"),
             }
@@ -1409,50 +1333,32 @@ impl Game {
             let kin = data::get()
                 .all_items()
                 .filter(|i| families.contains(&(i.id / 1000)) && profession.meets(i.profession));
-            match preset {
-                Preset::Maxed => kin
-                    .filter(|i| i.level <= level)
-                    .max_by_key(|i| {
-                        let top = if rules::gear::is_steed(i.id) {
-                            rules::gear::steed_lineage(i.id) == data::MAX_LINEAGE
-                        } else {
-                            i.id % 10 == 9
-                        };
-                        (top, i.level, i.id)
-                    })
-                    .map(|i| i.id),
-                _ => kin
-                    .filter(|i| i.id % 10 <= 5)
-                    .min_by_key(|i| (i.level, i.id))
-                    .map(|i| i.id),
-            }
+            let best = |i: &&data::Item| {
+                let top = if rules::gear::is_steed(i.id) {
+                    rules::gear::steed_lineage(i.id) == data::MAX_LINEAGE
+                } else {
+                    i.id % 10 == 9
+                };
+                (top, i.level, i.id)
+            };
+            let found = match preset {
+                Preset::Maxed => kin.filter(|i| i.level <= level).max_by_key(best),
+                _ => (kin.filter(|i| i.id % 10 <= 5)).min_by_key(|i| (i.level, i.id)),
+            };
+            found.map(|i| i.id)
         };
-        let stack = |id: u32| Stack {
-            id,
-            amount: if is_arrow(id) { 500 } else { 1 },
-            bless: 0,
-            bound: false,
-        };
-        let worn = class
-            .gear
-            .iter()
-            .map(|&(gear, families)| (gear, pick(families)))
-            .collect::<Vec<_>>();
-        let bag: Vec<_> = class
-            .bag
-            .iter()
-            .filter_map(|&family| pick(&[family]))
-            .collect();
-        self.ui.inv.worn.fill(None);
-        self.ui.inv.alt.fill(None);
-        self.ui.inv.alt_on = false;
-        for (gear, id) in worn {
-            self.ui.inv.worn[gear as usize] = id.map(stack);
+        let stack = |id: u32| Stack::from([id, if is_arrow(id) { 500 } else { 1 }, 0]);
+        let inv = &mut self.ui.inv;
+        inv.bag.fill(None);
+        inv.worn.fill(None);
+        inv.alt.fill(None);
+        inv.alt_on = false;
+        for &(gear, families) in JEWELS.iter().chain(class.gear) {
+            inv.worn[gear as usize] = pick(families).map(stack);
         }
-        self.ui.inv.bag.fill(None);
-        for id in bag {
-            if let Some(cell) = self.ui.inv.free_spot(id) {
-                self.ui.inv.bag[cell] = Some(stack(id));
+        for id in class.bag.iter().filter_map(|&family| pick(&[family])) {
+            if let Some(cell) = inv.free_spot(id) {
+                inv.bag[cell] = Some(stack(id));
             }
         }
         let mut skills = if preset == Preset::Starter {
@@ -1462,38 +1368,30 @@ impl Game {
                 .iter()
                 .filter_map(|&id| {
                     let top = self.ui.magics.get(&id)?.ranks.len().checked_sub(1)?;
-                    Some(Skill {
-                        id,
-                        level: if preset == Preset::Maxed { top } else { 0 },
-                    })
+                    let level = if preset == Preset::Maxed { top } else { 0 };
+                    Some(Skill { id, level })
                 })
                 .collect()
         };
-        skills.extend(
-            rules::skill::starter()
-                .into_iter()
-                .map(|(id, level)| Skill { id, level }),
-        );
+        let starter = rules::skill::starter().into_iter();
+        skills.extend(starter.map(|(id, level)| Skill { id, level }));
         self.send_become(profession.0, level, 0, u32::MAX, u32::MAX);
         crate::teach(&mut self.hero, &mut self.ui, skills);
         self.send_outfit();
-        let tier = match preset {
-            Preset::Starter => 0,
-            Preset::Skilled => 3,
-            Preset::Maxed => data::SUBCLASS_TOP,
+        let (level_of_all, study) = match preset {
+            Preset::Starter => (0, 0),
+            Preset::Skilled => (3, 10_000),
+            Preset::Maxed => (data::SUBCLASS_TOP, 0),
         };
-        let subclasses = net::Subclasses {
-            joined: (tier > 0)
-                .then(|| data::get().subclasses.iter())
-                .into_iter()
-                .flatten()
-                .map(|s| net::Subclass {
-                    key: s.key.clone(),
-                    level: tier,
-                })
-                .collect(),
-            study: if preset == Preset::Skilled { 10_000 } else { 0 },
+        let mut subclasses = net::Subclasses {
+            study,
+            ..Default::default()
         };
+        if level_of_all > 0 {
+            let all = data::get().subclasses.iter().map(|s| s.key.clone());
+            let level = level_of_all;
+            subclasses.joined = all.map(|key| net::Subclass { key, level }).collect();
+        }
         self.send_command(net::Command::Subclasses(subclasses.clone()));
         self.hero.subclasses = subclasses;
         self.hero.profession = profession;
@@ -1611,12 +1509,7 @@ impl Game {
                 ((*value - min) / (max - min), text)
             }
         };
-        Row::Slider {
-            label,
-            at,
-            value,
-            action: Action::Slide(slide),
-        }
+        Row::Slider(label, at, value, Action::Slide(slide))
     }
 
     /// How many rows of 20 a list has in a window as tall as the editor's, `taken` of it by
@@ -1661,26 +1554,15 @@ impl Game {
                 on: now.map_or(i == cursor, |v| v == c.value),
             })
             .collect();
-        let total = choices.len();
-        vec![
-            Row::Input("", Field::Search, None),
-            if picker == Picker::Face {
-                Row::Grid {
-                    list,
-                    total,
-                    shown,
-                    columns: 5,
-                    entries,
-                }
-            } else {
-                Row::List {
-                    list,
-                    total,
-                    shown,
-                    entries,
-                }
-            },
-        ]
+        let columns = if picker == Picker::Face { 5 } else { 1 };
+        let list = Row::List {
+            list,
+            total: choices.len(),
+            shown,
+            columns,
+            entries,
+        };
+        vec![Row::Input("", Field::Search, None), list]
     }
 
     /// The GM's bar and windows, shown once their pictures are in.
@@ -1709,22 +1591,14 @@ impl Game {
         } else {
             self.play_panels(pen, &mut board, screen, now);
         }
-        let mut p = Panel {
-            ui: &self.ui,
-            pen,
-            board: &mut board,
-        };
+        let mut p = Panel::new(&self.ui, pen, &mut board);
         if let Some((text, until)) = &mut self.gm.toast {
             let until = *until.get_or_insert(now + TOAST_MS);
             let w = p.width(text) + 2.0 * PAD + 8.0;
             let at = Vec2::new(((screen.x - w) / 2.0).round(), BAR + 8.0);
             p.window(at, Vec2::new(w, 36.0));
-            p.text(
-                text,
-                at + Vec2::new(PAD + 4.0, 11.0),
-                PX,
-                [1.0, 0.45, 0.3, 1.0],
-            );
+            let red = [1.0, 0.45, 0.3, 1.0];
+            p.text(text, at + Vec2::new(PAD + 4.0, 11.0), PX, red);
             if now > until {
                 self.gm.toast = None;
             }
@@ -1733,8 +1607,7 @@ impl Game {
             && self.ui.mouse.x >= 0.0
         {
             let at = self.ui.mouse + Vec2::new(10.0, 8.0);
-            let size = Vec2::splat(29.0);
-            self.ui.icon_at(p.pen, id, at, size, 29.0);
+            self.ui.icon_at(p.pen, id, at, Vec2::splat(29.0), 29.0);
         }
         for &(at, size) in &board.windows {
             self.ui.cover(at, size);
@@ -1745,11 +1618,7 @@ impl Game {
 
     fn play_panels(&mut self, pen: &mut Pen, board: &mut Board, screen: Vec2, now: f64) {
         let map = self.world.id.get().name.as_str();
-        let mut p = Panel {
-            ui: &self.ui,
-            pen,
-            board,
-        };
+        let mut p = Panel::new(&self.ui, pen, board);
         let labels = [map, "Edit world"];
         let names = labels.into_iter().chain(WINS.map(|w| w.1));
         let width = names.map(|s| wide_of(&p, s) + 6.0).sum::<f32>() + 2.0 * PAD + 34.0 + DROP;
@@ -1771,22 +1640,13 @@ impl Game {
             let rows = self.window_rows(win, board, &choices, pen.gfx, now);
             let n = win as usize;
             let home = Vec2::new(12.0 + 22.0 * n as f32, BAR + 14.0 + 22.0 * n as f32);
-            let at = (home + self.gm.moved[n]).clamp(
-                Vec2::new(60.0 - WINDOW, 0.0),
-                (screen - 40.0).max(Vec2::splat(60.0)),
-            );
+            let far = (screen - 40.0).max(Vec2::splat(60.0));
+            let at = (home + self.gm.moved[n]).clamp(Vec2::new(60.0 - WINDOW, 0.0), far);
             let prev = pen.f.set_snap_origin(at);
-            let mut p = Panel {
-                ui: &self.ui,
-                pen,
-                board,
-            };
+            let mut p = Panel::new(&self.ui, pen, board);
             let (close, grip) = (Some(Action::Window(win)), Some(Action::Grip(win)));
-            let width = if matches!(win, Win::Items | Win::Monsters) {
-                PICKER + 20.0
-            } else {
-                WINDOW
-            };
+            let lists = matches!(win, Win::Items | Win::Monsters);
+            let width = if lists { PICKER + 20.0 } else { WINDOW };
             p.rows(WINS[n].1, at, width, rows, close, grip);
             pen.f.restore_snap_origin(prev);
         }
@@ -1799,15 +1659,23 @@ impl Game {
     fn map_picker(&self, pen: &mut Pen, board: &mut Board, at: Vec2) {
         let picker = Picker::Map;
         let now = self.current(picker);
-        let (shown, cursor) = (self.picker_shown(), self.gm.cursor);
         let now = now.filter(|_| board.value(Field::Search).is_empty());
+        self.picker_window(pen, board, picker, "Maps", at, now);
+    }
+
+    fn picker_window(
+        &self,
+        pen: &mut Pen,
+        board: &mut Board,
+        picker: Picker,
+        title: &str,
+        at: Vec2,
+        now: Option<Value>,
+    ) {
+        let (shown, cursor) = (self.picker_shown(), self.gm.cursor);
         let rows = Self::picker_rows(board, &self.gm.choices, picker, shown, now, cursor);
-        let mut p = Panel {
-            ui: &self.ui,
-            pen,
-            board,
-        };
-        p.rows("Maps", at, PICKER, rows, Some(Action::ClosePicker), None);
+        let mut p = Panel::new(&self.ui, pen, board);
+        p.rows(title, at, PICKER, rows, Some(Action::ClosePicker), None);
     }
 
     /// The rows of a window in play.
@@ -1822,27 +1690,20 @@ impl Game {
         match win {
             Win::Hero => {
                 let classes = CLASSES.iter().enumerate();
+                let class =
+                    |(i, c): (usize, &Class)| (c.name, Action::Class(i), self.gm.class == i);
                 let presets = [
                     ("Starter", Preset::Starter),
                     ("Skilled", Preset::Skilled),
                     ("Maxed", Preset::Maxed),
                 ];
+                let presets = presets.map(|(s, p)| (s, Action::Preset(p), self.gm.preset == p));
                 let name = self.ui.profession_name(self.hero.profession);
                 vec![
                     Row::Line("Now", format!("{name}, level {}", self.hero.level)),
                     Row::Heading("Become"),
-                    Row::Radios(
-                        "",
-                        classes
-                            .map(|(i, c)| (c.name, Action::Class(i), self.gm.class == i))
-                            .collect(),
-                    ),
-                    Row::Radios(
-                        "",
-                        presets
-                            .map(|(s, p)| (s, Action::Preset(p), self.gm.preset == p))
-                            .to_vec(),
-                    ),
+                    Row::Radios("", classes.map(class).collect()),
+                    Row::Radios("", presets.to_vec()),
                     Row::Buttons(vec![("Become", Action::Become)]),
                     Row::Heading("Change"),
                     Row::Input("Level", Field::Level, Some(("Set", Action::SetLevel))),
@@ -1850,19 +1711,14 @@ impl Game {
                 ]
             }
             Win::Items | Win::Monsters => {
-                let picker = match win {
-                    Win::Items => Picker::Item,
-                    _ => Picker::Monster,
-                };
+                let items = win == Win::Items;
+                let picker = if items { Picker::Item } else { Picker::Monster };
                 let shown = self.picker_shown();
                 let (current, cursor) = (self.current(picker), self.gm.cursor);
                 let mut rows = Self::picker_rows(board, choices, picker, shown, current, cursor);
-                if win == Win::Items {
-                    let empty = if self.gm.sure {
-                        "Empty it?"
-                    } else {
-                        "Empty bag"
-                    };
+                if items {
+                    let sure = self.gm.sure;
+                    let empty = if sure { "Empty it?" } else { "Empty bag" };
                     let add = Some(("Add to bag", Action::Give));
                     rows.push(Row::Input("How many", Field::Amount, add));
                     rows.push(Row::Buttons(vec![(empty, Action::ClearBag)]));
@@ -1898,11 +1754,11 @@ impl Game {
             Win::Graphics => {
                 let g = self.gm.graphics;
                 let (fps, slowest) = self.gm.frames;
-                let (draws, triangles) = [&self.frame, &self.ui_frame, &self.hud_frame]
-                    .iter()
-                    .map(|f| f.counts())
-                    .fold((0, 0), |(d, t), (fd, ft)| (d + fd, t + ft));
+                let frames = [&self.frame, &self.ui_frame, &self.hud_frame].map(|f| f.counts());
+                let draws: usize = frames.iter().map(|f| f.0).sum();
+                let triangles: usize = frames.iter().map(|f| f.1).sum();
                 let smooth = [("Off", 0), ("Low", 1), ("High", 2)];
+                let smooth = smooth.map(|(s, n)| (s, Action::Smoothing(n), g.smoothing == n));
                 vec![
                     Row::Line("GPU", self.gm.adapter.clone()),
                     Row::Line("Frames", format!("{fps}/s, slowest {slowest:.0} ms")),
@@ -1922,12 +1778,7 @@ impl Game {
                     self.slider("Sandstorm", Slide::Sand),
                     self.slider("Colour", Slide::Grade),
                     Row::Heading("Characters"),
-                    Row::Radios(
-                        "Smoothing",
-                        smooth
-                            .map(|(s, n)| (s, Action::Smoothing(n), g.smoothing == n))
-                            .to_vec(),
-                    ),
+                    Row::Radios("Smoothing", smooth.to_vec()),
                     self.slider("Light", Slide::Light),
                     self.slider("Rim light", Slide::Rim),
                     self.slider("Shadows", Slide::Shadows),
@@ -1945,11 +1796,7 @@ impl Game {
         cell: Option<String>,
     ) {
         let e = &self.gm.editor;
-        let mut p = Panel {
-            ui: &self.ui,
-            pen,
-            board,
-        };
+        let mut p = Panel::new(&self.ui, pen, board);
         p.window(Vec2::ZERO, Vec2::new(screen.x, BAR));
         let mut x = Vec2::new(PAD, 10.0);
         if e.picking_landing() {
@@ -2021,39 +1868,24 @@ impl Game {
         self.outline(pen, board);
         let inspector = Vec2::new(screen.x - WINDOW - 4.0, BAR + 4.0);
         if let Some((title, rows)) = self.inspector() {
-            let mut p = Panel {
-                ui: &self.ui,
-                pen,
-                board,
-            };
+            let mut p = Panel::new(&self.ui, pen, board);
             let close = Some(Action::ClosePicked);
             p.rows(title, inspector, WINDOW, rows, close, None);
         }
         let Some(picker) = self.gm.picker else { return };
         let left = Vec2::new(OUTLINE + 8.0, BAR + 4.0);
+        let beside = inspector - Vec2::X * (PICKER + 4.0);
         let (title, at) = match picker {
-            Picker::Map => {
-                self.map_picker(pen, board, Vec2::new(4.0, BAR + 4.0));
-                return;
-            }
+            Picker::Map => return self.map_picker(pen, board, Vec2::new(4.0, BAR + 4.0)),
             Picker::NewNpc => ("New NPC", left),
             Picker::NewSpawn => ("New monsters", left),
             Picker::NewPortal => ("New portal to", left),
-            Picker::Look => ("Look", inspector - Vec2::X * (PICKER + 4.0)),
-            Picker::Face => ("Portrait", inspector - Vec2::X * (PICKER + 4.0)),
-            Picker::Kind => ("Monster", inspector - Vec2::X * (PICKER + 4.0)),
-            _ => ("Map", inspector - Vec2::X * (PICKER + 4.0)),
+            Picker::Look => ("Look", beside),
+            Picker::Face => ("Portrait", beside),
+            Picker::Kind => ("Monster", beside),
+            _ => ("Map", beside),
         };
-        let shown = self.picker_shown();
-        let current = self.current(picker);
-        let cursor = self.gm.cursor;
-        let rows = Self::picker_rows(board, &self.gm.choices, picker, shown, current, cursor);
-        let mut p = Panel {
-            ui: &self.ui,
-            pen,
-            board,
-        };
-        p.rows(title, at, PICKER, rows, Some(Action::ClosePicker), None);
+        self.picker_window(pen, board, picker, title, at, self.current(picker));
     }
 
     /// The list of all that is on the map.
@@ -2068,46 +1900,28 @@ impl Game {
             }
         };
         let revive = o.revive.map_or("None".into(), |(m, at)| place(m, at));
-        let mut groups: Vec<(&str, Vec<_>)> = vec![
-            (
-                "Points",
-                vec![
-                    (Thing::Hero, self.hero.name.clone(), String::new()),
-                    (Thing::Revive, "Revive".into(), revive),
-                ],
-            ),
-            (
-                "Portals",
-                o.edit_portals
-                    .iter()
-                    .map(|(id, p)| (Thing::Portal(*id), p.to.get().name.clone(), pair_text(p.at)))
-                    .collect(),
-            ),
-            (
-                "NPCs",
-                o.edit_npcs
-                    .iter()
-                    .map(|(id, n, at)| {
-                        let at = at.to_array();
-                        let name = stall(self.world.id, at).unwrap_or_else(|| n.name.clone());
-                        (Thing::Npc(*id), name, pair_text(at))
-                    })
-                    .collect(),
-            ),
-            (
-                "Monsters",
-                o.spawns
-                    .iter()
-                    .map(|(id, s)| {
-                        let name = monster(&s.monster).map_or(s.monster.as_str(), |m| &m.name);
-                        (
-                            Thing::Spawn(*id),
-                            format!("{name} ×{}", s.amount),
-                            pair_text(s.at),
-                        )
-                    })
-                    .collect(),
-            ),
+        let points = vec![
+            (Thing::Hero, self.hero.name.clone(), String::new()),
+            (Thing::Revive, "Revive".into(), revive),
+        ];
+        let portals = o.edit_portals.iter();
+        let portals =
+            portals.map(|(id, p)| (Thing::Portal(*id), p.to.get().name.clone(), pair_text(p.at)));
+        let npcs = o.edit_npcs.iter().map(|(id, n, at)| {
+            let at = at.to_array();
+            let name = stall(self.world.id, at).unwrap_or_else(|| n.name.clone());
+            (Thing::Npc(*id), name, pair_text(at))
+        });
+        let spawns = o.spawns.iter().map(|(id, s)| {
+            let name = monster(&s.monster).map_or(s.monster.as_str(), |m| &m.name);
+            let name = format!("{name} ×{}", s.amount);
+            (Thing::Spawn(*id), name, pair_text(s.at))
+        });
+        let mut groups: [(&str, Vec<_>); 4] = [
+            ("Points", points),
+            ("Portals", portals.collect()),
+            ("NPCs", npcs.collect()),
+            ("Monsters", spawns.collect()),
         ];
         let mut rows: Vec<(Option<Thing>, String, String)> = Vec::new();
         for (name, things) in &mut groups {
@@ -2143,11 +1957,7 @@ impl Game {
                 on: thing.is_some() && *thing == picked,
             })
             .collect();
-        let mut p = Panel {
-            ui: &self.ui,
-            pen,
-            board,
-        };
+        let mut p = Panel::new(&self.ui, pen, board);
         let rows = vec![
             Row::Buttons(vec![
                 ("+ NPC", Action::Picker(Picker::NewNpc)),
@@ -2159,6 +1969,7 @@ impl Game {
                 list: List::Outline,
                 total: rows.len(),
                 shown,
+                columns: 1,
                 entries,
             },
         ];
@@ -2169,11 +1980,13 @@ impl Game {
     /// The window on what is picked.
     fn inspector(&self) -> Option<(&'static str, Vec<Row<'_>>)> {
         let step = |p| Some([Action::Step(p, -1), Action::Step(p, 1)]);
-        let facing = |dir: u8| Row::Pick {
-            label: "Direction",
-            value: WAYS[usize::from(dir % 8)].into(),
-            action: Action::Turn(1),
-            step: Some([Action::Turn(-1), Action::Turn(1)]),
+        let facing = |dir: u8| {
+            Row::Pick(
+                "Direction",
+                WAYS[usize::from(dir % 8)].into(),
+                Action::Turn(1),
+                Some([Action::Turn(-1), Action::Turn(1)]),
+            )
         };
         let end = Row::Buttons(vec![
             ("Duplicate", Action::Duplicate),
@@ -2182,12 +1995,7 @@ impl Game {
         let position = Row::Input("Position", Field::Position, None);
         let point = |map: String, picker| {
             vec![
-                Row::Pick {
-                    label: "Map",
-                    value: map,
-                    action: Action::Picker(picker),
-                    step: None,
-                },
+                Row::Pick("Map", map, Action::Picker(picker), None),
                 Row::Input("Position", Field::Position, None),
             ]
         };
@@ -2197,21 +2005,21 @@ impl Game {
                 let mut rows = vec![
                     Row::Input("Name", Field::Name, None),
                     Row::Input("Key", Field::Key, None),
-                    Row::Pick {
-                        label: "Look",
-                        value: npc.look.to_string(),
-                        action: Action::Picker(Picker::Look),
-                        step: step(Picker::Look),
-                    },
+                    Row::Pick(
+                        "Look",
+                        npc.look.to_string(),
+                        Action::Picker(Picker::Look),
+                        step(Picker::Look),
+                    ),
                 ];
                 if !npc.shop {
                     let face = npc.face.map_or("None".into(), |f| f.to_string());
-                    rows.push(Row::Pick {
-                        label: "Portrait",
-                        value: face,
-                        action: Action::Picker(Picker::Face),
-                        step: step(Picker::Face),
-                    });
+                    rows.push(Row::Pick(
+                        "Portrait",
+                        face,
+                        Action::Picker(Picker::Face),
+                        step(Picker::Face),
+                    ));
                     if let Some(face) = npc.face {
                         let action = Action::Picker(Picker::Face);
                         rows.push(Row::Picture(face_path(face), action));
@@ -2224,24 +2032,24 @@ impl Game {
                 let s = self.edit_spawn(id)?;
                 let kind = monster(&s.monster);
                 let mut rows = vec![
-                    Row::Pick {
-                        label: "Monster",
-                        value: kind.map_or(s.monster.clone(), |m| m.name.clone()),
-                        action: Action::Picker(Picker::Kind),
-                        step: step(Picker::Kind),
-                    },
-                    Row::Slider {
-                        label: "Amount",
-                        at: s.amount as f32 / AMOUNTS as f32,
-                        value: s.amount.to_string(),
-                        action: Action::Slide(Slide::Amount),
-                    },
-                    Row::Slider {
-                        label: "Spread",
-                        at: s.spread as f32 / SPREADS as f32,
-                        value: s.spread.to_string(),
-                        action: Action::Slide(Slide::Spread),
-                    },
+                    Row::Pick(
+                        "Monster",
+                        kind.map_or(s.monster.clone(), |m| m.name.clone()),
+                        Action::Picker(Picker::Kind),
+                        step(Picker::Kind),
+                    ),
+                    Row::Slider(
+                        "Amount",
+                        s.amount as f32 / AMOUNTS as f32,
+                        s.amount.to_string(),
+                        Action::Slide(Slide::Amount),
+                    ),
+                    Row::Slider(
+                        "Spread",
+                        s.spread as f32 / SPREADS as f32,
+                        s.spread.to_string(),
+                        Action::Slide(Slide::Spread),
+                    ),
                     Row::Input("Respawn (s)", Field::Respawn, None),
                 ];
                 if s.spread == 0 {
@@ -2258,12 +2066,12 @@ impl Game {
                 let p = self.edit_portal(id)?;
                 let pick = Some(("Pick", Action::PickLanding));
                 let rows = vec![
-                    Row::Pick {
-                        label: "Leads to",
-                        value: p.to.get().name.clone(),
-                        action: Action::Picker(Picker::Destination),
-                        step: None,
-                    },
+                    Row::Pick(
+                        "Leads to",
+                        p.to.get().name.clone(),
+                        Action::Picker(Picker::Destination),
+                        None,
+                    ),
                     Row::Input("Lands at", Field::Landing, pick),
                     Row::Buttons(vec![("Go through", Action::GoThrough)]),
                     position,
@@ -2351,12 +2159,7 @@ mod tests {
         game.gm.board.set(Field::Level, "0");
         assert!(game.run_gm_action(Action::SetLevel, 0.0).is_err());
 
-        game.ui.inv.bag[0] = Some(Stack {
-            id: 410009,
-            amount: 1,
-            bless: 0,
-            bound: false,
-        });
+        game.ui.inv.bag[0] = Some([410009, 1, 0].into());
         game.gm_action(Action::ClearBag, 0.0);
         assert!(game.ui.inv.bag[0].is_some());
         game.gm_action(Action::ClearBag, 0.0);

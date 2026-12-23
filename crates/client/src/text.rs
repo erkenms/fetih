@@ -176,6 +176,19 @@ impl Font {
         lines
     }
 
+    /// The part of a line being typed that shows in `room`: from its start, unless the cursor
+    /// is further.
+    pub fn window(&self, s: &str, cursor: usize, px: f32, room: f32) -> std::ops::Range<usize> {
+        let (mut from, mut to) = (0, s.len());
+        while self.width(&s[from..cursor], px) > room {
+            from += s[from..].chars().next().map_or(0, char::len_utf8);
+        }
+        while self.width(&s[from..to], px) > room {
+            to -= s[..to].chars().next_back().map_or(0, char::len_utf8);
+        }
+        from..to
+    }
+
     pub fn fit(&self, text: &str, width: f32, px: f32) -> f32 {
         let w = self.width(text, px);
         if w <= 0.0 {

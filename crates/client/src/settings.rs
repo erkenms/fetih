@@ -169,6 +169,11 @@ const fn click(modifier: Modifier) -> Binding {
     }
 }
 
+const BIG_MAP: Binding = Binding {
+    modifier: Modifier::Shift,
+    ..key(KeyCode::KeyM)
+};
+
 const CONTROLS: &[(Action, &str, Binding)] = {
     use Action::*;
     use KeyCode::*;
@@ -188,14 +193,7 @@ const CONTROLS: &[(Action, &str, Binding)] = {
         (Inventory, "bind_inventory", key(KeyI)),
         (Character, "bind_character", key(KeyS)),
         (Map, "bind_map", key(KeyM)),
-        (
-            BigMap,
-            "bind_big_map",
-            Binding {
-                modifier: Modifier::Shift,
-                ..key(KeyM)
-            },
-        ),
+        (BigMap, "bind_big_map", BIG_MAP),
         (Path, "bind_path", key(KeyP)),
         (Tree, "tree_title", key(KeyK)),
         (UnreadPm, "bind_unread_pm", key(KeyZ)),
@@ -331,10 +329,8 @@ impl Preferences {
     }
 
     pub fn uses(&self, action: Action, button: Button) -> bool {
-        CONTROLS
-            .iter()
-            .enumerate()
-            .any(|(i, c)| c.0 == action && self.binding(i).button == button)
+        let does = |i: usize| CONTROLS[i].0 == action && self.binding(i).button == button;
+        (0..CONTROLS.len()).any(does)
     }
 
     fn assign(&mut self, i: usize, b: Binding) {
@@ -402,22 +398,18 @@ impl Window {
         if !self.open {
             return None;
         }
-        let size = Vec2::new(
-            506.,
-            match self.tab {
-                Tab::General => 466.,
-                Tab::Controls => {
-                    let rows = control(Action::Skill(0)) - control(Action::Attack);
-                    145. + ROW_STEP * rows as f32
-                }
-                Tab::Bars => 362.,
-            },
-        );
-        let at = self
-            .at
-            .unwrap_or((screen - size) / 2.)
-            .clamp(Vec2::ZERO, (screen - size).max(Vec2::ZERO));
-        Some((at, size))
+        let height = match self.tab {
+            Tab::General => 466.,
+            Tab::Controls => {
+                let rows = control(Action::Skill(0)) - control(Action::Attack);
+                145. + ROW_STEP * rows as f32
+            }
+            Tab::Bars => 362.,
+        };
+        let size = Vec2::new(506., height);
+        let at = self.at.unwrap_or((screen - size) / 2.);
+        let far = (screen - size).max(Vec2::ZERO);
+        Some((at.clamp(Vec2::ZERO, far), size))
     }
 
     pub fn over(&self, p: Vec2) -> bool {
@@ -531,12 +523,6 @@ impl Game {
         }
         self.ui.blur_chat();
         self.leave_field(now);
-        if let Some(c @ Language(lang)) = control {
-            self.settings.board.pressed = Some(c);
-            self.set_lang(lang);
-            self.sound.click(&self.vfs);
-            return true;
-        }
         let w = &mut self.settings;
         let Some(c) = control else { return true };
         w.board.pressed = Some(c);
@@ -559,6 +545,7 @@ impl Game {
                 prefs.interface = percent;
                 self.save_settings();
             }
+            Language(lang) => self.set_lang(lang),
             Bind(i) => w.pending = Some(Pending::Listen(i)),
             Reset => w.pending = Some(Pending::Reset),
             Cancel => w.pending = None,
@@ -640,36 +627,21 @@ impl Game {
         w.board.begin();
         w.at = Some(at);
         let pen = &mut Pen::new(gfx, &mut self.hud_frame, dpi);
-        let mut p = Panel {
-            ui: &self.ui,
-            pen,
-            board: &mut w.board,
-        };
+        let mut p = Panel::new(&self.ui, pen, &mut w.board);
         p.window(at, size);
         p.control(Control::Drag, at, Vec2::new(size.x, 32.));
         let title = text("settings");
-        let pos = at
-            + Vec2::new(
-                ((size.x - p.ui.title.width(title, PX + 2.)) / 2.).round(),
-                11.,
-            );
-        p.pen.text(&p.ui.title, title, pos, PX + 2., BRASS);
+        let x = ((size.x - p.ui.title.width(title, PX + 2.)) / 2.).round();
+        (p.pen).text(&p.ui.title, title, at + Vec2::new(x, 11.), PX + 2., BRASS);
         p.close(Control::Close, at + Vec2::new(size.x - 30., 12.));
-        for (i, (tab, label)) in [
+        let tabs = [
             (Tab::General, "settings_general"),
             (Tab::Controls, "settings_controls"),
             (Tab::Bars, "settings_bars"),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            p.pill(
-                text(label),
-                Control::Tab(tab),
-                at + Vec2::new(19. + 158. * i as f32, 38.),
-                152.,
-                w.tab == tab,
-            );
+        ];
+        for (i, (tab, label)) in tabs.into_iter().enumerate() {
+            let at = at + Vec2::new(19. + 158. * i as f32, 38.);
+            p.pill(text(label), Control::Tab(tab), at, 152., w.tab == tab);
         }
 
         let prefs = &self.ui.prefs;
@@ -684,77 +656,57 @@ impl Game {
                 p.text(text(label), row + Vec2::Y * 5., PX, CREAM);
                 p.slider(c, row + Vec2::X * 126., 280., v as f32 / 100.);
                 let value = data::percent(v);
-                p.text(
-                    &value,
-                    row + Vec2::new(458. - p.width(&value), 5.),
-                    PX,
-                    CREAM,
-                );
+                let at = row + Vec2::new(458. - p.width(&value), 5.);
+                p.text(&value, at, PX, CREAM);
             }
-            p.check(
-                text("settings_background"),
-                Control::Background,
-                content + Vec2::Y * 86.,
-                prefs.background,
-            );
+            let (label, at) = (text("settings_background"), content + Vec2::Y * 86.);
+            p.check(label, Control::Background, at, prefs.background);
             let content = content + Vec2::Y * 30.;
             heading(&mut p, "settings_display", content + Vec2::Y * 93., 458.);
-            for (i, (label, c, on)) in [
+            let checks = [
                 ("settings_fullscreen", Control::Fullscreen, prefs.fullscreen),
                 ("settings_shake", Control::Shake, prefs.shake),
                 ("settings_players", Control::Players, prefs.players),
                 ("settings_monsters", Control::Monsters, prefs.monsters),
                 ("settings_status", Control::Status, prefs.status),
                 ("settings_kills", Control::Kills, prefs.kills),
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                p.check(
-                    text(label),
-                    c,
-                    content + Vec2::new((i % 2) as f32 * 242., 122. + (i / 2) as f32 * 30.),
-                    on,
-                );
+            ];
+            for (i, (label, c, on)) in checks.into_iter().enumerate() {
+                let cell = Vec2::new((i % 2) as f32 * 242., 122. + (i / 2) as f32 * 30.);
+                p.check(text(label), c, content + cell, on);
             }
-            let row = content + Vec2::Y * 222.;
-            heading(&mut p, "settings_interface", row, 458.);
-            for (i, (percent, label)) in SIZES.into_iter().enumerate() {
-                p.pill(
-                    text(label),
-                    Control::Interface(percent),
-                    row + Vec2::new(i as f32 * 155., 24.),
-                    148.,
-                    prefs.interface == percent,
-                );
+            let sizes = SIZES.map(|(percent, label)| {
+                let on = prefs.interface == percent;
+                (text(label), Control::Interface(percent), on)
+            });
+            let langs = data::Lang::ALL
+                .map(|lang| (lang.name(), Control::Language(lang), data::lang() == lang));
+            for (y, title, pills) in [
+                (222., "settings_interface", &sizes[..]),
+                (282., "settings_language", &langs),
+            ] {
+                let row = content + Vec2::Y * y;
+                heading(&mut p, title, row, 458.);
+                for (i, &(label, c, on)) in pills.iter().enumerate() {
+                    let at = row + Vec2::new(i as f32 * 155., 24.);
+                    p.pill(label, c, at, 148., on);
+                }
             }
-            let row = content + Vec2::Y * 282.;
-            heading(&mut p, "settings_language", row, 458.);
-            for (i, lang) in data::Lang::ALL.into_iter().enumerate() {
-                p.pill(
-                    lang.name(),
-                    Control::Language(lang),
-                    row + Vec2::new(i as f32 * 155., 24.),
-                    148.,
-                    data::lang() == lang,
-                );
-            }
+            self.hud_frame.restore_snap_origin(prev);
             return;
         }
 
+        let (skills, items) = (control(Action::Skill(0)), control(Action::Item(0)));
         let groups = if w.tab == Tab::Controls {
             let actions = control(Action::Attack);
             [
                 ("settings_movement", 0..actions),
-                ("settings_actions", actions..control(Action::Skill(0))),
+                ("settings_actions", actions..skills),
             ]
         } else {
             [
-                (
-                    "settings_skills",
-                    control(Action::Skill(0))..control(Action::Item(0)),
-                ),
-                ("settings_items", control(Action::Item(0))..CONTROLS.len()),
+                ("settings_skills", skills..items),
+                ("settings_items", items..CONTROLS.len()),
             ]
         };
         for (column, (title, range)) in groups.into_iter().enumerate() {
@@ -764,12 +716,9 @@ impl Game {
                 let row = pos + Vec2::Y * (23. + r as f32 * ROW_STEP);
                 let active = matches!(w.pending, Some(Pending::Listen(n)) if n == i);
                 let swap = matches!(w.pending, Some(Pending::Swap(a, b)) if i == a || i == b);
-                p.text(
-                    &action_name(i),
-                    row + Vec2::Y * 4.,
-                    PX,
-                    if active || swap { BRASS } else { CREAM },
-                );
+                let lit = active || swap;
+                let ink = if lit { BRASS } else { CREAM };
+                p.text(&action_name(i), row + Vec2::Y * 4., PX, ink);
                 let key = if active {
                     text("bind_listen").to_owned()
                 } else {
@@ -778,13 +727,8 @@ impl Game {
                 // The buttons' font has no arrows.
                 let arrow = key.contains(['↑', '↓', '←', '→']);
                 let place = row + Vec2::X * 102.;
-                p.pill(
-                    if arrow { "" } else { &key },
-                    Control::Bind(i),
-                    place,
-                    114.,
-                    active || swap,
-                );
+                let label = if arrow { "" } else { &key };
+                p.pill(label, Control::Bind(i), place, 114., lit);
                 if arrow {
                     let x = ((114. - p.width(&key)) / 2.).round();
                     p.text(&key, place + Vec2::new(x, 4.), PX, CREAM);
@@ -792,61 +736,34 @@ impl Game {
             }
         }
         if w.tab == Tab::Bars {
-            p.check(
-                text("settings_hold_aim"),
-                Control::HoldAim,
-                content + Vec2::Y * 207.,
-                prefs.hold_aim,
-            );
+            let (label, at) = (text("settings_hold_aim"), content + Vec2::Y * 207.);
+            p.check(label, Control::HoldAim, at, prefs.hold_aim);
         }
         let bottom = at + Vec2::new(24., size.y - 43.);
-        match w.pending {
-            Some(Pending::Reset | Pending::Swap(..)) => {
-                let (question, yes) = if let Some(Pending::Swap(i, j)) = w.pending {
-                    (
-                        text("bind_swap")
-                            .replacen("%s", &action_name(i), 1)
-                            .replacen("%s", &action_name(j), 1),
-                        "bind_swap_yes",
-                    )
-                } else {
-                    (text("bind_reset_question").to_owned(), "bind_reset_yes")
-                };
-                let px = p.ui.font.fit(&question, 266., PX);
-                p.text(&question, bottom + Vec2::Y * 4., px, CREAM);
-                p.pill(
-                    text(yes),
-                    Control::Confirm,
-                    bottom + Vec2::X * 272.,
-                    90.,
-                    false,
-                );
-                p.pill(
-                    text("bind_cancel"),
-                    Control::Cancel,
-                    bottom + Vec2::X * 368.,
-                    90.,
-                    false,
-                );
+        let question = match w.pending {
+            Some(Pending::Reset) => Some((text("bind_reset_question").into(), "bind_reset_yes")),
+            Some(Pending::Swap(i, j)) => {
+                let ask = text("bind_swap").replacen("%s", &action_name(i), 1);
+                let ask = ask.replacen("%s", &action_name(j), 1);
+                Some((ask, "bind_swap_yes"))
             }
-            Some(Pending::Listen(_)) => {
-                p.pill(
-                    text("bind_cancel"),
-                    Control::Cancel,
-                    bottom + Vec2::X * 149.,
-                    160.,
-                    false,
-                );
+            _ => None,
+        };
+        if let Some((question, yes)) = question {
+            let px = p.ui.font.fit(&question, 266., PX);
+            p.text(&question, bottom + Vec2::Y * 4., px, CREAM);
+            for (x, word, c) in [
+                (272., yes, Control::Confirm),
+                (368., "bind_cancel", Control::Cancel),
+            ] {
+                p.pill(text(word), c, bottom + Vec2::X * x, 90., false);
             }
-            None => {
-                p.pill(
-                    text("bind_reset"),
-                    Control::Reset,
-                    bottom + Vec2::X * 149.,
-                    160.,
-                    false,
-                );
-            }
+        } else {
+            let (word, c) = match w.pending {
+                None => ("bind_reset", Control::Reset),
+                _ => ("bind_cancel", Control::Cancel),
+            };
+            p.pill(text(word), c, bottom + Vec2::X * 149., 160., false);
         }
         self.hud_frame.restore_snap_origin(prev);
     }
@@ -856,8 +773,8 @@ fn heading(p: &mut Panel<Control>, label: &str, at: Vec2, width: f32) {
     let s = text(label);
     p.text(s, at, PX, BRASS);
     let x = p.width(s) + 9.;
-    p.pen
-        .fill(at + Vec2::new(x, 8.), Vec2::new(width - x, 1.), BRASS_DARK);
+    let line = Vec2::new(width - x, 1.);
+    p.pen.fill(at + Vec2::new(x, 8.), line, BRASS_DARK);
 }
 
 #[cfg(test)]

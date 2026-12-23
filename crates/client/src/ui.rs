@@ -297,7 +297,7 @@ impl MapView {
 }
 
 /// The world's top left and size, in world pixels.
-fn world_rect(world: &World) -> (Vec2, Vec2) {
+pub(crate) fn world_rect(world: &World) -> (Vec2, Vec2) {
     let size = Vec2::new(world.tiles_w.max(1) as f32, world.tiles_h.max(1) as f32) * world.tile_px;
     (world.tile_origin, size)
 }
@@ -506,12 +506,7 @@ mod inventory_tests {
     }
 
     fn stack(id: u32) -> Option<Stack> {
-        Some(Stack {
-            id,
-            amount: 1,
-            bless: 0,
-            bound: false,
-        })
+        Some([id, 1, 0].into())
     }
 
     #[test]
@@ -1632,14 +1627,14 @@ impl TextInput {
     }
 
     /// With `text` in it already.
-    fn with(limit: usize, text: &str) -> Self {
+    pub(crate) fn with(limit: usize, text: &str) -> Self {
         let mut input = Self::new(limit);
         input.set(text);
         input
     }
 
     /// Writes `text` over what's there.
-    fn set(&mut self, text: &str) {
+    pub(crate) fn set(&mut self, text: &str) {
         self.clear();
         self.insert(text);
     }
@@ -4294,13 +4289,8 @@ impl Ui {
         let shown = 1.0 - ((clock - at - stand(words)) / FADE_MS).max(0.0) as f32;
         let middle = Vec2::new(self.screen.x / 2.0, self.screen.y * 0.74);
         let at = middle - self.title.ink_center(words, PX, pen.dpi);
-        for i in 0..8 {
-            let off = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4) * 1.2;
-            let edge = [0.0, 0.0, 0.0, 0.8 * shown];
-            pen.text(&self.title, words, at + off, PX, edge);
-        }
-        let color = [1.0, 0.55, 0.38, shown];
-        pen.text(&self.title, words, at, PX, color);
+        let (color, edge) = ([1.0, 0.55, 0.38, shown], [0.0, 0.0, 0.0, 0.8 * shown]);
+        pen.ringed(&self.title, words, at, PX, color, edge);
     }
 
     /// A line from the system.
@@ -4720,13 +4710,7 @@ impl Ui {
         for (cell, idx, id) in items {
             let pos = grid + cell_pos(cell, SHOP_COLS) * GRID;
             self.touch(format!("shop {idx}"), pos, footprint(id), false);
-            let stack = Stack {
-                id,
-                amount: 500,
-                bless: 0,
-                bound: false,
-            };
-            self.grid_item(pen, stack, pos, false, false);
+            self.grid_item(pen, [id, 500, 0].into(), pos, false, false);
         }
         if count > 1 {
             let label = format!("{} / {count}", page + 1);
@@ -5080,13 +5064,16 @@ impl Ui {
         } else if let Some((_, name)) = &self.trade_request {
             Some((name.clone(), "trade_request"))
         } else {
-            self.team_requests.first().map(|request| {
-                let key = if request.invite {
-                    "team_invite"
-                } else {
-                    "team_apply"
-                };
-                (request.name.clone(), key)
+            let request = self.team_requests.first();
+            request.map(|r| {
+                (
+                    r.name.clone(),
+                    if r.invite {
+                        "team_invite"
+                    } else {
+                        "team_apply"
+                    },
+                )
             })
         };
         if let Some((name, key)) = asked {
@@ -5096,10 +5083,8 @@ impl Ui {
 
     fn log(&mut self, message: ChatMessage) {
         self.chat_messages.push(message);
-        if self.chat_messages.len() > CHAT_MAX_MESSAGES {
-            let drop = self.chat_messages.len() - CHAT_MAX_MESSAGES;
-            self.chat_messages.drain(..drop);
-        }
+        let old = self.chat_messages.len().saturating_sub(CHAT_MAX_MESSAGES);
+        self.chat_messages.drain(..old);
         self.chat_scroll = 0;
         self.chat_cache = None;
     }
@@ -5120,18 +5105,17 @@ impl Ui {
         now: f64,
     ) {
         let pen = &mut Pen::new(gfx, f, dpi);
-        let Some((text, since)) = bubble else {
-            return;
-        };
+        let Some((text, since)) = bubble else { return };
         if now - *since > BUBBLE_MS || self.dialog_bubble.len() < 2 {
             return;
         }
         // `CSayHello::ShowWords` opens `DialogL` (to the right) for directions 1 to 4.
         let right_side = head.x < 100.0 || (head.x <= screen.x - 100.0 && (dir + 7) % 8 <= 3);
-        let (frame, dx) = if right_side {
-            (0, 0.0)
+        let (corner, tail) = (12.0, 68.0);
+        let (frame, dx, near, far) = if right_side {
+            (0, 0.0, tail, corner)
         } else {
-            (1, BUBBLE_LEFT_X)
+            (1, BUBBLE_LEFT_X, corner, tail)
         };
         let path = &self.dialog_bubble[frame];
         if pen.gfx.texture_size(path).is_none() {
@@ -5141,8 +5125,6 @@ impl Ui {
         let wide = lines.iter().map(|l| self.rich_width(l)).fold(0.0, f32::max);
         // Its box in the art, and what of that isn't stretched: the corners and the tail.
         let (from, to, tail_end) = (Vec2::new(2.0, 3.0), Vec2::new(157.0, 78.0), 94.0);
-        let corner = 12.0;
-        let tail = 68.0;
         let size = Vec2::new(
             (wide + 2.0 * BUBBLE_TEXT_PAD.x).max(corner + tail),
             lines.len() as f32 * BUBBLE_LINE + 2.0 * BUBBLE_TEXT_PAD.y,
@@ -5154,11 +5136,6 @@ impl Ui {
         }
         let foot = tail_end - to.y;
         let at = at.min(screen - size - Vec2::new(0.0, foot)).max(Vec2::ZERO);
-        let (near, far) = if right_side {
-            (tail, corner)
-        } else {
-            (corner, tail)
-        };
         let xs = [0.0, near, size.x - far, size.x];
         let us = [from.x, from.x + near, to.x - far, to.x];
         let ys = [0.0, corner, size.y - corner, size.y + foot];
@@ -5230,18 +5207,10 @@ impl Ui {
     }
 
     fn emotion_sized(&self, pen: &mut Pen, n: usize, at: Vec2, size: f32) {
-        let now = self.clock;
-        let Some(frames) = self.emotions.get(n) else {
-            return;
-        };
-        if let Some(path) = anim_frame(pen.gfx, frames, now, 300) {
-            pen.f.quad(
-                path,
-                at,
-                Vec2::splat(size),
-                [0.0, 0.0, EMOTION / 32.0, EMOTION / 32.0],
-                WHITE,
-            );
+        let frames = self.emotions.get(n);
+        if let Some(path) = frames.and_then(|f| anim_frame(pen.gfx, f, self.clock, 300)) {
+            let uv = [0.0, 0.0, EMOTION / 32.0, EMOTION / 32.0];
+            pen.f.quad(path, at, Vec2::splat(size), uv, WHITE);
         }
     }
 
@@ -5253,26 +5222,18 @@ impl Ui {
         self.window(pen, at - rim, size);
         self.touch("0-367", at - rim, size, false);
         let step = EMOTION_W / 3.0;
-        for (i, (key, word, on)) in [
-            (
-                "367-2475",
-                "act_actions",
-                matches!(panel, ActionPanel::Actions),
-            ),
-            (
-                "367-2476",
-                "act_emotions",
-                matches!(panel, ActionPanel::Emoticons(_)),
-            ),
-            (
-                "367-2718",
-                "act_dances",
-                matches!(panel, ActionPanel::Dances),
-            ),
-        ]
-        .into_iter()
-        .enumerate()
-        {
+        let pages = [
+            ("367-2475", "act_actions"),
+            ("367-2476", "act_emotions"),
+            ("367-2718", "act_dances"),
+        ];
+        let open = match panel {
+            ActionPanel::Actions => 0,
+            ActionPanel::Emoticons(_) => 1,
+            ActionPanel::Dances => 2,
+        };
+        for (i, (key, word)) in pages.into_iter().enumerate() {
+            let on = i == open;
             let at = at + Vec2::new((i as f32 * step).floor() + 2.0, -1.0);
             let look = if on { Look::On } else { Look::Up };
             let place = (at, Vec2::new(step.floor() - 4.0, 22.0));
@@ -5280,25 +5241,17 @@ impl Ui {
         }
         let buttons: Vec<(String, String)> = match panel {
             ActionPanel::Actions => ACTIONS
-                .iter()
-                .map(|&(key, word, _)| (key.into(), data::text(word).into()))
-                .collect(),
-            ActionPanel::Dances => self
-                .subclasses
-                .dances()
-                .take(DANCE_BUTTONS)
-                .enumerate()
+                .map(|(key, word, _)| (key.into(), data::text(word).into()))
+                .into(),
+            ActionPanel::Dances => (self.subclasses.dances().take(DANCE_BUTTONS).enumerate())
                 .map(|(i, dance)| (format!("421-{}", DANCE_KEY + i), dance.name.clone()))
                 .collect(),
             ActionPanel::Emoticons(_) => Vec::new(),
         };
         for (i, (key, word)) in buttons.iter().enumerate() {
             let cell = Vec2::new((i % 4) as f32, (i / 4) as f32);
-            let place = (
-                body + Vec2::new(6.0, 9.0) + cell * ACTION_STEP,
-                ACTION_BUTTON,
-            );
-            self.word_button(pen, key, place, word, Look::Up);
+            let at = body + Vec2::new(6.0, 9.0) + cell * ACTION_STEP;
+            self.word_button(pen, key, (at, ACTION_BUTTON), word, Look::Up);
         }
         let ActionPanel::Emoticons(page) = panel else {
             return;
@@ -5327,27 +5280,11 @@ impl Ui {
         let Some((at, size)) = self.chat_log_rect else {
             return false;
         };
-        if !kit::inside(self.mouse, at, size) {
-            return false;
+        let over = kit::inside(self.mouse, at, size);
+        if over {
+            self.chat_scroll = self.chat_scroll.saturating_add_signed(delta as isize);
         }
-        if delta > 0 {
-            self.chat_scroll = self.chat_scroll.saturating_add(delta as usize);
-        } else {
-            self.chat_scroll = self
-                .chat_scroll
-                .saturating_sub(delta.unsigned_abs() as usize);
-        }
-        true
-    }
-
-    fn minimap_rect(&self, inner_size: Vec2) -> (Vec2, Vec2, Vec2) {
-        let outer_size = inner_size + Vec2::splat(2.0 * FRAME_EDGE);
-        let outer_pos = Vec2::new(
-            self.screen.x - outer_size.x - MINIMAP_MARGIN,
-            MINIMAP_MARGIN,
-        );
-        let inner_pos = outer_pos + Vec2::splat(FRAME_EDGE);
-        (outer_pos, outer_size, inner_pos)
+        over
     }
 
     /// The world point under the mouse on the minimap or the big map.
@@ -5399,11 +5336,8 @@ impl Ui {
                 let len = turns.min(end - from);
                 let band = axis * len + across * e;
                 part(axis * from, band, axis * c);
-                part(
-                    axis * from + across * (size - e),
-                    band,
-                    axis * c + across * (FRAME_CONTENT - e),
-                );
+                let (to, of) = (across * (size - e), across * (FRAME_CONTENT - e));
+                part(axis * from + to, band, axis * c + of);
                 from += len;
             }
         }
@@ -5478,7 +5412,10 @@ impl Ui {
         let inner_size = (bg_size * (MINIMAP_MAX / bg_size.max_element()))
             .round()
             .clamp(Vec2::splat(64.0), Vec2::splat(MINIMAP_MAX));
-        let (outer_pos, outer_size, inner_pos) = self.minimap_rect(inner_size);
+        let outer_size = inner_size + 2.0 * FRAME_EDGE;
+        let outer_x = self.screen.x - outer_size.x - MINIMAP_MARGIN;
+        let outer_pos = Vec2::new(outer_x, MINIMAP_MARGIN);
+        let inner_pos = outer_pos + FRAME_EDGE;
 
         // Walk/Run (Check40, 38 × 37) sits tightly beside the minimap when it's shown, and at the
         // top-right corner when M hides it.
@@ -5487,48 +5424,27 @@ impl Ui {
         } else {
             self.screen.x - MINIMAP_MARGIN
         };
-        self.picture_button(
-            pen,
-            "579-4167",
-            "check40",
-            Vec2::new(right - 38.0, MINIMAP_MARGIN + 2.0),
-            Vec2::new(38.0, 37.0),
-            run,
-        );
-        self.heading(
-            pen,
-            data::text(if run { "gait_run" } else { "gait_walk" }),
-            Vec2::new(right - 19.0, MINIMAP_MARGIN + 31.0),
-            (40.0, 14.0),
-            GAIT,
-        );
+        let at = Vec2::new(right - 38.0, MINIMAP_MARGIN + 2.0);
+        self.picture_button(pen, "579-4167", "check40", at, Vec2::new(38.0, 37.0), run);
+        let word = data::text(if run { "gait_run" } else { "gait_walk" });
+        self.heading(pen, word, at + Vec2::new(19.0, 29.0), (40.0, 14.0), GAIT);
         self.path_button(pen, right);
         if !self.minimap_open {
             return;
         }
 
-        let inner_max = inner_pos + inner_size;
         self.touch("minimap-frame", outer_pos, outer_size, false);
         self.touch("minimap", inner_pos, inner_size, false);
 
-        let bg_max = bg_min + bg_size;
         // Cover the inner rect with no gaps; inner_size already matches bg_size's aspect ratio.
         let base_scale = (inner_size.x / bg_size.x).max(inner_size.y / bg_size.y);
         let zoom = MINIMAP_MAX_SCALE.powf(self.minimap_zoom as f32 / MINIMAP_MAX_ZOOM as f32);
         let scale = base_scale * zoom;
         let view = inner_size / scale;
-        let desired = hero_pos - view / 2.0;
-        let clamp_axis = |d: f32, lo: f32, hi: f32, span: f32, v: f32| {
-            if span <= v {
-                lo - (v - span) / 2.0
-            } else {
-                d.clamp(lo, hi - v)
-            }
-        };
-        let origin = Vec2::new(
-            clamp_axis(desired.x, bg_min.x, bg_max.x, bg_size.x, view.x),
-            clamp_axis(desired.y, bg_min.y, bg_max.y, bg_size.y, view.y),
-        );
+        // Round the hero, but not past the map's edges; a map smaller than the view, in its middle.
+        let spare = bg_size - view;
+        let followed = (hero_pos - view / 2.0).clamp(bg_min, bg_min + spare.max(Vec2::ZERO));
+        let origin = Vec2::select(spare.cmple(Vec2::ZERO), bg_min + spare / 2.0, followed);
         self.minimap_view = MapView {
             at: inner_pos,
             size: inner_size,
@@ -5543,15 +5459,9 @@ impl Ui {
             ("minimap-in", "button00", -42.0),
             ("minimap-out", "button01", -22.0),
         ] {
+            let at = inner_pos + Vec2::new(inner_size.x + dx, 4.0);
             let held = self.held(key);
-            self.picture_button(
-                pen,
-                key,
-                section,
-                Vec2::new(inner_max.x + dx, inner_pos.y + 4.0),
-                Vec2::new(18.0, 20.0),
-                held,
-            );
+            self.picture_button(pen, key, section, at, Vec2::new(18.0, 20.0), held);
         }
     }
 
@@ -5592,11 +5502,7 @@ impl Ui {
             taken.push((from, to));
             pen.fill(spot - 3.0, Vec2::splat(6.0), EDGE);
             pen.fill(spot - 2.0, Vec2::splat(4.0), color);
-            for i in 0..8 {
-                let off = Vec2::from_angle(i as f32 * std::f32::consts::FRAC_PI_4) * 1.2;
-                pen.text(&font, &name, at + off, px, EDGE);
-            }
-            pen.text(&font, &name, at, px, color);
+            pen.ringed(font, &name, at, px, color, EDGE);
         }
     }
 
@@ -5627,77 +5533,55 @@ impl Ui {
             }
         };
 
+        // A square dot `r` round its middle, on a dark one, unless it would touch the box's edge.
+        let mark = |pen: &mut Pen, p: Vec2, r: f32, shade: f32, color: [f32; 4]| {
+            if p.cmpge(inner_pos + r).all() && p.cmple(inner_max - r).all() {
+                let at = p.round() - r;
+                pen.fill(at - 1.0, Vec2::splat(2.0 * r + 2.0), [0.0, 0.0, 0.0, shade]);
+                pen.fill(at, Vec2::splat(2.0 * r), color);
+            }
+        };
+
         if pen.gfx.has("minimap") {
             draw_clipped(pen, "minimap", view.to_screen(bg_min), bg_size * view.scale);
         }
 
         if let Some(&goal) = hero_route.last() {
             // A dot every 4 px back from the goal, so they stay put as the hero walks.
-            let corners: Vec<Vec2> = hero_route
-                .iter()
-                .rev()
-                .copied()
-                .chain([hero_pos])
-                .map(|p| view.to_screen(p))
-                .collect();
+            let back = hero_route.iter().rev().copied().chain([hero_pos]);
+            let corners: Vec<Vec2> = back.map(|p| view.to_screen(p)).collect();
             let mut gap = 0.0;
             for pair in corners.windows(2) {
                 let (a, b) = (pair[0], pair[1]);
                 let len = a.distance(b);
                 while gap <= len {
                     let p = a.lerp(b, gap / len.max(1e-3));
-                    if p.cmpge(inner_pos + 1.0).all() && p.cmple(inner_max - 1.0).all() {
-                        let q = p.round();
-                        pen.fill(q - 2.0, Vec2::splat(4.0), [0.0, 0.0, 0.0, 0.5]);
-                        pen.fill(q - 1.0, Vec2::splat(2.0), [1.0, 0.88, 0.25, 0.95]);
-                    }
+                    mark(pen, p, 1.0, 0.5, [1.0, 0.88, 0.25, 0.95]);
                     gap += 4.0;
                 }
                 gap -= len;
             }
-            let p = view.to_screen(goal);
-            if p.cmpge(inner_pos + 2.0).all() && p.cmple(inner_max - 2.0).all() {
-                let q = p.round();
-                pen.fill(q - 3.0, Vec2::splat(6.0), [0.0, 0.0, 0.0, 0.8]);
-                pen.fill(q - 2.0, Vec2::splat(4.0), [1.0, 0.35, 0.15, 1.0]);
-            }
+            mark(pen, view.to_screen(goal), 2.0, 0.8, [1.0, 0.35, 0.15, 1.0]);
         }
 
         if let Some(at) = self.steed_mark {
-            let p = view.to_screen(at);
-            if p.cmpge(inner_pos + 3.0).all() && p.cmple(inner_max - 3.0).all() {
-                let q = p.round();
-                pen.fill(q - 4.0, Vec2::splat(8.0), [0.0, 0.0, 0.0, 0.8]);
-                pen.fill(q - 3.0, Vec2::splat(6.0), [0.95, 0.95, 0.95, 1.0]);
-            }
+            mark(pen, view.to_screen(at), 3.0, 0.8, [0.95, 0.95, 0.95, 1.0]);
         }
 
         for mate in &self.team_states {
-            if mate.map != world.id || mate.id == self.team_self {
-                continue;
-            }
-            let p = view.to_screen(world.cell_to_world(mate.cell.into()));
-            if p.cmpge(inner_pos + 3.0).all() && p.cmple(inner_max - 3.0).all() {
-                let q = p.round();
-                pen.fill(q - 4.0, Vec2::splat(8.0), [0.0, 0.0, 0.0, 0.8]);
-                pen.fill(q - 3.0, Vec2::splat(6.0), TEAMMATE);
+            if mate.map == world.id && mate.id != self.team_self {
+                let at = world.cell_to_world(mate.cell.into());
+                mark(pen, view.to_screen(at), 3.0, 0.8, TEAMMATE);
             }
         }
 
         if let Some(path) = self.hero_icon.as_deref()
             && let Some(size) = pen.gfx.texture_size(path)
         {
-            let size = if view == self.big_map_view {
-                size * 2.0
-            } else {
-                size
-            };
-            draw_clipped(
-                pen,
-                path,
-                (view.to_screen(hero_pos) - size / 2.0).round(),
-                size,
-            );
+            let big = view == self.big_map_view;
+            let size = if big { size * 2.0 } else { size };
+            let at = (view.to_screen(hero_pos) - size / 2.0).round();
+            draw_clipped(pen, path, at, size);
         }
     }
 
@@ -5709,68 +5593,36 @@ impl Ui {
         let exp = percent(hero.exp_ratio() * 100.0);
         let pk = hero.infamy.points.to_string();
         let lines = [
-            (data::text("role_name"), hero.name.as_str()),
-            (data::text("role_level"), level.as_str()),
-            (data::text("role_exp"), exp.as_str()),
-            (
-                data::text("role_class"),
-                self.profession_name(hero.profession),
-            ),
-            (data::text("role_pk"), pk.as_str()),
-            (
-                data::text("role_spouse"),
-                hero.spouse.as_deref().unwrap_or("—"),
-            ),
-            (
-                data::text("role_title"),
-                self.nobility.title(hero.body <= 2),
-            ),
+            ("role_name", hero.name.as_str()),
+            ("role_level", &level),
+            ("role_exp", &exp),
+            ("role_class", self.profession_name(hero.profession)),
+            ("role_pk", &pk),
+            ("role_spouse", hero.spouse.as_deref().unwrap_or("—")),
+            ("role_title", self.nobility.title(hero.body <= 2)),
         ];
-        for (i, (label, value)) in lines.iter().enumerate() {
-            kit::line(
-                pen,
-                &self.font,
-                at + Vec2::new(12.0, 14.0 + i as f32 * 30.0),
-                right,
-                label,
-                value,
-            );
+        for (i, (label, value)) in lines.into_iter().enumerate() {
+            let at = at + Vec2::new(12.0, 14.0 + i as f32 * 30.0);
+            kit::line(pen, &self.font, at, right, data::text(label), value);
         }
         // Where the attribute points were: the passive tree's.
-        let (box_at, box_size) = (
-            at + Vec2::new(8.0, 222.0),
-            Vec2::new(self.size("0-132").x - 16.0, 36.0),
-        );
-        pen.inset(box_at, box_size);
+        let (box_at, room) = (at + Vec2::new(8.0, 222.0), right - at.x - 4.0);
+        pen.inset(box_at, Vec2::new(room, 36.0));
         let left = hero.tree.left(hero.profession.0).to_string();
-        let p = box_at + Vec2::new(10.0, 12.0);
-        kit::line(
-            pen,
-            &self.font,
-            p,
-            box_at.x + box_size.x - 10.0,
-            data::text("tree_points"),
-            &left,
-        );
+        let (p, right) = (box_at + Vec2::new(10.0, 12.0), box_at.x + room - 10.0);
+        kit::line(pen, &self.font, p, right, data::text("tree_points"), &left);
     }
 
     fn attributes(&mut self, pen: &mut Pen, stats: &Stats) {
-        if let Some(at) = self.at("0-451") {
-            let size = Vec2::new(PANEL_SIZE.x, ATTR_H);
-            self.window(pen, at, size);
-            for y in ATTR_RULES {
-                let (at, size) = pen
-                    .f
-                    .snap_rect(at + Vec2::new(11.0, y), Vec2::new(size.x - 22.0, 1.0));
-                pen.fill(at, size, RULE);
-            }
+        let Some(at) = self.at("0-451") else { return };
+        let size = Vec2::new(PANEL_SIZE.x, ATTR_H);
+        self.window(pen, at, size);
+        for y in ATTR_RULES {
+            let rule = Vec2::new(size.x - 22.0, 1.0);
+            let (at, size) = pen.f.snap_rect(at + Vec2::new(11.0, y), rule);
+            pen.fill(at, size, RULE);
         }
-        self.touch(
-            "0-451",
-            self.at("0-451").unwrap_or_default(),
-            self.size("0-451"),
-            false,
-        );
+        self.touch("0-451", at, self.size("0-451"), false);
         self.button(pen, "451-1180", "public_closesignbtn");
         let n = |v: u32| data::number(v);
         let worn: Vec<&Item> = self.worn_items().collect();
@@ -5778,65 +5630,39 @@ impl Ui {
             let v = self.subclasses.gift(g) as i32 + self.held_tree.gift(g, worn.iter().copied());
             percent(v as f32)
         };
-        let sections: [(&str, Vec<(&str, String)>); 3] = [
-            (
-                "451-3038",
-                vec![
-                    (data::text("stat_hp"), n(stats.max_hp)),
-                    (data::text("stat_mp"), n(stats.max_mp)),
-                ],
-            ),
-            (
-                "451-3039",
-                vec![
-                    (
-                        data::text("stat_attack"),
-                        format!("{}-{}", n(stats.min_attack), n(stats.max_attack)),
-                    ),
-                    (data::text("stat_defense"), n(stats.defense)),
-                    (data::text("stat_magic_attack"), n(stats.magic_attack)),
-                    (data::text("stat_magic_defense"), n(stats.magic_defense)),
-                    (data::text("stat_dodge"), n(stats.dodge)),
-                    (data::text("stat_accuracy"), gift(Gift::Accuracy)),
-                    (data::text("stat_critical"), gift(Gift::CriticalStrike)),
-                    (
-                        data::text("stat_magic_critical"),
-                        gift(Gift::SkillCriticalStrike),
-                    ),
-                    (data::text("stat_immunity"), gift(Gift::Immunity)),
-                    (data::text("stat_penetration"), gift(Gift::Penetration)),
-                    (data::text("stat_armor_piercing"), gift(Gift::ArmorPiercing)),
-                    (data::text("stat_block"), gift(Gift::Block)),
-                    (data::text("stat_detoxication"), gift(Gift::Detoxication)),
-                    (data::text("stat_life_leech"), gift(Gift::LifeLeech)),
-                ],
-            ),
-            (
-                "451-3040",
-                vec![
-                    (
-                        data::text("stat_damage_reduction"),
-                        gift(Gift::DamageReduction),
-                    ),
-                    (
-                        data::text("stat_magic_damage_reduction"),
-                        gift(Gift::MagicDamageReduction),
-                    ),
-                ],
-            ),
+        let attack = format!("{}-{}", n(stats.min_attack), n(stats.max_attack));
+        let life = [("stat_hp", n(stats.max_hp)), ("stat_mp", n(stats.max_mp))];
+        let fight = [
+            ("stat_attack", attack),
+            ("stat_defense", n(stats.defense)),
+            ("stat_magic_attack", n(stats.magic_attack)),
+            ("stat_magic_defense", n(stats.magic_defense)),
+            ("stat_dodge", n(stats.dodge)),
+            ("stat_accuracy", gift(Gift::Accuracy)),
+            ("stat_critical", gift(Gift::CriticalStrike)),
+            ("stat_magic_critical", gift(Gift::SkillCriticalStrike)),
+            ("stat_immunity", gift(Gift::Immunity)),
+            ("stat_penetration", gift(Gift::Penetration)),
+            ("stat_armor_piercing", gift(Gift::ArmorPiercing)),
+            ("stat_block", gift(Gift::Block)),
+            ("stat_detoxication", gift(Gift::Detoxication)),
+            ("stat_life_leech", gift(Gift::LifeLeech)),
         ];
-        let right = self.at("0-451").map_or(0.0, |a| a.x + 204.0 - 14.0);
-        for (key, lines) in sections {
+        let magic = gift(Gift::MagicDamageReduction);
+        let spared = [
+            ("stat_damage_reduction", gift(Gift::DamageReduction)),
+            ("stat_magic_damage_reduction", magic),
+        ];
+        let right = at.x + 204.0 - 14.0;
+        for (key, lines) in [
+            ("451-3038", &life[..]),
+            ("451-3039", &fight),
+            ("451-3040", &spared),
+        ] {
             let Some(at) = self.at(key) else { continue };
             for (i, (label, value)) in lines.iter().enumerate() {
-                kit::line(
-                    pen,
-                    &self.font,
-                    at + Vec2::new(0.0, i as f32 * LINE),
-                    right,
-                    label,
-                    value,
-                );
+                let at = at + Vec2::Y * (i as f32 * LINE);
+                kit::line(pen, &self.font, at, right, data::text(label), value);
             }
         }
     }
@@ -5854,13 +5680,10 @@ impl Ui {
         let [left, top, right, bottom] = PANEL_CORNER;
         let far = size - Vec2::new(right, bottom);
         let from_far = PANEL_SIZE - Vec2::new(right, bottom);
-        let middle = far - Vec2::new(left, top);
-        quad(
-            Vec2::splat(PANEL_EDGE),
-            size - 2.0 * PANEL_EDGE,
-            Vec2::new(left, top),
-            from_far - Vec2::new(left, top),
-        );
+        let near = Vec2::new(left, top);
+        let middle = far - near;
+        let ground = size - 2.0 * PANEL_EDGE;
+        quad(Vec2::splat(PANEL_EDGE), ground, near, from_far - near);
         for (y, v, h) in [(0.0, 0.0, top), (far.y, from_far.y, bottom)] {
             for (x, u, w) in [(0.0, 0.0, left), (far.x, from_far.x, right)] {
                 let size = Vec2::new(w, h);
@@ -5868,32 +5691,22 @@ impl Ui {
             }
         }
         // Whole turns, each a little longer or shorter so they fill the edge.
-        let turns = (middle.x / PANEL_TURN.x).round().max(1.0);
-        let turn = middle.x / turns;
-        for i in 0..turns as u32 {
-            let x = left + i as f32 * turn;
+        let turns = (middle / PANEL_TURN).round().max(Vec2::ONE);
+        let turn = middle / turns;
+        for i in 0..turns.x as u32 {
+            let x = left + i as f32 * turn.x;
             for (y, v, h) in [(0.0, 0.0, top), (far.y, from_far.y, bottom)] {
-                quad(
-                    Vec2::new(x, y),
-                    Vec2::new(turn, h),
-                    Vec2::new(PANEL_FROM.x, v),
-                    Vec2::new(PANEL_TURN.x, h),
-                );
+                let (from, span) = (Vec2::new(PANEL_FROM.x, v), Vec2::new(PANEL_TURN.x, h));
+                quad(Vec2::new(x, y), Vec2::new(turn.x, h), from, span);
             }
         }
-        let turns = (middle.y / PANEL_TURN.y).round().max(1.0);
-        let turn = middle.y / turns;
         let mut done = 0.0;
-        while done < turns {
-            let n = PANEL_TURNS.min(turns - done);
-            let y = top + done * turn;
+        while done < turns.y {
+            let n = PANEL_TURNS.min(turns.y - done);
+            let y = top + done * turn.y;
             for (x, u, w) in [(0.0, 0.0, left), (far.x, from_far.x, right)] {
-                quad(
-                    Vec2::new(x, y),
-                    Vec2::new(w, n * turn),
-                    Vec2::new(u, PANEL_FROM.y),
-                    Vec2::new(w, n * PANEL_TURN.y),
-                );
+                let (from, span) = (Vec2::new(u, PANEL_FROM.y), Vec2::new(w, n * PANEL_TURN.y));
+                quad(Vec2::new(x, y), Vec2::new(w, n * turn.y), from, span);
             }
             done += n;
         }
@@ -5901,50 +5714,32 @@ impl Ui {
 
     /// The character window and the title on its plate.
     fn sheet_window(&self, pen: &mut Pen, at: Vec2, title: &str) {
-        if pen.gfx.texture_size(SHEET).is_none() {
+        if !pen.picture(SHEET, at, SHEET_SIZE) {
             return;
         }
-        pen.f
-            .quad(SHEET, at, SHEET_SIZE, [0.0, 0.0, 1.0, 1.0], WHITE);
         let (plate, room) = SHEET_PLATE;
         let px = self.title.fit(title, room.x, 13.0);
         let middle = at + plate + room / 2.0;
-        let at = pen
-            .f
-            .snap_point(middle - self.title.ink_center(title, px, pen.dpi));
-        pen.text(&self.title, title, at, px, kit::BRASS);
+        let at = middle - self.title.ink_center(title, px, pen.dpi);
+        pen.text(&self.title, title, pen.f.snap_point(at), px, kit::BRASS);
     }
 
     /// Items on display use their own models when available, otherwise their cropped icons.
     fn load_meshes(&mut self, gfx: &mut Gfx, models: (&Vfs, &RoleDb)) {
-        let ids: Vec<u32> = self
-            .inv
-            .bag
-            .iter()
-            .chain(&self.inv.worn)
-            .chain(&self.inv.alt)
-            .flatten()
-            .map(|s| s.id)
-            .chain(
-                self.bank
-                    .iter()
-                    .flat_map(|b| b.data.tabs[b.tab].slots.iter().flatten().map(|s| s[0])),
-            )
-            .chain(
-                self.view_equip
-                    .iter()
-                    .flat_map(|v| v.inv.worn.iter().flatten().map(|s| s.id)),
-            )
-            .chain(
-                self.trade
-                    .iter()
-                    .flat_map(|t| t.theirs.iter().map(|(_, s)| s.id)),
-            )
-            .chain(self.shop.iter().flat_map(|shop| {
-                shop.pages[shop.page]
-                    .iter()
-                    .map(|&(_, idx)| shop.items[idx])
-            }))
+        let inv = self.inv.bag.iter().chain(&self.inv.worn);
+        let inv = inv.chain(&self.inv.alt).flatten().map(|s| s.id);
+        let bank = self.bank.iter().flat_map(|b| &b.data.tabs[b.tab].slots);
+        let seen = self.view_equip.iter().flat_map(|v| &v.inv.worn);
+        let offered = self.trade.iter().flat_map(|t| &t.theirs);
+        let goods = self.shop.iter().flat_map(|shop| {
+            let page = shop.pages[shop.page].iter();
+            page.map(|&(_, idx)| shop.items[idx])
+        });
+        let ids: Vec<u32> = inv
+            .chain(bank.flatten().map(|s| s[0]))
+            .chain(seen.flatten().map(|s| s.id))
+            .chain(offered.map(|(_, s)| s.id))
+            .chain(goods)
             .filter(|id| !self.item_meshes.contains_key(id))
             .collect();
         for id in ids {
@@ -5957,10 +5752,10 @@ impl Ui {
                 && let Some(path) = self.icon(id).map(str::to_owned)
             {
                 let vfs = models.0;
-                self.icon_crops.entry(path).or_insert_with_key(|path| {
-                    vfs.picture(path)
-                        .map_or(kit::WHOLE, |img| opaque_bounds(&img))
-                });
+                let crop = |path: &String| vfs.picture(path).map(|img| opaque_bounds(&img));
+                self.icon_crops
+                    .entry(path)
+                    .or_insert_with_key(|path| crop(path).unwrap_or(kit::WHOLE));
             }
             self.item_meshes.insert(id, mesh);
             let Some((_, _, ani)) = quality(id) else {
@@ -5980,12 +5775,8 @@ impl Ui {
     /// Dialog12's first slot is 40 × 40 at (28, 28). Compress the bevel to a
     /// hairline and stretch only the blue interior across a multi-cell item.
     fn item_wells(&self, pen: &mut Pen, boxes: impl IntoIterator<Item = (Vec2, Vec2)>) {
-        let Some(path) = self
-            .controls
-            .get("0-153")
-            .and_then(|c| c.ani.as_deref())
-            .and_then(|a| self.picture(a, 0))
-        else {
+        let ani = self.controls.get("0-153").and_then(|c| c.ani.as_deref());
+        let Some(path) = ani.and_then(|a| self.picture(a, 0)) else {
             return;
         };
         let Some(tex) = pen.gfx.texture_size(path) else {
@@ -6039,41 +5830,34 @@ impl Ui {
     }
 
     fn draw_sheet(&mut self, pen: &mut Pen, hero: &Hero, stats: &Stats) {
-        if let Some(page) = self.sheet {
-            if let Some(at) = self.at("0-131") {
-                let title = match page {
-                    Page::Role => data::text("page_role"),
-                    Page::Equipment => data::text("page_equipment"),
-                    Page::Alternate => data::text("page_alternate"),
-                };
-                self.sheet_window(pen, at, title);
-                self.touch("0-131", at, self.size("0-131"), false);
-                self.draw_level_orb(pen, at, hero.level);
-            }
-            self.control_as(pen, "131-1504", Some("check61"), page == Page::Role);
-            self.control_as(pen, "131-1506", Some("check64"), page == Page::Equipment);
-            self.control_as(
-                pen,
-                "131-1030",
-                Some("swapuse_standbybtn"),
-                page == Page::Alternate,
-            );
-            self.control_as(pen, "131-1028", Some("check65"), self.tree.is_some());
-            self.control_as(
-                pen,
-                "131-3009",
-                Some("fitwork_queryfitworkbtn"),
-                self.subclass,
-            );
-            self.button(pen, "131-1027", "public_closesignbtn");
-            if self.attributes_open && matches!(page, Page::Equipment | Page::Alternate) {
-                self.attributes(pen, stats);
-            }
-            match page {
-                Page::Role => self.role(pen, hero),
-                Page::Equipment => self.equipment(pen, hero, false),
-                Page::Alternate => self.equipment(pen, hero, true),
-            }
+        let Some(page) = self.sheet else { return };
+        if let Some(at) = self.at("0-131") {
+            let title = match page {
+                Page::Role => "page_role",
+                Page::Equipment => "page_equipment",
+                Page::Alternate => "page_alternate",
+            };
+            self.sheet_window(pen, at, data::text(title));
+            self.touch("0-131", at, self.size("0-131"), false);
+            self.draw_level_orb(pen, at, hero.level);
+        }
+        for (key, section, on) in [
+            ("131-1504", "check61", page == Page::Role),
+            ("131-1506", "check64", page == Page::Equipment),
+            ("131-1030", "swapuse_standbybtn", page == Page::Alternate),
+            ("131-1028", "check65", self.tree.is_some()),
+            ("131-3009", "fitwork_queryfitworkbtn", self.subclass),
+        ] {
+            self.control_as(pen, key, Some(section), on);
+        }
+        self.button(pen, "131-1027", "public_closesignbtn");
+        if self.attributes_open && page != Page::Role {
+            self.attributes(pen, stats);
+        }
+        match page {
+            Page::Role => self.role(pen, hero),
+            Page::Equipment => self.equipment(pen, hero, false),
+            Page::Alternate => self.equipment(pen, hero, true),
         }
     }
 
@@ -6097,12 +5881,10 @@ impl Ui {
             let stack = self.inv.get(spot).filter(|_| self.drag != Some(spot));
             let item = stack.map(|s| (s, self.gear_cell(i, spot, s.id)));
             let (pos, size) = self.gear_slot(pen, i, page, "gear", item);
+            let mut next = self.inv;
             if let Some(from) = self.drag
                 && let Some(stack) = self.inv.get(from)
-                && (from == spot || {
-                    let mut next = self.inv;
-                    next.swap(hero.profession, hero.level, hero.body, from, spot)
-                })
+                && (from == spot || next.swap(hero.profession, hero.level, hero.body, from, spot))
             {
                 if self.gear_slot_index_at(self.mouse) == Some(i) {
                     let cell = self.grid_cell_at(stack.id, pos, DOLL_GRID, w as usize, h as usize);
@@ -6203,6 +5985,12 @@ impl Ui {
         Self::drop_preview(pen, pos, footprint(id), color);
     }
 
+    /// The item on the mouse, wherever it is from.
+    fn dragged(&self) -> Option<Stack> {
+        (self.booth_drag().or_else(|| self.bank_drag()))
+            .or_else(|| self.drag.and_then(|spot| self.inv.get(spot)))
+    }
+
     /// What is dragged out of the bag.
     fn bag_drag(&self) -> Option<Stack> {
         match self.drag {
@@ -6228,16 +6016,9 @@ impl Ui {
         self.window(pen, at, size);
         self.touch("0-153", at, size, false);
         let close = self.size("131-1027");
-        let held = self.held("153-close");
-        let close_at = at + Vec2::new(10.0, 9.0);
-        self.picture_button(
-            pen,
-            "153-close",
-            "public_closesignbtn",
-            close_at,
-            close,
-            held,
-        );
+        let (key, held) = ("153-close", self.held("153-close"));
+        let place = at + Vec2::new(10.0, 9.0);
+        self.picture_button(pen, key, "public_closesignbtn", place, close, held);
 
         let grid = at + GRID_AT;
         self.grid_at = grid;
@@ -6257,10 +6038,7 @@ impl Ui {
             let locked = self.booth_locked(net::BankSlot::Bag(i)) || self.blessing(i);
             self.grid_item(pen, stack, pos, false, locked);
         }
-        if let Some(stack) = self
-            .booth_drag()
-            .or_else(|| self.bank_drag())
-            .or_else(|| self.drag.and_then(|spot| self.inv.get(spot)))
+        if let Some(stack) = self.dragged()
             && self.hit(self.mouse).is_some_and(|k| k.starts_with("bag "))
         {
             let cell = self.drop_cell(stack.id);
@@ -6270,13 +6048,8 @@ impl Ui {
             };
             let can_swap = |from| {
                 let mut next = self.inv;
-                next.swap(
-                    hero.profession,
-                    hero.level,
-                    hero.body,
-                    from,
-                    Spot::Bag(cell),
-                )
+                let to = Spot::Bag(cell);
+                next.swap(hero.profession, hero.level, hero.body, from, to)
             };
             let color = match self.inv.under(cell, stack.id, skip).as_deref() {
                 Some([]) => FITS,
@@ -6292,11 +6065,8 @@ impl Ui {
         let at = line + Vec2::new(44.0, 3.0);
         pen.text(&self.font, &amount, at, PX, WHITE);
         let right = line + Vec2::new(COLUMNS as f32 * GRID - arena::SMALL.x, -2.0);
-        let look = if self.bag_in_use() {
-            Look::Off
-        } else {
-            Look::Up
-        };
+        let in_use = self.bag_in_use();
+        let look = if in_use { Look::Off } else { Look::Up };
         let place = (right, arena::SMALL);
         self.word_button(pen, "bag-tidy", place, data::text("bag_tidy"), look);
     }
@@ -6313,19 +6083,11 @@ impl Ui {
         if let Some((_, _, ani)) = quality(stack.id)
             && let Some(frames) = self.slot_fx.get(ani).filter(|f| !f.is_empty())
         {
-            let key = glow_key(
-                ani,
-                rules::gear::size(stack.id),
-                (self.clock / 100.0) as usize % frames.len(),
-            );
+            let frame = (self.clock / 100.0) as usize % frames.len();
+            let key = glow_key(ani, rules::gear::size(stack.id), frame);
             if pen.gfx.has(&key) {
-                pen.f.quad(
-                    &key,
-                    at,
-                    size,
-                    [0.0, 0.0, 1.0, 1.0],
-                    [1.0, 1.0, 1.0, QUALITY_GLOW],
-                );
+                let tint = [1.0, 1.0, 1.0, QUALITY_GLOW];
+                pen.f.quad(&key, at, size, kit::WHOLE, tint);
             }
         }
         self.item_picture(pen, stack.id, at, size, 0.0);
@@ -6344,14 +6106,9 @@ impl Ui {
             let key = (id, [at.x, at.y, size.x, size.y].map(f32::to_bits));
             let built = shown.1.entry(key).or_insert_with(|| {
                 let mut b = RoleMesh::default();
-                mesh.build(
-                    at + ITEM_PAD,
-                    size - 2.0 * ITEM_PAD,
-                    &look,
-                    &mut b.vertices,
-                    &mut b.indices,
-                    &mut b.batches,
-                );
+                let (vertices, indices) = (&mut b.vertices, &mut b.indices);
+                let (at, room) = (at + ITEM_PAD, size - 2.0 * ITEM_PAD);
+                mesh.build(at, room, &look, vertices, indices, &mut b.batches);
                 b
             });
             for b in &built.batches {
@@ -6367,23 +6124,13 @@ impl Ui {
         let Some(tex) = pen.gfx.texture_size(path) else {
             return;
         };
-        let uv = self
-            .icon_crops
-            .get(path)
-            .copied()
-            .unwrap_or([0.0, 0.0, 1.0, 1.0]);
+        let uv = *self.icon_crops.get(path).unwrap_or(&kit::WHOLE);
         let picture = Vec2::new(uv[2] - uv[0], uv[3] - uv[1]) * tex;
         let room = size - 2.0 * ITEM_PAD;
         if is_arrow(id) {
             let shown = room - Vec2::new(0.0, 2.0 * ARROW_MARGIN);
-            pen.f.quad(
-                path,
-                pen.f.snap_point(at + (size - shown) / 2.0),
-                shown,
-                uv,
-                WHITE,
-            );
-            return;
+            let at = pen.f.snap_point(at + (size - shown) / 2.0);
+            return pen.f.quad(path, at, shown, uv, WHITE);
         }
         let fit = room / picture;
         // The axis the picture runs off when zoomed, and how far it zooms.
@@ -6400,10 +6147,8 @@ impl Ui {
         seen[long] = shown[long].min(room[long]);
         let pos = pen.f.snap_point(at + (size - seen) / 2.0);
         let kept = seen[long] / shown[long];
-        let (u0, u1) = (
-            uv[long] + (uv[long + 2] - uv[long]) * (1.0 - kept) / 2.0,
-            uv[long + 2] - (uv[long + 2] - uv[long]) * (1.0 - kept) / 2.0,
-        );
+        let off = (uv[long + 2] - uv[long]) * (1.0 - kept) / 2.0;
+        let (u0, u1) = (uv[long] + off, uv[long + 2] - off);
         // Where it runs off, it fades out over `ICON_FADE` px in 1 px steps.
         let fade = if zoom > 1.0 { ICON_FADE } else { 0.0 };
         let steps = fade as usize;
@@ -6451,9 +6196,7 @@ impl Ui {
     }
 
     fn gear_cell(&self, i: usize, spot: Spot, id: u32) -> (usize, usize) {
-        let Some(&(gear, _)) = DOLL.get(i) else {
-            return (0, 0);
-        };
+        let gear = DOLL[i].0;
         let pos = match spot {
             Spot::Alt(_) => self.alt_pos[gear as usize],
             Spot::Worn(_) => self.worn_pos[gear as usize],
@@ -6474,23 +6217,15 @@ impl Ui {
 
     fn gear_slot_index_at(&self, p: Vec2) -> Option<usize> {
         let key = self.hit(p)?;
-        key.strip_prefix("gear ")
-            .or_else(|| key.strip_prefix("gear-slot "))?
-            .parse()
-            .ok()
+        index(key, "gear ").or_else(|| index(key, "gear-slot "))
     }
 
     fn gear_drop_cell(&self, i: usize, id: u32) -> Option<(usize, usize)> {
         let alt = self.sheet == Some(Page::Alternate);
         let page = self.at(gear_page(alt))?;
         let &(_, [x, y, sw, sh]) = DOLL.get(i)?;
-        Some(self.grid_cell_at(
-            id,
-            page + Vec2::new(x, y),
-            DOLL_GRID,
-            sw as usize,
-            sh as usize,
-        ))
+        let (at, w, h) = (page + Vec2::new(x, y), sw as usize, sh as usize);
+        Some(self.grid_cell_at(id, at, DOLL_GRID, w, h))
     }
 
     fn stack_count(&self, pen: &mut Pen, stack: Stack, bottom_right: Vec2) {
@@ -6519,18 +6254,13 @@ impl Ui {
     ) {
         let pen = &mut Pen::new(gfx, f, dpi);
         let ping = ping.map_or("–".into(), |ms| format!("{ms} ms"));
-        let s = [format!("{},{}", cell.x, cell.y), ping, fps.to_string()]
-            .iter()
-            .fold(data::text("status_line").to_owned(), |s, part| {
-                s.replacen("%s", part, 1)
-            });
+        let mut s = data::text("status_line").to_owned();
+        for part in [format!("{},{}", cell.x, cell.y), ping, fps.to_string()] {
+            s = s.replacen("%s", &part, 1);
+        }
         let at = Vec2::new(5.0, 2.0);
-        let width = self.font.width(&s, PX);
-        pen.fill(
-            Vec2::ZERO,
-            Vec2::new(at.x * 2.0 + width + 1.0, at.y * 2.0 + PX + 3.0),
-            [0.0, 0.0, 0.0, 0.8],
-        );
+        let strip = 2.0 * at + Vec2::new(self.font.width(&s, PX) + 1.0, PX + 3.0);
+        pen.fill(Vec2::ZERO, strip, [0.0, 0.0, 0.0, 0.8]);
         pen.shaded(&self.font, &s, at, 1.0, PX, MSG_BODY);
     }
 
@@ -6613,8 +6343,8 @@ impl Ui {
         for (id, name, at, size, lit) in names {
             let color = quality(id).map_or(MSG_BODY, |(_, color, _)| color);
             if lit {
-                let plate = (at - Vec2::new(5.0, 3.0), size + Vec2::new(6.0, 5.0));
-                pen.fill(plate.0, plate.1, [0.0, 0.0, 0.0, 0.7]);
+                let plate = size + Vec2::new(6.0, 5.0);
+                pen.fill(at - Vec2::new(5.0, 3.0), plate, [0.0, 0.0, 0.0, 0.7]);
             }
             let px = pen.f.hairline();
             for off in [Vec2::X, Vec2::NEG_X, Vec2::Y, Vec2::NEG_Y] {
@@ -6631,10 +6361,10 @@ impl Ui {
     /// The spell on the skill row or item bar key under the mouse.
     pub fn hovered_spell(&self) -> Option<u32> {
         let key = self.hit(self.mouse)?;
-        if let Some(k) = key.strip_prefix("quick ") {
-            return self.quick[k.parse::<usize>().ok()?];
+        if let Some(k) = index::<usize>(key, "quick ") {
+            return self.quick[k];
         }
-        match self.bar.slots[key.strip_prefix("bar ")?.parse::<usize>().ok()?] {
+        match self.bar.slots[index::<usize>(key, "bar ")?] {
             Some(bar::Quick::Skill(id)) => Some(id),
             _ => None,
         }
@@ -6666,11 +6396,8 @@ impl Ui {
     /// `CMyShellDlg::ShowMagicTip`: its name, its level line and what it does; the passive
     /// tree raises it.
     fn magic_tip(&self, pen: &mut Pen, skill: Skill) {
-        let Some((magic, rank)) = self
-            .magics
-            .get(&skill.id)
-            .and_then(|m| Some((m, m.ranks.get(skill.level)?)))
-        else {
+        let magic = self.magics.get(&skill.id);
+        let Some((magic, rank)) = magic.and_then(|m| Some((m, m.ranks.get(skill.level)?))) else {
             return;
         };
         let level = data::text("skill_level").replace("%s", &(skill.level + 1).to_string());
@@ -6686,22 +6413,16 @@ impl Ui {
     /// `CMyShellDlg::ShowMagicTip`'s box: wrapped lines under a yellow name, above the mouse.
     fn text_tip(&self, pen: &mut Pen, lines: &[String]) {
         let titled = lines.len() > 1;
-        let lines: Vec<(String, [f32; 4])> = lines
-            .iter()
-            .enumerate()
-            .filter(|(_, line)| !line.is_empty())
-            .flat_map(|(i, line)| {
-                let color = if titled && i == 0 { MSG_BODY } else { WHITE };
-                let wrapped = self.font.wrap(line, MAGIC_TIP_WRAP, MAGIC_TIP_PX);
-                wrapped.into_iter().map(move |line| (line, color))
-            })
-            .collect();
-        let text_w = lines
-            .iter()
-            .map(|(line, _)| self.font.width(line, MAGIC_TIP_PX))
-            .fold(0.0, f32::max);
+        let mut rows = Vec::new();
+        for (i, line) in lines.iter().enumerate().filter(|(_, l)| !l.is_empty()) {
+            let color = if titled && i == 0 { MSG_BODY } else { WHITE };
+            let wrapped = self.font.wrap(line, MAGIC_TIP_WRAP, MAGIC_TIP_PX);
+            rows.extend(wrapped.into_iter().map(|line| (line, color)));
+        }
+        let widths = (rows.iter()).map(|(line, _)| self.font.width(line, MAGIC_TIP_PX));
+        let text_w = widths.fold(0.0, f32::max);
         let size =
-            (Vec2::new(text_w, lines.len() as f32 * MAGIC_TIP_LINE) + 2.0 * MAGIC_TIP_PAD).ceil();
+            (Vec2::new(text_w, rows.len() as f32 * MAGIC_TIP_LINE) + 2.0 * MAGIC_TIP_PAD).ceil();
         let at = Vec2::new(
             self.mouse.x.min(self.screen.x - size.x).max(0.0),
             if self.mouse.y >= 42.0 + size.y {
@@ -6712,8 +6433,8 @@ impl Ui {
         );
         pen.fill(at, size, TIP_GROUND);
         pen.outline(at, size, MAGIC_TIP_FRAME);
-        for (row, (line, color)) in lines.iter().enumerate() {
-            let p = at + MAGIC_TIP_PAD + Vec2::new(0.0, row as f32 * MAGIC_TIP_LINE);
+        for (row, (line, color)) in rows.iter().enumerate() {
+            let p = at + MAGIC_TIP_PAD + Vec2::Y * (row as f32 * MAGIC_TIP_LINE);
             pen.text(&self.font, line, p, MAGIC_TIP_PX, *color);
         }
     }
@@ -6735,19 +6456,10 @@ impl Ui {
             }
             return;
         }
-        if let Some(stack) = self
-            .booth_drag()
-            .or_else(|| self.bank_drag())
-            .or_else(|| self.drag.and_then(|spot| self.inv.get(spot)))
-        {
+        if let Some(stack) = self.dragged() {
             let size = footprint(stack.id);
-            self.item_picture(
-                pen,
-                stack.id,
-                pen.f.snap_point(self.mouse - size / 2.0),
-                size,
-                -DRAGGED_NEARER,
-            );
+            let at = pen.f.snap_point(self.mouse - size / 2.0);
+            self.item_picture(pen, stack.id, at, size, -DRAGGED_NEARER);
             return;
         }
         if let Some(lines) = self.tree_tip(hero) {
@@ -6758,77 +6470,55 @@ impl Ui {
             self.magic_tip(pen, skill);
             return;
         }
-        let dance = self
-            .hit(self.mouse)
-            .and_then(|k| {
-                k.strip_prefix("421-")?
-                    .parse::<usize>()
-                    .ok()?
-                    .checked_sub(DANCE_KEY)
-            })
+        let under = self.hit(self.mouse);
+        let dance = under
+            .and_then(|k| index::<usize>(k, "421-")?.checked_sub(DANCE_KEY))
             .and_then(|i| self.subclasses.dances().nth(i));
-        if let Some(tip) = dance
-            .map(|d| d.name.clone())
-            .or_else(|| self.subclass_tip())
-        {
-            self.text_tip(pen, &[tip]);
-            return;
-        }
-        match self.bar_under_mouse() {
-            Some(bar::Quick::Item(id)) => {
-                if let Some(item) = data::get().item(id) {
-                    self.item_tip(pen, hero, item, [id, 1, 0].into(), None);
+        let says = |key: &str, shown: &str| Some(vec![data::text(key).replace("%s", shown)]);
+        let words = if let Some(dance) = dance {
+            Some(vec![dance.name.clone()])
+        } else if let Some(tip) = self.subclass_tip() {
+            Some(vec![tip])
+        } else {
+            match (self.bar_under_mouse(), under) {
+                (Some(bar::Quick::Item(id)), _) => {
+                    if let Some(item) = data::get().item(id) {
+                        self.item_tip(pen, hero, item, [id, 1, 0].into(), None);
+                    }
+                    return;
                 }
-                return;
+                (Some(bar::Quick::SwapGear), _) => says("page_alternate", ""),
+                (_, Some("noble-open")) => Some(self.nobility.tip(hero.body <= 2).into()),
+                (_, Some("0-orb")) => {
+                    let stats = hero.stats(self.worn_items());
+                    let (key, now, most) = if self.mouse.x < self.screen.x / 2.0 {
+                        ("tip_life", hero.hp, stats.max_hp)
+                    } else {
+                        ("tip_mana", hero.mp, stats.max_mp)
+                    };
+                    says(
+                        key,
+                        &format!("{} / {}", data::number(now), data::number(most)),
+                    )
+                }
+                (_, Some("0-exp")) => {
+                    says("tip_exp", &data::percent((hero.exp_ratio() * 100.0) as u32))
+                }
+                (_, Some("vigor")) => {
+                    let vigor = hero.vigor_shown.round() as u32;
+                    says("tip_vigor", &format!("{vigor}/{}", hero.max_vigor))
+                }
+                _ => (self.pm_tip().or_else(|| self.broadcast_tip()))
+                    .map(|tip| vec![tip])
+                    .or_else(|| self.card_tip().map(Into::into)),
             }
-            Some(bar::Quick::SwapGear) => {
-                self.text_tip(pen, &[data::text("page_alternate").into()]);
-                return;
-            }
-            _ => {}
-        }
-        if self.hit(self.mouse) == Some("noble-open") {
-            self.text_tip(pen, &self.nobility.tip(hero.body <= 2));
-            return;
-        }
-        if let Some(tip) = self.pm_tip().or_else(|| self.broadcast_tip()) {
-            self.text_tip(pen, &[tip]);
-            return;
-        }
-        if let Some(tip) = self.card_tip() {
-            self.text_tip(pen, &tip);
-            return;
-        }
-        let gauge = match self.hit(self.mouse) {
-            Some("0-orb") => {
-                let stats = hero.stats(self.worn_items());
-                let (key, now, most) = if self.mouse.x < self.screen.x / 2.0 {
-                    ("tip_life", hero.hp, stats.max_hp)
-                } else {
-                    ("tip_mana", hero.mp, stats.max_mp)
-                };
-                let shown = format!("{} / {}", data::number(now), data::number(most));
-                Some(data::text(key).replace("%s", &shown))
-            }
-            Some("0-exp") => {
-                let share = data::percent((hero.exp_ratio() * 100.0) as u32);
-                Some(data::text("tip_exp").replace("%s", &share))
-            }
-            _ => None,
         };
-        if let Some(gauge) = gauge {
-            self.text_tip(pen, &[gauge]);
+        if let Some(words) = words {
+            self.text_tip(pen, &words);
             return;
         }
-        if self.hit(self.mouse) == Some("vigor") {
-            let vigor = format!("{}/{}", hero.vigor_shown.round() as u32, hero.max_vigor);
-            self.text_tip(pen, &[data::text("tip_vigor").replace("%s", &vigor)]);
-            return;
-        }
-        let shop_item = self
-            .hit(self.mouse)
-            .and_then(|k| k.strip_prefix("shop "))
-            .and_then(|i| i.parse::<usize>().ok())
+        let shop_item = under
+            .and_then(|k| index::<usize>(k, "shop "))
             .and_then(|i| self.shop.as_ref()?.items.get(i).copied())
             .and_then(|id| data::get().item(id));
         let price = |n: u32| {
@@ -6836,15 +6526,13 @@ impl Ui {
             let line = data::text("tip_price").replace("%s", &data::number(n));
             (line, color)
         };
-        let (stack, price_line) = if let Some(stack) = self
-            .view_item_under_mouse()
+        let shown = (self.view_item_under_mouse())
             .or_else(|| self.trade_item_under_mouse())
             .or_else(|| self.bless_item_under_mouse())
-        {
-            (stack, None)
-        } else if let Some((stack, asked)) = self.booth_item_under_mouse() {
+            .or_else(|| self.bank_item().map(|(_, stack)| stack));
+        let (stack, price_line) = if let Some((stack, asked)) = self.booth_item_under_mouse() {
             (stack, Some(price(asked)))
-        } else if let Some((_, stack)) = self.bank_item() {
+        } else if let Some(stack) = shown {
             (stack, None)
         } else if let Some(item) = self.quest_item_under_mouse() {
             ([item, 1, 0].into(), None)
@@ -6865,10 +6553,9 @@ impl Ui {
                 .map(|line| (line, MSG_BODY));
             (stack, sell)
         };
-        let Some(item) = data::get().item(stack.id) else {
-            return;
-        };
-        self.item_tip(pen, hero, item, stack, price_line);
+        if let Some(item) = data::get().item(stack.id) {
+            self.item_tip(pen, hero, item, stack, price_line);
+        }
     }
 
     fn item_tip(
@@ -6889,6 +6576,8 @@ impl Ui {
             .and_then(|id| data::get().item(id));
         type Stat = fn(&Item) -> u32;
         let gain = |stat: Stat| worn.map_or(0, |w| i64::from(stat(item)) - i64::from(stat(w)));
+        let meets = |met: bool| if met { WHITE } else { RED };
+        let says = |key: &str, shown: &str| data::text(key).replace("%s", shown);
         let mut lines = vec![(stack_name(stack), title_color, 0)];
         if stack.bound {
             lines.push((data::text("tip_bound").into(), WHITE, 0));
@@ -6898,45 +6587,26 @@ impl Ui {
         }
         if item.profession != 0 {
             let name = self.profession_name(Profession(item.profession));
-            let color = if hero.profession.meets(item.profession) {
-                WHITE
-            } else {
-                RED
-            };
-            lines.push((data::text("tip_class").replace("%s", name), color, 0));
+            let color = meets(hero.profession.meets(item.profession));
+            lines.push((says("tip_class", name), color, 0));
         }
         if item.level > 0 {
-            let color = if hero.level >= item.level { WHITE } else { RED };
-            lines.push((
-                data::text("tip_level").replace("%s", &item.level.to_string()),
-                color,
-                0,
-            ));
+            let line = says("tip_level", &item.level.to_string());
+            lines.push((line, meets(hero.level >= item.level), 0));
         }
         if let Some(sex) = item.sex {
             let key = match sex {
                 data::Sex::Female => "sex_female",
                 data::Sex::Male => "sex_male",
             };
-            let color = if rules::gear::cut_for(item.id, hero.body) {
-                WHITE
-            } else {
-                RED
-            };
-            let line = data::text("tip_sex").replace("%s", data::text(key));
-            lines.push((line, color, 0));
+            let color = meets(rules::gear::cut_for(item.id, hero.body));
+            lines.push((says("tip_sex", data::text(key)), color, 0));
         }
         if item.max_attack > 0 {
-            let range = format!(
-                "{}-{}",
-                data::number(item.min_attack),
-                data::number(item.max_attack)
-            );
-            lines.push((
-                data::text("tip_attack").replace("%s", &range),
-                WHITE,
-                gain(|i| i.min_attack.midpoint(i.max_attack)),
-            ));
+            let (least, most) = (item.min_attack, item.max_attack);
+            let range = format!("{}-{}", data::number(least), data::number(most));
+            let gain = gain(|i| i.min_attack.midpoint(i.max_attack));
+            lines.push((says("tip_attack", &range), WHITE, gain));
         }
         let stats: [(&str, Stat); 6] = [
             ("tip_defense", |i| i.defense),
@@ -6949,60 +6619,38 @@ impl Ui {
         for (key, stat) in stats {
             let (value, gain) = (stat(item), gain(stat));
             if value > 0 || gain != 0 {
-                let line = data::text(key).replace("%s", &data::number(value));
-                lines.push((line, WHITE, gain));
+                lines.push((says(key, &data::number(value)), WHITE, gain));
             }
         }
         const CYAN: [f32; 4] = [0.45, 0.85, 1.0, 1.0];
-        if rules::gear::is_steed(item.id) {
-            lines.push((
-                data::text("tip_speed")
-                    .replace("%s", &rules::gear::steed_speed_percent(item.id).to_string()),
-                CYAN,
-                0,
-            ));
-            lines.push((
-                data::text("tip_vigor")
-                    .replace("%s", &rules::gear::steed_max_vigor(item.id).to_string()),
-                CYAN,
-                0,
-            ));
-            lines.push((
-                data::text("tip_lineage")
-                    .replace("%s", &rules::gear::steed_lineage(item.id).to_string()),
-                CYAN,
-                0,
-            ));
+        let mut horse = |key, shown: String| lines.push((says(key, &shown), CYAN, 0));
+        let id = item.id;
+        if rules::gear::is_steed(id) {
+            horse(
+                "tip_speed",
+                rules::gear::steed_speed_percent(id).to_string(),
+            );
+            horse("tip_vigor", rules::gear::steed_max_vigor(id).to_string());
+            horse("tip_lineage", rules::gear::steed_lineage(id).to_string());
         }
-        if rules::gear::is_crop(item.id) {
-            let bonus = rules::gear::crop_lineage_bonus(item.id);
+        if rules::gear::is_crop(id) {
+            let bonus = rules::gear::crop_lineage_bonus(id);
             if bonus > 0 {
-                lines.push((
-                    data::text("tip_speed").replace("%s", &bonus.to_string()),
-                    CYAN,
-                    0,
-                ));
+                horse("tip_speed", bonus.to_string());
             }
-            lines.push((
-                data::text("tip_vigor").replace(
-                    "%s",
-                    &format!("+{}", rules::gear::crop_extra_vigor(item.id)),
-                ),
-                CYAN,
-                0,
-            ));
+            horse(
+                "tip_vigor",
+                format!("+{}", rules::gear::crop_extra_vigor(id)),
+            );
         }
         if stack.bless > 0 {
             let cut = data::percent(stack.bless);
-            lines.push((data::text("tip_bless").replace("%s", &cut), BLESS_TIP, 0));
+            lines.push((says("tip_bless", &cut), BLESS_TIP, 0));
         }
-        if let Some((price, color)) = price_line {
-            lines.push((price, color, 0));
-        }
+        lines.extend(price_line.map(|(price, color)| (price, color, 0)));
         if !item.description.is_empty() {
             lines.push((item.description.to_string(), WHITE, 0));
         }
-        let id = item.id;
         self.tip(pen, id, &lines)
     }
 
@@ -7010,27 +6658,21 @@ impl Ui {
     /// as wide as the text plus 75, as tall as it plus 2 but at least 74; half-black in a white
     /// frame (`CDlgItemTip::Show`), 42 px under the mouse (`BackGroundSelfAdaption`).
     fn tip(&self, pen: &mut Pen, id: u32, lines: &[(String, [f32; 4], i64)]) -> (Vec2, Vec2) {
-        let lines: Vec<_> = lines
-            .iter()
-            .flat_map(|(line, color, gain)| {
-                self.font
-                    .wrap(line, TIP_WRAP, TIP_PX)
-                    .into_iter()
-                    .map(move |w| (w, *color, *gain))
-            })
-            .collect();
         let change = |gain: i64| match gain {
             0 => String::new(),
             _ => format!("  {gain:+}"),
         };
-        let text_w = lines
-            .iter()
-            .map(|(line, _, gain)| self.font.width(&format!("{line}{}", change(*gain)), TIP_PX))
-            .fold(0.0, f32::max);
-        let size = Vec2::new(
-            (92.0 + text_w).ceil(),
-            (lines.len() as f32 * TIP_LINE + 8.0).max(84.0),
-        );
+        let mut rows = Vec::new();
+        let mut text_w = 0.0f32;
+        for (line, color, gain) in lines {
+            for line in self.font.wrap(line, TIP_WRAP, TIP_PX) {
+                let whole = format!("{line}{}", change(*gain));
+                text_w = text_w.max(self.font.width(&whole, TIP_PX));
+                rows.push((line, *color, *gain));
+            }
+        }
+        let height = (rows.len() as f32 * TIP_LINE + 8.0).max(84.0);
+        let size = Vec2::new((92.0 + text_w).ceil(), height);
         let mut at = self.mouse + Vec2::new(0.0, 42.0);
         if at.x + size.x + 12.0 >= self.screen.x {
             at.x = (self.screen.x - size.x - 12.0).max(1.0);
@@ -7038,11 +6680,10 @@ impl Ui {
         if at.y + size.y >= self.screen.y {
             at.y = (self.mouse.y - size.y - 12.0).max(0.0);
         }
-        let full = [0.0, 0.0, 1.0, 1.0];
-        pen.f.quad("white", at, size, full, TIP_GROUND);
+        pen.fill(at, size, TIP_GROUND);
         pen.outline(at, size, WHITE);
         self.icon_at(pen, id, at + 10.0, Vec2::splat(64.0), 64.0);
-        for (row, (line, color, gain)) in lines.iter().enumerate() {
+        for (row, (line, color, gain)) in rows.iter().enumerate() {
             let p = at + Vec2::new(82.0, 4.0 + row as f32 * TIP_LINE);
             pen.text(&self.font, line, p, TIP_PX, *color);
             if *gain != 0 {
@@ -7072,8 +6713,7 @@ impl Ui {
     }
 
     pub fn over_button(&self) -> bool {
-        self.control_at(self.mouse)
-            .is_some_and(|&(_, _, _, button)| button)
+        self.control_at(self.mouse).is_some_and(|control| control.3)
     }
 
     fn control_at(&self, p: Vec2) -> Option<&(String, Vec2, Vec2, bool)> {
@@ -7096,9 +6736,8 @@ impl Ui {
     }
 
     fn control_index(&self, p: Vec2) -> Option<usize> {
-        self.hot
-            .iter()
-            .rposition(|(_, at, size, _)| kit::inside(p, *at, *size))
+        let over = |(_, at, size, _): &(String, Vec2, Vec2, bool)| kit::inside(p, *at, *size);
+        self.hot.iter().rposition(over)
     }
 
     /// The place under `p`: in the bag, the item over the cell, or the empty cell.
@@ -7107,12 +6746,17 @@ impl Ui {
         if let Some(cell) = index(key, "bag ") {
             return Some(Spot::Bag(self.inv.at_cell(cell).unwrap_or(cell)));
         }
-        let i: usize = key.strip_prefix("gear ")?.parse().ok()?;
-        let g = DOLL.get(i)?.0;
-        Some(if self.sheet == Some(Page::Alternate) {
-            Spot::Alt(g)
+        self.doll_spot(index(key, "gear ")?)
+    }
+
+    /// The place slot `i` of `DOLL` shows, by the page open.
+    fn doll_spot(&self, i: usize) -> Option<Spot> {
+        let gear = DOLL.get(i)?.0;
+        let alt = self.sheet == Some(Page::Alternate);
+        Some(if alt {
+            Spot::Alt(gear)
         } else {
-            Spot::Worn(g)
+            Spot::Worn(gear)
         })
     }
 
@@ -7122,17 +6766,11 @@ impl Ui {
             let stack = self.inv.get(from)?;
             return Some(Spot::Bag(self.drop_cell(stack.id)));
         }
-        let i = self.gear_slot_index_at(self.mouse)?;
-        let g = DOLL.get(i)?.0;
-        Some(if self.sheet == Some(Page::Alternate) {
-            Spot::Alt(g)
-        } else {
-            Spot::Worn(g)
-        })
+        self.doll_spot(self.gear_slot_index_at(self.mouse)?)
     }
 
     pub(crate) fn bag_cell_under_cursor(&self) -> Option<usize> {
-        self.hit(self.mouse)?.strip_prefix("bag ")?.parse().ok()
+        index(self.hit(self.mouse)?, "bag ")
     }
 
     pub fn press(&mut self) -> Hit {
@@ -7145,12 +6783,8 @@ impl Ui {
             self.chat_focus = ChatFocus::None;
             return Hit::Missed;
         };
-        if !key.starts_with("145-")
-            && !key.starts_with("174-")
-            && !key.starts_with("whisper ")
-            && !key.starts_with("141-")
-            && !key.starts_with("268-")
-            && !key.starts_with("456-")
+        let keeps = ["145-", "174-", "whisper ", "141-", "268-", "456-"];
+        if !keeps.iter().any(|k| key.starts_with(k))
             && !matches!(key.as_str(), "0-145" | "0-141" | "0-456" | "130-1011")
         {
             self.chat_focus = ChatFocus::None;
@@ -7176,16 +6810,14 @@ impl Ui {
             }
             return Hit::Handled;
         }
-        if key == "137-1570" && self.trade.is_some() {
-            self.chat_focus = ChatFocus::TradeSilver;
-            return Hit::Handled;
-        }
-        if key == "173-1093" && self.npc_dialog.is_some() {
-            self.chat_focus = ChatFocus::NpcInput;
-            return Hit::Handled;
-        }
-        if key == "145-1542" || key == "0-145" {
-            self.chat_focus = ChatFocus::Message;
+        let field = match key.as_str() {
+            "137-1570" => Some(ChatFocus::TradeSilver),
+            "173-1093" => Some(ChatFocus::NpcInput),
+            "145-1542" | "0-145" => Some(ChatFocus::Message),
+            _ => None,
+        };
+        if let Some(field) = field {
+            self.chat_focus = field;
             return Hit::Handled;
         }
         if let Some(point) = self.minimap_point() {
@@ -7230,11 +6862,7 @@ impl Ui {
 
     pub fn release(&mut self, hero: &Hero) -> Hit {
         let down = self.down.take();
-        let moving = if self.together {
-            None
-        } else {
-            self.moving.take()
-        };
+        let moving = self.moving.take_if(|_| !self.together);
         self.pm.moving = None;
         if let Some((group, _)) = moving
             && !ROWS.contains(&group)
@@ -7270,10 +6898,7 @@ impl Ui {
         if let Some(hit) = self.bar_release(down.as_deref()) {
             return hit;
         }
-        if let Some(k) = down
-            .as_deref()
-            .and_then(|d| d.strip_prefix("quick "))
-            .and_then(|k| k.parse::<usize>().ok())
+        if let Some(k) = down.as_deref().and_then(|d| index(d, "quick "))
             && self.hit(self.mouse) == down.as_deref()
         {
             self.chooser = (self.chooser != Some(k)).then_some(k);
@@ -7286,10 +6911,7 @@ impl Ui {
         {
             return self.activate(key);
         }
-        if self.booth_drop() {
-            return Hit::Handled;
-        }
-        if self.bank_drop() {
+        if self.booth_drop() || self.bank_drop() {
             return Hit::Handled;
         }
         let Some(from) = self.drag.take() else {
@@ -7323,42 +6945,30 @@ impl Ui {
             return Hit::Handled;
         }
         if let Some(to) = self.drop_spot(from) {
-            let target_cell = if let (Some(i), Some(stack)) =
-                (self.gear_slot_index_at(self.mouse), self.inv.get(from))
-            {
-                self.gear_drop_cell(i, stack.id)
+            let slot = self.gear_slot_index_at(self.mouse);
+            let target_cell = slot
+                .zip(self.inv.get(from))
+                .and_then(|(i, stack)| self.gear_drop_cell(i, stack.id));
+            let moved = from != to;
+            if moved && !self.swap(hero, from, to) {
+                return Hit::Handled;
+            }
+            if let Some(cell) = target_cell {
+                let pos = [cell.0 as u8, cell.1 as u8];
+                self.set_gear_cell(to, cell);
+                self.item_acts.push(ItemAct::PlaceGear { spot: to, pos });
+            }
+            let in_bag = matches!((from, to), (Spot::Bag(_), Spot::Bag(_)));
+            return if moved && !in_bag {
+                Hit::Gear
             } else {
-                None
+                Hit::Handled
             };
-            if from == to {
-                if let Some(cell) = target_cell {
-                    let pos = [cell.0 as u8, cell.1 as u8];
-                    self.set_gear_cell(to, cell);
-                    self.item_acts.push(ItemAct::PlaceGear { spot: to, pos });
-                }
-                return Hit::Handled;
-            }
-            if self.swap(hero, from, to) {
-                if let Some(cell) = target_cell {
-                    let pos = [cell.0 as u8, cell.1 as u8];
-                    self.set_gear_cell(to, cell);
-                    self.item_acts.push(ItemAct::PlaceGear { spot: to, pos });
-                }
-                if !matches!((from, to), (Spot::Bag(_), Spot::Bag(_))) {
-                    return Hit::Gear;
-                }
-            }
-            return Hit::Handled;
         }
-        if let Spot::Bag(i) = from
-            && self.hit(self.mouse).is_none()
-        {
-            if self.ask_losing(i, None) {
-                return Hit::Handled;
-            }
-            return Hit::Drop(i);
+        match from {
+            Spot::Bag(i) if !self.over_ui() && !self.ask_losing(i, None) => Hit::Drop(i),
+            _ => Hit::Handled,
         }
-        Hit::Handled
     }
 
     fn sell(&mut self, slot: usize, npc: u32) {
@@ -7387,10 +6997,8 @@ impl Ui {
 
     /// A right press on a row's grip takes both rows as they stand.
     pub fn press_rows(&mut self) -> bool {
-        let Some(group) = self
-            .hit(self.mouse)
-            .and_then(|k| ROWS.into_iter().find(|g| k.strip_prefix("0-") == Some(*g)))
-        else {
+        let grip = self.hit(self.mouse).and_then(|k| k.strip_prefix("0-"));
+        let Some(group) = ROWS.into_iter().find(|g| grip == Some(*g)) else {
             return false;
         };
         self.moving = Some((group, self.mouse - self.offset(group)));
@@ -7442,14 +7050,13 @@ impl Ui {
             return false;
         };
         let Some(shop) = &self.shop else { return false };
-        let Some(&item) = shop.items.get(idx) else {
-            return false;
-        };
-        self.shop_acts.push(ShopAct::Buy {
+        let item = shop.items.get(idx);
+        let buy = item.map(|&item| ShopAct::Buy {
             npc: shop.npc,
             item,
         });
-        true
+        self.shop_acts.extend(buy);
+        item.is_some()
     }
 
     /// Uses up one of bag slot `slot`'s `id`, if it's a potion or a city's scroll, or picks
@@ -7499,11 +7106,8 @@ impl Ui {
             }
         }
         let Some(spot) = self.spot_at(self.mouse) else {
-            return if self.hit(self.mouse).is_some() {
-                Hit::Handled
-            } else {
-                Hit::Missed
-            };
+            let over = self.over_ui();
+            return if over { Hit::Handled } else { Hit::Missed };
         };
         if self.spot_offered(spot)
             || matches!(spot, Spot::Bag(i) if self.booth_locked(net::BankSlot::Bag(i)))
@@ -7513,21 +7117,17 @@ impl Ui {
         let Some(Stack { id, .. }) = self.inv.get(spot) else {
             return Hit::Handled;
         };
-        if let Spot::Bag(slot) = spot
-            && self.bless.is_some()
-            && bless::goes_in(id)
-        {
-            self.bless_put(slot);
-            return Hit::Click;
+        if let Spot::Bag(slot) = spot {
+            if self.bless.is_some() && bless::goes_in(id) {
+                self.bless_put(slot);
+                return Hit::Click;
+            }
+            if let Some(hit) = self.use_bagged(slot, id) {
+                return hit;
+            }
         }
-        if let Spot::Bag(slot) = spot
-            && let Some(hit) = self.use_bagged(slot, id)
-        {
-            return hit;
-        }
-        let to = self
-            .inv
-            .use_spot(hero.profession, spot, self.sheet == Some(Page::Alternate));
+        let alt = self.sheet == Some(Page::Alternate);
+        let to = self.inv.use_spot(hero.profession, spot, alt);
         match to {
             Some(to) if self.swap(hero, spot, to) => Hit::Gear,
             _ => {
@@ -7577,12 +7177,6 @@ impl Ui {
         if self.bar_choose(key) {
             return Hit::Click;
         }
-        if key == cards::PRAY {
-            return Hit::Spell(crate::skill::BLESS);
-        }
-        if key == "ride" {
-            return Hit::Ride;
-        }
         if let Some(id) = index(key, "npc option ") {
             self.close_npc_dialog();
             self.npc_replies.push((id, String::new()));
@@ -7618,37 +7212,20 @@ impl Ui {
             return Hit::Handled;
         }
         match key {
+            cards::PRAY => return Hit::Spell(crate::skill::BLESS),
+            "ride" => return Hit::Ride,
             "152-1104" => self.close_shop(),
-            "152-1550" => {
-                if let Some(shop) = &mut self.shop {
-                    shop.page = shop.page.saturating_sub(1);
-                }
-            }
-            "152-1551" => {
-                if let Some(shop) = &mut self.shop
-                    && shop.page + 1 < shop.pages.len()
-                {
-                    shop.page += 1;
-                }
-            }
-            "152-1553" => {
-                if let Some(shop) = &mut self.shop {
-                    shop.selling = !shop.selling;
-                }
-            }
+            "152-1550" | "152-1551" | "152-1553" if let Some(shop) = &mut self.shop => match key {
+                "152-1550" => shop.page = shop.page.saturating_sub(1),
+                "152-1551" => shop.page = (shop.page + 1).min(shop.pages.len().max(1) - 1),
+                _ => shop.selling = !shop.selling,
+            },
             "173-1180" => {
                 self.close_npc_dialog();
                 self.npc_replies.push((net::CLOSE_OPTION, String::new()));
             }
             "173-1549" => self.submit_npc_input(),
-            "130-1503" => {
-                self.sheet = if self.sheet.is_some() {
-                    None
-                } else {
-                    self.attributes_open = true;
-                    Some(Page::Role)
-                }
-            }
+            "130-1503" => return self.toggle_status(),
             "130-1006" => self.pk_open = !self.pk_open,
             "130-1024" => self.pm.list_open = !self.pm.list_open,
             "191-0" | "191-1" | "191-2" | "191-3" => {
@@ -7672,9 +7249,7 @@ impl Ui {
             }
             view::CLOSE_KEY => self.close_view_equip(),
             "revive" => return Hit::Revive,
-            "137-1145" => {
-                self.submit_trade_silver();
-            }
+            "137-1145" => drop(self.submit_trade_silver()),
             "137-1139" => {
                 if !self.submit_trade_silver()
                     && let Some(t) = self.trade.as_ref().filter(|t| !t.agreed)
@@ -7682,11 +7257,9 @@ impl Ui {
                     self.trade_acts.push(TradeAct::Agree(t.revision));
                 }
             }
-            "137-1571" | "137-1138" => {
-                if self.trade.is_some() {
-                    self.close_trade();
-                    self.trade_acts.push(TradeAct::Cancel);
-                }
+            "137-1571" | "137-1138" if self.trade.is_some() => {
+                self.close_trade();
+                self.trade_acts.push(TradeAct::Cancel);
             }
             "130-1011" | "141-1642" => {
                 self.team_open = key == "130-1011" && !self.team_open;
@@ -7695,73 +7268,56 @@ impl Ui {
                     self.team_settings = false;
                 }
             }
-            "141-1640" => {
-                if self.team.is_empty() {
-                    self.team_acts.push(net::TeamAction::Create);
-                } else if self.team_is_leader() {
-                    self.picking_team = (self.picking_team != Some(true)).then_some(true);
-                    self.gifts.picking = None;
-                } else {
-                    self.team_acts.push(net::TeamAction::Leave);
-                }
-            }
-            "141-1641" => {
-                if self.team.is_empty() {
-                    self.picking_team = (self.picking_team != Some(false)).then_some(false);
-                    self.gifts.picking = None;
-                } else if self.team_is_leader() {
-                    self.team_acts.push(net::TeamAction::Dismiss);
+            "141-1640" | "141-1641" => {
+                let invite = key == "141-1640";
+                match (self.team.is_empty(), self.team_is_leader(), invite) {
+                    (true, _, true) => self.team_acts.push(net::TeamAction::Create),
+                    (true, _, false) | (_, true, true) => {
+                        self.picking_team = (self.picking_team != Some(invite)).then_some(invite);
+                        self.gifts.picking = None;
+                    }
+                    (_, true, false) => self.team_acts.push(net::TeamAction::Dismiss),
+                    (_, false, true) => self.team_acts.push(net::TeamAction::Leave),
+                    _ => {}
                 }
             }
             "141-1643" | "141-1644" | "141-1645" | "141-1646" | "141-1647" => {
-                let index = key["141-164".len()..].parse::<usize>().unwrap() - 3;
+                let index = usize::from(key.as_bytes()[7] - b'3');
                 self.team_selected = self.team.get(index).map(|member| member.id);
             }
-            "141-1648" => {
-                if self.team_is_leader() {
-                    self.team_settings = !self.team_settings;
-                }
+            "141-1648" if self.team_is_leader() => self.team_settings = !self.team_settings,
+            "268-1650" | "268-1651" | "268-1652" if self.team_settings => {
+                let rule = match key {
+                    "268-1650" => net::TeamRule::Recruiting,
+                    "268-1651" => net::TeamRule::Silver,
+                    _ => net::TeamRule::Items,
+                };
+                self.team_acts.push(net::TeamAction::Toggle(rule));
             }
-            "268-1650" | "268-1651" | "268-1652" => {
-                if self.team_settings {
-                    let rule = match key {
-                        "268-1650" => net::TeamRule::Recruiting,
-                        "268-1651" => net::TeamRule::Silver,
-                        _ => net::TeamRule::Items,
-                    };
-                    self.team_acts.push(net::TeamAction::Toggle(rule));
-                }
-            }
-            "141-1649" => {
-                if self.team_is_leader()
-                    && let Some(id) = self.team_selected
-                {
-                    self.team_acts.push(net::TeamAction::Kick(id));
-                }
+            "141-1649" if self.team_is_leader() => {
+                let kick = self.team_selected.map(net::TeamAction::Kick);
+                self.team_acts.extend(kick);
             }
             "456-1665" | "456-1664" => {
+                let yes = key == "456-1665";
                 if let Some((slot, stack, shop)) = self.losing.take() {
-                    if key == "456-1665" && self.inv.bag[slot] == Some(stack) {
-                        match shop {
-                            Some(npc) => {
-                                self.shop_acts.push(ShopAct::Sell { npc, slot });
-                                self.sounds.push("sound/Sell.wav");
-                            }
-                            None => return Hit::DropHere(slot),
+                    match shop {
+                        _ if !yes || self.inv.bag[slot] != Some(stack) => {}
+                        Some(npc) => {
+                            self.shop_acts.push(ShopAct::Sell { npc, slot });
+                            self.sounds.push("sound/Sell.wav");
                         }
+                        None => return Hit::DropHere(slot),
                     }
                 } else if let Some((id, _)) = self.marry_request.take() {
-                    self.marry_acts.push((id, key == "456-1665"));
+                    self.marry_acts.push((id, yes));
                 } else if let Some((id, _)) = self.trade_request.take() {
-                    if key == "456-1665" {
-                        self.trade_acts.push(TradeAct::Accept(id));
-                    }
+                    self.trade_acts.extend(yes.then_some(TradeAct::Accept(id)));
                 } else if !self.team_requests.is_empty() {
                     let id = self.team_requests.remove(0).id;
-                    self.team_acts.push(if key == "456-1665" {
-                        net::TeamAction::Accept(id)
-                    } else {
-                        net::TeamAction::Decline(id)
+                    self.team_acts.push(match yes {
+                        true => net::TeamAction::Accept(id),
+                        false => net::TeamAction::Decline(id),
                     });
                 }
             }
@@ -7780,17 +7336,14 @@ impl Ui {
                 return Hit::Handled;
             }
             "145-1096" => {
-                self.action_panel = self
-                    .action_panel
-                    .is_none()
-                    .then_some(ActionPanel::Emoticons(0));
+                let closed = self.action_panel.is_none();
+                self.action_panel = closed.then_some(ActionPanel::Emoticons(0));
             }
             "367-2475" => self.action_panel = Some(ActionPanel::Actions),
             "367-2718" => self.action_panel = Some(ActionPanel::Dances),
             other
-                if let Some(n) = other
-                    .strip_prefix("421-")
-                    .and_then(|n| n.parse::<usize>().ok()?.checked_sub(DANCE_KEY))
+                if let Some(n) = index::<usize>(other, "421-")
+                    .and_then(|n| n.checked_sub(DANCE_KEY))
                     .and_then(|i| self.subclasses.dances().nth(i))
                     .map(|d| d.action) =>
             {
@@ -7815,12 +7368,13 @@ impl Ui {
             "130-1009" => self.quest = !self.quest,
             "quest-close" => self.quest = false,
             "quest-go" => return self.quest_goal().map_or(Hit::Handled, Hit::Travel),
-            "131-1506" => {
-                self.sheet = Some(Page::Equipment);
-                self.attributes_open = true;
-            }
-            "131-1030" => {
-                self.sheet = Some(Page::Alternate);
+            "131-1506" | "131-1030" => {
+                let alt = key == "131-1030";
+                self.sheet = Some(if alt {
+                    Page::Alternate
+                } else {
+                    Page::Equipment
+                });
                 self.attributes_open = true;
             }
             "428-1681" => return self.swap_sets(),
@@ -7829,9 +7383,8 @@ impl Ui {
             "131-1027" => self.sheet = None,
             "451-1180" => self.attributes_open = false,
             "bag-tidy" => {
-                if !self.bag_in_use() && self.inv.tidy() {
-                    self.item_acts.push(ItemAct::Tidy);
-                }
+                let tidied = !self.bag_in_use() && self.inv.tidy();
+                self.item_acts.extend(tidied.then_some(ItemAct::Tidy));
             }
             "153-close" => {
                 self.sounds.push("sound/DlgClose.wav");
@@ -7863,24 +7416,16 @@ impl Ui {
                     return Hit::Gesture(action);
                 }
                 if let Some((ch, _)) = CHANNELS.iter().find(|(_, k)| *k == other) {
-                    match ch {
-                        Channel::Whisper if !self.chat_input.text.starts_with('@') => {
-                            self.chat_input.home();
-                            self.chat_input.insert("@");
+                    let to = self.chat_input.text.strip_prefix('@');
+                    if *ch != Channel::Whisper {
+                        self.chat_channel = *ch;
+                        if let Some(line) = to {
+                            let rest = line.split_once(' ').map_or("", |(_, rest)| rest);
+                            self.chat_input.set(&rest.to_string());
                         }
-                        Channel::Whisper => {}
-                        ch => {
-                            self.chat_channel = *ch;
-                            if let Some((_, rest)) = self
-                                .chat_input
-                                .text
-                                .strip_prefix('@')
-                                .map(|r| r.split_once(' ').unwrap_or((r, "")))
-                            {
-                                let rest = rest.to_string();
-                                self.chat_input.set(&rest);
-                            }
-                        }
+                    } else if to.is_none() {
+                        self.chat_input.home();
+                        self.chat_input.insert("@");
                     }
                     self.chat_menu = false;
                     self.chat_focus = ChatFocus::Message;

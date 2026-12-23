@@ -18,7 +18,6 @@ pub(crate) const TITLE: f32 = 32.0;
 const FOOT: f32 = 13.0;
 const GAP: f32 = 5.0;
 const LABEL: f32 = 78.0;
-const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 /// The light blue box in a window (`SmallwindowBG`), its corner, and the well of its scroll bar.
 const BOX: (Vec2, Vec2) = (Vec2::new(12.0, 31.0), Vec2::new(387.0, 235.0));
 const WELL: (Vec2, Vec2) = (Vec2::new(369.0, 35.0), Vec2::new(379.0, 229.0));
@@ -69,33 +68,17 @@ pub(crate) enum Row<'a> {
     /// Buttons sharing the row.
     Buttons(Vec<(&'a str, Action)>),
     /// A button that shows what it changes, and arrows to the ones beside it.
-    Pick {
-        label: &'a str,
-        value: String,
-        action: Action,
-        step: Option<[Action; 2]>,
-    },
+    Pick(&'a str, String, Action, Option<[Action; 2]>),
     /// An input, with the button that acts on it.
     Input(&'a str, Field, Option<(&'a str, Action)>),
-    /// `at` is how far along the knob is.
-    Slider {
-        label: &'a str,
-        at: f32,
-        value: String,
-        action: Action,
-    },
+    /// A label, how far along the knob is, and how that reads.
+    Slider(&'a str, f32, String, Action),
     /// One of these is on.
     Radios(&'a str, Vec<(&'a str, Action, bool)>),
     Checks(Vec<(&'a str, Action, bool)>),
-    /// The part of a list in view, of `total`.
+    /// The part of a list in view, of `total`: a line each, or pictures side by side, `columns`
+    /// to a line.
     List {
-        list: List,
-        total: usize,
-        shown: usize,
-        entries: Vec<Entry<'a>>,
-    },
-    /// Pictures side by side, `columns` to a line.
-    Grid {
         list: List,
         total: usize,
         shown: usize,
@@ -109,13 +92,17 @@ pub(crate) enum Row<'a> {
 
 const CELL: f32 = 50.0;
 
+fn list_height(shown: usize, columns: usize) -> f32 {
+    let line = if columns > 1 { CELL } else { 20.0 };
+    (shown / columns) as f32 * line + 10.0
+}
+
 impl Row<'_> {
     fn height(&self) -> f32 {
         match self {
             Row::Radios(_, options) => options.len().div_ceil(3) as f32 * 20.0 + GAP,
             Row::Checks(options) => options.len().div_ceil(2) as f32 * 20.0 + GAP,
-            Row::List { shown, .. } => *shown as f32 * 20.0 + 10.0 + GAP,
-            Row::Grid { shown, columns, .. } => (shown / columns) as f32 * CELL + 10.0 + GAP,
+            Row::List { shown, columns, .. } => list_height(*shown, *columns) + GAP,
             Row::Picture(..) => 68.0 + GAP,
             Row::Graph(_) => 48.0 + GAP,
             Row::Line(..) => 18.0,
@@ -211,8 +198,7 @@ impl Board {
     pub fn set(&mut self, field: Field, value: &str) {
         let input = &mut self.inputs[field as usize];
         if input.text != value {
-            input.clear();
-            input.insert(value);
+            input.set(value);
         }
     }
 
@@ -280,12 +266,8 @@ impl Board {
 
     /// Scrolls the list under `p`.
     pub fn scroll(&mut self, p: Vec2, lines: i32) {
-        if let Some(s) = self
-            .scrolls
-            .iter()
-            .rev()
-            .find(|s| kit::inside(p, s.at, s.size))
-        {
+        let mut scrolls = self.scrolls.iter().rev();
+        if let Some(s) = scrolls.find(|s| kit::inside(p, s.at, s.size)) {
             let by = -lines as isize * s.step as isize;
             let offset = &mut self.offsets[s.list as usize];
             *offset = offset.saturating_add_signed(by);
@@ -312,11 +294,13 @@ pub(crate) struct Panel<'a, 'b, A = Action> {
     pub board: &'a mut Board<A>,
 }
 
-impl<A: Copy + PartialEq> Panel<'_, '_, A> {
+impl<'a, 'b, A: Copy + PartialEq> Panel<'a, 'b, A> {
+    pub fn new(ui: &'a Ui, pen: &'a mut Pen<'b>, board: &'a mut Board<A>) -> Self {
+        Self { ui, pen, board }
+    }
+
     pub fn text(&mut self, s: &str, at: Vec2, px: f32, color: [f32; 4]) {
-        let font = &self.ui.font;
-        self.pen.text(font, s, at + Vec2::ONE, px, BLACK);
-        self.pen.text(font, s, at, px, color);
+        self.pen.shaded(&self.ui.font, s, at, 1.0, px, color);
     }
 
     pub fn width(&self, s: &str) -> f32 {
@@ -398,10 +382,8 @@ impl Panel<'_, '_> {
         close: Option<Action>,
         grip: Option<Action>,
     ) -> Vec2 {
-        let size = Vec2::new(
-            width,
-            TITLE + rows.iter().map(Row::height).sum::<f32>() + FOOT - GAP,
-        );
+        let tall: f32 = rows.iter().map(Row::height).sum();
+        let size = Vec2::new(width, TITLE + tall + FOOT - GAP);
         self.window(at, size);
         if let Some(grip) = grip {
             self.control(grip, at, Vec2::new(width, TITLE));
@@ -412,8 +394,7 @@ impl Panel<'_, '_> {
             .min(PX + 1.0);
         let x = ((width - font.width(title, px)) / 2.0).round();
         let pos = at + Vec2::new(x, 11.0);
-        self.pen.text(font, title, pos + Vec2::ONE, px, BLACK);
-        self.pen.text(font, title, pos, px, BRASS);
+        self.pen.shaded(font, title, pos, 1.0, px, BRASS);
         if let Some(close) = close {
             self.close(close, at + Vec2::new(width - PAD - 15.0, 11.0));
         }
@@ -461,22 +442,12 @@ impl Panel<'_, '_> {
                     self.pill(label, action, at, w, false);
                 }
             }
-            Row::Pick {
-                label,
-                value,
-                action,
-                step,
-            } => {
+            Row::Pick(label, value, action, step) => {
                 self.text(label, text, PX, BRASS);
                 let side = if step.is_some() { 18.0 } else { 0.0 };
                 let value = self.cut(&value, room - 2.0 * side - 14.0);
-                self.pill(
-                    &value,
-                    action,
-                    right + Vec2::X * side,
-                    room - 2.0 * side,
-                    false,
-                );
+                let at = right + Vec2::X * side;
+                self.pill(&value, action, at, room - 2.0 * side, false);
                 if let Some([back, next]) = step {
                     self.arrow(back, "button109", right + Vec2::new(2.0, 3.0));
                     self.arrow(next, "button1010", right + Vec2::new(room - 13.0, 3.0));
@@ -493,12 +464,7 @@ impl Panel<'_, '_> {
                 }
                 self.input(field, at + Vec2::X * x, w);
             }
-            Row::Slider {
-                label,
-                at: along,
-                value,
-                action,
-            } => {
+            Row::Slider(label, along, value, action) => {
                 self.text(label, text, PX, BRASS);
                 self.slider(action, right, room - 48.0, along);
                 let x = width - self.width(&value);
@@ -523,32 +489,23 @@ impl Panel<'_, '_> {
                 list,
                 total,
                 shown,
-                entries,
-            } => {
-                let size = Vec2::new(width, shown as f32 * 20.0 + 10.0);
-                let w = self.list_box(list, at, size, total, shown, 3);
-                for (i, e) in entries.into_iter().enumerate() {
-                    self.entry(e, at + Vec2::new(5.0, 5.0 + 20.0 * i as f32), w);
-                }
-            }
-            Row::Grid {
-                list,
-                total,
-                shown,
                 columns,
                 entries,
             } => {
-                let size = Vec2::new(width, (shown / columns) as f32 * CELL + 10.0);
-                self.list_box(list, at, size, total, shown, columns);
+                let size = Vec2::new(width, list_height(shown, columns));
+                let step = if columns > 1 { columns } else { 3 };
+                let w = self.list_box(list, at, size, total, shown, step);
                 for (i, e) in entries.into_iter().enumerate() {
+                    if columns == 1 {
+                        self.entry(e, at + Vec2::new(5.0, 5.0 + 20.0 * i as f32), w);
+                        continue;
+                    }
                     let cell = Vec2::new((i % columns) as f32, (i / columns) as f32);
                     let at = at + 5.0 + cell * CELL;
                     let Some(action) = e.action else { continue };
                     let over = self.control(action, at, Vec2::splat(CELL));
-                    if let Icon::Picture(path) = e.icon
-                        && self.pen.gfx.texture_size(path).is_some()
-                    {
-                        self.pen.f.sprite(path, at + 2.0, Vec2::splat(CELL - 4.0));
+                    if let Icon::Picture(path) = e.icon {
+                        self.pen.picture(path, at + 2.0, Vec2::splat(CELL - 4.0));
                     }
                     if over || e.on {
                         let line = if e.on { CREAM } else { BRASS };
@@ -638,11 +595,8 @@ impl Panel<'_, '_> {
                 27.0
             }
             Icon::Picture(path) => {
-                if self.pen.gfx.texture_size(path).is_some() {
-                    self.pen
-                        .f
-                        .sprite(path, at + Vec2::X * 3.0, Vec2::splat(20.0));
-                }
+                self.pen
+                    .picture(path, at + Vec2::X * 3.0, Vec2::splat(20.0));
                 27.0
             }
             Icon::Mark(color) => {
@@ -742,19 +696,11 @@ impl Panel<'_, '_> {
         }
         let input = &self.board.inputs[field as usize];
         let (text, cursor) = (input.text.clone(), input.cursor);
-        let limit = width - 14.0;
         let all = self.board.select_all;
-        let mut start = 0;
-        if focused && !all {
-            while self.width(&text[start..cursor]) > limit {
-                start += text[start..].chars().next().unwrap().len_utf8();
-            }
-        }
-        let mut end = text.len();
-        while self.width(&text[start..end]) > limit {
-            end = start + text[start..end].char_indices().next_back().unwrap().0;
-        }
-        let shown = &text[start..end];
+        let seen = if focused && !all { cursor } else { 0 };
+        let shown = self.ui.font.window(&text, seen, PX, width - 14.0);
+        let start = shown.start;
+        let shown = &text[shown];
         let pos = at + Vec2::new(7.0, 4.0);
         if focused {
             let (x, w, color) = if all && !text.is_empty() {
