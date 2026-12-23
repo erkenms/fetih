@@ -676,8 +676,10 @@ impl RegionTitle {
         let target = self.rect_at(cell, now);
         if self.entered {
             self.entered = false;
-            if let Some(hit) = target {
-                self.pending = Some((Some(hit), now));
+            if let Some((i, name)) = target {
+                self.current = Some(name);
+                self.playing = Some((name, now));
+                self.shown_at[i] = Some(now);
             } else if let Some(r) = self.regions.iter().find(|r| r.areas.is_empty()) {
                 let name = r.effect.as_str();
                 self.current = Some(name);

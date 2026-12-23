@@ -276,7 +276,7 @@ delay = 5
 
 [[phoenix_castle.titles]]
 effect = "PhoenixCity"
-areas = [[[111, 111], [255, 259]]]
+areas = [[[111, 111], [255, 259]], [[178, 260], [250, 300]]]
 
 [[phoenix_castle.titles]]
 effect = "WaterfallCave"
