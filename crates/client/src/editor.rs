@@ -1299,8 +1299,9 @@ impl Game {
                 }
             }
             if e.layer(Layer::Npcs) {
-                for (id, npc, _) in &self.online.edit_npcs {
-                    things.push((Thing::Npc(*id), npc.name.clone()));
+                for (id, npc, at) in &self.online.edit_npcs {
+                    let stall = crate::gm::stall(self.world.id, at.to_array());
+                    things.push((Thing::Npc(*id), stall.unwrap_or_else(|| npc.name.clone())));
                 }
             }
             if e.layer(Layer::Portals) {

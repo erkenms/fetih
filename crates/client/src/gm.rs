@@ -2116,7 +2116,11 @@ impl Game {
                 "NPCs",
                 o.edit_npcs
                     .iter()
-                    .map(|(id, n, at)| (Thing::Npc(*id), n.name.clone(), pair_text(at.to_array())))
+                    .map(|(id, n, at)| {
+                        let at = at.to_array();
+                        let name = stall(self.world.id, at).unwrap_or_else(|| n.name.clone());
+                        (Thing::Npc(*id), name, pair_text(at))
+                    })
                     .collect(),
             ),
             (
@@ -2138,7 +2142,12 @@ impl Game {
         for (name, things) in &mut groups {
             things.retain(|(_, label, _)| fold(label).contains(&query));
             if *name != "Points" {
-                things.sort_by_cached_key(|t| fold(&t.1));
+                things.sort_by_cached_key(|t| match t.1.rsplit_once(' ') {
+                    Some((word, n)) if n.parse::<u32>().is_ok() => {
+                        (fold(word), n.parse::<u32>().ok())
+                    }
+                    _ => (fold(&t.1), None),
+                });
             }
             if !things.is_empty() {
                 rows.push((None, format!("{name} ({})", things.len()), String::new()));
@@ -2305,6 +2314,16 @@ impl Game {
             Thing::Hero => return None,
         })
     }
+}
+
+/// A stall's post has no name of its own, only its number.
+pub(crate) fn stall(map: net::MapId, at: net::Cell) -> Option<String> {
+    data::get().npcs.iter().find_map(|n| match n.job {
+        Some(data::Job::Booth(number)) if (n.place.map, n.place.at) == (map, at) => {
+            Some(format!("Stall {number}"))
+        }
+        _ => None,
+    })
 }
 
 fn wide_of(p: &Panel, label: &str) -> f32 {
