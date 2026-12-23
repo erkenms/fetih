@@ -286,7 +286,9 @@ impl Db {
         body: u32,
         platform: u8,
     ) -> Result<Result<String, String>> {
-        if !(2..=15).contains(&name.chars().count()) || !name.chars().all(char::is_alphanumeric) {
+        // Latin letters only: others pass for them.
+        let plain = |c: char| c.is_ascii_digit() || c.is_alphabetic() && c < '\u{180}';
+        if !(2..=15).contains(&name.chars().count()) || !name.chars().all(plain) {
             return Ok(Err("name_rules".into()));
         }
         if !(1..=4).contains(&body) {
@@ -581,9 +583,12 @@ mod account_tests {
             accounts.push(db.0.last_insert_rowid());
         }
         let create = |name, platform| db.create(name, accounts[0], 10, 4, platform).unwrap();
-        assert_eq!(create("", 0), Err("name_rules".into()));
+        // The last begins with a Cyrillic letter.
+        for name in ["", "Bir [GM]", "a\u{202e}b", "\u{410}dmin"] {
+            assert_eq!(create(name, 0), Err("name_rules".into()));
+        }
         // A platform taken or past the last gives the first free one.
-        for (name, platform) in [("Bir", 2), ("Iki", 2), ("Uc", 9)] {
+        for (name, platform) in [("Bir", 2), ("Iki", 2), ("Üçğış", 9)] {
             assert_eq!(create(name, platform), Ok(name.to_string()));
         }
         assert_eq!(create("Dort", 0), Err("hero_limit".into()));
@@ -600,11 +605,11 @@ mod account_tests {
         let (heroes, slots) = db.roster(accounts[0])?;
         assert_eq!(slots, 3);
         let some = |n: [&str; 3]| n.map(|n| (!n.is_empty()).then(|| n.to_string())).to_vec();
-        assert_eq!(names(accounts[0])?, some(["Iki", "Uc", "Bir"]));
+        assert_eq!(names(accounts[0])?, some(["Iki", "Üçğış", "Bir"]));
         let bir = heroes[2].as_ref().unwrap();
         assert_eq!((bir.level, bir.look.body), (1, 4));
         db.swap(accounts[0], 2, 0)?;
-        assert_eq!(names(accounts[0])?, some(["Bir", "Uc", "Iki"]));
+        assert_eq!(names(accounts[0])?, some(["Bir", "Üçğış", "Iki"]));
         assert_eq!(names(accounts[1])?, some(["", "", ""]));
         db.create("Bes", accounts[1], 10, 4, 1)?.unwrap();
         let worn = rules::gear::Inventory::starter(10).stacks().1;
