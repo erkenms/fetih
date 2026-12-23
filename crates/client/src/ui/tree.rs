@@ -552,8 +552,7 @@ impl Ui {
                 };
                 let picture = match &n.kind {
                     NodeKind::Skill(id) => self
-                        .picture(&crate::skill::Magic::icon(*id), 0)
-                        .or_else(|| self.picture(&crate::skill::Magic::xp_icon(*id), 0))
+                        .spell_picture(*id)
                         .map(|p| (p.to_owned(), Some(super::SPELL_CELL))),
                     _ => Some(orb()),
                 };

@@ -571,7 +571,12 @@ impl Ui {
             let title = data::text("channel_broadcast");
             self.titled_panel(gfx, f, WINDOW_KEY, (at, size), title, false, dpi);
 
-            self.close_button(gfx, f, "broadcast-close", at + Vec2::new(size.x - 32.0, 9.0));
+            self.close_button(
+                gfx,
+                f,
+                "broadcast-close",
+                at + Vec2::new(size.x - 32.0, 9.0),
+            );
 
             // Rows (10 per page).
             let tab = self.broadcast.tab;

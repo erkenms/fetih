@@ -5,7 +5,7 @@
 use glam::Vec2;
 
 use super::{Frame, Gfx, Ui};
-use crate::skill::{self, Magic};
+use crate::skill;
 
 /// `StatusTips.ini` `[Place]`: 5 × 5 cells of 30 px, 5 px apart.
 const AT: Vec2 = Vec2::new(30.0, 95.0);
@@ -149,7 +149,7 @@ impl Ui {
                 Face::Free => Some(Self::free_flower_picture(now)),
                 Face::Nobility => self.card_pictures.get(self.nobility.card(woman)).cloned(),
                 Face::Picture(section) => self.card_pictures.get(section).cloned(),
-                Face::Skill(id) => self.picture(&Magic::icon(id), 0).map(str::to_owned),
+                Face::Skill(id) => self.spell_picture(id).map(str::to_owned),
             };
             if let Some(path) = path {
                 let part = match card.face {
@@ -225,7 +225,7 @@ mod tests {
                     .get(game.ui.nobility.card(false))
                     .cloned(),
                 Face::Picture(section) => game.ui.card_pictures.get(section).cloned(),
-                Face::Skill(id) => game.ui.picture(&Magic::icon(id), 0).map(str::to_owned),
+                Face::Skill(id) => game.ui.spell_picture(id).map(str::to_owned),
             };
             assert!(path.is_some_and(|p| game.vfs.exists(&p)), "{}", card.name);
         }

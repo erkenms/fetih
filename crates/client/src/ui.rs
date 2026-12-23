@@ -3931,12 +3931,16 @@ impl Ui {
         size: Vec2,
         part: (f32, f32),
     ) {
-        if let Some(path) = self
-            .picture(&Magic::icon(id), 0)
-            .or_else(|| self.picture(&Magic::xp_icon(id), 0))
-        {
+        if let Some(path) = self.spell_picture(id) {
             draw_part(gfx, f, path, at, size, part);
         }
+    }
+
+    /// Three XP skills have the revive button for a picture; `CDlgXp`'s is their own.
+    fn spell_picture(&self, id: u32) -> Option<&str> {
+        self.picture(&Magic::icon(id), 0)
+            .filter(|path| !path.to_ascii_lowercase().ends_with("relive01.dds"))
+            .or_else(|| self.picture(&Magic::xp_icon(id), 0))
     }
 
     /// Spell `id` has gone off, and can go again at `ready`.

@@ -211,7 +211,7 @@ impl Ui {
 
     /// A spell's picture with no frame, lit to stand out.
     pub(super) fn bar_spell(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2) {
-        let Some(path) = self.picture(&Magic::icon(id), 0) else {
+        let Some(path) = self.spell_picture(id) else {
             return;
         };
         let Some(tex) = gfx.texture_size(path) else {
