@@ -327,9 +327,6 @@ impl Ui {
         let footer_y = HEADER_H + GRID * ROWS as f32 + 10.0;
         let size = WINDOW_SIZE;
 
-        self.panel(gfx, f, at, size);
-        self.hot.push((WINDOW_KEY.into(), at, size, false));
-
         let num_label = data::text("booth_number").replace("%s", &number.to_string());
         let heading = if mine {
             format!("{} {num_label}", data::text("booth"))
@@ -339,16 +336,7 @@ impl Ui {
                 data::text("booth_title").replace("%s", &owner_name)
             )
         };
-        let head_px = self.font.fit(&heading, size.x - 92.0, PX);
-        self.title.draw(
-            gfx,
-            f,
-            &heading,
-            at + Vec2::new(PAD, 12.0),
-            head_px,
-            kit::BRASS,
-            dpi,
-        );
+        self.titled_panel(gfx, f, WINDOW_KEY, (at, size), &heading, false, dpi);
 
         let close_at = at + Vec2::new(size.x - PAD - 16.0, 11.0);
         self.close_button(gfx, f, "booth-close", close_at);
@@ -503,104 +491,18 @@ impl Ui {
 
         match prompt {
             Some(BoothPrompt::Add { stack, .. } | BoothPrompt::Reprice { stack, .. }) => {
-                let box_sz = Vec2::new(290.0, 118.0);
-                let box_at = (at + (size - box_sz) * 0.5).round();
-                self.panel(gfx, f, box_at, box_sz);
-                self.hot.push(("booth-modal".into(), box_at, box_sz, false));
-                let item_name = data::get().item(stack.id).map_or("", |i| i.name.as_str());
-                let header = format!("{item_name} — {}", data::text("booth_price"));
-                let hpx = self.font.fit(&header, box_sz.x - 40.0, 13.0);
-                self.font.draw(
-                    gfx,
-                    f,
-                    &header,
-                    box_at + Vec2::new(20.0, 14.0),
-                    hpx,
-                    kit::BRASS,
-                    dpi,
-                );
-                let field_pos = box_at - at + Vec2::new(55.0, 42.0);
-                self.controls.get_mut("booth-price").unwrap().pos = field_pos;
-                let fp = self.at("booth-price").unwrap();
-                let fs = self.size("booth-price");
-                kit::inset(gfx, f, fp, fs);
-                self.draw_field(
-                    gfx,
-                    f,
-                    "booth-price",
-                    Some(&price_input.grouped()),
-                    self.chat_focus == ChatFocus::BoothPrice,
-                    dpi,
-                    now,
-                );
-                self.hot.push(("booth-price".into(), fp, fs, false));
-                let ok = data::text("booth_ok");
-                let cancel = data::text("booth_cancel");
-                let w = self.pill.width(ok).max(self.pill.width(cancel)).max(70.0);
-                let gap = 12.0;
-                let start_x = (box_sz.x - 2.0 * w - gap) * 0.5;
-                let btn_y = box_sz.y - kit::PILL_H - 14.0;
-                for (key, label) in [("booth-price-ok", ok), ("booth-price-cancel", cancel)] {
-                    let pos = box_at
-                        + Vec2::new(
-                            start_x
-                                + if key == "booth-price-ok" {
-                                    0.0
-                                } else {
-                                    w + gap
-                                },
-                            btn_y,
-                        );
-                    let down = self.down.as_deref() == Some(key);
-                    let sz = self.pill.draw(gfx, f, pos, w, label, Look::held(down), dpi);
-                    self.hot.push((key.into(), pos, sz, true));
-                }
+                let item = data::get().item(stack.id).map_or("", |i| i.name.as_str());
+                let title = format!("{item}: {}", data::text("booth_price"));
+                let input = price_input.grouped();
+                let focused = self.chat_focus == ChatFocus::BoothPrice;
+                let field = ("booth-price", &input, focused);
+                self.booth_prompt(gfx, f, (at, size), &title, field, dpi, now);
             }
             Some(BoothPrompt::Hawk) => {
-                let box_sz = Vec2::new(320.0, 118.0);
-                let box_at = (at + (size - box_sz) * 0.5).round();
-                self.panel(gfx, f, box_at, box_sz);
-                self.hot.push(("booth-modal".into(), box_at, box_sz, false));
-                self.font.draw(
-                    gfx,
-                    f,
-                    data::text("booth_hawk"),
-                    box_at + Vec2::new(20.0, 14.0),
-                    13.0,
-                    kit::BRASS,
-                    dpi,
-                );
-                let field_pos = box_at - at + Vec2::new(35.0, 42.0);
-                self.controls.get_mut("booth-hawk-input").unwrap().pos = field_pos;
-                let fp = self.at("booth-hawk-input").unwrap();
-                let fs = self.size("booth-hawk-input");
-                kit::inset(gfx, f, fp, fs);
-                self.draw_field(
-                    gfx,
-                    f,
-                    "booth-hawk-input",
-                    Some(&hawk_input),
-                    self.chat_focus == ChatFocus::BoothHawk,
-                    dpi,
-                    now,
-                );
-                self.hot.push(("booth-hawk-input".into(), fp, fs, false));
-                let ok = data::text("booth_ok");
-                let cancel = data::text("booth_cancel");
-                let w = self.pill.width(ok).max(self.pill.width(cancel)).max(70.0);
-                let gap = 12.0;
-                let start_x = (box_sz.x - 2.0 * w - gap) * 0.5;
-                let btn_y = box_sz.y - kit::PILL_H - 14.0;
-                for (key, label) in [("booth-hawk-ok", ok), ("booth-hawk-cancel", cancel)] {
-                    let pos = box_at
-                        + Vec2::new(
-                            start_x + if key == "booth-hawk-ok" { 0.0 } else { w + gap },
-                            btn_y,
-                        );
-                    let down = self.down.as_deref() == Some(key);
-                    let sz = self.pill.draw(gfx, f, pos, w, label, Look::held(down), dpi);
-                    self.hot.push((key.into(), pos, sz, true));
-                }
+                let focused = self.chat_focus == ChatFocus::BoothHawk;
+                let field = ("booth-hawk-input", &hawk_input, focused);
+                let title = data::text("booth_hawk");
+                self.booth_prompt(gfx, f, (at, size), title, field, dpi, now);
             }
             Some(BoothPrompt::Buy { stack, price, .. }) => {
                 let item_name = data::get().item(stack.id).map_or("", |i| i.name.as_str());
@@ -617,6 +519,42 @@ impl Ui {
                 );
             }
             None => {}
+        }
+    }
+
+    /// A small window over the stall's middle that asks for one line.
+    #[allow(clippy::too_many_arguments)]
+    fn booth_prompt(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        (stall, stall_size): (Vec2, Vec2),
+        title: &str,
+        (key, input, focused): (&str, &TextInput, bool),
+        dpi: f32,
+        now: f64,
+    ) {
+        let size = Vec2::new(self.size(key).x + 70.0, 118.0);
+        let at = (stall + (stall_size - size) * 0.5).round();
+        self.titled_panel(gfx, f, "booth-modal", (at, size), title, false, dpi);
+        self.controls.get_mut(key).unwrap().pos = at - stall + Vec2::new(35.0, 44.0);
+        let (field, field_size) = (self.at(key).unwrap(), self.size(key));
+        kit::inset(gfx, f, field, field_size);
+        self.draw_field(gfx, f, key, Some(input), focused, dpi, now);
+        self.hot.push((key.into(), field, field_size, false));
+        let words = [data::text("booth_ok"), data::text("booth_cancel")];
+        let w = words
+            .map(|s| self.pill.width(s))
+            .into_iter()
+            .fold(70.0, f32::max);
+        let left = (size.x - 2.0 * w - 12.0) * 0.5;
+        let kind = key.trim_end_matches("-input");
+        for (i, (word, does)) in words.into_iter().zip(["ok", "cancel"]).enumerate() {
+            let key = format!("{kind}-{does}");
+            let pos = at + Vec2::new(left + i as f32 * (w + 12.0), size.y - kit::PILL_H - 14.0);
+            let look = Look::held(self.down.as_deref() == Some(&key));
+            let shown = self.pill.draw(gfx, f, pos, w, word, look, dpi);
+            self.hot.push((key, pos, shown, true));
         }
     }
 

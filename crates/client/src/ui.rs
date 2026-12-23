@@ -69,7 +69,7 @@ struct Layer {
 }
 
 /// Lies over gear the hero can't wear.
-const UNFIT: [f32; 4] = [0.0, 0.0, 0.0, 0.82];
+const UNFIT: [f32; 4] = [0.0, 0.0, 0.0, 0.7];
 /// A spell that made its hero wait this long lights up as it is ready, for so long.
 const READY_WAIT_MS: f64 = 1500.0;
 const READY_MS: f64 = 450.0;

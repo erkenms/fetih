@@ -6338,37 +6338,8 @@ impl Game {
                     draw_monster_tag(gfx, &mut self.ui_frame, m);
                 }
             }
-            // NPC names always show above their heads in yellow; booths show their number or hawk.
+            // NPC names always show above their heads in yellow; booths show their number.
             for n in &self.online.npcs {
-                let (label, color) = if let Some(num) = n.booth {
-                    match &n.booth_sign {
-                        Some((_, hawk)) if !hawk.is_empty() => (hawk.clone(), argb(0xff00ffff)),
-                        Some((owner, _)) => {
-                            let owner_name = if *owner == self.online.id {
-                                self.hero.name.as_str()
-                            } else {
-                                self.online
-                                    .peers
-                                    .iter()
-                                    .find(|p| p.id == *owner)
-                                    .map_or("", |p| p.name.as_str())
-                            };
-                            (
-                                data::text("booth_title").replace("%s", owner_name),
-                                argb(0xffffff00),
-                            )
-                        }
-                        None => (
-                            data::text("booth_number").replace("%s", &num.to_string()),
-                            argb(0xffe0c070),
-                        ),
-                    }
-                } else {
-                    (n.name.clone(), argb(0xffffff00))
-                };
-                if label.is_empty() {
-                    continue;
-                }
                 if let Some(num) = n.booth {
                     // Original Conquer booth signboard (`CPlayer::ShowBoothNumber`, `ini/booth.ini`).
                     let bg_path = "data/interface/Style01/Stall/NumBG.dds";
@@ -6425,8 +6396,8 @@ impl Game {
                     self.ui.role_name(
                         gfx,
                         &mut self.ui_frame,
-                        &label,
-                        color,
+                        &n.name,
+                        argb(0xffffff00),
                         argb(0xff000000),
                         top,
                         dpi,
