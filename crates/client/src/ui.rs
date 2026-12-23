@@ -4789,25 +4789,22 @@ impl Ui {
     }
 
     /// Says over the bars why something can't be done.
-    pub fn refuse(&mut self, key: &str) {
-        self.refused = Some((data::text(key).into(), self.clock));
-    }
-
-    pub fn refuse_line(&mut self, line: &net::Line) {
-        self.refused = Some((line.say(), self.clock));
+    pub fn refuse(&mut self, line: impl Into<net::Line>) {
+        self.refused = Some((line.into().say(), self.clock));
     }
 
     pub(crate) fn refusal(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
         const PX: f32 = 18.0;
-        const STAND_MS: f64 = 1400.0;
         const FADE_MS: f64 = 400.0;
+        // As long as it takes to read.
+        let stand = |words: &str| 800.0 + 40.0 * words.chars().count() as f64;
         let clock = self.clock;
         self.refused
-            .take_if(|(_, at)| clock - *at > STAND_MS + FADE_MS);
+            .take_if(|(words, at)| clock - *at > stand(words) + FADE_MS);
         let Some((words, at)) = &self.refused else {
             return;
         };
-        let shown = 1.0 - ((clock - at - STAND_MS) / FADE_MS).max(0.0) as f32;
+        let shown = 1.0 - ((clock - at - stand(words)) / FADE_MS).max(0.0) as f32;
         let middle = Vec2::new(self.screen.x / 2.0, self.screen.y * 0.74);
         let at = middle - self.title.ink_center(words, PX, dpi);
         for i in 0..8 {
@@ -4928,7 +4925,7 @@ impl Ui {
         } else {
             text.parse::<u32>()
         }) else {
-            self.notice("no_silver");
+            self.refuse("no_silver");
             return true;
         };
         if amount == t.silver {
@@ -7920,7 +7917,7 @@ impl Ui {
             }
             if self.inv.get(spot).is_some() && !matches!(spot, Spot::Bag(i) if self.offered(i)) {
                 if matches!(spot, Spot::Bag(i) if self.booth_locked(net::BankSlot::Bag(i))) {
-                    self.notice("booth_locked");
+                    self.refuse("booth_locked");
                     return Hit::Handled;
                 }
                 self.drag = Some(spot);

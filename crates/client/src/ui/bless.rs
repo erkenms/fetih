@@ -88,9 +88,9 @@ impl Ui {
         if stack.id == gem() {
             self.put_gems(stack.amount);
         } else if !rules::gear::can_bless(stack.id) {
-            self.notice("bless_wrong_item");
+            self.refuse("bless_wrong_item");
         } else if rules::gear::next_bless(stack.bless).is_none() {
-            self.notice("bless_top");
+            self.refuse("bless_top");
         } else if let Some(b) = &mut self.bless {
             (b.item, b.gems) = (Some((slot, stack.id)), 0);
         }
@@ -99,7 +99,7 @@ impl Ui {
     /// Puts in up to `count` more gems, as many as the item takes and the bag has.
     fn put_gems(&mut self, count: u32) {
         let Some((_, needed)) = self.bless_next() else {
-            self.notice("bless_no_item");
+            self.refuse("bless_no_item");
             return;
         };
         let most = needed.min(self.inv.count(gem()));
@@ -128,7 +128,7 @@ impl Ui {
                     return;
                 };
                 if self.bless.as_ref().is_some_and(|b| b.gems < needed) {
-                    self.notice("bless_no_gems");
+                    self.refuse("bless_no_gems");
                 } else {
                     self.bless_ask = Some(asked);
                 }

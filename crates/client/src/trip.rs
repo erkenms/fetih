@@ -38,7 +38,7 @@ impl Game {
             None
         };
         if let Some(line) = refusal {
-            self.ui.notice(line);
+            self.ui.refuse(line);
             return;
         }
         self.pickup = None;
@@ -91,7 +91,7 @@ impl Game {
             trip.seen = (cell, now);
         } else if now - trip.seen.1 > STUCK_MS {
             self.hero.halt();
-            self.ui.notice("path_stuck");
+            self.ui.refuse("path_stuck");
             return false;
         }
         if here == trip.goal.map && trip.goal.spot == Spot::Map {
@@ -105,7 +105,7 @@ impl Game {
             Some((map, end)) if map == here && (here == trip.goal.map || cell != end) => end,
             _ => {
                 let Some(way) = leg(&self.world, cell, &trip.goal) else {
-                    self.ui.notice("path_lost");
+                    self.ui.refuse("path_lost");
                     return false;
                 };
                 let end = way.last().copied().unwrap_or(cell);

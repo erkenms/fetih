@@ -364,11 +364,11 @@ impl Ui {
                     return;
                 };
                 if amount == 0 {
-                    self.notice("bank_amount");
+                    self.refuse("bank_amount");
                     return;
                 }
                 if amount > if deposit { self.silver } else { b.data.silver } {
-                    self.notice("no_silver");
+                    self.refuse("no_silver");
                     return;
                 }
                 self.bank_acts.push(if deposit {
@@ -386,7 +386,7 @@ impl Ui {
                         .as_ref()
                         .is_some_and(|bt| bt.data.mine && bt.data.locked.contains(&slot))
                     {
-                        self.notice("booth_locked");
+                        self.refuse("booth_locked");
                         return;
                     }
                 }
@@ -428,7 +428,7 @@ impl Ui {
                 return true;
             };
             let Some(cell) = t.free_spot(stack.id) else {
-                self.notice("bank_full");
+                self.refuse("bank_full");
                 return true;
             };
             BankSlot::Tab(i, cell)
@@ -490,9 +490,9 @@ impl Ui {
             return false;
         };
         match to {
-            _ if self.booth_locked(from) => self.notice("booth_locked"),
+            _ if self.booth_locked(from) => self.refuse("booth_locked"),
             Ok(to) => self.bank_move(from, to, stack),
-            Err(why) => self.notice(why),
+            Err(why) => self.refuse(why),
         }
         true
     }

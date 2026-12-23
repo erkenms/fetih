@@ -646,11 +646,11 @@ impl Ui {
             }
             "booth-price-ok" => {
                 let Ok(price) = b.price.text.parse::<u32>() else {
-                    self.notice("booth_price_zero");
+                    self.refuse("booth_price_zero");
                     return;
                 };
                 if price == 0 || price > net::MAX_BOOTH_PRICE {
-                    self.notice("booth_price_zero");
+                    self.refuse("booth_price_zero");
                     return;
                 }
                 match b.prompt.take() {
@@ -741,7 +741,7 @@ impl Ui {
                 if to != from && fits {
                     self.booth_acts.push(BoothAction::Move { from, to });
                 } else if to != from {
-                    self.notice("booth_no_room");
+                    self.refuse("booth_no_room");
                 }
             } else {
                 self.booth_acts.push(BoothAction::Remove(from));
@@ -760,7 +760,7 @@ impl Ui {
                 bk.drag = None;
             }
             if self.booth_locked(source) {
-                self.notice("booth_locked");
+                self.refuse("booth_locked");
                 return true;
             }
             Some((source, stack))
@@ -770,7 +770,7 @@ impl Ui {
             self.drag = None;
             let source = BankSlot::Bag(i);
             if self.booth_locked(source) {
-                self.notice("booth_locked");
+                self.refuse("booth_locked");
                 return true;
             }
             Some((source, stack))
@@ -785,7 +785,7 @@ impl Ui {
             return true;
         };
         if !b.data.fits(cell, stack.id, None) {
-            self.notice("booth_no_room");
+            self.refuse("booth_no_room");
             return true;
         }
         b.price = TextInput::new(10);

@@ -1370,7 +1370,7 @@ impl Game {
                 self.gm.editor.arrived = true;
             }
             Down::Notice(line) => {
-                self.ui.refuse_line(&line);
+                self.ui.refuse(line.clone());
                 self.ui.notice(line);
             }
             Down::Revived(id) if id == o.id => self.revive(now),

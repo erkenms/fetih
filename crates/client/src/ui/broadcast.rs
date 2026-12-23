@@ -175,7 +175,7 @@ impl Ui {
             return false;
         }
         if trimmed.chars().count() > BROADCAST_MAX_CHARS {
-            self.notice("broadcast_too_long");
+            self.refuse("broadcast_too_long");
             return false;
         }
         self.broadcast.confirm = Some(BroadcastConfirm::Send {

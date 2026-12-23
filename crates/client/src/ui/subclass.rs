@@ -36,7 +36,7 @@ impl Ui {
     pub(super) fn toggle_subclass(&mut self) {
         if self.level < LEVEL {
             let body = line("subclass_too_low", &[&LEVEL.to_string()]);
-            self.notice(body.as_str());
+            self.refuse(body.as_str());
             return;
         }
         self.subclass = !self.subclass;
@@ -192,11 +192,11 @@ impl Ui {
                     return false;
                 };
                 if self.dead {
-                    self.notice("subclass_dead");
+                    self.refuse("subclass_dead");
                 } else if self.subclasses.raise_cost(&sub.key).is_some() {
                     self.subclass_ask = subclasses().iter().position(|s| s.key == sub.key);
                 } else if let Some(needs) = self.raise_needs(sub) {
-                    self.notice(needs.as_str());
+                    self.refuse(needs.as_str());
                 }
             }
         }

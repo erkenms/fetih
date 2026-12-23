@@ -821,15 +821,15 @@ impl Ui {
             return;
         }
         if name.eq_ignore_ascii_case(&self.me) {
-            self.notice("pm_black_self");
+            self.refuse("pm_black_self");
             return;
         }
         if self.pm.is_blacklisted(&name) {
-            self.notice("pm_black_exists");
+            self.refuse("pm_black_exists");
             return;
         }
         if self.pm.blacklist.len() >= BLACKLIST_MAX {
-            self.notice("pm_black_full");
+            self.refuse("pm_black_full");
             return;
         }
         self.pm.blacklist.push(name);

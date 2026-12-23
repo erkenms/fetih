@@ -198,7 +198,7 @@ impl Ui {
             None
         };
         if let Some(key) = refused {
-            self.notice(key);
+            self.refuse(key);
             return;
         }
         let friends = &mut self.pm.friends;
@@ -220,9 +220,9 @@ impl Ui {
             return;
         }
         if name.eq_ignore_ascii_case(&self.me) {
-            self.notice("friend_self");
+            self.refuse("friend_self");
         } else if self.pm.friends.has(&name) {
-            self.notice("friend_exists");
+            self.refuse("friend_exists");
         } else {
             self.pm.friends.wanted = Some(name.clone());
             self.pm.detail_queries.push(name);

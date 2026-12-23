@@ -197,9 +197,9 @@ impl Ui {
                     input.text.parse::<u64>().unwrap_or(u64::MAX)
                 };
                 if amount < u64::from(net::MIN_DONATION) {
-                    self.notice("donation_min");
+                    self.refuse("donation_min");
                 } else if amount > u64::from(self.silver) {
-                    self.notice("no_silver");
+                    self.refuse("no_silver");
                 } else {
                     n.pending = Some(amount as u32);
                     n.amount = Some(TextInput::new(10));
