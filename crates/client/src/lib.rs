@@ -1684,8 +1684,11 @@ impl Game {
             (h.vigor, h.vigor_at) = (st.vigor, now);
         }
         h.winded = st.winded;
-        let transformed = self.status.shadow != st.shadow;
         self.status = st.clone();
+        for wait in [1, 2] {
+            let ready = st.cooldown(wait);
+            self.ui.sync_cast(wait, now, ready);
+        }
         self.hero.effects.clones = st.clones;
         self.cooldowns = st.cooldowns.iter().copied().collect();
         let riding_ready = self
@@ -1700,9 +1703,6 @@ impl Game {
             Some((_, otherwise)) => *otherwise = self.hero.mounted != st.mounted,
         }
         self.sync_steed();
-        if transformed {
-            self.refresh_model();
-        }
     }
 
     /// Puts the hero on its steed or takes it off, as the server last said.
@@ -1894,7 +1894,6 @@ impl Game {
             self.hero.body,
             self.hero.hair,
             self.hero.ghost,
-            self.status.shadow,
             self.hero.mounted,
         );
         if let Some(style) = self.tried_hair {
@@ -1921,13 +1920,23 @@ impl Game {
         }
     }
 
-    fn refresh_shadow(&mut self) {
-        if self.status.shadow && self.knife().is_none() {
-            self.status.leave_shadow();
+    /// A knife in hand puts the archer in the assassin's suit.
+    fn refresh_shadow(&mut self, now: f64) {
+        if self.knife().is_none() && (self.status.spark.is_some() || self.hero.flurry_until > 0.0) {
+            self.status.drop_knife();
             self.hero.flurry_until = 0.0;
         }
         let look = self.hero_look();
         if self.model.armor() != look.armor || self.model.look() != look.body {
+            let shadow = rules::hero::SHADOW_ARMOR;
+            if (self.model.armor() == shadow) != (look.armor == shadow) {
+                self.hit_fx.push((None, "assassin".into(), now));
+                let sound = self.ui.magics[&skill::SHADOW_SKILL].ranks[0]
+                    .art
+                    .sound
+                    .clone();
+                self.sound.play(&self.vfs, &sound);
+            }
             self.refresh_model();
         }
     }
@@ -2237,13 +2246,6 @@ impl Game {
         } else {
             0
         };
-        let form = match magic.needs_status {
-            skill::SHADOW => self.status.shadow,
-            _ => !(self.status.shadow && magic.weapon == 500),
-        };
-        if !form {
-            return Some("wrong_form");
-        }
         if !magic.held(self.hands()) {
             return Some("need_weapon");
         }
@@ -3441,12 +3443,6 @@ impl Game {
                 continue;
             }
             self.casts[c].wounded = true;
-            if id == skill::SHADOW_SKILL && self.knife().is_some() {
-                self.status.shadow = !self.status.shadow;
-                self.status.spark = None;
-                self.status.charged = None;
-                self.hero.flurry_until = 0.0;
-            }
             let set = self.casts[c].damage;
             for target in self.casts[c].targets.clone().unwrap_or_default() {
                 match (target, sort) {
@@ -3974,7 +3970,7 @@ impl Game {
             .find(|s| s.owner == self.online.id)
             .map(|s| s.pos);
         self.dust.retain(|d| now - d.start < d.life);
-        self.refresh_shadow();
+        self.refresh_shadow(now);
         if self
             .hero
             .defensive_stance
@@ -4233,7 +4229,7 @@ impl Game {
         self.counters.retain(|c| c.frame(now) < c.end.max(c.gone));
         self.combo_images
             .retain(|(_, _, at, life, _)| now < at + life);
-        self.refresh_shadow();
+        self.refresh_shadow(now);
         for i in 0..self.monsters.len() {
             if let Some(taken) = self.monsters[i].poisoned(now) {
                 let _ = taken;
@@ -5111,7 +5107,6 @@ impl Game {
                     bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                 } else {
                     let (effect, angle, fade) = match (cast.id, magic.sort) {
-                        (skill::SHADOW_SKILL, _) => ("assassin", 0.0, skill::SHADOW_FADE_MS),
                         // Rab_Est_att is attached to the dashing role (`CRole::AddBodyEffect` with `(dir + 6) % 8`).
                         (_, skill::BLADE_TEMPEST) if !art.caster_special.is_empty() => {
                             (art.caster_special.as_str(), cast.facing, 0.0)
@@ -6872,10 +6867,19 @@ impl Game {
                     self.ui.refuse("potion_barred");
                 } else if full {
                     self.ui.refuse("potion_unneeded");
-                } else if self.ui.drink_potion(slot) {
+                } else if now
+                    >= (self.cooldowns.get(&rules::gear::potion_cooldown(id)))
+                        .copied()
+                        .unwrap_or(0.0)
+                    && self.ui.drink_potion(slot)
+                {
                     self.sound.play(&self.vfs, "sound/Eat.wav");
-                    self.hero.hp = self.hero.hp.saturating_add(hp).min(stats.max_hp);
-                    self.hero.mp = self.hero.mp.saturating_add(mp).min(stats.max_mp);
+                    let (wait, ready) = (
+                        rules::gear::potion_cooldown(id),
+                        now + rules::gear::POTION_COOLDOWN_MS,
+                    );
+                    self.cooldowns.insert(wait, ready);
+                    self.ui.cast(wait, now, ready);
                 }
             }
             Hit::Travel(goal) => {
@@ -11066,8 +11070,7 @@ fn archer_throws_the_knife_before_transforming() {
     let arrow = game.arrows.first().unwrap();
     assert!(arrow.knife);
     assert!(arrow.origin.is_finite());
-    assert!(!game.status.shadow);
-    assert!(!game.aim_spell(11660, game.monsters[0].pos, 0.0));
+    assert_eq!(game.model.armor(), rules::hero::SHADOW_ARMOR);
 
     game.update(1000.0);
     assert!(game.monsters[0].hp < 10_000);
@@ -11075,7 +11078,7 @@ fn archer_throws_the_knife_before_transforming() {
 }
 
 #[test]
-fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
+fn a_knife_in_hand_puts_on_the_suit_and_its_skills() {
     let Some(mut game) = test_game() else { return };
     game.become_class(2, gm::Preset::Skilled);
     let knife = game.ui.inv.bag[0].take();
@@ -11092,13 +11095,9 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
         at + Vec2::new(0.0, 20.0),
     ]]);
 
-    // Out of the form the knife's skills won't go; Path of Shadow puts it on, and a bow's
-    // skill stays out.
-    assert!(!game.aim_spell(11660, at, 0.0));
-    assert!(game.aim_spell(11620, at, 0.0));
     game.update(0.0);
     game.update(1000.0);
-    assert!(game.status.shadow);
+    assert_eq!(game.model.armor(), rules::hero::SHADOW_ARMOR);
     assert!(!game.aim_spell(8001, at, 1000.0));
 
     // A plain blow throws the knife from 6 cells, as far as it reaches.
@@ -11139,7 +11138,7 @@ fn path_of_shadow_throws_the_knife_and_unlocks_the_assassin_skills() {
     // The knife out of hand ends the form.
     game.ui.inv.worn[Gear::Right as usize] = None;
     game.update(20_000.0);
-    assert!(!game.status.shadow);
+    assert_ne!(game.model.armor(), rules::hero::SHADOW_ARMOR);
     assert_eq!(game.model.armor(), game.hero_look().armor);
 }
 
@@ -11149,7 +11148,6 @@ fn mortal_wound_releases_from_the_moving_hero_during_a_jump() {
     game.become_class(2, gm::Preset::Skilled);
     game.ui.inv.worn[Gear::Right as usize] = game.ui.inv.bag[0].take();
     game.ui.inv.worn[Gear::Left as usize] = None;
-    game.status.shadow = true;
     place(&mut game, &[IVec2::new(-6, 0)]);
     let landing = game.hero.cell + IVec2::new(7, 0);
     game.hero.jump_to(landing);
@@ -11235,11 +11233,6 @@ fn shadow_suit_stays_the_same_and_wave_follows_aim_from_the_caster() {
     game.refresh_model();
     let armour = game.model.armor();
     let cell = game.hero.cell;
-    assert!(game.aim_spell(skill::SHADOW_SKILL, game.hero.pos, 0.0));
-    game.update(0.0);
-    assert_eq!(game.model.armor(), armour);
-    game.update(skill::SHADOW_CHANGE_MS - 1.0);
-    assert_eq!(game.model.armor(), armour);
     for level in [1, 130] {
         game.hero.level = level;
         game.update(1000.0);
@@ -11283,10 +11276,6 @@ fn shadow_suit_stays_the_same_and_wave_follows_aim_from_the_caster() {
     game.update(3650.0);
     assert!(game.monsters[2].hp < hp);
 
-    assert!(game.aim_spell(skill::SHADOW_SKILL, game.hero.pos, 6000.0));
-    game.update(6000.0);
-    assert!(game.status.shadow);
-    game.update(6000.0 + skill::SHADOW_CHANGE_MS);
     assert_eq!(game.model.armor(), armour);
 }
 

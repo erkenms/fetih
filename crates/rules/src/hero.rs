@@ -355,26 +355,22 @@ fn mounted_look(mut look: Look, mount_id: u32) -> Look {
 }
 
 /// Path of Shadow's suit (SuitType 1005 and CPlayer::GetOffsetOfStatusSuit) over `look`.
+/// The assassin's suit an archer with a knife in hand wears.
+pub const SHADOW_ARMOR: u32 = 899_050;
+
 fn shadow_look(mut look: Look) -> Look {
-    look.armor = 899_050;
+    look.armor = SHADOW_ARMOR;
     look.head = 119_357;
     look
 }
 
-/// How a hero looks after ghost, Path of Shadow, and mount overrides.
-pub fn effective_look(
-    inv: &Inventory,
-    body: u32,
-    hair: u32,
-    ghost: bool,
-    shadow: bool,
-    mounted: bool,
-) -> Look {
+/// How a hero looks after ghost, assassin's suit, and mount overrides.
+pub fn effective_look(inv: &Inventory, body: u32, hair: u32, ghost: bool, mounted: bool) -> Look {
     let dressed = look(inv, body, hair);
     if ghost {
         return Look::ghost(dressed.body);
     }
-    let mut out = if shadow {
+    let mut out = if inv.knife().is_some() {
         shadow_look(dressed)
     } else {
         dressed
@@ -472,10 +468,17 @@ mod tests {
                     bound: false,
                 }),
             );
-            assert!(effective_look(&inv, 3, 0, true, true, true).is_ghost());
-            let mounted_shadow = effective_look(&inv, 3, 0, false, true, true);
+            assert!(effective_look(&inv, 3, 0, true, true).is_ghost());
+            let knife = Stack {
+                id: 613003,
+                amount: 1,
+                bless: 0,
+                bound: false,
+            };
+            inv.set(Spot::Worn(Gear::Right), Some(knife));
+            let mounted_shadow = effective_look(&inv, 3, 0, false, true);
             assert!(mounted_shadow.mount.is_some());
-            assert_eq!(mounted_shadow.armor, 899_050);
+            assert_eq!(mounted_shadow.armor, SHADOW_ARMOR);
         }
     }
 }

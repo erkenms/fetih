@@ -559,7 +559,6 @@ target = 0
 tab = "kung_fu"
 weapon = 613
 represent = 96
-needs_status = 145
 levels = 5
 power = { base = 30400, step = 25 }
 distance = 15
@@ -572,7 +571,6 @@ target = 2
 tab = "kung_fu"
 weapon = 613
 represent = 1
-needs_status = 145
 status = 28
 levels = 5
 power = { base = 30250, step = 20 }
@@ -588,7 +586,6 @@ target = 4
 tab = "kung_fu"
 weapon = 613
 represent = 3
-needs_status = 145
 levels = 5
 power = { base = 30280, step = 20 }
 close = 45
@@ -604,7 +601,6 @@ target = 0
 tab = "magic"
 weapon = 613
 represent = 4
-needs_status = 145
 levels = 5
 power = { base = 30140, step = 10 }
 close = 1058
@@ -620,7 +616,6 @@ target = 2
 tab = "magic"
 weapon = 613
 represent = 109
-needs_status = 145
 levels = 5
 close = 80
 distance = 12
@@ -638,7 +633,6 @@ target = 0
 tab = "xp"
 weapon = 613
 represent = 1
-needs_status = 145
 levels = 1
 power = 30300
 close = 50

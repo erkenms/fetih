@@ -287,9 +287,22 @@ pub fn next_bless(bless: u32) -> Option<(u32, u32)> {
     }
 }
 
+/// The arrows a new archer has.
+const STARTER_ARROWS: u32 = 500;
+/// A potion gives what it gives in this many parts, `POTION_EVERY_MS` apart, and keeps the
+/// next of its kind waiting.
+pub const POTION_PARTS: u32 = 10;
+pub const POTION_EVERY_MS: f64 = 500.0;
+pub const POTION_COOLDOWN_MS: f64 = 20_000.0;
+
+/// What a potion's wait is kept under among the skills': those for life, and those for mana.
+pub fn potion_cooldown(id: u32) -> u32 {
+    u32::from(potion(id).is_some_and(|(hp, _)| hp == 0)) + 1
+}
+
 /// How many of item `id` are sold and given together.
 pub fn bundle(id: u32) -> u32 {
-    if is_arrow(id) { 500 } else { 1 }
+    data::get().item(id).map_or(1, |item| item.stack)
 }
 
 /// Whether an item can be blessed: what is worn to fight, but arrows.
@@ -416,12 +429,19 @@ impl Inventory {
         let mut inv = Self::default();
         for &id in &data::get().class(profession).starter {
             if let Some(g) = Gear::of(id) {
-                inv.worn[g as usize] = Some(Stack {
+                let stack = Stack {
                     id,
                     amount: bundle(id),
                     bless: 0,
                     bound: true,
-                });
+                };
+                inv.worn[g as usize] = Some(stack);
+                if is_arrow(id) {
+                    for _ in 1..STARTER_ARROWS / stack.amount {
+                        let Some(slot) = inv.free_spot(id) else { break };
+                        inv.bag[slot] = Some(stack);
+                    }
+                }
             }
         }
         inv

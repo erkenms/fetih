@@ -396,7 +396,13 @@ impl Ui {
                 self.quick_art(gfx, f, quick, at, CELL);
                 match quick {
                     Quick::Skill(id) => self.cast_look(gfx, f, id, (at, size), COOL, dpi, now),
-                    Quick::Item(id) => self.bar_count(gfx, f, id, at + size, dpi),
+                    Quick::Item(id) => {
+                        if rules::gear::potion(id).is_some() {
+                            let wait = rules::gear::potion_cooldown(id);
+                            self.cast_look(gfx, f, wait, (at, size), COOL, dpi, now);
+                        }
+                        self.bar_count(gfx, f, id, at + size, dpi);
+                    }
                     Quick::SwapGear => {}
                 }
             }

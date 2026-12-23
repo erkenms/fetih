@@ -13741,6 +13741,7 @@ mp = 4500
 [lucky_arrow]
 type = 1050000
 kind = "arrow"
+stack = 20
 needs = "intern_archer"
 level = 1
 price = 100
@@ -13750,6 +13751,7 @@ range = 25
 [iron_arrow]
 type = 1050001
 kind = "arrow"
+stack = 100
 needs = "intern_archer"
 level = 32
 price = 1000
@@ -13759,6 +13761,7 @@ range = 25
 [speed_arrow]
 type = 1050002
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 73
 price = 50000
@@ -13768,6 +13771,7 @@ range = 25
 [deft_arrow]
 type = 1050020
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 44
 price = 100000
@@ -13777,6 +13781,7 @@ range = 25
 [thunder_arrow]
 type = 1050021
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 63
 price = 100000
@@ -13786,6 +13791,7 @@ range = 25
 [bomb_arrow]
 type = 1050022
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 84
 price = 100000
@@ -13795,6 +13801,7 @@ range = 25
 [mine_arrow]
 type = 1050023
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 106
 price = 100000
@@ -13804,6 +13811,7 @@ range = 25
 [fire_arrow]
 type = 1050030
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 58
 price = 100000
@@ -13813,6 +13821,7 @@ range = 25
 [blaze_arrow]
 type = 1050031
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 76
 price = 100000
@@ -13822,6 +13831,7 @@ range = 25
 [rocket_arrow]
 type = 1050032
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 91
 price = 100000
@@ -13831,6 +13841,7 @@ range = 25
 [powder_arrow]
 type = 1050033
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 111
 price = 100000
@@ -13840,6 +13851,7 @@ range = 25
 [poisonous_arrow]
 type = 1050040
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 81
 price = 100000
@@ -13849,6 +13861,7 @@ range = 25
 [cruel_arrow]
 type = 1050041
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 94
 price = 100000
@@ -13858,6 +13871,7 @@ range = 25
 [tracing_arrow]
 type = 1050042
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 102
 price = 100000
@@ -13867,6 +13881,7 @@ range = 25
 [fatal_arrow]
 type = 1050043
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 114
 price = 100000
@@ -13876,6 +13891,7 @@ range = 25
 [icy_arrow]
 type = 1050050
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 74
 price = 100000
@@ -13885,6 +13901,7 @@ range = 25
 [freezing_arrow]
 type = 1050051
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 86
 price = 100000
@@ -13894,6 +13911,7 @@ range = 25
 [magic_arrow]
 type = 1050052
 kind = "arrow"
+stack = 500
 needs = "intern_archer"
 level = 96
 price = 100000

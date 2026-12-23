@@ -3989,15 +3989,25 @@ impl World {
         }
         if let (Some((hp, mp)), net::Spot::Bag(slot)) = (rules::gear::potion(stack.id), spot) {
             // Poison Star keeps potions from working.
-            if now < p.fight.status.no_potion_until {
+            let wait = rules::gear::potion_cooldown(stack.id);
+            if now < p.fight.status.no_potion_until
+                || now + fight::SLACK_MS < p.fight.status.cooldown(wait)
+            {
                 p.inventory();
                 return;
             }
-            let max = p.stats();
             inv.spend(slot);
             let p = self.players.get_mut(&id).unwrap();
-            p.hero.hp = p.hero.hp.saturating_add(hp).min(max.max_hp);
-            p.hero.mp = p.hero.mp.saturating_add(mp).min(max.max_mp);
+            let parts = rules::gear::POTION_PARTS;
+            p.fight.potions[wait as usize - 1] = Some((
+                hp.div_ceil(parts),
+                mp.div_ceil(parts),
+                parts,
+                now + rules::gear::POTION_EVERY_MS,
+            ));
+            p.fight
+                .status
+                .cool(wait, now + rules::gear::POTION_COOLDOWN_MS);
             p.apply_inv(&inv);
             self.send_me(id);
             return;
@@ -5527,7 +5537,7 @@ mod tests {
         let bag = &mut world.players.get_mut(&1).unwrap().hero.bag;
         bag[0] = Some([item("lily", 99), 1, 0]);
         bag[1] = Some([item("kiss", 9), 1, 0]);
-        bag[2] = Some([1050000, 500, 0]);
+        bag[2] = Some([1050000, 20, 0]);
         let _ = (woman.try_iter().count(), watcher.try_iter().count());
 
         // Not to a man, not a man's gift to a woman, and only presents.
@@ -7058,7 +7068,19 @@ mod tests {
         let max = world.players[&1].stats().max_hp;
         world.players.get_mut(&1).unwrap().hero.hp = 1;
         world.handle(1, Up::Use(net::Spot::Bag(0)));
-        assert!(world.players[&1].hero.hp > 1 && world.players[&1].hero.hp <= max);
+        assert_eq!(world.players[&1].hero.hp, 1, "a potion works over time");
+        let drunk = world.now();
+        world.fight_tick(drunk + 600.0);
+        let sip = world.players[&1].hero.hp;
+        world.fight_tick(drunk + 5100.0);
+        assert!(1 < sip && sip < world.players[&1].hero.hp && world.players[&1].hero.hp <= max);
+        world.handle(1, Up::Command(net::Command::Give([potion, 1, 0])));
+        world.handle(1, Up::Use(net::Spot::Bag(0)));
+        assert!(
+            world.players[&1].hero.bag[0].is_some(),
+            "the next one waits"
+        );
+        world.players.get_mut(&1).unwrap().hero.bag[0] = None;
         assert_eq!(world.players[&1].hero.bag[0], None);
         drop(gm);
 
@@ -8889,7 +8911,7 @@ mod tests {
         assert!(
             matches!(inbox.try_recv().unwrap(), Down::Inventory { silver, .. } if silver == saber_price)
         );
-        assert_eq!(world.players[&1].hero.bag[0], Some([1050000, 500, 0]));
+        assert_eq!(world.players[&1].hero.bag[0], Some([1050000, 20, 0]));
 
         world.handle(
             1,

@@ -13,7 +13,7 @@ use rules::status::{ActiveXp, Poison, Status};
 use super::{Player, World};
 
 /// What a client's clock may run ahead of the server's.
-const SLACK_MS: f64 = 80.0;
+pub(super) const SLACK_MS: f64 = 80.0;
 /// What a role may have moved since the client aimed.
 const SLACK_CELLS: i32 = 2;
 /// An arrow's flight, a world pixel.
@@ -119,6 +119,8 @@ pub(super) struct Fighter {
     /// Who poisons it, for whose blow the poison's bites are.
     pub poisoner: Option<u32>,
     pub bleed: Option<Bleed>,
+    /// The life and mana each part of its potions still gives, the parts left and when the next is.
+    pub potions: [Option<(u32, u32, u32, f64)>; 2],
     pub broken_until: f64,
     pub steady_at: f64,
     /// It prays for Lucky Time as long as it holds its pose.
@@ -181,6 +183,7 @@ impl Fighter {
             winded_at: f64::NEG_INFINITY,
             poisoner: None,
             bleed: None,
+            potions: [None; 2],
             broken_until: 0.0,
             steady_at: 0.0,
             praying: false,
@@ -314,7 +317,6 @@ impl Player {
             self.hero.body,
             self.hero.hair,
             ghost,
-            self.fight.status.shadow,
             self.fight.status.mounted,
         )
     }
@@ -335,12 +337,7 @@ impl Player {
         } else {
             self.worn_inv()
         };
-        let shadow = self.fight.status.shadow;
-        let form = match s.needs_status {
-            SHADOW => shadow,
-            _ => !(shadow && s.weapon == 500),
-        };
-        form && held(s.weapon, inv.hands())
+        held(s.weapon, inv.hands())
             && (arrows == 0
                 || inv
                     .available_arrows(self.profession(), self.hero.level)
@@ -1224,6 +1221,7 @@ impl World {
         p.fight.status.reset();
         p.fight.xp_at = now;
         p.fight.poisoner = None;
+        p.fight.potions = [None; 2];
         super::World::close_npc(&self.npcs, p);
         eprintln!("{} died", p.hero.name);
         super::World::save_player(&mut self.db, p);
@@ -3127,15 +3125,6 @@ impl World {
         {
             share = Some(rank.close_share);
         }
-        if sp.id == SHADOW_SKILL && self.players[&by].worn_inv().knife().is_some() {
-            let st = &mut self.players.get_mut(&by).unwrap().fight.status;
-            if st.shadow {
-                st.leave_shadow();
-            } else {
-                st.shadow = true;
-            }
-            self.refresh_look(by);
-        }
         for target in targets {
             if target.is_none_or(|t| t == Target::Hero(by)) {
                 if s.sort == HEAL {
@@ -3620,9 +3609,8 @@ impl World {
         {
             st.defensive_stance = None;
         }
-        if st.shadow && !knife {
-            st.leave_shadow();
-            look = true;
+        if !knife && (st.spark.is_some() || st.flurry_until > 0.0) {
+            st.drop_knife();
         }
         st.forget_cool(now);
         p.hero.hp = p.hero.hp.min(max.max_hp);
@@ -3636,6 +3624,20 @@ impl World {
             p.hero.hp = p.hero.hp.saturating_add(life).min(max.max_hp);
             p.hero.mp = p.hero.mp.saturating_add(mana).min(max.max_mp);
             p.dirty |= life > 0 || mana > 0;
+        }
+        for slot in &mut p.fight.potions {
+            while let Some((hp, mp, left, next)) = slot
+                && *next <= now
+            {
+                p.hero.hp = p.hero.hp.saturating_add(*hp).min(max.max_hp);
+                p.hero.mp = p.hero.mp.saturating_add(*mp).min(max.max_mp);
+                p.dirty = true;
+                *next += rules::gear::POTION_EVERY_MS;
+                *left -= 1;
+                if *left == 0 {
+                    *slot = None;
+                }
+            }
         }
         let bled = Bleed::tick(&mut p.fight.bleed, now);
         let poisoner = p.fight.poisoner;

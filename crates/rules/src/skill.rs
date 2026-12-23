@@ -341,9 +341,6 @@ pub fn combo_chance(chance: u32, player: bool) -> u32 {
     if player { chance / 3 } else { chance }
 }
 
-/// `Status` of Path of Shadow, the archer's knife form, and every skill's `NeedStatus` for it.
-pub const SHADOW: u32 = 145;
-
 /// `ClientRepresent`: a trace thrown at the cell aimed at, then its `TerrainEffect` there
 /// (`CMagicEffectBodyTerrainBody`); a volley of `level + 2` arrows 150 ms apart sharing the
 /// blow (Rapid Fire), one arrow to each target (Scatter), as `GenerateMagicEffect` makes them.

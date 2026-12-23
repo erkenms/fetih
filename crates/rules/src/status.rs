@@ -156,8 +156,7 @@ pub struct Status {
     pub aura: Option<u32>,
     pub clones: u8,
     pub defender_until: f64,
-    /// Path of Shadow on, and the Kinetic Spark toggled on in it.
-    pub shadow: bool,
+    /// The Kinetic Spark toggled on, a knife in hand.
     pub spark: Option<u32>,
     pub fly_until: f64,
     pub vortex_until: f64,
@@ -209,7 +208,6 @@ impl Default for Status {
             aura: None,
             clones: 0,
             defender_until: 0.0,
-            shadow: false,
             spark: None,
             fly_until: 0.0,
             vortex_until: 0.0,
@@ -269,7 +267,6 @@ impl Status {
             aura: self.aura,
             clones: self.clones,
             defender_until: t(self.defender_until),
-            shadow: self.shadow,
             spark: self.spark,
             fly_until: t(self.fly_until),
             vortex_until: t(self.vortex_until),
@@ -422,8 +419,8 @@ impl Status {
     }
 
     /// Ends Path of Shadow and what it lets on.
-    pub fn leave_shadow(&mut self) {
-        self.shadow = false;
+    /// The knife is out of hand.
+    pub fn drop_knife(&mut self) {
         self.spark = None;
         self.charged = None;
         self.flurry_until = 0.0;
@@ -541,7 +538,6 @@ mod tests {
                     .then(|| (rng.range(10, 50) as u32, t(&mut rng).max(1.0))),
                 no_potion_until: t(&mut rng),
                 black_spot_until: t(&mut rng),
-                shadow: rng.usize(2) == 0,
                 mounted: rng.usize(2) == 0,
                 poison: (rng.usize(2) == 0).then(|| Poison {
                     share: 10,

@@ -115,9 +115,6 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
     if let Some(id) = st.spark {
         add(Picture("meteorflash"), named(id), None);
     }
-    if st.shadow {
-        add(Picture("killer"), named(skill::SHADOW_SKILL), None);
-    }
     for (until, face, name) in [
         (st.stunned_until, "giddy", "card_stunned"),
         (st.disarmed_until, "fears", "card_disarmed"),
@@ -206,14 +203,13 @@ mod tests {
             defensive_stance: on,
             counter_kill: true,
             spark: Some(0),
-            shadow: true,
             stunned_until: 1000.0,
             disarmed_until: 1000.0,
             slowed_until: 1000.0,
             ..Default::default()
         };
         let cards = of(&st, 0.0);
-        assert_eq!(cards.len(), 13);
+        assert_eq!(cards.len(), 12);
         for card in cards {
             let path = match card.face {
                 Face::Lucky | Face::Free => continue,

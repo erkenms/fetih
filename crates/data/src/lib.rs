@@ -427,6 +427,8 @@ pub struct Item {
     /// Whom a garment is cut for; anyone if not said.
     pub sex: Option<Sex>,
     pub price: u32,
+    /// How many one place in the bag holds; sold and given together.
+    pub stack: u32,
     pub min_attack: u32,
     pub max_attack: u32,
     pub defense: u32,
@@ -595,6 +597,8 @@ struct RawItem {
     sex: Option<Sex>,
     #[serde(default)]
     price: u32,
+    #[serde(default = "one")]
+    stack: u32,
     attack: Option<Graded<[u32; 2]>>,
     defense: Option<Graded<u32>>,
     dodge: Option<Graded<u32>>,
@@ -773,6 +777,7 @@ fn load_items(
                 profession,
                 level: r.level,
                 sex: r.sex,
+                stack: r.stack,
                 price: r.price,
                 min_attack,
                 max_attack,
@@ -827,7 +832,6 @@ pub struct Skill {
     pub represent: u32,
     pub resisted_by: Option<String>,
     pub market: bool,
-    pub needs_status: u32,
     pub status: u32,
     /// For a skill that shakes the view, ms from the cast: when the view starts up, when it
     /// drops back from the top and when it's at rest.
@@ -892,8 +896,6 @@ struct RawSkill {
     resisted_by: Option<String>,
     #[serde(default)]
     market: bool,
-    #[serde(default)]
-    needs_status: u32,
     #[serde(default)]
     status: u32,
     shake: Option<[f64; 3]>,
@@ -988,7 +990,6 @@ impl RawSkill {
             represent: self.represent,
             resisted_by: self.resisted_by,
             market: self.market,
-            needs_status: self.needs_status,
             status: self.status,
             shake: self.shake,
             ranks,
