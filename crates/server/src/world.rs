@@ -9544,6 +9544,102 @@ mod tests {
         );
     }
 
+    fn cast_at(world: &mut World, skill: u32, aim: net::Aim) {
+        world.handle(
+            1,
+            Up::Cast {
+                skill,
+                aim,
+                from: HERE,
+                guards: false,
+            },
+        );
+    }
+
+    #[test]
+    fn a_tornado_hurts_only_whom_it_passes() {
+        const TORNADO: u32 = 1002;
+        let Some((mut world, ..)) = duel(5, &[TORNADO], &[]) else {
+            return;
+        };
+        let (me, foe) = (world.players[&1].cell(), world.players[&2].cell());
+        for (to, hits) in [(foe, true), (me + (me - foe), false)] {
+            whole(&mut world);
+            let life = world.players[&2].hero.hp;
+            cast_at(
+                &mut world,
+                TORNADO,
+                net::Aim::Ground(to.as_vec2().to_array()),
+            );
+            land(&mut world);
+            assert_eq!(world.players[&2].hero.hp < life, hits);
+        }
+    }
+
+    #[test]
+    fn fatal_strike_flashes_to_a_foe_once_in_five_seconds() {
+        use rules::skill::*;
+        let Some((mut world, ..)) = duel(8, &[FATAL_STRIKE], &[601, 601]) else {
+            return;
+        };
+        let from = world.players[&1].cell();
+        cast_at(&mut world, FATAL_STRIKE, net::Aim::Me);
+        assert!(world.players[&1].fight.status.epic.is_some());
+        let swing = |world: &mut World| {
+            let map = world.players[&1].hero.map;
+            world.relocate(1, map, from.to_array());
+            let life = world.players[&2].hero.hp;
+            world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+            swing_at_two(world);
+            world.players[&2].hero.hp < life
+        };
+        assert!(swing(&mut world));
+        assert!(!swing(&mut world), "it is out of plain reach");
+        for (_, at) in &mut world.players.get_mut(&1).unwrap().fight.struck {
+            *at -= FATAL_STRIKE_AGAIN_MS;
+        }
+        assert!(swing(&mut world));
+    }
+
+    #[test]
+    fn super_cyclone_arms_a_trojan_with_epic_weapons_while_it_lasts() {
+        use rules::skill::*;
+        const FATAL_CROSS: u32 = 11980;
+        let Some((mut world, _, two)) = duel(3, &[SUPER_CYCLONE, FATAL_CROSS], &[410, 420]) else {
+            return;
+        };
+        let crosses = |world: &mut World| {
+            world.players.get_mut(&1).unwrap().fight.rest();
+            two.try_iter().count();
+            let at = world.players[&2].cell().as_vec2().to_array();
+            cast_at(world, FATAL_CROSS, net::Aim::Ground(at));
+            two.try_iter().any(|m| {
+                matches!(
+                    m,
+                    Down::Cast {
+                        skill: FATAL_CROSS,
+                        ..
+                    }
+                )
+            })
+        };
+        assert!(!crosses(&mut world));
+        cast_at(&mut world, SUPER_CYCLONE, net::Aim::Me);
+        assert!(crosses(&mut world));
+        let end = world.players[&1].fight.status.ult.unwrap().until;
+        world.fight_tick(end);
+        assert_eq!(world.players[&1].fight.status.epic, None);
+        world
+            .players
+            .get_mut(&1)
+            .unwrap()
+            .fight
+            .status
+            .cooldowns
+            .clear();
+        assert!(!crosses(&mut world));
+    }
+
     #[test]
     fn trojan_epic_skills_hit_once_and_advance_as_expected() {
         let Some(mut world) = test_world() else {

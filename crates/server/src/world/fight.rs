@@ -116,7 +116,7 @@ pub(super) struct Fighter {
     pub next_cast: f64,
     visible: net::Effects,
     /// Whom Fatal Strike flashed to of late, and when.
-    struck: Vec<(Target, f64)>,
+    pub struck: Vec<(Target, f64)>,
     /// When its steed last charged or regained vigor, and when it was last winded.
     pub vigor_at: f64,
     pub winded_at: f64,
@@ -2752,8 +2752,8 @@ impl World {
         self.send_me(by);
     }
 
-    /// A spell lands: what it does to each it reaches, and its next pulse.
-    fn land_spell(&mut self, mut sp: Spell, now: f64) {
+    /// A spell due at `due` lands: what it does to each it reaches, and its next pulse.
+    fn land_spell(&mut self, mut sp: Spell, due: f64, now: f64) {
         let Some(s) = skill(sp.id) else { return };
         let Some(rank) = s.ranks.get(sp.level) else {
             return;
@@ -2787,7 +2787,7 @@ impl World {
             if sp.pulses > 1 {
                 sp.pulses -= 1;
                 let gap = sp.gap;
-                self.schedule(now + gap, Pending::Spell(Box::new(sp)));
+                self.schedule(due + gap, Pending::Spell(Box::new(sp)));
             } else if sp.met.is_empty() {
                 self.missed(sp.by, sp.id, sp.level, sp.aim);
             }
@@ -2820,10 +2820,10 @@ impl World {
                     None,
                 );
             }
-            if sp.pulses > 1 && now + sp.gap < vortex_until {
+            if sp.pulses > 1 && due + sp.gap < vortex_until {
                 sp.pulses -= 1;
                 let gap = sp.gap;
-                self.schedule(now + gap, Pending::Spell(Box::new(sp)));
+                self.schedule(due + gap, Pending::Spell(Box::new(sp)));
             }
             return;
         }
@@ -2945,7 +2945,7 @@ impl World {
         if sp.pulses > 1 {
             sp.pulses -= 1;
             let gap = sp.gap;
-            self.schedule(now + gap, Pending::Spell(Box::new(sp)));
+            self.schedule(due + gap, Pending::Spell(Box::new(sp)));
         }
     }
 
@@ -3144,35 +3144,29 @@ impl World {
 
     /// Lands what is due, and moves every hero's and monster's status on.
     pub(super) fn fight_tick(&mut self, now: f64) {
-        if !self.pending.is_empty() {
-            let mut due = Vec::new();
-            let mut i = 0;
-            while i < self.pending.len() {
-                if self.pending[i].0 <= now {
-                    due.push(self.pending.swap_remove(i));
-                } else {
-                    i += 1;
-                }
+        // A spell's pulses can be closer to each other than ticks are, so one may bring the next.
+        loop {
+            let mut due: Vec<_> = self.pending.extract_if(.., |p| p.0 <= now).collect();
+            if due.is_empty() {
+                break;
             }
-            if !due.is_empty() {
-                due.sort_by(|a, b| a.0.total_cmp(&b.0));
-                for (_, what) in due {
-                    match what {
-                        Pending::Blow {
-                            by,
-                            target,
-                            damage,
-                            from,
-                            reach,
-                            knife,
-                        } => self.land_blow(by, target, damage, from, reach, knife, now),
-                        Pending::MonsterBlow { monster, target } => {
-                            self.land_monster_blow(monster, target, now)
-                        }
-                        Pending::King { king, map, cell } => self.king_comes(king, map, cell, now),
-                        Pending::Spell(spell) => self.land_spell(*spell, now),
-                        Pending::Drag { by, target, to } => self.land_drag(by, target, to, now),
+            due.sort_by(|a, b| a.0.total_cmp(&b.0));
+            for (at, what) in due {
+                match what {
+                    Pending::Blow {
+                        by,
+                        target,
+                        damage,
+                        from,
+                        reach,
+                        knife,
+                    } => self.land_blow(by, target, damage, from, reach, knife, now),
+                    Pending::MonsterBlow { monster, target } => {
+                        self.land_monster_blow(monster, target, now)
                     }
+                    Pending::King { king, map, cell } => self.king_comes(king, map, cell, now),
+                    Pending::Spell(spell) => self.land_spell(*spell, at, now),
+                    Pending::Drag { by, target, to } => self.land_drag(by, target, to, now),
                 }
             }
         }
