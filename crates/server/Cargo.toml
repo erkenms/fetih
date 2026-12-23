@@ -16,3 +16,6 @@ net = { path = "../net" }
 toml_edit = "0.25"
 tq = { path = "../tq" }
 postcard = { version = "1", features = ["use-std"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

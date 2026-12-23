@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{Shutdown, TcpStream};
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -852,6 +853,10 @@ impl World {
                 if now >= next_save {
                     next_save = now + SAVE_MS;
                     self.save_all();
+                }
+                if crate::STOP.load(Ordering::Relaxed) {
+                    self.save_all();
+                    return Ok(());
                 }
             }
         }

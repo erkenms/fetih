@@ -10,7 +10,7 @@ use std::io::{BufReader, BufWriter, Write};
 use std::net::{IpAddr, Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
 use std::time::Duration;
@@ -35,6 +35,14 @@ const MAX_WAITING: usize = 32;
 
 static OPEN: Mutex<BTreeMap<IpAddr, usize>> = Mutex::new(BTreeMap::new());
 static WAITING: AtomicUsize = AtomicUsize::new(0);
+
+/// Set once the server is told to stop, by Ctrl-C or `kill`: the world saves its heroes first.
+static STOP: AtomicBool = AtomicBool::new(false);
+
+#[cfg(unix)]
+extern "C" fn stop(_: libc::c_int) {
+    STOP.store(true, Ordering::Relaxed);
+}
 
 /// Counts a connection as waiting to log in until dropped.
 struct Waiting;
@@ -125,6 +133,11 @@ fn main() -> Result<()> {
             });
         }
     });
+    #[cfg(unix)]
+    for signal in [libc::SIGINT, libc::SIGTERM] {
+        // SAFETY: the handler only stores to an atomic.
+        unsafe { libc::signal(signal, stop as *const () as libc::sighandler_t) };
+    }
     world.run(rx)
 }
 
