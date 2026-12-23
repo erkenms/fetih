@@ -67,10 +67,22 @@ pub fn platform() -> String {
     format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH)
 }
 
+/// What Windows opens a device for in any folder, whatever comes after its dot.
+fn is_device(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap().trim_end();
+    let stem = stem.to_ascii_uppercase();
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ["COM", "LPT"]
+            .iter()
+            .filter_map(|port| stem.strip_prefix(port))
+            .any(|n| matches!(n.as_bytes(), [b'0'..=b'9']))
+}
+
 /// Whether a name stays in the folder it is put in, on every platform.
-fn stays_inside(path: &str) -> bool {
+pub fn stays_inside(path: &str) -> bool {
     path.split('/').all(|name| {
         !name.is_empty()
+            && !is_device(name)
             && !name.ends_with(['.', ' '])
             && !name.contains(|c: char| c.is_control() || r#"\:*?"<>|"#.contains(c))
     })
@@ -208,7 +220,8 @@ mod tests {
     fn a_path_out_of_the_folder_is_refused() {
         let key = SigningKey::from_bytes(&[1; 32]);
         for bad in [
-            "../x", "a/../x", "/x", "a//b", "", r"a\b", "C:x", "a/..", ".", "x ", "nul:",
+            "../x", "a/../x", "/x", "a//b", "", r"a\b", "C:x", "a/..", ".", "x ", "nul:", "a/nul",
+            "Con.txt", "com1.dll",
         ] {
             let sealed = manifest(bad).seal(&key);
             assert!(

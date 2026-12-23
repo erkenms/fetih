@@ -407,6 +407,10 @@ fn only_our_own_and_newer_manifests_are_taken() {
     fs::write(bucket.join("manifest"), first).unwrap();
     site.update().unwrap();
     assert_eq!(site.home.playable(), Some(2));
+    // Nor to repair a version whose own manifest is lost.
+    fs::remove_file(site.home.root.join("versions/2/manifest")).unwrap();
+    let repaired = site.home.repair(&site.source, &Progress::default());
+    assert_eq!(repaired, Err(Problem::Refused));
 }
 
 #[test]

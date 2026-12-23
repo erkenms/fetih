@@ -416,6 +416,9 @@ impl Home {
             .map_or_else(
                 || {
                     let (sealed, manifest) = source.manifest()?;
+                    if manifest.version < state.seen {
+                        return Err(Problem::Refused);
+                    }
                     Ok::<_, Problem>((manifest.version, (sealed, manifest)))
                 },
                 Ok,
