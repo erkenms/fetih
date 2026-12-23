@@ -368,7 +368,7 @@ const EMOTION_W: f32 = 257.0;
 const EMOTION_H: f32 = 152.0;
 // CDlgAct::OnActBtn1 through OnActBtn10, in Action_Act0Btn through Action_Act9Btn order.
 const ACTIONS: [(&str, &str, u32); 10] = [
-    ("140-1536", "act_cool", 230),
+    ("140-1536", "act_cool", crate::hero::COOL),
     ("140-1537", "act_kneel", 210),
     ("140-1538", "act_sad", 170),
     ("140-1539", "act_happy", 150),

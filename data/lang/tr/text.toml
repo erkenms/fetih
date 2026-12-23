@@ -199,8 +199,6 @@ path_lost = "Oraya giden bir yol yok."
 path_stuck = "Takılı kalmıştın ve oto-yolbulma yarıda kesildi."
 path_vending = "Tüccarlık yaparken oto-yolbulma kullanamazsın."
 path_dead = "Ölüyken oto-yolbulma kullanılamaz."
-path_going = "Yol bulunuyor…"
-path_there = "Hedefe ulaşıldı!"
 
 # The exit window.
 exit_resume = "Oyuna dön"

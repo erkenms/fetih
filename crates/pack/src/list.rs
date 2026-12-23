@@ -19,9 +19,16 @@ const SHADOW: [u32; 2] = [899_050, 119_357];
 const DECOYS: [u32; 2] = [810, 812];
 const HEROES: [u32; 6] = [1, 2, 3, 4, 98, 99];
 
-/// Pictures named for the places they had that hold the client's painted words, which the game
-/// writes itself: what their paths start with.
-const WORDED: [&str; 29] = [
+/// Pictures still named that hold the client's painted words, which the game writes itself or has
+/// painted again (`effect.rs`): what their paths start with.
+const WORDED: [&str; 36] = [
+    "c3/effect/cool/1.dds",
+    "c3/effect/other/autorun/1.dds",
+    "c3/effect/other/autorun_end/1.dds",
+    "c3/effect/other/shieldblock/3.dds",
+    "c3/effect/other/shieldblock/4.dds",
+    "c3/effect/skill/poisonmiss/1.dds",
+    "c3/effect/upequipwin/1.dds",
     "c3/effect/altar/",
     "c3/effect/desert/",
     "c3/effect/market/",

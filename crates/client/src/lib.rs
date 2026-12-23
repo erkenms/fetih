@@ -4611,9 +4611,6 @@ impl Game {
         if let Some(trip) = &self.trip {
             cast_fx.push((None, trip::UNDERWAY, 0.0, now - trip.since, true, 0.0));
         }
-        if data::lang() != data::Lang::En {
-            cast_fx.retain(|fx| ![trip::UNDERWAY, trip::ARRIVED].contains(&fx.1));
-        }
         let role_start = bases.len();
         // Where each role is drawn: right after its host part, or at its own base.
         let mut slots = Vec::with_capacity(roles.len());
@@ -5398,19 +5395,6 @@ impl Game {
                 self.ui
                     .place_title(gfx, &mut self.ui_frame, name, now - start, false, dpi);
             }
-            let words = if data::lang() == data::Lang::En {
-                None
-            } else if self.trip.is_some() {
-                Some("path_going")
-            } else {
-                let arrived = |fx: &(_, String, _)| fx.1 == trip::ARRIVED;
-                self.hit_fx.iter().any(arrived).then_some("path_there")
-            };
-            if let Some(words) = words {
-                let head = to_screen(self.hero.bubble_world_pos());
-                self.ui
-                    .path_banner(gfx, &mut self.ui_frame, data::text(words), head, dpi);
-            }
             match hovered_role {
                 Some(Unit::Monster(i)) => {
                     draw_monster_tag(gfx, &mut self.ui_frame, &self.monsters[i]);
@@ -5756,6 +5740,9 @@ impl Game {
         }
         self.leave_be();
         self.sound.action(&self.vfs, 3, self.model.stance(), action);
+        if action == hero::COOL {
+            self.hit_fx.push((None, "cool".into(), now));
+        }
         true
     }
 

@@ -380,24 +380,6 @@ impl Ui {
         pen.text(&self.font, name, at, px, WHITE);
     }
 
-    /// The words over a hero underway or arrived, where the client's art says them in English:
-    /// as big, in its gold, their middle over `head`.
-    pub(crate) fn path_banner(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        words: &str,
-        head: Vec2,
-        dpi: f32,
-    ) {
-        let pen = &mut Pen::new(gfx, f, dpi);
-        const PX: f32 = 24.0;
-        let at = head - Vec2::new(self.font.width(words, PX) / 2.0, 62.0);
-        for (off, color) in [(1.0, [0.0, 0.0, 0.0, 1.0]), (0.0, [1.0, 0.72, 0.13, 1.0])] {
-            pen.text(&self.font, words, at + off, PX, color);
-        }
-    }
-
     /// The name of the place come to: as the client's painted ones, it drops in from three
     /// times its size, stands in a blue glow and fades. A king's, come for its aides, glows red.
     pub(crate) fn place_title(

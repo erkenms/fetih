@@ -25,6 +25,48 @@ pub struct ArrowArt {
     pub target_effect: Option<String>,
 }
 
+/// The textures with painted words, and ours for them in each language (`pack/art.py`).
+const WORDS: [(&str, [&str; 2]); 7] = [
+    (
+        "c3/effect/other/shieldblock/3.dds",
+        ["art/word_block_en.png", "art/word_block_tr.png"],
+    ),
+    (
+        "c3/effect/other/shieldblock/4.dds",
+        ["art/word_block_edge_en.png", "art/word_block_edge_tr.png"],
+    ),
+    (
+        "c3/effect/skill/poisonmiss/1.dds",
+        ["art/word_miss_en.png", "art/word_miss_tr.png"],
+    ),
+    (
+        "c3/effect/upequipwin/1.dds",
+        ["art/word_success_en.png", "art/word_success_tr.png"],
+    ),
+    (
+        "c3/effect/cool/1.dds",
+        ["art/word_cool_en.png", "art/word_cool_tr.png"],
+    ),
+    (
+        "c3/effect/other/autorun/1.dds",
+        ["art/word_path_going_en.png", "art/word_path_going_tr.png"],
+    ),
+    (
+        "c3/effect/other/autorun_end/1.dds",
+        ["art/word_path_there_en.png", "art/word_path_there_tr.png"],
+    ),
+];
+
+fn worded(texture: &str) -> &str {
+    let ours = WORDS
+        .iter()
+        .find(|(old, _)| old.eq_ignore_ascii_case(texture));
+    ours.map_or(texture, |(_, [en, tr])| match data::lang() {
+        data::Lang::En => en,
+        data::Lang::Tr => tr,
+    })
+}
+
 pub struct EffectDb {
     defs: HashMap<String, EffectDef>,
     objects: HashMap<u64, String>,
@@ -290,7 +332,7 @@ impl EffectDb {
         if let Some(def) = self.defs.get(&name.to_ascii_lowercase()) {
             for part in &def.parts {
                 if let Some(tex) = self.textures.get(&u64::from(part.texture)) {
-                    gfx.texture_size(tex);
+                    gfx.texture_size(worded(tex));
                 }
             }
         }
@@ -537,6 +579,7 @@ impl EffectDb {
             let Some(tex) = self.textures.get(&(part.texture as u64)) else {
                 continue;
             };
+            let tex = worded(tex);
             gfx.texture_size(tex);
             let c3 = self.cache.entry(part.effect).or_insert_with(|| {
                 let path = self.objects.get(&(part.effect as u64))?;

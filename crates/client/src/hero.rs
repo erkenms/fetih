@@ -232,9 +232,12 @@ fn strike_frame(stance: u32, look: u32, action: u32) -> f32 {
 }
 
 // CRole::Emotion transitions cool, sit and lie down to looping clips.
+/// The "Cool" action, which `cool` goes with.
+pub const COOL: u32 = 230;
+
 fn gesture_loop(action: u32) -> Option<u32> {
     match action {
-        230 | 231 => Some(231),
+        COOL | 231 => Some(231),
         SIT => Some(SIT),
         270 | 271 => Some(271),
         _ => None,

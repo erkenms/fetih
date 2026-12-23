@@ -1894,7 +1894,10 @@ impl Game {
                     if action == 0 {
                         hero.stop_gesture(now);
                     } else {
-                        hero.gesture(action, now, &self.db, model);
+                        let done = hero.gesture(action, now, &self.db, model);
+                        if done && action == crate::hero::COOL {
+                            self.hit_fx.push((o.role(id), "cool".into(), now));
+                        }
                     }
                 }
             }

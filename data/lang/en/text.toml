@@ -198,8 +198,6 @@ path_lost = "There is no way there."
 path_stuck = "You were stuck and auto-pathfinding was interrupted."
 path_vending = "You can't use auto-pathfinding when vending."
 path_dead = "Auto-pathfinding can't be used if you are dead."
-path_going = "Path finding…"
-path_there = "Destination reached!"
 
 # The exit window.
 exit_resume = "Back to the game"

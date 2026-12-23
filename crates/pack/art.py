@@ -756,6 +756,83 @@ def digits(img):
         yield f"digit_{i}", shrink(whole, (16 * SCALE, 32 * SCALE), (x, y, x + 208 * k, y + 416 * k))
 
 
+# The painted words of the client's effects: where each one's row ends in the sheet, its name, and
+# the effect's texture it stands in for.
+WORDS = [(0.18, "block", "other/shieldblock/3"), (0.325, "miss", "skill/poisonmiss/1"),
+         (0.51, "success", "upequipwin/1"), (0.68, "cool", "cool/1"),
+         (0.85, "path_going", "other/autorun/1"), (1, "path_there", "other/autorun_end/1")]
+
+
+def effect_words(img):
+    """English on the left, as large and in the place it had; Turkish on the right."""
+    p = np.asarray(img.convert("RGB")).astype(np.float32)
+    ground = np.clip((np.minimum(p[..., 0], p[..., 2]) - p[..., 1] - 12) / 215, 0, 1)
+    rgb = (p - ground[..., None] * np.array([255, 0, 255])) / np.maximum(1 - ground, 0.05)[..., None]
+    # Only the lights are pale, on the last three rows; the painted Turkish COOL!! was paler still.
+    y, x = np.mgrid[0:img.height, 0:img.width] / np.array([img.height, img.width])[:, None, None]
+    most = np.where(y < WORDS[2][0], 0.15, np.where((y < WORDS[3][0]) & (x > 0.5), 0.35, 1))
+    rgb[..., 2] = np.minimum(rgb[..., 2], rgb[..., 1] * most)
+    whole = picture(np.clip(rgb, 0, 255), 1 - ground)
+    top, half = 0, img.width // 2
+    for end, name, path in WORDS:
+        old = original(f"c3/effect/{path}.dds")
+        # A letter, not the glow or the strokes about it.
+        ink = old.getchannel("A").point(lambda a: 255 * (a > 215))
+        if name == "cool":
+            ink = Image.fromarray((np.asarray(old)[..., 1] * (np.asarray(ink) > 0) > 150).astype(np.uint8) * 255)
+        was = ink.getbbox()
+        row = [whole.crop((x, round(top * img.height), x + half, round(end * img.height))) for x in (0, half)]
+        top = end
+        boxes = [one.getchannel("A").point(lambda a: 255 * (a > 128)).getbbox() for one in row]
+        size = [side * SCALE for side in old.size]
+        for lang, one, box in zip(("en", "tr"), row, boxes):
+            scale = (was[3] - was[1]) * SCALE / (boxes[0][3] - boxes[0][1])
+            scale = min(scale, (size[0] - 24) / (box[2] - box[0]))
+            # On one line with the English, its middle where that had its own.
+            x = (box[0] + box[2]) / 2 - (was[0] + was[2]) / 2 * SCALE / scale
+            y = (boxes[0][1] + boxes[0][3]) / 2 - (was[1] + was[3]) / 2 * SCALE / scale
+            fit = (1 / scale, 0, x, 0, 1 / scale, y)
+            soft = one.convert("RGBa").filter(ImageFilter.GaussianBlur(max(0.45 / scale - 0.45, 0)))
+            word = np.asarray(soft.transform(size, Image.AFFINE, fit, Image.BICUBIC)).astype(np.float32) / 255
+            colour, alpha = word[..., :3], word[..., 3:]
+            under = np.zeros_like(word)
+            if name == "cool":
+                dark, gold = (np.clip(blur(alpha, s) * k, 0, 1) * a for s, k, a in ((14, 3.5, 0.5), (7, 2.6, 0.75)))
+                under = np.dstack([gold * np.array([1, 0.68, 0]), gold + dark * (1 - gold)])
+            elif name.startswith("path"):
+                under = strokes(old, size)
+            whole_word = np.dstack([colour, alpha]) + under * (1 - alpha)
+            yield f"word_{name}_{lang}", bled(whole_word)
+            if name == "block":
+                a = blur(alpha[..., 0], 3)
+                line = np.clip(4 * a * (1 - a), 0, 1) ** 1.5
+                yield f"word_block_edge_{lang}", picture(line[..., None] * np.array([255, 190, 20]), np.ones_like(a))
+
+
+def strokes(old, size):
+    """The blue brush strokes of the path messages, drawn on under the letters; premultiplied."""
+    p = np.asarray(old).astype(np.float32) / 255
+    p[..., :3] *= p[..., 3:]
+    letters = np.asarray(old.getchannel("A").point(lambda a: 255 * (a > 215)).filter(ImageFilter.MaxFilter(9))) > 0
+    x = np.arange(p.shape[1])
+    for line, hidden in zip(p, letters):
+        for channel in range(4):
+            line[hidden, channel] = np.interp(x[hidden], x[~hidden], line[~hidden, channel])
+    p = blur(p, 1)
+    parts = [Image.fromarray(p[..., c]).resize(size, Image.BICUBIC) for c in range(4)]
+    return np.clip(np.dstack([np.asarray(part) for part in parts]), 0, 1)
+
+
+def bled(p):
+    """From premultiplied, with the colour carried on past the edge: effects are filtered as
+    they are, and would get a dark rim."""
+    near = blur(p, 4)
+    far = near[..., :3] / np.maximum(near[..., 3:], 0.004)
+    own = p[..., :3] / np.maximum(p[..., 3:], 0.004)
+    rgb = np.where(p[..., 3:] > 0.1, own, far)
+    return picture(np.clip(rgb, 0, 1) * 255, np.clip(p[..., 3], 0, 1))
+
+
 def small_parts(img):
     k = img.width / 2400
     for i, name in enumerate(SMALL):
@@ -832,7 +909,8 @@ PAINTED = {f.__name__: f for f in [blue_window, character_window, menu_buttons, 
                                    arena_parts, arena_results, hero_frame, landscape_right,
                                    subclass_emblems, ranking_board, flowers, gifts_heart,
                                    status_cards, tree_nodes, kill_digits, flower_marks,
-                                   digits, small_parts, whisper_window, buttons, tree_sky]}
+                                   digits, small_parts, whisper_window, buttons, tree_sky,
+                                   effect_words]}
 PAINTED |= {name: sheet(name) for name in SHEETS}
 PAINTED |= {f"skills_{i + 1}": skills(i * 20) for i in range(5)}
 FACE_SHEETS = {f"npc_faces_{i + 1}" if i else "npc_faces": faces for i, faces in enumerate(NPC_FACES)}
@@ -844,7 +922,7 @@ FIRST = {"menu_buttons": "menu_empty", "engravings": "engraving_head",
          "subclass_emblems": "silver", "flowers": "flowers_rose_top", "gifts_heart": "heart",
          "status_cards": "card_none", "tree_nodes": "node_ring_1", "kill_digits": "kill_0",
          "flower_marks": "mark_rr1", "digits": "digit_0", "small_parts": SMALL[0],
-         "buttons": "button"}
+         "buttons": "button", "effect_words": "word_block_en"}
 FIRST |= {f"skills_{i + 1}": f"icon_{Path(SKILLS[i * 20 + 1]).stem}" for i in range(5)}
 FIRST |= {name: next(iter(parts)) for name, (_, parts) in SHEETS.items()}
 FIRST |= {name: f"npc_{faces[0]}" for name, faces in FACE_SHEETS.items()}
