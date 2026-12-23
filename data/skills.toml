@@ -232,7 +232,7 @@ tab = "kung_fu"
 weapon = 900
 represent = 1
 levels = 5
-power = { base = 30170, step = 20 }
+power = { base = 30200, step = 20 }
 close = 4
 distance = 1
 percent = 100
@@ -246,7 +246,7 @@ target = 0
 tab = "kung_fu"
 represent = 2
 levels = 5
-power = { base = 30120, step = 15 }
+power = { base = 30155, step = 15 }
 distance = 9
 percent = 100
 trace = [100, 300]
@@ -261,7 +261,7 @@ tab = "kung_fu"
 weapon = 560
 represent = 3
 levels = 5
-power = { base = 30140, step = 15 }
+power = { base = 30170, step = 15 }
 distance = { base = 5, step = 1 }
 range = { base = 4, step = 1 }
 percent = 100
@@ -304,7 +304,7 @@ target = 4
 tab = "magic"
 represent = 1
 levels = 5
-power = { base = 30110, step = 15 }
+power = { base = 30145, step = 15 }
 close = 15
 distance = 12
 range = 3
@@ -614,7 +614,7 @@ tab = "kung_fu"
 weapon = 601616
 represent = 1
 levels = 5
-power = { base = 30150, step = 15 }
+power = { base = 30075, step = 10 }
 distance = 3
 range = 3
 percent = 100
@@ -645,8 +645,8 @@ tab = "kung_fu"
 weapon = 60601616
 represent = 1
 levels = 5
-power = { base = 30140, step = 15 }
-close = { base = 170, step = 15 }
+power = { base = 30100, step = 10 }
+close = { base = 150, step = 8 }
 distance = 5
 percent = 100
 wound_delay = 300
@@ -661,7 +661,7 @@ tab = "kung_fu"
 represent = 3
 status = 145
 levels = 5
-power = { base = 30002, step = 2 }
+power = { base = 30002, step = 1 }
 distance = 10
 range = 4
 percent = 100
@@ -732,7 +732,7 @@ tab = "kung_fu"
 represent = 3
 status = 39
 levels = 5
-power = { base = 30060, step = 10 }
+power = { base = 30030, step = 5 }
 distance = 15
 range = 8
 percent = 100
@@ -748,7 +748,7 @@ tab = "magic"
 weapon = 601511616
 represent = 1
 levels = 5
-power = { base = 30020, step = 5 }
+power = { base = 30010, step = 2 }
 percent = 30
 cooldown = 500
 wound_delay = 500
