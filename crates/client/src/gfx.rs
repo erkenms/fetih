@@ -872,9 +872,15 @@ pub struct Gfx {
     tick: u64,
     /// Pictures asked for while still loading, counted up: a window that asked for one waits.
     waiting: u64,
-    /// The windows shown, by name, with the last tick each was: one shown stays.
-    windows: HashMap<String, u64>,
+    /// The windows shown, by name, with the last tick each was, as one shown stays, and since
+    /// when it is.
+    windows: HashMap<String, (u64, f64)>,
+    clock: f64,
+    /// Whether frames follow each other closely enough for a window to fade in.
+    flowing: bool,
 }
+
+const WINDOW_FADE_MS: f64 = 110.0;
 
 /// Where a window's draws begin in a [`Frame`], to take them back while it waits for a picture.
 pub struct Window {
@@ -2189,6 +2195,8 @@ impl Gfx {
             tick: 0,
             waiting: 0,
             windows: HashMap::new(),
+            clock: 0.0,
+            flowing: false,
         };
         gfx.upload(
             "white",
@@ -2330,7 +2338,7 @@ impl Gfx {
             self.textures.retain(|k, s| {
                 !matches!(s, Slot::Ready { used, .. } if tick - *used > 180 && files.remove(k))
             });
-            self.windows.retain(|_, shown| tick - *shown <= 1);
+            self.windows.retain(|_, (shown, _)| tick - *shown <= 1);
         }
     }
 
@@ -2355,6 +2363,14 @@ impl Gfx {
         }
     }
 
+    /// Tells the windows the time, each frame before the first.
+    pub fn set_clock(&mut self, now: f64) {
+        if now != self.clock {
+            self.flowing = (0.0..100.0).contains(&(now - self.clock));
+            self.clock = now;
+        }
+    }
+
     /// Starts window `name` in `f`, a frame of quads over the world: see [`Gfx::end_window`].
     pub fn begin_window(&self, f: &Frame, name: &str) -> Window {
         Window {
@@ -2371,7 +2387,7 @@ impl Gfx {
 
     /// Takes back what the window drew since [`Gfx::begin_window`] while any picture it asked for
     /// is still loading, so its frame, icons and words come in together and none stands in the
-    /// air without the frame under it. Once shown, it stays while it's drawn each frame.
+    /// air without the frame under it. Then it fades in, and stays while it's drawn each frame.
     pub fn end_window(&mut self, f: &mut Frame, w: Window) {
         if f.draws.len() == w.draws && f.draws.last().map(|d| d.count) == w.last {
             return;
@@ -2379,9 +2395,32 @@ impl Gfx {
         let shown = self
             .windows
             .get(&w.name)
-            .is_some_and(|&t| self.tick - t <= 1);
-        if shown || self.waiting == w.waiting {
-            self.windows.insert(w.name, self.tick);
+            .filter(|&&(tick, _)| self.tick - tick <= 1)
+            .map(|&(_, since)| since);
+        if shown.is_some() || self.waiting == w.waiting {
+            let fresh = if self.flowing {
+                self.clock
+            } else {
+                f64::NEG_INFINITY
+            };
+            let since = shown.unwrap_or(fresh);
+            self.windows.insert(w.name, (self.tick, since));
+            let come = ((self.clock - since) / WINDOW_FADE_MS) as f32;
+            if come < 1.0 {
+                let come = 1.0 - (1.0 - come) * (1.0 - come);
+                for v in &mut f.vertices[w.vertices..] {
+                    v.color[3] *= come;
+                }
+                // What is solid can't fade: it waits for the window to be nearly there.
+                if come < 0.8 {
+                    let solid = [Kind::Shadow, Kind::Opaque, Kind::AlphaDepth, Kind::Alpha];
+                    for d in &mut f.draws[w.draws..] {
+                        if solid.contains(&d.kind) {
+                            d.count = 0;
+                        }
+                    }
+                }
+            }
             return;
         }
         f.draws.truncate(w.draws);

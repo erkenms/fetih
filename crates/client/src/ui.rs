@@ -2822,6 +2822,7 @@ impl Ui {
         self.screen = screen;
         self.scale = dpi;
         self.clock = now;
+        gfx.set_clock(now);
         self.pill.under = self
             .control_at(self.mouse)
             .map(|&(_, at, size, _)| (at, size));
