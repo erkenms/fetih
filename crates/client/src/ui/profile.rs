@@ -126,15 +126,15 @@ impl Renderer {
             if !key.starts_with("gear ") {
                 continue;
             }
-            let Some((item, bless)) = ui
+            let Some((item, stack)) = ui
                 .spot_at(*at + *area / 2.)
                 .and_then(|s| ui.inv.get(s))
-                .and_then(|s| Some((data::get().item(s.id)?, s.bless)))
+                .and_then(|s| Some((data::get().item(s.id)?, s)))
             else {
                 continue;
             };
             let tip = capture(gfx, |gfx, f| {
-                ui.item_tip(gfx, f, &hero, item, bless, None, DPI)
+                ui.item_tip(gfx, f, &hero, item, stack, None, DPI)
             })?;
             let pos = *at - origin;
             tips.push(Tip {

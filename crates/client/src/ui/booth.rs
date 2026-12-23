@@ -778,6 +778,10 @@ impl Ui {
         let Some((source, stack)) = incoming else {
             return false;
         };
+        if stack.bound {
+            self.refuse("bound_sell");
+            return true;
+        }
         let cell = self.grid_drop(stack.id, origin, COLS, ROWS);
         let Some(b) = &mut self.booth else {
             return true;

@@ -287,6 +287,11 @@ pub fn next_bless(bless: u32) -> Option<(u32, u32)> {
     }
 }
 
+/// How many of item `id` are sold and given together.
+pub fn bundle(id: u32) -> u32 {
+    if is_arrow(id) { 500 } else { 1 }
+}
+
 /// Whether an item can be blessed: what is worn to fight, but arrows.
 pub fn can_bless(id: u32) -> bool {
     !is_arrow(id) && Gear::of(id).is_some_and(|g| ALT_GEAR.contains(&g))
@@ -312,17 +317,31 @@ pub struct Stack {
     pub amount: u32,
     /// Percent of any blow its blessing takes off its wearer.
     pub bless: u32,
+    /// It stays with its hero: it can't be sold or traded, and is gone when dropped.
+    pub bound: bool,
+}
+
+/// Added to the blessing of a bound stack as it is sent and stored.
+pub const BOUND: u32 = 1 << 8;
+
+pub fn is_bound([_, _, bless]: [u32; 3]) -> bool {
+    bless & BOUND != 0
 }
 
 impl From<[u32; 3]> for Stack {
     fn from([id, amount, bless]: [u32; 3]) -> Self {
-        Self { id, amount, bless }
+        Self {
+            id,
+            amount,
+            bless: bless & !BOUND,
+            bound: bless & BOUND != 0,
+        }
     }
 }
 
 impl From<Stack> for [u32; 3] {
     fn from(s: Stack) -> Self {
-        [s.id, s.amount, s.bless]
+        [s.id, s.amount, s.bless | if s.bound { BOUND } else { 0 }]
     }
 }
 
@@ -351,7 +370,7 @@ impl Default for Inventory {
     }
 }
 
-/// A stack as it is sent and stored: its item, how many and its blessing.
+/// A stack as it is sent and stored: its item, how many, and its blessing with `BOUND`.
 pub type Slot = Option<[u32; 3]>;
 
 impl Inventory {
@@ -387,6 +406,22 @@ impl Inventory {
                 .or_else(|| inv.free_spot(stack.id))
             {
                 inv.bag[cell] = Some(stack);
+            }
+        }
+        inv
+    }
+
+    /// What a new hero of `profession` wears, all bound to it.
+    pub fn starter(profession: u8) -> Self {
+        let mut inv = Self::default();
+        for &id in &data::get().class(profession).starter {
+            if let Some(g) = Gear::of(id) {
+                inv.worn[g as usize] = Some(Stack {
+                    id,
+                    amount: bundle(id),
+                    bless: 0,
+                    bound: true,
+                });
             }
         }
         inv
@@ -911,6 +946,7 @@ mod tests {
             id,
             amount: 1,
             bless: 0,
+            bound: false,
         })
     }
 
@@ -1027,6 +1063,7 @@ mod tests {
                 id: 1050000,
                 amount: 2,
                 bless: 0,
+                bound: false,
             }),
         );
         inv.bag[0] = stack(111019);
@@ -1047,6 +1084,7 @@ mod tests {
                 id: 1050000,
                 amount: 1,
                 bless: 0,
+                bound: false,
             }),
             "from the main set's quiver"
         );
@@ -1104,6 +1142,7 @@ mod tests {
                 id: 1050000,
                 amount: 2,
                 bless: 0,
+                bound: false,
             }),
         );
         inv.set(bow, stack(500209));
@@ -1165,6 +1204,7 @@ mod tests {
                 id,
                 amount,
                 bless: 0,
+                bound: false,
             });
         }
         let multiset = |inv: &Inventory| {
@@ -1328,6 +1368,25 @@ mod tests {
     }
 
     #[test]
+    fn every_class_starts_in_bound_gear_it_can_wear() {
+        for first in [10, 20, 40, 50, 60, 70, 100] {
+            let class = data::get().class(first);
+            let inv = Inventory::starter(first);
+            assert!(inv.worn[Gear::Right as usize].is_some(), "{}", class.key);
+            assert!(inv.worn[Gear::Body as usize].is_some(), "{}", class.key);
+            assert_eq!(inv.worn.iter().flatten().count(), class.starter.len());
+            for g in Gear::ALL {
+                if let Some(stack) = inv.worn[g as usize] {
+                    assert!(can_equip(Profession(first), 1, stack.id, g), "{}", stack.id);
+                    assert!((1..=4).all(|body| cut_for(stack.id, body)));
+                    assert!(stack.bound);
+                    assert_eq!(Stack::from(<[u32; 3]>::from(stack)), stack);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn blessings_rise_to_seven_and_add_up_over_what_is_worn() {
         let (mut bless, mut gems) = (0, 0);
         while let Some((next, needed)) = next_bless(bless) {
@@ -1345,6 +1404,7 @@ mod tests {
                 id,
                 amount: 1,
                 bless,
+                bound: false,
             })
         };
         let mut inv = Inventory::default();

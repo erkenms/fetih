@@ -12,7 +12,7 @@ pub const PORT: u16 = 5816;
 pub type Cell = [i32; 2];
 
 pub use data::MapId;
-/// An item type, how many and its blessing.
+/// An item type, how many and its blessing, with `rules::gear::BOUND` if it is bound.
 pub type Stack = [u32; 3];
 pub use rules::gear::{BAG_SLOTS, WORN_SLOTS};
 /// Three seconds lying down and twenty as a ghost before a hero can revive.

@@ -333,6 +333,15 @@ impl Db {
         );
         Ok(match made {
             Ok(_) => {
+                let worn = rules::gear::Inventory::starter(profession).worn;
+                for (slot, stack) in worn.into_iter().enumerate() {
+                    if let Some([id, amount, bless]) = stack.map(net::Stack::from) {
+                        tx.execute(
+                            "INSERT INTO item (hero, worn, slot, type, amount, bless) VALUES (?1, 1, ?2, ?3, ?4, ?5)",
+                            params![name, slot, id, amount, bless],
+                        )?;
+                    }
+                }
                 tx.commit()?;
                 Ok(name.into())
             }
@@ -602,6 +611,9 @@ mod account_tests {
         assert_eq!(names(accounts[0])?, some(["Bir", "Uc", "Iki"]));
         assert_eq!(names(accounts[1])?, some(["", "", ""]));
         db.create("Bes", accounts[1], 10, 4, 1)?.unwrap();
+        let worn = rules::gear::Inventory::starter(10).stacks().1;
+        let kept = db.hero("Bes")?.unwrap().worn;
+        assert!(kept.iter().any(Option::is_some) && worn.starts_with(&kept));
         db.swap(accounts[1], 1, 2)?;
         assert_eq!(names(accounts[1])?, some(["", "", "Bes"]));
         assert!(db.swap(accounts[1], 0, 3).is_err());

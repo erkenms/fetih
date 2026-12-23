@@ -1,8 +1,10 @@
 # The classes, by our own key, each with its ranks: our key for one, and the number a hero's
 # profession is (its tens pick the class; any other is a taoist). What a class learns is the
-# passive tree's (`tree.toml`), from where it starts there.
+# passive tree's (`tree.toml`), from where it starts there. `starter` is what its new heroes wear,
+# bound to them.
 
 [trojan]
+starter = ["lucky_blade", "dress", "iron_ring"]
 intern_trojan = 10
 trojan = 11
 veteran_trojan = 12
@@ -11,6 +13,7 @@ dragon_trojan = 14
 trojan_master = 15
 
 [warrior]
+starter = ["lucky_blade", "dress", "iron_ring"]
 intern_warrior = 20
 warrior = 21
 brass_warrior = 22
@@ -19,6 +22,7 @@ gold_warrior = 24
 warrior_master = 25
 
 [archer]
+starter = ["lucky_bow", "lucky_arrow", "dress", "iron_ring"]
 intern_archer = 40
 archer = 41
 eagle_archer = 42
@@ -27,6 +31,7 @@ dragon_archer = 44
 archer_master = 45
 
 [ninja]
+starter = ["lucky_blade", "dress", "iron_ring"]
 intern_ninja = 50
 ninja = 51
 middle_ninja = 52
@@ -35,6 +40,7 @@ mystic_ninja = 54
 ninja_master = 55
 
 [monk]
+starter = ["lucky_blade", "dress", "iron_ring"]
 intern_monk = 60
 monk = 61
 dhyana_monk = 62
@@ -43,6 +49,7 @@ prajna_monk = 64
 nirvana_monk = 65
 
 [pirate]
+starter = ["lucky_blade", "intern_pirate_coat", "iron_ring"]
 intern_pirate = 70
 pirate = 71
 pirate_gunner = 72
@@ -51,6 +58,7 @@ pirate_captain = 74
 pirate_lord = 75
 
 [taoist]
+starter = ["lucky_backsword", "dress", "wood_bracelet"]
 intern_taoist = 100
 taoist = 101
 metal_taoist = 112

@@ -449,11 +449,13 @@ mod tests {
                 id,
                 amount: 1,
                 bless: 0,
+                bound: false,
             });
             inv.worn[rules::gear::Gear::Left as usize] = left.map(|id| rules::gear::Stack {
                 id,
                 amount: 1,
                 bless: 0,
+                bound: false,
             });
             rules::hero::look(&inv, 3, 0).stance
         };

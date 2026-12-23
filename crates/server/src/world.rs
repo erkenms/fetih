@@ -1915,8 +1915,14 @@ impl World {
         } else {
             p.cell()
         };
-        let Some(cell) = self.ground_cell(map, near) else {
-            return;
+        // A bound one is gone, or another could pick it up.
+        let cell = if rules::gear::is_bound(stack) {
+            None
+        } else {
+            let Some(cell) = self.ground_cell(map, near) else {
+                return;
+            };
+            Some(cell)
         };
         if !self.edit_items(id, |hero| {
             hero.bag[slot] = None;
@@ -1924,7 +1930,9 @@ impl World {
         }) {
             return;
         }
-        self.put_ground(map, cell, stack, None, self.now());
+        if let Some(cell) = cell {
+            self.put_ground(map, cell, stack, None, self.now());
+        }
         self.players[&id].tell(Down::Dropped(stack[0]));
     }
 
@@ -3107,11 +3115,7 @@ impl World {
             p.notice(BAG_FULL);
             return;
         };
-        let amount = if rules::gear::is_arrow(type_id) {
-            500
-        } else {
-            1
-        };
+        let amount = rules::gear::bundle(type_id);
         self.edit_items(conn, |hero| {
             hero.silver -= price;
             hero.bag[slot] = Some([type_id, amount, 0]);
@@ -3131,9 +3135,12 @@ impl World {
         {
             return;
         }
-        let Some([type_id, ..]) = p.hero.bag.get(slot).and_then(|s| *s) else {
+        let Some(stack @ [type_id, ..]) = p.hero.bag.get(slot).and_then(|s| *s) else {
             return;
         };
+        if rules::gear::is_bound(stack) {
+            return;
+        }
         let price = data::get().item(type_id).map_or(0, |i| i.price) / 3;
         self.edit_items(conn, |hero| {
             hero.bag[slot] = None;
@@ -3737,7 +3744,10 @@ impl World {
                 let placed = trade.offered.iter().map(|&(_, stack)| stack[0]);
                 let placed = trade.cells.iter().copied().zip(placed);
                 let (columns, rows) = (net::TRADE_COLUMNS, net::TRADE_ROWS);
-                if p.is_offered(slot) || !rules::gear::fits(placed, cell, stack[0], columns, rows) {
+                if rules::gear::is_bound(stack)
+                    || p.is_offered(slot)
+                    || !rules::gear::fits(placed, cell, stack[0], columns, rows)
+                {
                     return;
                 }
                 let with = trade.with;
@@ -4223,7 +4233,10 @@ impl World {
             return;
         }
         let now = self.now();
-        let fits = |&[id, amount, bless]: &net::Stack| {
+        let fits = |&stack: &net::Stack| {
+            let rules::gear::Stack {
+                id, amount, bless, ..
+            } = stack.into();
             amount > 0 && data::get().item(id).is_some() && rules::gear::valid_bless(id, bless)
         };
         match command {
@@ -4239,7 +4252,11 @@ impl World {
             SpawnItem { stack, cell } => {
                 let map = p.hero.map;
                 let cell = IVec2::from_array(cell);
-                if fits(&stack) && self.walkable(map, cell) && !self.ground_occupied(map, cell) {
+                if fits(&stack)
+                    && !rules::gear::is_bound(stack)
+                    && self.walkable(map, cell)
+                    && !self.ground_occupied(map, cell)
+                {
                     self.put_ground(map, cell, stack, None, now);
                 }
             }
@@ -4498,14 +4515,15 @@ fn take_items(bag: &mut [Option<net::Stack>], id: u32, count: u32) -> bool {
 
 /// Raises the blessing of `stack`, if it still lies in bag slot `slot`, for its gems.
 fn bless(hero: &mut net::Hero, slot: usize, stack: net::Stack, gem: u32) -> bool {
-    let [id, amount, bless] = stack;
-    if !rules::gear::can_bless(id) || hero.bag.get(slot) != Some(&Some(stack)) {
+    let mut item = rules::gear::Stack::from(stack);
+    if !rules::gear::can_bless(item.id) || hero.bag.get(slot) != Some(&Some(stack)) {
         return false;
     }
-    let Some((next, gems)) = rules::gear::next_bless(bless) else {
+    let Some((next, gems)) = rules::gear::next_bless(item.bless) else {
         return false;
     };
-    hero.bag[slot] = Some([id, amount, next]);
+    item.bless = next;
+    hero.bag[slot] = Some(item.into());
     take_items(&mut hero.bag, gem, gems)
 }
 
@@ -7119,6 +7137,7 @@ mod tests {
                     id: 111009,
                     amount: 1,
                     bless: 0,
+                    bound: false,
                 })
             )
         );
@@ -8479,6 +8498,77 @@ mod tests {
     }
 
     #[test]
+    fn a_bound_item_stays_with_its_hero() {
+        let Some(mut w) = test_world() else { return };
+        let _one = join(&mut w, 1, "Owner");
+        let _two = join(&mut w, 2, "Friend");
+        let sword = [130009, 1, rules::gear::BOUND | 3];
+        let hold = |w: &mut World| {
+            let hero = &mut w.players.get_mut(&1).unwrap().hero;
+            hero.bag = vec![None; net::BAG_SLOTS];
+            hero.bag[0] = Some(sword);
+        };
+        let kept = |w: &World| w.players[&1].hero.bag[0] == Some(sword);
+        hold(&mut w);
+
+        // No shop takes it.
+        let smith = npc(&w, "twin_city_blacksmith");
+        let (city, at) = (w.npcs[&smith].map, w.npcs[&smith].cell + IVec2::X);
+        w.relocate(1, city, at.to_array());
+        w.relocate(2, city, at.to_array());
+        let silver = w.players[&1].hero.silver;
+        w.handle(
+            1,
+            Up::ShopSell {
+                npc: smith,
+                slot: 0,
+            },
+        );
+        assert!(kept(&w) && w.players[&1].hero.silver == silver);
+
+        // No trade takes it.
+        w.handle(1, Up::TradeAsk { hero: 2 });
+        w.handle(2, Up::TradeAsk { hero: 1 });
+        assert!(w.players[&1].trade.is_some());
+        w.handle(1, Up::TradeOffer { slot: 0, cell: 0 });
+        assert!(!w.players[&1].is_offered(0));
+        w.handle(1, Up::TradeCancel);
+
+        // No stall takes it.
+        stand_by(&mut w, "market_booth_44");
+        let post = npc(&w, "market_booth_44");
+        w.handle(1, Up::NpcTalk(post));
+        assert!(w.players[&1].booth.is_some());
+        w.handle(
+            1,
+            Up::Booth(net::BoothAction::Add {
+                cell: 0,
+                source: net::BankSlot::Bag(0),
+                stack: sword,
+                price: 10,
+            }),
+        );
+        assert!(w.players[&1].booth.as_ref().unwrap().items.is_empty());
+        w.handle(1, Up::Booth(net::BoothAction::Close));
+
+        // Blessed further, it is bound still.
+        let gem = data::get().items["super_tortoise_gem"];
+        let hero = &mut w.players.get_mut(&1).unwrap().hero;
+        hero.bag[3] = Some([gem, 3, 0]);
+        assert!(bless(hero, 0, sword, gem));
+        let sword = [130009, 1, rules::gear::BOUND | 5];
+        assert_eq!((hero.bag[0], hero.bag[3]), (Some(sword), None));
+
+        // It lasts through a save, and dropped, it is gone rather than on the ground.
+        w.db.save(&w.players[&1].hero).unwrap();
+        assert_eq!(w.db.hero("Owner").unwrap().unwrap().bag[0], Some(sword));
+        let near = w.players[&1].hero.cell;
+        w.handle(1, Up::Drop { slot: 0, near });
+        assert_eq!(w.players[&1].hero.bag[0], None);
+        assert!(w.ground.is_empty());
+    }
+
+    #[test]
     fn ethereal_blesses_bagged_gear_for_gems_and_blessings_soften_blows() {
         let Some(mut w) = test_world() else {
             return;
@@ -8896,6 +8986,8 @@ mod tests {
             let hero = &mut world.players.get_mut(&id).unwrap().hero;
             (hero.level, hero.silver, hero.bank.silver) = (100, 5_000, 5_000);
             hero.bag.fill(None);
+            // Its starter gear is bound, and gone when dropped.
+            hero.worn.fill(None);
             let bless = id;
             for (slot, item) in [(0, 410009), (2, 130009), (4, 410009), (6, 1088001)] {
                 hero.bag[slot] = Some([item, 1, bless]);

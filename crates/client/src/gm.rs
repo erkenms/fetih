@@ -1351,7 +1351,8 @@ impl Game {
                             Stack {
                                 id,
                                 amount: each,
-                                bless: 0
+                                bless: 0,
+                                bound: false,
                             };
                             count
                         ]
@@ -1378,6 +1379,7 @@ impl Game {
                         id,
                         amount: 1,
                         bless: 0,
+                        bound: false,
                     })
                 }
                 _ => bail!("No room there in the bag"),
@@ -1434,6 +1436,7 @@ impl Game {
             id,
             amount: if is_arrow(id) { 500 } else { 1 },
             bless: 0,
+            bound: false,
         };
         let worn = class
             .gear
@@ -2386,6 +2389,7 @@ mod tests {
             id: 410009,
             amount: 1,
             bless: 0,
+            bound: false,
         });
         game.gm_action(Action::ClearBag, 0.0);
         assert!(game.ui.inv.bag[0].is_some());

@@ -1957,6 +1957,7 @@ impl Game {
                     id: knife,
                     amount: 1,
                     bless: 0,
+                    bound: false,
                 }),
             )
         } else if let Some(bow) = self.bow() {
@@ -2462,6 +2463,7 @@ impl Game {
                         id,
                         amount: u32::MAX,
                         bless: 0,
+                        bound: false,
                     },
                 )
             }),
@@ -2675,6 +2677,7 @@ impl Game {
                     id: quiver.id,
                     amount: spent,
                     bless: 0,
+                    bound: false,
                 });
             } else if !knife {
                 for _ in 0..spent {
@@ -3986,6 +3989,7 @@ impl Game {
                 id: knife,
                 amount: 1,
                 bless: 0,
+                bound: false,
             }),
             Some(_) if self.attack_target().is_some() => self.ui.ready_arrows(&self.hero),
             _ => self.ui.inv.arrows(),
@@ -10389,6 +10393,7 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
         id: 300000,
         amount: 1,
         bless: 0,
+        bound: false,
     });
     let goal = game.hero.cell + IVec2::new(0, 6);
     game.hero.walk_to(&game.world, goal);
@@ -10409,6 +10414,7 @@ fn one_key_gets_on_and_off_the_steed() {
         id: 300172,
         amount: 1,
         bless: 0,
+        bound: false,
     });
     let start = IVec2::new(300, 290);
     game.hero.blink(&game.world, start, 0.0);
@@ -10456,6 +10462,7 @@ fn late_word_of_the_steed_never_undoes_the_key() {
         id: 300172,
         amount: 1,
         bless: 0,
+        bound: false,
     });
     let on = rules::status::Status {
         mounted: true,
@@ -10487,6 +10494,7 @@ fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
         id: 300172,
         amount: 1,
         bless: 0,
+        bound: false,
     });
     game.hero.vigor = 1000;
     let start = IVec2::new(300, 290);
@@ -10618,6 +10626,7 @@ fn dismounting_in_mid_air_waits_for_touchdown_and_toggles_cleanly() {
         id: 300000,
         amount: 1,
         bless: 0,
+        bound: false,
     });
     game.hero.vigor = 1000;
     game.hit(Hit::Ride, Vec2::ZERO, 0.0);
@@ -10792,11 +10801,13 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
         id: 1050000,
         amount: 1,
         bless: 0,
+        bound: false,
     };
     game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
         id: bow,
         amount: 1,
         bless: 0,
+        bound: false,
     });
     game.ui.inv.bag = [None; ui::BAG];
     game.ui.inv.bag[0] = Some(ammo);
@@ -10881,11 +10892,13 @@ fn archer(game: &mut Game, arrows: u32) {
         id: 500209,
         amount: 1,
         bless: 0,
+        bound: false,
     });
     game.ui.inv.worn[Gear::Left as usize] = Some(Stack {
         id: 1050000,
         amount: arrows,
         bless: 0,
+        bound: false,
     });
     game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
 }
@@ -10989,6 +11002,7 @@ fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
         id: 410309,
         amount: 1,
         bless: 0,
+        bound: false,
     });
     place(
         &mut game,
@@ -11011,12 +11025,14 @@ fn toxic_fog_poisons_around_its_cell_down_to_one_life() {
         id: 601309,
         amount: 1,
         bless: 0,
+        bound: false,
     });
     assert!(!game.aim_spell(6000, at, 0.0));
     game.ui.inv.worn[Gear::Left as usize] = Some(Stack {
         id: 601309,
         amount: 1,
         bless: 0,
+        bound: false,
     });
     assert!(game.aim_spell(6000, at, 0.0));
     assert!(game.aim_spell(6001, at, 0.0));
@@ -11397,6 +11413,7 @@ fn ninja_bloody_scythe_casts_while_moving_and_charging() {
         id: 203009,
         amount: 1,
         bless: 0,
+        bound: false,
     });
     game.hero.mounted = true;
     game.hero.run = true;
@@ -12137,6 +12154,7 @@ fn wield(game: &mut Game, id: u32) {
         id,
         amount: 1,
         bless: 0,
+        bound: false,
     });
     game.ui.inv.worn[Gear::Left as usize] = None;
     game.model = Model::load(&game.vfs, &game.db, &rules::hero::look(&game.ui.inv, 3, 0)).unwrap();
@@ -12220,6 +12238,7 @@ fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
             id,
             amount: 1,
             bless: 0,
+            bound: false,
         });
         game.refresh_model();
         let (hero, vfs, db) = (&mut game.hero, &game.vfs, &game.db);

@@ -346,7 +346,7 @@ impl World {
                     p.notice(BOOTH_LOCKED);
                     return;
                 }
-                if slot_get(&p.hero, source) != Some(stack) {
+                if slot_get(&p.hero, source) != Some(stack) || rules::gear::is_bound(stack) {
                     return;
                 }
                 if !booth.fits(cell, stack[0], None) {

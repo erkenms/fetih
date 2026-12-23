@@ -405,10 +405,18 @@ const MSG_LINK: [f32; 4] = [0xAA as f32 / 255.0, 1.0, 0xAA as f32 / 255.0, 1.0];
 const MSG_BODY: [f32; 4] = [1.0, 1.0, 0.0, 1.0];
 const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
-/// Quality name, tip colour (`CItem::GetTipNameColor`), and slot animation (`CItem::GetActType`).
 /// `CItemTipBase::CombineAttrReduceDamage`'s colour.
 const BLESS_TIP: [f32; 4] = [0.973, 0.455, 0.035, 1.0];
 
+/// What a stack is called: its quality, its name, and a mark if it is bound.
+fn stack_name(stack: Stack) -> String {
+    let name = data::get().item(stack.id).map_or("", |i| &i.name);
+    let quality = quality(stack.id).map_or(String::new(), |(q, ..)| format!("{q} "));
+    let mark = if stack.bound { "(B)" } else { "" };
+    format!("{quality}{name}{mark}")
+}
+
+/// Quality name, tip colour (`CItem::GetTipNameColor`), and slot animation (`CItem::GetActType`).
 fn quality(id: u32) -> Option<(&'static str, [f32; 4], &'static str)> {
     if id >= 1_000_000
         || (700_000..=800_000).contains(&id)
@@ -509,6 +517,7 @@ mod inventory_tests {
             id,
             amount: 1,
             bless: 0,
+            bound: false,
         })
     }
 
@@ -5309,6 +5318,7 @@ impl Ui {
                     id,
                     amount: 500,
                     bless: 0,
+                    bound: false,
                 },
                 pos,
                 size,
@@ -5794,12 +5804,12 @@ impl Ui {
             self.inv.bag[*slot] != Some(*stack) || to.is_some() && *to != shop
         });
         let asked = if let Some((_, stack, shop)) = &self.losing {
-            let name = data::get().item(stack.id).map_or("", |i| &i.name);
-            let name = quality(stack.id).map_or(name.into(), |(q, ..)| format!("{q} {name}"));
             Some((
-                name,
+                stack_name(*stack),
                 if shop.is_some() {
                     "ask_sell"
+                } else if stack.bound {
+                    "ask_discard"
                 } else {
                     "ask_drop"
                 },
@@ -7523,7 +7533,7 @@ impl Ui {
         match self.bar_under_mouse() {
             Some(bar::Quick::Item(id)) => {
                 if let Some(item) = data::get().item(id) {
-                    self.item_tip(gfx, f, hero, item, 0, None, dpi);
+                    self.item_tip(gfx, f, hero, item, [id, 1, 0].into(), None, dpi);
                 }
                 return;
             }
@@ -7610,7 +7620,8 @@ impl Ui {
                 return;
             };
             let worth = data::get().item(stack.id).map_or(0, |item| item.price);
-            let sell = (self.shop.is_some() && matches!(spot, Spot::Bag(_)) && worth >= 3)
+            let sellable = matches!(spot, Spot::Bag(_)) && worth >= 3 && !stack.bound;
+            let sell = (self.shop.is_some() && sellable)
                 .then(|| data::text("tip_sell").replace("%s", &data::number(worth / 3)))
                 .map(|line| (line, MSG_BODY));
             (stack, sell)
@@ -7618,8 +7629,7 @@ impl Ui {
         let Some(item) = data::get().item(stack.id) else {
             return;
         };
-        let bless = stack.bless;
-        self.item_tip(gfx, f, hero, item, bless, price_line, dpi);
+        self.item_tip(gfx, f, hero, item, stack, price_line, dpi);
     }
 
     fn item_tip(
@@ -7628,15 +7638,12 @@ impl Ui {
         f: &mut Frame,
         hero: &Hero,
         item: &Item,
-        bless: u32,
+        stack: Stack,
         price_line: Option<(String, [f32; 4])>,
         dpi: f32,
     ) -> (Vec2, Vec2) {
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
-        let (title, title_color) = match quality(item.id) {
-            Some((prefix, color, _)) => (format!("{prefix} {}", item.name), color),
-            None => (item.name.clone(), WHITE),
-        };
+        let title_color = quality(item.id).map_or(WHITE, |(_, color, _)| color);
         // What the hero wears where this would go, to say what changing them brings.
         let worn = Gear::of(item.id)
             .filter(|_| hero.profession.meets(item.profession))
@@ -7645,7 +7652,10 @@ impl Ui {
             .and_then(|id| data::get().item(id));
         type Stat = fn(&Item) -> u32;
         let gain = |stat: Stat| worn.map_or(0, |w| i64::from(stat(item)) - i64::from(stat(w)));
-        let mut lines = vec![(title, title_color, 0)];
+        let mut lines = vec![(stack_name(stack), title_color, 0)];
+        if stack.bound {
+            lines.push((data::text("tip_bound").into(), WHITE, 0));
+        }
         if !item.kind.is_empty() {
             lines.push((item.kind.to_string(), WHITE, 0));
         }
@@ -7745,8 +7755,8 @@ impl Ui {
                 0,
             ));
         }
-        if bless > 0 {
-            let cut = data::percent(bless);
+        if stack.bless > 0 {
+            let cut = data::percent(stack.bless);
             lines.push((data::text("tip_bless").replace("%s", &cut), BLESS_TIP, 0));
         }
         if let Some((price, color)) = price_line {
@@ -8098,7 +8108,9 @@ impl Ui {
         if let (Spot::Bag(i), Some("137-1141")) = (from, self.hit(self.mouse))
             && let Some(agreed) = self.trade.as_ref().map(|t| t.agreed)
         {
-            if !agreed && let Some((cell, true)) = self.trade_drop(from) {
+            if self.inv.bag[i].is_some_and(|s| s.bound) {
+                self.refuse("bound_trade");
+            } else if !agreed && let Some((cell, true)) = self.trade_drop(from) {
                 self.trade_acts.push(TradeAct::Offer { slot: i, cell });
             }
             return Hit::Handled;
@@ -8146,6 +8158,10 @@ impl Ui {
     }
 
     fn sell(&mut self, slot: usize, npc: u32) {
+        if self.inv.bag[slot].is_some_and(|s| s.bound) {
+            self.refuse("bound_sell");
+            return;
+        }
         if !self.ask_losing(slot, Some(npc)) {
             self.shop_acts.push(ShopAct::Sell { npc, slot });
             self.sounds.push("sound/Sell.wav");
@@ -8157,7 +8173,8 @@ impl Ui {
         let Some(stack) = self.inv.bag[slot] else {
             return false;
         };
-        let precious = stack.bless > 0 || quality(stack.id).is_some_and(|_| stack.id % 10 >= 8);
+        let precious =
+            stack.bound || stack.bless > 0 || quality(stack.id).is_some_and(|_| stack.id % 10 >= 8);
         if precious {
             self.losing = Some((slot, stack, shop));
         }

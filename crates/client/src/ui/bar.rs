@@ -484,6 +484,7 @@ mod tests {
             id: item(key),
             amount: 1,
             bless: 0,
+            bound: false,
         })
     }
 

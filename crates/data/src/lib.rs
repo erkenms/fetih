@@ -1002,6 +1002,15 @@ pub struct Class {
     pub key: String,
     pub name: String,
     professions: Vec<Profession>,
+    /// The types of what its new heroes wear.
+    pub starter: Vec<u32>,
+}
+
+#[derive(Deserialize)]
+struct RawClass {
+    starter: Vec<String>,
+    #[serde(flatten)]
+    professions: BTreeMap<String, u8>,
 }
 
 /// A rank of a class: the number a hero's profession is, and its name.
@@ -1951,13 +1960,17 @@ fn load(lang: Lang) -> Result<Data, String> {
             return Err(format!("skills.toml: {key}'s shake times are out of order"));
         }
     }
-    let raw: BTreeMap<String, BTreeMap<String, u8>> = parse("classes.toml")?;
+    let raw: BTreeMap<String, RawClass> = parse("classes.toml")?;
     let words = Words::load(lang, "classes.toml")?;
     let mut classes = Vec::new();
-    for (class, professions) in raw {
+    let mut starters = Vec::new();
+    for (class, raw) in raw {
+        starters.push(raw.starter);
         classes.push(Class {
             name: words.get(&format!("{class}.name"))?,
-            professions: professions
+            starter: Vec::new(),
+            professions: raw
+                .professions
                 .into_iter()
                 .map(|(key, id)| {
                     let name = words.get(&format!("{class}.{key}"))?;
@@ -1986,6 +1999,12 @@ fn load(lang: Lang) -> Result<Data, String> {
             .copied()
             .ok_or_else(|| format!("{file}: no item {key}"))
     };
+    for (class, keys) in classes.iter_mut().zip(starters) {
+        class.starter = keys
+            .iter()
+            .map(|key| item("classes.toml", key))
+            .collect::<Result<_, _>>()?;
+    }
 
     let raw: BTreeMap<String, RawMonster> = parse("monsters.toml")?;
     let words = Words::load(lang, "monsters.toml")?;
