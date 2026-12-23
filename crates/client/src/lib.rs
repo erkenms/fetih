@@ -7951,13 +7951,35 @@ fn sheet_figure(
     draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
 }
 
+/// Keeps why the game broke down in `crash.txt`, for a player to send: it may have no console.
+fn note_crash(why: &str) {
+    if let Some(dir) = support_dir() {
+        let (os, arch, build) = (std::env::consts::OS, std::env::consts::ARCH, net::build());
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(
+            dir.join("crash.txt"),
+            format!("{os} {arch}, build {build}\n{why}\n"),
+        );
+    }
+}
+
 pub fn run() -> Result<()> {
     let args = args()?;
-    #[cfg(target_os = "macos")]
-    if args.shot.is_none() && args.frames.is_none() {
-        launch_macos_bundle()?;
+    if args.shot.is_some() || args.frames.is_some() {
+        return play(args);
     }
-    let mut args = args;
+    #[cfg(target_os = "macos")]
+    launch_macos_bundle()?;
+    let told = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        told(info);
+        let trace = std::backtrace::Backtrace::force_capture();
+        note_crash(&format!("{info}\n{trace}"));
+    }));
+    play(args).inspect_err(|e| note_crash(&format!("{e:?}")))
+}
+
+fn play(mut args: Args) -> Result<()> {
     let headless_run = args.shot.is_some() || args.frames.is_some();
     let vfs = open_vfs(&args)?;
     // Scripted runs neither read nor keep the remembered account and language.
