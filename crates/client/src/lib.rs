@@ -9072,12 +9072,43 @@ fn test_game() -> Option<Game> {
     Some(game)
 }
 
-/// The same, played by a class as the game master's bar makes it.
+/// The same, played by a class with its skills learned.
 #[cfg(test)]
-fn test_hero(class: usize, preset: gm::Preset) -> Option<Game> {
+fn skilled(class: usize) -> Option<Game> {
     let mut game = test_game()?;
-    game.become_class(class, preset);
+    game.become_class(class, gm::Preset::Skilled);
     Some(game)
+}
+
+/// The same, played by a class with all it can have.
+#[cfg(test)]
+fn maxed(class: usize) -> Option<Game> {
+    let mut game = test_game()?;
+    game.become_class(class, gm::Preset::Maxed);
+    Some(game)
+}
+
+/// The clip and frame the hero is drawn in.
+#[cfg(test)]
+fn motion(g: &mut Game, now: f64) -> (u32, f32) {
+    let pose = g.hero.pose(now, &mut g.model, &g.vfs, &g.db);
+    (pose.action, pose.frame)
+}
+
+/// Moves the hero alone on to `now`.
+#[cfg(test)]
+fn stride(g: &mut Game, now: f64) {
+    let _ = (g.hero).update(now, &g.world, None, &g.vfs, &g.db, &mut g.model);
+}
+
+/// The farthest cell in a row to the right, fewer than `cells` off, that a walk gets to.
+#[cfg(test)]
+fn eastward(g: &Game, cells: i32) -> IVec2 {
+    (1..cells)
+        .map(|x| g.hero.cell + IVec2::new(x, 0))
+        .take_while(|&c| g.world.walkable(c))
+        .last()
+        .unwrap()
 }
 
 #[test]
@@ -9104,8 +9135,7 @@ fn a_run_bonus_covers_more_ground_and_never_jumps_the_stride() {
         g.hero.movement.run_bonus = bonus;
         let rate = g.hero.cells_per_ms(now, &g.vfs, &g.db, &mut g.model);
         assert!((rate / plain - bonus).abs() < 0.001);
-        g.hero
-            .update(now, &g.world, None, &g.vfs, &g.db, &mut g.model);
+        stride(&mut g, now);
         let next = g.hero.pose(now, &mut g.model, &g.vfs, &g.db).frame;
         assert!((0.0..1.5).contains(&(next - frame)), "{frame} to {next}");
         frame = next;
@@ -9116,16 +9146,11 @@ fn a_run_bonus_covers_more_ground_and_never_jumps_the_stride() {
 #[test]
 fn switching_gaits_changes_the_clip_mid_stride() {
     let Some(mut g) = test_game() else { return };
-    let to = (1..12)
-        .map(|x| g.hero.cell + IVec2::new(x, 0))
-        .take_while(|&c| g.world.walkable(c))
-        .last()
-        .unwrap();
+    let to = eastward(&g, 12);
     g.hero.walk_to(&g.world, to);
     for (now, run, first) in [(0.0, false, 110), (16.0, true, 120), (32.0, false, 110)] {
         g.hero.run = run;
-        g.hero
-            .update(now, &g.world, None, &g.vfs, &g.db, &mut g.model);
+        stride(&mut g, now);
         let action = g.hero.pose(now, &mut g.model, &g.vfs, &g.db).action;
         assert!(
             (first..=first + 1).contains(&action),
@@ -9182,22 +9207,13 @@ fn walking_changes_foot_each_step() {
     let Some(mut game) = test_game() else { return };
     game.monsters.clear();
     game.hero.run = false;
-    let to = (1..12)
-        .map(|x| game.hero.cell + IVec2::new(x, 0))
-        .take_while(|&c| game.world.walkable(c))
-        .last();
-    let Some(to) = to.filter(|c| (*c - game.hero.cell).x >= 4) else {
-        return;
-    };
+    let to = eastward(&game, 12);
+    assert!((to - game.hero.cell).x >= 4);
     game.hero.walk_to(&game.world, to);
     let mut actions = Vec::new();
     for t in (0..4000).step_by(16) {
         game.update(f64::from(t));
-        actions.push(
-            game.hero
-                .pose(f64::from(t), &mut game.model, &game.vfs, &game.db)
-                .action,
-        );
+        actions.push(motion(&mut game, f64::from(t)).0);
     }
     assert!(
         actions.contains(&110) && actions.contains(&111),
@@ -9235,16 +9251,9 @@ fn mounted_bonuses_split_between_stride_and_cadence() {
 #[test]
 fn a_held_charge_covers_twice_a_gallop() {
     let Some(mut game) = test_game() else { return };
-    let to = (1..30)
-        .map(|x| game.hero.cell + IVec2::new(x, 0))
-        .take_while(|&c| game.world.walkable(c))
-        .last();
-    let Some(to) = to
-        .filter(|c| (*c - game.hero.cell).x >= 12)
-        .map(|c| game.world.cell_to_world(c))
-    else {
-        return;
-    };
+    let to = eastward(&game, 30);
+    assert!((to - game.hero.cell).x >= 12);
+    let to = game.world.cell_to_world(to);
     let mut gone = |charge: bool| {
         let g = &mut game;
         let start = g.hero.cell;
@@ -9257,8 +9266,7 @@ fn a_held_charge_covers_twice_a_gallop() {
             } else {
                 g.hero.walk_to_point(to)
             }
-            g.hero
-                .update(f64::from(t), &g.world, None, &g.vfs, &g.db, &mut g.model);
+            stride(g, f64::from(t));
         }
         let d = g.hero.pos.distance(from);
         g.hero.blink(&g.world, start, 0.0);
@@ -9271,14 +9279,7 @@ fn a_held_charge_covers_twice_a_gallop() {
     );
     game.hero.mounted = true;
     game.hero.travel_to(to, Travel::Charge);
-    game.hero.update(
-        16.0,
-        &game.world,
-        None,
-        &game.vfs,
-        &game.db,
-        &mut game.model,
-    );
+    stride(&mut game, 16.0);
     assert!(game.hero.charging(), "a far trip charges the whole way");
     // It charges till nothing is left, then gallops on.
     (game.hero.vigor, game.hero.max_vigor) = (3, 1000);
@@ -9307,8 +9308,7 @@ fn a_steed_jumps_at_its_riders_pace_however_winded() {
         (g.hero.vigor, g.hero.winded) = (vigor, vigor == 0);
         g.hero.jump_to(to);
         (0..200).map(|t| f64::from(t * 16)).find(|&t| {
-            g.hero
-                .update(t, &g.world, None, &g.vfs, &g.db, &mut g.model);
+            stride(g, t);
             g.hero.cell == to
         })
     };
@@ -9430,19 +9430,12 @@ fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
     assert!(!game.hero.has_walk_order());
 
     // Continue holding Ctrl+Left past landing: next jump still launches right at touchdown.
-    let mut now = 200.0;
-    let mut second = None;
-    for _ in 0..160 {
-        now += 16.0;
+    let second = (1..=160).find_map(|k| {
         game.steer(mods, Some(game.hero.pos + dir));
-        game.update(now);
-        if game.hero.cell != start
-            && let Some(dest) = game.hero.jump_dest()
-        {
-            second = Some((game.hero.cell, dest));
-            break;
-        }
-    }
+        game.update(200.0 + f64::from(k) * 16.0);
+        let dest = game.hero.jump_dest()?;
+        (game.hero.cell != start).then_some((game.hero.cell, dest))
+    });
     let (from, to) = second.expect("should immediately chain next jump");
     assert_eq!(from, start + IVec2::new(16, 0));
     assert!((to - from).as_vec2().length() >= 12.0);
@@ -9454,25 +9447,21 @@ fn floor_click_marks_walk_and_jump_landings() {
     game.monsters.clear();
     let start = game.hero.cell;
     let walk_to = game.world.cell_to_world(start + IVec2::new(3, 0));
-    game.mouse_press(
-        MouseButton::Left,
-        ModifiersState::empty(),
-        Some(walk_to),
-        0.0,
-    );
+    let plain = ModifiersState::empty();
+    game.mouse_press(MouseButton::Left, plain, Some(walk_to), 0.0);
     assert_eq!(game.click_marks.len(), 1);
     assert_eq!(game.click_marks[0].jump_cell, None);
     assert_eq!(game.click_marks[0].pos, walk_to);
 
     // Holding still briefly does not activate the drag ring (no pop-in on slow clicks).
-    game.steer(ModifiersState::empty(), Some(walk_to + Vec2::X * 4.0));
+    game.steer(plain, Some(walk_to + Vec2::X * 4.0));
     game.update(150.0);
     assert_eq!(game.click_marks.len(), 1);
     assert!(!game.drag_active);
 
     // Dragging past the threshold activates the single live brass ring without emitting a trail.
     let dragged = walk_to + Vec2::X * 80.0;
-    game.steer(ModifiersState::empty(), Some(dragged));
+    game.steer(plain, Some(dragged));
     game.update(160.0);
     assert_eq!(game.click_marks.len(), 1);
     assert!(game.drag_active);
@@ -9481,7 +9470,7 @@ fn floor_click_marks_walk_and_jump_landings() {
         Some((dragged, false))
     );
     game.mouse_release(MouseButton::Left, Some(dragged), 170.0);
-    game.steer(ModifiersState::empty(), Some(dragged));
+    game.steer(plain, Some(dragged));
     game.update(CLICK_WALK_MS + 200.0);
     assert!(game.click_marks.is_empty());
     assert!(game.drag_mark.is_none());
@@ -9489,9 +9478,9 @@ fn floor_click_marks_walk_and_jump_landings() {
     // Rapid clicks keep all active rings visible until each fades out.
     let p2 = walk_to + Vec2::new(60.0, 20.0);
     let p3 = walk_to + Vec2::new(110.0, -10.0);
-    game.mouse_press(MouseButton::Left, ModifiersState::empty(), Some(p2), 170.0);
+    game.mouse_press(MouseButton::Left, plain, Some(p2), 170.0);
     game.mouse_release(MouseButton::Left, Some(p2), 180.0);
-    game.mouse_press(MouseButton::Left, ModifiersState::empty(), Some(p3), 240.0);
+    game.mouse_press(MouseButton::Left, plain, Some(p3), 240.0);
     game.mouse_release(MouseButton::Left, Some(p3), 250.0);
     game.update(260.0);
     assert_eq!(game.click_marks.len(), 2);
@@ -9511,18 +9500,14 @@ fn floor_click_marks_walk_and_jump_landings() {
     assert_eq!(game.click_marks[0].pos, game.world.cell_to_world(dest));
     assert_eq!(game.click_marks[0].landed_at, None);
 
-    let mut now = t0;
-    let mut landed_at = None;
-    for _ in 0..200 {
-        now += 16.0;
+    let mut steps = (1..=200).map(|k| t0 + f64::from(k) * 16.0);
+    let landed = steps.find(|&now| {
         game.update(now);
-        if game.hero.jump_dest().is_none() {
-            landed_at = Some(now);
-            break;
-        }
-        assert_eq!(game.click_marks[0].landed_at, None);
-    }
-    let landed_at = landed_at.expect("hero should land");
+        let landed = game.hero.jump_dest().is_none();
+        assert!(landed || game.click_marks[0].landed_at.is_none());
+        landed
+    });
+    let landed_at = landed.expect("hero should land");
     assert!(game.click_marks[0].landed_at.is_some());
     game.update(landed_at + CLICK_LAND_MS + 1.0);
     assert!(game.click_marks.is_empty());
@@ -9581,11 +9566,7 @@ fn a_mounted_hero_sits_only() {
 #[test]
 fn sit_persists_until_the_attack_shortcut_picks_a_live_target_within_nine_paces() {
     let Some(mut game) = test_game() else { return };
-    game.monsters.truncate(4);
-    let origin = game.hero.cell;
-    for (monster, gap) in game.monsters.iter_mut().zip([1, 10, 9, 8]) {
-        monster.cell = origin + IVec2::new(gap, 0);
-    }
+    place(&mut game, &[(1, 0), (10, 0), (9, 0), (8, 0)]);
     game.monsters[0].hp = 0;
     game.monsters[2].hp = 0;
     game.monsters[3].hp = 0;
@@ -9595,24 +9576,14 @@ fn sit_persists_until_the_attack_shortcut_picks_a_live_target_within_nine_paces(
     game.ui.chat_key(KeyCode::Escape, &game.hero.name, 0.0);
     assert!(game.shortcut(KeyCode::Space, None, 0.0));
     game.update(2000.0);
-    assert_eq!(
-        game.hero
-            .pose(2000.0, &mut game.model, &game.vfs, &game.db)
-            .action,
-        hero::SIT
-    );
+    assert_eq!(motion(&mut game, 2000.0).0, hero::SIT);
     assert!(!game.shortcut(KeyCode::KeyA, None, 2000.0));
     assert!(game.target.is_none());
 
     game.monsters[2].hp = 1;
     assert!(game.shortcut(KeyCode::KeyA, None, 2000.0));
     assert_eq!(game.target, Some(2));
-    assert_ne!(
-        game.hero
-            .pose(2000.0, &mut game.model, &game.vfs, &game.db)
-            .action,
-        hero::SIT
-    );
+    assert_ne!(motion(&mut game, 2000.0).0, hero::SIT);
     game.monsters[3].hp = 1;
     assert!(game.shortcut(KeyCode::KeyA, None, 2000.0));
     assert_eq!(game.target, Some(3));
@@ -9629,15 +9600,8 @@ fn airborne_attack_selects_from_the_landing_cell_with_current_monster_positions(
     assert!(game.hero.airborne());
     assert_eq!(game.hero.cell, origin);
 
-    game.monsters.truncate(4);
-    for (monster, cell) in game.monsters.iter_mut().zip([
-        origin + IVec2::Y,
-        landing,
-        landing + IVec2::Y,
-        landing + IVec2::Y * 2,
-    ]) {
-        monster.cell = cell;
-        monster.pos = game.world.cell_to_world(cell);
+    place(&mut game, &[(0, 1), (7, 0), (7, 1), (7, 2)]);
+    for monster in &mut game.monsters {
         monster.hp = 100;
         monster.hurt(1.0, 1, None, &game.world, &game.vfs, &game.db);
     }
@@ -9663,12 +9627,7 @@ fn airborne_space_sits_at_touchdown_and_replaces_the_queued_attack() {
     assert!(game.shortcut(KeyCode::Space, None, 2.0));
     game.update(10.0);
     assert!(game.hero.airborne());
-    assert_ne!(
-        game.hero
-            .pose(10.0, &mut game.model, &game.vfs, &game.db)
-            .action,
-        hero::SIT
-    );
+    assert_ne!(motion(&mut game, 10.0).0, hero::SIT);
 
     game.update(2000.0);
     assert_eq!(game.hero.cell, landing);
@@ -9680,10 +9639,7 @@ fn airborne_space_sits_at_touchdown_and_replaces_the_queued_attack() {
 #[test]
 fn melee_strike_misses_a_monster_that_moves_out_of_reach() {
     let Some(mut game) = test_game() else { return };
-    game.monsters.truncate(1);
-    let monster = &mut game.monsters[0];
-    monster.cell = game.hero.cell + IVec2::Y;
-    monster.pos = game.world.cell_to_world(monster.cell);
+    place(&mut game, &[(0, 1)]);
     assert!(game.shortcut(KeyCode::KeyA, None, 0.0));
     game.update(0.0);
     let impact = game.strikes[0].at;
@@ -9711,14 +9667,12 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
     let origin = game.hero.cell;
     let target = 0;
     assert_eq!(game.attack_range(Some(bow), Some(ammo)), 23);
-    game.monsters.truncate(1);
-    game.monsters[target].cell = origin + IVec2::new(24, 0);
+    place(&mut game, &[(24, 0)]);
     assert!(!game.shortcut(KeyCode::KeyA, None, 0.0));
     assert_eq!(game.ui.inv.bag[0], Some(ammo));
     assert!(game.ui.inv.arrows().is_none());
 
-    game.monsters[target].cell = origin + IVec2::new(23, 0);
-    game.monsters[target].pos = game.world.cell_to_world(game.monsters[target].cell);
+    place(&mut game, &[(23, 0)]);
     assert!(game.shortcut(KeyCode::KeyA, None, 0.0));
     assert_eq!(game.target, Some(target));
     game.update(0.0);
@@ -9748,9 +9702,7 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
 
 #[test]
 fn a_skill_key_casts_its_slot_on_the_monster_under_the_mouse() {
-    let Some(mut game) = test_hero(2, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(2) else { return };
     let id = game.ui.quick[0].unwrap();
     assert_eq!(game.ui.magics[&id].sort, skill::ATTACK);
     let i = game.monsters.iter().position(|m| m.alive()).unwrap();
@@ -9928,9 +9880,7 @@ fn toxic_fog_poisons_around_its_cell_until_it_wears_off() {
 
 #[test]
 fn archer_throws_the_knife_before_transforming() {
-    let Some(mut game) = test_hero(2, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(2) else { return };
     draw_second(&mut game);
     place(&mut game, &[(6, 0)]);
     let from = game.hero.cell;
@@ -9951,9 +9901,7 @@ fn archer_throws_the_knife_before_transforming() {
 
 #[test]
 fn a_knife_in_hand_puts_on_the_suit_and_its_skills() {
-    let Some(mut game) = test_hero(2, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(2) else { return };
     draw_second(&mut game);
     place(&mut game, &[(6, 0), (6, 2), (-6, 0)]);
     let at = off(&game, 6, 0);
@@ -9988,9 +9936,7 @@ fn a_knife_in_hand_puts_on_the_suit_and_its_skills() {
 
 #[test]
 fn mortal_wound_releases_from_the_moving_hero_during_a_jump() {
-    let Some(mut game) = test_hero(2, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(2) else { return };
     draw_second(&mut game);
     place(&mut game, &[(-6, 0)]);
     let landing = game.hero.cell + IVec2::new(7, 0);
@@ -10007,14 +9953,9 @@ fn mortal_wound_releases_from_the_moving_hero_during_a_jump() {
     assert!(first.origin.y < first.from.y - game.hero.lift());
 
     game.update(350.0);
-    let second = game
-        .casts
-        .iter()
-        .find(|c| c.id == skill::MORTAL_WOUND)
-        .unwrap()
-        .arrows
-        .last()
-        .unwrap();
+    let mut casts = game.casts.iter();
+    let cast = casts.find(|c| c.id == skill::MORTAL_WOUND).unwrap();
+    let second = cast.arrows.last().unwrap();
     assert_eq!(
         (second.launched, second.release, second.from),
         (true, 350.0, game.hero.pos)
@@ -10055,9 +9996,7 @@ fn thunder_and_twofold_use_their_own_hit_timing_and_facing() {
 
 #[test]
 fn shadow_suit_stays_the_same_and_wave_follows_aim_from_the_caster() {
-    let Some(mut game) = test_hero(2, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(2) else { return };
     draw_second(&mut game);
     let armour = game.model.armor();
     let cell = game.hero.cell;
@@ -10091,9 +10030,7 @@ fn shadow_suit_stays_the_same_and_wave_follows_aim_from_the_caster() {
 
 #[test]
 fn kinetic_spark_carries_a_knife_on_to_four_near_monsters() {
-    let Some(mut game) = test_hero(2, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(2) else { return };
     place(&mut game, &[0, 1, 2, 3, 4, 5].map(|k| (6, k - 2)));
     game.monsters[5].cell += IVec2::new(9, 0);
     for _ in 0..100 {
@@ -10117,9 +10054,7 @@ fn kinetic_spark_carries_a_knife_on_to_four_near_monsters() {
 
 #[test]
 fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
-    let Some(mut game) = test_hero(3, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(3) else { return };
     place(&mut game, &[(4, 0), (3, 0), (9, 0)]);
     let at0 = game.monsters[0].pos;
     shape(&mut game, 0, at0);
@@ -10174,9 +10109,7 @@ fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
 
 #[test]
 fn ninja_bloody_scythe_casts_while_moving_and_charging() {
-    let Some(mut game) = test_hero(3, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(3) else { return };
     draw_second(&mut game);
     assert_eq!(game.ui.inv.worn(Gear::Right).unwrap() / 1000, 511);
     // Equip a Riding Crop (203009) so mounted combat stays mounted.
@@ -10219,9 +10152,7 @@ fn ninja_bloody_scythe_casts_while_moving_and_charging() {
     );
 
     // Once it is ready again, aim West with the mouse without moving West first.
-    for t in (150..=4200).step_by(50) {
-        game.update(f64::from(t));
-    }
+    run_on(&mut game, 150.0, 4200.0, 50.0);
     let aim_west = game.hero.pos + Vec2::new(-200.0, 0.0);
     assert!(game.aim_spell(skill::BLOODY_SCYTHE, aim_west, 4200.0));
     game.update(4250.0);
@@ -10234,9 +10165,7 @@ fn ninja_bloody_scythe_casts_while_moving_and_charging() {
 
 #[test]
 fn a_monks_palm_strikes_ahead_and_its_kick_all_round() {
-    let Some(mut game) = test_hero(4, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(4) else { return };
     place(&mut game, &[(2, 0), (-2, 0), (6, 0)]);
     let aim = game.hero.cell + IVec2::new(4, 0);
     game.spell = Some((10381, Aim::Ground(aim.as_vec2())));
@@ -10264,9 +10193,7 @@ fn a_monks_palm_strikes_ahead_and_its_kick_all_round() {
 
 #[test]
 fn blade_tempest_marks_whom_it_passes_and_readies_eagle_eye() {
-    let Some(mut game) = test_hero(5, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(5) else { return };
     let origin = game.hero.cell;
     place(&mut game, &[(3, 0), (6, 0), (15, 0)]);
     game.cooldowns.insert(skill::EAGLE_EYE, 99_999.0);
@@ -10288,9 +10215,7 @@ fn blade_tempest_marks_whom_it_passes_and_readies_eagle_eye() {
 
 #[test]
 fn gale_bomb_throws_back_those_it_hits() {
-    let Some(mut game) = test_hero(5, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(5) else { return };
     place(&mut game, &[(4, 0), (14, 0)]);
     let before = [0, 1].map(|i| game.monsters[i].cell);
     game.spell = Some((11070, ground(&game, 3, 0)));
@@ -10302,9 +10227,7 @@ fn gale_bomb_throws_back_those_it_hits() {
 
 #[test]
 fn cannon_barrage_strikes_once_around_its_spot() {
-    let Some(mut game) = test_hero(5, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(5) else { return };
     place(&mut game, &[(4, 0), (4, 1)]);
     let barrage = skill::CANNON_BARRAGE_ID;
     let start = 1000.0;
@@ -10317,9 +10240,7 @@ fn cannon_barrage_strikes_once_around_its_spot() {
 
 #[test]
 fn blackbeards_rage_leaps_on_to_everyone_near() {
-    let Some(mut game) = test_hero(5, gm::Preset::Maxed) else {
-        return;
-    };
+    let Some(mut game) = maxed(5) else { return };
     let pistol = (data::get().all_items()).find(|i| i.id / 1000 == 612);
     wear(&mut game, Gear::Right, pistol.unwrap().id);
     place(&mut game, &[(4, 0), (5, 1), (5, -1), (6, 0), (6, 1)]);
@@ -10331,9 +10252,7 @@ fn blackbeards_rage_leaps_on_to_everyone_near() {
 
 #[test]
 fn failed_skill_cast_does_not_interrupt_walking() {
-    let Some(mut game) = test_hero(5, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(5) else { return };
     let dest = game.hero.cell + IVec2::new(10, 0);
     let aim = game.world.cell_to_world(dest);
     game.hero.walk_to(&game.world, dest);
@@ -10352,31 +10271,14 @@ fn failed_skill_cast_does_not_interrupt_walking() {
 
 #[test]
 fn blocked_blade_tempest_still_faces_cursor() {
-    let Some(mut game) = test_hero(5, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(5) else { return };
     let east = off(&game, 6, 0);
     let west = off(&game, -6, 0);
-    game.hero.dash(
-        0.0,
-        east,
-        (game.hero.cell, None),
-        928,
-        &game.vfs,
-        &game.db,
-        &mut game.model,
-    );
-    let facing_east = game.hero.facing();
-    game.hero.dash(
-        500.0,
-        west,
-        (game.hero.cell, None),
-        928,
-        &game.vfs,
-        &game.db,
-        &mut game.model,
-    );
-    let facing_west = game.hero.facing();
+    let [facing_east, facing_west] = [(0.0, east), (500.0, west)].map(|(now, aim)| {
+        let (hero, vfs, db) = (&mut game.hero, &game.vfs, &game.db);
+        hero.dash(now, aim, (hero.cell, None), 928, vfs, db, &mut game.model);
+        hero.facing()
+    });
     let expected_west = role::facing(west - game.hero.pos);
     assert!(
         (facing_west - expected_west).abs() < 1e-3,
@@ -10390,9 +10292,7 @@ fn blocked_blade_tempest_still_faces_cursor() {
 
 #[test]
 fn directional_skill_effect_faces_this_cast_not_the_last() {
-    let Some(mut game) = test_hero(5, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(5) else { return };
     let mut now = 0.0;
     let mut facings = Vec::new();
     for step in [IVec2::new(6, 0), IVec2::new(0, -6), IVec2::new(-6, 0)] {
@@ -10409,9 +10309,7 @@ fn directional_skill_effect_faces_this_cast_not_the_last() {
             cast.facing
         );
         facings.push(cast.facing);
-        for t in 1..=20 {
-            game.update(now + 50.0 + f64::from(t) * 100.0);
-        }
+        run_on(&mut game, now + 150.0, now + 2050.0, 100.0);
         now += 2500.0;
     }
     assert!((facings[0] - facings[1]).abs() > 1.0 && (facings[1] - facings[2]).abs() > 1.0);
@@ -10419,9 +10317,7 @@ fn directional_skill_effect_faces_this_cast_not_the_last() {
 
 #[test]
 fn cyclone_quickens_jumps_too() {
-    let Some(mut game) = test_hero(0, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(0) else { return };
     let home = game.hero.cell;
     let jump = |game: &mut Game, to: IVec2, start: f64| {
         game.hero.jump_to(to);
@@ -10532,18 +10428,14 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
 
 #[test]
 fn a_held_attack_key_goes_on_to_the_next_foe() {
-    let Some(mut game) = test_hero(0, gm::Preset::Maxed) else {
-        return;
-    };
+    let Some(mut game) = maxed(0) else { return };
     place(&mut game, &[(1, 0), (2, 0)]);
     let key = Button::Key(KeyCode::KeyA);
     game.press_binding(Binding::new(key, ModifiersState::empty()), None, 0.0);
     assert_eq!(game.target, Some(0));
     game.monsters[0].hp = 0;
     game.target = None;
-    for t in 1..40 {
-        game.update(f64::from(t) * 50.0);
-    }
+    run_on(&mut game, 50.0, 1950.0, 50.0);
     assert_eq!(game.target, Some(1));
     game.release_button(key);
     game.target = None;
@@ -10553,9 +10445,7 @@ fn a_held_attack_key_goes_on_to_the_next_foe() {
 
 #[test]
 fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
-    let Some(mut game) = test_hero(3, gm::Preset::Maxed) else {
-        return;
-    };
+    let Some(mut game) = maxed(3) else { return };
     place(&mut game, &[(8, 0)]);
     assert!(game.aim_spell(skill::SHURIKEN_VORTEX, game.hero.pos, 1000.0));
     game.update(1000.0);
@@ -10592,9 +10482,7 @@ fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
 
 #[test]
 fn fatal_strike_flashes_to_each_foe_once_in_five_seconds() {
-    let Some(mut game) = test_hero(3, gm::Preset::Maxed) else {
-        return;
-    };
+    let Some(mut game) = maxed(3) else { return };
     let start = 1000.0;
     assert!(game.aim_spell(skill::FATAL_STRIKE, game.hero.pos, start));
     game.update(start);
@@ -10674,8 +10562,7 @@ fn held_walks_round_the_shrine_never_stand_in_it() {
                 } else {
                     g.hero.walk_to_point(to)
                 }
-                g.hero
-                    .update(f64::from(t), &g.world, None, &g.vfs, &g.db, &mut g.model);
+                stride(g, f64::from(t));
                 assert!(
                     g.world.walkable(g.hero.cell),
                     "toward {k}/16 at {t} ms stood on {}",
@@ -10686,7 +10573,6 @@ fn held_walks_round_the_shrine_never_stand_in_it() {
     }
 }
 
-#[cfg(test)]
 #[test]
 fn trace_angle_aligns_minus_x_nose_with_flight_direction() {
     let cast = Cast {
@@ -10821,9 +10707,7 @@ fn a_struck_hero_strikes_back_at_once() {
 
 #[test]
 fn a_spell_is_cast_in_stride_and_between_blows() {
-    let Some(mut game) = test_hero(0, gm::Preset::Skilled) else {
-        return;
-    };
+    let Some(mut game) = skilled(0) else { return };
     let hercules = data::get().skills["hercules"].kind;
     place(&mut game, &[(1, 0)]);
     assert!(game.attack_nearest(0.0));
@@ -10853,9 +10737,8 @@ fn a_spell_is_cast_in_stride_and_between_blows() {
     assert!(game.casts.len() == 1 && !game.hero.is_moving());
     game.update(now + 100.0 + skill::CAST_MS);
     assert!(game.hero.is_moving());
-    for k in 1..200 {
-        game.update(now + 100.0 + skill::CAST_MS + f64::from(k) * 20.0);
-    }
+    let on = now + 100.0 + skill::CAST_MS;
+    run_on(&mut game, on + 20.0, on + 3980.0, 20.0);
     assert_eq!(game.hero.cell, to);
 }
 
@@ -10869,9 +10752,7 @@ fn blade_tempest_breaks_off_a_jump_and_dashes_from_the_air() {
     assert!(game.world.can_jump(from, to));
     game.hero.jump_to(to);
     game.update(0.0);
-    for t in 1..=20 {
-        game.update(f64::from(t) * 20.0);
-    }
+    run_on(&mut game, 20.0, 400.0, 20.0);
     assert!(game.hero.airborne() && game.hero.lift() > 0.0);
     let (pos, lift) = (game.hero.pos, game.hero.lift());
     let over = game.hero.below(&game.world).unwrap();
@@ -10888,9 +10769,7 @@ fn blade_tempest_breaks_off_a_jump_and_dashes_from_the_air() {
     game.update(410.0);
     assert!(game.hero.pos.distance(pos) < 64.0, "it doesn't snap");
     assert!(game.hero.lift() > lift * 0.5, "it comes down as it goes");
-    for t in 0..40 {
-        game.update(420.0 + f64::from(t) * 20.0);
-    }
+    run_on(&mut game, 420.0, 1200.0, 20.0);
     assert_eq!(game.hero.cell, end);
     assert_eq!(game.hero.lift(), game.world.stacked(end) as f32);
 }
@@ -10911,9 +10790,7 @@ fn blade_tempest_cancels_a_walk_in_progress() {
     assert!(game.aim_spell(blade_tempest, aim, 50.0));
     game.update(100.0);
     let end = game.hero.dash_dest().expect("it dashes");
-    for t in 1..=40 {
-        game.update(100.0 + f64::from(t) * 20.0);
-    }
+    run_on(&mut game, 120.0, 900.0, 20.0);
     assert_eq!(game.hero.cell, end);
     assert!(
         !game.hero.is_moving(),
