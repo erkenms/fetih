@@ -1813,26 +1813,23 @@ impl World {
 
     /// The cells of `map` within `reach` of `around` that a role stands on with its body:
     /// heroes alive on the ground (not flying, nor a game master at the editor), living
-    /// monsters and NPCs; but hero `hero` and monster `monster`.
-    fn holders(
-        &self,
-        map: MapId,
-        around: IVec2,
-        reach: i32,
-        hero: Option<u32>,
-        monster: Option<u32>,
-    ) -> Held {
+    /// monsters and NPCs; all `but` one.
+    fn holders(&self, map: MapId, around: IVec2, reach: i32, but: Option<net::Target>) -> Held {
+        use net::Target::{Hero, Monster};
         let now = self.now();
-        let room = hero.and_then(|id| self.players.get(&id)?.room());
+        let room = match but {
+            Some(Hero(id)) => self.players.get(&id).and_then(Player::room),
+            _ => None,
+        };
         let mut held = Held::new(around, reach);
         for (id, cell) in self.player_blocks.near(map, around, reach) {
             let p = &self.players[&id];
-            if Some(id) != hero && p.room() == room && p.body(now) {
+            if but != Some(Hero(id)) && p.room() == room && p.body(now) {
                 held.insert(cell);
             }
         }
         for (id, cell) in self.monster_blocks.near(map, around, reach) {
-            if Some(id) != monster && self.monsters[&id].hp > 0 {
+            if but != Some(Monster(id)) && self.monsters[&id].hp > 0 {
                 held.insert(cell);
             }
         }
@@ -1845,7 +1842,7 @@ impl World {
     /// What monster `me` keeps off near `around`: the cells others hold, and the map's portals
     /// and where they land, so it never stands in a door or on one who comes through.
     fn taken(&self, map: MapId, around: IVec2, reach: i32, me: u32) -> Held {
-        let mut taken = self.holders(map, around, reach, None, Some(me));
+        let mut taken = self.holders(map, around, reach, Some(net::Target::Monster(me)));
         for &cell in self.doors.get(&map).into_iter().flatten() {
             taken.insert(cell);
         }
@@ -1871,7 +1868,7 @@ impl World {
         if self.map(map).is_none() {
             return near;
         }
-        let held = self.holders(map, near, reach + 1, Some(hero), None);
+        let held = self.holders(map, near, reach + 1, Some(net::Target::Hero(hero)));
         let Some(m) = self.maps[&map].as_ref() else {
             return near;
         };
