@@ -269,6 +269,22 @@ def blur(a, sigma):
     return a.astype(np.float32)
 
 
+def rimless(rgb, alpha, channel, least=0):
+    """The key leaves too much of `channel` along the cut: there it's no stronger beside the
+    other two than in the art just inside, or than `least` of them."""
+    pair = np.delete(rgb, channel, 2)
+    others = pair.max(2)
+    within = (blur(alpha, 3) > 0.995).astype(np.float32)
+    share = blur(rgb[..., channel] * within, 8) / np.maximum(blur(others * within, 8), 1)
+    known = blur(within, 8) > 0.01
+    edge = np.clip(blur(1 - alpha, 3) * 20, 0, 1) * known
+    # White stays white.
+    most = np.maximum(others * np.maximum(share, least), pair.min(2))
+    capped = np.minimum(rgb[..., channel], most)
+    rgb[..., channel] += edge * (capped - rgb[..., channel])
+    return rgb
+
+
 def unkey(img, brass=True, purple=False):
     """Takes the magenta ground out, from half covered texels too. `purple`: the art has some,
     so only what stands by the ground may be of it."""
@@ -289,7 +305,7 @@ def unkey(img, brass=True, purple=False):
     else:
         spill = np.maximum(np.minimum(rgb[..., 0], rgb[..., 2]) - rgb[..., 1], 0)
         rgb[..., [0, 2]] -= (edge * spill)[..., None]
-    return np.clip(rgb, 0, 255), alpha
+    return rimless(np.clip(rgb, 0, 255), alpha, 1, 1), alpha
 
 
 def inside(shape, box, soft):
@@ -553,7 +569,7 @@ def flowers(img):
     rgb = (p - ground[..., None] * np.array([0, 0, 255])) / np.maximum(1 - ground, 0.05)[..., None]
     edge = np.clip(blur(ground, 3) * 20, 0, 1)
     rgb[..., 2] -= edge * np.maximum(rgb[..., 2] - rgb[..., :2].max(2), 0)
-    whole = picture(np.clip(rgb, 0, 255), 1 - ground)
+    whole = picture(rimless(np.clip(rgb, 0, 255), 1 - ground, 2), 1 - ground)
     for i, name in enumerate(("rose", "orchid", "lily", "tulip")):
         x = i * 688
         for corner, at, size in (("top", (x, 16), (352, 400)), ("bottom", (x + 90, 820), (258, 354))):
