@@ -863,7 +863,10 @@ impl Model {
                     .filter(|_| hold.is_none())
                     .and_then(|c| c.held[hand].get(i))
                     .or(own);
-                let from = fade.and_then(|(c, f, w)| Some((c.held[hand].get(i)?, f, w)));
+                // The scythe's chain folds to nothing in some motions, and has no shape between.
+                let from = fade
+                    .filter(|_| self.stance != SCYTHE)
+                    .and_then(|(c, f, w)| Some((c.held[hand].get(i)?, f, w)));
                 if !sm.dummy {
                     skins.push(Skin {
                         sm,
@@ -2826,6 +2829,33 @@ mod tests {
         // A blow struck again from its start does.
         assert_eq!(fade_from((401, 20.0), (401, 0.0), true), Some((401, 20.0)));
         assert_eq!(fade_from((401, 2.0), (401, 2.5), true), None);
+    }
+
+    #[test]
+    fn a_scythe_keeps_its_size_as_a_jump_begins() {
+        let Some((vfs, db)) = art() else { return };
+        let mut model = Model::load(&vfs, &db, &plain(3, SCYTHE, Some(511339), None)).unwrap();
+        let mut across = |action, fade: Option<(u32, f32, f32)>| {
+            model.clip(&vfs, &db, action);
+            if let Some((from, ..)) = fade {
+                model.clip(&vfs, &db, from);
+            }
+            let pose = Pose {
+                action,
+                fade,
+                ..Pose::default()
+            };
+            let mesh = built(&mut model, &pose, &Graphics::default());
+            let at = || mesh.vertices.iter().map(|v| Vec2::new(v.pos[0], v.pos[1]));
+            at().fold(Vec2::MIN, Vec2::max) - at().fold(Vec2::MAX, Vec2::min)
+        };
+        for from in [STAND, 120, 300] {
+            let most = across(from, None).max(across(JUMP, None)) * 1.3;
+            for w in 1..20 {
+                let size = across(JUMP, Some((from, 3.0, w as f32 / 20.0)));
+                assert!(size.cmple(most).all(), "{size} from {from}, at most {most}");
+            }
+        }
     }
 
     #[test]

@@ -2502,8 +2502,8 @@ impl Game {
         }
     }
 
-    /// Shuriken Vortex (`6010`): each pulse stops the hero (`ActOfAttacker=913` under forced `912`
-    /// spin) while the shuriken ring goes out, striking targets as it reaches them.
+    /// Shuriken Vortex (`6010`): each pulse stops the hero for a moment (`ActOfAttacker=913` under
+    /// forced `912` spin) as the shuriken ring goes out, striking targets as it reaches them.
     fn vortex_hits(&mut self, c: usize, now: f64, reach: i32, gap: f64) {
         if self.casts[c].wounded {
             return;
@@ -2539,6 +2539,19 @@ impl Game {
             cast.pulse_at = now;
             cast.front = 0.0;
             cast.struck.retain(|&(_, at)| now - at < 1500.0);
+            let (action, from) = (art.action, cast.from);
+            let onward = self.hero.onward();
+            self.hero.cast(
+                now,
+                from,
+                action,
+                skill::VORTEX_HOLD_MS,
+                &self.db,
+                &mut self.model,
+            );
+            if let Some((to, travel)) = onward {
+                self.hero.travel_to(to, travel);
+            }
         }
         let pulse_at = self.casts[c].pulse_at;
         let age = now - pulse_at;
@@ -4276,7 +4289,7 @@ impl Game {
                     ));
                 }
                 let reach = match (cast.id, magic.sort) {
-                    (skill::TWOFOLD, _) | (_, skill::RADIANT_PALM) => {
+                    (skill::TWOFOLD | skill::SUPER_TWOFOLD, _) | (_, skill::RADIANT_PALM) => {
                         Some((cast.forward_angle(), cast.from, cast.lift))
                     }
                     // Its circle burns where it is aimed.
@@ -7677,9 +7690,13 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                         game.build_view(&mut gfx, &camera, args.size, now);
                     }
                 }
-                // The wheel over the game master's lists and the editor, in lines (up is positive).
+                // The wheel over the game master's lists, the editor and the tree, in lines (up is
+                // positive).
                 "scroll" => {
-                    game.gm_scroll(target.x as f32, None, false);
+                    let lines = target.x as f32;
+                    if !game.gm_scroll(lines, None, false) {
+                        game.ui.scroll_tree(lines);
+                    }
                 }
                 "rdown" => {
                     game.ui.press_rows();
@@ -9770,13 +9787,18 @@ fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
     assert!(!game.hero.airborne() && game.hero.cell == from);
     let to = from + IVec2::new(2, 0);
     assert!(game.world.walkable(to));
+    game.update(1350.0);
     game.hero.walk_to(&game.world, to);
-    game.update(1950.0);
-    game.update(2000.0);
+    run_on(&mut game, 1400.0, 1450.0, 50.0);
     assert!(game.hero.is_moving());
+    // It stands a moment as it throws, then goes on where it was going.
+    run_on(&mut game, 1500.0, 1500.0, 50.0);
     let vortex = skill::SHURIKEN_VORTEX;
     assert!(struck(&game, vortex).is_empty(), "they are on their way");
-    run_on(&mut game, 2050.0, 2700.0, 50.0);
+    let stood = game.hero.pos;
+    run_on(&mut game, 1550.0, 1750.0, 50.0);
+    assert!(game.hero.pos == stood && game.hero.cell != to);
+    run_on(&mut game, 1800.0, 2250.0, 50.0);
     assert_eq!(struck(&game, vortex), [0]);
     assert_eq!(game.hero.cell, to);
 

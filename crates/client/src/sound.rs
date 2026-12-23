@@ -282,13 +282,14 @@ fn action_sound(
     stance: u32,
     action: u32,
 ) -> Option<&str> {
-    // ActionSound.ini omits Ninja Scythe (511) and solo Katana (601), and most
-    // stances only list 401..=403 even though attacks cycle through 404.
-    let fallback_stance = match stance {
-        511 => 510,
-        601 => 410,
+    // ActionSound.ini omits Ninja Scythe (511) and solo Katana (601) and has a pair of Katanas
+    // (672) thud like clubs, so they cut like the Ninja's epic pair (679). Most stances only
+    // list 401..=403 even though attacks cycle through 404.
+    let stance = match stance {
+        601 | 672 => 679,
         _ => stance,
     };
+    let fallback_stance = if stance == 511 { 510 } else { stance };
     let fallback_action = match action {
         404..=409 => 401 + (action - 401) % 3,
         _ => action,
@@ -304,24 +305,21 @@ fn action_sound(
     .find_map(|(s, a)| actions.get(&(body, s, a)).map(String::as_str))
 }
 
+/// The newer weapons are listed twice, the second time with their own sounds.
 fn parse_actions(data: &[u8]) -> HashMap<(u32, u32, u32), String> {
-    tq::ini(data)
-        .remove("")
-        .unwrap_or_default()
-        .into_iter()
-        .filter_map(|(k, v)| {
-            if v.is_empty() || v.eq_ignore_ascii_case("none") {
-                return None;
-            }
-            let mut it = k.split('.');
-            let (a, b, c) = (
-                it.next()?.parse().ok()?,
-                it.next()?.parse().ok()?,
-                it.next()?.parse().ok()?,
-            );
-            Some(((a, b, c), v))
-        })
-        .collect()
+    let mut actions = HashMap::new();
+    tq::ini_visit(data, |section, key, sound| {
+        let mut ids = key.split('.').map(|id| id.parse().ok());
+        if section.is_empty()
+            && !sound.is_empty()
+            && !sound.eq_ignore_ascii_case("none")
+            && let (Some(Some(body)), Some(Some(stance)), Some(Some(action))) =
+                (ids.next(), ids.next(), ids.next())
+        {
+            actions.insert((body, stance, action), sound.to_string());
+        }
+    });
+    actions
 }
 
 #[cfg(test)]
@@ -460,7 +458,7 @@ mod tests {
         );
         assert_eq!(
             action_sound(&actions, 3, 601, 401),
-            Some("sound/falchion_m01.wav")
+            Some("sound/ninja401_accack.wav")
         );
         assert_eq!(
             action_sound(&actions, 3, 420, 404),

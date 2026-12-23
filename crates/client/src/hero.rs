@@ -839,6 +839,7 @@ impl Hero {
             .goal
             .map(|(to, _)| to)
             .or(self.route.back().copied())
+            .or(self.far.filter(|&(_, leap)| !leap).map(|(to, _)| to))
             .filter(|_| self.chasing.is_none())?;
         let travel = if self.charge {
             Travel::Charge

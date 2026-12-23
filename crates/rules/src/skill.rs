@@ -320,6 +320,8 @@ pub const SHADOW_FADE_MS: f64 = 8.0 * 33.0;
 pub const FLURRY_RADIUS: f32 = 670.0;
 pub const WAVE_MS: f64 = 23.0 * 33.0;
 pub const VORTEX_MS: f64 = 19.0 * 33.0;
+/// How long each throw of the vortex stops its hero.
+pub const VORTEX_HOLD_MS: f64 = 300.0;
 
 /// Vertical lift of Monk action 921 (frames 4..=28, 792 ms) as a share of its 236 px peak.
 const KNOCKUP_ARC: [f32; 25] = [
