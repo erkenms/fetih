@@ -220,10 +220,17 @@ fn installs_then_downloads_only_what_changed() {
 
     // The game starts with its pack, and its program may run.
     let mut game = site.home.play().unwrap();
-    std::thread::sleep(Duration::from_millis(300));
-    let ran = fs::read_to_string(site.home.root.join("versions/1/ran")).unwrap();
     let pack = site.home.root.join("versions/1/pack");
-    assert_eq!(ran, format!("--pack {} --server play\n", pack.display()));
+    let told = format!("--pack {} --server play\n", pack.display());
+    let mut ran = String::new();
+    for _ in 0..200 {
+        ran = fs::read_to_string(site.home.root.join("versions/1/ran")).unwrap_or_default();
+        if ran == told {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert_eq!(ran, told);
     game.kill().unwrap();
     game.wait().unwrap();
     site.home.proven().unwrap();
