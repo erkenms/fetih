@@ -60,6 +60,8 @@ const KEY_RAISE: f32 = -1.0;
 /// A spell gone off darkens its slots' wells, the dark draining down from the top until it can
 /// go again; a wait of `COOL_COUNT_MS` or more counts down its seconds over it.
 const COOL_COUNT_MS: f64 = 3000.0;
+/// Lies under gear the hero can't wear.
+const UNFIT: [f32; 4] = [0.055, 0.006, 0.01, 0.72];
 /// A spell that made its hero wait this long lights up as it is ready, for so long.
 const READY_WAIT_MS: f64 = 1500.0;
 const READY_MS: f64 = 450.0;
@@ -2136,6 +2138,8 @@ pub struct Ui {
     /// The shop or bank opened the bag, so the bag closes with it.
     shop_bag: bool,
     pub shop_acts: Vec<ShopAct>,
+    /// The hero's class, level and body, to tell what it can wear.
+    wearer: (Profession, u32, u32),
     /// Sounds to play, each where the original's windows play it.
     pub sounds: Vec<&'static str>,
     pub item_acts: Vec<ItemAct>,
@@ -2579,6 +2583,7 @@ impl Ui {
             shop: None,
             shop_bag: false,
             shop_acts: Vec::new(),
+            wearer: (Profession(0), 0, 0),
             sounds: Vec::new(),
             item_acts: Vec::new(),
             subclass: false,
@@ -2874,6 +2879,7 @@ impl Ui {
         figure: impl FnOnce(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, Vec2, bool),
         view_figure: impl FnOnce(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, Vec2),
     ) {
+        self.wearer = (hero.profession, hero.level, hero.body);
         if self.screen != screen {
             self.screen = screen;
             self.fit_screen();
@@ -6698,6 +6704,15 @@ impl Ui {
     ) {
         let (pos, size) = grid_rect(f, pos, size);
         self.item_well(gfx, f, pos, size);
+        let (profession, level, body) = self.wearer;
+        let fits = |gear| {
+            rules::gear::can_equip(profession, level, stack.id, gear)
+                && rules::gear::cut_for(stack.id, body)
+        };
+        if Gear::of(stack.id).is_some_and(|gear| !fits(gear)) {
+            let line = Vec2::splat(f.hairline());
+            kit::fill(gfx, f, pos + line, size - 2.0 * line, UNFIT);
+        }
         self.framed_item(gfx, f, stack, pos, size, hovered);
     }
 
