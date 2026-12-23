@@ -921,17 +921,26 @@ fn quake(age: f64, times: Option<[f64; 3]>) -> f32 {
     }
 }
 
-/// Gives the hero `skills`, each active non-XP skill the row takes put in the first free slot as
-/// `CHero::AddMagic` does.
+/// Gives the hero `skills`: the row keeps those still known where they are, and each new active
+/// non-XP skill it takes goes in the first free slot as `CHero::AddMagic` does.
 fn teach(hero: &mut Hero, ui: &mut Ui, skills: Vec<skill::Skill>) {
-    hero.skills = skills;
+    let old = std::mem::replace(&mut hero.skills, skills);
     ui.inv.perseveres = hero.skills.iter().any(|s| s.id == skill::PERSEVERANCE_ID);
     let mut slotted = hero
         .skills
         .iter()
+        .filter(|s| !old.iter().any(|o| o.id == s.id))
         .filter(|s| ui.slottable(s.id) && ui.magics[&s.id].tab != skill::Tab::Xp)
         .map(|s| s.id);
-    ui.quick = std::array::from_fn(|_| slotted.next());
+    let mut row = ui.quick;
+    for slot in &mut row {
+        *slot = slot.filter(|id| hero.skills.iter().any(|s| s.id == *id));
+    }
+    for slot in row.iter_mut().filter(|slot| slot.is_none()) {
+        *slot = slotted.next();
+    }
+    ui.quick = row;
+    ui.store_skills();
 }
 
 /// The client's files, read over by the pack's upscaled copies, until the game ships with its
@@ -1062,6 +1071,7 @@ impl Game {
         ui.set_self_portrait(hero.body, hero.face);
         if !headless && let Some(dir) = support_dir() {
             ui.bar.keep_in(dir.join("item bars").join(&hero.name));
+            ui.keep_skills_in(dir.join("skill bars").join(&hero.name), &hero.skills);
             ui.keep_pm_in(
                 dir.join("blacklists").join(&hero.name),
                 dir.join("friends").join(&hero.name),

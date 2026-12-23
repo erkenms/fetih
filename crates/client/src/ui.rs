@@ -1951,6 +1951,8 @@ pub struct Ui {
     pub magics: HashMap<u32, Magic>,
     /// The spells in the skill row.
     pub quick: [Option<u32>; QUICK],
+    /// Where the hero's skill row is kept, if it is.
+    quick_file: Option<std::path::PathBuf>,
     /// The slot whose spell chooser is open.
     chooser: Option<usize>,
     /// A spell under the mouse button, and the slot it was taken from.
@@ -2409,6 +2411,7 @@ impl Ui {
             magics: crate::skill::load(vfs)?,
             prefs: Default::default(),
             quick: [None; QUICK],
+            quick_file: None,
             chooser: None,
             held: None,
             bar: bar::Bar::default(),
@@ -3453,6 +3456,7 @@ impl Ui {
             Some(j) => self.quick.swap(j, k),
             None => self.quick[k] = Some(id),
         }
+        self.store_skills();
     }
 
     /// `CXpCounterDown::ShowBlock` and `CDlgXp` (`0-189`)
@@ -7782,7 +7786,10 @@ impl Ui {
             .and_then(|key| key.strip_prefix("quick "))
             .and_then(|k| k.parse::<usize>().ok());
         match (from, to) {
-            (Some(from), Some(to)) => self.quick.swap(from, to),
+            (Some(from), Some(to)) => {
+                self.quick.swap(from, to);
+                self.store_skills();
+            }
             (None, Some(to)) => self.set_slot(to, id),
             _ => {}
         }

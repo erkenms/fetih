@@ -1,7 +1,7 @@
 //! The item bar, left of the mana orb: six small slots for what the bag holds and for what is
 //! used too seldom for the skill row, kept for each hero.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::*;
 use crate::skill;
@@ -119,13 +119,7 @@ impl Bar {
             .slots
             .map(|s| s.map_or("-".into(), Quick::key))
             .join(" ");
-        let written = file
-            .parent()
-            .map_or(Ok(()), std::fs::create_dir_all)
-            .and_then(|()| std::fs::write(file, text));
-        if let Err(e) = written {
-            eprintln!("keeping the item bar in {}: {e}", file.display());
-        }
+        write(file, text);
     }
 
     /// Puts `quick` in slot `k`, swapping it with the slot it was in.
@@ -135,6 +129,40 @@ impl Bar {
             None => self.slots[k] = Some(quick),
         }
         self.store();
+    }
+}
+
+fn write(file: &Path, text: String) {
+    let written = file
+        .parent()
+        .map_or(Ok(()), std::fs::create_dir_all)
+        .and_then(|()| std::fs::write(file, text));
+    if let Err(e) = written {
+        eprintln!("keeping {}: {e}", file.display());
+    }
+}
+
+impl Ui {
+    /// Takes the skill row kept in `file`, of the skills `known`, and keeps it there from now on.
+    pub fn keep_skills_in(&mut self, file: PathBuf, known: &[skill::Skill]) {
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            let mut ids = text.split_whitespace();
+            self.quick = std::array::from_fn(|_| {
+                let id = ids.next()?.parse().ok()?;
+                let known = known.iter().any(|s| s.id == id);
+                (known && self.slottable(id)).then_some(id)
+            });
+        }
+        self.quick_file = Some(file);
+    }
+
+    pub(crate) fn store_skills(&self) {
+        if let Some(file) = &self.quick_file {
+            let ids = self
+                .quick
+                .map(|s| s.map_or("-".into(), |id| id.to_string()));
+            write(file, ids.join(" "));
+        }
     }
 }
 
@@ -526,6 +554,32 @@ mod tests {
         ui.bar.chooser = Some(5);
         ui.activate("take skill:7003");
         assert_eq!((ui.bar.slots[5], ui.bar.chooser), (None, None));
+    }
+
+    #[test]
+    fn the_skill_row_keeps_its_order_as_skills_come_and_go() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let (ui, hero) = (&mut game.ui, &mut game.hero);
+        let skills = |ids: &[u32]| {
+            let skill = |&id| skill::Skill { id, level: 0 };
+            ids.iter().map(skill).collect::<Vec<_>>()
+        };
+        (ui.quick, hero.skills) = (Default::default(), Vec::new());
+        crate::teach(hero, ui, skills(&[1000, 1001]));
+        let file = std::env::temp_dir().join(format!("fetih-skills-{}", std::process::id()));
+        ui.keep_skills_in(file.clone(), &hero.skills);
+        ui.set_slot(3, 1000);
+        ui.set_slot(0, 1001);
+        crate::teach(hero, ui, skills(&[1000, 1001, 1002]));
+        let row = [Some(1001), Some(1002), None, Some(1000), None];
+        assert_eq!(ui.quick, row);
+        // The next time the hero comes in.
+        ui.quick = Default::default();
+        ui.keep_skills_in(file.clone(), &skills(&[1000, 1002]));
+        assert_eq!(ui.quick, [None, Some(1002), None, Some(1000), None]);
+        std::fs::remove_file(file).unwrap();
     }
 
     #[test]
