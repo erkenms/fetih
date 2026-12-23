@@ -1,6 +1,6 @@
-//! The status cards in the screen's top left (`CUserAttribMgr`, `ini/StatusTips.ini`): what is
-//! on the hero, each with its picture and, under the mouse, its name and how long it lasts. The
-//! Lucky Time card prays.
+//! The status cards in the screen's top left (`CUserAttribMgr`, `ini/StatusTips.ini`), each with
+//! its picture and, under the mouse, its name and how long it lasts: a row of the hero's own,
+//! where the Lucky Time card prays, and under it a row of the skills and ailments on it.
 
 use glam::Vec2;
 
@@ -8,11 +8,10 @@ use super::{Ui, index};
 use crate::kit::Pen;
 use crate::skill;
 
-/// `StatusTips.ini` `[Place]`: 5 × 5 cells of 30 px, 5 px apart.
+/// `StatusTips.ini` `[Place]`: cells of 30 px, 5 px apart.
 const AT: Vec2 = Vec2::new(30.0, 95.0);
 const CELL: f32 = 30.0;
 const STEP: f32 = 35.0;
-const ACROSS: usize = 5;
 /// How far the Lucky Time effect draws its card from where it plays.
 const LUCKY_OFF: Vec2 = Vec2::new(14.0, -3.0);
 /// The pictures fill 25 px of a 32 px texture.
@@ -38,6 +37,11 @@ pub enum Face {
 }
 
 impl Face {
+    /// Whether it's a skill's or an ailment's, for the second row.
+    fn effect(self) -> bool {
+        matches!(self, Self::Picture(_) | Self::Skill(_))
+    }
+
     /// What a click on it does.
     fn button(self) -> Option<&'static str> {
         match self {
@@ -101,16 +105,43 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
             add(face, named(id), Some(until));
         }
     }
-    if let Some(ult) = st.ult {
-        add(Skill(ult.id), named(ult.id), Some(ult.until));
+    // `ult` first: a cast shows before the server's word of it.
+    let ult = st.ult.map(|ult| (ult.id, ult.until));
+    let older = st.lasting.iter().copied();
+    let older = older.filter(|&(id, _)| ult.is_none_or(|(ult, _)| ult != id));
+    let block = st
+        .shield_block
+        .map(|(_, until)| (skill::SHIELD_BLOCK_ID, until));
+    let hides = (skill::INVISIBILITY, st.invisible_until);
+    for (id, until) in ult.into_iter().chain(older).chain(block).chain([hides]) {
+        add(Skill(id), named(id), Some(until));
     }
+    let poisoned = st.poison.map_or(0.0, |p| p.until());
     for (until, face, name) in [
-        (st.stunned_until, "giddy", "card_stunned"),
-        (st.disarmed_until, "fears", "card_disarmed"),
-        (st.slowed_until, "lowermove", "card_slowed"),
+        (poisoned, Skill(skill::TOXIC_FOG), "card_poisoned"),
+        (
+            st.bleeding_until,
+            Skill(skill::GAPING_WOUNDS),
+            "card_bleeding",
+        ),
+        (
+            st.broken_until,
+            Skill(skill::PENETRATION),
+            "card_armor_broken",
+        ),
+        (
+            st.no_potion_until,
+            Skill(skill::POISON_STAR),
+            "card_no_potions",
+        ),
+        (st.stunned_until, Picture("giddy"), "card_stunned"),
+        (st.disarmed_until, Picture("fears"), "card_disarmed"),
+        (st.slowed_until, Picture("lowermove"), "card_slowed"),
     ] {
-        add(Picture(face), data::text(name).into(), Some(until));
+        add(face, data::text(name).into(), Some(until));
     }
+    let spot = skill::BLACK_SPOT_ID;
+    add(Skill(spot), named(spot), Some(st.black_spot_until));
     cards
 }
 
@@ -119,8 +150,11 @@ impl Ui {
     pub(crate) fn show_cards(&mut self, pen: &mut Pen, cards: Vec<Card>, woman: bool) -> Vec2 {
         let now = self.clock;
         let size = Vec2::splat(CELL);
+        let mut across = [0.0, 0.0];
         for (i, card) in cards.iter().enumerate() {
-            let at = AT + STEP * Vec2::new((i % ACROSS) as f32, (i / ACROSS) as f32);
+            let row = usize::from(card.face.effect());
+            let at = AT + STEP * Vec2::new(across[row], row as f32);
+            across[row] += 1.0;
             let path = match card.face {
                 Face::Lucky => None,
                 Face::Flowers => Some(FLOWERS.into()),
@@ -180,6 +214,19 @@ mod tests {
         let st = rules::status::Status {
             barrier: Some((1, 1000.0)),
             reflect: on,
+            lasting: vec![(skill::FLY, 1000.0), (skill::SUPERMAN, 900.0)],
+            shield_block: on,
+            invisible_until: 1000.0,
+            poison: Some(rules::status::Poison {
+                share: 2,
+                every: 500.0,
+                next: 500.0,
+                left: 2,
+            }),
+            bleeding_until: 1000.0,
+            broken_until: 1000.0,
+            no_potion_until: 1000.0,
+            black_spot_until: 1000.0,
             ult: Some(rules::status::Ult {
                 id: skill::SUPERMAN,
                 start: 0.0,
@@ -191,8 +238,9 @@ mod tests {
             ..Default::default()
         };
         let cards = of(&st, 0.0);
-        assert_eq!(cards.len(), 10);
+        assert_eq!(cards.len(), 18);
         for card in cards {
+            assert!(card.left.is_none_or(|left| left == 1000.0), "{}", card.name);
             let path = match card.face {
                 Face::Lucky | Face::Free => continue,
                 Face::Flowers => Some(FLOWERS.into()),
@@ -202,6 +250,36 @@ mod tests {
                 Face::Skill(id) => game.ui.spell_picture(id).map(str::to_owned),
             };
             assert!(path.is_some_and(|p| game.vfs.exists(&p)), "{}", card.name);
+        }
+    }
+
+    #[test]
+    fn effects_keep_to_the_second_row() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let (mut gfx, _) = crate::offscreen(&game.vfs).unwrap();
+        let mut frame = crate::gfx::Frame::default();
+        let st = rules::status::Status {
+            stunned_until: 1000.0,
+            slowed_until: 1000.0,
+            ..Default::default()
+        };
+        for own in [0, 4, 9] {
+            let mut cards = of(&st, 0.0);
+            let effects = cards.split_off(4);
+            cards.resize_with(own, || Card {
+                face: Face::Free,
+                name: String::new(),
+                left: None,
+            });
+            cards.extend(effects);
+            game.ui.hot.clear();
+            let pen = &mut Pen::new(&mut gfx, &mut frame, 1.0);
+            game.ui.show_cards(pen, cards, false);
+            let at: Vec<Vec2> = game.ui.hot.iter().map(|hot| hot.1).collect();
+            let row = |n: usize, y: f32| (0..n).map(move |i| AT + STEP * Vec2::new(i as f32, y));
+            assert_eq!(at, row(own, 0.0).chain(row(2, 1.0)).collect::<Vec<_>>());
         }
     }
 

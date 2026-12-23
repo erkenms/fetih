@@ -326,6 +326,10 @@ card_left = "Remaining: %s"
 card_stunned = "Stunned"
 card_disarmed = "Can't attack"
 card_slowed = "Decelerated"
+card_poisoned = "Poisoned"
+card_bleeding = "Bleeding"
+card_armor_broken = "Armor broken"
+card_no_potions = "Can't drink potions"
 tip_lineage = "Lineage: %s"
 
 # Item kinds (`items.toml`).

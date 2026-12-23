@@ -126,7 +126,6 @@ pub(super) struct Fighter {
     pub bleed: Option<Bleed>,
     /// The life and mana each part of its potions still gives, the parts left and when the next is.
     pub potions: [Option<(u32, u32, u32, f64)>; 2],
-    pub broken_until: f64,
     pub steady_at: f64,
     /// It prays for Lucky Time as long as it holds its pose.
     pub praying: bool,
@@ -163,7 +162,7 @@ impl Fighter {
     /// Nothing ails it any more.
     pub(super) fn cleanse(&mut self) {
         self.status.cleanse();
-        (self.poisoner, self.bleed, self.broken_until) = (None, None, 0.0);
+        (self.poisoner, self.bleed) = (None, None);
     }
 
     #[cfg(test)]
@@ -194,7 +193,6 @@ impl Fighter {
             poisoner: None,
             bleed: None,
             potions: [None; 2],
-            broken_until: 0.0,
             steady_at: 0.0,
             praying: false,
             guards: false,
@@ -801,10 +799,11 @@ impl World {
                     return;
                 };
                 if broken {
-                    q.fight.broken_until = now + BREAK_MS;
+                    q.fight.status.broken_until = now + BREAK_MS;
                 }
                 if bleed.is_some() {
                     q.fight.bleed = bleed;
+                    q.fight.status.bleeding_until = now + f64::from(BLEED_BITES) * BLEED_EVERY_MS;
                 }
                 if slow {
                     q.fight.status.slowed_until = now + SLOW_MS;
@@ -1149,7 +1148,7 @@ impl World {
             // Armor piercing goes through that much of its defense.
             let piercing = self.players[&by].share(data::Gift::ArmorPiercing);
             let defense = p.fight.status.defense(stats.defense, now) * (100 - piercing) / 100;
-            let defense = if now < p.fight.broken_until {
+            let defense = if now < p.fight.status.broken_until {
                 defense * (100 - BREAK_SHARE) / 100
             } else {
                 defense
@@ -1189,7 +1188,7 @@ impl World {
         p.asked = None;
         p.gesture = 0;
         p.fight.status.reset();
-        p.fight.poisoner = None;
+        (p.fight.poisoner, p.fight.bleed) = (None, None);
         p.fight.potions = [None; 2];
         super::World::close_npc(&self.npcs, p);
         eprintln!("{} died", p.hero.name);
@@ -2023,7 +2022,7 @@ impl World {
             _ => lasts = None,
         }
         if let Some(until) = lasts {
-            st.ult = Some(Ult {
+            st.turn_on(Ult {
                 id: skill_id,
                 start: now,
                 until,
@@ -2839,8 +2838,9 @@ impl World {
         }
         if !knife {
             st.flurry_until = 0.0;
+            st.turn_off(BLADE_FLURRY);
         }
-        st.forget_cool(now);
+        st.forget_past(now);
         p.fit_life();
         let bite = Poison::tick(&mut p.fight.status.poison, p.hero.hp, now)
             .map(|bite| (u64::from(bite) * u64::from(100 - detox.min(100)) / 100).max(1) as u32);

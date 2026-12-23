@@ -18,6 +18,11 @@ pub struct Poison {
 }
 
 impl Poison {
+    /// When it bites last.
+    pub fn until(&self) -> f64 {
+        self.next + f64::from(self.left.saturating_sub(1)) * self.every
+    }
+
     /// What it takes of `hp` if it bites by `now`.
     pub fn tick(poison: &mut Option<Self>, hp: u32, now: f64) -> Option<u32> {
         if hp == 0 || poison.as_ref().is_some_and(|p| p.left == 0) {
@@ -109,6 +114,8 @@ pub struct Status {
     /// What its blows do more (Superman, Oblivion).
     pub strength: Timed,
     pub ult: Option<Ult>,
+    /// Every such skill on it, by magic type, and until when: a new `ult` ends none of them.
+    pub lasting: Vec<(u32, f64)>,
     /// The epic weapon its ultimate puts in both its hands.
     pub epic: Option<u32>,
     pub toughness: Timed,
@@ -129,6 +136,9 @@ pub struct Status {
     pub slowed_until: f64,
     /// It can't attack until then (Earthquake).
     pub disarmed_until: f64,
+    /// It bleeds, and its defense is broken, until then.
+    pub bleeding_until: f64,
+    pub broken_until: f64,
     /// Sends back this share of the blows it takes.
     pub reflect: Timed,
     /// Azure Shield takes this much more damage, until when.
@@ -148,6 +158,7 @@ impl Default for Status {
         Self {
             strength: None,
             ult: None,
+            lasting: Vec::new(),
             epic: None,
             toughness: None,
             shield_block: None,
@@ -165,6 +176,8 @@ impl Default for Status {
             stunned_until: 0.0,
             slowed_until: 0.0,
             disarmed_until: 0.0,
+            bleeding_until: 0.0,
+            broken_until: 0.0,
             reflect: None,
             barrier: None,
             luck: Luck::new(0.0, 0.0),
@@ -185,6 +198,7 @@ impl Status {
     pub fn shifted(&self, by: f64) -> Self {
         let t = |t: f64| if t == 0.0 { 0.0 } else { t + by };
         let timed = |x: Timed| x.map(|(share, until)| (share, until + by));
+        let each = |x: &[(u32, f64)]| x.iter().map(|&(id, until)| (id, until + by)).collect();
         Self {
             strength: timed(self.strength),
             ult: self.ult.map(|x| Ult {
@@ -192,6 +206,7 @@ impl Status {
                 until: x.until + by,
                 ..x
             }),
+            lasting: each(&self.lasting),
             epic: self.epic,
             toughness: timed(self.toughness),
             shield_block: timed(self.shield_block),
@@ -212,6 +227,8 @@ impl Status {
             stunned_until: t(self.stunned_until),
             slowed_until: t(self.slowed_until),
             disarmed_until: t(self.disarmed_until),
+            bleeding_until: t(self.bleeding_until),
+            broken_until: t(self.broken_until),
             reflect: timed(self.reflect),
             barrier: timed(self.barrier),
             luck: Luck {
@@ -221,11 +238,7 @@ impl Status {
             mounted: self.mounted,
             vigor: self.vigor,
             winded: self.winded,
-            cooldowns: self
-                .cooldowns
-                .iter()
-                .map(|&(id, until)| (id, until + by))
-                .collect(),
+            cooldowns: each(&self.cooldowns),
         }
     }
 
@@ -255,9 +268,23 @@ impl Status {
         }
     }
 
-    /// Cooldowns past are let go.
-    pub fn forget_cool(&mut self, now: f64) {
+    /// Cooldowns and lasting skills past are let go.
+    pub fn forget_past(&mut self, now: f64) {
         self.cooldowns.retain(|&(_, until)| now < until);
+        self.lasting.retain(|&(_, until)| now < until);
+    }
+
+    /// Skill `ult.id` goes on.
+    pub fn turn_on(&mut self, ult: Ult) {
+        self.lasting.retain(|&(id, _)| id != ult.id);
+        self.lasting.push((ult.id, ult.until));
+        self.ult = Some(ult);
+    }
+
+    /// Skill `id` goes off before its time.
+    pub fn turn_off(&mut self, id: u32) {
+        self.lasting.retain(|&(on, _)| on != id);
+        self.ult.take_if(|ult| ult.id == id);
     }
 
     /// `defense` with Iron Shirt.
@@ -312,6 +339,7 @@ impl Status {
     pub fn cleanse(&mut self) {
         self.poison = None;
         (self.stunned_until, self.slowed_until, self.disarmed_until) = (0.0, 0.0, 0.0);
+        (self.bleeding_until, self.broken_until) = (0.0, 0.0);
         self.no_potion_until = 0.0;
         self.black_spot_until = 0.0;
     }
@@ -474,7 +502,7 @@ mod tests {
             let now = step as f64 * 500.0;
             let skill_id = rng.range(1, 5) as u32;
             st.cool(skill_id, now + rng.range(100, 2000) as f64);
-            st.forget_cool(now);
+            st.forget_past(now);
             assert!(st.cooldowns.iter().all(|&(_, until)| until > now));
             for i in 0..st.cooldowns.len() {
                 for j in i + 1..st.cooldowns.len() {
@@ -496,6 +524,20 @@ mod tests {
         st.cleanse();
         assert!(st.poison.is_none() && st.no_potion_until == 0.0 && st.black_spot_until == 0.0);
         assert_eq!(st.reflect, Some((20, 999_999.0)));
+        let fly = Ult {
+            id: crate::skill::FLY,
+            start: 0.0,
+            until: 999_999.0,
+        };
+        let iron = Ult {
+            id: crate::skill::IRON_SHIRT,
+            ..fly
+        };
+        st.turn_on(fly);
+        st.turn_on(iron);
+        assert_eq!((st.ult, st.lasting.len()), (Some(iron), 2));
+        st.turn_off(fly.id);
+        assert_eq!((st.ult, st.lasting.len()), (Some(iron), 1));
         let vig = st.vigor;
         st.reset();
         assert_eq!(st.vigor, vig);

@@ -327,6 +327,10 @@ card_left = "Kalan: %s"
 card_stunned = "Sersemledi"
 card_disarmed = "Saldıramaz"
 card_slowed = "Yavaşladı"
+card_poisoned = "Zehirlendi"
+card_bleeding = "Kanıyor"
+card_armor_broken = "Zırhı kırıldı"
+card_no_potions = "İlaç içemez"
 tip_lineage = "Soy: %s"
 
 # Item kinds (`items.toml`).
