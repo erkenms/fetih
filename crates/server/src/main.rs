@@ -7,14 +7,14 @@ mod outbox;
 mod world;
 
 use std::collections::BTreeMap;
-use std::io::{BufReader, Write};
+use std::io::{self, BufReader, Read, Write};
 use std::net::{IpAddr, Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
 use net::{Down, Up};
@@ -24,12 +24,16 @@ use db::Db;
 use world::{Event, World};
 
 /// How long a connection has to log in.
-const LOGIN_WAIT: Duration = Duration::from_secs(10);
+const LOGIN_WAIT: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 10 });
 /// How long the hero select and creation screens may sit idle.
 const LOBBY_WAIT: Duration = Duration::from_secs(30 * 60);
 /// A playing client pings every two seconds: one silent for this long is gone, as when its
 /// network died or its computer sleeps.
 const PLAY_WAIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 60 });
+
+/// The messages a second a connection may send for long, and how many at once.
+const MESSAGES: f64 = 60.0;
+const BURST: f64 = 240.0;
 
 /// Connections one address may hold: a household's players.
 const PER_ADDRESS: usize = 8;
@@ -60,8 +64,11 @@ impl Drop for Waiting {
 /// Counts a connection, if its address and the waiting room have space for it.
 fn admit(ip: IpAddr) -> Option<Waiting> {
     let mut open = OPEN.lock().unwrap();
+    if WAITING.load(Ordering::Relaxed) >= MAX_WAITING {
+        return None;
+    }
     let held = open.entry(ip).or_default();
-    if *held >= PER_ADDRESS || WAITING.load(Ordering::Relaxed) >= MAX_WAITING {
+    if *held >= PER_ADDRESS {
         return None;
     }
     *held += 1;
@@ -145,6 +152,47 @@ fn main() -> Result<()> {
     world.run(rx)
 }
 
+/// What a connection sends, heard no longer than until `end`, however slowly it comes.
+struct Heard {
+    stream: TcpStream,
+    end: Option<Instant>,
+}
+
+impl Read for Heard {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        if let Some(end) = self.end {
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(io::ErrorKind::TimedOut.into());
+            }
+            self.stream.set_read_timeout(Some(left))?;
+        }
+        self.stream.read(buf)
+    }
+}
+
+/// Holds a connection to `MESSAGES`: one that sends more is read no faster.
+struct Pace {
+    left: f64,
+    at: Instant,
+}
+
+impl Pace {
+    fn new() -> Self {
+        Self {
+            left: BURST,
+            at: Instant::now(),
+        }
+    }
+
+    /// How long to wait before the next message.
+    fn wait(&mut self, now: Instant) -> Duration {
+        let gained = (now - self.at).as_secs_f64() * MESSAGES;
+        (self.left, self.at) = ((self.left + gained).min(BURST) - 1.0, now);
+        Duration::from_secs_f64((-self.left / MESSAGES).max(0.0))
+    }
+}
+
 /// Logs the connection in, then hands what it says to the world until it closes.
 fn serve(
     conn: u32,
@@ -154,8 +202,11 @@ fn serve(
     world: &Sender<Event>,
 ) -> Result<()> {
     stream.set_nodelay(true)?;
-    stream.set_read_timeout(Some(LOGIN_WAIT))?;
-    let mut reader = BufReader::new(stream.try_clone()?);
+    let mut reader = BufReader::new(Heard {
+        stream: stream.try_clone()?,
+        end: Some(Instant::now() + LOGIN_WAIT),
+    });
+    stream.set_write_timeout(Some(PLAY_WAIT))?;
     let mut writer = stream.try_clone()?;
     let mut waiting = Some(waiting);
     let Up::Login { ticket, build } = net::recv(&mut reader)? else {
@@ -176,10 +227,13 @@ fn serve(
     }
     // Choosing or making a hero takes as long as the player likes; it holds no login slot.
     waiting.take();
+    reader.get_mut().end = None;
     stream.set_read_timeout(Some(LOBBY_WAIT))?;
     let (heroes, slots) = db.roster(account)?;
     net::send(&mut writer, &Down::Roster { heroes, slots })?;
+    let mut pace = Pace::new();
     let name = loop {
+        thread::sleep(pace.wait(Instant::now()));
         let chosen = match net::recv(&mut reader)? {
             Up::Enter { name } => db
                 .owned(name.trim(), account)?
@@ -203,7 +257,6 @@ fn serve(
     };
     drop(waiting);
     stream.set_read_timeout(Some(PLAY_WAIT))?;
-    stream.set_write_timeout(Some(PLAY_WAIT))?;
     let (out, waiting) = outbox::outbox();
     thread::spawn(move || {
         let mut frames = Vec::new();
@@ -218,6 +271,7 @@ fn serve(
     })?;
     while let Ok(msg) = net::recv(&mut reader) {
         world.send(Event::Up { conn, msg })?;
+        thread::sleep(pace.wait(Instant::now()));
     }
     world.send(Event::Left { conn })?;
     Ok(())
@@ -384,6 +438,28 @@ mod tests {
         store::set_role(&c, "a@example.org", net::Role::Banned).unwrap();
         let (mut client, _world) = connect(&kept.file());
         assert_eq!(refused(login(&mut client, kept.ticket())), "banned");
+    }
+
+    #[test]
+    fn a_login_sent_byte_by_byte_runs_out_of_time() {
+        let kept = Accounts::new("trickle");
+        let (mut client, _world) = connect(&kept.file());
+        let start = Instant::now();
+        let slow = Duration::from_millis(100);
+        client.write_all(&[255, 0]).unwrap();
+        while client.write_all(&[0]).is_ok() && start.elapsed() < LOGIN_WAIT * 2 {
+            thread::sleep(slow);
+        }
+        assert!(start.elapsed() < LOGIN_WAIT * 2);
+    }
+
+    #[test]
+    fn a_flood_of_messages_is_read_at_a_steady_pace() {
+        let mut pace = Pace::new();
+        let now = pace.at;
+        let held = (0..BURST as u32 + 60).map(|_| pace.wait(now)).last();
+        assert_eq!(held, Some(Duration::from_secs(1)));
+        assert!(pace.wait(now + Duration::from_secs(10)).is_zero());
     }
 
     #[test]
