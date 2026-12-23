@@ -68,8 +68,8 @@ struct Layer {
     hot: std::ops::Range<usize>,
 }
 
-/// Lies under gear the hero can't wear.
-const UNFIT: [f32; 4] = [0.055, 0.006, 0.01, 0.72];
+/// Lies over gear the hero can't wear.
+const UNFIT: [f32; 4] = [0.0, 0.0, 0.0, 0.82];
 /// A spell that made its hero wait this long lights up as it is ready, for so long.
 const READY_WAIT_MS: f64 = 1500.0;
 const READY_MS: f64 = 450.0;
@@ -6829,11 +6829,10 @@ impl Ui {
             rules::gear::can_equip(profession, level, stack.id, gear)
                 && rules::gear::cut_for(stack.id, body)
         };
-        if Gear::of(stack.id).is_some_and(|gear| !fits(gear)) {
-            let line = Vec2::splat(f.hairline());
-            kit::fill(gfx, f, pos + line, size - 2.0 * line, UNFIT);
-        }
         self.framed_item(gfx, f, stack, pos, size, hovered);
+        if Gear::of(stack.id).is_some_and(|gear| !fits(gear)) {
+            kit::fill(gfx, f, pos, size, UNFIT);
+        }
     }
 
     fn framed_item(
