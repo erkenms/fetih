@@ -111,7 +111,7 @@ look = 39
 map = "twin_city"
 at = [384, 251]
 dir = 1
-face = 37
+face = 41
 fare = 1000
 pk_below = 30
 text = ["jail_offer"]
@@ -125,7 +125,7 @@ look = 29
 map = "jail"
 at = [35, 69]
 dir = 0
-face = 7
+face = 19
 pk_below = 100
 text = ["jail_rule"]
 destinations = [
@@ -151,7 +151,7 @@ look = 2
 map = "lottery_house"
 at = [37, 49]
 dir = 0
-face = 6
+face = 2
 fare = 0
 text = ["barber_offer"]
 destinations = [
@@ -469,7 +469,7 @@ look = 2
 map = "twin_city"
 at = [284, 276]
 dir = 1
-face = 6
+face = 2
 barber = true
 
 [matchmaker]
@@ -477,6 +477,7 @@ look = 603
 map = "desert_city"
 at = [462, 589]
 dir = 0
+face = 18
 matchmaker = true
 
 [florist]
