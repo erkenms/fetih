@@ -49,6 +49,7 @@ impl Ui {
 
     /// The blessing asked for was given: its gems are spent, and the item stays for the next.
     pub fn blessed(&mut self, now: f64) {
+        self.sounds.push("sound/AddPoint.wav");
         if let Some(b) = &mut self.bless {
             b.gems = 0;
             b.won_at = Some(now);

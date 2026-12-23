@@ -236,12 +236,20 @@ fn action_name(i: usize) -> String {
     }
 }
 
+const SIZES: [(u8, &str); 3] = [
+    (85, "settings_small"),
+    (100, "settings_medium"),
+    (120, "settings_large"),
+];
+
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
 pub(crate) struct Preferences {
     pub music: u8,
     pub effects: u8,
     pub fullscreen: bool,
+    /// How large the interface is, in percent.
+    pub interface: u8,
     pub shake: bool,
     pub players: bool,
     pub monsters: bool,
@@ -258,6 +266,7 @@ impl Default for Preferences {
             music: 100,
             effects: 100,
             fullscreen: false,
+            interface: 100,
             shake: true,
             players: true,
             monsters: true,
@@ -280,6 +289,7 @@ impl Preferences {
             .unwrap_or_default();
         prefs.music = prefs.music.min(100);
         prefs.effects = prefs.effects.min(100);
+        prefs.interface = prefs.interface.clamp(SIZES[0].0, SIZES[2].0);
         if (0..CONTROLS.len())
             .any(|i| !prefs.binding(i).allowed() || prefs.find(prefs.binding(i)) != Some(i))
         {
@@ -358,6 +368,7 @@ enum Control {
     Status,
     Kills,
     HoldAim,
+    Interface(u8),
     Language(data::Lang),
     Bind(usize),
     Reset,
@@ -391,7 +402,7 @@ impl Window {
         let size = Vec2::new(
             506.,
             match self.tab {
-                Tab::General => 376.,
+                Tab::General => 436.,
                 Tab::Controls => {
                     let rows = control(Action::Skill(0)) - control(Action::Attack);
                     145. + ROW_STEP * rows as f32
@@ -540,6 +551,10 @@ impl Game {
             Tab(tab) => {
                 w.tab = tab;
                 w.pending = None;
+            }
+            Interface(percent) => {
+                prefs.interface = percent;
+                self.save_settings();
             }
             Bind(i) => w.pending = Some(Pending::Listen(i)),
             Reset => w.pending = Some(Pending::Reset),
@@ -693,13 +708,24 @@ impl Game {
                 );
             }
             let row = content + Vec2::Y * 222.;
+            heading(&mut p, "settings_interface", row, 458.);
+            for (i, (percent, label)) in SIZES.into_iter().enumerate() {
+                p.pill(
+                    text(label),
+                    Control::Interface(percent),
+                    row + Vec2::new(i as f32 * 155., 24.),
+                    148.,
+                    prefs.interface == percent,
+                );
+            }
+            let row = content + Vec2::Y * 282.;
             heading(&mut p, "settings_language", row, 458.);
             for (i, lang) in data::Lang::ALL.into_iter().enumerate() {
                 p.pill(
                     lang.name(),
                     Control::Language(lang),
-                    row + Vec2::new(i as f32 * 158., 24.),
-                    152.,
+                    row + Vec2::new(i as f32 * 155., 24.),
+                    148.,
                     data::lang() == lang,
                 );
             }

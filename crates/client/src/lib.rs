@@ -886,8 +886,9 @@ fn hit_fx_ms(name: &str) -> f64 {
 /// The interface is `UI_HEIGHT` units tall on any screen, a unit `height / UI_HEIGHT` pixels in
 /// twentieths (so a glyph size recurs), so the HUD takes the same share of every screen
 /// whatever its pixels or inches.
-/// A screen too narrow for that shrinks it to stay `UI_MIN_WIDTH` units wide: narrower, the
-/// bottom rows run into the item bar and the steed button.
+/// The player's `percent` makes that share smaller or larger. A screen too narrow for that shrinks
+/// it to stay `UI_MIN_WIDTH` units wide: narrower, the bottom rows run into the item bar and the
+/// steed button.
 const UI_HEIGHT: f32 = 1060.0;
 const UI_MIN_WIDTH: f32 = 850.0;
 /// The world shows `WORLD_HEIGHT` of its pixels top to bottom at zoom 1, on any screen.
@@ -907,8 +908,8 @@ struct Glide {
 const GLIDE_HOLD_MS: f64 = 600.0;
 const GLIDE_MS: f64 = 1600.0;
 
-fn ui_scale((width, height): (u32, u32)) -> f32 {
-    let tall = (height as f32 / UI_HEIGHT * 20.0).round();
+fn ui_scale((width, height): (u32, u32), percent: u8) -> f32 {
+    let tall = (height as f32 / UI_HEIGHT * f32::from(percent) / 5.0).round();
     let wide = (width as f32 / UI_MIN_WIDTH * 20.0).floor();
     tall.min(wide).max(10.0) / 20.0
 }
@@ -926,11 +927,14 @@ fn the_hud_fits_any_window_the_game_allows() {
         for w in (660..2600).step_by(7) {
             for h in (590..1600).step_by(11) {
                 let size = (w * dpi, h * dpi);
-                let units = Vec2::new(size.0 as f32, size.1 as f32) / ui_scale(size);
-                assert!(
-                    units.x >= UI_MIN_WIDTH && units.y >= 1000.0,
-                    "{w}×{h} at {dpi}×: {units}"
-                );
+                // The windows are drawn for a screen 768 tall.
+                for (percent, least) in [(100, 1000.0), (120, 768.0)] {
+                    let units = Vec2::new(size.0 as f32, size.1 as f32) / ui_scale(size, percent);
+                    assert!(
+                        units.x >= UI_MIN_WIDTH && units.y >= least,
+                        "{w}×{h} at {dpi}×, {percent}%: {units}"
+                    );
+                }
             }
         }
     }
@@ -1040,7 +1044,7 @@ impl Game {
         let db = RoleDb::load(&vfs)?;
         let effects = EffectDb::load(&vfs)?;
         let mut ui = Ui::new(&vfs)?;
-        ui.scale = ui_scale(args.size);
+        ui.scale = ui_scale(args.size, ui.prefs.interface);
         ui.inv
             .restore(&saved.bag, &saved.worn, &saved.alt, saved.alt_on);
         ui.silver = saved.silver;
@@ -4591,7 +4595,7 @@ impl Game {
         } else {
             self.build(gfx, camera, size, now);
         }
-        let ui = ui_scale(size);
+        let ui = ui_scale(size, self.ui.prefs.interface);
         self.build_ui(gfx, camera, pixels / ui, ui, now);
     }
 
@@ -9367,7 +9371,7 @@ fn settle(
     game.build_view(gfx, &camera, size, now);
     let ui = Camera {
         origin: Vec2::ZERO,
-        scale: ui_scale(size),
+        scale: game.ui.scale,
     };
     let curtain = game.draw_curtain(gfx, size, now);
     let mut layers = vec![
@@ -9828,7 +9832,7 @@ impl App {
         }
         let ui = Camera {
             origin: Vec2::ZERO,
-            scale: ui_scale(size),
+            scale: self.game.ui.scale,
         };
         let view = out.texture.create_view(&Default::default());
         let curtain = self.game.draw_curtain(&mut s.gfx, size, now);
