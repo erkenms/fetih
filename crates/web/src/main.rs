@@ -2,7 +2,7 @@ mod characters;
 mod files;
 use std::collections::HashMap;
 use std::io::Read;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv6Addr};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -236,7 +236,12 @@ impl Shown {
 impl Site {
     /// False once `ip` has posted [`TRIES`] account forms within a minute.
     fn may_try(&self, ip: Option<IpAddr>) -> bool {
-        let Some(ip) = ip else { return true };
+        let ip = match ip {
+            None => return true,
+            // One home or machine has all the addresses of a /64.
+            Some(IpAddr::V6(ip)) => Ipv6Addr::from_bits(ip.to_bits() >> 64 << 64).into(),
+            Some(ip) => ip,
+        };
         let mut tries = self.tries.lock().unwrap();
         let now = Instant::now();
         tries.retain(|_, (since, _)| now.duration_since(*since).as_secs() < 60);
@@ -813,6 +818,11 @@ mod tests {
         let stopped = guess("198.51.100.1");
         assert_eq!((stopped.status, &*stopped.body), (429, "too_many_tries"));
         assert_eq!(guess("198.51.100.2").status, 403, "others may still try");
+        for i in 0..TRIES {
+            assert_eq!(guess(&format!("2001:db8::{i}")).status, 403);
+        }
+        assert_eq!(guess("2001:db8::ffff").status, 429, "the same network");
+        assert_eq!(guess("2001:db8:0:1::1").status, 403);
     }
 
     #[test]
