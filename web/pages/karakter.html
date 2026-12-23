@@ -11,6 +11,8 @@
 {% set sheet = hero.sheet %}
 <div class="sheet">
   <img width="{{ sheet.size[0] }}" height="{{ sheet.size[1] }}" src="data:image/png;base64,{{ sheet.image|safe }}" alt="{{ hero.name }} · Ekipman ve özellikler">
+  <img class="figure" data-rect="{{ sheet.figure.rect|join(',') }}" src="data:image/png;base64,{{ sheet.figure.image|safe }}" alt="">
+  <script type="application/json">{{ sheet.figure.json|safe }}</script>
   {% for tip in sheet.tips %}
   <button aria-label="{{ tip.name }}" data-rect="{{ tip.rect|join(',') }}">
     <img hidden width="{{ tip.size[0] }}" height="{{ tip.size[1] }}" src="data:image/png;base64,{{ tip.image|safe }}" alt="{{ tip.name }}">
@@ -18,5 +20,6 @@
   {% endfor %}
 </div>
 <script defer src="/profile.js"></script>
+<script defer src="/figure.js"></script>
 {% endcall %}
 {% endblock %}

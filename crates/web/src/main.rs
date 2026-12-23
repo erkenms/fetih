@@ -258,7 +258,7 @@ impl Site {
         }
         let file = if path.starts_with("/art/") {
             self.root.join("../assets/game/web").join(name)
-        } else if matches!(name, "site.css" | "clock.js" | "profile.js") {
+        } else if matches!(name, "site.css" | "clock.js" | "figure.js" | "profile.js") {
             self.root.join(name)
         } else {
             return Ok(None);

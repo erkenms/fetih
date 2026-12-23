@@ -376,6 +376,7 @@ th:last-child, td:last-child { text-align: right; }
 }
 .sheet img { height: auto; margin: 0; }
 .sheet > img { display: block; max-width: 100%; }
+.sheet .figure { position: absolute; pointer-events: none; }
 .sheet button {
   position: absolute;
   padding: 0;

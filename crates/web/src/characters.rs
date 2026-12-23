@@ -118,7 +118,12 @@ impl Profiles {
         let tips = sheet.tips.into_iter().map(|t| context! {
             name => t.name, rect => t.rect, size => t.size, image => STANDARD.encode(t.image),
         }).collect::<Vec<_>>();
-        let value = context! {size => sheet.size, image => STANDARD.encode(sheet.image), tips};
+        let figure = context! {
+            rect => sheet.figure.rect, image => STANDARD.encode(sheet.figure.image),
+            json => sheet.figure.json,
+        };
+        let value =
+            context! {size => sheet.size, image => STANDARD.encode(sheet.image), figure, tips};
         if self.cache.len() >= 32 {
             self.cache.pop_front();
         }

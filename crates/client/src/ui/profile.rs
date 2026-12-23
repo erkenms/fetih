@@ -1,6 +1,7 @@
 //! Offscreen equipment page with one transparent overlay per occupied slot.
 use super::*;
 use crate::{Camera, EffectDb, Model, gfx, sheet_figure};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use std::{
     sync::Arc,
     time::{Duration, Instant},
@@ -27,7 +28,10 @@ pub fn portrait(id: u16) -> Result<Option<Vec<u8>>> {
 
 fn png(img: image::RgbaImage) -> Result<Vec<u8>> {
     let mut buf = std::io::Cursor::new(Vec::new());
-    img.write_to(&mut buf, image::ImageFormat::Png)?;
+    use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+    let encoder =
+        PngEncoder::new_with_quality(&mut buf, CompressionType::Default, FilterType::Adaptive);
+    img.write_with_encoder(encoder)?;
     Ok(buf.into_inner())
 }
 
@@ -45,8 +49,20 @@ pub struct Character {
 
 pub struct Sheet {
     pub size: [u32; 2],
+    /// The page without its figure.
     pub image: Vec<u8>,
+    pub figure: Figure,
     pub tips: Vec<Tip>,
+}
+
+/// The figure that moves on the page, for the browser to draw.
+pub struct Figure {
+    /// Where on the page it moves.
+    pub rect: [f32; 4],
+    /// That part of the page with the figure standing on it.
+    pub image: Vec<u8>,
+    /// Its triangles in each frame, as `web/figure.js` reads them.
+    pub json: String,
 }
 
 pub struct Tip {
@@ -67,8 +83,9 @@ pub struct Renderer {
 // Pages show images at half their pixel size, sharp on 2x screens.
 const DPI: f32 = 2.0;
 
-/// Where on the page a figure moves, with the longest weapons: from where, and how big.
-const MOVES: [Vec2; 2] = [Vec2::new(0., 70.), Vec2::new(240., 310.)];
+/// Where on the page a figure moves, with the longest weapons and their glow: from where, and
+/// how big.
+const MOVES: [Vec2; 2] = [Vec2::ZERO, Vec2::new(300., 420.)];
 
 impl Renderer {
     pub fn new() -> Result<Self> {
@@ -111,25 +128,47 @@ impl Renderer {
         let origin = ui.at("0-131").context("equipment page")?;
         let end = ui.at("0-451").context("attributes")? + ui.size("0-451");
         let size = ui.size("0-131").max(end - origin);
-        let frames = model.frames(vfs, db, crate::SHEET_ACTION).max(1);
         let (from, area) = (origin + MOVES[0], MOVES[1]);
-        let at = (MOVES[0] * DPI).as_uvec2();
-        let image = animation(frames, at, |now| {
-            ui.clock = now;
+        let mut page = |figure: bool| {
             capture(gfx, |gfx, f| {
                 ui.hot.clear();
                 ui.load_meshes(gfx, (vfs, db));
                 ui.draw_sheet(&mut Pen::new(gfx, f, DPI), &hero, &stats);
+                if !figure {
+                    return (origin, size);
+                }
                 if let Some((feet, _)) = ui.figure() {
-                    sheet_figure(&mut model, vfs, db, effects, gfx, f, feet, now);
+                    sheet_figure(&mut model, vfs, db, effects, gfx, f, feet, 0.);
                 }
-                if now == 0. {
-                    (origin, size)
-                } else {
-                    (from, area)
-                }
+                (from, area)
             })
-        })?;
+        };
+        let (still, image) = (png(page(true)?)?, png(page(false)?)?);
+        let (feet, _) = ui.figure().context("figure")?;
+        // Triangles cut smaller are nine times the numbers to send.
+        let look = *gfx.look();
+        gfx.set_look(gfx::Graphics {
+            smoothing: 0,
+            ..look
+        });
+        let json = moves(
+            vfs,
+            model.frames(vfs, db, crate::SHEET_ACTION).max(1),
+            |i| {
+                let mut f = Frame::default();
+                let now = f64::from(i) * f64::from(crate::SHEET_FRAME_MS);
+                sheet_figure(&mut model, vfs, db, effects, gfx, &mut f, feet, now);
+                f
+            },
+            from,
+            gfx::ground_depth(feet, 0.),
+        )?;
+        gfx.set_look(look);
+        let figure = Figure {
+            rect: [MOVES[0].x, MOVES[0].y, area.x, area.y],
+            image: still,
+            json,
+        };
         let mut tips = Vec::new();
         for (key, at, area, _) in &ui.hot {
             if !key.starts_with("gear ") {
@@ -159,6 +198,7 @@ impl Renderer {
         Ok(Sheet {
             size: size.as_uvec2().to_array(),
             image,
+            figure,
             tips,
         })
     }
@@ -211,47 +251,87 @@ fn capture(
     }
 }
 
-// APNG replaces only the changing rectangle, keeping text and borders in the first frame. The
-// other frames are drawn only from `at` on.
-fn animation(
+/// The figure's `frames` as JSON. What frames share is said once: a mesh has the corners' places
+/// on the texture and its triangles, a frame where they are and their colours, each list being
+/// all of x, then of y, and so on, a number as its step from the one before.
+fn moves(
+    vfs: &Vfs,
     frames: u32,
-    at: glam::UVec2,
-    mut draw: impl FnMut(f64) -> Result<image::RgbaImage>,
-) -> Result<Vec<u8>> {
-    let mut prev = draw(0.)?;
-    let (w, h) = prev.dimensions();
-    let mut out = Vec::new();
-    let mut encoder = png::Encoder::new(&mut out, w, h);
-    encoder.set_color(png::ColorType::Rgba);
-    encoder.set_compression(png::Compression::Fast);
-    encoder.set_animated(frames, 0)?;
-    encoder.set_frame_delay(crate::SHEET_FRAME_MS, 1000)?;
-    let mut writer = encoder.write_header()?;
-    writer.write_image_data(&prev)?;
-    for i in 1..frames {
-        let next = draw(f64::from(i) * f64::from(crate::SHEET_FRAME_MS))?;
-        let (w, h) = next.dimensions();
-        if i == 1 {
-            prev = image::imageops::crop_imm(&prev, at.x, at.y, w, h).to_image();
-        }
-        let (mut x, mut y, mut right, mut bottom) = (w - 1, h - 1, 0, 0);
-        for (a, b, p) in next.enumerate_pixels() {
-            if p != prev.get_pixel(a, b) {
-                x = x.min(a);
-                y = y.min(b);
-                right = right.max(a);
-                bottom = b;
-            }
-        }
-        let width = right.saturating_sub(x) + 1;
-        let height = bottom.saturating_sub(y) + 1;
-        writer.reset_frame_position()?;
-        writer.set_frame_dimension(width, height)?;
-        writer.set_frame_position(at.x + x, at.y + y)?;
-        writer
-            .write_image_data(&image::imageops::crop_imm(&next, x, y, width, height).to_image())?;
-        prev = next;
+    mut draw: impl FnMut(u32) -> Frame,
+    from: Vec2,
+    depth: f32,
+) -> Result<String> {
+    fn place(all: &mut Vec<String>, new: String) -> usize {
+        all.iter().position(|old| *old == new).unwrap_or_else(|| {
+            all.push(new);
+            all.len() - 1
+        })
     }
-    writer.finish()?;
-    Ok(out)
+    fn list(numbers: impl Iterator<Item = i32>) -> String {
+        let mut last = 0;
+        let steps = numbers.map(|n| (n - std::mem::replace(&mut last, n)).to_string());
+        format!("[{}]", steps.collect::<Vec<_>>().join(","))
+    }
+    let (mut textures, mut meshes, mut shown) = (Vec::new(), Vec::new(), Vec::new());
+    for i in 0..frames {
+        let frame = draw(i);
+        let mut solids = Vec::new();
+        for s in frame.solids(from, depth) {
+            let v = &s.vertices;
+            let all = |of: fn(&gfx::Vertex) -> &[f32], scale: f32| {
+                let n = v.first().map_or(0, |v| of(v).len());
+                list((0..n).flat_map(|k| v.iter().map(move |v| (of(v)[k] * scale).round() as i32)))
+            };
+            let mesh = format!(
+                r#"{{"uv":{},"tris":{}}}"#,
+                all(|v| &v.uv, 4096.),
+                list(s.tris.iter().map(|&i| i as i32))
+            );
+            solids.push(format!(
+                r#"{{"kind":"{}","clamp":{},"texture":{},"mesh":{},"at":{},"color":{}}}"#,
+                s.kind,
+                s.clamp,
+                place(&mut textures, s.texture.to_owned()),
+                place(&mut meshes, mesh),
+                all(|v| &v.pos, 32.),
+                all(|v| &v.color, 256.),
+            ));
+        }
+        shown.push(format!("[{}]", solids.join(",")));
+    }
+    let textures = textures.iter().map(|path| texture(vfs, path));
+    Ok(format!(
+        r#"{{"ms":{},"textures":[{}],"meshes":[{}],"frames":[{}]}}"#,
+        crate::SHEET_FRAME_MS,
+        textures.collect::<Result<Vec<_>>>()?.join(","),
+        meshes.join(","),
+        shown.join(",")
+    ))
+}
+
+/// A texture as a string a browser opens as a picture.
+fn texture(vfs: &Vfs, path: &str) -> Result<String> {
+    let copy = vfs.hd(path).filter(|copy| copy.border == 0);
+    let (w, h, pixels) = match copy.and_then(|copy| copy.unpacked(0)) {
+        Some(whole) => whole,
+        None => {
+            let img = vfs.picture(path).with_context(|| path.to_owned())?;
+            (img.width, img.height, img.pixels)
+        }
+    };
+    let solid = pixels.as_chunks::<4>().0.iter().all(|p| p[3] > 250);
+    let img = image::RgbaImage::from_raw(w, h, pixels).context("texture size")?;
+    let mut buf = Vec::new();
+    let kind = if solid {
+        let img = image::DynamicImage::from(img).into_rgb8();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut buf, 90).encode_image(&img)?;
+        "jpeg"
+    } else {
+        buf = png(img)?;
+        "png"
+    };
+    Ok(format!(
+        r#""data:image/{kind};base64,{}""#,
+        STANDARD.encode(buf)
+    ))
 }

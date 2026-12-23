@@ -8,15 +8,17 @@ function hideTip() {
   active = null;
 }
 
-for (const slot of document.querySelectorAll(".sheet button")) {
-  const [x, y, w, h] = slot.dataset.rect.split(",").map(Number);
-  Object.assign(slot.style, {
+for (const part of document.querySelectorAll(".sheet [data-rect]")) {
+  const [x, y, w, h] = part.dataset.rect.split(",").map(Number);
+  Object.assign(part.style, {
     left: x / width * 100 + "%",
     top: y / height * 100 + "%",
     width: w / width * 100 + "%",
     height: h / height * 100 + "%",
   });
+}
 
+for (const slot of document.querySelectorAll(".sheet button")) {
   const tip = slot.querySelector("img");
   let px, py;
   function position() {

@@ -188,6 +188,15 @@ impl RoleMesh {
     }
 }
 
+/// A draw of a role or an effect: see [`Frame::solids`].
+pub struct Solid<'a> {
+    pub kind: &'static str,
+    pub clamp: bool,
+    pub texture: &'a str,
+    pub vertices: Vec<Vertex>,
+    pub tris: Vec<u32>,
+}
+
 #[derive(Default)]
 pub struct MonsterMesh {
     pub mesh: RoleMesh,
@@ -623,6 +632,49 @@ impl Frame {
         self.mesh(&mesh, None, Vec2::ZERO, depth);
         mesh.clear();
         self.role = mesh;
+    }
+
+    /// Its roles and effects as triangles for another program to draw: x and y in pixels from
+    /// `from`, z in view depth from `depth`.
+    pub fn solids(&self, from: Vec2, depth: f32) -> Vec<Solid<'_>> {
+        let solid = |d: &Draw| {
+            let kind = match d.kind {
+                Kind::Opaque => "opaque",
+                Kind::AlphaDepth => "depth",
+                Kind::Alpha => "alpha",
+                Kind::EffectAlpha => "over",
+                Kind::EffectAdd => "add",
+                Kind::EffectRaw => "raw",
+                _ => return None,
+            };
+            let place = (d.place.checked_sub(1)).map_or(Place::STILL, |i| self.places[i as usize]);
+            let mut vertices = Vec::new();
+            let mut seen = HashMap::new();
+            let range = d.first as usize..(d.first + d.count) as usize;
+            let tris = self.indices[range].iter().map(|&i| {
+                *seen.entry(i).or_insert_with(|| {
+                    let mut v = self.vertices[i as usize];
+                    let z = place.depth + v.pos[2] * place.scale;
+                    v.pos = [
+                        v.pos[0] + place.at[0] - from.x,
+                        v.pos[1] + place.at[1] - from.y,
+                        (z - 0.5) * DEPTH_SPAN + self.depth_origin - depth,
+                    ];
+                    v.color[..3].iter_mut().for_each(|c| *c *= place.light);
+                    vertices.push(v);
+                    vertices.len() as u32 - 1
+                })
+            });
+            let tris = tris.collect();
+            Some(Solid {
+                kind,
+                clamp: d.clamp_uv,
+                texture: &self.names[d.name.0 as usize..d.name.1 as usize],
+                vertices,
+                tris,
+            })
+        };
+        self.draws.iter().filter_map(solid).collect()
     }
 
     pub fn monster(&mut self, slot: usize, at: Vec2, depth: f32) {

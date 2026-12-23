@@ -13,7 +13,7 @@ rules = { path = "../rules" }
 fontdue.workspace = true
 glam.workspace = true
 image.workspace = true
-png = "0.18"
+base64 = "0.22"
 pollster.workspace = true
 rodio.workspace = true
 net = { path = "../net" }
