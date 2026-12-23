@@ -7443,6 +7443,27 @@ impl Ui {
             self.text_tip(gfx, f, &tip, dpi);
             return;
         }
+        let gauge = match self.hit(self.mouse) {
+            Some("0-orb") => {
+                let stats = hero.stats(self.worn_items());
+                let (key, now, most) = if self.mouse.x < self.screen.x / 2.0 {
+                    ("tip_life", hero.hp, stats.max_hp)
+                } else {
+                    ("tip_mana", hero.mp, stats.max_mp)
+                };
+                let shown = format!("{} / {}", data::number(now), data::number(most));
+                Some(data::text(key).replace("%s", &shown))
+            }
+            Some("0-xp") => {
+                let charge = data::percent((hero.xp_shown.clamp(0.0, 1.0) * 100.0) as u32);
+                Some(data::text("tip_charge").replace("%s", &charge))
+            }
+            _ => None,
+        };
+        if let Some(gauge) = gauge {
+            self.text_tip(gfx, f, &[gauge], dpi);
+            return;
+        }
         if self.hit(self.mouse) == Some("vigor") {
             let vigor = format!("{}/{}", hero.vigor_shown.round() as u32, hero.max_vigor);
             self.text_tip(
