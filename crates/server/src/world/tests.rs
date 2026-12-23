@@ -1810,6 +1810,19 @@ fn a_game_master_no_more_loses_the_role_by_a_login_over_its_own() {
 }
 
 #[test]
+fn a_flood_of_chat_is_not_passed_on() {
+    let Some((mut world, _, two)) = duel(2, &[], &[]) else {
+        return;
+    };
+    two.forget();
+    for _ in 0..50 {
+        world.says(1, net::WORLD_CHAT, "", "hi");
+    }
+    let said = two.try_iter().filter(|m| matches!(m, Down::Said { .. }));
+    assert_eq!(said.count(), 8);
+}
+
+#[test]
 fn a_stunned_hero_neither_swings_nor_casts() {
     const THUNDER: u32 = 1000;
     let Some((mut world, _, two)) = duel(1, &[THUNDER], &[]) else {

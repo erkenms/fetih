@@ -102,6 +102,9 @@ const GROUND_MS: f64 = 60_000.0;
 const LOOT_OWNER_MS: f64 = 20_000.0;
 /// How often a team hears how its members are.
 const TEAM_STATES_MS: f64 = 400.0;
+/// What a line of chat takes of a hero's time to talk, and how much of that it may owe.
+const SAY_MS: f64 = 1000.0;
+const SAY_DEBT_MS: f64 = 8000.0;
 const BAG_FULL: &str = "bag_full";
 const NO_SILVER: &str = "no_silver";
 
@@ -571,6 +574,8 @@ struct Player {
     requests: [Option<Request>; 2],
     /// Candidates shown on the open marriage NPC dialog, matched by option index.
     marry_candidates: Vec<u32>,
+    /// Until when what it said takes.
+    said_until: f64,
     /// Its name is blue until then.
     crime_until: f64,
     /// When it next loses PK points.
@@ -1264,6 +1269,7 @@ impl World {
             team_states: Vec::new(),
             requests: [None; 2],
             marry_candidates: Vec::new(),
+            said_until: 0.0,
             crime_until: 0.0,
             pk_decay_at: self.now() + rules::pk::DECAY_MS,
         };
@@ -3085,6 +3091,14 @@ impl World {
                     return;
                 }
                 let to = typed(&to, 32);
+                let now = self.now();
+                let p = self.player(conn);
+                let until = p.said_until.max(now) + SAY_MS;
+                if until > now + SAY_DEBT_MS {
+                    p.notice("chat_too_fast");
+                    return;
+                }
+                p.said_until = until;
                 let p = &self.players[&conn];
                 let channel = match channel {
                     net::TALK_CHAT | net::GHOST_CHAT if p.dead() && to.is_empty() => {
