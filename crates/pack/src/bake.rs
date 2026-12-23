@@ -531,10 +531,10 @@ fn bleed(img: &Rgba) -> Rgba {
                     }
                 }
             }
-            if n > 0 {
-                *known = true;
-                for c in 0..3 {
-                    px[i * 4 + c] = (sum[c] / n) as u8;
+            for c in 0..3 {
+                if let Some(mean) = sum[c].checked_div(n) {
+                    *known = true;
+                    px[i * 4 + c] = mean as u8;
                 }
             }
         }

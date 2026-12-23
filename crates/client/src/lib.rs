@@ -316,6 +316,17 @@ impl Cast {
         }
     }
 
+    fn has_struck(&self, target: Target) -> bool {
+        self.struck.iter().any(|&(t, _)| t == Some(target))
+    }
+
+    /// Goes on to its next pulse, `gap` later.
+    fn pulse_again(&mut self, gap: f64) {
+        self.pulses -= 1;
+        self.land += gap;
+        self.wound += gap;
+    }
+
     fn strike(&mut self, hits: Vec<Target>, now: f64) {
         self.struck
             .extend(hits.into_iter().map(|target| (Some(target), now)));
@@ -1269,7 +1280,7 @@ impl Game {
                     || self.ui.picking_trader
                     || self.ui.gifts.picking.is_some()
                     || self.ui.picking_team.is_some()
-                    || !peer.hero.dead() && self.may_attack(peer)
+                    || self.hostile(u, meant).is_some()
                     || self.booth_of(peer.id).is_some()
             }
             Unit::Monster(i) => self.may_attack_monster(&self.monsters[i], meant),
@@ -1308,11 +1319,8 @@ impl Game {
         {
             let id = self.online.peers[i].id;
             self.ui.picking_team = None;
-            self.send(net::Up::Team(if invite {
-                net::TeamAction::Invite(id)
-            } else {
-                net::TeamAction::Join(id)
-            }));
+            use net::TeamAction::{Invite, Join};
+            self.send(net::Up::Team(if invite { Invite(id) } else { Join(id) }));
             return true;
         }
         if !self.hero.dead()
@@ -1344,14 +1352,12 @@ impl Game {
                 return true;
             }
             if !peer.hero.dead() && self.may_attack(peer) {
-                self.target = None;
-                self.pickup = None;
+                self.leave_be();
                 self.foe = Some(id);
                 return true;
             }
             if let Some(booth) = self.booth_of(id) {
-                self.target = None;
-                self.pickup = None;
+                self.leave_be();
                 self.send_synced(net::Up::NpcTalk(self.online.npcs[booth].id));
                 return true;
             }
@@ -1363,8 +1369,7 @@ impl Game {
             if !booth {
                 n.greet(now, self.hero.pos);
             }
-            self.target = None;
-            self.pickup = None;
+            self.leave_be();
             self.pending_booth = None;
             if booth && owner.is_none() {
                 self.ui.booth_ask = Some(id);
@@ -1612,36 +1617,47 @@ impl Game {
         }
     }
 
-    /// The foe under a world point that the hero may attack, guards if `meant`.
-    fn hostile_at(&self, p: Vec2, meant: bool) -> Option<Target> {
-        let hostile = |u| match u {
+    /// `u` as a foe the hero may attack now, a guard if `meant`.
+    fn hostile(&self, u: Unit, meant: bool) -> Option<Target> {
+        match u {
             Unit::Peer(i) => {
                 let peer = &self.online.peers[i];
                 (!peer.hero.dead() && self.may_attack(peer)).then_some(Target::Peer(peer.id))
             }
-            Unit::Monster(i) => self
-                .may_attack_monster(&self.monsters[i], meant)
-                .then_some(Target::Monster(i)),
+            Unit::Monster(i) => {
+                let m = &self.monsters[i];
+                (m.alive() && self.may_attack_monster(m, meant)).then_some(Target::Monster(i))
+            }
             Unit::Hero | Unit::Npc(_) => None,
-        };
-        self.unit_at(p, |u| hostile(u).is_some()).and_then(hostile)
+        }
+    }
+
+    /// Every such foe in sight, monsters first.
+    fn hostile_units(&self, meant: bool) -> impl Iterator<Item = (Unit, Target)> + '_ {
+        let monsters = (0..self.monsters.len()).map(Unit::Monster);
+        let units = monsters.chain((0..self.online.peers.len()).map(Unit::Peer));
+        units.filter_map(move |u| Some((u, self.hostile(u, meant)?)))
+    }
+
+    /// The foe under a world point that the hero may attack, guards if `meant`.
+    fn hostile_at(&self, p: Vec2, meant: bool) -> Option<Target> {
+        let unit = self.unit_at(p, |u| self.hostile(u, meant).is_some())?;
+        self.hostile(unit, meant)
     }
 
     /// The hostile a spell for one role takes at `p`: the one there, else the nearest beside it.
     fn hostile_near(&self, p: Vec2, meant: bool) -> Option<Target> {
         /// World pixels from the mouse to a figure.
         const NEAR: f32 = 32.0;
+        let far = |u| match u {
+            Unit::Monster(i) => self.monsters[i].distance(p),
+            Unit::Peer(i) => self.online.peers[i].hull.distance(p),
+            Unit::Hero | Unit::Npc(_) => f32::INFINITY,
+        };
         self.hostile_at(p, meant).or_else(|| {
-            let foes = (self.monsters.iter().enumerate())
-                .filter(|(_, m)| m.alive() && self.may_attack_monster(m, meant))
-                .map(|(i, m)| (Target::Monster(i), m.distance(p)));
-            let peers = (self.online.peers.iter())
-                .filter(|p| !p.hero.dead() && self.may_attack(p))
-                .map(|peer| (Target::Peer(peer.id), peer.hull.distance(p)));
-            foes.chain(peers)
-                .filter(|&(_, far)| far < NEAR)
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(target, _)| target)
+            let foes = self.hostile_units(meant).map(|(u, t)| (t, far(u)));
+            let near = foes.filter(|&(_, far)| far < NEAR);
+            near.min_by(|a, b| a.1.total_cmp(&b.1)).map(|(t, _)| t)
         })
     }
 
@@ -1652,13 +1668,15 @@ impl Game {
     }
 
     fn hostiles(&self) -> impl Iterator<Item = (Target, IVec2, Vec2)> + '_ {
-        let monsters = (self.monsters.iter().enumerate())
-            .filter(|(_, m)| m.alive() && self.may_attack_monster(m, self.spell_guards))
-            .map(|(i, m)| (Target::Monster(i), m.cell, m.pos));
-        let peers = (self.online.peers.iter())
-            .filter(|p| !p.hero.dead() && self.may_attack(p))
-            .map(|p| (Target::Peer(p.id), p.hero.cell, p.hero.pos));
-        monsters.chain(peers)
+        let foes = self.hostile_units(self.spell_guards);
+        foes.filter_map(|(u, target)| match u {
+            Unit::Monster(i) => Some((target, self.monsters[i].cell, self.monsters[i].pos)),
+            Unit::Peer(i) => {
+                let hero = &self.online.peers[i].hero;
+                Some((target, hero.cell, hero.pos))
+            }
+            Unit::Hero | Unit::Npc(_) => None,
+        })
     }
 
     /// The hostiles where they are drawn, in cells.
@@ -2452,7 +2470,7 @@ impl Game {
                     && trailing < distance
                     && distance <= leading
                     && (!wave || forward.dot(delta) >= distance * 0.5)
-                    && !cast.struck.iter().any(|&(target, _)| target == Some(hit))
+                    && !cast.has_struck(hit)
             })
             .take(28 - cast.struck.len())
             .map(|(hit, _, _)| hit)
@@ -2540,9 +2558,7 @@ impl Game {
         if done {
             let cast = &mut self.casts[c];
             if cast.pulses > 1 && cast.land + gap < self.hero.vortex_until {
-                cast.pulses -= 1;
-                cast.land += gap;
-                cast.wound += gap;
+                cast.pulse_again(gap);
                 cast.front = -1.0;
             } else {
                 cast.finish(now);
@@ -2563,52 +2579,37 @@ impl Game {
         };
         let (id, level, from, start) = (cast.id, cast.level, cast.from, cast.start);
         let sort = self.ui.magics[&id].sort;
-        let (cross, shot) = (sort == skill::CROSS, sort == skill::SKILL_SHOT);
-        let art = &self.ui.magics[&id].ranks[level].art;
+        let rank = &self.ui.magics[&id].ranks[level];
+        let art = &rank.art;
         // A skill shot leaves as its chant ends.
-        let age = now - if shot { cast.land } else { start };
+        let (leaves, impact_ms, width) = match sort {
+            skill::SKILL_SHOT => (cast.land, 0.0, skill::SHOT_WIDTH),
+            skill::CROSS => (start, art.trace_delay, rank.range as f32),
+            _ => (start, skill::LINE_IMPACT_MS, skill::LINE_WIDTH),
+        };
+        let age = now - leaves;
         if age < 0.0 {
             return;
         }
-        let impact_ms = if shot {
-            0.0
-        } else if cross {
-            art.trace_delay
-        } else {
-            skill::LINE_IMPACT_MS
-        };
         let start_c = self.world.cell_at(from);
         let dir = (aim_c - start_c).normalize_or_zero();
         let reach = reach as f32;
-        let front = |along: f32| {
-            if shot {
-                f64::from(along) * skill::SHOT_CELL_MS
-            } else if cross {
+        let front = |along: f32| match sort {
+            skill::SKILL_SHOT => f64::from(along) * skill::SHOT_CELL_MS,
+            skill::CROSS => {
                 f64::from(rules::geo::screen(dir * along).length()) / skill::CROSS_PIXELS_PER_MS
-            } else {
-                skill::line_front_ms(along, reach)
             }
+            _ => skill::line_front_ms(along, reach),
         };
         if self.casts[c].targets.is_none() {
             let sound = art.sound.clone();
             self.sound.impact(&self.vfs, &sound, now);
-            let width = if shot {
-                skill::SHOT_WIDTH
-            } else if cross {
-                self.ui.magics[&id].ranks[level].range as f32
-            } else {
-                skill::LINE_WIDTH
-            };
             self.casts[c].line = self.in_line(start_c, aim_c, reach, width);
             self.casts[c].targets = Some(Vec::new());
         }
-        let ready: Vec<_> = self.casts[c]
-            .line
-            .iter()
-            .filter(|&&(t, along)| {
-                age >= front(along) + impact_ms
-                    && !self.casts[c].struck.iter().any(|&(s, _)| s == Some(t))
-            })
+        let cast = &self.casts[c];
+        let ready: Vec<_> = (cast.line.iter())
+            .filter(|&&(t, along)| age >= front(along) + impact_ms && !cast.has_struck(t))
             .map(|&(t, _)| t)
             .filter(|&t| self.hostiles().any(|(h, ..)| h == t))
             .collect();
@@ -2682,18 +2683,10 @@ impl Game {
                 }
                 continue;
             }
-            let Cast {
-                id,
-                level,
-                aim,
-                land,
-                wound,
-                from,
-                start,
-                dest,
-                dragged,
-                ..
-            } = self.casts[c];
+            let cast = &self.casts[c];
+            let (id, level, aim, from, dest) =
+                (cast.id, cast.level, cast.aim, cast.from, cast.dest);
+            let (start, land, wound) = (cast.start, cast.land, cast.wound);
             let Some(magic) = self.ui.magics.get(&id) else {
                 continue;
             };
@@ -2738,7 +2731,7 @@ impl Game {
                         let pct = (5000 / dist_sq).clamp(40, 250) as f32;
                         self.hero.r_weapon_scale = 100.0 / pct;
                     }
-                    if !dragged && age >= skill::DRAG_HOOK_MS {
+                    if !self.casts[c].dragged && age >= skill::DRAG_HOOK_MS {
                         self.casts[c].dragged = true;
                         if let Target::Monster(i) = target
                             && self.monsters[i].alive()
@@ -2930,9 +2923,7 @@ impl Game {
                     (_, skill::DANCE) => pulse_delay,
                     _ => skill::STORM_PULSE_MS,
                 };
-                cast.pulses -= 1;
-                cast.land += gap;
-                cast.wound += gap;
+                cast.pulse_again(gap);
                 cast.targets = None;
                 cast.wounded = false;
             }
@@ -2978,21 +2969,18 @@ impl Game {
         match sort {
             skill::WHIRLWIND_KICK | skill::DANCE => self.knock_up(monster, cell, Some(from), now),
             skill::GALE_BOMB | skill::DASH_HIT => {
-                let origin = if sort == skill::GALE_BOMB {
-                    self.aim_cell(aim)
-                        .unwrap_or_else(|| self.world.world_to_cell(from))
+                let (origin, steps, motion, face) = if sort == skill::GALE_BOMB {
+                    let aimed = self.aim_cell(aim);
+                    let origin = aimed.unwrap_or_else(|| self.world.world_to_cell(from));
+                    let centre = self.world.cell_to_world(origin);
+                    (origin, 6, Displacement::Blast, centre)
                 } else {
-                    self.hero.cell
+                    (self.hero.cell, 2, Displacement::Knockback, from)
                 };
                 let away = if cell == origin {
                     cell - self.hero.cell
                 } else {
                     cell - origin
-                };
-                let (steps, motion, face) = if sort == skill::GALE_BOMB {
-                    (6, Displacement::Blast, self.world.cell_to_world(origin))
-                } else {
-                    (2, Displacement::Knockback, from)
                 };
                 let to = self.walkable_line(cell, away.as_vec2(), steps);
                 self.monsters[monster].displace(now, to, motion, Some(face), &self.vfs, &self.db);
@@ -3029,11 +3017,10 @@ impl Game {
 
     fn fatal_fx(&mut self, i: usize, killed: bool, now: f64) {
         self.sound.play(&self.vfs, "sound/koattack.wav");
-        self.hit_fx
-            .push((Some(Target::Monster(i)), "endurexpattack".into(), now));
-        if killed {
+        let death = killed.then_some("endurexpdeath");
+        for name in ["endurexpattack"].into_iter().chain(death) {
             self.hit_fx
-                .push((Some(Target::Monster(i)), "endurexpdeath".into(), now));
+                .push((Some(Target::Monster(i)), name.into(), now));
         }
     }
 
@@ -5551,13 +5538,7 @@ impl Game {
                 Pointer::Sight
             }
         } else if let Some(u) = self.unit_at(world_mouse, |u| self.clickable(u, self.ctrl)) {
-            let fights = match u {
-                Unit::Peer(i) => {
-                    let peer = &self.online.peers[i];
-                    !peer.hero.dead() && self.may_attack(peer)
-                }
-                _ => matches!(u, Unit::Monster(_)),
-            };
+            let fights = self.hostile(u, self.ctrl).is_some();
             if fights {
                 Pointer::Attack
             } else {
@@ -6727,8 +6708,6 @@ fn join(web: &str, server: &str, session: &str) -> Result<online::Lobby> {
 
 /// The screens before the game, and the connection they lead to.
 struct Front {
-    web: String,
-    server: String,
     /// The first screen: signing in, then choosing a hero; it goes over the game as it
     /// starts.
     select: Option<Box<select::Select>>,
@@ -6770,8 +6749,6 @@ impl Front {
             });
         let select = select::Select::new(vfs.clone(), &saved.email, "", 0.0)?;
         let mut front = Self {
-            web: args.web.clone(),
-            server: args.server.clone(),
             select: Some(Box::new(select)),
             create: None,
             lobby: None,
@@ -6833,7 +6810,7 @@ impl Front {
         let Some(session) = self.login() else {
             return;
         };
-        let (web, server) = (self.web.clone(), self.server.clone());
+        let (web, server) = (self.args.web.clone(), self.args.server.clone());
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
             loop {
@@ -6867,7 +6844,7 @@ impl Front {
         let Some(session) = self.login() else {
             return;
         };
-        self.joined(join(&self.web, &self.server, &session), now);
+        self.joined(join(&self.args.web, &self.args.server, &session), now);
     }
 
     /// What came of the login, the current or the saved one.
@@ -6892,7 +6869,7 @@ impl Front {
     }
 
     fn sign_in(&mut self, ticket: &str, email: &str, remember: bool, now: f64) -> Result<()> {
-        let lobby = online::Online::login(&self.server, ticket)?;
+        let lobby = online::Online::login(&self.args.server, ticket)?;
         self.enter_lobby(lobby, email, remember, now);
         Ok(())
     }
@@ -6913,7 +6890,7 @@ impl Front {
     /// Ends this sign-in's login on the website.
     fn forget(&mut self) {
         if let Some(session) = self.session.take() {
-            let _ = online::forget(&self.web, &session);
+            let _ = online::forget(&self.args.web, &session);
         }
     }
 
@@ -7000,17 +6977,19 @@ impl Front {
     /// Acts on what the player decided. Only a broken screen is an error; what the website
     /// or the server refuse, the screens say.
     fn decide(&mut self, decided: Option<Decided>, now: f64) -> Result<()> {
+        use Decided::{Create, Select};
+        use select::Outcome::*;
         let Some(decided) = decided else {
             return Ok(());
         };
         match decided {
-            Decided::Select(select::Outcome::SignIn {
+            Select(SignIn {
                 email,
                 password,
                 remember,
             }) => {
                 // Always a login to keep, so "Save Account" can still be turned on.
-                let signed = online::ticket(&self.web, &email, &password, true).and_then(
+                let signed = online::ticket(&self.args.web, &email, &password, true).and_then(
                     |(ticket, session)| {
                         self.session = session;
                         self.sign_in(&ticket, &email, remember, now)
@@ -7030,39 +7009,39 @@ impl Front {
                     }
                 }
             }
-            Decided::Select(select::Outcome::Remember(on)) => {
+            Select(Remember(on)) => {
                 self.saved.session = self.session.clone().filter(|_| on);
                 self.keep();
             }
-            Decided::Select(select::Outcome::Language) => {
+            Select(Language) => {
                 let next = (data::lang() as usize + 1) % data::Lang::ALL.len();
                 data::set_lang(data::Lang::ALL[next]);
                 if self.keep {
                     keep_lang();
                 }
             }
-            Decided::Select(select::Outcome::Register) => browse(&format!("{}/kayit", self.web)),
-            Decided::Select(select::Outcome::Forgot) => {
-                browse(&format!("{}/parolami-unuttum", self.web));
+            Select(Register) => browse(&format!("{}/kayit", self.args.web)),
+            Select(Forgot) => {
+                browse(&format!("{}/parolami-unuttum", self.args.web));
             }
-            Decided::Select(select::Outcome::SignOut) => {
+            Select(SignOut) => {
                 self.forget();
                 self.saved.session = None;
                 self.keep();
                 self.sign_out("");
             }
-            Decided::Select(select::Outcome::Enter(name)) => {
+            Select(Enter(name)) => {
                 self.go_in(Box::new(move |lobby| lobby.enter(&name)));
             }
-            Decided::Select(select::Outcome::Create) => self.make("", now)?,
-            Decided::Select(select::Outcome::Swap(a, b)) => {
+            Select(select::Outcome::Create) => self.make("", now)?,
+            Select(Swap(a, b)) => {
                 if let Some(lobby) = &mut self.lobby
                     && let Err(e) = lobby.swap(a, b)
                 {
                     eprintln!("moving a hero: {e:#}");
                 }
             }
-            Decided::Create(create::Outcome::Make {
+            Create(create::Outcome::Make {
                 name,
                 profession,
                 body,
@@ -7072,7 +7051,7 @@ impl Front {
                     lobby.create(&name, profession, body, platform)
                 }));
             }
-            Decided::Create(create::Outcome::Quit) => self.create = None,
+            Create(create::Outcome::Quit) => self.create = None,
         }
         Ok(())
     }
@@ -7604,26 +7583,14 @@ fn the_icon_file_holds_every_size_macos_asks_for() {
     while at < icns.len() {
         let len = u32::from_be_bytes(icns[at + 4..at + 8].try_into().unwrap()) as usize;
         let entry = image::load_from_memory(&icns[at + 8..at + len]).unwrap();
-        sizes.push((
-            std::str::from_utf8(&icns[at..at + 4]).unwrap(),
-            entry.width(),
-            entry.height(),
-        ));
+        let kind = std::str::from_utf8(&icns[at..at + 4]).unwrap();
+        sizes.push(format!("{kind} {}x{}", entry.width(), entry.height()));
         at += len;
     }
     assert_eq!(at, icns.len());
-    assert_eq!(
-        sizes,
-        [
-            ("ic11", 32, 32),
-            ("ic12", 64, 64),
-            ("ic07", 128, 128),
-            ("ic13", 256, 256),
-            ("ic08", 256, 256),
-            ("ic14", 512, 512),
-            ("ic09", 512, 512),
-        ]
-    );
+    let wanted = "ic11 32x32, ic12 64x64, ic07 128x128, ic13 256x256, ic08 256x256, \
+        ic14 512x512, ic09 512x512";
+    assert_eq!(sizes.join(", "), wanted);
 }
 
 fn headless(args: &Args, game: &mut Game) -> Result<String> {
@@ -7665,11 +7632,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
         }
         // The player's own hands need not wait for the hero.
         let input_command = commands.last().is_some_and(|(name, _, _)| {
-            matches!(
-                name.as_str(),
-                "mouse" | "pointer" | "aim" | "click" | "ctrl-click"
-            ) || matches!(name.as_str(), "down" | "up" | "key" | "hold" | "devtext")
-                || matches!(name.as_str(), "wait" | "slot" | "scroll")
+            let hands = "mouse pointer aim click ctrl-click down up key hold devtext wait scroll";
+            hands.split(' ').any(|hand| hand == name)
         });
         if now >= wait_until
             && (input_command || idle)
@@ -7685,13 +7649,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 }
                 "jump" => game.hero.jump_to(target),
                 "charge" => game.hero.charge_to_point(game.world.cell_to_world(target)),
-                "leap" | "far-charge" => {
-                    let how = if name == "leap" {
-                        Travel::Leap
-                    } else {
-                        Travel::Charge
-                    };
-                    (game.hero).travel_to(game.world.cell_to_world(target), how);
+                "leap" => (game.hero).travel_to(game.world.cell_to_world(target), Travel::Leap),
+                "far-charge" => {
+                    (game.hero).travel_to(game.world.cell_to_world(target), Travel::Charge);
                 }
                 "esc" => {
                     if (game.editing() || !game.settings.escape())
