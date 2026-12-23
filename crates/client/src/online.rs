@@ -2120,7 +2120,8 @@ mod tests {
             },
             400.,
         );
-        let shown = |(target, name, _): &(_, String, _)| target.is_none() && name == "poisonmiss";
+        let shown =
+            |(target, name, _): &(Option<_>, String, _)| target.is_none() && name == "poisonmiss";
         assert!(g.hit_fx.iter().any(shown));
     }
 
