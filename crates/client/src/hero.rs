@@ -90,14 +90,14 @@ pub(crate) struct Movement {
 impl Default for Movement {
     fn default() -> Self {
         Self {
-            walk: 2.5,
-            run: 2.0,
+            walk: 3.0,
+            run: 2.4,
             run_bonus: 1.0,
-            ride_walk: CELLS_PER_CLIP,
-            ride_run: 2.0,
+            ride_walk: 1.2 * CELLS_PER_CLIP,
+            ride_run: 2.4,
             steed: None,
             charge: rules::gear::CHARGE_PACE,
-            frame_ms: 25.0,
+            frame_ms: 30.0,
             jump_ms: 33.0,
         }
     }

@@ -8631,10 +8631,10 @@ fn mounted_bonuses_split_between_stride_and_cadence() {
         g.hero.walk_to_point(to);
         assert_eq!(g.hero.speed_mult(0.0), speed);
         let gallop = g.hero.cells_per_ms(0.0, &g.db, &mut g.model);
-        assert!((g.hero.step_frame_ms(0.0) - 25.0 / cadence).abs() < 0.001);
+        assert!((g.hero.step_frame_ms(0.0) - g.hero.movement.frame_ms / cadence).abs() < 0.001);
         g.hero.charge_to_point(to);
         assert!(g.hero.charging());
-        assert!((g.hero.step_frame_ms(0.0) - 25.0 / cadence).abs() < 0.001);
+        assert!((g.hero.step_frame_ms(0.0) - g.hero.movement.frame_ms / cadence).abs() < 0.001);
         assert_eq!(g.hero.cells_per_ms(0.0, &g.db, &mut g.model), 2.0 * gallop);
     }
 }
