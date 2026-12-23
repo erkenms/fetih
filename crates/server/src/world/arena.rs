@@ -347,7 +347,7 @@ impl World {
                 _ => side.leader = side.heroes.first().copied().unwrap_or(0),
             }
         }
-        self.players.get_mut(&id).unwrap().bout = None;
+        self.player(id).bout = None;
         self.send_arena_state(id);
     }
 
@@ -724,7 +724,7 @@ impl World {
         let sides = [0, 1].map(|i| m.sides[i].heroes.clone());
         for (side, heroes) in sides.iter().enumerate() {
             for &id in heroes {
-                let p = self.players.get_mut(&id).unwrap();
+                let p = self.player(id);
                 p.bout = Some(Bout {
                     room,
                     side,
@@ -751,7 +751,7 @@ impl World {
 
     /// Nothing ails or helps hero `id` any more; its life and mana are `vitals`, or full.
     fn freshen(&mut self, id: u32, vitals: Option<(u32, u32)>) {
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         let max = p.stats();
         let (hp, mp) = vitals.unwrap_or((max.max_hp, max.max_mp));
         (p.hero.hp, p.hero.mp) = (hp.clamp(1, max.max_hp.max(1)), mp.min(max.max_mp));
@@ -781,7 +781,7 @@ impl World {
         });
         let dead = p.dead();
         self.relocate(id, bout.map, cell);
-        self.players.get_mut(&id).unwrap().market_from = bout.market_from;
+        self.player(id).market_from = bout.market_from;
         if dead {
             self.rise(id, now);
         }

@@ -5,6 +5,7 @@ use std::net::TcpListener;
 use std::path::Path;
 
 use crate::outbox::Frames;
+use net::{Aim, Command, PkMode, Step, Target};
 use std::cell::RefCell;
 
 /// Too far off to be true: a caster is taken to stand in the middle of its cell.
@@ -38,6 +39,15 @@ impl Inbox {
 
     fn try_iter(&self) -> impl Iterator<Item = Down> + '_ {
         std::iter::from_fn(|| self.try_recv().ok())
+    }
+
+    /// Whether it says what `is` looks for, up to which it is heard.
+    fn hears(&self, is: impl FnMut(Down) -> bool) -> bool {
+        self.try_iter().any(is)
+    }
+
+    fn forget(&self) {
+        self.try_iter().for_each(drop);
     }
 }
 
@@ -82,7 +92,7 @@ pub(super) fn join_class(
     let inbox = Inbox(frames, RefCell::default());
     world.joined(id, &name, out, stream);
     // As if it had taken its own region's skills.
-    let p = world.players.get_mut(&id).unwrap();
+    let p = world.player(id);
     for kind in rules::tree::class_skills(&data::get().class(p.hero.profession).key) {
         if !p.hero.skills.iter().any(|&(k, _)| k == kind) {
             p.hero.skills.push((kind, 0));
@@ -91,14 +101,66 @@ pub(super) fn join_class(
     inbox
 }
 
+/// What heroes' clients send.
+impl World {
+    fn commands(&mut self, by: u32, command: Command) {
+        self.handle(by, Up::Command(command));
+    }
+
+    fn swings(&mut self, by: u32, target: Target) {
+        let (action, guards) = (0, false);
+        self.handle(
+            by,
+            Up::Swing {
+                target,
+                action,
+                guards,
+            },
+        );
+    }
+
+    fn casts(&mut self, by: u32, skill: u32, aim: Aim) {
+        let (from, guards) = (HERE, false);
+        self.handle(
+            by,
+            Up::Cast {
+                skill,
+                aim,
+                from,
+                guards,
+            },
+        );
+    }
+
+    fn moves(&mut self, by: u32, to: IVec2, step: Step) {
+        let cell = to.to_array();
+        self.handle(by, Up::Move { cell, step });
+    }
+
+    fn replies(&mut self, by: u32, option: u8) {
+        let input = String::new();
+        self.handle(by, Up::NpcReply { option, input });
+    }
+
+    fn says(&mut self, by: u32, channel: u8, to: &str, body: &str) {
+        let (to, body) = (to.into(), body.into());
+        self.handle(by, Up::Say { channel, to, body });
+    }
+
+    /// Hero `name` as the database has it.
+    fn saved(&self, name: &str) -> net::Hero {
+        self.db.hero(name).unwrap().unwrap()
+    }
+}
+
 /// Changes hero `id` as nothing in the world would.
 fn edit(world: &mut World, id: u32, change: impl FnOnce(&mut net::Hero)) {
-    let p = world.players.get_mut(&id).unwrap();
+    let p = world.player(id);
     change(&mut p.hero);
     p.refit();
 }
 
-pub(super) fn test_world() -> Option<World> {
+pub(super) fn new_world() -> Option<World> {
     let path = tq::pack_dir();
     if !path.exists() {
         return None;
@@ -292,9 +354,7 @@ fn a_monster_never_squeezes_between_two_others() {
 
 #[test]
 fn heroes_come_in_beside_one_who_stands_where_they_left_off() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _first = join(&mut world, 1, "First");
     let _second = join(&mut world, 2, "Second");
     let (a, b) = (world.players[&1].cell(), world.players[&2].cell());
@@ -306,9 +366,7 @@ fn heroes_come_in_beside_one_who_stands_where_they_left_off() {
 
 #[test]
 fn a_thrown_role_lands_short_of_one_in_the_way() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _a = join(&mut world, 1, "Thrown");
     let _b = join(&mut world, 2, "Standing");
     let map = world.players[&1].hero.map;
@@ -321,7 +379,7 @@ fn a_thrown_role_lands_short_of_one_in_the_way() {
         return;
     };
     world.place_player(2, map, to.to_array());
-    let landed = world.landing(map, net::Target::Hero(1), from, to);
+    let landed = world.landing(map, Target::Hero(1), from, to);
     assert_ne!(landed, to);
     assert!(world.walkable(map, landed));
     assert!(far(landed, from) < far(to, from));
@@ -329,9 +387,7 @@ fn a_thrown_role_lands_short_of_one_in_the_way() {
 
 #[test]
 fn game_masters_edit_cells_and_place_npcs_on_blocked_ground() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let dir = std::env::temp_dir().join(format!("fetih-cells-{}", std::process::id()));
     std::fs::create_dir(&dir).unwrap();
     let path = dir.join("maps.toml");
@@ -362,7 +418,7 @@ fn game_masters_edit_cells_and_place_npcs_on_blocked_ground() {
     let other = nearby.next().unwrap();
     let cell = near.to_array();
     let block = || {
-        Up::Command(net::Command::SetBlocked {
+        Up::Command(Command::SetBlocked {
             map,
             cells: vec![cell, other.to_array(), cell],
             blocked: true,
@@ -376,15 +432,14 @@ fn game_masters_edit_cells_and_place_npcs_on_blocked_ground() {
     assert_eq!(grid.region[grid.at(near).unwrap()], 0);
     assert!(
         player
-            .try_iter()
-            .any(|m| matches!(m, Down::Cells { changes, .. } if changes.contains(&(cell, true))))
+            .hears(|m| matches!(m, Down::Cells { changes, .. } if changes.contains(&(cell, true))))
     );
-    world.handle(2, Up::Command(net::Command::Undo));
+    world.commands(2, Command::Undo);
     assert!(!world.walkable(map, other));
-    world.handle(1, Up::Command(net::Command::Undo));
+    world.commands(1, Command::Undo);
     assert!(world.walkable(map, other) && world.walkable(map, near));
     assert_eq!(std::fs::read_to_string(&path).unwrap(), original);
-    world.handle(1, Up::Command(net::Command::Redo));
+    world.commands(1, Command::Redo);
     assert!(!world.walkable(map, other) && !world.walkable(map, near));
     assert!(world.set_blocked(1, map, vec![[-1, 0]], false).is_err());
     let edit = net::NpcEdit {
@@ -424,7 +479,7 @@ fn game_masters_edit_cells_and_place_npcs_on_blocked_ground() {
     assert!(world.place_npc(1, id, edit.clone(), [-1, 0]).is_err());
     world.place_npc(1, id, edit.clone(), at.to_array()).unwrap();
     world.place_npc(1, id, edit, cell).unwrap();
-    let mut reloaded = test_world().unwrap().with_data_dir(dir.clone()).unwrap();
+    let mut reloaded = new_world().unwrap().with_data_dir(dir.clone()).unwrap();
     assert!(!reloaded.walkable(map, near));
     world.remove_npc(1, id).unwrap();
     assert_eq!(names(), ["", ""]);
@@ -450,9 +505,7 @@ fn game_masters_edit_cells_and_place_npcs_on_blocked_ground() {
 
 #[test]
 fn undo_redo_restores_spawn_indices_portals_and_points() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let dir = std::env::temp_dir().join(format!("fetih-history-{}", std::process::id()));
     std::fs::create_dir(&dir).unwrap();
     let maps = include_str!("../../../../data/maps.toml");
@@ -520,9 +573,7 @@ fn undo_redo_restores_spawn_indices_portals_and_points() {
 
 #[test]
 fn game_masters_move_npcs_and_change_spawns() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let gm = join_as(&mut world, 1, "Placer", net::Role::GameMaster);
     let Some(Down::Editable { npcs, spawns, .. }) = gm
         .try_iter()
@@ -534,37 +585,34 @@ fn game_masters_move_npcs_and_change_spawns() {
     let (id, mut edit, _) = npcs[0].clone();
     edit.key = "moved".into();
     let cell = world.players[&1].hero.cell;
-    world.handle(
+    world.commands(
         1,
-        Up::Command(net::Command::PlaceNpc {
+        Command::PlaceNpc {
             id,
             npc: edit,
             cell,
-        }),
+        },
     );
     assert_eq!(
         (world.npcs[&id].key.as_str(), world.npcs[&id].cell),
         ("moved", IVec2::from_array(cell))
     );
-    assert!(
-        gm.try_iter()
-            .any(|m| matches!(m, Down::NpcAppear { id: n, .. } if n == id))
-    );
+    assert!(gm.hears(|m| matches!(m, Down::NpcAppear { id: n, .. } if n == id)));
 
     let (first, (second, area)) = (spawns[0].0 as usize, spawns[1].clone());
-    world.handle(1, Up::Command(net::Command::RemoveSpawn(first as u32)));
+    world.commands(1, Command::RemoveSpawn(first as u32));
     assert_eq!(
         world.spawns[second as usize].toml,
         Some(0),
         "the spawns after it move up in the file"
     );
     assert!(world.monsters.values().all(|m| m.spawn != first));
-    world.handle(
+    world.commands(
         1,
-        Up::Command(net::Command::PlaceSpawn {
+        Command::PlaceSpawn {
             id: Some(second),
             spawn: net::SpawnArea { amount: 2, ..area },
-        }),
+        },
     );
     assert_eq!(
         world
@@ -576,16 +624,16 @@ fn game_masters_move_npcs_and_change_spawns() {
     );
 
     let monster = world.monsters.len();
-    world.handle(
+    world.commands(
         1,
-        Up::Command(net::Command::SpawnMonster {
+        Command::SpawnMonster {
             monster: "pheasant".into(),
             cell,
-        }),
+        },
     );
     assert_eq!(world.monsters.len(), monster + 1);
     let (&one, _) = world.monsters.iter().max_by_key(|(id, _)| **id).unwrap();
-    world.monsters.get_mut(&one).unwrap().hp = 0;
+    world.monster(one).hp = 0;
     world.tick(world.now() + 6000.0);
     assert!(
         !world.monsters.contains_key(&one),
@@ -595,9 +643,7 @@ fn game_masters_move_npcs_and_change_spawns() {
 
 #[test]
 fn game_masters_edit_portals_and_map_spawn_points() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let gm = join_as(&mut world, 1, "Portaler", net::Role::GameMaster);
     let player = join_as(&mut world, 2, "Walker", net::Role::Player);
     let _ = (gm.try_iter().count(), player.try_iter().count());
@@ -609,18 +655,14 @@ fn game_masters_edit_portals_and_map_spawn_points() {
         to: dest,
         land: [51, 70],
     };
-    world.handle(
+    world.commands(
         1,
-        Up::Command(net::Command::PlacePortal {
+        Command::PlacePortal {
             id: None,
             portal: added,
-        }),
+        },
     );
-    assert!(
-        player
-            .try_iter()
-            .any(|m| matches!(m, Down::Portals(ref l) if l.contains(&added)))
-    );
+    assert!(player.hears(|m| matches!(m, Down::Portals(ref l) if l.contains(&added))));
     let Some(Down::Editable { portals, .. }) = gm
         .try_iter()
         .filter(|m| matches!(m, Down::Editable { .. }))
@@ -639,11 +681,8 @@ fn game_masters_edit_portals_and_map_spawn_points() {
     );
     assert_eq!(world.players[&2].hero.map, dest);
 
-    world.handle(
-        1,
-        Up::Command(net::Command::SetRevive(Some((dest, [51, 70])))),
-    );
-    world.handle(1, Up::Command(net::Command::RemovePortal(portal_id)));
+    world.commands(1, Command::SetRevive(Some((dest, [51, 70]))));
+    world.commands(1, Command::RemovePortal(portal_id));
     let Some(Down::Editable {
         portals, revive, ..
     }) = gm
@@ -659,12 +698,10 @@ fn game_masters_edit_portals_and_map_spawn_points() {
 
 #[test]
 fn visibility_crosses_blocks_and_clears_when_roles_leave() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let one = join(&mut world, 1, "Walker");
     let two = join(&mut world, 2, "Neighbor");
-    one.try_iter().for_each(drop);
+    one.forget();
     let map = start().map;
     world.maps.insert(
         map,
@@ -701,13 +738,13 @@ fn visibility_crosses_blocks_and_clears_when_roles_leave() {
     assert!(!world.players[&1].heroes.contains(&2));
     assert!(!world.players[&1].monsters.contains(&monster));
     assert!(!world.players[&1].ground.contains(&item));
-    two.try_iter().for_each(drop);
+    two.forget();
 
     world.handle(
         1,
         Up::Move {
             cell: inside,
-            step: net::Step::Run,
+            step: Step::Run,
         },
     );
     let messages: Vec<_> = one.try_iter().collect();
@@ -726,16 +763,10 @@ fn visibility_crosses_blocks_and_clears_when_roles_leave() {
             .iter()
             .any(|msg| matches!(msg, Down::GroundItem { id, .. } if *id == item))
     );
-    assert!(
-        two.try_iter()
-            .any(|msg| matches!(msg, Down::Appear { id: 1, .. }))
-    );
+    assert!(two.hears(|msg| matches!(msg, Down::Appear { id: 1, .. })));
 
     world.move_monster(monster, edge + IVec2::X * VIEW, Gait::Walk);
-    assert!(
-        one.try_iter()
-            .any(|msg| matches!(msg, Down::MonsterGone(id) if id == monster))
-    );
+    assert!(one.hears(|msg| matches!(msg, Down::MonsterGone(id) if id == monster)));
     assert!(
         !world
             .monster_blocks
@@ -744,27 +775,17 @@ fn visibility_crosses_blocks_and_clears_when_roles_leave() {
     );
     world.move_monster(monster, edge, Gait::Walk);
     let west = rules::geo::facing(edge + IVec2::X * VIEW, edge);
-    assert!(one.try_iter().any(|msg| matches!(
-        msg,
-        Down::MonsterAppear { id, from, facing, .. }
-            if id == monster && from == (edge + IVec2::X * VIEW).to_array() && facing == west
-    )));
+    assert!(one.hears(|msg| matches!(msg, Down::MonsterAppear { id, from, facing, .. } if id == monster && from == (edge + IVec2::X * VIEW).to_array() && facing == west)));
     world.move_monster(monster, edge, Gait::Born);
-    assert!(
-        one.try_iter()
-            .any(|msg| matches!(msg, Down::MonsterBorn { id, .. } if id == monster))
-    );
-    assert!(
-        two.try_iter()
-            .any(|msg| matches!(msg, Down::MonsterBorn { id, .. } if id == monster))
-    );
+    assert!(one.hears(|msg| matches!(msg, Down::MonsterBorn { id, .. } if id == monster)));
+    assert!(two.hears(|msg| matches!(msg, Down::MonsterBorn { id, .. } if id == monster)));
 
     world.relocate(2, self::map("market"), inside);
     world.handle(
         1,
         Up::Move {
             cell: outside,
-            step: net::Step::Run,
+            step: Step::Run,
         },
     );
     let messages: Vec<_> = one.try_iter().collect();
@@ -793,9 +814,7 @@ fn visibility_crosses_blocks_and_clears_when_roles_leave() {
 
 #[test]
 fn a_team_hears_how_its_members_are_when_that_changes() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let leader = join(&mut world, 1, "Captain");
     let _member = join(&mut world, 2, "Hunter");
     let bystander = join(&mut world, 3, "Bystander");
@@ -803,7 +822,7 @@ fn a_team_hears_how_its_members_are_when_that_changes() {
     world.handle(1, Up::Team(TeamAction::Invite(2)));
     world.handle(2, Up::Team(TeamAction::Accept(1)));
     let max = world.players[&2].stats().max_hp;
-    world.players.get_mut(&2).unwrap().hero.hp = max / 2;
+    world.player(2).hero.hp = max / 2;
     let life = |rx: &Inbox| {
         let of = |msg| match msg {
             Down::TeamStates(states) => states.iter().find(|s| s.id == 2).map(|s| s.life),
@@ -821,9 +840,7 @@ fn a_team_hears_how_its_members_are_when_that_changes() {
 
 #[test]
 fn team_requests_gate_membership_and_kills_give_no_team_exp() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let leader = join(&mut world, 1, "Captain");
     let member = join(&mut world, 2, "Hunter");
     let bystander = join(&mut world, 3, "Bystander");
@@ -832,7 +849,7 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     assert_eq!(world.players[&2].team, None);
 
     world.handle(1, Up::Team(TeamAction::Invite(2)));
-    assert!(member.try_iter().any(|msg| matches!(
+    assert!(member.hears(|msg| matches!(
         msg,
         Down::TeamRequest {
             from: 1,
@@ -844,7 +861,7 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     world.handle(2, Up::Team(TeamAction::Accept(1)));
     assert_eq!(world.players[&2].team, None);
     world.handle(2, Up::Team(TeamAction::Join(1)));
-    assert!(leader.try_iter().any(|msg| matches!(
+    assert!(leader.hears(|msg| matches!(
         msg,
         Down::TeamRequest {
             from: 2,
@@ -853,7 +870,7 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
         }
     )));
     world.handle(1, Up::Team(TeamAction::Accept(2)));
-    assert!(member.try_iter().any(|msg| matches!(msg, Down::TeamRoster { members, .. } if members.iter().map(|p| p.id).eq([1, 2]))));
+    assert!(member.hears(|msg| matches!(msg, Down::TeamRoster { members, .. } if members.iter().map(|p| p.id).eq([1, 2]))));
 
     let cell = IVec2::from_array(start().at);
     let now = world.now();
@@ -870,32 +887,17 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     assert!(!world.shares_loot(&world.players[&2], 1, [data::get().items["meteor"], 1, 0]));
     world.handle(1, Up::Team(TeamAction::Toggle(TeamRule::Recruiting)));
     world.handle(3, Up::Team(TeamAction::Join(1)));
-    assert!(
-        !leader
-            .try_iter()
-            .any(|msg| matches!(msg, Down::TeamRequest { from: 3, .. }))
-    );
+    assert!(!leader.hears(|msg| matches!(msg, Down::TeamRequest { from: 3, .. })));
 
-    world.handle(
-        1,
-        Up::Say {
-            channel: net::TEAM_CHAT,
-            to: String::new(),
-            body: "Ready".into(),
-        },
-    );
-    assert!(member.try_iter().any(|msg| matches!(
+    world.says(1, net::TEAM_CHAT, "", "Ready");
+    assert!(member.hears(|msg| matches!(
         msg,
         Down::Said {
             channel: net::TEAM_CHAT,
             ..
         }
     )));
-    assert!(
-        !bystander
-            .try_iter()
-            .any(|msg| matches!(msg, Down::Said { .. }))
-    );
+    assert!(!bystander.hears(|msg| matches!(msg, Down::Said { .. })));
     let monster = *world
         .monsters
         .iter()
@@ -915,15 +917,8 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     world.handle(2, Up::Team(TeamAction::Kick(1)));
     assert_eq!(world.team_members(1), [1, 2]);
     world.relocate(2, map("phoenix_castle"), [193, 266]);
-    world.handle(
-        1,
-        Up::Say {
-            channel: net::TEAM_CHAT,
-            to: String::new(),
-            body: "Still here".into(),
-        },
-    );
-    assert!(member.try_iter().any(|msg| matches!(
+    world.says(1, net::TEAM_CHAT, "", "Still here");
+    assert!(member.hears(|msg| matches!(
         msg,
         Down::Said {
             channel: net::TEAM_CHAT,
@@ -932,20 +927,18 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     )));
 
     world.left(1);
-    assert!(member.try_iter().any(|msg| matches!(msg, Down::TeamRoster { members, .. } if members.len() == 1 && members[0].id == 2)));
+    assert!(member.hears(|msg| matches!(msg, Down::TeamRoster { members, .. } if members.len() == 1 && members[0].id == 2)));
     world.handle(2, Up::Team(TeamAction::Dismiss));
     assert_eq!(world.players[&2].team, None);
 }
 
 #[test]
 fn donations_pay_once_and_rank_offline_heroes() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let first = join(&mut world, 1, "First");
     let second = join(&mut world, 2, "Second");
-    world.players.get_mut(&1).unwrap().hero.silver = 300_000;
-    world.players.get_mut(&2).unwrap().hero.silver = 330_000;
+    world.player(1).hero.silver = 300_000;
+    world.player(2).hero.silver = 330_000;
     for amount in [0, 29_999, 300_001] {
         world.handle(1, Up::Donate(amount));
     }
@@ -954,17 +947,13 @@ fn donations_pay_once_and_rank_offline_heroes() {
     world.handle(1, Up::Donate(30_000));
     world.handle(1, Up::Donate(270_000));
     world.handle(1, Up::Donate(30_000));
-    let saved = world.db.hero("First").unwrap().unwrap();
+    let saved = world.saved("First");
     assert_eq!((saved.silver, saved.donated), (0, 300_000));
-    assert!(
-        second
-            .try_iter()
-            .any(|m| matches!(m, Down::Donated(1, 300_000)))
-    );
+    assert!(second.hears(|m| matches!(m, Down::Donated(1, 300_000))));
     world.handle(2, Up::Donate(300_000));
     assert_eq!(world.donors[0].name, "First");
     world.handle(2, Up::Donate(30_000));
-    assert!(first.try_iter().any(
+    assert!(first.hears(
         |m| matches!(m, Down::Nobility {rank: 2, total: 300_000, top} if top[0].name == "Second")
     ));
     world.players.clear();
@@ -976,13 +965,11 @@ fn donations_pay_once_and_rank_offline_heroes() {
 
 #[test]
 fn presents_are_spent_ranked_and_kept() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _man = join(&mut world, 1, "Giver");
     let woman = join(&mut world, 2, "Lady");
     let watcher = join(&mut world, 3, "Onlooker");
-    world.players.get_mut(&2).unwrap().hero.body = 1;
+    world.player(2).hero.body = 1;
     let item = |key: &str, count| {
         let what = data::PresentStack {
             kind: data::Present::by_key(key).unwrap(),
@@ -994,7 +981,7 @@ fn presents_are_spent_ranked_and_kept() {
             .unwrap()
             .id
     };
-    let bag = &mut world.players.get_mut(&1).unwrap().hero.bag;
+    let bag = &mut world.player(1).hero.bag;
     bag[0] = Some([item("lily", 99), 1, 0]);
     bag[1] = Some([item("kiss", 9), 1, 0]);
     bag[2] = Some([1050000, 20, 0]);
@@ -1007,7 +994,7 @@ fn presents_are_spent_ranked_and_kept() {
     }
     // Nor the free one below its level.
     world.handle(1, Up::Gift { to: 2, slot: None });
-    assert!(!woman.try_iter().any(|m| matches!(m, Down::Gift { .. })));
+    assert!(!woman.hears(|m| matches!(m, Down::Gift { .. })));
 
     let give = Up::Gift {
         to: 2,
@@ -1061,7 +1048,7 @@ fn presents_are_spent_ranked_and_kept() {
     world.tick_gifts(world.now());
     assert_eq!(world.gifts.day, day + 1);
     world.handle(1, Up::Gift { to: 2, slot: None });
-    let saved = world.db.hero("Giver").unwrap().unwrap();
+    let saved = world.saved("Giver");
     assert_eq!((saved.bag[0], saved.gift_day), (None, day + 1));
     let board = gift::Board::load(&world.db, day + 1).unwrap();
     for present in data::Present::ALL {
@@ -1074,13 +1061,11 @@ fn presents_are_spent_ranked_and_kept() {
 
 #[test]
 fn view_equip_sends_active_gear_and_blocks_invisible_targets() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let one = join(&mut world, 1, "Viewer");
     let _two = join(&mut world, 2, "Target");
     let now = world.now();
-    let target = world.players.get_mut(&2).unwrap();
+    let target = world.player(2);
     target.hero.worn.resize(net::WORN_SLOTS, None);
     target.hero.alt.resize(net::WORN_SLOTS, None);
     target.hero.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
@@ -1107,13 +1092,7 @@ fn view_equip_sends_active_gear_and_blocks_invisible_targets() {
     assert!(saw_refusal);
 
     // Visible target returns active (alternate) weapon and position.
-    world
-        .players
-        .get_mut(&2)
-        .unwrap()
-        .fight
-        .status
-        .invisible_until = 0.0;
+    world.player(2).fight.status.invisible_until = 0.0;
     world.handle(1, Up::ViewEquip { hero: 2 });
     let mut got = None;
     while let Ok(msg) = one.try_recv() {
@@ -1132,13 +1111,11 @@ fn view_equip_sends_active_gear_and_blocks_invisible_targets() {
 
 #[test]
 fn silver_trades_require_both_players_to_accept_the_current_offer() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _one = join(&mut world, 1, "Seller");
     let _two = join(&mut world, 2, "Buyer");
-    world.players.get_mut(&1).unwrap().hero.silver = 100;
-    world.players.get_mut(&2).unwrap().hero.silver = 30;
+    world.player(1).hero.silver = 100;
+    world.player(2).hero.silver = 30;
     world.handle(1, Up::TradeAsk { hero: 2 });
     world.handle(2, Up::TradeAsk { hero: 1 });
     let opening = world.trade_revision;
@@ -1154,45 +1131,38 @@ fn silver_trades_require_both_players_to_accept_the_current_offer() {
     assert_eq!(world.players[&1].hero.silver, 100);
     assert_eq!(world.players[&2].hero.silver, 30);
     world.handle(1, Up::TradeAgree(revised));
-    assert_eq!(world.db.hero("Seller").unwrap().unwrap().silver, 35);
-    assert_eq!(world.db.hero("Buyer").unwrap().unwrap().silver, 95);
+    assert_eq!(world.saved("Seller").silver, 35);
+    assert_eq!(world.saved("Buyer").silver, 95);
     assert!(world.players[&1].trade.is_none() && world.players[&2].trade.is_none());
 }
 
 #[test]
 fn everyone_near_sees_a_firework() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let one = join(&mut world, 1, "First");
     let two = join(&mut world, 2, "Second");
     let item = data::get().items["my_wish"];
-    world.players.get_mut(&1).unwrap().hero.bag[0] = Some([item, 1, 0]);
+    world.player(1).hero.bag[0] = Some([item, 1, 0]);
     world.handle(1, Up::Use(net::Spot::Bag(0)));
     assert_eq!(world.players[&1].hero.bag[0], None);
     for hero in [&one, &two] {
-        assert!(
-            hero.try_iter()
-                .any(|msg| matches!(msg, Down::Firework { item: i, .. } if i == item))
-        );
+        assert!(hero.hears(|msg| matches!(msg, Down::Firework { item: i, .. } if i == item)));
     }
 }
 
 #[test]
 fn shared_loot_and_trade_keep_one_copy_across_relogins() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let one = join_as(&mut world, 1, "First", net::Role::GameMaster);
     let two = join(&mut world, 2, "Second");
     let stack = [data::get().items["meteor"], 1, 0];
     let cell = start().at;
     assert!(data::get().item(stack[0]).is_some());
     // Only a game master's panel makes items.
-    world.handle(2, Up::Command(net::Command::SpawnItem { stack, cell }));
+    world.commands(2, Command::SpawnItem { stack, cell });
     assert!(world.ground.is_empty());
 
-    world.handle(1, Up::Command(net::Command::SpawnItem { stack, cell }));
+    world.commands(1, Command::SpawnItem { stack, cell });
     let item = two
         .try_iter()
         .find_map(|msg| match msg {
@@ -1204,14 +1174,8 @@ fn shared_loot_and_trade_keep_one_copy_across_relogins() {
     world.handle(2, Up::PickUp(item));
     assert_eq!(world.players[&1].hero.bag[0], Some(stack));
     assert_eq!(world.players[&2].hero.bag[0], None);
-    assert!(
-        one.try_iter()
-            .any(|msg| matches!(msg, Down::GroundGone(id) if id == item))
-    );
-    assert!(
-        two.try_iter()
-            .any(|msg| matches!(msg, Down::GroundGone(id) if id == item))
-    );
+    assert!(one.hears(|msg| matches!(msg, Down::GroundGone(id) if id == item)));
+    assert!(two.hears(|msg| matches!(msg, Down::GroundGone(id) if id == item)));
 
     world.handle(
         1,
@@ -1221,16 +1185,7 @@ fn shared_loot_and_trade_keep_one_copy_across_relogins() {
         },
     );
     let item = *world.ground.keys().next().unwrap();
-    assert!(
-        world
-            .db
-            .hero("First")
-            .unwrap()
-            .unwrap()
-            .bag
-            .iter()
-            .all(Option::is_none)
-    );
+    assert!(world.saved("First").bag.iter().all(Option::is_none));
     world.handle(2, Up::PickUp(item));
     world.handle(1, Up::PickUp(item));
     assert_eq!(world.players[&1].hero.bag[0], None);
@@ -1271,17 +1226,8 @@ fn shared_loot_and_trade_keep_one_copy_across_relogins() {
     );
     world.handle(2, Up::Use(net::Spot::Bag(0)));
     assert_eq!(world.players[&2].hero.bag[1], None);
-    assert_eq!(world.db.hero("First").unwrap().unwrap().bag[0], Some(stack));
-    assert!(
-        world
-            .db
-            .hero("Second")
-            .unwrap()
-            .unwrap()
-            .bag
-            .iter()
-            .all(Option::is_none)
-    );
+    assert_eq!(world.saved("First").bag[0], Some(stack));
+    assert!(world.saved("Second").bag.iter().all(Option::is_none));
 
     let now = world.now();
     let item = world.next_ground;
@@ -1291,12 +1237,9 @@ fn shared_loot_and_trade_keep_one_copy_across_relogins() {
     assert!(world.ground.contains_key(&item));
     world.ground.get_mut(&item).unwrap().expires -= LOOT_OWNER_MS;
     world.handle(2, Up::PickUp(item));
-    assert_eq!(
-        world.db.hero("Second").unwrap().unwrap().bag[0],
-        Some(stack)
-    );
+    assert_eq!(world.saved("Second").bag[0], Some(stack));
 
-    world.handle(1, Up::Command(net::Command::SpawnItem { stack, cell }));
+    world.commands(1, Command::SpawnItem { stack, cell });
     world.tick(world.now() + GROUND_MS);
     assert!(world.ground.is_empty());
 
@@ -1311,17 +1254,17 @@ fn shared_loot_and_trade_keep_one_copy_across_relogins() {
     let (m_map, m_cell) = (m.map, m.cell.to_array());
     world.relocate(1, m_map, m_cell);
     world.relocate(2, m_map, m_cell);
-    let _ = one.try_iter().count();
-    let _ = two.try_iter().count();
+    one.forget();
+    two.forget();
     let life = world.monsters[&monster].hp;
     world.hurt_monster(2, monster, u32::MAX, None, true, false);
     assert_eq!(world.monsters[&monster].hp, 1);
     if life > 1 {
-        assert!(two.try_iter().any(|msg| matches!(msg, Down::MonsterHurt { by: 2, hp: 1, dealt, poison: true, .. } if dealt == life - 1)));
+        assert!(two.hears(|msg| matches!(msg, Down::MonsterHurt { by: 2, hp: 1, dealt, poison: true, .. } if dealt == life - 1)));
     }
     world.hurt_monster(1, monster, u32::MAX, None, false, false);
     assert_eq!(world.monsters[&monster].hp, 0);
-    assert!(one.try_iter().any(|msg| matches!(
+    assert!(one.hears(|msg| matches!(
         msg,
         Down::MonsterHurt {
             by: 1,
@@ -1346,15 +1289,14 @@ fn shared_loot_and_trade_keep_one_copy_across_relogins() {
     world.left(2);
     let joined = join(&mut world, 3, "Second");
     assert!(
-        matches!(joined.try_recv().unwrap(), Down::Welcome { hero, .. }
-        if hero.silver == 0 && hero.bag[0] == Some(stack))
+        matches!(joined.try_recv().unwrap(), Down::Welcome { hero, .. } if hero.silver == 0 && hero.bag[0] == Some(stack))
     );
 }
 
 /// A fighting map's cell, and one `gap` from it; the heroes there attack anyone.
 fn arena(world: &mut World, gap: i32) -> (MapId, IVec2, IVec2) {
     for p in world.players.values_mut() {
-        p.hero.pk_mode = net::PkMode::Pk;
+        p.hero.pk_mode = PkMode::Pk;
     }
     let map = map("phoenix_castle");
     let from = IVec2::new(193, 266);
@@ -1402,9 +1344,7 @@ fn lone_guard(world: &mut World, map: MapId, at: IVec2) -> u32 {
 
 #[test]
 fn every_spawn_has_open_ground_to_live_on() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     for i in 0..world.spawns.len() {
         let s = world.spawns[i].clone();
         let cells = (-s.spread..=s.spread)
@@ -1418,9 +1358,7 @@ fn every_spawn_has_open_ground_to_live_on() {
 
 #[test]
 fn only_configured_items_drop_once_even_for_bosses() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _hero = join(&mut world, 1, "Slayer");
     let meteor = data::get().items["meteor"];
     for boss in [false, true] {
@@ -1445,7 +1383,7 @@ fn only_configured_items_drop_once_even_for_bosses() {
                 denominator: 100,
             },
         ];
-        world.monsters.get_mut(&id).unwrap().kind = Box::leak(Box::new(kind));
+        world.monster(id).kind = Box::leak(Box::new(kind));
         let next = world.next_ground;
         world.hurt_monster(1, id, u32::MAX, None, false, false);
         assert_eq!(world.next_ground, next + 1);
@@ -1457,9 +1395,7 @@ fn only_configured_items_drop_once_even_for_bosses() {
 
 #[test]
 fn messengers_call_their_camp_and_aides_bring_their_king() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let inbox = join(&mut world, 1, "Raider");
     let castle = map("phoenix_castle");
     world.map(castle);
@@ -1481,7 +1417,7 @@ fn messengers_call_their_camp_and_aides_bring_their_king() {
         let hunters = world.monsters.values().filter(|m| m.target == Some(1));
         hunters.count()
     };
-    world.monsters.get_mut(&id).unwrap().target = Some(1);
+    world.monster(id).target = Some(1);
     for bolts in 1..4 {
         world.send_one(id, 1, now);
         assert_eq!(after(&world), 1 + bolts, "each bolt sends one more");
@@ -1495,16 +1431,12 @@ fn messengers_call_their_camp_and_aides_bring_their_king() {
         let kings = usize::from(n as u32 + 1 >= AIDES);
         assert_eq!(of(&world, "bandit_king").len(), kings, "after {}", n + 1);
     }
-    assert!(
-        inbox
-            .try_iter()
-            .any(|m| matches!(m, Down::KingCame { king, .. } if king == "bandit_king"))
-    );
+    assert!(inbox.hears(|m| matches!(m, Down::KingCame { king, .. } if king == "bandit_king")));
     // With no one to fight, it goes.
     let king = of(&world, "bandit_king")[0];
     world.relocate(1, castle, castle.get().revive.unwrap().at);
     let leaves = world.monsters[&king].leaves;
-    world.monsters.get_mut(&king).unwrap().target = None;
+    world.monster(king).target = None;
     world.tick(leaves - 1.0);
     assert!(world.monsters.contains_key(&king));
     world.tick(leaves);
@@ -1513,9 +1445,7 @@ fn messengers_call_their_camp_and_aides_bring_their_king() {
 
 #[test]
 fn every_guard_stands_on_open_ground() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     for i in 0..world.spawns.len() {
         let s = world.spawns[i].clone();
         if s.kind.guard {
@@ -1558,21 +1488,19 @@ const DOOR: IVec2 = IVec2::new(549, 654);
 
 #[test]
 fn a_guard_strikes_down_only_the_flashing_and_returns_to_its_post() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let inbox = join(&mut world, 1, "Outlaw");
     let desert = map("desert_city");
     let guard = lone_guard(&mut world, desert, DOOR);
     world.relocate(1, desert, (DOOR + IVec2::X * 8).to_array());
-    world.players.get_mut(&1).unwrap().hero.protected_until = 0;
+    world.player(1).hero.protected_until = 0;
     let now = world.now();
     let now = watch(&mut world, now, 20, |_, _| {});
     assert_eq!(world.monsters[&guard].cell, DOOR, "it keeps its post");
     assert!(!world.players[&1].dead(), "the innocent are safe");
 
     world.turn_criminal(1, now);
-    inbox.try_iter().for_each(drop);
+    inbox.forget();
     let now = watch(&mut world, now, 5, |_, _| {});
     assert!(world.players[&1].dead());
     assert!(!world.players[&1].infamy(now).crime, "it paid for it");
@@ -1583,21 +1511,19 @@ fn a_guard_strikes_down_only_the_flashing_and_returns_to_its_post() {
     let now = watch(&mut world, now, 20, |_, _| {});
     assert_eq!(world.monsters[&guard].cell, DOOR);
     // It gets its life back there.
-    world.monsters.get_mut(&guard).unwrap().hp = 1;
+    world.monster(guard).hp = 1;
     watch(&mut world, now, 15, |_, _| {});
     assert_eq!(world.monsters[&guard].hp, world.monsters[&guard].life);
 }
 
 #[test]
 fn guards_catch_a_hero_that_runs() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _inbox = join(&mut world, 1, "Runner");
     let desert = map("desert_city");
     lone_guard(&mut world, desert, DOOR);
     world.relocate(1, desert, (DOOR + IVec2::X * 8).to_array());
-    world.players.get_mut(&1).unwrap().hero.protected_until = 0;
+    world.player(1).hero.protected_until = 0;
     let now = world.now();
     world.turn_criminal(1, now);
     watch(&mut world, now, 12, |world, tick| {
@@ -1613,9 +1539,7 @@ fn guards_catch_a_hero_that_runs() {
 
 #[test]
 fn guards_call_each_other_and_clear_monsters_for_nothing() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _inbox = join(&mut world, 1, "Outlaw");
     let desert = map("desert_city");
     let guard = lone_guard(&mut world, desert, DOOR);
@@ -1647,8 +1571,8 @@ fn guards_call_each_other_and_clear_monsters_for_nothing() {
     let now = watch(&mut world, now, 15, |_, _| {});
     assert_eq!(world.monsters[&guard].cell, DOOR);
     world.relocate(1, desert, (DOOR + IVec2::new(9, 0)).to_array());
-    world.players.get_mut(&1).unwrap().hero.protected_until = 0;
-    world.players.get_mut(&1).unwrap().fight.status.vortex_until = f64::INFINITY;
+    world.player(1).hero.protected_until = 0;
+    world.player(1).fight.status.vortex_until = f64::INFINITY;
     world.turn_criminal(1, now);
     watch(&mut world, now, 5, |_, _| {});
     let at = world.players[&1].cell();
@@ -1660,20 +1584,18 @@ fn guards_call_each_other_and_clear_monsters_for_nothing() {
 
 #[test]
 fn only_free_pk_mode_attacks_a_guard_for_a_crime_and_pk_points() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let inbox = join(&mut world, 1, "Rebel");
     let desert = map("desert_city");
     let guard = lone_guard(&mut world, desert, DOOR);
     world.relocate(1, desert, (DOOR + IVec2::X).to_array());
     let swing = |world: &mut World, mode, guards| {
-        let p = world.players.get_mut(&1).unwrap();
+        let p = world.player(1);
         (p.hero.pk_mode, p.fight.next_swing) = (mode, 0.0);
         world.handle(
             1,
             Up::Swing {
-                target: net::Target::Monster(guard),
+                target: Target::Monster(guard),
                 action: 0,
                 guards,
             },
@@ -1682,35 +1604,26 @@ fn only_free_pk_mode_attacks_a_guard_for_a_crime_and_pk_points() {
         let crime = world.players[&1].infamy(world.now()).crime;
         (world.monsters[&guard].hp < 5000, crime)
     };
-    assert_eq!(
-        swing(&mut world, net::PkMode::Capture, true),
-        (false, false)
-    );
-    assert_eq!(swing(&mut world, net::PkMode::Pk, false), (false, false));
-    assert_eq!(swing(&mut world, net::PkMode::Pk, true), (true, true));
-    assert!(
-        inbox
-            .try_iter()
-            .any(|m| matches!(m, Down::GuardChase { id, on: true } if id == guard))
-    );
+    assert_eq!(swing(&mut world, PkMode::Capture, true), (false, false));
+    assert_eq!(swing(&mut world, PkMode::Pk, false), (false, false));
+    assert_eq!(swing(&mut world, PkMode::Pk, true), (true, true));
+    assert!(inbox.hears(|m| matches!(m, Down::GuardChase { id, on: true } if id == guard)));
     // Once it's after the hero, the hero fights it back without Ctrl.
     let hp = world.monsters[&guard].hp;
-    swing(&mut world, net::PkMode::Pk, false);
+    swing(&mut world, PkMode::Pk, false);
     assert!(world.monsters[&guard].hp < hp);
     assert_eq!(world.players[&1].hero.pk_points, 0);
-    world.monsters.get_mut(&guard).unwrap().hp = 1;
-    swing(&mut world, net::PkMode::Pk, true);
+    world.monster(guard).hp = 1;
+    swing(&mut world, PkMode::Pk, true);
     assert_eq!(world.monsters[&guard].hp, 0);
     assert_eq!(world.players[&1].hero.pk_points, rules::pk::GUARD_POINTS);
 }
 
 #[test]
 fn tree_ranks_teach_skills_and_outlast_a_login() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _one = join_class(&mut world, 1, "Sapling", net::Role::Player, 100);
-    world.players.get_mut(&1).unwrap().hero.skills = rules::skill::starter();
+    world.player(1).hero.skills = rules::skill::starter();
     let raise =
         |w: &mut World, id, key: &str| w.handle(id, Up::Tree(net::TreeAct::Raise(key.into())));
     raise(&mut world, 1, "fire");
@@ -1731,15 +1644,13 @@ fn tree_ranks_teach_skills_and_outlast_a_login() {
 
 #[test]
 fn tree_thorns_strike_back_and_regeneration_heals() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let one = join(&mut world, 1, "Striker");
     let _two = join(&mut world, 2, "Thorny");
     let (map, from, to) = arena(&mut world, 1);
     world.relocate(1, map, from.to_array());
     world.relocate(2, map, to.to_array());
-    let p = world.players.get_mut(&2).unwrap();
+    let p = world.player(2);
     p.hero.tree.0.insert("warrior_beyond".into(), 7);
     p.hero.tree.0.insert("pirate_c3".into(), 1);
     p.refit();
@@ -1748,30 +1659,23 @@ fn tree_thorns_strike_back_and_regeneration_heals() {
             msg,
             Down::Struck {
                 id: 1,
-                by: net::Target::Hero(2),
+                by: Target::Hero(2),
                 ..
             }
         )
     };
     let mut struck = false;
     for _ in 0..20 {
-        world.players.get_mut(&1).unwrap().fight.rest();
-        world.handle(
-            1,
-            Up::Swing {
-                target: net::Target::Hero(2),
-                action: 0,
-                guards: false,
-            },
-        );
+        world.player(1).fight.rest();
+        world.swings(1, Target::Hero(2));
         land(&mut world);
-        if one.try_iter().any(|msg| back(&msg)) {
+        if one.hears(|msg| back(&msg)) {
             struck = true;
             break;
         }
     }
     assert!(struck, "thorns sent a blow back");
-    world.players.get_mut(&2).unwrap().hero.hp = 1;
+    world.player(2).hero.hp = 1;
     let later = world.now() + 5000.0;
     world.fight_tick(later);
     let own = world.players[&2].stats().max_hp / 100;
@@ -1781,7 +1685,7 @@ fn tree_thorns_strike_back_and_regeneration_heals() {
 /// Heroes 1 and 2, `gap` cells apart where they may fight; 1 knows `skills` at their first
 /// level and holds the first weapons of kinds `hands`.
 fn duel(gap: i32, skills: &[u32], hands: &[u32]) -> Option<(World, Inbox, Inbox)> {
-    let mut world = test_world()?;
+    let mut world = new_world()?;
     let one = join(&mut world, 1, "Duelist");
     let two = join(&mut world, 2, "Rival");
     let (map, from, to) = arena(&mut world, gap);
@@ -1791,15 +1695,15 @@ fn duel(gap: i32, skills: &[u32], hands: &[u32]) -> Option<(World, Inbox, Inbox)
     edit(&mut world, 1, |hero| hero.level = 100);
     arm(&mut world, skills, hands);
     whole(&mut world);
-    one.try_iter().count();
-    two.try_iter().count();
+    one.forget();
+    two.forget();
     Some((world, one, two))
 }
 
 /// Hero 1 knows only `skills`, at their first level, and holds the first weapons of kinds
 /// `hands`.
 fn arm(world: &mut World, skills: &[u32], hands: &[u32]) {
-    let hero = &mut world.players.get_mut(&1).unwrap().hero;
+    let hero = &mut world.player(1).hero;
     hero.skills = skills.iter().map(|&id| (id, 0)).collect();
     for (i, slot) in [rules::gear::Gear::Right, rules::gear::Gear::Left]
         .into_iter()
@@ -1830,28 +1734,13 @@ fn whole(world: &mut World) {
 }
 
 fn swing_at_two(world: &mut World) {
-    world.handle(
-        1,
-        Up::Swing {
-            target: net::Target::Hero(2),
-            action: 0,
-            guards: false,
-        },
-    );
+    world.swings(1, Target::Hero(2));
     land(world);
 }
 
 fn cast_at_two(world: &mut World, skill: u32) {
-    let aim = net::Aim::Role(net::Target::Hero(2));
-    world.handle(
-        1,
-        Up::Cast {
-            skill,
-            aim,
-            from: HERE,
-            guards: false,
-        },
-    );
+    let aim = Aim::Role(Target::Hero(2));
+    world.casts(1, skill, aim);
     land(world);
 }
 
@@ -1883,12 +1772,12 @@ fn a_weapons_passive_fires_on_its_blows_alone() {
                 &[family]
             };
             arm(&mut world, &[s.kind], hands);
-            two.try_iter().count();
+            two.forget();
             let mut fired = false;
             for _ in 0..if fires { 300 } else { 20 } {
                 whole(&mut world);
                 swing_at_two(&mut world);
-                fired |= two.try_iter().any(|msg| {
+                fired |= two.hears(|msg| {
                     matches!(msg, Down::Cast { skill, .. } if skill == s.kind)
                         || matches!(msg, Down::SkillImpact { spell: Some((k, _)), .. } if k == s.kind)
                 });
@@ -1908,7 +1797,7 @@ fn a_hold_is_not_renewed_at_once_and_dispel_ends_it() {
         return;
     };
     let now = world.now();
-    let two = net::Target::Hero(2);
+    let two = Target::Hero(2);
     world.hold(1, two, (EARTHQUAKE, 0), 2, true, now);
     let st = &world.players[&2].fight.status;
     assert!(st.held(now) && !st.stunned(now));
@@ -1969,13 +1858,13 @@ fn reflect_sends_back_and_azure_shield_absorbs() {
     let now = world.now();
     assert_eq!(world.players[&2].fight.status.barrier(now), Some(400));
     let life = world.players[&2].hero.hp;
-    world.take_blow(2, net::Target::Hero(1), 100, now);
+    world.take_blow(2, Target::Hero(1), 100, now);
     let p = &world.players[&2];
     assert_eq!((p.hero.hp, p.fight.status.barrier(now)), (life, Some(300)));
     whole(&mut world);
-    world.players.get_mut(&2).unwrap().fight.status.reflect = Some((20, now + 9000.0));
+    world.player(2).fight.status.reflect = Some((20, now + 9000.0));
     let life = world.players[&1].hero.hp;
-    one.try_iter().count();
+    one.forget();
     world.hurt_hero(1, 2, 100, true, now);
     let hurt = one
         .try_iter()
@@ -2002,12 +1891,12 @@ fn breath_focus_gives_back_half_a_missed_skills_mana() {
         return;
     };
     let mana = costly.ranks[0].mana;
-    let p = world.players.get_mut(&1).unwrap();
+    let p = world.player(1);
     p.hero.mp = mana;
-    world.missed(1, costly.kind, 0, net::Aim::Me);
+    world.missed(1, costly.kind, 0, Aim::Me);
     assert_eq!(world.players[&1].hero.mp, mana + mana / 2);
-    world.players.get_mut(&1).unwrap().hero.mp = mana;
-    world.missed(1, HEAVEN_BLADE_ID, 0, net::Aim::Me);
+    world.player(1).hero.mp = mana;
+    world.missed(1, HEAVEN_BLADE_ID, 0, Aim::Me);
     assert_eq!(world.players[&1].hero.mp, mana);
 }
 
@@ -2017,15 +1906,7 @@ fn prayer_stores_lucky_time_until_the_hero_moves_and_outlasts_a_login() {
     let Some((mut world, ..)) = duel(2, &[BLESS], &[]) else {
         return;
     };
-    world.handle(
-        1,
-        Up::Cast {
-            skill: BLESS,
-            aim: net::Aim::Me,
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.casts(1, BLESS, Aim::Me);
     let now = world.now();
     world.fight_tick(now);
     world.fight_tick(now);
@@ -2036,8 +1917,7 @@ fn prayer_stores_lucky_time_until_the_hero_moves_and_outlasts_a_login() {
     world.fight_tick(now + 10_000.0);
     world.fight_tick(now + 10_000.0);
     assert!(!luck(&world, 1).prays() && !luck(&world, 2).near());
-    world.players.get_mut(&1).unwrap().fight.status.luck =
-        rules::status::Luck::new(60_000.0, world.now());
+    world.player(1).fight.status.luck = rules::status::Luck::new(60_000.0, world.now());
     world.left(1);
     let _again = join(&mut world, 3, "Duelist");
     assert!(luck(&world, 3).left(world.now()) > 50_000.0);
@@ -2045,57 +1925,35 @@ fn prayer_stores_lucky_time_until_the_hero_moves_and_outlasts_a_login() {
 
 #[test]
 fn a_stunned_hero_neither_swings_nor_casts() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _one = join(&mut world, 1, "Dazed");
     let two = join(&mut world, 2, "Standing");
     let (map, from, to) = arena(&mut world, 1);
     world.relocate(1, map, from.to_array());
     world.relocate(2, map, to.to_array());
     let now = world.now();
-    let p = world.players.get_mut(&1).unwrap();
+    let p = world.player(1);
     p.fight.status.stunned_until = now + 60_000.0;
     p.fight.rest();
-    world.handle(
-        1,
-        Up::Swing {
-            target: net::Target::Hero(2),
-            action: 0,
-            guards: false,
-        },
-    );
+    world.swings(1, Target::Hero(2));
     land(&mut world);
-    assert!(
-        !two.try_iter()
-            .any(|msg| matches!(msg, Down::Struck { id: 2, .. }))
-    );
+    assert!(!two.hears(|msg| matches!(msg, Down::Struck { id: 2, .. })));
 }
 
 #[test]
 fn passives_cannot_be_aimed() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _one = join(&mut world, 1, "Shade");
     let _two = join(&mut world, 2, "Target");
     let (map, from, to) = arena(&mut world, 3);
     world.relocate(1, map, from.to_array());
     world.relocate(2, map, to.to_array());
-    let p = world.players.get_mut(&1).unwrap();
+    let p = world.player(1);
     p.hero.skills = vec![(11990, 0), (12110, 0)];
     let hp = world.players[&2].hero.hp;
-    let aim = net::Aim::Role(net::Target::Hero(2));
+    let aim = Aim::Role(Target::Hero(2));
     for skill in [11990, 12110] {
-        world.handle(
-            1,
-            Up::Cast {
-                skill,
-                aim,
-                from: HERE,
-                guards: false,
-            },
-        );
+        world.casts(1, skill, aim);
         assert_eq!(world.players[&1].fight.next_swing, 0.0);
     }
     land(&mut world);
@@ -2104,76 +1962,48 @@ fn passives_cannot_be_aimed() {
 
 #[test]
 fn market_accepts_support_but_rejects_offensive_ground_casts_before_payment() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _one = join_class(&mut world, 1, "Market", net::Role::Player, 100);
     let map = map("market");
     let at = world.nearest_walkable(map, IVec2::new(100, 100)).unwrap();
     world.relocate(1, map, at.to_array());
-    let p = world.players.get_mut(&1).unwrap();
+    let p = world.player(1);
     p.hero.mp = 500;
-    world.handle(
-        1,
-        Up::Cast {
-            skill: 1150,
-            aim: net::Aim::Ground(at.as_vec2().to_array()),
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.casts(1, 1150, Aim::Ground(at.as_vec2().to_array()));
     assert_eq!(world.players[&1].hero.mp, 500);
-    world.handle(
-        1,
-        Up::Cast {
-            skill: 1005,
-            aim: net::Aim::Me,
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.casts(1, 1005, Aim::Me);
     assert!(world.players[&1].hero.mp < 500);
 }
 
 #[test]
 fn the_server_decides_what_a_spell_does() {
     use net::SkillImpact::*;
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let caster = join_class(&mut world, 1, "Caster", net::Role::Player, 100);
     let target = join(&mut world, 2, "Target");
     let thunder = net::Up::Cast {
         skill: 1000,
-        aim: net::Aim::Role(net::Target::Hero(2)),
+        aim: Aim::Role(Target::Hero(2)),
         from: HERE,
         guards: false,
     };
     // Where heroes may not fight, it hurts no one.
     world.handle(1, thunder.clone());
     land(&mut world);
-    assert!(
-        !target
-            .try_iter()
-            .any(|msg| matches!(msg, Down::Struck { .. }))
-    );
+    assert!(!target.hears(|msg| matches!(msg, Down::Struck { .. })));
 
     let (map, from, to) = arena(&mut world, 8);
     world.relocate(1, map, from.to_array());
     world.relocate(2, map, to.to_array());
-    world.players.get_mut(&2).unwrap().hero.protected_until = world.now() as u64 + 5000;
-    world.players.get_mut(&1).unwrap().fight.rest();
+    world.player(2).hero.protected_until = world.now() as u64 + 5000;
+    world.player(1).fight.rest();
     world.handle(1, thunder.clone());
     land(&mut world);
-    assert!(
-        !target
-            .try_iter()
-            .any(|msg| matches!(msg, Down::Struck { .. }))
-    );
+    assert!(!target.hears(|msg| matches!(msg, Down::Struck { .. })));
 
-    world.players.get_mut(&2).unwrap().hero.protected_until = 0;
+    world.player(2).hero.protected_until = 0;
     let (hp, mp) = (world.players[&2].hero.hp, world.players[&1].hero.mp);
-    world.players.get_mut(&1).unwrap().fight.rest();
+    world.player(1).fight.rest();
     world.handle(1, thunder.clone());
     assert!(world.players[&1].hero.mp < mp, "it pays for it");
     // Too soon again: refused.
@@ -2184,7 +2014,7 @@ fn the_server_decides_what_a_spell_does() {
         .filter_map(|msg| match msg {
             Down::Struck {
                 id: 2,
-                by: net::Target::Hero(1),
+                by: Target::Hero(1),
                 damage,
                 hp,
             } => Some((damage, hp)),
@@ -2193,7 +2023,7 @@ fn the_server_decides_what_a_spell_does() {
         .collect();
     assert_eq!(struck.len(), 1);
     assert_eq!(struck[0].1, hp - struck[0].0);
-    assert!(caster.try_iter().any(|msg| matches!(
+    assert!(caster.hears(|msg| matches!(
         msg,
         Down::SkillImpact {
             id: 2,
@@ -2204,16 +2034,8 @@ fn the_server_decides_what_a_spell_does() {
     )));
 
     // A skill it doesn't know does nothing.
-    world.players.get_mut(&1).unwrap().fight.rest();
-    world.handle(
-        1,
-        net::Up::Cast {
-            skill: 1045,
-            aim: net::Aim::Role(net::Target::Hero(2)),
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.player(1).fight.rest();
+    world.casts(1, 1045, Aim::Role(Target::Hero(2)));
     land(&mut world);
     let late: Vec<_> = target
         .try_iter()
@@ -2222,53 +2044,25 @@ fn the_server_decides_what_a_spell_does() {
     assert!(late.is_empty(), "{late:?}");
 
     let max = world.players[&2].stats().max_hp;
-    world.players.get_mut(&2).unwrap().hero.hp = 1;
-    world.players.get_mut(&1).unwrap().fight.rest();
-    world
-        .players
-        .get_mut(&1)
-        .unwrap()
-        .fight
-        .status
-        .cooldowns
-        .clear();
-    world.handle(
-        1,
-        net::Up::Cast {
-            skill: 1005,
-            aim: net::Aim::Role(net::Target::Hero(2)),
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.player(2).hero.hp = 1;
+    world.player(1).fight.rest();
+    world.player(1).fight.status.cooldowns.clear();
+    world.casts(1, 1005, Aim::Role(Target::Hero(2)));
     land(&mut world);
     assert!(world.players[&2].hero.hp > 1 && world.players[&2].hero.hp <= max);
 
     world.kill_hero(2, world.now());
-    assert!(target.try_iter().any(|msg| matches!(msg, Down::Died(2))));
-    world.players.get_mut(&1).unwrap().fight.rest();
-    world
-        .players
-        .get_mut(&1)
-        .unwrap()
-        .fight
-        .status
-        .cooldowns
-        .clear();
+    assert!(target.hears(|msg| matches!(msg, Down::Died(2))));
+    world.player(1).fight.rest();
+    world.player(1).fight.status.cooldowns.clear();
     world.handle(1, thunder);
     land(&mut world);
-    assert!(
-        !target
-            .try_iter()
-            .any(|msg| matches!(msg, Down::Struck { .. }))
-    );
+    assert!(!target.hears(|msg| matches!(msg, Down::Struck { .. })));
 }
 
 #[test]
 fn practice_targets_stand_still_and_never_hit_back() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     // Keep only passive practice targets so nearby roaming monsters do not flake the test.
     world.monsters.retain(|_, m| m.kind.passive);
     let _hero = join(&mut world, 1, "Trainee");
@@ -2301,9 +2095,7 @@ fn practice_targets_stand_still_and_never_hit_back() {
 
 #[test]
 fn monsters_hurt_heroes_but_hits_and_kills_give_no_experience() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let hero = join(&mut world, 1, "Hunter");
     let monster = *world
         .monsters
@@ -2318,42 +2110,27 @@ fn monsters_hurt_heroes_but_hits_and_kills_give_no_experience() {
     let map = world.monsters[&monster].map;
     world.relocate(1, map, at.to_array());
     let life = world.monsters[&monster].hp;
-    world.handle(
-        1,
-        Up::Swing {
-            target: net::Target::Monster(monster),
-            action: 0,
-            guards: false,
-        },
-    );
+    world.swings(1, Target::Monster(monster));
     land(&mut world);
     assert!(
         world.monsters[&monster].hp < life,
         "a swing lands on the server"
     );
-    world.monsters.get_mut(&monster).unwrap().hp = life;
+    world.monster(monster).hp = life;
     let hp = world.players[&1].hero.hp;
-    world.monster_swings(
-        monster,
-        net::Target::Hero(1),
-        rules::skill::BLOW_MS,
-        world.now(),
-    );
+    world.monster_swings(monster, Target::Hero(1), rules::skill::BLOW_MS, world.now());
     land(&mut world);
     let after = world.players[&1].hero.hp;
     assert!(after < hp, "a monster's blow lands on the server");
-    assert!(hero.try_iter().any(
-        |msg| matches!(msg, Down::Struck { id: 1, by: net::Target::Monster(m), .. } if m == monster)
+    assert!(hero.hears(
+        |msg| matches!(msg, Down::Struck { id: 1, by: Target::Monster(m), .. } if m == monster)
     ));
 
     world.fight_tick(world.now());
-    assert!(
-        hero.try_iter()
-            .any(|msg| matches!(msg, Down::Vitals { .. }))
-    );
+    assert!(hero.hears(|msg| matches!(msg, Down::Vitals { .. })));
 
     // Life gone, it dies by the server's word.
-    world.players.get_mut(&1).unwrap().hero.hp = 1;
+    world.player(1).hero.hp = 1;
     let other = *world.players[&1]
         .monsters
         .iter()
@@ -2365,23 +2142,16 @@ fn monsters_hurt_heroes_but_hits_and_kills_give_no_experience() {
         .unwrap();
     let at = world.monsters[&other].cell;
     world.relocate(1, map, at.to_array());
-    world.players.get_mut(&1).unwrap().hero.protected_until = 0;
-    world.monster_swings(
-        other,
-        net::Target::Hero(1),
-        rules::skill::BLOW_MS,
-        world.now(),
-    );
+    world.player(1).hero.protected_until = 0;
+    world.monster_swings(other, Target::Hero(1), rules::skill::BLOW_MS, world.now());
     land(&mut world);
     assert!(world.players[&1].dead());
-    assert!(world.db.hero("Hunter").unwrap().unwrap().died_at > 0);
+    assert!(world.saved("Hunter").died_at > 0);
 }
 
 #[test]
 fn city_scrolls_follow_live_revive_points() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let inbox = join(&mut world, 1, "Traveler");
     let pharmacist = npc(&world, "twin_city_pharmacist");
     for (key, city) in [
@@ -2394,17 +2164,18 @@ fn city_scrolls_follow_live_revive_points() {
         let dest = map(city).get().revive.unwrap();
         let scroll = data::get().items[key];
         assert!(world.npcs[&pharmacist].shop.contains(&scroll), "{key}");
-        world.players.get_mut(&1).unwrap().hero.bag[0] = Some([scroll, 1, 0]);
+        world.player(1).hero.bag[0] = Some([scroll, 1, 0]);
         world.handle(1, Up::Use(net::Spot::Bag(0)));
         let hero = &world.players[&1].hero;
         assert_eq!((hero.map, hero.cell), (dest.map, dest.at), "{key}");
         assert_eq!(hero.bag[0], None);
-        assert!(inbox.try_iter().any(|msg| matches!(msg,
-            Down::Place { map, cell, .. } if (map, cell) == (dest.map, dest.at))));
+        assert!(inbox.hears(
+            |msg| matches!(msg, Down::Place { map, cell, .. } if (map, cell) == (dest.map, dest.at))
+        ));
     }
     let city = map("ape_city");
     let scroll = data::get().items["ape_city_gate"];
-    world.players.get_mut(&1).unwrap().hero.bag[0] = Some([scroll, 2, 0]);
+    world.player(1).hero.bag[0] = Some([scroll, 2, 0]);
     world.map_revives.insert(city, None);
     world.handle(1, Up::Use(net::Spot::Bag(0)));
     assert_eq!(world.players[&1].hero.bag[0], Some([scroll, 2, 0]));
@@ -2419,21 +2190,19 @@ fn city_scrolls_follow_live_revive_points() {
 
 #[test]
 fn heroes_may_only_wear_and_drink_what_they_have() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let gm = join_as(&mut world, 1, "Maker", net::Role::GameMaster);
     let _player = join(&mut world, 2, "Plain");
     let potion = data::get().items["stancher"];
-    world.handle(2, Up::Command(net::Command::Give([potion, 1, 0])));
+    world.commands(2, Command::Give([potion, 1, 0]));
     assert!(
         world.players[&2].hero.bag.iter().all(Option::is_none),
         "only a game master gives"
     );
-    world.handle(1, Up::Command(net::Command::Give([potion, 1, 0])));
+    world.commands(1, Command::Give([potion, 1, 0]));
     assert_eq!(world.players[&1].hero.bag[0], Some([potion, 1, 0]));
     let max = world.players[&1].stats().max_hp;
-    world.players.get_mut(&1).unwrap().hero.hp = 1;
+    world.player(1).hero.hp = 1;
     world.handle(1, Up::Use(net::Spot::Bag(0)));
     assert_eq!(world.players[&1].hero.hp, 1, "a potion works over time");
     let drunk = world.now();
@@ -2441,36 +2210,36 @@ fn heroes_may_only_wear_and_drink_what_they_have() {
     let sip = world.players[&1].hero.hp;
     world.fight_tick(drunk + 5100.0);
     assert!(1 < sip && sip < world.players[&1].hero.hp && world.players[&1].hero.hp <= max);
-    world.handle(1, Up::Command(net::Command::Give([potion, 1, 0])));
+    world.commands(1, Command::Give([potion, 1, 0]));
     world.handle(1, Up::Use(net::Spot::Bag(0)));
     assert!(
         world.players[&1].hero.bag[0].is_some(),
         "the next one waits"
     );
-    world.players.get_mut(&1).unwrap().hero.bag[0] = None;
+    world.player(1).hero.bag[0] = None;
     assert_eq!(world.players[&1].hero.bag[0], None);
     drop(gm);
 
-    world.handle(
+    world.commands(
         2,
-        Up::Command(net::Command::Become {
+        Command::Become {
             profession: 10,
             level: 130,
             exp: 0,
             hp: 1,
             mp: 0,
-        }),
+        },
     );
     assert_eq!(world.players[&2].hero.level, 1);
-    world.handle(
+    world.commands(
         1,
-        Up::Command(net::Command::Become {
+        Command::Become {
             profession: 15,
             level: 130,
             exp: 0,
             hp: 1,
             mp: 0,
-        }),
+        },
     );
     assert_eq!(
         (
@@ -2479,30 +2248,28 @@ fn heroes_may_only_wear_and_drink_what_they_have() {
         ),
         (15, 130)
     );
-    world.handle(1, Up::Command(net::Command::Refill));
+    world.commands(1, Command::Refill);
     let p = &world.players[&1];
     assert_eq!((p.hero.hp, p.hero.mp), (p.stats().max_hp, p.stats().max_mp));
 }
 
 #[test]
 fn the_alternate_set_is_worn_over_the_main_one_and_kept() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _gm = join_as(&mut world, 1, "Maker", net::Role::GameMaster);
     let head = net::Spot::Worn(net::Gear::Head);
-    world.handle(
+    world.commands(
         1,
-        Up::Command(net::Command::Become {
+        Command::Become {
             profession: 25,
             level: 130,
             exp: 0,
             hp: 1,
             mp: 0,
-        }),
+        },
     );
     for helm in [111009, 111019] {
-        world.handle(1, Up::Command(net::Command::Give([helm, 1, 0])));
+        world.commands(1, Command::Give([helm, 1, 0]));
     }
     world.handle(1, Up::Use(net::Spot::Bag(0)));
     world.handle(1, Up::WearAlt(true));
@@ -2529,7 +2296,7 @@ fn the_alternate_set_is_worn_over_the_main_one_and_kept() {
     );
 
     world.db.save(&world.players[&1].hero).unwrap();
-    let kept = world.db.hero("Maker").unwrap().unwrap();
+    let kept = world.saved("Maker");
     assert!(kept.alt_on);
     assert_eq!(
         (kept.worn[0], kept.alt[0]),
@@ -2541,43 +2308,35 @@ fn the_alternate_set_is_worn_over_the_main_one_and_kept() {
 
 #[test]
 fn ghosts_can_only_walk_after_rising() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _hero = join(&mut world, 1, "Walker");
     let (map, from, _) = arena(&mut world, 1);
     let to = from + IVec2::X;
     world.relocate(1, map, from.to_array());
     let now = world.now();
-    world.players.get_mut(&1).unwrap().hero.died_at = now as u64;
+    world.player(1).hero.died_at = now as u64;
     let step = |step| Up::Move {
         cell: to.to_array(),
         step,
     };
-    world.handle(1, step(net::Step::Walk));
+    world.handle(1, step(Step::Walk));
     assert_eq!(world.players[&1].cell(), from);
-    world.players.get_mut(&1).unwrap().hero.died_at -= GHOST_MS as u64;
-    for gait in [net::Step::Jump, net::Step::Run, net::Step::Charge] {
+    world.player(1).hero.died_at -= GHOST_MS as u64;
+    for gait in [Step::Jump, Step::Run, Step::Charge] {
         world.handle(1, step(gait));
         assert_eq!(world.players[&1].cell(), from);
     }
     let now = world.now();
-    let p = world.players.get_mut(&1).unwrap();
+    let p = world.player(1);
     (p.moved_at, p.move_savings) = (now, RUN_CELL_MS);
-    world.handle(1, step(net::Step::Walk));
+    world.handle(1, step(Step::Walk));
     assert_eq!(world.players[&1].cell(), from);
-    let p = world.players.get_mut(&1).unwrap();
+    let p = world.player(1);
     p.move_savings = 2.0 * GHOST_CELL_MS;
-    world.handle(1, step(net::Step::Walk));
+    world.handle(1, step(Step::Walk));
     assert_eq!(world.players[&1].cell(), to);
     let diagonal = to + IVec2::Y;
-    world.handle(
-        1,
-        Up::Move {
-            cell: diagonal.to_array(),
-            step: net::Step::Walk,
-        },
-    );
+    world.moves(1, diagonal, Step::Walk);
     let p = &world.players[&1];
     assert_eq!(p.cell(), diagonal);
     assert!(p.move_savings >= (2.0 - std::f64::consts::SQRT_2) * GHOST_CELL_MS - 0.01);
@@ -2585,9 +2344,7 @@ fn ghosts_can_only_walk_after_rising() {
 
 #[test]
 fn only_ghosts_taoists_and_monks_hear_the_dead() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _speaker = join(&mut world, 1, "Speaker");
     let living = join(&mut world, 2, "Living");
     let ghost = join(&mut world, 3, "Ghost");
@@ -2604,12 +2361,12 @@ fn only_ghosts_taoists_and_monks_hear_the_dead() {
         to: to.into(),
         body: "Hello".into(),
     };
-    let heard = |rx: &Inbox| rx.try_iter().any(|m| matches!(m, Down::Said { .. }));
+    let heard = |rx: &Inbox| rx.hears(|m| matches!(m, Down::Said { .. }));
     for channel in [net::TALK_CHAT, net::GHOST_CHAT] {
         world.handle(1, say(channel, ""));
         assert!(!heard(&living));
         for rx in [&ghost, &monk, &tao] {
-            assert!(rx.try_iter().any(|msg| matches!(
+            assert!(rx.hears(|msg| matches!(
                 msg,
                 Down::Said {
                     channel: net::GHOST_CHAT,
@@ -2623,7 +2380,7 @@ fn only_ghosts_taoists_and_monks_hear_the_dead() {
     }
     world.handle(1, say(net::WHISPER_CHAT, "Monk"));
     assert!(!heard(&living) && !heard(&ghost) && !heard(&monk) && !heard(&tao));
-    world.players.get_mut(&1).unwrap().hero.died_at = 0;
+    world.player(1).hero.died_at = 0;
     for id in [1, 4, 5] {
         world.handle(id, say(net::GHOST_CHAT, ""));
     }
@@ -2634,9 +2391,7 @@ fn only_ghosts_taoists_and_monks_hear_the_dead() {
 
 #[test]
 fn whispers_report_offline_targets_and_exchange_details_across_maps() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let alice = join(&mut world, 1, "Alice");
     let bob = join(&mut world, 2, "Bob");
     let other_map = data::get()
@@ -2645,7 +2400,7 @@ fn whispers_report_offline_targets_and_exchange_details_across_maps() {
         .find(|&m| m != world.players[&1].hero.map)
         .unwrap();
     {
-        let b = world.players.get_mut(&2).unwrap();
+        let b = world.player(2);
         b.hero.level = 85;
         b.hero.face = 12;
         b.hero.spouse = Some("Alice".into());
@@ -2659,33 +2414,21 @@ fn whispers_report_offline_targets_and_exchange_details_across_maps() {
     });
 
     // Whispering an offline hero sends an offline notice.
-    world.handle(
-        1,
-        Up::Say {
-            channel: net::WHISPER_CHAT,
-            to: "GhostNobody".into(),
-            body: "hello".into(),
-        },
-    );
+    world.says(1, net::WHISPER_CHAT, "GhostNobody", "hello");
     let offline_msgs: Vec<_> = alice.try_iter().collect();
-    assert!(offline_msgs.iter().any(|m| matches!(
-        m,
-        Down::Notice(line) if line.key == "whisper_offline"
-    )));
-    assert!(offline_msgs.iter().any(|m| matches!(
-        m,
-        Down::WhisperDetails(d) if d.name == "GhostNobody" && !d.online
-    )));
+    assert!(
+        offline_msgs
+            .iter()
+            .any(|m| matches!(m, Down::Notice(line) if line.key == "whisper_offline"))
+    );
+    assert!(
+        offline_msgs
+            .iter()
+            .any(|m| matches!(m, Down::WhisperDetails(d) if d.name == "GhostNobody" && !d.online))
+    );
 
     // Whispering an online hero delivers the message and exchanges details.
-    world.handle(
-        1,
-        Up::Say {
-            channel: net::WHISPER_CHAT,
-            to: "bob".into(),
-            body: "hi".into(),
-        },
-    );
+    world.says(1, net::WHISPER_CHAT, "bob", "hi");
     let mut alice_details = None;
     for msg in alice.try_iter() {
         if let Down::WhisperDetails(d) = msg {
@@ -2719,43 +2462,35 @@ fn whispers_report_offline_targets_and_exchange_details_across_maps() {
 
     // Cross-map ViewEquip succeeds for online heroes.
     world.handle(1, Up::ViewEquip { hero: 2 });
-    assert!(
-        alice
-            .try_iter()
-            .any(|m| matches!(m, Down::PeerEquip(e) if e.name == "Bob"))
-    );
+    assert!(alice.hears(|m| matches!(m, Down::PeerEquip(e) if e.name == "Bob")));
 }
 
 #[test]
 fn only_a_previewing_gm_can_move_without_time_saved() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _gm = join_as(&mut world, 1, "Tester", net::Role::GameMaster);
     let _player = join(&mut world, 2, "Runner");
     let (map, from, to) = arena(&mut world, 1);
     for (id, preview, allowed) in [(2, true, false), (1, true, true), (1, false, false)] {
         world.relocate(id, map, from.to_array());
-        world.handle(id, Up::Command(net::Command::SpeedPreview(preview)));
+        world.commands(id, Command::SpeedPreview(preview));
         let now = world.now();
-        let p = world.players.get_mut(&id).unwrap();
+        let p = world.player(id);
         (p.moved_at, p.move_savings) = (now, 0.0);
         let step = |step| Up::Move {
             cell: to.to_array(),
             step,
         };
-        world.handle(id, step(net::Step::Charge));
+        world.handle(id, step(Step::Charge));
         assert_eq!(world.players[&id].cell(), from);
-        world.handle(id, step(net::Step::Run));
+        world.handle(id, step(Step::Run));
         assert_eq!(world.players[&id].cell(), if allowed { to } else { from });
     }
 }
 
 #[test]
 fn a_hero_moves_no_quicker_than_it_runs() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _hero = join(&mut world, 1, "Runner");
     let (map, from, _) = arena(&mut world, 1);
     world.relocate(1, map, from.to_array());
@@ -2769,13 +2504,7 @@ fn a_hero_moves_no_quicker_than_it_runs() {
         else {
             break;
         };
-        world.handle(
-            1,
-            Up::Move {
-                cell: next.to_array(),
-                step: net::Step::Run,
-            },
-        );
+        world.moves(1, next, Step::Run);
         if world.players[&1].cell() != next {
             break;
         }
@@ -2786,9 +2515,7 @@ fn a_hero_moves_no_quicker_than_it_runs() {
 
 #[test]
 fn swings_and_the_death_lifecycle() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let one = join(&mut world, 1, "First");
     let two = join(&mut world, 2, "Second");
     let (map, near, away) = arena(&mut world, 6);
@@ -2799,18 +2526,18 @@ fn swings_and_the_death_lifecycle() {
     world.relocate(1, map, near.to_array());
     world.relocate(2, map, away.to_array());
     let swing = Up::Swing {
-        target: net::Target::Hero(2),
+        target: Target::Hero(2),
         action: 0,
         guards: false,
     };
     world.handle(1, swing.clone());
     land(&mut world);
     assert!(
-        !two.try_iter().any(|msg| matches!(msg, Down::Struck { .. })),
+        !two.hears(|msg| matches!(msg, Down::Struck { .. })),
         "out of reach"
     );
     world.relocate(2, map, close.to_array());
-    world.players.get_mut(&1).unwrap().fight.rest();
+    world.player(1).fight.rest();
     world.handle(1, swing.clone());
     world.handle(1, swing);
     land(&mut world);
@@ -2819,7 +2546,7 @@ fn swings_and_the_death_lifecycle() {
             .filter(|msg| matches!(
                 msg,
                 Down::Struck {
-                    by: net::Target::Hero(1),
+                    by: Target::Hero(1),
                     id: 2,
                     ..
                 }
@@ -2832,7 +2559,7 @@ fn swings_and_the_death_lifecycle() {
             .filter(|msg| matches!(
                 msg,
                 Down::Struck {
-                    by: net::Target::Hero(1),
+                    by: Target::Hero(1),
                     id: 2,
                     ..
                 }
@@ -2844,34 +2571,21 @@ fn swings_and_the_death_lifecycle() {
     world.kill_hero(2, world.now());
     world.handle(2, Up::Revive);
     assert!(world.players[&2].dead());
-    let saved = world.db.hero("Second").unwrap().unwrap();
+    let saved = world.saved("Second");
     assert!(saved.died_at > 0);
 
     let rejoined = join(&mut world, 3, "second");
     assert!(
-        matches!(rejoined.try_recv().unwrap(), Down::Welcome { hero, .. }
-        if hero.died_at == saved.died_at)
+        matches!(rejoined.try_recv().unwrap(), Down::Welcome { hero, .. } if hero.died_at == saved.died_at)
     );
-    assert!(two.try_iter().any(|msg| matches!(msg, Down::Replaced)));
-    let p = world.players.get_mut(&1).unwrap();
+    assert!(two.hears(|msg| matches!(msg, Down::Replaced)));
+    let p = world.player(1);
     (p.hero.profession, p.hero.level, p.hero.mp) = (135, 130, 5000);
     p.hero.skills.push((1100, 0));
     p.refit();
     p.fight.rest();
-    world.handle(
-        1,
-        Up::Cast {
-            skill: 1100,
-            aim: net::Aim::Role(net::Target::Hero(3)),
-            from: HERE,
-            guards: false,
-        },
-    );
-    assert!(
-        rejoined
-            .try_iter()
-            .any(|msg| matches!(msg, Down::Revived(3)))
-    );
+    world.casts(1, 1100, Aim::Role(Target::Hero(3)));
+    assert!(rejoined.hears(|msg| matches!(msg, Down::Revived(3))));
     world.left(3);
     let _inbox = join(&mut world, 4, "Second");
     assert!(!world.players[&4].dead());
@@ -2880,46 +2594,35 @@ fn swings_and_the_death_lifecycle() {
 
 #[test]
 fn a_game_master_editing_the_world_cannot_be_hurt() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _gm = join_as(&mut world, 1, "Mapper", net::Role::GameMaster);
     let _player = join_as(&mut world, 2, "Player", net::Role::Player);
     for id in [1, 2] {
-        world.players.get_mut(&id).unwrap().hero.protected_until = 0;
-        world.handle(id, Up::Command(net::Command::Editing(true)));
+        world.player(id).hero.protected_until = 0;
+        world.commands(id, Command::Editing(true));
     }
     assert!(!world.players[&1].hurtable(world.now()));
     assert!(world.players[&2].hurtable(world.now()));
-    world.handle(1, Up::Command(net::Command::Editing(false)));
+    world.commands(1, Command::Editing(false));
     assert!(world.players[&1].hurtable(world.now()));
 }
 
 #[test]
 fn pk_modes_pick_targets_and_crimes_turn_names() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let one = join(&mut world, 1, "First");
     let two = join(&mut world, 2, "Second");
     let (map, near, close) = arena(&mut world, 1);
     world.relocate(1, map, near.to_array());
     world.relocate(2, map, close.to_array());
     let swing = |world: &mut World, by: u32, at: u32| {
-        world.players.get_mut(&by).unwrap().fight.rest();
-        world.handle(
-            by,
-            Up::Swing {
-                target: net::Target::Hero(at),
-                action: 0,
-                guards: false,
-            },
-        );
+        world.player(by).fight.rest();
+        world.swings(by, Target::Hero(at));
         land(world);
         world.players[&at].hero.hp
     };
     let full = world.players[&2].hero.hp;
-    for mode in [net::PkMode::Peace, net::PkMode::Capture] {
+    for mode in [PkMode::Peace, PkMode::Capture] {
         world.handle(1, Up::PkMode(mode));
         assert_eq!(
             swing(&mut world, 1, 2),
@@ -2927,28 +2630,25 @@ fn pk_modes_pick_targets_and_crimes_turn_names() {
             "{mode:?} spares a white name"
         );
     }
-    world.handle(1, Up::PkMode(net::PkMode::Team));
-    world.players.get_mut(&1).unwrap().team = Some(1);
-    world.players.get_mut(&2).unwrap().team = Some(1);
+    world.handle(1, Up::PkMode(PkMode::Team));
+    world.player(1).team = Some(1);
+    world.player(2).team = Some(1);
     assert_eq!(swing(&mut world, 1, 2), full, "team mode spares teammates");
-    world.players.get_mut(&2).unwrap().team = None;
+    world.player(2).team = None;
     assert!(swing(&mut world, 1, 2) < full);
     let blue = net::Infamy {
         points: 0,
         crime: true,
     };
-    assert!(
-        two.try_iter()
-            .any(|m| matches!(m, Down::Infamy { id: 1, infamy } if infamy == blue))
-    );
+    assert!(two.hears(|m| matches!(m, Down::Infamy { id: 1, infamy } if infamy == blue)));
 
     // A blue name may be captured, and attacking it is no crime.
-    world.handle(2, Up::PkMode(net::PkMode::Capture));
+    world.handle(2, Up::PkMode(PkMode::Capture));
     let before = world.players[&1].hero.hp;
     assert!(swing(&mut world, 2, 1) < before);
     assert!(!world.players[&2].infamy(world.now()).crime);
 
-    world.players.get_mut(&2).unwrap().hero.hp = 1;
+    world.player(2).hero.hp = 1;
     swing(&mut world, 1, 2);
     assert!(world.players[&2].dead());
     assert_eq!(world.players[&1].hero.pk_points, rules::pk::KILL_POINTS);
@@ -2956,16 +2656,14 @@ fn pk_modes_pick_targets_and_crimes_turn_names() {
     let now = world.now();
     world.fight_tick(now + rules::pk::CRIME_MS + 5000.0);
     assert!(
-        one.try_iter()
-            .any(|m| matches!(m, Down::Infamy { id: 1, infamy }
-        if infamy == net::Infamy { points: rules::pk::KILL_POINTS, crime: false }))
+        one.hears(|m| matches!(m, Down::Infamy { id: 1, infamy } if infamy == net::Infamy { points: rules::pk::KILL_POINTS, crime: false }))
     );
     world.fight_tick(now + rules::pk::DECAY_MS);
     assert_eq!(
         world.players[&1].hero.pk_points,
         rules::pk::KILL_POINTS - rules::pk::DECAY
     );
-    world.players.get_mut(&1).unwrap().hero.map = self::map("jail");
+    world.player(1).hero.map = self::map("jail");
     world.fight_tick(now + 2.0 * rules::pk::DECAY_MS);
     assert_eq!(
         world.players[&1].hero.pk_points,
@@ -2975,43 +2673,27 @@ fn pk_modes_pick_targets_and_crimes_turn_names() {
 
 #[test]
 fn black_names_rise_in_jail_where_nobody_cares_and_the_warden_frees_the_reformed() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _one = join(&mut world, 1, "First");
     let two = join(&mut world, 2, "Second");
     let (map, near, close) = arena(&mut world, 1);
     world.relocate(1, map, near.to_array());
     world.relocate(2, map, close.to_array());
     let kill = |world: &mut World, by: u32, id: u32| {
-        world.players.get_mut(&id).unwrap().hero.hp = 1;
-        world.players.get_mut(&by).unwrap().fight.rest();
-        world.handle(
-            by,
-            Up::Swing {
-                target: net::Target::Hero(id),
-                action: 0,
-                guards: false,
-            },
-        );
+        world.player(id).hero.hp = 1;
+        world.player(by).fight.rest();
+        world.swings(by, Target::Hero(id));
         land(world);
         assert!(world.players[&id].dead());
-        world.players.get_mut(&id).unwrap().hero.died_at -= u64::from(net::REVIVE_MS) + 5000;
+        world.player(id).hero.died_at -= u64::from(net::REVIVE_MS) + 5000;
         world.handle(id, Up::Revive);
         assert!(!world.players[&id].dead());
     };
     world.handle(2, Up::Team(TeamAction::Create));
-    world.players.get_mut(&2).unwrap().hero.pk_points = rules::pk::BLACK;
-    world.players.get_mut(&2).unwrap().hero.hp = 1;
-    world.players.get_mut(&1).unwrap().fight.rest();
-    world.handle(
-        1,
-        Up::Swing {
-            target: net::Target::Hero(2),
-            action: 0,
-            guards: false,
-        },
-    );
+    world.player(2).hero.pk_points = rules::pk::BLACK;
+    world.player(2).hero.hp = 1;
+    world.player(1).fight.rest();
+    world.swings(1, Target::Hero(2));
     land(&mut world);
     assert_eq!(
         world.players[&1].hero.pk_points, 0,
@@ -3020,14 +2702,14 @@ fn black_names_rise_in_jail_where_nobody_cares_and_the_warden_frees_the_reformed
     assert!(
         world.players[&2].jailed() && !world.players[&2].dead() && world.players[&2].team.is_none()
     );
-    assert!(two.try_iter().any(|m| matches!(m, Down::Revived(2))));
+    assert!(two.hears(|m| matches!(m, Down::Revived(2))));
     world.handle(2, Up::Team(TeamAction::Create));
     assert!(world.players[&2].team.is_none());
 
     // In jail a kill earns nothing, the dead rise there, and a white name stays white.
     let jail = jail();
     world.relocate(1, jail.map, jail.at);
-    world.players.get_mut(&1).unwrap().hero.pk_points = 0;
+    world.player(1).hero.pk_points = 0;
     kill(&mut world, 2, 1);
     assert_eq!(world.players[&2].hero.pk_points, rules::pk::BLACK);
     assert!(!world.players[&2].infamy(world.now()).crime);
@@ -3036,56 +2718,30 @@ fn black_names_rise_in_jail_where_nobody_cares_and_the_warden_frees_the_reformed
     let warden = npc(&world, "jail_warden");
     world.place_player(2, jail.map, [35, 70]);
     world.refresh(2);
-    let _ = two.try_iter().count();
+    two.forget();
     world.handle(2, Up::NpcTalk(warden));
-    world.handle(
-        2,
-        Up::NpcReply {
-            option: 1,
-            input: String::new(),
-        },
-    );
+    world.replies(2, 1);
     assert!(world.players[&2].jailed());
-    world.players.get_mut(&2).unwrap().hero.pk_points = rules::pk::BLACK - 1;
+    world.player(2).hero.pk_points = rules::pk::BLACK - 1;
     world.handle(2, Up::NpcTalk(warden));
-    world.handle(
-        2,
-        Up::NpcReply {
-            option: 1,
-            input: String::new(),
-        },
-    );
+    world.replies(2, 1);
     assert_eq!(world.players[&2].hero.map, self::map("twin_city"));
 
     // Captain Ali takes only white names to visit.
     world.relocate(2, self::map("twin_city"), [384, 253]);
-    world.players.get_mut(&2).unwrap().hero.silver = 5000;
+    world.player(2).hero.silver = 5000;
     world.handle(2, Up::NpcTalk(npc(&world, "captain_ali")));
-    world.handle(
-        2,
-        Up::NpcReply {
-            option: 1,
-            input: String::new(),
-        },
-    );
+    world.replies(2, 1);
     assert!(!world.players[&2].jailed());
-    world.players.get_mut(&2).unwrap().hero.pk_points = rules::pk::RED - 1;
+    world.player(2).hero.pk_points = rules::pk::RED - 1;
     world.handle(2, Up::NpcTalk(npc(&world, "captain_ali")));
-    world.handle(
-        2,
-        Up::NpcReply {
-            option: 1,
-            input: String::new(),
-        },
-    );
+    world.replies(2, 1);
     assert!(world.players[&2].jailed());
 }
 
 #[test]
 fn npc_dialog_visibility_branching_input_and_range() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let at = IVec2::from_array(start().at) + IVec2::new(2, 0);
     world.add_npc(Npc::new(
         9001,
@@ -3131,23 +2787,15 @@ fn npc_dialog_visibility_branching_input_and_range() {
     // Talk opens page 0.
     world.handle(1, Up::NpcTalk(9001));
     assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
-    assert!(matches!(
-        inbox.try_recv().unwrap(),
-        Down::NpcDialog(d) if d.face == Some(1) && d.text == ["Welcome!".into()] && d.options.len() == 2
-    ));
+    assert!(
+        matches!(inbox.try_recv().unwrap(), Down::NpcDialog(d) if d.face == Some(1) && d.text == ["Welcome!".into()] && d.options.len() == 2)
+    );
 
     // Option 1 opens page with text input.
-    world.handle(
-        1,
-        Up::NpcReply {
-            option: 1,
-            input: String::new(),
-        },
+    world.replies(1, 1);
+    assert!(
+        matches!(inbox.try_recv().unwrap(), Down::NpcDialog(d) if d.input.as_ref().is_some_and(|i| i.id == 2 && i.max_len == 16))
     );
-    assert!(matches!(
-        inbox.try_recv().unwrap(),
-        Down::NpcDialog(d) if d.input.as_ref().is_some_and(|i| i.id == 2 && i.max_len == 16)
-    ));
 
     // Option 2 echoes sanitized text input.
     world.handle(
@@ -3157,26 +2805,19 @@ fn npc_dialog_visibility_branching_input_and_range() {
             input: "Ali\n".into(),
         },
     );
-    assert!(matches!(
-        inbox.try_recv().unwrap(),
-        Down::NpcDialog(d) if d.text == ["Hello, Ali!".into()]
-    ));
+    assert!(
+        matches!(inbox.try_recv().unwrap(), Down::NpcDialog(d) if d.text == ["Hello, Ali!".into()])
+    );
 
     // Close option clears talking_npc and sends NpcDialogClose.
-    world.handle(
-        1,
-        Up::NpcReply {
-            option: npc::CLOSE_OPTION,
-            input: String::new(),
-        },
-    );
+    world.replies(1, npc::CLOSE_OPTION);
     assert!(matches!(inbox.try_recv().unwrap(), Down::NpcDialogClose));
     assert!(world.players[&1].talking_npc.is_none());
 
     // Past TALK_REACH but in view, an open dialog stays open; out of view, it closes.
     world.handle(1, Up::NpcTalk(9001));
     assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
-    let _ = inbox.try_iter().count();
+    inbox.forget();
     let mut cell_where = |apart: &dyn Fn(i32) -> bool| {
         (-VIEW - 12..=VIEW + 12)
             .flat_map(|dx| (-VIEW - 12..=VIEW + 12).map(move |dy| at + IVec2::new(dx, dy)))
@@ -3187,11 +2828,11 @@ fn npc_dialog_visibility_branching_input_and_range() {
     let far_cell = cell_where(&|d| d > VIEW);
     world.place_player(1, start().map, in_view.to_array());
     world.refresh(1);
-    assert!(!inbox.try_iter().any(|m| matches!(m, Down::NpcDialogClose)));
+    assert!(!inbox.hears(|m| matches!(m, Down::NpcDialogClose)));
     assert_eq!(world.players[&1].talking_npc, Some(9001));
     world.place_player(1, start().map, far_cell.to_array());
     world.refresh(1);
-    assert!(inbox.try_iter().any(|m| matches!(m, Down::NpcDialogClose)));
+    assert!(inbox.hears(|m| matches!(m, Down::NpcDialogClose)));
     assert!(world.players[&1].talking_npc.is_none());
 }
 
@@ -3200,9 +2841,7 @@ fn the_archer_master_is_an_assassin_at_night() {
     // Hours in UTC.
     let night = |hour: f64| npc::assassin_hours(hour * 3_600_000.0);
     assert!(!night(17.99) && night(18.0) && night(23.0) && night(26.99) && !night(27.0));
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let inbox = join(&mut world, 1, "Watcher");
     world.relocate(1, map("job_center"), [38, 53]);
     let archer = npc(&world, "archer_god");
@@ -3228,9 +2867,7 @@ fn the_archer_master_is_an_assassin_at_night() {
 
 #[test]
 fn class_masters_promote_their_own_for_a_level_and_an_item() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let inbox = join(&mut world, 1, "Climber");
     world.relocate(1, map("job_center"), [56, 45]);
     fn talk(world: &mut World, inbox: &Inbox, key: &str) -> net::NpcDialog {
@@ -3253,7 +2890,7 @@ fn class_masters_promote_their_own_for_a_level_and_an_item() {
             .unwrap()
     }
     let dress = |world: &mut World, profession, level| {
-        let hero = &mut world.players.get_mut(&1).unwrap().hero;
+        let hero = &mut world.player(1).hero;
         (hero.profession, hero.level) = (profession, level);
     };
     let rank = |world: &World| world.players[&1].hero.profession;
@@ -3283,7 +2920,7 @@ fn class_masters_promote_their_own_for_a_level_and_an_item() {
     assert_eq!(talk(&mut world, &inbox, "trojan_star").options.len(), 1);
     pick(&mut world, 13);
     assert_eq!(rank(&world), 12);
-    let hero = &mut world.players.get_mut(&1).unwrap().hero;
+    let hero = &mut world.player(1).hero;
     hero.bag = vec![None; hero.bag.len().max(40)];
     (hero.bag[3], hero.bag[4]) = (Some([emerald, 1, 0]), Some([emerald, 1, 0]));
     talk(&mut world, &inbox, "trojan_star");
@@ -3291,7 +2928,7 @@ fn class_masters_promote_their_own_for_a_level_and_an_item() {
     assert_eq!(rank(&world), 13);
     let bag = &world.players[&1].hero.bag;
     assert_eq!((bag[3], bag[4]), (None, Some([emerald, 1, 0])));
-    assert_eq!(world.db.hero("Climber").unwrap().unwrap().profession, 13);
+    assert_eq!(world.saved("Climber").profession, 13);
 
     // A taoist picks a path; the last rank goes no further.
     dress(&mut world, 101, 40);
@@ -3306,12 +2943,10 @@ fn class_masters_promote_their_own_for_a_level_and_an_item() {
 
 #[test]
 fn subclass_masters_take_heroes_on_for_study_points() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let inbox = join(&mut world, 1, "Student");
     let ask = |world: &mut World, level, study| {
-        let hero = &mut world.players.get_mut(&1).unwrap().hero;
+        let hero = &mut world.player(1).hero;
         (hero.level, hero.subclasses.study) = (level, study);
         stand_by(world, "sage_master");
         let master = npc(world, "sage_master");
@@ -3320,7 +2955,7 @@ fn subclass_masters_take_heroes_on_for_study_points() {
             let input = String::new();
             world.handle(1, Up::NpcReply { option: 1, input });
         }
-        inbox.try_iter().for_each(drop);
+        inbox.forget();
         world.players[&1].hero.subclasses.clone()
     };
     assert!(ask(&mut world, 69, 1000).joined.is_empty());
@@ -3338,9 +2973,7 @@ fn subclass_masters_take_heroes_on_for_study_points() {
 
 #[test]
 fn teleporter_npcs_charge_fare_and_relocate() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let inbox = join(&mut world, 1, "Traveler");
     stand_by(&mut world, "twin_city_conductor");
     let seen: Vec<_> = inbox.try_iter().collect();
@@ -3349,35 +2982,21 @@ fn teleporter_npcs_charge_fare_and_relocate() {
     // Talk to Conductor with 0 silver: picking Market (option 6) refuses and stays on map 1002.
     world.handle(1, Up::NpcTalk(npc(&world, "twin_city_conductor")));
     assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
-    assert!(matches!(
-        inbox.try_recv().unwrap(),
-        Down::NpcDialog(d) if d.face == Some(1) && d.options.len() == 7
-    ));
-    world.handle(
-        1,
-        Up::NpcReply {
-            option: 6,
-            input: String::new(),
-        },
+    assert!(
+        matches!(inbox.try_recv().unwrap(), Down::NpcDialog(d) if d.face == Some(1) && d.options.len() == 7)
     );
-    assert!(matches!(
-        inbox.try_recv().unwrap(),
-        Down::NpcDialog(d) if d.text[0].key == "fare_missing" && d.text[0].with == [net::Arg::Number(100)]
-    ));
+    world.replies(1, 6);
+    assert!(
+        matches!(inbox.try_recv().unwrap(), Down::NpcDialog(d) if d.text[0].key == "fare_missing" && d.text[0].with == [net::Arg::Number(100)])
+    );
     assert_eq!(world.players[&1].hero.map, map("twin_city"));
 
     // Give 250 silver and talk again: option 6 teleports to Market (1036) and deducts 100 silver.
-    world.players.get_mut(&1).unwrap().hero.silver = 250;
+    world.player(1).hero.silver = 250;
     world.handle(1, Up::NpcTalk(npc(&world, "twin_city_conductor")));
     assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
     let _ = inbox.try_recv().unwrap();
-    world.handle(
-        1,
-        Up::NpcReply {
-            option: 6,
-            input: String::new(),
-        },
-    );
+    world.replies(1, 6);
     let msgs: Vec<_> = inbox.try_iter().collect();
     assert!(
         msgs.iter()
@@ -3393,22 +3012,16 @@ fn teleporter_npcs_charge_fare_and_relocate() {
     );
     assert!(msgs.iter().any(|m| matches!(m, Down::NpcAppear { id, key, .. } if *id == npc(&world, "market_controller") && key == "market_controller")));
     assert_eq!(world.players[&1].hero.map, map("market"));
-    assert_eq!(world.db.hero("Traveler").unwrap().unwrap().silver, 150);
+    assert_eq!(world.saved("Traveler").silver, 150);
 
     // Walk near the market controller (45 at 215, 220) and return to Twin City (1002) for free.
     world.place_player(1, map("market"), [215, 218]);
     world.refresh(1);
-    let _ = inbox.try_iter().count();
+    inbox.forget();
     world.handle(1, Up::NpcTalk(npc(&world, "market_controller")));
     assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { .. }));
     assert!(matches!(inbox.try_recv().unwrap(), Down::NpcDialog(_)));
-    world.handle(
-        1,
-        Up::NpcReply {
-            option: 1,
-            input: String::new(),
-        },
-    );
+    world.replies(1, 1);
     let msgs: Vec<_> = inbox.try_iter().collect();
     let home = world.home();
     assert!(msgs.iter().any(
@@ -3419,18 +3032,12 @@ fn teleporter_npcs_charge_fare_and_relocate() {
     assert_eq!(world.players[&1].hero.silver, 150);
 
     // Entering the market from Desert City returns to Desert City's revive point.
-    world.players.get_mut(&1).unwrap().hero.silver = 100;
+    world.player(1).hero.silver = 100;
     stand_by(&mut world, "desert_city_conductor");
-    let _ = inbox.try_iter().count();
+    inbox.forget();
     world.handle(1, Up::NpcTalk(npc(&world, "desert_city_conductor")));
-    let _ = inbox.try_iter().count();
-    world.handle(
-        1,
-        Up::NpcReply {
-            option: 3,
-            input: String::new(),
-        },
-    );
+    inbox.forget();
+    world.replies(1, 3);
     assert_eq!(world.players[&1].hero.map, self::map("market"));
     assert_eq!(
         world.players[&1].market_from,
@@ -3438,16 +3045,10 @@ fn teleporter_npcs_charge_fare_and_relocate() {
     );
     world.place_player(1, map("market"), [215, 218]);
     world.refresh(1);
-    let _ = inbox.try_iter().count();
+    inbox.forget();
     world.handle(1, Up::NpcTalk(npc(&world, "market_controller")));
-    let _ = inbox.try_iter().count();
-    world.handle(
-        1,
-        Up::NpcReply {
-            option: 1,
-            input: String::new(),
-        },
-    );
+    inbox.forget();
+    world.replies(1, 1);
     let desert_revive = world.map_revives[&self::map("desert_city")].unwrap();
     assert_eq!(world.players[&1].hero.map, desert_revive.map);
     assert_eq!(world.players[&1].hero.cell, desert_revive.at);
@@ -3457,7 +3058,7 @@ fn teleporter_npcs_charge_fare_and_relocate() {
 #[test]
 fn market_booth_lists_from_bag_and_bank_sells_and_restores_unsold() {
     use net::{BankSlot::*, BoothAction::*};
-    let Some(mut w) = test_world() else { return };
+    let Some(mut w) = new_world() else { return };
     let b1 = npc(&w, "market_booth_44");
     let b2 = npc(&w, "market_booth_43");
     let booths: Vec<_> = w
@@ -3476,11 +3077,11 @@ fn market_booth_lists_from_bag_and_bank_sells_and_restores_unsold() {
     let bag_item = [1088001, 1, 0]; // Meteor (1x1)
     let bank_item = [130009, 1, 0]; // Armor (2x3)
     {
-        let h = &mut w.players.get_mut(&1).unwrap().hero;
+        let h = &mut w.player(1).hero;
         h.silver = 1000;
         h.bag[0] = Some(bag_item);
         h.bank.tabs[0].slots[0] = Some(bank_item);
-        let h2 = &mut w.players.get_mut(&2).unwrap().hero;
+        let h2 = &mut w.player(2).hero;
         h2.silver = 5000;
     }
     stand_by(&mut w, "market_booth_44");
@@ -3488,11 +3089,11 @@ fn market_booth_lists_from_bag_and_bank_sells_and_restores_unsold() {
     w.place_player(2, map("market"), b1_cell);
     w.refresh(1);
     w.refresh(2);
-    let _ = seller_rx.try_iter().count();
-    let _ = buyer_rx.try_iter().count();
+    seller_rx.forget();
+    buyer_rx.forget();
 
     // Open booth 1 while mounted: dismounts automatically and sits.
-    w.players.get_mut(&1).unwrap().fight.status.mounted = true;
+    w.player(1).fight.status.mounted = true;
     w.handle(1, Up::NpcTalk(b1));
     assert!(!w.players[&1].fight.status.mounted);
     assert_eq!(w.players[&1].gesture, rules::hero::SIT);
@@ -3502,14 +3103,12 @@ fn market_booth_lists_from_bag_and_bank_sells_and_restores_unsold() {
     assert_eq!(w.players[&1].gesture, 160);
     assert!(w.players[&1].booth.is_some());
     assert!(
-        buyer_rx
-            .try_iter()
-            .any(|m| matches!(m, Down::BoothSign { npc, sign: Some((1, _)) } if npc == b1))
+        buyer_rx.hears(|m| matches!(m, Down::BoothSign { npc, sign: Some((1, _)) } if npc == b1))
     );
 
     // Open bank directly from booth without a bank NPC.
     w.handle(1, Up::Booth(OpenBank));
-    assert!(seller_rx.try_iter().any(|m| matches!(m, Down::BankOpen(_))));
+    assert!(seller_rx.hears(|m| matches!(m, Down::BankOpen(_))));
 
     // List bag item at cell 0 for 1200 silver and bank item at cell 2 for 2500 silver.
     w.handle(
@@ -3564,12 +3163,9 @@ fn market_booth_lists_from_bag_and_bank_sells_and_restores_unsold() {
     assert_eq!(w.players[&1].booth.as_ref().unwrap().items.len(), 2);
 
     // Set hawk message and verify sign broadcast.
-    let _ = buyer_rx.try_iter().count();
+    buyer_rx.forget();
     w.handle(1, Up::Booth(Hawk("Cheap Meteor!".into())));
-    assert!(buyer_rx.try_iter().any(|m| matches!(
-        m,
-        Down::BoothSign { npc, sign: Some((1, msg)) } if npc == b1 && msg == "Cheap Meteor!"
-    )));
+    assert!(buyer_rx.hears(|m| matches!(m, Down::BoothSign { npc, sign: Some((1, msg)) } if npc == b1 && msg == "Cheap Meteor!")));
 
     // Reprice bank item to 2000 and move bag item to cell 1.
     w.handle(1, Up::Booth(Move { from: 0, to: 1 }));
@@ -3610,7 +3206,7 @@ fn market_booth_lists_from_bag_and_bank_sells_and_restores_unsold() {
     w.save_all();
     w.handle(1, Up::Booth(Close));
     assert!(w.players[&1].booth.is_none());
-    let _ = seller_rx.try_iter().count();
+    seller_rx.forget();
     stand_by(&mut w, "market_booth_43");
     w.handle(1, Up::NpcTalk(b2));
     w.handle(1, Up::Booth(RestoreLast));
@@ -3624,7 +3220,7 @@ fn market_booth_lists_from_bag_and_bank_sells_and_restores_unsold() {
 #[test]
 fn shared_bank_persists_and_checks_transfers() {
     use net::{BankAction::*, BankSlot::*};
-    let Some(mut w) = test_world() else { return };
+    let Some(mut w) = new_world() else { return };
     let banks: Vec<_> = w
         .npcs
         .values()
@@ -3640,7 +3236,7 @@ fn shared_bank_persists_and_checks_transfers() {
     }
     let inbox = join(&mut w, 1, "Saver");
     let stack = [130009, 1, 0];
-    let h = &mut w.players.get_mut(&1).unwrap().hero;
+    let h = &mut w.player(1).hero;
     h.silver = 900_000;
     h.bag[0] = Some(stack);
     let transfer = |from, to| Up::Bank(Move { from, to, stack });
@@ -3649,15 +3245,13 @@ fn shared_bank_persists_and_checks_transfers() {
     stand_by(&mut w, "twin_city_accessories");
     w.handle(1, Up::NpcTalk(npc(&w, "twin_city_accessories")));
     assert!(
-        inbox
-            .try_iter()
-            .any(|msg| matches!(msg, Down::ShopOpen { items, .. } if items.contains(&151013)))
+        inbox.hears(|msg| matches!(msg, Down::ShopOpen { items, .. } if items.contains(&151013)))
     );
     w.handle(1, Up::Bank(Deposit(100_000)));
     assert_eq!(w.players[&1].hero.bank.silver, 0);
     stand_by(&mut w, "twin_city_bank");
     w.handle(1, Up::NpcTalk(npc(&w, "twin_city_bank")));
-    assert!(inbox.try_iter().any(
+    assert!(inbox.hears(
         |msg| matches!(msg, Down::BankOpen(b) if b.tabs.len() == 1 && b.tabs[0].slots.len() == 100)
     ));
     w.handle(1, Up::Bank(Deposit(150_000)));
@@ -3673,15 +3267,15 @@ fn shared_bank_persists_and_checks_transfers() {
     w.handle(1, transfer(Bag(0), Tab(3, 0)));
     assert_eq!(w.players[&1].hero.bag[0], Some(stack));
     w.handle(1, transfer(Bag(0), Tab(1, 78)));
-    w.players.get_mut(&1).unwrap().hero.bag[0] = Some(stack);
+    w.player(1).hero.bag[0] = Some(stack);
     w.handle(1, transfer(Bag(0), Tab(1, 67)));
     assert_eq!(w.players[&1].hero.bag[0], Some(stack));
-    w.players.get_mut(&1).unwrap().hero.bag[0] = None;
+    w.player(1).hero.bag[0] = None;
     w.handle(1, transfer(Tab(1, 78), Tab(1, 67)));
     w.handle(1, Up::Bank(Rename(1, "  ".into())));
     w.handle(1, transfer(Tab(1, 67), Tab(0, 0)));
     w.handle(1, transfer(Tab(0, 0), Tab(1, 67)));
-    let saved = w.db.hero("Saver").unwrap().unwrap();
+    let saved = w.saved("Saver");
     assert_eq!(saved.bag.first().copied().flatten(), None);
     assert_eq!(saved.bank.tabs[1].slots[67], Some(stack));
     assert_eq!(saved.bank.tabs[1].name, "Armor");
@@ -3694,7 +3288,7 @@ fn shared_bank_persists_and_checks_transfers() {
     for number in 4..=9 {
         w.handle(1, Up::Bank(Buy { number }));
     }
-    let saved = w.db.hero("Saver").unwrap().unwrap();
+    let saved = w.saved("Saver");
     assert_eq!(saved.bank.tabs.len(), 8);
     assert_eq!(saved.bank.tabs[1].slots[67], None);
     assert_eq!(saved.bag[0], Some(stack));
@@ -3703,7 +3297,7 @@ fn shared_bank_persists_and_checks_transfers() {
 
 #[test]
 fn beautician_changes_face_and_persists() {
-    let Some(mut w) = test_world() else { return };
+    let Some(mut w) = new_world() else { return };
     let id = npc(&w, "beautician");
     let n = &w.npcs[&id];
     assert!(n.beautician);
@@ -3714,7 +3308,7 @@ fn beautician_changes_face_and_persists() {
     w.handle(1, Up::SetFace(10));
     assert_eq!(w.players[&1].hero.face, 0);
     w.handle(1, Up::NpcTalk(id));
-    assert!(inbox.try_iter().any(|m| matches!(m, Down::FaceOpen)));
+    assert!(inbox.hears(|m| matches!(m, Down::FaceOpen)));
     // Male hero cannot pick a female face or an invalid ID.
     w.handle(1, Up::SetFace(201));
     w.handle(1, Up::SetFace(0));
@@ -3723,22 +3317,18 @@ fn beautician_changes_face_and_persists() {
     // Changing face costs 500 silver.
     w.handle(1, Up::SetFace(10));
     assert_eq!(w.players[&1].hero.face, 0);
-    w.players.get_mut(&1).unwrap().hero.silver = 700;
+    w.player(1).hero.silver = 700;
     w.handle(1, Up::SetFace(10));
     assert_eq!(w.players[&1].hero.face, 10);
     assert_eq!(w.players[&1].hero.silver, 200);
-    assert!(
-        inbox
-            .try_iter()
-            .any(|m| matches!(m, Down::FaceChanged { id: 1, face: 10 }))
-    );
+    assert!(inbox.hears(|m| matches!(m, Down::FaceChanged { id: 1, face: 10 })));
     w.db.save(&w.players[&1].hero).unwrap();
-    assert_eq!(w.db.hero("Stylist").unwrap().unwrap().face, 10);
+    assert_eq!(w.saved("Stylist").face, 10);
 }
 
 #[test]
 fn barber_changes_hair_and_dyes_change_color() {
-    let Some(mut w) = test_world() else { return };
+    let Some(mut w) = new_world() else { return };
     let id = npc(&w, "twin_city_barber");
     let n = &w.npcs[&id];
     assert!(n.barber);
@@ -3748,35 +3338,21 @@ fn barber_changes_hair_and_dyes_change_color() {
     stand_by(&mut w, "twin_city_barber");
     w.handle(1, Up::NpcTalk(id));
     // Main dialog opens directly on style page 0: 6 styles + Next + Leave = 8 options.
-    assert!(
-        inbox
-            .try_iter()
-            .any(|m| matches!(m, Down::NpcDialog(d) if d.options.len() == 8))
-    );
+    assert!(inbox.hears(|m| matches!(m, Down::NpcDialog(d) if d.options.len() == 8)));
     let reply = |w: &mut World, option: u8| {
-        w.handle(
-            1,
-            Up::NpcReply {
-                option,
-                input: String::new(),
-            },
-        );
+        w.replies(1, option);
     };
     // Pick style #42 (option 142): fails without 500 silver, then succeeds keeping black (3).
     reply(&mut w, 142);
     assert_eq!(w.players[&1].hero.hair, 0);
-    w.players.get_mut(&1).unwrap().hero.silver = 700;
+    w.player(1).hero.silver = 700;
     reply(&mut w, 142);
     assert_eq!(w.players[&1].hero.hair, 342);
     assert_eq!(w.players[&1].hero.silver, 200);
     assert_eq!(w.players[&1].look.head, 119_342);
-    assert!(
-        inbox
-            .try_iter()
-            .any(|m| matches!(m, Down::HairChanged { id: 1, hair: 342 }))
-    );
+    assert!(inbox.hears(|m| matches!(m, Down::HairChanged { id: 1, hair: 342 })));
     // Dye hair red (1060080 -> color digit 5), violet (1060040 -> 9), white (1060090 -> 4).
-    let p = w.players.get_mut(&1).unwrap();
+    let p = w.player(1);
     p.hero.bag[0] = Some([1_060_080, 1, 0]);
     p.hero.bag[1] = Some([1_060_040, 1, 0]);
     p.hero.bag[2] = Some([1_060_090, 1, 0]);
@@ -3789,21 +3365,21 @@ fn barber_changes_hair_and_dyes_change_color() {
     w.handle(1, Up::Use(net::Spot::Bag(2)));
     assert_eq!(w.players[&1].hero.hair, 442);
     // Same color dye is not consumed.
-    w.players.get_mut(&1).unwrap().hero.bag[0] = Some([1_060_090, 1, 0]);
+    w.player(1).hero.bag[0] = Some([1_060_090, 1, 0]);
     w.handle(1, Up::Use(net::Spot::Bag(0)));
     assert_eq!(w.players[&1].hero.bag[0], Some([1_060_090, 1, 0]));
     w.db.save(&w.players[&1].hero).unwrap();
-    assert_eq!(w.db.hero("Haircut").unwrap().unwrap().hair, 442);
+    assert_eq!(w.saved("Haircut").hair, 442);
 }
 
 #[test]
 fn a_bound_item_stays_with_its_hero() {
-    let Some(mut w) = test_world() else { return };
+    let Some(mut w) = new_world() else { return };
     let _one = join(&mut w, 1, "Owner");
     let _two = join(&mut w, 2, "Friend");
     let sword = [130009, 1, rules::gear::BOUND | 3];
     let hold = |w: &mut World| {
-        let hero = &mut w.players.get_mut(&1).unwrap().hero;
+        let hero = &mut w.player(1).hero;
         hero.bag = vec![None; net::BAG_SLOTS];
         hero.bag[0] = Some(sword);
     };
@@ -3852,7 +3428,7 @@ fn a_bound_item_stays_with_its_hero() {
 
     // Blessed further, it is bound still.
     let gem = data::get().items["super_tortoise_gem"];
-    let hero = &mut w.players.get_mut(&1).unwrap().hero;
+    let hero = &mut w.player(1).hero;
     hero.bag[3] = Some([gem, 3, 0]);
     assert!(bless(hero, 0, sword, gem));
     let sword = [130009, 1, rules::gear::BOUND | 5];
@@ -3860,7 +3436,7 @@ fn a_bound_item_stays_with_its_hero() {
 
     // It lasts through a save, and dropped, it is gone rather than on the ground.
     w.db.save(&w.players[&1].hero).unwrap();
-    assert_eq!(w.db.hero("Owner").unwrap().unwrap().bag[0], Some(sword));
+    assert_eq!(w.saved("Owner").bag[0], Some(sword));
     let near = w.players[&1].hero.cell;
     w.handle(1, Up::Drop { slot: 0, near });
     assert_eq!(w.players[&1].hero.bag[0], None);
@@ -3869,15 +3445,13 @@ fn a_bound_item_stays_with_its_hero() {
 
 #[test]
 fn ethereal_blesses_bagged_gear_for_gems_and_blessings_soften_blows() {
-    let Some(mut w) = test_world() else {
-        return;
-    };
+    let Some(mut w) = new_world() else { return };
     let inbox = join(&mut w, 1, "Pious");
     let _foe = join(&mut w, 2, "Foe");
     let gem = data::get().items["super_tortoise_gem"];
     let armor = |bless| [130009, 1, bless];
-    w.players.get_mut(&1).unwrap().hero.bag = vec![None; net::BAG_SLOTS];
-    let bag = &mut w.players.get_mut(&1).unwrap().hero.bag;
+    w.player(1).hero.bag = vec![None; net::BAG_SLOTS];
+    let bag = &mut w.player(1).hero.bag;
     (bag[0], bag[2], bag[3]) = (Some(armor(0)), Some([gem, 4, 0]), Some([gem, 1, 0]));
     let ask = |stack| Up::Bless { slot: 0, stack };
 
@@ -3888,15 +3462,15 @@ fn ethereal_blesses_bagged_gear_for_gems_and_blessings_soften_blows() {
     let (map, at) = (w.npcs[&ethereal].map, w.npcs[&ethereal].cell);
     w.relocate(1, map, at.to_array());
     w.handle(1, Up::NpcTalk(ethereal));
-    assert!(inbox.try_iter().any(|m| matches!(m, Down::BlessOpen)));
+    assert!(inbox.hears(|m| matches!(m, Down::BlessOpen)));
     w.handle(1, ask(armor(0)));
-    assert!(inbox.try_iter().any(|m| matches!(m, Down::Blessed)));
+    assert!(inbox.hears(|m| matches!(m, Down::Blessed)));
     let bag = &w.players[&1].hero.bag;
     assert_eq!((bag[0], bag[2], bag[3]), (Some(armor(1)), None, None));
     w.handle(1, ask(armor(1)));
     assert_eq!(w.players[&1].hero.bag[0], Some(armor(1)), "no gems left");
 
-    let bag = &mut w.players.get_mut(&1).unwrap().hero.bag;
+    let bag = &mut w.player(1).hero.bag;
     bag[2] = Some([gem, 10, 0]);
     w.handle(1, ask(armor(0)));
     assert_eq!(w.players[&1].hero.bag[2], Some([gem, 10, 0]), "a stale ask");
@@ -3905,11 +3479,11 @@ fn ethereal_blesses_bagged_gear_for_gems_and_blessings_soften_blows() {
     }
     let bag = &w.players[&1].hero.bag;
     assert_eq!((bag[0], bag[2]), (Some(armor(7)), Some([gem, 1, 0])));
-    let saved = w.db.hero("Pious").unwrap().unwrap();
+    let saved = w.saved("Pious");
     assert_eq!(saved.bag[0], Some(armor(7)));
 
     let mut took = |bless| {
-        let p = w.players.get_mut(&1).unwrap();
+        let p = w.player(1);
         p.hero.worn = vec![None; net::WORN_SLOTS];
         p.hero.worn[rules::gear::Gear::Body as usize] = Some(armor(bless));
         p.hero.hp = 1_000_000;
@@ -3923,9 +3497,7 @@ fn ethereal_blesses_bagged_gear_for_gems_and_blessings_soften_blows() {
 
 #[test]
 fn marriage_and_divorce_follow_rules_and_persist() {
-    let Some(mut w) = test_world() else {
-        return;
-    };
+    let Some(mut w) = new_world() else { return };
     let mm = npc(&w, "matchmaker");
     let ls = npc(&w, "love_stone");
     assert!(w.npcs[&mm].marry && !w.npcs[&mm].divorce);
@@ -3938,17 +3510,11 @@ fn marriage_and_divorce_follow_rules_and_persist() {
     let in1 = join(&mut w, 1, "Adam");
     let in2 = join(&mut w, 2, "Eve");
     let in3 = join(&mut w, 3, "Bob");
-    w.players.get_mut(&1).unwrap().hero.body = 3; // male
-    w.players.get_mut(&2).unwrap().hero.body = 1; // female
-    w.players.get_mut(&3).unwrap().hero.body = 4; // male
+    w.player(1).hero.body = 3; // male
+    w.player(2).hero.body = 1; // female
+    w.player(3).hero.body = 4; // male
     let reply = |w: &mut World, conn: u32, option: u8| {
-        w.handle(
-            conn,
-            Up::NpcReply {
-                option,
-                input: String::new(),
-            },
-        );
+        w.replies(conn, option);
     };
     let last_dlg = |rx: &Inbox| {
         rx.try_iter()
@@ -3965,9 +3531,9 @@ fn marriage_and_divorce_follow_rules_and_persist() {
         let at = w.npcs[&mm].cell.to_array();
         w.relocate(id, map("desert_city"), at);
     }
-    let _ = in1.try_iter().count();
-    let _ = in2.try_iter().count();
-    let _ = in3.try_iter().count();
+    in1.forget();
+    in2.forget();
+    in3.forget();
 
     // Level < 20 rejected.
     w.handle(1, Up::NpcTalk(mm));
@@ -3990,10 +3556,7 @@ fn marriage_and_divorce_follow_rules_and_persist() {
 
     // Propose and decline.
     reply(&mut w, 1, OPT_CANDIDATE_BASE);
-    assert!(
-        in2.try_iter()
-            .any(|m| matches!(m, Down::MarryRequest { from: 1, .. }))
-    );
+    assert!(in2.hears(|m| matches!(m, Down::MarryRequest { from: 1, .. })));
     w.handle(
         2,
         Up::MarryReply {
@@ -4001,10 +3564,7 @@ fn marriage_and_divorce_follow_rules_and_persist() {
             accept: false,
         },
     );
-    assert!(
-        in1.try_iter()
-            .any(|m| matches!(m, Down::Notice(l) if l.key == "marry_declined"))
-    );
+    assert!(in1.hears(|m| matches!(m, Down::Notice(l) if l.key == "marry_declined")));
     assert_eq!(w.players[&1].hero.spouse, None);
     assert_eq!(w.players[&2].hero.spouse, None);
 
@@ -4012,10 +3572,7 @@ fn marriage_and_divorce_follow_rules_and_persist() {
     reply(&mut w, 1, OPT_MARRY_ASK);
     reply(&mut w, 1, OPT_CANDIDATE_BASE);
     w.tick(w.now() + MARRY_REQUEST_MS);
-    assert!(
-        in2.try_iter()
-            .any(|m| matches!(m, Down::MarryRequestGone(1)))
-    );
+    assert!(in2.hears(|m| matches!(m, Down::MarryRequestGone(1))));
     w.handle(
         2,
         Up::MarryReply {
@@ -4026,8 +3583,8 @@ fn marriage_and_divorce_follow_rules_and_persist() {
     assert_eq!(w.players[&1].hero.spouse, None);
 
     // Propose and accept -> married and saved in DB!
-    let _ = in1.try_iter().count();
-    let _ = in2.try_iter().count();
+    in1.forget();
+    in2.forget();
     reply(&mut w, 1, OPT_MARRY_ASK);
     reply(&mut w, 1, OPT_CANDIDATE_BASE);
     w.handle(
@@ -4039,22 +3596,10 @@ fn marriage_and_divorce_follow_rules_and_persist() {
     );
     assert_eq!(w.players[&1].hero.spouse.as_deref(), Some("Eve"));
     assert_eq!(w.players[&2].hero.spouse.as_deref(), Some("Adam"));
-    assert_eq!(
-        w.db.hero("Adam").unwrap().unwrap().spouse.as_deref(),
-        Some("Eve")
-    );
-    assert_eq!(
-        w.db.hero("Eve").unwrap().unwrap().spouse.as_deref(),
-        Some("Adam")
-    );
-    assert!(
-        in1.try_iter()
-            .any(|m| matches!(m, Down::Spouse { id: 1, spouse: Some(ref s) } if s == "Eve"))
-    );
-    assert!(
-        in2.try_iter()
-            .any(|m| matches!(m, Down::Spouse { id: 2, spouse: Some(ref s) } if s == "Adam"))
-    );
+    assert_eq!(w.saved("Adam").spouse.as_deref(), Some("Eve"));
+    assert_eq!(w.saved("Eve").spouse.as_deref(), Some("Adam"));
+    assert!(in1.hears(|m| matches!(m, Down::Spouse { id: 1, spouse: Some(ref s) } if s == "Eve")));
+    assert!(in2.hears(|m| matches!(m, Down::Spouse { id: 2, spouse: Some(ref s) } if s == "Adam")));
 
     // Matchmaker does NOT offer divorce.
     w.handle(1, Up::NpcTalk(mm));
@@ -4074,24 +3619,21 @@ fn marriage_and_divorce_follow_rules_and_persist() {
     assert_eq!(w.players[&1].hero.spouse.as_deref(), Some("Eve"));
 
     // Give 2 Meteors: still not enough.
-    w.players.get_mut(&1).unwrap().hero.bag[0] = Some([METEOR_ID, 2, 0]);
+    w.player(1).hero.bag[0] = Some([METEOR_ID, 2, 0]);
     reply(&mut w, 1, OPT_DIVORCE_YES);
     assert_eq!(last_dlg(&in1).text[0].key, "divorce_meteors");
 
     // Give 1 more Meteor in a second slot, then divorce while Eve is online.
-    w.players.get_mut(&1).unwrap().hero.bag[1] = Some([METEOR_ID, 1, 0]);
+    w.player(1).hero.bag[1] = Some([METEOR_ID, 1, 0]);
     reply(&mut w, 1, OPT_DIVORCE_YES);
     assert_eq!(last_dlg(&in1).text[0].key, "divorce_done");
     assert_eq!(w.players[&1].hero.bag[0], None);
     assert_eq!(w.players[&1].hero.bag[1], None);
     assert_eq!(w.players[&1].hero.spouse, None);
     assert_eq!(w.players[&2].hero.spouse, None);
-    assert_eq!(w.db.hero("Adam").unwrap().unwrap().spouse, None);
-    assert_eq!(w.db.hero("Eve").unwrap().unwrap().spouse, None);
-    assert!(
-        in2.try_iter()
-            .any(|m| matches!(m, Down::Notice(l) if l.key == "divorce_told"))
-    );
+    assert_eq!(w.saved("Adam").spouse, None);
+    assert_eq!(w.saved("Eve").spouse, None);
+    assert!(in2.hears(|m| matches!(m, Down::Notice(l) if l.key == "divorce_told")));
 
     // Re-marry at Love Stone, log Eve out, divorce offline!
     w.relocate(2, map("market"), w.npcs[&ls].cell.to_array());
@@ -4107,22 +3649,20 @@ fn marriage_and_divorce_follow_rules_and_persist() {
     );
     assert_eq!(w.players[&1].hero.spouse.as_deref(), Some("Eve"));
     w.left(2);
-    w.players.get_mut(&1).unwrap().hero.bag[0] = Some([METEOR_ID, 4, 0]);
+    w.player(1).hero.bag[0] = Some([METEOR_ID, 4, 0]);
     w.handle(1, Up::NpcTalk(ls));
     reply(&mut w, 1, OPT_DIVORCE_ASK);
     reply(&mut w, 1, OPT_DIVORCE_YES);
     assert_eq!(last_dlg(&in1).text[0].key, "divorce_done");
     assert_eq!(w.players[&1].hero.bag[0], Some([METEOR_ID, 1, 0]));
     assert_eq!(w.players[&1].hero.spouse, None);
-    assert_eq!(w.db.hero("Adam").unwrap().unwrap().spouse, None);
-    assert_eq!(w.db.hero("Eve").unwrap().unwrap().spouse, None);
+    assert_eq!(w.saved("Adam").spouse, None);
+    assert_eq!(w.saved("Eve").spouse, None);
 }
 
 #[test]
 fn shop_npcs_open_buy_sell_and_complete_counterparts() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let shops: Vec<_> = world
         .npcs
         .values()
@@ -4151,7 +3691,7 @@ fn shop_npcs_open_buy_sell_and_complete_counterparts() {
     let inbox = join(&mut world, 1, "Shopper");
     let cell = world.npcs[&smith].cell + IVec2::X;
     world.relocate(1, map("twin_city"), cell.to_array());
-    let _ = inbox.try_iter().count();
+    inbox.forget();
 
     // Talking opens the shop with its items.
     world.handle(1, Up::NpcTalk(smith));
@@ -4173,7 +3713,7 @@ fn shop_npcs_open_buy_sell_and_complete_counterparts() {
     // Give silver and buy arrows (pack of 500) and a blade.
     let arrow_price = data::get().item(1050000).unwrap().price;
     let blade_price = data::get().item(410003).unwrap().price;
-    world.players.get_mut(&1).unwrap().hero.silver = arrow_price + blade_price;
+    world.player(1).hero.silver = arrow_price + blade_price;
     world.handle(
         1,
         Up::ShopBuy {
@@ -4211,18 +3751,13 @@ fn shop_npcs_open_buy_sell_and_complete_counterparts() {
         matches!(inbox.try_recv().unwrap(), Down::Inventory { silver, .. } if silver == blade_price / 3)
     );
     assert_eq!(world.players[&1].hero.bag[1], None);
-    assert_eq!(
-        world.db.hero("Shopper").unwrap().unwrap().silver,
-        blade_price / 3
-    );
+    assert_eq!(world.saved("Shopper").silver, blade_price / 3);
 }
 
 /// One process plays everyone's game, so no message, however strange, may bring it down.
 #[test]
 fn strange_messages_never_bring_the_server_down() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _odd = join(&mut world, 1, "Odd");
     let _even = join(&mut world, 2, "Even");
     let near = ["twin_city_bank", "twin_city_accessories"];
@@ -4268,9 +3803,7 @@ fn strange_messages_never_bring_the_server_down() {
 /// nor lose an item or a coin.
 #[test]
 fn nothing_is_copied_or_lost_between_heroes() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _one = join(&mut world, 1, "One");
     let _two = join(&mut world, 2, "Two");
     let bank = &world.npcs[&npc(&world, "twin_city_bank")];
@@ -4279,7 +3812,7 @@ fn nothing_is_copied_or_lost_between_heroes() {
     let flag = world.npcs.values().find(|n| n.booth.is_some()).unwrap();
     let (flag, market) = (flag.id, (flag.map, (flag.cell + IVec2::X * 2).to_array()));
     for id in [1, 2] {
-        let hero = &mut world.players.get_mut(&id).unwrap().hero;
+        let hero = &mut world.player(id).hero;
         (hero.level, hero.silver, hero.bank.silver) = (100, 5_000, 5_000);
         hero.bag.fill(None);
         // Its starter gear is bound, and gone when dropped.
@@ -4288,7 +3821,7 @@ fn nothing_is_copied_or_lost_between_heroes() {
         for (slot, item) in [(0, 410009), (2, 130009), (4, 410009), (6, 1088001)] {
             hero.bag[slot] = Some([item, 1, bless]);
         }
-        world.players.get_mut(&id).unwrap().refit();
+        world.player(id).refit();
     }
     // Each hero's items differ in their blessing, so a copy can't hide as another's.
     let wealth = |world: &World| {
@@ -4448,9 +3981,7 @@ fn nothing_is_copied_or_lost_between_heroes() {
 
 #[test]
 fn only_game_masters_teleport_and_the_banned_stay_out() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _gm = join_as(&mut world, 1, "Master", net::Role::GameMaster);
     let _player = join(&mut world, 2, "Walker");
     let to = start().at;
@@ -4459,19 +3990,19 @@ fn only_game_masters_teleport_and_the_banned_stay_out() {
         .map(|d| [to[0] + d, to[1]])
         .find(|&c| world.walkable(start().map, IVec2::from_array(c)) && c != from)
         .unwrap();
-    world.handle(
+    world.commands(
         1,
-        Up::Command(net::Command::Teleport {
+        Command::Teleport {
             map: start().map,
             cell: elsewhere,
-        }),
+        },
     );
-    world.handle(
+    world.commands(
         2,
-        Up::Command(net::Command::Teleport {
+        Command::Teleport {
             map: start().map,
             cell: elsewhere,
-        }),
+        },
     );
     assert_eq!(world.players[&1].hero.cell, elsewhere);
     assert_eq!(world.players[&2].hero.cell, from);
@@ -4489,9 +4020,7 @@ fn only_game_masters_teleport_and_the_banned_stay_out() {
 
 #[test]
 fn steeds_riding_spook_warcry_and_mounted_combat() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _gm = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
     let _peer = join_as(&mut world, 2, "Rival", net::Role::GameMaster);
     let map = start().map;
@@ -4504,47 +4033,23 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
         .to_array();
 
     // Casting Riding without a steed fails.
-    world.handle(
-        1,
-        Up::Cast {
-            skill: rules::skill::RIDING_ID,
-            aim: net::Aim::Me,
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.casts(1, rules::skill::RIDING_ID, Aim::Me);
     assert!(!world.players[&1].fight.status.mounted);
 
     // Give Rider a Golden Steed (+12) and Rival a Maroon Steed (+0).
-    world.handle(1, Up::Command(net::Command::Give([300172, 1, 0])));
+    world.commands(1, Command::Give([300172, 1, 0]));
     world.handle(1, Up::Use(net::Spot::Bag(0)));
     assert_eq!(world.players[&1].inv().steed(), Some(300172));
     assert_eq!(world.players[&1].fight.status.vigor, 3000);
 
-    world.handle(2, Up::Command(net::Command::Give([300000, 1, 0])));
+    world.commands(2, Command::Give([300000, 1, 0]));
     world.handle(2, Up::Use(net::Spot::Bag(0)));
     assert_eq!(world.players[&2].inv().steed(), Some(300000));
     assert_eq!(world.players[&2].fight.status.vigor, 1000);
 
     // Both mount up via Riding (7001).
-    world.handle(
-        1,
-        Up::Cast {
-            skill: rules::skill::RIDING_ID,
-            aim: net::Aim::Me,
-            from: HERE,
-            guards: false,
-        },
-    );
-    world.handle(
-        2,
-        Up::Cast {
-            skill: rules::skill::RIDING_ID,
-            aim: net::Aim::Me,
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.casts(1, rules::skill::RIDING_ID, Aim::Me);
+    world.casts(2, rules::skill::RIDING_ID, Aim::Me);
     assert!(world.players[&1].fight.status.mounted);
     assert!(world.players[&2].fight.status.mounted);
     assert_eq!(world.players[&1].look.mount, Some(801_0812));
@@ -4555,11 +4060,11 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
 
     // Only a charge spends vigor.
     for (cell, step, left) in [
-        (next, net::Step::Run, 3000),
-        (at, net::Step::Jump, 3000),
-        (next, net::Step::Charge, 2998),
+        (next, Step::Run, 3000),
+        (at, Step::Jump, 3000),
+        (next, Step::Charge, 2998),
     ] {
-        world.players.get_mut(&1).unwrap().move_savings = MOVE_SAVINGS_MS;
+        world.player(1).move_savings = MOVE_SAVINGS_MS;
         world.handle(1, Up::Move { cell, step });
         let rider = &world.players[&1];
         assert_eq!(rider.cell(), IVec2::from_array(cell), "{step:?}");
@@ -4567,16 +4072,16 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
     }
     // A winded steed doesn't charge, once the client has had time to hear so; it runs and
     // jumps as ever.
-    let rider = world.players.get_mut(&1).unwrap();
+    let rider = world.player(1);
     rider.fight.spend_vigor(3000, 0.0);
     assert!(rider.fight.status.winded);
     rider.fight.winded_at = f64::NEG_INFINITY;
     for (cell, step, goes) in [
-        (at, net::Step::Charge, false),
-        (at, net::Step::Jump, true),
-        (next, net::Step::Run, true),
+        (at, Step::Charge, false),
+        (at, Step::Jump, true),
+        (next, Step::Run, true),
     ] {
-        world.players.get_mut(&1).unwrap().move_savings = MOVE_SAVINGS_MS;
+        world.player(1).move_savings = MOVE_SAVINGS_MS;
         world.handle(1, Up::Move { cell, step });
         let there = world.players[&1].cell() == IVec2::from_array(cell);
         assert_eq!(there, goes, "{step:?} winded");
@@ -4589,7 +4094,7 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
         (true, 2500.0, 100 + 2 * 34),
         (false, 1000.0, 200),
     ] {
-        let f = &mut world.players.get_mut(&1).unwrap().fight;
+        let f = &mut world.player(1).fight;
         (f.status.mounted, f.status.vigor, f.vigor_at) = (mounted, 100, now - since);
         world.fight_tick(now);
         let st = &world.players[&1].fight.status;
@@ -4597,34 +4102,18 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
         assert!(st.winded);
     }
     // Until a fifth is back.
-    let f = &mut world.players.get_mut(&1).unwrap().fight;
+    let f = &mut world.player(1).fight;
     (f.status.vigor, f.vigor_at) = (599, now - 1000.0);
     world.fight_tick(now);
     assert!(!world.players[&1].fight.status.winded);
-    world.players.get_mut(&1).unwrap().fight.status.mounted = true;
+    world.player(1).fight.status.mounted = true;
 
     // Rival (lineage 0) fails to Spook Rider (lineage 12).
-    world.handle(
-        2,
-        Up::Cast {
-            skill: rules::skill::SPOOK_ID,
-            aim: net::Aim::Role(net::Target::Hero(1)),
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.casts(2, rules::skill::SPOOK_ID, Aim::Role(Target::Hero(1)));
     assert!(world.players[&1].fight.status.mounted);
 
     // Rider (lineage 12) Spooks Rival (lineage 0) off their steed!
-    world.handle(
-        1,
-        Up::Cast {
-            skill: rules::skill::SPOOK_ID,
-            aim: net::Aim::Role(net::Target::Hero(2)),
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.casts(1, rules::skill::SPOOK_ID, Aim::Role(Target::Hero(2)));
     assert!(!world.players[&2].fight.status.mounted);
     assert_eq!(world.players[&2].look.mount, None);
 
@@ -4634,46 +4123,15 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
         st.cooldown(rules::skill::RIDING_ID) - world.now()
     };
     assert!((locked(&world, 2) - 60_000.0).abs() < 1000.0);
-    world.handle(
-        2,
-        Up::Cast {
-            skill: rules::skill::RIDING_ID,
-            aim: net::Aim::Me,
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.casts(2, rules::skill::RIDING_ID, Aim::Me);
     assert!(!world.players[&2].fight.status.mounted);
 
     // Once the cooldown ends, Rival remounts, then Rider uses WarCry to dismount Rival in AoE.
-    world
-        .players
-        .get_mut(&2)
-        .unwrap()
-        .fight
-        .status
-        .cooldowns
-        .clear();
-    world.handle(
-        2,
-        Up::Cast {
-            skill: rules::skill::RIDING_ID,
-            aim: net::Aim::Me,
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.player(2).fight.status.cooldowns.clear();
+    world.casts(2, rules::skill::RIDING_ID, Aim::Me);
     assert!(world.players[&2].fight.status.mounted);
-    world.players.get_mut(&1).unwrap().fight.rest();
-    world.handle(
-        1,
-        Up::Cast {
-            skill: rules::skill::WARCRY_ID,
-            aim: net::Aim::Me,
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.player(1).fight.rest();
+    world.casts(1, rules::skill::WARCRY_ID, Aim::Me);
     assert!(!world.players[&2].fight.status.mounted);
 
     // Attacking without a Riding Crop dismounts the rider.
@@ -4686,17 +4144,10 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
     let m_cell = world.monsters[&m_id].cell;
     world.place_player(1, map, [m_cell[0] + 1, m_cell[1]]);
     world.refresh(1);
-    world.players.get_mut(&1).unwrap().fight.rest();
+    world.player(1).fight.rest();
     assert!(world.players[&1].fight.status.mounted);
     assert_eq!(world.players[&1].inv().crop(), None);
-    world.handle(
-        1,
-        Up::Swing {
-            target: net::Target::Monster(m_id),
-            action: 401,
-            guards: false,
-        },
-    );
+    world.swings(1, Target::Monster(m_id));
     assert!(
         !world.players[&1].fight.status.mounted,
         "attacking without a riding crop must dismount"
@@ -4705,50 +4156,28 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
     assert_eq!(world.players[&1].look.mount, None);
 
     // Equip a Super Riding Crop (level 30+): adds +1000 max vigor and enables mounted combat.
-    world.handle(
+    world.commands(
         1,
-        Up::Command(net::Command::Become {
+        Command::Become {
             profession: 10,
             level: 30,
             exp: 0,
             hp: 100,
             mp: 0,
-        }),
+        },
     );
-    world.handle(1, Up::Command(net::Command::Give([203009, 1, 0])));
+    world.commands(1, Command::Give([203009, 1, 0]));
     world.handle(1, Up::Use(net::Spot::Bag(0)));
     assert_eq!(world.players[&1].inv().crop(), Some(203009));
     assert_eq!(world.players[&1].inv().max_vigor(), 4000);
-    world.handle(1, Up::Command(net::Command::Refill));
+    world.commands(1, Command::Refill);
     assert_eq!(world.players[&1].fight.status.vigor, 4000);
     // Attacking without a crop put Riding on cooldown; clear it to test mounted combat.
-    world
-        .players
-        .get_mut(&1)
-        .unwrap()
-        .fight
-        .status
-        .cooldowns
-        .clear();
-    world.handle(
-        1,
-        Up::Cast {
-            skill: rules::skill::RIDING_ID,
-            aim: net::Aim::Me,
-            from: HERE,
-            guards: false,
-        },
-    );
+    world.player(1).fight.status.cooldowns.clear();
+    world.casts(1, rules::skill::RIDING_ID, Aim::Me);
     assert!(world.players[&1].fight.status.mounted);
-    world.players.get_mut(&1).unwrap().fight.rest();
-    world.handle(
-        1,
-        Up::Swing {
-            target: net::Target::Monster(m_id),
-            action: 401,
-            guards: false,
-        },
-    );
+    world.player(1).fight.rest();
+    world.swings(1, Target::Monster(m_id));
     assert!(
         world.players[&1].fight.status.mounted,
         "attacking with a riding crop must keep the rider mounted"
@@ -4762,15 +4191,13 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
 
 #[test]
 fn a_steed_sits_where_its_rider_gets_off_until_it_is_left_or_fought_by() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _rx1 = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
     let rx2 = join_as(&mut world, 2, "Watcher", net::Role::Player);
     let (map, at) = (start().map, start().at);
     world.place_player(2, map, [at[0] + 2, at[1]]);
     world.refresh(2);
-    world.handle(1, Up::Command(net::Command::Give([300000, 1, 0])));
+    world.commands(1, Command::Give([300000, 1, 0]));
     world.handle(1, Up::Use(net::Spot::Bag(0)));
     let drain = |rx: &Inbox| rx.try_iter().collect::<Vec<_>>();
     let gone = |rx: &Inbox, by_owner: bool| {
@@ -4779,16 +4206,8 @@ fn a_steed_sits_where_its_rider_gets_off_until_it_is_left_or_fought_by() {
             .any(|m| matches!(m, Down::SteedGone { owner: 1, mounted } if *mounted == by_owner))
     };
     let ride = |world: &mut World| {
-        let (skill, aim) = (rules::skill::RIDING_ID, net::Aim::Me);
-        world.handle(
-            1,
-            Up::Cast {
-                skill,
-                aim,
-                from: HERE,
-                guards: false,
-            },
-        );
+        let (skill, aim) = (rules::skill::RIDING_ID, Aim::Me);
+        world.casts(1, skill, aim);
         assert!(world.players[&1].fight.status.mounted);
     };
     // Leaves the steed, seen by the watcher.
@@ -4832,7 +4251,7 @@ fn a_steed_sits_where_its_rider_gets_off_until_it_is_left_or_fought_by() {
 
     // when its owner is hurt or hurts something,
     get_off(&mut world);
-    world.take_blow(1, net::Target::Hero(2), 1, now);
+    world.take_blow(1, Target::Hero(2), 1, now);
     assert!(!world.steeds.contains_key(&1));
     get_off(&mut world);
     let monster = *world.monsters.iter().find(|(_, m)| m.hp > 1).unwrap().0;
@@ -5017,16 +4436,8 @@ fn elevation_limits_for_walk_jump_and_monsters() {
     );
 }
 
-fn cast_at(world: &mut World, skill: u32, aim: net::Aim) {
-    world.handle(
-        1,
-        Up::Cast {
-            skill,
-            aim,
-            from: HERE,
-            guards: false,
-        },
-    );
+fn cast_at(world: &mut World, skill: u32, aim: Aim) {
+    world.casts(1, skill, aim);
 }
 
 #[test]
@@ -5039,11 +4450,7 @@ fn a_tornado_hurts_only_whom_it_passes() {
     for (to, hits) in [(foe, true), (me + (me - foe), false)] {
         whole(&mut world);
         let life = world.players[&2].hero.hp;
-        cast_at(
-            &mut world,
-            TORNADO,
-            net::Aim::Ground(to.as_vec2().to_array()),
-        );
+        cast_at(&mut world, TORNADO, Aim::Ground(to.as_vec2().to_array()));
         land(&mut world);
         assert_eq!(world.players[&2].hero.hp < life, hits);
     }
@@ -5056,19 +4463,19 @@ fn fatal_strike_flashes_to_a_foe_once_in_five_seconds() {
         return;
     };
     let from = world.players[&1].cell();
-    cast_at(&mut world, FATAL_STRIKE, net::Aim::Me);
+    cast_at(&mut world, FATAL_STRIKE, Aim::Me);
     assert!(world.players[&1].fight.status.epic.is_some());
     let swing = |world: &mut World| {
         let map = world.players[&1].hero.map;
         world.relocate(1, map, from.to_array());
         let life = world.players[&2].hero.hp;
-        world.players.get_mut(&1).unwrap().fight.next_swing = 0.0;
+        world.player(1).fight.next_swing = 0.0;
         swing_at_two(world);
         world.players[&2].hero.hp < life
     };
     assert!(swing(&mut world));
     assert!(!swing(&mut world), "it is out of plain reach");
-    for (_, at) in &mut world.players.get_mut(&1).unwrap().fight.struck {
+    for (_, at) in &mut world.player(1).fight.struck {
         *at -= FATAL_STRIKE_AGAIN_MS;
     }
     assert!(swing(&mut world));
@@ -5082,11 +4489,11 @@ fn super_cyclone_arms_a_trojan_with_epic_weapons_while_it_lasts() {
         return;
     };
     let crosses = |world: &mut World| {
-        world.players.get_mut(&1).unwrap().fight.rest();
-        two.try_iter().count();
+        world.player(1).fight.rest();
+        two.forget();
         let at = world.players[&2].cell().as_vec2().to_array();
-        cast_at(world, FATAL_CROSS, net::Aim::Ground(at));
-        two.try_iter().any(|m| {
+        cast_at(world, FATAL_CROSS, Aim::Ground(at));
+        two.hears(|m| {
             matches!(
                 m,
                 Down::Cast {
@@ -5097,27 +4504,18 @@ fn super_cyclone_arms_a_trojan_with_epic_weapons_while_it_lasts() {
         })
     };
     assert!(!crosses(&mut world));
-    cast_at(&mut world, SUPER_CYCLONE, net::Aim::Me);
+    cast_at(&mut world, SUPER_CYCLONE, Aim::Me);
     assert!(crosses(&mut world));
     let end = world.players[&1].fight.status.ult.unwrap().until;
     world.fight_tick(end);
     assert_eq!(world.players[&1].fight.status.epic, None);
-    world
-        .players
-        .get_mut(&1)
-        .unwrap()
-        .fight
-        .status
-        .cooldowns
-        .clear();
+    world.player(1).fight.status.cooldowns.clear();
     assert!(!crosses(&mut world));
 }
 
 #[test]
 fn trojan_epic_skills_hit_once_and_advance_as_expected() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let one = join(&mut world, 1, "Trojan");
     let two = join(&mut world, 2, "Near");
     let three = join(&mut world, 3, "Far");
@@ -5125,37 +4523,28 @@ fn trojan_epic_skills_hit_once_and_advance_as_expected() {
     world.relocate(1, map, from.to_array());
     world.relocate(2, map, (from + IVec2::new(1, 0)).to_array());
     world.relocate(3, map, (from + IVec2::new(3, 0)).to_array());
-    let p = world.players.get_mut(&1).unwrap();
+    let p = world.player(1);
     p.hero.worn[rules::gear::Gear::Right as usize] = Some([614013, 1, 0]);
     p.hero.worn[rules::gear::Gear::Left as usize] = Some([614013, 1, 0]);
     p.hero.skills = vec![(11980, 0), (11990, 0), (12070, 0)];
     p.refit();
     for id in [2, 3] {
-        world.players.get_mut(&id).unwrap().hero.hp = 50_000;
+        world.player(id).hero.hp = 50_000;
     }
 
     // Mortal Strike (11990): when it triggers on a swing, the primary target takes 1 hit, not 2.
     world.rng = 0;
     let mut triggered = false;
     for _ in 0..40 {
-        let _ = one.try_iter().count();
-        let _ = two.try_iter().count();
-        let _ = three.try_iter().count();
+        one.forget();
+        two.forget();
+        three.forget();
         for id in [2, 3] {
-            world.players.get_mut(&id).unwrap().hero.hp = 50_000;
+            world.player(id).hero.hp = 50_000;
         }
-        world.players.get_mut(&1).unwrap().fight.rest();
-        world.handle(
-            1,
-            Up::Swing {
-                target: net::Target::Hero(2),
-                action: 401,
-                guards: false,
-            },
-        );
-        let cast_passive = one
-            .try_iter()
-            .any(|m| matches!(m, Down::Cast { skill: 11990, .. }));
+        world.player(1).fight.rest();
+        world.swings(1, Target::Hero(2));
+        let cast_passive = one.hears(|m| matches!(m, Down::Cast { skill: 11990, .. }));
         land(&mut world);
         if cast_passive {
             let near_hits = two
@@ -5184,39 +4573,30 @@ fn trojan_epic_skills_hit_once_and_advance_as_expected() {
     world.relocate(2, map, (from + IVec2::new(3, 0)).to_array());
     world.relocate(3, map, (from + IVec2::new(15, 0)).to_array());
     for id in [2, 3] {
-        world.players.get_mut(&id).unwrap().hero.hp = 50_000;
+        world.player(id).hero.hp = 50_000;
     }
-    let _ = two.try_iter().count();
-    let _ = three.try_iter().count();
-    world.players.get_mut(&1).unwrap().fight.rest();
-    world.handle(
+    two.forget();
+    three.forget();
+    world.player(1).fight.rest();
+    world.casts(
         1,
-        Up::Cast {
-            skill: 12070,
-            aim: net::Aim::Ground((from + IVec2::new(12, 0)).as_vec2().to_array()),
-            from: HERE,
-            guards: false,
-        },
+        12070,
+        Aim::Ground((from + IVec2::new(12, 0)).as_vec2().to_array()),
     );
     let t0 = world.now();
     world.fight_tick(t0 + 550.0);
     assert!(
-        two.try_iter()
-            .any(|m| matches!(m, Down::Struck { id: 2, .. })),
+        two.hears(|m| matches!(m, Down::Struck { id: 2, .. })),
         "wave 1 hits near target"
     );
     assert!(
-        !three
-            .try_iter()
-            .any(|m| matches!(m, Down::Struck { id: 3, .. })),
+        !three.hears(|m| matches!(m, Down::Struck { id: 3, .. })),
         "wave 1 must not hit wave 3 target"
     );
     world.fight_tick(t0 + 1100.0);
     world.fight_tick(t0 + 1600.0);
     assert!(
-        three
-            .try_iter()
-            .any(|m| matches!(m, Down::Struck { id: 3, .. })),
+        three.hears(|m| matches!(m, Down::Struck { id: 3, .. })),
         "wave 3 hits far target"
     );
 
@@ -5224,39 +4604,30 @@ fn trojan_epic_skills_hit_once_and_advance_as_expected() {
     world.relocate(2, map, (from + IVec2::new(10, 0)).to_array());
     world.relocate(3, map, (from + IVec2::new(18, 0)).to_array());
     for id in [2, 3] {
-        world.players.get_mut(&id).unwrap().hero.hp = 50_000;
+        world.player(id).hero.hp = 50_000;
     }
-    let _ = two.try_iter().count();
-    let _ = three.try_iter().count();
-    world.players.get_mut(&1).unwrap().fight.rest();
-    world.handle(
+    two.forget();
+    three.forget();
+    world.player(1).fight.rest();
+    world.casts(
         1,
-        Up::Cast {
-            skill: 11980,
-            aim: net::Aim::Ground((from + IVec2::new(20, 0)).as_vec2().to_array()),
-            from: HERE,
-            guards: false,
-        },
+        11980,
+        Aim::Ground((from + IVec2::new(20, 0)).as_vec2().to_array()),
     );
     land(&mut world);
     assert!(
-        two.try_iter()
-            .any(|m| matches!(m, Down::Struck { id: 2, .. })),
+        two.hears(|m| matches!(m, Down::Struck { id: 2, .. })),
         "Fatal Cross hits target at 10 paces"
     );
     assert!(
-        !three
-            .try_iter()
-            .any(|m| matches!(m, Down::Struck { id: 3, .. })),
+        !three.hears(|m| matches!(m, Down::Struck { id: 3, .. })),
         "Fatal Cross does not hit beyond 13 paces"
     );
 }
 
 #[test]
 fn heroes_trade_blows_from_as_far_as_their_weapons_reach() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _one = join(&mut world, 1, "First");
     let _two = join(&mut world, 2, "Second");
     // Spears: both swing, and both blows land.
@@ -5264,22 +4635,15 @@ fn heroes_trade_blows_from_as_far_as_their_weapons_reach() {
     world.relocate(1, map, near.to_array());
     world.relocate(2, map, away.to_array());
     for id in [1, 2] {
-        let p = world.players.get_mut(&id).unwrap();
+        let p = world.player(id);
         p.hero.worn[rules::gear::Gear::Right as usize] = Some([560009, 1, 0]);
         p.refit();
         p.hero.hp = p.stats().max_hp;
     }
     let hp = [1, 2].map(|id| world.players[&id].hero.hp);
     for (id, foe) in [(1, 2), (2, 1)] {
-        let target = net::Target::Hero(foe);
-        world.handle(
-            id,
-            Up::Swing {
-                target,
-                action: 0,
-                guards: false,
-            },
-        );
+        let target = Target::Hero(foe);
+        world.swings(id, target);
     }
     land(&mut world);
     for (id, hp) in [1, 2].into_iter().zip(hp) {
@@ -5289,9 +4653,7 @@ fn heroes_trade_blows_from_as_far_as_their_weapons_reach() {
 
 #[test]
 fn a_dash_may_start_from_anywhere_along_the_jump_under_way() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let _one = join(&mut world, 1, "First");
     let two = join(&mut world, 2, "Second");
     let (map, from, to) = arena(&mut world, 6);
@@ -5303,35 +4665,30 @@ fn a_dash_may_start_from_anywhere_along_the_jump_under_way() {
         world.players[&1].cell()
     };
     assert_eq!(cut(&mut world, from + way), from, "it isn't jumping");
-    world.players.get_mut(&1).unwrap().move_savings = MOVE_SAVINGS_MS;
+    world.player(1).move_savings = MOVE_SAVINGS_MS;
     let cell = to.to_array();
-    let step = net::Step::Jump;
+    let step = Step::Jump;
     world.handle(1, Up::Move { cell, step });
     assert_eq!(world.players[&1].cell(), to);
     assert_eq!(cut(&mut world, to + way * 2), to, "past its landing");
     assert_eq!(cut(&mut world, from + way * 3), from + way * 3);
     assert_eq!(cut(&mut world, from + way), from + way * 3, "only once");
-    assert!(
-        two.try_iter()
-            .any(|m| matches!(m, Down::JumpCut { id: 1, .. }))
-    );
+    assert!(two.hears(|m| matches!(m, Down::JumpCut { id: 1, .. })));
     // Long landed.
     world.relocate(1, map, from.to_array());
-    world.players.get_mut(&1).unwrap().move_savings = MOVE_SAVINGS_MS;
+    world.player(1).move_savings = MOVE_SAVINGS_MS;
     world.handle(1, Up::Move { cell, step });
-    world.players.get_mut(&1).unwrap().jump.as_mut().unwrap().2 = 0.0;
+    world.player(1).jump.as_mut().unwrap().2 = 0.0;
     assert_eq!(cut(&mut world, from + way * 3), to);
 }
 
 #[test]
 fn broadcast_queue_charges_silver_persists_promotes_and_releases() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let alice = join(&mut world, 1, "Alice");
     let bob = join(&mut world, 2, "Bob");
-    world.players.get_mut(&1).unwrap().hero.silver = 100_000;
-    world.players.get_mut(&2).unwrap().hero.silver = 100_000;
+    world.player(1).hero.silver = 100_000;
+    world.player(2).hero.silver = 100_000;
     // No level restriction: level 1 hero can broadcast immediately.
     edit(&mut world, 1, |hero| hero.level = 1);
 
@@ -5386,15 +4743,7 @@ fn broadcast_queue_charges_silver_persists_promotes_and_releases() {
     // First tick releases Alice's message to everyone.
     world.tick_broadcasts(1_000.0);
     for rx in [&alice, &bob] {
-        assert!(rx.try_iter().any(|m| matches!(
-            m,
-            Down::Said {
-                channel: net::BROADCAST_CHAT,
-                from,
-                body,
-                ..
-            } if from == "Alice" && body == "Alice msg"
-        )));
+        assert!(rx.hears(|m| matches!(m, Down::Said { channel: net::BROADCAST_CHAT, from, body, .. } if from == "Alice" && body == "Alice msg")));
     }
 
     // Next release waits 60s.
@@ -5406,11 +4755,9 @@ fn broadcast_queue_charges_silver_persists_promotes_and_releases() {
 
 #[test]
 fn broadcast_rejects_empty_too_long_and_poor() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let rx = join(&mut world, 1, "Hero");
-    world.players.get_mut(&1).unwrap().hero.silver = 9_999;
+    world.player(1).hero.silver = 9_999;
     world.handle(
         1,
         Up::Broadcast(net::BroadcastAct::Send { body: "   ".into() }),
@@ -5427,7 +4774,7 @@ fn broadcast_rejects_empty_too_long_and_poor() {
     );
     assert_eq!(world.broadcasts.page(0, None).1, 0);
     assert_eq!(world.players[&1].hero.silver, 9_999);
-    assert!(rx.try_iter().any(|m| matches!(m, Down::Notice(_))));
+    assert!(rx.hears(|m| matches!(m, Down::Notice(_))));
 }
 
 fn qualify(world: &mut World, n: u32) -> Vec<Inbox> {
@@ -5453,9 +4800,7 @@ fn result(inbox: &Inbox) -> Option<(bool, u32, i32)> {
 
 #[test]
 fn an_arena_match_is_called_fought_scored_and_left() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let solo = net::ArenaMode::Solo;
     let inboxes = qualify(&mut world, 3);
     let homes = [1, 2].map(|id| (world.players[&id].hero.map, world.players[&id].hero.cell));
@@ -5463,7 +4808,7 @@ fn an_arena_match_is_called_fought_scored_and_left() {
     world.handle(3, Up::Arena(net::ArenaAct::SignUp(solo)));
     assert_eq!(world.arena_state(3), net::ArenaState::Idle);
 
-    world.players.get_mut(&1).unwrap().hero.hp = 7;
+    world.player(1).hero.hp = 7;
     for id in [1, 2] {
         world.handle(id, Up::Arena(net::ArenaAct::SignUp(solo)));
     }
@@ -5491,13 +4836,13 @@ fn an_arena_match_is_called_fought_scored_and_left() {
     assert!(!world.pk_allows(3, 1, now + rules::arena::READY_MS));
 
     // Only once they're ready, whatever their mode, and it's no crime.
-    world.handle(1, Up::PkMode(net::PkMode::Peace));
+    world.handle(1, Up::PkMode(PkMode::Peace));
     assert!(!world.pk_allows(1, 2, now));
     let fight = now + rules::arena::READY_MS + 1.0;
     assert!(world.pk_allows(1, 2, fight));
-    world.take_blow(2, net::Target::Hero(1), 1, fight);
+    world.take_blow(2, Target::Hero(1), 1, fight);
     assert!(!world.players[&1].infamy(fight).crime);
-    world.take_blow(2, net::Target::Hero(1), 1_000_000, fight);
+    world.take_blow(2, Target::Hero(1), 1_000_000, fight);
     assert!(world.players[&2].dead());
     assert_eq!(world.players[&1].hero.pk_points, 0);
 
@@ -5526,9 +4871,7 @@ fn an_arena_match_is_called_fought_scored_and_left() {
 
 #[test]
 fn who_leaves_or_never_answers_an_arena_call_loses() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let inboxes = qualify(&mut world, 2);
     let call = |world: &mut World| {
         for id in [1, 2] {
@@ -5564,14 +4907,12 @@ fn who_leaves_or_never_answers_an_arena_call_loses() {
 
 #[test]
 fn arena_teams_fight_until_one_has_nobody_standing() {
-    let Some(mut world) = test_world() else {
-        return;
-    };
+    let Some(mut world) = new_world() else { return };
     let team = net::ArenaMode::Team;
     let inboxes = qualify(&mut world, 5);
     for (leader, member) in [(1, 2), (3, 4)] {
         for id in [leader, member] {
-            world.players.get_mut(&id).unwrap().team = Some(leader);
+            world.player(id).team = Some(leader);
         }
     }
     for id in [2, 5] {
@@ -5590,7 +4931,7 @@ fn arena_teams_fight_until_one_has_nobody_standing() {
     ));
     world.handle(2, Up::Team(net::TeamAction::Leave));
     assert_eq!(world.arena_state(1), net::ArenaState::Idle);
-    world.players.get_mut(&2).unwrap().team = Some(1);
+    world.player(2).team = Some(1);
 
     for id in [1, 3] {
         world.handle(id, Up::Arena(net::ArenaAct::SignUp(team)));
@@ -5610,10 +4951,10 @@ fn arena_teams_fight_until_one_has_nobody_standing() {
     let fight = now + rules::arena::READY_MS + 1.0;
     assert!(world.pk_allows(1, 4, fight) && !world.pk_allows(1, 2, fight));
 
-    world.take_blow(3, net::Target::Hero(1), 1_000_000, fight);
+    world.take_blow(3, Target::Hero(1), 1_000_000, fight);
     world.tick_arena(fight);
     assert_eq!(result(&inboxes[0]), None, "one still stands");
-    world.take_blow(4, net::Target::Hero(2), 1_000_000, fight);
+    world.take_blow(4, Target::Hero(2), 1_000_000, fight);
     world.tick_arena(fight);
     for (inbox, won) in inboxes.iter().zip([true, true, false, false]) {
         assert_eq!(result(inbox).unwrap().0, won);

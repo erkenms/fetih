@@ -152,7 +152,7 @@ impl World {
     }
 
     fn duty(&mut self, id: u32) -> &mut Duty {
-        &mut self.monsters.get_mut(&id).unwrap().duty
+        &mut self.monster(id).duty
     }
 
     fn between(&mut self, (lo, hi): (u32, u32)) -> f64 {
@@ -477,7 +477,7 @@ impl World {
         if !self.is_guard(id) {
             return;
         }
-        let p = self.players.get_mut(&q).unwrap();
+        let p = self.player(q);
         // Its name stops with the hero's next tick, which tells everyone.
         p.crime_until = p.crime_until.min(now);
         let jailed = p.infamy(now).black() && !p.jailed();
@@ -512,11 +512,11 @@ impl World {
             // Two blows as one look rehearsed: the second waits a beat.
             if fellows.iter().any(|&(_, _, at)| now - at < STAGGER_MS) {
                 let wait = self.waits(id, STAGGER_WAIT_MS);
-                self.monsters.get_mut(&id).unwrap().next_swing = now + wait;
+                self.monster(id).next_swing = now + wait;
                 return;
             }
             let wait = self.waits(id, SWING_MS);
-            let m = self.monsters.get_mut(&id).unwrap();
+            let m = self.monster(id);
             m.next_swing = now + wait;
             m.next_step = m.next_step.max(now + PLANTED_MS);
             m.duty.facing = geo::facing(cell, at);
@@ -552,7 +552,7 @@ impl World {
         let near = self.beside(id, goal, &spots);
         self.duty(id).spot = Some(near);
         if !self.go(id, near, STRIDE, now) && !self.leap(id, at, pace, side, now) {
-            self.monsters.get_mut(&id).unwrap().next_step = now + 400.0;
+            self.monster(id).next_step = now + 400.0;
         }
     }
 
@@ -660,7 +660,7 @@ impl World {
         } else {
             LEAP_REST_MS
         });
-        let m = self.monsters.get_mut(&id).unwrap();
+        let m = self.monster(id);
         (m.duty.lands, m.duty.next_leap) = (now + ms, now + ms + rest);
         m.duty.spot = None;
         m.duty.facing = geo::facing(cell, to);
@@ -737,7 +737,7 @@ impl World {
             } else {
                 STEP_MS
             };
-        let m = self.monsters.get_mut(&id).unwrap();
+        let m = self.monster(id);
         // Ticks come late by up to one; its pace holds over many steps.
         m.next_step = m.next_step.max(now - 100.0) + ms;
         m.duty.facing = geo::facing(from, end);
@@ -800,7 +800,7 @@ impl World {
         let spawn = &self.spawns[m.spawn];
         let (map, at, spread) = (spawn.map, spawn.at, spawn.spread);
         if hp < life && now >= m.duty.mends {
-            let m = self.monsters.get_mut(&id).unwrap();
+            let m = self.monster(id);
             m.duty.mends = now + 1000.0;
             m.hp = (hp + life * MEND_SHARE / 100).min(life);
             let hp = m.hp;

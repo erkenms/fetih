@@ -515,7 +515,7 @@ impl World {
 
     /// A blue name fades, and PK points wear off for as long as the hero is online.
     fn pk_tick(&mut self, id: u32, now: f64) {
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         let mut changed = false;
         if p.crime_until > 0.0 && now >= p.crime_until {
             p.crime_until = 0.0;
@@ -868,7 +868,7 @@ impl World {
         // Neither gives anything, nor goes for what hits it as monsters do.
         let guard = kind.guard;
         let passive = kind.passive || guard;
-        let m = self.monsters.get_mut(&id).unwrap();
+        let m = self.monster(id);
         if damage == 0 || m.hp == 0 {
             return;
         }
@@ -970,8 +970,7 @@ impl World {
         }
         match impact {
             SkillImpact::Mark(secs) => {
-                self.monsters.get_mut(&id).unwrap().marks.black_spot_until =
-                    now + f64::from(secs) * 1000.0
+                self.monster(id).marks.black_spot_until = now + f64::from(secs) * 1000.0
             }
             SkillImpact::Poison {
                 share, step, times, ..
@@ -993,7 +992,7 @@ impl World {
             }
             SkillImpact::Hold { secs, disarm } => {
                 let until = now + f64::from(secs) * 1000.0;
-                let m = self.monsters.get_mut(&id).unwrap();
+                let m = self.monster(id);
                 m.next_swing = m.next_swing.max(until);
                 if !disarm {
                     m.next_step = m.next_step.max(until);
@@ -1041,12 +1040,7 @@ impl World {
             && let Some(chance) = p.known(ADRENALINE_ID).map(|(_, _, r)| r.percent)
             && self.below(100) < chance
         {
-            self.players
-                .get_mut(&id)
-                .unwrap()
-                .fight
-                .status
-                .cool(EAGLE_EYE, 0.0);
+            self.player(id).fight.status.cool(EAGLE_EYE, 0.0);
         }
         self.tell_near(id, Down::Struck { id, by, damage, hp });
         // No parked steed stays in a fight.
@@ -1099,7 +1093,7 @@ impl World {
             return;
         }
         let max = p.stats();
-        let p = self.players.get_mut(&by).unwrap();
+        let p = self.player(by);
         p.hero.hp = p.hero.hp.saturating_add(heal).min(max.max_hp);
         p.hero.mp = p.hero.mp.saturating_add(mana).min(max.max_mp);
         p.dirty = true;
@@ -1269,7 +1263,7 @@ impl World {
             Heal(amount) => {
                 let power = self.players[&by].gift(data::Gift::HealingPower);
                 let amount = (u64::from(amount) * (100 + power).max(0) as u64 / 100) as u32;
-                let q = self.players.get_mut(&id).unwrap();
+                let q = self.player(id);
                 let max = q.stats().max_hp;
                 let before = q.hero.hp;
                 q.hero.hp = before.saturating_add(amount).min(max);
@@ -1287,7 +1281,7 @@ impl World {
                 }
                 let every = f64::from(step.clamp(1, 60)) * 1000.0;
                 let share = self.poison_share(by, share);
-                let q = self.players.get_mut(&id).unwrap();
+                let q = self.player(id);
                 q.fight.status.poison = Some(rules::status::Poison {
                     share: share.min(100),
                     every,
@@ -1309,36 +1303,24 @@ impl World {
                     0
                 };
                 if secs > 0 {
-                    self.players
-                        .get_mut(&id)
-                        .unwrap()
-                        .fight
-                        .status
-                        .no_potion_until = until(secs);
+                    self.player(id).fight.status.no_potion_until = until(secs);
                 }
                 shown = PoisonStar { secs, chance: 0 };
             }
-            Mark(secs) => {
-                self.players
-                    .get_mut(&id)
-                    .unwrap()
-                    .fight
-                    .status
-                    .black_spot_until = until(secs.min(60))
-            }
+            Mark(secs) => self.player(id).fight.status.black_spot_until = until(secs.min(60)),
             Buff { share, secs } => {
                 let scale = self.players[&by].gifts().buff_scale();
                 let until = |secs: u32| now + f64::from(secs) * 1000.0 * scale;
-                let st = &mut self.players.get_mut(&id).unwrap().fight.status;
+                let st = &mut self.player(id).fight.status;
                 let value = Some((share, until(secs.min(300))));
                 match spell.map(|(id, _)| id) {
                     Some(AZURE_SHIELD) => st.barrier = value,
                     _ => return false,
                 }
             }
-            Cleanse => self.players.get_mut(&id).unwrap().fight.cleanse(),
+            Cleanse => self.player(id).fight.cleanse(),
             Hold { secs, disarm } => {
-                let q = self.players.get_mut(&id).unwrap();
+                let q = self.player(id);
                 if now < q.fight.steady_at {
                     return false;
                 }
@@ -1607,7 +1589,7 @@ impl World {
     pub(super) fn swing(&mut self, id: u32, target: Target, action: u32) {
         let now = self.now();
         // Its client foresaw the blow; whatever comes of it, it's told again how it stands.
-        self.players.get_mut(&id).unwrap().fight.sent = None;
+        self.player(id).fight.sent = None;
         let p = &self.players[&id];
         if p.dead()
             || p.fight.status.vortex(now)
@@ -1654,7 +1636,7 @@ impl World {
                     facing: geo::facing(cell, at),
                 },
             );
-            let p = self.players.get_mut(&id).unwrap();
+            let p = self.player(id);
             p.gesture = 0;
             p.fight.next_swing = now + FATAL_STRIKE_GAP_MS;
             p.fight
@@ -1705,9 +1687,9 @@ impl World {
         let hit = hit_ms(hit, gap);
         if bow.is_some() {
             inv.spend_arrow();
-            self.players.get_mut(&id).unwrap().apply_inv(&inv);
+            self.player(id).apply_inv(&inv);
         }
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         p.gesture = 0;
         p.fight.swung(now, gap, hit);
         if no_crop {
@@ -1999,7 +1981,7 @@ impl World {
     /// Hero `id` casts skill `skill` at `aim`, if it knows it, may, can pay, and reaches.
     pub(super) fn cast(&mut self, id: u32, skill_id: u32, aim: Aim, from: net::Point) {
         let now = self.now();
-        self.players.get_mut(&id).unwrap().fight.sent = None;
+        self.player(id).fight.sent = None;
         let p = &self.players[&id];
         let st = &p.fight.status;
         if p.dead()
@@ -2036,7 +2018,7 @@ impl World {
                 return;
             }
             self.remove_steed(id, true);
-            let p = self.players.get_mut(&id).unwrap();
+            let p = self.player(id);
             p.gesture = 0;
             p.fight.status.mounted = true;
             self.tell_watchers(
@@ -2053,7 +2035,7 @@ impl World {
             return;
         }
         if skill_id == BLESS {
-            let p = self.players.get_mut(&id).unwrap();
+            let p = self.player(id);
             p.fight.praying = true;
             if p.gesture == 0 {
                 p.gesture = hero::SIT;
@@ -2103,7 +2085,7 @@ impl World {
                     .collect(),
                 _ => Vec::new(),
             };
-            let p = self.players.get_mut(&id).unwrap();
+            let p = self.player(id);
             let cooldown = p.cooldown(rank.cooldown);
             p.fight.status.cool(skill_id, now + cooldown);
             p.fight
@@ -2197,7 +2179,7 @@ impl World {
                 return;
             }
             inv.spend_arrow();
-            self.players.get_mut(&id).unwrap().apply_inv(&inv);
+            self.player(id).apply_inv(&inv);
         }
         if ranged && s.weapon != rules::gear::KNIFE {
             let Some(quiver) = inv.ready_arrows(profession, hero_level) else {
@@ -2214,7 +2196,7 @@ impl World {
 
         // Paid for; what it turns on, on.
         let has_crop = inv.crop().is_some();
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         p.hero.mp -= rank.mana;
         p.gesture = 0;
         p.dirty = true;
@@ -2406,7 +2388,7 @@ impl World {
                 for _ in 0..spent {
                     inv.spend_arrow();
                 }
-                self.players.get_mut(&id).unwrap().apply_inv(&inv);
+                self.player(id).apply_inv(&inv);
             }
             return;
         }
@@ -2637,7 +2619,7 @@ impl World {
             return;
         }
         let no_crop = p.worn_inv().crop().is_none();
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         p.hero.mp -= rank.mana;
         p.gesture = 0;
         p.dirty = true;
@@ -2770,7 +2752,7 @@ impl World {
             return;
         }
         let most = p.stats().max_mp;
-        let p = self.players.get_mut(&by).unwrap();
+        let p = self.player(by);
         p.hero.mp = (p.hero.mp + back).min(most);
         p.dirty = true;
         self.tell_near(
@@ -2986,7 +2968,7 @@ impl World {
         let (by, id) = (sp.by, sp.id);
         let share = rank.weapon_share();
         let step = f64::from(rank.step_secs) * 1000.0;
-        let p = self.players.get_mut(&by).unwrap();
+        let p = self.player(by);
         let st = &mut p.fight.status;
         match s.sort {
             STATUS if id == REFLECT_ID => st.reflect = share.map(|share| (share, now + step)),
@@ -3135,20 +3117,9 @@ impl World {
             }
             BLADE_TEMPEST => {
                 self.try_black_spot(by, target, true, now);
-                self.players
-                    .get_mut(&by)
-                    .unwrap()
-                    .fight
-                    .status
-                    .cool(EAGLE_EYE, 0.0);
+                self.player(by).fight.status.cool(EAGLE_EYE, 0.0);
             }
-            _ if id == EAGLE_EYE && marked => self
-                .players
-                .get_mut(&by)
-                .unwrap()
-                .fight
-                .status
-                .cool(EAGLE_EYE, 0.0),
+            _ if id == EAGLE_EYE && marked => self.player(by).fight.status.cool(EAGLE_EYE, 0.0),
             _ if dealt => self.try_black_spot(by, target, false, now),
             _ => {}
         }
@@ -3211,7 +3182,7 @@ impl World {
             .filter(|id| self.monsters.get(id).is_some_and(|m| m.marks.ailing()))
             .collect();
         for id in ailing {
-            let m = self.monsters.get_mut(&id).unwrap();
+            let m = self.monster(id);
             if let Some((poison, by)) = m.marks.poison {
                 let mut slot = Some(poison);
                 let bite = Poison::tick(&mut slot, m.hp, now);
@@ -3220,7 +3191,7 @@ impl World {
                     self.hurt_monster(by, id, bite, None, true, false);
                 }
             }
-            let m = self.monsters.get_mut(&id).unwrap();
+            let m = self.monster(id);
             if let Some((bite, by)) = Bleed::tick(&mut m.marks.bleed, now) {
                 self.hurt_monster(by, id, bite, None, false, false);
             }
@@ -3229,7 +3200,7 @@ impl World {
 
     fn hero_tick(&mut self, id: u32, now: f64) {
         self.pk_tick(id, now);
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         p.fight.praying &= p.gesture != 0;
         let p = &self.players[&id];
         let prays = p.fight.praying;
@@ -3239,7 +3210,7 @@ impl World {
                     q.fight.praying && q.gesture != 0 && paces(q.cell(), p.cell()) <= LUCK_CELLS
                 })
             });
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         let near = near && !p.dead();
         p.fight.status.luck.turn(prays, near, now);
         if p.dead() {
@@ -3378,7 +3349,7 @@ impl World {
     /// Shows hero `id` as it now looks to all who see it.
     pub(super) fn refresh_look(&mut self, id: u32) {
         let now = self.now();
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         let look = p.derived_look(now);
         if look != p.look {
             p.look = look;

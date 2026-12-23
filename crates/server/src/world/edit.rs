@@ -669,7 +669,7 @@ impl World {
                 player.history.redo.retain(apart);
             }
         }
-        let history = &mut self.players.get_mut(&gm).unwrap().history;
+        let history = &mut self.player(gm).history;
         history.redo.clear();
         history.undo.push_back(Edit { files, change });
         if history.undo.len() > 64 {
@@ -730,7 +730,7 @@ impl World {
                 self.tell_editable(*map);
             }
         }
-        let history = &mut self.players.get_mut(&gm).unwrap().history;
+        let history = &mut self.player(gm).history;
         if redo {
             history.undo.push_back(edit);
         } else {

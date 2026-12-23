@@ -205,7 +205,7 @@ impl World {
                 return;
             }
             if self.players.contains_key(&owner) {
-                self.players.get_mut(&conn).unwrap().viewing_booth = Some(owner);
+                self.player(conn).viewing_booth = Some(owner);
                 if let Some(view) = self.booth_view(owner, conn) {
                     self.players[&conn].tell(Down::BoothOpen(view));
                 }
@@ -229,7 +229,7 @@ impl World {
             return;
         }
         self.dismount(conn, 0.0);
-        let p = self.players.get_mut(&conn).unwrap();
+        let p = self.player(conn);
         p.viewing_booth = None;
         p.gesture = rules::hero::SIT;
         p.booth = Some(Booth {
@@ -277,7 +277,7 @@ impl World {
             .map(|(&id, _)| id)
             .collect();
         for viewer in viewers {
-            self.players.get_mut(&viewer).unwrap().viewing_booth = None;
+            self.player(viewer).viewing_booth = None;
             self.players[&viewer].tell(Down::BoothClose);
         }
     }
@@ -347,7 +347,7 @@ impl World {
                 if !booth.fits(cell, stack[0], None) {
                     return;
                 }
-                let p = self.players.get_mut(&conn).unwrap();
+                let p = self.player(conn);
                 let booth = p.booth.as_mut().unwrap();
                 booth.items.push(BoothEntry {
                     cell,
@@ -360,7 +360,7 @@ impl World {
                 self.broadcast_booth_view(conn);
             }
             BoothAction::Move { from, to } => {
-                let p = self.players.get_mut(&conn).unwrap();
+                let p = self.player(conn);
                 let Some(booth) = p.booth.as_mut() else {
                     return;
                 };
@@ -380,7 +380,7 @@ impl World {
                 if price == 0 || price > MAX_BOOTH_PRICE {
                     return;
                 }
-                let p = self.players.get_mut(&conn).unwrap();
+                let p = self.player(conn);
                 let Some(booth) = p.booth.as_mut() else {
                     return;
                 };
@@ -393,7 +393,7 @@ impl World {
                 self.broadcast_booth_view(conn);
             }
             BoothAction::Remove(cell) => {
-                let p = self.players.get_mut(&conn).unwrap();
+                let p = self.player(conn);
                 let Some(booth) = p.booth.as_mut() else {
                     return;
                 };
@@ -407,7 +407,7 @@ impl World {
                 self.broadcast_booth_view(conn);
             }
             BoothAction::RestoreLast => {
-                let p = self.players.get_mut(&conn).unwrap();
+                let p = self.player(conn);
                 if p.dead() {
                     return;
                 }
@@ -516,7 +516,7 @@ impl World {
         self.set_items(buyer_id, buyer_hero);
         self.set_items(owner_id, seller_hero);
 
-        let owner = self.players.get_mut(&owner_id).unwrap();
+        let owner = self.player(owner_id);
         if let Some(booth) = owner.booth.as_mut() {
             booth.items.retain(|e| e.cell != entry.cell);
         }

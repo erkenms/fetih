@@ -978,7 +978,7 @@ impl World {
         let Some(id) = self.add_monster(spawn, now) else {
             return;
         };
-        self.monsters.get_mut(&id).unwrap().leaves = now + KING_STAYS_MS;
+        self.monster(id).leaves = now + KING_STAYS_MS;
         self.busy.insert(id);
         let heroes: Vec<u32> = self
             .players
@@ -1011,7 +1011,7 @@ impl World {
             .map(|(id, at)| (far(at, cell), id))
             .min();
         if let Some((_, called)) = nearest {
-            let m = self.monsters.get_mut(&called).unwrap();
+            let m = self.monster(called);
             (m.target, m.returning) = (Some(hero), false);
             self.say(id, "messenger_calls", 100, now);
         }
@@ -1308,7 +1308,7 @@ impl World {
             return;
         }
         for id in dirty {
-            self.players.get_mut(&id).unwrap().dirty = false;
+            self.player(id).dirty = false;
         }
     }
 
@@ -1337,14 +1337,14 @@ impl World {
             .collect();
         for q in lost {
             for (a, b) in [(id, q), (q, id)] {
-                let a = self.players.get_mut(&a).unwrap();
+                let a = self.player(a);
                 a.heroes.remove(&b);
                 a.tell(Down::Gone(b));
             }
         }
         for q in found {
             for (a, b) in [(id, q), (q, id)] {
-                self.players.get_mut(&a).unwrap().heroes.insert(b);
+                self.player(a).heroes.insert(b);
                 self.players[&a].tell(self.appearance(b));
             }
         }
@@ -1542,6 +1542,15 @@ impl World {
         }
     }
 
+    /// Hero `id`, who is in the world.
+    fn player(&mut self, id: u32) -> &mut Player {
+        self.players.get_mut(&id).unwrap()
+    }
+
+    fn monster(&mut self, id: u32) -> &mut Monster {
+        self.monsters.get_mut(&id).unwrap()
+    }
+
     fn monster_turn(&mut self, id: u32, now: f64) {
         let Some(m) = self.monsters.get(&id) else {
             return;
@@ -1562,7 +1571,7 @@ impl World {
             }
             let old_home = m.home;
             let home = self.spawn_cell(spawn).unwrap_or(old_home);
-            let m = self.monsters.get_mut(&id).unwrap();
+            let m = self.monster(id);
             (m.hp, m.home) = (m.life, home);
             m.duty = guard::Duty::facing(dir);
             m.next_wander = now + WANDER_MS.1 as f64;
@@ -1578,7 +1587,7 @@ impl World {
             let (map, home, cell) = (m.map, m.home, m.cell);
             let wait = WANDER_MS.0 + self.below(WANDER_MS.1 - WANDER_MS.0);
             let goal = cell + NEIGHBORS[self.below(NEIGHBORS.len() as u32) as usize];
-            self.monsters.get_mut(&id).unwrap().next_wander = now + wait as f64;
+            self.monster(id).next_wander = now + wait as f64;
             if far(home, goal) <= WANDER
                 && self.can_step(map, cell, goal)
                 && !self.taken(map, goal, 0, id).contains(goal)
@@ -1596,12 +1605,12 @@ impl World {
         let (map, cell, home, reach, sight) = (m.map, m.cell, m.home, kind.reach, kind.sight);
         if m.returning {
             if cell == home {
-                self.monsters.get_mut(&id).unwrap().returning = false;
+                self.monster(id).returning = false;
                 return false;
             }
             // Back among its own, it's home, even should another stand on its very cell.
             if now >= m.next_step && !self.step(id, home, 0, now) && far(cell, home) <= WANDER {
-                self.monsters.get_mut(&id).unwrap().returning = false;
+                self.monster(id).returning = false;
                 return false;
             }
             return true;
@@ -1660,7 +1669,7 @@ impl World {
                 } else {
                     (0.0, wait(bent.look_ms))
                 };
-                let m = self.monsters.get_mut(&id).unwrap();
+                let m = self.monster(id);
                 m.noticed = Some(q);
                 (m.turns_at, m.decides) = (now + startle, now + startle + look);
             }
@@ -1679,7 +1688,7 @@ impl World {
             if !knows(q) && far(at, cell) as f32 > bent.commit * range {
                 return true;
             }
-            self.monsters.get_mut(&id).unwrap().target = Some(q);
+            self.monster(id).target = Some(q);
         }
         let m = self.monsters.get_mut(&id).unwrap();
         m.leaves = m.leaves.max(now + KING_STAYS_MS);
@@ -1687,7 +1696,7 @@ impl World {
         let at = self.players[&hero].cell();
         if far(at, cell) <= reach {
             if now >= m.next_swing {
-                let m = self.monsters.get_mut(&id).unwrap();
+                let m = self.monster(id);
                 m.next_swing = now + SWING_MS;
                 m.fought = Some((hero, now + sense::FOUGHT_MS));
                 if at != cell {
@@ -1717,7 +1726,7 @@ impl World {
         let next = self.maps[&m.map]
             .as_ref()
             .and_then(|map| map.monster_step(m.cell, to, reach, m.home, &taken));
-        let m = self.monsters.get_mut(&id).unwrap();
+        let m = self.monster(id);
         m.next_step = now
             + if now < m.marks.slow_until {
                 STEP_MS * rules::status::SLOW_STEP
@@ -2022,7 +2031,7 @@ impl World {
     }
 
     fn set_items(&mut self, id: u32, hero: net::Hero) {
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         (p.hero, p.dirty) = (hero, false);
         p.refit();
         p.inventory();
@@ -2159,12 +2168,12 @@ impl World {
                 continue;
             }
             self.tell_heroes(members, Down::TeamStates(states.clone()));
-            self.players.get_mut(&leader).unwrap().team_states = states;
+            self.player(leader).team_states = states;
         }
     }
 
     fn send_team(&mut self, leader: u32) {
-        self.players.get_mut(&leader).unwrap().team_states.clear();
+        self.player(leader).team_states.clear();
         let members = self.team_members(leader);
         let roster: Vec<_> = members
             .iter()
@@ -2188,7 +2197,7 @@ impl World {
 
     fn leave_team(&mut self, id: u32, dismiss: bool) {
         self.clear_team_requests(id);
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         let Some(leader) = p.team.take() else { return };
         p.tell(Down::TeamRoster {
             members: Vec::new(),
@@ -2204,7 +2213,7 @@ impl World {
         if let Some(&first) = members.first() {
             let next = if id == leader { first } else { leader };
             for member in members {
-                let p = self.players.get_mut(&member).unwrap();
+                let p = self.player(member);
                 p.team = (!dismiss).then_some(next);
                 if dismiss {
                     p.tell(Down::TeamRoster {
@@ -2216,7 +2225,7 @@ impl World {
             if !dismiss {
                 if leader != next {
                     let rules = self.players[&leader].team_rules;
-                    self.players.get_mut(&next).unwrap().team_rules = rules;
+                    self.player(next).team_rules = rules;
                 }
                 self.send_team(next);
             }
@@ -2245,7 +2254,7 @@ impl World {
     }
 
     fn clear_team_request(&mut self, from: u32) {
-        if let Some((to, _)) = self.players.get_mut(&from).unwrap().team_request.take()
+        if let Some((to, _)) = self.player(from).team_request.take()
             && let Some(p) = self.players.get(&to)
         {
             p.tell(Down::TeamRequestGone(from));
@@ -2275,7 +2284,7 @@ impl World {
         match action {
             TeamAction::Create if p.team.is_none() && !p.dead() => {
                 self.clear_team_requests(id);
-                let p = self.players.get_mut(&id).unwrap();
+                let p = self.player(id);
                 (p.team, p.team_rules) = (Some(id), TeamRules::default());
                 self.send_team(id);
             }
@@ -2292,7 +2301,7 @@ impl World {
                 self.leave_team(member, false);
             }
             TeamAction::Toggle(rule) if p.team == Some(id) => {
-                let rules = &mut self.players.get_mut(&id).unwrap().team_rules;
+                let rules = &mut self.player(id).team_rules;
                 let enabled = match rule {
                     TeamRule::Recruiting => &mut rules.recruiting,
                     TeamRule::Silver => &mut rules.silver,
@@ -2344,7 +2353,7 @@ impl World {
                 if matches!(action, TeamAction::Accept(_)) {
                     self.clear_team_request(other);
                     self.clear_team_requests(member);
-                    self.players.get_mut(&member).unwrap().team = Some(leader);
+                    self.player(member).team = Some(leader);
                     self.arena_team_changed(leader);
                     self.send_team(leader);
                 } else {
@@ -2356,7 +2365,7 @@ impl World {
                     self.clear_team_request(id);
                     self.players[&other].tell(request);
                     let until = self.now() + TEAM_REQUEST_MS;
-                    self.players.get_mut(&id).unwrap().team_request = Some((other, until));
+                    self.player(id).team_request = Some((other, until));
                 }
             }
             _ => {}
@@ -2450,7 +2459,7 @@ impl World {
         }
         for (id, hero) in [(a, hero_a), (b, hero_b)] {
             self.set_items(id, hero);
-            let p = self.players.get_mut(&id).unwrap();
+            let p = self.player(id);
             p.trade = None;
             p.tell(Down::TradeDone);
         }
@@ -2544,7 +2553,7 @@ impl World {
             self.players[&id].tell(editable);
         }
         for q in seen {
-            self.players.get_mut(&q).unwrap().heroes.remove(&id);
+            self.player(q).heroes.remove(&id);
         }
         self.refresh(id);
     }
@@ -2613,7 +2622,7 @@ impl World {
                     return;
                 }
                 if map.key() == "market" && from.key() != "market" {
-                    self.players.get_mut(&conn).unwrap().market_from = Some(from);
+                    self.player(conn).market_from = Some(from);
                 }
                 let to = to.to_array();
                 self.players[&conn].tell(Down::Place {
@@ -2704,7 +2713,7 @@ impl World {
             }) {
                 return;
             }
-            self.players.get_mut(&conn).unwrap().hero.hair = hair;
+            self.player(conn).hero.hair = hair;
             self.refresh_look(conn);
             self.players[&conn].tell(Down::HairChanged { id: conn, hair });
         }
@@ -2741,7 +2750,7 @@ impl World {
     }
 
     fn clear_marry_request(&mut self, from: u32) {
-        if let Some((to, _, _)) = self.players.get_mut(&from).unwrap().marry_request.take()
+        if let Some((to, _, _)) = self.player(from).marry_request.take()
             && let Some(p) = self.players.get(&to)
         {
             p.tell(Down::MarryRequestGone(from));
@@ -2786,11 +2795,7 @@ impl World {
         };
         match option {
             0 => {
-                self.players
-                    .get_mut(&conn)
-                    .unwrap()
-                    .marry_candidates
-                    .clear();
+                self.player(conn).marry_candidates.clear();
                 let mut dlg = npc::DialogBuilder::new();
                 if let Some(spouse) = self.players[&conn].hero.spouse.clone() {
                     dlg = dlg.text(Line::new("marry_already").with(Arg::Name(spouse)));
@@ -2842,7 +2847,7 @@ impl World {
                 candidates.sort_by(|a, b| a.1.cmp(&b.1));
                 candidates.truncate(MAX_MARRY_CANDIDATES);
                 let ids: Vec<u32> = candidates.iter().map(|(id, _)| *id).collect();
-                self.players.get_mut(&conn).unwrap().marry_candidates = ids;
+                self.player(conn).marry_candidates = ids;
                 if candidates.is_empty() {
                     show(
                         self,
@@ -2868,11 +2873,7 @@ impl World {
                 let Some(target) = self.players[&conn].marry_candidates.get(idx).copied() else {
                     return;
                 };
-                self.players
-                    .get_mut(&conn)
-                    .unwrap()
-                    .marry_candidates
-                    .clear();
+                self.player(conn).marry_candidates.clear();
                 if !self.can_marry_pair(conn, target, npc_id) {
                     show(
                         self,
@@ -2888,7 +2889,7 @@ impl World {
                     self.players[&conn].hero.name.clone(),
                     self.players[&target].hero.name.clone(),
                 );
-                self.players.get_mut(&conn).unwrap().marry_request = Some((target, npc_id, until));
+                self.player(conn).marry_request = Some((target, npc_id, until));
                 self.players[&target].tell(Down::MarryRequest {
                     from: conn,
                     name: from_name,
@@ -2944,7 +2945,7 @@ impl World {
                     ex_hero.spouse = None;
                     let ok = self.save_items(&[&hero, &ex_hero]);
                     if ok {
-                        let ex = self.players.get_mut(&ex_id).unwrap();
+                        let ex = self.player(ex_id);
                         (ex.hero.spouse, ex.dirty) = (None, false);
                     }
                     ok
@@ -3181,7 +3182,7 @@ impl World {
                     _ => false,
                 };
                 if !self.can_move(map, from, to, step) || savings < cost || stunned || balked {
-                    let p = self.players.get_mut(&conn).unwrap();
+                    let p = self.player(conn);
                     (p.moved_at, p.move_savings) = (now, savings);
                     self.players[&conn].tell(Down::Place {
                         map,
@@ -3272,7 +3273,7 @@ impl World {
                 guards,
             } => {
                 self.close_booth(conn);
-                let f = &mut self.players.get_mut(&conn).unwrap().fight;
+                let f = &mut self.player(conn).fight;
                 f.guards = guards;
                 self.swing(conn, target, action);
             }
@@ -3283,7 +3284,7 @@ impl World {
                 guards,
             } => {
                 self.close_booth(conn);
-                let f = &mut self.players.get_mut(&conn).unwrap().fight;
+                let f = &mut self.player(conn).fight;
                 f.guards = guards;
                 self.cast(conn, skill, aim, from);
             }
@@ -3295,7 +3296,7 @@ impl World {
             Up::WearAlt(on) => self.wear_alt(conn, on),
             Up::Tidy => self.tidy(conn),
             Up::PkMode(mode) => {
-                let p = self.players.get_mut(&conn).unwrap();
+                let p = self.player(conn);
                 p.hero.pk_mode = mode;
                 p.dirty = true;
             }
@@ -3303,7 +3304,7 @@ impl World {
             Up::Tree(act) => self.tree(conn, act),
             Up::Gesture(action) => {
                 let now = self.now();
-                let p = self.players.get_mut(&conn).unwrap();
+                let p = self.player(conn);
                 // A subclass's dance is its own while it may do it.
                 let dance = data::get()
                     .subclasses
@@ -3427,14 +3428,14 @@ impl World {
                         viewer.tell(Down::NpcGreet { id: npc_id, toward });
                     }
                 }
-                self.players.get_mut(&conn).unwrap().talking_npc = Some(npc_id);
+                self.player(conn).talking_npc = Some(npc_id);
                 self.run_npc(conn, npc_id, 0, "");
             }
             Up::NpcReply { option, input } => {
                 let p = &self.players[&conn];
                 let Some(npc_id) = p.talking_npc else { return };
                 let Some(npc) = self.npcs.get(&npc_id) else {
-                    self.players.get_mut(&conn).unwrap().talking_npc = None;
+                    self.player(conn).talking_npc = None;
                     return;
                 };
                 if p.dead() || !npc.in_view(p.hero.map, p.cell()) {
@@ -3511,7 +3512,7 @@ impl World {
                 }) {
                     return;
                 }
-                let p = self.players.get_mut(&conn).unwrap();
+                let p = self.player(conn);
                 p.hero.face = face;
                 let team = p.team;
                 self.tell_near(conn, Down::FaceChanged { id: conn, face });
@@ -3658,7 +3659,7 @@ impl World {
                 }
                 if q.asked != Some(conn) {
                     p.notice("trade_sent");
-                    self.players.get_mut(&conn).unwrap().asked = Some(hero);
+                    self.player(conn).asked = Some(hero);
                     self.players[&hero].tell(Down::TradeAsked(conn));
                     return;
                 }
@@ -3670,7 +3671,7 @@ impl World {
                         level: other.hero.level,
                         revision,
                     };
-                    let p = self.players.get_mut(&a).unwrap();
+                    let p = self.player(a);
                     (p.asked, p.trade) = (
                         None,
                         Some(Trade {
@@ -3703,7 +3704,7 @@ impl World {
                 let with = trade.with;
                 let revision = self.next_trade_revision();
                 for (id, mine) in [(conn, true), (with, false)] {
-                    let p = self.players.get_mut(&id).unwrap();
+                    let p = self.player(id);
                     let trade = p.trade.as_mut().unwrap();
                     if mine {
                         trade.offered.push((slot, stack));
@@ -3735,7 +3736,7 @@ impl World {
                     trade.revision
                 };
                 for (id, mine) in [(conn, true), (with, false)] {
-                    let p = self.players.get_mut(&id).unwrap();
+                    let p = self.player(id);
                     let trade = p.trade.as_mut().unwrap();
                     if mine {
                         trade.silver = amount;
@@ -3761,7 +3762,7 @@ impl World {
                 if revision != trade.revision || far(p.cell(), self.players[&with].cell()) > VIEW {
                     return;
                 }
-                let p = self.players.get_mut(&conn).unwrap();
+                let p = self.player(conn);
                 p.trade.as_mut().unwrap().agreed = true;
                 p.tell(Down::TradeAgreed { mine: true });
                 self.players[&with].tell(Down::TradeAgreed { mine: false });
@@ -3794,7 +3795,7 @@ impl World {
     }
 
     fn sync_gear_pos(&mut self, id: u32, inv: &rules::gear::Inventory) {
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         p.hero.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
         p.hero.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
         for gear in rules::gear::Gear::ALL {
@@ -3817,7 +3818,7 @@ impl World {
     }
 
     fn place_gear(&mut self, id: u32, spot: net::Spot, pos: [u8; 2]) {
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         if p.dead() || p.spot_offered(spot) {
             p.inventory();
             return;
@@ -3898,7 +3899,7 @@ impl World {
                 return;
             }
             inv.spend(slot);
-            let p = self.players.get_mut(&id).unwrap();
+            let p = self.player(id);
             p.apply_inv(&inv);
             p.tell(Down::Place {
                 map,
@@ -3915,7 +3916,7 @@ impl World {
         {
             let cell = p.cell().to_array();
             inv.spend(slot);
-            self.players.get_mut(&id).unwrap().apply_inv(&inv);
+            self.player(id).apply_inv(&inv);
             let item = stack.id;
             self.tell_near(id, Down::Firework { item, cell });
             return;
@@ -3930,7 +3931,7 @@ impl World {
                 return;
             }
             inv.spend(slot);
-            let p = self.players.get_mut(&id).unwrap();
+            let p = self.player(id);
             p.hero.hair = hair;
             p.apply_inv(&inv);
             self.refresh_look(id);
@@ -3947,7 +3948,7 @@ impl World {
                 return;
             }
             inv.spend(slot);
-            let p = self.players.get_mut(&id).unwrap();
+            let p = self.player(id);
             let parts = rules::gear::POTION_PARTS;
             p.fight.potions[wait as usize - 1] = Some((
                 hp.div_ceil(parts),
@@ -3972,7 +3973,7 @@ impl World {
     /// Hero `id` now wears `inv`: its life and mana fit, and it looks it.
     fn dressed(&mut self, id: u32, inv: &rules::gear::Inventory) {
         self.sync_gear_pos(id, inv);
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         let prev_steed = p.worn_inv().steed();
         p.set_inv(inv);
         let steed = inv.steed();
@@ -4031,7 +4032,7 @@ impl World {
             facing,
             expires_at: now + rules::gear::STEED_PARK_MS,
         });
-        self.players.get_mut(&id).unwrap().gesture = 0;
+        self.player(id).gesture = 0;
         if let Some(steed) = steed {
             let (map, cell) = (steed.map, steed.cell);
             let appear = steed.appearance();
@@ -4138,7 +4139,7 @@ impl World {
     }
 
     fn set_tree(&mut self, id: u32, tree: net::Tree, skills: Vec<(u32, usize)>) {
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         let mut inv = p.inv();
         if inv.perseveres
             && !skills
@@ -4153,7 +4154,7 @@ impl World {
             p.apply_inv(&inv);
             self.refresh_look(id);
         }
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         p.hero.tree = tree.clone();
         p.refit();
         p.dirty = true;
@@ -4168,7 +4169,7 @@ impl World {
     }
 
     fn set_subclasses(&mut self, id: u32, s: net::Subclasses) {
-        let p = self.players.get_mut(&id).unwrap();
+        let p = self.player(id);
         if p.hero.subclasses == s {
             return;
         }
@@ -4200,8 +4201,8 @@ impl World {
             amount > 0 && data::get().item(id).is_some() && rules::gear::valid_bless(id, bless)
         };
         match command {
-            SpeedPreview(active) => self.players.get_mut(&id).unwrap().speed_preview = active,
-            Editing(active) => self.players.get_mut(&id).unwrap().editing = active,
+            SpeedPreview(active) => self.player(id).speed_preview = active,
+            Editing(active) => self.player(id).editing = active,
             Teleport { map, cell } => {
                 if self.walkable(map, IVec2::from_array(cell)) {
                     self.relocate(id, map, cell);
@@ -4230,7 +4231,7 @@ impl World {
                     return;
                 };
                 inv.bag[slot] = Some(stack.into());
-                self.players.get_mut(&id).unwrap().apply_inv(&inv);
+                self.player(id).apply_inv(&inv);
             }
             Become {
                 profession,
@@ -4245,7 +4246,7 @@ impl World {
                 let changed = profession != p.hero.profession;
                 let other_class =
                     data::get().class(profession).key != data::get().class(p.hero.profession).key;
-                let p = self.players.get_mut(&id).unwrap();
+                let p = self.player(id);
                 if other_class || p.hero.tree.spent() > rules::tree::points(profession) {
                     p.hero.tree = net::Tree::default();
                     p.tell(Down::Tree(net::Tree::default()));
@@ -4269,7 +4270,7 @@ impl World {
                 self.send_me(id);
             }
             Refill => {
-                let p = self.players.get_mut(&id).unwrap();
+                let p = self.player(id);
                 if !p.dead() {
                     let max = p.stats();
                     let max_vigor = p.worn_inv().max_vigor().max(rules::gear::BASE_VIGOR);
@@ -4302,7 +4303,7 @@ impl World {
                     return;
                 }
                 let inv = rules::gear::Inventory::from_stacks(&bag, &worn, &alt, alt_on);
-                self.players.get_mut(&id).unwrap().reset_skills(skills);
+                self.player(id).reset_skills(skills);
                 self.dressed(id, &inv);
             }
             Subclasses(s) => {
