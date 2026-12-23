@@ -1620,6 +1620,23 @@ mod wire_tests {
     use super::*;
 
     #[test]
+    fn tidying_a_tab_keeps_every_item() {
+        let mut tab = BankTab::new(1);
+        for (cell, id) in [(3, 1000000), (17, 130009), (45, 410309), (80, 1000000)] {
+            tab.slots[cell] = Some([id, 1, 0]);
+        }
+        let ids = |tab: &BankTab| {
+            let mut ids: Vec<u32> = tab.slots.iter().flatten().map(|s| s[0]).collect();
+            ids.sort_unstable();
+            ids
+        };
+        let before = ids(&tab);
+        assert!(tab.tidy());
+        assert_eq!((ids(&tab), tab.slots[0]), (before, Some([130009, 1, 0])));
+        assert!(!tab.tidy(), "tidy already");
+    }
+
+    #[test]
     fn messages_come_back_whole_and_in_order() {
         let sent = [
             Up::Login {
