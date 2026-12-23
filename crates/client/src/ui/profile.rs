@@ -217,8 +217,9 @@ fn capture(
         let (origin, size) = draw(gfx, &mut frame);
         let camera = Camera { origin, scale: DPI };
         let [w, h] = (size * DPI).as_uvec2().to_array();
-        let mut img = gfx.screenshot((w, h), &[(&camera, &frame)])?;
+        // A processor that draws takes long: only once all is there.
         if gfx.loading() == 0 {
+            let mut img = gfx.screenshot((w, h), &[(&camera, &frame)])?;
             // The GPU blends in linear light. PNG expects straight alpha.
             for p in img.pixels_mut() {
                 let a = p[3];
@@ -244,7 +245,7 @@ fn capture(
             return Ok(img);
         }
         anyhow::ensure!(
-            start.elapsed() < Duration::from_secs(5),
+            start.elapsed() < Duration::from_secs(30),
             "sheet textures timed out"
         );
         std::thread::sleep(Duration::from_millis(5));
