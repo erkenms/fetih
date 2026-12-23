@@ -1486,6 +1486,10 @@ impl Game {
                 self.hero.subclasses = s;
                 self.refresh_model();
             }
+            Down::Rose(id) => {
+                let target = (o.id != id).then_some(crate::Target::Peer(id));
+                self.level_up(target, now);
+            }
             Down::Leveled { id, level } => {
                 if let Some(p) = o.peer_mut(id) {
                     let up = level > p.hero.level;

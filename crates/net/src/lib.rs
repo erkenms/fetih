@@ -1450,6 +1450,8 @@ pub enum Down {
         id: u32,
         level: u32,
     },
+    /// This hero, seen or our own, rose in its class or a subclass.
+    Rose(u32),
     /// The hero's XP, buffs and ailments, its times in milliseconds from now.
     Status(Box<Status>),
     /// The skills the hero knows, by magic type, at their levels.

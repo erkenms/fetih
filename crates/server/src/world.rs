@@ -2679,6 +2679,7 @@ impl World {
             face: self.npcs[&npc_id].face,
             ..npc::promoted(rank)
         }));
+        self.tell_near(conn, Down::Rose(conn));
         self.send_me(conn);
     }
 
@@ -4080,6 +4081,7 @@ impl World {
             }
         }
         self.set_subclasses(id, s);
+        self.tell_near(id, Down::Rose(id));
     }
 
     /// What the passive tree window asks: a rank more or less of a node, or every point back.
