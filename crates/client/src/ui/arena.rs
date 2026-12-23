@@ -984,6 +984,7 @@ impl Ui {
         let word = data::text(word);
         let middle = at + Vec2::new(152.5, 58.0);
         self.title_word(gfx, f, word, middle, (230.0, 34.0), color, dpi);
+        let points = data::number(points);
         let line = data::text("arena_score").replace("%s", &format!("{points} ({change:+})"));
         let middle = at.x + 152.5;
         let ink = if won { [0.08, 0.01, 0.0, 1.0] } else { WHITE };
