@@ -1,18 +1,147 @@
 use std::path::Path;
 use std::time::Duration;
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use argon2::Argon2;
 use argon2::password_hash::rand_core::{OsRng, RngCore};
 use argon2::password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
 use net::Role;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use sha2::{Digest, Sha256};
 
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
-/// Bumped on each change to the tables below; an older file is refused, not migrated.
+/// The version of `TABLES`. The deploy script reads this line.
 const SCHEMA: i64 = 14;
+
+/// The oldest version players' data may be in.
+const OLDEST: i64 = 14;
+
+/// SQL that takes a database from each version to the next, from `OLDEST` on. Never changed once
+/// released. All run in one transaction, with foreign keys checked only at its end.
+const STEPS: &[&str] = &[];
+
+const _: () = assert!(OLDEST + STEPS.len() as i64 == SCHEMA);
+
+/// A new database.
+const TABLES: &str = "
+CREATE TABLE account (
+    id INTEGER PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password TEXT NOT NULL,
+    -- net::Role's number: 0 banned, 1 player, 2 verified, 3 moderator, 4 game master.
+    role INTEGER NOT NULL DEFAULT 1
+);
+-- Website logins and game tickets, kept by their tokens' SHA-256.
+CREATE TABLE session (
+    digest TEXT PRIMARY KEY,
+    account INTEGER NOT NULL REFERENCES account(id),
+    expires INTEGER NOT NULL
+);
+CREATE TABLE ticket (
+    digest TEXT PRIMARY KEY,
+    account INTEGER NOT NULL REFERENCES account(id),
+    expires INTEGER NOT NULL
+);
+CREATE TABLE hero (
+    name TEXT PRIMARY KEY COLLATE NOCASE,
+    account INTEGER NOT NULL REFERENCES account(id),
+    profession INTEGER NOT NULL,
+    -- rules::hero::Look's body: 1 small and 2 big woman, 3 small and 4 big man.
+    body INTEGER NOT NULL DEFAULT 3,
+    -- Client playerface ID; 0 means default for body (201 woman, 1 man).
+    face INTEGER NOT NULL DEFAULT 0,
+    -- Hair style (color * 100 + style); 0 means rules::hero::HAIR (321).
+    hair INTEGER NOT NULL DEFAULT 0,
+    spouse TEXT NOT NULL DEFAULT '',
+    level INTEGER NOT NULL,
+    exp INTEGER NOT NULL,
+    map TEXT NOT NULL,
+    x INTEGER NOT NULL,
+    y INTEGER NOT NULL,
+    hp INTEGER NOT NULL,
+    mp INTEGER NOT NULL,
+    silver INTEGER NOT NULL DEFAULT 0,
+    donated INTEGER NOT NULL DEFAULT 0,
+    -- The day it last sent its free flower or kiss, counted as `present.day` is.
+    gift_day INTEGER NOT NULL DEFAULT 0,
+    died_at INTEGER NOT NULL DEFAULT 0,
+    shackled_until INTEGER NOT NULL DEFAULT 0,
+    protected_until INTEGER NOT NULL DEFAULT 0,
+    pk_points INTEGER NOT NULL DEFAULT 0,
+    -- net::PkMode's number: 0 PK, 1 peace, 2 team, 3 capture.
+    pk_mode INTEGER NOT NULL DEFAULT 3,
+    -- The skills it knows: magic type:level, comma separated.
+    skills TEXT NOT NULL DEFAULT '',
+    -- What it holds of the passive tree: node key:rank, comma separated.
+    tree TEXT NOT NULL DEFAULT '',
+    -- Whether it wears the alternate set: worn slots past net::WORN_SLOTS.
+    alt_on INTEGER NOT NULL DEFAULT 0,
+    -- Its subclasses: key:level, comma separated.
+    subclasses TEXT NOT NULL DEFAULT '',
+    bank BLOB,
+    last_booth BLOB,
+    study INTEGER NOT NULL DEFAULT 0,
+    -- Which of the hero select screen's platforms it stands on, from the left.
+    platform INTEGER NOT NULL DEFAULT 0,
+    created INTEGER NOT NULL DEFAULT (unixepoch())
+);
+CREATE TABLE item (
+    hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
+    worn INTEGER NOT NULL,
+    slot INTEGER NOT NULL,
+    type INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    bless INTEGER NOT NULL DEFAULT 0,
+    col INTEGER NOT NULL DEFAULT 0,
+    row INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (hero, worn, slot)
+);
+CREATE INDEX hero_account ON hero(account);
+CREATE TABLE game_status (
+    id INTEGER PRIMARY KEY CHECK(id=1),
+    online INTEGER NOT NULL,
+    updated INTEGER NOT NULL
+);
+CREATE TABLE broadcast (
+    id INTEGER PRIMARY KEY,
+    position INTEGER NOT NULL,
+    sender TEXT NOT NULL,
+    body TEXT NOT NULL,
+    addition INTEGER NOT NULL DEFAULT 0
+);
+-- Flowers and gifts given: data::Present's key, and the day in Istanbul since 1970.
+CREATE TABLE present (
+    receiver TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
+    sender TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
+    kind TEXT NOT NULL,
+    day INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    PRIMARY KEY (receiver, sender, kind, day)
+);
+CREATE INDEX present_day ON present(day);
+CREATE TABLE arena (
+    hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
+    -- net::ArenaMode's number: 0 solo, 1 team.
+    mode INTEGER NOT NULL,
+    points INTEGER NOT NULL,
+    wins INTEGER NOT NULL,
+    losses INTEGER NOT NULL,
+    honor INTEGER NOT NULL,
+    -- The day, since 1970, that today's numbers are of.
+    day INTEGER NOT NULL,
+    today_wins INTEGER NOT NULL,
+    today_fights INTEGER NOT NULL,
+    -- How it stood when the day before ended; rank 0 if it didn't fight then.
+    last_rank INTEGER NOT NULL,
+    last_points INTEGER NOT NULL,
+    last_wins INTEGER NOT NULL,
+    last_losses INTEGER NOT NULL,
+    PRIMARY KEY (hero, mode)
+);
+";
+
+const BUSY: Duration = Duration::from_secs(5);
 
 /// How long a website login lasts, in seconds: one the browser forgets when closed, and one
 /// it is asked to remember.
@@ -52,145 +181,68 @@ pub fn item_id(id: u32) -> u32 {
     }
 }
 
+/// Opens the database, made if there's none and upgraded if it's older. Server and website may
+/// do this to one file at the same moment.
 pub fn open(path: &Path) -> Result<Connection> {
     if let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir)?;
     }
-    let c = connect(path)?;
+    let mut c = connect(path)?;
+    upgrade(&mut c, STEPS).with_context(|| format!("can't open {}", path.display()))?;
     c.pragma_update(None, "journal_mode", "wal")?;
     c.pragma_update(None, "synchronous", "NORMAL")?;
-    let version: i64 = c.pragma_query_value(None, "user_version", |r| r.get(0))?;
-    let tables: i64 = c.query_row("SELECT count(*) FROM sqlite_schema", [], |r| r.get(0))?;
-    if version != SCHEMA && tables > 0 {
-        bail!(
-            "{} has schema {version}, not {SCHEMA}: delete it to start again",
-            path.display()
-        );
-    }
-    c.execute_batch(&format!(
-        "CREATE TABLE IF NOT EXISTS account (
-            id INTEGER PRIMARY KEY,
-            email TEXT NOT NULL UNIQUE COLLATE NOCASE,
-            password TEXT NOT NULL,
-            -- net::Role's number: 0 banned, 1 player, 2 verified, 3 moderator, 4 game master.
-            role INTEGER NOT NULL DEFAULT 1
-        );
-        -- Website logins and game tickets, kept by their tokens' SHA-256.
-        CREATE TABLE IF NOT EXISTS session (
-            digest TEXT PRIMARY KEY,
-            account INTEGER NOT NULL REFERENCES account(id),
-            expires INTEGER NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS ticket (
-            digest TEXT PRIMARY KEY,
-            account INTEGER NOT NULL REFERENCES account(id),
-            expires INTEGER NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS hero (
-            name TEXT PRIMARY KEY COLLATE NOCASE,
-            account INTEGER NOT NULL REFERENCES account(id),
-            profession INTEGER NOT NULL,
-            -- rules::hero::Look's body: 1 small and 2 big woman, 3 small and 4 big man.
-            body INTEGER NOT NULL DEFAULT 3,
-            -- Client playerface ID; 0 means default for body (201 woman, 1 man).
-            face INTEGER NOT NULL DEFAULT 0,
-            -- Hair style (color * 100 + style); 0 means rules::hero::HAIR (321).
-            hair INTEGER NOT NULL DEFAULT 0,
-            spouse TEXT NOT NULL DEFAULT '',
-            level INTEGER NOT NULL,
-            exp INTEGER NOT NULL,
-            map TEXT NOT NULL,
-            x INTEGER NOT NULL,
-            y INTEGER NOT NULL,
-            hp INTEGER NOT NULL,
-            mp INTEGER NOT NULL,
-            silver INTEGER NOT NULL DEFAULT 0,
-            donated INTEGER NOT NULL DEFAULT 0,
-            -- The day it last sent its free flower or kiss, counted as `present.day` is.
-            gift_day INTEGER NOT NULL DEFAULT 0,
-            died_at INTEGER NOT NULL DEFAULT 0,
-            shackled_until INTEGER NOT NULL DEFAULT 0,
-            protected_until INTEGER NOT NULL DEFAULT 0,
-            pk_points INTEGER NOT NULL DEFAULT 0,
-            -- net::PkMode's number: 0 PK, 1 peace, 2 team, 3 capture.
-            pk_mode INTEGER NOT NULL DEFAULT 3,
-            -- The skills it knows: magic type:level, comma separated.
-            skills TEXT NOT NULL DEFAULT '',
-            -- What it holds of the passive tree: node key:rank, comma separated.
-            tree TEXT NOT NULL DEFAULT '',
-            -- Whether it wears the alternate set: worn slots past net::WORN_SLOTS.
-            alt_on INTEGER NOT NULL DEFAULT 0,
-            -- Its subclasses: key:level, comma separated.
-            subclasses TEXT NOT NULL DEFAULT '',
-            bank BLOB,
-            last_booth BLOB,
-            study INTEGER NOT NULL DEFAULT 0,
-            -- Which of the hero select screen's platforms it stands on, from the left.
-            platform INTEGER NOT NULL DEFAULT 0,
-            created INTEGER NOT NULL DEFAULT (unixepoch())
-        );
-        CREATE TABLE IF NOT EXISTS item (
-            hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
-            worn INTEGER NOT NULL,
-            slot INTEGER NOT NULL,
-            type INTEGER NOT NULL,
-            amount INTEGER NOT NULL,
-            bless INTEGER NOT NULL DEFAULT 0,
-            col INTEGER NOT NULL DEFAULT 0,
-            row INTEGER NOT NULL DEFAULT 0,
-            PRIMARY KEY (hero, worn, slot)
-        );
-        CREATE INDEX IF NOT EXISTS hero_account ON hero(account);
-        CREATE TABLE IF NOT EXISTS game_status (
-            id INTEGER PRIMARY KEY CHECK(id=1),
-            online INTEGER NOT NULL,
-            updated INTEGER NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS broadcast (
-            id INTEGER PRIMARY KEY,
-            position INTEGER NOT NULL,
-            sender TEXT NOT NULL,
-            body TEXT NOT NULL,
-            addition INTEGER NOT NULL DEFAULT 0
-        );
-        -- Flowers and gifts given: data::Present's key, and the day in Istanbul since 1970.
-        CREATE TABLE IF NOT EXISTS present (
-            receiver TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
-            sender TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
-            kind TEXT NOT NULL,
-            day INTEGER NOT NULL,
-            amount INTEGER NOT NULL,
-            PRIMARY KEY (receiver, sender, kind, day)
-        );
-        CREATE INDEX IF NOT EXISTS present_day ON present(day);
-        CREATE TABLE IF NOT EXISTS arena (
-            hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
-            -- net::ArenaMode's number: 0 solo, 1 team.
-            mode INTEGER NOT NULL,
-            points INTEGER NOT NULL,
-            wins INTEGER NOT NULL,
-            losses INTEGER NOT NULL,
-            honor INTEGER NOT NULL,
-            -- The day, since 1970, that today's numbers are of.
-            day INTEGER NOT NULL,
-            today_wins INTEGER NOT NULL,
-            today_fights INTEGER NOT NULL,
-            -- How it stood when the day before ended; rank 0 if it didn't fight then.
-            last_rank INTEGER NOT NULL,
-            last_points INTEGER NOT NULL,
-            last_wins INTEGER NOT NULL,
-            last_losses INTEGER NOT NULL,
-            PRIMARY KEY (hero, mode)
-        );
-        PRAGMA user_version = {SCHEMA};"
-    ))?;
     Ok(c)
+}
+
+fn upgrade(c: &mut Connection, steps: &[&str]) -> Result<()> {
+    let newest = OLDEST + steps.len() as i64;
+    // Another process may be busy with a long step.
+    c.busy_timeout(Duration::from_secs(60))?;
+    // Else dropping a table to rebuild it deletes its rows' children; no effect in a transaction.
+    c.pragma_update(None, "foreign_keys", false)?;
+    let t = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let version: i64 = t.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    let tables: i64 = t.query_row("SELECT count(*) FROM sqlite_schema", [], |r| r.get(0))?;
+    if version == 0 && tables == 0 {
+        t.execute_batch(TABLES)?;
+    } else if version > newest {
+        bail!(
+            "its schema {version} is newer than {newest}, the newest this build knows: run a newer build"
+        );
+    } else if version < OLDEST {
+        bail!(
+            "its schema {version} is from development, before {OLDEST}, and can't be upgraded: delete it to start again"
+        );
+    } else {
+        for (from, step) in (OLDEST..).zip(steps).skip((version - OLDEST) as usize) {
+            t.execute_batch(step)
+                .with_context(|| format!("upgrading schema {from} to {}", from + 1))?;
+        }
+        if version < newest {
+            let lost: i64 =
+                t.query_row("SELECT count(*) FROM pragma_foreign_key_check", [], |r| {
+                    r.get(0)
+                })?;
+            if lost > 0 {
+                bail!(
+                    "upgrading schema {version} to {newest} leaves {lost} rows without their parent"
+                );
+            }
+        }
+    }
+    if version != newest {
+        t.pragma_update(None, "user_version", newest)?;
+    }
+    t.commit()?;
+    c.pragma_update(None, "foreign_keys", true)?;
+    c.busy_timeout(BUSY)?;
+    Ok(())
 }
 
 pub fn connect(path: &Path) -> Result<Connection> {
     let c = Connection::open(path)?;
     c.pragma_update(None, "foreign_keys", true)?;
-    c.busy_timeout(Duration::from_secs(5))?;
+    c.busy_timeout(BUSY)?;
     Ok(c)
 }
 
@@ -310,6 +362,8 @@ pub fn redeem(c: &Connection, ticket: &str) -> Result<Option<i64>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
+    use std::sync::Barrier;
 
     #[test]
     fn tickets_and_sessions_open_only_their_account() -> Result<()> {
@@ -369,18 +423,183 @@ mod tests {
         Ok(())
     }
 
+    /// A database file of version 14 with a hero and an item, deleted at the end.
+    struct Old(PathBuf);
+
+    impl Old {
+        fn new(test: &str) -> Result<Self> {
+            let name = format!("fetih-store-{test}-{}.db", std::process::id());
+            let old = Self(std::env::temp_dir().join(name));
+            old.delete();
+            let c = connect(&old.0)?;
+            c.pragma_update(None, "journal_mode", "wal")?;
+            c.execute_batch(include_str!("schema_14.sql"))?;
+            c.execute_batch(
+                "INSERT INTO account (id, email, password) VALUES (1, 'a@b.co', '');
+                 INSERT INTO hero (name, account, profession, level, exp, map, x, y, hp, mp)
+                 VALUES ('Eski', 1, 10, 42, 7, 'twin_city', 1, 2, 3, 4);
+                 INSERT INTO item (hero, worn, slot, type, amount) VALUES ('Eski', 0, 1, 5, 6);
+                 PRAGMA user_version = 14;",
+            )?;
+            Ok(old)
+        }
+
+        fn upgrade(&self, steps: &[&str]) -> Result<Connection> {
+            let mut c = connect(&self.0)?;
+            upgrade(&mut c, steps)?;
+            Ok(c)
+        }
+
+        fn delete(&self) {
+            for end in ["", "-wal", "-shm"] {
+                let _ = std::fs::remove_file(format!("{}{end}", self.0.display()));
+            }
+        }
+    }
+
+    impl Drop for Old {
+        fn drop(&mut self) {
+            self.delete();
+        }
+    }
+
+    fn version(c: &Connection) -> Result<i64> {
+        Ok(c.pragma_query_value(None, "user_version", |r| r.get(0))?)
+    }
+
+    fn count(c: &Connection, from: &str) -> Result<i64> {
+        Ok(c.query_row(&format!("SELECT count(*) FROM {from}"), [], |r| r.get(0))?)
+    }
+
+    /// Every table and index as it was made, without comments, spaces and the quotes a rename adds.
+    fn schema(c: &Connection) -> Result<Vec<String>> {
+        let mut stmt = c.prepare("SELECT sql FROM sqlite_schema WHERE sql NOT NULL")?;
+        let made = stmt.query_map([], |r| r.get::<_, String>(0))?;
+        let mut all = Vec::new();
+        for sql in made {
+            let bare = sql?
+                .lines()
+                .map(|l| l.split("--").next().unwrap())
+                .collect::<String>();
+            all.push(bare.replace([' ', '\t', '"'], ""));
+        }
+        all.sort();
+        Ok(all)
+    }
+
+    const ADD: &str = "ALTER TABLE hero ADD COLUMN title TEXT NOT NULL DEFAULT 'yok'";
+    const REBUILD: &str = "
+        CREATE TABLE account_new (
+            id INTEGER PRIMARY KEY,
+            email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+            password TEXT NOT NULL,
+            role INTEGER NOT NULL DEFAULT 1 CHECK (role < 5)
+        );
+        INSERT INTO account_new SELECT * FROM account;
+        DROP TABLE account;
+        ALTER TABLE account_new RENAME TO account;";
+
     #[test]
-    fn a_file_of_another_schema_is_refused_and_left_alone() -> Result<()> {
-        let file = std::env::temp_dir().join(format!("fetih-schema-{}.db", std::process::id()));
-        let c = Connection::open(&file)?;
-        c.execute_batch("CREATE TABLE hero (name TEXT); INSERT INTO hero VALUES ('Eski');")?;
-        c.pragma_update(None, "user_version", SCHEMA - 1)?;
-        let refused = open(&file).is_err();
-        let name: String = c.query_row("SELECT name FROM hero", [], |r| r.get(0))?;
-        drop(c);
-        std::fs::remove_file(&file)?;
-        assert!(refused);
-        assert_eq!(name, "Eski");
+    fn an_upgraded_database_has_the_tables_of_a_new_one() -> Result<()> {
+        let old = Old::new("same")?;
+        let upgraded = open(&old.0)?;
+        let new = open(Path::new(":memory:"))?;
+        assert_eq!(schema(&upgraded)?, schema(&new)?);
+        assert_eq!((version(&upgraded)?, version(&new)?), (SCHEMA, SCHEMA));
+        assert_eq!(count(&upgraded, "hero JOIN item ON hero = name")?, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn an_upgrade_keeps_the_rows() -> Result<()> {
+        let old = Old::new("keeps")?;
+        assert_eq!(version(&old.upgrade(&[ADD])?)?, 15);
+        // Only the second step is missing now.
+        let c = old.upgrade(&[ADD, REBUILD])?;
+        assert_eq!(version(&c)?, 16);
+        let kept = "account a JOIN hero h ON h.account = a.id JOIN item i ON i.hero = h.name
+                    WHERE email = 'a@b.co' AND level = 42 AND title = 'yok' AND amount = 6";
+        assert_eq!(count(&c, kept)?, 1);
+        assert!(c.execute("DELETE FROM account", []).is_err());
+
+        let like_new = Connection::open_in_memory()?;
+        like_new.execute_batch(
+            &include_str!("schema_14.sql")
+                .replace("DEFAULT 1\n", "DEFAULT 1 CHECK (role < 5)\n")
+                .replace(
+                    "DEFAULT (unixepoch())\n",
+                    "DEFAULT (unixepoch()),\ntitle TEXT NOT NULL DEFAULT 'yok'\n",
+                ),
+        )?;
+        assert_eq!(schema(&c)?, schema(&like_new)?);
+        Ok(())
+    }
+
+    #[test]
+    fn a_failed_upgrade_changes_nothing() -> Result<()> {
+        let old = Old::new("fails")?;
+        let c = connect(&old.0)?;
+        let before = schema(&c)?;
+        for broken in [
+            "DELETE FROM item; INSERT INTO nowhere VALUES (1)",
+            "DELETE FROM item; DELETE FROM account",
+        ] {
+            assert!(old.upgrade(&[ADD, broken]).is_err());
+            assert_eq!(version(&c)?, 14);
+            assert_eq!(schema(&c)?, before);
+            assert_eq!((count(&c, "item")?, count(&c, "account")?), (1, 1));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_file_of_an_unknown_schema_is_refused_and_left_alone() -> Result<()> {
+        for (other, delete) in [(SCHEMA + 1, false), (OLDEST - 1, true), (0, true)] {
+            let old = Old::new("unknown")?;
+            let c = connect(&old.0)?;
+            c.pragma_update(None, "journal_mode", "delete")?;
+            c.pragma_update(None, "user_version", other)?;
+            drop(c);
+            let before = std::fs::read(&old.0)?;
+            let refused = format!("{:#}", open(&old.0).unwrap_err());
+            assert_eq!(refused.contains("delete it"), delete, "{refused}");
+            assert!(std::fs::read(&old.0)? == before);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn two_may_open_it_at_once() -> Result<()> {
+        // Twice the same step would fail, so each upgrade ran once.
+        let slow = "CREATE TABLE slow AS WITH RECURSIVE n(i) AS
+                    (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 300000) SELECT i FROM n";
+        for _ in 0..10 {
+            let old = Old::new("twice")?;
+            let both = Barrier::new(2);
+            let one = || {
+                both.wait();
+                let c = old.upgrade(&[ADD, slow])?;
+                anyhow::Ok((version(&c)?, count(&c, "slow")?))
+            };
+            std::thread::scope(|s| {
+                let (a, b) = (s.spawn(one), s.spawn(one));
+                for done in [a, b] {
+                    assert_eq!(done.join().unwrap().unwrap(), (16, 300000));
+                }
+            });
+
+            old.delete();
+            let one = || {
+                both.wait();
+                version(&open(&old.0)?)
+            };
+            std::thread::scope(|s| {
+                let (a, b) = (s.spawn(one), s.spawn(one));
+                for done in [a, b] {
+                    assert_eq!(done.join().unwrap().unwrap(), SCHEMA);
+                }
+            });
+        }
         Ok(())
     }
 }
