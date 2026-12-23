@@ -223,8 +223,10 @@ impl Site {
 
     /// The stylesheet, script or art at `path`, if it is one.
     fn file(&self, path: &str) -> Result<Option<Reply>> {
-        if path == "/portre.png" {
-            return characters::portrait().map(Some);
+        if let Some(face) = path.strip_prefix("/portre/") {
+            let id = face.strip_suffix(".png").and_then(|id| id.parse().ok());
+            let face = id.map(characters::portrait).transpose()?.flatten();
+            return Ok(Some(face.unwrap_or_else(|| text(404, ""))));
         }
         let name = path
             .strip_prefix("/art/")
@@ -438,7 +440,7 @@ impl Site {
             status = 404;
             file = self.root.join("pages/bulunamadi.html");
         }
-        let board = (path == "/siralamalar")
+        let board = matches!(path, "/" | "/siralamalar")
             .then(|| characters::rankings(c, query))
             .transpose()?;
         let mut env = Environment::new();

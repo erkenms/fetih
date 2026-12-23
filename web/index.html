@@ -4,6 +4,19 @@
   <div class="panel">{{ caller() }}</div>
 </section>
 {%- endmacro -%}
+{% macro podium(ranks) -%}
+<div class="podium">
+  {% for r in ranks[:3] %}
+  <a href="/karakter/{{ r.name }}" class="place-{{ r.place }}">
+    <span class="medal">{{ r.place }}</span>
+    <img class="face" src="/portre/{{ r.face }}.png" alt="">
+    <strong>{{ r.name }}</strong>
+    <span>{{ r.profession }}</span>
+    <b>Seviye {{ r.level }}</b>
+  </a>
+  {% endfor %}
+</div>
+{%- endmacro -%}
 <!doctype html>
 <html lang="tr">
 <head>

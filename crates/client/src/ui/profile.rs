@@ -13,11 +13,16 @@ pub(super) fn face(body: u32, face: u16) -> String {
     )
 }
 
-pub fn portrait() -> Result<Vec<u8>> {
+/// The picture of face `id`, if there is one.
+pub fn portrait(id: u16) -> Result<Option<Vec<u8>>> {
     let vfs = Vfs::pack(&tq::pack_dir())?;
-    let path = face(3, 0);
+    let path = face(0, id);
+    if !vfs.exists(&path) {
+        return Ok(None);
+    }
     let img = vfs.picture(&path).context(path)?;
-    png(image::RgbaImage::from_raw(img.width, img.height, img.pixels).context("portrait size")?)
+    let img = image::RgbaImage::from_raw(img.width, img.height, img.pixels);
+    png(img.context("portrait size")?).map(Some)
 }
 
 fn png(img: image::RgbaImage) -> Result<Vec<u8>> {
@@ -30,6 +35,7 @@ fn png(img: image::RgbaImage) -> Result<Vec<u8>> {
 pub struct Character {
     pub profession: u8,
     pub body: u32,
+    pub hair: u32,
     pub level: u32,
     pub subclasses: net::Subclasses,
     pub worn: Vec<Option<net::Stack>>,
@@ -70,6 +76,9 @@ impl Renderer {
         let (device, queue) = gfx::device(&adapter)?;
         let mut ui = Ui::new(&vfs)?;
         ui.sheet = Some(Page::Equipment);
+        // Nothing closes on a page.
+        ui.controls
+            .retain(|key, _| !matches!(key.as_str(), "131-1027" | "451-1180"));
         ui.screen = Vec2::new(1024., 768.);
         ui.scale = DPI;
         ui.mouse = Vec2::splat(-100.);
@@ -95,7 +104,7 @@ impl Renderer {
         ui.know_hero(hero.level, false, &hero.subclasses);
         ui.inv = Inventory::from_stacks(&[], &ch.worn, &ch.alt, ch.alt_on);
         let stats = hero.stats(ui.worn_items());
-        let mut model = Model::load(vfs, db, &rules::hero::look(&ui.inv, ch.body, 0))?;
+        let mut model = Model::load(vfs, db, &rules::hero::look(&ui.inv, ch.body, ch.hair))?;
         let origin = ui.at("0-131").context("equipment page")?;
         let end = ui.at("0-451").context("attributes")? + ui.size("0-451");
         let size = ui.size("0-131").max(end - origin);

@@ -6,4 +6,10 @@
 <p>Uzak Doğu tarzı Türkçe devasa çok oyunculu rol yapma oyunu.</p>
 <p>2013'e dönmek için {% if not email %}bir <a href="/kayit">hesap oluştur</a> ve {% endif %}<a href="/indir">istemciyi indir</a>.</p>
 {% endcall %}
+{% if board.ranks %}
+{% call box("Zirvedekiler", "rank") %}
+{{ podium(board.ranks) }}
+<div class="pager"><a href="/siralamalar">Tüm sıralama ›</a></div>
+{% endcall %}
+{% endif %}
 {% endblock %}

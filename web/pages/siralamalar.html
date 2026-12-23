@@ -16,29 +16,19 @@
 {% if board.search or board.class %}
 <div class="results">{{ board.count }} karakter <a href="/siralamalar">Filtreleri temizle</a></div>
 {% endif %}
-{% set podium = board.page == 1 and not board.search and not board.class %}
-{% if podium and board.ranks %}
-<div class="podium">
-  {% for r in board.ranks[:3] %}
-  <a href="/karakter/{{ r.name }}" class="place-{{ r.place }}">
-    <span class="medal">{{ r.place }}</span>
-    <img class="face" src="/portre.png" alt="">
-    <strong>{{ r.name }}</strong>
-    <span>{{ r.profession }}</span>
-    <b>Seviye {{ r.level }}</b>
-  </a>
-  {% endfor %}
-</div>
+{% set first = board.page == 1 and not board.search and not board.class %}
+{% if first and board.ranks %}
+{{ podium(board.ranks) }}
 {% endif %}
-{% if board.ranks|length > (3 if podium else 0) %}
+{% if board.ranks|length > (3 if first else 0) %}
 <table class="ranks">
   <thead><tr><th>Sıra</th><th>Karakter</th><th>Sınıf</th><th>Seviye</th></tr></thead>
   <tbody>
     {% for r in board.ranks %}
-    {% if not podium or r.place > 3 %}
+    {% if not first or r.place > 3 %}
     <tr>
       <td>{{ r.place }}</td>
-      <td><a href="/karakter/{{ r.name }}"><img class="face" src="/portre.png" alt="">{{ r.name }}</a></td>
+      <td><a href="/karakter/{{ r.name }}"><img class="face" src="/portre/{{ r.face }}.png" alt="">{{ r.name }}</a></td>
       <td>{{ r.profession }}</td><td>{{ r.level }}</td>
     </tr>
     {% endif %}

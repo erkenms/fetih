@@ -1,17 +1,19 @@
+use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, VecDeque};
-use std::sync::{Mutex, OnceLock};
+use std::sync::Mutex;
 
 use anyhow::Result;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use client::profile::{self, Character, Renderer};
 use minijinja::{Value, context};
 use net::Role;
+use rules::hero::Look;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{Reply, Response, header};
 
 const RANKED: &str = "WITH ranked AS (
-    SELECT h.name,h.profession,h.level,
+    SELECT h.name,h.profession,h.level,h.body,h.face,
            row_number() OVER (ORDER BY h.level DESC,h.exp DESC,h.name) AS place
     FROM hero h JOIN account a ON h.account=a.id WHERE a.role BETWEEN ?1 AND ?2
 )";
@@ -41,7 +43,7 @@ pub fn rankings(c: &Connection, query: &str) -> Result<Value> {
     let mut ranks = Vec::new();
     let mut count = 0;
     let mut stmt = c.prepare(&format!(
-        "{RANKED} SELECT name,profession,level,place FROM ranked ORDER BY place"
+        "{RANKED} SELECT name,profession,level,place,body,face FROM ranked ORDER BY place"
     ))?;
     let mut rows = stmt.query(params![Role::Player.number(), Role::Moderator.number()])?;
     while let Some(row) = rows.next()? {
@@ -58,6 +60,7 @@ pub fn rankings(c: &Connection, query: &str) -> Result<Value> {
                 name, profession => profession(id),
                 level => row.get::<_, u32>(2)?,
                 place => row.get::<_, usize>(3)?,
+                face => Look::resolved_face(row.get(4)?, row.get(5)?),
             });
         }
         count += 1;
@@ -79,14 +82,22 @@ pub fn rankings(c: &Connection, query: &str) -> Result<Value> {
     })
 }
 
-pub fn portrait() -> Result<Reply> {
-    static FACE: OnceLock<Vec<u8>> = OnceLock::new();
-    if FACE.get().is_none() {
-        let _ = FACE.set(profile::portrait()?);
-    }
-    Ok(Response::from_data(FACE.get().unwrap().clone())
-        .with_header(header("Content-Type", "image/png"))
-        .with_header(header("Cache-Control", "public, max-age=3600")))
+/// The picture of face `id`, if there is one.
+pub fn portrait(id: u16) -> Result<Option<Reply>> {
+    static FACES: Mutex<BTreeMap<u16, Vec<u8>>> = Mutex::new(BTreeMap::new());
+    let mut faces = FACES.lock().unwrap_or_else(|e| e.into_inner());
+    let face = match faces.entry(id) {
+        Entry::Occupied(face) => face.into_mut(),
+        Entry::Vacant(none) => match profile::portrait(id)? {
+            Some(face) => none.insert(face),
+            None => return Ok(None),
+        },
+    };
+    Ok(Some(
+        Response::from_data(face.clone())
+            .with_header(header("Content-Type", "image/png"))
+            .with_header(header("Cache-Control", "public, max-age=3600")),
+    ))
 }
 
 #[derive(Default)]
@@ -121,11 +132,11 @@ pub fn profile(c: &Connection, slug: &str, profiles: &Mutex<Profiles>) -> Result
         return Ok(None);
     };
     let tx = c.unchecked_transaction()?;
-    let Some((name, place, mut ch)) = tx
+    let Some((name, place, mut ch, face)) = tx
         .query_row(
             &format!(
                 "{RANKED}
-        SELECT h.name,r.place,h.profession,h.level,h.subclasses,h.alt_on,h.body
+        SELECT h.name,r.place,h.profession,h.level,h.subclasses,h.alt_on,h.body,h.face,h.hair
         FROM hero h LEFT JOIN ranked r ON r.name=h.name
         WHERE h.name=?3"
             ),
@@ -141,12 +152,14 @@ pub fn profile(c: &Connection, slug: &str, profiles: &Mutex<Profiles>) -> Result
                     Character {
                         profession: row.get(2)?,
                         body: row.get(6)?,
+                        hair: row.get(8)?,
                         level: row.get(3)?,
                         subclasses: store::subclasses(&row.get::<_, String>(4)?, 0),
                         alt_on: row.get(5)?,
                         worn: vec![None; net::WORN_SLOTS],
                         alt: vec![None; net::WORN_SLOTS],
                     },
+                    Look::resolved_face(row.get(6)?, row.get(7)?),
                 ))
             },
         )
@@ -172,7 +185,7 @@ pub fn profile(c: &Connection, slug: &str, profiles: &Mutex<Profiles>) -> Result
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .sheet(ch)?;
-    Ok(Some(context! {name, place, profession, level, sheet}))
+    Ok(Some(context! {name, place, profession, level, face, sheet}))
 }
 
 #[cfg(test)]
@@ -200,6 +213,7 @@ mod tests {
         let ch = Character {
             profession: 15,
             body: 3,
+            hair: 0,
             level: 90,
             subclasses: Default::default(),
             worn,

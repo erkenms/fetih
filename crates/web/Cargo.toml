@@ -11,6 +11,7 @@ rusqlite.workspace = true
 store = { path = "../store" }
 data = { path = "../data" }
 net = { path = "../net" }
+rules = { path = "../rules" }
 tiny_http = "0.12"
 minijinja = "2"
 form_urlencoded = "1"
