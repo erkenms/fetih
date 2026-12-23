@@ -470,9 +470,19 @@ fn post(_: &str, _: &str, _: &[(&str, &str)]) -> Result<String> {
     bail!("cant_connect")
 }
 
+/// A website under development, the only one that may be asked without TLS.
+#[cfg(not(target_arch = "wasm32"))]
+fn on_this_machine(web: &str) -> bool {
+    let host = web.strip_prefix("http://").unwrap_or_default();
+    let host = host.split('/').next().unwrap();
+    let name = host.rsplit_once(':').map_or(host, |(name, _)| name);
+    matches!(name, "127.0.0.1" | "localhost")
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn post(web: &str, path: &str, form: &[(&str, &str)]) -> Result<String> {
-    match ureq::post(&format!("{web}/{path}")).send_form(form) {
+    let agent = ureq::AgentBuilder::new().https_only(!on_this_machine(web));
+    match agent.build().post(&format!("{web}/{path}")).send_form(form) {
         Ok(reply) => Ok(reply.into_string()?),
         Err(ureq::Error::Status(_, reply)) => bail!("{}", reply.into_string()?),
         Err(e) => {
@@ -2073,6 +2083,20 @@ impl Game {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_this_machine_is_asked_without_tls() {
+        for web in ["http://127.0.0.1:8080", "http://localhost"] {
+            assert!(super::on_this_machine(web), "{web}");
+        }
+        for web in [
+            "https://fetihoyun.com",
+            "http://fetihoyun.com",
+            "http://127.0.0.1.example.org",
+        ] {
+            assert!(!super::on_this_machine(web), "{web}");
+        }
+    }
+
     #[test]
     fn confirmed_resurrections_play_the_rank_effect_on_the_recipient() {
         let Some(mut g) = crate::test_game() else {
