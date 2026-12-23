@@ -152,6 +152,12 @@ pub fn clamp_gear_pos(gear: Gear, id: u32, pos: [u8; 2]) -> [u8; 2] {
     [pos[0].min((sw - iw) as u8), pos[1].min((sh - ih) as u8)]
 }
 
+/// How tidying orders things: the biggest first, the same ones together.
+pub fn tidy_order(id: u32, amount: u32, bless: u32) -> impl Ord {
+    let (w, h) = size(id);
+    (std::cmp::Reverse((h, w)), id, amount, bless)
+}
+
 /// The cells an item covers when its top left is at `cell`, if it fits the grid.
 pub fn footprint(
     cell: usize,
@@ -598,10 +604,7 @@ impl Inventory {
     /// what is empty is in one piece; false if that changes nothing.
     pub fn tidy(&mut self) -> bool {
         let mut stacks: Vec<Stack> = self.bag.iter().flatten().copied().collect();
-        stacks.sort_by_key(|s| {
-            let (w, h) = size(s.id);
-            (std::cmp::Reverse((h, w)), s.id, s.amount, s.bless)
-        });
+        stacks.sort_by_key(|&s| tidy_order(s.id, s.amount, s.bless));
         let mut next = *self;
         next.bag.fill(None);
         for stack in stacks {

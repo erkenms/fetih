@@ -79,7 +79,9 @@ impl Ui {
         let editing = self.chat_focus == ChatFocus::BankName;
         let mut cursor = Vec2::new(26., 37.);
         let mut place = |width: f32| {
-            if cursor.x + width > 436. {
+            // The first line ends with the button that tidies.
+            let end = if cursor.y > 37. { 436. } else { 366. };
+            if cursor.x + width > end {
                 cursor.x = 26.;
                 cursor.y += 25.;
             }
@@ -211,6 +213,14 @@ impl Ui {
         let len = b.data.tabs[tab].slots.len();
         self.bank.as_mut().unwrap().grid = grid;
         self.close_button(gfx, f, "bank-close", at + Vec2::new(414., 12.));
+        let look = if self.bank_tab_in_use() {
+            Look::Off
+        } else {
+            Look::Up
+        };
+        let place = (at + Vec2::new(436. - arena::SMALL.x, 37.), arena::SMALL);
+        let word = data::text("bag_tidy");
+        self.word_button(gfx, f, "bank-tidy", place, word, look, dpi);
         for i in 0..len {
             let s = self.bank.as_ref().unwrap().data.tabs[tab].slots[i];
             let Some(stack) = s.map(Stack::from) else {
@@ -332,6 +342,14 @@ impl Ui {
                     b.name = TextInput::new(net::TAB_NAME);
                 }
             }
+            "bank-tidy" => {
+                let tab = b.tab;
+                if !self.bank_tab_in_use()
+                    && self.bank.as_mut().is_some_and(|b| b.data.tabs[tab].tidy())
+                {
+                    self.bank_acts.push(BankAction::Tidy(tab));
+                }
+            }
             "bank-buy" => b.buying = !b.buying,
             "bank-cancel" => b.buying = false,
             "bank-ok" if b.buying => {
@@ -409,7 +427,7 @@ impl Ui {
             let Some(t) = self.bank.as_ref().and_then(|b| b.data.tabs.get(i)) else {
                 return true;
             };
-            let Some(cell) = (0..t.slots.len()).find(|&c| t.fits(c, stack.id, None)) else {
+            let Some(cell) = t.free_spot(stack.id) else {
                 self.notice("bank_full");
                 return true;
             };
@@ -421,11 +439,67 @@ impl Ui {
         } else {
             return true;
         };
+        self.bank_move(from, to, stack);
+        true
+    }
+
+    /// Moves `stack` at once, and asks the server to, which answers with how things lie.
+    fn bank_move(&mut self, from: BankSlot, to: BankSlot, stack: Stack) {
+        let Some(b) = &mut self.bank else { return };
+        let mut tabs = b.data.tabs.clone();
+        let mut inv = self.inv;
+        match from {
+            BankSlot::Bag(i) => inv.bag[i] = None,
+            BankSlot::Tab(t, i) => tabs[t].slots[i] = None,
+        }
+        let fits = match to {
+            BankSlot::Bag(i) => inv.fits(i, stack.id),
+            BankSlot::Tab(t, i) => tabs[t].fits(i, stack.id, None),
+        };
+        if !fits {
+            return;
+        }
+        match to {
+            BankSlot::Bag(i) => inv.bag[i] = Some(stack),
+            BankSlot::Tab(t, i) => tabs[t].slots[i] = Some(stack.into()),
+        }
+        (b.data.tabs, self.inv) = (tabs, inv);
         self.bank_acts.push(BankAction::Move {
             from,
             to,
             stack: stack.into(),
         });
+    }
+
+    /// With the warehouse open, a right click puts what's in the bag in the open tab, and what's
+    /// in the tab in the bag; false if it is on neither.
+    pub(super) fn bank_right_click(&mut self) -> bool {
+        let Some(b) = &self.bank else { return false };
+        let tab = b.tab;
+        let (from, stack, to) = if let Some((i, stack)) = self.bank_item() {
+            let to = self.inv.free_spot(stack.id).map(BankSlot::Bag);
+            (BankSlot::Tab(tab, i), stack, to.ok_or("bag_full"))
+        } else if let Some(Spot::Bag(i)) = self.spot_at(self.mouse)
+            && let Some(stack) = self.inv.bag[i]
+            && !self.offered(i)
+        {
+            let to = b.data.tabs[tab].free_spot(stack.id);
+            let to = to.map(|cell| BankSlot::Tab(tab, cell));
+            (BankSlot::Bag(i), stack, to.ok_or("bank_full"))
+        } else {
+            return false;
+        };
+        match to {
+            _ if self.booth_locked(from) => self.notice("booth_locked"),
+            Ok(to) => self.bank_move(from, to, stack),
+            Err(why) => self.notice(why),
+        }
         true
+    }
+
+    fn bank_tab_in_use(&self) -> bool {
+        self.bank
+            .as_ref()
+            .is_some_and(|b| (0..SIDE * SIDE).any(|i| self.booth_locked(BankSlot::Tab(b.tab, i))))
     }
 }

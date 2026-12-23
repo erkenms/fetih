@@ -123,6 +123,8 @@ impl Player {
         };
         match *action {
             net::BankAction::Move { from, to, .. } => booth.locks(from) || booth.locks(to),
+            net::BankAction::Tidy(tab) => (0..net::BANK_SIDE * net::BANK_SIDE)
+                .any(|i| booth.locks(net::BankSlot::Tab(tab, i))),
             _ => false,
         }
     }

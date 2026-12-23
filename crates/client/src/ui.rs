@@ -7974,7 +7974,7 @@ impl Ui {
     /// A right click uses a bagged item or a slot of the item bar, or puts a worn item back in
     /// the bag.
     pub fn use_item(&mut self, hero: &Hero) -> Hit {
-        if self.booth_right_click() {
+        if self.booth_right_click() || self.bank_right_click() {
             return Hit::Click;
         }
         if let Some(key) = self.hit(self.mouse).map(str::to_owned) {

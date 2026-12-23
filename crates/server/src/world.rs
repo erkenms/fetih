@@ -3484,6 +3484,9 @@ impl World {
                     || (!at_bank && p.booth.is_none())
                     || p.bank_action_locked(&action)
                 {
+                    // The client has shown it done.
+                    p.inventory();
+                    p.tell(Down::BankUpdate(p.hero.bank.clone()));
                     return;
                 }
                 if matches!(action, net::BankAction::Buy { .. })
@@ -3493,10 +3496,12 @@ impl World {
                     p.notice(NO_SILVER);
                     return;
                 }
-                if self.edit_items(conn, |hero| bank_action(hero, action)) {
-                    let p = &self.players[&conn];
-                    p.tell(Down::BankUpdate(p.hero.bank.clone()));
+                let done = self.edit_items(conn, |hero| bank_action(hero, action));
+                let p = &self.players[&conn];
+                if !done {
+                    p.inventory();
                 }
+                p.tell(Down::BankUpdate(p.hero.bank.clone()));
             }
             Up::Booth(action) => self.booth_action(conn, action),
             Up::MarryReply { from, accept } => self.handle_marry_reply(conn, from, accept),
@@ -4395,6 +4400,7 @@ fn bank_action(hero: &mut net::Hero, action: net::BankAction) -> bool {
             }
             t.name = name.into();
         }
+        Tidy(tab) => return bank.tabs.get_mut(tab).is_some_and(net::BankTab::tidy),
         Move { from, to, stack } => {
             if matches!((from, to), (Bag(_), Bag(_))) {
                 return false;

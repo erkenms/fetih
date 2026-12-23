@@ -130,6 +130,30 @@ impl BankTab {
         !cells.any(|c| occupied[c])
     }
 
+    /// The first place `id` fits, row by row.
+    pub fn free_spot(&self, id: u32) -> Option<usize> {
+        (0..self.slots.len()).find(|&cell| self.fits(cell, id, None))
+    }
+
+    /// Lays the tab out again as `Inventory::tidy` does the bag; false if that changes nothing.
+    pub fn tidy(&mut self) -> bool {
+        let mut stacks: Vec<Stack> = self.slots.iter().flatten().copied().collect();
+        stacks.sort_by_key(|&[id, amount, bless]| rules::gear::tidy_order(id, amount, bless));
+        let mut next = Self {
+            name: String::new(),
+            slots: vec![None; self.slots.len()],
+        };
+        for stack in stacks {
+            let Some(cell) = next.free_spot(stack[0]) else {
+                return false;
+            };
+            next.slots[cell] = Some(stack);
+        }
+        let changed = next.slots != self.slots;
+        self.slots = next.slots;
+        changed
+    }
+
     pub fn new(number: usize) -> Self {
         Self {
             name: number.to_string(),
@@ -155,6 +179,7 @@ pub enum BankAction {
         number: usize,
     },
     Rename(usize, String),
+    Tidy(usize),
     Move {
         from: BankSlot,
         to: BankSlot,
