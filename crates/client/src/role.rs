@@ -3094,6 +3094,15 @@ impl Hull {
             .then(|| self.covers(p))
     }
 
+    /// How far a world point is from the box around the figure, endless if it isn't drawn.
+    pub fn distance(&self, p: Vec2) -> f32 {
+        if self.tris.is_empty() {
+            return f32::INFINITY;
+        }
+        let q = p - self.offset;
+        q.distance(q.max(self.min).min(self.max))
+    }
+
     /// Whether a world point falls on a figure drawn as `self`'s triangles.
     pub fn covers(&self, p: Vec2) -> bool {
         let p = p - self.offset;

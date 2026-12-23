@@ -408,6 +408,10 @@ impl Monster {
         self.hull.reach(p)
     }
 
+    pub fn distance(&self, p: Vec2) -> f32 {
+        self.hull.distance(p)
+    }
+
     pub fn set_hull(&mut self, hull: impl Into<crate::role::Hull>) {
         self.hull = hull.into();
     }

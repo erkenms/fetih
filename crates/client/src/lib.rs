@@ -1788,6 +1788,24 @@ impl Game {
         self.unit_at(p, |u| hostile(u).is_some()).and_then(hostile)
     }
 
+    /// The hostile a spell for one role takes at `p`: the one there, else the nearest beside it.
+    fn hostile_near(&self, p: Vec2, meant: bool) -> Option<Target> {
+        /// World pixels from the mouse to a figure.
+        const NEAR: f32 = 32.0;
+        self.hostile_at(p, meant).or_else(|| {
+            let foes = (self.monsters.iter().enumerate())
+                .filter(|(_, m)| m.alive() && self.may_attack_monster(m, meant))
+                .map(|(i, m)| (Target::Monster(i), m.distance(p)));
+            let peers = (self.online.peers.iter())
+                .filter(|p| !p.hero.dead() && self.may_attack(p))
+                .map(|peer| (Target::Peer(peer.id), peer.hull.distance(p)));
+            foes.chain(peers)
+                .filter(|&(_, far)| far < NEAR)
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .map(|(target, _)| target)
+        })
+    }
+
     /// Whether the hero may attack `m`, a guard if `meant` or already after it.
     fn may_attack_monster(&self, m: &Monster, meant: bool) -> bool {
         let meant = meant || self.online.chasers.contains(&m.id);
@@ -2006,9 +2024,14 @@ impl Game {
             return false;
         }
         if RAISING.contains(&id) || id == skill::SOUL_SHACKLE {
-            return self
+            let Some(i) = self
                 .peer_at(p)
-                .is_some_and(|i| self.on_the_dead(id, i, now));
+                .filter(|&i| self.online.peers[i].hero.dead())
+            else {
+                self.ui.refuse("need_target");
+                return false;
+            };
+            return self.on_the_dead(id, i, now);
         }
         let Some((skill, magic, rank)) = self.spell_rank(id) else {
             return false;
@@ -2067,13 +2090,13 @@ impl Game {
             skill::DISPEL_FLY | skill::STATUS
                 if id == skill::POISON_STAR || id == skill::ARCHER_BANE =>
             {
-                let Some(target @ Target::Peer(_)) = self.hostile_at(p, meant) else {
+                let Some(target @ Target::Peer(_)) = self.hostile_near(p, meant) else {
                     self.ui.refuse("need_target");
                     return false;
                 };
                 Aim::Role(target)
             }
-            skill::STATUS if magic.target == 0 => match self.hostile_at(p, meant) {
+            skill::STATUS if magic.target == 0 => match self.hostile_near(p, meant) {
                 Some(target) => Aim::Role(target),
                 None => {
                     self.ui.refuse("need_target");
@@ -2095,7 +2118,7 @@ impl Game {
             | skill::MORTAL_DRAG
             | skill::STAR_ARROW
             | skill::CRIPPLING_PALM
-            | skill::BLACKBEARDS_RAGE => match self.hostile_at(p, meant) {
+            | skill::BLACKBEARDS_RAGE => match self.hostile_near(p, meant) {
                 Some(target) => Aim::Role(target),
                 None => {
                     self.ui.refuse("need_target");
@@ -2133,19 +2156,26 @@ impl Game {
         if shackle && !self.may_attack(target) {
             return false;
         }
-        if !self.can_cast(skill, magic)
-            || now < self.next_cast
-            || self.status.held(now)
-            || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
-            || (magic.tab == skill::Tab::Xp && !self.hero.xp_ready(now))
-            || self.hero.mp < mana
-            || self.hero.busy()
-        {
-            return false;
-        }
         let xp = magic.tab == skill::Tab::Xp;
         let (hero, pos, cell) = (target.id, target.hero.pos, target.hero.cell);
-        if !rules::geo::near(cell, self.hero.cell, reach) {
+        let why = if xp && !self.hero.xp_ready(now) {
+            Some("need_xp")
+        } else if self.hero.mp < mana {
+            Some("need_mana")
+        } else if !rules::geo::near(cell, self.hero.cell, reach) {
+            Some("need_nearer")
+        } else {
+            self.cast_block(skill, magic)
+        };
+        if let Some(why) = why {
+            self.ui.refuse(why);
+            return false;
+        }
+        if now < self.next_cast
+            || self.status.held(now)
+            || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
+            || self.hero.busy()
+        {
             return false;
         }
         self.hero.mp -= mana;
@@ -7099,7 +7129,7 @@ impl Game {
             skill::TRANQUILITY => peer(&|_| true),
             skill::HEAL | skill::DISPEL | skill::SPOOK_SORT => peer(&|p| !p.hero.dead()),
             skill::STATUS if skill::for_friends(id) => peer(&|p| !p.hero.dead()),
-            _ => self.hostile_at(p, self.ctrl).filter(|target| {
+            _ => self.hostile_near(p, self.ctrl).filter(|target| {
                 !matches!(id, skill::POISON_STAR | skill::ARCHER_BANE)
                     || matches!(target, Target::Peer(_))
             }),
