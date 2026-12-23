@@ -3803,7 +3803,7 @@ impl World {
         if p.dead()
             || p.spot_offered(from)
             || p.spot_offered(to)
-            || !inv.swap(p.profession(), p.hero.level, from, to)
+            || !inv.swap(p.profession(), p.hero.level, p.hero.body, from, to)
         {
             p.inventory();
             return;

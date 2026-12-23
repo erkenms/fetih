@@ -5,8 +5,8 @@
 # (`_refined`, `_unique`, `_elite`, `_super`): `type` ends in 3 and the others end in 6 to 9.
 # A stat that differs by grade is a list, one a grade, or `{ base, step }`. `kind` names a
 # `text.toml` `kind_…` line; `needs`, the profession (`classes.toml`) that may use it, or a
-# higher rank of its class; `hair`, the hair it puts on the hero while worn; `present`, what it
-# is when given to another hero.
+# higher rank of its class; `sex`, `male` or `female`, whom a garment is cut for; `hair`, the hair
+# it puts on the hero while worn; `present`, what it is when given to another hero.
 
 [iron_helmet]
 type = 111003
@@ -14414,30 +14414,36 @@ price = 100
 [blue_dream_white]
 type = 182335
 kind = "garment"
+sex = "female"
 price = 100
 
 [moon_orchid_white]
 type = 182345
 kind = "garment"
+sex = "female"
 price = 100
 
 [feather_dress]
 type = 182355
 kind = "garment"
+sex = "female"
 
 [heaven_scent_white]
 type = 182365
 kind = "garment"
+sex = "female"
 price = 100
 
 [cherry_blossom]
 type = 182375
 kind = "garment"
+sex = "female"
 price = 100
 
 [dreamin_flowers_white]
 type = 182385
 kind = "garment"
+sex = "female"
 price = 100
 
 [southof_cloud_brown]
@@ -14458,21 +14464,25 @@ price = 100
 [blue_dream_brown]
 type = 182435
 kind = "garment"
+sex = "female"
 price = 100
 
 [moon_orchid_brown]
 type = 182445
 kind = "garment"
+sex = "female"
 price = 100
 
 [heaven_scent_brown]
 type = 182465
 kind = "garment"
+sex = "female"
 price = 100
 
 [dreamin_flowers_brown]
 type = 182485
 kind = "garment"
+sex = "female"
 price = 100
 
 [southof_cloud_black]
@@ -14493,21 +14503,25 @@ price = 100
 [blue_dream_black]
 type = 182535
 kind = "garment"
+sex = "female"
 price = 100
 
 [moon_orchid_black]
 type = 182545
 kind = "garment"
+sex = "female"
 price = 100
 
 [heaven_scent_black]
 type = 182565
 kind = "garment"
+sex = "female"
 price = 100
 
 [dreamin_flowers_black]
 type = 182585
 kind = "garment"
+sex = "female"
 price = 100
 
 [southof_cloud_red]
@@ -14528,21 +14542,25 @@ price = 100
 [blue_dream_red]
 type = 182635
 kind = "garment"
+sex = "female"
 price = 100
 
 [moon_orchid_red]
 type = 182645
 kind = "garment"
+sex = "female"
 price = 100
 
 [heaven_scent_red]
 type = 182665
 kind = "garment"
+sex = "female"
 price = 100
 
 [dreamin_flowers_red]
 type = 182685
 kind = "garment"
+sex = "female"
 price = 100
 
 [southof_cloud_green]
@@ -14563,21 +14581,25 @@ price = 100
 [blue_dream_green]
 type = 182735
 kind = "garment"
+sex = "female"
 price = 100
 
 [moon_orchid_green]
 type = 182745
 kind = "garment"
+sex = "female"
 price = 100
 
 [heaven_scent_green]
 type = 182765
 kind = "garment"
+sex = "female"
 price = 100
 
 [dreamin_flowers_green]
 type = 182785
 kind = "garment"
+sex = "female"
 price = 100
 
 [southof_cloud_blue]
@@ -14598,21 +14620,25 @@ price = 100
 [blue_dream_blue]
 type = 182835
 kind = "garment"
+sex = "female"
 price = 100
 
 [moon_orchid_blue]
 type = 182845
 kind = "garment"
+sex = "female"
 price = 100
 
 [heaven_scent_blue]
 type = 182865
 kind = "garment"
+sex = "female"
 price = 100
 
 [dreamin_flowers_blue]
 type = 182885
 kind = "garment"
+sex = "female"
 price = 100
 
 [southof_cloud_purple]
@@ -14633,21 +14659,25 @@ price = 100
 [blue_dream_purple]
 type = 182935
 kind = "garment"
+sex = "female"
 price = 100
 
 [moon_orchid_purple]
 type = 182945
 kind = "garment"
+sex = "female"
 price = 100
 
 [heaven_scent_purple]
 type = 182965
 kind = "garment"
+sex = "female"
 price = 100
 
 [dreamin_flowers_purple]
 type = 182985
 kind = "garment"
+sex = "female"
 price = 100
 
 [sand_raider]
@@ -14674,6 +14704,7 @@ kind = "garment"
 [party_dress_lady]
 type = 183365
 kind = "garment"
+sex = "female"
 
 [caribbean_pirate]
 type = 183375
@@ -14690,6 +14721,7 @@ kind = "garment"
 [nobody_suit]
 type = 183405
 kind = "garment"
+sex = "female"
 
 [fancy_azure]
 type = 183425
@@ -14746,19 +14778,23 @@ price = 100
 [spartans_pride]
 type = 184375
 kind = "garment"
+sex = "male"
 
 [shanghai_blood_oath]
 type = 184385
 kind = "garment"
+sex = "male"
 price = 100
 
 [spartans_pride_2]
 type = 184395
 kind = "garment"
+sex = "male"
 
 [family_business]
 type = 184405
 kind = "garment"
+sex = "male"
 
 [phoenix_gown]
 type = 185305
@@ -14888,31 +14924,37 @@ price = 100
 [blue_dream_2]
 type = 186335
 kind = "garment"
+sex = "female"
 price = 100
 
 [moon_orchid_2]
 type = 186345
 kind = "garment"
+sex = "female"
 price = 100
 
 [feather_dress_2]
 type = 186355
 kind = "garment"
+sex = "female"
 price = 100
 
 [heaven_scent_2]
 type = 186365
 kind = "garment"
+sex = "female"
 price = 100
 
 [cherry_blossom_2]
 type = 186375
 kind = "garment"
+sex = "female"
 price = 100
 
 [dreamin_flowers_2]
 type = 186385
 kind = "garment"
+sex = "female"
 price = 100
 
 [peking_general]
@@ -14957,10 +14999,12 @@ kind = "garment"
 [ancient_beauty]
 type = 187455
 kind = "garment"
+sex = "female"
 
 [ancient_general]
 type = 187465
 kind = "garment"
+sex = "male"
 
 [blood_thirst]
 type = 187475
@@ -14973,15 +15017,18 @@ kind = "garment"
 [anniversary_suit_female]
 type = 187575
 kind = "garment"
+sex = "female"
 price = 100
 
 [graceful_beauty]
 type = 187605
 kind = "garment"
+sex = "female"
 
 [anniversary_suit_female_2]
 type = 187635
 kind = "garment"
+sex = "female"
 price = 100
 
 [sober_dark]
@@ -15053,6 +15100,7 @@ kind = "garment"
 [party_dress_lady_2]
 type = 187935
 kind = "garment"
+sex = "female"
 
 [taekwondo_uniform_2]
 type = 187945
@@ -15077,6 +15125,7 @@ kind = "garment"
 [feather_dress_3]
 type = 187995
 kind = "garment"
+sex = "female"
 price = 100
 
 [monkey_king_gown_2]
@@ -15086,6 +15135,7 @@ kind = "garment"
 [party_dress_lady_3]
 type = 188015
 kind = "garment"
+sex = "female"
 
 [punk_rocker_2]
 type = 188025
@@ -15102,6 +15152,7 @@ kind = "garment"
 [spartans_pride_3]
 type = 188055
 kind = "garment"
+sex = "male"
 
 [beach_suit_6]
 type = 188065
@@ -15181,10 +15232,12 @@ price = 100
 [nobody_suit_2]
 type = 188345
 kind = "garment"
+sex = "female"
 
 [family_business_2]
 type = 188355
 kind = "garment"
+sex = "male"
 
 [pure_punk_2]
 type = 188365
@@ -15231,6 +15284,7 @@ kind = "garment"
 [indian_legend]
 type = 188545
 kind = "garment"
+sex = "male"
 
 [wizard_robe]
 type = 188625
@@ -15303,15 +15357,18 @@ kind = "garment"
 [anniversary_suit_male]
 type = 192165
 kind = "garment"
+sex = "male"
 price = 100
 
 [assassin_suit]
 type = 192185
 kind = "garment"
+sex = "male"
 
 [anniversary_suit_male_2]
 type = 192195
 kind = "garment"
+sex = "male"
 price = 100
 
 [beggars_rags]

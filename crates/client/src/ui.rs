@@ -2832,7 +2832,9 @@ impl Ui {
         }
         let before_worn = self.inv.worn.map(|s| s.map(|s| s.id));
         let before_alt = self.inv.alt.map(|s| s.map(|s| s.id));
-        let swapped = self.inv.swap(hero.profession, hero.level, from, to);
+        let swapped = self
+            .inv
+            .swap(hero.profession, hero.level, hero.body, from, to);
         if swapped {
             self.sync_gear_pos(before_worn, before_alt);
             match (from, to) {
@@ -6644,7 +6646,7 @@ impl Ui {
                 && let Some(stack) = self.inv.get(from)
                 && (from == spot || {
                     let mut next = self.inv;
-                    next.swap(hero.profession, hero.level, from, spot)
+                    next.swap(hero.profession, hero.level, hero.body, from, spot)
                 })
             {
                 if self.gear_slot_index_at(self.mouse) == Some(i) {
@@ -6780,7 +6782,13 @@ impl Ui {
             };
             let can_swap = |from| {
                 let mut next = self.inv;
-                next.swap(hero.profession, hero.level, from, Spot::Bag(cell))
+                next.swap(
+                    hero.profession,
+                    hero.level,
+                    hero.body,
+                    from,
+                    Spot::Bag(cell),
+                )
             };
             let color = match self.inv.under(cell, stack.id, skip).as_deref() {
                 Some([]) => FITS,
@@ -7398,6 +7406,19 @@ impl Ui {
                 color,
                 0,
             ));
+        }
+        if let Some(sex) = item.sex {
+            let key = match sex {
+                data::Sex::Female => "sex_female",
+                data::Sex::Male => "sex_male",
+            };
+            let color = if rules::gear::cut_for(item.id, hero.body) {
+                WHITE
+            } else {
+                RED
+            };
+            let line = data::text("tip_sex").replace("%s", data::text(key));
+            lines.push((line, color, 0));
         }
         if item.max_attack > 0 {
             let range = format!(
@@ -8041,6 +8062,11 @@ impl Ui {
             Some(to) if self.swap(hero, spot, to) => Hit::Gear,
             _ => {
                 self.sounds.push("sound/error.wav");
+                self.refuse(match (spot, to) {
+                    (Spot::Bag(_), Some(_)) => "cannot_wear",
+                    (Spot::Bag(_), None) => "cannot_use",
+                    _ => "bag_full",
+                });
                 Hit::Handled
             }
         }

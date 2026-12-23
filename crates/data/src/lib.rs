@@ -424,6 +424,8 @@ pub struct Item {
     /// The profession that may use it, or a higher rank of its class; 0 for anyone.
     pub profession: u8,
     pub level: u32,
+    /// Whom a garment is cut for; anyone if not said.
+    pub sex: Option<Sex>,
     pub price: u32,
     pub min_attack: u32,
     pub max_attack: u32,
@@ -439,6 +441,13 @@ pub struct Item {
     /// The city whose revive point this scroll uses.
     pub teleport: Option<MapId>,
     pub present: Option<PresentStack>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Sex {
+    Female,
+    Male,
 }
 
 /// What one hero gives another: flowers to a woman, the rest to a man.
@@ -581,6 +590,7 @@ struct RawItem {
     needs: Option<String>,
     #[serde(default)]
     level: u32,
+    sex: Option<Sex>,
     #[serde(default)]
     price: u32,
     attack: Option<Graded<[u32; 2]>>,
@@ -759,6 +769,7 @@ fn load_items(
                 description: description.clone(),
                 profession,
                 level: r.level,
+                sex: r.sex,
                 price: r.price,
                 min_attack,
                 max_attack,

@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::hero::Profession;
+use crate::hero::{Look, Profession};
 
 /// The bag is a grid of cells, `BAG_COLUMNS` wide; an item takes the cells of its `size` from
 /// the cell its stack is kept at, its top left.
@@ -771,11 +771,18 @@ impl Inventory {
     }
 
     /// Swaps two places if a hero of `profession` at `level` may wear what ends up worn.
-    pub fn swap(&mut self, profession: Profession, level: u32, from: Spot, to: Spot) -> bool {
+    pub fn swap(
+        &mut self,
+        profession: Profession,
+        level: u32,
+        body: u32,
+        from: Spot,
+        to: Spot,
+    ) -> bool {
         for (source, destination) in [(from, to), (to, from)] {
             if let (Some(stack), Spot::Worn(slot) | Spot::Alt(slot)) =
                 (self.get(source), destination)
-                && !can_equip(profession, level, stack.id, slot)
+                && !(can_equip(profession, level, stack.id, slot) && cut_for(stack.id, body))
             {
                 return false;
             }
@@ -853,7 +860,7 @@ impl Inventory {
             } else {
                 Spot::Worn(Gear::Left)
             };
-            self.swap(profession, level, Spot::Bag(slot), to);
+            self.swap_unchecked(Spot::Bag(slot), to);
         }
         self.arrows()
     }
@@ -869,6 +876,12 @@ pub fn can_equip(profession: Profession, level: u32, id: u32, slot: Gear) -> boo
             Gear::Left | Gear::LeftAccessory => profession.offhand_open(),
             _ => true,
         }
+}
+
+/// Whether item `id` is cut for `body` (`Look::body`).
+pub fn cut_for(id: u32, body: u32) -> bool {
+    let sex = data::get().item(id).and_then(|item| item.sex);
+    sex.is_none_or(|sex| (sex == data::Sex::Female) == Look::is_female(body))
 }
 
 /// A potion's life and mana, if `id` is one.
@@ -1126,13 +1139,13 @@ mod tests {
 
         let mut inv = Inventory::default();
         inv.set(Spot::Bag(0), stack(300172));
-        assert!(inv.swap(Profession(10), 1, Spot::Bag(0), Spot::Worn(Gear::Steed)));
+        assert!(inv.swap(Profession(10), 1, 3, Spot::Bag(0), Spot::Worn(Gear::Steed)));
         assert_eq!(inv.steed(), Some(300172));
         assert_eq!(inv.max_vigor(), 3000);
         assert_eq!(Gear::of(203009), Some(Gear::Crop));
         inv.bag[1] = stack(203009);
-        assert!(!inv.swap(Profession(10), 1, Spot::Bag(1), Spot::Worn(Gear::Crop)));
-        assert!(inv.swap(Profession(10), 30, Spot::Bag(1), Spot::Worn(Gear::Crop)));
+        assert!(!inv.swap(Profession(10), 1, 3, Spot::Bag(1), Spot::Worn(Gear::Crop)));
+        assert!(inv.swap(Profession(10), 30, 3, Spot::Bag(1), Spot::Worn(Gear::Crop)));
         assert_eq!(inv.crop(), Some(203009));
         assert_eq!(inv.max_vigor(), 4000);
     }
@@ -1344,5 +1357,14 @@ mod tests {
         assert_eq!(inv.blessing(), 8, "the alternate ring is worn instead");
         let (bag, worn, alt) = inv.stacks();
         assert_eq!(Inventory::from_stacks(&bag, &worn, &alt, true), inv);
+    }
+
+    #[test]
+    fn garments_are_worn_by_whom_they_are_cut_for() {
+        let mut inv = Inventory::default();
+        inv.bag[0] = stack(182_335);
+        let worn = Spot::Worn(Gear::Garment);
+        assert!(!inv.swap(Profession(10), 1, 3, Spot::Bag(0), worn));
+        assert!(inv.swap(Profession(10), 1, 1, Spot::Bag(0), worn));
     }
 }
