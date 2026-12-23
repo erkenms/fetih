@@ -432,16 +432,15 @@ impl World {
     fn head_off(&self, id: u32, at: IVec2, pace: Vec2) -> IVec2 {
         let m = &self.monsters[&id];
         let eta = f64::from(paces(m.cell, at)) * RUN_MS / HASTE;
-        let ahead = at
-            + (pace * eta.min(INTERCEPT_MS / 3.0) as f32)
-                .round()
-                .as_ivec2();
-        let open = self
-            .maps
-            .get(&m.map)
-            .and_then(Option::as_ref)
-            .is_some_and(|map| map.walkable(ahead));
-        if open && paces(ahead, m.home) <= CHASE {
+        self.ahead(id, at, pace, eta.min(INTERCEPT_MS / 3.0))
+    }
+
+    /// Where one at `at` going `pace` is in `ms`, if guard `id` may go there; else `at`.
+    fn ahead(&self, id: u32, at: IVec2, pace: Vec2, ms: f64) -> IVec2 {
+        let m = &self.monsters[&id];
+        let ahead = at + (pace * ms as f32).round().as_ivec2();
+        let map = self.maps.get(&m.map).and_then(Option::as_ref);
+        if map.is_some_and(|map| map.walkable(ahead)) && paces(ahead, m.home) <= CHASE {
             ahead
         } else {
             at
@@ -565,18 +564,7 @@ impl World {
         if !d.moving || !d.steady || !fellows.iter().any(|&(c, _, _)| paces(c, at) < gap) {
             return at;
         }
-        let eta = (f64::from(gap) * RUN_MS).min(CUT_OFF_MS) as f32;
-        let ahead = at + (d.pace * eta).round().as_ivec2();
-        let open = self
-            .maps
-            .get(&m.map)
-            .and_then(Option::as_ref)
-            .is_some_and(|map| map.walkable(ahead));
-        if open && paces(ahead, m.home) <= CHASE {
-            ahead
-        } else {
-            at
-        }
+        self.ahead(id, at, d.pace, (f64::from(gap) * RUN_MS).min(CUT_OFF_MS))
     }
 
     /// The cell by `at` where guard `id` stands to strike: near it, free, and away from where

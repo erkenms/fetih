@@ -1,7 +1,8 @@
 //! Heroes in SQLite, one row each; each thread opens its own connection.
 
 use anyhow::{Context, Result, bail};
-use rusqlite::{Connection, OptionalExtension, Transaction, params};
+use rusqlite::types::Type;
+use rusqlite::{Connection, OptionalExtension, Params, Row, Transaction, params};
 use std::fmt::Display;
 use std::path::Path;
 
@@ -17,49 +18,52 @@ impl Db {
         Ok(Self(store::open(path)?))
     }
 
+    fn rows<T>(
+        &self,
+        sql: &str,
+        params: impl Params,
+        read: impl FnMut(&Row) -> rusqlite::Result<T>,
+    ) -> Result<Vec<T>> {
+        let mut stmt = self.0.prepare(sql)?;
+        let rows = stmt.query_map(params, read)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn donors(&self) -> Result<Vec<net::Donor>> {
-        let mut stmt = self.0.prepare(
-            "SELECT name, donated, body FROM hero WHERE donated > 0 ORDER BY donated DESC, name COLLATE BINARY"
-        )?;
-        Ok(stmt
-            .query_map([], |row| {
+        self.rows(
+            "SELECT name, donated, body FROM hero WHERE donated > 0
+             ORDER BY donated DESC, name COLLATE BINARY",
+            [],
+            |row| {
                 Ok(net::Donor {
                     name: row.get(0)?,
                     total: row.get(1)?,
                     woman: row.get::<_, u32>(2)? <= 2,
                 })
-            })?
-            .collect::<rusqlite::Result<_>>()?)
+            },
+        )
     }
 
     /// What each hero was given of each present, ever.
     pub fn present_totals(&self) -> Result<Vec<(String, data::Present, u64)>> {
-        let mut stmt = self
-            .0
-            .prepare("SELECT receiver, kind, sum(amount) FROM present GROUP BY receiver, kind")?;
-        let rows = stmt
-            .query_map([], |r| Ok((r.get(0)?, r.get::<_, String>(1)?, r.get(2)?)))?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(rows
-            .into_iter()
-            .filter_map(|(name, kind, n)| Some((name, data::Present::by_key(&kind)?, n)))
-            .collect())
+        let sql = "SELECT receiver, kind, sum(amount) FROM present GROUP BY receiver, kind";
+        let rows = self.rows(sql, [], |r| {
+            let kind = data::Present::by_key(&r.get::<_, String>(1)?);
+            Ok(kind.zip(Some((r.get(0)?, r.get(2)?))))
+        })?;
+        let known = rows.into_iter().flatten();
+        Ok(known.map(|(kind, (to, n))| (to, kind, n)).collect())
     }
 
     /// What was given on `day`: to whom, by whom, what and how many.
     pub fn presents_on(&self, day: i64) -> Result<Vec<(String, String, data::Present, u64)>> {
-        let mut stmt = self
-            .0
-            .prepare("SELECT receiver, sender, kind, amount FROM present WHERE day = ?1")?;
-        let rows = stmt
-            .query_map([day], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get::<_, String>(2)?, r.get(3)?))
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
-        Ok(rows
-            .into_iter()
-            .filter_map(|(to, from, kind, n)| Some((to, from, data::Present::by_key(&kind)?, n)))
-            .collect())
+        let sql = "SELECT receiver, sender, kind, amount FROM present WHERE day = ?1";
+        let rows = self.rows(sql, [day], |r| {
+            let kind = data::Present::by_key(&r.get::<_, String>(2)?);
+            Ok(kind.zip(Some((r.get(0)?, r.get(1)?, r.get(3)?))))
+        })?;
+        let known = rows.into_iter().flatten();
+        Ok(known.map(|(kind, (to, by, n))| (to, by, kind, n)).collect())
     }
 
     /// Saves `hero`, without what it gave, and the present together.
@@ -82,11 +86,10 @@ impl Db {
     }
 
     pub fn broadcasts(&self) -> Result<Vec<net::BroadcastEntry>> {
-        let mut stmt = self.0.prepare(
+        self.rows(
             "SELECT id, position, sender, addition, body FROM broadcast ORDER BY position ASC",
-        )?;
-        Ok(stmt
-            .query_map([], |row| {
+            [],
+            |row| {
                 Ok(net::BroadcastEntry {
                     id: row.get(0)?,
                     position: row.get(1)?,
@@ -94,8 +97,8 @@ impl Db {
                     addition: row.get(3)?,
                     body: row.get(4)?,
                 })
-            })?
-            .collect::<rusqlite::Result<_>>()?)
+            },
+        )
     }
 
     pub fn replace_broadcasts(&self, rows: &[net::BroadcastEntry]) -> Result<()> {
@@ -120,13 +123,12 @@ impl Db {
     }
 
     pub fn arena(&self) -> Result<Vec<(net::ArenaMode, String, Record)>> {
-        let mut stmt = self.0.prepare(
+        self.rows(
             "SELECT arena.mode, hero.name, points, wins, losses, honor, day, today_wins, today_fights,
                 last_rank, last_points, last_wins, last_losses, profession, level, body, face
              FROM arena JOIN hero ON hero.name = arena.hero",
-        )?;
-        Ok(stmt
-            .query_map([], |r| {
+            [],
+            |r| {
                 Ok((
                     net::ArenaMode::from_number(r.get(0)?).unwrap_or_default(),
                     r.get(1)?,
@@ -150,8 +152,8 @@ impl Db {
                         },
                     },
                 ))
-            })?
-            .collect::<rusqlite::Result<_>>()?)
+            },
+        )
     }
 
     pub fn save_arena(&mut self, rows: &[(net::ArenaMode, String, Record)]) -> Result<()> {
@@ -219,13 +221,9 @@ impl Db {
     /// `account`'s heroes and their platforms, oldest first; one on none or on another's
     /// goes to the first free one, and stays there.
     fn platforms(&self, account: i64) -> Result<Vec<(String, usize)>> {
-        let kept = self
-            .0
-            .prepare("SELECT name, platform FROM hero WHERE account = ? ORDER BY created, rowid")?
-            .query_map([account], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, usize>(1)?))
-            })?
-            .collect::<rusqlite::Result<Vec<_>>>()?;
+        let sql = "SELECT name, platform FROM hero WHERE account = ? ORDER BY created, rowid";
+        let kept: Vec<(String, usize)> =
+            self.rows(sql, [account], |r| Ok((r.get(0)?, r.get(1)?)))?;
         let mut taken = [false; HEROES];
         let mut placed = Vec::new();
         let mut homeless = Vec::new();
@@ -294,22 +292,13 @@ impl Db {
         if !(1..=4).contains(&body) {
             bail!("no body {body}");
         }
-        let profession = data::get()
-            .profession(profession)
-            .and_then(|_| {
-                data::get()
-                    .class(profession)
-                    .professions()
-                    .map(|p| p.id)
-                    .min()
-            })
-            .context("no such class")?;
+        let data = data::get();
+        data.profession(profession).context("no such class")?;
+        let ranks = data.class(profession).professions().map(|p| p.id);
+        let profession = ranks.min().context("no such class")?;
         let tx = Transaction::new_unchecked(&self.0, rusqlite::TransactionBehavior::Immediate)?;
-        let taken: Vec<usize> = self
-            .platforms(account)?
-            .into_iter()
-            .map(|(_, p)| p)
-            .collect();
+        let kept = self.platforms(account)?.into_iter();
+        let taken: Vec<usize> = kept.map(|(_, platform)| platform).collect();
         let platform = Some(usize::from(platform))
             .filter(|p| *p < HEROES && !taken.contains(p))
             .or_else(|| (0..HEROES).find(|p| !taken.contains(p)));
@@ -395,18 +384,8 @@ impl Db {
                         protected_until: r.get(12)?,
                         pk_points: r.get(15)?,
                         pk_mode: net::PkMode::from_number(r.get(16)?).unwrap_or_default(),
-                        bank: match r.get::<_, Option<Vec<u8>>>(20)? {
-                            None => net::Bank::default(),
-                            Some(bytes) => postcard::from_bytes(&bytes).map_err(|e| {
-                                rusqlite::Error::FromSqlConversionFailure(20, rusqlite::types::Type::Blob, Box::new(e))
-                            })?,
-                        },
-                        last_booth: match r.get::<_, Option<Vec<u8>>>(27)? {
-                            None => Vec::new(),
-                            Some(bytes) => postcard::from_bytes(&bytes).map_err(|e| {
-                                rusqlite::Error::FromSqlConversionFailure(27, rusqlite::types::Type::Blob, Box::new(e))
-                            })?,
-                        },
+                        bank: packed(r, 20, |b| postcard::from_bytes(b))?,
+                        last_booth: packed(r, 27, |b| postcard::from_bytes(b))?,
                         bag: Vec::new(),
                         worn: Vec::new(),
                         alt: Vec::new(),
@@ -564,6 +543,18 @@ impl Db {
         }
         Ok(())
     }
+}
+
+/// Column `i`, kept with postcard; the default if there's nothing.
+fn packed<T: Default>(
+    r: &Row,
+    i: usize,
+    read: impl Fn(&[u8]) -> postcard::Result<T>,
+) -> rusqlite::Result<T> {
+    let Some(bytes) = r.get::<_, Option<Vec<u8>>>(i)? else {
+        return Ok(T::default());
+    };
+    read(&bytes).map_err(|e| rusqlite::Error::FromSqlConversionFailure(i, Type::Blob, Box::new(e)))
 }
 
 /// `key:value` pairs, comma separated, as the hero table keeps what it knows and has joined.

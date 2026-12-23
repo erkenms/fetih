@@ -134,20 +134,13 @@ impl World {
 
     pub(super) fn place_npc(&mut self, gm: u32, id: u32, edit: NpcEdit, cell: Cell) -> Result<()> {
         let map = self.players[&gm].hero.map;
-        let npc = self
-            .npcs
-            .get(&id)
-            .filter(|n| n.map == map)
-            .context("no such NPC here")?;
+        let npc = self.npc_on(map, id)?;
         let (old_key, from, shop) = (npc.key.clone(), npc.cell, !npc.shop.is_empty());
+        let key = &edit.key;
+        ensure!(valid_key(key), "a key is lowercase letters, digits and _");
         ensure!(
-            valid_key(&edit.key),
-            "a key is lowercase letters, digits and _"
-        );
-        ensure!(
-            edit.key == old_key || self.npcs.values().all(|n| n.key != edit.key),
-            "{} is taken",
-            edit.key
+            *key == old_key || self.npcs.values().all(|n| n.key != *key),
+            "{key} is taken"
         );
         ensure!(!edit.name.trim().is_empty(), "a name is needed");
         ensure!(!(shop && edit.face.is_some()), "shops have no face");
@@ -222,14 +215,9 @@ impl World {
 
     pub(super) fn remove_npc(&mut self, gm: u32, id: u32) -> Result<()> {
         let map = self.players[&gm].hero.map;
-        let key = self
-            .npcs
-            .get(&id)
-            .filter(|n| n.map == map)
-            .context("no such NPC here")?
-            .key
-            .clone();
-        let change = Change::Npc(id, Some(self.npcs[&id].clone()));
+        let npc = self.npc_on(map, id)?.clone();
+        let key = npc.key.clone();
+        let change = Change::Npc(id, Some(npc));
         self.write_npc(gm, change, &key, None, |doc| {
             doc.remove(&key).with_context(|| format!("no [{key}]"))?;
             Ok(())
@@ -237,6 +225,11 @@ impl World {
         self.take_npc(id);
         self.tell_editable(map);
         Ok(())
+    }
+
+    fn npc_on(&self, map: MapId, id: u32) -> Result<&Npc> {
+        let npc = self.npcs.get(&id).filter(|n| n.map == map);
+        npc.context("no such NPC here")
     }
 
     fn take_npc(&mut self, id: u32) -> Npc {
@@ -345,7 +338,7 @@ impl World {
         Ok(())
     }
 
-    fn replace_spawn(&mut self, id: usize, mut saved: Option<Spawn>) -> Option<Spawn> {
+    fn replace_spawn(&mut self, id: usize, saved: Option<Spawn>) -> Option<Spawn> {
         let map = self.spawns[id].map;
         let current = self.spawns[id].toml.map(|_| self.spawns[id].clone());
         let old = self.spawns[id].toml;
@@ -359,7 +352,7 @@ impl World {
                 }
             }
         }
-        if let Some(spawn) = saved.take() {
+        if let Some(spawn) = saved {
             self.spawns[id] = spawn;
         } else {
             self.spawns[id].toml = None;
@@ -398,14 +391,11 @@ impl World {
             "landing not walkable"
         );
         let len = self.exits.get(&map).map_or(0, Vec::len);
-        let index = match id {
-            Some(id) => {
-                let i = id as usize;
-                ensure!(i < len, "no such portal here");
-                i
-            }
-            None => len,
-        };
+        ensure!(
+            id.is_none_or(|id| (id as usize) < len),
+            "no such portal here"
+        );
+        let index = id.map_or(len, |id| id as usize);
         self.write(gm, Change::Portals(map, self.exits[&map].clone()), |doc| {
             put_portal(doc, map.key(), index, &edit)
         })?;
@@ -422,7 +412,6 @@ impl World {
         }
         self.set_doors();
         self.tell_portals(map);
-        self.tell_editable(map);
         Ok(())
     }
 
@@ -437,7 +426,6 @@ impl World {
         self.exits.get_mut(&map).unwrap().remove(index);
         self.set_doors();
         self.tell_portals(map);
-        self.tell_editable(map);
         Ok(())
     }
 
@@ -471,31 +459,17 @@ impl World {
 
     /// Takes away spawn `spawn`'s monsters and, if its map is loaded, puts its amount back.
     fn restock(&mut self, spawn: usize) {
-        let gone: Vec<u32> = self
-            .monsters
-            .iter()
-            .filter(|(_, m)| m.spawn == spawn)
-            .map(|(&id, _)| id)
-            .collect();
-        for id in gone {
+        let its = self.monsters.iter().filter(|(_, m)| m.spawn == spawn);
+        for id in its.map(|(&id, _)| id).collect::<Vec<u32>>() {
             self.remove_monster(id);
         }
-        if self
-            .maps
-            .get(&self.spawns[spawn].map)
-            .is_some_and(Option::is_some)
-        {
+        let map = self.spawns[spawn].map;
+        if self.maps.get(&map).is_some_and(Option::is_some) {
             let now = self.now();
             for _ in 0..self.spawns[spawn].amount {
                 self.add_monster(spawn, now);
             }
-            let watchers: Vec<u32> = self
-                .players
-                .iter()
-                .filter(|(_, p)| p.hero.map == self.spawns[spawn].map)
-                .map(|(&id, _)| id)
-                .collect();
-            for id in watchers {
+            for id in self.heroes_where(|p| p.hero.map == map) {
                 self.refresh(id);
             }
         }
@@ -514,10 +488,12 @@ impl World {
             .collect()
     }
 
+    /// Where the map's portals are now, for all on it.
     fn tell_portals(&self, map: MapId) {
         let msg = Down::Portals(self.portals(map));
         let here = self.players.values().filter(|p| p.hero.map == map);
         tell_all(here.map(|p| &p.out), &msg);
+        self.tell_editable(map);
     }
 
     /// The map's NPCs, spawns, portals and spawn points, for a game master.
@@ -546,18 +522,9 @@ impl World {
                 (i as u32, area)
             })
             .collect();
-        let portals = self
-            .portals(map)
-            .into_iter()
-            .enumerate()
-            .map(|(i, p)| (i as u32, p))
-            .collect();
-        let revive = self
-            .map_revives
-            .get(&map)
-            .copied()
-            .flatten()
-            .map(|p| (p.map, p.at));
+        let portals = (0..).zip(self.portals(map)).collect();
+        let revive = self.map_revives.get(&map).copied().flatten();
+        let revive = revive.map(|p| (p.map, p.at));
         Down::Editable {
             npcs,
             spawns,
@@ -567,16 +534,10 @@ impl World {
     }
 
     fn tell_editable(&self, map: MapId) {
-        let mut gms = self
-            .players
-            .values()
-            .filter(|p| p.hero.map == map && p.hero.role.commands())
-            .peekable();
-        if gms.peek().is_none() {
-            return;
+        let gms = self.heroes_where(|p| p.hero.map == map && p.hero.role.commands());
+        if !gms.is_empty() {
+            self.tell_heroes(gms, self.editable(map));
         }
-        let msg = self.editable(map);
-        tell_all(gms.map(|p| &p.out), &msg);
     }
 
     fn write(
@@ -681,11 +642,12 @@ impl World {
         for f in &edit.files {
             std::fs::write(dir.join(&f.file), &f.before)?;
         }
-        let mut edit = if redo {
-            history.redo.pop().unwrap()
+        let edit = if redo {
+            history.redo.pop()
         } else {
-            history.undo.pop_back().unwrap()
+            history.undo.pop_back()
         };
+        let mut edit = edit.unwrap();
         for f in &mut edit.files {
             swap(&mut f.before, &mut f.after);
         }
@@ -709,7 +671,6 @@ impl World {
                 swap(self.exits.get_mut(map).unwrap(), exits);
                 self.set_doors();
                 self.tell_portals(*map);
-                self.tell_editable(*map);
             }
             Change::Revive(map, point) => {
                 swap(self.map_revives.get_mut(map).unwrap(), point);

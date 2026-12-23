@@ -15,7 +15,7 @@ const FIGHTS: usize = 60;
 const DAY_MS: f64 = 86_400_000.0;
 
 /// A hero's name in the arena, one for each mode.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Record {
     pub points: u32,
     pub wins: u32,
@@ -34,7 +34,7 @@ pub(crate) struct Record {
 }
 
 /// What others see of a hero in the arena, on or offline.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Face {
     pub profession: u8,
     pub level: u32,
@@ -46,17 +46,9 @@ impl Record {
     fn new(day: u32, face: Face) -> Self {
         Self {
             points: arena::START_POINTS,
-            wins: 0,
-            losses: 0,
-            honor: 0,
             day,
-            today_wins: 0,
-            today_fights: 0,
-            last_rank: 0,
-            last_points: 0,
-            last_wins: 0,
-            last_losses: 0,
             face,
+            ..Self::default()
         }
     }
 
@@ -73,6 +65,12 @@ impl Record {
             losses: self.losses,
         }
     }
+}
+
+/// Where `name` stands among the `ranked`, from 1; 0 if it isn't.
+fn rank_of(ranked: &[(&String, &Record)], name: &str) -> u32 {
+    let place = ranked.iter().position(|(n, _)| *n == name);
+    place.map_or(0, |i| i as u32 + 1)
 }
 
 struct Entry {
@@ -228,9 +226,8 @@ impl World {
                     return;
                 }
                 m.sides[side].accepted = true;
-                for hero in m.sides[side].heroes.clone() {
-                    self.send_arena_state(hero);
-                }
+                let heroes = m.sides[side].heroes.clone();
+                self.send_arena_states(heroes);
             }
             ArenaAct::Leave => {
                 if self.arena.queue.iter().any(|e| e.leader == id) {
@@ -281,9 +278,7 @@ impl World {
             heroes: heroes.clone(),
             since: now,
         });
-        for h in heroes {
-            self.send_arena_state(h);
-        }
+        self.send_arena_states(heroes);
         Ok(())
     }
 
@@ -302,19 +297,14 @@ impl World {
         let Some(i) = self.arena.queue.iter().position(|e| e.heroes.contains(&id)) else {
             return;
         };
-        for hero in self.arena.queue.remove(i).heroes {
-            self.send_arena_state(hero);
-        }
+        let entry = self.arena.queue.remove(i);
+        self.send_arena_states(entry.heroes);
     }
 
     /// The team `leader` leads changed: what it signed up as is no more.
     pub(super) fn arena_team_changed(&mut self, leader: u32) {
-        if self
-            .arena
-            .queue
-            .iter()
-            .any(|e| e.mode == Mode::Team && e.heroes.contains(&leader))
-        {
+        let theirs = |e: &Entry| e.mode == Mode::Team && e.heroes.contains(&leader);
+        if self.arena.queue.iter().any(theirs) {
             self.arena_withdraw(leader);
         }
     }
@@ -340,15 +330,13 @@ impl World {
                 // Its leader gave the whole side's answer.
                 Stage::Called { .. } => {
                     let rest = std::mem::take(&mut side.heroes);
-                    for hero in rest {
-                        self.send_arena_state(hero);
-                    }
+                    self.send_arena_states(rest);
                 }
                 _ => side.leader = side.heroes.first().copied().unwrap_or(0),
             }
         }
         self.player(id).bout = None;
-        self.send_arena_state(id);
+        self.send_arena_states([id]);
     }
 
     /// Whether hero `by` may hurt `q`, if either is in a match: only a foe, while they fight.
@@ -397,10 +385,7 @@ impl World {
         let p = &self.players[&id];
         let arena = &self.arena;
         let ranked = arena.ranked(mode);
-        let rank = ranked
-            .iter()
-            .position(|(name, _)| **name == p.hero.name)
-            .map_or(0, |i| i as u32 + 1);
+        let rank = rank_of(&ranked, &p.hero.name);
         let new = Record::new(arena.day, p.arena_face());
         let me = arena.records[mode as usize]
             .get(&p.hero.name)
@@ -478,40 +463,34 @@ impl World {
                         .names
                         .iter()
                         .filter_map(|name| {
-                            let rank = ranked
-                                .iter()
-                                .position(|(n, _)| *n == name)
-                                .map_or(0, |i| i as u32 + 1);
-                            Some(
-                                self.arena.records[m.mode as usize]
-                                    .get(name)?
-                                    .row(name, rank),
-                            )
+                            let record = self.arena.records[m.mode as usize].get(name)?;
+                            Some(record.row(name, rank_of(&ranked, name)))
                         })
                         .collect(),
                 }
             }
-            Stage::Fighting { from, until } => ArenaState::Fighting {
-                mode: m.mode,
-                names: [&mine.names[0], &theirs.names[0]].map(Clone::clone),
-                foes: theirs.heroes.clone(),
-                ready_ms: left(from),
-                left_ms: left(until),
-            },
-            // It stands as it was till they go home.
-            Stage::Over { until } => ArenaState::Fighting {
-                mode: m.mode,
-                names: [&mine.names[0], &theirs.names[0]].map(Clone::clone),
-                foes: Vec::new(),
-                ready_ms: 0,
-                left_ms: left(until),
-            },
+            Stage::Fighting { until, .. } | Stage::Over { until } => {
+                // Once over, it stands as it was till they go home.
+                let (foes, ready_ms) = match m.stage {
+                    Stage::Fighting { from, .. } => (theirs.heroes.clone(), left(from)),
+                    _ => (Vec::new(), 0),
+                };
+                ArenaState::Fighting {
+                    mode: m.mode,
+                    names: [&mine.names[0], &theirs.names[0]].map(Clone::clone),
+                    foes,
+                    ready_ms,
+                    left_ms: left(until),
+                }
+            }
         }
     }
 
-    fn send_arena_state(&self, id: u32) {
-        if let Some(p) = self.players.get(&id) {
-            p.tell(Down::ArenaState(self.arena_state(id)));
+    fn send_arena_states(&self, ids: impl IntoIterator<Item = u32>) {
+        for id in ids {
+            if let Some(p) = self.players.get(&id) {
+                p.tell(Down::ArenaState(self.arena_state(id)));
+            }
         }
     }
 
@@ -631,9 +610,7 @@ impl World {
                     },
                 },
             );
-            for hero in called {
-                self.send_arena_state(hero);
-            }
+            self.send_arena_states(called);
         }
     }
 
@@ -661,10 +638,8 @@ impl World {
                 }
             }
             Stage::Fighting { until, .. } => {
-                let stands = [0, 1].map(|i| {
-                    let heroes = &m.sides[i].heroes;
-                    heroes.iter().any(|h| !self.players[h].dead())
-                });
+                let alive = |h: &u32| !self.players[h].dead();
+                let stands = [0, 1].map(|i| m.sides[i].heroes.iter().any(alive));
                 if stands == [true, true] && now < until {
                     return;
                 }
@@ -683,14 +658,8 @@ impl World {
                 m.stage = Stage::Over {
                     until: now + arena::OVER_MS,
                 };
-                for hero in m
-                    .sides
-                    .iter()
-                    .flat_map(|s| s.heroes.clone())
-                    .collect::<Vec<_>>()
-                {
-                    self.send_arena_state(hero);
-                }
+                let heroes: Vec<u32> = m.sides.iter().flat_map(|s| s.heroes.clone()).collect();
+                self.send_arena_states(heroes);
             }
             Stage::Over { until } => {
                 if now >= until {
@@ -739,9 +708,7 @@ impl World {
                 self.freshen(id, None);
             }
         }
-        for id in sides.iter().flatten().chain(&left) {
-            self.send_arena_state(*id);
-        }
+        self.send_arena_states(sides.into_iter().flatten().chain(left));
     }
 
     /// Nothing ails or helps hero `id` any more; its life and mana are `vitals`, or full.
@@ -818,7 +785,7 @@ impl World {
         };
         for id in m.sides.into_iter().flat_map(|s| s.heroes) {
             self.arena_return(id);
-            self.send_arena_state(id);
+            self.send_arena_states([id]);
         }
     }
 }
