@@ -41,7 +41,7 @@ impl From<std::io::Error> for Problem {
 /// own; a launcher once built listens to no other.
 pub const URL: &str = match option_env!("FETIH_UPDATE_URL") {
     Some(url) => url,
-    None => "https://dl.fetihoyun.com",
+    None => "https://download.fetihoyun.com",
 };
 pub const KEYS: &str = match option_env!("FETIH_UPDATE_KEYS") {
     Some(keys) => keys,
