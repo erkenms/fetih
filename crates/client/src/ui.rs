@@ -2344,16 +2344,13 @@ impl Ui {
         let art = ["chat.ANI", "Control1.Ani", "Control.Ani", "Magic.Ani"]
             .map(|file| vfs.read(&format!("ani/{file}")).unwrap_or_default());
         let pictures = tq::map::AniTable::parse_many(&art.each_ref().map(Vec::as_slice));
+        // The longest list by far.
+        let icons = read("ani/ItemMinIcon.Ani")?;
+        let icons = std::thread::spawn(move || tq::map::AniTable::parse(&icons));
         let ring = vfs
             .read("art/orb_frame.png")
-            .and_then(|d| image::load_from_memory(&d).ok())
-            .context("no art/orb_frame.png in the pack (pack files)")?
-            .to_rgba8();
-        let orbs = Orbs::new(&tq::tex::Rgba {
-            width: ring.width(),
-            height: ring.height(),
-            pixels: ring.into_raw(),
-        });
+            .context("no art/orb_frame.png in the pack (pack files)")?;
+        let orbs = Orbs::new(ring);
         let ani = |file: &str| vfs.read(file).map(|d| tq::map::ani(&d)).unwrap_or_default();
         let first = |frames: Option<Vec<String>>| frames.and_then(|f| f.into_iter().next());
         let mut common = ani("ani/common.ani");
@@ -2373,7 +2370,7 @@ impl Ui {
             bar: bar::Bar::default(),
             controls,
             pictures,
-            icons: tq::map::AniTable::parse(&read("ani/ItemMinIcon.Ani")?),
+            icons: icons.join().unwrap(),
             slot_fx,
             hero_icon: first(ani("ani/MiniMap.Ani").remove("hero")),
             steed_mark: None,
@@ -5603,11 +5600,8 @@ impl Ui {
         self.touch("0-451", at, self.size("0-451"), false);
         self.button(pen, "451-1180", "public_closesignbtn");
         let n = |v: u32| data::number(v);
-        let worn: Vec<&Item> = self.worn_items().collect();
-        let gift = |g| {
-            let v = self.subclasses.gift(g) as i32 + self.held_tree.gift(g, worn.iter().copied());
-            percent(v as f32)
-        };
+        let gifts = rules::hero::gifts(&self.subclasses, &self.held_tree, self.worn_items());
+        let gift = |g| percent(gifts[g] as f32);
         let attack = format!("{}-{}", n(stats.min_attack), n(stats.max_attack));
         let life = [("stat_hp", n(stats.max_hp)), ("stat_mp", n(stats.max_mp))];
         let fight = [
@@ -6084,9 +6078,7 @@ impl Ui {
             let key = (id, [at.x, at.y, size.x, size.y].map(f32::to_bits));
             let built = shown.1.entry(key).or_insert_with(|| {
                 let mut b = RoleMesh::default();
-                let (vertices, indices) = (&mut b.vertices, &mut b.indices);
-                let (at, room) = (at + ITEM_PAD, size - 2.0 * ITEM_PAD);
-                mesh.build(at, room, &look, vertices, indices, &mut b.batches);
+                mesh.build(at + ITEM_PAD, size - 2.0 * ITEM_PAD, &look, &mut b);
                 b
             });
             for b in &built.batches {

@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::Problem;
-use crate::install::{Home, matches, remove_dir, write};
+use crate::install::{Home, ended, matches, remove_dir, write};
 use crate::manifest::{Manifest, platform};
 use crate::net::{Progress, Source};
 
@@ -180,13 +180,10 @@ fn checks_itself(program: &std::path::Path) -> bool {
         .stdin(Stdio::null())
         .spawn();
     let Ok(mut child) = child else { return false };
-    let start = Instant::now();
-    while start.elapsed() < PATIENCE {
-        match child.try_wait() {
-            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
-            Ok(Some(status)) => return status.success(),
-            Err(_) => return false,
-        }
+    match ended(&mut child, PATIENCE) {
+        Ok(Some(status)) => return status.success(),
+        Err(_) => return false,
+        Ok(None) => {}
     }
     let _ = child.kill();
     let _ = child.wait();

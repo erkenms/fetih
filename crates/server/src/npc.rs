@@ -1,8 +1,10 @@
 //! Server-side NPCs and their dialogs.
 
+use std::sync::Arc;
+
 use data::{Job, MapId};
 use glam::IVec2;
-use net::{Arg, Cell, DialogInput, DialogOption, Down, Hero, Line, NpcDialog, NpcEdit};
+use net::{Arg, Cell, DialogOption, Down, Hero, Line, NpcDialog, NpcEdit};
 
 /// Option ID that closes the dialog without another server step (Conquer's `NoOption`).
 pub use net::CLOSE_OPTION;
@@ -30,21 +32,13 @@ pub fn day(epoch_ms: f64) -> i64 {
 
 #[derive(Default)]
 pub struct DialogBuilder {
-    face: Option<u16>,
     text: Vec<Line>,
     options: Vec<DialogOption>,
-    input: Option<DialogInput>,
 }
 
 impl DialogBuilder {
     pub fn new() -> Self {
         Self::default()
-    }
-
-    #[cfg(test)]
-    pub fn face(mut self, face: u16) -> Self {
-        self.face = Some(face);
-        self
     }
 
     pub fn text(mut self, line: impl Into<Line>) -> Self {
@@ -64,24 +58,24 @@ impl DialogBuilder {
         self.option(CLOSE_OPTION, text)
     }
 
-    #[cfg(test)]
-    pub fn input(mut self, id: u8, max_len: u16, prompt: impl Into<Line>) -> Self {
-        self.input = Some(DialogInput {
-            id,
-            max_len,
-            prompt: prompt.into(),
-        });
-        self
-    }
-
     pub fn build(self) -> NpcDialog {
         NpcDialog {
-            face: self.face,
+            face: None,
             text: self.text,
             options: self.options,
-            input: self.input,
+            input: None,
         }
     }
+
+    /// Nothing to choose, only to hear.
+    fn understood(self) -> NpcDialog {
+        self.close("understood").build()
+    }
+}
+
+/// An NPC that says `line` and no more.
+pub fn told(line: impl Into<Line>) -> NpcDialog {
+    DialogBuilder::new().text(line).understood()
 }
 
 /// What an NPC handler asks the world to do in response to a hero talking or picking an option.
@@ -109,7 +103,7 @@ pub enum Reply {
     },
 }
 
-type Handler = std::sync::Arc<dyn Fn(&Hero, u8, &str) -> Reply + Send + Sync>;
+type Handler = Arc<dyn Fn(&Hero, u8, &str) -> Reply + Send + Sync>;
 
 #[derive(Clone)]
 pub struct Npc {
@@ -126,13 +120,7 @@ pub struct Npc {
     pub map: MapId,
     pub cell: IVec2,
     pub shop: Vec<u32>,
-    pub bank: bool,
-    pub beautician: bool,
-    pub barber: bool,
-    pub marry: bool,
-    pub divorce: bool,
-    pub blesses: bool,
-    pub booth: Option<u32>,
+    pub job: Option<&'static Job>,
     handler: Handler,
 }
 
@@ -175,14 +163,8 @@ impl Npc {
             map,
             cell,
             shop: Vec::new(),
-            bank: false,
-            beautician: false,
-            barber: false,
-            marry: false,
-            divorce: false,
-            blesses: false,
-            booth: None,
-            handler: std::sync::Arc::new(handler),
+            job: None,
+            handler: Arc::new(handler),
         }
     }
 
@@ -247,143 +229,76 @@ pub fn from_data() -> Vec<Npc> {
         .map(|(id, npc)| Npc {
             key: npc.key.clone(),
             face: npc.face,
-            bank: matches!(npc.job, Some(Job::Bank)),
-            beautician: matches!(npc.job, Some(Job::Beautician)),
-            barber: matches!(npc.job, Some(Job::Barber)),
-            marry: matches!(npc.job, Some(Job::Marriage { .. })),
-            divorce: matches!(npc.job, Some(Job::Marriage { divorce: true })),
-            blesses: matches!(npc.job, Some(Job::Blesses)),
-            booth: match npc.job {
-                Some(Job::Booth(n)) => Some(n),
-                _ => None,
+            job: npc.job.as_ref(),
+            shop: match &npc.job {
+                Some(Job::Sells(items)) => items.clone(),
+                _ => Vec::new(),
             },
-            ..from(id, npc)
+            handler: handler(npc),
+            ..Npc::new(
+                id,
+                &npc.name,
+                npc.look,
+                npc.dir,
+                npc.place.map,
+                IVec2::from_array(npc.place.at),
+                |_, _, _| Reply::Close,
+            )
         })
         .collect()
 }
 
-fn from(id: u32, npc: &'static data::Npc) -> Npc {
-    let (map, cell) = (npc.place.map, IVec2::from_array(npc.place.at));
-    let spec = match &npc.job {
-        Some(Job::Sells(items)) => {
-            return Npc {
-                shop: items.clone(),
-                ..Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
-                    Reply::OpenShop
-                })
-            };
-        }
-        Some(Job::Bank) => {
-            return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
-                Reply::OpenBank
-            });
-        }
-        Some(Job::Booth(_)) => {
-            return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
-                Reply::OpenBooth
-            });
-        }
-        Some(Job::Beautician) => {
-            return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
-                Reply::OpenFace
-            });
-        }
-        Some(Job::Blesses) => {
-            return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
-                Reply::OpenBless
-            });
-        }
-        Some(Job::Barber) => {
-            return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, barber);
-        }
-        Some(Job::Marriage { .. }) => {
-            return Npc::new(
-                id,
-                &npc.name,
-                npc.look,
-                npc.dir,
-                map,
-                cell,
-                |_, option, _| Reply::Marriage(option),
-            );
-        }
-        Some(Job::Promotes(class)) => {
-            return Npc::new(
-                id,
-                &npc.name,
-                npc.look,
-                npc.dir,
-                map,
-                cell,
-                move |hero, option, _| promote(class, hero, option),
-            );
-        }
-        Some(Job::Teleports(spec)) => spec,
-        None => {
-            let sub = data::get().subclasses.iter().find(|s| s.master == npc.key);
-            return Npc::new(
-                id,
-                &npc.name,
-                npc.look,
-                npc.dir,
-                map,
-                cell,
-                move |hero, option, _| sub.map_or(Reply::Close, |sub| join(sub, hero, option)),
-            );
-        }
+fn handler(npc: &'static data::Npc) -> Handler {
+    let Some(job) = &npc.job else {
+        let sub = data::get().subclasses.iter().find(|s| s.master == npc.key);
+        return Arc::new(move |hero, option, _| {
+            sub.map_or(Reply::Close, |sub| join(sub, hero, option))
+        });
     };
-    Npc::new(
-        id,
-        &npc.name,
-        npc.look,
-        npc.dir,
-        map,
-        cell,
-        move |hero, opt, _input| {
-            if opt == 0 {
-                let mut dlg = DialogBuilder::new();
-                for line in &spec.text {
-                    dlg = dlg.text(line.as_str());
-                }
-                for (i, (to, _)) in spec.destinations.iter().enumerate() {
-                    dlg = dlg.option((i + 1) as u8, to.as_str());
-                }
-                return Reply::Show(dlg.close(spec.leave.as_str()).build());
-            }
-            let Some((_, to)) = usize::from(opt)
-                .checked_sub(1)
-                .and_then(|i| spec.destinations.get(i))
-            else {
-                return Reply::Close;
-            };
-            if let Some(limit) = spec.pk_below.filter(|&limit| hero.pk_points >= limit) {
-                return Reply::Show(
-                    DialogBuilder::new()
-                        .text(Line::new("pk_too_high").with(Arg::Number(limit)))
-                        .close(Line::new("understood"))
-                        .build(),
-                );
-            }
-            if hero.silver < spec.fare {
-                return Reply::Show(
-                    DialogBuilder::new()
-                        .text(Line::new("fare_missing").with(Arg::Number(spec.fare)))
-                        .close(Line::new("understood"))
-                        .build(),
-                );
-            }
-            Reply::Teleport {
-                map: to.map,
-                cell: to.at,
-                fare: spec.fare,
-            }
-        },
-    )
+    Arc::new(move |hero, option, _| match job {
+        Job::Sells(_) => Reply::OpenShop,
+        Job::Bank => Reply::OpenBank,
+        Job::Booth(_) => Reply::OpenBooth,
+        Job::Beautician => Reply::OpenFace,
+        Job::Blesses => Reply::OpenBless,
+        Job::Barber => barber(hero, option),
+        Job::Marriage { .. } => Reply::Marriage(option),
+        Job::Promotes(class) => promote(class, hero, option),
+        Job::Teleports(spec) => teleport(spec, hero, option),
+    })
+}
+
+fn teleport(spec: &data::Teleporter, hero: &Hero, option: u8) -> Reply {
+    let Some(chosen) = usize::from(option).checked_sub(1) else {
+        let mut dialog = DialogBuilder::new();
+        for line in &spec.text {
+            dialog = dialog.text(line.as_str());
+        }
+        for (id, (to, _)) in (1..).zip(&spec.destinations) {
+            dialog = dialog.option(id, to.as_str());
+        }
+        return Reply::Show(dialog.close(spec.leave.as_str()).build());
+    };
+    let Some((_, to)) = spec.destinations.get(chosen) else {
+        return Reply::Close;
+    };
+    if let Some(limit) = spec.pk_below.filter(|&limit| hero.pk_points >= limit) {
+        return Reply::Show(told(Line::new("pk_too_high").with(Arg::Number(limit))));
+    }
+    if hero.silver < spec.fare {
+        let fare = Arg::Number(spec.fare);
+        return Reply::Show(told(Line::new("fare_missing").with(fare)));
+    }
+    Reply::Teleport {
+        map: to.map,
+        cell: to.at,
+        fare: spec.fare,
+    }
 }
 
 /// The Twin City Barber: changes hairstyle through `CDlgTask`.
 /// Hair color is changed with consumable dye items sold by the Accessories NPCs.
-fn barber(hero: &Hero, option: u8, _input: &str) -> Reply {
+fn barber(hero: &Hero, option: u8) -> Reply {
     use rules::hero::Look;
     const PER_PAGE: usize = 6;
     const PAGE_BASE: u8 = 20;
@@ -394,28 +309,22 @@ fn barber(hero: &Hero, option: u8, _input: &str) -> Reply {
 
     match option {
         0 | PAGE_BASE..=29 => {
-            let pages = Look::HAIR_STYLES.len().div_ceil(PER_PAGE);
-            let page = if option == 0 {
-                0
-            } else {
-                usize::from(option - PAGE_BASE).min(pages - 1)
-            };
-            let start = page * PER_PAGE;
-            let end = (start + PER_PAGE).min(Look::HAIR_STYLES.len());
+            let last = Look::HAIR_STYLES.len().div_ceil(PER_PAGE) - 1;
+            let page = usize::from(option.saturating_sub(PAGE_BASE)).min(last);
             let mut dlg = DialogBuilder::new().text(Line::new("barber_welcome").with(price));
-            for &style in &Look::HAIR_STYLES[start..end] {
+            for &style in Look::HAIR_STYLES.chunks(PER_PAGE).nth(page).unwrap() {
                 dlg = dlg.option(
                     STYLE_BASE + style as u8,
                     Line::new("barber_style_n").with(Arg::Number(style)),
                 );
             }
             if page > 0 {
-                dlg = dlg.option(PAGE_BASE + (page - 1) as u8, Line::new("barber_prev"));
+                dlg = dlg.option(PAGE_BASE + (page - 1) as u8, "barber_prev");
             }
-            if page + 1 < pages {
-                dlg = dlg.option(PAGE_BASE + (page + 1) as u8, Line::new("barber_next"));
+            if page < last {
+                dlg = dlg.option(PAGE_BASE + (page + 1) as u8, "barber_next");
             }
-            Reply::Show(dlg.close(Line::new("barber_leave")).build())
+            Reply::Show(dlg.close("barber_leave").build())
         }
         STYLE_BASE..=199 => {
             let style = u32::from(option - STYLE_BASE);
@@ -435,17 +344,15 @@ fn barber(hero: &Hero, option: u8, _input: &str) -> Reply {
 fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
     let data = data::get();
     let own = data.class(hero.profession);
-    let understood =
-        |dialog: DialogBuilder| Reply::Show(dialog.close(Line::new("understood")).build());
     if own.key != class {
         let class = Arg::Class(class.into());
-        return understood(DialogBuilder::new().text(Line::new("promote_other").with(class)));
+        return Reply::Show(told(Line::new("promote_other").with(class)));
     }
     let rank = Arg::Profession(hero.profession);
     let dialog = DialogBuilder::new().text(Line::new("promote_rank").with(rank));
     let next = rules::hero::Profession(hero.profession).promotions();
     if next.is_empty() {
-        return understood(dialog.text(Line::new("promote_top")));
+        return Reply::Show(dialog.text("promote_top").understood());
     }
     let asks = data.promotions.ranks[usize::from(hero.profession % 10)];
     let carried = |item| hero.bag.iter().flatten().any(|&[id, ..]| id == item);
@@ -457,11 +364,10 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
             item: asks.item,
         };
     }
-    let mut dialog = if let [only] = next[..] {
-        dialog.text(Line::new("promote_next").with(Arg::Profession(only.id)))
-    } else {
-        dialog.text(Line::new("promote_path"))
-    };
+    let mut dialog = dialog.text(match next[..] {
+        [only] => Line::new("promote_next").with(Arg::Profession(only.id)),
+        _ => Line::new("promote_path"),
+    });
     if low {
         dialog = dialog.text(Line::new("promote_level").with(Arg::Number(asks.level)));
     }
@@ -469,9 +375,9 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
         dialog = dialog.text(Line::new("promote_item").with(Arg::Item(item)));
     }
     if low || lacks.is_some() {
-        return understood(dialog);
+        return Reply::Show(dialog.understood());
     }
-    dialog = dialog.text(Line::new("promote_ready"));
+    dialog = dialog.text("promote_ready");
     for p in &next {
         let text = if next.len() == 1 {
             Line::new("promote_do")
@@ -480,14 +386,12 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
         };
         dialog = dialog.option(p.id, text);
     }
-    Reply::Show(dialog.close(Line::new("promote_later")).build())
+    Reply::Show(dialog.close("promote_later").build())
 }
 
 /// A subclass master's talk.
 fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
     let name = || Arg::Subclass(sub.key.clone());
-    let understood =
-        |dialog: DialogBuilder| Reply::Show(dialog.close(Line::new("understood")).build());
     if let Some(own) = hero.subclasses.get(&sub.key) {
         let line = Line::new("join_already").with(name());
         let line = line.with(Arg::Number(own.level.into()));
@@ -495,7 +399,7 @@ fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
         if own.level < data::SUBCLASS_TOP {
             dialog = dialog.text("join_raise");
         }
-        return understood(dialog);
+        return Reply::Show(dialog.understood());
     }
     let number = |n: u64| Arg::Number(n.try_into().unwrap_or(u32::MAX));
     let (cost, has) = (sub.study_from(0).unwrap_or(0), hero.subclasses.study);
@@ -508,12 +412,13 @@ fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
         .text(Line::new("join_gives").with(Arg::Gift(sub.key.clone())));
     if low {
         let level = Arg::Number(net::Subclasses::LEVEL);
-        return understood(dialog.text(Line::new("promote_level").with(level)));
+        dialog = dialog.text(Line::new("promote_level").with(level));
+        return Reply::Show(dialog.understood());
     }
     let study = Line::new("join_study").with(number(cost));
     dialog = dialog.text(study.with(number(has)));
     if has < cost {
-        return understood(dialog);
+        return Reply::Show(dialog.understood());
     }
     let dialog = dialog.option(1, "join_do");
     Reply::Show(dialog.close("promote_later").build())
@@ -521,10 +426,7 @@ fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
 
 /// What a subclass master says to a hero it took on.
 pub fn joined(sub: &data::Subclass) -> NpcDialog {
-    DialogBuilder::new()
-        .text(Line::new("join_done").with(Arg::Subclass(sub.key.clone())))
-        .close("understood")
-        .build()
+    told(Line::new("join_done").with(Arg::Subclass(sub.key.clone())))
 }
 
 /// What a class master says to a hero it made `to`.
@@ -533,8 +435,7 @@ pub fn promoted(to: &data::Profession) -> NpcDialog {
     DialogBuilder::new()
         .text(Line::new("promote_done").with(Arg::Profession(to.id)))
         .text(Line::new("promote_points").with(points))
-        .close(Line::new("understood"))
-        .build()
+        .understood()
 }
 
 #[cfg(test)]

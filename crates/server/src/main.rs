@@ -3,10 +3,11 @@
 
 mod db;
 mod npc;
+mod outbox;
 mod world;
 
 use std::collections::BTreeMap;
-use std::io::{BufReader, BufWriter, Write};
+use std::io::{BufReader, Write};
 use std::net::{IpAddr, Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -203,22 +204,11 @@ fn serve(
     drop(waiting);
     stream.set_read_timeout(Some(PLAY_WAIT))?;
     stream.set_write_timeout(Some(PLAY_WAIT))?;
-    let (out, outbox) = mpsc::channel::<Down>();
+    let (out, waiting) = outbox::outbox();
     thread::spawn(move || {
-        let mut w = BufWriter::new(writer);
-        'out: while let Ok(first) = outbox.recv() {
-            let mut msg = Some(first);
-            while let Some(m) = msg {
-                if net::send(&mut w, &m).is_err() {
-                    break 'out;
-                }
-                msg = outbox.try_recv().ok();
-            }
-            if w.flush().is_err() {
-                break;
-            }
-        }
-        let _ = w.get_ref().shutdown(Shutdown::Both);
+        let mut frames = Vec::new();
+        while waiting.next(&mut frames) && writer.write_all(&frames).is_ok() {}
+        let _ = writer.shutdown(Shutdown::Both);
     });
     world.send(Event::Joined {
         conn,
@@ -324,7 +314,19 @@ mod tests {
         assert_eq!(refused(net::recv(&mut client).unwrap()), "name_rules");
         net::send(&mut client, &create("Bir")).unwrap();
         let joined = world.recv_timeout(LOGIN_WAIT).unwrap();
-        assert!(matches!(&joined, Event::Joined { conn: 7, name, .. } if name == "Bir"));
+        let Event::Joined {
+            conn: 7, name, out, ..
+        } = joined
+        else {
+            panic!("it never joined");
+        };
+        assert_eq!(name, "Bir");
+        for key in ["one", "two"] {
+            out.tell(&Down::Refused(key.into()));
+        }
+        out.flush();
+        assert_eq!(refused(net::recv(&mut client).unwrap()), "one");
+        assert_eq!(refused(net::recv(&mut client).unwrap()), "two");
 
         // Now it plays: the world hears it until it goes.
         net::send(&mut client, &Up::Ping).unwrap();
@@ -339,6 +341,11 @@ mod tests {
         // It goes silent, its network gone.
         let left = world.recv_timeout(LOGIN_WAIT).unwrap();
         assert!(matches!(left, Event::Left { conn: 7 }));
+        // Told why it's cut off, then it is.
+        out.tell(&Down::Replaced);
+        drop(out);
+        assert!(matches!(net::recv(&mut client).unwrap(), Down::Replaced));
+        assert!(net::recv::<Down>(&mut client).is_err());
         drop(client);
 
         let (mut client, _world) = connect(&kept.file());

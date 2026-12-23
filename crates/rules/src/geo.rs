@@ -512,63 +512,42 @@ mod tests {
                 .collect();
             let open = |c: IVec2| grid[(c.y * w + c.x) as usize];
             let r = regions(w, h, open);
-            for y in 0..h {
-                for x in 0..w {
-                    let i = (y * w + x) as usize;
-                    assert_eq!(grid[i].is_none(), r[i] == 0);
-                    let Some(hi) = grid[i] else { continue };
-                    for dy in -1..=1 {
-                        for dx in -1..=1 {
-                            if dx == 0 && dy == 0 {
-                                continue;
-                            }
-                            let (nx, ny) = (x + dx, y + dy);
-                            if !(0..w).contains(&nx) || !(0..h).contains(&ny) {
-                                continue;
-                            }
-                            let ni = (ny * w + nx) as usize;
-                            if let Some(hn) = grid[ni]
-                                && (hi - hn).abs() <= STEP
-                            {
-                                assert_eq!(r[i], r[ni]);
-                            }
-                        }
-                    }
-                }
+            // The cells one step from cell `i`.
+            let next_to = |i: usize| {
+                let (x, y) = (i as i32 % w, i as i32 / w);
+                let around =
+                    (y - 1..=y + 1).flat_map(move |y| (x - 1..=x + 1).map(move |x| (x, y)));
+                let inside = around.filter(|(x, y)| (0..w).contains(x) && (0..h).contains(y));
+                let cells = inside.map(|(x, y)| (y * w + x) as usize);
+                let steps = |n: &usize| {
+                    grid[i]
+                        .zip(grid[*n])
+                        .is_some_and(|(a, b)| (a - b).abs() <= STEP)
+                };
+                cells.filter(|&n| n != i).filter(steps).collect::<Vec<_>>()
+            };
+            for i in 0..r.len() {
+                assert_eq!(grid[i].is_none(), r[i] == 0);
+                assert!(next_to(i).into_iter().all(|n| r[n] == r[i]));
             }
-            // Verify each non-zero region is a single connected component via BFS.
-            let mut checked = vec![false; (w * h) as usize];
-            for start in 0..(w * h) as usize {
+            // Each region is one: a walk from any cell of it reaches the rest.
+            let mut checked = vec![false; r.len()];
+            for start in 0..r.len() {
                 if r[start] == 0 || checked[start] {
                     continue;
                 }
-                let id = r[start];
                 let mut stack = vec![start];
                 checked[start] = true;
                 while let Some(i) = stack.pop() {
-                    let (x, y, hi) = (i as i32 % w, i as i32 / w, grid[i].unwrap());
-                    for dy in -1..=1 {
-                        for dx in -1..=1 {
-                            if dx == 0 && dy == 0 {
-                                continue;
-                            }
-                            let (nx, ny) = (x + dx, y + dy);
-                            if !(0..w).contains(&nx) || !(0..h).contains(&ny) {
-                                continue;
-                            }
-                            let ni = (ny * w + nx) as usize;
-                            if !checked[ni] && grid[ni].is_some_and(|hn| (hi - hn).abs() <= STEP) {
-                                checked[ni] = true;
-                                stack.push(ni);
-                            }
+                    for n in next_to(i) {
+                        if !std::mem::replace(&mut checked[n], true) {
+                            stack.push(n);
                         }
                     }
                 }
-                for (i, &ri) in r.iter().enumerate() {
-                    if ri == id {
-                        assert!(checked[i], "disconnected cells share region id {id}");
-                    }
-                }
+                let id = r[start];
+                let reached = r.iter().zip(&checked).all(|(&ri, &seen)| ri != id || seen);
+                assert!(reached, "disconnected cells share region id {id}");
             }
         }
     }
@@ -770,47 +749,22 @@ mod tests {
     fn step_and_jump_elevation_limits() {
         let open = |_| true;
         // Walk/run: |delta| <= 25 (both up and down).
-        assert!(can_step(
-            IVec2::ZERO,
-            IVec2::X,
-            open,
-            |c| if c == IVec2::X { 25 } else { 0 }
-        ));
-        assert!(!can_step(IVec2::ZERO, IVec2::X, open, |c| {
-            if c == IVec2::X { 26 } else { 0 }
-        }));
-        assert!(can_step(
-            IVec2::ZERO,
-            IVec2::X,
-            open,
-            |c| if c == IVec2::X { -25 } else { 0 }
-        ));
-        assert!(!can_step(IVec2::ZERO, IVec2::X, open, |c| {
-            if c == IVec2::X { -26 } else { 0 }
-        }));
-
+        for (height, may) in [(25, true), (26, false), (-25, true), (-26, false)] {
+            let ground = |c| if c == IVec2::X { height } else { 0 };
+            let steps = can_step(IVec2::ZERO, IVec2::X, open, ground);
+            assert_eq!(steps, may, "{height}");
+        }
         // Jump: highest cell along the line <= from + 200; dropping any height is allowed.
-        let to = IVec2::new(6, 0);
-        assert!(can_jump(IVec2::ZERO, to, open, |c| if c == to {
-            200
-        } else {
-            0
-        }));
-        assert!(!can_jump(IVec2::ZERO, to, open, |c| if c == to {
-            201
-        } else {
-            0
-        }));
-        assert!(!can_jump(IVec2::ZERO, to, open, |c| if c.x == 3 {
-            201
-        } else {
-            0
-        }));
-        assert!(can_jump(IVec2::ZERO, to, open, |c| if c == to {
-            -500
-        } else {
-            0
-        }));
+        for (x, height, may) in [
+            (6, 200, true),
+            (6, 201, false),
+            (3, 201, false),
+            (6, -500, true),
+        ] {
+            let ground = |c: IVec2| if c.x == x { height } else { 0 };
+            let jumps = can_jump(IVec2::ZERO, IVec2::new(6, 0), open, ground);
+            assert_eq!(jumps, may, "{height} at {x}");
+        }
         // Jump range: <= 16 cells.
         assert!(can_jump(IVec2::ZERO, IVec2::new(16, 0), open, |_| 0));
         assert!(!can_jump(IVec2::ZERO, IVec2::new(17, 0), open, |_| 0));

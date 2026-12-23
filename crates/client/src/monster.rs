@@ -842,13 +842,8 @@ impl Monster {
             lift: self.lift,
             ground: self.ground,
             scale: ROLE_SCALE * self.kind.size as f32 / 100.0,
-            r_weapon_scale: 1.0,
-            upper: None,
-            mount: None,
-            mount_blend: None,
-            body_tilt: None,
-            mount_offset: None,
             fade,
+            ..Pose::default()
         }
     }
 
@@ -952,49 +947,31 @@ fn cached_height(
 /// loops, so a bird's wings that rise standing and fall walking neither bury its name nor leave it
 /// floating.
 fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<(f32, f32)> {
-    let (mut verts, mut indices, mut batches) = (Vec::new(), Vec::new(), Vec::new());
+    let unlit = crate::gfx::Graphics {
+        smoothing: 0,
+        light: 0.0,
+        rim: 0.0,
+        ..Default::default()
+    };
+    let mut mesh = crate::gfx::RoleMesh::default();
     let (mut tops, mut bottoms) = (Vec::new(), Vec::new());
     for action in [STAND, WALK] {
         for frame in 0..model.frames(vfs, db, action) {
             let pose = Pose {
                 action,
                 frame: frame as f32,
-                facing_deg: 0.0,
-                feet: Vec2::ZERO,
-                lift: 0.0,
-                ground: 0.0,
                 scale,
-                r_weapon_scale: 1.0,
-                upper: None,
-                mount: None,
-                mount_blend: None,
-                body_tilt: None,
-                mount_offset: None,
-                fade: None,
+                ..Pose::default()
             };
-            verts.clear();
-            indices.clear();
-            batches.clear();
-            model.build(
-                &pose,
-                &crate::gfx::Graphics {
-                    smoothing: 0,
-                    light: 0.0,
-                    rim: 0.0,
-                    ..Default::default()
-                },
-                &mut verts,
-                &mut indices,
-                &mut batches,
-            );
-            let ys = batches
-                .iter()
-                .filter(|b: &&crate::gfx::Batch| !b.shadow)
-                .flat_map(|b| &indices[b.first as usize..(b.first + b.count) as usize])
-                .map(|&i| verts[i as usize].pos[1]);
-            if let Some((top, bottom)) = ys.fold(None, |span: Option<(f32, f32)>, y| {
-                Some(span.map_or((y, y), |(lo, hi)| (lo.min(y), hi.max(y))))
-            }) {
+            mesh.clear();
+            model.build(&pose, &unlit, &mut mesh);
+            let ys = || {
+                let corners = mesh.lit().flatten();
+                corners.map(|&i| mesh.vertices[i as usize].pos[1])
+            };
+            if let (Some(top), Some(bottom)) =
+                (ys().min_by(f32::total_cmp), ys().max_by(f32::total_cmp))
+            {
                 tops.push(-top);
                 bottoms.push(-bottom);
             }

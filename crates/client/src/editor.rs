@@ -1112,7 +1112,7 @@ impl Game {
             }
             loads += 1;
             let (name, look, dir) = (npc.name.clone(), npc.look, npc.dir);
-            let new = Npc::load(&self.vfs, &self.db, &self.world, id, name, look, dir, cell);
+            let new = Npc::load(&self.db, &self.world, id, name, look, dir, cell);
             e.shown.insert(id, (npc, cell));
             if let Some(mut new) = new {
                 new.editor = up.is_none_or(|i| o.npcs[i].editor);

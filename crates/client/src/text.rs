@@ -1,4 +1,6 @@
-use std::{cell::RefCell, collections::HashMap};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result};
 use glam::Vec2;
@@ -23,7 +25,10 @@ const GEORGIA: &str = "/System/Library/Fonts/Supplemental/Georgia.ttf";
 
 /// A font, the name its glyphs are kept under, and what it has laid out: the same words are
 /// drawn every frame.
-pub struct Font(fontdue::Font, &'static str, RefCell<Kept>);
+pub struct Font(Arc<fontdue::Font>, &'static str, RefCell<Kept>);
+
+/// Those parsed, for every screen: parsing Arial takes longer than loading a map's ground.
+static PARSED: Mutex<BTreeMap<&str, Arc<fontdue::Font>>> = Mutex::new(BTreeMap::new());
 
 #[derive(Default)]
 struct Kept {
@@ -72,18 +77,13 @@ struct Glyph {
 impl Font {
     /// Arial, for text; where the system has none, Arimo, whose letters are as wide.
     pub fn text(vfs: &Vfs) -> Result<Self> {
-        match std::fs::read(ARIAL) {
-            Ok(bytes) => Self::parse(bytes, "Arial"),
-            Err(_) => Self::open(vfs, "Arimo", "fonts/Arimo.ttf"),
-        }
+        Self::parsed("Arial", || Ok(std::fs::read(ARIAL)?))
+            .or_else(|_| Self::open(vfs, "Arimo", "fonts/Arimo.ttf"))
     }
 
     /// Georgia, for buttons; where the system has none, the titles' font.
     pub fn button(vfs: &Vfs) -> Result<Self> {
-        match std::fs::read(GEORGIA) {
-            Ok(bytes) => Self::parse(bytes, "Georgia"),
-            Err(_) => Self::title(vfs),
-        }
+        Self::parsed("Georgia", || Ok(std::fs::read(GEORGIA)?)).or_else(|_| Self::title(vfs))
     }
 
     /// Caladea, for titles: free, and near the Cambria painted on the client's.
@@ -92,18 +92,24 @@ impl Font {
     }
 
     fn open(vfs: &Vfs, name: &'static str, path: &str) -> Result<Self> {
-        let bytes = vfs
-            .read(path)
-            .with_context(|| format!("no {path}; run `cargo run -p pack files`"))?;
-        Self::parse(bytes, name)
+        Self::parsed(name, || {
+            vfs.read(path)
+                .with_context(|| format!("no {path}; run `cargo run -p pack files`"))
+        })
     }
 
-    fn parse(bytes: Vec<u8>, name: &'static str) -> Result<Self> {
+    fn parsed(name: &'static str, read: impl FnOnce() -> Result<Vec<u8>>) -> Result<Self> {
+        let mut parsed = PARSED.lock().unwrap();
+        if let Some(font) = parsed.get(name) {
+            return Ok(Self(font.clone(), name, RefCell::default()));
+        }
         let settings = fontdue::FontSettings {
             scale: 16.0,
             ..Default::default()
         };
-        let font = fontdue::Font::from_bytes(bytes, settings).map_err(anyhow::Error::msg)?;
+        let font = fontdue::Font::from_bytes(read()?, settings).map_err(anyhow::Error::msg)?;
+        let font = Arc::new(font);
+        parsed.insert(name, font.clone());
         Ok(Self(font, name, RefCell::default()))
     }
 

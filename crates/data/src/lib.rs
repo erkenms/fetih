@@ -570,11 +570,14 @@ impl Grow for [u32; 2] {
 
 impl<T: Grow + Default> Graded<T> {
     fn at(o: &Option<Self>, grade: usize) -> T {
-        match o {
-            None => T::default(),
-            Some(Graded::One(v)) => *v,
-            Some(Graded::Each(v)) => v[grade],
-            Some(Graded::Grows { base, step }) => base.grow(*step, grade),
+        o.as_ref().map(|g| g.of(grade)).unwrap_or_default()
+    }
+
+    fn of(&self, grade: usize) -> T {
+        match self {
+            Graded::One(v) => *v,
+            Graded::Each(v) => v[grade],
+            Graded::Grows { base, step } => base.grow(*step, grade),
         }
     }
 
@@ -710,18 +713,17 @@ fn load_items(
             (false, 5) if r.first % 10 == 3 => 5,
             _ => return Err(format!("items.toml: invalid base type or grades for {key}")),
         };
+        let stats = [
+            &r.defense,
+            &r.dodge,
+            &r.hp,
+            &r.mp,
+            &r.magic_attack,
+            &r.magic_defense,
+        ];
         let fit = Graded::fits(&r.attack, grades)
             && Graded::fits(&r.range, grades)
-            && [
-                &r.defense,
-                &r.dodge,
-                &r.hp,
-                &r.mp,
-                &r.magic_attack,
-                &r.magic_defense,
-            ]
-            .iter()
-            .all(|g| Graded::fits(g, grades));
+            && stats.iter().all(|g| Graded::fits(g, grades));
         if !fit {
             return Err(format!(
                 "items.toml: {key} has a stat for other than its {grades} grades"
@@ -729,17 +731,7 @@ fn load_items(
         }
         let kind = line(format!("kind_{}", r.kind), &key)?;
         let formula = gear.kinds.get(&r.kind);
-        let stated = r.attack.is_some()
-            || [
-                &r.defense,
-                &r.dodge,
-                &r.hp,
-                &r.mp,
-                &r.magic_attack,
-                &r.magic_defense,
-            ]
-            .iter()
-            .any(|g| g.is_some());
+        let stated = r.attack.is_some() || stats.iter().any(|g| g.is_some());
         if formula.is_some() && stated {
             return Err(format!(
                 "items.toml: {key} is a {}, whose stats gear.toml gives",
@@ -787,7 +779,7 @@ fn load_items(
                 mp: Graded::at(&r.mp, grade),
                 magic_attack: Graded::at(&r.magic_attack, grade),
                 magic_defense: Graded::at(&r.magic_defense, grade),
-                attack_range: r.range.as_ref().map_or(1, |_| Graded::at(&r.range, grade)),
+                attack_range: r.range.as_ref().map_or(1, |g| g.of(grade)),
                 hair: r.hair,
                 teleport,
                 firework: r.firework.clone(),
@@ -968,10 +960,7 @@ impl RawSkill {
             .map(|l| Rank {
                 mana: Graded::at(&self.mana, l),
                 power: Graded::at(&self.power, l),
-                on_monsters: self
-                    .monsters
-                    .is_some()
-                    .then(|| Graded::at(&self.monsters, l)),
+                on_monsters: self.monsters.as_ref().map(|g| g.of(l)),
                 close_share: Graded::at(&self.close, l),
                 distance: Graded::at(&self.distance, l),
                 range: Graded::at(&self.range, l),
@@ -982,8 +971,8 @@ impl RawSkill {
                 intone: Graded::at(&self.intone, l),
                 trace: self
                     .trace
-                    .is_some()
-                    .then(|| Graded::at(&self.trace, l))
+                    .as_ref()
+                    .map(|g| g.of(l))
                     .filter(|&[v, a]| v != 0.0 || a != 0.0)
                     .map(|[v, a]| (v, a)),
                 trace_delay: Graded::at(&self.trace_delay, l),
@@ -1147,6 +1136,9 @@ pub enum Gift {
 }
 
 impl Gift {
+    /// How many there are.
+    pub const COUNT: usize = Self::Slow as usize + 1;
+
     /// Its name, as the character window says it.
     pub fn label(self) -> &'static str {
         use Gift::*;
@@ -1824,6 +1816,12 @@ fn parse<T: serde::de::DeserializeOwned>(name: &str) -> Result<T, String> {
     toml::from_str(text).map_err(|e| format!("{name}: {e}"))
 }
 
+/// Whether every area runs from its least corner to its greatest.
+fn in_order(areas: &[[Cell; 2]]) -> bool {
+    let mut areas = areas.iter();
+    areas.all(|[[x, y], [right, bottom]]| x <= right && y <= bottom)
+}
+
 impl RawMap {
     fn cells(&self, key: &str) -> Result<BTreeMap<Cell, bool>, String> {
         let mut cells = BTreeMap::new();
@@ -1871,10 +1869,8 @@ fn load(lang: Lang) -> Result<Data, String> {
             if region.areas.is_empty() && i + 1 != m.music.len() {
                 return Err(format!("{at}: map-wide music must come last"));
             }
-            for &[[x, y], [right, bottom]] in &region.areas {
-                if x > right || y > bottom {
-                    return Err(format!("{at}: reversed area corners"));
-                }
+            if !in_order(&region.areas) {
+                return Err(format!("{at}: reversed area corners"));
             }
             if region.tracks.is_empty() {
                 return Err(format!("{at}: empty playlist"));
@@ -1890,10 +1886,8 @@ fn load(lang: Lang) -> Result<Data, String> {
             if region.effect.is_empty() {
                 return Err(format!("{at}: empty effect"));
             }
-            for &[[x, y], [right, bottom]] in &region.areas {
-                if x > right || y > bottom {
-                    return Err(format!("{at}: reversed area corners"));
-                }
+            if !in_order(&region.areas) {
+                return Err(format!("{at}: reversed area corners"));
             }
         }
         maps.push(Map {
@@ -2123,123 +2117,60 @@ fn load(lang: Lang) -> Result<Data, String> {
         {
             return Err(format!("{file}: no {line} in lang/en/text.toml"));
         }
-        let job = match (n.sells, n.destinations.is_empty()) {
-            (None, true)
-                if n.blesses
-                    && n.promotes.is_none()
-                    && !n.bank
-                    && !n.beautician
-                    && !n.barber
-                    && !n.matchmaker
-                    && !n.love_stone
-                    && n.booth.is_none() =>
-            {
-                Some(Job::Blesses)
+        let mut jobs = Vec::new();
+        if n.blesses {
+            jobs.push(Job::Blesses);
+        }
+        if let Some(class) = n.promotes {
+            if !classes.iter().any(|c| c.key == class) {
+                return Err(format!("{file}: no class {class} to promote"));
             }
-            _ if n.blesses => {
-                return Err(format!("{file}: who blesses does nothing else"));
-            }
-            (None, true)
-                if n.promotes.is_some()
-                    && !n.bank
-                    && !n.beautician
-                    && !n.barber
-                    && !n.matchmaker
-                    && !n.love_stone
-                    && n.booth.is_none() =>
-            {
-                let class = n.promotes.filter(|p| classes.iter().any(|c| &c.key == p));
-                Some(Job::Promotes(class.ok_or_else(|| {
-                    format!("{file}: no such class to promote")
-                })?))
-            }
-            _ if n.promotes.is_some() => {
-                return Err(format!("{file}: a class master does nothing else"));
-            }
-            (None, true)
-                if n.bank
-                    && !n.beautician
-                    && !n.barber
-                    && !n.matchmaker
-                    && !n.love_stone
-                    && n.booth.is_none() =>
-            {
-                Some(Job::Bank)
-            }
-            _ if n.bank => {
-                return Err(format!("{file}: a banker does nothing else"));
-            }
-            (None, true)
-                if n.beautician
-                    && !n.barber
-                    && !n.matchmaker
-                    && !n.love_stone
-                    && n.booth.is_none() =>
-            {
-                Some(Job::Beautician)
-            }
-            _ if n.beautician => {
-                return Err(format!("{file}: a beautician does nothing else"));
-            }
-            (None, true) if n.barber && !n.matchmaker && !n.love_stone && n.booth.is_none() => {
-                Some(Job::Barber)
-            }
-            _ if n.barber => {
-                return Err(format!("{file}: a barber does nothing else"));
-            }
-            (None, true) if n.matchmaker && !n.love_stone && n.booth.is_none() => {
-                Some(Job::Marriage { divorce: false })
-            }
-            _ if n.matchmaker => {
-                return Err(format!("{file}: a matchmaker does nothing else"));
-            }
-            (None, true) if n.love_stone && n.booth.is_none() => {
-                Some(Job::Marriage { divorce: true })
-            }
-            _ if n.love_stone => {
-                return Err(format!("{file}: a love stone does nothing else"));
-            }
-            (None, true) if n.booth.is_some() => n.booth.map(Job::Booth),
-            _ if n.booth.is_some() => {
-                return Err(format!("{file}: a booth does nothing else"));
-            }
-            (Some(_), _) if n.face.is_some() => {
+            jobs.push(Job::Promotes(class));
+        }
+        if n.bank {
+            jobs.push(Job::Bank);
+        }
+        if n.beautician {
+            jobs.push(Job::Beautician);
+        }
+        if n.barber {
+            jobs.push(Job::Barber);
+        }
+        if n.matchmaker {
+            jobs.push(Job::Marriage { divorce: false });
+        }
+        if n.love_stone {
+            jobs.push(Job::Marriage { divorce: true });
+        }
+        jobs.extend(n.booth.map(Job::Booth));
+        if let Some(stock) = n.sells {
+            if n.face.is_some() {
                 return Err(format!("{file}: a shop has no `face`"));
             }
-            (Some(stock), true) => {
-                let list = stocks
-                    .get(&stock)
-                    .ok_or_else(|| format!("{file}: no stock {stock} in shops.toml"))?;
-                Some(Job::Sells(
-                    list.iter()
-                        .map(|i| item("shops.toml", i))
-                        .collect::<Result<_, _>>()?,
-                ))
-            }
-            (None, false) => Some(Job::Teleports(Teleporter {
+            let list = stocks
+                .get(&stock)
+                .ok_or_else(|| format!("{file}: no stock {stock} in shops.toml"))?;
+            let sold = list.iter().map(|i| item("shops.toml", i));
+            jobs.push(Job::Sells(sold.collect::<Result<_, _>>()?));
+        }
+        if !n.destinations.is_empty() {
+            let to = n.destinations.into_iter().map(|d| {
+                let map = map(&file, &d.map)?;
+                Ok((d.text, Place { map, at: d.at }))
+            });
+            jobs.push(Job::Teleports(Teleporter {
                 fare: n.fare,
                 pk_below: n.pk_below,
                 text: n.text,
-                destinations: n
-                    .destinations
-                    .iter()
-                    .map(|d| {
-                        Ok((
-                            d.text.clone(),
-                            Place {
-                                map: map(&file, &d.map)?,
-                                at: d.at,
-                            },
-                        ))
-                    })
-                    .collect::<Result<_, String>>()?,
+                destinations: to.collect::<Result<_, String>>()?,
                 leave: n
                     .leave
                     .ok_or_else(|| format!("{file}: a teleporter needs `leave`"))?,
-            })),
-            (None, true) => None,
-            (Some(_), false) => return Err(format!("{file}: either `sells` or destinations")),
-        };
+            }));
+        }
+        if jobs.len() > 1 {
+            return Err(format!("{file}: an NPC has one job"));
+        }
         let name = if n.booth.is_some() {
             words.get(&key).unwrap_or_default()
         } else {
@@ -2255,7 +2186,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             },
             dir: n.dir % 8,
             face: n.face,
-            job,
+            job: jobs.pop(),
         });
     }
 

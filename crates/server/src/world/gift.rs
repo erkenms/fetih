@@ -216,14 +216,13 @@ impl World {
             .copied()
             .chain([id, to])
             .collect();
-        for who in near {
-            self.players[&who].tell(Down::Gift {
-                from: id,
-                to,
-                names: names.clone(),
-                present: what.kind,
-                count: what.count,
-            });
-        }
+        let gift = Down::Gift {
+            from: id,
+            to,
+            names,
+            present: what.kind,
+            count: what.count,
+        };
+        self.tell_heroes(near, gift);
     }
 }

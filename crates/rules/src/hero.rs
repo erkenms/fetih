@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use data::Gift;
 
 use crate::gear::{Gear, Inventory, dressed, is_arrow};
-use crate::tree::Tree;
+use crate::tree::{Gifts, Tree};
 
 pub const MELEE_RANGE: i32 = 1;
 /// A ghost shows this long after its hero fell.
@@ -17,7 +17,7 @@ pub const SIT: u32 = 250;
 /// The hair every hero has until heroes choose theirs.
 pub const HAIR: u32 = 321;
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct Profession(pub u8);
 
 impl Profession {
@@ -77,14 +77,6 @@ impl Subclasses {
             .filter_map(|j| Some((data::get().subclass(&j.key)?, j.level)))
     }
 
-    /// What the subclasses give of `gift`.
-    pub fn gift(&self, gift: data::Gift) -> u32 {
-        self.levels()
-            .filter(|(s, _)| s.gift == gift)
-            .map(|(s, level)| s.gift_at(level))
-            .sum()
-    }
-
     /// The study points for `key`'s next level, if the hero has them.
     pub fn raise_cost(&self, key: &str) -> Option<u64> {
         let (data, joined) = (data::get().subclass(key)?, self.get(key)?);
@@ -111,6 +103,19 @@ pub struct Stats {
     pub dodge: u32,
 }
 
+/// What `subclasses` and `tree` give a hero wearing `worn`.
+pub fn gifts<'a>(
+    subclasses: &Subclasses,
+    tree: &Tree,
+    worn: impl IntoIterator<Item = &'a data::Item>,
+) -> Gifts {
+    let mut gifts = tree.gifts(worn);
+    for (s, level) in subclasses.levels() {
+        gifts[s.gift] += s.gift_at(level) as i32;
+    }
+    gifts
+}
+
 /// What a hero of `profession` at `level` wearing `worn` with `subclasses` and `tree` has.
 pub fn stats<'a>(
     profession: Profession,
@@ -120,7 +125,8 @@ pub fn stats<'a>(
     tree: &Tree,
 ) -> Stats {
     let worn: Vec<&data::Item> = worn.into_iter().collect();
-    let gift = |g| subclasses.gift(g) as i64 + i64::from(tree.gift(g, worn.iter().copied()));
+    let gifts = gifts(subclasses, tree, worn.iter().copied());
+    let gift = |g| i64::from(gifts[g]);
     let lvl = level.saturating_sub(1);
     let mana_scale = match profession.0 {
         132..=135 | 142..=145 => u32::from(profession.0 % 10 + 1),
@@ -419,20 +425,11 @@ mod tests {
             let p = Profession(profs[rng.usize(profs.len())]);
             let l1 = rng.range(1, 130) as u32;
             let l2 = l1 + rng.range(0, 10) as u32;
-            let s1 = stats(
-                p,
-                l1,
-                std::iter::empty(),
-                &Subclasses::default(),
-                &Tree::default(),
-            );
-            let s2 = stats(
-                p,
-                l2,
-                std::iter::empty(),
-                &Subclasses::default(),
-                &Tree::default(),
-            );
+            let bare = |level| {
+                let none = std::iter::empty();
+                stats(p, level, none, &Subclasses::default(), &Tree::default())
+            };
+            let (s1, s2) = (bare(l1), bare(l2));
             assert!(
                 s2.max_hp >= s1.max_hp
                     && s2.max_mp >= s1.max_mp
@@ -441,43 +438,22 @@ mod tests {
             );
 
             let mut inv = Inventory::default();
-            inv.set(
-                Spot::Worn(Gear::Right),
-                Some(Stack {
-                    id: 500209,
-                    amount: 1,
+            let mut wear = |gear, id, amount| {
+                let stack = Stack {
+                    id,
+                    amount,
                     bless: 0,
                     bound: false,
-                }),
-            );
-            inv.set(
-                Spot::Worn(Gear::Left),
-                Some(Stack {
-                    id: 1050000,
-                    amount: 50,
-                    bless: 0,
-                    bound: false,
-                }),
-            );
-
-            // Precedence: ghost > shadow + mount.
-            inv.set(
-                Spot::Worn(Gear::Steed),
-                Some(Stack {
-                    id: 300172,
-                    amount: 1,
-                    bless: 0,
-                    bound: false,
-                }),
-            );
-            assert!(effective_look(&inv, 3, 0, true, true).is_ghost());
-            let knife = Stack {
-                id: 613003,
-                amount: 1,
-                bless: 0,
-                bound: false,
+                };
+                inv.set(Spot::Worn(gear), Some(stack));
+                inv
             };
-            inv.set(Spot::Worn(Gear::Right), Some(knife));
+            wear(Gear::Right, 500209, 1);
+            wear(Gear::Left, 1050000, 50);
+            // Precedence: ghost > shadow + mount.
+            let mounted = wear(Gear::Steed, 300172, 1);
+            assert!(effective_look(&mounted, 3, 0, true, true).is_ghost());
+            let inv = wear(Gear::Right, 613003, 1);
             let mounted_shadow = effective_look(&inv, 3, 0, false, true);
             assert!(mounted_shadow.mount.is_some());
             assert_eq!(mounted_shadow.armor, SHADOW_ARMOR);
