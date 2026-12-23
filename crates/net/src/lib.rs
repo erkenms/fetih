@@ -1329,6 +1329,11 @@ pub enum Down {
         secs: u32,
     },
     Notice(Line),
+    /// King `king` came to the hero's map, there.
+    KingCame {
+        king: String,
+        cell: Cell,
+    },
     /// Hero `id` asks to trade.
     TradeAsked(u32),
     /// Hero `info`'s worn equipment.

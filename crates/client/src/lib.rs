@@ -766,6 +766,8 @@ struct Game {
     gm: gm::Gm,
     sound: Sound,
     region_title: RegionTitle,
+    /// The king that came to the map, and when.
+    king: Option<(&'static str, f64)>,
     map_icons: tq::map::AniTable,
     ground: Vec<GroundItem>,
     pickup: Option<u32>,
@@ -1150,6 +1152,7 @@ impl Game {
             gm: gm::Gm::default(),
             sound,
             region_title,
+            king: None,
             map_icons,
             ground: Vec::new(),
             pickup: None,
@@ -3894,6 +3897,7 @@ impl Game {
         self.aiming = None;
         self.sound.set_map(map_id);
         self.region_title.set_map(map_id);
+        self.king = None;
         self.minimap = Some(bake_minimap(&self.vfs, &self.world));
         self.left_map();
         self.forget_monsters();
@@ -6538,12 +6542,18 @@ impl Game {
                     self.ui.gifts.mark,
                 );
             }
-            if let Some((effect, start)) = self.region_title.playing
+            let king = self
+                .king
+                .filter(|(_, since)| now - since < ui::path::TITLE_MS);
+            if let Some((name, since)) = king {
+                self.ui
+                    .place_title(gfx, &mut self.ui_frame, name, now - since, true, dpi);
+            } else if let Some((effect, start)) = self.region_title.playing
                 && data::lang() != data::Lang::En
             {
                 let name = data::text(&data::place_key(effect));
                 self.ui
-                    .place_title(gfx, &mut self.ui_frame, name, now - start, dpi);
+                    .place_title(gfx, &mut self.ui_frame, name, now - start, false, dpi);
             }
             let words = if data::lang() == data::Lang::En {
                 None

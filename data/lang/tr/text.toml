@@ -520,7 +520,7 @@ guard_greet = "İyi yolculuklar.\nYolda dikkatli ol.\nBurada güvendesin."
 # everyone on the map is told then; %s is the king.
 messenger_calls = "Bir yabancı! Toplanın!\nHaber salın, saldırı altındayız!\nYakalayın!"
 king_comes = "Yaverlerimi kim öldürdü?\nYaverlerimin intikamını alacağım!"
-king_came = "%s yaverlerinin intikamını almaya geldi!"
+king_came = "%s yaverlerinin intikamını almaya geldi! (%s, %s)"
 
 # The login and hero select screens.
 login_email = "E-posta:"

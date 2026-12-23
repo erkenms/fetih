@@ -247,6 +247,9 @@ fn over(p: Vec2, at: Vec2, size: Vec2) -> bool {
     p.cmpge(at).all() && p.cmplt(at + size).all()
 }
 
+/// How long a place's or a king's title shows.
+pub(crate) const TITLE_MS: f64 = 2400.0;
+
 impl Ui {
     /// Under the Walk/Run button at `right`; the menu hangs from it.
     pub(super) fn path_button(&mut self, gfx: &mut Gfx, f: &mut Frame, right: f32, dpi: f32) {
@@ -416,13 +419,21 @@ impl Ui {
     }
 
     /// The name of the place come to: as the client's painted ones, it drops in from three
-    /// times its size, stands in a blue glow and fades.
-    pub(crate) fn place_title(&self, gfx: &mut Gfx, f: &mut Frame, name: &str, age: f64, dpi: f32) {
+    /// times its size, stands in a blue glow and fades. A king's, come for its aides, glows red.
+    pub(crate) fn place_title(
+        &self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        name: &str,
+        age: f64,
+        king: bool,
+        dpi: f32,
+    ) {
         const PX: f32 = 56.0;
         const DROP_MS: f64 = 160.0;
-        const STAND_MS: f64 = 1900.0;
         const FADE_MS: f64 = 500.0;
-        if !(0.0..STAND_MS + FADE_MS).contains(&age) {
+        const STAND_MS: f64 = TITLE_MS - FADE_MS;
+        if !(0.0..TITLE_MS).contains(&age) {
             return;
         }
         let drop = 1.0 - (age / DROP_MS).min(1.0) as f32;
@@ -440,9 +451,15 @@ impl Ui {
                     .draw(gfx, f, name, at, px, [r, g, b, a * shown], dpi);
             }
         };
-        ring(5.0, [0.0, 0.06, 0.2, 0.07]);
-        ring(3.0, [0.02, 0.25, 0.8, 0.12]);
-        ring(1.2, [0.1, 0.5, 1.0, 0.2]);
+        if king {
+            ring(5.0, [0.15, 0.0, 0.0, 0.09]);
+            ring(3.0, [0.6, 0.02, 0.0, 0.13]);
+            ring(1.2, [1.0, 0.12, 0.02, 0.22]);
+        } else {
+            ring(5.0, [0.0, 0.06, 0.2, 0.07]);
+            ring(3.0, [0.02, 0.25, 0.8, 0.12]);
+            ring(1.2, [0.1, 0.5, 1.0, 0.2]);
+        }
         self.title
             .draw(gfx, f, name, at, px, [1.0, 1.0, 1.0, shown], dpi);
     }

@@ -1373,6 +1373,17 @@ impl Game {
                 self.ui.refuse(line.clone());
                 self.ui.notice(line);
             }
+            Down::KingCame { king, cell } => {
+                let line = net::Line::new("king_came")
+                    .with(net::Arg::Monster(king.clone()))
+                    .with(net::Arg::Number(cell[0] as u32))
+                    .with(net::Arg::Number(cell[1] as u32));
+                self.ui.notice(line);
+                if let Some(kind) = data::get().monsters.get(&king) {
+                    self.king = Some((&kind.name, now));
+                }
+                self.sound.play(&self.vfs, "sound/drum2.wav");
+            }
             Down::Revived(id) if id == o.id => self.revive(now),
             Down::TradeAsked(id) => {
                 if let Some(p) = o.peers.iter().find(|p| p.id == id) {

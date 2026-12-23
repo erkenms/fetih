@@ -1008,13 +1008,14 @@ impl World {
             .filter(|(_, p)| p.hero.map == map)
             .map(|(&hero, _)| hero)
             .collect();
+        let cell = self.monsters[&id].cell.to_array();
         for hero in heroes {
             self.refresh(hero);
-            let king = net::Arg::Monster(king.into());
-            let came = net::Line::new("king_came").with(king);
-            self.players[&hero].tell(Down::Notice(came));
+            self.players[&hero].tell(Down::KingCame {
+                king: king.into(),
+                cell,
+            });
         }
-        let cell = self.monsters[&id].cell.to_array();
         self.tell_monster_watchers(id, Down::MonsterBorn { id, cell });
         self.say(id, "king_comes", 100, now);
     }
@@ -5959,7 +5960,7 @@ mod tests {
         assert!(
             inbox
                 .try_iter()
-                .any(|m| matches!(m, Down::Notice(line) if line.key == "king_came"))
+                .any(|m| matches!(m, Down::KingCame { king, .. } if king == "bandit_king"))
         );
         // With no one to fight, it goes.
         let king = of(&world, "bandit_king")[0];

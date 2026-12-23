@@ -519,7 +519,7 @@ guard_greet = "Have a good journey.\nBe careful on the road.\nYou are safe here.
 # everyone on the map is told then; %s is the king.
 messenger_calls = "A stranger! Gather round!\nSpread the word, we are under attack!\nGet them!"
 king_comes = "Who killed my aides?\nI will avenge my aides!"
-king_came = "%s has come to avenge its aides!"
+king_came = "%s has come to avenge its aides! (%s, %s)"
 
 # The login and hero select screens.
 login_email = "E-mail:"
