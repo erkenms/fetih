@@ -1071,6 +1071,7 @@ impl Game {
         ui.set_self_portrait(hero.body, hero.face);
         if !headless && let Some(dir) = support_dir() {
             ui.bar.keep_in(dir.join("item bars").join(&hero.name));
+            ui.keep_places_in(dir.join("places"));
             ui.keep_skills_in(dir.join("skill bars").join(&hero.name), &hero.skills);
             ui.keep_pm_in(
                 dir.join("blacklists").join(&hero.name),

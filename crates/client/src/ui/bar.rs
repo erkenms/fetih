@@ -132,7 +132,7 @@ impl Bar {
     }
 }
 
-fn write(file: &Path, text: String) {
+pub(super) fn write(file: &Path, text: String) {
     let written = file
         .parent()
         .map_or(Ok(()), std::fs::create_dir_all)

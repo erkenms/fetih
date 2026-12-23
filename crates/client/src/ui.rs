@@ -3,7 +3,8 @@
 //! whole from the corner (textures are padded to powers of two, transparent past the picture).
 //! A window's `Base` keeps it to a side of a bigger screen.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use data::{Gift, Item};
@@ -899,6 +900,41 @@ mod inventory_tests {
         ui.release_rows();
         assert_eq!(ui.offsets["menu"], away + Vec2::new(150.0, 60.0));
         assert_eq!(ui.offsets["skills"], over + Vec2::new(150.0, 60.0));
+    }
+
+    #[test]
+    fn windows_come_back_where_they_were_put_and_stay_on_the_screen() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let ui = &mut game.ui;
+        let file = std::env::temp_dir().join(format!("fetih-places-{}", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        ui.keep_places_in(file.clone());
+        ui.screen = Vec2::new(1600.0, 1000.0);
+        for (group, x, y) in [
+            ("152", 700.0, 40.0),
+            ("menu", 500.0, -100.0),
+            ("skills", 500.0, -100.0),
+        ] {
+            ui.offsets.insert(group, Vec2::new(x, y));
+            ui.place(&[group]);
+        }
+        let (put, row) = (ui.at("0-152").unwrap(), ui.at("0-menu").unwrap());
+
+        ui.offsets.clear();
+        ui.placed.clear();
+        ui.keep_places_in(file.clone());
+        std::fs::remove_file(file).unwrap();
+        for (wide, fits) in [(1600.0, true), (800.0, false), (1600.0, true)] {
+            ui.screen = Vec2::new(wide, 1000.0);
+            ui.fit_screen();
+            for (key, was) in [("0-152", put), ("0-menu", row)] {
+                let (at, size) = (ui.at(key).unwrap(), ui.size(key));
+                assert!(at.x >= 0.0 && at.x + size.x <= wide, "{key} {at}");
+                assert_eq!(at == was, fits, "{key} {at} {was}");
+            }
+        }
     }
 
     #[test]
@@ -1952,7 +1988,7 @@ pub struct Ui {
     /// The spells in the skill row.
     pub quick: [Option<u32>; QUICK],
     /// Where the hero's skill row is kept, if it is.
-    quick_file: Option<std::path::PathBuf>,
+    quick_file: Option<PathBuf>,
     /// The slot whose spell chooser is open.
     chooser: Option<usize>,
     /// A spell under the mouse button, and the slot it was taken from.
@@ -2009,6 +2045,9 @@ pub struct Ui {
     sheet: Option<Page>,
     attributes_open: bool,
     offsets: HashMap<&'static str, Vec2>,
+    /// Where the player put things, and the file that keeps it, if one does.
+    placed: BTreeMap<&'static str, Vec2>,
+    placed_file: Option<PathBuf>,
     moving: Option<(&'static str, Vec2)>,
     /// The rows are moving together, by the right button.
     together: bool,
@@ -2465,6 +2504,8 @@ impl Ui {
             sheet: None,
             attributes_open: true,
             offsets: HashMap::new(),
+            placed: BTreeMap::new(),
+            placed_file: None,
             moving: None,
             together: false,
             row_target: Vec2::ZERO,
@@ -2823,7 +2864,10 @@ impl Ui {
         figure: impl FnOnce(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, Vec2, bool),
         view_figure: impl FnOnce(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, Vec2),
     ) {
-        self.screen = screen;
+        if self.screen != screen {
+            self.screen = screen;
+            self.fit_screen();
+        }
         self.scale = dpi;
         self.clock = now;
         gfx.set_clock(now);
@@ -3242,21 +3286,76 @@ impl Ui {
                 w.offset = self.mouse - grab;
             }
         } else if let Some((group, grab)) = self.moving {
-            self.offsets.insert(group, Vec2::ZERO);
-            let members = GROUPS
-                .iter()
-                .find(|(g, _)| *g == group)
-                .map_or(&[][..], |(_, m)| *m);
-            let (mut lo, mut hi) = (Vec2::MAX, Vec2::MIN);
-            for w in members {
-                let key = format!("0-{w}");
-                if let Some(at) = self.at(&key) {
-                    lo = lo.min(at);
-                    hi = hi.max(at + self.size(&key));
-                }
+            self.put_window(group, self.mouse - grab);
+        }
+    }
+
+    /// Moves a window to `offset`, or as near as the screen has room.
+    fn put_window(&mut self, group: &'static str, offset: Vec2) {
+        self.offsets.insert(group, Vec2::ZERO);
+        let members = GROUPS
+            .iter()
+            .find(|(g, _)| *g == group)
+            .map_or(&[][..], |(_, m)| *m);
+        let (mut lo, mut hi) = (Vec2::MAX, Vec2::MIN);
+        for w in members {
+            let key = format!("0-{w}");
+            if let Some(at) = self.at(&key) {
+                lo = lo.min(at);
+                hi = hi.max(at + self.size(&key));
             }
-            let offset = (self.mouse - grab).clamp(-lo, (self.screen - hi).max(-lo));
-            self.offsets.insert(group, offset);
+        }
+        let offset = offset.clamp(-lo, (self.screen - hi).max(-lo));
+        self.offsets.insert(group, offset);
+    }
+
+    /// After a change of the screen's size: all where the player put it, or as near as it has
+    /// room.
+    fn fit_screen(&mut self) {
+        let moved: Vec<_> = self.offsets.iter().map(|(&g, &o)| (g, o)).collect();
+        for (group, offset) in moved {
+            let offset = self.placed.get(group).copied().unwrap_or(offset);
+            if ROWS.contains(&group) {
+                self.offsets.insert(group, self.on_screen(group, offset));
+            } else {
+                self.put_window(group, offset);
+            }
+        }
+        let skills = self.offsets.get("skills").copied().unwrap_or_default();
+        if self.rows_overlap("skills", skills) {
+            for group in ROWS {
+                self.offsets.remove(group);
+            }
+        }
+    }
+
+    /// Puts things where `file` says the player left them, and keeps it up to date.
+    pub fn keep_places_in(&mut self, file: PathBuf) {
+        for line in std::fs::read_to_string(&file).unwrap_or_default().lines() {
+            let mut words = line.split_whitespace();
+            let group = words.next();
+            let mut number = || words.next()?.parse().ok().filter(|n: &f32| n.is_finite());
+            if let Some((group, _)) = GROUPS.iter().find(|(g, _)| Some(*g) == group)
+                && let (Some(x), Some(y)) = (number(), number())
+            {
+                self.placed.insert(group, Vec2::new(x, y));
+            }
+        }
+        self.offsets.extend(&self.placed);
+        self.placed_file = Some(file);
+        // The first frame, which knows the screen's size, fits them to it.
+        self.screen = Vec2::ZERO;
+    }
+
+    fn place(&mut self, groups: &[&'static str]) {
+        for &group in groups {
+            if let Some(&offset) = self.offsets.get(group) {
+                self.placed.insert(group, offset);
+            }
+        }
+        if let Some(file) = &self.placed_file {
+            let line = |(group, at): (&&str, &Vec2)| format!("{group} {} {}\n", at.x, at.y);
+            bar::write(file, self.placed.iter().map(line).collect());
         }
     }
 
@@ -3377,6 +3476,9 @@ impl Ui {
             self.settle = None;
         }
         self.offsets.insert(group, offset);
+        if self.settle.is_none() {
+            self.place(&ROWS);
+        }
     }
 
     /// The spells slot `chooser` can take: see `CHOOSER_COLUMNS`.
@@ -7579,6 +7681,11 @@ impl Ui {
             self.moving.take()
         };
         self.pm.moving = None;
+        if let Some((group, _)) = moving
+            && !ROWS.contains(&group)
+        {
+            self.place(&[group]);
+        }
         if let Some(key) = down.as_deref().filter(|k| k.starts_with("booth-")) {
             if self.hit(self.mouse) == Some(key) {
                 self.booth_click(key);
@@ -7617,6 +7724,9 @@ impl Ui {
                 .or(self.gliding.then_some(self.row_target));
             self.settle = to.map(|to| (group, to, Vec2::ZERO));
             self.gliding = false;
+            if self.settle.is_none() {
+                self.place(&ROWS);
+            }
             return Hit::Handled;
         }
         if let Some((id, from)) = self.held.take() {
@@ -7754,6 +7864,7 @@ impl Ui {
         if self.together {
             self.moving = None;
             self.together = false;
+            self.place(&ROWS);
         }
     }
 
