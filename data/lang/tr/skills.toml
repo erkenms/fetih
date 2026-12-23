@@ -217,7 +217,7 @@ name = "HafızaKayıp"
 about = "{secs} saniye boyunca daha hızlı hareket eder ve saldırırsın, vuruşların %{share} hasar verir."
 
 [whirlwind_kick]
-name = "KsırgaTekme"
+name = "KasırgaTekme"
 about = "Tespihle: {range} adım içindeki tüm düşmanları havaya savurur, %{share} hasar verirsin."
 
 [serenity]

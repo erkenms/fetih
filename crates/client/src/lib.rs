@@ -800,9 +800,7 @@ struct Game {
     fatal_struck: Vec<(Target, f64)>,
     fatal_fade: f64,
     fatal_kills: u32,
-    /// Oblivion (`10390`, `CXpDivineIntervention`) visuals: start, last bead, fade-out, and ghosts.
-    oblivion_start: f64,
-    oblivion_fade: f64,
+    /// Afterimages of a hero in Oblivion.
     ghosts: Vec<(role::Pose, f64)>,
     /// Stills of a role: who, the pose, since, how long, and whether it is a Fatal Strike's.
     combo_images: Vec<(u32, role::Pose, f64, f64, bool)>,
@@ -1153,8 +1151,6 @@ impl Game {
             fatal_struck: Vec::new(),
             fatal_fade: 0.0,
             fatal_kills: 0,
-            oblivion_start: 0.0,
-            oblivion_fade: 0.0,
             ghosts: Vec::new(),
             combo_images: Vec::new(),
             last_ghost: 0.0,
@@ -1222,8 +1218,6 @@ impl Game {
         self.hero.effects = Default::default();
         self.fatal_fade = 0.0;
         self.fatal_kills = 0;
-        self.oblivion_start = 0.0;
-        self.oblivion_fade = 0.0;
         self.ghosts.clear();
         self.combo_images.clear();
         self.last_ghost = 0.0;
@@ -1604,9 +1598,6 @@ impl Game {
 
     /// Takes on the hero's status as the server keeps it, times on this clock.
     pub(crate) fn apply_status(&mut self, st: &rules::status::Status, now: f64) {
-        if self.status.oblivion_until > 0.0 && st.oblivion_until == 0.0 {
-            self.oblivion_fade = now;
-        }
         let h = &mut self.hero;
         (h.fly_until, h.vortex_until, h.haste_until, h.haste_scale) = (
             st.fly_until,
@@ -2367,7 +2358,6 @@ impl Game {
                 (self.hero.haste_until, self.hero.haste_scale) = (now + duration, 1.5);
                 self.status.strength = Some((share, now + duration));
                 self.status.oblivion_until = now + duration;
-                (self.oblivion_start, self.oblivion_fade) = (now, 0.0);
                 self.sound.play(&self.vfs, "sound/wuseng-ballline.wav");
                 Some(duration)
             }
@@ -3921,7 +3911,6 @@ impl Game {
         if self.status.ult.is_some_and(|xp| now >= xp.until) {
             if let Some(xp) = self.status.ult {
                 if xp.id == skill::OBLIVION_ID {
-                    self.oblivion_fade = now;
                     self.status.oblivion_until = 0.0;
                 } else if xp.id == skill::SHURIKEN_VORTEX {
                     self.hero.vortex_until = 0.0;
@@ -4806,14 +4795,17 @@ impl Game {
                 }
                 let reach = match (cast.id, magic.sort) {
                     (skill::TWOFOLD, _) | (_, skill::RADIANT_PALM) => {
-                        Some((art.caster_effect.as_str(), cast.forward_angle()))
+                        Some((cast.forward_angle(), cast.from, cast.lift))
                     }
+                    // Its circle burns where it is aimed.
+                    (skill::FIRE_CIRCLE_ID, _) => Some((0.0, target, 0.0)),
                     _ => None,
                 };
-                if let Some((effect, angle)) = reach {
+                if let Some((angle, from, lift)) = reach {
+                    let effect = art.caster_effect.as_str();
                     // It reaches the targets, so it is laid as a ground effect to meet them in depth.
-                    let cell = w.world_to_cell(cast.from);
-                    let at = cast.from - Vec2::new(0.0, cast.lift);
+                    let cell = w.world_to_cell(from);
+                    let at = from - Vec2::new(0.0, lift);
                     wraps.push((bases.len(), cell));
                     grounds.push((
                         bases.len(),
@@ -4821,7 +4813,7 @@ impl Game {
                         at,
                         angle,
                         age,
-                        gfx::ground_depth(cast.from, cast.lift),
+                        gfx::ground_depth(from, lift),
                     ));
                     bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                 } else {
@@ -5673,7 +5665,6 @@ impl Game {
         air::sand(gfx, f, (view_min, view_max), now / 1000.0, sand, |p| {
             self.world.dry(p)
         });
-        // `CXpDivineIntervention`: Monk Oblivion 32 Prayer Beads centered on screen.
         let screen_center =
             camera.origin + Vec2::new(size.0 as f32, size.1 as f32) / (2.0 * camera.scale);
         // `endurexpscreen/1.c3` is a 1024×768 quad (shown 1.21× by its motion) that the client
@@ -5747,34 +5738,6 @@ impl Game {
                 1.0 / camera.scale,
                 now - start,
                 false,
-            );
-        }
-        if now < self.status.oblivion_until {
-            let age = now - self.oblivion_start;
-            self.effects.draw_once(
-                &self.vfs,
-                gfx,
-                f,
-                "wumo_onap",
-                screen_center,
-                0.0,
-                None,
-                age,
-                0.0,
-            );
-            self.effects
-                .draw(&self.vfs, gfx, f, "wumo_oncyc", screen_center, None, now);
-        } else if self.oblivion_fade > 0.0 && now - self.oblivion_fade < 1200.0 {
-            self.effects.draw_once(
-                &self.vfs,
-                gfx,
-                f,
-                "wumo_ondis",
-                screen_center,
-                0.0,
-                None,
-                now - self.oblivion_fade,
-                0.0,
             );
         }
         // `CPlayer::Show` hands `CZoomNum` a point 100 px over the feet, and it draws 3D quads

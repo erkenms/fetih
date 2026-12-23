@@ -1091,6 +1091,7 @@ range = 6
 percent = 100
 intone = 500
 cooldown = { base = 10000, step = -750 }
+wound_delay = 400
 
 [tornado]
 type = 1002

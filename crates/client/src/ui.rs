@@ -3860,6 +3860,9 @@ impl Ui {
 
     /// Three skills have the revive button for a picture; `CDlgXp`'s is their own.
     fn spell_picture(&self, id: u32) -> Option<&str> {
+        if let Some((_, path)) = crate::skill::PICTURES.iter().find(|p| p.0 == id) {
+            return Some(path);
+        }
         self.picture(&Magic::icon(id), 0)
             .filter(|path| !path.to_ascii_lowercase().ends_with("relive01.dds"))
             .or_else(|| self.picture(&Magic::xp_icon(id), 0))

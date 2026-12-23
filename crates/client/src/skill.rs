@@ -35,7 +35,7 @@ pub const FATAL_DIGITS: [&str; 10] = [
 
 /// Looping `statuseffect.ini` 3D effect for a timed skill that is on.
 /// Oblivion (`10390`, status 112) has no body aura (`wssfs_cyc` is Soul Shackle status 111);
-/// it draws moving afterimages and screen Prayer Beads (`CXpDivineIntervention`) instead.
+/// it draws moving afterimages (`CXpDivineIntervention`) instead.
 pub fn ult_effect(id: u32) -> Option<&'static str> {
     match id {
         SUPERMAN => Some("SuperSoldier"),
@@ -47,6 +47,19 @@ pub fn ult_effect(id: u32) -> Option<&'static str> {
         _ => None,
     }
 }
+
+/// Pictures of skills no longer in the game, for those that shared one with another.
+pub const PICTURES: [(u32, &str); 8] = [
+    (REFLECT_ID, "data/main/magicskilltype11200.dds"),
+    (SUPERMAN, "data/main/skill26.dds"),
+    // Flying Moon, Arrow Rain and Volcano.
+    (1320, "data/main/magicskilltype11230.dds"),
+    (8030, "data/main/skill2.dds"),
+    (FLY, "data/main/skill24.dds"),
+    (PERVADE_ID, "data/main/skill20.dds"),
+    (1125, "data/main/skill22.dds"),
+    (INVISIBILITY, "data/main/skill27.dds"),
+];
 
 /// A level of a spell: its numbers, its art, and its tip.
 pub struct Rank {
@@ -140,8 +153,6 @@ impl Magic {
 
     /// `MagicSkillType<type>` in `ani/Magic.Ani`, 50 × 50 of a 64 × 64 texture.
     pub fn icon(id: u32) -> String {
-        // The client has none for Reflect; Dodge's, which no skill of ours is.
-        let id = if id == REFLECT_ID { 3080 } else { id };
         format!("magicskilltype{id}")
     }
 

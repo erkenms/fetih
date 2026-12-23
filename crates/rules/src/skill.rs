@@ -103,6 +103,7 @@ pub const OBLIVION_ID: u32 = 10390;
 pub const TWOFOLD: u32 = 6000;
 pub const SUPER_TWOFOLD: u32 = 12080;
 pub const POISON_STAR: u32 = 6002;
+pub const FIRE_CIRCLE_ID: u32 = 1120;
 pub const SHURIKEN_VORTEX: u32 = 6010;
 pub const FATAL_STRIKE: u32 = 6011;
 pub const FATAL_STRIKE_GAP_MS: f64 = 300.0;
