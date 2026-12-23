@@ -1590,8 +1590,7 @@ impl Ui {
         for (r, &(a, b)) in rows[first_row..].iter().take(max_rows).enumerate() {
             let y = at.y + pad + r as f32 * CHAT_LINE;
             if a < b {
-                let pieces = self.pieces(&input.text[a..b], WHITE);
-                self.rich(pen, &pieces, Vec2::new(at.x + pad, y));
+                self.rich_line(pen, &input.text[a..b], Vec2::new(at.x + pad, y), WHITE);
             }
             if focused && first_row + r == cursor_row && ((now as u64) / 500).is_multiple_of(2) {
                 let before = &input.text[a..input.cursor.clamp(a, b)];

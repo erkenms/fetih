@@ -3,6 +3,7 @@
 //! whole from the corner (textures are padded to powers of two, transparent past the picture).
 //! A window's `Base` keeps it to a side of a bigger screen.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 
@@ -16,7 +17,7 @@ use tq::Vfs;
 use winit::keyboard::KeyCode;
 use winit::window::UserAttentionType;
 
-use crate::gfx::{Frame, Gfx, Soft, Vertex};
+use crate::gfx::{Frame, Gfx, Graphics, RoleMesh, Soft, Vertex};
 use crate::hero::{Hero, Profession, Stats, Travel};
 use crate::kit::{self, Grip, Look, Orbs, Pen, Pill};
 use crate::role::{ItemMesh, RoleDb};
@@ -2036,6 +2037,8 @@ pub struct Ui {
     pub silver: u32,
     /// Items' own models, for their pictures; none for an item drawn by its icon.
     item_meshes: HashMap<u32, Option<ItemMesh>>,
+    /// The models as last drawn, by item, place and size, with these settings.
+    shown_items: RefCell<(Option<Graphics>, HashMap<(u32, [u32; 4]), RoleMesh>)>,
     /// Quality glows made so far, by animation, item size and frame.
     glows: HashSet<(&'static str, (usize, usize), usize)>,
     clock: f64,
@@ -2514,6 +2517,7 @@ impl Ui {
             silver: 0,
             inv: Inventory::default(),
             item_meshes: HashMap::new(),
+            shown_items: RefCell::default(),
             glows: HashSet::new(),
             clock: 0.0,
             refused: None,
@@ -3147,8 +3151,7 @@ impl Ui {
         let px = 17.;
         let x = ((size.x - self.font.width(question, px)) * 0.5).round();
         let pos = at + Vec2::new(x, 18.);
-        pen.text(&self.font, question, pos + Vec2::ONE, px, BLACK);
-        pen.text(&self.font, question, pos, px, [1., 0.78, 0.32, 1.]);
+        pen.shaded(&self.font, question, pos, 1.0, px, [1., 0.78, 0.32, 1.]);
         let width = 120.;
         let center = at + Vec2::X * ((size.x - width) * 0.5);
         for (key, label, offset) in [
@@ -4307,8 +4310,12 @@ impl Ui {
 
         let text_y = at.y + ((size.y - PX) / 2.0).floor();
         if start < end {
-            let pieces = self.pieces(&text[start..end], WHITE);
-            self.rich(pen, &pieces, Vec2::new(at.x + pad_x, text_y));
+            self.rich_line(
+                pen,
+                &text[start..end],
+                Vec2::new(at.x + pad_x, text_y),
+                WHITE,
+            );
         }
         if focused && ((now as u64) / 500).is_multiple_of(2) {
             let cx = at.x + pad_x + self.rich_width(&text[start..cursor]).round();
@@ -5605,9 +5612,8 @@ impl Ui {
             }
         }
         for (i, line) in lines.iter().enumerate() {
-            let pieces = self.pieces(line, MSG_BODY);
             let row = Vec2::new(0.0, pen.snap(i as f32 * BUBBLE_LINE));
-            self.rich(pen, &pieces, at + BUBBLE_TEXT_PAD + row);
+            self.rich_line(pen, line, at + BUBBLE_TEXT_PAD + row, MSG_BODY);
         }
     }
 
@@ -5629,22 +5635,30 @@ impl Ui {
     }
 
     /// A line of pieces, black-shadowed, inline emotions sized and centred within `CHAT_LINE`.
-    fn rich(&self, pen: &mut Pen, pieces: &[Piece], at: Vec2) {
-        let drop = Vec2::splat(pen.f.hairline());
-        let mut x = at.x;
+    fn rich(&self, pen: &mut Pen, pieces: &[Piece], mut at: Vec2) {
         for p in pieces {
             match p {
                 Piece::Text(color, text) => {
-                    let p = Vec2::new(x, at.y);
-                    pen.text(&self.font, text, p + drop, PX, BLACK);
-                    pen.text(&self.font, text, p, PX, *color);
+                    pen.shaded(&self.font, text, at, pen.f.hairline(), PX, *color)
                 }
-                Piece::Emotion(n) => {
-                    let p = Vec2::new(x, at.y);
-                    self.emotion_sized(pen, *n, p, INLINE_EMOTION);
-                }
+                Piece::Emotion(n) => self.emotion_sized(pen, *n, at, INLINE_EMOTION),
             }
-            x += self.piece_width(p);
+            at.x += self.piece_width(p);
+        }
+    }
+
+    /// The same of one colour, each letter by itself.
+    fn rich_line(&self, pen: &mut Pen, text: &str, mut at: Vec2, color: [f32; 4]) {
+        let mut buf = [0u8; 4];
+        for c in text.chars() {
+            if let Some(n) = self.emote_index(c) {
+                self.emotion_sized(pen, n, at, INLINE_EMOTION);
+                at.x += INLINE_EMOTION;
+            } else {
+                let c = c.encode_utf8(&mut buf);
+                pen.shaded(&self.font, c, at, pen.f.hairline(), PX, color);
+                at.x += self.font.width(c, PX);
+            }
         }
     }
 
@@ -6374,14 +6388,29 @@ impl Ui {
                     .iter()
                     .map(|&(_, idx)| shop.items[idx])
             }))
+            .filter(|id| !self.item_meshes.contains_key(id))
             .collect();
-        for &id in &ids {
+        for id in ids {
+            // A garment shows its own icon; only one the client has none for, its model.
+            let iconed =
+                Gear::of(id) == Some(Gear::Garment) && self.icons.len_of(&format!("item{id}")) > 0;
+            let mesh = (!iconed).then(|| ItemMesh::load(models.0, models.1, id));
+            let mesh = mesh.flatten();
+            if mesh.is_none()
+                && let Some(path) = self.icon(id).map(str::to_owned)
+            {
+                let vfs = models.0;
+                self.icon_crops.entry(path).or_insert_with_key(|path| {
+                    vfs.picture(path)
+                        .map_or(kit::WHOLE, |img| opaque_bounds(&img))
+                });
+            }
+            self.item_meshes.insert(id, mesh);
             let Some((_, _, ani)) = quality(id) else {
                 continue;
             };
             let shape = rules::gear::size(id);
-            let frames = self.slot_fx.get(ani).cloned().unwrap_or_default();
-            for (i, path) in frames.iter().enumerate() {
+            for (i, path) in self.slot_fx.get(ani).into_iter().flatten().enumerate() {
                 if self.glows.insert((ani, shape, i))
                     && let Some(img) = models.0.picture(path)
                 {
@@ -6389,31 +6418,11 @@ impl Ui {
                 }
             }
         }
-        for id in ids {
-            // A garment shows its own icon; only one the client has none for, its model.
-            let iconed =
-                Gear::of(id) == Some(Gear::Garment) && self.icons.len_of(&format!("item{id}")) > 0;
-            let mesh = self.item_meshes.entry(id).or_insert_with(|| {
-                (!iconed)
-                    .then(|| ItemMesh::load(models.0, models.1, id))
-                    .flatten()
-            });
-            if mesh.is_none()
-                && let Some(path) = self.icon(id).map(str::to_owned)
-                && !self.icon_crops.contains_key(&path)
-            {
-                let crop = models
-                    .0
-                    .picture(&path)
-                    .map_or([0.0, 0.0, 1.0, 1.0], |img| opaque_bounds(&img));
-                self.icon_crops.insert(path, crop);
-            }
-        }
     }
 
     /// Dialog12's first slot is 40 × 40 at (28, 28). Compress the bevel to a
     /// hairline and stretch only the blue interior across a multi-cell item.
-    fn item_well(&self, pen: &mut Pen, at: Vec2, size: Vec2) {
+    fn item_wells(&self, pen: &mut Pen, boxes: impl IntoIterator<Item = (Vec2, Vec2)>) {
         let Some(path) = self
             .controls
             .get("0-153")
@@ -6433,17 +6442,19 @@ impl Ui {
                 (len - line, line, 64.0, 68.0),
             ]
         };
-        for (y, h, v0, v1) in cuts(size.y) {
-            for (x, w, u0, u1) in cuts(size.x) {
-                pen.f.quad(
-                    path,
-                    at + Vec2::new(x, y),
-                    Vec2::new(w, h),
-                    [u0 / tex.x, v0 / tex.y, u1 / tex.x, v1 / tex.y],
-                    WHITE,
-                );
+        for (at, size) in boxes {
+            for (y, h, v0, v1) in cuts(size.y) {
+                for (x, w, u0, u1) in cuts(size.x) {
+                    let uv = [u0 / tex.x, v0 / tex.y, u1 / tex.x, v1 / tex.y];
+                    let at = at + Vec2::new(x, y);
+                    pen.f.quad(path, at, Vec2::new(w, h), uv, WHITE);
+                }
             }
         }
+    }
+
+    fn item_well(&self, pen: &mut Pen, at: Vec2, size: Vec2) {
+        self.item_wells(pen, [(at, size)]);
     }
 
     fn drop_preview(pen: &mut Pen, at: Vec2, size: Vec2, color: [f32; 4]) {
@@ -6599,11 +6610,11 @@ impl Ui {
         let line = pen.f.hairline();
         let (at, size) = pen.f.snap_rect(grid, size);
         pen.fill(at - line, size + line, BLACK);
-        for cell in 0..columns * rows {
-            let pos = grid + cell_pos(cell, columns) * GRID;
-            let (pos, size) = grid_rect(pen.f, pos, Vec2::splat(GRID));
-            self.item_well(pen, pos, size);
-        }
+        let boxes: Vec<_> = (0..columns * rows)
+            .map(|cell| grid + cell_pos(cell, columns) * GRID)
+            .map(|pos| grid_rect(pen.f, pos, Vec2::splat(GRID)))
+            .collect();
+        self.item_wells(pen, boxes);
     }
 
     fn grid_item(&mut self, pen: &mut Pen, stack: Stack, pos: Vec2, size: Vec2, hovered: bool) {
@@ -6756,19 +6767,31 @@ impl Ui {
     /// An item's own model as large as fits in the box, or its icon.
     fn item_picture(&self, pen: &mut Pen, id: u32, at: Vec2, size: Vec2, depth: f32) {
         if let Some(Some(mesh)) = self.item_meshes.get(&id) {
-            let pad = Vec2::splat(ITEM_PAD);
+            let mut shown = self.shown_items.borrow_mut();
             let look = *pen.gfx.look();
-            mesh.build(
-                at + pad,
-                size - 2.0 * pad,
-                &look,
-                &mut pen.f.role.vertices,
-                &mut pen.f.role.indices,
-                &mut pen.f.role.batches,
-            );
-            for b in &pen.f.role.batches {
+            // One dragged is at a new place each frame.
+            if shown.0 != Some(look) || shown.1.len() > 128 {
+                *shown = (Some(look), HashMap::new());
+            }
+            let key = (id, [at.x, at.y, size.x, size.y].map(f32::to_bits));
+            let built = shown.1.entry(key).or_insert_with(|| {
+                let mut b = RoleMesh::default();
+                mesh.build(
+                    at + ITEM_PAD,
+                    size - 2.0 * ITEM_PAD,
+                    &look,
+                    &mut b.vertices,
+                    &mut b.indices,
+                    &mut b.batches,
+                );
+                b
+            });
+            for b in &built.batches {
                 pen.gfx.texture_size(&b.texture);
             }
+            pen.f.role.vertices.extend_from_slice(&built.vertices);
+            pen.f.role.indices.extend_from_slice(&built.indices);
+            pen.f.role.batches.extend_from_slice(&built.batches);
             pen.f.take_role(depth);
             return;
         }
@@ -6940,8 +6963,7 @@ impl Ui {
             Vec2::new(at.x * 2.0 + width + 1.0, at.y * 2.0 + PX + 3.0),
             [0.0, 0.0, 0.0, 0.8],
         );
-        pen.text(&self.font, &s, at + Vec2::ONE, PX, BLACK);
-        pen.text(&self.font, &s, at, PX, MSG_BODY);
+        pen.shaded(&self.font, &s, at, 1.0, PX, MSG_BODY);
     }
 
     /// A role's name (`CPlayer::ShowName`): its top centred on `top`, shadowed 1 px down right.

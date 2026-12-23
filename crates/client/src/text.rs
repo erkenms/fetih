@@ -1,3 +1,5 @@
+use std::{cell::RefCell, collections::HashMap};
+
 use anyhow::{Context, Result};
 use glam::Vec2;
 use tq::Vfs;
@@ -19,8 +21,53 @@ const GEORGIA: &str = r"C:\Windows\Fonts\georgia.ttf";
 #[cfg(not(windows))]
 const GEORGIA: &str = "/System/Library/Fonts/Supplemental/Georgia.ttf";
 
-/// A font and the name its glyphs are kept under.
-pub struct Font(fontdue::Font, &'static str);
+/// A font, the name its glyphs are kept under, and what it has laid out: the same words are
+/// drawn every frame.
+pub struct Font(fontdue::Font, &'static str, RefCell<Kept>);
+
+#[derive(Default)]
+struct Kept {
+    count: usize,
+    /// By the size's bits.
+    runs: HashMap<u32, HashMap<Box<str>, Run>>,
+    /// By the width's and the size's bits.
+    wraps: HashMap<(u32, u32), HashMap<Box<str>, Vec<String>>>,
+}
+
+impl Kept {
+    /// More than any screen has: words that change, as counts and chat do, would pile up.
+    const MOST: usize = 4096;
+
+    /// Makes room for one more.
+    fn add(&mut self) {
+        self.count += 1;
+        if self.count > Self::MOST {
+            *self = Self::default();
+        }
+    }
+}
+
+/// Words laid out at a size.
+struct Run {
+    glyphs: Vec<Glyph>,
+    width: f32,
+    /// Where its ink starts and ends.
+    ink: (f32, f32),
+    /// The glyph atlas its `uv`s are of.
+    atlas: Option<u32>,
+}
+
+struct Glyph {
+    id: u16,
+    /// How far it stands from the glyph before, and the next from it.
+    kern: f32,
+    advance: f32,
+    /// Its picture's top left from there on the baseline; a space has none.
+    left: f32,
+    top: f32,
+    size: Vec2,
+    uv: [f32; 4],
+}
 
 impl Font {
     /// Arial, for text; where the system has none, Arimo, whose letters are as wide.
@@ -57,22 +104,54 @@ impl Font {
             ..Default::default()
         };
         let font = fontdue::Font::from_bytes(bytes, settings).map_err(anyhow::Error::msg)?;
-        Ok(Self(font, name))
+        Ok(Self(font, name, RefCell::default()))
     }
 
     fn glyph(&self, c: char) -> u16 {
         self.0.lookup_glyph_index(c)
     }
 
-    pub fn width(&self, s: &str, px: f32) -> f32 {
+    /// Gives `then` the words laid out at `px`.
+    fn run<T>(&self, s: &str, px: f32, then: impl FnOnce(&mut Run) -> T) -> T {
+        let mut kept = self.2.borrow_mut();
+        let known = kept.runs.get_mut(&px.to_bits());
+        if let Some(run) = known.and_then(|runs| runs.get_mut(s)) {
+            return then(run);
+        }
+        let mut run = Run {
+            glyphs: Vec::new(),
+            width: 0.0,
+            ink: (f32::MAX, f32::MIN),
+            atlas: None,
+        };
         let mut last = None;
-        s.chars()
-            .map(|c| {
-                let g = self.glyph(c);
-                let kern = self.kern(last.replace(g), g, px);
-                kern + self.0.metrics_indexed(g, px).advance_width
-            })
-            .sum()
+        for id in s.chars().map(|c| self.glyph(c)) {
+            let kern = self.kern(last.replace(id), id, px);
+            run.width += kern;
+            let m = self.0.metrics_indexed(id, px);
+            let left = m.xmin as f32;
+            if m.width > 0 && m.height > 0 {
+                run.ink.0 = run.ink.0.min(run.width + left);
+                run.ink.1 = run.ink.1.max(run.width + left + m.width as f32);
+            }
+            run.glyphs.push(Glyph {
+                id,
+                kern,
+                advance: m.advance_width,
+                left,
+                top: -(m.height as f32) - m.ymin as f32,
+                size: Vec2::new(m.width as f32, m.height as f32),
+                uv: [0.0; 4],
+            });
+            run.width += m.advance_width;
+        }
+        kept.add();
+        let runs = kept.runs.entry(px.to_bits()).or_default();
+        then(runs.entry(s.into()).or_insert(run))
+    }
+
+    pub fn width(&self, s: &str, px: f32) -> f32 {
+        self.run(s, px, |run| run.width)
     }
 
     fn kern(&self, left: Option<u16>, right: u16, px: f32) -> f32 {
@@ -82,9 +161,19 @@ impl Font {
 
     /// Lines of at most `max` wide, broken at spaces (or mid-word if a word alone exceeds `max`).
     pub fn wrap(&self, s: &str, max: f32, px: f32) -> Vec<String> {
-        s.split('\n')
+        let key = (max.to_bits(), px.to_bits());
+        if let Some(lines) = self.2.borrow().wraps.get(&key).and_then(|w| w.get(s)) {
+            return lines.clone();
+        }
+        let lines: Vec<_> = s
+            .split('\n')
             .flat_map(|line| self.wrap_line(line.trim_end_matches('\r'), max, px))
-            .collect()
+            .collect();
+        let mut kept = self.2.borrow_mut();
+        kept.add();
+        let wraps = kept.wraps.entry(key).or_default();
+        wraps.insert(s.into(), lines.clone());
+        lines
     }
 
     pub fn fit(&self, text: &str, width: f32, px: f32) -> f32 {
@@ -168,19 +257,7 @@ impl Font {
             .horizontal_line_metrics(px)
             .map_or(px, |m| m.ascent)
             .round();
-        let (mut lo, mut hi) = (f32::MAX, f32::MIN);
-        let mut x = 0.;
-        let mut last = None;
-        for c in s.chars() {
-            let g = self.glyph(c);
-            x += self.kern(last.replace(g), g, px);
-            let m = self.0.metrics_indexed(g, px);
-            if m.width > 0 && m.height > 0 {
-                lo = lo.min(x + m.xmin as f32);
-                hi = hi.max(x + m.xmin as f32 + m.width as f32);
-            }
-            x += m.advance_width;
-        }
+        let (lo, hi) = self.run(s, px, |run| run.ink);
         let capital = self.0.metrics_indexed(self.glyph('H'), px).height as f32;
         Vec2::new((lo + hi) / 2.0, baseline - capital / 2.0) / dpi
     }
@@ -213,25 +290,26 @@ impl Font {
         // Whole pixels: between two, a thin stem fades.
         let mut x = (pos.x * dpi).round();
         let baseline = (f.snap_point(pos).y * dpi).round() + ascent.round();
-        let mut last = None;
-        for c in s.chars() {
-            let g = self.glyph(c);
-            x += self.kern(last.replace(g), g, px);
-            let m = self.0.metrics_indexed(g, px);
-            if m.width > 0 && m.height > 0 {
-                let uv = gfx.glyph_uv(self.1, px, g, || {
-                    let (m, coverage) = self.0.rasterize_indexed(g, px);
-                    let pixels = coverage.iter().flat_map(|&a| [255, 255, 255, a]).collect();
-                    (m.width as u32, m.height as u32, pixels)
-                });
-                let at = Vec2::new(
-                    x.round() + m.xmin as f32,
-                    baseline - m.height as f32 - m.ymin as f32,
-                );
-                let size = Vec2::new(m.width as f32, m.height as f32);
-                f.glyph(GLYPH_ATLAS, at / dpi, size / dpi, uv, color);
+        self.run(s, px, |run| {
+            let atlas = Some(gfx.glyph_atlas());
+            if run.atlas != atlas {
+                for g in run.glyphs.iter_mut().filter(|g| g.size.min_element() > 0.0) {
+                    g.uv = gfx.glyph_uv(self.1, px, g.id, || {
+                        let (m, coverage) = self.0.rasterize_indexed(g.id, px);
+                        let pixels = coverage.iter().flat_map(|&a| [255, 255, 255, a]).collect();
+                        (m.width as u32, m.height as u32, pixels)
+                    });
+                }
+                run.atlas = atlas;
             }
-            x += m.advance_width;
-        }
+            let quads = run.glyphs.iter().filter_map(|g| {
+                x += g.kern;
+                let at = Vec2::new(x.round() + g.left, baseline + g.top);
+                x += g.advance;
+                let shown = g.size.min_element() > 0.0;
+                shown.then(|| (crate::gfx::corners(at / dpi, g.size / dpi), g.uv))
+            });
+            f.quad_list(GLYPH_ATLAS, quads, color);
+        });
     }
 }

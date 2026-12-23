@@ -65,6 +65,12 @@ impl<'a> Pen<'a> {
         inset(self.gfx, self.f, at, size);
     }
 
+    /// Words over their black shadow, `drop` down and right.
+    pub fn shaded(&mut self, font: &Font, s: &str, at: Vec2, drop: f32, px: f32, color: [f32; 4]) {
+        self.text(font, s, at + drop, px, [0.0, 0.0, 0.0, 1.0]);
+        self.text(font, s, at, px, color);
+    }
+
     /// A picture over a box, once it's loaded.
     pub fn picture(&mut self, path: &str, at: Vec2, size: Vec2) {
         if self.gfx.texture_size(path).is_some() {

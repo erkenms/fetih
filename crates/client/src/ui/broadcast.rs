@@ -533,11 +533,14 @@ impl Ui {
         }
 
         if !revealed_body.is_empty() {
-            let pieces = self.pieces(&revealed_body, BLACK);
-            self.rich(pen, &pieces, Vec2::new(body_x + 1.0, text_y + 1.0));
+            self.rich_line(
+                pen,
+                &revealed_body,
+                Vec2::new(body_x + 1.0, text_y + 1.0),
+                BLACK,
+            );
             // `CDlgShowPigeon::Show` passes `CGameMsg::GetChannelColor(0x7d1)` (`0xFFFFFF00` default).
-            let pieces = self.pieces(&revealed_body, MSG_BODY);
-            self.rich(pen, &pieces, Vec2::new(body_x, text_y));
+            self.rich_line(pen, &revealed_body, Vec2::new(body_x, text_y), MSG_BODY);
         }
 
         if animate && age < period {
@@ -634,8 +637,7 @@ impl Ui {
 
                     let body_at = row_at + Vec2::new(0.0, 15.0);
                     let body = self.truncate_rich(&entry.body, ROW_W);
-                    let pieces = self.pieces(&body, kit::CREAM);
-                    self.rich(pen, &pieces, body_at);
+                    self.rich_line(pen, &body, body_at, kit::CREAM);
                     pen.fill(
                         row_at + Vec2::new(0.0, ROW_H - 3.0),
                         Vec2::new(ROW_W, pen.f.hairline()),
@@ -673,8 +675,7 @@ impl Ui {
                     }
                     let body_at = row_at + Vec2::new(0.0, 15.0);
                     let fitted = self.truncate_rich(&body, ROW_W);
-                    let pieces = self.pieces(&fitted, kit::CREAM);
-                    self.rich(pen, &pieces, body_at);
+                    self.rich_line(pen, &fitted, body_at, kit::CREAM);
                     pen.fill(
                         row_at + Vec2::new(0.0, ROW_H - 3.0),
                         Vec2::new(ROW_W, pen.f.hairline()),
@@ -809,12 +810,8 @@ impl Ui {
                 .enumerate()
             {
                 let lx = at.x + ((CONFIRM_SIZE.x - self.rich_width(&line)) / 2.0).max(PAD);
-                let pieces = self.pieces(&line, WHITE);
-                self.rich(
-                    pen,
-                    &pieces,
-                    Vec2::new(lx.floor(), at.y + 56.0 + i as f32 * 16.0),
-                );
+                let at = Vec2::new(lx.floor(), at.y + 56.0 + i as f32 * 16.0);
+                self.rich_line(pen, &line, at, WHITE);
             }
 
             let btn_y = at.y + CONFIRM_SIZE.y - PAD - kit::PILL_H;

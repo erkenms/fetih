@@ -126,14 +126,12 @@ impl Ui {
         let cost =
             data::text("face_cost").replace("%s", &data::number(rules::hero::Look::FACE_PRICE));
         let lines = self.font.wrap(&cost, SIZE.x - 24.0, PX);
-        let drop = Vec2::splat(pen.f.hairline());
         let line_h = PX + 2.0;
         let top_y = origin.y + 214.0;
         for (i, line) in lines.iter().enumerate() {
             let half = pen.snap(self.font.width(line, PX) * 0.5);
             let at = Vec2::new(origin.x + SIZE.x * 0.5 - half, top_y + i as f32 * line_h);
-            pen.text(&self.font, line, at + drop, PX, BLACK);
-            pen.text(&self.font, line, at, PX, MSG_BODY);
+            pen.shaded(&self.font, line, at, pen.f.hairline(), PX, MSG_BODY);
         }
     }
 }

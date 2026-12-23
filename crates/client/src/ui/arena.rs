@@ -226,8 +226,7 @@ impl Ui {
     #[allow(clippy::too_many_arguments)]
     fn arena_text(&self, pen: &mut Pen, s: &str, at: Vec2, px: f32, color: [f32; 4]) {
         let at = pen.f.snap_point(at);
-        pen.text(&self.font, s, at + Vec2::ONE, px, BLACK);
-        pen.text(&self.font, s, at, px, color);
+        pen.shaded(&self.font, s, at, 1.0, px, color);
     }
 
     /// `art/{name}.png`, all of it.

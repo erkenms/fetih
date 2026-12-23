@@ -44,6 +44,7 @@ pub struct Vertex {
 }
 
 /// Triangles of one texture; for a role, opaque indices come first.
+#[derive(Clone)]
 pub struct Batch {
     pub texture: String,
     pub first: u32,
@@ -340,8 +341,7 @@ impl Frame {
 
     /// A quad where it falls, even between pixels: a glyph, which text spaces finer than pixels.
     pub fn glyph(&mut self, texture: &str, pos: Vec2, size: Vec2, uv: [f32; 4], color: [f32; 4]) {
-        let corners = [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y];
-        self.quad_points(texture, corners.map(|p| pos + size * p), uv, color);
+        self.quad_points(texture, corners(pos, size), uv, color);
     }
 
     /// A glass orb (`fs_orb`): `params` is `[level, trail, slosh, time]`, time negative for mana
@@ -404,25 +404,38 @@ impl Frame {
         uv: [f32; 4],
         color: [f32; 4],
     ) {
-        let base = self.vertices.len() as u32;
-        for (p, (x, y)) in points
-            .into_iter()
-            .zip([(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
-        {
-            self.vertices.push(Vertex {
-                pos: [p.x, p.y, 0.0],
-                uv: [uv[0] + (uv[2] - uv[0]) * x, uv[1] + (uv[3] - uv[1]) * y],
-                color,
-            });
-        }
+        self.quad_list(texture, [(points, uv)], color);
+    }
+
+    /// Quads of one texture and colour, by their corners.
+    pub fn quad_list(
+        &mut self,
+        texture: &str,
+        quads: impl IntoIterator<Item = ([Vec2; 4], [f32; 4])>,
+        color: [f32; 4],
+    ) {
         let first = self.indices.len() as u32;
-        self.indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
+        for (points, [u0, v0, u1, v1]) in quads {
+            let base = self.vertices.len() as u32;
+            let uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+            self.vertices
+                .extend(std::array::from_fn::<_, 4, _>(|i| Vertex {
+                    pos: [points[i].x, points[i].y, 0.0],
+                    uv: uvs[i],
+                    color,
+                }));
+            self.indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
+        }
+        let count = self.indices.len() as u32 - first;
+        if count == 0 {
+            return;
+        }
         if let Some(last) = self.draws[self.cut..].last()
             && last.kind == Kind::Sprite
-            && self.draw_tex(last) == texture
             && last.first + last.count == first
+            && self.draw_tex(last) == texture
         {
-            self.draws.last_mut().unwrap().count += 6;
+            self.draws.last_mut().unwrap().count += count;
             return;
         }
         let (tex_start, tex_len) = self.push_tex(texture);
@@ -433,7 +446,7 @@ impl Frame {
             tex_start,
             tex_len,
             first,
-            count: 6,
+            count,
         });
     }
 
@@ -974,7 +987,14 @@ struct WaterMask {
     blocks_h: u32,
 }
 
+/// A box's corners, around from its top left.
+pub fn corners(at: Vec2, size: Vec2) -> [Vec2; 4] {
+    [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y].map(|p| at + size * p)
+}
+
 struct GlyphAtlas {
+    /// Counts the times it filled up and was begun anew.
+    age: u32,
     tex: wgpu::Texture,
     /// `(font_name, px_bits, glyph_index)` -> `[u0, v0, u1, v1]` in `tex`.
     rects: HashMap<(&'static str, u32, u16), [f32; 4]>,
@@ -2197,6 +2217,7 @@ impl Gfx {
             look: Graphics::default(),
             files: Default::default(),
             glyphs: GlyphAtlas {
+                age: 0,
                 tex: atlas_tex,
                 rects: HashMap::new(),
                 x: 1,
@@ -2254,6 +2275,11 @@ impl Gfx {
         self.textures.insert(key.to_string(), slot);
     }
 
+    /// Which glyph atlas this is: a glyph's place holds until it changes.
+    pub fn glyph_atlas(&self) -> u32 {
+        self.glyphs.age
+    }
+
     /// Packs a rasterized glyph into the shared glyph atlas and returns its UV rectangle.
     pub fn glyph_uv(
         &mut self,
@@ -2275,6 +2301,7 @@ impl Gfx {
         }
         if a.y + h + 1 > ATLAS_SIZE {
             a.rects.clear();
+            a.age += 1;
             a.x = 1;
             a.y = 1;
             a.row_h = 0;

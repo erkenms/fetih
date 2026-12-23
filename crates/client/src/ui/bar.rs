@@ -416,8 +416,7 @@ impl Ui {
         }
         let text = count.to_string();
         let at = corner - Vec2::new(self.font.width(&text, COUNT_PX) + 2.0, COUNT_PX + 3.0);
-        pen.text(&self.font, &text, at + Vec2::ONE, COUNT_PX, BLACK);
-        pen.text(&self.font, &text, at, COUNT_PX, kit::CREAM);
+        pen.shaded(&self.font, &text, at, 1.0, COUNT_PX, kit::CREAM);
     }
 
     /// What the open slot can take: the bag's potions and scrolls, the skills against riders
