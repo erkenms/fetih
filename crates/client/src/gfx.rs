@@ -855,6 +855,8 @@ pub struct Gfx {
     pub now: f64,
     /// World pixels the view moves up or down over a frame, smeared over the world.
     pub blur: f32,
+    /// How far the world's colour has drained, 0 to 1.
+    pub pale: f32,
     /// The gust a hero arrives in: how far it has come over the view left behind, and how far
     /// it has passed on over the new one.
     pub front: Option<(Gust, [f32; 2])>,
@@ -2178,6 +2180,7 @@ impl Gfx {
             scene_group,
             now: 0.0,
             blur: 0.0,
+            pale: 0.0,
             front: None,
             daylight: None,
             slabs: None,
@@ -2531,6 +2534,7 @@ impl Gfx {
             || g.sand > 0.0
             || g.grade > 0.0
             || self.blur > 0.0
+            || self.pale > 0.0
             || self.front.is_some()
             || self.daylight.is_some()
     }
@@ -3024,7 +3028,7 @@ impl Gfx {
                 1.0 / sky_span.y,
                 arrival,
                 wave_step as f32,
-                0.0,
+                self.pale,
                 0.0,
                 sun.x,
                 sun.y,
@@ -4194,7 +4198,8 @@ struct Scene {
     motion: vec4<f32>,
     /// Sky reflection LUT bounds: origin (ground px), inverse span (1 / ground px).
     sky: vec4<f32>,
-    /// What the arrival is in: 0 dust, 1 leaves, 2 feathers, 3 a chasm. Screen pixels a wave's texel is wide.
+    /// What the arrival is in: 0 dust, 1 leaves, 2 feathers, 3 a chasm. Screen pixels a wave's texel is wide. How far
+    /// the colour has drained.
     arrival: vec4<f32>,
     /// Daylight: where the sun stands (screen px), its strength, how much of the view it's for.
     sun: vec4<f32>,
@@ -4846,6 +4851,9 @@ fn picture(at: vec2<f32>) -> vec4<f32> {
     g = mix(g, g * g * (3.0 - 2.0 * g), k * 0.3);
     g += k * 0.035 * (vec3<f32>(1.0, 0.55, 0.1) * luma - vec3<f32>(0.25, 0.05, -0.35) * (1.0 - luma));
     g *= 1.0 - k * 0.3 * smoothstep(0.55, 1.45, length(uv));
+    let pale = scene.arrival.z;
+    g = mix(g, dot(g, vec3<f32>(0.299, 0.587, 0.114)) * vec3<f32>(0.82, 0.87, 0.95), 0.75 * pale);
+    g *= 1.0 - pale * 0.45 * smoothstep(0.45, 1.4, length(uv));
     if sand > 0.0 || come > 0.0 || scene.sun.w > 0.0 {
         // Smooth dust and light would band without a dither.
         g += (fract(52.9829189 * fract(dot(at, vec2<f32>(0.06711056, 0.00583715)))) - 0.5) / 255.0;

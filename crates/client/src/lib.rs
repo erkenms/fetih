@@ -766,6 +766,8 @@ struct Game {
     casts: Vec<Cast>,
     shake: f32,
     shake_blur: f32,
+    /// How far the world has paled for the dead hero, and when that was so.
+    pale: (f32, f64),
     /// Standalone one-shot hit effects (e.g. `hitstar`, `sou_swo_stb`, `RapidReplace`).
     hit_fx: Vec<(Option<Target>, String, f64)>,
     trip: Option<trip::Trip>,
@@ -1135,6 +1137,7 @@ impl Game {
             casts: Vec::new(),
             shake: 0.0,
             shake_blur: 0.0,
+            pale: (0.0, 0.0),
             hit_fx: Vec::new(),
             trip: None,
             gift_fx: Vec::new(),
@@ -4497,6 +4500,19 @@ impl Game {
         gfx.set_look(look);
         gfx.now = now;
         gfx.blur = self.shake_blur;
+        // The dead see a pale world, and its colour comes back with their life.
+        let (to, rate) = if self.hero.dead() {
+            (1.0, 0.0025)
+        } else {
+            (0.0, 0.006)
+        };
+        let step = (1.0 - (-rate * (now - self.pale.1).max(0.0)).exp()) as f32;
+        self.pale = (self.pale.0 + (to - self.pale.0) * step, now);
+        gfx.pale = if self.pale.0 < 0.004 {
+            0.0
+        } else {
+            self.pale.0
+        };
         gfx.front = None;
         gfx.daylight = None;
         gfx.slabs = None;
