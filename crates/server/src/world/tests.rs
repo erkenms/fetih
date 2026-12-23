@@ -165,6 +165,24 @@ impl World {
     }
 }
 
+/// How many blows an inbox tells hero `id` took.
+fn struck(inbox: &Inbox, id: u32) -> usize {
+    let hits = inbox.try_iter();
+    hits.filter(|m| matches!(m, Down::Struck { id: i, .. } if *i == id))
+        .count()
+}
+
+/// Numbers below what is asked, the same each run.
+fn random(seed: u64) -> impl FnMut(i32) -> i32 {
+    let mut s = seed;
+    move |below| {
+        s = s.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let z = (s ^ (s >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        let z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        ((z ^ (z >> 31)) % below as u64) as i32
+    }
+}
+
 /// The last page an NPC has shown.
 fn dialog(inbox: &Inbox) -> net::NpcDialog {
     let page = |m| match m {
@@ -1099,48 +1117,34 @@ fn view_equip_sends_active_gear_and_blocks_invisible_targets() {
     let one = join(&mut world, 1, "Viewer");
     let _two = join(&mut world, 2, "Target");
     let now = world.now();
-    let target = world.player(2);
-    target.hero.worn.resize(net::WORN_SLOTS, None);
-    target.hero.alt.resize(net::WORN_SLOTS, None);
-    target.hero.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
-    target.hero.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
-    let weapon = [410003, 1, 0];
-    let alt_weapon = [420003, 1, 0];
-    target.hero.worn[rules::gear::Gear::Right as usize] = Some(weapon);
-    target.hero.alt[rules::gear::Gear::Right as usize] = Some(alt_weapon);
-    target.hero.alt_pos[rules::gear::Gear::Right as usize] = [1, 2];
-    target.hero.alt_on = true;
-    target.refit();
+    let right = net::Gear::Right as usize;
+    let (weapon, alt_weapon) = ([410003, 1, 0], [420003, 1, 0]);
+    edit(&mut world, 2, |hero| {
+        hero.worn[right] = Some(weapon);
+        hero.alt = vec![None; net::WORN_SLOTS];
+        hero.alt[right] = Some(alt_weapon);
+        hero.alt_pos = vec![[0, 0]; net::WORN_SLOTS];
+        hero.alt_pos[right] = [1, 2];
+        hero.alt_on = true;
+    });
 
-    // Invisible target is refused with `cannot_view_equip`.
-    target.fight.status.invisible_until = now + 5000.0;
+    world.player(2).fight.status.invisible_until = now + 5000.0;
     world.handle(1, Up::ViewEquip { hero: 2 });
-    let mut saw_refusal = false;
-    while let Ok(msg) = one.try_recv() {
-        if let Down::Notice(line) = msg
-            && line.key == "cannot_view_equip"
-        {
-            saw_refusal = true;
-        }
-    }
-    assert!(saw_refusal);
+    assert!(one.hears(|m| matches!(m, Down::Notice(line) if line.key == "cannot_view_equip")));
 
-    // Visible target returns active (alternate) weapon and position.
+    // It sees the set that is worn.
     world.player(2).fight.status.invisible_until = 0.0;
     world.handle(1, Up::ViewEquip { hero: 2 });
-    let mut got = None;
-    while let Ok(msg) = one.try_recv() {
-        if let Down::PeerEquip(info) = msg {
-            got = Some(info);
-        }
-    }
-    let info = got.expect("expected Down::PeerEquip");
-    assert_eq!(info.name, "Target");
+    let shown = one.try_iter().find_map(|m| match m {
+        Down::PeerEquip(info) => Some(info),
+        _ => None,
+    });
+    let shown = shown.unwrap();
+    assert_eq!(shown.name, "Target");
     assert_eq!(
-        info.worn[rules::gear::Gear::Right as usize],
-        Some(alt_weapon)
+        (shown.worn[right], shown.worn_pos[right]),
+        (Some(alt_weapon), [1, 2])
     );
-    assert_eq!(info.worn_pos[rules::gear::Gear::Right as usize], [1, 2]);
 }
 
 #[test]
@@ -1341,7 +1345,13 @@ fn arena(world: &mut World, gap: i32) -> (MapId, IVec2, IVec2) {
     (map, from, to)
 }
 
-/// Lets what's on its way land.
+/// Heroes 1 and 2, `gap` cells apart where they may fight.
+fn face(world: &mut World, gap: i32) {
+    let (map, from, to) = arena(world, gap);
+    world.put(1, map, from);
+    world.put(2, map, to);
+}
+
 /// Puts player 1 next to the NPC `key`.
 fn stand_by(world: &mut World, key: &str) {
     let npc = &world.npcs[&npc(world, key)];
@@ -1349,6 +1359,7 @@ fn stand_by(world: &mut World, key: &str) {
     world.put(1, map, at);
 }
 
+/// Lets what's on its way land.
 fn land(world: &mut World) {
     let later = world.now() + 3000.0;
     world.fight_tick(later);
@@ -1678,36 +1689,18 @@ fn tree_ranks_teach_skills_and_outlast_a_login() {
 
 #[test]
 fn tree_thorns_strike_back_and_regeneration_heals() {
-    let Some(mut world) = new_world() else { return };
-    let one = join(&mut world, 1, "Striker");
-    let _two = join(&mut world, 2, "Thorny");
-    let (map, from, to) = arena(&mut world, 1);
-    world.put(1, map, from);
-    world.put(2, map, to);
-    let p = world.player(2);
-    p.hero.tree.0.insert("warrior_beyond".into(), 7);
-    p.hero.tree.0.insert("pirate_c3".into(), 1);
-    p.refit();
-    let back = |msg: &Down| {
-        matches!(
-            msg,
-            Down::Struck {
-                id: 1,
-                by: Target::Hero(2),
-                ..
-            }
-        )
+    let Some((mut world, one, _)) = duel(1, &[], &[]) else {
+        return;
     };
-    let mut struck = false;
-    for _ in 0..20 {
-        world.player(1).fight.rest();
-        world.swings(1, Target::Hero(2));
-        land(&mut world);
-        if one.hears(|msg| back(&msg)) {
-            struck = true;
-            break;
-        }
-    }
+    edit(&mut world, 2, |hero| {
+        hero.tree.0.insert("warrior_beyond".into(), 7);
+        hero.tree.0.insert("pirate_c3".into(), 1);
+    });
+    let struck = (0..20).any(|_| {
+        whole(&mut world);
+        swing_at_two(&mut world);
+        struck(&one, 1) > 0
+    });
     assert!(struck, "thorns sent a blow back");
     world.player(2).hero.hp = 1;
     let later = world.now() + 5000.0;
@@ -1959,38 +1952,27 @@ fn prayer_stores_lucky_time_until_the_hero_moves_and_outlasts_a_login() {
 
 #[test]
 fn a_stunned_hero_neither_swings_nor_casts() {
-    let Some(mut world) = new_world() else { return };
-    let _one = join(&mut world, 1, "Dazed");
-    let two = join(&mut world, 2, "Standing");
-    let (map, from, to) = arena(&mut world, 1);
-    world.put(1, map, from);
-    world.put(2, map, to);
-    let now = world.now();
-    let p = world.player(1);
-    p.fight.status.stunned_until = now + 60_000.0;
-    p.fight.rest();
+    const THUNDER: u32 = 1000;
+    let Some((mut world, _, two)) = duel(1, &[THUNDER], &[]) else {
+        return;
+    };
+    world.player(1).fight.status.stunned_until = world.now() + 60_000.0;
     world.swings(1, Target::Hero(2));
-    land(&mut world);
-    assert!(!two.hears(|msg| matches!(msg, Down::Struck { id: 2, .. })));
+    cast_at_two(&mut world, THUNDER);
+    assert_eq!(struck(&two, 2), 0);
 }
 
 #[test]
 fn passives_cannot_be_aimed() {
-    let Some(mut world) = new_world() else { return };
-    let _one = join(&mut world, 1, "Shade");
-    let _two = join(&mut world, 2, "Target");
-    let (map, from, to) = arena(&mut world, 3);
-    world.put(1, map, from);
-    world.put(2, map, to);
-    let p = world.player(1);
-    p.hero.skills = vec![(11990, 0), (12110, 0)];
+    let passives = [11990, 12110];
+    let Some((mut world, ..)) = duel(3, &passives, &[]) else {
+        return;
+    };
     let hp = world.hero(2).hp;
-    let aim = Aim::Role(Target::Hero(2));
-    for skill in [11990, 12110] {
-        world.casts(1, skill, aim);
+    for skill in passives {
+        cast_at_two(&mut world, skill);
         assert_eq!(world.players[&1].fight.next_swing, 0.0);
     }
-    land(&mut world);
     assert_eq!(world.hero(2).hp, hp);
 }
 
@@ -2011,87 +1993,59 @@ fn market_accepts_support_but_rejects_offensive_ground_casts_before_payment() {
 
 #[test]
 fn the_server_decides_what_a_spell_does() {
-    use net::SkillImpact::*;
+    const THUNDER: u32 = 1000;
+    const CURE: u32 = 1005;
+    const FIRE_METEOR: u32 = 1045;
     let Some(mut world) = new_world() else { return };
     let caster = join_class(&mut world, 1, "Caster", net::Role::Player, 100);
     let target = join(&mut world, 2, "Target");
-    let thunder = net::Up::Cast {
-        skill: 1000,
-        aim: Aim::Role(Target::Hero(2)),
-        from: HERE,
-        guards: false,
+    let foe = Aim::Role(Target::Hero(2));
+    // How often it is struck by `casts` of `skill`, the first when it is ready again.
+    let strikes = |world: &mut World, skill, casts| {
+        world.player(1).fight.rest();
+        for _ in 0..casts {
+            world.casts(1, skill, foe);
+        }
+        land(world);
+        struck(&target, 2)
     };
-    // Where heroes may not fight, it hurts no one.
-    world.handle(1, thunder.clone());
-    land(&mut world);
-    assert!(!target.hears(|msg| matches!(msg, Down::Struck { .. })));
+    assert_eq!(
+        strikes(&mut world, THUNDER, 1),
+        0,
+        "heroes may not fight here"
+    );
 
-    let (map, from, to) = arena(&mut world, 8);
-    world.put(1, map, from);
-    world.put(2, map, to);
+    face(&mut world, 8);
     world.player(2).hero.protected_until = world.now() as u64 + 5000;
-    world.player(1).fight.rest();
-    world.handle(1, thunder.clone());
-    land(&mut world);
-    assert!(!target.hears(|msg| matches!(msg, Down::Struck { .. })));
+    assert_eq!(strikes(&mut world, THUNDER, 1), 0, "it is protected");
 
     world.player(2).hero.protected_until = 0;
     let (hp, mp) = (world.hero(2).hp, world.hero(1).mp);
-    world.player(1).fight.rest();
-    world.handle(1, thunder.clone());
+    caster.forget();
+    assert_eq!(strikes(&mut world, THUNDER, 2), 1, "the second is too soon");
     assert!(world.hero(1).mp < mp, "it pays for it");
-    // Too soon again: refused.
-    world.handle(1, thunder.clone());
-    land(&mut world);
-    let struck: Vec<_> = target
-        .try_iter()
-        .filter_map(|msg| match msg {
-            Down::Struck {
-                id: 2,
-                by: Target::Hero(1),
-                damage,
-                hp,
-            } => Some((damage, hp)),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(struck.len(), 1);
-    assert_eq!(struck[0].1, hp - struck[0].0);
-    assert!(caster.hears(|msg| matches!(
-        msg,
+    let damage = caster.try_iter().find_map(|msg| match msg {
         Down::SkillImpact {
             id: 2,
             by: 1,
-            impact: Damage(_),
+            impact: net::SkillImpact::Damage(n),
             ..
-        }
-    )));
+        } => Some(n),
+        _ => None,
+    });
+    assert_eq!(world.hero(2).hp, hp - damage.unwrap());
 
-    // A skill it doesn't know does nothing.
-    world.player(1).fight.rest();
-    world.casts(1, 1045, Aim::Role(Target::Hero(2)));
-    land(&mut world);
-    let late: Vec<_> = target
-        .try_iter()
-        .filter(|msg| matches!(msg, Down::Struck { .. }))
-        .collect();
-    assert!(late.is_empty(), "{late:?}");
+    assert_eq!(strikes(&mut world, FIRE_METEOR, 1), 0, "it doesn't know it");
 
     let max = world.players[&2].stats().max_hp;
     world.player(2).hero.hp = 1;
-    world.player(1).fight.rest();
     world.player(1).fight.status.cooldowns.clear();
-    world.casts(1, 1005, Aim::Role(Target::Hero(2)));
-    land(&mut world);
-    assert!(world.hero(2).hp > 1 && world.hero(2).hp <= max);
+    strikes(&mut world, CURE, 1);
+    assert!((2..=max).contains(&world.hero(2).hp));
 
     world.kill_hero(2, world.now());
-    assert!(target.hears(|msg| matches!(msg, Down::Died(2))));
-    world.player(1).fight.rest();
     world.player(1).fight.status.cooldowns.clear();
-    world.handle(1, thunder);
-    land(&mut world);
-    assert!(!target.hears(|msg| matches!(msg, Down::Struck { .. })));
+    assert_eq!(strikes(&mut world, THUNDER, 1), 0, "it is dead");
 }
 
 #[test]
@@ -2419,73 +2373,41 @@ fn whispers_report_offline_targets_and_exchange_details_across_maps() {
     let Some(mut world) = new_world() else { return };
     let alice = join(&mut world, 1, "Alice");
     let bob = join(&mut world, 2, "Bob");
-    let other_map = data::get()
-        .maps()
-        .map(|(id, _)| id)
-        .find(|&m| m != world.hero(1).map)
-        .unwrap();
-    {
-        let b = world.player(2);
-        b.hero.level = 85;
-        b.hero.face = 12;
-        b.hero.spouse = Some("Alice".into());
-        b.hero.donated = 2_500_000;
-        b.hero.map = other_map;
-    }
-    world.donors.push(net::Donor {
-        name: "Bob".into(),
-        total: 2_500_000,
-        woman: false,
-    });
+    let b = &mut world.player(2).hero;
+    (b.level, b.face, b.map) = (85, 12, map("market"));
+    b.donated = 2_500_000;
+    let (name, total, woman) = ("Bob".into(), 2_500_000, false);
+    world.donors.push(net::Donor { name, total, woman });
+    let details = |inbox: &Inbox| {
+        inbox.try_iter().find_map(|m| match m {
+            Down::WhisperDetails(d) => Some(d),
+            _ => None,
+        })
+    };
 
-    // Whispering an offline hero sends an offline notice.
     world.says(1, net::WHISPER_CHAT, "GhostNobody", "hello");
-    let offline_msgs: Vec<_> = alice.try_iter().collect();
-    assert!(
-        offline_msgs
-            .iter()
-            .any(|m| matches!(m, Down::Notice(line) if line.key == "whisper_offline"))
-    );
-    assert!(
-        offline_msgs
-            .iter()
-            .any(|m| matches!(m, Down::WhisperDetails(d) if d.name == "GhostNobody" && !d.online))
-    );
+    let d = details(&alice).unwrap();
+    assert!(d.name == "GhostNobody" && !d.online);
+    assert!(alice.hears(|m| matches!(m, Down::Notice(line) if line.key == "whisper_offline")));
 
-    // Whispering an online hero delivers the message and exchanges details.
+    // One online hears it, and each learns who the other is.
     world.says(1, net::WHISPER_CHAT, "bob", "hi");
-    let mut alice_details = None;
-    for msg in alice.try_iter() {
-        if let Down::WhisperDetails(d) = msg {
-            alice_details = Some(d);
-        }
-    }
-    let d = alice_details.expect("sender receives target whisper details");
-    assert!(d.online);
-    assert_eq!(
-        (d.id, d.name.as_str(), d.level, d.face, d.nobility_rank),
-        (2, "Bob", 85, 12, 1)
+    let d = details(&alice).unwrap();
+    assert!(d.online && d.name == "Bob");
+    assert_eq!((d.id, d.level, d.face, d.nobility_rank), (2, 85, 12, 1));
+    let heard: Vec<_> = bob.try_iter().collect();
+    assert!(heard.iter().any(|m| matches!(
+        m,
+        Down::Said { channel: net::WHISPER_CHAT, from, to, body }
+            if from == "Alice" && to == "Bob" && body == "hi"
+    )));
+    assert!(
+        heard
+            .iter()
+            .any(|m| matches!(m, Down::WhisperDetails(d) if d.name == "Alice"))
     );
-    let mut bob_said = None;
-    let mut bob_details = None;
-    for msg in bob.try_iter() {
-        match msg {
-            Down::Said {
-                channel: net::WHISPER_CHAT,
-                from,
-                to,
-                body,
-            } => {
-                bob_said = Some((from, to, body));
-            }
-            Down::WhisperDetails(d) => bob_details = Some(d),
-            _ => {}
-        }
-    }
-    assert_eq!(bob_said, Some(("Alice".into(), "Bob".into(), "hi".into())));
-    assert_eq!(bob_details.map(|d| d.name), Some("Alice".into()));
 
-    // Cross-map ViewEquip succeeds for online heroes.
+    // Its gear can be looked at from another map.
     world.handle(1, Up::ViewEquip { hero: 2 });
     assert!(alice.hears(|m| matches!(m, Down::PeerEquip(e) if e.name == "Bob")));
 }
@@ -2543,74 +2465,36 @@ fn swings_and_the_death_lifecycle() {
     let Some(mut world) = new_world() else { return };
     let one = join(&mut world, 1, "First");
     let two = join(&mut world, 2, "Second");
-    let (map, near, away) = arena(&mut world, 6);
-    let close = (-1..=1)
-        .flat_map(|x| (-1..=1).map(move |y| near + IVec2::new(x, y)))
-        .find(|&c| c != near && world.walkable(map, c))
-        .unwrap();
-    world.put(1, map, near);
-    world.put(2, map, away);
-    let swing = Up::Swing {
-        target: Target::Hero(2),
-        action: 0,
-        guards: false,
-    };
-    world.handle(1, swing.clone());
+    face(&mut world, 6);
+    world.swings(1, Target::Hero(2));
     land(&mut world);
-    assert!(
-        !two.hears(|msg| matches!(msg, Down::Struck { .. })),
-        "out of reach"
-    );
-    world.put(2, map, close);
+    assert_eq!(struck(&two, 2), 0, "out of reach");
+    face(&mut world, 1);
     world.player(1).fight.rest();
-    world.handle(1, swing.clone());
-    world.handle(1, swing);
+    one.forget();
+    world.swings(1, Target::Hero(2));
+    world.swings(1, Target::Hero(2));
     land(&mut world);
-    assert_eq!(
-        one.try_iter()
-            .filter(|msg| matches!(
-                msg,
-                Down::Struck {
-                    by: Target::Hero(1),
-                    id: 2,
-                    ..
-                }
-            ))
-            .count(),
-        1
-    );
-    assert_eq!(
-        two.try_iter()
-            .filter(|msg| matches!(
-                msg,
-                Down::Struck {
-                    by: Target::Hero(1),
-                    id: 2,
-                    ..
-                }
-            ))
-            .count(),
-        1
-    );
+    assert_eq!([struck(&one, 2), struck(&two, 2)], [1, 1]);
 
     world.kill_hero(2, world.now());
+    assert!(two.hears(|msg| matches!(msg, Down::Died(2))));
     world.handle(2, Up::Revive);
     assert!(world.players[&2].dead());
-    let saved = world.saved("Second");
-    assert!(saved.died_at > 0);
+    let died_at = world.saved("Second").died_at;
+    assert!(died_at > 0);
 
-    let rejoined = join(&mut world, 3, "second");
-    assert!(
-        matches!(rejoined.try_recv().unwrap(), Down::Welcome { hero, .. } if hero.died_at == saved.died_at)
-    );
+    // It is still dead when it comes back, and has the other client's place.
+    let back = join(&mut world, 3, "second");
+    assert!(back.hears(|m| matches!(m, Down::Welcome { hero, .. } if hero.died_at == died_at)));
     assert!(two.hears(|msg| matches!(msg, Down::Replaced)));
-    let p = world.player(1);
-    (p.hero.profession, p.hero.level, p.hero.mp) = (135, 130, 5000);
-    p.hero.skills.push((1100, 0));
-    p.refit();
-    p.fight.rest();
+    edit(&mut world, 1, |hero| {
+        (hero.profession, hero.level, hero.mp) = (135, 130, 5000);
+        hero.skills.push((1100, 0));
+    });
+    world.player(1).fight.rest();
     world.casts(1, 1100, Aim::Role(Target::Hero(3)));
-    assert!(rejoined.hears(|msg| matches!(msg, Down::Revived(3))));
+    assert!(back.hears(|msg| matches!(msg, Down::Revived(3))));
     world.left(3);
     let _inbox = join(&mut world, 4, "Second");
     assert!(!world.players[&4].dead());
@@ -3222,30 +3106,25 @@ fn shared_bank_persists_and_checks_transfers() {
 fn beautician_changes_face_and_persists() {
     let Some(mut w) = new_world() else { return };
     let id = npc(&w, "beautician");
-    let n = &w.npcs[&id];
-    assert!(n.beautician);
-    let (map, cell) = (n.map, n.cell);
+    let (map, cell) = (w.npcs[&id].map, w.npcs[&id].cell);
+    assert!(w.npcs[&id].beautician);
     assert!(w.map(map).unwrap().at(cell).is_some(), "{map} {cell:?}");
     let inbox = join(&mut w, 1, "Stylist");
     stand_by(&mut w, "beautician");
-    w.handle(1, Up::SetFace(10));
-    assert_eq!(w.hero(1).face, 0);
+    let pick = |w: &mut World, silver, face| {
+        w.player(1).hero.silver = silver;
+        w.handle(1, Up::SetFace(face));
+        (w.hero(1).face, w.hero(1).silver)
+    };
+    assert_eq!(pick(&mut w, 700, 10), (0, 700), "it hasn't asked yet");
     w.handle(1, Up::NpcTalk(id));
     assert!(inbox.hears(|m| matches!(m, Down::FaceOpen)));
-    // Male hero cannot pick a female face or an invalid ID.
-    w.handle(1, Up::SetFace(201));
-    w.handle(1, Up::SetFace(0));
-    w.handle(1, Up::SetFace(108));
-    assert_eq!(w.hero(1).face, 0);
-    // Changing face costs 500 silver.
-    w.handle(1, Up::SetFace(10));
-    assert_eq!(w.hero(1).face, 0);
-    w.player(1).hero.silver = 700;
-    w.handle(1, Up::SetFace(10));
-    assert_eq!(w.hero(1).face, 10);
-    assert_eq!(w.hero(1).silver, 200);
+    for face in [201, 0, 108] {
+        assert_eq!(pick(&mut w, 700, face), (0, 700), "{face} is no man's");
+    }
+    assert_eq!(pick(&mut w, 499, 10), (0, 499));
+    assert_eq!(pick(&mut w, 700, 10), (10, 200));
     assert!(inbox.hears(|m| matches!(m, Down::FaceChanged { id: 1, face: 10 })));
-    w.db.save(&w.players[&1].hero).unwrap();
     assert_eq!(w.saved("Stylist").face, 10);
 }
 
@@ -3253,45 +3132,40 @@ fn beautician_changes_face_and_persists() {
 fn barber_changes_hair_and_dyes_change_color() {
     let Some(mut w) = new_world() else { return };
     let id = npc(&w, "twin_city_barber");
-    let n = &w.npcs[&id];
-    assert!(n.barber);
-    let (map, cell) = (n.map, n.cell);
+    let (map, cell) = (w.npcs[&id].map, w.npcs[&id].cell);
+    assert!(w.npcs[&id].barber);
     assert!(w.map(map).unwrap().at(cell).is_some(), "{map} {cell:?}");
     let inbox = join(&mut w, 1, "Haircut");
     stand_by(&mut w, "twin_city_barber");
     w.handle(1, Up::NpcTalk(id));
-    // Main dialog opens directly on style page 0: 6 styles + Next + Leave = 8 options.
-    assert!(inbox.hears(|m| matches!(m, Down::NpcDialog(d) if d.options.len() == 8)));
-    let reply = |w: &mut World, option: u8| {
-        w.replies(1, option);
-    };
-    // Pick style #42 (option 142): fails without 500 silver, then succeeds keeping black (3).
-    reply(&mut w, 142);
-    assert_eq!(w.hero(1).hair, 0);
-    w.player(1).hero.silver = 700;
-    reply(&mut w, 142);
-    assert_eq!(w.hero(1).hair, 342);
-    assert_eq!(w.hero(1).silver, 200);
+    assert_eq!(
+        dialog(&inbox).options.len(),
+        8,
+        "six styles, next and leave"
+    );
+    // Style 42 for 500, in the black it had.
+    for (silver, hair, left) in [(0, 0, 0), (700, 342, 200)] {
+        w.player(1).hero.silver = silver;
+        w.replies(1, 142);
+        assert_eq!((w.hero(1).hair, w.hero(1).silver), (hair, left));
+        assert_eq!(w.saved("Haircut").hair, hair);
+    }
     assert_eq!(w.players[&1].look.head, 119_342);
     assert!(inbox.hears(|m| matches!(m, Down::HairChanged { id: 1, hair: 342 })));
-    // Dye hair red (1060080 -> color digit 5), violet (1060040 -> 9), white (1060090 -> 4).
-    let p = w.player(1);
-    p.hero.bag[0] = Some([1_060_080, 1, 0]);
-    p.hero.bag[1] = Some([1_060_040, 1, 0]);
-    p.hero.bag[2] = Some([1_060_090, 1, 0]);
-    w.handle(1, Up::Use(net::Spot::Bag(0)));
-    assert_eq!(w.hero(1).hair, 542);
-    assert_eq!(w.hero(1).bag[0], None);
-    assert_eq!(w.players[&1].look.head, 119_542);
-    w.handle(1, Up::Use(net::Spot::Bag(1)));
-    assert_eq!(w.hero(1).hair, 942);
-    w.handle(1, Up::Use(net::Spot::Bag(2)));
-    assert_eq!(w.hero(1).hair, 442);
-    // Same color dye is not consumed.
-    w.player(1).hero.bag[0] = Some([1_060_090, 1, 0]);
-    w.handle(1, Up::Use(net::Spot::Bag(0)));
-    assert_eq!(w.hero(1).bag[0], Some([1_060_090, 1, 0]));
-    w.db.save(&w.players[&1].hero).unwrap();
+    // Red, violet and white; the colour it has already isn't used up.
+    for (dye, hair, left) in [
+        (1_060_080, 542, 0),
+        (1_060_040, 942, 0),
+        (1_060_090, 442, 0),
+        (1_060_090, 442, 1),
+    ] {
+        w.player(1).hero.bag[0] = Some([dye, 1, 0]);
+        w.handle(1, Up::Use(net::Spot::Bag(0)));
+        assert_eq!(w.hero(1).hair, hair);
+        assert_eq!(w.players[&1].look.head, 119_000 + u32::from(hair));
+        assert_eq!(w.hero(1).bag[0].iter().count(), left);
+    }
+    w.save_all();
     assert_eq!(w.saved("Haircut").hair, 442);
 }
 
@@ -4053,93 +3927,52 @@ fn a_steed_sits_where_its_rider_gets_off_until_it_is_left_or_fought_by() {
 
 #[test]
 fn monster_step_converges_and_respects_leash_and_walls() {
-    let mut s = 0x9001u64;
-    let mut next = || {
-        s = s.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = s;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    };
+    let mut below = random(0x9001);
     for _ in 0..150 {
-        let (w, h) = (25, 25);
-        let blocked: Vec<bool> = (0..(w * h) as usize).map(|_| next() % 4 == 0).collect();
-        let map = Map {
-            width: w,
-            height: h,
-            blocked,
-            water: vec![false; (w * h) as usize],
-            altitude: vec![0; (w * h) as usize],
-            region: vec![1; (w * h) as usize],
-        };
+        let mut map = open_map(25, 25);
+        map.blocked.fill_with(|| below(4) == 0);
         let home = IVec2::new(12, 12);
-        let from = IVec2::new((next() % w as u64) as i32, (next() % h as u64) as i32);
-        let to = IVec2::new((next() % w as u64) as i32, (next() % h as u64) as i32);
-        let reach = 1 + (next() % 4) as i32;
+        let [from, to] = [(); 2].map(|_| IVec2::new(below(25), below(25)));
+        let reach = 1 + below(4);
         if !map.walkable(from) || far(home, from) > LEASH {
-            continue;
-        }
-        if far(from, to) <= reach || far(home, to) > LEASH + reach {
-            assert_eq!(map.monster_step(from, to, reach, home, &held([])), None);
             continue;
         }
         let mut cell = from;
         let mut visited = HashSet::from([cell]);
-        if let Some(first) = map.monster_step(cell, to, reach, home, &held([])) {
-            assert_eq!(far(cell, first), 1);
-            assert!(map.walkable(first));
-            assert!(far(home, first) <= LEASH);
-            cell = first;
-            visited.insert(cell);
-            while far(cell, to) > reach {
-                let step = map
-                    .monster_step(cell, to, reach, home, &held([]))
-                    .expect("path must continue to target");
-                assert_eq!(far(cell, step), 1);
-                assert!(map.walkable(step));
-                assert!(far(home, step) <= LEASH);
-                assert!(visited.insert(step), "monster_step cycled");
-                cell = step;
-            }
+        while let Some(next) = map.monster_step(cell, to, reach, home, &held([])) {
+            assert_eq!(far(cell, next), 1);
+            assert!(map.walkable(next) && far(home, next) <= LEASH);
+            assert!(visited.insert(next), "it goes in circles");
+            cell = next;
         }
+        let near = far(from, to) <= reach || far(home, to) > LEASH + reach;
+        assert!(!near || cell == from, "it had nowhere to go");
+        assert!(cell == from || far(cell, to) <= reach, "it stopped halfway");
     }
 }
 
 #[test]
 fn blocks_spatial_index_matches_naive_scan() {
-    let mut s = 0x9002u64;
-    let mut next = || {
-        s = s.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = s;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
-    };
-    let maps = [
-        MapId::by_key("twin_city").unwrap(),
-        MapId::by_key("market").unwrap(),
-    ];
+    let mut below = random(0x9002);
+    let maps = [map("twin_city"), map("market")];
     let mut blocks = Blocks::default();
     let mut truth: HashMap<u32, (MapId, IVec2)> = HashMap::new();
     for _ in 0..1500 {
-        let id = (next() % 80) as u32;
-        let m = maps[(next() as usize) % maps.len()];
-        let c = IVec2::new((next() % 120) as i32 - 60, (next() % 120) as i32 - 60);
-        match next() % 4 {
-            0 => {
-                if let Some((om, oc)) = truth.insert(id, (m, c)) {
-                    blocks.move_role(id, (om, oc), (m, c));
-                } else {
-                    blocks.insert(id, m, c);
-                }
-            }
+        let id = below(80) as u32;
+        let m = maps[below(2) as usize];
+        let c = IVec2::new(below(120) - 60, below(120) - 60);
+        match below(4) {
+            0 => match truth.insert(id, (m, c)) {
+                Some(from) => blocks.move_role(id, from, (m, c)),
+                None => blocks.insert(id, m, c),
+            },
             1 => {
-                if let Some((om, oc)) = truth.remove(&id) {
-                    blocks.remove(id, om, oc);
+                if let Some((m, c)) = truth.remove(&id) {
+                    blocks.remove(id, m, c);
                 }
             }
             _ => {
-                let reach = (next() % 40) as i32;
+                let reach = below(40);
                 let mut got: Vec<_> = blocks.near(m, c, reach).collect();
                 let near = truth
                     .iter()
@@ -4159,68 +3992,47 @@ fn blocks_spatial_index_matches_naive_scan() {
 
 #[test]
 fn elevation_limits_for_walk_jump_and_monsters() {
-    let (w, h) = (25, 10);
-    let mut altitude = vec![0i16; (w * h) as usize];
-    let set = |alt: &mut [i16], x: i32, y: i32, v: i16| alt[(y * w + x) as usize] = v;
-    // Row y = 1: stairs going up by 20 per cell (walkable).
-    for x in 1..=5 {
-        set(&mut altitude, x, 1, (x * 20) as i16);
-    }
-    // Row y = 3: sheer cliff of +26 at x = 2 (unwalkable by foot, jumpable).
-    for x in 2..w {
-        set(&mut altitude, x, 3, 26);
-    }
-    // Row y = 5: 201-high ridge at x = 4, flat 0 on both sides (blocks jumps across).
-    set(&mut altitude, 4, 5, 201);
-    // Row y = 7: 200-high plateau at x = 6 (jumpable), 201-high peak at x = 8 (not jumpable).
-    set(&mut altitude, 6, 7, 200);
-    set(&mut altitude, 8, 7, 201);
-
-    let region = rules::geo::regions(w, h, |c| {
-        Some(i32::from(altitude[(c.y * w + c.x) as usize]))
+    let mut map = open_map(25, 10);
+    map.altitude = vec![0; 250];
+    let mut raise = |x: i32, y: i32, to| map.altitude[(y * 25 + x) as usize] = to;
+    // Stairs of 20 a cell; a cliff of 26; a ridge of 201; a plateau of 200 before a peak of 201.
+    (1..=5).for_each(|x| raise(x, 1, x as i16 * 20));
+    (2..25).for_each(|x| raise(x, 3, 26));
+    raise(4, 5, 201);
+    raise(6, 7, 200);
+    raise(8, 7, 201);
+    map.region = rules::geo::regions(25, 10, |c| {
+        Some(i32::from(map.altitude[(c.y * 25 + c.x) as usize]))
     });
-    let map = Map {
-        width: w,
-        height: h,
-        blocked: vec![false; (w * h) as usize],
-        water: vec![false; (w * h) as usize],
-        altitude,
-        region,
-    };
 
-    // Walking/running: <= 25 per step, including multi-cell stairs in one packet.
-    assert!(map.can_walk(IVec2::new(0, 1), IVec2::new(1, 1)));
-    assert!(map.can_walk(IVec2::new(0, 1), IVec2::new(4, 1)));
-    // Sheer cliff of +26 (and -26 down) is rejected for walking, even in a single step.
-    assert!(!map.can_walk(IVec2::new(1, 3), IVec2::new(2, 3)));
-    assert!(!map.can_walk(IVec2::new(2, 3), IVec2::new(1, 3)));
-    // Jumping: <= 200 over the highest cell on the line, range <= 16, dropping any height ok.
-    assert!(map.can_jump(IVec2::new(1, 3), IVec2::new(2, 3)));
-    assert!(map.can_jump(IVec2::new(2, 7), IVec2::new(6, 7)));
-    assert!(!map.can_jump(IVec2::new(2, 7), IVec2::new(8, 7)));
-    assert!(!map.can_jump(IVec2::new(2, 5), IVec2::new(6, 5)));
-    assert!(map.can_jump(IVec2::new(8, 7), IVec2::new(2, 7)));
-    assert!(map.can_jump(IVec2::new(0, 0), IVec2::new(16, 0)));
-    assert!(!map.can_jump(IVec2::new(0, 0), IVec2::new(17, 0)));
-    // Monsters also cannot step straight up a cliff.
-    let cliff_wall = Map {
-        width: 10,
-        height: 10,
-        blocked: vec![false; 100],
-        water: vec![false; 100],
-        altitude: (0..100).map(|i| if i % 10 >= 5 { 30 } else { 0 }).collect(),
-        region: vec![1; 100],
-    };
-    assert_eq!(
-        cliff_wall.monster_step(
-            IVec2::new(4, 5),
-            IVec2::new(7, 5),
-            1,
-            IVec2::new(4, 5),
-            &held([])
-        ),
-        None
-    );
+    // On foot 25 up or down each cell, however many cells at once.
+    for (y, from, to, walks) in [
+        (1, 0, 1, true),
+        (1, 0, 4, true),
+        (3, 1, 2, false),
+        (3, 2, 1, false),
+    ] {
+        assert_eq!(map.can_walk(IVec2::new(from, y), IVec2::new(to, y)), walks);
+    }
+    // A jump goes 16 cells far and 200 up over the highest on its way, and down from any height.
+    for (y, from, to, jumps) in [
+        (3, 1, 2, true),
+        (7, 2, 6, true),
+        (7, 2, 8, false),
+        (7, 8, 2, true),
+        (5, 2, 6, false),
+        (0, 0, 16, true),
+        (0, 0, 17, false),
+    ] {
+        let jumped = map.can_jump(IVec2::new(from, y), IVec2::new(to, y));
+        assert_eq!(jumped, jumps, "{from} to {to} at {y}");
+    }
+    // Nor does a monster step up a cliff.
+    let mut cliff = open_map(10, 10);
+    cliff.altitude = (0..100).map(|i| if i % 10 >= 5 { 30 } else { 0 }).collect();
+    let from = IVec2::new(4, 5);
+    let step = cliff.monster_step(from, IVec2::new(7, 5), 1, from, &held([]));
+    assert_eq!(step, None);
 }
 
 fn cast_at(world: &mut World, skill: u32, aim: Aim) {
@@ -4302,136 +4114,84 @@ fn super_cyclone_arms_a_trojan_with_epic_weapons_while_it_lasts() {
 
 #[test]
 fn trojan_epic_skills_hit_once_and_advance_as_expected() {
+    const FATAL_CROSS: u32 = 11980;
+    const MORTAL_STRIKE: u32 = 11990;
+    const TWILIGHT_DANCE: u32 = 12070;
     let Some(mut world) = new_world() else { return };
     let one = join(&mut world, 1, "Trojan");
     let two = join(&mut world, 2, "Near");
     let three = join(&mut world, 3, "Far");
     let (map, from, _) = arena(&mut world, 1);
     world.put(1, map, from);
-    world.put(2, map, from + IVec2::new(1, 0));
-    world.put(3, map, from + IVec2::new(3, 0));
     let p = world.player(1);
-    p.hero.worn[rules::gear::Gear::Right as usize] = Some([614013, 1, 0]);
-    p.hero.worn[rules::gear::Gear::Left as usize] = Some([614013, 1, 0]);
-    p.hero.skills = vec![(11980, 0), (11990, 0), (12070, 0)];
-    p.refit();
-    for id in [2, 3] {
-        world.player(id).hero.hp = 50_000;
+    for hand in [net::Gear::Right, net::Gear::Left] {
+        p.hero.worn[hand as usize] = Some([614013, 1, 0]);
     }
-
-    // Mortal Strike (11990): when it triggers on a swing, the primary target takes 1 hit, not 2.
-    world.rng = 0;
-    let mut triggered = false;
-    for _ in 0..40 {
-        one.forget();
-        two.forget();
-        three.forget();
-        for id in [2, 3] {
+    p.hero.skills = [FATAL_CROSS, MORTAL_STRIKE, TWILIGHT_DANCE]
+        .map(|s| (s, 0))
+        .to_vec();
+    p.refit();
+    // Both whole and so far east of the trojan, who is ready again.
+    let set = |world: &mut World, far: [i32; 2]| {
+        world.player(1).fight.rest();
+        for (id, east) in [2, 3].into_iter().zip(far) {
+            world.put(id, map, from + IVec2::X * east);
             world.player(id).hero.hp = 50_000;
         }
-        world.player(1).fight.rest();
+        [&one, &two, &three].into_iter().for_each(Inbox::forget);
+    };
+    let hits = || [struck(&two, 2), struck(&three, 3)];
+    let east = |cells: i32| Aim::Ground((from + IVec2::X * cells).as_vec2().to_array());
+
+    // Mortal Strike spares the one swung at a second blow.
+    world.rng = 0;
+    let strikes = (0..40).any(|_| {
+        set(&mut world, [1, 3]);
         world.swings(1, Target::Hero(2));
-        let cast_passive = one.hears(|m| matches!(m, Down::Cast { skill: 11990, .. }));
+        let strikes = one.hears(|m| {
+            matches!(
+                m,
+                Down::Cast {
+                    skill: MORTAL_STRIKE,
+                    ..
+                }
+            )
+        });
         land(&mut world);
-        if cast_passive {
-            let near_hits = two
-                .try_iter()
-                .filter(|m| matches!(m, Down::Struck { id: 2, .. }))
-                .count();
-            let far_hits = three
-                .try_iter()
-                .filter(|m| matches!(m, Down::Struck { id: 3, .. }))
-                .count();
-            assert_eq!(
-                near_hits, 1,
-                "primary target must not take both normal and passive damage"
-            );
-            assert_eq!(
-                far_hits, 1,
-                "nearby target within range must take passive damage"
-            );
-            triggered = true;
-            break;
-        }
-    }
-    assert!(triggered, "Mortal Strike should trigger within 40 swings");
+        strikes
+    });
+    assert!(strikes && hits() == [1, 1]);
 
-    // Twilight Dance (12070): 3 waves advance along the aimed direction.
-    world.put(2, map, from + IVec2::new(3, 0));
-    world.put(3, map, from + IVec2::new(15, 0));
-    for id in [2, 3] {
-        world.player(id).hero.hp = 50_000;
-    }
-    two.forget();
-    three.forget();
-    world.player(1).fight.rest();
-    world.casts(
-        1,
-        12070,
-        Aim::Ground((from + IVec2::new(12, 0)).as_vec2().to_array()),
-    );
-    let t0 = world.now();
-    world.fight_tick(t0 + 550.0);
-    assert!(
-        two.hears(|m| matches!(m, Down::Struck { id: 2, .. })),
-        "wave 1 hits near target"
-    );
-    assert!(
-        !three.hears(|m| matches!(m, Down::Struck { id: 3, .. })),
-        "wave 1 must not hit wave 3 target"
-    );
-    world.fight_tick(t0 + 1100.0);
-    world.fight_tick(t0 + 1600.0);
-    assert!(
-        three.hears(|m| matches!(m, Down::Struck { id: 3, .. })),
-        "wave 3 hits far target"
-    );
+    // Twilight Dance goes out in three waves.
+    set(&mut world, [3, 15]);
+    world.casts(1, TWILIGHT_DANCE, east(12));
+    let now = world.now();
+    world.fight_tick(now + 550.0);
+    let first = hits();
+    assert!(first[0] > 0 && first[1] == 0, "{first:?}");
+    world.fight_tick(now + 1100.0);
+    world.fight_tick(now + 1600.0);
+    assert!(hits()[1] > 0);
 
-    // Fatal Cross (11980): hits within outward leg (13 paces), not at 18 paces.
-    world.put(2, map, from + IVec2::new(10, 0));
-    world.put(3, map, from + IVec2::new(18, 0));
-    for id in [2, 3] {
-        world.player(id).hero.hp = 50_000;
-    }
-    two.forget();
-    three.forget();
-    world.player(1).fight.rest();
-    world.casts(
-        1,
-        11980,
-        Aim::Ground((from + IVec2::new(20, 0)).as_vec2().to_array()),
-    );
+    // Fatal Cross goes 13 paces out.
+    set(&mut world, [10, 18]);
+    world.casts(1, FATAL_CROSS, east(20));
     land(&mut world);
-    assert!(
-        two.hears(|m| matches!(m, Down::Struck { id: 2, .. })),
-        "Fatal Cross hits target at 10 paces"
-    );
-    assert!(
-        !three.hears(|m| matches!(m, Down::Struck { id: 3, .. })),
-        "Fatal Cross does not hit beyond 13 paces"
-    );
+    let hits = hits();
+    assert!(hits[0] > 0 && hits[1] == 0, "{hits:?}");
 }
 
 #[test]
 fn heroes_trade_blows_from_as_far_as_their_weapons_reach() {
-    let Some(mut world) = new_world() else { return };
-    let _one = join(&mut world, 1, "First");
-    let _two = join(&mut world, 2, "Second");
-    // Spears: both swing, and both blows land.
-    let (map, near, away) = arena(&mut world, 3);
-    world.put(1, map, near);
-    world.put(2, map, away);
-    for id in [1, 2] {
-        let p = world.player(id);
-        p.hero.worn[rules::gear::Gear::Right as usize] = Some([560009, 1, 0]);
-        p.refit();
-        p.hero.hp = p.stats().max_hp;
-    }
+    let Some((mut world, ..)) = duel(3, &[], &[560]) else {
+        return;
+    };
+    let spear = world.hero(1).worn.clone();
+    edit(&mut world, 2, |hero| hero.worn = spear);
+    whole(&mut world);
     let hp = [1, 2].map(|id| world.hero(id).hp);
-    for (id, foe) in [(1, 2), (2, 1)] {
-        let target = Target::Hero(foe);
-        world.swings(id, target);
-    }
+    world.swings(1, Target::Hero(2));
+    world.swings(2, Target::Hero(1));
     land(&mut world);
     for (id, hp) in [1, 2].into_iter().zip(hp) {
         assert!(world.hero(id).hp < hp, "{id} was hit");
@@ -4471,96 +4231,63 @@ fn a_dash_may_start_from_anywhere_along_the_jump_under_way() {
 
 #[test]
 fn broadcast_queue_charges_silver_persists_promotes_and_releases() {
+    use net::BroadcastAct::*;
     let Some(mut world) = new_world() else { return };
     let alice = join(&mut world, 1, "Alice");
     let bob = join(&mut world, 2, "Bob");
-    world.player(1).hero.silver = 100_000;
-    world.player(2).hero.silver = 100_000;
-    // No level restriction: level 1 hero can broadcast immediately.
-    edit(&mut world, 1, |hero| hero.level = 1);
-
-    for i in 0..7 {
-        world.handle(
-            2,
-            Up::Broadcast(net::BroadcastAct::Send {
-                body: format!("Bob {i}"),
-            }),
-        );
+    // Whoever has the silver may: it takes no level.
+    for id in [1, 2] {
+        assert_eq!(world.hero(id).level, 1);
+        world.player(id).hero.silver = 100_000;
     }
-    world.handle(
-        1,
-        Up::Broadcast(net::BroadcastAct::Send {
-            body: "Alice msg".into(),
-        }),
-    );
-    assert_eq!(world.hero(1).silver, 90_000);
-    let (_, total, page) = world.broadcasts.page(0, None);
-    assert_eq!(total, 8);
-    let alice_id = page[7].id;
-    assert_eq!(page[7].position, 7);
+    let act = |world: &mut World, id, act| {
+        world.handle(id, Up::Broadcast(act));
+        (world.hero(id).silver, world.broadcasts.page(0, None).2)
+    };
+    let send = |world: &mut World, id, body: &str| act(world, id, Send { body: body.into() });
+    for i in 0..7 {
+        send(&mut world, 2, &format!("Bob {i}"));
+    }
+    let (silver, page) = send(&mut world, 1, "Alice msg");
+    assert_eq!((silver, page.len(), page[7].position), (90_000, 8, 7));
+    let id = page[7].id;
+    let kept = world.db.broadcasts().unwrap();
+    assert_eq!((kept.len(), kept[7].body.as_str()), (8, "Alice msg"));
 
-    let persisted = world.db.broadcasts().unwrap();
-    assert_eq!(persisted.len(), 8);
-    assert_eq!(persisted[7].body, "Alice msg");
+    // Five places up for 10,000, or to the top for 30,000; only one's own.
+    let (silver, page) = act(&mut world, 1, Urgent { id });
+    assert_eq!((silver, page[2].id, page[2].addition), (80_000, id, 10_000));
+    let (silver, page) = act(&mut world, 1, UrgentTop { id });
+    assert_eq!((silver, page[0].id, page[0].addition), (50_000, id, 40_000));
+    assert_eq!(act(&mut world, 2, UrgentTop { id }).0, 30_000);
 
-    // Urgent +5 moves from rank 8 (pos 7) to rank 3 (pos 2) for 10,000 silver.
-    world.handle(1, Up::Broadcast(net::BroadcastAct::Urgent { id: alice_id }));
-    assert_eq!(world.hero(1).silver, 80_000);
-    let (_, _, page) = world.broadcasts.page(0, None);
-    assert_eq!(page[2].id, alice_id);
-    assert_eq!(page[2].addition, 10_000);
-
-    // Urgent top moves to rank 1 (pos 0) for 30,000 silver.
-    world.handle(
-        1,
-        Up::Broadcast(net::BroadcastAct::UrgentTop { id: alice_id }),
-    );
-    assert_eq!(world.hero(1).silver, 50_000);
-    let (_, _, page) = world.broadcasts.page(0, None);
-    assert_eq!(page[0].id, alice_id);
-    assert_eq!(page[0].addition, 40_000);
-
-    // Non-owner cannot promote Alice's broadcast.
-    world.handle(
-        2,
-        Up::Broadcast(net::BroadcastAct::UrgentTop { id: alice_id }),
-    );
-    assert_eq!(world.hero(2).silver, 30_000);
-
-    // First tick releases Alice's message to everyone.
+    // One goes out each minute, to everyone.
     world.tick_broadcasts(1_000.0);
     for rx in [&alice, &bob] {
-        assert!(rx.hears(|m| matches!(m, Down::Said { channel: net::BROADCAST_CHAT, from, body, .. } if from == "Alice" && body == "Alice msg")));
+        assert!(rx.hears(|m| matches!(
+            m,
+            Down::Said { channel: net::BROADCAST_CHAT, from, body, .. }
+                if from == "Alice" && body == "Alice msg"
+        )));
     }
-
-    // Next release waits 60s.
-    world.tick_broadcasts(59_000.0);
-    assert_eq!(world.broadcasts.page(0, None).1, 7);
-    world.tick_broadcasts(61_000.0);
-    assert_eq!(world.broadcasts.page(0, None).1, 6);
+    for (now, left) in [(59_000.0, 7), (61_000.0, 6)] {
+        world.tick_broadcasts(now);
+        assert_eq!(world.broadcasts.page(0, None).1, left);
+    }
 }
 
 #[test]
 fn broadcast_rejects_empty_too_long_and_poor() {
     let Some(mut world) = new_world() else { return };
     let rx = join(&mut world, 1, "Hero");
-    world.player(1).hero.silver = 9_999;
-    world.handle(
-        1,
-        Up::Broadcast(net::BroadcastAct::Send { body: "   ".into() }),
-    );
-    world.handle(
-        1,
-        Up::Broadcast(net::BroadcastAct::Send {
-            body: "x".repeat(net::BROADCAST_MAX_CHARS + 1),
-        }),
-    );
-    world.handle(
-        1,
-        Up::Broadcast(net::BroadcastAct::Send { body: "Hi".into() }),
-    );
-    assert_eq!(world.broadcasts.page(0, None).1, 0);
-    assert_eq!(world.hero(1).silver, 9_999);
+    let long = "x".repeat(net::BROADCAST_MAX_CHARS + 1);
+    for (silver, body) in [(100_000, "   "), (100_000, &long), (9_999, "Hi")] {
+        world.player(1).hero.silver = silver;
+        let body = body.into();
+        world.handle(1, Up::Broadcast(net::BroadcastAct::Send { body }));
+        assert_eq!(world.broadcasts.page(0, None).1, 0);
+        assert_eq!(world.hero(1).silver, silver);
+    }
     assert!(rx.hears(|m| matches!(m, Down::Notice(_))));
 }
 

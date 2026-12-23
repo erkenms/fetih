@@ -2709,11 +2709,11 @@ impl World {
             }
             if !self.edit_items(conn, |hero| {
                 hero.silver -= Look::HAIR_PRICE;
+                hero.hair = hair;
                 true
             }) {
                 return;
             }
-            self.player(conn).hero.hair = hair;
             self.refresh_look(conn);
             self.players[&conn].tell(Down::HairChanged { id: conn, hair });
         }
@@ -3508,13 +3508,12 @@ impl World {
                 }
                 if !self.edit_items(conn, |hero| {
                     hero.silver -= rules::hero::Look::FACE_PRICE;
+                    hero.face = face;
                     true
                 }) {
                     return;
                 }
-                let p = self.player(conn);
-                p.hero.face = face;
-                let team = p.team;
+                let team = self.players[&conn].team;
                 self.tell_near(conn, Down::FaceChanged { id: conn, face });
                 if let Some(leader) = team {
                     self.send_team(leader);
