@@ -210,6 +210,12 @@ pub(super) struct Marks {
     pub steady_at: f64,
 }
 
+impl Marks {
+    pub fn ailing(&self) -> bool {
+        self.poison.is_some() || self.bleed.is_some()
+    }
+}
+
 /// Bleeding: `bite` life each `BLEED_EVERY_MS`, `left` more times, for hero `by`'s blow.
 #[derive(Clone, Copy)]
 pub(super) struct Bleed {
@@ -877,6 +883,7 @@ impl World {
         if m.hp == 0 {
             (m.died, m.target, m.noticed, m.returning) = (now, None, None, false);
             m.marks = Marks::default();
+            self.busy.insert(id);
         } else if !passive && m.target.is_none() && self.players.contains_key(&by) {
             // It turns on what hit it.
             (m.target, m.returning) = (Some(by), false);
@@ -3199,29 +3206,20 @@ impl World {
         for id in ids {
             self.hero_tick(id, now);
         }
-        let poisoned: Vec<u32> = self
-            .monsters
-            .iter()
-            .filter_map(|(&id, m)| m.marks.poison.is_some().then_some(id))
+        let busy = self.busy.iter().copied();
+        let ailing: Vec<u32> = busy
+            .filter(|id| self.monsters.get(id).is_some_and(|m| m.marks.ailing()))
             .collect();
-        for id in poisoned {
+        for id in ailing {
             let m = self.monsters.get_mut(&id).unwrap();
-            let Some((poison, by)) = m.marks.poison else {
-                continue;
-            };
-            let mut slot = Some(poison);
-            let bite = Poison::tick(&mut slot, m.hp, now);
-            m.marks.poison = slot.map(|p| (p, by));
-            if let Some(bite) = bite {
-                self.hurt_monster(by, id, bite, None, true, false);
+            if let Some((poison, by)) = m.marks.poison {
+                let mut slot = Some(poison);
+                let bite = Poison::tick(&mut slot, m.hp, now);
+                m.marks.poison = slot.map(|p| (p, by));
+                if let Some(bite) = bite {
+                    self.hurt_monster(by, id, bite, None, true, false);
+                }
             }
-        }
-        let bleeding: Vec<u32> = self
-            .monsters
-            .iter()
-            .filter_map(|(&id, m)| m.marks.bleed.is_some().then_some(id))
-            .collect();
-        for id in bleeding {
             let m = self.monsters.get_mut(&id).unwrap();
             if let Some((bite, by)) = Bleed::tick(&mut m.marks.bleed, now) {
                 self.hurt_monster(by, id, bite, None, false, false);

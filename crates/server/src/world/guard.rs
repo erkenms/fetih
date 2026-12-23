@@ -125,6 +125,11 @@ impl Duty {
         self.target == Some(Target::Hero(q))
     }
 
+    /// Whether it is after someone, or away from its post since it was.
+    pub fn busy(&self) -> bool {
+        self.target.is_some() || self.roused
+    }
+
     /// Of a guard standing the way of `dir`.
     pub fn facing(dir: u8) -> Self {
         Self {

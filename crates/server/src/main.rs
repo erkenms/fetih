@@ -314,7 +314,19 @@ mod tests {
         assert_eq!(refused(net::recv(&mut client).unwrap()), "name_rules");
         net::send(&mut client, &create("Bir")).unwrap();
         let joined = world.recv_timeout(LOGIN_WAIT).unwrap();
-        assert!(matches!(&joined, Event::Joined { conn: 7, name, .. } if name == "Bir"));
+        let Event::Joined {
+            conn: 7, name, out, ..
+        } = joined
+        else {
+            panic!("it never joined");
+        };
+        assert_eq!(name, "Bir");
+        for key in ["one", "two"] {
+            out.tell(&Down::Refused(key.into()));
+        }
+        out.flush();
+        assert_eq!(refused(net::recv(&mut client).unwrap()), "one");
+        assert_eq!(refused(net::recv(&mut client).unwrap()), "two");
 
         // Now it plays: the world hears it until it goes.
         net::send(&mut client, &Up::Ping).unwrap();
@@ -329,6 +341,11 @@ mod tests {
         // It goes silent, its network gone.
         let left = world.recv_timeout(LOGIN_WAIT).unwrap();
         assert!(matches!(left, Event::Left { conn: 7 }));
+        // Told why it's cut off, then it is.
+        out.tell(&Down::Replaced);
+        drop(out);
+        assert!(matches!(net::recv(&mut client).unwrap(), Down::Replaced));
+        assert!(net::recv::<Down>(&mut client).is_err());
         drop(client);
 
         let (mut client, _world) = connect(&kept.file());

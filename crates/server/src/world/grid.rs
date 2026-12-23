@@ -6,7 +6,7 @@ use std::hash::{BuildHasherDefault, Hasher};
 use data::MapId;
 use glam::IVec2;
 
-use super::far;
+use super::{VIEW, far};
 
 /// Maps and sets keyed by our own ids and cells, which no player picks: a multiplication
 /// spreads them well enough, many times quicker than the standard hash.
@@ -80,6 +80,21 @@ impl Blocks {
             .flatten()
             .copied()
             .filter(move |&(_, at)| far(at, cell) <= reach)
+    }
+
+    /// The roles within `VIEW` cells of any of `others`, and some a little farther.
+    pub fn near_any(&self, others: &Blocks) -> impl Iterator<Item = u32> {
+        const WIDE: IVec2 = IVec2::splat(VIEW / BLOCK);
+        let mut areas = HashSet::<_, BuildHasherDefault<IdHasher>>::default();
+        for (&(map, block), _) in others.0.iter().filter(|(_, roles)| !roles.is_empty()) {
+            let area = block.div_euclid(WIDE);
+            for y in -1..=1 {
+                areas.extend((-1..=1).map(|x| (map, area + IVec2::new(x, y))));
+            }
+        }
+        let near = self.0.iter();
+        near.filter(move |((map, block), _)| areas.contains(&(*map, block.div_euclid(WIDE))))
+            .flat_map(|(_, roles)| roles.iter().map(|&(id, _)| id))
     }
 
     #[cfg(test)]

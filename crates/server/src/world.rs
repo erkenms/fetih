@@ -438,6 +438,19 @@ impl Monster {
         (self.cell, self.stepped) = (cell, now);
     }
 
+    /// Whether it has something to do though no hero is near: to rise again, bleed or mend, to
+    /// go after someone or back home, or to leave.
+    fn busy(&self) -> bool {
+        self.hp == 0
+            || self.marks.ailing()
+            || self.target.is_some()
+            || self.noticed.is_some()
+            || self.returning
+            || self.leaves.is_finite()
+            || self.duty.busy()
+            || (self.kind.guard && self.hp < self.life)
+    }
+
     /// Where one who first sees it at `now` sees it walk from: still on its last step, or
     /// standing.
     fn seen_from(&self, now: f64) -> IVec2 {
@@ -667,6 +680,8 @@ pub struct World {
     player_blocks: Blocks,
     monsters: IdMap<u32, Monster>,
     monster_blocks: Blocks,
+    /// Those that take their turn even with no hero near.
+    busy: IdSet,
     npcs: IdMap<u32, Npc>,
     npc_blocks: Blocks,
     /// Occupied booth carpet NPC ID -> (owner connection ID, hawk message).
@@ -758,6 +773,7 @@ impl World {
             player_blocks: Blocks::default(),
             monsters: IdMap::default(),
             monster_blocks: Blocks::default(),
+            busy: IdSet::default(),
             npcs: IdMap::default(),
             npc_blocks: Blocks::default(),
             booth_by_npc: IdMap::default(),
@@ -963,6 +979,7 @@ impl World {
             return;
         };
         self.monsters.get_mut(&id).unwrap().leaves = now + KING_STAYS_MS;
+        self.busy.insert(id);
         let heroes: Vec<u32> = self
             .players
             .iter()
@@ -1514,43 +1531,59 @@ impl World {
         for id in expired {
             self.remove_ground(id);
         }
-        let peopled: HashSet<MapId> = self.players.values().map(|p| p.hero.map).collect();
-        let ids: Vec<u32> = self
-            .monsters
-            .iter()
-            .filter_map(|(&id, m)| {
-                ((m.hp == 0 && now - m.died >= self.spawns[m.spawn].respawn_ms)
-                    || (m.hp > 0 && peopled.contains(&m.map) && !m.kind.passive))
-                    .then_some(id)
-            })
-            .collect();
-        for id in ids {
+        // Who has no hero near and nothing going on rests.
+        let mut awake = std::mem::take(&mut self.busy);
+        awake.extend(self.monster_blocks.near_any(&self.player_blocks));
+        for id in awake {
+            self.monster_turn(id, now);
+            if self.monsters.get(&id).is_some_and(Monster::busy) {
+                self.busy.insert(id);
+            }
+        }
+    }
+
+    fn monster_turn(&mut self, id: u32, now: f64) {
+        let Some(m) = self.monsters.get(&id) else {
+            return;
+        };
+        if m.hp == 0 {
+            let spawn = m.spawn;
+            let Spawn {
+                respawn_ms,
+                dir,
+                once,
+                ..
+            } = self.spawns[spawn];
+            if now - m.died < respawn_ms {
+                return;
+            }
+            if once {
+                return self.remove_monster(id);
+            }
+            let old_home = m.home;
+            let home = self.spawn_cell(spawn).unwrap_or(old_home);
+            let m = self.monsters.get_mut(&id).unwrap();
+            (m.hp, m.home) = (m.life, home);
+            m.duty = guard::Duty::facing(dir);
+            m.next_wander = now + WANDER_MS.1 as f64;
+            self.move_monster(id, home, Gait::Born);
+        } else if m.kind.passive {
+            // It only stands there to be hit.
+        } else if now >= m.leaves {
+            self.remove_monster(id);
+        } else if m.kind.guard {
+            self.keep_watch(id, now);
+        } else if !self.think(id, now) && now >= self.monsters[&id].next_wander {
             let m = &self.monsters[&id];
-            if (m.hp == 0 && self.spawns[m.spawn].once) || now >= m.leaves {
-                self.remove_monster(id);
-            } else if m.hp == 0 {
-                let (spawn, fallback) = (m.spawn, m.home);
-                let dir = self.spawns[spawn].dir;
-                let home = self.spawn_cell(spawn).unwrap_or(fallback);
-                let m = self.monsters.get_mut(&id).unwrap();
-                (m.hp, m.home) = (m.life, home);
-                m.duty = guard::Duty::facing(dir);
-                m.next_wander = now + WANDER_MS.1 as f64;
-                self.move_monster(id, home, Gait::Born);
-            } else if self.monsters[&id].kind.guard {
-                self.keep_watch(id, now);
-            } else if !self.think(id, now) && now >= self.monsters[&id].next_wander {
-                let m = &self.monsters[&id];
-                let (map, home, cell) = (m.map, m.home, m.cell);
-                let wait = WANDER_MS.0 + self.below(WANDER_MS.1 - WANDER_MS.0);
-                let goal = cell + NEIGHBORS[self.below(NEIGHBORS.len() as u32) as usize];
-                self.monsters.get_mut(&id).unwrap().next_wander = now + wait as f64;
-                if far(home, goal) <= WANDER
-                    && self.can_step(map, cell, goal)
-                    && !self.taken(map, goal, 0, id).contains(goal)
-                {
-                    self.move_monster(id, goal, Gait::Walk);
-                }
+            let (map, home, cell) = (m.map, m.home, m.cell);
+            let wait = WANDER_MS.0 + self.below(WANDER_MS.1 - WANDER_MS.0);
+            let goal = cell + NEIGHBORS[self.below(NEIGHBORS.len() as u32) as usize];
+            self.monsters.get_mut(&id).unwrap().next_wander = now + wait as f64;
+            if far(home, goal) <= WANDER
+                && self.can_step(map, cell, goal)
+                && !self.taken(map, goal, 0, id).contains(goal)
+            {
+                self.move_monster(id, goal, Gait::Walk);
             }
         }
     }
