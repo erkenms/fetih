@@ -2455,6 +2455,9 @@ impl Ui {
         }
         pic_files.push(&control_ani);
         pic_files.push(&magic_ani);
+        // The longest list by far.
+        let icons = read("ani/ItemMinIcon.Ani")?;
+        let icons = std::thread::spawn(move || tq::map::AniTable::parse(&icons));
         let pictures = tq::map::AniTable::parse_many(&pic_files);
         drop((chat_ani, control1_ani, control_ani, magic_ani));
         let ring = vfs
@@ -2499,7 +2502,7 @@ impl Ui {
             bar: bar::Bar::default(),
             controls,
             pictures,
-            icons: tq::map::AniTable::parse(&read("ani/ItemMinIcon.Ani")?),
+            icons: icons.join().unwrap(),
             slot_fx,
             hero_icon,
             steed_mark: None,

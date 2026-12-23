@@ -976,11 +976,13 @@ impl Game {
     ) -> Result<Self> {
         let headless = args.shot.is_some() || args.frames.is_some();
         let map = saved.map;
-        let (db, effects, ui, world, mut sound) = std::thread::scope(|s| {
+        let map_icons = (vfs.read("ani/MapItemIcon.Ani")).context("no ani/MapItemIcon.Ani")?;
+        let (db, effects, ui, world, mut sound, map_icons) = std::thread::scope(|s| {
             let db = s.spawn(|| RoleDb::load(&vfs));
             let effects = s.spawn(|| EffectDb::load(&vfs));
             let ui = s.spawn(|| Ui::new(&vfs));
             let sound = s.spawn(|| Sound::load(&vfs, map, headless));
+            let map_icons = s.spawn(|| tq::map::AniTable::parse(&map_icons));
             let world = World::load(&vfs, map);
             (
                 db.join(),
@@ -988,6 +990,7 @@ impl Game {
                 ui.join(),
                 world,
                 sound.join().unwrap(),
+                map_icons.join().unwrap(),
             )
         });
         let (db, effects, world) = (db.unwrap()?, effects.unwrap()?, world?);
@@ -1070,10 +1073,6 @@ impl Game {
         }
         let zoom = ui.prefs.zoom;
         let region_title = RegionTitle::new(map);
-        let map_icons = tq::map::AniTable::parse(
-            &vfs.read("ani/MapItemIcon.Ani")
-                .context("no ani/MapItemIcon.Ani")?,
-        );
         let minimap = Some(bake_minimap(&vfs, &world));
         let kinds = &data::get().monsters;
         let mut game = Self {
