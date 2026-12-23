@@ -980,24 +980,27 @@ impl World {
         if h(from) == 0 {
             return Vec::new();
         }
-        // By cell: one more than the cost so far, 0 if unseen; the step (`DIRS`) that came there;
-        // and what it costs to enter for who holds it.
-        let mut seen = vec![0i32; self.blocked.len()];
-        let mut came = vec![0u8; self.blocked.len()];
-        let mut tolls = vec![0i32; self.blocked.len()];
+        let mut scratch = SCRATCH.take();
+        let Scratch { cells, used } = &mut scratch;
+        for i in used.drain(..) {
+            cells[i] = Seen::default();
+        }
+        cells.resize_with(self.blocked.len(), Seen::default);
         for (&c, &shut) in held {
             if let Some(i) = self.at(c) {
-                tolls[i] = if shut { i32::MAX } else { THROUGH };
+                cells[i].toll = if shut { i32::MAX } else { THROUGH };
+                used.push(i);
             }
         }
-        seen[start] = 1;
+        cells[start].cost = 1;
+        used.push(start);
         let index = |c: IVec2| (c.y * self.width + c.x) as usize;
         let mut open = BinaryHeap::from([Reverse((h(from), 0, from.x, from.y))]);
         let mut best = (h(from), from);
         let mut expanded = 0;
         while let Some(Reverse((f, g, x, y))) = open.pop() {
             let c = IVec2::new(x, y);
-            if seen[index(c)] <= g {
+            if cells[index(c)].cost <= g {
                 continue;
             }
             if f == g {
@@ -1008,28 +1011,31 @@ impl World {
             if expanded > budget {
                 break;
             }
-            let free = |to: IVec2| self.can_step(c, to) && tolls[index(to)] != i32::MAX;
+            let free = |cells: &[Seen], to: IVec2| {
+                self.can_step(c, to) && cells[index(to)].toll != i32::MAX
+            };
             for (i, d) in DIRS.iter().enumerate() {
                 let nb = c + *d;
-                let Some(at) = self.at(nb).filter(|&at| tolls[at] != i32::MAX) else {
+                let Some(at) = self.at(nb).filter(|&at| cells[at].toll != i32::MAX) else {
                     continue;
                 };
-                let ng = g + if i < 4 { 10 } else { 14 } + tolls[at];
-                if (1..=ng + 1).contains(&seen[at]) {
+                let ng = g + if i < 4 { 10 } else { 14 } + cells[at].toll;
+                if (1..=ng + 1).contains(&cells[at].cost) {
                     continue;
                 }
                 // A diagonal rounds a corner only past open cells either side, as a straight walk does.
-                let corner =
-                    i >= 4 && !(free(c + IVec2::new(d.x, 0)) && free(c + IVec2::new(0, d.y)));
-                if corner || !free(nb) {
+                let corner = i >= 4
+                    && !(free(cells, c + IVec2::new(d.x, 0))
+                        && free(cells, c + IVec2::new(0, d.y)));
+                if corner || !free(cells, nb) {
                     continue;
                 }
                 let nh = h(nb);
                 if ng + nh > max_cost {
                     continue;
                 }
-                seen[at] = ng + 1;
-                came[at] = i as u8;
+                (cells[at].cost, cells[at].came) = (ng + 1, i as u8);
+                used.push(at);
                 if nh < best.0 {
                     best = (nh, nb);
                 }
@@ -1040,11 +1046,35 @@ impl World {
         let mut path = Vec::new();
         while c != from {
             path.push(c);
-            c -= DIRS[came[index(c)] as usize];
+            c -= DIRS[cells[index(c)].came as usize];
         }
         path.reverse();
+        SCRATCH.set(scratch);
         path
     }
+}
+
+/// What a search found of a cell.
+#[derive(Clone, Default)]
+struct Seen {
+    /// One more than the cost so far, 0 if unseen.
+    cost: i32,
+    /// What it costs to enter for who holds it.
+    toll: i32,
+    /// The step (of `DIRS`) that came here.
+    came: u8,
+}
+
+/// A search's cells, kept for the next: clearing a whole map took longer than most searches.
+#[derive(Default)]
+struct Scratch {
+    cells: Vec<Seen>,
+    /// Those not as they start.
+    used: Vec<usize>,
+}
+
+thread_local! {
+    static SCRATCH: std::cell::RefCell<Scratch> = std::cell::RefCell::default();
 }
 
 /// The 3 × 3 cells that take a hero through the portal at `p` (`World::portal`).
