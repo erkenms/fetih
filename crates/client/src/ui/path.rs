@@ -543,7 +543,7 @@ fn the_menu_lists_a_maps_shops_grounds_and_doors() {
     let hunting = of(&twin, "path_hunting");
     assert_eq!(hunting.len(), 5, "{hunting:?}");
     assert_eq!(hunting[0].spot, Spot::Ground("pheasant"));
-    assert_eq!(of(&twin, "path_shops").len(), 4);
+    assert_eq!(of(&twin, "path_shops").len(), 5);
     assert_eq!(of(&twin, "path_places").len(), 7);
     assert_eq!(of(&groups(map("job_center")), "path_masters").len(), 7);
     assert_eq!(of(&groups(map("subclass_center")), "path_masters").len(), 7);

@@ -554,6 +554,7 @@ look = 320
 map = "stable"
 at = [19, 27]
 dir = 1
+sells = "steeds"
 
 [stable_blazehoof]
 look = 584
@@ -602,6 +603,7 @@ look = 632
 map = "twin_city"
 at = [259, 284]
 dir = 1
+sells = "steeds"
 
 [mount_trainer_zebra]
 look = 633
