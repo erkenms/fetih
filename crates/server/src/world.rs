@@ -720,6 +720,8 @@ pub struct World {
     players: IdMap<u32, Player>,
     /// Lucky Time left to heroes that went, ms, by name.
     luck: HashMap<String, f64>,
+    /// The cooldowns of heroes that went, and until when their names were blue.
+    waits: HashMap<String, (Vec<(u32, f64)>, f64)>,
     player_blocks: Blocks,
     monsters: IdMap<u32, Monster>,
     monster_blocks: Blocks,
@@ -813,6 +815,7 @@ impl World {
             maps: IdMap::default(),
             players: IdMap::default(),
             luck: HashMap::new(),
+            waits: HashMap::new(),
             player_blocks: Blocks::default(),
             monsters: IdMap::default(),
             monster_blocks: Blocks::default(),
@@ -1191,7 +1194,10 @@ impl World {
             .map(|(&id, _)| id);
         let mut hero = if let Some(old) = old {
             self.leave_match(old);
-            let hero = self.players[&old].hero.clone();
+            let mut hero = self.players[&old].hero.clone();
+            if let Ok(Some(kept)) = self.db.hero(name) {
+                hero.role = kept.role;
+            }
             // Told why, and cut off once its writer has sent that.
             self.players[&old].tell(Down::Replaced);
             self.left(old);
@@ -1277,6 +1283,10 @@ impl World {
         if let Some(&luck) = self.luck.get(&player.hero.name) {
             player.fight.status.luck = rules::status::Luck::new(luck, self.now());
         }
+        if let Some((cooldowns, crime_until)) = self.waits.remove(&player.hero.name) {
+            player.fight.status.cooldowns = cooldowns;
+            player.crime_until = crime_until;
+        }
         player.fight.status.vigor = player.inv().max_vigor().max(1000);
         // A new or newly risen hero comes in whole.
         if !player.dead() && player.hero.hp == 0 {
@@ -1327,6 +1337,8 @@ impl World {
         eprintln!("{} left", p.hero.name);
         let luck = p.fight.status.luck.left(self.now());
         self.luck.insert(p.hero.name.clone(), luck);
+        let waits = (p.fight.status.cooldowns.clone(), p.crime_until);
+        self.waits.insert(p.hero.name.clone(), waits);
         if let Err(e) = self.db.save(&p.hero) {
             eprintln!("saving {}: {e:#}", p.hero.name);
         }
@@ -2932,7 +2944,7 @@ impl World {
                     }
                     _ => false,
                 };
-                if !self.can_move(map, from, to, step) || savings < cost || stunned || balked {
+                if savings < cost || stunned || balked || !self.can_move(map, from, to, step) {
                     let p = self.player(conn);
                     (p.moved_at, p.move_savings) = (now, savings);
                     p.put_back();

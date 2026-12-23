@@ -1784,6 +1784,32 @@ fn prayer_stores_lucky_time_until_the_hero_moves_and_outlasts_a_login() {
 }
 
 #[test]
+fn a_login_ends_no_cooldown_and_clears_no_blue_name() {
+    let Some((mut world, ..)) = duel(2, &[], &[]) else {
+        return;
+    };
+    let until = world.now() + 60_000.0;
+    let p = world.player(1);
+    p.fight.status.cool(7, until);
+    p.crime_until = until;
+    world.left(1);
+    let _again = join(&mut world, 3, "Duelist");
+    assert_eq!(world.status(3).cooldown(7), until);
+    assert_eq!(world.players[&3].crime_until, until);
+}
+
+#[test]
+fn a_game_master_no_more_loses_the_role_by_a_login_over_its_own() {
+    let Some((mut world, ..)) = duel(2, &[], &[]) else {
+        return;
+    };
+    world.player(1).hero.role = net::Role::GameMaster;
+    let _again = join(&mut world, 3, "Duelist");
+    assert!(!world.players.contains_key(&1));
+    assert_eq!(world.hero(3).role, net::Role::Player);
+}
+
+#[test]
 fn a_stunned_hero_neither_swings_nor_casts() {
     const THUNDER: u32 = 1000;
     let Some((mut world, _, two)) = duel(1, &[THUNDER], &[]) else {
