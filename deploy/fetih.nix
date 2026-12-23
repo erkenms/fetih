@@ -136,6 +136,8 @@ in
     };
     serviceConfig.ExecStart = "${lib.getExe' web "web"} --db ${db} --root ${site}/web";
     serviceConfig.MemoryMax = "900M";
+    # A hero's page takes both processors half a minute; the game goes first.
+    serviceConfig.CPUWeight = 5;
   };
 
   systemd.services.fetih-tunnel = {
