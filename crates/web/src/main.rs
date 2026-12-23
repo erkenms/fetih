@@ -3,6 +3,7 @@ mod files;
 use std::collections::HashMap;
 use std::io::Read;
 use std::net::IpAddr;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard};
@@ -24,6 +25,13 @@ const TRIES: u32 = 10;
 const THREADS: usize = 8;
 const QUEUE: usize = 4;
 
+/// The name of the threads that outlive a panic.
+const ANSWERING: &str = "answering";
+
+/// Bytes of big answers held at once for visitors slow to take them; pages are always sent.
+const SENDING: usize = 100 << 20;
+const BIG: usize = 64 << 10;
+
 struct Site {
     root: PathBuf,
     db: PathBuf,
@@ -31,6 +39,7 @@ struct Site {
     tries: Mutex<HashMap<IpAddr, (Instant, u32)>>,
     hashing: Mutex<()>,
     queued: AtomicUsize,
+    sending: AtomicUsize,
 }
 
 /// A thread's turn to hash passwords, held until dropped.
@@ -53,6 +62,7 @@ fn main() -> Result<()> {
         tries: Mutex::default(),
         hashing: Mutex::default(),
         queued: AtomicUsize::new(0),
+        sending: AtomicUsize::new(0),
     };
     let mut addr = "127.0.0.1:8080".to_string();
     let mut sheet = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../build/sheet"));
@@ -75,22 +85,36 @@ fn main() -> Result<()> {
     store::open(&site.db)?;
     data::set_lang(data::Lang::Tr);
 
+    // `tiny_http` panics or fails for good when it runs out of files: systemd starts us again.
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |panic| {
+        hook(panic);
+        if std::thread::current().name() != Some(ANSWERING) {
+            std::process::exit(1);
+        }
+    }));
     let server = Server::http(addr).map_err(|e| anyhow::anyhow!("{e}"))?;
     eprintln!("web http://{}", server.server_addr());
+    let thread = || std::thread::Builder::new().name(ANSWERING.into());
     std::thread::scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|| {
-                for mut request in server.incoming_requests() {
-                    let response = site.handle(&mut request).unwrap_or_else(|e| {
-                        eprintln!("web: {e:#}");
-                        text(500, "Sunucu hatası")
-                    });
-                    let _ = request.respond(guarded(response));
+            thread().spawn_scoped(scope, || {
+                loop {
+                    match server.recv() {
+                        Ok(request) if slow(&request) => {
+                            let _ = thread().spawn_scoped(scope, || site.answer(request));
+                        }
+                        Ok(request) => site.answer(request),
+                        Err(e) => {
+                            eprintln!("web: {e}");
+                            std::process::exit(1);
+                        }
+                    }
                 }
-            });
+            })?;
         }
-    });
-    Ok(())
+        Ok(())
+    })
 }
 
 /// A line of `web/text.toml`. The game client gets the bare key, and says it itself.
@@ -141,6 +165,19 @@ fn forwarded<'a>(req: &'a Request, name: &'static str) -> &'a str {
     } else {
         ""
     }
+}
+
+/// Whether the visitor can make a thread wait: for a body `tiny_http` hasn't read yet, which it
+/// does even to throw it away, or to take a big file.
+fn slow(req: &Request) -> bool {
+    req.url().starts_with("/game/")
+        || req.url().starts_with("/art/")
+        || req.body_length().is_some_and(|n| n > 1024)
+        || !field(req, "Transfer-Encoding").is_empty()
+        || !field(req, "Expect").is_empty()
+        || field(req, "Connection")
+            .to_ascii_lowercase()
+            .contains("upgrade")
 }
 
 /// The visitor's address. Behind the tunnel every request comes from here, and Cloudflare
@@ -220,12 +257,37 @@ impl Site {
         })
     }
 
+    fn answer(&self, mut request: Request) {
+        let reply = catch_unwind(AssertUnwindSafe(|| self.handle(&mut request)))
+            .unwrap_or_else(|_| Err(anyhow::anyhow!("panicked at {}", request.url())))
+            .unwrap_or_else(|e| {
+                eprintln!("web: {e:#}");
+                text(500, "Sunucu hatası")
+            });
+        let size = reply.data_length().filter(|&n| n > BIG).unwrap_or(0);
+        let reply = if self.sending.fetch_add(size, Ordering::Relaxed) + size > SENDING {
+            text(503, "")
+        } else {
+            reply
+        };
+        let _ = catch_unwind(AssertUnwindSafe(|| request.respond(guarded(reply))));
+        self.sending.fetch_sub(size, Ordering::Relaxed);
+    }
+
     fn handle(&self, req: &mut Request) -> Result<Reply> {
         let path = req.url().split('?').next().unwrap().to_owned();
         if matches!(req.method(), Method::Get | Method::Head)
             && let Some(file) = self.file(&path)?
         {
             return Ok(file);
+        }
+        // A slow body mustn't hold the database's files.
+        let mut body = String::new();
+        if req.method() == &Method::Post {
+            req.as_reader().take(4097).read_to_string(&mut body)?;
+            if body.len() > 4096 {
+                return Ok(text(413, ""));
+            }
         }
         let c = &store::connect(&self.db)?;
         let token = field(req, "Cookie")
@@ -236,7 +298,7 @@ impl Site {
         let account = store::session(c, &token)?;
         match req.method() {
             Method::Get | Method::Head => self.render(c, req.url(), account, Shown::default()),
-            Method::Post => self.post(req, c, &path, &token, account),
+            Method::Post => self.post(req, &body, c, &path, &token, account),
             _ => Ok(text(405, "")),
         }
     }
@@ -285,7 +347,8 @@ impl Site {
 
     fn post(
         &self,
-        req: &mut Request,
+        req: &Request,
+        body: &str,
         c: &Connection,
         path: &str,
         token: &str,
@@ -302,11 +365,6 @@ impl Site {
                 || !(origin == format!("http://{host}") || origin == format!("https://{host}")))
         {
             return Ok(text(403, ""));
-        }
-        let mut body = String::new();
-        req.as_reader().take(4097).read_to_string(&mut body)?;
-        if body.len() > 4096 {
-            return Ok(text(413, ""));
         }
         let form = form_urlencoded::parse(body.as_bytes()).collect::<HashMap<_, _>>();
         let get = |key: &str| form.get(key).map_or("", |s| s.as_ref());
@@ -545,6 +603,7 @@ mod tests {
                     tries: Mutex::default(),
                     hashing: Mutex::default(),
                     queued: AtomicUsize::new(0),
+                    sending: AtomicUsize::new(0),
                 },
                 server: Server::http("127.0.0.1:0").unwrap(),
                 asked: std::cell::Cell::new(0),
@@ -565,9 +624,8 @@ mod tests {
                 body.len()
             )
             .unwrap();
-            let mut request = self.server.recv().unwrap();
-            let response = self.site.handle(&mut request).unwrap();
-            request.respond(guarded(response)).unwrap();
+            let request = self.server.recv().unwrap();
+            self.site.answer(request);
             let mut all = String::new();
             stream.read_to_string(&mut all).unwrap();
             let (head, body) = all.split_once("\r\n\r\n").unwrap();
@@ -755,6 +813,45 @@ mod tests {
         let stopped = guess("198.51.100.1");
         assert_eq!((stopped.status, &*stopped.body), (429, "too_many_tries"));
         assert_eq!(guess("198.51.100.2").status, 403, "others may still try");
+    }
+
+    #[test]
+    fn who_makes_a_thread_wait_gets_one_of_its_own() {
+        let web = Running::new("slow");
+        for (head, waits) in [
+            ("GET / HTTP/1.1\r\n", false),
+            ("POST /login HTTP/1.1\r\nContent-Length: 2\r\n", false),
+            ("GET /game/1/file/a.bin HTTP/1.1\r\n", true),
+            ("GET / HTTP/1.1\r\nContent-Length: 1025\r\n", true),
+            (
+                "POST /login HTTP/1.1\r\nTransfer-Encoding: chunked\r\n",
+                true,
+            ),
+            (
+                "POST /login HTTP/1.1\r\nExpect: 100-continue\r\nContent-Length: 2\r\n",
+                true,
+            ),
+            ("POST /login HTTP/1.1\r\nConnection: Upgrade\r\n", true),
+        ] {
+            let mut stream = TcpStream::connect(web.server.server_addr().to_ip().unwrap()).unwrap();
+            write!(stream, "{head}\r\nab").unwrap();
+            let request = web.server.recv().unwrap();
+            drop(stream);
+            assert_eq!(slow(&request), waits, "{head}");
+        }
+    }
+
+    #[test]
+    fn answers_nobody_takes_dont_fill_the_memory() {
+        let mut web = Running::new("sending");
+        web.site.sending.store(SENDING, Ordering::Relaxed);
+        assert_eq!(web.get("/", "").status, 200);
+        web.site.root = web.dir.clone();
+        std::fs::write(web.dir.join("site.css"), " ".repeat(BIG + 1)).unwrap();
+        assert_eq!(web.get("/site.css", "").status, 503);
+        web.site.sending.store(0, Ordering::Relaxed);
+        assert_eq!(web.get("/site.css", "").status, 200);
+        assert_eq!(web.site.sending.load(Ordering::Relaxed), 0);
     }
 
     #[test]

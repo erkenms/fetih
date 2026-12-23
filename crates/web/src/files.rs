@@ -1,10 +1,12 @@
 //! The game's files a hero's page is drawn from in the browser: `/game/VERSION/` has the program
 //! (`crates/sheet`), and what `tq::Vfs::web` asks for. A version's files never change, so they
 //! are kept for good.
+use std::collections::HashMap;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use flate2::Compression;
 use flate2::write::GzEncoder;
@@ -13,10 +15,16 @@ use tq::Vfs;
 
 use crate::{Reply, header};
 
+/// Bytes of packed files kept to send again.
+const KEPT: usize = 32 << 20;
+
 #[derive(Default)]
 pub struct Files {
     pack: Vfs,
     sheet: PathBuf,
+    /// The files packed last. Locked while one is packed, so that many asked for at once leave a
+    /// processor and the memory free.
+    packed: Mutex<HashMap<String, Vec<u8>>>,
     /// Changes with any of the files, and with the scripts that read them.
     pub version: String,
 }
@@ -43,6 +51,7 @@ impl Files {
         Self {
             pack,
             sheet: sheet.to_owned(),
+            packed: Mutex::default(),
             version: format!("{:016x}", all.finish()),
         }
     }
@@ -55,31 +64,13 @@ impl Files {
         let path = percent_encoding::percent_decode_str(path)
             .decode_utf8()
             .ok()?;
-        let (bytes, mime) = match path.split_once('/') {
-            None => {
-                let [script, code] = program(&self.sheet);
-                let (file, mime) = match &*path {
-                    "sheet.js" => (script, "text/javascript"),
-                    "sheet_bg.wasm.bin" => (code, "application/wasm"),
-                    _ => return None,
-                };
-                (std::fs::read(file).ok()?, mime)
-            }
-            // Cloudflare keeps files by how their names end.
-            Some((kind, path)) => {
-                let path = path.strip_suffix(".bin")?;
-                let bytes = match kind {
-                    "file" => self.pack.read(path)?,
-                    "copy" => self.pack.hd(path)?.to_bytes(),
-                    _ => return None,
-                };
-                (bytes, "application/octet-stream")
-            }
+        let mime = match &*path {
+            "sheet.js" => "text/javascript",
+            "sheet_bg.wasm.bin" => "application/wasm",
+            _ => "application/octet-stream",
         };
-        let mut small = GzEncoder::new(Vec::new(), Compression::default());
-        small.write_all(&bytes).ok()?;
         Some(
-            Response::from_data(small.finish().ok()?)
+            Response::from_data(self.packed(&path)?)
                 .with_header(header("Content-Type", mime))
                 .with_header(header("Content-Encoding", "gzip"))
                 .with_header(header(
@@ -87,6 +78,41 @@ impl Files {
                     "public, max-age=31536000, immutable",
                 )),
         )
+    }
+
+    fn packed(&self, path: &str) -> Option<Vec<u8>> {
+        let mut packed = self.packed.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(small) = packed.get(path) {
+            return Some(small.clone());
+        }
+        let bytes = match path.split_once('/') {
+            None => {
+                let [script, code] = program(&self.sheet);
+                let file = match path {
+                    "sheet.js" => script,
+                    "sheet_bg.wasm.bin" => code,
+                    _ => return None,
+                };
+                std::fs::read(file).ok()?
+            }
+            // Cloudflare keeps files by how their names end.
+            Some((kind, path)) => {
+                let path = path.strip_suffix(".bin")?;
+                match kind {
+                    "file" => self.pack.read(path)?,
+                    "copy" => self.pack.hd(path)?.to_bytes(),
+                    _ => return None,
+                }
+            }
+        };
+        let mut small = GzEncoder::new(Vec::new(), Compression::default());
+        small.write_all(&bytes).ok()?;
+        let small = small.finish().ok()?;
+        if packed.values().map(Vec::len).sum::<usize>() + small.len() > KEPT {
+            packed.clear();
+        }
+        packed.insert(path.to_owned(), small.clone());
+        Some(small)
     }
 
     /// The picture of face `id`, if there is one.
@@ -105,4 +131,36 @@ impl Files {
 
 fn program(sheet: &Path) -> [PathBuf; 2] {
     ["sheet.js", "sheet_bg.wasm"].map(|name| sheet.join(name))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_packed_once_and_only_so_many_are_kept() {
+        let dir = std::env::temp_dir().join(format!("fetih-web-packed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("sheet.js"), "first").unwrap();
+        let files = Files {
+            sheet: dir.clone(),
+            ..Files::default()
+        };
+        let first = files.packed("sheet.js");
+        assert!(first.is_some());
+        std::fs::write(dir.join("sheet.js"), "second").unwrap();
+        assert_eq!(files.packed("sheet.js"), first);
+        files
+            .packed
+            .lock()
+            .unwrap()
+            .insert("full".into(), vec![0; KEPT]);
+        std::fs::write(dir.join("sheet_bg.wasm"), "code").unwrap();
+        assert!(files.packed("sheet_bg.wasm.bin").is_some());
+        assert_eq!(files.packed.lock().unwrap().len(), 1);
+        for path in ["../sheet.js", "file/../sheet.js.bin", "other/sheet.js.bin"] {
+            assert!(files.packed(path).is_none(), "{path}");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }
