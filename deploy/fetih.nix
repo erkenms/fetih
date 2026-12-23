@@ -99,6 +99,12 @@ let
       ProtectSystem = "strict";
       ProtectHome = true;
       PrivateTmp = true;
+      PrivateDevices = true;
+      ProtectKernelTunables = true;
+      ProtectKernelModules = true;
+      ProtectControlGroups = true;
+      RestrictSUIDSGID = true;
+      CapabilityBoundingSet = "";
     };
   };
 in
@@ -109,7 +115,8 @@ in
   };
   users.groups.fetih = { };
   systemd.tmpfiles.rules = [
-    "d ${state} 0750 fetih fetih"
+    # Root's and sticky: root runs what is in secrets/, so the services may not replace it.
+    "d ${state} 1770 root fetih"
     "d ${state}/secrets 0700 root root"
   ];
   networking.firewall.allowedTCPPorts = [ 5816 ];
