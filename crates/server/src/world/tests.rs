@@ -2881,7 +2881,7 @@ fn barber_changes_hair_and_dyes_change_color() {
         w.player(1).hero.bag[0] = Some([dye, 1, 0]);
         w.handle(1, Up::Use(net::Spot::Bag(0)));
         assert_eq!(w.hero(1).hair, hair);
-        assert_eq!(w.players[&1].look.head, 119_000 + u32::from(hair));
+        assert_eq!(w.players[&1].look.head, 119_000 + hair);
         assert_eq!(w.hero(1).bag[0].iter().count(), left);
     }
     w.save_all();
@@ -4025,7 +4025,7 @@ fn an_arena_match_is_called_fought_scored_and_left() {
     let now = world.now();
     let both = |world: &mut World, act: net::ArenaAct| {
         for id in [1, 2] {
-            world.handle(id, Up::Arena(act.clone()));
+            world.handle(id, Up::Arena(act));
         }
         world.tick_arena(now);
     };
