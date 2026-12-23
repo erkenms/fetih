@@ -82,7 +82,7 @@ about = "Kalkanla: {secs} saniye boyunca %{power} daha çok vuruş bloklarsın."
 
 [charging_vortex]
 name = "CezaiGirdap"
-about = "İki elli silahla: {distance} adıma kadar atılır, {range} adım içindeki tüm düşmanlara %{share} hasar verirsin."
+about = "{distance} adıma kadar atılır, {range} adım içindeki tüm düşmanlara %{share} hasar verirsin."
 
 [speed_gun]
 name = "HızlıSilah"

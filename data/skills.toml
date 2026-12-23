@@ -302,7 +302,6 @@ key = "e"
 sort = 64
 target = 4
 tab = "magic"
-weapon = 50000
 represent = 1
 levels = 5
 power = { base = 30110, step = 15 }

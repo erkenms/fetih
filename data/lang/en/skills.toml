@@ -83,7 +83,7 @@ about = "With a shield: block {power}% more blows for {secs} seconds."
 
 [charging_vortex]
 name = "ChargingVortex"
-about = "With a two-handed weapon: charge up to {distance} paces and strike all enemies within {range} paces for {share}% damage."
+about = "Charge up to {distance} paces and strike all enemies within {range} paces for {share}% damage."
 
 [speed_gun]
 name = "SpeedGun"

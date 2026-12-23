@@ -502,4 +502,24 @@ mod tests {
             assert!(s3 <= s2 && s2 <= s1);
         }
     }
+
+    #[test]
+    fn some_weapon_casts_each_keys_spell() {
+        let mut kinds: Vec<u32> = data::get()
+            .all_items()
+            .map(|i| i.id / 1000)
+            .filter(|kind| (400..1000).contains(kind))
+            .collect();
+        kinds.sort();
+        kinds.dedup();
+        for (id, s) in &data::get().skills {
+            assert!(
+                s.key.is_none()
+                    || kinds
+                        .iter()
+                        .any(|a| kinds.iter().any(|b| held(s.weapon, [a * 1000, b * 1000]))),
+                "nothing casts {id:?}"
+            );
+        }
+    }
 }
