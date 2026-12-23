@@ -3646,7 +3646,12 @@ impl Ui {
         };
         let mut listed = self.tab_skills(skills, Tab::KungFu);
         listed.extend(self.tab_skills(skills, Tab::Magic));
+        // A hero with no spell yet learns one there.
         if listed.is_empty() {
+            self.chooser = None;
+            if self.tree.is_none() {
+                self.toggle_tree();
+            }
             return;
         }
         let slot = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
