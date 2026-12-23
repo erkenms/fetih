@@ -11,15 +11,14 @@ use glam::{IVec2, Vec2};
 use net::{ArenaState, Down, SkillImpact, Step, Up};
 use tq::Vfs;
 
-use crate::Game;
-use crate::GroundItem;
-use crate::hero::GHOST_MS;
-use crate::hero::{Hero, Profession};
+use crate::hero::{GHOST_MS, Hero, Profession};
 use crate::monster::Monster;
 use crate::role::{self, Model, RoleDb};
+use crate::skill::{self, Skill};
 use crate::ui::{ItemAct, ShopAct, TradeAct};
 use crate::world::World;
 use crate::zoomnum::{self, ZoomNum};
+use crate::{Game, GroundItem, Target};
 
 /// A hero this far from where the server says it went is put there rather than walked.
 const LOST: i32 = 20;
@@ -351,7 +350,7 @@ impl Npc {
 
     pub fn pose(&mut self, now: f64, vfs: &Vfs, db: &RoleDb) -> role::Pose {
         if let Some(at) = self.shadow_at
-            && now - at >= crate::skill::SHADOW_CHANGE_MS
+            && now - at >= skill::SHADOW_CHANGE_MS
             && let Some(next) = self.turning.take()
         {
             *self = *next;
@@ -621,6 +620,11 @@ impl Online {
         self.peers.iter_mut().find(|p| p.id == id)
     }
 
+    /// The hero of `id` as effects name it: none for the player's own.
+    fn role(&self, id: u32) -> Option<Target> {
+        (id != self.id).then_some(Target::Peer(id))
+    }
+
     pub(crate) fn actor_mut<'a>(
         &'a mut self,
         id: u32,
@@ -812,8 +816,8 @@ impl Game {
 
     pub(crate) fn net_target(&self, target: crate::Target) -> Option<net::Target> {
         match target {
-            crate::Target::Monster(i) => self.monsters.get(i).map(|m| net::Target::Monster(m.id)),
-            crate::Target::Peer(id) => Some(net::Target::Hero(id)),
+            Target::Monster(i) => self.monsters.get(i).map(|m| net::Target::Monster(m.id)),
+            Target::Peer(id) => Some(net::Target::Hero(id)),
         }
     }
 
@@ -906,13 +910,13 @@ impl Game {
     fn spell_effect(&mut self, id: u32, spell: u32, level: usize, now: f64) {
         if let Some(rank) = self.ui.magics.get(&spell).and_then(|m| m.ranks.get(level)) {
             // Breath Focus is never cast: what its caster shows, it shows here.
-            let (effect, sound) = if spell == crate::skill::BREATH_FOCUS_ID {
+            let (effect, sound) = if spell == skill::BREATH_FOCUS_ID {
                 (&rank.art.caster_effect, &rank.art.caster_sound)
             } else {
                 (&rank.art.target_effect, &rank.art.sound)
             };
             if !effect.is_empty() {
-                let target = (id != self.online.id).then_some(crate::Target::Peer(id));
+                let target = (id != self.online.id).then_some(Target::Peer(id));
                 self.hit_fx.push((target, effect.clone(), now));
             }
             self.sound.impact(&self.vfs, sound, now);
@@ -1093,7 +1097,7 @@ impl Game {
             } => {
                 let effects = crate::ui::gifts::role_effects(present, count);
                 for (id, effect) in [from, to].into_iter().zip(effects) {
-                    let target = (id != o.id).then_some(crate::Target::Peer(id));
+                    let target = o.role(id);
                     self.hit_fx.push((target, effect, now));
                 }
                 let sound = if from == o.id { 1 } else { 2 };
@@ -1161,7 +1165,7 @@ impl Game {
             }
             Down::Spouse { id, spouse } => {
                 if spouse.is_some() {
-                    let target = (o.id != id).then_some(crate::Target::Peer(id));
+                    let target = o.role(id);
                     const LOVE: &str = "firework-2love";
                     // One for the couple, though both are told of.
                     if !self.hit_fx.iter().any(|(_, name, _)| name == LOVE) {
@@ -1227,7 +1231,7 @@ impl Game {
                     return;
                 };
                 next.key = npc.key.clone();
-                let art = &self.ui.magics[&crate::skill::SHADOW_SKILL].ranks[0].art;
+                let art = &self.ui.magics[&skill::SHADOW_SKILL].ranks[0].art;
                 // A model drawn without a clip for the cast falls apart.
                 for form in [&mut *npc, &mut next] {
                     form.shadow_at = Some(now);
@@ -1310,7 +1314,7 @@ impl Game {
             }
             Down::Revived(id) if id == o.id => self.revive(now),
             Down::TradeAsked(id) => {
-                if let Some(p) = o.peers.iter().find(|p| p.id == id) {
+                if let Some(p) = o.peer_mut(id) {
                     self.ui.trade_request(id, p.name.clone());
                 }
             }
@@ -1384,18 +1388,16 @@ impl Game {
                 self.fatal_attack(id, IVec2::from_array(cell), facing, now)
             }
             Down::Dodged { id, .. } | Down::Blocked { id } => {
-                let dodge = if let Down::Dodged { facing, .. } = msg {
-                    Some(facing)
-                } else {
-                    let target = (id != o.id).then_some(crate::Target::Peer(id));
-                    self.hit_fx.push((target, "ShieldBlock".into(), now));
-                    None
+                let dodge = match msg {
+                    Down::Dodged { facing, .. } => Some(facing),
+                    _ => {
+                        self.hit_fx.push((o.role(id), "ShieldBlock".into(), now));
+                        None
+                    }
                 };
-                if id == o.id {
-                    self.hero
-                        .defend(now, dodge, &self.vfs, &self.db, &mut self.model);
-                } else if let Some(p) = o.peer_mut(id) {
-                    p.hero.defend(now, dodge, &self.vfs, &self.db, &mut p.model);
+                let actor = o.actor_mut(id, &mut self.hero, &mut self.model);
+                if let Some((hero, model)) = actor {
+                    hero.defend(now, dodge, &self.vfs, &self.db, model);
                 }
             }
             Down::Struck { id, by, damage, hp } if id == o.id => {
@@ -1421,7 +1423,7 @@ impl Game {
             Down::Skills(skills) => {
                 let skills = skills
                     .into_iter()
-                    .map(|(id, level)| crate::skill::Skill { id, level })
+                    .map(|(id, level)| Skill { id, level })
                     .collect();
                 crate::teach(&mut self.hero, &mut self.ui, skills);
             }
@@ -1441,7 +1443,7 @@ impl Game {
                 }
             }
             Down::Rose(id) => {
-                let target = (o.id != id).then_some(crate::Target::Peer(id));
+                let target = o.role(id);
                 self.level_up(target, now);
             }
             Down::Leveled { id, level } => {
@@ -1449,7 +1451,7 @@ impl Game {
                     let up = level > p.hero.level;
                     p.hero.level = level;
                     if up {
-                        self.level_up(Some(crate::Target::Peer(id)), now);
+                        self.level_up(Some(Target::Peer(id)), now);
                     }
                 }
             }
@@ -1467,15 +1469,9 @@ impl Game {
                 }
                 // A delayed server miss can arrive after the predicted cast has expired.
                 let target = match aim {
-                    net::Aim::Role(net::Target::Hero(id)) => {
-                        Some((id != o.id).then_some(crate::Target::Peer(id)))
-                    }
-                    net::Aim::Role(net::Target::Monster(id))
-                        if skill == crate::skill::HEAVEN_BLADE_ID =>
-                    {
-                        o.monsters
-                            .get(&id)
-                            .map(|&i| Some(crate::Target::Monster(i)))
+                    net::Aim::Role(net::Target::Hero(id)) => Some(o.role(id)),
+                    net::Aim::Role(net::Target::Monster(id)) if skill == skill::HEAVEN_BLADE_ID => {
+                        o.monsters.get(&id).map(|&i| Some(Target::Monster(i)))
                     }
                     _ => None,
                 };
@@ -1507,13 +1503,14 @@ impl Game {
                     } => (net::Aim::Role(target), Some((from, delay, gear))),
                     _ => unreachable!(),
                 };
-                use crate::{Aim, Target};
+                use crate::Aim;
                 let Some(magic) = self.ui.magics.get(&skill) else {
                     return;
                 };
                 let Some(rank) = magic.ranks.get(level) else {
                     return;
                 };
+                let vortex = magic.sort == skill::VORTEX;
                 if (by == o.id && !magic.passive()) || o.entered != Some(self.world.id) {
                     return;
                 }
@@ -1569,23 +1566,11 @@ impl Game {
                     }
                     (from, 0.0, role::facing(to - from))
                 } else if by == o.id {
-                    let facing = if to == self.hero.pos {
-                        self.hero.facing()
-                    } else {
-                        role::facing(to - self.hero.pos)
-                    };
-                    (self.hero.pos, self.hero.lift(), facing)
+                    (self.hero.pos, self.hero.lift(), self.hero.facing_to(to))
                 } else {
                     let Some(p) = o.peer_mut(by) else { return };
-                    let facing = if to == p.hero.pos {
-                        p.hero.facing()
-                    } else {
-                        role::facing(to - p.hero.pos)
-                    };
-                    if matches!(
-                        magic.sort,
-                        crate::skill::BLADE_TEMPEST | crate::skill::DRAGON_WHIRL
-                    ) {
+                    let facing = p.hero.facing_to(to);
+                    if matches!(magic.sort, skill::BLADE_TEMPEST | skill::DRAGON_WHIRL) {
                         let (from, aim) = (p.hero.cell, self.world.cell_at(to));
                         let dash = self.world.dash(from, from.as_vec2(), aim, rank.distance);
                         p.hero
@@ -1595,7 +1580,7 @@ impl Game {
                             now,
                             to,
                             art.action,
-                            crate::skill::root_ms(skill, magic.sort, magic.represent, rank.numbers),
+                            skill::root_ms(skill, magic.sort, magic.represent, rank.numbers),
                             &self.vfs,
                             &self.db,
                             &mut p.model,
@@ -1603,7 +1588,7 @@ impl Game {
                     }
                     (p.hero.pos, p.hero.lift(), facing)
                 };
-                if magic.sort == crate::skill::TRIPLE_HIT && art.extra_command > 0.0 {
+                if magic.sort == skill::TRIPLE_HIT && art.extra_command > 0.0 {
                     let Some((hero, model)) = o.actor_mut(by, &mut self.hero, &mut self.model)
                     else {
                         return;
@@ -1620,14 +1605,14 @@ impl Game {
                 if leg.is_none() {
                     self.sound.play(&self.vfs, &art.caster_sound);
                 }
-                let flight = if leg.is_none() && magic.represent == crate::skill::LIGHT_CHAIN {
+                let flight = if leg.is_none() && magic.represent == skill::LIGHT_CHAIN {
                     0.0
                 } else {
                     art.flight_ms(magic.represent, from.distance(to))
                 };
-                let (impact, wound) = crate::skill::impact(skill, magic.sort, rank.numbers, flight);
+                let (impact, wound) = skill::impact(skill, magic.sort, rank.numbers, flight);
                 let land = start + impact;
-                let duration = if magic.sort == crate::skill::VORTEX {
+                let duration = if vortex {
                     f64::from(rank.times) * f64::from(rank.step_secs) * 1000.0
                 } else {
                     0.0
@@ -1641,11 +1626,7 @@ impl Game {
                     wounded: true,
                     arrows,
                     damage: leg.map(|_| ()),
-                    pulse_at: if magic.sort == crate::skill::VORTEX {
-                        f64::INFINITY
-                    } else {
-                        now
-                    },
+                    pulse_at: if vortex { f64::INFINITY } else { now },
                     ..crate::Cast::new(skill, level, aim, (from, lift), start)
                 });
             }
@@ -1668,24 +1649,16 @@ impl Game {
                     && let Some(rank) = spell
                         .and_then(|(spell, level)| self.ui.magics.get(&spell)?.ranks.get(level))
                 {
-                    if !rank.art.target_effect.is_empty() {
-                        let is_kick =
-                            spell.is_some_and(|(id, _)| id == crate::skill::WHIRLWIND_KICK_ID);
-                        if is_kick {
-                            for at in crate::monster::Monster::kick_times(now) {
-                                self.hit_fx.push((
-                                    Some(crate::Target::Monster(i)),
-                                    rank.art.target_effect.clone(),
-                                    at,
-                                ));
-                            }
+                    let effect = &rank.art.target_effect;
+                    if !effect.is_empty() {
+                        let kick = spell.is_some_and(|(id, _)| id == skill::WHIRLWIND_KICK_ID);
+                        let times = if kick {
+                            crate::monster::Monster::kick_times(now).to_vec()
                         } else {
-                            self.hit_fx.push((
-                                Some(crate::Target::Monster(i)),
-                                rank.art.target_effect.clone(),
-                                now,
-                            ));
-                        }
+                            vec![now]
+                        };
+                        let target = Some(Target::Monster(i));
+                        (self.hit_fx).extend(times.iter().map(|&at| (target, effect.clone(), at)));
                     }
                     self.sound.impact(&self.vfs, &rank.art.sound, now);
                 }
@@ -1808,26 +1781,13 @@ impl Game {
                 if let Some(p) = o.peer_mut(id) {
                     p.hero.effects = effects;
                     p.hero.fly_until = if effects.flying { f64::INFINITY } else { 0.0 };
-                    let was_mounted = p.hero.mounted;
-                    p.hero.mounted = effects.mounted;
-                    if effects.mounted && !was_mounted {
-                        if !p.hero.mounting() {
-                            p.hero.begin_mount(now, &self.world, None);
-                        }
-                    } else if !effects.mounted && was_mounted {
-                        p.hero.begin_dismount_hop(now);
-                        p.hero.clear_mount_drop();
-                    } else if !effects.mounted {
-                        p.hero.clear_mount_drop();
-                    }
+                    p.hero.show_mounted(effects.mounted, now, &self.world);
                     p.hero.mount_speed = effects.mount_speed;
                 }
             }
             Down::Infamy { id, infamy } => {
-                if id == o.id {
-                    self.hero.infamy = infamy;
-                } else if let Some(p) = o.peer_mut(id) {
-                    p.hero.infamy = infamy;
+                if let Some((hero, _)) = o.actor_mut(id, &mut self.hero, &mut self.model) {
+                    hero.infamy = infamy;
                 }
             }
             Down::Appear {
@@ -1892,11 +1852,12 @@ impl Game {
                     fx: Vec::new(),
                 });
             }
-            Down::GuardChase { id, on: true } => {
-                o.chasers.insert(id);
-            }
-            Down::GuardChase { id, on: false } => {
-                o.chasers.remove(&id);
+            Down::GuardChase { id, on } => {
+                if on {
+                    o.chasers.insert(id);
+                } else {
+                    o.chasers.remove(&id);
+                }
             }
             Down::MonsterAttack { id, target } => {
                 let Some(&i) = o.monsters.get(&id) else {
@@ -1913,12 +1874,12 @@ impl Game {
                 self.monsters[i].strike(now, target, &self.vfs, &self.db);
                 if self.monsters[i].kind.messenger {
                     self.hit_fx
-                        .push((Some(crate::Target::Monster(i)), BOLT_CAST.into(), now));
+                        .push((Some(Target::Monster(i)), BOLT_CAST.into(), now));
                 }
             }
             Down::Struck { id, by, damage, .. } => {
                 let mine = by == net::Target::Hero(o.id);
-                self.bolt(by, Some(crate::Target::Peer(id)), now);
+                self.bolt(by, Some(Target::Peer(id)), now);
                 self.peer_hit(id, mine, damage, now);
             }
             Down::Died(id) => {
@@ -1964,21 +1925,9 @@ impl Game {
                 if let Some(p) = o.peer_mut(id)
                     && let Some(model) = model(&self.vfs, &self.db, look)
                 {
-                    let was_mounted = p.hero.mounted;
                     p.hero.body = look.body;
-                    let now_mounted = look.mount.is_some();
                     p.model = model;
-                    p.hero.mounted = now_mounted;
-                    if now_mounted && !was_mounted {
-                        if !p.hero.mounting() {
-                            p.hero.begin_mount(now, &self.world, None);
-                        }
-                    } else if !now_mounted && was_mounted {
-                        p.hero.begin_dismount_hop(now);
-                        p.hero.clear_mount_drop();
-                    } else if !now_mounted {
-                        p.hero.clear_mount_drop();
-                    }
+                    p.hero.show_mounted(look.mount.is_some(), now, &self.world);
                     if look.is_ghost() {
                         p.hero.haunt(now);
                     }
@@ -1998,19 +1947,14 @@ impl Game {
             }
             Down::Gestured { id, action } => {
                 if id == o.id {
-                    if action == 0 {
-                        self.hero.stop_gesture(now);
-                    } else {
-                        self.hero
-                            .gesture(action, now, &self.vfs, &self.db, &mut self.model);
-                    }
                     o.sent.gesture = action;
-                } else if let Some(p) = o.peer_mut(id) {
+                }
+                let actor = o.actor_mut(id, &mut self.hero, &mut self.model);
+                if let Some((hero, model)) = actor {
                     if action == 0 {
-                        p.hero.stop_gesture(now);
+                        hero.stop_gesture(now);
                     } else {
-                        p.hero
-                            .gesture(action, now, &self.vfs, &self.db, &mut p.model);
+                        hero.gesture(action, now, &self.vfs, &self.db, model);
                     }
                 }
             }
@@ -2049,31 +1993,6 @@ impl Game {
                     Err(e) => eprintln!("{}: {e:#}", kind.name),
                 }
             }
-            Down::MonsterWalk { id, cell } => {
-                if let Some(&i) = o.monsters.get(&id) {
-                    self.monsters[i].walk_to(&self.world, IVec2::from_array(cell), now);
-                }
-            }
-            Down::MonsterRush { id, cell, ms, leap } => {
-                if let Some(&i) = o.monsters.get(&id) {
-                    self.monsters[i].rush_to(&self.world, IVec2::from_array(cell), ms, leap, now);
-                }
-            }
-            Down::MonsterTurn { id, facing } => {
-                if let Some(&i) = o.monsters.get(&id) {
-                    self.monsters[i].turn_to(facing);
-                }
-            }
-            Down::MonsterLook { id, facing } => {
-                if let Some(&i) = o.monsters.get(&id) {
-                    self.monsters[i].look_to(facing);
-                }
-            }
-            Down::MonsterRest(id) => {
-                if let Some(&i) = o.monsters.get(&id) {
-                    self.monsters[i].rest(now, &self.vfs, &self.db);
-                }
-            }
             Down::MonsterSay { id, key, pick } => {
                 let lines = data::try_text(&key).map_or(vec![], |s| s.lines().collect());
                 if let Some(&i) = o.monsters.get(&id)
@@ -2083,9 +2002,37 @@ impl Game {
                     self.monsters[i].bubble = Some((text, now));
                 }
             }
-            Down::MonsterHealed { id, hp } => {
-                if let Some(&i) = o.monsters.get(&id) {
-                    self.monsters[i].hp = hp;
+            Down::MonsterWalk { id, .. }
+            | Down::MonsterRush { id, .. }
+            | Down::MonsterTurn { id, .. }
+            | Down::MonsterLook { id, .. }
+            | Down::MonsterRest(id)
+            | Down::MonsterHealed { id, .. }
+            | Down::MonsterBorn { id, .. }
+            | Down::MonsterGone(id) => {
+                if matches!(msg, Down::MonsterBorn { .. }) {
+                    o.chasers.remove(&id);
+                }
+                let Some(&i) = o.monsters.get(&id) else {
+                    return;
+                };
+                let (m, world) = (&mut self.monsters[i], &self.world);
+                match msg {
+                    Down::MonsterWalk { cell, .. } => m.walk_to(world, cell.into(), now),
+                    Down::MonsterRush { cell, ms, leap, .. } => {
+                        m.rush_to(world, cell.into(), ms, leap, now);
+                    }
+                    Down::MonsterTurn { facing, .. } => m.turn_to(facing),
+                    Down::MonsterLook { facing, .. } => m.look_to(facing),
+                    Down::MonsterRest(_) => m.rest(now, &self.vfs, &self.db),
+                    Down::MonsterHealed { hp, .. } => m.hp = hp,
+                    Down::MonsterBorn { cell, .. } => {
+                        m.born(world, cell.into(), now, &self.vfs, &self.db);
+                    }
+                    _ => {
+                        m.hide();
+                        self.target = self.target.filter(|&t| t != i);
+                    }
                 }
             }
             Down::MonsterHurt {
@@ -2113,33 +2060,13 @@ impl Game {
                 let from = if mine || by == 0 {
                     from.map(Vec2::from_array)
                 } else {
-                    o.peers.iter().find(|p| p.id == by).map(|p| p.hero.pos)
+                    o.actor_pos(by, self.hero.pos)
                 };
                 self.monster_hurt(i, hp, from, now);
                 if mine {
                     self.monster_credit(i, damage, hp == 0, fatal, now);
                 } else if fatal {
                     self.fatal_fx(i, hp == 0, now);
-                }
-            }
-            Down::MonsterBorn { id, cell } => {
-                o.chasers.remove(&id);
-                if let Some(&i) = o.monsters.get(&id) {
-                    self.monsters[i].born(
-                        &self.world,
-                        IVec2::from_array(cell),
-                        now,
-                        &self.vfs,
-                        &self.db,
-                    );
-                }
-            }
-            Down::MonsterGone(id) => {
-                if let Some(&i) = o.monsters.get(&id) {
-                    self.monsters[i].hide();
-                    if self.target == Some(i) {
-                        self.target = None;
-                    }
                 }
             }
         }
@@ -2151,60 +2078,35 @@ impl Game {
         let trade = std::mem::take(&mut self.ui.trade_acts);
         self.send_item_acts();
         let o = &mut self.online;
-        for (channel, to, body) in said {
-            o.send(Up::Say { channel, to, body });
-        }
-        for name in self.ui.pm.detail_queries.drain(..) {
-            o.send(Up::WhisperDetails { name });
-        }
-        for hero in self.ui.pm.equip_views.drain(..) {
-            o.send(Up::ViewEquip { hero });
-        }
-        for action in self.ui.team_acts.drain(..) {
-            o.send(Up::Team(action));
-        }
-        for (from, accept) in self.ui.marry_acts.drain(..) {
-            o.send(Up::MarryReply { from, accept });
-        }
-        for act in self.ui.subclass_acts.drain(..) {
-            o.send(Up::Subclass(act));
-        }
-        for act in self.ui.tree_acts.drain(..) {
-            o.send(Up::Tree(act));
-        }
-        for (option, input) in self.ui.npc_replies.drain(..) {
-            o.send(Up::NpcReply { option, input });
-        }
-        for act in self.ui.arena.acts.drain(..) {
-            o.send(Up::Arena(act));
-        }
-        if let Some(amount) = self.ui.nobility.pending.take() {
-            o.send(Up::Donate(amount));
-        }
-        for act in self.ui.gifts.acts.drain(..) {
-            o.send(act);
-        }
-        for act in self.ui.bank_acts.drain(..) {
-            o.send(Up::Bank(act));
-        }
-        for act in self.ui.booth_acts.drain(..) {
-            o.send(Up::Booth(act));
-        }
-        for act in self.ui.broadcast_acts.drain(..) {
-            o.send(Up::Broadcast(act));
-        }
-        if let Some(face) = self.ui.face_pick.take() {
-            o.send(Up::SetFace(face));
-        }
-        if let Some((slot, stack)) = self.ui.bless_ask.take() {
-            let stack = stack.into();
-            o.send(Up::Bless { slot, stack });
-        }
-        for act in self.ui.shop_acts.drain(..) {
-            o.send(match act {
-                ShopAct::Buy { npc, item } => Up::ShopBuy { npc, item },
-                ShopAct::Sell { npc, slot } => Up::ShopSell { npc, slot },
-            });
+        let ui = &mut self.ui;
+        let mut out: Vec<Up> = Vec::new();
+        out.extend((said.into_iter()).map(|(channel, to, body)| Up::Say { channel, to, body }));
+        out.extend((ui.pm.detail_queries.drain(..)).map(|name| Up::WhisperDetails { name }));
+        out.extend((ui.pm.equip_views.drain(..)).map(|hero| Up::ViewEquip { hero }));
+        out.extend(ui.team_acts.drain(..).map(Up::Team));
+        out.extend((ui.marry_acts.drain(..)).map(|(from, accept)| Up::MarryReply { from, accept }));
+        out.extend(ui.subclass_acts.drain(..).map(Up::Subclass));
+        out.extend(ui.tree_acts.drain(..).map(Up::Tree));
+        out.extend(
+            (ui.npc_replies.drain(..)).map(|(option, input)| Up::NpcReply { option, input }),
+        );
+        out.extend(ui.arena.acts.drain(..).map(Up::Arena));
+        out.extend(ui.nobility.pending.take().map(Up::Donate));
+        out.append(&mut ui.gifts.acts);
+        out.extend(ui.bank_acts.drain(..).map(Up::Bank));
+        out.extend(ui.booth_acts.drain(..).map(Up::Booth));
+        out.extend(ui.broadcast_acts.drain(..).map(Up::Broadcast));
+        out.extend(ui.face_pick.take().map(Up::SetFace));
+        out.extend(ui.bless_ask.take().map(|(slot, stack)| Up::Bless {
+            slot,
+            stack: stack.into(),
+        }));
+        out.extend(ui.shop_acts.drain(..).map(|act| match act {
+            ShopAct::Buy { npc, item } => Up::ShopBuy { npc, item },
+            ShopAct::Sell { npc, slot } => Up::ShopSell { npc, slot },
+        }));
+        for msg in out {
+            o.send(msg);
         }
         for act in trade {
             o.send(match act {
@@ -2284,7 +2186,7 @@ mod tests {
         g.apply(
             net::Down::Miss {
                 by: 2,
-                skill: crate::skill::POISON_STAR,
+                skill: skill::POISON_STAR,
                 level: 0,
                 aim: net::Aim::Role(net::Target::Hero(g.online.id)),
             },
@@ -2516,21 +2418,19 @@ mod tests {
             },
             0.0,
         );
+        let hurt = |by, damage, dealt, hp, from| Down::MonsterHurt {
+            id: 10,
+            by,
+            damage,
+            dealt,
+            hp,
+            from,
+            poison: false,
+            fatal: false,
+        };
         let mine = game.online.id;
         assert_eq!((game.monsters[0].hp, game.hero.exp, game.hunted), (8, 0, 0));
-        game.apply(
-            Down::MonsterHurt {
-                id: 10,
-                by: mine,
-                damage: 5,
-                dealt: 5,
-                hp: 3,
-                from: None,
-                poison: false,
-                fatal: false,
-            },
-            20.0,
-        );
+        game.apply(hurt(mine, 5, 5, 3, None), 20.0);
         // What it earned comes with the hero's numbers.
         assert_eq!((game.monsters[0].hp, game.hero.exp, game.hunted), (3, 0, 0));
         let facing =
@@ -2539,34 +2439,10 @@ mod tests {
         // It turns only toward a blow that says where it came from.
         let from = game.monsters[0].pos + Vec2::new(64.0, 0.0);
         for (from, faces) in [(None, before), (Some(from), role::facing(Vec2::X))] {
-            game.apply(
-                Down::MonsterHurt {
-                    id: 10,
-                    by: mine,
-                    damage: 1,
-                    dealt: 1,
-                    hp: 2,
-                    from: from.map(|p| p.to_array()),
-                    poison: false,
-                    fatal: false,
-                },
-                25.0,
-            );
+            game.apply(hurt(mine, 1, 1, 2, from.map(|p| p.to_array())), 25.0);
             assert_eq!(facing(&mut game, 25.0), faces);
         }
-        game.apply(
-            Down::MonsterHurt {
-                id: 10,
-                by: mine + 1,
-                damage: 99,
-                dealt: 3,
-                hp: 0,
-                from: None,
-                poison: false,
-                fatal: false,
-            },
-            30.0,
-        );
+        game.apply(hurt(mine + 1, 99, 3, 0, None), 30.0);
         assert_eq!((game.monsters[0].hp, game.hunted), (0, 0));
 
         game.apply(
@@ -2577,19 +2453,7 @@ mod tests {
             8000.0,
         );
         let life = game.monsters[0].hp;
-        game.apply(
-            Down::MonsterHurt {
-                id: 10,
-                by: mine,
-                damage: 999,
-                dealt: life,
-                hp: 0,
-                from: None,
-                poison: false,
-                fatal: false,
-            },
-            8020.0,
-        );
+        game.apply(hurt(mine, 999, life, 0, None), 8020.0);
         assert_eq!(game.hunted, 1);
     }
 }
