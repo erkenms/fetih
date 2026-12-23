@@ -165,6 +165,26 @@ impl RoleMesh {
         self.indices.clear();
         self.batches.clear();
     }
+
+    /// Ends a batch: the indices from `first` on.
+    pub fn close(&mut self, texture: &str, first: usize, opaque: bool, shadow: bool) {
+        let count = (self.indices.len() - first) as u32;
+        self.batches.push(Batch {
+            texture: texture.to_owned(),
+            first: first as u32,
+            opaque: if opaque { count } else { 0 },
+            count,
+            shadow,
+        });
+    }
+
+    /// The triangles that aren't its shadow's.
+    pub fn lit(&self) -> impl Iterator<Item = &[u32; 3]> {
+        self.batches.iter().filter(|b| !b.shadow).flat_map(|b| {
+            let indices = &self.indices[b.first as usize..][..b.count as usize];
+            indices.as_chunks().0
+        })
+    }
 }
 
 #[derive(Default)]

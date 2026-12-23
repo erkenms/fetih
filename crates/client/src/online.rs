@@ -269,20 +269,16 @@ impl Npc {
             mount_offset: None,
             fade: None,
         };
-        let mut verts = Vec::new();
-        let mut idx = Vec::new();
-        let mut batches = Vec::new();
+        let mut mesh = crate::gfx::RoleMesh::default();
         model.build(
             &pose,
             &crate::gfx::Graphics {
                 smoothing: 0,
                 ..Default::default()
             },
-            &mut verts,
-            &mut idx,
-            &mut batches,
+            &mut mesh,
         );
-        let height = verts
+        let height = (mesh.vertices)
             .iter()
             .map(|v| pos.y - ground - v.pos[1])
             .fold(80.0f32, f32::max);

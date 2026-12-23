@@ -1,12 +1,13 @@
 use std::collections::{BTreeMap, HashMap};
+use std::ops::Range;
 
 use anyhow::{Context, Result};
-use glam::{Mat4, Quat, Vec2, Vec3};
+use glam::{Mat4, Quat, Vec2, Vec3, Vec3A};
 use tq::Vfs;
 use tq::c3::{C3, Mesh, Motion};
-use tq::dbc::{self, Part};
+use tq::dbc::{self, Part, PathTable};
 
-use crate::gfx::{Batch, Graphics, RoleMesh, Vertex};
+use crate::gfx::{Graphics, RoleMesh, Vertex};
 
 pub const ROLE_SCALE: f32 = 0.75;
 const TILT_DEG: f32 = -30.0;
@@ -24,12 +25,21 @@ pub const NPC_STANDBY: u32 = 100;
 pub const NPC_REST: u32 = 101;
 pub const NPC_BLAZE: u32 = 102;
 
-#[derive(Clone, Copy)]
+const STAND: u32 = 100;
+const JUMP: u32 = 130;
+/// A strong steed's charge.
+const CHARGE: u32 = 713;
+/// Clips kept beside those of the client's actions: a held figure's stand, unarmed so that
+/// crossed arms and raised spears open up, and a rider's jump off the horse.
+const HOLD: u32 = u32::MAX;
+const AIR_JUMP: u32 = u32::MAX - 1;
+
+/// `npc.ini` `[NpcType<look>]`.
+#[derive(Default)]
 struct NpcSpec {
     simple_id: u32,
-    standby: u64,
-    rest: u64,
-    blaze: u64,
+    /// Of `NPC_STANDBY`, `NPC_REST` and `NPC_BLAZE`; 0 for none.
+    motions: [u64; 3],
     fix_dir: bool,
 }
 
@@ -42,11 +52,11 @@ struct NpcFigure {
 }
 
 pub struct RoleDb {
-    objects: dbc::PathTable,
-    textures: dbc::PathTable,
-    motions: dbc::PathTable,
-    mount_motions: dbc::PathTable,
-    weapon_motions: dbc::PathTable,
+    objects: PathTable,
+    textures: PathTable,
+    motions: PathTable,
+    mount_motions: PathTable,
+    weapon_motions: PathTable,
     armor: HashMap<u32, Vec<Part>>,
     armet: HashMap<u32, Vec<Part>>,
     weapon: HashMap<u32, Vec<Part>>,
@@ -55,22 +65,16 @@ pub struct RoleDb {
     motion_looks: HashMap<u32, u32>,
     /// `BodyMotionTrans.ini *WeaponMotion`: stance * 10000 + action, and what stands in for it.
     motion_stances: HashMap<u32, u32>,
-    /// `npc.ini` `[NpcType<look>]`: `SimpleObjID` + standby/rest/blaze motions.
     npcs: HashMap<u32, NpcSpec>,
     figures: HashMap<u32, NpcFigure>,
-    /// `3DSimpleObj.ini` `[ObjIDType<id>]`: list of `(Part, Texture)` keys.
-    simple_objs: HashMap<u32, Vec<(u64, u64)>>,
+    simple_objs: HashMap<u32, Vec<Part>>,
 }
 
 impl RoleDb {
     /// The NPC looks `npc.ini` and `NpcX.ini` have, in order.
     pub fn npc_looks(&self) -> Vec<u32> {
-        let mut looks: Vec<u32> = self
-            .npcs
-            .keys()
-            .chain(self.figures.keys())
-            .copied()
-            .collect();
+        let looks = self.npcs.keys().chain(self.figures.keys());
+        let mut looks: Vec<u32> = looks.copied().collect();
         looks.sort_unstable();
         looks
     }
@@ -89,59 +93,27 @@ impl RoleDb {
 
     pub fn load(vfs: &Vfs) -> Result<Self> {
         let read = |p: &str| vfs.read(p).with_context(|| format!("no {p}"));
-        let trans = vfs.read("ini/BodyMotionTrans.ini").unwrap_or_default();
+        let paths = |p: &str, wide| PathTable::parse(read(p)?, wide);
+        let parts = |p: &str| dbc::parts(&read(p)?);
+        let trans = read("ini/BodyMotionTrans.ini")?;
+        // The subclass masters' bodies are only in the binary table.
+        let mut simple_objs = dbc::simple_parts(&read("ini/3DSimpleObj.dbc")?)?;
+        simple_objs.extend(parse_simple_objs(&read("ini/3DSimpleObj.ini")?));
         Ok(Self {
-            objects: dbc::PathTable::parse(read("ini/3DObj.dbc")?, false)?,
-            textures: dbc::PathTable::parse(read("ini/3DTexture.dbc")?, false)?,
-            motions: dbc::PathTable::parse(read("ini/3dmotion.dbc")?, true)?,
-            mount_motions: vfs
-                .read("ini/mountmotion.dbc")
-                .map(|data| dbc::PathTable::parse(data, true))
-                .transpose()?
-                .unwrap_or_default(),
-            weapon_motions: vfs
-                .read("ini/weaponmotion.dbc")
-                .map(|data| dbc::PathTable::parse(data, true))
-                .transpose()?
-                .unwrap_or_default(),
-            armor: dbc::parts(&read("ini/armor.dbc")?)?,
-            armet: dbc::parts(&read("ini/armet.dbc")?)?,
-            weapon: dbc::parts(&read("ini/weapon.dbc")?)?,
-            mount: vfs
-                .read("ini/mount.dbc")
-                .map(|data| dbc::parts(&data))
-                .transpose()?
-                .unwrap_or_default(),
+            objects: paths("ini/3DObj.dbc", false)?,
+            textures: paths("ini/3DTexture.dbc", false)?,
+            motions: paths("ini/3dmotion.dbc", true)?,
+            mount_motions: paths("ini/mountmotion.dbc", true)?,
+            weapon_motions: paths("ini/weaponmotion.dbc", true)?,
+            armor: parts("ini/armor.dbc")?,
+            armet: parts("ini/armet.dbc")?,
+            weapon: parts("ini/weapon.dbc")?,
+            mount: parts("ini/mount.dbc")?,
             motion_looks: motion_trans(&trans, "*Look"),
             motion_stances: motion_trans(&trans, "*WeaponMotion"),
-            npcs: vfs
-                .read("ini/npc.ini")
-                .map(|d| parse_npcs(&d))
-                .unwrap_or_default(),
-            figures: vfs
-                .read("ini/NpcX.ini")
-                .map(|d| parse_figures(&d))
-                .unwrap_or_default(),
-            simple_objs: {
-                let mut objs = vfs
-                    .read("ini/3DSimpleObj.ini")
-                    .map(|d| parse_simple_objs(&d))
-                    .unwrap_or_default();
-                // The subclass masters' bodies are only in the binary table.
-                let newer = vfs.read("ini/3DSimpleObj.dbc");
-                for (id, parts) in newer
-                    .and_then(|d| dbc::simple_parts(&d).ok())
-                    .unwrap_or_default()
-                {
-                    objs.entry(id).or_insert_with(|| {
-                        parts
-                            .iter()
-                            .map(|p| (p.mesh as u64, p.texture as u64))
-                            .collect()
-                    });
-                }
-                objs
-            },
+            npcs: parse_npcs(&read("ini/npc.ini")?),
+            figures: parse_figures(&read("ini/NpcX.ini")?),
+            simple_objs,
         })
     }
 
@@ -165,7 +137,7 @@ impl RoleDb {
     /// `C3DRole::GetMountMotion`: `(mount_id / 10000 % 1000) * 10_000_000 + action`.
     fn mount_motion_path(&self, mount_id: u32, action: u32) -> Option<&str> {
         let base = ((mount_id / 10_000) % 1000) as u64;
-        let head = if action == 713 {
+        let head = if action == CHARGE {
             (mount_id % 100) as u64 * 1000 + base
         } else {
             base
@@ -194,22 +166,15 @@ impl RoleDb {
         for seat in riding.into_iter().chain([0]) {
             for id in [id, id / 10 * 10] {
                 let base = seat + id as u64 * 10_000_000;
-                for key in [
-                    base + body + action as u64,
-                    base + 999 * 10_000 + action as u64,
-                    base + body + partner as u64,
-                    base + 999 * 10_000 + partner as u64,
-                    base + body + 9999,
-                    base + 999 * 10_000 + 9999,
-                ] {
-                    if let Some(c3) = self
-                        .weapon_motions
-                        .get(&key)
-                        .and_then(|path| vfs.read(path))
-                        .and_then(|data| C3::parse(&data).ok())
-                        && !c3.motions.is_empty()
-                    {
-                        return c3.motions;
+                for action in [action, partner, 9999] {
+                    for body in [body, 999 * 10_000] {
+                        if let Some(found) = self
+                            .weapon_motions
+                            .get(&(base + body + action as u64))
+                            .and_then(|path| motions(vfs, path))
+                        {
+                            return found;
+                        }
                     }
                 }
             }
@@ -223,6 +188,8 @@ pub use rules::hero::Look;
 
 struct SubMesh {
     mesh: Mesh,
+    /// Its place in its file, and so among the file's motions.
+    track: usize,
     lower: String,
     dummy: bool,
     texture: Option<String>,
@@ -231,38 +198,53 @@ struct SubMesh {
     joints: Vec<Joint>,
 }
 
-fn load_submeshes(
+/// The parts `table` has for `id`, or else for `plain`.
+fn load_parts(
     vfs: &Vfs,
     db: &RoleDb,
-    parts: impl IntoIterator<Item = (u64, u64)>,
+    table: &HashMap<u32, Vec<Part>>,
+    id: u32,
+    plain: u32,
 ) -> Result<Vec<SubMesh>> {
+    let list = table
+        .get(&id)
+        .or_else(|| table.get(&plain))
+        .with_context(|| format!("no parts for {id}"))?;
     let mut out = Vec::new();
-    for (mesh_id, tex_id) in parts {
-        let Some(path) = db.objects.get(&mesh_id) else {
+    for part in list {
+        let Some(path) = db.objects.get(&part.mesh.into()) else {
             continue;
         };
         let Some(bytes) = vfs.read(path) else {
             continue;
         };
-        let mut c3 = C3::parse(&bytes).with_context(|| format!("parse {path}"))?;
-        let texture = db.textures.get(&tex_id).map(str::to_owned);
-        let mut motions: Vec<Option<Motion>> = c3.motions.drain(..).map(Some).collect();
-        for (i, mesh) in c3.meshes.into_iter().enumerate() {
-            let own_motion = motions.get_mut(i).and_then(Option::take);
-            let lower = mesh.name.to_ascii_lowercase();
-            let dummy = is_dummy(&mesh);
+        let c3 = C3::parse(&bytes).with_context(|| format!("parse {path}"))?;
+        let texture = db.textures.get(&part.texture.into()).map(str::to_owned);
+        let mut motions = c3.motions.into_iter();
+        for (track, mesh) in c3.meshes.into_iter().enumerate() {
             out.push(SubMesh {
+                track,
+                lower: mesh.name.to_ascii_lowercase(),
+                dummy: is_dummy(&mesh),
+                texture: texture.clone(),
+                own_motion: motions.next(),
                 shape: Shape::new(&mesh),
                 joints: joints(&mesh),
                 mesh,
-                lower,
-                dummy,
-                texture: texture.clone(),
-                own_motion,
             });
         }
     }
     Ok(out)
+}
+
+/// A motion file's tracks, if it has any.
+fn motions(vfs: &Vfs, path: &str) -> Option<Vec<Motion>> {
+    let c3 = C3::parse(&vfs.read(path)?).ok()?;
+    (!c3.motions.is_empty()).then_some(c3.motions)
+}
+
+fn longest(tracks: &[Motion]) -> Option<u32> {
+    Some(tracks.iter().map(|m| m.frames).max()?.max(1))
 }
 
 /// Vertices that share a place, so normals and smoothing run across the texture's seams.
@@ -318,14 +300,24 @@ impl Shape {
 
 /// Toward the light, in view space (x right, y away from the viewer, z down the screen):
 /// up and to the left, as the ground shadows fall.
-const LIGHT: Vec3 = Vec3::new(-0.45, -0.55, -0.70);
+const LIGHT: Vec3A = Vec3A::new(-0.45, -0.55, -0.70);
 
+#[derive(Default)]
 pub struct Clip {
     pub frames: u32,
     tracks: Vec<Motion>,
     mount: Vec<Motion>,
-    right: Vec<Motion>,
-    left: Vec<Motion>,
+    /// The left hand's, and the right's.
+    held: [Vec<Motion>; 2],
+}
+
+impl Clip {
+    fn all(&mut self) -> impl Iterator<Item = &mut Motion> {
+        let [left, right] = &mut self.held;
+        [&mut self.tracks, &mut self.mount, left, right]
+            .into_iter()
+            .flatten()
+    }
 }
 
 /// Mid-air dangling state applied over a hero's upright stand pose while held by the pointer.
@@ -343,13 +335,17 @@ pub struct Dangle {
     pub panic: f32,
 }
 
+/// Room to work in, kept from one build to the next.
 #[derive(Default)]
-struct SmoothScratch {
-    faces: Vec<Vec3>,
-    normals: Vec<Vec3>,
-    round: Vec<f32>,
+struct Room {
+    bones: Vec<Mat4>,
+    others: Vec<Mat4>,
+    world: Vec<Vec3A>,
+    view: Vec<Vec3A>,
+    curves: Curves,
 }
 
+#[derive(Default)]
 pub struct Model {
     look: u32,
     stance: u32,
@@ -359,21 +355,14 @@ pub struct Model {
     mount_id: Option<u32>,
     body: Vec<SubMesh>,
     head: Vec<SubMesh>,
-    right: Vec<SubMesh>,
-    left: Vec<SubMesh>,
-    /// Each mount part (horse + saddle) shares the mount's 0..N skeleton tracks, so keep the
-    /// submesh's index within its part.
-    mount: Vec<(usize, SubMesh)>,
+    /// In the left hand, and in the right.
+    held: [Vec<SubMesh>; 2],
+    mount: Vec<SubMesh>,
     clips: HashMap<u32, Option<Clip>>,
-    /// Unarmed stand (stance 0, action 100) cached for dangling so crossed-arm stances open up.
-    hold_tracks: Option<Option<Vec<Motion>>>,
-    /// Unmounted jump clip (action 130) used while a rider finishes a mid-air jump onto a horse.
-    air_jump_clip: Option<Option<Clip>>,
-    dummies: HashMap<String, Mat4>,
-    scratch: Vec<Mat4>,
-    smooth_scratch: SmoothScratch,
-    view_pos: Vec<Vec3>,
-    heights: Vec<f32>,
+    /// Where the last build had the places the body's and the held meshes mark.
+    marks: Vec<Option<Mat4>>,
+    held_marks: [Vec<Option<Mat4>>; 2],
+    room: Room,
     /// Degrees a guard's head is turned off its body.
     pub gaze: f32,
     /// Active mid-air dangling state (select screen drag), if any.
@@ -385,110 +374,70 @@ pub struct Model {
     pub mesh: RoleMesh,
 }
 
-fn load_mount_parts(vfs: &Vfs, db: &RoleDb, mount_id: u32) -> Vec<(usize, SubMesh)> {
-    let mut mount = Vec::new();
-    if let Some(list) = db
-        .mount
-        .get(&mount_id)
-        .or_else(|| db.mount.get(&(mount_id / 100 * 100)))
-    {
-        for p in list {
-            if let Ok(submeshes) = load_submeshes(vfs, db, [(p.mesh as u64, p.texture as u64)]) {
-                for (local_i, sm) in submeshes.into_iter().enumerate() {
-                    mount.push((local_i, sm));
-                }
-            }
-        }
-    }
-    mount
+/// The place the mesh `name` marks.
+fn mark(meshes: &[SubMesh], marks: &[Option<Mat4>], name: &str) -> Option<Mat4> {
+    let named = |(sm, m): (&SubMesh, &Option<Mat4>)| m.filter(|_| sm.lower == name);
+    meshes.iter().zip(marks).rev().find_map(named)
+}
+
+fn first_bone(motion: Option<&Motion>, frame: f32, room: &mut Vec<Mat4>) -> Mat4 {
+    sample(motion, frame, room);
+    room.first().copied().unwrap_or(Mat4::IDENTITY)
+}
+
+/// One mesh to skin.
+struct Skin<'a> {
+    sm: &'a SubMesh,
+    of: Of,
+    motion: Option<&'a Motion>,
+    frame: f32,
+    /// The motion it leaves, that one's frame, and how much of it still shows.
+    from: Option<(&'a Motion, f32, f32)>,
+    /// A cast's motion over it.
+    cast: Option<&'a Motion>,
+    parent: Mat4,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Of {
+    Mount,
+    Body,
+    Head,
+    Held,
 }
 
 impl Model {
     /// Loads a standalone steed (horse + saddle) without a rider.
     pub fn steed(vfs: &Vfs, db: &RoleDb, mount_id: u32) -> Result<Self> {
-        let mount = load_mount_parts(vfs, db, mount_id);
-        if mount.is_empty() {
-            anyhow::bail!("no mount parts for {mount_id}");
-        }
         Ok(Self {
-            look: 0,
-            stance: 0,
-            armor: 0,
-            right_id: None,
-            left_id: None,
             mount_id: Some(mount_id),
-            body: Vec::new(),
-            head: Vec::new(),
-            right: Vec::new(),
-            left: Vec::new(),
-            mount,
-            clips: HashMap::new(),
-            hold_tracks: None,
-            air_jump_clip: None,
-            dummies: HashMap::new(),
-            scratch: Vec::new(),
-            smooth_scratch: SmoothScratch::default(),
-            view_pos: Vec::new(),
-            heights: Vec::new(),
-            gaze: 0.0,
-            dangle: None,
-            last_rider_lift: 0.0,
-            ready: None,
-            mesh: RoleMesh::default(),
+            mount: load_parts(vfs, db, &db.mount, mount_id, mount_id / 100 * 100)?,
+            ..Self::default()
         })
     }
 
     pub fn load(vfs: &Vfs, db: &RoleDb, look: &Look) -> Result<Self> {
-        let parts = |table: &HashMap<u32, Vec<Part>>, key: u32| -> Result<Vec<SubMesh>> {
-            let list = table
-                .get(&key)
-                .with_context(|| format!("no parts for {key}"))?;
-            load_submeshes(
-                vfs,
-                db,
-                list.iter().map(|p| (p.mesh as u64, p.texture as u64)),
-            )
+        let bare = look.body * 1_000_000;
+        let [body, head] = [(&db.armor, look.armor, bare), (&db.armet, look.head, 0)]
+            .map(|(table, worn, plain)| load_parts(vfs, db, table, bare + worn, plain));
+        // Its id without the quality, or a steed's without its lineage.
+        let ridden_or_held = |table, id: Option<u32>, digits: u32| {
+            id.and_then(|id| load_parts(vfs, db, table, id, id / digits * digits).ok())
+                .unwrap_or_default()
         };
-        let body = parts(&db.armor, look.body * 1_000_000 + look.armor)
-            .or_else(|_| parts(&db.armor, look.body * 1_000_000))?;
-        let head = parts(&db.armet, look.body * 1_000_000 + look.head).unwrap_or_default();
-        let held = |id: Option<u32>| {
-            id.and_then(|w| {
-                parts(&db.weapon, w)
-                    .or_else(|_| parts(&db.weapon, w / 10 * 10))
-                    .ok()
-            })
-            .unwrap_or_default()
-        };
-        let mount = look
-            .mount
-            .map(|m_id| load_mount_parts(vfs, db, m_id))
-            .unwrap_or_default();
+        let mount = ridden_or_held(&db.mount, look.mount, 100);
         Ok(Self {
             look: look.body,
             stance: look.stance,
             armor: look.armor,
             right_id: look.right,
             left_id: look.left,
-            mount_id: (!mount.is_empty()).then_some(look.mount).flatten(),
-            body,
-            head,
-            right: held(look.right),
-            left: held(look.left),
+            mount_id: look.mount.filter(|_| !mount.is_empty()),
+            body: body?,
+            head: head.unwrap_or_default(),
+            held: [look.left, look.right].map(|id| ridden_or_held(&db.weapon, id, 10)),
             mount,
-            clips: HashMap::new(),
-            hold_tracks: None,
-            air_jump_clip: None,
-            dummies: HashMap::new(),
-            scratch: Vec::new(),
-            smooth_scratch: SmoothScratch::default(),
-            view_pos: Vec::new(),
-            heights: Vec::new(),
-            gaze: 0.0,
-            dangle: None,
-            last_rider_lift: 0.0,
-            ready: None,
-            mesh: RoleMesh::default(),
+            ..Self::default()
         })
     }
 
@@ -498,82 +447,35 @@ impl Model {
         if let Some(figure) = db.figures.get(&look) {
             return Self::load(vfs, db, &figure.look);
         }
-        let &spec = db
+        let spec = db
             .npcs
             .get(&look)
             .with_context(|| format!("no NpcType{look}"))?;
-        let motions = [
-            (NPC_STANDBY, spec.standby),
-            (NPC_REST, spec.rest),
-            (NPC_BLAZE, spec.blaze),
-        ];
-        Self::simple(vfs, db, look, spec.simple_id, &motions)
+        let clips = (NPC_STANDBY..)
+            .zip(spec.motions)
+            .filter_map(|(action, key)| {
+                let tracks = motions(vfs, db.motions.get(&key)?)?;
+                let clip = Clip {
+                    frames: longest(&tracks)?,
+                    tracks,
+                    ..Clip::default()
+                };
+                Some((action, Some(clip)))
+            });
+        Ok(Self {
+            look,
+            body: load_parts(vfs, db, &db.simple_objs, spec.simple_id, spec.simple_id)?,
+            clips: clips.collect(),
+            ..Self::default()
+        })
+    }
+
+    fn have(&self, action: u32) -> Option<&Clip> {
+        self.clips.get(&action)?.as_ref()
     }
 
     pub fn has_clip(&self, action: u32) -> bool {
-        self.clips.get(&action).is_some_and(Option::is_some)
-    }
-
-    fn simple(
-        vfs: &Vfs,
-        db: &RoleDb,
-        look: u32,
-        simple_id: u32,
-        motions: &[(u32, u64)],
-    ) -> Result<Self> {
-        let parts = db
-            .simple_objs
-            .get(&simple_id)
-            .with_context(|| format!("no ObjIDType{simple_id}"))?;
-        let body = load_submeshes(vfs, db, parts.iter().copied())?;
-        let mut clips = HashMap::new();
-        for &(action, key) in motions {
-            if key == 0 {
-                continue;
-            }
-            if let Some(path) = db.motions.get(&key)
-                && let Some(bytes) = vfs.read(path)
-                && let Ok(c3) = C3::parse(&bytes)
-                && let Some(frames) = c3.motions.iter().map(|m| m.frames).max()
-            {
-                clips.insert(
-                    action,
-                    Some(Clip {
-                        frames: frames.max(1),
-                        tracks: c3.motions,
-                        mount: Vec::new(),
-                        right: Vec::new(),
-                        left: Vec::new(),
-                    }),
-                );
-            }
-        }
-        Ok(Self {
-            look,
-            stance: 0,
-            armor: 0,
-            right_id: None,
-            left_id: None,
-            mount_id: None,
-            body,
-            head: Vec::new(),
-            right: Vec::new(),
-            left: Vec::new(),
-            mount: Vec::new(),
-            clips,
-            hold_tracks: None,
-            air_jump_clip: None,
-            dummies: HashMap::new(),
-            scratch: Vec::new(),
-            smooth_scratch: SmoothScratch::default(),
-            view_pos: Vec::new(),
-            heights: Vec::new(),
-            gaze: 0.0,
-            dangle: None,
-            last_rider_lift: 0.0,
-            ready: None,
-            mesh: RoleMesh::default(),
-        })
+        self.have(action).is_some()
     }
 
     pub fn look(&self) -> u32 {
@@ -598,70 +500,58 @@ impl Model {
     }
 
     pub fn glow_parts(&self, action: u32) -> [(&'static str, Option<u32>); 3] {
+        let right = self.right_id.filter(|_| !self.stows_weapon(action));
         [
             ("body", (self.armor != 0).then_some(self.armor)),
-            (
-                "r_weapon",
-                self.right_id.filter(|_| !self.stows_weapon(action)),
-            ),
+            ("r_weapon", right),
             ("l_weapon", self.left_id),
         ]
     }
 
     pub fn part_matrix(&self, part: &str, dummy: Option<&str>) -> Mat4 {
-        if let Some(d) = dummy
-            && let Some(&m) = self
-                .dummies
-                .get(&format!("{part}:{d}"))
-                .or_else(|| self.dummies.get(d))
-        {
-            return m;
-        }
-        match part {
-            "r_weapon" if self.stance == 500 => self
-                .dummies
-                .get("v_l_weapon")
-                .copied()
-                .unwrap_or(Mat4::IDENTITY),
-            "r_weapon" => self
-                .dummies
-                .get("v_r_weapon")
-                .copied()
-                .unwrap_or(Mat4::IDENTITY),
-            "l_weapon" => self
-                .dummies
-                .get("v_l_weapon")
-                .copied()
-                .unwrap_or(Mat4::IDENTITY),
-            "armet" => self
-                .dummies
-                .get("v_armet")
-                .copied()
-                .unwrap_or(Mat4::IDENTITY),
-            _ => Mat4::IDENTITY,
-        }
+        let on_body = |name| mark(&self.body, &self.marks, name);
+        let hand = ["l_weapon", "r_weapon"].iter().position(|&p| p == part);
+        dummy
+            .and_then(|name| {
+                hand.and_then(|i| mark(&self.held[i], &self.held_marks[i], name))
+                    .or_else(|| on_body(name))
+            })
+            .or_else(|| match part {
+                "r_weapon" if self.stance != 500 => on_body("v_r_weapon"),
+                "r_weapon" | "l_weapon" => on_body("v_l_weapon"),
+                "armet" => on_body("v_armet"),
+                _ => None,
+            })
+            .unwrap_or(Mat4::IDENTITY)
     }
 
     pub fn clip(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> Option<&Clip> {
-        if matches!(action, 110..=111 | 120..=121) && !self.clips.contains_key(&action) {
-            let other = action ^ 1;
-            self.load_clip(vfs, db, action);
-            self.load_clip(vfs, db, other);
-            if let [Some(Some(a)), Some(Some(b))] = self.clips.get_disjoint_mut([&action, &other]) {
-                for (left, right) in [
-                    (&mut a.tracks, &mut b.tracks),
-                    (&mut a.mount, &mut b.mount),
-                    (&mut a.left, &mut b.left),
-                    (&mut a.right, &mut b.right),
-                ] {
-                    for (l, r) in left.iter_mut().zip(right) {
-                        l.lead_into(r);
-                        r.lead_into(l);
-                    }
+        if self.clips.contains_key(&action) {
+            return self.have(action);
+        }
+        // A stride leads into the one on the other foot.
+        let feet = [action, action ^ 1];
+        let both = matches!(action, 110 | 111 | 120 | 121);
+        for &foot in &feet[..1 + usize::from(both)] {
+            let clip = self.read_clip(vfs, db, foot, self.mount_id);
+            self.clips.insert(foot, clip);
+        }
+        if both && let [Some(Some(a)), Some(Some(b))] = self.clips.get_disjoint_mut(feet.each_ref())
+        {
+            let ([al, ar], [bl, br]) = (&mut a.held, &mut b.held);
+            for (left, right) in [
+                (&mut a.tracks, &mut b.tracks),
+                (&mut a.mount, &mut b.mount),
+                (al, bl),
+                (ar, br),
+            ] {
+                for (l, r) in left.iter_mut().zip(right) {
+                    l.lead_into(r);
+                    r.lead_into(l);
                 }
             }
         }
-        self.load_clip(vfs, db, action)
+        self.have(action)
     }
 
     fn stand_in(&self, db: &RoleDb, action: u32) -> Option<(u32, u32)> {
@@ -682,109 +572,61 @@ impl Model {
         }
     }
 
-    fn load_clip(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> Option<&Clip> {
+    fn read_clip(
+        &self,
+        vfs: &Vfs,
+        db: &RoleDb,
+        action: u32,
+        mount_id: Option<u32>,
+    ) -> Option<Clip> {
         let (look, stance) = (self.look, self.stance);
         let stand_in = self.stand_in(db, action);
-        self.clips
-            .entry(action)
-            .or_insert_with(|| {
-                if self.body.is_empty()
-                    && let Some(m_id) = self.mount_id
-                {
-                    let partner = match action {
-                        110 | 120 => action + 1,
-                        111 | 121 => action - 1,
-                        _ => action,
-                    };
-                    let mut mount = [action, partner, 250, 100, 713].into_iter().find_map(|a| {
-                        let path = db.mount_motion_path(m_id, a)?;
-                        C3::parse(&vfs.read(path)?)
-                            .ok()
-                            .filter(|c| !c.motions.is_empty())
-                            .map(|c| c.motions)
-                    })?;
-                    let frames = mount.iter().map(|m| m.frames).max()?.max(1);
-                    if action == 713 {
-                        for track in &mut mount {
-                            track.close_loop();
-                        }
-                    }
-                    return Some(Clip {
-                        frames,
-                        tracks: Vec::new(),
-                        mount,
-                        right: Vec::new(),
-                        left: Vec::new(),
-                    });
-                }
-                let partner = match (stance, action) {
-                    (SCYTHE, _) if let Some((SCYTHE, act)) = stand_in => act,
-                    (676 | 677, 404 | 620) => 401,
-                    (676 | 677, 630) => 300,
-                    (_, 110 | 120) => action + 1,
-                    (_, 111 | 121) => action - 1,
-                    (_, 404..=409) => 401 + (action - 401) % 3,
-                    _ => action,
-                };
-                let find_body = |mount: Option<u32>| {
-                    [(stance, action)]
-                        .into_iter()
-                        .chain(stand_in)
-                        .chain([(0, action), (0, partner)])
-                        .find_map(|(s, a)| {
-                            let path = db.motion_path(look, s, a, mount)?;
-                            C3::parse(&vfs.read(path)?).ok()
-                        })
-                };
-                // Never fall back to unmounted clips when mounted: an unmounted standing pose on
-                // top of v_mount makes the rider stand upright on the saddle.
-                let c3 = find_body(self.mount_id)?;
-                let mut mount = self
-                    .mount_id
-                    .and_then(|m_id| {
-                        // Mounts lack a rush clip for Blade Tempest (928 maps to standing attack 401).
-                        let order = if action == 928 {
-                            [713, action, partner, 100]
-                        } else {
-                            [action, partner, 100, 100]
-                        };
-                        order.into_iter().find_map(|a| {
-                            let path = db.mount_motion_path(m_id, a)?;
-                            C3::parse(&vfs.read(path)?)
-                                .ok()
-                                .filter(|c| !c.motions.is_empty())
-                                .map(|c| c.motions)
-                        })
-                    })
-                    .unwrap_or_default();
-                let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
-                // A strong steed's charge (713) has fewer frames than its rider's; the two end together.
-                mount.iter_mut().for_each(|m| m.stretch(frames));
-                let weapon =
-                    |id| db.weapon_motion(vfs, look, id, action, partner, self.mount_id.is_some());
-                let mut clip = Clip {
-                    frames,
-                    tracks: c3.motions,
-                    mount,
-                    right: weapon(self.right_id),
-                    left: weapon(self.left_id),
-                };
-                if action == 713 && self.mount_id.is_some() {
-                    for tracks in [
-                        &mut clip.tracks,
-                        &mut clip.mount,
-                        &mut clip.left,
-                        &mut clip.right,
-                    ] {
-                        for track in tracks {
-                            track.stretch(frames);
-                            track.close_loop();
-                        }
-                    }
-                }
-                Some(clip)
-            })
-            .as_ref()
+        let partner = match (stance, action) {
+            (SCYTHE, _) if let Some((SCYTHE, act)) = stand_in => act,
+            (676 | 677, 404 | 620) => 401,
+            (676 | 677, 630) => 300,
+            (_, 110 | 111 | 120 | 121) => action ^ 1,
+            (_, 404..=409) => 401 + (action - 401) % 3,
+            _ => action,
+        };
+        let alone = self.body.is_empty();
+        // Never fall back to unmounted clips when mounted: an unmounted standing pose on
+        // top of v_mount makes the rider stand upright on the saddle.
+        let tracks = [(stance, action)]
+            .into_iter()
+            .chain(stand_in)
+            .chain([(0, action), (0, partner)])
+            .find_map(|(s, a)| motions(vfs, db.motion_path(look, s, a, mount_id)?));
+        let tracks = if alone { Vec::new() } else { tracks? };
+        let mount = mount_id.and_then(|id| {
+            let order: &[u32] = match action {
+                _ if alone => &[action, partner, 250, STAND, CHARGE],
+                // Mounts lack a rush clip for Blade Tempest (928 maps to standing attack 401).
+                928 => &[CHARGE, action, partner, STAND],
+                _ => &[action, partner, STAND],
+            };
+            let mut paths = order.iter().filter_map(|&a| db.mount_motion_path(id, a));
+            paths.find_map(|path| motions(vfs, path))
+        });
+        let mount = mount.unwrap_or_default();
+        let frames = longest(if alone { &mount } else { &tracks })?;
+        let held = [self.left_id, self.right_id]
+            .map(|id| db.weapon_motion(vfs, look, id, action, partner, mount_id.is_some()));
+        let mut clip = Clip {
+            frames,
+            tracks,
+            mount,
+            held,
+        };
+        // A strong steed's charge has fewer frames than its rider's; the two end together.
+        clip.mount.iter_mut().for_each(|m| m.stretch(frames));
+        if action == CHARGE && mount_id.is_some() {
+            for track in clip.all() {
+                track.stretch(frames);
+                track.close_loop();
+            }
+        }
+        Some(clip)
     }
 
     pub fn frames(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) -> u32 {
@@ -794,61 +636,34 @@ impl Model {
     /// Loads the upright stand clip used while dangling: unarmed stance 0 keeps crossed-arm
     /// stances (Pirate, Assassin) and raised spears open; the scythe keeps its own chain stand.
     pub fn ensure_hold_clip(&mut self, vfs: &Vfs, db: &RoleDb) {
-        self.clip(vfs, db, 100);
-        if self.hold_tracks.is_some() {
-            return;
-        }
-        let tracks = if self.stance == SCYTHE || self.stance == 0 || self.mount_id.is_some() {
-            None
-        } else {
-            db.motion_path(self.look, 0, 100, None)
-                .and_then(|p| vfs.read(p))
-                .and_then(|d| C3::parse(&d).ok())
-                .filter(|c| !c.motions.is_empty())
-                .map(|c| c.motions)
-        };
-        self.hold_tracks = Some(tracks);
+        self.clip(vfs, db, STAND);
+        self.clips.entry(HOLD).or_insert_with(|| {
+            if self.stance == SCYTHE || self.stance == 0 || self.mount_id.is_some() {
+                return None;
+            }
+            Some(Clip {
+                tracks: motions(vfs, db.motion_path(self.look, 0, STAND, None)?)?,
+                ..Clip::default()
+            })
+        });
     }
 
-    /// Loads the unmounted jump clip (130) so classes that somersault (ninja, monk, pirate)
+    /// Loads the unmounted jump clip so classes that somersault (ninja, monk, pirate)
     /// finish their flip cleanly when mounting in mid-air.
     pub fn ensure_air_jump_clip(&mut self, vfs: &Vfs, db: &RoleDb) {
-        if self.mount_id.is_none() || self.air_jump_clip.is_some() {
-            return;
+        if self.mount_id.is_some() && !self.clips.contains_key(&AIR_JUMP) {
+            let clip = self.read_clip(vfs, db, JUMP, None);
+            self.clips.insert(AIR_JUMP, clip);
         }
-        let (look, stance) = (self.look, self.stance);
-        let stand_in = self.stand_in(db, 130);
-        let clip = [(stance, 130)]
-            .into_iter()
-            .chain(stand_in)
-            .chain([(0, 130)])
-            .find_map(|(s, a)| {
-                let path = db.motion_path(look, s, a, None)?;
-                C3::parse(&vfs.read(path)?).ok()
-            })
-            .and_then(|c3| {
-                let frames = c3.motions.iter().map(|m| m.frames).max()?.max(1);
-                let weapon = |id| db.weapon_motion(vfs, look, id, 130, 130, false);
-                Some(Clip {
-                    frames,
-                    tracks: c3.motions,
-                    mount: Vec::new(),
-                    right: weapon(self.right_id),
-                    left: weapon(self.left_id),
-                })
-            });
-        self.air_jump_clip = Some(clip);
     }
 
     pub fn weapon_grip(&self, pose: &Pose, left: bool) -> Option<Vec2> {
         let hand = if left { "v_l_weapon" } else { "v_r_weapon" };
         let i = self.body.iter().position(|sm| sm.lower == hand)?;
-        let clip = self.clips.get(&pose.action).and_then(Option::as_ref);
-        let stand = self.clips.get(&100).and_then(Option::as_ref);
-        let mut scratch = Vec::new();
-        let mount_root = self.mount_root(clip, stand, pose.frame, &mut scratch);
-        let grip =
-            mount_root * dummy_matrix(&self.body[i], clip, stand, i, pose.frame, &mut scratch);
+        let (clip, stand) = (self.have(pose.action), self.have(STAND));
+        let mut room = Vec::new();
+        let mount_root = self.mount_root(clip, stand, pose.frame, &mut room);
+        let grip = mount_root * dummy_matrix(&self.body[i], clip, stand, i, pose.frame, &mut room);
         // Throw clips can hide the held weapon with a degenerate grip matrix.
         let q = pose.view().transform_point3(grip.w_axis.truncate());
         q.is_finite()
@@ -860,688 +675,376 @@ impl Model {
         clip: Option<&Clip>,
         stand: Option<&Clip>,
         frame: f32,
-        scratch: &mut Vec<Mat4>,
+        room: &mut Vec<Mat4>,
     ) -> Mat4 {
-        let Some((local_i, sm)) = self.mount.iter().find(|(_, sm)| sm.lower == "v_mount") else {
+        let Some(sm) = self.mount.iter().find(|sm| sm.lower == "v_mount") else {
             return Mat4::IDENTITY;
         };
-        let motion = clip
-            .and_then(|c| c.mount.get(*local_i))
-            .or_else(|| stand.and_then(|c| c.mount.get(*local_i)))
-            .or(sm.own_motion.as_ref());
-        sample(motion, frame, scratch);
-        scratch.first().copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial
+        first_bone(mount_motion(sm, clip, stand), frame, room) * sm.mesh.initial
     }
 
-    /// Skins the model at `frame` of `action` into world-pixel vertices around `feet`.
     pub fn last_rider_lift(&self) -> f32 {
         self.last_rider_lift
     }
 
-    pub fn build(
-        &mut self,
-        pose: &Pose,
-        look: &Graphics,
-        out: &mut Vec<Vertex>,
-        indices: &mut Vec<u32>,
-        batches: &mut Vec<Batch>,
-    ) {
+    /// Skins the model as `pose` has it into world-pixel vertices around its feet.
+    pub fn build(&mut self, pose: &Pose, look: &Graphics, out: &mut RoleMesh) {
+        let mut room = std::mem::take(&mut self.room);
+        let mut marks = std::mem::take(&mut self.marks);
+        let mut held_marks = std::mem::take(&mut self.held_marks);
+        let (bones, others) = (&mut room.bones, &mut room.others);
         let view = pose.view();
-        let light =
-            Mat4::from_rotation_z(-pose.facing_deg.to_radians()).transform_point3(SHADOW_LIGHT);
-        let clip = self.clips.get(&pose.action).and_then(Option::as_ref);
-        let mount_offset = pose.mount_offset.filter(|_| !self.mount.is_empty());
-        let air_clip = mount_offset
-            .filter(|m| m.unmounted_rider)
-            .and_then(|_| self.air_jump_clip.as_ref().and_then(Option::as_ref));
-        let rider_clip = air_clip.or(clip);
-        let mut scratch = std::mem::take(&mut self.scratch);
+        let clip = self.have(pose.action);
+        let stand = self.have(STAND);
+        let shows = |&(_, _, w): &(u32, f32, f32)| w > 0.001;
+        let drop = pose.mount_offset.filter(|_| !self.mount.is_empty());
+        let air = drop.and_then(|m| self.have(AIR_JUMP).filter(|_| m.unmounted_rider));
+        let rider = air.or(clip);
+        let hold = self.dangle.and_then(|_| self.have(HOLD));
+        let frame = if hold.is_some() { 0.0 } else { pose.frame };
         // Mount drops and held figures pose themselves; a cast overlay already blends.
-        let fade_clip = pose
-            .fade
-            .filter(|&(_, _, w)| {
-                w > 0.001 && mount_offset.is_none() && self.dangle.is_none() && pose.upper.is_none()
-            })
-            .and_then(|(act, f, w)| Some((self.clips.get(&act).and_then(Option::as_ref)?, f, w)))
-            .or_else(|| {
-                let (act, f, w) = mount_offset?.rider_blend.filter(|&(_, _, w)| w > 0.001)?;
-                let air = self.air_jump_clip.as_ref().and_then(Option::as_ref);
-                let own = self.clips.get(&act).and_then(Option::as_ref);
-                Some((air.filter(|_| act == 130).or(own)?, f, w))
-            });
-
-        let stand = self.clips.get(&100).and_then(Option::as_ref);
-        let hold_tracks = self
-            .dangle
-            .is_some()
-            .then(|| self.hold_tracks.as_ref().and_then(Option::as_deref))
-            .flatten();
-        let body_clip = |i: usize| {
-            hold_tracks
-                .and_then(|t| t.get(i))
-                .or_else(|| rider_clip.and_then(|c| c.tracks.get(i)))
-                .or_else(|| stand.and_then(|c| c.tracks.get(i)))
+        let plain = drop.is_none() && self.dangle.is_none() && pose.upper.is_none();
+        let fade = match (pose.fade, drop.and_then(|m| m.rider_blend)) {
+            (Some(from), _) if plain && shows(&from) => {
+                self.have(from.0).map(|c| (c, from.1, from.2))
+            }
+            (_, Some(from)) if shows(&from) => self
+                .have(AIR_JUMP)
+                .filter(|_| from.0 == JUMP)
+                .or(self.have(from.0))
+                .map(|c| (c, from.1, from.2)),
+            _ => None,
         };
-        let upper = pose
+        let motion = |i: usize| {
+            let track = [hold, rider, stand]
+                .into_iter()
+                .find_map(|c| c?.tracks.get(i));
+            track.or(self.body[i].own_motion.as_ref())
+        };
+        // The body itself, whose bones the marked places hang from.
+        let trunk = self.body.iter().enumerate().find(|(_, sm)| !sm.dummy);
+        let cast = pose
             .upper
-            .filter(|u| self.mount.is_empty() && u.weight > 0.0 && hold_tracks.is_none())
-            .and_then(|u| Some((u, self.clips.get(&u.action).and_then(Option::as_ref)?)));
-        let mut upper_scratch = Vec::new();
-        let (upper_rig, upper_shift, hip_turn) = if let Some((u, uclip)) = upper
-            && let Some((bi, body_sm)) = self
-                .body
-                .iter()
-                .enumerate()
-                .find(|(_, sm)| !sm.dummy && sm.lower.starts_with("v_body"))
-        {
-            sample_skin(
-                body_clip(bi).or(body_sm.own_motion.as_ref()),
-                pose.frame,
-                body_sm.mesh.initial,
-                &mut scratch,
-            );
-            sample_skin(
-                uclip.tracks.get(bi).or(body_sm.own_motion.as_ref()),
-                u.frame,
-                body_sm.mesh.initial,
-                &mut upper_scratch,
-            );
-            let rig =
-                Rig::for_bone_count(scratch.len()).filter(|_| scratch.len() == upper_scratch.len());
-            let pivots = rig.as_ref().map(|_| bone_pivots(body_sm, scratch.len()));
-            let shift = rig
-                .as_ref()
-                .zip(pivots.as_deref())
-                .and_then(|(r, p)| {
-                    let pivot = p[r.spine].or(p[r.pelvis])?;
-                    let delta = scratch[r.spine].transform_point3(pivot)
-                        - upper_scratch[r.spine].transform_point3(pivot);
-                    delta.is_finite().then(|| Mat4::from_translation(delta))
-                })
-                .unwrap_or(Mat4::IDENTITY);
-            let hip_turn = rig.as_ref().zip(pivots.as_deref()).and_then(|(r, p)| {
-                let lower_yaw = shoulder_yaw(&scratch, p, r)?;
-                let upper_yaw = shoulder_yaw(&upper_scratch, p, r)?;
-                let delta_yaw = wrap_rad(upper_yaw - lower_yaw);
-                // Natural hip-shoulder lag: peaks at ±28° at ±90°, 0° at 0°/180°/360° (C∞ continuous).
-                let max_lag = 28.0_f32.to_radians();
-                let yaw = wrap_rad(delta_yaw - max_lag * delta_yaw.sin()) * u.weight;
-                if yaw.abs() < 1e-4 {
-                    return None;
-                }
-                let spine_bind = p[r.spine].or(p[r.pelvis])?;
-                let spine_pos = scratch[r.spine].transform_point3(spine_bind);
-                if !spine_pos.is_finite() {
-                    return None;
-                }
-                let mut stand_bones = Vec::new();
-                let stand_motion = stand
-                    .and_then(|c| c.tracks.get(bi))
-                    .or(body_sm.own_motion.as_ref());
-                sample_skin(stand_motion, 0.0, body_sm.mesh.initial, &mut stand_bones);
-                let stand_ok = stand_bones.len() == scratch.len();
-                let joints = leg_joints(body_sm, r, p);
-                let leg_data = [
-                    (
-                        r.l_thigh,
-                        r.l_calf,
-                        r.l_foot,
-                        r.l_toes.clone(),
-                        joints.0,
-                        stand_ok.then(|| {
-                            let (h, _, a) = joints.0;
-                            (
-                                stand_bones[r.l_thigh].transform_point3(h),
-                                stand_bones[r.l_calf].transform_point3(a),
-                            )
-                        }),
-                    ),
-                    (
-                        r.r_thigh,
-                        r.r_calf,
-                        r.r_foot,
-                        r.r_toes.clone(),
-                        joints.1,
-                        stand_ok.then(|| {
-                            let (h, _, a) = joints.1;
-                            (
-                                stand_bones[r.r_thigh].transform_point3(h),
-                                stand_bones[r.r_calf].transform_point3(a),
-                            )
-                        }),
-                    ),
-                ];
-                Some(HipTurn {
-                    yaw,
-                    rot: rot_around(spine_pos, Vec3::Z, yaw),
-                    legs: leg_data,
-                })
+            .filter(|u| self.mount.is_empty() && u.weight > 0.0 && hold.is_none())
+            .and_then(|u| {
+                let (i, sm) = trunk?;
+                let still = stand.and_then(|c| c.tracks.get(i));
+                let still = still.or(sm.own_motion.as_ref());
+                Cast::new(sm, i, motion(i), pose.frame, self.have(u.action)?, u, still)
             });
-            (rig, shift, hip_turn)
-        } else {
-            (None, Mat4::IDENTITY, None)
-        };
-        // Lays a cast's torso and arms over the bones of the legs' clip.
-        let cast_over = |sm: &SubMesh, bones: &mut [Mat4], upper: &[Mat4], weight: f32| {
-            let Some(rig) = &upper_rig else { return };
-            let lower = bones.to_vec();
-            if let Some(ht) = &hip_turn {
-                // Rotate root, pelvis, waist, and skirt to follow the spin.
-                for (b, lb) in bones.iter_mut().enumerate() {
-                    if rig.is_hip_or_skirt(b) {
-                        *lb = ht.rot * *lb;
-                    }
-                }
-                ht.apply_legs(&lower, bones);
+        let mut skins: Vec<Skin> = Vec::new();
+        let (mut body_root, mut saddle) = (Mat4::IDENTITY, 0.0);
+        if !self.mount.is_empty() {
+            let (clip, frame) = pose
+                .mount
+                .map_or((clip, pose.frame), |(a, f)| (self.have(a).or(clip), f));
+            let from = pose
+                .mount_blend
+                .filter(shows)
+                .and_then(|(a, f, w)| Some((self.have(a)?, f, w)));
+            let mut root = self.mount_root(clip, stand, frame, bones);
+            if let Some((from, f, w)) = from {
+                root = blend_mat(root, self.mount_root(Some(from), stand, f, bones), w, None);
             }
-            for j in sm.joints.iter().filter(|j| j.bone < lower.len()) {
-                let w = rig.upper_weight(j.bone, weight);
-                if w <= 0.0 {
-                    continue;
-                }
-                let (a, b) = (bones[j.bone], upper_shift * upper[j.bone]);
-                let mut m = blend_mat(a, b, w, Some(j.at));
-                // It stays on the bone it hangs from.
-                if let Some(p) = j.from.filter(|&p| p < lower.len()) {
-                    let at = bones[p].transform_point3(j.at);
-                    if at.is_finite() && m.is_finite() {
-                        m.w_axis += (at - m.transform_point3(j.at)).extend(0.0);
-                    }
-                }
-                bones[j.bone] = m;
-            }
-        };
-        let casting = upper.and_then(|(u, uclip)| {
-            let (i, sm) = self.body.iter().enumerate().find(|(_, sm)| !sm.dummy)?;
-            upper_rig.as_ref()?;
-            let (mut to, mut from) = (Vec::new(), Vec::new());
-            sample_skin(
-                body_clip(i).or(sm.own_motion.as_ref()),
-                pose.frame,
-                sm.mesh.initial,
-                &mut to,
-            );
-            let track = uclip.tracks.get(i).or(sm.own_motion.as_ref());
-            sample_skin(track, u.frame, sm.mesh.initial, &mut from);
-            let mut between = to.clone();
-            (to.len() == from.len()).then(|| {
-                cast_over(sm, &mut between, &from, u.weight);
-                from.iter_mut().for_each(|b| *b = upper_shift * *b);
-                (&sm.joints, to, from, between)
-            })
-        });
-        let mut dummies = std::mem::take(&mut self.dummies);
-        dummies.clear();
-        type Group<'a> = (
-            &'a SubMesh,
-            Option<&'a Motion>,
-            Option<&'a Motion>,
-            Mat4,
-            f32,
-            f32,
-            bool,
-            Option<usize>,
-            Option<&'a Motion>,
-        );
-        let mut groups: Vec<Group> = Vec::new();
-        let sample_frame = if hold_tracks.is_some() {
-            0.0
-        } else {
-            pose.frame
-        };
-        let (body_root, saddle_px) = if self.mount.is_empty() {
-            (Mat4::IDENTITY, 0.0)
-        } else {
-            let (mount_clip, mount_frame) = match pose.mount {
-                Some((action, frame)) => (
-                    self.clips.get(&action).and_then(Option::as_ref).or(clip),
-                    frame,
-                ),
-                None => (clip, pose.frame),
-            };
-            let mut mroot = self.mount_root(mount_clip, stand, mount_frame, &mut scratch);
-            if let Some((from_act, from_f, w)) = pose.mount_blend
-                && w > 0.001
-                && let Some(from_clip) = self.clips.get(&from_act).and_then(Option::as_ref)
-            {
-                let from_root = self.mount_root(Some(from_clip), stand, from_f, &mut scratch);
-                mroot = blend_mat(mroot, from_root, w, None);
-            }
-            let saddle = if air_clip.is_some() {
-                let sw = view.transform_point3(mroot.w_axis.truncate());
-                (-sw.z * pose.scale).max(0.0)
+            if air.is_some() {
+                let seat = view.transform_point3(root.w_axis.truncate());
+                saddle = (-seat.z * pose.scale).max(0.0);
             } else {
-                0.0
-            };
-            let root = if air_clip.is_some() {
-                Mat4::IDENTITY
-            } else {
-                mroot
-            };
-            for (local_i, sm) in &self.mount {
-                let motion = mount_clip
-                    .and_then(|c| c.mount.get(*local_i))
-                    .or_else(|| stand.and_then(|c| c.mount.get(*local_i)))
-                    .or(sm.own_motion.as_ref());
-                if !sm.dummy {
-                    groups.push((
-                        sm,
-                        motion,
-                        None,
-                        Mat4::IDENTITY,
-                        0.0,
-                        mount_frame,
-                        false,
-                        Some(*local_i),
-                        None,
-                    ));
-                }
+                body_root = root;
             }
-            (root, saddle)
-        };
-        let rider_extra = match mount_offset {
-            Some(m) if air_clip.is_some() => {
-                // Keep the unmounted rider from sinking through the horse's belly on the final
-                // frames of descent; ramp the floor from 0 so there is zero pop when G is pressed.
-                let floor = saddle_px * 0.55 * m.drop_t * m.drop_t;
-                m.rider_lift.max(floor)
-            }
-            Some(m) => m.rider_lift,
-            None => 0.0,
-        };
-        self.last_rider_lift = pose.ground + rider_extra;
-        let mut dangle_deltas: Option<Vec<Mat4>> = None;
-        // The body's bones in the new clip, in the one it left, and between them.
-        let fading = fade_clip.and_then(|(fc, ff, w)| {
-            let (i, sm) = self.body.iter().enumerate().find(|(_, sm)| !sm.dummy)?;
-            let (mut to, mut from) = (Vec::new(), Vec::new());
-            let motion = body_clip(i).or(sm.own_motion.as_ref());
-            sample_skin(motion, sample_frame, sm.mesh.initial, &mut to);
-            sample_skin(fc.tracks.get(i), ff, sm.mesh.initial, &mut from);
-            let mut between = to.clone();
-            blend_bones(&sm.joints, &mut between, &from, w);
-            (to.len() == from.len()).then_some((&sm.joints, to, from, between))
-        });
-        for (i, sm) in self.body.iter().enumerate() {
-            if sm.dummy {
-                let m = if let Some(tracks) = hold_tracks {
-                    sample(tracks.get(i).or(sm.own_motion.as_ref()), 0.0, &mut scratch);
-                    scratch.first().copied().unwrap_or(Mat4::IDENTITY) * sm.mesh.initial
-                } else {
-                    let mut lower_m =
-                        dummy_matrix(sm, rider_clip, stand, i, pose.frame, &mut scratch);
-                    if let Some((fc, ff, w)) = fade_clip {
-                        let from_m = dummy_matrix(sm, Some(fc), stand, i, ff, &mut scratch);
-                        lower_m = match &fading {
-                            Some((joints, to, from, between)) => {
-                                blend_grip(joints, [to, from, between], lower_m, from_m, w)
-                            }
-                            None => blend_mat(lower_m, from_m, w, None),
-                        };
-                    }
-                    if let Some((u, uclip)) = upper {
-                        let upper_m =
-                            dummy_matrix(sm, Some(uclip), stand, i, u.frame, &mut scratch);
-                        let upper_m = upper_shift * upper_m;
-                        match &casting {
-                            Some((joints, to, from, between)) => {
-                                blend_grip(joints, [to, from, between], lower_m, upper_m, u.weight)
-                            }
-                            None => blend_mat(lower_m, upper_m, u.weight, None),
-                        }
-                    } else {
-                        lower_m
-                    }
-                };
-                dummies.insert(sm.lower.clone(), body_root * m);
-            } else {
-                let upper_motion = upper
-                    .filter(|_| upper_rig.is_some())
-                    .and_then(|(_, uclip)| uclip.tracks.get(i).or(sm.own_motion.as_ref()));
-                groups.push((
-                    sm,
-                    body_clip(i).or(sm.own_motion.as_ref()),
-                    upper_motion,
-                    body_root,
-                    0.0,
-                    sample_frame,
-                    true,
-                    None,
-                    fade_clip.and_then(|(fc, _, _)| fc.tracks.get(i)),
-                ));
-            }
-        }
-        if let Some(dangle) = self.dangle
-            && self.mount.is_empty()
-            && let Some((bi, body_sm)) = self
-                .body
-                .iter()
-                .enumerate()
-                .find(|(_, sm)| !sm.dummy && sm.lower.starts_with("v_body"))
-        {
-            let motion = body_clip(bi).or(body_sm.own_motion.as_ref());
-            let sample_frame = if hold_tracks.is_some() {
-                0.0
-            } else {
-                pose.frame
-            };
-            sample_skin(motion, sample_frame, body_sm.mesh.initial, &mut scratch);
-            if let Some((rig, deltas)) = dangle_pose(body_sm, &scratch, pose.facing_deg, dangle) {
-                for (name, bone) in [
-                    ("v_armet", rig.head),
-                    ("v_l_weapon", rig.l_hand),
-                    ("v_r_weapon", rig.r_hand),
-                ] {
-                    if let (Some(d), Some(m)) = (deltas.get(bone), dummies.get_mut(name)) {
-                        *m = body_root * *d * body_root.inverse() * *m;
-                    }
-                }
-                dangle_deltas = Some(deltas);
-            }
-        }
-        let armet = dummies.get("v_armet").copied().unwrap_or(Mat4::IDENTITY);
-        groups.extend(self.head.iter().filter(|sm| !sm.dummy).map(|sm| {
-            (
+            skins.extend(self.mount.iter().filter(|sm| !sm.dummy).map(|sm| Skin {
                 sm,
-                sm.own_motion.as_ref(),
-                None,
-                armet,
-                HEAD_DEPTH_BIAS,
-                pose.frame,
-                false,
-                None,
-                None,
-            )
-        }));
-        let left = dummies.get("v_l_weapon").copied().unwrap_or(Mat4::IDENTITY);
-        let right = dummies.get("v_r_weapon").copied().unwrap_or(Mat4::IDENTITY);
-        let hand = if self.stance == 500 {
-            left
-        } else if (pose.r_weapon_scale - 1.0).abs() > 0.01 {
-            right * Mat4::from_scale(Vec3::splat(pose.r_weapon_scale))
-        } else {
-            right
-        };
-        let use_weapon_tracks = hold_tracks.is_none();
-        let weapons = [
-            (
-                "l_weapon",
-                &self.left,
-                left,
-                rider_clip.filter(|_| use_weapon_tracks).map(|c| &c.left),
-                upper.map(|(_, c)| &c.left),
-                fade_clip.map(|(c, _, _)| &c.left),
-            ),
-            (
-                "r_weapon",
-                &self.right,
-                hand,
-                rider_clip.filter(|_| use_weapon_tracks).map(|c| &c.right),
-                upper.map(|(_, c)| &c.right),
-                fade_clip.map(|(c, _, _)| &c.right),
-            ),
-        ];
-        let stowed = self.stows_weapon(pose.action);
-        for (part, list, root, tracks, u_tracks, f_tracks) in
-            weapons.into_iter().filter(|_| !stowed)
-        {
-            for (i, sm) in list.iter().enumerate() {
-                let motion = tracks
-                    .and_then(|tracks| tracks.get(i))
-                    .or(sm.own_motion.as_ref());
-                let upper_motion = u_tracks
-                    .and_then(|tracks| tracks.get(i))
-                    .or(sm.own_motion.as_ref());
-                let fade_motion = f_tracks.and_then(|tracks| tracks.get(i));
-                if !sm.dummy {
-                    groups.push((
-                        sm,
-                        motion,
-                        upper_motion,
-                        root,
-                        0.0,
-                        pose.frame,
-                        false,
-                        None,
-                        fade_motion,
-                    ));
+                of: Of::Mount,
+                motion: mount_motion(sm, clip, stand),
+                frame,
+                from: from.and_then(|(c, f, w)| Some((c.mount.get(sm.track)?, f, w))),
+                cast: None,
+                parent: Mat4::IDENTITY,
+            }));
+        }
+        let rider_lift = drop.map_or(0.0, |m| {
+            // Keep the unmounted rider from sinking through the horse's belly on the final
+            // frames of descent; ramp the floor from 0 so there is zero pop when G is pressed.
+            let floor = saddle * 0.55 * m.drop_t * m.drop_t;
+            match air {
+                Some(_) => m.rider_lift.max(floor),
+                None => m.rider_lift,
+            }
+        });
+        let fading = fade.and_then(|(from, f, w)| {
+            let (i, sm) = trunk?;
+            let mut fading = Between::new(sm, motion(i), frame, from.tracks.get(i), f, w)?;
+            blend_bones(&sm.joints, &mut fading.now, &fading.from, w);
+            Some(fading)
+        });
+        marks.clear();
+        for (i, sm) in self.body.iter().enumerate() {
+            if !sm.dummy {
+                marks.push(None);
+                skins.push(Skin {
+                    sm,
+                    of: Of::Body,
+                    motion: motion(i),
+                    frame,
+                    from: fade.and_then(|(c, f, w)| Some((c.tracks.get(i)?, f, w))),
+                    cast: (cast.as_ref())
+                        .and_then(|c| c.clip.tracks.get(i).or(sm.own_motion.as_ref())),
+                    parent: body_root,
+                });
+                continue;
+            }
+            let at = if let Some(hold) = hold {
+                let motion = hold.tracks.get(i).or(sm.own_motion.as_ref());
+                first_bone(motion, 0.0, bones) * sm.mesh.initial
+            } else {
+                let mut at = dummy_matrix(sm, rider, stand, i, pose.frame, bones);
+                if let Some((from, f, w)) = fade {
+                    let from = dummy_matrix(sm, Some(from), stand, i, f, bones);
+                    at = match &fading {
+                        Some(fading) => fading.grip(at, from),
+                        None => blend_mat(at, from, w, None),
+                    };
                 }
-                if sm.lower.starts_with("v_") {
-                    sample(motion, pose.frame, &mut scratch);
-                    let mut m = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
-                    if let (Some(fm), Some((_, ff, w))) = (fade_motion, fade_clip) {
-                        sample(Some(fm), ff, &mut scratch);
-                        let from = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
-                        m = blend_mat(m, from, w, None);
+                match &cast {
+                    Some(c) => {
+                        let upper = dummy_matrix(sm, Some(c.clip), stand, i, c.frame, bones);
+                        c.over.grip(at, c.shift * upper)
                     }
-                    dummies.insert(format!("{part}:{}", sm.lower), root * m * sm.mesh.initial);
+                    None => at,
+                }
+            };
+            marks.push(Some(body_root * at));
+        }
+        let mut dangling = None;
+        if let Some(dangle) = self.dangle.filter(|_| self.mount.is_empty())
+            && let Some((i, sm)) = trunk
+        {
+            sample_skin(motion(i), frame, sm.mesh.initial, bones);
+            dangling = dangle_pose(sm, bones, pose.facing_deg, dangle);
+            if let Some((rig, turns)) = &dangling {
+                for (sm, at) in self.body.iter().zip(&mut marks) {
+                    let bone = match sm.lower.as_str() {
+                        "v_armet" => rig.head,
+                        "v_l_weapon" => rig.arms[0].start + HAND,
+                        "v_r_weapon" => rig.arms[1].start + HAND,
+                        _ => continue,
+                    };
+                    *at = at.map(|at| turns[bone] * at);
                 }
             }
         }
-        self.dummies = dummies;
-        let horse_rot = mount_offset
-            .filter(|m| m.horse_pitch.abs() > 0.01)
-            .map(|m| {
-                Mat4::from_translation(Vec3::new(0.0, 0.0, -38.0))
-                    * Mat4::from_rotation_x(-m.horse_pitch.to_radians())
-                    * Mat4::from_translation(Vec3::new(0.0, 0.0, 38.0))
-            });
-        let rider_rot = mount_offset
-            .filter(|m| m.rider_pitch.abs() > 0.01 || m.rider_roll.abs() > 0.01)
-            .map(|m| (m.rider_pitch, m.rider_roll))
-            .or_else(|| {
-                self.mount
-                    .is_empty()
-                    .then_some(pose.body_tilt)
-                    .flatten()
-                    .filter(|(p, r)| p.abs() > 0.01 || r.abs() > 0.01)
-            })
-            .map(|(pitch, roll)| {
-                Mat4::from_translation(Vec3::new(0.0, 0.0, -42.0))
-                    * Mat4::from_rotation_y(roll.to_radians())
-                    * Mat4::from_rotation_x(-pitch.to_radians())
-                    * Mat4::from_translation(Vec3::new(0.0, 0.0, 42.0))
-            });
-        let mount_from_clip = pose.mount_blend.and_then(|(act, f, w)| {
-            if w <= 0.001 {
-                return None;
+        let place = |name| mark(&self.body, &marks, name).unwrap_or(Mat4::IDENTITY);
+        skins.extend(self.head.iter().filter(|sm| !sm.dummy).map(|sm| Skin {
+            sm,
+            of: Of::Head,
+            motion: sm.own_motion.as_ref(),
+            frame: pose.frame,
+            from: None,
+            cast: None,
+            parent: place("v_armet"),
+        }));
+        let left = place("v_l_weapon");
+        let right = if self.stance == 500 {
+            left
+        } else {
+            place("v_r_weapon") * Mat4::from_scale(Vec3::splat(pose.r_weapon_scale))
+        };
+        for (hand, parent) in [left, right].into_iter().enumerate() {
+            held_marks[hand].clear();
+            if self.stows_weapon(pose.action) {
+                continue;
             }
-            Some((self.clips.get(&act).and_then(Option::as_ref)?, f, w))
-        });
+            for (i, sm) in self.held[hand].iter().enumerate() {
+                let own = sm.own_motion.as_ref();
+                let motion = rider
+                    .filter(|_| hold.is_none())
+                    .and_then(|c| c.held[hand].get(i))
+                    .or(own);
+                let from = fade.and_then(|(c, f, w)| Some((c.held[hand].get(i)?, f, w)));
+                if !sm.dummy {
+                    skins.push(Skin {
+                        sm,
+                        of: Of::Held,
+                        motion,
+                        frame: pose.frame,
+                        from,
+                        cast: (cast.as_ref()).and_then(|c| c.clip.held[hand].get(i).or(own)),
+                        parent,
+                    });
+                }
+                held_marks[hand].push(sm.lower.starts_with("v_").then(|| {
+                    let mut at = first_bone(motion, pose.frame, bones);
+                    if let Some((from, f, w)) = from {
+                        at = blend_mat(at, first_bone(Some(from), f, bones), w, None);
+                    }
+                    parent * at * sm.mesh.initial
+                }));
+            }
+        }
+
+        let lean = |height: f32, pitch: f32, roll: f32| {
+            if pitch.abs() <= 0.01 && roll.abs() <= 0.01 {
+                return Mat4::IDENTITY;
+            }
+            Mat4::from_translation(Vec3::new(0.0, 0.0, -height))
+                * Mat4::from_rotation_y(roll.to_radians())
+                * Mat4::from_rotation_x(-pitch.to_radians())
+                * Mat4::from_translation(Vec3::new(0.0, 0.0, height))
+        };
+        let (pitch, roll) = match drop {
+            Some(m) => (m.rider_pitch, m.rider_roll),
+            None if self.mount.is_empty() => pose.body_tilt.unwrap_or_default(),
+            None => (0.0, 0.0),
+        };
+        let horse_lean = lean(38.0, drop.map_or(0.0, |m| m.horse_pitch), 0.0);
+        let rider_lean = lean(42.0, pitch, roll);
         // Skin each textured submesh once and reuse its world vertices for both shadow and lit passes.
-        let mut skinned: Vec<(&SubMesh, &str, f32, bool, Vec<Vec3>)> = groups
-            .iter()
-            .filter_map(
-                |&(
-                    sm,
-                    motion,
-                    upper_motion,
-                    parent,
-                    depth_bias,
-                    f,
-                    is_body,
-                    mount_idx,
-                    fade_motion,
-                )| {
-                    let is_mount = mount_idx.is_some();
-                    let texture = sm.texture.as_deref()?;
-                    sample_skin(motion, f, sm.mesh.initial, &mut scratch);
-                    if let (Some(fm), Some((_, ff, w))) = (fade_motion, fade_clip) {
-                        sample_skin(Some(fm), ff, sm.mesh.initial, &mut upper_scratch);
-                        blend_bones(&sm.joints, &mut scratch, &upper_scratch, w);
-                    }
-                    if let (Some(local_i), Some((fc, ff, w))) = (mount_idx, mount_from_clip)
-                        && let Some(fm) = fc.mount.get(local_i)
-                    {
-                        sample_skin(Some(fm), ff, sm.mesh.initial, &mut upper_scratch);
-                        blend_bones(&sm.joints, &mut scratch, &upper_scratch, w);
-                    }
-                    if let (Some((u, _)), Some(um)) = (upper, upper_motion) {
-                        sample_skin(Some(um), u.frame, sm.mesh.initial, &mut upper_scratch);
-                        if scratch.len() == upper_scratch.len() {
-                            if is_body {
-                                cast_over(sm, &mut scratch, &upper_scratch, u.weight);
-                            } else {
-                                blend_bones(&sm.joints, &mut scratch, &upper_scratch, u.weight);
-                            }
-                        }
-                    }
-                    if is_body && let Some(deltas) = &dangle_deltas {
-                        for (b, d) in scratch.iter_mut().zip(deltas) {
-                            *b = *d * *b;
-                        }
-                    }
-                    if self.gaze != 0.0 {
-                        turn_head(sm, self.gaze, &mut scratch);
-                    }
-                    let tilt = if is_mount { horse_rot } else { rider_rot };
-                    let world: Vec<Vec3> = sm
-                        .mesh
-                        .vertices
-                        .iter()
-                        .map(|v| {
-                            let p = parent.transform_point3(skin(&scratch, sm.mesh.initial, v));
-                            match tilt {
-                                Some(m) => m.transform_point3(p),
-                                None => p,
-                            }
-                        })
-                        .collect();
-                    Some((sm, texture, depth_bias, is_mount, world))
-                },
-            )
-            .collect();
+        skins.retain(|s| s.sm.texture.is_some());
+        let world = &mut room.world;
+        world.clear();
+        for s in &skins {
+            let (sm, initial) = (s.sm, s.sm.mesh.initial);
+            sample_skin(s.motion, s.frame, initial, bones);
+            if let Some((from, f, w)) = s.from {
+                sample_skin(Some(from), f, initial, others);
+                blend_bones(&sm.joints, bones, others, w);
+            }
+            if let (Some(c), Some(over)) = (&cast, s.cast) {
+                sample_skin(Some(over), c.frame, initial, others);
+                if s.of != Of::Body {
+                    blend_bones(&sm.joints, bones, others, c.over.w);
+                } else if bones.len() == others.len() {
+                    c.lay(sm, bones, others);
+                }
+            }
+            if let Some((_, turns)) = dangling.as_ref().filter(|_| s.of == Of::Body) {
+                for (bone, turn) in bones.iter_mut().zip(turns) {
+                    *bone = *turn * *bone;
+                }
+            }
+            if self.gaze != 0.0 {
+                turn_head(sm, self.gaze, bones);
+            }
+            let lean = if s.of == Of::Mount {
+                horse_lean
+            } else {
+                rider_lean
+            };
+            let place = lean * s.parent;
+            let vertices = sm.mesh.vertices.iter();
+            world.extend(vertices.map(|v| place.transform_point3a(skin(bones, initial, v))));
+        }
         // The woman's ghost (99) floats her hem 47–60 px off the ground; she stands like the man's.
         if self.look == 99 {
-            let low = skinned
-                .iter()
-                .flat_map(|(_, _, _, _, w)| w.iter().map(|v| v.z))
-                .fold(f32::MIN, f32::max);
-            if low > f32::MIN {
-                for (_, _, _, _, world) in &mut skinned {
-                    for v in world {
-                        v.z -= low;
-                    }
-                }
-            }
+            let low = world.iter().map(|v| v.z).fold(f32::MIN, f32::max);
+            world.iter_mut().for_each(|v| v.z -= low);
         }
 
-        let jump = (pose.lift - pose.ground) / pose.scale;
-        let slide = Vec2::new(light.x, light.y) * (jump / light.z);
-        let mut view_pos = std::mem::take(&mut self.view_pos);
-        let mut heights = std::mem::take(&mut self.heights);
-        let mut smooth_scratch = std::mem::take(&mut self.smooth_scratch);
+        let light = Mat4::from_rotation_z(-pose.facing_deg.to_radians())
+            .transform_point3a(SHADOW_LIGHT.into());
         for shadow in [true, false] {
-            for (sm, texture, depth_bias, is_mount, world_verts) in &skinned {
-                let (part_feet, part_lift, part_jump, part_slide, alpha) =
-                    if let Some(m) = mount_offset {
-                        if *is_mount {
-                            if m.alpha <= 0.0 || shadow && m.alpha < 0.25 {
-                                continue;
-                            }
-                            let pj = m.horse_lift.max(0.0) / pose.scale;
-                            (
-                                pose.feet + m.feet,
-                                pose.ground + m.horse_lift,
-                                pj,
-                                Vec2::new(light.x, light.y) * (pj / light.z),
-                                m.alpha,
-                            )
-                        } else {
-                            let pj = rider_extra.max(0.0) / pose.scale;
-                            (
-                                pose.feet,
-                                pose.ground + rider_extra,
-                                pj,
-                                Vec2::new(light.x, light.y) * (pj / light.z),
-                                1.0,
-                            )
-                        }
-                    } else {
-                        (pose.feet, pose.lift, jump, slide, 1.0)
-                    };
-                let depth_delta = if mount_offset.is_some() {
-                    -(part_feet.y - pose.feet.y) * 3f32.sqrt()
-                        - (part_lift - pose.lift) / 3f32.sqrt()
+            let mut rest = &world[..];
+            for s in &skins {
+                let sm = s.sm;
+                let vertices = &sm.mesh.vertices;
+                let mine;
+                (mine, rest) = rest.split_at(vertices.len());
+                let (feet, lift, jump, alpha) = match drop {
+                    None => (pose.feet, pose.lift, pose.lift - pose.ground, 1.0),
+                    Some(m) if s.of == Of::Mount => (
+                        pose.feet + m.feet,
+                        pose.ground + m.horse_lift,
+                        m.horse_lift,
+                        m.alpha,
+                    ),
+                    Some(_) => (pose.feet, pose.ground + rider_lift, rider_lift, 1.0),
+                };
+                if alpha <= 0.0 || shadow && alpha < 0.25 {
+                    continue;
+                }
+                let bias = if s.of == Of::Head && !shadow {
+                    HEAD_DEPTH_BIAS
                 } else {
                     0.0
                 };
-                view_pos.clear();
-                heights.clear();
-                for &world in world_verts {
-                    let w = if shadow {
-                        // Standing, the shadow is cast from the client's light 1000 up; lifted off
-                        // the ground (a jump), it slides away as under the sun instead of swelling
-                        // as that near light would make it.
-                        heights.push(((-world.z + part_jump) / 220.0).clamp(0.0, 1.0));
-                        let s = -light.z / (world.z - light.z).max(1.0);
-                        let q = light + (world - light) * s;
-                        Vec3::new(q.x + part_slide.x, q.y + part_slide.y, 0.0)
-                    } else {
-                        world
-                    };
-                    view_pos.push(view.transform_point3(w));
-                }
-                let lift = if shadow { pose.ground } else { part_lift };
-                let bias = if shadow { 0.0 } else { *depth_bias };
-                let v_alpha = if shadow { 1.0 } else { alpha };
-                let screen = |q: Vec3, uv: Vec2, shade: f32| Vertex {
-                    pos: [
-                        part_feet.x + q.x * pose.scale,
-                        part_feet.y - lift + q.z * pose.scale,
-                        q.y * pose.scale - bias + depth_delta,
-                    ],
-                    uv: [uv.x, uv.y],
-                    color: [shade, shade, shade, v_alpha],
-                };
-                let first = indices.len() as u32;
-                let tris = sm.mesh.indices.as_chunks::<3>().0;
-                let count = if shadow {
-                    let base = out.len() as u32;
-                    out.extend(
-                        sm.mesh
-                            .vertices
-                            .iter()
-                            .zip(&view_pos)
-                            .zip(&heights)
-                            .map(|((v, &q), &h)| screen(q, v.uv, h)),
-                    );
-                    indices.extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
-                    sm.mesh.indices.len()
+                let nearer = if drop.is_some() {
+                    (feet.y - pose.feet.y) * 3f32.sqrt() + (lift - pose.lift) / 3f32.sqrt()
                 } else {
+                    0.0
+                };
+                let (rise, alpha) = if shadow {
+                    (pose.ground, 1.0)
+                } else {
+                    (lift, alpha)
+                };
+                let screen = |q: Vec3A, uv: Vec2, shade: f32| Vertex {
+                    pos: [
+                        feet.x + q.x * pose.scale,
+                        feet.y - rise + q.z * pose.scale,
+                        q.y * pose.scale - bias - nearer,
+                    ],
+                    uv: uv.into(),
+                    color: [shade, shade, shade, alpha],
+                };
+                let first = out.indices.len();
+                if shadow {
+                    let jump = match drop {
+                        Some(_) => jump.max(0.0),
+                        None => jump,
+                    } / pose.scale;
+                    // Standing, the shadow is cast from the client's light 1000 up; lifted off
+                    // the ground (a jump), it slides away as under the sun instead of swelling
+                    // as that near light would make it.
+                    let slide = light * (jump / light.z);
+                    let base = out.vertices.len() as u32;
+                    out.vertices
+                        .extend(vertices.iter().zip(mine).map(|(v, &p)| {
+                            let height = ((jump - p.z) / 220.0).clamp(0.0, 1.0);
+                            let s = -light.z / (p.z - light.z).max(1.0);
+                            let q = (light + (p - light) * s + slide).with_z(0.0);
+                            screen(view.transform_point3a(q), v.uv, height)
+                        }));
+                    out.indices
+                        .extend(sm.mesh.indices.iter().map(|&i| base + i as u32));
+                } else {
+                    room.view.clear();
+                    room.view
+                        .extend(mine.iter().map(|&p| view.transform_point3a(p)));
+                    let tris = sm.mesh.indices.as_chunks().0;
                     smooth(
                         sm,
-                        &view_pos,
+                        &room.view,
                         pose.scale,
                         look,
                         tris,
-                        &mut smooth_scratch,
-                        |q, uv, shade| {
-                            out.push(screen(q, uv, shade));
-                            out.len() as u32 - 1
-                        },
-                        indices,
-                    )
-                };
-                let opaque = if !shadow && v_alpha < 0.999 {
-                    0
-                } else {
-                    count as u32
-                };
-                batches.push(Batch {
-                    texture: (*texture).to_owned(),
+                        &mut room.curves,
+                        out,
+                        screen,
+                    );
+                }
+                out.close(
+                    sm.texture.as_deref().unwrap(),
                     first,
-                    opaque,
-                    count: count as u32,
+                    alpha >= 0.999,
                     shadow,
-                });
+                );
             }
         }
-        self.view_pos = view_pos;
-        self.heights = heights;
-        self.smooth_scratch = smooth_scratch;
-        self.scratch = scratch;
+        (self.marks, self.held_marks) = (marks, held_marks);
+        self.last_rider_lift = pose.ground + rider_lift;
+        self.room = room;
     }
+}
+
+fn mount_motion<'a>(
+    sm: &'a SubMesh,
+    clip: Option<&'a Clip>,
+    stand: Option<&'a Clip>,
+) -> Option<&'a Motion> {
+    [clip, stand]
+        .into_iter()
+        .find_map(|c| c?.mount.get(sm.track))
+        .or(sm.own_motion.as_ref())
 }
 
 /// A held item's own model, for its picture in the bag: a weapon, shield or arrow stood up
@@ -1551,7 +1054,7 @@ impl Model {
 pub struct ItemMesh {
     parts: Vec<SubMesh>,
     /// Each part's vertices, turned, in view space (x right, y away, z down).
-    places: Vec<Vec<Vec3>>,
+    places: Vec<Vec<Vec3A>>,
     /// Each part's triangles shown.
     tris: Vec<Vec<[u16; 3]>>,
     /// Whether it may lean along its box's diagonal; a garment stands.
@@ -1584,47 +1087,57 @@ impl ItemMesh {
             _ => return None,
         };
         let shield = gear == Gear::Left;
-        let list = if garment {
-            db.armor.get(&(GARMENT_BODY * 1_000_000 + id / 10 * 10))?
+        let plain = id / 10 * 10;
+        let mut parts = if garment {
+            let worn = GARMENT_BODY * 1_000_000 + plain;
+            load_parts(vfs, db, &db.armor, worn, worn)
         } else {
-            db.weapon
-                .get(&id)
-                .or_else(|| db.weapon.get(&(id / 10 * 10)))?
-        };
-        let mut parts = load_submeshes(
-            vfs,
-            db,
-            list.iter().map(|p| (p.mesh as u64, p.texture as u64)),
-        )
+            load_parts(vfs, db, &db.weapon, id, plain)
+        }
         .ok()?;
         parts.retain(|sm| !sm.dummy && sm.texture.is_some() && !sm.mesh.vertices.is_empty());
         let mut scratch = Vec::new();
-        let rest: Vec<Vec<Vec3>> = parts
-            .iter()
-            .map(|sm| {
-                sample_skin(sm.own_motion.as_ref(), 0.0, sm.mesh.initial, &mut scratch);
-                sm.mesh
-                    .vertices
-                    .iter()
+        let mut places: Vec<Vec<Vec3A>> = Vec::new();
+        for sm in &parts {
+            sample_skin(sm.own_motion.as_ref(), 0.0, sm.mesh.initial, &mut scratch);
+            let vertices = sm.mesh.vertices.iter();
+            places.push(
+                vertices
                     .map(|v| skin(&scratch, sm.mesh.initial, v))
-                    .collect()
-            })
-            .collect();
-        let all = || rest.iter().flatten().copied();
-        let (lo, hi) = all().fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| (lo.min(p), hi.max(p)));
+                    .collect(),
+            );
+        }
+        let (lo, hi) = (places.iter().flatten()).fold((Vec3A::MAX, Vec3A::MIN), |(lo, hi), &p| {
+            (lo.min(p), hi.max(p))
+        });
         // Prayer beads' model is a stand-in a few units across; their icon shows them.
         if (hi - lo).max_element() < ITEM_MIN_SIZE {
             return None;
         }
-        if garment {
-            return Some(Self::garment(
-                parts,
-                rest,
-                (lo.z + (hi.z - lo.z) * GARMENT_TOP)..=(lo.z + (hi.z - lo.z) * GARMENT_BOTTOM),
-                lo.x.abs().max(hi.x) * GARMENT_REACH,
-            ));
-        }
+        let mut tris: Vec<Vec<[u16; 3]>> = (parts.iter())
+            .map(|sm| sm.mesh.indices.as_chunks().0.to_vec())
+            .collect();
         let extent = hi - lo;
+        if garment {
+            // As its icons show one: from the front in its T-pose, from the neck (z runs from
+            // the head down to the feet at 0) to the hips.
+            let height = (lo.z + extent.z * GARMENT_TOP)..=(lo.z + extent.z * GARMENT_BOTTOM);
+            let reach = lo.x.abs().max(hi.x) * GARMENT_REACH;
+            for (tris, q) in tris.iter_mut().zip(&places) {
+                tris.retain(|t| {
+                    t.iter().all(|&i| {
+                        let p = q[i as usize];
+                        height.contains(&p.z) && p.x.abs() <= reach
+                    })
+                });
+            }
+            return Some(Self {
+                parts,
+                places,
+                tris,
+                leans: false,
+            });
+        }
         let mut axes = [0, 1, 2];
         axes.sort_by(|&a, &b| extent[b].total_cmp(&extent[a]));
         let unit = |i: usize| Vec3::AXES[i];
@@ -1645,14 +1158,9 @@ impl ItemMesh {
         let turn = Mat4::from_rotation_x(ITEM_LEAN_DEG.to_radians())
             * Mat4::from_rotation_z(ITEM_SPIN_DEG.to_radians())
             * stand;
-        let places: Vec<Vec<Vec3>> = rest
-            .iter()
-            .map(|part| part.iter().map(|&p| turn.transform_point3(p)).collect())
-            .collect();
-        let tris = parts
-            .iter()
-            .map(|sm| sm.mesh.indices.as_chunks::<3>().0.to_vec())
-            .collect();
+        for p in places.iter_mut().flatten() {
+            *p = turn.transform_point3a(*p);
+        }
         Some(Self {
             parts,
             places,
@@ -1661,57 +1169,18 @@ impl ItemMesh {
         })
     }
 
-    /// A garment as its icons show one: from the front in its T-pose, only its triangles within
-    /// `height` (its model's z runs from the head down to the feet at 0) and `reach` of the middle.
-    fn garment(
-        parts: Vec<SubMesh>,
-        rest: Vec<Vec<Vec3>>,
-        height: std::ops::RangeInclusive<f32>,
-        reach: f32,
-    ) -> Self {
-        let tris = parts
-            .iter()
-            .zip(&rest)
-            .map(|(sm, q)| {
-                let all = sm.mesh.indices.as_chunks::<3>().0;
-                all.iter()
-                    .filter(|t| {
-                        t.iter().all(|&i| {
-                            let p = q[i as usize];
-                            height.contains(&p.z) && p.x.abs() <= reach
-                        })
-                    })
-                    .copied()
-                    .collect()
-            })
-            .collect();
-        Self {
-            parts,
-            places: rest,
-            tris,
-            leans: false,
-        }
-    }
-
     /// Builds it as large as fits in the box at `at`, centred, its depths around 0.
-    pub fn build(
-        &self,
-        at: Vec2,
-        size: Vec2,
-        look: &Graphics,
-        out: &mut Vec<Vertex>,
-        indices: &mut Vec<u32>,
-        batches: &mut Vec<Batch>,
-    ) {
+    pub fn build(&self, at: Vec2, size: Vec2, look: &Graphics, out: &mut RoleMesh) {
         let fit = |tilt: f32| {
             let (sin, cos) = tilt.sin_cos();
-            let lean = move |p: Vec3| Vec3::new(p.x * cos + p.z * sin, p.y, p.z * cos - p.x * sin);
+            let lean =
+                move |p: Vec3A| Vec3A::new(p.x * cos + p.z * sin, p.y, p.z * cos - p.x * sin);
             let (min, max) = self
                 .places
                 .iter()
                 .zip(&self.tris)
                 .flat_map(|(q, tris)| tris.iter().flatten().map(|&i| q[i as usize]))
-                .fold((Vec3::MAX, Vec3::MIN), |(lo, hi), p| {
+                .fold((Vec3A::MAX, Vec3A::MIN), |(lo, hi), p| {
                     (lo.min(lean(p)), hi.max(lean(p)))
                 });
             let span = Vec2::new(max.x - min.x, max.z - min.z).max(Vec2::splat(1e-3));
@@ -1724,224 +1193,238 @@ impl ItemMesh {
             upright
         };
         let centre = at + size / 2.0;
-        let mut smooth_scratch = SmoothScratch::default();
+        let mut curves = Curves::default();
         for ((sm, q), tris) in self.parts.iter().zip(&self.places).zip(&self.tris) {
-            let Some(texture) = &sm.texture else { continue };
-            let first = indices.len() as u32;
-            let count = smooth(
+            let first = out.indices.len();
+            smooth(
                 sm,
                 q,
                 scale,
                 look,
                 tris,
-                &mut smooth_scratch,
+                &mut curves,
+                out,
                 |p, uv, shade| {
                     let p = (lean(p) - mid) * scale;
-                    out.push(Vertex {
+                    Vertex {
                         pos: [centre.x + p.x, centre.y + p.z, p.y],
-                        uv: [uv.x, uv.y],
+                        uv: uv.into(),
                         color: [shade, shade, shade, 1.0],
-                    });
-                    out.len() as u32 - 1
+                    }
                 },
-                indices,
-            ) as u32;
-            batches.push(Batch {
-                texture: texture.clone(),
-                first,
-                opaque: count,
-                count,
-                shadow: false,
-            });
+            );
+            out.close(sm.texture.as_deref().unwrap(), first, true, false);
         }
     }
 }
 
+/// What `smooth` works out for a mesh.
+#[derive(Default)]
+struct Curves {
+    /// The way each triangle faces.
+    faces: Vec<Vec3A>,
+    /// The way each place faces, between its triangles.
+    normals: Vec<Vec3A>,
+    /// How round each place is: 1 where all its faces lean the same way, 0 on a crease, so a
+    /// blade's edge stays sharp and an arm doesn't.
+    round: Vec<f32>,
+}
+
 /// Emits the submesh's triangles, each cut into `(look.smoothing + 1)²` and bent onto the
-/// curved surface its normals describe (Phong tessellation), shaded by `LIGHT`. Returns how
-/// many indices were appended.
+/// curved surface its normals describe (Phong tessellation), shaded by `LIGHT`.
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
 fn smooth(
     sm: &SubMesh,
-    q: &[Vec3],
+    q: &[Vec3A],
     scale: f32,
     look: &Graphics,
     tris: &[[u16; 3]],
-    scratch: &mut SmoothScratch,
-    mut emit: impl FnMut(Vec3, Vec2, f32) -> u32,
-    indices: &mut Vec<u32>,
-) -> usize {
-    let start_indices = indices.len();
+    curves: &mut Curves,
+    out: &mut RoleMesh,
+    screen: impl Fn(Vec3A, Vec2, f32) -> Vertex,
+) {
+    let vertices = &sm.mesh.vertices;
+    let base = out.vertices.len() as u32;
+    let whole = tris.iter().flatten().map(|&i| base + i as u32);
     if look.smoothing == 0 && look.light == 0.0 && look.rim == 0.0 {
-        for t in tris {
-            let tri = t.map(|i| emit(q[i as usize], sm.mesh.vertices[i as usize].uv, 1.0));
-            indices.extend(tri);
-        }
-        return indices.len() - start_indices;
+        out.indices.extend(whole);
+        let vertices = vertices.iter().zip(q);
+        out.vertices
+            .extend(vertices.map(|(v, &q)| screen(q, v.uv, 1.0)));
+        return;
     }
+    let Curves {
+        faces,
+        normals,
+        round,
+    } = curves;
     let shape = &sm.shape;
     let place = |i: u16| shape.place[i as usize] as usize;
-    scratch.faces.clear();
-    scratch.faces.extend(
-        tris.iter().map(|t| {
-            (q[t[1] as usize] - q[t[0] as usize]).cross(q[t[2] as usize] - q[t[0] as usize])
-        }),
-    );
+    let corners = |t: &[u16; 3]| t.map(|i| q[i as usize]);
+    faces.clear();
+    faces.extend(tris.iter().map(|t| {
+        let [a, b, c] = corners(t);
+        (b - a).cross(c - a)
+    }));
     // The files don't agree on winding; outward is away from the middle.
-    let centre = q.iter().copied().sum::<Vec3>() / q.len().max(1) as f32;
-    let outward: f32 = tris
-        .iter()
-        .zip(&scratch.faces)
+    let centre = q.iter().copied().sum::<Vec3A>() / q.len().max(1) as f32;
+    let outward: f32 = (tris.iter().zip(&*faces))
         .map(|(t, n)| n.dot(q[t[0] as usize] - centre))
         .sum();
     let flip = if outward < 0.0 { -1.0 } else { 1.0 };
-    scratch.normals.clear();
-    scratch.normals.resize(shape.places, Vec3::ZERO);
-    for (t, n) in tris.iter().zip(&mut scratch.faces) {
-        let nf = *n * flip;
+    normals.clear();
+    normals.resize(shape.places, Vec3A::ZERO);
+    for (t, face) in tris.iter().zip(&mut *faces) {
+        let n = *face * flip;
         for &i in t {
-            scratch.normals[place(i)] += nf;
+            normals[place(i)] += n;
         }
-        *n = nf.normalize_or_zero();
+        *face = n.normalize_or_zero();
     }
-    for n in &mut scratch.normals {
+    for n in &mut *normals {
         *n = n.normalize_or_zero();
     }
-    // How round each place is: 1 where all its faces lean the same way, 0 on a crease, so a
-    // blade's edge stays sharp and an arm doesn't.
-    scratch.round.clear();
-    scratch.round.resize(shape.places, 1.0);
-    for (t, &face) in tris.iter().zip(&scratch.faces) {
-        for &i in t {
-            let p = place(i);
-            let k = &mut scratch.round[p];
-            *k = k.min(((face.dot(scratch.normals[p]) - 0.15) / 0.35).clamp(0.0, 1.0));
-        }
-    }
-    for (k, &open) in scratch.round.iter_mut().zip(&shape.open) {
-        if open {
-            *k = 0.0;
-        }
-    }
-    let light_dir = LIGHT.normalize();
-    let shade = |n: Vec3| {
-        let wrap = ((n.dot(light_dir) + 0.4) / 1.4).clamp(0.0, 1.0);
-        let rim = (1.0 - n.y.abs()).powi(3);
-        1.0 + look.light * (0.45 * wrap - 0.28) + look.rim * 0.6 * rim
+    let light = LIGHT.normalize();
+    let shade = |lit: f32, n_y: f32| {
+        let wrap = ((lit + 0.4) / 1.4).clamp(0.0, 1.0);
+        let rim = 1.0 - n_y.abs();
+        1.0 + look.light * (0.45 * wrap - 0.28) + look.rim * 0.6 * (rim * rim * rim)
     };
+    let shaded = |n: Vec3A| shade(n.dot(light), n.y);
 
     // Pick subdivision per submesh from its screen-space triangle size: low-poly meshes with
     // large triangles keep full Phong tessellation, while high-poly submeshes with sub-5 px
     // triangles use smooth per-vertex normals without generating micro-triangles.
-    let mut cuts = look.smoothing.min(2) as usize + 1;
+    let mut cuts = look.smoothing.min(2) + 1;
     if cuts > 1 && !tris.is_empty() {
-        let step = (tris.len() / 16).max(1);
-        let mut sum_e2 = 0.0f32;
-        let mut n = 0u32;
-        for t in tris.iter().step_by(step) {
-            let (a, b, c) = (q[t[0] as usize], q[t[1] as usize], q[t[2] as usize]);
-            let e2 = (b - a)
-                .length_squared()
-                .max((c - b).length_squared())
-                .max((a - c).length_squared());
-            sum_e2 += e2;
-            n += 1;
-        }
-        let avg_e2 = (sum_e2 / n as f32) * scale * scale;
-        if avg_e2 < 36.0 {
-            cuts = 1;
-        } else if avg_e2 < 120.0 {
-            cuts = cuts.min(2);
-        }
+        let some = || tris.iter().step_by((tris.len() / 16).max(1));
+        let longest = some().map(|t| {
+            let [a, b, c] = corners(t);
+            let sides = [b - a, c - b, a - c].map(|side| side.length_squared());
+            sides.into_iter().fold(0.0, f32::max)
+        });
+        let edge = longest.sum::<f32>() / some().count() as f32 * scale * scale;
+        cuts = match edge {
+            ..36.0 => 1,
+            36.0..120.0 => cuts.min(2),
+            _ => cuts,
+        };
     }
     if cuts == 1 {
-        if sm.mesh.vertices.is_empty() {
-            return 0;
-        }
-        let base = emit(
-            q[0],
-            sm.mesh.vertices[0].uv,
-            shade(scratch.normals[place(0)]),
+        out.indices.extend(whole);
+        let vertices = vertices.iter().zip(q).zip(&shape.place);
+        out.vertices.extend(
+            vertices.map(|((v, &q), &place)| screen(q, v.uv, shaded(normals[place as usize]))),
         );
-        for i in 1..sm.mesh.vertices.len() {
-            let n = scratch.normals[shape.place[i] as usize];
-            emit(q[i], sm.mesh.vertices[i].uv, shade(n));
-        }
-        indices.extend(tris.iter().flatten().map(|&i| base + i as u32));
-        return indices.len() - start_indices;
+        return;
     }
-    // Rows of 3,2,1 or 4,3,2,1 vertices, shared by all subdivided faces.
-    let pattern: &[u32] = match cuts {
-        2 => &[0, 1, 3, 1, 4, 3, 1, 2, 4, 3, 4, 5],
-        3 => &[
-            0, 1, 4, 1, 5, 4, 1, 2, 5, 2, 6, 5, 2, 3, 6, 4, 5, 7, 5, 8, 7, 5, 6, 8, 7, 8, 9,
-        ],
-        _ => unreachable!(),
-    };
-    let inv_cuts = 1.0 / cuts as f32;
-    for (t, &face) in tris.iter().zip(&scratch.faces) {
-        let p = [q[t[0] as usize], q[t[1] as usize], q[t[2] as usize]];
-        let k = [
-            scratch.round[place(t[0])],
-            scratch.round[place(t[1])],
-            scratch.round[place(t[2])],
-        ];
-        let uv = [
-            sm.mesh.vertices[t[0] as usize].uv,
-            sm.mesh.vertices[t[1] as usize].uv,
-            sm.mesh.vertices[t[2] as usize].uv,
-        ];
+    round.clear();
+    round.extend(shape.open.iter().map(|&open| f32::from(!open)));
+    for (t, &face) in tris.iter().zip(&*faces) {
+        for p in t.map(place) {
+            let same = (face.dot(normals[p]) - 0.15) / 0.35;
+            round[p] = round[p].min(same.clamp(0.0, 1.0));
+        }
+    }
+    for (t, &face) in tris.iter().zip(&*faces) {
+        let p = corners(t);
+        let n = t.map(|i| normals[place(i)]);
+        let k = t.map(|i| round[place(i)]);
+        let uv = t.map(|i| vertices[i as usize].uv);
         // A completely flat/crease triangle has zero curvature and uniform face shading.
-        if k[0] == 0.0 && k[1] == 0.0 && k[2] == 0.0 {
-            let s = shade(face);
-            let tri = [
-                emit(p[0], uv[0], s),
-                emit(p[1], uv[1], s),
-                emit(p[2], uv[2], s),
-            ];
-            indices.extend(tri);
-            continue;
+        if k == [0.0; 3] {
+            let (base, s) = (out.vertices.len() as u32, shaded(face));
+            out.vertices.extend((0..3).map(|i| screen(p[i], uv[i], s)));
+            out.indices.extend([base, base + 1, base + 2]);
+        } else if cuts == 2 {
+            bend(&HALVES, p, n, k, uv, face, light, shade, out, &screen);
+        } else {
+            bend(&THIRDS, p, n, k, uv, face, light, shade, out, &screen);
         }
-        let n = [
-            scratch.normals[place(t[0])],
-            scratch.normals[place(t[1])],
-            scratch.normals[place(t[2])],
-        ];
-        let corner = |i: usize| shade(face.lerp(n[i], k[i]).normalize_or_zero());
-        let base = emit(p[0], uv[0], corner(0));
-        for row in 0..cuts {
-            let c = row as f32 * inv_cuts;
-            let cols = if row == 0 {
-                1..cuts
-            } else {
-                0..(cuts - row + 1)
-            };
-            for col in cols {
-                let b = col as f32 * inv_cuts;
-                let a = 1.0 - b - c;
-                let flat = p[0] * a + p[1] * b + p[2] * c;
-                let round = k[0] * a + k[1] * b + k[2] * c;
-                let pos = if round > 0.0 {
-                    let d0 = (flat - p[0]).dot(n[0]) * a;
-                    let d1 = (flat - p[1]).dot(n[1]) * b;
-                    let d2 = (flat - p[2]).dot(n[2]) * c;
-                    flat - (n[0] * d0 + n[1] * d1 + n[2] * d2) * (0.75 * round)
-                } else {
-                    flat
-                };
-                let normal = face
-                    .lerp(n[0] * a + n[1] * b + n[2] * c, round)
-                    .normalize_or_zero();
-                let u = uv[0] * a + uv[1] * b + uv[2] * c;
-                emit(pos, u, shade(normal));
-            }
-            if row == 0 {
-                emit(p[1], uv[1], corner(1));
-            }
-        }
-        emit(p[2], uv[2], corner(2));
-        indices.extend(pattern.iter().map(|i| base + i));
     }
-    indices.len() - start_indices
+}
+
+/// A triangle cut into smaller ones: how much of each corner a point has, and the points each
+/// small triangle joins. The last points only fill up fours, to be worked out at once.
+struct Cut<const N: usize, const I: usize> {
+    of: [[f32; N]; 3],
+    points: usize,
+    joins: [u32; I],
+}
+
+const HALVES: Cut<8, 12> = Cut {
+    of: [
+        [1.0, 0.5, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.5, 1.0, 0.0, 0.5, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.5, 0.5, 1.0, 1.0, 1.0],
+    ],
+    points: 6,
+    joins: [0, 1, 3, 1, 4, 3, 1, 2, 4, 3, 4, 5],
+};
+const A: f32 = 1.0 / 3.0;
+const B: f32 = 2.0 / 3.0;
+const THIRDS: Cut<12, 27> = Cut {
+    of: [
+        [1.0, B, A, 0.0, B, A, 0.0, A, 0.0, 0.0, 0.0, 0.0],
+        [0.0, A, B, 1.0, 0.0, A, B, 0.0, A, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, A, A, A, B, B, 1.0, 1.0, 1.0],
+    ],
+    points: 10,
+    joins: [
+        0, 1, 4, 1, 5, 4, 1, 2, 5, 2, 6, 5, 2, 3, 6, 4, 5, 7, 5, 8, 7, 5, 6, 8, 7, 8, 9,
+    ],
+};
+
+/// Cuts one triangle by `cut` and bends it. Apart from `smooth`, both take an eighth less time.
+#[allow(clippy::too_many_arguments)]
+#[inline(never)]
+fn bend<const N: usize, const I: usize>(
+    cut: &Cut<N, I>,
+    p: [Vec3A; 3],
+    n: [Vec3A; 3],
+    k: [f32; 3],
+    uv: [Vec2; 3],
+    face: Vec3A,
+    light: Vec3A,
+    shade: impl Fn(f32, f32) -> f32,
+    out: &mut RoleMesh,
+    screen: impl Fn(Vec3A, Vec2, f32) -> Vertex,
+) {
+    // How far each corner's plane lies under the way to the two others.
+    let under = [0, 1, 2].map(|i| p.map(|to| (to - p[i]).dot(n[i])));
+    let axis = |v: [Vec3A; 3], i: usize| v.map(|v| v[i]);
+    let ([px, py, pz], [nx, ny, nz]) =
+        ([0, 1, 2].map(|i| axis(p, i)), [0, 1, 2].map(|i| axis(n, i)));
+    let [mut x, mut y, mut z, mut lit] = [[0.0; N]; 4];
+    // One loop of plain numbers, which the compiler turns into four at a time.
+    for i in 0..N {
+        let of = [cut.of[0][i], cut.of[1][i], cut.of[2][i]];
+        let mix = |v: [f32; 3]| v[0] * of[0] + v[1] * of[1] + v[2] * of[2];
+        let round = mix(k);
+        let pull = [
+            mix(under[0]) * of[0],
+            mix(under[1]) * of[1],
+            mix(under[2]) * of[2],
+        ];
+        let pulled =
+            |n: [f32; 3]| (n[0] * pull[0] + n[1] * pull[1] + n[2] * pull[2]) * (0.75 * round);
+        x[i] = mix(px) - pulled(nx);
+        y[i] = mix(py) - pulled(ny);
+        z[i] = mix(pz) - pulled(nz);
+        let nx = face.x + (mix(nx) - face.x) * round;
+        let ny = face.y + (mix(ny) - face.y) * round;
+        let nz = face.z + (mix(nz) - face.z) * round;
+        let unit = 1.0 / (nx * nx + ny * ny + nz * nz).max(1e-12).sqrt();
+        let toward = nx * light.x + ny * light.y + nz * light.z;
+        lit[i] = shade(toward * unit, ny * unit);
+    }
+    let base = out.vertices.len() as u32;
+    out.vertices.extend((0..cut.points).map(|i| {
+        let uv = uv[0] * cut.of[0][i] + uv[1] * cut.of[1][i] + uv[2] * cut.of[2][i];
+        screen(Vec3A::new(x[i], y[i], z[i]), uv, lit[i])
+    }));
+    out.indices.extend(cut.joins.map(|i| base + i));
 }
 
 fn motion_trans(data: &[u8], section: &str) -> HashMap<u32, u32> {
@@ -1958,7 +1441,7 @@ fn motion_trans(data: &[u8], section: &str) -> HashMap<u32, u32> {
 }
 
 fn parse_npcs(data: &[u8]) -> HashMap<u32, NpcSpec> {
-    let mut out: HashMap<u32, (Option<u32>, u64, u64, u64, bool)> = HashMap::new();
+    let mut out: HashMap<u32, NpcSpec> = HashMap::new();
     tq::ini_visit(data, |sec, key, val| {
         if sec.len() < 7 || !sec[..7].eq_ignore_ascii_case("npctype") {
             return;
@@ -1966,30 +1449,23 @@ fn parse_npcs(data: &[u8]) -> HashMap<u32, NpcSpec> {
         let Ok(id) = sec[7..].parse::<u32>() else {
             return;
         };
-        let entry = out.entry(id).or_default();
+        let spec = out.entry(id).or_default();
+        // The first of each counts.
         match key {
-            "simpleobjid" if entry.0.is_none() => entry.0 = val.parse().ok(),
-            "standbymotion" if entry.1 == 0 => entry.1 = val.parse().unwrap_or(0),
-            "restmotion" if entry.2 == 0 => entry.2 = val.parse().unwrap_or(0),
-            "blazemotion" if entry.3 == 0 => entry.3 = val.parse().unwrap_or(0),
-            "fixdir" => entry.4 = val.parse::<u32>().unwrap_or(0) != 0,
-            _ => {}
+            "simpleobjid" if spec.simple_id == 0 => spec.simple_id = val.parse().unwrap_or(0),
+            "fixdir" => spec.fix_dir = val.parse::<u32>().unwrap_or(0) != 0,
+            _ => {
+                let names = ["standbymotion", "restmotion", "blazemotion"];
+                if let Some(i) = names.iter().position(|&name| name == key)
+                    && spec.motions[i] == 0
+                {
+                    spec.motions[i] = val.parse().unwrap_or(0);
+                }
+            }
         }
     });
-    out.into_iter()
-        .filter_map(|(id, (simple_id, standby, rest, blaze, fix_dir))| {
-            Some((
-                id,
-                NpcSpec {
-                    simple_id: simple_id?,
-                    standby,
-                    rest,
-                    blaze,
-                    fix_dir,
-                },
-            ))
-        })
-        .collect()
+    out.retain(|_, spec| spec.simple_id != 0);
+    out
 }
 
 fn parse_figures(data: &[u8]) -> HashMap<u32, NpcFigure> {
@@ -2051,7 +1527,7 @@ fn parse_figures(data: &[u8]) -> HashMap<u32, NpcFigure> {
     figures
 }
 
-fn parse_simple_objs(data: &[u8]) -> HashMap<u32, Vec<(u64, u64)>> {
+fn parse_simple_objs(data: &[u8]) -> HashMap<u32, Vec<Part>> {
     tq::ini(data)
         .into_iter()
         .filter_map(|(sec, f)| {
@@ -2064,11 +1540,11 @@ fn parse_simple_objs(data: &[u8]) -> HashMap<u32, Vec<(u64, u64)>> {
             let mut parts = Vec::with_capacity(count);
             for i in 0..count {
                 let mesh = f.get(&format!("part{i}"))?.trim().parse().ok()?;
-                let tex = f
+                let texture = f
                     .get(&format!("texture{i}"))
                     .and_then(|s| s.trim().parse().ok())
                     .unwrap_or(mesh);
-                parts.push((mesh, tex));
+                parts.push(Part { mesh, texture });
             }
             Some((id, parts))
         })
@@ -2093,23 +1569,164 @@ fn wrap_rad(a: f32) -> f32 {
     (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
 }
 
+/// A body's bones in one motion, in another, and between the two.
+struct Between<'a> {
+    joints: &'a [Joint],
+    to: Vec<Mat4>,
+    from: Vec<Mat4>,
+    now: Vec<Mat4>,
+    /// How much of `from` shows.
+    w: f32,
+}
+
+impl<'a> Between<'a> {
+    /// None if the motions aren't of one skeleton.
+    fn new(
+        sm: &'a SubMesh,
+        to: Option<&Motion>,
+        to_frame: f32,
+        from: Option<&Motion>,
+        from_frame: f32,
+        w: f32,
+    ) -> Option<Self> {
+        let [to, from] = [(to, to_frame), (from, from_frame)].map(|(motion, frame)| {
+            let mut bones = Vec::new();
+            sample_skin(motion, frame, sm.mesh.initial, &mut bones);
+            bones
+        });
+        (to.len() == from.len()).then(|| Self {
+            joints: &sm.joints,
+            now: to.clone(),
+            to,
+            from,
+            w,
+        })
+    }
+
+    /// Fades a grip from `b` to `a` along with the bone that holds it: the one it moves least
+    /// against between the two.
+    fn grip(&self, a: Mat4, b: Mat4) -> Mat4 {
+        let bones = [&self.to, &self.from, &self.now];
+        let held = self
+            .joints
+            .iter()
+            .map(|j| j.bone)
+            .filter(|&i| bones.iter().all(|m| m.get(i).is_some_and(turns)))
+            .map(|i| (i, self.to[i].inverse() * a, self.from[i].inverse() * b))
+            .min_by(|(_, a, b), (_, c, d)| {
+                let off = |a: &Mat4, b: &Mat4| {
+                    let turned = a.x_axis.distance(b.x_axis) + a.y_axis.distance(b.y_axis);
+                    a.w_axis.distance(b.w_axis) + 10.0 * turned
+                };
+                off(a, b).total_cmp(&off(c, d))
+            });
+        match held {
+            Some((i, a, b)) => self.now[i] * blend_mat(a, b, self.w, None),
+            None => blend_mat(a, b, self.w, None),
+        }
+    }
+}
+
+/// A cast's torso and arms over the clip its legs play.
+struct Cast<'a> {
+    clip: &'a Clip,
+    frame: f32,
+    rig: &'static Rig,
+    /// From its waist to the legs' waist.
+    shift: Mat4,
+    turn: Option<HipTurn>,
+    over: Between<'a>,
+}
+
+impl<'a> Cast<'a> {
+    fn new(
+        sm: &'a SubMesh,
+        track: usize,
+        lower: Option<&Motion>,
+        lower_frame: f32,
+        clip: &'a Clip,
+        upper: UpperPose,
+        stand: Option<&Motion>,
+    ) -> Option<Self> {
+        let motion = clip.tracks.get(track).or(sm.own_motion.as_ref());
+        let (frame, weight) = (upper.frame, upper.weight);
+        let over = Between::new(sm, lower, lower_frame, motion, frame, weight)?;
+        let rig = Rig::of(over.to.len())?;
+        let pivots = bone_pivots(sm, over.to.len());
+        let waist = pivots[rig.spine].or(pivots[rig.pelvis]);
+        let shift = waist
+            .map(|p| {
+                over.to[rig.spine].transform_point3(p) - over.from[rig.spine].transform_point3(p)
+            })
+            .filter(|shift| shift.is_finite())
+            .map_or(Mat4::IDENTITY, Mat4::from_translation);
+        let mut cast = Self {
+            clip,
+            frame,
+            rig,
+            shift,
+            turn: waist.and_then(|waist| HipTurn::new(sm, rig, &pivots, waist, &over, stand)),
+            over: Between {
+                now: Vec::new(),
+                ..over
+            },
+        };
+        let mut now = cast.over.to.clone();
+        cast.lay(sm, &mut now, &cast.over.from);
+        cast.over.now = now;
+        let from = &mut cast.over.from;
+        from.iter_mut().for_each(|b| *b = shift * *b);
+        Some(cast)
+    }
+
+    /// Lays the cast's bones over those of the legs' clip.
+    fn lay(&self, sm: &SubMesh, bones: &mut [Mat4], upper: &[Mat4]) {
+        if let Some(turn) = &self.turn {
+            let lower = bones.to_vec();
+            // Rotate root, pelvis, waist, and skirt to follow the spin.
+            for (b, lb) in bones.iter_mut().enumerate() {
+                if self.rig.is_hip_or_skirt(b) {
+                    *lb = turn.rot * *lb;
+                }
+            }
+            turn.apply_legs(&lower, bones);
+        }
+        for j in sm.joints.iter().filter(|j| j.bone < upper.len()) {
+            let w = self.rig.upper_weight(j.bone, self.over.w);
+            if w <= 0.0 {
+                continue;
+            }
+            let mut m = blend_mat(bones[j.bone], self.shift * upper[j.bone], w, Some(j.at));
+            // It stays on the bone it hangs from.
+            if let Some(p) = j.from.filter(|&p| p < upper.len()) {
+                let at = bones[p].transform_point3(j.at);
+                if at.is_finite() && m.is_finite() {
+                    m.w_axis += (at - m.transform_point3(j.at)).extend(0.0);
+                }
+            }
+            bones[j.bone] = m;
+        }
+    }
+}
+
 fn shoulder_yaw(bones: &[Mat4], pivots: &[Option<Vec3>], rig: &Rig) -> Option<f32> {
-    let l = bones[rig.l_upper].transform_point3(pivots[rig.l_upper]?);
-    let r = bones[rig.r_upper].transform_point3(pivots[rig.r_upper]?);
-    let d = (r - l).truncate();
+    let [l, r] = [0, 1].map(|side| {
+        let upper = rig.arms[side].start + UPPER_ARM;
+        Some(bones[upper].transform_point3(pivots[upper]?))
+    });
+    let d = (r? - l?).truncate();
     (d.length_squared() > 1e-4).then(|| d.y.atan2(d.x))
 }
 
-fn joint_pivot_any(sm: &SubMesh, parents: &[usize], child: usize, pivots: &[Option<Vec3>]) -> Vec3 {
+/// Where `child` hangs from any of `parents`.
+fn joint_pivot(sm: &SubMesh, parents: &[usize], child: usize, pivots: &[Option<Vec3>]) -> Vec3 {
     let (mut sum, mut w_sum) = (Vec3::ZERO, 0.0);
     for v in &sm.mesh.vertices {
-        let (b0, b1) = (v.bones[0] as usize, v.bones[1] as usize);
+        let [b0, b1] = v.bones.map(|b| b as usize);
         if (parents.contains(&b0) && b1 == child) || (b0 == child && parents.contains(&b1)) {
             let w = (v.weights[0] + v.weights[1]).max(0.0);
-            if w > 0.0 {
-                sum += v.pos * w;
-                w_sum += w;
-            }
+            sum += v.pos * w;
+            w_sum += w;
         }
     }
     if w_sum > 0.0 {
@@ -2119,30 +1736,14 @@ fn joint_pivot_any(sm: &SubMesh, parents: &[usize], child: usize, pivots: &[Opti
     }
 }
 
-type LegJoints = (Vec3, Vec3, Vec3);
-
-fn leg_joints(sm: &SubMesh, r: &Rig, pivots: &[Option<Vec3>]) -> (LegJoints, LegJoints) {
-    let one = |thigh, calf, foot| {
-        let hip = joint_pivot_any(sm, &[r.pelvis, r.pelvis_hi], thigh, pivots);
-        let knee = joint_pivot_any(sm, &[thigh], calf, pivots);
-        let ankle = joint_pivot_any(sm, &[calf], foot, pivots);
-        (hip, knee, ankle)
-    };
-    (
-        one(r.l_thigh, r.l_calf, r.l_foot),
-        one(r.r_thigh, r.r_calf, r.r_foot),
-    )
+struct Leg {
+    bones: Range<usize>,
+    hip: Vec3,
+    knee: Vec3,
+    ankle: Vec3,
+    /// From hip to ankle as it stands.
+    stand: Vec2,
 }
-
-/// Its thigh, calf, foot and toe bones, its joints, and the stand's hip and ankle.
-type Leg = (
-    usize,
-    usize,
-    usize,
-    std::ops::RangeInclusive<usize>,
-    LegJoints,
-    Option<(Vec3, Vec3)>,
-);
 
 struct HipTurn {
     yaw: f32,
@@ -2151,90 +1752,101 @@ struct HipTurn {
 }
 
 impl HipTurn {
+    /// How far the hips follow a cast's shoulders, if they do.
+    fn new(
+        sm: &SubMesh,
+        rig: &Rig,
+        pivots: &[Option<Vec3>],
+        waist: Vec3,
+        over: &Between,
+        stand: Option<&Motion>,
+    ) -> Option<Self> {
+        let lower_yaw = shoulder_yaw(&over.to, pivots, rig)?;
+        let upper_yaw = shoulder_yaw(&over.from, pivots, rig)?;
+        let delta_yaw = wrap_rad(upper_yaw - lower_yaw);
+        // Natural hip-shoulder lag: peaks at ±28° at ±90°, 0° at 0°/180°/360° (C∞ continuous).
+        let max_lag = 28.0_f32.to_radians();
+        let yaw = wrap_rad(delta_yaw - max_lag * delta_yaw.sin()) * over.w;
+        let waist = over.to[rig.spine].transform_point3(waist);
+        if yaw.abs() < 1e-4 || !waist.is_finite() {
+            return None;
+        }
+        let mut still = Vec::new();
+        sample_skin(stand, 0.0, sm.mesh.initial, &mut still);
+        let legs = rig.legs.clone().map(|bones| {
+            let [thigh, calf, foot] = [THIGH, CALF, FOOT].map(|i| bones.start + i);
+            let hip = joint_pivot(sm, &[rig.pelvis, rig.pelvis_hi], thigh, pivots);
+            let ankle = joint_pivot(sm, &[calf], foot, pivots);
+            let stand = if still.len() == over.to.len() {
+                still[calf].transform_point3(ankle) - still[thigh].transform_point3(hip)
+            } else {
+                Vec3::ZERO
+            };
+            Leg {
+                knee: joint_pivot(sm, &[thigh], calf, pivots),
+                hip,
+                ankle,
+                stand: stand.truncate(),
+                bones,
+            }
+        });
+        Some(Self {
+            yaw,
+            rot: rot_around(waist, Vec3::Z, yaw),
+            legs,
+        })
+    }
+
     /// Turns each leg with the pelvis while keeping the foot stride aligned with travel via 2-bone IK.
     fn apply_legs(&self, lower: &[Mat4], out: &mut [Mat4]) {
-        let (sin_y, cos_y) = self.yaw.sin_cos();
+        let turn = Vec2::from_angle(self.yaw);
         // Compact the step smoothly when turned sideways so crossover/shuffle steps look grounded.
-        let stride_scale = 0.55 + 0.45 * cos_y.abs();
-        for (thigh, calf, foot, toes, (hip_b, knee_b, ankle_b), stand_ab) in &self.legs {
-            let (thigh, calf, foot) = (*thigh, *calf, *foot);
-            let hip_lo = lower[thigh].transform_point3(*hip_b);
-            let knee_lo = lower[thigh].transform_point3(*knee_b);
-            let ankle_lo = lower[calf].transform_point3(*ankle_b);
+        let stride_scale = 0.55 + 0.45 * turn.x.abs();
+        for leg in &self.legs {
+            let [thigh, calf] = [THIGH, CALF].map(|i| leg.bones.start + i);
+            let hip_lo = lower[thigh].transform_point3(leg.hip);
+            let knee_lo = lower[thigh].transform_point3(leg.knee);
+            let ankle_lo = lower[calf].transform_point3(leg.ankle);
             let hip_new = self.rot.transform_point3(hip_lo);
 
-            let stand_xy = stand_ab
-                .map(|(sh, sa)| (sa - sh).truncate())
-                .unwrap_or(Vec2::ZERO);
-            let swing_xy = (ankle_lo - hip_lo).truncate() - stand_xy;
-            let rot_stand_xy = Vec2::new(
-                stand_xy.x * cos_y - stand_xy.y * sin_y,
-                stand_xy.x * sin_y + stand_xy.y * cos_y,
-            );
-            let foot_xy = hip_new.truncate() + rot_stand_xy + swing_xy * stride_scale;
-            let ankle_target = Vec3::new(foot_xy.x, foot_xy.y, ankle_lo.z);
+            let swing = (ankle_lo - hip_lo).truncate() - leg.stand;
+            let foot = hip_new.truncate() + turn.rotate(leg.stand) + swing * stride_scale;
+            let to_ankle = foot.extend(ankle_lo.z) - hip_new;
 
             let len1 = (knee_lo - hip_lo).length();
             let len2 = (ankle_lo - knee_lo).length();
-            if len1 < 1e-3 || len2 < 1e-3 {
+            let dir = to_ankle.normalize_or_zero();
+            if len1 < 1e-3 || len2 < 1e-3 || dir == Vec3::ZERO {
                 continue;
             }
-            let to_ankle = ankle_target - hip_new;
             let min_d = (len1 - len2).abs() + 0.5;
             let max_d = (len1 + len2 - 0.5).max(min_d);
             let d = to_ankle.length().clamp(min_d, max_d);
-            let dir = to_ankle.normalize_or_zero();
-            if dir.length_squared() < 0.5 {
-                continue;
-            }
             let cos_a = ((len1 * len1 + d * d - len2 * len2) / (2.0 * len1 * d)).clamp(-1.0, 1.0);
             let sin_a = (1.0 - cos_a * cos_a).max(0.0).sqrt();
 
-            let thigh_dir0 = self.rot.transform_vector3(knee_lo - hip_lo);
-            let mut bend = thigh_dir0 - dir * thigh_dir0.dot(dir);
+            let thigh_way = self.rot.transform_vector3(knee_lo - hip_lo);
+            let mut bend = thigh_way.reject_from_normalized(dir);
             if bend.length_squared() < 1e-4 {
-                bend = self.rot.transform_vector3(Vec3::NEG_Y);
-                bend -= dir * bend.dot(dir);
+                let forward = self.rot.transform_vector3(Vec3::NEG_Y);
+                bend = forward.reject_from_normalized(dir);
             }
-            let bend = bend.normalize_or_zero();
-            let knee_new = hip_new + (dir * cos_a + bend * sin_a) * len1;
-            let ankle_ik = hip_new + dir * d;
+            let knee_new = hip_new + (dir * cos_a + bend.normalize_or_zero() * sin_a) * len1;
+            let ankle_new = hip_new + dir * d;
 
-            let d_t0 = thigh_dir0.normalize_or_zero();
-            let d_t1 = (knee_new - hip_new).normalize_or_zero();
-            let q_thigh = if d_t0.length_squared() > 0.5 && d_t1.length_squared() > 0.5 {
-                Quat::from_rotation_arc(d_t0, d_t1)
-            } else {
-                Quat::IDENTITY
+            let calf_way = self.rot.transform_vector3(ankle_lo - knee_lo);
+            let swung = |from: Vec3, to: Vec3, joint: Vec3, joint_new: Vec3| {
+                let (from, to) = (from.normalize_or_zero(), to.normalize_or_zero());
+                Mat4::from_translation(joint_new)
+                    * Mat4::from_quat(Quat::from_rotation_arc(from, to))
+                    * Mat4::from_translation(-self.rot.transform_point3(joint))
+                    * self.rot
             };
-            let m_thigh = Mat4::from_translation(hip_new)
-                * Mat4::from_quat(q_thigh)
-                * Mat4::from_translation(-hip_new);
-            out[thigh] = m_thigh * self.rot * lower[thigh];
-
-            let knee_rot0 = self.rot.transform_point3(knee_lo);
-            let d_c0 = self
-                .rot
-                .transform_vector3(ankle_lo - knee_lo)
-                .normalize_or_zero();
-            let d_c1 = (ankle_ik - knee_new).normalize_or_zero();
-            let q_calf = if d_c0.length_squared() > 0.5 && d_c1.length_squared() > 0.5 {
-                Quat::from_rotation_arc(d_c0, d_c1)
-            } else {
-                Quat::IDENTITY
-            };
-            let m_calf = Mat4::from_translation(knee_new)
-                * Mat4::from_quat(q_calf)
-                * Mat4::from_translation(-knee_rot0);
-            out[calf] = m_calf * self.rot * lower[calf];
-
-            let ankle_rot0 = self.rot.transform_point3(ankle_lo);
-            let foot_shift = Mat4::from_translation(ankle_ik - ankle_rot0);
-            out[foot] = foot_shift * self.rot * lower[foot];
-            for toe in toes.clone() {
-                if let (Some(lb), Some(ob)) = (lower.get(toe), out.get_mut(toe)) {
-                    *ob = foot_shift * self.rot * *lb;
-                }
+            out[thigh] = swung(thigh_way, knee_new - hip_new, hip_lo, hip_new) * lower[thigh];
+            out[calf] = swung(calf_way, ankle_new - knee_new, knee_lo, knee_new) * lower[calf];
+            let shift = ankle_new - self.rot.transform_point3(ankle_lo);
+            for i in leg.bones.start + FOOT..leg.bones.end {
+                out[i] = Mat4::from_translation(shift) * self.rot * lower[i];
             }
         }
     }
@@ -2358,37 +1970,6 @@ fn blend_bones(joints: &[Joint], bones: &mut [Mat4], from: &[Mat4], w: f32) {
     }
 }
 
-/// Fades a grip from `b` to `a` along with the bone that holds it: the one it moves least
-/// against from the body's pose `to` to its pose `from`.
-fn blend_grip(
-    joints: &[Joint],
-    [to, from, between]: [&[Mat4]; 3],
-    a: Mat4,
-    b: Mat4,
-    w: f32,
-) -> Mat4 {
-    let held = joints
-        .iter()
-        .map(|j| j.bone)
-        .filter(|&i| {
-            [to, from, between]
-                .iter()
-                .all(|m| m.get(i).is_some_and(turns))
-        })
-        .map(|i| (i, to[i].inverse() * a, from[i].inverse() * b))
-        .min_by(|(_, a, b), (_, c, d)| {
-            let off = |a: &Mat4, b: &Mat4| {
-                let turned = a.x_axis.distance(b.x_axis) + a.y_axis.distance(b.y_axis);
-                a.w_axis.distance(b.w_axis) + 10.0 * turned
-            };
-            off(a, b).total_cmp(&off(c, d))
-        });
-    match held {
-        Some((i, a, b)) => between[i] * blend_mat(a, b, w, None),
-        None => blend_mat(a, b, w, None),
-    }
-}
-
 fn blend_mat(a: Mat4, b: Mat4, w: f32, pivot: Option<Vec3>) -> Mat4 {
     if w <= 0.0 {
         return a;
@@ -2396,11 +1977,7 @@ fn blend_mat(a: Mat4, b: Mat4, w: f32, pivot: Option<Vec3>) -> Mat4 {
     if w >= 1.0 {
         return b;
     }
-    if !a.is_finite()
-        || !b.is_finite()
-        || a.determinant().abs() <= 1e-6
-        || b.determinant().abs() <= 1e-6
-    {
+    if !turns(&a) || !turns(&b) {
         return if w < 0.5 { a } else { b };
     }
     let (sa, ra, ta) = a.to_scale_rotation_translation();
@@ -2428,7 +2005,7 @@ const HEAD: usize = 6;
 
 /// Turns a guard's head `deg` about its neck, which follows half way.
 fn turn_head(sm: &SubMesh, deg: f32, bones: &mut [Mat4]) {
-    let (mut pivot, mut n) = (Vec3::ZERO, 0.0);
+    let (mut pivot, mut n) = (Vec3A::ZERO, 0.0);
     for v in &sm.mesh.vertices {
         if v.bones[0] as usize == NECK {
             pivot += skin(bones, sm.mesh.initial, v);
@@ -2438,14 +2015,15 @@ fn turn_head(sm: &SubMesh, deg: f32, bones: &mut [Mat4]) {
     if n == 0.0 || bones.len() <= HEAD {
         return;
     }
-    let pivot = Mat4::from_translation(pivot / n);
+    let pivot = Mat4::from_translation((pivot / n).into());
     for (bone, deg) in [(NECK, deg / 2.0), (HEAD, deg)] {
         bones[bone] =
             pivot * Mat4::from_rotation_z(deg.to_radians()) * pivot.inverse() * bones[bone];
     }
 }
 
-/// Bone layout shared across Conquer hero rigs (81-bone body 1; 84-bone bodies 2–4).
+/// Bone layout shared across Conquer hero rigs (81-bone body 1; 84-bone bodies 2–4). Limbs are
+/// the left, then the right.
 struct Rig {
     pelvis: usize,
     pelvis_hi: usize,
@@ -2454,91 +2032,59 @@ struct Rig {
     chest: usize,
     neck: usize,
     head: usize,
-    l_clav: usize,
-    l_upper: usize,
-    l_fore: usize,
-    l_hand: usize,
-    l_fingers: std::ops::RangeInclusive<usize>,
-    r_clav: usize,
-    r_upper: usize,
-    r_fore: usize,
-    r_hand: usize,
-    r_fingers: std::ops::RangeInclusive<usize>,
-    l_thigh: usize,
-    l_calf: usize,
-    l_foot: usize,
-    l_toes: std::ops::RangeInclusive<usize>,
-    r_thigh: usize,
-    r_calf: usize,
-    r_foot: usize,
-    r_toes: std::ops::RangeInclusive<usize>,
-    cape: std::ops::RangeInclusive<usize>,
-    skirt: std::ops::RangeInclusive<usize>,
+    /// Collarbone, upper arm, forearm, hand and fingers.
+    arms: [Range<usize>; 2],
+    cape: Range<usize>,
+    /// Thigh, calf, foot and toes.
+    legs: [Range<usize>; 2],
+    skirt: Range<usize>,
 }
 
+const UPPER_ARM: usize = 1;
+const FOREARM: usize = 2;
+const HAND: usize = 3;
+const THIGH: usize = 0;
+const CALF: usize = 1;
+const FOOT: usize = 2;
+
+static RIGS: [(usize, Rig); 2] = [
+    (
+        81,
+        Rig {
+            pelvis: 2,
+            pelvis_hi: 2,
+            spine: 3,
+            mid_spine: 4,
+            chest: 5,
+            neck: 6,
+            head: 7,
+            arms: [9..15, 15..21],
+            cape: 21..36,
+            legs: [39..44, 44..49],
+            skirt: 49..81,
+        },
+    ),
+    (
+        84,
+        Rig {
+            pelvis: 1,
+            pelvis_hi: 2,
+            spine: 3,
+            mid_spine: 3,
+            chest: 4,
+            neck: 5,
+            head: 6,
+            arms: [8..16, 16..24],
+            cape: 24..39,
+            legs: [42..47, 47..52],
+            skirt: 52..84,
+        },
+    ),
+];
+
 impl Rig {
-    fn for_bone_count(n: usize) -> Option<Self> {
-        match n {
-            81 => Some(Self {
-                pelvis: 2,
-                pelvis_hi: 2,
-                spine: 3,
-                mid_spine: 4,
-                chest: 5,
-                neck: 6,
-                head: 7,
-                l_clav: 9,
-                l_upper: 10,
-                l_fore: 11,
-                l_hand: 12,
-                l_fingers: 13..=14,
-                r_clav: 15,
-                r_upper: 16,
-                r_fore: 17,
-                r_hand: 18,
-                r_fingers: 19..=20,
-                l_thigh: 39,
-                l_calf: 40,
-                l_foot: 41,
-                l_toes: 42..=43,
-                r_thigh: 44,
-                r_calf: 45,
-                r_foot: 46,
-                r_toes: 47..=48,
-                cape: 21..=35,
-                skirt: 49..=80,
-            }),
-            84 => Some(Self {
-                pelvis: 1,
-                pelvis_hi: 2,
-                spine: 3,
-                mid_spine: 3,
-                chest: 4,
-                neck: 5,
-                head: 6,
-                l_clav: 8,
-                l_upper: 9,
-                l_fore: 10,
-                l_hand: 11,
-                l_fingers: 12..=15,
-                r_clav: 16,
-                r_upper: 17,
-                r_fore: 18,
-                r_hand: 19,
-                r_fingers: 20..=23,
-                l_thigh: 42,
-                l_calf: 43,
-                l_foot: 44,
-                l_toes: 45..=46,
-                r_thigh: 47,
-                r_calf: 48,
-                r_foot: 49,
-                r_toes: 50..=51,
-                cape: 24..=38,
-                skirt: 52..=83,
-            }),
-            _ => None,
-        }
+    fn of(bones: usize) -> Option<&'static Self> {
+        RIGS.iter().find(|(n, _)| *n == bones).map(|(_, rig)| rig)
     }
 
     /// Blend weight in `[0, w]` for upper-body cast overlays (0 = moving legs, 1 = cast torso/arms).
@@ -2547,7 +2093,7 @@ impl Rig {
             0.55 * w
         } else if bone == self.mid_spine {
             0.8 * w
-        } else if bone >= self.chest && bone <= *self.cape.end() {
+        } else if (self.chest..self.cape.end).contains(&bone) {
             w
         } else {
             0.0
@@ -2557,23 +2103,52 @@ impl Rig {
     /// Lower-body non-leg bones (root, pelvis, belt, skirt) that follow the spin yaw directly.
     fn is_hip_or_skirt(&self, bone: usize) -> bool {
         bone <= self.pelvis_hi
-            || (bone > *self.cape.end() && bone < self.l_thigh)
+            || (self.cape.end..self.legs[0].start).contains(&bone)
             || self.skirt.contains(&bone)
     }
 }
 
 fn rot_around(pivot: Vec3, axis: Vec3, angle: f32) -> Mat4 {
-    if angle.abs() < 1e-5 {
-        return Mat4::IDENTITY;
-    }
-    let axis = axis.normalize_or_zero();
-    if axis.length_squared() < 0.5 {
-        return Mat4::IDENTITY;
-    }
     Mat4::from_translation(pivot)
         * Mat4::from_axis_angle(axis, angle)
         * Mat4::from_translation(-pivot)
 }
+
+/// How a dangling arm and leg move, each side out of step with the other: how far at rest, how
+/// fast and from where in its swing.
+struct Flail {
+    raise: [f32; 3],
+    forward: [f32; 3],
+    elbow: [f32; 3],
+    elbow_open: f32,
+    wrist: [f32; 2],
+    kick: [f32; 3],
+    splay: f32,
+    knee: f32,
+}
+
+const FLAILS: [Flail; 2] = [
+    Flail {
+        raise: [0.98, 4.9, 0.3],
+        forward: [0.16, 4.2, 1.2],
+        elbow: [0.44, 4.9, -0.5],
+        elbow_open: 0.5,
+        wrist: [5.6, -0.9],
+        kick: [0.36, 5.6, 0.0],
+        splay: 0.8,
+        knee: 0.62,
+    },
+    Flail {
+        raise: [1.02, 5.3, 3.4],
+        forward: [0.14, 4.6, 4.3],
+        elbow: [0.46, 5.3, 2.6],
+        elbow_open: 3.6,
+        wrist: [5.9, 2.2],
+        kick: [0.34, 6.15, std::f32::consts::PI * 0.92],
+        splay: 2.9,
+        knee: 0.60,
+    },
+];
 
 /// Computes world-space FK delta matrices per bone for a hero suspended by the collar in mid-air:
 /// pendulum swing from the grab point, supple spine counter-twist, expressive arm flailing,
@@ -2583,119 +2158,62 @@ fn dangle_pose(
     bones: &[Mat4],
     facing_deg: f32,
     d: Dangle,
-) -> Option<(Rig, Vec<Mat4>)> {
-    let rig = Rig::for_bone_count(bones.len())?;
+) -> Option<(&'static Rig, Vec<Mat4>)> {
     let n = bones.len();
-    let mut sum = vec![Vec3::ZERO; n];
-    let mut cnt = vec![0u32; n];
-    let mut lo = vec![Vec3::MAX; n];
-    let mut hi = vec![Vec3::MIN; n];
-    let mut links: HashMap<(usize, usize), (Vec3, u32)> = HashMap::new();
-
+    let rig = Rig::of(n)?;
+    // Each bone's vertices: their sum, count, and least and greatest height.
+    let mut own = vec![(Vec3::ZERO, 0.0, f32::MAX, f32::MIN); n];
+    let mut links: HashMap<(usize, usize), (Vec3, f32)> = HashMap::new();
     for v in &sm.mesh.vertices {
-        let p = skin(bones, sm.mesh.initial, v);
-        let b0 = v.bones[0] as usize;
-        if b0 < n {
-            sum[b0] += p;
-            cnt[b0] += 1;
-            lo[b0] = lo[b0].min(p);
-            hi[b0] = hi[b0].max(p);
+        let p = Vec3::from(skin(bones, sm.mesh.initial, v));
+        let [b0, b1] = v.bones.map(|b| b as usize);
+        if let Some((sum, count, lo, hi)) = own.get_mut(b0) {
+            (*sum, *count) = (*sum + p, *count + 1.0);
+            (*lo, *hi) = (lo.min(p.z), hi.max(p.z));
         }
-        if v.weights[1] > 0.0 {
-            let b1 = v.bones[1] as usize;
-            if b0 < n && b1 < n && b0 != b1 {
-                let key = (b0.min(b1), b0.max(b1));
-                let e = links.entry(key).or_insert((Vec3::ZERO, 0));
-                e.0 += p;
-                e.1 += 1;
-            }
+        if v.weights[1] > 0.0 && b0.max(b1) < n && b0 != b1 {
+            let (sum, count) = links.entry((b0.min(b1), b0.max(b1))).or_default();
+            (*sum, *count) = (*sum + p, *count + 1.0);
         }
     }
+    let own = |b: usize| Some(own[b]).filter(|&(_, count, _, _)| count > 0.0);
+    let center = |b: usize| own(b).map(|(sum, count, _, _)| sum / count);
+    let top = |b: usize| own(b).map(|(sum, count, lo, _)| (sum / count).with_z(lo));
+    let bottom = |b: usize| own(b).map(|(sum, count, _, hi)| (sum / count).with_z(hi));
+    let link = |a: usize, b: usize| {
+        let &(sum, count) = links.get(&(a.min(b), a.max(b)))?;
+        Some(sum / count)
+    };
+    // Where a limb's bone hangs from the one before it.
+    let next = |bone: usize| link(bone - 1, bone).or_else(|| top(bone));
 
-    let center =
-        |b: usize| -> Option<Vec3> { (cnt.get(b).copied()? > 0).then(|| sum[b] / cnt[b] as f32) };
-    let link = |a: usize, b: usize| -> Option<Vec3> {
-        let &(s, c) = links.get(&(a.min(b), a.max(b)))?;
-        (c > 0).then(|| s / c as f32)
-    };
-    let top = |b: usize| -> Option<Vec3> {
-        (cnt.get(b).copied()? > 0).then(|| {
-            let c = sum[b] / cnt[b] as f32;
-            Vec3::new(c.x, c.y, lo[b].z)
-        })
-    };
-    let bot = |b: usize| -> Option<Vec3> {
-        (cnt.get(b).copied()? > 0).then(|| {
-            let c = sum[b] / cnt[b] as f32;
-            Vec3::new(c.x, c.y, hi[b].z)
-        })
-    };
-
-    let l_sh = link(rig.chest, rig.l_upper)
-        .or_else(|| link(rig.l_clav, rig.l_upper))
-        .or_else(|| top(rig.l_upper))?;
-    let r_sh = link(rig.chest, rig.r_upper)
-        .or_else(|| link(rig.r_clav, rig.r_upper))
-        .or_else(|| top(rig.r_upper))?;
-    let chest_c = center(rig.chest).unwrap_or((l_sh + r_sh) * 0.5);
+    let [left, right] = [0, 1].map(|side| {
+        let upper = rig.arms[side].start + UPPER_ARM;
+        link(rig.chest, upper).or_else(|| next(upper))
+    });
+    let shoulders = [left?, right?];
+    let between = (shoulders[0] + shoulders[1]) * 0.5;
+    let chest_c = center(rig.chest).unwrap_or(between);
     let pelvis_c = center(rig.pelvis)
         .or_else(|| center(rig.pelvis_hi))
         .unwrap_or(chest_c + Vec3::new(0.0, 0.0, 38.0));
-
     let neck_p = link(rig.chest, rig.neck)
-        .or_else(|| bot(rig.neck))
-        .or_else(|| bot(rig.head))
-        .unwrap_or(Vec3::new(chest_c.x, chest_c.y, chest_c.z - 10.0));
+        .or_else(|| bottom(rig.neck))
+        .or_else(|| bottom(rig.head))
+        .unwrap_or(chest_c - Vec3::new(0.0, 0.0, 10.0));
     let head_p = link(rig.neck, rig.head)
-        .or_else(|| bot(rig.head))
-        .unwrap_or(neck_p + Vec3::new(0.0, 0.0, -5.0));
-    let collar_p = ((l_sh + r_sh) * 0.5).lerp(neck_p, 0.45);
+        .or_else(|| bottom(rig.head))
+        .unwrap_or(neck_p - Vec3::new(0.0, 0.0, 5.0));
+    let collar_p = between.lerp(neck_p, 0.45);
     let waist_p = pelvis_c.lerp(chest_c, 0.45);
 
-    let l_elbow = link(rig.l_upper, rig.l_fore)
-        .or_else(|| top(rig.l_fore))
-        .unwrap_or(l_sh + Vec3::new(4.0, 0.0, 24.0));
-    let r_elbow = link(rig.r_upper, rig.r_fore)
-        .or_else(|| top(rig.r_fore))
-        .unwrap_or(r_sh + Vec3::new(-4.0, 0.0, 24.0));
-    let l_wrist = link(rig.l_fore, rig.l_hand)
-        .or_else(|| top(rig.l_hand))
-        .unwrap_or(l_elbow + Vec3::new(3.0, 0.0, 22.0));
-    let r_wrist = link(rig.r_fore, rig.r_hand)
-        .or_else(|| top(rig.r_hand))
-        .unwrap_or(r_elbow + Vec3::new(-3.0, 0.0, 22.0));
-
-    let l_hip = link(rig.pelvis, rig.l_thigh)
-        .or_else(|| link(rig.pelvis_hi, rig.l_thigh))
-        .or_else(|| top(rig.l_thigh))
-        .unwrap_or(pelvis_c + Vec3::new(10.0, 0.0, 6.0));
-    let r_hip = link(rig.pelvis, rig.r_thigh)
-        .or_else(|| link(rig.pelvis_hi, rig.r_thigh))
-        .or_else(|| top(rig.r_thigh))
-        .unwrap_or(pelvis_c + Vec3::new(-10.0, 0.0, 6.0));
-    let l_knee = link(rig.l_thigh, rig.l_calf)
-        .or_else(|| top(rig.l_calf))
-        .unwrap_or(l_hip + Vec3::new(2.0, 0.0, 38.0));
-    let r_knee = link(rig.r_thigh, rig.r_calf)
-        .or_else(|| top(rig.r_calf))
-        .unwrap_or(r_hip + Vec3::new(-2.0, 0.0, 38.0));
-    let l_ankle = link(rig.l_calf, rig.l_foot)
-        .or_else(|| top(rig.l_foot))
-        .unwrap_or(l_knee + Vec3::new(1.0, 0.0, 42.0));
-    let r_ankle = link(rig.r_calf, rig.r_foot)
-        .or_else(|| top(rig.r_foot))
-        .unwrap_or(r_knee + Vec3::new(-1.0, 0.0, 42.0));
-
     // Character anatomical frame (model Z points down; -Y faces the viewer).
-    let raw_side = Vec3::new(l_sh.x - r_sh.x, l_sh.y - r_sh.y, 0.0);
-    let side = raw_side.normalize_or_zero();
-    let side = if side.length_squared() > 0.5 {
-        side
-    } else {
-        Vec3::X
-    };
+    let side = (shoulders[0] - shoulders[1])
+        .with_z(0.0)
+        .try_normalize()
+        .unwrap_or(Vec3::X);
     let up = Vec3::NEG_Z;
-    let back = side.cross(up).normalize_or_zero();
+    let back = side.cross(up);
 
     // Screen-plane pendulum axes so drag inertia always aligns with cursor direction.
     let inv_face = Mat4::from_rotation_z(-facing_deg.to_radians());
@@ -2704,198 +2222,132 @@ fn dangle_pose(
 
     let b = d.blend.clamp(0.0, 1.0);
     let p = d.panic.clamp(0.0, 1.0);
-    let t = d.time;
     // Slight speedup when startled or shaken rapidly, always keeping a lively idle cadence.
-    let phase = t * (1.0 + 0.35 * p);
-    let sx = d.swing_x;
-    let sy = d.swing_y;
+    let phase = d.time * (1.0 + 0.35 * p);
+    let (sx, sy) = (d.swing_x, d.swing_y);
+    let swing = |freq: f32, from: f32| (phase * freq + from).sin();
 
     // Root pendulum swings around the collar grab point with subtle figure-8 yaw squirm.
-    let root_yaw = (phase * 1.9).sin() * (0.07 + 0.08 * p) * b;
-    let root_bob = (phase * 5.4).sin() * (1.5 + 2.2 * p) * b;
+    let root_yaw = swing(1.9, 0.0) * (0.07 + 0.08 * p) * b;
+    let root_bob = swing(5.4, 0.0) * (1.5 + 2.2 * p) * b;
     let m_root = Mat4::from_translation(Vec3::new(0.0, 0.0, root_bob))
         * rot_around(collar_p, screen_back, sx * b)
         * rot_around(collar_p, screen_side, sy * b)
         * rot_around(collar_p, up, root_yaw);
 
     // Upper chest: slight lean back/forth as they struggle.
-    let chest_pitch = (-0.06 + (phase * 2.8).sin() * (0.06 + 0.07 * p)) * b;
+    let chest_pitch = (-0.06 + swing(2.8, 0.0) * (0.06 + 0.07 * p)) * b;
     let m_chest = m_root * rot_around(collar_p, side, chest_pitch);
 
     // Neck & head: look down slightly toward the platform, glancing left/right, lagging sway.
-    let head_pitch = (-0.16 + (phase * 2.3 + 0.7).sin() * (0.08 + 0.09 * p)) * b;
-    let head_yaw = ((phase * 1.4 + 0.4).sin() * (0.18 + 0.16 * p) - sx * 0.24) * b;
+    let head_pitch = (-0.16 + swing(2.3, 0.7) * (0.08 + 0.09 * p)) * b;
+    let head_yaw = (swing(1.4, 0.4) * (0.18 + 0.16 * p) - sx * 0.24) * b;
     let head_roll = (-sx * 0.26 + (phase * 2.1).cos() * 0.07) * b;
-    let m_neck = m_chest
-        * rot_around(neck_p, side, head_pitch * 0.45)
-        * rot_around(neck_p, up, head_yaw * 0.45)
-        * rot_around(neck_p, back, head_roll * 0.45);
-    let m_head = m_neck
-        * rot_around(head_p, side, head_pitch * 0.65)
-        * rot_around(head_p, up, head_yaw * 0.65)
-        * rot_around(head_p, back, head_roll * 0.65);
+    let nod = |at: Vec3, k: f32| {
+        rot_around(at, side, head_pitch * k)
+            * rot_around(at, up, head_yaw * k)
+            * rot_around(at, back, head_roll * k)
+    };
+    let m_neck = m_chest * nod(neck_p, 0.45);
+    let m_head = m_neck * nod(head_p, 0.65);
 
     // Lower spine & pelvis: gentle S-curve lag behind the collar plus counter-twist against arms.
-    let waist_lag_x = (sx * 0.22 + (phase * 2.7 + 1.1).sin() * (0.05 + 0.07 * p)) * b;
+    let waist_lag_x = (sx * 0.22 + swing(2.7, 1.1) * (0.05 + 0.07 * p)) * b;
     let waist_lag_y = (sy * 0.18 + (phase * 3.1 + 0.3).cos() * 0.04) * b;
-    let waist_yaw = (-(phase * 1.9).sin() * (0.12 + 0.10 * p)) * b;
-    let m_spine = m_chest
-        * rot_around(waist_p, screen_back, waist_lag_x * 0.55)
-        * rot_around(waist_p, screen_side, waist_lag_y * 0.55)
-        * rot_around(waist_p, up, waist_yaw * 0.55);
-    let m_pelvis = m_chest
-        * rot_around(waist_p, screen_back, waist_lag_x)
-        * rot_around(waist_p, screen_side, waist_lag_y)
-        * rot_around(waist_p, up, waist_yaw);
+    let waist_yaw = -swing(1.9, 0.0) * (0.12 + 0.10 * p) * b;
+    let sway = |k: f32| {
+        m_chest
+            * rot_around(waist_p, screen_back, waist_lag_x * k)
+            * rot_around(waist_p, screen_side, waist_lag_y * k)
+            * rot_around(waist_p, up, waist_yaw * k)
+    };
+    let m_pelvis = sway(1.0);
+    let mut turns = vec![m_pelvis; n];
+    turns[rig.spine] = sway(0.55);
+    turns[rig.mid_spine] = turns[rig.spine];
+    turns[rig.chest] = m_chest;
+    turns[rig.neck] = m_neck;
+    turns[rig.head] = m_head;
 
     // Shoulders shrug up under the scruff lift; arms flare out wide and paddle asynchronously.
-    let shrug = (0.19 + 0.10 * p + (phase * 4.4).sin() * 0.04) * b;
-    let l_clav_p = l_sh.lerp(neck_p, 0.55);
-    let r_clav_p = r_sh.lerp(neck_p, 0.55);
-    let m_l_clav = m_chest * rot_around(l_clav_p, back, shrug);
-    let m_r_clav = m_chest * rot_around(r_clav_p, back, -shrug);
-
+    let shrug = (0.19 + 0.10 * p + swing(4.4, 0.0) * 0.04) * b;
     // Vertical drag lifts arms overhead when dropping quickly (low-G lag) and pulls down going up,
     // keeping a floor so neither arm folds in front of the chest or face.
     let arm_float = (sy * 0.95).clamp(-0.22, 0.52);
-    let l_raise = (0.98 + 0.36 * p + (phase * 4.9 + 0.3).sin() * (0.24 + 0.18 * p) + arm_float)
-        .clamp(0.62, 1.85)
-        * b;
-    let r_raise = (1.02 + 0.36 * p + (phase * 5.3 + 3.4).sin() * (0.24 + 0.18 * p) + arm_float)
-        .clamp(0.62, 1.85)
-        * b;
-    let l_arm_fwd = (0.16 + (phase * 4.2 + 1.2).sin() * (0.30 + 0.22 * p)) * b;
-    let r_arm_fwd = (0.14 + (phase * 4.6 + 4.3).sin() * (0.30 + 0.22 * p)) * b;
     // Keep lateral arm lag gentle so the leading arm stays wide open instead of crossing the face.
     let arm_lag_x = (sx * 0.14).clamp(-0.18, 0.18) * b;
-
-    let m_l_upper = m_l_clav
-        * rot_around(l_sh, screen_back, arm_lag_x)
-        * rot_around(l_sh, back, l_raise)
-        * rot_around(l_sh, side, l_arm_fwd);
-    let m_r_upper = m_r_clav
-        * rot_around(r_sh, screen_back, arm_lag_x)
-        * rot_around(r_sh, back, -r_raise)
-        * rot_around(r_sh, side, r_arm_fwd);
-
-    // Elbows bend forward/up with phase delay; gentle outward flare keeps weapons clear of torso.
-    let l_elb_bend =
-        (0.44 + 0.20 * p + (phase * 4.9 - 0.5).sin() * (0.24 + 0.18 * p)).max(0.14) * b;
-    let r_elb_bend =
-        (0.46 + 0.20 * p + (phase * 5.3 + 2.6).sin() * (0.24 + 0.18 * p)).max(0.14) * b;
-    let l_elb_open = (0.06 + (phase * 4.2 + 0.5).cos() * 0.14) * b;
-    let r_elb_open = (0.06 + (phase * 4.6 + 3.6).cos() * 0.14) * b;
-
-    let m_l_fore =
-        m_l_upper * rot_around(l_elbow, side, l_elb_bend) * rot_around(l_elbow, back, l_elb_open);
-    let m_r_fore =
-        m_r_upper * rot_around(r_elbow, side, r_elb_bend) * rot_around(r_elbow, back, -r_elb_open);
-
-    // Wrists flop gently, carrying held weapons with believable inertia.
-    let l_wrist_flop = ((phase * 5.6 - 0.9).sin() * (0.20 + 0.14 * p)) * b;
-    let r_wrist_flop = ((phase * 5.9 + 2.2).sin() * (0.20 + 0.14 * p)) * b;
-    let m_l_hand = m_l_fore * rot_around(l_wrist, side, l_wrist_flop);
-    let m_r_hand = m_r_fore * rot_around(r_wrist, side, r_wrist_flop);
-
-    // Legs: lively asynchronous air-treading / bicycling kicks with strictly backward knee bends.
-    let l_k = phase * 5.6;
-    let r_k = phase * 6.15 + std::f32::consts::PI * 0.92;
-    let l_kick = (0.36 + 0.14 * p + l_k.sin() * (0.42 + 0.26 * p)) * b;
-    let r_kick = (0.34 + 0.14 * p + r_k.sin() * (0.42 + 0.26 * p)) * b;
-    let l_splay = (0.16 + (l_k * 0.6 + 0.8).sin() * (0.11 + 0.08 * p)) * b;
-    let r_splay = (0.16 + (r_k * 0.6 + 2.9).sin() * (0.11 + 0.08 * p)) * b;
     let leg_lag_x = (sx * 0.22).clamp(-0.28, 0.28) * b;
+    let (paddle, flap) = (0.24 + 0.18 * p, 0.30 + 0.22 * p);
+    let mut kicks = 0.0;
+    for (i, (f, out)) in FLAILS.iter().zip([1.0, -1.0]).enumerate() {
+        let (arm, shoulder) = (rig.arms[i].start, shoulders[i]);
+        let elbow = next(arm + FOREARM).unwrap_or(shoulder + Vec3::new(4.0 * out, 0.0, 24.0));
+        let wrist = next(arm + HAND).unwrap_or(elbow + Vec3::new(3.0 * out, 0.0, 22.0));
+        let raise = f.raise[0] + 0.36 * p + swing(f.raise[1], f.raise[2]) * paddle + arm_float;
+        let forward = (f.forward[0] + swing(f.forward[1], f.forward[2]) * flap) * b;
+        // Elbows bend forward/up with phase delay; gentle outward flare keeps weapons clear of torso.
+        let bend = f.elbow[0] + 0.20 * p + swing(f.elbow[1], f.elbow[2]) * paddle;
+        let open = (0.06 + (phase * f.forward[1] + f.elbow_open).cos() * 0.14) * b;
+        // Wrists flop gently, carrying held weapons with believable inertia.
+        let flop = swing(f.wrist[0], f.wrist[1]) * (0.20 + 0.14 * p) * b;
 
-    let m_l_thigh = m_pelvis
-        * rot_around(l_hip, screen_back, leg_lag_x)
-        * rot_around(l_hip, back, l_splay)
-        * rot_around(l_hip, side, l_kick);
-    let m_r_thigh = m_pelvis
-        * rot_around(r_hip, screen_back, leg_lag_x)
-        * rot_around(r_hip, back, -r_splay)
-        * rot_around(r_hip, side, r_kick);
+        let m_clav = m_chest * rot_around(shoulder.lerp(neck_p, 0.55), back, shrug * out);
+        let m_upper = m_clav
+            * rot_around(shoulder, screen_back, arm_lag_x)
+            * rot_around(shoulder, back, raise.clamp(0.62, 1.85) * b * out)
+            * rot_around(shoulder, side, forward);
+        let m_fore = m_upper
+            * rot_around(elbow, side, bend.max(0.14) * b)
+            * rot_around(elbow, back, open * out);
+        turns[arm] = m_clav;
+        turns[arm + UPPER_ARM] = m_upper;
+        turns[arm + FOREARM] = m_fore;
+        turns[arm + HAND..rig.arms[i].end].fill(m_fore * rot_around(wrist, side, flop));
 
-    // Negative rotation around `side` bends the hanging calf backward (anatomical knee bend only).
-    let l_knee_bend =
-        (0.62 + 0.22 * p + (l_k - 0.85).sin() * (0.40 + 0.24 * p)).clamp(0.12, 1.48) * b;
-    let r_knee_bend =
-        (0.60 + 0.22 * p + (r_k - 0.85).sin() * (0.40 + 0.24 * p)).clamp(0.12, 1.48) * b;
-    let m_l_calf = m_l_thigh * rot_around(l_knee, side, -l_knee_bend);
-    let m_r_calf = m_r_thigh * rot_around(r_knee, side, -r_knee_bend);
-
-    // Feet droop under gravity with a soft ankle whip.
-    let l_ankle_drop = (0.38 + (l_k - 1.5).sin() * (0.22 + 0.14 * p)) * b;
-    let r_ankle_drop = (0.38 + (r_k - 1.5).sin() * (0.22 + 0.14 * p)) * b;
-    let m_l_foot = m_l_calf * rot_around(l_ankle, side, -l_ankle_drop);
-    let m_r_foot = m_r_calf * rot_around(r_ankle, side, -r_ankle_drop);
+        // Legs: lively asynchronous air-treading / bicycling kicks with strictly backward knee bends.
+        let leg = rig.legs[i].start;
+        let hip = link(rig.pelvis, leg)
+            .or_else(|| link(rig.pelvis_hi, leg))
+            .or_else(|| top(leg))
+            .unwrap_or(pelvis_c + Vec3::new(10.0 * out, 0.0, 6.0));
+        let knee = next(leg + CALF).unwrap_or(hip + Vec3::new(2.0 * out, 0.0, 38.0));
+        let ankle = next(leg + FOOT).unwrap_or(knee + Vec3::new(out, 0.0, 42.0));
+        let k = phase * f.kick[1] + f.kick[2];
+        let kick = (f.kick[0] + 0.14 * p + k.sin() * (0.42 + 0.26 * p)) * b;
+        let splay = (0.16 + (k * 0.6 + f.splay).sin() * (0.11 + 0.08 * p)) * b;
+        // Negative rotation around `side` bends the hanging calf backward (anatomical knee bend only).
+        let bend = f.knee + 0.22 * p + (k - 0.85).sin() * (0.40 + 0.24 * p);
+        // Feet droop under gravity with a soft ankle whip.
+        let droop = (0.38 + (k - 1.5).sin() * (0.22 + 0.14 * p)) * b;
+        let m_thigh = m_pelvis
+            * rot_around(hip, screen_back, leg_lag_x)
+            * rot_around(hip, back, splay * out)
+            * rot_around(hip, side, kick);
+        let m_calf = m_thigh * rot_around(knee, side, -bend.clamp(0.12, 1.48) * b);
+        turns[leg + THIGH] = m_thigh;
+        turns[leg + CALF] = m_calf;
+        turns[leg + FOOT..rig.legs[i].end].fill(m_calf * rot_around(ankle, side, -droop));
+        kicks += kick;
+    }
 
     // Trailing cloth: back cape billows off the chest, skirt follows pelvis + average kick sway.
-    let cape_billow = (0.16 + 0.16 * p + (phase * 7.2).sin() * (0.09 + 0.08 * p)) * b;
-    let m_cape = m_chest
-        * rot_around(
-            l_sh.lerp(r_sh, 0.5),
-            screen_back,
-            (sx * 0.45).clamp(-0.55, 0.55) * b,
-        )
-        * rot_around(l_sh.lerp(r_sh, 0.5), side, -cape_billow);
-    let skirt_kick = (l_kick + r_kick) * 0.42;
-    let m_skirt = m_pelvis
-        * rot_around(pelvis_c, screen_back, (sx * 0.34).clamp(-0.40, 0.40) * b)
-        * rot_around(pelvis_c, side, skirt_kick);
-
-    let mut deltas = vec![m_pelvis; n];
-    let set = |deltas: &mut [Mat4], idx: usize, m: Mat4| {
-        if let Some(slot) = deltas.get_mut(idx) {
-            *slot = m;
-        }
-    };
-    set(&mut deltas, rig.pelvis, m_pelvis);
-    set(&mut deltas, rig.pelvis_hi, m_pelvis);
-    set(&mut deltas, rig.spine, m_spine);
-    set(&mut deltas, rig.mid_spine, m_spine);
-    set(&mut deltas, rig.chest, m_chest);
-    set(&mut deltas, rig.neck, m_neck);
-    set(&mut deltas, rig.head, m_head);
-    set(&mut deltas, rig.l_clav, m_l_clav);
-    set(&mut deltas, rig.l_upper, m_l_upper);
-    set(&mut deltas, rig.l_fore, m_l_fore);
-    set(&mut deltas, rig.l_hand, m_l_hand);
-    for i in rig.l_fingers.clone() {
-        set(&mut deltas, i, m_l_hand);
-    }
-    set(&mut deltas, rig.r_clav, m_r_clav);
-    set(&mut deltas, rig.r_upper, m_r_upper);
-    set(&mut deltas, rig.r_fore, m_r_fore);
-    set(&mut deltas, rig.r_hand, m_r_hand);
-    for i in rig.r_fingers.clone() {
-        set(&mut deltas, i, m_r_hand);
-    }
-    set(&mut deltas, rig.l_thigh, m_l_thigh);
-    set(&mut deltas, rig.l_calf, m_l_calf);
-    set(&mut deltas, rig.l_foot, m_l_foot);
-    for i in rig.l_toes.clone() {
-        set(&mut deltas, i, m_l_foot);
-    }
-    set(&mut deltas, rig.r_thigh, m_r_thigh);
-    set(&mut deltas, rig.r_calf, m_r_calf);
-    set(&mut deltas, rig.r_foot, m_r_foot);
-    for i in rig.r_toes.clone() {
-        set(&mut deltas, i, m_r_foot);
-    }
-    for i in rig.cape.clone() {
-        set(&mut deltas, i, m_cape);
-    }
-    for i in rig.skirt.clone() {
-        set(&mut deltas, i, m_skirt);
-    }
-    Some((rig, deltas))
+    let billow = (0.16 + 0.16 * p + swing(7.2, 0.0) * (0.09 + 0.08 * p)) * b;
+    let cape_lag = (sx * 0.45).clamp(-0.55, 0.55) * b;
+    let m_cape = rot_around(between, screen_back, cape_lag) * rot_around(between, side, -billow);
+    turns[rig.cape.clone()].fill(m_chest * m_cape);
+    let skirt_lag = (sx * 0.34).clamp(-0.40, 0.40) * b;
+    let m_skirt =
+        rot_around(pelvis_c, screen_back, skirt_lag) * rot_around(pelvis_c, side, kicks * 0.42);
+    turns[rig.skirt.clone()].fill(m_pelvis * m_skirt);
+    Some((rig, turns))
 }
 
-fn skin(bones: &[Mat4], initial: Mat4, v: &tq::c3::Vertex) -> Vec3 {
-    let bone = |b: u32| bones.get(b as usize).copied().unwrap_or(initial);
-    let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
+fn skin(bones: &[Mat4], initial: Mat4, v: &tq::c3::Vertex) -> Vec3A {
+    let at = Vec3A::from(v.pos);
+    let bone = |b: u32| bones.get(b as usize).unwrap_or(&initial);
+    let mut p = bone(v.bones[0]).transform_point3a(at) * v.weights[0];
     if v.weights[1] > 0.0 {
-        p += bone(v.bones[1]).transform_point3(v.pos) * v.weights[1];
+        p += bone(v.bones[1]).transform_point3a(at) * v.weights[1];
     }
     p
 }
@@ -2918,17 +2370,14 @@ fn dummy_matrix(
     let track = clip
         .and_then(|c| c.tracks.get(index))
         .or(mesh.own_motion.as_ref());
-    sample(track, frame, scratch);
-    let mut matrix = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
+    let mut matrix = first_bone(track, frame, scratch);
     // A skewed hand keeps its place and holds the stand's turn.
     if track.is_some_and(|t| t.skewed)
         && let Some(still) = stand.and_then(|c| c.tracks.get(index))
     {
-        still.pose(0.0, scratch);
-        let turn = scratch.first().copied().unwrap_or(Mat4::IDENTITY);
         matrix = Mat4 {
             w_axis: matrix.w_axis,
-            ..turn
+            ..first_bone(Some(still), 0.0, scratch)
         };
     }
     matrix * mesh.mesh.initial
@@ -3033,6 +2482,27 @@ pub struct Pose {
     pub fade: Option<(u32, f32, f32)>,
 }
 
+impl Default for Pose {
+    fn default() -> Self {
+        Self {
+            action: STAND,
+            frame: 0.0,
+            facing_deg: 0.0,
+            feet: Vec2::ZERO,
+            lift: 0.0,
+            ground: 0.0,
+            scale: ROLE_SCALE,
+            r_weapon_scale: 1.0,
+            upper: None,
+            mount: None,
+            mount_blend: None,
+            body_tilt: None,
+            mount_offset: None,
+            fade: None,
+        }
+    }
+}
+
 impl Pose {
     fn view(&self) -> Mat4 {
         Mat4::from_rotation_x(TILT_DEG.to_radians())
@@ -3051,26 +2521,17 @@ pub struct Hull {
 
 impl From<Vec<[Vec2; 3]>> for Hull {
     fn from(tris: Vec<[Vec2; 3]>) -> Self {
-        Self::from_tris(tris)
+        let corners = || tris.iter().flatten().copied();
+        Self {
+            min: corners().fold(Vec2::INFINITY, Vec2::min),
+            max: corners().fold(Vec2::NEG_INFINITY, Vec2::max),
+            offset: Vec2::ZERO,
+            tris: tris.into(),
+        }
     }
 }
 
 impl Hull {
-    pub fn from_tris(tris: Vec<[Vec2; 3]>) -> Self {
-        let mut min = Vec2::splat(f32::INFINITY);
-        let mut max = Vec2::splat(f32::NEG_INFINITY);
-        for &[a, b, c] in &tris {
-            min = min.min(a).min(b).min(c);
-            max = max.max(a).max(b).max(c);
-        }
-        Self {
-            min,
-            max,
-            tris: tris.into(),
-            offset: Vec2::ZERO,
-        }
-    }
-
     pub fn clear(&mut self) {
         *self = Self::default();
     }
@@ -3085,9 +2546,15 @@ impl Hull {
     /// Whether a world point falls in the box around the figure, and if so whether on the
     /// figure itself: the mouse needn't find the mesh between legs or arms.
     pub fn reach(&self, p: Vec2) -> Option<bool> {
-        let q = p - self.offset;
-        (!self.tris.is_empty() && q.cmpge(self.min).all() && q.cmple(self.max).all())
-            .then(|| self.covers(p))
+        let p = p - self.offset;
+        if !(p.cmpge(self.min).all() && p.cmple(self.max).all()) || self.tris.is_empty() {
+            return None;
+        }
+        Some(self.tris.iter().any(|&[a, b, c]| {
+            let side = |u: Vec2, v: Vec2| (v - u).perp_dot(p - u);
+            let sides = [side(a, b), side(b, c), side(c, a)];
+            sides.iter().all(|&s| s >= 0.0) || sides.iter().all(|&s| s <= 0.0)
+        }))
     }
 
     /// How far a world point is from the box around the figure, endless if it isn't drawn.
@@ -3098,39 +2565,6 @@ impl Hull {
         let q = p - self.offset;
         q.distance(q.max(self.min).min(self.max))
     }
-
-    /// Whether a world point falls on a figure drawn as `self`'s triangles.
-    pub fn covers(&self, p: Vec2) -> bool {
-        let p = p - self.offset;
-        if self.tris.is_empty()
-            || p.x < self.min.x
-            || p.x > self.max.x
-            || p.y < self.min.y
-            || p.y > self.max.y
-        {
-            return false;
-        }
-        self.tris.iter().any(|&[a, b, c]| {
-            let side = |u: Vec2, v: Vec2| (v - u).perp_dot(p - u);
-            let (x, y, z) = (side(a, b), side(b, c), side(c, a));
-            (x >= 0.0 && y >= 0.0 && z >= 0.0) || (x <= 0.0 && y <= 0.0 && z <= 0.0)
-        })
-    }
-}
-
-#[test]
-fn shared_hulls_pick_independently() {
-    let mut hull = Hull::from_tris(vec![[Vec2::ZERO, Vec2::X, Vec2::Y]]);
-    let offset = Vec2::new(32.0, 16.0);
-    let other = hull.at(offset);
-    hull.clear();
-    assert!(!hull.covers(Vec2::ZERO));
-    assert!(!other.covers(Vec2::ZERO));
-    assert!(other.covers(offset + Vec2::splat(0.25)));
-    assert!(!other.covers(offset + Vec2::splat(0.75)));
-    assert_eq!(other.reach(offset + Vec2::splat(0.75)), Some(false));
-    assert_eq!(other.reach(offset + Vec2::splat(0.25)), Some(true));
-    assert_eq!(other.reach(offset - Vec2::splat(0.25)), None);
 }
 
 /// Model angle for a screen-space direction; 0 faces the viewer. The ground is drawn at half
@@ -3158,510 +2592,355 @@ pub fn ease(from: f32, to: f32, deg_ms: f32, dt: f32) -> f32 {
 }
 
 #[cfg(test)]
-#[test]
-fn melee_clips_stay_in_the_equipped_stance() {
-    let path = tq::pack_dir();
-    if !path.exists() {
-        return;
+mod tests {
+    use super::*;
+    use rules::gear::{Gear, Inventory, is_steed, steed_mount_id};
+
+    /// The client's art and tables, where they are built.
+    fn art() -> Option<(Vfs, RoleDb)> {
+        let path = tq::pack_dir();
+        path.exists().then(|| {
+            let vfs = Vfs::pack(&path).unwrap();
+            let db = RoleDb::load(&vfs).unwrap();
+            (vfs, db)
+        })
     }
-    let vfs = Vfs::pack(&path).unwrap();
-    let db = RoleDb::load(&vfs).unwrap();
-    for (id, actions) in [
-        (614303, [950, 951]),
-        (616303, [953, 954]),
-        (601303, [953, 904]),
-    ] {
-        let stance = rules::gear::Gear::dual_stance(id, id).unwrap();
-        let mut model = Model::load(
-            &vfs,
-            &db,
-            &Look {
-                body: 3,
-                armor: 130250,
-                head: 0,
-                stance,
-                right: Some(id),
-                left: Some(id),
-                mount: None,
-            },
-        )
-        .unwrap();
-        for action in actions {
-            assert!(
-                model.frames(&vfs, &db, action) > 1,
-                "{id} lacks action {action}"
-            );
+
+    /// A hero of `body` in the starter armour.
+    fn plain(body: u32, stance: u32, right: Option<u32>, left: Option<u32>) -> Look {
+        Look {
+            body,
+            armor: 130250,
+            head: 0,
+            stance,
+            right,
+            left,
+            mount: None,
         }
     }
-    for id in [530309, 560309, 561309, 580309] {
-        let mut model = Model::load(
-            &vfs,
-            &db,
-            &Look {
-                body: 3,
-                armor: 130250,
-                head: 0,
-                stance: id / 1000,
-                right: Some(id),
-                left: None,
-                mount: None,
-            },
-        )
-        .unwrap();
-        assert!(
-            !model.clip(&vfs, &db, 401).unwrap().right.is_empty(),
-            "{id}"
-        );
-    }
-    // Trojan helmet 118260 contains v_armet/v_l_weapon/v_r_weapon dummy boxes that must not render.
-    let mut trojan = Model::load(
-        &vfs,
-        &db,
-        &Look {
-            body: 3,
-            armor: 130300,
-            head: 118260,
-            stance: 410,
-            right: Some(410439),
-            left: Some(410439),
-            mount: None,
-        },
-    )
-    .unwrap();
-    assert!(trojan.head.iter().any(|sm| sm.dummy));
-    let mut verts = Vec::new();
-    let mut inds = Vec::new();
-    let mut batches = Vec::new();
-    trojan.clip(&vfs, &db, 100);
-    trojan.build(
-        &Pose {
-            action: 100,
-            frame: 0.0,
-            facing_deg: 0.0,
-            feet: Vec2::ZERO,
-            lift: 0.0,
-            ground: 0.0,
-            scale: 0.75,
-            r_weapon_scale: 1.0,
-            upper: None,
-            mount: None,
-            mount_blend: None,
-            body_tilt: None,
-            mount_offset: None,
-            fade: None,
-        },
-        &Graphics::default(),
-        &mut verts,
-        &mut inds,
-        &mut batches,
-    );
-    // Body (1) + head v_body (1) + 2 weapons (2) = 4 meshes × 2 (shadow + lit) = 8 batches.
-    assert_eq!(batches.len(), 8);
-}
 
-#[cfg(test)]
-#[test]
-fn every_npc_and_monster_has_a_model_that_stands() {
-    let path = tq::pack_dir();
-    if !path.exists() {
-        return;
-    }
-    let vfs = Vfs::pack(&path).unwrap();
-    let db = RoleDb::load(&vfs).unwrap();
-    let data = data::get();
-    let npcs = data.npcs.iter().map(|n| (true, n.look));
-    let monsters = data.monsters.values().map(|m| (m.npc, m.look));
-    for (npc, look) in npcs
-        .chain(monsters)
-        .collect::<std::collections::BTreeSet<_>>()
-    {
-        let mut model = if npc {
-            Model::npc(&vfs, &db, look)
-        } else {
-            Model::load(&vfs, &db, &Look::monster(look))
-        }
-        .unwrap_or_else(|e| panic!("look {look}: {e}"));
-        assert!(
-            model.clip(&vfs, &db, 100).is_some(),
-            "look {look} has no stand"
-        );
-    }
-}
+    const TROJAN: Look = Look {
+        body: 3,
+        armor: 130300,
+        head: 118260,
+        stance: 410,
+        right: Some(410439),
+        left: Some(410439),
+        mount: None,
+    };
 
-#[cfg(test)]
-#[test]
-fn mounted_model_loads_and_builds() {
-    let path = tq::pack_dir();
-    if !path.exists() {
-        return;
+    fn built(model: &mut Model, pose: &Pose, look: &Graphics) -> RoleMesh {
+        let mut mesh = RoleMesh::default();
+        model.build(pose, look, &mut mesh);
+        mesh
     }
-    let vfs = Vfs::pack(&path).unwrap();
-    let db = RoleDb::load(&vfs).unwrap();
-    let mut model = Model::load(
-        &vfs,
-        &db,
-        &Look {
-            body: 3,
-            armor: 130300,
-            head: 118260,
-            stance: 410,
-            right: Some(410439),
-            left: None,
-            mount: Some(rules::gear::steed_mount_id(300172)),
-        },
-    )
-    .unwrap();
-    assert!(!model.mount.is_empty(), "steed mount meshes should load");
-    for action in [100, 110, 120, 130, 250, 401, 701, 702] {
-        let clip = model
-            .clip(&vfs, &db, action)
-            .unwrap_or_else(|| panic!("missing mounted clip {action}"));
-        assert!(
-            !clip.mount.is_empty(),
-            "missing mount motion for action {action}"
-        );
-    }
-    for item in data::get()
-        .all_items()
-        .filter(|i| rules::gear::is_steed(i.id))
-    {
-        let mount = rules::gear::steed_mount_id(item.id);
-        assert!(
-            db.mount.contains_key(&mount) || db.mount.contains_key(&(mount / 100 * 100)),
-            "{}",
-            item.name
-        );
-        assert!(db.mount_motion_path(mount, 713).is_some());
-    }
-    for lineage in 0..=data::MAX_LINEAGE {
-        let mut rider = Model::load(
-            &vfs,
-            &db,
-            &Look {
-                body: 3,
-                armor: 130300,
-                head: 118260,
-                stance: 410,
-                right: Some(410439),
-                left: None,
-                mount: Some(801_0800 + lineage),
-            },
-        )
-        .unwrap();
-        assert!(!rider.mount.is_empty());
-        let charge = rider.clip(&vfs, &db, 713).unwrap();
-        let (mut start, mut end) = (vec![], vec![]);
-        for track in charge
-            .mount
-            .iter()
-            .chain(&charge.tracks)
-            .chain(&charge.right)
-        {
-            track.pose(0.0, &mut start);
-            track.pose(charge.frames as f32, &mut end);
-            assert!(
-                start
-                    .iter()
-                    .zip(&end)
-                    .all(|(a, b)| a.abs_diff_eq(*b, 0.002)),
-                "charge +{lineage}"
-            );
-        }
-    }
-    let mut verts = Vec::new();
-    let mut inds = Vec::new();
-    let mut batches = Vec::new();
-    model.build(
-        &Pose {
-            action: 100,
-            frame: 0.0,
-            facing_deg: 0.0,
-            feet: Vec2::ZERO,
-            lift: 0.0,
-            ground: 0.0,
-            scale: ROLE_SCALE,
-            r_weapon_scale: 1.0,
-            upper: None,
-            mount: None,
-            mount_blend: None,
-            body_tilt: None,
-            mount_offset: None,
-            fade: None,
-        },
-        &Graphics::default(),
-        &mut verts,
-        &mut inds,
-        &mut batches,
-    );
-    // Horse (1) + saddle (1) + body (1) + head (1) + right weapon (1) = 5 meshes × 2 (shadow + lit) = 10 batches.
-    assert_eq!(batches.len(), 10);
-}
 
-#[cfg(test)]
-#[test]
-fn item_meshes_fill_their_box() {
-    let path = tq::pack_dir();
-    if !path.exists() {
-        return;
+    #[test]
+    fn shared_hulls_pick_independently() {
+        let mut hull = Hull::from(vec![[Vec2::ZERO, Vec2::X, Vec2::Y]]);
+        let offset = Vec2::new(32.0, 16.0);
+        let other = hull.at(offset);
+        hull.clear();
+        assert_eq!(hull.reach(Vec2::ZERO), None);
+        assert_eq!(other.reach(Vec2::ZERO), None);
+        assert_eq!(other.reach(offset + Vec2::splat(0.75)), Some(false));
+        assert_eq!(other.reach(offset + Vec2::splat(0.25)), Some(true));
+        assert_eq!(other.reach(offset - Vec2::splat(0.25)), None);
     }
-    let vfs = Vfs::pack(&path).unwrap();
-    let db = RoleDb::load(&vfs).unwrap();
-    assert!(
-        ItemMesh::load(&vfs, &db, 610003).is_none(),
-        "prayer beads show their icon"
-    );
-    assert!(
-        ItemMesh::load(&vfs, &db, 111069).is_none(),
-        "a helmet shows its icon"
-    );
-    assert!(
-        ItemMesh::load(&vfs, &db, 1050000).is_none(),
-        "arrows show their icon"
-    );
-    for id in [410003, 500003, 900003] {
-        let mesh = ItemMesh::load(&vfs, &db, id).unwrap_or_else(|| panic!("no model for {id}"));
-        let (mut verts, mut inds, mut batches) = (Vec::new(), Vec::new(), Vec::new());
-        mesh.build(
-            Vec2::ZERO,
-            Vec2::new(40.0, 120.0),
-            &Graphics::default(),
-            &mut verts,
-            &mut inds,
-            &mut batches,
-        );
-        assert!(batches.iter().any(|b| b.count > 0), "{id} drew nothing");
-    }
-}
 
-#[cfg(test)]
-#[test]
-fn shields_and_polearms_stand_the_right_way_up() {
-    let path = tq::pack_dir();
-    if !path.exists() {
-        return;
-    }
-    let vfs = Vfs::pack(&path).unwrap();
-    let db = RoleDb::load(&vfs).unwrap();
-    // Which way each reaches farther from its grip, seen on screen: these below it.
-    let shields = [900040, 900050, 900103, 900113, 900213, 900263];
-    let polearms = [510000, 530003, 540000, 560000, 580000];
-    let below = shields.into_iter().chain(polearms).map(|id| (id, true));
-    // The ThornShield's horns and a scythe's blade are above it.
-    for (id, below) in below.chain([(900080, false), (511000, false)]) {
-        let mesh = ItemMesh::load(&vfs, &db, id).unwrap();
-        // z grows down the screen.
-        let z = || mesh.places.iter().flatten().map(|p| p.z);
-        let (top, bottom) = (z().fold(0.0, f32::min), z().fold(0.0, f32::max));
-        assert_eq!(bottom > -top, below, "{id}: {top:.1} to {bottom:.1}");
-    }
-}
-
-#[test]
-fn alternating_strides_meet_at_the_boundary() {
-    let path = tq::pack_dir();
-    if !path.exists() {
-        return;
-    }
-    let vfs = Vfs::pack(&path).unwrap();
-    let db = RoleDb::load(&vfs).unwrap();
-    for body in 1..=4 {
-        let mut model = Model::load(
-            &vfs,
-            &db,
-            &Look {
-                body,
-                armor: 130250,
-                head: 0,
-                stance: 0,
-                right: None,
-                left: None,
-                mount: None,
-            },
-        )
-        .unwrap();
-        for action in [110, 111, 120, 121] {
-            model.clip(&vfs, &db, action).unwrap();
-            let a = model.clips[&action].as_ref().unwrap();
-            let b = model.clips[&(action ^ 1)].as_ref().unwrap();
-            let (mut end, mut start) = (vec![], vec![]);
-            for (i, (l, r)) in a.tracks.iter().zip(&b.tracks).enumerate() {
-                l.pose(a.frames as f32, &mut end);
-                r.pose(0.0, &mut start);
+    #[test]
+    fn melee_clips_stay_in_the_equipped_stance() {
+        let Some((vfs, db)) = art() else { return };
+        for (id, actions) in [
+            (614303, [950, 951]),
+            (616303, [953, 954]),
+            (601303, [953, 904]),
+        ] {
+            let stance = Gear::dual_stance(id, id).unwrap();
+            let mut model = Model::load(&vfs, &db, &plain(3, stance, Some(id), Some(id))).unwrap();
+            for action in actions {
                 assert!(
-                    end.iter()
-                        .zip(&start)
-                        .all(|(x, y)| x.abs_diff_eq(*y, 0.002)),
-                    "body {body}, action {action}, track {i}"
+                    model.frames(&vfs, &db, action) > 1,
+                    "{id} lacks action {action}"
                 );
             }
         }
+        for id in [530309, 560309, 561309, 580309] {
+            let mut model = Model::load(&vfs, &db, &plain(3, id / 1000, Some(id), None)).unwrap();
+            let clip = model.clip(&vfs, &db, 401).unwrap();
+            assert!(!clip.held[1].is_empty(), "{id}");
+        }
+        // Trojan helmet 118260 contains v_armet/v_l_weapon/v_r_weapon dummy boxes that must not render.
+        let mut trojan = Model::load(&vfs, &db, &TROJAN).unwrap();
+        assert!(trojan.head.iter().any(|sm| sm.dummy));
+        trojan.clip(&vfs, &db, 100);
+        let mesh = built(&mut trojan, &Pose::default(), &Graphics::default());
+        // Body (1) + head v_body (1) + 2 weapons (2) = 4 meshes × 2 (shadow + lit) = 8 batches.
+        assert_eq!(mesh.batches.len(), 8);
     }
-}
 
-#[cfg(test)]
-#[test]
-fn a_change_of_clip_fades_but_a_stride_flows_on() {
-    // Setting off, stopping and changing gait fade from where the old clip was.
-    assert_eq!(fade_from((100, 7.0), (110, 0.0), false), Some((100, 7.0)));
-    assert_eq!(fade_from((120, 3.5), (100, 0.0), false), Some((120, 3.5)));
-    assert_eq!(fade_from((110, 4.0), (120, 0.0), false), Some((110, 4.0)));
-    // The next stride on the other foot, or the same clip going on or looping, doesn't.
-    assert_eq!(fade_from((110, 11.0), (111, 0.0), false), None);
-    assert_eq!(fade_from((121, 9.0), (120, 0.2), false), None);
-    assert_eq!(fade_from((100, 3.0), (100, 3.5), false), None);
-    assert_eq!(fade_from((100, 30.0), (100, 0.5), false), None);
-    // A blow struck again from its start does.
-    assert_eq!(fade_from((401, 20.0), (401, 0.0), true), Some((401, 20.0)));
-    assert_eq!(fade_from((401, 2.0), (401, 2.5), true), None);
-}
-
-#[cfg(test)]
-#[test]
-fn a_fade_turns_a_limb_about_its_joint() {
-    let joint = Vec3::new(0.0, 0.0, 40.0);
-    let hang = |bone, from, at| Joint { bone, from, at };
-    let joints = [hang(0, None, Vec3::ZERO), hang(1, Some(0), joint)];
-    // A body upside down with its arm bent, as in a somersault, comes to stand.
-    let body = Mat4::from_translation(Vec3::new(3.0, 0.0, 90.0)) * Mat4::from_rotation_x(3.0);
-    let from = [body, body * rot_around(joint, Vec3::Y, 2.0)];
-    for w in [0.1, 0.5, 0.9] {
-        let mut bones = [Mat4::IDENTITY; 2];
-        blend_bones(&joints, &mut bones, &from, w);
-        let [a, b] = bones.map(|m| m.transform_point3(joint));
-        assert!(a.distance(b) < 0.01, "{a} and {b} come apart at {w}");
-        // What the arm holds stays in its hand.
-        let grip = Mat4::from_translation(Vec3::new(20.0, 0.0, 40.0));
-        let held = blend_grip(
-            &joints,
-            [&[Mat4::IDENTITY; 2], &from, &bones],
-            grip,
-            from[1] * grip,
-            w,
-        );
-        assert!(held.abs_diff_eq(bones[1] * grip, 0.01));
+    #[test]
+    fn every_npc_and_monster_has_a_model_that_stands() {
+        let Some((vfs, db)) = art() else { return };
+        let data = data::get();
+        let npcs = data.npcs.iter().map(|n| (true, n.look));
+        let monsters = data.monsters.values().map(|m| (m.npc, m.look));
+        let looks: std::collections::BTreeSet<_> = npcs.chain(monsters).collect();
+        for (npc, look) in looks {
+            let mut model = if npc {
+                Model::npc(&vfs, &db, look)
+            } else {
+                Model::load(&vfs, &db, &Look::monster(look))
+            }
+            .unwrap_or_else(|e| panic!("look {look}: {e}"));
+            assert!(
+                model.clip(&vfs, &db, 100).is_some(),
+                "look {look} has no stand"
+            );
+        }
     }
-}
 
-/// However far apart two motions are, no edge of a body fading between them, or casting on the
-/// run, grows much longer than it is in either.
-#[cfg(test)]
-#[test]
-fn bodies_stay_whole_between_motions() {
-    let path = tq::pack_dir();
-    if !path.exists() {
-        return;
+    #[test]
+    fn mounted_model_loads_and_builds() {
+        let Some((vfs, db)) = art() else { return };
+        let rider = |mount| Look {
+            left: None,
+            mount: Some(mount),
+            ..TROJAN
+        };
+        let mut model = Model::load(&vfs, &db, &rider(steed_mount_id(300172))).unwrap();
+        assert!(!model.mount.is_empty(), "steed mount meshes should load");
+        for action in [100, 110, 120, 130, 250, 401, 701, 702] {
+            let clip = model
+                .clip(&vfs, &db, action)
+                .unwrap_or_else(|| panic!("missing mounted clip {action}"));
+            assert!(
+                !clip.mount.is_empty(),
+                "missing mount motion for action {action}"
+            );
+        }
+        for item in data::get().all_items().filter(|i| is_steed(i.id)) {
+            let mount = steed_mount_id(item.id);
+            assert!(
+                db.mount.contains_key(&mount) || db.mount.contains_key(&(mount / 100 * 100)),
+                "{}",
+                item.name
+            );
+            assert!(db.mount_motion_path(mount, CHARGE).is_some());
+        }
+        for lineage in 0..=data::MAX_LINEAGE {
+            let mut rider = Model::load(&vfs, &db, &rider(801_0800 + lineage)).unwrap();
+            assert!(!rider.mount.is_empty());
+            rider.clip(&vfs, &db, CHARGE);
+            let charge = rider.clips.get_mut(&CHARGE).unwrap().as_mut().unwrap();
+            let end_frame = charge.frames as f32;
+            for track in charge.all() {
+                assert!(
+                    meets(track, end_frame, track),
+                    "charge +{lineage} doesn't end as it starts"
+                );
+            }
+        }
+        let mesh = built(&mut model, &Pose::default(), &Graphics::default());
+        // Horse (1) + saddle (1) + body (1) + head (1) + right weapon (1) = 5 meshes × 2 (shadow + lit) = 10 batches.
+        assert_eq!(mesh.batches.len(), 10);
     }
-    let vfs = Vfs::pack(&path).unwrap();
-    let db = RoleDb::load(&vfs).unwrap();
-    let plain = Graphics {
-        smoothing: 0,
-        light: 0.0,
-        rim: 0.0,
-        ..Graphics::default()
-    };
-    let steed = Some(rules::gear::steed_mount_id(300172));
-    for (name, stance, right, left, mount) in [
-        ("pirate", 674, 611309, Some(612309), None),
-        ("ninja", 672, 601309, Some(601309), None),
-        ("scythe", 511, 511309, None, None),
-        ("monk", 673, 610309, Some(610309), None),
-        ("archer", 500, 500309, None, None),
-        ("wand", 561, 561309, None, None),
-        ("rider", 410, 410309, None, steed),
-    ] {
+
+    /// Whether `a` is at `frame` as `b` starts.
+    fn meets(a: &Motion, frame: f32, b: &Motion) -> bool {
+        let (mut end, mut start) = (vec![], vec![]);
+        a.pose(frame, &mut end);
+        b.pose(0.0, &mut start);
+        (end.iter().zip(&start)).all(|(a, b)| a.abs_diff_eq(*b, 0.002))
+    }
+
+    #[test]
+    fn item_meshes_fill_their_box() {
+        let Some((vfs, db)) = art() else { return };
+        for (id, what) in [
+            (610003, "prayer beads"),
+            (111069, "a helmet"),
+            (1050000, "arrows"),
+        ] {
+            let mesh = ItemMesh::load(&vfs, &db, id);
+            assert!(mesh.is_none(), "{what} should show the icon");
+        }
+        for id in [410003, 500003, 900003] {
+            let mesh = ItemMesh::load(&vfs, &db, id).unwrap_or_else(|| panic!("no model for {id}"));
+            let mut out = RoleMesh::default();
+            let size = Vec2::new(40.0, 120.0);
+            mesh.build(Vec2::ZERO, size, &Graphics::default(), &mut out);
+            assert!(out.batches.iter().any(|b| b.count > 0), "{id} drew nothing");
+        }
+    }
+
+    #[test]
+    fn shields_and_polearms_stand_the_right_way_up() {
+        let Some((vfs, db)) = art() else { return };
+        // Which way each reaches farther from its grip, seen on screen: these below it.
+        let shields = [900040, 900050, 900103, 900113, 900213, 900263];
+        let polearms = [510000, 530003, 540000, 560000, 580000];
+        let below = shields.into_iter().chain(polearms).map(|id| (id, true));
+        // The ThornShield's horns and a scythe's blade are above it.
+        for (id, below) in below.chain([(900080, false), (511000, false)]) {
+            let mesh = ItemMesh::load(&vfs, &db, id).unwrap();
+            // z grows down the screen.
+            let z = || mesh.places.iter().flatten().map(|p| p.z);
+            let (top, bottom) = (z().fold(0.0, f32::min), z().fold(0.0, f32::max));
+            assert_eq!(bottom > -top, below, "{id}: {top:.1} to {bottom:.1}");
+        }
+    }
+
+    #[test]
+    fn alternating_strides_meet_at_the_boundary() {
+        let Some((vfs, db)) = art() else { return };
         for body in 1..=4 {
-            let look = Look {
-                body,
-                armor: 130250,
-                head: 0,
-                stance,
-                right: Some(right),
-                left,
-                mount,
+            let mut model = Model::load(&vfs, &db, &plain(body, 0, None, None)).unwrap();
+            for action in [110, 111, 120, 121] {
+                model.clip(&vfs, &db, action).unwrap();
+                let [a, b] = [action, action ^ 1].map(|a| model.have(a).unwrap());
+                for (i, (l, r)) in a.tracks.iter().zip(&b.tracks).enumerate() {
+                    assert!(
+                        meets(l, a.frames as f32, r),
+                        "body {body}, action {action}, track {i}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_change_of_clip_fades_but_a_stride_flows_on() {
+        // Setting off, stopping and changing gait fade from where the old clip was.
+        assert_eq!(fade_from((100, 7.0), (110, 0.0), false), Some((100, 7.0)));
+        assert_eq!(fade_from((120, 3.5), (100, 0.0), false), Some((120, 3.5)));
+        assert_eq!(fade_from((110, 4.0), (120, 0.0), false), Some((110, 4.0)));
+        // The next stride on the other foot, or the same clip going on or looping, doesn't.
+        assert_eq!(fade_from((110, 11.0), (111, 0.0), false), None);
+        assert_eq!(fade_from((121, 9.0), (120, 0.2), false), None);
+        assert_eq!(fade_from((100, 3.0), (100, 3.5), false), None);
+        assert_eq!(fade_from((100, 30.0), (100, 0.5), false), None);
+        // A blow struck again from its start does.
+        assert_eq!(fade_from((401, 20.0), (401, 0.0), true), Some((401, 20.0)));
+        assert_eq!(fade_from((401, 2.0), (401, 2.5), true), None);
+    }
+
+    #[test]
+    fn a_fade_turns_a_limb_about_its_joint() {
+        let joint = Vec3::new(0.0, 0.0, 40.0);
+        let hang = |bone, from, at| Joint { bone, from, at };
+        let joints = [hang(0, None, Vec3::ZERO), hang(1, Some(0), joint)];
+        // A body upside down with its arm bent, as in a somersault, comes to stand.
+        let body = Mat4::from_translation(Vec3::new(3.0, 0.0, 90.0)) * Mat4::from_rotation_x(3.0);
+        let from = [body, body * rot_around(joint, Vec3::Y, 2.0)];
+        for w in [0.1, 0.5, 0.9] {
+            let mut bones = [Mat4::IDENTITY; 2];
+            blend_bones(&joints, &mut bones, &from, w);
+            let [a, b] = bones.map(|m| m.transform_point3(joint));
+            assert!(a.distance(b) < 0.01, "{a} and {b} come apart at {w}");
+            // What the arm holds stays in its hand.
+            let grip = Mat4::from_translation(Vec3::new(20.0, 0.0, 40.0));
+            let between = Between {
+                joints: &joints,
+                to: vec![Mat4::IDENTITY; 2],
+                from: from.to_vec(),
+                now: bones.to_vec(),
+                w,
             };
-            let mut model = Model::load(&vfs, &db, &look).unwrap();
-            model.ensure_air_jump_clip(&vfs, &db);
-            for (from, to) in [(130, 100), (130, 120), (100, 130), (120, 100), (401, 120)] {
-                let frames = model.frames(&vfs, &db, from) as f32;
-                model.frames(&vfs, &db, to);
-                let mut edges = |frame: f32, w: f32, way: &str| {
-                    let from = (from, frame, w);
-                    let pose = Pose {
-                        action: to,
-                        frame: 0.0,
-                        facing_deg: 0.0,
-                        feet: Vec2::ZERO,
-                        lift: 0.0,
-                        ground: 0.0,
-                        scale: 1.0,
-                        r_weapon_scale: 1.0,
-                        upper: (way == "cast").then_some(UpperPose {
-                            action: from.0,
-                            frame,
-                            weight: w,
-                        }),
-                        mount: None,
-                        mount_blend: (way == "fade" && mount.is_some()).then_some(from),
-                        body_tilt: None,
-                        mount_offset: (way == "vault").then_some(MountOffset {
-                            rider_blend: Some(from),
-                            ..MountOffset::default()
-                        }),
-                        fade: (way == "fade").then_some(from),
-                    };
-                    let (mut verts, mut inds, mut batches) = (Vec::new(), Vec::new(), Vec::new());
-                    model.build(&pose, &plain, &mut verts, &mut inds, &mut batches);
-                    let lit = batches.iter().filter(|b| !b.shadow);
-                    lit.flat_map(|b| {
-                        inds[b.first as usize..(b.first + b.count) as usize]
-                            .as_chunks::<3>()
-                            .0
-                    })
-                    .flat_map(|&[a, b, c]| [(a, b), (b, c), (c, a)])
-                    .map(|(a, b)| {
-                        let at = |i: u32| Vec3::from(verts[i as usize].pos);
-                        at(a).distance(at(b))
-                    })
-                    .collect::<Vec<_>>()
+            let held = between.grip(grip, from[1] * grip);
+            assert!(held.abs_diff_eq(bones[1] * grip, 0.01));
+        }
+    }
+
+    /// However far apart two motions are, no edge of a body fading between them, or casting on the
+    /// run, grows much longer than it is in either.
+    #[test]
+    fn bodies_stay_whole_between_motions() {
+        let Some((vfs, db)) = art() else { return };
+        let unlit = Graphics {
+            smoothing: 0,
+            light: 0.0,
+            rim: 0.0,
+            ..Graphics::default()
+        };
+        let steed = Some(steed_mount_id(300172));
+        for (name, stance, right, left, mount) in [
+            ("pirate", 674, 611309, Some(612309), None),
+            ("ninja", 672, 601309, Some(601309), None),
+            ("scythe", 511, 511309, None, None),
+            ("monk", 673, 610309, Some(610309), None),
+            ("archer", 500, 500309, None, None),
+            ("wand", 561, 561309, None, None),
+            ("rider", 410, 410309, None, steed),
+        ] {
+            for body in 1..=4 {
+                let look = Look {
+                    mount,
+                    ..plain(body, stance, Some(right), left)
                 };
-                for way in ["fade", if mount.is_some() { "vault" } else { "cast" }] {
-                    for frame in [0.0, 0.55, 1.0].map(|part| part * (frames - 1.0)) {
-                        let (old, new) = (edges(frame, 1.0, way), edges(frame, 0.0, way));
-                        let most = (old.iter().zip(&new).zip(edges(frame, 0.5, way)))
-                            .map(|((a, b), edge)| edge - a.max(*b))
-                            .fold(0.0, f32::max);
-                        assert!(
-                            most < 20.0,
-                            "{name} {body}: {way} {from} to {to} stretches by {most}"
-                        );
+                let mut model = Model::load(&vfs, &db, &look).unwrap();
+                model.ensure_air_jump_clip(&vfs, &db);
+                for (from, to) in [(130, 100), (130, 120), (100, 130), (120, 100), (401, 120)] {
+                    let frames = model.frames(&vfs, &db, from) as f32;
+                    model.frames(&vfs, &db, to);
+                    let mut edges = |frame: f32, weight: f32, way: &str| {
+                        let action = from;
+                        let from = Some((from, frame, weight));
+                        let pose = Pose {
+                            action: to,
+                            scale: 1.0,
+                            upper: (way == "cast").then_some(UpperPose {
+                                action,
+                                frame,
+                                weight,
+                            }),
+                            mount_blend: from.filter(|_| way == "fade" && mount.is_some()),
+                            mount_offset: (way == "vault").then_some(MountOffset {
+                                rider_blend: from,
+                                ..MountOffset::default()
+                            }),
+                            fade: from.filter(|_| way == "fade"),
+                            ..Pose::default()
+                        };
+                        let mesh = built(&mut model, &pose, &unlit);
+                        let at = |i: u32| Vec3::from(mesh.vertices[i as usize].pos);
+                        mesh.lit()
+                            .flat_map(|&[a, b, c]| [(a, b), (b, c), (c, a)])
+                            .map(|(a, b)| at(a).distance(at(b)))
+                            .collect::<Vec<_>>()
+                    };
+                    for way in ["fade", if mount.is_some() { "vault" } else { "cast" }] {
+                        for frame in [0.0, 0.55, 1.0].map(|part| part * (frames - 1.0)) {
+                            let (old, new) = (edges(frame, 1.0, way), edges(frame, 0.0, way));
+                            let most = (old.iter().zip(&new).zip(edges(frame, 0.5, way)))
+                                .map(|((a, b), edge)| edge - a.max(*b))
+                                .fold(0.0, f32::max);
+                            assert!(
+                                most < 20.0,
+                                "{name} {body}: {way} {from} to {to} stretches by {most}"
+                            );
+                        }
                     }
                 }
             }
         }
     }
-}
-#[test]
-fn every_headgear_shows_a_model_or_the_hair() {
-    let path = tq::pack_dir();
-    if !path.exists() {
-        return;
-    }
-    let vfs = Vfs::pack(&path).unwrap();
-    let db = RoleDb::load(&vfs).unwrap();
-    let mut bare = std::collections::BTreeSet::new();
-    for &id in data::get().items.values() {
-        if rules::gear::Gear::of(id) != Some(rules::gear::Gear::Head) {
-            continue;
-        }
-        let mut inv = rules::gear::Inventory::default();
-        inv.worn[rules::gear::Gear::Head as usize] = Some([id, 1, 0].into());
-        for body in 1..=4u32 {
-            let look = rules::hero::look(&inv, body, 0);
-            let model = Model::load(&vfs, &db, &look).unwrap();
-            if !model.head.iter().any(|m| !m.dummy) {
-                bare.insert((id / 10 * 10, body));
+
+    #[test]
+    fn every_headgear_shows_a_model_or_the_hair() {
+        let Some((vfs, db)) = art() else { return };
+        let mut bare = std::collections::BTreeSet::new();
+        let items = data::get().items.values().copied();
+        for id in items.filter(|&id| Gear::of(id) == Some(Gear::Head)) {
+            let mut inv = Inventory::default();
+            inv.worn[Gear::Head as usize] = Some([id, 1, 0].into());
+            for body in 1..=4u32 {
+                let model = Model::load(&vfs, &db, &rules::hero::look(&inv, body, 0)).unwrap();
+                if !model.head.iter().any(|m| !m.dummy) {
+                    bare.insert((id / 10 * 10, body));
+                }
             }
         }
+        assert!(bare.is_empty(), "{bare:?}");
     }
-    assert!(bare.is_empty(), "{bare:?}");
 }

@@ -4632,13 +4632,7 @@ impl Game {
         in_threads(&mut skins, |(model, pose)| {
             let mut mesh = std::mem::take(&mut model.mesh);
             mesh.clear();
-            model.build(
-                pose,
-                &look,
-                &mut mesh.vertices,
-                &mut mesh.indices,
-                &mut mesh.batches,
-            );
+            model.build(pose, &look, &mut mesh);
             model.ready = Some((pose.feet, hull(&mesh)));
             model.mesh = mesh;
         });
@@ -7136,13 +7130,7 @@ fn prepare_monsters(f: &mut Frame, jobs: &mut [(&mut Monster, Pose)], look: gfx:
     in_threads(&mut jobs, |((m, pose), output)| {
         let mesh = &mut output.mesh;
         mesh.clear();
-        m.model().build(
-            pose,
-            &look,
-            &mut mesh.vertices,
-            &mut mesh.indices,
-            &mut mesh.batches,
-        );
+        m.model().build(pose, &look, mesh);
         output.hull = hull(mesh);
         output.min = Vec2::splat(f32::INFINITY);
         output.max = Vec2::splat(f32::NEG_INFINITY);
@@ -7178,20 +7166,8 @@ fn in_threads<T: Send>(jobs: &mut [T], work: impl Fn(&mut T) + Sync) {
 
 /// Picking triangles in the same space as the mesh.
 fn hull(f: &gfx::RoleMesh) -> role::Hull {
-    let v = &f.vertices;
-    let at = |i: u32| Vec2::new(v[i as usize].pos[0], v[i as usize].pos[1]);
-    role::Hull::from_tris(
-        f.batches
-            .iter()
-            .filter(|b| !b.shadow)
-            .flat_map(|b| {
-                f.indices[b.first as usize..(b.first + b.count) as usize]
-                    .as_chunks::<3>()
-                    .0
-            })
-            .map(|t| [at(t[0]), at(t[1]), at(t[2])])
-            .collect(),
-    )
+    let at = |i: u32| Vec3::from(f.vertices[i as usize].pos).truncate();
+    f.lit().map(|t| t.map(at)).collect::<Vec<_>>().into()
 }
 
 fn draw_status(
@@ -7282,13 +7258,7 @@ fn draw_model_with(
         std::mem::swap(&mut f.role, &mut model.mesh);
     } else {
         let look = *gfx.look();
-        model.build(
-            pose,
-            &look,
-            &mut f.role.vertices,
-            &mut f.role.indices,
-            &mut f.role.batches,
-        );
+        model.build(pose, &look, &mut f.role);
     }
     if !keep_shadow {
         f.role.batches.retain(|b| !b.shadow);
