@@ -284,7 +284,11 @@ pub fn find<'a>(
         .map(|&b| b as char)
         .collect();
     let magic = tq::ini_text(&magic);
-    let kinds = data.skills.values().map(|skill| skill.kind);
+    let kinds = data
+        .skills
+        .values()
+        .flat_map(|skill| [Some(skill.kind), skill.art_after.map(|(_, kind)| kind)])
+        .flatten();
     for value in kinds
         .flat_map(|kind| (0..10).map(move |level| (kind, level)))
         .filter_map(|(kind, level)| magic.get(&format!("{kind}{level}")))

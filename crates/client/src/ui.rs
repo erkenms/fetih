@@ -2197,9 +2197,6 @@ pub struct Ui {
     level: u32,
     dead: bool,
     tree: Option<tree::TreeView>,
-    /// `JianghuBG`'s title plate, for the passive tree window.
-    /// Star Land's sky behind the tree: its tiles' size and its puzzle.
-    tree_sky: Option<(f32, crate::world::Back)>,
     pub tree_acts: Vec<net::TreeAct>,
     /// The hero as the tree window reads it: what it holds, its class, the skills it knows.
     held_tree: net::Tree,
@@ -2532,9 +2529,6 @@ impl Ui {
             title: Font::title(vfs)?,
             pill: Pill::new(vfs)?,
             tree: None,
-            tree_sky: data::MapId::by_key("star_land")
-                .and_then(|map| World::load(vfs, map).ok())
-                .and_then(|w| Some((w.tile_px, w.backs.into_iter().next()?))),
             tree_acts: Vec::new(),
             held_tree: Default::default(),
             class: String::new(),

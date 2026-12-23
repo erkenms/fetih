@@ -27,10 +27,12 @@ RESIZED = {
     "dragon": (2048, 2048),
     "feathers": (2048, 2048),
     "leaves": (1280, 1280),
+    "login_sky": (2688, 1512),
     "nobility_button": (864, 288),
     "nobility_main": (960, 1056),
     "nobility_right": (536, 487),
     "orb_frame": (1024, 1024),
+    "tree_sky": (2048, 2048),
 }
 # On the sheet, four a row.
 BUTTONS = ["status", "items", "quest", "trade", "team", "arena", "social",
