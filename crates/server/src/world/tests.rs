@@ -3,7 +3,9 @@
 use super::*;
 use std::net::TcpListener;
 use std::path::Path;
-use std::sync::mpsc;
+
+use crate::outbox::Frames;
+use std::cell::RefCell;
 
 /// Too far off to be true: a caster is taken to stand in the middle of its cell.
 const HERE: net::Point = [-9.0; 2];
@@ -21,11 +23,29 @@ fn npc(world: &World, key: &str) -> u32 {
     world.npcs.values().find(|n| n.key == key).unwrap().id
 }
 
-fn join(world: &mut World, id: u32, name: &str) -> Receiver<Down> {
+/// What a hero's client hears, decoded as it's asked for.
+pub(super) struct Inbox(pub(super) Frames, RefCell<VecDeque<u8>>);
+
+impl Inbox {
+    fn try_recv(&self) -> Result<Down, &'static str> {
+        let mut bytes = self.1.borrow_mut();
+        bytes.extend(self.0.now());
+        if bytes.is_empty() {
+            return Err("nothing said");
+        }
+        Ok(net::recv(&mut *bytes).unwrap())
+    }
+
+    fn try_iter(&self) -> impl Iterator<Item = Down> + '_ {
+        std::iter::from_fn(|| self.try_recv().ok())
+    }
+}
+
+fn join(world: &mut World, id: u32, name: &str) -> Inbox {
     join_as(world, id, name, net::Role::Player)
 }
 
-fn join_as(world: &mut World, id: u32, name: &str, role: net::Role) -> Receiver<Down> {
+fn join_as(world: &mut World, id: u32, name: &str, role: net::Role) -> Inbox {
     join_class(world, id, name, role, 10)
 }
 
@@ -35,7 +55,7 @@ pub(super) fn join_class(
     name: &str,
     role: net::Role,
     profession: u8,
-) -> Receiver<Down> {
+) -> Inbox {
     let email = format!("{name}@example.org");
     let account = world
         .db
@@ -58,7 +78,8 @@ pub(super) fn join_class(
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let _peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
     let (stream, _) = listener.accept().unwrap();
-    let (out, inbox) = mpsc::channel();
+    let (out, frames) = crate::outbox::outbox();
+    let inbox = Inbox(frames, RefCell::default());
     world.joined(id, &name, out, stream);
     // As if it had taken its own region's skills.
     let p = world.players.get_mut(&id).unwrap();
@@ -783,7 +804,7 @@ fn a_team_hears_how_its_members_are_when_that_changes() {
     world.handle(2, Up::Team(TeamAction::Accept(1)));
     let max = world.players[&2].stats().max_hp;
     world.players.get_mut(&2).unwrap().hero.hp = max / 2;
-    let life = |rx: &std::sync::mpsc::Receiver<Down>| {
+    let life = |rx: &Inbox| {
         let of = |msg| match msg {
             Down::TeamStates(states) => states.iter().find(|s| s.id == 2).map(|s| s.life),
             _ => None,
@@ -1324,8 +1345,10 @@ fn shared_loot_and_trade_keep_one_copy_across_relogins() {
 
     world.left(2);
     let joined = join(&mut world, 3, "Second");
-    assert!(matches!(joined.recv().unwrap(), Down::Welcome { hero, .. }
-        if hero.silver == 0 && hero.bag[0] == Some(stack)));
+    assert!(
+        matches!(joined.try_recv().unwrap(), Down::Welcome { hero, .. }
+        if hero.silver == 0 && hero.bag[0] == Some(stack))
+    );
 }
 
 /// A fighting map's cell, and one `gap` from it; the heroes there attack anyone.
@@ -1757,11 +1780,7 @@ fn tree_thorns_strike_back_and_regeneration_heals() {
 
 /// Heroes 1 and 2, `gap` cells apart where they may fight; 1 knows `skills` at their first
 /// level and holds the first weapons of kinds `hands`.
-fn duel(
-    gap: i32,
-    skills: &[u32],
-    hands: &[u32],
-) -> Option<(World, Receiver<Down>, Receiver<Down>)> {
+fn duel(gap: i32, skills: &[u32], hands: &[u32]) -> Option<(World, Inbox, Inbox)> {
     let mut world = test_world()?;
     let one = join(&mut world, 1, "Duelist");
     let two = join(&mut world, 2, "Rival");
@@ -2585,7 +2604,7 @@ fn only_ghosts_taoists_and_monks_hear_the_dead() {
         to: to.into(),
         body: "Hello".into(),
     };
-    let heard = |rx: &Receiver<Down>| rx.try_iter().any(|m| matches!(m, Down::Said { .. }));
+    let heard = |rx: &Inbox| rx.try_iter().any(|m| matches!(m, Down::Said { .. }));
     for channel in [net::TALK_CHAT, net::GHOST_CHAT] {
         world.handle(1, say(channel, ""));
         assert!(!heard(&living));
@@ -2830,7 +2849,7 @@ fn swings_and_the_death_lifecycle() {
 
     let rejoined = join(&mut world, 3, "second");
     assert!(
-        matches!(rejoined.recv().unwrap(), Down::Welcome { hero, .. }
+        matches!(rejoined.try_recv().unwrap(), Down::Welcome { hero, .. }
         if hero.died_at == saved.died_at)
     );
     assert!(two.try_iter().any(|msg| matches!(msg, Down::Replaced)));
@@ -3187,7 +3206,7 @@ fn the_archer_master_is_an_assassin_at_night() {
     let inbox = join(&mut world, 1, "Watcher");
     world.relocate(1, map("job_center"), [38, 53]);
     let archer = npc(&world, "archer_god");
-    let seen = |inbox: &Receiver<Down>| -> Vec<(u32, u32)> {
+    let seen = |inbox: &Inbox| -> Vec<(u32, u32)> {
         let shadow = |m| match m {
             Down::NpcShadow { id, look } => Some((id, look)),
             _ => None,
@@ -3214,7 +3233,7 @@ fn class_masters_promote_their_own_for_a_level_and_an_item() {
     };
     let inbox = join(&mut world, 1, "Climber");
     world.relocate(1, map("job_center"), [56, 45]);
-    fn talk(world: &mut World, inbox: &Receiver<Down>, key: &str) -> net::NpcDialog {
+    fn talk(world: &mut World, inbox: &Inbox, key: &str) -> net::NpcDialog {
         let id = npc(world, key);
         world.handle(1, Up::NpcTalk(id));
         last(inbox)
@@ -3223,7 +3242,7 @@ fn class_masters_promote_their_own_for_a_level_and_an_item() {
         let input = String::new();
         world.handle(1, Up::NpcReply { option, input });
     }
-    fn last(inbox: &Receiver<Down>) -> net::NpcDialog {
+    fn last(inbox: &Inbox) -> net::NpcDialog {
         inbox
             .try_iter()
             .filter_map(|m| match m {
@@ -3931,7 +3950,7 @@ fn marriage_and_divorce_follow_rules_and_persist() {
             },
         );
     };
-    let last_dlg = |rx: &Receiver<Down>| {
+    let last_dlg = |rx: &Inbox| {
         rx.try_iter()
             .filter_map(|m| match m {
                 Down::NpcDialog(d) => Some(d),
@@ -4753,8 +4772,8 @@ fn a_steed_sits_where_its_rider_gets_off_until_it_is_left_or_fought_by() {
     world.refresh(2);
     world.handle(1, Up::Command(net::Command::Give([300000, 1, 0])));
     world.handle(1, Up::Use(net::Spot::Bag(0)));
-    let drain = |rx: &Receiver<Down>| rx.try_iter().collect::<Vec<_>>();
-    let gone = |rx: &Receiver<Down>, by_owner: bool| {
+    let drain = |rx: &Inbox| rx.try_iter().collect::<Vec<_>>();
+    let gone = |rx: &Inbox, by_owner: bool| {
         drain(rx)
             .iter()
             .any(|m| matches!(m, Down::SteedGone { owner: 1, mounted } if *mounted == by_owner))
@@ -5411,7 +5430,7 @@ fn broadcast_rejects_empty_too_long_and_poor() {
     assert!(rx.try_iter().any(|m| matches!(m, Down::Notice(_))));
 }
 
-fn qualify(world: &mut World, n: u32) -> Vec<Receiver<Down>> {
+fn qualify(world: &mut World, n: u32) -> Vec<Inbox> {
     (1..=n)
         .map(|id| {
             let inbox = join(world, id, &format!("Fighter{id}"));
@@ -5421,7 +5440,7 @@ fn qualify(world: &mut World, n: u32) -> Vec<Receiver<Down>> {
         .collect()
 }
 
-fn result(inbox: &Receiver<Down>) -> Option<(bool, u32, i32)> {
+fn result(inbox: &Inbox) -> Option<(bool, u32, i32)> {
     inbox.try_iter().find_map(|m| match m {
         Down::ArenaResult {
             won,

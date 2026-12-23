@@ -222,15 +222,12 @@ impl World {
             return;
         };
         self.save_broadcasts();
-        let said = Down::Said {
+        self.tell_everyone(Down::Said {
             channel: net::BROADCAST_CHAT,
             from: entry.sender,
             to: String::new(),
             body: entry.body,
-        };
-        for player in self.players.values() {
-            player.tell(said.clone());
-        }
+        });
     }
 
     fn save_broadcasts(&self) {

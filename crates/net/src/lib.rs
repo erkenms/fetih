@@ -1601,10 +1601,24 @@ pub fn build() -> u32 {
 }
 
 pub fn send<T: Serialize>(w: &mut impl Write, msg: &T) -> io::Result<()> {
-    let mut frame = postcard::to_extend(msg, vec![0u8; 2]).map_err(io::Error::other)?;
-    let len = u16::try_from(frame.len() - 2).map_err(io::Error::other)?;
-    frame[..2].copy_from_slice(&len.to_le_bytes());
+    let mut frame = Vec::new();
+    append(&mut frame, msg)?;
     w.write_all(&frame)
+}
+
+/// Adds `msg` to `frames` as it is sent; nothing if it's too long.
+pub fn append<T: Serialize>(frames: &mut Vec<u8>, msg: &T) -> io::Result<()> {
+    let start = frames.len();
+    frames.extend([0; 2]);
+    *frames = postcard::to_extend(msg, std::mem::take(frames)).map_err(io::Error::other)?;
+    match u16::try_from(frames.len() - start - 2) {
+        Ok(len) => frames[start..start + 2].copy_from_slice(&len.to_le_bytes()),
+        Err(e) => {
+            frames.truncate(start);
+            return Err(io::Error::other(e));
+        }
+    }
+    Ok(())
 }
 
 pub fn recv<T: DeserializeOwned>(r: &mut impl Read) -> io::Result<T> {

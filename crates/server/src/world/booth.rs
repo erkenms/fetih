@@ -167,12 +167,7 @@ impl World {
     }
 
     fn broadcast_booth_sign(&self, npc_id: u32, sign: Option<(u32, String)>) {
-        let msg = Down::BoothSign { npc: npc_id, sign };
-        for viewer in self.players.values() {
-            if viewer.npcs.contains(&npc_id) {
-                viewer.tell(msg.clone());
-            }
-        }
+        self.tell_npc_watchers(npc_id, Down::BoothSign { npc: npc_id, sign });
     }
 
     fn broadcast_booth_view(&self, owner: u32) {

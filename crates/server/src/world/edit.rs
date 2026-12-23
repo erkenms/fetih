@@ -11,6 +11,7 @@ use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, TableLike, Value};
 
 use super::{Spawn, VIEW, World, far};
 use crate::npc::{Npc, Reply};
+use crate::outbox::tell_all;
 
 #[derive(Default)]
 pub(super) struct History {
@@ -128,10 +129,7 @@ impl World {
             changes.push((at, grid.blocked[i]));
         }
         grid.rebuild_regions();
-        let msg = Down::Cells { map, changes };
-        for p in self.players.values() {
-            p.tell(msg.clone());
-        }
+        self.tell_everyone(Down::Cells { map, changes });
     }
 
     pub(super) fn place_npc(&mut self, gm: u32, id: u32, edit: NpcEdit, cell: Cell) -> Result<()> {
@@ -532,9 +530,8 @@ impl World {
 
     fn tell_portals(&self, map: MapId) {
         let msg = Down::Portals(self.portals(map));
-        for p in self.players.values().filter(|p| p.hero.map == map) {
-            p.tell(msg.clone());
-        }
+        let here = self.players.values().filter(|p| p.hero.map == map);
+        tell_all(here.map(|p| &p.out), &msg);
     }
 
     /// The map's NPCs, spawns, portals and spawn points, for a game master.
@@ -593,9 +590,7 @@ impl World {
             return;
         }
         let msg = self.editable(map);
-        for p in gms {
-            p.tell(msg.clone());
-        }
+        tell_all(gms.map(|p| &p.out), &msg);
     }
 
     fn write(

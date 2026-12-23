@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{Shutdown, TcpStream};
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
@@ -15,6 +15,7 @@ use tq::Vfs;
 use tq::map::DMap;
 
 use crate::db::Db;
+use crate::outbox::{Outbox, tell_all};
 
 pub(crate) mod arena;
 mod booth;
@@ -115,7 +116,7 @@ pub enum Event {
     Joined {
         conn: u32,
         name: String,
-        out: Sender<Down>,
+        out: Outbox,
         stream: TcpStream,
     },
     Up {
@@ -493,7 +494,7 @@ struct Player {
     hero: net::Hero,
     look: Look,
     gesture: u32,
-    out: Sender<Down>,
+    out: Outbox,
     stream: TcpStream,
     heroes: IdSet,
     monsters: IdSet,
@@ -547,7 +548,7 @@ impl Player {
 
     fn tell(&self, msg: Down) {
         // A hero whose connection broke is removed once its reader notices.
-        let _ = self.out.send(msg);
+        self.out.tell(&msg);
     }
 
     fn notice(&self, key: &str) {
@@ -799,14 +800,15 @@ impl World {
         let mut next_save = self.now() + SAVE_MS;
         loop {
             match events.recv_timeout(next_tick.saturating_duration_since(Instant::now())) {
-                Ok(Event::Joined {
-                    conn,
-                    name,
-                    out,
-                    stream,
-                }) => self.joined(conn, &name, out, stream),
-                Ok(Event::Up { conn, msg }) => self.handle(conn, msg),
-                Ok(Event::Left { conn }) => self.left(conn),
+                Ok(event) => {
+                    self.hear(event);
+                    // What came meanwhile, so that each writer wakes once for all of it.
+                    while Instant::now() < next_tick
+                        && let Ok(event) = events.try_recv()
+                    {
+                        self.hear(event);
+                    }
+                }
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
@@ -833,6 +835,20 @@ impl World {
                     return Ok(());
                 }
             }
+            self.players.values().for_each(|p| p.out.flush());
+        }
+    }
+
+    fn hear(&mut self, event: Event) {
+        match event {
+            Event::Joined {
+                conn,
+                name,
+                out,
+                stream,
+            } => self.joined(conn, &name, out, stream),
+            Event::Up { conn, msg } => self.handle(conn, msg),
+            Event::Left { conn } => self.left(conn),
         }
     }
 
@@ -1037,21 +1053,25 @@ impl World {
 
     /// Tells everyone who sees hero `id` (not the hero).
     fn tell_watchers(&self, id: u32, msg: Down) {
-        for q in &self.players[&id].heroes {
-            self.players[q].tell(msg.clone());
-        }
+        self.tell_heroes(self.players[&id].heroes.iter().copied(), msg);
     }
 
     /// Tells hero `id` and everyone who sees it.
     fn tell_near(&self, id: u32, msg: Down) {
-        self.players[&id].tell(msg.clone());
-        self.tell_watchers(id, msg);
+        let watchers = self.players[&id].heroes.iter().copied();
+        self.tell_heroes(watchers.chain([id]), msg);
+    }
+
+    fn tell_heroes(&self, ids: impl IntoIterator<Item = u32>, msg: Down) {
+        tell_all(ids.into_iter().map(|id| &self.players[&id].out), &msg);
+    }
+
+    fn tell_everyone(&self, msg: Down) {
+        tell_all(self.players.values().map(|p| &p.out), &msg);
     }
 
     fn tell_monster_watchers(&self, id: u32, msg: Down) {
-        for p in self.monster_watchers(id) {
-            p.tell(msg.clone());
-        }
+        tell_all(self.monster_watchers(id).map(|p| &p.out), &msg);
     }
 
     fn close_npc(npcs: &IdMap<u32, Npc>, p: &mut Player) {
@@ -1084,7 +1104,7 @@ impl World {
         true
     }
 
-    fn joined(&mut self, conn: u32, name: &str, out: Sender<Down>, stream: TcpStream) {
+    fn joined(&mut self, conn: u32, name: &str, out: Outbox, stream: TcpStream) {
         // The same hero again, say after a dropped connection: the newer one plays.
         let old = self
             .players
@@ -1103,7 +1123,7 @@ impl World {
                 Ok(Some(hero)) => hero,
                 result => {
                     eprintln!("loading {name}: {result:?}");
-                    let _ = out.send(Down::Refused("cant_load_hero".into()));
+                    out.tell(&Down::Refused("cant_load_hero".into()));
                     return;
                 }
             }
@@ -1316,7 +1336,7 @@ impl World {
             blocks: &Blocks,
             map: MapId,
             cell: IVec2,
-            out: &Sender<Down>,
+            out: &Outbox,
             near: impl Fn(u32) -> bool,
             gone: impl Fn(u32) -> Down,
             appear: impl Fn(u32) -> Option<Down>,
@@ -1324,7 +1344,7 @@ impl World {
             seen.retain(|&k| {
                 let keep = near(k);
                 if !keep {
-                    let _ = out.send(gone(k));
+                    out.tell(&gone(k));
                 }
                 keep
             });
@@ -1333,7 +1353,7 @@ impl World {
                     && let Some(msg) = appear(k)
                 {
                     seen.insert(k);
-                    let _ = out.send(msg);
+                    out.tell(&msg);
                 }
             }
         }
@@ -1363,7 +1383,7 @@ impl World {
             |n| {
                 let msg = npcs_map[&n].appearance();
                 if let Some((owner, hawk)) = booth_by_npc.get(&n) {
-                    let _ = out.send(msg);
+                    out.tell(&msg);
                     return Some(Down::BoothSign {
                         npc: n,
                         sign: Some((*owner, hawk.clone())),
@@ -1439,6 +1459,11 @@ impl World {
         }
     }
 
+    fn tell_npc_watchers(&self, id: u32, msg: Down) {
+        let watchers = self.players.values().filter(|p| p.npcs.contains(&id));
+        tell_all(watchers.map(|p| &p.out), &msg);
+    }
+
     /// Has the archer master cast himself into or out of his assassin form.
     fn turn_archer_master(&mut self, assassin: bool) {
         let mut npcs = self.npcs.values_mut();
@@ -1447,9 +1472,7 @@ impl World {
         };
         npc.assassin = assassin;
         let (id, look) = (npc.id, npc.shown_look());
-        for p in self.players.values().filter(|p| p.npcs.contains(&id)) {
-            p.tell(Down::NpcShadow { id, look });
-        }
+        self.tell_npc_watchers(id, Down::NpcShadow { id, look });
     }
 
     fn tick(&mut self, now: f64) {
@@ -2102,9 +2125,7 @@ impl World {
             if self.players[&leader].team_states == states {
                 continue;
             }
-            for id in members {
-                self.players[&id].tell(Down::TeamStates(states.clone()));
-            }
+            self.tell_heroes(members, Down::TeamStates(states.clone()));
             self.players.get_mut(&leader).unwrap().team_states = states;
         }
     }
@@ -2125,12 +2146,11 @@ impl World {
             })
             .collect();
         let rules = self.players[&leader].team_rules;
-        for id in members {
-            self.players[&id].tell(Down::TeamRoster {
-                members: roster.clone(),
-                rules,
-            });
-        }
+        let members_now = Down::TeamRoster {
+            members: roster,
+            rules,
+        };
+        self.tell_heroes(members, members_now);
     }
 
     fn leave_team(&mut self, id: u32, dismiss: bool) {
@@ -3003,9 +3023,7 @@ impl World {
                 .with(Arg::Name(a_name))
                 .with(Arg::Name(b_name)),
         );
-        for p in self.players.values() {
-            p.tell(note.clone());
-        }
+        self.tell_everyone(note);
     }
 
     fn shop_buy(&mut self, conn: u32, npc_id: u32, type_id: u32) {
@@ -3296,17 +3314,12 @@ impl World {
                 match channel {
                     net::TALK_CHAT => self.tell_watchers(conn, said),
                     net::GHOST_CHAT => {
-                        for id in &p.heroes {
+                        let hears = |id: &u32| {
                             let q = &self.players[id];
-                            if q.dead()
-                                || matches!(
-                                    data::get().class(q.hero.profession).key.as_str(),
-                                    "taoist" | "monk"
-                                )
-                            {
-                                q.tell(said.clone());
-                            }
-                        }
+                            let class = data::get().class(q.hero.profession).key.as_str();
+                            q.dead() || matches!(class, "taoist" | "monk")
+                        };
+                        self.tell_heroes(p.heroes.iter().copied().filter(hears), said);
                     }
                     net::WHISPER_CHAT => {
                         if let Some((&q_id, q)) = self
@@ -3331,19 +3344,13 @@ impl World {
                         }
                     }
                     net::WORLD_CHAT => {
-                        for (_, q) in self.players.iter().filter(|(q, _)| **q != conn) {
-                            q.tell(said.clone());
-                        }
+                        let others = self.players.keys().copied().filter(|&q| q != conn);
+                        self.tell_heroes(others, said);
                     }
                     net::TEAM_CHAT => {
                         if let Some(leader) = p.team {
-                            for id in self
-                                .team_members(leader)
-                                .into_iter()
-                                .filter(|&id| id != conn)
-                            {
-                                self.players[&id].tell(said.clone());
-                            }
+                            let members = self.team_members(leader).into_iter();
+                            self.tell_heroes(members.filter(|&id| id != conn), said);
                         }
                     }
                     _ => {}

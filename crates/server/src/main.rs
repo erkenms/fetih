@@ -3,10 +3,11 @@
 
 mod db;
 mod npc;
+mod outbox;
 mod world;
 
 use std::collections::BTreeMap;
-use std::io::{BufReader, BufWriter, Write};
+use std::io::{BufReader, Write};
 use std::net::{IpAddr, Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -203,22 +204,11 @@ fn serve(
     drop(waiting);
     stream.set_read_timeout(Some(PLAY_WAIT))?;
     stream.set_write_timeout(Some(PLAY_WAIT))?;
-    let (out, outbox) = mpsc::channel::<Down>();
+    let (out, waiting) = outbox::outbox();
     thread::spawn(move || {
-        let mut w = BufWriter::new(writer);
-        'out: while let Ok(first) = outbox.recv() {
-            let mut msg = Some(first);
-            while let Some(m) = msg {
-                if net::send(&mut w, &m).is_err() {
-                    break 'out;
-                }
-                msg = outbox.try_recv().ok();
-            }
-            if w.flush().is_err() {
-                break;
-            }
-        }
-        let _ = w.get_ref().shutdown(Shutdown::Both);
+        let mut frames = Vec::new();
+        while waiting.next(&mut frames) && writer.write_all(&frames).is_ok() {}
+        let _ = writer.shutdown(Shutdown::Both);
     });
     world.send(Event::Joined {
         conn,
