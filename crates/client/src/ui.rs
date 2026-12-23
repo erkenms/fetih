@@ -3095,7 +3095,7 @@ impl Ui {
         });
         let trade_at = self.at("0-137");
         snap_window(gfx, f, "0-137", trade_at, &mut |gfx, f| {
-            self.trade_window(gfx, f, dpi, now);
+            self.trade_window(gfx, f, hero, dpi, now);
         });
         let shop_at = self.at("0-152");
         snap_window(gfx, f, "0-152", shop_at, &mut |gfx, f| {
@@ -4843,7 +4843,7 @@ impl Ui {
     }
 
     /// `CDlgTrade` without its row of gems: the other's stacks on the left, the hero's on the right.
-    fn trade_window(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32, now: f64) {
+    fn trade_window(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32, now: f64) {
         const GAP: f32 = 16.0;
         const TOP: f32 = 60.0;
         const RIGHT: f32 = GRID_AT.x + TRADE_GRID.x + GAP;
@@ -4875,6 +4875,13 @@ impl Ui {
             let at = at - Vec2::Y;
             self.font
                 .draw(gfx, f, &level.to_string(), at, PX, MSG_BODY, dpi);
+            let side = Vec2::X * (RIGHT - GRID_AT.x);
+            let own = hero.level.to_string();
+            self.font.draw(gfx, f, &own, at + side, PX, MSG_BODY, dpi);
+        }
+        if let Some(at) = self.at("137-1146") {
+            let at = at + Vec2::X * (RIGHT - GRID_AT.x);
+            self.font.draw(gfx, f, &hero.name, at, PX, WHITE, dpi);
         }
         for key in ["137-1140", "137-1141"] {
             let Some(grid) = self.at(key) else { continue };
