@@ -47,8 +47,8 @@ nirvana_monk = "NirvanaMonk"
 
 [pirate]
 name = "Pirate"
-intern_pirate = "InternMalePirate"
-pirate = "MalePirate"
+intern_pirate = "InternPirate"
+pirate = "Pirate"
 pirate_gunner = "PirateGunner"
 quartermaster = "Quartermaster"
 pirate_captain = "PirateCaptain"

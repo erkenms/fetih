@@ -9,6 +9,7 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use data::{Gift, Item};
 use glam::{IVec2, Vec2};
+pub(crate) use quest::promotion_ready;
 use rules::gear::is_arrow;
 pub use rules::gear::{Gear, Inventory, Spot, Stack};
 use tq::Vfs;
@@ -37,6 +38,7 @@ mod nobility;
 pub mod path;
 mod pm;
 pub mod profile;
+mod quest;
 mod subclass;
 mod tree;
 mod view;
@@ -2212,6 +2214,9 @@ pub struct Ui {
     pub sounds: Vec<&'static str>,
     pub item_acts: Vec<ItemAct>,
     subclass: bool,
+    /// The ranks' window is open.
+    quest: bool,
+    profession: u8,
     /// The subclass whose upgrade `CDlgMsgBox` asks about.
     subclass_ask: Option<usize>,
     /// `CDlgSubProfession`'s title plate.
@@ -2322,6 +2327,7 @@ impl Ui {
             ("0-noble", 100., 50., 684., 512.),
             ("noble-amount", 106., 161., 105., 20.),
             ("0-bank", 32., 45., 462., 524.),
+            ("0-quest", 292., 120., 440., 312.),
             ("bank-name", 0., 0., 103., 18.),
             ("bank-silver", 185., 0., 119., 22.),
         ] {
@@ -2662,6 +2668,8 @@ impl Ui {
             sounds: Vec::new(),
             item_acts: Vec::new(),
             subclass: false,
+            quest: false,
+            profession: 0,
             subclass_ask: None,
             subclass_acts: Vec::new(),
             subclasses: Default::default(),
@@ -2981,6 +2989,7 @@ impl Ui {
         }
 
         let stats = hero.stats(self.worn_items());
+        self.profession = hero.profession.0;
         self.know_hero(hero.level, hero.dead(), &hero.subclasses);
 
         self.layer(gfx, f, "chat", None, |ui, gfx, f| {
@@ -2999,6 +3008,7 @@ impl Ui {
                 "130-1503" => held |= sheet,
                 "130-1007" => held |= self.bag,
                 "403-2542" => held |= self.arena.open.is_some(),
+                "130-1009" => held |= self.quest,
                 "130-1024" => held |= self.pm.list_open,
                 "130-1006" => {
                     held |= self.pk_flashing(hero.pk_mode, now);
@@ -3219,6 +3229,10 @@ impl Ui {
         let sub_at = self.at("0-594");
         self.layer(gfx, f, "0-594", sub_at, |ui, gfx, f| {
             ui.subclass_window(gfx, f, dpi);
+        });
+        let quest_at = self.at("0-quest");
+        self.layer(gfx, f, "0-quest", quest_at, |ui, gfx, f| {
+            ui.quest_window(gfx, f, hero, dpi);
         });
         self.layer(gfx, f, "tree", None, |ui, gfx, f| {
             ui.tree_window(gfx, f, hero, dpi);
@@ -4139,6 +4153,7 @@ impl Ui {
             self.team_settings = false;
         } else {
             self.exit = !(std::mem::take(&mut self.subclass)
+                || std::mem::take(&mut self.quest)
                 || std::mem::take(&mut self.pk_open)
                 || self.close_top_pm()
                 || self.sheet.take().is_some()
@@ -4159,6 +4174,7 @@ impl Ui {
             }
             "0-noble" => self.nobility.page.take().is_some(),
             "0-594" => std::mem::take(&mut self.subclass),
+            "0-quest" => std::mem::take(&mut self.quest),
             "0-402" => self.arena.escape(),
             "tree" => self.tree.take().is_some(),
             "path" => self.close_path(),
@@ -7572,6 +7588,8 @@ impl Ui {
             (stack, Some(price(asked)))
         } else if let Some((_, stack)) = self.bank_item() {
             (stack, None)
+        } else if let Some(item) = self.quest_item_under_mouse() {
+            ([item, 1, 0].into(), None)
         } else if let Some(item) = shop_item {
             let stack = [item.id, 1, 0].into();
             (stack, (item.price > 0).then(|| price(item.price)))
@@ -8609,6 +8627,9 @@ impl Ui {
             }
             "131-1504" => self.sheet = Some(Page::Role),
             "131-3009" => self.toggle_subclass(),
+            "130-1009" => self.quest = !self.quest,
+            "quest-close" => self.quest = false,
+            "quest-go" => return self.quest_goal().map_or(Hit::Handled, Hit::Travel),
             "131-1506" => {
                 self.sheet = Some(Page::Equipment);
                 self.attributes_open = true;

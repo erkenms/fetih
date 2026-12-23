@@ -47,8 +47,8 @@ nirvana_monk = "NirvanaRahip"
 
 [pirate]
 name = "Korsan"
-intern_pirate = "StajyerErkekKorsan"
-pirate = "ErkekKorsan"
+intern_pirate = "StajyerKorsan"
+pirate = "Korsan"
 pirate_gunner = "TopçuKorsan"
 quartermaster = "Serdümen"
 pirate_captain = "KorsanKaptan"

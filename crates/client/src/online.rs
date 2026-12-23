@@ -1497,6 +1497,13 @@ impl Game {
             Down::Vitals { hp, mp, level, exp } => {
                 if level > self.hero.level {
                     self.level_up(None, now);
+                    let ready = |level| {
+                        let carries = |item| self.ui.carries(item);
+                        crate::ui::promotion_ready(self.hero.profession.0, level, carries)
+                    };
+                    if ready(level) && !ready(self.hero.level) {
+                        self.ui.notice("promote_ready");
+                    }
                 }
                 (self.hero.hp, self.hero.mp, self.hero.level, self.hero.exp) = (hp, mp, level, exp);
             }

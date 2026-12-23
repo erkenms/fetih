@@ -94,6 +94,9 @@ promote_choose = "%s olmak istiyorum."
 promote_later = "Henüz değil."
 promote_done = "Tebrikler! Yeni rütben: %s."
 promote_points = "%s yetenek puanı kazandın."
+# The Quest window: what a rank gives, and the way to its master.
+quest_points = "%s yetenek puanı"
+quest_go = "Git"
 # A sub-class master. The sub-class; what it gives; its study points and the hero's.
 join_offer = "%s olarak yetişmek istersen sana yol gösterebilirim."
 join_gives = "İlk seviyen: %s."

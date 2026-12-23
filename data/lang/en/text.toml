@@ -93,6 +93,9 @@ promote_choose = "I want to be a %s."
 promote_later = "Not yet."
 promote_done = "Congratulations! Your new rank: %s."
 promote_points = "You received %s skill points."
+# The Quest window: what a rank gives, and the way to its master.
+quest_points = "%s skill points"
+quest_go = "Go"
 # A sub-class master. The sub-class; what it gives; its study points and the hero's.
 join_offer = "I can take you on as a %s."
 join_gives = "Your first level: %s."

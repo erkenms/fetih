@@ -19,7 +19,7 @@ const CREST_RISE: f32 = 13.0;
 /// under every other line of a list.
 const BAND: [f32; 3] = [0.012, 0.18, 0.235];
 const FIGHTS_GROUND: [f32; 4] = [0.0, 0.014, 0.042, 0.8];
-const STRIPE: [f32; 4] = [0.005, 0.045, 0.06, 0.55];
+pub(super) const STRIPE: [f32; 4] = [0.005, 0.045, 0.06, 0.55];
 pub(super) const CARD: [f32; 4] = [0.0, 0.006, 0.016, 0.7];
 pub(super) const CARD_EDGE: [f32; 4] = [0.02, 0.1, 0.2, 1.0];
 const TAB: Vec2 = Vec2::new(142.0, 28.0);
