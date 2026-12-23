@@ -183,20 +183,16 @@ impl Ui {
             return;
         };
         let woman = rules::hero::Look::is_female(body);
+        if woman == rules::hero::Look::is_female(self.me_body) {
+            self.refuse("gifts_other_sex");
+            return;
+        }
         let slot = match item {
-            None if woman == (self.me_body <= 2) => {
-                self.notice(if woman {
-                    "gifts_to_men"
-                } else {
-                    "flowers_to_women"
-                });
-                return;
-            }
             None => None,
             Some(item) => {
                 let present = data::get().item(item).and_then(|i| i.present);
                 if present.is_some_and(|p| p.kind.for_woman() != woman) {
-                    self.notice(if woman {
+                    self.refuse(if woman {
                         "gifts_to_men"
                     } else {
                         "flowers_to_women"
