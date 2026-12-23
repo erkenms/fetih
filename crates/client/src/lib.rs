@@ -5918,6 +5918,15 @@ impl Game {
         }
     }
 
+    /// The vortex can't jump: it walks there.
+    fn afoot(&self, action: Action, now: f64) -> Action {
+        if action == Action::Jump && self.hero.vortex(now) {
+            Action::Move
+        } else {
+            action
+        }
+    }
+
     fn steer_to(&mut self, action: Action, pos: Vec2) {
         self.pending_jump_mark = (action == Action::Jump).then_some(pos);
         match action {
@@ -5928,7 +5937,7 @@ impl Game {
         }
     }
 
-    fn steer(&mut self, mods: ModifiersState, mouse: Option<Vec2>) {
+    fn steer(&mut self, mods: ModifiersState, mouse: Option<Vec2>, now: f64) {
         if self.steer_by_keys(mods.alt_key()) {
             self.drag_mark = None;
             return;
@@ -5938,6 +5947,7 @@ impl Game {
             && let Some(action) = self.resolve(Binding::new(button, mods))
             && action != Action::Turn
         {
+            let action = self.afoot(action, now);
             let jump = action == Action::Jump;
             if !jump && !matches!(action, Action::Move | Action::Charge) {
                 self.drag_mark = None;
@@ -6028,6 +6038,7 @@ impl Game {
                 self.target = None;
                 self.landing_action = None;
                 self.held = Some(button);
+                let action = self.afoot(action, now);
                 self.steer_to(action, pos);
                 if matches!(action, Move | Charge) {
                     self.mark_walk(pos, now);
@@ -7798,6 +7809,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
         game.steer(
             ModifiersState::empty(),
             game.game_mouse(&game.camera(args.size)),
+            now,
         );
         game.update(now);
         gfx.receive();
@@ -8298,7 +8310,7 @@ impl App {
             return;
         };
         let now = self.now();
-        self.game.steer(self.mods, self.cursor_world());
+        self.game.steer(self.mods, self.cursor_world(), now);
         self.game.update(now);
         let Some(s) = &mut self.state else { return };
         s.gfx.receive();
@@ -8786,15 +8798,16 @@ fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
     assert_eq!(game.held, Some(Button::Mouse(MouseButton::Left)));
 
     // Brief Ctrl release while holding Left must not trap the hero in a walk once Ctrl returns.
-    game.steer(ModifiersState::empty(), Some(game.hero.pos + dir));
+    game.steer(ModifiersState::empty(), Some(game.hero.pos + dir), 200.0);
     assert!(game.hero.has_walk_order());
-    game.steer(mods, Some(game.hero.pos + dir));
+    game.steer(mods, Some(game.hero.pos + dir), 200.0);
     assert!(!game.hero.has_walk_order());
 
     // Continue holding Ctrl+Left past landing: next jump still launches right at touchdown.
     let second = (1..=160).find_map(|k| {
-        game.steer(mods, Some(game.hero.pos + dir));
-        game.update(200.0 + f64::from(k) * 16.0);
+        let now = 200.0 + f64::from(k) * 16.0;
+        game.steer(mods, Some(game.hero.pos + dir), now);
+        game.update(now);
         let dest = game.hero.jump_dest()?;
         (game.hero.cell != start).then_some((game.hero.cell, dest))
     });
@@ -8815,21 +8828,21 @@ fn floor_click_marks_walk_and_jump_landings() {
     assert_eq!(game.click_marks[0].pos, walk_to);
 
     // Holding still briefly does not activate the drag ring (no pop-in on slow clicks).
-    game.steer(plain, Some(walk_to + Vec2::X * 4.0));
+    game.steer(plain, Some(walk_to + Vec2::X * 4.0), 150.0);
     game.update(150.0);
     assert_eq!(game.click_marks.len(), 1);
     assert!(!game.drag_active);
 
     // Dragging past the threshold activates the single live brass ring without emitting a trail.
     let dragged = walk_to + Vec2::X * 80.0;
-    game.steer(plain, Some(dragged));
+    game.steer(plain, Some(dragged), 160.0);
     game.update(160.0);
     assert_eq!(game.click_marks.len(), 1);
     assert!(game.drag_active);
     let mark = game.drag_mark.map(|(at, _, jump)| (at, jump));
     assert_eq!(mark, Some((dragged, false)));
     game.mouse_release(MouseButton::Left, Some(dragged), 170.0);
-    game.steer(plain, Some(dragged));
+    game.steer(plain, Some(dragged), 200.0);
     game.update(CLICK_WALK_MS + 200.0);
     assert!(game.click_marks.is_empty());
     assert!(game.drag_mark.is_none());
@@ -9748,6 +9761,33 @@ fn a_held_attack_key_goes_on_to_the_next_foe() {
     game.target = None;
     game.update(2100.0);
     assert_eq!(game.target, None);
+}
+
+#[test]
+fn a_jump_in_the_vortex_walks() {
+    let Some(mut game) = maxed(3) else { return };
+    place(&mut game, &[]);
+    let (start, mods) = (game.hero.cell, ModifiersState::CONTROL);
+    let to = game.world.cell_to_world(start + IVec2::new(8, 0));
+    let off = game.world.cell_to_world(start + IVec2::new(4, 0));
+    game.hero.vortex_until = 1000.0;
+    game.mouse_press(MouseButton::Left, mods, Some(to), 0.0);
+    assert!(game.pending_jump_mark.is_none() && game.click_marks.len() == 1);
+    for k in 1..60 {
+        let now = f64::from(k) * 16.0;
+        game.steer(mods, Some(to), now);
+        game.update(now);
+        assert!(!game.hero.airborne());
+    }
+    assert!(game.hero.pos.distance(to) < off.distance(to));
+    // Held on past its end, it jumps again.
+    let jumps = (0..60).any(|k| {
+        let now = 1000.0 + f64::from(k) * 16.0;
+        game.steer(mods, Some(off), now);
+        game.update(now);
+        game.hero.airborne()
+    });
+    assert!(jumps);
 }
 
 #[test]

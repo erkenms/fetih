@@ -1292,7 +1292,7 @@ impl Hero {
         }
         if let Some((to, leap)) = self.far.take() {
             self.searched = None;
-            if leap && !self.dead() {
+            if leap && !self.dead() && !self.vortex(now) {
                 self.route.clear();
                 self.hops = world.hops(self.pos, to).into();
             } else {
