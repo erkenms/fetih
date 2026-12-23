@@ -136,7 +136,7 @@ fn percent(value: f32) -> String {
 fn gear_page(alt: bool) -> &'static str {
     if alt { "0-428" } else { "0-135" }
 }
-/// The windows' frame (`Main3_RoleBG` painted again, `pack/art.py`), in the client's pixels.
+/// The windows' frame (`Main3_RoleBG` painted again), in the client's pixels.
 /// Between its corners (left, top, right, bottom) the key pattern repeats, a turn of it
 /// `PANEL_TURN` long: one from `x` for the top and bottom, `PANEL_TURNS` at once from `y` for
 /// the sides, where the brass has no nicks to repeat.
@@ -2350,7 +2350,7 @@ impl Ui {
         let icons = std::thread::spawn(move || tq::map::AniTable::parse(&icons));
         let ring = vfs
             .read("art/orb_frame.png")
-            .context("no art/orb_frame.png in the pack (pack files)")?;
+            .context("no art/orb_frame.png in the pack (cargo run -p pack)")?;
         let orbs = Orbs::new(ring);
         let ani = |file: &str| vfs.read(file).map(|d| tq::map::ani(&d)).unwrap_or_default();
         let first = |frames: Option<Vec<String>>| frames.and_then(|f| f.into_iter().next());

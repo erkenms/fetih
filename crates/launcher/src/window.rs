@@ -70,7 +70,7 @@ impl Art {
     pub fn load() -> Result<Self> {
         let picture = |bytes: &[u8]| -> Result<RgbaImage> {
             Ok(image::load_from_memory(bytes)
-                .context("built without its art (pack launcher)")?
+                .context("built without its art (assets/game/launcher)")?
                 .into_rgba8())
         };
         let font = |bytes: &[u8]| {

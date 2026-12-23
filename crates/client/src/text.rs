@@ -92,7 +92,7 @@ impl Face {
     fn open(vfs: &Vfs, path: &'static str) -> Result<Self> {
         Self::parsed(path, || {
             vfs.read(path)
-                .with_context(|| format!("no {path}; run `cargo run -p pack files`"))
+                .with_context(|| format!("no {path}; run `cargo run --release -p pack`"))
         })
     }
 

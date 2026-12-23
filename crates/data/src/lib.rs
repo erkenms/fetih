@@ -200,7 +200,7 @@ pub struct MapId(u16);
 pub struct Map {
     pub key: String,
     pub name: String,
-    /// The client map it's drawn with: its file's name, as in `assets/maps.txt`.
+    /// The client map it's drawn with: its file's name, as in `crates/pack/maps.txt`.
     pub art: String,
     pub peaceful: bool,
     pub clouds: bool,

@@ -61,7 +61,7 @@ struct Args {
     shot: Option<PathBuf>,
     frames: Option<PathBuf>,
     /// Adds every texture the shot loaded to this file, a path a line (`pack` bakes the
-    /// interface's, `assets/ui.txt`).
+    /// interface's, `crates/pack/ui.txt`).
     textures: Option<PathBuf>,
     size: (u32, u32),
     script: String,

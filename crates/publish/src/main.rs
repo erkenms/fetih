@@ -1,4 +1,4 @@
-//! Keeps the build's inputs in the private bucket and publishes the game to the public one.
+//! Keeps `assets/` in the private bucket and publishes the game to the public one.
 //! A bucket's endpoint and token come from `R2_ENDPOINT`, `R2_KEY_ID` and `R2_SECRET`, the key
 //! that signs from `FETIH_SIGNING_KEY`; `--store DIR/` works in a folder instead.
 
@@ -10,8 +10,7 @@ use launcher::manifest::{hex, keys, unhex};
 use publish::store::{FRESH, Store};
 use publish::{inputs, release};
 
-const USAGE: &str =
-    "publish push [--delete] [FOLDER...]      upload what changed of the build's inputs
+const USAGE: &str = "publish push [--delete] [FOLDER...]      upload what changed in assets/
 publish pull [--force] [FOLDER...]       download what is missing of them
 publish release [--pack DIR] [--client PLATFORM=DIR]... [--launcher PLATFORM=DIR]...
                 [--args \"ARGS\"] [--level N]  publish these; the rest stays as it is
@@ -21,7 +20,7 @@ publish prune [--keep 5] [--days 14] [--delete]  name, or remove, what is no lon
 publish key FILE                         make the key that signs
 all: [--store BUCKET|DIR/]";
 
-const PRIVATE: &str = "fetih-private";
+const PRIVATE: &str = "sources";
 const PUBLIC: &str = "fetih-public";
 
 fn signing_key() -> Result<SigningKey> {

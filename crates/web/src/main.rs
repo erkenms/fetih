@@ -243,7 +243,7 @@ impl Site {
             return Ok(None);
         }
         let file = if path.starts_with("/art/") {
-            self.root.join("art").join(name)
+            self.root.join("../assets/game/web").join(name)
         } else if matches!(name, "site.css" | "clock.js" | "profile.js") {
             self.root.join(name)
         } else {
@@ -720,7 +720,6 @@ mod tests {
             "/hesap",
             "/karakter/yok",
             "/text.toml",
-            "/art.py",
             "/art/../text.toml",
             "/../Cargo.toml",
             "/pages/hesap.html",

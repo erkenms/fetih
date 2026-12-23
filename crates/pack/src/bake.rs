@@ -1,10 +1,8 @@
 //! Textures redrawn bigger by an AI upscaler (`upscale.py`): maps and 3D models at twice their
-//! size, the interface at four times (the model's own), as big as 4K draws them. A copy is kept
-//! by what went into the model, in `build/upscale`, so a texture is only ever upscaled once,
-//! and a stopped bake goes on where it was.
+//! size, the interface at four times (the model's own), as big as 4K draws them.
 
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 
 use anyhow::{Context, Result, bail};
@@ -12,11 +10,13 @@ use image::{RgbaImage, imageops};
 use tq::Vfs;
 use tq::tex::Rgba;
 
+use crate::dds;
+
 /// Ground tiles, painted and photographic, keep their grain and gain detail with it.
 const MODEL: &str = "4xNomos2_realplksr_dysample.pth";
 /// Texels a ground tile borrows from each neighbour, so the model sees across the seam.
 const MARGIN: u32 = 24;
-/// Textures upscaled between saving copies; the model loads again for each batch, in 2 s.
+/// Textures upscaled between saving them; the model loads again for each batch, in 2 s.
 const BATCH: usize = 200;
 /// Texels of the neighbours a ground tile's copy keeps around it, so filtering at its edge
 /// reads what's really next to it: clamped there, the tiles showed a line where they met.
@@ -74,185 +74,89 @@ pub fn grids(maps: &[(&[Option<String>], u32)]) -> HashMap<String, Grid> {
         .collect()
 }
 
-pub struct Baked {
-    /// The copy: bigger than the original, with `border` texels of its neighbours around it.
-    pub file: PathBuf,
-    pub border: u32,
-}
-
-struct Job {
-    path: String,
-    margin: u32,
-    times: u32,
-    /// The model's input, and its copies, are kept by this name.
-    name: String,
-}
-
-/// Upscales the textures (each with its ground grid, if it's a ground tile) that have no copy
-/// yet, to `times` their size (2 or 4), and returns every copy there is, by path.
-pub fn bake(
-    vfs: &Vfs,
-    textures: &[(String, Option<Grid>)],
-    times: u32,
-    tool: &Path,
-    cache: &Path,
-) -> Result<HashMap<String, Baked>> {
-    let (input, output, done) = (cache.join("in"), cache.join("out"), cache.join("done"));
-    // A copy in BC7 alone is enough, which is all a build machine without the model has; and a
-    // picture refused once is so again.
-    let bc7 = cache.join("bc7");
-    let copy =
-        |name: &str| done.join(name).exists() || bc7.join(name).with_extension("bc7").exists();
-    let known = |name: &str| copy(name) || bc7.join(name).with_extension("none").exists();
-    for d in [&input, &output, &done] {
+/// Upscales the textures (each with its ground grid, if it's a ground tile) into the game
+/// folder, to `times` their size (2 or 4). One the model can't redraw stays out.
+pub fn bake(vfs: &Vfs, textures: &[(String, Option<Grid>)], times: u32, root: &Path) -> Result<()> {
+    let cache = root.join("build/upscale");
+    let _ = std::fs::remove_dir_all(&cache);
+    let (input, output) = (cache.join("in"), cache.join("out"));
+    for d in [&input, &output] {
         std::fs::create_dir_all(d)?;
     }
-    // Maps' copies are named as before copies came in other sizes.
-    let salt = if times == 2 {
-        MODEL.to_string()
-    } else {
-        format!("{MODEL} {times}")
-    };
     let mut decoded: HashMap<String, Option<Rgba>> = HashMap::new();
-    let mut jobs = Vec::new();
-    for (path, grid) in textures {
-        let Some(img) = decode_cached(vfs, &mut decoded, path).cloned() else {
-            continue;
-        };
-        // Below 8 texels the model has nothing to work with and pads it into a smear.
-        if img.width < 8 || img.height < 8 {
-            continue;
-        }
-        let (img, margin) = match grid {
-            Some(grid) => (bordered(vfs, &mut decoded, &img, grid), MARGIN),
-            None => (img, 0),
-        };
-        let img = bleed(&img);
-        let name = format!("{:016x}.png", fnv(salt.as_bytes(), &img));
-        if !known(&name) && !input.join(&name).exists() {
-            RgbaImage::from_raw(img.width, img.height, img.pixels)
+    let started = std::time::Instant::now();
+    // In batches, so textures land as they're made and a stopped run goes on where it was.
+    for (i, batch) in textures.chunks(BATCH).enumerate() {
+        let mut jobs = Vec::new();
+        for (path, grid) in batch {
+            let Some(img) = decode_cached(vfs, &mut decoded, path).cloned() else {
+                continue;
+            };
+            // Below 8 texels the model has nothing to work with and pads it into a smear.
+            if img.width < 8 || img.height < 8 {
+                continue;
+            }
+            let (img, margin) = match grid {
+                Some(grid) => (bordered(vfs, &mut decoded, &img, grid), MARGIN),
+                None => (img, 0),
+            };
+            let img = bleed(&img);
+            let name = format!("{i}-{}.png", jobs.len());
+            RgbaImage::from_raw(img.width, img.height, img.pixels.clone())
                 .unwrap()
                 .save(input.join(&name))?;
+            jobs.push((path, img, margin, name));
         }
-        jobs.push(Job {
-            path: path.clone(),
-            margin,
-            times,
-            name,
-        });
-    }
-
-    // Textures with the same pixels share a copy.
-    let mut seen = std::collections::HashSet::new();
-    let todo: Vec<&Job> = jobs
-        .iter()
-        .filter(|j| !known(&j.name) && seen.insert(&j.name))
-        .collect();
-    if !todo.is_empty() {
-        println!("{} of {} textures to upscale", todo.len(), jobs.len());
-    }
-    let started = std::time::Instant::now();
-    // In batches, so copies land as they're made and a stopped bake loses little; a batch's
-    // copies are finished while the model works on the next.
-    let mut last: &[&Job] = &[];
-    for (i, batch) in todo.chunks(BATCH).enumerate() {
-        let queue: String = batch.iter().map(|j| format!("{}\n", j.name)).collect();
+        let queue: String = jobs.iter().map(|(.., name)| format!("{name}\n")).collect();
         std::fs::write(cache.join("queue.txt"), queue)?;
-        let mut model = Command::new(tool.join("venv/bin/python"))
+        let python = root.join("build/tools/venv/bin/python");
+        let model = Command::new(&python)
             .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("upscale.py"))
             .args([
                 cache.join("queue.txt"),
                 input.clone(),
                 output.clone(),
-                tool.join("models").join(MODEL),
+                root.join("assets/originals/upscaler").join(MODEL),
             ])
-            .spawn()
-            .with_context(|| {
-                format!(
-                    "{} pictures aren't upscaled, and {} has no upscaler",
-                    todo.len(),
-                    tool.display()
-                )
-            })?;
-        finish_all(last, &input, &output, &done);
-        if !model.wait()?.success() {
+            .status()
+            .with_context(|| format!("no upscaler in {} (setup.sh)", python.display()))?;
+        if !model.success() {
             bail!("upscale.py failed");
         }
-        last = batch;
-        let made = (i * BATCH).min(todo.len());
-        if made > 0 {
-            let left = started.elapsed().as_secs_f64() / made as f64 * (todo.len() - made) as f64;
-            println!(
-                "{made} of {} upscaled, about {} min left",
-                todo.len(),
-                (left / 60.0).round()
-            );
-        }
-    }
-    finish_all(last, &input, &output, &done);
-    Ok(jobs
-        .into_iter()
-        .filter(|j| copy(&j.name))
-        .map(|j| {
-            let border = if j.margin > 0 { BORDER } else { 0 };
-            (
-                j.path,
-                Baked {
-                    file: done.join(&j.name),
-                    border,
-                },
-            )
-        })
-        .collect())
-}
-
-/// Finishes the model's pictures into copies, on every core.
-fn finish_all(jobs: &[&Job], input: &Path, output: &Path, done: &Path) {
-    if jobs.is_empty() {
-        return;
-    }
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    std::thread::scope(|s| {
-        for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
-            s.spawn(|| {
-                while let Some(job) =
-                    jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
-                {
-                    let (Ok(img), Ok(big)) = (
-                        image::open(input.join(&job.name)),
-                        image::open(output.join(&job.name)),
-                    ) else {
-                        eprintln!("{}: no picture from the model", job.path);
-                        continue;
-                    };
-                    let img = img.to_rgba8();
-                    let (width, height) = img.dimensions();
-                    let pixels = img.into_raw();
-                    let img = Rgba {
-                        width,
-                        height,
-                        pixels,
-                    };
-                    match finish(&img, job.margin, job.times, &big.to_rgb8()) {
-                        Some(copy) if copy.save(done.join(&job.name)).is_ok() => {
-                            let _ = std::fs::remove_file(output.join(&job.name));
-                        }
-                        Some(_) => eprintln!("{}: can't save its copy", job.path),
-                        None => {
-                            eprintln!(
-                                "{} came back as another picture; it stays as it was",
-                                job.path
-                            );
-                            let kept = done.with_file_name("bc7");
-                            let _ = std::fs::create_dir_all(&kept);
-                            let none = kept.join(&job.name).with_extension("none");
-                            let _ = std::fs::write(none, "");
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
+                s.spawn(|| {
+                    while let Some((path, img, margin, name)) =
+                        jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+                    {
+                        let Ok(big) = image::open(output.join(name)) else {
+                            eprintln!("{path}: no picture from the model");
+                            continue;
+                        };
+                        let Some(copy) = finish(img, *margin, times, &big.to_rgb8()) else {
+                            eprintln!("{path} came back as another picture; it stays as it was");
+                            continue;
+                        };
+                        let border = if *margin > 0 { BORDER } else { 0 };
+                        let file = dds::place(&root.join("assets/game"), path);
+                        if let Err(e) = dds::write(&file, copy, border, times, false) {
+                            eprintln!("{path}: {e}");
                         }
                     }
-                }
-            });
-        }
-    });
+                });
+            }
+        });
+        let made = (i * BATCH + batch.len()) as f64;
+        let left = started.elapsed().as_secs_f64() / made * (textures.len() as f64 - made);
+        println!(
+            "{made} of {} upscaled, about {} min left",
+            textures.len(),
+            (left / 60.0).round()
+        );
+    }
+    std::fs::remove_dir_all(cache)?;
+    Ok(())
 }
 
 /// The model's 4× picture brought to `times` (2 or 4), with the original's alpha, cut down to
@@ -332,19 +236,6 @@ fn keep_tone(copy: &image::RgbImage, img: &Rgba, times: u32) -> image::RgbImage 
             [0, 1, 2].map(|i| ((c[i] + a[i] - b[i]) * 255.0).round().clamp(0.0, 255.0) as u8),
         )
     })
-}
-
-fn fnv(salt: &[u8], img: &Rgba) -> u64 {
-    let mut h: u64 = 0xcbf29ce484222325;
-    for &b in salt
-        .iter()
-        .chain(&img.width.to_le_bytes())
-        .chain(&img.height.to_le_bytes())
-        .chain(&img.pixels)
-    {
-        h = (h ^ b as u64).wrapping_mul(0x100000001b3);
-    }
-    h
 }
 
 /// Whether the copy, shrunk back, looks like the original: a copy that came back as another

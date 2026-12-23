@@ -19,18 +19,12 @@ pub fn pack_dir() -> PathBuf {
 }
 
 /// The original files `pack` builds from, which we use of the Windows client (5939): `FETIH_CLIENT`, else
-/// `build/originals`, unpacked from the archive `pack originals` made.
+/// `assets/originals`.
 pub fn client_dir() -> PathBuf {
     std::env::var_os("FETIH_CLIENT").map_or_else(
-        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../build/originals"),
+        || Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/originals"),
         PathBuf::from,
     )
-}
-
-/// The Mac client (1383), whose `data/role` has the hero creation screens' art the Windows
-/// client keeps in Flash: `FETIH_MAC_CLIENT`, else beside the originals.
-pub fn mac_client_dir() -> PathBuf {
-    std::env::var_os("FETIH_MAC_CLIENT").map_or_else(|| client_dir().join("mac"), PathBuf::from)
 }
 
 /// An `.ini` as sections of lowercase keys; a section's name ends at its `]`.

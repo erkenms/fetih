@@ -1,4 +1,4 @@
-# Interface pictures pack ui bakes at 4x: what the client loaded with every window open
+# Interface pictures `pack take` upscales at 4x: what the client loaded with every window open
 # (--textures), interface folders only. A picture whose copy came out wrong stays out,
 # commented, with why.
 data/interface/Auction/FitPic.dds

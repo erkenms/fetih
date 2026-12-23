@@ -170,10 +170,7 @@ impl Vfs {
             .filter(|path| path.exists())
             .collect();
         if packages.is_empty() && !root.join("ini/gui.ini").exists() {
-            bail!(
-                "no client files in {} (unpack originals.zip there)",
-                root.display()
-            );
+            bail!("no client files in {}", root.display());
         }
         let mut loose = HashMap::new();
         let client_root = if root.join("C3.WDF").exists() || root.join("INI/GUI.INI").exists() {

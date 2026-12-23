@@ -1,7 +1,7 @@
 //! What the game is built from, in the private bucket under the paths it has here.
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 
 use anyhow::{Context, Result, ensure};
@@ -9,59 +9,31 @@ use launcher::install::each;
 
 use crate::store::{FRESH, Held, Store, md5, walk};
 
-/// Its folders, by their names in the bucket.
-pub const NAMES: [&str; 8] = [
-    // The clients' files we use.
-    "originals",
-    // Finished upscaled copies: as pictures, and in BC7, which is all a build without the
-    // pictures needs. `bc7` last: `pack` takes it when it is the newer.
-    "done",
-    "bc7",
-    // Our own art as the game draws it, and as painted.
-    "art",
-    "sources",
-    "fonts",
-    "launcher",
-    // The upscaler's.
-    "models",
-];
+/// Its folders of `assets/`: what everything was made from, and every finished asset.
+pub const NAMES: [&str; 2] = ["originals", "game"];
 
 const REQUESTS: usize = 32;
 
-fn folder(root: &Path, name: &str) -> PathBuf {
-    let build = root.join("build");
-    match name {
-        "done" | "bc7" => build.join("upscale").join(name),
-        "art" => root.join("art"),
-        // Beside `art`, which may be a link.
-        "sources" => {
-            let art = root.join("art");
-            art.canonicalize().unwrap_or(art).with_file_name("sources")
-        }
-        "models" => build.join("tools/models"),
-        _ => build.join(name),
-    }
-}
-
-fn chosen(names: &[String]) -> Result<Vec<&'static str>> {
+fn chosen(names: &[String]) -> Result<Vec<&str>> {
     for name in names {
+        let folder = name.split('/').next().unwrap();
         ensure!(
-            NAMES.contains(&name.as_str()),
+            NAMES.contains(&folder),
             "no {name}; there are {}",
             NAMES.join(", ")
         );
     }
-    Ok(NAMES
-        .into_iter()
-        .filter(|n| names.is_empty() || names.iter().any(|name| name == n))
-        .collect())
+    if names.is_empty() {
+        return Ok(NAMES.to_vec());
+    }
+    Ok(names.iter().map(String::as_str).collect())
 }
 
-/// Uploads what is new or changed, all of it or the folders named. What is only in the bucket
+/// Uploads what is new or changed, all of it or the folders named (`game/launcher`). What is only in the bucket
 /// is named, and with `delete` removed.
 pub fn push(store: &Store, root: &Path, names: &[String], delete: bool) -> Result<()> {
     for name in chosen(names)? {
-        let dir = folder(root, name);
+        let dir = root.join("assets").join(name);
         if !dir.exists() {
             println!("{name}: none here");
             continue;
@@ -109,7 +81,7 @@ pub fn push(store: &Store, root: &Path, names: &[String], delete: bool) -> Resul
 /// Downloads what isn't here. A file that differs is named, and with `force` replaced.
 pub fn pull(store: &Store, root: &Path, names: &[String], force: bool) -> Result<()> {
     for name in chosen(names)? {
-        let dir = folder(root, name);
+        let dir = root.join("assets").join(name);
         let held = store.list(&format!("{name}/"))?;
         let got = Mutex::new((0, 0));
         each::<_, anyhow::Error>(held.iter().map(Ok), REQUESTS, |(key, held)| {

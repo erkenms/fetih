@@ -25,7 +25,7 @@ pub struct ArrowArt {
     pub target_effect: Option<String>,
 }
 
-/// The textures with painted words, and ours for them in each language (`pack/art.py`).
+/// The textures with painted words, and ours for them in each language.
 const WORDS: [(&str, [&str; 2]); 7] = [
     (
         "c3/effect/other/shieldblock/3.dds",

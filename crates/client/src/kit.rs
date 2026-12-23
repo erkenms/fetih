@@ -165,7 +165,7 @@ pub fn inset(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
     outline(gfx, f, at, size, BRASS_DARK);
 }
 
-/// A menu button's size, and the one with nothing in it (`pack/art.py`).
+/// A menu button's size, and the one with nothing in it.
 pub const BUTTON: Vec2 = Vec2::new(51.0, 49.0);
 pub const EMPTY_BUTTON: &str = "art/menu_empty.png";
 

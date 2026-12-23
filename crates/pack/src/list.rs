@@ -10,6 +10,8 @@ use rules::hero::{HAIR, Look};
 use tq::Vfs;
 use tq::dbc::{self, Part};
 
+use crate::dds;
+
 /// The crates whose code names art.
 const CODE: [&str; 4] = ["client", "rules", "data", "tq"];
 /// `NpcX.ini`'s 5001 is dressed by the code instead (`role.rs`).
@@ -184,7 +186,7 @@ fn quoted<'a>(text: &'a str, comment: &str) -> Vec<&'a str> {
 /// The files needed, by path in lower case, each with what needs it.
 pub struct Need<'a> {
     vfs: &'a Vfs,
-    pub files: BTreeMap<String, (&'static str, usize)>,
+    pub files: BTreeMap<String, &'static str>,
     missing: Vec<String>,
 }
 
@@ -194,9 +196,11 @@ impl Need<'_> {
         let path = path.trim_start_matches("./").trim_start_matches('/');
         let data = self.vfs.read(path);
         match &data {
-            Some(data) => {
-                let size = data.len();
-                self.files.entry(path.into()).or_insert((what, size));
+            Some(_) => {
+                self.files.entry(path.into()).or_insert(what);
+            }
+            None if self.vfs.hd(path).is_some() => {
+                self.files.entry(path.into()).or_insert(what);
             }
             None if !path.is_empty() => self.missing.push(format!("{what}\t{path}")),
             None => {}
@@ -213,21 +217,15 @@ impl Need<'_> {
     }
 }
 
-/// Writes `build/assets.tsv`, a line a file: its state, what needs it, its size and its path.
-/// Returns the client's files needed.
-pub fn write(vfs: &Vfs, client: &Path, root: &Path, local: &Path) -> Result<Vec<String>> {
-    let (need, sizes) = find(vfs, client, root, local)?;
-    save(&need, &sizes, client, root, local)?;
-    Ok(need.files.into_keys().collect())
+/// The client's path of a finished texture, `dds::place`'s other way.
+pub fn client_path(path: &str) -> &str {
+    let whole = path.strip_suffix(".dds");
+    let named = |p: &&str| [".png", ".jpg", ".tga"].iter().any(|ext| p.ends_with(ext));
+    whole.filter(named).unwrap_or(path)
 }
 
-/// The client's files needed, and the size of each there is.
-pub fn find<'a>(
-    vfs: &'a Vfs,
-    client: &Path,
-    root: &Path,
-    local: &Path,
-) -> Result<(Need<'a>, HashMap<String, u64>)> {
+/// The client's files needed, of those `vfs` has.
+pub fn find<'a>(vfs: &'a Vfs, client: &Path, root: &Path) -> Result<Need<'a>> {
     let names = Names::read(root)?;
     let data = data::get();
     let mut need = Need {
@@ -240,15 +238,12 @@ pub fn find<'a>(
     // Effects, and what the code and `data/` name outright.
     let effects = dbc::effects(&read("ini/3DEffect.dbc")?)?;
     let mut shown: HashSet<String> = effects.keys().filter(|n| names.say(n)).cloned().collect();
-    let mut loose = Vec::new();
-    walk(client, client, &mut loose)?;
-    let sizes: HashMap<String, u64> = loose.into_iter().collect();
-    // The Mac client's and the login's art, which `files` wrote.
-    let mut written = Vec::new();
-    let files = local.join("files");
-    walk(&files, &files, &mut written)?;
-    let written = written.iter().map(|(path, _)| path);
-    for path in names.plain.iter().chain(sizes.keys()).chain(written) {
+    let mut there = Vec::new();
+    for dir in [client, &root.join("assets/game")] {
+        walk(dir, dir, &mut there)?;
+    }
+    let there = there.iter().map(|(path, _)| client_path(path));
+    for path in names.plain.iter().map(String::as_str).chain(there) {
         // Ours, and a pattern that fits every mesh.
         let elsewhere = ["art/", "fonts/", "c3/mesh/"]
             .iter()
@@ -314,7 +309,7 @@ pub fn find<'a>(
     }
     for face in data.npcs.iter().filter_map(|npc| npc.face) {
         let path = format!("art/npc_{face}.png");
-        if !root.join(&path).exists() {
+        if !root.join("assets/game").join(&path).exists() {
             need.missing.push(format!("face\t{path}"));
         }
     }
@@ -606,43 +601,42 @@ pub fn find<'a>(
 
     need.files
         .retain(|path, _| !WORDED.iter().any(|worded| path.starts_with(worded)));
-    Ok((need, sizes))
+    Ok(need)
 }
 
-fn save(
-    need: &Need,
-    loose: &HashMap<String, u64>,
-    client: &Path,
-    root: &Path,
-    local: &Path,
-) -> Result<()> {
+/// Writes `build/assets.tsv`, a line a file of `assets/game` and of the originals it doesn't
+/// use: its state, what needs it, its size and its path.
+pub fn write(client: &Path, root: &Path) -> Result<()> {
+    let game = root.join("assets/game");
+    let vfs = Vfs::open(client)?.with_pack(&root.join("build/pack"));
+    let need = find(&vfs, client, root)?;
+    let mut files = Vec::new();
+    walk(&game, &game, &mut files)?;
     let mut lines: Vec<(&str, &str, u64, String)> = Vec::new();
-    for (path, (what, size)) in &need.files {
-        let state = if crate::repainted(root, path).exists() {
-            "ours"
-        } else if need.vfs.hd(path).is_some() {
-            "upscaled"
-        } else {
-            "original"
+    let mut used = HashSet::new();
+    for (path, size) in files {
+        let data = std::fs::read(game.join(&path))?;
+        let state = match dds::info(&data) {
+            Some(info) if info.ours => "ours",
+            Some(_) => "upscaled",
+            None if std::fs::read(client.join(&path)).is_ok_and(|was| was == data) => "original",
+            None => "ours",
         };
-        lines.push((state, what, *size as u64, path.clone()));
+        let path = client_path(&path).to_string();
+        let what = match path.split('/').next() {
+            Some("art") => "interface",
+            Some("fonts") => "font",
+            Some("web") => "website",
+            Some("launcher" | "icon.png") => "launcher",
+            _ => need.files.get(&path).copied().unwrap_or("nothing"),
+        };
+        lines.push((state, what, size, path.clone()));
+        used.insert(path);
     }
-    for file in std::fs::read_dir(root.join("art"))?.flatten() {
-        let name = file.file_name().to_string_lossy().into_owned();
-        if name.ends_with(".png") {
-            lines.push((
-                "ours",
-                "interface",
-                file.metadata()?.len(),
-                format!("art/{name}"),
-            ));
-        }
-    }
-    // Not the packages themselves, which hold files of both kinds.
-    let unused = loose
-        .iter()
-        .filter(|(path, _)| !need.files.contains_key(*path) && !path.ends_with(".wdf"));
-    lines.extend(unused.map(|(path, &size)| ("unused", "-", size, path.clone())));
+    let mut originals = Vec::new();
+    walk(client, client, &mut originals)?;
+    let unused = originals.into_iter().filter(|(p, _)| !used.contains(p));
+    lines.extend(unused.map(|(path, size)| ("unused", "-", size, path)));
     lines.sort();
 
     let mut out = String::new();
@@ -652,27 +646,32 @@ fn save(
         let sum = sums.entry((state, what)).or_default();
         *sum = (sum.0 + 1, sum.1 + size);
     }
-    let file = local.join("assets.tsv");
+    let file = root.join("build/assets.tsv");
     std::fs::write(&file, out)?;
     for ((state, what), (count, size)) in sums {
-        println!(
-            "{state:9} {what:10} {count:6} files {:8.1} MB",
-            size as f64 / 1e6
-        );
+        let size = size as f64 / 1e6;
+        println!("{state:9} {what:10} {count:6} files {size:8.1} MB");
     }
-    let missing: HashSet<&String> = need.missing.iter().collect();
-    println!("{} named but not in {}", missing.len(), client.display());
+    for path in need.files.keys().filter(|path| !used.contains(*path)) {
+        println!("{path} is needed and not in the game (pack take)");
+    }
+    for name in need.missing.iter().filter(|name| name.starts_with("face")) {
+        println!("no {name}");
+    }
     println!("{}", file.display());
     Ok(())
 }
 
-fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, u64)>) -> Result<()> {
+pub fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, u64)>) -> Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
         if path.is_dir() {
             walk(root, &path, out)?;
         } else {
+            if entry.file_name() == ".DS_Store" {
+                continue;
+            }
             let name = path
                 .strip_prefix(root)?
                 .to_string_lossy()

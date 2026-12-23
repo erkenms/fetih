@@ -2,7 +2,6 @@ target/
 build/
 state/
 .DS_Store
-art
-sources
+assets
 
 __pycache__/
