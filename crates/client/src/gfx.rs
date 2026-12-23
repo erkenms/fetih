@@ -149,6 +149,8 @@ pub struct Frame {
     vertices: Vec<Vertex>,
     indices: Vec<u32>,
     draws: Vec<Draw>,
+    /// No quad joins the draws before this: they may be moved.
+    cut: usize,
     reflections: Vec<(usize, std::ops::Range<u32>, u32)>,
     tex_buf: String,
     /// True if the frame contains 3D/depth-tested draws (roles, effects).
@@ -189,10 +191,27 @@ impl Frame {
         )
     }
 
+    /// Ends the draws so far, and says how many there are.
+    pub fn cut(&mut self) -> usize {
+        self.cut = self.draws.len();
+        self.cut
+    }
+
+    /// Puts the draws from `first` on in the order of `ranges`, which hold them all.
+    pub fn reorder(&mut self, first: usize, ranges: impl Iterator<Item = std::ops::Range<usize>>) {
+        let mut old: Vec<_> = self.draws.drain(first..).map(Some).collect();
+        for range in ranges {
+            for draw in &mut old[range.start - first..range.end - first] {
+                self.draws.extend(draw.take());
+            }
+        }
+    }
+
     pub fn clear(&mut self) {
         self.vertices.clear();
         self.indices.clear();
         self.draws.clear();
+        self.cut = 0;
         self.reflections.clear();
         self.placements.clear();
         self.monster_vertices = 0;
@@ -409,7 +428,7 @@ impl Frame {
         }
         let first = self.indices.len() as u32;
         self.indices.extend([0, 1, 2, 0, 2, 3].map(|i| base + i));
-        if let Some(last) = self.draws.last()
+        if let Some(last) = self.draws[self.cut..].last()
             && last.kind == Kind::Sprite
             && self.draw_tex(last) == texture
             && last.first + last.count == first
@@ -447,7 +466,7 @@ impl Frame {
             (0..verts.len() as u32 / 4).flat_map(|q| [0, 1, 2, 0, 2, 3].map(|i| base + q * 4 + i)),
         );
         let count = self.indices.len() as u32 - first;
-        if let Some(last) = self.draws.last()
+        if let Some(last) = self.draws[self.cut..].last()
             && last.kind == kind
             && self.draw_tex(last) == texture
             && last.first + last.count == first

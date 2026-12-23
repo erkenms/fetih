@@ -60,6 +60,13 @@ const KEY_RAISE: f32 = -1.0;
 /// A spell gone off darkens its slots' wells, the dark draining down from the top until it can
 /// go again; a wait of `COOL_COUNT_MS` or more counts down its seconds over it.
 const COOL_COUNT_MS: f64 = 3000.0;
+/// A window's share of the frame's draws and of the controls.
+struct Layer {
+    name: &'static str,
+    draws: std::ops::Range<usize>,
+    hot: std::ops::Range<usize>,
+}
+
 /// Lies under gear the hero can't wear.
 const UNFIT: [f32; 4] = [0.055, 0.006, 0.01, 0.72];
 /// A spell that made its hero wait this long lights up as it is ready, for so long.
@@ -1018,6 +1025,21 @@ mod inventory_tests {
         ui.action_panel = Some(ActionPanel::Actions);
         ui.chat_key(KeyCode::Escape, "", 0.0);
         assert!(!ui.chat_focused() && ui.action_panel.is_none());
+    }
+
+    #[test]
+    fn escape_closes_the_window_on_top() {
+        let Some(mut game) = crate::test_game() else {
+            return;
+        };
+        let ui = &mut game.ui;
+        ui.exit = false;
+        (ui.bag, ui.subclass) = (true, true);
+        ui.stack = vec!["0-594", "0-153"];
+        ui.escape();
+        assert!(ui.subclass && !ui.bag);
+        ui.escape();
+        assert!(!ui.subclass && !ui.exit);
     }
 
     #[test]
@@ -2138,6 +2160,13 @@ pub struct Ui {
     /// The shop or bank opened the bag, so the bag closes with it.
     shop_bag: bool,
     pub shop_acts: Vec<ShopAct>,
+    /// What the last frame drew, bottom first; each is one window or part of the screen.
+    layers: Vec<Layer>,
+    /// The open windows, the last touched on top.
+    stack: Vec<&'static str>,
+    /// The layer being drawn, and the one that was under the mouse.
+    drawing: Option<&'static str>,
+    under: Option<&'static str>,
     /// The hero's class, level and body, to tell what it can wear.
     wearer: (Profession, u32, u32),
     /// Sounds to play, each where the original's windows play it.
@@ -2583,6 +2612,10 @@ impl Ui {
             shop: None,
             shop_bag: false,
             shop_acts: Vec::new(),
+            layers: Vec::new(),
+            stack: Vec::new(),
+            drawing: None,
+            under: None,
             wearer: (Profession(0), 0, 0),
             sounds: Vec::new(),
             item_acts: Vec::new(),
@@ -2890,6 +2923,8 @@ impl Ui {
         self.pill.under = self
             .control_at(self.mouse)
             .map(|&(_, at, size, _)| (at, size));
+        self.under = self.layer_at(self.mouse);
+        self.layers.clear();
         self.hot.clear();
         f.clear();
         f.snap = dpi;
@@ -2906,21 +2941,8 @@ impl Ui {
         let stats = hero.stats(self.worn_items());
         self.know_hero(hero.level, hero.dead(), &hero.subclasses);
 
-        // Each window shows once its pictures are in, so its words never come before its frame.
-        let snap_window = |gfx: &mut Gfx,
-                           f: &mut Frame,
-                           name: &str,
-                           at: Option<Vec2>,
-                           draw: &mut dyn FnMut(&mut Gfx, &mut Frame)| {
-            let window = gfx.begin_window(f, name);
-            let prev = at.and_then(|p| f.set_snap_origin(p));
-            draw(gfx, f);
-            f.restore_snap_origin(prev);
-            gfx.end_window(f, window);
-        };
-
-        snap_window(gfx, f, "chat", None, &mut |gfx, f| {
-            self.chat(gfx, f, dpi, now);
+        self.layer(gfx, f, "chat", None, |ui, gfx, f| {
+            ui.chat(gfx, f, dpi, now);
         });
         if let Some(at) = self.at("0-menu") {
             self.menu_grip.draw(gfx, f, at);
@@ -2965,17 +2987,17 @@ impl Ui {
             }
         }
         self.orbs.danger(gfx, f, self.screen, now);
-        snap_window(gfx, f, "skills", None, &mut |gfx, f| {
-            self.skill_row(gfx, f, dpi, now);
+        self.layer(gfx, f, "skills", None, |ui, gfx, f| {
+            ui.skill_row(gfx, f, dpi, now);
         });
-        snap_window(gfx, f, "items", None, &mut |gfx, f| {
-            self.item_bar(gfx, f, dpi, now);
+        self.layer(gfx, f, "items", None, |ui, gfx, f| {
+            ui.item_bar(gfx, f, dpi, now);
         });
-        snap_window(gfx, f, "view button", None, &mut |gfx, f| {
-            self.view_button(gfx, f);
+        self.layer(gfx, f, "view button", None, |ui, gfx, f| {
+            ui.view_button(gfx, f);
         });
-        snap_window(gfx, f, "xp", None, &mut |gfx, f| {
-            self.xp_hud(gfx, f, hero, active_xp, xp_skills, dpi, now);
+        self.layer(gfx, f, "xp", None, |ui, gfx, f| {
+            ui.xp_hud(gfx, f, hero, active_xp, xp_skills, dpi, now);
         });
         // Over the rows.
         self.orbs.update(
@@ -3000,13 +3022,13 @@ impl Ui {
         ));
         self.hot
             .push(("0-orb".into(), self.screen - shown, shown, false));
-        snap_window(gfx, f, "minimap", None, &mut |gfx, f| {
-            self.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world), dpi);
+        self.layer(gfx, f, "minimap", None, |ui, gfx, f| {
+            ui.minimap(gfx, f, hero.run, world, hero.pos, &hero.trail(world), dpi);
         });
         let mut cards = cards;
-        snap_window(gfx, f, "cards", None, &mut |gfx, f| {
+        self.layer(gfx, f, "cards", None, |ui, gfx, f| {
             if let Some(mut cards) = cards.take() {
-                if self.gifts.free(hero.level) {
+                if ui.gifts.free(hero.level) {
                     cards.push(cards::Card {
                         face: cards::Face::Free,
                         name: data::text(if hero.body <= 2 {
@@ -3021,16 +3043,16 @@ impl Ui {
                 let has_luck = cards
                     .iter()
                     .any(|c| c.face == cards::Face::Lucky && c.left.is_some());
-                let lucky = self.show_cards(gfx, f, cards, hero.body <= 2, now);
+                let lucky = ui.show_cards(gfx, f, cards, hero.body <= 2, now);
                 let animate = if has_luck {
-                    self.lucky_finish = effects
+                    ui.lucky_finish = effects
                         .period(models.0, "Lucky")
                         .map(|p| now + p - (now % p));
                     true
-                } else if self.lucky_finish.is_some_and(|end| now < end) {
+                } else if ui.lucky_finish.is_some_and(|end| now < end) {
                     true
                 } else {
-                    self.lucky_finish = None;
+                    ui.lucky_finish = None;
                     false
                 };
                 if animate {
@@ -3040,6 +3062,7 @@ impl Ui {
                 }
             }
         });
+        let windows = self.layers.len();
         if self.sheet.is_some() {
             self.open_lower("131");
         }
@@ -3063,9 +3086,9 @@ impl Ui {
         }
         let sheet_at = self.at("0-131");
         let mut figure = Some(figure);
-        snap_window(gfx, f, "0-131", sheet_at, &mut |gfx, f| {
-            self.draw_sheet(gfx, f, hero, &stats, dpi);
-            if let Some((feet, alt)) = self.figure()
+        self.layer(gfx, f, "0-131", sheet_at, |ui, gfx, f| {
+            ui.draw_sheet(gfx, f, hero, &stats, dpi);
+            if let Some((feet, alt)) = ui.figure()
                 && let Some(figure) = figure.take()
             {
                 figure(gfx, f, effects, feet, alt);
@@ -3073,9 +3096,9 @@ impl Ui {
         });
         let view_at = self.at("0-258");
         let mut view_figure = Some(view_figure);
-        snap_window(gfx, f, "0-258", view_at, &mut |gfx, f| {
-            self.view_window(gfx, f, dpi);
-            if let Some(feet) = self.view_figure()
+        self.layer(gfx, f, "0-258", view_at, |ui, gfx, f| {
+            ui.view_window(gfx, f, dpi);
+            if let Some(feet) = ui.view_figure()
                 && let Some(view_figure) = view_figure.take()
             {
                 view_figure(gfx, f, effects, feet);
@@ -3084,113 +3107,114 @@ impl Ui {
 
         if self.bag {
             let bag_at = self.at("0-153");
-            snap_window(gfx, f, "0-153", bag_at, &mut |gfx, f| {
-                self.bag_window(gfx, f, hero, dpi);
+            self.layer(gfx, f, "0-153", bag_at, |ui, gfx, f| {
+                ui.bag_window(gfx, f, hero, dpi);
             });
         }
 
         let team_at = self.at("0-141");
-        snap_window(gfx, f, "0-141", team_at, &mut |gfx, f| {
-            self.team_window(gfx, f, dpi);
+        self.layer(gfx, f, "0-141", team_at, |ui, gfx, f| {
+            ui.team_window(gfx, f, dpi);
         });
         let trade_at = self.at("0-137");
-        snap_window(gfx, f, "0-137", trade_at, &mut |gfx, f| {
-            self.trade_window(gfx, f, hero, dpi, now);
+        self.layer(gfx, f, "0-137", trade_at, |ui, gfx, f| {
+            ui.trade_window(gfx, f, hero, dpi, now);
         });
         let shop_at = self.at("0-152");
-        snap_window(gfx, f, "0-152", shop_at, &mut |gfx, f| {
-            self.shop_window(gfx, f, dpi);
+        self.layer(gfx, f, "0-152", shop_at, |ui, gfx, f| {
+            ui.shop_window(gfx, f, dpi);
         });
         let bank_at = self.at("0-bank");
-        snap_window(gfx, f, "0-bank", bank_at, &mut |gfx, f| {
-            self.bank_window(gfx, f, dpi, now);
+        self.layer(gfx, f, "0-bank", bank_at, |ui, gfx, f| {
+            ui.bank_window(gfx, f, dpi, now);
         });
         let booth_at = self.at("0-booth");
-        snap_window(gfx, f, "0-booth", booth_at, &mut |gfx, f| {
-            self.booth_window(gfx, f, dpi, now);
+        self.layer(gfx, f, "0-booth", booth_at, |ui, gfx, f| {
+            ui.booth_window(gfx, f, dpi, now);
         });
-        snap_window(gfx, f, "broadcast banner", None, &mut |gfx, f| {
-            self.broadcast_banner(gfx, f, effects, models.0, dpi, now);
+        self.layer(gfx, f, "broadcast banner", None, |ui, gfx, f| {
+            ui.broadcast_banner(gfx, f, effects, models.0, dpi, now);
         });
         let broadcast_at = self.at("0-broadcast");
-        snap_window(gfx, f, "0-broadcast", broadcast_at, &mut |gfx, f| {
-            self.broadcast_window(gfx, f, dpi, now);
+        self.layer(gfx, f, "0-broadcast", broadcast_at, |ui, gfx, f| {
+            ui.broadcast_window(gfx, f, dpi, now);
         });
         let face_at = self.at("0-212");
-        snap_window(gfx, f, "0-212", face_at, &mut |gfx, f| {
-            self.face_window(gfx, f, dpi);
+        self.layer(gfx, f, "0-212", face_at, |ui, gfx, f| {
+            ui.face_window(gfx, f, dpi);
         });
         let bless_at = self.at("0-426");
-        snap_window(gfx, f, "0-426", bless_at, &mut |gfx, f| {
-            self.bless_window(gfx, f, effects, models.0, dpi, now);
+        self.layer(gfx, f, "0-426", bless_at, |ui, gfx, f| {
+            ui.bless_window(gfx, f, effects, models.0, dpi, now);
         });
         let noble_at = self.at("0-noble");
-        snap_window(gfx, f, "0-noble", noble_at, &mut |gfx, f| {
-            self.noble_window(gfx, f, hero.body <= 2, dpi, now);
+        self.layer(gfx, f, "0-noble", noble_at, |ui, gfx, f| {
+            ui.noble_window(gfx, f, hero.body <= 2, dpi, now);
         });
         let gift_at = self.at("0-gift");
-        snap_window(gfx, f, "0-gift", gift_at, &mut |gfx, f| {
-            self.gift_window(gfx, f, hero.body <= 2, dpi);
+        self.layer(gfx, f, "0-gift", gift_at, |ui, gfx, f| {
+            ui.gift_window(gfx, f, hero.body <= 2, dpi);
         });
         let arena_at = self.at("0-402");
-        snap_window(gfx, f, "0-402", arena_at, &mut |gfx, f| {
-            self.arena_window(gfx, f, dpi, now);
+        self.layer(gfx, f, "0-402", arena_at, |ui, gfx, f| {
+            ui.arena_window(gfx, f, dpi, now);
         });
-        snap_window(gfx, f, "arena ranking", None, &mut |gfx, f| {
-            self.arena_ranking(gfx, f, dpi);
+        self.layer(gfx, f, "arena ranking", None, |ui, gfx, f| {
+            ui.arena_ranking(gfx, f, dpi);
         });
-        snap_window(gfx, f, "arena score", None, &mut |gfx, f| {
-            self.arena_score(gfx, f, dpi, now);
+        self.layer(gfx, f, "arena score", None, |ui, gfx, f| {
+            ui.arena_score(gfx, f, dpi, now);
         });
-        snap_window(gfx, f, "arena call", None, &mut |gfx, f| {
-            self.arena_call(gfx, f, dpi, now);
+        self.layer(gfx, f, "arena call", None, |ui, gfx, f| {
+            ui.arena_call(gfx, f, dpi, now);
         });
-        snap_window(gfx, f, "arena result", None, &mut |gfx, f| {
-            self.arena_result(gfx, f, dpi);
+        self.layer(gfx, f, "arena result", None, |ui, gfx, f| {
+            ui.arena_result(gfx, f, dpi);
         });
-        snap_window(gfx, f, "npc", None, &mut |gfx, f| {
-            self.npc_dialog_window(gfx, f, dpi, now);
+        self.layer(gfx, f, "npc", None, |ui, gfx, f| {
+            ui.npc_dialog_window(gfx, f, dpi, now);
         });
         let sub_at = self.at("0-594");
-        snap_window(gfx, f, "0-594", sub_at, &mut |gfx, f| {
-            self.subclass_window(gfx, f, dpi);
+        self.layer(gfx, f, "0-594", sub_at, |ui, gfx, f| {
+            ui.subclass_window(gfx, f, dpi);
         });
-        snap_window(gfx, f, "tree", None, &mut |gfx, f| {
-            self.tree_window(gfx, f, hero, dpi);
+        self.layer(gfx, f, "tree", None, |ui, gfx, f| {
+            ui.tree_window(gfx, f, hero, dpi);
         });
-        snap_window(gfx, f, "pm", None, &mut |gfx, f| {
-            self.pm_windows(gfx, f, dpi, now);
+        self.layer(gfx, f, "pm", None, |ui, gfx, f| {
+            ui.pm_windows(gfx, f, dpi, now);
         });
-        snap_window(gfx, f, "path", None, &mut |gfx, f| {
-            self.path_menu(gfx, f, dpi);
+        self.layer(gfx, f, "path", None, |ui, gfx, f| {
+            ui.path_menu(gfx, f, dpi);
         });
         let heart_at = self.at("0-heart");
-        snap_window(gfx, f, "0-heart", heart_at, &mut |gfx, f| {
-            self.heart_window(gfx, f, dpi);
+        self.layer(gfx, f, "0-heart", heart_at, |ui, gfx, f| {
+            ui.heart_window(gfx, f, dpi);
         });
         if self.big_map {
-            snap_window(gfx, f, "big map", None, &mut |gfx, f| {
-                self.big_map(gfx, f, world, hero.pos, &hero.trail(world), dpi);
+            self.layer(gfx, f, "big map", None, |ui, gfx, f| {
+                ui.big_map(gfx, f, world, hero.pos, &hero.trail(world), dpi);
             });
         }
 
-        snap_window(gfx, f, "booth start", None, &mut |gfx, f| {
-            self.booth_start_window(gfx, f, dpi);
+        self.layer(gfx, f, "booth start", None, |ui, gfx, f| {
+            ui.booth_start_window(gfx, f, dpi);
         });
-        snap_window(gfx, f, "0-454", None, &mut |gfx, f| {
-            if self.exit
-                && let Some(at) = self.at("0-454")
+        self.stack_windows(f, windows);
+        self.layer(gfx, f, "0-454", None, |ui, gfx, f| {
+            if ui.exit
+                && let Some(at) = ui.at("0-454")
             {
-                let size = self.size("0-454");
-                self.control(gfx, f, "0-454", false);
+                let size = ui.size("0-454");
+                ui.control(gfx, f, "0-454", false);
 
                 let question = data::text("exit_question");
                 let px = 17.;
-                let x = ((size.x - self.font.width(question, px)) * 0.5).round();
+                let x = ((size.x - ui.font.width(question, px)) * 0.5).round();
                 let pos = at + Vec2::new(x, 18.);
-                self.font
+                ui.font
                     .draw(gfx, f, question, pos + Vec2::ONE, px, BLACK, dpi);
-                self.font
+                ui.font
                     .draw(gfx, f, question, pos, px, [1., 0.78, 0.32, 1.], dpi);
 
                 let width = 120.;
@@ -3202,20 +3226,82 @@ impl Ui {
                     ("454-1671", data::text("exit_resume"), Vec2::new(64., 83.)),
                 ] {
                     let pos = center + offset;
-                    let down = self.down.as_deref() == Some(key);
-                    let button = self
+                    let down = ui.down.as_deref() == Some(key);
+                    let button = ui
                         .pill
                         .draw(gfx, f, pos, width, label, Look::held(down), dpi);
-                    self.hot.push((key.into(), pos, button, true));
+                    ui.hot.push((key.into(), pos, button, true));
                 }
             }
         });
-        snap_window(gfx, f, "chooser", None, &mut |gfx, f| {
-            self.chooser(gfx, f, &hero.skills);
+        self.layer(gfx, f, "chooser", None, |ui, gfx, f| {
+            ui.chooser(gfx, f, &hero.skills);
         });
-        snap_window(gfx, f, "bar chooser", None, &mut |gfx, f| {
-            self.bar_chooser(gfx, f, &hero.skills);
+        self.layer(gfx, f, "bar chooser", None, |ui, gfx, f| {
+            ui.bar_chooser(gfx, f, &hero.skills);
         });
+    }
+
+    /// Draws one window. It shows once its pictures are in, so its words never come before its
+    /// frame.
+    fn layer(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        name: &'static str,
+        at: Option<Vec2>,
+        draw: impl FnOnce(&mut Self, &mut Gfx, &mut Frame),
+    ) {
+        let (draws, hot) = (f.cut(), self.hot.len());
+        let window = gfx.begin_window(f, name);
+        let prev = at.and_then(|p| f.set_snap_origin(p));
+        self.drawing = Some(name);
+        draw(self, gfx, f);
+        self.drawing = None;
+        f.restore_snap_origin(prev);
+        gfx.end_window(f, window);
+        self.layers.push(Layer {
+            name,
+            draws: draws..f.cut(),
+            hot: hot..self.hot.len(),
+        });
+    }
+
+    /// Puts the layers from `first` on in the order the player opened or last touched them.
+    fn stack_windows(&mut self, f: &mut Frame, first: usize) {
+        let mut windows = self.layers.split_off(first);
+        for w in &windows {
+            let open = !w.hot.is_empty();
+            let known = self.stack.contains(&w.name);
+            if open && !known {
+                self.stack.push(w.name);
+            } else if !open && known {
+                self.stack.retain(|&name| name != w.name);
+            }
+        }
+        let (Some(draws), Some(hot)) = (
+            windows.first().map(|w| w.draws.start),
+            windows.first().map(|w| w.hot.start),
+        ) else {
+            return;
+        };
+        windows.sort_by_key(|w| self.stack.iter().position(|&name| name == w.name));
+        f.reorder(draws, windows.iter().map(|w| w.draws.clone()));
+        let mut old: Vec<_> = self.hot.drain(hot..).map(Some).collect();
+        for w in &mut windows {
+            let start = self.hot.len();
+            for control in &mut old[w.hot.start - hot..w.hot.end - hot] {
+                self.hot.extend(control.take());
+            }
+            w.hot = start..self.hot.len();
+        }
+        self.layers.extend(windows);
+    }
+
+    fn layer_at(&self, p: Vec2) -> Option<&'static str> {
+        let control = self.control_index(p)?;
+        let layer = self.layers.iter().find(|l| l.hot.contains(&control))?;
+        Some(layer.name)
     }
 
     /// Whether the PK mode's button is in the dark half of its flash.
@@ -3980,6 +4066,8 @@ impl Ui {
             || std::mem::take(&mut self.picking_trader)
             || std::mem::take(&mut self.picking_view)
             || self.picking_team.take().is_some()
+            || self.close_broadcast_confirm()
+            || self.close_top_window()
             || self.tree.take().is_some()
             || self.nobility.page.take().is_some()
             || self.close_path()
@@ -3987,9 +4075,6 @@ impl Ui {
             || self.gifts.close()
             || self.arena.escape()
         {
-            return;
-        }
-        if self.close_broadcast_confirm() {
             return;
         }
         if self.npc_dialog.is_some() {
@@ -4017,6 +4102,27 @@ impl Ui {
                 || self.sheet.take().is_some()
                 || std::mem::take(&mut self.bag));
         }
+    }
+
+    /// Closes the window that lies over the others. A shop's and a bank's bag goes with them.
+    fn close_top_window(&mut self) -> bool {
+        let trading = self.shop_open() || self.booth_visible() || self.trade.is_some();
+        self.stack.clone().into_iter().rev().any(|name| match name {
+            "0-131" => self.sheet.take().is_some(),
+            "0-153" => !trading && std::mem::take(&mut self.bag),
+            "0-258" => self.view_equip.take().is_some(),
+            "0-141" => {
+                self.team_settings = false;
+                std::mem::take(&mut self.team_open)
+            }
+            "0-noble" => self.nobility.page.take().is_some(),
+            "0-594" => std::mem::take(&mut self.subclass),
+            "0-402" => self.arena.escape(),
+            "tree" => self.tree.take().is_some(),
+            "path" => self.close_path(),
+            "pm" => self.close_top_pm(),
+            _ => false,
+        })
     }
 
     /// Enter answers the open question, or goes to chat when none is open.
@@ -5937,6 +6043,7 @@ impl Ui {
         self.pill.under = self
             .control_at(self.mouse)
             .map(|&(_, at, size, _)| (at, size));
+        self.layers.clear();
         self.hot.clear();
         f.clear();
         f.snap = dpi;
@@ -7593,10 +7700,17 @@ impl Ui {
     }
 
     fn control_at(&self, p: Vec2) -> Option<&(String, Vec2, Vec2, bool)> {
+        // While drawing, what another window covers is not under the mouse.
+        if self.drawing.is_some() && self.under.is_some() && self.drawing != self.under {
+            return None;
+        }
+        self.control_index(p).map(|i| &self.hot[i])
+    }
+
+    fn control_index(&self, p: Vec2) -> Option<usize> {
         self.hot
             .iter()
-            .rev()
-            .find(|(_, at, size, _)| p.cmpge(*at).all() && p.cmplt(*at + *size).all())
+            .rposition(|(_, at, size, _)| p.cmpge(*at).all() && p.cmplt(*at + *size).all())
     }
 
     /// The place under `p`: in the bag, the item over the cell, or the empty cell.
@@ -7637,6 +7751,11 @@ impl Ui {
     }
 
     pub fn press(&mut self) -> Hit {
+        if let Some(name) = self.layer_at(self.mouse)
+            && let Some(i) = self.stack.iter().position(|&n| n == name)
+        {
+            self.stack[i..].rotate_left(1);
+        }
         let Some(key) = self.hit(self.mouse).map(str::to_string) else {
             self.chat_focus = ChatFocus::None;
             return Hit::Missed;
