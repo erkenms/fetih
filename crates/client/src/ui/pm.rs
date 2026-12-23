@@ -566,6 +566,7 @@ impl Ui {
         if !already_open {
             s.unread = true;
         }
+        self.calls = self.calls.or(Some(UserAttentionType::Informational));
         if self.pm.history_open
             && self
                 .pm

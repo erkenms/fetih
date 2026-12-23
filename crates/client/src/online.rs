@@ -1150,6 +1150,7 @@ impl Game {
                 let called = |s: &ArenaState| matches!(s, ArenaState::Called { .. });
                 if called(&state) && !called(&self.ui.arena.state) {
                     self.sound.play(&self.vfs, "sound/bell.wav");
+                    self.ui.calls = Some(winit::window::UserAttentionType::Critical);
                 }
                 self.ui.arena.state(state, now);
             }

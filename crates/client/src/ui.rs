@@ -13,6 +13,7 @@ use rules::gear::is_arrow;
 pub use rules::gear::{Gear, Inventory, Spot, Stack};
 use tq::Vfs;
 use winit::keyboard::KeyCode;
+use winit::window::UserAttentionType;
 
 use crate::gfx::{Frame, Gfx, Soft, Vertex};
 use crate::hero::{Hero, Profession, Stats, Travel};
@@ -2160,6 +2161,8 @@ pub struct Ui {
     /// The shop or bank opened the bag, so the bag closes with it.
     shop_bag: bool,
     pub shop_acts: Vec<ShopAct>,
+    /// Something waits for the player, who may be in another program.
+    pub calls: Option<UserAttentionType>,
     /// What the last frame drew, bottom first; each is one window or part of the screen.
     layers: Vec<Layer>,
     /// The open windows, the last touched on top.
@@ -2612,6 +2615,7 @@ impl Ui {
             shop: None,
             shop_bag: false,
             shop_acts: Vec::new(),
+            calls: None,
             layers: Vec::new(),
             stack: Vec::new(),
             drawing: None,
@@ -5503,6 +5507,7 @@ impl Ui {
     pub fn team_request(&mut self, id: u32, name: String, invite: bool) {
         self.team_request_gone(id);
         self.team_requests.push(TeamRequest { id, name, invite });
+        self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
 
     pub fn team_request_gone(&mut self, id: u32) {
@@ -5516,6 +5521,7 @@ impl Ui {
     pub fn trade_request(&mut self, from: u32, name: String) {
         if !self.pm.is_blacklisted(&name) {
             self.trade_request = Some((from, name));
+            self.calls = self.calls.or(Some(UserAttentionType::Informational));
         }
     }
 

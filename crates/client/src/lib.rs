@@ -9714,6 +9714,11 @@ impl ApplicationHandler for App {
     }
 
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
+        if let (Some(call), Some(s)) = (self.game.ui.calls.take(), &self.state)
+            && !s.window.has_focus()
+        {
+            s.window.request_user_attention(Some(call));
+        }
         if self.occluded {
             // Keep the simulation and connection live without acquiring a drawable.
             self.game.update(self.now());
