@@ -1,5 +1,5 @@
-//! The passive tree window: `data/tree.toml` on Jiang Hu's window (`JianghuBG`), Star Land's
-//! sky behind the tree, panned by dragging and zoomed by the wheel. A node is a ring of Jiang
+//! The passive tree window: `data/tree.toml` before our painted sky, which moves less than the
+//! tree does, panned by dragging and zoomed by the wheel. A node is a ring of Jiang
 //! Hu's (`BallFrame`) around a skill's icon, a weapon's or a skill ball's, cut round; a class
 //! starts at its hero's silhouette from the creation screen.
 
@@ -9,22 +9,22 @@ use net::TreeAct;
 
 use std::f32::consts::TAU;
 
-use super::{ChatFocus, Hit, Ui, WHITE, arena};
+use super::{ChatFocus, Hit, Ui, WHITE};
 use crate::gfx::{Frame, Gfx, Soft, Vertex};
 use crate::hero::Hero;
 use crate::kit::{self, Look, PILL_H};
 
-/// `JianghuBG`'s window, its title's middle, the panels under its title band (where the tree
-/// shows) and the band under the panels, in its texels.
-const WINDOW: Vec2 = Vec2::new(723.0, 523.0);
-const TITLE: Vec2 = Vec2::new(361.5, 27.0);
-const VIEW: (Vec2, Vec2) = (Vec2::new(13.0, 43.0), Vec2::new(697.0, 439.0));
-const FOOT: (f32, f32) = (483.0, 515.0);
-/// Tree units a texel of the sky, whose moon is the tree's middle; its copies around it keep
-/// stars where their moon would be (`MOON_TILES`, swapped for the tiles `MOON_SWAP` rows below).
-const SKY: f32 = 1.0;
-const MOON_TILES: (std::ops::RangeInclusive<i32>, std::ops::RangeInclusive<i32>) = (2..=6, 0..=4);
-const MOON_SWAP: i32 = 8;
+/// The window at its largest, and what of it is round the tree: at the left, over it (the title),
+/// at the right and under it (the row of controls).
+const WINDOW: Vec2 = Vec2::new(1240.0, 900.0);
+const ROUND: [f32; 4] = [10.0, 30.0, 10.0, 38.0];
+/// The controls' middle, over the window's bottom.
+const FOOT: f32 = 23.0;
+/// The sky, and its side over the view's: how far it can move behind the tree.
+const SKY: &str = "tree_sky";
+const SKY_SIDE: f32 = 1.8;
+/// Its light: the nodes and their paths stand out of it.
+const SKY_LIGHT: [f32; 4] = [0.68, 0.68, 0.72, 1.0];
 /// How far from the middle the view may look, in tree units.
 const REACH: f32 = 3000.0;
 /// `BallFrame`'s ring across, a share of its picture (40 of 64 texels), and the picture in it,
@@ -284,21 +284,19 @@ impl Ui {
         Hit::Click
     }
 
-    /// The window's place and its picture's scale.
-    fn tree_frame(&self) -> (Vec2, f32) {
-        let room = Vec2::new(
-            self.screen.x - LEFT - MARGIN.x,
-            self.screen.y - MARGIN.y - BELOW,
-        );
-        let scale = (room / WINDOW).min_element().clamp(0.6, 1.6);
-        let size = WINDOW * scale;
+    /// The window's place and size.
+    fn tree_frame(&self) -> (Vec2, Vec2) {
+        let room = self.screen - Vec2::new(LEFT + MARGIN.x, MARGIN.y + BELOW);
+        let size = room.min(WINDOW).max(Vec2::new(480.0, 320.0));
         let at = Vec2::new(LEFT + ((room.x - size.x) / 2.0).max(0.0), MARGIN.y);
-        (at.round(), scale)
+        (at.round(), size.round())
     }
 
     fn tree_view_rect(&self) -> (Vec2, Vec2) {
-        let (at, scale) = self.tree_frame();
-        (at + VIEW.0 * scale, VIEW.1 * scale)
+        let (at, size) = self.tree_frame();
+        let [left, top, right, bottom] = ROUND;
+        let corner = Vec2::new(left, top);
+        (at + corner, size - corner - Vec2::new(right, bottom))
     }
 
     /// Where a tree point shows.
@@ -328,35 +326,23 @@ impl Ui {
         view.look = view.look.clamp(Vec2::splat(-REACH), Vec2::splat(REACH));
         self.tree = Some(view);
 
-        let (at, scale) = self.tree_frame();
-        let window = WINDOW * scale;
-        self.panel(gfx, f, at, window);
-        self.hot.push(("tree-frame".into(), at, window, false));
-        self.title_word(
-            gfx,
-            f,
-            data::text("tree_title"),
-            at + TITLE * scale,
-            (300.0, 18.0),
-            arena::GOLD,
-            dpi,
-        );
-        let close = self.size("131-1027");
-        let close_at = at + Vec2::new(window.x - close.x - 14.0 * scale, 20.0 * scale);
-        let held = self.down.as_deref() == Some("tree-close");
-        self.pic_button(
-            gfx,
-            f,
-            "tree-close",
-            "public_closesignbtn",
-            close_at,
-            close,
-            held,
-        );
+        let (at, window) = self.tree_frame();
+        let title = data::text("tree_title");
+        self.titled_panel(gfx, f, "tree-frame", (at, window), title, false, dpi);
+        self.close_button(gfx, f, "tree-close", at + Vec2::new(window.x - 27.0, 8.0));
 
         let clip = self.tree_view_rect();
         kit::fill(gfx, f, clip.0, clip.1, [0.0, 0.0, 0.02, 1.0]);
-        self.tree_sky(gfx, f, &view, clip);
+        // The view's middle is the moon's when it looks at the tree's; the sky's edge is where
+        // the view's is when it looks as far as it may.
+        let side = clip.1.max_element() * SKY_SIDE;
+        let slack = (Vec2::splat(side) - clip.1) / 2.0;
+        let sky = clip.0 - slack - view.look / REACH * slack;
+        let path = format!("art/{SKY}.png");
+        if gfx.texture_size(&path).is_some() {
+            let whole = [0.0, 0.0, 1.0, 1.0];
+            self.tree_quad(f, &path, sky, Vec2::splat(side), whole, SKY_LIGHT, clip);
+        }
         self.hot.push(("tree-bg".into(), clip.0, clip.1, false));
         kit::outline(gfx, f, clip.0, clip.1, [0.0, 0.0, 0.0, 0.8]);
 
@@ -673,9 +659,9 @@ impl Ui {
 
         // The band under the panels: the points left, the search, what it took and the
         // button that gives them back.
-        let foot_y = at.y + (FOOT.0 + FOOT.1) / 2.0 * scale;
+        let foot_y = at.y + window.y - FOOT;
         let points = format!("{} {}", data::text("tree_points"), left);
-        let points_at = Vec2::new(at.x + 26.0 * scale, (foot_y - PX / 2.0).round());
+        let points_at = Vec2::new(at.x + 18.0, (foot_y - PX / 2.0).round());
         self.font
             .draw(gfx, f, &points, points_at, PX, super::MSG_BODY, dpi);
         let field_at = Vec2::new(
@@ -685,7 +671,7 @@ impl Ui {
         .round();
         let finds = found.iter().filter(|&&x| x).count();
         self.tree_search_field(gfx, f, field_at, finding.then_some(finds), dpi);
-        let mut right = at.x + window.x - 26.0 * scale;
+        let mut right = at.x + window.x - 18.0;
         for (key, label) in [
             ("tree-reset", data::text("tree_reset")),
             ("tree-sums", data::text("tree_sums")),
@@ -698,7 +684,7 @@ impl Ui {
                 .pill
                 .draw(gfx, f, pill_at, 0.0, label, Look::held(down), dpi);
             self.hot.push((key.into(), pill_at, size, true));
-            right -= 8.0 * scale;
+            right -= 6.0;
         }
     }
 
@@ -836,53 +822,6 @@ impl Ui {
     ) {
         if let Some((p, s, uv)) = clip_quad(at, size, uv, clip) {
             f.glyph(path, p, s, uv, color);
-        }
-    }
-
-    /// Star Land's sky, fixed to the tree and mirrored on every side.
-    fn tree_sky(&self, gfx: &mut Gfx, f: &mut Frame, view: &TreeView, clip: (Vec2, Vec2)) {
-        let Some((tile, sky)) = &self.tree_sky else {
-            return;
-        };
-        let k = SKY * view.zoom;
-        let size = tile * k;
-        let origin = self.tree_to_screen(view, Vec2::ZERO) - crate::select::MOON_IN_SKY * k;
-        let first = ((clip.0 - origin) / size).floor().as_ivec2();
-        let last = ((clip.0 + clip.1 - origin) / size).ceil().as_ivec2();
-        // Which tile of the puzzle a place shows, and whether that copy is mirrored.
-        let fold = |t: i32, n: i32| {
-            let flip = t.div_euclid(n).rem_euclid(2) == 1;
-            let i = t.rem_euclid(n);
-            (if flip { n - 1 - i } else { i }, flip)
-        };
-        for ty in first.y..last.y {
-            for tx in first.x..last.x {
-                let ((cx, fx), (mut cy, fy)) = (fold(tx, sky.tiles_w), fold(ty, sky.tiles_h));
-                let copy = tx.div_euclid(sky.tiles_w) != 0 || ty.div_euclid(sky.tiles_h) != 0;
-                if copy && MOON_TILES.0.contains(&cx) && MOON_TILES.1.contains(&cy) {
-                    cy = (cy + MOON_SWAP) % sky.tiles_h;
-                }
-                let Some(path) = &sky.tiles[(cy * sky.tiles_w + cx) as usize] else {
-                    continue;
-                };
-                let Some((_, [u0, v0, u1, v1])) = gfx.ground_tile(path) else {
-                    continue;
-                };
-                let (u0, u1) = if fx { (u1, u0) } else { (u0, u1) };
-                let (v0, v1) = if fy { (v1, v0) } else { (v0, v1) };
-                let at = origin + Vec2::new(tx as f32, ty as f32) * size;
-                // A hair more, so the tiles meet without a seam.
-                let s = Vec2::splat(size + 0.5);
-                self.tree_quad(
-                    f,
-                    path,
-                    at,
-                    s,
-                    [u0, v0, u1, v1],
-                    [0.85, 0.85, 0.92, 1.0],
-                    clip,
-                );
-            }
         }
     }
 
