@@ -444,7 +444,15 @@ pub struct TeamMember {
     pub face: u16,
 }
 
-/// One clickable choice in an NPC dialog (`CDlgTask`).
+/// How a teammate is and where: `life` a percentage.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TeamState {
+    pub id: u32,
+    pub life: u8,
+    pub map: MapId,
+    pub cell: Cell,
+}
+
 /// A line of `data/lang/*/text.toml`, by its key, and what fills its blanks: the server speaks
 /// no language, and each client says it in its own. A key no file has is said as it is.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -1341,6 +1349,7 @@ pub enum Down {
         members: Vec<TeamMember>,
         rules: TeamRules,
     },
+    TeamStates(Vec<TeamState>),
     TeamRequest {
         from: u32,
         name: String,

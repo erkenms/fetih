@@ -6381,6 +6381,17 @@ impl Game {
                     );
                 }
             }
+            for p in &self.online.peers {
+                let Some(life) = self.ui.team_life(p.id) else {
+                    continue;
+                };
+                let head = to_screen(p.hero.bubble_world_pos());
+                let size = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;
+                let at = Vec2::new(head.x - snap(size.x * dpi / 2.0), head.y);
+                kit::fill(gfx, &mut self.ui_frame, at, size, argb(0x80000000));
+                let fill = Vec2::new(snap(size.x * dpi * life), size.y);
+                kit::fill(gfx, &mut self.ui_frame, at, fill, argb(0xffb80303));
+            }
             // The vigor bar, over the hero while it means to charge: as wide as a life bar.
             let shown = self.hero.vigor_bar(now);
             if shown > 0.0 {

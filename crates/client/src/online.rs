@@ -1369,6 +1369,7 @@ impl Game {
                 revision,
             } => self.ui.trade_silver(mine, amount, revision),
             Down::TeamRoster { members, rules } => self.ui.team_roster(members, rules, o.id),
+            Down::TeamStates(states) => self.ui.team_states = states,
             Down::TeamRequest { from, name, invite } => self.ui.team_request(from, name, invite),
             Down::TeamRequestGone(from) => self.ui.team_request_gone(from),
             Down::TradeAgreed { mine } => self.ui.trade_agreed(mine),

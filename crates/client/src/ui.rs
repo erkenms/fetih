@@ -72,6 +72,9 @@ const CHOOSER_COLUMNS: usize = 6;
 const CHOOSER_PAD: f32 = 3.0;
 const WHITE: [f32; 4] = [1.0; 4];
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+/// A teammate's life, and its mark on the maps.
+const LIFE: [f32; 4] = [0.48, 0.0, 0.0, 1.0];
+const TEAMMATE: [f32; 4] = [0.2, 1.0, 0.35, 1.0];
 const BETTER: [f32; 4] = [0.15, 0.9, 0.15, 1.0];
 const WORSE: [f32; 4] = [1.0, 0.2, 0.12, 1.0];
 /// The attribute panel's lines.
@@ -2051,6 +2054,7 @@ pub struct Ui {
     team_open: bool,
     team_self: u32,
     team: Vec<net::TeamMember>,
+    pub team_states: Vec<net::TeamState>,
     team_selected: Option<u32>,
     team_settings: bool,
     team_rules: net::TeamRules,
@@ -2493,6 +2497,7 @@ impl Ui {
             team_acts: Vec::new(),
             team_open: false,
             team_self: 0,
+            team_states: Vec::new(),
             team: Vec::new(),
             team_selected: None,
             team_settings: false,
@@ -5162,6 +5167,14 @@ impl Ui {
             .team_selected
             .filter(|id| roster.iter().any(|member| member.id == *id));
         self.team = roster;
+        self.team_states
+            .retain(|s| self.team.iter().any(|m| m.id == s.id));
+    }
+
+    /// A teammate's life, from 0 to 1.
+    pub fn team_life(&self, id: u32) -> Option<f32> {
+        let state = self.team_states.iter().find(|s| s.id == id)?;
+        Some(f32::from(state.life) / 100.0)
     }
 
     pub fn teammate(&self, id: u32) -> bool {
@@ -5272,6 +5285,12 @@ impl Ui {
                     && let Some(path) = self.picture("teamleaderflag", 0)
                 {
                     self.pic(gfx, f, path, at);
+                }
+                if let Some(life) = self.team_life(member.id) {
+                    let bar = at + Vec2::new(1.0, size.y - 5.0);
+                    let full = Vec2::new(size.x - 2.0, 4.0);
+                    kit::fill(gfx, f, bar - 1.0, full + 2.0, [0.0, 0.0, 0.0, 0.85]);
+                    kit::fill(gfx, f, bar, Vec2::new(full.x * life, full.y), LIFE);
                 }
                 if self.team_selected == Some(member.id) {
                     kit::outline(gfx, f, at, size, MSG_BODY);
@@ -5928,6 +5947,18 @@ impl Ui {
                 let q = p.round();
                 kit::fill(gfx, f, q - 4.0, Vec2::splat(8.0), [0.0, 0.0, 0.0, 0.8]);
                 kit::fill(gfx, f, q - 3.0, Vec2::splat(6.0), [0.95, 0.95, 0.95, 1.0]);
+            }
+        }
+
+        for mate in &self.team_states {
+            if mate.map != world.id || mate.id == self.team_self {
+                continue;
+            }
+            let p = view.to_screen(world.cell_to_world(mate.cell.into()));
+            if p.cmpge(inner_pos + 3.0).all() && p.cmple(inner_max - 3.0).all() {
+                let q = p.round();
+                kit::fill(gfx, f, q - 4.0, Vec2::splat(8.0), [0.0, 0.0, 0.0, 0.8]);
+                kit::fill(gfx, f, q - 3.0, Vec2::splat(6.0), TEAMMATE);
             }
         }
 

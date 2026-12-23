@@ -102,6 +102,8 @@ const LOOT_OWNER_MS: f64 = 20_000.0;
 const CANT_REVIVE: &str = "cant_revive";
 const NO_TEAM_IN_JAIL: &str = "no_team_in_jail";
 const TRADE_CANCELLED: &str = "trade_cancelled";
+/// How often a team hears how its members are.
+const TEAM_STATES_MS: f64 = 400.0;
 const TRADE_FULL: &str = "trade_full";
 const TRADE_BUSY: &str = "trade_busy";
 const TEAM_FULL: &str = "team_full";
@@ -545,6 +547,8 @@ struct Player {
     bout: Option<arena::Bout>,
     team: Option<u32>,
     team_rules: TeamRules,
+    /// What a leader's team was last told of its members.
+    team_states: Vec<net::TeamState>,
     /// One outgoing invitation or application, and when it expires.
     team_request: Option<(u32, f64)>,
     /// One outgoing marriage proposal: target hero, officiating NPC, and expiry time.
@@ -700,6 +704,8 @@ pub struct World {
     rng: u32,
     /// Blows and spells on their way, and when they land.
     pending: Vec<(f64, fight::Pending)>,
+    /// When teams next hear how their members are.
+    teams_due: f64,
     /// Aides fallen on a map since their king last came.
     fallen: HashMap<(MapId, &'static str), u32>,
     start: Instant,
@@ -789,6 +795,7 @@ impl World {
             next_monster: 1,
             rng: 0x2537,
             pending: Vec::new(),
+            teams_due: 0.0,
             fallen: HashMap::new(),
             start: Instant::now(),
             epoch_ms,
@@ -1204,6 +1211,7 @@ impl World {
             bout: None,
             team: None,
             team_rules: TeamRules::default(),
+            team_states: Vec::new(),
             team_request: None,
             marry_request: None,
             marry_candidates: Vec::new(),
@@ -1514,6 +1522,7 @@ impl World {
         self.tick_broadcasts(now);
         self.tick_gifts(now);
         self.tick_arena(now);
+        self.tick_teams(now);
         let expired: Vec<_> = self
             .players
             .iter()
@@ -2127,7 +2136,43 @@ impl World {
         members
     }
 
-    fn send_team(&self, leader: u32) {
+    fn tick_teams(&mut self, now: f64) {
+        if now < self.teams_due {
+            return;
+        }
+        self.teams_due = now + TEAM_STATES_MS;
+        let leaders: Vec<u32> = self
+            .players
+            .iter()
+            .filter_map(|(&id, p)| (p.team == Some(id)).then_some(id))
+            .collect();
+        for leader in leaders {
+            let members = self.team_members(leader);
+            let states: Vec<_> = members
+                .iter()
+                .map(|&id| {
+                    let p = &self.players[&id];
+                    let life = (p.hero.hp * 100).div_ceil(p.stats().max_hp.max(1));
+                    net::TeamState {
+                        id,
+                        life: life.min(100) as u8,
+                        map: p.hero.map,
+                        cell: p.cell().to_array(),
+                    }
+                })
+                .collect();
+            if self.players[&leader].team_states == states {
+                continue;
+            }
+            for id in members {
+                self.players[&id].tell(Down::TeamStates(states.clone()));
+            }
+            self.players.get_mut(&leader).unwrap().team_states = states;
+        }
+    }
+
+    fn send_team(&mut self, leader: u32) {
+        self.players.get_mut(&leader).unwrap().team_states.clear();
         let members = self.team_members(leader);
         let roster: Vec<_> = members
             .iter()
@@ -5211,6 +5256,34 @@ mod tests {
                 .near(map, IVec2::from_array(outside), 0)
                 .any(|id| id == 1)
         );
+    }
+
+    #[test]
+    fn a_team_hears_how_its_members_are_when_that_changes() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let leader = join(&mut world, 1, "Captain");
+        let _member = join(&mut world, 2, "Hunter");
+        let bystander = join(&mut world, 3, "Bystander");
+        world.handle(1, Up::Team(TeamAction::Create));
+        world.handle(1, Up::Team(TeamAction::Invite(2)));
+        world.handle(2, Up::Team(TeamAction::Accept(1)));
+        let max = world.players[&2].stats().max_hp;
+        world.players.get_mut(&2).unwrap().hero.hp = max / 2;
+        let life = |rx: &std::sync::mpsc::Receiver<Down>| {
+            let of = |msg| match msg {
+                Down::TeamStates(states) => states.iter().find(|s| s.id == 2).map(|s| s.life),
+                _ => None,
+            };
+            rx.try_iter().filter_map(of).last()
+        };
+        let now = world.now();
+        world.tick_teams(now);
+        assert_eq!(life(&leader), Some((max / 2 * 100).div_ceil(max) as u8));
+        world.tick_teams(now + TEAM_STATES_MS);
+        assert_eq!(life(&leader), None, "nothing changed");
+        assert_eq!(life(&bystander), None);
     }
 
     #[test]
