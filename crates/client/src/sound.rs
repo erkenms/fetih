@@ -250,23 +250,34 @@ impl Sound {
     }
 
     fn start_track(&mut self, vfs: &Vfs, region: usize, index: Option<usize>, now_s: f64) {
-        self.music = None;
-        let Some(sink) = &self.sink else { return };
         let r = &self.regions[region];
         let entry = match index {
             None => r.intro.as_ref(),
             Some(i) => r.tracks.get(i),
         };
-        let Some(song) = entry else {
-            self.track = None;
-            return;
-        };
-        let Some(bytes) = vfs.read(&format!("sound/{}.mp3", song.track)) else {
-            self.track = None;
-            return;
-        };
-        let Ok(source) = Decoder::new(Cursor::new(bytes)) else {
-            self.track = None;
+        self.music = None;
+        self.track = None;
+        if let Some(song) = entry {
+            let path = format!("sound/{}.mp3", song.track);
+            self.play_track(vfs, &path, f64::from(song.duration), index, now_s);
+        }
+    }
+
+    /// The wedding march in place of the area's music, for its first minute (`now` in ms).
+    pub fn wedding(&mut self, vfs: &Vfs, now: f64) {
+        self.play_track(vfs, "sound/WeddingMarch.mp3", 60.0, None, now / 1000.0);
+    }
+
+    fn play_track(
+        &mut self,
+        vfs: &Vfs,
+        path: &str,
+        duration: f64,
+        index: Option<usize>,
+        start: f64,
+    ) {
+        let Some(sink) = &self.sink else { return };
+        let Some(source) = (vfs.read(path)).and_then(|b| Decoder::new(Cursor::new(b)).ok()) else {
             return;
         };
         let player = Player::connect_new(sink.mixer());
@@ -274,8 +285,8 @@ impl Sound {
         player.append(source);
         self.music = Some(player);
         self.track = Some(Track::Playing {
-            start: now_s,
-            duration: f64::from(song.duration),
+            start,
+            duration,
             index,
         });
     }

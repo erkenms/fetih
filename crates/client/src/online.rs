@@ -1250,6 +1250,18 @@ impl Game {
                 }
             }
             Down::Spouse { id, spouse } => {
+                if spouse.is_some() {
+                    let target = (o.id != id).then_some(crate::Target::Peer(id));
+                    const LOVE: &str = "firework-2love";
+                    // One for the couple, though both are told of.
+                    if !self.hit_fx.iter().any(|(_, name, _)| name == LOVE) {
+                        self.hit_fx.push((target, LOVE.into(), now));
+                    }
+                    self.sound.impact(&self.vfs, "sound/firework1.wav", now);
+                    if target.is_none() {
+                        self.sound.wedding(&self.vfs, now);
+                    }
+                }
                 if o.id == id {
                     self.hero.spouse = spouse;
                 } else if let Some(p) = o.peer_mut(id) {
