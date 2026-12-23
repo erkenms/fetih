@@ -546,10 +546,12 @@ fn launcher(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
     imageops::resize(&button, 184, 60, imageops::FilterType::Lanczos3)
         .save(out.join("button.png"))?;
     std::fs::copy(local.join("pack/icon.png"), out.join("icon.png"))?;
-    for font in ["Arimo.ttf", "Caladea-Bold.ttf"] {
-        let kept = local.join("fonts").join(font);
-        std::fs::copy(&kept, out.join(font))
-            .with_context(|| format!("no {} (pack files)", kept.display()))?;
+    for font in [
+        local.join("fonts/Arimo.ttf"),
+        root.join("art/letters_serif.ttf"),
+    ] {
+        std::fs::copy(&font, out.join(font.file_name().unwrap()))
+            .with_context(|| format!("no {} (pack files, art.py)", font.display()))?;
     }
     println!("launcher art in {}", out.display());
     Ok(())
@@ -558,11 +560,9 @@ fn launcher(vfs: &Vfs, root: &Path, tool: &Path, local: &Path) -> Result<()> {
 /// Fonts from Google Fonts, at a fixed revision. Kept in `build/fonts` once fetched.
 const FONTS: &str =
     "https://raw.githubusercontent.com/google/fonts/1179807583d55291a13604e30b6affd988d08bb4/ofl";
-const FONT_FILES: [(&str, &str); 4] = [
+const FONT_FILES: [(&str, &str); 2] = [
     ("arimo/Arimo%5Bwght%5D.ttf", "Arimo.ttf"),
-    ("caladea/Caladea-Bold.ttf", "Caladea-Bold.ttf"),
     ("arimo/OFL.txt", "Arimo-OFL.txt"),
-    ("caladea/OFL.txt", "Caladea-OFL.txt"),
 ];
 
 /// The picture whose engraved ring is the desktop icon.

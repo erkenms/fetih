@@ -239,20 +239,15 @@ pub struct MusicTrack {
     pub duration: u32,
 }
 
-/// A 3D region entrance title (`region.ini` types 4 and 5).
+/// Where a place's name shows as one comes (`region.ini` types 4 and 5).
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TitleRegion {
-    /// The `3DEffect.ini` effect name (e.g. `"TwinCity"`, `"WindPlain"`).
-    pub effect: String,
+    /// `place_` and this is its name in `text.toml`.
+    pub place: String,
     /// Inclusive `[min, max]` cell rects. Empty means the whole map (type 5).
     #[serde(default)]
     pub areas: Vec<[Cell; 2]>,
-}
-
-/// The key in `text.toml` of a title's name, for the languages its effect doesn't speak.
-pub fn place_key(effect: &str) -> String {
-    format!("place_{}", effect.to_lowercase())
 }
 
 /// Sandstorms that come and go over a map.
@@ -1883,8 +1878,8 @@ fn load(lang: Lang) -> Result<Data, String> {
         }
         for (i, region) in m.titles.iter().enumerate() {
             let at = format!("maps.toml: {key}.titles region {}", i + 1);
-            if region.effect.is_empty() {
-                return Err(format!("{at}: empty effect"));
+            if region.place.is_empty() {
+                return Err(format!("{at}: empty place"));
             }
             if !in_order(&region.areas) {
                 return Err(format!("{at}: reversed area corners"));
@@ -1988,7 +1983,7 @@ fn load(lang: Lang) -> Result<Data, String> {
 
     let text = Words::load(lang, "text.toml")?.lines;
     for title in maps.iter().flat_map(|m| &m.titles) {
-        let key = place_key(&title.effect);
+        let key = format!("place_{}", title.place);
         if !text.contains_key(&key) {
             return Err(format!("text.toml: no {key}"));
         }

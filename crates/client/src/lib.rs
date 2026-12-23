@@ -580,12 +580,12 @@ fn cursor_art(vfs: &Vfs) -> [Option<CursorArt>; POINTERS] {
     ]
 }
 
-/// Plays the original `region.ini` 3D map and area entrance title effects (`CGameMap::ProcessRegion`).
+/// Says the names of maps and places as the hero comes to them (`CGameMap::ProcessRegion`).
 struct RegionTitle {
     regions: &'static [data::TitleRegion],
     entered: bool,
     current: Option<&'static str>,
-    /// `(region index + effect name, or None to clear current)` and start timestamp.
+    /// `(region index + place, or None to clear current)` and start timestamp.
     pending: Option<(Option<(usize, &'static str)>, f64)>,
     /// Last time each region actually played (10 min cooldown, `0x927c1` ms).
     shown_at: Vec<Option<f64>>,
@@ -621,7 +621,7 @@ impl RegionTitle {
         let due = |i: usize| self.shown_at[i].is_none_or(|t| now - t >= Self::COOLDOWN_MS);
         let mut regions = self.regions.iter().enumerate();
         let (i, region) = regions.find(|&(i, r)| holds(r) && due(i))?;
-        Some((i, region.effect.as_str()))
+        Some((i, region.place.as_str()))
     }
 
     fn play(&mut self, (i, name): (usize, &'static str), now: f64) {
@@ -637,7 +637,7 @@ impl RegionTitle {
             if let Some(title) = target {
                 self.play(title, now);
             } else if let Some(r) = self.regions.iter().find(|r| r.areas.is_empty()) {
-                let name = r.effect.as_str();
+                let name = r.place.as_str();
                 self.current = Some(name);
                 self.playing = Some((name, now));
             }
@@ -5076,11 +5076,6 @@ impl Game {
             };
             over.push((effect, from, cover, now - start, false));
         }
-        if let Some((effect, start)) = self.region_title.playing
-            && data::lang() == data::Lang::En
-        {
-            over.push((effect, screen_center, own, now - start, false));
-        }
         for (name, at, scale, age, repeat) in over {
             fx.draw_screen(vfs, gfx, f, name, at, scale, age, repeat);
         }
@@ -5398,10 +5393,8 @@ impl Game {
             if let Some((name, since)) = king {
                 self.ui
                     .place_title(gfx, &mut self.ui_frame, name, now - since, true, dpi);
-            } else if let Some((effect, start)) = self.region_title.playing
-                && data::lang() != data::Lang::En
-            {
-                let name = data::text(&data::place_key(effect));
+            } else if let Some((place, start)) = self.region_title.playing {
+                let name = data::text(&format!("place_{place}"));
                 self.ui
                     .place_title(gfx, &mut self.ui_frame, name, now - start, false, dpi);
             }

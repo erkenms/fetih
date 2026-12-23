@@ -302,7 +302,7 @@ pub struct Pill {
 impl Pill {
     pub fn new(vfs: &Vfs) -> anyhow::Result<Self> {
         Ok(Self {
-            font: Font::button(vfs)?,
+            font: Font::title(vfs)?,
             under: None,
         })
     }

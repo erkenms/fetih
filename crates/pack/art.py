@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import font
 from PIL import Image, ImageDraw, ImageFilter
 
 ART = (Path(__file__).parents[2] / "art").resolve()
@@ -21,6 +22,8 @@ SOURCES = ART.parent / "sources"
 CLIENT = Path(__file__).parents[2] / "build/originals"
 ORIGINALS = CLIENT / "mac/data"
 SCALE = 4
+# Sheets of letters, made into fonts, and how far they lean for each step up.
+LETTERS = {"letters_places": 0.22, "letters_serif": 0, "letters_class_names": 0.2}
 
 # Only made smaller, to this size.
 RESIZED = {
@@ -1024,12 +1027,16 @@ def over():
 
 def main():
     names = sys.argv[1:]
-    for name in names or [*RESIZED, *PAINTED]:
+    for name in names or [*LETTERS, *RESIZED, *PAINTED]:
         path = source(name)
         made = next(ART.glob(f"{FIRST.get(name, name)}.*"), None)
         if not names and made and made.stat().st_mtime >= path.stat().st_mtime:
             continue
         img = Image.open(path)
+        if name in LETTERS:
+            (ART / f"{name}.ttf").write_bytes(font.font(img, LETTERS[name]))
+            print(name)
+            continue
         if name in RESIZED:
             out = [(name, shrink(img.convert("RGBA"), RESIZED[name]))]
         else:

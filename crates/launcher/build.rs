@@ -11,7 +11,7 @@ fn main() {
         "button.png",
         "icon.png",
         "Arimo.ttf",
-        "Caladea-Bold.ttf",
+        "letters_serif.ttf",
     ] {
         println!("cargo:rerun-if-changed={made}/{name}");
         let bytes = std::fs::read(format!("{made}/{name}")).unwrap_or_default();

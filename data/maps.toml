@@ -59,19 +59,19 @@ tracks = [
 delay = 5
 
 [[desert_city.titles]]
-effect = "DesertCity"
+place = "desert_city"
 areas = [[[445, 528], [546, 698]]]
 
 [[desert_city.titles]]
-effect = "MoonSpring"
+place = "moon_spring"
 areas = [[[239, 410], [329, 496]]]
 
 [[desert_city.titles]]
-effect = "AncientCity"
+place = "ancient_city"
 areas = [[[0, 270], [90, 392]]]
 
 [[desert_city.titles]]
-effect = "Desert"
+place = "desert"
 
 [mystic_castle]
 art = "d_antre01"
@@ -90,7 +90,7 @@ tracks = [
 delay = 5
 
 [[mystic_castle.titles]]
-effect = "AncientMaze"
+place = "ancient_maze"
 
 [twin_city]
 art = "n-newplain"
@@ -142,7 +142,7 @@ tracks = [{ track = "Shore", duration = 78 }]
 delay = 5
 
 [[twin_city.titles]]
-effect = "TwinCity"
+place = "twin_city"
 areas = [
     [[250, 109], [350, 219]],
     [[220, 209], [369, 299]],
@@ -155,11 +155,11 @@ areas = [
 ]
 
 [[twin_city.titles]]
-effect = "Altar"
+place = "altar"
 areas = [[[543, 772], [596, 825]]]
 
 [[twin_city.titles]]
-effect = "WindPlain"
+place = "wind_plain"
 
 [job_center]
 art = "forum"
@@ -232,7 +232,7 @@ tracks = [{ track = "Land-loop", duration = 67 }]
 delay = 5
 
 [[birth_village.titles]]
-effect = "BirthVillage"
+place = "birth_village"
 
 [phoenix_castle]
 art = "woods"
@@ -275,15 +275,15 @@ tracks = [
 delay = 5
 
 [[phoenix_castle.titles]]
-effect = "PhoenixCity"
+place = "phoenix_city"
 areas = [[[111, 111], [255, 259]], [[178, 260], [250, 300]]]
 
 [[phoenix_castle.titles]]
-effect = "WaterfallCave"
+place = "waterfall_cave"
 areas = [[[329, 0], [435, 97]]]
 
 [[phoenix_castle.titles]]
-effect = "MapleForest"
+place = "maple_forest"
 
 [sky_pass]
 art = "sky"
@@ -305,7 +305,7 @@ tracks = [{ track = "DeadorHealth", duration = 83 }]
 delay = 5
 
 [[tiger_cave.titles]]
-effect = "Wonderland"
+place = "wonderland"
 
 [dragon_cave]
 art = "dragon"
@@ -316,7 +316,7 @@ tracks = [{ track = "Mountain", duration = 92 }]
 delay = 5
 
 [[dragon_cave.titles]]
-effect = "DragonPool"
+place = "dragon_pool"
 
 [bird_island]
 art = "island"
@@ -357,11 +357,11 @@ tracks = [{ track = "BigMap", duration = 67 }]
 delay = 5
 
 [[bird_island.titles]]
-effect = "BirdIsland"
+place = "bird_island"
 areas = [[[682, 494], [784, 618]]]
 
 [[bird_island.titles]]
-effect = "ReedIsland"
+place = "reed_island"
 
 [kylin_cave]
 art = "qiling"
@@ -372,7 +372,7 @@ tracks = [{ track = "Desert", duration = 60 }]
 delay = 5
 
 [[kylin_cave.titles]]
-effect = "KylinCave"
+place = "kylin_cave"
 
 [west_arena]
 art = "w-arena"
@@ -426,11 +426,11 @@ tracks = [
 delay = 5
 
 [[ape_city.titles]]
-effect = "ApeCity"
+place = "ape_city"
 areas = [[[515, 477], [594, 615]]]
 
 [[ape_city.titles]]
-effect = "LoveCanyon"
+place = "love_canyon"
 
 [mine]
 art = "mine"
@@ -457,7 +457,7 @@ tracks = [
 delay = 5
 
 [[market.titles]]
-effect = "Market"
+place = "market"
 
 [star_land]
 art = "star"

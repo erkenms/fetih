@@ -424,12 +424,12 @@ impl Ui {
         let px = PX * scale;
         pen.dpi /= scale;
         let middle = Vec2::new(self.screen.x / 2.0, self.screen.y * 0.2);
-        let at = middle - self.title.ink_center(name, px, pen.dpi);
+        let at = middle - self.places.ink_center(name, px, pen.dpi);
         let mut ring = |radius: f32, [r, g, b, a]: [f32; 4]| {
             for i in 0..12 {
                 let off = Vec2::from_angle(i as f32 * std::f32::consts::TAU / 12.0);
                 let at = at + off * radius * scale;
-                pen.text(&self.title, name, at, px, [r, g, b, a * shown]);
+                pen.text(&self.places, name, at, px, [r, g, b, a * shown]);
             }
         };
         if king {
@@ -441,7 +441,7 @@ impl Ui {
             ring(3.0, [0.02, 0.25, 0.8, 0.12]);
             ring(1.2, [0.1, 0.5, 1.0, 0.2]);
         }
-        pen.text(&self.title, name, at, px, [1.0, 1.0, 1.0, shown]);
+        pen.text(&self.places, name, at, px, [1.0, 1.0, 1.0, shown]);
     }
 
     pub(crate) fn toggle_path(&mut self) -> Hit {

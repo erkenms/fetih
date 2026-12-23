@@ -162,7 +162,7 @@ pub struct Creation {
     trail: Vec<(f64, f32)>,
     last: f64,
     font: Font,
-    title: Font,
+    names: Font,
     /// Pictures' sizes, once loaded.
     sizes: HashMap<String, Vec2>,
     /// Set when a button was clicked, for its sound.
@@ -191,7 +191,7 @@ impl Creation {
             trail: Vec::new(),
             last: now,
             font: Font::text(vfs)?,
-            title: Font::title(vfs)?,
+            names: Font::class_names(vfs)?,
             sizes: HashMap::new(),
             clicked: false,
         })
@@ -616,10 +616,10 @@ impl Creation {
             let picture = format!("art/hero_button{look}.png");
             pen.frame(&picture, Vec2::new(120., 30.), 8., rect, alpha);
             let [x, y, w, h] = rect;
-            let size = self.title.fit(word, w - 20., 17.);
+            let size = self.font.fit(word, w - 20., 17.);
             let ink = [1., 0.87, 0.55, alpha];
             let at = Vec2::new(x + w / 2., y + h / 2. - size * 0.62);
-            pen.center(&self.title, word, at.x, at.y, size, ink);
+            pen.center(&self.font, word, at.x, at.y, size, ink);
         }
     }
 
@@ -646,7 +646,7 @@ impl Creation {
                 pen.stretch("art/hero_name.png", [at.x - 6., at.y - 6., 268., 46.], lit);
                 let name = data::text(&format!("role_{}", r.key));
                 let ink = [NAME_INK[0], NAME_INK[1], NAME_INK[2], lit];
-                pen.center(&self.title, name, at.x + 128., at.y + 2., 24., ink);
+                pen.center(&self.names, name, at.x + 128., at.y + 2., 24., ink);
             }
         }
         // `EffectSelect` around the chosen one, once still: 40 left of its box, at 180, its
@@ -850,7 +850,10 @@ mod tests {
     use super::*;
 
     fn screen() -> Option<Creation> {
-        if !tq::pack_dir().join("files/fonts/Caladea-Bold.ttf").exists() {
+        if !tq::pack_dir()
+            .join("files/art/letters_class_names.ttf")
+            .exists()
+        {
             return None;
         }
         let vfs = Vfs::pack(&tq::pack_dir()).unwrap();

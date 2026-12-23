@@ -84,7 +84,7 @@ impl Art {
             text: font(include_bytes!(concat!(env!("OUT_DIR"), "/Arimo.ttf")))?,
             title: font(include_bytes!(concat!(
                 env!("OUT_DIR"),
-                "/Caladea-Bold.ttf"
+                "/letters_serif.ttf"
             )))?,
             scaled: None,
         })

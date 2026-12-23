@@ -78,7 +78,7 @@ def compare(root, key, left, right):
         raise ValueError(f'{key} duration mismatch, render both with the same fixture')
     total = counts[0]
     tracks = [events(p,key) for p in paths]
-    font = ROOT/'build/pack/files/fonts/AlegreyaSC-Bold.ttf'
+    font = ROOT/'art/letters_serif.ttf'
     big, small = [ImageFont.truetype(str(font),s) for s in (32,22)]
     dest = root/'compare'
     dest.mkdir(exist_ok=True)
