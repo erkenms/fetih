@@ -5367,9 +5367,10 @@ impl Ui {
         const YELLOW: [f32; 4] = MSG_BODY;
 
         let line_h = PX + 4.0;
-        let face = dlg.dialog.face;
-        let text_x = TEXT_X;
-        let text_w = TEXT_W;
+        let face = (dlg.dialog.face.map(|face| format!("art/npc_{face}.png")))
+            .filter(|path| gfx.texture_size(path).is_some());
+        let text_x = if face.is_some() { TEXT_X } else { LINK_X[0] };
+        let text_w = TEXT_W + TEXT_X - text_x;
 
         let mut text_lines = Vec::new();
         for line in &dlg.dialog.text {
@@ -5443,11 +5444,8 @@ impl Ui {
         self.hot
             .push(("0-173".into(), origin, Vec2::new(W, h), false));
 
-        if let Some(face) = face {
-            let path = format!("art/npc_{face}.png");
-            if gfx.texture_size(&path).is_some() {
-                f.sprite(&path, origin + FACE_POS, FACE_SIZE);
-            }
+        if let Some(path) = face {
+            f.sprite(&path, origin + FACE_POS, FACE_SIZE);
         }
 
         self.close_button(gfx, f, "173-1180", origin + CLOSE_POS);
