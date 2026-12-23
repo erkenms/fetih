@@ -76,7 +76,7 @@ const UNFIT: [f32; 4] = [0.0, 0.0, 0.0, 0.7];
 /// A spell that made its hero wait this long lights up as it is ready, for so long.
 const READY_WAIT_MS: f64 = 1500.0;
 const READY_MS: f64 = 450.0;
-const COOL_SHADE: [f32; 4] = [0.0, 0.0, 0.0, 0.65];
+const COOL_SHADE: [f32; 4] = [0.0, 0.0, 0.0, 0.78];
 const COOL_PX: f32 = 18.0;
 /// A spell's picture, 50 px a side.
 const SPELL_CELL: f32 = 50.0;
@@ -3539,7 +3539,7 @@ impl Ui {
             let middle = at + size / 2.0;
             let x = (middle.x - self.title.width(&secs, px) / 2.0).round();
             let at = Vec2::new(x, (middle.y - px * 0.55).round());
-            pen.shaded(&self.title, &secs, at, 1.0, px, kit::CREAM);
+            pen.edged(&self.title, &secs, at, px, kit::CREAM, true);
         }
     }
 
