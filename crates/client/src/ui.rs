@@ -353,6 +353,7 @@ const WHISPER_KEPT: usize = 16;
 /// `TimeGet() / 300`. A row spreads over the dialog's width, `(width / 8 - 20) / 2` px either
 /// side of each icon.
 const EMOTION: f32 = 20.0;
+const CHAT_SENT_KEPT: usize = 30;
 /// Inline emotes drawn inside chat and PM lines fit within `CHAT_LINE` without clipping
 /// adjacent lines.
 const INLINE_EMOTION: f32 = 15.0;
@@ -877,6 +878,31 @@ mod inventory_tests {
             game.ui.chat_messages.last().unwrap().channel.tag(),
             "[Ghost]"
         );
+    }
+
+    #[test]
+    fn the_arrows_bring_back_sent_lines_but_never_over_one_being_written() {
+        let Some(game) = crate::test_game() else {
+            return;
+        };
+        let mut ui = game.ui;
+        for line in ["bir", "iki", "iki"] {
+            ui.focus_chat();
+            ui.chat_text(line);
+            assert!(ui.submit_chat("Hero", 0.0));
+        }
+        let mut press = |key, line: &str| {
+            ui.chat_key(key, "Hero", 0.0);
+            assert_eq!(ui.chat_input.text, line);
+        };
+        press(KeyCode::ArrowUp, "iki");
+        press(KeyCode::ArrowUp, "bir");
+        press(KeyCode::ArrowUp, "bir");
+        press(KeyCode::ArrowDown, "iki");
+        press(KeyCode::ArrowDown, "");
+        ui.chat_text("yeni");
+        ui.chat_key(KeyCode::ArrowUp, "Hero", 0.0);
+        assert_eq!(ui.chat_input.text, "yeni");
     }
 
     #[test]
@@ -2090,6 +2116,9 @@ pub struct Ui {
     chat_channel: Channel,
     chat_menu: bool,
     chat_input: TextInput,
+    /// The lines sent, and how many back the arrows have gone.
+    chat_sent: Vec<String>,
+    chat_back: usize,
     /// The names last whispered to, latest first.
     whispered: Vec<String>,
     chat_focus: ChatFocus,
@@ -2557,6 +2586,8 @@ impl Ui {
             chat_channel: Channel::Talk,
             chat_menu: false,
             chat_input: TextInput::new(CHAT_MSG_LIMIT),
+            chat_sent: Vec::new(),
+            chat_back: 0,
             whispered: Vec::new(),
             chat_focus: ChatFocus::None,
             chat_messages: Vec::new(),
@@ -4641,6 +4672,10 @@ impl Ui {
                 }
                 false
             }
+            KeyCode::ArrowUp | KeyCode::ArrowDown if self.chat_focus == ChatFocus::Message => {
+                self.recall_chat(key == KeyCode::ArrowUp);
+                false
+            }
             key => {
                 if let Some(input) = self.active_input() {
                     input.edit_key(key);
@@ -4648,6 +4683,29 @@ impl Ui {
                 false
             }
         }
+    }
+
+    /// Writes the line sent before the one shown, or after it; never over a line being written.
+    fn recall_chat(&mut self, older: bool) {
+        let sent = |back: usize| match back {
+            0 => "",
+            _ => self.chat_sent[self.chat_sent.len() - back].as_str(),
+        };
+        if self.chat_input.text != sent(self.chat_back) {
+            if !self.chat_input.text.is_empty() {
+                return;
+            }
+            self.chat_back = 0;
+        }
+        let back = if older {
+            (self.chat_back + 1).min(self.chat_sent.len())
+        } else {
+            self.chat_back.saturating_sub(1)
+        };
+        let line = sent(back).to_string();
+        self.chat_back = back;
+        self.chat_input.clear();
+        self.chat_input.insert(&line);
     }
 
     fn remember_whisper(&mut self, name: &str) {
@@ -4661,6 +4719,7 @@ impl Ui {
         if body.is_empty() {
             return false;
         }
+        let line = body.to_string();
         let (channel, target, body) = match body.strip_prefix('@') {
             Some(_) if self.dead => return false,
             Some(rest) => {
@@ -4675,6 +4734,12 @@ impl Ui {
             }
             None => (self.outgoing_channel(), String::new(), body.to_string()),
         };
+        self.chat_back = 0;
+        if self.chat_sent.last() != Some(&line) {
+            self.chat_sent.push(line);
+            let old = self.chat_sent.len().saturating_sub(CHAT_SENT_KEPT);
+            self.chat_sent.drain(..old);
+        }
         if channel == Channel::Broadcast {
             self.prompt_broadcast_send(&body);
             self.chat_input.clear();

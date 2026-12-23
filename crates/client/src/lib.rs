@@ -37,9 +37,9 @@ use glam::{IVec2, Mat4, Vec2, Vec3};
 use rules::gear::{is_arrow, is_bow};
 use tq::{Vfs, cursor::CursorArt};
 use winit::application::ApplicationHandler;
-use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event::{ElementState, KeyEvent, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
-use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
+use winit::keyboard::{Key, KeyCode, ModifiersState, PhysicalKey};
 use winit::window::{CursorIcon, CustomCursor, Window, WindowId};
 
 use effect::{ArrowArt, EffectDb};
@@ -7914,6 +7914,7 @@ pub fn run() -> Result<()> {
         start: Instant::now(),
         frame: Frame::default(),
         mouse: Vec2::ZERO,
+        mods: ModifiersState::empty(),
     };
     event_loop.run_app(&mut launcher)?;
     Ok(())
@@ -8401,6 +8402,19 @@ impl Drop for Front {
     }
 }
 
+/// What a key press types; with Cmd or Ctrl held only V does: the clipboard.
+fn typed(event: &KeyEvent, mods: ModifiersState) -> Option<String> {
+    if mods.control_key() || mods.super_key() {
+        let paste = matches!(&event.logical_key, Key::Character(c) if c.eq_ignore_ascii_case("v"));
+        return paste.then(|| arboard::Clipboard::new()?.get_text())?.ok();
+    }
+    // On a Mac, Option writes the letters' other signs: a Turkish keyboard's @.
+    if mods.alt_key() && !cfg!(target_os = "macos") {
+        return None;
+    }
+    event.text.as_ref().map(ToString::to_string)
+}
+
 struct Launcher {
     playing: Option<Box<App>>,
     vfs: Arc<Vfs>,
@@ -8413,6 +8427,7 @@ struct Launcher {
     frame: Frame,
     /// The pointer, in pixels.
     mouse: Vec2,
+    mods: ModifiersState,
 }
 
 impl Launcher {
@@ -8536,6 +8551,7 @@ impl Launcher {
                 };
                 self.front.scroll(dx, now);
             }
+            WindowEvent::ModifiersChanged(mods) => self.mods = mods.state(),
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     if event.repeat
@@ -8548,7 +8564,7 @@ impl Launcher {
                     }
                     let step = self
                         .front
-                        .key(code, event.text.as_deref(), now)
+                        .key(code, typed(&event, self.mods).as_deref(), now)
                         .map(|()| None);
                     return self.step(step, el);
                 }
@@ -9635,12 +9651,11 @@ impl ApplicationHandler for App {
                     return;
                 }
                 let select = self.mods.control_key() || self.mods.super_key();
-                let text = (!select && !self.mods.alt_key())
-                    .then_some(event.text.as_deref())
-                    .flatten();
+                let writing = self.game.ui.chat_focused() || self.game.gm.board.focus.is_some();
+                let text = writing.then(|| typed(&event, self.mods)).flatten();
                 if self.game.gm_key(
                     code,
-                    text,
+                    text.as_deref(),
                     select,
                     self.mods.shift_key(),
                     event.repeat,
@@ -9671,12 +9686,8 @@ impl ApplicationHandler for App {
                             return;
                         }
                     }
-                    if !self.mods.control_key()
-                        && !self.mods.super_key()
-                        && !self.mods.alt_key()
-                        && let Some(t) = event.text.as_deref()
-                    {
-                        self.game.ui.chat_text(t);
+                    if let Some(t) = text {
+                        self.game.ui.chat_text(&t);
                     }
                 } else if !event.repeat {
                     match event.physical_key {
