@@ -7345,7 +7345,11 @@ impl Ui {
             .and_then(|i| i.parse::<usize>().ok())
             .and_then(|i| self.shop.as_ref()?.items.get(i).copied())
             .and_then(|id| data::get().item(id));
-        let price = |n: u32| data::text("tip_price").replace("%s", &data::number(n));
+        let price = |n: u32| {
+            let color = if self.silver >= n { MSG_BODY } else { RED };
+            let line = data::text("tip_price").replace("%s", &data::number(n));
+            (line, color)
+        };
         let (stack, price_line) = if let Some(stack) = self
             .view_item_under_mouse()
             .or_else(|| self.trade_item_under_mouse())
@@ -7368,7 +7372,8 @@ impl Ui {
             };
             let worth = data::get().item(stack.id).map_or(0, |item| item.price);
             let sell = (self.shop.is_some() && matches!(spot, Spot::Bag(_)) && worth >= 3)
-                .then(|| data::text("tip_sell").replace("%s", &data::number(worth / 3)));
+                .then(|| data::text("tip_sell").replace("%s", &data::number(worth / 3)))
+                .map(|line| (line, MSG_BODY));
             (stack, sell)
         };
         let Some(item) = data::get().item(stack.id) else {
@@ -7385,7 +7390,7 @@ impl Ui {
         hero: &Hero,
         item: &Item,
         bless: u32,
-        price_line: Option<String>,
+        price_line: Option<(String, [f32; 4])>,
         dpi: f32,
     ) -> (Vec2, Vec2) {
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
@@ -7505,8 +7510,8 @@ impl Ui {
             let cut = data::percent(bless);
             lines.push((data::text("tip_bless").replace("%s", &cut), BLESS_TIP, 0));
         }
-        if let Some(price) = price_line {
-            lines.push((price, MSG_BODY, 0));
+        if let Some((price, color)) = price_line {
+            lines.push((price, color, 0));
         }
         if !item.description.is_empty() {
             lines.push((item.description.to_string(), WHITE, 0));
@@ -7968,19 +7973,18 @@ impl Ui {
         self.chat_focus = ChatFocus::None;
     }
 
-    pub(crate) fn drink_potion(&mut self, slot: usize) -> Option<(u32, u32)> {
+    pub(crate) fn drink_potion(&mut self, slot: usize) -> bool {
         if self.offered(slot) {
-            return None;
+            return false;
         }
-        let stack = self.inv.bag.get_mut(slot)?;
-        let dose = stack.as_mut()?;
-        let item = data::get().item(dose.id)?;
+        let stack = &mut self.inv.bag[slot];
+        let Some(dose) = stack else { return false };
         dose.amount = dose.amount.saturating_sub(1);
         if dose.amount == 0 {
             *stack = None;
         }
         self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));
-        Some((item.hp, item.mp))
+        true
     }
 
     fn try_buy_shop(&mut self, key: &str) -> bool {

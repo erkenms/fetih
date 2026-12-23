@@ -6751,12 +6751,18 @@ impl Game {
             }
             Hit::Ride => self.ride(now),
             Hit::Potion(slot) => {
-                if now >= self.status.no_potion_until
-                    && !self.hero.dead()
-                    && self.hero.hp > 0
-                    && let Some((hp, mp)) = self.ui.drink_potion(slot)
-                {
-                    let stats = self.hero.stats(self.ui.worn_items());
+                let id = self.ui.inv.bag[slot].map_or(0, |s| s.id);
+                let (hp, mp) = rules::gear::potion(id).unwrap_or_default();
+                let stats = self.hero.stats(self.ui.worn_items());
+                let full = (hp == 0 || self.hero.hp >= stats.max_hp)
+                    && (mp == 0 || self.hero.mp >= stats.max_mp);
+                if self.hero.dead() || self.hero.hp == 0 {
+                } else if now < self.status.no_potion_until {
+                    self.ui.refuse("potion_barred");
+                } else if full {
+                    self.ui.refuse("potion_unneeded");
+                } else if self.ui.drink_potion(slot) {
+                    self.sound.play(&self.vfs, "sound/Eat.wav");
                     self.hero.hp = self.hero.hp.saturating_add(hp).min(stats.max_hp);
                     self.hero.mp = self.hero.mp.saturating_add(mp).min(stats.max_mp);
                 }
