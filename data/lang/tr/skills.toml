@@ -346,7 +346,7 @@ about = "{range} adım uzaklıktaki 3 rakibe %{share} hasar verir, ve onları {c
 
 [eagle_eye]
 name = "KartalGözü"
-about = "Normal hasarın %{share}'i etki yapar ve bekleme süresi {cool} saniyedir. Eğer rakip Kara Deliğe bağlıysa , Kartal Gözünün bekleme süresi sıfırlanır. Tabanca giyili olmak zorundadır."
+about = "Normal hasarın %{share}'i etki yapar ve bekleme süresi {cool} saniyedir. Eğer rakip Kara Deliğe bağlıysa, Kartal Gözünün bekleme süresi sıfırlanır. Tabanca giyili olmak zorundadır."
 
 [scurvy_bomb]
 name = "AlçakBomba"
@@ -386,7 +386,7 @@ about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{
 
 [cure]
 name = "Şifa"
-about = "Senin ya da {distance} adım içindeki bir kahramanın {power} CP'sini tazeler. Harcanım: {mana} MP."
+about = "Senin ya da {distance} adım içindeki bir karakterin {power} CP'sini tazeler. Harcanım: {mana} MP."
 
 [lightning]
 name = "Şimşek"
@@ -402,7 +402,7 @@ about = "EG yeteneği. Çevrende {range} adım içindeki tüm hedeflere saldır�
 
 [revive]
 name = "Canlan"
-about = "EG yeteneği. {distance} adım içinde ölmüş bir kahramanı diriltir."
+about = "EG yeteneği. {distance} adım içinde ölmüş bir karakteri diriltir."
 
 [healing_rain]
 name = "ŞifaYağmuru"
@@ -410,15 +410,15 @@ about = "Senin ve {distance} adım içindeki tüm takım arkadaşlarının {powe
 
 [invisibility]
 name = "Görünmezlik"
-about = "{secs} saniye görünmez olursun; canavarlar ve diğer kahramanlar sana vuramaz. Harcanım: {mana} MP."
+about = "{secs} saniye görünmez olursun; canavarlar ve diğer karakterler sana vuramaz. Harcanım: {mana} MP."
 
 [pray]
 name = "Dua"
-about = "{distance} adım içinde ölmüş bir kahramanı diriltir. Harcanım: {mana} MP."
+about = "{distance} adım içinde ölmüş bir karakteri diriltir. Harcanım: {mana} MP."
 
 [advanced_cure]
 name = "GelişmişŞifa"
-about = "Senin ya da {distance} adım içindeki bir kahramanın {power} CP'sini tazeler. Harcanım: {mana} MP."
+about = "Senin ya da {distance} adım içindeki bir karakterin {power} CP'sini tazeler. Harcanım: {mana} MP."
 
 [nectar]
 name = "Nektar"
@@ -454,7 +454,7 @@ about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{
 
 [restore]
 name = "Doldur"
-about = "EG yeteneği. {distance} adım içinde ölmüş bir kahramanı diriltir."
+about = "EG yeteneği. {distance} adım içinde ölmüş bir karakteri diriltir."
 
 [snow]
 name = "Kar"
@@ -478,11 +478,11 @@ about = "Hedef üzerine kalkan atar ve {secs} saniye boyunca {power} Hsr yok ede
 
 [dispel]
 name = "Arındırma"
-about = "Senin ya da {distance} adım içindeki bir kahramanın zehir, afallama ve diğer tüm olumsuz etkilerini giderir. Soğuma: {cool} saniye. Harcanım: {mana} MP."
+about = "Senin ya da {distance} adım içindeki bir karakterin zehir, afallama ve diğer tüm olumsuz etkilerini giderir. Soğuma: {cool} saniye. Harcanım: {mana} MP."
 
 [bless]
 name = "Kutsama"
-about = "Dua ederek en çok 2 saat Şans Zamanı biriktir; yanındaki kahramanlar da biriktirir. Şans sürdükçe vuruşunun ikiye katlanma ve sana gelen vuruştan kurtulma şansın %5'tir."
+about = "Dua ederek en çok 2 saat Şans Zamanı biriktir; yanındaki karakterler de biriktirir. Şans sürdükçe vuruşunun ikiye katlanma ve sana gelen vuruştan kurtulma şansın %5'tir."
 
 [riding]
 name = "Sürüş"

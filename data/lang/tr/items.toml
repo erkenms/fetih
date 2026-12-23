@@ -5549,11 +5549,11 @@ about = "[Svy.70 Terfi] 70. seviyeye ulaştığında terfi için bu eşya gereki
 
 [moon_box]
 name = "AyKutusu"
-about = "Bir hediye almak için aç. Seviye 110’den terfi etmek için gerekli item"
+about = "Bir hediye almak için aç. Seviye 110’den terfi etmek için gerekli eşya."
 
 [super_tortoise_gem]
 name = "SüperKaplumbağaCevheri"
-about = "Kutsanmış öznitelik eklemek için gerekli item."
+about = "Kutsanmış öznitelik eklemek için gerekli eşya."
 
 [meteor]
 name = "Meteor"
@@ -6248,11 +6248,11 @@ about = "Gök İmparatoru'nun Maymun Kral'a verdiği kaftan örnek alınarak yap
 
 [golden_storm]
 name = "AltınFırtına"
-about = "Sınırlı item. Güzel Maymun Kral, deniz altı sarayında kargaşa çıkardıktan sonra elde etmiş elde etmiş bir giysidir."
+about = "Sınırlı eşya. Güzel Maymun Kral, deniz altı sarayında kargaşa çıkardıktan sonra elde ettiği bir giysidir."
 
 [featered_robe]
 name = "ÖzelKaftan"
-about = "Sınırlı item. Tavus Kuşu Tüyü ile süslenmiş bu giysi, cesaret ve gurur sembolüdür."
+about = "Sınırlı eşya. Tavus Kuşu Tüyü ile süslenmiş bu giysi, cesaret ve gurur sembolüdür."
 
 [beach_suit_2]
 name = "PlajKıyafeti"
@@ -6260,7 +6260,7 @@ about = "Kumsalda giy; güneşin ve güzel denizin tadını çıkar."
 
 [pure_punk]
 name = "SafPank"
-about = "Sınırlı item. Bu giysi Hayır demeye cesaret edebilenler için hazırlanmıştır."
+about = "Sınırlı eşya. Bu giysi Hayır demeye cesaret edebilenler için hazırlanmıştır."
 
 [armorof_holy_light]
 name = "KutsalIşıkZırhı"
