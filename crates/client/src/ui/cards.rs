@@ -95,25 +95,13 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
     for (timed, id, face) in [
         (st.barrier, skill::AZURE_SHIELD, Picture("bodycare")),
         (st.reflect, skill::REFLECT_ID, Skill(skill::REFLECT_ID)),
-        (
-            st.defensive_stance,
-            skill::DEFENSIVE_STANCE,
-            Picture("reshipment"),
-        ),
     ] {
         if let Some((_, until)) = timed {
             add(face, named(id), Some(until));
         }
     }
-    if st.counter_kill {
-        add(
-            Picture("scapegoat_skill"),
-            named(skill::COUNTER_KILL_ID),
-            None,
-        );
-    }
-    if let Some(id) = st.spark {
-        add(Picture("meteorflash"), named(id), None);
+    if let Some(ult) = st.ult {
+        add(Skill(ult.id), named(ult.id), Some(ult.until));
     }
     for (until, face, name) in [
         (st.stunned_until, "giddy", "card_stunned"),
@@ -200,16 +188,18 @@ mod tests {
         let st = rules::status::Status {
             barrier: Some((1, 1000.0)),
             reflect: on,
-            defensive_stance: on,
-            counter_kill: true,
-            spark: Some(0),
+            ult: Some(rules::status::Ult {
+                id: skill::SUPERMAN,
+                start: 0.0,
+                until: 1000.0,
+            }),
             stunned_until: 1000.0,
             disarmed_until: 1000.0,
             slowed_until: 1000.0,
             ..Default::default()
         };
         let cards = of(&st, 0.0);
-        assert_eq!(cards.len(), 12);
+        assert_eq!(cards.len(), 10);
         for card in cards {
             let path = match card.face {
                 Face::Lucky | Face::Free => continue,
@@ -232,14 +222,12 @@ mod tests {
         let mut st = rules::status::Status {
             barrier: Some((500, 2000.0)),
             stunned_until: 1000.0,
-            counter_kill: true,
             ..Default::default()
         };
         let faces = |st: &_, now| of(st, now).iter().map(|c| c.face).collect::<Vec<_>>();
-        assert_eq!(faces(&st, 0.0).len(), 7);
-        assert_eq!(faces(&st, 1000.0).len(), 6);
+        assert_eq!(faces(&st, 0.0).len(), 6);
+        assert_eq!(faces(&st, 1000.0).len(), 5);
         assert_eq!(of(&st, 500.0)[4].left, Some(1500.0));
-        st.counter_kill = false;
         assert!(faces(&st, 2000.0) == [Face::Lucky, Face::Nobility, Face::Flowers, Face::Gifts]);
         assert_eq!(of(&st, 2000.0)[0].left, None);
         st.luck = rules::status::Luck::new(5000.0, 2000.0);

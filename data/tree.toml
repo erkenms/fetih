@@ -87,8 +87,8 @@ give = { range = 1, critical_damage = 12 }
 at = [-258, -1680]
 links = ["archer_mastery_e"]
 
-[intensify]
-skill = "intensify"
+[archer_m1]
+give = { critical_damage = 4 }
 at = [-217, -1847]
 links = ["archer_me1"]
 
@@ -133,8 +133,8 @@ give = { move_speed = 5, dodge = 6 }
 at = [-514, -1767]
 links = ["archer_r1"]
 
-[path_of_shadow]
-skill = "path_of_shadow"
+[archer_m2]
+give = { move_speed = 2 }
 at = [-798, -1658]
 links = ["archer_c1"]
 
@@ -148,10 +148,10 @@ give = { dodge = 3 }
 at = [-505, -1925]
 links = ["archer_r2"]
 
-[spirit_focus]
-skill = "spirit_focus"
+[archer_m3]
+give = { critical_strike = 1 }
 at = [-863, -1793]
-links = ["path_of_shadow"]
+links = ["archer_m2"]
 
 [archer_l4]
 kind = "notable"
@@ -168,7 +168,7 @@ links = ["archer_r3"]
 [mortal_wound]
 skill = "mortal_wound"
 at = [-929, -1928]
-links = ["spirit_focus"]
+links = ["archer_m3"]
 
 [archer_l5]
 give = { critical_strike = 1 }
@@ -217,8 +217,8 @@ skill = "dagger_storm"
 at = [-1124, -2334]
 links = ["kinetic_spark"]
 
-[elementary_fly]
-skill = "elementary_fly"
+[archer_m4]
+give = { dodge = 3 }
 at = [-1478, -1392]
 links = ["archer_l3"]
 
@@ -273,7 +273,7 @@ links = ["archer_mastery_e"]
 [star_arrow]
 skill = "star_arrow"
 at = [-361, -1888]
-links = ["intensify"]
+links = ["archer_m1"]
 
 # Ninja.
 
@@ -376,8 +376,8 @@ give = { poison_power = 12, detoxication = 10 }
 at = [514, -1767]
 links = ["poison_star"]
 
-[counter_kill]
-skill = "counter_kill"
+[ninja_m1]
+give = { counter = 2 }
 at = [1061, -1503]
 links = ["fatal_strike"]
 
@@ -394,7 +394,7 @@ links = ["ninja_l2"]
 [ninja_r3]
 give = { critical_strike = 1 }
 at = [1190, -1595]
-links = ["counter_kill"]
+links = ["ninja_m1"]
 
 [ninja_c3]
 kind = "notable"
@@ -407,8 +407,8 @@ skill = "shuriken_vortex"
 at = [507, -2079]
 links = ["ninja_l3", "archer_ninja_outer_3"]
 
-[shadow_clone]
-skill = "shadow_clone"
+[ninja_m2]
+give = { attack_speed = 2 }
 at = [1309, -1693]
 links = ["ninja_r3"]
 
@@ -420,7 +420,7 @@ links = ["shuriken_vortex"]
 [ninja_r5]
 give = { dodge = 3 }
 at = [1401, -1812]
-links = ["shadow_clone"]
+links = ["ninja_m2"]
 
 [gaping_wounds]
 skill = "gaping_wounds"
@@ -443,8 +443,8 @@ give = { armor_piercing = 2 }
 at = [1512, -2103]
 links = ["ninja_r6"]
 
-[archer_bane]
-skill = "archer_bane"
+[ninja_m3]
+give = { dodge = 3 }
 at = [167, -2023]
 links = ["ninja_l3"]
 
@@ -567,18 +567,18 @@ give = { physical_attack_percent = 6, critical_strike = 2 }
 at = [1492, -340]
 links = ["cyclone"]
 
-[cruel_shade]
-skill = "cruel_shade"
+[trojan_m1]
+give = { execute = 2 }
 at = [1590, -574]
 links = ["trojan_core2"]
 
-[accuracy]
-skill = "accuracy"
+[trojan_m2]
+give = { accuracy = 4 }
 at = [1681, -172]
 links = ["trojan_core2"]
 
 [trojan_c1]
-weapons = ["epic_weapon"]
+weapons = ["blade", "sword"]
 ranks = 5
 gate = true
 give = { physical_attack_percent = 2, critical_strike = 1 }
@@ -588,12 +588,12 @@ links = ["trojan_core2"]
 [trojan_l2]
 give = { max_life = 40 }
 at = [1702, -700]
-links = ["cruel_shade"]
+links = ["trojan_m1"]
 
 [trojan_r2]
 give = { life_percent = 3 }
 at = [1837, -108]
-links = ["accuracy"]
+links = ["trojan_m2"]
 
 [fatal_cross]
 skill = "fatal_cross"
@@ -605,8 +605,8 @@ skill = "hercules"
 at = [1820, -805]
 links = ["trojan_l2"]
 
-[spirit_healing]
-skill = "spirit_healing"
+[trojan_m3]
+give = { life_regen = 6 }
 at = [1989, -64]
 links = ["trojan_r2"]
 
@@ -623,7 +623,7 @@ links = ["hercules", "ninja_trojan_outer_3"]
 [trojan_r4]
 give = { critical_damage = 4 }
 at = [2140, -32]
-links = ["spirit_healing"]
+links = ["trojan_m3"]
 
 [trojan_l5]
 give = { life_leech = 1 }
@@ -671,7 +671,7 @@ ranks = 5
 gate = true
 give = { armor_break = 3, physical_attack_percent = 1 }
 at = [2010, 288]
-links = ["spirit_healing"]
+links = ["trojan_m3"]
 
 [trojan_ls5]
 weapons = ["club"]
@@ -946,8 +946,8 @@ give = { life_percent = 3 }
 at = [2507, 794]
 links = ["pirate_l7"]
 
-[krakens_revenge]
-skill = "krakens_revenge"
+[pirate_m1]
+give = { execute = 2 }
 at = [1332, 2268]
 links = ["pirate_r7"]
 
@@ -1025,8 +1025,8 @@ skill = "shield_block"
 at = [497, 1626]
 links = ["warrior_mastery_w"]
 
-[defensive_stance]
-skill = "defensive_stance"
+[warrior_m1]
+give = { defense = 12 }
 at = [606, 1759]
 links = ["shield_block"]
 
@@ -1042,8 +1042,8 @@ give = { critical_damage = 12, stun = 3 }
 at = [-606, 1759]
 links = ["warrior_me1"]
 
-[shield]
-skill = "shield"
+[warrior_m2]
+give = { defense_percent = 3 }
 at = [0, 1370]
 links = ["warrior"]
 
@@ -1051,7 +1051,7 @@ links = ["warrior"]
 kind = "notable"
 give = { defense_percent = 8, block = 3 }
 at = [0, 1530]
-links = ["shield"]
+links = ["warrior_m2"]
 
 [dash]
 skill = "dash"
@@ -1085,8 +1085,8 @@ give = { life_percent = 10, damage_reduction = 3 }
 at = [0, 1840]
 links = ["warrior_c1"]
 
-[roar]
-skill = "roar"
+[warrior_m3]
+give = { max_life = 40 }
 at = [380, 1953]
 links = ["warrior_l2"]
 
@@ -1095,15 +1095,15 @@ skill = "iron_shirt"
 at = [-380, 1953]
 links = ["warrior_r2"]
 
-[magic_defender]
-skill = "magic_defender"
+[warrior_m4]
+give = { magic_damage_reduction = 1 }
 at = [0, 1990]
 links = ["warrior_c2"]
 
 [warrior_l4]
 give = { max_life = 40 }
 at = [445, 2093]
-links = ["roar", "pirate_warrior_outer_3"]
+links = ["warrior_m3", "pirate_warrior_outer_3"]
 
 [warrior_r4]
 give = { block = 2 }
@@ -1146,7 +1146,7 @@ ranks = 5
 gate = true
 give = { armor_break = 3, physical_attack_percent = 1 }
 at = [727, 1895]
-links = ["roar"]
+links = ["warrior_m3"]
 
 [warrior_rs3]
 weapons = ["long_hammer"]
@@ -1232,7 +1232,7 @@ links = ["warrior_mastery_w"]
 [reflect]
 skill = "reflect"
 at = [491, 1855]
-links = ["defensive_stance"]
+links = ["warrior_m1"]
 
 # Taoist.
 
@@ -1288,8 +1288,8 @@ give = { magic_attack_percent = 8, penetration = 4 }
 at = [-961, 1402]
 links = ["taoist_mastery_w"]
 
-[speed_lightning]
-skill = "speed_lightning"
+[tornado]
+skill = "tornado"
 at = [-997, 1570]
 links = ["taoist_mw1"]
 
@@ -1310,30 +1310,30 @@ skill = "thunder"
 at = [-1071, 854]
 links = ["taoist"]
 
-[meditation]
-skill = "meditation"
+[taoist_m1]
+give = { mana_regen = 6 }
 at = [-1196, 954]
 links = ["thunder"]
 
-[fire]
-skill = "fire"
+[taoist_m2]
+give = { magic_attack_percent = 3 }
 at = [-1183, 1207]
-links = ["meditation"]
+links = ["taoist_m1"]
 
-[healing_rain]
-skill = "healing_rain"
+[taoist_m3]
+give = { healing_power = 3 }
 at = [-1440, 885]
-links = ["meditation"]
+links = ["taoist_m1"]
 
 [cure]
 skill = "cure"
 at = [-1321, 1054]
-links = ["meditation"]
+links = ["taoist_m1"]
 
-[fire_ring]
-skill = "fire_ring"
+[taoist_m4]
+give = { magic_attack = 10 }
 at = [-1229, 1369]
-links = ["fire"]
+links = ["taoist_m2"]
 
 [taoist_c2]
 kind = "notable"
@@ -1341,36 +1341,36 @@ give = { magic_attack_percent = 4, healing_power = 4 }
 at = [-1439, 1147]
 links = ["cure"]
 
-[bomb]
-skill = "bomb"
+[pervade]
+skill = "pervade"
 at = [-1291, 1515]
-links = ["fire_ring"]
+links = ["taoist_m4"]
 
-[advanced_cure]
-skill = "advanced_cure"
+[taoist_m5]
+give = { healing_power = 3 }
 at = [-1764, 921]
-links = ["healing_rain"]
+links = ["taoist_m3"]
 
-[lightning]
-skill = "lightning"
+[taoist_m6]
+give = { penetration = 2 }
 at = [-1556, 1241]
-links = ["taoist_c2", "bomb", "advanced_cure"]
+links = ["taoist_c2", "pervade", "taoist_m5"]
 
 [fire_circle]
 skill = "fire_circle"
 at = [-1359, 1653]
-links = ["bomb", "warrior_taoist_outer_3"]
+links = ["pervade", "warrior_taoist_outer_3"]
 
-[nectar]
-skill = "nectar"
+[taoist_m7]
+give = { max_mana = 30 }
 at = [-1914, 957]
-links = ["advanced_cure"]
+links = ["taoist_m5"]
 
 [taoist_c4]
 kind = "notable"
 give = { skill_critical_strike = 3, penetration = 4 }
 at = [-1673, 1334]
-links = ["lightning"]
+links = ["taoist_m6"]
 
 [taoist_l5]
 kind = "notable"
@@ -1378,32 +1378,32 @@ give = { magic_attack_percent = 8, skill_critical_strike = 2 }
 at = [-1454, 1769]
 links = ["fire_circle"]
 
-[fire_of_hell]
-skill = "fire_of_hell"
+[taoist_m8]
+give = { skill_critical_strike = 1 }
 at = [-1566, 1871]
 links = ["taoist_l5"]
 
-[revive]
-skill = "revive"
+[taoist_m9]
+give = { mana_percent = 3 }
 at = [-2173, 1110]
-links = ["nectar"]
+links = ["taoist_m7"]
 
 [taoist_l7]
 kind = "notable"
 give = { magic_attack_percent = 10, skill_critical_strike = 3 }
 at = [-1714, 1942]
-links = ["fire_of_hell", "warrior_taoist_rim_5"]
+links = ["taoist_m8", "warrior_taoist_rim_5"]
 
 [taoist_r7]
 kind = "notable"
 give = { healing_power = 15, buff_duration = 10 }
 at = [-2275, 1239]
-links = ["revive"]
+links = ["taoist_m9"]
 
 [fire_meteor]
 skill = "fire_meteor"
 at = [-1028, 1750]
-links = ["bomb"]
+links = ["pervade", "tornado"]
 
 [volcano]
 skill = "volcano"
@@ -1413,7 +1413,7 @@ links = ["taoist_l5"]
 [invisibility]
 skill = "invisibility"
 at = [-2221, 703]
-links = ["nectar"]
+links = ["taoist_m7"]
 
 [taoist_ls7]
 kind = "notable"
@@ -1426,13 +1426,13 @@ skill = "pray"
 at = [-2507, 794]
 links = ["taoist_r7"]
 
-[tornado]
-skill = "tornado"
+[taoist_m12]
+give = { magic_attack_percent = 3 }
 at = [-1869, 2045]
 links = ["taoist_l7"]
 
-[restore]
-skill = "restore"
+[taoist_m10]
+give = { healing_power = 4 }
 at = [-2409, 1367]
 links = ["taoist_r7"]
 
@@ -1441,8 +1441,8 @@ skill = "snow"
 at = [-1068, 1295]
 links = ["taoist_mastery_w"]
 
-[dragon_tail]
-skill = "dragon_tail"
+[taoist_m11]
+give = { magic_attack = 10 }
 at = [-1119, 1451]
 links = ["snow"]
 
@@ -1451,15 +1451,15 @@ skill = "heaven_blade"
 at = [-891, 1689]
 links = ["fire_meteor"]
 
-[pervade]
-skill = "pervade"
+[taoist_m13]
+give = { cooldown_reduction = 2 }
 at = [-1246, 2144]
 links = ["volcano"]
 
 [azure_shield]
 skill = "azure_shield"
 at = [-1971, 467]
-links = ["advanced_cure"]
+links = ["taoist_m5"]
 
 [dispel]
 skill = "dispel"
@@ -1551,8 +1551,8 @@ skill = "serenity"
 at = [-1681, -172]
 links = ["monk_core2"]
 
-[tyrant_aura]
-skill = "tyrant_aura"
+[monk_m1]
+give = { critical_strike = 1 }
 at = [-1590, -574]
 links = ["monk_core2"]
 
@@ -1562,30 +1562,30 @@ give = { physical_attack_percent = 6, stun = 2 }
 at = [-1648, -376]
 links = ["monk_core2"]
 
-[compassion]
-skill = "compassion"
+[monk_m2]
+give = { detoxication = 6 }
 at = [-1837, -108]
 links = ["serenity"]
 
-[fend_aura]
-skill = "fend_aura"
+[monk_m3]
+give = { immunity = 2 }
 at = [-1702, -700]
-links = ["tyrant_aura"]
+links = ["monk_m1"]
 
 [monk_c2]
 give = { buff_duration = 4 }
 at = [-1794, -409]
 links = ["monk_c1"]
 
-[tranquility]
-skill = "tranquility"
+[monk_m4]
+give = { life_percent = 3 }
 at = [-1989, -64]
-links = ["compassion"]
+links = ["monk_m2"]
 
 [monk_r3]
 give = { max_life = 40 }
 at = [-1820, -805]
-links = ["fend_aura"]
+links = ["monk_m3"]
 
 [monk_c3]
 kind = "notable"
@@ -1593,31 +1593,31 @@ give = { attack_speed = 6, critical_damage = 8 }
 at = [-1940, -443]
 links = ["monk_c2"]
 
-[soul_shackle]
-skill = "soul_shackle"
+[monk_m5]
+give = { life_regen = 6 }
 at = [-2140, -32]
-links = ["tranquility", "taoist_monk_outer_3"]
+links = ["monk_m4", "taoist_monk_outer_3"]
 
-[earth_aura]
-skill = "earth_aura"
+[monk_m6]
+give = { defense = 12 }
 at = [-1942, -900]
 links = ["monk_r3"]
 
-[water_aura]
-skill = "water_aura"
+[monk_m7]
+give = { max_mana = 30 }
 at = [-2290, -34]
-links = ["soul_shackle"]
+links = ["monk_m5"]
 
 [monk_r5]
 give = { immunity = 2 }
 at = [-2078, -963]
-links = ["earth_aura"]
+links = ["monk_m6"]
 
 [monk_l6]
 kind = "notable"
 give = { healing_power = 10, buff_duration = 6 }
 at = [-2439, -58]
-links = ["water_aura"]
+links = ["monk_m7"]
 
 [monk_r6]
 kind = "notable"
@@ -1635,20 +1635,20 @@ give = { healing_power = 3 }
 at = [-2387, -1006]
 links = ["monk_r6"]
 
-[metal_aura]
-skill = "metal_aura"
+[monk_m8]
+give = { physical_attack = 6 }
 at = [-2010, 288]
-links = ["tranquility"]
+links = ["monk_m4"]
 
-[fire_aura]
-skill = "fire_aura"
+[monk_m9]
+give = { physical_attack_percent = 3 }
 at = [-1686, -1131]
 links = ["monk_r3"]
 
-[wood_aura]
-skill = "wood_aura"
+[monk_m10]
+give = { dodge = 3 }
 at = [-2307, 330]
-links = ["water_aura"]
+links = ["monk_m7"]
 
 [oblivion]
 skill = "oblivion"
@@ -1792,7 +1792,7 @@ links = ["ninja_trojan_4"]
 [ninja_trojan_outer_1]
 give = { physical_attack = 6 }
 at = [1613, -1467]
-links = ["shadow_clone"]
+links = ["ninja_m2"]
 
 [ninja_trojan_outer_2]
 kind = "notable"
@@ -2080,7 +2080,7 @@ links = ["taoist_monk_4"]
 [taoist_monk_outer_1]
 give = { detoxication = 6 }
 at = [-2089, 622]
-links = ["nectar"]
+links = ["taoist_m7"]
 
 [taoist_monk_outer_2]
 kind = "notable"
@@ -2152,7 +2152,7 @@ links = ["monk_archer_4"]
 [monk_archer_outer_1]
 give = { damage_reduction = 1 }
 at = [-1789, -1246]
-links = ["earth_aura"]
+links = ["monk_m6"]
 
 [monk_archer_outer_2]
 kind = "notable"

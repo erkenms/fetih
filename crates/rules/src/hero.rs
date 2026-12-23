@@ -326,8 +326,10 @@ fn covers_hair(id: u32) -> bool {
 /// How a hero of `body` (`Look::body`) with `hair` dressed in `inv` looks.
 pub fn look(inv: &Inventory, body: u32, hair: u32) -> Look {
     let round = |id: u32| id / 10 * 10;
-    let right = inv.worn(Gear::Right);
-    let left = inv.worn(Gear::Left).filter(|&id| !is_arrow(id));
+    let right = inv.epic.or(inv.worn(Gear::Right));
+    let left = inv
+        .epic
+        .or(inv.worn(Gear::Left).filter(|&id| !is_arrow(id)));
     let garment = inv.worn(Gear::Garment);
     let garment_hair = garment.and_then(|id| data::get().item(id)?.hair);
     Look {
@@ -354,8 +356,8 @@ fn mounted_look(mut look: Look, mount_id: u32) -> Look {
     look
 }
 
-/// Path of Shadow's suit (SuitType 1005 and CPlayer::GetOffsetOfStatusSuit) over `look`.
-/// The assassin's suit an archer with a knife in hand wears.
+/// The assassin's suit an archer with a knife in hand wears (SuitType 1005,
+/// `CPlayer::GetOffsetOfStatusSuit`).
 pub const SHADOW_ARMOR: u32 = 899_050;
 
 fn shadow_look(mut look: Look) -> Look {

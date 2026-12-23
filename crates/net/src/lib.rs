@@ -352,7 +352,6 @@ pub struct Hero {
     pub gift_day: i64,
     /// Unix milliseconds, or 0 when the timer is inactive.
     pub died_at: u64,
-    pub shackled_until: u64,
     pub protected_until: u64,
     pub pk_points: u32,
     pub pk_mode: PkMode,
@@ -582,10 +581,6 @@ pub struct NpcDialog {
 pub enum SkillImpact {
     Damage(u32),
     LifeShare(u32),
-    DispelFly {
-        share: u32,
-        chance: u32,
-    },
     Poison {
         share: u32,
         step: u32,
@@ -606,10 +601,7 @@ pub enum SkillImpact {
         share: u32,
         secs: u32,
     },
-    Roar,
-    Cleanse {
-        shackle: bool,
-    },
+    Cleanse,
     /// Stunned that long, or only kept from attacking.
     Hold {
         secs: u32,
@@ -689,7 +681,6 @@ pub enum Command {
         exp: u64,
         hp: u32,
         mp: u32,
-        xp: u32,
     },
     /// Fills the hero's life and mana.
     Refill,
@@ -1049,16 +1040,13 @@ pub enum TreeAct {
 /// Only status visible to the other players.
 #[derive(Serialize, Deserialize, Clone, Copy, Default, Debug, PartialEq)]
 pub struct Effects {
-    pub aura: Option<u32>,
-    pub clones: u8,
-    pub defender: bool,
     pub poisoned: bool,
     pub marked: bool,
     pub invisible: bool,
     pub flying: bool,
     pub mounted: bool,
     pub mount_speed: f32,
-    pub xp: Option<u32>,
+    pub ult: Option<u32>,
     pub stunned: bool,
     pub disarmed: bool,
     pub reflect: bool,
@@ -1071,16 +1059,13 @@ pub struct Effects {
 impl Effects {
     pub fn at(st: &Status, now: f64) -> Self {
         Self {
-            aura: st.aura,
-            clones: st.clones,
-            defender: now < st.defender_until,
             poisoned: st.poison.is_some(),
             marked: now < st.black_spot_until,
             invisible: now < st.invisible_until,
             flying: st.flying(now),
             mounted: st.mounted,
             mount_speed: 0.0,
-            xp: st.active_xp.filter(|xp| xp.until > now).map(|xp| xp.id),
+            ult: st.ult.filter(|ult| now < ult.until).map(|ult| ult.id),
             stunned: st.stunned(now),
             disarmed: now < st.disarmed_until,
             reflect: st.reflect(now).is_some(),
@@ -1189,7 +1174,6 @@ pub enum Down {
         cell: Cell,
         gesture: u32,
         dead: bool,
-        shackle_ms: u32,
         effects: Effects,
         infamy: Infamy,
     },
@@ -1317,10 +1301,6 @@ pub enum Down {
     Blocked {
         id: u32,
     },
-    Countered {
-        by: u32,
-        target: u32,
-    },
     /// `by` hit hero `id` for `damage`, leaving it `hp`.
     Struck {
         id: u32,
@@ -1331,12 +1311,6 @@ pub enum Down {
     Died(u32),
     /// Hero `id` lives again.
     Revived(u32),
-    /// Hero `by` shackled hero `id`, who can't revive for `secs`; 0 when it didn't take.
-    Shackled {
-        id: u32,
-        by: u32,
-        secs: u32,
-    },
     Notice(Line),
     /// King `king` came to the hero's map, there.
     KingCame {

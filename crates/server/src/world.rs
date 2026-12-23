@@ -82,7 +82,6 @@ const KING_COMES_MS: f64 = 2500.0;
 const KING_STAYS_MS: f64 = 300_000.0;
 /// The risen can't be hurt for 5 s (fetih-legacy's `Death.Protection`).
 const PROTECTION_MS: u64 = 5000;
-const SHACKLE_SECS: u32 = 90;
 /// How near another hero must be to ask it to trade; the trade stays open while it's in view.
 const TRADE_REACH: i32 = 18;
 const TEAM_SIZE: usize = 5;
@@ -100,7 +99,6 @@ const MAX_MARRY_CANDIDATES: usize = 10;
 const GROUND_MS: f64 = 60_000.0;
 const LOOT_OWNER_MS: f64 = 20_000.0;
 /// `data/text.toml` lines the server says.
-const CANT_REVIVE: &str = "cant_revive";
 const NO_TEAM_IN_JAIL: &str = "no_team_in_jail";
 const TRADE_CANCELLED: &str = "trade_cancelled";
 /// How often a team hears how its members are.
@@ -609,10 +607,6 @@ impl Player {
             || now - ready < sense::NOISE_MS / 2.0
     }
 
-    fn shackled(&self, now: f64) -> bool {
-        now < self.hero.shackled_until as f64
-    }
-
     fn inventory(&self) {
         self.tell(Down::Inventory {
             bag: self.hero.bag.clone(),
@@ -1087,7 +1081,6 @@ impl World {
             dead: p.dead(),
             effects: p.effects(self.now()),
             infamy: p.infamy(self.now()),
-            shackle_ms: (p.hero.shackled_until as f64 - self.now()).ceil() as u32,
         }
     }
 
@@ -1248,7 +1241,6 @@ impl World {
             player.hero.hp.min(stats.max_hp),
             player.hero.mp.min(stats.max_mp),
         );
-        player.fight.status.shackled_until = player.hero.shackled_until as f64;
         player.look = player.derived_look(self.now());
         let hero = Box::new(player.hero.clone());
         player.tell(Down::Welcome {
@@ -2485,15 +2477,10 @@ impl World {
     /// Hero `id` lives again where it stands.
     fn rise(&mut self, id: u32, now: f64) {
         let p = self.players.get_mut(&id).unwrap();
-        (
-            p.hero.died_at,
-            p.hero.shackled_until,
-            p.hero.protected_until,
-        ) = (0, 0, now as u64 + PROTECTION_MS);
+        (p.hero.died_at, p.hero.protected_until) = (0, now as u64 + PROTECTION_MS);
         let max = p.stats();
         (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
         p.fight.status.reset();
-        p.fight.xp_at = now;
         Self::save_player(&mut self.db, p);
         self.tell_near(id, Down::Revived(id));
         self.refresh_look(id);
@@ -2514,9 +2501,6 @@ impl World {
 
     fn place_player(&mut self, id: u32, map: MapId, cell: net::Cell) -> &mut Player {
         let p = self.players.get_mut(&id).unwrap();
-        if p.hero.cell != cell || p.hero.map != map {
-            p.fight.status.defender_until = 0.0;
-        }
         self.player_blocks
             .move_role(id, (p.hero.map, p.cell()), (map, IVec2::from_array(cell)));
         (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);
@@ -2616,9 +2600,8 @@ impl World {
             Reply::Promote { to, item } => self.promote(conn, npc_id, to, item),
             Reply::Join(sub) => self.join_subclass(conn, npc_id, sub),
             Reply::Teleport { map, cell, fare } => {
-                let now = self.now();
                 let p = &self.players[&conn];
-                if p.dead() || p.shackled(now) || p.hero.silver < fare {
+                if p.dead() || p.hero.silver < fare {
                     return;
                 }
                 let from = p.hero.map;
@@ -3202,7 +3185,7 @@ impl World {
                     net::Step::Jump if !p.dead() => (JUMP_MS / haste, rules::geo::Walk::default()),
                     _ => p.walk.step(from, to, cell_ms),
                 };
-                let shackled = p.shackled(now) || st.stunned(now);
+                let stunned = st.stunned(now);
                 // The client learns its steed is winded a round trip late: charge on for a second.
                 let balked = match step {
                     _ if p.dead() => {
@@ -3213,8 +3196,7 @@ impl World {
                     }
                     _ => false,
                 };
-                // A shackled soul can't move (`StatusTips.ini`).
-                if !self.can_move(map, from, to, step) || savings < cost || shackled || balked {
+                if !self.can_move(map, from, to, step) || savings < cost || stunned || balked {
                     let p = self.players.get_mut(&conn).unwrap();
                     (p.moved_at, p.move_savings) = (now, savings);
                     self.players[&conn].tell(Down::Place {
@@ -3273,7 +3255,6 @@ impl World {
                 if !over
                     || p.dead()
                     || now < p.displaced_until
-                    || p.shackled(now)
                     || p.fight.status.stunned(now)
                     || !self.walkable(map, at)
                 {
@@ -3295,7 +3276,7 @@ impl World {
                             && far(to, IVec2::from_array(e.land)) <= LANDING
                     })
                 });
-                if !through || self.players[&conn].shackled(self.now()) || !self.walkable(map, to) {
+                if !through || !self.walkable(map, to) {
                     self.restore_place(conn);
                     return;
                 }
@@ -3594,10 +3575,6 @@ impl World {
                     || p.bout.is_some()
                     || now < (p.hero.died_at + u64::from(net::REVIVE_MS)) as f64
                 {
-                    return;
-                }
-                if p.shackled(now) {
-                    p.notice(CANT_REVIVE);
                     return;
                 }
                 let fallback = self.home();
@@ -3936,7 +3913,7 @@ impl World {
         if let net::Spot::Bag(slot) = spot
             && let Some(city) = data::get().item(stack.id).and_then(|item| item.teleport)
         {
-            if p.jailed() || p.shackled(now) || p.bout.is_some() {
+            if p.jailed() || p.bout.is_some() {
                 p.inventory();
                 p.notice("cannot_use");
                 return;
@@ -4288,7 +4265,6 @@ impl World {
                 exp,
                 hp,
                 mp,
-                xp,
             } => {
                 if data::get().profession(profession).is_none() {
                     return;
@@ -4302,9 +4278,6 @@ impl World {
                     p.tell(Down::Tree(net::Tree::default()));
                     p.reset_skills(rules::skill::starter());
                 }
-                let st = &mut p.fight.status;
-                (st.xp, st.xp_ready_until) = (0, 0.0);
-                st.add_xp(xp, now);
                 p.hero.profession = profession;
                 p.hero.level = level.clamp(1, rules::hero::MAX_LEVEL);
                 p.hero.exp = exp.min(rules::hero::level_exp(p.hero.level).saturating_sub(1));
@@ -6316,7 +6289,8 @@ mod tests {
         world.players.get_mut(&2).unwrap().hero.hp = 1;
         let later = world.now() + 5000.0;
         world.fight_tick(later);
-        assert_eq!(world.players[&2].hero.hp, 16);
+        let own = world.players[&2].stats().max_hp / 100;
+        assert_eq!(world.players[&2].hero.hp, 1 + own + 15);
     }
 
     /// Heroes 1 and 2, `gap` cells apart where they may fight; 1 knows `skills` at their first
@@ -6479,7 +6453,7 @@ mod tests {
             cast_at_two(&mut world, 10435);
             held += u32::from(world.players[&2].fight.status.stunned_until > 0.0);
         }
-        assert!((70..130).contains(&held), "{held} stunned");
+        assert_eq!(held, 200);
         let (mut world, ..) = duel(3, &[10313], &[500, 1050]).unwrap();
         cast_at_two(&mut world, 10313);
         assert!(gap(&world) > 3);
@@ -6500,8 +6474,7 @@ mod tests {
                 missed += u32::from(matches!(msg, Down::Miss { .. }));
             }
         }
-        assert_eq!(hit + missed, 200);
-        assert!((110..170).contains(&hit), "{hit} hits");
+        assert_eq!((hit, missed), (200, 0));
     }
 
     #[test]
@@ -6512,11 +6485,11 @@ mod tests {
         };
         cast_at_two(&mut world, AZURE_SHIELD);
         let now = world.now();
-        assert_eq!(world.players[&2].fight.status.barrier(now), Some(1200));
+        assert_eq!(world.players[&2].fight.status.barrier(now), Some(400));
         let life = world.players[&2].hero.hp;
         world.take_blow(2, net::Target::Hero(1), 100, now);
         let p = &world.players[&2];
-        assert_eq!((p.hero.hp, p.fight.status.barrier(now)), (life, Some(1100)));
+        assert_eq!((p.hero.hp, p.fight.status.barrier(now)), (life, Some(300)));
         whole(&mut world);
         world.players.get_mut(&2).unwrap().fight.status.reflect = Some((20, now + 9000.0));
         let life = world.players[&1].hero.hp;
@@ -6621,7 +6594,7 @@ mod tests {
     }
 
     #[test]
-    fn shade_takes_a_share_of_remaining_health_and_passives_cannot_be_aimed() {
+    fn passives_cannot_be_aimed() {
         let Some(mut world) = test_world() else {
             return;
         };
@@ -6631,7 +6604,7 @@ mod tests {
         world.relocate(1, map, from.to_array());
         world.relocate(2, map, to.to_array());
         let p = world.players.get_mut(&1).unwrap();
-        p.hero.skills = vec![(3050, 0), (11990, 0), (12110, 0)];
+        p.hero.skills = vec![(11990, 0), (12110, 0)];
         let hp = world.players[&2].hero.hp;
         let aim = net::Aim::Role(net::Target::Hero(2));
         for skill in [11990, 12110] {
@@ -6646,64 +6619,8 @@ mod tests {
             );
             assert_eq!(world.players[&1].fight.next_swing, 0.0);
         }
-        world.handle(
-            1,
-            Up::Cast {
-                skill: 3050,
-                aim,
-                from: HERE,
-                guards: false,
-            },
-        );
         land(&mut world);
-        assert_eq!(world.players[&2].hero.hp, hp - (hp / 10).max(1));
-    }
-
-    #[test]
-    fn shadow_clone_can_be_dismissed_and_disappears_on_death() {
-        let Some(mut world) = test_world() else {
-            return;
-        };
-        let _one = join(&mut world, 1, "Clone");
-        let id = rules::skill::SHADOW_CLONE;
-        let p = world.players.get_mut(&1).unwrap();
-        p.hero.skills = vec![(id, 0)];
-        for expected in [1, 0, 1] {
-            let p = world.players.get_mut(&1).unwrap();
-            p.fight.rest();
-            world.handle(
-                1,
-                Up::Cast {
-                    skill: id,
-                    aim: net::Aim::Me,
-                    from: HERE,
-                    guards: false,
-                },
-            );
-            land(&mut world);
-            assert_eq!(world.players[&1].fight.status.clones, expected);
-        }
-        let target = join(&mut world, 2, "Other");
-        let (map, from, to) = arena(&mut world, 1);
-        world.relocate(1, map, from.to_array());
-        world.relocate(2, map, to.to_array());
-        world.players.get_mut(&1).unwrap().fight.rest();
-        world.handle(
-            1,
-            Up::Swing {
-                target: net::Target::Hero(2),
-                action: 401,
-                guards: false,
-            },
-        );
-        land(&mut world);
-        let hits = target
-            .try_iter()
-            .filter(|msg| matches!(msg, Down::Struck { id: 2, .. }))
-            .count();
-        assert_eq!(hits, 2);
-        world.kill_hero(1, world.now());
-        assert_eq!(world.players[&1].fight.status.clones, 0);
+        assert_eq!(world.players[&2].hero.hp, hp);
     }
 
     #[test]
@@ -6720,7 +6637,7 @@ mod tests {
         world.handle(
             1,
             Up::Cast {
-                skill: 1120,
+                skill: 1150,
                 aim: net::Aim::Ground(at.as_vec2().to_array()),
                 from: HERE,
                 guards: false,
@@ -6950,40 +6867,13 @@ mod tests {
         assert!(after < hp, "a monster's blow lands on the server");
         assert!(hero.try_iter().any(|msg| matches!(msg, Down::Struck { id: 1, by: net::Target::Monster(m), .. } if m == monster)));
 
-        // Hitting/killing does not add XP to the gauge; a kill in a timed XP skill stretches it.
-        let now = world.now();
-        world.players.get_mut(&1).unwrap().fight.status.xp = 10;
-        world.players.get_mut(&1).unwrap().fight.status.active_xp = Some(
-            rules::status::ActiveXp::new(rules::skill::SUPERMAN, now, 20_000.0),
-        );
-        world.hurt_monster(1, monster, u32::MAX, None, false, false);
-        assert_eq!(world.players[&1].hero.exp, 0);
-        assert_eq!(world.players[&1].hero.level, 1);
-        assert_eq!(world.players[&1].fight.status.xp, 10);
-        assert_eq!(
-            world.players[&1].fight.status.active_xp.map(|xp| xp.until),
-            Some(now + 20_000.0 + rules::skill::XP_KO_BASE_MS),
-        );
         world.fight_tick(world.now());
         assert!(
             hero.try_iter()
                 .any(|msg| matches!(msg, Down::Vitals { .. }))
         );
 
-        // Periodic XP ticks pause on the market map and resume outside it.
-        let home = world.players[&1].hero.cell;
-        let before_market = world.players[&1].fight.status.xp;
-        let t0 = world.now();
-        world.players.get_mut(&1).unwrap().fight.xp_at = t0;
-        world.relocate(1, self::map("market"), [215, 218]);
-        world.fight_tick(t0 + rules::skill::XP_TICK_MS * 3.0);
-        assert_eq!(world.players[&1].fight.status.xp, before_market);
-        world.relocate(1, map, home);
-        world.fight_tick(t0 + rules::skill::XP_TICK_MS * 4.0);
-        assert_eq!(world.players[&1].fight.status.xp, before_market + 1);
-
-        // Life gone, it dies by the server's word and clears XP.
-        world.players.get_mut(&1).unwrap().fight.status.xp = 50;
+        // Life gone, it dies by the server's word.
         world.players.get_mut(&1).unwrap().hero.hp = 1;
         let other = *world.players[&1]
             .monsters
@@ -7005,8 +6895,6 @@ mod tests {
         );
         land(&mut world);
         assert!(world.players[&1].dead());
-        assert_eq!(world.players[&1].fight.status.xp, 0);
-        assert_eq!(world.players[&1].fight.status.xp_ready_until, 0.0);
         assert!(world.db.hero("Hunter").unwrap().unwrap().died_at > 0);
     }
 
@@ -7092,7 +6980,6 @@ mod tests {
                 exp: 0,
                 hp: 1,
                 mp: 0,
-                xp: 0,
             }),
         );
         assert_eq!(world.players[&2].hero.level, 1);
@@ -7104,7 +6991,6 @@ mod tests {
                 exp: 0,
                 hp: 1,
                 mp: 0,
-                xp: 0,
             }),
         );
         assert_eq!(
@@ -7134,7 +7020,6 @@ mod tests {
                 exp: 0,
                 hp: 1,
                 mp: 0,
-                xp: 0,
             }),
         );
         for helm in [111009, 111019] {
@@ -7421,57 +7306,6 @@ mod tests {
     }
 
     #[test]
-    fn counter_kill_absorbs_the_blow_then_hits_once_after_the_switch() {
-        use rules::skill::{COUNTER_HIT_MS, COUNTER_KILL_ID};
-        let Some(mut world) = test_world() else {
-            return;
-        };
-        let one = join(&mut world, 1, "First");
-        let _two = join(&mut world, 2, "Second");
-        let (map, near, _) = arena(&mut world, 6);
-        world.relocate(1, map, near.to_array());
-        world.relocate(2, map, near.to_array());
-        let p = world.players.get_mut(&2).unwrap();
-        p.hero.skills.push((COUNTER_KILL_ID, 4));
-        p.fight.status.counter_kill = true;
-        world.handle(
-            1,
-            Up::Swing {
-                target: net::Target::Hero(2),
-                action: 401,
-                guards: false,
-            },
-        );
-        let now = world.now() + 400.;
-        world.rng = 0;
-        world.fight_tick(now);
-        let messages: Vec<_> = one.try_iter().collect();
-        assert!(
-            messages
-                .iter()
-                .any(|m| matches!(m, Down::Countered { by: 2, target: 1 }))
-        );
-        assert!(!messages.iter().any(|m| matches!(m, Down::Struck { .. })));
-        world.fight_tick(now + COUNTER_HIT_MS - 1.);
-        assert!(!one.try_iter().any(|m| matches!(m, Down::Struck { .. })));
-        world.fight_tick(now + COUNTER_HIT_MS);
-        assert_eq!(
-            one.try_iter()
-                .filter(|m| matches!(
-                    m,
-                    Down::Struck {
-                        by: net::Target::Hero(2),
-                        id: 1,
-                        damage: 1..,
-                        ..
-                    }
-                ))
-                .count(),
-            1
-        );
-    }
-
-    #[test]
     fn swings_and_the_death_lifecycle() {
         let Some(mut world) = test_world() else {
             return;
@@ -7531,55 +7365,19 @@ mod tests {
         world.kill_hero(2, world.now());
         world.handle(2, Up::Revive);
         assert!(world.players[&2].dead());
-        // Soul Shackle, from a hero that knows it.
-        let p = world.players.get_mut(&1).unwrap();
-        (p.hero.profession, p.hero.level, p.hero.mp) = (65, 130, 5000);
-        p.hero.skills.push((10405, 4));
-        p.fight.rest();
-        world.handle(
-            1,
-            Up::Cast {
-                skill: 10405,
-                aim: net::Aim::Role(net::Target::Hero(2)),
-                from: HERE,
-                guards: false,
-            },
-        );
         let saved = world.db.hero("Second").unwrap().unwrap();
-        assert!(saved.died_at > 0 && saved.shackled_until > saved.died_at);
+        assert!(saved.died_at > 0);
 
         let rejoined = join(&mut world, 3, "second");
         assert!(
             matches!(rejoined.recv().unwrap(), Down::Welcome { hero, .. }
-            if hero.died_at == saved.died_at && hero.shackled_until == saved.shackled_until)
+            if hero.died_at == saved.died_at)
         );
         assert!(two.try_iter().any(|msg| matches!(msg, Down::Replaced)));
-        // Shackled, it can't be raised or walk away.
         let p = world.players.get_mut(&1).unwrap();
-        (p.hero.profession, p.hero.mp) = (105, 5000);
+        (p.hero.profession, p.hero.level, p.hero.mp) = (135, 130, 5000);
         p.hero.skills.push((1100, 0));
         p.fight.rest();
-        world.handle(
-            1,
-            Up::Cast {
-                skill: 1100,
-                aim: net::Aim::Role(net::Target::Hero(3)),
-                from: HERE,
-                guards: false,
-            },
-        );
-        world.handle(
-            3,
-            Up::Move {
-                cell: near.to_array(),
-                step: net::Step::Run,
-            },
-        );
-        assert!(world.players[&3].dead());
-        assert_eq!(world.players[&3].cell(), close);
-
-        world.players.get_mut(&3).unwrap().hero.shackled_until = 0;
-        world.players.get_mut(&1).unwrap().fight.rest();
         world.handle(
             1,
             Up::Cast {
@@ -8857,16 +8655,11 @@ mod tests {
         }
 
         // Missing class counterparts were added: Assassin lv25 knife in Phoenix Blacksmith (10013),
-        // Trojan epic saber in Twin City Blacksmith (5), HeavyRing in Twin City Grocery (1).
+        // HeavyRing in Twin City Grocery (1).
         assert!(
             world.npcs[&npc(&world, "phoenix_castle_blacksmith")]
                 .shop
                 .contains(&613033)
-        );
-        assert!(
-            world.npcs[&npc(&world, "twin_city_blacksmith")]
-                .shop
-                .contains(&614003)
         );
         assert!(
             world.npcs[&npc(&world, "twin_city_accessories")]
@@ -8884,7 +8677,7 @@ mod tests {
         world.handle(1, Up::NpcTalk(smith));
         assert!(matches!(inbox.try_recv().unwrap(), Down::NpcGreet { id, .. } if id == smith));
         assert!(
-            matches!(inbox.try_recv().unwrap(), Down::ShopOpen { npc, items } if npc == smith && items.contains(&614003) && items.contains(&1050000))
+            matches!(inbox.try_recv().unwrap(), Down::ShopOpen { npc, items } if npc == smith && items.contains(&410003) && items.contains(&1050000))
         );
 
         // Buying without silver fails with notice.
@@ -8897,10 +8690,10 @@ mod tests {
         );
         assert!(matches!(inbox.try_recv().unwrap(), Down::Notice(line) if line.key == NO_SILVER));
 
-        // Give silver and buy arrows (pack of 500) and a ShadowCrossSaber (614003).
+        // Give silver and buy arrows (pack of 500) and a blade.
         let arrow_price = data::get().item(1050000).unwrap().price;
-        let saber_price = data::get().item(614003).unwrap().price;
-        world.players.get_mut(&1).unwrap().hero.silver = arrow_price + saber_price;
+        let blade_price = data::get().item(410003).unwrap().price;
+        world.players.get_mut(&1).unwrap().hero.silver = arrow_price + blade_price;
         world.handle(
             1,
             Up::ShopBuy {
@@ -8909,7 +8702,7 @@ mod tests {
             },
         );
         assert!(
-            matches!(inbox.try_recv().unwrap(), Down::Inventory { silver, .. } if silver == saber_price)
+            matches!(inbox.try_recv().unwrap(), Down::Inventory { silver, .. } if silver == blade_price)
         );
         assert_eq!(world.players[&1].hero.bag[0], Some([1050000, 20, 0]));
 
@@ -8917,16 +8710,16 @@ mod tests {
             1,
             Up::ShopBuy {
                 npc: smith,
-                item: 614003,
+                item: 410003,
             },
         );
         assert!(matches!(
             inbox.try_recv().unwrap(),
             Down::Inventory { silver: 0, .. }
         ));
-        assert_eq!(world.players[&1].hero.bag[1], Some([614003, 1, 0]));
+        assert_eq!(world.players[&1].hero.bag[1], Some([410003, 1, 0]));
 
-        // Sell the saber back for a third of its price.
+        // Sell the blade back for a third of its price.
         world.handle(
             1,
             Up::ShopSell {
@@ -8935,12 +8728,12 @@ mod tests {
             },
         );
         assert!(
-            matches!(inbox.try_recv().unwrap(), Down::Inventory { silver, .. } if silver == saber_price / 3)
+            matches!(inbox.try_recv().unwrap(), Down::Inventory { silver, .. } if silver == blade_price / 3)
         );
         assert_eq!(world.players[&1].hero.bag[1], None);
         assert_eq!(
             world.db.hero("Shopper").unwrap().unwrap().silver,
-            saber_price / 3
+            blade_price / 3
         );
     }
 
@@ -9442,7 +9235,6 @@ mod tests {
                 exp: 0,
                 hp: 100,
                 mp: 0,
-                xp: 0,
             }),
         );
         world.handle(1, Up::Command(net::Command::Give([203009, 1, 0])));

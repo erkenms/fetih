@@ -20,7 +20,7 @@ use crate::gfx::{Frame, Gfx, Soft, Vertex};
 use crate::hero::{Hero, Profession, Stats, Travel};
 use crate::kit::{self, Grip, Look, Orbs, Pill};
 use crate::role::{ItemMesh, RoleDb};
-use crate::skill::{Magic, Skill, Tab};
+use crate::skill::{Magic, Skill};
 use crate::text::{Font, PX};
 use crate::world::World;
 
@@ -1165,82 +1165,43 @@ mod inventory_tests {
     }
 
     #[test]
-    fn passive_skills_stay_learned_but_out_of_the_hotbar() {
+    fn each_key_has_the_spell_of_the_weapon_in_hand() {
         let Some(mut game) = crate::test_game() else {
             return;
         };
         let (ui, hero) = (&mut game.ui, &mut game.hero);
-        let skills = [11120, 1000].map(|id| Skill { id, level: 0 });
-        crate::teach(hero, ui, skills.to_vec());
-        assert_eq!(hero.skills.len(), 2);
-        assert_eq!(ui.quick[0], Some(1000));
-        assert!(!ui.quick.contains(&Some(11120)));
-        let listed = ui.tab_skills(&hero.skills, Tab::Magic);
-        assert_eq!(listed.len(), 1);
-        assert_eq!(listed[0].id, 1000);
-        ui.set_slot(0, 11120);
-        assert_eq!(ui.quick[0], Some(1000));
-        for s in data::get().skills.values() {
-            let alone = s.about.starts_with("Edilgen") || s.kind == crate::skill::BLESS;
-            assert!(!(alone && ui.slottable(s.kind)), "{}", s.name);
-        }
-    }
-
-    #[test]
-    fn spells_go_in_slots_from_the_skill_page_and_the_chooser() {
-        let Some(mut game) = crate::test_game() else {
-            return;
+        let skills = [1045, 1046, 1110, 11120].map(|id| Skill { id, level: 0 });
+        let arm = |ui: &mut Ui, hands: [Option<u32>; 2]| {
+            for (gear, id) in [Gear::Right, Gear::Left].into_iter().zip(hands) {
+                ui.inv.worn[gear as usize] = id.and_then(stack);
+            }
         };
-        let (ui, hero) = (&mut game.ui, &game.hero);
-        let first = ui.quick[0].unwrap();
-        let spare = |s: &&Skill| ui.slottable(s.id) && !ui.quick.contains(&Some(s.id));
-        let last = hero.skills.iter().rfind(spare).unwrap().id;
-        let cell = Vec2::splat(40.0);
-        ui.hot = vec![
-            (format!("spell {last}"), Vec2::ZERO, cell, false),
-            ("quick 0".into(), Vec2::splat(100.0), cell, false),
-        ];
+        arm(ui, [Some(410_301), None]);
+        crate::teach(hero, ui, skills.to_vec());
+        assert_eq!(ui.quick, [Some(1045), Some(1110), None, None, None]);
+        arm(ui, [Some(420_301), None]);
+        ui.fit_row(&hero.skills);
+        assert_eq!(
+            (ui.quick[0], ui.keyed(&hero.skills, 0)),
+            (Some(1046), vec![1046])
+        );
 
-        // Dragged off the page onto a slot.
+        // With both in hand a click on the key offers both.
+        arm(ui, [Some(420_301), Some(410_301)]);
+        ui.fit_row(&hero.skills);
+        assert_eq!(ui.keyed(&hero.skills, 0), [1045, 1046]);
+        ui.hot = vec![("quick 0".into(), Vec2::ZERO, Vec2::splat(40.0), false)];
         ui.mouse = Vec2::splat(1.0);
         assert!(ui.press() == Hit::Handled);
-        ui.mouse = Vec2::splat(101.0);
-        assert!(ui.release(hero) == Hit::Handled);
-        assert_eq!(ui.quick[0], Some(last));
-
-        // A click on the slot opens its chooser; a spell there takes the slot.
-        assert!(ui.press() == Hit::Handled);
         assert!(ui.release(hero) == Hit::Click);
         assert_eq!(ui.chooser, Some(0));
-        ui.hot
-            .push((format!("choose {first}"), Vec2::splat(200.0), cell, true));
-        ui.mouse = Vec2::splat(201.0);
-        assert!(ui.press() == Hit::Handled);
-        assert!(ui.release(hero) == Hit::Click);
-        assert_eq!((ui.quick[0], ui.chooser), (Some(first), None));
-
-        // Open, the chooser stays open through a click elsewhere.
-        ui.chooser = Some(0);
-        ui.mouse = Vec2::splat(900.0);
-        assert!(ui.press() == Hit::Missed);
-        assert_eq!(ui.chooser, Some(0));
-        ui.release(hero);
-        ui.chooser = None;
-
-        // Let go off every window, a slot keeps its spell.
-        ui.hot.truncate(2);
-        ui.mouse = Vec2::splat(101.0);
-        assert!(ui.press() == Hit::Handled);
-        ui.mouse = Vec2::splat(500.0);
-        ui.release(hero);
-        assert_eq!(ui.quick[0], Some(first));
-
-        // An empty slot opens its chooser as a full one does.
-        ui.quick[0] = None;
-        ui.mouse = Vec2::splat(101.0);
-        assert!(ui.press() == Hit::Handled);
-        assert!(ui.release(hero) == Hit::Click);
-        assert_eq!(ui.chooser, Some(0));
+        ui.activate("choose 1045");
+        ui.fit_row(&hero.skills);
+        assert_eq!((ui.quick[0], ui.chooser), (Some(1045), None));
+        for s in data::get().skills.values() {
+            let alone = s.about.starts_with("Edilgen");
+            assert!(!(alone && s.key.is_some()), "{}", s.name);
+        }
     }
 
     #[test]
@@ -2009,8 +1970,8 @@ pub enum Hit {
     Gear,
     Potion(usize),
     Gesture(u32),
-    /// Clicking an XP skill icon on `CDlgXp` (`0-189`), or a skill on the item bar.
-    XpSpell(u32),
+    /// Clicking a skill on the item bar.
+    Spell(u32),
     Ride,
     Revive,
     /// A place to be taken to.
@@ -2058,10 +2019,11 @@ pub struct Ui {
     pub quick: [Option<u32>; QUICK],
     /// Where the hero's skill row is kept, if it is.
     quick_file: Option<PathBuf>,
+    /// The spell chosen for each key two or more are ready for.
+    pub(crate) choice: [Option<u32>; QUICK],
+    exp_shown: f32,
     /// The slot whose spell chooser is open.
     chooser: Option<usize>,
-    /// A spell under the mouse button, and the slot it was taken from.
-    held: Option<(u32, Option<usize>)>,
     pub bar: bar::Bar,
     controls: HashMap<String, Control>,
     pictures: tq::map::AniTable,
@@ -2540,8 +2502,9 @@ impl Ui {
             prefs: Default::default(),
             quick: [None; QUICK],
             quick_file: None,
+            choice: [None; QUICK],
+            exp_shown: 0.0,
             chooser: None,
-            held: None,
             bar: bar::Bar::default(),
             controls,
             pictures,
@@ -2963,8 +2926,6 @@ impl Ui {
         now: f64,
         world: &World,
         hero: &Hero,
-        active_xp: Option<rules::status::ActiveXp>,
-        xp_skills: &[u32],
         cards: Option<Vec<cards::Card>>,
         effects: &mut crate::effect::EffectDb,
         models: (&Vfs, &RoleDb),
@@ -3057,8 +3018,8 @@ impl Ui {
         self.layer(gfx, f, "view button", None, |ui, gfx, f| {
             ui.view_button(gfx, f);
         });
-        self.layer(gfx, f, "xp", None, |ui, gfx, f| {
-            ui.xp_hud(gfx, f, hero, active_xp, xp_skills, dpi, now);
+        self.layer(gfx, f, "exp", None, |ui, gfx, f| {
+            ui.exp_bar(gfx, f, hero, dpi, now);
         });
         // Over the rows.
         self.orbs.update(
@@ -3653,12 +3614,11 @@ impl Ui {
         let (Some(k), Some(row)) = (self.chooser, self.at("0-skills")) else {
             return;
         };
-        let mut listed = self.tab_skills(skills, Tab::KungFu);
-        listed.extend(self.tab_skills(skills, Tab::Magic));
-        // A hero with no spell yet learns one there.
-        if listed.is_empty() {
+        let listed = self.keyed(skills, k);
+        if listed.len() < 2 {
             self.chooser = None;
-            if self.tree.is_none() {
+            // A hero with no spell there yet learns one in the tree.
+            if listed.is_empty() && self.tree.is_none() {
                 self.toggle_tree();
             }
             return;
@@ -3666,14 +3626,13 @@ impl Ui {
         let slot = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
         let size = kit::BUTTON;
         let cells = self.popup(gfx, f, (slot, size), listed.len());
-        for (skill, at) in listed.iter().zip(cells) {
+        for (id, at) in listed.into_iter().zip(cells) {
             let size = Vec2::splat(SKILL_ICON);
-            self.spell_art(gfx, f, skill.id, at, size, SPELL_ICON);
-            if self.quick[k] == Some(skill.id) {
+            self.spell_art(gfx, f, id, at, size, SPELL_ICON);
+            if self.quick[k] == Some(id) {
                 kit::outline(gfx, f, at, size, kit::BRASS);
             }
-            self.hot
-                .push((format!("choose {}", skill.id), at, size, true));
+            self.hot.push((format!("choose {id}"), at, size, true));
         }
     }
 
@@ -3713,62 +3672,49 @@ impl Ui {
             .collect()
     }
 
-    /// Whether the skill row takes spell `id`: no passive, not those about steeds, which have
-    /// the G key and the item bar, nor the Lucky Time card's prayer.
-    pub(crate) fn slottable(&self, id: u32) -> bool {
-        !matches!(id, crate::skill::RIDING_ID | crate::skill::BLESS)
-            && !crate::skill::DISMOUNTING.contains(&id)
-            && self.magics.get(&id).is_some_and(|m| !m.passive())
+    /// The hero's spells for key `k`: those the weapon in hand casts, else the last learned.
+    fn keyed(&self, skills: &[Skill], k: usize) -> Vec<u32> {
+        let of_key =
+            |s: &&Skill| (self.magics.get(&s.id)).is_some_and(|m| m.key == Some(k) && !m.passive());
+        let ready: Vec<u32> = skills
+            .iter()
+            .filter(of_key)
+            .filter(|s| self.magics[&s.id].held(self.inv.hands()))
+            .map(|s| s.id)
+            .collect();
+        if ready.is_empty() {
+            return skills
+                .iter()
+                .rfind(of_key)
+                .map(|s| s.id)
+                .into_iter()
+                .collect();
+        }
+        ready
     }
 
-    /// Puts spell `id` in slot `k`, swapping it with the slot it was in.
-    fn set_slot(&mut self, k: usize, id: u32) {
-        if !self.slottable(id) {
-            return;
+    /// Puts each key's spell on it: of several, the one chosen, else the weapon's own.
+    pub(crate) fn fit_row(&mut self, skills: &[Skill]) {
+        for k in 0..QUICK {
+            let ready = self.keyed(skills, k);
+            self.quick[k] = self.choice[k]
+                .filter(|id| ready.contains(id))
+                .or_else(|| (ready.iter().copied()).max_by_key(|id| self.magics[id].weapon != 0));
         }
-        match self.quick.iter().position(|s| *s == Some(id)) {
-            Some(j) => self.quick.swap(j, k),
-            None => self.quick[k] = Some(id),
-        }
-        self.store_skills();
     }
 
-    /// `CXpCounterDown::ShowBlock` and `CDlgXp` (`0-189`)
-    /// floating 50 × 50 XP skill icons when `XPFULL` is active.
-    #[allow(clippy::too_many_arguments)]
-    fn xp_hud(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        hero: &Hero,
-        active_xp: Option<rules::status::ActiveXp>,
-        xp_skills: &[u32],
-        dpi: f32,
-        now: f64,
-    ) {
-        let ready = hero.xp_ready(now);
-        use crate::gfx::XpPhase;
-        let (phase, ratio, elapsed) = if ready {
-            let left = hero.xp_ready_until - now;
-            let window = (hero.xp_ready_until - hero.xp_ready_since).max(1.0);
-            (
-                XpPhase::Ready,
-                (left / window) as f32,
-                now - hero.xp_ready_since,
-            )
-        } else if let Some(xp) = active_xp {
-            let left = (xp.until - now) / xp.total_ms.max(1.0);
-            (XpPhase::Active, left as f32, now - xp.start)
+    /// How far the hero is through its level, between the orbs, where the client had its XP; and
+    /// the steed and the quiver by the life orb.
+    fn exp_bar(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32, now: f64) {
+        let ratio = hero.exp_ratio();
+        // It runs up to what a kill gave; a new level starts it over.
+        self.exp_shown = if ratio < self.exp_shown || ratio - self.exp_shown < 1e-4 {
+            ratio
         } else {
-            (XpPhase::Charging, hero.xp_shown, now)
+            self.exp_shown + (ratio - self.exp_shown) * 0.12
         };
-        let time = ((elapsed.max(0.0) / 1000.0) % 3600.0) as f32;
-        let lift = match phase {
-            XpPhase::Charging => 0.0,
-            XpPhase::Ready => 3.0 * (1.0 - (-time * 10.0).exp()),
-            XpPhase::Active => 2.0 + (-time * 3.0).exp(),
-        } * (ratio * 20.0).clamp(0.0, 1.0);
-        let height = XP_BAR_HEIGHT + lift;
+        let (ratio, height) = (self.exp_shown, XP_BAR_HEIGHT);
+        let time = ((now / 1000.0) % 3600.0) as f32;
         // Tuck the ends under the scrollwork on both orbs.
         let x = (kit::ORB_SHOWN.x - 0.06 * kit::ORB_SIDE).round();
         let at = Vec2::new(x, self.screen.y - height);
@@ -3806,12 +3752,11 @@ impl Ui {
                 f.xp_liquid(
                     at + Vec2::new(cap, 2.0),
                     Vec2::new(mid, size.y - 4.0),
-                    ratio.min(1.0),
-                    phase,
+                    ratio,
                     time,
                 );
             }
-            self.hot.push(("0-xp".into(), at, size, false));
+            self.hot.push(("0-exp".into(), at, size, false));
         }
         // The steed's button and vigor, then the quiver count, by the life orb.
         let mut side_x = kit::ORB_SHOWN.x + bar::ORB_GAP;
@@ -3850,8 +3795,7 @@ impl Ui {
             }
             let edge = if hero.mounted { RIDING } else { kit::BRASS };
             bar::brass(gfx, f, (pos, panel), &[], &[bar::STEED - bar::LINE], edge);
-            self.hot
-                .push((format!("xp {}", crate::skill::RIDING_ID), at, btn, true));
+            self.hot.push(("ride".into(), at, btn, true));
             self.hot.push((
                 "vigor".into(),
                 vigor_at - Vec2::Y,
@@ -3897,37 +3841,6 @@ impl Ui {
             };
             self.title.draw(gfx, f, &amount, text_at, px, color, dpi);
         }
-        // CDlgXp (0-189): XpSkillType icons above the docked rows (full XP or active continued XP).
-        if !xp_skills.is_empty() {
-            let count = xp_skills.len().min(10);
-            let cell = SPELL_CELL.min(self.screen.x / count as f32);
-            let row_w = count as f32 * cell;
-            let start_x = ((self.screen.x - row_w) * 0.5).floor();
-            let y = (self.row_home("menu").y - cell - 8.0).max(0.0);
-            for (i, &id) in xp_skills.iter().take(count).enumerate() {
-                let at = Vec2::new(start_x + i as f32 * cell, y);
-                let size = Vec2::splat(cell);
-                kit::fill(gfx, f, at, size, kit::WELL);
-                self.xp_spell_icon(gfx, f, id, at, size);
-                kit::outline(gfx, f, at, size, kit::BRASS);
-                self.hot.push((format!("xp {id}"), at, size, true));
-            }
-        }
-    }
-
-    /// A spell's 50 px picture fit to `size`, as `CMyImage` and `CMyGrid` stretch it.
-    fn spell_icon(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2) {
-        self.spell_art(gfx, f, id, at, size, (0.0, SPELL_CELL));
-    }
-
-    /// `CDlgXp` prefers `XpSkillType<id>`, falling back to `MagicSkillType<id>`.
-    fn xp_spell_icon(&self, gfx: &mut Gfx, f: &mut Frame, id: u32, at: Vec2, size: Vec2) {
-        if let Some(path) = self
-            .picture(&Magic::xp_icon(id), 0)
-            .or_else(|| self.picture(&Magic::icon(id), 0))
-        {
-            draw_part(gfx, f, path, at, size, (0.0, SPELL_CELL));
-        }
     }
 
     /// Part of a spell's picture, from `part.0` to `part.1` texels each way, stretched over `size`.
@@ -3945,7 +3858,7 @@ impl Ui {
         }
     }
 
-    /// Three XP skills have the revive button for a picture; `CDlgXp`'s is their own.
+    /// Three skills have the revive button for a picture; `CDlgXp`'s is their own.
     fn spell_picture(&self, id: u32) -> Option<&str> {
         self.picture(&Magic::icon(id), 0)
             .filter(|path| !path.to_ascii_lowercase().ends_with("relive01.dds"))
@@ -4079,16 +3992,6 @@ impl Ui {
             let key = format!("quick {k}");
             self.hot.push((key, at, slot, false));
         }
-    }
-
-    /// The hero's spells a tab lists, in the order learned.
-    fn tab_skills<'a>(&self, skills: &'a [Skill], tab: Tab) -> Vec<&'a Skill> {
-        skills
-            .iter()
-            .filter(|s| {
-                self.slottable(s.id) && self.magics.get(&s.id).is_some_and(|m| m.tab == tab)
-            })
-            .collect()
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -7390,7 +7293,6 @@ impl Ui {
 
     pub fn dragging(&self) -> bool {
         self.drag.is_some()
-            || self.held.is_some()
             || self.bar.held.is_some()
             || self.bank_drag().is_some()
             || self.booth_drag().is_some()
@@ -7405,7 +7307,7 @@ impl Ui {
                 // The list to choose from stands where the tip would.
                 ("quick", _) if self.chooser.is_some() => return None,
                 ("quick", k) => self.quick[k.parse::<usize>().ok()?]?,
-                ("spell" | "choose" | "xp", id) => id.parse().ok()?,
+                ("spell" | "choose", id) => id.parse().ok()?,
                 _ => return None,
             }
         };
@@ -7475,13 +7377,6 @@ impl Ui {
     }
 
     fn held_or_tip(&self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
-        if let Some((id, _)) = self.held {
-            if self.hit(self.mouse) != self.down.as_deref() {
-                let size = Vec2::splat(SKILL_ICON);
-                self.spell_icon(gfx, f, id, self.mouse - size / 2.0, size);
-            }
-            return;
-        }
         if let Some(k) = self.bar.held {
             if let Some(quick) = self.bar.slots[k]
                 && self.hit(self.mouse) != self.down.as_deref()
@@ -7566,9 +7461,9 @@ impl Ui {
                 let shown = format!("{} / {}", data::number(now), data::number(most));
                 Some(data::text(key).replace("%s", &shown))
             }
-            Some("0-xp") => {
-                let charge = data::percent((hero.xp_shown.clamp(0.0, 1.0) * 100.0) as u32);
-                Some(data::text("tip_charge").replace("%s", &charge))
+            Some("0-exp") => {
+                let share = data::percent((hero.exp_ratio() * 100.0) as u32);
+                Some(data::text("tip_exp").replace("%s", &share))
             }
             _ => None,
         };
@@ -7972,18 +7867,6 @@ impl Ui {
             return Hit::Handled;
         }
         self.down = Some(key.clone());
-        // A spell is picked up on the press; letting go where it was is a click.
-        if let Some(id) = key.strip_prefix("spell ").and_then(|id| id.parse().ok()) {
-            self.held = Some((id, None));
-            return Hit::Handled;
-        }
-        if let Some(k) = key
-            .strip_prefix("quick ")
-            .and_then(|k| k.parse::<usize>().ok())
-        {
-            self.held = self.quick[k].map(|id| (id, Some(k)));
-            return Hit::Handled;
-        }
         if self.bar_press(&key) {
             return Hit::Handled;
         }
@@ -8059,13 +7942,9 @@ impl Ui {
             }
             return Hit::Handled;
         }
-        if let Some((id, from)) = self.held.take() {
-            return self.put_spell(id, from, down);
-        }
         if let Some(hit) = self.bar_release(down.as_deref()) {
             return hit;
         }
-        // An empty slot opens its chooser as a full one does.
         if let Some(k) = down
             .as_deref()
             .and_then(|d| d.strip_prefix("quick "))
@@ -8215,34 +8094,7 @@ impl Ui {
         if let Some(b) = &mut self.bank {
             b.drag = None;
         }
-        self.held = None;
         self.bar.held = None;
-    }
-
-    /// Where a held spell is let go: on its own place a click, which on a slot opens or shuts its
-    /// chooser; on a slot it goes there, swapping with the slot it was in. Anywhere else it
-    /// stays where it was.
-    fn put_spell(&mut self, id: u32, from: Option<usize>, down: Option<String>) -> Hit {
-        let over = self.hit(self.mouse).map(str::to_string);
-        if over.is_some() && over == down {
-            if let Some(k) = from {
-                self.chooser = (self.chooser != Some(k)).then_some(k);
-            }
-            return Hit::Click;
-        }
-        let to = over
-            .as_deref()
-            .and_then(|key| key.strip_prefix("quick "))
-            .and_then(|k| k.parse::<usize>().ok());
-        match (from, to) {
-            (Some(from), Some(to)) => {
-                self.quick.swap(from, to);
-                self.store_skills();
-            }
-            (None, Some(to)) => self.set_slot(to, id),
-            _ => {}
-        }
-        Hit::Handled
     }
 
     pub(crate) fn blur_chat(&mut self) {
@@ -8402,22 +8254,19 @@ impl Ui {
             self.chooser,
             key.strip_prefix("choose ").and_then(|id| id.parse().ok()),
         ) {
-            self.set_slot(k, id);
+            (self.quick[k], self.choice[k]) = (Some(id), Some(id));
             self.chooser = None;
+            self.store_skills();
             return Hit::Click;
         }
         if self.bar_choose(key) {
             return Hit::Click;
         }
         if key == cards::PRAY {
-            return Hit::XpSpell(crate::skill::BLESS);
+            return Hit::Spell(crate::skill::BLESS);
         }
-        if let Some(id) = key.strip_prefix("xp ").and_then(|id| id.parse().ok()) {
-            return if id == crate::skill::RIDING_ID {
-                Hit::Ride
-            } else {
-                Hit::XpSpell(id)
-            };
+        if key == "ride" {
+            return Hit::Ride;
         }
         if let Some(id) = key
             .strip_prefix("npc option ")

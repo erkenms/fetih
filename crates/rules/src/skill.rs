@@ -5,13 +5,10 @@ use glam::Vec2;
 /// Time from the start of a normal swing to its first hit, which frees the hero to move or
 /// cast: the rest of the swing is for show.
 pub const BLOW_MS: f64 = 280.0;
-/// The 5939 ninja vanishes for six frames and descends for nineteen before swinging.
-pub const COUNTER_HIT_MS: f64 = (6.0 + 19.0) * 33.0 + BLOW_MS;
 
 /// magictype's sorts this client casts.
 pub const ATTACK: u32 = 1;
 pub const HEAL: u32 = 2;
-pub const ROAR_SORT: u32 = 11;
 /// Every monster within `range` of the hero, or of the cell aimed at with target flag 4.
 pub const AREA: u32 = 5;
 pub const AT_CELL: u32 = 4;
@@ -20,8 +17,6 @@ pub const CORPSE_TARGET: u32 = 64;
 pub const FAN: u32 = 4;
 /// A status on the hero, or on a target when `target` is 0 or 64.
 pub const STATUS: u32 = 6;
-/// ArcherBane / Revive sort.
-pub const DISPEL_FLY: u32 = 7;
 /// Warrior Dash knockback melee.
 pub const DASH_HIT: u32 = 12;
 /// Line slash (FastBlade / ScentSword).
@@ -51,7 +46,6 @@ pub const FOG: u32 = 27;
 pub const GAPING: u32 = 26;
 /// Shuriken Vortex spinning area attack.
 pub const VORTEX: u32 = 28;
-pub const COUNTER_KILL: u32 = 29;
 /// Mounted skills: Spook (dismount target), WarCry (area dismount), Riding (mount/dismount).
 pub const SPOOK_SORT: u32 = 30;
 pub const WARCRY_SORT: u32 = 31;
@@ -68,10 +62,7 @@ pub const STORM_PULSES: u32 = 4;
 pub const STORM_PULSE_MS: f64 = 1000.0;
 /// Monk skill sorts.
 pub const SERENITY: u32 = 46;
-pub const TRANQUILITY: u32 = 47;
 pub const RADIANT_PALM: u32 = 48;
-pub const COMPASSION: u32 = 50;
-pub const AURA: u32 = 51;
 pub const SHIELD_BLOCK: u32 = 52;
 pub const OBLIVION: u32 = 53;
 pub const WHIRLWIND_KICK: u32 = 54;
@@ -92,63 +83,38 @@ pub const TEMPEST_WIDTH: f32 = 1.8;
 pub fn dash_paces(from: Vec2, aim: Vec2, distance: i32) -> i32 {
     (aim.distance(from).round() as i32).min(distance)
 }
-pub const KRAKENS_REVENGE: u32 = 62;
 pub const BLACKBEARDS_RAGE: u32 = 63;
 /// Ninja Scythe hook & drag (Mortal Drag).
 pub const MORTAL_DRAG: u32 = 65;
 /// How far behind the ninja Mortal Drag swings its target, in cells.
 pub const DRAG_PACES: i32 = 6;
 pub const FLURRY: u32 = 68;
-pub const MEDITATE: u32 = 20;
 pub const SHADOW_SKILL: u32 = 11620;
 pub const MORTAL_WOUND: u32 = 11660;
 pub const BLOODY_SCYTHE: u32 = 11170;
-pub const TRANQUILITY_ID: u32 = 10425;
-pub const HEALING_RAIN: u32 = 1055;
-pub const NECTAR: u32 = 1170;
 pub const INVISIBILITY: u32 = 1075;
-pub const COUNTER_KILL_ID: u32 = 6003;
-pub const ACCURACY: u32 = 1015;
-pub const SHIELD: u32 = 1020;
-pub const DEFENSIVE_STANCE: u32 = 11160;
 pub const IRON_SHIRT: u32 = 5100;
 pub const SUPERMAN: u32 = 1025;
 pub const SCENT_SWORD: u32 = 1046;
 pub const CYCLONE: u32 = 1110;
 pub const SUPER_CYCLONE: u32 = 11970;
-pub const ELEMENTARY_FLY: u32 = 8002;
 pub const FLY: u32 = 8003;
 pub const OBLIVION_ID: u32 = 10390;
-pub const OBLIVION_BEADS: u32 = 32;
 pub const TWOFOLD: u32 = 6000;
 pub const SUPER_TWOFOLD: u32 = 12080;
 pub const POISON_STAR: u32 = 6002;
-pub const ARCHER_BANE: u32 = 6004;
 pub const SHURIKEN_VORTEX: u32 = 6010;
 pub const FATAL_STRIKE: u32 = 6011;
 pub const FATAL_STRIKE_GAP_MS: f64 = 300.0;
+/// Fatal Strike flashes to each foe once in this long.
+pub const FATAL_STRIKE_AGAIN_MS: f64 = 5000.0;
 pub const GAPING_WOUNDS: u32 = 11230;
-pub const TYRANT_AURA: u32 = 10395;
-pub const SOUL_SHACKLE: u32 = 10405;
 pub const WHIRLWIND_KICK_ID: u32 = 10415;
 pub const EAGLE_EYE: u32 = 11030;
 pub const CANNON_BARRAGE_ID: u32 = 11050;
 pub const BLACKBEARDS_RAGE_ID: u32 = 11060;
 pub const BLACK_SPOT_ID: u32 = 11120;
 pub const ADRENALINE_ID: u32 = 11130;
-/// `CHero::ProcessXp`: XP reaches 100 (`0x64`), ticks every 3 s (`0xbb8`), ready for 20 s (`0x4e20`).
-pub const XP_MAX: u32 = 100;
-pub const XP_TICK_MS: f64 = 3000.0;
-pub const XP_WINDOW_MS: f64 = 20_000.0;
-/// KO extension per kill during a timed XP skill: `N(k) = 1500 * 0.95^k` ms,
-/// whose geometric sum `1500 / (1 - 0.95)` converges to 30 s.
-pub const XP_KO_BASE_MS: f64 = 1500.0;
-pub const XP_KO_DECAY: f64 = 0.95;
-pub const XP_KO_CAP_MS: f64 = 30_000.0;
-
-pub fn xp_ko_extend_ms(kills: u32) -> f64 {
-    XP_KO_BASE_MS * XP_KO_DECAY.powi(kills.min(i32::MAX as u32) as i32)
-}
 /// The least time between two swings, and between two spells; a blow and a spell only wait for
 /// each other's hit or release. Cyclone and its kin make swings quicker.
 pub const SWING_MS: f64 = 800.0;
@@ -182,23 +148,18 @@ pub fn root_ms(id: u32, sort: u32, represent: u32, rank: &data::Rank) -> f64 {
     };
     rank.intone.max(release)
 }
-/// Status id for Intensify's next-blow charge (`status`, not a `sort`).
-pub const CHARGE: u32 = 28;
-/// Toggled on, a thrown knife may spark on to the monsters near the one it hits (Kinetic Spark).
+/// A thrown knife may spark on to the monsters near the one it hits (Kinetic Spark).
 pub const SPARK: u32 = 67;
 /// Every monster within `range` of the hero in a fan toward the cell aimed at (Blistering Wave).
 pub const WAVE: u32 = 69;
 /// Half of its fan, in degrees.
 pub const WAVE_HALF: f32 = 60.0;
-pub const CLONE: u32 = 23;
 pub const CHARGING_VORTEX: u32 = 64;
 pub const CROSS: u32 = 71;
 pub const CROSS_PIXELS_PER_MS: f64 = 1.4;
 pub const SPIN: u32 = 73;
-pub const SHADE: u32 = 74;
 pub const MORTAL_STRIKE: u32 = 75;
 pub const DANCE: u32 = 76;
-pub const DEFENDER: u32 = 77;
 /// Target flag of what fires by itself on its bearer's blows.
 pub const OWN_BLOWS: u32 = 8;
 /// A weapon's passive that strikes the one swung at.
@@ -207,8 +168,13 @@ pub const STAR_ARROW: u32 = 38;
 pub const STAR_ARROW_PUSH: i32 = 4;
 pub const DRAGON_WHIRL: u32 = 40;
 pub const CRIPPLING_PALM: u32 = 49;
-/// Cleanses a friend (Dispel); the client's own sort for it is `DISPEL_FLY`'s.
+/// Cleanses a friend (Dispel).
 pub const DISPEL: u32 = 78;
+/// What travels from its caster and hits each it meets (Tornado): the time it takes a cell, and
+/// how far to either side of its way it hits, in cells.
+pub const SKILL_SHOT: u32 = 79;
+pub const SHOT_CELL_MS: f64 = 60.0;
+pub const SHOT_WIDTH: f32 = 1.5;
 pub const PERSEVERANCE_ID: u32 = 10311;
 pub const BREATH_FOCUS_ID: u32 = 11960;
 pub const HEAVEN_BLADE_ID: u32 = 10310;
@@ -231,10 +197,8 @@ pub const REBORN: [u32; 6] = [
 ];
 /// Half of a weapon passive's cone, in degrees.
 pub const CONE: f32 = 60.0;
-pub const RAISING: [u32; 3] = [1050, 1100, 1105];
-pub const FEND_AURA: u32 = 10410;
-pub const MAGIC_DEFENDER: u32 = 11200;
-pub const SHADOW_CLONE: u32 = 12090;
+/// Raises a dead hero.
+pub const PRAY: u32 = 1100;
 
 /// First target effect, then the extra time before a wound (both in ms).
 pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) {
@@ -286,7 +250,7 @@ pub fn cross_reach(rank: &data::Rank) -> i32 {
 
 /// Whether it works by itself, never cast.
 pub fn passive(s: &data::Skill) -> bool {
-    s.target == OWN_BLOWS || matches!(s.sort, BLACK_SPOT | ADRENALINE_RUSH | SPIN)
+    s.target == OWN_BLOWS || matches!(s.sort, BLACK_SPOT | ADRENALINE_RUSH | SPIN | SPARK)
 }
 
 /// Whether it may take the place of a normal blow of the weapon it needs.
@@ -303,7 +267,7 @@ pub fn for_friends(id: u32) -> bool {
 pub fn directional(sort: u32) -> bool {
     matches!(
         sort,
-        FAN | WAVE | LINE | RADIANT_PALM | BLADE_TEMPEST | CROSS | DANCE
+        FAN | WAVE | LINE | RADIANT_PALM | BLADE_TEMPEST | CROSS | DANCE | SKILL_SHOT
     )
 }
 
@@ -311,13 +275,7 @@ pub fn directional(sort: u32) -> bool {
 pub fn placed(s: &data::Skill) -> bool {
     matches!(
         s.sort,
-        FOG | STORM
-            | CHARGING_VORTEX
-            | SCURVY_BOMB
-            | GALE_BOMB
-            | CANNON_BARRAGE
-            | KRAKENS_REVENGE
-            | DRAGON_WHIRL
+        FOG | STORM | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB | CANNON_BARRAGE | DRAGON_WHIRL
     ) || s.sort == AREA && s.target & AT_CELL != 0
 }
 
@@ -333,7 +291,7 @@ pub fn casts_while_moving(id: u32) -> bool {
 
 /// Skills whose movement or form conflicts with riding, automatically dismounting the caster.
 pub fn dismounts_on_cast(id: u32, sort: u32) -> bool {
-    matches!(id, ELEMENTARY_FLY | FLY | FATAL_STRIKE | SHURIKEN_VORTEX)
+    matches!(id, FLY | FATAL_STRIKE | SHURIKEN_VORTEX)
         || matches!(sort, VORTEX | DASH_HIT | DRAGON_WHIRL | MORTAL_DRAG)
 }
 
@@ -502,7 +460,6 @@ pub fn starter() -> Vec<(u32, usize)> {
         .to_vec()
 }
 
-/// Blade Flurry, the ninja XP skill.
 pub const BLADE_FLURRY: u32 = 11610;
 
 #[cfg(test)]

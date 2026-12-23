@@ -830,7 +830,10 @@ pub struct Skill {
     pub tab: Tab,
     pub weapon: u32,
     pub represent: u32,
-    pub resisted_by: Option<String>,
+    /// The key that casts it: 0 to 4 for Q, W, E, R and T; none if it works by itself.
+    pub key: Option<usize>,
+    /// Past this many levels it is drawn as another magic type.
+    pub art_after: Option<(usize, u32)>,
     pub market: bool,
     pub status: u32,
     /// For a skill that shakes the view, ms from the cast: when the view starts up, when it
@@ -839,13 +842,12 @@ pub struct Skill {
     pub ranks: Vec<Rank>,
 }
 
-/// Which list a skill is in: kung fu, magic, or the XP skills.
+/// Which list a skill is in: kung fu or magic.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tab {
     KungFu,
     Magic,
-    Xp,
 }
 
 /// What a skill does at one of its levels. Times are in milliseconds.
@@ -881,6 +883,16 @@ impl Rank {
     }
 }
 
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Key {
+    Q,
+    W,
+    E,
+    R,
+    T,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawSkill {
@@ -893,7 +905,8 @@ struct RawSkill {
     weapon: u32,
     #[serde(default)]
     represent: u32,
-    resisted_by: Option<String>,
+    key: Option<Key>,
+    art_after: Option<(usize, u32)>,
     #[serde(default)]
     market: bool,
     #[serde(default)]
@@ -988,7 +1001,8 @@ impl RawSkill {
             tab: self.tab,
             weapon: self.weapon,
             represent: self.represent,
-            resisted_by: self.resisted_by,
+            key: self.key.map(|k| k as usize),
+            art_after: self.art_after,
             market: self.market,
             status: self.status,
             shake: self.shake,
@@ -1948,13 +1962,6 @@ fn load(lang: Lang) -> Result<Data, String> {
         skills.insert(key, s);
     }
     for (key, skill) in &skills {
-        if let Some(aura) = &skill.resisted_by
-            && !skills.contains_key(aura)
-        {
-            return Err(format!(
-                "skills.toml: {key} names unknown resistance {aura}"
-            ));
-        }
         if let Some([start, drop, end]) = skill.shake
             && !(0.0 <= start && start < drop && drop < end)
         {

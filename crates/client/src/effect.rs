@@ -321,38 +321,6 @@ impl EffectDb {
         );
     }
 
-    /// A looping effect at `alpha` opacity.
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw_faded(
-        &mut self,
-        vfs: &Vfs,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        name: &str,
-        pos: Vec2,
-        depth: Option<f32>,
-        now: f64,
-        alpha: f32,
-    ) {
-        self.draw_parts(
-            vfs,
-            gfx,
-            f,
-            name,
-            Vec3::ONE,
-            Mat4::IDENTITY,
-            0.0,
-            pos,
-            1.0,
-            depth,
-            now,
-            true,
-            0.0,
-            alpha,
-            false,
-        );
-    }
-
     /// The length of one loop of `name` in milliseconds.
     pub fn period(&mut self, vfs: &Vfs, name: &str) -> Option<f64> {
         let def = self.defs.get(&name.to_ascii_lowercase())?;

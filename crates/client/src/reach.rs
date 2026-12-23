@@ -54,21 +54,20 @@ impl Shape {
     }
 }
 
-pub fn shape(id: u32, s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
+pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
     use Shape::*;
     if skill::passive(s) {
         return None;
     }
     let (reach, radius) = (rank.distance, rank.range);
     let shape = match s.sort {
-        HEAL if matches!(id, HEALING_RAIN | NECTAR) => Around(reach),
         HEAL | STATUS if s.target & 2 != 0 => return None,
-        HEAL | STATUS | TRANQUILITY | DISPEL | DISPEL_FLY | ATTACK | SHADE | DASH_HIT
-        | STAR_ARROW | CRIPPLING_PALM | BLACKBEARDS_RAGE | SPOOK_SORT => Target(reach),
+        HEAL | STATUS | DISPEL | ATTACK | DASH_HIT | STAR_ARROW | CRIPPLING_PALM
+        | BLACKBEARDS_RAGE | SPOOK_SORT => Target(reach),
         MORTAL_DRAG => Hook(reach),
         DRAGON_WHIRL => Leap { reach, radius },
         _ if skill::placed(s) => Ground { reach, radius },
-        AREA | VORTEX | WHIRLWIND_KICK | FLURRY | COMPASSION | WARCRY_SORT => Around(radius),
+        AREA | VORTEX | WHIRLWIND_KICK | FLURRY | WARCRY_SORT => Around(radius),
         FAN if s.represent == FAN_ARROWS => Fan { reach, half: 120.0 },
         FAN => Fan {
             reach: radius,
@@ -95,6 +94,10 @@ pub fn shape(id: u32, s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
         DANCE => Waves {
             count: rank.times.max(1),
             radius,
+        },
+        SKILL_SHOT => Line {
+            length: reach as f32,
+            width: SHOT_WIDTH,
         },
         _ => return None,
     };
@@ -635,26 +638,26 @@ mod tests {
 
     fn of(key: &str) -> Option<Shape> {
         let s = data::get().skills.get(key).unwrap();
-        shape(s.kind, s, &s.ranks[0])
+        shape(s, &s.ranks[0])
     }
 
     #[test]
     fn shapes_follow_how_the_server_finds_who_is_hit() {
         use Shape::*;
-        assert_eq!(of("fire"), Some(Target(12)));
-        assert_eq!(of("mortal_drag"), Some(Hook(6)));
+        assert_eq!(of("fire_meteor"), Some(Target(10)));
+        assert_eq!(of("mortal_drag"), Some(Hook(7)));
         assert_eq!(of("hercules"), Some(Around(3)));
         assert_eq!(
             of("fire_circle"),
             Some(Ground {
                 reach: 7,
-                radius: 8
+                radius: 6
             })
         );
         assert_eq!(
             of("dragon_whirl"),
             Some(Leap {
-                reach: 15,
+                reach: 12,
                 radius: 3
             })
         );
@@ -676,7 +679,7 @@ mod tests {
             half: 120.0,
         };
         assert_eq!(of("scatter"), Some(scatter));
-        for none in ["shield", "spirit_healing", "wide_strike", "tyrant_aura"] {
+        for none in ["iron_shirt", "serenity", "wide_strike"] {
             assert_eq!(of(none), None, "{none}");
         }
     }

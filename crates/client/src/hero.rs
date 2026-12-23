@@ -289,17 +289,12 @@ pub struct Hero {
     pub level: u32,
     pub hp: u32,
     pub mp: u32,
-    /// `CHero::m_nXp` (0..=100) and the 20 s `STATUS_XPFULL` ready window.
-    pub xp: u32,
-    pub xp_ready_until: f64,
-    pub xp_ready_since: f64,
     pub effects: net::Effects,
     pub infamy: net::Infamy,
     pub pk_mode: net::PkMode,
     pub fly_until: f64,
     pub flurry_until: f64,
     pub vortex_until: f64,
-    pub defensive_stance: Option<(u32, f64)>,
     pub haste_until: f64,
     pub haste_scale: f32,
     /// What the tree and a slow make of its walking and running speed.
@@ -388,13 +383,7 @@ pub struct Hero {
     foot: usize,
     lift: f32,
     ground: f32,
-    /// How strongly an aura shows, and the ground point it shows at.
-    aura: (f32, Vec2),
-    /// The aura on, and when it came on.
-    aura_on: (Option<u32>, f64),
     last_update: f64,
-    xp_tick: f64,
-    pub xp_shown: f32,
     /// The clip and frame shown at the last update.
     shown: Option<(u32, f32)>,
     /// The clip it left `(action, frame)`, when, and over how long (ms) it fades out.
@@ -419,16 +408,12 @@ impl Hero {
             level,
             hp: 0,
             mp: 0,
-            xp: 0,
-            xp_ready_until: 0.0,
-            xp_ready_since: 0.0,
             effects: net::Effects::default(),
             infamy: net::Infamy::default(),
             pk_mode: net::PkMode::default(),
             fly_until: 0.0,
             flurry_until: 0.0,
             vortex_until: 0.0,
-            defensive_stance: None,
             haste_until: 0.0,
             haste_scale: 1.0,
             pace: 1.0,
@@ -487,11 +472,7 @@ impl Hero {
             foot: 0,
             lift: 0.0,
             ground: 0.0,
-            aura: (0.0, Vec2::ZERO),
-            aura_on: (None, f64::NEG_INFINITY),
             last_update: 0.0,
-            xp_tick: 0.0,
-            xp_shown: 0.0,
             shown: None,
             fade: None,
         };
@@ -499,47 +480,6 @@ impl Hero {
         hero.hp = s.max_hp;
         hero.mp = s.max_mp;
         hero
-    }
-
-    pub fn sync_xp(&mut self, xp: u32, ready_until: f64, now: f64) {
-        // An early server tick already paid for the interval we're predicting.
-        if xp > self.xp || xp == 0 && self.xp > 0 {
-            self.xp_tick = now;
-        }
-        // Confirmation may adjust the deadline, but must not replay the ready flash.
-        if ready_until > now && !self.xp_ready(now) {
-            self.xp_ready_since = ready_until - crate::skill::XP_WINDOW_MS;
-        }
-        self.xp = xp;
-        self.xp_ready_until = ready_until;
-    }
-
-    fn xp_progress(&self, now: f64) -> f32 {
-        let fraction = ((now - self.xp_tick) / crate::skill::XP_TICK_MS).clamp(0.0, 1.0);
-        (self.xp as f32 + fraction as f32) / crate::skill::XP_MAX as f32
-    }
-
-    pub fn xp_ready(&self, now: f64) -> bool {
-        now < self.xp_ready_until
-    }
-
-    /// Adds XP toward 100 (`CHero::IncXp`); reaching 100 opens the 20 s `XPFULL` window.
-    pub fn add_xp(&mut self, amount: u32, now: f64) {
-        if self.xp_ready(now) || amount == 0 {
-            return;
-        }
-        self.xp = (self.xp + amount).min(crate::skill::XP_MAX);
-        if self.xp >= crate::skill::XP_MAX {
-            self.xp_ready_since = now;
-            self.xp_ready_until = now + crate::skill::XP_WINDOW_MS;
-        }
-    }
-
-    pub fn consume_xp(&mut self, now: f64) {
-        self.xp = 0;
-        self.xp_ready_until = 0.0;
-        self.xp_tick = now;
-        self.xp_shown = 0.0;
     }
 
     pub fn flying(&self, now: f64) -> bool {
@@ -584,11 +524,11 @@ impl Hero {
 
     /// Haste and the steed bonus do not stack.
     fn own_speed(&self, now: f64) -> f32 {
-        if self.mounted && (self.running(now) || self.charging()) {
+        if self.mounted && (self.running() || self.charging()) {
             self.haste(now)
                 .max(self.movement.steed.unwrap_or(self.mount_speed).max(1.0))
                 * self.pace
-        } else if !self.mounted && self.running(now) {
+        } else if !self.mounted && self.running() {
             self.haste(now) * self.pace * self.movement.run_bonus
         } else {
             self.haste(now) * self.pace
@@ -982,7 +922,6 @@ impl Hero {
     pub fn die(&mut self, now: f64) {
         self.halt();
         self.queued_turn = None;
-        self.consume_xp(now);
         self.clear_mount_state();
         (self.died, self.ghost) = (Some(now), false);
         self.act = Act::Dead { since: now };
@@ -1273,76 +1212,6 @@ impl Hero {
         };
     }
 
-    /// An aura shows in full as it comes on, holds for `AURA_HOLD_MS` and fades out. Later it
-    /// shows now and then while the hero stands still: it swells in and out over
-    /// `AURA_SHOW_MS`, first `AURA_DELAY_MS` after the hero stops and again every
-    /// `AURA_EVERY_MS`. Once the hero moves on it fades where the hero stood.
-    fn show_aura(&mut self, now: f64, dt: f32) {
-        const AURA_IN_MS: f64 = 150.0;
-        const AURA_HOLD_MS: f64 = 1800.0;
-        const AURA_OUT_MS: f64 = 1500.0;
-        const AURA_DELAY_MS: f64 = 1500.0;
-        const AURA_SHOW_MS: f64 = 4000.0;
-        const AURA_EVERY_MS: f64 = 12_000.0;
-        const AURA_PEAK: f32 = 0.85;
-        const AURA_FADE_MS: f32 = 400.0;
-        let ease = |u: f64| (0.5 - 0.5 * (std::f64::consts::PI * u.clamp(0.0, 1.0)).cos()) as f32;
-        let settled = !matches!(
-            self.act,
-            Act::Move { .. } | Act::Jump { .. } | Act::Dash { .. }
-        ) && !self.flying(now);
-        let target = if settled {
-            self.aura.1 = self.pos - Vec2::new(0.0, self.ground);
-            let on = now - self.aura_on.1;
-            let flash = if on < AURA_HOLD_MS {
-                ease(on / AURA_IN_MS)
-            } else {
-                1.0 - ease((on - AURA_HOLD_MS) / AURA_OUT_MS)
-            };
-            let pulse = match self.act {
-                Act::Stand { since }
-                    if let still = since.max(self.aura_on.1 + AURA_HOLD_MS + AURA_OUT_MS)
-                        && now - still >= AURA_DELAY_MS =>
-                {
-                    let t = (now - still - AURA_DELAY_MS) % AURA_EVERY_MS;
-                    if t < AURA_SHOW_MS {
-                        AURA_PEAK * (PI * (t / AURA_SHOW_MS) as f32).sin().powi(2)
-                    } else {
-                        0.0
-                    }
-                }
-                _ => 0.0,
-            };
-            flash.max(pulse)
-        } else {
-            0.0
-        };
-        self.aura.0 = if target >= self.aura.0 {
-            target
-        } else {
-            target.max(self.aura.0 - dt / AURA_FADE_MS)
-        };
-    }
-
-    /// Takes the aura now on: one that just came on shows in full.
-    pub fn set_aura(&mut self, aura: Option<u32>, now: f64) {
-        if aura != self.aura_on.0 {
-            self.aura_on = (
-                aura,
-                if aura.is_some() {
-                    now
-                } else {
-                    f64::NEG_INFINITY
-                },
-            );
-        }
-    }
-
-    /// How strongly an aura shows, and where on the ground.
-    pub fn aura(&self) -> (f32, Vec2) {
-        self.aura
-    }
-
     /// Advances to `now`; returns the action of a clip that just began, for its sound.
     pub fn update(
         &mut self,
@@ -1390,37 +1259,11 @@ impl Hero {
     ) -> Option<u32> {
         let elapsed = (now - std::mem::replace(&mut self.last_update, now)).max(0.0) as f32;
         let dt = elapsed.min(50.0);
-        if self.defensive_stance.is_some_and(|(_, until)| now >= until) {
-            self.defensive_stance = None;
-        }
         if self.charge && self.mounted {
             self.charge_at = now;
         }
-        self.show_aura(now, dt);
         let vigor = self.vigor_now(now);
         self.vigor_shown += (vigor - self.vigor_shown) * (dt / 150.0).min(1.0);
-        let paused = self.dead() || world.id.key() == "market";
-        if self.xp_ready_until > 0.0 && now >= self.xp_ready_until {
-            self.consume_xp(now);
-        } else if paused {
-            self.xp_tick = now;
-        } else if !self.xp_ready(now) {
-            let xp_ticks = ((now - self.xp_tick) / crate::skill::XP_TICK_MS) as u32;
-            if xp_ticks > 0 {
-                self.xp_tick += f64::from(xp_ticks) * crate::skill::XP_TICK_MS;
-                self.add_xp(xp_ticks, now);
-            }
-        }
-        // A server tick can arrive on either side of our predicted tick.
-        let target = self.xp_progress(now);
-        let point = 1.0 / crate::skill::XP_MAX as f32;
-        let step = elapsed / crate::skill::XP_TICK_MS as f32 * point;
-        self.xp_shown = if paused || (target - self.xp_shown).abs() > 2.0 * point {
-            target
-        } else {
-            let predicted = self.xp_shown + step;
-            predicted + (target - predicted) * (elapsed / 600.0).min(1.0)
-        };
         if let Some(drop) = self.mount_drop
             && now - drop.start >= f64::from(drop.duration + MOUNT_DROP_SETTLE_MS)
         {
@@ -1517,9 +1360,7 @@ impl Hero {
                 self.route = world.travel(self.pos, to, &self.among()).into();
             }
         }
-        let can_jump = !self.dead()
-            && !self.vortex(now)
-            && self.defensive_stance.is_none_or(|(_, until)| now >= until);
+        let can_jump = !self.dead() && !self.vortex(now);
         if !can_jump {
             self.hops.clear();
         }
@@ -1625,7 +1466,7 @@ impl Hero {
                 if let Some(d) = heading {
                     self.aim = facing(d);
                 }
-                let feet = self.step_actions(now, vfs, db, model);
+                let feet = self.step_actions(vfs, db, model);
                 let step_ms = self.step_frame_ms(now);
                 let next = match &mut self.act {
                     Act::Move { frame, action } if feet.contains(action) => {
@@ -1876,8 +1717,8 @@ impl Hero {
             || self.route.is_empty() && world.world_to_cell(to) == world.world_to_cell(self.pos)
     }
 
-    pub fn running(&self, now: f64) -> bool {
-        !self.dead() && self.run && self.defensive_stance.is_none_or(|(_, until)| now >= until)
+    pub fn running(&self) -> bool {
+        !self.dead() && self.run
     }
 
     /// Vigor there is: the server's, plus the part of the second it's regaining, as the server
@@ -1906,22 +1747,12 @@ impl Hero {
 
     /// Mounted on a steed not too winded, and charging.
     pub fn charging(&self) -> bool {
-        !self.dead()
-            && self.charge
-            && self.mounted
-            && !self.winded
-            && self.defensive_stance.is_none()
+        !self.dead() && self.charge && self.mounted && !self.winded
     }
 
-    pub(crate) fn step_actions(
-        &self,
-        now: f64,
-        vfs: &Vfs,
-        db: &RoleDb,
-        model: &mut Model,
-    ) -> [u32; 2] {
+    pub(crate) fn step_actions(&self, vfs: &Vfs, db: &RoleDb, model: &mut Model) -> [u32; 2] {
         let charging = self.charging();
-        let run = charging || self.running(now);
+        let run = charging || self.running();
         if charging && model.clip(vfs, db, CHARGE).is_some() {
             [CHARGE; 2]
         } else if !run {
@@ -1936,7 +1767,7 @@ impl Hero {
             return 1.0 / rules::hero::GHOST_CELL_MS as f32;
         }
         let charging = self.charging();
-        let run = charging || self.running(now);
+        let run = charging || self.running();
         let m = &self.movement;
         let stride = match (self.mounted, run) {
             (false, false) => m.walk,
@@ -1957,7 +1788,7 @@ impl Hero {
         } else {
             self.speed_mult(now)
         };
-        let cadence = if (self.mounted || self.running(now)) && speed > 1.0 {
+        let cadence = if (self.mounted || self.running()) && speed > 1.0 {
             // Give cadence 40% of the extra speed. Limit stride growth to 25% under haste.
             (1.0 + (speed - 1.0) * 0.4).max(speed / 1.25)
         } else {

@@ -369,6 +369,8 @@ pub struct Inventory {
     pub alt_on: bool,
     /// Its hero knows Perseverance: a shield goes with a two-handed weapon.
     pub perseveres: bool,
+    /// The epic weapon an ultimate puts in both its hands for a while (`Status::epic`).
+    pub epic: Option<u32>,
 }
 
 impl Default for Inventory {
@@ -379,8 +381,24 @@ impl Default for Inventory {
             alt: [None; WORN_SLOTS],
             alt_on: false,
             perseveres: false,
+            epic: None,
         }
     }
+}
+
+/// The epic weapon an ultimate gives a hero of `level`: the best of its kind it could hold.
+pub fn epic_weapon(skill_id: u32, level: u32) -> Option<u32> {
+    let family = match skill_id {
+        crate::skill::SUPER_CYCLONE => 614,
+        crate::skill::FATAL_STRIKE => 616,
+        _ => return None,
+    };
+    let kinds = || data::get().all_items().filter(|i| i.id / 1000 == family);
+    kinds()
+        .filter(|i| i.level <= level)
+        .max_by_key(|i| (i.level, i.id))
+        .or_else(|| kinds().min_by_key(|i| i.id))
+        .map(|i| i.id)
 }
 
 /// A stack as it is sent and stored: its item, how many, and its blessing with `BOUND`.
@@ -546,7 +564,8 @@ impl Inventory {
 
     /// What is in its hands, right first.
     pub fn hands(&self) -> impl Iterator<Item = u32> + use<> {
-        [self.worn(Gear::Right), self.worn(Gear::Left)]
+        [Gear::Right, Gear::Left]
+            .map(|hand| self.epic.or(self.worn(hand)))
             .into_iter()
             .flatten()
     }
@@ -922,15 +941,15 @@ impl Inventory {
 }
 
 /// Whether a hero of `profession` at `level` may wear item `id` in `slot`.
+/// An epic weapon is only ever an ultimate's.
 pub fn can_equip(profession: Profession, level: u32, id: u32, slot: Gear) -> bool {
-    data::get()
-        .item(id)
-        .is_some_and(|item| profession.meets(item.profession) && level >= item.level)
-        && match slot {
-            Gear::Left if Gear::of(id) == Some(Gear::Right) => profession.dual_wields(),
-            Gear::Left | Gear::LeftAccessory => profession.offhand_open(),
-            _ => true,
-        }
+    data::get().item(id).is_some_and(|item| {
+        profession.meets(item.profession) && level >= item.level && item.kind_key != "epic_weapon"
+    }) && match slot {
+        Gear::Left if Gear::of(id) == Some(Gear::Right) => profession.dual_wields(),
+        Gear::Left | Gear::LeftAccessory => profession.offhand_open(),
+        _ => true,
+    }
 }
 
 /// Whether item `id` is cut for `body` (`Look::body`).

@@ -1107,32 +1107,14 @@ impl Ui {
         if key == "tree-search" {
             self.chat_focus = ChatFocus::TreeSearch;
         }
-        if let Some(i) = key
-            .strip_prefix("tree-node ")
-            .and_then(|i| i.parse::<usize>().ok())
-            && let Some(id) = rules::tree::skill_of(i)
-            && self.tree_known.contains(&id)
-            && self.magics.get(&id).is_some_and(|m| !m.passive())
-        {
-            self.held = Some((id, None));
-        }
         self.down = Some(key);
         Hit::Handled
     }
 
     /// Let go of what was pressed on the window: a click on a node raises it.
     pub(super) fn tree_release(&mut self, key: &str) -> Hit {
-        let held = self.held.take();
         let over = self.hit(self.mouse).map(str::to_string);
         if over.as_deref() != Some(key) {
-            if let (Some((id, _)), Some(k)) = (
-                held,
-                over.as_deref()
-                    .and_then(|o| o.strip_prefix("quick "))
-                    .and_then(|k| k.parse::<usize>().ok()),
-            ) {
-                self.set_slot(k, id);
-            }
             return Hit::Handled;
         }
         self.tree_click(key)

@@ -202,13 +202,6 @@ twin_city_weapons = [
     "lotus_prayer_beads",
     "medusa_rapier",
     "copper_pistol",
-    "shadow_cross_saber_5",
-    "shadow_cross_saber_10",
-    "shadow_cross_saber_15",
-    "shadow_cross_saber_20",
-    "shadow_cross_saber_25",
-    "shadow_cross_saber_30",
-    "shadow_cross_saber_35",
 ]
 
 twin_city_armor = [
@@ -479,13 +472,6 @@ phoenix_castle_weapons = [
     "melody_rapier",
     "blood_pistol",
     "leopard_knife",
-    "shadow_cross_saber_25",
-    "shadow_cross_saber_30",
-    "shadow_cross_saber_35",
-    "shadow_cross_saber_40",
-    "shadow_cross_saber_45",
-    "shadow_cross_saber_50",
-    "shadow_cross_saber_55",
 ]
 
 phoenix_castle_armor = [
@@ -745,13 +731,6 @@ ape_city_weapons = [
     "sailor_rapier",
     "carving_pistol",
     "secret_knife",
-    "shadow_cross_saber_45",
-    "shadow_cross_saber_50",
-    "shadow_cross_saber_55",
-    "shadow_cross_saber_60",
-    "shadow_cross_saber_65",
-    "shadow_cross_saber_70",
-    "shadow_cross_saber_75",
 ]
 
 ape_city_armor = [
@@ -1008,13 +987,6 @@ desert_city_weapons = [
     "warden_rapier",
     "sorrow_pistol",
     "hooked_knife",
-    "shadow_cross_saber_65",
-    "shadow_cross_saber_70",
-    "shadow_cross_saber_75",
-    "shadow_cross_saber_80",
-    "shadow_cross_saber_85",
-    "shadow_cross_saber_90",
-    "shadow_cross_saber_95",
 ]
 
 desert_city_weapons_2 = [
@@ -1136,11 +1108,6 @@ desert_city_weapons_2 = [
     "speed_rapier_121",
     "slayer_pistol_121",
     "justice_knife",
-    "thunder_cross_saber_105",
-    "thunder_cross_saber_110",
-    "thunder_cross_saber_115",
-    "thunder_cross_saber_120",
-    "thunder_cross_saber_121",
 ]
 
 desert_city_armor = [
@@ -1471,13 +1438,6 @@ bird_island_weapons = [
     "suffering_rapier",
     "ocean_pistol",
     "thunder_knife",
-    "shadow_cross_saber_85",
-    "shadow_cross_saber_90",
-    "shadow_cross_saber_95",
-    "shadow_cross_saber_100",
-    "thunder_cross_saber_105",
-    "thunder_cross_saber_110",
-    "thunder_cross_saber_115",
 ]
 
 bird_island_armor = [

@@ -6,9 +6,13 @@
 # a monster), close (% of a blow up close), distance, range, percent (a chance), secs, times,
 # cool (seconds).
 #
+# `key` is the key that casts it (q, w, e, r or t); a skill with none works by itself or has its
+# own button. Skills that share a key need different weapons, or the hero picks one of them on its
+# slot. `art_after = [N, TYPE]` draws the levels past the Nth as another magic type.
+#
 # What a skill does: `sort` (how it works), `target` (flags of what it may be aimed at), `tab`
-# (kung_fu, magic or xp), `weapon` (what it needs held, by item number / 1000, several packed
-# in one), `represent` (how it's thrown), `needs_status` and `status` (a form it needs, the
+# (kung_fu or magic), `weapon` (what it needs held, by item number / 1000, several packed
+# in one), `represent` (how it's thrown), `status` (the
 # status it gives), `shake` (for a skill that shakes the view, ms from the cast: [when it
 # starts up, when it drops from the top, when it's at rest]) and its `levels`. Then a number, or
 # one for each level: mana, power (from 30000 on, 30000 + a share of a normal blow), monsters, close,
@@ -18,121 +22,124 @@
 
 # Trojan.
 
-[cyclone]
-type = 1110
-sort = 6
-target = 2
-tab = "xp"
-represent = 1
-status = 18
-levels = 1
-power = 30020
-percent = 100
-secs = 20
-
-[accuracy]
-type = 1015
-market = true
-sort = 6
-target = 2
-tab = "xp"
-represent = 1
-status = 5
-levels = 1
-power = 30300
-percent = 100
-secs = 120
-
-[hercules]
-type = 1115
-sort = 5
-target = 0
-tab = "kung_fu"
-represent = 3
-levels = 5
-power = { base = 30080, step = 5 }
-distance = 10
-range = [3, 4, 4, 5, 6]
-percent = 100
-
-[spirit_healing]
-type = 1190
-market = true
-sort = 2
-target = 2
-tab = "kung_fu"
-represent = 1
-status = 145
-levels = 5
-power = { base = 320, step = 110 }
-distance = 5
-percent = 100
-
 [fast_blade]
 type = 1045
+key = "q"
 sort = 14
 target = 4
 tab = "kung_fu"
-weapon = 614410
+weapon = 410
 represent = 3
 levels = 5
-power = { base = 30110, step = 5 }
+power = { base = 30150, step = 15 }
 distance = 10
 range = { base = 6, step = 1 }
 percent = 100
-cooldown = 500
+cooldown = { base = 4000, step = -250 }
 
 [scent_sword]
 type = 1046
+key = "q"
 sort = 14
 target = 4
 tab = "kung_fu"
-weapon = 614420
+weapon = 420
 represent = 3
 levels = 5
-power = { base = 30110, step = 5 }
+power = { base = 30150, step = 15 }
 distance = 10
 range = { base = 6, step = 1 }
 percent = 100
-cooldown = 500
-
-[cruel_shade]
-type = 3050
-sort = 74
-target = 0
-tab = "kung_fu"
-represent = 1
-levels = 5
-power = { base = 30010, step = 5 }
-distance = 5
-percent = 100
-
-[super_cyclone]
-type = 11970
-sort = 6
-target = 2
-tab = "xp"
-represent = 1
-status = 18
-levels = 1
-power = 30020
-percent = 100
-secs = 40
+cooldown = { base = 4000, step = -250 }
 
 [fatal_cross]
 type = 11980
+key = "q"
 sort = 71
 target = 4
 tab = "magic"
 weapon = 61614614
 represent = 111
 levels = 5
-power = { base = 30085, step = 10 }
+power = { base = 30160, step = 20 }
 close = 13
 distance = 26
 range = 2
 percent = 100
 trace_delay = 231
+cooldown = { base = 3500, step = -250 }
+
+[cyclone]
+type = 1110
+market = true
+key = "w"
+sort = 6
+target = 2
+tab = "kung_fu"
+represent = 1
+status = 18
+levels = 5
+percent = 100
+secs = { base = 6, step = 1 }
+cooldown = { base = 26000, step = -1500 }
+
+[dragon_whirl]
+type = 10315
+key = "e"
+sort = 40
+target = 4
+tab = "kung_fu"
+represent = 3
+levels = 5
+power = { base = 30120, step = 15 }
+distance = 12
+range = [3, 3, 4, 4, 5]
+percent = 100
+cooldown = { base = 13000, step = -1000 }
+
+[super_cyclone]
+type = 11970
+key = "r"
+sort = 6
+target = 2
+tab = "kung_fu"
+represent = 1
+status = 18
+levels = 5
+power = { base = 30120, step = 5 }
+percent = 100
+secs = 30
+cooldown = { base = 120000, step = -7500 }
+
+[hercules]
+type = 1115
+key = "t"
+sort = 5
+target = 0
+tab = "kung_fu"
+represent = 3
+levels = 5
+power = { base = 30160, step = 20 }
+distance = 10
+range = [3, 4, 4, 5, 6]
+percent = 100
+cooldown = { base = 11000, step = -750 }
+
+[twilight_dance]
+type = 12070
+key = "t"
+sort = 76
+target = 4
+tab = "magic"
+weapon = 61614614
+represent = 112
+levels = 5
+close = 1189
+range = 3
+percent = 100
+times = 3
+cooldown = { base = 9000, step = -500 }
+trace_delay = 500
 
 [mortal_strike]
 type = 11990
@@ -146,21 +153,6 @@ power = { base = 30200, step = 25 }
 close = 35
 range = 5
 percent = { base = 25, step = 5 }
-
-[twilight_dance]
-type = 12070
-sort = 76
-target = 4
-tab = "magic"
-weapon = 61614614
-represent = 112
-levels = 5
-close = 1189
-range = 3
-percent = 100
-times = 3
-cooldown = 4000
-trace_delay = 500
 
 [phoenix]
 type = 5030
@@ -220,19 +212,6 @@ power = 30100
 secs = 2
 percent = { base = 26, step = 2 }
 
-[dragon_whirl]
-type = 10315
-sort = 40
-target = 4
-tab = "kung_fu"
-represent = 3
-levels = 5
-power = { base = 30105, step = 5 }
-distance = 15
-range = [3, 3, 4, 4, 5]
-percent = 100
-cooldown = { base = 6000, step = -500 }
-
 [breath_focus]
 type = 11960
 sort = 70
@@ -244,82 +223,53 @@ percent = { base = 50, step = 10 }
 
 # Warrior.
 
-[superman]
-type = 1025
-sort = 6
-target = 2
-tab = "xp"
-represent = 1
-status = 13
-levels = 1
-power = 31000
-percent = 100
-secs = 20
-
-[shield]
-type = 1020
-market = true
-sort = 6
-target = 2
-tab = "xp"
-represent = 1
-status = 8
-levels = 1
-power = 30300
-percent = 100
-secs = 120
-
-[roar]
-type = 1040
-market = true
-sort = 11
-target = 2
-tab = "xp"
-represent = 1
-levels = 1
-percent = 100
-
 [dash]
 type = 1051
+key = "q"
 sort = 12
 target = 0
 tab = "kung_fu"
 weapon = 900
 represent = 1
-levels = 1
-power = 30200
+levels = 5
+power = { base = 30170, step = 20 }
 close = 4
 distance = 1
 percent = 100
+cooldown = { base = 5000, step = -250 }
 
 [flying_moon]
 type = 1320
+key = "q"
 sort = 1
 target = 0
-tab = "xp"
+tab = "kung_fu"
 represent = 2
 levels = 5
-power = { base = 135, step = 15 }
-distance = [13, 14, 14, 14, 15]
+power = { base = 30120, step = 15 }
+distance = 9
 percent = 100
 trace = [100, 300]
+cooldown = { base = 5000, step = -250 }
 
-[iron_shirt]
-type = 5100
-market = true
-sort = 6
-target = 2
-tab = "xp"
-represent = 1
-status = 6
-levels = 1
-power = 30400
+[viper_fang]
+type = 11005
+key = "q"
+sort = 14
+target = 4
+tab = "kung_fu"
+weapon = 560
+represent = 3
+levels = 5
+power = { base = 30140, step = 15 }
+distance = { base = 5, step = 1 }
+range = { base = 4, step = 1 }
 percent = 100
-secs = 20
-cooldown = 5101
+cooldown = { base = 4000, step = -250 }
 
 [shield_block]
 type = 10470
+key = "w"
 sort = 52
 target = 0
 tab = "magic"
@@ -327,52 +277,71 @@ weapon = 900
 represent = 1
 status = 90
 levels = 5
-power = { base = 10, step = 5 }
+power = { base = 40, step = 8 }
 percent = 100
-secs = { base = 30, step = 10 }
-cooldown = 500
+secs = { base = 4, step = 1 }
+cooldown = { base = 16000, step = -1000 }
 
-[defensive_stance]
-type = 11160
+[reflect]
+type = 3060
+key = "w"
 sort = 6
 target = 2
-tab = "magic"
-weapon = 900
+tab = "kung_fu"
 represent = 1
+status = 20
 levels = 5
-power = { base = 30200, step = 25 }
+power = { base = 30020, step = 5 }
 percent = 100
-secs = { base = 120, step = 30 }
-intone = 500
-
-[magic_defender]
-type = 11200
-sort = 77
-target = 0
-tab = "magic"
-weapon = 900
-represent = 1
-levels = 5
-range = 4
-percent = 100
-secs = { base = 22, step = 2 }
-cooldown = { base = 12000, step = -1000 }
-intone = 500
+secs = { base = 4, step = 1 }
+cooldown = { base = 20000, step = -1000 }
 
 [charging_vortex]
 type = 11190
+key = "e"
 sort = 64
 target = 4
 tab = "magic"
 weapon = 50000
 represent = 1
 levels = 5
-power = { base = 30070, step = 5 }
+power = { base = 30110, step = 15 }
 close = 15
-distance = 20
+distance = 12
 range = 3
 percent = 100
 wound_delay = 500
+cooldown = { base = 13000, step = -1000 }
+
+[superman]
+type = 1025
+market = true
+key = "r"
+sort = 6
+target = 2
+tab = "kung_fu"
+represent = 1
+status = 13
+levels = 5
+power = { base = 30150, step = 15 }
+percent = 100
+secs = { base = 10, step = 1 }
+cooldown = { base = 110000, step = -7500 }
+
+[iron_shirt]
+type = 5100
+key = "t"
+market = true
+sort = 6
+target = 2
+tab = "kung_fu"
+represent = 1
+status = 6
+levels = 5
+power = { base = 30200, step = 25 }
+percent = 100
+secs = { base = 6, step = 1 }
+cooldown = { base = 45000, step = -2500 }
 
 [speed_gun]
 type = 1260
@@ -434,20 +403,6 @@ power = { base = 30130, step = 5 }
 range = [3, 3, 4, 4, 5]
 percent = { base = 20, step = 4 }
 
-[viper_fang]
-type = 11005
-sort = 14
-target = 4
-tab = "kung_fu"
-weapon = 560
-represent = 3
-levels = 5
-power = { base = 30095, step = 5 }
-distance = { base = 5, step = 1 }
-range = { base = 4, step = 1 }
-percent = 100
-cooldown = 500
-
 [perseverance]
 type = 10311
 sort = 41
@@ -457,89 +412,146 @@ represent = 1
 levels = 1
 percent = 100
 
-[reflect]
-type = 3060
-sort = 6
-target = 2
-tab = "kung_fu"
-represent = 1
-status = 20
-levels = 5
-mana = { base = 60, step = 10 }
-power = { base = 30020, step = 5 }
-percent = 100
-secs = 30
-cooldown = 60000
-
 # Archer.
-
-[scatter]
-type = 8001
-sort = 4
-target = 4
-tab = "kung_fu"
-weapon = 500
-represent = 97
-levels = 5
-power = { base = 30050, step = 5 }
-distance = [15, 16, 18, 19, 20]
-range = [8, 9, 10, 12, 13]
-percent = 100
-cooldown = 1000
 
 [rapid_fire]
 type = 8000
+key = "q"
 sort = 1
 target = 0
 tab = "kung_fu"
 weapon = 500
 represent = 96
 levels = 5
-power = { base = 30150, step = 40 }
+power = { base = 30150, step = 25 }
 distance = [15, 16, 18, 19, 20]
 percent = 100
+cooldown = { base = 4500, step = -250 }
+
+[mortal_wound]
+type = 11660
+key = "q"
+sort = 1
+target = 0
+tab = "kung_fu"
+weapon = 613
+represent = 96
+levels = 5
+power = { base = 30170, step = 25 }
+distance = 15
+percent = 100
+cooldown = { base = 3500, step = -250 }
+
+[scatter]
+type = 8001
+key = "w"
+sort = 4
+target = 4
+tab = "kung_fu"
+weapon = 500
+represent = 97
+levels = 5
+power = { base = 30080, step = 15 }
+distance = [15, 16, 18, 19, 20]
+range = [8, 9, 10, 12, 13]
+percent = 100
+cooldown = { base = 8000, step = -500 }
+
+[blistering_wave]
+type = 11650
+key = "w"
+sort = 69
+target = 4
+tab = "kung_fu"
+weapon = 613
+represent = 3
+levels = 5
+power = { base = 30140, step = 20 }
+close = 45
+distance = 15
+range = 12
+percent = 100
+cooldown = { base = 8000, step = -500 }
+
+[dagger_storm]
+type = 11600
+key = "e"
+sort = 21
+target = 0
+tab = "magic"
+weapon = 613
+represent = 4
+levels = 5
+power = { base = 30060, step = 10 }
+close = 1058
+distance = 10
+range = 4
+percent = 100
+cooldown = { base = 16000, step = -1000 }
+
+[star_arrow]
+type = 10313
+key = "e"
+sort = 38
+target = 0
+tab = "kung_fu"
+weapon = 500
+represent = 105
+levels = 5
+power = { base = 30120, step = 15 }
+distance = 15
+percent = 100
+cooldown = { base = 13000, step = -1000 }
+intone = 500
+trace = [50, 0]
 
 [arrow_rain]
 type = 8030
+key = "r"
 sort = 5
 target = 0
-tab = "xp"
-weapon = 500
-represent = 1
-levels = 1
-power = 30100
-distance = 9
-range = 9
-percent = 100
-
-[elementary_fly]
-type = 8002
-sort = 6
-target = 2
-tab = "xp"
-weapon = 500
-represent = 1
-status = 27
-levels = 1
-power = 1
-distance = 9
-percent = 100
-secs = 40
-
-[intensify]
-type = 9000
-sort = 6
-target = 2
 tab = "kung_fu"
 weapon = 500
 represent = 1
-status = 28
 levels = 5
-power = { base = 30200, step = 40 }
-distance = 15
+power = { base = 30280, step = 40 }
+distance = 9
+range = 9
 percent = 100
-secs = { base = 60, step = 15 }
-intone = 5000
+cooldown = { base = 80000, step = -5000 }
+
+[blade_flurry]
+type = 11610
+key = "r"
+sort = 68
+target = 0
+tab = "kung_fu"
+weapon = 613
+represent = 1
+levels = 5
+power = { base = 30280, step = 40 }
+close = 50
+distance = 20
+range = 12
+percent = 100
+secs = 10
+cooldown = { base = 80000, step = -5000 }
+
+[fly]
+type = 8003
+key = "t"
+sort = 6
+target = 2
+tab = "magic"
+weapon = 500
+represent = 1
+status = 27
+levels = 5
+power = 1
+distance = 9
+percent = 100
+secs = { base = 6, step = 1 }
+cooldown = { base = 45000, step = -2500 }
 
 [path_of_shadow]
 type = 11620
@@ -551,63 +563,6 @@ represent = 1
 status = 145
 levels = 1
 percent = 100
-
-[mortal_wound]
-type = 11660
-sort = 1
-target = 0
-tab = "kung_fu"
-weapon = 613
-represent = 96
-levels = 5
-power = { base = 30400, step = 25 }
-distance = 15
-percent = 100
-
-[spirit_focus]
-type = 11670
-sort = 6
-target = 2
-tab = "kung_fu"
-weapon = 613
-represent = 1
-status = 28
-levels = 5
-power = { base = 30250, step = 20 }
-distance = 15
-percent = 100
-secs = { base = 60, step = 20 }
-intone = 5000
-
-[blistering_wave]
-type = 11650
-sort = 69
-target = 4
-tab = "kung_fu"
-weapon = 613
-represent = 3
-levels = 5
-power = { base = 30280, step = 20 }
-close = 45
-distance = 15
-range = 12
-percent = 100
-cooldown = 500
-
-[dagger_storm]
-type = 11600
-sort = 21
-target = 0
-tab = "magic"
-weapon = 613
-represent = 4
-levels = 5
-power = { base = 30140, step = 10 }
-close = 1058
-distance = 10
-range = 4
-percent = 100
-cooldown = 20000
 
 [kinetic_spark]
 type = 11590
@@ -623,38 +578,7 @@ range = 5
 percent = { base = 15, step = 5 }
 secs = 1000000
 times = [4, 4, 5, 6, 6]
-cooldown = 1000
 trace = [8, 2]
-
-[blade_flurry]
-type = 11610
-sort = 68
-target = 0
-tab = "xp"
-weapon = 613
-represent = 1
-levels = 1
-power = 30300
-close = 50
-distance = 20
-range = 12
-percent = 100
-secs = 45
-cooldown = 1000
-
-[fly]
-type = 8003
-sort = 6
-target = 2
-tab = "magic"
-weapon = 500
-represent = 1
-status = 27
-levels = 5
-power = 1
-distance = 9
-percent = 100
-secs = { base = 40, step = 5 }
 
 [freezing_arrow]
 type = 5000
@@ -680,51 +604,58 @@ secs = 2
 times = { base = 7, step = 2 }
 percent = { base = 10, step = 2 }
 
-[star_arrow]
-type = 10313
-sort = 38
-target = 0
-tab = "kung_fu"
-weapon = 500
-represent = 105
-levels = 5
-power = { base = 30100, step = 10 }
-distance = 15
-percent = 100
-cooldown = { base = 5000, step = -500 }
-intone = 500
-trace = [50, 0]
-
 # Ninja.
 
 [twofold_blades]
 type = 6000
+key = "q"
 sort = 1
 target = 0
 tab = "kung_fu"
 weapon = 601616
 represent = 1
 levels = 5
-power = { base = 30110, step = 5 }
+power = { base = 30150, step = 15 }
 distance = 3
 range = 3
 percent = 100
+cooldown = { base = 3500, step = -250 }
 
-[archer_bane]
-type = 6004
-sort = 7
-target = 32
+[bloody_scythe]
+type = 11170
+key = "q"
+sort = 5
+target = 0
+tab = "magic"
+weapon = 511
+represent = 1
+levels = 5
+power = { base = 30130, step = 15 }
+distance = 10
+range = 5
+percent = 100
+wound_delay = 500
+cooldown = { base = 4000, step = -250 }
+
+[super_twofold_blade]
+type = 12080
+key = "q"
+sort = 1
+target = 0
 tab = "kung_fu"
-represent = 2
-status = 22
-levels = 1
-power = 30010
-distance = 15
-percent = 80
-trace = [100, 300]
+weapon = 60601616
+represent = 1
+levels = 5
+power = { base = 30140, step = 15 }
+close = { base = 170, step = 15 }
+distance = 5
+percent = 100
+wound_delay = 300
+cooldown = { base = 3000, step = -150 }
 
 [toxic_fog]
 type = 6001
+key = "w"
 sort = 27
 target = 4
 tab = "kung_fu"
@@ -734,46 +665,19 @@ levels = 5
 power = { base = 30002, step = 2 }
 distance = 10
 range = 4
-percent = 80
-secs = 3
-times = 10
+percent = 100
+secs = 1
+times = { base = 6, step = 1 }
 trace = [1, 20]
 trace_delay = 300
 target_delay = 800
 wound_delay = 800
-
-[shuriken_vortex]
-type = 6010
-sort = 28
-target = 2
-tab = "xp"
-represent = 3
-status = 39
-levels = 1
-power = 30030
-distance = 15
-range = 12
-percent = 100
-secs = 2
-times = 10
-
-[fatal_strike]
-type = 6011
-sort = 6
-target = 2
-tab = "xp"
-weapon = 601511616
-represent = 1
-status = 40
-levels = 1
-power = 30500
-distance = 18
-percent = 100
-secs = 60
-cooldown = 45000
+mana = { base = 30, step = 5 }
+cooldown = { base = 15000, step = -1000 }
 
 [poison_star]
 type = 6002
+key = "e"
 sort = 6
 target = 0
 tab = "kung_fu"
@@ -783,10 +687,59 @@ levels = 5
 power = 1
 distance = 10
 range = 5
-percent = 80
-secs = { base = 5, step = 5 }
+percent = 100
+secs = { base = 4, step = 1 }
 times = 1
 trace = [100, 1]
+cooldown = { base = 16000, step = -1000 }
+
+[mortal_drag]
+type = 11180
+key = "e"
+sort = 65
+target = 0
+tab = "magic"
+weapon = 511616
+represent = 110
+levels = 5
+power = { base = 30100, step = 15 }
+close = 4
+distance = { base = 7, step = 1 }
+percent = 100
+cooldown = { base = 14000, step = -1000 }
+
+[fatal_strike]
+type = 6011
+key = "r"
+sort = 6
+target = 2
+tab = "kung_fu"
+weapon = 601511616
+represent = 1
+status = 40
+levels = 5
+power = { base = 30200, step = 25 }
+distance = 18
+percent = 100
+secs = 30
+cooldown = { base = 120000, step = -7500 }
+
+[shuriken_vortex]
+type = 6010
+key = "t"
+sort = 28
+target = 2
+tab = "kung_fu"
+represent = 3
+status = 39
+levels = 5
+power = { base = 30060, step = 10 }
+distance = 15
+range = 8
+percent = 100
+secs = 1
+times = { base = 4, step = 1 }
+cooldown = { base = 40000, step = -2500 }
 
 [gaping_wounds]
 type = 11230
@@ -800,72 +753,6 @@ power = { base = 30020, step = 5 }
 percent = 30
 cooldown = 500
 wound_delay = 500
-
-[bloody_scythe]
-type = 11170
-sort = 5
-target = 0
-tab = "magic"
-weapon = 511616
-represent = 1
-levels = 5
-power = { base = 30080, step = 5 }
-distance = 10
-range = 5
-percent = 100
-wound_delay = 500
-
-[mortal_drag]
-type = 11180
-sort = 65
-target = 0
-tab = "magic"
-weapon = 511616
-represent = 110
-levels = 5
-power = { base = 30010, step = 5 }
-close = 4
-distance = 6
-percent = 100
-cooldown = { base = 6000, step = -250 }
-
-[counter_kill]
-type = 6003
-sort = 29
-target = 16
-tab = "magic"
-represent = 1
-levels = 5
-power = { base = 30020, step = 10 }
-distance = 20
-percent = 30
-
-[super_twofold_blade]
-type = 12080
-sort = 1
-target = 0
-tab = "kung_fu"
-weapon = 60601616
-represent = 1
-levels = 5
-power = { base = 30085, step = 5 }
-close = { base = 110, step = 5 }
-distance = 5
-percent = 100
-wound_delay = 300
-
-[shadow_clone]
-type = 12090
-sort = 23
-target = 2
-tab = "kung_fu"
-represent = 1
-status = 145
-levels = 5
-power = { base = 30055, step = 10 }
-distance = 15
-percent = 100
-secs = 9999999
 
 [fatal_spin]
 type = 12110
@@ -882,6 +769,78 @@ percent = { base = 25, step = 5 }
 
 # Monk.
 
+[radiant_palm]
+type = 10381
+key = "q"
+sort = 48
+target = 0
+tab = "magic"
+weapon = 610
+represent = 1
+levels = 5
+power = { base = 30140, step = 15 }
+distance = 4
+range = 5
+percent = 100
+intone = 250
+cooldown = { base = 4000, step = -250 }
+
+[serenity]
+type = 10400
+key = "w"
+sort = 46
+target = 0
+tab = "magic"
+represent = 1
+status = 145
+levels = 5
+mana = 30
+percent = 100
+cooldown = { base = 20000, step = -1500 }
+
+[whirlwind_kick]
+type = 10415
+key = "e"
+sort = 54
+target = 0
+tab = "magic"
+weapon = 610
+represent = 107
+levels = 5
+power = { base = 30100, step = 15 }
+range = 5
+percent = 100
+times = { base = 510, step = 75 }
+cooldown = { base = 12000, step = -750 }
+
+[oblivion]
+type = 10390
+key = "r"
+sort = 53
+target = 0
+tab = "kung_fu"
+levels = 5
+power = { base = 30150, step = 10 }
+percent = 100
+secs = { base = 12, step = 1 }
+cooldown = { base = 110000, step = -7500 }
+
+[crippling_palm]
+type = 10435
+key = "t"
+sort = 49
+target = 0
+tab = "kung_fu"
+weapon = 61610610
+represent = 106
+levels = 5
+power = { base = 30100, step = 15 }
+distance = 10
+percent = 100
+secs = 1
+cooldown = { base = 15000, step = -1000 }
+target_delay = 500
+
 [triple_attack]
 type = 10490
 sort = 55
@@ -895,204 +854,6 @@ percent = { base = 40, step = 5 }
 secs = 1000000
 trace_delay = 300
 
-[oblivion]
-type = 10390
-sort = 53
-target = 0
-tab = "xp"
-levels = 1
-power = 33
-percent = 100
-secs = 30
-cooldown = 45000
-
-[whirlwind_kick]
-type = 10415
-sort = 54
-target = 0
-tab = "magic"
-weapon = 610
-represent = 107
-levels = 5
-power = { base = 30065, step = 5 }
-range = 5
-percent = 100
-times = { base = 510, step = 75 }
-
-[tyrant_aura]
-type = 10395
-sort = 51
-target = 0
-tab = "magic"
-represent = 1
-shake = [0, 267, 447]
-levels = 5
-mana = { base = 50, step = 50 }
-power = { base = 2, step = 2 }
-range = 30
-percent = 100
-secs = 1000000
-intone = 500
-
-[fend_aura]
-type = 10410
-sort = 51
-target = 0
-tab = "magic"
-represent = 1
-shake = [0, 267, 447]
-levels = 5
-mana = { base = 50, step = 50 }
-power = { base = 2, step = 2 }
-range = 30
-percent = 100
-secs = 1000000
-intone = 500
-
-[serenity]
-type = 10400
-sort = 46
-target = 0
-tab = "magic"
-represent = 1
-status = 145
-levels = 1
-mana = 50
-percent = 100
-secs = 10
-cooldown = 3000
-intone = 500
-
-[radiant_palm]
-type = 10381
-sort = 48
-target = 0
-tab = "magic"
-weapon = 610
-represent = 1
-levels = 5
-power = { base = 30100, step = 5 }
-distance = 4
-range = 5
-percent = 100
-intone = 500
-
-[tranquility]
-type = 10425
-sort = 47
-target = 0
-tab = "magic"
-represent = 1
-levels = 1
-mana = 100
-distance = 20
-percent = 100
-secs = 2
-cooldown = 3000
-intone = 500
-
-[soul_shackle]
-type = 10405
-sort = 6
-target = 64
-tab = "magic"
-represent = 1
-levels = 5
-distance = 15
-percent = 100
-secs = { base = 30, step = 15 }
-cooldown = 10000
-intone = 500
-
-[compassion]
-type = 10430
-sort = 50
-target = 2
-tab = "magic"
-represent = 1
-levels = 1
-mana = 250
-distance = 20
-range = 20
-percent = 100
-cooldown = 3000
-intone = 500
-
-[metal_aura]
-type = 10420
-sort = 51
-target = 0
-tab = "magic"
-represent = 1
-shake = [0, 267, 447]
-levels = 5
-mana = { base = 50, step = 50 }
-power = { base = 30, step = 5 }
-range = 30
-percent = 100
-secs = 1000000
-intone = 500
-
-[wood_aura]
-type = 10421
-sort = 51
-target = 0
-tab = "magic"
-represent = 1
-shake = [0, 267, 447]
-levels = 5
-mana = { base = 50, step = 50 }
-power = { base = 30, step = 5 }
-range = 30
-percent = 100
-secs = 1000000
-intone = 500
-
-[water_aura]
-type = 10422
-sort = 51
-target = 0
-tab = "magic"
-represent = 1
-shake = [0, 267, 447]
-levels = 5
-mana = { base = 50, step = 50 }
-power = { base = 30, step = 5 }
-range = 30
-percent = 100
-secs = 1000000
-intone = 500
-
-[fire_aura]
-type = 10423
-sort = 51
-target = 0
-tab = "magic"
-represent = 1
-shake = [0, 267, 447]
-levels = 5
-mana = { base = 50, step = 50 }
-power = { base = 30, step = 5 }
-range = 30
-percent = 100
-secs = 1000000
-intone = 500
-
-[earth_aura]
-type = 10424
-sort = 51
-target = 0
-tab = "magic"
-represent = 1
-shake = [0, 267, 447]
-levels = 5
-mana = { base = 50, step = 50 }
-power = { base = 30, step = 5 }
-range = 30
-percent = 100
-secs = 1000000
-intone = 500
-
 [celestial]
 type = 7030
 sort = 16
@@ -1104,22 +865,106 @@ levels = 5
 power = { base = 30125, step = 10 }
 percent = { base = 45, step = 3 }
 
-[crippling_palm]
-type = 10435
-sort = 49
+# Pirate.
+
+[eagle_eye]
+type = 11030
+key = "q"
+sort = 1
+target = 0
+tab = "magic"
+weapon = 612
+represent = 2
+levels = 5
+power = { base = 30150, step = 20 }
+distance = 12
+percent = 100
+cooldown = { base = 5000, step = -250 }
+trace = [300, 300]
+
+[gale_bomb]
+type = 11070
+key = "w"
+sort = 60
+target = 4
+tab = "magic"
+represent = 3
+status = 145
+levels = 5
+power = { base = 30090, step = 15 }
+close = 6
+distance = 10
+range = 5
+percent = 100
+cooldown = { base = 12000, step = -750 }
+trace = [2, 20]
+trace_delay = 250
+
+[blade_tempest]
+type = 11110
+key = "e"
+sort = 61
+target = 4
+tab = "magic"
+weapon = 611
+represent = 3
+levels = 5
+power = { base = 30120, step = 15 }
+close = 10
+distance = 14
+range = 1
+percent = 100
+cooldown = { base = 11000, step = -750 }
+
+[cannon_barrage]
+type = 11050
+key = "r"
+sort = 57
+target = 4
+tab = "kung_fu"
+weapon = 611
+represent = 4
+levels = 5
+power = { base = 30280, step = 40 }
+distance = 10
+range = 5
+percent = 100
+cooldown = { base = 80000, step = -5000 }
+
+[blackbeards_rage]
+type = 11060
+key = "r"
+sort = 63
 target = 0
 tab = "kung_fu"
-weapon = 61610610
-represent = 106
+weapon = 612
+represent = 109
 levels = 5
-power = { base = 30050, step = 10 }
-distance = 10
-percent = 50
-secs = 2
-cooldown = { base = 6000, step = -500 }
-target_delay = 500
+power = { base = 30220, step = 30 }
+distance = 12
+range = 5
+percent = 100
+times = [3, 4, 4, 4, 5]
+trace = [8, 2]
+cooldown = { base = 70000, step = -5000 }
 
-# Pirate.
+[scurvy_bomb]
+type = 11040
+key = "t"
+sort = 56
+target = 4
+tab = "magic"
+represent = 3
+status = 43
+levels = 5
+power = { base = 30080, step = 15 }
+distance = 10
+range = 4
+percent = 100
+secs = [10, 11, 12, 14, 15]
+cooldown = { base = 20000, step = -1500 }
+trace = [2, 20]
+trace_delay = 250
 
 [windstorm]
 type = 11140
@@ -1133,84 +978,6 @@ range = 30
 percent = { base = 40, step = 5 }
 secs = 1000000
 trace_delay = 300
-
-[blade_tempest]
-type = 11110
-sort = 61
-target = 4
-tab = "magic"
-weapon = 611
-represent = 3
-levels = 5
-power = { base = 30095, step = 5 }
-close = 10
-distance = 14
-range = 1
-percent = 100
-secs = { base = 8, step = 1 }
-
-[cannon_barrage]
-type = 11050
-sort = 57
-target = 4
-tab = "xp"
-weapon = 611
-represent = 4
-levels = 1
-power = 30500
-distance = 10
-range = 5
-percent = 100
-secs = 60
-cooldown = 1000
-
-[gale_bomb]
-type = 11070
-sort = 60
-target = 4
-tab = "magic"
-represent = 3
-status = 145
-levels = 5
-power = { base = 30015, step = 5 }
-close = 6
-distance = 10
-range = 5
-percent = 100
-cooldown = 6000
-trace = [2, 20]
-trace_delay = 250
-
-[eagle_eye]
-type = 11030
-sort = 1
-target = 0
-tab = "magic"
-weapon = 612
-represent = 2
-levels = 5
-power = { base = 30020, step = 5 }
-distance = 15
-percent = 100
-cooldown = 20000
-trace = [300, 300]
-
-[scurvy_bomb]
-type = 11040
-sort = 56
-target = 4
-tab = "magic"
-represent = 3
-status = 43
-levels = 5
-power = { base = 30005, step = 5 }
-distance = 10
-range = 4
-percent = 100
-secs = [10, 11, 12, 14, 15]
-cooldown = 15000
-trace = [2, 20]
-trace_delay = 250
 
 [black_spot]
 type = 11120
@@ -1231,38 +998,6 @@ tab = "magic"
 represent = 1
 levels = 5
 percent = { base = 20, step = 5 }
-
-[blackbeards_rage]
-type = 11060
-sort = 63
-target = 0
-tab = "xp"
-weapon = 612
-represent = 109
-levels = 5
-power = { base = 30020, step = 5 }
-distance = 12
-range = 5
-percent = 100
-secs = 60
-times = [3, 4, 4, 4, 5]
-trace = [8, 2]
-
-[krakens_revenge]
-type = 11100
-sort = 62
-target = 1
-tab = "magic"
-weapon = 612
-represent = 102
-levels = 5
-distance = 15
-range = 5
-percent = 100
-secs = { base = 8, step = 1 }
-cooldown = 10000
-intone = 500
-trace = [1, 300]
 
 [roamer]
 type = 7040
@@ -1290,279 +1025,197 @@ percent = { base = 10, step = 3 }
 
 # Taoist.
 
-[meditation]
-type = 1195
-market = true
-sort = 20
-target = 2
-tab = "magic"
-represent = 1
-status = 145
-levels = 5
-power = { base = 310, step = 180 }
-distance = 5
-percent = 100
-
 [thunder]
 type = 1000
+art_after = [5, 1001]
+key = "q"
 sort = 1
 target = 0
 tab = "magic"
 represent = 1
 status = 145
-levels = 5
-mana = { base = 5, step = 5 }
-power = { base = 15, step = 5 }
-distance = [9, 10, 10, 10, 11]
+levels = 10
+mana = { base = 5, step = 3 }
+power = { base = 25, step = 20 }
+distance = [9, 10, 10, 11, 11, 12, 12, 13, 13, 14]
 percent = 100
-intone = 500
+intone = 250
 lead = 66
+cooldown = { base = 2000, step = -50 }
 
 [cure]
 type = 1005
 market = true
+key = "q"
 sort = 2
 target = 1
 tab = "magic"
 represent = 1
 status = 145
-levels = 5
-mana = { base = 10, step = 30 }
-power = { base = 30, step = 60 }
-distance = [10, 10, 11, 12, 12]
-percent = 100
-intone = 1000
-
-[lightning]
-type = 1010
-sort = 5
-target = 0
-tab = "xp"
-represent = 1
-levels = 1
-power = 85
-distance = 9
-range = 9
-percent = 100
-
-[fire]
-type = 1001
-resisted_by = "fire_aura"
-sort = 1
-target = 0
-tab = "magic"
-represent = 1
-status = 145
-levels = 5
-mana = { base = 20, step = 5 }
-power = { base = 65, step = 10 }
-distance = [12, 12, 13, 14, 14]
-percent = 100
-intone = 500
-lead = 66
-
-[speed_lightning]
-type = 5001
-sort = 5
-target = 0
-tab = "xp"
-represent = 3
-levels = 1
-power = 115
-distance = 12
-range = 12
-percent = 100
-
-[revive]
-type = 1050
-market = true
-sort = 7
-target = 0
-tab = "xp"
-represent = 1
-status = 1
-levels = 1
-distance = 12
-percent = 100
-
-[healing_rain]
-type = 1055
-market = true
-sort = 2
-target = 1
-tab = "magic"
-represent = 1
-levels = 5
-mana = { base = 150, step = 90 }
-power = { base = 70, step = 55 }
-distance = 10
-percent = 100
-
-[invisibility]
-type = 1075
-market = true
-sort = 6
-target = 1
-tab = "magic"
-represent = 1
-status = 17
-levels = 5
-mana = { base = 200, step = 40 }
-power = 1
-distance = 14
-percent = 100
-secs = { base = 20, step = 10 }
-
-[pray]
-type = 1100
-market = true
-sort = 7
-target = 0
-tab = "magic"
-represent = 1
-levels = 1
-mana = 1000
-distance = 12
-percent = 100
-
-[advanced_cure]
-type = 1175
-market = true
-sort = 2
-target = 1
-tab = "magic"
-represent = 1
-levels = 5
-mana = { base = 160, step = 25 }
-power = { base = 300, step = 50 }
-distance = [10, 10, 11, 12, 12]
-percent = 100
-intone = 1000
-
-[nectar]
-type = 1170
-market = true
-sort = 2
-target = 1
-tab = "magic"
-represent = 1
-levels = 5
-mana = { base = 600, step = 55 }
-power = { base = 350, step = 55 }
-distance = 10
-percent = 100
-
-[volcano]
-type = 1125
-resisted_by = "fire_aura"
-sort = 5
-target = 0
-tab = "xp"
-represent = 1
-levels = 1
-power = 150
-distance = 12
-range = 12
-percent = 100
-
-[fire_meteor]
-type = 1180
-resisted_by = "fire_aura"
-sort = 1
-target = 0
-tab = "magic"
-represent = 1
-levels = 5
-mana = { base = 60, step = 60 }
-power = { base = 305, step = 70 }
-distance = [10, 11, 12, 14, 15]
-percent = { base = 40, step = 10 }
-cooldown = 1500
-target_delay = 500
-wound_delay = 500
-
-[fire_ring]
-type = 1150
-resisted_by = "fire_aura"
-sort = 1
-target = 0
-tab = "magic"
-represent = 2
 levels = 5
 mana = { base = 30, step = 20 }
-power = { base = 145, step = 35 }
-distance = [9, 10, 12, 13, 14]
-percent = 80
-intone = 1500
-trace = [100, 300]
+power = { base = 150, step = 120 }
+distance = 12
+percent = 100
+intone = 300
+cooldown = { base = 5000, step = -250 }
+
+[pervade]
+type = 3090
+key = "q"
+sort = 5
+target = 4
+tab = "magic"
+represent = 1
+levels = 5
+mana = { base = 30, step = 8 }
+power = { base = 110, step = 40 }
+distance = { base = 7, step = 1 }
+range = 5
+percent = 100
+intone = 300
+cooldown = { base = 5000, step = -250 }
 
 [fire_circle]
 type = 1120
-resisted_by = "fire_aura"
+key = "w"
 sort = 5
 target = 4
 tab = "magic"
 represent = 3
 levels = 5
-mana = { base = 150, step = 15 }
-power = { base = 175, step = 15 }
+mana = { base = 50, step = 10 }
+power = { base = 180, step = 50 }
 distance = [7, 8, 8, 9, 10]
-range = { base = 8, step = 1 }
+range = 6
 percent = 100
-intone = 1500
+intone = 500
+cooldown = { base = 10000, step = -750 }
 
-[bomb]
-type = 1160
-sort = 1
+[tornado]
+type = 1002
+key = "w"
+sort = 79
+target = 4
+tab = "magic"
+represent = 1
+levels = 5
+mana = { base = 25, step = 8 }
+power = { base = 180, step = 50 }
+distance = { base = 10, step = 1 }
+percent = 100
+intone = 300
+range = 1
+cooldown = { base = 7000, step = -500 }
+
+[azure_shield]
+type = 30000
+market = true
+key = "w"
+sort = 6
+target = 1
+tab = "magic"
+represent = 1
+status = 89
+levels = 5
+mana = { base = 40, step = 20 }
+power = { base = 400, step = 250 }
+distance = 12
+percent = 100
+secs = { base = 5, step = 1 }
+cooldown = { base = 20000, step = -1500 }
+
+[invisibility]
+type = 1075
+market = true
+key = "e"
+sort = 6
+target = 2
+tab = "magic"
+represent = 1
+status = 17
+levels = 5
+mana = { base = 40, step = 10 }
+power = 1
+distance = 14
+percent = 100
+secs = { base = 3, step = 1 }
+cooldown = { base = 25000, step = -1500 }
+
+[pray]
+type = 1100
+market = true
+key = "r"
+sort = 7
 target = 0
 tab = "magic"
-represent = 2
+represent = 1
 levels = 5
-mana = { base = 55, step = 15 }
-power = { base = 215, step = 20 }
-distance = [11, 12, 12, 13, 14]
-percent = 80
-intone = 2000
-trace = [100, 300]
+mana = { base = 200, step = 20 }
+distance = 12
+percent = 100
+cooldown = { base = 120000, step = -15000 }
 
-[fire_of_hell]
-type = 1165
-resisted_by = "fire_aura"
+[volcano]
+type = 1125
+key = "r"
 sort = 5
 target = 0
 tab = "magic"
 represent = 1
 levels = 5
-mana = { base = 120, step = 20 }
-power = { base = 45, step = 5 }
-distance = [6, 7, 8, 8, 9]
-range = [3, 4, 4, 5, 6]
+power = { base = 500, step = 130 }
+distance = 12
+range = 9
 percent = 100
-cooldown = 500
+mana = { base = 120, step = 30 }
+cooldown = { base = 80000, step = -5000 }
 
-[tornado]
-type = 1002
+[heaven_blade]
+type = 10310
+key = "r"
 sort = 1
 target = 0
 tab = "magic"
 represent = 1
 levels = 5
-mana = { base = 30, step = 10 }
-power = { base = 110, step = 10 }
-distance = [15, 16, 18, 20, 21]
+mana = { base = 120, step = 30 }
+power = { base = 900, step = 220 }
+distance = [10, 11, 12, 14, 15]
 percent = 100
-intone = 500
+cooldown = { base = 80000, step = -5000 }
+target_delay = 800
+wound_delay = 800
 
-[restore]
-type = 1105
-market = true
-sort = 2
-target = 2
-tab = "xp"
+[fire_meteor]
+type = 1180
+key = "t"
+sort = 1
+target = 0
+tab = "magic"
 represent = 1
-levels = 1
+levels = 5
+mana = { base = 60, step = 20 }
+power = { base = 420, step = 100 }
+distance = { base = 10, step = 1 }
+percent = 100
+cooldown = { base = 14000, step = -1000 }
+target_delay = 500
+wound_delay = 500
+
+[dispel]
+type = 1065
+market = true
+key = "t"
+sort = 78
+target = 1
+tab = "magic"
+represent = 1
+levels = 5
+mana = 50
 distance = 12
 percent = 100
+cooldown = { base = 18000, step = -1500 }
 
 [snow]
 type = 5010
@@ -1575,78 +1228,6 @@ levels = 5
 power = { base = 30110, step = 10 }
 range = 2
 percent = { base = 20, step = 5 }
-
-[dragon_tail]
-type = 11000
-sort = 14
-target = 4
-tab = "kung_fu"
-weapon = 561
-represent = 3
-levels = 5
-power = { base = 30095, step = 5 }
-distance = { base = 5, step = 1 }
-range = { base = 4, step = 1 }
-percent = 100
-cooldown = 500
-
-[heaven_blade]
-type = 10310
-sort = 1
-target = 0
-tab = "magic"
-represent = 1
-levels = 5
-mana = { base = 100, step = 50 }
-power = { base = 550, step = 110 }
-distance = [10, 11, 12, 14, 15]
-percent = 70
-cooldown = 3000
-target_delay = 800
-wound_delay = 800
-
-[pervade]
-type = 3090
-sort = 5
-target = 4
-tab = "magic"
-represent = 1
-levels = 5
-mana = { base = 120, step = 15 }
-power = { base = 130, step = 20 }
-distance = { base = 7, step = 1 }
-range = 7
-percent = 100
-intone = 800
-
-[azure_shield]
-type = 30000
-market = true
-sort = 6
-target = 1
-tab = "magic"
-represent = 1
-status = 89
-levels = 5
-mana = { base = 200, step = 50 }
-power = { base = 1200, step = 200 }
-distance = 20
-percent = 100
-secs = { base = 30, step = 5 }
-cooldown = 60000
-
-[dispel]
-type = 1065
-market = true
-sort = 78
-target = 1
-tab = "magic"
-represent = 1
-levels = 1
-mana = 100
-distance = 12
-percent = 100
-cooldown = 3000
 
 [bless]
 type = 9876

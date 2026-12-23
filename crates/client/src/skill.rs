@@ -33,29 +33,14 @@ pub const FATAL_DIGITS: [&str; 10] = [
     "a-endurexpnum9",
 ];
 
-/// Looping `statuseffect.ini` 3D effect for an active Monk aura.
-pub fn aura_effect(id: u32) -> Option<&'static str> {
-    match id {
-        TYRANT_AURA => Some("forceaura_01"),
-        FEND_AURA => Some("wbonze_state"),
-        10420 => Some("halo_jin_cyc"),
-        10421 => Some("halo_mu_cyc"),
-        10422 => Some("halo_shui_cyc"),
-        10423 => Some("halo_huo_cyc"),
-        10424 => Some("halo_tu_cyc"),
-        _ => None,
-    }
-}
-
-/// Looping `statuseffect.ini` 3D effect for an active timed XP skill.
+/// Looping `statuseffect.ini` 3D effect for a timed skill that is on.
 /// Oblivion (`10390`, status 112) has no body aura (`wssfs_cyc` is Soul Shackle status 111);
 /// it draws moving afterimages and screen Prayer Beads (`CXpDivineIntervention`) instead.
-pub fn xp_status_effect(id: u32) -> Option<&'static str> {
+pub fn ult_effect(id: u32) -> Option<&'static str> {
     match id {
         SUPERMAN => Some("SuperSoldier"),
-        SHIELD | IRON_SHIRT => Some("BodyShield"),
+        IRON_SHIRT => Some("BodyShield"),
         CYCLONE | SUPER_CYCLONE => Some("Tornado"),
-        ACCURACY => Some("attackup40"),
         SHURIKEN_VORTEX => Some("cyclonehandcycle"),
         FATAL_STRIKE => Some("endurexpstate"),
         BLADE_FLURRY => Some("moveadding"),
@@ -78,9 +63,6 @@ impl std::ops::Deref for Rank {
         self.numbers
     }
 }
-
-/// Which `CDlgQuery_Skill` tab lists a spell; `CDlgNormalSkill` leaves the XP skills out.
-pub use data::Tab;
 
 pub struct Magic {
     pub data: &'static data::Skill,
@@ -163,7 +145,7 @@ impl Magic {
         format!("magicskilltype{id}")
     }
 
-    /// `XpSkillType<type>` in `ani/Magic.Ani`, used by `CDlgXp` and newer XP skills.
+    /// `XpSkillType<type>` in `ani/Magic.Ani`, newer skills'.
     pub fn xp_icon(id: u32) -> String {
         format!("xpskilltype{id}")
     }
@@ -249,7 +231,10 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             .max(1);
         let last = skill.ranks.len().saturating_sub(1).max(1);
         let ranks = skill.ranks.iter().enumerate().map(|(level, numbers)| {
-            let art_level = (level * (art_levels - 1) + last / 2) / last;
+            let (id, art_level) = match skill.art_after {
+                Some((levels, kind)) if level >= levels => (kind, 0),
+                _ => (id, (level * (art_levels - 1) + last / 2) / last),
+            };
             let (own, first) = (
                 effects.get(&format!("{id}{art_level}")),
                 effects.get(&format!("{id}0")),

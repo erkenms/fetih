@@ -1,10 +1,8 @@
-//! What spells and blows leave on a hero: its XP, its buffs and ailments, what it
+//! What spells and blows leave on a hero: its buffs and ailments, what it
 //! may not cast yet. The server keeps it; the client is sent it to show. Times are in the
 //! keeper's milliseconds; `shifted` moves them to another clock.
 
 use serde::{Deserialize, Serialize};
-
-use crate::skill;
 
 /// How much longer a slowed hero's or monster's steps take.
 pub const SLOW_STEP: f64 = 1.6;
@@ -38,36 +36,12 @@ impl Poison {
     }
 }
 
-/// A timed XP skill running (`CXpCounterDown`), which kills stretch.
+/// A skill that lasts, and its hero's one such.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ActiveXp {
+pub struct Ult {
     pub id: u32,
     pub start: f64,
     pub until: f64,
-    pub total_ms: f64,
-    pub kills: u32,
-}
-
-impl ActiveXp {
-    pub fn new(id: u32, start: f64, total_ms: f64) -> Self {
-        Self {
-            id,
-            start,
-            until: start + total_ms,
-            total_ms,
-            kills: 0,
-        }
-    }
-
-    /// Stretches `until` by a decaying KO bonus, capped at `XP_KO_CAP_MS` over `total_ms`.
-    pub fn extend(&mut self) -> f64 {
-        let gain = skill::xp_ko_extend_ms(self.kills);
-        let cap = self.start + self.total_ms + skill::XP_KO_CAP_MS;
-        let before = self.until;
-        self.until = (self.until + gain).min(cap);
-        self.kills = self.kills.saturating_add(1);
-        self.until - before
-    }
 }
 
 /// A share in percent, until when.
@@ -132,40 +106,24 @@ impl Luck {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Status {
-    /// `CHero::m_nXp` (0..=100) and the 20 s `STATUS_XPFULL` ready window.
-    pub xp: u32,
-    pub xp_ready_until: f64,
-    /// The next blow hits at this share of the weapon's (Intensify).
-    pub charged: Timed,
-    /// Active XP damage multiplier (Superman, Oblivion).
-    pub xp_buff: Timed,
-    pub active_xp: Option<ActiveXp>,
-    pub accuracy_until: f64,
-    pub xp_defense: Timed,
+    /// What its blows do more (Superman, Oblivion).
+    pub strength: Timed,
+    pub ult: Option<Ult>,
+    /// The epic weapon its ultimate puts in both its hands.
+    pub epic: Option<u32>,
+    pub toughness: Timed,
     pub shield_block: Timed,
     pub poison: Option<Poison>,
     pub no_potion_until: f64,
     pub black_spot_until: f64,
-    pub counter_kill: bool,
-    pub counter_at: f64,
     pub invisible_until: f64,
     pub fatal_strike_until: f64,
     pub oblivion_until: f64,
-    pub oblivion_beads: u32,
-    /// The one Monk aura on.
-    pub aura: Option<u32>,
-    pub clones: u8,
-    pub defender_until: f64,
-    /// The Kinetic Spark toggled on, a knife in hand.
-    pub spark: Option<u32>,
     pub fly_until: f64,
     pub vortex_until: f64,
     pub haste_until: f64,
     pub haste_scale: f32,
     pub flurry_until: f64,
-    pub defensive_stance: Timed,
-    /// Soul Shackle holds its ghost until then.
-    pub shackled_until: f64,
     /// A blow's stun holds it, and its slow slows its steps, until then.
     pub stunned_until: f64,
     pub slowed_until: f64,
@@ -188,34 +146,22 @@ pub struct Status {
 impl Default for Status {
     fn default() -> Self {
         Self {
-            xp: 0,
-            xp_ready_until: 0.0,
-            charged: None,
-            xp_buff: None,
-            active_xp: None,
-            accuracy_until: 0.0,
-            xp_defense: None,
+            strength: None,
+            ult: None,
+            epic: None,
+            toughness: None,
             shield_block: None,
             poison: None,
             no_potion_until: 0.0,
             black_spot_until: 0.0,
-            counter_kill: false,
-            counter_at: 0.0,
             invisible_until: 0.0,
             fatal_strike_until: 0.0,
             oblivion_until: 0.0,
-            oblivion_beads: 0,
-            aura: None,
-            clones: 0,
-            defender_until: 0.0,
-            spark: None,
             fly_until: 0.0,
             vortex_until: 0.0,
             haste_until: 0.0,
             haste_scale: 1.0,
             flurry_until: 0.0,
-            defensive_stance: None,
-            shackled_until: 0.0,
             stunned_until: 0.0,
             slowed_until: 0.0,
             disarmed_until: 0.0,
@@ -240,17 +186,14 @@ impl Status {
         let t = |t: f64| if t == 0.0 { 0.0 } else { t + by };
         let timed = |x: Timed| x.map(|(share, until)| (share, until + by));
         Self {
-            xp: self.xp,
-            xp_ready_until: t(self.xp_ready_until),
-            charged: timed(self.charged),
-            xp_buff: timed(self.xp_buff),
-            active_xp: self.active_xp.map(|x| ActiveXp {
+            strength: timed(self.strength),
+            ult: self.ult.map(|x| Ult {
                 start: x.start + by,
                 until: x.until + by,
                 ..x
             }),
-            accuracy_until: t(self.accuracy_until),
-            xp_defense: timed(self.xp_defense),
+            epic: self.epic,
+            toughness: timed(self.toughness),
             shield_block: timed(self.shield_block),
             poison: self.poison.map(|p| Poison {
                 next: p.next + by,
@@ -258,23 +201,14 @@ impl Status {
             }),
             no_potion_until: t(self.no_potion_until),
             black_spot_until: t(self.black_spot_until),
-            counter_kill: self.counter_kill,
-            counter_at: t(self.counter_at),
             invisible_until: t(self.invisible_until),
             fatal_strike_until: t(self.fatal_strike_until),
             oblivion_until: t(self.oblivion_until),
-            oblivion_beads: self.oblivion_beads,
-            aura: self.aura,
-            clones: self.clones,
-            defender_until: t(self.defender_until),
-            spark: self.spark,
             fly_until: t(self.fly_until),
             vortex_until: t(self.vortex_until),
             haste_until: t(self.haste_until),
             haste_scale: self.haste_scale,
             flurry_until: t(self.flurry_until),
-            defensive_stance: timed(self.defensive_stance),
-            shackled_until: t(self.shackled_until),
             stunned_until: t(self.stunned_until),
             slowed_until: t(self.slowed_until),
             disarmed_until: t(self.disarmed_until),
@@ -295,26 +229,6 @@ impl Status {
         }
     }
 
-    pub fn xp_ready(&self, now: f64) -> bool {
-        now < self.xp_ready_until
-    }
-
-    /// Adds XP toward 100 (`CHero::IncXp`); reaching 100 opens the 20 s `XPFULL` window.
-    pub fn add_xp(&mut self, amount: u32, now: f64) {
-        if self.xp_ready(now) || amount == 0 {
-            return;
-        }
-        self.xp = (self.xp + amount).min(skill::XP_MAX);
-        if self.xp >= skill::XP_MAX {
-            self.xp_ready_until = now + skill::XP_WINDOW_MS;
-        }
-    }
-
-    pub fn consume_xp(&mut self) {
-        self.xp = 0;
-        self.xp_ready_until = 0.0;
-    }
-
     pub fn flying(&self, now: f64) -> bool {
         now < self.fly_until
     }
@@ -325,10 +239,6 @@ impl Status {
 
     pub fn hasted(&self, now: f64) -> bool {
         now < self.haste_until
-    }
-
-    pub fn shackled(&self, now: f64) -> bool {
-        now < self.shackled_until
     }
 
     pub fn cooldown(&self, id: u32) -> f64 {
@@ -350,25 +260,13 @@ impl Status {
         self.cooldowns.retain(|&(_, until)| now < until);
     }
 
-    /// The active Continued XP skill (`CHero::GetContinuedXpId`): Cannon Barrage or Blackbeard's Rage.
-    pub fn continued_xp(&self, now: f64) -> Option<u32> {
-        self.active_xp
-            .filter(|xp| {
-                now < xp.until
-                    && matches!(xp.id, skill::CANNON_BARRAGE_ID | skill::BLACKBEARDS_RAGE_ID)
-            })
-            .map(|xp| xp.id)
-    }
-
-    /// `defense` with Shield / Iron Shirt and Defensive Stance.
+    /// `defense` with Iron Shirt.
     pub fn defense(&self, defense: u32, now: f64) -> u32 {
-        let boost = on(self.xp_defense, now).unwrap_or(100);
-        let stance = on(self.defensive_stance, now).unwrap_or(100);
-        (defense.saturating_mul(boost) / 100).saturating_mul(stance) / 100
+        defense.saturating_mul(on(self.toughness, now).unwrap_or(100)) / 100
     }
 
-    pub fn xp_buff(&self, now: f64) -> Option<u32> {
-        on(self.xp_buff, now)
+    pub fn strength(&self, now: f64) -> Option<u32> {
+        on(self.strength, now)
     }
 
     pub fn shield_block(&self, now: f64) -> Option<u32> {
@@ -410,20 +308,12 @@ impl Status {
         }
     }
 
-    /// Clears all that ails it (Serenity, Tranquility, Compassion, Dispel).
+    /// Clears all that ails it (Serenity, Dispel).
     pub fn cleanse(&mut self) {
         self.poison = None;
         (self.stunned_until, self.slowed_until, self.disarmed_until) = (0.0, 0.0, 0.0);
         self.no_potion_until = 0.0;
         self.black_spot_until = 0.0;
-    }
-
-    /// Ends Path of Shadow and what it lets on.
-    /// The knife is out of hand.
-    pub fn drop_knife(&mut self) {
-        self.spark = None;
-        self.charged = None;
-        self.flurry_until = 0.0;
     }
 
     /// What a death or a new profession leaves: all but vigor and Lucky Time gone.
@@ -513,14 +403,10 @@ mod tests {
         for _ in 0..300 {
             let st = Status {
                 vigor: rng.range(0, 3000) as u32,
-                xp: rng.range(0, 100) as u32,
-                xp_ready_until: t(&mut rng),
-                active_xp: (rng.usize(2) == 0).then(|| ActiveXp {
-                    id: crate::skill::CANNON_BARRAGE_ID,
+                ult: (rng.usize(2) == 0).then(|| Ult {
+                    id: crate::skill::SUPERMAN,
                     start: 0.0,
                     until: t(&mut rng).max(1.0),
-                    total_ms: 1000.0,
-                    kills: 0,
                 }),
                 fly_until: t(&mut rng),
                 vortex_until: t(&mut rng),
@@ -528,14 +414,10 @@ mod tests {
                 haste_scale: 1.5,
                 fatal_strike_until: t(&mut rng),
                 oblivion_until: t(&mut rng),
-                shackled_until: t(&mut rng),
-                xp_buff: (rng.usize(2) == 0)
+                strength: (rng.usize(2) == 0)
                     .then(|| (rng.range(1, 200) as u32, t(&mut rng).max(1.0))),
                 shield_block: (rng.usize(2) == 0)
                     .then(|| (rng.range(1, 100) as u32, t(&mut rng).max(1.0))),
-                defender_until: t(&mut rng),
-                defensive_stance: (rng.usize(2) == 0)
-                    .then(|| (rng.range(10, 50) as u32, t(&mut rng).max(1.0))),
                 no_potion_until: t(&mut rng),
                 black_spot_until: t(&mut rng),
                 mounted: rng.usize(2) == 0,
@@ -556,11 +438,8 @@ mod tests {
             assert_eq!(st.flying(now), shifted.flying(now2));
             assert_eq!(st.vortex(now), shifted.vortex(now2));
             assert_eq!(st.hasted(now), shifted.hasted(now2));
-            assert_eq!(st.shackled(now), shifted.shackled(now2));
-            assert_eq!(st.xp_ready(now), shifted.xp_ready(now2));
-            assert_eq!(st.continued_xp(now), shifted.continued_xp(now2));
             assert_eq!(st.defense(500, now), shifted.defense(500, now2));
-            assert_eq!(st.xp_buff(now), shifted.xp_buff(now2));
+            assert_eq!(st.strength(now), shifted.strength(now2));
             assert_eq!(st.shield_block(now), shifted.shield_block(now2));
 
             let back = shifted.shifted(-shift);
@@ -568,39 +447,31 @@ mod tests {
             assert!((back.fly_until - st.fly_until).abs() < 1e-6);
         }
 
-        // An ActiveXp shifted by -server_now has start == 0.0 on the activation tick and must
+        // An Ult shifted by -server_now has start == 0.0 on the activation tick and must
         // still land on client_now when shifted onto the client clock.
         let server_now = 12_345.0;
         let client_now = 67_890.0;
         let st = Status {
-            active_xp: Some(ActiveXp::new(
-                crate::skill::CANNON_BARRAGE_ID,
-                server_now,
-                60_000.0,
-            )),
+            ult: Some(Ult {
+                id: crate::skill::SUPERMAN,
+                start: server_now,
+                until: server_now + 60_000.0,
+            }),
             ..Status::default()
         };
         let wire = st.shifted(-server_now);
         let on_client = wire.shifted(client_now);
-        let ax = on_client.active_xp.unwrap();
+        let ax = on_client.ult.unwrap();
         assert!((ax.start - client_now).abs() < 1e-6);
         assert!((ax.until - (client_now + 60_000.0)).abs() < 1e-6);
     }
 
     #[test]
-    fn status_xp_cooldown_cleanse_reset_invariants() {
+    fn status_cooldown_cleanse_reset_invariants() {
         let mut rng = crate::Rng::new(0x3003);
         let mut st = Status::default();
         for step in 0..300 {
             let now = step as f64 * 500.0;
-            let was_ready = st.xp_ready(now);
-            let prev_xp = st.xp;
-            let prev_until = st.xp_ready_until;
-            st.add_xp(rng.range(0, 30) as u32, now);
-            assert!(st.xp <= crate::skill::XP_MAX);
-            if was_ready {
-                assert_eq!((st.xp, st.xp_ready_until), (prev_xp, prev_until));
-            }
             let skill_id = rng.range(1, 5) as u32;
             st.cool(skill_id, now + rng.range(100, 2000) as f64);
             st.forget_cool(now);
@@ -627,19 +498,7 @@ mod tests {
         assert_eq!(st.reflect, Some((20, 999_999.0)));
         let vig = st.vigor;
         st.reset();
-        assert_eq!((st.vigor, st.xp, st.xp_ready_until), (vig, 0, 0.0));
+        assert_eq!(st.vigor, vig);
         assert_eq!(st.reflect, None);
-
-        // KO extension decays strictly per kill and never exceeds XP_KO_CAP_MS.
-        let mut xp = ActiveXp::new(skill::SUPERMAN, 1000.0, 20_000.0);
-        let mut prev = f64::INFINITY;
-        for _ in 0..300 {
-            let gain = xp.extend();
-            assert!(gain <= prev);
-            prev = gain;
-        }
-        let added = xp.until - (xp.start + xp.total_ms);
-        assert!(added <= skill::XP_KO_CAP_MS + 1e-6);
-        assert!(added > skill::XP_KO_CAP_MS - 1.0);
     }
 }

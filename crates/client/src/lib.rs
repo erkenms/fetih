@@ -164,7 +164,7 @@ struct PendingStrike {
     range: i32,
 }
 
-use rules::status::ActiveXp;
+use rules::status::Ult;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Target {
@@ -355,8 +355,6 @@ enum Role {
     Steed(usize),
     /// A spawn's figure in the world editor, which monster mesh it is and its cell.
     Figure(usize, IVec2),
-    Decoy(usize),
-    Counter(usize),
 }
 
 /// Soft procedural hoof/boot dust puff drawn around mount, dismount, and charge transitions.
@@ -558,20 +556,6 @@ fn draw_click_marks(
         push_ellipse_quad(&mut rings, center, r * ring_scale, 0.96);
     }
     f.soft(CLICK_RING_TEX, gfx::Soft::Over, &rings);
-}
-
-struct Counter {
-    by: u32,
-    start: f64,
-    decoy: Model,
-    origin: Pose,
-    behind: Vec2,
-    facing: f32,
-    switch: f32,
-    strike: f32,
-    end: f32,
-    fall: f32,
-    gone: f32,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -810,13 +794,14 @@ struct Game {
     cooldowns: HashMap<u32, f64>,
     status: rules::status::Status,
     /// Aimed XP skill clicked on `CDlgXp`, waiting for a world click.
-    armed_xp: Option<u32>,
-    counters: Vec<Counter>,
+    /// The item bar's spell waiting for a click on whom it goes to.
+    armed: Option<u32>,
+    /// Whom Fatal Strike flashed to of late, and when.
+    fatal_struck: Vec<(Target, f64)>,
     fatal_fade: f64,
     fatal_kills: u32,
     /// Oblivion (`10390`, `CXpDivineIntervention`) visuals: start, last bead, fade-out, and ghosts.
     oblivion_start: f64,
-    oblivion_last_bead: f64,
     oblivion_fade: f64,
     ghosts: Vec<(role::Pose, f64)>,
     /// Stills of a role: who, the pose, since, how long, and whether it is a Fatal Strike's.
@@ -870,19 +855,8 @@ struct Game {
     foe: Option<u32>,
 }
 
-use skill::RAISING;
-/// Soul Shackle's cast and miss effects in `MagicEffect.ini`.
-const SHACKLE_CAST: &str = "wssfs_fire";
-const SHACKLE_MISS: &str = "poisonmiss";
-/// `CPlayer::ReplaceStatus` plays this when status 111 turns on. `intrao` has no effect definition.
-const SHACKLE_HIT: &str = "wssfs_app";
-/// `statuseffect.ini`: status 111 loops this effect at the role's position via `CRole::AddEffect`.
-const SHACKLED: &str = "wssfs_cyc";
-
 fn hit_fx_ms(name: &str) -> f64 {
     match name {
-        SHACKLE_CAST => 101.0 * 33.0,
-        SHACKLE_HIT => 81.0 * 33.0,
         // Those a present plays on who gives and gets it.
         _ if name.contains("-flower-") || name.starts_with("sen_") || name.starts_with("obt_") => {
             101.0 * 33.0
@@ -963,26 +937,11 @@ fn quake(age: f64, times: Option<[f64; 3]>) -> f32 {
     }
 }
 
-/// Gives the hero `skills`: the row keeps those still known where they are, and each new active
-/// non-XP skill it takes goes in the first free slot as `CHero::AddMagic` does.
+/// Gives the hero `skills`, each on its key.
 fn teach(hero: &mut Hero, ui: &mut Ui, skills: Vec<skill::Skill>) {
-    let old = std::mem::replace(&mut hero.skills, skills);
+    hero.skills = skills;
     ui.inv.perseveres = hero.skills.iter().any(|s| s.id == skill::PERSEVERANCE_ID);
-    let mut slotted = hero
-        .skills
-        .iter()
-        .filter(|s| !old.iter().any(|o| o.id == s.id))
-        .filter(|s| ui.slottable(s.id) && ui.magics[&s.id].tab != skill::Tab::Xp)
-        .map(|s| s.id);
-    let mut row = ui.quick;
-    for slot in &mut row {
-        *slot = slot.filter(|id| hero.skills.iter().any(|s| s.id == *id));
-    }
-    for slot in row.iter_mut().filter(|slot| slot.is_none()) {
-        *slot = slotted.next();
-    }
-    ui.quick = row;
-    ui.store_skills();
+    ui.fit_row(&hero.skills);
 }
 
 /// The client's files, read over by the pack's upscaled copies, until the game ships with its
@@ -1114,7 +1073,7 @@ impl Game {
         if !headless && let Some(dir) = support_dir() {
             ui.bar.keep_in(dir.join("item bars").join(&hero.name));
             ui.keep_places_in(dir.join("places"));
-            ui.keep_skills_in(dir.join("skill bars").join(&hero.name), &hero.skills);
+            ui.keep_skills_in(dir.join("skill bars").join(&hero.name));
             ui.keep_pm_in(
                 dir.join("blacklists").join(&hero.name),
                 dir.join("friends").join(&hero.name),
@@ -1189,16 +1148,12 @@ impl Game {
             gift_fx: Vec::new(),
             fireworks: Vec::new(),
             cooldowns: HashMap::new(),
-            status: rules::status::Status {
-                shackled_until: saved.shackled_until.saturating_sub(now_ms) as f64,
-                ..Default::default()
-            },
-            armed_xp: None,
-            counters: Vec::new(),
+            status: Default::default(),
+            armed: None,
+            fatal_struck: Vec::new(),
             fatal_fade: 0.0,
             fatal_kills: 0,
             oblivion_start: 0.0,
-            oblivion_last_bead: 0.0,
             oblivion_fade: 0.0,
             ghosts: Vec::new(),
             combo_images: Vec::new(),
@@ -1253,7 +1208,6 @@ impl Game {
         self.hit_fx.clear();
         self.gift_fx.clear();
         self.fireworks.clear();
-        self.counters.clear();
         self.pending_jump_mark = None;
         self.drag_mark = None;
         self.press_origin = None;
@@ -1263,22 +1217,19 @@ impl Game {
         self.ui.casts.clear();
         (self.next_swing, self.next_cast) = (0.0, 0.0);
         self.status = Default::default();
-        self.armed_xp = None;
+        self.armed = None;
+        self.fatal_struck.clear();
         self.hero.effects = Default::default();
         self.fatal_fade = 0.0;
         self.fatal_kills = 0;
         self.oblivion_start = 0.0;
-        self.oblivion_last_bead = 0.0;
         self.oblivion_fade = 0.0;
         self.ghosts.clear();
         self.combo_images.clear();
         self.last_ghost = 0.0;
-        self.hero.xp = 0;
-        self.hero.xp_ready_until = 0.0;
         self.hero.fly_until = 0.0;
         self.hero.flurry_until = 0.0;
         self.hero.vortex_until = 0.0;
-        self.hero.defensive_stance = None;
         self.hero.haste_until = 0.0;
         self.hero.haste_scale = 1.0;
         self.hero.r_weapon_scale = 1.0;
@@ -1302,7 +1253,6 @@ impl Game {
             cast.pulse_at = f64::INFINITY;
         }
         self.hit_fx.clear();
-        self.counters.clear();
         self.pending_jump_mark = None;
         self.drag_mark = None;
         self.press_origin = None;
@@ -1420,7 +1370,7 @@ impl Game {
         true
     }
 
-    /// A plain click on the map: armed XP skill, a monster to fight, else an item to pick up.
+    /// A plain click on the map: an armed spell, a monster to fight, else an item to pick up.
     fn click_world(&mut self, p: Vec2, now: f64) -> bool {
         self.meant_guards = self.ctrl;
         self.ui.booth_ask = None;
@@ -1450,14 +1400,8 @@ impl Game {
             self.ui.give_picked(peer.id, peer.hero.body);
             return true;
         }
-        if let Some(id) = self.armed_xp.take()
+        if let Some(id) = self.armed.take()
             && self.aim_spell(id, p, now)
-        {
-            return true;
-        }
-        if self.continued_xp(now) == Some(skill::BLACKBEARDS_RAGE_ID)
-            && self.hostile_at(p, self.ctrl).is_some()
-            && self.aim_spell(skill::BLACKBEARDS_RAGE_ID, p, now)
         {
             return true;
         }
@@ -1558,7 +1502,6 @@ impl Game {
 
     /// The hero lives again, whole.
     fn revive(&mut self, now: f64) {
-        self.status.shackled_until = 0.0;
         self.hero.revive(now);
         self.ui.set_dead(false);
         let stats = self.hero.stats(self.ui.worn_items());
@@ -1661,35 +1604,27 @@ impl Game {
 
     /// Takes on the hero's status as the server keeps it, times on this clock.
     pub(crate) fn apply_status(&mut self, st: &rules::status::Status, now: f64) {
-        if st.oblivion_beads > self.status.oblivion_beads && st.oblivion_until > 0.0 {
-            self.oblivion_last_bead = now;
-            self.sound.play(&self.vfs, "sound/wuseng-ballin.wav");
-        }
         if self.status.oblivion_until > 0.0 && st.oblivion_until == 0.0 {
-            if self.status.oblivion_beads + 1 >= skill::OBLIVION_BEADS {
-                self.sound.play(&self.vfs, "sound/wuseng-whitelight.wav");
-            }
             self.oblivion_fade = now;
         }
         let h = &mut self.hero;
-        h.sync_xp(st.xp, st.xp_ready_until, now);
         (h.fly_until, h.vortex_until, h.haste_until, h.haste_scale) = (
             st.fly_until,
             st.vortex_until,
             st.haste_until,
             st.haste_scale,
         );
-        (h.flurry_until, h.defensive_stance) = (st.flurry_until, st.defensive_stance);
+        h.flurry_until = st.flurry_until;
         if h.vigor != st.vigor {
             (h.vigor, h.vigor_at) = (st.vigor, now);
         }
         h.winded = st.winded;
         self.status = st.clone();
+        self.wield_epic();
         for wait in [1, 2] {
             let ready = st.cooldown(wait);
             self.ui.sync_cast(wait, now, ready);
         }
-        self.hero.effects.clones = st.clones;
         self.cooldowns = st.cooldowns.iter().copied().collect();
         let riding_ready = self
             .cooldowns
@@ -1920,10 +1855,17 @@ impl Game {
         }
     }
 
+    /// Puts the epic weapon an ultimate lends in the hero's hands, or takes it back.
+    fn wield_epic(&mut self) {
+        if self.ui.inv.epic != self.status.epic {
+            self.ui.inv.epic = self.status.epic;
+            self.refresh_model();
+        }
+    }
+
     /// A knife in hand puts the archer in the assassin's suit.
     fn refresh_shadow(&mut self, now: f64) {
-        if self.knife().is_none() && (self.status.spark.is_some() || self.hero.flurry_until > 0.0) {
-            self.status.drop_knife();
+        if self.knife().is_none() {
             self.hero.flurry_until = 0.0;
         }
         let look = self.hero_look();
@@ -1950,14 +1892,7 @@ impl Game {
         if self.hero.vortex(now) {
             return false;
         }
-        let blackbeard = (self.continued_xp(now) == Some(skill::BLACKBEARDS_RAGE_ID))
-            .then(|| self.spell_rank(skill::BLACKBEARDS_RAGE_ID))
-            .flatten()
-            .filter(|&(skill, magic, _)| self.can_cast(skill, magic))
-            .map(|(_, _, rank)| rank.distance);
-        let range = if let Some((reach, _)) = self.fatal_strike(now) {
-            reach
-        } else if let Some(reach) = blackbeard {
+        let range = if let Some((reach, _)) = self.fatal(now) {
             reach
         } else if let Some(knife) = self.shooter().filter(|&id| !is_bow(id)) {
             self.attack_range(
@@ -2002,13 +1937,6 @@ impl Game {
         };
         self.hero.halt();
         self.hero.stop_gesture(now);
-        if blackbeard.is_some() {
-            self.target = None;
-            self.foe = None;
-            self.pickup = None;
-            self.spell = Some((skill::BLACKBEARDS_RAGE_ID, Aim::Role(nearest)));
-            return true;
-        }
         (self.target, self.foe) = match nearest {
             Target::Monster(i) => (Some(i), None),
             Target::Peer(id) => (None, Some(id)),
@@ -2018,26 +1946,16 @@ impl Game {
         true
     }
 
-    /// Active Continued XP skill (`CHero::GetContinuedXpId`): Cannon Barrage or Blackbeard's Rage.
-    fn continued_xp(&self, now: f64) -> Option<u32> {
-        self.status.continued_xp(now)
-    }
-
-    fn xp_castable(&self, id: u32, magic: &skill::Magic, now: f64) -> bool {
-        magic.tab != skill::Tab::Xp || self.hero.xp_ready(now) || self.continued_xp(now) == Some(id)
-    }
-
-    /// A right click: an item's use over the windows, or the active Continued XP skill on the world.
+    /// A right click over the windows uses an item; elsewhere it takes back what waits for a click.
     fn right_click(&mut self, p: Vec2, now: f64) {
-        if std::mem::take(&mut self.ui.picking_view) {
+        if std::mem::take(&mut self.ui.picking_view) || self.armed.take().is_some() {
             return;
         }
         let hit = self.ui.use_item(&self.hero);
         if hit != Hit::Missed {
             self.hit(hit, p, now);
-        } else if self.ui.gifts.picking.take().is_some() {
-        } else if let Some(id) = self.continued_xp(now) {
-            self.aim_spell(id, p, now);
+        } else {
+            self.ui.gifts.picking = None;
         }
     }
 
@@ -2048,7 +1966,7 @@ impl Game {
         {
             return false;
         }
-        if RAISING.contains(&id) || id == skill::SOUL_SHACKLE {
+        if id == skill::PRAY {
             let Some(i) = self
                 .peer_at(p)
                 .filter(|&i| self.online.peers[i].hero.dead())
@@ -2061,13 +1979,9 @@ impl Game {
         let Some((skill, magic, rank)) = self.spell_rank(id) else {
             return false;
         };
-        let why = self.cast_block(skill, magic).or_else(|| {
-            if !self.xp_castable(id, magic, now) {
-                Some("need_xp")
-            } else {
-                (self.hero.mp < rank.mana).then_some("need_mana")
-            }
-        });
+        let why = self
+            .cast_block(skill, magic)
+            .or_else(|| (self.hero.mp < rank.mana).then_some("need_mana"));
         if let Some(why) = why {
             self.ui.refuse(why);
             return false;
@@ -2084,21 +1998,12 @@ impl Game {
             skill::HEAL => friendly()
                 .filter(|p| !p.hero.dead())
                 .map_or(Aim::Hero, |p| Aim::Role(Target::Peer(p.id))),
-            skill::TRANQUILITY => friendly().map_or(Aim::Hero, |p| Aim::Role(Target::Peer(p.id))),
-            skill::SPARK
-            | skill::ROAR_SORT
-            | skill::COUNTER_KILL
-            | skill::FLURRY
-            | skill::MEDITATE
+            skill::FLURRY
             | skill::VORTEX
             | skill::SERENITY
-            | skill::COMPASSION
-            | skill::AURA
             | skill::SHIELD_BLOCK
             | skill::OBLIVION
             | skill::WHIRLWIND_KICK
-            | skill::DEFENDER
-            | skill::CLONE
             | skill::WARCRY_SORT => Aim::Hero,
             skill::SPOOK_SORT => {
                 let Some(peer) = friendly().filter(|p| !p.hero.dead()) else {
@@ -2112,9 +2017,7 @@ impl Game {
                     .filter(|p| !p.hero.dead())
                     .map_or(Aim::Hero, |p| Aim::Role(Target::Peer(p.id)))
             }
-            skill::DISPEL_FLY | skill::STATUS
-                if id == skill::POISON_STAR || id == skill::ARCHER_BANE =>
-            {
+            skill::STATUS if id == skill::POISON_STAR => {
                 let Some(target @ Target::Peer(_)) = self.hostile_near(p, meant) else {
                     self.ui.refuse("need_target");
                     return false;
@@ -2137,8 +2040,6 @@ impl Game {
             _ if skill::placed(magic) => Aim::Ground(self.world.cell_at(p)),
             skill::AREA => Aim::Hero,
             skill::ATTACK
-            | skill::SHADE
-            | skill::DISPEL_FLY
             | skill::DASH_HIT
             | skill::MORTAL_DRAG
             | skill::STAR_ARROW
@@ -2160,8 +2061,7 @@ impl Game {
         true
     }
 
-    /// Revive, Pray or Soul Shackle on a dead hero within the spell's reach; the
-    /// shackle only where heroes may fight.
+    /// Pray on a dead hero within the spell's reach.
     fn on_the_dead(&mut self, id: u32, peer: usize, now: f64) -> bool {
         let target = &self.online.peers[peer];
         if self.hero.dead() || !target.hero.dead() {
@@ -2177,15 +2077,8 @@ impl Game {
             skill::root_ms(id, magic.sort, magic.represent, rank.numbers),
             rank.cooldown,
         );
-        let shackle = id == skill::SOUL_SHACKLE;
-        if shackle && !self.may_attack(target) {
-            return false;
-        }
-        let xp = magic.tab == skill::Tab::Xp;
         let (hero, pos, cell) = (target.id, target.hero.pos, target.hero.cell);
-        let why = if xp && !self.hero.xp_ready(now) {
-            Some("need_xp")
-        } else if self.hero.mp < mana {
+        let why = if self.hero.mp < mana {
             Some("need_mana")
         } else if !rules::geo::near(cell, self.hero.cell, reach) {
             Some("need_nearer")
@@ -2204,14 +2097,8 @@ impl Game {
             return false;
         }
         self.hero.mp -= mana;
-        if xp {
-            self.hero.consume_xp(now);
-        }
         self.hero
             .cast(now, pos, action, root, &self.vfs, &self.db, &mut self.model);
-        if shackle {
-            self.hit_fx.push((None, SHACKLE_CAST.into(), now));
-        }
         self.chanted(now, root);
         self.cooldowns.insert(id, now + cooldown);
         self.ui.cast(id, now, self.next_cast.max(now + cooldown));
@@ -2284,42 +2171,17 @@ impl Game {
 
     fn aim_valid(&self, aim: Aim) -> bool {
         match aim {
-            Aim::Role(Target::Peer(id))
-                if self
-                    .spell
-                    .is_some_and(|(id, _)| id == skill::TRANQUILITY_ID) =>
-            {
-                self.peer(id).is_some()
-            }
             Aim::Role(target) => self.target_alive(target),
             Aim::Ground(_) | Aim::Hero => true,
         }
     }
 
-    fn blow(&mut self, mut share: u32, target: Target, now: f64) -> u32 {
+    fn blow(&mut self, share: u32, now: f64) -> u32 {
         let s = self.hero.stats(self.ui.worn_items());
-        if let Some((charge, until)) = self.status.charged.take()
-            && now < until
-        {
-            share += charge - 100;
-        }
-        let mut damage = self.rng.range(s.min_attack, s.max_attack) as u64 * u64::from(share) / 100;
-        if let Some((xp, _)) = self.status.xp_buff.filter(|&(_, until)| now < until) {
-            let xp = match (target, self.status.active_xp.map(|xp| xp.id)) {
-                (Target::Peer(_), Some(skill::SUPERMAN)) => 190,
-                _ => xp,
-            };
-            damage = damage * u64::from(xp) / 100;
-        }
-        let crit = self
-            .status
-            .aura
-            .filter(|&id| id == skill::TYRANT_AURA)
-            .and_then(|id| self.spell_rank(id))
-            .map_or(0, |(_, _, rank)| rank.power);
-        if crit > 0 && self.rng.below(100) < crit {
-            damage = damage * 3 / 2;
-        }
+        let strength = self.status.strength(now).unwrap_or(100);
+        let damage = u64::from(self.rng.range(s.min_attack, s.max_attack)) * u64::from(share) / 100
+            * u64::from(strength)
+            / 100;
         damage.max(1) as u32
     }
 
@@ -2351,8 +2213,7 @@ impl Game {
             self.spell = None;
             return;
         };
-        if !self.aim_valid(aim) || !self.can_cast(skill, magic) || !self.xp_castable(id, magic, now)
-        {
+        if !self.aim_valid(aim) || !self.can_cast(skill, magic) {
             self.spell = None;
             return;
         }
@@ -2374,8 +2235,8 @@ impl Game {
         let (skill_level, range, times, step_secs) =
             (skill.level, rank.range, rank.times, rank.step_secs);
         let (impact, wound) = skill::impact(id, magic.sort, rank.numbers, flight);
-        let is_xp = magic.tab == skill::Tab::Xp;
-        let duration = (rank.step_secs as f64 * 1000.0).max(if is_xp { 20_000.0 } else { 0.0 });
+        let duration =
+            f64::from(step_secs) * 1000.0 * self.hero.tree.buff_scale(self.ui.worn_items());
         let (represent, sort, weapon) = (magic.represent, magic.sort, magic.weapon);
         let any_way = skill::directional(sort) || skill::placed(magic);
         let airborne_throw = id == skill::MORTAL_WOUND && self.hero.airborne();
@@ -2496,36 +2357,29 @@ impl Game {
             self.send_cast(id, net_aim);
         }
         self.hero.mp -= mana;
-        let continued = self.continued_xp(now) == Some(id);
-        if is_xp && !continued {
-            self.hero.consume_xp(now);
-            self.armed_xp = None;
-        }
-        let xp_total = match (id, sort) {
-            (_, skill::CANNON_BARRAGE | skill::BLACKBEARDS_RAGE) if !continued => Some(duration),
+        // As `fight.rs` has it.
+        let lasts = match (id, sort) {
             (_, skill::FLURRY) => {
                 self.hero.flurry_until = now + duration;
                 Some(duration)
             }
             (_, skill::OBLIVION) => {
                 (self.hero.haste_until, self.hero.haste_scale) = (now + duration, 1.5);
-                self.status.xp_buff = Some((200, now + duration));
-                (
-                    self.oblivion_start,
-                    self.status.oblivion_until,
-                    self.status.oblivion_beads,
-                ) = (now, now + duration, 0);
-                (self.oblivion_last_bead, self.oblivion_fade) = (0.0, 0.0);
+                self.status.strength = Some((share, now + duration));
+                self.status.oblivion_until = now + duration;
+                (self.oblivion_start, self.oblivion_fade) = (now, 0.0);
                 self.sound.play(&self.vfs, "sound/wuseng-ballline.wav");
                 Some(duration)
             }
             (skill::CYCLONE | skill::SUPER_CYCLONE, _) => {
-                (self.hero.haste_until, self.hero.haste_scale) = (now + duration, 2.0);
+                (self.hero.haste_until, self.hero.haste_scale) = (now + duration, 1.5);
+                if id == skill::SUPER_CYCLONE {
+                    self.status.strength = Some((share, now + duration));
+                }
                 Some(duration)
             }
-            // Superman: 10x physical damage on monsters while XP status lasts.
             (skill::SUPERMAN, _) => {
-                self.status.xp_buff = Some((1000, now + duration));
+                self.status.strength = Some((share, now + duration));
                 Some(duration)
             }
             (skill::FATAL_STRIKE, _) => {
@@ -2534,16 +2388,15 @@ impl Game {
                     self.fatal_kills,
                     self.fatal_fade,
                 ) = (now + duration, 0, 0.0);
+                self.fatal_struck.clear();
                 Some(duration)
             }
-            (skill::ELEMENTARY_FLY | skill::FLY, _) => {
-                let fly_ms = duration.max(40_000.0);
-                self.hero.fly_until = now + fly_ms;
-                is_xp.then_some(fly_ms)
+            (skill::FLY, _) => {
+                self.hero.fly_until = now + duration;
+                Some(duration)
             }
-            (skill::ACCURACY, _) => Some(duration),
-            (skill::SHIELD | skill::IRON_SHIRT, _) => {
-                self.status.xp_defense = Some((share, now + duration));
+            (skill::IRON_SHIRT, _) => {
+                self.status.toughness = Some((share, now + duration));
                 Some(duration)
             }
             (_, skill::VORTEX) => {
@@ -2555,19 +2408,16 @@ impl Game {
             }
             _ => None,
         };
-        if let Some(total) = xp_total {
-            self.status.active_xp = Some(ActiveXp::new(id, now, total));
+        if let Some(lasts) = lasts {
+            self.status.ult = Some(Ult {
+                id,
+                start: now,
+                until: now + lasts,
+            });
+            self.status.epic = rules::gear::epic_weapon(id, self.hero.level);
+            self.wield_epic();
         }
         self.cooldowns.insert(id, now + cooldown);
-        if id == skill::DEFENSIVE_STANCE
-            && self
-                .hero
-                .defensive_stance
-                .take()
-                .is_some_and(|(_, until)| now < until)
-        {
-            return;
-        }
 
         // Compute dash/drag destination before moving hero.
         let hero_start_pos = self.hero.pos;
@@ -2634,14 +2484,14 @@ impl Game {
             let whole = shots
                 .first()
                 .filter(|_| volley)
-                .map_or(0, |&target| self.blow(share, target, now));
+                .map_or(0, |_| self.blow(share, now));
             let count = shots.len();
             let knife = weapon == rules::gear::KNIFE;
             let art = self.effects.arrow(bow, quiver.id);
             for (k, &target) in shots.iter().enumerate() {
                 let damage = match volley {
                     true => whole / count as u32 + if k == 0 { whole % count as u32 } else { 0 },
-                    false => self.blow(share, target, now),
+                    false => self.blow(share, now),
                 };
                 let draw = if id == skill::MORTAL_WOUND {
                     if airborne_throw { 0.0 } else { skill::THROW_MS }
@@ -2697,8 +2547,7 @@ impl Game {
         {
             let rank_idx = skill_level.min(4);
             let count = [3, 3, 4, 4, 5][rank_idx];
-            let monster_share = [40, 44, 48, 54, 60][rank_idx];
-            self.chain_bolts(id, skill_level, first, monster_share, range, count, now);
+            self.chain_bolts(id, skill_level, first, share, range, count, now);
             return;
         }
 
@@ -2768,12 +2617,7 @@ impl Game {
             let flight = self.ui.magics[&id].ranks[level]
                 .art
                 .flight_ms(skill::LIGHT_CHAIN, delta.length());
-            let share = if matches!(target, Target::Peer(_)) {
-                [20, 22, 24, 27, 30][level.min(4)]
-            } else {
-                share
-            };
-            let damage = self.blow(share, target, now);
+            let damage = self.blow(share, now);
             self.casts.push(Cast::bolt(
                 id, level, target, from, lift, delta, start, flight, damage,
             ));
@@ -2785,11 +2629,13 @@ impl Game {
 
     /// Representation 109 starts each trace at the previous target after the last trace lands.
     fn spark(&mut self, hit: Target, damage: u32, now: f64) {
-        let Some(id) = self.status.spark else { return };
-        let Some((skill, magic, rank)) = self.spell_rank(id) else {
+        let known = (self.hero.skills.iter())
+            .find(|s| self.ui.magics[&s.id].sort == skill::SPARK)
+            .and_then(|s| self.spell_rank(s.id));
+        let Some((skill, magic, rank)) = known else {
             return;
         };
-        let (chance, reach, count) = (rank.percent, rank.range, rank.times as usize);
+        let (id, chance, reach, count) = (skill.id, rank.percent, rank.range, rank.times as usize);
         let represent = magic.represent;
         let Some(centre) = self.aim_point(Aim::Role(hit)) else {
             return;
@@ -2902,7 +2748,7 @@ impl Game {
         }
         self.casts[c].front = front;
         for target in hits {
-            let damage = self.blow(share, target, now);
+            let damage = self.blow(share, now);
             if let Target::Monster(i) = target {
                 self.hit_monster(i, damage, Some(from), now);
             }
@@ -2950,7 +2796,7 @@ impl Game {
             }
             let (id, level) = (self.casts[c].id, self.casts[c].level);
             let art = &self.ui.magics[&id].ranks[level].art;
-            let (action, caster_sound) = (art.action, art.caster_sound.clone());
+            let caster_sound = art.caster_sound.clone();
             let (from, lift) = (self.hero.pos, self.hero.lift());
             let cast = &mut self.casts[c];
             cast.from = from;
@@ -2959,21 +2805,6 @@ impl Game {
             cast.front = 0.0;
             cast.struck.retain(|&(_, at)| now - at < 1500.0);
             self.sound.play(&self.vfs, &caster_sound);
-            if action > 0 {
-                let onward = self.hero.onward();
-                self.hero.cast(
-                    now,
-                    from,
-                    action,
-                    skill::VORTEX_MS,
-                    &self.vfs,
-                    &self.db,
-                    &mut self.model,
-                );
-                if let Some((to, travel)) = onward {
-                    self.hero.travel_to(to, travel);
-                }
-            }
         }
         let pulse_at = self.casts[c].pulse_at;
         let age = now - pulse_at;
@@ -3005,7 +2836,7 @@ impl Game {
             self.casts[c].front = front;
             for target in hits {
                 if let Target::Monster(i) = target {
-                    let damage = self.blow(share, target, now);
+                    let damage = self.blow(share, now);
                     self.hit_monster(i, damage, Some(from), now);
                 }
                 self.casts[c].struck.push((Some(target), now));
@@ -3038,10 +2869,18 @@ impl Game {
             return;
         };
         let (id, level, from, start) = (cast.id, cast.level, cast.from, cast.start);
-        let age = now - start;
+        let sort = self.ui.magics[&id].sort;
+        let (cross, shot) = (sort == skill::CROSS, sort == skill::SKILL_SHOT);
         let art = &self.ui.magics[&id].ranks[level].art;
-        let cross = self.ui.magics[&id].sort == skill::CROSS;
-        let impact_ms = if cross {
+        // A skill shot leaves as its chant ends.
+        let age = now - if shot { cast.land } else { start };
+        if age < 0.0 {
+            return;
+        }
+        let power = self.ui.magics[&id].ranks[level].power;
+        let impact_ms = if shot {
+            0.0
+        } else if cross {
             art.trace_delay
         } else {
             skill::LINE_IMPACT_MS
@@ -3050,7 +2889,9 @@ impl Game {
         let dir = (aim_c - start_c).normalize_or_zero();
         let reach = reach as f32;
         let front = |along: f32| {
-            if cross {
+            if shot {
+                f64::from(along) * skill::SHOT_CELL_MS
+            } else if cross {
                 f64::from(rules::geo::screen(dir * along).length()) / skill::CROSS_PIXELS_PER_MS
             } else {
                 skill::line_front_ms(along, reach)
@@ -3059,7 +2900,9 @@ impl Game {
         if self.casts[c].targets.is_none() {
             let sound = art.sound.clone();
             self.sound.impact(&self.vfs, &sound, now);
-            let width = if cross {
+            let width = if shot {
+                skill::SHOT_WIDTH
+            } else if cross {
                 self.ui.magics[&id].ranks[level].range as f32
             } else {
                 skill::LINE_WIDTH
@@ -3078,7 +2921,11 @@ impl Game {
             .filter(|&t| self.hostiles().any(|(h, ..)| h == t))
             .collect();
         for target in ready {
-            let damage = self.blow(share, target, now);
+            let damage = if shot {
+                (self.hero.stats(self.ui.worn_items()).magic_attack + power).max(1)
+            } else {
+                self.blow(share, now)
+            };
             if let Target::Monster(i) = target {
                 self.hit_monster(i, damage, Some(from), now);
             }
@@ -3170,13 +3017,8 @@ impl Game {
                 continue;
             };
             let rank = &magic.ranks[level];
-            let (sort, power, reach, mut share, status) = (
-                magic.sort,
-                rank.power,
-                rank.range,
-                rank.weapon_share(),
-                magic.status,
-            );
+            let (sort, power, reach, mut share) =
+                (magic.sort, rank.power, rank.range, rank.weapon_share());
             if sort == skill::DANCE {
                 share = Some(skill::dance_share(level, self.casts[c].pulses));
             }
@@ -3202,12 +3044,14 @@ impl Game {
                 self.expanding_hits(c, now, reach, share.unwrap_or(100), sort == skill::WAVE);
                 continue;
             }
-            if matches!(sort, skill::LINE | skill::CROSS) {
+            if matches!(sort, skill::LINE | skill::CROSS | skill::SKILL_SHOT) {
                 self.line_hits(
                     c,
                     now,
                     if sort == skill::CROSS {
                         skill::cross_reach(rank.numbers)
+                    } else if sort == skill::SKILL_SHOT {
+                        rank.distance
                     } else {
                         reach.max(4)
                     },
@@ -3325,35 +3169,8 @@ impl Game {
                 };
                 let targets = match (sort, self.aim_point(aim)) {
                     _ if settled => direct(),
-                    (skill::HEAL, _) if matches!(id, skill::HEALING_RAIN | skill::NECTAR) => {
-                        self.team_spell_targets(aim, distance)
-                    }
-                    (skill::COMPASSION, _) => self.team_spell_targets(Aim::Hero, reach),
-                    (skill::ROAR_SORT, _) => self
-                        .team_spell_targets(Aim::Hero, i32::MAX)
-                        .into_iter()
-                        .flatten()
-                        .map(Some)
-                        .collect(),
-                    (
-                        skill::HEAL
-                        | skill::SERENITY
-                        | skill::TRANQUILITY
-                        | skill::STATUS
-                        | skill::DISPEL,
-                        _,
-                    ) => support(),
-                    (
-                        skill::SPARK
-                        | skill::MEDITATE
-                        | skill::AURA
-                        | skill::DEFENDER
-                        | skill::CLONE
-                        | skill::SHIELD_BLOCK
-                        | skill::OBLIVION
-                        | skill::COUNTER_KILL,
-                        _,
-                    ) => vec![None],
+                    (skill::HEAL | skill::SERENITY | skill::STATUS | skill::DISPEL, _) => support(),
+                    (skill::SHIELD_BLOCK | skill::OBLIVION, _) => vec![None],
                     (skill::DANCE, Some(aim_c)) => {
                         let wave = times.max(1).saturating_sub(self.casts[c].pulses);
                         around(
@@ -3382,9 +3199,6 @@ impl Game {
                         around(dest.map_or(centre, |c| c.as_vec2()), 28)
                     }
                     (skill::GALE_BOMB, Some(centre)) => around(centre, 3),
-                    (skill::KRAKENS_REVENGE, Some(centre)) => {
-                        around(centre, [3, 3, 4, 4, 5][level.min(4)])
-                    }
                     (skill::RADIANT_PALM, Some(aim_c)) => self
                         .in_line(
                             self.world.cell_at(from),
@@ -3420,10 +3234,7 @@ impl Game {
                     _ => Vec::new(),
                 };
                 self.sound.impact(&self.vfs, &sound, now);
-                if !self.casts[c].missed
-                    && !matches!(sort, skill::AURA | skill::DEFENDER | skill::COUNTER_KILL)
-                    && (id != skill::TWOFOLD || self.casts[c].pulses == 2)
-                {
+                if !self.casts[c].missed && (id != skill::TWOFOLD || self.casts[c].pulses == 2) {
                     if sort == skill::WHIRLWIND_KICK {
                         // CMagicEffectMultiHit::ProcessTarget replays target hit FX on each blow.
                         for at in Monster::kick_times(land) {
@@ -3446,11 +3257,6 @@ impl Game {
             let set = self.casts[c].damage;
             for target in self.casts[c].targets.clone().unwrap_or_default() {
                 match (target, sort) {
-                    (None, skill::STATUS) if status == skill::CHARGE => {
-                        if let Some(share) = share {
-                            self.status.charged = Some((share, now + step));
-                        }
-                    }
                     (None, skill::STATUS) if id == skill::REFLECT_ID => {
                         self.status.reflect = share.map(|share| (share, now + step));
                     }
@@ -3458,49 +3264,13 @@ impl Game {
                         self.status.barrier = Some((power, now + step));
                     }
                     (None, skill::STATUS) if id == skill::INVISIBILITY => {
-                        self.status.invisible_until = now + step.max(20_000.0);
-                    }
-                    (None, skill::STATUS) if id == skill::DEFENSIVE_STANCE => {
-                        if self.ui.inv.shield().is_some() {
-                            self.hero.defensive_stance = share.map(|power| (power, now + step));
-                        }
+                        self.status.invisible_until = now + step;
                     }
                     (None, skill::SHIELD_BLOCK) => {
                         self.status.shield_block = Some((power, now + step))
                     }
-                    (
-                        None,
-                        skill::DEFENDER
-                        | skill::CLONE
-                        | skill::STATUS
-                        | skill::OBLIVION
-                        | skill::ROAR_SORT,
-                    ) => {}
-                    (None, skill::AURA) => {
-                        self.status.aura = if self.status.aura == Some(id) {
-                            None
-                        } else {
-                            Some(id)
-                        };
-                    }
-                    (
-                        None,
-                        skill::SERENITY | skill::TRANQUILITY | skill::COMPASSION | skill::DISPEL,
-                    ) => self.status.cleanse(),
-                    (None, skill::COUNTER_KILL) => {
-                        self.status.counter_kill = !self.status.counter_kill
-                    }
-                    (None, skill::SPARK) => {
-                        self.status.spark = if self.status.spark.is_some() {
-                            None
-                        } else {
-                            Some(id)
-                        }
-                    }
-                    (None, skill::MEDITATE) => {
-                        let max = self.hero.stats(self.ui.worn_items()).max_mp;
-                        self.hero.mp = (self.hero.mp + power).min(max);
-                    }
+                    (None, skill::STATUS | skill::OBLIVION) => {}
+                    (None, skill::SERENITY | skill::DISPEL) => self.status.cleanse(),
                     (None, _) => {
                         let max = self.hero.stats(self.ui.worn_items()).max_hp;
                         self.hero.hp = self.hero.hp.saturating_add(power).min(max);
@@ -3527,26 +3297,11 @@ impl Game {
                                 left: times,
                             });
                         }
-                        skill::KRAKENS_REVENGE => {
-                            self.monsters[i].black_spot_until = now + step.max(8000.0);
-                        }
                         _ => {
                             let had_black_spot = now < self.monsters[i].black_spot_until;
                             let damage = match (set, sort, share) {
                                 (Some(damage), _, _) => damage,
-                                (_, skill::CANNON_BARRAGE, Some(share)) => {
-                                    let share = if self.monsters[i].kind.boss {
-                                        100
-                                    } else {
-                                        share
-                                    };
-                                    self.blow(share, Target::Monster(i), now)
-                                }
-                                (_, skill::DISPEL_FLY | skill::SHADE, Some(share)) => {
-                                    ((self.monsters[i].hp as u64 * u64::from(share)) / 100).max(1)
-                                        as u32
-                                }
-                                (_, _, Some(share)) => self.blow(share, Target::Monster(i), now),
+                                (_, _, Some(share)) => self.blow(share, now),
                                 _ => (self.hero.stats(self.ui.worn_items()).magic_attack + power)
                                     .max(1),
                             };
@@ -3589,26 +3344,6 @@ impl Game {
         self.gift_fx.retain(|(name, at)| {
             (self.effects.period(&self.vfs, name)).is_some_and(|period| now < at + period)
         });
-    }
-
-    fn team_spell_targets(&self, aim: Aim, reach: i32) -> Vec<Option<Target>> {
-        let primary = aim.target();
-        let mut targets = vec![None];
-        targets.extend(primary.map(Some));
-        targets.extend(
-            self.online
-                .peers
-                .iter()
-                .filter(|p| {
-                    !p.hero.dead()
-                        && self.ui.teammate(p.id)
-                        && rules::geo::near(p.hero.cell, self.hero.cell, reach)
-                })
-                .map(|p| Target::Peer(p.id))
-                .filter(|&peer| Some(peer) != primary)
-                .map(Some),
-        );
-        targets
     }
 
     fn ready_eagle_eye(&mut self, now: f64) {
@@ -3664,7 +3399,8 @@ impl Game {
         }
     }
 
-    fn fatal_strike(&self, now: f64) -> Option<(i32, u32)> {
+    /// Fatal Strike on: its reach and share, if the hero holds what it needs and shoots nothing.
+    fn fatal(&self, now: f64) -> Option<(i32, u32)> {
         if now >= self.status.fatal_strike_until
             || self.hero.flying(now)
             || self.shooter().is_some()
@@ -3675,6 +3411,13 @@ impl Game {
         magic
             .held(self.hands())
             .then_some((rank.distance, rank.weapon_share()?))
+    }
+
+    /// The same, if the hero didn't flash to `target` of late.
+    fn fatal_strike(&self, target: Target, now: f64) -> Option<(i32, u32)> {
+        let struck = |&(t, at): &_| t == target && now < at + skill::FATAL_STRIKE_AGAIN_MS;
+        self.fatal(now)
+            .filter(|_| !self.fatal_struck.iter().any(struck))
     }
 
     fn fatal_fx(&mut self, i: usize, killed: bool, now: f64) {
@@ -3702,7 +3445,7 @@ impl Game {
                         .target_cell(strike.target)
                         .is_some_and(|to| rules::geo::near(to, cell, strike.range))
                 {
-                    let damage = self.blow(100, strike.target, now);
+                    let damage = self.blow(100, now);
                     if let Target::Monster(i) = strike.target {
                         self.hit_monster(i, damage, Some(strike.from), now);
                         self.try_black_spot(i, now, false);
@@ -3768,38 +3511,40 @@ impl Game {
         let Some(target) = self.attack_target() else {
             return;
         };
-        if let Target::Monster(i) = target
-            && let Some((reach, share)) = self.fatal_strike(now)
+        if let Some((reach, share)) = self.fatal_strike(target, now)
+            && let Some(cell) = self.target_cell(target)
+            && rules::geo::near(cell, self.hero.cell, reach)
         {
-            if self.hero.airborne() || now < self.next_swing {
+            if self.hero.airborne() || now < self.next_swing || !self.target_alive(target) {
                 return;
             }
-            self.target = None;
-            let (cell, kind) = (self.monsters[i].cell, &self.monsters[i].kind);
-            let landing = if kind.immovable() {
+            let stays = matches!(target, Target::Monster(i) if self.monsters[i].kind.immovable());
+            let landing = if stays {
                 Some(self.hero.cell)
             } else {
                 rules::geo::strike_landing(self.hero.cell, cell, |c| self.world.walkable(c))
             };
-            if landing.is_none()
-                || !self.monsters[i].alive()
-                || !rules::geo::near(cell, self.hero.cell, reach)
-            {
+            if landing.is_none() {
                 return;
             }
             let from = self.hero.pos;
             self.send_swing(target, 0);
-            #[cfg(test)]
-            if !self.online.knows_monster(self.monsters[i].id) {
-                self.fatal_attack(
-                    self.online.id,
-                    landing.unwrap(),
-                    rules::geo::facing(self.hero.cell, cell),
-                    now,
-                );
+            self.fatal_struck
+                .retain(|&(t, at)| t != target && now < at + skill::FATAL_STRIKE_AGAIN_MS);
+            self.fatal_struck.push((target, now));
+            if let Target::Monster(i) = target {
+                #[cfg(test)]
+                if !self.online.knows_monster(self.monsters[i].id) {
+                    self.fatal_attack(
+                        self.online.id,
+                        landing.unwrap(),
+                        rules::geo::facing(self.hero.cell, cell),
+                        now,
+                    );
+                }
+                let damage = self.blow(share, now);
+                self.monster_blow(i, damage, Some(from), true, now);
             }
-            let damage = self.blow(share, target, now);
-            self.monster_blow(i, damage, Some(from), true, now);
             self.next_swing = now + skill::FATAL_STRIKE_GAP_MS;
             return;
         }
@@ -3842,7 +3587,7 @@ impl Game {
         self.next_cast = self.next_cast.max(now + hit);
         self.sound.action(&self.vfs, 3, self.model.stance(), action);
         if let Some((bow, ammo)) = bow.zip(ammo) {
-            let damage = self.blow(100, target, now);
+            let damage = self.blow(100, now);
             let knife = !is_arrow(ammo.id);
             if !knife {
                 self.ui.inv.spend_arrow();
@@ -3923,6 +3668,7 @@ impl Game {
 
     fn update(&mut self, now: f64) {
         self.ui.arena.now = now;
+        self.ui.fit_row(&self.hero.skills);
         self.ease_zoom(now);
         let spell = self.aiming.map(|(id, _)| id);
         self.reaching = spell.or_else(|| self.ui.hovered_spell()).map(|id| {
@@ -3942,14 +3688,12 @@ impl Game {
             self.refresh_model();
         }
         self.hero_numbers.retain(|n| !n.done(now));
-        if let Some(died) = self.hero.died {
-            if !self.hero.ghost && now - died >= hero::GHOST_MS {
-                self.hero.haunt(now);
-                self.refresh_model();
-            }
-            if now < self.status.shackled_until {
-                self.hero.halt();
-            }
+        if let Some(died) = self.hero.died
+            && !self.hero.ghost
+            && now - died >= hero::GHOST_MS
+        {
+            self.hero.haunt(now);
+            self.refresh_model();
         }
         if self.status.stunned(now) {
             self.hero.halt();
@@ -3971,13 +3715,6 @@ impl Game {
             .map(|s| s.pos);
         self.dust.retain(|d| now - d.start < d.life);
         self.refresh_shadow(now);
-        if self
-            .hero
-            .defensive_stance
-            .is_some_and(|(_, until)| now >= until || self.ui.inv.shield().is_none())
-        {
-            self.hero.defensive_stance = None;
-        }
         // A spell is cast from its distance, bow or not; a knife is its own ammunition.
         let bow = self.shooter().filter(|_| self.spell.is_none());
         let ammo = match bow {
@@ -4001,7 +3738,6 @@ impl Game {
             };
             let ready = self.spell_rank(id).is_some_and(|(skill, magic, rank)| {
                 self.can_cast(skill, magic)
-                    && self.xp_castable(id, magic, now)
                     && self.hero.mp >= rank.mana
                     && now >= self.cooldowns.get(&id).copied().unwrap_or(0.0)
             });
@@ -4054,14 +3790,10 @@ impl Game {
                 self.hero.halt();
                 self.target = None;
                 self.foe = None;
-            } else if let Target::Monster(_) = target
-                && let Some((reach, _)) = self.fatal_strike(now)
-            {
-                self.hero.halt();
-                if !near(reach) {
-                    self.target = None;
-                }
-            } else if near(range) {
+            } else if near(
+                self.fatal_strike(target, now)
+                    .map_or(range, |(reach, _)| reach),
+            ) {
                 self.hero.halt();
             } else if bow.is_none() || ammo.is_some() {
                 chase = Some((cell, range));
@@ -4186,8 +3918,8 @@ impl Game {
             self.hero.travel_to(to, travel);
         }
         self.spells_land(now);
-        if self.status.active_xp.is_some_and(|xp| now >= xp.until) {
-            if let Some(xp) = self.status.active_xp {
+        if self.status.ult.is_some_and(|xp| now >= xp.until) {
+            if let Some(xp) = self.status.ult {
                 if xp.id == skill::OBLIVION_ID {
                     self.oblivion_fade = now;
                     self.status.oblivion_until = 0.0;
@@ -4210,11 +3942,10 @@ impl Game {
                     self.hit_fx.push((None, "gainTeleport".into(), now));
                     self.sound.play(&self.vfs, "sound/koend.wav");
                 }
-                if self.armed_xp == Some(xp.id) {
-                    self.armed_xp = None;
-                }
             }
-            self.status.active_xp = None;
+            self.status.ult = None;
+            self.status.epic = None;
+            self.wield_epic();
         }
         // CXpDivineIntervention::ProcessRoleMoveEffect: spawn a 650 ms afterimage every 400 ms while moving.
         if now < self.status.oblivion_until
@@ -4226,7 +3957,6 @@ impl Game {
             self.ghosts.push((pose, now));
         }
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
-        self.counters.retain(|c| c.frame(now) < c.end.max(c.gone));
         self.combo_images
             .retain(|(_, _, at, life, _)| now < at + life);
         self.refresh_shadow(now);
@@ -4898,10 +4628,8 @@ impl Game {
             p.model.ready = None;
             if in_view(p.hero.pos) {
                 roles.push((p.hero.visual_cell(w), Role::Peer(i)));
-                let mut pose = p.hero.pose(now, &mut p.model, &self.vfs, &self.db);
-                if p.hero.busy() || !Counter::substitute(&self.counters, p.id, &mut pose, now) {
-                    skins.push((&mut p.model, pose));
-                }
+                let pose = p.hero.pose(now, &mut p.model, &self.vfs, &self.db);
+                skins.push((&mut p.model, pose));
             }
         }
         for (i, n) in self.online.npcs.iter_mut().enumerate() {
@@ -4928,15 +4656,6 @@ impl Game {
         for (i, s) in self.online.steeds.iter().enumerate() {
             if in_view(s.pos) {
                 roles.push((s.cell, Role::Steed(i)));
-            }
-        }
-        for (i, c) in self.counters.iter().enumerate() {
-            let frame = c.frame(now);
-            if frame < c.gone {
-                roles.push((w.world_to_cell(c.origin.feet), Role::Decoy(i)));
-            }
-            if frame >= c.switch && frame < c.end {
-                roles.push((w.world_to_cell(c.behind), Role::Counter(i)));
             }
         }
         let hosts: Vec<Option<usize>> = roles
@@ -5206,14 +4925,12 @@ impl Game {
                 ));
             }
             let landed = now - cast.start - intone_ms - cast.flight;
-            let terrain = if cast.missed
-                && !art.miss.is_empty()
-                && !matches!(magic.sort, skill::STATUS | skill::DISPEL_FLY)
-            {
-                &art.miss
-            } else {
-                &art.terrain_units
-            };
+            let terrain =
+                if cast.missed && !art.miss.is_empty() && !matches!(magic.sort, skill::STATUS) {
+                    &art.miss
+                } else {
+                    &art.terrain_units
+                };
             if !terrain.is_empty() && landed >= 0.0 {
                 if magic.sort == skill::DANCE {
                     self.effects.prepare(gfx, "Evendanceapp");
@@ -5360,6 +5077,27 @@ impl Game {
                         }
                     }
                 }
+            }
+            if magic.sort == skill::SKILL_SHOT {
+                // Its art is the client's tornado on whom it hit; here it goes the way itself.
+                let along = (landed / skill::SHOT_CELL_MS) as f32;
+                let reach = magic.ranks[cast.level].distance as f32;
+                if (0.0..reach).contains(&along) {
+                    let dir = (w.cell_at(target) - w.cell_at(cast.from)).normalize_or_zero();
+                    let pos = cast.from + rules::geo::screen(dir * along);
+                    let cell = w.world_to_cell(pos);
+                    wraps.push((bases.len(), cell));
+                    grounds.push((
+                        bases.len(),
+                        art.target_effect.as_str(),
+                        pos,
+                        0.0,
+                        landed,
+                        gfx::ground_depth(pos, 0.0),
+                    ));
+                    bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+                }
+                continue;
             }
             for &(target, at) in &cast.struck {
                 // CMagicEffectBase::ProcessRole3DEffectOfTarget adds body FX without a turn.
@@ -5584,7 +5322,7 @@ impl Game {
                             Role::Peer(i) => zoomnum::flare(&self.online.peers[i].numbers, now),
                             _ => zoomnum::flare(&self.hero_numbers, now),
                         };
-                        let (id, hero, model, effects, shackled, target_filter, hull_out, extra_fx) =
+                        let (id, hero, model, effects, target_filter, hull_out, extra_fx) =
                             match role {
                                 Role::Hero => {
                                     for g in &hero_items {
@@ -5600,13 +5338,12 @@ impl Game {
                                         );
                                     }
                                     let mut eff = net::Effects::at(&self.status, now);
-                                    eff.xp = self.status.active_xp.map(|xp| xp.id);
+                                    eff.ult = self.status.ult.map(|ult| ult.id);
                                     (
                                         self.online.id,
                                         &mut self.hero,
                                         &mut self.model,
                                         eff,
-                                        self.status.shackled_until,
                                         None,
                                         Some(&mut self.hero_hull),
                                         &[][..],
@@ -5620,7 +5357,6 @@ impl Game {
                                         &mut p.hero,
                                         &mut p.model,
                                         eff,
-                                        p.shackled,
                                         Some(Target::Peer(p.id)),
                                         Some(&mut p.hull),
                                         p.fx.as_slice(),
@@ -5628,12 +5364,7 @@ impl Game {
                                 }
                                 _ => unreachable!(),
                             };
-                        let mut pose = hero.pose(now, model, &self.vfs, &self.db);
-                        if !hero.busy() && Counter::substitute(&self.counters, id, &mut pose, now) {
-                            draw_combo(&self.combo_images, id, model, gfx, f, now);
-                            continue;
-                        }
-                        draw_clones(w, hero, model, &pose, gfx, f);
+                        let pose = hero.pose(now, model, &self.vfs, &self.db);
                         let first = f.counts().0;
                         f.glow = flare;
                         let layer = if effects.invisible {
@@ -5687,19 +5418,7 @@ impl Game {
                         }
                         let at = hero.pos - Vec2::new(0.0, hero.lift());
                         let depth = Some(layer);
-                        if effects.defender {
-                            self.effects
-                                .draw(&self.vfs, gfx, f, "mag_pro_rep", at, depth, now);
-                        }
-                        hero.set_aura(effects.aura, now);
-                        let (shown, spot) = hero.aura();
-                        if shown > 0.0
-                            && let Some(name) = effects.aura.and_then(skill::aura_effect)
-                        {
-                            self.effects
-                                .draw_faded(&self.vfs, gfx, f, name, spot, depth, now, shown);
-                        }
-                        if let Some(name) = effects.xp.and_then(skill::xp_status_effect) {
+                        if let Some(name) = effects.ult.and_then(skill::ult_effect) {
                             self.effects.draw(&self.vfs, gfx, f, name, at, depth, now);
                         }
                         draw_status(
@@ -5715,10 +5434,6 @@ impl Game {
                         if let Some(mark) = flowers.filter(|_| !hero.dead() && !effects.invisible) {
                             let name = ui::gifts::charm(mark);
                             self.effects.draw(&self.vfs, gfx, f, name, at, depth, now);
-                        }
-                        if hero.dead() && now < shackled {
-                            self.effects
-                                .draw(&self.vfs, gfx, f, SHACKLED, at, depth, now);
                         }
                         for (_, name, angle, age, repeat, fade) in
                             cast_fx.iter().filter(|fx| fx.0 == target_filter)
@@ -5844,75 +5559,6 @@ impl Game {
                         }
                         f.monster(slot, at, gfx::ground_depth(pos, 0.0));
                     }
-                    Role::Decoy(i) => {
-                        let c = &mut self.counters[i];
-                        let age = c.frame(now);
-                        let (action, frame) = if age < c.fall {
-                            (330, age)
-                        } else {
-                            (331, age - c.fall)
-                        };
-                        let pose = Pose {
-                            action,
-                            frame,
-                            scale: 1.,
-                            ..c.origin
-                        };
-                        let layer = draw_model(&mut c.decoy, &pose, gfx, f);
-                        let at = pose.feet - Vec2::Y * pose.lift;
-                        self.effects.draw_once(
-                            &self.vfs,
-                            gfx,
-                            f,
-                            "replaceappear",
-                            at,
-                            0.,
-                            Some(layer),
-                            now - c.start,
-                            0.,
-                        );
-                        // ProcessScapegoat shows a single point on the object, never on its owner.
-                        let number = ZoomNum {
-                            value: 1,
-                            color: [1.; 3],
-                            start: c.start,
-                            dx: 0.,
-                        };
-                        if !number.done(now) {
-                            number.draw(
-                                &self.effects,
-                                gfx,
-                                f,
-                                at - Vec2::Y * zoomnum::ABOVE_FEET,
-                                now,
-                            );
-                        }
-                    }
-                    Role::Counter(i) => {
-                        let c = &self.counters[i];
-                        let model = if c.by == self.online.id {
-                            &mut self.model
-                        } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == c.by)
-                        {
-                            &mut p.model
-                        } else {
-                            continue;
-                        };
-                        let age = c.frame(now);
-                        let (action, frame) = if age < c.strike {
-                            (910, age - c.switch)
-                        } else {
-                            (401, age - c.strike)
-                        };
-                        let pose = Pose {
-                            action,
-                            frame,
-                            feet: c.behind,
-                            facing_deg: c.facing,
-                            ..c.origin
-                        };
-                        draw_model(model, &pose, gfx, f);
-                    }
                     Role::Steed(i) => {
                         let s = &mut self.online.steeds[i];
                         let pose = s.pose(now, w, &self.vfs, &self.db);
@@ -6030,7 +5676,6 @@ impl Game {
         // `CXpDivineIntervention`: Monk Oblivion 32 Prayer Beads centered on screen.
         let screen_center =
             camera.origin + Vec2::new(size.0 as f32, size.1 as f32) / (2.0 * camera.scale);
-        let bead_scale = if size.0 <= 800 { 0.8 } else { 1.0 };
         // `endurexpscreen/1.c3` is a 1024×768 quad (shown 1.21× by its motion) that the client
         // drew 1:1 on a 1024×768 screen; cover any screen the same way, whatever the zoom.
         let cover = (size.0 as f32 / 1024.0).max(size.1 as f32 / 768.0) / camera.scale;
@@ -6119,33 +5764,6 @@ impl Game {
             );
             self.effects
                 .draw(&self.vfs, gfx, f, "wumo_oncyc", screen_center, None, now);
-            let burst_y = screen_center.y + 213.0 * bead_scale;
-            for k in 1..=self.status.oblivion_beads {
-                let x = screen_center.x + oblivion_bead_x(k, bead_scale);
-                self.effects.draw(
-                    &self.vfs,
-                    gfx,
-                    f,
-                    "wumo_godcyc",
-                    Vec2::new(x, burst_y),
-                    None,
-                    now,
-                );
-            }
-            if self.status.oblivion_beads > 0 && now - self.oblivion_last_bead < 900.0 {
-                let x = screen_center.x + oblivion_bead_x(self.status.oblivion_beads, bead_scale);
-                self.effects.draw_once(
-                    &self.vfs,
-                    gfx,
-                    f,
-                    "wumo_godap",
-                    Vec2::new(x, burst_y),
-                    0.0,
-                    None,
-                    now - self.oblivion_last_bead,
-                    0.0,
-                );
-            }
         } else if self.oblivion_fade > 0.0 && now - self.oblivion_fade < 1200.0 {
             self.effects.draw_once(
                 &self.vfs,
@@ -6212,21 +5830,6 @@ impl Game {
             self.build_gm(gfx, screen, dpi, now);
             return;
         }
-        let active_xp = self.status.active_xp.filter(|xp| now < xp.until);
-        let xp_skills: Vec<u32> = if self.hero.xp_ready(now) {
-            self.hero
-                .skills
-                .iter()
-                .filter_map(|&s| {
-                    let magic = self.ui.magics.get(&s.id)?;
-                    (magic.tab == skill::Tab::Xp && self.can_cast(s, magic)).then_some(s.id)
-                })
-                .collect()
-        } else if let Some(id) = self.continued_xp(now) {
-            vec![id]
-        } else {
-            Vec::new()
-        };
         self.ui.me.clone_from(&self.hero.name);
         self.ui.set_self_portrait(self.hero.body, self.hero.face);
         let hide_tags = self.front_strength(now) > 0.1;
@@ -6257,8 +5860,6 @@ impl Game {
             now,
             &self.world,
             &self.hero,
-            active_xp,
-            &xp_skills,
             cards,
             effects,
             (&self.vfs, &self.db),
@@ -6813,46 +6414,13 @@ impl Game {
                 self.hero.pk_mode = mode;
                 self.send(net::Up::PkMode(mode));
             }
-            Hit::XpSpell(skill::BLESS) => self.pray(now),
-            Hit::XpSpell(id) => {
+            Hit::Spell(skill::BLESS) => self.pray(now),
+            Hit::Spell(id) => {
                 self.sound.click(&self.vfs);
-                if !self.hero.dead()
-                    && matches!(id, skill::CANNON_BARRAGE_ID | skill::BLACKBEARDS_RAGE_ID)
-                {
-                    if self.continued_xp(now) == Some(id) {
-                        self.armed_xp = Some(id);
-                    } else if self.hero.xp_ready(now)
-                        && let Some((skill, magic, rank)) = self.spell_rank(id)
-                        && self.can_cast(skill, magic)
-                    {
-                        let duration = (rank.step_secs as f64 * 1000.0).max(20_000.0);
-                        self.hero.consume_xp(now);
-                        self.status.active_xp = Some(ActiveXp::new(id, now, duration));
-                        self.armed_xp = Some(id);
-                    }
-                    return;
-                }
-                let instant = self.ui.magics.get(&id).is_some_and(|m| {
-                    matches!(
-                        m.sort,
-                        skill::HEAL
-                            | skill::SPARK
-                            | skill::FLURRY
-                            | skill::MEDITATE
-                            | skill::VORTEX
-                            | skill::OBLIVION
-                            | skill::ROAR_SORT
-                            | skill::WARCRY_SORT
-                    ) || (m.sort == skill::STATUS
-                        && m.target != 0
-                        && m.target & skill::CORPSE_TARGET == 0)
-                        || (m.sort == skill::AREA && m.target & skill::AT_CELL == 0)
-                });
-                if instant && !RAISING.contains(&id) {
-                    self.armed_xp = None;
+                if self.ui.magics.get(&id).map(|m| m.sort) == Some(skill::WARCRY_SORT) {
                     self.aim_spell(id, self.hero.pos, now);
                 } else {
-                    self.armed_xp = Some(id);
+                    self.armed = Some(id);
                 }
             }
             Hit::Ride => self.ride(now),
@@ -7166,7 +6734,7 @@ impl Game {
 
     fn reach_shape(&self, id: u32) -> Option<reach::Shape> {
         let (_, magic, rank) = self.spell_rank(id)?;
-        reach::shape(id, magic, rank)
+        reach::shape(magic, rank)
     }
 
     /// The role at `p` a spell for one role would take.
@@ -7176,17 +6744,15 @@ impl Game {
             let peer = &self.online.peers[self.peer_at(p)?];
             fits(peer).then_some(Target::Peer(peer.id))
         };
-        if RAISING.contains(&id) || id == skill::SOUL_SHACKLE {
+        if id == skill::PRAY {
             return peer(&|p| p.hero.dead());
         }
         match magic.sort {
-            skill::TRANQUILITY => peer(&|_| true),
             skill::HEAL | skill::DISPEL | skill::SPOOK_SORT => peer(&|p| !p.hero.dead()),
             skill::STATUS if skill::for_friends(id) => peer(&|p| !p.hero.dead()),
-            _ => self.hostile_near(p, self.ctrl).filter(|target| {
-                !matches!(id, skill::POISON_STAR | skill::ARCHER_BANE)
-                    || matches!(target, Target::Peer(_))
-            }),
+            _ => self
+                .hostile_near(p, self.ctrl)
+                .filter(|target| id != skill::POISON_STAR || matches!(target, Target::Peer(_))),
         }
     }
 
@@ -7395,12 +6961,6 @@ impl Game {
                 }
                 return false;
             }
-            Secondary => {
-                if let Some(pos) = mouse {
-                    self.right_click(pos, now);
-                }
-                return false;
-            }
             Sit => return self.perform_action(LandingAction::Gesture(hero::SIT), now),
             Attack => return self.perform_action(LandingAction::Attack, now),
             PickUp => return self.pick_up_nearest(now),
@@ -7461,7 +7021,11 @@ impl Game {
                 if self.ui.press_rows() || self.ui.tree_right() {
                     return;
                 }
-                if self.ui.over_ui() || self.ui.picking_view {
+                if self.ui.over_ui()
+                    || self.ui.picking_view
+                    || self.ui.gifts.picking.is_some()
+                    || self.armed.is_some()
+                {
                     if let Some(pos) = mouse {
                         self.right_click(pos, now)
                     }
@@ -7667,33 +7231,6 @@ fn hull(f: &gfx::RoleMesh) -> role::Hull {
     )
 }
 
-impl Counter {
-    // CRole::Scapegoat returns to its original spot while the copy attacks.
-    fn substitute(counters: &[Self], id: u32, pose: &mut Pose, now: f64) -> bool {
-        let Some(c) = counters
-            .iter()
-            .find(|c| c.by == id && pose.feet == c.origin.feet)
-        else {
-            return false;
-        };
-        let age = c.frame(now);
-        if (c.switch..c.strike).contains(&age) {
-            return true;
-        }
-        if age < c.switch || (c.strike..c.strike + c.switch).contains(&age) {
-            pose.action = 909;
-            pose.frame = if age < c.switch { age } else { age - c.strike };
-            pose.facing_deg = c.origin.facing_deg;
-            pose.fade = None;
-        }
-        false
-    }
-
-    fn frame(&self, now: f64) -> f32 {
-        (now - self.start) as f32 / 33.
-    }
-}
-
 fn draw_status(
     db: &mut EffectDb,
     vfs: &Vfs,
@@ -7764,40 +7301,6 @@ fn draw_combo(
             };
             draw_model_with(model, pose, gfx, f, tint, false, false);
         }
-    }
-}
-
-fn draw_clones(
-    world: &World,
-    hero: &Hero,
-    model: &mut Model,
-    pose: &Pose,
-    gfx: &mut Gfx,
-    f: &mut Frame,
-) {
-    if hero.dead() || hero.effects.clones == 0 {
-        return;
-    }
-    // CCloneMgr::GetStandPos tries the second ring before the first.
-    let cells = [2, 1].into_iter().flat_map(|r| {
-        [
-            IVec2::new(r, -r),
-            IVec2::new(-r, r),
-            IVec2::new(r, 0),
-            IVec2::new(-r, 0),
-            IVec2::new(0, r),
-            IVec2::new(0, -r),
-            IVec2::splat(r),
-            IVec2::splat(-r),
-        ]
-    });
-    for cell in cells
-        .map(|d| hero.cell + d)
-        .filter(|&c| world.walkable(c))
-        .take(hero.effects.clones as usize)
-    {
-        let feet = pose.feet + world.cell_to_world(cell) - world.cell_to_world(hero.cell);
-        draw_model(model, &Pose { feet, ..*pose }, gfx, f);
     }
 }
 
@@ -9263,14 +8766,12 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                     }
                 }
                 // A game master's orders: the server makes the hero so.
-                "hp" | "mp" | "exp" | "xp" | "level" => {
-                    let (profession, mut level, mut exp, mut hp, mut mp, mut xp) =
-                        game.become_as_is();
+                "hp" | "mp" | "exp" | "level" => {
+                    let (profession, mut level, mut exp, mut hp, mut mp) = game.become_as_is();
                     let value = n
                         .first()
                         .copied()
                         .unwrap_or(match name.as_str() {
-                            "xp" => 100,
                             "level" => 1,
                             _ => 0,
                         })
@@ -9279,7 +8780,6 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                         "hp" => hp = value as u32,
                         "mp" => mp = value as u32,
                         "exp" => exp = exp.saturating_add(value),
-                        "xp" => xp = xp.saturating_add(value as u32),
                         _ => {
                             level = (value as u32).max(1);
                             if game.ui.worn_items().any(|item| item.level > level) {
@@ -9288,7 +8788,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                             (hp, mp) = (u32::MAX, u32::MAX);
                         }
                     }
-                    game.send_become(profession, level, exp, hp, mp, xp);
+                    game.send_become(profession, level, exp, hp, mp);
                 }
                 "hunt" => {
                     game.spell = None;
@@ -9379,8 +8879,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                         "no ground item at {target}"
                     );
                 }
-                // On the dead hero named: Revive when XP is full, else Pray; or Soul Shackle.
-                "raise" | "shackle" => {
+                // Prays for the dead hero named.
+                "raise" => {
                     let who = text.as_deref().unwrap_or_default();
                     let peer = game
                         .online
@@ -9388,12 +8888,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                         .iter()
                         .position(|p| p.name == who)
                         .with_context(|| format!("no hero {who} in sight"))?;
-                    let spell = match name.as_str() {
-                        "shackle" => skill::SOUL_SHACKLE,
-                        _ if game.hero.xp_ready(now) => RAISING[0],
-                        _ => RAISING[1],
-                    };
-                    anyhow::ensure!(game.on_the_dead(spell, peer, now), "can't {name} {who}");
+                    anyhow::ensure!(
+                        game.on_the_dead(skill::PRAY, peer, now),
+                        "can't {name} {who}"
+                    );
                 }
                 "preset" => {
                     let preset = [gm::Preset::Starter, gm::Preset::Skilled, gm::Preset::Maxed];
@@ -9402,17 +8900,6 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                         .filter(|&i| i < gm::CLASS_COUNT)
                         .context("unknown preset class")?;
                     game.become_class(class, preset[target.y.clamp(0, 2) as usize]);
-                }
-                "slot" => {
-                    if !game.ui.slottable(target.y as u32) {
-                        bail!("the skill row does not take {}", target.y);
-                    }
-                    let slot = game
-                        .ui
-                        .quick
-                        .get_mut(target.x as usize)
-                        .context("unknown quick slot")?;
-                    *slot = Some(target.y as u32);
                 }
                 other => bail!("unknown script command {other}"),
             }
@@ -10054,7 +9541,6 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             mp: 0,
             silver: 0,
             died_at: 0,
-            shackled_until: 0,
             protected_until: 0,
             pk_points: 0,
             pk_mode: Default::default(),
@@ -10357,7 +9843,7 @@ fn a_held_charge_covers_twice_a_gallop() {
     game.hero.spend_vigor(1);
     assert!(game.hero.winded && !game.hero.charging());
     game.hero.run = true;
-    assert!(game.hero.running(16.0) && game.hero.speed_mult(16.0) >= 1.0);
+    assert!(game.hero.running() && game.hero.speed_mult(16.0) >= 1.0);
 }
 
 #[test]
@@ -10404,10 +9890,6 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
     assert!(game.hero.busy());
     assert!(!game.shortcut(KeyCode::KeyG, None, 0.0));
     assert!(game.hero.mounted && game.hero.busy());
-    let hit = game.ui.activate("xp 7001");
-    game.hit(hit, Vec2::ZERO, 10.0);
-    assert!(!game.hero.mounted && game.hero.busy());
-    assert!(game.armed_xp.is_none());
 }
 
 #[test]
@@ -10863,6 +10345,7 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
 #[test]
 fn a_skill_key_casts_its_slot_on_the_monster_under_the_mouse() {
     let Some(mut game) = test_game() else { return };
+    game.become_class(2, gm::Preset::Skilled);
     let id = game.ui.quick[0].unwrap();
     assert_eq!(game.ui.magics[&id].sort, skill::ATTACK);
     let i = game.monsters.iter().position(|m| m.alive()).unwrap();
@@ -10978,19 +10461,6 @@ fn scatter_shoots_only_the_nearest_it_has_arrows_for() {
     let shots: Vec<_> = game.casts[0].arrows.iter().map(|a| a.target).collect();
     assert_eq!(shots, [Target::Monster(1)]);
     assert_eq!(game.ui.inv.arrows(), None);
-}
-
-#[test]
-fn intensify_doubles_the_next_blow_only() {
-    let Some(mut game) = test_game() else { return };
-    archer(&mut game, 5);
-    game.spell = Some((9000, Aim::Hero));
-    game.update(0.0);
-    assert!(game.status.charged.is_none());
-    game.update(5000.0);
-    assert_eq!(game.status.charged, Some((200, 65_000.0)));
-    game.blow(100, Target::Monster(0), 5000.0);
-    assert!(game.status.charged.is_none());
 }
 
 #[test]
@@ -11190,11 +10660,11 @@ fn thunder_and_twofold_use_their_own_hit_timing_and_facing() {
     game.spell = Some((1000, Aim::Role(Target::Monster(0))));
     game.cast_spell(0.0);
     assert_eq!(game.hero.facing(), toward_target);
-    game.spells_land(565.0);
+    game.spells_land(315.0);
     assert_eq!(game.monsters[0].hp, 10_000);
-    game.spells_land(566.0);
+    game.spells_land(316.0);
     assert_eq!(
-        game.monsters[0].pose(566.0, &game.vfs, &game.db).facing_deg,
+        game.monsters[0].pose(316.0, &game.vfs, &game.db).facing_deg,
         facing
     );
     assert!(game.monsters[0].hp < 10_000);
@@ -11266,12 +10736,9 @@ fn shadow_suit_stays_the_same_and_wave_follows_aim_from_the_caster() {
     assert!(game.monsters[3].hp < hp);
     assert_eq!(game.monsters[4].hp, hp);
 
-    // Blade Flurry is an XP skill: requires XPFULL before casting.
-    assert!(!game.aim_spell(11610, game.hero.pos, 3300.0));
-    game.hero.add_xp(100, 3300.0);
     assert!(game.aim_spell(11610, game.hero.pos, 3300.0));
     game.update(3300.0);
-    assert!(game.hero.flurry_until > 3300.0 && !game.hero.xp_ready(3300.0));
+    assert!(game.hero.flurry_until > 3300.0);
     assert_eq!(game.monsters[2].hp, hp);
     game.update(3650.0);
     assert!(game.monsters[2].hp < hp);
@@ -11285,7 +10752,6 @@ fn kinetic_spark_carries_a_knife_on_to_four_near_monsters() {
     game.become_class(2, gm::Preset::Skilled);
     place(&mut game, &[0, 1, 2, 3, 4, 5].map(|k| IVec2::new(6, k - 2)));
     game.monsters[5].cell += IVec2::new(9, 0);
-    game.status.spark = Some(11590);
     for _ in 0..100 {
         game.spark(Target::Monster(0), 1000, 0.0);
         if !game.casts.is_empty() {
@@ -11441,15 +10907,14 @@ fn ninja_bloody_scythe_casts_while_moving_and_charging() {
         "hero must keep advancing right after casting"
     );
 
-    // Wait for cast to finish and aim West with the mouse without moving West first.
-    for t in (150..=1200).step_by(50) {
+    // Once it is ready again, aim West with the mouse without moving West first.
+    for t in (150..=4200).step_by(50) {
         game.update(f64::from(t));
     }
     let aim_west = game.hero.pos + Vec2::new(-200.0, 0.0);
-    assert!(game.aim_spell(skill::BLOODY_SCYTHE, aim_west, 1200.0));
-    game.update(1250.0);
-    assert_eq!(game.casts.len(), 2);
-    let west_facing = game.casts[1].facing;
+    assert!(game.aim_spell(skill::BLOODY_SCYTHE, aim_west, 4200.0));
+    game.update(4250.0);
+    let west_facing = game.casts.last().unwrap().facing;
     assert!(
         off(east_facing, west_facing) > 90.0,
         "expected distinct facing angles (east={east_facing}, west={west_facing})"
@@ -11468,9 +10933,9 @@ fn a_monks_palm_strikes_ahead_and_its_kick_all_round() {
     let aim = game.hero.cell + IVec2::new(4, 0);
     game.spell = Some((10381, Aim::Ground(aim.as_vec2())));
     game.update(0.0);
-    game.update(499.0);
+    game.update(249.0);
     assert_eq!(hurt(&game), [false; 3]);
-    game.update(500.0);
+    game.update(250.0);
     assert_eq!(hurt(&game), [true, false, false]);
 
     let hp = game.monsters[0].hp;
@@ -11489,23 +10954,6 @@ fn a_monks_palm_strikes_ahead_and_its_kick_all_round() {
         .iter()
         .filter(|c| c.id == skill::WHIRLWIND_KICK_ID);
     assert!(kicks.map(|c| c.start).all(|start| start < 2000.0));
-}
-
-#[test]
-fn a_second_aura_replaces_the_first_and_the_same_again_ends_it() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(4, gm::Preset::Skilled);
-    let (tyrant, fend) = (10395, 10410);
-    for (i, (aura, on)) in [(tyrant, Some(tyrant)), (fend, Some(fend)), (fend, None)]
-        .into_iter()
-        .enumerate()
-    {
-        let now = i as f64 * 2000.0;
-        game.spell = Some((aura, Aim::Hero));
-        game.update(now);
-        game.update(now + 600.0);
-        assert_eq!(game.status.aura, on);
-    }
 }
 
 #[test]
@@ -11558,57 +11006,37 @@ fn gale_bomb_throws_back_those_it_hits() {
 }
 
 #[test]
-fn cannon_barrage_fires_shot_after_shot_until_its_minute_ends() {
+fn cannon_barrage_strikes_once_around_its_spot() {
     let Some(mut game) = test_game() else { return };
     game.become_class(5, gm::Preset::Skilled);
     place(&mut game, &[IVec2::new(4, 0), IVec2::new(4, 1)]);
-    game.monsters[0].hp = 50_000;
-    game.monsters[1].hp = 50_000;
-    game.monsters[1].kind.boss = true;
     let barrage = skill::CANNON_BARRAGE_ID;
     let start = 1000.0;
-    game.hero.add_xp(100, start);
-    game.hit(ui::Hit::XpSpell(barrage), game.hero.pos, start);
-    assert!(!game.hero.xp_ready(start), "it takes the XP");
-    assert_eq!(game.continued_xp(start), Some(barrage));
-
     let aim = game.world.cell_to_world(game.hero.cell + IVec2::new(4, 0));
-    assert!(game.click_world(aim, start));
-    game.update(start);
-    game.update(start + 400.0);
-    let [common, boss] = [0, 1].map(|i| 50_000 - game.monsters[i].hp);
-    assert!(
-        boss > 0 && common > boss * 3,
-        "{common} and to a boss {boss}"
-    );
-    assert!(!game.aim_spell(barrage, aim, start + 500.0), "too soon");
-
-    // The right button fires again, with no XP.
-    let hp = game.monsters[0].hp;
-    game.right_click(aim, start + 1500.0);
-    for t in 0..10 {
-        game.update(start + 1500.0 + f64::from(t) * 100.0);
+    assert!(game.aim_spell(barrage, aim, start));
+    for t in 0..20 {
+        game.update(start + f64::from(t) * 100.0);
     }
-    assert!(game.monsters[0].hp < hp);
-
-    let after = game.status.active_xp.unwrap().until + 2000.0;
-    game.update(after);
-    assert_eq!(game.continued_xp(after), None);
-    assert!(!game.aim_spell(barrage, aim, after));
+    let hp = [0, 1].map(|i| game.monsters[i].hp);
+    assert!(hp.iter().all(|&hp| hp < 10_000));
+    assert!(!game.aim_spell(barrage, aim, start + 5000.0), "too soon");
 }
 
 #[test]
-fn the_attack_key_shoots_blackbeards_rage_on_to_everyone_near() {
+fn blackbeards_rage_leaps_on_to_everyone_near() {
     let Some(mut game) = test_game() else { return };
     game.become_class(5, gm::Preset::Maxed);
+    let pistol = (data::get().all_items()).find(|i| i.id / 1000 == 612);
+    game.ui.inv.worn[Gear::Right as usize] = Some(Stack {
+        id: pistol.unwrap().id,
+        amount: 1,
+        bless: 0,
+        bound: false,
+    });
     let near = [(4, 0), (5, 1), (5, -1), (6, 0), (6, 1)];
     place(&mut game, &near.map(IVec2::from));
     let start = 1000.0;
-    game.hero.add_xp(100, start);
-    let rage = ui::Hit::XpSpell(skill::BLACKBEARDS_RAGE_ID);
-    game.hit(rage, game.hero.pos, start);
-    assert!(game.attack_nearest(start));
-    assert_eq!(game.target, None, "no plain blow");
+    game.spell = Some((skill::BLACKBEARDS_RAGE_ID, Aim::Role(Target::Monster(0))));
     for t in 0..30 {
         game.update(start + f64::from(t) * 100.0);
     }
@@ -11701,73 +11129,6 @@ fn directional_skill_effect_faces_this_cast_not_the_last() {
 }
 
 #[test]
-fn xp_system_charges_gates_casts_extends_on_kills_and_flies() {
-    let Some(mut game) = test_game() else { return };
-    // Warrior: Superman requires XPFULL, consumes XP, gives 10x monster damage, extends +1 s on kill.
-    game.become_class(1, gm::Preset::Skilled);
-    assert!(!game.hero.xp_ready(0.0));
-    assert!(!game.aim_spell(skill::SUPERMAN, game.hero.pos, 0.0));
-    // Passive XP ticks +1 every 3 s.
-    game.update(1500.0);
-    assert_eq!(game.hero.xp, 0);
-    assert_eq!(game.hero.xp_shown, 0.005);
-    game.update(3000.0);
-    assert_eq!(game.hero.xp_shown, 0.01);
-    game.update(5900.0);
-    let before = game.hero.xp_shown;
-    game.hero.sync_xp(2, 0.0, 5950.0);
-    game.update(6000.0);
-    assert_eq!(game.hero.xp, 2);
-    assert!((before..before + 0.001).contains(&game.hero.xp_shown));
-    game.update(9000.0);
-    assert_eq!(game.hero.xp, 3);
-    game.hero.add_xp(97, 9000.0);
-    assert!(game.hero.xp_ready(9000.0));
-    assert!(game.aim_spell(skill::SUPERMAN, game.hero.pos, 9000.0));
-    game.update(9000.0);
-    assert!(!game.hero.xp_ready(9000.0) && game.hero.xp == 0);
-    assert!(
-        game.status.active_xp.is_some(),
-        "Superman must activate XP timer"
-    );
-
-    // Archer: Elementary Fly lifts hero 80 px above grounded shadow and plays fly clip 501.
-    game.become_class(2, gm::Preset::Skilled);
-    game.hero.add_xp(100, 15_000.0);
-    assert!(game.aim_spell(skill::FLY, game.hero.pos, 15_000.0));
-    game.update(15_000.0);
-    game.update(17_000.0);
-    assert!(game.hero.flying(17_000.0));
-    let fly_pose = game
-        .hero
-        .pose(17_000.0, &mut game.model, &game.vfs, &game.db);
-    assert!(fly_pose.lift >= fly_pose.ground + 79.0 && fly_pose.action == 501);
-
-    // Ninja: Fatal Strike stops beside a distant monster when attacking.
-    game.become_class(3, gm::Preset::Skilled);
-    place(&mut game, &[IVec2::new(8, 0)]);
-    game.hero.add_xp(100, 25_000.0);
-    assert!(game.aim_spell(skill::FATAL_STRIKE, game.hero.pos, 25_000.0));
-    game.update(25_000.0);
-    game.update(27_000.0);
-    let target_cell = game.monsters[0].cell;
-    game.target = Some(0);
-    game.update(27_100.0);
-    assert_eq!(game.hero.cell, target_cell - IVec2::X);
-    assert!(game.target.is_none() && game.strikes.is_empty());
-
-    // XPFULL expires back to 0 after 20 s if unused.
-    game.become_class(0, gm::Preset::Skilled);
-    game.hero.add_xp(100, 40_000.0);
-    assert!(game.hero.xp_ready(40_000.0));
-    game.hero.sync_xp(100, 60_133.0, 40_133.0);
-    assert_eq!(game.hero.xp_ready_since, 40_000.0);
-    assert!(game.hero.xp_ready(60_000.0));
-    game.update(60_133.0);
-    assert!(!game.hero.xp_ready(60_133.0) && game.hero.xp == 0);
-}
-
-#[test]
 fn cyclone_quickens_jumps_too() {
     let Some(mut game) = test_game() else { return };
     game.become_class(0, gm::Preset::Skilled);
@@ -11784,12 +11145,11 @@ fn cyclone_quickens_jumps_too() {
         now - start
     };
     let plain = jump(&mut game, home + IVec2::new(7, 0), 2000.0);
-    game.hero.add_xp(100, 4500.0);
     assert!(game.aim_spell(skill::CYCLONE, game.hero.pos, 4500.0));
     game.update(4500.0);
     game.update(6000.0);
     let hasty = jump(&mut game, home, 6016.0);
-    assert!(hasty < plain * 0.65, "{hasty} ms against {plain}");
+    assert!(hasty < plain * 0.7, "{hasty} ms against {plain}");
 }
 
 /// `CPhysics::S2DR45VP(dir, pos)`: projects along the isometric aim vector (scale 16..32 per 32 px).
@@ -11810,17 +11170,6 @@ fn s2dr45vp_step(delta: Vec2) -> Vec2 {
         16.0 + 8.0 * ratio
     };
     delta.normalize() * scale
-}
-
-/// `CXpDivineIntervention::GetBurstMoveX(k)` for bead `k` in `1..=32` (spacing 14.33 half-steps).
-fn oblivion_bead_x(k: u32, scale: f32) -> f32 {
-    let k = k as i32;
-    let signed = if k <= 16 {
-        -((16 - k) * 2 + 1)
-    } else {
-        (k - 17) * 2 + 1
-    };
-    signed as f32 * 14.33 * scale
 }
 
 #[test]
@@ -11854,7 +11203,7 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
     let ghost = 1000.0 + hero::GHOST_MS;
     game.update(ghost);
     assert!(game.hero.ghost && game.model.look() == 98);
-    assert!(!game.hero.running(ghost));
+    assert!(!game.hero.running());
     game.hero.pace = 1.5;
     let speed = game
         .hero
@@ -11892,45 +11241,6 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
 }
 
 #[test]
-fn a_shackled_ghost_stays_where_it_fell() {
-    let shackled = net::Down::Shackled {
-        id: 1,
-        by: 2,
-        secs: 30,
-    };
-    let missed = net::Down::Shackled {
-        id: 1,
-        by: 3,
-        secs: 0,
-    };
-    let Some(mut game) = test_game_on(test_server(vec![shackled, missed], false)) else {
-        return;
-    };
-    std::thread::sleep(std::time::Duration::from_millis(100));
-    game.hero.hp = 0;
-    game.die(1000.0);
-    game.update(1000.0);
-    assert_eq!(game.status.shackled_until, 31_000.0);
-    assert!(
-        game.hit_fx
-            .iter()
-            .any(|(_, effect, _)| effect == SHACKLE_HIT)
-    );
-    assert!(
-        game.hit_fx
-            .iter()
-            .any(|(_, effect, _)| effect == SHACKLE_MISS)
-    );
-    game.update(1000.0 + hero::GHOST_MS);
-    let cell = game.hero.cell;
-    game.hero.walk_to(&game.world, cell + IVec2::new(3, 0));
-    for t in 1..60 {
-        game.update(4000.0 + t as f64 * 50.0);
-    }
-    assert!(game.hero.ghost && game.hero.cell == cell);
-}
-
-#[test]
 fn a_held_attack_key_goes_on_to_the_next_foe() {
     let Some(mut game) = test_game() else { return };
     game.become_class(0, gm::Preset::Maxed);
@@ -11956,13 +11266,12 @@ fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
     game.become_class(3, gm::Preset::Maxed);
     place(&mut game, &[IVec2::new(8, 0)]);
     game.monsters[0].hp = 1;
-    game.hero.add_xp(100, 1000.0);
     assert!(game.aim_spell(skill::SHURIKEN_VORTEX, game.hero.pos, 1000.0));
     game.update(1000.0);
     let end = game.hero.vortex_until;
-    assert_eq!(end, 21_000.0);
+    assert_eq!(end, 9000.0);
 
-    // It neither swings nor jumps meanwhile, but walks, stopping a moment for each throw.
+    // It neither swings nor jumps meanwhile, but walks on as it throws.
     assert!(!game.attack_nearest(1000.0));
     let from = game.hero.cell;
     game.hero.jump_to(from + IVec2::new(4, 0));
@@ -11973,7 +11282,7 @@ fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
     game.hero.walk_to(&game.world, to);
     game.update(1950.0);
     game.update(2000.0);
-    assert!(game.hero.busy(), "a throw stops it for a moment");
+    assert!(game.hero.is_moving());
     assert_eq!(
         game.monsters[0].hp, 1,
         "the shurikens are still on their way"
@@ -11982,9 +11291,9 @@ fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
         game.update(f64::from(t));
     }
     assert_eq!(game.monsters[0].hp, 0);
-    assert_eq!(game.hero.cell, to, "it goes on its way after the throw");
+    assert_eq!(game.hero.cell, to);
 
-    for t in (3000..=20_000).step_by(500) {
+    for t in (3000..=8500).step_by(500) {
         game.update(f64::from(t));
     }
     let last = game.casts[0].pulse_at;
@@ -11994,11 +11303,10 @@ fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
 }
 
 #[test]
-fn fatal_strike_goes_to_its_target_and_strikes_once_a_click() {
+fn fatal_strike_flashes_to_each_foe_once_in_five_seconds() {
     let Some(mut game) = test_game() else { return };
     game.become_class(3, gm::Preset::Maxed);
     let start = 1000.0;
-    game.hero.add_xp(100, start);
     assert!(game.aim_spell(skill::FATAL_STRIKE, game.hero.pos, start));
     game.update(start);
     game.update(start + 1900.0);
@@ -12009,34 +11317,19 @@ fn fatal_strike_goes_to_its_target_and_strikes_once_a_click() {
     game.target = Some(0);
     game.update(start + 2000.0);
     assert_eq!(game.hero.cell, far - IVec2::X);
-    let hp = game.monsters[0].hp;
-    assert!(hp < 10_000_000 && game.target.is_none());
-    game.update(start + 5000.0);
-    assert_eq!(game.monsters[0].hp, hp, "each click is one strike");
+    assert!(game.monsters[0].hp < 10_000_000);
+    let foe = Target::Monster(0);
+    assert!(game.fatal_strike(foe, start + 6900.0).is_none());
+    assert!(game.fatal_strike(foe, start + 7100.0).is_some());
+    assert!(
+        game.fatal_strike(Target::Monster(1), start + 2100.0)
+            .is_some()
+    );
 
-    game.monsters[0].hp = 1;
-    game.target = Some(0);
-    game.update(start + 5100.0);
-    assert_eq!((game.monsters[0].hp, game.fatal_kills), (0, 1));
+    // Its weapon is epic for as long.
+    assert!(game.ui.inv.epic.is_some());
     game.update(start + 60_000.0);
-    assert!(game.fatal_strike(start + 60_000.0).is_none());
-}
-
-#[test]
-fn defensive_stance_holds_a_warrior_to_a_walk_until_it_is_cast_again() {
-    let Some(mut game) = test_game() else { return };
-    game.become_class(1, gm::Preset::Skilled);
-    game.hero.run = true;
-    assert!(game.aim_spell(skill::DEFENSIVE_STANCE, game.hero.pos, 0.0));
-    game.update(0.0);
-    game.update(1000.0);
-    assert!(game.hero.defensive_stance.is_some() && !game.hero.running(1000.0));
-    game.hero.jump_to(game.hero.cell + IVec2::X);
-    game.update(1050.0);
-    assert!(!game.hero.airborne());
-    assert!(game.aim_spell(skill::DEFENSIVE_STANCE, game.hero.pos, 2000.0));
-    game.update(2000.0);
-    assert!(game.hero.defensive_stance.is_none() && game.hero.running(2000.0));
+    assert!(game.fatal_strike(foe, start + 60_000.0).is_none());
 }
 
 #[test]
@@ -12269,7 +11562,7 @@ fn a_spell_is_cast_in_stride_and_between_blows() {
     assert_eq!(game.strikes.len(), 1);
 
     // On its way somewhere, it casts and goes on.
-    let now = 5000.0;
+    let now = 15_000.0;
     game.target = None;
     game.monsters.clear();
     game.casts.clear();

@@ -291,7 +291,6 @@ pub(crate) enum Action {
     Become,
     SetLevel,
     Refill,
-    FillXp,
     Give,
     ClearBag,
     Filter,
@@ -1025,10 +1024,6 @@ impl Game {
             Action::SetLevel => return self.commit(Field::Level, now),
             // The server's word comes back in Vitals and Status.
             Action::Refill => self.send_command(net::Command::Refill),
-            Action::FillXp => {
-                let (profession, level, exp, hp, mp, _) = self.become_as_is();
-                self.send_become(profession, level, exp, hp, mp, crate::skill::XP_MAX);
-            }
             Action::Give => return self.give(),
             Action::ClearBag if !self.gm.sure => self.gm.sure = true,
             Action::ClearBag => {
@@ -1320,8 +1315,8 @@ impl Game {
     fn set_level(&mut self, level: u32) -> Result<()> {
         let top = rules::hero::MAX_LEVEL;
         ensure!((1..=top).contains(&level), "A level is 1 to {top}");
-        let (profession, _, _, hp, mp, xp) = self.become_as_is();
-        self.send_become(profession, level, 0, hp, mp, xp);
+        let (profession, _, _, hp, mp) = self.become_as_is();
+        self.send_become(profession, level, 0, hp, mp);
         (self.hero.level, self.hero.exp) = (level, 0);
         Ok(())
     }
@@ -1479,7 +1474,7 @@ impl Game {
                 .into_iter()
                 .map(|(id, level)| Skill { id, level }),
         );
-        self.send_become(profession.0, level, 0, u32::MAX, u32::MAX, 0);
+        self.send_become(profession.0, level, 0, u32::MAX, u32::MAX);
         crate::teach(&mut self.hero, &mut self.ui, skills);
         self.send_outfit();
         let tier = match preset {
@@ -1867,10 +1862,7 @@ impl Game {
                     Row::Buttons(vec![("Become", Action::Become)]),
                     Row::Heading("Change"),
                     Row::Input("Level", Field::Level, Some(("Set", Action::SetLevel))),
-                    Row::Buttons(vec![
-                        ("Fill life & mana", Action::Refill),
-                        ("Fill XP", Action::FillXp),
-                    ]),
+                    Row::Buttons(vec![("Fill life & mana", Action::Refill)]),
                 ]
             }
             Win::Items | Win::Monsters => {
@@ -1897,7 +1889,7 @@ impl Game {
                 let h = &mut self.hero;
                 let speed = h.cells_per_ms(now, &self.vfs, &self.db, &mut self.model) * 1000.0;
                 let frame_ms = h.step_frame_ms(now);
-                let action = h.step_actions(now, &self.vfs, &self.db, &mut self.model)[0];
+                let action = h.step_actions(&self.vfs, &self.db, &mut self.model)[0];
                 let frames = self.model.frames(&self.vfs, &self.db, action);
                 let stride = speed * frame_ms * frames as f32 / 1000.0;
                 vec![
@@ -2457,11 +2449,13 @@ mod tests {
             (139, Some(bow))
         );
         assert!(
-            game.hero.skills.iter().any(|s| s.id == 11620)
+            game.hero.skills.iter().any(|s| s.id == 8001)
                 && game.hero.skills.iter().all(|s| s.level == 0)
         );
-        // The skill row skips the XP skills (Arrow Rain, Fly).
-        assert_eq!(game.ui.quick, [8000, 8001, 9000, 11620, 11670].map(Some));
+        // The skill row is the bow's: Rapid Fire, Scatter, Star Arrow, Arrow Rain, Fly.
+        let row = ["rapid_fire", "scatter", "star_arrow", "arrow_rain", "fly"];
+        let row = row.map(|key| Some(data::get().skills[key].kind));
+        assert_eq!(game.ui.quick, row);
 
         game.gm_action(Action::Preset(Preset::Maxed), 0.0);
         assert_eq!(game.ui.inv.worn(Gear::Right), Some(bow));

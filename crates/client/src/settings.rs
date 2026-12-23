@@ -139,7 +139,6 @@ pub(crate) enum Action {
     Turn,
     Charge,
     Attack,
-    Secondary,
     PickUp,
     Sit,
     Ride,
@@ -183,14 +182,6 @@ const CONTROLS: &[(Action, &str, Binding)] = {
         (Step(ArrowLeft), "bind_left", key(ArrowLeft)),
         (Step(ArrowRight), "bind_right", key(ArrowRight)),
         (Attack, "bind_attack", key(KeyA)),
-        (
-            Secondary,
-            "bind_xp",
-            Binding {
-                button: Button::Mouse(MouseButton::Right),
-                modifier: Modifier::Plain,
-            },
-        ),
         (PickUp, "bind_pick_up", key(KeyF)),
         (Sit, "bind_sit", key(Space)),
         (Ride, "bind_ride", key(KeyG)),

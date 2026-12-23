@@ -96,8 +96,6 @@ pub struct Peer {
     pub numbers: Vec<ZoomNum>,
     /// One-shot effects on it, from when.
     pub fx: Vec<(&'static str, f64)>,
-    /// Soul Shackle holds it until then.
-    pub shackled: f64,
 }
 
 /// `C3DTaskNpc::Draw`: 33 ms (`0x21`) per frame.
@@ -628,7 +626,7 @@ impl Online {
             None if h.charging() => (h.cell, Step::Charge),
             None => (
                 h.cell,
-                if !h.dead() && h.run && h.defensive_stance.is_none() {
+                if !h.dead() && h.run {
                     Step::Run
                 } else {
                     Step::Walk
@@ -748,29 +746,20 @@ impl Game {
     }
 
     /// Asks the server to make the hero this, as a game master may.
-    pub(crate) fn send_become(
-        &mut self,
-        profession: u8,
-        level: u32,
-        exp: u64,
-        hp: u32,
-        mp: u32,
-        xp: u32,
-    ) {
+    pub(crate) fn send_become(&mut self, profession: u8, level: u32, exp: u64, hp: u32, mp: u32) {
         self.send_command(net::Command::Become {
             profession,
             level,
             exp,
             hp,
             mp,
-            xp,
         });
     }
 
     /// The hero as it is, for a script to change one thing of it.
-    pub(crate) fn become_as_is(&mut self) -> (u8, u32, u64, u32, u32, u32) {
+    pub(crate) fn become_as_is(&mut self) -> (u8, u32, u64, u32, u32) {
         let h = &self.hero;
-        (h.profession.0, h.level, h.exp, h.hp, h.mp, h.xp)
+        (h.profession.0, h.level, h.exp, h.hp, h.mp)
     }
 
     pub(crate) fn fatal_attack(&mut self, id: u32, cell: IVec2, facing: f32, now: f64) {
@@ -938,50 +927,6 @@ impl Game {
         }
     }
 
-    fn counter_visual(&mut self, by: u32, id: u32, now: f64) {
-        let target = if id == self.online.id {
-            &self.hero
-        } else if let Some(p) = self.online.peers.iter().find(|p| p.id == id) {
-            &p.hero
-        } else {
-            return;
-        };
-        let (cell, to) = (target.cell, target.pos);
-        // CScapegoat::SetTargetPlayer places the copy one cell behind its opponent.
-        let angle = (target.dir() as f32 * 45. - 45.).to_radians();
-        let behind = self
-            .world
-            .cell_to_world(cell - Vec2::new(angle.cos(), -angle.sin()).round().as_ivec2());
-        let Some((hero, model)) = self.online.actor_mut(by, &mut self.hero, &mut self.model) else {
-            return;
-        };
-        let mut origin = hero.pose(now, model, &self.vfs, &self.db);
-        origin.facing_deg = role::facing(to - origin.feet);
-        let look = if self.rng.below(3) == 0 { 812 } else { 810 };
-        let Ok(mut decoy) = Model::decoy(&self.vfs, &self.db, look) else {
-            return;
-        };
-        let fall = decoy.frames(&self.vfs, &self.db, 330) as f32;
-        let gone = fall + decoy.frames(&self.vfs, &self.db, 331) as f32;
-        let switch = model.frames(&self.vfs, &self.db, 909) as f32;
-        let strike = switch + model.frames(&self.vfs, &self.db, 910) as f32;
-        let end = strike + model.frames(&self.vfs, &self.db, 401) as f32;
-        let facing = role::facing(to - behind);
-        self.counters.push(crate::Counter {
-            by,
-            start: now,
-            decoy,
-            origin,
-            behind,
-            facing,
-            switch,
-            strike,
-            end,
-            fall,
-            gone,
-        });
-    }
-
     fn level_up(&mut self, target: Option<crate::Target>, now: f64) {
         self.hit_fx.push((target, "LevelUp".into(), now));
         self.sound.impact(&self.vfs, "sound/LevelUp.wav", now);
@@ -1028,10 +973,7 @@ impl Game {
                 p.numbers.push(number);
             }
         }
-        let counter = matches!(impact, Damage(_))
-            && matches!(spell, Some((crate::skill::COUNTER_KILL_ID, _)));
-        if (counter
-            || by != self.online.id
+        if (by != self.online.id
             || spell.is_some_and(|(id, _)| self.ui.magics.get(&id).is_some_and(|m| m.passive())))
             && !matches!(impact, Displace { .. })
             && let Some((spell, level)) = spell
@@ -1040,7 +982,7 @@ impl Game {
         }
         if mine {
             if (self.hero.dead() || self.hero.hp == 0)
-                && !matches!(impact, Cleanse { .. } | Displace { .. })
+                && !matches!(impact, Cleanse | Displace { .. })
             {
                 return;
             }
@@ -1062,22 +1004,18 @@ impl Game {
                     );
                 }
             }
-        } else if let Some(p) = self.online.peer_mut(id) {
-            match impact {
-                Cleanse { shackle: true } => p.shackled = 0.0,
-                Displace { cell, motion } => {
-                    p.hero.displace(
-                        IVec2::from_array(cell),
-                        motion,
-                        now,
-                        &self.world,
-                        &self.vfs,
-                        &self.db,
-                        &mut p.model,
-                    );
-                }
-                _ => {}
-            }
+        } else if let Some(p) = self.online.peer_mut(id)
+            && let Displace { cell, motion } = impact
+        {
+            p.hero.displace(
+                IVec2::from_array(cell),
+                motion,
+                now,
+                &self.world,
+                &self.vfs,
+                &self.db,
+                &mut p.model,
+            );
         }
     }
 
@@ -1474,7 +1412,6 @@ impl Game {
             Down::FatalStrike { id, cell, facing } => {
                 self.fatal_attack(id, IVec2::from_array(cell), facing, now)
             }
-            Down::Countered { by, target } => self.counter_visual(by, target, now),
             Down::Dodged { id, .. } | Down::Blocked { id } => {
                 let dodge = if let Down::Dodged { facing, .. } = msg {
                     Some(facing)
@@ -1867,30 +1804,6 @@ impl Game {
                         .start_pick(now, &self.vfs, &self.db, &mut self.model);
                 }
             }
-            Down::Shackled { id, by, secs } => {
-                let effect = if secs > 0 {
-                    crate::SHACKLE_HIT
-                } else {
-                    crate::SHACKLE_MISS
-                };
-                let until = now + f64::from(secs) * 1000.0;
-                if id == o.id {
-                    if secs > 0 {
-                        self.status.shackled_until = until;
-                        self.hero.halt();
-                    }
-                    self.hit_fx.push((None, effect.into(), now));
-                } else if let Some(p) = o.peer_mut(id) {
-                    if secs > 0 {
-                        p.shackled = until;
-                        p.hero.halt();
-                    }
-                    p.fx.push((effect, now));
-                }
-                if let Some(p) = o.peer_mut(by) {
-                    p.fx.push((crate::SHACKLE_CAST, now));
-                }
-            }
             Down::SteedAppear {
                 owner,
                 name,
@@ -1974,7 +1887,6 @@ impl Game {
                 cell,
                 gesture,
                 dead,
-                shackle_ms,
                 effects,
                 infamy,
             } => {
@@ -2021,7 +1933,6 @@ impl Game {
                     bubble: None,
                     numbers: Vec::new(),
                     fx: Vec::new(),
-                    shackled: now + f64::from(shackle_ms),
                 });
             }
             Down::GuardChase { id, on: true } => {
@@ -2057,7 +1968,6 @@ impl Game {
                 self.casts.retain(|c| c.replay != Some(id) || c.land <= now);
                 self.combo_images.retain(|(by, ..)| *by != id);
                 if let Some(p) = o.peer_mut(id) {
-                    p.shackled = 0.0;
                     p.hero.effects = Default::default();
                     p.hero.die(now);
                 }
@@ -2067,7 +1977,6 @@ impl Game {
             }
             Down::Revived(id) => {
                 if let Some(p) = o.peer_mut(id) {
-                    p.shackled = 0.0;
                     p.hero.revive(now);
                 }
             }
@@ -2366,8 +2275,8 @@ mod tests {
             return;
         };
         g.apply(net::Down::Entered(g.world.id), 0.);
-        for key in ["revive", "pray", "restore"] {
-            let skill = data::get().skills[key].kind;
+        {
+            let skill = data::get().skills["pray"].kind;
             g.apply(
                 net::Down::SpellEffect {
                     id: g.online.id,
@@ -2411,61 +2320,6 @@ mod tests {
     }
 
     #[test]
-    fn counter_kill_substitutes_a_decoy_without_moving_or_locking_the_hero() {
-        let Some(mut g) = crate::test_game() else {
-            return;
-        };
-        g.apply(net::Down::Entered(g.world.id), 0.);
-        g.become_class(3, crate::gm::Preset::Maxed);
-        let origin = g.hero.cell;
-        let step = glam::IVec2::new(1, -1);
-        g.apply(
-            net::Down::Appear {
-                donated: 0,
-                flower_mark: None,
-                id: 2,
-                name: "Rival".into(),
-                role: net::Role::Player,
-                profession: 10,
-                level: 1,
-                look: g.hero_look(),
-                face: 0,
-                spouse: None,
-                cell: (origin + step).to_array(),
-                gesture: 0,
-                dead: false,
-                shackle_ms: 0,
-                effects: Default::default(),
-                infamy: Default::default(),
-            },
-            0.,
-        );
-        g.apply(
-            net::Down::Acted {
-                id: 2,
-                action: 401,
-                facing: -450.,
-                gap: 800.,
-            },
-            100.,
-        );
-        g.apply(
-            net::Down::Countered {
-                by: g.online.id,
-                target: 2,
-            },
-            400.,
-        );
-        let c = &g.counters[0];
-        assert_eq!(c.behind, g.world.cell_to_world(origin + step * 2));
-        assert_eq!(g.hero.cell, origin);
-        assert!(!g.hero.busy());
-        assert!(g.hero_numbers.is_empty());
-        g.update(400. + 33. * f64::from(c.end.max(c.gone)));
-        assert!(g.counters.is_empty());
-    }
-
-    #[test]
     fn a_targeted_miss_survives_the_cast_ending() {
         let Some(mut g) = crate::test_game() else {
             return;
@@ -2473,7 +2327,7 @@ mod tests {
         g.apply(
             net::Down::Miss {
                 by: 2,
-                skill: crate::skill::ARCHER_BANE,
+                skill: crate::skill::POISON_STAR,
                 level: 0,
                 aim: net::Aim::Role(net::Target::Hero(g.online.id)),
             },
@@ -2574,7 +2428,6 @@ mod tests {
                 cell: cell.to_array(),
                 gesture: 0,
                 dead: false,
-                shackle_ms: 0,
                 effects: Default::default(),
                 infamy: Default::default(),
             },

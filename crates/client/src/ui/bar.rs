@@ -143,15 +143,11 @@ pub(super) fn write(file: &Path, text: String) {
 }
 
 impl Ui {
-    /// Takes the skill row kept in `file`, of the skills `known`, and keeps it there from now on.
-    pub fn keep_skills_in(&mut self, file: PathBuf, known: &[skill::Skill]) {
+    /// Takes the choices for the skill row kept in `file`, and keeps them there from now on.
+    pub fn keep_skills_in(&mut self, file: PathBuf) {
         if let Ok(text) = std::fs::read_to_string(&file) {
             let mut ids = text.split_whitespace();
-            self.quick = std::array::from_fn(|_| {
-                let id = ids.next()?.parse().ok()?;
-                let known = known.iter().any(|s| s.id == id);
-                (known && self.slottable(id)).then_some(id)
-            });
+            self.choice = std::array::from_fn(|_| ids.next()?.parse().ok());
         }
         self.quick_file = Some(file);
     }
@@ -159,7 +155,7 @@ impl Ui {
     pub(crate) fn store_skills(&self) {
         if let Some(file) = &self.quick_file {
             let ids = self
-                .quick
+                .choice
                 .map(|s| s.map_or("-".into(), |id| id.to_string()));
             write(file, ids.join(" "));
         }
@@ -277,7 +273,7 @@ impl Ui {
                 .find(|&i| self.inv.bag[i].is_some_and(|s| s.id == id) && !self.offered(i))
                 .and_then(|i| self.use_bagged(i, id))
                 .unwrap_or(Hit::Handled),
-            Some(Quick::Skill(id)) => Hit::XpSpell(id),
+            Some(Quick::Skill(id)) => Hit::Spell(id),
             Some(Quick::SwapGear) => self.swap_sets(),
             None => Hit::Handled,
         }
@@ -561,32 +557,6 @@ mod tests {
         ui.bar.chooser = Some(5);
         ui.activate("take skill:7003");
         assert_eq!((ui.bar.slots[5], ui.bar.chooser), (None, None));
-    }
-
-    #[test]
-    fn the_skill_row_keeps_its_order_as_skills_come_and_go() {
-        let Some(mut game) = crate::test_game() else {
-            return;
-        };
-        let (ui, hero) = (&mut game.ui, &mut game.hero);
-        let skills = |ids: &[u32]| {
-            let skill = |&id| skill::Skill { id, level: 0 };
-            ids.iter().map(skill).collect::<Vec<_>>()
-        };
-        (ui.quick, hero.skills) = (Default::default(), Vec::new());
-        crate::teach(hero, ui, skills(&[1000, 1001]));
-        let file = std::env::temp_dir().join(format!("fetih-skills-{}", std::process::id()));
-        ui.keep_skills_in(file.clone(), &hero.skills);
-        ui.set_slot(3, 1000);
-        ui.set_slot(0, 1001);
-        crate::teach(hero, ui, skills(&[1000, 1001, 1002]));
-        let row = [Some(1001), Some(1002), None, Some(1000), None];
-        assert_eq!(ui.quick, row);
-        // The next time the hero comes in.
-        ui.quick = Default::default();
-        ui.keep_skills_in(file.clone(), &skills(&[1000, 1002]));
-        assert_eq!(ui.quick, [None, Some(1002), None, Some(1000), None]);
-        std::fs::remove_file(file).unwrap();
     }
 
     #[test]

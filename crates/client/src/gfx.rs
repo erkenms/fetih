@@ -175,13 +175,6 @@ pub struct Frame {
     snap_origin: Option<(Vec2, Vec2)>,
 }
 
-#[derive(Clone, Copy, PartialEq)]
-pub enum XpPhase {
-    Charging,
-    Ready,
-    Active,
-}
-
 impl Frame {
     /// Its draw calls and triangles.
     pub fn counts(&self) -> (usize, usize) {
@@ -357,20 +350,16 @@ impl Frame {
         self.shaded_quad(Kind::Orb, pos, size, [-1.0, -1.0, 1.0, 1.0], params);
     }
 
-    pub fn xp_liquid(&mut self, pos: Vec2, size: Vec2, ratio: f32, phase: XpPhase, time: f32) {
+    pub fn xp_liquid(&mut self, pos: Vec2, size: Vec2, ratio: f32, time: f32) {
         let end = size.x * ratio;
         let width = size.x;
-        let size = if phase == XpPhase::Ready {
-            size
-        } else {
-            Vec2::new((end + 16.0).min(width), size.y)
-        };
+        let size = Vec2::new((end + 16.0).min(width), size.y);
         self.shaded_quad(
             Kind::XpLiquid,
             pos,
             size,
             [0.0, -1.0, size.x, 1.0],
-            [end, width, time, phase as u8 as f32],
+            [end, width, time, 0.0],
         );
     }
 
@@ -5897,16 +5886,8 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
 fn fs_xp_liquid(i: Out) -> @location(0) vec4<f32> {
     let p = i.uv;
     let end = i.color.r;
-    let x = p.x / i.color.g;
     let t = i.color.b;
-    let ready = i.color.a > 0.5 && i.color.a < 1.5;
-    let casting = i.color.a > 1.5;
-    let gold = vec3<f32>(0.84, 0.40, 0.062);
-    let hot = vec3<f32>(1.0, 0.64, 0.14);
-    let breath = 0.5 + 0.5 * sin(t * 2.4);
-    let front = abs(2.0 * x - 1.0) - t * 2.8;
-    let ignite = 1.0 - smoothstep(-0.18, 0.08, front);
-    let hue = select(select(gold, hot, ready), mix(hot, vec3<f32>(0.94, 0.028, 0.012), ignite), casting);
+    let hue = vec3<f32>(0.84, 0.40, 0.062);
 
     // Light refracts along the tube and pools at the curved leading edge.
     let lens = sqrt(max(1.0 - p.y * p.y, 0.0));
@@ -5914,35 +5895,24 @@ fn fs_xp_liquid(i: Out) -> @location(0) vec4<f32> {
     let aa = max(fwidth(p.x) * 0.6, 0.5);
     let wall = 1.0 - smoothstep(0.63, 1.0, abs(p.y));
     let body = smoothstep(-aa, aa, edge) * wall;
-    let drift = select(-0.065, 0.10, casting);
     let q = vec2<f32>(p.x * 0.006, p.y * 0.14);
     let current = orb_fbm(q * 0.72 + vec2<f32>(3.7 - t * 0.035, t * 0.055));
-    let flow = orb_fbm(q + vec2<f32>(t * drift, current * 0.85 - t * 0.045));
+    let flow = orb_fbm(q + vec2<f32>(t * -0.065, current * 0.85 - t * 0.045));
     let glints = smoothstep(0.23, 0.78, mix(flow, current, 0.32));
     let reflection_y = (p.y + 0.40 + (current - 0.5) * 0.24) / 0.34;
     let reflection = exp(-reflection_y * reflection_y);
     let meniscus = exp(-abs(edge) * 0.37);
-    let glow = select(0.14 + 0.025 * sin(t * 1.4), 0.0, ready || casting)
+    let glow = (0.14 + 0.025 * sin(t * 1.4))
         * smoothstep(0.0, 12.0, end) * exp(-abs(edge) * 0.075);
     let light = 0.22 + 0.39 * lens + 0.42 * glints + glow;
     var lit = hue * (light + 0.27 * reflection) + vec3<f32>(1.0, 0.92, 0.73)
         * (reflection * (0.10 + 0.22 * glints) + meniscus * 0.44 + glow * lens);
-    if ready {
-        let sweep = exp(-abs(x - (t * 1.25 - 0.12)) * 13.0);
-        lit += vec3<f32>(1.0, 0.87, 0.46) * lens * (0.10 + 0.14 * breath + 0.76 * sweep);
-    } else if casting {
-        let embers = glints * glints * (0.11 + 0.22 * lens);
-        let flare = exp(-abs(front) * 8.0) + exp(-abs(edge) * 0.085) * lens;
-        lit += vec3<f32>(1.0, 0.34, 0.035) * (embers + flare * 0.82);
-    }
     let spill = (1.0 - body) * (1.0 - smoothstep(0.0, 15.0, abs(edge))) * wall * (0.18 + glow);
-    // Keep a dim amber reservoir behind the ready window's retreating highlight.
-    let reserve = select(0.0, (wall - body - spill) * 0.85, ready);
-    let alpha = body + spill + reserve;
+    let alpha = body + spill;
     // The brass casts a shadow at the fixed ends, independent of the moving fill.
     let rim = min(p.x, i.color.g - p.x);
     let shadow = 0.82 * exp(-rim / 9.0);
-    let light_sum = lit * body + hue * spill + gold * reserve * (0.32 + 0.24 * reflection);
+    let light_sum = lit * body + hue * spill;
     return vec4<f32>(light_sum * (1.0 - shadow) / max(alpha, 0.001), alpha);
 }
 "#;

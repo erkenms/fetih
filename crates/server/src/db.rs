@@ -358,7 +358,7 @@ impl Db {
     pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
         self.0
             .query_row(
-                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
+                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, 0, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
                     subclasses, study, bank, body, tree, donated, face, hair, spouse, last_booth, gift_day
                  FROM hero WHERE name = ?1",
@@ -391,7 +391,6 @@ impl Db {
                         donated: r.get(23)?,
                         gift_day: r.get(28)?,
                         died_at: r.get(10)?,
-                        shackled_until: r.get(11)?,
                         protected_until: r.get(12)?,
                         pk_points: r.get(15)?,
                         pk_mode: net::PkMode::from_number(r.get(16)?).unwrap_or_default(),
@@ -499,11 +498,11 @@ impl Db {
     fn write_hero(tx: &Transaction<'_>, hero: &net::Hero) -> Result<()> {
         tx.execute(
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
-                died_at = ?10, shackled_until = ?11, protected_until = ?12, profession = ?13, skills = ?14,
-                pk_points = ?15, pk_mode = ?16, alt_on = ?17, subclasses = ?18,
-                study = ?19, bank = ?20, tree = ?21, donated = ?22, face = ?23, hair = ?24, spouse = ?25, last_booth = ?26, gift_day = ?27 WHERE name = ?1",
+                died_at = ?10, shackled_until = 0, protected_until = ?11, profession = ?12, skills = ?13,
+                pk_points = ?14, pk_mode = ?15, alt_on = ?16, subclasses = ?17,
+                study = ?18, bank = ?19, tree = ?20, donated = ?21, face = ?22, hair = ?23, spouse = ?24, last_booth = ?25, gift_day = ?26 WHERE name = ?1",
             params![hero.name, hero.level, hero.exp as i64, hero.map.key(), hero.cell[0], hero.cell[1], hero.hp, hero.mp, hero.silver,
-                hero.died_at, hero.shackled_until, hero.protected_until, hero.profession,
+                hero.died_at, hero.protected_until, hero.profession,
                 skill_list(&hero.skills), hero.pk_points, hero.pk_mode.number(), hero.alt_on,
                 subclass_list(&hero.subclasses),
                 hero.subclasses.study as i64, postcard::to_stdvec(&hero.bank)?, tree_list(&hero.tree), hero.donated, hero.face, hero.hair, hero.spouse.as_deref().unwrap_or(""), postcard::to_stdvec(&hero.last_booth)?, hero.gift_day],
@@ -651,7 +650,7 @@ mod account_tests {
         (hero.level, hero.exp, hero.hp, hero.mp) = (99, u64::from(u32::MAX) * 8, 1234, 56);
         (hero.silver, hero.donated) = (2_000_000_000, 40_000_000_000);
         (hero.map, hero.cell) = (net::MapId::by_key("desert_city").unwrap(), [549, 654]);
-        (hero.died_at, hero.shackled_until, hero.protected_until) = (1, 2, 1_900_000_000_000);
+        (hero.died_at, hero.protected_until) = (1, 1_900_000_000_000);
         (hero.pk_points, hero.pk_mode) = (30, net::PkMode::Team);
         (hero.face, hero.hair) = (7, 415);
         hero.spouse = Some("İpek".into());

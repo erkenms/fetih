@@ -510,10 +510,6 @@ impl Model {
         Self::simple(vfs, db, look, spec.simple_id, &motions)
     }
 
-    pub fn decoy(vfs: &Vfs, db: &RoleDb, look: u32) -> Result<Self> {
-        Self::simple(vfs, db, look, look, &[])
-    }
-
     pub fn has_clip(&self, action: u32) -> bool {
         self.clips.get(&action).is_some_and(Option::is_some)
     }

@@ -3,47 +3,35 @@
 
 [cyclone]
 name = "Cyclone"
-about = "XP skill. Doubles your movement speed and makes you attack faster for {secs} seconds."
-
-[accuracy]
-name = "Accuracy"
-about = "XP skill. Triples your chance to get past an enemy's dodge for {secs} seconds."
+about = "You move and strike faster for {secs} seconds."
 
 [hercules]
 name = "Hercules"
-about = "Need 2 one-handed weapons (including Trojan's Epic Weapon) in both hands to cast. Cause {share}% damage on all targets within {range} paces. Cost: 30 Stamina."
-
-[spirit_healing]
-name = "SpiritHealing"
-about = "Recovers {power} of your HP."
+about = "Spin and strike all enemies within {range} paces for {share}% damage."
 
 [fast_blade]
 name = "FastBlade"
-about = "Equip a blade or Trojan Epic Weapon to cast. Attack all targets within {range} paces in a row. Cause {share}% damage on each target. Cost: 20 Stamina."
+about = "With a blade: strike all enemies in a line of {range} paces for {share}% damage."
 
 [scent_sword]
 name = "ScentSword"
-about = "Equip a sword or Trojan Epic Weapon to cast. Attack all targets within {range} paces in a row. Cause {share}% damage on each target. Cost: 20 Stamina."
-
-[cruel_shade]
-name = "CruelShade"
-about = "Takes {share}% of the target's current HP, from up to {distance} paces."
+about = "With a sword: strike all enemies in a line of {range} paces for {share}% damage."
 
 [super_cyclone]
 name = "SuperCyclone"
-about = "XP skill. Boosts the caster's movement and attack speed, and halves the cost of Stamina required by other skills. Last for {secs} seconds. Note: Cannot recover XP while in use."
+about = "For {secs} seconds your weapons become Cross Sabers: you move and strike faster, for {share}% damage, and can cast FatalCross and TwilightDance."
 
 [fatal_cross]
 name = "FatalCross"
-about = "Active skill. Trojan's Epic Weapon only. Equip 2 Epic Weapons and throw the Cross Saber in target direction, inflicting {share}% of normal damage on all the targets within {range} paces along its attack path. Cost: 25 Stamina."
+about = "While SuperCyclone lasts: throw a Cross Saber that strikes all enemies in its way for {share}% damage."
 
 [mortal_strike]
 name = "MortalStrike"
-about = "Passive skill. Equip 2 Trojan's Epic Weapons to cast. While attacking, the caster has a {percent}% chance to cause {share}% of normal damage on human targets within a certain range. {share}% damage to monsters."
+about = "Passive. While SuperCyclone lasts, your blows have a {percent}% chance to strike all enemies in front of you for {share}% damage."
 
 [twilight_dance]
 name = "TwilightDance"
-about = "Trojan's Epic Weapon only. Equip 2 Epic Weapons and cast {times} waves of blade cyclone in a row, inflicting more damage on all the targets within range with each wave. The cyclone vanishes if the caster dies. Cooldown: {cool} seconds. No Stamina cost."
+about = "While SuperCyclone lasts: send out {times} waves of blades, each stronger than the one before."
 
 [phoenix]
 name = "Phoenix"
@@ -67,51 +55,35 @@ about = "Passive skill. Must have an axe equipped. Grants you a {percent}% chanc
 
 [dragon_whirl]
 name = "DragonWhirl"
-about = "Attack a location within {distance} paces. Causes {share}% damage on all targets within {range} paces of the site. Costs 30 Stamina."
+about = "Leap up to {distance} paces and strike all enemies within {range} paces of where you land for {share}% damage."
 
 [breath_focus]
 name = "BreathFocus"
-about = "Passive skill. If fails to hit the target with a random active skill (excludes Reborn skills), the caster has a {percent}% chance to recover Stamina."
+about = "Passive. A skill that misses has a {percent}% chance to give back half its mana."
 
 [superman]
 name = "Superman"
-about = "XP skill. Increases the damage on monsters by 10 times while under XP status."
-
-[shield]
-name = "Shield"
-about = "XP skill. Raises your physical defense to {share}% for {secs} seconds."
-
-[roar]
-name = "Roar"
-about = "XP skill. Fills the XP of all your teammates in sight."
+about = "Your blows deal {share}% damage for {secs} seconds."
 
 [dash]
 name = "Dash"
-about = "Must have a shield equipped. Inflicts {share}% damage on a target beside you and knocks it 2 paces back."
+about = "With a shield: strike an enemy beside you for {share}% damage and knock it 2 paces back."
 
 [flying_moon]
 name = "FlyingMoon"
-about = "XP skill. Attacks a single target from up to {distance} paces. M-Attack: +{power}."
+about = "Strike an enemy up to {distance} paces away for {share}% damage."
 
 [iron_shirt]
 name = "IronShirt"
-about = "XP skill. Raises your physical defense to {share}% for {secs} seconds."
+about = "Your defense is {share}% for {secs} seconds."
 
 [shield_block]
 name = "ShieldBlock"
-about = "Increase the shield block rate by {power}%. Cost: 50 SP. Duration: {secs} seconds."
-
-[defensive_stance]
-name = "DefensiveStance"
-about = "Must have a shield equipped. Switches you to a defensive stance (you can't jump, run or ride), and grants you {share}% P-Def for {secs} seconds. Use it again to cancel the effect. Can't be used in the clan war."
-
-[magic_defender]
-name = "MagicDefender"
-about = "Must have a shield equipped. Activates a magic shield that protects you and any teammates inside from magic attacks. Attackers over 20 BP higher than the caster will penetrate the shield. Movement will disrupt the skill. Cooldown: {cool} seconds."
+about = "With a shield: block {power}% more blows for {secs} seconds."
 
 [charging_vortex]
 name = "ChargingVortex"
-about = "Equip a 2-handed weapon and ride on a steed with a Riding Crop to cast. Generates a powerful storm within {distance} spaces, causing {share}% damage on all targets within {range} spaces. Cost: 30 SP."
+about = "With a two-handed weapon: charge up to {distance} paces and strike all enemies within {range} paces for {share}% damage."
 
 [speed_gun]
 name = "SpeedGun"
@@ -135,7 +107,7 @@ about = "Passive skill. Must have a halbert equipped. Grants you a {percent}% ch
 
 [viper_fang]
 name = "ViperFang"
-about = "Equip a Spear to cast. Attack all targets within {range} paces in a row, inflicting {share}% normal damage. Cost: 20 SP."
+about = "With a spear: strike all enemies in a line of {range} paces for {share}% damage."
 
 [perseverance]
 name = "Perseverance"
@@ -143,59 +115,47 @@ about = "A passive skill. Allows you to equip both a 2-handed weapon and a shiel
 
 [reflect]
 name = "Reflect"
-about = "Sends {share}% of the damage you take back to the attacker for {secs} seconds. Cooldown: {cool} seconds. Cost: {mana} MP."
+about = "Return {share}% of the damage you take for {secs} seconds."
 
 [scatter]
 name = "ScatterFire"
-about = "Requires a bow to be equipped. Inflict {share}% normal damage on targets within the range of {range}."
+about = "With a bow: shoot all enemies in front of you for {share}% damage."
 
 [rapid_fire]
 name = "RapidFire"
-about = "Requires a bow to be equipped. Inflict {share}% normal damage."
+about = "With a bow: shoot an enemy several times for {share}% damage in all."
 
 [arrow_rain]
 name = "ArrowRain"
-about = "XP skill. Requires a bow to be equipped. Cast powerful arrows to attack."
-
-[elementary_fly]
-name = "Fly"
-about = "XP skill. Fly for {secs} seconds and dodge physical damage."
-
-[intensify]
-name = "Intensify"
-about = "Requires a bow to be equipped. Inflict {share}% damage on a target."
+about = "With a bow: arrows rain on all enemies within {range} paces for {share}% damage."
 
 [path_of_shadow]
 name = "PathOfShadow"
-about = "Transform yourself into an Oriental Assassin, able to wield the equipped Throwing Knife to deadly purpose. However, you are unable to use skills that require a Bow in this form. Click again to return to normal."
+about = "A knife in your hand makes you an assassin."
 
 [mortal_wound]
 name = "MortalWound"
-about = "Exclusive for Oriental Assassins. Quickly throws several knives at the vital areas of a single target, inflicting {share}% of damage. Cost: 15 Stamina."
-
-[spirit_focus]
-name = "SpiritFocus"
-about = "Exclusive for Oriental Assassins. Channels your inner spirit for 5 seconds to boost your Attack Power to {share}%. Cannot move while charging is in progress. Has added effect when used with Mortal Wound."
+about = "With a knife: throw several knives at an enemy for {share}% damage."
 
 [blistering_wave]
 name = "BlisteringWave"
-about = "Exclusive for Oriental Assassins. Uses ancient magic to super-heat your knives and inflict {share}% of normal damage on all targets within {range} spaces. Cost: 30 SP."
+about = "With a knife: a wave of burning knives strikes all enemies in front of you for {share}% damage."
 
 [dagger_storm]
 name = "DaggerStorm"
-about = "Exclusive for Oriental Assassins. Calls upon fellow assassins to bring down a rain of daggers and inflict {share}% of normal damage on all targets within its attack range. Last for 4 seconds. Cooldown: {cool} seconds."
+about = "With a knife: daggers rain on a spot for 4 seconds and strike all enemies within {range} paces for {share}% damage each time."
 
 [kinetic_spark]
 name = "KineticSpark"
-about = "Exclusive for Oriental Assassins. By focusing chi energy into their hands, the assassin has a {percent}% chance to fragment upon impact and cause extra damage on up to {times} nearby enemies. The damage effect is reduced by 20%, each additional target. Click again to deactivate."
+about = "Passive. With a knife: your blows have a {percent}% chance to leap to {times} more enemies, 20% weaker each time."
 
 [blade_flurry]
 name = "BladeFlurry"
-about = "XP skill. Exclusive for Oriental Assassins. Focus the inner energy for {secs} seconds to enhance the movement speed by 50%. The assassin is able to throw spinning blades in all directions, causing {share}% of damage to all monsters around the caster, while {close}% of normal damage on human targets."
+about = "With a knife: for {secs} seconds you move faster and blades fly out in all directions, for {share}% damage to monsters and {close}% to players."
 
 [fly]
 name = "Fly"
-about = "Requires a bow to be equipped. Fly for {secs} seconds and dodge physical damage. Cost 100 Stamina."
+about = "With a bow: fly for {secs} seconds, out of reach of blows."
 
 [freezing_arrow]
 name = "FreezingArrow"
@@ -207,59 +167,47 @@ about = "Passive skill. Must have a bow equipped. Grants your arrows a {percent}
 
 [star_arrow]
 name = "StarArrow"
-about = "Requires a bow to be equipped. Knocks back a target within a range of {distance} and causes {share}% normal damage. Cost 50 Stamina."
+about = "With a bow: shoot an enemy for {share}% damage and knock it back."
 
 [twofold_blades]
 name = "TwofoldBlades"
-about = "Equip Katanas in both hands to cast. Double hits single target within {range} spaces, inflicting {share}% damage. Cost: 30 Stamina."
-
-[archer_bane]
-name = "ArcherBane"
-about = "This skill will disable the target's Fly skill. Effect: reduce {share}% of target's current HP. The lower battle power than the target's, the less accuracy. Stamina Cost: 35."
+about = "With two katanas: strike an enemy twice for {share}% damage."
 
 [toxic_fog]
 name = "ToxicFog"
-about = "Poisons targets within {range} spaces, reducing {share}% of their current HP every {secs} seconds, {times} times. Cost: 35 Stamina. The wider the BP difference between the caster and the target, the lower the accuracy. Ineffective when the target's HP reaches 1."
+about = "Poison all enemies within {range} paces of a spot: they lose {share}% of their HP each second, {times} times."
 
 [shuriken_vortex]
 name = "ShurikenVortex"
-about = "XP skill. The Ninja will swirl among targets while ejecting Shurikens. Meanwhile, all damage against Ninja will be fixed at 1. Last 20 seconds. Ninja will be unable to jump when using it."
+about = "Spin and throw shurikens at all enemies around you for {share}% damage, {times} times. Blows barely hurt you meanwhile."
 
 [fatal_strike]
 name = "FatalStrike"
-about = "XP Skill. The Ninja will appear near the target when it is activated. Effect: {share}% of normal damage, and last {secs} seconds. Effective against monsters only."
+about = "For {secs} seconds your weapons become epic and your blows flash you to enemies up to {distance} paces away for {share}% damage, once every 5 seconds for each enemy."
 
 [poison_star]
 name = "PoisonStar"
-about = "Make the target unable to use drugs for {secs} seconds. The lower battle power than the target's, the less accuracy. Stamina Cost: 35."
+about = "An enemy player can't use potions for {secs} seconds."
 
 [gaping_wounds]
 name = "GapingWounds"
-about = "Passive skill. Your normal attacks or single-target attack skill (i.e. Super Twofold Blade) will have a {percent}% chance to decrease {share}% of your target's current HP. The chance will double when using Super Twofold Blade within 3 paces."
+about = "Passive. Your blows have a {percent}% chance to take {share}% of the enemy's HP, twice the chance with SuperTwofoldBlade."
 
 [bloody_scythe]
 name = "BloodyScythe"
-about = "Equip a Scythe to cast. Attack all targets within {range} spaces in a row, inflicting {share}% damage. Cost: 20 Stamina."
+about = "With a scythe: strike all enemies within {range} paces for {share}% damage."
 
 [mortal_drag]
 name = "MortalDrag"
-about = "Equip a scythe or Ninja's Epic Weapon to cast. Hook a target and swing them {distance} paces behind you, causing {share}% damage. Costs 20 Stamina. Cooldown: {cool} seconds. If the caster's BP is higher than the target, the skill can't be avoided. Every 1 BP lower than the target will decrease the hit rate by 5%. (Minimum rate: 5%)"
-
-[counter_kill]
-name = "Counter-Kill"
-about = "When activated, you will have a {percent}% chance to summon a scapegoat to bear the attack and cause the opponent {share}% damage of your normal attack. It can be cast only once in 15 seconds."
+about = "With a scythe: hook an enemy up to {distance} paces away and swing it behind you for {share}% damage."
 
 [super_twofold_blade]
 name = "SuperTwofoldBlade"
-about = "Equip 2 Katanas or Ninja's Epic Weapons to cast. Effective Attack Range: {distance} paces. Double hits single target within 3 spaces and inflicts {close}% of normal damage, while it drops to {share}% if the target is beyond 3 paces. Cost: 15 Stamina."
-
-[shadow_clone]
-name = "ShadowClone"
-about = "After casting a skill, Ninja summons a clone to confuse the enemy. The clone moves with the original and attack the enemy, inflicting {share}% of normal damage. Click again to deactivate."
+about = "While FatalStrike lasts: strike an enemy twice, for {close}% damage within 3 paces and {share}% farther away."
 
 [fatal_spin]
 name = "FatalSpin"
-about = "Passive skill. Equip 2 Ninja's Epic Weapons to cast. While attacking, the caster has a {percent}% chance to slay all targets within {distance} paces in a square, causing {share}% of normal damage on human targets. {share}% damage to monsters."
+about = "Passive. While FatalStrike lasts, your blows have a {percent}% chance to strike all enemies within {distance} paces for {share}% damage."
 
 [triple_attack]
 name = "TripleAttack"
@@ -267,59 +215,19 @@ about = "Unique skill for Monks. {percent}% chance to attack monsters 3 times in
 
 [oblivion]
 name = "Oblivion"
-about = "XP skill. Move speed will increase. Inflict 200% damage on targets. For each monster killed within {secs} seconds after the XP skill is activated, the EXP awarded will be increased by 1/2. If all 32 Prayer Beads have changed color within {secs} seconds, the XP skill will end and maximum Exp awarded."
+about = "For {secs} seconds you move and strike faster, and your blows deal {share}% damage."
 
 [whirlwind_kick]
 name = "WhirlwindKick"
-about = "Equip Prayer Beads to cast. Kick all enemies within {range} paces to the air, inflicting {share}% damage. When being hit, the targets cannot move. Effective against flying targets. Cost: 20 SP. Interval: 1.5 seconds."
-
-[tyrant_aura]
-name = "TyrantAura"
-about = "Add +{power} Critical Strike & Skill Critical Strike to team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Elemental Aura at a time."
-
-[fend_aura]
-name = "FendAura"
-about = "Add +{power} Critical Strike & Skill Critical Strike immunity to team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Aura at a time."
+about = "With prayer beads: kick all enemies within {range} paces into the air for {share}% damage."
 
 [serenity]
 name = "Serenity"
-about = "Dispel all adverse status effects on the caster. Cost: 50 SP and {mana} MP. Interval: {cool} seconds."
+about = "Clears poison, stun and all other ailments from you."
 
 [radiant_palm]
 name = "RadiantPalm"
-about = "Equip Prayer Beads to cast. Attack all targets within {distance} paces in a row, inflicting normal damage. Cost: 20 SP."
-
-[tranquility]
-name = "Tranquility"
-about = "Dispel all adverse status effects on a target, living or dead. Cost: 25 SP and {mana} MP. Interval: {cool} seconds."
-
-[soul_shackle]
-name = "SoulShackle"
-about = "Immobilize the soul of a dead fighter and prevent reviving for {secs} seconds. 100% success rate to immobilize the target with lower Battle Power. The success rate will drop by 5% for each 1 point of Battle Power the target has over yours."
-
-[compassion]
-name = "Compassion"
-about = "Dispel all adverse status effects (except for Soul Shackle) on team members within {range} paces. Cost: 75 SP and {mana} MP. Interval: {cool} seconds."
-
-[metal_aura]
-name = "ElementalAuraMetal"
-about = "Add +{power} Metal Resistance to all team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Elemental Aura at a time."
-
-[wood_aura]
-name = "ElementalAuraWood"
-about = "Add +{power} Wood Resistance to all team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Elemental Aura at a time."
-
-[water_aura]
-name = "ElementalAuraWater"
-about = "Add +{power} Water Resistance to all team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Elemental Aura at a time."
-
-[fire_aura]
-name = "ElementalAuraFire"
-about = "Add +{power} Fire Resistance to all team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Elemental Aura at a time."
-
-[earth_aura]
-name = "ElementalAuraEarth"
-about = "Add +{power} Earth Resistance to all team members within {range} paces. Cost: {mana} MP. Each Monk can only cast one type of Elemental Aura at a time."
+about = "With prayer beads: strike all enemies in a line of {distance} paces for {share}% damage."
 
 [celestial]
 name = "Celestial"
@@ -327,7 +235,7 @@ about = "Passive skill. Must have a scepter equipped. Grants you a {percent}% ch
 
 [crippling_palm]
 name = "CripplingPalm"
-about = "Need Prayer Beads in both hands to cast. Pull a single target within {distance} paces to your side, and {percent}% chance to stun them for {secs} seconds. Cost: 40 Stamina. Interval: {cool} seconds. It can't be casted if the target is not within your jump range."
+about = "With two prayer beads: pull an enemy up to {distance} paces away to your side for {share}% damage and stun it for {secs} second."
 
 [windstorm]
 name = "Windstorm"
@@ -335,27 +243,27 @@ about = "A passive skill for pirates only. You'll have a {percent}% chance to hi
 
 [blade_tempest]
 name = "BladeTempest"
-about = "Equip a Rapier to cast. Attack all targets within {close} spaces in a square to inflict {share}% damage and attach a Black Spot (must be learned), and cool down the Eagle Eye. Costs 20 SP."
+about = "With a rapier: dash up to {distance} paces and strike all enemies in your way for {share}% damage. EagleEye is ready again."
 
 [cannon_barrage]
 name = "CannonBarrage"
-about = "XP skill - Inflict {share}% damage on all monsters or 20% normal damage on players within {range} paces, every second (100% damage to Bosses)."
+about = "With a rapier: cannons strike all enemies within {range} paces of a spot for {share}% damage."
 
 [gale_bomb]
 name = "GaleBomb"
-about = "Inflicts {share}% damage on 3 targets within {range} spaces, pushing them back {close} spaces. Cost: 20 SP. Cooldown: {cool} seconds. If the caster's BP is higher than the target, the success rate will be 100%. If not, the rate will drop by 2% for each 1 BP difference (up to 20%)."
+about = "Strike 3 enemies within {range} paces of a spot for {share}% damage and push them {close} paces back."
 
 [eagle_eye]
 name = "EagleEye"
-about = "Cause {share}% of normal damage, requiring {cool} seconds to cool down. If the opponent was attached with Black Spot, the cooldown of Eagle Eye will be reset. Pistol should be equipped."
+about = "With a pistol: shoot an enemy for {share}% damage. Ready again at once if it has a Black Spot."
 
 [scurvy_bomb]
 name = "ScurvyBomb"
-about = "Inflict {share}% damage and {secs}-sec fatigue status (consume 5 more SPs to use skills) to opponents within {range} paces. Consume 20 SPs and need {cool} secs to cool down. If Battle Power is higher than the opponent's, the success rate will be 100%. If not, the rate will drop by 2% for each 1 Battle Power difference (drop by 20% at most)."
+about = "Strike all enemies within {range} paces of a spot for {share}% damage and tire them for {secs} seconds."
 
 [black_spot]
 name = "BlackSpot"
-about = "Passive skill. Have a {percent}% chance to attach Black Spots on opponents for {secs} seconds after causing damage. Cast Eagle Eye on opponents with Black Spots will trigger Adrenaline Rush effect. This status can't be removed."
+about = "Passive. Your blows have a {percent}% chance to put a Black Spot on an enemy for {secs} seconds."
 
 [adrenaline_rush]
 name = "AdrenalineRush"
@@ -363,11 +271,7 @@ about = "Passive skill. When receiving damage, you have a {percent}% chance to e
 
 [blackbeards_rage]
 name = "Blackbeard'sRage"
-about = "XP skill. Hit {times} targets at most each time. Inflict {share}% of normal damage on monsters, {share}% of normal damage on players. Pistol should be equipped."
-
-[krakens_revenge]
-name = "Kraken'sRevenge"
-about = "Attach Black Spots on 3 opponents at most within {range} paces for {secs} seconds. Consume 35 SPs. Casting Eagle Eye on opponents with Black Spot will trigger Adrenaline Rush effect (if learnt)."
+about = "With a pistol: a shot leaps between up to {times} enemies, for {share}% damage each."
 
 [roamer]
 name = "Roamer"
@@ -377,109 +281,57 @@ about = "Passive skill. Must have a whip equipped. Grants you a {percent}% chanc
 name = "Boom"
 about = "Passive skill. Must have a hammer equipped. Grants you a {percent}% chance to stun the target for {secs} seconds."
 
-[meditation]
-name = "Meditation"
-about = "Recovers {power} of your MP."
-
 [thunder]
 name = "Thunder"
-about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}. Cost: {mana} MP."
+about = "Strike an enemy up to {distance} paces away. M-Attack: +{power}."
 
 [cure]
 name = "Cure"
-about = "Recovers {power} HP for you or another character within {distance} paces. Cost: {mana} MP."
-
-[lightning]
-name = "Lightning"
-about = "XP skill. Attacks all targets within {range} paces of you. M-Attack: +{power}."
-
-[fire]
-name = "Fire"
-about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}. Cost: {mana} MP."
-
-[speed_lightning]
-name = "SpeedLightning"
-about = "XP skill. Attacks all targets within {range} paces of you. M-Attack: +{power}."
-
-[revive]
-name = "Revive"
-about = "XP skill. Revives a fallen character within {distance} paces."
-
-[healing_rain]
-name = "HealingRain"
-about = "Recovers {power} HP for you and all teammates within {distance} paces. Cost: {mana} MP."
+about = "Restores {power} HP to you or another character within {distance} paces."
 
 [invisibility]
 name = "Invisibility"
-about = "Makes you invisible for {secs} seconds: monsters and other characters can't strike you. Cost: {mana} MP."
+about = "Enemies can't see or strike you for {secs} seconds."
 
 [pray]
 name = "Pray"
-about = "Revives a fallen character within {distance} paces. Cost: {mana} MP."
-
-[advanced_cure]
-name = "AdvancedCure"
-about = "Recovers {power} HP for you or another character within {distance} paces. Cost: {mana} MP."
-
-[nectar]
-name = "Nectar"
-about = "Recovers {power} HP for you and all teammates within {distance} paces. Cost: {mana} MP."
+about = "Revives a fallen character within {distance} paces."
 
 [volcano]
 name = "Volcano"
-about = "XP skill. Attacks all targets within {range} paces of you. M-Attack: +{power}."
+about = "Strike all enemies within {range} paces of you. M-Attack: +{power}."
 
 [fire_meteor]
 name = "FireMeteor"
-about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}. Cooldown: {cool} seconds. Cost: {mana} MP."
-
-[fire_ring]
-name = "FireRing"
-about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}. Cost: {mana} MP."
+about = "A meteor strikes an enemy up to {distance} paces away. M-Attack: +{power}."
 
 [fire_circle]
 name = "FireCircle"
-about = "Attacks all targets within {range} paces of the spot you aim at. M-Attack: +{power}. Cost: {mana} MP."
-
-[bomb]
-name = "Bomb"
-about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}. Cost: {mana} MP."
-
-[fire_of_hell]
-name = "FireofHell"
-about = "Attack all targets within {range} spaces, increasing M-Attack by {power}. Cost: {mana} MP."
+about = "Strike all enemies within {range} paces of a spot. M-Attack: +{power}."
 
 [tornado]
 name = "Tornado"
-about = "Attacks a single target from up to {distance} paces. M-Attack: +{power}. Cost: {mana} MP."
-
-[restore]
-name = "Restore"
-about = "XP skill. Revives a fallen character within {distance} paces."
+about = "Send a tornado {distance} paces out: it strikes all enemies in its way. M-Attack: +{power}."
 
 [snow]
 name = "Snow"
 about = "Passive Skill. Equip a wand to cast. Has a {percent}% chance of attacking all targets within {range} spaces, causing {share}% damage."
 
-[dragon_tail]
-name = "DragonTail"
-about = "Equip a wand to cast. Attack all targets within {range} paces in a row, inflicting {share}% normal damage. Cost: 20 SP."
-
 [heaven_blade]
 name = "HeavenBlade"
-about = "Summons a spectral sword to attack a single target. +{power} M-Atk. {percent}% Hit Rate. Costs {mana} MP and 30 Stamina."
+about = "A sword of light strikes an enemy up to {distance} paces away. M-Attack: +{power}."
 
 [pervade]
 name = "Pervade"
-about = "Attacks all targets within {range} paces of the spot you aim at. M-Attack: +{power}. Cost: {mana} MP."
+about = "Strike all enemies within {range} paces of a spot. M-Attack: +{power}."
 
 [azure_shield]
 name = "AzureShield"
-about = "Casts a shield over the target and nullifies {power} Dmg for {secs} seconds. Costs {mana} MP and 30 SP."
+about = "A shield on you or another character takes {power} damage for {secs} seconds."
 
 [dispel]
 name = "Dispel"
-about = "Clears poison, stun and all other ailments from you or another character within {distance} paces. Cooldown: {cool} seconds. Cost: {mana} MP."
+about = "Clears poison, stun and all other ailments from you or another character within {distance} paces."
 
 [bless]
 name = "Bless"
@@ -487,7 +339,7 @@ about = "Pray to gather Lucky Time, up to 2 hours; characters beside you gather 
 
 [riding]
 name = "Riding"
-about = "Fixed. Right click to mount your steed. Costs 20 Stamina."
+about = "Mounts your steed, or takes you off it."
 
 [spook]
 name = "Spook"

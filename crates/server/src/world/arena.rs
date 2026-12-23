@@ -180,8 +180,8 @@ impl Player {
     }
 
     /// Whether it can be taken to a fight as it is.
-    fn fit(&self, now: f64) -> bool {
-        !self.dead() && !self.editing && !self.jailed() && !self.shackled(now)
+    fn fit(&self) -> bool {
+        !self.dead() && !self.editing && !self.jailed()
     }
 }
 
@@ -215,7 +215,7 @@ impl World {
                 }
             }
             ArenaAct::Accept => {
-                let fit = self.players[&id].fit(self.now());
+                let fit = self.players[&id].fit();
                 let Some((room, side)) = self.arena.match_of(id) else {
                     return;
                 };
@@ -261,7 +261,7 @@ impl World {
         {
             return Err("arena_need_level");
         }
-        if !p.fit(now) {
+        if !p.fit() {
             return Err("arena_unfit");
         }
         if heroes.iter().any(|&h| self.arena_holds(h)) {
@@ -650,7 +650,7 @@ impl World {
                     let s = &m.sides[i];
                     // One who gave up leaves the other the win, answered yet or not.
                     let answered = s.accepted || gone;
-                    answered && s.heroes.iter().any(|h| self.players[h].fit(now))
+                    answered && s.heroes.iter().any(|h| self.players[h].fit())
                 });
                 match comes {
                     [true, true] => self.start_match(room, now),
@@ -711,7 +711,7 @@ impl World {
         let mut left = Vec::new();
         for side in &mut m.sides {
             side.heroes.retain(|h| {
-                let fit = self.players[h].fit(now);
+                let fit = self.players[h].fit();
                 if !fit {
                     left.push(*h);
                 }
@@ -741,7 +741,7 @@ impl World {
                     scroll: false,
                 });
                 self.relocate(id, map(), cell);
-                self.freshen(id, None, now);
+                self.freshen(id, None);
             }
         }
         for id in sides.iter().flatten().chain(&left) {
@@ -750,7 +750,7 @@ impl World {
     }
 
     /// Nothing ails or helps hero `id` any more; its life and mana are `vitals`, or full.
-    fn freshen(&mut self, id: u32, vitals: Option<(u32, u32)>, now: f64) {
+    fn freshen(&mut self, id: u32, vitals: Option<(u32, u32)>) {
         let p = self.players.get_mut(&id).unwrap();
         let max = p.stats();
         let (hp, mp) = vitals.unwrap_or((max.max_hp, max.max_mp));
@@ -759,7 +759,6 @@ impl World {
         p.fight.cleanse();
         p.fight.status.reset();
         p.fight.praying = false;
-        p.fight.xp_at = now;
         p.dirty = true;
         self.refresh_look(id);
         self.send_me(id);
@@ -786,7 +785,7 @@ impl World {
         if dead {
             self.rise(id, now);
         }
-        self.freshen(id, Some((bout.hp, bout.mp)), now);
+        self.freshen(id, Some((bout.hp, bout.mp)));
         let p = self.players.get_mut(&id).unwrap();
         p.hero.protected_until = now as u64 + PROTECTION_MS;
         Self::save_player(&mut self.db, p);

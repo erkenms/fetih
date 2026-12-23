@@ -2,47 +2,35 @@
 
 [cyclone]
 name = "Kasırga"
-about = "EG yeteneği. {secs} saniye boyunca hareket hızını ikiye katlar, daha hızlı saldırırsın."
-
-[accuracy]
-name = "İsabet"
-about = "EG yeteneği. {secs} saniye boyunca rakiplerin saldırından kaçma şansını üçte bire indirir."
+about = "{secs} saniye boyunca daha hızlı hareket eder ve saldırırsın."
 
 [hercules]
 name = "Herkül"
-about = "Kullanmak için iki elinde aynı silah olmalı. {range} adım içindeki her bir hedefe %{share} hasar verir. Harcanım: 30 DP"
-
-[spirit_healing]
-name = "CanTazeleyici"
-about = "{power} CP'ni tazeler."
+about = "Dönerek {range} adım içindeki tüm düşmanlara %{share} hasar verirsin."
 
 [fast_blade]
 name = "HızlıKılıç"
-about = "Kullanmak için kılıç tut. {range} adım içindeki arka arkaya duran her bir hedefe %{share} hasar yapar. Harcanım: 20 DP"
+about = "Kılıçla: {range} adımlık bir hattaki tüm düşmanlara %{share} hasar verirsin."
 
 [scent_sword]
 name = "UzunPala"
-about = "Kullanmak için pala tut. {range} adım içindeki arka arkaya duran her bir hedefe %{share} hasar yapar. Harcanım: 20 DP"
-
-[cruel_shade]
-name = "ZalimGölge"
-about = "{distance} adıma kadar uzaktaki hedefin mevcut CP'sini %{share} azaltır."
+about = "Palayla: {range} adımlık bir hattaki tüm düşmanlara %{share} hasar verirsin."
 
 [super_cyclone]
 name = "SüperKasırga"
-about = "EG yeteneği. Hareket ve saldırı hızını artırır, diğer yeteneklerin Direnç harcamasını yarıya indirir. {secs} saniye sürer. Not: Etkiliyken EG dolmaz."
+about = "{secs} saniye boyunca silahların Çapraz Pala'ya dönüşür: daha hızlı hareket eder ve saldırırsın, vuruşların %{share} hasar verir, ÖlümcülHaç ve AlacakaranlıkDansı kullanabilirsin."
 
 [fatal_cross]
 name = "ÖlümcülHaç"
-about = "Aktif yetenek. Yalnızca Truvan'ın Destan Silahı ile. İki Destan Silahı kuşanıp Çapraz Pala'yı hedef yönüne fırlat; yolu üzerinde {range} adım içindeki tüm hedeflere %{share} normal hasar verir. Harcanım: 25 Direnç."
+about = "SüperKasırga sürerken: Çapraz Pala fırlatır, yolundaki tüm düşmanlara %{share} hasar verirsin."
 
 [mortal_strike]
 name = "FaniDarbe"
-about = "Pasif yetenek. İki Truvan Destan Silahı kuşanmalısın. Saldırırken %{percent} şansla yakındaki oyunculara %{share} normal hasar verir. Canavarlara %{share} hasar."
+about = "Pasif. SüperKasırga sürerken vuruşların %{percent} şansla önündeki tüm düşmanlara %{share} hasar verir."
 
 [twilight_dance]
 name = "AlacakaranlıkDansı"
-about = "Yalnızca Truvan'ın Destan Silahı ile. İki Destan Silahı kuşanıp art arda {times} kılıç kasırgası dalgası estir; her dalga menzildeki tüm hedeflere daha çok hasar verir. Kullanan ölürse kasırga diner. Soğuma: {cool} saniye. Direnç harcamaz."
+about = "SüperKasırga sürerken: her biri öncekinden güçlü {times} kılıç dalgası gönderirsin."
 
 [phoenix]
 name = "Anka"
@@ -66,51 +54,35 @@ about = "Pasif yetenek. Balta kuşanmalısın. %{percent} şansla hedefi saldır
 
 [dragon_whirl]
 name = "EjderGirdabı"
-about = "{distance} adım içindeki noktaya saldırabilir. Noktanın {range} adımlık dairesi içindeki hedeflere %{share} hasar yapar. 30 Direnç tüketir."
+about = "{distance} adıma kadar atılır, indiğin yerin {range} adım çevresindeki tüm düşmanlara %{share} hasar verirsin."
 
 [breath_focus]
 name = "NefesOdağı"
-about = "Pasif yetenek. Aktif bir yetenek hedefi ıskalarsa (Yeniden Doğuş yetenekleri hariç) %{percent} şansla Direnç geri kazanılır."
+about = "Pasif. Iskalayan bir yetenek %{percent} şansla manasının yarısını geri verir."
 
 [superman]
 name = "Süpermen"
-about = "EG yeteneği. EG durumundayken canavarlara verilen hasarı 10 katına çıkarır."
-
-[shield]
-name = "Kalkan"
-about = "EG yeteneği. {secs} saniye boyunca F-Savunmanı %{share} yapar."
-
-[roar]
-name = "Kükre"
-about = "EG yeteneği. Görüş alanındaki tüm takım arkadaşlarının EG'sini doldurur."
+about = "{secs} saniye boyunca vuruşların %{share} hasar verir."
 
 [dash]
 name = "Savur"
-about = "Kalkan kuşanmalısın. Yanındaki hedefe %{share} hasar verir ve onu 2 adım geri iter."
+about = "Kalkanla: yanındaki düşmana %{share} hasar verir ve onu 2 adım geri itersin."
 
 [flying_moon]
 name = "UçanAy"
-about = "EG yeteneği. {distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}."
+about = "{distance} adıma kadar uzaktaki bir düşmana %{share} hasar verirsin."
 
 [iron_shirt]
 name = "DemirGömlek"
-about = "EG yeteneği. {secs} saniye boyunca F-Savunmanı %{share} yapar."
+about = "{secs} saniye boyunca savunman %{share} olur."
 
 [shield_block]
 name = "KalkanBloğu"
-about = "Kalkan blok oranını %{power} arttırır. Harcanım: 50 DP. Süre: {secs} saniye."
-
-[defensive_stance]
-name = "SavunurDurum"
-about = "Kalkansız yapılamaz. Savunma durumuna sokulacaksınız (zıplayamaz, koşamaz, binemezsiniz) ve {secs} saniye boyunca %{share} F-Savunma verir. Bir daha kullanarak kaldırabilirsiniz. Klan savaşında geçersiz."
-
-[magic_defender]
-name = "BüyüKalkanı"
-about = "Kalkan kuşanmalısın. Seni ve içindeki takım arkadaşlarını büyü saldırılarından koruyan bir büyü kalkanı açar. SG'si senden 20'den fazla yüksek olanlar kalkanı deler. Hareket edersen yetenek bozulur. Soğuma: {cool} saniye."
+about = "Kalkanla: {secs} saniye boyunca %{power} daha çok vuruş bloklarsın."
 
 [charging_vortex]
 name = "CezaiGirdap"
-about = "2 elli silah ve At Tılsımı kuşanıp binek üzerinde kullanılır. {distance} adım içinde güçlü bir fırtına koparır, {range} adım içindeki tüm hedeflere %{share} hasar verir. Harcanım: 30 DP."
+about = "İki elli silahla: {distance} adıma kadar atılır, {range} adım içindeki tüm düşmanlara %{share} hasar verirsin."
 
 [speed_gun]
 name = "HızlıSilah"
@@ -134,7 +106,7 @@ about = "Pasif yetenek. Teber kuşanmalısın. %{percent} şansla önünde {rang
 
 [viper_fang]
 name = "EngerekDişi"
-about = "{range} adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %{share} normal hasar verir. Harcanım: 20 DP. Elde mızrak olmalı."
+about = "Mızrakla: {range} adımlık bir hattaki tüm düşmanlara %{share} hasar verirsin."
 
 [perseverance]
 name = "Azim"
@@ -142,59 +114,47 @@ about = "Pasif yetenek. 2 elli silah ile kalkanı beraber giymene izin verir. 2 
 
 [reflect]
 name = "Yansıtma"
-about = "{secs} saniye boyunca aldığın hasarın %{share} kadarını saldırana geri yollar. Soğuma: {cool} saniye. Harcanım: {mana} MP."
+about = "{secs} saniye boyunca aldığın hasarın %{share} kadarını geri yansıtırsın."
 
 [scatter]
 name = "ÇokluOkAteş"
-about = "Yay kuşanmalısın. {range} adım içindeki hedeflere %{share} normal hasar verir."
+about = "Yayla: önündeki tüm düşmanlara %{share} hasar verirsin."
 
 [rapid_fire]
 name = "HızlıAteş"
-about = "Yay kuşanmalısın. %{share} normal hasar verir."
+about = "Yayla: bir düşmana art arda ok atar, toplam %{share} hasar verirsin."
 
 [arrow_rain]
 name = "OkYağmuru"
-about = "EG yeteneği. Yay kuşanmalısın. Güçlü oklarla saldırır."
-
-[elementary_fly]
-name = "Uç"
-about = "EG yeteneği. {secs} saniye uçar ve fiziksel hasardan korunursun."
-
-[intensify]
-name = "Yoğunlaş"
-about = "Yay kuşanmalısın. Hedefe %{share} hasar verir."
+about = "Yayla: {range} adım içindeki tüm düşmanlara ok yağar, %{share} hasar verirsin."
 
 [path_of_shadow]
 name = "GölgeYolu"
-about = "Kuşandığın Fırlatma Bıçağı'nı ölümcül kullanan bir Doğu Suikastçısı'na dönüşürsün. Bu haldeyken yay isteyen yetenekleri kullanamazsın. Normale dönmek için yeniden tıkla."
+about = "Eline bıçak aldığında suikastçıya dönüşürsün."
 
 [mortal_wound]
 name = "ÖlümcülYara"
-about = "Doğu Suikastçısı'na özel. Tek hedefin can alıcı noktalarına hızla birkaç bıçak fırlatır, %{share} hasar verir. Harcanım: 15 Direnç."
-
-[spirit_focus]
-name = "RuhOdağı"
-about = "Doğu Suikastçısı'na özel. İç gücünü 5 saniye toplayarak Saldırı Gücü'nü %{share} yapar. Güç toplarken hareket edemezsin. Ölümcül Yara ile kullanıldığında ek etkisi vardır."
+about = "Bıçakla: bir düşmana birkaç bıçak fırlatır, %{share} hasar verirsin."
 
 [blistering_wave]
 name = "KavurucuDalga"
-about = "Doğu Suikastçısı'na özel. Kadim büyüyle bıçaklarını kızdırır, {range} adım içindeki tüm hedeflere %{share} normal hasar verir. Harcanım: 30 DP."
+about = "Bıçakla: kızgın bıçak dalgası önündeki tüm düşmanlara %{share} hasar verir."
 
 [dagger_storm]
 name = "HançerFırtınası"
-about = "Doğu Suikastçısı'na özel. Suikastçı yoldaşlarını çağırıp hançer yağmuru indirir, menzildeki tüm hedeflere %{share} normal hasar verir. 4 saniye sürer. Soğuma: {cool} saniye."
+about = "Bıçakla: bir noktaya 4 saniye hançer yağar, {range} adım içindeki tüm düşmanlara her seferinde %{share} hasar verir."
 
 [kinetic_spark]
 name = "KinetikKıvılcım"
-about = "Doğu Suikastçısı'na özel. Çi enerjisini ellerinde toplar; bıçaklar isabet edince %{percent} şansla parçalanıp yakındaki en çok {times} düşmana ek hasar verir. Hasar her ek hedefte %20 azalır. Kapatmak için yeniden tıkla."
+about = "Pasif. Bıçakla: vuruşların %{percent} şansla {times} düşmana daha sıçrar, her seferinde %20 zayıflar."
 
 [blade_flurry]
 name = "KılıçSağanağı"
-about = "EG yeteneği. Doğu Suikastçısı'na özel. {secs} saniye boyunca iç enerjini toplayıp hareket hızını %50 artırır. Her yöne dönen bıçaklar fırlatır; çevredeki tüm canavarlara %{share}, oyunculara %{close} normal hasar verir."
+about = "Bıçakla: {secs} saniye boyunca daha hızlı hareket eder, her yöne bıçak saçarsın; canavarlara %{share}, oyunculara %{close} hasar verir."
 
 [fly]
 name = "Uç"
-about = "Yay kuşanmalısın. {secs} saniye uçar ve fiziksel hasardan korunursun. Harcanım: 100 Direnç."
+about = "Yayla: {secs} saniye uçar, vuruşlardan korunursun."
 
 [freezing_arrow]
 name = "DondurucuOk"
@@ -206,59 +166,47 @@ about = "Pasif yetenek. Yay kuşanmalısın. Okların %{percent} şansla hedefi 
 
 [star_arrow]
 name = "YıldızOk"
-about = "Giymek için bir yay ve biraz ok gerekiyor. Mesafe {distance} içerisindeki hedefi deviriyor ve %{share} normal hasar veriyor. 50 Direnç tutuyor."
+about = "Yayla: bir düşmana %{share} hasar verir ve onu geri itersin."
 
 [twofold_blades]
 name = "İkiliKılıç"
-about = "İki elinde de katana olmalı. {range} adım içindeki tek hedefe iki kez vurur, %{share} hasar verir. Harcanım: 30 Direnç."
-
-[archer_bane]
-name = "OkçuKabusu"
-about = "Bu yetenek hedefin Uçma yeteneğini engeller. Etki: Hedefin mevcut CP'si %{share} azalır. Savaş gücün hedeften ne kadar azsa isabet o kadar azalır. Direnç Harcanım: 50."
+about = "İki katanayla: bir düşmana iki kez vurur, %{share} hasar verirsin."
 
 [toxic_fog]
 name = "ZehirliSis"
-about = "{range} adım içindeki hedefleri zehirler; {times} kez, her {secs} saniyede mevcut CP'lerini %{share} azaltır. Harcanım: 35 Direnç. Hedefle aranızdaki SG farkı açıldıkça isabet düşer. Hedefin CP'si 1'e inince etkisi kalmaz."
+about = "Bir noktanın {range} adım çevresindeki tüm düşmanları zehirlersin: {times} kez, her saniye CP'lerinin %{share} kadarını kaybederler."
 
 [shuriken_vortex]
 name = "YıldızGirdabı"
-about = "EG yeteneği. Ninja yıldızlar atarak hedeflerin arasında döner. Aynı zamanda, Ninjalara karşı olan bütün hasar 1'de sabitlenir. 20 Saniye sürer. Ninja bunu kullandığında zıplayamaz."
+about = "Dönerek çevrendeki tüm düşmanlara {times} kez %{share} hasar veren yıldızlar atarsın. Bu sırada vuruşlar sana neredeyse işlemez."
 
 [fatal_strike]
 name = "ÖlümcülVuruş"
-about = "EG yeteneği. Aktive edildiğinde Ninja hedefin yanında belirir. Etki: %{share} normal hasar, {secs} saniye sürer. Sadece canavarlara karşı etkilidir."
+about = "{secs} saniye boyunca silahların destansı olur ve vuruşun seni {distance} adıma kadar uzaktaki düşmanın yanına ışınlar, %{share} hasar verir. Her düşmana 5 saniyede bir kez."
 
 [poison_star]
 name = "ZehirYıldızı"
-about = "{secs} saniyeliğine hedefi ilaç kullanamaz hale getir. Savaş Gücün hedefinkinden ne kadar düşükse isabet o kadar az olur. Direnç Kullanım: 50."
+about = "Bir düşman oyuncu {secs} saniye iksir kullanamaz."
 
 [gaping_wounds]
 name = "YoğunHasar"
-about = "Pasif yetenek. Normal saldırı ile, hedefin geçerli CP'sini %{share} azaltmak için %{percent} şans sağlar. Bu şans İkili Kılıç ile iki katına çıkar."
+about = "Pasif. Vuruşların %{percent} şansla düşmanın CP'sinin %{share} kadarını alır; SüperİkiliKılıç ile şans iki katıdır."
 
 [bloody_scythe]
 name = "KanlıTırpan"
-about = "Tırpan tutulmalı. {range} adım içindeki tüm hedefe saldırır ve her birine %{share} hasar yapar. 30 Direnç tüketir."
+about = "Tırpanla: {range} adım içindeki tüm düşmanlara %{share} hasar verirsin."
 
 [mortal_drag]
 name = "CanKancası"
-about = "Tırpan tutulmalı. Hedefi kancalayarak, arka tarafa {distance} adım ötesine fırlatacak. Böylece %{share} hasar yapar. 20 Direnç tüketir. Soğuma: {cool} saniye. Kullanıcının SG hedefinkinden yüksek ise hedef kurtulamaz. Hedeften düşük olan her SG, yeteneğin vuruş oranını %5 azaltacak. (En düşük oranı: %5)"
-
-[counter_kill]
-name = "KarşıÖlüm"
-about = "Aktif edildiğinde, saldırılardan korunmak için %{percent} oranında bir şamaroğlanı çıkarma şansın ve düşmana %{share} normal hasar verme şansın var. 15 Saniyede 1 kez yapılabilir"
+about = "Tırpanla: {distance} adıma kadar uzaktaki bir düşmanı kancalayıp arkana savurur, %{share} hasar verirsin."
 
 [super_twofold_blade]
 name = "SüperİkiliKılıç"
-about = "İki Katana ya da Ninja Destan Silahı kuşanmalısın. Etkili menzil: {distance} adım. Tek hedefe iki kez vurur; 3 adım içinde %{close}, daha uzakta %{share} normal hasar verir. Harcanım: 15 Direnç."
-
-[shadow_clone]
-name = "GölgeKlon"
-about = "Ninja bir yetenek kullandıktan sonra düşmanı şaşırtmak için klonunu çağırır. Klon onunla birlikte hareket edip saldırır, %{share} normal hasar verir. Kapatmak için yeniden tıkla."
+about = "ÖlümcülVuruş sürerken: bir düşmana iki kez vurursun; 3 adım içinde %{close}, daha uzakta %{share} hasar verir."
 
 [fatal_spin]
 name = "ÖlümcülDönüş"
-about = "Pasif yetenek. İki Ninja Destan Silahı kuşanmalısın. Saldırırken %{percent} şansla {distance} adımlık kare içindeki tüm hedefleri biçer; oyunculara %{share} normal hasar verir. Canavarlara %{share} hasar."
+about = "Pasif. ÖlümcülVuruş sürerken vuruşların %{percent} şansla {distance} adım içindeki tüm düşmanlara %{share} hasar verir."
 
 [triple_attack]
 name = "ÜçlüSaldırı"
@@ -266,59 +214,19 @@ about = "Rahiplere özgü yetenek. Arka arkaya duran canavarlara 3 kere saldırm
 
 [oblivion]
 name = "HafızaKayıp"
-about = "EG yeteneği. Hareket hızını arttırır. Hedefe %200 hasar yapar. Yetenek aktive edildikten sonraki {secs} saniye içinde öldürülen canavarlar için verilecek Tcrb %50 artacak. 32 adet Tespih Boncuğunun, {secs} saniyede renk değiştirmesi, EG yeteneğinin sona yaklaştığını, maks Tcrb verildiğini belirtiyor."
+about = "{secs} saniye boyunca daha hızlı hareket eder ve saldırırsın, vuruşların %{share} hasar verir."
 
 [whirlwind_kick]
 name = "KsırgaTekme"
-about = "Kullanmak için Tespih takman gerekiyor. Yetenek kullanıldığında, savrulup çıkan bir kasırga ile {range} adım mesafedeki hedeflere hasar verir. %{share} hasar yapar. Hedef vurulurken hareket edemez! Harcanım: 20 DP. Uçmakta olan hedefler için etkilidir. Süresi: 1.5 sn."
-
-[tyrant_aura]
-name = "TiranAura"
-about = "{range} adım içindeki tüm takımdaşlarına +{power} puan Kritik Darbe ve yetenek Kritik Darbe kazndırır. Harcanım: {mana}MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
-
-[fend_aura]
-name = "BükülenAura"
-about = "{range} adım içindeki tüm takım arkadaşlarına {power} puan Kritik Darbe ve yetenek Kritik Darbe korunması kazndırır. Harcanım: {mana}MP. Bir Rahip aynı zamanda sadece bir çeşit Aura atabilir."
+about = "Tespihle: {range} adım içindeki tüm düşmanları havaya savurur, %{share} hasar verirsin."
 
 [serenity]
 name = "Sükunet"
-about = "Fırlatıcının tüm olumsuz statü efektlerini giderir. Harcanım: 50 DP ve {mana} MP. Sıklık: {cool} saniye."
+about = "Üzerindeki zehir, afallama ve diğer tüm olumsuz etkileri giderir."
 
 [radiant_palm]
 name = "IşıyanAvuç"
-about = "kullanmak için Tespih takman gerekiyor. {distance} adım içindeki arka arkaya duran hedeflere hasar yapar. %{share} hasar yapar. Harcanım: 20 DP. Yükseltilebilir."
-
-[tranquility]
-name = "Sükunet"
-about = "Canlı yada ölü, hedefin üzerindeki bütün etkileri tersine çevir. Bedel: 25 DP ve {mana} MP. Süre: {cool} saniye."
-
-[soul_shackle]
-name = "RuhPrangası"
-about = "Ölü bir savaşçının ruhunu sabitleyerek dirilmesini {secs} saniye engelleyebilirsiniz. Düşük Savaş Gücüne sahip hedefleri sabitlemede %100 başarı oranı vardır. Hedefin senden her 1 Savaş Gücü puanı yüksek olduğunda başarı oranı %5 düşecektir."
-
-[compassion]
-name = "Şefkat"
-about = "{range} adım içindeki bütün takım üyelerinin tüm olumsuz statü efektlerini (Ruh Prangası hariç) giderir. Harcanım: 75 DP ve {mana}MP. Sıklık: {cool}sn."
-
-[metal_aura]
-name = "DoğalAuraMetal"
-about = "{range} adım içerisindeki bütün takımdaşlara +{power} Metal Direnci kazandırır. Harcanım: {mana} MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
-
-[wood_aura]
-name = "DoğalAuraAhşap"
-about = "{range} adım içerisindeki bütün takımdaşlara +{power} Ahşap Direnci kazandırır. Harcanım: {mana} MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
-
-[water_aura]
-name = "DoğalAuraSu"
-about = "{range} adım içerisindeki bütün takımdaşlara +{power} Su Direnci kazandırır. Harcanım: {mana} MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
-
-[fire_aura]
-name = "DoğalAuraAteş"
-about = "{range} adım içerisindeki bütün takımdaşlara +{power} Ateş Direnci kazandırır. Harcanım: {mana} MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
-
-[earth_aura]
-name = "DoğalAuraToprak"
-about = "{range} adım içerisindeki bütün takımdaşlara +{power} Toprak Direnci kazandırır. Harcanım: {mana} MP. Bir Rahip aynı zamanda sadece bir çeşit Doğal Aura atabilir."
+about = "Tespihle: {distance} adımlık bir hattaki tüm düşmanlara %{share} hasar verirsin."
 
 [celestial]
 name = "Gökçe"
@@ -326,7 +234,7 @@ about = "Pasif yetenek. Kral Asası kuşanmalısın. %{percent} şansla hedefe %
 
 [crippling_palm]
 name = "SakatlayanAvuç"
-about = "Kullanmak için her iki elinde tespih olması gerekiyor. {distance} adım içerisindeki tek hedefi yanına çeker, %{percent} şansla {secs} saniyeliğine şoke eder. Harcanım: 40 Direnç. Sıklık: {cool} saniye. Hedef zıplama mesafende olmadığında kullanılmaz."
+about = "İki tespihle: {distance} adıma kadar uzaktaki bir düşmanı yanına çeker, %{share} hasar verir ve {secs} saniye afallatırsın."
 
 [windstorm]
 name = "Fırtına"
@@ -334,27 +242,27 @@ about = "Sadece korsanlar için olan pasif bir yetenek. %{percent} kombinasyonlu
 
 [blade_tempest]
 name = "KılıçFırtınası"
-about = "Normal saldırının %{share}'ı değerinde etki yapmak için {close} adım (Kare bölgede) uzaklıkta olan rakipleri bıçakla ve Kara Delikleri bağla (eğer öğrenildiyse). 20 Direnç harcar. Kartal Gözünün bekleme Süresini sıfırla. Flöre giyili olmak zorunda."
+about = "Flöreyle: {distance} adıma kadar atılır, yolundaki tüm düşmanlara %{share} hasar verirsin. KartalGözü yeniden hazır olur."
 
 [cannon_barrage]
 name = "TopYağmuru"
-about = "EG yeteneği. Bütün canavarlar (Patronlar üstünde %100 hasar) üstünde %{share} hasar bırak. Her {range} adım ve 2 saniyede oyuncular üzerinde %10 hasar bırak."
+about = "Flöreyle: toplar bir noktanın {range} adım çevresindeki tüm düşmanlara %{share} hasar verir."
 
 [gale_bomb]
 name = "FırtınaBombası"
-about = "{range} adım uzaklıktaki 3 rakibe %{share} hasar verir, ve onları {close} adım geri ittirir. 20 Direnç harcar ve bekleme süresi {cool} saniyedir. Eğer Fırtına Bombasını atanın Savaş Gücü rakibinden yüksekse, başarı oranı %100 olacaktır. Eğer değilse her 1 Savaş Gücünde oran %2 düşecektir. (En fazla %20 düşebilir)."
+about = "Bir noktanın {range} adım çevresindeki 3 düşmana %{share} hasar verir ve onları {close} adım geri itersin."
 
 [eagle_eye]
 name = "KartalGözü"
-about = "Normal hasarın %{share}'i etki yapar ve bekleme süresi {cool} saniyedir. Eğer rakip Kara Deliğe bağlıysa, Kartal Gözünün bekleme süresi sıfırlanır. Tabanca giyili olmak zorundadır."
+about = "Tabancayla: bir düşmana %{share} hasar verirsin. Düşmanda KaraDelik varsa hemen yeniden hazır olur."
 
 [scurvy_bomb]
 name = "AlçakBomba"
-about = "5 Adımlık rakibine %{share} hasar ve {secs} saniyeliğine yorgun hale sok (yetenekleri kullanmada 5 direnç daha fazla harcar). 20 direnç harcar ve {cool} saniye bekleme süresi vardır. Eğer Savaş Gücü rakipten daha fazlaysa başarı oranı %100'dür. Eğer değilse, oran her 1 Savaş Gücü farkı için %2 düşecektir (en fazla %20 düşebilir)."
+about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara %{share} hasar verir ve onları {secs} saniye yorarsın."
 
 [black_spot]
 name = "KaraDelik"
-about = "Pasif Yetenek. Rakiplerine hasar verdikten {secs} saniye sonra %{percent} oranında Kara Deliğe bağlama şansın var. Kara Delikle bağladığın rakiplerinde Kartal Gözü kullandıktan sonra bu Adrenalini tetikleyecektir. Bu durum kaldırılamaz."
+about = "Pasif. Vuruşların %{percent} şansla düşmana {secs} saniyeliğine KaraDelik bırakır."
 
 [adrenaline_rush]
 name = "Adrenalin"
@@ -362,11 +270,7 @@ about = "Pasif yetenek. Hasar alırken, Kartal Gözünün bekleme süresini orta
 
 [blackbeards_rage]
 name = "Karasakal'ınÖfkesi"
-about = "EG yeteneği. En fazla {times} hedefe birden vur. Canavarlar üstünde normal hasarın %{share}'ı, oyuncular üzerinde %{share} değerinde etki yapar. Tabanca giyili olmak zorundadır."
-
-[krakens_revenge]
-name = "Krake'inİntikamı"
-about = "Sana {range} adım uzaklıkta ki 3 rakibine {secs} saniyeliğine Kara Delikleri bağlayabilirsin. 35 Direnç harcar. Rakiplerine karşı Kartal Gözü ile birlikte Kara Deliği kullanmak Adrenalini tetikleyecektir (eğer öğrenildiyse)."
+about = "Tabancayla: atışın en çok {times} düşman arasında sıçrar, her birine %{share} hasar verir."
 
 [roamer]
 name = "Serseri"
@@ -376,109 +280,57 @@ about = "Pasif yetenek. Kamçı kuşanmalısın. %{percent} şansla önündeki y
 name = "Bum"
 about = "Pasif yetenek. Tokmak kuşanmalısın. %{percent} şansla hedefi {secs} saniye afallatır."
 
-[meditation]
-name = "Meditasyon"
-about = "{power} MP'ni tazeler."
-
 [thunder]
 name = "Yıldırım"
-about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
+about = "{distance} adıma kadar uzaktaki bir düşmanı çarparsın. B-Saldırı: +{power}."
 
 [cure]
 name = "Şifa"
-about = "Senin ya da {distance} adım içindeki bir karakterin {power} CP'sini tazeler. Harcanım: {mana} MP."
-
-[lightning]
-name = "Şimşek"
-about = "EG yeteneği. Çevrende {range} adım içindeki tüm hedeflere saldırır. B-Saldırı: +{power}."
-
-[fire]
-name = "Ateş"
-about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
-
-[speed_lightning]
-name = "HızlıŞimşek"
-about = "EG yeteneği. Çevrende {range} adım içindeki tüm hedeflere saldırır. B-Saldırı: +{power}."
-
-[revive]
-name = "Canlan"
-about = "EG yeteneği. {distance} adım içinde ölmüş bir karakteri diriltir."
-
-[healing_rain]
-name = "ŞifaYağmuru"
-about = "Senin ve {distance} adım içindeki tüm takım arkadaşlarının {power} CP'sini tazeler. Harcanım: {mana} MP."
+about = "Senin ya da {distance} adım içindeki bir karakterin {power} CP'sini tazeler."
 
 [invisibility]
 name = "Görünmezlik"
-about = "{secs} saniye görünmez olursun; canavarlar ve diğer karakterler sana vuramaz. Harcanım: {mana} MP."
+about = "{secs} saniye boyunca düşmanlar seni göremez ve sana vuramaz."
 
 [pray]
 name = "Dua"
-about = "{distance} adım içinde ölmüş bir karakteri diriltir. Harcanım: {mana} MP."
-
-[advanced_cure]
-name = "GelişmişŞifa"
-about = "Senin ya da {distance} adım içindeki bir karakterin {power} CP'sini tazeler. Harcanım: {mana} MP."
-
-[nectar]
-name = "Nektar"
-about = "Senin ve {distance} adım içindeki tüm takım arkadaşlarının {power} CP'sini tazeler. Harcanım: {mana} MP."
+about = "{distance} adım içinde ölmüş bir karakteri diriltir."
 
 [volcano]
 name = "Volkan"
-about = "EG yeteneği. Çevrende {range} adım içindeki tüm hedeflere saldırır. B-Saldırı: +{power}."
+about = "{range} adım içindeki tüm düşmanlara saldırırsın. B-Saldırı: +{power}."
 
 [fire_meteor]
 name = "AteşMeteor"
-about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}. Soğuma: {cool} saniye. Harcanım: {mana} MP."
-
-[fire_ring]
-name = "AteşYüzüğü"
-about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
+about = "{distance} adıma kadar uzaktaki bir düşmana meteor düşer. B-Saldırı: +{power}."
 
 [fire_circle]
 name = "AteşÇemberi"
-about = "Nişan aldığın noktanın {range} adım çevresindeki tüm hedeflere saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
-
-[bomb]
-name = "Bomba"
-about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
-
-[fire_of_hell]
-name = "CehennemAteşi"
-about = "{range} adım içindeki tüm hedeflere saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
+about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara saldırırsın. B-Saldırı: +{power}."
 
 [tornado]
-name = "Yıldırım"
-about = "{distance} adıma kadar uzaktaki tek hedefe saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
-
-[restore]
-name = "Doldur"
-about = "EG yeteneği. {distance} adım içinde ölmüş bir karakteri diriltir."
+name = "Hortum"
+about = "{distance} adım giden bir hortum gönderirsin; yolundaki tüm düşmanlara çarpar. B-Saldırı: +{power}."
 
 [snow]
 name = "Kar"
 about = "Pasif yetenek. Asa kuşanmalısın. %{percent} şansla {range} adım içindeki tüm hedeflere saldırır, %{share} hasar verir."
 
-[dragon_tail]
-name = "EjderKuyruğu"
-about = "{range} adım içerisindeki arka arkaya duran hedeflere saldırır. Hedefe %{share} normal hasar verir. Harcanım: 20 DP. Elde asa olmalı."
-
 [heaven_blade]
 name = "CennetKılıcı"
-about = "Tek hedefe saldırmak için tayfsal pala çıkarır. +{power} B-Sal. %{percent} Vuruş Oranı. {mana} BP ve 30 Direnç tutar."
+about = "Işıktan bir pala {distance} adıma kadar uzaktaki bir düşmana iner. B-Saldırı: +{power}."
 
 [pervade]
 name = "Yayılma"
-about = "Nişan aldığın noktanın {range} adım çevresindeki tüm hedeflere saldırır. B-Saldırı: +{power}. Harcanım: {mana} MP."
+about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara saldırırsın. B-Saldırı: +{power}."
 
 [azure_shield]
 name = "GökmavisiKalkan"
-about = "Hedef üzerine kalkan atar ve {secs} saniye boyunca {power} Hsr yok eder. {mana} Mana ve 30 Direnç tutar."
+about = "Senin ya da başka bir karakterin üzerindeki kalkan {secs} saniye boyunca {power} hasarı önler."
 
 [dispel]
 name = "Arındırma"
-about = "Senin ya da {distance} adım içindeki bir karakterin zehir, afallama ve diğer tüm olumsuz etkilerini giderir. Soğuma: {cool} saniye. Harcanım: {mana} MP."
+about = "Senin ya da {distance} adım içindeki bir karakterin zehir, afallama ve diğer tüm olumsuz etkilerini giderir."
 
 [bless]
 name = "Kutsama"
@@ -486,7 +338,7 @@ about = "Dua ederek en çok 2 saat Şans Zamanı biriktir; yanındaki karakterle
 
 [riding]
 name = "Sürüş"
-about = "Sabit. Binmek için sağ tıkla. 20 Direnç tutar."
+about = "Bineğine biner ya da ondan inersin."
 
 [spook]
 name = "Hortlak"
