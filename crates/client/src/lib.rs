@@ -823,6 +823,10 @@ struct Game {
     aiming: Option<(u32, Button)>,
     /// The spell whose reach is drawn, whether aimed, and since when.
     reaching: Option<(u32, bool, f64)>,
+    /// The key held to go on attacking the nearest foe.
+    attack_key: Option<Button>,
+    /// The one the hero attacks, and since when.
+    marked: Option<(Target, f64)>,
     /// The other hero the hero is fighting, and its blows on their way.
     foe: Option<u32>,
 }
@@ -899,7 +903,7 @@ fn the_hud_fits_any_window_the_game_allows() {
         }
     }
 }
-const MELEE_TARGET_RANGE: i32 = 6;
+const MELEE_TARGET_RANGE: i32 = 9;
 /// The view's offset `age` ms after a skill with `EarthQuakeTimes` is cast: one soft push up
 /// and back down, eased so it never jerks. The original's `EarthQuakeEffect.ini` steps (-10, 5,
 /// -5, 2 px every 200 ms, again each 500 ms) read as a bounce, so only its first push and
@@ -1162,6 +1166,8 @@ impl Game {
             drag_active: false,
             aiming: None,
             reaching: None,
+            attack_key: None,
+            marked: None,
             foe: None,
         };
         // The hero's first moves, so its first steps don't wait on the disk.
@@ -1471,12 +1477,7 @@ impl Game {
         }
         self.hero.hp = hp;
         let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
-        self.hero_numbers.push(ZoomNum {
-            value: damage,
-            start: now,
-            dx,
-            color: zoomnum::HERO_HURT,
-        });
+        zoomnum::wound(&mut self.hero_numbers, damage, dx, now);
         if hp > 0 {
             self.hero.flinch(now, &self.vfs, &self.db, &mut self.model);
         }
@@ -1872,7 +1873,6 @@ impl Game {
             )
         } else if let Some(bow) = self.bow() {
             let Some(ammo) = self.ui.available_arrows(&self.hero) else {
-                self.ui.refuse("need_arrows");
                 return false;
             };
             self.attack_range(Some(bow), Some(ammo))
@@ -3813,6 +3813,10 @@ impl Game {
             let last = self.reaching.filter(|&(id, aimed, _)| (id, aimed) == key);
             last.unwrap_or((key.0, key.1, now))
         });
+        self.marked = self.attack_target().map(|target| {
+            let last = self.marked.filter(|&(last, _)| last == target);
+            last.unwrap_or((target, now))
+        });
         self.hear_server(now);
         self.editor_tick(now);
         self.hero_numbers.retain(|n| !n.done(now));
@@ -3909,6 +3913,12 @@ impl Game {
                 }
                 _ => self.spell = None,
             }
+        } else if self.attack_key.is_some()
+            && self.attack_target().is_none()
+            && !self.hero.busy()
+            && !self.hero.dead()
+        {
+            self.attack_nearest(now);
         } else if !self.hero.vortex(now)
             && let Some(target) = self.attack_target()
             && let Some(cell) = self.target_cell(target)
@@ -4513,6 +4523,16 @@ impl Game {
         let outline = self.hovered.map(|u| (u, self.foe(u)));
         let live_mouse = self.game_mouse(camera);
         let reach = self.reach_view(live_mouse);
+        let marked = self
+            .marked
+            .filter(|&(target, _)| self.target_alive(target))
+            .and_then(|(target, since)| {
+                let size = match target {
+                    Target::Monster(i) => (self.monsters[i].height() / 95.0).clamp(1.0, 2.0),
+                    Target::Peer(_) => 1.0,
+                };
+                Some((self.aim_point(Aim::Role(target))?, size, since))
+            });
         let f = &mut self.frame;
         f.clear();
         f.depth_origin = gfx::ground_depth((view_min + view_max) / 2.0, 0.0);
@@ -4649,6 +4669,9 @@ impl Game {
             });
         if !editing && (!self.click_marks.is_empty() || shown_drag.is_some()) {
             draw_click_marks(&self.click_marks, shown_drag, gfx, f, now);
+        }
+        if !editing && let Some((at, size, since)) = marked {
+            reach::mark(gfx, f, &self.world, (at, size), since, now);
         }
         if !editing && let Some(view) = &reach {
             view.draw(gfx, f, &self.world, now);
@@ -6901,7 +6924,15 @@ impl Game {
             return true;
         }
         match action {
-            LandingAction::Attack => self.attack_nearest(now),
+            LandingAction::Attack => {
+                let found = self.attack_nearest(now);
+                if !found {
+                    let bare =
+                        self.bow().is_some() && self.ui.available_arrows(&self.hero).is_none();
+                    self.ui.refuse(if bare { "need_arrows" } else { "no_foe" });
+                }
+                found
+            }
             LandingAction::Gesture(action) => self.gesture(action, now),
         }
     }
@@ -7035,6 +7066,7 @@ impl Game {
         if self.held == Some(button) {
             self.held = None;
         }
+        self.attack_key.take_if(|key| *key == button);
         self.arrow_keys
             .retain(|&dir| !self.ui.prefs.uses(Action::Step(dir), button));
         if self.ui.prefs.uses(Action::BigMap, button) {
@@ -7046,6 +7078,7 @@ impl Game {
         let Some(action) = self.resolve(b) else {
             return;
         };
+        self.attack_key = (action == Action::Attack).then_some(b.button);
         if self.run_action(action, b.button, mouse, now) && !self.is_skill(action) {
             self.held = None;
         }
@@ -9465,6 +9498,7 @@ impl ApplicationHandler for App {
                         self.game.toggle_gm();
                     }
                     self.game.held = None;
+                    self.game.attack_key = None;
                     return;
                 }
                 let select = self.mods.control_key() || self.mods.super_key();
@@ -10283,11 +10317,11 @@ fn a_mounted_hero_sits_only() {
 }
 
 #[test]
-fn sit_persists_until_the_attack_shortcut_picks_a_live_target_within_six_paces() {
+fn sit_persists_until_the_attack_shortcut_picks_a_live_target_within_nine_paces() {
     let Some(mut game) = test_game() else { return };
     game.monsters.truncate(4);
     let origin = game.hero.cell;
-    for (monster, gap) in game.monsters.iter_mut().zip([1, 7, 6, 5]) {
+    for (monster, gap) in game.monsters.iter_mut().zip([1, 10, 9, 8]) {
         monster.cell = origin + IVec2::new(gap, 0);
     }
     game.monsters[0].hp = 0;
@@ -11539,6 +11573,26 @@ fn a_shackled_ghost_stays_where_it_fell() {
         game.update(4000.0 + t as f64 * 50.0);
     }
     assert!(game.hero.ghost && game.hero.cell == cell);
+}
+
+#[test]
+fn a_held_attack_key_goes_on_to_the_next_foe() {
+    let Some(mut game) = test_game() else { return };
+    game.become_class(0, gm::Preset::Maxed);
+    place(&mut game, &[IVec2::new(1, 0), IVec2::new(2, 0)]);
+    let key = Button::Key(KeyCode::KeyA);
+    game.press_binding(Binding::new(key, ModifiersState::empty()), None, 0.0);
+    assert_eq!(game.target, Some(0));
+    game.monsters[0].hp = 0;
+    game.target = None;
+    for t in 1..40 {
+        game.update(f64::from(t) * 50.0);
+    }
+    assert_eq!(game.target, Some(1));
+    game.release_button(key);
+    game.target = None;
+    game.update(2100.0);
+    assert_eq!(game.target, None);
 }
 
 #[test]

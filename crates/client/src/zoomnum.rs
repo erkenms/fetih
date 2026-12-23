@@ -62,6 +62,21 @@ pub fn flare(numbers: &[ZoomNum], now: f64) -> f32 {
     numbers.iter().map(blow).fold(0.0, f64::max) as f32
 }
 
+/// The hero's wound: what a crowd deals at once is one number, which can be read.
+pub fn wound(numbers: &mut Vec<ZoomNum>, value: u32, dx: f32, now: f64) {
+    match numbers.last_mut() {
+        Some(n) if n.color == HERO_HURT && value > 0 && n.value > 0 && now - n.start < POP_MS => {
+            n.value += value;
+        }
+        _ => numbers.push(ZoomNum {
+            value,
+            start: now,
+            dx,
+            color: HERO_HURT,
+        }),
+    }
+}
+
 impl ZoomNum {
     pub fn done(&self, now: f64) -> bool {
         now - self.start > POP_MS + RISE_MS

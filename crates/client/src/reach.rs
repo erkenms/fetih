@@ -227,6 +227,16 @@ const FEET: Ink = Ink {
     fill: (0.16, 0.24),
 };
 
+/// Where someone comes to stand.
+const LAND: Ink = Ink { tone: GOLD, ..FEET };
+/// The feet of the one the hero attacks.
+const MARK: Ink = Ink {
+    tone: RED,
+    line: 1.0,
+    glow: (0.6, 0.45),
+    fill: (0.0, 0.0),
+};
+
 fn circle(middle: Vec2, radius: f32) -> Vec<Vec2> {
     let n = (TAU * radius / TILE).round().max(32.0) as usize;
     (0..n)
@@ -283,7 +293,33 @@ struct Pen<'a> {
     lines: Vec<Vertex>,
 }
 
-impl Pen<'_> {
+impl<'a> Pen<'a> {
+    /// One for figures that began to open at `since`.
+    fn new(gfx: &mut Gfx, world: &'a World, since: f64, now: f64) -> Self {
+        ensure_textures(gfx);
+        let t = ((now - since) / OPEN).clamp(0.0, 1.0) as f32;
+        Self {
+            world,
+            now,
+            open: 1.0 - (1.0 - t).powi(3),
+            fills: Vec::new(),
+            glows: Vec::new(),
+            flows: Vec::new(),
+            shades: Vec::new(),
+            lines: Vec::new(),
+        }
+    }
+
+    fn put(self, f: &mut Frame) {
+        f.soft("white", Soft::Over, &self.fills);
+        // Colour for pale ground, and light for dark.
+        f.soft(GLOW_TEX, Soft::Over, &self.glows);
+        f.soft(GLOW_TEX, Soft::Light, &self.glows);
+        f.soft(FLOW_TEX, Soft::Light, &self.flows);
+        f.soft(LINE_TEX, Soft::Over, &self.shades);
+        f.soft(LINE_TEX, Soft::Over, &self.lines);
+    }
+
     /// How high the ground of `c` is drawn.
     fn lift(&self, c: Vec2) -> f32 {
         self.world.stacked(c.round().as_ivec2()) as f32
@@ -387,10 +423,13 @@ impl Pen<'_> {
         );
     }
 
-    /// The feet of one it takes, or where one comes to stand.
-    fn feet(&mut self, at: Vec2, tone: Tone) {
-        let ink = Ink { tone, ..FEET };
-        let ring = circle(at, 0.9 * (1.4 - 0.4 * self.open));
+    /// A ring about someone's feet.
+    fn feet(&mut self, at: Vec2, ink: Ink) {
+        self.ring(at, 1.0, ink);
+    }
+
+    fn ring(&mut self, at: Vec2, size: f32, ink: Ink) {
+        let ring = circle(at, 0.9 * size * (1.4 - 0.4 * self.open));
         self.figure((at, at), &ring, ink, Self::sweep(self.now, at, 3.0, 0.5));
     }
 
@@ -457,28 +496,25 @@ impl Pen<'_> {
     }
 }
 
+/// Marks the feet, at `at` in cells, of one `size` times as big as a hero, attacked since `since`.
+pub fn mark(
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    world: &World,
+    (at, size): (Vec2, f32),
+    since: f64,
+    now: f64,
+) {
+    let mut pen = Pen::new(gfx, world, since, now);
+    pen.ring(at, size, MARK);
+    pen.put(f);
+}
+
 impl View {
     pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, world: &World, now: f64) {
-        ensure_textures(gfx);
-        let t = ((now - self.since) / OPEN).clamp(0.0, 1.0) as f32;
-        let mut pen = Pen {
-            world,
-            now,
-            open: 1.0 - (1.0 - t).powi(3),
-            fills: Vec::new(),
-            glows: Vec::new(),
-            flows: Vec::new(),
-            shades: Vec::new(),
-            lines: Vec::new(),
-        };
+        let mut pen = Pen::new(gfx, world, self.since, now);
         self.sketch(&mut pen);
-        f.soft("white", Soft::Over, &pen.fills);
-        // Colour for pale ground, and light for dark.
-        f.soft(GLOW_TEX, Soft::Over, &pen.glows);
-        f.soft(GLOW_TEX, Soft::Light, &pen.glows);
-        f.soft(FLOW_TEX, Soft::Light, &pen.flows);
-        f.soft(LINE_TEX, Soft::Over, &pen.shades);
-        f.soft(LINE_TEX, Soft::Over, &pen.lines);
+        pen.put(f);
     }
 
     fn sketch(&self, pen: &mut Pen) {
@@ -498,13 +534,13 @@ impl View {
             Shape::Target(_) => {
                 pen.reach(hero, far);
                 if let Some(target) = self.target {
-                    pen.feet(target, RED);
+                    pen.feet(target, FEET);
                 }
             }
             Shape::Hook(reach) => {
                 pen.reach(hero, far);
                 if let Some(target) = self.target {
-                    pen.feet(target, RED);
+                    pen.feet(target, FEET);
                 }
                 let from = self.target.unwrap_or(place(hero, aim, reach));
                 let back = (self.cell.as_vec2() - from.round()).as_ivec2().as_vec2();
@@ -512,7 +548,7 @@ impl View {
                 let end =
                     rules::geo::walkable_line(self.cell, back, DRAG_PACES, |c| world.walkable(c));
                 pen.way(from, end.as_vec2(), GOLD);
-                pen.feet(end.as_vec2(), GOLD);
+                pen.feet(end.as_vec2(), LAND);
             }
             Shape::Around(radius) => pen.blast(hero, edge(radius)),
             Shape::Ground { reach, radius } => {
@@ -524,7 +560,7 @@ impl View {
                 pen.reach(hero, far);
                 pen.blast(end, edge(radius));
                 pen.way(hero, end, GOLD);
-                pen.feet(end, GOLD);
+                pen.feet(end, LAND);
             }
             Shape::Line { length, width } => {
                 pen.lane(hero, dir, length, width);
@@ -535,7 +571,7 @@ impl View {
                 pen.reach(hero, far);
                 pen.lane(hero, dir, length, TEMPEST_WIDTH);
                 pen.way(hero, end, GOLD);
-                pen.feet(end, GOLD);
+                pen.feet(end, LAND);
             }
             Shape::Waves { count, radius } => {
                 for wave in 0..count {
