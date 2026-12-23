@@ -326,11 +326,7 @@ impl Ui {
         (at, size): (Vec2, Vec2),
         (word, color): (&str, [f32; 4]),
     ) {
-        let tint = if self.down.as_deref() == Some(key) {
-            MENU_HELD
-        } else {
-            WHITE
-        };
+        let tint = if self.held(key) { MENU_HELD } else { WHITE };
         let path = format!("art/{art}.png");
         if pen.gfx.texture_size(&path).is_some() {
             pen.f.quad(&path, at, size, [0.0, 0.0, 1.0, 1.0], tint);
@@ -351,7 +347,7 @@ impl Ui {
         word: &str,
         look: Look,
     ) {
-        let look = if look != Look::Off && self.down.as_deref() == Some(key) {
+        let look = if look != Look::Off && self.held(key) {
             Look::Held
         } else {
             look
@@ -384,11 +380,7 @@ impl Ui {
         } else {
             "art/button_back.png"
         };
-        let tint = if self.down.as_deref() == Some(key) {
-            MENU_HELD
-        } else {
-            WHITE
-        };
+        let tint = if self.held(key) { MENU_HELD } else { WHITE };
         if pen.gfx.texture_size(path).is_some() {
             let (u0, u1) = if on { (1.0, 0.0) } else { (0.0, 1.0) };
             pen.f.quad(path, at, TURN, [u0, 0.0, u1, 1.0], tint);
@@ -397,7 +389,7 @@ impl Ui {
     }
 
     pub(super) fn close_button(&mut self, pen: &mut Pen, key: &str, at: Vec2) {
-        let held = self.down.as_deref() == Some(key);
+        let held = self.held(key);
         self.picture_button(pen, key, "public_closesignbtn", at, Vec2::splat(16.0), held);
     }
 
@@ -893,7 +885,7 @@ impl Ui {
                 ("arena-quit", "arena_quit", 0.27),
                 ("arena-stay", "arena_stay", 0.73),
             ] {
-                let down = self.down.as_deref() == Some(key);
+                let down = self.held(key);
                 let at = Vec2::new(at.x + size.x * x - 50.0, at.y + 34.0);
                 let label = data::text(label);
                 let button = self.pill.show(pen, at, 100.0, label, Look::held(down));

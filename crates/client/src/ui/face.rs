@@ -54,10 +54,7 @@ impl Ui {
 
     pub(super) fn face_click(&mut self, key: &str) {
         let Some(f) = &mut self.face else { return };
-        if let Some(slot) = key
-            .strip_prefix("face-slot ")
-            .and_then(|s| s.parse::<usize>().ok())
-        {
+        if let Some(slot) = index::<usize>(key, "face-slot ") {
             if let Some(&id) = f.list.get(f.page * PER_PAGE + slot) {
                 f.selected = Some(id);
             }

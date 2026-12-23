@@ -230,20 +230,19 @@ impl Ui {
     }
 
     pub(super) fn friends_activate(&mut self, key: &str) -> bool {
-        let index = |prefix: &str| key.strip_prefix(prefix)?.parse::<usize>().ok();
         if key == "2002-add" {
             self.add_typed_friend();
-        } else if let Some(i) = index("friend-out ") {
+        } else if let Some(i) = index::<usize>(key, "friend-out ") {
             if i < self.pm.friends.all.len() {
                 self.pm.friends.all.remove(i);
                 self.pm.friends.save();
             }
-        } else if let Some(i) = index("friend-in ") {
+        } else if let Some(i) = index::<usize>(key, "friend-in ") {
             if let Some(s) = self.pm.sessions.get(i) {
                 let (name, level) = (s.name.clone(), s.level.unwrap_or(0));
                 self.befriend(name, s.online, level, s.body, s.face);
             }
-        } else if let Some(i) = index("friend ") {
+        } else if let Some(i) = index::<usize>(key, "friend ") {
             if let Some(f) = self.pm.friends.all.get(i) {
                 let (name, body, face) = (f.name.clone(), f.body, f.face);
                 let level = (f.level > 0).then_some(f.level);

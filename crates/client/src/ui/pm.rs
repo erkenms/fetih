@@ -8,7 +8,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use super::friends::{Friends, LIST_KEY, LIST_SIZE};
+use super::friends::{Friends, LIST_KEY};
 use super::*;
 
 pub(super) const WINDOW_KEY: &str = "0-2232";
@@ -16,7 +16,7 @@ pub(super) const BLACK_KEY: &str = "0-239";
 pub(super) const HISTORY_KEY: &str = "0-218";
 
 // `whisper_window` has these painted; the rest stands on their middles and edges.
-const WINDOW_SIZE: Vec2 = Vec2::new(449.0, 319.0);
+pub(super) const WINDOW_SIZE: Vec2 = Vec2::new(449.0, 319.0);
 const PLATE: Vec2 = Vec2::new(224.5, 24.5);
 const LOG_BOX: (Vec2, Vec2) = (Vec2::new(16.0, 44.0), Vec2::new(324.5, 164.5));
 const PORTRAIT_PEER: Vec2 = Vec2::new(361.0, 50.0);
@@ -75,7 +75,7 @@ const FLASH_TEX: &str = "data/main/CSSashGloom.dds";
 /// `CDlgBlack` (`GUI.ini` 0-239, `BlackNameRecord` cap 50, edit limit 15 = `0xf`).
 const BLACKLIST_MAX: usize = 50;
 const BLACKLIST_NAME_LIMIT: usize = 15;
-const BLACKLIST_SIZE: Vec2 = Vec2::new(242.0, 216.0);
+pub(super) const BLACKLIST_SIZE: Vec2 = Vec2::new(242.0, 216.0);
 const BLACKLIST_LIST_AT: Vec2 = Vec2::new(25.0, 41.0);
 const BLACKLIST_LIST_SIZE: Vec2 = Vec2::new(196.0, 75.0);
 const BLACKLIST_EDIT_AT: Vec2 = Vec2::new(102.0, 122.0);
@@ -85,7 +85,7 @@ const BLACKLIST_ADD_AT: Vec2 = Vec2::new(148.0, 160.0);
 const BLACKLIST_ROW_H: f32 = 18.0;
 
 /// Local PM History window (`0-218`).
-const HISTORY_SIZE: Vec2 = Vec2::new(560.0, 380.0);
+pub(super) const HISTORY_SIZE: Vec2 = Vec2::new(560.0, 380.0);
 const HISTORY_CONTACTS_AT: Vec2 = Vec2::new(18.0, 44.0);
 const HISTORY_CONTACTS_SIZE: Vec2 = Vec2::new(136.0, 286.0);
 const HISTORY_LOG_AT: Vec2 = Vec2::new(164.0, 44.0);
@@ -370,44 +370,6 @@ fn now_stamp() -> String {
 }
 
 impl Ui {
-    pub(super) fn register_pm_controls(controls: &mut HashMap<String, Control>) {
-        controls.entry(WINDOW_KEY.into()).and_modify(|c| {
-            c.pos = Vec2::new(212.0, 90.0);
-            c.size = WINDOW_SIZE;
-            c.base = 1;
-        });
-        controls.insert(
-            LIST_KEY.into(),
-            Control {
-                pos: Vec2::new(16.0, 140.0),
-                size: LIST_SIZE,
-                base: 1,
-                ani: None,
-                stacked: false,
-            },
-        );
-        controls.insert(
-            BLACK_KEY.into(),
-            Control {
-                pos: Vec2::new(388.0, 280.0),
-                size: BLACKLIST_SIZE,
-                base: 5,
-                ani: None,
-                stacked: false,
-            },
-        );
-        controls.insert(
-            HISTORY_KEY.into(),
-            Control {
-                pos: Vec2::new(232.0, 140.0),
-                size: HISTORY_SIZE,
-                base: 5,
-                ani: None,
-                stacked: false,
-            },
-        );
-    }
-
     pub fn keep_pm_in(&mut self, blacklist_file: PathBuf, friends: PathBuf, log_dir: PathBuf) {
         self.pm.keep_in(blacklist_file, log_dir);
         self.pm.friends.keep_in(friends);
@@ -991,12 +953,8 @@ impl Ui {
                         *page += 1;
                     }
                 }
-                other
-                    if let Some(idx) = other
-                        .strip_prefix("pm-emote ")
-                        .and_then(|s| s.parse::<usize>().ok()) =>
-                {
-                    if let Some(ch) = char::from_u32(EMOTE + idx as u32) {
+                other if let Some(idx) = index::<u32>(other, "pm-emote ") => {
+                    if let Some(ch) = char::from_u32(EMOTE + idx) {
                         let mut buf = [0u8; 4];
                         self.pm.sessions[i].input.insert(ch.encode_utf8(&mut buf));
                     }
@@ -1063,11 +1021,7 @@ impl Ui {
                 self.pm.history_scroll = self.pm.history_scroll.saturating_sub(10);
                 Some(Hit::Click)
             }
-            other
-                if let Some(idx) = other
-                    .strip_prefix("pm-dock ")
-                    .and_then(|s| s.parse::<usize>().ok()) =>
-            {
+            other if let Some(idx) = index::<usize>(other, "pm-dock ") => {
                 if idx < self.pm.sessions.len() {
                     let top = self.bring_pm_to_front(idx);
                     self.pm.sessions[top].open = true;
@@ -1082,11 +1036,7 @@ impl Ui {
                 }
                 Some(Hit::Click)
             }
-            other
-                if let Some(idx) = other
-                    .strip_prefix("pm-list ")
-                    .and_then(|s| s.parse::<usize>().ok()) =>
-            {
+            other if let Some(idx) = index(other, "pm-list ") => {
                 if idx < self.pm.sessions.len() {
                     let top = self.bring_pm_to_front(idx);
                     self.pm.sessions[top].open = true;
@@ -1101,21 +1051,13 @@ impl Ui {
                 }
                 Some(Hit::Click)
             }
-            other
-                if let Some(idx) = other
-                    .strip_prefix("pm-black-row ")
-                    .and_then(|s| s.parse::<usize>().ok()) =>
-            {
+            other if let Some(idx) = index(other, "pm-black-row ") => {
                 if idx < self.pm.blacklist.len() {
                     self.pm.blacklist_selected = Some(idx);
                 }
                 Some(Hit::Click)
             }
-            other
-                if let Some(idx) = other
-                    .strip_prefix("pm-hist-contact ")
-                    .and_then(|s| s.parse::<usize>().ok()) =>
-            {
+            other if let Some(idx) = index::<usize>(other, "pm-hist-contact ") => {
                 if let Some(name) = self.pm.history_contacts.get(idx).cloned() {
                     self.select_history_contact(&name);
                 }
@@ -1224,10 +1166,7 @@ impl Ui {
         if hit == "pm-more" {
             return Some(data::text("pm_contacts").to_string());
         }
-        if let Some(idx) = hit
-            .strip_prefix("pm-dock ")
-            .and_then(|s| s.parse::<usize>().ok())
-        {
+        if let Some(idx) = index::<usize>(hit, "pm-dock ") {
             return self.pm.sessions.get(idx).map(|s| s.name.clone());
         }
         if let Some((i, ctrl)) = Self::pm_key(hit)
@@ -1260,7 +1199,7 @@ impl Ui {
         // or concealed PM window to toggle; flashes at 200 ms while concealed.
         let any_open = self.pm.sessions.iter().any(|s| s.open);
         if any_open || self.pm.all_hidden {
-            let conceal_held = self.down.as_deref() == Some("pm-conceal");
+            let conceal_held = self.held("pm-conceal");
             let conceal_flash =
                 self.pm.all_hidden && ((now / CONCEAL_FLASH_MS) as u64).is_multiple_of(2);
             let conceal_tex = if conceal_held || conceal_flash {
@@ -1335,7 +1274,7 @@ impl Ui {
 
         // `CSMore` (`>>`, toggles `CDlgFriendList` 0-2002).
         // Solid art is 19×20 with visual centroid y=9.13; offset +7 centers it in the 32px row.
-        let more_held = self.down.as_deref() == Some("pm-more") || self.pm.list_open;
+        let more_held = self.held("pm-more") || self.pm.list_open;
         let more_tex = if more_held { MORE_CLICK_TEX } else { MORE_TEX };
         let more_art = Vec2::new(19.0, 20.0);
         let more_hit = Vec2::new(26.0, DOCK_ICON);

@@ -8,11 +8,11 @@ const ROWS: usize = 10;
 const ROW_H: f32 = 20.0;
 const LABEL_PX: f32 = 13.0;
 const HEADER: [f32; 4] = kit::rgb(222, 148, 33);
-const HEART_SIZE: Vec2 = Vec2::new(512.0, 420.0);
+pub(super) const HEART_SIZE: Vec2 = Vec2::new(512.0, 420.0);
 const FRAME_MS: f64 = 300.0;
 
 /// The ranking window, from its corner: its flowers and gifts reach past the board.
-const WINDOW: Vec2 = Vec2::new(576.0, 526.0);
+pub(super) const WINDOW: Vec2 = Vec2::new(576.0, 526.0);
 const BOARD: [f32; 4] = [44.0, 46.0, 502.0, 462.0];
 /// The board's own ground, for the mouse.
 const BODY: [f32; 4] = [56.0, 58.0, 478.0, 434.0];
@@ -329,7 +329,7 @@ impl Ui {
             Some(p) => key.strip_prefix("gift-rank ") == Some(p.key()),
             None => key == "gift-senders",
         });
-        let (art, color) = if shown || self.down.as_deref() == Some(key.as_str()) {
+        let (art, color) = if shown || self.held(&key) {
             ("art/ranking_button_on.png", WHITE)
         } else {
             ("art/ranking_button.png", kit::rgb(247, 219, 173))
@@ -355,7 +355,7 @@ impl Ui {
     }
 
     fn gift_sign(&mut self, pen: &mut Pen, key: &str, art: &str, at: Vec2) {
-        let held = self.down.as_deref() == Some(key);
+        let held = self.held(key);
         let tint = if held { MENU_HELD } else { WHITE };
         gift_art(pen, art, at, SIGN, tint);
         self.hot.push((key.into(), at, SIGN, true));
@@ -534,24 +534,6 @@ impl Ui {
         }
         let close = at + Vec2::new(362.0, 146.0);
         self.gift_sign(pen, "gift-heart-close", "ranking_close", close);
-    }
-
-    pub(super) fn register_gift_controls(controls: &mut HashMap<String, Control>) {
-        for (key, pos, size) in [
-            ("0-gift", Vec2::new(240.0, 50.0), WINDOW),
-            ("0-heart", Vec2::new(246.0, 107.0), HEART_SIZE),
-        ] {
-            controls.insert(
-                key.into(),
-                Control {
-                    pos,
-                    size,
-                    base: 5,
-                    ani: None,
-                    stacked: false,
-                },
-            );
-        }
     }
 
     /// `Flower_Boy`'s frame at `now`.

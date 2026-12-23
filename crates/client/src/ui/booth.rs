@@ -5,12 +5,12 @@ use net::{
 
 pub(super) const WINDOW_KEY: &str = "0-booth";
 /// `CDlgMsgBox` asking to start vending, centred on the screen.
-const ASK_KEY: &str = "0-boothask";
-const ASK_SIZE: Vec2 = Vec2::new(290.0, 108.0);
+pub(super) const ASK_KEY: &str = "0-boothask";
+pub(super) const ASK_SIZE: Vec2 = Vec2::new(290.0, 108.0);
 const PAD: f32 = 26.0;
 const HEADER_H: f32 = 38.0;
 const FOOTER_H: f32 = 46.0;
-const WINDOW_SIZE: Vec2 = Vec2::new(
+pub(super) const WINDOW_SIZE: Vec2 = Vec2::new(
     PAD * 2.0 + GRID * COLS as f32,
     HEADER_H + GRID * ROWS as f32 + FOOTER_H,
 );
@@ -48,71 +48,23 @@ pub(super) struct BoothUi {
 }
 
 fn short_silver(n: u32) -> String {
-    if n >= 1_000_000_000 {
-        let b = n as f64 / 1_000_000_000.0;
-        if b.fract() < 0.05 {
-            format!("{}B", b as u32)
+    let short = |unit: u32, letter| {
+        let n = f64::from(n) / f64::from(unit);
+        if n.fract() < 0.05 {
+            format!("{}{letter}", n as u32)
         } else {
-            format!("{}B", data::number(format!("{b:.1}")))
+            format!("{}{letter}", data::number(format!("{n:.1}")))
         }
-    } else if n >= 1_000_000 {
-        let m = n as f64 / 1_000_000.0;
-        if m.fract() < 0.05 {
-            format!("{}M", m as u32)
-        } else {
-            format!("{}M", data::number(format!("{m:.1}")))
-        }
-    } else if n >= 10_000 {
-        format!("{}K", n / 1_000)
-    } else {
-        data::number(n)
+    };
+    match n {
+        1_000_000_000.. => short(1_000_000_000, "B"),
+        1_000_000.. => short(1_000_000, "M"),
+        10_000.. => format!("{}K", n / 1_000),
+        _ => data::number(n),
     }
 }
 
 impl Ui {
-    pub(super) fn register_booth_controls(controls: &mut HashMap<String, Control>) {
-        controls.insert(
-            WINDOW_KEY.into(),
-            Control {
-                pos: Vec2::new(24.0, 96.0),
-                size: WINDOW_SIZE,
-                base: 0,
-                ani: None,
-                stacked: false,
-            },
-        );
-        controls.insert(
-            ASK_KEY.into(),
-            Control {
-                pos: ((Vec2::new(1024.0, 768.0) - ASK_SIZE) / 2.0).floor(),
-                size: ASK_SIZE,
-                base: 5,
-                ani: None,
-                stacked: false,
-            },
-        );
-        controls.insert(
-            "booth-price".into(),
-            Control {
-                pos: Vec2::new(0.0, 0.0),
-                size: Vec2::new(180.0, 22.0),
-                base: 0,
-                ani: None,
-                stacked: false,
-            },
-        );
-        controls.insert(
-            "booth-hawk-input".into(),
-            Control {
-                pos: Vec2::new(0.0, 0.0),
-                size: Vec2::new(250.0, 22.0),
-                base: 0,
-                ani: None,
-                stacked: false,
-            },
-        );
-    }
-
     pub fn open_booth(&mut self, data: BoothView) {
         if let Some(b) = &mut self.booth
             && b.data.owner == data.owner
@@ -334,14 +286,9 @@ impl Ui {
         self.close_button(pen, "booth-close", close_at);
 
         self.item_grid(pen, grid, COLS, ROWS);
-        self.hot.push((
-            "booth-grid".into(),
-            grid,
-            Vec2::new(GRID * COLS as f32, GRID * ROWS as f32),
-            false,
-        ));
+        let area = Vec2::new(GRID * COLS as f32, GRID * ROWS as f32);
+        self.hot.push(("booth-grid".into(), grid, area, false));
         self.booth.as_mut().unwrap().grid = grid;
-        let hovered_key = self.hit(self.mouse).map(str::to_owned);
         for entry in &items {
             if drag.is_some_and(|(cell, _)| cell == entry.cell) {
                 continue;
@@ -349,15 +296,9 @@ impl Ui {
             let stack = Stack::from(entry.stack);
             let pos = grid + cell_pos(entry.cell, COLS) * GRID;
             let sz = footprint(stack.id);
-            let key = format!("booth-item {}", entry.cell);
-            self.hot.push((key.clone(), pos, sz, false));
-            self.grid_item(
-                pen,
-                stack,
-                pos,
-                sz,
-                prompt.is_none() && !self.dragging() && hovered_key.as_deref() == Some(&key),
-            );
+            self.hot
+                .push((format!("booth-item {}", entry.cell), pos, sz, false));
+            self.grid_item(pen, stack, pos, prompt.is_some(), false);
             let tag = short_silver(entry.price);
             let tag_px = 10.0;
             let tw = self.font.width(&tag, tag_px);
@@ -366,105 +307,51 @@ impl Ui {
             let bar_w = (sz.x - 3.0).max(1.0);
             pen.fill(bar_at, Vec2::new(bar_w, bar_h), PRICE_BG);
             let tx = bar_at.x + ((bar_w - tw) * 0.5).round().max(1.0);
-            pen.text(
-                &self.font,
-                &tag,
-                Vec2::new(tx, bar_at.y + 1.0),
-                tag_px,
-                kit::BRASS,
-            );
+            let tag_at = Vec2::new(tx, bar_at.y + 1.0);
+            pen.text(&self.font, &tag, tag_at, tag_px, kit::BRASS);
         }
 
         if mine
             && prompt.is_none()
-            && let Some(stack) =
-                self.booth_drag()
-                    .or_else(|| self.bank_drag())
-                    .or_else(|| match self.drag {
-                        Some(Spot::Bag(i)) => self.inv.bag[i],
-                        _ => None,
-                    })
-            && hovered_key
-                .as_deref()
-                .is_some_and(|k| k == "booth-grid" || k.starts_with("booth-item "))
+            && let Some(stack) = self
+                .booth_drag()
+                .or_else(|| self.bank_drag())
+                .or_else(|| self.bag_drag())
+            && self.over(grid, area)
         {
             let cell = self.grid_drop(stack.id, grid, COLS, ROWS);
-            let fits = self
-                .booth
-                .as_ref()
-                .unwrap()
-                .data
-                .fits(cell, stack.id, drag.map(|d| d.0));
-            let pos = grid + cell_pos(cell, COLS) * GRID;
-            Self::drop_preview(
-                pen,
-                pos,
-                footprint(stack.id),
-                if fits { FITS } else { BLOCKED },
-            );
+            let booth = &self.booth.as_ref().unwrap().data;
+            let fits = booth.fits(cell, stack.id, drag.map(|d| d.0));
+            Self::cell_preview(pen, grid, COLS, cell, stack.id, fits);
         }
 
         if mine {
-            let hawk_label = data::text("booth_hawk");
-            let hawk_w = self.pill.width(hawk_label).max(70.0);
-            let hawk_pos = at + Vec2::new(PAD, footer_y);
-            let hawk_sz = self.pill.show(
-                pen,
-                hawk_pos,
-                hawk_w,
-                hawk_label,
-                Look::held(self.down.as_deref() == Some("booth-hawk")),
-            );
-            self.hot
-                .push(("booth-hawk".into(), hawk_pos, hawk_sz, true));
-            if !hawk.is_empty() {
-                let text_x = PAD + hawk_w + 8.0;
-                let max_w = size.x - PAD - text_x - 210.0;
-                if max_w > 30.0 {
-                    let px = self.font.fit(&hawk, max_w, 12.0);
-                    pen.text(
-                        &self.font,
-                        &hawk,
-                        at + Vec2::new(text_x, footer_y + 5.0),
-                        px,
-                        WHITE,
-                    );
-                }
+            let word = data::text("booth_hawk");
+            let hawk_at = at + Vec2::new(PAD, footer_y);
+            let button = self.pill_at(pen, "booth-hawk", hawk_at, 70.0, word);
+            let text_x = PAD + button.x + 8.0;
+            let max_w = size.x - PAD - text_x - 210.0;
+            if max_w > 30.0 {
+                let text_at = at + Vec2::new(text_x, footer_y + 5.0);
+                self.fitted(pen, &hawk, text_at, max_w, 12.0, WHITE);
             }
-            let bank_label = data::text("booth_bank");
-            let bank_w = self.pill.width(bank_label).max(66.0);
-            let last_label = data::text("booth_last");
-            let last_w = self.pill.width(last_label).max(90.0);
-            let bank_x = size.x - PAD - bank_w;
-            let last_x = bank_x - last_w - 6.0;
-            let last_look = if can_restore {
-                Look::held(self.down.as_deref() == Some("booth-last"))
+            let bank = data::text("booth_bank");
+            let last = data::text("booth_last");
+            let bank_x = size.x - PAD - self.pill.width(bank).max(66.0);
+            let last_w = self.pill.width(last).max(90.0);
+            let last_at = at + Vec2::new(bank_x - last_w - 6.0, footer_y);
+            if can_restore {
+                self.pill_at(pen, "booth-last", last_at, last_w, last);
             } else {
-                Look::Off
-            };
-            let last_pos = at + Vec2::new(last_x, footer_y);
-            let last_sz = self.pill.show(pen, last_pos, last_w, last_label, last_look);
-            self.hot
-                .push(("booth-last".into(), last_pos, last_sz, true));
-            let bank_pos = at + Vec2::new(bank_x, footer_y);
-            let bank_sz = self.pill.show(
-                pen,
-                bank_pos,
-                bank_w,
-                bank_label,
-                Look::held(self.down.as_deref() == Some("booth-bank")),
-            );
-            self.hot
-                .push(("booth-bank".into(), bank_pos, bank_sz, true));
-        } else if !hawk.is_empty() {
-            let px = self.font.fit(&hawk, size.x - PAD * 2.0, 13.0);
-            pen.text(
-                &self.font,
-                &hawk,
-                at + Vec2::new(PAD, footer_y + 4.0),
-                px,
-                WHITE,
-            );
+                let last_size = self.pill.show(pen, last_at, last_w, last, Look::Off);
+                self.hot
+                    .push(("booth-last".into(), last_at, last_size, true));
+            }
+            let bank_at = at + Vec2::new(bank_x, footer_y);
+            self.pill_at(pen, "booth-bank", bank_at, 66.0, bank);
+        } else {
+            let text_at = at + Vec2::new(PAD, footer_y + 4.0);
+            self.fitted(pen, &hawk, text_at, size.x - PAD * 2.0, 13.0, WHITE);
         }
 
         match prompt {
@@ -520,9 +407,7 @@ impl Ui {
         for (i, (word, does)) in words.into_iter().zip(["ok", "cancel"]).enumerate() {
             let key = format!("{kind}-{does}");
             let pos = at + Vec2::new(left + i as f32 * (w + 12.0), size.y - kit::PILL_H - 14.0);
-            let look = Look::held(self.down.as_deref() == Some(&key));
-            let shown = self.pill.show(pen, pos, w, word, look);
-            self.hot.push((key, pos, shown, true));
+            self.pill_at(pen, &key, pos, w, word);
         }
     }
 
@@ -542,10 +427,7 @@ impl Ui {
             };
             return true;
         }
-        if let Some(cell) = key
-            .strip_prefix("booth-item ")
-            .and_then(|s| s.parse::<usize>().ok())
-        {
+        if let Some(cell) = index(key, "booth-item ") {
             if b.prompt.is_some() {
                 return true;
             }

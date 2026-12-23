@@ -7,8 +7,8 @@ pub(super) const CLOSE_KEY: &str = "258-1384";
 pub(super) const BTN_KEY: &str = "580-4168";
 
 const PAGE_OFFSET: Vec2 = Vec2::new(43.0, 54.0);
-const CLOSE_AT: Vec2 = Vec2::new(239.0, 38.0);
-const WINDOW_SIZE: Vec2 = Vec2::new(262.0, 550.0);
+pub(super) const CLOSE_AT: Vec2 = Vec2::new(239.0, 38.0);
+pub(super) const WINDOW_SIZE: Vec2 = Vec2::new(262.0, 550.0);
 /// `data/main/NpcEquip.dds` opaque bounds inside its 64 × 64 texture: (1, 0, 36, 33).
 const BTN_SIZE: Vec2 = Vec2::new(36.0, 34.0);
 const BTN_GAP: f32 = 4.0;
@@ -38,29 +38,6 @@ impl PeerEquipView {
 }
 
 impl Ui {
-    pub(super) fn register_view_controls(controls: &mut HashMap<String, Control>) {
-        controls.insert(
-            WINDOW_KEY.into(),
-            Control {
-                pos: Vec2::new(762.0, 65.0),
-                size: WINDOW_SIZE,
-                base: 6,
-                ani: None,
-                stacked: false,
-            },
-        );
-        controls.insert(
-            CLOSE_KEY.into(),
-            Control {
-                pos: CLOSE_AT,
-                size: Vec2::splat(13.0),
-                base: 6,
-                ani: None,
-                stacked: false,
-            },
-        );
-    }
-
     pub fn open_view_equip(&mut self, info: net::PeerEquip) {
         self.view_equip = Some(PeerEquipView::new(info));
     }
@@ -85,7 +62,7 @@ impl Ui {
     /// `CDlgViewData` (`580-4168`, `Button411`): magnifying-glass toggle button.
     pub(super) fn view_button(&mut self, pen: &mut Pen) {
         let at = self.view_btn_at();
-        let active = self.picking_view || self.down.as_deref() == Some(BTN_KEY);
+        let active = self.picking_view || self.held(BTN_KEY);
         let path = if active {
             "data/main/NpcEquipClick.dds"
         } else {
@@ -131,78 +108,23 @@ impl Ui {
         self.button(pen, CLOSE_KEY, "public_closesignbtn");
 
         let page = at + PAGE_OFFSET;
-        let name_px = self.font.fit(&info.name, HEADER_W, PX);
-        pen.text(
-            &self.font,
-            &info.name,
-            page + Vec2::new(1.0, 2.0),
-            name_px,
-            NAME_COLOR,
-        );
-        let class_name = self.profession_name(Profession(info.profession));
-        if !class_name.is_empty() {
-            let class_px = self.font.fit(class_name, HEADER_W, 12.0);
-            pen.text(
-                &self.font,
-                class_name,
-                page + Vec2::new(1.0, 20.0),
-                class_px,
-                SUB_COLOR,
-            );
-        }
-        let line = pen.f.hairline();
-        for (i, &(gear, [x, y, w, h])) in DOLL.iter().enumerate() {
-            let (pos, slot_size) = pen
-                .f
-                .snap_rect(page + Vec2::new(x, y), Vec2::new(w, h) * DOLL_GRID);
-            let inner = slot_size - line;
-            pen.fill(pos, slot_size, BLACK);
-            self.item_well(pen, pos, inner);
-            for col in 1..w as usize {
-                let x = pen.f.snap_point(pos + Vec2::X * (col as f32 * DOLL_GRID)).x - line;
-                pen.fill(
-                    Vec2::new(x, pos.y),
-                    Vec2::new(line, inner.y),
-                    [0., 0., 0., 0.65],
-                );
-            }
-            for row in 1..h as usize {
-                let y = pen.f.snap_point(pos + Vec2::Y * (row as f32 * DOLL_GRID)).y - line;
-                pen.fill(
-                    Vec2::new(pos.x, y),
-                    Vec2::new(inner.x, line),
-                    [0., 0., 0., 0.65],
-                );
-            }
-            if let Some(stack) = inv.worn[gear as usize] {
-                let (iw, ih) = rules::gear::size(stack.id);
-                let (iw, ih) = (iw.min(w as usize), ih.min(h as usize));
-                let [col, row] =
-                    rules::gear::clamp_gear_pos(gear, stack.id, worn_pos[gear as usize]);
-                let (item_pos, item_size) = pen.f.snap_rect(
-                    pos + Vec2::new(col as f32, row as f32) * DOLL_GRID,
-                    Vec2::new(iw as f32, ih as f32) * DOLL_GRID,
-                );
-                let item_inner = item_size - line;
-                let key = format!("view-gear {i}");
-                let hovered = !self.dragging() && self.hit(self.mouse) == Some(key.as_str());
-                self.hot.push((key, item_pos, item_size, false));
-                self.item_well(pen, item_pos, item_inner);
-                self.framed_item(pen, stack, item_pos, item_inner, hovered);
-            } else {
-                engraving(pen, gear, pos, inner);
-            }
+        let name_at = page + Vec2::new(1.0, 2.0);
+        self.fitted(pen, &info.name, name_at, HEADER_W, PX, NAME_COLOR);
+        let class = self.profession_name(Profession(info.profession));
+        let class_at = page + Vec2::new(1.0, 20.0);
+        self.fitted(pen, class, class_at, HEADER_W, PX, SUB_COLOR);
+        for (i, &(gear, _)) in DOLL.iter().enumerate() {
+            let item = inv.worn[gear as usize].map(|stack| {
+                let kept = worn_pos[gear as usize];
+                let [col, row] = rules::gear::clamp_gear_pos(gear, stack.id, kept);
+                (stack, (col.into(), row.into()))
+            });
+            self.gear_slot(pen, i, page, "view-gear", item);
         }
         if let Some(spouse) = &info.spouse {
             let line = format!("{}: {spouse}", data::text("role_spouse"));
-            let px = self.font.fit(&line, 198.0, 12.0);
-            pen.text(
-                &self.font,
-                &line,
-                page + Vec2::new(1.0, 412.0),
-                px,
-                SUB_COLOR,
-            );
+            let at = page + Vec2::new(1.0, 412.0);
+            self.fitted(pen, &line, at, 198.0, PX, SUB_COLOR);
         }
     }
 }

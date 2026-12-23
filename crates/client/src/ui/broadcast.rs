@@ -5,7 +5,7 @@ use net::{
 };
 
 pub(super) const WINDOW_KEY: &str = "0-broadcast";
-const WINDOW_SIZE: Vec2 = Vec2::new(360.0, 444.0);
+pub(super) const WINDOW_SIZE: Vec2 = Vec2::new(360.0, 444.0);
 const QUERY_TEX: &str = "data/main/ad_query.dds";
 const QUERY_CLICK_TEX: &str = "data/main/ad_queryClick.dds";
 const BANNER_BTN_SIZE: Vec2 = Vec2::new(31.0, 22.0);
@@ -95,19 +95,6 @@ fn short_cost(n: u32) -> String {
 }
 
 impl Ui {
-    pub(super) fn register_broadcast_controls(controls: &mut HashMap<String, Control>) {
-        controls.insert(
-            WINDOW_KEY.into(),
-            Control {
-                pos: Vec2::new(100.0, 52.0),
-                size: WINDOW_SIZE,
-                base: 1,
-                ani: None,
-                stacked: false,
-            },
-        );
-    }
-
     pub fn broadcast_page(
         &mut self,
         mine: bool,
@@ -272,10 +259,7 @@ impl Ui {
                 self.broadcast.confirm = None;
             }
             _ => {
-                if let Some(id) = key
-                    .strip_prefix("broadcast-urgent ")
-                    .and_then(|s| s.parse::<u32>().ok())
-                {
+                if let Some(id) = index(key, "broadcast-urgent ") {
                     if let Some(e) = self.broadcast.queue.iter().find(|e| e.id == id) {
                         let target_rank =
                             (e.position as usize).saturating_sub(BROADCAST_URGENT_ADVANCE) as u32
@@ -286,20 +270,14 @@ impl Ui {
                             body: e.body.clone(),
                         });
                     }
-                } else if let Some(id) = key
-                    .strip_prefix("broadcast-top ")
-                    .and_then(|s| s.parse::<u32>().ok())
-                {
+                } else if let Some(id) = index(key, "broadcast-top ") {
                     if let Some(e) = self.broadcast.queue.iter().find(|e| e.id == id) {
                         self.broadcast.confirm = Some(BroadcastConfirm::UrgentTop {
                             id,
                             body: e.body.clone(),
                         });
                     }
-                } else if let Some(idx) = key
-                    .strip_prefix("broadcast-contact ")
-                    .and_then(|s| s.parse::<usize>().ok())
-                {
+                } else if let Some(idx) = index::<usize>(key, "broadcast-contact ") {
                     let name = self.filtered_received().get(idx).map(|r| r.sender.clone());
                     if let Some(name) = name {
                         self.open_whisper(&name, None);
@@ -379,7 +357,7 @@ impl Ui {
         // Original `CMyShellDlg` (`0x6b171f..0x6b1751`): place `CDlgShowPigeon` at
         // `(slider.left, slider.top - slider.width)` using `CDlgGameMsgPrefix` (`357-1198`).
         let banner_at = self.broadcast_banner_at();
-        let held = self.down.as_deref() == Some("broadcast-query");
+        let held = self.held("broadcast-query");
         let tex = if held { QUERY_CLICK_TEX } else { QUERY_TEX };
         if let Some(ts) = pen.gfx.texture_size(tex) {
             pen.f.quad(
@@ -609,7 +587,7 @@ impl Ui {
                             b5_at,
                             56.0,
                             &up_label,
-                            Look::held(self.down.as_deref() == Some(key5.as_str())),
+                            Look::held(self.held(&key5)),
                         );
                         self.hot.push((key5, b5_at, b5_sz, true));
                         let b1_at = Vec2::new(b5_at.x + b5_sz.x + 4.0, btn_y);
@@ -618,7 +596,7 @@ impl Ui {
                             b1_at,
                             56.0,
                             &top_label,
-                            Look::held(self.down.as_deref() == Some(key1.as_str())),
+                            Look::held(self.held(&key1)),
                         );
                         self.hot.push((key1, b1_at, b1_sz, true));
                     }
@@ -664,13 +642,9 @@ impl Ui {
                         let label = data::text("broadcast_contact");
                         let bw = 54.0;
                         let bat = Vec2::new(at.x + PAD + ROW_W - bw, row_at.y - 1.0);
-                        let bsz = self.pill.show(
-                            pen,
-                            bat,
-                            bw,
-                            label,
-                            Look::held(self.down.as_deref() == Some(key.as_str())),
-                        );
+                        let bsz = self
+                            .pill
+                            .show(pen, bat, bw, label, Look::held(self.held(&key)));
                         self.hot.push((key, bat, bsz, true));
                     }
                     let body_at = row_at + Vec2::new(0.0, 15.0);
@@ -694,7 +668,7 @@ impl Ui {
                 "button173",
                 up_at,
                 arrow,
-                self.down.as_deref() == Some("broadcast-prev"),
+                self.held("broadcast-prev"),
             );
             self.picture_button(
                 pen,
@@ -702,7 +676,7 @@ impl Ui {
                 "button174",
                 down_at,
                 arrow,
-                self.down.as_deref() == Some("broadcast-next"),
+                self.held("broadcast-next"),
             );
 
             // Page counter.
@@ -748,7 +722,7 @@ impl Ui {
             ];
             let mut tx = at.x + PAD;
             for (key, which, label, width) in tabs {
-                let held = self.down.as_deref() == Some(key);
+                let held = self.held(key);
                 let active = self.broadcast.tab == which;
                 let sz = self.pill.show(
                     pen,
@@ -822,14 +796,14 @@ impl Ui {
                 ok_at,
                 72.0,
                 data::text("broadcast_yes"),
-                Look::held(self.down.as_deref() == Some("broadcast-confirm-ok")),
+                Look::held(self.held("broadcast-confirm-ok")),
             );
             let cancel_sz = self.pill.show(
                 pen,
                 cancel_at,
                 72.0,
                 data::text("broadcast_no"),
-                Look::held(self.down.as_deref() == Some("broadcast-confirm-cancel")),
+                Look::held(self.held("broadcast-confirm-cancel")),
             );
             self.hot
                 .push(("broadcast-confirm-ok".into(), ok_at, ok_sz, true));

@@ -107,54 +107,22 @@ impl Ui {
         self.window(pen, at, size);
         self.hot.push(("0-bank".into(), at, size, false));
         let buying = b.buying;
-        self.heading(
-            pen,
-            data::text("bank"),
-            at + Vec2::new(size.x / 2., 19.),
-            (300., 18.),
-            arena::GOLD,
-        );
+        let middle = at + Vec2::new(size.x / 2., 19.);
+        self.heading(pen, data::text("bank"), middle, (300., 18.), arena::GOLD);
         let balance = data::text("bank_balance").replace("%s", &data::number(b.data.silver));
-        pen.text(
-            &self.font,
-            &balance,
-            at + Vec2::new(26., footer + 4.),
-            PX,
-            WHITE,
-        );
-        let mut button = |key: &str, x, y, w, label: &str| {
-            let pos = at + Vec2::new(x, y);
-            let down = self.down.as_deref() == Some(key);
-            let size = self.pill.show(pen, pos, w, label, Look::held(down));
-            self.hot.push((key.into(), pos, size, true));
-        };
-        button(
-            "bank-deposit",
-            310.,
-            footer,
-            62.,
-            data::text("bank_deposit"),
-        );
-        button(
-            "bank-withdraw",
-            376.,
-            footer,
-            60.,
-            data::text("bank_withdraw"),
-        );
+        let balance_at = at + Vec2::new(26., footer + 4.);
+        pen.text(&self.font, &balance, balance_at, PX, WHITE);
         for (i, (pos, width)) in tabs.into_iter().enumerate() {
             let active = i == b.tab;
-            let held = self.down.as_deref() == Some(format!("bank-tab {i}").as_str());
+            let key = format!("bank-tab {i}");
             let label = &b.data.tabs[i].name;
-            let size = self.pill.show(
-                pen,
-                at + pos,
-                width,
-                if active { "" } else { label },
-                if active { Look::On } else { Look::held(held) },
-            );
-            self.hot
-                .push((format!("bank-tab {i}"), at + pos, size, true));
+            let (shown, look) = if active {
+                ("", Look::On)
+            } else {
+                (label.as_str(), Look::held(self.held(&key)))
+            };
+            let size = self.pill.show(pen, at + pos, width, shown, look);
+            self.hot.push((key, at + pos, size, true));
             if !active {
                 continue;
             }
@@ -180,10 +148,7 @@ impl Ui {
         }
         if let Some(pos) = plus
             && let Some(path) = self
-                .picture(
-                    "task_plusbtn",
-                    (b.buying || self.down.as_deref() == Some("bank-buy")) as usize,
-                )
+                .picture("task_plusbtn", (b.buying || self.held("bank-buy")) as usize)
                 .map(str::to_owned)
         {
             self.pic(pen, &path, at + pos + Vec2::new(0., 2.));
@@ -191,12 +156,8 @@ impl Ui {
                 .push(("bank-buy".into(), at + pos, Vec2::new(20., 22.), true));
         }
         self.item_grid(pen, grid, SIDE, SIDE);
-        self.hot.push((
-            "bank-grid".into(),
-            grid,
-            Vec2::splat(GRID * SIDE as f32),
-            false,
-        ));
+        let side = Vec2::splat(GRID * SIDE as f32);
+        self.hot.push(("bank-grid".into(), grid, side, false));
         let fields = [
             ("bank-name", b.name.clone(), ChatFocus::BankName),
             ("bank-silver", b.amount.clone(), ChatFocus::BankSilver),
@@ -207,6 +168,12 @@ impl Ui {
         let len = b.data.tabs[tab].slots.len();
         self.bank.as_mut().unwrap().grid = grid;
         self.close_button(pen, "bank-close", at + Vec2::new(414., 12.));
+        for (key, word, x, w) in [
+            ("bank-deposit", "bank_deposit", 310., 62.),
+            ("bank-withdraw", "bank_withdraw", 376., 60.),
+        ] {
+            self.pill_at(pen, key, at + Vec2::new(x, footer), w, data::text(word));
+        }
         let look = if self.bank_tab_in_use() {
             Look::Off
         } else {
@@ -220,44 +187,24 @@ impl Ui {
             let Some(stack) = s.map(Stack::from) else {
                 continue;
             };
-            let id = stack.id;
             if drag.is_some_and(|(j, _)| i == j) {
                 continue;
             }
             let pos = grid + cell_pos(i, SIDE) * GRID;
-            let size = footprint(id);
-            let key = format!("bank-item {i}");
-            self.hot.push((key.clone(), pos, size, false));
-            self.grid_item(
-                pen,
-                stack,
-                pos,
-                size,
-                !self.dragging() && self.hit(self.mouse) == Some(&key),
-            );
-            if self.booth_locked(BankSlot::Tab(tab, i)) {
-                let (lp, ls) = grid_rect(pen.f, pos, size);
-                pen.fill(lp, ls, [0.0, 0.0, 0.0, 0.45]);
-                pen.outline(lp, ls, kit::BRASS);
-            }
+            self.hot
+                .push((format!("bank-item {i}"), pos, footprint(stack.id), false));
+            let locked = self.booth_locked(BankSlot::Tab(tab, i));
+            self.grid_item(pen, stack, pos, false, locked);
         }
-        if let Some(stack) = self.bank_drag().or_else(|| match self.drag {
-            Some(Spot::Bag(i)) => self.inv.bag[i],
-            _ => None,
-        }) && self
-            .hit(self.mouse)
-            .is_some_and(|k| k == "bank-grid" || k.starts_with("bank-item "))
+        if let Some(stack) = self.bank_drag().or_else(|| self.bag_drag())
+            && self
+                .hit(self.mouse)
+                .is_some_and(|k| k == "bank-grid" || k.starts_with("bank-item "))
         {
             let cell = self.grid_drop(stack.id, grid, SIDE, SIDE);
             let fits =
                 self.bank.as_ref().unwrap().data.tabs[tab].fits(cell, stack.id, drag.map(|d| d.0));
-            let pos = grid + cell_pos(cell, SIDE) * GRID;
-            Self::drop_preview(
-                pen,
-                pos,
-                footprint(stack.id),
-                if fits { FITS } else { BLOCKED },
-            );
+            Self::cell_preview(pen, grid, SIDE, cell, stack.id, fits);
         }
         for (key, input, focus) in fields.into_iter().skip(usize::from(!editing)) {
             let input = if focus == ChatFocus::BankSilver {
@@ -269,12 +216,8 @@ impl Ui {
             self.draw_field(pen, key, Some(&input), self.chat_focus == focus);
         }
         if buying {
-            self.confirm(
-                pen,
-                "0-bank",
-                &data::text("bank_buy").replace("%s", &data::number(net::TAB_PRICE)),
-                ["bank-ok", "bank-cancel"],
-            );
+            let ask = data::text("bank_buy").replace("%s", &data::number(net::TAB_PRICE));
+            self.confirm(pen, "0-bank", &ask, ["bank-ok", "bank-cancel"]);
         }
     }
 
@@ -296,10 +239,7 @@ impl Ui {
     pub(super) fn bank_click(&mut self, key: &str) {
         let item = self.bank_item();
         let Some(b) = &mut self.bank else { return };
-        if let Some(i) = key
-            .strip_prefix("bank-tab ")
-            .and_then(|i| i.parse::<usize>().ok())
-        {
+        if let Some(i) = index(key, "bank-tab ") {
             if i < b.data.tabs.len() {
                 b.tab = i;
                 b.name = TextInput::new(net::TAB_NAME);
@@ -359,18 +299,12 @@ impl Ui {
                 b.amount = TextInput::new(10);
             }
             _ => {
-                if let Some((i, _)) = item {
-                    let slot = BankSlot::Tab(b.tab, i);
-                    if self
-                        .booth
-                        .as_ref()
-                        .is_some_and(|bt| bt.data.mine && bt.data.locked.contains(&slot))
-                    {
-                        self.refuse("booth_locked");
-                        return;
-                    }
+                let tab = b.tab;
+                if item.is_some_and(|(i, _)| self.booth_locked(BankSlot::Tab(tab, i))) {
+                    self.refuse("booth_locked");
+                    return;
                 }
-                b.drag = item;
+                self.bank.as_mut().unwrap().drag = item;
             }
         }
     }
@@ -384,9 +318,7 @@ impl Ui {
         let origin = b.grid;
         let hit = self.hit(self.mouse).unwrap_or("");
         let bag = hit.starts_with("bag ");
-        let target = hit
-            .strip_prefix("bank-tab ")
-            .and_then(|i| i.parse::<usize>().ok());
+        let target = index::<usize>(hit, "bank-tab ");
         let grid = hit == "bank-grid" || hit.starts_with("bank-item ");
         let on_booth = hit == "booth-grid" || hit.starts_with("booth-item ");
         if on_booth && drag.is_some() {

@@ -4,7 +4,7 @@
 
 use glam::Vec2;
 
-use super::Ui;
+use super::{Ui, index};
 use crate::kit::Pen;
 use crate::skill;
 
@@ -125,10 +125,10 @@ impl Ui {
                 Face::Lucky => None,
                 Face::Flowers => Some(FLOWERS.into()),
                 Face::Gifts => Some(GIFTS.into()),
-                Face::Free if woman => self.card_pictures.get("flykiss").cloned(),
+                Face::Free if woman => self.effect_picture("flykiss"),
                 Face::Free => Some(Self::free_flower_picture(now)),
-                Face::Nobility => self.card_pictures.get(self.nobility.card(woman)).cloned(),
-                Face::Picture(section) => self.card_pictures.get(section).cloned(),
+                Face::Nobility => self.effect_picture(self.nobility.card(woman)),
+                Face::Picture(section) => self.effect_picture(section),
                 Face::Skill(id) => self.spell_picture(id).map(str::to_owned),
             };
             if let Some(path) = path {
@@ -150,10 +150,7 @@ impl Ui {
     /// The lines of the tip of the card under the mouse.
     pub(super) fn card_tip(&self) -> Option<Vec<String>> {
         let key = self.hit(self.mouse)?;
-        let card = match key
-            .strip_prefix("card ")
-            .and_then(|i| i.parse::<usize>().ok())
-        {
+        let card = match index::<usize>(key, "card ") {
             Some(i) => self.cards.get(i)?,
             None => self.cards.iter().find(|c| c.face.button() == Some(key))?,
         };
@@ -200,12 +197,8 @@ mod tests {
                 Face::Lucky | Face::Free => continue,
                 Face::Flowers => Some(FLOWERS.into()),
                 Face::Gifts => Some(GIFTS.into()),
-                Face::Nobility => game
-                    .ui
-                    .card_pictures
-                    .get(game.ui.nobility.card(false))
-                    .cloned(),
-                Face::Picture(section) => game.ui.card_pictures.get(section).cloned(),
+                Face::Nobility => game.ui.effect_picture(game.ui.nobility.card(false)),
+                Face::Picture(section) => game.ui.effect_picture(section),
                 Face::Skill(id) => game.ui.spell_picture(id).map(str::to_owned),
             };
             assert!(path.is_some_and(|p| game.vfs.exists(&p)), "{}", card.name);

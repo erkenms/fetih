@@ -49,13 +49,8 @@ pub(super) fn badge(pen: &mut Pen, at: Vec2, side: f32, i: usize, woman: bool) {
     } else {
         TITLES[i].2
     };
-    draw_part(
-        pen,
-        &format!("data/interface/Style01/nobility/nob_{art}32.dds"),
-        at,
-        Vec2::splat(side),
-        (0., 32.),
-    );
+    let path = format!("data/interface/Style01/nobility/nob_{art}32.dds");
+    draw_part(pen, &path, at, Vec2::splat(side), (0., 32.));
 }
 
 impl Nobility {
@@ -199,10 +194,9 @@ impl Ui {
             "noble-give" => {
                 let Some(input) = &n.amount else { return };
                 self.chat_focus = ChatFocus::None;
-                let amount = if input.text.is_empty() {
-                    0
-                } else {
-                    input.text.parse::<u64>().unwrap_or(u64::MAX)
+                let amount = match input.text.as_str() {
+                    "" => 0,
+                    digits => digits.parse::<u64>().unwrap_or(u64::MAX),
                 };
                 if amount < u64::from(net::MIN_DONATION) {
                     self.refuse("donation_min");
@@ -214,10 +208,7 @@ impl Ui {
                 }
             }
             _ => {
-                n.lookup = key
-                    .strip_prefix("noble-tier-")
-                    .and_then(|i| i.parse().ok())
-                    .filter(|i| (1..=6).contains(i));
+                n.lookup = index(key, "noble-tier-").filter(|i| (1..=6).contains(i));
                 if let Some(i) = n.lookup {
                     let left = n.left(i, &self.me);
                     let mut input = TextInput::new(10);
@@ -233,7 +224,7 @@ impl Ui {
     pub(super) fn noble_window(&mut self, pen: &mut Pen, woman: bool) {
         let now = self.clock;
         let n = &self.nobility;
-        if n.page.is_none() && self.down.as_deref() != Some("noble-open") {
+        if n.page.is_none() && !self.held("noble-open") {
             return;
         }
         const MAIN: &str = "art/nobility_main.png";
@@ -251,15 +242,12 @@ impl Ui {
         pen.f.set_snap_origin(at);
         let pos = |x, y| at + Vec2::new(x, y);
         self.controls.get_mut("0-noble").unwrap().size = size;
-        self.hot
-            .push(("0-noble".into(), at, Vec2::new(460., 512.), false));
+        let main = Vec2::new(460., 512.);
+        self.hot.push(("0-noble".into(), at, main, false));
         if !board {
-            self.hot.push((
-                "0-noble".into(),
-                pos(457., 170.),
-                Vec2::new(227., 225.),
-                false,
-            ));
+            let side = Vec2::new(227., 225.);
+            self.hot
+                .push(("0-noble".into(), pos(457., 170.), side, false));
         }
 
         if ready.contains(&false) {
@@ -267,21 +255,12 @@ impl Ui {
         }
         // UVs trim the transparent margins of the three source PNGs.
         if !board {
-            pen.f.quad(
-                SIDE,
-                pos(437., 170.),
-                Vec2::new(247., 225.),
-                [0.051, 0.039, 0.967, 0.959],
-                WHITE,
-            );
+            let uv = [0.051, 0.039, 0.967, 0.959];
+            let size = Vec2::new(247., 225.);
+            pen.f.quad(SIDE, pos(437., 170.), size, uv, WHITE);
         }
-        pen.f.quad(
-            MAIN,
-            at,
-            Vec2::new(460., 512.),
-            [0.023, 0.025, 0.977, 0.991],
-            WHITE,
-        );
+        pen.f
+            .quad(MAIN, at, main, [0.023, 0.025, 0.977, 0.991], WHITE);
         let ink = [0.024, 0.005, 0.001, 1.];
         let red = [0.15, 0.014, 0.003, 1.];
         let gold = [1., 0.70, 0.24, 1.];
@@ -304,11 +283,12 @@ impl Ui {
             }
             pen.text(&self.title, s, p, px, color);
         };
+        let down = self.down.as_deref();
         let rule = |pen: &mut Pen, y| {
             pen.fill(pos(63., y), Vec2::new(334., 1.), [0.25, 0.08, 0.01, 0.48]);
         };
         let mut button = |pen: &mut Pen, key: &str, label: &str, x, y, w, h| {
-            let held = self.down.as_deref() == Some(key);
+            let held = down == Some(key);
             let (p, size) = pen.f.snap_rect(pos(x, y), Vec2::new(w, h));
             let tint = if held {
                 [1.0, 1.0, 1.0, 1.]
@@ -334,15 +314,8 @@ impl Ui {
             self.hot.push((key.into(), p, size, true));
         };
         let mine = tier(n.total, n.rank);
-        heading(
-            pen,
-            230.,
-            19.,
-            161.,
-            data::text(if board { "noble_board" } else { "nobility" }),
-            21.,
-            gold,
-        );
+        let word = data::text(if board { "noble_board" } else { "nobility" });
+        heading(pen, 230., 19., 161., word, 21., gold);
         if board {
             for (x, w, key) in [
                 (82., 38., "noble_place"),
@@ -365,27 +338,12 @@ impl Ui {
             let start = (page - 1) * 10;
             for (j, d) in n.top.iter().skip(start).take(10).enumerate() {
                 let rank = start + j + 1;
-                row(
-                    pen,
-                    114. + j as f32 * 22.,
-                    &rank.to_string(),
-                    tier(d.total, rank),
-                    d.woman,
-                    &d.name,
-                    d.total,
-                    ink,
-                );
+                let (y, i) = (114. + j as f32 * 22., tier(d.total, rank));
+                row(pen, y, &rank.to_string(), i, d.woman, &d.name, d.total, ink);
             }
             rule(pen, 333.);
-            heading(
-                pen,
-                230.,
-                337.,
-                70.,
-                &format!("{page} / {}", n.pages()),
-                15.,
-                ink,
-            );
+            let place = format!("{page} / {}", n.pages());
+            heading(pen, 230., 337., 70., &place, 15., ink);
         } else {
             badge(pen, pos(65., 65.), 28., mine, woman);
             text(pen, 96., 71., 142., &self.me, ink);
@@ -421,14 +379,8 @@ impl Ui {
                 let places = ["1–3", "4–15", "16–50", "—", "—", "—"][j];
                 let x = 222. - self.font.width(places, 17.) / 2.;
                 text(pen, x, y, 70., places, ink);
-                text(
-                    pen,
-                    388.,
-                    y,
-                    -121.,
-                    &data::number(n.minimum(i, &self.me)),
-                    red,
-                );
+                let needed = data::number(n.minimum(i, &self.me));
+                text(pen, 388., y, -121., &needed, red);
             }
             heading(pen, 564., 200., 190., data::text("noble_board"), 18., red);
             for (j, d) in n.top.iter().take(4).enumerate() {
@@ -439,15 +391,8 @@ impl Ui {
                 text(pen, 513., y, 59., title(i, d.woman), red);
                 text(pen, 576., y, 86., &d.name, ink);
             }
-            button(
-                pen,
-                "noble-top",
-                data::text("noble_more"),
-                519.,
-                337.,
-                90.,
-                31.,
-            );
+            let word = data::text("noble_more");
+            button(pen, "noble-top", word, 519., 337., 90., 31.);
         }
         let y = if board { 360. } else { 157. };
         let field = Vec2::new(111., y + 4.);
@@ -455,23 +400,12 @@ impl Ui {
         // Only the recessed wood from the original ranking sheet.
         let wood = "data/interface/Style01/checontribute/exploitbeadrollBG.dds";
         if pen.gfx.texture_size(wood).is_some() {
-            pen.f.quad(
-                wood,
-                pos(110., y + 3.),
-                Vec2::new(107., 22.),
-                [98. / 512., 379. / 512., 205. / 512., 401. / 512.],
-                WHITE,
-            );
+            let uv = [98., 379., 205., 401.].map(|v| v / 512.);
+            let size = Vec2::new(107., 22.);
+            pen.f.quad(wood, pos(110., y + 3.), size, uv, WHITE);
         }
-        button(
-            pen,
-            "noble-give",
-            data::text("noble_give"),
-            222.,
-            y,
-            80.,
-            29.,
-        );
+        let word = data::text("noble_give");
+        button(pen, "noble-give", word, 222., y, 80., 29.);
         text(pen, 394., y + 6., -87., data::text("noble_minimum"), ink);
         let widths = [6, 5, 4, 3, 2, 1].map(|i| self.title.width(title(i, woman), 17.));
         let scale = (276. / widths.iter().sum::<f32>()).min(1.);
@@ -480,15 +414,8 @@ impl Ui {
         for (j, width) in widths.into_iter().enumerate() {
             let i = 6 - j;
             let w = width * scale + padding;
-            button(
-                pen,
-                &format!("noble-tier-{i}"),
-                title(i, woman),
-                left,
-                y + 34.,
-                w,
-                22.,
-            );
+            let key = format!("noble-tier-{i}");
+            button(pen, &key, title(i, woman), left, y + 34., w, 22.);
             left += w + 2.;
         }
         if let Some(i) = n.lookup {
@@ -501,15 +428,12 @@ impl Ui {
             text(pen, 70., y + 59., 90., title(i, woman), red);
             text(pen, 390., y + 59., -222., &value, ink);
         }
-        button(
-            pen,
-            if board { "noble-titles" } else { "noble-close" },
-            data::text(if board { "noble_back" } else { "noble_close" }),
-            189.,
-            450.,
-            82.,
-            30.,
-        );
+        let (key, word) = if board {
+            ("noble-titles", "noble_back")
+        } else {
+            ("noble-close", "noble_close")
+        };
+        button(pen, key, data::text(word), 189., 450., 82., 30.);
         if let Some(ingot) = self.picture("button120", 0) {
             self.pic(pen, ingot, pos(66., y + 5.));
         }
@@ -540,28 +464,28 @@ impl Ui {
             }
         }
         let pages = n.pages();
-        for (key, section, x, y, side, shown) in [
-            ("noble-help", "checont_help", 393., 25., 29., true),
-            ("noble-x", "checont_close", 422., 25., 29., true),
-            ("noble-prev", "checont_leftarrow", 174., 335., 21., page > 1),
+        let more = board && page < pages;
+        for (key, section, at, side, shown) in [
+            ("noble-help", "checont_help", pos(393., 25.), 29., true),
+            ("noble-x", "checont_close", pos(422., 25.), 29., true),
+            (
+                "noble-prev",
+                "checont_leftarrow",
+                pos(174., 335.),
+                21.,
+                page > 1,
+            ),
             (
                 "noble-next",
                 "checont_rightarrow",
-                265.,
-                335.,
+                pos(265., 335.),
                 21.,
-                board && page < pages,
+                more,
             ),
         ] {
             if shown {
-                self.picture_button(
-                    pen,
-                    key,
-                    section,
-                    pos(x, y),
-                    Vec2::splat(side),
-                    self.down.as_deref() == Some(key),
-                );
+                let held = self.held(key);
+                self.picture_button(pen, key, section, at, Vec2::splat(side), held);
             }
         }
     }

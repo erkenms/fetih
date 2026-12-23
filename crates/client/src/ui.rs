@@ -1802,6 +1802,11 @@ pub(crate) fn opaque_bounds(img: &tq::tex::Rgba) -> [f32; 4] {
     ]
 }
 
+/// The number of a control among its kind: `key` without `prefix`.
+fn index<T: std::str::FromStr>(key: &str, prefix: &str) -> Option<T> {
+    key.strip_prefix(prefix)?.parse().ok()
+}
+
 fn cell_pos(cell: usize, columns: usize) -> Vec2 {
     Vec2::new((cell % columns) as f32, (cell / columns) as f32)
 }
@@ -1809,6 +1814,15 @@ fn cell_pos(cell: usize, columns: usize) -> Vec2 {
 fn footprint(id: u32) -> Vec2 {
     let (w, h) = rules::gear::size(id);
     Vec2::new(w as f32, h as f32) * GRID
+}
+
+/// Where an item in slot `i` of `DOLL`, itself at `slot`, lies, no larger than the slot.
+fn gear_box(pen: &Pen, i: usize, slot: Vec2, id: u32, (col, row): (usize, usize)) -> (Vec2, Vec2) {
+    let [_, _, w, h] = DOLL[i].1;
+    let (iw, ih) = rules::gear::size(id);
+    let size = Vec2::new(iw as f32, ih as f32).min(Vec2::new(w, h));
+    let at = slot + Vec2::new(col as f32, row as f32) * DOLL_GRID;
+    pen.f.snap_rect(at, size * DOLL_GRID)
 }
 
 /// What goes into an empty slot, as if carved behind it.
@@ -1996,7 +2010,7 @@ enum ActionPanel {
     Dances,
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 struct Control {
     pos: Vec2,
     size: Vec2,
@@ -2004,6 +2018,30 @@ struct Control {
     ani: Option<String>,
     /// `BGShowType=2`: the picture's frames stack top to bottom.
     stacked: bool,
+}
+
+/// GUI.ini's controls, by section; of a value given twice the first holds.
+fn read_controls(data: &[u8]) -> HashMap<String, Control> {
+    let mut controls: HashMap<String, Control> = HashMap::new();
+    let mut seen = HashSet::new();
+    tq::ini_visit(data, |section, key, v| {
+        const KEYS: [&str; 7] = ["x", "y", "w", "h", "base", "anisection", "bgshowtype"];
+        if !KEYS.contains(&key) || !seen.insert(format!("{section} {key}")) {
+            return;
+        }
+        let c = controls.entry(section.into()).or_default();
+        let number = || v.parse().unwrap_or(0.0);
+        match key {
+            "x" => c.pos.x = number(),
+            "y" => c.pos.y = number(),
+            "w" => c.size.x = number(),
+            "h" => c.size.y = number(),
+            "base" => c.base = number() as u32,
+            "anisection" => c.ani = Some(v.to_ascii_lowercase()),
+            _ => c.stacked = v == "2",
+        }
+    });
+    controls
 }
 
 pub struct Ui {
@@ -2030,7 +2068,6 @@ pub struct Ui {
     arrow_icon: Option<String>,
     /// The status cards shown, and the pictures in `ani/effect.ani`.
     cards: Vec<cards::Card>,
-    card_pictures: HashMap<String, String>,
     lucky_finish: Option<f64>,
     emotions: Vec<Vec<String>>,
     pub inv: Inventory,
@@ -2208,146 +2245,55 @@ pub struct Ui {
 impl Ui {
     pub fn new(vfs: &Vfs) -> Result<Self> {
         let read = |p: &str| vfs.read(p).with_context(|| format!("no {p}"));
-        let mut controls: HashMap<String, Control> = HashMap::new();
-        {
-            let mut seen: HashMap<String, u8> = HashMap::new();
-            tq::ini_visit(&read("ini/GUI.ini")?, |sec, k, v| {
-                let bit = match k {
-                    "x" => 1,
-                    "y" => 2,
-                    "w" => 4,
-                    "h" => 8,
-                    "base" => 16,
-                    "anisection" => 32,
-                    "bgshowtype" => 64,
-                    _ => return,
-                };
-                let flags = seen.entry(sec.to_string()).or_insert(0);
-                if *flags & bit != 0 {
-                    return;
-                }
-                *flags |= bit;
-                let c = controls.entry(sec.to_string()).or_insert_with(|| Control {
-                    pos: Vec2::ZERO,
-                    size: Vec2::ZERO,
-                    base: 0,
-                    ani: None,
-                    stacked: false,
-                });
-                match k {
-                    "x" => c.pos.x = v.parse().unwrap_or(0.0),
-                    "y" => c.pos.y = v.parse().unwrap_or(0.0),
-                    "w" => c.size.x = v.parse().unwrap_or(0.0),
-                    "h" => c.size.y = v.parse().unwrap_or(0.0),
-                    "base" => c.base = v.parse::<f32>().unwrap_or(0.0) as u32,
-                    "anisection" => c.ani = Some(v.to_ascii_lowercase()),
-                    "bgshowtype" => c.stacked = v == "2",
-                    _ => {}
-                }
-            });
-        }
+        let mut controls = read_controls(&read("ini/GUI.ini")?);
         // `Chat.dll`'s windows: its own GUI file, whose window numbers GUI.ini doesn't use.
-        if let Some(data) = vfs.read("ini/CHATGUI.ini") {
-            let mut chat: HashMap<String, Control> = HashMap::new();
-            let mut seen: HashMap<String, u8> = HashMap::new();
-            tq::ini_visit(&data, |sec, k, v| {
-                if controls.contains_key(sec) {
-                    return;
-                }
-                let bit = match k {
-                    "x" => 1,
-                    "y" => 2,
-                    "w" => 4,
-                    "h" => 8,
-                    "anisection" => 16,
-                    _ => return,
-                };
-                let flags = seen.entry(sec.to_string()).or_insert(0);
-                if *flags & bit != 0 {
-                    return;
-                }
-                *flags |= bit;
-                let c = chat.entry(sec.to_string()).or_insert_with(|| Control {
-                    pos: Vec2::ZERO,
-                    size: Vec2::ZERO,
-                    base: 0,
-                    ani: None,
-                    stacked: false,
-                });
-                match k {
-                    "x" => c.pos.x = v.parse().unwrap_or(0.0),
-                    "y" => c.pos.y = v.parse().unwrap_or(0.0),
-                    "w" => c.size.x = v.parse().unwrap_or(0.0),
-                    "h" => c.size.y = v.parse().unwrap_or(0.0),
-                    "anisection" => c.ani = Some(v.to_ascii_lowercase()),
-                    _ => {}
-                }
-            });
-            controls.extend(chat);
+        for (key, chat) in read_controls(&vfs.read("ini/CHATGUI.ini").unwrap_or_default()) {
+            let chat = Control {
+                base: 0,
+                stacked: false,
+                ..chat
+            };
+            controls.entry(key).or_insert(chat);
         }
-        Self::register_view_controls(&mut controls);
-        Self::register_booth_controls(&mut controls);
-        Self::register_broadcast_controls(&mut controls);
-        Self::register_pm_controls(&mut controls);
-        Self::register_gift_controls(&mut controls);
-        for (key, x, y, w, h) in [
-            ("0-noble", 100., 50., 684., 512.),
-            ("noble-amount", 106., 161., 105., 20.),
-            ("0-bank", 32., 45., 462., 524.),
-            ("0-quest", 292., 120., 440., 312.),
-            ("bank-name", 0., 0., 103., 18.),
-            ("bank-silver", 185., 0., 119., 22.),
+        let ask = controls.get("0-456").map_or(Vec2::ZERO, |c| c.size);
+        let row =
+            |slots: usize| Vec2::new(Grip::STEP + (slots - 1) as f32 * MENU_STEP + 51.0, MENU_H);
+        for (key, base, pos, size) in [
+            ("0-noble", 0, (100., 50.), Vec2::new(684., 512.)),
+            ("noble-amount", 0, (106., 161.), Vec2::new(105., 20.)),
+            ("0-bank", 0, (32., 45.), Vec2::new(462., 524.)),
+            ("0-quest", 0, (292., 120.), Vec2::new(440., 312.)),
+            ("bank-name", 0, (0., 0.), Vec2::new(103., 18.)),
+            ("bank-silver", 0, (185., 0.), Vec2::new(119., 22.)),
+            ("0-menu", 0, (0., 0.), row(MENU.len())),
+            ("0-skills", 0, (0., 0.), row(QUICK)),
+            ("0-items", 0, (0., 0.), bar::SIZE),
+            (view::WINDOW_KEY, 6, (762., 65.), view::WINDOW_SIZE),
+            (view::CLOSE_KEY, 6, view::CLOSE_AT.into(), Vec2::splat(13.)),
+            (booth::WINDOW_KEY, 0, (24., 96.), booth::WINDOW_SIZE),
+            (booth::ASK_KEY, 5, (367., 330.), booth::ASK_SIZE),
+            ("booth-price", 0, (0., 0.), Vec2::new(180., 22.)),
+            ("booth-hawk-input", 0, (0., 0.), Vec2::new(250., 22.)),
+            (
+                broadcast::WINDOW_KEY,
+                1,
+                (100., 52.),
+                broadcast::WINDOW_SIZE,
+            ),
+            (pm::WINDOW_KEY, 1, (212., 90.), pm::WINDOW_SIZE),
+            (friends::LIST_KEY, 1, (16., 140.), friends::LIST_SIZE),
+            (pm::BLACK_KEY, 5, (388., 280.), pm::BLACKLIST_SIZE),
+            (pm::HISTORY_KEY, 5, (232., 140.), pm::HISTORY_SIZE),
+            ("0-456", 2, (371., 198.), ask),
+            ("0-gift", 5, (240., 50.), gifts::WINDOW),
+            ("0-heart", 5, (246., 107.), gifts::HEART_SIZE),
         ] {
-            controls.insert(
-                key.into(),
-                Control {
-                    pos: Vec2::new(x, y),
-                    size: Vec2::new(w, h),
-                    base: 0,
-                    ani: None,
-                    stacked: false,
-                },
-            );
+            let c = controls.entry(key.into()).or_default();
+            (c.base, c.pos, c.size) = (base, pos.into(), size);
         }
-        let menu_w = Grip::STEP + (MENU.len() - 1) as f32 * MENU_STEP + 51.0;
-        controls.insert(
-            "0-menu".into(),
-            Control {
-                pos: Vec2::ZERO,
-                size: Vec2::new(menu_w, MENU_H),
-                base: 0,
-                ani: None,
-                stacked: false,
-            },
-        );
-        let skills_w = Grip::STEP + (QUICK - 1) as f32 * MENU_STEP + 51.0;
-        controls.insert(
-            "0-skills".into(),
-            Control {
-                pos: Vec2::ZERO,
-                size: Vec2::new(skills_w, MENU_H),
-                base: 0,
-                ani: None,
-                stacked: false,
-            },
-        );
-        controls.insert(
-            "0-items".into(),
-            Control {
-                pos: Vec2::ZERO,
-                size: bar::SIZE,
-                base: 0,
-                ani: None,
-                stacked: false,
-            },
-        );
         // The chat's windows, bottom-left anchored (Base 8), placed in GUI.ini's 1024 × 768.
         let bar = Vec2::new(CHAT_X, 768.0 - kit::ORB_SHOWN.y - CHAT_ORB_GAP - CHAT_BAR.y);
         let slider = controls.get("0-357").map_or(0.0, |c| c.size.y);
-        controls.entry("0-456".into()).and_modify(|c| {
-            c.pos = Vec2::new(371.0, 198.0);
-            c.base = 2;
-        });
         let mut place = |key: &str, pos: Vec2, size: Option<Vec2>| {
             controls.entry(key.into()).and_modify(|c| {
                 c.pos = pos;
@@ -2356,20 +2302,11 @@ impl Ui {
         };
         // The team window's buttons in a row under the faces, the leader's options hanging from
         // theirs.
-        place(
-            "0-141",
-            Vec2::new(380.0, 0.0),
-            Some(Vec2::new(290.0, 104.0)),
-        );
-        for (i, key) in ["141-1640", "141-1641", "141-1648", "141-1649"]
-            .iter()
-            .enumerate()
-        {
-            place(
-                key,
-                Vec2::new(15.0 + 66.0 * i as f32, 68.0),
-                Some(arena::SMALL),
-            );
+        let team = Vec2::new(290.0, 104.0);
+        place("0-141", Vec2::new(380.0, 0.0), Some(team));
+        for (i, id) in [1640, 1641, 1648, 1649].into_iter().enumerate() {
+            let at = Vec2::new(15.0 + 66.0 * i as f32, 68.0);
+            place(&format!("141-{id}"), at, Some(arena::SMALL));
         }
         for i in 0..5 {
             let at = Vec2::new(17.0 + 49.0 * i as f32, 15.0);
@@ -2385,18 +2322,12 @@ impl Ui {
         place("145-1094", Vec2::new(1.0, 1.0), None);
         place("0-357", Vec2::new(0.0, bar.y - slider - 2.0), None);
         place("145-1096", Vec2::new(CHAT_BAR.x - 22.0, 3.0), None);
-        place(
-            "0-174",
-            bar + Vec2::new(2.0, 1.0 - CHANNELS.len() as f32 * CHANNEL_STEP),
-            None,
-        );
-        for (i, (_, key)) in CHANNELS.iter().enumerate() {
-            place(
-                key,
-                Vec2::new(0.0, (CHANNELS.len() - 1 - i) as f32 * CHANNEL_STEP),
-                None,
-            );
+        let menu = Vec2::new(2.0, 1.0 - CHANNELS.len() as f32 * CHANNEL_STEP);
+        place("0-174", bar + menu, None);
+        for (i, (_, key)) in CHANNELS.iter().rev().enumerate() {
+            place(key, Vec2::new(0.0, i as f32 * CHANNEL_STEP), None);
         }
+        place("428-1681", Vec2::new(9.0, 16.0), None);
         // The emote panel's three windows, moved together so their bottom right is over the
         // bar's: tabs (`367`) at 574, 520, the panel 30 px under them, 152 px tall.
         let shift = bar + Vec2::new(CHAT_BAR.x - 4.0, -4.0)
@@ -2422,9 +2353,6 @@ impl Ui {
         if let Some(page) = controls.get("0-135").map(|c| c.pos) {
             controls.entry("0-428".into()).and_modify(|c| c.pos = page);
         }
-        controls
-            .entry("428-1681".into())
-            .and_modify(|c| c.pos = Vec2::new(9.0, 16.0));
         if let Some(bag) = controls.get_mut("0-153") {
             let grid = Vec2::new(COLUMNS as f32, ROWS_BAG as f32) * GRID;
             let size = Vec2::new(2.0 * GRID_AT.x + grid.x, GRID_AT.y + grid.y + BAG_FOOT);
@@ -2437,22 +2365,10 @@ impl Ui {
                 .entry("131-3009".into())
                 .and_modify(|sub| sub.pos = pos);
         }
-        // Precedence (lowest to highest): chat.ANI, Control1.Ani, Control.Ani, Magic.Ani.
-        let chat_ani = vfs.read("ani/chat.ANI");
-        let control1_ani = vfs.read("ani/Control1.Ani");
-        let control_ani = read("ani/Control.Ani")?;
-        let magic_ani = read("ani/Magic.Ani")?;
-        let mut pic_files: Vec<&[u8]> = Vec::with_capacity(4);
-        if let Some(d) = &chat_ani {
-            pic_files.push(d);
-        }
-        if let Some(d) = &control1_ani {
-            pic_files.push(d);
-        }
-        pic_files.push(&control_ani);
-        pic_files.push(&magic_ani);
-        let pictures = tq::map::AniTable::parse_many(&pic_files);
-        drop((chat_ani, control1_ani, control_ani, magic_ani));
+        // Lowest precedence first.
+        let art = ["chat.ANI", "Control1.Ani", "Control.Ani", "Magic.Ani"]
+            .map(|file| vfs.read(&format!("ani/{file}")).unwrap_or_default());
+        let pictures = tq::map::AniTable::parse_many(&art.each_ref().map(Vec::as_slice));
         let ring = vfs
             .read("art/orb_frame.png")
             .and_then(|d| image::load_from_memory(&d).ok())
@@ -2463,33 +2379,11 @@ impl Ui {
             height: ring.height(),
             pixels: ring.into_raw(),
         });
-        let slot_fx = vfs
-            .read("ani/effect.ani")
-            .map(|d| tq::map::ani(&d))
-            .unwrap_or_default();
-        let hero_icon = vfs
-            .read("ani/MiniMap.Ani")
-            .and_then(|d| tq::map::ani(&d).remove("hero"))
-            .and_then(|mut f| f.drain(..).next());
-        let mut common = vfs
-            .read("ani/common.ani")
-            .map(|d| tq::map::ani(&d))
-            .unwrap_or_default();
-        let dialog_bubble = common.remove("dialog").unwrap_or_default();
-        let arrow_icon = common
-            .remove("noarrow")
-            .and_then(|frames| frames.into_iter().next());
-        let card_pictures = vfs
-            .read("ani/effect.ani")
-            .map(|d| tq::map::ani(&d))
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|(key, frames)| Some((key, frames.into_iter().next()?)))
-            .collect();
-        let emotion_ani = vfs
-            .read("ani/emotionico.ani")
-            .map(|d| tq::map::ani(&d))
-            .unwrap_or_default();
+        let ani = |file: &str| vfs.read(file).map(|d| tq::map::ani(&d)).unwrap_or_default();
+        let first = |frames: Option<Vec<String>>| frames.and_then(|f| f.into_iter().next());
+        let mut common = ani("ani/common.ani");
+        let slot_fx = ani("ani/effect.ani");
+        let emotion_ani = ani("ani/emotionico.ani");
         let emotions = (0..)
             .map_while(|i| emotion_ani.get(&format!("icon{i}")).cloned())
             .collect();
@@ -2506,12 +2400,11 @@ impl Ui {
             pictures,
             icons: tq::map::AniTable::parse(&read("ani/ItemMinIcon.Ani")?),
             slot_fx,
-            hero_icon,
+            hero_icon: first(ani("ani/MiniMap.Ani").remove("hero")),
             steed_mark: None,
-            dialog_bubble,
-            arrow_icon,
+            dialog_bubble: common.remove("dialog").unwrap_or_default(),
+            arrow_icon: first(common.remove("noarrow")),
             cards: Vec::new(),
-            card_pictures,
             lucky_finish: None,
             emotions,
             silver: 0,
@@ -2655,9 +2548,7 @@ impl Ui {
             return Some(self.at("0-menu")? + Vec2::new(Grip::STEP + i as f32 * MENU_STEP, 0.0));
         }
         if let Some(group) = ROWS.iter().find(|g| key.strip_prefix("0-") == Some(**g)) {
-            return Some(
-                self.row_home(group) + self.offsets.get(group).copied().unwrap_or_default(),
-            );
+            return Some(self.row_home(group) + self.offset(group));
         }
         if key == "0-items" {
             return Some(self.bar_at());
@@ -2678,13 +2569,7 @@ impl Ui {
             7..=9 => extra.y,
             _ => 0.0,
         };
-        Some(
-            c.pos
-                + Vec2::new(x, y)
-                + self.group(id).map_or(Vec2::ZERO, |g| {
-                    self.offsets.get(g).copied().unwrap_or_default()
-                }),
-        )
+        Some(c.pos + Vec2::new(x, y) + self.group(id).map_or(Vec2::ZERO, |g| self.offset(g)))
     }
 
     /// The first time a window opens, it comes down to `WINDOW_TOP`; dragged, it stays put.
@@ -2708,6 +2593,21 @@ impl Ui {
 
     fn size(&self, key: &str) -> Vec2 {
         self.controls.get(key).map_or(Vec2::ZERO, |c| c.size)
+    }
+
+    /// How far a window was moved from where it opens.
+    fn offset(&self, group: &str) -> Vec2 {
+        self.offsets.get(group).copied().unwrap_or_default()
+    }
+
+    /// Whether the mouse holds this control down.
+    fn held(&self, key: &str) -> bool {
+        self.down.as_deref() == Some(key)
+    }
+
+    /// The first frame of an effect of `ani/effect.ani`.
+    fn effect_picture(&self, section: &str) -> Option<String> {
+        self.slot_fx.get(section)?.first().cloned()
     }
 
     pub(crate) fn picture(&self, section: &str, frame: usize) -> Option<&str> {
@@ -2776,7 +2676,7 @@ impl Ui {
 
     /// A button GUI.ini leaves bare, in the picture other windows give theirs; frame 1 held.
     fn button(&mut self, pen: &mut Pen, key: &str, section: &str) {
-        let held = self.down.as_deref() == Some(key);
+        let held = self.held(key);
         self.control_as(pen, key, Some(section), held);
     }
 
@@ -2789,6 +2689,12 @@ impl Ui {
             .map(|(c, _)| self.pill.width(c.label()))
             .fold(self.size(key).x, f32::max);
         self.pill_at(pen, key, at, min, label);
+    }
+
+    /// Words of size `px`, or smaller to be no wider than `width`.
+    fn fitted(&self, pen: &mut Pen, s: &str, at: Vec2, width: f32, px: f32, color: [f32; 4]) {
+        let px = self.font.fit(s, width, px);
+        pen.text(&self.font, s, at, px, color);
     }
 
     fn text(&self, pen: &mut Pen, key: &str, s: &str) {
@@ -2929,7 +2835,7 @@ impl Ui {
         self.last_draw = now;
         self.follow_mouse(dt);
         self.settle_row(dt);
-        if self.down.as_deref() == Some("357-1198")
+        if self.held("357-1198")
             && let Some(top) = self.at("0-357")
         {
             self.chat_slider = (self.mouse.y - self.slider_grab - top.y).clamp(0.0, CHAT_SLIDER);
@@ -2947,7 +2853,7 @@ impl Ui {
         }
         let sheet = self.sheet.is_some();
         for (key, art) in MENU {
-            let mut held = self.down.as_deref() == Some(key);
+            let mut held = self.held(key);
             let mut art = art;
             match key {
                 "130-1503" => held |= sheet,
@@ -2978,7 +2884,7 @@ impl Ui {
                     right - (PK_MODES.len() - i) as f32 * PK_BUTTON.x,
                     button.y - PK_GAP - PK_BUTTON.y,
                 );
-                let held = self.down.as_deref() == Some(key.as_str());
+                let held = self.held(&key);
                 self.menu_button(pen, art, at, held);
                 self.hot.push((key, at, PK_BUTTON, true));
             }
@@ -3166,7 +3072,7 @@ impl Ui {
 
     /// A button with `label` on it, at least `min` wide: held while the mouse holds it.
     fn pill_at(&mut self, pen: &mut Pen, key: &str, at: Vec2, min: f32, label: &str) -> Vec2 {
-        let look = Look::held(self.down.as_deref() == Some(key));
+        let look = Look::held(self.held(key));
         let size = self.pill.show(pen, at, min, label, look);
         self.hot.push((key.into(), at, size, true));
         size
@@ -3277,8 +3183,7 @@ impl Ui {
         if let Some((group, grab)) = self.moving
             && self.together
         {
-            let mut shift =
-                self.mouse - grab - self.offsets.get(group).copied().unwrap_or_default();
+            let mut shift = self.mouse - grab - self.offset(group);
             for g in ROWS {
                 let (at, size) = (
                     self.at(&format!("0-{g}")).unwrap_or_default(),
@@ -3297,7 +3202,7 @@ impl Ui {
         {
             let target = self.row_offset(group, self.mouse - grab, self.row_target);
             self.row_target = target;
-            let mut shown = self.offsets.get(group).copied().unwrap_or_default();
+            let mut shown = self.offset(group);
             self.gliding |= shown.distance(target) > ROW_SNAP / 2.0;
             shown = if self.gliding {
                 shown + (target - shown) * (1.0 - (-ROW_GLIDE * dt).exp())
@@ -3348,7 +3253,7 @@ impl Ui {
                 self.put_window(group, offset);
             }
         }
-        let skills = self.offsets.get("skills").copied().unwrap_or_default();
+        let skills = self.offset("skills");
         if self.rows_overlap("skills", skills) {
             for group in ROWS {
                 self.offsets.remove(group);
@@ -3400,7 +3305,7 @@ impl Ui {
         let other = if group == "menu" { "skills" } else { "menu" };
         let at = self.row_home(group) + offset;
         let size = self.size(&format!("0-{group}"));
-        let lo = self.row_home(other) + self.offsets.get(other).copied().unwrap_or_default() + 1.0;
+        let lo = self.row_home(other) + self.offset(other) + 1.0;
         let hi = lo + self.size(&format!("0-{other}")) - 2.0;
         (at, size, lo, hi)
     }
@@ -3425,7 +3330,7 @@ impl Ui {
     /// off the screen or on the other.
     fn row_dock(&self, group: &str, offset: Vec2) -> Option<Vec2> {
         let other = if group == "menu" { "skills" } else { "menu" };
-        let theirs = self.offsets.get(other).copied().unwrap_or_default();
+        let theirs = self.offset(other);
         // Offsets are from where each starts, the buttons a row over the skills.
         let (up, down) = (Vec2::new(0.0, -ROW_STEP), Vec2::new(0.0, ROW_STEP));
         let (over, under) = if group == "menu" {
@@ -3494,7 +3399,7 @@ impl Ui {
         let Some((group, dock, mut speed)) = self.settle else {
             return;
         };
-        let mut offset = self.offsets.get(group).copied().unwrap_or_default();
+        let mut offset = self.offset(group);
         speed += ((dock - offset) * 900.0 - speed * 60.0) * dt;
         offset += speed * dt;
         self.settle = Some((group, dock, speed));
@@ -4843,7 +4748,7 @@ impl Ui {
             self.item_grid(pen, grid, net::TRADE_COLUMNS, net::TRADE_ROWS);
             for (cell, stack) in self.trade_items(key) {
                 let pos = grid + cell_pos(cell, net::TRADE_COLUMNS) * GRID;
-                self.grid_item(pen, stack, pos, footprint(stack.id), false);
+                self.grid_item(pen, stack, pos, true, false);
             }
         }
         if let Some(from @ Spot::Bag(_)) = self.drag
@@ -4852,9 +4757,7 @@ impl Ui {
             && let (Some((cell, fits)), Some(stack)) = (self.trade_drop(from), self.inv.get(from))
             && let Some(grid) = self.at("137-1141")
         {
-            let pos = grid + cell_pos(cell, net::TRADE_COLUMNS) * GRID;
-            let color = if fits { FITS } else { BLOCKED };
-            Self::drop_preview(pen, pos, footprint(stack.id), color);
+            Self::cell_preview(pen, grid, net::TRADE_COLUMNS, cell, stack.id, fits);
         }
         for key in ["137-1142", "137-1570"] {
             let Some(field) = self.at(key) else { continue };
@@ -5018,7 +4921,7 @@ impl Ui {
                     let look = if tab == shop.tab {
                         Look::On
                     } else {
-                        Look::held(self.down.as_deref() == Some(&key))
+                        Look::held(self.held(&key))
                     };
                     let button = self.pill.show(pen, pos, step - 2.0, tab.label(), look);
                     self.hot.push((key, pos, button, true));
@@ -5034,22 +4937,15 @@ impl Ui {
         self.item_grid(pen, grid, SHOP_COLS, SHOP_ROWS);
         for (cell, idx, id) in items {
             let pos = grid + cell_pos(cell, SHOP_COLS) * GRID;
-            let size = footprint(id);
-            let key = format!("shop {idx}");
-            self.hot.push((key.clone(), pos, size, false));
-            let hovered = self.drag.is_none() && self.hit(self.mouse) == Some(&key);
-            self.grid_item(
-                pen,
-                Stack {
-                    id,
-                    amount: 500,
-                    bless: 0,
-                    bound: false,
-                },
-                pos,
-                size,
-                hovered,
-            );
+            self.hot
+                .push((format!("shop {idx}"), pos, footprint(id), false));
+            let stack = Stack {
+                id,
+                amount: 500,
+                bless: 0,
+                bound: false,
+            };
+            self.grid_item(pen, stack, pos, false, false);
         }
         if count > 1 {
             let label = format!("{} / {count}", page + 1);
@@ -5297,7 +5193,7 @@ impl Ui {
                 "button230",
                 field_at + Vec2::new(field_size.x + 6.0, 0.0),
                 Vec2::splat(20.0),
-                self.down.as_deref() == Some("173-1549"),
+                self.held("173-1549"),
             );
             let middle = field_at + Vec2::new(field_size.x + 15.5, 9.5);
             let ok = data::text("create_ok");
@@ -5985,7 +5881,7 @@ impl Ui {
             ("minimap-in", "button00", -42.0),
             ("minimap-out", "button01", -22.0),
         ] {
-            let held = self.down.as_deref() == Some(key);
+            let held = self.held(key);
             self.picture_button(
                 pen,
                 key,
@@ -6538,40 +6434,9 @@ impl Ui {
             };
             let (pos, size) = (page + Vec2::new(x, y), Vec2::new(w, h) * DOLL_GRID);
             self.hot.push((format!("gear-slot {i}"), pos, size, false));
-            let line = pen.f.hairline();
-            let (pos, size) = pen.f.snap_rect(pos, size);
-            let inner = size - line;
-            pen.fill(pos, size, BLACK);
-            self.item_well(pen, pos, inner);
-            for col in 1..w as usize {
-                let at =
-                    pen.f.snap_point(pos + Vec2::X * (col as f32 * DOLL_GRID)) - Vec2::X * line;
-                pen.fill(at, Vec2::new(line, inner.y), [0., 0., 0., 0.65]);
-            }
-            for row in 1..h as usize {
-                let at =
-                    pen.f.snap_point(pos + Vec2::Y * (row as f32 * DOLL_GRID)) - Vec2::Y * line;
-                pen.fill(at, Vec2::new(inner.x, line), [0., 0., 0., 0.65]);
-            }
-            if self.drag != Some(spot)
-                && let Some(stack) = self.inv.get(spot)
-            {
-                let (iw, ih) = rules::gear::size(stack.id);
-                let (iw, ih) = (iw.min(w as usize), ih.min(h as usize));
-                let (col, row) = self.gear_cell(i, spot, stack.id);
-                let (item_pos, item_size) = pen.f.snap_rect(
-                    pos + Vec2::new(col as f32, row as f32) * DOLL_GRID,
-                    Vec2::new(iw as f32, ih as f32) * DOLL_GRID,
-                );
-                let item_inner = item_size - line;
-                self.hot
-                    .push((format!("gear {i}"), item_pos, item_size, false));
-                let hovered = !self.dragging() && self.spot_at(self.mouse) == Some(spot);
-                self.item_well(pen, item_pos, item_inner);
-                self.framed_item(pen, stack, item_pos, item_inner, hovered);
-            } else {
-                engraving(pen, gear, pos, inner);
-            }
+            let stack = self.inv.get(spot).filter(|_| self.drag != Some(spot));
+            let item = stack.map(|s| (s, self.gear_cell(i, spot, s.id)));
+            let (pos, size) = self.gear_slot(pen, i, page, "gear", item);
             if let Some(from) = self.drag
                 && let Some(stack) = self.inv.get(from)
                 && (from == spot || {
@@ -6580,15 +6445,9 @@ impl Ui {
                 })
             {
                 if self.gear_slot_index_at(self.mouse) == Some(i) {
-                    let (iw, ih) = rules::gear::size(stack.id);
-                    let (iw, ih) = (iw.min(w as usize), ih.min(h as usize));
-                    let (col, row) =
-                        self.grid_cell_at(stack.id, pos, DOLL_GRID, w as usize, h as usize);
-                    let (drop_pos, drop_size) = pen.f.snap_rect(
-                        pos + Vec2::new(col as f32, row as f32) * DOLL_GRID,
-                        Vec2::new(iw as f32, ih as f32) * DOLL_GRID,
-                    );
-                    Self::drop_preview(pen, drop_pos, drop_size, FITS);
+                    let cell = self.grid_cell_at(stack.id, pos, DOLL_GRID, w as usize, h as usize);
+                    let (pos, size) = gear_box(pen, i, pos, stack.id, cell);
+                    Self::drop_preview(pen, pos, size, FITS);
                 } else if from != spot {
                     Self::drop_preview(pen, pos, size, FITS);
                 }
@@ -6605,6 +6464,45 @@ impl Ui {
         }
     }
 
+    /// Slot `i` of `DOLL` with what's in it, at its cell, as a control of `kind`: gives the slot's
+    /// place.
+    fn gear_slot(
+        &mut self,
+        pen: &mut Pen,
+        i: usize,
+        page: Vec2,
+        kind: &str,
+        item: Option<(Stack, (usize, usize))>,
+    ) -> (Vec2, Vec2) {
+        let (gear, [x, y, w, h]) = DOLL[i];
+        let line = pen.f.hairline();
+        let (pos, size) = pen
+            .f
+            .snap_rect(page + Vec2::new(x, y), Vec2::new(w, h) * DOLL_GRID);
+        let inner = size - line;
+        pen.fill(pos, size, BLACK);
+        self.item_well(pen, pos, inner);
+        for (cells, along, bar) in [
+            (w, Vec2::X, Vec2::new(line, inner.y)),
+            (h, Vec2::Y, Vec2::new(inner.x, line)),
+        ] {
+            for cell in 1..cells as usize {
+                let at = pen.f.snap_point(pos + along * cell as f32 * DOLL_GRID) - along * line;
+                pen.fill(at, bar, [0., 0., 0., 0.65]);
+            }
+        }
+        if let Some((stack, cell)) = item {
+            let (at, area) = gear_box(pen, i, pos, stack.id, cell);
+            self.hot.push((format!("{kind} {i}"), at, area, false));
+            self.item_well(pen, at, area - line);
+            let hovered = !self.dragging() && self.over(at, area);
+            self.framed_item(pen, stack, at, area - line, hovered);
+        } else {
+            engraving(pen, gear, pos, inner);
+        }
+        (pos, size)
+    }
+
     fn item_grid(&self, pen: &mut Pen, grid: Vec2, columns: usize, rows: usize) {
         let size = Vec2::new(columns as f32, rows as f32) * GRID;
         let line = pen.f.hairline();
@@ -6617,7 +6515,10 @@ impl Ui {
         self.item_wells(pen, boxes);
     }
 
-    fn grid_item(&mut self, pen: &mut Pen, stack: Stack, pos: Vec2, size: Vec2, hovered: bool) {
+    /// An item in a grid. It lights up under the mouse unless it's `still`; `locked`, it's shaded.
+    fn grid_item(&mut self, pen: &mut Pen, stack: Stack, pos: Vec2, still: bool, locked: bool) {
+        let size = footprint(stack.id);
+        let hovered = !still && !self.dragging() && self.over(pos, size);
         let (pos, size) = grid_rect(pen.f, pos, size);
         self.item_well(pen, pos, size);
         let (profession, level, body) = self.wearer;
@@ -6628,6 +6529,25 @@ impl Ui {
         self.framed_item(pen, stack, pos, size, hovered);
         if Gear::of(stack.id).is_some_and(|gear| !fits(gear)) {
             pen.fill(pos, size, UNFIT);
+        }
+        if locked {
+            pen.fill(pos, size, [0.0, 0.0, 0.0, 0.45]);
+            pen.outline(pos, size, kit::BRASS);
+        }
+    }
+
+    /// Where in a grid what is dragged would go.
+    fn cell_preview(pen: &mut Pen, grid: Vec2, columns: usize, cell: usize, id: u32, fits: bool) {
+        let color = if fits { FITS } else { BLOCKED };
+        let pos = grid + cell_pos(cell, columns) * GRID;
+        Self::drop_preview(pen, pos, footprint(id), color);
+    }
+
+    /// What is dragged out of the bag.
+    fn bag_drag(&self) -> Option<Stack> {
+        match self.drag {
+            Some(Spot::Bag(i)) => self.inv.bag[i],
+            _ => None,
         }
     }
 
@@ -6648,7 +6568,7 @@ impl Ui {
         self.window(pen, at, size);
         self.hot.push(("0-153".into(), at, size, false));
         let close = self.size("131-1027");
-        let held = self.down.as_deref() == Some("153-close");
+        let held = self.held("153-close");
         let close_at = at + Vec2::new(10.0, 9.0);
         self.picture_button(
             pen,
@@ -6667,7 +6587,6 @@ impl Ui {
             self.hot
                 .push((format!("bag {cell}"), pos, Vec2::splat(GRID), false));
         }
-        let hovered = self.spot_at(self.mouse);
         for i in 0..BAG {
             let Some(stack) = self.inv.bag[i] else {
                 continue;
@@ -6675,19 +6594,9 @@ impl Ui {
             if self.drag == Some(Spot::Bag(i)) || self.offered(i) {
                 continue;
             }
-            let (pos, size) = (grid + cell_pos(i, COLUMNS) * GRID, footprint(stack.id));
-            self.grid_item(
-                pen,
-                stack,
-                pos,
-                size,
-                !self.dragging() && hovered == Some(Spot::Bag(i)),
-            );
-            if self.booth_locked(net::BankSlot::Bag(i)) || self.blessing(i) {
-                let (lp, ls) = grid_rect(pen.f, pos, size);
-                pen.fill(lp, ls, [0.0, 0.0, 0.0, 0.45]);
-                pen.outline(lp, ls, kit::BRASS);
-            }
+            let pos = grid + cell_pos(i, COLUMNS) * GRID;
+            let locked = self.booth_locked(net::BankSlot::Bag(i)) || self.blessing(i);
+            self.grid_item(pen, stack, pos, false, locked);
         }
         if let Some(stack) = self
             .booth_drag()
@@ -7516,6 +7425,12 @@ impl Ui {
         self.control_index(p).map(|i| &self.hot[i])
     }
 
+    /// Whether the mouse is on a control just drawn there.
+    fn over(&self, at: Vec2, size: Vec2) -> bool {
+        let covered = self.under.is_some() && self.drawing != self.under;
+        !covered && self.mouse.cmpge(at).all() && self.mouse.cmplt(at + size).all()
+    }
+
     fn control_index(&self, p: Vec2) -> Option<usize> {
         self.hot
             .iter()
@@ -7525,10 +7440,7 @@ impl Ui {
     /// The place under `p`: in the bag, the item over the cell, or the empty cell.
     fn spot_at(&self, p: Vec2) -> Option<Spot> {
         let key = self.hit(p)?;
-        if let Some(cell) = key
-            .strip_prefix("bag ")
-            .and_then(|c| c.parse::<usize>().ok())
-        {
+        if let Some(cell) = index(key, "bag ") {
             return Some(Spot::Bag(self.inv.at_cell(cell).unwrap_or(cell)));
         }
         let i: usize = key.strip_prefix("gear ")?.parse().ok()?;
@@ -7639,7 +7551,7 @@ impl Ui {
         if let Some(window) = key.strip_prefix("0-")
             && let Some(group) = self.group(window)
         {
-            let offset = self.offsets.get(group).copied().unwrap_or_default();
+            let offset = self.offset(group);
             self.moving = Some((group, self.mouse - offset));
             self.settle = None;
             (self.row_target, self.gliding) = (offset, false);
@@ -7834,10 +7746,7 @@ impl Ui {
         else {
             return false;
         };
-        self.moving = Some((
-            group,
-            self.mouse - self.offsets.get(group).copied().unwrap_or_default(),
-        ));
+        self.moving = Some((group, self.mouse - self.offset(group)));
         self.together = true;
         self.settle = None;
         true
@@ -7882,10 +7791,7 @@ impl Ui {
     }
 
     fn try_buy_shop(&mut self, key: &str) -> bool {
-        let Some(idx) = key
-            .strip_prefix("shop ")
-            .and_then(|i| i.parse::<usize>().ok())
-        else {
+        let Some(idx) = index::<usize>(key, "shop ") else {
             return false;
         };
         let Some(shop) = &self.shop else { return false };
@@ -7941,7 +7847,7 @@ impl Ui {
             if self.try_buy_shop(&key) {
                 return Hit::Click;
             }
-            if let Some(k) = key.strip_prefix("bar ").and_then(|k| k.parse().ok()) {
+            if let Some(k) = index(&key, "bar ") {
                 return self.use_bar(k);
             }
         }
@@ -8016,10 +7922,7 @@ impl Ui {
         if let Some(hit) = self.pm_activate(key) {
             return hit;
         }
-        if let (Some(k), Some(id)) = (
-            self.chooser,
-            key.strip_prefix("choose ").and_then(|id| id.parse().ok()),
-        ) {
+        if let (Some(k), Some(id)) = (self.chooser, index(key, "choose ")) {
             (self.quick[k], self.choice[k]) = (Some(id), Some(id));
             self.chooser = None;
             self.store_skills();
@@ -8034,18 +7937,13 @@ impl Ui {
         if key == "ride" {
             return Hit::Ride;
         }
-        if let Some(id) = key
-            .strip_prefix("npc option ")
-            .and_then(|id| id.parse::<u8>().ok())
-        {
+        if let Some(id) = index(key, "npc option ") {
             self.close_npc_dialog();
             self.npc_replies.push((id, String::new()));
             return Hit::Click;
         }
         if let Some(shop) = &mut self.shop
-            && let Some(idx) = key
-                .strip_prefix("shop_tab ")
-                .and_then(|s| s.parse::<usize>().ok())
+            && let Some(idx) = index::<usize>(key, "shop_tab ")
             && let Some(&tab) = shop.tabs.get(idx)
         {
             if tab != shop.tab {

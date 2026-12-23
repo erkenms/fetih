@@ -257,7 +257,7 @@ impl Ui {
         if !self.path.anywhere {
             return;
         }
-        let on = self.path.menu.is_some() || self.down.as_deref() == Some("path-button");
+        let on = self.path.menu.is_some() || self.held("path-button");
         let at = self.path.at;
         self.picture_button(pen, "path-button", "path_auto", at, BUTTON, on);
         let (middle, room) = (at + Vec2::new(40.5, 13.0), (BUTTON.x - 14.0, 14.0));
@@ -313,7 +313,7 @@ impl Ui {
                 ("path-prev", "checont_leftarrow", 12.0),
                 ("path-next", "checont_rightarrow", WIDTH - 12.0 - ARROW),
             ] {
-                let held = self.down.as_deref() == Some(key);
+                let held = self.held(key);
                 let (at, size) = (at + Vec2::new(x, 7.0), Vec2::splat(ARROW));
                 self.picture_button(pen, key, section, at, size, held);
             }
