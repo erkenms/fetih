@@ -2324,6 +2324,28 @@ impl Hero {
     }
 }
 
+impl Pose {
+    /// A role standing at `feet` in `(action, frame)` with nothing blended in.
+    pub fn still(feet: Vec2, ground: f32, facing_deg: f32, (action, frame): (u32, f32)) -> Self {
+        Self {
+            action,
+            frame,
+            facing_deg,
+            feet,
+            lift: 0.0,
+            ground,
+            scale: ROLE_SCALE,
+            r_weapon_scale: 1.0,
+            upper: None,
+            mount: None,
+            mount_blend: None,
+            body_tilt: None,
+            mount_offset: None,
+            fade: None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

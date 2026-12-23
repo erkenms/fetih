@@ -254,20 +254,8 @@ impl Npc {
             }
         }
         let pose = role::Pose {
-            feet: pos,
-            lift: 0.0,
-            ground,
-            facing_deg: f32::from(dir) * 45.0,
-            action: 100,
-            frame: 0.0,
             scale: role::ROLE_SCALE * scale,
-            r_weapon_scale: 1.0,
-            upper: None,
-            mount: None,
-            mount_blend: None,
-            body_tilt: None,
-            mount_offset: None,
-            fade: None,
+            ..role::Pose::still(pos, ground, f32::from(dir) * 45.0, (100, 0.0))
         };
         let mut verts = Vec::new();
         let mut idx = Vec::new();
@@ -395,20 +383,8 @@ impl Npc {
         }
         let facing_deg = self.greet_facing.unwrap_or(f32::from(self.dir) * 45.0);
         role::Pose {
-            feet: self.pos,
-            lift: 0.0,
-            ground: self.ground,
-            facing_deg,
-            action: self.action,
-            frame,
             scale: role::ROLE_SCALE * self.scale,
-            r_weapon_scale: 1.0,
-            upper: None,
-            mount: None,
-            mount_blend: None,
-            body_tilt: None,
-            mount_offset: None,
-            fade: None,
+            ..role::Pose::still(self.pos, self.ground, facing_deg, (self.action, frame))
         }
     }
 }
@@ -909,7 +885,7 @@ impl Game {
     }
 
     fn peer_hit(&mut self, id: u32, mine: bool, damage: u32, now: f64) {
-        let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
+        let dx = zoomnum::aside(&mut self.rng);
         if let Some(p) = self.online.peer_mut(id) {
             let color = if mine { zoomnum::HERO_BLOW } else { [1.0; 3] };
             p.numbers.push(ZoomNum {
@@ -1658,32 +1634,19 @@ impl Game {
                 };
                 self.casts.push(crate::Cast {
                     replay: Some(by),
-                    missed: false,
-                    id: skill,
-                    level,
-                    aim,
-                    from,
-                    lift,
                     facing,
-                    start,
                     flight,
                     land,
                     wound: land + wound + duration,
-                    front: -1.0,
-                    targets: None,
                     wounded: true,
                     arrows,
-                    struck: Vec::new(),
                     damage: leg.map(|_| ()),
-                    pulses: 1,
                     pulse_at: if magic.sort == crate::skill::VORTEX {
                         f64::INFINITY
                     } else {
                         now
                     },
-                    dest: None,
-                    dragged: false,
-                    line: Vec::new(),
+                    ..crate::Cast::new(skill, level, aim, (from, lift), start)
                 });
             }
             Down::MonsterImpact {

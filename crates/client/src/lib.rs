@@ -294,42 +294,43 @@ impl Cast {
         facing + 90.0
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn bolt(
-        id: u32,
-        level: usize,
-        target: Target,
-        from: Vec2,
-        lift: f32,
-        delta: Vec2,
-        start: f64,
-        flight: f64,
-    ) -> Self {
+    /// One that leaves `from`, so high over the ground, and lands at once.
+    fn new(id: u32, level: usize, aim: Aim, (from, lift): (Vec2, f32), start: f64) -> Self {
         Self {
             replay: None,
             missed: false,
             id,
             level,
-            aim: Aim::Role(target),
+            aim,
             from,
             lift,
-            facing: role::facing(delta),
+            facing: 0.0,
             start,
-            flight,
-            land: start + flight,
-            wound: start + flight,
+            flight: 0.0,
+            land: start,
+            wound: start,
             front: -1.0,
             targets: None,
             wounded: false,
             arrows: Vec::new(),
             struck: Vec::new(),
-            damage: Some(()),
+            damage: None,
             pulses: 1,
             pulse_at: start,
             dest: None,
             dragged: false,
             line: Vec::new(),
         }
+    }
+
+    fn strike(&mut self, hits: Vec<Target>, now: f64) {
+        self.struck
+            .extend(hits.into_iter().map(|target| (Some(target), now)));
+    }
+
+    /// It strikes nobody more.
+    fn finish(&mut self, now: f64) {
+        (self.wounded, self.wound) = (true, now);
     }
 }
 
@@ -381,44 +382,38 @@ const DUST_TEX: &str = "steed dust";
 /// How long after the hero gets on or off its steed the server may still say otherwise.
 const RIDE_LAG_MS: f64 = 600.0;
 
-fn ensure_dust_texture(gfx: &mut Gfx) {
-    if gfx.has(DUST_TEX) {
+/// Uploads a picture `n` texels a side, `paint`ed at each, 0 to 1 across, unless it is there.
+fn painted(gfx: &mut Gfx, name: &str, n: u32, paint: impl Fn(Vec2) -> [f32; 4]) {
+    if gfx.has(name) {
         return;
     }
-    let n = 64u32;
-    let mut pixels = vec![0u8; (n * n * 4) as usize];
-    let lobes = [
-        (0.50_f32, 0.50_f32, 0.36_f32, 0.90_f32),
+    let texel = |i| (Vec2::new((i % n) as f32, (i / n) as f32) + 0.5) / n as f32;
+    let picture = tq::tex::Rgba {
+        width: n,
+        height: n,
+        pixels: (0..n * n)
+            .flat_map(|i| paint(texel(i)).map(|c| (c * 255.0).round() as u8))
+            .collect(),
+    };
+    gfx.upload(name, &picture);
+}
+
+fn ensure_dust_texture(gfx: &mut Gfx) {
+    const LOBES: [(f32, f32, f32, f32); 4] = [
+        (0.50, 0.50, 0.36, 0.90),
         (0.36, 0.44, 0.24, 0.55),
         (0.64, 0.46, 0.26, 0.50),
         (0.48, 0.62, 0.25, 0.45),
     ];
-    for y in 0..n {
-        for x in 0..n {
-            let u = (x as f32 + 0.5) / n as f32;
-            let v = (y as f32 + 0.5) / n as f32;
-            let mut a = 0.0_f32;
-            for &(cx, cy, r, w) in &lobes {
-                let d2 = ((u - cx) * (u - cx) + (v - cy) * (v - cy)) / (r * r);
-                a = a.max(w * (-d2 * 2.2).exp());
-            }
-            let edge = ((0.5 - (u - 0.5).hypot(v - 0.5)) / 0.14).clamp(0.0, 1.0);
-            let alpha = (a * edge * edge).clamp(0.0, 1.0);
-            let i = ((y * n + x) * 4) as usize;
-            pixels[i] = 152;
-            pixels[i + 1] = 128;
-            pixels[i + 2] = 96;
-            pixels[i + 3] = (alpha * 255.0) as u8;
-        }
-    }
-    gfx.upload(
-        DUST_TEX,
-        &tq::tex::Rgba {
-            width: n,
-            height: n,
-            pixels,
-        },
-    );
+    painted(gfx, DUST_TEX, 64, |at| {
+        let lobe = |(x, y, r, w): (f32, f32, f32, f32)| {
+            w * (-at.distance_squared(Vec2::new(x, y)) / (r * r) * 2.2).exp()
+        };
+        let a = LOBES.map(lobe).into_iter().fold(0.0, f32::max);
+        let edge = ((0.5 - at.distance(Vec2::splat(0.5))) / 0.14).clamp(0.0, 1.0);
+        let [r, g, b] = [152.0, 128.0, 96.0].map(|c| c / 255.0);
+        [r, g, b, a * edge * edge]
+    });
 }
 
 /// Single sculpted brass ring on the floor showing where a click aims, a drag steers, or a jump lands.
@@ -446,77 +441,41 @@ fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
 }
 
 fn ensure_click_textures(gfx: &mut Gfx) {
-    if gfx.has(CLICK_RING_TEX) {
-        return;
-    }
-    let n = 128u32;
-    let mut pixels = vec![0u8; (n * n * 4) as usize];
-    for y in 0..n {
-        for x in 0..n {
-            let u = (x as f32 + 0.5) / n as f32;
-            let v = (y as f32 + 0.5) / n as f32;
-            let d = ((u - 0.5).hypot(v - 0.5) - CLICK_RING_UV_RADIUS).abs();
-            let core = smoothstep(0.036, 0.016, d);
-            // Deep antique-bronze rim behind the stroke keeps brass legible on bright stone.
-            let rim = smoothstep(0.072, 0.030, d) * 0.56;
-            let alpha = core + rim * (1.0 - core);
-            let lum = if alpha > 0.0 {
-                (0.10 + 0.90 * (core / alpha)).powf(1.0 / 2.2)
-            } else {
-                0.0
-            };
-            let byte = (lum * 255.0).round() as u8;
-            let i = ((y * n + x) * 4) as usize;
-            pixels[i] = byte;
-            pixels[i + 1] = byte;
-            pixels[i + 2] = byte;
-            pixels[i + 3] = (alpha.clamp(0.0, 1.0) * 255.0).round() as u8;
+    painted(gfx, CLICK_RING_TEX, 128, |at| {
+        let d = (at.distance(Vec2::splat(0.5)) - CLICK_RING_UV_RADIUS).abs();
+        let core = smoothstep(0.036, 0.016, d);
+        // Deep antique-bronze rim behind the stroke keeps brass legible on bright stone.
+        let rim = smoothstep(0.072, 0.030, d) * 0.56;
+        let alpha = core + rim * (1.0 - core);
+        let lum = if alpha > 0.0 {
+            (0.10 + 0.90 * (core / alpha)).powf(1.0 / 2.2)
+        } else {
+            0.0
+        };
+        [lum, lum, lum, alpha]
+    });
+}
+
+/// A picture around `center`, so far each way.
+fn quad(center: Vec2, half: Vec2, color: [f32; 4]) -> [gfx::Vertex; 4] {
+    [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]].map(|uv| {
+        let at = center + (Vec2::from(uv) * 2.0 - 1.0) * half;
+        gfx::Vertex {
+            pos: [at.x, at.y, 0.0],
+            uv,
+            color,
         }
-    }
-    gfx.upload(
-        CLICK_RING_TEX,
-        &tq::tex::Rgba {
-            width: n,
-            height: n,
-            pixels,
-        },
-    );
+    })
 }
 
 fn push_ellipse_quad(verts: &mut Vec<gfx::Vertex>, center: Vec2, rx: f32, a: f32) {
     if a <= 0.01 || rx <= 0.5 {
         return;
     }
+    let [r, g, b] = CLICK_BRASS;
     // 2:1 isometric ellipse matching the 64x32 floor diamond.
-    let ry = rx * 0.5;
-    let c = [
-        CLICK_BRASS[0],
-        CLICK_BRASS[1],
-        CLICK_BRASS[2],
-        a.clamp(0.0, 1.0),
-    ];
-    verts.extend([
-        gfx::Vertex {
-            pos: [center.x - rx, center.y - ry, 0.0],
-            uv: [0.0, 0.0],
-            color: c,
-        },
-        gfx::Vertex {
-            pos: [center.x + rx, center.y - ry, 0.0],
-            uv: [1.0, 0.0],
-            color: c,
-        },
-        gfx::Vertex {
-            pos: [center.x + rx, center.y + ry, 0.0],
-            uv: [1.0, 1.0],
-            color: c,
-        },
-        gfx::Vertex {
-            pos: [center.x - rx, center.y + ry, 0.0],
-            uv: [0.0, 1.0],
-            color: c,
-        },
-    ]);
+    let half = Vec2::new(rx, rx * 0.5);
+    verts.extend(quad(center, half, [r, g, b, a.min(1.0)]));
 }
 
 fn draw_click_marks(
@@ -689,14 +648,18 @@ impl RegionTitle {
         })
     }
 
+    fn play(&mut self, (i, name): (usize, &'static str), now: f64) {
+        self.current = Some(name);
+        self.playing = Some((name, now));
+        self.shown_at[i] = Some(now);
+    }
+
     fn update(&mut self, cell: IVec2, now: f64) {
         let target = self.rect_at(cell, now);
         if self.entered {
             self.entered = false;
-            if let Some((i, name)) = target {
-                self.current = Some(name);
-                self.playing = Some((name, now));
-                self.shown_at[i] = Some(now);
+            if let Some(title) = target {
+                self.play(title, now);
             } else if let Some(r) = self.regions.iter().find(|r| r.areas.is_empty()) {
                 let name = r.effect.as_str();
                 self.current = Some(name);
@@ -713,10 +676,8 @@ impl RegionTitle {
             Some((p, start)) if p.map(|(_, n)| n) == target_name => {
                 if now - start >= Self::DEBOUNCE_MS {
                     self.pending = None;
-                    if let Some((i, name)) = p {
-                        self.current = Some(name);
-                        self.playing = Some((name, now));
-                        self.shown_at[i] = Some(now);
+                    if let Some(title) = p {
+                        self.play(title, now);
                     } else {
                         self.current = None;
                     }
@@ -1210,8 +1171,8 @@ impl Game {
         Ok(game)
     }
 
-    /// Drops every blow and spell on its way, and the statuses spells gave.
-    fn reset_combat(&mut self) {
+    /// Drops what the hero was about to do, and its blows and arrows on their way.
+    fn drop_orders(&mut self) {
         self.target = None;
         self.foe = None;
         self.strikes.clear();
@@ -1219,14 +1180,20 @@ impl Game {
         self.held_arrows = None;
         self.spell = None;
         self.landing_action = None;
-        self.casts.clear();
         self.hit_fx.clear();
-        self.gift_fx.clear();
-        self.fireworks.clear();
+        self.combo_images.clear();
         self.pending_jump_mark = None;
         self.drag_mark = None;
         self.press_origin = None;
         self.drag_active = false;
+    }
+
+    /// Drops every blow and spell on its way, and the statuses spells gave.
+    fn reset_combat(&mut self) {
+        self.drop_orders();
+        self.casts.clear();
+        self.gift_fx.clear();
+        self.fireworks.clear();
         self.aiming = None;
         self.cooldowns.clear();
         self.ui.casts.clear();
@@ -1238,7 +1205,6 @@ impl Game {
         self.fatal_fade = 0.0;
         self.fatal_kills = 0;
         self.ghosts.clear();
-        self.combo_images.clear();
         self.last_ghost = 0.0;
         self.hero.fly_until = 0.0;
         self.hero.flurry_until = 0.0;
@@ -1252,25 +1218,13 @@ impl Game {
     /// those round where the hero now stands.
     fn forget_monsters(&mut self) {
         self.monsters.clear();
-        self.target = None;
-        self.foe = None;
-        self.landing_action = None;
-        self.strikes.clear();
-        self.arrows.clear();
-        self.held_arrows = None;
-        self.spell = None;
+        self.drop_orders();
         self.casts
             .retain(|cast| cast.id == skill::SHURIKEN_VORTEX && !cast.wounded);
         for cast in &mut self.casts {
             cast.struck.clear();
             cast.pulse_at = f64::INFINITY;
         }
-        self.hit_fx.clear();
-        self.pending_jump_mark = None;
-        self.drag_mark = None;
-        self.press_origin = None;
-        self.drag_active = false;
-        self.combo_images.clear();
     }
 
     /// The role the mouse points at on the map that `fits`: one whose drawn figure's box holds
@@ -1454,24 +1408,19 @@ impl Game {
             }
         }
         if let Some(Unit::Npc(i)) = unit {
-            let id = self.online.npcs[i].id;
-            let is_booth = self.online.npcs[i].booth.is_some();
-            let occupied = self.online.npcs[i].booth_sign.is_some();
-            if !is_booth {
-                self.online.npcs[i].greet(now, self.hero.pos);
+            let n = &mut self.online.npcs[i];
+            let (id, booth) = (n.id, n.booth.is_some());
+            let owner = n.booth_sign.as_ref().map(|(owner, _)| *owner);
+            if !booth {
+                n.greet(now, self.hero.pos);
             }
             self.target = None;
             self.pickup = None;
             self.pending_booth = None;
-            if is_booth && !occupied {
+            if booth && owner.is_none() {
                 self.ui.booth_ask = Some(id);
             } else {
-                if is_booth
-                    && self.online.npcs[i]
-                        .booth_sign
-                        .as_ref()
-                        .is_some_and(|(o, _)| *o == self.online.id)
-                {
+                if booth && owner == Some(self.online.id) {
                     self.ui.show_booth();
                 }
                 self.send_synced(net::Up::NpcTalk(id));
@@ -1490,14 +1439,13 @@ impl Game {
         self.click_ground(p, now)
     }
 
-    /// A blow lands on the hero.
     /// The server says the hero took `damage`, leaving it `hp`.
     pub(crate) fn struck(&mut self, damage: u32, hp: u32, now: f64) {
         if self.hero.dead() {
             return;
         }
         self.hero.hp = hp;
-        let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
+        let dx = zoomnum::aside(&mut self.rng);
         zoomnum::wound(&mut self.hero_numbers, damage, dx, now);
         if hp > 0 {
             self.hero.flinch(now, &self.vfs, &self.db, &mut self.model);
@@ -1539,7 +1487,7 @@ impl Game {
         let parts = zoomnum::split(damage, times.len(), || self.rng.range(1, 20));
         let times = if parts.len() == 1 { vec![now] } else { times };
         for (value, start) in parts.into_iter().zip(times) {
-            let dx = self.rng.below(2 * zoomnum::SPREAD) as f32 - zoomnum::SPREAD as f32;
+            let dx = zoomnum::aside(&mut self.rng);
             self.monsters[i].numbers.push(ZoomNum {
                 value,
                 start,
@@ -1616,12 +1564,8 @@ impl Game {
             self.ui.sync_cast(wait, now, ready);
         }
         self.cooldowns = st.cooldowns.iter().copied().collect();
-        let riding_ready = self
-            .cooldowns
-            .get(&skill::RIDING_ID)
-            .copied()
-            .unwrap_or(0.0);
-        self.ui.sync_cast(skill::RIDING_ID, now, riding_ready);
+        let ready = self.ready_at(skill::RIDING_ID);
+        self.ui.sync_cast(skill::RIDING_ID, now, ready);
         // Word of a hero just on or off its steed may be older than that.
         match &mut self.ride_due {
             None => self.follow_ride(now),
@@ -1674,6 +1618,19 @@ impl Game {
 
     fn peer(&self, id: u32) -> Option<&online::Peer> {
         self.online.peers.iter().find(|p| p.id == id)
+    }
+
+    /// The hero a script names, in sight.
+    fn peer_named(&self, name: &str) -> Result<&online::Peer> {
+        (self.online.peers.iter().find(|p| p.name == name))
+            .with_context(|| format!("no hero {name} in sight"))
+    }
+
+    fn nearest_monster(&self) -> Option<usize> {
+        let far = |i: usize| self.monsters[i].pos.distance_squared(self.hero.pos);
+        (0..self.monsters.len())
+            .filter(|&i| self.monsters[i].alive())
+            .min_by(|&a, &b| far(a).total_cmp(&far(b)))
     }
 
     fn pvp(&self) -> bool {
@@ -1969,71 +1926,50 @@ impl Game {
             return false;
         }
         // One pressed just before it is ready is cast as soon as it is.
-        let ready = self.cooldowns.get(&id).copied().unwrap_or(0.0);
-        if self.status.held(now) || now + EARLY_MS < ready {
+        if self.status.held(now) || now + EARLY_MS < self.ready_at(id) {
             return false;
         }
-        let friendly = || self.peer_at(p).map(|i| &self.online.peers[i]);
         let meant = self.ctrl;
+        let friend = || {
+            let peer = &self.online.peers[self.peer_at(p)?];
+            (!peer.hero.dead()).then_some(Aim::Role(Target::Peer(peer.id)))
+        };
+        let foe = || self.hostile_near(p, meant);
         let aim = match magic.sort {
-            skill::HEAL if magic.target & 2 != 0 => Aim::Hero,
-            skill::HEAL => friendly()
-                .filter(|p| !p.hero.dead())
-                .map_or(Aim::Hero, |p| Aim::Role(Target::Peer(p.id))),
+            skill::HEAL if magic.target & 2 != 0 => Some(Aim::Hero),
+            skill::HEAL | skill::DISPEL => friend().or(Some(Aim::Hero)),
+            skill::STATUS if skill::for_friends(id) => friend().or(Some(Aim::Hero)),
             skill::FLURRY
             | skill::VORTEX
             | skill::SERENITY
             | skill::SHIELD_BLOCK
             | skill::OBLIVION
             | skill::WHIRLWIND_KICK
-            | skill::WARCRY_SORT => Aim::Hero,
-            skill::SPOOK_SORT => {
-                let Some(peer) = friendly().filter(|p| !p.hero.dead()) else {
-                    self.ui.refuse("need_target");
-                    return false;
-                };
-                Aim::Role(Target::Peer(peer.id))
-            }
-            sort if sort == skill::DISPEL || (sort == skill::STATUS && skill::for_friends(id)) => {
-                friendly()
-                    .filter(|p| !p.hero.dead())
-                    .map_or(Aim::Hero, |p| Aim::Role(Target::Peer(p.id)))
-            }
-            skill::STATUS if id == skill::POISON_STAR => {
-                let Some(target @ Target::Peer(_)) = self.hostile_near(p, meant) else {
-                    self.ui.refuse("need_target");
-                    return false;
-                };
-                Aim::Role(target)
-            }
-            skill::STATUS if magic.target == 0 => match self.hostile_near(p, meant) {
-                Some(target) => Aim::Role(target),
-                None => {
-                    self.ui.refuse("need_target");
-                    return false;
-                }
-            },
-            skill::STATUS => Aim::Hero,
+            | skill::WARCRY_SORT => Some(Aim::Hero),
+            skill::SPOOK_SORT => friend(),
+            skill::STATUS if id == skill::POISON_STAR => foe()
+                .filter(|foe| matches!(foe, Target::Peer(_)))
+                .map(Aim::Role),
+            skill::STATUS if magic.target != 0 => Some(Aim::Hero),
+            skill::STATUS => foe().map(Aim::Role),
             // A role is aimed at as it is when cast.
-            sort if skill::directional(sort) => match self.hostile_at(p, meant) {
-                Some(target) => Aim::Role(target),
-                None => Aim::Ground(self.world.cell_at(p)),
-            },
-            _ if skill::placed(magic) => Aim::Ground(self.world.cell_at(p)),
-            skill::AREA => Aim::Hero,
+            sort if skill::directional(sort) => Some(
+                self.hostile_at(p, meant)
+                    .map_or_else(|| Aim::Ground(self.world.cell_at(p)), Aim::Role),
+            ),
+            _ if skill::placed(magic) => Some(Aim::Ground(self.world.cell_at(p))),
+            skill::AREA => Some(Aim::Hero),
             skill::ATTACK
             | skill::DASH_HIT
             | skill::MORTAL_DRAG
             | skill::STAR_ARROW
             | skill::CRIPPLING_PALM
-            | skill::BLACKBEARDS_RAGE => match self.hostile_near(p, meant) {
-                Some(target) => Aim::Role(target),
-                None => {
-                    self.ui.refuse("need_target");
-                    return false;
-                }
-            },
+            | skill::BLACKBEARDS_RAGE => foe().map(Aim::Role),
             _ => return false,
+        };
+        let Some(aim) = aim else {
+            self.ui.refuse("need_target");
+            return false;
         };
         self.landing_action = None;
         self.pickup = None;
@@ -2073,7 +2009,7 @@ impl Game {
         }
         if now < self.next_cast
             || self.status.held(now)
-            || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
+            || now < self.ready_at(id)
             || self.hero.busy()
         {
             return false;
@@ -2081,9 +2017,7 @@ impl Game {
         self.hero.mp -= mana;
         self.hero
             .cast(now, pos, action, root, &self.vfs, &self.db, &mut self.model);
-        self.chanted(now, root);
-        self.cooldowns.insert(id, now + cooldown);
-        self.ui.cast(id, now, self.next_cast.max(now + cooldown));
+        self.cast_done(id, root, cooldown, now);
         self.send_cast(id, net::Aim::Role(net::Target::Hero(hero)));
         true
     }
@@ -2092,6 +2026,26 @@ impl Game {
     fn chanted(&mut self, now: f64, root: f64) {
         self.next_cast = now + root.max(skill::SWING_MS);
         self.next_swing = self.next_swing.max(now + root);
+    }
+
+    /// When a spell, or a potion's kind, may be used again.
+    fn ready_at(&self, id: u32) -> f64 {
+        self.cooldowns.get(&id).copied().unwrap_or(0.0)
+    }
+
+    /// Holds the hero for `root` ms for spell `id`, cast at `now`, and starts its cooldown.
+    fn cast_done(&mut self, id: u32, root: f64, cooldown: f64, now: f64) {
+        self.chanted(now, root);
+        self.cooldowns.insert(id, now + cooldown);
+        self.ui.cast(id, now, self.next_cast.max(now + cooldown));
+    }
+
+    fn net_aim(&self, aim: Aim) -> Option<net::Aim> {
+        match aim {
+            Aim::Hero => Some(net::Aim::Me),
+            Aim::Ground(at) => Some(net::Aim::Ground(at.to_array())),
+            Aim::Role(target) => self.net_target(target).map(net::Aim::Role),
+        }
     }
 
     fn can_cast(&self, known: skill::Skill, magic: &skill::Magic) -> bool {
@@ -2231,7 +2185,7 @@ impl Game {
             || (busy && !airborne_throw && airborne_dash.is_none())
             || now < self.next_cast
             || self.status.held(now)
-            || now < self.cooldowns.get(&id).copied().unwrap_or(0.0)
+            || now < self.ready_at(id)
         {
             return;
         }
@@ -2245,37 +2199,17 @@ impl Game {
             .filter(|_| id == skill::BLOODY_SCYTHE)
             .unwrap_or(to);
         if matches!(sort, skill::SPOOK_SORT | skill::WARCRY_SORT) {
-            if !self.hero.mounted {
-                return;
-            }
-            let Some(net_aim) = (match aim {
-                Aim::Hero => Some(net::Aim::Me),
-                Aim::Role(target) => self.net_target(target).map(net::Aim::Role),
-                Aim::Ground(_) => None,
-            }) else {
+            let Some(net_aim) = self.net_aim(aim).filter(|_| self.hero.mounted) else {
                 return;
             };
             self.send_cast(id, net_aim);
             // CHero::TryBrowbeatAll / CHero::BrowbeatSingle play emotion 701 (0x2bd) and "ride_suck".
             self.hero
                 .cast(now, to, 701, root, &self.vfs, &self.db, &mut self.model);
-            self.chanted(now, root);
-            let fx = if !attacker_fx.is_empty() {
-                attacker_fx
-            } else {
-                "ride_suck".to_string()
-            };
-            self.hit_fx.push((None, fx, now));
-            self.sound.play(
-                &self.vfs,
-                if !release_sound.is_empty() {
-                    &release_sound
-                } else {
-                    &sound
-                },
-            );
-            self.ui.cast(id, now, self.next_cast.max(now + cooldown));
-            self.cooldowns.insert(id, now + cooldown);
+            let or = |own: String, other: &str| if own.is_empty() { other.into() } else { own };
+            self.hit_fx.push((None, or(attacker_fx, "ride_suck"), now));
+            self.sound.play(&self.vfs, &or(release_sound, &sound));
+            self.cast_done(id, root, cooldown, now);
             return;
         }
         if self.hero.mp < mana {
@@ -2307,11 +2241,7 @@ impl Game {
             }
             self.ui.inv.spend_arrow();
         }
-        let net_aim = match aim {
-            Aim::Hero => Some(net::Aim::Me),
-            Aim::Ground(at) => Some(net::Aim::Ground(at.to_array())),
-            Aim::Role(target) => self.net_target(target).map(net::Aim::Role),
-        };
+        let net_aim = self.net_aim(aim);
         if let Some(cell) = airborne_dash {
             self.send_cut_jump(cell);
             self.hero.cut_jump(cell, now);
@@ -2368,11 +2298,9 @@ impl Game {
             self.status.epic = rules::gear::epic_weapon(id, self.hero.level);
             self.wield_epic();
         }
-        self.cooldowns.insert(id, now + cooldown);
 
         // Compute dash/drag destination before moving hero.
-        let hero_start_pos = self.hero.pos;
-        let hero_start_lift = self.hero.lift();
+        let hero_start = (self.hero.pos, self.hero.lift());
         let mut dest = None;
         // A moving BloodyScythe faces the cursor without turning the hero, so take its aim now.
         let look = (id == skill::BLOODY_SCYTHE && cast_to != self.hero.pos)
@@ -2413,7 +2341,7 @@ impl Game {
             dest = Some(self.walkable_line(self.hero.cell, back, skill::DRAG_PACES));
         }
 
-        self.chanted(now, root);
+        self.cast_done(id, root, cooldown, now);
         if action > 0 {
             self.sound.action(&self.vfs, 3, self.model.stance(), action);
         }
@@ -2425,7 +2353,6 @@ impl Game {
                 &sound
             },
         );
-        self.ui.cast(id, now, self.next_cast.max(now + cooldown));
 
         let land = now + impact;
         let mut arrows = Vec::new();
@@ -2481,9 +2408,13 @@ impl Game {
         if sort == skill::BLACKBEARDS_RAGE
             && let Some(first) = aim.target()
         {
-            let rank_idx = skill_level.min(4);
-            let count = [3, 3, 4, 4, 5][rank_idx];
-            self.chain_bolts(id, skill_level, first, range, count, now);
+            let more = [2, 2, 3, 3, 4][skill_level.min(4)];
+            let mut chain = vec![first];
+            if let Some(centre) = self.aim_point(aim) {
+                chain.extend(self.around(centre, range, more, Some(first)));
+            }
+            let from = (self.hero.pos, self.hero.lift());
+            self.chain_bolts((id, skill_level), from, chain, now);
             return;
         }
 
@@ -2495,24 +2426,12 @@ impl Game {
             _ => 1,
         };
         self.casts.push(Cast {
-            replay: None,
-            missed: false,
-            id,
-            level: skill_level,
-            aim,
-            from: hero_start_pos,
-            lift: hero_start_lift,
             facing: cast_facing,
-            start: now,
             flight,
             land,
             wound: land + wound,
-            front: -1.0,
             targets: ranged.then(Vec::new),
-            wounded: false,
             arrows,
-            struck: Vec::new(),
-            damage: None,
             pulses,
             pulse_at: if sort == skill::VORTEX {
                 f64::INFINITY
@@ -2520,87 +2439,55 @@ impl Game {
                 now
             },
             dest,
-            dragged: false,
-            line: Vec::new(),
+            ..Cast::new(id, skill_level, aim, hero_start, now)
         });
     }
 
-    /// Representation 109 (Blackbeard's Rage): chains shots from hero through `first` and up to `count - 1` nearby targets.
+    /// Shoots from `from` at the first of `chain`, and on from each to the next as it lands
+    /// (representation 109).
     fn chain_bolts(
         &mut self,
-        id: u32,
-        level: usize,
-        first: Target,
-        reach: i32,
-        count: usize,
+        (id, level): (u32, usize),
+        mut from: (Vec2, f32),
+        chain: Vec<Target>,
         now: f64,
     ) {
-        let Some(centre) = self.aim_point(Aim::Role(first)) else {
-            return;
-        };
-        let mut chain = vec![first];
-        chain.extend(self.around(centre, reach, count.saturating_sub(1), Some(first)));
-        let mut from = self.hero.pos;
-        let mut lift = self.hero.lift();
+        let represent = self.ui.magics[&id].represent;
         let mut start = now;
         for target in chain {
-            let Some((pos, height)) = target.point(&self.monsters, &self.online.peers) else {
+            let Some(at) = target.point(&self.monsters, &self.online.peers) else {
                 continue;
             };
-            let delta = pos - from;
-            let flight = self.ui.magics[&id].ranks[level]
-                .art
-                .flight_ms(skill::LIGHT_CHAIN, delta.length());
-            self.casts.push(Cast::bolt(
-                id, level, target, from, lift, delta, start, flight,
-            ));
-            from = pos;
-            lift = height;
+            let delta = at.0 - from.0;
+            let art = &self.ui.magics[&id].ranks[level].art;
+            let flight = art.flight_ms(represent, delta.length());
+            self.casts.push(Cast {
+                facing: role::facing(delta),
+                flight,
+                land: start + flight,
+                wound: start + flight,
+                damage: Some(()),
+                ..Cast::new(id, level, Aim::Role(target), from, start)
+            });
+            from = at;
             start += flight;
         }
     }
 
-    /// Representation 109 starts each trace at the previous target after the last trace lands.
+    /// Kinetic Spark, if it carries a knife that hit on to those near.
     fn spark(&mut self, hit: Target, now: f64) {
         let known = (self.hero.skills.iter())
             .find(|s| self.ui.magics[&s.id].sort == skill::SPARK)
             .and_then(|s| self.spell_rank(s.id));
-        let Some((skill, magic, rank)) = known else {
+        let (Some((skill, _, rank)), Some(centre)) = (known, self.aim_point(Aim::Role(hit))) else {
             return;
         };
-        let (id, chance, reach, count) = (skill.id, rank.percent, rank.range, rank.times as usize);
-        let represent = magic.represent;
-        let Some(centre) = self.aim_point(Aim::Role(hit)) else {
-            return;
-        };
-        let near = self.around(centre, reach, count, Some(hit));
-        if self.rng.below(100) >= chance {
-            return;
-        }
-        let art = &self.ui.magics[&id].ranks[skill.level].art;
-        let mut source = hit;
-        let mut start = now;
-        for target in near {
-            let Some((from, lift)) = source.point(&self.monsters, &self.online.peers) else {
-                break;
-            };
-            let Some((pos, _)) = target.point(&self.monsters, &self.online.peers) else {
-                continue;
-            };
-            let delta = pos - from;
-            let flight = art.flight_ms(represent, delta.length());
-            self.casts.push(Cast::bolt(
-                id,
-                skill.level,
-                target,
-                from,
-                lift,
-                delta,
-                start,
-                flight,
-            ));
-            source = target;
-            start += flight;
+        let chance = rank.percent;
+        let near = self.around(centre, rank.range, rank.times as usize, Some(hit));
+        if self.rng.below(100) < chance
+            && let Some(from) = hit.point(&self.monsters, &self.online.peers)
+        {
+            self.chain_bolts((skill.id, skill.level), from, near, now);
         }
     }
 
@@ -2677,12 +2564,10 @@ impl Game {
             self.sound.impact(&self.vfs, &art.sound, now);
         }
         self.casts[c].front = front;
-        let struck = hits.into_iter().map(|target| (Some(target), now));
-        self.casts[c].struck.extend(struck);
+        self.casts[c].strike(hits, now);
         let reach = rules::geo::front(Vec2::X * rules::geo::edge(reach));
         if (wave && age >= skill::WAVE_MS) || (!wave && front >= reach.min(skill::FLURRY_RADIUS)) {
-            self.casts[c].wounded = true;
-            self.casts[c].wound = now;
+            self.casts[c].finish(now);
         }
     }
 
@@ -2697,16 +2582,14 @@ impl Game {
                 return;
             }
             if !self.hero.vortex(now) {
-                self.casts[c].wounded = true;
-                self.casts[c].wound = now;
+                self.casts[c].finish(now);
                 return;
             }
             if now >= self.casts[c].land + gap {
                 let missed = ((now - self.casts[c].land) / gap) as u32;
                 let cast = &mut self.casts[c];
                 if missed >= cast.pulses {
-                    cast.wounded = true;
-                    cast.wound = now;
+                    cast.finish(now);
                     return;
                 }
                 cast.pulses -= missed;
@@ -2714,18 +2597,15 @@ impl Game {
                 cast.land += skipped;
                 cast.wound += skipped;
                 if cast.land >= self.hero.vortex_until {
-                    cast.wounded = true;
-                    cast.wound = now;
+                    cast.finish(now);
                     return;
                 }
             }
             let (id, level) = (self.casts[c].id, self.casts[c].level);
             let art = &self.ui.magics[&id].ranks[level].art;
             let caster_sound = art.caster_sound.clone();
-            let (from, lift) = (self.hero.pos, self.hero.lift());
             let cast = &mut self.casts[c];
-            cast.from = from;
-            cast.lift = lift;
+            (cast.from, cast.lift) = (self.hero.pos, self.hero.lift());
             cast.pulse_at = now;
             cast.front = 0.0;
             cast.struck.retain(|&(_, at)| now - at < 1500.0);
@@ -2759,8 +2639,7 @@ impl Game {
                 .map(|(hit, _, _)| hit)
                 .collect();
             self.casts[c].front = front;
-            let struck = hits.into_iter().map(|target| (Some(target), now));
-            self.casts[c].struck.extend(struck);
+            self.casts[c].strike(hits, now);
         }
         if done {
             let cast = &mut self.casts[c];
@@ -2770,8 +2649,7 @@ impl Game {
                 cast.wound += gap;
                 cast.front = -1.0;
             } else {
-                cast.wounded = true;
-                cast.wound = now;
+                cast.finish(now);
             }
         }
     }
@@ -2784,8 +2662,7 @@ impl Game {
             return;
         }
         let Some(aim_c) = self.aim_point(cast.aim) else {
-            self.casts[c].wounded = true;
-            self.casts[c].wound = now;
+            self.casts[c].finish(now);
             return;
         };
         let (id, level, from, start) = (cast.id, cast.level, cast.from, cast.start);
@@ -2839,11 +2716,9 @@ impl Game {
             .map(|&(t, _)| t)
             .filter(|&t| self.hostiles().any(|(h, ..)| h == t))
             .collect();
-        let struck = ready.into_iter().map(|target| (Some(target), now));
-        self.casts[c].struck.extend(struck);
+        self.casts[c].strike(ready, now);
         if age >= front(reach) + impact_ms + 50.0 {
-            self.casts[c].wounded = true;
-            self.casts[c].wound = now;
+            self.casts[c].finish(now);
         }
     }
 
@@ -2869,8 +2744,8 @@ impl Game {
                 .sum()
         };
         // The vertical blur is the view's travel over one 60 Hz frame.
-        (self.shake, self.shake_blur) =
-            (shake(now), (shake(now) - shake(now - 1000.0 / 60.0)).abs());
+        let [here, before] = [now, now - 1000.0 / 60.0].map(shake);
+        (self.shake, self.shake_blur) = (here, (here - before).abs());
         for c in 0..self.casts.len() {
             let cast = &self.casts[c];
             let rank = &self.ui.magics[&cast.id].ranks[cast.level];
@@ -3512,10 +3387,6 @@ impl Game {
         self.ground.clear();
         self.pickup = None;
         self.click_marks.clear();
-        self.pending_jump_mark = None;
-        self.drag_mark = None;
-        self.press_origin = None;
-        self.drag_active = false;
         self.aiming = None;
         self.sound.set_map(map_id);
         self.region_title.set_map(map_id);
@@ -3593,41 +3464,32 @@ impl Game {
             } else {
                 self.hero.cell
             };
-            let ready = self.spell_rank(id).is_some_and(|(skill, magic, rank)| {
-                self.can_cast(skill, magic)
-                    && self.hero.mp >= rank.mana
-                    && now >= self.cooldowns.get(&id).copied().unwrap_or(0.0)
+            let ready = self.spell_rank(id).filter(|&(skill, magic, rank)| {
+                self.can_cast(skill, magic) && self.hero.mp >= rank.mana && now >= self.ready_at(id)
             });
-            match (
-                ready,
-                self.aim_cell(aim),
-                self.spell_rank(id).map(|(_, magic, rank)| {
-                    if skill::directional(magic.sort) || skill::placed(magic) {
-                        i32::MAX
-                    } else {
-                        rank.distance
-                    }
-                }),
-            ) {
-                (false, _, _) => self.spell = None,
-                (true, Some(cell), Some(reach))
-                    if self.aim_valid(aim) && !rules::geo::near(cell, source, reach) =>
-                {
+            let reach = ready.map(|(_, magic, rank)| {
+                if skill::directional(magic.sort) || skill::placed(magic) {
+                    i32::MAX
+                } else {
+                    rank.distance
+                }
+            });
+            let aimed = self.aim_cell(aim).filter(|_| self.aim_valid(aim));
+            match aimed.zip(reach) {
+                None => self.spell = None,
+                Some((cell, reach)) if !rules::geo::near(cell, source, reach) => {
                     chase = Some((cell, reach));
                 }
-                (true, Some(_), Some(_)) if self.aim_valid(aim) => {
+                Some(_) => {
                     let wait_mounted_jump = self.hero.mounted
                         && self.hero.airborne()
-                        && self
-                            .spell_rank(id)
-                            .is_some_and(|(_, magic, _)| magic.sort == skill::BLADE_TEMPEST);
+                        && self.ui.magics[&id].sort == skill::BLADE_TEMPEST;
                     if now >= self.next_cast && !skill::casts_while_moving(id) && !wait_mounted_jump
                     {
                         onward = self.hero.onward();
                         self.hero.halt();
                     }
                 }
-                _ => self.spell = None,
             }
         } else if self.attack_key.is_some()
             && self.attack_target().is_none()
@@ -3772,13 +3634,12 @@ impl Game {
             self.hero.travel_to(to, travel);
         }
         self.spells_land(now);
-        if self.status.ult.is_some_and(|xp| now >= xp.until) {
-            if let Some(xp) = self.status.ult {
-                if xp.id == skill::OBLIVION_ID {
-                    self.status.oblivion_until = 0.0;
-                } else if xp.id == skill::SHURIKEN_VORTEX {
+        if let Some(ult) = self.status.ult.take_if(|ult| now >= ult.until) {
+            match ult.id {
+                skill::OBLIVION_ID => self.status.oblivion_until = 0.0,
+                skill::SHURIKEN_VORTEX => {
                     self.hero.vortex_until = 0.0;
-                    let action = self.ui.magics[&xp.id].ranks[0].art.action;
+                    let action = self.ui.magics[&ult.id].ranks[0].art.action;
                     self.hero.play(
                         now,
                         action,
@@ -3789,14 +3650,15 @@ impl Game {
                     );
                     self.hit_fx.push((None, "cyclonehandend".into(), now));
                     self.sound.play(&self.vfs, "sound/stormend.wav");
-                } else if xp.id == skill::FATAL_STRIKE {
+                }
+                skill::FATAL_STRIKE => {
                     self.status.fatal_strike_until = 0.0;
                     self.fatal_fade = now;
                     self.hit_fx.push((None, "gainTeleport".into(), now));
                     self.sound.play(&self.vfs, "sound/koend.wav");
                 }
+                _ => {}
             }
-            self.status.ult = None;
             self.status.epic = None;
             self.wield_epic();
         }
@@ -3824,12 +3686,9 @@ impl Game {
         if self.kills.update(now) {
             self.sound.play(&self.vfs, "sound/KOflash.wav");
         }
+        let vacant = |n: &&online::Npc, id| n.id == id && n.booth_sign.is_none();
         if let Some(id) = self.ui.booth_go.take()
-            && let Some(n) = self
-                .online
-                .npcs
-                .iter()
-                .find(|n| n.id == id && n.booth_sign.is_none())
+            && let Some(n) = self.online.npcs.iter().find(|n| vacant(n, id))
         {
             let seat = n.cell + IVec2::new(2, 0);
             if self.hero.cell == seat {
@@ -3874,35 +3733,25 @@ impl Game {
     /// The roles the hero walks round, in cells: living monsters, heroes on the ground, and
     /// NPCs the server shows.
     fn bodies(&self, now: f64) -> Vec<world::Body> {
-        let at = |p| self.world.cell_at(p);
-        let near = |b: &world::Body| (b.at - at(self.hero.pos)).abs().max_element() < 40.0;
-        let monsters = self
-            .monsters
-            .iter()
+        let here = self.world.cell_at(self.hero.pos);
+        let monsters = (self.monsters.iter())
             .filter(|m| m.alive())
-            .map(|m| world::Body {
-                at: at(m.pos),
-                soft: false,
-            });
-        let heroes = self
-            .online
-            .peers
-            .iter()
+            .map(|m| (m.pos, false));
+        let heroes = (self.online.peers.iter())
             .filter(|p| !p.hero.dead() && !p.hero.airborne() && !p.hero.flying(now))
-            .map(|p| world::Body {
-                at: at(p.hero.pos),
-                soft: true,
-            });
-        let npcs = self
-            .online
-            .npcs
-            .iter()
+            .map(|p| (p.hero.pos, true));
+        let npcs = (self.online.npcs.iter())
             .filter(|n| !n.editor)
-            .map(|n| world::Body {
-                at: at(n.pos),
-                soft: true,
-            });
-        monsters.chain(heroes).chain(npcs).filter(near).collect()
+            .map(|n| (n.pos, true));
+        monsters
+            .chain(heroes)
+            .chain(npcs)
+            .map(|(pos, soft)| world::Body {
+                at: self.world.cell_at(pos),
+                soft,
+            })
+            .filter(|b| (b.at - here).abs().max_element() < 40.0)
+            .collect()
     }
 
     fn ground_pos(&self, cell: IVec2) -> Vec2 {
@@ -4088,6 +3937,32 @@ impl Game {
     /// Draws the first screen's bars over a `viewport`, the camera to show them with.
     fn draw_curtain(&mut self, gfx: &mut Gfx, viewport: (u32, u32), now: f64) -> Option<Camera> {
         Some(self.curtain.as_mut()?.draw(gfx, viewport, now))
+    }
+
+    fn ui_camera(&self) -> Camera {
+        Camera {
+            origin: Vec2::ZERO,
+            scale: self.ui.scale,
+        }
+    }
+
+    /// What a view shows, from the back: the scene and the curtain's by their own `cameras`.
+    fn layers<'a>(
+        &'a self,
+        (camera, curtain): &'a (&'a Camera, Option<Camera>),
+        ui: &'a Camera,
+    ) -> Vec<(&'a Camera, &'a Frame)> {
+        let mut layers = vec![
+            (*camera, &self.frame),
+            (ui, &self.ui_frame),
+            (ui, &self.hud_frame),
+        ];
+        layers.extend(
+            curtain
+                .as_ref()
+                .zip(self.curtain.as_ref().map(|c| c.frame())),
+        );
+        layers
     }
 
     /// Glides to where the wheel asks the camera to be, and keeps that for the next time.
@@ -5003,22 +4878,7 @@ impl Game {
         for n in &mut self.online.npcs {
             let ground = n.ground;
             if let Some((carpet, pos, hull)) = &mut n.carpet {
-                let pose = Pose {
-                    feet: *pos,
-                    lift: 0.0,
-                    ground,
-                    facing_deg: 225.0,
-                    action: role::NPC_STANDBY,
-                    frame: 0.0,
-                    scale: role::ROLE_SCALE,
-                    r_weapon_scale: 1.0,
-                    upper: None,
-                    mount: None,
-                    mount_blend: None,
-                    body_tilt: None,
-                    mount_offset: None,
-                    fade: None,
-                };
+                let pose = Pose::still(*pos, ground, 225.0, (role::NPC_STANDBY, 0.0));
                 *hull = draw_model_hull(carpet, &pose, gfx, f).1;
             }
         }
@@ -5194,7 +5054,7 @@ impl Game {
                                         &mut self.model,
                                         eff,
                                         None,
-                                        Some(&mut self.hero_hull),
+                                        &mut self.hero_hull,
                                         &[][..],
                                     )
                                 }
@@ -5207,7 +5067,7 @@ impl Game {
                                         &mut p.model,
                                         eff,
                                         Some(Target::Peer(p.id)),
-                                        Some(&mut p.hull),
+                                        &mut p.hull,
                                         p.fx.as_slice(),
                                     )
                                 }
@@ -5217,16 +5077,12 @@ impl Game {
                         let first = f.counts().0;
                         f.glow = flare;
                         let layer = if effects.invisible {
-                            if let Some(h) = hull_out {
-                                h.clear();
-                            }
+                            hull_out.clear();
                             draw_model_alpha(model, &pose, gfx, f, 0.45, true)
-                        } else if let Some(h) = hull_out {
-                            let (layer, built) = draw_model_hull(model, &pose, gfx, f);
-                            *h = built;
-                            layer
                         } else {
-                            draw_model(model, &pose, gfx, f)
+                            let (layer, built) = draw_model_hull(model, &pose, gfx, f);
+                            *hull_out = built;
+                            layer
                         };
                         outline(
                             f,
@@ -5457,30 +5313,8 @@ impl Game {
                 }
                 let p = d.pos + d.vel * ((now - d.start) as f32 * 0.001)
                     - Vec2::new(0.0, d.ground + size * 0.2);
-                let half = size * 0.5;
-                let c = [1.0, 1.0, 1.0, alpha];
-                let verts = [
-                    gfx::Vertex {
-                        pos: [p.x - half, p.y - half * 0.65, 0.0],
-                        uv: [0.0, 0.0],
-                        color: c,
-                    },
-                    gfx::Vertex {
-                        pos: [p.x + half, p.y - half * 0.65, 0.0],
-                        uv: [1.0, 0.0],
-                        color: c,
-                    },
-                    gfx::Vertex {
-                        pos: [p.x + half, p.y + half * 0.65, 0.0],
-                        uv: [1.0, 1.0],
-                        color: c,
-                    },
-                    gfx::Vertex {
-                        pos: [p.x - half, p.y + half * 0.65, 0.0],
-                        uv: [0.0, 1.0],
-                        color: c,
-                    },
-                ];
+                let half = Vec2::new(0.5, 0.325) * size;
+                let verts = quad(p, half, [1.0, 1.0, 1.0, alpha]);
                 let depth = gfx::ground_depth(d.pos, d.ground) - 18.0;
                 f.effect(
                     DUST_TEX,
@@ -5599,35 +5433,13 @@ impl Game {
         }
         // `CPlayer::Show` hands `CZoomNum` a point 100 px over the feet, and it draws 3D quads
         // there in the scene, so the zoom sizes them with everything else.
-        for m in &self.monsters {
-            for n in &m.numbers {
-                n.draw(
-                    &self.effects,
-                    gfx,
-                    f,
-                    m.pos - Vec2::new(0.0, m.lift + zoomnum::ABOVE_FEET),
-                    now,
-                );
-            }
-        }
-        for n in &self.hero_numbers {
-            n.draw(
-                &self.effects,
-                gfx,
-                f,
-                self.hero.pos - Vec2::new(0.0, self.hero.lift() + zoomnum::ABOVE_FEET),
-                now,
-            );
-        }
-        for p in &self.online.peers {
-            for n in &p.numbers {
-                n.draw(
-                    &self.effects,
-                    gfx,
-                    f,
-                    p.hero.pos - Vec2::new(0.0, p.hero.lift() + zoomnum::ABOVE_FEET),
-                    now,
-                );
+        let monsters = (self.monsters.iter()).map(|m| (&m.numbers, m.pos, m.lift));
+        let peers = (self.online.peers.iter()).map(|p| (&p.numbers, p.hero.pos, p.hero.lift()));
+        let hero = (&self.hero_numbers, self.hero.pos, self.hero.lift());
+        for (numbers, pos, lift) in monsters.chain([hero]).chain(peers) {
+            let at = pos - Vec2::new(0.0, lift + zoomnum::ABOVE_FEET);
+            for n in numbers {
+                n.draw(&self.effects, gfx, f, at, now);
             }
         }
     }
@@ -5694,39 +5506,33 @@ impl Game {
         let to_screen = |p: Vec2| world_to_ui(p, camera, dpi);
         let snap = |v: f32| v.round() / dpi;
         let line = snap(text::PX * dpi);
+        let name_top = |head: Vec2| Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
+        let on_screen = |head: Vec2| {
+            head.x >= -100.0
+                && head.x <= screen.x + 100.0
+                && head.y >= 0.0
+                && head.y <= screen.y + 40.0
+        };
+        // `ShowLife`'s bar of 50 × 4 px, zoomed: how much of it, and where it hangs under a head.
+        let bar = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;
+        let part = |share: f32| Vec2::new(snap(bar.x * dpi * share), bar.y);
+        let hung = |head: Vec2| Vec2::new(head.x - snap(bar.x * dpi / 2.0), head.y);
         if !hide_tags {
-            let hero_head = to_screen(self.hero.bubble_world_pos());
-            self.ui.speech_bubble(
-                gfx,
-                &mut self.ui_frame,
-                self.ui.chat_bubble.as_ref(),
-                hero_head,
-                self.hero.dir(),
-                screen,
-                dpi,
-                now,
-            );
-            for p in &self.online.peers {
-                let head = to_screen(p.hero.bubble_world_pos());
-                self.ui.speech_bubble(
-                    gfx,
-                    &mut self.ui_frame,
-                    p.bubble.as_ref(),
-                    head,
-                    p.hero.dir(),
-                    screen,
-                    dpi,
-                    now,
-                );
-            }
-            for m in &self.monsters {
+            let hero = &self.hero;
+            let hero = (&self.ui.chat_bubble, hero.bubble_world_pos(), hero.dir());
+            let peers = (self.online.peers.iter())
+                .map(|p| (&p.bubble, p.hero.bubble_world_pos(), p.hero.dir()));
+            let monsters = self.monsters.iter().map(|m| {
                 let head = m.pos - Vec2::new(0.0, m.lift + m.height());
+                (&m.bubble, head, m.dir())
+            });
+            for (bubble, head, dir) in std::iter::once(hero).chain(peers).chain(monsters) {
                 self.ui.speech_bubble(
                     gfx,
                     &mut self.ui_frame,
-                    m.bubble.as_ref(),
+                    bubble.as_ref(),
                     to_screen(head),
-                    m.dir(),
+                    dir,
                     screen,
                     dpi,
                     now,
@@ -5753,24 +5559,14 @@ impl Game {
                 let anchor = self.world.cell_to_world(g.cell)
                     - Vec2::new(0.0, self.world.stacked(g.cell) as f32 + icon_h * 0.5);
                 let head = to_screen(anchor);
-                let seen = head.x >= -100.0
-                    && head.x <= screen.x + 100.0
-                    && head.y >= 0.0
-                    && head.y <= screen.y + 40.0;
                 let top = Vec2::new(head.x, head.y - line);
-                seen.then_some((g.type_id, top, hovered_ground == Some(i)))
+                on_screen(head).then_some((g.type_id, top, hovered_ground == Some(i)))
             };
             let tags = (0..self.ground.len()).filter_map(tag).collect();
             self.ui
                 .ground_labels(gfx, &mut self.ui_frame, tags, line, dpi);
         }
         let hovered_role = self.hovered;
-        let on_screen = |head: Vec2| {
-            head.x >= -100.0
-                && head.x <= screen.x + 100.0
-                && head.y >= 0.0
-                && head.y <= screen.y + 40.0
-        };
         let draw_monster_tag = |gfx: &mut Gfx, ui_frame: &mut gfx::Frame, m: &Monster| {
             // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
             // lands in tall models and floats over small ones: the bar (`ShowLife`'s 50 × 4 px
@@ -5780,17 +5576,15 @@ impl Game {
             if !on_screen(head) {
                 return;
             }
-            let size = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;
-            let at = Vec2::new(
-                head.x - snap(size.x * dpi / 2.0),
-                head.y - snap(4.0 * dpi) - size.y,
-            );
-            kit::fill(gfx, ui_frame, at, size, argb(0x557f7f7f));
-            let part = |life: f32| snap(size.x * dpi * life / m.kind.life as f32);
-            let lost = Vec2::new(part(m.life_shown), size.y);
-            kit::fill(gfx, ui_frame, at, lost, argb(0xffffd890));
-            let fill = part(m.hp as f32);
-            kit::fill(gfx, ui_frame, at, Vec2::new(fill, size.y), argb(0xffb80303));
+            let at = hung(head) - Vec2::Y * (snap(4.0 * dpi) + bar.y);
+            let life = m.kind.life as f32;
+            for (size, color) in [
+                (bar, 0x557f7f7f),
+                (part(m.life_shown / life), 0xffffd890),
+                (part(m.hp as f32 / life), 0xffb80303),
+            ] {
+                kit::fill(gfx, ui_frame, at, size, argb(color));
+            }
             if !self.ui.prefs.monsters {
                 return;
             }
@@ -5823,23 +5617,36 @@ impl Game {
                 dpi,
             );
         };
-        let draw_player_tag = |gfx: &mut Gfx,
-                               ui_frame: &mut gfx::Frame,
-                               anchor: Vec2,
-                               name: &str,
-                               foe: bool,
-                               infamy: net::Infamy,
-                               donated: u64,
-                               flowers: Option<net::FlowerMark>| {
-            let head = to_screen(anchor);
+        let hero_tag = |u: Unit| match u {
+            Unit::Peer(i) => {
+                let p = &self.online.peers[i];
+                let foe = self.ui.arena.opposes(p.id);
+                Some((&p.hero, &p.name, p.face, foe, p.donated, p.flower_mark))
+            }
+            Unit::Hero => {
+                let (h, donated) = (&self.hero, self.ui.nobility.total);
+                Some((h, &h.name, h.face, false, donated, self.ui.gifts.mark))
+            }
+            _ => None,
+        };
+        let draw_hero_tag = |gfx: &mut Gfx, ui_frame: &mut gfx::Frame, u: Unit, face: bool| {
+            let Some((hero, name, looks, foe, donated, flowers)) = hero_tag(u) else {
+                return;
+            };
+            let head = to_screen(hero.bubble_world_pos());
             if !on_screen(head) {
                 return;
             }
-            let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
+            let top = name_top(head);
+            if face {
+                let size = camera.scale;
+                self.ui
+                    .role_face(gfx, ui_frame, name, hero.body, looks, top, size, dpi);
+            }
             let (color, shadow) = if foe {
                 (0xffff4040, 0xff000000)
             } else {
-                name_colors(infamy, now)
+                name_colors(hero.infamy, now)
             };
             let badge = self.ui.noble_badge(gfx, ui_frame, name, donated, top, dpi);
             if let Some(mark) = flowers {
@@ -5853,7 +5660,7 @@ impl Game {
         // so it stays readable when tags overlap.
         if !hide_tags {
             for (i, m) in self.monsters.iter().enumerate() {
-                if m.alive() && !matches!(hovered_role, Some(Unit::Monster(h)) if h == i) {
+                if m.alive() && hovered_role != Some(Unit::Monster(i)) {
                     draw_monster_tag(gfx, &mut self.ui_frame, m);
                 }
             }
@@ -5873,19 +5680,13 @@ impl Game {
                             [1.0; 4],
                         );
                         let digits = num.to_string();
-                        let count = digits.len() as i32;
+                        let count = digits.len();
                         let step_x = 12.0 * s;
                         let step_y = -5.0 * s;
-                        let half = if count == 1 {
-                            0
+                        let (half, base_x, base_y) = if count == 1 {
+                            (0.0, 13.0, 12.0)
                         } else {
-                            let h = (count / 2) * 12;
-                            if count % 2 > 0 { h + 6 } else { h }
-                        } as f32;
-                        let (base_x, base_y) = if count == 1 {
-                            (13.0, 12.0)
-                        } else {
-                            (18.0, 15.0)
+                            (6.0 * count as f32, 18.0, 15.0)
                         };
                         let mut dx = at.x + (base_x - half) * s;
                         let mut dy = at.y + base_y * s;
@@ -5911,14 +5712,13 @@ impl Game {
                 }
                 let head = to_screen(n.pos - Vec2::new(0.0, n.ground + n.height));
                 if on_screen(head) {
-                    let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
                     self.ui.role_name(
                         gfx,
                         &mut self.ui_frame,
                         &n.name,
                         argb(0xffffff00),
                         argb(0xff000000),
-                        top,
+                        name_top(head),
                         dpi,
                     );
                 }
@@ -5928,15 +5728,13 @@ impl Game {
                 let owner = if s.owner == self.online.id {
                     Some(self.hero.cell)
                 } else {
-                    let peer = self.online.peers.iter().find(|p| p.id == s.owner);
-                    peer.map(|p| p.hero.cell)
+                    self.peer(s.owner).map(|p| p.hero.cell)
                 };
                 if owner.is_some_and(|c| (c - s.cell).abs().max_element() <= 1) {
                     continue;
                 }
                 let head = to_screen(s.bubble_world_pos(&self.world));
                 if on_screen(head) {
-                    let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
                     let label = data::text("steed_tag").replace("%s", &s.name);
                     self.ui.role_name(
                         gfx,
@@ -5944,59 +5742,35 @@ impl Game {
                         &label,
                         argb(0xffffe680),
                         argb(0xff000000),
-                        top,
+                        name_top(head),
                         dpi,
                     );
                 }
             }
-            for (i, p) in self.online.peers.iter().enumerate() {
-                if self.ui.prefs.players && !matches!(hovered_role, Some(Unit::Peer(h)) if h == i) {
-                    draw_player_tag(
-                        gfx,
-                        &mut self.ui_frame,
-                        p.hero.bubble_world_pos(),
-                        &p.name,
-                        self.ui.arena.opposes(p.id),
-                        p.hero.infamy,
-                        p.donated,
-                        p.flower_mark,
-                    );
+            for i in 0..self.online.peers.len() {
+                if self.ui.prefs.players && hovered_role != Some(Unit::Peer(i)) {
+                    draw_hero_tag(gfx, &mut self.ui_frame, Unit::Peer(i), false);
                 }
             }
             for p in &self.online.peers {
                 let Some(life) = self.ui.team_life(p.id) else {
                     continue;
                 };
-                let head = to_screen(p.hero.bubble_world_pos());
-                let size = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;
-                let at = Vec2::new(head.x - snap(size.x * dpi / 2.0), head.y);
-                kit::fill(gfx, &mut self.ui_frame, at, size, argb(0x80000000));
-                let fill = Vec2::new(snap(size.x * dpi * life), size.y);
-                kit::fill(gfx, &mut self.ui_frame, at, fill, argb(0xffb80303));
+                let at = hung(to_screen(p.hero.bubble_world_pos()));
+                kit::fill(gfx, &mut self.ui_frame, at, bar, argb(0x80000000));
+                kit::fill(gfx, &mut self.ui_frame, at, part(life), argb(0xffb80303));
             }
             // The vigor bar, over the hero while it means to charge: as wide as a life bar.
             let shown = self.hero.vigor_bar(now);
             if shown > 0.0 {
-                let head = to_screen(self.hero.bubble_world_pos());
-                let size = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;
-                let at = Vec2::new(head.x - snap(size.x * dpi / 2.0), head.y);
+                let at = hung(to_screen(self.hero.bubble_world_pos()));
                 let faded = |[r, g, b, a]: [f32; 4]| [r, g, b, a * shown];
-                kit::fill(gfx, &mut self.ui_frame, at, size, faded(argb(0xb0000000)));
+                kit::fill(gfx, &mut self.ui_frame, at, bar, faded(argb(0xb0000000)));
                 let (ratio, color) = ui::vigor(&self.hero);
-                let fill = Vec2::new(snap(size.x * dpi * ratio), size.y);
-                kit::fill(gfx, &mut self.ui_frame, at, fill, faded(color));
+                kit::fill(gfx, &mut self.ui_frame, at, part(ratio), faded(color));
             }
-            if !matches!(hovered_role, Some(Unit::Hero)) {
-                draw_player_tag(
-                    gfx,
-                    &mut self.ui_frame,
-                    self.hero.bubble_world_pos(),
-                    &self.hero.name,
-                    false,
-                    self.hero.infamy,
-                    self.ui.nobility.total,
-                    self.ui.gifts.mark,
-                );
+            if hovered_role != Some(Unit::Hero) {
+                draw_hero_tag(gfx, &mut self.ui_frame, Unit::Hero, false);
             }
             let king = self
                 .king
@@ -6028,62 +5802,8 @@ impl Game {
                 Some(Unit::Monster(i)) => {
                     draw_monster_tag(gfx, &mut self.ui_frame, &self.monsters[i]);
                 }
-                Some(Unit::Peer(i)) => {
-                    let p = &self.online.peers[i];
-                    let anchor = p.hero.bubble_world_pos();
-                    let head = to_screen(anchor);
-                    if on_screen(head) {
-                        let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
-                        self.ui.role_face(
-                            gfx,
-                            &mut self.ui_frame,
-                            &p.name,
-                            p.hero.body,
-                            p.face,
-                            top,
-                            camera.scale,
-                            dpi,
-                        );
-                    }
-                    draw_player_tag(
-                        gfx,
-                        &mut self.ui_frame,
-                        anchor,
-                        &p.name,
-                        self.ui.arena.opposes(p.id),
-                        p.hero.infamy,
-                        p.donated,
-                        p.flower_mark,
-                    );
-                }
-                Some(Unit::Hero) => {
-                    let anchor = self.hero.bubble_world_pos();
-                    let head = to_screen(anchor);
-                    if on_screen(head) {
-                        let top = Vec2::new(head.x, head.y - snap(4.0 * dpi) - line);
-                        self.ui.role_face(
-                            gfx,
-                            &mut self.ui_frame,
-                            &self.hero.name,
-                            self.hero.body,
-                            self.hero.face,
-                            top,
-                            camera.scale,
-                            dpi,
-                        );
-                    }
-                    draw_player_tag(
-                        gfx,
-                        &mut self.ui_frame,
-                        anchor,
-                        &self.hero.name,
-                        false,
-                        self.hero.infamy,
-                        self.ui.nobility.total,
-                        self.ui.gifts.mark,
-                    );
-                }
-                Some(Unit::Npc(_)) | None => {}
+                Some(u) => draw_hero_tag(gfx, &mut self.ui_frame, u, true),
+                None => {}
             }
         }
         let window = gfx.begin_window(&self.hud_frame, "refusal");
@@ -6246,6 +5966,7 @@ impl Game {
             Hit::Ride => self.ride(now),
             Hit::Potion(slot) => {
                 let id = self.ui.inv.bag[slot].map_or(0, |s| s.id);
+                let wait = rules::gear::potion_cooldown(id);
                 let (hp, mp) = rules::gear::potion(id).unwrap_or_default();
                 let stats = self.hero.stats(self.ui.worn_items());
                 let full = (hp == 0 || self.hero.hp >= stats.max_hp)
@@ -6255,17 +5976,9 @@ impl Game {
                     self.ui.refuse("potion_barred");
                 } else if full {
                     self.ui.refuse("potion_unneeded");
-                } else if now
-                    >= (self.cooldowns.get(&rules::gear::potion_cooldown(id)))
-                        .copied()
-                        .unwrap_or(0.0)
-                    && self.ui.drink_potion(slot)
-                {
+                } else if now >= self.ready_at(wait) && self.ui.drink_potion(slot) {
                     self.sound.play(&self.vfs, "sound/Eat.wav");
-                    let (wait, ready) = (
-                        rules::gear::potion_cooldown(id),
-                        now + rules::gear::POTION_COOLDOWN_MS,
-                    );
+                    let ready = now + rules::gear::POTION_COOLDOWN_MS;
                     self.cooldowns.insert(wait, ready);
                     self.ui.cast(wait, now, ready);
                 }
@@ -7178,10 +6891,6 @@ fn draw_model_with(
     (depth, h)
 }
 
-fn draw_model(model: &mut Model, pose: &Pose, gfx: &mut Gfx, f: &mut Frame) -> f32 {
-    draw_model_with(model, pose, gfx, f, [1.0; 4], true, false).0
-}
-
 fn draw_model_hull(
     model: &mut Model,
     pose: &Pose,
@@ -7262,21 +6971,10 @@ fn sheet_figure(
     now: f64,
 ) {
     let frames = model.frames(vfs, db, SHEET_ACTION) as f32;
+    let frame = (now as f32 / f32::from(SHEET_FRAME_MS)) % frames;
     let pose = Pose {
-        action: SHEET_ACTION,
-        frame: (now as f32 / f32::from(SHEET_FRAME_MS)) % frames,
-        facing_deg: 0.0,
-        feet,
-        lift: 0.0,
-        ground: 0.0,
         scale: 1.0,
-        r_weapon_scale: 1.0,
-        upper: None,
-        mount: None,
-        mount_blend: None,
-        body_tilt: None,
-        mount_offset: None,
-        fade: None,
+        ..Pose::still(feet, 0.0, 0.0, (SHEET_ACTION, frame))
     };
     let layer = draw_model_alpha(model, &pose, gfx, f, 1.0, false);
     draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
@@ -8011,10 +7709,7 @@ impl Launcher {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(size) => {
                 if let Some(s) = &mut self.state {
-                    let max = s.gfx.device.limits().max_texture_dimension_2d;
-                    s.config.width = size.width.clamp(1, max);
-                    s.config.height = size.height.clamp(1, max);
-                    s.surface.configure(&s.gfx.device, &s.config);
+                    s.resize(size);
                 }
             }
             WindowEvent::CursorMoved { position, .. } => {
@@ -8110,16 +7805,21 @@ impl ApplicationHandler for Launcher {
     }
 }
 
+/// What draws without a window.
+fn offscreen(vfs: &Arc<Vfs>) -> Result<(Gfx, wgpu::Adapter)> {
+    let instance = wgpu::Instance::default();
+    let adapter =
+        pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
+    let (device, queue) = gfx::device(&adapter)?;
+    Ok((Gfx::new(device, queue, vfs.clone()), adapter))
+}
+
 /// Runs the screens before the game without a window, by the script's first commands (`wait
 /// MS`, `pointer X,Y` on the 1024 × 768 stage, `down`, `up`, `click`, `type TEXT`, `key
 /// enter|esc|back|tab|left|right`); the rest is for the game. `None` if the script ends
 /// before a hero plays.
 fn headless_front(args: &mut Args, front: &mut Front) -> Result<Option<Game>> {
-    let instance = wgpu::Instance::default();
-    let adapter =
-        pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
-    let (device, queue) = gfx::device(&adapter)?;
-    let mut gfx = Gfx::new(device, queue, front.vfs.clone());
+    let (mut gfx, _) = offscreen(&front.vfs)?;
     let mut frame = Frame::default();
     let mut commands: Vec<String> = args
         .script
@@ -8352,33 +8052,22 @@ fn the_icon_file_holds_every_size_macos_asks_for() {
 }
 
 fn headless(args: &Args, game: &mut Game) -> Result<String> {
-    let instance = wgpu::Instance::default();
-    let adapter =
-        pollster::block_on(instance.request_adapter(&Default::default())).context("no GPU")?;
-    let (device, queue) = gfx::device(&adapter)?;
+    let (mut gfx, adapter) = offscreen(&game.vfs)?;
     game.gm.set_adapter(&adapter);
-    let mut gfx = Gfx::new(device, queue, game.vfs.clone());
-    let mut commands: Vec<(String, Option<String>, Vec<i32>)> = args
-        .script
-        .split(';')
-        .filter_map(|c| {
-            let trimmed = c.trim();
-            if trimmed.is_empty() {
-                return None;
-            }
-            let (name, rest) = match trimmed.split_once(char::is_whitespace) {
-                Some((n, r)) => (n.to_string(), Some(r.trim().to_string())),
-                None => (trimmed.to_string(), None),
-            };
-            let nums = rest
-                .iter()
-                .flat_map(|s| s.split(','))
-                .filter_map(|n| n.trim().parse().ok())
-                .collect();
-            Some((name, rest, nums))
+    let mut commands: Vec<(String, String, Vec<i32>)> = (args.script.split(';').map(str::trim))
+        .filter(|c| !c.is_empty())
+        .map(|c| {
+            let (name, rest) = c.split_once(char::is_whitespace).unwrap_or((c, ""));
+            let rest = rest.trim();
+            let nums = rest.split(',').filter_map(|n| n.trim().parse().ok());
+            (name.into(), rest.into(), nums.collect())
         })
         .collect();
     commands.reverse();
+    let shifted = |name: &str| match name.strip_prefix("shift-") {
+        Some(bare) => (bare.to_string(), ModifiersState::SHIFT),
+        None => (name.to_string(), ModifiersState::empty()),
+    };
     let dt = 1000.0 / 144.0;
     let mut now = 0.0f64;
     let mut wait_until = 0.0;
@@ -8449,7 +8138,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                     }
                 }
                 "turn" => game.hero.turn_to(game.world.cell_to_world(target)),
-                "key" if text.as_deref() == Some("shift-m") => {
+                "key" if text == "shift-m" => {
                     // Held until a later `key m`, so `--shot` sees it.
                     game.press_binding(
                         Binding::new(Button::Key(KeyCode::KeyM), ModifiersState::SHIFT),
@@ -8458,14 +8147,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                     );
                 }
                 "key" => {
-                    let name = text.as_deref().unwrap_or_default();
-                    let mods = if name.starts_with("shift-") {
-                        ModifiersState::SHIFT
-                    } else {
-                        ModifiersState::empty()
-                    };
-                    let bare = name.strip_prefix("shift-").unwrap_or(name);
-                    let key = match bare {
+                    let name = text.as_str();
+                    let (bare, mods) = shifted(name);
+                    let key = match bare.as_str() {
                         "space" => KeyCode::Space,
                         "f12" => KeyCode::F12,
                         "cmd-z" | "cmd-shift-z" => KeyCode::KeyZ,
@@ -8480,7 +8164,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                         "down" => KeyCode::ArrowDown,
                         "left" => KeyCode::ArrowLeft,
                         "right" => KeyCode::ArrowRight,
-                        _ => settings::script_key(bare)
+                        _ => settings::script_key(&bare)
                             .with_context(|| format!("unknown shortcut {name}"))?,
                     };
                     let binding = Binding::new(Button::Key(key), mods);
@@ -8504,34 +8188,31 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 }
                 // A key held down to the end, so `--shot` sees what it aims.
                 "hold" => {
-                    let name = text.as_deref().unwrap_or_default();
-                    let bare = name.strip_prefix("shift-");
-                    let key = settings::script_key(bare.unwrap_or(name))
-                        .with_context(|| format!("unknown shortcut {name}"))?;
+                    let (bare, mods) = shifted(&text);
+                    let key = settings::script_key(&bare)
+                        .with_context(|| format!("unknown shortcut {text}"))?;
                     game.ui.prefs.hold_aim = true;
-                    let mods = bare.map_or(ModifiersState::empty(), |_| ModifiersState::SHIFT);
                     let binding = Binding::new(Button::Key(key), mods);
                     game.press_binding(binding, game.game_mouse(&camera), now);
                 }
                 "press" => {
-                    let key = text.unwrap_or_default();
-                    let hit = game.ui.activate(&key);
+                    let hit = game.ui.activate(&text);
                     game.hit(hit, Vec2::ZERO, now);
                 }
                 "say" => {
                     game.ui.focus_chat();
-                    game.ui.chat_text(&text.unwrap_or_default());
+                    game.ui.chat_text(&text);
                     game.ui.submit_chat(&game.hero.name, now);
                 }
                 "type" => {
                     if !game.ui.chat_focused() {
                         game.ui.focus_chat();
                     }
-                    game.ui.chat_text(&text.unwrap_or_default());
+                    game.ui.chat_text(&text);
                 }
                 "devtext" => {
                     anyhow::ensure!(
-                        game.gm_key(None, text.as_deref(), false, false, false, now),
+                        game.gm_key(None, Some(&text), false, false, false, now),
                         "No focused field"
                     );
                 }
@@ -8550,29 +8231,16 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 }
                 // At the nearest monster, or at the hero named.
                 "aim" => {
-                    let hero = game.hero.pos;
-                    let peer = text
-                        .as_deref()
-                        .map(|who| {
-                            game.online
-                                .peers
-                                .iter()
-                                .find(|p| p.name == who)
-                                .map(|p| (p.hero.pos + p.hero.bubble_world_pos()) / 2.0)
-                                .with_context(|| format!("no hero {who} in sight"))
+                    let body = if text.is_empty() {
+                        game.nearest_monster().map(|i| {
+                            let m = &game.monsters[i];
+                            m.pos - Vec2::new(0.0, m.lift + m.height() / 2.0)
                         })
-                        .transpose()?;
-                    if let Some(body) = peer.or_else(|| {
-                        game.monsters
-                            .iter()
-                            .filter(|m| m.alive())
-                            .min_by(|a, b| {
-                                a.pos
-                                    .distance_squared(hero)
-                                    .total_cmp(&b.pos.distance_squared(hero))
-                            })
-                            .map(|m| m.pos - Vec2::new(0.0, m.lift + m.height() / 2.0))
-                    }) {
+                    } else {
+                        let hero = &game.peer_named(&text)?.hero;
+                        Some((hero.pos + hero.bubble_world_pos()) / 2.0)
+                    };
+                    if let Some(body) = body {
                         mouse = (body - camera.origin) * camera.scale;
                         game.set_mouse(mouse, args.size);
                         show_cursor = true;
@@ -8615,14 +8283,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 // A game master's orders: the server makes the hero so.
                 "hp" | "mp" | "exp" | "level" => {
                     let (profession, mut level, mut exp, mut hp, mut mp) = game.become_as_is();
-                    let value = n
-                        .first()
-                        .copied()
-                        .unwrap_or(match name.as_str() {
-                            "level" => 1,
-                            _ => 0,
-                        })
-                        .max(0) as u64;
+                    let value = target.x.max(0) as u64;
                     match name.as_str() {
                         "hp" => hp = value as u32,
                         "mp" => mp = value as u32,
@@ -8639,39 +8300,23 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 }
                 "hunt" => {
                     game.spell = None;
-                    let hero = game.hero.pos;
-                    game.target = (0..game.monsters.len())
-                        .filter(|&i| game.monsters[i].alive())
-                        .min_by(|&a, &b| {
-                            let d = |i: usize| game.monsters[i].pos.distance_squared(hero);
-                            d(a).total_cmp(&d(b))
-                        });
+                    game.target = game.nearest_monster();
                 }
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
                 "map" => {
-                    let map = text
-                        .as_deref()
-                        .unwrap_or_default()
-                        .split(',')
-                        .next()
-                        .unwrap_or_default()
-                        .parse()
-                        .map_err(anyhow::Error::msg)?;
+                    let key = text.split(',').next().unwrap_or_default();
+                    let map = key.parse().map_err(anyhow::Error::msg)?;
                     game.change_map(map, Some(target), now)?;
                     game.send_teleport();
                 }
                 "talk" => {
-                    let who = text.as_deref().unwrap_or_default();
-                    let i = game
-                        .online
-                        .npcs
-                        .iter()
-                        .position(|n| {
-                            n.name == who
-                                || n.id.to_string() == who
-                                || n.booth.is_some_and(|b| format!("booth_{b}") == who)
-                        })
-                        .with_context(|| format!("no NPC {who} in sight"))?;
+                    let called = |n: &online::Npc| {
+                        n.name == text
+                            || n.id.to_string() == text
+                            || n.booth.is_some_and(|b| format!("booth_{b}") == text)
+                    };
+                    let i = (game.online.npcs.iter().position(called))
+                        .with_context(|| format!("no NPC {text} in sight"))?;
                     let id = game.online.npcs[i].id;
                     if game.online.npcs[i].booth.is_none() {
                         game.online.npcs[i].greet(now, game.hero.pos);
@@ -8684,21 +8329,11 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 }
                 // As clicking another hero: to fight it, or after the Trade/View button.
                 "foe" | "trader" | "viewer" | "invite" | "join" | "gift" => {
-                    let who = text.as_deref().unwrap_or_default();
-                    let id = game
-                        .online
-                        .peers
-                        .iter()
-                        .find(|p| p.name == who)
-                        .map(|p| p.id);
-                    let id = id.with_context(|| format!("no hero {who} in sight"))?;
+                    let peer = game.peer_named(&text)?;
+                    let (id, body) = (peer.id, peer.hero.body);
                     match name.as_str() {
                         "foe" => game.foe = Some(id),
-                        "gift" => {
-                            let peer = game.online.peers.iter().find(|p| p.id == id);
-                            let body = peer.map_or(0, |p| p.hero.body);
-                            game.ui.give_picked(id, body);
-                        }
+                        "gift" => game.ui.give_picked(id, body),
                         "invite" => game.send(net::Up::Team(net::TeamAction::Invite(id))),
                         "join" => game.send(net::Up::Team(net::TeamAction::Join(id))),
                         "viewer" => game.send(net::Up::ViewEquip { hero: id }),
@@ -8707,11 +8342,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 }
                 "offer" => game.ui.offer_first(target.x as usize),
                 "silver" => {
-                    let amount = text
-                        .as_deref()
-                        .unwrap_or_default()
-                        .parse()
-                        .context("invalid silver amount")?;
+                    let amount = text.parse().context("invalid silver amount")?;
                     game.ui.trade_acts.push(ui::TradeAct::Silver(amount));
                 }
                 "drop" => game.drop_item(target.x as usize, game.hero.pos),
@@ -8728,16 +8359,11 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 }
                 // Prays for the dead hero named.
                 "raise" => {
-                    let who = text.as_deref().unwrap_or_default();
-                    let peer = game
-                        .online
-                        .peers
-                        .iter()
-                        .position(|p| p.name == who)
-                        .with_context(|| format!("no hero {who} in sight"))?;
+                    let id = game.peer_named(&text)?.id;
+                    let peer = game.online.peers.iter().position(|p| p.id == id);
                     anyhow::ensure!(
-                        game.on_the_dead(skill::PRAY, peer, now),
-                        "can't {name} {who}"
+                        game.on_the_dead(skill::PRAY, peer.unwrap(), now),
+                        "can't {name} {text}"
                     );
                 }
                 "preset" => {
@@ -8796,10 +8422,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
         );
     }
     commands.reverse();
-    let left = commands.into_iter().map(|(name, rest, _)| match rest {
-        Some(rest) => format!("{name} {rest}"),
-        None => name,
-    });
+    let left = (commands.iter()).map(|(name, rest, _)| format!("{name} {rest}"));
     Ok(left.collect::<Vec<_>>().join(";"))
 }
 
@@ -8824,20 +8447,9 @@ fn settle(
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     game.build_view(gfx, &camera, size, now);
-    let ui = Camera {
-        origin: Vec2::ZERO,
-        scale: game.ui.scale,
-    };
-    let curtain = game.draw_curtain(gfx, size, now);
-    let mut layers = vec![
-        (&camera, &game.frame),
-        (&ui, &game.ui_frame),
-        (&ui, &game.hud_frame),
-    ];
-    if let (Some(c), Some(f)) = (&curtain, game.curtain.as_ref()) {
-        layers.push((c, f.frame()));
-    }
-    let mut image = gfx.screenshot(size, &layers)?;
+    let cameras = (&camera, game.draw_curtain(gfx, size, now));
+    let ui = game.ui_camera();
+    let mut image = gfx.screenshot(size, &game.layers(&cameras, &ui))?;
     if show_cursor && let Some((kind, index)) = game.pointer_frame(&camera, now) {
         let frame = &game.cursors[kind].as_ref().unwrap().frames[index];
         let pos = (game.ui.mouse * game.ui.scale).round();
@@ -8958,6 +8570,14 @@ struct WindowState {
 }
 
 impl WindowState {
+    fn resize(&mut self, size: winit::dpi::PhysicalSize<u32>) {
+        // macOS reports a passing size far past any texture while it goes full screen.
+        let max = self.gfx.device.limits().max_texture_dimension_2d;
+        self.config.width = size.width.clamp(1, max);
+        self.config.height = size.height.clamp(1, max);
+        self.surface.configure(&self.gfx.device, &self.config);
+    }
+
     /// What to draw on, once the display is ready for it; `None` while it shows nothing, as when
     /// it sleeps.
     fn canvas(&mut self) -> Option<wgpu::SurfaceTexture> {
@@ -9073,13 +8693,9 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(size) => {
-                // macOS reports a passing size far past any texture while it goes full screen.
                 if let Some(s) = &mut self.state {
                     self.game.ui.prefs.fullscreen = s.window.fullscreen().is_some();
-                    let max = s.gfx.device.limits().max_texture_dimension_2d;
-                    s.config.width = size.width.clamp(1, max);
-                    s.config.height = size.height.clamp(1, max);
-                    s.surface.configure(&s.gfx.device, &s.config);
+                    s.resize(size);
                 }
             }
             WindowEvent::ModifiersChanged(m) => {
@@ -9125,40 +8741,24 @@ impl ApplicationHandler for App {
                 if !self.game.editing() && self.game.settings.over(self.game.ui.mouse) {
                     return;
                 }
-                let (notches, pixels) = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => (y, None),
+                let (notches, pixels, lines, steps, nearer) = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => (y, None, y.signum(), y, y * 0.1),
                     MouseScrollDelta::PixelDelta(p) => {
                         let by = Vec2::new(p.x as f32, p.y as f32);
-                        (by.y / 20.0, Some(by))
+                        let y = by.y;
+                        (y / 20.0, Some(by), (y / 20.0).round(), y / 40.0, y * 0.002)
                     }
                 };
                 let zoom = self.mods.super_key() || self.mods.control_key();
-                if self.game.gm_scroll(notches, pixels, zoom) {
+                if self.game.gm_scroll(notches, pixels, zoom)
+                    || self.cursor_world().is_none()
+                    || self.game.ui.scroll_tree(steps)
+                    || lines != 0.0 && self.game.ui.scroll_chat(lines as i32)
+                {
                     return;
                 }
-                let lines = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => y.signum() as i32,
-                    MouseScrollDelta::PixelDelta(p) => (p.y / 20.0).round() as i32,
-                };
-                if self.cursor_world().is_none() {
-                    return;
-                }
-                let steps = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => y,
-                    MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
-                };
-                if self.game.ui.scroll_tree(steps) {
-                    return;
-                }
-                if lines != 0 && self.game.ui.scroll_chat(lines) {
-                    return;
-                }
-                let d = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => y * 0.1,
-                    MouseScrollDelta::PixelDelta(p) => p.y as f32 * 0.002,
-                };
                 let zoom = &mut self.game.ui.prefs.zoom;
-                *zoom = (*zoom * (1.0 + d)).clamp(settings::FARTHEST, settings::NEAREST);
+                *zoom = (*zoom * (1.0 + nearer)).clamp(settings::FARTHEST, settings::NEAREST);
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 let code = match event.physical_key {
@@ -9209,7 +8809,7 @@ impl ApplicationHandler for App {
                     return;
                 }
                 if self.game.ui.chat_focused() {
-                    if let PhysicalKey::Code(code) = event.physical_key {
+                    if let Some(code) = code {
                         let now = self.now();
                         if self.game.ui.chat_key(code, &self.game.hero.name, now) {
                             self.game.sound.click(&self.game.vfs);
@@ -9234,16 +8834,16 @@ impl ApplicationHandler for App {
                         self.game.ui.chat_text(&t);
                     }
                 } else if !event.repeat {
-                    match event.physical_key {
-                        PhysicalKey::Code(KeyCode::Escape) => {
+                    match code {
+                        Some(KeyCode::Escape) => {
                             if self.game.aiming.take().is_none() {
                                 self.game.ui.escape()
                             }
                         }
-                        PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
+                        Some(KeyCode::Enter | KeyCode::NumpadEnter) => {
                             self.game.ui.enter();
                         }
-                        PhysicalKey::Code(code) if !self.mods.super_key() => {
+                        Some(code) if !self.mods.super_key() => {
                             let b = Binding::new(Button::Key(code), self.mods);
                             self.game.press_binding(b, self.cursor_world(), self.now());
                         }
@@ -9325,21 +8925,10 @@ impl App {
             }
             s.cursor = cursor;
         }
-        let ui = Camera {
-            origin: Vec2::ZERO,
-            scale: self.game.ui.scale,
-        };
         let view = out.texture.create_view(&Default::default());
-        let curtain = self.game.draw_curtain(&mut s.gfx, size, now);
-        let mut layers = vec![
-            (&camera, &self.game.frame),
-            (&ui, &self.game.ui_frame),
-            (&ui, &self.game.hud_frame),
-        ];
-        if let (Some(c), Some(f)) = (&curtain, self.game.curtain.as_ref()) {
-            layers.push((c, f.frame()));
-        }
-        s.gfx.render(&view, size, &layers);
+        let cameras = (&camera, self.game.draw_curtain(&mut s.gfx, size, now));
+        let ui = self.game.ui_camera();
+        s.gfx.render(&view, size, &self.game.layers(&cameras, &ui));
         out.present();
         self.game.gm.count_frame(now);
     }
@@ -11100,16 +10689,10 @@ fn held_walks_round_the_shrine_never_stand_in_it() {
 #[cfg(test)]
 #[test]
 fn trace_angle_aligns_minus_x_nose_with_flight_direction() {
-    let cast = Cast::bolt(
-        skill::EAGLE_EYE,
-        0,
-        Target::Monster(0),
-        Vec2::ZERO,
-        0.0,
-        Vec2::X,
-        0.0,
-        100.0,
-    );
+    let cast = Cast {
+        facing: role::facing(Vec2::X),
+        ..Cast::new(skill::EAGLE_EYE, 0, Aim::Hero, (Vec2::ZERO, 0.0), 0.0)
+    };
     let tilt = Mat4::from_rotation_x((-30.0f32).to_radians());
     for delta in [
         Vec2::new(1.0, 0.0),

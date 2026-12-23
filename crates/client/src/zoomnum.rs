@@ -19,7 +19,12 @@ const RISE_MS: f64 = 1200.0;
 const RISE_PX: f32 = 80.0;
 const BIG: f32 = 1.0;
 const SMALL: f32 = 0.3;
-pub const SPREAD: u32 = 30;
+const SPREAD: u32 = 30;
+
+/// How far beside its role a number starts.
+pub fn aside(rng: &mut crate::Rng) -> f32 {
+    rng.below(2 * SPREAD) as f32 - SPREAD as f32
+}
 /// `CPlayer::Show` hangs a role's numbers this far above its feet, in world pixels.
 pub const ABOVE_FEET: f32 = 100.0;
 /// `CMsgInteract::Process`: the hero's own blows are `0xffff00`, everyone else's white.
