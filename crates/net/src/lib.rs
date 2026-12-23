@@ -496,6 +496,9 @@ pub enum Arg {
     Class(String),
     Monster(String),
     Profession(u8),
+    /// A subclass, and what its first level gives, by its key.
+    Subclass(String),
+    Gift(String),
 }
 
 impl Line {
@@ -544,6 +547,10 @@ impl Arg {
             Self::Profession(id) => data
                 .profession(*id)
                 .map_or(String::new(), |p| p.name.clone()),
+            Self::Subclass(key) => data.subclass(key).map_or(key, |s| &s.name).clone(),
+            Self::Gift(key) => data
+                .subclass(key)
+                .map_or(String::new(), |s| s.about_at(1).replace('\n', ", ")),
         }
     }
 }

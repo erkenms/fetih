@@ -100,6 +100,8 @@ pub enum Reply {
     OpenBless,
     ChangeHair(u32),
     Marriage(u8),
+    /// Takes the hero on in this subclass, for its study points.
+    Join(&'static data::Subclass),
     /// Makes the hero this profession, for one of `item`.
     Promote {
         to: u8,
@@ -318,9 +320,16 @@ fn from(id: u32, npc: &'static data::Npc) -> Npc {
         }
         Some(Job::Teleports(spec)) => spec,
         None => {
-            return Npc::new(id, &npc.name, npc.look, npc.dir, map, cell, |_, _, _| {
-                Reply::Close
-            });
+            let sub = data::get().subclasses.iter().find(|s| s.master == npc.key);
+            return Npc::new(
+                id,
+                &npc.name,
+                npc.look,
+                npc.dir,
+                map,
+                cell,
+                move |hero, option, _| sub.map_or(Reply::Close, |sub| join(sub, hero, option)),
+            );
         }
     };
     Npc::new(
@@ -472,6 +481,50 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
         dialog = dialog.option(p.id, text);
     }
     Reply::Show(dialog.close(Line::new("promote_later")).build())
+}
+
+/// A subclass master's talk.
+fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
+    let name = || Arg::Subclass(sub.key.clone());
+    let understood =
+        |dialog: DialogBuilder| Reply::Show(dialog.close(Line::new("understood")).build());
+    if let Some(own) = hero.subclasses.get(&sub.key) {
+        let line = Line::new("join_already").with(name());
+        let line = line.with(Arg::Number(own.level.into()));
+        let mut dialog = DialogBuilder::new().text(line);
+        if own.level < data::SUBCLASS_TOP {
+            dialog = dialog.text("join_raise");
+        }
+        return understood(dialog);
+    }
+    let number = |n: u64| Arg::Number(n.try_into().unwrap_or(u32::MAX));
+    let (cost, has) = (sub.study_from(0).unwrap_or(0), hero.subclasses.study);
+    let low = hero.level < net::Subclasses::LEVEL;
+    if option == 1 && !low && has >= cost {
+        return Reply::Join(sub);
+    }
+    let mut dialog = DialogBuilder::new()
+        .text(Line::new("join_offer").with(name()))
+        .text(Line::new("join_gives").with(Arg::Gift(sub.key.clone())));
+    if low {
+        let level = Arg::Number(net::Subclasses::LEVEL);
+        return understood(dialog.text(Line::new("promote_level").with(level)));
+    }
+    let study = Line::new("join_study").with(number(cost));
+    dialog = dialog.text(study.with(number(has)));
+    if has < cost {
+        return understood(dialog);
+    }
+    let dialog = dialog.option(1, "join_do");
+    Reply::Show(dialog.close("promote_later").build())
+}
+
+/// What a subclass master says to a hero it took on.
+pub fn joined(sub: &data::Subclass) -> NpcDialog {
+    DialogBuilder::new()
+        .text(Line::new("join_done").with(Arg::Subclass(sub.key.clone())))
+        .close("understood")
+        .build()
 }
 
 /// What a class master says to a hero it made `to`.

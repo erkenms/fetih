@@ -2606,6 +2606,7 @@ impl World {
                 self.players[&conn].tell(Down::ShopOpen { npc: npc_id, items });
             }
             Reply::Promote { to, item } => self.promote(conn, npc_id, to, item),
+            Reply::Join(sub) => self.join_subclass(conn, npc_id, sub),
             Reply::Teleport { map, cell, fare } => {
                 let now = self.now();
                 let p = &self.players[&conn];
@@ -2646,6 +2647,25 @@ impl World {
                 self.relocate(conn, map, to);
             }
         }
+    }
+
+    fn join_subclass(&mut self, conn: u32, npc_id: u32, sub: &data::Subclass) {
+        let p = &self.players[&conn];
+        if p.dead() {
+            return;
+        }
+        let mut s = p.hero.subclasses.clone();
+        s.study -= sub.study_from(0).unwrap_or(0);
+        s.joined.push(net::Subclass {
+            key: sub.key.clone(),
+            level: 1,
+        });
+        self.set_subclasses(conn, s);
+        self.players[&conn].tell(Down::NpcDialog(net::NpcDialog {
+            face: self.npcs[&npc_id].face,
+            ..npc::joined(sub)
+        }));
+        self.tell_near(conn, Down::Rose(conn));
     }
 
     fn promote(&mut self, conn: u32, npc_id: u32, to: u8, item: Option<u32>) {
@@ -7932,6 +7952,37 @@ mod tests {
         assert_eq!(rank(&world), 132);
         dress(&mut world, 75, 130);
         assert_eq!(talk(&mut world, &inbox, "pirate_lord").options.len(), 1);
+    }
+
+    #[test]
+    fn subclass_masters_take_heroes_on_for_study_points() {
+        let Some(mut world) = test_world() else {
+            return;
+        };
+        let inbox = join(&mut world, 1, "Student");
+        let ask = |world: &mut World, level, study| {
+            let hero = &mut world.players.get_mut(&1).unwrap().hero;
+            (hero.level, hero.subclasses.study) = (level, study);
+            stand_by(world, "sage_master");
+            let master = npc(world, "sage_master");
+            world.handle(1, Up::NpcTalk(master));
+            for _ in 0..2 {
+                let input = String::new();
+                world.handle(1, Up::NpcReply { option: 1, input });
+            }
+            inbox.try_iter().for_each(drop);
+            world.players[&1].hero.subclasses.clone()
+        };
+        assert!(ask(&mut world, 69, 1000).joined.is_empty());
+        assert!(ask(&mut world, 70, 799).joined.is_empty());
+        // Joined once, and paid for once, however often it's picked.
+        for left in [200, 1000] {
+            let own = ask(&mut world, 70, 1000);
+            assert_eq!((own.joined.len(), own.study), (1, left));
+            assert_eq!(own.get("sage").unwrap().level, 1);
+        }
+        let hero = &world.players[&1].hero;
+        assert_eq!(hero.subclasses.gift(data::Gift::Penetration), 1);
     }
 
     #[test]

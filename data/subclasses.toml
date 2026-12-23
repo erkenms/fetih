@@ -6,7 +6,7 @@
 # (% chance a spell does 2 times), immunity (% off a foe's chances of both), penetration (% of
 # the target's magic defense a spell goes through), detoxication (% off poison), attack (to
 # physical and magic attack), max_life. `gifts`: per level 1-9. `study`: the study points
-# from each level to the next.
+# to join, then from each level to the next.
 # `dances`: in the dance window's order, a dance the hero may do from its level on, and the
 # action it plays.
 
@@ -15,42 +15,42 @@ key = "martial_artist"
 gift = "critical_strike"
 master = "martial_artist_master"
 gifts = [1, 2, 3, 4, 6, 8, 10, 12, 15]
-study = [300, 900, 1800, 2700, 3600, 5100, 6900, 8700]
+study = [800, 300, 900, 1800, 2700, 3600, 5100, 6900, 8700]
 
 [[subclass]]
 key = "warlock"
 gift = "skill_critical_strike"
 master = "warlock_master"
 gifts = [1, 2, 3, 4, 6, 8, 10, 12, 15]
-study = [300, 900, 1800, 2700, 3600, 5100, 6900, 8700]
+study = [800, 300, 900, 1800, 2700, 3600, 5100, 6900, 8700]
 
 [[subclass]]
 key = "chi_master"
 gift = "immunity"
 master = "chi_master_master"
 gifts = [1, 2, 3, 4, 6, 8, 10, 12, 15]
-study = [600, 1800, 3600, 5400, 7200, 10200, 13800, 17400]
+study = [800, 600, 1800, 3600, 5400, 7200, 10200, 13800, 17400]
 
 [[subclass]]
 key = "sage"
 gift = "penetration"
 master = "sage_master"
 gifts = [1, 2, 3, 4, 6, 8, 10, 12, 15]
-study = [400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]
+study = [800, 400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]
 
 [[subclass]]
 key = "apothecary"
 gift = "detoxication"
 master = "apothecary_master"
 gifts = [8, 16, 24, 32, 40, 48, 56, 64, 72]
-study = [100, 200, 300, 400, 500, 1000, 4000, 9000]
+study = [800, 100, 200, 300, 400, 500, 1000, 4000, 9000]
 
 [[subclass]]
 key = "performer"
 gift = "attack"
 master = "performer_master"
 gifts = [100, 200, 300, 400, 500, 600, 700, 800, 1000]
-study = [400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]
+study = [800, 400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]
 dances = [
     { key = "dance_2", action = 2, level = 1 },
     { key = "dance_3", action = 3, level = 1 },
@@ -78,4 +78,4 @@ key = "wrangler"
 gift = "max_life"
 master = "wrangler_master"
 gifts = [100, 200, 300, 400, 500, 600, 800, 1000, 1200]
-study = [400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]
+study = [800, 400, 1200, 2400, 3600, 4800, 6800, 9200, 11600]

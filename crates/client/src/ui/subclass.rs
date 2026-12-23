@@ -4,13 +4,12 @@ use glam::Vec2;
 use net::{SubclassAct, Subclasses};
 
 use super::arena::{CARD_EDGE, GOLD, SMALL};
+use super::path::{Goal, Spot};
 use super::{LINE, MSG_BODY, Ui, WHITE};
 use crate::gfx::{Frame, Gfx};
 use crate::kit::{self, Look};
 
 const PX: f32 = 13.0;
-/// `CDlgQuery::OnBtnSubProfession`: below this the window doesn't open.
-const LEVEL: u32 = 70;
 /// The card panel, inside the window's edge.
 const PANEL: (Vec2, Vec2) = (Vec2::new(16.0, 34.0), Vec2::new(635.0, 299.0));
 const SIZE: Vec2 = Vec2::new(667.0, 372.0);
@@ -34,8 +33,8 @@ fn line(key: &str, args: &[&str]) -> String {
 
 impl Ui {
     pub(super) fn toggle_subclass(&mut self) {
-        if self.level < LEVEL {
-            let body = line("subclass_too_low", &[&LEVEL.to_string()]);
+        if self.level < Subclasses::LEVEL {
+            let body = line("subclass_too_low", &[&Subclasses::LEVEL.to_string()]);
             self.refuse(body.as_str());
             return;
         }
@@ -110,7 +109,12 @@ impl Ui {
             let corner = card + CARD - Vec2::splat(MARGIN);
             let area = corner - effect_at - Vec2::Y * (SMALL.y + 2.0);
             self.wrapped(gfx, f, &sub.about_at(level), effect_at, area, tint, dpi);
-            let Some(j) = joined else { continue };
+            let Some(j) = joined else {
+                let (key, at) = (format!("594-join {i}"), corner - SMALL);
+                let word = data::text("subclass_join");
+                self.word_button(gfx, f, &key, (at, SMALL), word, Look::Up, dpi);
+                continue;
+            };
             let level = line("subclass_lev", &[&j.level.to_string()]);
             let level_at = text + Vec2::new(0.0, LINE + 2.0);
             self.font.draw(gfx, f, &level, level_at, PX, WHITE, dpi);
@@ -165,6 +169,17 @@ impl Ui {
             "subclass_raise_needs",
             &[&(level + 1).to_string(), &data::number(cost)],
         ))
+    }
+
+    /// The way to the master of the subclass whose Join was clicked.
+    pub(super) fn subclass_join(&mut self, key: &str) -> Option<Goal> {
+        let i: usize = key.strip_prefix("594-join ")?.parse().ok()?;
+        let master = data::get().npc(&subclasses().get(i)?.master)?;
+        self.subclass = false;
+        Some(Goal {
+            map: master.place.map,
+            spot: Spot::Npc(&master.key),
+        })
     }
 
     /// A click in the window; false if it wasn't the window's.

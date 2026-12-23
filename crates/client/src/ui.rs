@@ -8379,6 +8379,9 @@ impl Ui {
             }
             return Hit::Click;
         }
+        if let Some(goal) = self.subclass_join(key) {
+            return Hit::Travel(goal);
+        }
         if self.try_buy_shop(key) || self.subclass_click(key) {
             return Hit::Click;
         }

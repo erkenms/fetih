@@ -94,6 +94,14 @@ promote_choose = "%s olmak istiyorum."
 promote_later = "Henüz değil."
 promote_done = "Tebrikler! Yeni rütben: %s."
 promote_points = "%s yetenek puanı kazandın."
+# A sub-class master. The sub-class; what it gives; its study points and the hero's.
+join_offer = "%s olarak yetişmek istersen sana yol gösterebilirim."
+join_gives = "İlk seviyen: %s."
+join_study = "%s Öğrenim Puanı gerekir; sende %s var."
+join_do = "Beni yetiştir."
+join_done = "Hoş geldin! Artık %s oldun."
+join_already = "Alt-sınıfın: %s, %s. seviye."
+join_raise = "Seviyeni Alt-sınıflar penceresinden yükseltebilirsin."
 
 # Teleporters: what they say, where they take a hero, and how it says no.
 conductor_offer = "Nereye gidiyorsun? 100 gümüş karşılığında seni ışınlayabilirim."
@@ -394,6 +402,7 @@ subclass_too_low = "Bu Alt-sınıfa katılmak için en az %s. seviye olmalısın
 subclass_lev = "Sev.%s"
 subclass_study = "Öğrenim Puanı:"
 subclass_raise = "Yükselt"
+subclass_join = "Katıl"
 subclass_top = "Son seviye"
 subclass_raise_needs = "Sev.%s için gereken Öğrenim Puanı: %s"
 subclass_raise_ask = "Öğrenim Puanın: %s. Alt-sınıfını yükseltmek için %s Öğrenim Puanı ödensin mi?"

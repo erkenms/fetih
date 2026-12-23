@@ -1043,7 +1043,7 @@ pub struct Subclass {
     pub master: String,
     /// Its gift at each level, from 1.
     pub gifts: Vec<u32>,
-    /// The study points each level takes to the next.
+    /// The study points to join, then from each level to the next.
     pub study: Vec<u64>,
     #[serde(default)]
     pub dances: Vec<Dance>,
@@ -1226,9 +1226,9 @@ impl Subclass {
             .replace("{level}", &level.to_string())
     }
 
-    /// The study points from `level` to the next; none at the top.
+    /// The study points from `level` to the next, from 0 to join; none at the top.
     pub fn study_from(&self, level: u8) -> Option<u64> {
-        self.study.get(usize::from(level.checked_sub(1)?)).copied()
+        self.study.get(usize::from(level)).copied()
     }
 }
 
@@ -2243,8 +2243,8 @@ fn load(lang: Lang) -> Result<Data, String> {
             d.name = words.get(&format!("{}.{}", s.key, d.key))?;
         }
         let file = format!("subclasses.toml {}", s.key);
-        if s.gifts.len() != top || s.study.len() != top - 1 {
-            return Err(format!("{file}: {top} gifts, {} study", top - 1));
+        if s.gifts.len() != top || s.study.len() != top {
+            return Err(format!("{file}: {top} gifts, {top} study"));
         }
         if !npcs.iter().any(|n| n.key == s.master) {
             return Err(format!("{file}: no NPC {}", s.master));
