@@ -794,8 +794,12 @@ impl Game {
             {
                 n.hawk_at = now;
                 if *owner == self.online.id {
-                    self.ui.chat_bubble = Some((hawk.clone(), now));
-                } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == *owner) {
+                    if !self.hero.dead() {
+                        self.ui.chat_bubble = Some((hawk.clone(), now));
+                    }
+                } else if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == *owner)
+                    && !p.hero.dead()
+                {
                     p.bubble = Some((hawk.clone(), now));
                 }
             }
@@ -1612,7 +1616,10 @@ impl Game {
                     return;
                 }
                 let talk = self.ui.hear(channel, &from, &to, &body);
-                if talk && let Some(p) = o.peers.iter_mut().find(|p| p.name == from) {
+                if talk
+                    && let Some(p) = o.peers.iter_mut().find(|p| p.name == from)
+                    && !p.hero.dead()
+                {
                     p.bubble = Some((body, now));
                 }
             }
@@ -1755,6 +1762,7 @@ impl Game {
                 if let Some(p) = o.peer_mut(id) {
                     p.hero.effects = Default::default();
                     p.hero.die(now);
+                    p.bubble = None;
                 }
                 if self.foe == Some(id) {
                     self.foe = None;
@@ -1866,6 +1874,7 @@ impl Game {
             Down::MonsterSay { id, key, pick } => {
                 let lines = data::try_text(&key).map_or(vec![], |s| s.lines().collect());
                 if let Some(&i) = o.monsters.get(&id)
+                    && self.monsters[i].alive()
                     && !lines.is_empty()
                 {
                     let text = lines[pick as usize % lines.len()].to_string();

@@ -861,6 +861,7 @@ mod inventory_tests {
         assert!(!CHANNELS.iter().any(|(c, _)| *c == Channel::Ghost));
         ui.chat_text("selam");
         assert!(ui.submit_chat("Hero", 4100.0));
+        assert!(ui.chat_bubble.is_none());
         assert_eq!(ui.said.last().unwrap().0, net::GHOST_CHAT);
         assert_eq!(ui.chat_messages.last().unwrap().channel.tag(), "[Ghost]");
         ui.chat_text("@Other private");
@@ -876,7 +877,7 @@ mod inventory_tests {
         game.ui.chat_text("selam");
         assert!(game.ui.submit_chat("Hero", 25100.0));
         assert_eq!(game.ui.said.last().unwrap().0, net::WORLD_CHAT);
-        assert!(game.ui.hear(net::GHOST_CHAT, "Other", "", "selam"));
+        assert!(!game.ui.hear(net::GHOST_CHAT, "Other", "", "selam"));
         assert_eq!(
             game.ui.chat_messages.last().unwrap().channel.tag(),
             "[Ghost]"
@@ -3726,6 +3727,7 @@ impl Ui {
         self.dead = dead;
         if dead {
             self.chat_menu = false;
+            self.chat_bubble = None;
         }
     }
 
@@ -4236,7 +4238,7 @@ impl Ui {
             self.chat_input.clear();
             return true;
         }
-        if channel != Channel::Whisper {
+        if !self.dead && channel != Channel::Whisper {
             self.chat_bubble = Some((body.clone(), now));
         }
         let index = if channel == Channel::Ghost {
@@ -4276,7 +4278,7 @@ impl Ui {
         if channel == Channel::Whisper {
             self.receive_whisper(sender, body, None);
         }
-        matches!(channel, Channel::Talk | Channel::Ghost)
+        channel == Channel::Talk
     }
 
     /// Says over the bars why something can't be done.
