@@ -3682,6 +3682,11 @@ fn vigor_stays_through_a_change_of_steed_or_crop() {
         let st = world.status(1);
         assert!(st.vigor == 0 && st.winded);
     }
+    // Nor does coming back rest it.
+    world.left(1);
+    let _rx = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
+    let st = world.status(1);
+    assert!(st.vigor == 0 && st.winded);
 }
 
 #[test]

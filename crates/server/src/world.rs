@@ -700,6 +700,8 @@ pub struct World {
     players: IdMap<u32, Player>,
     /// Lucky Time left to heroes that went, ms, by name.
     luck: HashMap<String, f64>,
+    /// The vigor of heroes that went, and whether it had run out, by name.
+    vigor: HashMap<String, (u32, bool)>,
     /// The cooldowns of heroes that went, and until when their names were blue.
     waits: HashMap<String, (Vec<(u32, f64)>, f64)>,
     player_blocks: Blocks,
@@ -793,6 +795,7 @@ impl World {
             maps: IdMap::default(),
             players: IdMap::default(),
             luck: HashMap::new(),
+            vigor: HashMap::new(),
             waits: HashMap::new(),
             player_blocks: Blocks::default(),
             monsters: IdMap::default(),
@@ -1263,7 +1266,9 @@ impl World {
             player.fight.status.cooldowns = cooldowns;
             player.crime_until = crime_until;
         }
-        player.fight.status.vigor = player.inv().max_vigor().max(1000);
+        let rested = (player.inv().max_vigor().max(1000), false);
+        let vigor = self.vigor.remove(&player.hero.name).unwrap_or(rested);
+        (player.fight.status.vigor, player.fight.status.winded) = vigor;
         // A new or newly risen hero comes in whole.
         if !player.dead() && player.hero.hp == 0 {
             (player.hero.hp, player.hero.mp) = (u32::MAX, u32::MAX);
@@ -1313,6 +1318,8 @@ impl World {
         eprintln!("{} left", p.hero.name);
         let luck = p.fight.status.luck.left(self.now());
         self.luck.insert(p.hero.name.clone(), luck);
+        let vigor = (p.fight.status.vigor, p.fight.status.winded);
+        self.vigor.insert(p.hero.name.clone(), vigor);
         let waits = (p.fight.status.cooldowns.clone(), p.crime_until);
         self.waits.insert(p.hero.name.clone(), waits);
         if let Err(e) = self.db.save(&p.hero) {
