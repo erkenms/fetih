@@ -4041,16 +4041,6 @@ impl Game {
                     None => (fallback_pos, fallback_ground, is_jump),
                 }
             });
-        if !editing && (!self.click_marks.is_empty() || shown_drag.is_some()) {
-            draw_click_marks(&self.click_marks, shown_drag, gfx, f, now);
-        }
-        if !editing && let Some((at, size, since)) = marked {
-            reach::mark(gfx, f, &self.world, (at, size), since, now);
-        }
-        if !editing && let Some(view) = &reach {
-            view.draw(gfx, f, &self.world, now);
-        }
-
         let margin = Vec2::splat(800.0);
         let visible: Vec<&world::Sprite> = w
             .sprites
@@ -4155,7 +4145,9 @@ impl Game {
                         .iter()
                         .position(|s| s.base.contains(IVec2::new(c.x, 32)));
                 }
-                visible.iter().position(|s| s.part && s.base.contains(c))
+                visible
+                    .iter()
+                    .position(|s| s.part && !s.deck && s.base.contains(c))
             })
             .collect();
         let item_margin = Vec2::splat(64.0);
@@ -4169,7 +4161,7 @@ impl Game {
             }
             if let Some(h) = visible
                 .iter()
-                .position(|s| s.part && s.base.contains(g.cell))
+                .position(|s| s.part && !s.deck && s.base.contains(g.cell))
             {
                 hosted_items.push((h, g));
             } else if g.cell == hero_cell {
@@ -4624,6 +4616,9 @@ impl Game {
             }));
         }
         let mut order = world::order(&bases);
+        let deck = |i: usize| visible.get(i).is_some_and(|s| s.deck);
+        order.sort_by_key(|&i| !deck(i));
+        let decks = order.partition_point(|&i| deck(i));
         let role_cells: Vec<(usize, IVec2)> = slots
             .iter()
             .zip(&roles)
@@ -4652,7 +4647,18 @@ impl Game {
                 *hull = draw_model_hull(carpet, &pose, gfx, f).1;
             }
         }
-        for i in order {
+        for (n, i) in order.into_iter().enumerate() {
+            if n == decks {
+                if !editing && (!self.click_marks.is_empty() || shown_drag.is_some()) {
+                    draw_click_marks(&self.click_marks, shown_drag, gfx, f, now);
+                }
+                if !editing && let Some((at, size, since)) = marked {
+                    reach::mark(gfx, f, &self.world, (at, size), since, now);
+                }
+                if !editing && let Some(view) = &reach {
+                    view.draw(gfx, f, &self.world, now);
+                }
+            }
             if let Some(s) = visible.get(i) {
                 let at = if s.frames.len() > 1 && s.interval > 0 {
                     (now / s.interval as f64) as usize % s.frames.len()
@@ -4714,6 +4720,11 @@ impl Game {
                             )
                         {
                             f.reflect_sprite(s.pos.y + size.y, quads);
+                        }
+                        if s.deck && !w.backs.is_empty() {
+                            let all = [0.0, 0.0, 1.0, 1.0];
+                            let quad = air::tile_quad(air::rect(s.pos, size), all, [1.0; 4]);
+                            f.soft(texture, gfx::Soft::Ground, &quad);
                         }
                     }
                     for other in &s.frames {

@@ -40,6 +40,8 @@ pub struct Sprite {
     pub base: Base,
     /// Scene parts host the roles standing on their base; covers don't.
     pub part: bool,
+    /// A part one can walk on, as a bridge: it is ground to all that stands or lies there.
+    pub deck: bool,
     /// A plant the wind bends: how far down its picture it stands on the ground, and how easily.
     pub plant: Option<(f32, f32)>,
 }
@@ -259,6 +261,7 @@ impl World {
                         interval: part.interval,
                         base: Base::new(cx, cy, part.base),
                         part: true,
+                        deck: false,
                         plant: None,
                     });
                 }
@@ -274,8 +277,17 @@ impl World {
                     interval: c.interval,
                     base: Base::new(c.x, c.y, c.base),
                     part: false,
+                    deck: false,
                 });
             }
+        }
+
+        for s in sprites.iter_mut().filter(|s| s.part) {
+            s.deck = s.base.cells().any(|c| {
+                (0..width).contains(&c.x)
+                    && (0..height).contains(&c.y)
+                    && dmap.cells[(c.y * width + c.x) as usize].access == 0
+            });
         }
 
         let effects: Vec<MapEffect> = std::mem::take(&mut dmap.effects)
@@ -1417,6 +1429,11 @@ impl Base {
         c.x <= self.x && c.y <= self.y && c.x > self.x - self.w && c.y > self.y - self.h
     }
 
+    fn cells(&self) -> impl Iterator<Item = IVec2> {
+        let Base { x, y, w, h } = *self;
+        (y - h + 1..=y).flat_map(move |y| (x - w + 1..=x).map(move |x| IVec2::new(x, y)))
+    }
+
     /// The client's rule: a base wholly past the other on x, then on y, is in front;
     /// overlapping ones go by x + y.
     fn before(&self, o: &Base) -> bool {
@@ -2174,6 +2191,7 @@ pub(crate) mod tests {
                 interval: 0,
                 base: Base::new(1, 1, (1, 1)),
                 part: false,
+                deck: false,
                 plant: None,
             },
             Sprite {
@@ -2182,6 +2200,7 @@ pub(crate) mod tests {
                 interval: 0,
                 base: Base::new(5, 5, (1, 1)),
                 part: false,
+                deck: false,
                 plant: None,
             },
             Sprite {
@@ -2190,6 +2209,7 @@ pub(crate) mod tests {
                 interval: 0,
                 base: Base::new(2, 2, (1, 1)),
                 part: true,
+                deck: true,
                 plant: None,
             },
         ];
