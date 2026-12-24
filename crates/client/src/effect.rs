@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use anyhow::{Context, Result};
 use glam::{Mat4, Vec2, Vec3};
-use rules::skill::VORTEX_SPREAD;
+use rules::skill::{self, VORTEX_SPREAD};
 use tq::Vfs;
 use tq::c3::C3;
 use tq::dbc::{self, EffectDef, EffectPart};
@@ -486,6 +486,31 @@ impl EffectDb {
         age: f64,
         fade_ms: f64,
     ) {
+        if name.eq_ignore_ascii_case("cyclonehandattack") {
+            // One shuriken of the art stands for all, each as its own way and moment have it.
+            let blades = skill::blades(skill::VORTEX).unwrap();
+            for &(way, leaves) in blades.ways {
+                let age = age - f64::from(leaves - VORTEX_ONE.1) * skill::BLADE_FRAME_MS;
+                self.draw_parts(
+                    vfs,
+                    gfx,
+                    f,
+                    name,
+                    Vec3::ONE,
+                    Mat4::IDENTITY,
+                    facing_deg - way - VORTEX_ONE.0,
+                    pos,
+                    1.0,
+                    depth,
+                    age,
+                    false,
+                    fade_ms,
+                    1.0,
+                    false,
+                );
+            }
+            return;
+        }
         self.draw_parts(
             vfs,
             gfx,
@@ -732,6 +757,12 @@ impl EffectDb {
                         }
                     }
                     let mut p = parent.transform_point3(p * scale);
+                    if vortex
+                        && Vec2::from_angle(VORTEX_ONE.0.to_radians()).dot(p.truncate())
+                            < 0.96 * p.truncate().length()
+                    {
+                        continue;
+                    }
                     if part.effect == VORTEX_SHURIKENS {
                         p += (p * Vec3::new(1.0, 1.0, 0.0)).normalize_or_zero()
                             * (50.0 * VORTEX_SPREAD * frame.fract());
@@ -837,6 +868,10 @@ impl EffectDb {
 /// The shurikens of `cyclonehandattack`. Their file has no ids to move them between frames by, as
 /// their glow does: they fly 50 a frame.
 const VORTEX_SHURIKENS: u32 = 10801;
+
+/// The shuriken of `cyclonehandattack` with none near: which way it flies, in degrees, and the
+/// frame it leaves on.
+const VORTEX_ONE: (f32, f32) = (-54.4, 5.0);
 
 /// What fits the art of thrown blades to where `rules::skill::Blades` has them `age` ms on.
 fn blades(name: &str, age: f64) -> Option<Mat4> {

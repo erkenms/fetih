@@ -443,6 +443,21 @@ const CLICK_LAND_MS: f64 = 260.0;
 /// Warm Chinese golden brass (#D6A638) in linear RGB for `fs_soft`.
 const CLICK_BRASS: [f32; 3] = [0.672, 0.381, 0.040];
 
+/// Which way the vortex has hero `by` face `age` ms after its first throw, in degrees: each
+/// throw's way as it throws, a throw each `gap`.
+fn vortex_spin(by: u32, age: f64, gap: f64) -> f32 {
+    let way = |throw| 90.0 - f64::from(skill::vortex_turn(by, throw).to_degrees());
+    let spun = |ms: f64| ms / skill::VORTEX_SPIN_MS * 360.0;
+    if age < 0.0 {
+        return ((way(0) + spun(age)) % 360.0) as f32;
+    }
+    let throw = (age / gap) as u32;
+    let since = age % gap;
+    let off = (way(throw + 1) - way(throw) - spun(gap) + 180.0).rem_euclid(360.0) - 180.0;
+    let made_up = ((since - skill::VORTEX_SPIN_MS) / (gap - skill::VORTEX_SPIN_MS)).max(0.0);
+    ((way(throw) + spun(since) + off * made_up) % 360.0) as f32
+}
+
 fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
     let t = ((x - edge0) / (edge1 - edge0)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
@@ -2674,6 +2689,7 @@ impl Game {
         // The vertical blur is the view's travel over one 60 Hz frame.
         let [here, before] = [now, now - 1000.0 / 60.0].map(shake);
         (self.shake, self.shake_blur) = (here, (here - before).abs());
+        self.hero.spin = None;
         for c in 0..self.casts.len() {
             let cast = &self.casts[c];
             let rank = &self.ui.magics[&cast.id].ranks[cast.level];
@@ -2682,6 +2698,9 @@ impl Game {
                 if self.ui.magics[&cast.id].sort == skill::VORTEX {
                     let gap = f64::from(rank.step_secs.max(1)) * 1000.0;
                     let first = gap * 0.5;
+                    if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == by) {
+                        p.hero.spin = Some(vortex_spin(by, age - first, gap));
+                    }
                     if age >= first
                         && age < f64::from(rank.times.max(1)) * gap
                         && let Some(p) = self.online.peers.iter().find(|p| p.id == by)
@@ -2724,6 +2743,12 @@ impl Game {
                 (magic.sort, rank.power, rank.range, rank.weapon_share());
             if sort == skill::VORTEX {
                 let gap = f64::from(rank.step_secs.max(1)) * 1000.0;
+                let cast = &self.casts[c];
+                if !cast.wounded {
+                    let throw = rank.times.max(1) - cast.pulses;
+                    let age = f64::from(throw) * gap + now - cast.land;
+                    self.hero.spin = Some(vortex_spin(self.online.id, age, gap));
+                }
                 self.vortex_hits(c, now, gap);
                 continue;
             }

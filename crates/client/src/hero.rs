@@ -326,6 +326,8 @@ pub struct Hero {
     fly_from_jump: bool,
     pub flurry_until: f64,
     pub vortex_until: f64,
+    /// Which way the vortex has it face, in degrees.
+    pub spin: Option<f32>,
     pub haste_until: f64,
     pub haste_scale: f32,
     /// What the tree and a slow make of its walking and running speed.
@@ -1996,8 +1998,13 @@ impl Hero {
         } else if vortex && !self.dead() && model.clip(&db.vfs, db, 912).is_some() {
             // CRole::SetActionData forces action 912 for every living state while status 46 is set.
             let frames = model.frames(&db.vfs, db, 912).max(1) as f32;
-            let frame = (now / f64::from(ATTACK_FRAME_MS)) % f64::from(frames);
-            (912, (frame as f32).max(0.0))
+            // Its clip turns it round once.
+            let turned = self
+                .spin
+                .map_or((now / rules::skill::VORTEX_SPIN_MS).fract() as f32, |deg| {
+                    ((deg - self.facing) / 360.0).rem_euclid(1.0)
+                });
+            (912, turned * frames)
         } else if let Some((cast_action, start, ms)) = self.cast_anim
             && matches!(self.act, Act::Move { .. })
             && now - start < f64::from(ms)

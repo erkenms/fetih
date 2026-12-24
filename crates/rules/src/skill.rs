@@ -350,7 +350,7 @@ pub fn flurry_front(age: f64) -> f32 {
 /// and frames of `BLADE_FRAME_MS`.
 pub struct Blades {
     /// Which way each goes, in degrees off the throw's, and the frame it leaves on.
-    ways: &'static [(f32, f32)],
+    pub ways: &'static [(f32, f32)],
     /// How far its tip is so many frames after, until it is gone.
     tips: &'static [(f32, f32)],
     /// How far it lies behind its tip.
@@ -386,24 +386,28 @@ const KNIVES: Blades = Blades {
 /// How much farther the shurikens fly than the original's, in the same time.
 pub const VORTEX_SPREAD: f32 = 9.0 / 7.0;
 
+/// How long the vortex's hero takes to spin round once.
+pub const VORTEX_SPIN_MS: f64 = 6.0 * BLADE_FRAME_MS;
+
 const SHURIKENS: Blades = Blades {
+    // Each leaves as the hero, who spins as the ways go down, faces its way.
     ways: &[
-        (-14.4, 2.0),
-        (85.6, 2.0),
-        (134.4, 3.0),
-        (-94.4, 3.0),
-        (154.4, 4.0),
-        (165.6, 4.0),
-        (54.4, 5.0),
-        (14.4, 5.0),
-        (114.4, 6.0),
-        (-74.4, 6.0),
-        (-85.6, 7.0),
-        (-34.4, 7.0),
-        (-134.4, 8.0),
-        (-154.4, 8.0),
-        (-25.6, 9.0),
-        (-85.6, 9.0),
+        (0.0, 0.00),
+        (-27.0, 0.45),
+        (-41.0, 0.68),
+        (-66.0, 1.10),
+        (-95.0, 1.58),
+        (-108.0, 1.80),
+        (-139.0, 2.32),
+        (-155.0, 2.58),
+        (-183.0, 3.05),
+        (-199.0, 3.32),
+        (-229.0, 3.82),
+        (-246.0, 4.10),
+        (-266.0, 4.43),
+        (-297.0, 4.95),
+        (-312.0, 5.20),
+        (-340.0, 5.67),
     ],
     tips: &[(0.0, 100.0 * VORTEX_SPREAD), (12.0, 700.0 * VORTEX_SPREAD)],
     length: 0.0,
