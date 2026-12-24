@@ -446,6 +446,8 @@ pub struct Item {
     pub colour: [u8; 3],
     /// Bred only of its very own colour.
     pub rare: bool,
+    /// The colour that breeds it instead, for its own is too bright to be mixed.
+    pub bred: Option<[u8; 3]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -618,6 +620,7 @@ struct RawItem {
     colour: Option<[u8; 3]>,
     #[serde(default)]
     rare: bool,
+    bred: Option<[u8; 3]>,
 }
 
 fn one() -> u32 {
@@ -795,6 +798,7 @@ fn load_items(
                 present: r.present,
                 colour: r.colour.unwrap_or_default(),
                 rare: r.rare,
+                bred: r.bred,
             };
             if let Some(k) = formula {
                 let at = |base| gear.stat(base, r.level, id);

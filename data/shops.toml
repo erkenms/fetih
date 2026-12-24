@@ -27,15 +27,11 @@ pharmacy = [
     "riding_crop",
 ]
 
-# The three breeding starts from, and the four no breeding of those gives.
+# The three breeding starts from.
 steeds = [
     "maroon_steed",
     "white_steed",
     "black_steed",
-    "sunset_steed",
-    "amber_steed",
-    "crystal_steed",
-    "spitfire",
     "riding_crop",
 ]
 
