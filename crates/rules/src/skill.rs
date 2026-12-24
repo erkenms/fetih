@@ -181,7 +181,6 @@ pub const HEAVEN_BLADE_ID: u32 = 10310;
 pub const REFLECT_ID: u32 = 3060;
 pub const SHIELD_BLOCK_ID: u32 = 10470;
 pub const TOXIC_FOG: u32 = 6001;
-pub const PENETRATION: u32 = 1290;
 pub const PERVADE_ID: u32 = 3090;
 pub const AZURE_SHIELD: u32 = 30000;
 pub const BLESS: u32 = 9876;

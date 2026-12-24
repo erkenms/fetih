@@ -5678,7 +5678,7 @@ impl Ui {
             ("stat_magic_critical", gift(Gift::SkillCriticalStrike)),
             ("stat_immunity", gift(Gift::Immunity)),
             ("stat_penetration", gift(Gift::Penetration)),
-            ("stat_armor_piercing", gift(Gift::ArmorPiercing)),
+            ("stat_breakthrough", gift(Gift::Breakthrough)),
             ("stat_block", gift(Gift::Block)),
             ("stat_detoxication", gift(Gift::Detoxication)),
             ("stat_life_leech", gift(Gift::LifeLeech)),

@@ -1101,7 +1101,8 @@ pub enum Gift {
     SkillCriticalStrike,
     Immunity,
     Penetration,
-    ArmorPiercing,
+    /// % of its target's defense a blow goes through; against a monster, that much more damage.
+    Breakthrough,
     Detoxication,
     Block,
     LifeLeech,
@@ -1109,16 +1110,12 @@ pub enum Gift {
     MagicDamageReduction,
     /// % more than half again on a critical strike.
     CriticalDamage,
-    /// Chance a blow breaks its target's armor for a while (axes, halberts).
-    ArmorBreak,
     /// % of a blow's damage dealt again over a few seconds (hooks, scythes).
     Bleed,
     /// % faster blows (daggers, throwing knives).
     AttackSpeed,
     /// Chance a blow stuns for a moment (clubs, hammers).
     Stun,
-    /// Cells more reach for a melee blow (spears, glaives, whips).
-    Reach,
     /// Chance to strike back at a melee attacker (swords, poleaxes).
     Counter,
     /// % more damage on a foe below a third of its life (rapiers, katanas).
@@ -1136,7 +1133,7 @@ pub enum Gift {
     Thorns,
     /// % more poison damage.
     PoisonPower,
-    /// Cells more range for a bow's or a knife's shot.
+    /// Cells more range for a blow or a shot.
     Range,
     /// % shorter skill cooldowns.
     CooldownReduction,
@@ -1166,18 +1163,16 @@ impl Gift {
             SkillCriticalStrike => "stat_magic_critical",
             Immunity => "stat_immunity",
             Penetration => "stat_penetration",
-            ArmorPiercing => "stat_armor_piercing",
+            Breakthrough => "stat_breakthrough",
             Detoxication => "stat_detoxication",
             Block => "stat_block",
             LifeLeech => "stat_life_leech",
             DamageReduction => "stat_damage_reduction",
             MagicDamageReduction => "stat_magic_damage_reduction",
             CriticalDamage => "stat_critical_damage",
-            ArmorBreak => "stat_armor_break",
             Bleed => "stat_bleed",
             AttackSpeed => "stat_attack_speed",
             Stun => "stat_stun",
-            Reach => "stat_reach",
             Counter => "stat_counter",
             Execute => "stat_execute",
             MoveSpeed => "stat_move_speed",
@@ -1207,7 +1202,6 @@ impl Gift {
                 | Defense
                 | MagicDefense
                 | Dodge
-                | Reach
                 | LifeRegen
                 | ManaRegen
                 | Range

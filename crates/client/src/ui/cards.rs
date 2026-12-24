@@ -125,11 +125,6 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
             "card_bleeding",
         ),
         (
-            st.broken_until,
-            Skill(skill::PENETRATION),
-            "card_armor_broken",
-        ),
-        (
             st.no_potion_until,
             Skill(skill::POISON_STAR),
             "card_no_potions",
@@ -223,7 +218,6 @@ mod tests {
                 left: 2,
             }),
             bleeding_until: 1000.0,
-            broken_until: 1000.0,
             no_potion_until: 1000.0,
             black_spot_until: 1000.0,
             ult: Some(rules::status::Ult {
@@ -237,7 +231,7 @@ mod tests {
             ..Default::default()
         };
         let cards = of(&st, 0.0);
-        assert_eq!(cards.len(), 18);
+        assert_eq!(cards.len(), 17);
         for card in cards {
             assert!(card.left.is_none_or(|left| left == 1000.0), "{}", card.name);
             let path = match card.face {

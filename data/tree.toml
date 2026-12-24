@@ -9,15 +9,15 @@
 #   a plain one, then named in `lang/*/tree.toml`; `ranks`, 1 unless said; `weapons`, item kinds (`items.toml`), if
 #   it gives only while one is held; `gate`, if its other links open only at its last rank.
 # A bonus: max_life, max_mana, physical_attack, magic_attack, defense, magic_defense, dodge,
-# reach and range (cells), life_regen and mana_regen (every 5 s) are flat; life_percent,
+# range (cells), life_regen and mana_regen (every 5 s) are flat; life_percent,
 # mana_percent, physical_attack_percent, magic_attack_percent, defense_percent,
 # magic_defense_percent (% of the flat sum); accuracy (% more against dodge), critical_strike
 # (% chance a blow does 1.5 times), critical_damage (% more on one), skill_critical_strike
 # (% a spell does 2 times), immunity (% off a foe's chances of both), penetration (% of magic
-# defense a spell goes through), armor_piercing (% of defense a blow goes through),
+# defense a spell goes through), breakthrough (% of defense a blow goes through, or more on a monster),
 # detoxication (% off poison), block (% chance a blow is halved), life_leech and mana_leech
 # (% of damage dealt won back), damage_reduction and magic_damage_reduction (% off blows and
-# spells taken), armor_break, stun, slow and counter (% chance a blow does it), bleed (% of a
+# spells taken), stun, slow and counter (% chance a blow does it), bleed (% of a
 # blow dealt again over time), attack_speed, move_speed, healing_power, poison_power,
 # cooldown_reduction, buff_duration, execute (% more on a foe below a third of its life),
 # thorns (% of a blow sent back).
@@ -117,7 +117,7 @@ links = ["archer_core2"]
 weapons = ["throwing_knife"]
 ranks = 5
 gate = true
-give = { attack_speed = 3, armor_piercing = 1 }
+give = { attack_speed = 3, breakthrough = 1 }
 at = [-733, -1523]
 links = ["archer_core2"]
 
@@ -282,7 +282,7 @@ class = "ninja"
 at = [503, -1045]
 
 [ninja_in1]
-give = { armor_piercing = 2 }
+give = { breakthrough = 2 }
 at = [412, -856]
 links = ["ninja"]
 
@@ -319,7 +319,7 @@ links = ["ninja_gate_w"]
 weapons = ["katana", "ninja_weapon"]
 ranks = 5
 gate = true
-give = { armor_piercing = 2, execute = 2 }
+give = { breakthrough = 2, execute = 2 }
 at = [1005, -1167]
 links = ["ninja_gate_e"]
 
@@ -345,7 +345,7 @@ links = ["ninja"]
 
 [ninja_core2]
 kind = "notable"
-give = { armor_piercing = 4, physical_attack_percent = 4 }
+give = { breakthrough = 4, physical_attack_percent = 4 }
 at = [664, -1378]
 links = ["twofold_blades"]
 
@@ -382,7 +382,7 @@ at = [798, -1658]
 links = ["ninja_c1"]
 
 [ninja_l3]
-give = { armor_piercing = 2 }
+give = { breakthrough = 2 }
 at = [505, -1925]
 links = ["ninja_l2"]
 
@@ -434,7 +434,7 @@ at = [701, -2493]
 links = ["gaping_wounds", "archer_ninja_rim_5"]
 
 [ninja_r7]
-give = { armor_piercing = 2 }
+give = { breakthrough = 2 }
 at = [1512, -2103]
 links = ["ninja_r6"]
 
@@ -664,7 +664,7 @@ links = ["hercules"]
 weapons = ["axe"]
 ranks = 5
 gate = true
-give = { armor_break = 3, physical_attack_percent = 1 }
+give = { breakthrough = 3, physical_attack_percent = 1 }
 at = [2010, 288]
 links = ["trojan_m3"]
 
@@ -784,7 +784,7 @@ links = ["pirate_gate_w"]
 weapons = ["pistol"]
 ranks = 5
 gate = true
-give = { armor_piercing = 2, accuracy = 2 }
+give = { breakthrough = 2, accuracy = 2 }
 at = [914, 1239]
 links = ["pirate_gate_e"]
 
@@ -913,7 +913,7 @@ links = ["pirate_r6"]
 weapons = ["whip"]
 ranks = 5
 gate = true
-give = { slow = 3, reach = 1 }
+give = { slow = 3, range = 1 }
 at = [1935, 613]
 links = ["adrenaline_rush"]
 
@@ -1027,7 +1027,7 @@ links = ["shield_block"]
 
 [warrior_me1]
 kind = "notable"
-give = { reach = 1, physical_attack_percent = 6 }
+give = { range = 1, physical_attack_percent = 6 }
 at = [-497, 1626]
 links = ["warrior_mastery_e"]
 
@@ -1139,7 +1139,7 @@ links = ["warrior_r6"]
 weapons = ["halbert"]
 ranks = 5
 gate = true
-give = { armor_break = 3, physical_attack_percent = 1 }
+give = { breakthrough = 3, physical_attack_percent = 1 }
 at = [727, 1895]
 links = ["warrior_m3"]
 
@@ -1719,7 +1719,7 @@ links = ["archer_r4"]
 
 [archer_ninja_outer_2]
 kind = "notable"
-give = { critical_strike = 4, armor_piercing = 4 }
+give = { critical_strike = 4, breakthrough = 4 }
 at = [0, -2180]
 links = ["archer_ninja_outer_1"]
 

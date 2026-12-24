@@ -141,7 +141,7 @@ fn ball(gift: Gift) -> u8 {
     match gift {
         MaxLife | LifePercent | HealingPower | LifeRegen => 9,
         MaxMana | ManaPercent | ManaRegen | ManaLeech => 10,
-        Attack | PhysicalAttack | PhysicalAttackPercent | Stun | Reach => 15,
+        Attack | PhysicalAttack | PhysicalAttackPercent | Stun => 15,
         MagicAttack | MagicAttackPercent => 1,
         Defense | DefensePercent | Block | DamageReduction | Counter | Thorns => 3,
         MagicDefense | MagicDefensePercent | MagicDamageReduction | Slow => 13,
@@ -151,7 +151,7 @@ fn ball(gift: Gift) -> u8 {
         SkillCriticalStrike | CooldownReduction => 8,
         Immunity | BuffDuration => 12,
         Penetration => 11,
-        ArmorPiercing | ArmorBreak => 4,
+        Breakthrough => 4,
         Detoxication | PoisonPower => 14,
         LifeLeech | Bleed => 7,
     }
