@@ -375,7 +375,7 @@ impl Site {
         }
     }
 
-    /// The stylesheet, script or art at `path`, if it is one.
+    /// The stylesheet, script, text or art at `path`, if it is one.
     fn file(&self, path: &str) -> Result<Option<Reply>> {
         if let Some(face) = path
             .strip_prefix("/portrait/")
@@ -398,6 +398,7 @@ impl Site {
             "png" => "image/png",
             "jpg" => "image/jpeg",
             "ttf" => "font/ttf",
+            "txt" => "text/plain; charset=utf-8",
             _ => return Ok(None),
         };
         if name.contains('/') || name.starts_with('.') {
@@ -405,7 +406,10 @@ impl Site {
         }
         let file = if path.starts_with("/art/") {
             self.root.join("../assets/game/web").join(name)
-        } else if matches!(name, "site.css" | "profile.js" | "sheet-worker.js") {
+        } else if matches!(
+            name,
+            "site.css" | "profile.js" | "sheet-worker.js" | "robots.txt" | "sitemap.txt"
+        ) {
             self.root.join(name)
         } else {
             return Ok(None);

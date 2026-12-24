@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /game/
+
+Sitemap: https://fetihoyun.com/sitemap.txt
