@@ -8,10 +8,9 @@ use crate::gear::{Stack, is_steed, steed_lineage};
 
 /// What a minor steed gives, by its lineage; higher ones can't be one.
 const GIVES: [u32; 9] = [1, 10, 40, 120, 360, 1080, 3240, 9720, 29160];
-/// What each lineage needs for the next. The client asks fewer for the last three than for +9,
-/// for it raised those in another way.
+/// What each lineage needs for the next, fewer after +9 as in the client.
 const NEEDS: [u32; MAX_LINEAGE as usize] = [
-    20, 20, 80, 240, 720, 2160, 6480, 19440, 58320, 58320, 58320, 58320,
+    20, 20, 80, 240, 720, 2160, 6480, 19440, 58320, 2700, 5500, 9000,
 ];
 
 /// Every breed, at lineage +0.
