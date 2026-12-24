@@ -368,6 +368,10 @@ mod tests {
             ((3, 999, 120), "sound/runL.wav"),
             ((3, 999, 121), "sound/runR.wav"),
             ((3, 999, 130), "sound/jump.wav"),
+            ((1, 999, 330), "sound/faint01.wav"),
+            ((2, 999, 330), "sound/faint02.wav"),
+            ((3, 999, 330), "sound/faint03.wav"),
+            ((4, 999, 330), "sound/faint04.wav"),
         ] {
             assert_eq!(actions.get(&key).map(String::as_str), Some(expected));
         }
@@ -383,6 +387,10 @@ mod tests {
             "sound/runL.wav",
             "sound/runR.wav",
             "sound/jump.wav",
+            "sound/faint01.wav",
+            "sound/faint02.wav",
+            "sound/faint03.wav",
+            "sound/faint04.wav",
         ]
         .into_iter()
         .map(String::from)
