@@ -3606,12 +3606,11 @@ fn water_block_quads(
     for y in min.y..=max.y {
         let (y0, y1) = (edge(y, last.y), edge(y + 1, last.y));
         let row = (y * (last.x + 1)) as usize;
-        let mut x = min.x;
-        for run in blocks.wet[row + min.x as usize..=row + max.x as usize].chunk_by(|a, b| a == b) {
-            let from = x;
-            x += run.len() as i32;
-            if run[0] {
-                let (x0, x1) = (edge(from, last.x), edge(x, last.x));
+        // Merging runs gives adjacent rows different edge endpoints. Rasterization
+        // can then leave a dotted line of unwritten wave texels between them.
+        for x in min.x..=max.x {
+            if blocks.wet[row + x as usize] {
+                let (x0, x1) = (edge(x, last.x), edge(x + 1, last.x));
                 let [a, b] = [corner(x0, y0), corner(x1, y1)];
                 out.extend([a, corner(x1, y0), b, a, b, corner(x0, y1)]);
             }
@@ -5620,8 +5619,10 @@ mod water_tests {
         raw[((20 * size.0 + 20) * 2) as usize] = 255;
         let (_, blocks) = enrich_water_mask(size, &raw);
         water_block_quads(&blocks, &wet_cam, viewport, &mut verts);
-        // The filter reaches four blocks, merged into two disjoint runs.
-        assert_eq!(verts.len(), 12);
+        // The filter reaches four blocks. Both rows share the same edge vertices.
+        assert_eq!(verts.len(), 24);
+        assert_eq!(verts[5], verts[12]);
+        assert_eq!(verts[2], verts[13]);
     }
 
     #[test]
