@@ -9,7 +9,7 @@
 let
   fs = lib.fileset;
   program =
-    name: crates: extra: more:
+    name: crates: more:
     rustPlatform.buildRustPackage (
       {
         pname = name;
@@ -20,11 +20,11 @@ let
             [
               ../Cargo.toml
               ../Cargo.lock
-              ../data
+              # The website reads its texts as it starts.
+              (fs.difference ../data (fs.fileFilter (file: file.name == "web.toml") ../data/lang))
               (fs.fileFilter (file: file.name == "Cargo.toml") ../crates)
             ]
             ++ map (crate: ../crates + "/${crate}") crates
-            ++ extra
           );
         };
         # Cargo wants every member of the workspace to have something to build.
@@ -49,10 +49,10 @@ let
     );
 in
 {
-  server = program "server" [ "server" "store" "data" "rules" "net" "tq" ] [ ] { };
-  web = program "web" [ "web" "store" "data" "rules" "net" "tq" ] [ ../web ] { };
+  server = program "server" [ "server" "store" "data" "rules" "net" "tq" ] { };
+  web = program "web" [ "web" "store" "data" "rules" "net" "tq" ] { };
   # What draws heroes' pages in a browser, as crates/sheet/build.sh makes it.
-  sheet = program "sheet" [ "sheet" "client" "data" "rules" "net" "tq" ] [ ] {
+  sheet = program "sheet" [ "sheet" "client" "data" "rules" "net" "tq" ] {
     nativeBuildInputs = [
       wasm-bindgen-cli_0_2_130
       lld

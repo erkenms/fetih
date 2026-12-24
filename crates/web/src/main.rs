@@ -4,9 +4,9 @@ use std::collections::HashMap;
 use std::io::Read;
 use std::net::{IpAddr, Ipv6Addr};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{LazyLock, Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
@@ -33,8 +33,12 @@ const ANSWERING: &str = "answering";
 const SENDING: usize = 100 << 20;
 const BIG: usize = 64 << 10;
 
+type Words = HashMap<String, String>;
+
 struct Site {
     root: PathBuf,
+    /// By [`Lang`].
+    words: [Words; 2],
     db: PathBuf,
     files: files::Files,
     tries: Mutex<HashMap<IpAddr, (Instant, u32)>>,
@@ -58,6 +62,7 @@ impl Drop for Turn<'_> {
 fn main() -> Result<()> {
     let mut site = Site {
         root: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web").into(),
+        words: Default::default(),
         db: store::DEFAULT_DB.into(),
         files: files::Files::default(),
         tries: Mutex::default(),
@@ -83,6 +88,7 @@ fn main() -> Result<()> {
         }
     }
     site.files = files::Files::open(&site.root, &sheet);
+    site.words = read_words(&site.root)?;
     store::open(&site.db)?;
 
     // `tiny_http` panics or fails for good when it runs out of files: systemd starts us again.
@@ -117,15 +123,25 @@ fn main() -> Result<()> {
     })
 }
 
-fn words(lang: Lang) -> &'static HashMap<String, String> {
-    static WORDS: LazyLock<[HashMap<String, String>; 2]> = LazyLock::new(|| {
-        [
-            include_str!("../../../data/lang/en/web.toml"),
-            include_str!("../../../data/lang/tr/web.toml"),
-        ]
-        .map(|lines| toml::from_str(lines).expect("web.toml"))
-    });
-    &WORDS[lang as usize]
+/// The website's lines in each language, of `data/lang/` beside its folder.
+fn read_words(root: &Path) -> Result<[Words; 2]> {
+    let read = |lang: Lang| -> Result<Words> {
+        let file = root.join(format!("../data/lang/{}/web.toml", lang.code()));
+        let name = || file.display().to_string();
+        let words: Words = toml::from_str(&std::fs::read_to_string(&file).with_context(name)?)
+            .with_context(name)?;
+        if let Some((key, _)) = words.iter().find(|(_, line)| line.trim().is_empty()) {
+            bail!("{}: {key} is empty", name());
+        }
+        Ok(words)
+    };
+    let words = [read(Lang::En)?, read(Lang::Tr)?];
+    for (one, other, lang) in [(0, 1, "tr"), (1, 0, "en")] {
+        if let Some(key) = words[one].keys().find(|k| !words[other].contains_key(*k)) {
+            bail!("lang/{lang}/web.toml: no {key}");
+        }
+    }
+    Ok(words)
 }
 
 fn cookie_value<'a>(req: &'a Request, name: &str) -> &'a str {
@@ -312,7 +328,7 @@ impl Site {
             .unwrap_or_else(|e| {
                 eprintln!("web: {e:#}");
                 let lang = selection(&request).unwrap_or_else(|| preference(&request));
-                text(500, &words(lang)["server_error"])
+                text(500, &self.words[lang as usize]["server_error"])
             });
         let size = reply.data_length().filter(|&n| n > BIG).unwrap_or(0);
         let reply = if self.sending.fetch_add(size, Ordering::Relaxed) + size > SENDING {
@@ -615,7 +631,7 @@ impl Site {
         let html = env.get_template("page.html")?.render(context! {
             path, board, hero, online,
             character => character.is_some(),
-            lang => lang.code(), t => words(lang),
+            lang => lang.code(), t => self.words[lang as usize],
             languages => Lang::ALL.map(|l| (l.code(), l.name())),
             version => self.files.version,
             error => shown.error,
@@ -660,6 +676,14 @@ mod tests {
         &words(Lang::En)[key]
     }
 
+    const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../web");
+
+    fn words(lang: Lang) -> &'static Words {
+        static WORDS: std::sync::LazyLock<[Words; 2]> =
+            std::sync::LazyLock::new(|| read_words(Path::new(ROOT)).unwrap());
+        &WORDS[lang as usize]
+    }
+
     impl Answer {
         fn cookie(&self) -> Option<&str> {
             let (_, rest) = self.head.split_once("session=")?;
@@ -675,7 +699,8 @@ mod tests {
             Self {
                 dir,
                 site: Site {
-                    root: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web").into(),
+                    root: ROOT.into(),
+                    words: read_words(Path::new(ROOT)).unwrap(),
                     db,
                     files: files::Files::default(),
                     tries: Mutex::default(),
@@ -1006,14 +1031,36 @@ mod tests {
     }
 
     #[test]
-    fn every_page_opens_and_nothing_else_does() {
-        let web = Running::new("pages");
-        for lang in Lang::ALL {
-            assert_eq!(words(lang).len(), words(Lang::En).len());
-            for key in words(Lang::En).keys() {
-                assert!(!words(lang)[key].is_empty(), "{lang:?}: {key}");
+    fn a_wrong_language_stops_the_website() {
+        let dir = std::env::temp_dir().join(format!("fetih-web-words-{}", std::process::id()));
+        for (tr, fault) in [
+            ("home = \"Ana Sayfa\"", None),
+            ("", Some("lang/tr/web.toml: no home")),
+            ("home = \"\"", Some("home is empty")),
+            (
+                "home = \"a\"\nmore = \"b\"",
+                Some("lang/en/web.toml: no more"),
+            ),
+            ("home", Some("tr/web.toml")),
+        ] {
+            for (lang, lines) in [("en", "home = \"Home\""), ("tr", tr)] {
+                let dir = dir.join("data/lang").join(lang);
+                std::fs::create_dir_all(&dir).unwrap();
+                std::fs::write(dir.join("web.toml"), lines).unwrap();
+            }
+            std::fs::create_dir_all(dir.join("web")).unwrap();
+            let told = read_words(&dir.join("web")).err().map(|e| e.to_string());
+            match fault {
+                None => assert_eq!(told, None),
+                Some(fault) => assert!(told.unwrap().contains(fault), "{tr}"),
             }
         }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn every_page_opens_and_nothing_else_does() {
+        let web = Running::new("pages");
         for page in std::fs::read_dir(web.site.root.join("pages")).unwrap() {
             let name = page.unwrap().file_name().into_string().unwrap();
             let path = match name.strip_suffix(".html").unwrap() {

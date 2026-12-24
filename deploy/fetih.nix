@@ -17,10 +17,12 @@ let
   db = "${state}/fetih.db";
   bucket = "fetihoyun-backup";
 
-  # The website's files, with its art where it looks for it.
+  # The website's files, with its texts and art where it looks for them.
   site = pkgs.runCommand "fetih-site" { } ''
     mkdir -p $out/assets/game
     cp -r ${../web} $out/web
+    install -D ${../data/lang/en/web.toml} $out/data/lang/en/web.toml
+    install -D ${../data/lang/tr/web.toml} $out/data/lang/tr/web.toml
     ln -s ${state}/web-art $out/assets/game/web
   '';
 
