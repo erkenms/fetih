@@ -323,6 +323,7 @@ pub struct Hero {
     pub pk_mode: net::PkMode,
     pub fly_until: f64,
     fly_height: f32,
+    fly_from_jump: bool,
     pub flurry_until: f64,
     pub vortex_until: f64,
     pub haste_until: f64,
@@ -1294,8 +1295,23 @@ impl Hero {
         let elapsed = (now - std::mem::replace(&mut self.last_update, now)).max(0.0) as f32;
         let dt = elapsed.min(50.0);
         let (action, goal) = if self.flying(now) {
+            if !self.fly_from_jump
+                && self.fly_height == 0.0
+                && let Act::Jump {
+                    action: JUMP,
+                    heights: [from, to, peak],
+                    ..
+                } = &mut self.act
+            {
+                // Keep the jump's horizontal travel, but hand its elevation to Fly.
+                self.fly_from_jump = true;
+                self.fly_height = (self.lift - self.ground).max(0.0);
+                *peak = (*from + *to) * 0.5;
+                self.clear_mount_state();
+            }
             (TAKE_OFF, FLY_HEIGHT)
         } else {
+            self.fly_from_jump = false;
             (LAND, 0.0)
         };
         if self.fly_height != goal {
@@ -1957,7 +1973,8 @@ impl Hero {
                 }
             }
         }
-        let (mut action, mut frame) = if self.fly_height > 0.0
+        let (mut action, mut frame) = if !self.fly_from_jump
+            && self.fly_height > 0.0
             && self.fly_height < FLY_HEIGHT
             && matches!(
                 self.act,

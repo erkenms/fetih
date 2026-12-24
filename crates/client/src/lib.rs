@@ -2112,6 +2112,7 @@ impl Game {
             f64::from(step_secs) * 1000.0 * self.hero.tree.gifts(self.ui.worn_items()).buff_scale();
         let (represent, sort, weapon) = (magic.represent, magic.sort, magic.weapon);
         let any_way = skill::directional(sort) || skill::placed(magic);
+        let airborne_fly = id == skill::FLY && self.hero.airborne() && !self.hero.displaced();
         let airborne_throw = id == skill::MORTAL_WOUND && self.hero.airborne();
         let airborne_dash = (sort == skill::BLADE_TEMPEST && !self.hero.mounted)
             .then(|| self.hero.below(&self.world))
@@ -2128,7 +2129,7 @@ impl Game {
             self.hero.busy()
         };
         if (!any_way && !rules::geo::near(cell, origin_cell, reach))
-            || (busy && !airborne_throw && airborne_dash.is_none())
+            || (busy && !airborne_throw && !airborne_fly && airborne_dash.is_none())
             || now < self.next_cast
             || self.status.held(now)
             || now < self.ready_at(id)
