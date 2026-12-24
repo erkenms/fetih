@@ -75,7 +75,7 @@ impl Ui {
             return;
         }
         // From one stall straight to the next, the bag stays the stall's to close.
-        let opened = (self.booth.is_some() && self.shop_bag) | self.npc_opens_bag();
+        let opened = self.npc_opens_bag();
         self.close_shop();
         self.bag = true;
         self.shop_bag = opened;
@@ -156,9 +156,8 @@ impl Ui {
     }
 
     pub fn close_booth(&mut self) {
-        if self.booth.take().is_some() && self.bank.is_none() && std::mem::take(&mut self.shop_bag)
-        {
-            self.bag = false;
+        if self.booth.take().is_some() {
+            self.release_shop_bag();
         }
         self.leave_booth_field();
     }

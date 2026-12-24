@@ -65,9 +65,8 @@ impl Ui {
     }
 
     pub fn close_bank(&mut self) {
-        if self.bank.take().is_some() && self.booth.is_none() && std::mem::take(&mut self.shop_bag)
-        {
-            self.bag = false;
+        if self.bank.take().is_some() {
+            self.release_shop_bag();
         }
         self.lose_focus(ChatFocus::BankName);
         self.lose_focus(ChatFocus::BankSilver);
