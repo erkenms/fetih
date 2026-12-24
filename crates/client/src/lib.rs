@@ -1672,8 +1672,8 @@ impl Game {
         rules::pk::may_attack_monster(self.hero.pk_mode, m.kind.guard, meant)
     }
 
-    fn hostiles(&self) -> impl Iterator<Item = (Target, IVec2, Vec2)> + '_ {
-        let foes = self.hostile_units(self.spell_guards);
+    fn hostiles(&self, meant: bool) -> impl Iterator<Item = (Target, IVec2, Vec2)> + '_ {
+        let foes = self.hostile_units(meant);
         foes.filter_map(|(u, target)| match u {
             Unit::Monster(i) => Some((target, self.monsters[i].cell, self.monsters[i].pos)),
             Unit::Peer(i) => {
@@ -1686,7 +1686,7 @@ impl Game {
 
     /// The hostiles where they are drawn, in cells.
     fn spans(&self) -> impl Iterator<Item = (Target, Vec2, Vec2)> + '_ {
-        self.hostiles().map(|(t, _, pos)| {
+        self.hostiles(self.spell_guards).map(|(t, _, pos)| {
             let at = self.world.cell_at(pos);
             (t, at, at)
         })
@@ -1901,12 +1901,9 @@ impl Game {
                 .map(Aim::Role),
             skill::STATUS if magic.target != 0 => Some(Aim::Hero),
             skill::STATUS => foe().map(Aim::Role),
-            // A role is aimed at as it is when cast.
-            sort if skill::directional(sort) => Some(
-                self.hostile_at(p, meant)
-                    .map_or_else(|| Aim::Ground(self.world.cell_at(p)), Aim::Role),
-            ),
-            _ if skill::placed(magic) => Some(Aim::Ground(self.world.cell_at(p))),
+            sort if skill::directional(sort) || skill::placed(magic) => {
+                Some(Aim::Ground(self.world.cell_at(p)))
+            }
             skill::AREA => Some(Aim::Hero),
             skill::ATTACK
             | skill::DASH_HIT
@@ -2043,6 +2040,9 @@ impl Game {
 
     /// Where an aim is as drawn, in cells.
     fn aim_point(&self, aim: Aim) -> Option<Vec2> {
+        if let Aim::Ground(at) = aim {
+            return Some(at);
+        }
         aim.point(&self.world, &self.hero, &self.monsters, &self.online.peers)
             .map(|(pos, _)| self.world.cell_at(pos))
     }
@@ -2471,7 +2471,7 @@ impl Game {
         let from = cast.from;
         let origin = self.world.cell_at(from);
         let hits: Vec<_> = self
-            .hostiles()
+            .hostiles(self.spell_guards)
             .filter(|&(hit, _, pos)| {
                 let distance = ((pos - from) * Vec2::new(1.0, 2.0)).length();
                 rules::geo::within(self.world.cell_at(pos), origin, reach)
@@ -2510,7 +2510,7 @@ impl Game {
             Target::Monster(_) => false,
         };
         let count = cast.struck.iter().filter(|s| s.1 >= start).count();
-        let hits: Vec<_> = (self.hostiles())
+        let hits: Vec<_> = (self.hostiles(self.spell_guards))
             .filter(|&(hit, _, pos)| {
                 let off = (pos - from) * Vec2::new(1.0, 2.0);
                 !(sort == skill::VORTEX && flies(hit))
@@ -2634,7 +2634,7 @@ impl Game {
         let ready: Vec<_> = (cast.line.iter())
             .filter(|&&(t, along)| age >= front(along) + impact_ms && !cast.has_struck(t))
             .map(|&(t, _)| t)
-            .filter(|&t| self.hostiles().any(|(h, ..)| h == t))
+            .filter(|&t| self.hostiles(self.spell_guards).any(|(h, ..)| h == t))
             .collect();
         self.casts[c].strike(ready, now);
         if age >= front(reach) + impact_ms + 50.0 {
@@ -3892,9 +3892,16 @@ impl Game {
         let figures = self.editor_figures(camera);
         // Pre-warm equipped projectile textures so the first throw never drops initial frames.
         let shooter = self.shooter();
-        let outline = self.hovered.map(|u| (u, self.foe(u)));
         let live_mouse = self.game_mouse(camera);
         let reach = self.reach_view(live_mouse);
+        let outline = self
+            .hovered
+            .filter(|_| {
+                !reach
+                    .as_ref()
+                    .is_some_and(|v| v.aim.is_some() && !v.shape.picks())
+            })
+            .map(|u| (u, self.foe(u)));
         let marked = self
             .marked
             .filter(|&(target, _)| self.target_alive(target))
@@ -5483,11 +5490,10 @@ impl Game {
             Pointer::Button
         } else if self.ui.over_ui() {
             Pointer::Normal
-        } else if let Some((id, _)) = self.aiming
-            && self.reach_shape(id).is_some_and(reach::Shape::picks)
-        {
-            let found = self.picked(id, world_mouse).is_some();
-            if found {
+        } else if let Some((id, _)) = self.aiming {
+            if !self.reach_shape(id).is_some_and(reach::Shape::picks) {
+                Pointer::Normal
+            } else if self.picked(id, world_mouse).is_some() {
                 Pointer::Locked
             } else {
                 Pointer::Sight
@@ -5847,16 +5853,9 @@ impl Game {
         };
         let mut shape = self.reach_shape(id)?;
         let (_, magic, _) = self.spell_rank(id)?;
-        // As `aim_spell` aims it: what goes one way goes for the role under the mouse.
-        let target = mouse.and_then(|p| {
-            if shape.picks() {
-                self.picked(id, p)
-            } else if skill::directional(magic.sort) {
-                self.hostile_at(p, self.ctrl)
-            } else {
-                None
-            }
-        });
+        let target = mouse
+            .filter(|_| shape.picks())
+            .and_then(|p| self.picked(id, p));
         if let (reach::Shape::Hook(reach), Some(Target::Monster(i))) = (shape, target)
             && self.monsters[i].kind.immovable()
         {
@@ -5868,7 +5867,15 @@ impl Game {
             hero: self.world.cell_at(self.hero.pos),
             cell: self.hero.visual_cell(&self.world),
             aim: target.or_else(|| Some(self.world.cell_at(mouse?))),
-            target: target.filter(|_| shape.picks()),
+            target,
+            sort: magic.sort,
+            foes: if mouse.is_some() && (skill::directional(magic.sort) || skill::placed(magic)) {
+                self.hostiles(self.ctrl)
+                    .map(|(_, _, pos)| self.world.cell_at(pos))
+                    .collect()
+            } else {
+                Vec::new()
+            },
             since: self.reaching?.2,
         })
     }

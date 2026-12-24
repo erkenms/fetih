@@ -5,7 +5,7 @@
 use std::f32::consts::TAU;
 
 use glam::{IVec2, Vec2};
-use rules::geo::{BODY, edge, line_shoulder};
+use rules::geo::{self, BODY, edge, line_shoulder};
 use tq::cursor::{CursorArt, Frame as CursorFrame};
 
 use crate::gfx::{Frame, Gfx, Soft, Vertex};
@@ -106,6 +106,8 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
 /// A spell's shape on the ground, `aim`ed when its key is held. Points are in cells.
 pub struct View {
     pub shape: Shape,
+    pub sort: u32,
+    pub foes: Vec<Vec2>,
     pub hero: Vec2,
     pub cell: IVec2,
     pub aim: Option<Vec2>,
@@ -521,17 +523,38 @@ impl View {
 
     fn sketch(&self, pen: &mut Pen) {
         let (hero, far) = (self.hero, self.shape.far());
-        let Some((aim, dir)) = self
-            .aim
-            .and_then(|aim| Some((aim, (aim - hero).try_normalize()?)))
-        else {
+        let Some(aim) = self.aim else {
             pen.reach(hero, far);
             return;
         };
+        let dir = (aim - hero).normalize_or_zero();
+        if dir == Vec2::ZERO && directional(self.sort) {
+            pen.reach(hero, far);
+            return;
+        }
+        let foes = || self.foes.iter().map(|&at| (at, at, at));
+        let around = |centre, radius| {
+            let limit = if self.sort == GALE_BOMB { 3 } else { geo::MOST };
+            geo::around(foes(), centre, radius, limit, None)
+        };
+        let line = |length, width| {
+            geo::in_line(foes(), hero, dir, length, width)
+                .into_iter()
+                .map(|(at, _)| at)
+                .collect::<Vec<_>>()
+        };
         let landing = |reach| {
             let (cell, _) = pen.world.dash(self.cell, hero, aim, reach);
-            cell.as_vec2()
+            // Follow the pointer continuously until terrain cuts the dash short.
+            let steps = dash_paces(hero, aim, reach);
+            let shown = if cell == self.cell + (dir * steps as f32).round().as_ivec2() {
+                hero + dir * hero.distance(aim).min(reach as f32)
+            } else {
+                cell.as_vec2()
+            };
+            (cell.as_vec2(), shown)
         };
+        let mut hits = Vec::new();
         match self.shape {
             Shape::Target(_) => {
                 pen.reach(hero, far);
@@ -555,10 +578,13 @@ impl View {
             Shape::Around(radius) => pen.blast(hero, edge(radius)),
             Shape::Ground { reach, radius } => {
                 pen.reach(hero, far);
-                pen.blast(place(hero, aim, reach), edge(radius));
+                let centre = place(hero, aim, reach);
+                pen.blast(centre, edge(radius));
+                hits = around(centre, radius);
             }
             Shape::Leap { reach, radius } => {
-                let end = landing(reach);
+                let (actual, end) = landing(reach);
+                hits = around(actual, radius);
                 pen.reach(hero, far);
                 pen.blast(end, edge(radius));
                 pen.way(hero, end, GOLD);
@@ -566,9 +592,11 @@ impl View {
             }
             Shape::Line { length, width } => {
                 pen.lane(hero, dir, length, width);
+                hits = line(length, width);
             }
             Shape::Dash(reach) => {
-                let end = landing(reach);
+                let (actual, end) = landing(reach);
+                hits = line(actual.distance(hero) + TEMPEST_REACH, TEMPEST_WIDTH);
                 let length = end.distance(hero) + TEMPEST_REACH;
                 pen.reach(hero, far);
                 pen.lane(hero, dir, length, TEMPEST_WIDTH);
@@ -579,9 +607,27 @@ impl View {
                 for wave in 0..count {
                     let middle = dance_wave(hero, aim, wave, radius);
                     pen.blast(middle, edge(radius));
+                    for at in around(middle, radius) {
+                        if !hits.contains(&at) {
+                            hits.push(at);
+                        }
+                    }
                 }
             }
             Shape::Fan { reach, half } => {
+                hits = if let Some(blades) = blades(self.sort) {
+                    let toward = geo::ground(dir).to_angle();
+                    self.foes
+                        .iter()
+                        .copied()
+                        .filter(|&at| {
+                            blades.touch(toward, geo::ground(at - hero), 0.0, blades.ms())
+                        })
+                        .take(geo::MOST)
+                        .collect()
+                } else {
+                    geo::in_fan(foes(), hero, aim, reach, half)
+                };
                 pen.figure(
                     (hero, hero),
                     &fan(hero, dir, edge(reach), half),
@@ -589,6 +635,9 @@ impl View {
                     |c| crate::smoothstep(0.02, 0.8, c.distance(hero) / far),
                 );
             }
+        }
+        for at in hits {
+            pen.feet(at, FEET);
         }
     }
 }
