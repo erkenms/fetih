@@ -352,6 +352,7 @@ impl Ui {
                     let (from, to) = (ITEM_ICON.0 / tex, ITEM_ICON.1 / tex);
                     pen.f
                         .quad(path, at, size, [from.x, from.y, to.x, to.y], tint);
+                    self.scroll_label(pen, id, at, size, true);
                 }
             }
             Quick::SwapGear => {

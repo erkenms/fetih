@@ -2645,7 +2645,26 @@ impl Ui {
         if let Some(path) = self.icon(id) {
             let at = at + ((box_size - size) / 2.0).floor();
             pen.picture(path, at, Vec2::splat(size));
+            self.scroll_label(pen, id, at, Vec2::splat(size), false);
         }
+    }
+
+    fn scroll_label(&self, pen: &mut Pen, id: u32, at: Vec2, size: Vec2, on_bar: bool) {
+        let Some(map) = data::get().item(id).and_then(|item| item.teleport) else {
+            return;
+        };
+        let Some(label) = data::try_text(&format!("scroll_{}", map.key())) else {
+            return;
+        };
+        let px = 11.0_f32.min(size.x * 0.32);
+        let (top, bottom) = self.title.figures(px);
+        let inset = 3.0;
+        let offset = if on_bar {
+            Vec2::new(size.x - inset - self.title.width(label, px), inset - top)
+        } else {
+            Vec2::new(inset, size.y - inset - bottom)
+        };
+        pen.shaded(&self.title, label, at + offset.round(), 1.0, px, kit::CREAM);
     }
 
     /// Draws a control's own picture, frame 1 while `on`, and makes it clickable.
@@ -6107,6 +6126,11 @@ impl Ui {
 
     /// An item's own model as large as fits in the box, or its icon.
     fn item_picture(&self, pen: &mut Pen, id: u32, at: Vec2, size: Vec2, depth: f32) {
+        self.item_art(pen, id, at, size, depth);
+        self.scroll_label(pen, id, at, size, false);
+    }
+
+    fn item_art(&self, pen: &mut Pen, id: u32, at: Vec2, size: Vec2, depth: f32) {
         if let Some(Some(mesh)) = self.item_meshes.get(&id) {
             let mut shown = self.shown_items.borrow_mut();
             let look = *pen.gfx.look();
