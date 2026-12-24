@@ -410,15 +410,6 @@ enum Of {
 }
 
 impl Model {
-    /// Loads a standalone steed (horse + saddle) without a rider.
-    pub fn steed(vfs: &Vfs, db: &RoleDb, mount_id: u32) -> Result<Self> {
-        Ok(Self {
-            mount_id: Some(mount_id),
-            mount: load_parts(vfs, db, &db.mount, mount_id, mount_id / 100 * 100)?,
-            ..Self::default()
-        })
-    }
-
     pub fn load(vfs: &Vfs, db: &RoleDb, look: &Look) -> Result<Self> {
         let bare = look.body * 1_000_000;
         let [body, head] = [(&db.armor, look.armor, bare), (&db.armet, look.head, 0)]
@@ -592,7 +583,6 @@ impl Model {
             (_, 404..=409) => 401 + (action - 401) % 3,
             _ => action,
         };
-        let alone = self.body.is_empty();
         // Never fall back to unmounted clips when mounted: an unmounted standing pose on
         // top of v_mount makes the rider stand upright on the saddle.
         let tracks = [(stance, action)]
@@ -600,10 +590,9 @@ impl Model {
             .chain(stand_in)
             .chain([(0, action), (0, partner)])
             .find_map(|(s, a)| motions(vfs, db.motion_path(look, s, a, mount_id)?));
-        let tracks = if alone { Vec::new() } else { tracks? };
+        let tracks = tracks?;
         let mount = mount_id.and_then(|id| {
             let order: &[u32] = match action {
-                _ if alone => &[action, partner, 250, STAND, CHARGE],
                 // Mounts lack a rush clip for Blade Tempest (928 maps to standing attack 401).
                 928 => &[CHARGE, action, partner, STAND],
                 _ => &[action, partner, STAND],
@@ -612,7 +601,7 @@ impl Model {
             paths.find_map(|path| motions(vfs, path))
         });
         let mount = mount.unwrap_or_default();
-        let frames = longest(if alone { &mount } else { &tracks })?;
+        let frames = longest(&tracks)?;
         let held = [self.left_id, self.right_id]
             .map(|id| db.weapon_motion(vfs, look, id, action, partner, mount_id.is_some()));
         let mut clip = Clip {

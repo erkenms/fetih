@@ -1020,10 +1020,8 @@ pub enum Up {
     PkMode(PkMode),
     Subclass(SubclassAct),
     Tree(TreeAct),
-    /// Gets off the steed, which sits down there.
-    Dismount {
-        facing: f32,
-    },
+    /// Gets off the steed.
+    Dismount,
     /// Only game masters are heard.
     Command(Command),
     /// Times the round trip.
@@ -1527,19 +1525,6 @@ pub enum Down {
     BlessOpen,
     /// The blessing asked for was given.
     Blessed,
-    /// A parked steed belonging to hero `owner`.
-    SteedAppear {
-        owner: u32,
-        name: String,
-        mount: u32,
-        cell: Cell,
-        facing: f32,
-    },
-    /// A parked steed left the map; `mounted` is true when its owner got on it.
-    SteedGone {
-        owner: u32,
-        mounted: bool,
-    },
     /// Hero `id` changed its avatar to this `playerface` ID.
     FaceChanged {
         id: u32,

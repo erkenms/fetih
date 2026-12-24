@@ -369,7 +369,6 @@ enum Role {
     Monster(usize, usize),
     Peer(usize),
     Npc(usize),
-    Steed(usize),
     /// A spawn's figure in the world editor, which monster mesh it is and its cell.
     Figure(usize, IVec2),
 }
@@ -3247,8 +3246,6 @@ impl Game {
         for m in &mut self.monsters {
             m.update(now, &self.world, &self.vfs, &self.db);
         }
-        let own = |s: &&online::Steed| s.owner == self.online.id;
-        self.ui.steed_mark = self.online.steeds.iter().find(own).map(|s| s.pos);
         self.dust.retain(|d| now - d.start < d.life);
         self.refresh_shadow(now);
         // A spell is cast from its distance, bow or not; a knife is its own ammunition.
@@ -4130,11 +4127,6 @@ impl Game {
             model.ready = Some((pose.feet, hull(&mesh)));
             model.mesh = mesh;
         });
-        for (i, s) in self.online.steeds.iter().enumerate() {
-            if in_view(s.pos) {
-                roles.push((s.cell, Role::Steed(i)));
-            }
-        }
         let hosts: Vec<Option<usize>> = roles
             .iter()
             .map(|&(c, role)| {
@@ -4977,13 +4969,6 @@ impl Game {
                         }
                         f.monster(slot, at, gfx::ground_depth(pos, 0.0));
                     }
-                    Role::Steed(i) => {
-                        let s = &mut self.online.steeds[i];
-                        let pose = s.pose(now, w, &self.db);
-                        let first = f.counts().0;
-                        draw_model_alpha(&mut s.model, &pose, gfx, f, 1.0, true);
-                        reflect_role(f, first, s.pos);
-                    }
                     Role::Npc(i) => {
                         let n = &mut self.online.npcs[i];
                         let pose = n.pose(now, &self.db);
@@ -5364,23 +5349,6 @@ impl Game {
                     role_name(gfx, &mut self.ui_frame, &n.name, yellow, name_top(head));
                 }
             }
-            for s in &self.online.steeds {
-                // Its owner's own name says whose it is while they stand by it.
-                let owner = if s.owner == self.online.id {
-                    Some(self.hero.cell)
-                } else {
-                    self.peer(s.owner).map(|p| p.hero.cell)
-                };
-                if owner.is_some_and(|c| (c - s.cell).abs().max_element() <= 1) {
-                    continue;
-                }
-                let head = to_screen(s.bubble_world_pos(&self.world));
-                if on_screen(head) {
-                    let label = data::text("steed_tag").replace("%s", &s.name);
-                    let pale = [0xffffe680, 0xff000000];
-                    role_name(gfx, &mut self.ui_frame, &label, pale, name_top(head));
-                }
-            }
             for i in 0..self.online.peers.len() {
                 if self.ui.prefs.players && hovered_role != Some(Unit::Peer(i)) {
                     draw_hero_tag(gfx, &mut self.ui_frame, Unit::Peer(i), false);
@@ -5638,10 +5606,6 @@ impl Game {
     /// The steed goes the moment its rider is off it, in a puff of dust.
     fn steed_leaves(&mut self, now: f64) {
         self.spawn_dust_burst(self.hero.pos, 7, 26.0, now);
-        self.off_steed(now);
-    }
-
-    fn off_steed(&mut self, now: f64) {
         self.hero.mounted = false;
         self.hero.begin_dismount_hop(now);
         self.hero.clear_mount_state();
@@ -5699,44 +5663,20 @@ impl Game {
         self.sync_steed();
     }
 
-    /// The steed comes under the hero, from where it sits if it does.
+    /// The steed comes under the hero.
     fn get_on(&mut self, now: f64) {
-        let me = self.online.id;
-        let parked = self.online.steeds.iter().position(|s| s.owner == me);
-        let parked = parked.map(|i| self.online.steeds.remove(i).pos);
         self.hero.wait_dismount = false;
         self.hero.mounted = true;
-        self.hero.begin_mount(now, &self.world, parked);
-        self.spawn_dust_burst(parked.unwrap_or(self.hero.pos), 7, 26.0, now);
+        self.hero.begin_mount(now, &self.world);
+        self.spawn_dust_burst(self.hero.pos, 7, 26.0, now);
         self.refresh_model();
         self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
     }
 
-    /// Gets off the steed, which sits down there; it leaves an arena room.
     fn get_off(&mut self, now: f64) {
-        let Some(item) = self.ui.inv.steed() else {
-            return;
-        };
-        let facing = self.hero.facing();
-        self.send(net::Up::Dismount { facing });
+        self.send(net::Up::Dismount);
         self.ride_due = Some((now + RIDE_LAG_MS, false));
-        if self.world.id.key() != "new_arena"
-            && let Some(mut steed) = online::Steed::spawn(
-                &self.db,
-                &self.world,
-                self.online.id,
-                self.hero.name.clone(),
-                rules::gear::steed_mount_id(item),
-                self.hero.cell,
-                facing,
-                now,
-            )
-        {
-            steed.pos = self.hero.pos;
-            self.online.steeds.push(steed);
-        }
-        self.spawn_dust_burst(self.hero.pos, 6, 24.0, now);
-        self.off_steed(now);
+        self.steed_leaves(now);
     }
 
     /// Prays for Lucky Time in the pose the hero holds, or sits down to; again, it stands up.
@@ -8749,25 +8689,22 @@ fn one_key_gets_on_and_off_the_steed() {
     };
     let plain = ModifiersState::empty();
     press(&mut game, plain, 0.0);
-    assert!(game.hero.mounted && game.online.steeds.is_empty());
+    assert!(game.hero.mounted);
 
-    // Off: it sits there, and nothing keeps the hero from getting straight back on.
+    // Off, nothing keeps the hero from getting straight back on.
     press(&mut game, plain, 100.0);
     assert!(!game.hero.mounted);
-    assert_eq!(game.online.steeds.len(), 1);
-    assert_eq!(game.online.steeds[0].pos, game.hero.pos);
     assert!(!game.cooldowns.contains_key(&skill::RIDING_ID));
 
-    // Near or far, it comes to the hero, who is on it at once and stays where it is.
+    // Wherever it got off, the hero is on it at once and stays where it is.
     for (away, mods) in [(2, plain), (10, ModifiersState::SHIFT)] {
         let cell = start + IVec2::new(away, 0);
         game.hero.blink(&game.world, cell, 200.0);
         press(&mut game, mods, 250.0);
         assert!(game.hero.mounted && game.hero.mounting());
-        assert!(game.online.steeds.is_empty());
         assert_eq!(game.hero.cell, cell);
         press(&mut game, plain, 300.0);
-        assert_eq!(game.online.steeds.len(), 1);
+        assert!(!game.hero.mounted);
     }
 
     // Locked, the key does nothing, then or once the lock ends.

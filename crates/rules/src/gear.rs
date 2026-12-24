@@ -101,9 +101,6 @@ pub fn vigor_regen(max_vigor: u32, eased: bool) -> u32 {
     max_vigor.div_ceil(if eased { 30 } else { 90 })
 }
 
-/// How long a steed left on the map waits, and how far its owner may go from it.
-pub const STEED_PARK_MS: f64 = 60_000.0;
-pub const STEED_LEAVE_CELLS: i32 = 15;
 /// How long a hero can't ride after an enemy knocks it off its steed.
 pub const KNOCKED_OFF_MS: f64 = 60_000.0;
 /// How long it can't after its own blow or spell took it off.

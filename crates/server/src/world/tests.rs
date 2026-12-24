@@ -3605,67 +3605,21 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
 }
 
 #[test]
-fn a_steed_sits_where_its_rider_gets_off_until_it_is_left_or_fought_by() {
+fn getting_off_leaves_no_lock_and_the_steed_comes_anywhere() {
     let Some(mut world) = new_world() else { return };
-    let _rx1 = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
-    let rx2 = join(&mut world, 2, "Watcher");
+    let _rx = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
     let (map, at) = (start().map, IVec2::from_array(start().at));
-    world.put(2, map, at + IVec2::X * 2);
     world.commands(1, Command::Give([300000, 1, 0]));
     world.handle(1, Up::Use(net::Spot::Bag(0)));
-    let gone = |by_owner| {
-        rx2.hears(|m| matches!(m, Down::SteedGone { owner: 1, mounted } if mounted == by_owner))
-    };
-    let ride = |world: &mut World| {
+    for cell in [at, at + IVec2::X * 10, at] {
+        world.place_player(1, map, cell.to_array());
         world.casts(1, rules::skill::RIDING_ID, Aim::Me);
         assert!(world.status(1).mounted);
-    };
-    // Leaves the steed, seen by the watcher.
-    let get_off = |world: &mut World| {
-        world.place_player(1, map, at.to_array());
-        ride(world);
-        rx2.forget();
-        world.handle(1, Up::Dismount { facing: 90.0 });
+        assert_eq!(world.players[&1].cell(), cell);
+        world.handle(1, Up::Dismount);
         let st = world.status(1);
         assert!(!st.mounted && st.cooldown(rules::skill::RIDING_ID) == 0.0);
-        assert!(rx2.hears(|m| matches!(m, Down::SteedAppear { owner: 1, .. })));
-    };
-
-    // It comes from any distance at once, and its rider doesn't move.
-    get_off(&mut world);
-    let away = at + IVec2::X * 10;
-    world.place_player(1, map, away.to_array());
-    ride(&mut world);
-    assert_eq!(world.players[&1].cell(), away);
-    assert!(!world.steeds.contains_key(&1) && gone(true));
-
-    // It goes after a minute,
-    get_off(&mut world);
-    let now = world.now();
-    world.tick_steeds(now);
-    assert!(world.steeds.contains_key(&1));
-    world.tick_steeds(now + rules::gear::STEED_PARK_MS + 1000.0);
-    assert!(!world.steeds.contains_key(&1) && gone(false));
-
-    // once its owner is far,
-    get_off(&mut world);
-    for (cells, stays) in [(15, true), (16, false)] {
-        world.place_player(1, map, (at + IVec2::X * cells).to_array());
-        world.tick_steeds(now);
-        assert_eq!(world.steeds.contains_key(&1), stays, "{cells} cells off");
-    }
-
-    // when its owner is hurt, hurts something or leaves the map.
-    let monster = prey(&world, |m| m.hp > 1);
-    let ends: [&dyn Fn(&mut World); 3] = [
-        &|w| w.take_blow(1, Target::Hero(2), 1, now),
-        &|w| w.hurt_monster(1, monster, 1, None, false, false),
-        &|w| w.relocate(1, self::map("phoenix_castle"), [200, 200]),
-    ];
-    for end in ends {
-        get_off(&mut world);
-        end(&mut world);
-        assert!(!world.steeds.contains_key(&1));
+        assert_eq!(world.players[&1].look.mount, None);
     }
 }
 

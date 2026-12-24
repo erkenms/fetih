@@ -2042,8 +2042,6 @@ pub struct Ui {
     icons: tq::map::AniTable,
     slot_fx: HashMap<String, Vec<String>>,
     pub(crate) hero_icon: Option<String>,
-    /// Where the hero's parked or recalled steed is, for the maps.
-    pub(crate) steed_mark: Option<Vec2>,
     dialog_bubble: Vec<String>,
     arrow_icon: Option<String>,
     /// The status cards shown, and the pictures in `ani/effect.ani`.
@@ -2374,7 +2372,6 @@ impl Ui {
             icons: icons.join().unwrap(),
             slot_fx,
             hero_icon: first(ani("ani/MiniMap.Ani").remove("hero")),
-            steed_mark: None,
             dialog_bubble: common.remove("dialog").unwrap_or_default(),
             arrow_icon: first(common.remove("noarrow")),
             cards: Vec::new(),
@@ -5526,10 +5523,6 @@ impl Ui {
                 gap -= len;
             }
             mark(pen, view.to_screen(goal), 2.0, 0.8, [1.0, 0.35, 0.15, 1.0]);
-        }
-
-        if let Some(at) = self.steed_mark {
-            mark(pen, view.to_screen(at), 3.0, 0.8, [0.95, 0.95, 0.95, 1.0]);
         }
 
         for mate in &self.team_states {

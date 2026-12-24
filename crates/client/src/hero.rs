@@ -263,8 +263,7 @@ pub enum Travel {
 enum MountAnim {
     /// Mid-air mount: horse gallops in underneath while rider drops from jump arc onto saddle.
     Air,
-    /// On the ground: the steed comes under the rider as it leaps, rising from where it sat or
-    /// running in from farther off.
+    /// On the ground: the steed runs in under the rider as it leaps.
     Leap,
 }
 
@@ -285,7 +284,6 @@ struct MountDrop {
     landing: Vec2,
     /// How far before the landing the horse's way is open ground, in pixels (`Air` only).
     open: f32,
-    mount_action: u32,
 }
 
 const MOUNT_DROP_MIN_MS: f32 = 240.0;
@@ -598,33 +596,26 @@ impl Hero {
         matches!(self.act, Act::Jump { .. })
     }
 
-    /// The steed comes and the hero gets on: up from where it sat at `parked`, if it did, unless
-    /// the hero is on its way somewhere.
-    pub fn begin_mount(&mut self, now: f64, world: &World, parked: Option<Vec2>) {
+    /// The steed comes and the hero gets on.
+    pub fn begin_mount(&mut self, now: f64, world: &World) {
         if self.airborne() {
             self.begin_air_mount(now, world);
             return;
         }
         self.dismount_hop = None;
-        let behind = -self.ahead() * MOUNT_RUN_IN;
-        let lead = parked
-            .filter(|_| !self.ordered())
-            .map_or(behind, |p| p - self.pos);
-        let near = lead.length() < MOUNT_RUN_IN * 0.7;
-        if !near && !self.ordered() {
+        if !self.ordered() {
             // It runs in nose first, and its rider looks the way it goes.
-            self.face(facing(-lead));
+            self.face(self.facing);
         }
         self.mount_drop = Some(MountDrop {
             kind: MountAnim::Leap,
-            lead,
+            lead: -self.ahead() * MOUNT_RUN_IN,
             start: now,
             duration: LEAP_MOUNT_MS,
             jump_rem: 0.0,
             start_arc: 0.0,
             landing: self.pos,
             open: f32::INFINITY,
-            mount_action: if near { STAND } else { CHARGE },
         });
     }
 
@@ -669,7 +660,6 @@ impl Hero {
             start_arc: (self.lift - self.ground).max(0.0),
             landing: end,
             open,
-            mount_action: CHARGE,
         });
     }
 
@@ -698,7 +688,7 @@ impl Hero {
         let was = std::mem::replace(&mut self.mounted, on);
         if on {
             if !was && !self.mounting() {
-                self.begin_mount(now, world, None);
+                self.begin_mount(now, world);
             }
             return;
         }
@@ -1795,8 +1785,8 @@ impl Hero {
             if elapsed < drop.duration {
                 let s = (elapsed / drop.duration).clamp(0.0, 1.0);
                 let inv = 1.0 - s;
-                let frames = model.frames(&db.vfs, db, drop.mount_action).max(1) as f32;
-                mount_pose = Some((drop.mount_action, (elapsed / ATTACK_FRAME_MS) % frames));
+                let frames = model.frames(&db.vfs, db, CHARGE).max(1) as f32;
+                mount_pose = Some((CHARGE, (elapsed / ATTACK_FRAME_MS) % frames));
                 match drop.kind {
                     MountAnim::Air => {
                         let air_rider = self.airborne() && elapsed <= drop.jump_rem;
@@ -1819,12 +1809,6 @@ impl Hero {
                         });
                     }
                     MountAnim::Leap => {
-                        // One close by springs cleanly from sitting (250) to standing (100).
-                        let sit_w = 1.0 - smooth(s / 0.62);
-                        if sit_w > 0.01 && drop.mount_action == STAND {
-                            let sit_frames = model.frames(&db.vfs, db, SIT).max(1) as f32;
-                            mount_blend = Some((SIT, (sit_frames - 1.0).max(0.0), sit_w));
-                        }
                         let horse_pitch = if s < 0.58 {
                             6.5 * (PI * (s / 0.58)).sin()
                         } else {

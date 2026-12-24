@@ -909,7 +909,6 @@ impl World {
         if dealt == 0 {
             return;
         }
-        self.remove_steed(by, false);
         let m = self.monsters.get_mut(&id).unwrap();
         m.hp -= dealt;
         if m.hp == 0 {
@@ -1069,10 +1068,7 @@ impl World {
             self.player(id).fight.status.cool(EAGLE_EYE, 0.0);
         }
         self.tell_near(id, Down::Struck { id, by, damage, hp });
-        // No parked steed stays in a fight.
-        self.remove_steed(id, false);
         if let Target::Hero(by) = by {
-            self.remove_steed(by, false);
             self.leech(by, dealt);
             self.arena_hit(by, id, dealt);
             self.pk_attack(by, id, now);
@@ -2201,7 +2197,6 @@ impl World {
         if st.flying(now) || now + SLACK_MS < st.cooldown(skill_id) {
             return;
         }
-        self.remove_steed(id, true);
         let p = self.player(id);
         p.gesture = 0;
         p.fight.status.mounted = true;
