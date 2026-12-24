@@ -4621,20 +4621,28 @@ impl Ui {
 
     /// A question over `window`, answered by `keys`.
     fn confirm(&mut self, pen: &mut Pen, window: &str, ask: &str, keys: [&str; 2]) {
-        const BOX: Vec2 = Vec2::new(300.0, 122.0);
-        const ASK_TEXT: (Vec2, f32) = (Vec2::new(24.0, 24.0), 252.0);
+        const WIDTH: f32 = 300.0;
+        const TOP: f32 = 26.0;
+        const FOOT: f32 = arena::SMALL.y + 14.0;
         const ASK_PX: f32 = 14.0;
         let Some(origin) = self.at(window) else {
             return;
         };
-        let at = (origin + (self.size(window) - BOX) / 2.0).round();
-        self.window(pen, at, BOX);
-        self.touch("0-452", at, BOX, false);
-        for (i, row) in self.font.wrap(ask, ASK_TEXT.1, ASK_PX).iter().enumerate() {
-            let row_at = at + ASK_TEXT.0 + Vec2::new(0.0, i as f32 * LINE);
+        let rows = self.font.wrap(ask, WIDTH - 48.0, ASK_PX);
+        let height = rows.len() as f32 * LINE;
+        let size = Vec2::new(WIDTH, (TOP + height + 12.0 + FOOT).max(122.0));
+        let at = (origin + (self.size(window) - size) / 2.0).round();
+        self.window(pen, at, size);
+        self.touch("0-452", at, size, false);
+        let y = (TOP + size.y - FOOT - height + LINE) / 2.0;
+        for (i, row) in rows.iter().enumerate() {
+            let middle = at + Vec2::new(WIDTH / 2.0, y + i as f32 * LINE);
+            let row_at = pen
+                .f
+                .snap_point(middle - self.font.ink_center(row, ASK_PX, pen.dpi));
             pen.text(&self.font, row, row_at, ASK_PX, MSG_BODY);
         }
-        self.yes_or_no(pen, at + Vec2::new(BOX.x / 2.0, BOX.y - 14.0), keys);
+        self.yes_or_no(pen, at + Vec2::new(WIDTH / 2.0, size.y - 14.0), keys);
     }
 
     /// Yes and No, side by side with their feet's middle at `at`.
