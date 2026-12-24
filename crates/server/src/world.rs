@@ -866,11 +866,13 @@ impl World {
         let mut next_status = Instant::now();
         let mut next_save = self.now() + SAVE_MS;
         loop {
-            match events.recv_timeout(next_tick.saturating_duration_since(Instant::now())) {
+            // Blows land as they are due, not at the next tick.
+            let wake = next_tick.min(Instant::now() + self.next_blow());
+            match events.recv_timeout(wake.saturating_duration_since(Instant::now())) {
                 Ok(event) => {
                     self.hear(event);
                     // What came meanwhile, so that each writer wakes once for all of it.
-                    while Instant::now() < next_tick
+                    while Instant::now() < wake
                         && let Ok(event) = events.try_recv()
                     {
                         self.hear(event);
@@ -879,6 +881,7 @@ impl World {
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return Ok(()),
             }
+            self.land_due(self.now());
             if Instant::now() >= next_tick {
                 next_tick = (next_tick + TICK).max(Instant::now());
                 let now = self.now();

@@ -2,6 +2,8 @@
 //! what they leave on heroes and monsters. A client asks to swing or cast; what comes of it is
 //! worked out here and told to everyone who sees it.
 
+use std::time::Duration;
+
 use glam::{IVec2, Vec2};
 use net::{Aim, Displacement, Down, SkillImpact, Target};
 use rules::gear::{Gear, Inventory};
@@ -2772,8 +2774,15 @@ impl World {
 
     // ---- Time ----
 
-    /// Lands what is due, and moves every hero's and monster's status on.
-    pub(super) fn fight_tick(&mut self, now: f64) {
+    /// How long until something is due to land.
+    pub(super) fn next_blow(&self) -> Duration {
+        let due = self.pending.iter().map(|p| p.0).fold(f64::MAX, f64::min);
+        let wait = (due - self.now()).clamp(0.0, 1000.0);
+        Duration::from_secs_f64(wait / 1000.0)
+    }
+
+    /// Lands what is due.
+    pub(super) fn land_due(&mut self, now: f64) {
         // A spell's pulses can be closer to each other than ticks are, so one may bring the next.
         loop {
             let mut due: Vec<_> = self.pending.extract_if(.., |p| p.0 <= now).collect();
@@ -2801,6 +2810,11 @@ impl World {
                 }
             }
         }
+    }
+
+    /// Lands what is due, and moves every hero's and monster's status on.
+    pub(super) fn fight_tick(&mut self, now: f64) {
+        self.land_due(now);
         let ids: Vec<u32> = self.players.keys().copied().collect();
         for id in ids {
             self.hero_tick(id, now);
