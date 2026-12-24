@@ -386,6 +386,8 @@ pub enum Job {
     Booth(u32),
     /// Blesses equipment for Super Tortoise Gems.
     Blesses,
+    /// Breeds steeds.
+    Breeds,
     /// Performs marriage; `divorce` also grants divorce for 3 Meteors (Love Stone).
     Marriage {
         divorce: bool,
@@ -440,6 +442,12 @@ pub struct Item {
     /// The effect it goes off with, for all near to see.
     pub firework: Option<String>,
     pub present: Option<PresentStack>,
+    /// A steed's red, blue and green, as breeding mixes them.
+    pub colour: [u8; 3],
+    /// Bred only of its very own colour.
+    pub rare: bool,
+    /// The colour that breeds it instead, for its own is too bright to be mixed.
+    pub bred: Option<[u8; 3]>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -609,6 +617,10 @@ struct RawItem {
     teleport: Option<String>,
     firework: Option<String>,
     present: Option<PresentStack>,
+    colour: Option<[u8; 3]>,
+    #[serde(default)]
+    rare: bool,
+    bred: Option<[u8; 3]>,
 }
 
 fn one() -> u32 {
@@ -708,6 +720,11 @@ fn load_items(
             (false, 5) if r.first % 10 == 3 => 5,
             _ => return Err(format!("items.toml: invalid base type or grades for {key}")),
         };
+        if steed != r.colour.is_some() {
+            return Err(format!(
+                "items.toml: {key} should say its colour if a steed"
+            ));
+        }
         let stats = [
             &r.defense,
             &r.dodge,
@@ -779,6 +796,9 @@ fn load_items(
                 teleport,
                 firework: r.firework.clone(),
                 present: r.present,
+                colour: r.colour.unwrap_or_default(),
+                rare: r.rare,
+                bred: r.bred,
             };
             if let Some(k) = formula {
                 let at = |base| gear.stat(base, r.level, id);
@@ -1783,6 +1803,8 @@ struct RawNpc {
     love_stone: bool,
     #[serde(default)]
     blesses: bool,
+    #[serde(default)]
+    breeds: bool,
     booth: Option<u32>,
     promotes: Option<String>,
     face: Option<u16>,
@@ -2116,6 +2138,9 @@ fn load(lang: Lang) -> Result<Data, String> {
         let mut jobs = Vec::new();
         if n.blesses {
             jobs.push(Job::Blesses);
+        }
+        if n.breeds {
+            jobs.push(Job::Breeds);
         }
         if let Some(class) = n.promotes {
             if !classes.iter().any(|c| c.key == class) {

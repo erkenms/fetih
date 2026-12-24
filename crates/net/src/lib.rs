@@ -1001,6 +1001,13 @@ pub enum Up {
         slot: usize,
         stack: Stack,
     },
+    /// Breeds the minor steed into the major one, each a bag slot and its stack; `new` gives
+    /// the breed of their colours mixed.
+    Breed {
+        major: (usize, Stack),
+        minor: (usize, Stack),
+        new: bool,
+    },
     /// Accept or decline a marriage proposal from hero `from`.
     MarryReply {
         from: u32,
@@ -1525,6 +1532,10 @@ pub enum Down {
     BlessOpen,
     /// The blessing asked for was given.
     Blessed,
+    /// Open `CDlgMountAppend` to breed steeds.
+    BreedOpen,
+    /// The steeds asked for were bred.
+    Bred,
     /// Hero `id` changed its avatar to this `playerface` ID.
     FaceChanged {
         id: u32,

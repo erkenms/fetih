@@ -1200,6 +1200,8 @@ impl Game {
             Down::FaceOpen => self.ui.open_face(self.hero.body, self.hero.face, &self.vfs),
             Down::BlessOpen => self.ui.open_bless(),
             Down::Blessed => self.ui.blessed(now),
+            Down::BreedOpen => self.ui.open_breed(),
+            Down::Bred => self.ui.bred(now),
             Down::FaceChanged { id, face } => {
                 if o.id == id {
                     self.hero.face = face;
@@ -1760,9 +1762,14 @@ impl Game {
                 self.casts.retain(|c| c.replay != Some(id) || c.land <= now);
                 self.combo_images.retain(|(by, ..)| *by != id);
                 if let Some(p) = o.peer_mut(id) {
+                    let was_alive = !p.hero.dead();
+                    let (body, stance) = (p.hero.body, p.model.stance());
                     p.hero.effects = Default::default();
                     p.hero.die(now);
                     p.bubble = None;
+                    if was_alive {
+                        self.sound.action(&self.vfs, body, stance, 330);
+                    }
                 }
                 if self.foe == Some(id) {
                     self.foe = None;
@@ -1975,6 +1982,11 @@ impl Game {
         out.extend(ui.bless_ask.take().map(|(slot, stack)| Up::Bless {
             slot,
             stack: stack.into(),
+        }));
+        out.extend(ui.breed_ask.take().map(|(major, minor, new)| Up::Breed {
+            major: (major.0, major.1.into()),
+            minor: (minor.0, minor.1.into()),
+            new,
         }));
         out.extend(ui.shop_acts.drain(..).map(|act| match act {
             ShopAct::Buy { npc, item } => Up::ShopBuy { npc, item },

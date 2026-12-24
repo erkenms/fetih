@@ -1,0 +1,307 @@
+//! Breeding steeds, laid out as the client's first `CDlgMountAppend` (`HorseUp/MainBG.dds`).
+use super::*;
+use rules::gear::{is_steed, steed_lineage};
+use rules::steed;
+
+pub(super) const WINDOW: &str = "0-breed";
+pub(super) const WINDOW_SIZE: Vec2 = Vec2::new(342.0, 496.0);
+const BOX: f32 = 118.0;
+const COLUMNS: [f32; 2] = [28.0, 194.0];
+const STEEDS_Y: f32 = 44.0;
+const PREVIEWS_Y: f32 = 262.0;
+const LINE_Y: f32 = 250.0;
+const ARROW: (Vec2, Vec2) = (Vec2::new(151.5, 89.0), Vec2::new(37.0, 27.5));
+/// The lineage's orb and bar, and in it the orb's middle and the bar's hollow.
+const BAR: (Vec2, Vec2) = (Vec2::new(68.0, 186.0), Vec2::new(262.0, 58.0));
+const ORB: Vec2 = Vec2::new(37.0, 27.0);
+const HOLLOW: (Vec2, Vec2) = (Vec2::new(54.0, 21.0), Vec2::new(190.0, 16.0));
+/// A colour's bar, its hollow a pixel in.
+const COLOUR: Vec2 = Vec2::new(100.0, 14.0);
+/// Red, blue and green, as the client paints and as players call them.
+const COLOURS: [&str; 3] = [
+    "data/interface/Style01/HorseUp/OrangeBarPic.dds",
+    "data/interface/Style01/HorseUp/GreenBarPic.dds",
+    "data/interface/Style01/HorseUp/YellowBarPic.dds",
+];
+const FAINT: [f32; 4] = kit::rgb(0x5c, 0x84, 0x98);
+const GAIN: [f32; 4] = kit::rgb(0x8c, 0xff, 0x7a);
+const WON: &str = "upequipwin";
+
+#[derive(Default)]
+pub(super) struct BreedUi {
+    /// The bag slots put in, and their stacks.
+    major: Option<(usize, Stack)>,
+    minor: Option<(usize, Stack)>,
+    won_at: Option<f64>,
+}
+
+impl Ui {
+    pub fn open_breed(&mut self) {
+        let opened = self.npc_opens_bag();
+        self.close_shop();
+        self.breed = Some(BreedUi::default());
+        self.bag = true;
+        self.shop_bag = opened;
+    }
+
+    /// The steeds asked for were bred: the major one stays for the next.
+    pub fn bred(&mut self, now: f64) {
+        self.sounds.push("sound/AddPoint.wav");
+        let bag = &self.inv.bag;
+        if let Some(b) = &mut self.breed {
+            b.major = (b.major).and_then(|(slot, _)| Some((slot, bag[slot]?)));
+            b.minor = None;
+            b.won_at = Some(now);
+        }
+    }
+
+    /// The major and the minor steed put in, if the bag still has them there.
+    fn breed_steeds(&self) -> [Option<(usize, Stack)>; 2] {
+        let lies = |put: Option<(usize, Stack)>| put.filter(|&(i, s)| self.inv.bag[i] == Some(s));
+        self.breed
+            .as_ref()
+            .map_or([None; 2], |b| [b.major, b.minor].map(lies))
+    }
+
+    /// The major steed bred, of its own breed and of the new one.
+    pub(super) fn breed_previews(&self) -> [Option<Stack>; 2] {
+        let [Some((_, major)), Some((_, minor))] = self.breed_steeds() else {
+            return [None; 2];
+        };
+        [false, true].map(|new| steed::breed(major, minor, new))
+    }
+
+    pub(super) fn breeding(&self, slot: usize) -> bool {
+        let put = self.breed_steeds();
+        put.iter().flatten().any(|&(i, _)| i == slot)
+    }
+
+    pub(super) fn over_breed(&self) -> bool {
+        self.hit(self.mouse)
+            .is_some_and(|k| k == WINDOW || k.starts_with("breed-"))
+    }
+
+    /// Puts bag slot `slot` in: into the box under the mouse, else the first empty one.
+    pub(super) fn breed_put(&mut self, slot: usize) {
+        let Some(stack) = self.inv.bag[slot].filter(|_| self.breed.is_some()) else {
+            return;
+        };
+        if self.offered(slot) || self.breeding(slot) {
+            return;
+        }
+        if !is_steed(stack.id) {
+            return self.refuse("breed_wrong_item");
+        }
+        let [major, minor] = self.breed_steeds();
+        let first = match self.hit(self.mouse) {
+            Some("breed-major") => true,
+            Some("breed-minor") => false,
+            _ => major.is_none(),
+        };
+        let put = Some((slot, stack));
+        let (major, minor) = if first { (put, minor) } else { (major, put) };
+        if steed::gives(steed_lineage(stack.id)).is_none() && !first {
+            return self.refuse("breed_minor_high");
+        }
+        if let (Some((_, major)), Some((_, minor))) = (major, minor)
+            && let Some(why) = steed::refuses(major, minor)
+        {
+            return self.refuse(why);
+        }
+        if let Some(b) = &mut self.breed {
+            (b.major, b.minor) = (major, minor);
+        }
+    }
+
+    pub(super) fn breed_click(&mut self, key: &str) {
+        match key {
+            "breed-close" => self.close_shop(),
+            "breed-major" => {
+                if let Some(b) = &mut self.breed {
+                    b.major = None;
+                }
+            }
+            "breed-minor" => {
+                if let Some(b) = &mut self.breed {
+                    b.minor = None;
+                }
+            }
+            "breed-original" | "breed-new" => {
+                let new = key == "breed-new";
+                if self.breed_previews()[usize::from(new)].is_some()
+                    && let [Some(major), Some(minor)] = self.breed_steeds()
+                {
+                    self.breed_ask = Some((major, minor, new));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn breed_item_under_mouse(&self) -> Option<Stack> {
+        let steeds = self.breed_steeds().map(|put| put.map(|(_, stack)| stack));
+        match self.hit(self.mouse)? {
+            "breed-major" => steeds[0],
+            "breed-minor" => steeds[1],
+            "breed-preview 0" => self.breed_previews()[0],
+            "breed-preview 1" => self.breed_previews()[1],
+            _ => None,
+        }
+    }
+
+    /// A box with `steed` in it and its name under it, or `word` where it would be.
+    fn breed_box(&mut self, pen: &mut Pen, key: &str, at: Vec2, word: &str, steed: Option<Stack>) {
+        let size = Vec2::splat(BOX);
+        self.item_well(pen, at, size);
+        pen.outline(at, size, kit::BRASS_DARK);
+        match steed {
+            Some(stack) => {
+                self.item_picture(pen, stack.id, at, size, 0.0);
+                let name = data::get().item(stack.id).map_or("", |i| i.name.as_str());
+                let middle = at + Vec2::new(BOX / 2.0, BOX + 11.0);
+                self.heading(pen, name, middle, (BOX + 20.0, 13.0), kit::CREAM);
+            }
+            None => self.heading(pen, data::text(word), at + BOX / 2.0, (100.0, 18.0), FAINT),
+        }
+        self.touch(key, at, size, true);
+    }
+
+    fn breed_colours(&self, pen: &mut Pen, at: Vec2, steed: Option<Stack>) {
+        let hollow = COLOUR - 2.0;
+        for (i, path) in COLOURS.into_iter().enumerate() {
+            let at = at + Vec2::Y * (17.0 * i as f32);
+            pen.outline(at, COLOUR, kit::BRASS_DARK);
+            pen.fill(at + 1.0, hollow, BLACK);
+            let Some(value) = steed.map(|s| steed::colour(s)[i]) else {
+                continue;
+            };
+            let share = f32::from(value) / 255.0;
+            // The paint is 96 × 12 of 128 × 16.
+            let uv = [0.0, 0.0, 0.75 * share, 0.625];
+            if pen.gfx.texture_size(path).is_some() {
+                let size = Vec2::new(hollow.x * share, hollow.y);
+                pen.f.quad(path, at + 1.0, size, uv, WHITE);
+            }
+            self.heading(
+                pen,
+                &value.to_string(),
+                at + COLOUR / 2.0,
+                (60.0, 11.0),
+                WHITE,
+            );
+        }
+    }
+
+    fn breed_lineage(&self, pen: &mut Pen, at: Vec2, steeds: [Option<Stack>; 2]) {
+        for (i, word) in ["breed_lineage", "breed_level"].into_iter().enumerate() {
+            let pos = at + Vec2::new(18.0, 198.0 + 17.0 * i as f32);
+            pen.text(&self.font, data::text(word), pos, PX, kit::CREAM);
+        }
+        let bar = at + BAR.0;
+        Self::art(pen, "lineage_bar", bar, BAR.1);
+        let Some(major) = steeds[0] else { return };
+        let lineage = steed_lineage(major.id);
+        let level = lineage.to_string();
+        self.heading(pen, &level, bar + ORB, (30.0, 18.0), kit::CREAM);
+        let Some(needed) = steed::needs(lineage) else {
+            return;
+        };
+        let gain = steeds[1].and_then(|s| steed::gives(steed_lineage(s.id)));
+        let (hollow, size) = (bar + HOLLOW.0, HOLLOW.1);
+        let path = COLOURS[0];
+        let share = |n: u32| (n as f32 / needed as f32).min(1.0);
+        for (progress, tint) in [
+            (major.progress + gain.unwrap_or(0), [1.0, 1.0, 1.0, 0.45]),
+            (major.progress, WHITE),
+        ] {
+            if pen.gfx.texture_size(path).is_some() {
+                let size = Vec2::new(size.x * share(progress), size.y);
+                let uv = [0.0, 0.0, 0.75 * share(progress), 0.625];
+                pen.f.quad(path, hollow, size, uv, tint);
+            }
+        }
+        let have = data::number(major.progress);
+        let plus = gain.map_or(String::new(), |n| format!(" +{}", data::number(n)));
+        let of = format!("{have}{plus} / {}", data::number(needed));
+        let color = if gain.is_some() { GAIN } else { WHITE };
+        self.heading(pen, &of, hollow + size / 2.0, (size.x - 8.0, 12.0), color);
+    }
+
+    pub(super) fn breed_window(
+        &mut self,
+        pen: &mut Pen,
+        effects: &mut crate::effect::EffectDb,
+        vfs: &Vfs,
+    ) {
+        let steeds = self.breed_steeds();
+        let Some(b) = &mut self.breed else { return };
+        [b.major, b.minor] = steeds;
+        let won_at = b.won_at;
+        let steeds = steeds.map(|put| put.map(|(_, stack)| stack));
+        let previews = self.breed_previews();
+        let Some(at) = self.at(WINDOW) else { return };
+        self.window(pen, at, WINDOW_SIZE);
+        self.touch(WINDOW, at, WINDOW_SIZE, false);
+        let middle = at + Vec2::new(WINDOW_SIZE.x / 2.0, 18.0);
+        self.heading(
+            pen,
+            data::text("breed_title"),
+            middle,
+            (250.0, 17.0),
+            arena::GOLD,
+        );
+        self.close_button(
+            pen,
+            "breed-close",
+            at + Vec2::new(WINDOW_SIZE.x - 27.0, 9.0),
+        );
+
+        let major_at = at + Vec2::new(COLUMNS[0], STEEDS_Y);
+        for (key, x, steed) in [
+            ("breed-major", COLUMNS[0], steeds[0]),
+            ("breed-minor", COLUMNS[1], steeds[1]),
+        ] {
+            let word = if x == COLUMNS[0] {
+                "breed_major"
+            } else {
+                "breed_minor"
+            };
+            self.breed_box(pen, key, at + Vec2::new(x, STEEDS_Y), word, steed);
+        }
+        Self::art(pen, "breed_arrow", at + ARROW.0, ARROW.1);
+        self.breed_lineage(pen, at, steeds);
+        let line = Vec2::new(WINDOW_SIZE.x - 32.0, pen.f.hairline());
+        pen.fill(at + Vec2::new(16.0, LINE_Y), line, kit::BRASS_DARK);
+
+        for (i, (x, steed)) in COLUMNS.into_iter().zip(previews).enumerate() {
+            let place = at + Vec2::new(x, PREVIEWS_Y);
+            let (key, word) = [
+                ("breed-original", "breed_original"),
+                ("breed-new", "breed_new"),
+            ][i];
+            self.breed_box(
+                pen,
+                &format!("breed-preview {i}"),
+                place,
+                "bless_preview",
+                steed,
+            );
+            let bars = place + Vec2::new((BOX - COLOUR.x) / 2.0, BOX + 24.0);
+            self.breed_colours(pen, bars, steed);
+            let look = if steed.is_some() { Look::Up } else { Look::Off };
+            let button = Vec2::new((BOX - arena::SMALL.x) / 2.0, BOX + 80.0);
+            let button = (place + button, arena::SMALL);
+            self.word_button(pen, key, button, data::text(word), look);
+        }
+        if let Some(since) = won_at {
+            let age = self.clock - since;
+            if effects.period(vfs, WON).is_some_and(|p| age < p) {
+                // Made for a box of 64.
+                let scale = BOX / 64.0;
+                effects.draw_screen(vfs, pen.gfx, pen.f, WON, major_at, scale, age, false);
+            } else if let Some(b) = &mut self.breed {
+                b.won_at = None;
+            }
+        }
+    }
+}

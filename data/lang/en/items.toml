@@ -5574,14 +5574,146 @@ name = "MaroonSteed"
 [red_steed]
 name = "RedSteed"
 
+[tawny_steed]
+name = "TawnySteed"
+
+[brown_steed]
+name = "BrownSteed"
+
+[pine_steed]
+name = "PineSteed"
+
+[khaki_steed]
+name = "KhakiSteed"
+
+[amber_steed]
+name = "AmberSteed"
+
+[yellow_steed]
+name = "YellowSteed"
+
 [golden_steed]
 name = "GoldenSteed"
+
+[plaid_steed]
+name = "PlaidSteed"
+
+[moon_steed]
+name = "MoonSteed"
+
+[misty_steed]
+name = "MistySteed"
+
+[beige_steed]
+name = "BeigeSteed"
+
+[ivory_steed]
+name = "IvorySteed"
 
 [snowy_steed]
 name = "SnowySteed"
 
+[grey_steed]
+name = "GreySteed"
+
+[star_steed]
+name = "StarSteed"
+
+[emerald_steed]
+name = "EmeraldSteed"
+
+[jade_steed]
+name = "JadeSteed"
+
+[rime]
+name = "Rime"
+
+[cobalt_steed]
+name = "CobaltSteed"
+
+[crystal_steed]
+name = "CrystalSteed"
+
+[diamond_steed]
+name = "DiamondSteed"
+
+[sapphire_steed]
+name = "SapphireSteed"
+
 [black_steed]
 name = "BlackSteed"
+
+[shadow_steed]
+name = "ShadowSteed"
+
+[marble_steed]
+name = "MarbleSteed"
+
+[lavender_steed]
+name = "LavenderSteed"
+
+[mauve_steed]
+name = "MauveSteed"
+
+[indigo_steed]
+name = "IndigoSteed"
+
+[purple_steed]
+name = "PurpleSteed"
+
+[passion]
+name = "Passion"
+
+[lilac_steed]
+name = "LilacSteed"
+
+[paisley_steed]
+name = "PaisleySteed"
+
+[pink_steed]
+name = "PinkSteed"
+
+[coral_steed]
+name = "CoralSteed"
+
+[sandy_steed]
+name = "SandySteed"
+
+[pearl_steed]
+name = "PearlSteed"
+
+[sunset_steed]
+name = "SunsetSteed"
+
+[charcoal_steed]
+name = "CharcoalSteed"
+
+[spitfire]
+name = "Spitfire"
+
+[frostbite]
+name = "Frostbite"
+
+[blazehoof]
+name = "Blazehoof"
+
+[spotted_steed]
+name = "SpottedSteed"
+
+[zebra]
+name = "Zebra"
+
+[white_steed]
+name = "WhiteSteed"
+
+[agate_steed]
+name = "AgateSteed"
+
+[nightmare]
+name = "Nightmare"
+
+[mortar_steed]
+name = "MortarSteed"
 
 [riding_crop]
 name = "RidingCrop"

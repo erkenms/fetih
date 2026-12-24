@@ -5,6 +5,9 @@ data/interface/Auction/FitPic.dds
 data/interface/ReturnEnter/ReturnEnterBG.dds
 data/interface/Style01/Action/DialogActBG.dds
 data/interface/Style01/Exercise/ExerciseClose.dds
+data/interface/Style01/HorseUp/GreenBarPic.dds
+data/interface/Style01/HorseUp/OrangeBarPic.dds
+data/interface/Style01/HorseUp/YellowBarPic.dds
 data/interface/Style01/Smallwindow/SmallwindowBG.dds
 data/interface/Style01/Task/PlusBtnClick.dds
 data/interface/Style01/Task/PlusBtnNormal.dds

@@ -30,6 +30,7 @@ mod bank;
 pub mod bar;
 mod bless;
 mod booth;
+mod breed;
 mod broadcast;
 pub mod cards;
 mod face;
@@ -229,7 +230,7 @@ const ROW_SNAP: f32 = 32.0;
 /// A row that has to jump (to the other side of the other row, say) glides there instead,
 /// easing out without overshoot; this fast, per second.
 const ROW_GLIDE: f32 = 16.0;
-const GROUPS: [(&str, &[&str]); 26] = [
+const GROUPS: [(&str, &[&str]); 27] = [
     ("gift", &["gift"]),
     ("heart", &["heart"]),
     ("402", &["402", "404", "530"]),
@@ -244,6 +245,7 @@ const GROUPS: [(&str, &[&str]); 26] = [
     ("broadcast", &["broadcast"]),
     ("212", &["212"]),
     ("426", &["426"]),
+    ("breed", &["breed"]),
     ("131", &["131", "132", "135", "163", "428", "451"]),
     ("258", &["258"]),
     ("152", &["152"]),
@@ -2192,6 +2194,9 @@ pub struct Ui {
     bless: Option<bless::BlessUi>,
     /// The bag slot whose stack is to be blessed.
     pub bless_ask: Option<(usize, Stack)>,
+    breed: Option<breed::BreedUi>,
+    /// The major and minor steed to breed, by bag slot, and whether for the new breed.
+    pub breed_ask: Option<((usize, Stack), (usize, Stack), bool)>,
     pub nobility: nobility::Nobility,
     pub gifts: gifts::Gifts,
     pub arena: arena::Arena,
@@ -2256,6 +2261,7 @@ impl Ui {
             ("0-noble", 0, (100., 50.), Vec2::new(684., 512.)),
             ("noble-amount", 0, (106., 161.), Vec2::new(105., 20.)),
             ("0-bank", 0, (32., 45.), Vec2::new(462., 524.)),
+            (breed::WINDOW, 0, (190., 60.), breed::WINDOW_SIZE),
             ("0-quest", 0, (292., 120.), Vec2::new(440., 312.)),
             ("bank-name", 0, (0., 0.), Vec2::new(103., 18.)),
             ("bank-silver", 0, (185., 0.), Vec2::new(119., 22.)),
@@ -2500,6 +2506,8 @@ impl Ui {
             face_pick: None,
             bless: None,
             bless_ask: None,
+            breed: None,
+            breed_ask: None,
             nobility: Default::default(),
             gifts: Default::default(),
             arena: Default::default(),
@@ -2957,6 +2965,9 @@ impl Ui {
         self.layer(pen, "0-212", Self::face_window);
         self.layer(pen, "0-426", |ui, pen| {
             ui.bless_window(pen, effects, models.0);
+        });
+        self.layer(pen, breed::WINDOW, |ui, pen| {
+            ui.breed_window(pen, effects, models.0);
         });
         self.layer(pen, "0-noble", |ui, pen| ui.noble_window(pen, woman));
         self.layer(pen, "0-gift", |ui, pen| ui.gift_window(pen, woman));
@@ -4641,7 +4652,7 @@ impl Ui {
     pub fn open_shop(&mut self, npc: u32, name: String, items: Vec<u32>, profession: Profession) {
         let opened = self.npc_opens_bag();
         self.close_bank();
-        self.bless = None;
+        (self.bless, self.breed) = (None, None);
         let shop = ShopUi {
             name,
             ..ShopUi::new(npc, items, profession)
@@ -4690,13 +4701,13 @@ impl Ui {
 
     pub fn close_shop(&mut self) {
         self.close_bank();
-        if self.shop.take().is_some() | self.bless.take().is_some() {
+        if self.shop.take().is_some() | self.bless.take().is_some() | self.breed.take().is_some() {
             self.release_shop_bag();
         }
     }
 
     pub fn shop_open(&self) -> bool {
-        self.bank.is_some() || self.shop.is_some() || self.bless.is_some()
+        self.bank.is_some() || self.shop.is_some() || self.bless.is_some() || self.breed.is_some()
     }
 
     fn shop_window(&mut self, pen: &mut Pen) {
@@ -5737,6 +5748,7 @@ impl Ui {
             .chain(seen.flatten().map(|s| s.id))
             .chain(offered.map(|(_, s)| s.id))
             .chain(goods)
+            .chain(self.breed_previews().into_iter().flatten().map(|s| s.id))
             .filter(|id| !self.item_meshes.contains_key(id))
             .collect();
         for id in ids {
@@ -6032,7 +6044,8 @@ impl Ui {
                 continue;
             }
             let pos = grid + cell_pos(i, COLUMNS) * GRID;
-            let locked = self.booth_locked(net::BankSlot::Bag(i)) || self.blessing(i);
+            let locked =
+                self.booth_locked(net::BankSlot::Bag(i)) || self.blessing(i) || self.breeding(i);
             self.grid_item(pen, stack, pos, false, locked);
         }
         if let Some(stack) = self.dragged()
@@ -6071,7 +6084,10 @@ impl Ui {
     /// Whether another window counts on where things in the bag lie.
     fn bag_in_use(&self) -> bool {
         (0..BAG).any(|i| {
-            self.offered(i) || self.blessing(i) || self.booth_locked(net::BankSlot::Bag(i))
+            self.offered(i)
+                || self.blessing(i)
+                || self.breeding(i)
+                || self.booth_locked(net::BankSlot::Bag(i))
         })
     }
 
@@ -6530,6 +6546,7 @@ impl Ui {
         let shown = (self.view_item_under_mouse())
             .or_else(|| self.trade_item_under_mouse())
             .or_else(|| self.bless_item_under_mouse())
+            .or_else(|| self.breed_item_under_mouse())
             .or_else(|| self.bank_item().map(|(_, stack)| stack));
         let (stack, price_line) = if let Some((stack, asked)) = self.booth_item_under_mouse() {
             (stack, Some(price(asked)))
@@ -6632,7 +6649,14 @@ impl Ui {
                 rules::gear::steed_speed_percent(id).to_string(),
             );
             horse("tip_vigor", rules::gear::steed_max_vigor(id).to_string());
-            horse("tip_lineage", rules::gear::steed_lineage(id).to_string());
+            let lineage = rules::gear::steed_lineage(id);
+            let progress = rules::steed::needs(lineage).map_or(String::new(), |needed| {
+                let [have, needed] = [stack.progress, needed].map(data::number);
+                format!(" ({have} / {needed})")
+            });
+            horse("tip_lineage", format!("{lineage}{progress}"));
+            let colour = rules::steed::colour(stack).map(|c| c.to_string());
+            horse("tip_colour", colour.join(" / "));
         }
         if rules::gear::is_crop(id) {
             let bonus = rules::gear::crop_lineage_bonus(id);
@@ -6932,6 +6956,12 @@ impl Ui {
             self.bless_put(i);
             return Hit::Handled;
         }
+        if let Spot::Bag(i) = from
+            && self.over_breed()
+        {
+            self.breed_put(i);
+            return Hit::Handled;
+        }
         if let (Spot::Bag(i), Some("137-1141")) = (from, self.hit(self.mouse))
             && let Some(agreed) = self.trade.as_ref().map(|t| t.agreed)
         {
@@ -7123,6 +7153,10 @@ impl Ui {
                 self.bless_put(slot);
                 return Hit::Click;
             }
+            if self.breed.is_some() && rules::gear::is_steed(id) {
+                self.breed_put(slot);
+                return Hit::Click;
+            }
             if let Some(hit) = self.use_bagged(slot, id) {
                 return hit;
             }
@@ -7153,6 +7187,7 @@ impl Ui {
             Some("bank") => self.bank_click(key),
             Some("face") => self.face_click(key),
             Some("426") => self.bless_click(key),
+            Some("breed") => self.breed_click(key),
             _ => return self.arena_click(key),
         }
         true
