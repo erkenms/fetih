@@ -5163,8 +5163,8 @@ impl Game {
         let hung = |head: Vec2| Vec2::new(head.x - snap(bar.x * dpi / 2.0), head.y);
         if !hide_tags {
             let hero = &self.hero;
-            let hero = (!hero.dead())
-                .then(|| (&self.ui.chat_bubble, hero.bubble_world_pos(), hero.dir()));
+            let hero =
+                (!hero.dead()).then(|| (&self.ui.chat_bubble, hero.bubble_world_pos(), hero.dir()));
             let peers = (self.online.peers.iter())
                 .filter(|p| !p.hero.dead())
                 .map(|p| (&p.bubble, p.hero.bubble_world_pos(), p.hero.dir()));
