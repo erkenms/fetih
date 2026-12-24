@@ -134,13 +134,13 @@ fn water_coverage(art: &str, width: usize, cells: &[tq::map::Cell]) -> Vec<u8> {
         .iter()
         .map(|c| match (c.surface, art) {
             (1, _) | (15, "island") => 255,
-            (0, "brave") => 192,
+            (0, "brave") | (19, "woods") => 192,
             (3, "island" | "p-arena") | (0, "desert") | (12, "faction") if c.access != 0 => 192,
             _ => 0,
         })
         .collect();
     span_bridges(width, cells, &mut water);
-    if !matches!(art, "desert" | "brave" | "faction" | "p-arena") {
+    if !matches!(art, "desert" | "brave" | "faction" | "p-arena" | "woods") {
         return water;
     }
     let mut land = Vec::new();
@@ -170,6 +170,14 @@ fn water_coverage(art: &str, width: usize, cells: &[tq::map::Cell]) -> Vec<u8> {
             if water.get(j) == Some(&192) {
                 water[j] = 0;
                 land.push(j);
+            }
+        }
+    }
+    // The narrow inlet at (361, 208) fails the shader's wide blue-area test.
+    if art == "woods" {
+        for coverage in &mut water {
+            if *coverage == 192 {
+                *coverage = 255;
             }
         }
     }
@@ -1534,11 +1542,13 @@ pub(crate) mod tests {
             surface: 1,
             ..Default::default()
         };
-        for (art, surface, access) in [
-            ("desert", 0, 1),
-            ("brave", 0, 0),
-            ("faction", 12, 1),
-            ("p-arena", 3, 1),
+        for (art, surface, access, coverage) in [
+            ("desert", 0, 1, 192),
+            ("brave", 0, 0, 192),
+            ("woods", 19, 0, 255),
+            ("woods", 19, 1, 255),
+            ("faction", 12, 1, 192),
+            ("p-arena", 3, 1, 192),
         ] {
             let mut cells = [water; 25];
             let gap = tq::map::Cell {
@@ -1547,7 +1557,7 @@ pub(crate) mod tests {
                 altitude: 0,
             };
             cells[11..14].fill(gap);
-            assert_eq!(&water_coverage(art, 5, &cells)[11..14], &[192; 3]);
+            assert_eq!(&water_coverage(art, 5, &cells)[11..14], &[coverage; 3]);
             cells[13].surface = 9;
             assert_eq!(&water_coverage(art, 5, &cells)[11..14], &[0; 3]);
             cells[13..15].fill(gap);
