@@ -1751,12 +1751,10 @@ impl Game {
         let (body, hair) = (self.hero.body, self.hero.hair);
         let alternate = rules::hero::look(&self.ui.inv.alternate(), body, hair);
         let looks = [self.hero_look(), alternate];
-        for (model, look) in [&mut self.model, &mut self.alt_model]
-            .into_iter()
-            .zip(looks)
-        {
+        for (i, look) in looks.into_iter().enumerate() {
             match Model::load(&self.vfs, &self.db, &look) {
-                Ok(loaded) => *model = loaded,
+                Ok(loaded) if i == 0 => self.hero.replace_model(&mut self.model, loaded),
+                Ok(loaded) => self.alt_model = loaded,
                 Err(err) => eprintln!("hero appearance: {err:#}"),
             }
         }
@@ -4126,8 +4124,7 @@ impl Game {
             p.model.ready = None;
             if in_view(p.hero.pos) {
                 roles.push((p.hero.visual_cell(w), Role::Peer(i)));
-                let pose = p.hero.pose(now, &mut p.model, &self.db);
-                skins.push((&mut p.model, pose));
+                skins.push(p.hero.draw_pose(now, &mut p.model, &self.db, w));
             }
         }
         for (i, n) in self.online.npcs.iter_mut().enumerate() {
@@ -4850,7 +4847,7 @@ impl Game {
                                 }
                                 _ => unreachable!(),
                             };
-                        let mut pose = hero.pose(now, model, &self.db);
+                        let (model, mut pose) = hero.draw_pose(now, model, &self.db, w);
                         let first = f.counts().0;
                         f.glow = flare;
                         let layer = if effects.invisible {
@@ -5625,12 +5622,9 @@ impl Game {
         }
     }
 
-    /// The steed goes the moment its rider is off it, in a puff of dust.
     fn steed_leaves(&mut self, now: f64) {
-        self.spawn_dust_burst(self.hero.pos, 7, 26.0, now);
-        self.hero.mounted = false;
-        self.hero.begin_dismount_hop(now);
-        self.hero.clear_mount_state();
+        self.spawn_dust_burst(self.hero.pos, 4, 26.0, now + 430.0);
+        self.hero.show_mounted(false, now, &self.world);
         self.refresh_model();
         self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
     }
@@ -5695,10 +5689,8 @@ impl Game {
 
     /// The steed comes under the hero.
     fn get_on(&mut self, now: f64) {
-        self.hero.wait_dismount = false;
-        self.hero.mounted = true;
-        self.hero.begin_mount(now, &self.world);
-        self.spawn_dust_burst(self.hero.pos, 7, 26.0, now);
+        self.hero.show_mounted(true, now, &self.world);
+        self.spawn_dust_burst(self.hero.pos, 5, 26.0, now + 310.0);
         self.refresh_model();
         self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
     }

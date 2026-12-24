@@ -822,7 +822,6 @@ impl Select {
                     upper: None,
                     mount: None,
                     mount_blend: None,
-                    body_tilt: None,
                     mount_offset: None,
                     fade: None,
                 };

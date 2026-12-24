@@ -1808,8 +1808,8 @@ impl Game {
                     && let Some(model) = model(&self.db, look)
                 {
                     p.hero.body = look.body;
-                    p.model = model;
                     p.hero.show_mounted(look.mount.is_some(), now, &self.world);
+                    p.hero.replace_model(&mut p.model, model);
                     if look.is_ghost() {
                         p.hero.haunt(now);
                     }

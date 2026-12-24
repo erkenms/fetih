@@ -31,9 +31,10 @@ const JUMP: u32 = 130;
 /// A strong steed's charge.
 const CHARGE: u32 = 713;
 /// Clips kept beside those of the client's actions: a held figure's stand, unarmed so that
-/// crossed arms and raised spears open up, and a rider's jump off the horse.
+/// crossed arms and raised spears open up, and the rider's motions on foot.
 const HOLD: u32 = u32::MAX;
-const AIR_JUMP: u32 = u32::MAX - 1;
+const ON_FOOT: u32 = 1 << 31;
+const VAULT: u32 = u32::MAX - 1;
 
 /// `npc.ini` `[NpcType<look>]`.
 #[derive(Default)]
@@ -640,13 +641,48 @@ impl Model {
         });
     }
 
+    pub fn has_mount(&self) -> bool {
+        self.mount_id.is_some()
+    }
+
+    pub fn vault(
+        &mut self,
+        db: &RoleDb,
+        action: u32,
+        offset: &mut MountOffset,
+        weight: f32,
+        phase: f32,
+    ) {
+        // The unarmed jump tucks the knees without the weapon-specific somersault.
+        let jump = self.clips.entry(VAULT).or_insert_with(|| {
+            let tracks = motions(&db.vfs, db.motion_path(self.look, 0, JUMP, None)?)?;
+            Some(Clip {
+                frames: longest(&tracks)?,
+                tracks,
+                ..Clip::default()
+            })
+        });
+        let last = jump.as_ref().map_or(0, |c| c.frames.saturating_sub(1)) as f32;
+        self.clip(&db.vfs, db, action);
+        if offset.seat == 0.0 {
+            self.load_on_foot(&db.vfs, db, action);
+        }
+        let weight = weight * (1.0 - offset.seat);
+        offset.rider_blend = Some((VAULT, last * phase, weight));
+    }
+
+    fn load_on_foot(&mut self, vfs: &Vfs, db: &RoleDb, action: u32) {
+        let key = ON_FOOT | action;
+        if self.mount_id.is_some() && !self.clips.contains_key(&key) {
+            let clip = self.read_clip(vfs, db, action, None);
+            self.clips.insert(key, clip);
+        }
+    }
+
     /// Loads the unmounted jump clip so classes that somersault (ninja, monk, pirate)
     /// finish their flip cleanly when mounting in mid-air.
     pub fn ensure_air_jump_clip(&mut self, vfs: &Vfs, db: &RoleDb) {
-        if self.mount_id.is_some() && !self.clips.contains_key(&AIR_JUMP) {
-            let clip = self.read_clip(vfs, db, JUMP, None);
-            self.clips.insert(AIR_JUMP, clip);
-        }
+        self.load_on_foot(vfs, db, JUMP);
     }
 
     pub fn weapon_grip(&self, pose: &Pose, left: bool) -> Option<Vec2> {
@@ -690,8 +726,11 @@ impl Model {
         let stand = self.have(STAND);
         let shows = |&(_, _, w): &(u32, f32, f32)| w > 0.001;
         let drop = pose.mount_offset.filter(|_| !self.mount.is_empty());
-        let air = drop.and_then(|m| self.have(AIR_JUMP).filter(|_| m.unmounted_rider));
-        let rider = air.or(clip);
+        let air = drop.and_then(|m| self.have(ON_FOOT | JUMP).filter(|_| m.unmounted_rider));
+        let foot = drop
+            .filter(|m| m.seat == 0.0)
+            .and_then(|_| self.have(ON_FOOT | pose.action));
+        let rider = air.or(foot).or(clip);
         let hold = self.dangle.and_then(|_| self.have(HOLD));
         let frame = if hold.is_some() { 0.0 } else { pose.frame };
         // Mount drops and held figures pose themselves; a cast overlay already blends.
@@ -701,8 +740,7 @@ impl Model {
                 self.have(from.0).map(|c| (c, from.1, from.2))
             }
             (_, Some(from)) if shows(&from) => self
-                .have(AIR_JUMP)
-                .filter(|_| from.0 == JUMP)
+                .have(ON_FOOT | from.0)
                 .or(self.have(from.0))
                 .map(|c| (c, from.1, from.2)),
             _ => None,
@@ -742,7 +780,12 @@ impl Model {
                 let seat = view.transform_point3(root.w_axis.truncate());
                 saddle = (-seat.z * pose.scale).max(0.0);
             } else {
-                body_root = root;
+                body_root = blend_mat(
+                    root,
+                    Mat4::IDENTITY,
+                    drop.map_or(0.0, |m| 1.0 - m.seat),
+                    None,
+                );
             }
             skins.extend(self.mount.iter().filter(|sm| !sm.dummy).map(|sm| Skin {
                 sm,
@@ -886,11 +929,7 @@ impl Model {
                 * Mat4::from_rotation_x(-pitch.to_radians())
                 * Mat4::from_translation(Vec3::new(0.0, 0.0, height))
         };
-        let (pitch, roll) = match drop {
-            Some(m) => (m.rider_pitch, m.rider_roll),
-            None if self.mount.is_empty() => pose.body_tilt.unwrap_or_default(),
-            None => (0.0, 0.0),
-        };
+        let (pitch, roll) = drop.map_or((0.0, 0.0), |m| (m.rider_pitch, m.rider_roll));
         let horse_lean = lean(38.0, drop.map_or(0.0, |m| m.horse_pitch), 0.0);
         let rider_lean = lean(42.0, pitch, roll);
         // Skin each textured submesh once and reuse its world vertices for both shadow and lit passes.
@@ -903,6 +942,23 @@ impl Model {
             if let Some((from, f, w)) = s.from {
                 sample_skin(Some(from), f, initial, others);
                 blend_bones(&sm.joints, bones, others, w);
+            }
+            if s.of == Of::Body
+                && let Some(m) = drop.filter(|m| m.bend > 0.0)
+                && let Some(rig) = Rig::of(bones.len())
+            {
+                let pivots = bone_pivots(sm, bones.len());
+                let hips = HipTurn {
+                    yaw: 0.0,
+                    rot: Mat4::IDENTITY,
+                    legs: HipTurn::legs(sm, rig, &pivots, &[]),
+                };
+                others.clone_from(bones);
+                hips.apply_legs(
+                    others,
+                    bones,
+                    m.bend / (pose.scale * TILT_DEG.to_radians().cos()),
+                );
             }
             if let (Some(c), Some(over)) = (&cast, s.cast) {
                 sample_skin(Some(over), c.frame, initial, others);
@@ -955,7 +1011,7 @@ impl Model {
                     ),
                     Some(_) => (pose.feet, pose.ground + rider_lift, rider_lift, 1.0),
                 };
-                if alpha <= 0.0 || shadow && alpha < 0.25 {
+                if alpha <= 0.0 {
                     continue;
                 }
                 let bias = if s.of == Of::Head && !shadow {
@@ -968,11 +1024,7 @@ impl Model {
                 } else {
                     0.0
                 };
-                let (rise, alpha) = if shadow {
-                    (pose.ground, 1.0)
-                } else {
-                    (lift, alpha)
-                };
+                let rise = if shadow { pose.ground } else { lift };
                 let screen = |q: Vec3A, uv: Vec2, shade: f32| Vertex {
                     pos: [
                         feet.x + q.x * pose.scale,
@@ -1692,7 +1744,7 @@ impl<'a> Cast<'a> {
                     *lb = turn.rot * *lb;
                 }
             }
-            turn.apply_legs(&lower, bones);
+            turn.apply_legs(&lower, bones, 0.0);
         }
         for j in sm.joints.iter().filter(|j| j.bone < upper.len()) {
             let w = self.rig.upper_weight(j.bone, self.over.w);
@@ -1776,11 +1828,19 @@ impl HipTurn {
         }
         let mut still = Vec::new();
         sample_skin(stand, 0.0, sm.mesh.initial, &mut still);
-        let legs = rig.legs.clone().map(|bones| {
+        Some(Self {
+            yaw,
+            rot: rot_around(waist, Vec3::Z, yaw),
+            legs: Self::legs(sm, rig, pivots, &still),
+        })
+    }
+
+    fn legs(sm: &SubMesh, rig: &Rig, pivots: &[Option<Vec3>], still: &[Mat4]) -> [Leg; 2] {
+        rig.legs.clone().map(|bones| {
             let [thigh, calf, foot] = [THIGH, CALF, FOOT].map(|i| bones.start + i);
             let hip = joint_pivot(sm, &[rig.pelvis, rig.pelvis_hi], thigh, pivots);
             let ankle = joint_pivot(sm, &[calf], foot, pivots);
-            let stand = if still.len() == over.to.len() {
+            let stand = if still.len() == pivots.len() {
                 still[calf].transform_point3(ankle) - still[thigh].transform_point3(hip)
             } else {
                 Vec3::ZERO
@@ -1792,16 +1852,11 @@ impl HipTurn {
                 stand: stand.truncate(),
                 bones,
             }
-        });
-        Some(Self {
-            yaw,
-            rot: rot_around(waist, Vec3::Z, yaw),
-            legs,
         })
     }
 
     /// Turns each leg with the pelvis while keeping the foot stride aligned with travel via 2-bone IK.
-    fn apply_legs(&self, lower: &[Mat4], out: &mut [Mat4]) {
+    fn apply_legs(&self, lower: &[Mat4], out: &mut [Mat4], lift: f32) {
         let turn = Vec2::from_angle(self.yaw);
         // Compact the step smoothly when turned sideways so crossover/shuffle steps look grounded.
         let stride_scale = 0.55 + 0.45 * turn.x.abs();
@@ -1814,7 +1869,7 @@ impl HipTurn {
 
             let swing = (ankle_lo - hip_lo).truncate() - leg.stand;
             let foot = hip_new.truncate() + turn.rotate(leg.stand) + swing * stride_scale;
-            let to_ankle = foot.extend(ankle_lo.z) - hip_new;
+            let to_ankle = foot.extend(ankle_lo.z - lift) - hip_new;
 
             let len1 = (knee_lo - hip_lo).length();
             let len2 = (ankle_lo - knee_lo).length();
@@ -2410,6 +2465,8 @@ pub struct MountOffset {
     pub rider_pitch: f32,
     /// Rider side tilt in degrees.
     pub rider_roll: f32,
+    pub bend: f32,
+    pub seat: f32,
     /// Optional full-body rider skeletal cross-fade: `(from_action, from_frame, weight)`.
     pub rider_blend: Option<(u32, f32, f32)>,
     /// Keep the unmounted jump clip (grounded root) so somersaults finish cleanly before seating.
@@ -2428,6 +2485,8 @@ impl Default for MountOffset {
             rider_lift: 0.0,
             rider_pitch: 0.0,
             rider_roll: 0.0,
+            bend: 0.0,
+            seat: 1.0,
             rider_blend: None,
             unmounted_rider: false,
             drop_t: 1.0,
@@ -2476,8 +2535,6 @@ pub struct Pose {
     pub mount: Option<(u32, f32)>,
     /// Optional mount skeletal cross-fade: `(from_action, from_frame, weight)`.
     pub mount_blend: Option<(u32, f32, f32)>,
-    /// Optional unmounted body tilt `(pitch_deg, roll_deg)` for weighty dismount landings.
-    pub body_tilt: Option<(f32, f32)>,
     /// Optional independent mount placement while a rider drops onto it from mid-air.
     pub mount_offset: Option<MountOffset>,
     /// The clip it just left `(action, frame, weight)`, faded out over the new one so a change
@@ -2499,7 +2556,6 @@ impl Default for Pose {
             upper: None,
             mount: None,
             mount_blend: None,
-            body_tilt: None,
             mount_offset: None,
             fade: None,
         }

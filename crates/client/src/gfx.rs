@@ -5182,7 +5182,7 @@ fn shade(coverage: f32) -> vec4<f32> {
 @fragment
 fn fs_shadow(i: Out) -> @location(0) vec4<f32> {
     if (textureSample(tex, smp, i.uv).a < 0.1) { discard; }
-    return shade(1.0);
+    return shade(i.color.a);
 }
 
 // Cumulative coverage up to four heights. Max blending keeps the lowest
@@ -5190,7 +5190,7 @@ fn fs_shadow(i: Out) -> @location(0) vec4<f32> {
 @fragment
 fn fs_silhouette(i: Out) -> @location(0) vec4<f32> {
     if (textureSample(tex, smp, i.uv).a < 0.1) { discard; }
-    return saturate(vec4<f32>(1.0, 2.0, 3.0, 4.0) - i.color.r * 3.0);
+    return i.color.a * saturate(vec4<f32>(1.0, 2.0, 3.0, 4.0) - i.color.r * 3.0);
 }
 
 // Each band gets its own Gaussian. The ground is seen at half height.
