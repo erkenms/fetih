@@ -9,6 +9,7 @@ pub mod pk;
 pub mod skill;
 pub mod status;
 pub mod steed;
+pub mod stroke;
 pub mod tree;
 
 #[cfg(test)]

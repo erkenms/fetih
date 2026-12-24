@@ -7,7 +7,8 @@ use glam::{IVec2, Vec2};
 use crate::monster::Rng;
 use crate::role::{self, Model, Pose, ROLE_SCALE, RoleDb, UpperPose, facing, turn};
 use crate::skill::Skill;
-use crate::world::{self, Body, GAP, JUMP_RANGE, World};
+use crate::world::{self, Body, GAP, JUMP_RANGE, World, cells_between};
+use rules::stroke::Stroke;
 
 pub const STAND: u32 = 100;
 /// `CRole::WalkSwitchFoot`: each step changes foot, left (110) then right (111).
@@ -70,6 +71,15 @@ const STRIDE_HOLD_MS: f64 = 120.0;
 /// On the move, a change of pace (walk and run, gallop and charge, haste coming or going) eases
 /// in with this time constant (ms) rather than at once; setting off from still is at once.
 const PACE_EASE_MS: f32 = 80.0;
+
+/// A blow that touches holds its clip still this long: the blade bites.
+const HIT_STOP_MS: f64 = 50.0;
+/// The quickest a wind-up's frames go by, in ms each.
+const WINDUP_FRAME_MS: f32 = 15.0;
+/// How quickly a body comes back to its feet when a lunge is cut short, and a scythe's chain is
+/// drawn in.
+const LEAN_BACK_MS: f32 = 90.0;
+const CHAIN_BACK_MS: f32 = 140.0;
 
 /// What the roles round it did to a step.
 #[derive(Clone, Copy, PartialEq)]
@@ -146,6 +156,7 @@ enum Act {
         ms: f32,
         hold: f32,
         pace: Pace,
+        lunge: Lunge,
     },
     Dash {
         action: u32,
@@ -182,8 +193,19 @@ impl Act {
             ms,
             hold,
             pace: Pace::PLAIN,
+            lunge: Lunge::default(),
         }
     }
+}
+
+/// How a blow gets to its foe where its clip alone would fall short or go too far.
+#[derive(Clone, Copy, Default)]
+struct Lunge {
+    /// Where the body was drawn off its feet as it began, and where it is as the blow lands.
+    from: Vec2,
+    to: Vec2,
+    /// Where a scythe's chain is drawn out to, off its hero on the ground.
+    tip: Option<Vec2>,
 }
 
 /// A cast drawn over the hero's way.
@@ -201,26 +223,32 @@ struct Overlay {
 #[derive(Clone, Copy)]
 struct Pace {
     /// Where else it is before: at so many ms, on what frame.
-    first: &'static [(f32, f32)],
+    first: [(f32, f32); 3],
     strike: f32,
     ms: f32,
     after: f32,
+    /// When a blow touches, and how long it then stops.
+    touch: f32,
+    stop: f32,
 }
 
 impl Pace {
     const PLAIN: Self = Self {
-        first: &[],
+        first: [(0.0, 0.0); 3],
         strike: 0.0,
         ms: 0.0,
         after: ATTACK_FRAME_MS,
+        touch: 0.0,
+        stop: 0.0,
     };
 
     fn frame(self, age: f32) -> f32 {
+        let age = age.min(self.touch).max(age - self.stop);
         if age >= self.ms {
             return self.strike + (age - self.ms) / self.after;
         }
         let mut from = (0.0, 0.0);
-        for &(ms, frame) in self.first.iter().chain(&[(self.ms, self.strike)]) {
+        for (ms, frame) in self.first.into_iter().chain([(self.ms, self.strike)]) {
             if age < ms {
                 return from.1 + (frame - from.1) * (age - from.0) / (ms - from.0);
             }
@@ -240,14 +268,14 @@ impl Pace {
             }),
             // It throws until frame 17 and holds the scythe out to 23.
             DRAG => Some(Self {
-                first: &[
+                first: [
                     (0.0, 8.0),
                     (DRAG_OUT_MS as f32, 17.0),
                     (DRAG_PULL_MS as f32, 23.0),
                 ],
                 strike: 27.0,
                 ms: (DRAG_PULL_MS + DRAG_SWING_MS) as f32,
-                after: ATTACK_FRAME_MS,
+                ..Self::PLAIN
             }),
             _ => None,
         }
@@ -257,34 +285,6 @@ impl Pace {
 /// Bloody Scythe's and Mortal Drag's clips.
 const WHIRL: u32 = 932;
 const DRAG: u32 = 933;
-
-/// The frame a melee swing's weapon gets to its target on, read off each clip as drawn: men
-/// and women (`look` 1 and 2) swing the same weapon differently.
-fn strike_frame(stance: u32, look: u32, action: u32) -> f32 {
-    let (women, men) = match stance {
-        0 => ([18, 7, 6], [12, 8, 9]),
-        420 | 421 | 742 => ([11, 16, 15], [12, 10, 17]),
-        450 | 460 => ([15, 17, 6], [9, 13, 5]),
-        400..490 => ([8, 5, 8], [9, 13, 5]),
-        490 => ([6, 9, 8], [10, 10, 14]),
-        511 => ([9, 6, 21], [9, 6, 21]),
-        510 | 540 => ([17, 18, 20], [25, 17, 18]),
-        530..=580 => ([6, 13, 13], [7, 13, 25]),
-        601 => ([10, 15, 12], [11, 15, 12]),
-        610 | 673 => ([6, 6, 4], [6, 6, 4]),
-        620..630 => ([13, 11, 16], [12, 20, 16]),
-        672 => ([8, 13, 14], [16, 6, 16]),
-        674 => ([8, 6, 8], [8, 6, 8]),
-        675 => ([11, 8, 7], [11, 8, 7]),
-        678 => ([8, 6, 7], [8, 6, 7]),
-        679 => ([8, 8, 7], [8, 8, 7]),
-        699 => ([9, 9, 11], [10, 9, 12]),
-        740..760 => ([8, 5, 8], [13, 10, 8]),
-        _ => ([9, 9, 8], [6, 7, 6]),
-    };
-    let clips: [u8; 3] = if look < 3 { women } else { men };
-    f32::from(clips[(action.max(401) as usize - 401) % 3])
-}
 
 // CRole::Emotion transitions cool, sit and lie down to looping clips.
 /// The "Cool" action, which `cool` goes with.
@@ -424,6 +424,9 @@ pub struct Hero {
     /// Where the model is turning to.
     aim: f32,
     act: Act,
+    /// How far off its feet a lunge has its body drawn, in world pixels.
+    lean: Vec2,
+    /// When the first of three blows lands, its clip, and how far apart they are.
     combo: Option<(f64, u32, f64)>,
     last_attack: Option<(f64, u32)>,
     last_battle: Option<f64>,
@@ -579,6 +582,7 @@ impl Hero {
         self.cell = cell;
         self.pos = world.cell_to_world(cell);
         self.act = Act::Stand { since: now };
+        self.lean = Vec2::ZERO;
         self.halt();
         self.queued_turn = None;
         self.lift = h + self.fly_height;
@@ -1126,16 +1130,56 @@ impl Hero {
         } else {
             facing(target - self.pos)
         };
-        (action, self.swing(now, action, aim, gap, db, model))
+        let far = cells_between(self.pos, target);
+        (action, self.swing(now, action, (aim, far), gap, db, model))
     }
 
-    /// Swings as `action`, facing `aim` degrees, the next swing `gap` ms off: the clip strikes
-    /// as the blow lands and ends by the next. Returns when it lands.
+    /// How a blow gets to a foe `far` cells away, `aim` degrees round.
+    fn lunge(&self, stroke: Stroke, (aim, far): (f32, f32), stance: u32) -> Lunge {
+        let way = Vec2::from_angle(-(aim + 270.0).to_radians()) * rules::skill::CELL;
+        let short = stroke.meet(far, rules::skill::SWING_MS).lunge;
+        // A scythe's hero goes half the way, and its chain the rest.
+        let chain = stance == rules::stroke::SCYTHE && short > 0.0;
+        let ahead = if chain { short / 2.0 } else { short };
+        Lunge {
+            from: self.lean,
+            to: way * ahead * Vec2::new(1.0, 0.5),
+            tip: chain.then_some(way * (far - ahead)),
+        }
+    }
+
+    /// Keeps a blow under way on its foe, now at `target`.
+    pub fn follow_foe(&mut self, now: f64, target: Vec2, model: &Model) {
+        let Act::Attack {
+            action,
+            start,
+            hold,
+            lunge: Lunge { from, .. },
+            ..
+        } = self.act
+        else {
+            return;
+        };
+        if now - start >= f64::from(hold) || target == self.pos {
+            return;
+        }
+        let stance = model.stance();
+        let at = (facing(target - self.pos), cells_between(self.pos, target));
+        let to = self.lunge(rules::stroke::of(stance, model.look(), action), at, stance);
+        self.face(at.0);
+        if let Act::Attack { lunge, .. } = &mut self.act {
+            *lunge = Lunge { from, ..to };
+        }
+    }
+
+    /// Swings as `action` at a foe `aim` degrees round and `far` cells away, the next swing `gap`
+    /// ms off: it touches it as the blow lands, and the clip ends by the next. Returns when it
+    /// lands.
     pub fn swing(
         &mut self,
         now: f64,
         action: u32,
-        aim: f32,
+        (aim, far): (f32, f32),
         gap: f64,
         db: &RoleDb,
         model: &mut Model,
@@ -1145,35 +1189,58 @@ impl Hero {
         self.settle = way;
         self.face(aim);
         self.last_battle = Some(now);
-        let (strike, hit) = match model.stance() {
-            500 => (DRAW_FRAME, rules::skill::DRAW_MS),
+        let shot = |strike, ms| {
+            let ms = rules::skill::hit_ms(ms, gap) as f32;
+            let pace = Pace {
+                strike,
+                ms,
+                touch: ms,
+                ..Pace::PLAIN
+            };
+            (pace, f64::from(ms), Lunge::default())
+        };
+        let (pace, hit, lunge) = match model.stance() {
+            500 => shot(DRAW_FRAME, rules::skill::DRAW_MS),
             // Throwing knives, two or one.
-            676 | 677 => (
+            676 | 677 => shot(
                 rules::skill::THROW_MS as f32 / ATTACK_FRAME_MS,
                 rules::skill::THROW_MS,
             ),
-            stance => (
-                strike_frame(stance, model.look(), action),
-                rules::skill::BLOW_MS,
-            ),
+            stance => {
+                let stroke = rules::stroke::of(stance, model.look(), action);
+                let met = stroke.meet(far, gap);
+                let windup = met.windup as f32;
+                // A long wind-up is joined late, and slows before the blade starts forward.
+                let from = (stroke.start - windup / WINDUP_FRAME_MS).max(0.0);
+                let drawn = from + (stroke.start - from) * 0.75;
+                let pace = Pace {
+                    first: [(0.0, from), (windup * 0.5, drawn), (windup, stroke.start)],
+                    strike: stroke.strike,
+                    ms: met.full as f32,
+                    after: ATTACK_FRAME_MS,
+                    touch: met.ms as f32,
+                    stop: rules::skill::hit_ms(HIT_STOP_MS, gap) as f32,
+                };
+                (pace, met.ms, self.lunge(stroke, (aim, far), stance))
+            }
         };
-        let hit = rules::skill::hit_ms(hit, gap);
         let frames = model.frames(&db.vfs, db, action) as f32;
-        let strike = strike.min(frames - 1.0);
+        let strike = pace.strike.min(frames - 1.0);
         let left = frames - strike;
-        let after = ATTACK_FRAME_MS.min((gap - hit) as f32 / left);
+        let struck = pace.ms + pace.stop;
+        let after = ATTACK_FRAME_MS.min((gap as f32 - struck) / left);
         if !self.airborne() {
             self.act = Act::Attack {
                 action,
                 start: now,
-                ms: hit as f32 + left * after,
+                ms: struck + left * after,
                 hold: hit as f32,
                 pace: Pace {
                     strike,
-                    ms: hit as f32,
                     after,
-                    ..Pace::PLAIN
+                    ..pace
                 },
+                lunge,
             };
         }
         hit
@@ -1220,6 +1287,7 @@ impl Hero {
                 ms: ms.max(root as f32),
                 hold: root as f32,
                 pace,
+                lunge: Lunge::default(),
             };
         }
         ms
@@ -1379,6 +1447,26 @@ impl Hero {
     ) -> Option<u32> {
         let elapsed = (now - std::mem::replace(&mut self.last_update, now)).max(0.0) as f32;
         let dt = elapsed.min(50.0);
+        self.lean = match self.act {
+            Act::Attack {
+                start,
+                ms,
+                hold,
+                pace,
+                lunge,
+                ..
+            } => {
+                let age = (now - start) as f32;
+                let (sets_off, struck) = (pace.first[1].0, hold + pace.stop);
+                if age < struck {
+                    let t = smooth((age - sets_off) / (hold - sets_off).max(1.0));
+                    lunge.from.lerp(lunge.to, t)
+                } else {
+                    lunge.to * (1.0 - smooth((age - struck) / (ms - struck).max(1.0)))
+                }
+            }
+            _ => self.lean * (-dt / LEAN_BACK_MS).exp(),
+        };
         // What it can go over has changed.
         let aloft = self.flying(now);
         if std::mem::replace(&mut self.aloft, aloft) != aloft {
@@ -2010,15 +2098,20 @@ impl Hero {
         }
     }
 
-    pub fn triple_hit(&mut self, extra_ms: f64) {
-        if let Act::Attack {
+    /// Two more blows follow the one under way. Returns when that lands.
+    pub fn triple_hit(&mut self, extra_ms: f64) -> Option<f64> {
+        let Act::Attack {
             action: action @ 401..=409,
             start,
+            hold,
             ..
         } = self.act
-        {
-            self.combo = Some((start, action, extra_ms / 2.0));
-        }
+        else {
+            return None;
+        };
+        let hit = start + f64::from(hold);
+        self.combo = Some((hit, action, extra_ms / 2.0));
+        Some(hit)
     }
 
     pub fn pose(&self, now: f64, model: &mut Model, db: &RoleDb) -> Pose {
@@ -2227,11 +2320,27 @@ impl Hero {
                 }
             }
         };
+        let chain = match self.act {
+            Act::Attack {
+                start,
+                hold,
+                pace,
+                lunge: Lunge { tip: Some(tip), .. },
+                ..
+            } => {
+                let age = (now - start) as f32;
+                let out = smooth((age - pace.first[2].0) / (hold - pace.first[2].0));
+                let back = smooth((age - hold - pace.stop) / CHAIN_BACK_MS);
+                Some((tip, out - back)).filter(|t| t.1 > 0.0)
+            }
+            _ => None,
+        };
         // The two follow-up motions straddle the server hits. They must not extend the attack lock.
-        if let Some((start, first, gap)) = self.combo
+        if let Some((hit, first, gap)) = self.combo
             && (matches!(self.act, Act::Stand { .. })
-                || matches!(self.act, Act::Attack { start: t, .. } if t == start))
-            && let phase = (now - start - rules::skill::BLOW_MS) / gap - 0.5
+                || matches!(self.act, Act::Attack { start, hold, .. }
+                    if start + f64::from(hold) == hit))
+            && let phase = (now - hit) / gap - 0.5
             && (0.0..2.0).contains(&phase)
         {
             let count = if matches!(model.stance(), 610 | 673) {
@@ -2277,13 +2386,14 @@ impl Hero {
             action,
             frame,
             facing_deg,
-            feet: self.pos,
+            feet: self.pos + self.lean,
             lift: self.lift,
             ground: self.ground,
             scale: ROLE_SCALE,
             tip: self
                 .tip
-                .filter(|_| matches!(upper.as_ref().map_or(action, |u| u.action), WHIRL | DRAG)),
+                .filter(|_| matches!(upper.as_ref().map_or(action, |u| u.action), WHIRL | DRAG))
+                .or(chain),
             upper,
             mount: mount_pose,
             mount_blend,

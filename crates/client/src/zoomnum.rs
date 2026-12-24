@@ -58,13 +58,20 @@ pub fn split(total: u32, hits: usize, mut roll: impl FnMut() -> u32) -> Vec<u32>
 
 /// How bright the one these land on flares, for as long as a blow is felt.
 pub fn flare(numbers: &[ZoomNum], now: f64) -> f32 {
+    let blows = numbers.iter().filter(|n| n.value > 0);
+    blows.map(|n| blaze(now - n.start)).fold(0.0, f32::max)
+}
+
+/// The same `age` ms after a blow.
+pub fn blaze(age: f64) -> f32 {
     const MS: f64 = 140.0;
     const MOST: f64 = 1.1;
-    let blow = |n: &ZoomNum| match (now - n.start) / MS {
-        age if n.value > 0 && (0.0..1.0).contains(&age) => (1.0 - age) * (1.0 - age) * MOST,
-        _ => 0.0,
-    };
-    numbers.iter().map(blow).fold(0.0, f64::max) as f32
+    let left = 1.0 - age / MS;
+    if age >= 0.0 && left > 0.0 {
+        (left * left * MOST) as f32
+    } else {
+        0.0
+    }
 }
 
 /// The hero's wound: what a crowd deals at once is one number, which can be read.

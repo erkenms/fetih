@@ -3030,12 +3030,13 @@ impl World {
             Up::Swing {
                 target,
                 action,
+                from,
                 guards,
             } => {
                 self.close_booth(conn);
                 let f = &mut self.player(conn).fight;
                 f.guards = guards;
-                self.swing(conn, target, action);
+                self.swing(conn, target, action, from);
             }
             Up::Cast {
                 skill,

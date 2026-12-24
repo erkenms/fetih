@@ -10,7 +10,7 @@ use tq::Vfs;
 use crate::hero::{CELLS_PER_CLIP, TURN_DEG_MS};
 use crate::role::{Look, Model, Pose, ROLE_SCALE, RoleDb, ease, facing, turn};
 use crate::world::{self, World};
-use crate::zoomnum::ZoomNum;
+use crate::zoomnum::{self, ZoomNum};
 
 const STAND: u32 = 100;
 const WALK: u32 = 110;
@@ -58,6 +58,15 @@ const KICK_HITS: u32 = 4;
 /// down to `SLOWEST_STRIDE` of its walk's own pace, rather than stopping on every cell.
 const STEADY_MS: f64 = 1200.0;
 const SLOWEST_STRIDE: f32 = 0.5;
+/// The quickest a swing's frames go by, in ms each: one drawn longer starts further in.
+const QUICKEST_FRAME_MS: f32 = 15.0;
+/// How far a blow rocks it, in pixels, and for how long.
+const KNOCK: f32 = 9.0;
+const KNOCK_MS: f64 = 180.0;
+/// How long the server may take to say what a blow already felt did, and how long after it did
+/// the blade may still be seen to touch.
+const FORETOLD_MS: f64 = 600.0;
+const TOLD_MS: f64 = 150.0;
 /// xorshift32: blows only need to vary, and the same seed keeps shots the same.
 pub struct Rng(pub u32);
 
@@ -157,8 +166,17 @@ pub struct Monster {
     due: Option<f64>,
     /// Where its head points, if not ahead.
     gaze: Option<f32>,
-    /// What it swings at once its leap lands.
-    swing: Option<Vec2>,
+    /// What it swings at once its leap lands, and when that blow does.
+    swing: Option<(Vec2, f64)>,
+    /// How its swing's clip meets its blow: the frame it starts at, the one it touches on, and
+    /// when it does.
+    blow: (f32, f32, f32),
+    /// Which way the last blow knocked it, and when.
+    knock: (Vec2, f64),
+    /// When the hero's blade was seen to touch it, until the server says what that did, and when
+    /// the server last did.
+    foretold: Option<f64>,
+    told_at: f64,
     /// Cells a ms it still runs on as it swings.
     lunge: f32,
     /// Out of the hero's sight, by the server's say.
@@ -213,6 +231,10 @@ impl Monster {
             due: None,
             gaze: None,
             swing: None,
+            blow: (0.0, 0.0, 0.0),
+            knock: (Vec2::ZERO, f64::NEG_INFINITY),
+            foretold: None,
+            told_at: f64::NEG_INFINITY,
             lunge: 0.0,
             away: false,
             shown: None,
@@ -349,13 +371,13 @@ impl Monster {
         };
     }
 
-    /// Swings at what stands at `at`.
-    pub fn strike(&mut self, now: f64, at: Vec2, vfs: &Vfs, db: &RoleDb) {
+    /// Swings at what stands at `at`, its blow landing in `hit` ms.
+    pub fn strike(&mut self, now: f64, at: Vec2, hit: f32, vfs: &Vfs, db: &RoleDb) {
         if !self.alive() {
             return;
         }
         if matches!(self.act, Act::Leap { .. }) {
-            self.swing = Some(at);
+            self.swing = Some((at, now + f64::from(hit)));
             return;
         }
         self.lunge = match self.act {
@@ -371,14 +393,57 @@ impl Monster {
         self.gaze = None;
         self.ready_until = now + READY_MS;
         let action = if self.kind.messenger { CAST } else { ATTACK };
-        let ms = self.model.frames(vfs, db, action) as f32 * FRAME_MS;
-        if ms > 0.0 {
+        let frames = self.model.frames(vfs, db, action) as f32;
+        let mut ms = frames * FRAME_MS;
+        if action == ATTACK {
+            let looks = (self.kind.npc, self.kind.look);
+            let touch = touch_frame(looks, &mut self.model, vfs, db);
+            let from = (touch - hit / QUICKEST_FRAME_MS).max(0.0);
+            self.blow = (from, touch, hit);
+            ms = hit + (frames - touch) * FRAME_MS;
+        }
+        if frames > 0.0 {
             self.act = Act::Once {
                 action,
                 start: now,
                 ms,
             };
         }
+    }
+
+    /// Whether it is about to land a blow.
+    fn swinging(&self, now: f64) -> bool {
+        matches!(self.act, Act::Once { action: ATTACK, start, .. }
+            if now - start < f64::from(self.blow.2))
+    }
+
+    /// The hero's blade touches it: it feels it at once, before the server says what it did.
+    /// False if the server was quicker.
+    pub fn feel(&mut self, now: f64, from: Vec2, world: &World, vfs: &Vfs, db: &RoleDb) -> bool {
+        if !self.alive() || now - self.told_at < TOLD_MS {
+            return false;
+        }
+        if !matches!(self.act, Act::Displace { .. }) {
+            self.hurt(now, 0, Some(from), world, vfs, db);
+        }
+        self.foretold = Some(now);
+        true
+    }
+
+    /// How bright it flares from blows.
+    pub fn flare(&self, now: f64) -> f32 {
+        let felt = self.foretold.map_or(0.0, |at| zoomnum::blaze(now - at));
+        zoomnum::flare(&self.numbers, now).max(felt)
+    }
+
+    /// Where its body is drawn: rocked back a little by a blow.
+    pub fn drawn_at(&self, now: f64) -> Vec2 {
+        let (way, at) = self.knock;
+        let t = ((now - at) / KNOCK_MS) as f32;
+        if !(0.0..1.0).contains(&t) {
+            return self.pos;
+        }
+        self.pos + way * KNOCK * (t / 0.2).min(1.0) * (1.0 - t) * (1.0 - t)
     }
 
     /// Goes out of sight.
@@ -555,15 +620,26 @@ impl Monster {
         (hits > 0 && (0.0..1.0).contains(&t) && at(k) < still).then(|| (at(k), at(k + 1.0)))
     }
 
+    /// The server says a blow, the hero's own if `mine`, left it `hp`. Returns whether it already
+    /// felt it.
     pub fn confirm_hurt(
         &mut self,
         now: f64,
         hp: u32,
         from: Option<Vec2>,
+        mine: bool,
         world: &World,
         vfs: &Vfs,
         db: &RoleDb,
-    ) {
+    ) -> bool {
+        let felt = mine
+            && self
+                .foretold
+                .take()
+                .is_some_and(|at| now - at < FORETOLD_MS);
+        if mine {
+            self.told_at = now;
+        }
         if matches!(self.act, Act::Displace { .. }) {
             // Killed in the air: it finishes this bounce, then only falls.
             let end = self.bounce(now).map_or(now, |(_, end)| end);
@@ -579,10 +655,13 @@ impl Monster {
                 self.black_spot_until = 0.0;
             }
             self.hp = hp;
-            return;
+            return felt;
         }
-        self.hurt(now, self.hp.saturating_sub(hp), from, world, vfs, db);
+        if !felt || hp == 0 {
+            self.hurt(now, self.hp.saturating_sub(hp), from, world, vfs, db);
+        }
         self.hp = hp;
+        felt
     }
 
     /// Takes a blow, turning toward its source when given.
@@ -604,8 +683,15 @@ impl Monster {
             if !self.kind.guard {
                 self.facing = self.aim;
             }
+            if !self.kind.immovable() {
+                self.knock = ((self.pos - from).normalize_or_zero(), now);
+            }
         }
         self.ready_until = now + READY_MS;
+        // Its own blow lands all the same.
+        if self.alive() && self.swinging(now) {
+            return;
+        }
         // Blows don't stop a guard on its way.
         if self.kind.guard
             && self.alive()
@@ -764,9 +850,9 @@ impl Monster {
                     return;
                 }
                 (self.cell, self.lift, self.ground) = (to, end, end);
-                if let Some(at) = self.swing.take() {
+                if let Some((at, due)) = self.swing.take() {
                     self.act = Act::Stand { since: now };
-                    self.strike(now, at, vfs, db);
+                    self.strike(now, at, (due - now).max(1.0) as f32, vfs, db);
                     return;
                 }
             }
@@ -886,6 +972,20 @@ impl Monster {
                 let frames = self.model.frames(vfs, db, WALK) as f32;
                 (WALK, frame % frames.max(1.0))
             }
+            Act::Once {
+                action: ATTACK,
+                start,
+                ..
+            } => {
+                let (from, touch, ms) = self.blow;
+                let age = (now - start) as f32;
+                let frame = if age < ms {
+                    from + (touch - from) * age / ms
+                } else {
+                    touch + (age - ms) / FRAME_MS
+                };
+                (ATTACK, frame)
+            }
             Act::Once { action, start, .. } => (action, (now - start) as f32 / FRAME_MS),
             Act::Displace {
                 start,
@@ -948,6 +1048,46 @@ fn cached_height(
     let measured = height(model, vfs, db, ROLE_SCALE * size as f32 / 100.0);
     cache.lock().unwrap().insert((npc, look, size), measured);
     measured
+}
+
+/// The frame of its swing a figure reaches farthest ahead on.
+fn touch_frame(looks: (bool, u32), model: &mut Model, vfs: &Vfs, db: &RoleDb) -> f32 {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    static CACHE: OnceLock<Mutex<HashMap<(bool, u32), f32>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(Default::default);
+    if let Some(&touch) = cache.lock().unwrap().get(&looks) {
+        return touch;
+    }
+    let unlit = crate::gfx::Graphics {
+        smoothing: 0,
+        light: 0.0,
+        rim: 0.0,
+        ..Default::default()
+    };
+    let mut mesh = crate::gfx::RoleMesh::default();
+    let (mut touch, mut farthest) = (0.0, f32::MIN);
+    for frame in 0..model.frames(vfs, db, ATTACK) {
+        let pose = Pose {
+            action: ATTACK,
+            frame: frame as f32,
+            facing_deg: facing(Vec2::X),
+            ..Pose::default()
+        };
+        mesh.clear();
+        model.build(&pose, &unlit, &mut mesh);
+        let ahead = mesh
+            .lit()
+            .flatten()
+            .map(|&i| mesh.vertices[i as usize].pos[0]);
+        let far = ahead.fold(f32::MIN, f32::max);
+        // Held out there, it touched as it got there.
+        if far > farthest + 1.0 {
+            (touch, farthest) = (frame as f32, far);
+        }
+    }
+    cache.lock().unwrap().insert(looks, touch);
+    touch
 }
 
 /// How high a figure's top and bottom stand over its feet: medians through the stand and walk

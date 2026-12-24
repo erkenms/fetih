@@ -913,10 +913,11 @@ pub enum Up {
         cell: Cell,
     },
     /// A normal blow or shot at `target`, swung as `action`; `guards` if the player held Ctrl
-    /// for it, which a guard needs.
+    /// for it, which a guard needs. Its hero stands at `from`.
     Swing {
         target: Target,
         action: u32,
+        from: Point,
         guards: bool,
     },
     /// Breaks off the jump under way over this cell, for the dash cast next to start from there.
@@ -1221,11 +1222,12 @@ pub enum Down {
         id: u32,
         look: Look,
     },
-    /// Hero `id` swung, `gap` ms before it may swing again.
+    /// Hero `id` swung at a foe `far` cells away, `gap` ms before it may swing again.
     Acted {
         id: u32,
         action: u32,
         facing: f32,
+        far: f32,
         gap: f32,
     },
     Gestured {
@@ -1299,10 +1301,11 @@ pub enum Down {
         cell: Cell,
     },
     MonsterGone(u32),
-    /// Monster `id` swings at `target`.
+    /// Monster `id` swings at `target`, its blow landing after `ms`.
     MonsterAttack {
         id: u32,
         target: Target,
+        ms: f32,
     },
     /// Guard `id` goes for the hero, or lets it be: while it does, the hero fights it back
     /// without holding Ctrl.

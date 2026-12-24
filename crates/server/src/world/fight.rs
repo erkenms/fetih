@@ -460,6 +460,30 @@ impl World {
         }
     }
 
+    /// Where `t` is drawn, between cells: a monster on its way from the cell it left.
+    fn target_at(&self, t: Target, now: f64) -> Option<Vec2> {
+        let cell = self.target_cell(t)?.as_vec2();
+        Some(match t {
+            Target::Monster(id) => {
+                let m = &self.monsters[&id];
+                let gone = ((now - m.stepped) / super::STEP_MS).clamp(0.0, 1.0);
+                m.left.as_vec2().lerp(cell, gone as f32)
+            }
+            Target::Hero(_) => cell,
+        })
+    }
+
+    /// Where hero `id`, who says it is at `from`, stands: between cells, never more than a step
+    /// off the one it's known to be on.
+    fn stands(&self, id: u32, from: net::Point) -> Vec2 {
+        let (cell, from) = (self.players[&id].cell().as_vec2(), Vec2::from_array(from));
+        if (from - cell).abs().cmple(Vec2::ONE).all() {
+            from
+        } else {
+            cell
+        }
+    }
+
     fn alive(&self, t: Target) -> bool {
         match t {
             Target::Hero(id) => self.players.get(&id).is_some_and(|p| !p.dead()),
@@ -1602,7 +1626,7 @@ impl World {
     }
 
     /// Hero `id` swings at `target`: a blow, a shot or a thrown knife, if it may.
-    pub(super) fn swing(&mut self, id: u32, target: Target, action: u32) {
+    pub(super) fn swing(&mut self, id: u32, target: Target, action: u32, from: net::Point) {
         let now = self.now();
         // Its client foresaw the blow; whatever comes of it, it's told again how it stands.
         self.player(id).fight.sent = None;
@@ -1644,12 +1668,18 @@ impl World {
         let no_crop = inv.crop().is_none();
         let hasted = p.fight.status.hasted(now);
         let gap = SWING_MS * if hasted { HASTE_SWING_SCALE } else { 1.0 } * p.gifts().swing_scale();
+        let far = self
+            .target_at(target, now)
+            .map_or(0.0, |at| at.distance(self.stands(id, from)));
         let hit = match (bow, knife) {
-            (Some(_), _) => DRAW_MS,
-            (_, Some(_)) => THROW_MS,
-            _ => BLOW_MS,
+            (Some(_), _) => hit_ms(DRAW_MS, gap),
+            (_, Some(_)) => hit_ms(THROW_MS, gap),
+            _ => {
+                rules::stroke::of(p.look.stance, p.look.body, action)
+                    .meet(far, gap)
+                    .ms
+            }
         };
-        let hit = hit_ms(hit, gap);
         if bow.is_some() {
             inv.spend_arrow();
             self.player(id).apply_inv(&inv);
@@ -1666,6 +1696,7 @@ impl World {
                 id,
                 action,
                 facing: geo::facing(cell, at),
+                far,
                 gap: gap as f32,
             },
         );
@@ -1962,6 +1993,7 @@ impl World {
             Down::MonsterAttack {
                 id: monster,
                 target,
+                ms: ms as f32,
             },
         );
         self.schedule(now + ms, Pending::MonsterBlow { monster, target });
@@ -2025,13 +2057,7 @@ impl World {
             return;
         };
         let cell = p.cell();
-        // Its hero stands between cells, never more than a step off the one it's known to be on.
-        let from = Vec2::from_array(from);
-        let from = if (from - cell.as_vec2()).abs().cmple(Vec2::ONE).all() {
-            from
-        } else {
-            cell.as_vec2()
-        };
+        let from = self.stands(id, from);
         let (Some(spot), Some(at)) = (self.aim_point(id, aim), self.aim_cell(id, aim)) else {
             return;
         };

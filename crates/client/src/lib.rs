@@ -1444,10 +1444,28 @@ impl Game {
         self.refresh_model();
     }
 
-    fn monster_hurt(&mut self, i: usize, hp: u32, from: Option<Vec2>, now: f64) {
-        self.monsters[i].confirm_hurt(now, hp, from, &self.world, &self.vfs, &self.db);
+    /// A blow left monster `i` with `hp`. Returns whether it already felt it.
+    fn monster_hurt(
+        &mut self,
+        i: usize,
+        hp: u32,
+        from: Option<Vec2>,
+        mine: bool,
+        now: f64,
+    ) -> bool {
+        let m = &mut self.monsters[i];
+        let felt = m.confirm_hurt(now, hp, from, mine, &self.world, &self.vfs, &self.db);
         if hp == 0 && self.target == Some(i) {
             self.target = None;
+        }
+        felt
+    }
+
+    /// The hero's blow is seen to touch monster `i`.
+    fn touch(&mut self, i: usize, now: f64) {
+        let (m, from) = (&mut self.monsters[i], self.hero.pos);
+        if m.feel(now, from, &self.world, &self.vfs, &self.db) {
+            self.sound.action(&self.vfs, m.look(), 999, 320);
         }
     }
 
@@ -1491,7 +1509,14 @@ impl Game {
 
     /// Shows the hero's blow the server dealt: its number, sound and, for a kill, the count.
     /// What it earned comes with the hero's numbers and status.
-    fn monster_credit(&mut self, i: usize, damage: u32, killed: bool, fatal: bool, now: f64) {
+    fn monster_credit(
+        &mut self,
+        i: usize,
+        damage: u32,
+        (killed, felt): (bool, bool),
+        fatal: bool,
+        now: f64,
+    ) {
         if fatal {
             self.fatal_fx(i, killed, now);
             // CMsgInteract's Fatal Strike branch picks a glyph from the nine-word table.
@@ -1501,9 +1526,12 @@ impl Game {
             self.fatal_kills += u32::from(killed);
         }
         self.monster_number(i, damage, now);
-        let m = &self.monsters[i];
-        self.sound
-            .action(&self.vfs, m.look(), 999, if killed { 330 } else { 320 });
+        let look = self.monsters[i].look();
+        if killed {
+            self.sound.action(&self.vfs, look, 999, 330);
+        } else if !felt {
+            self.sound.action(&self.vfs, look, 999, 320);
+        }
         if killed {
             self.hunted += 1;
             if self.kills.set(self.hunted, now) {
@@ -3148,7 +3176,13 @@ impl Game {
             if self.lands(&strike)
                 && let Target::Monster(i) = strike.target
             {
+                self.touch(i, now);
                 self.try_black_spot(i, now, false);
+            }
+        }
+        for strike in &self.strikes {
+            if let Some((pos, _)) = strike.target.point(&self.monsters, &self.online.peers) {
+                self.hero.follow_foe(now, pos, &self.model);
             }
         }
         for mut arrow in std::mem::take(&mut self.arrows) {
@@ -3166,6 +3200,9 @@ impl Game {
             }
             if let Some(effect) = arrow.art.target_effect {
                 self.hit_fx.push((Some(arrow.target), effect, now));
+            }
+            if let Target::Monster(i) = arrow.target {
+                self.touch(i, now);
             }
             if arrow.knife {
                 self.spark(arrow.target, now);
@@ -5013,21 +5050,22 @@ impl Game {
                     }
                     Role::Monster(i, slot) => {
                         let m = &mut self.monsters[i];
-                        let layer = gfx::ground_depth(m.pos, m.lift);
+                        let pos = m.drawn_at(now);
+                        let layer = gfx::ground_depth(pos, m.lift);
                         let model = &f.monsters[slot];
-                        m.set_hull(model.hull.at(m.pos));
+                        m.set_hull(model.hull.at(pos));
                         let pad = Vec2::new(1.0, 0.5) * (look.soft_shadows * gfx::SHADOW_RADIUS);
-                        if (model.max + m.pos + pad).cmpge(view_min).all()
-                            && (model.min + m.pos - pad).cmple(view_max).all()
+                        if (model.max + pos + pad).cmpge(view_min).all()
+                            && (model.min + pos - pad).cmple(view_max).all()
                         {
                             for b in &model.mesh.batches {
                                 gfx.texture_size(&b.texture);
                             }
                             let first = f.counts().0;
-                            f.glow = zoomnum::flare(&m.numbers, now);
-                            f.monster(slot, m.pos, layer);
+                            f.glow = m.flare(now);
+                            f.monster(slot, pos, layer);
                             outline(f, first, Unit::Monster(i));
-                            reflect_role(f, first, m.pos);
+                            reflect_role(f, first, pos);
                         }
                         let at = m.pos - Vec2::new(0.0, m.lift + m.hover());
                         for (_, name, angle, age, _, fade) in
@@ -10111,23 +10149,22 @@ fn a_swing_lets_go_once_it_hits_and_flows_into_the_next() {
 }
 
 #[test]
-fn a_swing_is_drawn_striking_as_its_blow_lands_at_any_speed() {
+fn a_swing_is_drawn_touching_as_its_blow_lands_at_any_speed() {
     let Some(mut game) = test_game() else { return };
-    // Glaive, spear, sword and katana: the frames a man's swings come down on.
-    for (weapon, strikes) in [
-        (510009, [25.0, 17.0, 18.0]),
-        (560009, [7.0, 13.0, 25.0]),
-        (420009, [12.0, 10.0, 17.0]),
-        (601009, [11.0, 15.0, 12.0]),
-    ] {
+    // Glaive, spear, sword and katana.
+    for weapon in [510009, 560009, 420009, 601009] {
         wield(&mut game, weapon);
-        for (action, strike) in (401..).zip(strikes) {
-            for gap in [skill::SWING_MS, skill::SWING_MS / 2.0] {
+        for action in 401..=403 {
+            let stroke = rules::stroke::of(game.model.stance(), 3, action);
+            for (gap, far) in [skill::SWING_MS, skill::SWING_MS / 2.0]
+                .into_iter()
+                .flat_map(|gap| [1.0, 2.0, 3.5].map(|far| (gap, far)))
+            {
                 let (hero, db) = (&mut game.hero, &game.db);
-                let hit = hero.swing(0.0, action, 0.0, gap, db, &mut game.model);
-                assert_eq!(hit, skill::hit_ms(skill::BLOW_MS, gap));
+                let hit = hero.swing(0.0, action, (0.0, far), gap, db, &mut game.model);
+                assert_eq!(hit, stroke.meet(far, gap).ms);
                 let frame = hero.pose(hit, &mut game.model, db).frame;
-                assert!((frame - strike).abs() < 0.01, "{weapon} {action}: {frame}");
+                assert!(frame > stroke.start && frame <= stroke.strike + 0.01);
                 let frames = game.model.frames(&db.vfs, db, action) as f32;
                 let end = hero.pose(gap, &mut game.model, db).frame;
                 assert!(end >= frames - 0.01, "{weapon} {action} ends by the next");
@@ -10139,13 +10176,19 @@ fn a_swing_is_drawn_striking_as_its_blow_lands_at_any_speed() {
 #[test]
 fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
     let Some(mut game) = test_game() else { return };
-    let held = |g: &mut Game| (g.hero).swing(0.0, 401, 0.0, skill::SWING_MS, &g.db, &mut g.model);
+    let held =
+        |g: &mut Game| (g.hero).swing(0.0, 401, (0.0, 2.0), skill::SWING_MS, &g.db, &mut g.model);
     for class in 0..gm::CLASS_COUNT {
         game.become_class(class, gm::Preset::Skilled);
         let hit = match (game.bow(), game.knife()) {
             (Some(_), _) => skill::DRAW_MS,
             (_, Some(_)) => skill::THROW_MS,
-            _ => skill::BLOW_MS,
+            _ => {
+                let (stance, look) = (game.model.stance(), game.model.look());
+                rules::stroke::of(stance, look, 401)
+                    .meet(2.0, skill::SWING_MS)
+                    .ms
+            }
         };
         assert_eq!(held(&mut game), hit, "class {class}");
     }

@@ -109,11 +109,13 @@ impl World {
 
     fn swings(&mut self, by: u32, target: Target) {
         let (action, guards) = (0, false);
+        let from = self.players[&by].cell().as_vec2().to_array();
         self.handle(
             by,
             Up::Swing {
                 target,
                 action,
+                from,
                 guards,
             },
         );
@@ -1487,11 +1489,13 @@ fn only_free_pk_mode_attacks_a_guard_for_a_crime_and_pk_points() {
     let swing = |world: &mut World, mode, guards| {
         let p = world.player(1);
         (p.hero.pk_mode, p.fight.next_swing) = (mode, 0.0);
+        let from = p.cell().as_vec2().to_array();
         world.handle(
             1,
             Up::Swing {
                 target: Target::Monster(guard),
                 action: 0,
+                from,
                 guards,
             },
         );

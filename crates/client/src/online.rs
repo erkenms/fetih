@@ -713,9 +713,11 @@ impl Game {
     pub(crate) fn send_swing(&mut self, target: crate::Target, action: u32) {
         if let Some(target) = self.net_target(target) {
             let guards = self.meant_guards;
+            let from = self.world.cell_at(self.hero.pos).to_array();
             self.send_synced(Up::Swing {
                 target,
                 action,
+                from,
                 guards,
             });
         }
@@ -1021,9 +1023,10 @@ impl Game {
             let Some((hero, model)) = o.actor_mut(by, &mut self.hero, &mut self.model) else {
                 return;
             };
-            hero.triple_hit(art.extra_command);
+            let hit = hero.triple_hit(art.extra_command);
+            let hit = hit.unwrap_or(now + rules::skill::BLOW_MS);
             for beat in [0.5, 1.0] {
-                let at = now + rules::skill::BLOW_MS + (beat - 0.25) * art.extra_command;
+                let at = hit + (beat - 0.25) * art.extra_command;
                 let pose = hero.pose(at - art.extra_command * 0.25, model, &self.db);
                 self.combo_images
                     .push((by, pose, at, art.trace_lifetime, false));
@@ -1755,7 +1758,7 @@ impl Game {
                     o.chasers.remove(&id);
                 }
             }
-            Down::MonsterAttack { id, target } => {
+            Down::MonsterAttack { id, target, ms } => {
                 let Some(i) = o.monster(id) else { return };
                 let target = match target {
                     net::Target::Hero(hero) => o.actor_pos(hero, self.hero.pos),
@@ -1765,7 +1768,7 @@ impl Game {
                     return;
                 };
                 // What it takes the server says when it lands.
-                self.monsters[i].strike(now, target, &self.vfs, &self.db);
+                self.monsters[i].strike(now, target, ms, &self.vfs, &self.db);
                 if self.monsters[i].kind.messenger {
                     self.hit_fx
                         .push((Some(Target::Monster(i)), BOLT_CAST.into(), now));
@@ -1837,12 +1840,13 @@ impl Game {
                 id,
                 action,
                 facing,
+                far,
                 gap,
             } => {
                 if let Some(p) = o.peer_mut(id) {
                     let gap = f64::from(gap);
                     p.hero
-                        .swing(now, action, facing, gap, &self.db, &mut p.model);
+                        .swing(now, action, (facing, far), gap, &self.db, &mut p.model);
                 }
             }
             Down::Gestured { id, action } => {
@@ -1962,9 +1966,9 @@ impl Game {
                 } else {
                     o.actor_pos(by, self.hero.pos)
                 };
-                self.monster_hurt(i, hp, from, now);
+                let felt = self.monster_hurt(i, hp, from, mine, now);
                 if mine {
-                    self.monster_credit(i, damage, hp == 0, fatal, now);
+                    self.monster_credit(i, damage, (hp == 0, felt), fatal, now);
                 } else if fatal {
                     self.fatal_fx(i, hp == 0, now);
                 }
