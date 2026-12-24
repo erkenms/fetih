@@ -830,7 +830,12 @@ impl Select {
             }
             let Some(hero) = self.hero(i) else { continue };
             let feet = ground - Vec2::new(0.0, lift);
-            let head = feet.y - HERO_HEIGHT * HERO_SCALE;
+            let height = if hero.look.is_ghost() {
+                200.0
+            } else {
+                HERO_HEIGHT
+            };
+            let head = feet.y - height * HERO_SCALE;
             let x = feet.x;
             let level = data::text("select_level").replace("%s", &hero.level.to_string());
             let class = data::get().profession(hero.profession);
