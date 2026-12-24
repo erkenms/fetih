@@ -737,8 +737,8 @@ impl EffectDb {
                     let mut color = color;
                     if vortex {
                         // Their file cuts them off at full strength.
-                        color[3] *= (1.0 - crate::smoothstep(620.0, 920.0, p.truncate().length()))
-                            * (1.0 - crate::smoothstep(18.0, 22.0, frame));
+                        color[3] *= (1.0 - crate::smoothstep(760.0, 920.0, p.truncate().length()))
+                            * (1.0 - crate::smoothstep(20.0, 22.0, frame));
                     }
                     let q = view.transform_point3(p);
                     // `Ptcl_Draw` turns these to the viewer about the way they fly.
