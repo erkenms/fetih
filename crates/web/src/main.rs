@@ -281,6 +281,8 @@ struct Shown {
     login_error: &'static str,
     notice: &'static str,
     typed: String,
+    /// The password of a login without an account, to sign up with.
+    password: String,
 }
 
 impl Shown {
@@ -471,6 +473,19 @@ impl Site {
             }
             shown
         };
+        // The login box offers to sign up with what was typed there.
+        if path == "/register" && form.contains_key("offer") {
+            let shown = if password.chars().count() < 8 {
+                Shown::error("short_password", email)
+            } else {
+                Shown {
+                    typed: email.into(),
+                    password: password.into(),
+                    ..Shown::default()
+                }
+            };
+            return self.render(c, page, preference(req), account, shown);
+        }
         let refused = if !self.may_try(visitor(req)) {
             Some("too_many_tries")
         } else {
@@ -497,7 +512,13 @@ impl Site {
                 }
                 Ok(id) => return self.logged_in(req, c, id, get("remember") == "on"),
                 Err(why) if ticket => return Ok(text(403, why)),
-                Err(why) => fail(why),
+                Err(why) => {
+                    let mut shown = fail(why);
+                    if why == "no_account" {
+                        shown.password = password.into();
+                    }
+                    shown
+                }
             },
             "/register" => {
                 if !valid_email(email) {
@@ -638,6 +659,7 @@ impl Site {
             login_error => shown.login_error,
             notice => shown.notice,
             typed => shown.typed,
+            password => shown.password,
             email => account.map(|a| a.1)
         })?;
         Ok(Response::from_string(html)

@@ -272,6 +272,8 @@ footer {
 }
 
 button { cursor: pointer; }
+.offer { margin: 6px 0 10px; }
+.offer button { margin-top: 6px; }
 button:hover { filter: brightness(1.15); }
 .panel { overflow-wrap: break-word; }
 [role="alert"] { color: var(--crimson); font-weight: bold; }

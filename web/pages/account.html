@@ -11,8 +11,8 @@
   {% else %}
   <label>{{ t.current_password }}<input type="password" name="current" autocomplete="current-password" required></label>
   {% endif %}
-  <label>{{ t.new_password if path == "/password" else t.password }}<input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
-  <label>{{ t.confirm_password }}<input type="password" name="confirm" autocomplete="new-password" minlength="8" required></label>
+  <label>{{ t.new_password if path == "/password" else t.password }}<input type="password" name="password" autocomplete="new-password" minlength="8" value="{{ password }}" required></label>
+  <label>{{ t.confirm_password }}<input type="password" name="confirm" autocomplete="new-password" minlength="8" required{% if password %} autofocus{% endif %}></label>
   <button>{{ title }}</button>
 </form>
 {% endcall %}
