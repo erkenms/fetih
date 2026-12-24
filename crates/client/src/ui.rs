@@ -1122,6 +1122,29 @@ mod inventory_tests {
         open(ui);
         ui.escape();
         assert!(!ui.shop_open() && ui.bag);
+
+        // Trade opens the bag and closes it only when it opened it.
+        let trade = |ui: &mut Ui| ui.open_trade("Peer".into(), 10, 1);
+        ui.bag = false;
+        trade(ui);
+        assert!(ui.bag && ui.trade.is_some());
+        ui.escape();
+        assert!(ui.trade.is_none() && !ui.bag);
+        trade(ui);
+        ui.close_trade();
+        assert!(ui.trade.is_none() && !ui.bag);
+
+        ui.bag = true;
+        trade(ui);
+        ui.escape();
+        assert!(ui.trade.is_none() && ui.bag);
+
+        ui.bag = false;
+        trade(ui);
+        ui.activate("130-1007");
+        ui.activate("130-1007");
+        ui.close_trade();
+        assert!(ui.trade.is_none() && ui.bag);
     }
 
     #[test]
@@ -2178,7 +2201,7 @@ pub struct Ui {
     /// The empty booth the hero agreed to vend at.
     pub booth_go: Option<u32>,
     shop: Option<ShopUi>,
-    /// The shop or bank opened the bag, so the bag closes with it.
+    /// The shop, bank, booth or trade opened the bag, so the bag closes with it.
     shop_bag: bool,
     pub shop_acts: Vec<ShopAct>,
     /// Something waits for the player, who may be in another program.
@@ -4334,6 +4357,10 @@ impl Ui {
     pub fn open_trade(&mut self, name: String, level: u32, revision: u64) {
         self.picking_trader = false;
         self.trade_request = None;
+        if !self.bag {
+            self.bag = true;
+            self.shop_bag = true;
+        }
         let silver_input = TextInput::with(10, "0");
         self.trade = Some(Trade {
             name,
@@ -4351,7 +4378,9 @@ impl Ui {
     }
 
     pub fn close_trade(&mut self) {
-        self.trade = None;
+        if self.trade.take().is_some() {
+            self.release_shop_bag();
+        }
         self.lose_focus(ChatFocus::TradeSilver);
     }
 
@@ -4638,7 +4667,7 @@ impl Ui {
     /// Whether the shop or bank about to open counts as opening the bag: one already open
     /// passes on its claim.
     fn npc_opens_bag(&mut self) -> bool {
-        let opened = if self.shop_open() {
+        let opened = if self.shop_open() || self.booth.is_some() || self.trade.is_some() {
             self.shop_bag
         } else {
             !self.bag
@@ -4647,11 +4676,20 @@ impl Ui {
         opened
     }
 
+    pub(super) fn release_shop_bag(&mut self) {
+        if !self.shop_open()
+            && self.booth.is_none()
+            && self.trade.is_none()
+            && std::mem::take(&mut self.shop_bag)
+        {
+            self.bag = false;
+        }
+    }
+
     pub fn close_shop(&mut self) {
         self.close_bank();
-        let open = self.shop.take().is_some() | self.bless.take().is_some();
-        if open && std::mem::take(&mut self.shop_bag) {
-            self.bag = false;
+        if self.shop.take().is_some() | self.bless.take().is_some() {
+            self.release_shop_bag();
         }
     }
 
