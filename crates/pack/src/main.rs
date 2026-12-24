@@ -25,6 +25,11 @@ use anyhow::{Context, Result};
 use tq::Vfs;
 use tq::map::game_maps;
 
+// Nor does it name the C++ library its objects need, which only Linux misses.
+#[cfg(target_os = "linux")]
+#[link(name = "stdc++")]
+unsafe extern "C" {}
+
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
