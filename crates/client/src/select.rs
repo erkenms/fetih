@@ -45,6 +45,8 @@ const IDLE: f32 = 0.8;
 const HERO_SCALE: f32 = ROLE_SCALE * 768.0 / crate::WORLD_HEIGHT;
 /// A standing hero's height at its own size, measured.
 const HERO_HEIGHT: f32 = 170.0;
+/// A ghost's, by the taller of the two.
+const GHOST_HEIGHT: f32 = 200.0;
 /// How far and how fast the platforms float up and down.
 const FLOAT: f32 = 4.0;
 const FLOAT_MS: f64 = 2600.0;
@@ -830,7 +832,12 @@ impl Select {
             }
             let Some(hero) = self.hero(i) else { continue };
             let feet = ground - Vec2::new(0.0, lift);
-            let head = feet.y - HERO_HEIGHT * HERO_SCALE;
+            let height = if hero.look.is_ghost() {
+                GHOST_HEIGHT
+            } else {
+                HERO_HEIGHT
+            };
+            let head = feet.y - height * HERO_SCALE;
             let x = feet.x;
             let level = data::text("select_level").replace("%s", &hero.level.to_string());
             let class = data::get().profession(hero.profession);

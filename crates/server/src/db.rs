@@ -209,7 +209,13 @@ impl Db {
             let hero = self.hero(&name)?.context("hero vanished")?;
             let worn = rules::gear::Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on);
             heroes[platform] = Some(net::Brief {
-                look: rules::hero::look(&worn, hero.body, hero.hair),
+                look: rules::hero::effective_look(
+                    &worn,
+                    hero.body,
+                    hero.hair,
+                    hero.died_at != 0,
+                    false,
+                ),
                 name: hero.name,
                 profession: hero.profession,
                 level: hero.level,
