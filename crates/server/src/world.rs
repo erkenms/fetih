@@ -3577,20 +3577,16 @@ impl World {
     fn dressed(&mut self, id: u32, inv: &rules::gear::Inventory) {
         self.sync_gear_pos(id, inv);
         let p = self.player(id);
-        let prev_steed = p.worn_inv().steed();
         p.set_inv(inv);
-        let steed = inv.steed();
-        if steed.is_none() {
-            p.fight.status.mounted = false;
-        }
-        let max_vigor = inv.max_vigor().max(rules::gear::BASE_VIGOR);
-        if steed != prev_steed {
-            p.fight.status.vigor = max_vigor;
-        } else {
-            p.fight.status.vigor = p.fight.status.vigor.min(max_vigor);
-        }
         let st = &mut p.fight.status;
-        st.winded = rules::gear::winded(st.winded, st.vigor, max_vigor);
+        // Its vigor stays with the hero, whichever steed it wears.
+        if inv.steed().is_some() {
+            let max_vigor = inv.max_vigor();
+            st.vigor = st.vigor.min(max_vigor);
+            st.winded = rules::gear::winded(st.winded, st.vigor, max_vigor);
+        } else {
+            st.mounted = false;
+        }
         p.fit_life();
         p.inventory();
         self.refresh_look(id);

@@ -3497,6 +3497,7 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
     ] {
         world.commands(id, Command::Give([steed, 1, 0]));
         world.handle(id, Up::Use(net::Spot::Bag(0)));
+        world.commands(id, Command::Refill);
         assert_eq!(world.players[&id].inv().steed(), Some(steed));
         assert_eq!(world.status(id).vigor, vigor);
         assert!(ride(&mut world, id));
@@ -3624,6 +3625,62 @@ fn a_steed_comes_anywhere_for_mana_and_goes_for_nothing() {
         let st = world.status(1);
         assert!(!st.mounted && st.cooldown(rules::skill::RIDING_ID) == 0.0);
         assert_eq!(world.players[&1].look.mount, None);
+    }
+}
+
+#[test]
+fn vigor_stays_through_a_change_of_steed_or_crop() {
+    let Some(mut world) = new_world() else { return };
+    let _rx = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
+    becomes(&mut world, 1, 10, 30);
+    // Two Golden Steeds (+12), a Maroon Steed (+0) and a Super Riding Crop.
+    for id in [300172, 300172, 300000, 203009] {
+        world.commands(1, Command::Give([id, 1, 0]));
+    }
+    let uses = |world: &mut World, spot| world.handle(1, Up::Use(spot));
+    let bag = |world: &World, id| {
+        let bag = &world.hero(1).bag;
+        net::Spot::Bag(
+            bag.iter()
+                .position(|s| s.is_some_and(|s| s[0] == id))
+                .unwrap(),
+        )
+    };
+    let steed = net::Spot::Worn(net::Gear::Steed);
+    let golden = bag(&world, 300172);
+    uses(&mut world, golden);
+    world.commands(1, Command::Refill);
+
+    // Spent, then off and on again, and for another as good.
+    world.player(1).fight.status.vigor = 1500;
+    uses(&mut world, steed);
+    assert_eq!(world.players[&1].inv().steed(), None);
+    for _ in 0..2 {
+        let golden = bag(&world, 300172);
+        uses(&mut world, golden);
+        assert_eq!(world.status(1).vigor, 1500);
+    }
+    // A crop makes room for more; a lesser steed holds less, which a better one doesn't restore.
+    for (id, vigor) in [(203009, 1500), (300000, 1500), (300172, 1500)] {
+        let spot = bag(&world, id);
+        uses(&mut world, spot);
+        assert_eq!(world.status(1).vigor, vigor);
+    }
+    uses(&mut world, net::Spot::Worn(net::Gear::Crop));
+    for id in [300000, 300172] {
+        let spot = bag(&world, id);
+        uses(&mut world, spot);
+        assert_eq!(world.status(1).vigor, 1000);
+    }
+
+    // A winded one is so still.
+    let f = &mut world.player(1).fight;
+    f.spend_vigor(1000, 0.0);
+    for id in [300172, 300000] {
+        let spot = bag(&world, id);
+        uses(&mut world, spot);
+        let st = world.status(1);
+        assert!(st.vigor == 0 && st.winded);
     }
 }
 
