@@ -337,8 +337,8 @@ sells = "bird_island_accessories"
 [market_pharmacist]
 look = 3
 map = "market"
-at = [198, 181]
-dir = 2
+at = [200, 180]
+dir = 7
 sells = "market_pharmacy"
 
 [trojan_star]
@@ -471,7 +471,7 @@ matchmaker = true
 [florist]
 look = 1728
 map = "market"
-at = [203, 183]
+at = [190, 180]
 dir = 0
 sells = "florist"
 
@@ -532,7 +532,7 @@ bank = true
 [market_bank]
 look = 8
 map = "market"
-at = [214, 192]
+at = [182, 180]
 dir = 0
 face = 15
 bank = true
