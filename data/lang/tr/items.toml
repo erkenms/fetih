@@ -5569,19 +5569,151 @@ name = "AltınKülçesi"
 name = "AltınKülçeleri"
 
 [maroon_steed]
-name = "BordoBinek"
+name = "KestaneAt"
 
 [red_steed]
-name = "KırmızıBinek"
+name = "KırmızıAt"
+
+[tawny_steed]
+name = "EsmerAt"
+
+[brown_steed]
+name = "KahverengiAt"
+
+[pine_steed]
+name = "SarıçamAt"
+
+[khaki_steed]
+name = "HakiAt"
+
+[amber_steed]
+name = "BalAt"
+
+[yellow_steed]
+name = "SarıAt"
 
 [golden_steed]
-name = "AltınBinek"
+name = "AltınAt"
+
+[plaid_steed]
+name = "KareliAt"
+
+[moon_steed]
+name = "AyrengiAt"
+
+[misty_steed]
+name = "SisliAt"
+
+[beige_steed]
+name = "BejAt"
+
+[ivory_steed]
+name = "FildişiAt"
 
 [snowy_steed]
-name = "KarBinek"
+name = "KarlıAt"
+
+[grey_steed]
+name = "GriAt"
+
+[star_steed]
+name = "YıldızAt"
+
+[emerald_steed]
+name = "ZümrütAt"
+
+[jade_steed]
+name = "YeşimAt"
+
+[rime]
+name = "KırağıAt"
+
+[cobalt_steed]
+name = "KobaltAt"
+
+[crystal_steed]
+name = "KristalAt"
+
+[diamond_steed]
+name = "ElmasAt"
+
+[sapphire_steed]
+name = "SafirAt"
 
 [black_steed]
-name = "SiyahBinek"
+name = "SiyahAt"
+
+[shadow_steed]
+name = "GölgeAt"
+
+[marble_steed]
+name = "HareliAt"
+
+[lavender_steed]
+name = "LavantaAt"
+
+[mauve_steed]
+name = "LeylakAt"
+
+[indigo_steed]
+name = "İndigoAt"
+
+[purple_steed]
+name = "MorAt"
+
+[passion]
+name = "Tutku"
+
+[lilac_steed]
+name = "LilakAt"
+
+[paisley_steed]
+name = "DesenliAt"
+
+[pink_steed]
+name = "PembeAt"
+
+[coral_steed]
+name = "MercanAt"
+
+[sandy_steed]
+name = "KumluAt"
+
+[pearl_steed]
+name = "İnciAt"
+
+[sunset_steed]
+name = "GünbatımıAt"
+
+[charcoal_steed]
+name = "KömürAt"
+
+[spitfire]
+name = "Ateşpüsküren"
+
+[frostbite]
+name = "Ayazlı"
+
+[blazehoof]
+name = "AlevToynak"
+
+[spotted_steed]
+name = "BenekliAt"
+
+[zebra]
+name = "Zebra"
+
+[white_steed]
+name = "BeyazAt"
+
+[agate_steed]
+name = "AkikAt"
+
+[nightmare]
+name = "Kâbus"
+
+[mortar_steed]
+name = "KireçAt"
 
 [riding_crop]
 name = "Kırbaç"

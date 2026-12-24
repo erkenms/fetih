@@ -22,19 +22,20 @@ pharmacy = [
     "desert_city_gate",
     "bird_island_gate",
     "maroon_steed",
-    "red_steed",
-    "golden_steed",
-    "snowy_steed",
+    "white_steed",
     "black_steed",
     "riding_crop",
 ]
 
+# The three breeding starts from, and the four no breeding of those gives.
 steeds = [
     "maroon_steed",
-    "red_steed",
-    "golden_steed",
-    "snowy_steed",
+    "white_steed",
     "black_steed",
+    "sunset_steed",
+    "amber_steed",
+    "crystal_steed",
+    "spitfire",
     "riding_crop",
 ]
 

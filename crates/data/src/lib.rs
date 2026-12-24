@@ -440,6 +440,10 @@ pub struct Item {
     /// The effect it goes off with, for all near to see.
     pub firework: Option<String>,
     pub present: Option<PresentStack>,
+    /// A steed's red, blue and green, as breeding mixes them.
+    pub colour: [u8; 3],
+    /// Bred only of its very own colour.
+    pub rare: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -609,6 +613,9 @@ struct RawItem {
     teleport: Option<String>,
     firework: Option<String>,
     present: Option<PresentStack>,
+    colour: Option<[u8; 3]>,
+    #[serde(default)]
+    rare: bool,
 }
 
 fn one() -> u32 {
@@ -708,6 +715,11 @@ fn load_items(
             (false, 5) if r.first % 10 == 3 => 5,
             _ => return Err(format!("items.toml: invalid base type or grades for {key}")),
         };
+        if steed != r.colour.is_some() {
+            return Err(format!(
+                "items.toml: {key} should say its colour if a steed"
+            ));
+        }
         let stats = [
             &r.defense,
             &r.dodge,
@@ -779,6 +791,8 @@ fn load_items(
                 teleport,
                 firework: r.firework.clone(),
                 present: r.present,
+                colour: r.colour.unwrap_or_default(),
+                rare: r.rare,
             };
             if let Some(k) = formula {
                 let at = |base| gear.stat(base, r.level, id);
