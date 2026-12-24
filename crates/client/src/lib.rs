@@ -4266,7 +4266,7 @@ impl Game {
             let to = target - Vec2::new(0.0, lift);
             let intone_ms = art.intone_ms;
             if cast.damage.is_none() {
-                if age < intone_ms || intone_ms == 0.0 {
+                if magic.sort != skill::STORM && (age < intone_ms || intone_ms == 0.0) {
                     cast_fx.push((
                         caster,
                         art.intone_effect.as_str(),
@@ -4280,6 +4280,8 @@ impl Game {
                     (skill::TWOFOLD | skill::SUPER_TWOFOLD, _) | (_, skill::RADIANT_PALM) => {
                         Some((cast.forward_angle(), cast.from, cast.lift))
                     }
+                    // Ia_cast plants the dagger at the center of the storm, on a bridge too.
+                    (_, skill::STORM) => Some((0.0, target, lift)),
                     // Its circle burns where it is aimed.
                     (skill::FIRE_CIRCLE_ID, _) => Some((0.0, target, 0.0)),
                     // The scythe turns with its hero; the others break out of the ground it cast on.
@@ -4291,7 +4293,11 @@ impl Game {
                     _ => None,
                 };
                 if let Some((angle, from, lift)) = reach {
-                    let effect = art.caster_effect.as_str();
+                    let effect = if magic.sort == skill::STORM {
+                        art.intone_effect.as_str()
+                    } else {
+                        art.caster_effect.as_str()
+                    };
                     // It reaches the targets, so it is laid as a ground effect to meet them in depth.
                     let cell = w.world_to_cell(from);
                     let at = from - Vec2::new(0.0, lift);
