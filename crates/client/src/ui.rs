@@ -6361,7 +6361,7 @@ impl Ui {
         self.text_tip(pen, &lines);
     }
 
-    /// `CMyShellDlg::ShowMagicTip`'s box: wrapped lines under a yellow name, above the mouse.
+    /// `CMyShellDlg::ShowMagicTip`'s box: wrapped lines under a yellow name, under the mouse.
     fn text_tip(&self, pen: &mut Pen, lines: &[String]) {
         let titled = lines.len() > 1;
         let mut rows = Vec::new();
@@ -6374,12 +6374,13 @@ impl Ui {
         let text_w = widths.fold(0.0, f32::max);
         let size =
             (Vec2::new(text_w, rows.len() as f32 * MAGIC_TIP_LINE) + 2.0 * MAGIC_TIP_PAD).ceil();
+        let under = self.mouse.y + 32.0;
         let at = Vec2::new(
             self.mouse.x.min(self.screen.x - size.x).max(0.0),
-            if self.mouse.y >= 42.0 + size.y {
-                self.mouse.y - 42.0 - size.y
+            if under + size.y <= self.screen.y {
+                under
             } else {
-                (self.mouse.y + 42.0).min(self.screen.y - size.y).max(0.0)
+                (self.mouse.y - 32.0 - size.y).max(0.0)
             },
         );
         pen.fill(at, size, TIP_GROUND);
