@@ -371,15 +371,6 @@ name = "DistinctCap"
 
 [distinct_cap_140]
 name = "DistinctCap"
-
-[christmas_cap]
-name = "ChristmasCap"
-about = "[Christmas Quest] Fixed"
-
-[gift_hat]
-name = "GiftHat"
-about = "[Christmas Quest] Fixed"
-
 [new_year_cap]
 name = "NewYearCap"
 about = "[Spring Festival] Fixed"
@@ -6065,11 +6056,6 @@ about = "This well tailored garment is so gorgeous that nobody will decline this
 [fancy_azure]
 name = "FancyAzure"
 about = "Embroidered with traditional Chinese designs, this blue garment shows royal style."
-
-[christmas_suit]
-name = "ChristmasSuit"
-about = "A blue Santa Claus suit for male players, or a green warm jacket suit for female players."
-
 [flame_robe]
 name = "FlameRobe"
 about = "This red robe is covered with an aura of mystery. Put it on, and you will be protected by a mystic power."
@@ -6083,11 +6069,6 @@ name = "CaribbeanPirate"
 
 [fatal_allure]
 name = "FatalAllure"
-
-[christmas_costume]
-name = "ChristmasCostume"
-about = "A classic Santa Claus suit for male players, or a purple warm jacket suit for female players."
-
 [evernight]
 name = "Evernight"
 about = "A garment specially designed for Halloween! Its unique design makes it the most trendy costume for Halloween!"
@@ -6282,11 +6263,6 @@ about = "A special garment for the man with invincible power."
 [blood_thirst]
 name = "BloodThirst"
 about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
-
-[christmas_garment]
-name = "ChristmasGarment"
-about = "Cute garment which is a necessity for Christmas."
-
 [anniversary_suit_female]
 name = "AnniversarySuit(Female)"
 about = "Limited edition. Specially made for the 9th anniversary."
@@ -6325,11 +6301,11 @@ about = "A Fairy Tale garment for the most charming ladies."
 
 [unique_fairy_tale]
 name = "UniqueFairyTale"
-about = "Presented to VIP5 heroes. Wear it, and you'll feel like flying in the sky."
+about = "Wear it, and you'll feel like flying in the sky."
 
 [splendid_fairy_tale]
 name = "SplendidFairyTale"
-about = "Presented to VIP6 heroes. Made of splendid feathers, this garment perfectly reveals the elegance of super heroes."
+about = "Made of splendid feathers, this garment perfectly reveals the elegance of super heroes."
 
 [right_star_suit_2]
 name = "RightStarSuit"
@@ -6447,14 +6423,6 @@ about = "Matador's favorite, which is made of denim."
 [ivory_robe]
 name = "IvoryRobe"
 about = "With delicate pattern, this robe in pure white is well tailored to show off the wearer's grace and dignity."
-
-[christmas_carnival]
-name = "ChristmasCarnival"
-
-[christmas_garment_2]
-name = "ChristmasGarment"
-about = "Cute garment which is a necessity for Christmas."
-
 [western_wedding_gown]
 name = "WesternWeddingGown"
 about = "For wedding ceremony."
@@ -6494,11 +6462,6 @@ about = "Limited edition. This garment is made for those who have the courage to
 [fairy_tale_2]
 name = "FairyTale"
 about = "A Fairy Tale garment for the most charming ladies."
-
-[christmas_suit_2]
-name = "ChristmasSuit"
-about = "Cute garment which is a necessity for Christmas."
-
 [dark_wizard_2]
 name = "DarkWizard"
 
@@ -6522,7 +6485,7 @@ about = "This handmade clothing absolutely makes you special and unique."
 
 [supreme_fairy_tale]
 name = "SupremeFairyTale"
-about = "Presented to VIP7 heroes. This celestial garment conveys a sense of unusual dignity."
+about = "This celestial garment conveys a sense of unusual dignity."
 
 [indian_legend]
 name = "IndianLegend"

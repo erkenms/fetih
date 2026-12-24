@@ -1000,17 +1000,6 @@ kind = "taoist_cap"
 needs = "intern_taoist"
 level = 140
 price = 48080
-
-[christmas_cap]
-type = 115003
-kind = "cap"
-defense = 3
-
-[gift_hat]
-type = 115013
-kind = "hat"
-defense = 3
-
 [new_year_cap]
 type = 116023
 kind = "cap"
@@ -14747,11 +14736,6 @@ sex = "female"
 [fancy_azure]
 type = 183425
 kind = "garment"
-
-[christmas_suit]
-type = 183465
-kind = "garment"
-
 [flame_robe]
 type = 183475
 kind = "garment"
@@ -14768,12 +14752,6 @@ kind = "garment"
 type = 184305
 kind = "garment"
 price = 100
-
-[christmas_costume]
-type = 184315
-kind = "garment"
-price = 100
-
 [evernight]
 type = 184325
 kind = "garment"
@@ -15030,11 +15008,6 @@ sex = "male"
 [blood_thirst]
 type = 187475
 kind = "garment"
-
-[christmas_garment]
-type = 187515
-kind = "garment"
-
 [anniversary_suit_female]
 type = 187575
 kind = "garment"
@@ -15214,15 +15187,6 @@ price = 100
 type = 188175
 kind = "garment"
 price = 100
-
-[christmas_carnival]
-type = 188205
-kind = "garment"
-
-[christmas_garment_2]
-type = 188225
-kind = "garment"
-
 [western_wedding_gown]
 type = 188245
 kind = "garment"
@@ -15268,11 +15232,6 @@ price = 100
 [fairy_tale_2]
 type = 188395
 kind = "garment"
-
-[christmas_suit_2]
-type = 188405
-kind = "garment"
-
 [dark_wizard_2]
 type = 188435
 kind = "garment"

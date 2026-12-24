@@ -371,15 +371,6 @@ name = "SeçkinBaşlık"
 
 [distinct_cap_140]
 name = "SeçkinBaşlık"
-
-[christmas_cap]
-name = "NoelŞapkası"
-about = "[Yılbaşı Görevi] Sabit"
-
-[gift_hat]
-name = "HediyeŞapka"
-about = "[Yılbaşı Görevi] Sabit"
-
 [new_year_cap]
 name = "YeniYılŞapkası"
 about = "[Bahar Festivali] Sabit"
@@ -6065,11 +6056,6 @@ about = "Özenle dikilmiş bu giysi öyle göz alıcı ki kimse bu değişime ha
 [fancy_azure]
 name = "GösterişliGökmavisi"
 about = "Geleneksel Çin desenleri işlenmiş bu mavi giysi saray üslubunu yansıtır."
-
-[christmas_suit]
-name = "NoelTakımı"
-about = "Erkekler için mavi Noel Baba kıyafeti, kadınlar için yeşil sıcacık bir ceket takımı."
-
 [flame_robe]
 name = "AlevKaftanı"
 about = "Bu kırmızı kaftanı gizemli bir hava sarar. Giyersen seni mistik bir güç korur."
@@ -6083,11 +6069,6 @@ name = "KarayipKorsanı"
 
 [fatal_allure]
 name = "ÖlümcülCazibe"
-
-[christmas_costume]
-name = "NoelKostümü"
-about = "Erkekler için klasik Noel Baba kıyafeti, kadınlar için mor sıcacık bir ceket takımı."
-
 [evernight]
 name = "SonsuzGece"
 about = "Cadılar Bayramı için özel bir giysi! Benzersiz tasarımı onu Cadılar Bayramı'nın en moda kostümü yapar!"
@@ -6282,11 +6263,6 @@ about = "Yenilmez güce sahip olanlar için özel bir giysi."
 [blood_thirst]
 name = "KanaSusamış"
 about = "Giydiğinde zarafet, cazibe ve gizem hissedersin."
-
-[christmas_garment]
-name = "NoelGiysisi"
-about = "Noel'in olmazsa olmazı sevimli bir giysi."
-
 [anniversary_suit_female]
 name = "YıldönümüKıyafeti(Kadın)"
 about = "Sınırlı üretim. 9. yıl dönümüne özel yapıldı."
@@ -6325,11 +6301,11 @@ about = "En çekici hanımlar için bir peri masalı giysisi."
 
 [unique_fairy_tale]
 name = "EşsizPeriMasalı"
-about = "VIP5 kahramanlara sunulur. Giydiğinde gökyüzünde uçar gibi olursun."
+about = "Giydiğinde gökyüzünde uçar gibi olursun."
 
 [splendid_fairy_tale]
 name = "GörkemliPeriMasalı"
-about = "VIP6 kahramanlara sunulur. Görkemli tüylerden yapılan bu giysi büyük kahramanların zarafetini gösterir."
+about = "Görkemli tüylerden yapılan bu giysi büyük kahramanların zarafetini gösterir."
 
 [right_star_suit_2]
 name = "AdaletYıldızıKıyafeti"
@@ -6447,14 +6423,6 @@ about = "Matadorun gözdesi, kot kumaşından."
 [ivory_robe]
 name = "FildişiKaftan"
 about = "İnce desenli bu bembeyaz kaftan, giyenin zarafetini ve ağırbaşlılığını göstermek için özenle dikilmiştir."
-
-[christmas_carnival]
-name = "NoelKarnavalı"
-
-[christmas_garment_2]
-name = "NoelGiysisi"
-about = "Noel'in olmazsa olmazı sevimli bir giysi."
-
 [western_wedding_gown]
 name = "BatıGelinliği"
 about = "Düğün töreni için."
@@ -6494,11 +6462,6 @@ about = "Sınırlı üretim. HAYIR diyecek cesareti olanlar için."
 [fairy_tale_2]
 name = "PeriMasalı"
 about = "En çekici hanımlar için bir peri masalı giysisi."
-
-[christmas_suit_2]
-name = "NoelTakımı"
-about = "Noel'in olmazsa olmazı sevimli bir giysi."
-
 [dark_wizard_2]
 name = "KaraBüyücü"
 
@@ -6522,7 +6485,7 @@ about = "El yapımı bu giysi seni özel ve eşsiz kılar."
 
 [supreme_fairy_tale]
 name = "YücePeriMasalı"
-about = "VIP7 kahramanlara sunulur. Bu semavi giysi ağırbaşlı bir soyluluk taşır."
+about = "Bu semavi giysi ağırbaşlı bir soyluluk taşır."
 
 [indian_legend]
 name = "KızılderiliEfsanesi"

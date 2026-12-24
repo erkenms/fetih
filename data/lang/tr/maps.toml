@@ -1,6 +1,5 @@
 # The Turkish of `lang/en/maps.toml`. A line commented out has none yet: the game says its English.
 training_hall = "Eğitim Salonu"
-lottery_house = "Piyango Evi"
 desert_city = "Çöl Şehri"
 mystic_castle = "Mistik Kale"
 twin_city = "İkiz Şehir"

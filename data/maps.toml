@@ -20,15 +20,6 @@ areas = [[[8, 8], [117, 117]]]
 tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
-[lottery_house]
-art = "arena-none"
-peaceful = true
-
-[[lottery_house.music]]
-areas = [[[7, 5], [91, 89]]]
-tracks = [{ track = "Centralplains", duration = 67 }]
-delay = 5
-
 [desert_city]
 art = "desert"
 sandstorm = { shelters = [

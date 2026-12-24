@@ -1,6 +1,5 @@
 # What every map is called, by its key in `maps.toml`.
 training_hall = "Training Hall"
-lottery_house = "Lottery House"
 desert_city = "Desert City"
 mystic_castle = "Mystic Castle"
 twin_city = "Twin City"

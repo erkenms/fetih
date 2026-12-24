@@ -146,19 +146,6 @@ destinations = [
 ]
 leave = "market_stay"
 
-[barber]
-look = 2
-map = "lottery_house"
-at = [37, 49]
-dir = 0
-face = 2
-fare = 0
-text = ["barber_offer"]
-destinations = [
-    { text = "yes", map = "market", at = [205, 196] },
-]
-leave = "not_yet"
-
 [village_gatekeeper]
 look = 19
 map = "birth_village"
