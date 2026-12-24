@@ -7,10 +7,11 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex, MutexGuard};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
-use minijinja::{Environment, context};
+use data::Lang;
+use minijinja::{Environment, UndefinedBehavior, context};
 use net::Role;
 use rusqlite::{Connection, OptionalExtension, params};
 use tiny_http::{Header, Method, Request, Response, Server};
@@ -83,7 +84,6 @@ fn main() -> Result<()> {
     }
     site.files = files::Files::open(&site.root, &sheet);
     store::open(&site.db)?;
-    data::set_lang(data::Lang::Tr);
 
     // `tiny_http` panics or fails for good when it runs out of files: systemd starts us again.
     let hook = std::panic::take_hook();
@@ -117,12 +117,56 @@ fn main() -> Result<()> {
     })
 }
 
-/// A line of `web/text.toml`. The game client gets the bare key, and says it itself.
-fn say(key: &str) -> &'static str {
-    static WORDS: LazyLock<HashMap<String, String>> = LazyLock::new(|| {
-        toml::from_str(include_str!("../../../web/text.toml")).expect("web/text.toml")
+fn words(lang: Lang) -> &'static HashMap<String, String> {
+    static WORDS: LazyLock<[HashMap<String, String>; 2]> = LazyLock::new(|| {
+        [
+            include_str!("../../../data/lang/en/web.toml"),
+            include_str!("../../../data/lang/tr/web.toml"),
+        ]
+        .map(|lines| toml::from_str(lines).expect("web.toml"))
     });
-    WORDS.get(key).expect(key)
+    &WORDS[lang as usize]
+}
+
+fn cookie_value<'a>(req: &'a Request, name: &str) -> &'a str {
+    field(req, "Cookie")
+        .split(';')
+        .filter_map(|c| c.trim().split_once('='))
+        .find_map(|(key, value)| (key == name).then_some(value))
+        .unwrap_or("")
+}
+
+fn selection(req: &Request) -> Option<Lang> {
+    let (_, query) = req.url().split_once('?')?;
+    form_urlencoded::parse(query.as_bytes())
+        .find(|(key, _)| key == "lang")
+        .and_then(|(_, value)| Lang::by_code(&value))
+}
+
+fn preference(req: &Request) -> Lang {
+    if let Some(lang) = Lang::by_code(cookie_value(req, "lang")) {
+        return lang;
+    }
+    let mut best = Lang::En;
+    let mut weight = 0.0;
+    for entry in field(req, "Accept-Language").split(',') {
+        let mut parts = entry.trim().split(';');
+        let code = parts.next().unwrap().split('-').next().unwrap();
+        let q = parts.next().map_or(1.0, |q| {
+            q.trim()
+                .strip_prefix("q=")
+                .and_then(|v| v.parse::<f32>().ok())
+                .unwrap_or(0.0)
+        });
+        if q > weight
+            && q <= 1.0
+            && let Some(lang) = Lang::by_code(&code.to_ascii_lowercase())
+        {
+            best = lang;
+            weight = q;
+        }
+    }
+    best
 }
 
 fn header(name: &str, value: &str) -> Header {
@@ -187,8 +231,8 @@ fn visitor(req: &Request) -> Option<IpAddr> {
     named.or_else(|| Some(req.remote_addr()?.ip()))
 }
 
-/// The session cookie: `age` in seconds, or none to end with the browser.
-fn cookie(req: &Request, token: &str, age: Option<i64>) -> Header {
+/// `age` in seconds, or none to end with the browser.
+fn cookie(req: &Request, name: &str, value: &str, age: Option<i64>) -> Header {
     let age = age.map_or(String::new(), |age| format!("; Max-Age={age}"));
     let secure = if forwarded(req, "X-Forwarded-Proto") == "https" {
         "; Secure"
@@ -197,7 +241,7 @@ fn cookie(req: &Request, token: &str, age: Option<i64>) -> Header {
     };
     header(
         "Set-Cookie",
-        &format!("session={token}; HttpOnly; SameSite=Lax; Path=/{age}{secure}"),
+        &format!("{name}={value}; HttpOnly; SameSite=Lax; Path=/{age}{secure}"),
     )
 }
 
@@ -224,9 +268,9 @@ struct Shown {
 }
 
 impl Shown {
-    fn error(key: &str, typed: &str) -> Self {
+    fn error(key: &'static str, typed: &str) -> Self {
         Self {
-            error: say(key),
+            error: key,
             typed: typed.into(),
             ..Self::default()
         }
@@ -267,7 +311,8 @@ impl Site {
             .unwrap_or_else(|_| Err(anyhow::anyhow!("panicked at {}", request.url())))
             .unwrap_or_else(|e| {
                 eprintln!("web: {e:#}");
-                text(500, "Sunucu hatası")
+                let lang = selection(&request).unwrap_or_else(|| preference(&request));
+                text(500, &words(lang)["server_error"])
             });
         let size = reply.data_length().filter(|&n| n > BIG).unwrap_or(0);
         let reply = if self.sending.fetch_add(size, Ordering::Relaxed) + size > SENDING {
@@ -295,22 +340,29 @@ impl Site {
             }
         }
         let c = &store::connect(&self.db)?;
-        let token = field(req, "Cookie")
-            .split(';')
-            .find_map(|c| c.trim().strip_prefix("session="))
-            .unwrap_or("")
-            .to_owned();
-        let account = store::session(c, &token)?;
+        let token = cookie_value(req, "session");
+        let account = store::session(c, token)?;
         match req.method() {
-            Method::Get | Method::Head => self.render(c, req.url(), account, Shown::default()),
-            Method::Post => self.post(req, &body, c, &path, &token, account),
+            Method::Get | Method::Head => {
+                let choice = selection(req);
+                let lang = choice.unwrap_or_else(|| preference(req));
+                let mut reply = self.render(c, req.url(), lang, account, Shown::default())?;
+                if choice.is_some() {
+                    reply.add_header(cookie(req, "lang", lang.code(), Some(365 * 86400)));
+                }
+                Ok(reply)
+            }
+            Method::Post => self.post(req, &body, c, &path, token, account),
             _ => Ok(text(405, "")),
         }
     }
 
     /// The stylesheet, script or art at `path`, if it is one.
     fn file(&self, path: &str) -> Result<Option<Reply>> {
-        if let Some(face) = path.strip_prefix("/portre/") {
+        if let Some(face) = path
+            .strip_prefix("/portrait/")
+            .or_else(|| path.strip_prefix("/portre/"))
+        {
             let id = face.strip_suffix(".png").and_then(|id| id.parse().ok());
             let face = id.and_then(|id| self.files.portrait(id));
             return Ok(Some(face.unwrap_or_else(|| text(404, ""))));
@@ -335,10 +387,7 @@ impl Site {
         }
         let file = if path.starts_with("/art/") {
             self.root.join("../assets/game/web").join(name)
-        } else if matches!(
-            name,
-            "site.css" | "clock.js" | "profile.js" | "sheet-worker.js"
-        ) {
+        } else if matches!(name, "site.css" | "profile.js" | "sheet-worker.js") {
             self.root.join(name)
         } else {
             return Ok(None);
@@ -377,7 +426,7 @@ impl Site {
         let password = get("password");
         if path == "/logout" {
             store::end_session(c, token)?;
-            return Ok(redirect("/").with_header(cookie(req, "", Some(0))));
+            return Ok(redirect("/").with_header(cookie(req, "session", "", Some(0))));
         }
         // A login the game client remembers stands in for the password; guessing one is
         // hopeless, so it costs no try.
@@ -396,8 +445,7 @@ impl Site {
         // The page each form is on, shown again with its error.
         let page = match path {
             "/login" | "/ticket" => "/",
-            "/register" => "/kayit",
-            "/password" => "/parola",
+            "/register" | "/password" => path,
             _ => return Ok(text(404, "")),
         };
         let fail = |key| {
@@ -417,7 +465,7 @@ impl Site {
             return if ticket {
                 Ok(text(429, key))
             } else {
-                self.render(c, page, account, fail(key))
+                self.render(c, page, preference(req), account, fail(key))
             };
         }
         let shown = match path {
@@ -470,13 +518,13 @@ impl Site {
                     )?;
                     store::end_other_sessions(c, *id, token)?;
                     Shown {
-                        notice: say("password_changed"),
+                        notice: "password_changed",
                         ..Shown::default()
                     }
                 }
             }
         };
-        self.render(c, page, account, shown)
+        self.render(c, page, preference(req), account, shown)
     }
 
     fn logged_in(
@@ -493,47 +541,65 @@ impl Site {
         };
         let token = store::new_session(c, account, life)?;
         let age = remember.then_some(life);
-        Ok(redirect("/").with_header(cookie(req, &token, age)))
+        Ok(redirect("/").with_header(cookie(req, "session", &token, age)))
     }
 
     fn render(
         &self,
         c: &Connection,
         path: &str,
+        lang: Lang,
         account: Option<(i64, String, Role)>,
         shown: Shown,
     ) -> Result<Reply> {
         let (path, query) = path.split_once('?').unwrap_or((path, ""));
+        // Bookmarks and older clients still use the Turkish addresses.
+        let path = match path {
+            "/index.html" => "/",
+            "/kayit" => "/register",
+            "/parola" => "/password",
+            "/parolami-unuttum" => "/forgot-password",
+            "/havadisler" => "/news",
+            "/siralamalar" => "/rankings",
+            "/indir" => "/download",
+            "/iletisim" => "/contact",
+            "/oyun-kurallari" => "/game-rules",
+            "/kullanim-kosullari" => "/terms",
+            "/gizlilik" => "/privacy",
+            _ => path,
+        };
+        let character = path
+            .strip_prefix("/character/")
+            .or_else(|| path.strip_prefix("/karakter/"));
         let mut hero = None;
-        let path = if path == "/index.html" { "/" } else { path };
         let page = match path {
-            "/" => "anasayfa",
-            "/kayit" => "hesap",
-            "/parola" if account.is_some() => "hesap",
-            "/parola" => return Ok(redirect("/")),
-            p if p.starts_with("/karakter/") => {
-                hero = characters::profile(c, &p["/karakter/".len()..])?;
-                if hero.is_some() { "karakter" } else { "" }
+            "/" => "home",
+            "/register" => "account",
+            "/password" if account.is_some() => "account",
+            "/password" => return Ok(redirect("/")),
+            _ if let Some(name) = character => {
+                hero = characters::profile(c, data::of(lang), name)?;
+                if hero.is_some() { "character" } else { "" }
             }
-            // A page has its own address only, and its address names its file.
             p => p
                 .strip_prefix('/')
                 .filter(|slug| {
-                    !matches!(*slug, "" | "anasayfa" | "hesap" | "karakter")
+                    !matches!(*slug, "" | "home" | "account" | "character")
                         && slug.bytes().all(|b| b.is_ascii_lowercase() || b == b'-')
                 })
                 .unwrap_or(""),
         };
         let mut file = self.root.join(format!("pages/{page}.html"));
         let mut status = 200;
-        if page.is_empty() || page == "bulunamadi" || !file.is_file() {
+        if page.is_empty() || page == "not-found" || !file.is_file() {
             status = 404;
-            file = self.root.join("pages/bulunamadi.html");
+            file = self.root.join("pages/not-found.html");
         }
-        let board = matches!(path, "/" | "/siralamalar")
-            .then(|| characters::rankings(c, query))
+        let board = matches!(path, "/" | "/rankings")
+            .then(|| characters::rankings(c, data::of(lang), query))
             .transpose()?;
         let mut env = Environment::new();
+        env.set_undefined_behavior(UndefinedBehavior::Strict);
         env.add_template_owned(
             "index.html",
             std::fs::read_to_string(self.root.join("index.html"))?,
@@ -548,16 +614,19 @@ impl Site {
             .optional()?;
         let html = env.get_template("page.html")?.render(context! {
             path, board, hero, online,
+            character => character.is_some(),
+            lang => lang.code(), t => words(lang),
+            languages => Lang::ALL.map(|l| (l.code(), l.name())),
             version => self.files.version,
             error => shown.error,
             login_error => shown.login_error,
             notice => shown.notice,
             typed => shown.typed,
-            email => account.map(|a| a.1),
-            now => SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis() as u64
+            email => account.map(|a| a.1)
         })?;
         Ok(Response::from_string(html)
             .with_status_code(status)
+            .with_header(header("Content-Language", lang.code()))
             .with_header(header("Content-Type", "text/html; charset=utf-8"))
             .with_header(header("Cache-Control", "no-store"))
             .with_header(header(
@@ -585,6 +654,10 @@ mod tests {
         status: u16,
         head: String,
         body: String,
+    }
+
+    fn say(key: &str) -> &'static str {
+        &words(Lang::En)[key]
     }
 
     impl Answer {
@@ -865,26 +938,112 @@ mod tests {
     }
 
     #[test]
+    fn language_follows_the_visitor_across_pages_and_forms() {
+        let web = Running::new("language");
+        for (headers, lang) in [
+            ("", "en"),
+            ("Accept-Language: fr-FR, de\r\n", "en"),
+            ("Accept-Language: tr-TR, en;q=0.8\r\n", "tr"),
+            ("Accept-Language: tr\r\nCookie: lang=en\r\n", "en"),
+        ] {
+            let page = web.ask("GET", "/", headers, "");
+            assert!(page.head.contains(&format!("Content-Language: {lang}")));
+        }
+        let browser = "Accept-Language: de, tr;q=0.3, en-GB;q=0.8\r\n";
+        let first = web.ask("GET", "/kayit", browser, "");
+        assert!(first.body.contains("Sign Up"));
+        assert!(!first.head.contains("Set-Cookie"));
+        let changed = web.ask("GET", "/register?lang=tr", browser, "");
+        assert!(changed.head.contains("Set-Cookie: lang=tr;"));
+        assert!(changed.body.contains("Kayıt Ol"));
+        let saved = format!("{browser}Cookie: session=x; lang=tr\r\n");
+        let forgot = web.ask("GET", "/parolami-unuttum?lang=xx", &saved, "");
+        assert!(forgot.body.contains(&words(Lang::Tr)["reset"]));
+        assert!(!forgot.head.contains("Set-Cookie"));
+        let headers = "Origin: https://fetih.test\r\nCookie: lang=en\r\n";
+        let invalid = web.ask("POST", "/register", headers, "email=bad");
+        assert!(invalid.body.contains(&words(Lang::En)["bad_email"]));
+        let ticket = web.ask("POST", "/ticket", headers, "email=bad");
+        assert_eq!(ticket.body, "no_account");
+    }
+
+    #[test]
+    fn rankings_and_profiles_use_the_language_of_each_request() {
+        let web = Running::new("ranks");
+        web.db()
+            .execute_batch(
+                "INSERT INTO account(id,email,password,role) VALUES (1,'a','',1);
+             INSERT INTO hero(name,account,profession,level,exp,map,x,y,hp,mp)
+             VALUES ('İpek',1,15,90,1,'',0,0,0,0);",
+            )
+            .unwrap();
+        for (lang, rank) in [("tr", "TruvanUsta"), ("en", "TrojanMaster")] {
+            let headers = format!("Cookie: lang={lang}\r\n");
+            for path in [
+                "/",
+                "/character/%C4%B0pek",
+                "/karakter/%C4%B0pek",
+                "/rankings",
+            ] {
+                let page = web.ask("GET", path, &headers, "");
+                assert_eq!(page.status, 200, "{path}");
+                assert!(page.body.contains(rank), "{path}");
+            }
+            let old = web.ask("GET", "/siralamalar?ara=ipek&sinif=trojan", &headers, "");
+            assert!(old.body.contains(rank));
+            assert!(
+                old.body
+                    .contains("?lang=en&amp;search=ipek&amp;class=trojan&amp;page=1")
+            );
+            let missing = web.ask("GET", "/character/missing", &headers, "");
+            assert_eq!(missing.status, 404);
+            assert!(
+                missing
+                    .body
+                    .contains(&words(Lang::by_code(lang).unwrap())["missing_character"])
+            );
+        }
+    }
+
+    #[test]
     fn every_page_opens_and_nothing_else_does() {
         let web = Running::new("pages");
+        for lang in Lang::ALL {
+            assert_eq!(words(lang).len(), words(Lang::En).len());
+            for key in words(Lang::En).keys() {
+                assert!(!words(lang)[key].is_empty(), "{lang:?}: {key}");
+            }
+        }
         for page in std::fs::read_dir(web.site.root.join("pages")).unwrap() {
             let name = page.unwrap().file_name().into_string().unwrap();
             let path = match name.strip_suffix(".html").unwrap() {
-                "anasayfa" => "/".into(),
-                "hesap" => "/kayit".into(),
+                "home" => "/".into(),
+                "account" => "/register".into(),
                 // A hero's own page, tested with its data.
-                "karakter" => continue,
+                "character" => continue,
                 // What a wrong address shows.
-                "bulunamadi" => continue,
+                "not-found" => continue,
                 slug => format!("/{slug}"),
             };
-            let page = web.get(&path, "");
-            assert_eq!(page.status, 200, "{path}");
-            assert!(page.body.contains("</html>"), "{path}");
+            for lang in Lang::ALL.map(Lang::code) {
+                let page = web.get(&format!("{path}?lang={lang}"), "");
+                assert_eq!(page.status, 200, "{path}");
+                assert!(page.head.contains(&format!("Content-Language: {lang}")));
+                assert!(
+                    page.body.contains(&format!("<html lang=\"{lang}\">")),
+                    "{path}"
+                );
+                assert!(page.body.contains("</html>"), "{path}");
+            }
         }
         assert!(web.get("/yok", "").body.contains("</html>"));
         for path in [
             "/yok",
+            "/not-found",
+            "/account",
+            "/character",
+            "/home",
+            "/pages/account.html",
             "/bulunamadi",
             "/hesap",
             "/karakter/yok",

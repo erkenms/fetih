@@ -1,0 +1,19 @@
+{% extends "index.html" %}
+{% set title = t.register if path == "/register" else t.change_password %}
+
+{% block content %}
+{% call box(title, "quill" if path == "/register" else "change") %}
+{% if error %}<p role="alert">{{ t[error] }}</p>{% endif %}
+{% if notice %}<p role="status">{{ t[notice] }}</p>{% endif %}
+<form class="account" method="post" action="{{ path }}">
+  {% if path == "/register" %}
+  <label>{{ t.email }}<input type="email" name="email" autocomplete="username" maxlength="254" value="{{ typed }}" required></label>
+  {% else %}
+  <label>{{ t.current_password }}<input type="password" name="current" autocomplete="current-password" required></label>
+  {% endif %}
+  <label>{{ t.new_password if path == "/password" else t.password }}<input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+  <label>{{ t.confirm_password }}<input type="password" name="confirm" autocomplete="new-password" minlength="8" required></label>
+  <button>{{ title }}</button>
+</form>
+{% endcall %}
+{% endblock %}

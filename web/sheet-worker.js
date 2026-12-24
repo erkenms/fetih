@@ -50,13 +50,13 @@ async function whole(sheet, draw) {
   }
 }
 
-async function start(hero) {
+async function start(hero, lang) {
   const program = import(files + "sheet.js");
   const paths = Object.entries(always).flatMap(([folder, names]) =>
     names.split(" ").map(name => `${folder}/${name}`));
   const [{ open }] = await Promise.all([program, fetchAll(paths), program.then(p =>
     p.default({ module_or_path: files + "sheet_bg.wasm.bin" }))]);
-  const sheet = await open(new OffscreenCanvas(2, 2), hero);
+  const sheet = await open(new OffscreenCanvas(2, 2), hero, lang);
   const picture = await whole(sheet, () => sheet.draw(0));
   postMessage({ picture }, [picture]);
   for (const [i, name] of sheet.names().entries()) {
@@ -72,7 +72,7 @@ async function start(hero) {
 
 onmessage = ({ data }) => {
   files = data.files;
-  start(data.hero).catch(error => {
+  start(data.hero, data.lang).catch(error => {
     console.error(error);
     postMessage({ failed: true });
   });

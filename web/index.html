@@ -7,63 +7,67 @@
 {% macro podium(ranks) -%}
 <div class="podium">
   {% for r in ranks[:3] %}
-  <a href="/karakter/{{ r.name }}" class="place-{{ r.place }}">
+  <a href="/character/{{ r.name }}" class="place-{{ r.place }}">
     <span class="medal">{{ r.place }}</span>
-    <img class="face" src="/portre/{{ r.face }}.png" alt="">
+    <img class="face" src="/portrait/{{ r.face }}.png" alt="">
     <strong>{{ r.name }}</strong>
     <span>{{ r.profession }}</span>
-    <b>Seviye {{ r.level }}</b>
+    <b>{{ t.level }} {{ r.level }}</b>
   </a>
   {% endfor %}
 </div>
 {%- endmacro -%}
 <!doctype html>
-<html lang="tr">
+<html lang="{{ lang }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fetih Online · {{ title }}</title>
   <link rel="stylesheet" href="/site.css">
-  <script defer src="/clock.js"></script>
 </head>
 <body>
   <div class="status">
     {% if online is none %}
-    <span>Sunucu kapalı</span>
+    <span>{{ t.offline }}</span>
     {% else %}
-    <span><strong>Sunucu açık</strong> · <b>{{ online }}</b> oyuncu çevrimiçi</span>
+    <span><strong>{{ t.online }}</strong> · <b>{{ online }}</b> {{ t.player_online if online == 1 else t.players_online }}</span>
     {% endif %}
-    <span>Sunucu saati: <time data-now="{{ now }}"></time></span>
+    <span class="languages">
+      {% for code, name in languages %}
+      {% if not loop.first %}|{% endif %}
+      <a lang="{{ code }}" hreflang="{{ code }}" href="{{ '/' if login_error }}?lang={{ code }}{% if board and board.filters %}&amp;{{ board.filters }}{% endif %}"{% if code == lang %} aria-current="true"{% endif %}>{{ name }}</a>
+      {% endfor %}
+    </span>
   </div>
   <header>
     <h1>Fetih</h1>
   </header>
-  <nav aria-label="Ana menü">
-    {% for url, label in [("/", "Ana Sayfa"), ("/havadisler", "Havadisler"), ("/siralamalar", "Sıralamalar"), ("/indir", "İndir"), ("/kayit", "Kayıt Ol")] %}
-    <a href="{{ url }}"{% if path == url or (hero and url == "/siralamalar") %} aria-current="page"{% endif %}>{{ label }}</a>
+  <nav aria-label="{{ t.menu }}">
+    {% for url, label in [("/", t.home), ("/news", t.news), ("/rankings", t.rankings), ("/download", t.download), ("/register", t.register)] %}
+    <a href="{{ url }}"{% if path == url or (hero and url == "/rankings") %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
     <a href="https://discord.gg/qbCBh45sBb" target="_blank" rel="noopener">Discord</a>
   </nav>
   <div class="columns">
     <aside>
-      {% call box("Hesabım" if email else "Hesap Girişi", "account") %}
+      {% call box(t.account if email else t.account_login, "account") %}
       {% if email %}
       <form method="post" action="/logout">
         <b class="email" title="{{ email }}">{{ email }}</b>
         <div class="login-actions">
-          <a href="/parola">Parola Değiştir</a>
-          <button>Çıkış</button>
+          <a href="/password">{{ t.change_password }}</a>
+          <button>{{ t.sign_out }}</button>
         </div>
       </form>
       {% else %}
       <form method="post" action="/login">
-        {% if login_error %}<p role="alert">{{ login_error }}</p>{% endif %}
-        <label>E-posta<input type="email" name="email" autocomplete="username" value="{{ typed if login_error }}" required></label>
-        <label>Parola<input type="password" name="password" autocomplete="current-password" required{% if login_error %} autofocus{% endif %}></label>
-        <label class="remember"><input type="checkbox" name="remember">Beni hatırla</label>
+        {% if login_error %}<p role="alert">{{ t[login_error] }}</p>{% endif %}
+        <label>{{ t.email }}<input type="email" name="email" autocomplete="username" value="{{ typed if login_error }}" required></label>
+        <label>{{ t.password }}<input type="password" name="password" autocomplete="current-password" required{% if login_error %} autofocus{% endif %}></label>
+        <label class="remember"><input type="checkbox" name="remember">{{ t.remember }}</label>
         <div class="login-actions">
-          <button>Giriş</button>
-          <a href="/parolami-unuttum">Parolamı unuttum</a>
+          <button>{{ t.sign_in }}</button>
+          <a href="/forgot-password">{{ t.forgot }}</a>
         </div>
       </form>
       {% endif %}
@@ -74,8 +78,8 @@
     </main>
   </div>
   <footer>
-    <a href="/iletisim">İletişim</a> | <a href="/oyun-kurallari">Oyun Kuralları</a> | <a href="/kullanim-kosullari">Kullanım Koşulları</a> |
-    <a href="/gizlilik">Gizlilik</a> | <a href="https://github.com/erkenms/fetih" target="_blank" rel="noopener">GitHub</a>
+    <a href="/contact">{{ t.contact }}</a> | <a href="/game-rules">{{ t.rules }}</a> | <a href="/terms">{{ t.terms }}</a> |
+    <a href="/privacy">{{ t.privacy }}</a> | <a href="https://github.com/erkenms/fetih" target="_blank" rel="noopener">GitHub</a>
   </footer>
 </body>
 </html>

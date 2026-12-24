@@ -1466,7 +1466,8 @@ pub fn get() -> &'static Data {
     of(lang())
 }
 
-fn of(lang: Lang) -> &'static Data {
+/// Game data for one language, independent of the process-wide selection.
+pub fn of(lang: Lang) -> &'static Data {
     static DATA: [OnceLock<Data>; 2] = [OnceLock::new(), OnceLock::new()];
     DATA[lang as usize].get_or_init(|| load(lang).unwrap_or_else(|e| panic!("data/{e}")))
 }
@@ -2332,7 +2333,7 @@ mod tests {
         for (crate_name, code) in rs_sources() {
             // Said directly, as a notice, or as the server's constant for one.
             let server = crate_name == "server";
-            // The website's own lines are in `web/text.toml`.
+            // The website's own lines are in `data/lang/*/web.toml`.
             if crate_name == "web" {
                 continue;
             }

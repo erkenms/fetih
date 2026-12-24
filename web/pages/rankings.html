@@ -1,0 +1,49 @@
+{% extends "index.html" %}
+{% set title = t.rankings %}
+
+{% block content %}
+{% call box(title, "rank") %}
+<form class="filters" action="/rankings">
+  <input type="search" name="search" aria-label="{{ t.character_name }}" placeholder="{{ t.character_name }}" value="{{ board.search }}" maxlength="15">
+  <select name="class" aria-label="{{ t.class }}">
+    <option value="">{{ t.all_classes }}</option>
+    {% for name in board.classes %}
+    <option value="{{ board.classes[name] }}"{% if board.classes[name] == board.class %} selected{% endif %}>{{ name }}</option>
+    {% endfor %}
+  </select>
+  <button>{{ t.search }}</button>
+</form>
+{% if board.search or board.class %}
+<div class="results">{{ board.count }} {{ t.one_result if board.count == 1 else t.results }} <a href="/rankings">{{ t.clear_filters }}</a></div>
+{% endif %}
+{% set first = board.page == 1 and not board.search and not board.class %}
+{% if first and board.ranks %}
+{{ podium(board.ranks) }}
+{% endif %}
+{% if board.ranks|length > (3 if first else 0) %}
+<table class="ranks">
+  <thead><tr><th>{{ t.rank }}</th><th>{{ t.character }}</th><th>{{ t.class }}</th><th>{{ t.level }}</th></tr></thead>
+  <tbody>
+    {% for r in board.ranks %}
+    {% if not first or r.place > 3 %}
+    <tr>
+      <td>{{ r.place }}</td>
+      <td><a href="/character/{{ r.name }}"><img class="face" src="/portrait/{{ r.face }}.png" alt="">{{ r.name }}</a></td>
+      <td>{{ r.profession }}</td><td>{{ r.level }}</td>
+    </tr>
+    {% endif %}
+    {% endfor %}
+  </tbody>
+</table>
+{% elif not board.ranks %}
+<p class="empty">{{ t.no_results if board.search or board.class else t.no_rankings }}</p>
+{% endif %}
+{% if board.pages > 1 %}
+<div class="pager">
+  {% if board.page > 1 %}<a href="{{ board.prev }}">‹ {{ t.previous }}</a>{% endif %}
+  <span>{{ board.page }} / {{ board.pages }}</span>
+  {% if board.page < board.pages %}<a href="{{ board.next }}">{{ t.next }} ›</a>{% endif %}
+</div>
+{% endif %}
+{% endcall %}
+{% endblock %}

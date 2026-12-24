@@ -1,0 +1,13 @@
+{% extends "index.html" %}
+{% set title = t.terms %}
+
+{% block content %}
+{% call box(title, "terms") %}
+<p>{{ t.terms_intro }}</p>
+<ul>
+  {% for heading, text in [(t.security, t.security_text), (t.fair_play, t.fair_play_text), (t.service, t.service_text), (t.updates, t.updates_text)] %}
+  <li><b>{{ heading }}</b><br>{{ text }}</li>
+  {% endfor %}
+</ul>
+{% endcall %}
+{% endblock %}

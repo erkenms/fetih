@@ -1,8 +1,8 @@
 {% extends "index.html" %}
-{% set title = "Havadisler" %}
+{% set title = t.not_found %}
 
 {% block content %}
 {% call box(title, "scroll") %}
-<p>Henüz havadis yok.</p>
+<p>{{ t.missing_character if character else t.missing_page }}</p>
 {% endcall %}
 {% endblock %}

@@ -6961,10 +6961,16 @@ impl Front {
                     keep_lang();
                 }
             }
-            Select(Register) => browse(&format!("{}/kayit", self.args.web)),
-            Select(Forgot) => {
-                browse(&format!("{}/parolami-unuttum", self.args.web));
-            }
+            Select(Register) => browse(&format!(
+                "{}/register?lang={}",
+                self.args.web,
+                data::lang().code()
+            )),
+            Select(Forgot) => browse(&format!(
+                "{}/forgot-password?lang={}",
+                self.args.web,
+                data::lang().code()
+            )),
             Select(SignOut) => {
                 self.forget();
                 self.saved.session = None;

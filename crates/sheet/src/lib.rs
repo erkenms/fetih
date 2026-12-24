@@ -64,16 +64,16 @@ fn js<T>(result: Result<T>) -> Result<T, JsError> {
 
 /// Opens the page of `hero`, a `net::Character` as JSON.
 #[wasm_bindgen]
-pub async fn open(canvas: OffscreenCanvas, hero: String) -> Result<Sheet, JsError> {
+pub async fn open(canvas: OffscreenCanvas, hero: String, lang: String) -> Result<Sheet, JsError> {
     std::panic::set_hook(Box::new(|info| {
         web_sys::console::error_1(&info.to_string().into());
     }));
+    data::set_lang(data::Lang::by_code(&lang).ok_or_else(|| JsError::new("unknown language"))?);
     js(Sheet::new(canvas, &hero).await)
 }
 
 impl Sheet {
     async fn new(canvas: OffscreenCanvas, hero: &str) -> Result<Self> {
-        data::set_lang(data::Lang::Tr);
         let hero = serde_json::from_str(hero)?;
         // Every browser has WebGL.
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {

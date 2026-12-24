@@ -42,14 +42,15 @@ a[href]:hover { text-decoration: underline; }
 .status {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
+  gap: 2px 12px;
   padding: 7px 2px 9px;
   font-size: 11px;
 }
 
 strong { color: var(--green); }
 
-.status time { font-weight: bold; }
+.languages { margin-left: auto; white-space: nowrap; }
+.languages [aria-current] { color: var(--parchment); font-weight: bold; }
 
 header {
   height: clamp(145px, 25vw, 250px);
@@ -98,7 +99,7 @@ nav a {
 }
 
 nav a + a { box-shadow: -2px 0 var(--night); }
-[aria-current] { background: color-mix(in srgb, var(--night) 36%, transparent); }
+nav [aria-current] { background: color-mix(in srgb, var(--night) 36%, transparent); }
 
 .columns {
   display: grid;
@@ -254,7 +255,7 @@ footer {
 
   label {
     display: grid;
-    grid-template-columns: 58px 1fr;
+    grid-template-columns: 74px 1fr;
     align-items: center;
   }
 
@@ -266,14 +267,18 @@ footer {
   button { padding: 7px 16px; }
 }
 
+@media (min-width: 1008px) {
+  .login-actions button { padding-inline: 6px; }
+}
+
 button { cursor: pointer; }
 button:hover { filter: brightness(1.15); }
 .panel { overflow-wrap: break-word; }
 [role="alert"] { color: var(--crimson); font-weight: bold; }
 [role="status"] { color: var(--green); font-weight: bold; }
-.account { max-width: 320px; margin: 4px auto; }
-.account label { display: grid; grid-template-columns: 100px 1fr; align-items: center; max-width: none; }
-.account button { margin: 8px 0 0 100px; }
+.account { --label: 124px; max-width: 320px; margin: 4px auto; }
+.account label { display: grid; grid-template-columns: var(--label) 1fr; align-items: center; max-width: none; }
+.account button { margin: 8px 0 0 var(--label); }
 table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: 4px; }
 th { color: var(--crimson); border-bottom: 1px solid var(--earth); }

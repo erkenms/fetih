@@ -1,0 +1,15 @@
+{% extends "index.html" %}
+{% set title = t.home %}
+
+{% block content %}
+{% call box(t.welcome, "welcome") %}
+<p>{{ t.intro }}</p>
+<p>{{ t.back }} {% if not email %}<a href="/register">{{ t.create_account }}</a> · {% endif %}<a href="/download">{{ t.download_client }}</a></p>
+{% endcall %}
+{% if board.ranks %}
+{% call box(t.top_players, "rank") %}
+{{ podium(board.ranks) }}
+<div class="pager"><a href="/rankings">{{ t.all_rankings }} ›</a></div>
+{% endcall %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "index.html" %}
+{% set title = t.privacy %}
+
+{% block content %}
+{% call box(title, "privacy") %}
+<p>{{ t.privacy_intro }}</p>
+<ul>
+  <li>{{ t.account_data }}</li>
+  <li>{{ t.login_data }}</li>
+  <li>{{ t.game_data }}</li>
+</ul>
+<p>{{ t.data_use }}</p>
+<p>{{ t.providers }}</p>
+<p>{{ t.privacy_contact }} <a href="mailto:gm@fetihoyun.com">gm@fetihoyun.com</a></p>
+{% endcall %}
+{% endblock %}

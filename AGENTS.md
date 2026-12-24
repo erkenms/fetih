@@ -4,8 +4,8 @@ Fetih Online: a Conquer Online remake in Rust. Run with `cargo run --release -p 
 
 - **`client`**: The game; needs `web` and `server` running. `--email E --password P --name N [--class C]` signs in and plays; `--lang en|tr`. Headless: `--script`, `--shot`, `--frames`; two scripted clients can play together, in real time.
 - **`server`**: One process on port 5816, saves to `state/fetih.db`. It decides everything: the client sends intents (`Up`), plays them at once, and corrects itself by `Down`. `--role EMAIL=game_master` gives a role; a GM has F12 (Tab: the world editor, which writes `data/*.toml`: commit those).
-- **`web`**: The website on 127.0.0.1:8080, in Turkish (`web/text.toml`). Only it sees passwords; it gives the game one-time tickets.
-- **`sheet`**: Draws `/karakter/NAME` in the visitor's browser with the client's code (`ui/profile.rs`). Run `crates/sheet/build.sh` after changing the client, `rules` or `data/`.
+- **`web`**: The website on 127.0.0.1:8080, in English and Turkish (`data/lang/*/web.toml`). Only it sees passwords; it gives the game one-time tickets.
+- **`sheet`**: Draws `/character/NAME` in the visitor's browser with the client's code (`ui/profile.rs`). Run `crates/sheet/build.sh` after changing the client, `rules` or `data/`.
 - **`store`**: SQLite. To change the schema: edit `TABLES`, add a step to the end of `STEPS`, raise `SCHEMA`. New columns go last. Never change a released step or `schema_14.sql`.
 - **`net`**, **`rules`**: Shared by client and server. After a change to either, the server refuses older clients: build both.
 - **`data`**: Embeds and checks `data/`.

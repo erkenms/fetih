@@ -81,4 +81,4 @@ worker.onmessage = ({ data }) => {
   if (data.ready || begun !== undefined) next();
 };
 worker.onerror = () => box.classList.add("failed");
-worker.postMessage({ files: `${location.origin}/game/${version}/`, hero });
+worker.postMessage({ files: `${location.origin}/game/${version}/`, hero, lang: document.documentElement.lang });

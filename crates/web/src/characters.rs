@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use anyhow::Result;
+use data::Data;
 use minijinja::{Value, context};
 use net::{Character, Role};
 use rules::hero::Look;
@@ -12,26 +13,31 @@ const RANKED: &str = "WITH ranked AS (
     FROM hero h JOIN account a ON h.account=a.id WHERE a.role BETWEEN ?1 AND ?2
 )";
 
-fn profession(id: u8) -> &'static str {
-    data::get().profession(id).map_or("", |p| &p.name)
+fn profession(data: &Data, id: u8) -> &str {
+    data.profession(id).map_or("", |p| &p.name)
 }
 
 fn fold(name: &str) -> String {
     name.replace('İ', "i").replace('I', "ı").to_lowercase()
 }
 
-pub fn rankings(c: &Connection, query: &str) -> Result<Value> {
+pub fn rankings(c: &Connection, data: &Data, query: &str) -> Result<Value> {
     const PAGE: usize = 20;
     let fields = form_urlencoded::parse(query.as_bytes()).collect::<BTreeMap<_, _>>();
-    let get = |key: &str| fields.get(key).map_or("", |v| v.as_ref());
-    let search = get("ara").trim();
+    let get = |key: &str, old: &str| {
+        fields
+            .get(key)
+            .or_else(|| fields.get(old))
+            .map_or("", |v| v.as_ref())
+    };
+    let search = get("search", "ara").trim();
     let needle = fold(search);
-    let class = get("sinif");
-    let page = get("sayfa").parse::<usize>().unwrap_or(1).max(1);
+    let class = get("class", "sinif");
+    let page = get("page", "sayfa").parse::<usize>().unwrap_or(1).max(1);
     let start = (page - 1).saturating_mul(PAGE);
     let mut classes = BTreeMap::new();
-    for p in data::get().professions() {
-        let cl = data::get().class(p.id);
+    for p in data.professions() {
+        let cl = data.class(p.id);
         classes.insert(&cl.name, &cl.key);
     }
     let mut ranks = Vec::new();
@@ -42,7 +48,7 @@ pub fn rankings(c: &Connection, query: &str) -> Result<Value> {
     let mut rows = stmt.query(params![Role::Player.number(), Role::Moderator.number()])?;
     while let Some(row) = rows.next()? {
         let id = row.get(1)?;
-        if !class.is_empty() && data::get().class(id).key != class {
+        if !class.is_empty() && data.class(id).key != class {
             continue;
         }
         let name: String = row.get(0)?;
@@ -51,7 +57,7 @@ pub fn rankings(c: &Connection, query: &str) -> Result<Value> {
         }
         if count >= start && ranks.len() < PAGE {
             ranks.push(context! {
-                name, profession => profession(id),
+                name, profession => profession(data, id),
                 level => row.get::<_, u32>(2)?,
                 place => row.get::<_, usize>(3)?,
                 face => Look::resolved_face(row.get(4)?, row.get(5)?),
@@ -59,24 +65,23 @@ pub fn rankings(c: &Connection, query: &str) -> Result<Value> {
         }
         count += 1;
     }
-    let link = |n: usize| {
-        format!(
-            "/siralamalar?{}",
-            form_urlencoded::Serializer::new(String::new())
-                .append_pair("ara", search)
-                .append_pair("sinif", class)
-                .append_pair("sayfa", &n.to_string())
-                .finish()
-        )
+    let filters = |n: usize| {
+        form_urlencoded::Serializer::new(String::new())
+            .append_pair("search", search)
+            .append_pair("class", class)
+            .append_pair("page", &n.to_string())
+            .finish()
     };
+    let link = |n| format!("/rankings?{}", filters(n));
     Ok(context! {
         classes, class, search, ranks, count, page,
+        filters => (page > 1 || !search.is_empty() || !class.is_empty()).then(|| filters(page)),
         pages => count.div_ceil(PAGE),
         prev => link(page - 1), next => link(page.saturating_add(1)),
     })
 }
 
-pub fn profile(c: &Connection, slug: &str) -> Result<Option<Value>> {
+pub fn profile(c: &Connection, data: &Data, slug: &str) -> Result<Option<Value>> {
     let Ok(name) = percent_encoding::percent_decode_str(slug).decode_utf8() else {
         return Ok(None);
     };
@@ -129,7 +134,7 @@ pub fn profile(c: &Connection, slug: &str) -> Result<Option<Value>> {
     }
     tx.commit()?;
     let level = ch.level;
-    let profession = profession(ch.profession);
+    let profession = profession(data, ch.profession);
     let sheet = Value::from_serialize(&ch);
     Ok(Some(context! {name, place, profession, level, face, sheet}))
 }
@@ -150,11 +155,11 @@ mod tests {
             INSERT INTO item(hero,worn,slot,type,amount) VALUES
             ('İpek',0,0,42,1),('İpek',1,0,151269,1);",
         )?;
-        let board = rankings(&c, "ara=ipek&sinif=trojan")?;
+        let board = rankings(&c, data::get(), "search=ipek&class=trojan")?;
         assert_eq!(board.get_attr("count")?, Value::from(1));
         let first = board.get_attr("ranks")?.get_item_by_index(0)?;
         assert_eq!(first.get_attr("place")?, Value::from(2));
-        let hero = profile(&c, "%C4%B0pek")?.unwrap();
+        let hero = profile(&c, data::get(), "%C4%B0pek")?.unwrap();
         let worn = hero.get_attr("sheet")?.get_attr("worn")?;
         assert_eq!(
             worn.get_item_by_index(0)?,
@@ -162,7 +167,7 @@ mod tests {
         );
         assert!(worn.get_item_by_index(1)?.is_none());
         assert_eq!(hero.get_attr("place")?, Value::from(2));
-        assert!(profile(&c, "missing")?.is_none());
+        assert!(profile(&c, data::get(), "missing")?.is_none());
         Ok(())
     }
 }
