@@ -2932,10 +2932,11 @@ impl Ui {
                     ui.lucky_finish = period.map(|p| now + p - (now % p));
                 }
                 let lucky = ui.show_cards(pen, cards, woman);
+                let scale = cards::LUCKY_SCALE;
                 if ui.lucky_finish.is_some_and(|end| now < end) {
-                    effects.draw_screen(models.0, pen.gfx, pen.f, "Lucky", lucky, 1.0, now, true);
+                    effects.draw_screen(models.0, pen.gfx, pen.f, "Lucky", lucky, scale, now, true);
                 } else {
-                    effects.draw_screen_still(models.0, pen.gfx, pen.f, "Lucky", lucky, 1.0);
+                    effects.draw_screen_still(models.0, pen.gfx, pen.f, "Lucky", lucky, scale);
                 }
             }
         });

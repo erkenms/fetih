@@ -12,10 +12,14 @@ use crate::skill;
 const AT: Vec2 = Vec2::new(30.0, 95.0);
 const CELL: f32 = 30.0;
 const STEP: f32 = 35.0;
-/// How far the Lucky Time effect draws its card from where it plays.
+/// How far the Lucky Time effect draws its card from where it plays, at scale 1.
 const LUCKY_OFF: Vec2 = Vec2::new(14.0, -3.0);
-/// The pictures fill 25 px of a 32 px texture.
-const PICTURE: f32 = 25.0;
+/// How far of `LUCKY_OFF.y` is the model's, which stretches with `LUCKY_SCALE.y`.
+const LUCKY_DROP: f32 = 28.5;
+/// The Lucky Time effect draws its card 24.3 px wide and, tilted, 22 px tall: this fills a cell.
+pub const LUCKY_SCALE: Vec2 = Vec2::new(CELL / 24.3, CELL / 22.0);
+/// The pictures fill 24 px of a 32 px texture.
+const PICTURE: f32 = 24.0;
 
 const FLOWERS: &str = "data/interface/flower/girlflower2.dds";
 const GIFTS: &str = "data/interface/ManGiftArrange/PresentIco.dds";
@@ -172,7 +176,9 @@ impl Ui {
             self.touch(key, at, size, button);
         }
         self.cards = cards;
-        AT + size / 2.0 - LUCKY_OFF
+        let (wide, tall) = LUCKY_SCALE.into();
+        let drop = LUCKY_DROP * tall + (LUCKY_OFF.y - LUCKY_DROP) * wide;
+        AT + size / 2.0 - Vec2::new(LUCKY_OFF.x * wide, drop)
     }
 
     /// The lines of the tip of the card under the mouse.

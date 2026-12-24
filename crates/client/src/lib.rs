@@ -4949,7 +4949,7 @@ impl Game {
                                     f,
                                     name,
                                     at,
-                                    1.0 / camera.scale,
+                                    Vec2::splat(1.0 / camera.scale),
                                     *age,
                                     false,
                                 );
@@ -5103,7 +5103,7 @@ impl Game {
             over.push((effect, from, cover, now - start, false));
         }
         for (name, at, scale, age, repeat) in over {
-            fx.draw_screen(vfs, gfx, f, name, at, scale, age, repeat);
+            fx.draw_screen(vfs, gfx, f, name, at, Vec2::splat(scale), age, repeat);
         }
         // `CPlayer::Show` hands `CZoomNum` a point 100 px over the feet, and it draws 3D quads
         // there in the scene, so the zoom sizes them with everything else.
