@@ -6687,8 +6687,6 @@ impl Ui {
                 format!(" ({have} / {needed})")
             });
             horse("tip_lineage", format!("{lineage}{progress}"));
-            let colour = rules::steed::colour(stack).map(|c| c.to_string());
-            horse("tip_colour", colour.join(" / "));
         }
         if rules::gear::is_crop(id) {
             let bonus = rules::gear::crop_lineage_bonus(id);

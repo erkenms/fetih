@@ -327,7 +327,6 @@ card_poisoned = "Poisoned"
 card_bleeding = "Bleeding"
 card_no_potions = "Can't drink potions"
 tip_lineage = "Lineage: %s"
-tip_colour = "Colour: %s"
 
 # Item kinds (`items.toml`).
 kind_archer_coat = "ArcherCoat"

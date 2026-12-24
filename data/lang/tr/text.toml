@@ -328,7 +328,6 @@ card_poisoned = "Zehirlendi"
 card_bleeding = "Kanıyor"
 card_no_potions = "İksir içemez"
 tip_lineage = "Soy: %s"
-tip_colour = "Renk: %s"
 
 # Item kinds (`items.toml`).
 kind_archer_coat = "OkçuPostu"
