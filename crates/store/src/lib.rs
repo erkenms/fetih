@@ -12,14 +12,14 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 14;
+const SCHEMA: i64 = 15;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
 
 /// SQL that takes a database from each version to the next, from `OLDEST` on. Never changed once
 /// released. All run in one transaction, with foreign keys checked only at its end.
-const STEPS: &[&str] = &[];
+const STEPS: &[&str] = &["UPDATE present SET kind = 'tea' WHERE kind = 'beer'"];
 
 const _: () = assert!(OLDEST + STEPS.len() as i64 == SCHEMA);
 
@@ -442,6 +442,8 @@ mod tests {
                  INSERT INTO hero (name, account, profession, level, exp, map, x, y, hp, mp)
                  VALUES ('Eski', 1, 10, 42, 7, 'twin_city', 1, 2, 3, 4);
                  INSERT INTO item (hero, worn, slot, type, amount) VALUES ('Eski', 0, 1, 5, 6);
+                 INSERT INTO present (receiver, sender, kind, day, amount)
+                 VALUES ('Eski', 'Eski', 'beer', 1, 9);
                  PRAGMA user_version = 14;",
             )?;
             Ok(old)
@@ -510,6 +512,10 @@ mod tests {
         assert_eq!(schema(&upgraded)?, schema(&new)?);
         assert_eq!((version(&upgraded)?, version(&new)?), (SCHEMA, SCHEMA));
         assert_eq!(count(&upgraded, "hero JOIN item ON hero = name")?, 1);
+        assert_eq!(
+            count(&upgraded, "present WHERE kind = 'tea' AND amount = 9")?,
+            1
+        );
         Ok(())
     }
 

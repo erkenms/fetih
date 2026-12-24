@@ -16311,29 +16311,29 @@ kind = "gift"
 price = 999000
 present = { kind = "love_letter", count = 999 }
 
-[beer]
+[tea]
 type = 757001
 kind = "gift"
 price = 1000
-present = { kind = "beer", count = 1 }
+present = { kind = "tea", count = 1 }
 
-[beer_9]
+[tea_9]
 type = 757009
 kind = "gift"
 price = 9000
-present = { kind = "beer", count = 9 }
+present = { kind = "tea", count = 9 }
 
-[beer_99]
+[tea_99]
 type = 757099
 kind = "gift"
 price = 99000
-present = { kind = "beer", count = 99 }
+present = { kind = "tea", count = 99 }
 
-[beer_999]
+[tea_999]
 type = 757999
 kind = "gift"
 price = 999000
-present = { kind = "beer", count = 999 }
+present = { kind = "tea", count = 999 }
 
 [jade]
 type = 758001

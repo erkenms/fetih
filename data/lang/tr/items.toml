@@ -7365,21 +7365,21 @@ about = "Sevgini göstermek için 99 Aşk Mektubunu bir erkek oyuncuya gönder!"
 name = "999AşkMektubu"
 about = "Sevgini göstermek için 999 Aşk Mektubunu bir erkek oyuncuya gönder!"
 
-[beer]
-name = "1KutuBira"
-about = "Sevgini göstermek için bu Kutu Birayı bir erkek oyuncuya gönder!"
+[tea]
+name = "1BardakÇay"
+about = "Sevgini göstermek için bu Bardak Çayı bir erkek oyuncuya gönder!"
 
-[beer_9]
-name = "9KutuBira"
-about = "Sevgini göstermek için 9 Kutu Birayı bir erkek oyuncuya gönder!"
+[tea_9]
+name = "9BardakÇay"
+about = "Sevgini göstermek için 9 Bardak Çayı bir erkek oyuncuya gönder!"
 
-[beer_99]
-name = "99KutuBira"
-about = "Sevgini göstermek için 99 Kutu Birayı bir erkek oyuncuya gönder!"
+[tea_99]
+name = "99BardakÇay"
+about = "Sevgini göstermek için 99 Bardak Çayı bir erkek oyuncuya gönder!"
 
-[beer_999]
-name = "999KutuBira"
-about = "Sevgini göstermek için 999 Kutu Birayı bir erkek oyuncuya gönder!"
+[tea_999]
+name = "999BardakÇay"
+about = "Sevgini göstermek için 999 Bardak Çayı bir erkek oyuncuya gönder!"
 
 [jade]
 name = "1Yeşim"

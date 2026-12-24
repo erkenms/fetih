@@ -7365,21 +7365,21 @@ about = "Send 99 Love Letters to a male player to show your love!"
 name = "999LoveLetters"
 about = "Send 999 Love Letters to a male player to show your love!"
 
-[beer]
-name = "1TinOfBeer"
-about = "Send this Tin of Beer to a male player to show your love!"
+[tea]
+name = "1CupOfTea"
+about = "Send this Cup of Tea to a male player to show your love!"
 
-[beer_9]
-name = "9TinsOfBeer"
-about = "Send 9 Tins of Beer to a male player to show your love!"
+[tea_9]
+name = "9CupsOfTea"
+about = "Send 9 Cups of Tea to a male player to show your love!"
 
-[beer_99]
-name = "99TinsOfBeer"
-about = "Send 99 Tins of Beer to a male player to show your love!"
+[tea_99]
+name = "99CupsOfTea"
+about = "Send 99 Cups of Tea to a male player to show your love!"
 
-[beer_999]
-name = "999TinsOfBeer"
-about = "Send 999 Tins of Beer to a male player to show your love!"
+[tea_999]
+name = "999CupsOfTea"
+about = "Send 999 Cups of Tea to a male player to show your love!"
 
 [jade]
 name = "1Jade"

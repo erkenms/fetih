@@ -459,7 +459,7 @@ pub enum Present {
     Tulip,
     Kiss,
     LoveLetter,
-    Beer,
+    Tea,
     Jade,
 }
 
@@ -471,7 +471,7 @@ impl Present {
         Self::Tulip,
         Self::Kiss,
         Self::LoveLetter,
-        Self::Beer,
+        Self::Tea,
         Self::Jade,
     ];
 
@@ -497,7 +497,7 @@ impl Present {
             Self::Tulip => "tulip",
             Self::Kiss => "kiss",
             Self::LoveLetter => "love_letter",
-            Self::Beer => "beer",
+            Self::Tea => "tea",
             Self::Jade => "jade",
         }
     }
