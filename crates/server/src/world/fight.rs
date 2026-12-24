@@ -2826,8 +2826,27 @@ impl World {
         }
     }
 
+    /// Hero `id`, no longer flying over blocked ground, jumps down beside it.
+    fn come_down(&mut self, id: u32, now: f64) {
+        let p = &self.players[&id];
+        let (map, cell) = (p.hero.map, p.cell());
+        if p.fight.status.flying(now) || p.editing || self.walkable(map, cell) {
+            return;
+        }
+        let Some(to) = self.map(map).and_then(|m| m.landing(cell)) else {
+            return;
+        };
+        let motion = Displacement::Landing;
+        let q = self.place_player(id, map, to.to_array());
+        (q.jump, q.displaced_until) = (None, now + f64::from(motion.duration()));
+        let cell = to.to_array();
+        self.tell_impact(id, id, None, SkillImpact::Displace { cell, motion });
+        self.refresh(id);
+    }
+
     fn hero_tick(&mut self, id: u32, now: f64) {
         self.pk_tick(id, now);
+        self.come_down(id, now);
         let p = self.player(id);
         p.fight.praying &= p.gesture != 0;
         let p = &self.players[&id];

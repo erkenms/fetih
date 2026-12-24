@@ -8600,7 +8600,7 @@ fn held_arrow_keys_walk_the_hero_and_letting_go_stops_it() {
         .map(|i| g.hero.cell + IVec2::new(i % 20 - 10, i / 20 - 10))
         .find(|&c| {
             let p = g.world.cell_to_world(c);
-            g.world.walkable(c) && g.world.clear_walk(p, p + Vec2::X * 400.0)
+            g.world.walkable(c) && g.world.clear_walk(false, p, p + Vec2::X * 400.0)
         })
         .unwrap();
     g.hero.blink(&g.world, open, 0.0);
@@ -8714,7 +8714,7 @@ fn a_steed_jumps_at_its_riders_pace_however_winded() {
     let start = game.hero.cell;
     let Some(to) = (2..6)
         .map(|x| start + IVec2::new(x, 0))
-        .rfind(|&c| game.world.jump_target(start, c) == Some(c))
+        .rfind(|&c| game.world.jump_target(false, start, c) == Some(c))
     else {
         return;
     };
@@ -8945,7 +8945,10 @@ fn dismounting_in_mid_air_waits_for_touchdown_and_toggles_cleanly() {
 
     let origin = game.hero.cell;
     let landing = origin + IVec2::new(7, 0);
-    assert_eq!(game.world.jump_target(origin, landing), Some(landing));
+    assert_eq!(
+        game.world.jump_target(false, origin, landing),
+        Some(landing)
+    );
     game.hero.jump_to(landing);
     game.update(0.0);
     assert!(game.hero.airborne());
@@ -9015,7 +9018,10 @@ fn airborne_attack_selects_from_the_landing_cell_with_current_monster_positions(
     let Some(mut game) = test_game() else { return };
     let origin = game.hero.cell;
     let landing = origin + IVec2::new(7, 0);
-    assert_eq!(game.world.jump_target(origin, landing), Some(landing));
+    assert_eq!(
+        game.world.jump_target(false, origin, landing),
+        Some(landing)
+    );
     game.hero.jump_to(landing);
     game.update(0.0);
     assert!(game.hero.airborne());
@@ -9786,7 +9792,10 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
     let speed = game.hero.cells_per_ms(ghost, &game.db, &mut game.model);
     assert!((speed / walk - 1.0).abs() < 0.001);
     let from = game.hero.cell;
-    let to = game.world.jump_target(from, from + IVec2::X * 5).unwrap();
+    let to = game
+        .world
+        .jump_target(false, from, from + IVec2::X * 5)
+        .unwrap();
     game.hero.jump_to(to);
     game.update(ghost + 16.0);
     assert_eq!(game.hero.jump_dest(), None);
@@ -9932,8 +9941,9 @@ fn walks_at_any_pace_keep_off_blocked_cells() {
     let w = &game.world;
     for (a, b) in [((600, 600), (300, 278)), ((300, 278), (600, 600))] {
         let from = w.cell_to_world(IVec2::from(a));
-        let route: std::collections::VecDeque<Vec2> =
-            w.travel(from, w.cell_to_world(IVec2::from(b)), &[]).into();
+        let route: std::collections::VecDeque<Vec2> = w
+            .travel(false, from, w.cell_to_world(IVec2::from(b)), &[])
+            .into();
         for k in 1..100 {
             let (mut pos, mut route, mut leg) = (from, route.clone(), (Vec2::NAN, Vec2::NAN));
             let step = k as f32 * 0.0013;
@@ -10140,7 +10150,7 @@ fn blade_tempest_breaks_off_a_jump_and_dashes_from_the_air() {
     game.monsters.clear();
     let from = game.hero.cell;
     let to = from + IVec2::new(6, 0);
-    assert!(game.world.can_jump(from, to));
+    assert!(game.world.can_jump(false, from, to));
     game.hero.jump_to(to);
     game.update(0.0);
     run_on(&mut game, 20.0, 400.0, 20.0);

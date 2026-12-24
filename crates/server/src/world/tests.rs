@@ -358,6 +358,7 @@ fn open_map(width: i32, height: i32) -> Map {
         altitude: vec![0; (width * height) as usize],
         water: vec![false; (width * height) as usize],
         region: vec![0; (width * height) as usize],
+        landings: OnceLock::new(),
     }
 }
 
@@ -3776,7 +3777,10 @@ fn elevation_limits_for_walk_jump_and_monsters() {
         (3, 1, 2, false),
         (3, 2, 1, false),
     ] {
-        assert_eq!(map.can_walk(IVec2::new(from, y), IVec2::new(to, y)), walks);
+        assert_eq!(
+            map.can_walk(false, IVec2::new(from, y), IVec2::new(to, y)),
+            walks
+        );
     }
     // A jump goes 16 cells far and 200 up over the highest on its way, and down from any height.
     for (y, from, to, jumps) in [
@@ -3788,7 +3792,7 @@ fn elevation_limits_for_walk_jump_and_monsters() {
         (0, 0, 16, true),
         (0, 0, 17, false),
     ] {
-        let jumped = map.can_jump(IVec2::new(from, y), IVec2::new(to, y));
+        let jumped = map.can_jump(false, IVec2::new(from, y), IVec2::new(to, y));
         assert_eq!(jumped, jumps, "{from} to {to} at {y}");
     }
     // Nor does a monster step up a cliff.

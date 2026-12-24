@@ -186,7 +186,7 @@ fn leg(world: &World, cell: IVec2, goal: &Goal) -> Option<Vec<IVec2>> {
             Spot::Map => return None,
         }
     };
-    let way = world.way(cell, &goals, range);
+    let way = world.way(false, cell, &goals, range);
     let end = way.last().copied().unwrap_or(cell);
     goals
         .iter()

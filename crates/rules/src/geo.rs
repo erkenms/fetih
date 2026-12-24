@@ -236,7 +236,115 @@ pub fn can_leap(
         && altitude(highest(from, to, &altitude)) - altitude(from) <= JUMP_CLIMB
 }
 
-/// What a cell is to a dash.
+/// How high over the ground a hero flies: it clears nothing higher.
+pub const FLIGHT: i32 = 100;
+/// The fewest cells across a house or a city wall is; fences, trees, rocks and flower beds are
+/// narrower. The maps give most obstacles no height, so their width has to tell.
+const BULK: u8 = 7;
+/// The farthest over blocked ground one flies from where it could land.
+const ASTRAY: u8 = 8;
+
+/// Per cell, the index of the cell one flying over it lands on: itself where it is open, the
+/// nearest open one over water and low obstacles, `None` where it can't fly.
+pub fn landings(
+    width: i32,
+    height: i32,
+    ground: impl Fn(IVec2) -> Ground,
+    altitude: impl Fn(IVec2) -> i32,
+) -> Vec<Option<u32>> {
+    let index = |x: i32, y: i32| (y * width + x) as usize;
+    let cells = || (0..height).flat_map(|y| (0..width).map(move |x| (x, y)));
+    let size = (width * height) as usize;
+    // The largest square of obstacle each cell is the last corner of, then how far on before
+    // it each square of `BULK` reaches.
+    let (mut square, mut bulk) = (vec![0u8; size], vec![0u8; size]);
+    for (x, y) in cells() {
+        if ground(IVec2::new(x, y)) == Ground::Obstacle {
+            let before = if x > 0 && y > 0 {
+                square[index(x - 1, y)]
+                    .min(square[index(x, y - 1)])
+                    .min(square[index(x - 1, y - 1)])
+            } else {
+                0
+            };
+            square[index(x, y)] = (before + 1).min(BULK);
+        }
+    }
+    for i in (0..size).rev() {
+        let (x, y) = (i as i32 % width, i as i32 / width);
+        let after = [(x + 1, y), (x, y + 1), (x + 1, y + 1)]
+            .into_iter()
+            .filter(|&(x, y)| x < width && y < height)
+            .map(|(x, y)| bulk[index(x, y)].saturating_sub(1))
+            .max();
+        bulk[i] = if square[i] == BULK {
+            BULK
+        } else {
+            after.unwrap_or(0)
+        };
+    }
+    let around = |c: IVec2| {
+        (-1..=1)
+            .flat_map(move |dy| (-1..=1).map(move |dx| c + IVec2::new(dx, dy)))
+            .filter(move |n| (0..width).contains(&n.x) && (0..height).contains(&n.y))
+    };
+    let mut land = vec![None; size];
+    let mut edge = Vec::new();
+    for (x, y) in cells() {
+        if matches!(ground(IVec2::new(x, y)), Ground::Open { .. }) {
+            land[index(x, y)] = Some(index(x, y) as u32);
+            edge.push(IVec2::new(x, y));
+        }
+    }
+    let landing_height = |on: u32| altitude(IVec2::new(on as i32 % width, on as i32 / width));
+    for _ in 0..ASTRAY {
+        for c in std::mem::take(&mut edge) {
+            let Some(on) = land[index(c.x, c.y)] else {
+                continue;
+            };
+            for n in around(c) {
+                let i = index(n.x, n.y);
+                if land[i].is_none() && bulk[i] == 0 && altitude(n) - landing_height(on) <= FLIGHT {
+                    land[i] = Some(on);
+                    edge.push(n);
+                }
+            }
+        }
+    }
+    // The face of a wall narrower than `BULK`, up to a roof or a terrace.
+    let mut faces: Vec<IVec2> = cells()
+        .map(|(x, y)| IVec2::new(x, y))
+        .filter(|&c| {
+            let rises = |on| {
+                around(c)
+                    .filter_map(|n| land[index(n.x, n.y)])
+                    .any(|n| landing_height(n) - landing_height(on) > FLIGHT)
+            };
+            ground(c) == Ground::Obstacle && land[index(c.x, c.y)].is_some_and(rises)
+        })
+        .collect();
+    for _ in 0..=BULK / 2 {
+        for c in std::mem::take(&mut faces) {
+            let Some(on) = land[index(c.x, c.y)].take() else {
+                continue;
+            };
+            faces.extend(around(c).filter(|&n| {
+                ground(n) == Ground::Obstacle
+                    && land[index(n.x, n.y)]
+                        .is_some_and(|n| landing_height(n) <= landing_height(on))
+            }));
+        }
+    }
+    land
+}
+
+/// Whether one flying may go from `from` to adjacent `to`; `height` is that of the ground it
+/// would land on, `None` where it can't fly.
+pub fn can_fly(from: IVec2, to: IVec2, height: impl Fn(IVec2) -> Option<i32>) -> bool {
+    height(to).is_some_and(|to| height(from).is_none_or(|from| (to - from).abs() <= FLIGHT))
+}
+
+/// What a cell is to a dash or a flight.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ground {
     /// Standing room at `height`.

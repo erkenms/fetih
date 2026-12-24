@@ -527,7 +527,7 @@ impl Online {
             None => (h.cell, Step::Walk),
         };
         // The server turns back a step onto a cell no one stands on; wait for the next.
-        if to != self.sent.cell && world.walkable(to) {
+        if to != self.sent.cell && world.enterable(h.aloft, to) {
             if step == Step::Charge {
                 h.spend_vigor((to - self.sent.cell).abs().max_element() as u32);
             }
@@ -888,10 +888,10 @@ impl Game {
         let cell = IVec2::from_array(cell);
         if mine {
             self.online.sent.cell = cell;
-            if self.hero.dead() {
+            if self.hero.dead() && motion != net::Displacement::Landing {
                 return;
             }
-            if self.hero.hp == 0 {
+            if self.hero.hp == 0 && !self.hero.dead() {
                 self.hero.teleport(&self.world, cell, now);
                 return;
             }

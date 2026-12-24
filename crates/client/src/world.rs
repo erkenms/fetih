@@ -1,5 +1,6 @@
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
+use std::sync::OnceLock;
 
 use anyhow::{Context, Result};
 use glam::{IVec2, Vec2};
@@ -76,6 +77,8 @@ pub struct World {
     altitude: Vec<i16>,
     /// The map's own altitude, before scene parts stack bridges and stairs on it.
     ground: Vec<i16>,
+    /// `geo::landings`, once someone flies here.
+    landings: OnceLock<Vec<Option<u32>>>,
     pub tile_px: f32,
     pub tile_origin: Vec2,
     pub tiles_w: i32,
@@ -333,6 +336,7 @@ impl World {
             wet: wet_bits(&water),
             water,
             ground,
+            landings: OnceLock::new(),
             tile_px,
             tile_origin,
             tiles_w,
@@ -481,6 +485,7 @@ impl World {
     pub fn set_blocked(&mut self, cell: net::Cell, blocked: bool) {
         if let Some(i) = self.at(IVec2::from_array(cell)) {
             self.blocked[i] = blocked;
+            self.landings.take();
         }
     }
 
@@ -523,7 +528,36 @@ impl World {
         })
     }
 
-    fn can_step(&self, from: IVec2, to: IVec2) -> bool {
+    fn what(&self, c: IVec2) -> rules::geo::Ground {
+        use rules::geo::Ground;
+        match self.at(c) {
+            Some(i) if !self.blocked[i] => Ground::Open {
+                height: self.altitude(c),
+            },
+            Some(i) if self.surface[i] == 1 => Ground::Water,
+            _ => Ground::Obstacle,
+        }
+    }
+
+    /// The height of the ground one flying over `c` would land on, `None` where it can't fly.
+    fn flight(&self, c: IVec2) -> Option<i32> {
+        let landings = self.landings.get_or_init(|| {
+            let altitude = |c| self.altitude(c);
+            rules::geo::landings(self.width, self.height, |c| self.what(c), altitude)
+        });
+        let on = landings[self.at(c)?]?;
+        Some(i32::from(self.altitude[on as usize]))
+    }
+
+    /// Whether one can be on `c`: walking, or flying (`fly`).
+    pub fn enterable(&self, fly: bool, c: IVec2) -> bool {
+        self.walkable(c) || fly && self.flight(c).is_some()
+    }
+
+    fn can_step(&self, fly: bool, from: IVec2, to: IVec2) -> bool {
+        if fly {
+            return rules::geo::can_fly(from, to, |c| self.flight(c));
+        }
         rules::geo::can_step(from, to, |c| self.walkable(c), |c| self.altitude(c))
     }
 
@@ -536,18 +570,11 @@ impl World {
         aim: Vec2,
         distance: i32,
     ) -> (IVec2, Option<(IVec2, IVec2)>) {
-        use rules::geo::Ground;
         rules::geo::dash(
             cell,
             aim - from,
             rules::skill::dash_paces(from, aim, distance),
-            |c| match self.at(c) {
-                Some(i) if !self.blocked[i] => Ground::Open {
-                    height: self.altitude(c),
-                },
-                Some(i) if self.surface[i] == 1 => Ground::Water,
-                _ => Ground::Obstacle,
-            },
+            |c| self.what(c),
         )
     }
 
@@ -568,14 +595,18 @@ impl World {
     }
 
     /// A jump may climb at most 200 over the highest ground it crosses, up to 16 cells.
-    pub(crate) fn can_jump(&self, from: IVec2, to: IVec2) -> bool {
-        rules::geo::can_jump(from, to, |c| self.walkable(c), |c| self.altitude(c))
+    pub(crate) fn can_jump(&self, fly: bool, from: IVec2, to: IVec2) -> bool {
+        let altitude = |c| match fly.then(|| self.flight(c)).flatten() {
+            Some(height) => height,
+            None => self.altitude(c),
+        };
+        rules::geo::can_jump(from, to, |c| self.enterable(fly, c), altitude)
     }
 
     /// Where a jump toward `target` lands: the target itself, or the farthest cell that can
     /// be reached in its direction, or a neighbour of a blocked cell on the way.
-    pub fn jump_target(&self, from: IVec2, target: IVec2) -> Option<IVec2> {
-        if self.can_jump(from, target) {
+    pub fn jump_target(&self, fly: bool, from: IVec2, target: IVec2) -> Option<IVec2> {
+        if self.can_jump(fly, from, target) {
             return Some(target);
         }
         let d = (target - from).as_vec2();
@@ -585,13 +616,13 @@ impl World {
             target
         };
         for c in rules::geo::line(from, end).into_iter().rev() {
-            if self.can_jump(from, c) {
+            if self.can_jump(fly, from, c) {
                 return Some(c);
             }
             let side = [IVec2::X, IVec2::NEG_X, IVec2::Y, IVec2::NEG_Y]
                 .map(|o| c + o)
                 .into_iter()
-                .filter(|&n| self.can_jump(from, n))
+                .filter(|&n| self.can_jump(fly, from, n))
                 .min_by_key(|&n| (n - target).length_squared());
             if side.is_some() {
                 return side;
@@ -615,13 +646,13 @@ impl World {
     }
 
     /// Whether a straight walk from `from` to `to` crosses only cells it could step through.
-    pub fn clear_walk(&self, from: Vec2, to: Vec2) -> bool {
-        self.reach(from, to) >= 1.0 && self.walkable(self.world_to_cell(to))
+    pub fn clear_walk(&self, fly: bool, from: Vec2, to: Vec2) -> bool {
+        self.reach(fly, from, to) >= 1.0 && self.enterable(fly, self.world_to_cell(to))
     }
 
     /// And passes `bodies` no nearer than `CLEARANCE`, or than it already stands.
-    pub fn clear_among(&self, from: Vec2, to: Vec2, bodies: &[Body]) -> bool {
-        self.clear_walk(from, to) && self.body_reach(from, to, bodies) >= 1.0
+    pub fn clear_among(&self, fly: bool, from: Vec2, to: Vec2, bodies: &[Body]) -> bool {
+        self.clear_walk(fly, from, to) && self.body_reach(from, to, bodies) >= 1.0
     }
 
     /// How far (0 to 1) a straight walk from `from` to `to` gets before it comes nearer one of
@@ -701,7 +732,7 @@ impl World {
             return from;
         }
         let end = self.point_at(p);
-        if end != to && !self.clear_walk(from, end) {
+        if end != to && !self.clear_walk(false, from, end) {
             return from;
         }
         end
@@ -717,7 +748,8 @@ impl World {
             .map(|c| self.cell_to_world(c))
             .filter(|&p| {
                 let c = self.cell_at(p);
-                bodies.iter().all(|b| b.at.distance(c) >= CLEARANCE) && self.clear_walk(at, p)
+                bodies.iter().all(|b| b.at.distance(c) >= CLEARANCE)
+                    && self.clear_walk(false, at, p)
             })
             .map(|p| {
                 let off = (self.world_to_cell(p) - cell + IVec2::splat(2)).as_uvec2();
@@ -730,16 +762,16 @@ impl World {
     }
 
     /// How far (0 to 1) a straight walk from `from` to `to` gets before a cell it can't step into.
-    pub fn reach(&self, from: Vec2, to: Vec2) -> f32 {
+    pub fn reach(&self, fly: bool, from: Vec2, to: Vec2) -> f32 {
         self.trace(from, to, |cell, next, corner| {
             // Through a corner, a walker rounds into either cell beside it.
             if let Some(step) = corner
-                && !(self.can_step(cell, cell + IVec2::new(step.x, 0))
-                    && self.can_step(cell, cell + IVec2::new(0, step.y)))
+                && !(self.can_step(fly, cell, cell + IVec2::new(step.x, 0))
+                    && self.can_step(fly, cell, cell + IVec2::new(0, step.y)))
             {
                 return false;
             }
-            self.can_step(cell, next)
+            self.can_step(fly, cell, next)
         })
     }
 
@@ -798,18 +830,25 @@ impl World {
     /// Straight when nothing is in the way; round it when the way round is short; otherwise
     /// `to` only gives the direction, walked until a wall and then along it.
     pub fn route(&self, from: Vec2, to: Vec2, range: i32) -> Vec<Vec2> {
-        self.route_among(from, to, range, &[])
+        self.route_among(false, from, to, range, &[])
     }
 
     /// The same, round `bodies`; a goal one stands on is gone to the cell beside it.
-    pub fn route_among(&self, from: Vec2, to: Vec2, range: i32, bodies: &[Body]) -> Vec<Vec2> {
-        if range == 0 && self.clear_among(from, to, bodies) {
+    pub fn route_among(
+        &self,
+        fly: bool,
+        from: Vec2,
+        to: Vec2,
+        range: i32,
+        bodies: &[Body],
+    ) -> Vec<Vec2> {
+        if range == 0 && self.clear_among(fly, from, to, bodies) {
             return vec![to];
         }
         let start = self.world_to_cell(from);
         let goal = self.world_to_cell(to);
-        if range == 0 && !self.walkable(goal) {
-            return self.toward(from, to, bodies).into_iter().collect();
+        if range == 0 && !self.enterable(fly, goal) {
+            return self.toward(fly, from, to, bodies).into_iter().collect();
         }
         let held = self.held(start, bodies);
         let (range, exact) = if range == 0 && held.contains_key(&goal) {
@@ -823,7 +862,7 @@ impl World {
             i32::MAX
         };
         let mut points: Vec<Vec2> = self
-            .search(start, &[goal], range, max_cost, BUDGET, &held)
+            .search(fly, start, &[goal], range, max_cost, BUDGET, &held)
             .into_iter()
             .map(|c| self.cell_to_world(c))
             .collect();
@@ -838,29 +877,29 @@ impl World {
                 .sum();
             let reached = points.last() == Some(&self.cell_to_world(goal));
             if !reached || long > MAX_DETOUR || long > 2.0 * straight + 4.0 {
-                return self.toward(from, to, bodies).into_iter().collect();
+                return self.toward(fly, from, to, bodies).into_iter().collect();
             }
             if let Some(last) = points.last_mut() {
                 *last = to;
             }
         }
-        self.taut(from, &points, bodies, &[])
+        self.taut(fly, from, &points, bodies, &[])
     }
 
     /// The whole way to `to`, however far round, for a goal picked on the minimap: an A* path
     /// pulled taut, or the way to the closest cell it can reach; round `bodies` near `from`, and
     /// off the portals it isn't going to.
-    pub fn travel(&self, from: Vec2, to: Vec2, bodies: &[Body]) -> Vec<Vec2> {
+    pub fn travel(&self, fly: bool, from: Vec2, to: Vec2, bodies: &[Body]) -> Vec<Vec2> {
         let start = self.world_to_cell(from);
         let goal = self.world_to_cell(to);
         let shun = self.shunned(start, &[goal]);
-        if self.clear_among(from, to, bodies) && !crosses(from, to, &shun, self) {
+        if self.clear_among(fly, from, to, bodies) && !crosses(from, to, &shun, self) {
             return vec![to];
         }
         let mut held = self.held(start, bodies);
         held.extend(shun.iter().flat_map(|&p| around(p)).map(|c| (c, true)));
         let mut points: Vec<Vec2> = self
-            .search(start, &[goal], 0, i32::MAX, usize::MAX, &held)
+            .search(fly, start, &[goal], 0, i32::MAX, usize::MAX, &held)
             .into_iter()
             .map(|c| self.cell_to_world(c))
             .collect();
@@ -869,21 +908,21 @@ impl World {
         {
             *last = to;
         }
-        self.taut(from, &points, bodies, &shun)
+        self.taut(fly, from, &points, bodies, &shun)
     }
 
     /// The cells of the whole way to `to`, however far round, off the portals it isn't going to.
-    pub fn hops(&self, from: Vec2, to: Vec2) -> Vec<IVec2> {
-        self.way(self.world_to_cell(from), &[self.world_to_cell(to)], 0)
+    pub fn hops(&self, fly: bool, from: Vec2, to: Vec2) -> Vec<IVec2> {
+        self.way(fly, self.world_to_cell(from), &[self.world_to_cell(to)], 0)
     }
 
     /// The cells of the shortest way to within `range` of any of `goals`, or to the closest cell
     /// it can reach, off the portals it isn't going to.
-    pub fn way(&self, from: IVec2, goals: &[IVec2], range: i32) -> Vec<IVec2> {
+    pub fn way(&self, fly: bool, from: IVec2, goals: &[IVec2], range: i32) -> Vec<IVec2> {
         let shun = self.shunned(from, goals);
         let held = shun.iter().flat_map(|&p| around(p)).map(|c| (c, true));
         let held = held.collect();
-        self.search(from, goals, range, i32::MAX, usize::MAX, &held)
+        self.search(fly, from, goals, range, i32::MAX, usize::MAX, &held)
     }
 
     /// The portals a way from `from` to `goals` keeps out of: all but those at its ends.
@@ -898,13 +937,20 @@ impl World {
 
     /// `points` from `from` with each corner the straight walk can skip left out; it skips none
     /// through the portals in `shun`.
-    fn taut(&self, from: Vec2, points: &[Vec2], bodies: &[Body], shun: &[IVec2]) -> Vec<Vec2> {
+    fn taut(
+        &self,
+        fly: bool,
+        from: Vec2,
+        points: &[Vec2],
+        bodies: &[Body],
+        shun: &[IVec2],
+    ) -> Vec<Vec2> {
         let mut out = Vec::new();
         let mut at = from;
         // Off its cell's centre, the walk to the first cell may clip a corner beside it.
         if points
             .first()
-            .is_some_and(|&first| !self.clear_walk(from, first))
+            .is_some_and(|&first| !self.clear_walk(fly, from, first))
         {
             at = self.cell_to_world(self.world_to_cell(from));
             out.push(at);
@@ -913,7 +959,7 @@ impl World {
         while i < points.len() {
             let mut j = i;
             while j + 1 < points.len()
-                && self.clear_among(at, points[j + 1], bodies)
+                && self.clear_among(fly, at, points[j + 1], bodies)
                 && !crosses(at, points[j + 1], shun, self)
             {
                 j += 1;
@@ -927,7 +973,7 @@ impl World {
 
     /// As far as a straight walk toward `to` goes, short of `bodies`; when a wall is right
     /// ahead, along it, the way the cursor leans.
-    pub fn toward(&self, from: Vec2, to: Vec2, bodies: &[Body]) -> Option<Vec2> {
+    pub fn toward(&self, fly: bool, from: Vec2, to: Vec2, bodies: &[Body]) -> Option<Vec2> {
         const SHY: f32 = 0.05;
         let d = cell_delta(to - from);
         let mut best: Option<(f32, Vec2)> = None;
@@ -939,7 +985,7 @@ impl World {
             let end = from + world_delta(dir);
             let go = len
                 * self
-                    .reach(from, end)
+                    .reach(fly, from, end)
                     .min(self.body_reach(from, end, bodies))
                 - SHY;
             if go < STILL || best.is_some_and(|(b, _)| b >= go) {
@@ -962,7 +1008,7 @@ impl World {
 
     #[cfg(test)]
     fn path_within(&self, from: IVec2, to: IVec2, range: i32) -> Vec<IVec2> {
-        self.search(from, &[to], range, i32::MAX, BUDGET, &HashMap::new())
+        self.search(false, from, &[to], range, i32::MAX, BUDGET, &HashMap::new())
     }
 
     /// A* to within `range` of any of `goals` that gives up on ways costing more than `max_cost`
@@ -970,6 +1016,7 @@ impl World {
     /// through those heroes and NPCs hold only at a cost (`held`).
     fn search(
         &self,
+        fly: bool,
         from: IVec2,
         goals: &[IVec2],
         range: i32,
@@ -1035,7 +1082,7 @@ impl World {
                 break;
             }
             let free = |cells: &[Seen], to: IVec2| {
-                self.can_step(c, to) && cells[index(to)].toll != i32::MAX
+                self.can_step(fly, c, to) && cells[index(to)].toll != i32::MAX
             };
             for (i, d) in DIRS.iter().enumerate() {
                 let nb = c + *d;
@@ -1509,6 +1556,7 @@ pub(crate) mod tests {
             wet: vec![],
             altitude: vec![0; cells],
             ground: vec![0; cells],
+            landings: OnceLock::new(),
             tile_px: 0.0,
             tile_origin: Vec2::ZERO,
             tiles_w: 0,
@@ -1728,17 +1776,17 @@ pub(crate) mod tests {
         let mut world = flat_world(5);
         let from = world.cell_to_world(IVec2::new(1, 1)) + Vec2::new(2.0, 1.0);
         let to = world.cell_to_world(IVec2::new(3, 2)) + Vec2::new(3.0, 2.0);
-        assert!(world.clear_walk(from, to));
+        assert!(world.clear_walk(false, from, to));
         for middle in [IVec2::new(2, 1), IVec2::new(2, 2)] {
             let index = world.at(middle).unwrap();
             world.blocked[index] = true;
-            assert!(!world.clear_walk(from, to));
-            assert!(!world.clear_walk(to, from));
+            assert!(!world.clear_walk(false, from, to));
+            assert!(!world.clear_walk(false, to, from));
             world.blocked[index] = false;
         }
         // Straight along a cell axis, where one of the edge distances divides by zero.
         let a = world.cell_to_world(IVec2::new(0, 2));
-        assert!(world.clear_walk(a, world.cell_to_world(IVec2::new(4, 2))));
+        assert!(world.clear_walk(false, a, world.cell_to_world(IVec2::new(4, 2))));
     }
 
     fn body(x: f32, y: f32, soft: bool) -> Body {
@@ -1769,7 +1817,7 @@ pub(crate) mod tests {
     /// steps it took, and where it ended.
     fn walk(world: &World, from: Vec2, to: Vec2, bodies: &[Body]) -> (Vec<Vec2>, Vec2) {
         let mut pos = from;
-        let mut route: VecDeque<Vec2> = world.route_among(pos, to, 0, bodies).into();
+        let mut route: VecDeque<Vec2> = world.route_among(false, pos, to, 0, bodies).into();
         let mut leg = (Vec2::NAN, Vec2::NAN);
         let mut steps = Vec::new();
         let (mut pressed, mut looked) = (0, 0u32);
@@ -1780,10 +1828,10 @@ pub(crate) mod tests {
             // Someone in the stretch ahead: it plans again.
             if route
                 .front()
-                .is_some_and(|&next| !world.clear_among(pos, next, bodies))
+                .is_some_and(|&next| !world.clear_among(false, pos, next, bodies))
                 && looked == 0
             {
-                route = world.route_among(pos, to, 0, bodies).into();
+                route = world.route_among(false, pos, to, 0, bodies).into();
                 looked = 9;
             }
             looked = looked.saturating_sub(1);
@@ -1801,7 +1849,7 @@ pub(crate) mod tests {
             if gone < 0.25 * asked {
                 pressed += 1;
                 match pressed {
-                    1 => route = world.route_among(pos, to, 0, bodies).into(),
+                    1 => route = world.route_among(false, pos, to, 0, bodies).into(),
                     3.. => route.clear(),
                     _ => {}
                 }
@@ -1847,12 +1895,12 @@ pub(crate) mod tests {
         let roles = [body(7.0, 7.0, false)];
         let from = world.point_at(Vec2::new(3.0, 7.0));
         let to = world.point_at(Vec2::new(11.0, 7.0));
-        assert!(!world.clear_among(from, to, &roles));
-        let way = world.route_among(from, to, 0, &roles);
+        assert!(!world.clear_among(false, from, to, &roles));
+        let way = world.route_among(false, from, to, 0, &roles);
         assert_eq!(way.last(), Some(&to));
         assert!(nearest(&world, from, &way, &roles) >= GAP, "{way:?}");
 
-        let on = world.route_among(from, world.cell_to_world(IVec2::splat(7)), 0, &roles);
+        let on = world.route_among(false, from, world.cell_to_world(IVec2::splat(7)), 0, &roles);
         let end = world.world_to_cell(*on.last().unwrap());
         assert_eq!((end - IVec2::splat(7)).abs().max_element(), 1, "{on:?}");
         assert!(nearest(&world, from, &on, &roles) >= GAP);
@@ -1870,14 +1918,14 @@ pub(crate) mod tests {
         let from = world.cell_to_world(IVec2::new(2, 5));
         let to = world.cell_to_world(IVec2::new(10, 5));
         let through = |soft| {
-            let way = world.route_among(from, to, 0, &[body(6.0, 5.0, soft)]);
+            let way = world.route_among(false, from, to, 0, &[body(6.0, 5.0, soft)]);
             way.last().is_some_and(|&p| world.world_to_cell(p).x > 6)
         };
         assert!(through(true), "a hero in the door is passed through");
         assert!(!through(false), "a monster in the door is not");
         // With a way round, even a hero is walked round.
         let open = flat_world(12);
-        let way = open.route_among(from, to, 0, &[body(6.0, 5.0, true)]);
+        let way = open.route_among(false, from, to, 0, &[body(6.0, 5.0, true)]);
         assert!(nearest(&open, from, &way, &[body(6.0, 5.0, true)]) >= GAP);
     }
 
@@ -1963,7 +2011,7 @@ pub(crate) mod tests {
         assert!(route.len() * 2 < cells, "{route:?}");
         let mut at = from;
         for &p in &route {
-            assert!(world.clear_walk(at, p));
+            assert!(world.clear_walk(false, at, p));
             at = p;
         }
 
@@ -2123,18 +2171,18 @@ pub(crate) mod tests {
         }];
         let from = IVec2::new(12, 4);
         let near_door = |c: IVec2| (c - door).abs().max_element() <= 1;
-        let way = world.way(from, &[IVec2::new(23, 23), goal], 0);
+        let way = world.way(false, from, &[IVec2::new(23, 23), goal], 0);
         assert_eq!(way.last(), Some(&goal));
         assert!(!way.iter().any(|&c| near_door(c)), "{way:?}");
-        let way = world.way(from, &[goal], 3);
+        let way = world.way(false, from, &[goal], 3);
         assert_eq!(way.last().unwrap().y, 17);
         // Walking there, no leg cuts across it either; going to it, the way ends on it.
         let mut at = world.cell_to_world(from);
-        for next in world.travel(at, world.cell_to_world(goal), &[]) {
+        for next in world.travel(false, at, world.cell_to_world(goal), &[]) {
             assert!(!crosses(at, next, &[door], &world));
             at = next;
         }
-        assert_eq!(world.way(from, &[door], 0).last(), Some(&door));
+        assert_eq!(world.way(false, from, &[door], 0).last(), Some(&door));
     }
 
     #[test]

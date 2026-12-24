@@ -626,6 +626,8 @@ pub enum Displacement {
     Knockback,
     Blast,
     Knockup,
+    /// Down to open ground, where a flight ended over blocked cells.
+    Landing,
 }
 
 impl Displacement {
@@ -634,6 +636,7 @@ impl Displacement {
             Self::Drag => 55.0,
             Self::Knockback => 12.0,
             Self::Blast => 18.0,
+            Self::Landing => 90.0,
             // Places humanoid targets (923, body mid ~56 px) around Monk 921's kicking feet
             // (~349 px unmounted, ~368 px mounted) instead of its upside-down head (~218-238 px).
             Self::Knockup => 300.0,
@@ -647,6 +650,8 @@ impl Displacement {
             Self::Blast => 300,
             // Matches Monk action 921's airborne window (frames 4..=28: 24 * 33 ms).
             Self::Knockup => 792,
+            // The jump's 20 frames.
+            Self::Landing => 660,
         }
     }
 }

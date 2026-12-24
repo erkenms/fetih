@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{Shutdown, TcpStream};
+use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -164,6 +165,8 @@ struct Map {
     altitude: Vec<i16>,
     water: Vec<bool>,
     region: Vec<u32>,
+    /// `geo::landings`, once someone flies here.
+    landings: OnceLock<Vec<Option<u32>>>,
 }
 
 impl Map {
@@ -176,6 +179,7 @@ impl Map {
             altitude: dmap.cells.iter().map(|c| c.altitude).collect(),
             water: dmap.cells.iter().map(|c| c.surface == 1).collect(),
             region: Vec::new(),
+            landings: OnceLock::new(),
         };
         changes.retain(|&cell, blocked| {
             let Some(i) = map.at(IVec2::from_array(cell)) else {
@@ -188,6 +192,7 @@ impl Map {
     }
 
     fn rebuild_regions(&mut self) {
+        self.landings.take();
         self.region = rules::geo::regions(self.width, self.height, |c| {
             let i = (c.y * self.width + c.x) as usize;
             (!self.blocked[i]).then_some(i32::from(self.altitude[i]))
@@ -211,33 +216,54 @@ impl Map {
         rules::geo::can_step(from, to, |c| self.walkable(c), |c| self.altitude(c))
     }
 
-    fn can_jump(&self, from: IVec2, to: IVec2) -> bool {
-        rules::geo::can_jump(from, to, |c| self.walkable(c), |c| self.altitude(c))
+    fn can_jump(&self, fly: bool, from: IVec2, to: IVec2) -> bool {
+        let altitude = |c| match fly.then(|| self.landing(c)).flatten() {
+            Some(on) => self.altitude(on),
+            None => self.altitude(c),
+        };
+        let enterable = |c| self.walkable(c) || fly && self.landing(c).is_some();
+        rules::geo::can_jump(from, to, enterable, altitude)
+    }
+
+    /// Where one flying over `c` comes down, `None` where it can't fly.
+    fn landing(&self, c: IVec2) -> Option<IVec2> {
+        let landings = self.landings.get_or_init(|| {
+            let altitude = |c| self.altitude(c);
+            rules::geo::landings(self.width, self.height, |c| self.ground(c), altitude)
+        });
+        let on = landings[self.at(c)?]? as i32;
+        Some(IVec2::new(on % self.width, on / self.width))
     }
 
     /// Whether a walk/run/charge from `from` to `to` (within `STRIDE`) crosses only walkable cells
-    /// climbing or dropping at most `rules::geo::STEP` per cell.
-    fn can_walk(&self, from: IVec2, to: IVec2) -> bool {
+    /// climbing or dropping at most `rules::geo::STEP` per cell; flying (`fly`), only what
+    /// `rules::geo::can_fly` lets it.
+    fn can_walk(&self, fly: bool, from: IVec2, to: IVec2) -> bool {
+        let height = |c| Some(self.altitude(self.landing(c)?));
+        let can_step = |from, to| match fly {
+            true => rules::geo::can_fly(from, to, height),
+            false => self.can_step(from, to),
+        };
         let d = far(from, to);
         if d == 0 {
-            return self.walkable(to);
+            return fly || self.walkable(to);
         }
         if d == 1 {
-            return self.can_step(from, to);
+            return can_step(from, to);
         }
-        if d > STRIDE || !self.walkable(to) {
+        if d > STRIDE || !fly && !self.walkable(to) {
             return false;
         }
         let mut prev = from;
         if rules::geo::line(from, to).into_iter().all(|c| {
-            let ok = self.can_step(prev, c);
+            let ok = can_step(prev, c);
             prev = c;
             ok
         }) {
             return true;
         }
         let region = |c| self.at(c).map_or(0, |i| self.region[i]);
-        if region(from) == 0 || region(from) != region(to) {
+        if !fly && (region(from) == 0 || region(from) != region(to)) {
             return false;
         }
         let limit = d + 1;
@@ -249,7 +275,7 @@ impl Map {
             }
             for offset in NEIGHBORS {
                 let next = cell + offset;
-                if !self.can_step(cell, next) || !seen.insert(next) {
+                if !can_step(cell, next) || !seen.insert(next) {
                     continue;
                 }
                 if next == to {
@@ -923,10 +949,10 @@ impl World {
         self.map(map).is_some_and(|m| m.can_step(from, to))
     }
 
-    fn can_move(&mut self, map: MapId, from: IVec2, to: IVec2, step: net::Step) -> bool {
+    fn can_move(&mut self, map: MapId, fly: bool, from: IVec2, to: IVec2, step: net::Step) -> bool {
         self.map(map).is_some_and(|m| match step {
-            net::Step::Jump => m.can_jump(from, to),
-            net::Step::Walk | net::Step::Run | net::Step::Charge => m.can_walk(from, to),
+            net::Step::Jump => m.can_jump(fly, from, to),
+            net::Step::Walk | net::Step::Run | net::Step::Charge => m.can_walk(fly, from, to),
         })
     }
 
@@ -1193,6 +1219,11 @@ impl World {
         };
         // The server stopped in the middle of its match, which costs it nothing.
         let fought = Self::left_in_arena(&hero);
+        // It may have left in flight.
+        let at = IVec2::from_array(hero.cell);
+        if let Some(on) = self.map(hero.map).and_then(|m| m.landing(at)) {
+            hero.cell = on.to_array();
+        }
         if fought || !self.walkable(hero.map, IVec2::from_array(hero.cell)) {
             let start = self.home();
             (hero.map, hero.cell) = (start.map, start.at);
@@ -2899,7 +2930,7 @@ impl World {
                     net::Step::Jump if !p.dead() => (JUMP_MS / haste, rules::geo::Walk::default()),
                     _ => p.walk.step(from, to, cell_ms),
                 };
-                let stunned = st.stunned(now);
+                let (stunned, fly) = (st.stunned(now), st.flying(now));
                 // The client learns its steed is winded a round trip late: charge on for a second.
                 let balked = match step {
                     _ if p.dead() => {
@@ -2910,7 +2941,7 @@ impl World {
                     }
                     _ => false,
                 };
-                if savings < cost || stunned || balked || !self.can_move(map, from, to, step) {
+                if savings < cost || stunned || balked || !self.can_move(map, fly, from, to, step) {
                     let p = self.player(conn);
                     (p.moved_at, p.move_savings) = (now, savings);
                     p.put_back();

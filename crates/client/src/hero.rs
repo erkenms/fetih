@@ -25,7 +25,7 @@ const LIE: u32 = 331;
 pub use rules::hero::{GHOST_MS, SIT};
 const BATTLE_STAND: u32 = 300;
 /// CRole::TakeOff and Landing set the offset goal to 100 and 0 respectively.
-const FLY_HEIGHT: f32 = 100.0;
+const FLY_HEIGHT: f32 = rules::geo::FLIGHT as f32;
 const HOVER: u32 = 501;
 const TAKE_OFF: u32 = 540;
 const LAND: u32 = 530;
@@ -322,6 +322,8 @@ pub struct Hero {
     pub infamy: net::Infamy,
     pub pk_mode: net::PkMode,
     pub fly_until: f64,
+    /// Whether it flew at its last update.
+    pub aloft: bool,
     fly_height: f32,
     fly_from_jump: bool,
     pub flurry_until: f64,
@@ -692,7 +694,7 @@ impl Hero {
         let dist = (duration * MOUNT_DROP_SPEED).clamp(MOUNT_DROP_MIN_DIST, MOUNT_DROP_MAX_DIST);
         // Back from the landing to the middle of the last cell it could have come through.
         let back = end - dir * (end.distance(self.pos) + dist);
-        let reach = world.reach(end, back);
+        let reach = world.reach(false, end, back);
         let open = if reach >= 1.0 {
             f32::INFINITY
         } else {
@@ -758,7 +760,7 @@ impl Hero {
             return (model, pose);
         };
         let path = self.ahead() * distance;
-        let reach = world.reach(self.pos, self.pos + path);
+        let reach = world.reach(false, self.pos, self.pos + path);
         let shown = smooth(s / 0.22) * (1.0 - smooth((1.0 - reach) * distance.abs() / 60.0));
         let push = if self.mounted {
             smooth(s / 0.10) * (1.0 - smooth((s - 0.10) / 0.07))
@@ -1171,9 +1173,16 @@ impl Hero {
         model: &mut Model,
     ) {
         use net::Displacement::*;
+        if self.dead() && matches!(motion, Landing) {
+            let act = std::mem::replace(&mut self.act, Act::Stand { since: now });
+            self.blink(world, cell, now);
+            self.act = act;
+            return;
+        }
         self.halt();
         let (action, landing) = match motion {
             Knockup => (923, Some(924)),
+            Landing => (JUMP, None),
             // A rider's 482 is its idle.
             _ if self.mounted => (HURT, None),
             Drag | Blast | Knockback => (482, None),
@@ -1185,10 +1194,16 @@ impl Hero {
         };
         let landing = landing.filter(|&action| model.clip(&db.vfs, db, action).is_some());
         let height = world.stacked(cell) as f32;
+        let mut from = self.lift;
+        if matches!(motion, Landing) {
+            // A jump adds what is left of the flight by itself.
+            from -= self.fly_height;
+            self.face(facing(world.cell_to_world(cell) - self.pos));
+        }
         let peak = if matches!(motion, Knockup) {
             height + motion.lift()
         } else {
-            self.lift.max(height) + motion.lift()
+            from.max(height) + motion.lift()
         };
         self.act = Act::Jump {
             action,
@@ -1198,7 +1213,7 @@ impl Hero {
             start: now,
             ms: motion.duration() as f32,
             frame_ms: ATTACK_FRAME_MS,
-            heights: [self.lift, height, peak],
+            heights: [from, height, peak],
         };
     }
 
@@ -1296,6 +1311,11 @@ impl Hero {
     ) -> Option<u32> {
         let elapsed = (now - std::mem::replace(&mut self.last_update, now)).max(0.0) as f32;
         let dt = elapsed.min(50.0);
+        // What it can go over has changed.
+        let aloft = self.flying(now);
+        if std::mem::replace(&mut self.aloft, aloft) != aloft {
+            self.replan(world);
+        }
         let (action, goal) = if self.flying(now) {
             if !self.fly_from_jump
                 && self.fly_height == 0.0
@@ -1425,9 +1445,9 @@ impl Hero {
             self.searched = None;
             if leap && !self.dead() && !self.vortex(now) {
                 self.route.clear();
-                self.hops = world.hops(self.pos, to).into();
+                self.hops = world.hops(self.aloft, self.pos, to).into();
             } else {
-                self.route = world.travel(self.pos, to, &self.among()).into();
+                self.route = world.travel(self.aloft, self.pos, to, &self.among()).into();
             }
         }
         let can_jump = !self.dead() && !self.vortex(now);
@@ -1441,7 +1461,7 @@ impl Hero {
                 if (c - self.cell).as_vec2().length().round() > JUMP_RANGE {
                     break;
                 }
-                if world.can_jump(self.cell, c) {
+                if world.can_jump(self.aloft, self.cell, c) {
                     pick = i;
                 }
             }
@@ -1451,7 +1471,7 @@ impl Hero {
             .queued_jump
             .take()
             .filter(|_| can_jump)
-            .and_then(|t| world.jump_target(self.cell, t))
+            .and_then(|t| world.jump_target(self.aloft, self.cell, t))
             .map(|c| self.clear_landing(world, c, now))
         {
             let (from, to) = (self.pos, world.cell_to_world(cell));
@@ -1612,7 +1632,7 @@ impl Hero {
                 self.route.clear();
             }
             self.searched = None;
-        } else if range == 0 && world.clear_among(self.pos, to, &bodies) {
+        } else if range == 0 && world.clear_among(self.aloft, self.pos, to, &bodies) {
             self.route = VecDeque::from([to]);
             self.searched = None;
         } else if self.searched == Some((cell, range)) {
@@ -1621,11 +1641,15 @@ impl Hero {
             match self.route.back_mut() {
                 Some(last) if range == 0 && world.world_to_cell(*last) == cell => *last = to,
                 Some(_) => {}
-                None if range == 0 => self.route.extend(world.toward(self.pos, to, &bodies)),
+                None if range == 0 => self
+                    .route
+                    .extend(world.toward(self.aloft, self.pos, to, &bodies)),
                 None => {}
             }
         } else {
-            self.route = world.route_among(self.pos, to, range, &bodies).into();
+            self.route = world
+                .route_among(self.aloft, self.pos, to, range, &bodies)
+                .into();
             self.searched = Some((cell, range));
         }
     }
@@ -1638,7 +1662,7 @@ impl Hero {
         if !self.solid(now) || now < self.next_look {
             return;
         }
-        if world.clear_among(self.pos, next, &self.among()) {
+        if world.clear_among(self.aloft, self.pos, next, &self.among()) {
             return;
         }
         self.next_look = now + LOOK_MS;
@@ -1651,7 +1675,9 @@ impl Hero {
         if self.planned.is_some() {
             self.goal = self.goal.or(self.planned);
         } else if let Some(&end) = self.route.back() {
-            self.route = world.travel(self.pos, end, &self.among()).into();
+            self.route = world
+                .travel(self.aloft, self.pos, end, &self.among())
+                .into();
         }
     }
 
@@ -1660,9 +1686,10 @@ impl Hero {
         !self.dead() && !self.flying(now) && !self.bodies.is_empty()
     }
 
-    /// The roles it walks round now: while it passes through heroes and NPCs, monsters only.
+    /// The roles it walks round now: while it passes through heroes and NPCs, monsters only,
+    /// and none while it flies.
     fn among(&self) -> Vec<Body> {
-        let met = |b: &&Body| !(self.phasing && b.soft);
+        let met = |b: &&Body| !(self.aloft || self.phasing && b.soft);
         self.bodies.iter().filter(met).copied().collect()
     }
 
@@ -1748,7 +1775,7 @@ impl Hero {
         }
         (-1..=1)
             .flat_map(|y| (-1..=1).map(move |x| cell + IVec2::new(x, y)))
-            .filter(|&c| c != self.cell && free(c) && world.can_jump(self.cell, c))
+            .filter(|&c| c != self.cell && free(c) && world.can_jump(self.aloft, self.cell, c))
             .min_by_key(|&c| {
                 (
                     (c - cell).length_squared(),
