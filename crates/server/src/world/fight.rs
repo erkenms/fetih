@@ -85,6 +85,8 @@ pub(super) struct Spell {
     gap: f64,
     /// Those a skill shot or thrown blades hit on their way so far.
     met: Vec<Target>,
+    /// The vortex's blades in hand, not those it throws.
+    held: bool,
 }
 
 /// What `spell` threw from where it left, `toward` so many radians.
@@ -109,6 +111,7 @@ impl Spell {
             pulses: 1,
             gap: 0.0,
             met: Vec::new(),
+            held: false,
         }
     }
 
@@ -2212,6 +2215,11 @@ impl World {
             _ => (1, 0.0),
         };
         spell.from = from;
+        if s.sort == VORTEX {
+            let mut held = Spell::new(id, skill_id, level, aim, cell);
+            held.held = true;
+            self.schedule(now + VORTEX_SPIN_MS, Pending::Spell(Box::new(held)));
+        }
         self.schedule(now + land + wound, Pending::Spell(Box::new(spell)));
     }
 
@@ -2512,6 +2520,21 @@ impl World {
             if now >= vortex_until {
                 return;
             }
+            if sp.held {
+                let from = caster.cell().as_vec2();
+                for (target, _, at) in self.hostiles(by, now) {
+                    let over = match target {
+                        Target::Hero(q) => self.players[&q].fight.status.flying(now),
+                        Target::Monster(_) => false,
+                    };
+                    if !over && geo::ground(at - from).length() <= VORTEX_ARM {
+                        let mut cut = Spell::new(by, sp.id, sp.level, sp.aim, from.as_ivec2());
+                        (cut.targets, cut.held) = (Some(vec![Some(target)]), true);
+                        self.schedule(now, Pending::Spell(Box::new(cut)));
+                    }
+                }
+                return self.schedule(due + VORTEX_SPIN_MS, Pending::Spell(Box::new(sp)));
+            }
             let thrown = Spell::new(by, sp.id, sp.level, sp.aim, caster.cell());
             let throw = rank.times.max(1) - sp.pulses;
             self.throw(due, thrown, vortex_turn(by, throw));
@@ -2540,6 +2563,9 @@ impl World {
         let mut share = rank.weapon_share();
         if s.sort == DANCE {
             share = Some(dance_share(sp.level, sp.pulses));
+        }
+        if sp.held {
+            share = Some(rank.close_share);
         }
         if sp.id == SUPER_TWOFOLD
             && self

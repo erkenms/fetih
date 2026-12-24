@@ -1975,6 +1975,7 @@ impl Hero {
                 }
             }
         }
+        let mut facing_deg = self.facing;
         let (mut action, mut frame) = if !self.fly_from_jump
             && self.fly_height > 0.0
             && self.fly_height < FLY_HEIGHT
@@ -1998,12 +1999,14 @@ impl Hero {
         } else if vortex && !self.dead() && model.clip(&db.vfs, db, 912).is_some() {
             // CRole::SetActionData forces action 912 for every living state while status 46 is set.
             let frames = model.frames(&db.vfs, db, 912).max(1) as f32;
-            // Its clip turns it round once.
             let turned = self
                 .spin
                 .map_or((now / rules::skill::VORTEX_SPIN_MS).fract() as f32, |deg| {
                     ((deg - self.facing) / 360.0).rem_euclid(1.0)
                 });
+            if !self.mounted {
+                facing_deg += turned * 360.0;
+            }
             (912, turned * frames)
         } else if let Some((cast_action, start, ms)) = self.cast_anim
             && matches!(self.act, Act::Move { .. })
@@ -2168,7 +2171,7 @@ impl Hero {
         Pose {
             action,
             frame,
-            facing_deg: self.facing,
+            facing_deg,
             feet: self.pos,
             lift: self.lift,
             ground: self.ground,

@@ -178,7 +178,7 @@ about = "Bir noktanın {range} adım çevresindeki tüm düşmanları zehirlersi
 
 [shuriken_vortex]
 name = "YıldızGirdabı"
-about = "Dönerek {times} kez dört bir yana yıldızlar atarsın; değdikleri her düşmana %{share} hasar verirler. Bu sırada vuruşlar sana neredeyse işlemez."
+about = "Dönerek {times} kez dört bir yana yıldızlar atarsın; değdikleri her düşmana %{share} hasar verirler. Her dönüşte kılıçların yanındakilere %{close} hasar verir. Bu sırada vuruşlar sana neredeyse işlemez."
 
 [fatal_strike]
 name = "ÖlümcülVuruş"

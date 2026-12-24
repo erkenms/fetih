@@ -147,6 +147,17 @@ impl Motion {
         self.finish_stride(next.keys.first().map(|k| k.bones.clone()));
     }
 
+    /// Takes out the one turn about its feet that it makes, for its role to make instead.
+    pub fn unwind(&mut self) {
+        let turn = -std::f32::consts::TAU / self.frames as f32;
+        for key in &mut self.keys {
+            let back = Mat4::from_rotation_z(turn * key.frame);
+            for bone in &mut key.bones {
+                *bone = Bone::Matrix(back * bone.to_mat4());
+            }
+        }
+    }
+
     pub fn close_loop(&mut self) {
         self.finish_stride(self.keys.first().map(|k| k.bones.clone()));
     }

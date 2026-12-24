@@ -619,6 +619,13 @@ impl Model {
                 track.close_loop();
             }
         }
+        // The vortex's spin: between its few frames, far apart, a body would shrink.
+        if action == 912 && mount_id.is_none() {
+            for track in &mut clip.tracks {
+                track.unwind();
+            }
+            clip.all().for_each(Motion::close_loop);
+        }
         Some(clip)
     }
 

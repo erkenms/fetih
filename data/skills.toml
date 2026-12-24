@@ -736,6 +736,7 @@ power = { base = 30030, step = 5 }
 distance = 15
 range = 20
 percent = 100
+close = 10
 secs = 1
 times = { base = 4, step = 1 }
 cooldown = { base = 40000, step = -2500 }

@@ -388,6 +388,9 @@ pub const VORTEX_SPREAD: f32 = 9.0 / 7.0;
 
 /// How long the vortex's hero takes to spin round once.
 pub const VORTEX_SPIN_MS: f64 = 6.0 * BLADE_FRAME_MS;
+/// How far from its middle the blades it holds touch a role's, in pixels on the ground: 140 to
+/// their tips.
+pub const VORTEX_ARM: f32 = 140.0 + crate::geo::BODY * 32.0 * std::f32::consts::SQRT_2;
 
 const SHURIKENS: Blades = Blades {
     // Each leaves as the hero, who spins as the ways go down, faces its way.

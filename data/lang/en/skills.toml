@@ -179,7 +179,7 @@ about = "Poison all enemies within {range} paces of a spot: they lose {share}% o
 
 [shuriken_vortex]
 name = "ShurikenVortex"
-about = "Spin and throw shurikens all around you {times} times. They strike each enemy they touch for {share}% damage. Meanwhile, blows barely hurt you."
+about = "Spin and throw shurikens all around you {times} times. They strike each enemy they touch for {share}% damage. Each turn, your blades strike those beside you for {close}% damage. Meanwhile, blows barely hurt you."
 
 [fatal_strike]
 name = "FatalStrike"
