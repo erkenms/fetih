@@ -360,7 +360,7 @@ impl Ui {
                 pen.f,
                 PIGEON_EFFECT,
                 effect_at,
-                1.0,
+                Vec2::ONE,
                 age,
                 false,
             );
