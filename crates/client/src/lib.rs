@@ -4784,12 +4784,9 @@ impl Game {
                 }
                 match role {
                     Role::Hero | Role::Peer(_) => {
-                        let (unit, flowers, numbers) = match role {
-                            Role::Peer(i) => {
-                                let p = &self.online.peers[i];
-                                (Unit::Peer(i), p.flower_mark, &p.numbers)
-                            }
-                            _ => (Unit::Hero, self.ui.gifts.mark, &self.hero_numbers),
+                        let (unit, numbers) = match role {
+                            Role::Peer(i) => (Unit::Peer(i), &self.online.peers[i].numbers),
+                            _ => (Unit::Hero, &self.hero_numbers),
                         };
                         let flare = zoomnum::flare(numbers, now);
                         let (id, hero, model, effects, target_filter, hull_out, extra_fx) =
@@ -4859,10 +4856,6 @@ impl Game {
                             fx.draw(vfs, gfx, f, name, at, depth, now);
                         }
                         draw_status(fx, vfs, gfx, f, at, layer, effects, now);
-                        if let Some(mark) = flowers.filter(|_| !hero.dead() && !effects.invisible) {
-                            let name = ui::gifts::charm(mark);
-                            fx.draw(vfs, gfx, f, name, at, depth, now);
-                        }
                         for (_, name, angle, age, repeat, fade) in
                             cast_fx.iter().filter(|fx| fx.0 == target_filter)
                         {
@@ -5285,20 +5278,20 @@ impl Game {
                 return;
             }
             let top = name_top(head);
-            if face {
-                let size = camera.scale;
-                self.ui
-                    .role_face(gfx, ui_frame, name, hero.body, looks, top, size, dpi);
-            }
             let colors = if foe {
                 [0xffff4040, 0xff000000]
             } else {
                 name_colors(hero.infamy, now)
             };
-            let badge = self.ui.noble_badge(gfx, ui_frame, name, donated, top, dpi);
+            // From the name outwards: the nobility, the face, the flower.
+            let mut left = self.ui.noble_badge(gfx, ui_frame, name, donated, top, dpi);
+            if face {
+                let (looks, size) = ((hero.body, looks), camera.scale);
+                left += (self.ui).role_face(gfx, ui_frame, name, looks, top, left, size, dpi);
+            }
             if let Some(mark) = flowers {
                 self.ui
-                    .flower_mark(gfx, ui_frame, name, mark, top, badge, dpi, now);
+                    .flower_mark(gfx, ui_frame, name, mark, top, left, dpi, now);
             }
             role_name(gfx, ui_frame, name, colors, top);
         };

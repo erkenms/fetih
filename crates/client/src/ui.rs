@@ -6236,28 +6236,33 @@ impl Ui {
         pen.text(&self.font, text, at, PX, color);
     }
 
-    /// `CPlayer::ShowInfo`: player avatar to the left of the name when hovered (never NPCs).
+    /// `CPlayer::ShowInfo`: player avatar to the left of the name when hovered (never NPCs),
+    /// `left` further for its nobility. Returns the width it took.
     pub fn role_face(
         &self,
         gfx: &mut Gfx,
         f: &mut Frame,
         text: &str,
-        body: u32,
-        face: u16,
+        (body, face): (u32, u16),
         top: Vec2,
+        left: f32,
         scale: f32,
         dpi: f32,
-    ) {
+    ) -> f32 {
         let pen = &mut Pen::new(gfx, f, dpi);
         let path = profile::face(body, face);
         if pen.gfx.texture_size(&path).is_none() {
-            return;
+            return 0.0;
         }
         let half = pen.snap(self.font.width(text, PX) / 2.0);
         let size = (Vec2::splat(32.0) * scale).round() / dpi;
         let gap = (4.0 * scale).round() / dpi;
-        let at = Vec2::new(top.x - half - gap - size.x, top.y - (size.y - PX) * 0.5);
+        let at = Vec2::new(
+            top.x - half - left - gap - size.x,
+            top.y - (size.y - PX) * 0.5,
+        );
         pen.f.sprite(&path, at, size);
+        gap + size.x
     }
 
     /// `C2DMapItem::Show`: each item's name centred on its `top` in quality colour

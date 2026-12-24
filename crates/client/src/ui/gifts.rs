@@ -77,7 +77,7 @@ fn art(flower: Present) -> (&'static str, &'static str) {
     }
 }
 
-/// The effect a woman marked for her flowers stands in.
+/// The effect that plays once on a woman marked for her flowers as she comes into sight.
 pub fn charm(mark: net::FlowerMark) -> &'static str {
     match (mark.flower.index(), mark.today) {
         (0, true) => "red-flower-charm1",
@@ -267,7 +267,8 @@ impl Ui {
         }
     }
 
-    /// Draws a hero's flower mark left of its name, `left` further for its nobility.
+    /// Draws a hero's flower mark left of its name, `left` further for what is
+    /// between them.
     pub fn flower_mark(
         &self,
         gfx: &mut Gfx,
@@ -291,11 +292,12 @@ impl Ui {
         } else {
             1
         };
+        const GAP: f32 = 6.0;
         let side = 32.0;
         let snap = |v: f32| pen.snap(v);
         let half_w = snap(self.font.width(name, PX) / 2.0);
         let at = Vec2::new(
-            top.x - half_w - snap(side + left),
+            top.x - half_w - snap(side + GAP + left),
             top.y - snap((side - PX) / 2.0),
         );
         draw_part(
@@ -596,7 +598,7 @@ mod tests {
                     today,
                 };
                 let period = game.effects.period(&game.vfs, charm(mark));
-                assert!(period.is_some(), "{mark:?}");
+                assert_eq!(period, Some(crate::hit_fx_ms(charm(mark))), "{mark:?}");
             }
         }
     }

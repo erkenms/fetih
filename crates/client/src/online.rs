@@ -1121,10 +1121,18 @@ impl Game {
             Down::Gifts(gifts) => self.ui.gifts.mine = gifts,
             Down::GiftRanks { present, top } => self.ui.gifts.ranks(present, top),
             Down::FlowerMark(id, mark) => {
-                if id == o.id {
+                let shown = if id == o.id {
                     self.ui.gifts.mark = mark;
+                    !self.hero.dead()
                 } else if let Some(peer) = o.peer_mut(id) {
                     peer.flower_mark = mark;
+                    !peer.hero.dead() && !peer.hero.effects.invisible
+                } else {
+                    false
+                };
+                if let Some(mark) = mark.filter(|_| shown) {
+                    let charm = crate::ui::gifts::charm(mark);
+                    self.hit_fx.push((o.role(id), charm.into(), now));
                 }
             }
             Down::Gift {
@@ -1693,6 +1701,10 @@ impl Game {
                     }
                 } else if gesture != 0 {
                     hero.gesture(gesture, now, &self.db, &mut model);
+                }
+                if let Some(mark) = flower_mark.filter(|_| !dead && !effects.invisible) {
+                    let charm = crate::ui::gifts::charm(mark);
+                    self.hit_fx.push((o.role(id), charm.into(), now));
                 }
                 o.peers.push(Peer {
                     donated,
