@@ -18,6 +18,8 @@ pub struct PtclFrame {
 
 pub struct Ptcl {
     pub row: u32,
+    /// Its pictures point the way they fly.
+    pub along: bool,
     pub frames: Vec<PtclFrame>,
 }
 
@@ -332,9 +334,11 @@ fn ptcl(r: &mut Reader, extended: bool) -> Result<Ptcl> {
     let _name = r.string()?;
     let _tex = r.string()?;
     let row = r.u32()?.max(1);
+    let mut along = false;
     if extended {
         // PTC3 has a draw mode, a local-matrix flag and twelve floats before the counts.
-        r.skip(2 + 12 * 4)?;
+        along = matches!(r.take(1)?[0], 1 | 4);
+        r.skip(1 + 12 * 4)?;
     }
     let max_count = r.u32()? as usize;
     let count = r.u32()? as usize;
@@ -374,7 +378,7 @@ fn ptcl(r: &mut Reader, extended: bool) -> Result<Ptcl> {
             });
         }
     }
-    Ok(Ptcl { row, frames })
+    Ok(Ptcl { row, along, frames })
 }
 
 fn shape(r: &mut Reader) -> Result<Shape> {

@@ -698,6 +698,7 @@ impl EffectDb {
                 let index = (frame as usize) % ptcl.frames.len();
                 let pf = &ptcl.frames[index];
                 let next = &ptcl.frames[(index + 1).min(ptcl.frames.len() - 1)];
+                let last = &ptcl.frames[index.saturating_sub(1)];
                 if pf.pos.is_empty() {
                     continue;
                 }
@@ -709,16 +710,38 @@ impl EffectDb {
                 for k in 0..pf.pos.len() {
                     let mut p = pf.matrix.transform_point3(pf.pos[k]);
                     let (mut size, mut age) = (pf.size[k], pf.age[k]);
-                    if let Some(id) = pf.ids.get(k)
-                        && let Some(j) = next.ids.iter().position(|next_id| next_id == id)
-                    {
-                        let t = frame.fract();
-                        p = p.lerp(next.matrix.transform_point3(next.pos[j]), t);
-                        size += (next.size[j] - size) * t;
-                        age += (next.age[j] - age) * t;
+                    let mut way = Vec3::ZERO;
+                    if let Some(id) = pf.ids.get(k) {
+                        let find = |f: &tq::c3::PtclFrame| f.ids.iter().position(|i| i == id);
+                        if let Some(j) = find(next) {
+                            let t = frame.fract();
+                            let to = next.matrix.transform_point3(next.pos[j]);
+                            way = to - p;
+                            p = p.lerp(to, t);
+                            size += (next.size[j] - size) * t;
+                            age += (next.age[j] - age) * t;
+                        }
+                        if way == Vec3::ZERO
+                            && let Some(j) = find(last)
+                        {
+                            way = p - last.matrix.transform_point3(last.pos[j]);
+                        }
                     }
-                    let p = parent.transform_point3(p * scale);
+                    let mut p = parent.transform_point3(p * scale);
+                    if part.effect == VORTEX_SHURIKENS {
+                        p += (p * Vec3::new(1.0, 1.0, 0.0)).normalize_or_zero()
+                            * (50.0 * frame.fract());
+                    }
                     let q = view.transform_point3(p);
+                    // `Ptcl_Draw` turns these to the viewer about the way they fly.
+                    let way = (view * parent)
+                        .transform_vector3(way * scale)
+                        .normalize_or_zero();
+                    let up = if ptcl.along && way != Vec3::ZERO {
+                        Vec2::new(way.x, way.z)
+                    } else {
+                        Vec2::NEG_Y
+                    };
                     let cx = origin.x + (q.x + off.x) * role_scale;
                     let cy = origin.y + (q.z + off.y) * role_scale;
                     let half = size * scale.x * role_scale * 0.5;
@@ -728,27 +751,17 @@ impl EffectDb {
                     let v0 = (cell / row) as f32 * step;
                     let (u1, v1) = (u0 + step, v0 + step);
                     let base = self.verts.len() as u32;
+                    let (up, right) = (up * half, up.perp() * half);
+                    let corner = |at: Vec2, uv| Vertex {
+                        pos: [cx + at.x, cy + at.y, z],
+                        uv,
+                        color,
+                    };
                     self.verts.extend([
-                        Vertex {
-                            pos: [cx - half, cy - half, z],
-                            uv: [u0, v0],
-                            color,
-                        },
-                        Vertex {
-                            pos: [cx + half, cy - half, z],
-                            uv: [u1, v0],
-                            color,
-                        },
-                        Vertex {
-                            pos: [cx + half, cy + half, z],
-                            uv: [u1, v1],
-                            color,
-                        },
-                        Vertex {
-                            pos: [cx - half, cy + half, z],
-                            uv: [u0, v1],
-                            color,
-                        },
+                        corner(up - right, [u0, v0]),
+                        corner(up + right, [u1, v0]),
+                        corner(right - up, [u1, v1]),
+                        corner(-up - right, [u0, v1]),
                     ]);
                     self.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
                 }
@@ -810,6 +823,10 @@ impl EffectDb {
         }
     }
 }
+
+/// The shurikens of `cyclonehandattack`. Their file has no ids to move them between frames by, as
+/// their glow does: they fly 50 a frame.
+const VORTEX_SHURIKENS: u32 = 10801;
 
 /// What fits the art of thrown blades to where `rules::skill::Blades` has them `age` ms on.
 fn blades(name: &str, age: f64) -> Option<Mat4> {
