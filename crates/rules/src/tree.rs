@@ -268,9 +268,9 @@ impl Gifts {
         f64::from(100 + self[Gift::MoveSpeed].clamp(-50, 100)) / 100.0
     }
 
-    /// The cells more a hero reaches with a blow: by range if it shoots, else by reach.
-    pub fn reach(&self, shoots: bool) -> i32 {
-        self[if shoots { Gift::Range } else { Gift::Reach }].clamp(0, 6)
+    /// The cells more a hero reaches with a blow or a shot.
+    pub fn reach(&self) -> i32 {
+        self[Gift::Range].clamp(0, 6)
     }
 
     /// What they make of how long a hero's buffs last: a share of it.
@@ -367,8 +367,8 @@ mod tests {
             [(data.skills["twofold_blades"].kind, 1)]
         );
         let katana = data.item(data.items["metal_katana"]).unwrap();
-        assert_eq!(t.gifts([katana])[Gift::ArmorPiercing], 2 + 2);
-        assert_eq!(t.gifts([])[Gift::ArmorPiercing], 2);
+        assert_eq!(t.gifts([katana])[Gift::Breakthrough], 2 + 2);
+        assert_eq!(t.gifts([])[Gift::Breakthrough], 2);
     }
 
     #[test]
@@ -383,7 +383,7 @@ mod tests {
         assert_eq!(t.gifts([]).pace(), 1.05);
         assert_eq!(t.gifts([]).swing_scale(), 1.0);
         assert_eq!(t.gifts([knife]).swing_scale(), 100.0 / 106.0);
-        assert_eq!(t.gifts([]).reach(true), 0);
+        assert_eq!(t.gifts([]).reach(), 0);
     }
 
     #[test]

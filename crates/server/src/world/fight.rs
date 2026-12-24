@@ -20,12 +20,10 @@ const SLACK_CELLS: i32 = 2;
 /// An arrow's flight, a world pixel.
 const ARROW_MS_PER_PIXEL: f64 = 0.7;
 
-/// What the tree's chances leave: a bleed's bites a second apart, a broken armor's time and
-/// what it takes off a hero's defense or adds to a monster's hurt, a stun and a slow.
+/// What the tree's chances leave: a bleed's bites a second apart, a stun
+/// and a slow.
 const BLEED_BITES: u32 = 3;
 const BLEED_EVERY_MS: f64 = 1000.0;
-const BREAK_MS: f64 = 5000.0;
-const BREAK_SHARE: u32 = 30;
 const STUN_MS: f64 = 1500.0;
 const SLOW_MS: f64 = 3000.0;
 /// Once held by a skill, none may hold it again until this long after.
@@ -208,7 +206,6 @@ pub(super) struct Marks {
     pub poison: Option<(Poison, u32)>,
     pub black_spot_until: f64,
     pub bleed: Option<Bleed>,
-    pub broken_until: f64,
     pub slow_until: f64,
     pub steady_at: f64,
 }
@@ -754,19 +751,14 @@ impl World {
         hp > 0 && u64::from(hp) * 100 < u64::from(max) * u64::from(EXECUTE_BELOW)
     }
 
-    /// What hero `by`'s blow of `damage` may leave on `target`: a bleed, broken armor, a stun
-    /// or a slow, by its chances.
+    /// What hero `by`'s blow of `damage` may leave on `target`: a bleed, a stun or a slow, by
+    /// its chances.
     fn after_blow(&mut self, by: u32, target: Target, damage: u32, now: f64) {
         let Some(p) = self.players.get(&by) else {
             return;
         };
-        let [broken, bleed, stun, slow] = [
-            data::Gift::ArmorBreak,
-            data::Gift::Bleed,
-            data::Gift::Stun,
-            data::Gift::Slow,
-        ]
-        .map(|g| p.share(g));
+        let [bleed, stun, slow] =
+            [data::Gift::Bleed, data::Gift::Stun, data::Gift::Slow].map(|g| p.share(g));
         let bite = (u64::from(damage) * u64::from(bleed) / 100 / u64::from(BLEED_BITES)) as u32;
         let bleed = (bite > 0).then_some(Bleed {
             bite,
@@ -774,15 +766,12 @@ impl World {
             next: now + BLEED_EVERY_MS,
             by,
         });
-        let [broken, stun, slow] = [broken, stun, slow].map(|c| c > 0 && self.below(100) < c);
+        let [stun, slow] = [stun, slow].map(|c| c > 0 && self.below(100) < c);
         match target {
             Target::Monster(id) => {
                 let Some(m) = self.monsters.get_mut(&id).filter(|m| m.hp > 0) else {
                     return;
                 };
-                if broken {
-                    m.marks.broken_until = now + BREAK_MS;
-                }
                 if bleed.is_some() {
                     m.marks.bleed = bleed;
                 }
@@ -798,9 +787,6 @@ impl World {
                 let Some(q) = self.players.get_mut(&id).filter(|q| !q.dead()) else {
                     return;
                 };
-                if broken {
-                    q.fight.status.broken_until = now + BREAK_MS;
-                }
                 if bleed.is_some() {
                     q.fight.bleed = bleed;
                     q.fight.status.bleeding_until = now + f64::from(BLEED_BITES) * BLEED_EVERY_MS;
@@ -1141,14 +1127,9 @@ impl World {
         let p = &self.players[&id];
         let stats = p.stats();
         let damage = if physical {
-            // Armor piercing goes through that much of its defense.
-            let piercing = self.players[&by].share(data::Gift::ArmorPiercing);
-            let defense = p.fight.status.defense(stats.defense, now) * (100 - piercing) / 100;
-            let defense = if now < p.fight.status.broken_until {
-                defense * (100 - BREAK_SHARE) / 100
-            } else {
-                defense
-            };
+            // Breakthrough goes through that much of its defense.
+            let through = self.players[&by].share(data::Gift::Breakthrough);
+            let defense = p.fight.status.defense(stats.defense, now) * (100 - through) / 100;
             self.block(id, mitigate(damage, defense), now)
         } else {
             // Penetration (a Sage's, the tree's) goes through that much of it.
@@ -1558,7 +1539,7 @@ impl World {
             knife
         };
         let weapon = bow.or(knife).or(inv.worn(Gear::Right));
-        let range = rules::gear::attack_range(weapon, ammo) + p.gifts().reach(shoots);
+        let range = rules::gear::attack_range(weapon, ammo) + p.gifts().reach();
         if !near(range) {
             return;
         }
@@ -1781,10 +1762,8 @@ impl World {
         let damage = damage.unwrap_or_else(|| self.blow(by, 100, target, now));
         match target {
             Target::Monster(m) => {
-                let damage = match self.monsters.get(&m) {
-                    Some(m) if now < m.marks.broken_until => damage * (100 + BREAK_SHARE) / 100,
-                    _ => damage,
-                };
+                let through = self.players[&by].share(data::Gift::Breakthrough);
+                let damage = damage * (100 + through) / 100;
                 self.hurt_monster(by, m, damage, Some(from), false, false);
                 self.defy_guard(by, m, now);
             }

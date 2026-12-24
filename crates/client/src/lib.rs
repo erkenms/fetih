@@ -1708,15 +1708,11 @@ impl Game {
         rules::geo::in_line(self.spans(), from, dir, reach, width)
     }
 
-    /// What it reaches with a blow, with the tree's reach or, shooting, its range.
+    /// What it reaches with a blow, with the tree's range.
     fn attack_range(&self, bow: Option<u32>, ammo: Option<Stack>) -> i32 {
         let ammo = bow.and(ammo).map(|s| s.id);
         rules::gear::attack_range(self.ui.inv.worn(Gear::Right), ammo)
-            + self
-                .hero
-                .tree
-                .gifts(self.ui.worn_items())
-                .reach(ammo.is_some())
+            + self.hero.tree.gifts(self.ui.worn_items()).reach()
     }
 
     fn bow(&self) -> Option<u32> {

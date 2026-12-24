@@ -136,9 +136,8 @@ pub struct Status {
     pub slowed_until: f64,
     /// It can't attack until then (Earthquake).
     pub disarmed_until: f64,
-    /// It bleeds, and its defense is broken, until then.
+    /// It bleeds until then.
     pub bleeding_until: f64,
-    pub broken_until: f64,
     /// Sends back this share of the blows it takes.
     pub reflect: Timed,
     /// Azure Shield takes this much more damage, until when.
@@ -177,7 +176,6 @@ impl Default for Status {
             slowed_until: 0.0,
             disarmed_until: 0.0,
             bleeding_until: 0.0,
-            broken_until: 0.0,
             reflect: None,
             barrier: None,
             luck: Luck::new(0.0, 0.0),
@@ -228,7 +226,6 @@ impl Status {
             slowed_until: t(self.slowed_until),
             disarmed_until: t(self.disarmed_until),
             bleeding_until: t(self.bleeding_until),
-            broken_until: t(self.broken_until),
             reflect: timed(self.reflect),
             barrier: timed(self.barrier),
             luck: Luck {
@@ -339,7 +336,7 @@ impl Status {
     pub fn cleanse(&mut self) {
         self.poison = None;
         (self.stunned_until, self.slowed_until, self.disarmed_until) = (0.0, 0.0, 0.0);
-        (self.bleeding_until, self.broken_until) = (0.0, 0.0);
+        self.bleeding_until = 0.0;
         self.no_potion_until = 0.0;
         self.black_spot_until = 0.0;
     }
