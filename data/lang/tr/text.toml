@@ -77,7 +77,6 @@ need_steed = "Bir binek kuşanmalısın."
 need_mounted = "Binekteyken kullanılabilir."
 spook_resisted = "%s bineğinden düşmedi."
 dismounted_by = "%s seni bineğinden düşürdü!"
-steed_tag = "%s Bineği"
 system_tag = "[Sistem]"
 
 # NPCs.

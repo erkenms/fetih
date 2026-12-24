@@ -42,7 +42,6 @@ pub struct Online {
     pub cells: HashMap<net::MapId, HashMap<net::Cell, bool>>,
     pub peers: Vec<Peer>,
     pub npcs: Vec<Npc>,
-    pub steeds: Vec<Steed>,
     /// For a game master: the map's NPCs (out of sight too), spawns, portals and spawn points.
     pub edit_npcs: Vec<(u32, net::NpcEdit, IVec2)>,
     pub spawns: Vec<(u32, net::SpawnArea)>,
@@ -99,68 +98,6 @@ pub struct Peer {
 /// `C3DTaskNpc::Draw`: 33 ms (`0x21`) per frame.
 const NPC_FRAME_MS: f64 = 33.0;
 const NPC_GREET_HOLD_MS: f64 = 1000.0;
-
-/// A steed sitting where its rider got off.
-pub struct Steed {
-    pub owner: u32,
-    pub name: String,
-    pub cell: IVec2,
-    pub pos: Vec2,
-    facing: f32,
-    /// When it began to sit down.
-    since: f64,
-    pub model: Model,
-}
-
-const STEED_FRAME_MS: f64 = 33.0;
-const STEED_SIT_MS: f64 = 380.0;
-const STEED_DIP_DEG: f32 = -6.0;
-
-impl Steed {
-    pub fn spawn(
-        db: &RoleDb,
-        world: &World,
-        owner: u32,
-        name: String,
-        mount: u32,
-        cell: IVec2,
-        facing: f32,
-        now: f64,
-    ) -> Option<Self> {
-        Some(Self {
-            owner,
-            name,
-            cell,
-            pos: world.cell_to_world(cell),
-            facing,
-            since: now,
-            model: Model::steed(&db.vfs, db, mount).ok()?,
-        })
-    }
-
-    pub fn bubble_world_pos(&self, world: &World) -> Vec2 {
-        let ground = world.stacked(self.cell) as f32;
-        self.pos - Vec2::new(0.0, ground + 136.0)
-    }
-
-    pub fn pose(&mut self, now: f64, world: &World, db: &RoleDb) -> role::Pose {
-        let frames = self.model.frames(&db.vfs, db, crate::hero::SIT).max(1) as f32;
-        let elapsed = (now - self.since).max(0.0);
-        let t = (elapsed / STEED_SIT_MS).min(1.0) as f32;
-        let standing = 1.0 - t * t * (3.0 - 2.0 * t);
-        let ground = world.stacked(self.cell) as f32;
-        let frame = ((elapsed / STEED_FRAME_MS) as f32).min(frames - 1.0);
-        role::Pose {
-            lift: ground,
-            mount_blend: (t < 1.0).then_some((crate::hero::STAND, 0.0, standing)),
-            mount_offset: (t < 1.0).then(|| role::MountOffset {
-                horse_pitch: STEED_DIP_DEG * (std::f32::consts::PI * t).sin() * (1.0 - t * 0.4),
-                ..Default::default()
-            }),
-            ..role::Pose::still(self.pos, ground, self.facing, (crate::hero::SIT, frame))
-        }
-    }
-}
 
 /// An NPC standing on the map.
 pub struct Npc {
@@ -551,7 +488,6 @@ impl Online {
             cells: HashMap::new(),
             peers: Vec::new(),
             npcs: Vec::new(),
-            steeds: Vec::new(),
             edit_npcs: Vec::new(),
             spawns: Vec::new(),
             edit_portals: Vec::new(),
@@ -1139,7 +1075,6 @@ impl Game {
                 if reset {
                     o.peers.clear();
                     o.npcs.clear();
-                    o.steeds.clear();
                     o.monsters.clear();
                     o.chasers.clear();
                     self.forget_monsters();
@@ -1697,41 +1632,6 @@ impl Game {
             Down::PickedUp => {
                 if !self.hero.dead() && !self.hero.busy() {
                     self.hero.start_pick(now, &self.db, &mut self.model);
-                }
-            }
-            Down::SteedAppear {
-                owner,
-                name,
-                mount,
-                cell,
-                facing,
-            } => {
-                let cell = IVec2::from_array(cell);
-                // The hero's own sat down as it got off, unless it's back on already.
-                if owner == o.id
-                    && (self.hero.mounted
-                        || o.steeds.iter().any(|s| s.owner == owner && s.cell == cell))
-                {
-                    return;
-                }
-                o.steeds.retain(|s| s.owner != owner);
-                if let Some(steed) =
-                    Steed::spawn(&self.db, &self.world, owner, name, mount, cell, facing, now)
-                {
-                    o.steeds.push(steed);
-                }
-            }
-            Down::SteedGone { owner, mounted } => {
-                if let Some(i) = o.steeds.iter().position(|s| s.owner == owner) {
-                    let pos = o.steeds.remove(i).pos;
-                    if mounted {
-                        if let Some(p) = o.peer_mut(owner) {
-                            p.hero.begin_mount(now, &self.world, Some(pos));
-                        }
-                        self.spawn_dust_burst(pos, 5, 20.0, now);
-                    } else {
-                        self.spawn_dust_burst(pos, 7, 26.0, now);
-                    }
                 }
             }
             Down::Effects { id, effects } => {

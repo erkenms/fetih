@@ -3483,6 +3483,7 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
     let mut beside = NEIGHBORS.into_iter().map(|d| at + d);
     let next = beside.find(|&c| world.walkable(map, c)).unwrap();
     let ride = |world: &mut World, id| {
+        world.player(id).hero.mp = 100;
         world.casts(id, RIDING_ID, Aim::Me);
         world.status(id).mounted
     };
@@ -3496,6 +3497,7 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
     ] {
         world.commands(id, Command::Give([steed, 1, 0]));
         world.handle(id, Up::Use(net::Spot::Bag(0)));
+        world.commands(id, Command::Refill);
         assert_eq!(world.players[&id].inv().steed(), Some(steed));
         assert_eq!(world.status(id).vigor, vigor);
         assert!(ride(&mut world, id));
@@ -3605,68 +3607,86 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
 }
 
 #[test]
-fn a_steed_sits_where_its_rider_gets_off_until_it_is_left_or_fought_by() {
+fn a_steed_comes_anywhere_for_mana_and_goes_for_nothing() {
     let Some(mut world) = new_world() else { return };
-    let _rx1 = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
-    let rx2 = join(&mut world, 2, "Watcher");
+    let _rx = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
     let (map, at) = (start().map, IVec2::from_array(start().at));
-    world.put(2, map, at + IVec2::X * 2);
     world.commands(1, Command::Give([300000, 1, 0]));
     world.handle(1, Up::Use(net::Spot::Bag(0)));
-    let gone = |by_owner| {
-        rx2.hears(|m| matches!(m, Down::SteedGone { owner: 1, mounted } if mounted == by_owner))
-    };
-    let ride = |world: &mut World| {
-        world.casts(1, rules::skill::RIDING_ID, Aim::Me);
-        assert!(world.status(1).mounted);
-    };
-    // Leaves the steed, seen by the watcher.
-    let get_off = |world: &mut World| {
-        world.place_player(1, map, at.to_array());
-        ride(world);
-        rx2.forget();
-        world.handle(1, Up::Dismount { facing: 90.0 });
+    for cell in [at, at + IVec2::X * 10, at] {
+        world.place_player(1, map, cell.to_array());
+        for (mana, left, comes) in [(99, 99, false), (100, 0, true)] {
+            world.player(1).hero.mp = mana;
+            world.casts(1, rules::skill::RIDING_ID, Aim::Me);
+            assert_eq!((world.status(1).mounted, world.hero(1).mp), (comes, left));
+        }
+        assert_eq!(world.players[&1].cell(), cell);
+        world.handle(1, Up::Dismount);
         let st = world.status(1);
         assert!(!st.mounted && st.cooldown(rules::skill::RIDING_ID) == 0.0);
-        assert!(rx2.hears(|m| matches!(m, Down::SteedAppear { owner: 1, .. })));
+        assert_eq!(world.players[&1].look.mount, None);
+    }
+}
+
+#[test]
+fn vigor_stays_through_a_change_of_steed_or_crop() {
+    let Some(mut world) = new_world() else { return };
+    let _rx = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
+    becomes(&mut world, 1, 10, 30);
+    // Two Golden Steeds (+12), a Maroon Steed (+0) and a Super Riding Crop.
+    for id in [300172, 300172, 300000, 203009] {
+        world.commands(1, Command::Give([id, 1, 0]));
+    }
+    let uses = |world: &mut World, spot| world.handle(1, Up::Use(spot));
+    let bag = |world: &World, id| {
+        let bag = &world.hero(1).bag;
+        net::Spot::Bag(
+            bag.iter()
+                .position(|s| s.is_some_and(|s| s[0] == id))
+                .unwrap(),
+        )
     };
+    let steed = net::Spot::Worn(net::Gear::Steed);
+    let golden = bag(&world, 300172);
+    uses(&mut world, golden);
+    world.commands(1, Command::Refill);
 
-    // It comes from any distance at once, and its rider doesn't move.
-    get_off(&mut world);
-    let away = at + IVec2::X * 10;
-    world.place_player(1, map, away.to_array());
-    ride(&mut world);
-    assert_eq!(world.players[&1].cell(), away);
-    assert!(!world.steeds.contains_key(&1) && gone(true));
-
-    // It goes after a minute,
-    get_off(&mut world);
-    let now = world.now();
-    world.tick_steeds(now);
-    assert!(world.steeds.contains_key(&1));
-    world.tick_steeds(now + rules::gear::STEED_PARK_MS + 1000.0);
-    assert!(!world.steeds.contains_key(&1) && gone(false));
-
-    // once its owner is far,
-    get_off(&mut world);
-    for (cells, stays) in [(15, true), (16, false)] {
-        world.place_player(1, map, (at + IVec2::X * cells).to_array());
-        world.tick_steeds(now);
-        assert_eq!(world.steeds.contains_key(&1), stays, "{cells} cells off");
+    // Spent, then off and on again, and for another as good.
+    world.player(1).fight.status.vigor = 1500;
+    uses(&mut world, steed);
+    assert_eq!(world.players[&1].inv().steed(), None);
+    for _ in 0..2 {
+        let golden = bag(&world, 300172);
+        uses(&mut world, golden);
+        assert_eq!(world.status(1).vigor, 1500);
+    }
+    // A crop makes room for more; a lesser steed holds less, which a better one doesn't restore.
+    for (id, vigor) in [(203009, 1500), (300000, 1500), (300172, 1500)] {
+        let spot = bag(&world, id);
+        uses(&mut world, spot);
+        assert_eq!(world.status(1).vigor, vigor);
+    }
+    uses(&mut world, net::Spot::Worn(net::Gear::Crop));
+    for id in [300000, 300172] {
+        let spot = bag(&world, id);
+        uses(&mut world, spot);
+        assert_eq!(world.status(1).vigor, 1000);
     }
 
-    // when its owner is hurt, hurts something or leaves the map.
-    let monster = prey(&world, |m| m.hp > 1);
-    let ends: [&dyn Fn(&mut World); 3] = [
-        &|w| w.take_blow(1, Target::Hero(2), 1, now),
-        &|w| w.hurt_monster(1, monster, 1, None, false, false),
-        &|w| w.relocate(1, self::map("phoenix_castle"), [200, 200]),
-    ];
-    for end in ends {
-        get_off(&mut world);
-        end(&mut world);
-        assert!(!world.steeds.contains_key(&1));
+    // A winded one is so still.
+    let f = &mut world.player(1).fight;
+    f.spend_vigor(1000, 0.0);
+    for id in [300172, 300000] {
+        let spot = bag(&world, id);
+        uses(&mut world, spot);
+        let st = world.status(1);
+        assert!(st.vigor == 0 && st.winded);
     }
+    // Nor does coming back rest it.
+    world.left(1);
+    let _rx = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
+    let st = world.status(1);
+    assert!(st.vigor == 0 && st.winded);
 }
 
 #[test]

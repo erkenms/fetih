@@ -541,7 +541,6 @@ struct Player {
     monsters: IdSet,
     npcs: IdSet,
     ground: IdSet,
-    steeds: IdSet,
     talking_npc: Option<u32>,
     /// The map this hero came to the market from, so MarketController can send it back.
     market_from: Option<MapId>,
@@ -684,30 +683,6 @@ impl Player {
     }
 }
 
-/// A steed sitting where its rider got off.
-#[derive(Clone)]
-struct ParkedSteed {
-    owner: u32,
-    name: String,
-    map: MapId,
-    cell: IVec2,
-    mount: u32,
-    facing: f32,
-    expires_at: f64,
-}
-
-impl ParkedSteed {
-    fn appearance(&self) -> Down {
-        Down::SteedAppear {
-            owner: self.owner,
-            name: self.name.clone(),
-            mount: self.mount,
-            cell: self.cell.to_array(),
-            facing: self.facing,
-        }
-    }
-}
-
 pub struct World {
     vfs: Vfs,
     db: Db,
@@ -725,6 +700,8 @@ pub struct World {
     players: IdMap<u32, Player>,
     /// Lucky Time left to heroes that went, ms, by name.
     luck: HashMap<String, f64>,
+    /// The vigor of heroes that went, and whether it had run out, by name.
+    vigor: HashMap<String, (u32, bool)>,
     /// The cooldowns of heroes that went, and until when their names were blue.
     waits: HashMap<String, (Vec<(u32, f64)>, f64)>,
     player_blocks: Blocks,
@@ -738,8 +715,6 @@ pub struct World {
     booth_by_npc: IdMap<u32, (u32, String)>,
     ground: IdMap<u32, GroundItem>,
     ground_blocks: Blocks,
-    steeds: IdMap<u32, ParkedSteed>,
-    steed_blocks: Blocks,
     next_ground: u32,
     trade_revision: u64,
     next_monster: u32,
@@ -820,6 +795,7 @@ impl World {
             maps: IdMap::default(),
             players: IdMap::default(),
             luck: HashMap::new(),
+            vigor: HashMap::new(),
             waits: HashMap::new(),
             player_blocks: Blocks::default(),
             monsters: IdMap::default(),
@@ -830,8 +806,6 @@ impl World {
             booth_by_npc: IdMap::default(),
             ground: IdMap::default(),
             ground_blocks: Blocks::default(),
-            steeds: IdMap::default(),
-            steed_blocks: Blocks::default(),
             next_ground: 1,
             trade_revision: 0,
             next_monster: 1,
@@ -1247,7 +1221,6 @@ impl World {
             monsters: IdSet::default(),
             npcs: IdSet::default(),
             ground: IdSet::default(),
-            steeds: IdSet::default(),
             talking_npc: None,
             market_from: None,
             displaced_until: 0.0,
@@ -1293,7 +1266,9 @@ impl World {
             player.fight.status.cooldowns = cooldowns;
             player.crime_until = crime_until;
         }
-        player.fight.status.vigor = player.inv().max_vigor().max(1000);
+        let rested = (player.inv().max_vigor().max(1000), false);
+        let vigor = self.vigor.remove(&player.hero.name).unwrap_or(rested);
+        (player.fight.status.vigor, player.fight.status.winded) = vigor;
         // A new or newly risen hero comes in whole.
         if !player.dead() && player.hero.hp == 0 {
             (player.hero.hp, player.hero.mp) = (u32::MAX, u32::MAX);
@@ -1343,12 +1318,13 @@ impl World {
         eprintln!("{} left", p.hero.name);
         let luck = p.fight.status.luck.left(self.now());
         self.luck.insert(p.hero.name.clone(), luck);
+        let vigor = (p.fight.status.vigor, p.fight.status.winded);
+        self.vigor.insert(p.hero.name.clone(), vigor);
         let waits = (p.fight.status.cooldowns.clone(), p.crime_until);
         self.waits.insert(p.hero.name.clone(), waits);
         if let Err(e) = self.db.save(&p.hero) {
             eprintln!("saving {}: {e:#}", p.hero.name);
         }
-        self.remove_steed(conn, false);
         self.tell_watchers(conn, Down::Gone(conn));
         let p = self.players.remove(&conn).expect("checked above");
         self.player_blocks.remove(conn, p.hero.map, p.cell());
@@ -1490,22 +1466,6 @@ impl World {
             Down::GroundGone,
             |g| Some(self.ground[&g].appearance(g)),
         );
-        sync_seen(
-            &mut p.steeds,
-            &self.steed_blocks,
-            map,
-            cell,
-            out,
-            |s| {
-                let steed = &self.steeds[&s];
-                steed.map == map && far(steed.cell, cell) <= VIEW
-            },
-            |s| Down::SteedGone {
-                owner: s,
-                mounted: false,
-            },
-            |s| Some(self.steeds[&s].appearance()),
-        );
     }
 
     fn move_monster(&mut self, id: u32, cell: IVec2, gait: Gait) {
@@ -1559,7 +1519,6 @@ impl World {
 
     fn tick(&mut self, now: f64) {
         self.fight_tick(now);
-        self.tick_steeds(now);
         self.tick_broadcasts(now);
         self.tick_gifts(now);
         self.tick_arena(now);
@@ -2507,15 +2466,11 @@ impl World {
             self.leave_team(id, false);
         }
         self.tell_watchers(id, Down::Gone(id));
-        if old_map != map {
-            self.remove_steed(id, false);
-        }
         let p = self.place_player(id, map, cell);
         let seen: Vec<u32> = p.heroes.drain().collect();
         p.monsters.clear();
         p.npcs.clear();
         p.ground.clear();
-        p.steeds.clear();
         p.displaced_until = 0.0;
         if map.key() != "market" {
             p.market_from = None;
@@ -3054,7 +3009,7 @@ impl World {
                 f.guards = guards;
                 self.cast(conn, skill, aim, from);
             }
-            Up::Dismount { facing } => self.get_off(conn, facing),
+            Up::Dismount => self.get_off(conn),
             Up::Command(command) => self.command(conn, command),
             Up::Swap { from, to } => self.swap(conn, from, to),
             Up::PlaceGear { spot, pos } => self.place_gear(conn, spot, pos),
@@ -3629,95 +3584,36 @@ impl World {
     fn dressed(&mut self, id: u32, inv: &rules::gear::Inventory) {
         self.sync_gear_pos(id, inv);
         let p = self.player(id);
-        let prev_steed = p.worn_inv().steed();
         p.set_inv(inv);
-        let steed = inv.steed();
-        if steed.is_none() {
-            p.fight.status.mounted = false;
-        }
-        let max_vigor = inv.max_vigor().max(rules::gear::BASE_VIGOR);
-        if steed != prev_steed {
-            p.fight.status.vigor = max_vigor;
-        } else {
-            p.fight.status.vigor = p.fight.status.vigor.min(max_vigor);
-        }
         let st = &mut p.fight.status;
-        st.winded = rules::gear::winded(st.winded, st.vigor, max_vigor);
+        // Its vigor stays with the hero, whichever steed it wears.
+        if inv.steed().is_some() {
+            let max_vigor = inv.max_vigor();
+            st.vigor = st.vigor.min(max_vigor);
+            st.winded = rules::gear::winded(st.winded, st.vigor, max_vigor);
+        } else {
+            st.mounted = false;
+        }
         p.fit_life();
         p.inventory();
         self.refresh_look(id);
         self.send_me(id);
-        if steed != prev_steed {
-            self.remove_steed(id, false);
-        }
     }
 
-    /// The steed hero `owner` left on the map goes: under it again when `mounted`.
-    fn remove_steed(&mut self, owner: u32, mounted: bool) {
-        let Some(steed) = self.steeds.remove(&owner) else {
-            return;
-        };
-        self.steed_blocks.remove(owner, steed.map, steed.cell);
-        for p in self.players.values_mut() {
-            if p.steeds.remove(&owner) {
-                p.tell(Down::SteedGone { owner, mounted });
-            }
-        }
-    }
-
-    /// Hero `id` gets off its steed, which sits down there. No steed waits in an arena room.
-    fn get_off(&mut self, id: u32, facing: f32) {
+    /// Hero `id` gets off its steed.
+    fn get_off(&mut self, id: u32) {
         let now = self.now();
-        let Some(p) = self.players.get(&id) else {
+        let Some(p) = self.players.get_mut(&id) else {
             return;
         };
         let st = &p.fight.status;
-        let Some(item) = p.inv().steed().filter(|_| st.mounted && !st.held(now)) else {
+        if !st.mounted || st.held(now) {
             // Its client took it off already.
             p.tell(Down::Status(Box::new(st.shifted(-now))));
             return;
-        };
-        let steed = p.bout.is_none().then(|| ParkedSteed {
-            owner: id,
-            name: p.hero.name.clone(),
-            map: p.hero.map,
-            cell: p.cell(),
-            mount: rules::gear::steed_mount_id(item),
-            facing,
-            expires_at: now + rules::gear::STEED_PARK_MS,
-        });
-        self.player(id).gesture = 0;
-        if let Some(steed) = steed {
-            let (map, cell) = (steed.map, steed.cell);
-            let appear = steed.appearance();
-            self.steed_blocks.insert(id, map, cell);
-            self.steeds.insert(id, steed);
-            for (viewer, _) in self.player_blocks.near(map, cell, VIEW) {
-                let vp = self.players.get_mut(&viewer).unwrap();
-                vp.steeds.insert(id);
-                vp.tell(appear.clone());
-            }
         }
+        p.gesture = 0;
         self.dismount(id, 0.0);
-    }
-
-    fn tick_steeds(&mut self, now: f64) {
-        let gone: Vec<u32> = self
-            .steeds
-            .values()
-            .filter(|s| {
-                now >= s.expires_at
-                    || self.players.get(&s.owner).is_none_or(|p| {
-                        p.dead()
-                            || p.hero.map != s.map
-                            || far(p.cell(), s.cell) > rules::gear::STEED_LEAVE_CELLS
-                    })
-            })
-            .map(|s| s.owner)
-            .collect();
-        for owner in gone {
-            self.remove_steed(owner, false);
-        }
     }
 
     /// `CMsgSubPro`: what the subclass window asks.
