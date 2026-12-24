@@ -654,7 +654,7 @@ impl Site {
             )
             .optional()?;
         let html = env.get_template("page.html")?.render(context! {
-            path, board, hero, online,
+            path, status, board, hero, online,
             character => character.is_some(),
             lang => lang.code(), t => self.words[lang as usize],
             languages => Lang::ALL.map(|l| (l.code(), l.name())),

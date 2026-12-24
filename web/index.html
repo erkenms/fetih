@@ -22,7 +22,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fetih Online · {{ title }}</title>
+  {% set name = "Fetih Online" ~ (" · " ~ title if path != "/" else "") %}
+  <title>{{ name }}</title>
+  <meta name="description" property="og:description" content="{{ hero.profession ~ " · " ~ t.level ~ " " ~ hero.level if hero else t.intro }}">
+  <meta property="og:site_name" content="Fetih Online">
+  <meta property="og:title" content="{{ name }}">
+  <meta property="og:image" content="https://fetihoyun.com/{% if hero %}portrait/{{ hero.face }}.png{% else %}art/hero.jpg{% endif %}">
+  {% if status != 200 or character or (board and board.filters) %}
+  <meta name="robots" content="noindex">
+  {% else %}
+  {% set url = "https://fetihoyun.com" ~ path %}
+  <link rel="canonical" href="{{ url }}{% if lang != "en" %}?lang={{ lang }}{% endif %}">
+  <link rel="alternate" hreflang="x-default" href="{{ url }}">
+  {% for code, _ in languages %}
+  <link rel="alternate" hreflang="{{ code }}" href="{{ url }}{% if code != "en" %}?lang={{ code }}{% endif %}">
+  {% endfor %}
+  {% endif %}
+  <link rel="icon" href="/art/account.png">
   <link rel="stylesheet" href="/site.css">
 </head>
 <body>
