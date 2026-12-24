@@ -14033,7 +14033,6 @@ kind = "rare"
 
 # Steed stats are indexed by lineage +0 through +12. Breeding mixes their colours (red, blue,
 # green) and gives the breed of the nearest; a rare one only of its very own.
-# `bred`: the colour that breeds it instead, for its own is too bright to be mixed.
 [maroon_steed]
 type = 300000
 kind = "steed"
@@ -14092,9 +14091,8 @@ hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
 type = 300120
 kind = "steed"
 level = 1
-price = 5000
+price = 999999
 colour = [180, 200, 130]
-bred = [136, 158, 103]
 defense = [5, 12, 18, 25, 30, 35, 40, 47, 53, 60, 70, 80, 90]
 hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
 
@@ -14228,9 +14226,8 @@ hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
 type = 300420
 kind = "steed"
 level = 1
-price = 5000
+price = 999999
 colour = [0, 206, 206]
-bred = [22, 214, 165]
 defense = [5, 12, 18, 25, 30, 35, 40, 47, 53, 60, 70, 80, 90]
 hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
 
@@ -14382,9 +14379,8 @@ hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
 type = 300760
 kind = "steed"
 level = 1
-price = 5000
+price = 999999
 colour = [157, 177, 188]
-bred = [116, 137, 142]
 defense = [5, 12, 18, 25, 30, 35, 40, 47, 53, 60, 70, 80, 90]
 hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
 
@@ -14401,9 +14397,8 @@ hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
 type = 300800
 kind = "steed"
 level = 1
-price = 5000
+price = 999999
 colour = [187, 135, 201]
-bred = [162, 140, 184]
 rare = true
 defense = [5, 12, 18, 25, 30, 35, 40, 47, 53, 60, 70, 80, 90]
 hp = [50, 83, 117, 150, 173, 197, 220, 253, 287, 320, 363, 407, 450]
