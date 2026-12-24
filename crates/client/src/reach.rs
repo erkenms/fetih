@@ -86,7 +86,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
             width: radius as f32,
         },
         RADIANT_PALM => Line {
-            length: reach.max(4) as f32,
+            length: reach as f32,
             width: LINE_WIDTH,
         },
         BLADE_TEMPEST => Dash(reach),
@@ -543,6 +543,15 @@ impl View {
                 .map(|(at, _)| at)
                 .collect::<Vec<_>>()
         };
+        // Those thrown blades touch.
+        let blown = || {
+            let blades = blades(self.sort)?;
+            let toward = geo::ground(dir).to_angle();
+            let touched =
+                |at: &Vec2| blades.touch(toward, geo::ground(*at - hero), 0.0, blades.ms());
+            let foes = self.foes.iter().copied().filter(touched);
+            Some(foes.take(geo::MOST).collect::<Vec<_>>())
+        };
         let landing = |reach| {
             let (cell, _) = pen.world.dash(self.cell, hero, aim, reach);
             // Follow the pointer continuously until terrain cuts the dash short.
@@ -592,7 +601,7 @@ impl View {
             }
             Shape::Line { length, width } => {
                 pen.lane(hero, dir, length, width);
-                hits = line(length, width);
+                hits = blown().unwrap_or_else(|| line(length, width));
             }
             Shape::Dash(reach) => {
                 let (actual, end) = landing(reach);
@@ -615,19 +624,7 @@ impl View {
                 }
             }
             Shape::Fan { reach, half } => {
-                hits = if let Some(blades) = blades(self.sort) {
-                    let toward = geo::ground(dir).to_angle();
-                    self.foes
-                        .iter()
-                        .copied()
-                        .filter(|&at| {
-                            blades.touch(toward, geo::ground(at - hero), 0.0, blades.ms())
-                        })
-                        .take(geo::MOST)
-                        .collect()
-                } else {
-                    geo::in_fan(foes(), hero, aim, reach, half)
-                };
+                hits = blown().unwrap_or_else(|| geo::in_fan(foes(), hero, aim, reach, half));
                 pen.figure(
                     (hero, hero),
                     &fan(hero, dir, edge(reach), half),

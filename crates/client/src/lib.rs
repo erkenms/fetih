@@ -2752,7 +2752,7 @@ impl Game {
                 self.vortex_hits(c, now, gap);
                 continue;
             }
-            if sort == skill::WAVE {
+            if matches!(sort, skill::WAVE | skill::RADIANT_PALM) {
                 if !self.casts[c].wounded {
                     if self.casts[c].front < 0.0 {
                         let sound = rank.art.sound.clone();
@@ -2805,8 +2805,7 @@ impl Game {
             }
             let rank = &self.ui.magics[&id].ranks[level];
             let pulse_delay = rank.art.trace_delay;
-            let (chance, secs, times, distance) =
-                (rank.percent, rank.step_secs, rank.times, rank.distance);
+            let (chance, secs, times) = (rank.percent, rank.step_secs, rank.times);
             let step = f64::from(secs) * 1000.0;
             let sound = rank.art.sound.clone();
             let volley = self.ui.magics[&id].represent == skill::VOLLEY;
@@ -2874,9 +2873,6 @@ impl Game {
                         around(dest.map_or(centre, |c| c.as_vec2()))
                     }
                     (skill::GALE_BOMB, Some(centre)) => self.around(centre, reach, 3, None),
-                    (skill::RADIANT_PALM, Some(aim_c)) => {
-                        line(aim_c, distance.max(4) as f32, skill::LINE_WIDTH)
-                    }
                     (skill::BLADE_TEMPEST, Some(aim_c)) => {
                         let start = self.world.cell_at(from);
                         let dashed = dest.map_or(0.0, |end| (end.as_vec2() - start).length());
@@ -6341,7 +6337,7 @@ fn draw_status(
 }
 
 /// How far most ground effects reach, for `wrap_roles`.
-const WRAP_CELLS: i32 = 5;
+const WRAP_CELLS: i32 = 6;
 
 /// Ground effects write no depth, so each moves after the last role within its cells of it:
 /// that role's body then hides what is behind it and leaves what is in front.

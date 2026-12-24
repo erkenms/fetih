@@ -1412,7 +1412,7 @@ impl World {
         if until < blades.ms() {
             throw.frame += 1;
             self.schedule(due + BLADE_FRAME_MS, Pending::Throw(throw));
-        } else if sort == WAVE && sp.met.is_empty() {
+        } else if sort != VORTEX && sp.met.is_empty() {
             self.missed(sp.by, sp.id, sp.level, sp.aim);
         }
     }
@@ -2161,7 +2161,7 @@ impl World {
             return;
         }
 
-        if s.sort == WAVE {
+        if matches!(s.sort, WAVE | RADIANT_PALM) {
             spell.from = from;
             let way = geo::ground(spot - from);
             return self.throw(now, spell, way.to_angle());
@@ -2442,7 +2442,6 @@ impl World {
             }
             (DRAGON_WHIRL, _) => around(sp.dest.map_or(from, |c| c.as_vec2()), geo::MOST),
             (GALE_BOMB, Some(centre)) => around(centre, 3),
-            (RADIANT_PALM, Some(at)) => line(at, rank.distance.max(4) as f32, LINE_WIDTH),
             (BLADE_TEMPEST, Some(at)) => {
                 let dashed = sp.dest.map_or(0.0, |end| end.as_vec2().distance(from));
                 line(at, dashed + TEMPEST_REACH, TEMPEST_WIDTH)

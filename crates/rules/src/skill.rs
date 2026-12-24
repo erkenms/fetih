@@ -20,7 +20,7 @@ pub const STATUS: u32 = 6;
 pub const DASH_HIT: u32 = 12;
 /// Line slash (FastBlade / ScentSword).
 pub const LINE: u32 = 14;
-/// How far either side of a line slash or Radiant Palm a role's middle is hit, in cells.
+/// How far either side of a line slash a role's middle is hit, in cells.
 pub const LINE_WIDTH: f32 = 1.0;
 /// A line slash's art unfolds to its reach over 300 ms (`.tme` unit delays).
 pub const LINE_UNFOLD_MS: f64 = 300.0;
@@ -416,10 +416,29 @@ const SHURIKENS: Blades = Blades {
     length: 0.0,
 };
 
+/// How much shorter Radiant Palm's tiger leaps than the original's, whose nose goes 354 pixels:
+/// to the middle of the last cell it reaches.
+pub const TIGER_LEAP: f32 = 6.0 * 32.0 * std::f32::consts::SQRT_2 / 354.0;
+
+const TIGER: Blades = Blades {
+    ways: &[(0.0, 6.5)],
+    // `wsmhcxq_att`'s nose, less the 20 pixels a blade is thick.
+    tips: &[
+        (0.0, 0.0),
+        (1.5, 88.0 * TIGER_LEAP - 20.0),
+        (3.5, 160.0 * TIGER_LEAP - 20.0),
+        (5.5, 242.0 * TIGER_LEAP - 20.0),
+        (7.5, 306.0 * TIGER_LEAP - 20.0),
+        (9.5, 354.0 * TIGER_LEAP - 20.0),
+    ],
+    length: 60.0,
+};
+
 pub fn blades(sort: u32) -> Option<&'static Blades> {
     match sort {
         WAVE => Some(&KNIVES),
         VORTEX => Some(&SHURIKENS),
+        RADIANT_PALM => Some(&TIGER),
         _ => None,
     }
 }

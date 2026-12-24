@@ -555,12 +555,13 @@ impl EffectDb {
         } else {
             parent
         };
-        let parent = blades(name, now).map_or(parent, |fit| parent * fit);
         // The simple object's spinning blade is a single textured plane.
         let two_sided = name == "simpleobj10002";
         let vortex = name.eq_ignore_ascii_case("cyclonehandattack");
 
         for part in &def.parts {
+            let fit = blades(name, part.effect, now);
+            let parent = fit.map_or(parent, |fit| parent * fit);
             // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
             let additive = matches!(part.adb, 2 | 7);
             // Assassin's smoke sheets scroll off their cards. Only its flame ribbon tiles.
@@ -830,13 +831,15 @@ impl EffectDb {
 /// The shurikens of `cyclonehandattack`. Their file has no ids to move them between frames by, as
 /// their glow does: they fly 50 a frame.
 const VORTEX_SHURIKENS: u32 = 10801;
+/// Radiant Palm's half sun.
+const PALM_SUN: u32 = 13575;
 
 /// The shuriken of `cyclonehandattack` with none near: which way it flies, in degrees, and the
 /// frame it leaves on.
 const VORTEX_ONE: (f32, f32) = (-54.4, 5.0);
 
 /// What fits the art of thrown blades to where `rules::skill::Blades` has them `age` ms on.
-fn blades(name: &str, age: f64) -> Option<Mat4> {
+fn blades(name: &str, part: u32, age: f64) -> Option<Mat4> {
     if name.eq_ignore_ascii_case("cyclonehandattack") {
         // Its shurikens fly round a point 66 before the hero, in a plane that faces the viewer:
         // laid level, at the height of a chest.
@@ -845,6 +848,14 @@ fn blades(name: &str, age: f64) -> Option<Mat4> {
                 * Mat4::from_translation(Vec3::new(1.0, -66.0, 44.0))
                 * Mat4::from_rotation_x(-TILT_DEG.to_radians()),
         );
+    }
+    if name.eq_ignore_ascii_case("wsmhcxq_att") {
+        // The half sun on the ground lies to the hero's side: it rises where the tiger leaps.
+        return Some(if part == PALM_SUN {
+            Mat4::from_rotation_z(-90f32.to_radians())
+        } else {
+            Mat4::from_scale(Vec3::new(skill::TIGER_LEAP, 1.0, 1.0))
+        });
     }
     if name.get(..10)?.eq_ignore_ascii_case("dispersion") {
         // Its knives come up out of the air round the hero's waist: they leave its hand instead,

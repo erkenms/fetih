@@ -779,10 +779,9 @@ weapon = 610
 represent = 1
 levels = 5
 power = { base = 30140, step = 15 }
-distance = 4
+distance = 6
 range = 5
 percent = 100
-intone = 250
 cooldown = { base = 4000, step = -250 }
 
 [serenity]
