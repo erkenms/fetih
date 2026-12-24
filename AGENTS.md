@@ -33,5 +33,7 @@ Fetih Online: a Conquer Online remake in Rust. Run with `cargo run --release -p 
 - **Self-evident UI**: No captions, hints or notes: fix the label or the design. Nothing steals focus or closes another window.
 - **See it**: Check visible changes with `--shot` or `--frames`, as a GM.
 - **Commits**: Conventional, one short line, no trailers, small per feature.
+- **Tests**: Do not run tests.
+
 
 The original's code: Mac client 1383, with symbols, at `~/Developer/co-clients/mac/1383/Conquer.app/Contents/ConquerGameExe.app/Contents/MacOS/ConquerGameExe` (i386): `nm BIN | c++filt | grep CDlgMpcGoods`, then `otool -tV -arch i386 -p MANGLED BIN | c++filt`.
