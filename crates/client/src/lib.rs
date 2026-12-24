@@ -1376,7 +1376,7 @@ impl Game {
             self.leave_be();
             self.pending_booth = None;
             if booth && owner.is_none() {
-                self.ui.booth_ask = Some(id);
+                self.ui.booth_ask = (!self.hero.flying(now)).then_some(id);
             } else {
                 if booth && owner == Some(self.online.id) {
                     self.ui.show_booth();
@@ -1772,6 +1772,11 @@ impl Game {
 
     /// A knife in hand puts the archer in the assassin's suit.
     fn refresh_shadow(&mut self, now: f64) {
+        if self.bow().is_none() && self.hero.fly_until != 0.0 {
+            self.hero.fly_until = 0.0;
+            self.status.fly_until = 0.0;
+            self.status.turn_off(skill::FLY);
+        }
         if self.knife().is_none() {
             self.hero.flurry_until = 0.0;
         }
@@ -2215,6 +2220,7 @@ impl Game {
                 Some(until)
             }
             (skill::FLY, _) => {
+                self.pending_booth = None;
                 self.hero.fly_until = until;
                 Some(until)
             }
@@ -3474,6 +3480,7 @@ impl Game {
         }
         let vacant = |n: &&online::Npc, id| n.id == id && n.booth_sign.is_none();
         if let Some(id) = self.ui.booth_go.take()
+            && !self.hero.flying(now)
             && let Some(n) = self.online.npcs.iter().find(|n| vacant(n, id))
         {
             let seat = n.cell + IVec2::new(2, 0);
@@ -3578,6 +3585,9 @@ impl Game {
     }
 
     fn click_ground(&mut self, world_pos: Vec2, now: f64) -> bool {
+        if self.hero.flying(now) {
+            return false;
+        }
         let Some(i) = self.ground_at(world_pos) else {
             return false;
         };
@@ -3595,7 +3605,7 @@ impl Game {
                 let g = &self.ground[i];
                 (self.picked == Some(g.id), away(g))
             });
-        let Some(i) = nearest.filter(|_| !self.hero.dead()) else {
+        let Some(i) = nearest.filter(|_| !self.hero.dead() && !self.hero.flying(now)) else {
             return false;
         };
         self.end_trip();
@@ -5733,7 +5743,9 @@ impl Game {
         if matches!(action, LandingAction::Attack) {
             self.meant_guards = self.ctrl;
         }
-        if self.hero.vortex(now) {
+        if self.hero.vortex(now)
+            || (self.hero.flying(now) && matches!(action, LandingAction::Gesture(_)))
+        {
             return false;
         }
         if self.hero.airborne() {

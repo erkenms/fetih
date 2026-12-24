@@ -153,7 +153,7 @@ impl World {
             self.booth_by_npc.remove(&npc_id);
         }
         // No teleport: the client walks the hero beside the flag before opening the booth.
-        if rules::geo::paces(self.players[&conn].cell(), seat) > 3 {
+        if p.fight.status.flying(self.now()) || rules::geo::paces(p.cell(), seat) > 3 {
             return;
         }
         self.close_booth(conn);

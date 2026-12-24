@@ -282,6 +282,11 @@ impl Player {
     /// To call after each change of what `Fit` is made of.
     pub(super) fn refit(&mut self) {
         self.fit = Fit::of(&self.hero);
+        let st = &mut self.fight.status;
+        if st.fly_until != 0.0 && self.fit.worn.bow().is_none() {
+            st.fly_until = 0.0;
+            st.turn_off(FLY);
+        }
     }
 
     fn fitted(&self) -> &Fit {
@@ -1932,7 +1937,7 @@ impl World {
         if p.dead()
             || st.vortex(now)
             || st.held(now)
-            || (matches!(skill_id, FATAL_STRIKE | SHURIKEN_VORTEX) && st.flying(now))
+            || (matches!(skill_id, BLESS | FATAL_STRIKE | SHURIKEN_VORTEX) && st.flying(now))
         {
             return;
         }

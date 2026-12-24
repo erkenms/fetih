@@ -24,6 +24,11 @@ const LIE: u32 = 331;
 /// `CHero::ProcessReborn`: the body lies 3 s before it's a ghost.
 pub use rules::hero::{GHOST_MS, SIT};
 const BATTLE_STAND: u32 = 300;
+/// CRole::TakeOff and Landing set the offset goal to 100 and 0 respectively.
+const FLY_HEIGHT: f32 = 100.0;
+const HOVER: u32 = 501;
+const TAKE_OFF: u32 = 540;
+const LAND: u32 = 530;
 /// What a hero does first in the game.
 pub const FIRST_MOVES: [u32; 7] = [STAND, WALK[0], WALK[1], RUN[0], RUN[1], JUMP, BATTLE_STAND];
 const STAND_MS: f32 = 66.0;
@@ -318,6 +323,7 @@ pub struct Hero {
     pub infamy: net::Infamy,
     pub pk_mode: net::PkMode,
     pub fly_until: f64,
+    fly_height: f32,
     pub flurry_until: f64,
     pub vortex_until: f64,
     pub haste_until: f64,
@@ -450,6 +456,12 @@ impl Hero {
         now < self.fly_until
     }
 
+    pub fn already_flying(&mut self) {
+        self.fly_until = f64::INFINITY;
+        self.fly_height = FLY_HEIGHT;
+        self.lift = self.ground + FLY_HEIGHT;
+    }
+
     pub fn vortex(&self, now: f64) -> bool {
         now < self.vortex_until
     }
@@ -513,7 +525,7 @@ impl Hero {
         self.act = Act::Stand { since: now };
         self.halt();
         self.queued_turn = None;
-        self.lift = h;
+        self.lift = h + self.fly_height;
         self.ground = h;
         self.last_update = now;
         self.last_mount_stride = None;
@@ -858,6 +870,8 @@ impl Hero {
 
     pub fn gesture(&mut self, action: u32, now: f64, db: &RoleDb, model: &mut Model) -> bool {
         if (self.mounted && action != SIT)
+            || self.flying(now)
+            || self.fly_height > 0.0
             || self.vortex(now)
             || matches!(self.act, Act::Jump { .. } | Act::Dash { .. })
             || self.held(now) && matches!(self.act, Act::Attack { .. })
@@ -883,6 +897,7 @@ impl Hero {
         self.halt();
         self.queued_turn = None;
         self.clear_mount_state();
+        self.fly_until = 0.0;
         (self.died, self.ghost) = (Some(now), false);
         self.act = Act::Dead { since: now };
     }
@@ -1025,6 +1040,13 @@ impl Hero {
         self.halt();
         if target != self.pos {
             self.face(facing(target - self.pos));
+        }
+        // MagicEffect lists the hover pose. The change in height drives takeoff.
+        if action == HOVER {
+            if !self.airborne() {
+                self.act = Act::motion(action, now, root as f32, root as f32);
+            }
+            return root as f32;
         }
         self.last_battle = Some(now);
         let frames = model.frames(&db.vfs, db, action) as f32;
@@ -1189,6 +1211,23 @@ impl Hero {
     ) -> Option<u32> {
         let elapsed = (now - std::mem::replace(&mut self.last_update, now)).max(0.0) as f32;
         let dt = elapsed.min(50.0);
+        let (action, goal) = if self.flying(now) {
+            (TAKE_OFF, FLY_HEIGHT)
+        } else {
+            (LAND, 0.0)
+        };
+        if self.fly_height != goal {
+            // Other weapons substitute a ground idle for landing.
+            let delta = if model.stance() == 500 && !self.mounted && !self.dead() {
+                let frames = model.frames(&db.vfs, db, action) as f32;
+                let step = FLY_HEIGHT * elapsed / (frames * ATTACK_FRAME_MS);
+                (goal - self.fly_height).clamp(-step, step)
+            } else {
+                goal - self.fly_height
+            };
+            self.fly_height += delta;
+            self.lift += delta;
+        }
         if self.charge && self.mounted {
             self.charge_at = now;
         }
@@ -1314,7 +1353,11 @@ impl Hero {
             let d = from.distance(to);
             let base = self.movement.jump_ms;
             let frame_ms = rules::geo::jump_frame_ms(base, d) / self.haste(now);
-            let peak = (h(world.highest(self.cell, cell)) + d / 3.0).trunc() + 20.0;
+            let peak = if self.flying(now) {
+                (h(self.cell) + h(cell)) * 0.5
+            } else {
+                (h(world.highest(self.cell, cell)) + d / 3.0).trunc() + 20.0
+            };
             self.face(facing(to - from));
             self.act = Act::Jump {
                 action: JUMP,
@@ -1432,7 +1475,7 @@ impl Hero {
             // Bridges and stairs rise at most 25 a cell; ease up them rather than pop.
             let h = world.stacked(self.cell) as f32;
             self.ground = h;
-            let target_lift = h + if self.flying(now) { 80.0 } else { 0.0 };
+            let target_lift = h + self.fly_height;
             self.lift += (target_lift - self.lift).clamp(-cells * 50.0, cells * 50.0);
         }
         self.facing = turn(self.facing, self.aim, dt * TURN_DEG_MS);
@@ -1711,7 +1754,7 @@ impl Hero {
                 self.pos = origin.lerp(world.cell_to_world(to), t);
                 self.lift = if action == 923 {
                     let caster_h = end_h + (peak - end_h) * rules::skill::knockup_arc(t);
-                    let base_h = end_h + if self.flying(now) { 80.0 } else { 0.0 };
+                    let base_h = end_h + self.fly_height;
                     caster_h.max(base_h)
                 } else if t <= 0.5 {
                     start_h + (peak - start_h) * (PI * t).sin()
@@ -1719,6 +1762,9 @@ impl Hero {
                     end_h + (peak - end_h) * (PI * (1.0 - t)).sin()
                 }
                 .trunc();
+                if action == JUMP {
+                    self.lift += self.fly_height;
+                }
                 self.ground = self.lift.min(h(self.visual_cell(world)));
             }
             Act::Dash {
@@ -1755,7 +1801,7 @@ impl Hero {
             }
             _ => {
                 self.ground = h(self.cell);
-                self.lift = self.ground + if self.flying(now) { 80.0 } else { 0.0 };
+                self.lift = self.ground + self.fly_height;
             }
         }
     }
@@ -1875,10 +1921,26 @@ impl Hero {
                 }
             }
         }
-        let (mut action, mut frame) = if vortex
-            && !self.dead()
-            && model.clip(&db.vfs, db, 912).is_some()
-        {
+        let (mut action, mut frame) = if self.fly_height > 0.0
+            && self.fly_height < FLY_HEIGHT
+            && matches!(
+                self.act,
+                Act::Stand { .. }
+                    | Act::Move { .. }
+                    | Act::Attack { action: HOVER, .. }
+                    | Act::Jump { action: JUMP, .. }
+            ) {
+            let t = self.fly_height / FLY_HEIGHT;
+            // The bow's takeoff starts upright. Push off with the rising half of a jump.
+            let (action, phase) = if flying && t < 0.5 {
+                (JUMP, t)
+            } else if flying {
+                (TAKE_OFF, t)
+            } else {
+                (LAND, 1.0 - t)
+            };
+            (action, phase * model.frames(&db.vfs, db, action) as f32)
+        } else if vortex && !self.dead() && model.clip(&db.vfs, db, 912).is_some() {
             // CRole::SetActionData forces action 912 for every living state while status 46 is set.
             let frames = model.frames(&db.vfs, db, 912).max(1) as f32;
             let frame = (now / f64::from(ATTACK_FRAME_MS)) % f64::from(frames);
@@ -1915,8 +1977,9 @@ impl Hero {
             match self.act {
                 Act::Stand { since } => {
                     let battle = self.last_battle.is_some_and(|last| now - last < BATTLE_MS);
-                    let (action, frame_ms) = if flying && model.clip(&db.vfs, db, 501).is_some() {
-                        (501, STAND_MS)
+                    let hover = if battle { 502 } else { HOVER };
+                    let (action, frame_ms) = if flying && model.clip(&db.vfs, db, hover).is_some() {
+                        (hover, ATTACK_FRAME_MS)
                     } else if battle
                         // A rider's is its idle, which keeps its own pace.
                         && !self.mounted
@@ -1930,13 +1993,13 @@ impl Hero {
                     let frame = ((now - since) as f32 / frame_ms) % frames;
                     (action, frame.max(0.0))
                 }
-                Act::Move { frame, action } => {
-                    if flying && model.clip(&db.vfs, db, 510).is_some() {
-                        (510, frame % model.frames(&db.vfs, db, 510) as f32)
-                    } else {
-                        (action, frame)
-                    }
+                Act::Move { .. } | Act::Jump { action: JUMP, .. }
+                    if flying && model.clip(&db.vfs, db, 510).is_some() =>
+                {
+                    let frames = model.frames(&db.vfs, db, 510) as f32;
+                    (510, (now as f32 / ATTACK_FRAME_MS) % frames)
                 }
+                Act::Move { frame, action } => (action, frame),
                 Act::Jump {
                     action,
                     start,

@@ -1697,7 +1697,7 @@ impl Game {
                 hero.infamy = infamy;
                 hero.spouse = spouse.clone();
                 if effects.flying {
-                    hero.fly_until = f64::INFINITY;
+                    hero.already_flying();
                 }
                 hero.mounted = effects.mounted || look.mount.is_some();
                 hero.mount_speed = effects.mount_speed;

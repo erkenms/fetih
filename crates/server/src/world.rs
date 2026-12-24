@@ -1929,7 +1929,11 @@ impl World {
             return;
         };
         let now = self.now();
-        if p.dead() || item.map != p.hero.map || far(item.cell, p.cell()) > 1 || now >= item.expires
+        if p.dead()
+            || p.fight.status.flying(now)
+            || item.map != p.hero.map
+            || far(item.cell, p.cell()) > 1
+            || now >= item.expires
         {
             return;
         }
@@ -3034,7 +3038,7 @@ impl World {
                     .flat_map(|s| &s.dances)
                     .any(|d| d.action == action);
                 if (p.fight.status.mounted && action != 0 && action != rules::hero::SIT)
-                    || (p.fight.status.vortex(now) && action != 0)
+                    || ((p.fight.status.vortex(now) || p.fight.status.flying(now)) && action != 0)
                     || (dance && !p.hero.subclasses.dances().any(|d| d.action == action))
                 {
                     return;
