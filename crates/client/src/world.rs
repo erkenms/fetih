@@ -42,8 +42,7 @@ pub struct Sprite {
     pub part: bool,
     /// A part one can walk on, as a bridge: it is ground to all that stands or lies there.
     pub deck: bool,
-    /// A plant the wind bends: how far down its picture it stands on the ground, and how easily.
-    pub plant: Option<(f32, f32)>,
+    pub plant: Option<crate::air::Plant>,
 }
 
 pub struct MapEffect {
@@ -269,9 +268,8 @@ impl World {
         }
         for c in &dmap.covers {
             if let Some(frames) = anis.frames(&c.ani, &c.section) {
-                let plant = crate::air::plant(&frames[0]).map(|give| (c.offset.1 as f32, give));
                 sprites.push(Sprite {
-                    plant,
+                    plant: crate::air::Plant::new(&frames[0], c.offset),
                     pos: to_world(c.x, c.y) - Vec2::new(c.offset.0 as f32, c.offset.1 as f32),
                     frames,
                     interval: c.interval,

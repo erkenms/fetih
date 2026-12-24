@@ -481,6 +481,35 @@ impl Frame {
         }
     }
 
+    /// One vertex per grid point, shared by adjacent quads.
+    pub fn grid(
+        &mut self,
+        texture: &str,
+        cols: u32,
+        rows: u32,
+        vertex: impl Fn(u32, u32) -> Vertex,
+    ) -> u32 {
+        let first = self.indices.len() as u32;
+        let base = self.vertices.len() as u32;
+        let stride = cols + 1;
+        self.vertices.reserve((stride * (rows + 1)) as usize);
+        self.indices.reserve((6 * cols * rows) as usize);
+        for y in 0..=rows {
+            for x in 0..=cols {
+                self.vertices.push(vertex(x, y));
+            }
+        }
+        for y in 0..rows {
+            for x in 0..cols {
+                let i = base + y * stride + x;
+                self.indices
+                    .extend([i, i + 1, i + stride + 1, i, i + stride + 1, i + stride]);
+            }
+        }
+        self.batch(Kind::Sprite, texture, first);
+        cols * rows
+    }
+
     /// Quads, four corners each, joined to the last draw where it's alike.
     fn quads_of(&mut self, kind: Kind, texture: &str, verts: impl IntoIterator<Item = Vertex>) {
         let base = self.vertices.len() as u32;
@@ -489,6 +518,10 @@ impl Frame {
         for quad in (base..self.vertices.len() as u32).step_by(4) {
             self.indices.extend([0, 1, 2, 0, 2, 3].map(|i| quad + i));
         }
+        self.batch(kind, texture, first);
+    }
+
+    fn batch(&mut self, kind: Kind, texture: &str, first: u32) {
         if self.indices.len() as u32 == first {
             return;
         }
@@ -669,27 +702,51 @@ pub(crate) fn tinted(points: [Vec2; 4], uv: [f32; 4], color: [f32; 4]) -> [Verte
 }
 
 #[test]
-fn a_plant_leans_from_where_it_stands() {
-    let (size, root) = (Vec2::splat(256.0), 220.0);
-    let at = |t: f64| {
+fn plants_hold_their_roots_and_share_vertices_even_in_a_storm() {
+    for (path, offset, size) in [
+        ("1-newplain/plain/np07", (136, 459), 512.0),
+        ("1-plain/plain/tree07", (227, 535), 1024.0),
+        ("1-newplain/plain/np28", (256, 385), 512.0),
+        ("1-desert/sand21", (140, 359), 512.0),
+        ("1-island/island14", (97, 187), 256.0),
+        ("1-plain/plain/flower47", (43, -15), 128.0),
+    ] {
+        let texture = format!("data/map/MapObj/{path}.dds");
+        let plant = crate::air::Plant::new(&texture, offset).unwrap();
         let mut f = Frame::default();
-        let quads = crate::air::sway(&mut f, "tree", (Vec2::ZERO, size), (root, 0.03), t);
-        assert_eq!(f.vertices.len() as u32, quads * 4);
-        f.vertices
-    };
-    let still = at(0.0);
-    let far = |i: usize, t: f64| {
-        let [a, b] = [&still[i], &at(t)[i]].map(|v| Vec2::new(v.pos[0], v.pos[1]));
-        a.distance(b)
-    };
-    for t in (1..60).map(|t| t as f64 * 0.7) {
-        for (i, v) in still.iter().enumerate() {
-            let moved = far(i, t);
-            assert!(moved < 0.05 * size.y, "{moved}");
-            assert!(v.uv[1] * size.y < root || moved == 0.0);
+        let mut peak = 0.0_f32;
+        for step in 0..120 {
+            f.clear();
+            let n = plant.sway(
+                &mut f,
+                &texture,
+                Vec2::ZERO,
+                Vec2::splat(size),
+                step as f64 * 0.23,
+                1.0,
+            );
+            assert_eq!(f.counts(), (1, n as usize * 2));
+            assert!(n <= 48 && f.vertices.len() < 64);
+            let point = |v: &Vertex| Vec2::new(v.pos[0], v.pos[1]);
+            for v in &f.vertices {
+                let at = Vec2::from_array(v.uv) * size;
+                let moved = point(v).distance(at);
+                peak = peak.max(moved);
+                if at.y >= plant.root.y * 0.94 {
+                    assert!(moved < 0.001);
+                    assert_eq!(v.color, [1.0; 4]);
+                }
+            }
+            for tri in f.indices.as_chunks::<3>().0 {
+                let [a, b, c] = tri.map(|i| point(&f.vertices[i as usize]));
+                assert!((b - a).perp_dot(c - a) > 0.0);
+            }
         }
+        assert!(
+            (0.25..plant.root.y * 0.18).contains(&peak),
+            "{path} moved {peak}"
+        );
     }
-    assert!((1..60).any(|t| far(0, t as f64 * 0.7) > 1.5));
 }
 
 #[test]

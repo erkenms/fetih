@@ -4663,7 +4663,11 @@ impl Game {
                     if (s.pos + size).cmpgt(view_min).all() {
                         let texture = &s.frames[at];
                         let mut quads = 1;
-                        if texture == "data/map/mapobj/1-plain/plain/tomb02.dds" {
+                        let mut feet = size.y;
+                        if let Some(plant) = s.plant {
+                            feet = plant.root.y.min(size.y);
+                            quads = plant.sway(f, texture, s.pos, size, now / 1000.0, look.sand);
+                        } else if texture == "data/map/mapobj/1-plain/plain/tomb02.dds" {
                             // The stray first row bleeds into the transparent gap when upscaled.
                             let trim = Vec2::Y * 4.0;
                             f.quad(
@@ -4697,23 +4701,15 @@ impl Game {
                                     );
                                 }
                             }
-                            quads = match s.plant {
-                                Some(plant) => {
-                                    air::sway(f, texture, (s.pos, size), plant, now / 1000.0)
-                                }
-                                None => {
-                                    f.sprite(texture, s.pos, size);
-                                    1
-                                }
-                            };
+                            f.sprite(texture, s.pos, size);
                         }
                         if reflect
                             && w.has_water_in(
-                                s.pos + Vec2::Y * size.y,
-                                s.pos + size + Vec2::Y * size.y.min(235.0),
+                                s.pos + Vec2::Y * feet,
+                                s.pos + Vec2::new(size.x, feet + feet.min(235.0)),
                             )
                         {
-                            f.reflect_sprite(s.pos.y + size.y, quads);
+                            f.reflect_sprite(s.pos.y + feet, quads);
                         }
                         if s.deck && !w.backs.is_empty() {
                             let all = [0.0, 0.0, 1.0, 1.0];

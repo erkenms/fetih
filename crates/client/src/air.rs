@@ -664,95 +664,163 @@ fn sheet(
     }
 }
 
-/// How easily the wind bends the map object drawn with `path`: how far its top leans, as a share
-/// of its height. `None` for what isn't a plant, or is only a slice of one painted on the ground.
-pub fn plant(path: &str) -> Option<f32> {
-    const TREE: f32 = 0.022;
-    const BARE: f32 = 0.010;
-    const PALM: f32 = 0.030;
-    const GRASS: f32 = 0.075;
-    let path = path
-        .strip_prefix("data/map/mapobj/")?
-        .strip_suffix(".dds")?;
-    let (kind, n) = path.split_at(path.trim_end_matches(|c: char| c.is_ascii_digit()).len());
-    match (kind, n.parse::<u32>().ok()?) {
-        ("1-canyon/c-city", 17 | 47 | 50) => Some(TREE),
-        ("1-canyon/c-city", 14..=16 | 19 | 22) => Some(BARE),
-        ("1-canyon/c-city", 23..=25 | 29) => Some(GRASS),
-        ("1-desert/sand", 1 | 2) => Some(GRASS),
-        ("1-desert/sand", 4..=6) => Some(BARE),
-        ("1-desert/sand", 21..=23) => Some(PALM),
-        ("1-island/island", 1..=16) => Some(GRASS),
-        ("1-newbie-v/grass/n-grass", _) => Some(GRASS),
-        ("1-newplain/ne-cover/ne-cov", 13) => Some(PALM),
-        ("1-newplain/plain/np", 7..=13) => Some(TREE),
-        ("1-newplain/plain/np", 16..=19 | 26..=28) => Some(PALM),
-        ("1-newplain/plain/np", 2..=6 | 14 | 15 | 20..=25 | 32..=35) => Some(GRASS),
-        ("1-plain/plain/tree", 7 | 8) => Some(BARE),
-        ("1-plain/plain/tree", _) => Some(TREE),
-        ("1-plain/plain/flower", 26 | 27 | 57 | 58 | 61..=64) => None,
-        ("1-plain/plain/flower", _) => Some(GRASS),
-        ("1-woods/forest", 6..=15) => Some(TREE),
-        ("1-woods/forest", 3..=5 | 16) => Some(GRASS),
-        ("newbie-v/tree/tree/n-tree", 2 | 3) => Some(BARE),
-        ("newbie-v/tree/tree/n-tree", _) => Some(TREE),
-        ("newbie-v/flower/n-flower" | "newbie-v/frutex/n-frutex", _) => Some(GRASS),
-        ("plain/plain/cockpit", 15 | 16) => Some(GRASS),
-        ("plain/plain/flower", 22 | 23 | 73 | 75) => Some(GRASS),
-        _ => None,
+#[derive(Clone, Copy)]
+enum Foliage {
+    Tree,
+    Bare,
+    Willow,
+    Palm,
+    Grass,
+    Flower,
+}
+
+#[derive(Clone, Copy)]
+pub struct Plant {
+    pub root: Vec2,
+    foliage: Foliage,
+}
+
+impl Plant {
+    pub fn new(path: &str, (x, y): (i32, i32)) -> Option<Self> {
+        use Foliage::*;
+        let path = path
+            .strip_prefix("data/map/mapobj/")
+            .or_else(|| path.strip_prefix("data/map/MapObj/"))?
+            .strip_suffix(".dds")?;
+        let (kind, n) = path.split_at(path.trim_end_matches(|c: char| c.is_ascii_digit()).len());
+        let id = (kind, n.parse::<u32>().ok()?);
+        let foliage = match id {
+            ("1-canyon/c-city", 17 | 47 | 50) => Tree,
+            ("1-canyon/c-city", 14..=16 | 19 | 22) => Bare,
+            ("1-canyon/c-city", 23..=25 | 29) => Grass,
+            ("1-desert/sand", 1 | 2) => Grass,
+            ("1-desert/sand", 4..=6) => Bare,
+            ("1-desert/sand", 21..=23) => Palm,
+            ("1-island/island", 11 | 12) => Flower,
+            ("1-island/island", 1..=16) => Grass,
+            ("1-newbie-v/grass/n-grass", _) => Grass,
+            ("1-newplain/ne-cover/ne-cov", 13) | ("1-newplain/plain/np", 26..=28) => Willow,
+            ("1-newplain/plain/np", 7..=13) => Tree,
+            ("1-newplain/plain/np", 16..=19) => Palm,
+            ("1-newplain/plain/np", 14 | 20..=25 | 35) => Flower,
+            ("1-newplain/plain/np", 2..=6 | 15 | 32..=34) => Grass,
+            ("1-plain/plain/tree", 7 | 8) => Bare,
+            ("1-plain/plain/tree", _) => Tree,
+            ("1-plain/plain/flower", 26 | 27 | 57 | 58 | 61..=64) => return None,
+            ("1-plain/plain/flower", _) => Flower,
+            ("1-woods/forest", 6..=15) => Tree,
+            ("1-woods/forest", 3..=5 | 16) => Flower,
+            ("newbie-v/tree/tree/n-tree", 2 | 3) => Bare,
+            ("newbie-v/tree/tree/n-tree", _) => Tree,
+            ("newbie-v/flower/n-flower" | "newbie-v/frutex/n-frutex", _) => Flower,
+            ("plain/plain/cockpit", 15 | 16) | ("plain/plain/flower", 22 | 23 | 73 | 75) => Grass,
+            _ => return None,
+        };
+        // These covers are placed by the top of the flower bed. Their stems end lower down.
+        let y = match id {
+            ("1-plain/plain/flower", 24) => 69,
+            ("1-plain/plain/flower", 25) => 42,
+            ("1-plain/plain/flower", 47 | 49) | ("1-newplain/plain/np", 35) => 44,
+            ("1-newplain/plain/np", 20) => 70,
+            _ => y,
+        };
+        Some(Self {
+            root: Vec2::new(x as f32, y as f32),
+            foliage,
+        })
+    }
+
+    pub fn sway(
+        self,
+        f: &mut Frame,
+        texture: &str,
+        pos: Vec2,
+        size: Vec2,
+        t: f64,
+        storm: f32,
+    ) -> u32 {
+        use Foliage::*;
+        let (cols, rows, free, give, rate) = match self.foliage {
+            Tree => (7, 6, 0.72, 0.013, 2.2),
+            Bare => (3, 5, 0.72, 0.004, 1.9),
+            Willow => (8, 6, 0.94, 0.026, 2.5),
+            Palm => (6, 6, 0.66, 0.021, 2.8),
+            Grass => (4, 4, 0.86, 0.095, 5.8),
+            Flower => (3, 3, 0.86, 0.045, 4.2),
+        };
+        let foot = pos + self.root;
+        let seed = hash(foot.x as u32, foot.y as u32) as f64;
+        let phase = seed * std::f64::consts::TAU;
+        let pressure = breeze(foot, t) + 0.45 * storm;
+        let spring = t * rate * (0.88 + 0.24 * seed) + phase;
+        let push = 0.68 * pressure + (0.08 + 0.24 * pressure) * spring.sin() as f32;
+        let rustle = 0.12 + 0.88 * pressure;
+        let (pos, size) = f.snap_rect(pos, size);
+        let height = self.root.y.clamp(1.0, size.y);
+        let reach = height * give;
+        // The last strip holds the painted ground and shadow still, whatever the padding.
+        let hinge = height * free;
+        f.grid(texture, cols, rows, |x, y| {
+            let down = y as f32 / (rows - 1) as f32;
+            let at = Vec2::new(
+                size.x * x as f32 / cols as f32,
+                if y == rows { size.y } else { hinge * down },
+            );
+            let mut v = Vertex {
+                pos: (pos + at).extend(0.0).to_array(),
+                uv: (at / size).to_array(),
+                color: [1.0; 4],
+            };
+            if y >= rows - 1 {
+                return v;
+            }
+            let up = 1.0 - down;
+            let side = ((at.x - self.root.x) / height).clamp(-0.6, 0.6);
+            // A ripple crosses neighbouring branches. The ends catch more wind than the fork.
+            let ripple = (spring * 1.83 - (side * 6.0 + up * 2.1) as f64).sin() as f32;
+            let flutter = (t * 7.7 + phase - (side * 12.0 - up * 5.0) as f64).sin() as f32;
+            let wave = rustle * (0.28 * ripple + 0.12 * flutter);
+            let edge = smooth(0.06, 0.44, side.abs());
+            let (bend, tip, tilt) = match self.foliage {
+                Tree | Bare => (
+                    up * up,
+                    smooth(0.0, 0.55, up) * (0.35 * up + 0.65 * edge),
+                    side,
+                ),
+                Palm => (up * up, smooth(0.0, 0.5, up) * (0.4 * up + edge), side),
+                // Hanging branches bend from the crown down, clear of the trunk.
+                Willow => {
+                    let strand = edge * down * down;
+                    (0.4 * up * up + strand, strand + 0.2 * up, 0.15 * side)
+                }
+                Grass | Flower => (up * up, up * up * 0.6, 0.25 * side),
+            };
+            let flick = tip * wave;
+            let dx = bend * push + flick;
+            let dy = tilt * dx + 0.34 * flick + 0.5 * give * dx * dx;
+            v.pos[0] += reach * dx;
+            v.pos[1] += reach * dy;
+            if !matches!(self.foliage, Bare) {
+                v.color[..3].fill(1.0 + 0.16 * flick);
+            }
+            v
+        })
     }
 }
 
-/// How the breeze pushes at `p`, about 0 to 1: gusts sweep over the map along `LEAF_WIND`.
+/// Two scales of gusts travel together downwind, with smaller eddies crossing the front.
 fn breeze(p: Vec2, t: f64) -> f32 {
-    let along = p.dot(LEAF_WIND.normalize()) as f64;
-    let wave = |length: f64, seconds: f64, shift: f64| {
-        (std::f64::consts::TAU * (t / seconds - along / length) + shift).sin() as f32
+    let wind = LEAF_WIND.normalize();
+    let time = t - p.dot(wind) as f64 / 420.0;
+    let noise = |x: f64, salt| {
+        let i = x.floor();
+        let sample = |j: f64| hash(j as i64 as u32, salt);
+        let a = sample(i);
+        a + (sample(i + 1.0) - a) * smooth(0.0, 1.0, (x - i) as f32)
     };
-    let gust = 0.5 + 0.3 * wave(2600.0, 7.3, 0.0) + 0.2 * wave(1500.0, 4.7, 1.9);
-    // A plant springs back and forth in what pushes it.
-    gust * (0.8 + 0.2 * wave(610.0, 2.3, 0.7)) + 0.06 * wave(340.0, 1.3, 2.6)
-}
-
-/// Draws a plant of `rect` leaning with the breeze from where it stands, its leaves trembling.
-/// Returns how many quads it took.
-pub fn sway(
-    f: &mut Frame,
-    texture: &str,
-    rect: (Vec2, Vec2),
-    (root, give): (f32, f32),
-    t: f64,
-) -> u32 {
-    const GRID: IVec2 = IVec2::new(6, 8);
-    let (pos, size) = f.snap_rect(rect.0, rect.1);
-    let root = root.clamp(1.0, size.y);
-    let push = breeze(rect.0 + Vec2::new(size.x / 2.0, root), t);
-    // The same leaves meet at a corner of four quads, so it moves by where it is alone.
-    let bent = |c: IVec2| {
-        let at = size * c.as_vec2() / GRID.as_vec2();
-        let up = ((root - at.y) / root).max(0.0);
-        let lean = up.powf(1.6) * give * root * push;
-        let own = hash((c.x + c.y * 16) as u32, 90) as f64 * std::f64::consts::TAU;
-        let phase = own + (rect.0.x + rect.0.y) as f64 * 0.013;
-        let shake = up * give.min(0.03) * root * (0.05 + 0.12 * push);
-        let tremble = Vec2::new(
-            (t * 4.1 + phase).sin() as f32,
-            0.6 * (t * 5.3 + phase * 1.7).sin() as f32,
-        );
-        // Leaning lowers the top a little.
-        pos + at + Vec2::new(lean, 0.25 * lean * up) + tremble * shake
-    };
-    let cells = (0..GRID.y).flat_map(|y| (0..GRID.x).map(move |x| IVec2::new(x, y)));
-    let quads = cells.map(|c| {
-        let corners = [IVec2::ZERO, IVec2::X, IVec2::ONE, IVec2::Y].map(|d| bent(c + d));
-        let (a, b) = (
-            c.as_vec2() / GRID.as_vec2(),
-            (c + 1).as_vec2() / GRID.as_vec2(),
-        );
-        (corners, [a.x, a.y, b.x, b.y])
-    });
-    f.quad_list(texture, quads, [1.0; 4]);
-    (GRID.x * GRID.y) as u32
+    let broad = noise(time / 2.6, 90);
+    let fine = noise(time / 0.87 + p.dot(wind.perp()) as f64 / 780.0, 91);
+    smooth(0.12, 0.88, 0.62 * broad + 0.38 * fine)
 }
 
 /// Which way the wind blows leaves, in screen axes; `canopy` in `gfx::FINISH` too.
