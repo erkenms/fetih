@@ -1755,8 +1755,13 @@ impl Game {
                 self.casts.retain(|c| c.replay != Some(id) || c.land <= now);
                 self.combo_images.retain(|(by, ..)| *by != id);
                 if let Some(p) = o.peer_mut(id) {
+                    let was_alive = !p.hero.dead();
+                    let (body, stance) = (p.hero.body, p.model.stance());
                     p.hero.effects = Default::default();
                     p.hero.die(now);
+                    if was_alive {
+                        self.sound.action(&self.vfs, body, stance, 330);
+                    }
                 }
                 if self.foe == Some(id) {
                     self.foe = None;

@@ -186,7 +186,11 @@ impl Sound {
 
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.
     pub fn action(&mut self, vfs: &Vfs, body: u32, stance: u32, action: u32) {
-        if let Some(path) = action_sound(&self.actions, body, stance, action).map(str::to_owned) {
+        // Body 3 stands in for what a body has no sound of its own for.
+        let sound = [body, 3]
+            .into_iter()
+            .find_map(|body| action_sound(&self.actions, body, stance, action));
+        if let Some(path) = sound.map(str::to_owned) {
             self.play(vfs, &path);
         }
     }
@@ -368,6 +372,10 @@ mod tests {
             ((3, 999, 120), "sound/runL.wav"),
             ((3, 999, 121), "sound/runR.wav"),
             ((3, 999, 130), "sound/jump.wav"),
+            ((1, 999, 330), "sound/faint01.wav"),
+            ((2, 999, 330), "sound/faint02.wav"),
+            ((3, 999, 330), "sound/faint03.wav"),
+            ((4, 999, 330), "sound/faint04.wav"),
         ] {
             assert_eq!(actions.get(&key).map(String::as_str), Some(expected));
         }
@@ -383,6 +391,10 @@ mod tests {
             "sound/runL.wav",
             "sound/runR.wav",
             "sound/jump.wav",
+            "sound/faint01.wav",
+            "sound/faint02.wav",
+            "sound/faint03.wav",
+            "sound/faint04.wav",
         ]
         .into_iter()
         .map(String::from)

@@ -1410,7 +1410,8 @@ impl Game {
         self.pickup = None;
         self.hero.die(now);
         self.ui.set_dead(true);
-        self.sound.action(&self.vfs, 3, self.model.stance(), 330);
+        self.sound
+            .action(&self.vfs, self.hero.body, self.model.stance(), 330);
     }
 
     /// The hero lives again, whole.
@@ -2261,7 +2262,8 @@ impl Game {
 
         self.cast_done(id, root, cooldown, now);
         if action > 0 {
-            self.sound.action(&self.vfs, 3, self.model.stance(), action);
+            self.sound
+                .action(&self.vfs, self.hero.body, self.model.stance(), action);
         }
         let begins = if sort == skill::VORTEX {
             "sound/stormbegin.wav"
@@ -3134,7 +3136,8 @@ impl Game {
         self.send_swing(target, action);
         self.next_swing = now + gap;
         self.next_cast = self.next_cast.max(now + hit);
-        self.sound.action(&self.vfs, 3, self.model.stance(), action);
+        self.sound
+            .action(&self.vfs, self.hero.body, self.model.stance(), action);
         if let Some((bow, ammo)) = bow.zip(ammo) {
             let knife = !is_arrow(ammo.id);
             if !knife {
@@ -3320,7 +3323,8 @@ impl Game {
         let (world, db) = (&self.world, &self.db);
         let jumped = (self.hero).update(now, world, chase, db, &mut self.model);
         if let Some(action) = jumped {
-            self.sound.action(&self.vfs, 3, self.model.stance(), action);
+            self.sound
+                .action(&self.vfs, self.hero.body, self.model.stance(), action);
         }
         let jump_dest = self.hero.jump_dest();
         for m in &mut self.click_marks {
@@ -5695,7 +5699,8 @@ impl Game {
             return false;
         }
         self.leave_be();
-        self.sound.action(&self.vfs, 3, self.model.stance(), action);
+        self.sound
+            .action(&self.vfs, self.hero.body, self.model.stance(), action);
         if action == hero::COOL {
             self.hit_fx.push((None, "cool".into(), now));
         }
