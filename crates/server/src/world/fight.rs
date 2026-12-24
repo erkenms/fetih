@@ -172,7 +172,7 @@ impl Fighter {
 
     /// Whether neither its last cast nor skill `id`'s own cooldown keeps it from casting it.
     fn ready(&self, id: u32, now: f64) -> bool {
-        now + SLACK_MS >= self.status.cooldown(id).max(self.next_cast)
+        now + SLACK_MS >= self.status.cooldown(base(id)).max(self.next_cast)
     }
 
     /// A spell cast at `now`, holding its caster for `root` ms.
@@ -361,7 +361,7 @@ impl Player {
         let wait = self.cooldown(rank.cooldown).max(least);
         self.fight
             .chanted(now, root_ms(id, s.sort, s.represent, rank));
-        self.fight.status.cool(id, now + wait);
+        self.fight.status.cool(base(id), now + wait);
     }
 
     /// `ms` less what its cooldown reduction takes off.
@@ -374,7 +374,7 @@ impl Player {
 
     /// A skill it knows: its level and its numbers there.
     pub(super) fn known(&self, id: u32) -> Option<Known> {
-        let &(_, level) = self.hero.skills.iter().find(|&&(kind, _)| kind == id)?;
+        let &(_, level) = (self.hero.skills.iter()).find(|&&(kind, _)| kind == base(id))?;
         let s = skill(id)?;
         Some((level, s, s.ranks.get(level)?))
     }
@@ -1898,6 +1898,7 @@ impl World {
         self.player(id).fight.sent = None;
         let p = &self.players[&id];
         let st = &p.fight.status;
+        let skill_id = form(skill_id, st.epic);
         if p.dead()
             || st.vortex(now)
             || st.held(now)

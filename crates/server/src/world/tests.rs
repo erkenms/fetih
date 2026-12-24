@@ -3845,6 +3845,35 @@ fn fatal_strike_flashes_to_a_foe_once_in_five_seconds() {
 }
 
 #[test]
+fn twofold_blades_is_its_super_form_only_while_fatal_strike_lasts() {
+    use rules::skill::*;
+    let Some((mut world, _, two)) = duel(2, &[FATAL_STRIKE, TWOFOLD], &[601, 601]) else {
+        return;
+    };
+    let foe = Aim::Role(Target::Hero(2));
+    let casts = |world: &mut World, asked: u32| {
+        world.player(1).fight.rest();
+        two.forget();
+        cast_at(world, asked, foe);
+        two.try_iter().find_map(|m| match m {
+            Down::Cast { skill, .. } => Some(skill),
+            _ => None,
+        })
+    };
+    assert_eq!(casts(&mut world, SUPER_TWOFOLD), Some(TWOFOLD));
+    world.player(1).fight.rest();
+    world.player(1).fight.status.cooldowns.clear();
+    cast_at(&mut world, FATAL_STRIKE, Aim::Me);
+    assert_eq!(casts(&mut world, TWOFOLD), Some(SUPER_TWOFOLD));
+    let st = world.status(1);
+    assert!(st.cooldown(TWOFOLD) > 0.0 && st.cooldown(SUPER_TWOFOLD) == 0.0);
+    let end = st.ult.unwrap().until;
+    world.fight_tick(end);
+    world.player(1).fight.status.cooldowns.clear();
+    assert_eq!(casts(&mut world, TWOFOLD), Some(TWOFOLD));
+}
+
+#[test]
 fn super_cyclone_arms_a_trojan_with_epic_weapons_while_it_lasts() {
     use rules::skill::*;
     const FATAL_CROSS: u32 = 11980;

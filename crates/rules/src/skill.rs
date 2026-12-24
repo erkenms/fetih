@@ -392,6 +392,19 @@ pub fn arrows_per_cast(represent: u32, level: usize) -> u32 {
     }
 }
 
+/// The skill a hero learns to cast `id`: they share its level and cooldown.
+pub fn base(id: u32) -> u32 {
+    if id == SUPER_TWOFOLD { TWOFOLD } else { id }
+}
+
+/// What skill `id` is while an ultimate lends the weapon `epic`.
+pub fn form(id: u32, epic: Option<u32>) -> u32 {
+    match base(id) {
+        TWOFOLD if epic.is_some_and(|epic| epic / 1000 == 616) => SUPER_TWOFOLD,
+        id => id,
+    }
+}
+
 /// Whether hands holding `hands` (right first) hold the weapon a skill needs: `weapon` names
 /// item families by number / 1000, several packed in one, 0 for none.
 pub fn held(weapon: u32, hands: impl IntoIterator<Item = u32>) -> bool {
@@ -402,7 +415,7 @@ pub fn held(weapon: u32, hands: impl IntoIterator<Item = u32>) -> bool {
     if matches!(weapon, 601616 | 60601616) {
         let right = hands.next().map(|id| id / 1000);
         let left = hands.next().map(|id| id / 1000);
-        return right == left && matches!(right, Some(601 | 616));
+        return right == left && (right == Some(616) || weapon == 601616 && right == Some(601));
     }
     if weapon / 1_000_000 == 61 {
         let right = hands.next().map(|id| id / 1000);

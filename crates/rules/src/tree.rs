@@ -416,15 +416,15 @@ mod tests {
             assert!(t.raise(NINJA, at(key)), "{key}");
         }
         for _ in 1..5 {
-            assert!(!t.can_raise(NINJA, at("super_twofold_blade")));
+            assert!(!t.can_raise(NINJA, at("fatal_spin")));
             assert!(t.raise(NINJA, at("ninja_mastery_e")));
         }
-        assert!(t.raise(NINJA, at("super_twofold_blade")));
+        assert!(t.raise(NINJA, at("fatal_spin")));
         // Below its last rank the gate would strand what's past it.
         assert!(!t.lower("ninja", at("ninja_mastery_e")));
         let mut cut = t.clone();
         cut.0.insert("ninja_mastery_e".into(), 4);
-        assert_eq!(cut.joined(NINJA).rank(at("super_twofold_blade")), 0);
+        assert_eq!(cut.joined(NINJA).rank(at("fatal_spin")), 0);
     }
 
     #[test]

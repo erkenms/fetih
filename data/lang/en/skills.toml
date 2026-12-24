@@ -171,7 +171,7 @@ about = "With a bow: shoot an enemy for {share}% damage and knock it back."
 
 [twofold_blades]
 name = "TwofoldBlades"
-about = "With two katanas: strike an enemy twice for {share}% damage."
+about = "With two katanas: strike an enemy twice for {share}% damage. Becomes SuperTwofoldBlade while FatalStrike lasts."
 
 [toxic_fog]
 name = "ToxicFog"

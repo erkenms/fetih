@@ -170,7 +170,7 @@ about = "Yayla: bir düşmana %{share} hasar verir ve onu geri itersin."
 
 [twofold_blades]
 name = "İkiliKılıç"
-about = "İki katanayla: bir düşmana iki kez vurur, %{share} hasar verirsin."
+about = "İki katanayla: bir düşmana iki kez vurur, %{share} hasar verirsin. ÖlümcülVuruş sürerken SüperİkiliKılıç olur."
 
 [toxic_fog]
 name = "ZehirliSis"

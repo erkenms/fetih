@@ -333,15 +333,10 @@ skill = "mortal_drag"
 at = [217, -1847]
 links = ["bloody_scythe"]
 
-[super_twofold_blade]
-skill = "super_twofold_blade"
-at = [1153, -1249]
-links = ["ninja_mastery_e"]
-
 [fatal_spin]
 skill = "fatal_spin"
-at = [1309, -1322]
-links = ["super_twofold_blade"]
+at = [1153, -1249]
+links = ["ninja_mastery_e"]
 
 [twofold_blades]
 skill = "twofold_blades"

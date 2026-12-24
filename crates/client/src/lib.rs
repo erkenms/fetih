@@ -1976,12 +1976,13 @@ impl Game {
 
     /// When a spell, or a potion's kind, may be used again.
     fn ready_at(&self, id: u32) -> f64 {
-        self.cooldowns.get(&id).copied().unwrap_or(0.0)
+        self.cooldowns.get(&skill::base(id)).copied().unwrap_or(0.0)
     }
 
     /// Holds the hero for `root` ms for spell `id`, cast at `now`, and starts its cooldown.
     fn cast_done(&mut self, id: u32, root: f64, cooldown: f64, now: f64) {
         self.chanted(now, root);
+        let id = skill::base(id);
         self.cooldowns.insert(id, now + cooldown);
         self.ui.cast(id, now, self.next_cast.max(now + cooldown));
     }
@@ -2027,10 +2028,10 @@ impl Game {
         self.ui.inv.hands()
     }
 
-    /// The hero's spell and its level's numbers.
+    /// The hero's spell and its level's numbers, in the form it has now.
     fn spell_rank(&self, id: u32) -> Option<(skill::Skill, &skill::Magic, &skill::Rank)> {
-        let skill = *self.hero.skills.iter().find(|s| s.id == id)?;
-        let magic = self.ui.magics.get(&id)?;
+        let skill = *(self.hero.skills.iter()).find(|s| s.id == skill::base(id))?;
+        let magic = self.ui.magics.get(&skill::form(id, self.status.epic))?;
         Some((skill, magic, magic.ranks.get(skill.level)?))
     }
 
@@ -2064,6 +2065,7 @@ impl Game {
         let Some((id, mut aim)) = self.spell else {
             return;
         };
+        let id = skill::form(id, self.status.epic);
         let origin = self.world.cell_at(self.hero.pos);
         let (Some(spot), Some((skill, magic, rank))) = (self.aim_point(aim), self.spell_rank(id))
         else {
@@ -9320,6 +9322,22 @@ fn mortal_wound_releases_from_the_moving_hero_during_a_jump() {
     assert!(second.origin.y < second.from.y - game.hero.lift());
     game.update(2000.0);
     assert_eq!(game.hero.cell, landing);
+}
+
+#[test]
+fn twofold_blades_is_cast_in_its_super_form_with_epic_weapons() {
+    let Some(mut game) = maxed(3) else { return };
+    let start = 1000.0;
+    assert!(game.aim_spell(skill::FATAL_STRIKE, game.hero.pos, start));
+    game.update(start);
+    game.update(start + 1900.0);
+    place(&mut game, &[(4, 0)]);
+    let now = start + 2000.0;
+    game.spell = Some((skill::TWOFOLD, Aim::Role(Target::Monster(0))));
+    game.update(now);
+    assert!(game.casts.iter().any(|c| c.id == skill::SUPER_TWOFOLD));
+    assert!(game.cooldowns[&skill::TWOFOLD] > now);
+    assert!(!game.cooldowns.contains_key(&skill::SUPER_TWOFOLD));
 }
 
 #[test]

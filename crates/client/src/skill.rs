@@ -440,6 +440,6 @@ fn every_class_skill_loads_with_its_sounds() {
     assert!(thunder.held([]));
     assert!(twofold.held([601309, 601309]) && !twofold.held([410309]));
     let paired = &magics[&SUPER_TWOFOLD];
-    assert!(paired.held([601309, 601309]));
-    assert!(!paired.held([601309]) && !paired.held([601309, 616309]));
+    assert!(paired.held([616309, 616309]));
+    assert!(!paired.held([601309, 601309]) && !paired.held([601309, 616309]));
 }

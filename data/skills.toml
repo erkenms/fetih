@@ -636,6 +636,7 @@ percent = 100
 wound_delay = 500
 cooldown = { base = 4000, step = -250 }
 
+# What twofold_blades is, at its level, with the epic weapons of fatal_strike.
 [super_twofold_blade]
 type = 12080
 key = "q"
