@@ -1990,9 +1990,11 @@ pub enum Hit {
     /// A minimap point to go to; `true` to jump there (Ctrl).
     Walk(Vec2, Travel),
     PkMode(net::PkMode),
-    /// Lets a bag slot's item fall under the mouse, or at the hero's feet.
+    /// Lets a bag slot's item fall under the mouse.
     Drop(usize),
-    DropHere(usize),
+    /// Let go under the mouse, but the player is asked first.
+    DropAsked,
+    DropConfirmed(usize),
     Quit,
     SwitchHero,
 }
@@ -7027,7 +7029,10 @@ impl Ui {
             };
         }
         match from {
-            Spot::Bag(i) if !self.over_ui() && !self.ask_losing(i, None) => Hit::Drop(i),
+            Spot::Bag(i) if !self.over_ui() => match self.ask_losing(i, None) {
+                true => Hit::DropAsked,
+                false => Hit::Drop(i),
+            },
             _ => Hit::Handled,
         }
     }
@@ -7373,7 +7378,7 @@ impl Ui {
                             self.shop_acts.push(ShopAct::Sell { npc, slot });
                             self.sounds.push("sound/Sell.wav");
                         }
-                        None => return Hit::DropHere(slot),
+                        None => return Hit::DropConfirmed(slot),
                     }
                 } else if let Some((id, _)) = self.marry_request.take() {
                     self.marry_acts.push((id, yes));

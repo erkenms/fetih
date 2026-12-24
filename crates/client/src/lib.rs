@@ -787,6 +787,8 @@ struct Game {
     /// Golden brass floor circle for clicks, drags, and jump landings.
     click_marks: Vec<ClickMark>,
     pending_jump_mark: Option<Vec2>,
+    /// Where an item the player is asked about was let go, and the hero's cell then.
+    asked_drop: Option<(Vec2, IVec2)>,
     drag_mark: Option<(Vec2, f32, bool)>,
     press_origin: Option<(Vec2, f64)>,
     drag_active: bool,
@@ -1120,6 +1122,7 @@ impl Game {
             ride_due: None,
             click_marks: Vec::new(),
             pending_jump_mark: None,
+            asked_drop: None,
             drag_mark: None,
             press_origin: None,
             drag_active: false,
@@ -5591,7 +5594,18 @@ impl Game {
                 self.mark_walk(pos, now);
             }
             Hit::Drop(slot) => self.drop_item(slot, world_mouse),
-            Hit::DropHere(slot) => self.drop_item(slot, self.hero.pos),
+            Hit::DropAsked => {
+                let cell = self.world.world_to_cell(self.hero.pos);
+                self.asked_drop = Some((world_mouse, cell));
+            }
+            Hit::DropConfirmed(slot) => {
+                let cell = self.world.world_to_cell(self.hero.pos);
+                let at = match self.asked_drop.take() {
+                    Some((at, from)) if from == cell => at,
+                    _ => self.hero.pos,
+                };
+                self.drop_item(slot, at);
+            }
             Hit::Revive => {
                 self.sound.click(&self.vfs);
                 self.send(net::Up::Revive);

@@ -1901,7 +1901,7 @@ impl World {
             return;
         }
         let map = p.hero.map;
-        let near = if far(near, p.cell()) <= 8 {
+        let near = if far(near, p.cell()) <= 10 {
             near
         } else {
             p.cell()
