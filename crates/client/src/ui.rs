@@ -2074,7 +2074,8 @@ pub struct Ui {
     arrow_icon: Option<String>,
     /// The status cards shown, and the pictures in `ani/effect.ani`.
     cards: Vec<cards::Card>,
-    lucky_finish: Option<f64>,
+    /// When the Lucky Time card's knot comes to rest.
+    lucky_rest: f64,
     emotions: Vec<Vec<String>>,
     pub inv: Inventory,
     pub silver: u32,
@@ -2407,7 +2408,7 @@ impl Ui {
             dialog_bubble: common.remove("dialog").unwrap_or_default(),
             arrow_icon: first(common.remove("noarrow")),
             cards: Vec::new(),
-            lucky_finish: None,
+            lucky_rest: 0.0,
             emotions,
             silver: 0,
             inv: Inventory::default(),
@@ -2926,18 +2927,7 @@ impl Ui {
                         left: None,
                     });
                 }
-                let lucky = |c: &cards::Card| c.face == cards::Face::Lucky && c.left.is_some();
-                if cards.iter().any(lucky) {
-                    let period = effects.period(models.0, "Lucky");
-                    ui.lucky_finish = period.map(|p| now + p - (now % p));
-                }
-                let lucky = ui.show_cards(pen, cards, woman);
-                let scale = cards::LUCKY_SCALE;
-                if ui.lucky_finish.is_some_and(|end| now < end) {
-                    effects.draw_screen(models.0, pen.gfx, pen.f, "Lucky", lucky, scale, now, true);
-                } else {
-                    effects.draw_screen_still(models.0, pen.gfx, pen.f, "Lucky", lucky, scale);
-                }
+                ui.show_cards(pen, cards, woman, now);
             }
         });
         let windows = self.layers.len();

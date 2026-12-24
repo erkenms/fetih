@@ -212,7 +212,7 @@ pub struct MonsterMesh {
     first: Option<u32>,
 }
 
-const WHOLE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+pub const WHOLE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 
 /// One frame's geometry, back to front.
 #[derive(Default)]

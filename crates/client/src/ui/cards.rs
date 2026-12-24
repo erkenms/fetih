@@ -5,6 +5,7 @@
 use glam::Vec2;
 
 use super::{Ui, index};
+use crate::gfx::{Blend, Vertex, WHOLE, corners};
 use crate::kit::Pen;
 use crate::skill;
 
@@ -12,14 +13,20 @@ use crate::skill;
 const AT: Vec2 = Vec2::new(30.0, 95.0);
 const CELL: f32 = 30.0;
 const STEP: f32 = 35.0;
-/// How far the Lucky Time effect draws its card from where it plays, at scale 1.
-const LUCKY_OFF: Vec2 = Vec2::new(14.0, -3.0);
-/// How far of `LUCKY_OFF.y` is the model's, which stretches with `LUCKY_SCALE.y`.
-const LUCKY_DROP: f32 = 28.5;
-/// The Lucky Time effect draws its card 24.3 px wide and, tilted, 22 px tall: this fills a cell.
-pub const LUCKY_SCALE: Vec2 = Vec2::new(CELL / 24.3, CELL / 22.0);
+/// How wide the shine on the Lucky Time card's edge is.
+const EDGE: f32 = 1.8;
 /// The pictures fill 24 px of a 32 px texture.
 const PICTURE: f32 = 24.0;
+
+/// The Lucky Time effect (`Lucky` in `ini/3deffect.ini`): a moon, a knot that turns over about its
+/// diagonal, and a shine that runs around the edge. Each picture fills the cell.
+const MOON: &str = "c3/effect/lucky/1.dds";
+const KNOT: &str = "c3/effect/lucky/2.dds";
+const SHINE: &str = "c3/effect/lucky/3.dds";
+/// Its frames last 33 ms: the knot turns for 80 of its 101.
+const FRAME_MS: f64 = 33.0;
+const TURN: f64 = 80.0;
+const LOOP: f64 = 101.0;
 
 const FLOWERS: &str = "data/interface/flower/girlflower2.dds";
 const GIFTS: &str = "data/interface/ManGiftArrange/PresentIco.dds";
@@ -28,7 +35,6 @@ pub const PRAY: &str = "card pray";
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Face {
-    /// Drawn by the game: its picture is an effect.
     Lucky,
     Nobility,
     Flowers,
@@ -145,8 +151,7 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
 }
 
 impl Ui {
-    /// Draws `cards`, and says where the Lucky Time card's effect plays.
-    pub(crate) fn show_cards(&mut self, pen: &mut Pen, cards: Vec<Card>, woman: bool) -> Vec2 {
+    pub(crate) fn show_cards(&mut self, pen: &mut Pen, cards: Vec<Card>, woman: bool, now: f64) {
         let size = Vec2::splat(CELL);
         let mut across = [0.0, 0.0];
         for (i, card) in cards.iter().enumerate() {
@@ -154,7 +159,7 @@ impl Ui {
             let at = AT + STEP * Vec2::new(across[row], row as f32);
             across[row] += 1.0;
             let path = match card.face {
-                Face::Lucky => None,
+                Face::Lucky => Some(MOON.into()),
                 Face::Flowers => Some(FLOWERS.into()),
                 Face::Gifts => Some(GIFTS.into()),
                 Face::Free(_) if woman => self.effect_picture("flykiss"),
@@ -166,9 +171,14 @@ impl Ui {
             if let Some(path) = path {
                 let part = match card.face {
                     Face::Skill(_) => (0.0, super::SPELL_CELL),
+                    // The moon has a clear rim.
+                    Face::Lucky => (0.5, 31.5),
                     _ => (0.0, PICTURE),
                 };
                 super::draw_part(pen, &path, at, size, part);
+            }
+            if card.face == Face::Lucky {
+                self.lucky(pen, at, card.left.is_some(), now);
             }
             let key = card.face.button();
             let button = key.is_some();
@@ -176,9 +186,52 @@ impl Ui {
             self.touch(key, at, size, button);
         }
         self.cards = cards;
-        let (wide, tall) = LUCKY_SCALE.into();
-        let drop = LUCKY_DROP * tall + (LUCKY_OFF.y - LUCKY_DROP) * wide;
-        AT + size / 2.0 - Vec2::new(LUCKY_OFF.x * wide, drop)
+    }
+
+    /// The Lucky Time card's knot and shine, which move while it lasts and then end their turn.
+    fn lucky(&mut self, pen: &mut Pen, at: Vec2, lasts: bool, now: f64) {
+        let frame = now / FRAME_MS;
+        if lasts {
+            self.lucky_rest = (frame / LOOP).ceil() * LOOP * FRAME_MS;
+        }
+        let moves = now < self.lucky_rest;
+        let size = Vec2::splat(CELL);
+        let cell = corners(at, size);
+        if pen.gfx.texture_size(KNOT).is_some() {
+            let turn = if moves { frame % LOOP / TURN } else { 0.0 };
+            let half = size / 2.0 * (turn.min(1.0) * std::f64::consts::TAU).cos() as f32;
+            let center = at + size / 2.0;
+            let points = [center - half, cell[1], center + half, cell[3]];
+            // Its outline, without which the moon hides it.
+            for off in [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y] {
+                let points = points.map(|p| p + off);
+                pen.f
+                    .quad_points(KNOT, points, WHOLE, [0.35, 0.0, 0.0, 0.4]);
+            }
+            pen.f.quad_points(KNOT, points, WHOLE, super::WHITE);
+        }
+        if moves && pen.gfx.texture_size(SHINE).is_some() {
+            let inner = corners(at + EDGE, size - 2.0 * EDGE);
+            let verts = [cell, inner].concat();
+            let verts: Vec<Vertex> = verts
+                .into_iter()
+                .map(|p| {
+                    let uv = Vec2::new(0.21, 0.09) + 0.11 * (p - at) / CELL;
+                    Vertex {
+                        pos: p.extend(0.0).into(),
+                        uv: [uv.x - (0.007 * frame % 1.0) as f32, uv.y],
+                        // `D3DBLEND_SRCALPHA` and `D3DBLEND_ONE`.
+                        color: [5.0, 2.0, 1.0, 1.0],
+                    }
+                })
+                .collect();
+            let edges = (0..4).flat_map(|i| {
+                let j = (i + 1) % 4;
+                [i, j, j + 4, i, j + 4, i + 4]
+            });
+            let edges: Vec<u32> = edges.collect();
+            pen.f.effect(SHINE, Blend::Raw, false, None, &verts, &edges);
+        }
     }
 
     /// The lines of the tip of the card under the mouse.
@@ -275,7 +328,7 @@ mod tests {
             cards.extend(effects);
             game.ui.hot.clear();
             let pen = &mut Pen::new(&mut gfx, &mut frame, 1.0);
-            game.ui.show_cards(pen, cards, false);
+            game.ui.show_cards(pen, cards, false, 0.0);
             let at: Vec<Vec2> = game.ui.hot.iter().map(|hot| hot.1).collect();
             let row = |n: usize, y: f32| (0..n).map(move |i| AT + STEP * Vec2::new(i as f32, y));
             assert_eq!(at, row(own, 0.0).chain(row(2, 1.0)).collect::<Vec<_>>());

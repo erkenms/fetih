@@ -412,36 +412,6 @@ impl EffectDb {
         Some(Vec2::new(p.x + def.offset[0], -p.y + def.offset[1]))
     }
 
-    /// Draws a screen-space effect's first frame, without additive shine parts.
-    pub fn draw_screen_still(
-        &mut self,
-        vfs: &Vfs,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        name: &str,
-        center: Vec2,
-        scale: Vec2,
-    ) {
-        let tall = scale.y / scale.x;
-        self.draw_parts(
-            vfs,
-            gfx,
-            f,
-            name,
-            Vec3::new(1.0, tall, tall),
-            Mat4::IDENTITY,
-            0.0,
-            center,
-            scale.x,
-            None,
-            0.0,
-            false,
-            0.0,
-            1.0,
-            true,
-        );
-    }
-
     pub fn draw_screen(
         &mut self,
         vfs: &Vfs,
@@ -449,27 +419,25 @@ impl EffectDb {
         f: &mut Frame,
         name: &str,
         center: Vec2,
-        scale: Vec2,
+        scale: f32,
         age: f64,
         repeat: bool,
     ) {
-        let tall = scale.y / scale.x;
         self.draw_parts(
             vfs,
             gfx,
             f,
             name,
-            Vec3::new(1.0, tall, tall),
+            Vec3::ONE,
             Mat4::IDENTITY,
             0.0,
             center,
-            scale.x,
+            scale,
             None,
             age,
             repeat,
             0.0,
             1.0,
-            false,
         );
     }
 
@@ -506,7 +474,6 @@ impl EffectDb {
                     false,
                     fade_ms,
                     1.0,
-                    false,
                 );
             }
             return;
@@ -526,7 +493,6 @@ impl EffectDb {
             false,
             fade_ms,
             1.0,
-            false,
         );
     }
 
@@ -547,7 +513,7 @@ impl EffectDb {
     ) {
         self.draw_parts(
             vfs, gfx, f, name, part_scale, parent, facing_deg, origin, role_scale, depth, now,
-            true, 0.0, 1.0, false,
+            true, 0.0, 1.0,
         );
     }
 
@@ -568,7 +534,6 @@ impl EffectDb {
         repeat: bool,
         fade_ms: f64,
         alpha: f32,
-        skip_additive: bool,
     ) {
         let Some(def) = self.defs.get(&name.to_ascii_lowercase()) else {
             return;
@@ -598,9 +563,6 @@ impl EffectDb {
         for part in &def.parts {
             // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
             let additive = matches!(part.adb, 2 | 7);
-            if skip_additive && additive {
-                continue;
-            }
             // Assassin's smoke sheets scroll off their cards. Only its flame ribbon tiles.
             let clamp_uv = name == "assassin" && part.effect != 18756;
             let Some(tex) = self.textures.get(&(part.texture as u64)) else {

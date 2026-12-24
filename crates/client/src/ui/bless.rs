@@ -249,7 +249,7 @@ impl Ui {
         if let (Some(since), Some(pos)) = (won_at, self.at(ITEM)) {
             let age = now - since;
             if effects.period(vfs, WON).is_some_and(|p| age < p) {
-                effects.draw_screen(vfs, pen.gfx, pen.f, WON, pos, Vec2::ONE, age, false);
+                effects.draw_screen(vfs, pen.gfx, pen.f, WON, pos, 1.0, age, false);
             } else if let Some(b) = &mut self.bless {
                 b.won_at = None;
             }
