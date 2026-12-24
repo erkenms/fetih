@@ -386,6 +386,8 @@ pub enum Job {
     Booth(u32),
     /// Blesses equipment for Super Tortoise Gems.
     Blesses,
+    /// Breeds steeds.
+    Breeds,
     /// Performs marriage; `divorce` also grants divorce for 3 Meteors (Love Stone).
     Marriage {
         divorce: bool,
@@ -1797,6 +1799,8 @@ struct RawNpc {
     love_stone: bool,
     #[serde(default)]
     blesses: bool,
+    #[serde(default)]
+    breeds: bool,
     booth: Option<u32>,
     promotes: Option<String>,
     face: Option<u16>,
@@ -2130,6 +2134,9 @@ fn load(lang: Lang) -> Result<Data, String> {
         let mut jobs = Vec::new();
         if n.blesses {
             jobs.push(Job::Blesses);
+        }
+        if n.breeds {
+            jobs.push(Job::Breeds);
         }
         if let Some(class) = n.promotes {
             if !classes.iter().any(|c| c.key == class) {

@@ -1110,7 +1110,7 @@ impl World {
     fn close_npc(npcs: &IdMap<u32, Npc>, p: &mut Player) {
         if let Some(npc_id) = p.talking_npc.take() {
             let is_shop = npcs.get(&npc_id).is_some_and(|n| {
-                matches!(n.job, Some(Job::Bank | Job::Blesses)) || !n.shop.is_empty()
+                matches!(n.job, Some(Job::Bank | Job::Blesses | Job::Breeds)) || !n.shop.is_empty()
             });
             p.tell(if is_shop {
                 Down::ShopClose
@@ -2501,6 +2501,7 @@ impl World {
             Reply::OpenBank => p.tell(Down::BankOpen(p.hero.bank.clone())),
             Reply::OpenFace => p.tell(Down::FaceOpen),
             Reply::OpenBless => p.tell(Down::BlessOpen),
+            Reply::OpenBreed => p.tell(Down::BreedOpen),
             Reply::OpenBooth => self.open_booth_npc(conn, npc_id),
             Reply::ChangeHair(hair) => self.change_hair(conn, npc_id, hair),
             Reply::Marriage(option) => self.handle_marriage(conn, npc_id, option),
@@ -3221,6 +3222,19 @@ impl World {
                 let gem = data::get().items["super_tortoise_gem"];
                 if self.edit_items(conn, |hero| bless(hero, slot, stack, gem)) {
                     self.players[&conn].tell(Down::Blessed);
+                }
+            }
+            Up::Breed { major, minor, new } => {
+                let p = &self.players[&conn];
+                if p.dead()
+                    || p.trade.is_some()
+                    || p.booth.is_some()
+                    || !self.at_counter(p, |job| matches!(job, Job::Breeds))
+                {
+                    return;
+                }
+                if self.edit_items(conn, |hero| breed(hero, major, minor, new)) {
+                    self.players[&conn].tell(Down::Bred);
                 }
             }
             Up::ShopBuy {
@@ -4015,6 +4029,25 @@ fn bless(hero: &mut net::Hero, slot: usize, stack: net::Stack, gem: u32) -> bool
     item.bless = next;
     hero.bag[slot] = Some(item.into());
     take_items(&mut hero.bag, gem, gems)
+}
+
+/// Breeds `minor` into `major`, if each still lies in its bag slot.
+fn breed(
+    hero: &mut net::Hero,
+    major: (usize, net::Stack),
+    minor: (usize, net::Stack),
+    new: bool,
+) -> bool {
+    let lies = |(slot, stack)| hero.bag.get(slot) == Some(&Some(stack));
+    if major.0 == minor.0 || !lies(major) || !lies(minor) {
+        return false;
+    }
+    let Some(bred) = rules::steed::breed(major.1.into(), minor.1.into(), new) else {
+        return false;
+    };
+    hero.bag[major.0] = Some(bred.into());
+    hero.bag[minor.0] = None;
+    true
 }
 
 #[cfg(test)]

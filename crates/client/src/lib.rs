@@ -136,12 +136,7 @@ fn pair(s: &str) -> Result<IVec2> {
 
 /// So many of an item, neither blessed nor bound.
 fn stack(id: u32, amount: u32) -> Stack {
-    Stack {
-        id,
-        amount,
-        bless: 0,
-        bound: false,
-    }
+    Stack::new(id, amount)
 }
 
 struct GroundItem {

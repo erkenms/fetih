@@ -6,6 +6,7 @@
 # - `beautician`, opens the avatar picker;
 # - `barber`, changes hairstyle and color;
 # - `blesses`, blesses equipment for Super Tortoise Gems;
+# - `breeds`, breeds steeds;
 # - `matchmaker`, marries eligible couples;
 # - `love_stone`, marries eligible couples and divorces for 3 Meteors;
 # - `sells`, a stock in shops.toml (a shop has no face);
@@ -542,6 +543,13 @@ map = "stable"
 at = [19, 27]
 dir = 1
 sells = "steeds"
+
+[stable_breeder]
+look = 583
+map = "stable"
+at = [19, 31]
+dir = 1
+breeds = true
 
 [stable_blazehoof]
 look = 584

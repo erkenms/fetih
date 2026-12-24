@@ -329,6 +329,24 @@ pub struct Stack {
     pub bless: u32,
     /// It stays with its hero: it can't be sold or traded, and is gone when dropped.
     pub bound: bool,
+    /// What a steed bred away from its breed's own colour has; else black.
+    pub colour: [u8; 3],
+    /// How far a steed is on its way to the next lineage.
+    pub progress: u32,
+}
+
+impl Stack {
+    /// So many of an item, neither blessed nor bound.
+    pub const fn new(id: u32, amount: u32) -> Self {
+        Self {
+            id,
+            amount,
+            bless: 0,
+            bound: false,
+            colour: [0; 3],
+            progress: 0,
+        }
+    }
 }
 
 /// Added to the blessing of a bound stack as it is sent and stored.
@@ -339,19 +357,32 @@ pub fn is_bound([_, _, bless]: [u32; 3]) -> bool {
 }
 
 impl From<[u32; 3]> for Stack {
+    /// A steed, never blessed and always one, has its first colour for a blessing, the others
+    /// above `BOUND`, and its progress over the one.
     fn from([id, amount, bless]: [u32; 3]) -> Self {
+        let bound = bless & BOUND != 0;
+        if is_steed(id) {
+            return Self {
+                bound,
+                colour: [bless, bless >> 9, bless >> 17].map(|c| c as u8),
+                progress: amount.saturating_sub(1),
+                ..Self::new(id, amount.min(1))
+            };
+        }
         Self {
-            id,
-            amount,
             bless: bless & !BOUND,
-            bound: bless & BOUND != 0,
+            bound,
+            ..Self::new(id, amount)
         }
     }
 }
 
 impl From<Stack> for [u32; 3] {
     fn from(s: Stack) -> Self {
-        [s.id, s.amount, s.bless | if s.bound { BOUND } else { 0 }]
+        let [red, blue, green] = s.colour.map(u32::from);
+        let bless = s.bless | red | blue << 9 | green << 17;
+        let bound = if s.bound { BOUND } else { 0 };
+        [s.id, s.amount + s.progress, bless | bound]
     }
 }
 
@@ -445,10 +476,8 @@ impl Inventory {
         for &id in &data::get().class(profession).starter {
             if let Some(g) = Gear::of(id) {
                 let stack = Stack {
-                    id,
-                    amount: bundle(id),
-                    bless: 0,
                     bound: true,
+                    ..Stack::new(id, bundle(id))
                 };
                 inv.worn[g as usize] = Some(stack);
                 if is_arrow(id) {
@@ -987,10 +1016,8 @@ mod tests {
 
     fn blessed(id: u32, amount: u32, bless: u32) -> Option<Stack> {
         Some(Stack {
-            id,
-            amount,
             bless,
-            bound: false,
+            ..Stack::new(id, amount)
         })
     }
 

@@ -89,6 +89,7 @@ pub enum Reply {
     OpenFace,
     OpenBooth,
     OpenBless,
+    OpenBreed,
     ChangeHair(u32),
     Marriage(u8),
     /// Takes the hero on in this subclass, for its study points.
@@ -253,6 +254,7 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Booth(_) => Reply::OpenBooth,
         Job::Beautician => Reply::OpenFace,
         Job::Blesses => Reply::OpenBless,
+        Job::Breeds => Reply::OpenBreed,
         Job::Barber => barber(hero, option),
         Job::Marriage { .. } => Reply::Marriage(option),
         Job::Promotes(class) => promote(class, hero, option),

@@ -439,13 +439,7 @@ mod tests {
 
             let mut inv = Inventory::default();
             let mut wear = |gear, id, amount| {
-                let stack = Stack {
-                    id,
-                    amount,
-                    bless: 0,
-                    bound: false,
-                };
-                inv.set(Spot::Worn(gear), Some(stack));
+                inv.set(Spot::Worn(gear), Some(Stack::new(id, amount)));
                 inv
             };
             wear(Gear::Right, 500209, 1);
