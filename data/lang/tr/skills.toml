@@ -194,11 +194,11 @@ about = "Pasif. Vuruşların %{percent} şansla düşmanın CP'sinin %{share} ka
 
 [bloody_scythe]
 name = "KanlıTırpan"
-about = "Tırpanla: {range} adım içindeki tüm düşmanlara %{share} hasar verirsin."
+about = "Tırpanını çevrende savurursun; {distance} adıma kadar, değdiği her düşmana %{share} hasar verir."
 
 [mortal_drag]
 name = "CanKancası"
-about = "Tırpanla: {distance} adıma kadar uzaktaki bir düşmanı kancalayıp arkana savurur, %{share} hasar verirsin."
+about = "Tırpanını {distance} adıma kadar fırlatırsın; değdiği ilk düşmanı kancalayıp %{share} hasar verir ve arkana savurur."
 
 [super_twofold_blade]
 name = "SüperİkiliKılıç"

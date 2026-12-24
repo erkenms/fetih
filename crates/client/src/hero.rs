@@ -127,6 +127,8 @@ enum Act {
         frame_ms: f32,
         /// Bridge heights at take-off, landing and the top of the arc.
         heights: [f32; 3],
+        /// Whom it is swung round.
+        round: Option<Vec2>,
     },
     Pick {
         start: f64,
@@ -184,9 +186,22 @@ impl Act {
     }
 }
 
+/// A cast drawn over the hero's way.
+#[derive(Clone, Copy)]
+struct Overlay {
+    action: u32,
+    start: f64,
+    ms: f32,
+    pace: Pace,
+    /// Which way it is aimed, as a facing.
+    aim: f32,
+}
+
 /// How a clip is played: to frame `strike` in `ms`, then a frame each `after` ms.
 #[derive(Clone, Copy)]
 struct Pace {
+    /// Where else it is before: at so many ms, on what frame.
+    first: &'static [(f32, f32)],
     strike: f32,
     ms: f32,
     after: f32,
@@ -194,19 +209,54 @@ struct Pace {
 
 impl Pace {
     const PLAIN: Self = Self {
+        first: &[],
         strike: 0.0,
         ms: 0.0,
         after: ATTACK_FRAME_MS,
     };
 
     fn frame(self, age: f32) -> f32 {
-        if age < self.ms {
-            self.strike * age / self.ms
-        } else {
-            self.strike + (age - self.ms) / self.after
+        if age >= self.ms {
+            return self.strike + (age - self.ms) / self.after;
+        }
+        let mut from = (0.0, 0.0);
+        for &(ms, frame) in self.first.iter().chain(&[(self.ms, self.strike)]) {
+            if age < ms {
+                return from.1 + (frame - from.1) * (age - from.0) / (ms - from.0);
+            }
+            from = (ms, frame);
+        }
+        self.strike
+    }
+
+    /// How the scythe's two skills play their clips.
+    fn scythe(action: u32, mounted: bool) -> Option<Self> {
+        use rules::skill::{DRAG_OUT_MS, DRAG_PULL_MS, DRAG_SWING_MS, WHIRL_SKIP};
+        match action {
+            // In the saddle its blade is two frames ahead.
+            WHIRL => Some(Self {
+                strike: WHIRL_SKIP - if mounted { 2.0 } else { 0.0 },
+                ..Self::PLAIN
+            }),
+            // It throws until frame 17 and holds the scythe out to 23.
+            DRAG => Some(Self {
+                first: &[
+                    (0.0, 8.0),
+                    (DRAG_OUT_MS as f32, 17.0),
+                    (DRAG_PULL_MS as f32, 23.0),
+                ],
+                strike: 27.0,
+                ms: (DRAG_PULL_MS + DRAG_SWING_MS) as f32,
+                after: ATTACK_FRAME_MS,
+            }),
+            _ => None,
         }
     }
 }
+
+/// Bloody Scythe's and Mortal Drag's clips.
+const WHIRL: u32 = 932;
+const DRAG: u32 = 933;
 
 /// The frame a melee swing's weapon gets to its target on, read off each clip as drawn: men
 /// and women (`look` 1 and 2) swing the same weapon differently.
@@ -357,7 +407,8 @@ pub struct Hero {
     pub max_vigor: u32,
     pub mount_speed: f32,
     pub(crate) movement: Movement,
-    pub r_weapon_scale: f32,
+    /// Where a skill has the tip of its scythe, off its feet on the ground, and how surely.
+    pub tip: Option<(Vec2, f32)>,
     pub exp: u64,
     pub skills: Vec<Skill>,
     pub subclasses: net::Subclasses,
@@ -412,7 +463,7 @@ pub struct Hero {
     charge: bool,
     queued_turn: Option<f32>,
     /// Cast animation drawn over movement without stopping the hero (e.g. BloodyScythe).
-    cast_anim: Option<(u32, f64, f32)>,
+    cast_anim: Option<Overlay>,
     /// Most recent mounted stride `(action, frame, step_ms, at)` so a dash can carry it on
     /// even after `halt()` drops `Act::Move` earlier in the same frame.
     last_mount_stride: Option<(u32, f32, f32, f64)>,
@@ -446,7 +497,7 @@ impl Hero {
             charge_at: f64::NEG_INFINITY,
             max_vigor: 1000,
             mount_speed: 1.0,
-            r_weapon_scale: 1.0,
+            tip: None,
             run: true,
             leg: (Vec2::NAN, Vec2::NAN),
             ..Self::default()
@@ -543,7 +594,7 @@ impl Hero {
         self.combo = None;
         self.last_attack = None;
         self.last_battle = None;
-        self.r_weapon_scale = 1.0;
+        self.tip = None;
     }
 
     pub fn stats<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> Stats {
@@ -583,11 +634,25 @@ impl Hero {
     }
 
     /// Plays a cast animation over movement without stopping the hero.
-    pub fn cast_overlay(&mut self, now: f64, action: u32, db: &RoleDb, model: &mut Model) -> f32 {
+    pub fn cast_overlay(
+        &mut self,
+        now: f64,
+        aim: f32,
+        action: u32,
+        db: &RoleDb,
+        model: &mut Model,
+    ) -> f32 {
         self.last_battle = Some(now);
         let frames = model.frames(&db.vfs, db, action) as f32;
-        let ms = frames * ATTACK_FRAME_MS;
-        self.cast_anim = Some((action, now, ms));
+        let pace = Pace::scythe(action, self.mounted).unwrap_or(Pace::PLAIN);
+        let ms = pace.ms + (frames - pace.strike) * pace.after;
+        self.cast_anim = Some(Overlay {
+            action,
+            start: now,
+            ms,
+            pace,
+            aim,
+        });
         ms
     }
 
@@ -1107,6 +1172,7 @@ impl Hero {
                     strike,
                     ms: hit as f32,
                     after,
+                    ..Pace::PLAIN
                 },
             };
         }
@@ -1141,10 +1207,10 @@ impl Hero {
             Pace {
                 strike: DRAW_FRAME,
                 ms: rules::skill::DRAW_MS as f32,
-                after: ATTACK_FRAME_MS,
+                ..Pace::PLAIN
             }
         } else {
-            Pace::PLAIN
+            Pace::scythe(action, self.mounted).unwrap_or(Pace::PLAIN)
         };
         let ms = pace.ms + (frames - pace.strike) * pace.after;
         if !self.airborne() {
@@ -1167,6 +1233,7 @@ impl Hero {
         &mut self,
         cell: IVec2,
         motion: net::Displacement,
+        by: Option<Vec2>,
         now: f64,
         world: &World,
         db: &RoleDb,
@@ -1214,6 +1281,7 @@ impl Hero {
             ms: motion.duration() as f32,
             frame_ms: ATTACK_FRAME_MS,
             heights: [from, height, peak],
+            round: by.filter(|_| matches!(motion, Drag)),
         };
     }
 
@@ -1322,6 +1390,7 @@ impl Hero {
                 && let Act::Jump {
                     action: JUMP,
                     heights: [from, to, peak],
+                    round: None,
                     ..
                 } = &mut self.act
             {
@@ -1363,7 +1432,7 @@ impl Hero {
                 || !matches!(self.act, Act::Stand { .. } | Act::Move { .. })
                 || self
                     .cast_anim
-                    .is_some_and(|(_, at, ms)| now < at + f64::from(ms))
+                    .is_some_and(|cast| now < cast.start + f64::from(cast.ms))
         }) {
             self.saddle_start = None;
             self.saddle_correction = None;
@@ -1494,6 +1563,7 @@ impl Hero {
                 ms: model.frames(&db.vfs, db, JUMP) as f32 * frame_ms,
                 frame_ms,
                 heights: [h(self.cell), h(cell), peak],
+                round: None,
             };
             self.follow(now, world);
             return Some(JUMP);
@@ -1881,10 +1951,11 @@ impl Hero {
                 start,
                 ms,
                 heights: [start_h, end_h, peak],
+                round,
                 ..
             } => {
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
-                self.pos = origin.lerp(world.cell_to_world(to), t);
+                self.pos = role::swung(origin, world.cell_to_world(to), round, t);
                 self.lift = if action == 923 {
                     let caster_h = end_h + (peak - end_h) * rules::skill::knockup_arc(t);
                     let base_h = end_h + self.fly_height;
@@ -2035,12 +2106,18 @@ impl Hero {
                 facing_deg += turned * 360.0;
             }
             (912, turned * frames)
-        } else if let Some((cast_action, start, ms)) = self.cast_anim
+        } else if let Some(Overlay {
+            action: cast_action,
+            start,
+            ms,
+            pace,
+            aim,
+        }) = self.cast_anim
             && matches!(self.act, Act::Move { .. })
             && now - start < f64::from(ms)
         {
             let elapsed = (now - start).max(0.0) as f32;
-            let cast_frame = elapsed / ATTACK_FRAME_MS;
+            let cast_frame = pace.frame(elapsed);
             if !self.mounted
                 && let Act::Move { frame, action } = self.act
             {
@@ -2058,6 +2135,7 @@ impl Hero {
                     action: cast_action,
                     frame: cast_frame,
                     weight,
+                    turn: aim - self.facing,
                 });
                 (action, frame)
             } else {
@@ -2203,7 +2281,9 @@ impl Hero {
             lift: self.lift,
             ground: self.ground,
             scale: ROLE_SCALE,
-            r_weapon_scale: self.r_weapon_scale,
+            tip: self
+                .tip
+                .filter(|_| matches!(upper.as_ref().map_or(action, |u| u.action), WHIRL | DRAG)),
             upper,
             mount: mount_pose,
             mount_blend,
@@ -2294,7 +2374,7 @@ impl Pose {
             lift: 0.0,
             ground,
             scale: ROLE_SCALE,
-            r_weapon_scale: 1.0,
+            tip: None,
             upper: None,
             mount: None,
             mount_blend: None,
@@ -2353,6 +2433,7 @@ mod tests {
                 ms: 600.0,
                 frame_ms: 30.0,
                 heights: [0.0, 0.0, 100.0],
+                round: None,
             };
             hero.follow(200.0, world);
             hero.begin_air_mount(200.0, world);

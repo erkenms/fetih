@@ -645,7 +645,7 @@ impl Displacement {
 
     pub fn duration(self) -> u32 {
         match self {
-            Self::Drag => 297,
+            Self::Drag => rules::skill::DRAG_SWING_MS as u32,
             Self::Knockback => 220,
             Self::Blast => 300,
             // Matches Monk action 921's airborne window (frames 4..=28: 24 * 33 ms).

@@ -456,8 +456,7 @@ impl EffectDb {
     ) {
         if name.eq_ignore_ascii_case("cyclonehandattack") {
             // One shuriken of the art stands for all, each as its own way and moment have it.
-            let blades = skill::blades(skill::VORTEX).unwrap();
-            for &(way, leaves) in blades.ways {
+            for &(way, leaves) in skill::SHURIKENS.ways {
                 let age = age - f64::from(leaves - VORTEX_ONE.1) * skill::BLADE_FRAME_MS;
                 self.draw_parts(
                     vfs,
@@ -624,7 +623,11 @@ impl EffectDb {
                 if !mesh.visible(frame) {
                     continue;
                 }
-                let pulse = mesh.alpha(frame).clamp(0.0, 1.0);
+                let mut pulse = mesh.alpha(frame).clamp(0.0, 1.0);
+                if part.effect == SCYTHE_LIGHT && i == 0 {
+                    // It comes up as the blade starts to cut, not halfway round.
+                    pulse = pulse.max(crate::smoothstep(skill::WHIRL_SKIP, 9.0, frame));
+                }
                 let alpha = if portal { 0.2 + 0.4 * pulse } else { pulse } * opacity;
                 if alpha <= 0.005 {
                     continue;
@@ -831,6 +834,8 @@ impl EffectDb {
 /// The shurikens of `cyclonehandattack`. Their file has no ids to move them between frames by, as
 /// their glow does: they fly 50 a frame.
 const VORTEX_SHURIKENS: u32 = 10801;
+/// The light of Bloody Scythe's blade.
+const SCYTHE_LIGHT: u32 = 16902;
 /// Radiant Palm's half sun.
 const PALM_SUN: u32 = 13575;
 
@@ -856,6 +861,10 @@ fn blades(name: &str, part: u32, age: f64) -> Option<Mat4> {
         } else {
             Mat4::from_scale(Vec3::new(skill::TIGER_LEAP, 1.0, 1.0))
         });
+    }
+    if name.eq_ignore_ascii_case("blo_sic_lig") {
+        // As big as the hero whose blade it follows is drawn.
+        return Some(Mat4::from_scale(Vec3::splat(crate::role::ROLE_SCALE)));
     }
     if name.get(..10)?.eq_ignore_ascii_case("dispersion") {
         // Its knives come up out of the air round the hero's waist: they leave its hand instead,

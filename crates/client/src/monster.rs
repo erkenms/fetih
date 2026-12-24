@@ -108,6 +108,8 @@ enum Act {
         action: u32,
         land_action: Option<u32>,
         motion: net::Displacement,
+        /// Whom it is swung round.
+        round: Option<Vec2>,
         /// Blows that bounce it at the top of a knock-up.
         hits: u32,
         /// When it bounces no more: the end of the bounce it died in.
@@ -502,6 +504,7 @@ impl Monster {
             action,
             land_action,
             motion,
+            round: face_from.filter(|_| matches!(motion, net::Displacement::Drag)),
             hits: if knockup { KICK_HITS } else { 0 },
             still: f64::INFINITY,
         };
@@ -672,13 +675,14 @@ impl Monster {
                 action,
                 land_action,
                 motion,
+                round,
                 hits,
                 still,
             } => {
                 let knockup = matches!(motion, net::Displacement::Knockup);
                 let t = ((now - start) as f32 / ms).clamp(0.0, 1.0);
                 let dest = world.cell_to_world(to);
-                self.pos = origin.lerp(dest, t);
+                self.pos = crate::role::swung(origin, dest, round, t);
                 self.cell = world.world_to_cell(self.pos);
                 self.ground = world.stacked(self.cell) as f32;
                 let lift = if knockup {

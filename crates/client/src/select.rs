@@ -818,7 +818,7 @@ impl Select {
                     lift,
                     ground: 0.0,
                     scale: HERO_SCALE,
-                    r_weapon_scale: 1.0,
+                    tip: None,
                     upper: None,
                     mount: None,
                     mount_blend: None,

@@ -85,8 +85,8 @@ pub fn dash_paces(from: Vec2, aim: Vec2, distance: i32) -> i32 {
 pub const BLACKBEARDS_RAGE: u32 = 63;
 /// Ninja Scythe hook & drag (Mortal Drag).
 pub const MORTAL_DRAG: u32 = 65;
-/// How far behind the ninja Mortal Drag swings its target, in cells.
-pub const DRAG_PACES: i32 = 6;
+/// How far behind the ninja Mortal Drag swings its target, in cells: where Bloody Scythe cuts it.
+pub const DRAG_PACES: i32 = 4;
 pub const FLURRY: u32 = 68;
 pub const SHADOW_SKILL: u32 = 11620;
 pub const MORTAL_WOUND: u32 = 11660;
@@ -142,12 +142,23 @@ pub fn root_ms(id: u32, sort: u32, represent: u32, rank: &data::Rank) -> f64 {
         (MORTAL_WOUND, ..) => THROW_MS,
         (TWOFOLD, ..) => TWOFOLD_MS,
         (_, WHIRLWIND_KICK, _) => WHIRLWIND_MS,
-        (_, MORTAL_DRAG, _) => DRAG_HOOK_MS + DRAG_SWING_MS,
+        (_, MORTAL_DRAG, _) => DRAG_PULL_MS + DRAG_SWING_MS,
         (_, _, VOLLEY | FAN_ARROWS) => DRAW_MS,
         _ => CAST_MS,
     };
     rank.intone.max(release)
 }
+
+/// How long after a spell that holds its caster for `root` ms the next may be cast: the scythe's
+/// lead into each other.
+pub fn next_cast_ms(sort: u32, root: f64) -> f64 {
+    if matches!(sort, MORTAL_DRAG | REAP) {
+        root
+    } else {
+        root.max(SWING_MS)
+    }
+}
+
 /// A thrown knife may spark on to the monsters near the one it hits (Kinetic Spark).
 pub const SPARK: u32 = 67;
 /// Knives that fly out in a fan toward the cell aimed at (Blistering Wave).
@@ -175,6 +186,8 @@ pub const DISPEL: u32 = 78;
 pub const SKILL_SHOT: u32 = 79;
 pub const SHOT_CELL_MS: f64 = 60.0;
 pub const SHOT_WIDTH: f32 = 1.5;
+/// The scythe whirled once round its hero (Bloody Scythe).
+pub const REAP: u32 = 80;
 pub const PERSEVERANCE_ID: u32 = 10311;
 pub const BREATH_FOCUS_ID: u32 = 11960;
 pub const HEAVEN_BLADE_ID: u32 = 10310;
@@ -206,7 +219,6 @@ pub const PRAY: u32 = 1100;
 pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) {
     let land = match (id, sort) {
         (TWOFOLD, _) => TWOFOLD_BEAT_MS,
-        (_, MORTAL_DRAG) => DRAG_HOOK_MS + DRAG_SWING_MS,
         (_, WHIRLWIND_KICK) => 4.0 * 33.0,
         (_, BLADE_TEMPEST) => 120.0,
         (_, CANNON_BARRAGE) => 300.0,
@@ -269,7 +281,15 @@ pub fn for_friends(id: u32) -> bool {
 pub fn directional(sort: u32) -> bool {
     matches!(
         sort,
-        FAN | WAVE | LINE | RADIANT_PALM | BLADE_TEMPEST | CROSS | DANCE | SKILL_SHOT
+        FAN | WAVE
+            | LINE
+            | RADIANT_PALM
+            | BLADE_TEMPEST
+            | CROSS
+            | DANCE
+            | SKILL_SHOT
+            | MORTAL_DRAG
+            | REAP
     )
 }
 
@@ -313,9 +333,10 @@ pub const LIGHT_CHAIN: u32 = 109;
 pub const VOLLEY_GAP_MS: f64 = 150.0;
 // The slashes in Twokatt and swordcaromstart are spaced nine C3 frames apart.
 pub const TWOFOLD_BEAT_MS: f64 = 9.0 * 33.0;
-// 511/933.c3 (Mortal Drag): thrust hooks around frame 17, swings overhead to behind by frame 26.
-pub const DRAG_HOOK_MS: f64 = 17.0 * 33.0;
-pub const DRAG_SWING_MS: f64 = 9.0 * 33.0;
+/// Mortal Drag's scythe is as far out as it goes, starts back, and has swung over behind its hero.
+pub const DRAG_OUT_MS: f64 = 9.0 * BLADE_FRAME_MS;
+pub const DRAG_PULL_MS: f64 = DRAG_OUT_MS + 60.0;
+pub const DRAG_SWING_MS: f64 = 240.0;
 pub const SHADOW_CHANGE_MS: f64 = 13.0 * 33.0;
 pub const SHADOW_FADE_MS: f64 = 8.0 * 33.0;
 pub const FLURRY_RADIUS: f32 = 670.0;
@@ -346,9 +367,17 @@ pub fn flurry_front(age: f64) -> f32 {
     }
 }
 
-/// What a skill throws, each blade its own way, as its art draws them: in pixels on the ground
-/// and frames of `BLADE_FRAME_MS`.
-pub struct Blades {
+/// What a skill throws or swings, as its art draws it: in pixels on the ground.
+pub enum Blades {
+    Thrown(&'static Throw),
+    /// Bloody Scythe's.
+    Whirl,
+    /// Mortal Drag's, which goes so far and takes the first it touches.
+    Hook(f32),
+}
+
+/// Blades that fly, each its own way, by frames of `BLADE_FRAME_MS`.
+pub struct Throw {
     /// Which way each goes, in degrees off the throw's, and the frame it leaves on.
     pub ways: &'static [(f32, f32)],
     /// How far its tip is so many frames after, until it is gone.
@@ -358,10 +387,16 @@ pub struct Blades {
 }
 
 pub const BLADE_FRAME_MS: f64 = 33.0;
+/// A cell's side on the ground, in pixels.
+pub const CELL: f32 = 32.0 * std::f32::consts::SQRT_2;
+/// How far from its middle a role's body reaches, in pixels on the ground.
+const BODY: f32 = crate::geo::BODY * CELL;
+/// How thick a blade is either side of its middle line.
+const BLADE_THICK: f32 = 20.0;
 /// How far from a blade's middle line a role's middle is touched.
-const BLADE_TOUCH: f32 = 20.0 + crate::geo::BODY * 32.0 * std::f32::consts::SQRT_2;
+const BLADE_TOUCH: f32 = BLADE_THICK + BODY;
 
-const KNIVES: Blades = Blades {
+const KNIVES: Throw = Throw {
     // The art's lie 6 degrees either side of the aim; turned so far, one flies right at it.
     ways: &[
         (-36.0, 0.0),
@@ -390,9 +425,9 @@ pub const VORTEX_SPREAD: f32 = 9.0 / 7.0;
 pub const VORTEX_SPIN_MS: f64 = 6.0 * BLADE_FRAME_MS;
 /// How far from its middle the blades it holds touch a role's, in pixels on the ground: 140 to
 /// their tips.
-pub const VORTEX_ARM: f32 = 140.0 + crate::geo::BODY * 32.0 * std::f32::consts::SQRT_2;
+pub const VORTEX_ARM: f32 = 140.0 + BODY;
 
-const SHURIKENS: Blades = Blades {
+pub const SHURIKENS: Throw = Throw {
     // Each leaves as the hero, who spins as the ways go down, faces its way.
     ways: &[
         (0.0, 0.00),
@@ -418,9 +453,9 @@ const SHURIKENS: Blades = Blades {
 
 /// How much shorter Radiant Palm's tiger leaps than the original's, whose nose goes 354 pixels:
 /// to the middle of the last cell it reaches.
-pub const TIGER_LEAP: f32 = 6.0 * 32.0 * std::f32::consts::SQRT_2 / 354.0;
+pub const TIGER_LEAP: f32 = 6.0 * CELL / 354.0;
 
-const TIGER: Blades = Blades {
+const TIGER: Throw = Throw {
     ways: &[(0.0, 6.5)],
     // `wsmhcxq_att`'s nose, less the 20 pixels a blade is thick.
     tips: &[
@@ -434,11 +469,74 @@ const TIGER: Blades = Blades {
     length: 60.0,
 };
 
-pub fn blades(sort: u32) -> Option<&'static Blades> {
+/// The frame of 511/932.c3 Bloody Scythe starts at: its blade then goes round once, out from
+/// behind its hero, over the front and in again.
+pub const WHIRL_SKIP: f32 = 7.0;
+/// How long the blade cuts.
+const WHIRL_MS: f64 = 9.0 * BLADE_FRAME_MS;
+/// Where the blade's tip is each frame from there: degrees off the aim, and cells away.
+const WHIRL: [(f32, f32); 10] = [
+    (-137.0, 5.2),
+    (-194.0, 5.35),
+    (-247.0, 5.4),
+    (-300.0, 5.4),
+    (-351.0, 5.4),
+    (-396.0, 5.0),
+    (-430.0, 4.5),
+    (-455.0, 4.0),
+    (-477.0, 3.5),
+    (-499.0, 3.0),
+];
+
+/// Where the tip of Bloody Scythe's blade is `age` ms on, off its hero.
+pub fn whirl_tip(toward: f32, age: f64) -> Vec2 {
+    let frame = (age / BLADE_FRAME_MS).clamp(0.0, 9.0) as f32;
+    let i = (frame as usize).min(WHIRL.len() - 2);
+    let ((a, near), (b, far)) = (WHIRL[i], WHIRL[i + 1]);
+    let t = frame - i as f32;
+    let way = (a + (b - a) * t).to_radians();
+    Vec2::from_angle(toward + way) * (near + (far - near) * t) * CELL
+}
+
+/// How far out Mortal Drag's hook is `age` ms on, if it goes `reach`: 511/933.c3 winds up from
+/// frame 8 to 11, then throws.
+pub fn hook_tip(reach: f32, age: f64) -> f32 {
+    const WIND_UP: [f32; 4] = [0.5 * CELL, 1.8 * CELL, 2.8 * CELL, 3.7 * CELL];
+    let frame = (age / BLADE_FRAME_MS).max(0.0) as f32;
+    let i = frame as usize;
+    if i + 1 < WIND_UP.len() {
+        return WIND_UP[i] + (WIND_UP[i + 1] - WIND_UP[i]) * (frame - i as f32);
+    }
+    let thrown = 3.0;
+    let out = (DRAG_OUT_MS / BLADE_FRAME_MS) as f32;
+    let t = ((frame - thrown) / (out - thrown)).min(1.0);
+    WIND_UP[3] + (reach - WIND_UP[3]) * t
+}
+
+/// Where what Mortal Drag swings from `from` to `to`, both off its hero, is at `t` of its way:
+/// round its hero, over the side the scythe goes.
+pub fn swing(from: Vec2, to: Vec2, t: f32) -> Vec2 {
+    if from.length() < 1.0 || to.length() < 1.0 {
+        return from.lerp(to, t);
+    }
+    let mut turn = from.angle_to(to);
+    // Straight behind is as far either way.
+    if turn < -2.6 {
+        turn += std::f32::consts::TAU;
+    }
+    let t = t * t * (3.0 - 2.0 * t);
+    let far = from.length() + (to.length() - from.length()) * t;
+    Vec2::from_angle(turn * t).rotate(from.normalize()) * far
+}
+
+/// The blades of a skill of `sort` that goes `distance` cells.
+pub fn blades(sort: u32, distance: i32) -> Option<Blades> {
     match sort {
-        WAVE => Some(&KNIVES),
-        VORTEX => Some(&SHURIKENS),
-        RADIANT_PALM => Some(&TIGER),
+        WAVE => Some(Blades::Thrown(&KNIVES)),
+        VORTEX => Some(Blades::Thrown(&SHURIKENS)),
+        RADIANT_PALM => Some(Blades::Thrown(&TIGER)),
+        REAP => Some(Blades::Whirl),
+        MORTAL_DRAG => Some(Blades::Hook(distance as f32 * CELL - BLADE_THICK)),
         _ => None,
     }
 }
@@ -446,6 +544,58 @@ pub fn blades(sort: u32) -> Option<&'static Blades> {
 impl Blades {
     /// How long until the last is gone.
     pub fn ms(&self) -> f64 {
+        match self {
+            Self::Thrown(throw) => throw.ms(),
+            Self::Whirl => WHIRL_MS,
+            Self::Hook(_) => DRAG_OUT_MS,
+        }
+    }
+
+    /// Whether they stay in their hero's hand, and so go where it goes.
+    pub fn held(&self) -> bool {
+        !matches!(self, Self::Thrown(_))
+    }
+
+    /// The most they hit.
+    pub fn most(&self) -> usize {
+        if matches!(self, Self::Hook(_)) {
+            1
+        } else {
+            crate::geo::MOST
+        }
+    }
+
+    /// Whether one touches a role `off` pixels away, from `after` to `until` ms into a throw
+    /// `toward` so many radians. They leave the thrower's middle.
+    pub fn touch(&self, toward: f32, off: Vec2, after: f64, until: f64) -> bool {
+        match *self {
+            Self::Thrown(throw) => throw.touch(toward, off, after, until),
+            Self::Whirl => {
+                let (after, until) = (after.max(0.0), until.min(WHIRL_MS));
+                // Fine enough that the tip moves less than a body between two.
+                let steps = ((until - after) / 2.0).ceil().max(1.0);
+                until >= after
+                    && (0..=steps as u32).any(|k| {
+                        let age = after + (until - after) * f64::from(k) / steps;
+                        near(off, whirl_tip(toward, age), BODY)
+                    })
+            }
+            Self::Hook(reach) => {
+                let tip = hook_tip(reach, until.min(DRAG_OUT_MS));
+                after <= DRAG_OUT_MS && near(off, Vec2::from_angle(toward) * tip, BLADE_TOUCH)
+            }
+        }
+    }
+}
+
+/// Whether `off` is within `reach` of the way from nothing to `tip`.
+fn near(off: Vec2, tip: Vec2, reach: f32) -> bool {
+    let t = (off.dot(tip) / tip.length_squared()).clamp(0.0, 1.0);
+    off.distance(tip * t) <= reach
+}
+
+impl Throw {
+    fn ms(&self) -> f64 {
         let last = self.ways.iter().map(|w| w.1).fold(0.0, f32::max);
         f64::from(last + self.life()) * BLADE_FRAME_MS
     }
@@ -463,9 +613,7 @@ impl Blades {
         self.tips[self.tips.len() - 1].1
     }
 
-    /// Whether one touches a role `off` pixels away, from `after` to `until` ms into a throw
-    /// `toward` so many radians. They leave the thrower's middle.
-    pub fn touch(&self, toward: f32, off: Vec2, after: f64, until: f64) -> bool {
+    fn touch(&self, toward: f32, off: Vec2, after: f64, until: f64) -> bool {
         let [after, until] = [after, until].map(|ms| (ms / BLADE_FRAME_MS) as f32);
         self.ways.iter().any(|&(way, leaves)| {
             let (after, until) = (after - leaves, until - leaves);
@@ -633,7 +781,7 @@ mod tests {
 
     #[test]
     fn blades_touch_only_what_they_pass_and_as_they_do() {
-        let knives = blades(WAVE).unwrap();
+        let knives = blades(WAVE, 0).unwrap();
         let at = |cells: f32, degrees: f32| {
             Vec2::from_angle(1.0 + degrees.to_radians()) * cells * 32.0 * 2f32.sqrt()
         };
@@ -644,7 +792,7 @@ mod tests {
         assert!(knives.touch(1.0, at(15.0, 0.0), 300.0, 600.0));
         assert!(!knives.touch(1.0, at(5.0, 0.0), 500.0, 600.0));
 
-        let shurikens = blades(VORTEX).unwrap();
+        let shurikens = blades(VORTEX, 0).unwrap();
         let throws = |cells: f32| {
             let touched =
                 |k: &u32| shurikens.touch(vortex_turn(7, *k), at(cells, 0.0), 0.0, shurikens.ms());
@@ -652,6 +800,25 @@ mod tests {
         };
         assert_eq!((throws(1.0), throws(21.0)), (200, 0));
         assert!((40..160).contains(&throws(12.0)));
+    }
+
+    #[test]
+    fn a_scythe_cuts_as_its_blade_comes_and_what_it_dragged_behind() {
+        let at =
+            |cells: f32, degrees: f32| Vec2::from_angle(1.0 + degrees.to_radians()) * cells * CELL;
+        let whirl = blades(REAP, 0).unwrap();
+        let ever = |off| whirl.touch(1.0, off, 0.0, whirl.ms());
+        assert!(ever(at(5.5, 0.0)) && ever(at(5.5, 90.0)) && !ever(at(6.2, 0.0)));
+        assert!(!ever(at(5.0, -110.0)) && ever(at(3.5, -110.0)));
+        assert!(!whirl.touch(1.0, at(5.0, 0.0), 0.0, 90.0));
+        assert!(whirl.touch(1.0, at(5.0, 0.0), 90.0, 150.0));
+        // What Mortal Drag left behind, whether its hero turned to it or not.
+        assert!(ever(at(DRAG_PACES as f32, 180.0)) && ever(at(DRAG_PACES as f32, 0.0)));
+
+        let hook = blades(MORTAL_DRAG, 7).unwrap();
+        assert!(!hook.touch(1.0, at(7.0, 0.0), 0.0, 200.0));
+        assert!(hook.touch(1.0, at(7.0, 0.0), 200.0, hook.ms()));
+        assert!(!hook.touch(1.0, at(8.0, 0.0), 0.0, hook.ms()));
     }
 
     #[test]

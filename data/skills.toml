@@ -622,17 +622,15 @@ cooldown = { base = 3500, step = -250 }
 [bloody_scythe]
 type = 11170
 key = "q"
-sort = 5
+sort = 80
 target = 0
 tab = "magic"
 weapon = 511
 represent = 1
 levels = 5
 power = { base = 30130, step = 15 }
-distance = 10
-range = 5
+distance = 5
 percent = 100
-wound_delay = 500
 cooldown = { base = 4000, step = -250 }
 
 # What twofold_blades is, at its level, with the epic weapons of fatal_strike.

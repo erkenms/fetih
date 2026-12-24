@@ -881,6 +881,7 @@ impl Game {
         {
             self.spell_effect(id, spell, level, now);
         }
+        self.hook((by, spell), self.online.role(id), now);
         // What else it does to the hero the server sends as its numbers and status.
         let Displace { cell, motion } = impact else {
             return;
@@ -896,9 +897,22 @@ impl Game {
                 return;
             }
         }
+        let from = self.online.actor_pos(by, self.hero.pos);
         let actor = (self.online).actor_mut(id, &mut self.hero, &mut self.model);
         if let Some((hero, model)) = actor {
-            hero.displace(cell, motion, now, &self.world, &self.db, model);
+            hero.displace(cell, motion, from, now, &self.world, &self.db, model);
+        }
+    }
+
+    /// Mortal Drag that another hero threw took hold of `target`.
+    fn hook(&mut self, (by, spell): (u32, Option<(u32, usize)>), target: Option<Target>, now: f64) {
+        let own = |c: &&mut crate::Cast| {
+            c.replay == Some(by) && spell.is_some_and(|(id, _)| id == c.id) && c.struck.is_empty()
+        };
+        if let Some(cast) = self.casts.iter_mut().rev().find(own)
+            && self.ui.magics[&cast.id].sort == skill::MORTAL_DRAG
+        {
+            cast.struck.push((target, now));
         }
     }
 
@@ -988,6 +1002,9 @@ impl Game {
                 let dash = self.world.dash(from, from.as_vec2(), aim, rank.distance);
                 p.hero
                     .dash(now, to, dash, art.action, &self.db, &mut p.model);
+            } else if skill::casts_while_moving(skill) && p.hero.is_moving() {
+                p.hero
+                    .cast_overlay(now, facing, art.action, &self.db, &mut p.model);
             } else if art.action > 0 && !magic.passive() {
                 p.hero.cast(
                     now,
@@ -1577,6 +1594,7 @@ impl Game {
                     }
                     self.sound.impact(&self.vfs, &rank.art.sound, now);
                 }
+                self.hook((by, spell), Some(Target::Monster(i)), now);
                 let m = &mut self.monsters[i];
                 match impact {
                     SkillImpact::Mark(secs) => m.black_spot_until = until(secs),

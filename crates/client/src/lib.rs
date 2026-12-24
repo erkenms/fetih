@@ -262,8 +262,8 @@ struct Cast {
     pulse_at: f64,
     /// Optional forced destination cell (Mortal Drag landing cell behind hero, Blade Tempest dash end).
     dest: Option<IVec2>,
-    /// Whether Mortal Drag has hooked and started dragging its target.
-    dragged: bool,
+    /// Mortal Drag swings its target, or its scythe alone, back from here, off its hero.
+    drawn: Option<Vec2>,
 }
 
 impl Cast {
@@ -316,7 +316,7 @@ impl Cast {
             pulses: 1,
             pulse_at: start,
             dest: None,
-            dragged: false,
+            drawn: None,
             line: Vec::new(),
         }
     }
@@ -738,8 +738,6 @@ struct Game {
     keys_walking: bool,
     /// The spell the hero walks within reach of its aim to cast.
     spell: Option<(u32, Aim)>,
-    /// Mouse world position for self-centered skills that face the cursor (BloodyScythe).
-    spell_look: Option<Vec2>,
     casts: Vec<Cast>,
     shake: f32,
     shake_blur: f32,
@@ -1097,7 +1095,6 @@ impl Game {
             arrow_keys: HashSet::new(),
             keys_walking: false,
             spell: None,
-            spell_look: None,
             casts: Vec::new(),
             shake: 0.0,
             shake_blur: 0.0,
@@ -1197,7 +1194,7 @@ impl Game {
         let h = &mut self.hero;
         h.effects = Default::default();
         (h.fly_until, h.flurry_until, h.vortex_until) = (0.0, 0.0, 0.0);
-        (h.haste_until, h.haste_scale, h.r_weapon_scale) = (0.0, 1.0, 1.0);
+        (h.haste_until, h.haste_scale, h.tip) = (0.0, 1.0, None);
     }
 
     /// Forgets the monsters, and the blows and spells on their way to them; the server shows
@@ -1922,13 +1919,13 @@ impl Game {
                 .map(Aim::Role),
             skill::STATUS if magic.target != 0 => Some(Aim::Hero),
             skill::STATUS => foe().map(Aim::Role),
+            skill::MORTAL_DRAG => Some(Aim::Ground(self.hook_aim(p))),
             sort if skill::directional(sort) || skill::placed(magic) => {
                 Some(Aim::Ground(self.world.cell_at(p)))
             }
             skill::AREA => Some(Aim::Hero),
             skill::ATTACK
             | skill::DASH_HIT
-            | skill::MORTAL_DRAG
             | skill::STAR_ARROW
             | skill::CRIPPLING_PALM
             | skill::BLACKBEARDS_RAGE => foe().map(Aim::Role),
@@ -1942,8 +1939,14 @@ impl Game {
         self.pickup = None;
         self.spell = Some((id, aim));
         self.spell_guards = meant;
-        self.spell_look = (id == skill::BLOODY_SCYTHE && p != self.hero.pos).then_some(p);
         true
+    }
+
+    /// Where Mortal Drag thrown at `p` on the screen goes, in cells: to the feet of a foe there.
+    fn hook_aim(&self, p: Vec2) -> Vec2 {
+        let foe = self.hostile_near(p, self.ctrl);
+        foe.and_then(|foe| self.aim_point(Aim::Role(foe)))
+            .unwrap_or_else(|| self.world.cell_at(p))
     }
 
     /// Pray on a dead hero within the spell's reach.
@@ -1985,8 +1988,8 @@ impl Game {
     }
 
     /// A spell cast at `now`, holding the hero for `root` ms.
-    fn chanted(&mut self, now: f64, root: f64) {
-        self.next_cast = now + root.max(skill::SWING_MS);
+    fn chanted(&mut self, now: f64, sort: u32, root: f64) {
+        self.next_cast = now + skill::next_cast_ms(sort, root);
         self.next_swing = self.next_swing.max(now + root);
     }
 
@@ -1997,7 +2000,8 @@ impl Game {
 
     /// Holds the hero for `root` ms for spell `id`, cast at `now`, and starts its cooldown.
     fn cast_done(&mut self, id: u32, root: f64, cooldown: f64, now: f64) {
-        self.chanted(now, root);
+        let sort = self.ui.magics.get(&id).map_or(0, |magic| magic.sort);
+        self.chanted(now, sort, root);
         let id = skill::base(id);
         self.cooldowns.insert(id, now + cooldown);
         self.ui.cast(id, now, self.next_cast.max(now + cooldown));
@@ -2158,8 +2162,6 @@ impl Game {
         let release_sound = art.sound.clone();
         let attacker_fx = art.caster_effect.clone();
         self.spell = None;
-        let look = self.spell_look.take();
-        let cast_to = look.filter(|_| id == skill::BLOODY_SCYTHE).unwrap_or(to);
         if matches!(sort, skill::SPOOK_SORT | skill::WARCRY_SORT) {
             let Some(net_aim) = self.net_aim(aim).filter(|_| self.hero.mounted) else {
                 return;
@@ -2260,9 +2262,8 @@ impl Game {
         // Compute dash/drag destination before moving hero.
         let hero_start = (self.hero.pos, self.hero.lift());
         let mut dest = None;
-        // A moving BloodyScythe faces the cursor without turning the hero, so take its aim now.
-        let look = (id == skill::BLOODY_SCYTHE && cast_to != self.hero.pos)
-            .then(|| role::facing(cast_to - self.hero.pos));
+        // A cast on the move faces its aim without turning the hero, so take it now.
+        let look = moving_cast.then(|| role::facing(to - self.hero.pos));
         let (hero, db) = (&mut self.hero, &self.db);
         let ms = if matches!(sort, skill::BLADE_TEMPEST | skill::DRAGON_WHIRL) {
             let dash = self.world.dash(hero.cell, origin, spot, reach);
@@ -2273,16 +2274,15 @@ impl Game {
         } else if action == 0 {
             0.0
         } else if moving_cast && hero.is_moving() {
-            hero.cast_overlay(now, action, db, &mut self.model)
+            hero.cast_overlay(now, look.unwrap_or_default(), action, db, &mut self.model)
         } else {
-            hero.cast(now, cast_to, action, root, db, &mut self.model)
+            hero.cast(now, to, action, root, db, &mut self.model)
         };
         // Read the facing only after cast/dash has turned the hero toward the aim; read before,
         // it is the last cast's direction and the effect plays the wrong way.
         let cast_facing = look.unwrap_or_else(|| self.hero.facing());
         if sort == skill::MORTAL_DRAG {
-            let back = (self.hero.cell - cell).as_vec2();
-            dest = Some(self.walkable_line(self.hero.cell, back, skill::DRAG_PACES));
+            dest = Some(self.walkable_line(self.hero.cell, origin - spot, skill::DRAG_PACES));
         }
 
         self.cast_done(id, root, cooldown, now);
@@ -2520,11 +2520,17 @@ impl Game {
     /// are gone.
     fn blade_hits(&mut self, c: usize, now: f64) -> bool {
         let cast = &self.casts[c];
-        let sort = self.ui.magics[&cast.id].sort;
-        let Some(blades) = skill::blades(sort) else {
+        let magic = &self.ui.magics[&cast.id];
+        let (sort, distance) = (magic.sort, magic.ranks[cast.level].distance);
+        let Some(blades) = skill::blades(sort, distance) else {
             return true;
         };
-        let (from, start) = (cast.from, cast.pulse_at);
+        let from = if blades.held() {
+            self.hero.pos
+        } else {
+            cast.from
+        };
+        let start = cast.pulse_at;
         let (after, age) = (f64::from(cast.front.max(0.0)), now - start);
         let toward = -cast.forward_angle().to_radians();
         let met = |hit| (cast.struck.iter()).any(|&(t, at)| t == Some(hit) && at >= start);
@@ -2533,16 +2539,17 @@ impl Game {
             Target::Monster(_) => false,
         };
         let count = cast.struck.iter().filter(|s| s.1 >= start).count();
-        let hits: Vec<_> = (self.hostiles(self.spell_guards))
-            .filter(|&(hit, _, pos)| {
-                let off = (pos - from) * Vec2::new(1.0, 2.0);
+        let mut hits: Vec<_> = (self.hostiles(self.spell_guards))
+            .map(|(hit, _, pos)| (hit, (pos - from) * GROUND))
+            .filter(|&(hit, off)| {
                 !(sort == skill::VORTEX && flies(hit))
                     && !met(hit)
                     && blades.touch(toward, off, after, age)
             })
-            .take(rules::geo::MOST.saturating_sub(count))
-            .map(|(hit, _, _)| hit)
             .collect();
+        hits.sort_by(|a, b| a.1.length_squared().total_cmp(&b.1.length_squared()));
+        hits.truncate(blades.most().saturating_sub(count));
+        let hits = hits.into_iter().map(|(hit, _)| hit).collect();
         self.casts[c].front = age as f32;
         self.casts[c].strike(hits, now);
         age >= blades.ms()
@@ -2665,8 +2672,88 @@ impl Game {
         }
     }
 
+    /// Bloody Scythe and Mortal Drag: puts each hero's blade where it cuts, and swings what a hook
+    /// of ours holds.
+    fn hold_scythes(&mut self, now: f64) {
+        self.hero.tip = None;
+        for p in &mut self.online.peers {
+            p.hero.tip = None;
+        }
+        for c in 0..self.casts.len() {
+            let cast = &self.casts[c];
+            let magic = &self.ui.magics[&cast.id];
+            let blades = skill::blades(magic.sort, magic.ranks[cast.level].distance);
+            let by = cast.replay.filter(|&id| id != self.online.id);
+            let hero = match by {
+                Some(id) => self.peer(id).map(|p| &p.hero),
+                None => Some(&self.hero),
+            };
+            let (Some(blades), Some(hero)) = (blades.filter(|b| b.held()), hero) else {
+                continue;
+            };
+            let at = hero.pos;
+            let age = now - cast.start;
+            let toward = -cast.forward_angle().to_radians();
+            // It comes to its place out of the motion before, and goes on into the one after.
+            let ease = |from: f64, ms: f64| smoothstep(0.0, ms as f32, (age - from) as f32);
+            let (tip, sure) = match blades {
+                skill::Blades::Hook(reach) => {
+                    let hooked = cast.struck.first().and_then(|&(target, _)| {
+                        let at = |target| Some(self.target_point(target)?.0);
+                        Some((target, target.map_or(Some(self.hero.pos), at)?))
+                    });
+                    let held = hooked.map(|(_, pos)| (pos - at) * GROUND);
+                    let out = Vec2::from_angle(toward) * skill::hook_tip(reach, age);
+                    let t = (age - skill::DRAG_PULL_MS) / skill::DRAG_SWING_MS;
+                    if t < 0.0 {
+                        (held.unwrap_or(out), ease(skill::BLADE_FRAME_MS, 60.0))
+                    } else {
+                        let from = cast.drawn.unwrap_or(held.unwrap_or(out));
+                        let back =
+                            Vec2::from_angle(toward) * -(skill::DRAG_PACES as f32 * skill::CELL);
+                        let moved = hooked.filter(|&(target, _)| match target {
+                            Some(Target::Monster(i)) => {
+                                let m = &self.monsters[i];
+                                m.alive() && !m.kind.immovable()
+                            }
+                            _ => true,
+                        });
+                        let first = cast.drawn.is_none();
+                        let pull = moved.and_then(|m| m.0);
+                        let pull = pull.filter(|_| first && cast.replay.is_none());
+                        let dest = cast.dest;
+                        self.casts[c].drawn = Some(from);
+                        if let (Some(Target::Monster(i)), Some(to)) = (pull, dest) {
+                            let (drag, vfs, db) = (Displacement::Drag, &self.vfs, &self.db);
+                            self.monsters[i].displace(now, to, drag, Some(at), vfs, db);
+                        }
+                        let end = skill::DRAG_PULL_MS + skill::DRAG_SWING_MS;
+                        let tip = moved
+                            .filter(|_| t < 1.0)
+                            .map(|(_, pos)| (pos - at) * GROUND)
+                            .unwrap_or_else(|| skill::swing(from, back, t.min(1.0) as f32));
+                        (tip, 1.0 - ease(end, 80.0))
+                    }
+                }
+                _ => {
+                    let sure = ease(0.0, 50.0) * (1.0 - ease(blades.ms(), 80.0));
+                    (skill::whirl_tip(toward, age), sure)
+                }
+            };
+            if sure > 0.0 {
+                let hero = match by {
+                    Some(id) => self.online.peer_mut(id).map(|p| &mut p.hero),
+                    None => Some(&mut self.hero),
+                };
+                if let Some(hero) = hero {
+                    hero.tip = Some((tip, sure));
+                }
+            }
+        }
+    }
+
     fn spells_land(&mut self, now: f64) {
-        self.hero.r_weapon_scale = 1.0;
+        self.hold_scythes(now);
         // `CMagicEffect::TryEarthQuake` shakes only the caster's own view.
         let me = self.online.id;
         let shake = |at: f64| -> f32 {
@@ -2734,7 +2821,7 @@ impl Game {
             let cast = &self.casts[c];
             let (id, level, aim, from, dest) =
                 (cast.id, cast.level, cast.aim, cast.from, cast.dest);
-            let (start, land, wound) = (cast.start, cast.land, cast.wound);
+            let (land, wound) = (cast.land, cast.wound);
             let Some(magic) = self.ui.magics.get(&id) else {
                 continue;
             };
@@ -2752,7 +2839,13 @@ impl Game {
                 self.vortex_hits(c, now, gap);
                 continue;
             }
-            if matches!(sort, skill::WAVE | skill::RADIANT_PALM) {
+            let blown = [
+                skill::WAVE,
+                skill::RADIANT_PALM,
+                skill::REAP,
+                skill::MORTAL_DRAG,
+            ];
+            if blown.contains(&sort) {
                 if !self.casts[c].wounded {
                     if self.casts[c].front < 0.0 {
                         let sound = rank.art.sound.clone();
@@ -2776,32 +2869,6 @@ impl Game {
                 };
                 self.line_hits(c, now, reach);
                 continue;
-            }
-            // Mortal Drag (11180): elongate scythe during thrust/swing, hook target at frame 17, drag behind caster by frame 26.
-            if sort == skill::MORTAL_DRAG {
-                let age = now - start;
-                if let Some(target) = aim.target()
-                    && let Some(cell) = self.target_cell(target)
-                {
-                    if (7.0 * 33.0..skill::DRAG_HOOK_MS + skill::DRAG_SWING_MS).contains(&age) {
-                        // CMagicEffectHook::ProcessActOfAttacker sets M[3][3] = min(250, 5000 / dist_sq) / 100.
-                        let dist_sq = (cell - self.world.world_to_cell(from))
-                            .length_squared()
-                            .max(1);
-                        let pct = (5000 / dist_sq).clamp(40, 250) as f32;
-                        self.hero.r_weapon_scale = 100.0 / pct;
-                    }
-                    if !self.casts[c].dragged && age >= skill::DRAG_HOOK_MS {
-                        self.casts[c].dragged = true;
-                        if let Target::Monster(i) = target
-                            && self.monsters[i].alive()
-                            && let Some(landing) = dest
-                        {
-                            let (drag, vfs, db) = (Displacement::Drag, &self.vfs, &self.db);
-                            self.monsters[i].displace(now, landing, drag, Some(from), vfs, db);
-                        }
-                    }
-                }
             }
             let rank = &self.ui.magics[&id].ranks[level];
             let pulse_delay = rank.art.trace_delay;
@@ -2858,8 +2925,7 @@ impl Game {
                     }
                     (skill::DANCE, None) => around(self.world.cell_at(from)),
                     (skill::AREA | skill::WHIRLWIND_KICK, _) if aim == Aim::Hero => {
-                        let moves = id == skill::BLOODY_SCYTHE;
-                        around(self.world.cell_at(if moves { self.hero.pos } else { from }))
+                        around(self.world.cell_at(from))
                     }
                     (
                         skill::AREA
@@ -4323,10 +4389,8 @@ impl Game {
                     (_, skill::STORM) => Some((0.0, target, lift)),
                     // Its circle burns where it is aimed.
                     (skill::FIRE_CIRCLE_ID, _) => Some((0.0, target, 0.0)),
-                    // The scythe turns with its hero; the others break out of the ground it cast on.
-                    (id, skill::AREA | skill::WHIRLWIND_KICK)
-                        if cast.aim == Aim::Hero && id != skill::BLOODY_SCYTHE =>
-                    {
+                    // They break out of the ground it cast on.
+                    (_, skill::AREA | skill::WHIRLWIND_KICK) if cast.aim == Aim::Hero => {
                         Some((0.0, cast.from, cast.lift))
                     }
                     _ => None,
@@ -4351,15 +4415,21 @@ impl Game {
                     ));
                     bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                 } else {
-                    let (effect, angle, fade) = match (cast.id, magic.sort) {
+                    let (effect, angle, fade) = match magic.sort {
                         // Rab_Est_att is attached to the dashing role (`CRole::AddBodyEffect` with `(dir + 6) % 8`).
-                        (_, skill::BLADE_TEMPEST) if !art.caster_special.is_empty() => {
+                        skill::BLADE_TEMPEST if !art.caster_special.is_empty() => {
                             (art.caster_special.as_str(), cast.facing, 0.0)
                         }
-                        (skill::BLOODY_SCYTHE, _) => (art.caster_effect.as_str(), cast.facing, 0.0),
+                        // Its light turns with the blade, and goes out softly.
+                        skill::REAP => (art.caster_effect.as_str(), cast.facing, 160.0),
                         _ => (art.caster_effect.as_str(), 0.0, 0.0),
                     };
-                    cast_fx.push((caster, effect, angle, age, false, fade));
+                    let skip = if magic.sort == skill::REAP {
+                        f64::from(skill::WHIRL_SKIP) * skill::BLADE_FRAME_MS
+                    } else {
+                        0.0
+                    };
+                    cast_fx.push((caster, effect, angle, age + skip, false, fade));
                 }
             }
             let lead = if magic.represent == skill::THROWN {
@@ -5891,22 +5961,22 @@ impl Game {
             Some((id, _)) => (id, Some(mouse?)),
             None => (self.ui.hovered_spell()?, None),
         };
-        let mut shape = self.reach_shape(id)?;
+        let shape = self.reach_shape(id)?;
         let (_, magic, _) = self.spell_rank(id)?;
         let target = mouse
             .filter(|_| shape.picks())
             .and_then(|p| self.picked(id, p));
-        if let (reach::Shape::Hook(reach), Some(Target::Monster(i))) = (shape, target)
-            && self.monsters[i].kind.immovable()
-        {
-            shape = reach::Shape::Target(reach);
-        }
         let target = target.and_then(|target| self.aim_point(Aim::Role(target)));
         Some(reach::View {
             shape,
             hero: self.world.cell_at(self.hero.pos),
             cell: self.hero.visual_cell(&self.world),
-            aim: target.or_else(|| Some(self.world.cell_at(mouse?))),
+            aim: target.or_else(|| {
+                Some(match magic.sort {
+                    skill::MORTAL_DRAG => self.hook_aim(mouse?),
+                    _ => self.world.cell_at(mouse?),
+                })
+            }),
             target,
             sort: magic.sort,
             foes: if mouse.is_some() && (skill::directional(magic.sort) || skill::placed(magic)) {
@@ -5916,6 +5986,9 @@ impl Game {
             } else {
                 Vec::new()
             },
+            rooted: (self.monsters.iter().filter(|m| m.kind.immovable()))
+                .map(|m| self.world.cell_at(m.pos))
+                .collect(),
             since: self.reaching?.2,
         })
     }
@@ -6335,6 +6408,9 @@ fn draw_status(
         }
     }
 }
+
+/// A way on the screen to one on the ground, as long down it as across.
+const GROUND: Vec2 = Vec2::new(1.0, 2.0);
 
 /// How far most ground effects reach, for `wrap_roles`.
 const WRAP_CELLS: i32 = 6;
@@ -9508,34 +9584,28 @@ fn ninja_bloody_scythe_and_mortal_drag_require_scythe_and_drag_target_behind() {
     assert_eq!(game.ui.inv.worn(Gear::Right).unwrap() / 1000, 511);
     game.refresh_model();
 
-    // Bloody Scythe shows the impact first and wounds at 500 ms.
-    game.spell = Some((11170, Aim::Hero));
+    // Bloody Scythe comes from behind, and cuts those ahead only as its blade gets there.
+    let origin = game.hero.cell;
+    let ahead = Aim::Ground((origin + IVec2::new(5, 0)).as_vec2());
+    game.spell = Some((11170, ahead));
     game.update(0.0);
-    game.update(499.0);
+    game.update(66.0);
     assert!(landed(&game, 11170).is_empty());
-    game.update(500.0);
+    game.update(300.0);
     assert_eq!(landed(&game, 11170), [0, 1]);
 
-    // Mortal Drag elongates the scythe, hooks at DRAG_HOOK_MS, and swings target behind the hero.
-    let origin = game.hero.cell;
-    let start_cell = game.monsters[0].cell;
-    game.spell = Some((11180, Aim::Role(Target::Monster(0))));
+    // Mortal Drag hooks the first it touches, and swings it behind the hero.
+    game.spell = Some((11180, ahead));
     game.update(2000.0);
-    game.update(2400.0);
-    let scale = game.hero.r_weapon_scale;
-    assert!((scale - 0.4).abs() < 0.01, "{scale} for its distance");
-    assert_eq!(game.monsters[0].cell, start_cell);
-    // Hook triggers at 2000 + DRAG_HOOK_MS (561 ms), swing completes at +DRAG_SWING_MS (297 ms).
-    game.update(2000.0 + skill::DRAG_HOOK_MS);
-    game.update(2000.0 + skill::DRAG_HOOK_MS + 100.0);
-    assert!(game.monsters[0].lift > 0.0, "target should arc during drag");
-    game.update(2000.0 + skill::DRAG_HOOK_MS + skill::DRAG_SWING_MS + 50.0);
-    assert_eq!(game.hero.r_weapon_scale, 1.0);
-    assert_eq!(landed(&game, 11180), [0]);
-    let landed = game.monsters[0].cell;
+    let swung = 2000.0 + skill::DRAG_PULL_MS;
+    run_on(&mut game, 2000.0, swung + 100.0, 16.0);
+    assert_eq!(landed(&game, 11180), [1]);
+    assert!(game.monsters[1].lift > 0.0, "target should arc during drag");
+    run_on(&mut game, swung + 100.0, swung + skill::DRAG_SWING_MS, 16.0);
+    let landed = game.monsters[1].cell;
     assert!(landed.x < origin.x, "{landed} is not behind {origin}");
     // Still on 6 s cooldown right after cast.
-    game.spell = Some((11180, Aim::Role(Target::Monster(1))));
+    game.spell = Some((11180, ahead));
     game.update(4000.0);
     assert!(game.casts.iter().all(|c| c.id != 11180 || c.start < 3000.0));
 }

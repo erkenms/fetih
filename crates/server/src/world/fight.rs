@@ -85,7 +85,7 @@ pub(super) struct Spell {
     settled: Option<u32>,
     pulses: u32,
     gap: f64,
-    /// Those a skill shot or thrown blades hit on their way so far.
+    /// Those a skill shot or blades hit on their way so far.
     met: Vec<Target>,
     /// The vortex's blades in hand, not those it throws.
     held: bool,
@@ -95,6 +95,8 @@ pub(super) struct Spell {
 pub(super) struct Throw {
     spell: Spell,
     toward: f32,
+    /// The cell its caster was on.
+    cell: IVec2,
     /// The frame of its art it is on.
     frame: u32,
 }
@@ -189,8 +191,8 @@ impl Fighter {
     }
 
     /// A spell cast at `now`, holding its caster for `root` ms.
-    fn chanted(&mut self, now: f64, root: f64) {
-        self.next_cast = now + root.max(SWING_MS);
+    fn chanted(&mut self, now: f64, sort: u32, root: f64) {
+        self.next_cast = now + next_cast_ms(sort, root);
         self.next_swing = self.next_swing.max(now + root);
     }
 
@@ -377,7 +379,7 @@ impl Player {
         let least = if id == WHIRLWIND_KICK_ID { 1500.0 } else { 0.0 };
         let wait = self.cooldown(rank.cooldown).max(least);
         self.fight
-            .chanted(now, root_ms(id, s.sort, s.represent, rank));
+            .chanted(now, s.sort, root_ms(id, s.sort, s.represent, rank));
         self.fight.status.cool(base(id), now + wait);
     }
 
@@ -1377,9 +1379,10 @@ impl World {
         self.schedule(at, Pending::Spell(Box::new(hit)));
     }
 
-    /// `spell` throws its blades at `at`.
+    /// `spell` throws or swings its blades at `at`.
     fn throw(&mut self, at: f64, spell: Spell, toward: f32) {
         let throw = Throw {
+            cell: self.players[&spell.by].cell(),
             spell,
             toward,
             frame: 0,
@@ -1387,26 +1390,49 @@ impl World {
         self.schedule(at + BLADE_FRAME_MS, Pending::Throw(Box::new(throw)));
     }
 
-    /// Thrown blades end a frame at `due`: they hit each they touched in it, once.
+    /// Blades end a frame at `due`: they hit each they touched in it, once.
     fn fly(&mut self, mut throw: Box<Throw>, due: f64, now: f64) {
         let sp = &mut throw.spell;
-        let sort = skill(sp.id).map_or(0, |s| s.sort);
-        let Some(blades) = blades(sort) else { return };
+        let Some(s) = skill(sp.id) else { return };
+        let sort = s.sort;
+        let Some(blades) = blades(sort, s.ranks[sp.level].distance) else {
+            return;
+        };
+        let mut from = sp.from;
+        if blades.held() {
+            if !self.alive(Target::Hero(sp.by)) {
+                return;
+            }
+            from += (self.players[&sp.by].cell() - throw.cell).as_vec2();
+        }
         let after = f64::from(throw.frame) * BLADE_FRAME_MS;
         let until = after + BLADE_FRAME_MS;
-        for (target, a, b) in self.hostiles(sp.by, now) {
+        let mut near = self.hostiles(sp.by, now);
+        near.sort_by(|a, b| a.2.distance(from).total_cmp(&b.2.distance(from)));
+        for (target, a, b) in near {
             let over = match target {
                 Target::Hero(q) => sort == VORTEX && self.players[&q].fight.status.flying(now),
                 Target::Monster(_) => false,
             };
-            let touched = |at| blades.touch(throw.toward, geo::ground(at - sp.from), after, until);
+            let touched = |at| blades.touch(throw.toward, geo::ground(at - from), after, until);
             if !over
-                && sp.met.len() < geo::MOST
+                && sp.met.len() < blades.most()
                 && !sp.met.contains(&target)
                 && geo::way(a, b).any(touched)
             {
                 sp.met.push(target);
                 self.schedule_hit(now, sp, target, None);
+                if let Some(to) = sp.dest {
+                    let pull = (due - until + DRAG_PULL_MS).max(now);
+                    self.schedule(
+                        pull,
+                        Pending::Drag {
+                            by: sp.by,
+                            target,
+                            to,
+                        },
+                    );
+                }
             }
         }
         if until < blades.ms() {
@@ -2091,11 +2117,8 @@ impl World {
                 self.refresh(id);
             }
         }
-        if s.sort == MORTAL_DRAG
-            && let Aim::Role(target) = aim
-        {
-            let to = self.walkable_line(map, cell, (cell - at).as_vec2(), DRAG_PACES);
-            self.schedule(now + DRAG_HOOK_MS, Pending::Drag { by: id, target, to });
+        if s.sort == MORTAL_DRAG {
+            spell.dest = Some(self.walkable_line(map, cell, from - spot, DRAG_PACES));
         }
 
         // Arrows and knives fly one by one; a volley shares one blow.
@@ -2161,7 +2184,7 @@ impl World {
             return;
         }
 
-        if matches!(s.sort, WAVE | RADIANT_PALM) {
+        if matches!(s.sort, WAVE | RADIANT_PALM | REAP | MORTAL_DRAG) {
             spell.from = from;
             let way = geo::ground(spot - from);
             return self.throw(now, spell, way.to_angle());
@@ -2345,16 +2368,13 @@ impl World {
             }
             STATUS if s.target == 0 => hostile(),
             STATUS => Some(Aim::Me),
-            WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | SKILL_SHOT => {
-                hostile().or_else(ground)
-            }
+            WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | SKILL_SHOT | REAP
+            | MORTAL_DRAG => hostile().or_else(ground),
             FAN | FOG | STORM | DANCE | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB
             | CANNON_BARRAGE | DRAGON_WHIRL => ground(),
             AREA if s.target & AT_CELL != 0 => ground(),
             AREA => Some(Aim::Me),
-            ATTACK | DASH_HIT | MORTAL_DRAG | BLACKBEARDS_RAGE | STAR_ARROW | CRIPPLING_PALM => {
-                hostile()
-            }
+            ATTACK | DASH_HIT | BLACKBEARDS_RAGE | STAR_ARROW | CRIPPLING_PALM => hostile(),
             _ => None,
         }
     }
@@ -2412,7 +2432,7 @@ impl World {
         rank: &data::Rank,
         now: f64,
     ) -> Vec<Option<Target>> {
-        let (id, by, aim, from) = (sp.id, sp.by, sp.aim, sp.from);
+        let (by, aim, from) = (sp.by, sp.aim, sp.from);
         let reach = rank.range;
         let around = |centre, limit| self.around(by, centre, reach, limit, None, now);
         let line = |at, reach, width| self.line_targets(by, from, at, reach, width, now);
@@ -2429,14 +2449,7 @@ impl World {
                 around(dance_wave(from, centre, wave, reach), geo::MOST)
             }
             (DANCE, None) => around(from, geo::MOST),
-            (AREA | WHIRLWIND_KICK, _) if aim == Aim::Me => {
-                let at = if id == BLOODY_SCYTHE {
-                    self.players[&by].cell().as_vec2()
-                } else {
-                    from
-                };
-                around(at, geo::MOST)
-            }
+            (AREA | WHIRLWIND_KICK, _) if aim == Aim::Me => around(from, geo::MOST),
             (AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB | FOG, Some(centre)) => {
                 around(centre, geo::MOST)
             }
@@ -3041,9 +3054,9 @@ mod tests {
         let mut f = Fighter::new(0.0);
         f.swung(1000.0, SWING_MS, BLOW_MS);
         assert_eq!((f.next_swing, f.next_cast), (1800.0, 1280.0));
-        f.chanted(1280.0, CAST_MS);
+        f.chanted(1280.0, ATTACK, CAST_MS);
         assert_eq!((f.next_swing, f.next_cast), (1800.0, 2080.0));
-        f.chanted(2080.0, 2000.0);
+        f.chanted(2080.0, ATTACK, 2000.0);
         assert_eq!((f.next_swing, f.next_cast), (4080.0, 4080.0));
     }
 

@@ -195,11 +195,11 @@ about = "Passive. Your blows have a {percent}% chance to take {share}% of the en
 
 [bloody_scythe]
 name = "BloodyScythe"
-about = "With a scythe: strike all enemies within {range} paces for {share}% damage."
+about = "With a scythe: whirl it round you. It strikes each enemy its blade touches, up to {distance} paces away, for {share}% damage."
 
 [mortal_drag]
 name = "MortalDrag"
-about = "With a scythe: hook an enemy up to {distance} paces away and swing it behind you for {share}% damage."
+about = "With a scythe: throw it up to {distance} paces. It hooks the first enemy it touches for {share}% damage and swings it behind you."
 
 [super_twofold_blade]
 name = "SuperTwofoldBlade"

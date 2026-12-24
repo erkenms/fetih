@@ -17,8 +17,10 @@ use crate::world::World;
 pub enum Shape {
     /// The one aimed at, at most this many cells away.
     Target(i32),
-    /// The one aimed at, swung behind the hero.
+    /// The first on a line this many cells long toward the aim, swung behind the hero.
     Hook(i32),
+    /// All a scythe touches as it goes round the hero, up to this many cells away.
+    Whirl(i32),
     /// All within this many cells of the hero.
     Around(i32),
     /// All within `radius` cells of a spot up to `reach` cells away.
@@ -39,7 +41,11 @@ impl Shape {
     /// How far from the hero it goes, whichever way it is aimed.
     fn far(self) -> f32 {
         match self {
-            Shape::Target(r) | Shape::Hook(r) | Shape::Around(r) | Shape::Dash(r) => edge(r),
+            Shape::Target(r)
+            | Shape::Hook(r)
+            | Shape::Whirl(r)
+            | Shape::Around(r)
+            | Shape::Dash(r) => edge(r),
             Shape::Ground { reach, .. } | Shape::Leap { reach, .. } | Shape::Fan { reach, .. } => {
                 edge(reach)
             }
@@ -50,7 +56,7 @@ impl Shape {
 
     /// Whether it is for one role, picked under the mouse.
     pub fn picks(self) -> bool {
-        matches!(self, Shape::Target(_) | Shape::Hook(_))
+        matches!(self, Shape::Target(_))
     }
 }
 
@@ -65,6 +71,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
         HEAL | STATUS | DISPEL | ATTACK | DASH_HIT | STAR_ARROW | CRIPPLING_PALM
         | BLACKBEARDS_RAGE | SPOOK_SORT => Target(reach),
         MORTAL_DRAG => Hook(reach),
+        REAP => Whirl(reach),
         DRAGON_WHIRL => Leap { reach, radius },
         _ if skill::placed(s) => Ground { reach, radius },
         AREA | VORTEX | WHIRLWIND_KICK | FLURRY | WARCRY_SORT => Around(radius),
@@ -108,6 +115,8 @@ pub struct View {
     pub shape: Shape,
     pub sort: u32,
     pub foes: Vec<Vec2>,
+    /// Those of them nothing moves.
+    pub rooted: Vec<Vec2>,
     pub hero: Vec2,
     pub cell: IVec2,
     pub aim: Option<Vec2>,
@@ -282,6 +291,18 @@ fn fan(from: Vec2, dir: Vec2, reach: f32, half: f32) -> Vec<Vec2> {
     straight(from, from + start)
         .chain(arc(from, start, 2.0 * half))
         .chain(straight(from + end, from).skip(1))
+        .collect()
+}
+
+/// The edge of what Bloody Scythe aimed along `dir` touches.
+fn whirl(from: Vec2, dir: Vec2) -> Vec<Vec2> {
+    let ms = blades(REAP, 0).map_or(0.0, |blades| blades.ms());
+    let n = 72;
+    (0..=n)
+        .map(|k| {
+            let tip = whirl_tip(dir.to_angle(), ms * f64::from(k) / f64::from(n)) / CELL;
+            from + tip + tip.normalize() * BODY
+        })
         .collect()
 }
 
@@ -544,13 +565,15 @@ impl View {
                 .collect::<Vec<_>>()
         };
         // Those thrown blades touch.
-        let blown = || {
-            let blades = blades(self.sort)?;
+        let blown = |distance| {
+            let blades = blades(self.sort, distance)?;
             let toward = geo::ground(dir).to_angle();
             let touched =
                 |at: &Vec2| blades.touch(toward, geo::ground(*at - hero), 0.0, blades.ms());
-            let foes = self.foes.iter().copied().filter(touched);
-            Some(foes.take(geo::MOST).collect::<Vec<_>>())
+            let mut foes: Vec<_> = self.foes.iter().copied().filter(touched).collect();
+            foes.sort_by(|a, b| a.distance(hero).total_cmp(&b.distance(hero)));
+            foes.truncate(blades.most());
+            Some(foes)
         };
         let landing = |reach| {
             let (cell, _) = pen.world.dash(self.cell, hero, aim, reach);
@@ -572,17 +595,21 @@ impl View {
                 }
             }
             Shape::Hook(reach) => {
-                pen.reach(hero, far);
-                if let Some(target) = self.target {
-                    pen.feet(target, FEET);
+                pen.lane(hero, dir, reach as f32, LINE_WIDTH);
+                hits = blown(reach).unwrap_or_default();
+                if !hits.iter().any(|at| self.rooted.contains(at)) {
+                    let world = pen.world;
+                    let end =
+                        geo::walkable_line(self.cell, -dir, DRAG_PACES, |c| world.walkable(c));
+                    pen.way(hero, end.as_vec2(), GOLD);
+                    pen.feet(end.as_vec2(), LAND);
                 }
-                let from = self.target.unwrap_or(place(hero, aim, reach));
-                let back = (self.cell.as_vec2() - from.round()).as_ivec2().as_vec2();
-                let world = pen.world;
-                let end =
-                    rules::geo::walkable_line(self.cell, back, DRAG_PACES, |c| world.walkable(c));
-                pen.way(from, end.as_vec2(), GOLD);
-                pen.feet(end.as_vec2(), LAND);
+            }
+            Shape::Whirl(_) => {
+                hits = blown(0).unwrap_or_default();
+                pen.figure((hero, hero), &whirl(hero, dir), COVER, |c| {
+                    crate::smoothstep(0.02, 0.8, c.distance(hero) / far)
+                });
             }
             Shape::Around(radius) => pen.blast(hero, edge(radius)),
             Shape::Ground { reach, radius } => {
@@ -601,7 +628,7 @@ impl View {
             }
             Shape::Line { length, width } => {
                 pen.lane(hero, dir, length, width);
-                hits = blown().unwrap_or_else(|| line(length, width));
+                hits = blown(0).unwrap_or_else(|| line(length, width));
             }
             Shape::Dash(reach) => {
                 let (actual, end) = landing(reach);
@@ -624,7 +651,7 @@ impl View {
                 }
             }
             Shape::Fan { reach, half } => {
-                hits = blown().unwrap_or_else(|| geo::in_fan(foes(), hero, aim, reach, half));
+                hits = blown(0).unwrap_or_else(|| geo::in_fan(foes(), hero, aim, reach, half));
                 pen.figure(
                     (hero, hero),
                     &fan(hero, dir, edge(reach), half),
@@ -691,6 +718,7 @@ mod tests {
         use Shape::*;
         assert_eq!(of("fire_meteor"), Some(Target(10)));
         assert_eq!(of("mortal_drag"), Some(Hook(7)));
+        assert_eq!(of("bloody_scythe"), Some(Whirl(5)));
         assert_eq!(of("hercules"), Some(Around(3)));
         assert_eq!(
             of("fire_circle"),

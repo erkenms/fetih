@@ -889,7 +889,7 @@ impl Model {
         let right = if self.stance == 500 {
             left
         } else {
-            place("v_r_weapon") * Mat4::from_scale(Vec3::splat(pose.r_weapon_scale))
+            place("v_r_weapon")
         };
         for (hand, parent) in [left, right].into_iter().enumerate() {
             held_marks[hand].clear();
@@ -991,6 +991,43 @@ impl Model {
             let place = lean * s.parent;
             let vertices = sm.mesh.vertices.iter();
             world.extend(vertices.map(|v| place.transform_point3a(skin(bones, initial, v))));
+        }
+        if let Some((tip, w)) = pose.tip {
+            // The way in `world` that `view` draws as `tip`.
+            let tip = Mat4::from_rotation_z(-pose.facing_deg.to_radians())
+                .transform_vector3(Vec3::new(tip.x, -tip.y, 0.0) / pose.scale)
+                .truncate();
+            let mut first = 0;
+            let mut weapon = Vec::new();
+            for s in &skins {
+                let end = first + s.sm.mesh.vertices.len();
+                if s.of == Of::Held && s.parent == right {
+                    weapon.push(first..end);
+                }
+                first = end;
+            }
+            let at = |v: &Vec3A| Vec3::from(*v).truncate();
+            let far = (weapon.iter().flat_map(|part| &world[part.clone()]).map(at))
+                .max_by(|a, b| a.length_squared().total_cmp(&b.length_squared()));
+            if let Some(far) = far {
+                let grip = right.w_axis.truncate();
+                let (from, to) = (far - grip.truncate(), tip - grip.truncate());
+                // Only a scythe's chain draws out.
+                let most = if self.stance == SCYTHE { 2.4 } else { 1.0 };
+                let size = (to.length() / from.length().max(1.0)).clamp(0.3, most);
+                let pull = Mat4::from_translation(grip)
+                    * Mat4::from_rotation_z(from.angle_to(to) * w)
+                    * Mat4::from_scale(Vec3::splat(size.powf(w)))
+                    * Mat4::from_translation(-grip);
+                for part in weapon {
+                    for v in &mut world[part] {
+                        *v = pull.transform_point3a(*v);
+                    }
+                }
+                for mark in held_marks[1].iter_mut().flatten() {
+                    *mark = pull * *mark;
+                }
+            }
         }
         // The woman's ghost (99) floats her hem 47–60 px off the ground; she stands like the man's.
         if self.look == 99 {
@@ -1716,18 +1753,25 @@ impl<'a> Cast<'a> {
         let rig = Rig::of(over.to.len())?;
         let pivots = bone_pivots(sm, over.to.len());
         let waist = pivots[rig.spine].or(pivots[rig.pelvis]);
+        let turned = Mat4::from_rotation_z(upper.turn.to_radians());
+        let mut over = over;
+        let straight = over.from.clone();
+        over.from.iter_mut().for_each(|b| *b = turned * *b);
         let shift = waist
             .map(|p| {
                 over.to[rig.spine].transform_point3(p) - over.from[rig.spine].transform_point3(p)
             })
             .filter(|shift| shift.is_finite())
-            .map_or(Mat4::IDENTITY, Mat4::from_translation);
+            .map_or(Mat4::IDENTITY, Mat4::from_translation)
+            * turned;
+        let turn = waist.and_then(|waist| HipTurn::new(sm, rig, &pivots, waist, &over, stand));
+        over.from = straight;
         let mut cast = Self {
             clip,
             frame,
             rig,
             shift,
-            turn: waist.and_then(|waist| HipTurn::new(sm, rig, &pivots, waist, &over, stand)),
+            turn,
             over: Between {
                 now: Vec::new(),
                 ..over
@@ -2453,6 +2497,8 @@ pub struct UpperPose {
     pub action: u32,
     pub frame: f32,
     pub weight: f32,
+    /// How far it is turned from the way its legs go, in degrees.
+    pub turn: f32,
 }
 
 /// Independent mount/rider placement during mount transitions (air drop, ground leap).
@@ -2518,6 +2564,14 @@ pub fn next_foot(a: u32, b: u32) -> bool {
     matches!((a, b), (110 | 111, 110 | 111) | (120 | 121, 120 | 121))
 }
 
+/// Where one that goes from `a` to `b`, straight or `round` its thrower, is at `t` of its way.
+pub fn swung(a: Vec2, b: Vec2, round: Option<Vec2>, t: f32) -> Vec2 {
+    let ground = Vec2::new(1.0, 2.0);
+    round.map_or(a.lerp(b, t), |c| {
+        c + rules::skill::swing((a - c) * ground, (b - c) * ground, t) / ground
+    })
+}
+
 /// What fade starts when the clip shown goes from `was` to `now` (actions and frames): none
 /// for the same clip going on or the next stride, else from where the old one was.
 pub fn fade_from(was: (u32, f32), now: (u32, f32), restart: bool) -> Option<(u32, f32)> {
@@ -2535,7 +2589,8 @@ pub struct Pose {
     pub lift: f32,
     pub ground: f32,
     pub scale: f32,
-    pub r_weapon_scale: f32,
+    /// Where the tip of its weapon is, off its feet on the ground, and how surely.
+    pub tip: Option<(Vec2, f32)>,
     /// Optional upper-body clip blended over the lower-body movement clip (unmounted moving casts).
     pub upper: Option<UpperPose>,
     /// Optional independent mount animation `(action, frame)` to keep a mount's stride unbroken.
@@ -2559,7 +2614,7 @@ impl Default for Pose {
             lift: 0.0,
             ground: 0.0,
             scale: ROLE_SCALE,
-            r_weapon_scale: 1.0,
+            tip: None,
             upper: None,
             mount: None,
             mount_blend: None,
@@ -2983,6 +3038,7 @@ mod tests {
                             action: to,
                             scale: 1.0,
                             upper: (way == "cast").then_some(UpperPose {
+                                turn: 0.0,
                                 action,
                                 frame,
                                 weight,
