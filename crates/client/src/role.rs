@@ -938,6 +938,7 @@ impl Model {
         let light = Mat4::from_rotation_z(-pose.facing_deg.to_radians())
             .transform_point3a(SHADOW_LIGHT.into());
         for shadow in [true, false] {
+            let first_vertex = out.vertices.len();
             let mut rest = &world[..];
             for s in &skins {
                 let sm = s.sm;
@@ -1023,6 +1024,15 @@ impl Model {
                     alpha >= 0.999,
                     shadow,
                 );
+            }
+            if shadow && look.soft_shadows > 0.0 && first_vertex < out.vertices.len() {
+                let (mut lo, mut hi) = (Vec2::INFINITY, Vec2::NEG_INFINITY);
+                for v in &out.vertices[first_vertex..] {
+                    let p = Vec2::new(v.pos[0], v.pos[1]);
+                    lo = lo.min(p);
+                    hi = hi.max(p);
+                }
+                out.shadow_bounds = Some((lo, hi));
             }
         }
         (self.marks, self.held_marks) = (marks, held_marks);
