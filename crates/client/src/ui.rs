@@ -3319,7 +3319,8 @@ impl Ui {
         let cells = self.popup(pen, (slot, size), listed.len());
         for (id, at) in listed.into_iter().zip(cells) {
             let size = Vec2::splat(SKILL_ICON);
-            self.spell_art(pen, id, at, size, SPELL_ICON);
+            let form = crate::skill::form(id, self.inv.epic);
+            self.spell_art(pen, form, at, size, SPELL_ICON);
             if self.quick[k] == Some(id) {
                 pen.outline(at, size, kit::BRASS);
             }
@@ -3558,7 +3559,8 @@ impl Ui {
             pen.picture(kit::EMPTY_BUTTON, at, kit::BUTTON);
             if let Some(id) = self.quick[k] {
                 let well = (at + SKILL_WELL.0, SKILL_WELL.1);
-                self.spell_art(pen, id, well.0, well.1, SPELL_ICON);
+                let form = crate::skill::form(id, self.inv.epic);
+                self.spell_art(pen, form, well.0, well.1, SPELL_ICON);
                 self.cast_look(pen, id, well, COOL_PX);
             }
             let cap = at + SKILL_WELL.0 + Vec2::new(0.0, SKILL_WELL.1.y - KEY_CAP);
@@ -6353,7 +6355,8 @@ impl Ui {
     /// `CMyShellDlg::ShowMagicTip`: its name, its level line and what it does; the passive
     /// tree raises it.
     fn magic_tip(&self, pen: &mut Pen, skill: Skill) {
-        let magic = self.magics.get(&skill.id);
+        let form = crate::skill::form(skill.id, self.inv.epic);
+        let magic = self.magics.get(&form);
         let Some((magic, rank)) = magic.and_then(|m| Some((m, m.ranks.get(skill.level)?))) else {
             return;
         };
