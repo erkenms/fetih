@@ -17,6 +17,8 @@ use super::{Player, World};
 
 /// What a client's clock may run ahead of the server's.
 pub(super) const SLACK_MS: f64 = 80.0;
+/// How early a spell may be heard, the one before it having come late, and still be cast.
+const EARLY_MS: f64 = 300.0;
 /// What a role may have moved since the client aimed.
 const SLACK_CELLS: i32 = 2;
 /// An arrow's flight, a world pixel.
@@ -69,6 +71,13 @@ pub(super) enum Pending {
     Throw(Box<Throw>),
     /// Mortal Drag pulls its target behind the caster.
     Drag { by: u32, target: Target, to: IVec2 },
+    /// A spell heard before its caster was free of its last.
+    Cast {
+        by: u32,
+        skill: u32,
+        aim: Aim,
+        from: net::Point,
+    },
 }
 
 pub(super) struct Spell {
@@ -1171,7 +1180,9 @@ impl World {
     /// Drops every in-flight blow, spell, or drag cast by hero `id`.
     pub(super) fn cancel_pending(&mut self, id: u32) {
         self.pending.retain(|(_, what)| match what {
-            Pending::Blow { by, .. } | Pending::Drag { by, .. } => *by != id,
+            Pending::Blow { by, .. } | Pending::Drag { by, .. } | Pending::Cast { by, .. } => {
+                *by != id
+            }
             Pending::Spell(s) => s.by != id,
             Pending::Throw(t) => t.spell.by != id,
             Pending::MonsterBlow { .. } | Pending::King { .. } => true,
@@ -1997,6 +2008,16 @@ impl World {
         if matches!(s.sort, SPOOK_SORT | WARCRY_SORT) {
             return self.scare(id, skill_id, aim, now);
         }
+        let free = p.fight.next_cast;
+        if now + SLACK_MS < free && now + EARLY_MS >= free {
+            let early = Pending::Cast {
+                by: id,
+                skill: skill_id,
+                aim,
+                from,
+            };
+            return self.schedule(free, early);
+        }
         if !p.can_cast(level, s) || p.hero.mp < rank.mana || !p.fight.ready(skill_id, now) {
             return;
         }
@@ -2819,6 +2840,12 @@ impl World {
                     Pending::Spell(spell) => self.land_spell(*spell, at, now),
                     Pending::Throw(throw) => self.fly(throw, at, now),
                     Pending::Drag { by, target, to } => self.land_drag(by, target, to, now),
+                    Pending::Cast {
+                        by,
+                        skill,
+                        aim,
+                        from,
+                    } => self.cast(by, skill, aim, from),
                 }
             }
         }
