@@ -734,7 +734,7 @@ status = 39
 levels = 5
 power = { base = 30030, step = 5 }
 distance = 15
-range = 16
+range = 20
 percent = 100
 secs = 1
 times = { base = 4, step = 1 }

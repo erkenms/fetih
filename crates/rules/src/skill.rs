@@ -383,6 +383,9 @@ const KNIVES: Blades = Blades {
     length: 70.0,
 };
 
+/// How much farther the shurikens fly than the original's, in the same time.
+pub const VORTEX_SPREAD: f32 = 9.0 / 7.0;
+
 const SHURIKENS: Blades = Blades {
     ways: &[
         (-14.4, 2.0),
@@ -402,7 +405,7 @@ const SHURIKENS: Blades = Blades {
         (-25.6, 9.0),
         (-85.6, 9.0),
     ],
-    tips: &[(0.0, 100.0), (12.0, 700.0)],
+    tips: &[(0.0, 100.0 * VORTEX_SPREAD), (12.0, 700.0 * VORTEX_SPREAD)],
     length: 0.0,
 };
 
@@ -621,7 +624,7 @@ mod tests {
                 |k: &u32| shurikens.touch(vortex_turn(7, *k), at(cells, 0.0), 0.0, shurikens.ms());
             (0..200).filter(touched).count()
         };
-        assert_eq!((throws(1.0), throws(17.0)), (200, 0));
+        assert_eq!((throws(1.0), throws(21.0)), (200, 0));
         assert!((40..160).contains(&throws(12.0)));
     }
 

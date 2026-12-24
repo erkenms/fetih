@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use anyhow::{Context, Result};
 use glam::{Mat4, Vec2, Vec3};
+use rules::skill::VORTEX_SPREAD;
 use tq::Vfs;
 use tq::c3::C3;
 use tq::dbc::{self, EffectDef, EffectPart};
@@ -565,6 +566,7 @@ impl EffectDb {
         let parent = blades(name, now).map_or(parent, |fit| parent * fit);
         // The simple object's spinning blade is a single textured plane.
         let two_sided = name == "simpleobj10002";
+        let vortex = name.eq_ignore_ascii_case("cyclonehandattack");
 
         for part in &def.parts {
             // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
@@ -730,7 +732,13 @@ impl EffectDb {
                     let mut p = parent.transform_point3(p * scale);
                     if part.effect == VORTEX_SHURIKENS {
                         p += (p * Vec3::new(1.0, 1.0, 0.0)).normalize_or_zero()
-                            * (50.0 * frame.fract());
+                            * (50.0 * VORTEX_SPREAD * frame.fract());
+                    }
+                    let mut color = color;
+                    if vortex {
+                        // Their file cuts them off at full strength.
+                        color[3] *= (1.0 - crate::smoothstep(620.0, 920.0, p.truncate().length()))
+                            * (1.0 - crate::smoothstep(18.0, 22.0, frame));
                     }
                     let q = view.transform_point3(p);
                     // `Ptcl_Draw` turns these to the viewer about the way they fly.
@@ -834,7 +842,8 @@ fn blades(name: &str, age: f64) -> Option<Mat4> {
         // Its shurikens fly round a point 66 before the hero, in a plane that faces the viewer:
         // laid level, at the height of a chest.
         return Some(
-            Mat4::from_translation(Vec3::new(1.0, -66.0, 44.0))
+            Mat4::from_scale(Vec3::new(VORTEX_SPREAD, VORTEX_SPREAD, 1.0))
+                * Mat4::from_translation(Vec3::new(1.0, -66.0, 44.0))
                 * Mat4::from_rotation_x(-TILT_DEG.to_radians()),
         );
     }
