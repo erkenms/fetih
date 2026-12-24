@@ -28,8 +28,8 @@ const LIGHT: wgpu::TextureFormat = if WEB {
 const WEB: bool = cfg!(target_arch = "wasm32");
 const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
 const SAMPLES: u32 = 4;
-/// Draws of a soft shadow, one per stencil bit.
-const SHADOW_TAPS: u32 = 7;
+const SHADOW_MASK: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+pub const SHADOW_RADIUS: f32 = 12.0;
 /// Copies of a hovered role drawn round it for its outline: eight ways, at two widths.
 const OUTLINE_TAPS: u32 = 16;
 /// View-space units the world's depth range spans around `Frame::depth_origin`.
@@ -72,6 +72,8 @@ enum Kind {
     Orb,
     XpLiquid,
     Shadow,
+    Silhouette,
+    Penumbra,
     Opaque,
     /// Role cut-outs without alpha to coverage.
     OpaqueCut,
@@ -92,7 +94,7 @@ enum Kind {
     OutlineFriend,
 }
 
-/// The stencil bit [`Kind::Ground`] sets; the lower bits are shadow taps'.
+/// Set on solid ground and cleared as its shadow is drawn.
 const GROUND_BIT: u32 = 0x80;
 
 /// How an effect meets what's under it.
@@ -169,6 +171,7 @@ pub struct RoleMesh {
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
     pub batches: Vec<Batch>,
+    pub shadow_bounds: Option<(Vec2, Vec2)>,
 }
 
 impl RoleMesh {
@@ -176,6 +179,7 @@ impl RoleMesh {
         self.vertices.clear();
         self.indices.clear();
         self.batches.clear();
+        self.shadow_bounds = None;
     }
 
     /// Ends a batch: the indices from `first` on.
@@ -230,6 +234,8 @@ pub struct Frame {
     reused_indices: usize,
     /// Draws before this are the back layers.
     sky: usize,
+    /// Bounds of all projected shadows, before the blur.
+    shadows: Option<(Vec2, Vec2)>,
     /// Draws before this are the ground, which water is drawn into.
     ground: Option<usize>,
     pub role: RoleMesh,
@@ -281,6 +287,7 @@ impl Frame {
         self.has_3d = false;
         self.sky = 0;
         self.ground = None;
+        self.shadows = None;
         self.snap_origin = None;
     }
 
@@ -589,7 +596,11 @@ impl Frame {
             .filter(|d| matches!(d.kind, Kind::Opaque | Kind::Alpha))
             .map(|d| Draw { kind, ..*d })
             .collect();
-        let at = from + role.iter().take_while(|d| d.kind == Kind::Shadow).count();
+        let at = from
+            + role
+                .iter()
+                .take_while(|d| matches!(d.kind, Kind::Shadow | Kind::Penumbra))
+                .count();
         for r in &mut self.reflections {
             if r.0 >= at {
                 r.0 += shells.len();
@@ -616,6 +627,16 @@ impl Frame {
             ..Place::STILL
         });
         self.has_3d |= !mesh.batches.is_empty();
+        if self.ground.is_some()
+            && let Some((lo, hi)) = mesh.shadow_bounds
+        {
+            let (lo, hi) = (lo + at, hi + at);
+            let (min, max) = self.shadows.get_or_insert((lo, hi));
+            *min = min.min(lo);
+            *max = max.max(hi);
+            let quad = tinted(corners(lo, hi - lo), [-1., -1., 1., 1.], [1.; 4]);
+            self.quads_of(Kind::Penumbra, "", quad);
+        }
         for pass in [Kind::Shadow, Kind::Opaque, Kind::AlphaDepth, Kind::Alpha] {
             for b in &mesh.batches {
                 let (start, count) = match pass {
@@ -926,8 +947,6 @@ const SLAB_CORNERS: &[wgpu::VertexBufferLayout] = &[corners_of::<Corner>(
 struct Pipelines {
     /// By kind and samples a pixel; the single ones are for flat pictures.
     draws: HashMap<(Kind, u32), Pipeline>,
-    /// One per stencil bit: each draws its share of a soft shadow once per pixel.
-    shadows: Vec<Pipeline>,
     /// The world's last touch, straight onto the view, and onto many samples a pixel.
     finish: Pipeline,
     finish_over: Pipeline,
@@ -1166,6 +1185,8 @@ impl Pipelines {
             raws.0 = module(["enable dual_source_blending;", SHADER, DUAL_SHADER].concat());
         }
         for (kind, fs, blend, compare) in [
+            (Kind::Shadow, "fs_shadow", over, Always),
+            (Kind::Penumbra, "fs_penumbra", over, Always),
             (Kind::Opaque, "fs_opaque", None, Less),
             (Kind::Ground, "fs_ground", None, Always),
             (Kind::Sprite, "fs_sprite", over, Always),
@@ -1185,6 +1206,7 @@ impl Pipelines {
             let how = How {
                 vs: match kind {
                     Kind::OutlineFoe | Kind::OutlineFriend => "vs_outline",
+                    Kind::Penumbra => "vs_penumbra",
                     _ => "vs",
                 },
                 corners: VERTICES,
@@ -1196,6 +1218,9 @@ impl Pipelines {
                 samples: SAMPLES,
                 depth: match kind {
                     Kind::Ground => depth(compare, marks(Always, Stencil::Replace), 0, GROUND_BIT),
+                    Kind::Shadow | Kind::Penumbra => {
+                        depth(compare, marks(Equal, Stencil::Zero), GROUND_BIT, GROUND_BIT)
+                    }
                     _ => plain(compare),
                 },
                 ..Default::default()
@@ -1207,27 +1232,33 @@ impl Pipelines {
             };
             draws.insert((kind, SAMPLES), later(from, fs, how));
         }
-        // A tap draws on the ground where its bit is still clear and sets it, so shadows that
-        // overlap darken once per tap, not once per role.
-        let shadows = (0..SHADOW_TAPS).map(|bit| {
-            let how = How {
-                corners: VERTICES,
-                blend: over,
-                samples: SAMPLES,
-                depth: depth(
-                    Always,
-                    marks(Equal, Stencil::Invert),
-                    GROUND_BIT | 1 << bit,
-                    1 << bit,
-                ),
-                ..Default::default()
-            };
-            later(&sprites, "fs_shadow", how)
-        });
-        let shadows = shadows.collect();
+        let max = BlendComponent {
+            operation: wgpu::BlendOperation::Max,
+            src_factor: BlendFactor::One,
+            dst_factor: BlendFactor::One,
+        };
+        let mask = How {
+            vs: "vs_silhouette",
+            corners: VERTICES,
+            blend: Some(BlendState {
+                color: max,
+                alpha: max,
+            }),
+            samples: SAMPLES,
+            ..screen(&[SHADOW_MASK])
+        };
+        draws.insert(
+            (Kind::Silhouette, SAMPLES),
+            later(&sprites, "fs_silhouette", mask),
+        );
+        let across = How {
+            vs: "vs_across",
+            corners: VERTICES,
+            ..screen(&[SHADOW_MASK])
+        };
+        draws.insert((Kind::Penumbra, 1), later(&sprites, "fs_across", across));
         let made = Self {
             draws,
-            shadows,
             finish,
             cloud_shade,
             water_sky,
@@ -1711,6 +1742,7 @@ pub struct Daylight {
 }
 
 struct Targets {
+    shadows: Option<Shadows>,
     cache: GroundCache,
     size: (u32, u32),
     color: wgpu::TextureView,
@@ -1728,6 +1760,30 @@ struct Targets {
     ground_group: wgpu::BindGroup,
     /// The view's camera for each part of the ground's wrapped picture.
     turns: [Eye; 4],
+}
+
+struct Shadows {
+    size: (u32, u32),
+    samples: wgpu::TextureView,
+    mask: (wgpu::TextureView, wgpu::BindGroup),
+    across: (wgpu::TextureView, wgpu::BindGroup),
+}
+
+impl Shadows {
+    fn new(gfx: &Gfx, size: (u32, u32)) -> Self {
+        let device = &gfx.device;
+        let layer = || {
+            let view = target(device, size, SHADOW_MASK);
+            let group = reads(device, &gfx.layouts.texture, &[&view]);
+            (view, group)
+        };
+        Self {
+            size,
+            samples: sampled_target(device, size, SHADOW_MASK, wgpu::TextureUsages::TRANSIENT),
+            mask: layer(),
+            across: layer(),
+        }
+    }
 }
 
 /// Where an arrival over a chasm is drawn, before its light is put on it.
@@ -2008,6 +2064,7 @@ const NOTHING: Option<wgpu::Color> = Some(wgpu::Color::TRANSPARENT);
 struct Shown<'a> {
     n: usize,
     frame: &'a Frame,
+    shadows: Option<&'a Shadows>,
     textures: Vec<Option<&'a wgpu::BindGroup>>,
 }
 
@@ -2364,7 +2421,13 @@ impl Gfx {
                 }
                 // What is solid can't fade: it waits for the window to be nearly there.
                 if come < 0.8 {
-                    let solid = [Kind::Shadow, Kind::Opaque, Kind::AlphaDepth, Kind::Alpha];
+                    let solid = [
+                        Kind::Penumbra,
+                        Kind::Shadow,
+                        Kind::Opaque,
+                        Kind::AlphaDepth,
+                        Kind::Alpha,
+                    ];
                     for d in &mut f.draws[w.draws..] {
                         if solid.contains(&d.kind) {
                             d.count = 0;
@@ -2478,6 +2541,7 @@ impl Gfx {
         self.queue
             .write_buffer(&still, 0, bytemuck::bytes_of(&Place::STILL));
         Targets {
+            shadows: None,
             cache: GroundCache::default(),
             ground_group: reads(device, &self.layouts.texture, &[&ground]),
             ground,
@@ -2620,12 +2684,39 @@ impl Gfx {
         };
         let view = IVec2::new(size.0 as i32, size.1 as i32);
         let filter = if self.look.filter { 1.0 } else { 0.0 };
-        // World pixels a soft shadow's taps spread over.
-        let penumbra = self.look.soft_shadows * 12.0;
+        let (camera, frame) = layers[0];
+        let radius = self.look.soft_shadows * SHADOW_RADIUS;
+        let bounds = frame.shadows.filter(|_| radius > 0.);
+        let mask_scale = if let Some((lo, hi)) = bounds {
+            // Centre the mask on the view and keep only as much as the casters cover.
+            // Up to eight texels of blur on each side, including just outside the view.
+            let centre = camera.origin + view.as_vec2() * (0.5 / camera.scale);
+            let reach = Vec2::new(1.0, 0.5) * radius * camera.scale;
+            let scale = (Vec2::splat(8.) / reach).min(Vec2::ONE);
+            let half = (centre - lo).max(hi - centre) * camera.scale;
+            let span = (2.0 * half).min(view.as_vec2()) * scale;
+            let limit = self.device.limits().max_texture_dimension_2d;
+            let (w, h) = targets.shadows.as_ref().map_or((0, 0), |s| s.size);
+            let extent = |v: f32, previous: u32| {
+                let need = (v.ceil() as u32 + 20).next_multiple_of(128).min(limit);
+                if (need..=need + 128).contains(&previous) {
+                    previous
+                } else {
+                    need
+                }
+            };
+            let size = (extent(span.x, w), extent(span.y, h));
+            if targets.shadows.as_ref().is_none_or(|s| s.size != size) {
+                targets.shadows = Some(Shadows::new(self, size));
+            }
+            view.as_vec2() * scale / Vec2::new(size.0 as f32, size.1 as f32)
+        } else {
+            Vec2::ONE
+        };
         let camera_uniform = |origin: Vec2, scale: f32| {
             let across = 2.0 * scale / view.as_vec2();
             let to = [origin.x, origin.y, across.x, across.y];
-            [to, [filter, penumbra, 0.0, 0.0]]
+            [to, [filter, radius, mask_scale.x, mask_scale.y]]
         };
         for (n, (camera, frame)) in layers.iter().enumerate() {
             let places = [&[Place::STILL], &*frame.places].concat();
@@ -2667,7 +2758,6 @@ impl Gfx {
         }
 
         // The world is the first layer; a layer by itself is a picture on nothing.
-        let (camera, frame) = layers[0];
         let lone = layers.len() == 1;
         // The finish (sharpening, clouds, dust, grade) goes over the whole world before the
         // interface.
@@ -2794,6 +2884,10 @@ impl Gfx {
             .map(|(n, &(_, frame))| Shown {
                 n,
                 frame,
+                shadows: targets
+                    .shadows
+                    .as_ref()
+                    .filter(|_| bounds.is_some() && n == 0),
                 textures: frame
                     .draws
                     .iter()
@@ -2808,6 +2902,9 @@ impl Gfx {
         let mut commands = self.device.create_command_encoder(&Default::default());
         let encoder = &mut commands;
         let pipelines = &self.pipelines;
+        if let Some(shadows) = world.shadows {
+            self.draw_shadows(encoder, world, shadows);
+        }
         if shade_stale {
             let onto = &self.cloud_shade.picture;
             let mut pass = begin(encoder, "Cloud shade", &[onto], BLACK, None, None);
@@ -2968,7 +3065,17 @@ impl Gfx {
         let mut state = None;
         let mut texture = None;
         for (i, kind) in draws {
-            let (d, Some(group)) = (&shown.frame.draws[i], shown.textures[i]) else {
+            let d = &shown.frame.draws[i];
+            let group = if kind == Kind::Penumbra {
+                let shadows = shown.shadows.unwrap();
+                if samples == 1 {
+                    &shadows.mask.1
+                } else {
+                    &shadows.across.1
+                }
+            } else if let Some(group) = shown.textures[i] {
+                group
+            } else {
                 continue;
             };
             if state != Some((kind, d.clamp_uv)) {
@@ -2993,38 +3100,42 @@ impl Gfx {
     fn draw_range(&self, pass: &mut wgpu::RenderPass, shown: &Shown, range: Range<usize>) {
         pass.set_stencil_reference(GROUND_BIT);
         let eye = &self.layers[shown.n].eye;
-        let draws = &shown.frame.draws;
-        let is_shadow = |d: &Draw| d.kind == Kind::Shadow;
-        let mut from = range.start;
-        for run in draws[range].chunk_by(|a, b| is_shadow(a) == is_shadow(b)) {
-            let run = from..from + run.len();
-            from = run.end;
-            if !is_shadow(&draws[run.start]) {
-                let kind = |i: usize| match draws[i].kind {
-                    Kind::Opaque if !self.look.smooth_edges => Kind::OpaqueCut,
-                    kind => kind,
-                };
-                self.draw_list(pass, shown, eye, SAMPLES, run.map(|i| (i, kind(i))));
-                continue;
-            }
-            self.bind_layer(pass, shown.n, eye);
-            pass.set_bind_group(2, &self.repeat, &[]);
-            let mut texture = None;
-            for (tap, pipeline) in (1..).zip(&self.pipelines.shadows) {
-                pass.set_pipeline(pipeline);
-                for i in run.clone() {
-                    let (d, Some(group)) = (&draws[i], shown.textures[i]) else {
-                        continue;
-                    };
-                    if !texture.is_some_and(|t| std::ptr::eq(t, group)) {
-                        texture = Some(group);
-                        pass.set_bind_group(1, group, &[]);
-                    }
-                    let copy = d.place * COPIES + tap;
-                    pass.draw_indexed(d.range(), 0, copy..copy + 1);
+        let draws = range.filter_map(|i| {
+            let kind = match shown.frame.draws[i].kind {
+                Kind::Shadow if shown.shadows.is_some() || shown.frame.ground.is_none() => {
+                    return None;
                 }
-            }
-        }
+                Kind::Penumbra if shown.shadows.is_none() => return None,
+                Kind::Opaque if !self.look.smooth_edges => Kind::OpaqueCut,
+                kind => kind,
+            };
+            Some((i, kind))
+        });
+        self.draw_list(pass, shown, eye, SAMPLES, draws);
+    }
+
+    fn draw_shadows(&self, encoder: &mut wgpu::CommandEncoder, world: &Shown, shadows: &Shadows) {
+        let eye = &self.layers[world.n].eye;
+        let draws = |kind, as_kind| {
+            world
+                .frame
+                .draws
+                .iter()
+                .enumerate()
+                .filter_map(move |(i, d)| (d.kind == kind).then_some((i, as_kind)))
+        };
+        let onto = [&shadows.samples];
+        let resolve = Some(&shadows.mask.0);
+        let mut pass = begin(encoder, "Silhouettes", &onto, NOTHING, resolve, None);
+        let meshes = draws(Kind::Shadow, Kind::Silhouette);
+        self.draw_list(&mut pass, world, eye, SAMPLES, meshes);
+        drop(pass);
+        // Blur only each caster's patch. The vertical pass goes in the caster's
+        // place in the world, so sprites in front still cover it.
+        let onto = [&shadows.across.0];
+        let mut pass = begin(encoder, "Shadows across", &onto, NOTHING, None, None);
+        let patches = draws(Kind::Penumbra, Kind::Penumbra);
+        self.draw_list(&mut pass, world, eye, 1, patches);
     }
 
     fn draw_reflections(
@@ -4746,17 +4857,41 @@ fn vs(
     @builtin(instance_index) instance: u32,
 ) -> Out {
     let place = places[instance / 32u];
-    let tap = instance % 32u;
-    // A soft shadow's taps, on a spiral over a disc flattened onto the ground.
-    var xy = p.xy + place.at;
-    if tap > 0u {
-        let a = f32(tap) * 2.39996;
-        // A shadow is sharp where it meets the feet and blurs with its caster's height,
-        // which the role puts in the colour.
-        let reach = cam.options.y * mix(0.1, 1.0, color.r);
-        xy += vec2<f32>(cos(a), sin(a) * 0.5) * sqrt(f32(tap) / 7.0) * reach;
-    }
-    return placed(place, xy, p.z, uv, color);
+    return placed(place, p.xy + place.at, p.z, uv, color);
+}
+
+@vertex
+fn vs_silhouette(
+    @location(0) p: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>,
+    @builtin(instance_index) instance: u32,
+) -> Out {
+    let place = places[instance / 32u];
+    var o = placed(place, p.xy + place.at, p.z, uv, color);
+    o.pos = vec4<f32>(o.pos.xy * cam.options.zw, 0.0, 1.0);
+    o.color = color;
+    return o;
+}
+
+fn shadow_patch(p: vec2<f32>, side: vec2<f32>) -> Out {
+    let reach = vec2<f32>(1.0, 0.5) * cam.options.y;
+    let xy = p + side * reach;
+    let pos = ((xy - cam.origin) * cam.scale - 1.0) * vec2<f32>(1.0, -1.0);
+    let uv = pos * cam.options.zw * vec2<f32>(0.5, -0.5) + 0.5;
+    return Out(vec4<f32>(pos, 0.0, 1.0), uv, vec4<f32>(1.0));
+}
+
+@vertex
+fn vs_across(@location(0) p: vec3<f32>, @location(1) side: vec2<f32>) -> Out {
+    var o = shadow_patch(p.xy, side);
+    o.pos = vec4<f32>(o.pos.xy * cam.options.zw, 0.0, 1.0);
+    return o;
+}
+
+@vertex
+fn vs_penumbra(@location(0) p: vec3<f32>, @location(1) side: vec2<f32>) -> Out {
+    return shadow_patch(p.xy, side);
 }
 
 // An outline's copy of a role: eight ways round it, at one width or twice it in world pixels.
@@ -4983,11 +5118,56 @@ fn fs_occluder(i: Out) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 0.0, 0.0, textureSample(tex, smp, i.uv).a * i.color.a);
 }
 
+// The original takes 0.35 off display values, here in linear light.
+fn shade(coverage: f32) -> vec4<f32> {
+    return vec4<f32>(0.0, 0.0, 0.0, 1.0 - pow(0.65, 2.2 * saturate(coverage)));
+}
+
 @fragment
 fn fs_shadow(i: Out) -> @location(0) vec4<f32> {
     if (textureSample(tex, smp, i.uv).a < 0.1) { discard; }
-    // Each tap's share of the client's one hard shadow, which took 0.35 off display values.
-    return vec4<f32>(0.0, 0.0, 0.0, 1.0 - pow(0.65, 2.2 / 7.0));
+    return shade(1.0);
+}
+
+// Cumulative coverage up to four heights. Max blending keeps the lowest
+// caster at each sample, even where a foot, a cloak and a weapon overlap.
+@fragment
+fn fs_silhouette(i: Out) -> @location(0) vec4<f32> {
+    if (textureSample(tex, smp, i.uv).a < 0.1) { discard; }
+    return saturate(vec4<f32>(1.0, 2.0, 3.0, 4.0) - i.color.r * 3.0);
+}
+
+// Each band gets its own Gaussian. The ground is seen at half height.
+fn shadow_blur(uv: vec2<f32>, axis: vec2<f32>, across: bool) -> vec4<f32> {
+    let size = vec2<f32>(textureDimensions(tex));
+    let radius = dot(axis, cam.options.y * cam.scale * cam.options.zw * size * vec2<f32>(0.5, 0.25));
+    let sigma = max(vec4<f32>(0.06, 0.18, 0.30, 0.42) * radius, vec4<f32>(0.01));
+    let falloff = -0.5 / (sigma * sigma);
+    let step = axis / size;
+    var sum = textureSampleLevel(tex, smp, uv, 0.0);
+    if across { sum -= vec4<f32>(0.0, sum.rgb); }
+    var total = vec4<f32>(1.0);
+    for (var k = 1; k <= i32(ceil(radius)); k++) {
+        let w = exp(falloff * f32(k*k));
+        let offset = step * f32(k);
+        var c = textureSampleLevel(tex, smp, uv + offset, 0.0)
+              + textureSampleLevel(tex, smp, uv - offset, 0.0);
+        if across { c -= vec4<f32>(0.0, c.rgb); }
+        sum += w * c;
+        total += 2.0 * w;
+    }
+    return sum / total;
+}
+
+@fragment
+fn fs_across(i: Out) -> @location(0) vec4<f32> {
+    return shadow_blur(i.uv, vec2<f32>(1.0, 0.0), true);
+}
+
+@fragment
+fn fs_penumbra(i: Out) -> @location(0) vec4<f32> {
+    let bands = shadow_blur(i.uv, vec2<f32>(0.0, 1.0), false);
+    return shade(dot(bands, vec4<f32>(1.0)));
 }
 
 // Alpha to coverage, with the cut-out at 0.1 sharpened to about a pixel wide.
@@ -5458,6 +5638,56 @@ mod effect_tests {
         let vfs = Vfs::open(&root).unwrap();
         std::fs::remove_dir_all(&root).unwrap();
         Some(Gfx::new(device, queue, Arc::new(vfs)))
+    }
+
+    #[test]
+    fn soft_shadows_have_one_smooth_edge_and_stay_on_ground() {
+        let Some(mut gfx) = gfx("shadows") else {
+            return;
+        };
+        let mut frame = Frame::default();
+        let rect = |x, y, w, h| corners(Vec2::new(x, y), Vec2::new(w, h));
+        frame.quad("white", Vec2::ZERO, Vec2::new(96., 64.), WHOLE, [1.; 4]);
+        frame.end_ground();
+        let ground = tinted(rect(0., 0., 80., 64.), WHOLE, [1.; 4]);
+        frame.soft("white", Soft::Ground, &ground);
+        // Twice in the same place must give the same darkness.
+        for (y, height) in [(8., 0.), (36., 1.), (36., 1.)] {
+            let mesh = &mut frame.role;
+            mesh.vertices
+                .extend(tinted(rect(24., y, 64., 20.), WHOLE, [height; 4]));
+            mesh.indices.extend([0, 1, 2, 0, 2, 3]);
+            mesh.close("white", 0, true, true);
+            mesh.shadow_bounds = Some((Vec2::new(24., y), Vec2::new(88., y + 20.)));
+            frame.take_role(0.);
+        }
+        let camera = Camera {
+            origin: Vec2::ZERO,
+            scale: 3.,
+        };
+        let mut edge = |softness| {
+            gfx.look.soft_shadows = softness;
+            let img = gfx.screenshot((288, 192), &[(&camera, &frame)]).unwrap();
+            let pixel = |x, y| img.get_pixel(x, y)[0];
+            assert_eq!(pixel(246, 138), 255);
+            assert!((162..=170).contains(&pixel(150, 138)));
+            if softness >= 0.6 {
+                for x in 32..112 {
+                    let step = i16::from(pixel(x, 138)) - i16::from(pixel(x + 1, 138));
+                    assert!((-1..=7).contains(&step), "edge at {x} stepped by {step}");
+                }
+            }
+            let width = |y| {
+                (32..112)
+                    .filter(|&x| (172..250).contains(&pixel(x, y)))
+                    .count()
+            };
+            (width(54), width(138))
+        };
+        assert_eq!(edge(0.), (0, 0));
+        let (feet, head) = edge(0.6);
+        assert!(feet < head && head > 14);
+        assert!(edge(1.).1 > head);
     }
 
     #[test]

@@ -4900,7 +4900,7 @@ impl Game {
                         let layer = gfx::ground_depth(m.pos, m.lift);
                         let model = &f.monsters[slot];
                         m.set_hull(model.hull.at(m.pos));
-                        let pad = Vec2::splat(look.soft_shadows * 12.0);
+                        let pad = Vec2::new(1.0, 0.5) * (look.soft_shadows * gfx::SHADOW_RADIUS);
                         if (model.max + m.pos + pad).cmpge(view_min).all()
                             && (model.min + m.pos - pad).cmple(view_max).all()
                         {
@@ -6385,6 +6385,7 @@ fn draw_model_with(
     }
     if !keep_shadow {
         f.role.batches.retain(|b| !b.shadow);
+        f.role.shadow_bounds = None;
     }
     if tint != [1.0; 4] {
         for b in &mut f.role.batches {
