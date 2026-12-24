@@ -4276,8 +4276,9 @@ impl Game {
                     (skill::TWOFOLD | skill::SUPER_TWOFOLD, _) | (_, skill::RADIANT_PALM) => {
                         Some((cast.forward_angle(), cast.from, cast.lift))
                     }
-                    // Ia_cast plants the dagger at the center of the storm.
-                    (_, skill::STORM) => Some((0.0, target, 0.0)),
+                    // Ia_cast plants the dagger at the center of the storm, on a bridge too.
+                    (_, skill::STORM) => Some((0.0, target, lift)),
+                    // Its circle burns where it is aimed.
                     (skill::FIRE_CIRCLE_ID, _) => Some((0.0, target, 0.0)),
                     // The scythe turns with its hero; the others break out of the ground it cast on.
                     (id, skill::AREA | skill::WHIRLWIND_KICK)
