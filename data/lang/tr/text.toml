@@ -733,6 +733,7 @@ flowers_kiss = "Çiçeklerin için teşekkürler! Kocaman öpücükler!"
 gifts_kiss = "Hediyelerin için teşekkürler! Kocaman öpücükler!"
 card_free_flower = "Çiçek Gönder"
 card_free_kiss = "Öpücük Gönder"
+card_flower_sent = "Çiçek Gönderildi"
 
 # The Arena Qualifier.
 arena_unfit = "Şu anda arenada savaşamazsın."

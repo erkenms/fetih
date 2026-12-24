@@ -732,6 +732,7 @@ flowers_kiss = "Thanks for your flowers! I am gonna kiss you!"
 gifts_kiss = "Thanks for your gifts! I am gonna kiss you!"
 card_free_flower = "Send Flower"
 card_free_kiss = "Send Kiss"
+card_flower_sent = "Flower Sent"
 
 # The Arena Qualifier.
 arena_unfit = "You can't fight in the arena right now."

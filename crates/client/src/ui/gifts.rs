@@ -9,7 +9,6 @@ const ROW_H: f32 = 20.0;
 const LABEL_PX: f32 = 13.0;
 const HEADER: [f32; 4] = kit::rgb(222, 148, 33);
 pub(super) const HEART_SIZE: Vec2 = Vec2::new(512.0, 420.0);
-const FRAME_MS: f64 = 300.0;
 
 /// The ranking window, from its corner: its flowers and gifts reach past the board.
 pub(super) const WINDOW: Vec2 = Vec2::new(576.0, 526.0);
@@ -533,9 +532,9 @@ impl Ui {
         self.gift_sign(pen, "gift-heart-close", "ranking_close", close);
     }
 
-    /// `Flower_Boy`'s frame at `now`.
-    pub(super) fn free_flower_picture(now: f64) -> String {
-        let frame = (now / FRAME_MS) as u64 % 3 + 1;
+    /// `Flower_Boy`'s bright frame while the flower is yet to be sent, its dim one after.
+    pub(super) fn free_flower_picture(ready: bool) -> String {
+        let frame = if ready { 3 } else { 1 };
         format!("data/interface/flower/boyflower{frame}.dds")
     }
 }

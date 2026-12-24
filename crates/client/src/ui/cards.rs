@@ -29,8 +29,8 @@ pub enum Face {
     Nobility,
     Flowers,
     Gifts,
-    /// Today's free flower or kiss, to be sent.
-    Free,
+    /// Today's free flower or kiss: whether it's yet to be sent.
+    Free(bool),
     /// A section of `ani/effect.ani`.
     Picture(&'static str),
     Skill(u32),
@@ -49,8 +49,8 @@ impl Face {
             Self::Nobility => Some("noble-open"),
             Self::Flowers => Some("gift-flowers"),
             Self::Gifts => Some("gift-gifts"),
-            Self::Free => Some("gift-free"),
-            Self::Picture(_) | Self::Skill(_) => None,
+            Self::Free(true) => Some("gift-free"),
+            Self::Free(false) | Self::Picture(_) | Self::Skill(_) => None,
         }
     }
 }
@@ -148,7 +148,6 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
 impl Ui {
     /// Draws `cards`, and says where the Lucky Time card's effect plays.
     pub(crate) fn show_cards(&mut self, pen: &mut Pen, cards: Vec<Card>, woman: bool) -> Vec2 {
-        let now = self.clock;
         let size = Vec2::splat(CELL);
         let mut across = [0.0, 0.0];
         for (i, card) in cards.iter().enumerate() {
@@ -159,8 +158,8 @@ impl Ui {
                 Face::Lucky => None,
                 Face::Flowers => Some(FLOWERS.into()),
                 Face::Gifts => Some(GIFTS.into()),
-                Face::Free if woman => self.effect_picture("flykiss"),
-                Face::Free => Some(Self::free_flower_picture(now)),
+                Face::Free(_) if woman => self.effect_picture("flykiss"),
+                Face::Free(ready) => Some(Self::free_flower_picture(ready)),
                 Face::Nobility => self.effect_picture(self.nobility.card(woman)),
                 Face::Picture(section) => self.effect_picture(section),
                 Face::Skill(id) => self.spell_picture(id).map(str::to_owned),
@@ -242,7 +241,7 @@ mod tests {
         for card in cards {
             assert!(card.left.is_none_or(|left| left == 1000.0), "{}", card.name);
             let path = match card.face {
-                Face::Lucky | Face::Free => continue,
+                Face::Lucky | Face::Free(_) => continue,
                 Face::Flowers => Some(FLOWERS.into()),
                 Face::Gifts => Some(GIFTS.into()),
                 Face::Nobility => game.ui.effect_picture(game.ui.nobility.card(false)),
@@ -269,7 +268,7 @@ mod tests {
             let mut cards = of(&st, 0.0);
             let effects = cards.split_off(4);
             cards.resize_with(own, || Card {
-                face: Face::Free,
+                face: Face::Free(true),
                 name: String::new(),
                 left: None,
             });

@@ -2860,14 +2860,15 @@ impl Ui {
         let woman = hero.body <= 2;
         self.layer(pen, "cards", |ui, pen| {
             if let Some(mut cards) = cards {
-                if ui.gifts.free(hero.level) {
-                    let word = if woman {
-                        "card_free_kiss"
-                    } else {
-                        "card_free_flower"
+                let ready = ui.gifts.free(hero.level);
+                if ready || !woman && hero.level >= net::FREE_GIFT_LEVEL {
+                    let word = match (woman, ready) {
+                        (true, _) => "card_free_kiss",
+                        (false, true) => "card_free_flower",
+                        (false, false) => "card_flower_sent",
                     };
                     cards.push(cards::Card {
-                        face: cards::Face::Free,
+                        face: cards::Face::Free(ready),
                         name: data::text(word).into(),
                         left: None,
                     });
