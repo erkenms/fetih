@@ -4662,6 +4662,7 @@ impl Game {
                 if let Some(size) = gfx.texture_size(&s.frames[at]) {
                     if (s.pos + size).cmpgt(view_min).all() {
                         let texture = &s.frames[at];
+                        let mut quads = 1;
                         if texture == "data/map/mapobj/1-plain/plain/tomb02.dds" {
                             // The stray first row bleeds into the transparent gap when upscaled.
                             let trim = Vec2::Y * 4.0;
@@ -4696,7 +4697,15 @@ impl Game {
                                     );
                                 }
                             }
-                            f.sprite(texture, s.pos, size);
+                            quads = match s.plant {
+                                Some(plant) => {
+                                    air::sway(f, texture, (s.pos, size), plant, now / 1000.0)
+                                }
+                                None => {
+                                    f.sprite(texture, s.pos, size);
+                                    1
+                                }
+                            };
                         }
                         if reflect
                             && w.has_water_in(
@@ -4704,7 +4713,7 @@ impl Game {
                                 s.pos + size + Vec2::Y * size.y.min(235.0),
                             )
                         {
-                            f.reflect_sprite(s.pos.y + size.y);
+                            f.reflect_sprite(s.pos.y + size.y, quads);
                         }
                     }
                     for other in &s.frames {

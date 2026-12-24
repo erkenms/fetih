@@ -40,6 +40,8 @@ pub struct Sprite {
     pub base: Base,
     /// Scene parts host the roles standing on their base; covers don't.
     pub part: bool,
+    /// A plant the wind bends: how far down its picture it stands on the ground, and how easily.
+    pub plant: Option<(f32, f32)>,
 }
 
 pub struct MapEffect {
@@ -257,13 +259,16 @@ impl World {
                         interval: part.interval,
                         base: Base::new(cx, cy, part.base),
                         part: true,
+                        plant: None,
                     });
                 }
             }
         }
         for c in &dmap.covers {
             if let Some(frames) = anis.frames(&c.ani, &c.section) {
+                let plant = crate::air::plant(&frames[0]).map(|give| (c.offset.1 as f32, give));
                 sprites.push(Sprite {
+                    plant,
                     pos: to_world(c.x, c.y) - Vec2::new(c.offset.0 as f32, c.offset.1 as f32),
                     frames,
                     interval: c.interval,
@@ -2169,6 +2174,7 @@ pub(crate) mod tests {
                 interval: 0,
                 base: Base::new(1, 1, (1, 1)),
                 part: false,
+                plant: None,
             },
             Sprite {
                 pos: Vec2::new(140.0, 90.0),
@@ -2176,6 +2182,7 @@ pub(crate) mod tests {
                 interval: 0,
                 base: Base::new(5, 5, (1, 1)),
                 part: false,
+                plant: None,
             },
             Sprite {
                 pos: Vec2::new(110.0, 60.0),
@@ -2183,6 +2190,7 @@ pub(crate) mod tests {
                 interval: 0,
                 base: Base::new(2, 2, (1, 1)),
                 part: true,
+                plant: None,
             },
         ];
         assert_eq!(

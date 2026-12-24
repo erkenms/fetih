@@ -344,7 +344,7 @@ impl Frame {
         }
     }
 
-    pub fn reflect_sprite(&mut self, feet: f32) {
+    pub fn reflect_sprite(&mut self, feet: f32, quads: u32) {
         let texture = self.texture(self.draws.last().unwrap());
         // Only the near rails and piers face the water. Offsets measure the
         // waterline at the left edge from the bottom of each padded texture.
@@ -365,7 +365,12 @@ impl Frame {
         };
         // Adjacent sprites sharing a texture can be batched into one draw.
         let end = self.indices.len() as u32;
-        self.reflect(self.draws.len() - 1, end - 6..end, feet - offset, slope);
+        self.reflect(
+            self.draws.len() - 1,
+            end - 6 * quads..end,
+            feet - offset,
+            slope,
+        );
     }
 
     pub fn sprite(&mut self, texture: &str, pos: Vec2, size: Vec2) {
@@ -664,6 +669,30 @@ pub(crate) fn tinted(points: [Vec2; 4], uv: [f32; 4], color: [f32; 4]) -> [Verte
 }
 
 #[test]
+fn a_plant_leans_from_where_it_stands() {
+    let (size, root) = (Vec2::splat(256.0), 220.0);
+    let at = |t: f64| {
+        let mut f = Frame::default();
+        let quads = crate::air::sway(&mut f, "tree", (Vec2::ZERO, size), (root, 0.03), t);
+        assert_eq!(f.vertices.len() as u32, quads * 4);
+        f.vertices
+    };
+    let still = at(0.0);
+    let far = |i: usize, t: f64| {
+        let [a, b] = [&still[i], &at(t)[i]].map(|v| Vec2::new(v.pos[0], v.pos[1]));
+        a.distance(b)
+    };
+    for t in (1..60).map(|t| t as f64 * 0.7) {
+        for (i, v) in still.iter().enumerate() {
+            let moved = far(i, t);
+            assert!(moved < 0.05 * size.y, "{moved}");
+            assert!(v.uv[1] * size.y < root || moved == 0.0);
+        }
+    }
+    assert!((1..60).any(|t| far(0, t as f64 * 0.7) > 1.5));
+}
+
+#[test]
 fn clipped_effect_keeps_texture_aligned_at_the_wall() {
     let mut frame = Frame::default();
     let verts = [[0., 0.], [1., 0.], [0., 1.]].map(|uv| Vertex {
@@ -719,7 +748,7 @@ fn batched_sprites_keep_separate_reflection_axes() {
     let mut frame = Frame::default();
     for y in [10.0, 20.0] {
         frame.sprite("tree", Vec2::Y * y, Vec2::ONE);
-        frame.reflect_sprite(y + 1.0);
+        frame.reflect_sprite(y + 1.0, 1);
     }
     assert_eq!(frame.draws.len(), 1);
     assert_eq!(frame.reflections, [(0, 0..6, 1), (0, 6..12, 2)]);

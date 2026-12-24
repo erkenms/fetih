@@ -664,6 +664,97 @@ fn sheet(
     }
 }
 
+/// How easily the wind bends the map object drawn with `path`: how far its top leans, as a share
+/// of its height. `None` for what isn't a plant, or is only a slice of one painted on the ground.
+pub fn plant(path: &str) -> Option<f32> {
+    const TREE: f32 = 0.022;
+    const BARE: f32 = 0.010;
+    const PALM: f32 = 0.030;
+    const GRASS: f32 = 0.075;
+    let path = path
+        .strip_prefix("data/map/mapobj/")?
+        .strip_suffix(".dds")?;
+    let (kind, n) = path.split_at(path.trim_end_matches(|c: char| c.is_ascii_digit()).len());
+    match (kind, n.parse::<u32>().ok()?) {
+        ("1-canyon/c-city", 17 | 47 | 50) => Some(TREE),
+        ("1-canyon/c-city", 14..=16 | 19 | 22) => Some(BARE),
+        ("1-canyon/c-city", 23..=25 | 29) => Some(GRASS),
+        ("1-desert/sand", 1 | 2) => Some(GRASS),
+        ("1-desert/sand", 4..=6) => Some(BARE),
+        ("1-desert/sand", 21..=23) => Some(PALM),
+        ("1-island/island", 1..=16) => Some(GRASS),
+        ("1-newbie-v/grass/n-grass", _) => Some(GRASS),
+        ("1-newplain/ne-cover/ne-cov", 13) => Some(PALM),
+        ("1-newplain/plain/np", 7..=13) => Some(TREE),
+        ("1-newplain/plain/np", 16..=19 | 26..=28) => Some(PALM),
+        ("1-newplain/plain/np", 2..=6 | 14 | 15 | 20..=25 | 32..=35) => Some(GRASS),
+        ("1-plain/plain/tree", 7 | 8) => Some(BARE),
+        ("1-plain/plain/tree", _) => Some(TREE),
+        ("1-plain/plain/flower", 26 | 27 | 57 | 58 | 61..=64) => None,
+        ("1-plain/plain/flower", _) => Some(GRASS),
+        ("1-woods/forest", 6..=15) => Some(TREE),
+        ("1-woods/forest", 3..=5 | 16) => Some(GRASS),
+        ("newbie-v/tree/tree/n-tree", 2 | 3) => Some(BARE),
+        ("newbie-v/tree/tree/n-tree", _) => Some(TREE),
+        ("newbie-v/flower/n-flower" | "newbie-v/frutex/n-frutex", _) => Some(GRASS),
+        ("plain/plain/cockpit", 15 | 16) => Some(GRASS),
+        ("plain/plain/flower", 22 | 23 | 73 | 75) => Some(GRASS),
+        _ => None,
+    }
+}
+
+/// How the breeze pushes at `p`, about 0 to 1: gusts sweep over the map along `LEAF_WIND`.
+fn breeze(p: Vec2, t: f64) -> f32 {
+    let along = p.dot(LEAF_WIND.normalize()) as f64;
+    let wave = |length: f64, seconds: f64, shift: f64| {
+        (std::f64::consts::TAU * (t / seconds - along / length) + shift).sin() as f32
+    };
+    let gust = 0.5 + 0.3 * wave(2600.0, 7.3, 0.0) + 0.2 * wave(1500.0, 4.7, 1.9);
+    // A plant springs back and forth in what pushes it.
+    gust * (0.8 + 0.2 * wave(610.0, 2.3, 0.7)) + 0.06 * wave(340.0, 1.3, 2.6)
+}
+
+/// Draws a plant of `rect` leaning with the breeze from where it stands, its leaves trembling.
+/// Returns how many quads it took.
+pub fn sway(
+    f: &mut Frame,
+    texture: &str,
+    rect: (Vec2, Vec2),
+    (root, give): (f32, f32),
+    t: f64,
+) -> u32 {
+    const GRID: IVec2 = IVec2::new(6, 8);
+    let (pos, size) = f.snap_rect(rect.0, rect.1);
+    let root = root.clamp(1.0, size.y);
+    let push = breeze(rect.0 + Vec2::new(size.x / 2.0, root), t);
+    // The same leaves meet at a corner of four quads, so it moves by where it is alone.
+    let bent = |c: IVec2| {
+        let at = size * c.as_vec2() / GRID.as_vec2();
+        let up = ((root - at.y) / root).max(0.0);
+        let lean = up.powf(1.6) * give * root * push;
+        let own = hash((c.x + c.y * 16) as u32, 90) as f64 * std::f64::consts::TAU;
+        let phase = own + (rect.0.x + rect.0.y) as f64 * 0.013;
+        let shake = up * give.min(0.03) * root * (0.05 + 0.12 * push);
+        let tremble = Vec2::new(
+            (t * 4.1 + phase).sin() as f32,
+            0.6 * (t * 5.3 + phase * 1.7).sin() as f32,
+        );
+        // Leaning lowers the top a little.
+        pos + at + Vec2::new(lean, 0.25 * lean * up) + tremble * shake
+    };
+    let cells = (0..GRID.y).flat_map(|y| (0..GRID.x).map(move |x| IVec2::new(x, y)));
+    let quads = cells.map(|c| {
+        let corners = [IVec2::ZERO, IVec2::X, IVec2::ONE, IVec2::Y].map(|d| bent(c + d));
+        let (a, b) = (
+            c.as_vec2() / GRID.as_vec2(),
+            (c + 1).as_vec2() / GRID.as_vec2(),
+        );
+        (corners, [a.x, a.y, b.x, b.y])
+    });
+    f.quad_list(texture, quads, [1.0; 4]);
+    (GRID.x * GRID.y) as u32
+}
+
 /// Which way the wind blows leaves, in screen axes; `canopy` in `gfx::FINISH` too.
 const LEAF_WIND: Vec2 = Vec2::new(1.0, 0.34);
 /// Which way the wind blows feathers, in screen axes; `heights` in `gfx::FINISH` too.
