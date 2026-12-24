@@ -35,7 +35,7 @@ about = "While SuperCyclone lasts: send out {times} waves of blades, each strong
 
 [phoenix]
 name = "Phoenix"
-about = "Passive Skill. Equip a sword to cast. Grants you a {percent}% chance of causing {share}% damage on a player, and {monsters}% damage on a monster."
+about = "Passive skill. Must have a sword equipped. Grants you a {percent}% chance to deal {share}% damage to a player, and {monsters}% damage to a monster."
 
 [penetration]
 name = "Penetration"
@@ -51,7 +51,7 @@ about = "Passive skill. Must have a hook equipped. Grants you a {percent}% chanc
 
 [earthquake]
 name = "Earthquake"
-about = "Passive skill. Must have an axe equipped. Grants you a {percent}% chance to cause your target unable to attack."
+about = "Passive skill. Must have an axe equipped. Grants you a {percent}% chance to prevent your target from attacking."
 
 [dragon_whirl]
 name = "DragonWhirl"
@@ -91,15 +91,15 @@ about = "Passive skill. Must have a spear equipped. Grants you a {percent}% chan
 
 [wide_strike]
 name = "WideStrike"
-about = "Passive skill. Should have a Glaive equipped. Has a {percent}% chance to cause {share}% damage on the targets within the front sector."
+about = "Passive skill. Must have a glaive equipped. Grants you a {percent}% chance to deal {share}% damage to targets in front of you."
 
 [halt]
 name = "Halt"
-about = "Passive skill. Should have a Long Hammer equipped. Has a {percent}% chance to cause {share}% physical damage on the targets within the front sector."
+about = "Passive skill. Must have a long hammer equipped. Grants you a {percent}% chance to deal {share}% physical damage to targets in front of you."
 
 [boreas]
 name = "Boreas"
-about = "Passive skill. Should have a Poleaxe equipped. Has a {percent}% chance to cause {share}% physical damage on the targets within the front sector."
+about = "Passive skill. Must have a poleaxe equipped. Grants you a {percent}% chance to deal {share}% physical damage to targets in front of you."
 
 [stranded_monster]
 name = "StrandedMonster"
@@ -111,7 +111,7 @@ about = "With a spear: strike all enemies in a line of {range} paces for {share}
 
 [perseverance]
 name = "Perseverance"
-about = "A passive skill. Allows you to equip both a 2-handed weapon and a shield. Bonus BP from the 2-handed weapon is not doubled."
+about = "Passive skill. Allows you to equip both a 2-handed weapon and a shield. Bonus BP from the 2-handed weapon is not doubled."
 
 [reflect]
 name = "Reflect"
@@ -159,7 +159,7 @@ about = "With a bow: fly for {secs} seconds, out of reach of blows."
 
 [freezing_arrow]
 name = "FreezingArrow"
-about = "Passive skill. Must have a bow equipped. Grants your arrows a {percent}% chance to stun the target for {secs} second(s)."
+about = "Passive skill. Must have a bow equipped. Grants your arrows a {percent}% chance to stun the target for {secs} seconds."
 
 [poisonous_arrows]
 name = "PoisonousArrows"
@@ -179,7 +179,7 @@ about = "Poison all enemies within {range} paces of a spot: they lose {share}% o
 
 [shuriken_vortex]
 name = "ShurikenVortex"
-about = "Spin and throw shurikens at all enemies around you for {share}% damage, {times} times. Blows barely hurt you meanwhile."
+about = "Spin and throw shurikens at all enemies around you for {share}% damage, {times} times. Meanwhile, blows barely hurt you."
 
 [fatal_strike]
 name = "FatalStrike"
@@ -211,7 +211,7 @@ about = "Passive. While FatalStrike lasts, your blows have a {percent}% chance t
 
 [triple_attack]
 name = "TripleAttack"
-about = "Unique skill for Monks. {percent}% chance to attack monsters 3 times in a row. 1/3 chance to successfully attack players. Must have Prayer Beads equipped."
+about = "Passive skill for Monks only. Must have prayer beads equipped. {percent}% chance to strike monsters 3 times in a row, or a 1/3 chance against players."
 
 [oblivion]
 name = "Oblivion"
@@ -235,11 +235,11 @@ about = "Passive skill. Must have a scepter equipped. Grants you a {percent}% ch
 
 [crippling_palm]
 name = "CripplingPalm"
-about = "With two prayer beads: pull an enemy up to {distance} paces away to your side for {share}% damage and stun it for {secs} second."
+about = "With two prayer beads: pull an enemy up to {distance} paces away to your side for {share}% damage and stun it for {secs} seconds."
 
 [windstorm]
 name = "Windstorm"
-about = "A passive skill for pirates only. You'll have a {percent}% chance to hit combo. If it is used on players, you'll have a 1/3 chance to hit combo. Rapier should be equipped."
+about = "Passive skill for Pirates only. Must have a rapier equipped. Grants a {percent}% chance to land a combo on monsters, or a 1/3 chance on players."
 
 [blade_tempest]
 name = "BladeTempest"
@@ -267,7 +267,7 @@ about = "Passive. Your blows have a {percent}% chance to put a Black Spot on an 
 
 [adrenaline_rush]
 name = "AdrenalineRush"
-about = "Passive skill. When receiving damage, you have a {percent}% chance to end the cooldown of Eagle Eye."
+about = "Passive skill. When receiving damage, you have a {percent}% chance to end the cooldown of EagleEye."
 
 [blackbeards_rage]
 name = "Blackbeard'sRage"
@@ -315,7 +315,7 @@ about = "Send a tornado {distance} paces out: it strikes all enemies in its way.
 
 [snow]
 name = "Snow"
-about = "Passive Skill. Equip a wand to cast. Has a {percent}% chance of attacking all targets within {range} spaces, causing {share}% damage."
+about = "Passive skill. Must have a wand equipped. Grants you a {percent}% chance to strike all targets within {range} paces for {share}% damage."
 
 [heaven_blade]
 name = "HeavenBlade"
@@ -343,8 +343,8 @@ about = "Mounts your steed, or takes you off it."
 
 [spook]
 name = "Spook"
-about = "Used to cause target to dismount if their mount's Lineage is lower than yours. Available when mounted. Cool down time: {cool} seconds."
+about = "Causes the target to dismount if their mount's Lineage is lower than yours. Available when mounted. Cooldown: {cool} seconds."
 
 [warcry]
 name = "WarCry"
-about = "Used to cause targets in an area to dismount if their mount's Lineage is lower than yours. Available when mounted. Cool down time: {cool} seconds."
+about = "Causes targets in an area to dismount if their mount's Lineage is lower than yours. Available when mounted. Cooldown: {cool} seconds."

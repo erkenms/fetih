@@ -1563,7 +1563,7 @@ name = "RoyalPlume"
 name = "SwanPlume"
 
 [tassle_plume]
-name = "TasslePlume"
+name = "TasselPlume"
 
 [flower_plume]
 name = "FlowerPlume"
@@ -2327,19 +2327,19 @@ name = "RoyalSword"
 name = "RoyalSword"
 
 [sword_of_destroy_125]
-name = "SwordOfDestroy"
+name = "SwordOfDestruction"
 
 [sword_of_destroy_126]
-name = "SwordOfDestroy"
+name = "SwordOfDestruction"
 
 [sword_of_destroy_127]
-name = "SwordOfDestroy"
+name = "SwordOfDestruction"
 
 [sword_of_destroy_128]
-name = "SwordOfDestroy"
+name = "SwordOfDestruction"
 
 [sword_of_destroy_129]
-name = "SwordOfDestroy"
+name = "SwordOfDestruction"
 
 [king_of_sword]
 name = "KingOfSword"
@@ -3111,19 +3111,19 @@ name = "ThunderClub"
 name = "ThunderClub"
 
 [club_of_destroy_125]
-name = "ClubOfDestroy"
+name = "ClubOfDestruction"
 
 [club_of_destroy_126]
-name = "ClubOfDestroy"
+name = "ClubOfDestruction"
 
 [club_of_destroy_127]
-name = "ClubOfDestroy"
+name = "ClubOfDestruction"
 
 [club_of_destroy_128]
-name = "ClubOfDestroy"
+name = "ClubOfDestruction"
 
 [club_of_destroy_129]
-name = "ClubOfDestroy"
+name = "ClubOfDestruction"
 
 [kings_club]
 name = "KingsClub"
@@ -3294,7 +3294,7 @@ name = "ArcaneScepter"
 name = "BronzeDagger"
 
 [spind_dagger]
-name = "SpindDagger"
+name = "SpinedDagger"
 
 [long_dagger]
 name = "LongDagger"
@@ -3568,7 +3568,7 @@ name = "StrangeGlaive"
 name = "PlainGlaive"
 
 [scull_glaive]
-name = "ScullGlaive"
+name = "SkullGlaive"
 
 [flower_glaive]
 name = "FlowerGlaive"
@@ -3952,7 +3952,7 @@ name = "HawkPoleaxe"
 name = "HawkPoleaxe"
 
 [ratan_longhammer]
-name = "RatanLonghammer"
+name = "RattanLongHammer"
 
 [stone_longhammer]
 name = "StoneLonghammer"
@@ -5549,7 +5549,7 @@ about = "[Lv.70 Promotion] This item is required to get promoted when you reach 
 
 [moon_box]
 name = "MoonBox"
-about = "Open to get a present. A required item to get promoted in lv 110"
+about = "Open to get a present. Required for promotion at Level 110."
 
 [super_tortoise_gem]
 name = "SuperTortoiseGem"
@@ -5624,7 +5624,7 @@ about = "Resplendent dress of the nomadic people in prairie grassland."
 
 [songof_tianshan_white]
 name = "SongofTianshan"
-about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+about = "Traditional dress of the Uyghur people living at the foot of the Tianshan Mountains."
 
 [royal_dignity_white]
 name = "RoyalDignity"
@@ -5659,7 +5659,7 @@ about = "Resplendent dress of the nomadic people in prairie grassland."
 
 [songof_tianshan_brown]
 name = "SongofTianshan"
-about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+about = "Traditional dress of the Uyghur people living at the foot of the Tianshan Mountains."
 
 [royal_dignity_brown]
 name = "RoyalDignity"
@@ -5690,7 +5690,7 @@ about = "Resplendent dress of the nomadic people in prairie grassland."
 
 [songof_tianshan_black]
 name = "SongofTianshan"
-about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+about = "Traditional dress of the Uyghur people living at the foot of the Tianshan Mountains."
 
 [royal_dignity_black]
 name = "RoyalDignity"
@@ -5721,7 +5721,7 @@ about = "Resplendent dress of the nomadic people in prairie grassland."
 
 [songof_tianshan_red]
 name = "SongofTianshan"
-about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+about = "Traditional dress of the Uyghur people living at the foot of the Tianshan Mountains."
 
 [royal_dignity_red]
 name = "RoyalDignity"
@@ -5752,7 +5752,7 @@ about = "Resplendent dress of the nomadic people in prairie grassland."
 
 [songof_tianshan_green]
 name = "SongofTianshan"
-about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+about = "Traditional dress of the Uyghur people living at the foot of the Tianshan Mountains."
 
 [royal_dignity_green]
 name = "RoyalDignity"
@@ -5783,7 +5783,7 @@ about = "Resplendent dress of the nomadic people in prairie grassland."
 
 [songof_tianshan_blue]
 name = "SongofTianshan"
-about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+about = "Traditional dress of the Uyghur people living at the foot of the Tianshan Mountains."
 
 [royal_dignity_blue]
 name = "RoyalDignity"
@@ -5814,7 +5814,7 @@ about = "Resplendent dress of the nomadic people in prairie grassland."
 
 [songof_tianshan_purple]
 name = "SongofTianshan"
-about = "Traditional dress of Uigur Nationality living at the foot of Tianshan mountain."
+about = "Traditional dress of the Uyghur people living at the foot of the Tianshan Mountains."
 
 [royal_dignity_purple]
 name = "RoyalDignity"
@@ -5830,11 +5830,11 @@ about = "The Tajik people usually wear it in the ceremony night with Bonfire."
 
 [angelical_dress_white]
 name = "AngelicalDress"
-about = "This dress suits those sweet girl and lovely boy."
+about = "This dress suits sweet girls and lovely boys."
 
 [blue_dream_white]
 name = "BlueDream"
-about = "For pretty woman only, made of luxurious blue silk."
+about = "For pretty women only, made of luxurious blue silk."
 
 [moon_orchid_white]
 name = "MoonOrchid"
@@ -5866,11 +5866,11 @@ about = "The Tajik people usually wear it in the ceremony night with Bonfire."
 
 [angelical_dress_brown]
 name = "AngelicalDress"
-about = "This dress suits those sweet girl and lovely boy."
+about = "This dress suits sweet girls and lovely boys."
 
 [blue_dream_brown]
 name = "BlueDream"
-about = "For pretty woman only, made of luxurious blue silk."
+about = "For pretty women only, made of luxurious blue silk."
 
 [moon_orchid_brown]
 name = "MoonOrchid"
@@ -5894,11 +5894,11 @@ about = "The Tajik people usually wear it in the ceremony night with Bonfire."
 
 [angelical_dress_black]
 name = "AngelicalDress"
-about = "This dress suits those sweet girl and lovely boy."
+about = "This dress suits sweet girls and lovely boys."
 
 [blue_dream_black]
 name = "BlueDream"
-about = "For pretty woman only, made of luxurious blue silk."
+about = "For pretty women only, made of luxurious blue silk."
 
 [moon_orchid_black]
 name = "MoonOrchid"
@@ -5922,11 +5922,11 @@ about = "The Tajik people usually wear it in the ceremony night with Bonfire."
 
 [angelical_dress_red]
 name = "AngelicalDress"
-about = "This dress suits those sweet girl and lovely boy."
+about = "This dress suits sweet girls and lovely boys."
 
 [blue_dream_red]
 name = "BlueDream"
-about = "For pretty woman only, made of luxurious blue silk."
+about = "For pretty women only, made of luxurious blue silk."
 
 [moon_orchid_red]
 name = "MoonOrchid"
@@ -5950,11 +5950,11 @@ about = "The Tajik people usually wear it in the ceremony night with Bonfire."
 
 [angelical_dress_green]
 name = "AngelicalDress"
-about = "This dress suits those sweet girl and lovely boy."
+about = "This dress suits sweet girls and lovely boys."
 
 [blue_dream_green]
 name = "BlueDream"
-about = "For pretty woman only, made of luxurious blue silk."
+about = "For pretty women only, made of luxurious blue silk."
 
 [moon_orchid_green]
 name = "MoonOrchid"
@@ -5978,11 +5978,11 @@ about = "The Tajik people usually wear it in the ceremony night with Bonfire."
 
 [angelical_dress_blue]
 name = "AngelicalDress"
-about = "This dress suits those sweet girl and lovely boy."
+about = "This dress suits sweet girls and lovely boys."
 
 [blue_dream_blue]
 name = "BlueDream"
-about = "For pretty woman only, made of luxurious blue silk."
+about = "For pretty women only, made of luxurious blue silk."
 
 [moon_orchid_blue]
 name = "MoonOrchid"
@@ -6006,11 +6006,11 @@ about = "The Tajik people usually wear it in the ceremony night with Bonfire."
 
 [angelical_dress_purple]
 name = "AngelicalDress"
-about = "This dress suits those sweet girl and lovely boy."
+about = "This dress suits sweet girls and lovely boys."
 
 [blue_dream_purple]
 name = "BlueDream"
-about = "For pretty woman only, made of luxurious blue silk."
+about = "For pretty women only, made of luxurious blue silk."
 
 [moon_orchid_purple]
 name = "MoonOrchid"
@@ -6033,7 +6033,7 @@ about = "The legacy of the noble Samurai will endow you with both physical prowe
 
 [dusk_romance]
 name = "DuskRomance"
-about = "It shines as brightly as the rays of the sun! The design hints at a romantic story, still yet to unfold..."
+about = "It shines as brightly as the rays of the sun! The design hints at a romantic story yet to unfold..."
 
 [right_star_suit]
 name = "RightStarSuit"
@@ -6045,7 +6045,7 @@ about = "This garment expresses the taekwondo philosophy: be a champion of justi
 
 [party_dress_lady]
 name = "PartyDress(Lady)"
-about = "For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will definitely make you the star of the party!"
+about = "For women only. A gorgeous evening dress, specially made for Valentine's Day. It will definitely make you the star of the party!"
 
 [caribbean_pirate]
 name = "CaribbeanPirate"
@@ -6055,7 +6055,7 @@ name = "Doctor'sJacket"
 about = "Put this jacket on and you'll be ready to start diagnosing Lupus in no time!"
 
 [delight_of_speed]
-name = "Delight of Speed"
+name = "DelightOfSpeed"
 about = "The driver suit for the people who are in pursuit of the top speed. Feel the delight of the speed!"
 
 [nobody_suit]
@@ -6064,7 +6064,7 @@ about = "This well tailored garment is so gorgeous that nobody will decline this
 
 [fancy_azure]
 name = "FancyAzure"
-about = "Embroidered with chinese traditional design, this blue garment shows the royal style."
+about = "Embroidered with traditional Chinese designs, this blue garment shows royal style."
 
 [christmas_suit]
 name = "ChristmasSuit"
@@ -6130,7 +6130,7 @@ about = "A Phoenix Gown produced by high quality silk from the mountain and deco
 
 [swallowtail_gown]
 name = "SwallowtailGown"
-about = "A noble dancing dress of the palace. It's special design is sprung from the swallowtail butterfly."
+about = "A noble dancing dress of the palace. Its special design is inspired by the swallowtail butterfly."
 
 [white_celestial_2]
 name = "WhiteCelestial"
@@ -6167,8 +6167,8 @@ about = "A beautiful Korean style garment."
 name = "BrownCelestial"
 
 [celetial_robe]
-name = "CeletialRobe"
-about = "A Celestial Robe left in the human world by an immortal! You will get above the common and free from vulgarity with it on."
+name = "CelestialRobe"
+about = "A Celestial Robe left in the mortal world by an immortal! Wearing it lifts you above the ordinary."
 
 [red_phoenix_2]
 name = "RedPhoenix"
@@ -6212,11 +6212,11 @@ about = "The Tajik people usually wear it in the ceremony night with Bonfire."
 
 [angelical_dress_2]
 name = "AngelicalDress"
-about = "This dress suits those sweet girl and lovely boy."
+about = "This dress suits sweet girls and lovely boys."
 
 [blue_dream_2]
 name = "BlueDream"
-about = "For pretty woman only, made of luxurious blue silk."
+about = "For pretty women only, made of luxurious blue silk."
 
 [moon_orchid_2]
 name = "MoonOrchid"
@@ -6248,11 +6248,11 @@ about = "It is patterned on Monkey King's gown which was awarded by Heavenly Emp
 
 [golden_storm]
 name = "GoldenStorm"
-about = "Limited edition. This is the garment that the Handsome Monkey King got while making havoc in the ocean palace."
+about = "Limited edition. This is the garment that the Handsome Monkey King obtained while wreaking havoc in the ocean palace."
 
 [featered_robe]
-name = "FeateredRobe"
-about = "Limited edition. Weaved by peacock's feathers, this garment symbolizes courage and pride."
+name = "FeatheredRobe"
+about = "Limited edition. Woven from peacock feathers, this garment symbolizes courage and pride."
 
 [beach_suit_2]
 name = "BeachSuit"
@@ -6289,7 +6289,7 @@ about = "Cute garment which is a necessity for Christmas."
 
 [anniversary_suit_female]
 name = "AnniversarySuit(Female)"
-about = "Limited edition. Specially made for 9th anniversary."
+about = "Limited edition. Specially made for the 9th anniversary."
 
 [graceful_beauty]
 name = "GracefulBeauty"
@@ -6297,15 +6297,15 @@ about = "This garment can fully show a lady's grace."
 
 [anniversary_suit_female_2]
 name = "AnniversarySuit(Female)"
-about = "Limited edition. Specially made for 9th anniversary."
+about = "Limited edition. Specially made for the 9th anniversary."
 
 [sober_dark]
 name = "SoberDark"
-about = "Embroidered with chinese traditional design, this black garment perfectly shows the royal style."
+about = "Embroidered with traditional Chinese designs, this black garment perfectly shows royal style."
 
 [cherry_rose]
 name = "CherryRose"
-about = "An elegant suit for evening parties. You will attract enviable eyes, no matter where you go with it."
+about = "An elegant suit for evening parties. You will attract envious eyes wherever you go."
 
 [beach_suit_3]
 name = "BeachSuit"
@@ -6325,7 +6325,7 @@ about = "A Fairy Tale garment for the most charming ladies."
 
 [unique_fairy_tale]
 name = "UniqueFairyTale"
-about = "Presented to VIP5 heroes. Wear it, and you'll feel like flying on the sky."
+about = "Presented to VIP5 heroes. Wear it, and you'll feel like flying in the sky."
 
 [splendid_fairy_tale]
 name = "SplendidFairyTale"
@@ -6365,7 +6365,7 @@ about = "For male and female. An elegant suit, for all of your romantic evening 
 
 [party_dress_lady_2]
 name = "PartyDress(Lady)"
-about = "For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will make you the star of the party!"
+about = "For women only. A gorgeous evening dress, specially made for Valentine's Day. It will make you the star of the party!"
 
 [taekwondo_uniform_2]
 name = "TaekwondoUniform"
@@ -6397,7 +6397,7 @@ about = "It is patterned on Monkey King's gown which was awarded by Heavenly Emp
 
 [party_dress_lady_3]
 name = "PartyDress(Lady)"
-about = "For female only. A gorgeous looking evening dress, specially made for Valentine's Day. It will make you the star of the party!"
+about = "For women only. A gorgeous evening dress, specially made for Valentine's Day. It will make you the star of the party!"
 
 [punk_rocker_2]
 name = "PunkRocker"
@@ -6476,8 +6476,8 @@ name = "ClassySuit"
 about = "Perfectly tailored, this formal suit uses classical black to show off the wearer's grace."
 
 [featered_robe_2]
-name = "FeateredRobe"
-about = "Limited edition. Weaved by peacock's feathers, this garment symbolizes courage and pride."
+name = "FeatheredRobe"
+about = "Limited edition. Woven from peacock feathers, this garment symbolizes courage and pride."
 
 [nobody_suit_2]
 name = "NobodySuit"
@@ -6514,7 +6514,7 @@ name = "SandRaider"
 
 [dusk_romance_2]
 name = "DuskRomance"
-about = "It shines as brightly as the rays of the sun! The design hints at a romantic story, still yet to unfold..."
+about = "It shines as brightly as the rays of the sun! The design hints at a romantic story yet to unfold..."
 
 [punk_rocker_3]
 name = "PunkRocker"
@@ -6522,7 +6522,7 @@ about = "This handmade clothing absolutely makes you special and unique."
 
 [supreme_fairy_tale]
 name = "SupremeFairyTale"
-about = "Presented to VIP7 heroes. This celestial garment delivers a sense of usual dignity."
+about = "Presented to VIP7 heroes. This celestial garment conveys a sense of unusual dignity."
 
 [indian_legend]
 name = "IndianLegend"
@@ -6534,11 +6534,11 @@ about = "A robe embroidered with ancient wizard spells."
 
 [golden_dream]
 name = "GoldenDream"
-about = "Made of rare materials, this garment in golden perfectly show the owner's elegance."
+about = "Made of rare materials, this golden garment perfectly shows the owner's elegance."
 
 [sober_dark_2]
 name = "SoberDark"
-about = "Embroidered with chinese traditional design, this black garment perfectly shows the royal style."
+about = "Embroidered with traditional Chinese designs, this black garment perfectly shows royal style."
 
 [holy_armor_2]
 name = "HolyArmor"
@@ -6580,7 +6580,7 @@ about = "This rare garment was made from ancient fairy tales and the softest fab
 
 [anniversary_suit_male]
 name = "AnniversarySuit(Male)"
-about = "Limited edition. Specially made for 9th anniversary."
+about = "Limited edition. Specially made for the 9th anniversary."
 
 [assassin_suit]
 name = "AssassinSuit"
@@ -6588,7 +6588,7 @@ about = "A cool garment that suits a merciless killer."
 
 [anniversary_suit_male_2]
 name = "AnniversarySuit(Male)"
-about = "Limited edition. Specially made for 9th anniversary."
+about = "Limited edition. Specially made for the 9th anniversary."
 
 [beggars_rags]
 name = "Beggar'sRags"
@@ -6596,7 +6596,7 @@ about = "Sometimes being a beggar can become a stylish fashion, though it does s
 
 [school_uniform]
 name = "SchoolUniform"
-about = "Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!"
+about = "Even if you're not in school anymore, this fresh campus look will keep you trendy every day!"
 
 [fairy_garment_2]
 name = "FairyGarment"
@@ -6608,7 +6608,7 @@ about = "Sometimes being a beggar can become a stylish fashion, though it does s
 
 [school_uniform_2]
 name = "SchoolUniform"
-about = "Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!"
+about = "Even if you're not in school anymore, this fresh campus look will keep you trendy every day!"
 
 [fairy_garment_3]
 name = "FairyGarment"
@@ -6638,7 +6638,7 @@ name = "FoxSpirit"
 
 [foxy_goblin]
 name = "FoxyGoblin"
-about = "To memorialize the beauty of a charming fox lady in the designer's dream, he spent a life time designing this garment."
+about = "To memorialize the beauty of a charming fox lady from his dream, the designer spent a lifetime creating this garment."
 
 [frost_wizard_2]
 name = "FrostWizard"
@@ -6653,7 +6653,7 @@ about = "A neat suit with plaid pattern, which reminds you of the school days."
 
 [color_of_wind]
 name = "ColorOfWind"
-about = "It's a special grament made for the anniversary. Thank you for everything."
+about = "It's a special garment made for the anniversary. Thank you for everything."
 
 [cogsofthe_heart]
 name = "CogsoftheHeart"
@@ -6677,7 +6677,7 @@ about = "Sometimes being a beggar can become a stylish fashion, though it does s
 
 [school_uniform_3]
 name = "SchoolUniform"
-about = "Even if you're not in school anymore, the fresh on campus look will keep you trendy everyday!"
+about = "Even if you're not in school anymore, this fresh campus look will keep you trendy every day!"
 
 [broom]
 name = "Broom"
@@ -6697,11 +6697,11 @@ about = "It's a dragon bone that is as hard as iron."
 
 [oar]
 name = "Oar"
-about = "It's an Oar made of first-class mahogony."
+about = "It's an oar made of first-class mahogany."
 
 [pipa]
 name = "Pipa"
-about = "A traditional music instrument of Twin City."
+about = "A traditional musical instrument of Twin City."
 
 [palm_leaf_fan]
 name = "PalmLeafFan"
@@ -6737,11 +6737,11 @@ about = "It's a dragon bone that is as hard as iron."
 
 [oar_2]
 name = "Oar"
-about = "It's an Oar made of first-class mahogony."
+about = "It's an oar made of first-class mahogany."
 
 [pipa_2]
 name = "Pipa"
-about = "A traditional music instrument of Twin City."
+about = "A traditional musical instrument of Twin City."
 
 [palm_leaf_fan_2]
 name = "PalmLeafFan"
@@ -6777,11 +6777,11 @@ about = "It's a dragon bone that is as hard as iron."
 
 [oar_3]
 name = "Oar"
-about = "It's an Oar made of first-class mahogony."
+about = "It's an oar made of first-class mahogany."
 
 [pipa_3]
 name = "Pipa"
-about = "A traditional music instrument of Twin City."
+about = "A traditional musical instrument of Twin City."
 
 [palm_leaf_fan_3]
 name = "PalmLeafFan"
@@ -6853,11 +6853,11 @@ about = "This powerful gun was designed for a team of ancient royal guards."
 
 [rodof_roses]
 name = "RodofRoses"
-about = "Delivering a sense of romance and mystery, it can deadly strike enemies with its violent scent."
+about = "Delivering a sense of romance and mystery, it can deal a deadly strike with its intense scent."
 
 [floral_heart]
 name = "FloralHeart"
-about = "These wild roses in heart shape are taken as a blessing for beautiful love. However, it can also be the most dangerous threat."
+about = "These heart-shaped wild roses are taken as a blessing for beautiful love. However, they can also be the most dangerous threat."
 
 [carp_fish_pole]
 name = "CarpFishPole"
@@ -6944,7 +6944,7 @@ about = "An unbreakable umbrella is a stealth weapon that also keeps you dry."
 
 [blowfish_2]
 name = "Blowfish"
-about = "Dried in the bright sunlight over the Desert, the Mackerel makes a good weapon for it's as hard as iron."
+about = "Dried in the bright sunlight over the Desert, the blowfish makes a good weapon because it is as hard as iron."
 
 [feather_duster_2]
 name = "FeatherDuster"
@@ -7005,7 +7005,7 @@ name = "TennisRacket"
 
 [caribbean_flag]
 name = "CaribbeanFlag"
-about = "One of the most famous pirate flag."
+about = "One of the most famous pirate flags."
 
 [blackbeards_flag]
 name = "Blackbeard'sFlag"
@@ -7090,7 +7090,7 @@ name = "ApeCityHam"
 
 [caribbean_flag_2]
 name = "CaribbeanFlag"
-about = "One of the most famous pirate flag."
+about = "One of the most famous pirate flags."
 
 [blackbeards_flag_2]
 name = "Blackbeard'sFlag"
@@ -7118,7 +7118,7 @@ about = "This shiny saber will help you catch people's eyes around you."
 
 [cunning_spirit]
 name = "CunningSpirit"
-about = "It belonged to a cattle spirit in the heaven before."
+about = "It once belonged to a bull spirit in heaven."
 
 [cloud_dragon]
 name = "CloudDragon"
@@ -7130,7 +7130,7 @@ about = "Be brave to confess your love!"
 
 [love_blossom]
 name = "LoveBlossom"
-about = "Hope your passion never fade and the blossom of love never wither."
+about = "May your passion never fade and the blossom of love never wither."
 
 [cloudy_dragon]
 name = "CloudyDragon"
@@ -7141,11 +7141,11 @@ about = "By gathering the spirits of the Divine Dragons inside, this hammer can 
 
 [rodof_roses_2]
 name = "RodofRoses"
-about = "Delivering a sense of romance and mystery, it can deadly strike enemies with its violent scent."
+about = "Delivering a sense of romance and mystery, it can deal a deadly strike with its intense scent."
 
 [floral_heart_2]
 name = "FloralHeart"
-about = "These wild roses in heart shape are taken as a blessing for beautiful love. However, it can also be the most dangerous threat."
+about = "These heart-shaped wild roses are taken as a blessing for beautiful love. However, they can also be the most dangerous threat."
 
 [cucumber_hammer]
 name = "CucumberHammer"
@@ -7154,7 +7154,7 @@ name = "CucumberHammer"
 name = "CatHammer"
 
 [racoon_racket]
-name = "RacoonRacket"
+name = "RaccoonRacket"
 
 [ultra_racket]
 name = "UltraRacket"
@@ -7177,7 +7177,7 @@ name = "ForceBow"
 
 [conqueror_bow]
 name = "ConquerorBow"
-about = "Wear it to stimulate the desire of conquest deeply in your mind."
+about = "Equip it to awaken a deep desire for conquest."
 
 [wooden_bow_2]
 name = "WoodenBow"

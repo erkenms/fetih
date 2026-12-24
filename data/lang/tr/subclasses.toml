@@ -18,11 +18,11 @@ about = "+%{gift} Penetrasyon"
 
 [apothecary]
 name = "Şifacı"
-about = "%{gift} Zehir Hasarı Azaltma"
+about = "+%{gift} Zehir Hasarı Azaltma"
 
 [performer]
-name = "Artist"
-about = "Fiziksel Saldırı +{gift}\nBüyülü Saldırı +{gift}"
+name = "Gösterici"
+about = "Fiziksel Saldırı +{gift}\nBüyü Saldırısı +{gift}"
 dance_2 = "Dans 2"
 dance_3 = "Dans 3"
 dance_4 = "Dans 4"
@@ -40,7 +40,7 @@ moonlight = "Ayışığı"
 snow_wind = "KarRüzgarı"
 phoenix = "Anka"
 melody = "Melodi"
-tipsy = "Çakırkeyf"
+tipsy = "Çakırkeyif"
 felicity = "Saadet"
 
 [wrangler]

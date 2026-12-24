@@ -19,7 +19,7 @@ about = "Penetration +{gift}%"
 
 [apothecary]
 name = "Apothecary"
-about = "Detoxication +{gift}%"
+about = "Detoxification +{gift}%"
 
 [performer]
 name = "Performer"

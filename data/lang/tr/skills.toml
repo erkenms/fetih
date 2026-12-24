@@ -13,7 +13,7 @@ name = "HızlıKılıç"
 about = "Kılıçla: {range} adımlık bir hattaki tüm düşmanlara %{share} hasar verirsin."
 
 [scent_sword]
-name = "UzunPala"
+name = "EsintiPalası"
 about = "Palayla: {range} adımlık bir hattaki tüm düşmanlara %{share} hasar verirsin."
 
 [super_cyclone]
@@ -25,7 +25,7 @@ name = "ÖlümcülHaç"
 about = "SüperKasırga sürerken: Çapraz Pala fırlatır, yolundaki tüm düşmanlara %{share} hasar verirsin."
 
 [mortal_strike]
-name = "FaniDarbe"
+name = "ÖlümcülDarbe"
 about = "Pasif. SüperKasırga sürerken vuruşların %{percent} şansla önündeki tüm düşmanlara %{share} hasar verir."
 
 [twilight_dance]
@@ -34,7 +34,7 @@ about = "SüperKasırga sürerken: her biri öncekinden güçlü {times} kılı�
 
 [phoenix]
 name = "Anka"
-about = "Pasif yetenek. Pala ile kullanılmalı. Hedefe %{share} hasar yapma şansın %{percent} olacak, ve Canavar İçin %{monsters} Hasar Verecek."
+about = "Pasif yetenek. Pala kuşanmalısın. %{percent} şansla bir oyuncuya %{share}, bir canavara %{monsters} hasar verir."
 
 [penetration]
 name = "Penetrasyon"
@@ -45,7 +45,7 @@ name = "Gazap"
 about = "Pasif yetenek. Gürz kuşanmalısın. %{percent} şansla {range} adım içindeki tüm hedeflere %{share} hasar verir."
 
 [seizer]
-name = "Tutucu"
+name = "Kıskaç"
 about = "Pasif yetenek. Kanca kuşanmalısın. %{percent} şansla hedefe %{share} hasar verir."
 
 [earthquake]
@@ -65,7 +65,7 @@ name = "Süpermen"
 about = "{secs} saniye boyunca vuruşların %{share} hasar verir."
 
 [dash]
-name = "Savur"
+name = "Atılım"
 about = "Kalkanla: yanındaki düşmana %{share} hasar verir ve onu 2 adım geri itersin."
 
 [flying_moon]
@@ -81,7 +81,7 @@ name = "KalkanBloğu"
 about = "Kalkanla: {secs} saniye boyunca %{power} daha çok vuruş bloklarsın."
 
 [charging_vortex]
-name = "CezaiGirdap"
+name = "AtılımGirdabı"
 about = "{distance} adıma kadar atılır, {range} adım içindeki tüm düşmanlara %{share} hasar verirsin."
 
 [speed_gun]
@@ -97,7 +97,7 @@ name = "Durdurma"
 about = "Pasif yetenek. Uzun Tokmak kuşanmalısın. %{percent} şansla önündeki hedeflere %{share} fiziksel hasar verir."
 
 [boreas]
-name = "Boreas"
+name = "Poyraz"
 about = "Pasif yetenek. Uzun Balta kuşanmalısın. %{percent} şansla önündeki hedeflere %{share} fiziksel hasar verir."
 
 [stranded_monster]
@@ -110,18 +110,18 @@ about = "Mızrakla: {range} adımlık bir hattaki tüm düşmanlara %{share} has
 
 [perseverance]
 name = "Azim"
-about = "Pasif yetenek. 2 elli silah ile kalkanı beraber giymene izin verir. 2 elli silahın Bonus SG'si katlanmıyor."
+about = "Pasif yetenek. 2 elli silah ile kalkanı birlikte kuşanmana izin verir. 2 elli silahın Bonus SG'si ikiye katlanmaz."
 
 [reflect]
 name = "Yansıtma"
 about = "{secs} saniye boyunca aldığın hasarın %{share} kadarını geri yansıtırsın."
 
 [scatter]
-name = "ÇokluOkAteş"
+name = "ÇokluAtış"
 about = "Yayla: önündeki tüm düşmanlara %{share} hasar verirsin."
 
 [rapid_fire]
-name = "HızlıAteş"
+name = "SeriAtış"
 about = "Yayla: bir düşmana art arda ok atar, toplam %{share} hasar verirsin."
 
 [arrow_rain]
@@ -142,14 +142,14 @@ about = "Bıçakla: kızgın bıçak dalgası önündeki tüm düşmanlara %{sha
 
 [dagger_storm]
 name = "HançerFırtınası"
-about = "Bıçakla: bir noktaya 4 saniye hançer yağar, {range} adım içindeki tüm düşmanlara her seferinde %{share} hasar verir."
+about = "Bıçakla: bir noktaya 4 saniye bıçak yağar, {range} adım içindeki tüm düşmanlara her seferinde %{share} hasar verir."
 
 [kinetic_spark]
 name = "KinetikKıvılcım"
 about = "Pasif. Bıçakla: vuruşların %{percent} şansla {times} düşmana daha sıçrar, her seferinde %20 zayıflar."
 
 [blade_flurry]
-name = "KılıçSağanağı"
+name = "BıçakSağanağı"
 about = "Bıçakla: {secs} saniye boyunca daha hızlı hareket eder, her yöne bıçak saçarsın; canavarlara %{share}, oyunculara %{close} hasar verir."
 
 [fly]
@@ -189,7 +189,7 @@ name = "ZehirYıldızı"
 about = "Bir düşman oyuncu {secs} saniye iksir kullanamaz."
 
 [gaping_wounds]
-name = "YoğunHasar"
+name = "DerinYara"
 about = "Pasif. Vuruşların %{percent} şansla düşmanın CP'sinin %{share} kadarını alır; SüperİkiliKılıç ile şans iki katıdır."
 
 [bloody_scythe]
@@ -210,10 +210,10 @@ about = "Pasif. ÖlümcülVuruş sürerken vuruşların %{percent} şansla {dist
 
 [triple_attack]
 name = "ÜçlüSaldırı"
-about = "Rahiplere özgü yetenek. Arka arkaya duran canavarlara 3 kere saldırma şansı %{percent}. Oyunculara saldırma şansı ise 1/3. Kullanmak için Tespih gerekmektedir."
+about = "Rahiplere özgü yetenek. Tespih kuşanmalısın. Canavarlara art arda 3 kez saldırma şansı %{percent}; oyuncularda bu şans 1/3'tür."
 
 [oblivion]
-name = "HafızaKayıp"
+name = "HafızaKaybı"
 about = "{secs} saniye boyunca daha hızlı hareket eder ve saldırırsın, vuruşların %{share} hasar verir."
 
 [whirlwind_kick]
@@ -221,7 +221,7 @@ name = "KasırgaTekme"
 about = "Tespihle: {range} adım içindeki tüm düşmanları havaya savurur, %{share} hasar verirsin."
 
 [serenity]
-name = "Sükunet"
+name = "Sükûnet"
 about = "Üzerindeki zehir, afallama ve diğer tüm olumsuz etkileri giderir."
 
 [radiant_palm]
@@ -229,7 +229,7 @@ name = "IşıyanAvuç"
 about = "Tespihle: {distance} adımlık bir hattaki tüm düşmanlara %{share} hasar verirsin."
 
 [celestial]
-name = "Gökçe"
+name = "Göksel"
 about = "Pasif yetenek. Kral Asası kuşanmalısın. %{percent} şansla hedefe %{share} hasar verir."
 
 [crippling_palm]
@@ -238,7 +238,7 @@ about = "İki tespihle: {distance} adıma kadar uzaktaki bir düşmanı yanına 
 
 [windstorm]
 name = "Fırtına"
-about = "Sadece korsanlar için olan pasif bir yetenek. %{percent} kombinasyonlu şekilde vurma şansın olacak. Eğer oyuncular üzerinde kullanılırsa bu şans 1/3 olacaktır. Flöre giyili olmak zorundadır."
+about = "Yalnızca korsanlara özgü pasif yetenek. Flöre kuşanmalısın. Canavarlara kombo vurma şansın %{percent}, oyunculara 1/3'tür."
 
 [blade_tempest]
 name = "KılıçFırtınası"
@@ -254,19 +254,19 @@ about = "Bir noktanın {range} adım çevresindeki 3 düşmana %{share} hasar ve
 
 [eagle_eye]
 name = "KartalGözü"
-about = "Tabancayla: bir düşmana %{share} hasar verirsin. Düşmanda KaraDelik varsa hemen yeniden hazır olur."
+about = "Tabancayla: bir düşmana %{share} hasar verirsin. Düşmanda KaraLeke varsa hemen yeniden hazır olur."
 
 [scurvy_bomb]
-name = "AlçakBomba"
+name = "KalleşBomba"
 about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara %{share} hasar verir ve onları {secs} saniye yorarsın."
 
 [black_spot]
-name = "KaraDelik"
-about = "Pasif. Vuruşların %{percent} şansla düşmana {secs} saniyeliğine KaraDelik bırakır."
+name = "KaraLeke"
+about = "Pasif. Vuruşların %{percent} şansla düşmana {secs} saniyeliğine KaraLeke bırakır."
 
 [adrenaline_rush]
-name = "Adrenalin"
-about = "Pasif yetenek. Hasar alırken, Kartal Gözünün bekleme süresini ortadan kaldırma şansınız %{percent}'dir."
+name = "AdrenalinPatlaması"
+about = "Pasif yetenek. Hasar aldığında %{percent} şansla KartalGözü'nün bekleme süresi sıfırlanır."
 
 [blackbeards_rage]
 name = "Karasakal'ınÖfkesi"
@@ -301,7 +301,7 @@ name = "Volkan"
 about = "{range} adım içindeki tüm düşmanlara saldırırsın. B-Saldırı: +{power}."
 
 [fire_meteor]
-name = "AteşMeteor"
+name = "AteşMeteoru"
 about = "{distance} adıma kadar uzaktaki bir düşmana meteor düşer. B-Saldırı: +{power}."
 
 [fire_circle]
@@ -318,10 +318,10 @@ about = "Pasif yetenek. Asa kuşanmalısın. %{percent} şansla {range} adım i�
 
 [heaven_blade]
 name = "CennetKılıcı"
-about = "Işıktan bir pala {distance} adıma kadar uzaktaki bir düşmana iner. B-Saldırı: +{power}."
+about = "Işıktan bir kılıç {distance} adıma kadar uzaktaki bir düşmana iner. Büyü Saldırısı: +{power}."
 
 [pervade]
-name = "Yayılma"
+name = "Yayılım"
 about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara saldırırsın. B-Saldırı: +{power}."
 
 [azure_shield]
@@ -341,9 +341,9 @@ name = "Sürüş"
 about = "Bineğine biner ya da ondan inersin."
 
 [spook]
-name = "Hortlak"
-about = "Hedefin Bineğinin soy seviyesi seninkiden düşükse Binekten indirmek için kullanılır. Binekteyken mevcuttur. Sakinleşme süresi: {cool} saniye."
+name = "Ürküt"
+about = "Hedefin binek soyu seninkinden düşükse onu binekten indirir. Binekteyken kullanılabilir. Bekleme süresi: {cool} saniye."
 
 [warcry]
 name = "SavaşÇığlığı"
-about = "Hedefin Bineğinin soy seviyesi seninkiden düşükse Binekten indirmek için kullanılır. Binekteyken mevcuttur. Sakinleşme süresi: {cool} saniye."
+about = "Bir alandaki hedeflerin binek soyu seninkinden düşükse onları binekten indirir. Binekteyken kullanılabilir. Bekleme süresi: {cool} saniye."

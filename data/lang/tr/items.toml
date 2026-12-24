@@ -49,19 +49,19 @@ name = "VahşiMiğfer"
 name = "VahşiMiğfer"
 
 [kylin_helmet_126]
-name = "KylinMiğferi"
+name = "KilinMiğferi"
 
 [kylin_helmet_127]
-name = "KylinMiğferi"
+name = "KilinMiğferi"
 
 [kylin_helmet_128]
-name = "KylinMiğferi"
+name = "KilinMiğferi"
 
 [kylin_helmet_129]
-name = "KylinMiğferi"
+name = "KilinMiğferi"
 
 [kylin_helmet_130]
-name = "KylinMiğferi"
+name = "KilinMiğferi"
 
 [fierce_helmet_131]
 name = "AcımasızMiğfer"
@@ -121,7 +121,7 @@ name = "GizliMaske"
 name = "AkbabaMaske"
 
 [motive_veil]
-name = "DürtüMaske"
+name = "AzimMaskesi"
 
 [grudge_veil]
 name = "GarazMaske"
@@ -172,19 +172,19 @@ name = "HayaletMaske"
 name = "HayaletMaske"
 
 [ramble_veil_136]
-name = "GezintiMaskesi"
+name = "GezginMaskesi"
 
 [ramble_veil_137]
-name = "GezintiMaskesi"
+name = "GezginMaskesi"
 
 [ramble_veil_138]
-name = "GezintiMaskesi"
+name = "GezginMaskesi"
 
 [ramble_veil_139]
-name = "GezintiMaskesi"
+name = "GezginMaskesi"
 
 [ramble_veil_140]
-name = "GezintiMaskesi"
+name = "GezginMaskesi"
 
 [badger_hat]
 name = "PorsukŞapka"
@@ -214,7 +214,7 @@ name = "GergedanŞapka"
 name = "KartalŞapka"
 
 [shark_hat]
-name = "KeskinŞapka"
+name = "KöpekbalığıŞapka"
 
 [phoenix_hat]
 name = "AnkaŞapka"
@@ -298,7 +298,7 @@ name = "BulutBaşlık"
 name = "NilüferBaşlık"
 
 [shark_cap]
-name = "KeskinBaşlık"
+name = "KöpekbalığıBaşlık"
 
 [dragon_cap]
 name = "EjderBaşlık"
@@ -343,37 +343,37 @@ name = "AyışığıBaşlık"
 name = "AyışığıBaşlık"
 
 [imperial_cap_131]
-name = "ŞahaneBaşlık"
+name = "İmparatorlukBaşlığı"
 
 [imperial_cap_132]
-name = "ŞahaneBaşlık"
+name = "İmparatorlukBaşlığı"
 
 [imperial_cap_133]
-name = "ŞahaneBaşlık"
+name = "İmparatorlukBaşlığı"
 
 [imperial_cap_134]
-name = "ŞahaneBaşlık"
+name = "İmparatorlukBaşlığı"
 
 [imperial_cap_135]
-name = "ŞahaneBaşlık"
+name = "İmparatorlukBaşlığı"
 
 [distinct_cap_136]
 name = "SeçkinBaşlık"
 
 [distinct_cap_137]
-name = "BarizBaşlık"
+name = "SeçkinBaşlık"
 
 [distinct_cap_138]
-name = "BarizBaşlık"
+name = "SeçkinBaşlık"
 
 [distinct_cap_139]
-name = "BarizBaşlık"
+name = "SeçkinBaşlık"
 
 [distinct_cap_140]
-name = "BarizBaşlık"
+name = "SeçkinBaşlık"
 
 [christmas_cap]
-name = "YılbaşıTakkesi"
+name = "NoelŞapkası"
 about = "[Yılbaşı Görevi] Sabit"
 
 [gift_hat]
@@ -381,7 +381,7 @@ name = "HediyeŞapka"
 about = "[Yılbaşı Görevi] Sabit"
 
 [new_year_cap]
-name = "YeniyılTakkesi"
+name = "YeniYılŞapkası"
 about = "[Bahar Festivali] Sabit"
 
 [green_earring]
@@ -607,7 +607,7 @@ name = "KoyuKolye"
 name = "Rüya"
 
 [tornado_130]
-name = "Tornado"
+name = "Hortum"
 
 [rainbow_necklace]
 name = "GökkuşağıKolye"
@@ -661,97 +661,97 @@ name = "MenekşeÇanta"
 name = "ŞıkÇanta"
 
 [cotton_hood]
-name = "PamukKapşon"
+name = "PamukKapüşon"
 
 [bronze_hood]
-name = "BronzKapşon"
+name = "BronzKapüşon"
 
 [scarlet_hood]
-name = "AlKapşon"
+name = "AlKapüşon"
 
 [cyan_hood]
-name = "SiyanKapşon"
+name = "SiyanKapüşon"
 
 [wolf_hood]
-name = "KurtKapşon"
+name = "KurtKapüşon"
 
 [demon_hood]
-name = "İblisKapşon"
+name = "İblisKapüşon"
 
 [blaze_hood]
-name = "AlevKapşon"
+name = "AlevKapüşon"
 
 [purple_hood]
-name = "MorKapşon"
+name = "MorKapüşon"
 
 [evil_hood]
-name = "KemKapşon"
+name = "KemKapüşon"
 
 [ghost_hood]
-name = "HayaletKapşon"
+name = "HayaletKapüşon"
 
 [force_hood]
-name = "KuvvetKapşon"
+name = "KuvvetKapüşon"
 
 [mighty_hood_121]
-name = "KudretliKapşon"
+name = "KudretliKapüşon"
 
 [mighty_hood_122]
-name = "KudretliKapşon"
+name = "KudretliKapüşon"
 
 [mighty_hood_123]
-name = "KudretliKapşon"
+name = "KudretliKapüşon"
 
 [mighty_hood_124]
-name = "KudretliKapşon"
+name = "KudretliKapüşon"
 
 [mighty_hood_125]
-name = "KudretliKapşon"
+name = "KudretliKapüşon"
 
 [brilliant_hood_126]
-name = "IşıltılıKapşon"
+name = "GörkemliKapüşon"
 
 [brilliant_hood_127]
-name = "GörkemliKapşon"
+name = "GörkemliKapüşon"
 
 [brilliant_hood_128]
-name = "GörkemliKapşon"
+name = "GörkemliKapüşon"
 
 [brilliant_hood_129]
-name = "GörkemliKapşon"
+name = "GörkemliKapüşon"
 
 [brilliant_hood_130]
-name = "GörkemliKapşon"
+name = "GörkemliKapüşon"
 
 [power_hood_131]
-name = "GüçKapşonu"
+name = "GüçKapüşonu"
 
 [power_hood_132]
-name = "GüçKapşonu"
+name = "GüçKapüşonu"
 
 [power_hood_133]
-name = "GüçKapşonu"
+name = "GüçKapüşonu"
 
 [power_hood_134]
-name = "GüçKapşonu"
+name = "GüçKapüşonu"
 
 [power_hood_135]
-name = "GüçKapşonu"
+name = "GüçKapüşonu"
 
 [nightmare_hood_136]
-name = "KabusKapşon"
+name = "KâbusKapüşon"
 
 [nightmare_hood_137]
-name = "KabusKapşon"
+name = "KâbusKapüşon"
 
 [nightmare_hood_138]
-name = "KabusKapşon"
+name = "KâbusKapüşon"
 
 [nightmare_hood_139]
-name = "KabusKapşon"
+name = "KâbusKapüşon"
 
 [nightmare_hood_140]
-name = "KabusKapşon"
+name = "KâbusKapüşon"
 
 [leather_armor]
 name = "DeriZırh"
@@ -760,13 +760,13 @@ name = "DeriZırh"
 name = "KatıZırh"
 
 [breast_plate]
-name = "GöğüsTabaka"
+name = "GöğüsZırhı"
 
 [gothic_plate]
-name = "GotikTabaka"
+name = "GotikPlakaZırh"
 
 [dipper_armor]
-name = "DipçiZırh"
+name = "KutupZırh"
 
 [demon_armor]
 name = "İblisZırh"
@@ -817,19 +817,19 @@ name = "KurtZırh"
 name = "KurtZırh"
 
 [wonder_armor_131]
-name = "KerametZırh"
+name = "MucizeZırh"
 
 [wonder_armor_132]
-name = "KerametZırh"
+name = "MucizeZırh"
 
 [wonder_armor_133]
-name = "KerametZırh"
+name = "MucizeZırh"
 
 [wonder_armor_134]
-name = "KerametZırh"
+name = "MucizeZırh"
 
 [wonder_armor_135]
-name = "KerametZırh"
+name = "MucizeZırh"
 
 [obsidian_armor_136]
 name = "ObsidiyenZırh"
@@ -910,34 +910,34 @@ name = "AlevZırh"
 name = "AlevZırh"
 
 [kylin_armor_131]
-name = "KylinZırh"
+name = "KilinZırh"
 
 [kylin_armor_132]
-name = "KylinZırh"
+name = "KilinZırh"
 
 [kylin_armor_133]
-name = "KylinZırh"
+name = "KilinZırh"
 
 [kylin_armor_134]
-name = "KylinZırh"
+name = "KilinZırh"
 
 [kylin_armor_135]
-name = "KylinZırh"
+name = "KilinZırh"
 
 [imperious_armor_136]
-name = "ZorbaZırh"
+name = "HükmediciZırh"
 
 [imperious_armor_137]
-name = "ZorbaZırh"
+name = "HükmediciZırh"
 
 [imperious_armor_138]
-name = "ZorbaZırh"
+name = "HükmediciZırh"
 
 [imperious_armor_139]
-name = "ZorbaZırh"
+name = "HükmediciZırh"
 
 [imperious_armor_140]
-name = "ZorbaZırh"
+name = "HükmediciZırh"
 
 [coat]
 name = "Post"
@@ -947,7 +947,7 @@ name = "Elbise"
 about = "Bu palto birleştirilemez."
 
 [intern_pirate_coat]
-name = "StajerKorsanPalto"
+name = "StajyerKorsanPalto"
 about = "Bu palto birleştirilemez."
 
 [deerskin_coat]
@@ -969,7 +969,7 @@ name = "MaymunPost"
 name = "Aketon"
 
 [shark_coat_87]
-name = "KeskinPost"
+name = "KöpekbalığıPost"
 
 [rhino_coat]
 name = "GergedanPost"
@@ -1077,19 +1077,19 @@ name = "FetihKaftan"
 name = "ÇamKaftan"
 
 [robe_of_illusion_121]
-name = "İlüzyonKaftan"
+name = "İllüzyonKaftan"
 
 [robe_of_illusion_122]
-name = "İlüzyonKaftan"
+name = "İllüzyonKaftan"
 
 [robe_of_illusion_123]
-name = "İlüzyonKaftan"
+name = "İllüzyonKaftan"
 
 [robe_of_illusion_124]
-name = "İlüzyonKaftan"
+name = "İllüzyonKaftan"
 
 [robe_of_illusion_125]
-name = "İlüzyonKaftan"
+name = "İllüzyonKaftan"
 
 [honor_robe_126]
 name = "ŞerefKaftanı"
@@ -1137,7 +1137,7 @@ name = "EbediKaftan"
 name = "EbediKaftan"
 
 [lower_ninja_vest]
-name = "DüşükNinjaYelek"
+name = "AcemiNinjaYelek"
 
 [middle_ninja_vest]
 name = "OrtaNinjaYelek"
@@ -1203,31 +1203,31 @@ name = "ÖfkeliYelek"
 name = "AlacakaranlıkYeleği"
 
 [dusk_vest_132]
-name = "GölgeliYelek"
+name = "AlacakaranlıkYeleği"
 
 [dusk_vest_133]
-name = "GölgeliYelek"
+name = "AlacakaranlıkYeleği"
 
 [dusk_vest_134]
-name = "GölgeliYelek"
+name = "AlacakaranlıkYeleği"
 
 [dusk_vest_135]
-name = "GölgeliYelek"
+name = "AlacakaranlıkYeleği"
 
 [nightmare_vest_136]
-name = "KabusYelek"
+name = "KâbusYelek"
 
 [nightmare_vest_137]
-name = "KabusYelek"
+name = "KâbusYelek"
 
 [nightmare_vest_138]
-name = "KabusYelek"
+name = "KâbusYelek"
 
 [nightmare_vest_139]
-name = "KabusYelek"
+name = "KâbusYelek"
 
 [nightmare_vest_140]
-name = "KabusYelek"
+name = "KâbusYelek"
 
 [burlap_frock]
 name = "ÇuvalBeziFrak"
@@ -1261,7 +1261,7 @@ name = "KadimFrak"
 name = "İlahiAdaletŞalı"
 
 [robe_of_the_buddha]
-name = "BudistKaftanı"
+name = "BudaKaftanı"
 
 [asuras_frock_121]
 name = "AsuraFrağı"
@@ -1359,7 +1359,7 @@ about = "Yükseltme yapılamayan özel kıyafetler."
 name = "AcemiPalto"
 
 [ripple_coat]
-name = "KetenPalto"
+name = "DalgacıkPalto"
 
 [wave_coat]
 name = "DalgaPalto"
@@ -1452,7 +1452,7 @@ name = "KoyuEjderPalto"
 name = "AğaçSaçbandı"
 
 [vine_headband]
-name = "AsmaSaçmabandı"
+name = "AsmaSaçbandı"
 
 [twine_headband]
 name = "BükmeSaçbandı"
@@ -1473,7 +1473,7 @@ name = "AkçaSaçbandı"
 name = "OrkideSaçbandı"
 
 [frost_headband]
-name = "DonukSaçbandı"
+name = "AyazSaçbandı"
 
 [golden_headband]
 name = "AltınSaçbandı"
@@ -1666,7 +1666,7 @@ name = "KutsalIşıklıKafabandı"
 name = "ÖnseziliKafabandı"
 
 [headband_of_the_buddha]
-name = "BudistKafabandı"
+name = "BudaKafabandı"
 
 [pilgrims_cap_121]
 name = "HacıBaşlığı"
@@ -1732,7 +1732,7 @@ name = "ŞümiBaşlığı"
 name = "DevriyeKafalık"
 
 [seeker_headgear]
-name = "AryanKafalık"
+name = "ArayıcıKafalık"
 
 [guard_hat]
 name = "MuhafızŞapka"
@@ -1822,97 +1822,97 @@ name = "HakimŞapka"
 name = "HakimŞapka"
 
 [tidal_hood]
-name = "GelgitKapşon"
+name = "GelgitKapüşon"
 
 [sailing_hood]
-name = "YelkenKapşon"
+name = "YelkenKapüşon"
 
 [sailor_hood]
-name = "YelkenKapşon"
+name = "DenizciKapüşon"
 
 [cruise_hood]
-name = "DümenKapşon"
+name = "SeyirKapüşon"
 
 [boa_skin_hood]
-name = "Yılan-DerisiKapşon"
+name = "YılanDerisiKapüşon"
 
 [blinding_hood]
-name = "KöredenKapşon"
+name = "KörEdenKapüşon"
 
 [viking_hood]
-name = "VikingKapşon"
+name = "VikingKapüşon"
 
 [cape_hood]
-name = "KapKapşon"
+name = "PelerinKapüşon"
 
 [surfer_hood]
-name = "SörfçüKapşon"
+name = "SörfçüKapüşon"
 
 [caribbean_hood]
-name = "KarayipKapşon"
+name = "KarayipKapüşon"
 
 [waving_hood]
-name = "DalgaKapşon"
+name = "DalgaKapüşon"
 
 [vanquisher_hood_121]
-name = "GalipKapşon"
+name = "GalipKapüşon"
 
 [vanquisher_hood_122]
-name = "GalipKapşon"
+name = "GalipKapüşon"
 
 [vanquisher_hood_123]
-name = "GalipKapşon"
+name = "GalipKapüşon"
 
 [vanquisher_hood_124]
-name = "GalipKapşon"
+name = "GalipKapüşon"
 
 [vanquisher_hood_125]
-name = "GalipKapşon"
+name = "GalipKapüşon"
 
 [assassins_hood_126]
-name = "SuikastçıKapşonu"
+name = "SuikastçıKapüşonu"
 
 [assassins_hood_127]
-name = "SuikastçıKapşonu"
+name = "SuikastçıKapüşonu"
 
 [assassins_hood_128]
-name = "SuikastçıKapşonu"
+name = "SuikastçıKapüşonu"
 
 [assassins_hood_129]
-name = "SuikastçıKapşonu"
+name = "SuikastçıKapüşonu"
 
 [assassins_hood_130]
-name = "SuikastçıKapşonu"
+name = "SuikastçıKapüşonu"
 
 [slavers_hood_131]
-name = "KöleKapşonu"
+name = "KöleciKapüşonu"
 
 [slavers_hood_132]
-name = "KöleKapşonu"
+name = "KöleciKapüşonu"
 
 [slavers_hood_133]
-name = "KöleKapşonu"
+name = "KöleciKapüşonu"
 
 [slavers_hood_134]
-name = "KöleKapşonu"
+name = "KöleciKapüşonu"
 
 [slavers_hood_135]
-name = "KöleKapşonu"
+name = "KöleciKapüşonu"
 
 [piece_rogers_hood_136]
-name = "KorsanKralKapşonu"
+name = "KorsanKralKapüşonu"
 
 [piece_rogers_hood_137]
-name = "KorsanKralKapşonu"
+name = "KorsanKralKapüşonu"
 
 [piece_rogers_hood_138]
-name = "KorsanKralKapşonu"
+name = "KorsanKralKapüşonu"
 
 [piece_rogers_hood_139]
-name = "KorsanKralKapşonu"
+name = "KorsanKralKapüşonu"
 
 [piece_rogers_hood_140]
-name = "KorsanKralKapşonu"
+name = "KorsanKralKapüşonu"
 
 [iron_ring]
 name = "DemirYüzük"
@@ -1951,7 +1951,7 @@ name = "ElmasYüzük"
 name = "EjderYüzük"
 
 [crying_ring]
-name = "ÇığlıkYüzük"
+name = "AğlayanYüzük"
 
 [honor]
 name = "Onur"
@@ -1969,40 +1969,40 @@ name = "KoyukırmızıYüzük"
 name = "PorselenYüzük"
 
 [jade_heavy_ring]
-name = "YeşimAğıryüzük"
+name = "YeşimAğırYüzük"
 
 [brass_heavy_ring]
-name = "PirinçAğıryüzük"
+name = "PirinçAğırYüzük"
 
 [ivory_heavy_ring]
-name = "FildişiAğıryüzük"
+name = "FildişiAğırYüzük"
 
 [bone_heavy_ring]
-name = "KemikAğıryüzük"
+name = "KemikAğırYüzük"
 
 [dark_heavy_ring]
-name = "KoyuAğıryüzük"
+name = "KoyuAğırYüzük"
 
 [red_heavy_ring]
-name = "KırmızıAğıryüzük"
+name = "KırmızıAğırYüzük"
 
 [wavy_heavy_ring]
-name = "DalgalıAğıryüzük"
+name = "DalgalıAğırYüzük"
 
 [jet_heavy_ring]
-name = "JetAğıryüzük"
+name = "JetAğırYüzük"
 
 [agate_heavy_ring]
 name = "AkikAğırYüzük"
 
 [divine_heavy_ring]
-name = "KutsalAğıryüzük"
+name = "KutsalAğırYüzük"
 
 [crying_heavy_ring]
-name = "ÇığlıkAğıryüzük"
+name = "AğlayanAğırYüzük"
 
 [faith]
-name = "İtikat"
+name = "İnanç"
 
 [volcano]
 name = "Volkan"
@@ -2014,7 +2014,7 @@ name = "DalgacıkAğırYüzük"
 name = "GüçlüAğırYüzük"
 
 [wood_bracelet]
-name = "Ağa?Bilezik"
+name = "AğaçBilezik"
 
 [peach_bracelet]
 name = "ŞeftaliBilezik"
@@ -2092,7 +2092,7 @@ name = "KaplanBot"
 name = "LeoparBot"
 
 [kylin_boots]
-name = "KylinBot"
+name = "KilinBot"
 
 [deft_boots]
 name = "UstaBot"
@@ -2158,7 +2158,7 @@ name = "AğırKılıç"
 name = "HintKılıcı"
 
 [god_blade]
-name = "RabKılıcı"
+name = "İlahiKılıç"
 
 [sharp_blade]
 name = "KeskinKılıç"
@@ -2264,7 +2264,7 @@ name = "AteşPala"
 name = "BazaltPala"
 
 [mount_sword]
-name = "DuraçPala"
+name = "DağPala"
 
 [peace_sword]
 name = "BarışPala"
@@ -2282,7 +2282,7 @@ name = "ÇiftliPala"
 name = "AvarePala"
 
 [shark_sword]
-name = "KeskinPala"
+name = "KöpekbalığıPala"
 
 [light_sword]
 name = "HafifPala"
@@ -2297,7 +2297,7 @@ name = "GökkuşağıPala"
 name = "UzunPala"
 
 [dragon_sword]
-name = "UzunPala"
+name = "EjderPala"
 
 [loyal_sword]
 name = "SadıkPala"
@@ -2345,19 +2345,19 @@ name = "YıkıcıPala"
 name = "KralPala"
 
 [phantom_sword_131]
-name = "FantomKılıç"
+name = "HayaletPala"
 
 [phantom_sword_132]
-name = "FantomKılıç"
+name = "HayaletPala"
 
 [phantom_sword_133]
-name = "FantomKılıç"
+name = "HayaletPala"
 
 [phantom_sword_134]
-name = "FantomKılıç"
+name = "HayaletPala"
 
 [phantom_sword_135]
-name = "FantomKılıç"
+name = "HayaletPala"
 
 [squall_sword_136]
 name = "KasırgaPala"
@@ -2375,13 +2375,13 @@ name = "KasırgaPala"
 name = "KasırgaPala"
 
 [peach_backsword]
-name = "HoşMeç"
+name = "ŞeftaliMeç"
 
 [spell_backsword]
 name = "TılsımMeç"
 
 [just_backsword]
-name = "SadeceMeç"
+name = "AdilMeç"
 
 [lunar_backsword]
 name = "AyMeç"
@@ -2402,7 +2402,7 @@ name = "BakırMeç"
 name = "YıldızMeç"
 
 [great_backsword]
-name = "HarikaMeç"
+name = "UluMeç"
 
 [light_backsword]
 name = "HafifMeç"
@@ -2429,7 +2429,7 @@ name = "RüzgarMeç"
 name = "ŞimşekMeç"
 
 [con_backsword]
-name = "KazıkMeç"
+name = "FetihMeç"
 
 [real_backsword_120]
 name = "GerçekMeç"
@@ -2447,56 +2447,56 @@ name = "GerçekMeç"
 name = "GerçekMeç"
 
 [godly_backsword_125]
-name = "RabbaniMeç"
+name = "İlahiMeç"
 
 [godly_backsword_126]
-name = "RabbaniMeç"
+name = "İlahiMeç"
 
 [lucky_backsword]
 name = "ŞanslıMeç"
-about = "Özellikle yeni oyuncular için. Seviye 5 olduğunda daha güçlü silahlarla değiştir."
+about = "Özellikle yeni oyuncular için. 5. seviyeye ulaştığında ŞeftaliMeç ile değiştir."
 
 [godly_backsword_127]
-name = "RabbaniMeç"
+name = "İlahiMeç"
 
 [godly_backsword_128]
-name = "RabbaniMeç"
+name = "İlahiMeç"
 
 [godly_backsword_129]
-name = "RabbaniMeç"
+name = "İlahiMeç"
 
 [king_of_backsword]
 name = "KralMeç"
 
 [bodhi_sword_131]
-name = "BudistPalası"
+name = "BodhiPalası"
 
 [bodhi_sword_132]
-name = "BudistPalası"
+name = "BodhiPalası"
 
 [bodhi_sword_133]
-name = "BudistPalası"
+name = "BodhiPalası"
 
 [bodhi_sword_134]
-name = "BudistPalası"
+name = "BodhiPalası"
 
 [bodhi_sword_135]
-name = "BudistPalası"
+name = "BodhiPalası"
 
 [supreme_sword_136]
-name = "GüzelPala"
+name = "YücePala"
 
 [supreme_sword_137]
-name = "GüzelPala"
+name = "YücePala"
 
 [supreme_sword_138]
-name = "GüzelPala"
+name = "YücePala"
 
 [supreme_sword_139]
-name = "GüzelPala"
+name = "YücePala"
 
 [supreme_sword_140]
-name = "GüzelPala"
+name = "YücePala"
 
 [short_hook]
 name = "KısaKanca"
@@ -2775,7 +2775,7 @@ name = "GenişBalta"
 name = "BronzBalta"
 
 [hand_axe]
-name = "ElliBalta"
+name = "ElBaltası"
 
 [steel_axe]
 name = "ÇelikBalta"
@@ -2796,7 +2796,7 @@ name = "BarışBalta"
 name = "SavaşBalta"
 
 [tornado_axe]
-name = "TornadoBalta"
+name = "HortumBalta"
 
 [lightning_axe]
 name = "ŞimşekBalta"
@@ -2931,7 +2931,7 @@ name = "DemirTokmak"
 name = "HarpTokmak"
 
 [mount_hammer]
-name = "DuraçTokmak"
+name = "DağTokmak"
 
 [skeleton_hammer]
 name = "İskeletTokmak"
@@ -3027,7 +3027,7 @@ name = "HacıTokmak"
 name = "HacıTokmak"
 
 [just_club]
-name = "SadeceGürz"
+name = "AdilGürz"
 
 [rattan_club]
 name = "HezarenGürz"
@@ -3039,7 +3039,7 @@ name = "KısaGürz"
 name = "Çomak"
 
 [ironwood_club]
-name = "DemirsopalıGürz"
+name = "DemirağaçGürz"
 
 [hound_club]
 name = "TazıGürz"
@@ -3081,7 +3081,7 @@ name = "KaplanGürz"
 name = "İskeletGürz"
 
 [shark_club]
-name = "KeskinGürz"
+name = "KöpekbalığıGürz"
 
 [snake_club]
 name = "YılanGürz"
@@ -3207,7 +3207,7 @@ name = "SavaşKralasası"
 name = "CanavarKralasası"
 
 [ethereal_scepter]
-name = "TılsımcıKralasası"
+name = "RuhaniKralasası"
 
 [universe_scepter]
 name = "EvrenselKralasası"
@@ -3330,7 +3330,7 @@ name = "SanatsalHançer"
 name = "BoynuzHançer"
 
 [hex_dagger]
-name = "HexHançer"
+name = "LanetHançer"
 
 [sharp_dagger]
 name = "KeskinHançer"
@@ -3345,7 +3345,7 @@ name = "TuhafHançer"
 name = "AğlayanHançer"
 
 [boning_knife]
-name = "KemikliHançer"
+name = "SıyırmaHançeri"
 
 [rainbow_dagger]
 name = "GökkuşağıHançer"
@@ -3514,7 +3514,7 @@ name = "AnkaYay"
 
 [lucky_bow]
 name = "ŞanslıYay"
-about = "Özellikle yeni oyuncular için. Seviye 8 olduğunda daha güçlü silahlarla değiştir."
+about = "Özellikle yeni oyuncular için. 8. seviyeye ulaştığında BambuYay ile değiştir."
 
 [phoenix_bow_128]
 name = "AnkaYay"
@@ -3568,7 +3568,7 @@ name = "TuhafKazıklıkılıç"
 name = "DüzKazıklıkılıç"
 
 [scull_glaive]
-name = "BoynaKazıklıkılıç"
+name = "KurukafaKazıklıkılıç"
 
 [flower_glaive]
 name = "ÇiçekKazıklıkılıç"
@@ -3589,13 +3589,13 @@ name = "BirleşikKazıklıkılıç"
 name = "KeskinKazıklıkılıç"
 
 [age_glaive]
-name = "YaşlıKazıklıkılıç"
+name = "KadimKazıklıkılıç"
 
 [heavy_glaive]
 name = "AğırKazıklıkılıç"
 
 [ring_glaive]
-name = "YüzükKazıklıkılıç"
+name = "HalkalıKazıklıkılıç"
 
 [war_glaive]
 name = "SavaşKazıklıkılıç"
@@ -3607,7 +3607,7 @@ name = "DemirKazıklıkılıç"
 name = "İkizKazıklıkılıç"
 
 [mount_glaive]
-name = "DuraçKazıklıkılıç"
+name = "DağKazıklıkılıç"
 
 [gold_glaive]
 name = "AltınKazıklıkılıç"
@@ -3619,7 +3619,7 @@ name = "KaplanKazıklıkılıç"
 name = "OyukKazıklıkılıç"
 
 [amethyst_glaive]
-name = "AmestistKazıklıkılıç"
+name = "AmetistKazıklıkılıç"
 
 [dragon_glaive_115]
 name = "EjderKazıklıkılıç"
@@ -3658,34 +3658,34 @@ name = "EjderKazıklıkılıç"
 name = "EjderKazıklıkılıç"
 
 [vigor_glaive_131]
-name = "KuvvetKılıç"
+name = "KuvvetKazıklıkılıç"
 
 [vigor_glaive_132]
-name = "KuvvetKılıç"
+name = "KuvvetKazıklıkılıç"
 
 [vigor_glaive_133]
-name = "KuvvetKılıç"
+name = "KuvvetKazıklıkılıç"
 
 [vigor_glaive_134]
-name = "KuvvetKılıç"
+name = "KuvvetKazıklıkılıç"
 
 [vigor_glaive_135]
-name = "KuvvetKılıç"
+name = "KuvvetKazıklıkılıç"
 
 [vigor_glaive_136]
-name = "KuvvetKılıç"
+name = "KuvvetKazıklıkılıç"
 
 [vigor_glaive_137]
-name = "KuvvetKılıç"
+name = "KuvvetKazıklıkılıç"
 
 [vigor_glaive_138]
-name = "KuvvetKılıç"
+name = "KuvvetKazıklıkılıç"
 
 [vigor_glaive_139]
-name = "KuvvetKılıç"
+name = "KuvvetKazıklıkılıç"
 
 [vigor_glaive_140]
-name = "KuvvetKılıç"
+name = "KuvvetKazıklıkılıç"
 
 [wild_scythe]
 name = "VahşiTırpan"
@@ -3745,7 +3745,7 @@ name = "TamuTırpanı"
 name = "ÖfkeTırpan"
 
 [exorcist_s_scythe]
-name = "ÜfürükçüTırpanı"
+name = "RuhKovucuTırpanı"
 
 [wraith_scythe]
 name = "TayfTırpan"
@@ -3772,19 +3772,19 @@ name = "AlevTırpan"
 name = "AlevTırpan"
 
 [devourers_scythe_125]
-name = "SusanTırpan"
+name = "YutucuTırpan"
 
 [devourers_scythe_126]
-name = "SusanTırpan"
+name = "YutucuTırpan"
 
 [devourers_scythe_127]
-name = "SusanTırpan"
+name = "YutucuTırpan"
 
 [devourers_scythe_128]
-name = "SusanTırpan"
+name = "YutucuTırpan"
 
 [devourers_scythe_129]
-name = "SusanTırpan"
+name = "YutucuTırpan"
 
 [rippers_scythe]
 name = "YırtıcıTırpan"
@@ -3802,22 +3802,22 @@ name = "YıkımTırpan"
 name = "YıkımTırpan"
 
 [silence_scythe_135]
-name = "SağırTırpan"
+name = "SessizlikTırpanı"
 
 [silence_scythe_136]
-name = "SağırTırpan"
+name = "SessizlikTırpanı"
 
 [silence_scythe_137]
-name = "SağırTırpan"
+name = "SessizlikTırpanı"
 
 [silence_scythe_138]
-name = "SağırTırpan"
+name = "SessizlikTırpanı"
 
 [silence_scythe_139]
-name = "SağırTırpan"
+name = "SessizlikTırpanı"
 
 [silence_scythe_140]
-name = "SağırTırpan"
+name = "SessizlikTırpanı"
 
 [wood_poleaxe]
 name = "TahtaUzunbalta"
@@ -3859,7 +3859,7 @@ name = "ÇiçekUzunbalta"
 name = "ÇapaUzunbalta"
 
 [great_poleaxe]
-name = "HarikaUzunbalta"
+name = "UluUzunbalta"
 
 [mongo_poleaxe]
 name = "MongoUzunbalta"
@@ -3922,34 +3922,34 @@ name = "FetihUzunbalta"
 name = "FetihUzunbalta"
 
 [hawk_poleaxe_131]
-name = "DoğanBalta"
+name = "DoğanUzunbalta"
 
 [hawk_poleaxe_132]
-name = "DoğanBalta"
+name = "DoğanUzunbalta"
 
 [hawk_poleaxe_133]
-name = "DoğanBalta"
+name = "DoğanUzunbalta"
 
 [hawk_poleaxe_134]
-name = "DoğanBalta"
+name = "DoğanUzunbalta"
 
 [hawk_poleaxe_135]
-name = "DoğanBalta"
+name = "DoğanUzunbalta"
 
 [hawk_poleaxe_136]
-name = "DoğanBalta"
+name = "DoğanUzunbalta"
 
 [hawk_poleaxe_137]
-name = "DoğanBalta"
+name = "DoğanUzunbalta"
 
 [hawk_poleaxe_138]
-name = "DoğanBalta"
+name = "DoğanUzunbalta"
 
 [hawk_poleaxe_139]
-name = "DoğanBalta"
+name = "DoğanUzunbalta"
 
 [hawk_poleaxe_140]
-name = "DoğanBalta"
+name = "DoğanUzunbalta"
 
 [ratan_longhammer]
 name = "HezarenUzuntokmak"
@@ -3979,7 +3979,7 @@ name = "İblisUzuntokmak"
 name = "HayaletUzuntokmak"
 
 [great_long_hammer]
-name = "HarikaUzuntokmak"
+name = "UluUzuntokmak"
 
 [giant_long_hammer]
 name = "DevUzuntokmak"
@@ -4000,7 +4000,7 @@ name = "ÇelikUzuntokmak"
 name = "HızlıUzuntokmak"
 
 [shark_long_hammer]
-name = "KeskinUzuntokmak"
+name = "KöpekbalığıUzuntokmak"
 
 [gold_long_hammer]
 name = "AltınUzuntokmak"
@@ -4009,49 +4009,49 @@ name = "AltınUzuntokmak"
 name = "SivriUzuntokmak"
 
 [petal_long_hammer]
-name = "PetalUzuntokmak"
+name = "TaçyaprağıUzuntokmak"
 
 [boom_long_hammer]
-name = "SerenUzuntokmak"
+name = "GürlemeUzuntokmak"
 
 [heavy_long_hammer]
 name = "AğırUzuntokmak"
 
 [god_long_hammer_115]
-name = "HakUzuntokmak"
+name = "İlahiUzuntokmak"
 
 [god_long_hammer_120]
-name = "HakUzuntokmak"
+name = "İlahiUzuntokmak"
 
 [god_long_hammer_121]
-name = "HakUzuntokmak"
+name = "İlahiUzuntokmak"
 
 [god_long_hammer_122]
-name = "HakUzuntokmak"
+name = "İlahiUzuntokmak"
 
 [god_long_hammer_123]
-name = "HakUzuntokmak"
+name = "İlahiUzuntokmak"
 
 [god_long_hammer_124]
-name = "HakUzuntokmak"
+name = "İlahiUzuntokmak"
 
 [god_long_hammer_125]
-name = "HakUzuntokmak"
+name = "İlahiUzuntokmak"
 
 [god_long_hammer_126]
-name = "HakUzuntokmak"
+name = "İlahiUzuntokmak"
 
 [god_long_hammer_127]
-name = "HakUzuntokmak"
+name = "İlahiUzuntokmak"
 
 [god_long_hammer_128]
-name = "HakUzuntokmak"
+name = "İlahiUzuntokmak"
 
 [god_long_hammer_129]
-name = "HakUzuntokmak"
+name = "İlahiUzuntokmak"
 
 [god_long_hammer_130]
-name = "HakUzuntokmak"
+name = "İlahiUzuntokmak"
 
 [thunder_long_hammer_131]
 name = "ŞimşekliUzunTokmak"
@@ -4096,7 +4096,7 @@ name = "PüsküllüMızrak"
 name = "TırpanMızrak"
 
 [feather_spear]
-name = "DeriMızrak"
+name = "TüyMızrak"
 
 [pike]
 name = "Kargı"
@@ -4141,7 +4141,7 @@ name = "KaplanMızrak"
 name = "BaharMızrak"
 
 [lance]
-name = "Zıpkın"
+name = "Kargı"
 
 [dragon_spear]
 name = "EjderMızrak"
@@ -4222,7 +4222,7 @@ name = "TahtaAsa"
 name = "EğikAsa"
 
 [ironwood_wand]
-name = "DemirsopalıAsa"
+name = "DemirağaçAsa"
 
 [contend_wand_20]
 name = "SavaşçıAsa"
@@ -4231,7 +4231,7 @@ name = "SavaşçıAsa"
 name = "TiranAsa"
 
 [monk_wand]
-name = "KesisAsa"
+name = "KeşişAsa"
 
 [unit_wand]
 name = "BütünAsa"
@@ -4261,13 +4261,13 @@ name = "DemirAsa"
 name = "PirinçAsa"
 
 [mount_wand]
-name = "DuraçAsa"
+name = "DağAsa"
 
 [hound_wand]
 name = "TazıAsa"
 
 [exorcising_wand]
-name = "DefediciAsa"
+name = "RuhKovucuAsa"
 
 [tough_wand]
 name = "SertAsa"
@@ -4360,7 +4360,7 @@ name = "BronzTeber"
 name = "DemirTeber"
 
 [cross_halbert]
-name = "ÇarmıhTeber"
+name = "ÇaprazTeber"
 
 [fanged_halbert]
 name = "DişliTeber"
@@ -4612,7 +4612,7 @@ name = "HanzoKatana"
 name = "HanzoKatana"
 
 [willow_prayer_beads]
-name = "GökçeağacıTespih"
+name = "SöğütTespih"
 
 [bamboo_prayer_beads]
 name = "BambuTespih"
@@ -4667,13 +4667,13 @@ name = "ÖnseziTespihi"
 name = "EbediyetTespihi"
 
 [beads_of_perseverance]
-name = "IsrarTespihi"
+name = "AzimTespihi"
 
 [beads_of_concentration]
-name = "DerişimTespihi"
+name = "OdaklanmaTespihi"
 
 [beads_of_reflection]
-name = "HayalTespihi"
+name = "TefekkürTespihi"
 
 [beads_of_consciousness]
 name = "BilinçTespihi"
@@ -4712,7 +4712,7 @@ name = "ArhatTespihi"
 name = "ArhatTespihi"
 
 [beads_of_the_buddhas]
-name = "BudistTespihi"
+name = "BudaTespihi"
 
 [arhat_prayer_beads_131]
 name = "ArhatTespihi"
@@ -4751,7 +4751,7 @@ name = "ÇırakFlöre"
 name = "AcemiFlöre"
 
 [valor_rapier]
-name = "DeğerliFlöre"
+name = "YiğitlikFlöresi"
 
 [rock_rapier]
 name = "KayaFlöre"
@@ -4931,13 +4931,13 @@ name = "DalgaTabanca"
 name = "BaltaTabanca"
 
 [sorrow_pistol]
-name = "DertliTabanca"
+name = "KederTabanca"
 
 [wailing_pistol]
 name = "AğıtTabanca"
 
 [breaker_pistol]
-name = "MancanaTabanca"
+name = "KırıcıTabanca"
 
 [penetrator_pistol]
 name = "DeliciTabanca"
@@ -5278,11 +5278,11 @@ about = "Pek çok işte kullanılan, yüksek kaliteli kâğıt."
 
 [endless_love]
 name = "SonsuzAşk"
-about = "Havaifişek"
+about = "HavaiFişek"
 
 [my_wish]
 name = "Dileğim"
-about = "Havaifişek"
+about = "HavaiFişek"
 
 [soft_shield]
 name = "YumuşakKalkan"
@@ -5381,7 +5381,7 @@ name = "GökçeKalkan"
 name = "Dindirici"
 
 [resolutive]
-name = "Direncil"
+name = "Derman"
 
 [painkiller]
 name = "AğrıKesici"
@@ -5408,7 +5408,7 @@ name = "İyileşmeHapı"
 name = "RuhHapı"
 
 [panacea]
-name = "Panase"
+name = "BinDerdeDeva"
 
 [ginseng]
 name = "Ginseng"
@@ -5444,7 +5444,7 @@ name = "BombaOk"
 about = "Kalbi del"
 
 [mine_arrow]
-name = "MadenOk"
+name = "MayınOk"
 about = "Kalbi del"
 
 [fire_arrow]
@@ -5453,31 +5453,31 @@ about = "Yıldırım çağır"
 
 [blaze_arrow]
 name = "AlevOk"
-about = "Ateş Çağır"
+about = "Ateş çağır"
 
 [rocket_arrow]
 name = "RoketOk"
-about = "Ateş Çağır"
+about = "Ateş çağır"
 
 [powder_arrow]
 name = "BarutOk"
-about = "Ateş Çağır"
+about = "Ateş çağır"
 
 [poisonous_arrow]
 name = "ZehirliOk"
-about = "Düşmanı Zehirle"
+about = "Düşmanı zehirle"
 
 [cruel_arrow]
 name = "ZalimOk"
-about = "Düşmanı Zehirle"
+about = "Düşmanı zehirle"
 
 [tracing_arrow]
 name = "İzciOk"
-about = "Düşmanı Zehirle"
+about = "Düşmanı zehirle"
 
 [fatal_arrow]
 name = "ÖlümcülOk"
-about = "Düşmanı Zehirle"
+about = "Düşmanı zehirle"
 
 [icy_arrow]
 name = "BuzluOk"
@@ -5493,27 +5493,27 @@ about = "Düşmanı dondur"
 
 [twin_city_gate]
 name = "İkizŞehirGirişi"
-about = "Kendini İkiz Şehire ışınlamak için sağ tıkla"
+about = "İkiz Şehir'e ışınlanmak için sağ tıkla."
 
 [desert_city_gate]
 name = "ÇölŞehirGirişi"
-about = "Kendini Çöl Şehire ışınlamak için sağ tıkla"
+about = "Çöl Şehri'ne ışınlanmak için sağ tıkla."
 
 [ape_city_gate]
 name = "MaymunŞehirGirişi"
-about = "Kendini Maymun Dağına ışınlamak için sağ tıkla"
+about = "Maymun Dağı'na ışınlanmak için sağ tıkla."
 
 [castle_gate]
 name = "KaleGirişi"
-about = "Kendini Anka Kalesine ışınlamak için sağ tıkla"
+about = "Anka Kalesi'ne ışınlanmak için sağ tıkla."
 
 [bird_island_gate]
 name = "KuşAdasıGirişi"
-about = "Kendini Kuş Adasına ışınlamak için sağ tıkla"
+about = "Kuş Adası'na ışınlanmak için sağ tıkla."
 
 [black_dye]
 name = "SiyahBoya"
-about = "Saçını siyaha boyamak için kullan"
+about = "Saçını siyaha boyamak için kullan."
 
 [violet_dye]
 name = "MenekşeBoya"
@@ -5545,11 +5545,11 @@ about = "Dövme ekranında eşyaların kalitesini yükseltmek için kullanılır
 
 [emerald]
 name = "Zümrüt"
-about = "[Svy.70 Terfi] 70. seviyeye ulaştığında terfi için bu eşya gerekir. Çöldeki Dağ Canavarlarından topla."
+about = "[Sv. 70 Terfi] 70. seviyeye ulaştığında terfi için bu eşya gerekir. Çöldeki Dağ Canavarlarından topla."
 
 [moon_box]
 name = "AyKutusu"
-about = "Bir hediye almak için aç. Seviye 110’den terfi etmek için gerekli eşya."
+about = "Bir hediye almak için aç. 110. seviyede terfi etmek için gerekli eşya."
 
 [super_tortoise_gem]
 name = "SüperKaplumbağaCevheri"
@@ -5572,10 +5572,10 @@ name = "Altın"
 name = "AltınKülçe"
 
 [gold_handful]
-name = "AltınBar"
+name = "AltınKülçesi"
 
 [gold_pile]
-name = "AltınBarlar"
+name = "AltınKülçeleri"
 
 [maroon_steed]
 name = "BordoBinek"
@@ -5594,7 +5594,7 @@ name = "SiyahBinek"
 
 [riding_crop]
 name = "Kırbaç"
-about = "At üzerinde savaşmak ve attan düşürülme şansını en aza indirmek için giy."
+about = "At üzerinde savaşmak ve binekten düşürülme şansını azaltmak için kuşan."
 
 [performer_suit]
 name = "GösteriKıyafeti"
@@ -5603,17 +5603,17 @@ name = "GösteriKıyafeti"
 name = "BeyazAnka"
 
 [white_elegance]
-name = "BeyazZerafet"
+name = "BeyazZarafet"
 
 [white_celestial]
 name = "BeyazGökçe"
 
 [wedding_gown_white]
 name = "DüğünElbisesi"
-about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+about = "Hayatının en mutlu gününde, düğününde giy."
 
 [colorful_dress_white]
-name = "DüğünElbisesi"
+name = "RenkliElbise"
 
 [dark_wizard_white]
 name = "KaraBüyücü"
@@ -5624,28 +5624,28 @@ about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_white]
 name = "TienşenŞarkısı"
-about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+about = "Tanrı Dağları'nın eteklerinde yaşayan Uygur Türklerinin geleneksel giysisi."
 
 [royal_dignity_white]
-name = "AsilRütbe"
+name = "AsilVakar"
 about = "Qing Hanedanlığı mensuplarının resmi giysisi."
 
 [ugly_duck]
 name = "ÇirkinÖrdek"
-about = "Bir mavi ya da sarı papatya kadar narin ve hassas."
+about = "Mavi ya da sarı bir papatya kadar narin ve dokunaklı."
 
 [brown_phoenix]
 name = "KahverengiAnka"
 
 [brown_elegance]
-name = "KahverengiGökçe"
+name = "KahverengiZarafet"
 
 [brown_celestial]
-name = "SiyahAnka"
+name = "KahverengiGökçe"
 
 [wedding_gown_brown]
 name = "DüğünElbisesi"
-about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+about = "Hayatının en mutlu gününde, düğününde giy."
 
 [colorful_dress_brown]
 name = "RenkliElbise"
@@ -5659,24 +5659,24 @@ about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_brown]
 name = "TienşenŞarkısı"
-about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+about = "Tanrı Dağları'nın eteklerinde yaşayan Uygur Türklerinin geleneksel giysisi."
 
 [royal_dignity_brown]
-name = "AsilRütbe"
+name = "AsilVakar"
 about = "Qing Hanedanlığı mensuplarının resmi giysisi."
 
 [black_phoenix]
 name = "SiyahAnka"
 
 [black_elegance]
-name = "SiyahZerafet"
+name = "SiyahZarafet"
 
 [black_celestial]
 name = "SiyahGökçe"
 
 [wedding_gown_black]
 name = "DüğünElbisesi"
-about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+about = "Hayatının en mutlu gününde, düğününde giy."
 
 [colorful_dress_black]
 name = "RenkliElbise"
@@ -5690,24 +5690,24 @@ about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_black]
 name = "TienşenŞarkısı"
-about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+about = "Tanrı Dağları'nın eteklerinde yaşayan Uygur Türklerinin geleneksel giysisi."
 
 [royal_dignity_black]
-name = "AsilRütbe"
+name = "AsilVakar"
 about = "Qing Hanedanlığı mensuplarının resmi giysisi."
 
 [red_phoenix]
 name = "KırmızıAnka"
 
 [red_elegance]
-name = "KırmızıZerafet"
+name = "KırmızıZarafet"
 
 [red_celestial]
 name = "KırmızıGökçe"
 
 [wedding_gown_red]
 name = "DüğünElbisesi"
-about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+about = "Hayatının en mutlu gününde, düğününde giy."
 
 [colorful_dress_red]
 name = "RenkliElbise"
@@ -5721,24 +5721,24 @@ about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_red]
 name = "TienşenŞarkısı"
-about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+about = "Tanrı Dağları'nın eteklerinde yaşayan Uygur Türklerinin geleneksel giysisi."
 
 [royal_dignity_red]
-name = "AsilRütbe"
+name = "AsilVakar"
 about = "Qing Hanedanlığı mensuplarının resmi giysisi."
 
 [green_phoenix]
 name = "YeşilAnka"
 
 [green_elegance]
-name = "YeşilZerafet"
+name = "YeşilZarafet"
 
 [cyan_celestial]
 name = "SiyanGökçe"
 
 [wedding_gown_green]
 name = "DüğünElbisesi"
-about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+about = "Hayatının en mutlu gününde, düğününde giy."
 
 [colorful_dress_green]
 name = "RenkliElbise"
@@ -5752,24 +5752,24 @@ about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_green]
 name = "TienşenŞarkısı"
-about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+about = "Tanrı Dağları'nın eteklerinde yaşayan Uygur Türklerinin geleneksel giysisi."
 
 [royal_dignity_green]
-name = "AsilRütbe"
+name = "AsilVakar"
 about = "Qing Hanedanlığı mensuplarının resmi giysisi."
 
 [blue_phoenix]
 name = "MaviAnka"
 
 [blue_elegance]
-name = "MaviZerafet"
+name = "MaviZarafet"
 
 [blue_celestial]
 name = "MaviGökçe"
 
 [wedding_gown_blue]
 name = "DüğünElbisesi"
-about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+about = "Hayatının en mutlu gününde, düğününde giy."
 
 [colorful_dress_blue]
 name = "RenkliElbise"
@@ -5783,24 +5783,24 @@ about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_blue]
 name = "TienşenŞarkısı"
-about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+about = "Tanrı Dağları'nın eteklerinde yaşayan Uygur Türklerinin geleneksel giysisi."
 
 [royal_dignity_blue]
-name = "AsilRütbe"
+name = "AsilVakar"
 about = "Qing Hanedanlığı mensuplarının resmi giysisi."
 
 [purple_phoenix]
 name = "MorAnka"
 
 [purple_elegance]
-name = "MorZerafet"
+name = "MorZarafet"
 
 [purple_celestial]
 name = "MorGökçe"
 
 [wedding_gown_purple]
 name = "DüğünElbisesi"
-about = "Evliliğini kutlamak adına hayatındaki en sevinçli olay için bunu giy."
+about = "Hayatının en mutlu gününde, düğününde giy."
 
 [colorful_dress_purple]
 name = "RenkliElbise"
@@ -5814,22 +5814,22 @@ about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_purple]
 name = "TienşenŞarkısı"
-about = "Tanrı dağlarının eteklerinde yaşayan UYGUR Türklerinin geleneksel giysisi."
+about = "Tanrı Dağları'nın eteklerinde yaşayan Uygur Türklerinin geleneksel giysisi."
 
 [royal_dignity_purple]
-name = "AsilRütbe"
+name = "AsilVakar"
 about = "Qing Hanedanlığı mensuplarının resmi giysisi."
 
 [southof_cloud_white]
 name = "GüneyBulut"
-about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."
 
 [bonfire_night_white]
 name = "ŞenlikAteşi"
-about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+about = "Taciklerin şenlik ateşi yakılan tören gecelerinde giydiği giysi."
 
 [angelical_dress_white]
-name = "MelekotuElbise"
+name = "MelekElbisesi"
 about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
 
 [blue_dream_white]
@@ -5838,11 +5838,11 @@ about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
 
 [moon_orchid_white]
 name = "AyOrkidesi"
-about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+about = "Ay ışığında parlayan orkide gibi gizemli ve zarif."
 
 [feather_dress]
-name = "DeriElbise"
-about = "Kuştüyünden yapılmış. Bunu giydiğinde sanki uçan bir kuş gibi ince ve zarif hissedeceksin."
+name = "TüyElbise"
+about = "Tüylerden yapılmıştır. Giydiğinde uçuşan tüyler gibi ince ve zarif hissedersin."
 
 [heaven_scent_white]
 name = "CennetKokusu"
@@ -5850,7 +5850,7 @@ about = "Bunu giydiğinde hava mis gibi taze çiçek kokusuyla dolar."
 
 [cherry_blossom]
 name = "KirazÇiçeği"
-about = "Kiraz çiçeklerinin yağmur ve kardaki dansları gibi enfes"
+about = "Kiraz çiçeklerinin yağmur ve kardaki dansları gibi enfes."
 
 [dreamin_flowers_white]
 name = "DüşÇiçekleri"
@@ -5858,14 +5858,14 @@ about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en roma
 
 [southof_cloud_brown]
 name = "GüneyBulut"
-about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."
 
 [bonfire_night_brown]
 name = "ŞenlikAteşi"
-about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+about = "Taciklerin şenlik ateşi yakılan tören gecelerinde giydiği giysi."
 
 [angelical_dress_brown]
-name = "MelekotuElbise"
+name = "MelekElbisesi"
 about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
 
 [blue_dream_brown]
@@ -5874,7 +5874,7 @@ about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
 
 [moon_orchid_brown]
 name = "AyOrkidesi"
-about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+about = "Ay ışığında parlayan orkide gibi gizemli ve zarif."
 
 [heaven_scent_brown]
 name = "CennetKokusu"
@@ -5886,14 +5886,14 @@ about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en roma
 
 [southof_cloud_black]
 name = "GüneyBulut"
-about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."
 
 [bonfire_night_black]
 name = "ŞenlikAteşi"
-about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+about = "Taciklerin şenlik ateşi yakılan tören gecelerinde giydiği giysi."
 
 [angelical_dress_black]
-name = "MelekotuElbise"
+name = "MelekElbisesi"
 about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
 
 [blue_dream_black]
@@ -5902,7 +5902,7 @@ about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
 
 [moon_orchid_black]
 name = "AyOrkidesi"
-about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+about = "Ay ışığında parlayan orkide gibi gizemli ve zarif."
 
 [heaven_scent_black]
 name = "CennetKokusu"
@@ -5914,14 +5914,14 @@ about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en roma
 
 [southof_cloud_red]
 name = "GüneyBulut"
-about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."
 
 [bonfire_night_red]
 name = "ŞenlikAteşi"
-about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+about = "Taciklerin şenlik ateşi yakılan tören gecelerinde giydiği giysi."
 
 [angelical_dress_red]
-name = "MelekotuElbise"
+name = "MelekElbisesi"
 about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
 
 [blue_dream_red]
@@ -5930,7 +5930,7 @@ about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
 
 [moon_orchid_red]
 name = "AyOrkidesi"
-about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+about = "Ay ışığında parlayan orkide gibi gizemli ve zarif."
 
 [heaven_scent_red]
 name = "CennetKokusu"
@@ -5942,14 +5942,14 @@ about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en roma
 
 [southof_cloud_green]
 name = "GüneyBulut"
-about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."
 
 [bonfire_night_green]
 name = "ŞenlikAteşi"
-about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+about = "Taciklerin şenlik ateşi yakılan tören gecelerinde giydiği giysi."
 
 [angelical_dress_green]
-name = "MelekotuElbise"
+name = "MelekElbisesi"
 about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
 
 [blue_dream_green]
@@ -5958,7 +5958,7 @@ about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
 
 [moon_orchid_green]
 name = "AyOrkidesi"
-about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+about = "Ay ışığında parlayan orkide gibi gizemli ve zarif."
 
 [heaven_scent_green]
 name = "CennetKokusu"
@@ -5970,14 +5970,14 @@ about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en roma
 
 [southof_cloud_blue]
 name = "GüneyBulut"
-about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."
 
 [bonfire_night_blue]
 name = "ŞenlikAteşi"
-about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+about = "Taciklerin şenlik ateşi yakılan tören gecelerinde giydiği giysi."
 
 [angelical_dress_blue]
-name = "MelekotuElbise"
+name = "MelekElbisesi"
 about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
 
 [blue_dream_blue]
@@ -5986,7 +5986,7 @@ about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
 
 [moon_orchid_blue]
 name = "AyOrkidesi"
-about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+about = "Ay ışığında parlayan orkide gibi gizemli ve zarif."
 
 [heaven_scent_blue]
 name = "CennetKokusu"
@@ -5998,14 +5998,14 @@ about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en roma
 
 [southof_cloud_purple]
 name = "GüneyBulut"
-about = "Güney Bulutlarda yaşayan Jingpo milliyetinin geleneksel giysisi."
+about = "Bulutun Güneyi'nde yaşayan Jingpo halkının geleneksel giysisi."
 
 [bonfire_night_purple]
 name = "ŞenlikAteşi"
-about = "Tacik Milletinin bayram gecelerinde Şenlik Ateşinde giydiği giysi."
+about = "Taciklerin şenlik ateşi yakılan tören gecelerinde giydiği giysi."
 
 [angelical_dress_purple]
-name = "MelekotuElbise"
+name = "MelekElbisesi"
 about = "Bu giysi tatlı kızlar ve hoş delikanlılar için uygundur."
 
 [blue_dream_purple]
@@ -6014,7 +6014,7 @@ about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
 
 [moon_orchid_purple]
 name = "AyOrkidesi"
-about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+about = "Ay ışığında parlayan orkide gibi gizemli ve zarif."
 
 [heaven_scent_purple]
 name = "CennetKokusu"
@@ -6029,14 +6029,14 @@ name = "KumAkıncısı"
 
 [samurai_legacy]
 name = "SamurayMirası"
-about = "Soylu Samurayın mirası sana hem fiziksel yiğitlik hem de iyi görünüm bahşedecek!"
+about = "Soylu Samuray'ın mirası sana hem yiğitlik hem de göz alıcı bir görünüm kazandıracak!"
 
 [dusk_romance]
 name = "GölgeliAşk"
-about = "Bu güneş ışınları gibi ışıl ışıl parlar! Dizayn ortaya çıkmak üzere olan romantik bir hikayeyi ima eder..."
+about = "Güneş ışınları gibi parlar! Deseni henüz yaşanmamış romantik bir hikâyeyi fısıldar..."
 
 [right_star_suit]
-name = "SağYıldızKıyafeti"
+name = "AdaletYıldızıKıyafeti"
 about = "Bu giysi adalet ruhunu kusursuz temsil eder."
 
 [taekwondo_uniform]
@@ -6090,7 +6090,7 @@ about = "Erkekler için klasik Noel Baba kıyafeti, kadınlar için mor sıcacı
 
 [evernight]
 name = "SonsuzGece"
-about = "Cadılar Bayramı için özel bir giysi! Benzersiz tasarımı bunu Cadılar Bayramının en moda kostümü yapmıştır!"
+about = "Cadılar Bayramı için özel bir giysi! Benzersiz tasarımı onu Cadılar Bayramı'nın en moda kostümü yapar!"
 
 [punk_rocker]
 name = "PunkRocker"
@@ -6098,11 +6098,11 @@ about = "El yapımı bu giysi seni özel ve eşsiz kılar."
 
 [beach_suit]
 name = "PlajGiysisi"
-about = "Sınırlı. Giydiğinizde kendinizi güzel bir deniz kenarında güneşleniyormuş gibi rahatta hissedeceksiniz."
+about = "Sınırlı üretim. Giydiğinde güzel denizin karşısında tatlı güneşin tadını çıkarır gibi olursun."
 
 [evening_wear]
 name = "GeceGiysisi"
-about = "Erkek ve kadın için. Romantik gece maceralarınızın tümü için uygun şık bir giysi. Yüzde yüzi bir daha baktırabilir!"
+about = "Kadın ve erkek için. Romantik akşamların için zarif bir takım. Nereye gitsen başları çevireceksin!"
 
 [white_collar_suit]
 name = "BeyazYakaTakımı"
@@ -6110,7 +6110,7 @@ about = "Beyaz yakalı seçkinler için tasarlandı; zarafetini ve bilgeliğini 
 
 [spartans_pride]
 name = "SpartaGururu"
-about = "Müfrik antik savaşçılar, Spartanın savunucularının bronz zırhı."
+about = "Eski çağın en büyük savaşçılarının, Sparta savunucularının tunç zırhı!"
 
 [shanghai_blood_oath]
 name = "ŞanghayKanYemini"
@@ -6118,10 +6118,10 @@ about = "Şanghay'ın en iyi zamanıydı. Şanghay'ın en kötü zamanıydı."
 
 [spartans_pride_2]
 name = "SpartaGururu"
-about = "Müfrik antik savaşçılar, Spartanın savunucularının bronz zırhı."
+about = "Eski çağın en büyük savaşçılarının, Sparta savunucularının tunç zırhı!"
 
 [family_business]
-name = "ShanghaiÇetesiGiysisi"
+name = "ÖlümlüDünya"
 about = "Ailelerin yeraltı dünyası için kapıştığı yılları hatırlatır."
 
 [phoenix_gown]
@@ -6133,7 +6133,7 @@ name = "KırlangıçKaftan"
 about = "Saray dansçıları için özel kaftan. İlhamının kırlangıç-kuyruk kelebekten alındığı söylenir."
 
 [white_celestial_2]
-name = "BeyazSemavi"
+name = "BeyazGökçe"
 
 [wedding_gown_2]
 name = "Gelinlik"
@@ -6145,7 +6145,7 @@ about = "Miao stili güzel bir giysi."
 
 [warlock_robe]
 name = "BüyücüKaftanı"
-about = "Gizemli aurası olan batı büyücüleri kaftanı. Üzerinde giydiğin zaman mistik bir güç ile korunmaya başlayacaksın."
+about = "Gizemli aurası olan batı büyücüleri kaftanı. Üzerine giydiğinde mistik bir güç seni korur."
 
 [mongolian_dress]
 name = "MoğolKıyafeti"
@@ -6156,15 +6156,15 @@ name = "UygurElbisesi"
 about = "Uygur tarzı güzel bir giysi."
 
 [manchu_dress_garment]
-name = "MancuKıyafeti"
-about = "Mancu stili güzel bir giysi."
+name = "MançuKıyafeti"
+about = "Mançu tarzı güzel bir giysi."
 
 [korean_dress]
-name = "KoreceElibise"
+name = "KoreElbisesi"
 about = "Kore stili güzel bir giysi."
 
 [brown_celestial_2]
-name = "KahverengiSemavi"
+name = "KahverengiGökçe"
 
 [celetial_robe]
 name = "GökçeKaftan"
@@ -6177,7 +6177,7 @@ name = "KızılAnka"
 name = "KırmızıZarafet"
 
 [red_celestial_2]
-name = "KırmızıSemavi"
+name = "KırmızıGökçe"
 
 [green_phoenix_2]
 name = "YeşilAnka"
@@ -6186,10 +6186,10 @@ name = "YeşilAnka"
 name = "YeşilZarafet"
 
 [cyan_celestial_2]
-name = "CamgöbeğiSemavi"
+name = "SiyanGökçe"
 
 [blue_celestial_2]
-name = "MaviSemavi"
+name = "MaviGökçe"
 
 [phoenix_gown_2]
 name = "AnkaElbisesi"
@@ -6200,7 +6200,7 @@ name = "KırlangıçKaftan"
 about = "Eski saray dans giysilerinin desenini taşıyan görkemli bir kıyafet!"
 
 [purple_celestial_2]
-name = "MorSemavi"
+name = "MorGökçe"
 
 [southof_cloud_2]
 name = "BulutunGüneyi"
@@ -6220,11 +6220,11 @@ about = "Sadece hoş kadınlar için, lüks mavi ipek yapımı."
 
 [moon_orchid_2]
 name = "AyOrkidesi"
-about = "Ayışığında parlayan orkide gibi gizemli ve zarif"
+about = "Ay ışığında parlayan orkide gibi gizemli ve zarif."
 
 [feather_dress_2]
-name = "DeriElbise"
-about = "Kuştüyünden yapılmış. Bunu giydiğinde sanki uçan bir kuş gibi ince ve zarif hissedeceksin."
+name = "TüyElbise"
+about = "Tüylerden yapılmıştır. Giydiğinde uçuşan tüyler gibi ince ve zarif hissedersin."
 
 [heaven_scent_2]
 name = "CennetKokusu"
@@ -6232,15 +6232,15 @@ about = "Bunu giydiğinde hava mis gibi taze çiçek kokusuyla dolar."
 
 [cherry_blossom_2]
 name = "KirazÇiçeği"
-about = "Kiraz çiçeklerinin yağmur ve kardaki dansları gibi enfes"
+about = "Kiraz çiçeklerinin yağmur ve kardaki dansları gibi enfes."
 
 [dreamin_flowers_2]
 name = "DüşÇiçekleri"
 about = "Aşığıyla çiçeklerin içinde hayal kurmak bir kadın için en romantik şeydir."
 
 [peking_general]
-name = "PekinGeneralı"
-about = "Pekin operasının en saygın generalı için özel görkemli kıyafet."
+name = "PekinGenerali"
+about = "Yalnızca Pekin operasının en saygın generallerine yaraşır, muhteşem bir kıyafet."
 
 [monkey_king_gown]
 name = "MaymunKralKaftanı"
@@ -6248,10 +6248,10 @@ about = "Gök İmparatoru'nun Maymun Kral'a verdiği kaftan örnek alınarak yap
 
 [golden_storm]
 name = "AltınFırtına"
-about = "Sınırlı eşya. Güzel Maymun Kral, deniz altı sarayında kargaşa çıkardıktan sonra elde ettiği bir giysidir."
+about = "Sınırlı üretim. Yakışıklı Maymun Kral'ın deniz altı sarayında kargaşa çıkarırken elde ettiği giysidir."
 
 [featered_robe]
-name = "ÖzelKaftan"
+name = "TüylüKaftan"
 about = "Sınırlı eşya. Tavus Kuşu Tüyü ile süslenmiş bu giysi, cesaret ve gurur sembolüdür."
 
 [beach_suit_2]
@@ -6259,7 +6259,7 @@ name = "PlajKıyafeti"
 about = "Kumsalda giy; güneşin ve güzel denizin tadını çıkar."
 
 [pure_punk]
-name = "SafPank"
+name = "SafPunk"
 about = "Sınırlı eşya. Bu giysi Hayır demeye cesaret edebilenler için hazırlanmıştır."
 
 [armorof_holy_light]
@@ -6280,8 +6280,8 @@ name = "KadimGeneral"
 about = "Yenilmez güce sahip olanlar için özel bir giysi."
 
 [blood_thirst]
-name = "Kana-susan"
-about = "Giydiğinizde zarafet, cazibe ve gizem duygusuna dalacaksınız."
+name = "KanaSusamış"
+about = "Giydiğinde zarafet, cazibe ve gizem hissedersin."
 
 [christmas_garment]
 name = "NoelGiysisi"
@@ -6289,15 +6289,15 @@ about = "Noel'in olmazsa olmazı sevimli bir giysi."
 
 [anniversary_suit_female]
 name = "YıldönümüKıyafeti(Kadın)"
-about = "Sınırlı üretim. 9. yıldönümüne özel yapıldı."
+about = "Sınırlı üretim. 9. yıl dönümüne özel yapıldı."
 
 [graceful_beauty]
 name = "NazlıGüzel"
-about = "Bu giysi kadınların nezaketini tamamıyla sergiler."
+about = "Bu giysi bir hanımın zarafetini bütünüyle sergiler."
 
 [anniversary_suit_female_2]
 name = "YıldönümüKıyafeti(Kadın)"
-about = "Sınırlı üretim. 9. yıldönümüne özel yapıldı."
+about = "Sınırlı üretim. 9. yıl dönümüne özel yapıldı."
 
 [sober_dark]
 name = "AğırbaşlıKaranlık"
@@ -6332,7 +6332,7 @@ name = "GörkemliPeriMasalı"
 about = "VIP6 kahramanlara sunulur. Görkemli tüylerden yapılan bu giysi büyük kahramanların zarafetini gösterir."
 
 [right_star_suit_2]
-name = "SağYıldızKıyafeti"
+name = "AdaletYıldızıKıyafeti"
 about = "Bu giysi adalet ruhunu kusursuz temsil eder."
 
 [blood_thirst_2]
@@ -6530,7 +6530,7 @@ about = "Kızılderili tarzında özel bir giysi."
 
 [wizard_robe]
 name = "BüyücüKaftanı"
-about = "Kadim büyücü sözleri işlenmiş bir kaftan."
+about = "Üzerine kadim büyüler işlenmiş bir kaftan."
 
 [golden_dream]
 name = "AltınDüş"
@@ -6572,7 +6572,7 @@ name = "İyiŞans"
 
 [dreamy_fairy_suit]
 name = "HayalciPeri"
-about = "Bu nadir giysi, antik peri masallarında adı geçen antik kumaştan yapılmıştır. Hayalini gerçekleştirmek için giy!"
+about = "Bu nadir giysi, kadim peri masallarından ve en yumuşak kumaştan dokunmuştur. Hayalini başlatmak için giy!"
 
 [dreamy_fairy_suit_2]
 name = "HayalPerisiGiysisi"
@@ -6580,15 +6580,15 @@ about = "Bu nadir giysi, antik peri masallarına göre ve en yumuşak kumaşlard
 
 [anniversary_suit_male]
 name = "YıldönümüKıyafeti(Erkek)"
-about = "Sınırlı üretim. 9. yıldönümüne özel yapıldı."
+about = "Sınırlı üretim. 9. yıl dönümüne özel yapıldı."
 
 [assassin_suit]
-name = "SuikastForması"
-about = "Acımasız katillere özel çekici bir giysi."
+name = "SuikastçıKıyafeti"
+about = "Acımasız bir katile yaraşan havalı bir giysi."
 
 [anniversary_suit_male_2]
 name = "YıldönümüKıyafeti(Erkek)"
-about = "Sınırlı üretim. 9. yıldönümüne özel yapıldı."
+about = "Sınırlı üretim. 9. yıl dönümüne özel yapıldı."
 
 [beggars_rags]
 name = "DilenciPaçavrası"
@@ -6624,14 +6624,14 @@ about = "Okul günlerini hatırlatan ekose desenli, derli toplu bir kıyafet."
 
 [wizard_robe_2]
 name = "BüyücüKaftanı"
-about = "Kadim büyücü sözleri işlenmiş bir kaftan."
+about = "Üzerine kadim büyüler işlenmiş bir kaftan."
 
 [frost_wizard]
 name = "AyazBüyücüsü"
 
 [wizard_robe_3]
 name = "BüyücüKaftanı"
-about = "Kadim büyücü sözleri işlenmiş bir kaftan."
+about = "Üzerine kadim büyüler işlenmiş bir kaftan."
 
 [fox_spirit]
 name = "TilkiRuhu"
@@ -6653,7 +6653,7 @@ about = "Okul günlerini hatırlatan ekose desenli, derli toplu bir kıyafet."
 
 [color_of_wind]
 name = "RüzgarınRengi"
-about = "Yıldönümüne özel bir giysi. Her şey için teşekkürler."
+about = "Yıl dönümüne özel bir giysi. Her şey için teşekkürler."
 
 [cogsofthe_heart]
 name = "KalbinÇarkları"
@@ -6669,7 +6669,7 @@ about = "Onurlu kazananlar için özenle dikilmiş bir giysi. Evet, kazanan her 
 
 [wizard_robe_4]
 name = "BüyücüKaftanı"
-about = "Kadim büyücü sözleri işlenmiş bir kaftan."
+about = "Üzerine kadim büyüler işlenmiş bir kaftan."
 
 [beggars_rags_3]
 name = "DilenciPaçavrası"
@@ -6681,11 +6681,11 @@ about = "Artık okulda olmasan da bu taze kampüs havası seni her gün moda tut
 
 [broom]
 name = "Süpürge"
-about = "Uzun bir elliği olan normal bir süpürgedir."
+about = "Uzun saplı sıradan bir süpürge."
 
 [blue_guitar]
 name = "MaviGitar"
-about = "Şarkıcılar için bir gereklilik olan mavi bir gitar."
+about = "Şarkıcıların olmazsa olmazı mavi bir gitar."
 
 [iron_will_flag]
 name = "DemirİradeBayrağı"
@@ -6693,7 +6693,7 @@ about = "Demir iradeliler için."
 
 [dragon_bone]
 name = "EjderKemiği"
-about = "Bir demir kadar sert olan bir ejder kemiği."
+about = "Demir gibi sert bir ejder kemiği."
 
 [oar]
 name = "Kürek"
@@ -6701,19 +6701,19 @@ about = "Birinci sınıf maundan yapılmış bir kürek."
 
 [pipa]
 name = "Pipa"
-about = "İkiz Şehrin bir geleneksel müzik enstrümanı."
+about = "İkiz Şehir'in geleneksel çalgısı."
 
 [palm_leaf_fan]
-name = "PalYapYelpaze"
+name = "PalmiyeYelpazesi"
 about = "Palmiye yapraklarından yapılmış narin ve güzel bir yelpaze."
 
 [iron_shovel]
 name = "DemirKürek"
-about = "Demir bir kürek kışın karların arasından yol açmanız gerektiğinde kullanışlı olabilir."
+about = "Kışın karda yol açmak gerektiğinde demir bir kürek işine yarar."
 
 [frozen_tuna]
 name = "DonmuşTonBalığı"
-about = "Kuş Adasından ilginç şekilli bir TonBalığı."
+about = "Kuş Adası'ndan gelen tuhaf biçimli bir ton balığı."
 
 [ice_stick]
 name = "BuzSopası"
@@ -6721,11 +6721,11 @@ about = "İlginç bir çubuk. Belki bununla buz hokeyi oynarsın."
 
 [broom_2]
 name = "Süpürge"
-about = "Uzun bir elliği olan normal bir süpürgedir"
+about = "Uzun saplı sıradan bir süpürge."
 
 [blue_guitar_2]
 name = "MaviGitar"
-about = "Şarkıcılar için bir gereklilik olan mavi bir gitar."
+about = "Şarkıcıların olmazsa olmazı mavi bir gitar."
 
 [iron_will_flag_2]
 name = "DemirİradeBayrağı"
@@ -6733,27 +6733,27 @@ about = "Demir iradeliler için."
 
 [dragon_bone_2]
 name = "EjderKemiği"
-about = "Bir demir kadar sert olan bir ejder kemiği."
+about = "Demir gibi sert bir ejder kemiği."
 
 [oar_2]
 name = "Kürek"
 about = "Birinci sınıf maundan yapılmış bir kürek."
 
 [pipa_2]
-name = "Berbap"
-about = "İkiz Şehrin bir geleneksel müzik enstrümanı."
+name = "Pipa"
+about = "İkiz Şehir'in geleneksel çalgısı."
 
 [palm_leaf_fan_2]
-name = "PalYapYelpaze"
+name = "PalmiyeYelpazesi"
 about = "Palmiye yapraklarından yapılmış narin ve güzel bir yelpaze."
 
 [iron_shovel_2]
 name = "DemirKürek"
-about = "Demir bir kürek kışın karların arasından yol açmanız gerektiğinde kullanışlı olabilir."
+about = "Kışın karda yol açmak gerektiğinde demir bir kürek işine yarar."
 
 [frozen_tuna_2]
-name = "CamitTuna"
-about = "Kuş Adasından ilginç şekilli bir TonBalığ."
+name = "DonmuşTonBalığı"
+about = "Kuş Adası'ndan gelen tuhaf biçimli bir ton balığı."
 
 [ice_stick_2]
 name = "BuzSopası"
@@ -6792,7 +6792,7 @@ name = "DemirKürek"
 about = "Kışın karda yol açmak gerektiğinde demir bir kürek işine yarar."
 
 [frozen_tuna_3]
-name = "DonmuşOrkinos"
+name = "DonmuşTonBalığı"
 about = "Kuş Adası'ndan gelen tuhaf biçimli bir orkinos."
 
 [ice_stick_3]
@@ -6800,24 +6800,24 @@ name = "BuzSopası"
 about = "Tuhaf bir sopa. Belki onunla buz hokeyi oynayabilirsin."
 
 [vikings_flag]
-name = "KorsanBayrağı"
+name = "VikingBayrağı"
 about = "Bir zamanlar Vikinglere aitti."
 
 [black_pearl_flag]
 name = "SiyahİnciBayrağı"
-about = "Siyah İncilere ait bir bayraktır."
+about = "Siyah İnci'nin bayrağıydı."
 
 [crazy_jacks_flag]
-name = "ÇılgınJakBayrağı"
+name = "ÇılgınJackBayrağı"
 about = "Gücünü sadece gerçek korsanlar biliyor."
 
 [captain_kidds_flag]
-name = "KaptanKidBayrağı"
-about = "Meşhur Kaptan Kid bir zamanlar gemisinde kullanmış bayrak."
+name = "KaptanKiddBayrağı"
+about = "Ünlü Kaptan Kidd bir zamanlar gemisinde bu bayrağı kullandı."
 
 [drakes_flag]
 name = "DrakeBayrağı"
-about = "Drake denizleri fethederken gemisinde işbu bayrak vardı."
+about = "Drake bu bayrağın altında denizlere hükmetti."
 
 [vikings_flag_2]
 name = "VikingBayrağı"
@@ -6867,7 +6867,7 @@ name = "ÖzelKürek"
 
 [wrench]
 name = "İngilizAnahtarı"
-about = "Ağır bir İngilizAnahtarı. Belki vurmak için kullanırsın."
+about = "Ağır bir İngiliz anahtarı."
 
 [wooden_club]
 name = "TahtaGürz"
@@ -6878,11 +6878,11 @@ name = "Şemsiye"
 about = "Kırılmayan bir şemsiye aynı zamanda seni kuru da tutan gizli bir silahtır."
 
 [blowfish]
-name = "KirpiBalığı"
-about = "Çölün üzerinde parlak güneşışığında kurutulan Kirpi Balığı bir demir kadar sert olduğu için iyi bir silah olabilir."
+name = "BalonBalığı"
+about = "Çöl güneşinde kurutulmuş balon balığı demir gibi sert olduğundan iyi bir silahtır."
 
 [feather_duster]
-name = "DeriBez"
+name = "TüySüpürge"
 
 [spatula]
 name = "Spatula"
@@ -6897,7 +6897,7 @@ name = "Olta"
 name = "Tava"
 
 [handbag]
-name = "Elçantası"
+name = "ElÇantası"
 
 [backpack]
 name = "SırtÇantası"
@@ -6909,19 +6909,19 @@ name = "SporÇanta"
 name = "Tavşan"
 
 [good_evening_bear]
-name = "Ayıcık"
+name = "İyiAkşamlarAyısı"
 
 [rod]
-name = "Dayakçı"
+name = "Değnek"
 
 [clap]
-name = "Şaplak"
+name = "Alkış"
 
 [heavy_hammer]
 name = "AğırTokmak"
 
 [light_saber]
-name = "İnceKılıç"
+name = "IşıkPalası"
 about = "Bu ışıltılı pala çevrendeki gözleri üzerine çeker."
 
 [tennis_racket]
@@ -6932,7 +6932,7 @@ name = "MaymunŞehirButu"
 
 [wrench_2]
 name = "İngilizAnahtarı"
-about = "Ağır bir İngilizAnahtarı."
+about = "Ağır bir İngiliz anahtarı."
 
 [wooden_club_2]
 name = "TahtaGürz"
@@ -6943,11 +6943,11 @@ name = "Şemsiye"
 about = "Kırılmayan bir şemsiye aynı zamanda seni kuru da tutan gizli bir silahtır."
 
 [blowfish_2]
-name = "KirpiBalığı"
-about = "Çölün üzerinde parlak güneşışığında kurutulan Kirpi Balığı bir demir kadar sert olduğu için iyi bir silah olabilir."
+name = "BalonBalığı"
+about = "Çöl güneşinde kurutulmuş balon balığı demir gibi sert olduğundan iyi bir silahtır."
 
 [feather_duster_2]
-name = "DeriBez"
+name = "TüySüpürge"
 
 [spatula_2]
 name = "Spatula"
@@ -6974,19 +6974,19 @@ name = "SporÇanta"
 name = "Tavşan"
 
 [good_evening_bear_2]
-name = "Ayıcık"
+name = "İyiAkşamlarAyısı"
 
 [rod_2]
-name = "Dayakçı"
+name = "Değnek"
 
 [clap_2]
-name = "Şaplak"
+name = "Alkış"
 
 [heavy_hammer_2]
 name = "AğırTokmak"
 
 [light_saber_2]
-name = "İnceKılıç"
+name = "IşıkPalası"
 
 [tennis_racket_2]
 name = "TenisRaketi"
@@ -7008,20 +7008,20 @@ name = "KarayipBayrağı"
 about = "Ünlü korsan bayraklarından biri."
 
 [blackbeards_flag]
-name = "SiyahbıyıkBayrağı"
+name = "KaraSakalBayrağı"
 about = "Bir zamanlar kötü Kara Sakal'a aitti."
 
 [pirate_kings_flag]
-name = "KralKorsanBayrağı"
+name = "KorsanKralBayrağı"
 about = "Gücünü sadece gerçek korsanlar biliyor."
 
 [captain_morgans_flag]
 name = "KaptanMorganBayrağı"
-about = "Meşhur Kaptan Morgan bir zamanlar gemisinde kullanmış bayrak."
+about = "Ünlü Kaptan Morgan bir zamanlar gemisinde bu bayrağı kullandı."
 
 [eriks_flag]
 name = "ErikBayrağı"
-about = "Kırmızı Erik denizleri fethederken gemisinde işbu bayrak vardı."
+about = "Kızıl Erik bu bayrağın altında denizlere hükmetti."
 
 [wrench_3]
 name = "İngilizAnahtarı"
@@ -7086,7 +7086,7 @@ about = "Bu ışıltılı pala çevrendeki gözleri üzerine çeker."
 name = "TenisRaketi"
 
 [ape_city_ham_3]
-name = "MaymunŞehirJambonu"
+name = "MaymunŞehirButu"
 
 [caribbean_flag_2]
 name = "KarayipBayrağı"
@@ -7118,7 +7118,7 @@ about = "Bu ışıltılı pala çevrendeki gözleri üzerine çeker."
 
 [cunning_spirit]
 name = "KurnazRuh"
-about = "Bir zamanlar göklerdeki bir sığır ruhuna aitti."
+about = "Bir zamanlar göklerdeki bir boğa ruhuna aitti."
 
 [cloud_dragon]
 name = "BulutEjderi"
@@ -7160,7 +7160,7 @@ name = "RakunRaket"
 name = "UltraRaket"
 
 [wooden_bow]
-name = "Sapan"
+name = "TahtaYay"
 
 [love_bow]
 name = "AşkYayı"
@@ -7177,13 +7177,13 @@ name = "GüçYayı"
 
 [conqueror_bow]
 name = "FatihYayı"
-about = "Giy ve içindeki fetih tutkusunu uyandır."
+about = "Kuşan ve içindeki fetih tutkusunu uyandır."
 
 [wooden_bow_2]
-name = "Sapan"
+name = "TahtaYay"
 
 [love_bow_2]
-name = "AşıkYayı"
+name = "AşkYayı"
 
 [sea_horse_2]
 name = "DenizAtı"
@@ -7208,7 +7208,7 @@ name = "Arp"
 about = "Hem zarif bir arp hem keskin bir silah."
 
 [force_bow_3]
-name = "KudretYayı"
+name = "GüçYayı"
 
 [harp_4]
 name = "Arp"
@@ -7218,7 +7218,7 @@ about = "Hem zarif bir arp hem keskin bir silah."
 name = "DenizAtı"
 
 [wok]
-name = "DerinTava"
+name = "ÇinTavası"
 
 [turtle_shell]
 name = "KaplumbağaKabuğu"
@@ -7230,18 +7230,18 @@ name = "AşkKalkanı"
 name = "AyÇiçeği"
 
 [wheel]
-name = "Dümen"
+name = "Tekerlek"
 
 [puzzle_shield]
-name = "HayretKalkan"
-about = "Göz yorucu bir yüz çizili tahta kalkan."
+name = "BilmeceKalkan"
+about = "Üzerinde şaşkın bir yüz çizili tahta kalkan."
 
 [beard_mask]
 name = "SakallıMaske"
 about = "Bu maske doğruluk hissi verir ve kötü ruhları kovar."
 
 [wok_2]
-name = "DerinTava"
+name = "ÇinTavası"
 
 [turtle_shell_2]
 name = "KaplumbağaKabuğu"
@@ -7253,7 +7253,7 @@ name = "AşkKalkanı"
 name = "AyÇiçeği"
 
 [wheel_2]
-name = "Dümen"
+name = "Tekerlek"
 
 [arcane_shield]
 name = "GizemliKalkan"
@@ -7275,7 +7275,7 @@ name = "Tekerlek"
 name = "BilmeceKalkan"
 
 [frozen_tuna_4]
-name = "DonmuşOrkinos"
+name = "DonmuşTonBalığı"
 about = "Kuş Adası'ndan gelen tuhaf biçimli bir orkinos."
 
 [ice_stick_4]
