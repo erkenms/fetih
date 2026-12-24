@@ -900,7 +900,8 @@ impl World {
 
     /// Says one of `key`'s lines, `chance` times in a hundred, unless it just spoke.
     pub(super) fn say(&mut self, id: u32, key: &str, chance: u32, now: f64) {
-        if now < self.monsters[&id].duty.hushed || self.below(100) >= chance {
+        let m = &self.monsters[&id];
+        if m.hp == 0 || now < m.duty.hushed || self.below(100) >= chance {
             return;
         }
         self.duty(id).hushed = now + HUSH_MS;

@@ -571,6 +571,7 @@ impl Monster {
                 *still = end;
             }
             if hp == 0 {
+                self.bubble = None;
                 self.poison = None;
                 self.black_spot_until = 0.0;
             }
@@ -622,6 +623,7 @@ impl Monster {
         } else {
             self.model.clip(vfs, db, DIE);
             self.act = Act::Dead { since: now };
+            self.bubble = None;
             self.poison = None;
             self.black_spot_until = 0.0;
         }
@@ -718,6 +720,7 @@ impl Monster {
                             now
                         };
                         self.act = Act::Dead { since };
+                        self.bubble = None;
                         self.poison = None;
                         self.black_spot_until = 0.0;
                     } else if let Some(land) = land_action {

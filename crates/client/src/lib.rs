@@ -5162,14 +5162,16 @@ impl Game {
         let hung = |head: Vec2| Vec2::new(head.x - snap(bar.x * dpi / 2.0), head.y);
         if !hide_tags {
             let hero = &self.hero;
-            let hero = (&self.ui.chat_bubble, hero.bubble_world_pos(), hero.dir());
+            let hero =
+                (!hero.dead()).then(|| (&self.ui.chat_bubble, hero.bubble_world_pos(), hero.dir()));
             let peers = (self.online.peers.iter())
+                .filter(|p| !p.hero.dead())
                 .map(|p| (&p.bubble, p.hero.bubble_world_pos(), p.hero.dir()));
-            let monsters = self.monsters.iter().map(|m| {
+            let monsters = self.monsters.iter().filter(|m| m.alive()).map(|m| {
                 let head = m.pos - Vec2::new(0.0, m.lift + m.height());
                 (&m.bubble, head, m.dir())
             });
-            for (bubble, head, dir) in std::iter::once(hero).chain(peers).chain(monsters) {
+            for (bubble, head, dir) in hero.into_iter().chain(peers).chain(monsters) {
                 self.ui.speech_bubble(
                     gfx,
                     &mut self.ui_frame,
