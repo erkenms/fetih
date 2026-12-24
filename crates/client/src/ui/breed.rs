@@ -298,7 +298,16 @@ impl Ui {
             if effects.period(vfs, WON).is_some_and(|p| age < p) {
                 // Made for a box of 64.
                 let scale = BOX / 64.0;
-                effects.draw_screen(vfs, pen.gfx, pen.f, WON, major_at, Vec2::splat(scale), age, false);
+                effects.draw_screen(
+                    vfs,
+                    pen.gfx,
+                    pen.f,
+                    WON,
+                    major_at,
+                    Vec2::splat(scale),
+                    age,
+                    false,
+                );
             } else if let Some(b) = &mut self.breed {
                 b.won_at = None;
             }
