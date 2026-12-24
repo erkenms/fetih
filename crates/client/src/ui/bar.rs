@@ -218,7 +218,6 @@ impl Ui {
     }
 
     /// A key's letter in the bottom left corner of a slot at `at`, `height` tall.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn bar_key(
         &self,
         pen: &mut Pen,

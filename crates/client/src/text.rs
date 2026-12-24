@@ -342,7 +342,6 @@ impl Font {
     }
 
     /// Writes `s` at `size` px with its top left at `pos`, rasterized for `dpi`.
-    #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
         gfx: &mut Gfx,

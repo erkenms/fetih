@@ -12,7 +12,6 @@ pub const HEAL: u32 = 2;
 /// Every monster within `range` of the hero, or of the cell aimed at with target flag 4.
 pub const AREA: u32 = 5;
 pub const AT_CELL: u32 = 4;
-pub const CORPSE_TARGET: u32 = 64;
 /// Every monster within `distance` of the hero and within a fan toward the cell aimed at.
 pub const FAN: u32 = 4;
 /// A status on the hero, or on a target when `target` is 0 or 64.

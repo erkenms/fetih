@@ -974,7 +974,6 @@ impl Hero {
 
     /// Swings as `action`, facing `aim` degrees, the next swing `gap` ms off: the clip strikes
     /// as the blow lands and ends by the next. Returns when it lands.
-    #[allow(clippy::too_many_arguments)]
     pub fn swing(
         &mut self,
         now: f64,
@@ -1024,7 +1023,6 @@ impl Hero {
 
     /// A spell's motion toward `target`, its clip at its own pace but for a quicker draw of the
     /// bow; it holds the hero for `root` ms. Returns how long it takes.
-    #[allow(clippy::too_many_arguments)]
     pub fn cast(
         &mut self,
         now: f64,
@@ -1066,7 +1064,6 @@ impl Hero {
         matches!(self.act, Act::Jump { action, .. } if action != JUMP)
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn displace(
         &mut self,
         cell: IVec2,
@@ -1110,7 +1107,6 @@ impl Hero {
 
     /// Dashes smoothly to `to` while playing `action` (Blade Tempest, `CRole::SwordRush`),
     /// facing `aim` and leaping over what stands between the cells of `leap`.
-    #[allow(clippy::too_many_arguments)]
     pub fn dash(
         &mut self,
         now: f64,

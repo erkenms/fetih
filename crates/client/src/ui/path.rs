@@ -355,7 +355,6 @@ impl Ui {
     }
 
     /// A place to go: lit under the mouse, if that's `live`, and while the hero goes there.
-    #[allow(clippy::too_many_arguments)]
     fn path_place(&mut self, pen: &mut Pen, key: String, row: &Row, at: Vec2, live: bool) {
         let size = Vec2::new(WIDTH, ROW);
         let lit = live && crate::kit::inside(self.mouse, at, size)
@@ -366,7 +365,6 @@ impl Ui {
         self.touch(key, at, size, true);
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn path_words(&self, pen: &mut Pen, at: Vec2, name: &str, detail: &str, color: [f32; 4]) {
         let (left, mut right) = WORDS;
         if !detail.is_empty() {

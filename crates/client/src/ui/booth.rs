@@ -348,7 +348,6 @@ impl Ui {
     }
 
     /// A small window over the stall's middle that asks for one line.
-    #[allow(clippy::too_many_arguments)]
     fn booth_prompt(
         &mut self,
         pen: &mut Pen,

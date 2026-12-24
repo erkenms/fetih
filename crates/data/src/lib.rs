@@ -1295,7 +1295,7 @@ impl Tree {
     pub fn start(&self, class: &str) -> usize {
         self.nodes
             .iter()
-            .position(|n| n.kind == NodeKind::Start(class.into()))
+            .position(|n| matches!(&n.kind, NodeKind::Start(key) if key == class))
             .expect("every class has a start")
     }
 }
@@ -1423,7 +1423,7 @@ fn load_tree(
     for class in classes {
         let starts = nodes
             .iter()
-            .filter(|n| n.kind == NodeKind::Start(class.key.clone()))
+            .filter(|n| matches!(&n.kind, NodeKind::Start(key) if key == &class.key))
             .count();
         if starts != 1 {
             return Err(format!("tree.toml: {} starts {starts} times", class.key));

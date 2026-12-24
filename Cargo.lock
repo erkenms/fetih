@@ -3039,7 +3039,6 @@ dependencies = [
  "anyhow",
  "client",
  "data",
- "net",
  "raw-window-handle",
  "serde_json",
  "tq",

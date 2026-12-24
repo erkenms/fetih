@@ -204,7 +204,6 @@ impl Pen {
         self.letters(font, text, (x, baseline), px, (0, 0), color, 1.0);
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn letters(
         &mut self,
         font: &fontdue::Font,

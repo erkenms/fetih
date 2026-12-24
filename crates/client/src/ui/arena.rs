@@ -215,7 +215,6 @@ impl Ui {
     }
 
     /// `s` centred on `x`, no wider than `w`.
-    #[allow(clippy::too_many_arguments)]
     fn arena_centred(&self, pen: &mut Pen, s: &str, (x, y): (f32, f32), w: f32, color: [f32; 4]) {
         let px = self.font.fit(s, w, PX);
         let at = Vec2::new(x - self.font.width(s, px) / 2.0, y);
@@ -223,7 +222,6 @@ impl Ui {
     }
 
     /// Over the see-through frames, text needs its shadow.
-    #[allow(clippy::too_many_arguments)]
     fn arena_text(&self, pen: &mut Pen, s: &str, at: Vec2, px: f32, color: [f32; 4]) {
         let at = pen.f.snap_point(at);
         pen.shaded(&self.font, s, at, 1.0, px, color);
@@ -238,7 +236,6 @@ impl Ui {
     }
 
     /// A blue window with `title` on its upper edge, under the crest if it's a large one.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn titled_panel(
         &mut self,
         pen: &mut Pen,
@@ -266,7 +263,6 @@ impl Ui {
     }
 
     /// A word on a button or a window's edge, its ink centred on `middle`.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn heading(
         &self,
         pen: &mut Pen,
@@ -303,7 +299,6 @@ impl Ui {
     }
 
     /// A button of `art`, darker while held.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn art_button(
         &mut self,
         pen: &mut Pen,
@@ -324,7 +319,6 @@ impl Ui {
     }
 
     /// The client's button with `word` on it; darker while held.
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn word_button(
         &mut self,
         pen: &mut Pen,

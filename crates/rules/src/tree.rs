@@ -17,7 +17,7 @@ pub fn points(profession: u8) -> u32 {
     tree().points + data::get().promotions.points * u32::from(profession % 10)
 }
 
-fn class_of(profession: u8) -> &'static str {
+pub fn class_of(profession: u8) -> &'static str {
     &data::get().class(profession).key
 }
 
@@ -41,7 +41,8 @@ impl Tree {
 
     /// Whether a hero of `class` holds `node`.
     pub fn holds(&self, class: &str, node: usize) -> bool {
-        self.rank(node) > 0 || tree().nodes[node].kind == NodeKind::Start(class.into())
+        self.rank(node) > 0
+            || matches!(&tree().nodes[node].kind, NodeKind::Start(key) if key == class)
     }
 
     /// Whether it holds `node` and the way goes on past it: a gate's only at its last rank.
@@ -66,17 +67,6 @@ impl Tree {
             && (self.rank(node) > 0 || self.reaches(class_of(profession), node))
     }
 
-    pub fn can_lower(&self, class: &str, node: usize) -> bool {
-        let key = &tree().nodes[node].key;
-        let mut rest = self.clone();
-        match self.rank(node) {
-            0 => return false,
-            1 => rest.0.remove(key),
-            r => rest.0.insert(key.clone(), r - 1),
-        };
-        rest.rooted(class) == rest
-    }
-
     pub fn raise(&mut self, profession: u8, node: usize) -> bool {
         let ok = self.can_raise(profession, node);
         if ok {
@@ -86,18 +76,22 @@ impl Tree {
     }
 
     pub fn lower(&mut self, class: &str, node: usize) -> bool {
-        let ok = self.can_lower(class, node);
-        if ok {
-            let key = &tree().nodes[node].key;
-            match self.rank(node) {
-                1 => self.0.remove(key),
-                _ => self.0.get_mut(key).map(|r| {
-                    *r -= 1;
-                    *r
-                }),
-            };
+        let key = &tree().nodes[node].key;
+        let rank = self.rank(node);
+        if rank == 0 {
+            return false;
         }
-        ok
+        let mut rest = self.clone();
+        if rank == 1 {
+            rest.0.remove(key);
+        } else {
+            rest.0.insert(key.clone(), rank - 1);
+        }
+        if rest.rooted(class) != rest {
+            return false;
+        }
+        *self = rest;
+        true
     }
 
     /// The cheapest ranks to take, in order, for one more rank of `node`: the nodes on the

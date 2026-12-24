@@ -12,7 +12,6 @@ crate-type = ["cdylib"]
 anyhow.workspace = true
 client = { path = "../client" }
 data = { path = "../data" }
-net = { path = "../net" }
 raw-window-handle = "0.6"
 serde_json = "1"
 tq = { path = "../tq" }

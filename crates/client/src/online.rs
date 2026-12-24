@@ -211,7 +211,6 @@ impl Npc {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn load(
         db: &RoleDb,
         world: &crate::World,

@@ -6,13 +6,14 @@
 use data::{Gift, NodeKind};
 use glam::Vec2;
 use net::TreeAct;
+use rules::tree::class_of;
 
 use std::f32::consts::TAU;
 
 use super::{ChatFocus, Hit, Ui, WHITE};
-use crate::gfx::{Frame, Gfx, Soft, Vertex};
+use crate::gfx::{Frame, Gfx, Soft, Vertex, corners, tinted};
 use crate::hero::Hero;
-use crate::kit::{self, Look, PILL_H};
+use crate::kit::{self, Look, PILL_H, Pen, WHOLE};
 
 /// The window at its largest, and what of it is round the tree: at the left, over it (the title),
 /// at the right and under it (the row of controls).
@@ -103,21 +104,6 @@ fn edge(kind: &NodeKind) -> f32 {
         NodeKind::Start(_) => ring(kind).1 / 2.0,
         _ => ring(kind).1 * RING / 2.0,
     }
-}
-
-/// Part `uv` of a loaded picture, inside any border its sharper copy keeps.
-fn texture_uv(gfx: &mut Gfx, path: &str, uv: [f32; 4]) -> Option<(Vec2, [f32; 4])> {
-    let (size, [u0, v0, u1, v1]) = gfx.ground_tile(path)?;
-    let (du, dv) = (u1 - u0, v1 - v0);
-    Some((
-        size,
-        [
-            u0 + du * uv[0],
-            v0 + dv * uv[1],
-            u0 + du * uv[2],
-            v0 + dv * uv[3],
-        ],
-    ))
 }
 
 /// The polygon's part in the box (Sutherland–Hodgman).
@@ -258,12 +244,7 @@ fn disc_picture() -> tq::tex::Rgba {
 
 /// The class's start a little off the middle, toward the centre; its region around it.
 fn first_look(class: &str) -> Vec2 {
-    let start = tree()
-        .nodes
-        .iter()
-        .find(|n| n.kind == NodeKind::Start(class.into()))
-        .map_or(Vec2::ZERO, |n| Vec2::from_array(n.at));
-    start * 1.2
+    Vec2::from_array(tree().nodes[tree().start(class)].at) * 1.2
 }
 
 impl Ui {
@@ -306,17 +287,14 @@ impl Ui {
         at + size / 2.0 + (p - view.look) * view.zoom
     }
 
-    pub(super) fn tree_window(&mut self, gfx: &mut Gfx, f: &mut Frame, hero: &Hero, dpi: f32) {
-        self.tree_profession = hero.profession.0;
-        self.class = data::get().class(hero.profession.0).key.clone();
+    pub(super) fn tree_window(&mut self, pen: &mut Pen, hero: &Hero) {
         if self.held_tree != hero.tree {
             self.held_tree = hero.tree.clone();
         }
-        self.tree_known.clear();
-        self.tree_known.extend(hero.skills.iter().map(|s| s.id));
         let Some(mut view) = self.tree else { return };
+        let class = class_of(self.profession);
         if !view.placed {
-            view.look = first_look(&self.class);
+            view.look = first_look(class);
             view.placed = true;
         }
         if let (Some((mouse, look)), Some("tree-bg")) = (view.grab, self.down.as_deref()) {
@@ -329,34 +307,32 @@ impl Ui {
 
         let (at, window) = self.tree_frame();
         let title = data::text("tree_title");
-        let pen = &mut crate::kit::Pen::new(gfx, f, dpi);
         self.titled_panel(pen, "tree-frame", (at, window), title, false);
         self.close_button(pen, "tree-close", at + Vec2::new(window.x - 27.0, 8.0));
 
         let clip = self.tree_view_rect();
-        kit::fill(gfx, f, clip.0, clip.1, [0.0, 0.0, 0.02, 1.0]);
-        let whole = [0.0, 0.0, 1.0, 1.0];
-        if let Some(size) = gfx.texture_size(SKY) {
+        pen.fill(clip.0, clip.1, [0.0, 0.0, 0.02, 1.0]);
+        if let Some(size) = pen.gfx.texture_size(SKY) {
             let size = size * (clip.1 / size).max_element();
             let at = clip.0 + (clip.1 - size) / 2.0;
-            self.tree_quad(f, SKY, at, size, whole, SKY_LIGHT, clip);
+            Self::tree_quad(pen.f, SKY, at, size, WHOLE, SKY_LIGHT, clip);
         }
-        if gfx.texture_size(MOON).is_some() {
+        if pen.gfx.texture_size(MOON).is_some() {
             let size = Vec2::splat(MOON_SIDE * view.zoom);
             let at = self.tree_to_screen(&view, Vec2::ZERO) - size / 2.0;
-            self.tree_quad(f, MOON, at, size, whole, SKY_LIGHT, clip);
+            Self::tree_quad(pen.f, MOON, at, size, WHOLE, SKY_LIGHT, clip);
         }
         self.hot.push(("tree-bg".into(), clip.0, clip.1, false));
-        kit::outline(gfx, f, clip.0, clip.1, [0.0, 0.0, 0.0, 0.8]);
+        pen.outline(clip.0, clip.1, [0.0, 0.0, 0.0, 0.8]);
 
+        let (gfx, f) = (&mut *pen.gfx, &mut *pen.f);
         if !gfx.has(GLOW) {
             gfx.upload(GLOW, &glow_picture());
             gfx.upload(DISC, &disc_picture());
         }
-        let class = self.class.clone();
-        let t = self.held_tree.clone();
-        let left = t.left(self.tree_profession);
-        let holds = |i: usize| t.holds(&class, i);
+        let t = &hero.tree;
+        let left = t.left(self.profession);
+        let holds = |i: usize| t.holds(class, i);
         let hovered = view.hover;
         let screen: Vec<Vec2> = tree()
             .nodes
@@ -366,27 +342,22 @@ impl Ui {
         let pulse = 0.5 + 0.5 * (self.clock as f32 / 450.0).sin();
 
         // The way to a node under the mouse that isn't next to what it holds, and its links.
-        let steps = hovered
-            .filter(|&i| !t.can_raise(self.tree_profession, i))
-            .and_then(|i| t.path_to(&class, i))
+        let mut way = hovered
+            .filter(|&i| !t.can_raise(self.profession, i))
+            .and_then(|i| t.path_to(class, i))
             .unwrap_or_default();
-        let way_color = if steps.len() as u32 <= left {
+        let way_color = if way.len() as u32 <= left {
             WAY
         } else {
             WAY_SHORT
         };
-        let mut way: Vec<usize> = Vec::new();
-        for &i in &steps {
-            if way.last() != Some(&i) {
-                way.push(i);
-            }
-        }
+        way.dedup();
         let mut way_links: Vec<(usize, usize)> = way.windows(2).map(|w| (w[0], w[1])).collect();
         if let Some(&first) = way.first()
             && let Some(&from) = tree().nodes[first]
                 .links
                 .iter()
-                .find(|&&l| t.passes(&class, l))
+                .find(|&&l| t.passes(class, l))
         {
             way_links.push((from, first));
         }
@@ -421,11 +392,11 @@ impl Ui {
                     }
                     _ => (3.0, [0.30, 0.34, 0.44, 0.85], false),
                 };
-                self.tree_line(f, a, b, (wide + 2.5) * px, [0.0, 0.0, 0.0, 0.75]);
-                self.tree_line(f, a, b, wide * px, color);
+                Self::tree_line(f, a, b, (wide + 2.5) * px, [0.0, 0.0, 0.0, 0.75]);
+                Self::tree_line(f, a, b, wide * px, color);
                 if lit {
                     let glow = [0.9, 0.55, 0.15, 0.35];
-                    self.tree_glow_line(f, a, b, 18.0 * px, glow);
+                    Self::tree_glow_line(f, a, b, 18.0 * px, glow);
                     let spark = [1.0, 0.8, 0.45, 0.8];
                     self.tree_spark(
                         f,
@@ -445,10 +416,10 @@ impl Ui {
                 continue;
             };
             let [r, g, b_, _] = way_color;
-            self.tree_line(f, a, b, 7.0 * px, [0.0, 0.0, 0.0, 0.8]);
-            self.tree_line(f, a, b, 4.0 * px, way_color);
+            Self::tree_line(f, a, b, 7.0 * px, [0.0, 0.0, 0.0, 0.8]);
+            Self::tree_line(f, a, b, 4.0 * px, way_color);
             let glow = [r, g, b_, 0.3 + 0.25 * pulse];
-            self.tree_glow_line(f, a, b, 22.0 * px, glow);
+            Self::tree_glow_line(f, a, b, 22.0 * px, glow);
             for k in 0..2 {
                 let spark = [r, g, b_, 0.9];
                 self.tree_spark(f, a, b, k as f32 * 0.5, 900.0, 20.0 * px, spark, clip);
@@ -465,9 +436,8 @@ impl Ui {
             if clip_quad(corner, size, [0.0; 4], clip).is_none() {
                 continue;
             }
-            let own_start = n.kind == NodeKind::Start(class.clone());
             let held = holds(i);
-            let open = !held && t.can_raise(self.tree_profession, i);
+            let open = !held && t.can_raise(self.profession, i);
             let on_way = way.contains(&i);
             let dim = if held || hover || on_way || found[i] {
                 1.0
@@ -481,13 +451,13 @@ impl Ui {
             let shade = [dim, dim, dim, 1.0];
             let at = screen[i];
             if let NodeKind::Start(key) = &n.kind {
-                self.tree_start(
+                Self::tree_start(
                     gfx,
                     f,
                     key,
                     at,
                     size.x / 2.0,
-                    own_start,
+                    key == class,
                     hover,
                     woman,
                     pulse,
@@ -496,16 +466,14 @@ impl Ui {
             } else {
                 let outer = size.x * RING / 2.0;
                 if found[i] {
-                    let g = Vec2::splat(outer * 5.0);
                     let [r, gr, b, _] = FOUND;
                     let color = [r, gr, b, 0.45 + 0.35 * pulse];
-                    self.tree_soft(f, GLOW, at - g / 2.0, g, [0.0, 0.0, 1.0, 1.0], color, clip);
+                    Self::tree_glow(f, at, outer * 5.0, color, clip);
                 }
                 if on_way && !held {
-                    let g = Vec2::splat(outer * 4.4);
                     let [r, gr, b, _] = way_color;
                     let color = [r, gr, b, 0.35 + 0.3 * pulse];
-                    self.tree_soft(f, GLOW, at - g / 2.0, g, [0.0, 0.0, 1.0, 1.0], color, clip);
+                    Self::tree_glow(f, at, outer * 4.4, color, clip);
                 } else if held || open {
                     let color = match (&n.kind, held) {
                         (_, false) => [0.45, 0.6, 1.0, 0.25 + 0.25 * pulse],
@@ -513,20 +481,11 @@ impl Ui {
                         (NodeKind::Skill(_), _) => [0.75, 0.45, 1.0, 0.75],
                         _ => [1.0, 0.75, 0.3, 0.7],
                     };
-                    let g = Vec2::splat(outer * 4.2);
-                    self.tree_soft(f, GLOW, at - g / 2.0, g, [0.0, 0.0, 1.0, 1.0], color, clip);
+                    Self::tree_glow(f, at, outer * 4.2, color, clip);
                 }
                 let r = size.x * HOLE / 2.0;
                 let backing = [0.02, 0.03, 0.06, 1.0];
-                self.tree_quad(
-                    f,
-                    DISC,
-                    at - r,
-                    Vec2::splat(2.0 * r),
-                    [0.0, 0.0, 1.0, 1.0],
-                    backing,
-                    clip,
-                );
+                Self::tree_quad(f, DISC, at - r, Vec2::splat(2.0 * r), WHOLE, backing, clip);
                 let orb = || {
                     let gift = n
                         .give
@@ -546,19 +505,14 @@ impl Ui {
                     _ => Some(orb()),
                 };
                 if let Some((path, cell)) = picture
-                    && let Some((tex, _)) = texture_uv(gfx, &path, [0.0, 0.0, 1.0, 1.0])
+                    && let Some((tex, uv)) = gfx.ground_tile(&path)
                 {
                     // A skill's icon is the atlas's first cell.
-                    let uv = match cell {
-                        Some(cell) => {
-                            let c = cell.min(tex.x);
-                            [0.0, 0.0, c / tex.x, c / tex.y]
-                        }
-                        None => [0.0, 0.0, 1.0, 1.0],
-                    };
-                    if let Some((_, uv)) = texture_uv(gfx, &path, uv) {
-                        self.tree_disc(f, &path, at, r, uv, shade, clip, Soft::Over);
-                    }
+                    let uv = cell.map_or(uv, |cell| {
+                        let c = cell.min(tex.x);
+                        kit::part_of(uv, [0.0, 0.0, c / tex.x, c / tex.y])
+                    });
+                    Self::tree_disc(f, &path, at, r, uv, shade, clip, Soft::Over);
                 }
                 // A mastery's weapon lies across its orb: the first the client has an icon for.
                 if n.kind == NodeKind::Mastery {
@@ -577,10 +531,11 @@ impl Ui {
                         .iter()
                         .find_map(|it| self.icons.first(&format!("item{}", it.id)));
                     if let Some(path) = icon
-                        && let Some((_, uv)) = texture_uv(gfx, path, [0.06, 0.06, 0.94, 0.94])
+                        && let Some((_, uv)) = gfx.ground_tile(path)
                     {
+                        let uv = kit::part_of(uv, [0.06, 0.06, 0.94, 0.94]);
                         let shadow = Vec2::splat(r * 0.06);
-                        self.tree_disc(
+                        Self::tree_disc(
                             f,
                             path,
                             at + shadow,
@@ -590,7 +545,7 @@ impl Ui {
                             clip,
                             Soft::Over,
                         );
-                        self.tree_disc(
+                        Self::tree_disc(
                             f,
                             path,
                             at,
@@ -603,16 +558,16 @@ impl Ui {
                     }
                 }
                 let path = format!("data/interface/JiangHu/BallFrame{frame}.dds");
-                if let Some((_, uv)) = texture_uv(gfx, &path, [0.0, 0.0, 1.0, 1.0]) {
+                if let Some((_, uv)) = gfx.ground_tile(&path) {
                     let rim = if held || hover { 1.0 } else { dim + 0.1 };
                     let corner = corner + size * FRAME_OFF;
-                    self.tree_quad(f, &path, corner, size, uv, [rim, rim, rim, 1.0], clip);
+                    Self::tree_quad(f, &path, corner, size, uv, [rim, rim, rim, 1.0], clip);
                 }
                 if found[i] {
                     let px = (outer / 40.0).clamp(0.5, 1.6);
                     let [r, g, b, _] = FOUND;
                     let ring = outer * 1.18;
-                    self.tree_circle(f, at, ring, 3.0 * px, [r, g, b, 0.6 + 0.4 * pulse], clip);
+                    Self::tree_circle(f, at, ring, 3.0 * px, [r, g, b, 0.6 + 0.4 * pulse], clip);
                 }
             }
             let hit = Vec2::splat(edge(&n.kind) * 2.0 * view.zoom);
@@ -642,15 +597,15 @@ impl Ui {
                         Vec2::new(-1.0, 1.0),
                     ] {
                         self.font
-                            .draw(gfx, f, &text, p + d, px, [0.0, 0.0, 0.0, 0.9], dpi);
+                            .draw(gfx, f, &text, p + d, px, [0.0, 0.0, 0.0, 0.9], pen.dpi);
                     }
-                    self.font.draw(gfx, f, &text, p, px, color, dpi);
+                    self.font.draw(gfx, f, &text, p, px, color, pen.dpi);
                 }
             }
         }
 
         if view.sums {
-            self.tree_sums(gfx, f, &t, clip, dpi);
+            self.tree_sums(pen, t, clip);
         }
         let hover = self
             .hit(self.mouse)
@@ -665,15 +620,14 @@ impl Ui {
         let foot_y = at.y + window.y - FOOT;
         let points = format!("{} {}", data::text("tree_points"), left);
         let points_at = Vec2::new(at.x + 18.0, (foot_y - PX / 2.0).round());
-        self.font
-            .draw(gfx, f, &points, points_at, PX, super::MSG_BODY, dpi);
+        pen.text(&self.font, &points, points_at, PX, super::MSG_BODY);
         let field_at = Vec2::new(
             at.x + window.x / 2.0 - SEARCH.x / 2.0,
             foot_y - SEARCH.y / 2.0,
         )
         .round();
         let finds = found.iter().filter(|&&x| x).count();
-        self.tree_search_field(gfx, f, field_at, finding.then_some(finds), dpi);
+        self.tree_search_field(pen, field_at, finding.then_some(finds));
         let mut right = at.x + window.x - 18.0;
         for (key, label) in [
             ("tree-reset", data::text("tree_reset")),
@@ -683,24 +637,23 @@ impl Ui {
             right -= width;
             let pill_at = Vec2::new(right, (foot_y - PILL_H / 2.0).round());
             let down = self.down.as_deref() == Some(key);
-            let size = self
-                .pill
-                .draw(gfx, f, pill_at, 0.0, label, Look::held(down), dpi);
+            let size = self.pill.draw(
+                pen.gfx,
+                pen.f,
+                pill_at,
+                0.0,
+                label,
+                Look::held(down),
+                pen.dpi,
+            );
             self.hot.push((key.into(), pill_at, size, true));
             right -= 6.0;
         }
     }
 
     /// The search field: what's typed, a caret while it has focus, how many nodes it finds.
-    fn tree_search_field(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        at: Vec2,
-        finds: Option<usize>,
-        dpi: f32,
-    ) {
-        kit::inset(gfx, f, at, SEARCH);
+    fn tree_search_field(&mut self, pen: &mut Pen, at: Vec2, finds: Option<usize>) {
+        pen.inset(at, SEARCH);
         self.hot.push(("tree-search".into(), at, SEARCH, true));
         let focused = self.chat_focus == ChatFocus::TreeSearch;
         let y = at.y + ((SEARCH.y - PX) / 2.0).floor();
@@ -709,18 +662,13 @@ impl Ui {
         if input.text.is_empty() && !focused {
             let hint = data::text("tree_search");
             let color = [0.55, 0.58, 0.66, 1.0];
-            self.font
-                .draw(gfx, f, hint, Vec2::new(at.x + pad, y), PX, color, dpi);
+            pen.text(&self.font, hint, Vec2::new(at.x + pad, y), PX, color);
         } else {
-            let text = input.text.clone();
-            let caret = self.font.width(&text[..input.cursor], PX);
-            self.font
-                .draw(gfx, f, &text, Vec2::new(at.x + pad, y), PX, WHITE, dpi);
+            pen.text(&self.font, &input.text, Vec2::new(at.x + pad, y), PX, WHITE);
             if focused && (self.clock as u64 / 500).is_multiple_of(2) {
+                let caret = self.font.width(&input.text[..input.cursor], PX);
                 let x = (at.x + pad + caret).round();
-                kit::fill(
-                    gfx,
-                    f,
+                pen.fill(
                     Vec2::new(x, at.y + 4.0),
                     Vec2::new(1.0, SEARCH.y - 8.0),
                     WHITE,
@@ -732,19 +680,12 @@ impl Ui {
             let w = self.font.width(&count, PX);
             let color = if n > 0 { FOUND } else { WAY_SHORT };
             let p = Vec2::new(at.x + SEARCH.x - pad - w, y).round();
-            self.font.draw(gfx, f, &count, p, PX, color, dpi);
+            pen.text(&self.font, &count, p, PX, color);
         }
     }
 
     /// What all it took gives now, for the weapons held, and the keystones it bears.
-    fn tree_sums(
-        &mut self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        t: &net::Tree,
-        clip: (Vec2, Vec2),
-        dpi: f32,
-    ) {
+    fn tree_sums(&mut self, pen: &mut Pen, t: &net::Tree, clip: (Vec2, Vec2)) {
         let kinds: Vec<&str> = self.worn_items().map(|i| i.kind_key.as_str()).collect();
         let mut sums = std::collections::BTreeMap::<Gift, i32>::new();
         let mut keystones = Vec::new();
@@ -800,21 +741,20 @@ impl Ui {
             columns[0].len() as f32 * line + 2.0 * pad,
         );
         let at = clip.0 + Vec2::splat(8.0);
-        kit::fill(gfx, f, at, size, [0.0, 0.01, 0.04, 0.82]);
-        kit::outline(gfx, f, at, size, [0.62, 0.52, 0.32, 0.9]);
+        pen.fill(at, size, [0.0, 0.01, 0.04, 0.82]);
+        pen.outline(at, size, [0.62, 0.52, 0.32, 0.9]);
         self.hot.push(("tree-sums-panel".into(), at, size, true));
         let mut x = at.x + pad;
         for (column, w) in columns.iter().zip(&widths) {
             for (k, (text, color)) in column.iter().enumerate() {
                 let p = Vec2::new(x, at.y + pad + k as f32 * line).round();
-                self.font.draw(gfx, f, text, p, PX, *color, dpi);
+                pen.text(&self.font, text, p, PX, *color);
             }
             x += w + pad + 8.0;
         }
     }
 
     fn tree_quad(
-        &self,
         f: &mut Frame,
         path: &str,
         at: Vec2,
@@ -829,9 +769,7 @@ impl Ui {
     }
 
     /// A class's start: its hero's silhouette lit from behind in a ring of light.
-    #[allow(clippy::too_many_arguments)]
     fn tree_start(
-        &self,
         gfx: &mut Gfx,
         f: &mut Frame,
         class: &str,
@@ -849,37 +787,34 @@ impl Ui {
             [0.45, 0.55, 0.85, 0.85]
         };
         if own {
-            let g = Vec2::splat(r * 3.4);
             let halo = [1.0, 0.7, 0.35, 0.35 + 0.2 * pulse];
-            self.tree_soft(f, GLOW, at - g / 2.0, g, [0.0, 0.0, 1.0, 1.0], halo, clip);
+            Self::tree_glow(f, at, r * 3.4, halo, clip);
         }
-        let whole = [0.0, 0.0, 1.0, 1.0];
-        self.tree_quad(
+        Self::tree_quad(
             f,
             DISC,
             at - r,
             Vec2::splat(2.0 * r),
-            whole,
+            WHOLE,
             [0.01, 0.015, 0.04, 1.0],
             clip,
         );
-        self.tree_disc(f, GLOW, at, r * 1.15, whole, light, clip, Soft::Light);
+        Self::tree_disc(f, GLOW, at, r * 1.15, WHOLE, light, clip, Soft::Light);
         let path = crate::create::silhouette(class, woman);
-        if let Some((tex, _)) = texture_uv(gfx, &path, whole) {
+        if let Some((tex, uv)) = gfx.ground_tile(&path) {
             // Its head and shoulders: the picture's top square, a little room above.
             let side = tex.min_element() * 0.92;
             let x0 = (tex.x - side) / 2.0;
             let y0 = -0.05 * side;
-            let uv = [
+            let crop = [
                 x0 / tex.x,
                 y0 / tex.y,
                 (x0 + side) / tex.x,
                 (y0 + side) / tex.y,
             ];
-            if let Some((_, uv)) = texture_uv(gfx, &path, uv) {
-                let s = if own || hover { 1.0 } else { 0.8 };
-                self.tree_disc(f, &path, at, r, uv, [s, s, s, 1.0], clip, Soft::Over);
-            }
+            let uv = kit::part_of(uv, crop);
+            let s = if own || hover { 1.0 } else { 0.8 };
+            Self::tree_disc(f, &path, at, r, uv, [s, s, s, 1.0], clip, Soft::Over);
         }
         let metal = if own {
             [0.98, 0.80, 0.42, 1.0]
@@ -887,9 +822,9 @@ impl Ui {
             [0.58, 0.64, 0.78, 1.0]
         };
         let px = (r / 100.0).clamp(0.5, 1.6);
-        self.tree_circle(f, at, r, 9.0 * px, [0.0, 0.0, 0.0, 0.8], clip);
-        self.tree_circle(f, at, r, 5.0 * px, metal, clip);
-        self.tree_circle(
+        Self::tree_circle(f, at, r, 9.0 * px, [0.0, 0.0, 0.0, 0.8], clip);
+        Self::tree_circle(f, at, r, 5.0 * px, metal, clip);
+        Self::tree_circle(
             f,
             at,
             r - 6.0 * px,
@@ -901,7 +836,6 @@ impl Ui {
 
     /// A ring of line around `at`.
     fn tree_circle(
-        &self,
         f: &mut Frame,
         at: Vec2,
         r: f32,
@@ -919,15 +853,13 @@ impl Ui {
             let (a, b) = (point(i), point(i + 1));
             let d = (b - a) * 0.1;
             if let Some((a, b)) = clip_line(a - d, b + d, clip) {
-                self.tree_line(f, a, b, width, color);
+                Self::tree_line(f, a, b, width, color);
             }
         }
     }
 
     /// A disc of a picture around `at`: `uv` is the square it fills.
-    #[allow(clippy::too_many_arguments)]
     fn tree_disc(
-        &self,
         f: &mut Frame,
         path: &str,
         at: Vec2,
@@ -966,41 +898,19 @@ impl Ui {
         f.soft(path, soft, &verts);
     }
 
-    /// An additive quad, as light.
-    fn tree_soft(
-        &self,
-        f: &mut Frame,
-        path: &str,
-        at: Vec2,
-        size: Vec2,
-        uv: [f32; 4],
-        color: [f32; 4],
-        clip: (Vec2, Vec2),
-    ) {
-        let Some((p, s, uv)) = clip_quad(at, size, uv, clip) else {
-            return;
-        };
-        let corners = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)];
-        let verts = corners.map(|(x, y)| Vertex {
-            pos: [p.x + s.x * x, p.y + s.y * y, 0.0],
-            uv: [uv[0] + (uv[2] - uv[0]) * x, uv[1] + (uv[3] - uv[1]) * y],
-            color,
-        });
-        f.soft(path, Soft::Light, &verts);
+    fn tree_glow(f: &mut Frame, at: Vec2, side: f32, color: [f32; 4], clip: (Vec2, Vec2)) {
+        let size = Vec2::splat(side);
+        if let Some((p, s, uv)) = clip_quad(at - size / 2.0, size, WHOLE, clip) {
+            f.soft(GLOW, Soft::Light, &tinted(corners(p, s), uv, color));
+        }
     }
 
-    fn tree_line(&self, f: &mut Frame, a: Vec2, b: Vec2, width: f32, color: [f32; 4]) {
+    fn tree_line(f: &mut Frame, a: Vec2, b: Vec2, width: f32, color: [f32; 4]) {
         let n = (b - a).perp().normalize_or_zero() * width / 2.0;
-        f.quad_points(
-            "white",
-            [a + n, b + n, b - n, a - n],
-            [0.0, 0.0, 1.0, 1.0],
-            color,
-        );
+        f.quad_points("white", [a + n, b + n, b - n, a - n], WHOLE, color);
     }
 
     /// A spark of light running from `a` to `b` every `every` ms, `phase` of the way on.
-    #[allow(clippy::too_many_arguments)]
     fn tree_spark(
         &self,
         f: &mut Frame,
@@ -1017,25 +927,14 @@ impl Ui {
         let fade = (t * (1.0 - t) * 4.0).min(1.0);
         let [r, g, b_, alpha] = color;
         let at = a + (b - a) * t;
-        let s = Vec2::splat(size);
-        let color = [r, g, b_, alpha * fade];
-        self.tree_soft(f, GLOW, at - s / 2.0, s, [0.0, 0.0, 1.0, 1.0], color, clip);
+        Self::tree_glow(f, at, size, [r, g, b_, alpha * fade], clip);
     }
 
     /// A line of light: the glow's middle row stretched along it.
-    fn tree_glow_line(&self, f: &mut Frame, a: Vec2, b: Vec2, width: f32, color: [f32; 4]) {
+    fn tree_glow_line(f: &mut Frame, a: Vec2, b: Vec2, width: f32, color: [f32; 4]) {
         let n = (b - a).perp().normalize_or_zero() * width / 2.0;
         let points = [a + n, b + n, b - n, a - n];
-        let uvs = [(0.5, 0.0), (0.5, 0.0), (0.5, 1.0), (0.5, 1.0)];
-        let verts: Vec<Vertex> = points
-            .iter()
-            .zip(uvs)
-            .map(|(p, (u, v))| Vertex {
-                pos: [p.x, p.y, 0.0],
-                uv: [u, v],
-                color,
-            })
-            .collect();
+        let verts = tinted(points, [0.5, 0.0, 0.5, 1.0], color);
         f.soft(GLOW, Soft::Light, &verts);
     }
 
@@ -1055,8 +954,7 @@ impl Ui {
 
     /// Let go of what was pressed on the window: a click on a node raises it.
     pub(super) fn tree_release(&mut self, key: &str) -> Hit {
-        let over = self.hit(self.mouse).map(str::to_string);
-        if over.as_deref() != Some(key) {
+        if self.hit(self.mouse) != Some(key) {
             return Hit::Handled;
         }
         self.tree_click(key)
@@ -1083,8 +981,8 @@ impl Ui {
                 // A node out of reach takes the cheapest way there, if there are the points.
                 let Some(steps) = self
                     .held_tree
-                    .path_to(&self.class, i)
-                    .filter(|s| s.len() as u32 <= self.held_tree.left(self.tree_profession))
+                    .path_to(class_of(self.profession), i)
+                    .filter(|s| s.len() as u32 <= self.held_tree.left(self.profession))
                 else {
                     return Hit::Handled;
                 };
@@ -1092,7 +990,7 @@ impl Ui {
                     self.tree_acts
                         .push(TreeAct::Raise(tree().nodes[i].key.clone()));
                     // Shown now; the server's answer stands.
-                    self.held_tree.raise(self.tree_profession, i);
+                    self.held_tree.raise(self.profession, i);
                 }
                 self.sounds.push("sound/AddPoint.wav");
                 return Hit::Handled;
@@ -1106,20 +1004,19 @@ impl Ui {
         if self.tree.is_none() {
             return false;
         }
-        let Some(key) = self.hit(self.mouse).map(str::to_string) else {
+        let Some(key) = self.hit(self.mouse).filter(|key| key.starts_with("tree-")) else {
             return false;
         };
         if let Some(i) = key
             .strip_prefix("tree-node ")
             .and_then(|i| i.parse::<usize>().ok())
-            && self.held_tree.can_lower(&self.class, i)
+            && self.held_tree.lower(class_of(self.profession), i)
         {
             self.tree_acts
                 .push(TreeAct::Lower(tree().nodes[i].key.clone()));
-            self.held_tree.lower(&self.class, i);
             self.sounds.push("sound/AddPoint.wav");
         }
-        key.starts_with("tree-")
+        true
     }
 
     /// The wheel over the window zooms about the mouse; true if it was there.
@@ -1152,7 +1049,9 @@ impl Ui {
         let t = &self.held_tree;
         let rank = t.rank(i);
         let mut lines = Vec::new();
-        let cost = t.path_to(&self.class, i).map_or(0, |s| s.len());
+        let cost = t
+            .path_to(class_of(self.profession), i)
+            .map_or(0, |s| s.len());
         match &n.kind {
             NodeKind::Start(_) => lines.push(n.name.clone()),
             NodeKind::Skill(id) => {
@@ -1219,13 +1118,8 @@ mod tests {
             clip_line(Vec2::new(-5.0, -1.0), Vec2::new(15.0, -1.0), view),
             None
         );
-        let (at, size, uv) = clip_quad(
-            Vec2::new(5.0, 5.0),
-            Vec2::splat(10.0),
-            [0.0, 0.0, 1.0, 1.0],
-            view,
-        )
-        .unwrap();
+        let (at, size, uv) =
+            clip_quad(Vec2::new(5.0, 5.0), Vec2::splat(10.0), WHOLE, view).unwrap();
         assert_eq!(
             (at, size, uv),
             (Vec2::splat(5.0), Vec2::splat(5.0), [0.0, 0.0, 0.5, 0.5])

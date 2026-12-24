@@ -2210,11 +2210,7 @@ pub struct Ui {
     dead: bool,
     tree: Option<tree::TreeView>,
     pub tree_acts: Vec<net::TreeAct>,
-    /// The hero as the tree window reads it: what it holds, its class, the skills it knows.
     held_tree: net::Tree,
-    class: String,
-    tree_profession: u8,
-    tree_known: Vec<u32>,
     tree_search: TextInput,
 }
 
@@ -2402,9 +2398,6 @@ impl Ui {
             tree: None,
             tree_acts: Vec::new(),
             held_tree: Default::default(),
-            class: String::new(),
-            tree_profession: 0,
-            tree_known: Vec::new(),
             tree_search: TextInput::new(24),
             orbs,
             menu_grip: Grip::new(),
@@ -2953,9 +2946,7 @@ impl Ui {
         self.layer(pen, "npc", Self::npc_dialog_window);
         self.layer(pen, "0-594", Self::subclass_window);
         self.layer(pen, "0-quest", |ui, pen| ui.quest_window(pen, hero));
-        self.layer(pen, "tree", |ui, pen| {
-            ui.tree_window(pen.gfx, pen.f, hero, dpi);
-        });
+        self.layer(pen, "tree", |ui, pen| ui.tree_window(pen, hero));
         self.layer(pen, "pm", Self::pm_windows);
         self.layer(pen, "path", Self::path_menu);
         self.layer(pen, "0-heart", Self::heart_window);
@@ -3515,7 +3506,6 @@ impl Ui {
 
     /// A well (its corner and size) after its spell went off, seconds `px` tall: see
     /// `COOL_COUNT_MS`.
-    #[allow(clippy::too_many_arguments)]
     fn cast_look(&mut self, pen: &mut Pen, id: u32, (at, size): (Vec2, Vec2), px: f32) {
         let now = self.clock;
         let Some(&(since, ready)) = self.casts.get(&id) else {
@@ -3548,7 +3538,6 @@ impl Ui {
     }
 
     /// A key's cap, `side` px a side.
-    #[allow(clippy::too_many_arguments)]
     fn key_cap(&self, pen: &mut Pen, label: &str, at: Vec2, side: f32, px: f32) {
         let px = self.title.fit(label, SKILL_WELL.1.x - 2., px);
         let width = side.max(self.title.width(label, px).ceil() + 2.);
@@ -3581,7 +3570,6 @@ impl Ui {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn wrapped(&self, pen: &mut Pen, text: &str, at: Vec2, size: Vec2, color: [f32; 4]) {
         let mut px = PX;
         loop {
@@ -4002,7 +3990,6 @@ impl Ui {
             .sum()
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn draw_field(&mut self, pen: &mut Pen, key: &str, input: Option<&TextInput>, focused: bool) {
         let Some(at) = self.at(key) else { return };
         let size = self.size(key);
@@ -5092,7 +5079,6 @@ impl Ui {
     /// Overhead speech bubble (`CSayHello::ShowWords`, `ani/common.ani` `[Dialog]`), `head` on
     /// screen. Within 100 px of a screen side it opens away from it, else the way the hero faces;
     /// it stays on screen and shows only the lines that fit in it.
-    #[allow(clippy::too_many_arguments)]
     pub fn speech_bubble(
         &self,
         gfx: &mut Gfx,
@@ -5365,7 +5351,6 @@ impl Ui {
         self.touch("gm", at, size, false);
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn picture_button(
         &mut self,
         pen: &mut Pen,
@@ -5379,7 +5364,6 @@ impl Ui {
         self.touch(key, at, size, true);
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn minimap(
         &mut self,
         pen: &mut Pen,
@@ -6240,7 +6224,6 @@ impl Ui {
     }
 
     /// A role's name (`CPlayer::ShowName`): its top centred on `top`, shadowed 1 px down right.
-    #[allow(clippy::too_many_arguments)]
     pub fn role_name(
         &self,
         gfx: &mut Gfx,

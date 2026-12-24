@@ -412,7 +412,6 @@ impl EffectDb {
     }
 
     /// Draws a screen-space effect's first frame, without additive shine parts.
-    #[allow(clippy::too_many_arguments)]
     pub fn draw_screen_still(
         &mut self,
         vfs: &Vfs,
@@ -441,7 +440,6 @@ impl EffectDb {
         );
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn draw_screen(
         &mut self,
         vfs: &Vfs,
@@ -473,7 +471,6 @@ impl EffectDb {
     }
 
     /// Plays an effect once from `age` 0, as `CRole::AddEffect` does.
-    #[allow(clippy::too_many_arguments)]
     pub fn draw_once(
         &mut self,
         vfs: &Vfs,

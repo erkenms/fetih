@@ -12,7 +12,7 @@ use winit::keyboard::KeyCode;
 use crate::create::{GOLD, Pen, inside};
 use crate::effect::EffectDb;
 use crate::gfx::{Camera, Frame, Gfx};
-use crate::kit::WHOLE;
+use crate::kit::{WHOLE, part_of};
 use crate::login::{Low, Panel};
 use crate::role::{Model, Pose, ROLE_SCALE, RoleDb};
 use crate::sound::Sound;
@@ -487,7 +487,7 @@ impl Select {
             return Some(outcome);
         }
         self.chosen = self.slot_at(self.mouse)?;
-        self.go(now)
+        Some(self.go(now))
     }
 
     /// Lets go of a held hero: it jumps down onto the platform under the pointer, the one
@@ -559,11 +559,11 @@ impl Select {
 
     /// Sends the chosen hero in at once, its gesture and the bars closing over the game
     /// loading, or makes one on an empty platform.
-    fn go(&mut self, now: f64) -> Option<Outcome> {
+    fn go(&mut self, now: f64) -> Outcome {
         self.panel.clicked = true;
         self.panel.clear_note();
         let Some(hero) = self.hero(self.chosen) else {
-            return Some(Outcome::Create);
+            return Outcome::Create;
         };
         let name = hero.name.clone();
         // Any spread will do: the time of the click picks.
@@ -589,7 +589,7 @@ impl Select {
             closes: now + frames as f64 * GESTURE_FRAME_MS + HOLD_MS,
             gestures,
         });
-        Some(Outcome::Enter(name))
+        Outcome::Enter(name)
     }
 
     /// A key: signed out it types; signed in the arrows choose and Return goes on.
@@ -613,7 +613,7 @@ impl Select {
         }
         let n = self.slots.max(1);
         match key {
-            KeyCode::Enter | KeyCode::NumpadEnter => return self.go(now),
+            KeyCode::Enter | KeyCode::NumpadEnter => return Some(self.go(now)),
             KeyCode::ArrowLeft => self.chosen = (self.chosen + n - 1) % n,
             KeyCode::ArrowRight => self.chosen = (self.chosen + 1) % n,
             _ => {}
@@ -729,7 +729,7 @@ impl Select {
         if self.revealed.is_none() {
             pen.stretch("", [left, -BEYOND, width, 768.0 + 2.0 * BEYOND], 1.0);
             // Under the opening too, so they're loaded when the bars part.
-            self.draw_sky(&mut pen, span);
+            Self::draw_sky(&mut pen, span);
             self.draw_heroes(&mut pen, now);
             if let Some(frame) = self.opening_frame(&mut pen, now) {
                 Self::draw_opening(&mut pen, &frame, span);
@@ -877,7 +877,7 @@ impl Select {
     }
 
     /// The painted sky, as large as it must be to fill the screen.
-    fn draw_sky(&self, pen: &mut Pen, [left, right]: [f32; 2]) {
+    fn draw_sky(pen: &mut Pen, [left, right]: [f32; 2]) {
         const SKY: &str = "art/login_sky.png";
         let Some(size) = pen.gfx.texture_size(SKY) else {
             return;
@@ -919,12 +919,6 @@ impl Select {
             }
         }
     }
-}
-
-/// The part `cut` of a picture's place in its texture, both from 0 to 1.
-fn part_of([u0, v0, u1, v1]: [f32; 4], cut: [f32; 4]) -> [f32; 4] {
-    let (u, v) = (|t| u0 + (u1 - u0) * t, |t| v0 + (v1 - v0) * t);
-    [u(cut[0]), v(cut[1]), u(cut[2]), v(cut[3])]
 }
 
 /// Where the plus over an empty platform whose top is at `feet` shows, and how big: the part

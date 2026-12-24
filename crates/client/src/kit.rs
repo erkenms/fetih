@@ -33,6 +33,12 @@ pub const WHOLE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 const WHITE: [f32; 4] = [1.0; 4];
 pub const BLACK: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 
+/// The part `cut` of a picture's place in its texture, both from 0 to 1.
+pub fn part_of([u0, v0, u1, v1]: [f32; 4], cut: [f32; 4]) -> [f32; 4] {
+    let (u, v) = (|t| u0 + (u1 - u0) * t, |t| v0 + (v1 - v0) * t);
+    [u(cut[0]), v(cut[1]), u(cut[2]), v(cut[3])]
+}
+
 /// What the interface is drawn with: the pictures and the frame, `dpi` pixels to a unit.
 pub struct Pen<'a> {
     pub gfx: &'a mut Gfx,
@@ -61,15 +67,24 @@ impl<'a> Pen<'a> {
 
     /// A plain rectangle.
     pub fn fill(&mut self, at: Vec2, size: Vec2, color: [f32; 4]) {
-        fill(self.gfx, self.f, at, size, color);
+        fill(self.f, at, size, color);
     }
 
+    /// A rectangle's 1 px outline.
     pub fn outline(&mut self, at: Vec2, size: Vec2, color: [f32; 4]) {
-        outline(self.gfx, self.f, at, size, color);
+        let (at, size) = self.f.snap_rect(at, size);
+        let width = self.f.hairline();
+        let (across, down) = (Vec2::new(size.x, width), Vec2::new(width, size.y));
+        self.fill(at, across, color);
+        self.fill(at + Vec2::Y * (size.y - width), across, color);
+        self.fill(at, down, color);
+        self.fill(at + Vec2::X * (size.x - width), down, color);
     }
 
+    /// A box set into a window: darker, in a brass line.
     pub fn inset(&mut self, at: Vec2, size: Vec2) {
-        inset(self.gfx, self.f, at, size);
+        self.fill(at, size, INSET);
+        self.outline(at, size, BRASS_DARK);
     }
 
     /// Words over their black shadow, `drop` down and right.
@@ -145,25 +160,8 @@ impl<'a> Pen<'a> {
 }
 
 /// A plain rectangle.
-pub fn fill(_gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
+pub fn fill(f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
     f.quad("white", at, size, WHOLE, color);
-}
-
-/// A rectangle's 1 px outline.
-pub fn outline(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2, color: [f32; 4]) {
-    let (at, size) = f.snap_rect(at, size);
-    let width = f.hairline();
-    let (across, down) = (Vec2::new(size.x, width), Vec2::new(width, size.y));
-    fill(gfx, f, at, across, color);
-    fill(gfx, f, at + Vec2::Y * (size.y - width), across, color);
-    fill(gfx, f, at, down, color);
-    fill(gfx, f, at + Vec2::X * (size.x - width), down, color);
-}
-
-/// A box set into a window: darker, in a brass line.
-pub fn inset(gfx: &mut Gfx, f: &mut Frame, at: Vec2, size: Vec2) {
-    fill(gfx, f, at, size, INSET);
-    outline(gfx, f, at, size, BRASS_DARK);
 }
 
 /// A menu button's size, and the one with nothing in it.
@@ -263,7 +261,6 @@ impl Grip {
 }
 
 /// `label` left at `at` in brass, `value` in cream ending at `right`.
-#[allow(clippy::too_many_arguments)]
 pub fn line(pen: &mut Pen, font: &Font, at: Vec2, right: f32, label: &str, value: &str) {
     let width = font.width(label, PX) + font.width(value, PX);
     let px = PX * ((right - at.x - 4.0) / width).clamp(0.0, 1.0);
@@ -320,7 +317,6 @@ impl Pill {
         size
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
         gfx: &mut Gfx,

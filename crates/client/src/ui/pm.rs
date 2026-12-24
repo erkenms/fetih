@@ -515,7 +515,6 @@ impl Ui {
     }
 
     /// Opens a PM window for a visible peer (e.g., Shift+Left-Click on another player).
-    #[allow(clippy::too_many_arguments)]
     pub fn open_pm_with(
         &mut self,
         id: u32,
@@ -1483,7 +1482,7 @@ mod tests {
 
         // Reload into a fresh PmUi confirms persistence.
         let mut reloaded = PmUi::new();
-        reloaded.keep_in(bl, logs.clone());
+        reloaded.keep_in(bl, logs);
         assert!(reloaded.is_blacklisted("Spammer"));
 
         // Local PM log appends and reloads cleanly.

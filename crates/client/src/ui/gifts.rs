@@ -269,7 +269,6 @@ impl Ui {
     }
 
     /// Draws a hero's flower mark left of its name, `left` further for its nobility.
-    #[allow(clippy::too_many_arguments)]
     pub fn flower_mark(
         &self,
         gfx: &mut Gfx,
@@ -322,7 +321,6 @@ impl Ui {
         pen.text(&self.font, s, at, px, ink.color);
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn gift_button(&mut self, pen: &mut Pen, key: String, label: &str, at: Vec2, w: f32) {
         // The list on show keeps its button down.
         let shown = self.gifts.open.as_ref().is_some_and(|o| match o.present {

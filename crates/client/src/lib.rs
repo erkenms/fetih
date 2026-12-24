@@ -3639,7 +3639,6 @@ impl Game {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn draw_ground_item(
         map_icons: &tq::map::AniTable,
         effects: &mut effect::EffectDb,
@@ -4814,7 +4813,7 @@ impl Game {
                                 }
                                 _ => unreachable!(),
                             };
-                        let pose = hero.pose(now, model, &self.db);
+                        let mut pose = hero.pose(now, model, &self.db);
                         let first = f.counts().0;
                         f.glow = flare;
                         let layer = if effects.invisible {
@@ -4827,11 +4826,10 @@ impl Game {
                         };
                         outline(f, first, unit);
                         reflect_role(f, first, pose.feet);
-                        let mut fx_pose = Pose { ..pose };
                         if pose.mount_offset.is_some() {
-                            fx_pose.lift = model.last_rider_lift();
+                            pose.lift = model.last_rider_lift();
                         }
-                        draw_role_effects(model, &fx_pose, fx, vfs, gfx, f, layer, now);
+                        draw_role_effects(model, &pose, fx, vfs, gfx, f, layer, now);
                         draw_combo(&self.combo_images, id, model, gfx, f, now);
                         if matches!(role, Role::Hero) {
                             // Oblivion moving afterimage ghosts (`CPlayer::AddImage`, 650 ms fade).
@@ -5235,7 +5233,7 @@ impl Game {
                 (part(m.life_shown / life), 0xffffd890),
                 (part(m.hp as f32 / life), 0xffb80303),
             ] {
-                kit::fill(gfx, ui_frame, at, size, argb(color));
+                kit::fill(ui_frame, at, size, argb(color));
             }
             if !self.ui.prefs.monsters {
                 return;
@@ -5373,17 +5371,17 @@ impl Game {
                     continue;
                 };
                 let at = hung(to_screen(p.hero.bubble_world_pos()));
-                kit::fill(gfx, &mut self.ui_frame, at, bar, argb(0x80000000));
-                kit::fill(gfx, &mut self.ui_frame, at, part(life), argb(0xffb80303));
+                kit::fill(&mut self.ui_frame, at, bar, argb(0x80000000));
+                kit::fill(&mut self.ui_frame, at, part(life), argb(0xffb80303));
             }
             // The vigor bar, over the hero while it means to charge: as wide as a life bar.
             let shown = self.hero.vigor_bar(now);
             if shown > 0.0 {
                 let at = hung(to_screen(self.hero.bubble_world_pos()));
                 let faded = |[r, g, b, a]: [f32; 4]| [r, g, b, a * shown];
-                kit::fill(gfx, &mut self.ui_frame, at, bar, faded(argb(0xb0000000)));
+                kit::fill(&mut self.ui_frame, at, bar, faded(argb(0xb0000000)));
                 let (ratio, color) = ui::vigor(&self.hero);
-                kit::fill(gfx, &mut self.ui_frame, at, part(ratio), faded(color));
+                kit::fill(&mut self.ui_frame, at, part(ratio), faded(color));
             }
             if hovered_role != Some(Unit::Hero) {
                 draw_hero_tag(gfx, &mut self.ui_frame, Unit::Hero, false);
@@ -6436,7 +6434,6 @@ fn draw_model_alpha(
     .0
 }
 
-#[allow(clippy::too_many_arguments)]
 fn draw_role_effects(
     model: &Model,
     pose: &Pose,

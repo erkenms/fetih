@@ -653,7 +653,7 @@ pub fn corners(pos: Vec2, size: Vec2) -> [Vec2; 4] {
 }
 
 /// A quad's corners in one colour, showing a texture between `uv` (u0, v0, u1, v1).
-fn tinted(points: [Vec2; 4], uv: [f32; 4], color: [f32; 4]) -> [Vertex; 4] {
+pub(crate) fn tinted(points: [Vec2; 4], uv: [f32; 4], color: [f32; 4]) -> [Vertex; 4] {
     let [u0, v0, u1, v1] = uv;
     let uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
     std::array::from_fn(|i| Vertex {

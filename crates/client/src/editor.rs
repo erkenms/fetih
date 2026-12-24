@@ -1487,7 +1487,7 @@ fn tag(
     let half = (w * dpi / 2.0).round() / dpi;
     let at = Vec2::new(at.x - half, (at.y * dpi).round() / dpi);
     let strip = Vec2::new(w + 6.0, 16.0);
-    kit::fill(gfx, f, at - Vec2::X * 3.0, strip, [0.0, 0.0, 0.0, 0.6]);
+    kit::fill(f, at - Vec2::X * 3.0, strip, [0.0, 0.0, 0.0, 0.6]);
     ui.font.draw(gfx, f, s, at, PX, color, dpi);
 }
 

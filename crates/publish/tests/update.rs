@@ -538,7 +538,7 @@ fn a_new_launcher_that_fails_is_left_alone() {
     // The next passes its check but never opens a window: the good one stays.
     let bad = try_launcher("case \"$*\" in *--check) exit 0;; esac\nexit 1").unwrap();
     assert!(!site.home.hand_over(&bad));
-    assert_eq!(site.home.newer(), Some(program.clone()));
+    assert_eq!(site.home.newer(), Some(program));
     // And if the good one stops opening too, the one downloaded by the player goes on.
     assert_eq!(site.home.newer(), None);
 }

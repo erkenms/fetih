@@ -414,7 +414,6 @@ fn digit_name(c: char) -> &'static str {
 }
 
 /// One `Count.c3` quad: 64 px scaled, turned in the screen plane, centred on `at`.
-#[allow(clippy::too_many_arguments)]
 fn glyph(
     effects: &EffectDb,
     gfx: &mut Gfx,

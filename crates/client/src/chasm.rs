@@ -456,7 +456,6 @@ fn lens_down(p: Vec3, fall: f32, lens: &Lens) -> Vec3 {
 }
 
 /// The lump of cliff under a slab, craggy and drawn in to a point.
-#[allow(clippy::too_many_arguments)]
 fn sides(
     lens: &Lens,
     rim: &[Vec2],

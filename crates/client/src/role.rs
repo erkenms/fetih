@@ -1238,7 +1238,6 @@ struct Curves {
 
 /// Emits the submesh's triangles, each cut into `(look.smoothing + 1)²` and bent onto the
 /// curved surface its normals describe (Phong tessellation), shaded by `LIGHT`.
-#[allow(clippy::too_many_arguments)]
 #[inline(never)]
 fn smooth(
     sm: &SubMesh,
@@ -1383,7 +1382,6 @@ const THIRDS: Cut<12, 27> = Cut {
 };
 
 /// Cuts one triangle by `cut` and bends it. Apart from `smooth`, both take an eighth less time.
-#[allow(clippy::too_many_arguments)]
 #[inline(never)]
 fn bend<const N: usize, const I: usize>(
     cut: &Cut<N, I>,

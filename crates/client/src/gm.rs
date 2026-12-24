@@ -939,7 +939,7 @@ impl Game {
             Action::WholeMap => self.whole_map(),
             Action::Visit(thing) => self.visit(thing),
             Action::ClosePicked => self.pick(None),
-            Action::Step(picker, by) => return self.step(picker, by),
+            Action::Step(picker, by) => self.step(picker, by),
             Action::Turn(by) => self.turn(by),
             Action::Duplicate => self.duplicate(),
             Action::Delete => self.delete_picked(),
@@ -1177,7 +1177,7 @@ impl Game {
                 })));
             }
             (Picker::NewPortal, Value::Map(to)) => self.take_up(Some(New::Portal(to))),
-            (Picker::Look | Picker::Face | Picker::Kind, _) => return self.set_picked(value),
+            (Picker::Look | Picker::Face | Picker::Kind, _) => self.set_picked(value),
             (Picker::Destination, Value::Map(to)) => {
                 self.gm.picker = None;
                 if let Some(Thing::Portal(id)) = self.gm.editor.picked
@@ -1199,11 +1199,11 @@ impl Game {
     }
 
     /// Gives what is picked this look, face or monster.
-    fn set_picked(&mut self, value: Value) -> Result<()> {
+    fn set_picked(&mut self, value: Value) {
         match (self.gm.editor.picked, value) {
             (Some(Thing::Npc(id)), _) => {
                 let Some((_, mut npc, at)) = self.edit_npc(id).cloned() else {
-                    return Ok(());
+                    return;
                 };
                 match value {
                     Value::Look(look) => npc.look = look,
@@ -1222,10 +1222,9 @@ impl Game {
             }
             _ => {}
         }
-        Ok(())
     }
 
-    fn step(&mut self, picker: Picker, by: i32) -> Result<()> {
+    fn step(&mut self, picker: Picker, by: i32) {
         let mut values: Vec<Value> = match picker {
             Picker::Look => self.db.npc_looks().into_iter().map(Value::Look).collect(),
             Picker::Face => (1..MAX_FACE)
@@ -1243,7 +1242,7 @@ impl Game {
         let now = self.current(picker);
         let at = values.iter().position(|v| Some(*v) == now).unwrap_or(0);
         let next = (at as i32 + by).rem_euclid(values.len() as i32) as usize;
-        self.set_picked(values[next])
+        self.set_picked(values[next]);
     }
 
     fn set_level(&mut self, level: u32) -> Result<()> {
