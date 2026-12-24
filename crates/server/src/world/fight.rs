@@ -1915,7 +1915,7 @@ impl World {
             return;
         };
         if s.sort == RIDING_SORT {
-            return self.ride(id, skill_id, level, now);
+            return self.ride(id, skill_id, level, rank.mana, now);
         }
         if skill_id == BLESS {
             let p = self.player(id);
@@ -2184,7 +2184,7 @@ impl World {
     }
 
     /// Hero `id` gets on its steed.
-    fn ride(&mut self, id: u32, skill_id: u32, level: usize, now: f64) {
+    fn ride(&mut self, id: u32, skill_id: u32, level: usize, mana: u32, now: f64) {
         let p = &self.players[&id];
         let st = &p.fight.status;
         if st.mounted || p.booth.is_some() {
@@ -2194,10 +2194,12 @@ impl World {
             p.notice("need_steed");
             return;
         }
-        if st.flying(now) || now + SLACK_MS < st.cooldown(skill_id) {
+        if p.hero.mp < mana || st.flying(now) || now + SLACK_MS < st.cooldown(skill_id) {
             return;
         }
         let p = self.player(id);
+        p.hero.mp -= mana;
+        p.dirty = true;
         p.gesture = 0;
         p.fight.status.mounted = true;
         self.tell_watchers(id, cast_told(id, skill_id, level, Aim::Me));

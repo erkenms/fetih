@@ -1246,6 +1246,7 @@ market = true
 sort = 32
 target = 2
 tab = "kung_fu"
+mana = 100
 represent = 1
 levels = 1
 percent = 100

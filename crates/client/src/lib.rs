@@ -5650,6 +5650,14 @@ impl Game {
         if now < self.ready_at(skill::RIDING_ID) {
             return;
         }
+        let mana = self
+            .spell_rank(skill::RIDING_ID)
+            .map_or(0, |(_, _, rank)| rank.mana);
+        if self.hero.mp < mana {
+            self.ui.refuse("need_mana");
+            return;
+        }
+        self.hero.mp -= mana;
         self.hero.stop_gesture(now);
         // The next blow would throw it off again.
         if self.ui.inv.crop().is_none() {
@@ -8671,6 +8679,7 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
     game.hit(Hit::Ride, Vec2::ZERO, 0.0);
     assert!(!game.hero.mounted, "no steed, no ride");
     wear(&mut game, Gear::Steed, 300000);
+    game.hero.mp = 1000;
     let goal = game.hero.cell + IVec2::new(0, 6);
     game.hero.walk_to(&game.world, goal);
     assert!(game.hero.busy());
@@ -8682,6 +8691,7 @@ fn riding_starts_and_ends_at_once_and_on_the_run() {
 fn one_key_gets_on_and_off_the_steed() {
     let Some(mut game) = alone() else { return };
     wear(&mut game, Gear::Steed, 300172);
+    game.hero.mp = 1000;
     let start = IVec2::new(300, 290);
     game.hero.blink(&game.world, start, 0.0);
     let press = |game: &mut Game, mods, now| {
@@ -8715,6 +8725,16 @@ fn one_key_gets_on_and_off_the_steed() {
     assert!(!game.hero.mounted);
     press(&mut game, plain, 1200.0);
     assert!(game.hero.mounted);
+
+    // It costs 100 mana to call, and nothing to send off.
+    press(&mut game, plain, 1300.0);
+    for (mana, left, comes) in [(99, 99, false), (100, 0, true)] {
+        game.hero.mp = mana;
+        press(&mut game, plain, 1400.0);
+        assert_eq!((game.hero.mounted, game.hero.mp), (comes, left));
+    }
+    press(&mut game, plain, 1500.0);
+    assert!(!game.hero.mounted);
 }
 
 #[test]
@@ -8747,6 +8767,7 @@ fn late_word_of_the_steed_never_undoes_the_key() {
 fn ctrl_g_rides_while_holding_jump_and_resumes_full_jumps() {
     let Some(mut game) = alone() else { return };
     wear(&mut game, Gear::Steed, 300172);
+    game.hero.mp = 1000;
     game.hero.vigor = 1000;
     let start = IVec2::new(300, 290);
     game.hero.blink(&game.world, start, 0.0);
@@ -8856,6 +8877,7 @@ fn floor_click_marks_walk_and_jump_landings() {
 fn dismounting_in_mid_air_waits_for_touchdown_and_toggles_cleanly() {
     let Some(mut game) = alone() else { return };
     wear(&mut game, Gear::Steed, 300000);
+    game.hero.mp = 1000;
     game.hero.vigor = 1000;
     game.hit(Hit::Ride, Vec2::ZERO, 0.0);
     assert!(game.hero.mounted);

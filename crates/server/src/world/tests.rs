@@ -3483,6 +3483,7 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
     let mut beside = NEIGHBORS.into_iter().map(|d| at + d);
     let next = beside.find(|&c| world.walkable(map, c)).unwrap();
     let ride = |world: &mut World, id| {
+        world.player(id).hero.mp = 100;
         world.casts(id, RIDING_ID, Aim::Me);
         world.status(id).mounted
     };
@@ -3605,7 +3606,7 @@ fn steeds_riding_spook_warcry_and_mounted_combat() {
 }
 
 #[test]
-fn getting_off_leaves_no_lock_and_the_steed_comes_anywhere() {
+fn a_steed_comes_anywhere_for_mana_and_goes_for_nothing() {
     let Some(mut world) = new_world() else { return };
     let _rx = join_as(&mut world, 1, "Rider", net::Role::GameMaster);
     let (map, at) = (start().map, IVec2::from_array(start().at));
@@ -3613,8 +3614,11 @@ fn getting_off_leaves_no_lock_and_the_steed_comes_anywhere() {
     world.handle(1, Up::Use(net::Spot::Bag(0)));
     for cell in [at, at + IVec2::X * 10, at] {
         world.place_player(1, map, cell.to_array());
-        world.casts(1, rules::skill::RIDING_ID, Aim::Me);
-        assert!(world.status(1).mounted);
+        for (mana, left, comes) in [(99, 99, false), (100, 0, true)] {
+            world.player(1).hero.mp = mana;
+            world.casts(1, rules::skill::RIDING_ID, Aim::Me);
+            assert_eq!((world.status(1).mounted, world.hero(1).mp), (comes, left));
+        }
         assert_eq!(world.players[&1].cell(), cell);
         world.handle(1, Up::Dismount);
         let st = world.status(1);
