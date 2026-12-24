@@ -245,6 +245,7 @@ struct Cast {
     flight: f64,
     land: f64,
     wound: f64,
+    /// How far out its front is, or for thrown blades how long they have flown.
     front: f32,
     targets: Option<Vec<Option<Target>>>,
     /// Whom a line slash strikes, fixed as it's cast as the server fixes them, and how far along.
@@ -273,6 +274,11 @@ impl Cast {
     fn forward_angle(&self) -> f32 {
         // Directional spell meshes point along +X. Roles face along -Y.
         self.facing - 90.0
+    }
+
+    /// Turns it `toward` so many radians on the ground.
+    fn turn(&mut self, toward: f32) {
+        self.facing = 90.0 - toward.to_degrees();
     }
 
     /// Rotation for a flying `TraceEffect` (`C3DMapEffect` / `C3DTraceEffect`).
@@ -2453,41 +2459,28 @@ impl Game {
             .unwrap_or_else(|| pose.feet - Vec2::new(0.0, pose.lift + 60.0))
     }
 
-    fn expanding_hits(&mut self, c: usize, now: f64, reach: i32, wave: bool) {
+    /// Blade Flurry strikes each as its front gets there.
+    fn flurry_hits(&mut self, c: usize, now: f64, reach: i32) {
         let cast = &self.casts[c];
         if cast.wounded {
             return;
         }
         let art = &self.ui.magics[&cast.id].ranks[cast.level].art;
         let age = cast.ground_age(art, now);
-        let front = if wave {
-            skill::wave_front(age)
-        } else {
-            skill::flurry_front(age)
-        };
+        let front = skill::flurry_front(age);
         let back = cast.front;
-        if front < 0.0 || (!wave && front <= back) {
+        if front < 0.0 || front <= back {
             return;
         }
         let from = cast.from;
         let origin = self.world.cell_at(from);
-        let forward = Vec2::from_angle(-cast.forward_angle().to_radians());
-        // Keep the length of a visible blade behind the leading edge for targets stepping in.
-        let trailing = if wave && back >= 0.0 {
-            back - 48.0
-        } else {
-            back
-        };
-        let leading = if wave { front + 24.0 } else { front };
         let hits: Vec<_> = self
             .hostiles()
             .filter(|&(hit, _, pos)| {
-                let delta = (pos - from) * Vec2::new(1.0, 2.0);
-                let distance = delta.length();
+                let distance = ((pos - from) * Vec2::new(1.0, 2.0)).length();
                 rules::geo::within(self.world.cell_at(pos), origin, reach)
-                    && trailing < distance
-                    && distance <= leading
-                    && (!wave || forward.dot(delta) >= distance * 0.5)
+                    && back < distance
+                    && distance <= front
                     && !cast.has_struck(hit)
             })
             .take(28 - cast.struck.len())
@@ -2499,14 +2492,46 @@ impl Game {
         self.casts[c].front = front;
         self.casts[c].strike(hits, now);
         let reach = rules::geo::front(Vec2::X * rules::geo::edge(reach));
-        if (wave && age >= skill::WAVE_MS) || (!wave && front >= reach.min(skill::FLURRY_RADIUS)) {
+        if front >= reach.min(skill::FLURRY_RADIUS) {
             self.casts[c].finish(now);
         }
     }
 
+    /// The blades cast `c` threw at `pulse_at` strike each they touch, once. Says whether they
+    /// are gone.
+    fn blade_hits(&mut self, c: usize, now: f64) -> bool {
+        let cast = &self.casts[c];
+        let sort = self.ui.magics[&cast.id].sort;
+        let Some(blades) = skill::blades(sort) else {
+            return true;
+        };
+        let (from, start) = (cast.from, cast.pulse_at);
+        let (after, age) = (f64::from(cast.front.max(0.0)), now - start);
+        let toward = -cast.forward_angle().to_radians();
+        let met = |hit| (cast.struck.iter()).any(|&(t, at)| t == Some(hit) && at >= start);
+        let flies = |hit| match hit {
+            Target::Peer(id) => self.peer(id).is_some_and(|p| p.hero.flying(now)),
+            Target::Monster(_) => false,
+        };
+        let count = cast.struck.iter().filter(|s| s.1 >= start).count();
+        let hits: Vec<_> = (self.hostiles())
+            .filter(|&(hit, _, pos)| {
+                let off = (pos - from) * Vec2::new(1.0, 2.0);
+                !(sort == skill::VORTEX && flies(hit))
+                    && !met(hit)
+                    && blades.touch(toward, off, after, age)
+            })
+            .take(rules::geo::MOST.saturating_sub(count))
+            .map(|(hit, _, _)| hit)
+            .collect();
+        self.casts[c].front = age as f32;
+        self.casts[c].strike(hits, now);
+        age >= blades.ms()
+    }
+
     /// Shuriken Vortex (`6010`): each pulse stops the hero for a moment (`ActOfAttacker=913` under
     /// forced `912` spin) as the shuriken ring goes out, striking targets as it reaches them.
-    fn vortex_hits(&mut self, c: usize, now: f64, reach: i32, gap: f64) {
+    fn vortex_hits(&mut self, c: usize, now: f64, gap: f64) {
         if self.casts[c].wounded {
             return;
         }
@@ -2540,6 +2565,8 @@ impl Game {
             (cast.from, cast.lift) = (self.hero.pos, self.hero.lift());
             cast.pulse_at = now;
             cast.front = 0.0;
+            let throw = self.ui.magics[&cast.id].ranks[cast.level].times.max(1) - cast.pulses;
+            cast.turn(skill::vortex_turn(self.online.id, throw));
             cast.struck.retain(|&(_, at)| now - at < 1500.0);
             let (action, from) = (art.action, cast.from);
             let onward = self.hero.onward();
@@ -2555,38 +2582,7 @@ impl Game {
                 self.hero.travel_to(to, travel);
             }
         }
-        let pulse_at = self.casts[c].pulse_at;
-        let age = now - pulse_at;
-        let done = age >= skill::VORTEX_MS;
-        let front = if done {
-            f32::INFINITY
-        } else {
-            skill::vortex_front(age)
-        };
-        let back = self.casts[c].front;
-        if front > back {
-            let from = self.casts[c].from;
-            let origin = self.world.cell_at(from);
-            let struck = &self.casts[c].struck;
-            let fresh = struck.iter().filter(|&&(_, at)| at >= pulse_at);
-            let flies = |hit| match hit {
-                Target::Peer(id) => self.peer(id).is_some_and(|p| p.hero.flying(now)),
-                Target::Monster(_) => false,
-            };
-            let hits: Vec<_> = (self.hostiles())
-                .filter(|&(hit, _, pos)| {
-                    !flies(hit)
-                        && rules::geo::within(self.world.cell_at(pos), origin, reach)
-                        && ((pos - from) * Vec2::new(1.0, 2.0)).length() <= front
-                        && !fresh.clone().any(|&(target, _)| target == Some(hit))
-                })
-                .take(28usize.saturating_sub(fresh.clone().count()))
-                .map(|(hit, _, _)| hit)
-                .collect();
-            self.casts[c].front = front;
-            self.casts[c].strike(hits, now);
-        }
-        if done {
+        if self.blade_hits(c, now) {
             let cast = &mut self.casts[c];
             if cast.pulses > 1 && cast.land + gap < self.hero.vortex_until {
                 cast.pulse_again(gap);
@@ -2692,6 +2688,8 @@ impl Game {
                             cast.from = p.hero.pos;
                             cast.lift = p.hero.lift();
                             cast.pulse_at = pulse_at;
+                            let throw = ((age - first) / gap) as u32;
+                            cast.turn(skill::vortex_turn(by, throw));
                         }
                     }
                 }
@@ -2722,17 +2720,23 @@ impl Game {
                 (magic.sort, rank.power, rank.range, rank.weapon_share());
             if sort == skill::VORTEX {
                 let gap = f64::from(rank.step_secs.max(1)) * 1000.0;
-                self.vortex_hits(c, now, reach, gap);
+                self.vortex_hits(c, now, gap);
                 continue;
             }
-            if matches!(sort, skill::WAVE | skill::FLURRY) {
-                // Blistering Wave uses the fan's casting distance plus two tiles.
-                let reach = if sort == skill::WAVE {
-                    rank.distance + 2
-                } else {
-                    reach
-                };
-                self.expanding_hits(c, now, reach, sort == skill::WAVE);
+            if sort == skill::WAVE {
+                if !self.casts[c].wounded {
+                    if self.casts[c].front < 0.0 {
+                        let sound = rank.art.sound.clone();
+                        self.sound.impact(&self.vfs, &sound, now);
+                    }
+                    if self.blade_hits(c, now) {
+                        self.casts[c].finish(now);
+                    }
+                }
+                continue;
+            }
+            if sort == skill::FLURRY {
+                self.flurry_hits(c, now, reach);
                 continue;
             }
             if matches!(sort, skill::LINE | skill::CROSS | skill::SKILL_SHOT) {
@@ -4230,7 +4234,7 @@ impl Game {
         let mut grounds = Vec::new();
         let mut storms = Vec::new();
         // Ground effects with the cell they stand on, to draw after the roles they wrap.
-        let mut wraps: Vec<(usize, IVec2)> = Vec::new();
+        let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
         for cast in &self.casts {
             let Some(magic) = self.ui.magics.get(&cast.id) else {
                 continue;
@@ -4301,7 +4305,7 @@ impl Game {
                     // It reaches the targets, so it is laid as a ground effect to meet them in depth.
                     let cell = w.world_to_cell(from);
                     let at = from - Vec2::new(0.0, lift);
-                    wraps.push((bases.len(), cell));
+                    wraps.push((bases.len(), cell, WRAP_CELLS));
                     grounds.push((
                         bases.len(),
                         effect,
@@ -4458,7 +4462,7 @@ impl Game {
                         && let Aim::Ground(at) = cast.aim
                     {
                         let cell = at.round().as_ivec2();
-                        wraps.push((bases.len(), cell));
+                        wraps.push((bases.len(), cell, WRAP_CELLS));
                         storms.push((bases.len(), art.terrain_effect(), to, landed));
                         bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                     }
@@ -4469,10 +4473,17 @@ impl Game {
                     } else {
                         landed
                     };
+                    // Thrown blades fly past roles all the way.
+                    let rank = &magic.ranks[cast.level];
+                    let wrap = match magic.sort {
+                        skill::WAVE => rank.distance,
+                        skill::VORTEX => rank.range,
+                        _ => WRAP_CELLS,
+                    };
                     let mut lay = |name, pos: Vec2, facing: f32, age: f64| {
                         if age >= 0.0 {
                             let cell = w.world_to_cell(pos);
-                            wraps.push((bases.len(), cell));
+                            wraps.push((bases.len(), cell, wrap));
                             grounds.push((
                                 bases.len(),
                                 name,
@@ -4553,12 +4564,13 @@ impl Game {
                             let (pos, facing) = if let Some((per, angle)) = step {
                                 (origin + per * unit.offset.x.abs(), angle)
                             } else {
-                                let anchor = if magic.sort == skill::VORTEX {
-                                    origin
+                                let (anchor, angle) = if magic.sort == skill::VORTEX {
+                                    (origin, cast.forward_angle())
                                 } else {
-                                    to
+                                    (to, 0.0)
                                 };
-                                (anchor + Vec2::new(unit.offset.x, unit.offset.y * 0.5), 0.0)
+                                let off = Vec2::new(unit.offset.x, unit.offset.y * 0.5);
+                                (anchor + off, angle)
                             };
                             lay(&unit.name, pos, facing, base_age - unit.delay_ms);
                         }
@@ -4573,7 +4585,7 @@ impl Game {
                     let dir = (w.cell_at(target) - w.cell_at(cast.from)).normalize_or_zero();
                     let pos = cast.from + rules::geo::screen(dir * along);
                     let cell = w.world_to_cell(pos);
-                    wraps.push((bases.len(), cell));
+                    wraps.push((bases.len(), cell, WRAP_CELLS));
                     grounds.push((
                         bases.len(),
                         art.target_effect.as_str(),
@@ -6281,17 +6293,19 @@ fn draw_status(
     }
 }
 
-/// Ground effects write no depth, so each moves after the last role within `WRAP_CELLS` of it:
+/// How far most ground effects reach, for `wrap_roles`.
+const WRAP_CELLS: i32 = 5;
+
+/// Ground effects write no depth, so each moves after the last role within its cells of it:
 /// that role's body then hides what is behind it and leaves what is in front.
-fn wrap_roles(order: &mut Vec<usize>, effects: &[(usize, IVec2)], roles: &[(usize, IVec2)]) {
-    const WRAP_CELLS: i32 = 5;
-    for &(effect, cell) in effects {
+fn wrap_roles(order: &mut Vec<usize>, effects: &[(usize, IVec2, i32)], roles: &[(usize, IVec2)]) {
+    for &(effect, cell, cells) in effects {
         let Some(from) = order.iter().position(|&i| i == effect) else {
             continue;
         };
         let last = roles
             .iter()
-            .filter(|(_, c)| (*c - cell).abs().max_element() <= WRAP_CELLS)
+            .filter(|(_, c)| (*c - cell).abs().max_element() <= cells)
             .filter_map(|(slot, _)| order.iter().position(|i| i == slot))
             .max();
         if let Some(to) = last.filter(|&to| to > from) {
@@ -9798,7 +9812,7 @@ fn a_jump_in_the_vortex_walks() {
 #[test]
 fn the_vortex_throws_each_second_as_it_walks_and_none_after_its_end() {
     let Some(mut game) = maxed(3) else { return };
-    place(&mut game, &[(8, 0)]);
+    place(&mut game, &[(3, 0)]);
     assert!(game.aim_spell(skill::SHURIKEN_VORTEX, game.hero.pos, 1000.0));
     game.update(1000.0);
     let end = game.hero.vortex_until;

@@ -65,6 +65,8 @@ pub(super) enum Pending {
     },
     /// A spell hurting or helping where it lands.
     Spell(Box<Spell>),
+    /// Blades in flight.
+    Throw(Box<Throw>),
     /// Mortal Drag pulls its target behind the caster.
     Drag { by: u32, target: Target, to: IVec2 },
 }
@@ -83,8 +85,16 @@ pub(super) struct Spell {
     settled: Option<u32>,
     pulses: u32,
     gap: f64,
-    /// Those a skill shot hit on its way so far.
+    /// Those a skill shot or thrown blades hit on their way so far.
     met: Vec<Target>,
+}
+
+/// What `spell` threw from where it left, `toward` so many radians.
+pub(super) struct Throw {
+    spell: Spell,
+    toward: f32,
+    /// The frame of its art it is on.
+    frame: u32,
 }
 
 impl Spell {
@@ -1170,6 +1180,7 @@ impl World {
         self.pending.retain(|(_, what)| match what {
             Pending::Blow { by, .. } | Pending::Drag { by, .. } => *by != id,
             Pending::Spell(s) => s.by != id,
+            Pending::Throw(t) => t.spell.by != id,
             Pending::MonsterBlow { .. } | Pending::King { .. } => true,
         });
     }
@@ -1373,6 +1384,46 @@ impl World {
         let mut hit = Spell::new(sp.by, sp.id, sp.level, aim, sp.stood());
         (hit.targets, hit.settled) = (Some(vec![Some(target)]), settled);
         self.schedule(at, Pending::Spell(Box::new(hit)));
+    }
+
+    /// `spell` throws its blades at `at`.
+    fn throw(&mut self, at: f64, spell: Spell, toward: f32) {
+        let throw = Throw {
+            spell,
+            toward,
+            frame: 0,
+        };
+        self.schedule(at + BLADE_FRAME_MS, Pending::Throw(Box::new(throw)));
+    }
+
+    /// Thrown blades end a frame at `due`: they hit each they touched in it, once.
+    fn fly(&mut self, mut throw: Box<Throw>, due: f64, now: f64) {
+        let sp = &mut throw.spell;
+        let sort = skill(sp.id).map_or(0, |s| s.sort);
+        let Some(blades) = blades(sort) else { return };
+        let after = f64::from(throw.frame) * BLADE_FRAME_MS;
+        let until = after + BLADE_FRAME_MS;
+        for (target, a, b) in self.hostiles(sp.by, now) {
+            let over = match target {
+                Target::Hero(q) => sort == VORTEX && self.players[&q].fight.status.flying(now),
+                Target::Monster(_) => false,
+            };
+            let touched = |at| blades.touch(throw.toward, geo::ground(at - sp.from), after, until);
+            if !over
+                && sp.met.len() < geo::MOST
+                && !sp.met.contains(&target)
+                && geo::way(a, b).any(touched)
+            {
+                sp.met.push(target);
+                self.schedule_hit(now, sp, target, None);
+            }
+        }
+        if until < blades.ms() {
+            throw.frame += 1;
+            self.schedule(due + BLADE_FRAME_MS, Pending::Throw(throw));
+        } else if sort == WAVE && sp.met.is_empty() {
+            self.missed(sp.by, sp.id, sp.level, sp.aim);
+        }
     }
 
     /// The next pulse of `sp`, if it has one left.
@@ -2121,23 +2172,19 @@ impl World {
             return;
         }
 
+        if s.sort == WAVE {
+            spell.from = from;
+            let way = geo::ground(spot - from);
+            return self.throw(now, spell, way.to_angle());
+        }
+
         // These hit each in reach as their front or their art gets there.
         let hits: Option<Vec<(Target, f64)>> = match s.sort {
-            WAVE | FLURRY => {
-                let (near, front): (_, fn(f64) -> f32) = if s.sort == WAVE {
-                    let reach = rank.distance + 2;
-                    let hostiles = self.hostiles(id, now);
-                    (
-                        geo::in_fan(hostiles, from, spot, reach, WAVE_HALF),
-                        wave_front,
-                    )
-                } else {
-                    let near = self.around(id, from, rank.range, geo::MOST, None, now);
-                    (near, flurry_front)
-                };
+            FLURRY => {
+                let near = self.around(id, from, rank.range, geo::MOST, None, now);
                 let reached = near.into_iter().filter_map(|target| {
                     let off = self.target_cell(target)?.as_vec2() - from;
-                    Some((target, rank.target_delay + front_age(front, 3000.0, off)))
+                    Some((target, rank.target_delay + flurry_age(off)))
                 });
                 Some(reached.collect())
             }
@@ -2383,14 +2430,6 @@ impl World {
                 }];
             }
             (SHIELD_BLOCK | OBLIVION, _) => return vec![None],
-            (VORTEX, _) => {
-                let mut near = around(from, geo::MOST);
-                near.retain(|t| match t {
-                    Target::Hero(q) => !self.players[q].fight.status.flying(now),
-                    Target::Monster(_) => true,
-                });
-                near
-            }
             (DANCE, Some(centre)) => {
                 let wave = rank.times.max(1).saturating_sub(sp.pulses);
                 around(dance_wave(from, centre, wave, reach), geo::MOST)
@@ -2489,13 +2528,9 @@ impl World {
             if now >= vortex_until {
                 return;
             }
-            sp.from = caster.cell().as_vec2();
-            for target in self.spell_targets(&sp, s, rank, now).into_iter().flatten() {
-                if let Some(to) = self.target_cell(target) {
-                    let age = front_age(vortex_front, VORTEX_MS, to.as_vec2() - sp.from);
-                    self.schedule_hit(now + age, &sp, target, None);
-                }
-            }
+            let thrown = Spell::new(by, sp.id, sp.level, sp.aim, caster.cell());
+            let throw = rank.times.max(1) - sp.pulses;
+            self.throw(due, thrown, vortex_turn(by, throw));
             if due + sp.gap < vortex_until {
                 self.schedule_pulse(sp, due);
             }
@@ -2751,6 +2786,7 @@ impl World {
                     }
                     Pending::King { king, map, cell } => self.king_comes(king, map, cell, now),
                     Pending::Spell(spell) => self.land_spell(*spell, at, now),
+                    Pending::Throw(throw) => self.fly(throw, at, now),
                     Pending::Drag { by, target, to } => self.land_drag(by, target, to, now),
                 }
             }
@@ -2939,11 +2975,11 @@ fn spell_effect(id: u32, skill: u32, level: usize) -> Down {
     Down::SpellEffect { id, skill, level }
 }
 
-/// How long until the front of a spell has gone `off`, at most `longest`.
-fn front_age(front: fn(f64) -> f32, longest: f64, off: Vec2) -> f64 {
+/// How long until Blade Flurry's front has gone `off`.
+fn flurry_age(off: Vec2) -> f64 {
     let distance = geo::front(off);
     let mut age = 0.0;
-    while age < longest && front(age) < distance {
+    while age < 3000.0 && flurry_front(age) < distance {
         age += 33.0;
     }
     age

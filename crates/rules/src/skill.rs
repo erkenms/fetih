@@ -43,7 +43,7 @@ pub const SWORD_SKIP_MS: f64 = 320.0 - LINE_IMPACT_MS * SWORD_PACE;
 pub const FOG: u32 = 27;
 /// Passive extra blow on normal/single-target attacks (Gaping Wounds).
 pub const GAPING: u32 = 26;
-/// Shuriken Vortex spinning area attack.
+/// Shurikens thrown all around, `times` times (Shuriken Vortex).
 pub const VORTEX: u32 = 28;
 /// Mounted skills: Spook (dismount target), WarCry (area dismount), Riding (mount/dismount).
 pub const SPOOK_SORT: u32 = 30;
@@ -150,10 +150,10 @@ pub fn root_ms(id: u32, sort: u32, represent: u32, rank: &data::Rank) -> f64 {
 }
 /// A thrown knife may spark on to the monsters near the one it hits (Kinetic Spark).
 pub const SPARK: u32 = 67;
-/// Every monster within `range` of the hero in a fan toward the cell aimed at (Blistering Wave).
+/// Knives that fly out in a fan toward the cell aimed at (Blistering Wave).
 pub const WAVE: u32 = 69;
 /// Half of its fan, in degrees.
-pub const WAVE_HALF: f32 = 60.0;
+pub const WAVE_HALF: f32 = 45.0;
 pub const CHARGING_VORTEX: u32 = 64;
 pub const CROSS: u32 = 71;
 pub const CROSS_PIXELS_PER_MS: f64 = 1.4;
@@ -320,8 +320,6 @@ pub const DRAG_SWING_MS: f64 = 9.0 * 33.0;
 pub const SHADOW_CHANGE_MS: f64 = 13.0 * 33.0;
 pub const SHADOW_FADE_MS: f64 = 8.0 * 33.0;
 pub const FLURRY_RADIUS: f32 = 670.0;
-pub const WAVE_MS: f64 = 23.0 * 33.0;
-pub const VORTEX_MS: f64 = 19.0 * 33.0;
 /// How long each throw of the vortex stops its hero.
 pub const VORTEX_HOLD_MS: f64 = 300.0;
 
@@ -339,29 +337,6 @@ pub fn knockup_arc(t: f32) -> f32 {
     KNOCKUP_ARC[i] + (KNOCKUP_ARC[i + 1] - KNOCKUP_ARC[i]) * f
 }
 
-pub fn wave_front(age: f64) -> f32 {
-    // Radius of the blades in dispersion's 33 ms frames, before their trails.
-    let frame = (age / 33.0) as f32;
-    if frame < 1.0 {
-        return -1.0;
-    }
-    const FRONT: [(f32, f32); 7] = [
-        (1.0, 83.0),
-        (5.0, 146.0),
-        (10.0, 327.0),
-        (15.0, 597.0),
-        (17.0, 725.0),
-        (20.0, 933.0),
-        (22.0, 1080.0),
-    ];
-    for [(start, near), (end, far)] in FRONT.array_windows() {
-        if frame <= *end {
-            return near + (far - near) * (frame - start) / (end - start);
-        }
-    }
-    FRONT[FRONT.len() - 1].1
-}
-
 pub fn flurry_front(age: f64) -> f32 {
     // Bf_attack releases the first blades on frame 5, then covers about 67 px per frame.
     let frame = (age / 33.0) as f32 - 5.0;
@@ -372,10 +347,122 @@ pub fn flurry_front(age: f64) -> f32 {
     }
 }
 
-pub fn vortex_front(age: f64) -> f32 {
-    // cyclonehandattack's visible shurikens launch on frame 4 and expand ~48 px per 33 ms frame.
-    let frame = (age / 33.0) as f32 - 3.0;
-    if frame < 1.0 { -1.0 } else { frame * 48.0 }
+/// What a skill throws, each blade its own way, as its art draws them: in pixels on the ground
+/// and frames of `BLADE_FRAME_MS`.
+pub struct Blades {
+    /// Which way each goes, in degrees off the throw's, and the frame it leaves on.
+    ways: &'static [(f32, f32)],
+    /// How far its tip is so many frames after, until it is gone.
+    tips: &'static [(f32, f32)],
+    /// How far it lies behind its tip.
+    length: f32,
+}
+
+pub const BLADE_FRAME_MS: f64 = 33.0;
+/// How far from a blade's middle line a role's middle is touched.
+const BLADE_TOUCH: f32 = 20.0 + crate::geo::BODY * 32.0 * std::f32::consts::SQRT_2;
+
+const KNIVES: Blades = Blades {
+    // The art's lie 6 degrees either side of the aim; turned so far, one flies right at it.
+    ways: &[
+        (-36.0, 0.0),
+        (-24.0, 0.0),
+        (-12.0, 0.0),
+        (0.0, 0.0),
+        (12.0, 0.0),
+        (24.0, 0.0),
+        (36.0, 0.0),
+        (48.0, 0.0),
+    ],
+    tips: &[
+        (0.0, 120.0),
+        (5.0, 204.0),
+        (10.0, 403.0),
+        (15.0, 692.0),
+        (20.0, 1046.0),
+    ],
+    length: 70.0,
+};
+
+const SHURIKENS: Blades = Blades {
+    ways: &[
+        (-14.4, 2.0),
+        (85.6, 2.0),
+        (134.4, 3.0),
+        (-94.4, 3.0),
+        (154.4, 4.0),
+        (165.6, 4.0),
+        (54.4, 5.0),
+        (14.4, 5.0),
+        (114.4, 6.0),
+        (-74.4, 6.0),
+        (-85.6, 7.0),
+        (-34.4, 7.0),
+        (-134.4, 8.0),
+        (-154.4, 8.0),
+        (-25.6, 9.0),
+        (-85.6, 9.0),
+    ],
+    tips: &[(0.0, 100.0), (12.0, 700.0)],
+    length: 0.0,
+};
+
+pub fn blades(sort: u32) -> Option<&'static Blades> {
+    match sort {
+        WAVE => Some(&KNIVES),
+        VORTEX => Some(&SHURIKENS),
+        _ => None,
+    }
+}
+
+impl Blades {
+    /// How long until the last is gone.
+    pub fn ms(&self) -> f64 {
+        let last = self.ways.iter().map(|w| w.1).fold(0.0, f32::max);
+        f64::from(last + self.life()) * BLADE_FRAME_MS
+    }
+
+    fn life(&self) -> f32 {
+        self.tips[self.tips.len() - 1].0
+    }
+
+    fn tip(&self, frame: f32) -> f32 {
+        for [(start, near), (end, far)] in self.tips.array_windows() {
+            if frame <= *end {
+                return near + (far - near) * (frame - start) / (end - start);
+            }
+        }
+        self.tips[self.tips.len() - 1].1
+    }
+
+    /// Whether one touches a role `off` pixels away, from `after` to `until` ms into a throw
+    /// `toward` so many radians. They leave the thrower's middle.
+    pub fn touch(&self, toward: f32, off: Vec2, after: f64, until: f64) -> bool {
+        let [after, until] = [after, until].map(|ms| (ms / BLADE_FRAME_MS) as f32);
+        self.ways.iter().any(|&(way, leaves)| {
+            let (after, until) = (after - leaves, until - leaves);
+            if until < 0.0 || after > self.life() {
+                return false;
+            }
+            let back = if after <= 0.0 {
+                0.0
+            } else {
+                (self.tip(after) - self.length).max(0.0)
+            };
+            let dir = Vec2::from_angle(toward + way.to_radians());
+            let along = off.dot(dir).clamp(back, self.tip(until));
+            off.distance(dir * along) <= BLADE_TOUCH
+        })
+    }
+}
+
+/// Which way hero `by`'s Shuriken Vortex turns its throw number `throw`, in radians: any way at
+/// all, but the same for all who see it.
+pub fn vortex_turn(by: u32, throw: u32) -> f32 {
+    let mut z = (u64::from(by) << 32 | u64::from(throw)).wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    ((z ^ (z >> 31)) >> 40) as f32 / (1u64 << 24) as f32 * std::f32::consts::TAU
 }
 
 /// Arrows a volley looses, each costing one.
@@ -485,7 +572,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn flight_ms_and_wave_fronts_are_monotonic_and_accurate() {
+    fn flight_ms_and_flurry_front_are_monotonic_and_accurate() {
         let mut rng = crate::Rng::new(0x5001);
         for _ in 0..300 {
             let v = 10.0 + rng.f32() * 400.0;
@@ -502,14 +589,10 @@ mod tests {
                 assert!((dist - f64::from(d2)).abs() / f64::from(d2) < 1e-3);
             }
         }
-        let mut prev_w = -1.0f32;
         let mut prev_f = -1.0f32;
         for age in (0..=3000).step_by(25) {
-            let w = wave_front(age as f64);
             let f = flurry_front(age as f64);
-            assert!(w >= prev_w && w <= 1080.0);
             assert!(f >= prev_f && f <= FLURRY_RADIUS);
-            prev_w = w;
             prev_f = f;
         }
         for level in 0..=20 {
@@ -518,6 +601,29 @@ mod tests {
             let s1 = dance_share(level, 1);
             assert!(s3 <= s2 && s2 <= s1);
         }
+    }
+
+    #[test]
+    fn blades_touch_only_what_they_pass_and_as_they_do() {
+        let knives = blades(WAVE).unwrap();
+        let at = |cells: f32, degrees: f32| {
+            Vec2::from_angle(1.0 + degrees.to_radians()) * cells * 32.0 * 2f32.sqrt()
+        };
+        let ever = |off| knives.touch(1.0, off, 0.0, knives.ms());
+        assert!(ever(at(1.0, 0.0)) && ever(at(23.0, 0.0)) && ever(at(20.0, 36.0)));
+        assert!(!ever(at(25.0, 0.0)) && !ever(at(3.0, 180.0)) && !ever(at(20.0, 6.0)));
+        assert!(!knives.touch(1.0, at(15.0, 0.0), 0.0, 300.0));
+        assert!(knives.touch(1.0, at(15.0, 0.0), 300.0, 600.0));
+        assert!(!knives.touch(1.0, at(5.0, 0.0), 500.0, 600.0));
+
+        let shurikens = blades(VORTEX).unwrap();
+        let throws = |cells: f32| {
+            let touched =
+                |k: &u32| shurikens.touch(vortex_turn(7, *k), at(cells, 0.0), 0.0, shurikens.ms());
+            (0..200).filter(touched).count()
+        };
+        assert_eq!((throws(1.0), throws(17.0)), (200, 0));
+        assert!((40..160).contains(&throws(12.0)));
     }
 
     #[test]

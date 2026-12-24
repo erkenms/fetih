@@ -31,7 +31,7 @@ pub fn near(a: IVec2, b: IVec2, reach: i32) -> bool {
 }
 
 /// The points on a role's way from `a` to `b` it may be hit at.
-fn way(a: Vec2, b: Vec2) -> impl Iterator<Item = Vec2> {
+pub fn way(a: Vec2, b: Vec2) -> impl Iterator<Item = Vec2> {
     (0..=4).map(move |k| a.lerp(b, k as f32 / 4.0))
 }
 
@@ -372,10 +372,15 @@ pub fn cell_to_world(width: i32, c: IVec2) -> Vec2 {
     )
 }
 
+/// A way in cells as pixels on the ground: as on the screen, but as long down it as across.
+pub fn ground(cells: Vec2) -> Vec2 {
+    screen(cells) * Vec2::new(1.0, 2.0)
+}
+
 /// How far out a skill's front has gone when it gets `off` cells away, in pixels across the
 /// screen.
 pub fn front(off: Vec2) -> f32 {
-    (screen(off) * Vec2::new(1.0, 2.0)).length()
+    ground(off).length()
 }
 
 /// A walk charged by the stretch: each step pays only for how far it takes the stretch on,

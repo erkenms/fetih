@@ -467,8 +467,7 @@ represent = 3
 levels = 5
 power = { base = 30140, step = 20 }
 close = 45
-distance = 15
-range = 12
+distance = 23
 percent = 100
 cooldown = { base = 8000, step = -500 }
 
@@ -735,7 +734,7 @@ status = 39
 levels = 5
 power = { base = 30030, step = 5 }
 distance = 15
-range = 12
+range = 16
 percent = 100
 secs = 1
 times = { base = 4, step = 1 }

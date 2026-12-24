@@ -562,6 +562,7 @@ impl EffectDb {
         } else {
             parent
         };
+        let parent = blades(name, now).map_or(parent, |fit| parent * fit);
         // The simple object's spinning blade is a single textured plane.
         let two_sided = name == "simpleobj10002";
 
@@ -808,6 +809,30 @@ impl EffectDb {
             }
         }
     }
+}
+
+/// What fits the art of thrown blades to where `rules::skill::Blades` has them `age` ms on.
+fn blades(name: &str, age: f64) -> Option<Mat4> {
+    if name.eq_ignore_ascii_case("cyclonehandattack") {
+        // Its shurikens fly round a point 66 before the hero, in a plane that faces the viewer:
+        // laid level, at the height of a chest.
+        return Some(
+            Mat4::from_translation(Vec3::new(1.0, -66.0, 44.0))
+                * Mat4::from_rotation_x(-TILT_DEG.to_radians()),
+        );
+    }
+    if name.get(..10)?.eq_ignore_ascii_case("dispersion") {
+        // Its knives come up out of the air round the hero's waist: they leave its hand instead,
+        // and are as the art has them five frames on.
+        let t = crate::smoothstep(0.0, 165.0, age as f32);
+        let (size, high) = (0.4 + 0.6 * t, 95.0 - 25.0 * t);
+        return Some(
+            Mat4::from_translation(Vec3::new(0.0, 0.0, 70.0 * size - high))
+                * Mat4::from_rotation_z(-6f32.to_radians())
+                * Mat4::from_scale(Vec3::splat(size)),
+        );
+    }
+    None
 }
 
 fn role_key(look: u32, action: u32, hi: u32, lo: u32) -> u64 {

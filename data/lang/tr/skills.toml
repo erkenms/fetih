@@ -138,7 +138,7 @@ about = "Bıçakla: bir düşmana birkaç bıçak fırlatır, %{share} hasar ver
 
 [blistering_wave]
 name = "KavurucuDalga"
-about = "Bıçakla: kızgın bıçak dalgası önündeki tüm düşmanlara %{share} hasar verir."
+about = "Bıçakla: önüne yelpaze gibi kızgın bıçaklar atarsın; değdikleri her düşmana %{share} hasar verirler."
 
 [dagger_storm]
 name = "HançerFırtınası"
@@ -178,7 +178,7 @@ about = "Bir noktanın {range} adım çevresindeki tüm düşmanları zehirlersi
 
 [shuriken_vortex]
 name = "YıldızGirdabı"
-about = "Dönerek çevrendeki tüm düşmanlara {times} kez %{share} hasar veren yıldızlar atarsın. Bu sırada vuruşlar sana neredeyse işlemez."
+about = "Dönerek {times} kez dört bir yana yıldızlar atarsın; değdikleri her düşmana %{share} hasar verirler. Bu sırada vuruşlar sana neredeyse işlemez."
 
 [fatal_strike]
 name = "ÖlümcülVuruş"

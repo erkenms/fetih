@@ -73,9 +73,8 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
             reach: radius,
             half: CONE,
         },
-        // A wave reaches two cells past its distance.
         WAVE => Fan {
-            reach: reach + 2,
+            reach,
             half: WAVE_HALF,
         },
         LINE => Line {
