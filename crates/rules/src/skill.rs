@@ -479,8 +479,10 @@ const TIGER: Throw = Throw {
 /// The frame of 511/932.c3 Bloody Scythe starts at: its blade then goes round once, from behind
 /// its hero over the front.
 pub const WHIRL_SKIP: f32 = 7.0;
-/// How long the blade cuts.
-const WHIRL_MS: f64 = 9.0 * BLADE_FRAME_MS;
+/// How long the blade takes to go round, and how long what it has gone over still cuts whoever
+/// comes in: as long as its light shows.
+pub const WHIRL_MS: f64 = 9.0 * BLADE_FRAME_MS;
+const WHIRL_LINGER_MS: f64 = 3.0 * BLADE_FRAME_MS;
 /// Which way the blade is each frame from there, in degrees off the aim.
 const WHIRL: [f32; 10] = [
     -137.0, -194.0, -247.0, -300.0, -351.0, -396.0, -430.0, -455.0, -477.0, -499.0,
@@ -488,12 +490,16 @@ const WHIRL: [f32; 10] = [
 /// How far from its hero the blade goes round, in cells.
 pub const WHIRL_REACH: i32 = 5;
 
-/// Where the tip of Bloody Scythe's blade is `age` ms on, off its hero.
-pub fn whirl_tip(toward: f32, age: f64) -> Vec2 {
+/// Which way the blade is `age` ms on, in degrees off the aim.
+fn whirl_way(age: f64) -> f32 {
     let frame = (age / BLADE_FRAME_MS).clamp(0.0, 9.0) as f32;
     let i = (frame as usize).min(WHIRL.len() - 2);
-    let way = WHIRL[i] + (WHIRL[i + 1] - WHIRL[i]) * (frame - i as f32);
-    Vec2::from_angle(toward + way.to_radians()) * WHIRL_REACH as f32 * CELL
+    WHIRL[i] + (WHIRL[i + 1] - WHIRL[i]) * (frame - i as f32)
+}
+
+/// Where the tip of Bloody Scythe's blade is `age` ms on, off its hero.
+pub fn whirl_tip(toward: f32, age: f64) -> Vec2 {
+    Vec2::from_angle(toward + whirl_way(age).to_radians()) * WHIRL_REACH as f32 * CELL
 }
 
 /// How far out Mortal Drag's hook is `age` ms on, if it goes `reach`: 511/933.c3 winds up from
@@ -551,7 +557,7 @@ impl Blades {
     pub fn ms(&self) -> f64 {
         match self {
             Self::Thrown(throw) => throw.ms(),
-            Self::Whirl => WHIRL_MS,
+            Self::Whirl => WHIRL_MS + WHIRL_LINGER_MS,
             Self::Hook(_) => DRAG_OUT_MS,
         }
     }
@@ -576,14 +582,17 @@ impl Blades {
         match *self {
             Self::Thrown(throw) => throw.touch(toward, off, after, until),
             Self::Whirl => {
-                let (after, until) = (after.max(0.0), until.min(WHIRL_MS));
-                // Fine enough that the tip moves less than a body between two.
-                let steps = ((until - after) / 2.0).ceil().max(1.0);
-                until >= after
-                    && (0..=steps as u32).any(|k| {
-                        let age = after + (until - after) * f64::from(k) / steps;
-                        near(off, whirl_tip(toward, age), BODY)
-                    })
+                if until < 0.0 || off.length() > WHIRL_REACH as f32 * CELL + BODY {
+                    return false;
+                }
+                // All it has gone over since it set out, for a hero that charges in behind it.
+                let (first, last) = (whirl_way(0.0), whirl_way(until));
+                let past = (toward + first.to_radians() - off.to_angle()).to_degrees();
+                past.rem_euclid(360.0) <= first - last
+                    || [0.0, until]
+                        .map(|age| whirl_tip(toward, age))
+                        .iter()
+                        .any(|&tip| near(off, tip, BODY))
             }
             Self::Hook(reach) => {
                 let tip = hook_tip(reach, until.min(DRAG_OUT_MS));
@@ -839,6 +848,9 @@ mod tests {
         assert!(ever(at(5.4, -110.0)) && ever(at(5.4, 180.0)));
         assert!(!whirl.touch(1.0, at(5.0, 0.0), 0.0, 90.0));
         assert!(whirl.touch(1.0, at(5.0, 0.0), 90.0, 150.0));
+        // One charged into after the blade went by, until its light is gone.
+        assert!(whirl.touch(1.0, at(5.0, 0.0), 260.0, 290.0));
+        assert!(whirl.touch(1.0, at(5.0, 0.0), 360.0, whirl.ms()));
         // What Mortal Drag left behind, whether its hero turned to it or not.
         assert!(ever(at(DRAG_PACES as f32, 180.0)) && ever(at(DRAG_PACES as f32, 0.0)));
 

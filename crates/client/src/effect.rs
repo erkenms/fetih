@@ -672,7 +672,7 @@ impl EffectDb {
         let Some(def) = def_of(&self.defs, name) else {
             return;
         };
-        let cut = skill::blades(skill::REAP, 0).map_or(0.0, |blades| blades.ms());
+        let cut = skill::WHIRL_MS;
         let dim = crate::smoothstep(SCYTHE_DIM as f32, 0.0, (age - cut) as f32);
         if age < 0.0 || dim <= 0.0 {
             return;
