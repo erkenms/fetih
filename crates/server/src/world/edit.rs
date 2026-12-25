@@ -492,7 +492,7 @@ impl World {
     fn tell_portals(&self, map: MapId) {
         let msg = Down::Portals(self.portals(map));
         let here = self.players.values().filter(|p| p.hero.map == map);
-        tell_all(here.map(|p| &p.out), &msg);
+        tell_all(here.filter_map(|p| p.out()), &msg);
         self.tell_editable(map);
     }
 
