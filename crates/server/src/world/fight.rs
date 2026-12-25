@@ -161,16 +161,16 @@ pub(super) struct Fighter {
 }
 
 impl Fighter {
-    /// A swing at `now`, its hit `hit` ms on: counted from when it was due, so what came late
+    /// A swing at `now`, letting go `free` ms on: counted from when it was due, so what came late
     /// doesn't hold up the next.
-    fn swung(&mut self, now: f64, gap: f64, hit: f64) {
+    fn swung(&mut self, now: f64, gap: f64, free: f64) {
         let due = if (now - self.next_swing).abs() <= SLACK_MS {
             self.next_swing
         } else {
             now
         };
         self.next_swing = due + gap;
-        self.next_cast = self.next_cast.max(now + hit);
+        self.next_cast = self.next_cast.max(now + free);
     }
 
     /// Its steed charges, spending `vigor`.
@@ -1671,13 +1671,13 @@ impl World {
         let far = self
             .target_at(target, now)
             .map_or(0.0, |at| at.distance(self.stands(id, from)));
-        let hit = match (bow, knife) {
-            (Some(_), _) => hit_ms(DRAW_MS, gap),
-            (_, Some(_)) => hit_ms(THROW_MS, gap),
+        let shot = |ms| (hit_ms(ms, gap), hit_ms(ms, gap));
+        let (hit, free) = match (bow, knife) {
+            (Some(_), _) => shot(DRAW_MS),
+            (_, Some(_)) => shot(THROW_MS),
             _ => {
-                rules::stroke::of(p.look.stance, p.look.body, action)
-                    .meet(far, gap)
-                    .ms
+                let met = rules::stroke::of(p.look.stance, p.look.body, action).meet(far, gap);
+                (met.ms, met.free)
             }
         };
         if bow.is_some() {
@@ -1686,7 +1686,7 @@ impl World {
         }
         let p = self.player(id);
         p.gesture = 0;
-        p.fight.swung(now, gap, hit);
+        p.fight.swung(now, gap, free);
         if no_crop {
             self.dismount(id, rules::gear::FOUGHT_OFF_MS);
         }

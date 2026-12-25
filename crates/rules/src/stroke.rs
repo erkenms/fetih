@@ -24,6 +24,9 @@ pub struct Contact {
     pub windup: f64,
     pub ms: f64,
     pub full: f64,
+    /// How long the blade bites as it touches, and when it is through and lets its hero go.
+    pub stop: f64,
+    pub free: f64,
     /// How many cells the body is carried ahead for the blade to touch, or held back so that it
     /// doesn't run its foe through.
     pub lunge: f32,
@@ -38,6 +41,8 @@ const STROKE_FRAME_MS: f64 = 20.0;
 /// The most a wind-up of no frames takes, and more for each it has.
 const WINDUP_MS: f64 = 140.0;
 const WINDUP_FRAME_MS: f64 = 33.0;
+/// How long a blade bites, its clip still.
+const STOP_MS: f64 = 50.0;
 /// How far into a body a blade is seen to touch it.
 const BITE: f32 = 0.35;
 /// A blade touches no sooner than this share of its way out: until then it has no weight.
@@ -307,6 +312,8 @@ impl Stroke {
             windup,
             ms: windup + (full - windup) * f64::from(way),
             full,
+            stop: STOP_MS * quick,
+            free: full + STOP_MS * quick,
             lunge,
         }
     }

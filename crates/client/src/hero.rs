@@ -72,8 +72,6 @@ const STRIDE_HOLD_MS: f64 = 120.0;
 /// in with this time constant (ms) rather than at once; setting off from still is at once.
 const PACE_EASE_MS: f32 = 80.0;
 
-/// A blow that touches holds its clip still this long: the blade bites.
-const HIT_STOP_MS: f64 = 50.0;
 /// The quickest a wind-up's frames go by, in ms each.
 const WINDUP_FRAME_MS: f32 = 15.0;
 /// How quickly a body comes back to its feet when a lunge is cut short, and a scythe's chain is
@@ -1113,7 +1111,7 @@ impl Hero {
         db: &RoleDb,
         model: &mut Model,
         rng: &mut Rng,
-    ) -> (u32, f64) {
+    ) -> (u32, f64, f64) {
         let action = match self.last_attack {
             Some((last, action)) if now - last < BATTLE_MS => match model.stance() {
                 500 | 511 | 674 | 676 | 677 => 401 + (action - 400) % 3,
@@ -1131,7 +1129,8 @@ impl Hero {
             facing(target - self.pos)
         };
         let far = cells_between(self.pos, target);
-        (action, self.swing(now, action, (aim, far), gap, db, model))
+        let (hit, free) = self.swing(now, action, (aim, far), gap, db, model);
+        (action, hit, free)
     }
 
     /// How a blow gets to a foe `far` cells away, `aim` degrees round.
@@ -1153,14 +1152,14 @@ impl Hero {
         let Act::Attack {
             action,
             start,
-            hold,
+            pace,
             lunge: Lunge { from, .. },
             ..
         } = self.act
         else {
             return;
         };
-        if now - start >= f64::from(hold) || target == self.pos {
+        if now - start >= f64::from(pace.touch) || target == self.pos {
             return;
         }
         let stance = model.stance();
@@ -1174,7 +1173,7 @@ impl Hero {
 
     /// Swings as `action` at a foe `aim` degrees round and `far` cells away, the next swing `gap`
     /// ms off: it touches it as the blow lands, and the clip ends by the next. Returns when it
-    /// lands.
+    /// lands and when it lets the hero go.
     pub fn swing(
         &mut self,
         now: f64,
@@ -1183,7 +1182,7 @@ impl Hero {
         gap: f64,
         db: &RoleDb,
         model: &mut Model,
-    ) -> f64 {
+    ) -> (f64, f64) {
         let way = self.route.back().copied().or(self.goal.map(|(to, _)| to));
         self.halt();
         self.settle = way;
@@ -1197,9 +1196,9 @@ impl Hero {
                 touch: ms,
                 ..Pace::PLAIN
             };
-            (pace, f64::from(ms), Lunge::default())
+            (pace, (f64::from(ms), f64::from(ms)), Lunge::default())
         };
-        let (pace, hit, lunge) = match model.stance() {
+        let (pace, times, lunge) = match model.stance() {
             500 => shot(DRAW_FRAME, rules::skill::DRAW_MS),
             // Throwing knives, two or one.
             676 | 677 => shot(
@@ -1219,9 +1218,13 @@ impl Hero {
                     ms: met.full as f32,
                     after: ATTACK_FRAME_MS,
                     touch: met.ms as f32,
-                    stop: rules::skill::hit_ms(HIT_STOP_MS, gap) as f32,
+                    stop: met.stop as f32,
                 };
-                (pace, met.ms, self.lunge(stroke, (aim, far), stance))
+                (
+                    pace,
+                    (met.ms, met.free),
+                    self.lunge(stroke, (aim, far), stance),
+                )
             }
         };
         let frames = model.frames(&db.vfs, db, action) as f32;
@@ -1234,7 +1237,7 @@ impl Hero {
                 action,
                 start: now,
                 ms: struck + left * after,
-                hold: hit as f32,
+                hold: struck,
                 pace: Pace {
                     strike,
                     after,
@@ -1243,7 +1246,7 @@ impl Hero {
                 lunge,
             };
         }
-        hit
+        times
     }
 
     /// A spell's motion toward `target`, its clip at its own pace but for a quicker draw of the
@@ -1451,15 +1454,14 @@ impl Hero {
             Act::Attack {
                 start,
                 ms,
-                hold,
                 pace,
                 lunge,
                 ..
-            } => {
+            } if pace.touch > 0.0 => {
                 let age = (now - start) as f32;
-                let (sets_off, struck) = (pace.first[1].0, hold + pace.stop);
+                let (sets_off, struck) = (pace.first[1].0, pace.touch + pace.stop);
                 if age < struck {
-                    let t = smooth((age - sets_off) / (hold - sets_off).max(1.0));
+                    let t = smooth((age - sets_off) / (pace.touch - sets_off).max(1.0));
                     lunge.from.lerp(lunge.to, t)
                 } else {
                     lunge.to * (1.0 - smooth((age - struck) / (ms - struck).max(1.0)))
@@ -2103,13 +2105,13 @@ impl Hero {
         let Act::Attack {
             action: action @ 401..=409,
             start,
-            hold,
+            pace,
             ..
         } = self.act
         else {
             return None;
         };
-        let hit = start + f64::from(hold);
+        let hit = start + f64::from(pace.touch);
         self.combo = Some((hit, action, extra_ms / 2.0));
         Some(hit)
     }
@@ -2323,14 +2325,13 @@ impl Hero {
         let chain = match self.act {
             Act::Attack {
                 start,
-                hold,
                 pace,
                 lunge: Lunge { tip: Some(tip), .. },
                 ..
             } => {
                 let age = (now - start) as f32;
-                let out = smooth((age - pace.first[2].0) / (hold - pace.first[2].0));
-                let back = smooth((age - hold - pace.stop) / CHAIN_BACK_MS);
+                let out = smooth((age - pace.first[2].0) / (pace.touch - pace.first[2].0));
+                let back = smooth((age - pace.touch - pace.stop) / CHAIN_BACK_MS);
                 Some((tip, out - back)).filter(|t| t.1 > 0.0)
             }
             _ => None,
@@ -2338,8 +2339,8 @@ impl Hero {
         // The two follow-up motions straddle the server hits. They must not extend the attack lock.
         if let Some((hit, first, gap)) = self.combo
             && (matches!(self.act, Act::Stand { .. })
-                || matches!(self.act, Act::Attack { start, hold, .. }
-                    if start + f64::from(hold) == hit))
+                || matches!(self.act, Act::Attack { start, pace, .. }
+                    if start + f64::from(pace.touch) == hit))
             && let phase = (now - hit) / gap - 0.5
             && (0.0..2.0).contains(&phase)
         {

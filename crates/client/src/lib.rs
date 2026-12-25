@@ -3264,10 +3264,10 @@ impl Game {
         let gap =
             skill::SWING_MS * haste * self.hero.tree.gifts(self.ui.worn_items()).swing_scale();
         let (model, rng) = (&mut self.model, &mut self.rng);
-        let (action, hit) = self.hero.attack(now, pos, gap, &self.db, model, rng);
+        let (action, hit, free) = self.hero.attack(now, pos, gap, &self.db, model, rng);
         self.send_swing(target, action);
         self.next_swing = now + gap;
-        self.next_cast = self.next_cast.max(now + hit);
+        self.next_cast = self.next_cast.max(now + free);
         self.sound
             .action(&self.vfs, self.hero.body, self.model.stance(), action);
         if let Some((bow, ammo)) = bow.zip(ammo) {
@@ -10119,7 +10119,7 @@ fn wield(game: &mut Game, id: u32) {
 }
 
 #[test]
-fn a_swing_lets_go_once_it_hits_and_flows_into_the_next() {
+fn a_swing_lets_go_once_it_is_through_and_flows_into_the_next() {
     let Some(mut game) = test_game() else { return };
     // A spear, whose long swings the clip alone would land after the blow.
     wield(&mut game, 560009);
@@ -10131,21 +10131,24 @@ fn a_swing_lets_go_once_it_hits_and_flows_into_the_next() {
 
     // Left alone, it swings again as soon as it may.
     game.update(skill::BLOW_MS);
-    assert!(game.strikes.is_empty());
+    assert!(game.strikes.is_empty() && game.hero.busy());
+    let free = game.next_cast;
+    assert!(free > skill::BLOW_MS);
+    game.update(free);
     assert!(!game.hero.busy());
     game.update(skill::SWING_MS - 10.0);
     assert!(game.strikes.is_empty());
     game.update(skill::SWING_MS);
     assert_eq!(game.strikes.len(), 1);
 
-    // Told to walk mid-swing, it hits first and leaves at once.
+    // Told to walk mid-swing, it hits first and leaves once its blade is through.
     game.target = None;
     let away = game.hero.cell - IVec2::new(4, 0);
     game.hero.walk_to(&game.world, away);
-    game.update(skill::SWING_MS + skill::BLOW_MS - 10.0);
-    assert!(game.hero.pos == origin && !game.hero.is_moving() && !game.strikes.is_empty());
     game.update(skill::SWING_MS + skill::BLOW_MS);
-    assert!(game.hero.is_moving() && game.strikes.is_empty());
+    assert!(game.hero.pos == origin && !game.hero.is_moving() && game.strikes.is_empty());
+    game.update(skill::SWING_MS + free);
+    assert!(game.hero.is_moving());
 }
 
 #[test]
@@ -10161,7 +10164,7 @@ fn a_swing_is_drawn_touching_as_its_blow_lands_at_any_speed() {
                 .flat_map(|gap| [1.0, 2.0, 3.5].map(|far| (gap, far)))
             {
                 let (hero, db) = (&mut game.hero, &game.db);
-                let hit = hero.swing(0.0, action, (0.0, far), gap, db, &mut game.model);
+                let (hit, _) = hero.swing(0.0, action, (0.0, far), gap, db, &mut game.model);
                 assert_eq!(hit, stroke.meet(far, gap).ms);
                 let frame = hero.pose(hit, &mut game.model, db).frame;
                 assert!(frame > stroke.start && frame <= stroke.strike + 0.01);
@@ -10190,14 +10193,14 @@ fn each_class_is_held_by_a_swing_as_long_as_the_server_takes_to_land_it() {
                     .ms
             }
         };
-        assert_eq!(held(&mut game), hit, "class {class}");
+        assert_eq!(held(&mut game).0, hit, "class {class}");
     }
     // A throwing knife alone and one in each hand.
     for left in [None, Some(613009)] {
         wield(&mut game, 613009);
         game.ui.inv.worn[Gear::Left as usize] = left.map(|id| stack(id, 1));
         game.refresh_model();
-        assert_eq!(held(&mut game), skill::THROW_MS, "{left:?}");
+        assert_eq!(held(&mut game).0, skill::THROW_MS, "{left:?}");
     }
 }
 
@@ -10224,9 +10227,9 @@ fn a_spell_is_cast_in_stride_and_between_blows() {
     assert!(game.attack_nearest(0.0));
     game.update(0.0);
     assert!(game.aim_spell(hercules, game.hero.pos, 10.0));
-    game.update(skill::BLOW_MS - 10.0);
-    assert!(game.casts.is_empty(), "the blow lands first");
     game.update(skill::BLOW_MS);
+    assert!(game.casts.is_empty(), "the blow lands first");
+    game.update(game.next_cast);
     assert_eq!(game.casts.len(), 1);
     // It goes back to its foe, its blows no later for the spell.
     game.update(skill::SWING_MS);
