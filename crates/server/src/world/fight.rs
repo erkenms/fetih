@@ -2554,9 +2554,12 @@ impl World {
             (SHIELD_BLOCK | OBLIVION, _) => return vec![None],
             (DANCE, Some(centre)) => {
                 let wave = rank.times.max(1).saturating_sub(sp.pulses);
-                around(dance_wave(from, centre, wave, reach), geo::MOST)
+                let dir = (centre - from).normalize_or_zero();
+                let middle = dance_wave(from, centre, wave);
+                let mut cut = geo::in_oval(self.hostiles(by, now), middle, dir, DANCE_CUT);
+                cut.retain(|target| !sp.met.contains(target));
+                cut
             }
-            (DANCE, None) => around(from, geo::MOST),
             (AREA | WHIRLWIND_KICK, _) if aim == Aim::Me => around(from, geo::MOST),
             (AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB | FOG, Some(centre)) => {
                 around(centre, geo::MOST)
@@ -2683,6 +2686,7 @@ impl World {
         }
         let mut share = rank.weapon_share();
         if s.sort == DANCE {
+            sp.met.extend(targets.iter().flatten());
             share = Some(dance_share(sp.level, sp.pulses));
         }
         if sp.held {

@@ -30,7 +30,7 @@ about = "Pasif. SüperKasırga sürerken vuruşların %{percent} şansla önünd
 
 [twilight_dance]
 name = "AlacakaranlıkDansı"
-about = "SüperKasırga sürerken: her biri öncekinden güçlü {times} kılıç dalgası gönderirsin."
+about = "SüperKasırga sürerken: ilerinde yerden, her biri öncekinden güçlü {times} kılıç dalgası çıkarırsın. Her düşmanı bir kez havaya kaldırır, dibindekileri ıskalar."
 
 [phoenix]
 name = "Anka"

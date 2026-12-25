@@ -2950,9 +2950,14 @@ impl Game {
                     (skill::DANCE, Some(aim_c)) => {
                         let wave = times.max(1).saturating_sub(self.casts[c].pulses);
                         let from = self.world.cell_at(from);
-                        around(skill::dance_wave(from, aim_c, wave, reach))
+                        let dir = (aim_c - from).normalize_or_zero();
+                        let middle = skill::dance_wave(from, aim_c, wave);
+                        let cut = skill::DANCE_CUT;
+                        let mut cut = rules::geo::in_oval(self.spans(), middle, dir, cut);
+                        let met = &self.casts[c].struck;
+                        cut.retain(|&target| met.iter().all(|&(t, _)| t != Some(target)));
+                        cut
                     }
-                    (skill::DANCE, None) => around(self.world.cell_at(from)),
                     (skill::AREA | skill::WHIRLWIND_KICK, _) if aim == Aim::Hero => {
                         around(self.world.cell_at(from))
                     }
@@ -4564,7 +4569,6 @@ impl Game {
                     self.effects.prepare(gfx, "Evendanceapp");
                     let gap = art.trace_delay.max(1.0);
                     let (from, aim) = (w.cell_at(cast.from), w.cell_at(target));
-                    let reach = magic.ranks[cast.level].range;
                     let waves = magic.ranks[cast.level].times.max(1);
                     let facing = cast.forward_angle();
                     let mut lay = |name, pos: Vec2, age: f64| {
@@ -4582,7 +4586,7 @@ impl Game {
                         }
                     };
                     for wave in 0..waves {
-                        let pos = w.point_at(skill::dance_wave(from, aim, wave, reach));
+                        let pos = w.point_at(skill::dance_wave(from, aim, wave));
                         let warn_age = landed - f64::from(wave) * gap;
                         if (0.0..gap).contains(&warn_age) {
                             lay("Evendanceapp", pos, warn_age);

@@ -29,8 +29,8 @@ pub enum Shape {
     Line { length: f32, width: f32 },
     /// All on the hero's way to the aim, at most this many cells away, and past where it lands.
     Dash(i32),
-    /// All within `radius` cells of each of `count` spots in a row toward the aim.
-    Waves { count: u32, radius: i32 },
+    /// All that so many of Twilight Dance's cuts touch, in a row toward the aim.
+    Waves(u32),
     /// All within `reach` cells and `half` degrees of the way to the aim.
     Fan { reach: i32, half: f32 },
     /// All the knives thrown toward the aim touch, each on its own way this many cells long.
@@ -50,7 +50,7 @@ impl Shape {
                 edge(reach)
             }
             Shape::Line { length, .. } => length + BODY,
-            Shape::Waves { count, radius } => (radius * 2 * count as i32) as f32 + BODY,
+            Shape::Waves(count) => dance_far(count),
         }
     }
 
@@ -94,10 +94,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
             width: LINE_WIDTH,
         },
         BLADE_TEMPEST => Dash(reach),
-        DANCE => Waves {
-            count: rank.times.max(1),
-            radius,
-        },
+        DANCE => Waves(rank.times.max(1)),
         SKILL_SHOT => Line {
             length: reach as f32,
             width: SHOT_WIDTH,
@@ -479,6 +476,21 @@ impl<'a> Pen<'a> {
         );
     }
 
+    /// An oval it covers, `half` as long and wide.
+    fn cut(&mut self, middle: Vec2, dir: Vec2, half: Vec2) {
+        let mut ring = circle(Vec2::ZERO, half.x);
+        for at in &mut ring {
+            let open = 0.82 + 0.18 * self.open;
+            *at = middle + dir.rotate(*at * Vec2::new(1.0, half.y / half.x)) * open;
+        }
+        self.figure(
+            (middle, middle),
+            &ring,
+            COVER,
+            Self::sweep(self.now, middle, 2.0, 0.62),
+        );
+    }
+
     /// A ring about someone's feet.
     fn feet(&mut self, at: Vec2, ink: Ink) {
         self.ring(at, 1.0, ink);
@@ -683,11 +695,11 @@ impl View {
                 pen.way(hero, end, GOLD);
                 pen.feet(end, LAND);
             }
-            Shape::Waves { count, radius } => {
+            Shape::Waves(count) => {
                 for wave in 0..count {
-                    let middle = dance_wave(hero, aim, wave, radius);
-                    pen.blast(middle, edge(radius));
-                    for at in around(middle, radius) {
+                    let middle = dance_wave(hero, aim, wave);
+                    pen.cut(middle, dir, DANCE_CUT);
+                    for at in geo::in_oval(foes(), middle, dir, DANCE_CUT) {
                         if !hits.contains(&at) {
                             hits.push(at);
                         }
@@ -785,13 +797,7 @@ mod tests {
             })
         );
         assert_eq!(of("blade_tempest"), Some(Dash(14)));
-        assert_eq!(
-            of("twilight_dance"),
-            Some(Waves {
-                count: 3,
-                radius: 3
-            })
-        );
+        assert_eq!(of("twilight_dance"), Some(Waves(3)));
         let fast_blade = Line {
             length: 6.0,
             width: LINE_WIDTH,

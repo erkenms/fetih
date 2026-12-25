@@ -31,7 +31,7 @@ about = "Passive. While SuperCyclone lasts, your blows have a {percent}% chance 
 
 [twilight_dance]
 name = "TwilightDance"
-about = "While SuperCyclone lasts: send out {times} waves of blades, each stronger than the one before."
+about = "While SuperCyclone lasts: send {times} waves of blades up from the ground ahead of you, each stronger than the one before. They toss up each enemy once, and miss those right in front of you."
 
 [phoenix]
 name = "Phoenix"

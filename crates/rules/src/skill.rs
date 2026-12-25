@@ -260,10 +260,23 @@ pub fn dance_share(level: usize, remaining: u32) -> u32 {
     waves[level.min(4)][3 - remaining.clamp(1, 3) as usize]
 }
 
-/// The middle of Twilight Dance's `wave` (0-based); waves of radius `range` sit edge to edge along the aim.
-pub fn dance_wave(from: Vec2, aim: Vec2, wave: u32, range: i32) -> Vec2 {
+/// How far Twilight Dance's blades cut along the aim and to either side, in cells: the crack
+/// `Evendanceburst` leaves and the sparks about it.
+pub const DANCE_CUT: Vec2 = Vec2::new(2.6, 1.6);
+/// How far ahead of the hero its first cut starts, and how far apart the cuts are.
+const DANCE_AHEAD: f32 = 2.0;
+const DANCE_APART: f32 = 0.25;
+
+/// The middle of Twilight Dance's `wave` (0-based).
+pub fn dance_wave(from: Vec2, aim: Vec2, wave: u32) -> Vec2 {
     let dir = (aim - from).normalize_or_zero();
-    from + dir * (range.max(1) as f32 * (2 * wave + 1) as f32)
+    from + dir * (dance_far(wave + 1) - DANCE_CUT.x)
+}
+
+/// How far from the hero the last of `waves` ends.
+pub fn dance_far(waves: u32) -> f32 {
+    let step = 2.0 * DANCE_CUT.x + DANCE_APART;
+    DANCE_AHEAD + waves as f32 * step - DANCE_APART
 }
 
 /// How far out Fatal Cross goes, of the `distance` it goes out and back.

@@ -3963,7 +3963,16 @@ fn trojan_epic_skills_hit_once_and_advance_as_expected() {
     });
     assert!(strikes && hits() == [1, 1]);
 
-    // Twilight Dance goes out in three waves.
+    // Twilight Dance goes out in three waves, from past the one right ahead, and tosses each once.
+    for (far, hit) in [([1, 7], [0, 1]), ([4, 13], [1, 1])] {
+        set(&mut world, far);
+        world.casts(1, TWILIGHT_DANCE, east(12));
+        let now = world.now();
+        for k in 1..=4 {
+            world.fight_tick(now + 550.0 * f64::from(k));
+        }
+        assert_eq!(hits(), hit, "{far:?}");
+    }
     set(&mut world, [3, 15]);
     world.casts(1, TWILIGHT_DANCE, east(12));
     let now = world.now();

@@ -149,7 +149,6 @@ weapon = 61614614
 represent = 112
 levels = 5
 close = 1189
-range = 3
 percent = 100
 times = 3
 cooldown = { base = 9000, step = -500 }

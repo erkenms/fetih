@@ -56,6 +56,29 @@ pub fn around<T: Copy + PartialEq>(
     nearest(near, limit)
 }
 
+/// Those of `hostiles` whose bodies touch the oval about `centre` that goes `half.x` along unit
+/// `dir` and `half.y` to either side, nearest first.
+pub fn in_oval<T: Copy>(
+    hostiles: impl IntoIterator<Item = (T, Vec2, Vec2)>,
+    centre: Vec2,
+    dir: Vec2,
+    half: Vec2,
+) -> Vec<T> {
+    let half = half + BODY;
+    let hits = hostiles.into_iter().filter_map(|(target, a, b)| {
+        way(a, b)
+            .map(|at| at - centre)
+            .filter(|off| (Vec2::new(off.dot(dir), off.perp_dot(dir)) / half).length() <= 1.0)
+            .map(Vec2::length_squared)
+            .min_by(f32::total_cmp)
+            .map(|far| (target, far))
+    });
+    if dir == Vec2::ZERO {
+        return Vec::new();
+    }
+    nearest(hits, MOST)
+}
+
 fn nearest<T>(hits: impl Iterator<Item = (T, f32)>, limit: usize) -> Vec<T> {
     let mut hits: Vec<_> = hits.collect();
     hits.sort_by(|a, b| a.1.total_cmp(&b.1));
