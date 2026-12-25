@@ -10,3 +10,6 @@ data = { path = "../data" }
 rules = { path = "../rules" }
 postcard = { version = "1", features = ["use-std"] }
 serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+ring = "0.17"
