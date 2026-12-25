@@ -1146,7 +1146,10 @@ impl World {
     }
 
     fn tell_heroes(&self, ids: impl IntoIterator<Item = u32>, msg: Down) {
-        tell_all(ids.into_iter().filter_map(|id| self.players[&id].out()), &msg);
+        tell_all(
+            ids.into_iter().filter_map(|id| self.players[&id].out()),
+            &msg,
+        );
     }
 
     fn tell_everyone(&self, msg: Down) {
@@ -1374,7 +1377,7 @@ impl World {
         }
         let p = self.players.get_mut(&conn).unwrap();
         Self::close_npc(&self.npcs, p);
-        p.editing = false;
+        (p.asked, p.editing) = (None, false);
         p.disconnect();
         eprintln!("{} disconnected while flashing", p.hero.name);
     }
@@ -1477,9 +1480,7 @@ impl World {
         ) {
             seen.retain(|&k| {
                 let keep = near(k);
-                if !keep
-                    && let Some(out) = out
-                {
+                if !keep && let Some(out) = out {
                     out.tell(&gone(k));
                 }
                 keep
@@ -2151,6 +2152,11 @@ impl World {
         heroes
             .find(|&(&id, p)| id != me && p.hero.name.eq_ignore_ascii_case(name))
             .map(|(&id, _)| id)
+    }
+
+    /// The other hero of this name whose player is there.
+    fn playing(&self, name: &str, me: u32) -> Option<u32> {
+        self.named(name, me).filter(|id| self.players[id].online())
     }
 
     fn whisper_details(&self, id: u32) -> Down {
@@ -3177,7 +3183,7 @@ impl World {
                         self.tell_heroes(p.heroes.iter().copied().filter(hears), said);
                     }
                     net::WHISPER_CHAT => {
-                        if let Some(other) = self.named(&to, conn) {
+                        if let Some(other) = self.playing(&to, conn) {
                             let q = &self.players[&other];
                             let mut said = said;
                             if let Down::Said { to, .. } = &mut said {
@@ -3206,7 +3212,7 @@ impl World {
                 }
             }
             Up::WhisperDetails { name } => {
-                self.players[&conn].tell(match self.named(&name, conn) {
+                self.players[&conn].tell(match self.playing(&name, conn) {
                     Some(id) => self.whisper_details(id),
                     None => Self::offline_whisper_details(name),
                 });
