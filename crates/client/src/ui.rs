@@ -44,6 +44,7 @@ mod quest;
 mod subclass;
 mod tree;
 mod view;
+pub use view::PeerEquipView;
 
 pub const BAG: usize = net::BAG_SLOTS;
 const COLUMNS: usize = rules::gear::BAG_COLUMNS;

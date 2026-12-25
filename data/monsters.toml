@@ -41,7 +41,7 @@ sight = 0
 [city_guard]
 look = 900
 guard = true
-level = 140
+level = 100
 life = 5000
 size = 100
 attack = [1200, 1600]
@@ -53,7 +53,7 @@ sight = 32
 [gate_guard]
 look = 920
 guard = true
-level = 140
+level = 100
 life = 5000
 size = 100
 attack = [900, 1200]
@@ -65,7 +65,7 @@ sight = 32
 [road_guard]
 look = 910
 guard = true
-level = 140
+level = 100
 life = 5000
 size = 100
 attack = [600, 900]

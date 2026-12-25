@@ -1,4 +1,4 @@
-//! Inspect another player's equipment (`CDlgViewData` 580-4168 and `CDlgNpcEquip` 0-258).
+//! Inspect a player's or guard's equipment (`CDlgViewData` 580-4168 and `CDlgNpcEquip` 0-258).
 
 use super::*;
 
@@ -17,9 +17,13 @@ const NAME_COLOR: [f32; 4] = [1.0, 0.9, 0.55, 1.0];
 const SUB_COLOR: [f32; 4] = [0.85, 0.9, 0.95, 1.0];
 
 pub struct PeerEquipView {
-    pub info: net::PeerEquip,
+    name: String,
+    profession: Profession,
+    level: u32,
+    spouse: Option<String>,
+    pub look: rules::hero::Look,
     pub inv: Inventory,
-    pub worn_pos: [[u8; 2]; net::WORN_SLOTS],
+    worn_pos: [[u8; 2]; net::WORN_SLOTS],
 }
 
 impl PeerEquipView {
@@ -30,7 +34,38 @@ impl PeerEquipView {
             *dst = *src;
         }
         Self {
-            info,
+            name: info.name,
+            profession: Profession(info.profession),
+            level: info.level,
+            spouse: info.spouse,
+            look: rules::hero::look(&inv, info.body, info.hair),
+            inv,
+            worn_pos,
+        }
+    }
+
+    pub fn guard(kind: &data::Monster) -> Self {
+        let data = data::get();
+        let mut inv = Inventory::default();
+        let mut worn_pos = [[0, 0]; net::WORN_SLOTS];
+        for key in [
+            "gold_helmet",
+            "lion_armor",
+            "loyal_sword",
+            "steel_shield",
+            "kylin_boots",
+        ] {
+            let id = data.items[key];
+            let slot = Gear::of(id).unwrap();
+            inv.worn[slot as usize] = Some(Stack::new(id, 1));
+            worn_pos[slot as usize] = rules::gear::default_gear_pos(slot, id);
+        }
+        Self {
+            name: kind.name.clone(),
+            profession: Profession(data.profession_named("warrior").unwrap().id),
+            level: kind.level,
+            spouse: None,
+            look: rules::hero::Look::monster(kind.look),
             inv,
             worn_pos,
         }
@@ -38,10 +73,6 @@ impl PeerEquipView {
 }
 
 impl Ui {
-    pub fn open_view_equip(&mut self, info: net::PeerEquip) {
-        self.view_equip = Some(PeerEquipView::new(info));
-    }
-
     pub fn close_view_equip(&mut self) {
         self.view_equip = None;
     }
@@ -98,19 +129,21 @@ impl Ui {
         let Some(at) = self.at(WINDOW_KEY) else {
             return;
         };
-        let info = view.info.clone();
+        let name = view.name.clone();
+        let class = self.profession_name(view.profession);
+        let level = view.level;
+        let spouse = view.spouse.clone();
         let inv = view.inv;
         let worn_pos = view.worn_pos;
         let size = self.size(WINDOW_KEY);
         self.sheet_window(pen, at, data::text("page_equipment"));
         self.touch(WINDOW_KEY, at, size, false);
-        self.draw_level_orb(pen, at, info.level);
+        self.draw_level_orb(pen, at, level);
         self.button(pen, CLOSE_KEY, "public_closesignbtn");
 
         let page = at + PAGE_OFFSET;
         let name_at = page + Vec2::new(1.0, 2.0);
-        self.fitted(pen, &info.name, name_at, HEADER_W, PX, NAME_COLOR);
-        let class = self.profession_name(Profession(info.profession));
+        self.fitted(pen, &name, name_at, HEADER_W, PX, NAME_COLOR);
         let class_at = page + Vec2::new(1.0, 20.0);
         self.fitted(pen, class, class_at, HEADER_W, PX, SUB_COLOR);
         for (i, &(gear, _)) in DOLL.iter().enumerate() {
@@ -121,7 +154,7 @@ impl Ui {
             });
             self.gear_slot(pen, i, page, "view-gear", item);
         }
-        if let Some(spouse) = &info.spouse {
+        if let Some(spouse) = spouse {
             let line = format!("{}: {spouse}", data::text("role_spouse"));
             let at = page + Vec2::new(1.0, 412.0);
             self.fitted(pen, &line, at, 198.0, PX, SUB_COLOR);

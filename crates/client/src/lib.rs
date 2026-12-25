@@ -54,7 +54,7 @@ use net::Displacement;
 use role::{Look, Model, Pose, RoleDb};
 use settings::{Action, Binding, Button};
 use sound::Sound;
-use ui::{Gear, Hit, Stack, Ui};
+use ui::{Gear, Hit, PeerEquipView, Stack, Ui};
 use wgpu::CurrentSurfaceTexture;
 use world::World;
 use zoomnum::{KillCount, ZoomNum};
@@ -707,7 +707,7 @@ struct Game {
     /// The alternate equipment page's figure, in that set alone.
     alt_model: Model,
     /// The viewed player's figure for `CDlgNpcEquip` (`0-258`).
-    peer_model: Option<(u32, Model)>,
+    peer_model: Option<Model>,
     ui: Ui,
     settings: settings::Window,
     held: Option<Button>,
@@ -1232,6 +1232,11 @@ impl Game {
             .map(|(u, ..)| u)
     }
 
+    fn view_equipment(&mut self, view: PeerEquipView) {
+        self.peer_model = Model::load(&self.vfs, &self.db, &view.look).ok();
+        self.ui.view_equip = Some(view);
+    }
+
     /// The other hero under a world point.
     fn peer_at(&self, p: Vec2) -> Option<usize> {
         match self.unit_at(p, |u| matches!(u, Unit::Peer(_)))? {
@@ -1327,8 +1332,18 @@ impl Game {
         self.meant_guards = self.ctrl;
         self.ui.booth_ask = None;
         if std::mem::take(&mut self.ui.picking_view) {
-            if let Some(peer) = self.peer_at(p).map(|i| &self.online.peers[i]) {
-                self.send(net::Up::ViewEquip { hero: peer.id });
+            match self.unit_at(p, |u| match u {
+                Unit::Peer(_) => true,
+                Unit::Monster(i) => self.monsters[i].kind.guard,
+                _ => false,
+            }) {
+                Some(Unit::Peer(i)) => self.send(net::Up::ViewEquip {
+                    hero: self.online.peers[i].id,
+                }),
+                Some(Unit::Monster(i)) => {
+                    self.view_equipment(PeerEquipView::guard(&self.monsters[i].kind))
+                }
+                _ => {}
             }
             return true;
         }
@@ -5298,7 +5313,7 @@ impl Game {
         };
         let view_figure =
             |gfx: &mut Gfx, f: &mut Frame, effects: &mut effect::EffectDb, feet: Vec2| {
-                if let Some((_, model)) = peer_model.as_mut() {
+                if let Some(model) = peer_model.as_mut() {
                     sheet_figure(model, vfs, db, effects, gfx, f, feet, now);
                 }
             };
