@@ -1,6 +1,8 @@
 //! What the client and the server say to each other, on one connection: each message is a
 //! little-endian u16 length, then the message in postcard.
 
+pub mod link;
+
 use std::io::{self, Read, Write};
 
 use serde::de::DeserializeOwned;

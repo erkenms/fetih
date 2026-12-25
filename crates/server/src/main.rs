@@ -7,7 +7,7 @@ mod outbox;
 mod world;
 
 use std::collections::BTreeMap;
-use std::io::{self, BufReader, Read, Write};
+use std::io::{self, Read, Write};
 use std::net::{IpAddr, Shutdown, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -202,13 +202,25 @@ fn serve(
     world: &Sender<Event>,
 ) -> Result<()> {
     stream.set_nodelay(true)?;
-    let mut reader = BufReader::new(Heard {
+    let raw_reader = Heard {
         stream: stream.try_clone()?,
         end: Some(Instant::now() + LOGIN_WAIT),
-    });
+    };
     stream.set_write_timeout(Some(PLAY_WAIT))?;
-    let mut writer = stream.try_clone()?;
+    let raw_writer = stream.try_clone()?;
     let mut waiting = Some(waiting);
+    let mut db_conn = None;
+    let Some((mut reader, mut writer, ticket_id)) =
+        net::link::accept(raw_reader, raw_writer, |id| {
+            let db = Db(store::connect(db).map_err(io::Error::other)?);
+            let key = store::ticket_key(&db.0, id).map_err(io::Error::other)?;
+            db_conn = Some(db);
+            Ok(key)
+        })?
+    else {
+        return Ok(());
+    };
+    let db = db_conn.unwrap();
     let Up::Login { ticket, build } = net::recv(&mut reader)? else {
         bail!("spoke before logging in");
     };
@@ -216,7 +228,10 @@ fn serve(
         net::send(&mut writer, &Down::Refused("game_outdated".into()))?;
         return Ok(());
     }
-    let db = Db(store::connect(db)?);
+    ensure!(
+        net::link::ticket_id(&ticket) == ticket_id,
+        "login ticket differs from handshake"
+    );
     let Some(account) = store::redeem(&db.0, &ticket)? else {
         net::send(&mut writer, &Down::Refused("ticket_expired".into()))?;
         return Ok(());
@@ -261,7 +276,7 @@ fn serve(
     thread::spawn(move || {
         let mut frames = Vec::new();
         while waiting.next(&mut frames) && writer.write_all(&frames).is_ok() {}
-        let _ = writer.shutdown(Shutdown::Both);
+        let _ = writer.into_inner().shutdown(Shutdown::Both);
     });
     world.send(Event::Joined {
         conn,
@@ -313,8 +328,23 @@ mod tests {
         }
     }
 
+    struct Link {
+        r: net::link::Reader<TcpStream>,
+        w: net::link::Writer<TcpStream>,
+    }
+
+    impl Link {
+        fn send(&mut self, msg: &Up) {
+            net::send(&mut self.w, msg).unwrap();
+        }
+
+        fn recv(&mut self) -> io::Result<Down> {
+            net::recv(&mut self.r)
+        }
+    }
+
     /// A client's end of a connection `serve` listens to, and what the world hears of it.
-    fn connect(db: &Path) -> (TcpStream, Receiver<Event>) {
+    fn connect_raw(db: &Path) -> (TcpStream, Receiver<Event>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
         client.set_read_timeout(Some(LOGIN_WAIT)).unwrap();
@@ -329,10 +359,20 @@ mod tests {
         (client, rx)
     }
 
-    fn login(client: &mut TcpStream, ticket: String) -> Down {
+    fn handshake(
+        db: &Path,
+        ticket: &str,
+    ) -> (Result<Link, net::link::ConnectError>, Receiver<Event>) {
+        let (raw, rx) = connect_raw(db);
+        let link =
+            net::link::connect(raw.try_clone().unwrap(), raw, ticket).map(|(r, w)| Link { r, w });
+        (link, rx)
+    }
+
+    fn login(client: &mut Link, ticket: String) -> Down {
         let build = net::build();
-        net::send(client, &Up::Login { ticket, build }).unwrap();
-        net::recv(client).unwrap()
+        client.send(&Up::Login { ticket, build });
+        client.recv().unwrap()
     }
 
     fn refused(msg: Down) -> String {
@@ -346,7 +386,8 @@ mod tests {
     fn a_ticket_lets_in_once_and_only_to_its_accounts_heroes() {
         let kept = Accounts::new("login");
         let ticket = kept.ticket();
-        let (mut client, world) = connect(&kept.file());
+        let (client, world) = handshake(&kept.file(), &ticket);
+        let mut client = client.unwrap();
         let Down::Roster { heroes, slots } = login(&mut client, ticket.clone()) else {
             panic!("no roster");
         };
@@ -356,17 +397,17 @@ mod tests {
         let enter = Up::Enter {
             name: "Baskasi".into(),
         };
-        net::send(&mut client, &enter).unwrap();
-        assert_eq!(refused(net::recv(&mut client).unwrap()), "cant_load_hero");
+        client.send(&enter);
+        assert_eq!(refused(client.recv().unwrap()), "cant_load_hero");
         let create = |name: &str| Up::Create {
             name: name.into(),
             profession: 10,
             body: 3,
             platform: 0,
         };
-        net::send(&mut client, &create("!")).unwrap();
-        assert_eq!(refused(net::recv(&mut client).unwrap()), "name_rules");
-        net::send(&mut client, &create("Bir")).unwrap();
+        client.send(&create("!"));
+        assert_eq!(refused(client.recv().unwrap()), "name_rules");
+        client.send(&create("Bir"));
         let joined = world.recv_timeout(LOGIN_WAIT).unwrap();
         let Event::Joined {
             conn: 7, name, out, ..
@@ -379,11 +420,11 @@ mod tests {
             out.tell(&Down::Refused(key.into()));
         }
         out.flush();
-        assert_eq!(refused(net::recv(&mut client).unwrap()), "one");
-        assert_eq!(refused(net::recv(&mut client).unwrap()), "two");
+        assert_eq!(refused(client.recv().unwrap()), "one");
+        assert_eq!(refused(client.recv().unwrap()), "two");
 
         // Now it plays: the world hears it until it goes.
-        net::send(&mut client, &Up::Ping).unwrap();
+        client.send(&Up::Ping);
         let heard = world.recv_timeout(LOGIN_WAIT).unwrap();
         assert!(matches!(
             heard,
@@ -398,55 +439,59 @@ mod tests {
         // Told why it's cut off, then it is.
         out.tell(&Down::Replaced);
         drop(out);
-        assert!(matches!(net::recv(&mut client).unwrap(), Down::Replaced));
-        assert!(net::recv::<Down>(&mut client).is_err());
+        assert!(matches!(client.recv().unwrap(), Down::Replaced));
+        assert!(client.recv().is_err());
         drop(client);
 
-        let (mut client, _world) = connect(&kept.file());
-        assert_eq!(refused(login(&mut client, ticket)), "ticket_expired");
+        let (again, _world) = handshake(&kept.file(), &ticket);
+        assert!(matches!(again, Err(net::link::ConnectError::Refused)));
     }
 
     #[test]
     fn strangers_and_the_banned_are_turned_away() {
         let kept = Accounts::new("strangers");
-        let (mut client, world) = connect(&kept.file());
-        assert_eq!(
-            refused(login(&mut client, "guess".into())),
-            "ticket_expired"
-        );
+        let (client, world) = handshake(&kept.file(), "guess");
+        assert!(matches!(client, Err(net::link::ConnectError::Refused)));
         assert!(world.recv().is_err(), "the world never hears of it");
 
         // A game of another build is told so, and its ticket still lets in the right one.
         let ticket = kept.ticket();
-        let (mut client, _world) = connect(&kept.file());
+        let (client, _world) = handshake(&kept.file(), &ticket);
+        let mut client = client.unwrap();
         let old = Up::Login {
             ticket: ticket.clone(),
             build: net::build() ^ 1,
         };
-        net::send(&mut client, &old).unwrap();
-        let answer = net::recv(&mut client).unwrap();
+        client.send(&old);
+        let answer = client.recv().unwrap();
         assert_eq!(refused(answer), "game_outdated");
-        let (mut client, _world) = connect(&kept.file());
-        assert!(matches!(login(&mut client, ticket), Down::Roster { .. }));
+        let (client, _world) = handshake(&kept.file(), &ticket);
+        assert!(matches!(
+            login(&mut client.unwrap(), ticket),
+            Down::Roster { .. }
+        ));
 
         // Anything but a login first closes the connection.
-        let (mut client, _world) = connect(&kept.file());
-        net::send(&mut client, &Up::Ping).unwrap();
-        assert!(net::recv::<Down>(&mut client).is_err());
+        let ticket = kept.ticket();
+        let (client, _world) = handshake(&kept.file(), &ticket);
+        let mut client = client.unwrap();
+        client.send(&Up::Ping);
+        assert!(client.recv().is_err());
 
         let c = store::connect(&kept.file()).unwrap();
         store::set_role(&c, "a@example.org", net::Role::Banned).unwrap();
-        let (mut client, _world) = connect(&kept.file());
-        assert_eq!(refused(login(&mut client, kept.ticket())), "banned");
+        let ticket = kept.ticket();
+        let (client, _world) = handshake(&kept.file(), &ticket);
+        assert_eq!(refused(login(&mut client.unwrap(), ticket)), "banned");
     }
 
     #[test]
     fn a_login_sent_byte_by_byte_runs_out_of_time() {
         let kept = Accounts::new("trickle");
-        let (mut client, _world) = connect(&kept.file());
+        let (mut client, _world) = connect_raw(&kept.file());
         let start = Instant::now();
         let slow = Duration::from_millis(100);
-        client.write_all(&[255, 0]).unwrap();
+        client.write_all(b"FT01").unwrap();
         while client.write_all(&[0]).is_ok() && start.elapsed() < LOGIN_WAIT * 2 {
             thread::sleep(slow);
         }

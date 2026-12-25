@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 16;
+const SCHEMA: i64 = 17;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -22,6 +22,7 @@ const OLDEST: i64 = 14;
 const STEPS: &[&str] = &[
     "UPDATE present SET kind = 'tea' WHERE kind = 'beer'",
     "DELETE FROM item WHERE type / 1000 IN (614, 616)",
+    "ALTER TABLE ticket ADD COLUMN key BLOB NOT NULL DEFAULT X''",
 ];
 
 const _: () = assert!(OLDEST + STEPS.len() as i64 == SCHEMA);
@@ -44,7 +45,8 @@ CREATE TABLE session (
 CREATE TABLE ticket (
     digest TEXT PRIMARY KEY,
     account INTEGER NOT NULL REFERENCES account(id),
-    expires INTEGER NOT NULL
+    expires INTEGER NOT NULL,
+    key BLOB NOT NULL DEFAULT X''
 );
 CREATE TABLE hero (
     name TEXT PRIMARY KEY COLLATE NOCASE,
@@ -293,32 +295,29 @@ pub fn set_role(c: &Connection, email: &str, role: Role) -> Result<bool> {
     )? > 0)
 }
 
-fn digest(token: &str) -> String {
-    Sha256::digest(token.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// A new random token for `account` in `table` (`session` or `ticket`).
-fn issue(c: &Connection, table: &str, account: i64, life: i64) -> Result<String> {
+fn digest(token: &str) -> String {
+    hex(&Sha256::digest(token.as_bytes()))
+}
+
+fn random_token() -> String {
     let mut bytes = [0u8; 32];
     OsRng.fill_bytes(&mut bytes);
-    let token: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
-    c.execute(
-        &format!("DELETE FROM {table} WHERE expires <= unixepoch()"),
-        [],
-    )?;
-    c.execute(
-        &format!("INSERT INTO {table} VALUES (?, ?, unixepoch() + ?)"),
-        params![digest(&token), account, life],
-    )?;
-    Ok(token)
+    hex(&bytes)
 }
 
 /// A website login lasting `life` seconds.
 pub fn new_session(c: &Connection, account: i64, life: i64) -> Result<String> {
-    issue(c, "session", account, life)
+    let token = random_token();
+    c.execute("DELETE FROM session WHERE expires <= unixepoch()", [])?;
+    c.execute(
+        "INSERT INTO session VALUES (?, ?, unixepoch() + ?)",
+        params![digest(&token), account, life],
+    )?;
+    Ok(token)
 }
 
 /// The account logged in with the website cookie `token`: its id, e-mail and role.
@@ -350,14 +349,34 @@ pub fn end_other_sessions(c: &Connection, account: i64, token: &str) -> Result<(
 
 /// A ticket the game client hands the game server instead of the password.
 pub fn new_ticket(c: &Connection, account: i64) -> Result<String> {
-    issue(c, "ticket", account, TICKET_LIFE)
+    let token = random_token();
+    let id = hex(&net::link::ticket_id(&token));
+    let key = net::link::ticket_key(&token);
+    c.execute("DELETE FROM ticket WHERE expires <= unixepoch()", [])?;
+    c.execute(
+        "INSERT INTO ticket VALUES (?, ?, unixepoch() + ?, ?)",
+        params![id, account, TICKET_LIFE, key.as_slice()],
+    )?;
+    Ok(token)
+}
+
+/// The handshake key for an unexpired ticket, without consuming it.
+pub fn ticket_key(c: &Connection, id: &[u8; 32]) -> Result<Option<[u8; 32]>> {
+    let bytes: Option<Vec<u8>> = c
+        .query_row(
+            "SELECT key FROM ticket WHERE digest = ? AND expires > unixepoch()",
+            [hex(id)],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(bytes.and_then(|b| b.try_into().ok()))
 }
 
 /// The account a ticket is for, using it up.
 pub fn redeem(c: &Connection, ticket: &str) -> Result<Option<i64>> {
     Ok(c.query_row(
         "DELETE FROM ticket WHERE digest = ? AND expires > unixepoch() RETURNING account",
-        [digest(ticket)],
+        [hex(&net::link::ticket_id(ticket))],
         |r| r.get(0),
     )
     .optional()?)
@@ -387,8 +406,14 @@ mod tests {
         let id = authenticate(&c, "A@B.co", "password")?.unwrap();
 
         let ticket = new_ticket(&c, id)?;
+        assert_eq!(ticket_key(&c, &net::link::ticket_id("nonsense"))?, None);
+        assert_eq!(
+            ticket_key(&c, &net::link::ticket_id(&ticket))?,
+            Some(net::link::ticket_key(&ticket))
+        );
         assert_eq!(redeem(&c, "nonsense")?, None);
         assert_eq!(redeem(&c, &ticket)?, Some(id));
+        assert_eq!(ticket_key(&c, &net::link::ticket_id(&ticket))?, None);
         assert_eq!(redeem(&c, &ticket)?, None);
 
         let one = new_session(&c, id, SESSION_LIFE)?;
