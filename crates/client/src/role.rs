@@ -28,6 +28,8 @@ pub const NPC_BLAZE: u32 = 102;
 
 const STAND: u32 = 100;
 const JUMP: u32 = 130;
+/// The first of the actions that strike.
+pub const BLOWS: u32 = 400;
 /// A strong steed's charge.
 const CHARGE: u32 = 713;
 /// Clips kept beside those of the client's actions: a held figure's stand, unarmed so that
@@ -209,6 +211,7 @@ fn load_parts(
     table: &HashMap<u32, Vec<Part>>,
     id: u32,
     plain: u32,
+    held: bool,
 ) -> Result<Vec<SubMesh>> {
     let list = table
         .get(&id)
@@ -226,14 +229,19 @@ fn load_parts(
         let texture = db.textures.get(&part.texture.into()).map(str::to_owned);
         let mut motions = c3.motions.into_iter();
         for (track, mesh) in c3.meshes.into_iter().enumerate() {
+            let own_motion = motions.next();
+            let hand = held.then(|| {
+                let at = first_bone(own_motion.as_ref(), 0.0, &mut Vec::new()) * mesh.initial;
+                at.inverse().w_axis.truncate()
+            });
             out.push(SubMesh {
                 track,
                 lower: mesh.name.to_ascii_lowercase(),
                 dummy: is_dummy(&mesh),
                 texture: texture.clone(),
-                own_motion: motions.next(),
+                own_motion,
                 shape: Shape::new(&mesh),
-                joints: joints(&mesh),
+                joints: joints(&mesh, hand),
                 mesh,
             });
         }
@@ -344,6 +352,7 @@ pub struct Dangle {
 struct Room {
     bones: Vec<Mat4>,
     others: Vec<Mat4>,
+    starts: Vec<Mat4>,
     world: Vec<Vec3A>,
     view: Vec<Vec3A>,
     curves: Curves,
@@ -389,6 +398,12 @@ fn first_bone(motion: Option<&Motion>, frame: f32, room: &mut Vec<Mat4>) -> Mat4
     room.first().copied().unwrap_or(Mat4::IDENTITY)
 }
 
+/// The one of `points` farthest out over the ground.
+fn farthest(points: impl Iterator<Item = Vec3A>) -> Option<Vec2> {
+    (points.map(|v| Vec3::from(v).truncate()))
+        .max_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
+}
+
 /// One mesh to skin.
 struct Skin<'a> {
     sm: &'a SubMesh,
@@ -414,10 +429,10 @@ impl Model {
     pub fn load(vfs: &Vfs, db: &RoleDb, look: &Look) -> Result<Self> {
         let bare = look.body * 1_000_000;
         let [body, head] = [(&db.armor, look.armor, bare), (&db.armet, look.head, 0)]
-            .map(|(table, worn, plain)| load_parts(vfs, db, table, bare + worn, plain));
+            .map(|(table, worn, plain)| load_parts(vfs, db, table, bare + worn, plain, false));
         // Its id without the quality, or a steed's without its lineage.
         let ridden_or_held = |table, id: Option<u32>, digits: u32| {
-            id.and_then(|id| load_parts(vfs, db, table, id, id / digits * digits).ok())
+            id.and_then(|id| load_parts(vfs, db, table, id, id / digits * digits, true).ok())
                 .unwrap_or_default()
         };
         let mount = ridden_or_held(&db.mount, look.mount, 100);
@@ -459,7 +474,14 @@ impl Model {
             });
         Ok(Self {
             look,
-            body: load_parts(vfs, db, &db.simple_objs, spec.simple_id, spec.simple_id)?,
+            body: load_parts(
+                vfs,
+                db,
+                &db.simple_objs,
+                spec.simple_id,
+                spec.simple_id,
+                false,
+            )?,
             clips: clips.collect(),
             ..Self::default()
         })
@@ -727,7 +749,7 @@ impl Model {
         let mut room = std::mem::take(&mut self.room);
         let mut marks = std::mem::take(&mut self.marks);
         let mut held_marks = std::mem::take(&mut self.held_marks);
-        let (bones, others) = (&mut room.bones, &mut room.others);
+        let (bones, others, starts) = (&mut room.bones, &mut room.others, &mut room.starts);
         let view = pose.view();
         let clip = self.have(pose.action);
         let stand = self.have(STAND);
@@ -752,6 +774,11 @@ impl Model {
                 .map(|c| (c, from.1, from.2)),
             _ => None,
         };
+        // A blow's or a spell's, however much of it shows.
+        let swift = pose.action >= BLOWS
+            || pose.upper.is_some()
+            || pose.fade.is_some_and(|(from, ..)| from >= BLOWS);
+        let onto = pose.onto.filter(|_| swift && fade.is_some());
         let motion = |i: usize| {
             let track = [hold, rider, stand]
                 .into_iter()
@@ -819,6 +846,17 @@ impl Model {
             blend_bones(&sm.joints, &mut fading.now, &fading.from, w);
             Some(fading)
         });
+        // The body at the frames its clips have round this one, for its hands to go with it.
+        let keys = |clip: Option<&Clip>, frame: f32| {
+            let (i, sm) = trunk.filter(|_| swift)?;
+            let track = clip?.tracks.get(i);
+            let (a, b, t) = track?.between(frame)?;
+            let mut keys = Between::new(sm, track, b, track, a, 1.0 - t)?;
+            blend_bones(&sm.joints, &mut keys.now, &keys.from, 1.0 - t);
+            Some((keys, a, b))
+        };
+        let now_keys = keys(rider, pose.frame);
+        let from_keys = fade.and_then(|(from, f, _)| keys(Some(from), f));
         marks.clear();
         for (i, sm) in self.body.iter().enumerate() {
             if !sm.dummy {
@@ -839,9 +877,16 @@ impl Model {
                 let motion = hold.tracks.get(i).or(sm.own_motion.as_ref());
                 first_bone(motion, 0.0, bones) * sm.mesh.initial
             } else {
-                let mut at = dummy_matrix(sm, rider, stand, i, pose.frame, bones);
+                let mut dummy = |clip, frame, keys: &Option<(Between, f32, f32)>| {
+                    let mut at = |frame| dummy_matrix(sm, clip, stand, i, frame, bones);
+                    match keys {
+                        Some((keys, a, b)) => keys.grip(at(*b), at(*a)),
+                        None => at(frame),
+                    }
+                };
+                let mut at = dummy(rider, pose.frame, &now_keys);
                 if let Some((from, f, w)) = fade {
-                    let from = dummy_matrix(sm, Some(from), stand, i, f, bones);
+                    let from = dummy(Some(from), f, &from_keys);
                     at = match &fading {
                         Some(fading) => fading.grip(at, from),
                         None => blend_mat(at, from, w, None),
@@ -861,7 +906,7 @@ impl Model {
         if let Some(dangle) = self.dangle.filter(|_| self.mount.is_empty())
             && let Some((i, sm)) = trunk
         {
-            sample_skin(motion(i), frame, sm.mesh.initial, bones);
+            sample_skin(sm, motion(i), frame, bones);
             dangling = dangle_pose(sm, bones, pose.facing_deg, dangle);
             if let Some((rig, turns)) = &dangling {
                 for (sm, at) in self.body.iter().zip(&mut marks) {
@@ -902,9 +947,10 @@ impl Model {
                     .filter(|_| hold.is_none())
                     .and_then(|c| c.held[hand].get(i))
                     .or(own);
-                // The scythe's chain folds to nothing in some motions, and has no shape between.
+                // The scythe's chain folds to nothing in most motions but blows, and has no shape
+                // between.
                 let from = fade
-                    .filter(|_| self.stance != SCYTHE)
+                    .filter(|_| self.stance != SCYTHE || swift)
                     .and_then(|(c, f, w)| Some((c.held[hand].get(i)?, f, w)));
                 if !sm.dummy {
                     skins.push(Skin {
@@ -943,12 +989,17 @@ impl Model {
         skins.retain(|s| s.sm.texture.is_some());
         let world = &mut room.world;
         world.clear();
+        let sample = if swift { sample_whole } else { sample_skin };
         for s in &skins {
             let (sm, initial) = (s.sm, s.sm.mesh.initial);
-            sample_skin(s.motion, s.frame, initial, bones);
+            sample(sm, s.motion, s.frame, bones);
             if let Some((from, f, w)) = s.from {
-                sample_skin(Some(from), f, initial, others);
-                blend_bones(&sm.joints, bones, others, w);
+                sample(sm, Some(from), f, others);
+                let start = onto.filter(|_| s.of == Of::Held).map(|frame| {
+                    sample(sm, s.motion, frame, starts);
+                    &starts[..]
+                });
+                carry_bones(&sm.joints, bones, start, others, w);
             }
             if s.of == Of::Body
                 && let Some(m) = drop.filter(|m| m.bend > 0.0)
@@ -968,7 +1019,7 @@ impl Model {
                 );
             }
             if let (Some(c), Some(over)) = (&cast, s.cast) {
-                sample_skin(Some(over), c.frame, initial, others);
+                sample(sm, Some(over), c.frame, others);
                 if s.of != Of::Body {
                     blend_bones(&sm.joints, bones, others, c.over.w);
                 } else if bones.len() == others.len() {
@@ -992,7 +1043,7 @@ impl Model {
             let vertices = sm.mesh.vertices.iter();
             world.extend(vertices.map(|v| place.transform_point3a(skin(bones, initial, v))));
         }
-        if let Some((tip, w)) = pose.tip {
+        if let Some(Tip { at: tip, w, touch }) = pose.tip {
             // The way in `world` that `view` draws as `tip`.
             let tip = Mat4::from_rotation_z(-pose.facing_deg.to_radians())
                 .transform_vector3(Vec3::new(tip.x, -tip.y, 0.0) / pose.scale)
@@ -1006,12 +1057,31 @@ impl Model {
                 }
                 first = end;
             }
-            let at = |v: &Vec3A| Vec3::from(*v).truncate();
-            let far = (weapon.iter().flat_map(|part| &world[part.clone()]).map(at))
-                .max_by(|a, b| a.length_squared().total_cmp(&b.length_squared()));
-            if let Some(far) = far {
-                let grip = right.w_axis.truncate();
-                let (from, to) = (far - grip.truncate(), tip - grip.truncate());
+            let grip = right.w_axis.truncate();
+            // How its farthest point is off the hand: now, or as it touches.
+            let far = if let Some((action, frame)) = touch {
+                let clip = self.have(action);
+                let hand = (self.body.iter().enumerate())
+                    .find(|(_, sm)| sm.lower == "v_r_weapon")
+                    .map(|(i, sm)| body_root * dummy_matrix(sm, clip, stand, i, frame, bones));
+                let reach = hand.into_iter().flat_map(|hand| {
+                    let parts = self.held[1].iter().enumerate().filter(|(_, sm)| !sm.dummy);
+                    let far = parts.filter_map(|(i, sm)| {
+                        let track = clip.and_then(|c| c.held[1].get(i));
+                        sample_whole(sm, track.or(sm.own_motion.as_ref()), frame, bones);
+                        let at = |v| hand.transform_point3a(skin(bones, sm.mesh.initial, v));
+                        farthest(sm.mesh.vertices.iter().map(at))
+                    });
+                    far.map(move |far| far - hand.w_axis.truncate().truncate())
+                        .collect::<Vec<_>>()
+                });
+                reach.max_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
+            } else {
+                farthest(weapon.iter().flat_map(|part| &world[part.clone()]).copied())
+                    .map(|far| far - grip.truncate())
+            };
+            if let Some(from) = far {
+                let to = tip - grip.truncate();
                 // Only a scythe's chain draws out.
                 let most = if self.stance == SCYTHE { 2.4 } else { 1.0 };
                 let size = (to.length() / from.length().max(1.0)).clamp(0.3, most);
@@ -1191,16 +1261,16 @@ impl ItemMesh {
         let plain = id / 10 * 10;
         let mut parts = if garment {
             let worn = GARMENT_BODY * 1_000_000 + plain;
-            load_parts(vfs, db, &db.armor, worn, worn)
+            load_parts(vfs, db, &db.armor, worn, worn, false)
         } else {
-            load_parts(vfs, db, &db.weapon, id, plain)
+            load_parts(vfs, db, &db.weapon, id, plain, true)
         }
         .ok()?;
         parts.retain(|sm| !sm.dummy && sm.texture.is_some() && !sm.mesh.vertices.is_empty());
         let mut scratch = Vec::new();
         let mut places: Vec<Vec<Vec3A>> = Vec::new();
         for sm in &parts {
-            sample_skin(sm.own_motion.as_ref(), 0.0, sm.mesh.initial, &mut scratch);
+            sample_skin(sm, sm.own_motion.as_ref(), 0.0, &mut scratch);
             let vertices = sm.mesh.vertices.iter();
             places.push(
                 vertices
@@ -1657,10 +1727,35 @@ fn is_dummy(mesh: &Mesh) -> bool {
     name.starts_with("v_") && !name.starts_with("v_body") && mesh.indices.len() <= 40 * 3
 }
 
-fn sample_skin(motion: Option<&Motion>, frame: f32, initial: Mat4, out: &mut Vec<Mat4>) {
+fn sample_skin(sm: &SubMesh, motion: Option<&Motion>, frame: f32, out: &mut Vec<Mat4>) {
     sample(motion, frame, out);
     for b in out.iter_mut() {
-        *b *= initial;
+        *b *= sm.mesh.initial;
+    }
+}
+
+/// `sample_skin` for a swift motion, whose bones turn so far from one frame to the next that
+/// halfway between two their matrices would shrink them: each turns about its joint instead.
+fn sample_whole(sm: &SubMesh, motion: Option<&Motion>, frame: f32, out: &mut Vec<Mat4>) {
+    sample_skin(sm, motion, frame, out);
+    let Some((a, b, t)) = motion.and_then(|m| m.between(frame)) else {
+        return;
+    };
+    let (mut from, mut to) = (Vec::new(), Vec::new());
+    sample_skin(sm, motion, a, &mut from);
+    sample_skin(sm, motion, b, &mut to);
+    let whole: Vec<bool> = from
+        .iter()
+        .zip(&to)
+        .map(|(a, b)| turns(a) && turns(b))
+        .collect();
+    blend_bones(&sm.joints, &mut to, &from, 1.0 - t);
+    for j in sm
+        .joints
+        .iter()
+        .filter(|j| whole.get(j.bone) == Some(&true))
+    {
+        out[j.bone] = to[j.bone];
     }
 }
 
@@ -1690,7 +1785,7 @@ impl<'a> Between<'a> {
     ) -> Option<Self> {
         let [to, from] = [(to, to_frame), (from, from_frame)].map(|(motion, frame)| {
             let mut bones = Vec::new();
-            sample_skin(motion, frame, sm.mesh.initial, &mut bones);
+            sample_whole(sm, motion, frame, &mut bones);
             bones
         });
         (to.len() == from.len()).then(|| Self {
@@ -1878,7 +1973,7 @@ impl HipTurn {
             return None;
         }
         let mut still = Vec::new();
-        sample_skin(stand, 0.0, sm.mesh.initial, &mut still);
+        sample_skin(sm, stand, 0.0, &mut still);
         Some(Self {
             yaw,
             rot: rot_around(waist, Vec3::Z, yaw),
@@ -1986,8 +2081,8 @@ struct Joint {
 }
 
 /// How a mesh's bones hang together, told by the vertices and triangles two of them share: from
-/// the one at its middle outwards.
-fn joints(mesh: &Mesh) -> Vec<Joint> {
+/// the one at its middle, or in the `hand` that holds it, outwards.
+fn joints(mesh: &Mesh, hand: Option<Vec3>) -> Vec<Joint> {
     // A triangle ties bones less firmly than a vertex they both move.
     const TRIANGLE: f32 = 0.01;
     let main = |v: &tq::c3::Vertex| v.bones[usize::from(v.weights[1] > v.weights[0])] as usize;
@@ -2028,7 +2123,7 @@ fn joints(mesh: &Mesh) -> Vec<Joint> {
             .iter()
             .map(|(&bone, &at)| (bone, None, at))
             .min_by(|(_, _, a), (_, _, b)| {
-                let off = |at: &Vec3| at.distance_squared(sum / all);
+                let off = |at: &Vec3| at.distance_squared(hand.unwrap_or(sum / all));
                 off(a).total_cmp(&off(b))
             });
     while let Some((bone, from, at)) = next {
@@ -2062,20 +2157,38 @@ fn turns(m: &Mat4) -> bool {
 /// Fades `bones` towards `from` by `w`, each about its joint with the bone it hangs from, so
 /// that the body stays whole however far it turns between the two.
 fn blend_bones(joints: &[Joint], bones: &mut [Mat4], from: &[Mat4], w: f32) {
+    carry_bones(joints, bones, None, from, w);
+}
+
+/// `blend_bones` for bones that were at `start` as the fade began: they are off their way by as
+/// much as `from` was then, less and less. While both go on, the nearer way round from one to
+/// the other would change sides.
+fn carry_bones(
+    joints: &[Joint],
+    bones: &mut [Mat4],
+    start: Option<&[Mat4]>,
+    from: &[Mat4],
+    w: f32,
+) {
     if bones.len() != from.len() {
         return;
     }
     let to = bones.to_vec();
+    let start = start.filter(|start| start.len() == to.len());
     let known = |j: &&Joint| j.bone.max(j.from.unwrap_or(0)) < to.len();
     for j in joints.iter().filter(known) {
-        let (a, b) = (to[j.bone], from[j.bone]);
-        bones[j.bone] = match j.from {
-            Some(p) if turns(&to[p]) && turns(&from[p]) && turns(&bones[p]) => {
-                let (a, b) = (to[p].inverse() * a, from[p].inverse() * b);
-                bones[p] * blend_mat(a, b, w, Some(j.at))
-            }
-            _ => blend_mat(a, b, w, Some(j.at)),
+        let on = j
+            .from
+            .filter(|&p| [&to[p], &from[p], &bones[p]].into_iter().all(turns));
+        let on = on.filter(|&p| start.is_none_or(|start| turns(&start[p])));
+        let hung = |all: &[Mat4]| on.map_or(all[j.bone], |p| all[p].inverse() * all[j.bone]);
+        let a = hung(&to);
+        let b = match start.map(hung).filter(turns) {
+            Some(start) => a * start.inverse() * hung(from),
+            None => hung(from),
         };
+        let now = blend_mat(a, b, w, Some(j.at));
+        bones[j.bone] = on.map_or(now, |p| bones[p] * now);
     }
 }
 
@@ -2580,6 +2693,16 @@ pub fn fade_from(was: (u32, f32), now: (u32, f32), restart: bool) -> Option<(u32
     (changed || replayed).then_some(was)
 }
 
+/// Where the tip of a role's weapon is.
+#[derive(Clone, Copy)]
+pub struct Tip {
+    /// Off its feet on the ground, and how surely.
+    pub at: Vec2,
+    pub w: f32,
+    /// The clip and frame it gets there on, or it is there now.
+    pub touch: Option<(u32, f32)>,
+}
+
 pub struct Pose {
     pub action: u32,
     pub frame: f32,
@@ -2589,8 +2712,7 @@ pub struct Pose {
     pub lift: f32,
     pub ground: f32,
     pub scale: f32,
-    /// Where the tip of its weapon is, off its feet on the ground, and how surely.
-    pub tip: Option<(Vec2, f32)>,
+    pub tip: Option<Tip>,
     /// Optional upper-body clip blended over the lower-body movement clip (unmounted moving casts).
     pub upper: Option<UpperPose>,
     /// Optional independent mount animation `(action, frame)` to keep a mount's stride unbroken.
@@ -2602,6 +2724,8 @@ pub struct Pose {
     /// The clip it just left `(action, frame, weight)`, faded out over the new one so a change
     /// of motion never pops.
     pub fade: Option<(u32, f32, f32)>,
+    /// The frame it was on itself as that fade began.
+    pub onto: Option<f32>,
 }
 
 impl Default for Pose {
@@ -2620,6 +2744,7 @@ impl Default for Pose {
             mount_blend: None,
             mount_offset: None,
             fade: None,
+            onto: None,
         }
     }
 }

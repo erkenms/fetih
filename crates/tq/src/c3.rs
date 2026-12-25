@@ -189,6 +189,17 @@ impl Motion {
         }
     }
 
+    /// The keyed frames round `frame`, and how far it is from the first to the second, if it is
+    /// between two.
+    pub fn between(&self, frame: f32) -> Option<(f32, f32, f32)> {
+        let next = self.keys.partition_point(|k| k.frame <= frame);
+        let (a, b) = (
+            self.keys.get(next.checked_sub(1)?)?.frame,
+            self.keys.get(next)?.frame,
+        );
+        Some((a, b, (frame - a) / (b - a))).filter(|&(_, _, t)| t > 0.01)
+    }
+
     /// Bone matrices at any point between frames: element-wise linear interpolation, matching
     /// `Motion_GetMatrix` (C3 stores skinning matrices `M_world * M_bind^-1`, so slerping
     /// rotation independently of translation flings vertices away from the joint pivot).

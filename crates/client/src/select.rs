@@ -824,6 +824,7 @@ impl Select {
                     mount_blend: None,
                     mount_offset: None,
                     fade: None,
+                    onto: None,
                 };
                 let layer = crate::draw_model_alpha(model, &pose, pen.gfx, pen.f, shown, false);
                 let (effects, gfx, f) = (&mut self.effects, &mut *pen.gfx, &mut *pen.f);

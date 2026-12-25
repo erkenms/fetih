@@ -10170,7 +10170,9 @@ fn a_swing_is_drawn_touching_as_its_blow_lands_at_any_speed() {
                 assert!(frame > stroke.start && frame <= stroke.strike + 0.01);
                 let frames = game.model.frames(&db.vfs, db, action) as f32;
                 let end = hero.pose(gap, &mut game.model, db).frame;
-                assert!(end >= frames - 0.01, "{weapon} {action} ends by the next");
+                // A quick one goes over into the next before its end.
+                let ends = end >= frames - 0.01 || gap < skill::SWING_MS;
+                assert!(ends, "{weapon} {action} ends by the next");
             }
         }
     }
