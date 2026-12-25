@@ -129,6 +129,13 @@ pub struct View {
 const LINE_TEX: &str = "reach line";
 const GLOW_TEX: &str = "reach glow";
 const FLOW_TEX: &str = "reach flow";
+const KNIFE_TEX: &str = "reach knife";
+const KNIFE_SHADE_TEX: &str = "reach knife shade";
+/// How long a knife's head is, and how far its textures go past its tip and to either side of its
+/// middle, in cells.
+const HEAD: f32 = 3.0;
+const PAST: f32 = 0.4;
+const ASIDE: f32 = 0.8;
 
 /// The colours of a figure's light, linear: its line, the glow the line sheds, and its fill.
 #[derive(Clone, Copy)]
@@ -139,8 +146,8 @@ struct Tone {
 
 /// What the hero's spell covers.
 const ICE: Tone = Tone {
-    line: [0.62, 0.93, 1.0],
-    glow: [0.05, 0.48, 1.0],
+    line: [0.20, 0.90, 0.84],
+    glow: [0.0, 0.42, 0.46],
 };
 /// Where it moves someone.
 const GOLD: Tone = Tone {
@@ -152,6 +159,8 @@ const RED: Tone = Tone {
     line: [1.0, 0.52, 0.36],
     glow: [0.90, 0.07, 0.02],
 };
+/// Under what is bright, so it shows on pale ground too.
+const SHADOW: [f32; 3] = [0.0, 0.015, 0.025];
 /// How much of a line's texture lies outside and inside a figure's edge, in cells.
 const STROKE: (f32, f32) = (0.16, 0.24);
 /// A figure's corners and curves are cut this fine, in cells.
@@ -160,6 +169,8 @@ const TILE: f32 = 0.5;
 const FLOW: (f32, f64) = (2.4, 4.0);
 /// Seconds the light on a circle takes to go round.
 const TURN: f64 = 6.0;
+/// The farthest a line's glow goes in from it, in cells.
+const BAND: f32 = 1.6;
 /// Milliseconds a figure takes to open.
 const OPEN: f64 = 140.0;
 
@@ -201,6 +212,34 @@ fn ensure_textures(gfx: &mut Gfx) {
         let front = crate::smoothstep(-0.02, 0.02, behind);
         let trail = (1.0 - behind.max(0.0) / 0.5).max(0.0);
         front * (0.45 * trail * trail + 0.55 * trail.powi(12)) * (1.0 - y.powi(3))
+    });
+    let Some((_, far, width)) = knife_lanes().next() else {
+        return;
+    };
+    // A sliver widening from the hero to its head: how far along it a point is, and how far
+    // inside its edge.
+    let sliver = |at: Vec2| {
+        let along = at.x * (far + PAST);
+        let neck = far - HEAD;
+        let half = if along < neck {
+            0.05 + (width * 0.85 - 0.05) * along / neck
+        } else {
+            width * 0.85 * (far - along) / HEAD
+        };
+        (along, half - (at.y * 2.0 - 1.0).abs() * ASIDE)
+    };
+    let dawn = |along: f32| crate::smoothstep(0.8, 5.0, along) * (0.5 + 0.5 * along / far);
+    paint(gfx, KNIFE_TEX, (2048, 128), |at| {
+        let (along, d) = sliver(at);
+        let edge = crate::smoothstep(0.042, 0.014, (d - 0.03).abs());
+        let halo = 0.28 * (-(d / 0.13).powi(2)).exp();
+        let head = crate::smoothstep(far - HEAD * 1.3, far - HEAD * 0.3, along);
+        let inside = crate::smoothstep(0.0, 0.05, d) * (0.08 + 0.8 * head);
+        edge.max(halo).max(inside) * dawn(along)
+    });
+    paint(gfx, KNIFE_SHADE_TEX, (1024, 64), |at| {
+        let (along, d) = sliver(at);
+        0.6 * (-(d.min(0.0) / 0.2).powi(2)).exp() * dawn(along)
     });
 }
 
@@ -294,22 +333,6 @@ fn fan(from: Vec2, dir: Vec2, reach: f32, half: f32) -> Vec<Vec2> {
         .collect()
 }
 
-/// What one of several knives thrown at once touches, `apart` radians between them: as wide as
-/// its share of the way until it is clear of the others.
-fn knife(from: Vec2, dir: Vec2, length: f32, width: f32, apart: f32) -> Vec<Vec2> {
-    let side = dir.perp() * width;
-    let clear = from + dir * (width / (apart / 2.0).tan());
-    let shoulder = from + dir * length;
-    let tip = shoulder + dir * width;
-    straight(from, clear - side)
-        .chain(straight(clear - side, shoulder - side))
-        .chain(straight(shoulder - side, tip))
-        .chain(straight(tip, shoulder + side))
-        .chain(straight(shoulder + side, clear + side))
-        .chain(straight(clear + side, from))
-        .collect()
-}
-
 /// The edge of what Bloody Scythe aimed along `dir` touches.
 fn whirl(from: Vec2, dir: Vec2) -> Vec<Vec2> {
     let ms = blades(REAP, 0).map_or(0.0, |blades| blades.ms());
@@ -332,6 +355,7 @@ struct Pen<'a> {
     flows: Vec<Vertex>,
     shades: Vec<Vertex>,
     lines: Vec<Vertex>,
+    knives: Vec<Vertex>,
 }
 
 impl<'a> Pen<'a> {
@@ -348,17 +372,22 @@ impl<'a> Pen<'a> {
             flows: Vec::new(),
             shades: Vec::new(),
             lines: Vec::new(),
+            knives: Vec::new(),
         }
     }
 
     fn put(self, f: &mut Frame) {
         f.soft("white", Soft::Over, &self.fills);
-        // Colour for pale ground, and light for dark.
         f.soft(GLOW_TEX, Soft::Over, &self.glows);
-        f.soft(GLOW_TEX, Soft::Light, &self.glows);
         f.soft(FLOW_TEX, Soft::Light, &self.flows);
         f.soft(LINE_TEX, Soft::Over, &self.shades);
         f.soft(LINE_TEX, Soft::Over, &self.lines);
+        let dark = self.knives.iter().map(|v| Vertex {
+            color: tint(SHADOW, v.color[3]),
+            ..*v
+        });
+        f.soft(KNIFE_SHADE_TEX, Soft::Over, &dark.collect::<Vec<_>>());
+        f.soft(KNIFE_TEX, Soft::Over, &self.knives);
     }
 
     /// How high the ground of `c` is drawn.
@@ -422,13 +451,14 @@ impl<'a> Pen<'a> {
             }
             // Toward the middle, not square to the edge: strips would cross in the corners.
             let light = [(i, 0.0), (j, 0.0), (j, 1.0), (i, 1.0)].map(|(k, v)| {
-                let c = ring[k].lerp(middle, v * ink.glow.1);
+                let deep = (BAND / ring[k].distance(middle).max(0.01)).min(ink.glow.1);
+                let c = ring[k].lerp(middle, v * deep);
                 self.vertex(c, lift, [0.5, v], glow, ink.glow.0 * shades[k])
             });
             self.glows.extend(light);
             // A dark line under the bright one, so it shows on pale ground too.
             let wide = (STROKE.0 * 1.7, STROKE.1 * 1.7);
-            let shadow = strip(self, wide, [0.0, 0.015, 0.04], 0.55 * ink.line);
+            let shadow = strip(self, wide, SHADOW, 0.55 * ink.line);
             self.shades.extend(shadow);
             let bright = strip(self, STROKE, line, ink.line);
             self.lines.extend(bright);
@@ -510,6 +540,21 @@ impl<'a> Pen<'a> {
         }
     }
 
+    /// The way a knife thrown along `dir` flies.
+    fn knife(&mut self, hero: Vec2, dir: Vec2, length: f32) {
+        let lift = self.lift(hero);
+        let end = hero + dir * (length + PAST) * (0.7 + 0.3 * self.open);
+        let side = dir.perp() * ASIDE;
+        let quad = [
+            (hero - side, [0.0, 0.0]),
+            (end - side, [1.0, 0.0]),
+            (end + side, [1.0, 1.0]),
+            (hero + side, [0.0, 1.0]),
+        ]
+        .map(|(c, uv)| self.vertex(c, lift, uv, ICE.line, 1.0));
+        self.knives.extend(quad);
+    }
+
     /// The way someone goes from `a` to `b`: a thread of light, brighter toward its end.
     fn way(&mut self, a: Vec2, b: Vec2, tone: Tone) {
         let Some(dir) = (b - a).try_normalize() else {
@@ -530,7 +575,7 @@ impl<'a> Pen<'a> {
                 pen.vertex(a + side * wide, lift, [0.0, 1.0], color, 0.0),
             ]
         };
-        let shadow = strip(self, 1.7, [0.0, 0.015, 0.04], 0.5);
+        let shadow = strip(self, 1.7, SHADOW, 0.5);
         self.shades.extend(shadow);
         let bright = strip(self, 1.0, tone.line, 0.95);
         self.lines.extend(bright);
@@ -677,14 +722,8 @@ impl View {
             }
             Shape::Knives(_) => {
                 hits = blown(0).unwrap_or_default();
-                let lanes: Vec<_> = knife_lanes().collect();
-                let apart = lanes[1].0 - lanes[0].0;
-                for (way, length, width) in lanes {
-                    let dir = Vec2::from_angle(way).rotate(dir);
-                    let ring = knife(hero, dir, length * (0.82 + 0.18 * pen.open), width, apart);
-                    pen.figure((hero + dir * length / 2.0, hero), &ring, COVER, |c| {
-                        crate::smoothstep(0.02, 0.8, c.distance(hero) / far)
-                    });
+                for (way, length, _) in knife_lanes() {
+                    pen.knife(hero, Vec2::from_angle(way).rotate(dir), length);
                 }
             }
         }

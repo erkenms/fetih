@@ -549,10 +549,10 @@ pub fn blades(sort: u32, distance: i32) -> Option<Blades> {
 }
 
 /// The lanes Blistering Wave's knives cut: each one's way off the aim in radians, how far its tip
-/// goes and how far to either side it touches a role's middle, in cells.
+/// goes and how far to either side it cuts, in cells.
 pub fn knife_lanes() -> impl Iterator<Item = (f32, f32, f32)> {
     let far = KNIVES.tip(KNIVES.life()) / CELL;
-    (KNIVES.ways.iter()).map(move |way| (way.0.to_radians(), far, BLADE_TOUCH / CELL))
+    (KNIVES.ways.iter()).map(move |way| (way.0.to_radians(), far, BLADE_THICK / CELL))
 }
 
 impl Blades {
