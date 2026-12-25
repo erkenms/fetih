@@ -136,9 +136,6 @@ yes = "Evet."
 not_yet = "Henüz değil!"
 village_offer = "Doğuş Köyü'nden İkiz Şehir'e gitmeye hazır mısın?"
 village_leave = "Evet, beni İkiz Şehir'e gönder."
-labyrinth_offer = "Burası Labirent'in son katı. İkiz Şehir'e dönmeye hazır mısın?"
-labyrinth_leave = "Evet, lütfen."
-labyrinth_stay = "Hazır değilim!"
 
 # A skill's tip: its level.
 skill_level = "Seviye: %s"

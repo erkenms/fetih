@@ -160,19 +160,6 @@ destinations = [
 ]
 leave = "not_yet"
 
-[labyrinth_smith]
-look = 10
-map = "labyrinth"
-at = [901, 618]
-dir = 0
-face = 6
-fare = 0
-text = ["labyrinth_offer"]
-destinations = [
-    { text = "labyrinth_leave", map = "twin_city", at = [430, 378] },
-]
-leave = "labyrinth_stay"
-
 [twin_city_pharmacist]
 look = 3
 map = "twin_city"

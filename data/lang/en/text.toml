@@ -135,9 +135,6 @@ yes = "Yes."
 not_yet = "Not yet!"
 village_offer = "Are you ready to leave the Birth Village for Twin City?"
 village_leave = "Yes, send me to Twin City."
-labyrinth_offer = "This is the last floor of the Labyrinth. Are you ready to go back to Twin City?"
-labyrinth_leave = "Yes, please."
-labyrinth_stay = "I am not ready!"
 
 # A skill's tip: its level.
 skill_level = "Level: %s"

@@ -459,14 +459,6 @@ art = "house01"
 [big_house]
 art = "house03"
 
-[labyrinth]
-art = "s-task04"
-
-[[labyrinth.music]]
-areas = [[[5, 4], [939, 938]]]
-tracks = [{ track = "Jianan", duration = 60 }]
-delay = 5
-
 [glacier]
 art = "jokul01"
 
@@ -530,33 +522,6 @@ art = "maze08"
 [maze_9]
 art = "maze09"
 
-[lost_city_gate]
-art = "dgate"
-
-[lost_city_square]
-art = "dsquare"
-
-[[lost_city_square.music]]
-areas = [[[2, 6], [1001, 1005]]]
-tracks = [{ track = "Desert", duration = 92 }]
-delay = 5
-
-[lost_city_cloister]
-art = "dcloister"
-
-[[lost_city_cloister.music]]
-areas = [[[2, 6], [1001, 1005]]]
-tracks = [{ track = "Desert", duration = 92 }]
-delay = 5
-
-[lost_city_sigil]
-art = "dsigil"
-
-[[lost_city_sigil.music]]
-areas = [[[2, 6], [1001, 1005]]]
-tracks = [{ track = "Desert", duration = 92 }]
-delay = 5
-
 [mansion]
 art = "nhouse03"
 
@@ -569,9 +534,6 @@ art = "beach"
 [seabed]
 art = "seabed01"
 
-[epic_quest]
-art = "epicmission"
-
 [holiday_island]
 art = "2014vipholiday"
 
@@ -583,9 +545,6 @@ revive = { map = "jail", at = [29, 72] }
 areas = [[[5, 4], [164, 163]]]
 tracks = [{ track = "BigMap", duration = 60 }]
 delay = 5
-
-[babel_tower]
-art = "babel"
 
 [new_arena]
 art = "newarena"

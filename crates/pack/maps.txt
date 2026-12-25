@@ -37,10 +37,6 @@ maze07
 maze08
 maze09
 icecrypt-lev3
-dgate
-dsquare
-dcloister
-dsigil
 icecrypt-lev4
 icecrypt-lev5
 icecrypt-lev6
@@ -48,8 +44,6 @@ nhouse03
 family
 beach
 seabed01
-epicmission
 2014vipholiday
 prison
-babel
 newarena
