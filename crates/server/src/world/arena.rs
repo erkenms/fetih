@@ -160,7 +160,7 @@ impl Arena {
 
 /// Every match is fought here, each in a room of its own.
 pub(super) fn map() -> MapId {
-    MapId::by_key("new_arena").expect("maps.toml: the arena")
+    MapId::by_key("arena").expect("maps.toml: the arena")
 }
 
 impl Player {

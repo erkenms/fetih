@@ -276,17 +276,6 @@ areas = [[[329, 0], [435, 97]]]
 [[phoenix_castle.titles]]
 place = "maple_forest"
 
-[sky_pass]
-art = "sky"
-
-[[sky_pass.music]]
-areas = [[[2, 5], [581, 584]]]
-tracks = [
-    { track = "BigMap", duration = 92 },
-    { track = "BigMap", duration = 78 },
-]
-delay = 5
-
 [tiger_cave]
 art = "tiger"
 
@@ -365,16 +354,6 @@ delay = 5
 [[kylin_cave.titles]]
 place = "kylin_cave"
 
-[west_arena]
-art = "w-arena"
-
-[team_arena]
-art = "p-arena"
-
-[[team_arena.music]]
-tracks = [{ track = "DeadorHealth", duration = 92 }]
-delay = 5
-
 [ape_city]
 art = "canyon"
 clouds = true
@@ -431,10 +410,6 @@ areas = [[[9, 4], [85, 83]]]
 tracks = [{ track = "Snow", duration = 92 }]
 delay = 5
 
-[brave_hall]
-art = "brave"
-peaceful = true
-
 [market]
 art = "street"
 peaceful = true
@@ -461,18 +436,6 @@ art = "house03"
 
 [glacier]
 art = "jokul01"
-
-[gulf]
-art = "gulf"
-
-[[gulf.music]]
-areas = [[[0, 0], [1239, 1239]]]
-tracks = [
-    { track = "DeadorHealth", duration = 60 },
-    { track = "Snow", duration = 78 },
-    { track = "BigMap", duration = 70 },
-]
-delay = 5
 
 [ice_crypt_1]
 art = "icecrypt-lev1"
@@ -528,12 +491,6 @@ art = "nhouse03"
 [family_hall]
 art = "family"
 
-[beach]
-art = "beach"
-
-[seabed]
-art = "seabed01"
-
 [holiday_island]
 art = "2014vipholiday"
 
@@ -545,6 +502,3 @@ revive = { map = "jail", at = [29, 72] }
 areas = [[[5, 4], [164, 163]]]
 tracks = [{ track = "BigMap", duration = 60 }]
 delay = 5
-
-[new_arena]
-art = "newarena"

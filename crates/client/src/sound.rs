@@ -348,9 +348,9 @@ mod tests {
         let street = &market[region_at(market, IVec2::new(200, 200)).unwrap()];
         assert!(street.intro.is_none());
         assert_eq!(street.tracks[0].track, "Jianan");
-        let arena = regions("team_arena");
+        let cave = regions("tiger_cave");
         assert_eq!(
-            arena[region_at(arena, IVec2::ZERO).unwrap()].tracks[0].track,
+            cave[region_at(cave, IVec2::new(50, 50)).unwrap()].tracks[0].track,
             "DeadorHealth"
         );
     }
