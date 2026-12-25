@@ -12,6 +12,8 @@ use crate::skill;
 /// `StatusTips.ini` `[Place]`: cells of 30 px, 5 px apart.
 const AT: Vec2 = Vec2::new(30.0, 95.0);
 const CELL: f32 = 30.0;
+/// Drawn slightly smaller than `CELL` so it visually matches the framed cards' height.
+const LUCKY: f32 = 28.0;
 const STEP: f32 = 35.0;
 /// How wide the shine on the Lucky Time card's edge is.
 const EDGE: f32 = 1.8;
@@ -168,6 +170,11 @@ impl Ui {
                 Face::Picture(section) => self.effect_picture(section),
                 Face::Skill(id) => self.spell_picture(id).map(str::to_owned),
             };
+            let (draw_at, draw_size) = if card.face == Face::Lucky {
+                (at + Vec2::splat((CELL - LUCKY) / 2.0), Vec2::splat(LUCKY))
+            } else {
+                (at, size)
+            };
             if let Some(path) = path {
                 let part = match card.face {
                     Face::Skill(_) => (0.0, super::SPELL_CELL),
@@ -175,10 +182,10 @@ impl Ui {
                     Face::Lucky => (0.5, 31.5),
                     _ => (0.0, PICTURE),
                 };
-                super::draw_part(pen, &path, at, size, part);
+                super::draw_part(pen, &path, draw_at, draw_size, part);
             }
             if card.face == Face::Lucky {
-                self.lucky(pen, at, card.left.is_some(), now);
+                self.lucky(pen, draw_at, card.left.is_some(), now);
             }
             let key = card.face.button();
             let button = key.is_some();
@@ -195,7 +202,7 @@ impl Ui {
             self.lucky_rest = (frame / LOOP).ceil() * LOOP * FRAME_MS;
         }
         let moves = now < self.lucky_rest;
-        let size = Vec2::splat(CELL);
+        let size = Vec2::splat(LUCKY);
         let cell = corners(at, size);
         if pen.gfx.texture_size(KNOT).is_some() {
             let turn = if moves { frame % LOOP / TURN } else { 0.0 };
@@ -216,7 +223,7 @@ impl Ui {
             let verts: Vec<Vertex> = verts
                 .into_iter()
                 .map(|p| {
-                    let uv = Vec2::new(0.21, 0.09) + 0.11 * (p - at) / CELL;
+                    let uv = Vec2::new(0.21, 0.09) + 0.11 * (p - at) / LUCKY;
                     Vertex {
                         pos: p.extend(0.0).into(),
                         uv: [uv.x - (0.007 * frame % 1.0) as f32, uv.y],
