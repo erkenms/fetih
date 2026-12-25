@@ -116,7 +116,7 @@ pub struct Status {
     pub ult: Option<Ult>,
     /// Every such skill on it, by magic type, and until when: a new `ult` ends none of them.
     pub lasting: Vec<(u32, f64)>,
-    /// The epic weapon its ultimate puts in both its hands.
+    /// Weapon family of the active ultimate.
     pub epic: Option<u32>,
     pub toughness: Timed,
     pub shield_block: Timed,

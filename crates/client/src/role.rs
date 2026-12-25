@@ -516,7 +516,15 @@ impl Model {
             mount_id: look.mount.filter(|_| !mount.is_empty()),
             body: body?,
             head: head.unwrap_or_default(),
-            held: [look.left, look.right].map(|id| ridden_or_held(&db.weapon, id, 10)),
+            held: [look.left, look.right].map(|id| {
+                let parts = ridden_or_held(&db.weapon, id, 10);
+                // Older packs only have the Ninja's claw from level 105 onward.
+                if parts.is_empty() && matches!(id, Some(616_000..=616_199)) {
+                    ridden_or_held(&db.weapon, Some(616_200), 10)
+                } else {
+                    parts
+                }
+            }),
             mount,
             ..Self::default()
         })

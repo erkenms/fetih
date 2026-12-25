@@ -3957,8 +3957,9 @@ fn trojan_epic_skills_hit_once_and_advance_as_expected() {
     world.put(1, map, from);
     let p = world.player(1);
     for hand in [net::Gear::Right, net::Gear::Left] {
-        p.hero.worn[hand as usize] = Some([614013, 1, 0]);
+        p.hero.worn[hand as usize] = Some([410013, 1, 0]);
     }
+    p.fight.status.epic = rules::gear::epic_family(rules::skill::SUPER_CYCLONE);
     p.hero.skills = [FATAL_CROSS, MORTAL_STRIKE, TWILIGHT_DANCE]
         .map(|s| (s, 0))
         .to_vec();
