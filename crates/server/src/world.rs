@@ -2086,8 +2086,11 @@ impl World {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
         let kind = m.kind;
+        let fortune = (self.players.get(&killer)).map_or(0, |p| p.gift(data::Gift::Fortune));
+        let fortune = (100 + fortune).max(0) as u32;
         for drop in &kind.drops {
-            if self.below(drop.denominator) < drop.numerator
+            if self.below(drop.denominator.saturating_mul(100))
+                < drop.numerator.saturating_mul(fortune)
                 && let Some(at) = self.ground_cell(map, cell)
             {
                 self.put_ground(map, at, [drop.item, 1, 0], Some(killer), now);
@@ -3714,6 +3717,8 @@ impl World {
             }
             let p = self.player(id);
             let parts = rules::gear::POTION_PARTS;
+            let power = (100 + p.gift(data::Gift::PotionPower)).max(0) as u32;
+            let [hp, mp] = [hp, mp].map(|n| n * power / 100);
             p.fight.potions[wait as usize - 1] = Some((
                 hp.div_ceil(parts),
                 mp.div_ceil(parts),
@@ -3808,8 +3813,7 @@ impl World {
                 }
             }
             net::TreeAct::Lower(key) => {
-                let class = &data::get().class(profession).key;
-                match tree.index(&key).filter(|&node| t.lower(class, node)) {
+                match tree.index(&key).filter(|&node| t.lower(profession, node)) {
                     Some(node) => vec![node],
                     None => return,
                 }
@@ -3936,10 +3940,11 @@ impl World {
                     return;
                 }
                 let changed = profession != p.hero.profession;
-                let other_class =
-                    data::get().class(profession).key != data::get().class(p.hero.profession).key;
+                let (from, to) = (p.hero.profession, profession);
+                let other = data::get().class(to).key != data::get().class(from).key
+                    || p.hero.tree.joined(to) != p.hero.tree;
                 let p = self.player(id);
-                if other_class || p.hero.tree.spent() > rules::tree::points(profession) {
+                if other {
                     p.hero.tree = net::Tree::default();
                     p.tell(Down::Tree(p.hero.tree.clone()));
                     p.reset_skills(rules::skill::starter());

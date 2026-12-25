@@ -38,6 +38,22 @@ const LUCK: u32 = 5;
 const LUCK_CELLS: i32 = 3;
 /// A foe below this share of its life takes an execute's more.
 const EXECUTE_BELOW: u32 = 33;
+/// A blow's venom: % of life a bite, a second apart.
+const VENOM_SHARE: u32 = 2;
+const VENOM_BITES: u32 = 6;
+/// Lightning leaps this far for this share of the hit that sent it.
+const LEAP_CELLS: i32 = 6;
+const LEAP_SHARE: u32 = 60;
+/// How far a slain foe's burst reaches.
+const BURST_CELLS: i32 = 4;
+/// What the tree's chances set off lands this long after, a double strike's second blow too.
+const ECHO_MS: f64 = 180.0;
+/// A last breath comes once in this long.
+const LAST_BREATH_MS: f64 = 180_000.0;
+/// The silver carried that wealth gives all of its damage for.
+const WEALTH: u32 = 10_000_000;
+/// How long a shield of healing past full life lasts.
+const OVERFLOW_MS: f64 = 10_000.0;
 /// Life and mana regeneration come this often.
 const REGEN_MS: f64 = 5000.0;
 /// What a ninja's blows do while its epic weapons are out, in percent.
@@ -734,14 +750,35 @@ impl World {
             let more = self.players[&by].gift(data::Gift::CriticalDamage).max(-50);
             damage = damage * (150 + more) as u64 / 100;
         }
-        let execute = self.players[&by].gift(data::Gift::Execute);
-        if execute > 0 && self.low(target) {
-            damage = damage * (100 + execute) as u64 / 100;
-        }
+        damage = damage * u64::from(self.fury(by, target)) / 100;
         if self.lucky(by, now) {
             damage *= 2;
         }
         damage.clamp(1, u64::from(u32::MAX)) as u32
+    }
+
+    /// What the moment makes of hero `by`'s hit on `target`, in percent.
+    fn fury(&mut self, by: u32, target: Target) -> u32 {
+        use data::Gift::*;
+        let p = &self.players[&by];
+        let lost = 100 - (u64::from(p.hero.hp) * 100 / u64::from(p.stats().max_hp)).min(100) as i32;
+        let coin = i64::from(p.hero.silver.min(WEALTH)) * 100 / i64::from(WEALTH);
+        let mut more = p.gift(Berserk) * lost / 100 + p.gift(Wealth) * coin as i32 / 100;
+        if p.team.is_none() {
+            more += p.gift(LoneWolf);
+        }
+        if self.low(target) {
+            more += p.gift(Execute);
+        }
+        let (hp, max) = self.life(target);
+        if hp == max {
+            more += p.gift(Ambush);
+        }
+        let gamble = p.share(Gamble).min(90);
+        if gamble > 0 {
+            more += self.below(gamble * 5 / 2 + 1) as i32 - gamble as i32;
+        }
+        (100 + more).max(5) as u32
     }
 
     /// Whether Lucky Time helps hero `id` this once.
@@ -815,16 +852,67 @@ impl World {
         }
     }
 
-    /// Whether `target` is below `EXECUTE_BELOW` of its life.
-    fn low(&self, target: Target) -> bool {
-        let (hp, max) = match target {
+    /// The life `target` has, and at most.
+    fn life(&self, target: Target) -> (u32, u32) {
+        match target {
             Target::Monster(m) => self.monsters.get(&m).map_or((0, 0), |m| (m.hp, m.life)),
             Target::Hero(q) => self
                 .players
                 .get(&q)
                 .map_or((0, 0), |q| (q.hero.hp, q.stats().max_hp)),
-        };
+        }
+    }
+
+    /// Whether `target` is below `EXECUTE_BELOW` of its life.
+    fn low(&self, target: Target) -> bool {
+        let (hp, max) = self.life(target);
         hp > 0 && u64::from(hp) * 100 < u64::from(max) * u64::from(EXECUTE_BELOW)
+    }
+
+    /// Hits `target` for `damage` a moment on, as `skill`: what the tree's chances set off.
+    fn echo(&mut self, by: u32, target: Target, skill: u32, damage: u32, now: f64) {
+        let Some(cell) = self.target_cell(target) else {
+            return;
+        };
+        let sp = Spell::new(by, skill, 0, Aim::Role(target), cell);
+        self.schedule_hit(now + ECHO_MS, &sp, target, Some(damage.max(1)));
+    }
+
+    /// Hero `by`'s hit of `damage` on `target` may send lightning on to the nearest other foe.
+    fn arc(&mut self, by: u32, target: Target, damage: u32, now: f64) {
+        let chance = (self.players.get(&by)).map_or(0, |p| p.share(data::Gift::ChainLightning));
+        if chance == 0 || self.below(100) >= chance {
+            return;
+        }
+        let Some(at) = self.target_cell(target) else {
+            return;
+        };
+        let near = self.around(by, at.as_vec2(), LEAP_CELLS, 1, Some(target), now);
+        for next in near {
+            let damage = scaled(damage, f64::from(LEAP_SHARE) / 100.0);
+            self.echo(by, next, LIGHTNING, damage, now);
+        }
+    }
+
+    /// What hero `by` gets of slaying one that had `life` at `cell`.
+    fn reap(&mut self, by: u32, life: u32, cell: IVec2, now: f64) {
+        let Some(p) = self.players.get_mut(&by).filter(|p| !p.dead()) else {
+            return;
+        };
+        let max = p.stats();
+        let share = |of: u32, g| (u64::from(of) * u64::from(p.share(g)) / 100) as u32;
+        let hp = share(max.max_hp, data::Gift::LifeOnKill);
+        let mp = share(max.max_mp, data::Gift::ManaOnKill);
+        let burst = share(life, data::Gift::SoulBurst);
+        if hp > 0 || mp > 0 {
+            p.restore(hp, mp);
+            self.send_me(by);
+        }
+        if burst > 0 {
+            for target in self.around(by, cell.as_vec2(), BURST_CELLS, geo::MOST, None, now) {
+                self.echo(by, target, SOUL_BURST, burst, now);
+            }
+        }
     }
 
     /// What hero `by`'s blow of `damage` may leave on `target`: a bleed, a stun or a slow, by
@@ -929,6 +1017,8 @@ impl World {
     fn magic_blow(&mut self, by: u32, power: u32, target: Target) -> u32 {
         let p = &self.players[&by];
         let damage = p.stats().magic_attack.saturating_add(power).max(1);
+        let damage = scaled(damage, f64::from(self.fury(by, target)) / 100.0);
+        let p = &self.players[&by];
         let crit = p.gift(data::Gift::SkillCriticalStrike) - self.immunity(target);
         let damage = if crit > 0 && (self.below(100) as i32) < crit {
             damage.saturating_mul(2)
@@ -1006,6 +1096,11 @@ impl World {
             self.leech(by, dealt);
         }
         if hp == 0 && self.players.contains_key(&by) {
+            if !passive {
+                let m = &self.monsters[&id];
+                let (life, cell) = (m.life, m.cell);
+                self.reap(by, life, cell, now);
+            }
             if guard {
                 self.earn_pk(by, rules::pk::GUARD_POINTS, now);
             } else if !passive {
@@ -1118,7 +1213,25 @@ impl World {
         } else {
             damage
         };
-        let damage = p.fight.status.absorb(damage, now);
+        let max = p.stats().max_hp;
+        let damage = if u64::from(p.hero.hp) * 100 < u64::from(max) * u64::from(EXECUTE_BELOW) {
+            reduce(damage, p.share(data::Gift::Cornered).min(75))
+        } else {
+            damage
+        };
+        let mut damage = p.fight.status.absorb(damage, now);
+        let shield = u64::from(damage) * u64::from(p.share(data::Gift::ManaShield).min(90)) / 100;
+        let shield = (shield as u32).min(p.hero.mp);
+        damage -= shield;
+        p.hero.mp -= shield;
+        let breath = p.share(data::Gift::LastBreath);
+        let saved =
+            breath > 0 && damage >= p.hero.hp && now >= p.fight.status.cooldown(LAST_BREATH);
+        if saved {
+            p.fight.status.cool(LAST_BREATH, now + LAST_BREATH_MS);
+            p.hero.hp = (u64::from(max) * u64::from(breath) / 100).max(1) as u32;
+            damage = 0;
+        }
         let innocent = p.infamy(now).innocent();
         let dealt = damage.min(p.hero.hp);
         p.hero.hp = p.hero.hp.saturating_sub(damage);
@@ -1133,6 +1246,12 @@ impl World {
             self.player(id).fight.status.cool(EAGLE_EYE, 0.0);
         }
         self.tell_near(id, Down::Struck { id, by, damage, hp });
+        if saved {
+            self.tell_near(id, spell_effect(id, LAST_BREATH, 0));
+        }
+        if saved || shield > 0 {
+            self.send_me(id);
+        }
         if let Target::Hero(by) = by {
             self.leech(by, dealt);
             self.arena_hit(by, id, dealt);
@@ -1141,7 +1260,11 @@ impl World {
         if hp == 0 {
             self.kill_hero(id, now);
             match by {
-                Target::Hero(by) => self.pk_kill(by, id, innocent, now),
+                Target::Hero(by) => {
+                    let cell = self.players[&id].cell();
+                    self.pk_kill(by, id, innocent, now);
+                    self.reap(by, max, cell, now);
+                }
                 Target::Monster(m) => self.struck_down(m, id, now),
             }
         }
@@ -1322,9 +1445,17 @@ impl World {
             Heal(amount) => {
                 let power = self.players[&by].gift(data::Gift::HealingPower);
                 let amount = (u64::from(amount) * (100 + power).max(0) as u64 / 100) as u32;
+                let overflow = self.players[&by].share(data::Gift::Overflow);
                 let q = self.player(id);
                 let before = q.hero.hp;
                 q.restore(amount, 0);
+                let over = amount.saturating_sub(q.hero.hp.saturating_sub(before));
+                let shield = (u64::from(over) * u64::from(overflow) / 100) as u32;
+                let st = &mut q.fight.status;
+                let left = st.barrier.filter(|&(_, until)| now < until);
+                if shield > left.map_or(0, |(left, _)| left) {
+                    st.barrier = Some((shield, now + OVERFLOW_MS));
+                }
                 shown = Heal(q.hero.hp.saturating_sub(before));
             }
             Poison {
@@ -1968,6 +2099,8 @@ impl World {
             }
         }
         self.after_blow(by, target, damage, now);
+        self.arc(by, target, damage, now);
+        self.follow_up(by, target, damage, melee, now);
         if melee {
             self.try_gaping_wounds(by, target, false, now);
             self.try_black_spot(by, target, false, now);
@@ -1976,6 +2109,40 @@ impl World {
             self.spark(by, target, damage, now);
         } else if !melee {
             self.try_arrows(by, target, now);
+        }
+    }
+
+    /// Hero `by`'s blow of `damage` may poison `target`, land again, and hits those beside it.
+    fn follow_up(&mut self, by: u32, target: Target, damage: u32, melee: bool, now: f64) {
+        let Some(p) = self.players.get(&by) else {
+            return;
+        };
+        let [venom, twice, cleave] = [
+            data::Gift::Venom,
+            data::Gift::DoubleStrike,
+            data::Gift::Cleave,
+        ]
+        .map(|g| p.share(g));
+        if venom > 0 && self.alive(target) && self.below(100) < venom {
+            let poison = SkillImpact::Poison {
+                share: VENOM_SHARE,
+                step: 1,
+                times: VENOM_BITES,
+                chance: 100,
+            };
+            self.impact(by, target, None, poison, now);
+        }
+        if twice > 0 && self.alive(target) && self.below(100) < twice {
+            self.echo(by, target, ECHO, damage, now);
+        }
+        if cleave > 0
+            && melee
+            && let Some(at) = self.target_cell(target)
+        {
+            for beside in self.around(by, at.as_vec2(), 2, geo::MOST, Some(target), now) {
+                let damage = scaled(damage, f64::from(cleave) / 100.0);
+                self.echo(by, beside, ECHO, damage, now);
+            }
         }
     }
 
@@ -2545,6 +2712,19 @@ impl World {
         let around = |centre, limit| self.around(by, centre, reach, limit, None, now);
         let line = |at, reach, width| self.line_targets(by, from, at, reach, width, now);
         let mut hit = match (s.sort, self.aim_point(by, aim)) {
+            (HEAL, Some(centre)) if reach > 0 => {
+                let p = &self.players[&by];
+                let mates = p.heroes.iter().filter(|q| {
+                    self.players.get(q).is_some_and(|q| {
+                        p.team.is_some()
+                            && q.team == p.team
+                            && !q.dead()
+                            && geo::within(q.cell().as_vec2(), centre, reach)
+                    })
+                });
+                let mates = mates.map(|&q| Some(Target::Hero(q)));
+                return std::iter::once(None).chain(mates).collect();
+            }
             (HEAL | SERENITY | STATUS | DISPEL, _) => {
                 return vec![match aim {
                     Aim::Role(t) => Some(t),
@@ -2798,6 +2978,9 @@ impl World {
                 let turns = share.is_some() || rank.trace.is_some();
                 let from = turns.then_some(sp.stood());
                 self.hurt_monster(by, m, damage, from, false, false);
+            }
+            if !matches!(id, LIGHTNING | SOUL_BURST | ECHO) {
+                self.arc(by, target, damage, now);
             }
         } else if !hero {
             return;
@@ -3067,6 +3250,15 @@ impl World {
                 (data::Gift::ManaRegen, max.max_mp * 3 / 100),
             ]
             .map(|(g, own)| own + p.gift(g).max(0) as u32);
+            let rest = if gesture == hero::SIT {
+                p.share(data::Gift::Rest)
+            } else {
+                0
+            };
+            let (life, mana) = (
+                life + max.max_hp * rest / 100,
+                mana + max.max_mp * rest / 100,
+            );
             if life > 0 || mana > 0 {
                 p.restore(life, mana);
             }

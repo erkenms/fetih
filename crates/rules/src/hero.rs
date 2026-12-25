@@ -156,14 +156,22 @@ pub fn stats<'a>(
     let grow = |v: u32, flat: i64, percent: Gift, least: i64| {
         ((i64::from(v) + flat) * (100 + gift(percent)).max(0) / 100).max(least) as u32
     };
-    let attack = gift(Gift::Attack) + gift(Gift::PhysicalAttack);
     s.max_hp = grow(s.max_hp, gift(Gift::MaxLife), Gift::LifePercent, 1);
     s.max_mp = grow(s.max_mp, gift(Gift::MaxMana), Gift::ManaPercent, 0);
+    s.defense = grow(s.defense, gift(Gift::Defense), Gift::DefensePercent, 0);
+    let turned = |v: u32, to: Gift| i64::from(v) * gift(to) / 100;
+    let attack = gift(Gift::Attack)
+        + gift(Gift::PhysicalAttack)
+        + turned(s.max_hp, Gift::LifeToAttack)
+        + turned(s.defense, Gift::DefenseToAttack);
     s.min_attack = grow(s.min_attack, attack, Gift::PhysicalAttackPercent, 1);
     s.max_attack = grow(s.max_attack, attack, Gift::PhysicalAttackPercent, 1).max(s.min_attack);
-    let magic = gift(Gift::Attack) + gift(Gift::MagicAttack);
+    let healing = gift(Gift::HealingPower).max(0) * gift(Gift::HealingToMagic) / 100;
+    let magic = gift(Gift::Attack)
+        + gift(Gift::MagicAttack)
+        + turned(s.max_mp, Gift::ManaToMagic)
+        + i64::from(s.magic_attack) * healing / 100;
     s.magic_attack = grow(s.magic_attack, magic, Gift::MagicAttackPercent, 0);
-    s.defense = grow(s.defense, gift(Gift::Defense), Gift::DefensePercent, 0);
     s.magic_defense = grow(
         s.magic_defense,
         gift(Gift::MagicDefense),

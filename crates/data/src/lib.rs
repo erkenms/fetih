@@ -1141,11 +1141,50 @@ pub enum Gift {
     BuffDuration,
     /// Chance a blow slows its target for a while (whips).
     Slow,
+    /// % of life, mana, defense and healing power that is attack too.
+    LifeToAttack,
+    ManaToMagic,
+    DefenseToAttack,
+    HealingToMagic,
+    /// % more damage: all of it with no life left, half with half, on a foe at full life, in no
+    /// team, and with `WEALTH` silver carried.
+    Berserk,
+    Ambush,
+    LoneWolf,
+    Wealth,
+    /// A hit does from this much % less to half as much again more.
+    Gamble,
+    /// Chance a blow lands twice.
+    DoubleStrike,
+    /// % of a blow that those beside its target take.
+    Cleave,
+    /// Chance a hit sends lightning on to another foe.
+    ChainLightning,
+    /// % of its life that a slain foe's burst does to those near.
+    SoulBurst,
+    /// % of life and mana won back by a kill.
+    LifeOnKill,
+    ManaOnKill,
+    /// % of life left by a killing blow, once in a while.
+    LastBreath,
+    /// % of damage that mana takes.
+    ManaShield,
+    /// % less damage below a third of its life.
+    Cornered,
+    PotionPower,
+    /// % of life and mana won back every 5 seconds while sitting.
+    Rest,
+    /// % more likely drops.
+    Fortune,
+    /// Chance a blow poisons.
+    Venom,
+    /// % of a heal past full life that becomes a shield.
+    Overflow,
 }
 
 impl Gift {
     /// How many there are.
-    pub const COUNT: usize = Self::Slow as usize + 1;
+    pub const COUNT: usize = Self::Overflow as usize + 1;
 
     /// Its name, as the character window says it.
     pub fn label(self) -> &'static str {
@@ -1186,6 +1225,29 @@ impl Gift {
             CooldownReduction => "stat_cooldown_reduction",
             BuffDuration => "stat_buff_duration",
             Slow => "stat_slow",
+            LifeToAttack => "stat_life_to_attack",
+            ManaToMagic => "stat_mana_to_magic",
+            DefenseToAttack => "stat_defense_to_attack",
+            HealingToMagic => "stat_healing_to_magic",
+            Berserk => "stat_berserk",
+            Ambush => "stat_ambush",
+            LoneWolf => "stat_lone_wolf",
+            Wealth => "stat_wealth",
+            Gamble => "stat_gamble",
+            DoubleStrike => "stat_double_strike",
+            Cleave => "stat_cleave",
+            ChainLightning => "stat_chain_lightning",
+            SoulBurst => "stat_soul_burst",
+            LifeOnKill => "stat_life_on_kill",
+            ManaOnKill => "stat_mana_on_kill",
+            LastBreath => "stat_last_breath",
+            ManaShield => "stat_mana_shield",
+            Cornered => "stat_cornered",
+            PotionPower => "stat_potion_power",
+            Rest => "stat_rest",
+            Fortune => "stat_fortune",
+            Venom => "stat_venom",
+            Overflow => "stat_overflow",
         })
     }
 
@@ -1281,6 +1343,9 @@ pub struct Node {
     pub weapons: Vec<String>,
     /// Whether its other links open only at its last rank.
     pub gate: bool,
+    /// The profession it is for, as an item's (`Data::meets`): its class's first, or the first of
+    /// a taoist's path. 0 is anyone's.
+    pub owner: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1315,6 +1380,8 @@ impl Tree {
 struct RawNode {
     class: Option<String>,
     skill: Option<String>,
+    #[serde(rename = "for")]
+    owner: Option<String>,
     kind: Option<String>,
     weapons: Option<Vec<String>>,
     ranks: Option<u8>,
@@ -1392,6 +1459,18 @@ fn load_tree(
         {
             return Err(format!("{file}: `ranks` is for passives, 1 or more"));
         }
+        let owner = match &n.owner {
+            Some(owner) => classes
+                .iter()
+                .flat_map(Class::professions)
+                .find(|p| &p.key == owner)
+                .map(|p| p.id)
+                .ok_or_else(|| format!("{file}: no profession {owner}"))?,
+            None if n.skill.is_some() => {
+                return Err(format!("{file}: whose skill is it? (`for`)"));
+            }
+            None => 0,
+        };
         if n.gate && ranks < 2 {
             return Err(format!("{file}: a `gate` has 2 `ranks` or more"));
         }
@@ -1418,6 +1497,7 @@ fn load_tree(
             give: n.give.iter().map(|(&g, &v)| (g, v)).collect(),
             weapons: n.weapons.clone().unwrap_or_default(),
             gate: n.gate,
+            owner,
         });
     }
     for i in 0..nodes.len() {

@@ -3006,6 +3006,17 @@ impl Game {
                     _ => Vec::new(),
                 };
                 let targets: Vec<Option<Target>> = match sort {
+                    // Healing Rain falls on the hero and its team.
+                    skill::HEAL if reach > 0 => {
+                        let centre = self.world.cell_at(from);
+                        let mates = self.online.peers.iter().filter(|p| {
+                            self.ui.teammate(p.id)
+                                && !p.hero.dead()
+                                && rules::geo::within(p.hero.cell.as_vec2(), centre, reach)
+                        });
+                        let mates = mates.map(|p| Some(Target::Peer(p.id)));
+                        std::iter::once(None).chain(mates).collect()
+                    }
                     // It helps the one it is cast on, or the hero.
                     skill::HEAL | skill::SERENITY | skill::STATUS | skill::DISPEL if !bolt => {
                         vec![aim.target()]

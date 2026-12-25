@@ -24,11 +24,11 @@ const FOOT: f32 = 23.0;
 const SKY: &str = "art/tree_sky.png";
 /// It with its glow, and that picture's side in tree units: the disc fills the tree's open middle.
 const MOON: &str = "art/tree_moon.png";
-const MOON_SIDE: f32 = 1200.0;
+const MOON_SIDE: f32 = 1620.0;
 /// Its light: the nodes and their paths stand out of it.
 const SKY_LIGHT: [f32; 4] = [0.68, 0.68, 0.72, 1.0];
 /// How far from the middle the view may look, in tree units.
-const REACH: f32 = 3000.0;
+const REACH: f32 = 3700.0;
 /// `BallFrame`'s ring across, a share of its picture (40 of 64 texels), and the picture in it,
 /// a little wider than its 22-texel hole.
 const RING: f32 = 0.62;
@@ -47,6 +47,8 @@ const SEARCH: Vec2 = Vec2::new(170.0, 20.0);
 const WAY: [f32; 4] = [0.55, 0.9, 1.0, 1.0];
 const WAY_SHORT: [f32; 4] = [1.0, 0.42, 0.35, 1.0];
 const FOUND: [f32; 4] = [1.0, 0.86, 0.35, 1.0];
+/// The light of what is another class's or path's alone.
+const FOREIGN: f32 = 0.09;
 const GLOW: &str = "tree glow";
 const DISC: &str = "tree disc";
 
@@ -82,7 +84,20 @@ fn words(n: &data::Node) -> String {
             words.push_str(kind);
         }
     }
+    words.push(' ');
+    words.push_str(owner_name(n));
     words.to_lowercase()
+}
+
+/// The class or path a node is for alone.
+fn owner_name(n: &data::Node) -> &'static str {
+    let data = data::get();
+    let whole = data.class(n.owner);
+    match data.profession(n.owner) {
+        Some(rank) if rank.id % 10 != 0 => &rank.name,
+        Some(_) => &whole.name,
+        None => "",
+    }
 }
 
 /// A node's ring (`BallFrame1`–`6`) and its picture's size in tree units; a start's is its
@@ -139,21 +154,23 @@ fn clip_polygon(mut poly: Vec<Vec2>, (at, size): (Vec2, Vec2)) -> Vec<Vec2> {
 fn ball(gift: Gift) -> u8 {
     use Gift::*;
     match gift {
-        MaxLife | LifePercent | HealingPower | LifeRegen => 9,
-        MaxMana | ManaPercent | ManaRegen | ManaLeech => 10,
-        Attack | PhysicalAttack | PhysicalAttackPercent | Stun => 15,
-        MagicAttack | MagicAttackPercent => 1,
-        Defense | DefensePercent | Block | DamageReduction | Counter | Thorns => 3,
+        MaxLife | LifePercent | HealingPower | LifeRegen | LifeOnKill | PotionPower
+        | LastBreath => 9,
+        MaxMana | ManaPercent | ManaRegen | ManaLeech | ManaOnKill | ManaShield | Rest => 10,
+        Attack | PhysicalAttack | PhysicalAttackPercent | Stun | LifeToAttack | Cleave => 15,
+        MagicAttack | MagicAttackPercent | ManaToMagic | HealingToMagic => 1,
+        Defense | DefensePercent | Block | DamageReduction | Counter | Thorns | DefenseToAttack
+        | Cornered => 3,
         MagicDefense | MagicDefensePercent | MagicDamageReduction | Slow => 13,
-        Dodge | AttackSpeed | MoveSpeed => 2,
-        Accuracy | Range => 6,
-        CriticalStrike | CriticalDamage | Execute => 5,
-        SkillCriticalStrike | CooldownReduction => 8,
-        Immunity | BuffDuration => 12,
-        Penetration => 11,
+        Dodge | AttackSpeed | MoveSpeed | DoubleStrike => 2,
+        Accuracy | Range | LoneWolf | Fortune => 6,
+        CriticalStrike | CriticalDamage | Execute | Ambush => 5,
+        SkillCriticalStrike | CooldownReduction | ChainLightning => 8,
+        Immunity | BuffDuration | Overflow | Wealth => 12,
+        Penetration | Gamble => 11,
         Breakthrough => 4,
-        Detoxication | PoisonPower => 14,
-        LifeLeech | Bleed => 7,
+        Detoxication | PoisonPower | Venom => 14,
+        LifeLeech | Bleed | Berserk | SoulBurst => 7,
     }
 }
 
@@ -332,7 +349,8 @@ impl Ui {
         }
         let t = &hero.tree;
         let left = t.left(self.profession);
-        let holds = |i: usize| t.holds(class, i);
+        let holds = |i: usize| t.holds(self.profession, i);
+        let open_to = |i: usize| rules::tree::open_to(self.profession, i);
         let hovered = view.hover;
         let screen: Vec<Vec2> = tree()
             .nodes
@@ -344,7 +362,7 @@ impl Ui {
         // The way to a node under the mouse that isn't next to what it holds, and its links.
         let mut way = hovered
             .filter(|&i| !t.can_raise(self.profession, i))
-            .and_then(|i| t.path_to(class, i))
+            .and_then(|i| t.path_to(self.profession, i))
             .unwrap_or_default();
         let way_color = if way.len() as u32 <= left {
             WAY
@@ -357,7 +375,7 @@ impl Ui {
             && let Some(&from) = tree().nodes[first]
                 .links
                 .iter()
-                .find(|&&l| t.passes(class, l))
+                .find(|&&l| t.passes(self.profession, l))
         {
             way_links.push((from, first));
         }
@@ -390,6 +408,7 @@ impl Ui {
                     (true, false) | (false, true) if left > 0 => {
                         (3.5, [0.55, 0.64, 0.80, 0.95], false)
                     }
+                    _ if !open_to(i) || !open_to(j) => (3.0, [0.07, 0.08, 0.12, 0.85], false),
                     _ => (3.0, [0.30, 0.34, 0.44, 0.85], false),
                 };
                 Self::tree_line(f, a, b, (wide + 2.5) * px, [0.0, 0.0, 0.0, 0.75]);
@@ -445,6 +464,8 @@ impl Ui {
                 0.3
             } else if open {
                 0.82
+            } else if !open_to(i) {
+                FOREIGN
             } else {
                 0.5
             };
@@ -559,7 +580,7 @@ impl Ui {
                 }
                 let path = format!("data/interface/JiangHu/BallFrame{frame}.dds");
                 if let Some((_, uv)) = gfx.ground_tile(&path) {
-                    let rim = if held || hover { 1.0 } else { dim + 0.1 };
+                    let rim = if held || hover { 1.0 } else { dim * 1.2 };
                     let corner = corner + size * FRAME_OFF;
                     Self::tree_quad(f, &path, corner, size, uv, [rim, rim, rim, 1.0], clip);
                 }
@@ -981,7 +1002,7 @@ impl Ui {
                 // A node out of reach takes the cheapest way there, if there are the points.
                 let Some(steps) = self
                     .held_tree
-                    .path_to(class_of(self.profession), i)
+                    .path_to(self.profession, i)
                     .filter(|s| s.len() as u32 <= self.held_tree.left(self.profession))
                 else {
                     return Hit::Handled;
@@ -1010,7 +1031,7 @@ impl Ui {
         if let Some(i) = key
             .strip_prefix("tree-node ")
             .and_then(|i| i.parse::<usize>().ok())
-            && self.held_tree.lower(class_of(self.profession), i)
+            && self.held_tree.lower(self.profession, i)
         {
             self.tree_acts
                 .push(TreeAct::Lower(tree().nodes[i].key.clone()));
@@ -1049,9 +1070,7 @@ impl Ui {
         let t = &self.held_tree;
         let rank = t.rank(i);
         let mut lines = Vec::new();
-        let cost = t
-            .path_to(class_of(self.profession), i)
-            .map_or(0, |s| s.len());
+        let cost = t.path_to(self.profession, i).map_or(0, |s| s.len());
         match &n.kind {
             NodeKind::Start(_) => lines.push(n.name.clone()),
             NodeKind::Skill(id) => {
@@ -1095,6 +1114,9 @@ impl Ui {
                     lines.push(data::text("tree_weapons").replace("%s", &kinds.join(", ")));
                 }
             }
+        }
+        if !rules::tree::open_to(self.profession, i) && !matches!(n.kind, NodeKind::Start(_)) {
+            lines.push(data::text("tree_owner").replace("%s", owner_name(n)));
         }
         if cost > 1 {
             lines.push(data::text("tree_cost").replace("%s", &cost.to_string()));

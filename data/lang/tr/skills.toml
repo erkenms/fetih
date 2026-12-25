@@ -351,3 +351,23 @@ about = "Hedefin binek soyu seninkinden düşükse onu binekten indirir. Binekte
 [warcry]
 name = "SavaşÇığlığı"
 about = "Bir alandaki hedeflerin binek soyu seninkinden düşükse onları binekten indirir. Binekteyken kullanılabilir. Bekleme süresi: {cool} saniye."
+
+[healing_rain]
+name = "ŞifaYağmuru"
+about = "Senin ve {range} adım içindeki tüm takım arkadaşlarının {power} CP'sini tazeler."
+
+[lightning]
+name = "Şimşek"
+about = "Pasif yetenek. Şimşek başka bir düşmana sıçrar."
+
+[soul_burst]
+name = "RuhPatlaması"
+about = "Pasif yetenek. Ölen düşman patlar."
+
+[echo]
+name = "ÇifteVuruş"
+about = "Pasif yetenek. Darben bir kez daha iner."
+
+[last_breath]
+name = "SonNefes"
+about = "Pasif yetenek. Öldürücü bir darbe seni sağ bırakır."

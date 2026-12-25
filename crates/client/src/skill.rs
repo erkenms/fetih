@@ -404,10 +404,7 @@ pub fn price(skill: &data::Skill, rank: &data::Rank) -> String {
     parts.join("   ")
 }
 
-/// The skills of a class's region of the passive tree, by magic type: the class presets'.
-pub fn class_skills(profession: u8) -> Vec<u32> {
-    rules::tree::class_skills(&data::get().class(profession).key)
-}
+pub use rules::tree::class_skills;
 
 #[cfg(test)]
 #[test]

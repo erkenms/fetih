@@ -414,7 +414,8 @@ impl Db {
                         }
                     }
                     // A tree changed since keeps what still joins the start.
-                    hero.tree = hero.tree.joined(hero.profession);
+                    let had = std::mem::take(&mut hero.tree);
+                    hero.tree = had.joined(hero.profession);
                     for entry in r.get::<_, String>(14)?.split(',') {
                         let mut parts = entry.split(':');
                         if let (Some(Ok(kind)), Some(Ok(level))) = (parts.next().map(str::parse), parts.next().map(str::parse)) {
@@ -427,6 +428,13 @@ impl Db {
                             hero.skills.push((kind, usize::min(level, top)));
                         }
                     }
+                    // Nor does it know another class's skill, or one whose points came back.
+                    let nodes = &data::get().tree.nodes;
+                    hero.skills.retain(|&(kind, _)| {
+                        nodes.iter().position(|n| n.kind == data::NodeKind::Skill(kind)).is_none_or(|i| {
+                            rules::tree::open_to(hero.profession, i) && had.rank(i) <= hero.tree.rank(i)
+                        })
+                    });
                     Ok(hero)
                 },
             )

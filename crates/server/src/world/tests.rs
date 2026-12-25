@@ -93,7 +93,7 @@ pub(super) fn join_class(
     world.joined(id, account, &name, out, stream);
     // As if it had taken its own region's skills.
     let p = world.player(id);
-    for kind in rules::tree::class_skills(&data::get().class(p.hero.profession).key) {
+    for kind in rules::tree::class_skills(p.hero.profession) {
         if !p.hero.skills.iter().any(|&(k, _)| k == kind) {
             p.hero.skills.push((kind, 0));
         }
@@ -1548,7 +1548,7 @@ fn tree_thorns_strike_back_and_regeneration_heals() {
     };
     edit(&mut world, 2, |hero| {
         hero.tree.0.insert("warrior_beyond".into(), 7);
-        hero.tree.0.insert("pirate_c3".into(), 1);
+        hero.tree.0.insert("monk_w5".into(), 1);
     });
     let struck = (0..20).any(|_| {
         whole(&mut world);

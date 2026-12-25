@@ -352,3 +352,23 @@ about = "Causes the target to dismount if their mount's Lineage is lower than yo
 [warcry]
 name = "WarCry"
 about = "Causes targets in an area to dismount if their mount's Lineage is lower than yours. Available when mounted. Cooldown: {cool} seconds."
+
+[healing_rain]
+name = "HealingRain"
+about = "Restores {power} HP to you and all teammates within {range} paces."
+
+[lightning]
+name = "Lightning"
+about = "Passive. Lightning leaps to another enemy."
+
+[soul_burst]
+name = "SoulBurst"
+about = "Passive. A slain enemy bursts."
+
+[echo]
+name = "DoubleStrike"
+about = "Passive. A blow lands again."
+
+[last_breath]
+name = "LastBreath"
+about = "Passive. A killing blow leaves you alive."

@@ -1070,6 +1070,24 @@ percent = 100
 intone = 300
 cooldown = { base = 5000, step = -250 }
 
+# Heals its caster and its team.
+[healing_rain]
+type = 1055
+market = true
+key = "w"
+sort = 2
+target = 2
+tab = "magic"
+represent = 1
+status = 145
+levels = 5
+mana = { base = 80, step = 30 }
+power = { base = 200, step = 130 }
+range = { base = 8, step = 1 }
+percent = 100
+intone = 500
+cooldown = { base = 14000, step = -1000 }
+
 [pervade]
 type = 3090
 key = "q"
@@ -1287,3 +1305,46 @@ distance = 10
 range = 10
 percent = 100
 cooldown = 60000
+
+# What the tree's passives set off (`rules::skill`): no hero learns them. Drawn as Thunder, Fire
+# Circle, nothing and Pray.
+
+[lightning]
+type = 31000
+art_after = [0, 1000]
+sort = 16
+target = 8
+tab = "magic"
+represent = 1
+levels = 1
+percent = 100
+
+[soul_burst]
+type = 31001
+art_after = [0, 1120]
+sort = 16
+target = 8
+tab = "magic"
+represent = 1
+levels = 1
+percent = 100
+
+[echo]
+type = 31002
+sort = 16
+target = 8
+tab = "kung_fu"
+represent = 1
+levels = 1
+power = 30100
+percent = 100
+
+[last_breath]
+type = 31003
+art_after = [0, 1100]
+sort = 16
+target = 8
+tab = "magic"
+represent = 1
+levels = 1
+percent = 100

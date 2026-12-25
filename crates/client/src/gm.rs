@@ -71,7 +71,15 @@ const JEWELS: [(Gear, &[u32]); 5] = [
 
 pub(crate) const CLASS_COUNT: usize = CLASSES.len();
 
-const CLASSES: [Class; 7] = [
+const TAOIST_GEAR: &[(Gear, &[u32])] = &[
+    (Gear::Head, &[114]),
+    (Gear::Body, &[134]),
+    (Gear::Right, &[421]),
+    (Gear::Neck, &[121]),
+    (Gear::Ring, &[152]),
+];
+
+const CLASSES: [Class; 8] = [
     Class {
         name: "Trojan",
         first: 10,
@@ -143,17 +151,18 @@ const CLASSES: [Class; 7] = [
         ],
     },
     Class {
-        name: "Taoist",
+        name: "Fire",
         first: 100,
         top: 145,
         bag: &[],
-        gear: &[
-            (Gear::Head, &[114]),
-            (Gear::Body, &[134]),
-            (Gear::Right, &[421]),
-            (Gear::Neck, &[121]),
-            (Gear::Ring, &[152]),
-        ],
+        gear: TAOIST_GEAR,
+    },
+    Class {
+        name: "Water",
+        first: 100,
+        top: 135,
+        bag: &[],
+        gear: TAOIST_GEAR,
     },
 ];
 
@@ -494,7 +503,8 @@ impl Game {
         let p = self.hero.profession.0;
         self.gm.class = CLASSES
             .iter()
-            .position(|c| (c.first..=c.top).contains(&p))
+            .position(|c| p / 10 == c.top / 10)
+            .or_else(|| CLASSES.iter().position(|c| p / 10 == c.first / 10))
             .unwrap_or(self.gm.class);
     }
 

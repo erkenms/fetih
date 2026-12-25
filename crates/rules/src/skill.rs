@@ -227,6 +227,11 @@ pub const REBORN: [u32; 6] = [
 pub const CONE: f32 = 60.0;
 /// Raises a dead hero.
 pub const PRAY: u32 = 1100;
+/// What the tree's passives do, drawn as other skills: our own.
+pub const LIGHTNING: u32 = 31000;
+pub const SOUL_BURST: u32 = 31001;
+pub const ECHO: u32 = 31002;
+pub const LAST_BREATH: u32 = 31003;
 
 /// First target effect, then the extra time before a wound (both in ms).
 pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) {
