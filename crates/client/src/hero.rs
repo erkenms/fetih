@@ -72,10 +72,8 @@ const STRIDE_HOLD_MS: f64 = 120.0;
 /// in with this time constant (ms) rather than at once; setting off from still is at once.
 const PACE_EASE_MS: f32 = 80.0;
 
-/// How quickly a body comes back to its feet when a lunge is cut short, and a scythe's chain is
-/// drawn in.
+/// How quickly a body comes back to its feet when a lunge is cut short.
 const LEAN_BACK_MS: f32 = 90.0;
-const CHAIN_BACK_MS: f32 = 140.0;
 
 /// What the roles round it did to a step.
 #[derive(Clone, Copy, PartialEq)]
@@ -208,10 +206,7 @@ struct Chain {
     /// Where to, off its hero on the ground.
     at: Vec2,
     start: f64,
-    /// When it starts out, touches and starts back, in ms.
-    times: [f32; 3],
-    /// The clip and frame it touches on.
-    touch: (u32, f32),
+    touch: f32,
 }
 
 /// A clip going over into the next.
@@ -1196,7 +1191,7 @@ impl Hero {
         let way = Vec2::from_angle(-(aim + 270.0).to_radians()) * rules::skill::CELL;
         let short = stroke.meet(far, rules::skill::SWING_MS).lunge;
         // A scythe's hero goes half the way, and its chain the rest.
-        let chain = stance == rules::stroke::SCYTHE && short > 0.0;
+        let chain = stance == rules::stroke::SCYTHE;
         let ahead = if chain { short / 2.0 } else { short };
         let lunge = Lunge {
             from: self.lean,
@@ -1311,8 +1306,7 @@ impl Hero {
             self.chain = tip.map(|at| Chain {
                 at,
                 start: now,
-                times: [pace.first[1].0 * 0.5, pace.touch, pace.ms],
-                touch: (action, pace.frame(pace.touch)),
+                touch: pace.touch,
             });
             self.note_clip(now, db, model);
         }
@@ -2411,12 +2405,11 @@ impl Hero {
         };
         let chain = self.chain.and_then(|chain| {
             let age = (now - chain.start) as f32;
-            let [off, touch, back] = chain.times;
-            let w = smooth((age - off) / (touch - off)) - smooth((age - back) / CHAIN_BACK_MS);
-            (w > 0.0).then_some(role::Tip {
-                at: chain.at,
-                w,
-                touch: Some(chain.touch),
+            let phase = (age - chain.touch) / (chain.touch * 0.5);
+            (phase.abs() < 1.0).then(|| role::Tip {
+                at: Vec2::from_angle(phase * 2.2).rotate(chain.at),
+                w: 1.0 - smooth(phase.abs()),
+                swing: true,
             })
         });
         // The two follow-up motions straddle the server hits. They must not extend the attack lock.
@@ -2477,7 +2470,11 @@ impl Hero {
             tip: self
                 .tip
                 .filter(|_| matches!(upper.as_ref().map_or(action, |u| u.action), WHIRL | DRAG))
-                .map(|(at, w)| role::Tip { at, w, touch: None })
+                .map(|(at, w)| role::Tip {
+                    at,
+                    w,
+                    swing: false,
+                })
                 .or(chain),
             upper,
             mount: mount_pose,
