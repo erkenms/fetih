@@ -76,7 +76,7 @@ const CLASSES: [Class; 7] = [
         name: "Trojan",
         first: 10,
         top: 15,
-        bag: &[614, 614],
+        bag: &[],
         gear: &[
             (Gear::Head, &[118]),
             (Gear::Body, &[130]),
@@ -112,7 +112,7 @@ const CLASSES: [Class; 7] = [
         name: "Ninja",
         first: 50,
         top: 55,
-        bag: &[511, 616, 616],
+        bag: &[511],
         gear: &[
             (Gear::Head, &[112, 123]),
             (Gear::Body, &[135]),

@@ -431,6 +431,14 @@ impl Db {
             )
             .optional()?
             .map(|mut hero| -> Result<_> {
+                // Banks and saved booths are packed separately from the item table.
+                let epic = |id: u32| matches!(id / 1000, 614 | 616);
+                for slot in hero.bank.tabs.iter_mut().flat_map(|tab| &mut tab.slots) {
+                    if slot.is_some_and(|[id, ..]| epic(id)) {
+                        *slot = None;
+                    }
+                }
+                hero.last_booth.retain(|entry| !epic(entry.stack[0]));
                 let mut items = self.0.prepare("SELECT worn, slot, type, amount, bless, col, row FROM item WHERE hero = ?1")?;
                 let rows = items.query_map([name], |r| {
                     Ok((
