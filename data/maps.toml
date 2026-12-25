@@ -491,9 +491,6 @@ art = "nhouse03"
 [family_hall]
 art = "family"
 
-[holiday_island]
-art = "2014vipholiday"
-
 [jail]
 art = "prison"
 revive = { map = "jail", at = [29, 72] }
