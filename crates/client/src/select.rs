@@ -12,11 +12,12 @@ use winit::keyboard::KeyCode;
 use crate::create::{GOLD, Pen, inside};
 use crate::effect::EffectDb;
 use crate::gfx::{Camera, Frame, Gfx};
-use crate::kit::{WHOLE, part_of};
+use crate::kit::{self, Pill, WHOLE, part_of};
 use crate::login::{Low, Panel};
 use crate::role::{Model, Pose, ROLE_SCALE, RoleDb};
 use crate::sound::Sound;
 use crate::text::Font;
+use crate::ui::Question;
 use crate::world::World;
 
 const MAP: &str = "star_land";
@@ -132,7 +133,7 @@ pub enum Outcome {
     Register,
     /// Its page for a lost password.
     Forgot,
-    Enter(String),
+    Enter(String, bool),
     Create,
     /// The heroes on two platforms traded places.
     Swap(usize, usize),
@@ -224,6 +225,9 @@ pub struct Select {
     cancelled: bool,
     slots: usize,
     chosen: usize,
+    question: Option<Question>,
+    pill: Pill,
+    answer: Option<bool>,
     db: RoleDb,
     effects: EffectDb,
     world: World,
@@ -259,6 +263,7 @@ impl Select {
             effects: effects.unwrap()?,
             db: db?,
             font: font.unwrap()?,
+            pill: Pill::new(&vfs)?,
             vfs,
             panel: Panel::new(email, note),
             heroes: Vec::new(),
@@ -269,6 +274,8 @@ impl Select {
             cancelled: false,
             slots: 0,
             chosen: 0,
+            question: None,
+            answer: None,
             opened: now + OPENING as f64 * TICK,
             opening: true,
             playing: false,
@@ -325,10 +332,16 @@ impl Select {
             self.opening = false;
         }
         self.reopen();
-        self.panel.refused(why);
+        if why == "hero_online" {
+            self.ask_replace(self.chosen);
+        } else {
+            self.panel.refused(why);
+        }
     }
 
     fn reopen(&mut self) {
+        self.question = None;
+        self.answer = None;
         self.going = None;
         self.revealed = None;
     }
@@ -470,6 +483,12 @@ impl Select {
     }
 
     pub fn mouse_down(&mut self, now: f64) {
+        if let Some(question) = &self.question {
+            if !self.opening(now) {
+                self.answer = question.answer_at(self.mouse);
+            }
+            return;
+        }
         self.panel.mouse_down();
         self.pressed = self
             .slot_at(self.mouse)
@@ -478,6 +497,13 @@ impl Select {
     }
 
     pub fn mouse_up(&mut self, now: f64) -> Option<Outcome> {
+        if let Some(question) = &self.question {
+            let yes = self.answer.take()?;
+            if question.answer_at(self.mouse) == Some(yes) {
+                return self.answer(yes, now);
+            }
+            return None;
+        }
         self.pressed = None;
         if let Some(held) = self.held.take() {
             return self.drop(held, now);
@@ -492,7 +518,7 @@ impl Select {
             return Some(outcome);
         }
         self.chosen = self.slot_at(self.mouse)?;
-        Some(self.go(now))
+        self.go(now)
     }
 
     /// Lets go of a held hero: it jumps down onto the platform under the pointer, the one
@@ -562,15 +588,40 @@ impl Select {
         FEET[i] + Vec2::new(0.0, Self::float(i, now))
     }
 
-    /// Sends the chosen hero in at once, its gesture and the bars closing over the game
-    /// loading, or makes one on an empty platform.
-    fn go(&mut self, now: f64) -> Outcome {
+    pub fn ask_replace(&mut self, i: usize) {
+        self.chosen = i;
+        let hero = self.heroes[i].as_mut().unwrap();
+        hero.online = true;
+        let ask = data::text("select_replace").replace("%s", &hero.name);
+        self.question = Some(Question::new(
+            &self.font,
+            &ask,
+            Vec2::new(FEET[i].x, 219.),
+            24.,
+        ));
+    }
+
+    fn answer(&mut self, yes: bool, now: f64) -> Option<Outcome> {
+        self.answer = None;
+        self.question = None;
+        yes.then(|| self.enter(now, true))
+    }
+
+    fn go(&mut self, now: f64) -> Option<Outcome> {
         self.panel.clear_note();
         let Some(hero) = self.hero(self.chosen) else {
             self.panel.clicked = true;
-            return Outcome::Create;
+            return Some(Outcome::Create);
         };
-        let name = hero.name.clone();
+        if hero.online {
+            self.ask_replace(self.chosen);
+            return None;
+        }
+        Some(self.enter(now, false))
+    }
+
+    fn enter(&mut self, now: f64, replace: bool) -> Outcome {
+        let name = self.hero(self.chosen).unwrap().name.clone();
         // Any spread will do: the time of the click picks.
         let mut seed = (now * 1000.0) as u64;
         let mut pick = |n: usize| {
@@ -594,7 +645,7 @@ impl Select {
             closes: now + frames as f64 * GESTURE_FRAME_MS + HOLD_MS,
             gestures,
         });
-        Outcome::Enter(name)
+        Outcome::Enter(name, replace)
     }
 
     /// A key: signed out it types; signed in the arrows choose and Return goes on.
@@ -616,9 +667,16 @@ impl Select {
         if self.opening(now) {
             return None;
         }
+        if self.question.is_some() {
+            return match key {
+                KeyCode::Enter | KeyCode::NumpadEnter => self.answer(true, now),
+                KeyCode::Escape => self.answer(false, now),
+                _ => None,
+            };
+        }
         let n = self.slots.max(1);
         match key {
-            KeyCode::Enter | KeyCode::NumpadEnter => return Some(self.go(now)),
+            KeyCode::Enter | KeyCode::NumpadEnter => return self.go(now),
             KeyCode::ArrowLeft => self.chosen = (self.chosen + n - 1) % n,
             KeyCode::ArrowRight => self.chosen = (self.chosen + 1) % n,
             _ => {}
@@ -760,6 +818,15 @@ impl Select {
             panel_alpha,
         );
         draw_dragon(&mut pen, up);
+        if let Some(question) = &self.question {
+            question.show(
+                &mut kit::Pen::new(pen.gfx, pen.f, dpi),
+                &self.font,
+                &self.pill,
+                self.mouse,
+                self.answer,
+            );
+        }
         // Big, so asked for before the creation screens open (not while entering the game).
         if self.going.is_none() && self.revealed.is_none() {
             pen.size(crate::create::LANDSCAPE);
@@ -862,6 +929,14 @@ impl Select {
             let class = data::get().profession(hero.profession);
             let class = class.map_or("", |p| &p.name);
             let line = format!("{level} · {class}");
+            if hero.online {
+                let left = x - self.font.width(&hero.name, 15.) * 0.5;
+                pen.stretch(
+                    "art/gem_online.png",
+                    [left - 11., head - 28., 8., 8.],
+                    shown,
+                );
+            }
             let lit = held == Some(i) || lit(i);
             let ink = if lit { 1.0 } else { 0.7 };
             let gold = if lit { GOLD } else { [0.6, 0.5, 0.3, 1.0] };
@@ -1116,6 +1191,7 @@ mod tests {
             .iter()
             .map(|name| {
                 Some(net::Brief {
+                    online: false,
                     name: name.to_string(),
                     profession: 10,
                     level: 1,
@@ -1133,7 +1209,7 @@ mod tests {
         let closes = ui.going.as_ref().unwrap().closes;
         assert!(closes >= since + HOLD_MS && !ui.shut(closes) && ui.shut(closes + CLOSE_MS));
         match outcome {
-            Some(Outcome::Enter(name)) => Some(name),
+            Some(Outcome::Enter(name, false)) => Some(name),
             _ => None,
         }
     }

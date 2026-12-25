@@ -387,6 +387,7 @@ pub struct Hero {
 /// A hero as the hero select screen shows it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Brief {
+    pub online: bool,
     pub name: String,
     pub profession: u8,
     pub level: u32,
@@ -890,6 +891,7 @@ pub enum Up {
     /// `Create` leaves the connection open for another try.
     Enter {
         name: String,
+        replace: bool,
     },
     /// After `Down::Roster`: makes the hero, of a class's first rank and `Look::body`, on
     /// `platform` (or the first free one), and plays it.

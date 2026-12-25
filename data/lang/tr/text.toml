@@ -563,6 +563,7 @@ server_name = "Altay"
 cant_connect = "Sunucuya bağlanılamadı. Lütfen daha sonra yeniden dene."
 reconnecting = "Bağlantı koptu. Yeniden bağlanılıyor…"
 logged_in_elsewhere = "Bu karaktere başka bir yerden giriş yapıldı."
+select_replace = "%s çevrimiçi. Diğer oturumu kapatıp buradan giriş yapmak istiyor musun?"
 select_level = "Seviye %s"
 
 # Nobility.

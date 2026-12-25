@@ -90,7 +90,7 @@ pub(super) fn join_class(
     let (stream, _) = listener.accept().unwrap();
     let (out, frames) = crate::outbox::outbox();
     let inbox = Inbox(frames, RefCell::default());
-    world.joined(id, &name, out, stream);
+    world.joined(id, account, &name, out, stream);
     // As if it had taken its own region's skills.
     let p = world.player(id);
     for kind in rules::tree::class_skills(&data::get().class(p.hero.profession).key) {

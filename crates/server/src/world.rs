@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{Shutdown, TcpStream};
 use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
@@ -110,7 +110,14 @@ const BAG_FULL: &str = "bag_full";
 const NO_SILVER: &str = "no_silver";
 
 pub enum Event {
+    Roster {
+        heroes: Vec<Option<net::Brief>>,
+        reply: Sender<Vec<Option<net::Brief>>>,
+    },
     Joined {
+        account: i64,
+        replace: bool,
+        reply: Sender<bool>,
         conn: u32,
         name: String,
         out: Outbox,
@@ -557,6 +564,7 @@ impl GroundItem {
 }
 
 struct Player {
+    account: i64,
     history: edit::History,
     hero: net::Hero,
     look: Look,
@@ -911,12 +919,26 @@ impl World {
 
     fn hear(&mut self, event: Event) {
         match event {
+            Event::Roster { mut heroes, reply } => {
+                for hero in heroes.iter_mut().flatten() {
+                    hero.online = self.named(&hero.name, 0).is_some();
+                }
+                let _ = reply.send(heroes);
+            }
             Event::Joined {
+                account,
+                replace,
+                reply,
                 conn,
                 name,
                 out,
                 stream,
-            } => self.joined(conn, &name, out, stream),
+            } => {
+                let allowed = replace || self.named(&name, conn).is_none();
+                if reply.send(allowed).is_ok() && allowed {
+                    self.joined(conn, account, &name, out, stream);
+                }
+            }
             Event::Up { conn, msg } => self.handle(conn, msg),
             Event::Left { conn } => self.left(conn),
         }
@@ -1193,14 +1215,8 @@ impl World {
         })
     }
 
-    fn joined(&mut self, conn: u32, name: &str, out: Outbox, stream: TcpStream) {
-        // The same hero again, say after a dropped connection: the newer one plays.
-        let old = self
-            .players
-            .iter()
-            .find(|(_, p)| p.hero.name == name)
-            .map(|(&id, _)| id);
-        let mut hero = if let Some(old) = old {
+    fn joined(&mut self, conn: u32, account: i64, name: &str, out: Outbox, stream: TcpStream) {
+        let mut hero = if let Some(old) = self.named(name, conn) {
             self.leave_match(old);
             let mut hero = self.players[&old].hero.clone();
             if let Ok(Some(kept)) = self.db.hero(name) {
@@ -1244,6 +1260,7 @@ impl World {
         );
         let map = hero.map;
         let mut player = Player {
+            account,
             history: edit::History::default(),
             fit: fight::Fit::of(&hero),
             hero,

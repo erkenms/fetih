@@ -2053,6 +2053,86 @@ fn read_controls(data: &[u8]) -> HashMap<String, Control> {
 /// Items as built, by their id and the place they were built for.
 type ItemMeshes = HashMap<(u32, [u32; 4]), RoleMesh>;
 
+pub(crate) struct Question {
+    bottom: f32,
+    rows: Vec<String>,
+    at: Vec2,
+    size: Vec2,
+}
+
+impl Question {
+    const TOP: f32 = 26.0;
+    const PX: f32 = 14.0;
+
+    pub fn new(font: &Font, ask: &str, center: Vec2, bottom: f32) -> Self {
+        const WIDTH: f32 = 300.0;
+        let rows = font.wrap(ask, WIDTH - 48.0, Self::PX);
+        let height = rows.len() as f32 * LINE;
+        let foot = arena::SMALL.y + bottom;
+        let size = Vec2::new(WIDTH, (Self::TOP + height + 12.0 + foot).max(122.0));
+        Self {
+            bottom,
+            rows,
+            at: (center - size / 2.0).round(),
+            size,
+        }
+    }
+
+    fn foot(&self) -> Vec2 {
+        self.at + Vec2::new(self.size.x / 2.0, self.size.y - self.bottom)
+    }
+
+    fn answers(foot: Vec2) -> [((Vec2, Vec2), &'static str); 2] {
+        let left = foot - arena::SMALL - Vec2::X * 6.;
+        let right = foot + Vec2::new(6., -arena::SMALL.y);
+        [
+            ((left, arena::SMALL), data::text("confirm_yes")),
+            ((right, arena::SMALL), data::text("confirm_no")),
+        ]
+    }
+
+    pub fn answer_at(&self, mouse: Vec2) -> Option<bool> {
+        Self::answers(self.foot())
+            .into_iter()
+            .position(|((at, size), _)| kit::inside(mouse, at, size))
+            .map(|i| i == 0)
+    }
+
+    fn draw(&self, pen: &mut Pen, font: &Font) {
+        Ui::draw_window(pen, self.at, self.size);
+        let height = self.rows.len() as f32 * LINE;
+        let y = (Self::TOP + self.size.y - self.bottom - arena::SMALL.y - height + LINE) / 2.0;
+        for (i, row) in self.rows.iter().enumerate() {
+            let middle = self.at + Vec2::new(self.size.x / 2.0, y + i as f32 * LINE);
+            let row_at = pen
+                .f
+                .snap_point(middle - font.ink_center(row, Self::PX, pen.dpi));
+            pen.text(font, row, row_at, Self::PX, MSG_BODY);
+        }
+    }
+
+    pub fn show(
+        &self,
+        pen: &mut Pen,
+        font: &Font,
+        pill: &Pill,
+        mouse: Vec2,
+        pressed: Option<bool>,
+    ) {
+        self.draw(pen, font);
+        for (yes, (place, word)) in [true, false].into_iter().zip(Self::answers(self.foot())) {
+            let look = if pressed == Some(yes) {
+                Look::Held
+            } else if kit::inside(mouse, place.0, place.1) {
+                Look::On
+            } else {
+                Look::Up
+            };
+            pill.draw_in(pen, place, word, look);
+        }
+    }
+}
+
 pub struct Ui {
     pub(crate) prefs: crate::settings::Preferences,
     pub magics: HashMap<u32, Magic>,
@@ -4641,37 +4721,20 @@ impl Ui {
 
     /// A question over `window`, answered by `keys`.
     fn confirm(&mut self, pen: &mut Pen, window: &str, ask: &str, keys: [&str; 2]) {
-        const WIDTH: f32 = 300.0;
-        const TOP: f32 = 26.0;
-        const FOOT: f32 = arena::SMALL.y + 14.0;
-        const ASK_PX: f32 = 14.0;
         let Some(origin) = self.at(window) else {
             return;
         };
-        let rows = self.font.wrap(ask, WIDTH - 48.0, ASK_PX);
-        let height = rows.len() as f32 * LINE;
-        let size = Vec2::new(WIDTH, (TOP + height + 12.0 + FOOT).max(122.0));
-        let at = (origin + (self.size(window) - size) / 2.0).round();
-        self.window(pen, at, size);
-        self.touch("0-452", at, size, false);
-        let y = (TOP + size.y - FOOT - height + LINE) / 2.0;
-        for (i, row) in rows.iter().enumerate() {
-            let middle = at + Vec2::new(WIDTH / 2.0, y + i as f32 * LINE);
-            let row_at = pen
-                .f
-                .snap_point(middle - self.font.ink_center(row, ASK_PX, pen.dpi));
-            pen.text(&self.font, row, row_at, ASK_PX, MSG_BODY);
-        }
-        self.yes_or_no(pen, at + Vec2::new(WIDTH / 2.0, size.y - 14.0), keys);
+        let center = origin + self.size(window) / 2.0;
+        let question = Question::new(&self.font, ask, center, 14.);
+        question.draw(pen, &self.font);
+        self.touch("0-452", question.at, question.size, false);
+        self.yes_or_no(pen, question.foot(), keys);
     }
 
     /// Yes and No, side by side with their feet's middle at `at`.
     fn yes_or_no(&mut self, pen: &mut Pen, at: Vec2, keys: [&str; 2]) {
-        const GAP: f32 = 12.0;
-        let mut at = at - Vec2::new(GAP / 2.0 + arena::SMALL.x, arena::SMALL.y);
-        for (key, word) in keys.into_iter().zip(["confirm_yes", "confirm_no"]) {
-            self.word_button(pen, key, (at, arena::SMALL), data::text(word), Look::Up);
-            at.x += arena::SMALL.x + GAP;
+        for (key, (place, word)) in keys.into_iter().zip(Question::answers(at)) {
+            self.word_button(pen, key, place, word, Look::Up);
         }
     }
 
@@ -5703,6 +5766,10 @@ impl Ui {
 
     /// A window of ours, the blue one's frame round its plain ground, at any size.
     fn window(&self, pen: &mut Pen, at: Vec2, size: Vec2) {
+        Self::draw_window(pen, at, size);
+    }
+
+    fn draw_window(pen: &mut Pen, at: Vec2, size: Vec2) {
         if pen.gfx.texture_size(PANEL).is_none() {
             return;
         }

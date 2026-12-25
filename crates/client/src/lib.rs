@@ -933,10 +933,15 @@ fn enter_named(
     if name.is_empty() {
         return Ok(Err(lobby));
     }
-    let called = |h: &net::Brief| h.name.to_lowercase() == name.to_lowercase();
-    if lobby.heroes.iter().flatten().any(called) {
-        let entered = lobby.enter(name)?.map(Ok);
-        return entered.map_err(|(_, why)| anyhow::anyhow!("could not play {name}: {why}"));
+    if let Some(i) = lobby.platform(name) {
+        if lobby.heroes[i].as_ref().unwrap().online {
+            return Ok(Err(lobby));
+        }
+        return match lobby.enter(name, false)? {
+            Ok(entered) => Ok(Ok(entered)),
+            Err((lobby, why)) if why == "hero_online" => Ok(Err(lobby)),
+            Err((_, why)) => bail!("could not play {name}: {why}"),
+        };
     }
     if args.profession.is_some() {
         return make_hero(args, lobby).map(Ok);
@@ -6702,8 +6707,11 @@ fn play(mut args: Args) -> Result<()> {
         match enter_named(&args, lobby)? {
             Ok(e) => entered = Some(e),
             Err(lobby) => {
+                let platform = lobby.platform(args.name.trim());
                 front.lobby = Some(lobby);
-                if !args.name.trim().is_empty() {
+                if let Some(i) = platform {
+                    front.select().ask_replace(i);
+                } else if !args.name.trim().is_empty() {
                     front.make(&args.name, 0.0)?;
                 }
             }
@@ -7145,8 +7153,8 @@ impl Front {
                 self.keep();
                 self.sign_out("");
             }
-            Select(Enter(name)) => {
-                self.go_in(Box::new(move |lobby| lobby.enter(&name)));
+            Select(Enter(name, replace)) => {
+                self.go_in(Box::new(move |lobby| lobby.enter(&name, replace)));
             }
             Select(select::Outcome::Create) => self.make("", now)?,
             Select(Swap(a, b)) => {
@@ -8531,6 +8539,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         let (mut s, _) = listener.accept().unwrap();
         let _: net::Up = net::recv(&mut s).unwrap();
         let brief = net::Brief {
+            online: false,
             name: "Hero".into(),
             profession: 100,
             level: 1,
