@@ -503,9 +503,6 @@ art = "icecrypt-lev6"
 [flower_garden]
 art = "flower"
 
-[hallowmas]
-art = "hallowmas"
-
 [maze_1]
 art = "maze01"
 
@@ -532,9 +529,6 @@ art = "maze08"
 
 [maze_9]
 art = "maze09"
-
-[christmas]
-art = "09christmas01"
 
 [lost_city_gate]
 art = "dgate"

@@ -26,7 +26,6 @@ jokul01
 gulf
 icecrypt-lev1
 flower
-hallowmas
 icecrypt-lev2
 maze01
 maze02
@@ -37,7 +36,6 @@ maze06
 maze07
 maze08
 maze09
-09christmas01
 icecrypt-lev3
 dgate
 dsquare
