@@ -186,11 +186,7 @@ impl Sound {
 
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.
     pub fn action(&mut self, vfs: &Vfs, body: u32, stance: u32, action: u32) {
-        // Body 3 stands in for what a body has no sound of its own for.
-        let sound = [body, 3]
-            .into_iter()
-            .find_map(|body| action_sound(&self.actions, body, stance, action));
-        if let Some(path) = sound.map(str::to_owned) {
+        if let Some(path) = action_sound(&self.actions, body, stance, action).map(str::to_owned) {
             self.play(vfs, &path);
         }
     }
