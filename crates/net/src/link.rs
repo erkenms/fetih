@@ -37,6 +37,7 @@ impl From<io::Error> for ConnectError {
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
     use super::*;
+    use std::io::BufReader;
     use ring::aead::{
         Aad, BoundKey, CHACHA20_POLY1305, NONCE_LEN, Nonce, NonceSequence, OpeningKey, SealingKey,
         UnboundKey,
@@ -139,15 +140,15 @@ mod native {
     }
 
     pub struct Reader<R> {
-        inner: R,
+        inner: BufReader<R>,
         key: OpeningKey<Counter>,
         plain: Vec<u8>,
         pos: usize,
         broken: bool,
     }
 
-    impl<R> Reader<R> {
-        fn new(inner: R, key: [u8; 32]) -> Self {
+    impl<R: Read> Reader<R> {
+        fn new(inner: BufReader<R>, key: [u8; 32]) -> Self {
             Self {
                 inner,
                 key: opening(key),
@@ -158,7 +159,7 @@ mod native {
         }
 
         pub fn get_mut(&mut self) -> &mut R {
-            &mut self.inner
+            self.inner.get_mut()
         }
     }
 
@@ -179,6 +180,9 @@ mod native {
 
     impl<R: Read> Read for Reader<R> {
         fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if self.broken {
+                return Err(io::Error::new(io::ErrorKind::InvalidData, "broken stream"));
+            }
             if buf.is_empty() {
                 return Ok(0);
             }
@@ -188,14 +192,13 @@ mod native {
                 self.pos += n;
                 return Ok(n);
             }
-            if self.broken {
-                return Err(io::Error::new(io::ErrorKind::InvalidData, "broken stream"));
-            }
             let Some(len_bytes) = read_header(&mut self.inner)? else {
                 return Ok(0);
             };
             let len = usize::from(u16::from_le_bytes(len_bytes));
             if len == 0 || len > MAX_CHUNK {
+                self.plain.clear();
+                self.pos = 0;
                 self.broken = true;
                 return Err(io::Error::new(
                     io::ErrorKind::InvalidData,
@@ -204,6 +207,8 @@ mod native {
             }
             self.plain.resize(len + TAG_LEN, 0);
             if let Err(e) = self.inner.read_exact(&mut self.plain) {
+                self.plain.clear();
+                self.pos = 0;
                 self.broken = true;
                 return Err(e);
             }
@@ -213,6 +218,8 @@ mod native {
             {
                 Ok(plain) => plain.len(),
                 Err(_) => {
+                    self.plain.clear();
+                    self.pos = 0;
                     self.broken = true;
                     return Err(io::Error::new(io::ErrorKind::InvalidData, "bad frame"));
                 }
@@ -290,10 +297,11 @@ mod native {
 
     /// Client side of the handshake: authenticates the server with `ticket` before returning.
     pub fn connect<R: Read, W: Write>(
-        mut r: R,
+        r: R,
         mut w: W,
         ticket: &str,
     ) -> Result<(Reader<R>, Writer<W>), ConnectError> {
+        let mut r = BufReader::new(r);
         let rng = SystemRandom::new();
         let priv_key =
             EphemeralPrivateKey::generate(&X25519, &rng).map_err(|_| ConnectError::BadHandshake)?;
@@ -338,15 +346,33 @@ mod native {
     }
 
     /// Server side of the handshake: looks up the ticket's key without consuming it, returns
-    /// `Ok(None)` when the ticket is unknown or expired.
+    /// `Ok(None)` when the ticket is unknown or expired, or when an unencrypted pre-encryption
+    /// client sent a legacy `Up::Login` (which is told `game_outdated`).
     pub fn accept<R: Read, W: Write>(
-        mut r: R,
+        r: R,
         mut w: W,
         lookup: impl FnOnce(&[u8; 32]) -> io::Result<Option<[u8; 32]>>,
     ) -> io::Result<Option<(Reader<R>, Writer<W>, [u8; 32])>> {
+        let mut r = BufReader::new(r);
         let mut magic = [0u8; 4];
         r.read_exact(&mut magic)?;
         if magic != MAGIC {
+            // Pre-encryption clients send a plaintext `Up::Login` frame (variant 0) first.
+            let len = usize::from(u16::from_le_bytes([magic[0], magic[1]]));
+            if (2..=512).contains(&len) && magic[2] == 0 {
+                let mut body = vec![0u8; len];
+                body[..2].copy_from_slice(&magic[2..4]);
+                if r.read_exact(&mut body[2..]).is_ok()
+                    && matches!(
+                        postcard::from_bytes::<crate::Up>(&body),
+                        Ok(crate::Up::Login { .. })
+                    )
+                {
+                    let _ = crate::send(&mut w, &crate::Down::Refused("game_outdated".into()))
+                        .and_then(|()| w.flush());
+                    return Ok(None);
+                }
+            }
             return Err(io::Error::new(io::ErrorKind::InvalidData, "bad handshake"));
         }
         let mut body = [0u8; 64];
@@ -495,7 +521,7 @@ mod native {
             assert!(!raw.windows(9).any(|w| w == b"important"));
             raw[5] ^= 1;
             let mut bad = Reader {
-                inner: &raw[..],
+                inner: BufReader::new(&raw[..]),
                 key: cr.key,
                 plain: Vec::new(),
                 pos: 0,
@@ -506,6 +532,37 @@ mod native {
                 bad.read_exact(&mut out).unwrap_err().kind(),
                 io::ErrorKind::InvalidData
             );
+            // A subsequent read stays failed and never returns partial unauthenticated bytes.
+            assert_eq!(
+                bad.read(&mut out).unwrap_err().kind(),
+                io::ErrorKind::InvalidData
+            );
+        }
+
+        #[test]
+        fn legacy_plaintext_login_receives_game_outdated() {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let addr = listener.local_addr().unwrap();
+            let server = thread::spawn(move || {
+                let (s, _) = listener.accept().unwrap();
+                assert!(
+                    accept(s.try_clone().unwrap(), s, |_| unreachable!("no db lookup"))
+                        .unwrap()
+                        .is_none()
+                );
+            });
+            let mut c = TcpStream::connect(addr).unwrap();
+            crate::send(
+                &mut c,
+                &crate::Up::Login {
+                    ticket: "legacy".into(),
+                    build: 1,
+                },
+            )
+            .unwrap();
+            let reply: crate::Down = crate::recv(&mut c).unwrap();
+            assert!(matches!(reply, crate::Down::Refused(why) if why == "game_outdated"));
+            server.join().unwrap();
         }
     }
 }
