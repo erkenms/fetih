@@ -362,13 +362,10 @@ mod tests {
     fn handshake(
         db: &Path,
         ticket: &str,
-    ) -> (
-        Result<Link, net::link::ConnectError>,
-        Receiver<Event>,
-    ) {
+    ) -> (Result<Link, net::link::ConnectError>, Receiver<Event>) {
         let (raw, rx) = connect_raw(db);
-        let link = net::link::connect(raw.try_clone().unwrap(), raw, ticket)
-            .map(|(r, w)| Link { r, w });
+        let link =
+            net::link::connect(raw.try_clone().unwrap(), raw, ticket).map(|(r, w)| Link { r, w });
         (link, rx)
     }
 

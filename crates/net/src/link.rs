@@ -37,7 +37,6 @@ impl From<io::Error> for ConnectError {
 #[cfg(not(target_arch = "wasm32"))]
 mod native {
     use super::*;
-    use std::io::BufReader;
     use ring::aead::{
         Aad, BoundKey, CHACHA20_POLY1305, NONCE_LEN, Nonce, NonceSequence, OpeningKey, SealingKey,
         UnboundKey,
@@ -48,6 +47,7 @@ mod native {
     use ring::hkdf::{self, HKDF_SHA256, KeyType};
     use ring::hmac::{self, HMAC_SHA256};
     use ring::rand::SystemRandom;
+    use std::io::BufReader;
 
     const MAGIC: [u8; 4] = *b"FT01";
     const REFUSED: u8 = 0;

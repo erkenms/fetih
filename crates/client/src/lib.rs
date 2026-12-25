@@ -2298,7 +2298,7 @@ impl Game {
         if let Some(until) = ends {
             let start = now;
             self.status.ult = Some(Ult { id, start, until });
-            self.status.epic = rules::gear::epic_weapon(id, self.hero.level);
+            self.status.epic = rules::gear::epic_family(id);
             self.wield_epic();
         }
 
