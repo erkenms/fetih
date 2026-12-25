@@ -139,6 +139,27 @@ fn stack(id: u32, amount: u32) -> Stack {
     Stack::new(id, amount)
 }
 
+/// What a skill left on the ground.
+struct Placed {
+    id: u32,
+    by: u32,
+    skill: u32,
+    cell: IVec2,
+    toward: Vec2,
+    gear: u32,
+    since: f64,
+}
+
+impl Placed {
+    /// Where the shields of a wall stand.
+    fn shields(&self, world: &World) -> [Vec2; 3] {
+        [-1.0, 0.0, 1.0].map(|side| {
+            let at = self.cell.as_vec2() + self.toward.perp() * side * (skill::WALL_HALF - 0.7);
+            world.point_at(at)
+        })
+    }
+}
+
 struct GroundItem {
     id: u32,
     type_id: u32,
@@ -768,7 +789,9 @@ struct Game {
     combo_images: Vec<(u32, role::Pose, f64, f64, bool)>,
     last_ghost: f64,
     /// Shadow Step's smoke, where and since when.
-    puffs: Vec<(Vec2, f64)>,
+    /// Effects that play once on the ground, where and since when.
+    puffs: Vec<(&'static str, Vec2, f64)>,
+    placed: Vec<Placed>,
     next_swing: f64,
     next_cast: f64,
     hunted: u32,
@@ -1121,6 +1144,7 @@ impl Game {
             combo_images: Vec::new(),
             last_ghost: 0.0,
             puffs: Vec::new(),
+            placed: Vec::new(),
             next_swing: 0.0,
             next_cast: 0.0,
             hunted: 0,
@@ -1942,7 +1966,12 @@ impl Game {
         };
         let why = self
             .cast_block(skill, magic)
-            .or_else(|| (self.hero.mp < rank.mana).then_some("need_mana"));
+            .or_else(|| (self.hero.mp < rank.mana).then_some("need_mana"))
+            .or_else(|| {
+                let mine = |p: &Placed| p.skill == id && p.by == self.online.id;
+                let none = id == skill::RECALL && !self.placed.iter().any(mine);
+                none.then_some("no_knives")
+            });
         if let Some(why) = why {
             self.ui.refuse(why);
             return false;
@@ -1967,7 +1996,11 @@ impl Game {
             | skill::SHIELD_BLOCK
             | skill::OBLIVION
             | skill::WHIRLWIND_KICK
+            | skill::OWN
             | skill::WARCRY_SORT => Some(Aim::Hero),
+            skill::ATTACK if id == skill::EAGLE_EYE && self.keg_at(p).is_some() => {
+                self.keg_at(p).map(|at| Aim::Ground(at.as_vec2()))
+            }
             skill::SPOOK_SORT => friend(),
             skill::STATUS if id == skill::POISON_STAR => foe()
                 .filter(|foe| matches!(foe, Target::Peer(_)))
@@ -1984,8 +2017,7 @@ impl Game {
             | skill::DASH_HIT
             | skill::STAR_ARROW
             | skill::CRIPPLING_PALM
-            | skill::BLACKBEARDS_RAGE
-            | skill::SHADE => foe().map(Aim::Role),
+            | skill::BLACKBEARDS_RAGE => foe().map(Aim::Role),
             _ => return false,
         };
         let Some(aim) = aim else {
@@ -2032,9 +2064,9 @@ impl Game {
             None => Some(&mut self.hero),
         };
         let Some(hero) = hero else { return };
-        self.puffs.push((hero.pos, now));
+        self.puffs.push((SMOKE, hero.pos, now));
         hero.blink(&self.world, cell, now);
-        self.puffs.push((hero.pos, now));
+        self.puffs.push((SMOKE, hero.pos, now));
         if peer.is_none() {
             self.online.stands(cell);
         }
@@ -2338,7 +2370,7 @@ impl Game {
                 (self.hero.haste_until, self.hero.haste_scale) = (until, 1.5);
                 Some(until)
             }
-            (skill::SUPERMAN | skill::IRON_SHIRT, _) => Some(until),
+            (skill::SUPERMAN, _) => Some(until),
             (skill::FATAL_STRIKE, _) => {
                 self.status.fatal_strike_until = until;
                 (self.fatal_kills, self.fatal_fade) = (0, 0.0);
@@ -2379,7 +2411,7 @@ impl Game {
         };
         if id == skill::SHADOW_STEP {
             let pose = self.hero.pose(now, &mut self.model, &self.db);
-            self.puffs.push((pose.feet, now));
+            self.puffs.push((SMOKE, pose.feet, now));
             self.combo_images
                 .push((self.online.id, pose, now, SHADOW_MS, false));
             cooldown = 0.0;
@@ -2997,7 +3029,7 @@ impl Game {
                 continue;
             }
             // Whom these reach the server says.
-            if matches!(sort, skill::STEP | skill::LEAP_KICK) {
+            if skill::untold(sort) {
                 if !self.casts[c].wounded && now >= land {
                     self.casts[c].finish(now);
                 }
@@ -3152,6 +3184,7 @@ impl Game {
                     }
                     (None, skill::STATUS | skill::OBLIVION | skill::SHIELD_BLOCK) => {}
                     (None, skill::SERENITY | skill::DISPEL) => self.status.cleanse(),
+                    (None, _) if id == skill::SPIRIT_HEALING => {}
                     (None, _) => {
                         let max = self.hero.stats(self.ui.worn_items()).max_hp;
                         self.hero.hp = self.hero.hp.saturating_add(power).min(max);
@@ -3163,12 +3196,12 @@ impl Game {
                             if sort == skill::BLADE_TEMPEST {
                                 self.ready_eagle_eye(now);
                             } else if id == skill::EAGLE_EYE && p.hero.effects.marked {
-                                self.adrenaline_rush(now);
+                                self.ready_eagle_eye(now);
                             }
                         }
                     }
                     (Some(Target::Monster(i)), sort) if self.monsters[i].alive() => match sort {
-                        skill::STATUS | skill::SHADE => {}
+                        skill::STATUS => {}
                         skill::KRAKENS_REVENGE => self.monsters[i].black_spot_until = now + step,
                         skill::FOG => {
                             self.monsters[i].poison = Some(Poison {
@@ -3217,11 +3250,34 @@ impl Game {
         self.ui.sync_cast(skill::EAGLE_EYE, now, now);
     }
 
-    fn adrenaline_rush(&mut self, now: f64) {
-        self.ready_eagle_eye(now);
-        if self.spell_rank(skill::ADRENALINE_ID).is_some() {
-            self.hit_fx.push((None, "RapidReplace".into(), now));
-            self.sound.play(&self.vfs, "sound/SpeedRldin.wav");
+    /// The hero's keg under the mouse.
+    fn keg_at(&self, p: Vec2) -> Option<IVec2> {
+        let at = self.world.cell_at(p);
+        let mut own = self.placed.iter().filter(|placed| {
+            placed.skill == skill::POWDER_KEG
+                && placed.by == self.online.id
+                && rules::geo::within(placed.cell.as_vec2(), at, skill::KEG_REACH)
+        });
+        own.next().map(|placed| placed.cell)
+    }
+
+    /// A thing on the ground goes, by what it did if `spent`.
+    fn unplaced(&mut self, placed: &Placed, spent: bool, now: f64) {
+        match placed.skill {
+            skill::SHIELD_WALL => {
+                let fading = |at| (SHIELD, at, now - SHIELD_HELD_MS);
+                self.puffs.extend(placed.shields(&self.world).map(fading));
+            }
+            skill::POWDER_KEG if spent => {
+                let at = self.world.cell_to_world(placed.cell);
+                self.puffs.push(("pro_tir_assflo", at, now));
+                self.sound
+                    .impact(&self.vfs, "sound/ShockGrenadeHit.wav", now);
+                if placed.by == self.online.id {
+                    self.ready_eagle_eye(now);
+                }
+            }
+            _ => {}
         }
     }
 
@@ -3257,7 +3313,7 @@ impl Game {
                 self.ready_eagle_eye(now);
             }
             _ if id == skill::EAGLE_EYE && now < self.monsters[monster].black_spot_until => {
-                self.adrenaline_rush(now);
+                self.ready_eagle_eye(now);
             }
             _ => self.try_black_spot(monster, now, false),
         }
@@ -3451,6 +3507,7 @@ impl Game {
         self.glide = None;
         self.world = world;
         self.ground.clear();
+        self.placed.clear();
         self.pickup = None;
         self.click_marks.clear();
         self.aiming = None;
@@ -3725,7 +3782,7 @@ impl Game {
             self.ghosts.push((pose, now));
         }
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
-        self.puffs.retain(|&(_, at)| now - at < 2000.0);
+        self.puffs.retain(|&(.., at)| now - at < 2000.0);
         self.combo_images
             .retain(|(_, _, at, life, _)| now < at + life);
         self.refresh_shadow(now);
@@ -3906,6 +3963,34 @@ impl Game {
             size * (MIN_GROUND_ICON / longest)
         } else {
             size
+        }
+    }
+
+    /// A trap, a keg or a knife that fell.
+    fn draw_placed(
+        map_icons: &tq::map::AniTable,
+        world: &World,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        placed: &Placed,
+    ) {
+        let at = world.cell_to_world(placed.cell);
+        let at = at - Vec2::new(0.0, world.stacked(placed.cell) as f32);
+        let section = Self::ground_item_section(map_icons, placed.gear);
+        let (path, wide, up) = match placed.skill {
+            skill::SNARE => (Some("data/mapitemicon/724390.dds"), 76.0, 0.0),
+            skill::POWDER_KEG => (Some("data/mapitemicon/724197.dds"), 60.0, 22.0),
+            _ => (
+                section.as_ref().and_then(|s| map_icons.get(s, 0)),
+                64.0,
+                0.0,
+            ),
+        };
+        if let Some(path) = path
+            && let Some(size) = gfx.texture_size(path)
+        {
+            let drawn = size * (wide / size.x.max(size.y));
+            f.sprite(path, (at - drawn / 2.0 - Vec2::Y * up).round(), drawn);
         }
     }
 
@@ -4514,13 +4599,30 @@ impl Game {
         let mut storms = Vec::new();
         // Ground effects with the cell they stand on, to draw after the roles they wrap.
         let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
-        for &(at, since) in &self.puffs {
+        for &(name, at, since) in &self.puffs {
             let cell = w.world_to_cell(at);
             let at = at - Vec2::Y * w.stacked(cell) as f32;
             wraps.push((bases.len(), cell, WRAP_CELLS));
             let depth = gfx::ground_depth(at, 0.0);
-            grounds.push((bases.len(), "replaceappear", at, 0.0, now - since, depth));
+            grounds.push((bases.len(), name, at, 0.0, now - since, depth));
             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+        }
+        let mut set = Vec::new();
+        for placed in &self.placed {
+            if placed.skill == skill::SHIELD_WALL {
+                let age = (now - placed.since).min(SHIELD_HELD_MS);
+                for pos in placed.shields(w) {
+                    let cell = w.world_to_cell(pos);
+                    let at = pos - Vec2::Y * w.stacked(cell) as f32;
+                    wraps.push((bases.len(), cell, 1));
+                    let depth = gfx::ground_depth(pos, 0.0);
+                    grounds.push((bases.len(), SHIELD, at, 0.0, age, depth));
+                    bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+                }
+            } else {
+                set.push((bases.len(), placed));
+                bases.push(world::Base::new(placed.cell.x, placed.cell.y, (1, 1)));
+            }
         }
         for cast in &self.casts {
             let Some(magic) = self.ui.magics.get(&cast.id) else {
@@ -4912,7 +5014,6 @@ impl Game {
         if let Some(trip) = &self.trip {
             cast_fx.push((None, trip::UNDERWAY, 0.0, now - trip.since, true, 0.0, 1.0));
         }
-        let role_start = bases.len();
         // Where each role is drawn: right after its host part, or at its own base.
         let mut slots = Vec::with_capacity(roles.len());
         for (&(c, _), host) in roles.iter().zip(&hosts) {
@@ -5084,7 +5185,9 @@ impl Game {
                 grounds.iter().find(|g| g.0 == i)
             {
                 fx.draw_once(vfs, gfx, f, name, pos, facing, Some(depth), age, 0.0, 1.0);
-            } else if i >= item_start && i < role_start {
+            } else if let Some((_, placed)) = set.iter().find(|s| s.0 == i) {
+                Self::draw_placed(icons, w, gfx, f, placed);
+            } else if i >= item_start && i < item_start + free_items.len() {
                 let g = free_items[i - item_start];
                 Self::draw_ground_item(icons, fx, vfs, w, gfx, f, g, now);
             }
@@ -5281,6 +5384,9 @@ impl Game {
                         }
                         if m.alive() && now < m.black_spot_until {
                             fx.draw(vfs, gfx, f, "die_paa_ass", at, Some(layer), now);
+                        }
+                        if m.alive() && now < m.dared_until {
+                            fx.draw(vfs, gfx, f, "halo_jin_cyc", at, Some(layer), now);
                         }
                     }
                     Role::Figure(slot, cell) => {
@@ -6643,7 +6749,8 @@ fn draw_status(
         (effects.disarmed, "chaos_cyc"),
         (effects.reflect, "MagicReflect"),
         (effects.barrier, "sscs_htsd_cyc"),
-        (effects.defender, "mag_pro_rep"),
+        (effects.dared, "halo_jin_cyc"),
+        (effects.debt, "halo_huo_cyc"),
         (effects.shackled, "wssfs_cyc"),
         (effects.prays, "LuckDiffuse"),
         (effects.blessed, "LuckAbsorb"),
@@ -6681,6 +6788,10 @@ fn wrap_roles(order: &mut Vec<usize>, effects: &[(usize, IVec2, i32)], roles: &[
 
 /// What Flame Step leaves burning.
 const FLAMES: &str = "fire4";
+const SMOKE: &str = "replaceappear";
+/// A Shield Wall's shields, held before they flare up.
+const SHIELD: &str = "zs_dpgd_dong";
+const SHIELD_HELD_MS: f64 = 85.0;
 /// How long Shadow Step's shadow stands, and marks its still among `combo_images`.
 const SHADOW_MS: f64 = 4000.0;
 const SHADOW_TINT: [f32; 4] = [0.25, 0.22, 0.4, 0.75];

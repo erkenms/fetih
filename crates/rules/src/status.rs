@@ -121,7 +121,8 @@ pub struct Status {
     pub lasting: Vec<(u32, f64)>,
     /// Weapon family of the active ultimate.
     pub epic: Option<u32>,
-    pub toughness: Timed,
+    /// Whom it was challenged by, how much less it hurts others, in percent, and until when.
+    pub dared: Option<(u32, u32, f64)>,
     /// What `skill::buffs` left on it: the skill, its share in percent, until when.
     pub buffs: Vec<(u32, u32, f64)>,
     /// Where Shadow Step left its shadow, there while its buff is on.
@@ -168,7 +169,7 @@ impl Default for Status {
             ult: None,
             lasting: Vec::new(),
             epic: None,
-            toughness: None,
+            dared: None,
             buffs: Vec::new(),
             shadow: None,
             shield_block: None,
@@ -203,6 +204,13 @@ fn on(t: Timed, now: f64) -> Option<u32> {
     t.filter(|&(_, until)| now < until).map(|(share, _)| share)
 }
 
+/// How much less one so `dared` hurts hero `id`, in percent.
+pub fn tamed(dared: Option<(u32, u32, f64)>, id: u32, now: f64) -> u32 {
+    dared
+        .filter(|&(by, _, until)| by != id && now < until)
+        .map_or(0, |(_, share, _)| share)
+}
+
 impl Status {
     /// The same, its times moved by `by` ms: what's left of each, from another clock's now.
     pub fn shifted(&self, by: f64) -> Self {
@@ -218,7 +226,7 @@ impl Status {
             }),
             lasting: each(&self.lasting),
             epic: self.epic,
-            toughness: timed(self.toughness),
+            dared: (self.dared).map(|(who, share, until)| (who, share, until + by)),
             buffs: (self.buffs.iter())
                 .map(|&(id, share, until)| (id, share, until + by))
                 .collect(),
@@ -309,16 +317,11 @@ impl Status {
     pub fn give_buff(&mut self, id: u32, share: u32, until: f64) {
         self.buffs.retain(|b| b.0 != id);
         self.buffs.push((id, share, until));
-        if id == ADRENALINE_ID {
-            (self.haste_until, self.haste_scale) = (until, share as f32 / 100.0);
-        }
     }
 
-    /// What Intensify makes of the next blow, spent.
-    pub fn take_charge(&mut self, now: f64) -> Option<u32> {
-        let i = (self.buffs.iter())
-            .position(|b| matches!(b.0, INTENSIFY | SPIRIT_FOCUS) && now < b.2)?;
-        Some(self.buffs.remove(i).1)
+    /// How much less a challenge makes it hurt hero `id`, in percent.
+    pub fn tamed(&self, id: u32, now: f64) -> u32 {
+        tamed(self.dared, id, now)
     }
 
     /// What Roar makes of its blows and spells, in percent.
@@ -341,11 +344,6 @@ impl Status {
     pub fn turn_off(&mut self, id: u32) {
         self.lasting.retain(|&(on, _)| on != id);
         self.ult.take_if(|ult| ult.id == id);
-    }
-
-    /// `defense` with Iron Shirt.
-    pub fn defense(&self, defense: u32, now: f64) -> u32 {
-        defense.saturating_mul(on(self.toughness, now).unwrap_or(100)) / 100
     }
 
     pub fn strength(&self, now: f64) -> Option<u32> {
@@ -398,6 +396,7 @@ impl Status {
         self.bleeding_until = 0.0;
         self.no_potion_until = 0.0;
         self.black_spot_until = 0.0;
+        self.dared = None;
     }
 
     /// What a death or a new profession leaves: all but vigor and Lucky Time gone.
@@ -522,7 +521,6 @@ mod tests {
             assert_eq!(st.flying(now), shifted.flying(now2));
             assert_eq!(st.vortex(now), shifted.vortex(now2));
             assert_eq!(st.hasted(now), shifted.hasted(now2));
-            assert_eq!(st.defense(500, now), shifted.defense(500, now2));
             assert_eq!(st.strength(now), shifted.strength(now2));
             assert_eq!(st.shield_block(now), shifted.shield_block(now2));
 
@@ -565,8 +563,6 @@ mod tests {
                     assert_ne!(st.cooldowns[i].0, st.cooldowns[j].0);
                 }
             }
-            assert!(st.defense(100, now) <= st.defense(200, now));
-            let _ = st.defense(u32::MAX, now);
         }
         st.reflect = Some((20, 999_999.0));
         st.poison = Some(Poison {
@@ -586,7 +582,7 @@ mod tests {
             until: 999_999.0,
         };
         let iron = Ult {
-            id: crate::skill::IRON_SHIRT,
+            id: crate::skill::SUPERMAN,
             ..fly
         };
         st.turn_on(fly);

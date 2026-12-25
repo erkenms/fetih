@@ -244,23 +244,24 @@ tab = "kung_fu"
 represent = 1
 status = 145
 levels = 5
-power = { base = 320, step = 130 }
+power = { base = 30050, step = 10 }
 percent = 100
+secs = 4
 cooldown = { base = 18000, step = -1000 }
 
-[cruel_shade]
-type = 3050
+[blood_debt]
+type = 31015
 key = "f"
-sort = 74
-target = 0
+sort = 94
+target = 2
 tab = "kung_fu"
 represent = 1
 levels = 5
-power = { base = 30012, step = 2 }
-monsters = { base = 250, step = 25 }
+power = { base = 30050, step = 10 }
 distance = 5
 percent = 100
-cooldown = { base = 16000, step = -1000 }
+secs = 4
+cooldown = { base = 18000, step = -1000 }
 
 # Warrior.
 
@@ -368,20 +369,19 @@ percent = 100
 secs = { base = 10, step = 1 }
 cooldown = { base = 110000, step = -7500 }
 
-[iron_shirt]
-type = 5100
+[challenge]
+type = 31016
 key = "t"
-market = true
 sort = 6
-target = 2
+target = 0
 tab = "kung_fu"
 represent = 1
-status = 6
 levels = 5
-power = { base = 30200, step = 25 }
+power = { base = 30040, step = 10 }
+distance = 8
 percent = 100
-secs = { base = 6, step = 1 }
-cooldown = { base = 45000, step = -2500 }
+secs = { base = 4, step = 1 }
+cooldown = { base = 18000, step = -1000 }
 
 [speed_gun]
 type = 1260
@@ -467,21 +467,19 @@ percent = 100
 secs = { base = 8, step = 1 }
 cooldown = { base = 30000, step = -1500 }
 
-[magic_defender]
-type = 11200
+[shield_wall]
+type = 31017
 key = "f"
-sort = 6
-target = 2
-tab = "magic"
+sort = 93
+target = 4
+tab = "kung_fu"
 weapon = 900
 represent = 1
 levels = 5
-power = { base = 20, step = 5 }
-range = 8
+distance = 6
 percent = 100
-secs = { base = 6, step = 1 }
-cooldown = { base = 30000, step = -1500 }
-intone = 500
+secs = { base = 4, step = 1 }
+cooldown = { base = 26000, step = -1500 }
 
 # Archer.
 
@@ -652,20 +650,22 @@ secs = 2
 times = { base = 7, step = 2 }
 percent = { base = 10, step = 2 }
 
-[intensify]
-type = 9000
+[snare]
+type = 31018
 key = "d"
-sort = 6
-target = 2
+sort = 92
+target = 4
 tab = "kung_fu"
 weapon = 500
 represent = 1
-status = 28
 levels = 5
-power = { base = 30200, step = 25 }
+power = { base = 30120, step = 20 }
+distance = 7
+range = 1
 percent = 100
-secs = 10
-cooldown = { base = 16000, step = -1000 }
+secs = 2
+times = 30
+cooldown = { base = 14000, step = -1000 }
 
 [tumble]
 type = 31012
@@ -683,20 +683,20 @@ percent = 100
 times = 3
 cooldown = { base = 12000, step = -1000 }
 
-[spirit_focus]
-type = 11670
+[recall]
+type = 31020
 key = "d"
-sort = 6
+sort = 94
 target = 2
 tab = "kung_fu"
 weapon = 613
 represent = 1
-status = 28
 levels = 5
-power = { base = 30200, step = 25 }
+power = { base = 30060, step = 10 }
 percent = 100
-secs = 10
-cooldown = { base = 16000, step = -1000 }
+secs = 6
+times = 6
+cooldown = { base = 12000, step = -1000 }
 
 [freezing_arrow]
 type = 5000
@@ -1208,18 +1208,20 @@ secs = { base = 8, step = 1 }
 cooldown = { base = 18000, step = -1000 }
 intone = 500
 
-[adrenaline_rush]
-type = 11130
+[powder_keg]
+type = 31019
 key = "f"
-sort = 6
-target = 2
+sort = 92
+target = 4
 tab = "magic"
 represent = 1
 levels = 5
-power = { base = 30130, step = 5 }
-percent = { base = 20, step = 5 }
-secs = { base = 5, step = 1 }
-cooldown = { base = 28000, step = -1500 }
+power = { base = 30220, step = 20 }
+distance = 6
+range = 4
+percent = 100
+times = 15
+cooldown = { base = 12000, step = -750 }
 
 # Taoist.
 

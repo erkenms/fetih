@@ -69,7 +69,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
     let shape = match s.sort {
         HEAL | STATUS if s.target & 2 != 0 => return None,
         HEAL | STATUS | DISPEL | ATTACK | DASH_HIT | STAR_ARROW | CRIPPLING_PALM
-        | BLACKBEARDS_RAGE | SPOOK_SORT | SHADE | LEAP_KICK => Target(reach),
+        | BLACKBEARDS_RAGE | SPOOK_SORT | LEAP_KICK => Target(reach),
         MORTAL_DRAG => Hook(reach),
         REAP => Around(reach),
         DRAGON_WHIRL => Leap { reach, radius },
@@ -94,6 +94,11 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
             width: LINE_WIDTH,
         },
         BLADE_TEMPEST | STEP => Dash(reach),
+        WALL => Line {
+            length: WALL_AHEAD,
+            width: WALL_HALF,
+        },
+        OWN if reach > 0 => Around(reach),
         DANCE => Waves(rank.times.max(1)),
         SKILL_SHOT => Line {
             length: reach as f32,
@@ -683,8 +688,10 @@ impl View {
             }
             Shape::Line { length, width } => {
                 pen.lane(hero, dir, length, width);
-                hits =
-                    blown(length as i32 * 2, width as i32).unwrap_or_else(|| line(length, width));
+                if self.sort != WALL {
+                    hits = blown(length as i32 * 2, width as i32)
+                        .unwrap_or_else(|| line(length, width));
+                }
             }
             Shape::Dash(reach) => {
                 let (actual, end) = landing(reach);
@@ -811,7 +818,7 @@ mod tests {
             half: 120.0,
         };
         assert_eq!(of("scatter"), Some(scatter));
-        for none in ["iron_shirt", "serenity", "wide_strike"] {
+        for none in ["superman", "serenity", "wide_strike"] {
             assert_eq!(of(none), None, "{none}");
         }
     }

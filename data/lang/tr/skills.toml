@@ -72,9 +72,9 @@ about = "Kalkanla: yanındaki düşmana %{share} hasar verir ve onu 2 adım geri
 name = "UçanAy"
 about = "{distance} adıma kadar uzaktaki bir düşmana %{share} hasar verirsin."
 
-[iron_shirt]
-name = "DemirGömlek"
-about = "{secs} saniye boyunca savunman %{share} olur."
+[challenge]
+name = "MeydanOkuma"
+about = "Hedef sana döner. {secs} saniye boyunca diğer herkese %{share} daha az hasar verir."
 
 [shield_block]
 name = "KalkanBloğu"
@@ -362,31 +362,31 @@ about = "Pasif yetenek. Öldürücü bir darbe seni sağ bırakır."
 
 [spirit_healing]
 name = "CanTazeleyici"
-about = "{power} CP'ni tazeler."
+about = "Son {secs} saniyede kaybettiğin CP'nin %{share} kadarını geri verir."
 
-[cruel_shade]
-name = "ZalimGölge"
-about = "Hedefin mevcut CP'sini %{share} azaltır. Canavarlara en fazla %{monsters} hasar verir."
+[blood_debt]
+name = "KanBorcu"
+about = "{secs} saniye boyunca kaybettiğin CP'yi aklında tutarsın. Sonra {distance} adım içindeki tüm düşmanlara %100 hasar ve bu CP'nin %{share} kadarıyla vurursun."
 
 [roar]
 name = "Kükre"
 about = "Sen ve {range} adım içindeki takımın {secs} saniye boyunca %{bonus} fazla hasar verirsiniz."
 
-[magic_defender]
-name = "BüyüKalkanı"
-about = "Kalkanla: sen ve {range} adım içindeki takımın {secs} saniye boyunca büyülerden %{power} az hasar alırsınız."
+[shield_wall]
+name = "KalkanDuvarı"
+about = "Kalkanla: {secs} saniyeliğine kalkanlardan bir duvar kurar. Düşmanların önünden attığı okları, büyüleri ve kancaları durdurur."
 
-[intensify]
-name = "Yoğunlaş"
-about = "Yayla: {secs} saniye içindeki ilk vuruşun %{share} hasar verir."
+[snare]
+name = "Kapan"
+about = "Yayla: {times} saniyeliğine düşmanların görmediği bir tuzak kurar. Üstüne ilk basanı {secs} saniye tutar ve %{share} hasar verir. Aynı anda 2 kapanın olabilir."
 
 [tumble]
 name = "Takla"
 about = "Fırlatma bıçağıyla: {distance} adıma kadar takla atar, sonra {range} adım içindeki en yakın {times} düşmana birer bıçak fırlatıp %{share} hasar verirsin."
 
-[spirit_focus]
-name = "RuhOdağı"
-about = "Fırlatma bıçağıyla: {secs} saniye içindeki ilk vuruşun %{share} hasar verir."
+[recall]
+name = "GeriÇağır"
+about = "Fırlatma bıçağıyla: attığın son {times} bıçak {secs} saniye yerde kalır. Onları geri çağır: her biri yolundaki düşmanları %{share} hasarla keser."
 
 [freezing_arrow]
 name = "DondurucuOk"
@@ -416,9 +416,9 @@ about = "{distance} adıma kadar uzaktaki bir hedefe sıçrarsın. Düşman %{sh
 name = "Kraken'inİntikamı"
 about = "Nişan aldığın yerin {range} adım çevresindeki tüm düşmanlara {secs} saniyeliğine KaraLeke bırakır."
 
-[adrenaline_rush]
-name = "AdrenalinPatlaması"
-about = "{secs} saniye boyunca daha hızlı hareket eder ve vurursun. Hasar aldığında da %{percent} şansla KartalGözü'nün bekleme süresi sıfırlanır."
+[powder_keg]
+name = "BarutFıçısı"
+about = "{times} saniyeliğine bir fıçı bırakır. KartalGözü ya da bir bombayla vur: {range} adım içindeki tüm düşmanlara %{share} hasar verir ve onları savurur. KartalGözü hemen yeniden hazır olur."
 
 [fire_of_hell]
 name = "CehennemAteşi"

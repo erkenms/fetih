@@ -89,11 +89,25 @@ pub fn dash_paces(from: Vec2, aim: Vec2, distance: i32) -> i32 {
 /// beside the one aimed at, foe or friend.
 pub const STEP: u32 = 90;
 pub const LEAP_KICK: u32 = 91;
+/// Our own: what is set down where it is aimed, a wall raised toward there, and what its caster
+/// does by itself.
+pub const SET: u32 = 92;
+pub const WALL: u32 = 93;
+pub const OWN: u32 = 94;
 pub const SHADOW_STEP: u32 = 31010;
 pub const FLYING_KICK: u32 = 31011;
 pub const TUMBLE: u32 = 31012;
 pub const FLAME_STEP: u32 = 31013;
 pub const TIDE: u32 = 31014;
+/// Its `Status::buffs` share is the life lost since.
+pub const BLOOD_DEBT: u32 = 31015;
+pub const CHALLENGE: u32 = 31016;
+pub const SHIELD_WALL: u32 = 31017;
+pub const SNARE: u32 = 31018;
+pub const POWDER_KEG: u32 = 31019;
+/// Its knives lie where they fell until called.
+pub const RECALL: u32 = 31020;
+pub const SPIRIT_HEALING: u32 = 1190;
 /// How far Shadow Step's shadow calls its ninja back from.
 pub const SHADOW_REACH: i32 = 18;
 /// How far past where a step lands it still hits, and either side, in cells.
@@ -101,6 +115,29 @@ pub const STEP_REACH: f32 = 1.0;
 pub const STEP_WIDTH: f32 = 1.8;
 pub const KICK_PUSH: i32 = 3;
 pub const TIDE_PUSH: i32 = 4;
+
+pub const KEG_PUSH: i32 = 4;
+/// How near a keg a shot must land to set it off, in cells.
+pub const KEG_REACH: i32 = 1;
+/// How far ahead of its warrior the middle of a Shield Wall stands, and how far to either side it
+/// goes, in cells.
+pub const WALL_AHEAD: f32 = 2.0;
+pub const WALL_HALF: f32 = 3.0;
+/// A blow from nearer than this goes past a wall.
+pub const WALL_PAST: i32 = 3;
+
+/// Whether what goes `from` one place `to` another meets the front of the wall that stands at
+/// `middle`, facing `toward`.
+pub fn walled(middle: Vec2, toward: Vec2, from: Vec2, to: Vec2) -> bool {
+    let [a, b] = [from, to].map(|at| (at - middle).dot(toward));
+    let across = from.lerp(to, a / (a - b)) - middle;
+    a > 0.0 && b <= 0.0 && across.perp_dot(toward).abs() <= WALL_HALF
+}
+
+/// Whether the server alone says whom it reaches.
+pub fn untold(sort: u32) -> bool {
+    matches!(sort, STEP | LEAP_KICK | SET | WALL | OWN)
+}
 
 pub fn dashes(sort: u32) -> bool {
     matches!(sort, BLADE_TEMPEST | DRAGON_WHIRL | STEP)
@@ -139,7 +176,6 @@ pub const SHADOW_SKILL: u32 = 11620;
 pub const MORTAL_WOUND: u32 = 11660;
 pub const BLOODY_SCYTHE: u32 = 11170;
 pub const INVISIBILITY: u32 = 1075;
-pub const IRON_SHIRT: u32 = 5100;
 pub const SUPERMAN: u32 = 1025;
 pub const SCENT_SWORD: u32 = 1046;
 pub const CYCLONE: u32 = 1110;
@@ -164,7 +200,6 @@ pub const EAGLE_EYE: u32 = 11030;
 pub const CANNON_BARRAGE_ID: u32 = 11050;
 pub const BLACKBEARDS_RAGE_ID: u32 = 11060;
 pub const BLACK_SPOT_ID: u32 = 11120;
-pub const ADRENALINE_ID: u32 = 11130;
 pub const SWING_MS: f64 = 1000.0;
 pub const HASTE_SWING_SCALE: f64 = 0.7;
 const CAST_GAP_MS: f64 = 800.0;
@@ -276,24 +311,15 @@ pub const CONE: f32 = 60.0;
 pub const PRAY: u32 = 1100;
 /// Keeps a dead hero from rising and its ghost from moving.
 pub const SOUL_SHACKLE: u32 = 10405;
-/// Takes a share of the life its target has left.
-pub const SHADE: u32 = 74;
 /// Black Spots on all round where it lands.
 pub const KRAKENS_REVENGE: u32 = 62;
 pub const ROAR: u32 = 1040;
-pub const MAGIC_DEFENDER: u32 = 11200;
-/// The next blow hits this much harder.
-pub const INTENSIFY: u32 = 9000;
-pub const SPIRIT_FOCUS: u32 = 11670;
 pub const SHADOW_CLONE: u32 = 12090;
 
 /// Whether it leaves a `Status::buffs` on those it is for: its caster, or with a `range` its
 /// team too.
 pub fn buffs(id: u32) -> bool {
-    matches!(
-        id,
-        ROAR | MAGIC_DEFENDER | INTENSIFY | SPIRIT_FOCUS | SHADOW_CLONE | ADRENALINE_ID
-    )
+    matches!(id, ROAR | SHADOW_CLONE)
 }
 
 /// What a skill that `buffs` gives, in percent.
@@ -387,6 +413,7 @@ pub fn directional(sort: u32) -> bool {
             | RADIANT_PALM
             | BLADE_TEMPEST
             | STEP
+            | WALL
             | CROSS
             | DANCE
             | SKILL_SHOT
@@ -406,6 +433,7 @@ pub fn placed(s: &data::Skill) -> bool {
             | CANNON_BARRAGE
             | DRAGON_WHIRL
             | KRAKENS_REVENGE
+            | SET
     ) || s.sort == AREA && s.target & AT_CELL != 0
 }
 

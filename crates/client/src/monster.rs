@@ -159,6 +159,7 @@ pub struct Monster {
     pub numbers: Vec<ZoomNum>,
     pub poison: Option<Poison>,
     pub black_spot_until: f64,
+    pub dared_until: f64,
     pub bubble: Option<(String, f64)>,
     ready_until: f64,
     /// When the server last walked it, and when its next step should then come in.
@@ -225,6 +226,7 @@ impl Monster {
             numbers: Vec::new(),
             poison: None,
             black_spot_until: 0.0,
+            dared_until: 0.0,
             bubble: None,
             ready_until: 0.0,
             walked_at: f64::NEG_INFINITY,

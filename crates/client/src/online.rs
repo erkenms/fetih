@@ -951,7 +951,7 @@ impl Game {
     /// Whether `spell` is one that comes of itself: its hero never foresaw it.
     fn unasked(&self, spell: Option<(u32, usize)>) -> bool {
         let magic = spell.and_then(|(id, _)| self.ui.magics.get(&id));
-        magic.is_some_and(|m| m.passive() || matches!(m.sort, skill::STEP | skill::LEAP_KICK))
+        magic.is_some_and(|m| m.passive() || skill::untold(m.sort))
     }
 
     /// Shows the cast of the hero `by`, or one `leg` of it alone: from where, how much later, and
@@ -1011,9 +1011,10 @@ impl Game {
                 };
                 let knife = weapon / 1000 == rules::gear::KNIFE;
                 let pose = hero.pose(start, model, &self.db);
-                let origin = model
+                let grip = model
                     .weapon_grip(&pose, !knife)
-                    .unwrap_or(from - Vec2::Y * (pose.lift + 60.0));
+                    .filter(|_| skill != skill::RECALL);
+                let origin = grip.unwrap_or(from - Vec2::Y * (pose.lift + 60.0));
                 arrows.push(crate::Arrow {
                     target,
                     from,
@@ -1047,7 +1048,7 @@ impl Game {
             if let Some(way) = way {
                 if skill == skill::SHADOW_STEP {
                     let pose = p.hero.pose(now, &mut p.model, &self.db);
-                    self.puffs.push((pose.feet, now));
+                    self.puffs.push((crate::SMOKE, pose.feet, now));
                     self.combo_images
                         .push((by, pose, now, crate::SHADOW_MS, false));
                 }
@@ -1653,6 +1654,7 @@ impl Game {
                 let m = &mut self.monsters[i];
                 match impact {
                     SkillImpact::Mark(secs) => m.black_spot_until = until(secs),
+                    SkillImpact::Dare { secs, .. } => m.dared_until = until(secs),
                     SkillImpact::Poison {
                         share, step, times, ..
                     } => {
@@ -1716,6 +1718,28 @@ impl Game {
                     type_id,
                     cell: IVec2::from_array(cell),
                 });
+            }
+            Down::Placed {
+                id,
+                by,
+                skill,
+                cell,
+                toward,
+                gear,
+            } => self.placed.push(crate::Placed {
+                id,
+                by,
+                skill,
+                cell: IVec2::from_array(cell),
+                toward: Vec2::from_array(toward),
+                gear,
+                since: now,
+            }),
+            Down::Unplaced { id, spent } => {
+                if let Some(i) = self.placed.iter().position(|p| p.id == id) {
+                    let placed = self.placed.remove(i);
+                    self.unplaced(&placed, spent, now);
+                }
             }
             Down::GroundGone(id) => self.ground.retain(|item| item.id != id),
             Down::Dropped(id) => self.sound.drop_item(&self.vfs, id),

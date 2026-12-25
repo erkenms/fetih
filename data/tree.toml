@@ -2719,14 +2719,14 @@ for = "intern_archer"
 at = [-1185, -3065]
 links = ["archer_knives"]
 
-[intensify]
-skill = "intensify"
+[snare]
+skill = "snare"
 for = "intern_archer"
 at = [-1702, -2815]
 links = ["fly"]
 
-[spirit_focus]
-skill = "spirit_focus"
+[recall]
+skill = "recall"
 for = "intern_archer"
 at = [-945, -3131]
 links = ["archer_knives"]
@@ -2910,8 +2910,8 @@ for = "intern_trojan"
 at = [2956, -1165]
 links = ["trojan_core"]
 
-[cruel_shade]
-skill = "cruel_shade"
+[blood_debt]
+skill = "blood_debt"
 for = "intern_trojan"
 at = [3076, -795]
 links = ["trojan_core"]
@@ -2989,8 +2989,8 @@ for = "intern_pirate"
 at = [2483, 1079]
 links = ["eagle_eye"]
 
-[adrenaline_rush]
-skill = "adrenaline_rush"
+[powder_keg]
+skill = "powder_keg"
 for = "intern_pirate"
 at = [2695, 1082]
 links = ["black_spot"]
@@ -3112,8 +3112,8 @@ give = { defense_percent = 8, block = 3 }
 at = [602, 2830]
 links = ["charging_vortex"]
 
-[iron_shirt]
-skill = "iron_shirt"
+[challenge]
+skill = "challenge"
 for = "intern_warrior"
 at = [456, 3031]
 links = ["warrior_core", "reflect"]
@@ -3130,18 +3130,18 @@ for = "intern_warrior"
 at = [891, 3204]
 links = ["superman"]
 
-[magic_defender]
-skill = "magic_defender"
+[shield_wall]
+skill = "shield_wall"
 for = "intern_warrior"
 at = [277, 3277]
-links = ["iron_shirt"]
+links = ["challenge"]
 
 [warrior_crown]
 for = "intern_warrior"
 kind = "notable"
 give = { damage_reduction = 4, immunity = 6, detoxication = 15 }
 at = [482, 3253]
-links = ["iron_shirt"]
+links = ["challenge"]
 
 [warrior_beyond]
 for = "intern_warrior"

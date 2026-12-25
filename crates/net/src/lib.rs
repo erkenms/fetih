@@ -622,6 +622,11 @@ pub enum SkillImpact {
         secs: u32,
         disarm: bool,
     },
+    /// Made to turn on whom it is by, and to hurt others `share` percent less.
+    Dare {
+        share: u32,
+        secs: u32,
+    },
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -1078,7 +1083,8 @@ pub struct Effects {
     pub disarmed: bool,
     pub reflect: bool,
     pub barrier: bool,
-    pub defender: bool,
+    pub dared: bool,
+    pub debt: bool,
     pub clone: bool,
     pub shackled: bool,
     /// It prays for Lucky Time, or stands by one who does.
@@ -1101,7 +1107,8 @@ impl Effects {
             disarmed: now < st.disarmed_until,
             reflect: st.reflect(now).is_some(),
             barrier: st.barrier(now).is_some(),
-            defender: st.buff(MAGIC_DEFENDER, now).is_some(),
+            dared: st.dared.is_some_and(|(.., until)| now < until),
+            debt: st.buff(BLOOD_DEBT, now).is_some(),
             clone: st.buff(SHADOW_CLONE, now).is_some(),
             shackled: st.shackled(now),
             prays: st.luck.prays(),
@@ -1461,6 +1468,21 @@ pub enum Down {
         target: Target,
         delay: f64,
         gear: Option<[u32; 2]>,
+    },
+    /// Hero `by`'s `skill` left something on the ground: a wall facing `toward`, a trap, a keg,
+    /// or the knife `gear`.
+    Placed {
+        id: u32,
+        by: u32,
+        skill: u32,
+        cell: Cell,
+        toward: Point,
+        gear: u32,
+    },
+    /// It is gone; `spent` if it did its work.
+    Unplaced {
+        id: u32,
+        spent: bool,
     },
     /// The hero's life, mana, level and experience.
     Vitals {

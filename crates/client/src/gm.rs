@@ -2234,14 +2234,14 @@ mod tests {
                 && game.hero.skills.iter().all(|s| s.level == 0)
         );
         // The skill row is the bow's: Rapid Fire, Scatter, Star Arrow, Arrow Rain, Fly,
-        // Intensify, Freezing Arrow.
+        // Snare, Freezing Arrow.
         let row = [
             "rapid_fire",
             "scatter",
             "star_arrow",
             "arrow_rain",
             "fly",
-            "intensify",
+            "snare",
             "freezing_arrow",
         ];
         let row = row.map(|key| Some(data::get().skills[key].kind));

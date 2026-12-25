@@ -772,6 +772,9 @@ pub struct World {
     rng: u32,
     /// Blows and spells on their way, and when they land.
     pending: Vec<(f64, fight::Pending)>,
+    /// What skills left on the ground.
+    placed: Vec<fight::Placed>,
+    next_placed: u32,
     /// When teams next hear how their members are.
     teams_due: f64,
     /// Aides fallen on a map since their king last came.
@@ -862,6 +865,8 @@ impl World {
             next_monster: 1,
             rng: 0x2537,
             pending: Vec::new(),
+            placed: Vec::new(),
+            next_placed: 0,
             teams_due: 0.0,
             fallen: HashMap::new(),
             start: Instant::now(),

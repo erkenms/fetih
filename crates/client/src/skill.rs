@@ -39,7 +39,6 @@ pub const FATAL_DIGITS: [&str; 10] = [
 pub fn ult_effect(id: u32) -> Option<&'static str> {
     match id {
         SUPERMAN => Some("SuperSoldier"),
-        IRON_SHIRT => Some("BodyShield"),
         CYCLONE | SUPER_CYCLONE => Some("Tornado"),
         SHURIKEN_VORTEX => Some("cyclonehandcycle"),
         FATAL_STRIKE => Some("endurexpstate"),
@@ -49,7 +48,13 @@ pub fn ult_effect(id: u32) -> Option<&'static str> {
 }
 
 /// Pictures of skills no longer in the game, for those that shared one with another.
-pub const PICTURES: [(u32, &str); 13] = [
+pub const PICTURES: [(u32, &str); 19] = [
+    (BLOOD_DEBT, "data/main/xpskilltype3.dds"),
+    (CHALLENGE, "data/main/magicskilltype12050.dds"),
+    (SHIELD_WALL, "data/main/magicskilltype11160.dds"),
+    (SNARE, "data/main/xpskilltype4.dds"),
+    (POWDER_KEG, "data/main/magicskilltype11130.dds"),
+    (RECALL, "data/main/magicskilltype11670.dds"),
     (SHADOW_STEP, "data/main/magicskilltype11620.dds"),
     (FLYING_KICK, "data/main/xpskilltype2.dds"),
     (TUMBLE, "data/main/skill1280.dds"),
@@ -227,6 +232,36 @@ fn dress(id: u32, art: &mut Art) {
             "sound/water.wav",
             "halo_shui_fir",
             "sound/magic014.wav",
+        ),
+        BLOOD_DEBT => (
+            903,
+            "",
+            "sound/forceaura_03.wav",
+            "zf2-e112",
+            "sound/sunder.wav",
+        ),
+        CHALLENGE => (
+            903,
+            "",
+            "sound/ferocitytiger.wav",
+            "wumo_dxap",
+            "sound/drum2.wav",
+        ),
+        SHIELD_WALL => (903, "", "sound/Shieldparry.wav", "", ""),
+        SNARE => (
+            130,
+            "",
+            "sound/dropequip.wav",
+            "wssfs_app",
+            "sound/wssfs_app.wav",
+        ),
+        POWDER_KEG => (927, "", "sound/dropitem.wav", "Rab_Est_acc", ""),
+        RECALL => (
+            401,
+            "",
+            "sound/handcasting.wav",
+            "sou_swo_stb",
+            "sound/tknife_m01.wav",
         ),
         _ => return,
     };

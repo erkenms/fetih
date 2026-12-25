@@ -73,9 +73,9 @@ about = "With a shield: strike an enemy beside you for {share}% damage and knock
 name = "FlyingMoon"
 about = "Strike an enemy up to {distance} paces away for {share}% damage."
 
-[iron_shirt]
-name = "IronShirt"
-about = "Your defense is {share}% for {secs} seconds."
+[challenge]
+name = "Challenge"
+about = "The target turns on you. For {secs} seconds it deals {share}% less damage to all others."
 
 [shield_block]
 name = "ShieldBlock"
@@ -363,31 +363,31 @@ about = "Passive. A killing blow leaves you alive."
 
 [spirit_healing]
 name = "SpiritHealing"
-about = "Recovers {power} of your HP."
+about = "Gives back {share}% of the HP you lost in the last {secs} seconds."
 
-[cruel_shade]
-name = "CruelShade"
-about = "Takes {share}% of the target's current HP. From a monster, at most {monsters}% damage."
+[blood_debt]
+name = "BloodDebt"
+about = "For {secs} seconds you remember the HP you lose. Then you strike all enemies within {distance} paces for 100% damage, plus {share}% of that HP."
 
 [roar]
 name = "Roar"
 about = "You and your team within {range} paces deal {bonus}% more damage for {secs} seconds."
 
-[magic_defender]
-name = "MagicDefender"
-about = "With a shield: you and your team within {range} paces take {power}% less damage from magic for {secs} seconds."
+[shield_wall]
+name = "ShieldWall"
+about = "With a shield: raises a wall of shields for {secs} seconds. It stops the arrows, spells and hooks that enemies send through it from its front."
 
-[intensify]
-name = "Intensify"
-about = "With a bow: your next blow within {secs} seconds deals {share}% damage."
+[snare]
+name = "Snare"
+about = "With a bow: sets a trap that enemies do not see, for {times} seconds. It holds the first to step on it for {secs} seconds and deals {share}% damage. You can have 2."
 
 [tumble]
 name = "Tumble"
 about = "With a throwing knife: roll up to {distance} paces, then throw a knife at each of the {times} nearest enemies within {range} paces for {share}% damage."
 
-[spirit_focus]
-name = "SpiritFocus"
-about = "With a throwing knife: your next blow within {secs} seconds deals {share}% damage."
+[recall]
+name = "Recall"
+about = "With a throwing knife: your last {times} thrown knives stay on the ground for {secs} seconds. Call them back: each cuts the enemies on its way for {share}% damage."
 
 [freezing_arrow]
 name = "FreezingArrow"
@@ -417,9 +417,9 @@ about = "Leap to a target up to {distance} paces away. An enemy takes {share}% d
 name = "Kraken'sRevenge"
 about = "Puts a Black Spot on all enemies within {range} paces of where you aim, for {secs} seconds."
 
-[adrenaline_rush]
-name = "AdrenalineRush"
-about = "You move and strike faster for {secs} seconds. When you take damage, you also have a {percent}% chance to end the cooldown of EagleEye."
+[powder_keg]
+name = "PowderKeg"
+about = "Sets down a keg for {times} seconds. Hit it with EagleEye or a bomb: it blasts all enemies within {range} paces for {share}% damage and throws them back. EagleEye is then ready again."
 
 [fire_of_hell]
 name = "FireofHell"
