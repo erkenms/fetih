@@ -110,7 +110,7 @@ const BAR_DOWN: &str = "art/hero_bar_down.png";
 const BAR_PIECE: f32 = 240.0;
 /// Into the game the shut bars part off the screen, the dark beyond them too: how long, and
 /// how far past their places.
-const REVEAL_MS: f64 = 900.0;
+const REVEAL_MS: f64 = 750.0;
 const GONE: (f32, f32) = (-200.0, 200.0);
 /// Far enough past the stage's top and bottom that the dark covers any window.
 const BEYOND: f32 = 2000.0;
@@ -351,6 +351,9 @@ impl Select {
     /// The shut bars part into the game, which shows between them.
     pub fn reveal(&mut self, now: f64) {
         self.revealed.get_or_insert(now);
+        self.heroes.clear();
+        self.models.clear();
+        self.hops.clear();
     }
 
     /// Where on the stage the hero going in stood when the bars shut, if it came from a
@@ -562,9 +565,9 @@ impl Select {
     /// Sends the chosen hero in at once, its gesture and the bars closing over the game
     /// loading, or makes one on an empty platform.
     fn go(&mut self, now: f64) -> Outcome {
-        self.panel.clicked = true;
         self.panel.clear_note();
         let Some(hero) = self.hero(self.chosen) else {
+            self.panel.clicked = true;
             return Outcome::Create;
         };
         let name = hero.name.clone();
@@ -634,12 +637,8 @@ impl Select {
     fn bars(&self, now: f64) -> (f32, f32) {
         if let Some(at) = self.revealed {
             let t = ((now - at) / REVEAL_MS).clamp(0.0, 1.0) as f32;
-            // Slow to give, then fast, then easing off the screen.
-            let t = if t < 0.5 {
-                4.0 * t * t * t
-            } else {
-                1.0 - (2.0 - 2.0 * t).powi(3) / 2.0
-            };
+            // Smooth cosine ease-in-out: parts cleanly right away without a slow dead zone.
+            let t = 0.5 * (1.0 - (std::f32::consts::PI * t).cos());
             let (up, down) = SHUT;
             return (up + (GONE.0 - up) * t, down + (GONE.1 - down) * t);
         }
@@ -730,21 +729,41 @@ impl Select {
         let (up, down) = self.bars(now);
         if self.revealed.is_none() {
             pen.stretch("", [left, -BEYOND, width, 768.0 + 2.0 * BEYOND], 1.0);
-            // Under the opening too, so they're loaded when the bars part.
-            Self::draw_sky(&mut pen, span);
-            self.draw_heroes(&mut pen, now);
-            if let Some(frame) = self.opening_frame(&mut pen, now) {
-                Self::draw_opening(&mut pen, &frame, span);
-                self.sizes = sizes;
-                return;
+            if !self.shut(now) {
+                // Under the opening too, so they're loaded when the bars part.
+                Self::draw_sky(&mut pen, span);
+                self.draw_heroes(&mut pen, now);
+                if let Some(frame) = self.opening_frame(&mut pen, now) {
+                    Self::draw_opening(&mut pen, &frame, span);
+                    self.sizes = sizes;
+                    return;
+                }
             }
         }
         draw_bars(&mut pen, span, up, down);
-        self.panel
-            .draw(&mut pen, &self.font, Self::low(), down, now, self.opened);
+        // Fade the panel out as the bars close so it never peeks behind the dragon or rides
+        // back across the game when the bars part.
+        let panel_alpha = if self.revealed.is_some() {
+            0.0
+        } else if let Some(going) = &self.going {
+            1.0 - ((now - going.closes) / (CLOSE_MS * 0.5)).clamp(0.0, 1.0) as f32
+        } else {
+            1.0
+        };
+        self.panel.draw(
+            &mut pen,
+            &self.font,
+            Self::low(),
+            down,
+            now,
+            self.opened,
+            panel_alpha,
+        );
         draw_dragon(&mut pen, up);
-        // Big, so asked for before the creation screens open.
-        pen.size(crate::create::LANDSCAPE);
+        // Big, so asked for before the creation screens open (not while entering the game).
+        if self.going.is_none() && self.revealed.is_none() {
+            pen.size(crate::create::LANDSCAPE);
+        }
         self.sizes = sizes;
     }
 
@@ -995,6 +1014,9 @@ pub struct Curtain {
     pub title: Option<Sound>,
     shut_since: Option<f64>,
     settled_since: Option<f64>,
+    /// 0: not warmed, 1: textures requested, 2: settled, 3: 1-frame hidden GPU/audio pre-warm,
+    /// 4: parting.
+    warm: u8,
 }
 
 /// How long nothing must load, the bars shut, before they part; and the most they wait.
@@ -1010,6 +1032,7 @@ impl Curtain {
             title: None,
             shut_since: None,
             settled_since: None,
+            warm: 0,
         }
     }
 
@@ -1018,10 +1041,38 @@ impl Curtain {
         self.select.revealed.is_some()
     }
 
+    /// Whether the hidden game scene and audio should run their one-frame pre-warm behind the
+    /// shut bars so the first frame of parting never stutters.
+    pub fn warming(&self) -> bool {
+        self.warm == 3
+    }
+
+    /// Whether the hidden game scene should build this frame to request textures before parting.
+    pub fn needs_warm(&mut self, loading: usize) -> bool {
+        if self.open() || self.warming() {
+            return true;
+        }
+        if self.warm == 0 {
+            self.warm = 1;
+            return true;
+        }
+        if self.warm == 1 && loading == 0 {
+            self.warm = 2;
+            return true;
+        }
+        false
+    }
+
     /// Steps it to the game's `now`, `loading` textures still to come; false once the bars
     /// are off the screen.
     pub fn update(&mut self, now: f64, loading: usize) -> bool {
         let t = now + self.shift;
+        if self.warm == 3 {
+            self.warm = 4;
+            self.select.reveal(t);
+            self.title = None;
+            return !self.select.revealed(t);
+        }
         let settled = match loading {
             0 => *self.settled_since.get_or_insert(t),
             _ => {
@@ -1032,8 +1083,7 @@ impl Curtain {
         if self.select.shut(t) && !self.open() {
             let shut = *self.shut_since.get_or_insert(t);
             if t - settled >= SETTLE_MS || t - shut >= WAIT_MS {
-                self.select.reveal(t);
-                self.title = None;
+                self.warm = 3;
             }
         }
         !self.select.revealed(t)

@@ -837,8 +837,8 @@ const UI_MIN_WIDTH: f32 = 850.0;
 /// The world shows `WORLD_HEIGHT` of its pixels top to bottom at zoom 1, on any screen.
 const WORLD_HEIGHT: f32 = 900.0;
 
-/// The camera's way from where the hero stood on its platform, as big as it was there, to the
-/// hero: a hold as the bars part, then the glide.
+/// The camera's way from where the hero stood on its platform to the hero: a brief hold as the
+/// bars begin to part, then a smooth pan at the game's own zoom.
 struct Glide {
     /// Where the hero stood on the first screen's stage.
     feet: Vec2,
@@ -848,8 +848,8 @@ struct Glide {
     done: f32,
 }
 
-const GLIDE_HOLD_MS: f64 = 600.0;
-const GLIDE_MS: f64 = 1600.0;
+const GLIDE_HOLD_MS: f64 = 200.0;
+const GLIDE_MS: f64 = 1200.0;
 
 fn ui_scale((width, height): (u32, u32), percent: u8) -> f32 {
     let tall = (height as f32 / UI_HEIGHT * f32::from(percent) / 5.0).round();
@@ -3532,9 +3532,15 @@ impl Game {
             self.foe = None;
             self.spell = None;
         }
-        // The game's music starts as the bars part.
-        if self.curtain.as_ref().is_none_or(select::Curtain::open) {
+        // Pre-warm the map's music on the hidden warm-up frame so parting never stalls on MP3 I/O.
+        if self
+            .curtain
+            .as_ref()
+            .is_none_or(|c| c.open() || c.warming())
+        {
             self.sound.update(&self.vfs, self.hero.cell, now);
+        }
+        if self.curtain.as_ref().is_none_or(select::Curtain::open) {
             self.region_title.update(self.hero.cell, now);
             let arriving = self.front_strength(now);
             let (wind, strength) = match &self.front {
@@ -3848,11 +3854,18 @@ impl Game {
     }
 
     /// What a view shows, from the back: the scene and the curtain's by their own `cameras`.
+    /// While the bars are shut, only the curtain is drawn so the hidden game layers cost nothing.
     fn layers<'a>(
         &'a self,
         (camera, curtain): &'a (&'a Camera, Option<Camera>),
         ui: &'a Camera,
     ) -> Vec<(&'a Camera, &'a Frame)> {
+        if let Some((cam, c)) = curtain.as_ref().zip(self.curtain.as_ref())
+            && !c.open()
+            && !c.warming()
+        {
+            return vec![(cam, c.frame())];
+        }
         let mut layers = vec![
             (*camera, &self.frame),
             (ui, &self.ui_frame),
@@ -3890,24 +3903,22 @@ impl Game {
         let w = &self.world;
         let ground_min = w.tile_origin;
         let ground_max = ground_min + Vec2::new(w.tiles_w as f32, w.tiles_h as f32) * w.tile_px;
-        let origin = ((self.hero.pos - Vec2::new(0.0, 50.0 - self.shake) - view / 2.0) * scale)
-            .round()
-            .min(((ground_max - view) * scale).floor())
-            .max((ground_min * scale).ceil())
-            / scale;
+        let clamp = |at: Vec2| {
+            (at * scale)
+                .round()
+                .min(((ground_max - view) * scale).floor())
+                .max((ground_min * scale).ceil())
+                / scale
+        };
+        let origin = clamp(self.hero.pos - Vec2::new(0.0, 50.0 - self.shake) - view / 2.0);
         let Some(g) = &self.glide else {
             return Camera { origin, scale };
         };
-        // From the hero's feet on the platform, at the size the first screen drew it.
+        // Pan from where the hero's feet stood on its platform, keeping the game's own zoom.
         let (stage, _) = create::Creation::view(size);
-        let from = (
-            (g.feet - stage.origin) * stage.scale,
-            stage.scale * create::STAGE.y / WORLD_HEIGHT,
-        );
-        let to = ((self.hero.pos - origin) * scale, scale);
-        let feet = from.0.lerp(to.0, g.done);
-        let scale = from.1 + (to.1 - from.1) * g.done;
-        let origin = ((self.hero.pos * scale - feet).round()) / scale;
+        let from_feet = (g.feet - stage.origin) * stage.scale;
+        let from = clamp(self.hero.pos - from_feet / scale);
+        let origin = clamp(from.lerp(origin, g.done));
         Camera { origin, scale }
     }
 
@@ -8462,7 +8473,14 @@ impl App {
         let size = (s.config.width, s.config.height);
         self.game.set_mouse(self.mouse, size);
         let camera = self.game.camera(size);
-        self.game.build_view(&mut s.gfx, &camera, size, now);
+        let build = self
+            .game
+            .curtain
+            .as_mut()
+            .is_none_or(|c| c.needs_warm(s.gfx.loading()));
+        if build {
+            self.game.build_view(&mut s.gfx, &camera, size, now);
+        }
         let cursor = self.game.pointer_frame(&camera, now);
         if s.cursor != cursor {
             match cursor {

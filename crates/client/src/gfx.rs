@@ -1548,6 +1548,12 @@ struct WetBlocks {
     wet: Vec<bool>,
 }
 
+static NEXT_GLYPH_ATLAS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+
+fn next_glyph_atlas() -> u32 {
+    NEXT_GLYPH_ATLAS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
 struct GlyphAtlas {
     /// Counts the times it filled up and was begun anew.
     age: u32,
@@ -2268,7 +2274,7 @@ impl Gfx {
             finished: false,
             look: Graphics::default(),
             glyphs: GlyphAtlas {
-                age: 0,
+                age: next_glyph_atlas(),
                 tex: atlas,
                 rects: HashMap::new(),
                 x: 1,
@@ -2355,7 +2361,7 @@ impl Gfx {
         }
         if a.y + height + 1 > ATLAS_SIZE {
             a.rects.clear();
-            a.age += 1;
+            a.age = next_glyph_atlas();
             (a.x, a.y, a.row_h) = (1, 1, 0);
         }
         let (x, y) = (a.x, a.y);

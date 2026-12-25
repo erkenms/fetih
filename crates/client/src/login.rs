@@ -235,12 +235,25 @@ impl Panel {
     }
 
     /// Draws the panel `down` below its place, through `low`; `opened` times the caret.
-    pub fn draw(&self, pen: &mut Pen, font: &Font, low: Low, down: f32, now: f64, opened: f64) {
+    pub fn draw(
+        &self,
+        pen: &mut Pen,
+        font: &Font,
+        low: Low,
+        down: f32,
+        now: f64,
+        opened: f64,
+        alpha: f32,
+    ) {
+        if alpha <= 0.0 {
+            return;
+        }
+        let fade = |[r, g, b, a]: [f32; 4]| [r, g, b, a * alpha];
         let k = low.scale;
         let at = |r: [f32; 4]| low.rect([r[0], r[1] + down, r[2], r[3]]);
         let p = low.point(PANEL + Vec2::new(0.0, down));
         let size = PANEL_SIZE * k;
-        pen.stretch(PANEL_ART, [p.x, p.y, size.x, size.y], 1.0);
+        pen.stretch(PANEL_ART, [p.x, p.y, size.x, size.y], alpha);
         let server = data::text("server_name");
         let hidden = |s: &str| "•".repeat(s.chars().count());
         let dots = hidden(&self.password.text);
@@ -267,18 +280,18 @@ impl Panel {
             let room = (LABEL_RIGHT - LABEL_LEFT) * k;
             let fit = size * (room / font.width(label, size)).min(1.0);
             let lx = edge - font.width(label, fit);
-            pen.text(font, label, Vec2::new(lx, ly), fit, GOLD);
+            pen.text(font, label, Vec2::new(lx, ly), fit, fade(GOLD));
             // As much of what's typed as fits, its start first unless the caret is further.
             let room = w - 10.0 * k;
             let caret = if focused { caret } else { 0 };
             let shown = font.window(text, caret, size, room);
             let from = shown.start;
             let pos = Vec2::new(x + 4.0 * k, ly);
-            pen.text(font, &text[shown], pos, size, INK);
+            pen.text(font, &text[shown], pos, size, fade(INK));
             if focused && ((now - opened) / 500.0) as i64 % 2 == 0 {
                 let caret = pos.x + font.width(&text[from..caret], size) + 1.0;
                 let bar = Vec2::new(1.0, h - 10.0 * k);
-                (pen.f).quad("white", Vec2::new(caret, y + 5.0 * k), bar, WHOLE, INK);
+                (pen.f).quad("white", Vec2::new(caret, y + 5.0 * k), bar, WHOLE, fade(INK));
             }
         }
         let over = self.hit(self.mouse);
@@ -293,7 +306,7 @@ impl Panel {
             let picture = format!("data/login/flash/{name}{look}.png");
             let [x, y, _, _] = at(r);
             if let Some(size) = pen.size(&picture) {
-                pen.stretch(&picture, [x, y, size.x * k, size.y * k], 1.0);
+                pen.stretch(&picture, [x, y, size.x * k, size.y * k], alpha);
             }
         }
         let mut words = vec![(Hit::Language, LANGUAGE, data::lang().name())];
@@ -308,7 +321,7 @@ impl Panel {
             let x = x + (w - font.width(word, size)) * along;
             let pos = Vec2::new(x, y + h / 2.0 - 9.0 * k);
             let ink = if over == Some(hit) { INK } else { GOLD };
-            pen.text(font, word, pos, size, ink);
+            pen.text(font, word, pos, size, fade(ink));
         }
         // The movie's tips for its two buttons, over them.
         let tip = match over {
@@ -322,12 +335,12 @@ impl Panel {
             let [x, y, w, _] = at(r);
             let tw = font.width(tip, 13.0) + 12.0;
             let at = Vec2::new(x + w / 2.0 - tw / 2.0, y - 24.0);
-            pen.stretch("", [at.x, at.y, tw, 20.0], 0.75);
-            pen.text(font, tip, at + Vec2::new(6.0, 2.0), 13.0, INK);
+            pen.stretch("", [at.x, at.y, tw, 20.0], 0.75 * alpha);
+            pen.text(font, tip, at + Vec2::new(6.0, 2.0), 13.0, fade(INK));
         }
         if !self.note.is_empty() {
             let note = net::Line::new(&*self.note).say();
-            pen.paragraphs(font, &note, at(NOTE), TEXT * k, GOLD, true);
+            pen.paragraphs(font, &note, at(NOTE), TEXT * k, fade(GOLD), true);
         }
     }
 }
