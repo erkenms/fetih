@@ -1,7 +1,7 @@
 //! Playing on a server: the connection, the other heroes, and the server's monsters.
 
 use std::collections::{HashMap, HashSet};
-use std::io::{BufReader, Write};
+use std::io::Write;
 use std::net::TcpStream;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
@@ -32,7 +32,7 @@ const PING_MS: f64 = 2000.0;
 const SILENT: Duration = Duration::from_secs(15);
 
 pub struct Online {
-    stream: TcpStream,
+    stream: net::link::Writer<TcpStream>,
     inbox: Receiver<Down>,
     pub id: u32,
     /// What the server lets this account do: the developer panel is for game masters.
@@ -64,7 +64,7 @@ pub struct Online {
 impl Drop for Online {
     fn drop(&mut self) {
         // The reader thread holds a clone of the socket.
-        let _ = self.stream.shutdown(std::net::Shutdown::Both);
+        let _ = self.stream.get_ref().shutdown(std::net::Shutdown::Both);
     }
 }
 
@@ -315,8 +315,8 @@ pub type Entered = (Online, net::Hero, u64);
 
 /// A logged-in connection that has yet to choose or make a hero.
 pub struct Lobby {
-    stream: TcpStream,
-    reader: BufReader<TcpStream>,
+    stream: net::link::Writer<TcpStream>,
+    reader: net::link::Reader<TcpStream>,
     pub heroes: Vec<Option<net::Brief>>,
     pub slots: u32,
 }
@@ -450,11 +450,21 @@ impl Online {
         } else {
             format!("{addr}:{}", net::PORT)
         };
-        let mut stream = TcpStream::connect(&addr).map_err(|e| {
+        let raw = TcpStream::connect(&addr).map_err(|e| {
             eprintln!("connecting to {addr}: {e}");
             anyhow::anyhow!("cant_connect")
         })?;
-        stream.set_nodelay(true)?;
+        raw.set_nodelay(true)?;
+        raw.set_read_timeout(Some(SILENT))?;
+        let (mut reader, mut stream) =
+            match net::link::connect(raw.try_clone()?, raw.try_clone()?, ticket) {
+                Ok(pair) => pair,
+                Err(net::link::ConnectError::Refused) => bail!("ticket_expired"),
+                Err(e) => {
+                    eprintln!("handshaking with {addr}: {e}");
+                    bail!("cant_connect");
+                }
+            };
         net::send(
             &mut stream,
             &Up::Login {
@@ -462,8 +472,9 @@ impl Online {
                 build: net::build(),
             },
         )?;
-        let mut reader = BufReader::new(stream.try_clone()?);
-        Ok(match net::recv(&mut reader)? {
+        let reply = net::recv(&mut reader)?;
+        raw.set_read_timeout(None)?;
+        Ok(match reply {
             Down::Roster { heroes, slots } => Lobby {
                 stream,
                 reader,
@@ -476,8 +487,8 @@ impl Online {
     }
 
     fn welcomed(
-        stream: TcpStream,
-        mut reader: BufReader<TcpStream>,
+        stream: net::link::Writer<TcpStream>,
+        mut reader: net::link::Reader<TcpStream>,
         id: u32,
         hero: &net::Hero,
     ) -> Self {

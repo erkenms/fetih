@@ -569,8 +569,8 @@ struct Player {
     hero: net::Hero,
     look: Look,
     gesture: u32,
-    out: Outbox,
-    stream: TcpStream,
+    /// Its connection, gone once the client disconnects while the hero still lingers.
+    link: Option<(Outbox, TcpStream)>,
     heroes: IdSet,
     monsters: IdSet,
     npcs: IdSet,
@@ -620,9 +620,26 @@ impl Player {
         IVec2::from_array(self.hero.cell)
     }
 
+    fn online(&self) -> bool {
+        self.link.is_some()
+    }
+
+    pub(super) fn out(&self) -> Option<&Outbox> {
+        self.link.as_ref().map(|(out, _)| out)
+    }
+
+    fn disconnect(&mut self) {
+        if let Some((out, stream)) = self.link.take() {
+            // Its writer sends what's left to say, then closes the connection.
+            drop(out);
+            let _ = stream.shutdown(Shutdown::Read);
+        }
+    }
+
     fn tell(&self, msg: Down) {
-        // A hero whose connection broke is removed once its reader notices.
-        self.out.tell(&msg);
+        if let Some(out) = self.out() {
+            out.tell(&msg);
+        }
     }
 
     fn notice(&self, key: &str) {
@@ -900,7 +917,8 @@ impl World {
                 self.tick(now);
                 if Instant::now() >= next_status {
                     next_status = Instant::now() + Duration::from_secs(5);
-                    if let Err(e) = self.db.publish_status(self.players.len()) {
+                    let online = self.players.values().filter(|p| p.online()).count();
+                    if let Err(e) = self.db.publish_status(online) {
                         eprintln!("publishing game status: {e}");
                     }
                 }
@@ -913,7 +931,10 @@ impl World {
                     return Ok(());
                 }
             }
-            self.players.values().for_each(|p| p.out.flush());
+            self.players
+                .values()
+                .filter_map(Player::out)
+                .for_each(Outbox::flush);
         }
     }
 
@@ -921,7 +942,7 @@ impl World {
         match event {
             Event::Roster { mut heroes, reply } => {
                 for hero in heroes.iter_mut().flatten() {
-                    hero.online = self.named(&hero.name, 0).is_some();
+                    hero.online = self.playing(&hero.name, 0).is_some();
                 }
                 let _ = reply.send(heroes);
             }
@@ -934,7 +955,7 @@ impl World {
                 out,
                 stream,
             } => {
-                let allowed = replace || self.named(&name, conn).is_none();
+                let allowed = replace || self.playing(&name, conn).is_none();
                 if reply.send(allowed).is_ok() && allowed {
                     self.joined(conn, account, &name, out, stream);
                 }
@@ -1147,15 +1168,18 @@ impl World {
     }
 
     fn tell_heroes(&self, ids: impl IntoIterator<Item = u32>, msg: Down) {
-        tell_all(ids.into_iter().map(|id| &self.players[&id].out), &msg);
+        tell_all(
+            ids.into_iter().filter_map(|id| self.players[&id].out()),
+            &msg,
+        );
     }
 
     fn tell_everyone(&self, msg: Down) {
-        tell_all(self.players.values().map(|p| &p.out), &msg);
+        tell_all(self.players.values().filter_map(Player::out), &msg);
     }
 
     fn tell_monster_watchers(&self, id: u32, msg: Down) {
-        tell_all(self.monster_watchers(id).map(|p| &p.out), &msg);
+        tell_all(self.monster_watchers(id).filter_map(Player::out), &msg);
     }
 
     fn close_npc(npcs: &IdMap<u32, Npc>, p: &mut Player) {
@@ -1224,7 +1248,7 @@ impl World {
             }
             // Told why, and cut off once its writer has sent that.
             self.players[&old].tell(Down::Replaced);
-            self.left(old);
+            self.depart(old);
             hero
         } else {
             match self.db.hero(name) {
@@ -1266,8 +1290,7 @@ impl World {
             hero,
             look: Look::default(),
             gesture: 0,
-            out,
-            stream,
+            link: Some((out, stream)),
             heroes: IdSet::default(),
             monsters: IdSet::default(),
             npcs: IdSet::default(),
@@ -1353,6 +1376,30 @@ impl World {
     }
 
     fn left(&mut self, conn: u32) {
+        let Some(p) = self.players.get(&conn) else {
+            return;
+        };
+        if !p.infamy(self.now()).crime {
+            self.depart(conn);
+            return;
+        }
+        self.arena_withdraw(conn);
+        self.leave_match(conn);
+        self.cancel_trade(conn);
+        self.close_booth(conn);
+        self.clear_requests(conn, Ask::Marry);
+        self.clear_requests(conn, Ask::Team);
+        for p in self.players.values_mut().filter(|p| p.asked == Some(conn)) {
+            p.asked = None;
+        }
+        let p = self.players.get_mut(&conn).unwrap();
+        Self::close_npc(&self.npcs, p);
+        (p.asked, p.editing) = (None, false);
+        p.disconnect();
+        eprintln!("{} disconnected while flashing", p.hero.name);
+    }
+
+    fn depart(&mut self, conn: u32) {
         if !self.players.contains_key(&conn) {
             return;
         }
@@ -1377,11 +1424,9 @@ impl World {
             eprintln!("saving {}: {e:#}", p.hero.name);
         }
         self.tell_watchers(conn, Down::Gone(conn));
-        let p = self.players.remove(&conn).expect("checked above");
+        let mut p = self.players.remove(&conn).expect("checked above");
         self.player_blocks.remove(conn, p.hero.map, p.cell());
-        // Its writer sends what's left to say, then closes the connection.
-        drop(p.out);
-        let _ = p.stream.shutdown(Shutdown::Read);
+        p.disconnect();
         for q in p.heroes {
             if let Some(q) = self.players.get_mut(&q) {
                 q.heroes.remove(&conn);
@@ -1445,14 +1490,14 @@ impl World {
             blocks: &Blocks,
             map: MapId,
             cell: IVec2,
-            out: &Outbox,
+            out: Option<&Outbox>,
             near: impl Fn(u32) -> bool,
             gone: impl Fn(u32) -> Down,
             appear: impl Fn(u32) -> Option<Down>,
         ) {
             seen.retain(|&k| {
                 let keep = near(k);
-                if !keep {
+                if !keep && let Some(out) = out {
                     out.tell(&gone(k));
                 }
                 keep
@@ -1462,13 +1507,15 @@ impl World {
                     && let Some(msg) = appear(k)
                 {
                     seen.insert(k);
-                    out.tell(&msg);
+                    if let Some(out) = out {
+                        out.tell(&msg);
+                    }
                 }
             }
         }
         let now = self.now();
         let p = self.players.get_mut(&id).unwrap();
-        let out = &p.out;
+        let out = p.link.as_ref().map(|(out, _)| out);
         sync_seen(
             &mut p.monsters,
             &self.monster_blocks,
@@ -1492,7 +1539,9 @@ impl World {
             |n| {
                 let msg = npcs_map[&n].appearance();
                 if let Some((owner, hawk)) = booth_by_npc.get(&n) {
-                    out.tell(&msg);
+                    if let Some(out) = out {
+                        out.tell(&msg);
+                    }
                     return Some(Down::BoothSign {
                         npc: n,
                         sign: Some((*owner, hawk.clone())),
@@ -1506,7 +1555,7 @@ impl World {
         {
             Self::close_npc(&self.npcs, p);
         }
-        let out = &p.out;
+        let out = p.link.as_ref().map(|(out, _)| out);
         sync_seen(
             &mut p.ground,
             &self.ground_blocks,
@@ -1554,7 +1603,7 @@ impl World {
 
     fn tell_npc_watchers(&self, id: u32, msg: Down) {
         let watchers = self.players.values().filter(|p| p.npcs.contains(&id));
-        tell_all(watchers.map(|p| &p.out), &msg);
+        tell_all(watchers.filter_map(Player::out), &msg);
     }
 
     /// Has the archer master cast himself into or out of his assassin form.
@@ -1570,6 +1619,9 @@ impl World {
 
     fn tick(&mut self, now: f64) {
         self.fight_tick(now);
+        for id in self.heroes_where(|p| !p.online() && !p.infamy(now).crime) {
+            self.depart(id);
+        }
         self.tick_broadcasts(now);
         self.tick_gifts(now);
         self.tick_arena(now);
@@ -2134,6 +2186,11 @@ impl World {
         heroes
             .find(|&(&id, p)| id != me && p.hero.name.eq_ignore_ascii_case(name))
             .map(|(&id, _)| id)
+    }
+
+    /// The other hero of this name whose player is there.
+    fn playing(&self, name: &str, me: u32) -> Option<u32> {
+        self.named(name, me).filter(|id| self.players[id].online())
     }
 
     fn whisper_details(&self, id: u32) -> Down {
@@ -2920,7 +2977,7 @@ impl World {
     }
 
     fn handle(&mut self, conn: u32, msg: Up) {
-        if !self.players.contains_key(&conn) {
+        if !self.players.get(&conn).is_some_and(Player::online) {
             return;
         }
         match msg {
@@ -3160,7 +3217,7 @@ impl World {
                         self.tell_heroes(p.heroes.iter().copied().filter(hears), said);
                     }
                     net::WHISPER_CHAT => {
-                        if let Some(other) = self.named(&to, conn) {
+                        if let Some(other) = self.playing(&to, conn) {
                             let q = &self.players[&other];
                             let mut said = said;
                             if let Down::Said { to, .. } = &mut said {
@@ -3189,7 +3246,7 @@ impl World {
                 }
             }
             Up::WhisperDetails { name } => {
-                self.players[&conn].tell(match self.named(&name, conn) {
+                self.players[&conn].tell(match self.playing(&name, conn) {
                     Some(id) => self.whisper_details(id),
                     None => Self::offline_whisper_details(name),
                 });

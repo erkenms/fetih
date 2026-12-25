@@ -2198,7 +2198,7 @@ impl World {
                 start: now,
                 until,
             });
-            st.epic = rules::gear::epic_weapon(skill_id, hero_level);
+            st.epic = rules::gear::epic_family(skill_id);
         }
         self.tell_watchers(id, cast_told(id, skill_id, level, aim));
         self.refresh_look(id);

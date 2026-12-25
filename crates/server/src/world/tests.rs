@@ -1810,6 +1810,37 @@ fn a_login_ends_no_cooldown_and_clears_no_blue_name() {
 }
 
 #[test]
+fn a_flashing_hero_lingers_after_disconnect_until_its_name_stops_flashing() {
+    let Some((mut world, _, two)) = duel(2, &[], &[]) else {
+        return;
+    };
+    let until = world.now() + rules::pk::CRIME_MS;
+    world.player(1).crime_until = until;
+    two.forget();
+
+    // Disconnecting while flashing keeps the hero in the world and vulnerable.
+    world.left(1);
+    assert!(world.players.contains_key(&1));
+    assert!(!world.players[&1].online());
+    assert!(!two.hears(|m| matches!(m, Down::Gone(1))));
+
+    world.hurt_hero(2, 1, 50, true, world.now());
+    assert!(world.hero(1).hp < world.players[&1].stats().max_hp);
+
+    // Once its name stops flashing, it leaves the world.
+    world.tick(until);
+    assert!(!world.players.contains_key(&1));
+    assert!(two.hears(|m| matches!(m, Down::Gone(1))));
+
+    // A hero whose name is not flashing leaves at once.
+    let one = join(&mut world, 3, "Duelist");
+    one.forget();
+    world.left(2);
+    assert!(!world.players.contains_key(&2));
+    assert!(one.hears(|m| matches!(m, Down::Gone(2))));
+}
+
+#[test]
 fn a_game_master_no_more_loses_the_role_by_a_login_over_its_own() {
     let Some((mut world, ..)) = duel(2, &[], &[]) else {
         return;
@@ -3926,8 +3957,9 @@ fn trojan_epic_skills_hit_once_and_advance_as_expected() {
     world.put(1, map, from);
     let p = world.player(1);
     for hand in [net::Gear::Right, net::Gear::Left] {
-        p.hero.worn[hand as usize] = Some([614013, 1, 0]);
+        p.hero.worn[hand as usize] = Some([410013, 1, 0]);
     }
+    p.fight.status.epic = rules::gear::epic_family(rules::skill::SUPER_CYCLONE);
     p.hero.skills = [FATAL_CROSS, MORTAL_STRIKE, TWILIGHT_DANCE]
         .map(|s| (s, 0))
         .to_vec();

@@ -2303,7 +2303,7 @@ impl Game {
         if let Some(until) = ends {
             let start = now;
             self.status.ult = Some(Ult { id, start, until });
-            self.status.epic = rules::gear::epic_weapon(id, self.hero.level);
+            self.status.epic = rules::gear::epic_family(id);
             self.wield_epic();
         }
 
@@ -8536,8 +8536,13 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap().to_string();
     std::thread::spawn(move || {
-        let (mut s, _) = listener.accept().unwrap();
-        let _: net::Up = net::recv(&mut s).unwrap();
+        let (s, _) = listener.accept().unwrap();
+        let (mut r, mut w, _) = net::link::accept(s.try_clone().unwrap(), s, |_| {
+            Ok(Some(net::link::ticket_key("")))
+        })
+        .unwrap()
+        .unwrap();
+        let _: net::Up = net::recv(&mut r).unwrap();
         let brief = net::Brief {
             online: false,
             name: "Hero".into(),
@@ -8549,8 +8554,8 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             heroes: vec![Some(brief)],
             slots: 3,
         };
-        net::send(&mut s, &roster).unwrap();
-        let _: net::Up = net::recv(&mut s).unwrap();
+        net::send(&mut w, &roster).unwrap();
+        let _: net::Up = net::recv(&mut r).unwrap();
         let hero = net::Hero {
             face: 0,
             hair: 0,
@@ -8595,9 +8600,9 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         };
         let entered = net::Down::Entered(data::get().home().map);
         for msg in [welcome, entered].into_iter().chain(then) {
-            net::send(&mut s, &msg).unwrap();
+            net::send(&mut w, &msg).unwrap();
         }
-        while !close && net::recv::<net::Up>(&mut s).is_ok() {}
+        while !close && net::recv::<net::Up>(&mut r).is_ok() {}
     });
     addr
 }

@@ -1,13 +1,16 @@
 //! `BUILD` in `lib.rs`: a number of all that the client and the server must share.
 
-use std::{fs, path::Path};
+use std::fs;
 
 fn main() {
-    let mut files = vec![Path::new("src/lib.rs").to_owned()];
+    let mut files: Vec<_> = fs::read_dir("src")
+        .unwrap()
+        .map(|f| f.unwrap().path())
+        .collect();
     let rules = fs::read_dir("../rules/src").unwrap();
     files.extend(rules.map(|f| f.unwrap().path()));
     files.sort();
-    println!("cargo::rerun-if-changed=src/lib.rs");
+    println!("cargo::rerun-if-changed=src");
     println!("cargo::rerun-if-changed=../rules/src");
     let mut hash = 0x811c_9dc5u32;
     for file in files {
