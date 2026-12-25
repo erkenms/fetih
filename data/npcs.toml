@@ -448,8 +448,8 @@ dir = 7
 [beautician]
 look = 25
 map = "twin_city"
-at = [288, 272]
-dir = 1
+at = [314, 230]
+dir = 7
 beautician = true
 
 [twin_city_barber]
