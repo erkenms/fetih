@@ -171,6 +171,8 @@ const FLOW: (f32, f64) = (2.4, 4.0);
 const TURN: f64 = 6.0;
 /// The farthest a line's glow goes in from it, in cells.
 const BAND: f32 = 1.6;
+/// Seconds between the gleams down a blade's way.
+const GLEAM: f64 = 1.4;
 /// Milliseconds a figure takes to open.
 const OPEN: f64 = 140.0;
 
@@ -333,7 +335,7 @@ fn fan(from: Vec2, dir: Vec2, reach: f32, half: f32) -> Vec<Vec2> {
         .collect()
 }
 
-/// The edge of what Bloody Scythe aimed along `dir` touches.
+/// The edge of what Bloody Scythe aimed along `dir` touches, as its blade goes.
 fn whirl(from: Vec2, dir: Vec2) -> Vec<Vec2> {
     let ms = blades(REAP, 0).map_or(0.0, |blades| blades.ms());
     let n = 72;
@@ -540,6 +542,44 @@ impl<'a> Pen<'a> {
         }
     }
 
+    /// The way a blade goes round `hero` along `path`: a crescent, thin where it starts and ends,
+    /// a gleam running down it.
+    fn slash(&mut self, hero: Vec2, path: &[Vec2]) {
+        let lift = self.lift(hero);
+        let last = path.len() - 1;
+        let gleam = (self.now / 1000.0 / GLEAM).fract() as f32 * 1.6 - 0.3;
+        let rim: Vec<_> = (0..=last)
+            .map(|k| {
+                let t = k as f32 / last as f32;
+                let along = path[(k + 1).min(last)] - path[k.saturating_sub(1)];
+                let inward = along.perp().normalize_or_zero();
+                let inward = inward * (hero - path[k]).dot(inward).signum();
+                let body = crate::smoothstep(0.0, 0.3, t) * crate::smoothstep(1.0, 0.55, t);
+                let ends = crate::smoothstep(0.0, 0.12, t) * crate::smoothstep(1.0, 0.75, t);
+                let lit = 0.72 + 0.28 * (-((t - gleam) / 0.12).powi(2)).exp();
+                (path[k], inward, body, ends * lit)
+            })
+            .collect();
+        for pair in rim.windows(2) {
+            let strip = |pen: &Self, out: f32, inn: f32, thin: f32, color, alpha: f32| {
+                let at = |k: usize, v: f32| {
+                    let (c, inward, body, light) = pair[k];
+                    let off = if v == 0.0 { -out } else { inn };
+                    let off = off * (1.0 - thin + thin * body);
+                    pen.vertex(c + inward * off, lift, [0.5, v], color, alpha * light)
+                };
+                [at(0, 0.0), at(1, 0.0), at(1, 1.0), at(0, 1.0)]
+            };
+            let band = strip(self, 0.0, 3.0, 1.0, ICE.glow, 0.6);
+            self.glows.extend(band);
+            let (out, inn) = STROKE;
+            let shadow = strip(self, out * 1.7, inn * 1.7, 0.6, SHADOW, 0.55);
+            self.shades.extend(shadow);
+            let bright = strip(self, out, inn, 0.6, ICE.line, 1.0);
+            self.lines.extend(bright);
+        }
+    }
+
     /// The way a knife thrown along `dir` flies.
     fn knife(&mut self, hero: Vec2, dir: Vec2, length: f32) {
         let lift = self.lift(hero);
@@ -668,9 +708,7 @@ impl View {
             }
             Shape::Whirl(_) => {
                 hits = blown(0).unwrap_or_default();
-                pen.figure((hero, hero), &whirl(hero, dir), COVER, |c| {
-                    crate::smoothstep(0.02, 0.8, c.distance(hero) / far)
-                });
+                pen.slash(hero, &whirl(hero, dir));
             }
             Shape::Around(radius) => pen.blast(hero, edge(radius)),
             Shape::Ground { reach, radius } => {
