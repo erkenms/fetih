@@ -2298,6 +2298,7 @@ impl Game {
             dest = Some(dash.0);
             let ms = hero.dash(now, to, dash, action, db, &mut self.model);
             root = root.max(f64::from(ms));
+            hero.whirl = (sort == skill::DRAGON_WHIRL).then_some(now);
             ms
         } else if action == 0 {
             0.0
@@ -2389,10 +2390,10 @@ impl Game {
             targets: ranged.then(Vec::new),
             arrows,
             pulses,
-            pulse_at: if sort == skill::VORTEX {
-                f64::INFINITY
-            } else {
-                now
+            pulse_at: match sort {
+                skill::VORTEX => f64::INFINITY,
+                skill::CROSS => land,
+                _ => now,
             },
             dest,
             ..Cast::new(id, skill_level, aim, hero_start, now)
@@ -2549,10 +2550,11 @@ impl Game {
     fn blade_hits(&mut self, c: usize, now: f64) -> bool {
         let cast = &self.casts[c];
         let magic = &self.ui.magics[&cast.id];
-        let (sort, distance) = (magic.sort, magic.ranks[cast.level].distance);
-        let Some(blades) = skill::blades(sort, distance) else {
+        let (sort, rank) = (magic.sort, &magic.ranks[cast.level]);
+        let Some(blades) = skill::blades(sort, rank.distance, rank.range) else {
             return true;
         };
+        let blades = blades.back_to((self.hero.pos - cast.from) * GROUND);
         let from = if blades.held() {
             self.hero.pos
         } else {
@@ -2561,12 +2563,13 @@ impl Game {
         let start = cast.pulse_at;
         let (after, age) = (f64::from(cast.front.max(0.0)), now - start);
         let toward = -cast.forward_angle().to_radians();
-        let met = |hit| (cast.struck.iter()).any(|&(t, at)| t == Some(hit) && at >= start);
+        let part = start + blades.part(age);
+        let met = |hit| (cast.struck.iter()).any(|&(t, at)| t == Some(hit) && at >= part);
         let flies = |hit| match hit {
             Target::Peer(id) => self.peer(id).is_some_and(|p| p.hero.flying(now)),
             Target::Monster(_) => false,
         };
-        let count = cast.struck.iter().filter(|s| s.1 >= start).count();
+        let count = cast.struck.iter().filter(|s| s.1 >= part).count();
         let mut hits: Vec<_> = (self.hostiles(self.spell_guards))
             .map(|(hit, _, pos)| (hit, (pos - from) * GROUND))
             .filter(|&(hit, off)| {
@@ -2665,7 +2668,6 @@ impl Game {
         // A skill shot leaves as its chant ends.
         let (leaves, impact_ms, width) = match sort {
             skill::SKILL_SHOT => (cast.land, 0.0, skill::SHOT_WIDTH),
-            skill::CROSS => (start, art.trace_delay, rank.range as f32),
             _ => (start, skill::LINE_IMPACT_MS, skill::LINE_WIDTH),
         };
         let age = now - leaves;
@@ -2673,13 +2675,9 @@ impl Game {
             return;
         }
         let start_c = self.world.cell_at(from);
-        let dir = (aim_c - start_c).normalize_or_zero();
         let reach = reach as f32;
         let front = |along: f32| match sort {
             skill::SKILL_SHOT => f64::from(along) * skill::SHOT_CELL_MS,
-            skill::CROSS => {
-                f64::from(rules::geo::screen(dir * along).length()) / skill::CROSS_PIXELS_PER_MS
-            }
             _ => skill::line_front_ms(along, reach),
         };
         if self.casts[c].targets.is_none() {
@@ -2710,13 +2708,15 @@ impl Game {
         for c in 0..self.casts.len() {
             let cast = &self.casts[c];
             let magic = &self.ui.magics[&cast.id];
-            let blades = skill::blades(magic.sort, magic.ranks[cast.level].distance);
+            let blades = matches!(magic.sort, skill::REAP | skill::MORTAL_DRAG)
+                .then(|| skill::blades(magic.sort, magic.ranks[cast.level].distance, 0))
+                .flatten();
             let by = cast.replay.filter(|&id| id != self.online.id);
             let hero = match by {
                 Some(id) => self.peer(id).map(|p| &p.hero),
                 None => Some(&self.hero),
             };
-            let (Some(blades), Some(hero)) = (blades.filter(|b| b.held()), hero) else {
+            let (Some(blades), Some(hero)) = (blades, hero) else {
                 continue;
             };
             let at = hero.pos;
@@ -2872,9 +2872,11 @@ impl Game {
                 skill::RADIANT_PALM,
                 skill::REAP,
                 skill::MORTAL_DRAG,
+                skill::DRAGON_WHIRL,
+                skill::CROSS,
             ];
             if blown.contains(&sort) {
-                if !self.casts[c].wounded {
+                if !self.casts[c].wounded && now >= self.casts[c].pulse_at {
                     if self.casts[c].front < 0.0 {
                         let sound = rank.art.sound.clone();
                         self.sound.impact(&self.vfs, &sound, now);
@@ -2889,9 +2891,8 @@ impl Game {
                 self.flurry_hits(c, now, reach);
                 continue;
             }
-            if matches!(sort, skill::LINE | skill::CROSS | skill::SKILL_SHOT) {
+            if matches!(sort, skill::LINE | skill::SKILL_SHOT) {
                 let reach = match sort {
-                    skill::CROSS => skill::cross_reach(rank.numbers),
                     skill::SKILL_SHOT => rank.distance,
                     _ => reach.max(4),
                 };
@@ -2963,9 +2964,6 @@ impl Game {
                         | skill::SCURVY_BOMB,
                         Some(centre),
                     ) => around(centre),
-                    (skill::DRAGON_WHIRL, Some(centre)) => {
-                        around(dest.map_or(centre, |c| c.as_vec2()))
-                    }
                     (skill::GALE_BOMB, Some(centre)) => self.around(centre, reach, 3, None),
                     (skill::BLADE_TEMPEST, Some(aim_c)) => {
                         let start = self.world.cell_at(from);
@@ -4422,6 +4420,7 @@ impl Game {
                         age,
                         intone_ms > 0.0,
                         0.0,
+                        1.0,
                     ));
                 }
                 let reach = match (cast.id, magic.sort) {
@@ -4467,7 +4466,12 @@ impl Game {
                         skill::REAP => (art.caster_effect.as_str(), cast.facing, 0.0),
                         _ => (art.caster_effect.as_str(), 0.0, 0.0),
                     };
-                    cast_fx.push((caster, effect, angle, age, false, fade));
+                    let wide = if magic.sort == skill::DRAGON_WHIRL {
+                        magic.ranks[cast.level].range as f32 / effect::SPIN_LIGHT
+                    } else {
+                        1.0
+                    };
+                    cast_fx.push((caster, effect, angle, age, false, fade, wide));
                 }
             }
             let lead = if magic.represent == skill::THROWN {
@@ -4489,16 +4493,10 @@ impl Game {
                 .unwrap_or(614010);
                 let models = self.effects.cross_swords(weapon);
                 let elapsed = age - intone_ms - art.trace_delay;
-                let start = w.world_to_cell(cast.from);
-                let dir = (w.world_to_cell(target) - start)
-                    .as_vec2()
-                    .normalize_or_zero();
-                let reach = skill::cross_reach(magic.ranks[cast.level].numbers) as f32;
-                let end = w.cell_to_world(start + (dir * reach).round().as_ivec2());
-                let delta = end - cast.from;
-                let leg_len = delta.length().max(1.0);
-                let distance = (elapsed * skill::CROSS_PIXELS_PER_MS) as f32;
-                if distance < leg_len * 2.0 {
+                let rank = &magic.ranks[cast.level];
+                if let Some(blades) = skill::blades(magic.sort, rank.distance, rank.range)
+                    && elapsed < blades.ms()
+                {
                     for model in models {
                         self.effects.prepare(gfx, model);
                     }
@@ -4513,19 +4511,15 @@ impl Game {
                                 .map_or((cast.from, cast.lift), |p| (p.hero.pos, p.hero.lift())),
                             _ => (cast.from, cast.lift),
                         };
-                        let (at, facing) = if distance <= leg_len {
-                            let u = (distance / leg_len).clamp(0.0, 1.0);
-                            (
-                                cast.from.lerp(end, u) - Vec2::Y * (cast.lift + 60.0),
-                                role::facing(delta),
-                            )
-                        } else {
-                            let u = ((distance - leg_len) / leg_len).clamp(0.0, 1.0);
-                            (
-                                end.lerp(caster_pos, u) - Vec2::Y * (caster_lift + 60.0),
-                                role::facing(caster_pos - end),
-                            )
-                        };
+                        let toward = -cast.forward_angle().to_radians();
+                        let reach = skill::cross_reach(rank.distance) as f32 * skill::CELL;
+                        let end = Vec2::from_angle(toward) * reach;
+                        let home = (caster_pos - cast.from) * GROUND;
+                        let off = skill::cross_at(end, home, elapsed);
+                        let t = (elapsed / blades.ms()) as f32;
+                        let lift = cast.lift + (caster_lift - cast.lift) * (t * 2.0 - 1.0).max(0.0);
+                        let at = cast.from + off / GROUND - Vec2::Y * (lift + 60.0);
+                        let facing = role::facing(if t < 0.5 { end } else { home - end } / GROUND);
                         for model in models {
                             traces.push((
                                 std::borrow::Cow::Owned(model.clone()),
@@ -4750,15 +4744,16 @@ impl Game {
                     now - at,
                     false,
                     0.0,
+                    1.0,
                 ));
             }
         }
         let (fx, vfs, icons) = (&mut self.effects, &self.vfs, &self.map_icons);
         for (target, name, at) in &self.hit_fx {
-            cast_fx.push((*target, name.as_str(), 0.0, now - *at, false, 0.0));
+            cast_fx.push((*target, name.as_str(), 0.0, now - *at, false, 0.0, 1.0));
         }
         if let Some(trip) = &self.trip {
-            cast_fx.push((None, trip::UNDERWAY, 0.0, now - trip.since, true, 0.0));
+            cast_fx.push((None, trip::UNDERWAY, 0.0, now - trip.since, true, 0.0, 1.0));
         }
         let role_start = bases.len();
         // Where each role is drawn: right after its host part, or at its own base.
@@ -4931,7 +4926,7 @@ impl Game {
             } else if let Some(&(_, name, pos, facing, age, depth)) =
                 grounds.iter().find(|g| g.0 == i)
             {
-                fx.draw_once(vfs, gfx, f, name, pos, facing, Some(depth), age, 0.0);
+                fx.draw_once(vfs, gfx, f, name, pos, facing, Some(depth), age, 0.0, 1.0);
             } else if i >= item_start && i < role_start {
                 let g = free_items[i - item_start];
                 Self::draw_ground_item(icons, fx, vfs, w, gfx, f, g, now);
@@ -5014,7 +5009,7 @@ impl Game {
                             fx.draw(vfs, gfx, f, name, at, depth, now);
                         }
                         draw_status(fx, vfs, gfx, f, at, layer, effects, now);
-                        for (_, name, angle, age, repeat, fade) in
+                        for (_, name, angle, age, repeat, fade, wide) in
                             cast_fx.iter().filter(|fx| fx.0 == target_filter)
                         {
                             if *repeat {
@@ -5042,11 +5037,23 @@ impl Game {
                                     Some(layer),
                                     *age,
                                     *fade,
+                                    *wide,
                                 );
                             }
                         }
                         for (name, start) in extra_fx {
-                            fx.draw_once(vfs, gfx, f, name, at, 0.0, Some(layer), now - start, 0.0);
+                            fx.draw_once(
+                                vfs,
+                                gfx,
+                                f,
+                                name,
+                                at,
+                                0.0,
+                                Some(layer),
+                                now - start,
+                                0.0,
+                                1.0,
+                            );
                         }
                     }
                     Role::Monster(i, slot) => {
@@ -5069,7 +5076,7 @@ impl Game {
                             reflect_role(f, first, pos);
                         }
                         let at = m.pos - Vec2::new(0.0, m.lift + m.hover());
-                        for (_, name, angle, age, _, fade) in
+                        for (_, name, angle, age, _, fade, wide) in
                             cast_fx.iter().filter(|fx| fx.0 == Some(Target::Monster(i)))
                         {
                             if skill::FATAL_GLYPHS.contains(name) {
@@ -5094,6 +5101,7 @@ impl Game {
                                     Some(layer),
                                     *age,
                                     *fade,
+                                    *wide,
                                 );
                             }
                         }
@@ -5144,6 +5152,7 @@ impl Game {
                                 Some(layer),
                                 now - start,
                                 skill::SHADOW_FADE_MS,
+                                1.0,
                             );
                         }
                     }
@@ -5192,7 +5201,7 @@ impl Game {
         }
         for &(name, at, start) in &self.fireworks {
             let age = now - start;
-            fx.draw_once(vfs, gfx, f, name, at, 0.0, None, age, 0.0);
+            fx.draw_once(vfs, gfx, f, name, at, 0.0, None, age, 0.0, 1.0);
         }
         if let Some(sky) = &sky {
             air::before(f, sky);
@@ -5790,7 +5799,7 @@ impl Game {
     /// waits for touchdown.
     fn ride(&mut self, now: f64) {
         if self.hero.dead()
-            || self.hero.vortex(now)
+            || self.hero.spinning(now)
             || self.hero.flying(now)
             || self.status.held(now)
         {
@@ -5848,7 +5857,7 @@ impl Game {
 
     /// Prays for Lucky Time in the pose the hero holds, or sits down to; again, it stands up.
     fn pray(&mut self, now: f64) {
-        if self.hero.dead() || self.hero.vortex(now) || self.status.held(now) {
+        if self.hero.dead() || self.hero.spinning(now) || self.status.held(now) {
             return;
         }
         if self.status.luck.prays() {
@@ -6054,9 +6063,9 @@ impl Game {
         }
     }
 
-    /// The vortex can't jump: it walks there.
+    /// One who spins can't jump: it walks there.
     fn afoot(&self, action: Action, now: f64) -> Action {
-        if action == Action::Jump && self.hero.vortex(now) {
+        if action == Action::Jump && self.hero.spinning(now) {
             Action::Move
         } else {
             action

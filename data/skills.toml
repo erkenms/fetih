@@ -62,8 +62,7 @@ weapon = 61614614
 represent = 111
 levels = 5
 power = { base = 30160, step = 20 }
-close = 13
-distance = 26
+distance = 32
 range = 2
 percent = 100
 trace_delay = 231
@@ -91,7 +90,7 @@ target = 4
 tab = "kung_fu"
 represent = 3
 levels = 5
-power = { base = 30120, step = 15 }
+power = { base = 30040, step = 5 }
 distance = 12
 range = [3, 3, 4, 4, 5]
 percent = 100

@@ -22,7 +22,7 @@ about = "{secs} saniye boyunca silahların Çapraz Pala'ya dönüşür: daha hı
 
 [fatal_cross]
 name = "ÖlümcülHaç"
-about = "SüperKasırga sürerken: Çapraz Pala fırlatır, yolundaki tüm düşmanlara %{share} hasar verirsin."
+about = "SüperKasırga sürerken: Çapraz Pala fırlatırsın; uzağa gider ve sana geri döner. Hem giderken hem dönerken değdiği her düşmana %{share} hasar verir."
 
 [mortal_strike]
 name = "ÖlümcülDarbe"
@@ -54,7 +54,7 @@ about = "Pasif yetenek. Balta kuşanmalısın. %{percent} şansla hedefi saldır
 
 [dragon_whirl]
 name = "EjderGirdabı"
-about = "{distance} adıma kadar atılır, indiğin yerin {range} adım çevresindeki tüm düşmanlara %{share} hasar verirsin."
+about = "Dönerek {distance} adıma kadar atılır, indiğinde de dönmeyi sürdürürsün. Her dönüşün, nereye yürürsen yürü, {range} adım çevrendeki tüm düşmanlara %{share} hasar verir."
 
 [breath_focus]
 name = "NefesOdağı"

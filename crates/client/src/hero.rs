@@ -428,6 +428,8 @@ pub struct Hero {
     fly_from_jump: bool,
     pub flurry_until: f64,
     pub vortex_until: f64,
+    /// When it began Dragon Whirl.
+    pub whirl: Option<f64>,
     /// Which way the vortex has it face, in degrees.
     pub spin: Option<f32>,
     pub haste_until: f64,
@@ -574,6 +576,17 @@ impl Hero {
 
     pub fn vortex(&self, now: f64) -> bool {
         now < self.vortex_until
+    }
+
+    /// How long it has spun in Dragon Whirl, while it does.
+    fn whirling(&self, now: f64) -> Option<f64> {
+        let age = now - self.whirl?;
+        (0.0..rules::skill::SPIN_MS).contains(&age).then_some(age)
+    }
+
+    /// Whether it spins, and so can only walk.
+    pub fn spinning(&self, now: f64) -> bool {
+        self.vortex(now) || self.whirling(now).is_some()
     }
 
     /// Jump speed multiplier (`CRole::GetFrameInterval`: 2.0x for Cyclone/BladeFlurry, 1.5x
@@ -1079,7 +1092,7 @@ impl Hero {
         if (self.mounted && action != SIT)
             || self.flying(now)
             || self.fly_height > 0.0
-            || self.vortex(now)
+            || self.spinning(now)
             || matches!(self.act, Act::Jump { .. } | Act::Dash { .. })
             || self.held(now) && matches!(self.act, Act::Attack { .. })
             || matches!(self.act, Act::Gesture { action: current, .. } if current == action)
@@ -1134,7 +1147,7 @@ impl Hero {
 
     pub fn defend(&mut self, now: f64, dodge_facing: Option<f32>, db: &RoleDb, model: &mut Model) {
         // CMsgInteract::Process keeps ongoing movement and attacks on a zero-damage blow.
-        if matches!(self.act, Act::Stand { .. }) && !self.dead() && !self.vortex(now) {
+        if matches!(self.act, Act::Stand { .. }) && !self.dead() && !self.spinning(now) {
             let (action, direction) = dodge_facing.map_or((461, self.facing), |dir| (310, dir));
             self.play(now, action, direction, db, model);
         }
@@ -1142,7 +1155,7 @@ impl Hero {
 
     /// Flinches at a blow, if standing; it can strike back or walk off at once.
     pub fn flinch(&mut self, now: f64, db: &RoleDb, model: &mut Model) {
-        if matches!(self.act, Act::Stand { .. }) && !self.ghost && !self.vortex(now) {
+        if matches!(self.act, Act::Stand { .. }) && !self.ghost && !self.spinning(now) {
             let ms = model.frames(&db.vfs, db, HURT) as f32 * ATTACK_FRAME_MS;
             if ms > 0.0 {
                 self.act = Act::motion(HURT, now, ms, 0.0);
@@ -1683,14 +1696,14 @@ impl Hero {
         }
         if let Some((to, leap)) = self.far.take() {
             self.searched = None;
-            if leap && !self.dead() && !self.vortex(now) {
+            if leap && !self.dead() && !self.spinning(now) {
                 self.route.clear();
                 self.hops = world.hops(self.aloft, self.pos, to).into();
             } else {
                 self.route = world.travel(self.aloft, self.pos, to, &self.among()).into();
             }
         }
-        let can_jump = !self.dead() && !self.vortex(now);
+        let can_jump = !self.dead() && !self.spinning(now);
         if !can_jump {
             self.hops.clear();
         }
@@ -2150,8 +2163,8 @@ impl Hero {
                 start,
                 ..
             } => {
-                // MagicEffect.ini TraceEffectAliveTime=250 ms; CRole::ProcessAction snaps after frame 9.
-                let t = (((now - start) as f32) / 250.0).clamp(0.0, 1.0);
+                // CRole::ProcessAction snaps after frame 9.
+                let t = ((now - start) / rules::skill::LEAP_MS).clamp(0.0, 1.0) as f32;
                 let end = world.cell_to_world(to);
                 self.pos = origin.lerp(end, t);
                 self.cell = world.world_to_cell(self.pos);
@@ -2199,7 +2212,8 @@ impl Hero {
 
     pub fn pose(&self, now: f64, model: &mut Model, db: &RoleDb) -> Pose {
         let flying = self.flying(now);
-        let vortex = self.vortex(now);
+        let whirl = self.whirling(now);
+        let spins = self.spinning(now);
         let mut upper = None;
         let mut mount_pose = None;
         let mut mount_blend = None;
@@ -2270,14 +2284,16 @@ impl Hero {
                 (LAND, 1.0 - t)
             };
             (action, phase * model.frames(&db.vfs, db, action) as f32)
-        } else if vortex && !self.dead() && model.clip(&db.vfs, db, 912).is_some() {
+        } else if spins && !self.dead() && model.clip(&db.vfs, db, 912).is_some() {
             // CRole::SetActionData forces action 912 for every living state while status 46 is set.
             let frames = model.frames(&db.vfs, db, 912).max(1) as f32;
-            let turned = self
-                .spin
-                .map_or((now / rules::skill::VORTEX_SPIN_MS).fract() as f32, |deg| {
-                    ((deg - self.facing) / 360.0).rem_euclid(1.0)
-                });
+            let turned = match (whirl, self.spin) {
+                // It lands facing as it leapt.
+                (Some(age), _) => ((age - rules::skill::SPIN_LAND_MS) / rules::skill::SPIN_TURN_MS)
+                    .rem_euclid(1.0) as f32,
+                (_, Some(deg)) => ((deg - self.facing) / 360.0).rem_euclid(1.0),
+                _ => (now / rules::skill::VORTEX_SPIN_MS).fract() as f32,
+            };
             if !self.mounted {
                 facing_deg += turned * 360.0;
             }
@@ -2448,7 +2464,7 @@ impl Hero {
         }
         let fade = self
             .fade
-            .filter(|f| now >= f.start && !vortex && upper.is_none())
+            .filter(|f| now >= f.start && !spins && upper.is_none())
             .filter(|_| mount_offset.is_none())
             .map(|f| (f.action, f.frame, f.weight(now)))
             .filter(|&(_, _, w)| w > 0.0);

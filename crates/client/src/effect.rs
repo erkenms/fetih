@@ -455,6 +455,7 @@ impl EffectDb {
         depth: Option<f32>,
         age: f64,
         fade_ms: f64,
+        wide: f32,
     ) {
         if name.eq_ignore_ascii_case("cyclonehandattack") {
             self.draw_vortex(vfs, gfx, f, pos, facing_deg, depth, age, fade_ms);
@@ -470,7 +471,7 @@ impl EffectDb {
             f,
             name,
             Vec3::ONE,
-            Mat4::IDENTITY,
+            Mat4::from_scale(Vec3::new(wide, wide, 1.0)),
             facing_deg,
             pos,
             1.0,
@@ -672,7 +673,7 @@ impl EffectDb {
         let Some(def) = def_of(&self.defs, name) else {
             return;
         };
-        let cut = skill::blades(skill::REAP, 0).map_or(0.0, |blades| blades.ms());
+        let cut = skill::blades(skill::REAP, 0, 0).map_or(0.0, |blades| blades.ms());
         let dim = crate::smoothstep(SCYTHE_DIM as f32, 0.0, (age - cut) as f32);
         if age < 0.0 || dim <= 0.0 {
             return;
@@ -1087,6 +1088,9 @@ fn filter_vortex_ptcls(
         })
         .collect()
 }
+
+/// How far out Dragon Whirl's light goes, in cells.
+pub const SPIN_LIGHT: f32 = 3.0;
 
 /// What fits the art of thrown blades to where `rules::skill::Blades` has them `age` ms on.
 fn blades(name: &str, part: u32, age: f64) -> Option<Mat4> {

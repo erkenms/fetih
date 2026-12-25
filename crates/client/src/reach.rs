@@ -86,7 +86,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
             width: LINE_WIDTH,
         },
         CROSS => Line {
-            length: cross_reach(rank) as f32,
+            length: cross_reach(reach) as f32,
             width: radius as f32,
         },
         RADIANT_PALM => Line {
@@ -611,8 +611,8 @@ impl View {
                 .collect::<Vec<_>>()
         };
         // Those thrown blades touch.
-        let blown = |distance| {
-            let blades = blades(self.sort, distance)?;
+        let blown = |distance, range| {
+            let blades = blades(self.sort, distance, range)?;
             let toward = geo::ground(dir).to_angle();
             let touched =
                 |at: &Vec2| blades.touch(toward, geo::ground(*at - hero), 0.0, blades.ms());
@@ -642,7 +642,7 @@ impl View {
             }
             Shape::Hook(reach) => {
                 pen.lane(hero, dir, reach as f32, LINE_WIDTH);
-                hits = blown(reach).unwrap_or_default();
+                hits = blown(reach, 0).unwrap_or_default();
                 if !hits.iter().any(|at| self.rooted.contains(at)) {
                     let world = pen.world;
                     let end =
@@ -671,7 +671,8 @@ impl View {
             }
             Shape::Line { length, width } => {
                 pen.lane(hero, dir, length, width);
-                hits = blown(0).unwrap_or_else(|| line(length, width));
+                hits =
+                    blown(length as i32 * 2, width as i32).unwrap_or_else(|| line(length, width));
             }
             Shape::Dash(reach) => {
                 let (actual, end) = landing(reach);
@@ -694,7 +695,7 @@ impl View {
                 }
             }
             Shape::Fan { reach, half } => {
-                hits = blown(0).unwrap_or_else(|| geo::in_fan(foes(), hero, aim, reach, half));
+                hits = blown(0, 0).unwrap_or_else(|| geo::in_fan(foes(), hero, aim, reach, half));
                 pen.figure(
                     (hero, hero),
                     &fan(hero, dir, edge(reach), half),
@@ -703,7 +704,7 @@ impl View {
                 );
             }
             Shape::Knives(_) => {
-                hits = blown(0).unwrap_or_default();
+                hits = blown(0, 0).unwrap_or_default();
                 for (way, length, _) in knife_lanes() {
                     pen.knife(hero, Vec2::from_angle(way).rotate(dir), length);
                 }

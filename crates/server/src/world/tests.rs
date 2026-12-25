@@ -3974,12 +3974,11 @@ fn trojan_epic_skills_hit_once_and_advance_as_expected() {
     world.fight_tick(now + 1600.0);
     assert!(hits()[1] > 0);
 
-    // Fatal Cross goes 13 paces out.
-    set(&mut world, [10, 18]);
+    // Fatal Cross goes 16 paces out and back.
+    set(&mut world, [10, 20]);
     world.casts(1, FATAL_CROSS, east(20));
     land(&mut world);
-    let hits = hits();
-    assert!(hits[0] > 0 && hits[1] == 0, "{hits:?}");
+    assert_eq!(hits(), [2, 0]);
 }
 
 #[test]

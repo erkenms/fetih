@@ -119,6 +119,10 @@ pub(super) struct Throw {
     cell: IVec2,
     /// The frame of its art it is on.
     frame: u32,
+    /// Whether it hit any.
+    hit: bool,
+    /// Where its hero leapt from, off that cell.
+    leap: Vec2,
     /// How far its hero had gone from there by the last frame, in cells.
     moved: Vec2,
 }
@@ -1436,12 +1440,19 @@ impl World {
 
     /// `spell` throws or swings its blades at `at`.
     fn throw(&mut self, at: f64, spell: Spell, toward: f32) {
+        self.throw_leaping(at, spell, toward, Vec2::ZERO);
+    }
+
+    /// The same as its hero leaps from `leap` off where it stands now.
+    fn throw_leaping(&mut self, at: f64, spell: Spell, toward: f32, leap: Vec2) {
         let throw = Throw {
             cell: self.players[&spell.by].cell(),
             spell,
             toward,
             frame: 0,
-            moved: Vec2::ZERO,
+            hit: false,
+            leap,
+            moved: leap,
         };
         self.schedule(at + BLADE_FRAME_MS, Pending::Throw(Box::new(throw)));
     }
@@ -1451,22 +1462,31 @@ impl World {
         let sp = &mut throw.spell;
         let Some(s) = skill(sp.id) else { return };
         let sort = s.sort;
-        let Some(blades) = blades(sort, s.ranks[sp.level].distance) else {
+        let rank = &s.ranks[sp.level];
+        let Some(blades) = blades(sort, rank.distance, rank.range) else {
             return;
         };
+        let Some(hero) = self.players.get(&sp.by) else {
+            return;
+        };
+        let blades = blades.back_to(geo::ground(hero.cell().as_vec2() - sp.from));
+        let after = f64::from(throw.frame) * BLADE_FRAME_MS;
+        let until = after + BLADE_FRAME_MS;
         // Where its hero came from in this frame, and where it is.
         let (mut came, mut from) = (sp.from, sp.from);
         if blades.held() {
             if !self.alive(Target::Hero(sp.by)) {
                 return;
             }
-            let moved = (self.players[&sp.by].cell() - throw.cell).as_vec2();
+            let left = (1.0 - until / LEAP_MS).max(0.0) as f32;
+            let moved = (hero.cell() - throw.cell).as_vec2() + throw.leap * left;
             came += throw.moved;
             from += moved;
             throw.moved = moved;
         }
-        let after = f64::from(throw.frame) * BLADE_FRAME_MS;
-        let until = after + BLADE_FRAME_MS;
+        if blades.part(after) > after - BLADE_FRAME_MS {
+            sp.met.clear();
+        }
         // A charge crosses a cell in a frame: a held blade goes along with its hero through it.
         let parts = if came == from { 1 } else { 4 };
         let mut near = self.hostiles(sp.by, now);
@@ -1490,6 +1510,7 @@ impl World {
                 && geo::way(a, b).any(touched)
             {
                 sp.met.push(target);
+                throw.hit = true;
                 self.schedule_hit(now, sp, target, None);
                 if let Some(to) = sp.dest {
                     let pull = (due - until + DRAG_PULL_MS).max(now);
@@ -1507,7 +1528,7 @@ impl World {
         if until < blades.ms() {
             throw.frame += 1;
             self.schedule(due + BLADE_FRAME_MS, Pending::Throw(throw));
-        } else if sort != VORTEX && sp.met.is_empty() {
+        } else if sort != VORTEX && !throw.hit {
             self.missed(sp.by, sp.id, sp.level, sp.aim);
         }
     }
@@ -2276,6 +2297,16 @@ impl World {
             let way = geo::ground(spot - from);
             return self.throw(now, spell, way.to_angle());
         }
+        if s.sort == CROSS {
+            spell.from = from;
+            let way = geo::ground(spot - from);
+            return self.throw(now + rank.trace_delay, spell, way.to_angle());
+        }
+        if s.sort == DRAGON_WHIRL {
+            let end = spell.dest.take().unwrap_or(cell).as_vec2();
+            spell.from = end;
+            return self.throw_leaping(now, spell, 0.0, from - end);
+        }
 
         // These hit each in reach as their front or their art gets there.
         let hits: Option<Vec<(Target, f64)>> = match s.sort {
@@ -2291,16 +2322,6 @@ impl World {
                 let reach = rank.range.max(4) as f32;
                 let line = self.in_line(id, from, spot, reach, LINE_WIDTH, now);
                 let at = |along| LINE_IMPACT_MS + line_front_ms(along, reach);
-                Some(line.into_iter().map(|(t, along)| (t, at(along))).collect())
-            }
-            CROSS => {
-                let (reach, width) = (cross_reach(rank) as f32, rank.range as f32);
-                let line = self.in_line(id, from, spot, reach, width, now);
-                let way = (spot - from).normalize_or_zero();
-                let at = |along: f32| {
-                    let pixels = f64::from(geo::screen(way * along).length());
-                    rank.trace_delay + pixels / CROSS_PIXELS_PER_MS
-                };
                 Some(line.into_iter().map(|(t, along)| (t, at(along))).collect())
             }
             _ => None,
@@ -2540,7 +2561,6 @@ impl World {
             (AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB | FOG, Some(centre)) => {
                 around(centre, geo::MOST)
             }
-            (DRAGON_WHIRL, _) => around(sp.dest.map_or(from, |c| c.as_vec2()), geo::MOST),
             (GALE_BOMB, Some(centre)) => around(centre, 3),
             (BLADE_TEMPEST, Some(at)) => {
                 let dashed = sp.dest.map_or(0.0, |end| end.as_vec2().distance(from));
@@ -2652,7 +2672,7 @@ impl World {
             && sp.pulses == 1
             && matches!(
                 s.sort,
-                AREA | RADIANT_PALM | BLADE_TEMPEST | DRAGON_WHIRL | FOG | SCURVY_BOMB | GALE_BOMB
+                AREA | RADIANT_PALM | BLADE_TEMPEST | FOG | SCURVY_BOMB | GALE_BOMB
             )
         {
             self.missed(by, sp.id, sp.level, sp.aim);

@@ -1004,6 +1004,7 @@ impl Game {
                 let dash = self.world.dash(from, from.as_vec2(), aim, rank.distance);
                 p.hero
                     .dash(now, to, dash, art.action, &self.db, &mut p.model);
+                p.hero.whirl = (magic.sort == skill::DRAGON_WHIRL).then_some(now);
             } else if skill::casts_while_moving(skill) && p.hero.is_moving() {
                 p.hero
                     .cast_overlay(now, facing, art.action, &self.db, &mut p.model);
@@ -1056,7 +1057,11 @@ impl Game {
             wounded: true,
             arrows,
             damage: leg.map(|_| ()),
-            pulse_at: if vortex { f64::INFINITY } else { now },
+            pulse_at: match magic.sort {
+                skill::VORTEX => f64::INFINITY,
+                skill::CROSS => now + art.trace_delay,
+                _ => now,
+            },
             ..crate::Cast::new(skill, level, aim, (from, lift), start)
         });
     }

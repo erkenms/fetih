@@ -23,7 +23,7 @@ about = "For {secs} seconds your weapons become Cross Sabers: you move and strik
 
 [fatal_cross]
 name = "FatalCross"
-about = "While SuperCyclone lasts: throw a Cross Saber that strikes all enemies in its way for {share}% damage."
+about = "While SuperCyclone lasts: throw a Cross Saber that flies out and comes back to you. It strikes each enemy it touches for {share}% damage, both ways."
 
 [mortal_strike]
 name = "MortalStrike"
@@ -55,7 +55,7 @@ about = "Passive skill. Must have an axe equipped. Grants you a {percent}% chanc
 
 [dragon_whirl]
 name = "DragonWhirl"
-about = "Leap up to {distance} paces and strike all enemies within {range} paces of where you land for {share}% damage."
+about = "Leap up to {distance} paces, spinning, and go on spinning where you land. Each turn strikes all enemies within {range} paces of you for {share}% damage, wherever you walk."
 
 [breath_focus]
 name = "BreathFocus"

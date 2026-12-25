@@ -73,6 +73,8 @@ pub const BLACK_SPOT: u32 = 58;
 pub const ADRENALINE_RUSH: u32 = 59;
 pub const GALE_BOMB: u32 = 60;
 pub const BLADE_TEMPEST: u32 = 61;
+/// How long a leap of Dragon Whirl or Blade Tempest takes (`TraceEffectAliveTime`).
+pub const LEAP_MS: f64 = 250.0;
 /// How far past where Blade Tempest lands its slash hits, and either side, in cells.
 pub const TEMPEST_REACH: f32 = 3.0;
 pub const TEMPEST_WIDTH: f32 = 1.8;
@@ -150,6 +152,7 @@ pub fn root_ms(id: u32, sort: u32, represent: u32, rank: &data::Rank) -> f64 {
         (MORTAL_WOUND, ..) => THROW_MS,
         (TWOFOLD, ..) => TWOFOLD_MS,
         (_, FOG, _) => FOG_MS,
+        (_, DRAGON_WHIRL, _) => SPIN_MS,
         (_, WHIRLWIND_KICK, _) => WHIRLWIND_MS,
         (_, MORTAL_DRAG, _) => DRAG_PULL_MS + DRAG_SWING_MS,
         (_, _, VOLLEY | FAN_ARROWS) => DRAW_MS,
@@ -232,7 +235,7 @@ pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) 
         (_, VORTEX) => f64::from(rank.step_secs.max(1)) * 500.0,
         (_, DANCE | CROSS) => rank.trace_delay,
         (_, DASH_HIT) => 220.0,
-        (_, DRAGON_WHIRL) => 300.0,
+        (_, DRAGON_WHIRL) => SPIN_LAND_MS,
         _ => rank.intone + flight + rank.target_delay,
     };
     let wound = if id == SHADOW_SKILL {
@@ -260,13 +263,9 @@ pub fn dance_wave(from: Vec2, aim: Vec2, wave: u32, range: i32) -> Vec2 {
     from + dir * (range.max(1) as f32 * (2 * wave + 1) as f32)
 }
 
-/// Outward throw distance of Fatal Cross in cells (`close` is one leg, `distance` is out and back).
-pub fn cross_reach(rank: &data::Rank) -> i32 {
-    if rank.close_share > 0 {
-        rank.close_share as i32
-    } else {
-        (rank.distance / 2).max(1)
-    }
+/// How far out Fatal Cross goes, of the `distance` it goes out and back.
+pub fn cross_reach(distance: i32) -> i32 {
+    (distance / 2).max(1)
 }
 
 /// Whether it works by itself, never cast.
@@ -381,6 +380,14 @@ pub enum Blades {
     Whirl,
     /// Mortal Drag's, which goes so far and takes the first it touches.
     Hook(f32),
+    /// Dragon Whirl's, which reach so far all round.
+    Spin(f32),
+    /// Fatal Cross's, which go so far out and back `home`, and cut so far to either side.
+    Cross {
+        reach: f32,
+        width: f32,
+        home: Vec2,
+    },
 }
 
 /// Blades that fly, each its own way, by frames of `BLADE_FRAME_MS`.
@@ -527,14 +534,41 @@ pub fn swing(from: Vec2, to: Vec2, t: f32) -> Vec2 {
     Vec2::from_angle(turn * t).rotate(from.normalize()) * far
 }
 
-/// The blades of a skill of `sort` that goes `distance` cells.
-pub fn blades(sort: u32, distance: i32) -> Option<Blades> {
+/// Dragon Whirl lands as its light, `zhtx_attack`, starts to turn, and turns with it.
+pub const SPIN_LAND_MS: f64 = 10.0 * BLADE_FRAME_MS;
+pub const SPIN_TURN_MS: f64 = 7.0 * BLADE_FRAME_MS;
+const SPIN_TURNS: f64 = 4.0;
+pub const SPIN_MS: f64 = SPIN_LAND_MS + SPIN_TURNS * SPIN_TURN_MS;
+
+/// Where Fatal Cross's swords are `age` ms after they leave, off where they were thrown: `end`
+/// is as far as they go.
+pub fn cross_at(end: Vec2, home: Vec2, age: f64) -> Vec2 {
+    let t = (age / cross_leg_ms(end.length())) as f32;
+    if t < 1.0 {
+        end * t.max(0.0)
+    } else {
+        end.lerp(home, (t - 1.0).min(1.0))
+    }
+}
+
+fn cross_leg_ms(reach: f32) -> f64 {
+    f64::from(reach) / CROSS_PIXELS_PER_MS
+}
+
+/// The blades of a skill of `sort` that goes `distance` cells and strikes `range` around.
+pub fn blades(sort: u32, distance: i32, range: i32) -> Option<Blades> {
     match sort {
         WAVE => Some(Blades::Thrown(&KNIVES)),
         VORTEX => Some(Blades::Thrown(&SHURIKENS)),
         RADIANT_PALM => Some(Blades::Thrown(&TIGER)),
         REAP => Some(Blades::Whirl),
         MORTAL_DRAG => Some(Blades::Hook(distance as f32 * CELL - BLADE_THICK)),
+        DRAGON_WHIRL => Some(Blades::Spin(range as f32 * CELL)),
+        CROSS => Some(Blades::Cross {
+            reach: cross_reach(distance) as f32 * CELL,
+            width: range as f32 * CELL,
+            home: Vec2::ZERO,
+        }),
         _ => None,
     }
 }
@@ -553,12 +587,33 @@ impl Blades {
             Self::Thrown(throw) => throw.ms(),
             Self::Whirl => WHIRL_MS,
             Self::Hook(_) => DRAG_OUT_MS,
+            Self::Spin(_) => SPIN_MS,
+            Self::Cross { reach, .. } => 2.0 * cross_leg_ms(*reach),
         }
+    }
+
+    /// When the part `age` is in began: each touches anew.
+    pub fn part(&self, age: f64) -> f64 {
+        match self {
+            Self::Spin(_) if age >= SPIN_LAND_MS => {
+                SPIN_LAND_MS + ((age - SPIN_LAND_MS) / SPIN_TURN_MS).floor() * SPIN_TURN_MS
+            }
+            Self::Cross { reach, .. } if age >= cross_leg_ms(*reach) => cross_leg_ms(*reach),
+            _ => 0.0,
+        }
+    }
+
+    /// Those that come back do to `off`, from where they were thrown.
+    pub fn back_to(mut self, off: Vec2) -> Self {
+        if let Self::Cross { home, .. } = &mut self {
+            *home = off;
+        }
+        self
     }
 
     /// Whether they stay in their hero's hand, and so go where it goes.
     pub fn held(&self) -> bool {
-        !matches!(self, Self::Thrown(_))
+        !matches!(self, Self::Thrown(_) | Self::Cross { .. })
     }
 
     /// The most they hit.
@@ -589,13 +644,22 @@ impl Blades {
                 let tip = hook_tip(reach, until.min(DRAG_OUT_MS));
                 after <= DRAG_OUT_MS && near(off, Vec2::from_angle(toward) * tip, BLADE_TOUCH)
             }
+            Self::Spin(reach) => after < SPIN_MS && off.length() <= reach + BODY,
+            Self::Cross { reach, width, home } => {
+                let end = Vec2::from_angle(toward) * reach;
+                let turn = cross_leg_ms(reach).clamp(after, until.max(after));
+                let [a, b, c] = [after, turn, until].map(|age| cross_at(end, home, age));
+                until >= 0.0
+                    && after < self.ms()
+                    && (near(off - a, b - a, width) || near(off - b, c - b, width))
+            }
         }
     }
 }
 
 /// Whether `off` is within `reach` of the way from nothing to `tip`.
 fn near(off: Vec2, tip: Vec2, reach: f32) -> bool {
-    let t = (off.dot(tip) / tip.length_squared()).clamp(0.0, 1.0);
+    let t = (off.dot(tip) / tip.length_squared().max(1e-6)).clamp(0.0, 1.0);
     off.distance(tip * t) <= reach
 }
 
@@ -808,7 +872,7 @@ mod tests {
 
     #[test]
     fn blades_touch_only_what_they_pass_and_as_they_do() {
-        let knives = blades(WAVE, 0).unwrap();
+        let knives = blades(WAVE, 0, 0).unwrap();
         let at = |cells: f32, degrees: f32| {
             Vec2::from_angle(1.0 + degrees.to_radians()) * cells * 32.0 * 2f32.sqrt()
         };
@@ -819,7 +883,7 @@ mod tests {
         assert!(knives.touch(1.0, at(15.0, 0.0), 300.0, 600.0));
         assert!(!knives.touch(1.0, at(5.0, 0.0), 500.0, 600.0));
 
-        let shurikens = blades(VORTEX, 0).unwrap();
+        let shurikens = blades(VORTEX, 0, 0).unwrap();
         let throws = |cells: f32| {
             let touched =
                 |k: &u32| shurikens.touch(vortex_turn(7, *k), at(cells, 0.0), 0.0, shurikens.ms());
@@ -833,7 +897,7 @@ mod tests {
     fn a_scythe_cuts_as_its_blade_comes_and_what_it_dragged_behind() {
         let at =
             |cells: f32, degrees: f32| Vec2::from_angle(1.0 + degrees.to_radians()) * cells * CELL;
-        let whirl = blades(REAP, 0).unwrap();
+        let whirl = blades(REAP, 0, 0).unwrap();
         let ever = |off| whirl.touch(1.0, off, 0.0, whirl.ms());
         assert!(ever(at(5.4, 0.0)) && ever(at(5.4, 90.0)) && !ever(at(5.6, 0.0)));
         assert!(ever(at(5.4, -110.0)) && ever(at(5.4, 180.0)));
@@ -842,10 +906,30 @@ mod tests {
         // What Mortal Drag left behind, whether its hero turned to it or not.
         assert!(ever(at(DRAG_PACES as f32, 180.0)) && ever(at(DRAG_PACES as f32, 0.0)));
 
-        let hook = blades(MORTAL_DRAG, 7).unwrap();
+        let hook = blades(MORTAL_DRAG, 7, 0).unwrap();
         assert!(!hook.touch(1.0, at(7.0, 0.0), 0.0, 200.0));
         assert!(hook.touch(1.0, at(7.0, 0.0), 200.0, hook.ms()));
         assert!(!hook.touch(1.0, at(8.0, 0.0), 0.0, hook.ms()));
+    }
+
+    #[test]
+    fn a_cross_cuts_out_and_back_and_a_spin_at_each_turn() {
+        let at = |cells: f32| Vec2::from_angle(1.0) * cells * CELL;
+        let cross = blades(CROSS, 32, 2).unwrap().back_to(at(-4.0));
+        let leg = cross.part(cross.ms());
+        assert_eq!((cross.part(leg - 1.0), leg * 2.0), (0.0, cross.ms()));
+        assert!(cross.touch(1.0, at(8.0), 0.0, leg) && cross.touch(1.0, at(8.0), leg, leg * 2.0));
+        assert!(!cross.touch(1.0, at(8.0), 0.0, 100.0) && !cross.touch(1.0, at(19.0), 0.0, 2e3));
+        // It comes back to its hero, wherever that went.
+        assert!(!cross.touch(1.0, at(-4.0), 0.0, leg));
+        assert!(cross.touch(1.0, at(-4.0), leg, cross.ms()));
+
+        let spin = blades(DRAGON_WHIRL, 12, 3).unwrap();
+        let parts: std::collections::BTreeSet<_> = (0..SPIN_MS as u32)
+            .map(|ms| spin.part(f64::from(ms)) as u32)
+            .collect();
+        assert_eq!(parts.len(), 5);
+        assert!(spin.touch(0.0, at(3.4), 0.0, 33.0) && !spin.touch(0.0, at(3.6), 0.0, 33.0));
     }
 
     #[test]
