@@ -2764,7 +2764,7 @@ impl Game {
                     }
                 }
                 _ => {
-                    let sure = ease(0.0, 50.0) * (1.0 - ease(skill::WHIRL_MS, 80.0));
+                    let sure = ease(0.0, 50.0) * (1.0 - ease(blades.ms(), 80.0));
                     (skill::whirl_tip(toward, age), sure)
                 }
             };

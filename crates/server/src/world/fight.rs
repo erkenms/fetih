@@ -119,6 +119,8 @@ pub(super) struct Throw {
     cell: IVec2,
     /// The frame of its art it is on.
     frame: u32,
+    /// How far its hero had gone from there by the last frame, in cells.
+    moved: Vec2,
 }
 
 impl Spell {
@@ -1439,6 +1441,7 @@ impl World {
             spell,
             toward,
             frame: 0,
+            moved: Vec2::ZERO,
         };
         self.schedule(at + BLADE_FRAME_MS, Pending::Throw(Box::new(throw)));
     }
@@ -1451,15 +1454,21 @@ impl World {
         let Some(blades) = blades(sort, s.ranks[sp.level].distance) else {
             return;
         };
-        let mut from = sp.from;
+        // Where its hero came from in this frame, and where it is.
+        let (mut came, mut from) = (sp.from, sp.from);
         if blades.held() {
             if !self.alive(Target::Hero(sp.by)) {
                 return;
             }
-            from += (self.players[&sp.by].cell() - throw.cell).as_vec2();
+            let moved = (self.players[&sp.by].cell() - throw.cell).as_vec2();
+            came += throw.moved;
+            from += moved;
+            throw.moved = moved;
         }
         let after = f64::from(throw.frame) * BLADE_FRAME_MS;
         let until = after + BLADE_FRAME_MS;
+        // A charge crosses a cell in a frame: a held blade goes along with its hero through it.
+        let parts = if came == from { 1 } else { 4 };
         let mut near = self.hostiles(sp.by, now);
         near.sort_by(|a, b| a.2.distance(from).total_cmp(&b.2.distance(from)));
         for (target, a, b) in near {
@@ -1467,7 +1476,14 @@ impl World {
                 Target::Hero(q) => sort == VORTEX && self.players[&q].fight.status.flying(now),
                 Target::Monster(_) => false,
             };
-            let touched = |at| blades.touch(throw.toward, geo::ground(at - from), after, until);
+            let touched = |at: Vec2| {
+                (0..parts).any(|k| {
+                    let [a, b] = [k, k + 1].map(|k| f64::from(k) / f64::from(parts));
+                    let off = geo::ground(at - came.lerp(from, b as f32));
+                    let [a, b] = [a, b].map(|t| after + t * BLADE_FRAME_MS);
+                    blades.touch(throw.toward, off, a, b)
+                })
+            };
             if !over
                 && sp.met.len() < blades.most()
                 && !sp.met.contains(&target)
