@@ -1024,7 +1024,7 @@ struct Pipelines {
     /// What shines in a stage, its shafts, and those with its glow.
     light: [Pipeline; 3],
     veil: Pipeline,
-    daylight: [Pipeline; 4],
+    daylight: [Pipeline; 2],
     cloud_shade: Pipeline,
     water_sky: Pipeline,
     prepare_water: Pipeline,
@@ -1036,8 +1036,9 @@ struct Pipelines {
 }
 
 struct Layouts {
-    /// Bind groups of so many textures: one, what the finish reads, and what the water does.
+    /// Bind groups of so many textures: one, two, what the finish reads, and what the water does.
     texture: wgpu::BindGroupLayout,
+    pair: wgpu::BindGroupLayout,
     finish: wgpu::BindGroupLayout,
     water: wgpu::BindGroupLayout,
     /// Water mask, noise, precomputed sandstorm carried factor, and heights.
@@ -1086,7 +1087,8 @@ impl Layouts {
         let textures = |n| layout(fragment, &vec![texture; n]);
         Self {
             texture: textures(1),
-            finish: textures(8),
+            pair: textures(2),
+            finish: textures(7),
             water: textures(7),
             mask: textures(4),
             sampler: layout(
@@ -1123,6 +1125,7 @@ impl Pipelines {
         };
         let Layouts {
             texture,
+            pair,
             finish,
             water,
             mask,
@@ -1136,10 +1139,9 @@ impl Pipelines {
             SHADER.into()
         };
         let sprites = (module(source), layout(&[camera, texture, sampler]));
-        let lit = (
-            module([COMMON, DAYLIGHT].concat()),
-            layout(&[texture, scene, sampler]),
-        );
+        let lit_mod = module([COMMON, DAYLIGHT].concat());
+        let lit = (lit_mod.clone(), layout(&[texture, scene, sampler]));
+        let lit_pair = (lit_mod, layout(&[pair, scene, sampler]));
         let finishes = (
             module([COMMON, FINISH].concat()),
             layout(&[finish, scene, mask, sampler]),
@@ -1358,7 +1360,10 @@ impl Pipelines {
             show: later(&finishes, "fs_show", screen(&[LIGHT])),
             light: ["fs_bright", "fs_rays", "fs_glow"]
                 .map(|fs| later(&finishes, fs, screen(&[LIGHT]))),
-            daylight: DAYLIGHT_PASSES.map(|(_, _, fs)| later(&lit, fs, screen(&[LIGHT]))),
+            daylight: [
+                later(&lit, "streaks_rim", screen(&[COLOR, COLOR])),
+                later(&lit_pair, "beams_spill", screen(&[COLOR])),
+            ],
             finish_over: later(
                 &finishes,
                 "fs",
@@ -1785,23 +1790,16 @@ struct Prepared {
 }
 
 /// The daylight's textures: the back layers where nothing stands before them (alpha), their
-/// bright parts smeared a little and then far away from the sun, and blurred a little and widely.
+/// bright parts smeared a little and then far away from the sun (with wide spill in alpha),
+/// and blurred nearby (with its luminance in alpha).
 const OPEN: usize = 0;
 const STREAKS: usize = 1;
 const BEAMS: usize = 2;
 const RIM: usize = 3;
-const SPILL: usize = 4;
 /// What a wood's arrival does to the view, at half its size: what the world is multiplied by
 /// (and how bright the shafts are), and the foliage put over it.
-const VEIL: usize = 5;
-const VEIL_WOOD: usize = 6;
-/// The passes after [`OPEN`]: what each reads, what it makes, and how (in [`LIGHT`]).
-const DAYLIGHT_PASSES: [(usize, usize, &str); 4] = [
-    (OPEN, STREAKS, "streaks"),
-    (STREAKS, BEAMS, "beams"),
-    (OPEN, RIM, "rim"),
-    (RIM, SPILL, "spill"),
-];
+const VEIL: usize = 4;
+const VEIL_WOOD: usize = 5;
 
 /// Daylight coming from the back layers through what stands before them.
 #[derive(Clone, Copy)]
@@ -1824,7 +1822,9 @@ struct Targets {
     world: wgpu::TextureView,
     world_group: wgpu::BindGroup,
     /// The daylight's textures, by [`OPEN`] to [`VEIL_WOOD`], each with a group to read it.
-    light: [(wgpu::TextureView, wgpu::BindGroup); 7],
+    light: [(wgpu::TextureView, wgpu::BindGroup); 6],
+    /// `STREAKS` and `RIM` bound together for the `beams_spill` pass.
+    daylight_pair: wgpu::BindGroup,
     /// The world as it last was on the map left behind.
     left: Option<wgpu::BindGroup>,
     ground: wgpu::TextureView,
@@ -2241,7 +2241,7 @@ impl Gfx {
             targets: None,
             stage: None,
             slab_corners: buffer(&device, wgpu::BufferUsages::VERTEX, 16),
-            veil_inputs: reads(&device, &layouts.finish, &[&cloud_shade.picture; 8]),
+            veil_inputs: reads(&device, &layouts.finish, &[&cloud_shade.picture; 7]),
             cloud_shade,
             water_sky: clouds(WATER_SKY_SIZE, WATER_SKY),
             water_quads: Vec::new(),
@@ -2580,17 +2580,16 @@ impl Gfx {
     fn world_target(
         &self,
         size: (u32, u32),
-        light: &[(wgpu::TextureView, wgpu::BindGroup); 7],
+        light: &[(wgpu::TextureView, wgpu::BindGroup); 6],
     ) -> (wgpu::TextureView, wgpu::BindGroup) {
         let view = target(&self.device, size, COLOR);
-        let [open, _, beams, rim, spill, veil, wood] = light.each_ref().map(|(view, _)| view);
+        let [open, _, beams, rim, veil, wood] = light.each_ref().map(|(view, _)| view);
         let views = [
             &view,
             &self.cloud_shade.picture,
             open,
             beams,
             rim,
-            spill,
             veil,
             wood,
         ];
@@ -2601,13 +2600,23 @@ impl Gfx {
     fn new_targets(&self, size: (u32, u32)) -> Targets {
         let part = |n| (size.0.div_ceil(n), size.1.div_ceil(n));
         let device = &self.device;
-        // Quarter-size, the veil half: all that's read from them is smooth.
-        let light = [OPEN, STREAKS, BEAMS, RIM, SPILL, VEIL, VEIL_WOOD].map(|i| {
-            let part = part(if i >= VEIL { 2 } else { 4 });
-            let view = target(device, part, if i == OPEN { COLOR } else { LIGHT });
+        // Quarter-size for `OPEN`, eighth-size for `STREAKS`/`RIM`, sixteenth-size for `BEAMS`/`SPILL`, half for the veil.
+        let light = [OPEN, STREAKS, BEAMS, RIM, VEIL, VEIL_WOOD].map(|i| {
+            let (scale, format) = match i {
+                OPEN => (4, COLOR),
+                STREAKS | RIM => (8, COLOR),
+                BEAMS => (16, COLOR),
+                _ => (2, LIGHT),
+            };
+            let view = target(device, part(scale), format);
             let group = reads(device, &self.layouts.texture, &[&view]);
             (view, group)
         });
+        let daylight_pair = reads(
+            device,
+            &self.layouts.pair,
+            &[&light[STREAKS].0, &light[RIM].0],
+        );
         let (world, world_group) = self.world_target(size, &light);
         let ground = target(device, size, COLOR);
         let still = buffer(device, PLACES_USAGE, PLACES_LEAST);
@@ -2627,6 +2636,7 @@ impl Gfx {
             world,
             world_group,
             light,
+            daylight_pair,
             left: None,
             turns: [(); 4].map(|()| Eye::new(device, &self.layouts.camera, still.clone())),
         }
@@ -2686,7 +2696,7 @@ impl Gfx {
         let [left, reached] = [(); 2].map(|()| part(1));
         // No daylight is read on the stage.
         let group = |first, second| {
-            let mut views = [&self.cloud_shade.picture; 8];
+            let mut views = [&self.cloud_shade.picture; 7];
             views[..2].copy_from_slice(&[first, second]);
             reads(&self.device, &self.layouts.finish, &views)
         };
@@ -3316,7 +3326,6 @@ impl Gfx {
     /// and what light they give.
     fn draw_daylight(&self, encoder: &mut wgpu::CommandEncoder, targets: &Targets, world: &Shown) {
         let light = &targets.light;
-        let mut onto = |i: usize| begin(encoder, "Daylight", &[&light[i].0], NOTHING, None, None);
         let draws = (0..).zip(&world.frame.draws).filter_map(|(i, d)| {
             let kind = match d.kind {
                 Kind::Sprite if i < world.frame.sky => Kind::Soft,
@@ -3326,15 +3335,31 @@ impl Gfx {
             Some((i, kind))
         });
         let eye = &self.layers[world.n].eye;
-        self.draw_list(&mut onto(OPEN), world, eye, 1, draws);
-        for ((from, to, _), pipeline) in DAYLIGHT_PASSES.iter().zip(&self.pipelines.daylight) {
-            let mut pass = onto(*to);
-            pass.set_pipeline(pipeline);
-            pass.set_bind_group(0, &light[*from].1, &[]);
-            pass.set_bind_group(1, &self.scene_group, &[]);
-            pass.set_bind_group(2, &self.clamp, &[]);
-            pass.draw(0..3, 0..1);
-        }
+        let mut open = begin(encoder, "Daylight", &[&light[OPEN].0], NOTHING, None, None);
+        self.draw_list(&mut open, world, eye, 1, draws);
+        drop(open);
+
+        let mut pass = begin(
+            encoder,
+            "Daylight",
+            &[&light[STREAKS].0, &light[RIM].0],
+            NOTHING,
+            None,
+            None,
+        );
+        pass.set_pipeline(&self.pipelines.daylight[0]);
+        pass.set_bind_group(0, &light[OPEN].1, &[]);
+        pass.set_bind_group(1, &self.scene_group, &[]);
+        pass.set_bind_group(2, &self.clamp, &[]);
+        pass.draw(0..3, 0..1);
+        drop(pass);
+
+        let mut pass = begin(encoder, "Daylight", &[&light[BEAMS].0], NOTHING, None, None);
+        pass.set_pipeline(&self.pipelines.daylight[1]);
+        pass.set_bind_group(0, &targets.daylight_pair, &[]);
+        pass.set_bind_group(1, &self.scene_group, &[]);
+        pass.set_bind_group(2, &self.clamp, &[]);
+        pass.draw(0..3, 0..1);
     }
 
     pub fn screenshot(
@@ -3740,63 +3765,77 @@ fn water_cell(w: vec2<f32>) -> vec2<f32> {
 }
 "#;
 
-/// What the finish lights a view with where the back layers shine through: see [`DAYLIGHT_PASSES`].
+/// What the finish lights a view with where the back layers shine through.
 const DAYLIGHT: &str = r#"
-@group(0) @binding(0) var open: texture_2d<f32>;
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var rim_tex: texture_2d<f32>;
 @group(2) @binding(0) var smp: sampler;
 
-const TAPS = 14;
+const LUMA = vec3<f32>(0.2126, 0.7152, 0.0722);
+const STREAKS_TAPS = 8;
+const BEAMS_TAPS = 12;
+const DISC_TAPS = 12;
+// Precomputed 12-tap Vogel spiral offsets: (cos(i * 2.39996), sin(i * 2.39996)) * sqrt((i + 0.5) / 12).
+const VOGEL_12 = array<vec2<f32>, 12>(
+    vec2<f32>( 0.204124,  0.000000),
+    vec2<f32>(-0.260725,  0.238794),
+    vec2<f32>( 0.039815, -0.454695),
+    vec2<f32>( 0.340147,  0.419485),
+    vec2<f32>(-0.577807, -0.202821),
+    vec2<f32>( 0.625607, -0.258746),
+    vec2<f32>(-0.422792,  0.602423),
+    vec2<f32>( 0.031523, -0.790051),
+    vec2<f32>( 0.484776,  0.688081),
+    vec2<f32>(-0.831577, -0.316180),
+    vec2<f32>( 0.875705, -0.329209),
+    vec2<f32>(-0.622382,  0.755561),
+);
 
-/// The light met going `reach` of the way to the sun, less of it the further off.
-fn march(uv: vec2<f32>, reach: f32, fade: f32, bright: bool) -> vec3<f32> {
-    let size = vec2<f32>(textureDimensions(open)) * 4.0;
-    let way = (scene.sun.xy / size - uv) * reach / f32(TAPS);
-    var sum = vec3<f32>(0.0);
+struct NearLight {
+    @location(0) streaks: vec4<f32>,
+    @location(1) rim: vec4<f32>,
+};
+
+@fragment
+fn streaks_rim(@builtin(position) pos: vec4<f32>) -> NearLight {
+    let uv = pos.xy * 8.0 * scene.size.zw;
+    let way = (scene.sun.xy * scene.size.zw - uv) * (0.05 / f32(STREAKS_TAPS));
+    var streak = vec3<f32>(0.0);
+    for (var i = 0; i < STREAKS_TAPS; i++) {
+        let c = textureSampleLevel(src, smp, uv + way * f32(i), 0.0).rgb;
+        streak += c * smoothstep(0.22, 0.75, dot(c, LUMA));
+    }
+    streak *= 1.0 / f32(STREAKS_TAPS);
+
+    let scale = vec2<f32>(scene.size.y * scene.size.z, 1.0) * 0.045;
+    var rim = vec3<f32>(0.0);
+    for (var i = 0; i < DISC_TAPS; i++) {
+        rim += textureSampleLevel(src, smp, uv + VOGEL_12[i] * scale, 0.0).rgb;
+    }
+    rim *= 1.0 / f32(DISC_TAPS);
+    return NearLight(vec4<f32>(streak, 1.0), vec4<f32>(rim, sqrt(max(dot(rim, LUMA), 0.0))));
+}
+
+@fragment
+fn beams_spill(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    let uv = pos.xy * 16.0 * scene.size.zw;
+    let way = (scene.sun.xy * scene.size.zw - uv) * (0.62 / f32(BEAMS_TAPS));
+    var beam = vec3<f32>(0.0);
     var all = 0.0;
-    for (var i = 0; i < TAPS; i++) {
-        let c = textureSampleLevel(open, smp, uv + way * f32(i), 0.0).rgb;
-        let k = 1.0 - fade * f32(i) / f32(TAPS);
-        let gap = select(1.0, smoothstep(0.22, 0.75, dot(c, vec3<f32>(0.2126, 0.7152, 0.0722))), bright);
-        sum += c * gap * k;
+    for (var i = 0; i < BEAMS_TAPS; i++) {
+        let k = 1.0 - (0.75 / f32(BEAMS_TAPS)) * f32(i);
+        beam += textureSampleLevel(src, smp, uv + way * f32(i), 0.0).rgb * k;
         all += k;
     }
-    return sum / all;
-}
+    beam /= all;
 
-/// The mean over a disc, `radius` of the view's height wide.
-fn disc(uv: vec2<f32>, radius: f32) -> vec4<f32> {
-    let size = vec2<f32>(textureDimensions(open));
-    var sum = vec4<f32>(0.0);
-    for (var i = 0; i < 28; i++) {
-        let a = f32(i) * 2.39996;
-        let off = vec2<f32>(cos(a) * size.y / size.x, sin(a)) * sqrt((f32(i) + 0.5) / 28.0);
-        sum += textureSampleLevel(open, smp, uv + off * radius, 0.0);
+    let scale = vec2<f32>(scene.size.y * scene.size.z, 1.0) * 0.26;
+    var glow = 0.0;
+    for (var i = 0; i < DISC_TAPS; i++) {
+        let g = textureSampleLevel(rim_tex, smp, uv + VOGEL_12[i] * scale, 0.0).a;
+        glow += g * g;
     }
-    return sum / 28.0;
-}
-
-fn uv_at(pos: vec4<f32>) -> vec2<f32> {
-    return pos.xy / vec2<f32>(textureDimensions(open));
-}
-
-@fragment
-fn streaks(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    return vec4<f32>(march(uv_at(pos), 0.05, 0.0, true), 1.0);
-}
-
-@fragment
-fn beams(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    return vec4<f32>(march(uv_at(pos), 0.62, 0.75, false), 1.0);
-}
-
-@fragment
-fn rim(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    return disc(uv_at(pos), 0.045);
-}
-
-@fragment
-fn spill(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    return disc(uv_at(pos), 0.26);
+    return vec4<f32>(beam, sqrt(glow * (1.0 / f32(DISC_TAPS))));
 }
 "#;
 
@@ -3808,9 +3847,8 @@ const FINISH: &str = r#"
 @group(0) @binding(2) var open: texture_2d<f32>;
 @group(0) @binding(3) var beams: texture_2d<f32>;
 @group(0) @binding(4) var rim: texture_2d<f32>;
-@group(0) @binding(5) var spill: texture_2d<f32>;
-@group(0) @binding(6) var veil: texture_2d<f32>;
-@group(0) @binding(7) var veil_wood: texture_2d<f32>;
+@group(0) @binding(5) var veil: texture_2d<f32>;
+@group(0) @binding(6) var veil_wood: texture_2d<f32>;
 @group(2) @binding(0) var mask: texture_2d<f32>;
 @group(2) @binding(1) var noise_tex: texture_2d<f32>;
 @group(2) @binding(2) var carried_tex: texture_2d<f32>;
@@ -3893,7 +3931,7 @@ fn daylight(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, w: vec2<f32>, t: f32) 
     let uv = clamp(px / size, half, 1.0 - half);
     let sky = textureSampleLevel(open, smp, uv, 0.0).a;
     let near = textureSampleLevel(rim, smp, uv, 0.0).rgb;
-    let wide = textureSampleLevel(spill, smp, uv, 0.0).rgb;
+    let beam_spill = textureSampleLevel(beams, smp, uv, 0.0);
     let sun = scene.sun.z;
 
     // Leaf shade lies flat on the ground, half as tall as wide, and sways.
@@ -3913,11 +3951,11 @@ fn daylight(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, w: vec2<f32>, t: f32) 
         + smoothstep(0.41, 0.65, layer(vec2<f32>(side * 1.5 - slow, 0.57))) * 0.32
         + smoothstep(0.44, 0.62, layer(vec2<f32>(side * 3.4 + slow, 0.83))) * 0.18;
     let dust = 0.72 + 0.56 * layer(px / size.y * vec2<f32>(0.20, 0.28) + vec2<f32>(-14.0, 7.0) * t * REPEAT);
-    let shaft = textureSampleLevel(beams, smp, uv, 0.0).rgb * gaps * sun;
+    let shaft = beam_spill.rgb * gaps * sun;
 
     // By an opening all is seen against the light: dark, but where the shafts and the glow of
     // the sky fall on it and round its edges.
-    let glow = dot(wide, vec3<f32>(0.2126, 0.7152, 0.0722));
+    let glow = beam_spill.a * beam_spill.a;
     var ground = c * mix(vec3<f32>(0.92, 0.94, 0.95), vec3<f32>(1.0) + warm * 0.27 * sun, dapple);
     ground *= 1.0 - 0.30 * smoothstep(0.0, 0.16, glow)
         + (glow * 0.8 + shaft * 2.3) * vec3<f32>(1.08, 0.98, 0.84) * sun;
