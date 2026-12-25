@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 17;
+const SCHEMA: i64 = 18;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -23,7 +23,71 @@ const STEPS: &[&str] = &[
     "UPDATE present SET kind = 'tea' WHERE kind = 'beer'",
     "DELETE FROM item WHERE type / 1000 IN (614, 616)",
     "ALTER TABLE ticket ADD COLUMN key BLOB NOT NULL DEFAULT X''",
+    SHARE_BANKS,
 ];
+const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
+
+fn share_banks(t: &Connection) -> Result<()> {
+    let mut accounts = t.prepare("SELECT DISTINCT account FROM hero WHERE bank IS NOT NULL")?;
+    let mut heroes = t.prepare(
+        "SELECT name, bank, last_booth FROM hero WHERE account = ? AND bank IS NOT NULL ORDER BY created, rowid",
+    )?;
+    for id in accounts.query_map([], |r| r.get::<_, i64>(0))? {
+        let id = id?;
+        let mut shared = net::Bank {
+            silver: 0,
+            tabs: Vec::new(),
+        };
+        let mut rows = heroes.query([id])?;
+        while let Some(row) = rows.next()? {
+            // Postcard's unsigned varints also read the old u32 balances as u64.
+            let mut bank: net::Bank = postcard::from_bytes(row.get_ref(1)?.as_blob()?)?;
+            shared.silver += bank.silver;
+            // The ultimates' weapons, items no more.
+            for slot in bank.tabs.iter_mut().flat_map(|tab| &mut tab.slots) {
+                slot.take_if(|[id, ..]| matches!(*id / 1000, 614 | 616));
+            }
+            if bank.tabs.len() == 1
+                && bank.tabs[0].name == "1"
+                && bank.tabs[0].slots.iter().all(Option::is_none)
+            {
+                bank.tabs.clear();
+            }
+            let offset = shared.tabs.len();
+            if (offset > 0 || bank.tabs.is_empty())
+                && let Some(bytes) = row.get::<_, Option<Vec<u8>>>(2)?
+            {
+                let mut entries: Vec<net::BoothEntry> = postcard::from_bytes(&bytes)?;
+                entries.retain_mut(|entry| match &mut entry.source {
+                    net::BankSlot::Bag(_) => true,
+                    net::BankSlot::Tab(tab, _) if *tab < bank.tabs.len() => {
+                        *tab += offset;
+                        true
+                    }
+                    _ => false,
+                });
+                t.execute(
+                    "UPDATE hero SET last_booth = ? WHERE name = ?",
+                    params![postcard::to_stdvec(&entries)?, row.get::<_, String>(0)?],
+                )?;
+            }
+            for (i, mut tab) in bank.tabs.into_iter().enumerate() {
+                if tab.name == (i + 1).to_string() {
+                    tab.name = (offset + i + 1).to_string();
+                }
+                shared.tabs.push(tab);
+            }
+        }
+        if shared.tabs.is_empty() {
+            shared.tabs.push(net::BankTab::new(1));
+        }
+        t.execute(
+            "UPDATE account SET bank = ? WHERE id = ?",
+            params![postcard::to_stdvec(&shared)?, id],
+        )?;
+    }
+    Ok(())
+}
 
 const _: () = assert!(OLDEST + STEPS.len() as i64 == SCHEMA);
 
@@ -34,7 +98,8 @@ CREATE TABLE account (
     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password TEXT NOT NULL,
     -- net::Role's number: 0 banned, 1 player, 2 verified, 3 moderator, 4 game master.
-    role INTEGER NOT NULL DEFAULT 1
+    role INTEGER NOT NULL DEFAULT 1,
+    bank BLOB
 );
 -- Website logins and game tickets, kept by their tokens' SHA-256.
 CREATE TABLE session (
@@ -84,7 +149,6 @@ CREATE TABLE hero (
     alt_on INTEGER NOT NULL DEFAULT 0,
     -- Its subclasses: key:level, comma separated.
     subclasses TEXT NOT NULL DEFAULT '',
-    bank BLOB,
     last_booth BLOB,
     study INTEGER NOT NULL DEFAULT 0,
     -- Which of the hero select screen's platforms it stands on, from the left.
@@ -222,6 +286,10 @@ fn upgrade(c: &mut Connection, steps: &[&str]) -> Result<()> {
         for (from, step) in (OLDEST..).zip(steps).skip((version - OLDEST) as usize) {
             t.execute_batch(step)
                 .with_context(|| format!("upgrading schema {from} to {}", from + 1))?;
+            if *step == SHARE_BANKS {
+                share_banks(&t)?;
+                t.execute_batch("ALTER TABLE hero DROP COLUMN bank")?;
+            }
         }
         if version < newest {
             let lost: i64 =

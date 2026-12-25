@@ -39,17 +39,23 @@ impl Ui {
         self.shop_bag = opened;
     }
 
-    pub fn update_bank(&mut self, data: Bank) {
+    pub fn update_bank(&mut self, data: Bank, mine: bool) {
         let Some(b) = &mut self.bank else { return };
-        if data.tabs.len() > b.data.tabs.len() {
+        if let Some((slot, stack)) = b.drag
+            && data.tabs[b.tab].slots[slot] != Some(stack.into())
+        {
             b.drag = None;
-            b.tab = data.tabs.len() - 1;
+        }
+        let added = data.tabs.len() > b.data.tabs.len();
+        b.data = data;
+        if added {
             b.buying = false;
-            b.name = TextInput::new(net::TAB_NAME);
-            b.data = data;
-            self.lose_focus(ChatFocus::BankName);
-        } else {
-            b.data = data;
+            if mine {
+                b.drag = None;
+                b.tab = b.data.tabs.len() - 1;
+                b.name = TextInput::new(net::TAB_NAME);
+                self.lose_focus(ChatFocus::BankName);
+            }
         }
     }
 
@@ -273,7 +279,11 @@ impl Ui {
             }
             "bank-deposit" | "bank-withdraw" => {
                 let deposit = key == "bank-deposit";
-                let has = if deposit { self.silver } else { b.data.silver };
+                let has = if deposit {
+                    self.silver
+                } else {
+                    b.data.silver.min(u32::MAX.into()) as u32
+                };
                 // Asking for more than there is moves it all.
                 let amount = b.amount.text.parse::<u64>().unwrap_or(0);
                 let amount = amount.min(has.into()) as u32;

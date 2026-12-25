@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{Shutdown, TcpStream};
 use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
@@ -110,7 +110,14 @@ const BAG_FULL: &str = "bag_full";
 const NO_SILVER: &str = "no_silver";
 
 pub enum Event {
+    Roster {
+        heroes: Vec<Option<net::Brief>>,
+        reply: Sender<Vec<Option<net::Brief>>>,
+    },
     Joined {
+        account: i64,
+        replace: bool,
+        reply: Sender<bool>,
         conn: u32,
         name: String,
         out: Outbox,
@@ -557,6 +564,7 @@ impl GroundItem {
 }
 
 struct Player {
+    account: i64,
     history: edit::History,
     hero: net::Hero,
     look: Look,
@@ -932,12 +940,26 @@ impl World {
 
     fn hear(&mut self, event: Event) {
         match event {
+            Event::Roster { mut heroes, reply } => {
+                for hero in heroes.iter_mut().flatten() {
+                    hero.online = self.playing(&hero.name, 0).is_some();
+                }
+                let _ = reply.send(heroes);
+            }
             Event::Joined {
+                account,
+                replace,
+                reply,
                 conn,
                 name,
                 out,
                 stream,
-            } => self.joined(conn, &name, out, stream),
+            } => {
+                let allowed = replace || self.playing(&name, conn).is_none();
+                if reply.send(allowed).is_ok() && allowed {
+                    self.joined(conn, account, &name, out, stream);
+                }
+            }
             Event::Up { conn, msg } => self.handle(conn, msg),
             Event::Left { conn } => self.left(conn),
         }
@@ -1217,14 +1239,8 @@ impl World {
         })
     }
 
-    fn joined(&mut self, conn: u32, name: &str, out: Outbox, stream: TcpStream) {
-        // The same hero again, say after a dropped connection: the newer one plays.
-        let old = self
-            .players
-            .iter()
-            .find(|(_, p)| p.hero.name == name)
-            .map(|(&id, _)| id);
-        let mut hero = if let Some(old) = old {
+    fn joined(&mut self, conn: u32, account: i64, name: &str, out: Outbox, stream: TcpStream) {
+        let mut hero = if let Some(old) = self.named(name, conn) {
             self.leave_match(old);
             let mut hero = self.players[&old].hero.clone();
             if let Ok(Some(kept)) = self.db.hero(name) {
@@ -1268,6 +1284,7 @@ impl World {
         );
         let map = hero.map;
         let mut player = Player {
+            account,
             history: edit::History::default(),
             fit: fight::Fit::of(&hero),
             hero,
@@ -2107,13 +2124,30 @@ impl World {
     }
 
     fn save_items(&mut self, heroes: &[&net::Hero]) -> bool {
-        match self.db.save_heroes(heroes) {
+        self.save_transfer(heroes, None)
+    }
+
+    fn save_transfer(&mut self, heroes: &[&net::Hero], bank: Option<(i64, &net::Bank)>) -> bool {
+        match self.db.save_items(heroes, bank) {
             Ok(()) => true,
             Err(e) => {
                 eprintln!("saving item transfer: {e:#}");
                 false
             }
         }
+    }
+
+    fn sync_bank(&mut self, id: u32) {
+        let owner = &self.players[&id];
+        let account = owner.account;
+        let bank = owner.hero.bank.clone();
+        let heroes = self.heroes_where(|p| p.account == account);
+        for &other in &heroes {
+            if other != id {
+                self.player(other).hero.bank.clone_from(&bank);
+            }
+        }
+        self.tell_heroes(heroes, Down::BankUpdate { by: id, bank });
     }
 
     fn set_items(&mut self, id: u32, hero: net::Hero) {
@@ -3269,29 +3303,38 @@ impl World {
             Up::Bank(action) => {
                 let p = &self.players[&conn];
                 let at_bank = self.at_counter(p, |job| matches!(job, Job::Bank));
-                if p.dead()
-                    || p.trade.is_some()
-                    || (!at_bank && p.booth.is_none())
-                    || p.bank_action_locked(&action)
-                {
-                    // The client has shown it done.
+                // The client has shown it done.
+                let undo = |p: &Player| {
                     p.inventory();
-                    p.tell(Down::BankUpdate(p.hero.bank.clone()));
-                    return;
+                    p.tell(Down::BankUpdate {
+                        by: conn,
+                        bank: p.hero.bank.clone(),
+                    });
+                };
+                if p.dead() || p.trade.is_some() || (!at_bank && p.booth.is_none()) {
+                    return undo(p);
+                }
+                if self.bank_action_locked(conn, &action) {
+                    p.notice("booth_locked");
+                    return undo(p);
                 }
                 if matches!(action, net::BankAction::Buy { .. })
                     && p.hero.silver < net::TAB_PRICE
-                    && p.hero.bank.silver < net::TAB_PRICE
+                    && p.hero.bank.silver < u64::from(net::TAB_PRICE)
                 {
                     p.notice(NO_SILVER);
                     return;
                 }
-                let done = self.edit_items(conn, |hero| bank_action(hero, action));
-                let p = &self.players[&conn];
-                if !done {
-                    p.inventory();
+                let mut hero = p.hero.clone();
+                let account = p.account;
+                if bank_action(&mut hero, action)
+                    && self.save_transfer(&[&hero], Some((account, &hero.bank)))
+                {
+                    self.set_items(conn, hero);
+                    self.sync_bank(conn);
+                } else {
+                    undo(&self.players[&conn]);
                 }
-                p.tell(Down::BankUpdate(p.hero.bank.clone()));
             }
             Up::Booth(action) => self.booth_action(conn, action),
             Up::MarryReply { from, accept } => self.handle_marry_reply(conn, from, accept),
@@ -4020,31 +4063,29 @@ fn bank_action(hero: &mut net::Hero, action: net::BankAction) -> bool {
     use net::{BankAction::*, BankSlot::*};
     let bank = &mut hero.bank;
     match action {
-        Deposit(amount) | Withdraw(amount) => {
-            let (src, dst) = if matches!(action, Deposit(_)) {
-                (&mut hero.silver, &mut bank.silver)
-            } else {
-                (&mut bank.silver, &mut hero.silver)
-            };
-            let Some(total) = dst.checked_add(amount) else {
-                return false;
-            };
-            if amount == 0 || *src < amount {
-                return false;
-            }
-            *src -= amount;
-            *dst = total;
+        Deposit(amount) if amount > 0 && amount <= hero.silver => {
+            hero.silver -= amount;
+            bank.silver += u64::from(amount);
         }
-        Buy { number } => {
-            let funds = if hero.silver >= net::TAB_PRICE {
-                &mut hero.silver
-            } else {
-                &mut bank.silver
+        Withdraw(amount) if amount > 0 && u64::from(amount) <= bank.silver => {
+            let Some(total) = hero.silver.checked_add(amount) else {
+                return false;
             };
-            if number != bank.tabs.len() + 1 || number > net::BANK_TABS || *funds < net::TAB_PRICE {
+            hero.silver = total;
+            bank.silver -= u64::from(amount);
+        }
+        Deposit(_) | Withdraw(_) => return false,
+        Buy { number } => {
+            if number != bank.tabs.len() + 1 || number > net::BANK_TABS {
                 return false;
             }
-            *funds -= net::TAB_PRICE;
+            if hero.silver >= net::TAB_PRICE {
+                hero.silver -= net::TAB_PRICE;
+            } else if bank.silver >= u64::from(net::TAB_PRICE) {
+                bank.silver -= u64::from(net::TAB_PRICE);
+            } else {
+                return false;
+            }
             bank.tabs.push(net::BankTab::new(number));
         }
         Rename(tab, name) => {
@@ -4071,7 +4112,6 @@ fn bank_action(hero: &mut net::Hero, action: net::BankAction) -> bool {
             if *src != Some(stack) {
                 return false;
             }
-            // edit_items discards the working copy if placement fails.
             *src = None;
             match to {
                 Bag(i) => {

@@ -244,13 +244,20 @@ fn serve(
     waiting.take();
     reader.get_mut().end = None;
     stream.set_read_timeout(Some(LOBBY_WAIT))?;
-    let (heroes, slots) = db.roster(account)?;
+    let (mut heroes, slots) = db.roster(account)?;
+    if heroes.iter().any(Option::is_some) {
+        let (reply, rx) = mpsc::channel();
+        world.send(Event::Roster { heroes, reply })?;
+        heroes = rx.recv()?;
+    }
     net::send(&mut writer, &Down::Roster { heroes, slots })?;
     let mut pace = Pace::new();
-    let name = loop {
+    let waiting = loop {
         thread::sleep(pace.wait(Instant::now()));
-        let chosen = match net::recv(&mut reader)? {
-            Up::Enter { name } => db
+        let msg = net::recv(&mut reader)?;
+        let replace = matches!(msg, Up::Enter { replace: true, .. });
+        let chosen = match msg {
+            Up::Enter { name, .. } => db
                 .owned(name.trim(), account)?
                 .ok_or_else(|| "cant_load_hero".to_string()),
             Up::Create {
@@ -265,25 +272,35 @@ fn serve(
             }
             _ => bail!("spoke before choosing a hero"),
         };
-        match chosen {
-            Ok(name) => break name,
-            Err(why) => net::send(&mut writer, &Down::Refused(why))?,
+        let name = match chosen {
+            Ok(name) => name,
+            Err(why) => {
+                net::send(&mut writer, &Down::Refused(why))?;
+                continue;
+            }
+        };
+        let (out, frames) = outbox::outbox();
+        let (reply, rx) = mpsc::channel();
+        world.send(Event::Joined {
+            conn,
+            account,
+            name,
+            replace,
+            reply,
+            out,
+            stream: stream.try_clone()?,
+        })?;
+        if rx.recv()? {
+            break frames;
         }
+        net::send(&mut writer, &Down::Refused("hero_online".into()))?;
     };
-    drop(waiting);
     stream.set_read_timeout(Some(PLAY_WAIT))?;
-    let (out, waiting) = outbox::outbox();
     thread::spawn(move || {
         let mut frames = Vec::new();
         while waiting.next(&mut frames) && writer.write_all(&frames).is_ok() {}
         let _ = writer.into_inner().shutdown(Shutdown::Both);
     });
-    world.send(Event::Joined {
-        conn,
-        name,
-        out,
-        stream,
-    })?;
     while let Ok(msg) = net::recv(&mut reader) {
         world.send(Event::Up { conn, msg })?;
         thread::sleep(pace.wait(Instant::now()));
@@ -396,6 +413,7 @@ mod tests {
         // Refused a hero, it may try again on the same connection.
         let enter = Up::Enter {
             name: "Baskasi".into(),
+            replace: false,
         };
         client.send(&enter);
         assert_eq!(refused(client.recv().unwrap()), "cant_load_hero");
@@ -410,11 +428,16 @@ mod tests {
         client.send(&create("Bir"));
         let joined = world.recv_timeout(LOGIN_WAIT).unwrap();
         let Event::Joined {
-            conn: 7, name, out, ..
+            conn: 7,
+            name,
+            out,
+            reply,
+            ..
         } = joined
         else {
             panic!("it never joined");
         };
+        reply.send(true).unwrap();
         assert_eq!(name, "Bir");
         for key in ["one", "two"] {
             out.tell(&Down::Refused(key.into()));

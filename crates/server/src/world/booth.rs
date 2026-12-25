@@ -48,42 +48,61 @@ pub(super) fn slot_mut(hero: &mut net::Hero, slot: BankSlot) -> Option<&mut Opti
     }
 }
 
-/// What hero had in its last booth and can put beside `current` as it was.
-fn restorable(hero: &net::Hero, current: &[BoothEntry]) -> Vec<BoothEntry> {
-    let mut placed = current.to_vec();
-    for entry in &hero.last_booth {
-        if placed.iter().all(|e| e.source != entry.source)
-            && slot_get(hero, entry.source) == Some(entry.stack)
-            && (1..=MAX_BOOTH_PRICE).contains(&entry.price)
-            && fits_entries(&placed, entry.cell, entry.stack[0], None)
-        {
-            placed.push(*entry);
-        }
-    }
-    placed.split_off(current.len())
-}
-
 impl Player {
     pub(super) fn booth_locks_bag(&self, slot: usize) -> bool {
         self.booth
             .as_ref()
             .is_some_and(|b| b.locks(BankSlot::Bag(slot)))
     }
-
-    pub(super) fn bank_action_locked(&self, action: &net::BankAction) -> bool {
-        let Some(booth) = &self.booth else {
-            return false;
-        };
-        match *action {
-            net::BankAction::Move { from, to, .. } => booth.locks(from) || booth.locks(to),
-            net::BankAction::Tidy(tab) => (0..net::BANK_SIDE * net::BANK_SIDE)
-                .any(|i| booth.locks(net::BankSlot::Tab(tab, i))),
-            _ => false,
-        }
-    }
 }
 
 impl World {
+    fn bank_listings(&self, conn: u32) -> impl Iterator<Item = BankSlot> {
+        let account = self.players[&conn].account;
+        self.players
+            .values()
+            .filter(move |p| p.account == account)
+            .filter_map(|p| p.booth.as_ref())
+            .flat_map(|b| &b.items)
+            .map(|e| e.source)
+            .filter(|s| matches!(s, BankSlot::Tab(..)))
+    }
+
+    fn locked(&self, conn: u32, slot: BankSlot) -> bool {
+        match slot {
+            BankSlot::Bag(i) => self.players[&conn].booth_locks_bag(i),
+            BankSlot::Tab(..) => self.bank_listings(conn).any(|s| s == slot),
+        }
+    }
+
+    pub(super) fn bank_action_locked(&self, conn: u32, action: &net::BankAction) -> bool {
+        match *action {
+            net::BankAction::Move { from, to, .. } => {
+                self.locked(conn, from) || self.locked(conn, to)
+            }
+            net::BankAction::Tidy(tab) => self
+                .bank_listings(conn)
+                .any(|s| matches!(s, BankSlot::Tab(t, _) if t == tab)),
+            _ => false,
+        }
+    }
+
+    fn restorable(&self, conn: u32, booth: &Booth) -> Vec<BoothEntry> {
+        let hero = &self.players[&conn].hero;
+        let mut placed = booth.items.clone();
+        for entry in &hero.last_booth {
+            if placed.iter().all(|e| e.source != entry.source)
+                && slot_get(hero, entry.source) == Some(entry.stack)
+                && (1..=MAX_BOOTH_PRICE).contains(&entry.price)
+                && !self.locked(conn, entry.source)
+                && fits_entries(&placed, entry.cell, entry.stack[0], None)
+            {
+                placed.push(*entry);
+            }
+        }
+        placed.split_off(booth.items.len())
+    }
+
     fn booth_view(&self, owner: u32, for_conn: u32) -> Option<BoothView> {
         let p = self.players.get(&owner)?;
         let booth = p.booth.as_ref()?;
@@ -103,7 +122,7 @@ impl World {
             mine,
             items: items.collect(),
             locked: locked.collect(),
-            can_restore: mine && !restorable(&p.hero, &booth.items).is_empty(),
+            can_restore: mine && !self.restorable(owner, booth).is_empty(),
         })
     }
 
@@ -245,8 +264,10 @@ impl World {
                 if !priced.contains(&price) || p.dead() || p.trade.is_some() {
                     return;
                 }
-                let Some(booth) = &p.booth else { return };
-                if booth.locks(source) {
+                if p.booth.is_none() {
+                    return;
+                }
+                if self.locked(conn, source) {
                     p.notice("booth_locked");
                     return;
                 }
@@ -293,7 +314,7 @@ impl World {
                 let Some(booth) = p.booth.as_ref().filter(|_| !p.dead()) else {
                     return;
                 };
-                let restored = restorable(&p.hero, &booth.items);
+                let restored = self.restorable(conn, booth);
                 if restored.is_empty() {
                     p.notice("booth_none_to_restore");
                     return self.broadcast_booth_view(conn);
@@ -375,18 +396,20 @@ impl World {
             .last_booth
             .retain(|e| (e.cell, e.source, e.stack) != (cell, entry.source, stack));
 
-        if !self.save_items(&[&buyer_hero, &seller_hero]) {
+        let bank_sale = matches!(entry.source, BankSlot::Tab(..));
+        let bank = bank_sale.then_some((owner.account, &seller_hero.bank));
+        if !self.save_transfer(&[&buyer_hero, &seller_hero], bank) {
             return;
         }
         self.set_items(buyer_id, buyer_hero);
         self.set_items(owner_id, seller_hero);
 
+        if bank_sale {
+            self.sync_bank(owner_id);
+        }
         let owner = self.player(owner_id);
         if let Some(booth) = &mut owner.booth {
             booth.items.retain(|e| e.cell != cell);
-        }
-        if matches!(entry.source, BankSlot::Tab(..)) {
-            owner.tell(Down::BankUpdate(owner.hero.bank.clone()));
         }
         let (item, price) = (Arg::Item(stack[0]), Arg::Number(price));
         let sold = Line::new("booth_sold").with(buyer_name);

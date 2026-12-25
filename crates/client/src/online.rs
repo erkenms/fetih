@@ -322,9 +322,23 @@ pub struct Lobby {
 }
 
 impl Lobby {
+    pub fn platform(&self, name: &str) -> Option<usize> {
+        let name = name.to_lowercase();
+        self.heroes
+            .iter()
+            .position(|h| h.as_ref().is_some_and(|h| h.name.to_lowercase() == name))
+    }
+
     /// Plays the account's hero `name`, or gives back why the server would not.
-    pub fn enter(self, name: &str) -> Result<std::result::Result<Entered, (Self, String)>> {
-        self.choose(Up::Enter { name: name.into() })
+    pub fn enter(
+        self,
+        name: &str,
+        replace: bool,
+    ) -> Result<std::result::Result<Entered, (Self, String)>> {
+        self.choose(Up::Enter {
+            name: name.into(),
+            replace,
+        })
     }
 
     /// Makes the hero on `platform` and plays it, or gives back why the server would not.
@@ -1198,7 +1212,7 @@ impl Game {
                 }
             }
             Down::BankOpen(bank) => self.ui.open_bank(bank),
-            Down::BankUpdate(bank) => self.ui.update_bank(bank),
+            Down::BankUpdate { by, bank } => self.ui.update_bank(bank, by == o.id),
             Down::BankClose => self.ui.close_bank(),
             Down::BoothOpen(view) => {
                 if view.mine

@@ -561,6 +561,7 @@ server_name = "Altay"
 cant_connect = "Failed to connect to the server. Please try again later."
 reconnecting = "Connection lost. Reconnecting…"
 logged_in_elsewhere = "This character was logged in from another location."
+select_replace = "%s is online. Disconnect the other session and log in here?"
 select_level = "Level %s"
 
 # Nobility.
