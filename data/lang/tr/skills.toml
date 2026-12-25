@@ -9,12 +9,12 @@ name = "Herkül"
 about = "Dönerek {range} adım içindeki tüm düşmanlara %{share} hasar verirsin."
 
 [fast_blade]
-name = "HızlıKılıç"
-about = "Kılıçla: {range} adımlık bir hattaki tüm düşmanlara %{share} hasar verirsin."
+name = "HızlıPala"
+about = "Palayla: {range} adımlık bir hattaki tüm düşmanlara %{share} hasar verirsin."
 
 [scent_sword]
-name = "EsintiPalası"
-about = "Palayla: {range} adımlık bir hattaki tüm düşmanlara %{share} hasar verirsin."
+name = "EsintiKılıcı"
+about = "Kılıçla: {range} adımlık bir hattaki tüm düşmanlara %{share} hasar verirsin."
 
 [super_cyclone]
 name = "SüperKasırga"
@@ -34,7 +34,7 @@ about = "SüperKasırga sürerken: ilerinde yerden, her biri öncekinden güçl�
 
 [phoenix]
 name = "Anka"
-about = "Pasif yetenek. Pala kuşanmalısın. %{percent} şansla bir oyuncuya %{share}, bir canavara %{monsters} hasar verir."
+about = "Pasif yetenek. Kılıç kuşanmalısın. %{percent} şansla bir oyuncuya %{share}, bir canavara %{monsters} hasar verir."
 
 [penetration]
 name = "Penetrasyon"

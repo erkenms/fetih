@@ -2098,272 +2098,272 @@ name = "Özgürlük"
 name = "KarFırtınası"
 
 [steel_blade]
-name = "ÇelikKılıç"
+name = "ÇelikPala"
 
 [leaf_blade]
-name = "YaprakKılıç"
+name = "YaprakPala"
 
 [demon_blade]
-name = "İblisKılıç"
+name = "İblisPala"
 
 [light_blade]
-name = "HafifKılıç"
+name = "HafifPala"
 
 [falchion]
-name = "OrakKılıç"
+name = "OrakPala"
 
 [broad_sword]
-name = "GenişKılıç"
+name = "GenişPala"
 
 [strange_blade]
-name = "GaripKılıç"
+name = "GaripPala"
 
 [cutlass]
-name = "KıvrıkKılıç"
+name = "KıvrıkPala"
 
 [amethyst_blade]
-name = "AmetistKılıç"
+name = "AmetistPala"
 
 [moon_blade]
-name = "AyKılıç"
+name = "AyPala"
 
 [cold_blade]
-name = "SoğukKılıç"
+name = "SoğukPala"
 
 [ataghan]
 name = "Yatağan"
 
 [dear_blade]
-name = "DeğerliKılıç"
+name = "DeğerliPala"
 
 [sparrow_blade]
-name = "SerçeKılıç"
+name = "SerçePala"
 
 [dragon_blade]
-name = "EjderKılıç"
+name = "EjderPala"
 
 [heavy_blade]
-name = "AğırKılıç"
+name = "AğırPala"
 
 [tulwar]
-name = "HintKılıcı"
+name = "HintPalası"
 
 [god_blade]
-name = "İlahiKılıç"
+name = "İlahiPala"
 
 [sharp_blade]
-name = "KeskinKılıç"
+name = "KeskinPala"
 
 [rainbow_blade]
-name = "GökkuşağıKılıç"
+name = "GökkuşağıPala"
 
 [sun_blade]
-name = "GüneşKılıç"
+name = "GüneşPala"
 
 [mythic_blade]
-name = "EfsaneKılıç"
+name = "EfsanePala"
 
 [conquest_blade]
-name = "FetihKılıç"
+name = "FetihPala"
 
 [frost_blade_120]
-name = "AyazKılıç"
+name = "AyazPala"
 
 [frost_blade_121]
-name = "AyazKılıç"
+name = "AyazPala"
 
 [frost_blade_122]
-name = "AyazKılıç"
+name = "AyazPala"
 
 [frost_blade_123]
-name = "AyazKılıç"
+name = "AyazPala"
 
 [frost_blade_124]
-name = "AyazKılıç"
+name = "AyazPala"
 
 [burning_blade_125]
-name = "YanarKılıç"
+name = "YanarPala"
 
 [burning_blade_126]
-name = "YanarKılıç"
+name = "YanarPala"
 
 [lucky_blade]
-name = "ŞanslıKılıç"
+name = "ŞanslıPala"
 about = "Özellikle yeni oyuncular için. Seviye 5 olduğunda daha güçlü silahlarla değiştir."
 
 [burning_blade_127]
-name = "YanarKılıç"
+name = "YanarPala"
 
 [burning_blade_128]
-name = "YanarKılıç"
+name = "YanarPala"
 
 [burning_blade_129]
-name = "YanarKılıç"
+name = "YanarPala"
 
 [buried_blade]
-name = "GizliKılıç"
+name = "GizliPala"
 
 [asura_blade_131]
-name = "AsuraKılıç"
+name = "AsuraPala"
 
 [asura_blade_132]
-name = "AsuraKılıç"
+name = "AsuraPala"
 
 [asura_blade_133]
-name = "AsuraKılıç"
+name = "AsuraPala"
 
 [asura_blade_134]
-name = "AsuraKılıç"
+name = "AsuraPala"
 
 [asura_blade_135]
-name = "AsuraKılıç"
+name = "AsuraPala"
 
 [sky_blade_136]
-name = "GökKılıç"
+name = "GökPala"
 
 [sky_blade_137]
-name = "GökKılıç"
+name = "GökPala"
 
 [sky_blade_138]
-name = "GökKılıç"
+name = "GökPala"
 
 [sky_blade_139]
-name = "GökKılıç"
+name = "GökPala"
 
 [sky_blade_140]
-name = "GökKılıç"
+name = "GökPala"
 
 [van_sword]
-name = "BaşPala"
+name = "BaşKılıç"
 
 [spring_sword]
-name = "BaharPala"
+name = "BaharKılıç"
 
 [dark_sword]
-name = "KoyuPala"
+name = "KoyuKılıç"
 
 [bright_sword]
-name = "ParlakPala"
+name = "ParlakKılıç"
 
 [crystal_sword]
-name = "KristalPala"
+name = "KristalKılıç"
 
 [fire_sword]
-name = "AteşPala"
+name = "AteşKılıç"
 
 [basalt_sword]
-name = "BazaltPala"
+name = "BazaltKılıç"
 
 [mount_sword]
-name = "DağPala"
+name = "DağKılıç"
 
 [peace_sword]
-name = "BarışPala"
+name = "BarışKılıç"
 
 [fang_sword]
-name = "UzundişPala"
+name = "UzundişKılıç"
 
 [mirrored_sword]
-name = "AynalıPala"
+name = "AynalıKılıç"
 
 [claymore]
-name = "ÇiftliPala"
+name = "ÇiftliKılıç"
 
 [wanderer_sword]
-name = "AvarePala"
+name = "AvareKılıç"
 
 [shark_sword]
-name = "KöpekbalığıPala"
+name = "KöpekbalığıKılıç"
 
 [light_sword]
-name = "HafifPala"
+name = "HafifKılıç"
 
 [twin_sword]
-name = "İkizPala"
+name = "İkizKılıç"
 
 [rainbow_sword]
-name = "GökkuşağıPala"
+name = "GökkuşağıKılıç"
 
 [long_sword]
-name = "UzunPala"
+name = "UzunKılıç"
 
 [dragon_sword]
-name = "EjderPala"
+name = "EjderKılıç"
 
 [loyal_sword]
-name = "SadıkPala"
+name = "SadıkKılıç"
 
 [flying_sword]
-name = "UçanPala"
+name = "UçanKılıç"
 
 [pure_sword]
-name = "SafPala"
+name = "SafKılıç"
 
 [deep_sword]
-name = "DerinPala"
+name = "DerinKılıç"
 
 [royal_sword_120]
-name = "AsilPala"
+name = "AsilKılıç"
 
 [royal_sword_121]
-name = "AsilPala"
+name = "AsilKılıç"
 
 [royal_sword_122]
-name = "AsilPala"
+name = "AsilKılıç"
 
 [royal_sword_123]
-name = "AsilPala"
+name = "AsilKılıç"
 
 [royal_sword_124]
-name = "AsilPala"
+name = "AsilKılıç"
 
 [sword_of_destroy_125]
-name = "YıkıcıPala"
+name = "YıkıcıKılıç"
 
 [sword_of_destroy_126]
-name = "YıkıcıPala"
+name = "YıkıcıKılıç"
 
 [sword_of_destroy_127]
-name = "YıkıcıPala"
+name = "YıkıcıKılıç"
 
 [sword_of_destroy_128]
-name = "YıkıcıPala"
+name = "YıkıcıKılıç"
 
 [sword_of_destroy_129]
-name = "YıkıcıPala"
+name = "YıkıcıKılıç"
 
 [king_of_sword]
-name = "KralPala"
+name = "KralKılıç"
 
 [phantom_sword_131]
-name = "HayaletPala"
+name = "HayaletKılıç"
 
 [phantom_sword_132]
-name = "HayaletPala"
+name = "HayaletKılıç"
 
 [phantom_sword_133]
-name = "HayaletPala"
+name = "HayaletKılıç"
 
 [phantom_sword_134]
-name = "HayaletPala"
+name = "HayaletKılıç"
 
 [phantom_sword_135]
-name = "HayaletPala"
+name = "HayaletKılıç"
 
 [squall_sword_136]
-name = "KasırgaPala"
+name = "KasırgaKılıç"
 
 [squall_sword_137]
-name = "KasırgaPala"
+name = "KasırgaKılıç"
 
 [squall_sword_138]
-name = "KasırgaPala"
+name = "KasırgaKılıç"
 
 [squall_sword_139]
-name = "KasırgaPala"
+name = "KasırgaKılıç"
 
 [squall_sword_140]
-name = "KasırgaPala"
+name = "KasırgaKılıç"
 
 [peach_backsword]
 name = "ŞeftaliMeç"
@@ -2460,34 +2460,34 @@ name = "İlahiMeç"
 name = "KralMeç"
 
 [bodhi_sword_131]
-name = "BodhiPalası"
+name = "BodhiKılıcı"
 
 [bodhi_sword_132]
-name = "BodhiPalası"
+name = "BodhiKılıcı"
 
 [bodhi_sword_133]
-name = "BodhiPalası"
+name = "BodhiKılıcı"
 
 [bodhi_sword_134]
-name = "BodhiPalası"
+name = "BodhiKılıcı"
 
 [bodhi_sword_135]
-name = "BodhiPalası"
+name = "BodhiKılıcı"
 
 [supreme_sword_136]
-name = "YücePala"
+name = "YüceKılıç"
 
 [supreme_sword_137]
-name = "YücePala"
+name = "YüceKılıç"
 
 [supreme_sword_138]
-name = "YücePala"
+name = "YüceKılıç"
 
 [supreme_sword_139]
-name = "YücePala"
+name = "YüceKılıç"
 
 [supreme_sword_140]
-name = "YücePala"
+name = "YüceKılıç"
 
 [short_hook]
 name = "KısaKanca"
