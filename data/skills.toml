@@ -6,7 +6,7 @@
 # a monster), close (% of a blow up close), distance, range, percent (a chance), secs, times,
 # cool (seconds).
 #
-# `key` is the key that casts it (q, w, e, r or t); a skill with none works by itself or has its
+# `key` is the key that casts it (q, w, e, r, t, d or f); a skill with none works by itself or has its
 # own button. Skills that share a key need different weapons, or the hero picks one of them on its
 # slot. `art_after = [N, TYPE]` draws the levels past the Nth as another magic type.
 #
@@ -234,6 +234,34 @@ represent = 1
 levels = 3
 percent = { base = 50, step = 10 }
 
+[spirit_healing]
+type = 1190
+market = true
+key = "d"
+sort = 2
+target = 2
+tab = "kung_fu"
+represent = 1
+status = 145
+levels = 5
+power = { base = 320, step = 130 }
+percent = 100
+cooldown = { base = 18000, step = -1000 }
+
+[cruel_shade]
+type = 3050
+key = "f"
+sort = 74
+target = 0
+tab = "kung_fu"
+represent = 1
+levels = 5
+power = { base = 30012, step = 2 }
+monsters = { base = 250, step = 25 }
+distance = 5
+percent = 100
+cooldown = { base = 16000, step = -1000 }
+
 # Warrior.
 
 [dash]
@@ -424,6 +452,37 @@ represent = 1
 levels = 1
 percent = 100
 
+[roar]
+type = 1040
+market = true
+key = "d"
+sort = 6
+target = 2
+tab = "kung_fu"
+represent = 1
+levels = 5
+power = { base = 30112, step = 3 }
+range = 12
+percent = 100
+secs = { base = 8, step = 1 }
+cooldown = { base = 30000, step = -1500 }
+
+[magic_defender]
+type = 11200
+key = "f"
+sort = 6
+target = 2
+tab = "magic"
+weapon = 900
+represent = 1
+levels = 5
+power = { base = 20, step = 5 }
+range = 8
+percent = 100
+secs = { base = 6, step = 1 }
+cooldown = { base = 30000, step = -1500 }
+intone = 500
+
 # Archer.
 
 [rapid_fire]
@@ -564,17 +623,6 @@ percent = 100
 secs = { base = 6, step = 1 }
 cooldown = { base = 45000, step = -2500 }
 
-[path_of_shadow]
-type = 11620
-sort = 6
-target = 2
-tab = "magic"
-weapon = 613
-represent = 1
-status = 145
-levels = 1
-percent = 100
-
 [kinetic_spark]
 type = 11590
 sort = 67
@@ -591,17 +639,6 @@ secs = 1000000
 times = [4, 4, 5, 6, 6]
 trace = [8, 2]
 
-[freezing_arrow]
-type = 5000
-sort = 16
-target = 8
-tab = "kung_fu"
-weapon = 500
-represent = 1
-levels = 5
-secs = 1
-percent = { base = 5, step = 1 }
-
 [poisonous_arrows]
 type = 5002
 sort = 16
@@ -614,6 +651,65 @@ power = 30002
 secs = 2
 times = { base = 7, step = 2 }
 percent = { base = 10, step = 2 }
+
+[intensify]
+type = 9000
+key = "d"
+sort = 6
+target = 2
+tab = "kung_fu"
+weapon = 500
+represent = 1
+status = 28
+levels = 5
+power = { base = 30200, step = 25 }
+percent = 100
+secs = 10
+cooldown = { base = 16000, step = -1000 }
+
+[spirit_focus]
+type = 11670
+key = "d"
+sort = 6
+target = 2
+tab = "kung_fu"
+weapon = 613
+represent = 1
+status = 28
+levels = 5
+power = { base = 30200, step = 25 }
+percent = 100
+secs = 10
+cooldown = { base = 16000, step = -1000 }
+
+[freezing_arrow]
+type = 5000
+art_after = [0, 10313]
+key = "f"
+sort = 1
+target = 0
+tab = "kung_fu"
+weapon = 500
+represent = 105
+levels = 5
+power = { base = 30110, step = 10 }
+distance = 15
+percent = { base = 5, step = 1 }
+secs = [1, 1, 2, 2, 2]
+intone = 500
+trace = [50, 0]
+cooldown = { base = 16000, step = -1000 }
+
+[path_of_shadow]
+type = 11620
+sort = 6
+target = 2
+tab = "magic"
+weapon = 613
+represent = 1
+status = 145
+levels = 1
+percent = 100
 
 # Ninja.
 
@@ -778,6 +874,36 @@ distance = 7
 range = 1
 percent = { base = 25, step = 5 }
 
+[shadow_clone]
+type = 12090
+key = "d"
+sort = 6
+target = 2
+tab = "kung_fu"
+represent = 1
+status = 145
+levels = 5
+power = { base = 30025, step = 5 }
+percent = 100
+secs = { base = 8, step = 1 }
+cooldown = { base = 35000, step = -2000 }
+
+[archer_bane]
+type = 6004
+key = "f"
+sort = 74
+target = 0
+tab = "kung_fu"
+represent = 2
+status = 22
+levels = 5
+power = { base = 30010, step = 2 }
+monsters = { base = 200, step = 25 }
+distance = 15
+percent = 100
+trace = [100, 300]
+cooldown = { base = 18000, step = -1000 }
+
 # Monk.
 
 [radiant_palm]
@@ -874,6 +1000,54 @@ represent = 3
 levels = 5
 power = { base = 30125, step = 10 }
 percent = { base = 45, step = 3 }
+
+[soul_shackle]
+type = 10405
+key = "d"
+sort = 6
+target = 64
+tab = "magic"
+represent = 1
+levels = 5
+distance = 15
+percent = 100
+secs = { base = 30, step = 15 }
+cooldown = 10000
+intone = 500
+
+[tyrant_aura]
+type = 10395
+key = "f"
+sort = 6
+target = 2
+tab = "magic"
+represent = 1
+shake = [0, 267, 447]
+levels = 5
+mana = { base = 50, step = 10 }
+power = { base = 6, step = 2 }
+range = 12
+percent = 100
+secs = { base = 15, step = 3 }
+intone = 500
+cooldown = { base = 30000, step = -1500 }
+
+[fend_aura]
+type = 10410
+key = "f"
+sort = 6
+target = 2
+tab = "magic"
+represent = 1
+shake = [0, 267, 447]
+levels = 5
+mana = { base = 50, step = 10 }
+power = { base = 6, step = 2 }
+range = 12
+percent = 100
+secs = { base = 15, step = 3 }
+intone = 500
+cooldown = { base = 30000, step = -1500 }
 
 # Pirate.
 
@@ -1000,15 +1174,6 @@ levels = 5
 percent = { base = 20, step = 5 }
 secs = { base = 8, step = 1 }
 
-[adrenaline_rush]
-type = 11130
-sort = 59
-target = 0
-tab = "magic"
-represent = 1
-levels = 5
-percent = { base = 20, step = 5 }
-
 [roamer]
 type = 7040
 sort = 4
@@ -1032,6 +1197,34 @@ levels = 5
 power = 30100
 secs = 2
 percent = { base = 10, step = 3 }
+
+[krakens_revenge]
+type = 11100
+key = "d"
+sort = 62
+target = 4
+tab = "magic"
+represent = 1
+levels = 5
+distance = 12
+range = 5
+percent = 100
+secs = { base = 8, step = 1 }
+cooldown = { base = 18000, step = -1000 }
+intone = 500
+
+[adrenaline_rush]
+type = 11130
+key = "f"
+sort = 6
+target = 2
+tab = "magic"
+represent = 1
+levels = 5
+power = { base = 30130, step = 5 }
+percent = { base = 20, step = 5 }
+secs = { base = 5, step = 1 }
+cooldown = { base = 28000, step = -1500 }
 
 # Taoist.
 
@@ -1305,6 +1498,68 @@ distance = 10
 range = 10
 percent = 100
 cooldown = 60000
+
+[fire_of_hell]
+type = 1165
+key = "d"
+sort = 5
+target = 0
+tab = "magic"
+represent = 1
+levels = 5
+mana = { base = 50, step = 15 }
+power = { base = 260, step = 70 }
+distance = [6, 7, 8, 8, 9]
+range = [4, 4, 5, 5, 6]
+percent = 100
+cooldown = { base = 10000, step = -750 }
+
+[bomb]
+type = 1160
+key = "f"
+sort = 1
+target = 0
+tab = "magic"
+represent = 2
+levels = 5
+mana = { base = 55, step = 15 }
+power = { base = 520, step = 130 }
+distance = [11, 12, 12, 13, 14]
+percent = 100
+intone = 1000
+trace = [100, 300]
+cooldown = { base = 18000, step = -1000 }
+
+[speed_lightning]
+type = 5001
+key = "d"
+sort = 5
+target = 0
+tab = "magic"
+represent = 3
+levels = 5
+mana = { base = 50, step = 15 }
+power = { base = 200, step = 55 }
+distance = { base = 6, step = 1 }
+range = [4, 4, 5, 5, 6]
+percent = 100
+cooldown = { base = 12000, step = -1000 }
+
+[advanced_cure]
+type = 1175
+market = true
+key = "f"
+sort = 2
+target = 1
+tab = "magic"
+represent = 1
+levels = 5
+mana = { base = 80, step = 25 }
+power = { base = 500, step = 250 }
+distance = [10, 10, 11, 12, 12]
+percent = 100
+intone = 500
+cooldown = { base = 18000, step = -1500 }
 
 # What the tree's passives set off (`rules::skill`): no hero learns them. Drawn as Thunder, Fire
 # Circle, nothing and Pray.

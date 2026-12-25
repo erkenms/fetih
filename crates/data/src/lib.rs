@@ -894,6 +894,8 @@ enum Key {
     E,
     R,
     T,
+    D,
+    F,
 }
 
 #[derive(Deserialize)]

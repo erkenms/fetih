@@ -159,7 +159,8 @@ pub fn revive_countdown(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, corner
     let seconds = left.div_ceil(1000);
     let age = seconds * 1000 - left;
     for (value, t) in [(seconds, age), (seconds + 1, age + 1000)] {
-        if t >= 1250 || value > (net::REVIVE_MS - crate::hero::GHOST_MS as u32) / 1000 {
+        let first = (net::REVIVE_MS - crate::hero::GHOST_MS as u32) / 1000;
+        if t >= 1250 || t >= 1000 && value == first + 1 {
             continue;
         }
         let fade = t.saturating_sub(750) as f32 / 500.0;

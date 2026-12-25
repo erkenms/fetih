@@ -69,7 +69,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
     let shape = match s.sort {
         HEAL | STATUS if s.target & 2 != 0 => return None,
         HEAL | STATUS | DISPEL | ATTACK | DASH_HIT | STAR_ARROW | CRIPPLING_PALM
-        | BLACKBEARDS_RAGE | SPOOK_SORT => Target(reach),
+        | BLACKBEARDS_RAGE | SPOOK_SORT | SHADE => Target(reach),
         MORTAL_DRAG => Hook(reach),
         REAP => Around(reach),
         DRAGON_WHIRL => Leap { reach, radius },

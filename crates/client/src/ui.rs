@@ -49,7 +49,7 @@ pub use view::PeerEquipView;
 pub const BAG: usize = net::BAG_SLOTS;
 const COLUMNS: usize = rules::gear::BAG_COLUMNS;
 const ROWS_BAG: usize = rules::gear::BAG_ROWS;
-pub const QUICK: usize = 5;
+pub const QUICK: usize = 7;
 /// The skill row (window `0-skills`), with a grip of its own: five slots in the buttons' frame,
 /// 50 px apart as they are. A spell's icon is drawn `SKILL_ICON` a side where it's dragged.
 const SKILL_ICON: f32 = 39.0;
@@ -1190,7 +1190,10 @@ mod inventory_tests {
         };
         arm(ui, [Some(410_301), None]);
         crate::teach(hero, ui, skills.to_vec());
-        assert_eq!(ui.quick, [Some(1045), Some(1110), None, None, None]);
+        assert_eq!(
+            ui.quick,
+            [Some(1045), Some(1110), None, None, None, None, None]
+        );
         arm(ui, [Some(420_301), None]);
         ui.fit_row(&hero.skills);
         assert_eq!(

@@ -357,7 +357,7 @@ impl Db {
     pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
         self.0
             .query_row(
-                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, 0, protected_until,
+                "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
                     subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day
                  FROM hero WHERE name = ?1",
@@ -390,6 +390,7 @@ impl Db {
                         donated: r.get(23)?,
                         gift_day: r.get(28)?,
                         died_at: r.get(10)?,
+                        shackled_until: r.get(11)?,
                         protected_until: r.get(12)?,
                         pk_points: r.get(15)?,
                         pk_mode: net::PkMode::from_number(r.get(16)?).unwrap_or_default(),
@@ -513,7 +514,7 @@ impl Db {
     fn write_hero(tx: &Transaction<'_>, hero: &net::Hero) -> Result<()> {
         let mut update = tx.prepare_cached(
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
-                died_at = ?10, shackled_until = 0, protected_until = ?11, profession = ?12, skills = ?13,
+                died_at = ?10, shackled_until = ?26, protected_until = ?11, profession = ?12, skills = ?13,
                 pk_points = ?14, pk_mode = ?15, alt_on = ?16, subclasses = ?17,
                 study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25 WHERE name = ?1",
         )?;
@@ -542,7 +543,8 @@ impl Db {
             hero.hair,
             hero.spouse.as_deref().unwrap_or(""),
             postcard::to_stdvec(&hero.last_booth)?,
-            hero.gift_day
+            hero.gift_day,
+            hero.shackled_until
         ])?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {

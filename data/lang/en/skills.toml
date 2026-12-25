@@ -129,10 +129,6 @@ about = "With a bow: shoot an enemy several times for {share}% damage in all."
 name = "ArrowRain"
 about = "With a bow: arrows rain on all enemies within {range} paces for {share}% damage."
 
-[path_of_shadow]
-name = "PathOfShadow"
-about = "A knife in your hand makes you an assassin."
-
 [mortal_wound]
 name = "MortalWound"
 about = "With a knife: throw several knives at an enemy for {share}% damage."
@@ -156,10 +152,6 @@ about = "With a knife: for {secs} seconds you move faster and blades fly out in 
 [fly]
 name = "Fly"
 about = "With a bow: fly for {secs} seconds, out of reach of blows."
-
-[freezing_arrow]
-name = "FreezingArrow"
-about = "Passive skill. Must have a bow equipped. Grants your arrows a {percent}% chance to stun the target for {secs} seconds."
 
 [poisonous_arrows]
 name = "PoisonousArrows"
@@ -269,10 +261,6 @@ about = "Strike all enemies within {range} paces of a spot for {share}% damage a
 name = "BlackSpot"
 about = "Passive. Your blows have a {percent}% chance to put a Black Spot on an enemy for {secs} seconds."
 
-[adrenaline_rush]
-name = "AdrenalineRush"
-about = "Passive skill. When receiving damage, you have a {percent}% chance to end the cooldown of EagleEye."
-
 [blackbeards_rage]
 name = "Blackbeard'sRage"
 about = "With a pistol: a shot leaps between up to {times} enemies, for {share}% damage each."
@@ -372,3 +360,79 @@ about = "Passive. A blow lands again."
 [last_breath]
 name = "LastBreath"
 about = "Passive. A killing blow leaves you alive."
+
+[spirit_healing]
+name = "SpiritHealing"
+about = "Recovers {power} of your HP."
+
+[cruel_shade]
+name = "CruelShade"
+about = "Takes {share}% of the target's current HP. From a monster, at most {monsters}% damage."
+
+[roar]
+name = "Roar"
+about = "You and your team within {range} paces deal {bonus}% more damage for {secs} seconds."
+
+[magic_defender]
+name = "MagicDefender"
+about = "With a shield: you and your team within {range} paces take {power}% less damage from magic for {secs} seconds."
+
+[intensify]
+name = "Intensify"
+about = "With a bow: your next blow within {secs} seconds deals {share}% damage."
+
+[spirit_focus]
+name = "SpiritFocus"
+about = "With a throwing knife: your next blow within {secs} seconds deals {share}% damage."
+
+[freezing_arrow]
+name = "FreezingArrow"
+about = "With a bow: an arrow that deals {share}% damage and stuns the target for {secs} seconds. Your other arrows have a {percent}% chance to stun it too."
+
+[path_of_shadow]
+name = "PathOfShadow"
+about = "A knife in your hand makes you an assassin."
+
+[shadow_clone]
+name = "ShadowClone"
+about = "For {secs} seconds a clone fights beside you: each of your blows lands again for {share}% of its damage."
+
+[archer_bane]
+name = "ArcherBane"
+about = "Takes {share}% of the target's current HP and brings it down if it flies. From a monster, at most {monsters}% damage."
+
+[soul_shackle]
+name = "SoulShackle"
+about = "Shackle a dead enemy's soul: it can't move or revive for {secs} seconds."
+
+[tyrant_aura]
+name = "TyrantAura"
+about = "You and your team within {range} paces gain {power}% critical strike chance for {secs} seconds, for blows and spells. It ends FendAura."
+
+[fend_aura]
+name = "FendAura"
+about = "Critical strikes on you and your team within {range} paces are {power}% less likely for {secs} seconds. It ends TyrantAura."
+
+[krakens_revenge]
+name = "Kraken'sRevenge"
+about = "Puts a Black Spot on all enemies within {range} paces of where you aim, for {secs} seconds."
+
+[adrenaline_rush]
+name = "AdrenalineRush"
+about = "You move and strike faster for {secs} seconds. When you take damage, you also have a {percent}% chance to end the cooldown of EagleEye."
+
+[fire_of_hell]
+name = "FireofHell"
+about = "Burn all enemies within {range} paces of you. M-Attack: +{power}."
+
+[bomb]
+name = "Bomb"
+about = "Throw a bomb at an enemy up to {distance} paces away. M-Attack: +{power}."
+
+[speed_lightning]
+name = "SpeedLightning"
+about = "Strike all enemies within {range} paces of you with lightning. M-Attack: +{power}."
+
+[advanced_cure]
+name = "AdvancedCure"
+about = "Recovers {power} HP for you or another character within {distance} paces."

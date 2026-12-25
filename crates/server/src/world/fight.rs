@@ -737,15 +737,21 @@ impl World {
 
     fn blow(&mut self, by: u32, share: u32, target: Target, now: f64) -> u32 {
         let s = self.players[&by].stats();
-        let strength = self.players[&by].fight.status.strength(now).unwrap_or(100);
+        let st = &mut self.player(by).fight.status;
+        let charge = st.take_charge(now).unwrap_or(100);
+        let tyrant = st.buff(TYRANT_AURA, now).unwrap_or(0) as i32;
+        let strength = st.strength(now).unwrap_or(100);
+        let might = u64::from(strength) * u64::from(st.might(now)) / 100;
         let mut damage = u64::from(self.range(s.min_attack, s.max_attack)) * u64::from(share) / 100
-            * u64::from(strength)
+            * might
+            / 100
+            * u64::from(charge)
             / 100;
         let resist = match target {
             Target::Hero(_) => self.immunity(target),
             Target::Monster(_) => 0,
         };
-        let crit = self.players[&by].gift(data::Gift::CriticalStrike) - resist;
+        let crit = self.players[&by].gift(data::Gift::CriticalStrike) + tyrant - resist;
         if crit > 0 && (self.below(100) as i32) < crit {
             let more = self.players[&by].gift(data::Gift::CriticalDamage).max(-50);
             damage = damage * (150 + more) as u64 / 100;
@@ -1005,27 +1011,29 @@ impl World {
     /// Immunity (a Chi Master's, the tree's), off the chance of a critical strike on it.
     fn immunity(&self, target: Target) -> i32 {
         match target {
-            Target::Hero(q) => self
-                .players
-                .get(&q)
-                .map_or(0, |q| q.gift(data::Gift::Immunity)),
+            Target::Hero(q) => self.players.get(&q).map_or(0, |q| {
+                let fend = q.fight.status.buff(FEND_AURA, self.now()).unwrap_or(0);
+                q.gift(data::Gift::Immunity) + fend as i32
+            }),
             Target::Monster(_) => 0,
         }
     }
 
     /// A spell's damage; skill critical strike (a Warlock's, the tree's) doubles it.
     fn magic_blow(&mut self, by: u32, power: u32, target: Target) -> u32 {
+        let now = self.now();
         let p = &self.players[&by];
         let damage = p.stats().magic_attack.saturating_add(power).max(1);
+        let damage = scaled(damage, f64::from(p.fight.status.might(now)) / 100.0);
+        let tyrant = p.fight.status.buff(TYRANT_AURA, now).unwrap_or(0) as i32;
         let damage = scaled(damage, f64::from(self.fury(by, target)) / 100.0);
         let p = &self.players[&by];
-        let crit = p.gift(data::Gift::SkillCriticalStrike) - self.immunity(target);
+        let crit = p.gift(data::Gift::SkillCriticalStrike) + tyrant - self.immunity(target);
         let damage = if crit > 0 && (self.below(100) as i32) < crit {
             damage.saturating_mul(2)
         } else {
             damage
         };
-        let now = self.now();
         if self.lucky(by, now) {
             damage.saturating_mul(2)
         } else {
@@ -1337,10 +1345,9 @@ impl World {
             // Penetration (a Sage's, the tree's) goes through that much of it.
             let penetration = self.players[&by].share(data::Gift::Penetration);
             let cut = p.share(data::Gift::MagicDamageReduction);
-            reduce(
-                mitigate(damage, stats.magic_defense * (100 - penetration) / 100),
-                cut,
-            )
+            let defended = p.fight.status.buff(MAGIC_DEFENDER, now).unwrap_or(0);
+            let damage = mitigate(damage, stats.magic_defense * (100 - penetration) / 100);
+            reduce(reduce(damage, cut), defended)
         };
         let damage = reduce(damage, self.players[&id].worn_inv().blessing());
         self.take_blow(id, Target::Hero(by), damage, now);
@@ -1439,6 +1446,11 @@ impl World {
                 let hp = self.players[&id].hero.hp;
                 let damage = (u64::from(hp) * u64::from(share.min(100)) / 100).max(1) as u32;
                 self.tell_impact(id, by, spell, impact);
+                if spell.is_some_and(|(id, _)| id == ARCHER_BANE) {
+                    let st = &mut self.player(id).fight.status;
+                    st.fly_until = 0.0;
+                    st.turn_off(FLY);
+                }
                 self.take_blow(id, Target::Hero(by), damage, now);
                 return true;
             }
@@ -1497,12 +1509,17 @@ impl World {
             }
             Mark(secs) => self.player(id).fight.status.black_spot_until = until(secs.min(60)),
             Buff { share, secs } => {
-                if spell.is_none_or(|(id, _)| id != AZURE_SHIELD) {
+                let Some((skill, _)) = spell else {
                     return false;
-                }
+                };
                 let lasts = f64::from(secs.min(300)) * 1000.0;
                 let scale = self.players[&by].gifts().buff_scale();
-                self.player(id).fight.status.barrier = Some((share, now + lasts * scale));
+                let st = &mut self.player(id).fight.status;
+                if skill == AZURE_SHIELD {
+                    st.barrier = Some((share, now + lasts * scale));
+                } else {
+                    st.give_buff(skill, share, now + lasts * scale);
+                }
             }
             Cleanse => self.player(id).fight.cleanse(),
             Hold { secs, disarm } => {
@@ -1919,9 +1936,7 @@ impl World {
             .collect();
         let combo = known.iter().find(|(_, (_, s, _))| s.sort == TRIPLE_HIT);
         let instead = known.iter().find(|&&(kind, (_, s, rank))| {
-            replaces_blow(s)
-                && !matches!(kind, FREEZING_ARROW | POISONOUS_ARROWS)
-                && self.below(100) < rank.percent
+            replaces_blow(s) && kind != POISONOUS_ARROWS && self.below(100) < rank.percent
         });
         let spell = instead.and_then(|&(kind, (level, s, rank))| {
             self.blow_spell(id, target, at, (kind, level), (s, rank), scale, now)
@@ -2123,6 +2138,7 @@ impl World {
             data::Gift::Cleave,
         ]
         .map(|g| p.share(g));
+        let clone = p.fight.status.buff(SHADOW_CLONE, now);
         if venom > 0 && self.alive(target) && self.below(100) < venom {
             let poison = SkillImpact::Poison {
                 share: VENOM_SHARE,
@@ -2133,6 +2149,10 @@ impl World {
             self.impact(by, target, None, poison, now);
         }
         if twice > 0 && self.alive(target) && self.below(100) < twice {
+            self.echo(by, target, ECHO, damage, now);
+        }
+        if let Some(share) = clone.filter(|_| self.alive(target)) {
+            let damage = scaled(damage, f64::from(share) / 100.0);
             self.echo(by, target, ECHO, damage, now);
         }
         if cleave > 0
@@ -2243,7 +2263,7 @@ impl World {
         {
             return;
         }
-        if skill_id == PRAY {
+        if matches!(skill_id, PRAY | SOUL_SHACKLE) {
             if let Aim::Role(Target::Hero(q)) = aim {
                 self.on_the_dead(id, skill_id, q, now);
             }
@@ -2646,10 +2666,10 @@ impl World {
             WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | SKILL_SHOT | REAP
             | MORTAL_DRAG => hostile().or_else(ground),
             FAN | FOG | STORM | DANCE | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB
-            | CANNON_BARRAGE | DRAGON_WHIRL => ground(),
+            | CANNON_BARRAGE | DRAGON_WHIRL | KRAKENS_REVENGE => ground(),
             AREA if s.target & AT_CELL != 0 => ground(),
             AREA => Some(Aim::Me),
-            ATTACK | DASH_HIT | BLACKBEARDS_RAGE | STAR_ARROW | CRIPPLING_PALM => hostile(),
+            ATTACK | DASH_HIT | BLACKBEARDS_RAGE | STAR_ARROW | CRIPPLING_PALM | SHADE => hostile(),
             _ => None,
         }
     }
@@ -2666,7 +2686,8 @@ impl World {
         self.aim_point(id, aim).map(|at| at.round().as_ivec2())
     }
 
-    /// Pray on dead hero `q` within the spell's reach.
+    /// Pray or Soul Shackle on dead hero `q` within the spell's reach; the shackle only where
+    /// heroes may fight.
     fn on_the_dead(&mut self, id: u32, skill_id: u32, q: u32, now: f64) {
         let (p, Some(target)) = (&self.players[&id], self.players.get(&q)) else {
             return;
@@ -2674,7 +2695,10 @@ impl World {
         let Some((level, s, rank)) = p.known(skill_id) else {
             return;
         };
+        let shackle = skill_id == SOUL_SHACKLE;
         if !target.dead()
+            || target.fight.status.shackled(now)
+            || (shackle && (p.hero.map.get().peaceful || !self.pk_allows(id, q, now)))
             // The fallen are out until the match is over.
             || target.room().is_some()
             || target.hero.map != p.hero.map
@@ -2695,7 +2719,16 @@ impl World {
             id,
             cast_told(id, skill_id, level, Aim::Role(Target::Hero(q))),
         );
-        self.rise(q, now);
+        if shackle {
+            let until = now + f64::from(rank.step_secs) * 1000.0;
+            let p = self.player(q);
+            p.fight.status.shackled_until = until;
+            p.hero.shackled_until = until as u64;
+            super::World::save_player(&mut self.db, self.players.get_mut(&q).unwrap());
+            self.send_me(q);
+        } else {
+            self.rise(q, now);
+        }
         self.tell_near(q, spell_effect(q, skill_id, level));
     }
 
@@ -2712,7 +2745,7 @@ impl World {
         let around = |centre, limit| self.around(by, centre, reach, limit, None, now);
         let line = |at, reach, width| self.line_targets(by, from, at, reach, width, now);
         let mut hit = match (s.sort, self.aim_point(by, aim)) {
-            (HEAL, Some(centre)) if reach > 0 => {
+            (HEAL | STATUS, Some(centre)) if reach > 0 => {
                 let p = &self.players[&by];
                 let mates = p.heroes.iter().filter(|q| {
                     self.players.get(q).is_some_and(|q| {
@@ -2741,9 +2774,11 @@ impl World {
                 cut
             }
             (AREA | WHIRLWIND_KICK, _) if aim == Aim::Me => around(from, geo::MOST),
-            (AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB | FOG, Some(centre)) => {
-                around(centre, geo::MOST)
-            }
+            (
+                AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB | FOG
+                | KRAKENS_REVENGE,
+                Some(centre),
+            ) => around(centre, geo::MOST),
             (GALE_BOMB, Some(centre)) => around(centre, 3),
             (BLADE_TEMPEST, Some(at)) => {
                 let dashed = sp.dest.map_or(0.0, |end| end.as_vec2().distance(from));
@@ -2904,8 +2939,10 @@ impl World {
         let share = rank.weapon_share();
         let step = f64::from(rank.step_secs) * 1000.0;
         let p = self.player(by);
+        let scale = p.gifts().buff_scale();
         let st = &mut p.fight.status;
         match s.sort {
+            STATUS if buffs(id) => st.give_buff(id, buff_share(rank), now + step * scale),
             STATUS if id == REFLECT_ID => st.reflect = share.map(|share| (share, now + step)),
             STATUS if id == AZURE_SHIELD => st.barrier = Some((rank.power, now + step)),
             STATUS if id == INVISIBILITY => st.invisible_until = now + step,
@@ -2940,8 +2977,8 @@ impl World {
             HEAL if hero => SkillImpact::Heal(power),
             DISPEL if hero => SkillImpact::Cleanse,
             STATUS if id == AZURE_SHIELD => SkillImpact::Buff { share: power, secs },
-            STATUS if for_friends(id) => SkillImpact::Buff {
-                share: share.unwrap_or(100).min(300),
+            STATUS if buffs(id) => SkillImpact::Buff {
+                share: buff_share(rank),
                 secs,
             },
             STATUS if id == POISON_STAR => SkillImpact::PoisonStar { secs, chance },
@@ -2952,12 +2989,19 @@ impl World {
                 times: rank.times,
                 chance: if hero { chance } else { 100 },
             },
-            GAPING if hero => SkillImpact::LifeShare(share.unwrap_or(0)),
+            GAPING | SHADE if hero => SkillImpact::LifeShare(share.unwrap_or(0)),
+            KRAKENS_REVENGE => SkillImpact::Mark(secs),
             _ => SkillImpact::Damage(scaled(
                 match (sp.settled, s.sort, share, target) {
                     (Some(damage), ..) => damage,
                     (_, GAPING, Some(share), Target::Monster(m)) => {
                         (u64::from(self.monsters[&m].hp) * u64::from(share) / 100).max(1) as u32
+                    }
+                    // Off a monster no more than so many of its caster's blows.
+                    (_, SHADE, Some(share), Target::Monster(m)) => {
+                        let part = u64::from(self.monsters[&m].hp) * u64::from(share) / 100;
+                        let most = self.blow(by, rank.on_monsters.unwrap_or(100), target, now);
+                        part.clamp(1, u64::from(most)) as u32
                     }
                     (_, _, Some(share), _) => {
                         let share = rank.on_monsters.filter(|_| !hero).unwrap_or(share);
@@ -2970,6 +3014,9 @@ impl World {
         };
         if !self.impact(by, target, Some((id, sp.level)), impact, now) {
             return;
+        }
+        if id == FREEZING_ARROW {
+            self.hold(by, target, (id, sp.level), secs, false, now);
         }
         let mut dealt = false;
         if let SkillImpact::Damage(damage) = impact {

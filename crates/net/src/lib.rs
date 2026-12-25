@@ -365,6 +365,7 @@ pub struct Hero {
     pub gift_day: i64,
     /// Unix milliseconds, or 0 when the timer is inactive.
     pub died_at: u64,
+    pub shackled_until: u64,
     pub protected_until: u64,
     pub pk_points: u32,
     pub pk_mode: PkMode,
@@ -1077,6 +1078,9 @@ pub struct Effects {
     pub disarmed: bool,
     pub reflect: bool,
     pub barrier: bool,
+    pub defender: bool,
+    pub clone: bool,
+    pub shackled: bool,
     /// It prays for Lucky Time, or stands by one who does.
     pub prays: bool,
     pub blessed: bool,
@@ -1084,6 +1088,7 @@ pub struct Effects {
 
 impl Effects {
     pub fn at(st: &Status, now: f64) -> Self {
+        use rules::skill::*;
         Self {
             poisoned: st.poison.is_some(),
             marked: now < st.black_spot_until,
@@ -1096,6 +1101,9 @@ impl Effects {
             disarmed: now < st.disarmed_until,
             reflect: st.reflect(now).is_some(),
             barrier: st.barrier(now).is_some(),
+            defender: st.buff(MAGIC_DEFENDER, now).is_some(),
+            clone: st.buff(SHADOW_CLONE, now).is_some(),
+            shackled: st.shackled(now),
             prays: st.luck.prays(),
             blessed: st.luck.near(),
         }

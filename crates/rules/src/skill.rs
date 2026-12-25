@@ -70,7 +70,6 @@ pub const TRIPLE_HIT: u32 = 55;
 pub const SCURVY_BOMB: u32 = 56;
 pub const CANNON_BARRAGE: u32 = 57;
 pub const BLACK_SPOT: u32 = 58;
-pub const ADRENALINE_RUSH: u32 = 59;
 pub const GALE_BOMB: u32 = 60;
 pub const BLADE_TEMPEST: u32 = 61;
 /// How long a leap of Dragon Whirl or Blade Tempest takes (`TraceEffectAliveTime`).
@@ -227,6 +226,41 @@ pub const REBORN: [u32; 6] = [
 pub const CONE: f32 = 60.0;
 /// Raises a dead hero.
 pub const PRAY: u32 = 1100;
+/// Keeps a dead hero from rising and its ghost from moving.
+pub const SOUL_SHACKLE: u32 = 10405;
+/// Takes a share of the life its target has left; Archer Bane also ends a flight.
+pub const SHADE: u32 = 74;
+pub const ARCHER_BANE: u32 = 6004;
+/// Black Spots on all round where it lands.
+pub const KRAKENS_REVENGE: u32 = 62;
+pub const ROAR: u32 = 1040;
+pub const MAGIC_DEFENDER: u32 = 11200;
+/// The next blow hits this much harder.
+pub const INTENSIFY: u32 = 9000;
+pub const SPIRIT_FOCUS: u32 = 11670;
+pub const SHADOW_CLONE: u32 = 12090;
+pub const TYRANT_AURA: u32 = 10395;
+pub const FEND_AURA: u32 = 10410;
+
+/// Whether it leaves a `Status::buffs` on those it is for: its caster, or with a `range` its
+/// team too.
+pub fn buffs(id: u32) -> bool {
+    matches!(
+        id,
+        ROAR | MAGIC_DEFENDER
+            | INTENSIFY
+            | SPIRIT_FOCUS
+            | SHADOW_CLONE
+            | TYRANT_AURA
+            | FEND_AURA
+            | ADRENALINE_ID
+    )
+}
+
+/// What a skill that `buffs` gives, in percent.
+pub fn buff_share(rank: &data::Rank) -> u32 {
+    rank.weapon_share().unwrap_or(rank.power)
+}
 /// What the tree's passives do, drawn as other skills: our own.
 pub const LIGHTNING: u32 = 31000;
 pub const SOUL_BURST: u32 = 31001;
@@ -291,7 +325,7 @@ pub fn cross_reach(distance: i32) -> i32 {
 
 /// Whether it works by itself, never cast.
 pub fn passive(s: &data::Skill) -> bool {
-    s.target == OWN_BLOWS || matches!(s.sort, BLACK_SPOT | ADRENALINE_RUSH | SPIN | SPARK)
+    s.target == OWN_BLOWS || matches!(s.sort, BLACK_SPOT | SPIN | SPARK)
 }
 
 /// Whether it may take the place of a normal blow of the weapon it needs.
@@ -324,7 +358,13 @@ pub fn directional(sort: u32) -> bool {
 pub fn placed(s: &data::Skill) -> bool {
     matches!(
         s.sort,
-        FOG | STORM | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB | CANNON_BARRAGE | DRAGON_WHIRL
+        FOG | STORM
+            | CHARGING_VORTEX
+            | SCURVY_BOMB
+            | GALE_BOMB
+            | CANNON_BARRAGE
+            | DRAGON_WHIRL
+            | KRAKENS_REVENGE
     ) || s.sort == AREA && s.target & AT_CELL != 0
 }
 

@@ -187,7 +187,7 @@ const CONTROLS: &[(Action, &str, Binding)] = {
         (Step(ArrowLeft), "bind_left", key(ArrowLeft)),
         (Step(ArrowRight), "bind_right", key(ArrowRight)),
         (Attack, "bind_attack", key(KeyA)),
-        (PickUp, "bind_pick_up", key(KeyF)),
+        (PickUp, "bind_pick_up", key(KeyV)),
         (Sit, "bind_sit", key(Space)),
         (Ride, "bind_ride", key(KeyG)),
         (Inventory, "bind_inventory", key(KeyI)),
@@ -203,6 +203,8 @@ const CONTROLS: &[(Action, &str, Binding)] = {
         (Skill(2), "skill3", key(KeyE)),
         (Skill(3), "skill4", key(KeyR)),
         (Skill(4), "skill5", key(KeyT)),
+        (Skill(5), "skill6", key(KeyD)),
+        (Skill(6), "skill7", key(KeyF)),
         (Item(0), "item1", key(Digit1)),
         (Item(1), "item2", key(Digit2)),
         (Item(2), "item3", key(Digit3)),
@@ -790,7 +792,10 @@ mod tests {
             assert_eq!(p.action(b), Some(a));
         }
         for k in 0..crate::ui::QUICK {
-            assert_eq!(p.cap(Action::Skill(k)), ["Q", "W", "E", "R", "T"][k]);
+            assert_eq!(
+                p.cap(Action::Skill(k)),
+                ["Q", "W", "E", "R", "T", "D", "F"][k]
+            );
         }
         for k in 0..crate::ui::bar::SLOTS {
             assert_eq!(p.cap(Action::Item(k)), (k + 1).to_string());

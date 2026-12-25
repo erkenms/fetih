@@ -125,7 +125,9 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
         .shield_block
         .map(|(_, until)| (skill::SHIELD_BLOCK_ID, until));
     let hides = (skill::INVISIBILITY, st.invisible_until);
-    for (id, until) in ult.into_iter().chain(older).chain(block).chain([hides]) {
+    let buffs = st.buffs.iter().map(|&(id, _, until)| (id, until));
+    let all = ult.into_iter().chain(older).chain(block).chain([hides]);
+    for (id, until) in all.chain(buffs) {
         add(Skill(id), named(id), Some(until));
     }
     let poisoned = st.poison.map_or(0.0, |p| p.until());

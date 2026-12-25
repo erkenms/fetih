@@ -128,10 +128,6 @@ about = "Yayla: bir düşmana art arda ok atar, toplam %{share} hasar verirsin."
 name = "OkYağmuru"
 about = "Yayla: {range} adım içindeki tüm düşmanlara ok yağar, %{share} hasar verirsin."
 
-[path_of_shadow]
-name = "GölgeYolu"
-about = "Eline bıçak aldığında suikastçıya dönüşürsün."
-
 [mortal_wound]
 name = "ÖlümcülYara"
 about = "Bıçakla: bir düşmana birkaç bıçak fırlatır, %{share} hasar verirsin."
@@ -155,10 +151,6 @@ about = "Bıçakla: {secs} saniye boyunca daha hızlı hareket eder, her yöne b
 [fly]
 name = "Uç"
 about = "Yayla: {secs} saniye uçar, vuruşlardan korunursun."
-
-[freezing_arrow]
-name = "DondurucuOk"
-about = "Pasif yetenek. Yay kuşanmalısın. Okların %{percent} şansla hedefi {secs} saniye afallatır."
 
 [poisonous_arrows]
 name = "ZehirliOk"
@@ -268,10 +260,6 @@ about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara %{share} ha
 name = "KaraLeke"
 about = "Pasif. Vuruşların %{percent} şansla düşmana {secs} saniyeliğine KaraLeke bırakır."
 
-[adrenaline_rush]
-name = "AdrenalinPatlaması"
-about = "Pasif yetenek. Hasar aldığında %{percent} şansla KartalGözü'nün bekleme süresi sıfırlanır."
-
 [blackbeards_rage]
 name = "Karasakal'ınÖfkesi"
 about = "Tabancayla: atışın en çok {times} düşman arasında sıçrar, her birine %{share} hasar verir."
@@ -371,3 +359,79 @@ about = "Pasif yetenek. Darben bir kez daha iner."
 [last_breath]
 name = "SonNefes"
 about = "Pasif yetenek. Öldürücü bir darbe seni sağ bırakır."
+
+[spirit_healing]
+name = "CanTazeleyici"
+about = "{power} CP'ni tazeler."
+
+[cruel_shade]
+name = "ZalimGölge"
+about = "Hedefin mevcut CP'sini %{share} azaltır. Canavarlara en fazla %{monsters} hasar verir."
+
+[roar]
+name = "Kükre"
+about = "Sen ve {range} adım içindeki takımın {secs} saniye boyunca %{bonus} fazla hasar verirsiniz."
+
+[magic_defender]
+name = "BüyüKalkanı"
+about = "Kalkanla: sen ve {range} adım içindeki takımın {secs} saniye boyunca büyülerden %{power} az hasar alırsınız."
+
+[intensify]
+name = "Yoğunlaş"
+about = "Yayla: {secs} saniye içindeki ilk vuruşun %{share} hasar verir."
+
+[spirit_focus]
+name = "RuhOdağı"
+about = "Fırlatma bıçağıyla: {secs} saniye içindeki ilk vuruşun %{share} hasar verir."
+
+[freezing_arrow]
+name = "DondurucuOk"
+about = "Yayla: %{share} hasar veren ve hedefi {secs} saniye afallatan bir ok atarsın. Diğer okların da %{percent} şansla afallatır."
+
+[path_of_shadow]
+name = "GölgeYolu"
+about = "Eline bıçak aldığında suikastçıya dönüşürsün."
+
+[shadow_clone]
+name = "GölgeKlon"
+about = "{secs} saniye boyunca yanında bir klon dövüşür: her vuruşun, hasarının %{share} kadarıyla bir kez daha iner."
+
+[archer_bane]
+name = "OkçuKabusu"
+about = "Hedefin mevcut CP'sini %{share} azaltır, uçuyorsa yere indirir. Canavarlara en fazla %{monsters} hasar verir."
+
+[soul_shackle]
+name = "RuhKapanı"
+about = "Ölü bir düşmanın ruhunu zincirlersin: {secs} saniye boyunca hareket edemez ve canlanamaz."
+
+[tyrant_aura]
+name = "TiranAura"
+about = "Sen ve {range} adım içindeki takımın {secs} saniye boyunca vuruş ve büyülerde %{power} kritik şansı kazanırsınız. BükülenAura'yı bitirir."
+
+[fend_aura]
+name = "BükülenAura"
+about = "Sana ve {range} adım içindeki takımına {secs} saniye boyunca %{power} daha az kritik vurulur. TiranAura'yı bitirir."
+
+[krakens_revenge]
+name = "Kraken'inİntikamı"
+about = "Nişan aldığın yerin {range} adım çevresindeki tüm düşmanlara {secs} saniyeliğine KaraLeke bırakır."
+
+[adrenaline_rush]
+name = "AdrenalinPatlaması"
+about = "{secs} saniye boyunca daha hızlı hareket eder ve vurursun. Hasar aldığında da %{percent} şansla KartalGözü'nün bekleme süresi sıfırlanır."
+
+[fire_of_hell]
+name = "CehennemAteşi"
+about = "{range} adım çevrendeki tüm düşmanları yakarsın. B-Saldırı: +{power}."
+
+[bomb]
+name = "Bomba"
+about = "{distance} adıma kadar uzaktaki bir düşmana bomba atarsın. B-Saldırı: +{power}."
+
+[speed_lightning]
+name = "HızlıŞimşek"
+about = "{range} adım çevrendeki tüm düşmanları şimşekle çarparsın. B-Saldırı: +{power}."
+
+[advanced_cure]
+name = "GelişmişŞifa"
+about = "Senin ya da {distance} adım içindeki bir karakterin {power} CP'sini tazeler."

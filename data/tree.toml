@@ -2719,6 +2719,18 @@ for = "intern_archer"
 at = [-1185, -3065]
 links = ["archer_knives"]
 
+[intensify]
+skill = "intensify"
+for = "intern_archer"
+at = [-1702, -2815]
+links = ["fly"]
+
+[spirit_focus]
+skill = "spirit_focus"
+for = "intern_archer"
+at = [-945, -3131]
+links = ["archer_knives"]
+
 [archer_beyond]
 for = "intern_archer"
 kind = "notable"
@@ -2786,6 +2798,18 @@ skill = "shuriken_vortex"
 for = "intern_ninja"
 at = [1428, -2754]
 links = ["toxic_fog", "ninja_blood"]
+
+[shadow_clone]
+skill = "shadow_clone"
+for = "intern_ninja"
+at = [1136, -3107]
+links = ["fatal_strike"]
+
+[archer_bane]
+skill = "archer_bane"
+for = "intern_ninja"
+at = [1555, -2434]
+links = ["mortal_drag"]
 
 [ninja_crown]
 for = "intern_ninja"
@@ -2874,6 +2898,18 @@ give = { physical_attack_percent = 6, critical_strike = 2 }
 at = [2910, -946]
 links = ["dragon_whirl", "hercules"]
 
+[spirit_healing]
+skill = "spirit_healing"
+for = "intern_trojan"
+at = [2956, -1165]
+links = ["trojan_core"]
+
+[cruel_shade]
+skill = "cruel_shade"
+for = "intern_trojan"
+at = [3076, -795]
+links = ["trojan_core"]
+
 [super_cyclone]
 skill = "super_cyclone"
 for = "intern_trojan"
@@ -2958,6 +2994,12 @@ skill = "scurvy_bomb"
 for = "intern_pirate"
 at = [2506, 1447]
 links = ["gale_bomb"]
+
+[krakens_revenge]
+skill = "krakens_revenge"
+for = "intern_pirate"
+at = [2651, 1270]
+links = ["black_spot"]
 
 [pirate_powder]
 for = "intern_pirate"
@@ -3076,6 +3118,18 @@ for = "intern_warrior"
 at = [675, 3174]
 links = ["warrior_core"]
 
+[roar]
+skill = "roar"
+for = "intern_warrior"
+at = [891, 3204]
+links = ["superman"]
+
+[magic_defender]
+skill = "magic_defender"
+for = "intern_warrior"
+at = [277, 3277]
+links = ["iron_shirt"]
+
 [warrior_crown]
 for = "intern_warrior"
 kind = "notable"
@@ -3164,6 +3218,24 @@ give = { healing_power = 10, buff_duration = 6 }
 at = [-2772, -1073]
 links = ["whirlwind_kick", "serenity"]
 
+[soul_shackle]
+skill = "soul_shackle"
+for = "intern_monk"
+at = [-3103, -771]
+links = ["crippling_palm"]
+
+[tyrant_aura]
+skill = "tyrant_aura"
+for = "intern_monk"
+at = [-2957, -1220]
+links = ["monk_mercy"]
+
+[fend_aura]
+skill = "fend_aura"
+for = "intern_monk"
+at = [-2801, -1341]
+links = ["monk_mercy"]
+
 [oblivion]
 skill = "oblivion"
 for = "intern_monk"
@@ -3200,6 +3272,18 @@ links = ["fire_heart"]
 skill = "fire_meteor"
 for = "fire_taoist"
 at = [-2818, 1582]
+links = ["tornado"]
+
+[fire_of_hell]
+skill = "fire_of_hell"
+for = "fire_taoist"
+at = [-2359, 2008]
+links = ["fire_circle"]
+
+[bomb]
+skill = "bomb"
+for = "fire_taoist"
+at = [-2794, 1359]
 links = ["tornado"]
 
 [fire_eye]
@@ -3265,6 +3349,18 @@ links = ["water_heart"]
 skill = "dispel"
 for = "water_taoist"
 at = [-1868, 2637]
+links = ["azure_shield"]
+
+[advanced_cure]
+skill = "advanced_cure"
+for = "water_taoist"
+at = [-2244, 2136]
+links = ["cure"]
+
+[speed_lightning]
+skill = "speed_lightning"
+for = "water_taoist"
+at = [-1644, 2637]
 links = ["azure_shield"]
 
 [water_sword]

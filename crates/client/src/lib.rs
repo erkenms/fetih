@@ -119,7 +119,7 @@ fn args() -> Result<Args> {
                 a.lang = Some(lang.with_context(|| format!("no language {code}"))?);
             }
             other => bail!(
-                "unknown flag {other}\nflags: --pack DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; gift NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT,BLESS; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --pack DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; gift NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT,BLESS; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|d|f|v|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -1922,7 +1922,7 @@ impl Game {
         {
             return false;
         }
-        if id == skill::PRAY {
+        if matches!(id, skill::PRAY | skill::SOUL_SHACKLE) {
             let dead = |&i: &usize| self.online.peers[i].hero.dead();
             let Some(i) = self.peer_at(p).filter(dead) else {
                 self.ui.refuse("need_target");
@@ -1976,7 +1976,8 @@ impl Game {
             | skill::DASH_HIT
             | skill::STAR_ARROW
             | skill::CRIPPLING_PALM
-            | skill::BLACKBEARDS_RAGE => foe().map(Aim::Role),
+            | skill::BLACKBEARDS_RAGE
+            | skill::SHADE => foe().map(Aim::Role),
             _ => return false,
         };
         let Some(aim) = aim else {
@@ -1997,10 +1998,14 @@ impl Game {
             .unwrap_or_else(|| self.world.cell_at(p))
     }
 
-    /// Pray on a dead hero within the spell's reach.
+    /// Pray or Soul Shackle on a dead hero within the spell's reach.
     fn on_the_dead(&mut self, id: u32, peer: usize, now: f64) -> bool {
         let target = &self.online.peers[peer];
         if self.hero.dead() || !target.hero.dead() {
+            return false;
+        }
+        if id == skill::SOUL_SHACKLE && !self.may_attack(target) {
+            self.ui.refuse("need_target");
             return false;
         }
         let Some((skill, magic, rank)) = self.spell_rank(id) else {
@@ -2986,7 +2991,8 @@ impl Game {
                         | skill::STORM
                         | skill::CHARGING_VORTEX
                         | skill::CANNON_BARRAGE
-                        | skill::SCURVY_BOMB,
+                        | skill::SCURVY_BOMB
+                        | skill::KRAKENS_REVENGE,
                         Some(centre),
                     ) => around(centre),
                     (skill::GALE_BOMB, Some(centre)) => self.around(centre, reach, 3, None),
@@ -3006,8 +3012,8 @@ impl Game {
                     _ => Vec::new(),
                 };
                 let targets: Vec<Option<Target>> = match sort {
-                    // Healing Rain falls on the hero and its team.
-                    skill::HEAL if reach > 0 => {
+                    // One with a reach is for the hero and its team.
+                    skill::HEAL | skill::STATUS if reach > 0 => {
                         let centre = self.world.cell_at(from);
                         let mates = self.online.peers.iter().filter(|p| {
                             self.ui.teammate(p.id)
@@ -3051,6 +3057,12 @@ impl Game {
                     (None, skill::STATUS) if id == skill::AZURE_SHIELD => {
                         self.status.barrier = Some((power, now + step));
                     }
+                    (None, skill::STATUS) if skill::buffs(id) => {
+                        let share = share.unwrap_or(power);
+                        self.status.give_buff(id, share, now + step);
+                        let haste = (self.status.haste_until, self.status.haste_scale);
+                        (self.hero.haste_until, self.hero.haste_scale) = haste;
+                    }
                     (None, skill::STATUS | skill::OBLIVION | skill::SHIELD_BLOCK) => {}
                     (None, skill::SERENITY | skill::DISPEL) => self.status.cleanse(),
                     (None, _) => {
@@ -3069,7 +3081,8 @@ impl Game {
                         }
                     }
                     (Some(Target::Monster(i)), sort) if self.monsters[i].alive() => match sort {
-                        skill::STATUS => {}
+                        skill::STATUS | skill::SHADE => {}
+                        skill::KRAKENS_REVENGE => self.monsters[i].black_spot_until = now + step,
                         skill::FOG => {
                             self.monsters[i].poison = Some(Poison {
                                 share: share.unwrap_or(0),
@@ -3394,7 +3407,7 @@ impl Game {
             self.hero.haunt(now);
             self.refresh_model();
         }
-        if self.status.stunned(now) {
+        if self.status.stunned(now) || self.hero.dead() && self.status.shackled(now) {
             self.hero.halt();
         }
         if let Some((_, otherwise)) = self.ride_due.take_if(|(due, _)| now >= *due)
@@ -4985,6 +4998,7 @@ impl Game {
                                     }
                                     let mut eff = net::Effects::at(&self.status, now);
                                     eff.ult = self.status.ult.map(|ult| ult.id);
+                                    eff.shackled &= self.hero.dead();
                                     (
                                         self.online.id,
                                         &mut self.hero,
@@ -5010,6 +5024,7 @@ impl Game {
                                 }
                                 _ => unreachable!(),
                             };
+                        let (cell, dead) = (hero.cell, hero.dead());
                         let (model, mut pose) = hero.draw_pose(now, model, &self.db, w);
                         let first = f.counts().0;
                         f.glow = flare;
@@ -5028,6 +5043,9 @@ impl Game {
                         }
                         draw_role_effects(model, &pose, fx, vfs, gfx, f, layer, now);
                         draw_combo(&self.combo_images, id, model, gfx, f, now);
+                        if effects.clone && !dead {
+                            draw_clone(w, cell, model, &pose, gfx, f);
+                        }
                         if matches!(role, Role::Hero) {
                             // Oblivion moving afterimage ghosts (`CPlayer::AddImage`, 650 ms fade).
                             for (pose, at_t) in &self.ghosts {
@@ -5602,6 +5620,7 @@ impl Game {
         if let Some(left) = self.hero.revive_ms(now)
             && !self.ui.arena.fighting()
         {
+            let left = left.max((self.status.shackled_until - now) as u32);
             let window = gfx.begin_window(&self.hud_frame, "revival");
             self.ui
                 .revival(gfx, &mut self.hud_frame, &self.effects, left, dpi, now);
@@ -6026,7 +6045,7 @@ impl Game {
             let peer = &self.online.peers[self.peer_at(p)?];
             fits(peer).then_some(Target::Peer(peer.id))
         };
-        if id == skill::PRAY {
+        if matches!(id, skill::PRAY | skill::SOUL_SHACKLE) {
             return peer(&|p| p.hero.dead());
         }
         match magic.sort {
@@ -6466,6 +6485,35 @@ fn hull(f: &gfx::RoleMesh) -> role::Hull {
     f.lit().map(|t| t.map(at)).collect::<Vec<_>>().into()
 }
 
+/// Shadow Clone's stands where `CCloneMgr::GetStandPos` first finds room.
+fn draw_clone(
+    world: &World,
+    at: IVec2,
+    model: &mut Model,
+    pose: &role::Pose,
+    gfx: &mut Gfx,
+    f: &mut Frame,
+) {
+    let around = [2, 1].into_iter().flat_map(|r| {
+        [
+            (r, -r),
+            (-r, r),
+            (r, 0),
+            (-r, 0),
+            (0, r),
+            (0, -r),
+            (r, r),
+            (-r, -r),
+        ]
+        .map(IVec2::from)
+    });
+    let mut cells = around.map(|d| at + d);
+    if let Some(cell) = cells.find(|&c| world.walkable(c)) {
+        let feet = pose.feet + world.cell_to_world(cell) - world.cell_to_world(at);
+        draw_model_alpha(model, &role::Pose { feet, ..*pose }, gfx, f, 0.7, true);
+    }
+}
+
 fn draw_status(
     db: &mut EffectDb,
     vfs: &Vfs,
@@ -6483,6 +6531,8 @@ fn draw_status(
         (effects.disarmed, "chaos_cyc"),
         (effects.reflect, "MagicReflect"),
         (effects.barrier, "sscs_htsd_cyc"),
+        (effects.defender, "mag_pro_rep"),
+        (effects.shackled, "wssfs_cyc"),
         (effects.prays, "LuckDiffuse"),
         (effects.blessed, "LuckAbsorb"),
     ] {
@@ -7984,12 +8034,17 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                     let found = game.click_ground(game.ground_pos(target), now);
                     anyhow::ensure!(found, "no ground item at {target}");
                 }
-                // Prays for the dead hero named.
-                "raise" => {
+                // Prays for the dead hero named, or shackles it.
+                "raise" | "shackle" => {
                     let id = game.peer_named(&text)?.id;
                     let peer = game.online.peers.iter().position(|p| p.id == id);
-                    let prays = game.on_the_dead(skill::PRAY, peer.unwrap(), now);
-                    anyhow::ensure!(prays, "can't {name} {text}");
+                    let spell = if name == "raise" {
+                        skill::PRAY
+                    } else {
+                        skill::SOUL_SHACKLE
+                    };
+                    let casts = game.on_the_dead(spell, peer.unwrap(), now);
+                    anyhow::ensure!(casts, "can't {name} {text}");
                 }
                 "preset" => {
                     let preset = [gm::Preset::Starter, gm::Preset::Skilled, gm::Preset::Maxed];
@@ -8589,6 +8644,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             mp: 0,
             silver: 0,
             died_at: 0,
+            shackled_until: 0,
             protected_until: 0,
             pk_points: 0,
             pk_mode: Default::default(),

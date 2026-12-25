@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::skill::*;
+
 /// How much longer a slowed hero's or monster's steps take.
 pub const SLOW_STEP: f64 = 1.6;
 
@@ -119,6 +121,8 @@ pub struct Status {
     /// Weapon family of the active ultimate.
     pub epic: Option<u32>,
     pub toughness: Timed,
+    /// What `skill::buffs` left on it: the skill, its share in percent, until when.
+    pub buffs: Vec<(u32, u32, f64)>,
     pub shield_block: Timed,
     pub poison: Option<Poison>,
     pub no_potion_until: f64,
@@ -138,6 +142,8 @@ pub struct Status {
     pub disarmed_until: f64,
     /// It bleeds until then.
     pub bleeding_until: f64,
+    /// Soul Shackle holds its ghost until then.
+    pub shackled_until: f64,
     /// Sends back this share of the blows it takes.
     pub reflect: Timed,
     /// Azure Shield takes this much more damage, until when.
@@ -160,6 +166,7 @@ impl Default for Status {
             lasting: Vec::new(),
             epic: None,
             toughness: None,
+            buffs: Vec::new(),
             shield_block: None,
             poison: None,
             no_potion_until: 0.0,
@@ -176,6 +183,7 @@ impl Default for Status {
             slowed_until: 0.0,
             disarmed_until: 0.0,
             bleeding_until: 0.0,
+            shackled_until: 0.0,
             reflect: None,
             barrier: None,
             luck: Luck::new(0.0, 0.0),
@@ -207,6 +215,9 @@ impl Status {
             lasting: each(&self.lasting),
             epic: self.epic,
             toughness: timed(self.toughness),
+            buffs: (self.buffs.iter())
+                .map(|&(id, share, until)| (id, share, until + by))
+                .collect(),
             shield_block: timed(self.shield_block),
             poison: self.poison.map(|p| Poison {
                 next: p.next + by,
@@ -226,6 +237,7 @@ impl Status {
             slowed_until: t(self.slowed_until),
             disarmed_until: t(self.disarmed_until),
             bleeding_until: t(self.bleeding_until),
+            shackled_until: t(self.shackled_until),
             reflect: timed(self.reflect),
             barrier: timed(self.barrier),
             luck: Luck {
@@ -269,6 +281,39 @@ impl Status {
     pub fn forget_past(&mut self, now: f64) {
         self.cooldowns.retain(|&(_, until)| now < until);
         self.lasting.retain(|&(_, until)| now < until);
+        self.buffs.retain(|&(.., until)| now < until);
+    }
+
+    pub fn buff(&self, id: u32, now: f64) -> Option<u32> {
+        let mut on = self.buffs.iter().filter(|b| b.0 == id && now < b.2);
+        on.next().map(|b| b.1)
+    }
+
+    /// Skill `id` leaves its buff; an aura takes the place of the other.
+    pub fn give_buff(&mut self, id: u32, share: u32, until: f64) {
+        const AURAS: [u32; 2] = [TYRANT_AURA, FEND_AURA];
+        self.buffs
+            .retain(|b| b.0 != id && !(AURAS.contains(&id) && AURAS.contains(&b.0)));
+        self.buffs.push((id, share, until));
+        if id == ADRENALINE_ID {
+            (self.haste_until, self.haste_scale) = (until, share as f32 / 100.0);
+        }
+    }
+
+    /// What Intensify makes of the next blow, spent.
+    pub fn take_charge(&mut self, now: f64) -> Option<u32> {
+        let i = (self.buffs.iter())
+            .position(|b| matches!(b.0, INTENSIFY | SPIRIT_FOCUS) && now < b.2)?;
+        Some(self.buffs.remove(i).1)
+    }
+
+    /// What Roar makes of its blows and spells, in percent.
+    pub fn might(&self, now: f64) -> u32 {
+        self.buff(ROAR, now).unwrap_or(100)
+    }
+
+    pub fn shackled(&self, now: f64) -> bool {
+        now < self.shackled_until
     }
 
     /// Skill `ult.id` goes on.

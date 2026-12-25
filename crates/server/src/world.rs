@@ -1348,6 +1348,7 @@ impl World {
             (player.hero.hp, player.hero.mp) = (u32::MAX, u32::MAX);
         }
         player.fit_life();
+        player.fight.status.shackled_until = player.hero.shackled_until as f64;
         player.look = player.derived_look(self.now());
         let hero = Box::new(player.hero.clone());
         player.tell(Down::Welcome {
@@ -2543,7 +2544,11 @@ impl World {
     /// Hero `id` lives again where it stands.
     fn rise(&mut self, id: u32, now: f64) {
         let p = self.players.get_mut(&id).unwrap();
-        (p.hero.died_at, p.hero.protected_until) = (0, now as u64 + PROTECTION_MS);
+        (
+            p.hero.died_at,
+            p.hero.shackled_until,
+            p.hero.protected_until,
+        ) = (0, 0, now as u64 + PROTECTION_MS);
         let max = p.stats();
         (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
         p.fight.status.reset();
@@ -3036,7 +3041,9 @@ impl World {
                 // The client learns its steed is winded a round trip late: charge on for a second.
                 let balked = match step {
                     _ if p.dead() => {
-                        step != net::Step::Walk || now < p.hero.died_at as f64 + GHOST_MS
+                        step != net::Step::Walk
+                            || now < p.hero.died_at as f64 + GHOST_MS
+                            || st.shackled(now)
                     }
                     net::Step::Charge => {
                         !st.mounted || st.winded && now - p.fight.winded_at >= 1000.0
@@ -3392,6 +3399,10 @@ impl World {
             Up::Revive => {
                 let now = self.now();
                 let p = &self.players[&conn];
+                if p.fight.status.shackled(now) {
+                    p.notice("cant_revive");
+                    return;
+                }
                 if !p.dead()
                     || p.bout.is_some()
                     || now < (p.hero.died_at + u64::from(net::REVIVE_MS)) as f64
