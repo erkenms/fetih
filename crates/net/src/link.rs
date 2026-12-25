@@ -346,8 +346,7 @@ mod native {
     }
 
     /// Server side of the handshake: looks up the ticket's key without consuming it, returns
-    /// `Ok(None)` when the ticket is unknown or expired, or when an unencrypted pre-encryption
-    /// client sent a legacy `Up::Login` (which is told `game_outdated`).
+    /// `Ok(None)` when the ticket is unknown or expired.
     pub fn accept<R: Read, W: Write>(
         r: R,
         mut w: W,
@@ -357,22 +356,6 @@ mod native {
         let mut magic = [0u8; 4];
         r.read_exact(&mut magic)?;
         if magic != MAGIC {
-            // Pre-encryption clients send a plaintext `Up::Login` frame (variant 0) first.
-            let len = usize::from(u16::from_le_bytes([magic[0], magic[1]]));
-            if (2..=512).contains(&len) && magic[2] == 0 {
-                let mut body = vec![0u8; len];
-                body[..2].copy_from_slice(&magic[2..4]);
-                if r.read_exact(&mut body[2..]).is_ok()
-                    && matches!(
-                        postcard::from_bytes::<crate::Up>(&body),
-                        Ok(crate::Up::Login { .. })
-                    )
-                {
-                    let _ = crate::send(&mut w, &crate::Down::Refused("game_outdated".into()))
-                        .and_then(|()| w.flush());
-                    return Ok(None);
-                }
-            }
             return Err(io::Error::new(io::ErrorKind::InvalidData, "bad handshake"));
         }
         let mut body = [0u8; 64];
@@ -537,32 +520,6 @@ mod native {
                 bad.read(&mut out).unwrap_err().kind(),
                 io::ErrorKind::InvalidData
             );
-        }
-
-        #[test]
-        fn legacy_plaintext_login_receives_game_outdated() {
-            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-            let addr = listener.local_addr().unwrap();
-            let server = thread::spawn(move || {
-                let (s, _) = listener.accept().unwrap();
-                assert!(
-                    accept(s.try_clone().unwrap(), s, |_| unreachable!("no db lookup"))
-                        .unwrap()
-                        .is_none()
-                );
-            });
-            let mut c = TcpStream::connect(addr).unwrap();
-            crate::send(
-                &mut c,
-                &crate::Up::Login {
-                    ticket: "legacy".into(),
-                    build: 1,
-                },
-            )
-            .unwrap();
-            let reply: crate::Down = crate::recv(&mut c).unwrap();
-            assert!(matches!(reply, crate::Down::Refused(why) if why == "game_outdated"));
-            server.join().unwrap();
         }
     }
 }
