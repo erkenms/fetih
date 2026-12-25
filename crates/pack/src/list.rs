@@ -400,6 +400,12 @@ pub fn find<'a>(vfs: &'a Vfs, client: &Path, root: &Path) -> Result<Need<'a>> {
     bodies.extend(data.monsters.values().filter(|m| !m.npc).map(|m| m.look));
     let mut worn: HashSet<u32> = items.clone();
     worn.extend(ARCHER_MASTER.iter().chain(&SHADOW));
+    // SuperCyclone and FatalStrike use the katana's level and quality numbering.
+    for &id in &items {
+        if id / 1000 == 601 {
+            worn.extend([614_000 + id % 1000, 616_000 + id % 1000]);
+        }
+    }
     let mut models: HashSet<u32> = DECOYS.into();
     let mut motions: HashSet<u64> = HashSet::new();
     let number = |s: &HashMap<String, String>, key: &str| s.get(key)?.trim().parse::<u64>().ok();

@@ -12,14 +12,17 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 15;
+const SCHEMA: i64 = 16;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
 
 /// SQL that takes a database from each version to the next, from `OLDEST` on. Never changed once
 /// released. All run in one transaction, with foreign keys checked only at its end.
-const STEPS: &[&str] = &["UPDATE present SET kind = 'tea' WHERE kind = 'beer'"];
+const STEPS: &[&str] = &[
+    "UPDATE present SET kind = 'tea' WHERE kind = 'beer'",
+    "DELETE FROM item WHERE type / 1000 IN (614, 616)",
+];
 
 const _: () = assert!(OLDEST + STEPS.len() as i64 == SCHEMA);
 

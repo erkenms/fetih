@@ -309,6 +309,8 @@ pub fn stance(right: Option<u32>, left: Option<u32>) -> u32 {
     let solo = |id| match id / 1000 {
         611 => 675,
         613 => 677,
+        614 => 678,
+        616 => 679,
         kind => kind,
     };
     match (right, left) {
@@ -332,10 +334,20 @@ fn covers_hair(id: u32) -> bool {
 /// How a hero of `body` (`Look::body`) with `hair` dressed in `inv` looks.
 pub fn look(inv: &Inventory, body: u32, hair: u32) -> Look {
     let round = |id: u32| id / 10 * 10;
-    let right = inv.epic.or(inv.worn(Gear::Right));
-    let left = inv
-        .epic
-        .or(inv.worn(Gear::Left).filter(|&id| !is_arrow(id)));
+    let weapon = |hand| {
+        let id = inv.worn(hand).filter(|&id| !is_arrow(id))?;
+        // Every family numbers its levels and qualities alike.
+        match inv.epic.filter(|_| Gear::of(id) == Some(Gear::Right)) {
+            Some(family) => Some(family * 1000 + id % 1000),
+            None => Some(id),
+        }
+    };
+    let right = weapon(Gear::Right);
+    let left = weapon(Gear::Left);
+    let show = |id, accessory| match inv.epic {
+        Some(_) => id,
+        None => dressed(inv.worn(accessory), id),
+    };
     let garment = inv.worn(Gear::Garment);
     let garment_hair = garment.and_then(|id| data::get().item(id)?.hair);
     Look {
@@ -349,9 +361,8 @@ pub fn look(inv: &Inventory, body: u32, hair: u32) -> Look {
                 .map_or(119_000 + Look::resolved_hair(hair), round),
         },
         stance: stance(right, left),
-        // An accessory shows instead of the kind of weapon it dresses.
-        right: right.map(|w| dressed(inv.worn(Gear::RightAccessory), w)),
-        left: left.map(|w| dressed(inv.worn(Gear::LeftAccessory), w)),
+        right: right.map(|w| show(w, Gear::RightAccessory)),
+        left: left.map(|w| show(w, Gear::LeftAccessory)),
         mount: None,
     }
 }

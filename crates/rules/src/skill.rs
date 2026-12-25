@@ -780,12 +780,11 @@ pub fn base(id: u32) -> u32 {
     }
 }
 
-/// What skill `id` is while an ultimate lends the weapon `epic`.
+/// What skill `id` becomes during an ultimate.
 pub fn form(id: u32, epic: Option<u32>) -> u32 {
-    let lent = epic.map(|epic| epic / 1000);
     match base(id) {
-        TWOFOLD if lent == Some(616) => SUPER_TWOFOLD,
-        WHIRL_ID if lent == Some(614) => SUPER_WHIRL,
+        TWOFOLD if epic == Some(616) => SUPER_TWOFOLD,
+        WHIRL_ID if epic == Some(614) => SUPER_WHIRL,
         id => id,
     }
 }

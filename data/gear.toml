@@ -62,10 +62,6 @@ spread = 50
 [kinds.prayer_beads]
 attack = 20
 spread = 20
-[kinds.epic_weapon]
-reach = 3
-attack = 29
-spread = 50
 [kinds.backsword]
 reach = 2
 attack = 14

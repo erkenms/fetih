@@ -109,7 +109,7 @@ pub const FOUGHT_OFF_MS: f64 = 5_000.0;
 /// The cells an item takes in the bag, columns by rows.
 pub fn size(id: u32) -> (usize, usize) {
     match id / 1000 {
-        130..=139 | 500 | 614 | 616 | 900 => (2, 3),
+        130..=139 | 500 | 900 => (2, 3),
         111..=116 | 118..=119 | 123 | 141..=145 | 160 | 610 => (2, 2),
         510..=599 => (1, 4),
         400..=489 | 601 | 611 | 615 | 617..=699 => (1, 3),
@@ -397,7 +397,7 @@ pub struct Inventory {
     pub alt_on: bool,
     /// Its hero knows Perseverance: a shield goes with a two-handed weapon.
     pub perseveres: bool,
-    /// The epic weapon an ultimate puts in both its hands for a while (`Status::epic`).
+    /// Weapon family of the active ultimate (`Status::epic`).
     pub epic: Option<u32>,
 }
 
@@ -414,19 +414,12 @@ impl Default for Inventory {
     }
 }
 
-/// The epic weapon an ultimate gives a hero of `level`: the best of its kind it could hold.
-pub fn epic_weapon(skill_id: u32, level: u32) -> Option<u32> {
-    let family = match skill_id {
-        crate::skill::SUPER_CYCLONE => 614,
-        crate::skill::FATAL_STRIKE => 616,
-        _ => return None,
-    };
-    let kinds = || data::get().all_items().filter(|i| i.id / 1000 == family);
-    kinds()
-        .filter(|i| i.level <= level)
-        .max_by_key(|i| (i.level, i.id))
-        .or_else(|| kinds().min_by_key(|i| i.id))
-        .map(|i| i.id)
+pub fn epic_family(skill_id: u32) -> Option<u32> {
+    match skill_id {
+        crate::skill::SUPER_CYCLONE => Some(614),
+        crate::skill::FATAL_STRIKE => Some(616),
+        _ => None,
+    }
 }
 
 /// A stack as it is sent and stored: its item, how many, and its blessing with `BOUND`.
@@ -588,10 +581,10 @@ impl Inventory {
             .filter_map(|stack| data::get().item(stack.id))
     }
 
-    /// What is in its hands, right first.
+    /// Skill requirements count the ultimate's pair even with one weapon equipped.
     pub fn hands(&self) -> impl Iterator<Item = u32> + use<> {
         [Gear::Right, Gear::Left]
-            .map(|hand| self.epic.or(self.worn(hand)))
+            .map(|hand| self.epic.map(|family| family * 1000).or(self.worn(hand)))
             .into_iter()
             .flatten()
     }
@@ -967,15 +960,15 @@ impl Inventory {
 }
 
 /// Whether a hero of `profession` at `level` may wear item `id` in `slot`.
-/// An epic weapon is only ever an ultimate's.
 pub fn can_equip(profession: Profession, level: u32, id: u32, slot: Gear) -> bool {
-    data::get().item(id).is_some_and(|item| {
-        profession.meets(item.profession) && level >= item.level && item.kind_key != "epic_weapon"
-    }) && match slot {
-        Gear::Left if Gear::of(id) == Some(Gear::Right) => profession.dual_wields(),
-        Gear::Left | Gear::LeftAccessory => profession.offhand_open(),
-        _ => true,
-    }
+    data::get()
+        .item(id)
+        .is_some_and(|item| profession.meets(item.profession) && level >= item.level)
+        && match slot {
+            Gear::Left if Gear::of(id) == Some(Gear::Right) => profession.dual_wields(),
+            Gear::Left | Gear::LeftAccessory => profession.offhand_open(),
+            _ => true,
+        }
 }
 
 /// Whether item `id` is cut for `body` (`Look::body`).
