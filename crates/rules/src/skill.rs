@@ -172,8 +172,6 @@ pub fn next_cast_ms(sort: u32, root: f64) -> f64 {
 pub const SPARK: u32 = 67;
 /// Knives that fly out in a fan toward the cell aimed at (Blistering Wave).
 pub const WAVE: u32 = 69;
-/// Half of its fan, in degrees.
-pub const WAVE_HALF: f32 = 45.0;
 pub const CHARGING_VORTEX: u32 = 64;
 pub const CROSS: u32 = 71;
 pub const CROSS_PIXELS_PER_MS: f64 = 1.4;
@@ -548,6 +546,13 @@ pub fn blades(sort: u32, distance: i32) -> Option<Blades> {
         MORTAL_DRAG => Some(Blades::Hook(distance as f32 * CELL - BLADE_THICK)),
         _ => None,
     }
+}
+
+/// The lanes Blistering Wave's knives cut: each one's way off the aim in radians, how far its tip
+/// goes and how far to either side it touches a role's middle, in cells.
+pub fn knife_lanes() -> impl Iterator<Item = (f32, f32, f32)> {
+    let far = KNIVES.tip(KNIVES.life()) / CELL;
+    (KNIVES.ways.iter()).map(move |way| (way.0.to_radians(), far, BLADE_TOUCH / CELL))
 }
 
 impl Blades {

@@ -35,6 +35,8 @@ pub enum Shape {
     Waves { count: u32, radius: i32 },
     /// All within `reach` cells and `half` degrees of the way to the aim.
     Fan { reach: i32, half: f32 },
+    /// All the knives thrown toward the aim touch, each on its own way this many cells long.
+    Knives(i32),
 }
 
 impl Shape {
@@ -45,7 +47,8 @@ impl Shape {
             | Shape::Hook(r)
             | Shape::Whirl(r)
             | Shape::Around(r)
-            | Shape::Dash(r) => edge(r),
+            | Shape::Dash(r)
+            | Shape::Knives(r) => edge(r),
             Shape::Ground { reach, .. } | Shape::Leap { reach, .. } | Shape::Fan { reach, .. } => {
                 edge(reach)
             }
@@ -80,10 +83,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
             reach: radius,
             half: CONE,
         },
-        WAVE => Fan {
-            reach,
-            half: WAVE_HALF,
-        },
+        WAVE => Knives(reach),
         LINE => Line {
             length: radius.max(4) as f32,
             width: LINE_WIDTH,
@@ -291,6 +291,22 @@ fn fan(from: Vec2, dir: Vec2, reach: f32, half: f32) -> Vec<Vec2> {
     straight(from, from + start)
         .chain(arc(from, start, 2.0 * half))
         .chain(straight(from + end, from).skip(1))
+        .collect()
+}
+
+/// What one of several knives thrown at once touches, `apart` radians between them: as wide as
+/// its share of the way until it is clear of the others.
+fn knife(from: Vec2, dir: Vec2, length: f32, width: f32, apart: f32) -> Vec<Vec2> {
+    let side = dir.perp() * width;
+    let clear = from + dir * (width / (apart / 2.0).tan());
+    let shoulder = from + dir * length;
+    let tip = shoulder + dir * width;
+    straight(from, clear - side)
+        .chain(straight(clear - side, shoulder - side))
+        .chain(straight(shoulder - side, tip))
+        .chain(straight(tip, shoulder + side))
+        .chain(straight(shoulder + side, clear + side))
+        .chain(straight(clear + side, from))
         .collect()
 }
 
@@ -658,6 +674,18 @@ impl View {
                     COVER,
                     |c| crate::smoothstep(0.02, 0.8, c.distance(hero) / far),
                 );
+            }
+            Shape::Knives(_) => {
+                hits = blown(0).unwrap_or_default();
+                let lanes: Vec<_> = knife_lanes().collect();
+                let apart = lanes[1].0 - lanes[0].0;
+                for (way, length, width) in lanes {
+                    let dir = Vec2::from_angle(way).rotate(dir);
+                    let ring = knife(hero, dir, length * (0.82 + 0.18 * pen.open), width, apart);
+                    pen.figure((hero + dir * length / 2.0, hero), &ring, COVER, |c| {
+                        crate::smoothstep(0.02, 0.8, c.distance(hero) / far)
+                    });
+                }
             }
         }
         for at in hits {
