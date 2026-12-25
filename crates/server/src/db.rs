@@ -359,7 +359,7 @@ impl Db {
             .query_row(
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, 0, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
-                    subclasses, study, bank, body, tree, donated, face, hair, spouse, last_booth, gift_day
+                    subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -471,7 +471,21 @@ impl Db {
     }
 
     pub fn save_heroes(&mut self, heroes: &[&net::Hero]) -> Result<()> {
+        self.save_items(heroes, None)
+    }
+
+    pub fn save_items(
+        &mut self,
+        heroes: &[&net::Hero],
+        bank: Option<(i64, &net::Bank)>,
+    ) -> Result<()> {
         let tx = self.0.transaction()?;
+        if let Some((account, bank)) = bank {
+            tx.execute(
+                "UPDATE account SET bank = ? WHERE id = ?",
+                params![postcard::to_stdvec(bank)?, account],
+            )?;
+        }
         for hero in heroes {
             Self::write_hero(&tx, hero)?;
         }
@@ -493,7 +507,7 @@ impl Db {
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = 0, protected_until = ?11, profession = ?12, skills = ?13,
                 pk_points = ?14, pk_mode = ?15, alt_on = ?16, subclasses = ?17,
-                study = ?18, bank = ?19, tree = ?20, donated = ?21, face = ?22, hair = ?23, spouse = ?24, last_booth = ?25, gift_day = ?26 WHERE name = ?1",
+                study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25 WHERE name = ?1",
         )?;
         update.execute(params![
             hero.name,
@@ -514,7 +528,6 @@ impl Db {
             hero.alt_on,
             list(hero.subclasses.joined.iter().map(|j| (&j.key, j.level))),
             hero.subclasses.study as i64,
-            postcard::to_stdvec(&hero.bank)?,
             list(&hero.tree.0),
             hero.donated,
             hero.face,
@@ -686,7 +699,7 @@ mod account_tests {
             stack: [1050000, 5, 0],
             price: 700,
         }];
-        db.save(&hero)?;
+        db.save_items(&[&hero], Some((1, &hero.bank)))?;
         assert_eq!(
             format!("{:#?}", db.hero("bir")?.unwrap()),
             format!("{hero:#?}")

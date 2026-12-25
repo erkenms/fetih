@@ -1201,7 +1201,7 @@ impl Game {
                 }
             }
             Down::BankOpen(bank) => self.ui.open_bank(bank),
-            Down::BankUpdate(bank) => self.ui.update_bank(bank),
+            Down::BankUpdate { by, bank } => self.ui.update_bank(bank, by == o.id),
             Down::BankClose => self.ui.close_bank(),
             Down::BoothOpen(view) => {
                 if view.mine

@@ -108,7 +108,7 @@ pub const TAB_NAME: usize = 10;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Bank {
-    pub silver: u32,
+    pub silver: u64,
     pub tabs: Vec<BankTab>,
 }
 
@@ -1528,7 +1528,10 @@ pub enum Down {
     },
     FlowerMark(u32, Option<FlowerMark>),
     BankOpen(Bank),
-    BankUpdate(Bank),
+    BankUpdate {
+        by: u32,
+        bank: Bank,
+    },
     BankClose,
     BoothOpen(BoothView),
     BoothClose,

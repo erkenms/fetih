@@ -3221,6 +3221,7 @@ dependencies = [
  "data",
  "net",
  "password-hash",
+ "postcard",
  "rusqlite",
  "sha2",
 ]
