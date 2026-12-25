@@ -1741,7 +1741,12 @@ impl World {
                 if at != cell {
                     m.duty.facing = rules::geo::facing(cell, at);
                 }
-                self.monster_swings(id, net::Target::Hero(hero), rules::skill::BLOW_MS, now);
+                self.monster_swings(
+                    id,
+                    net::Target::Hero(hero),
+                    rules::skill::MONSTER_BLOW_MS,
+                    now,
+                );
                 if kind.messenger {
                     self.send_one(id, hero, now);
                 }

@@ -24,8 +24,9 @@ pub struct Contact {
     pub windup: f64,
     pub ms: f64,
     pub full: f64,
-    /// How long the blade bites as it touches, and when it is through and lets its hero go.
-    pub stop: f64,
+    /// The clip frame at contact.
+    pub frame: f32,
+    /// When the hero can leave the swing.
     pub free: f64,
     /// How many cells the body is carried ahead for the blade to touch, or held back so that it
     /// doesn't run its foe through.
@@ -36,13 +37,8 @@ pub struct Contact {
 const LUNGE: f32 = 1.75;
 /// How near a clip's step may bring two bodies.
 const APART: f32 = 1.0;
-/// A stroke's pace, in ms a frame.
-const STROKE_FRAME_MS: f64 = 20.0;
-/// The most a wind-up of no frames takes, and more for each it has.
-const WINDUP_MS: f64 = 140.0;
-const WINDUP_FRAME_MS: f64 = 33.0;
-/// How long a blade bites, its clip still.
-const STOP_MS: f64 = 50.0;
+/// Leave the contact visible before an order can cut the swing short.
+const THROUGH_MS: f64 = 50.0;
 /// How far into a body a blade is seen to touch it.
 const BITE: f32 = 0.35;
 /// A blade touches no sooner than this share of its way out: until then it has no weight.
@@ -297,9 +293,8 @@ impl Stroke {
         let quick = hit_ms(1.0, gap);
         let full = BLOW_MS * quick;
         let out = f64::from(self.strike - self.start);
-        let windup = (BLOW_MS - out * STROKE_FRAME_MS)
-            .min(WINDUP_MS + f64::from(self.start) * WINDUP_FRAME_MS)
-            * quick;
+        let windup =
+            (BLOW_MS - out * 42.0).clamp(120.0, 140.0 + f64::from(self.start) * 40.0) * quick;
         let lunge = if far > self.far {
             (far - self.far).min(LUNGE)
         } else {
@@ -312,8 +307,8 @@ impl Stroke {
             windup,
             ms: windup + (full - windup) * f64::from(way),
             full,
-            stop: STOP_MS * quick,
-            free: full + STOP_MS * quick,
+            frame: self.start + (self.strike - self.start) * way,
+            free: full + THROUGH_MS * quick,
             lunge,
         }
     }

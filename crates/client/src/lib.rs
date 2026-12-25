@@ -3256,13 +3256,8 @@ impl Game {
         if self.ui.inv.crop().is_none() {
             self.fight_off(now);
         }
-        let haste = if now < self.hero.haste_until {
-            skill::HASTE_SWING_SCALE
-        } else {
-            1.0
-        };
-        let gap =
-            skill::SWING_MS * haste * self.hero.tree.gifts(self.ui.worn_items()).swing_scale();
+        let speed = self.hero.tree.gifts(self.ui.worn_items()).swing_scale();
+        let (gap, _) = skill::swing_timing(speed, now < self.hero.haste_until);
         let (model, rng) = (&mut self.model, &mut self.rng);
         let (action, hit, free) = self.hero.attack(now, pos, gap, &self.db, model, rng);
         self.send_swing(target, action);
@@ -10154,12 +10149,11 @@ fn a_swing_lets_go_once_it_is_through_and_flows_into_the_next() {
 #[test]
 fn a_swing_is_drawn_touching_as_its_blow_lands_at_any_speed() {
     let Some(mut game) = test_game() else { return };
-    // Glaive, spear, sword and katana.
-    for weapon in [510009, 560009, 420009, 601009] {
+    for weapon in [510009, 511009, 560009, 420009, 601009] {
         wield(&mut game, weapon);
         for action in 401..=403 {
             let stroke = rules::stroke::of(game.model.stance(), 3, action);
-            for (gap, far) in [skill::SWING_MS, skill::SWING_MS / 2.0]
+            for (gap, far) in [skill::SWING_MS, 700.0, 600.0]
                 .into_iter()
                 .flat_map(|gap| [1.0, 2.0, 3.5].map(|far| (gap, far)))
             {
@@ -10167,7 +10161,7 @@ fn a_swing_is_drawn_touching_as_its_blow_lands_at_any_speed() {
                 let (hit, _) = hero.swing(0.0, action, (0.0, far), gap, db, &mut game.model);
                 assert_eq!(hit, stroke.meet(far, gap).ms);
                 let frame = hero.pose(hit, &mut game.model, db).frame;
-                assert!(frame > stroke.start && frame <= stroke.strike + 0.01);
+                assert!((frame - stroke.meet(far, gap).frame).abs() < 0.01);
                 let frames = game.model.frames(&db.vfs, db, action) as f32;
                 let end = hero.pose(gap, &mut game.model, db).frame;
                 // A quick one goes over into the next before its end.

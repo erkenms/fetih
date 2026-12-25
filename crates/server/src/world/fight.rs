@@ -45,6 +45,16 @@ const EPIC_STRENGTH: u32 = 120;
 /// Most of a cooldown the tree may take off.
 const MOST_COOLDOWN_CUT: i32 = 60;
 
+#[derive(Clone, Copy)]
+pub(super) enum Blow {
+    Melee(f64),
+    Shot(u32),
+}
+
+fn scaled(damage: u32, scale: f64) -> u32 {
+    (f64::from(damage) * scale).round() as u32
+}
+
 /// Something on its way that lands later.
 pub(super) enum Pending {
     /// A hero's normal blow: it lands if `target` is still within `reach` of `from`; a shot
@@ -52,7 +62,7 @@ pub(super) enum Pending {
     Blow {
         by: u32,
         target: Target,
-        damage: Option<u32>,
+        damage: Blow,
         from: IVec2,
         reach: i32,
         knife: bool,
@@ -92,6 +102,7 @@ pub(super) struct Spell {
     targets: Option<Vec<Option<Target>>>,
     /// The blow it was settled at, for chains and sparks.
     settled: Option<u32>,
+    swing_scale: f64,
     pulses: u32,
     gap: f64,
     /// Those a skill shot or blades hit on their way so far.
@@ -121,6 +132,7 @@ impl Spell {
             dest: None,
             targets: None,
             settled: None,
+            swing_scale: 1.0,
             pulses: 1,
             gap: 0.0,
             met: Vec::new(),
@@ -1667,7 +1679,7 @@ impl World {
         }
         let no_crop = inv.crop().is_none();
         let hasted = p.fight.status.hasted(now);
-        let gap = SWING_MS * if hasted { HASTE_SWING_SCALE } else { 1.0 } * p.gifts().swing_scale();
+        let (gap, scale) = swing_timing(p.gifts().swing_scale(), hasted);
         let far = self
             .target_at(target, now)
             .map_or(0.0, |at| at.distance(self.stands(id, from)));
@@ -1700,7 +1712,11 @@ impl World {
                 gap: gap as f32,
             },
         );
-        let damage = shoots.then(|| self.blow(id, 100, target, now));
+        let damage = if shoots {
+            Blow::Shot(scaled(self.blow(id, 100, target, now), scale))
+        } else {
+            Blow::Melee(scale)
+        };
         let blow = || Pending::Blow {
             by: id,
             target,
@@ -1734,7 +1750,7 @@ impl World {
                 && self.below(100) < rank.percent
         });
         let spell = instead.and_then(|&(kind, (level, s, rank))| {
-            self.blow_spell(id, target, at, (kind, level), (s, rank), now)
+            self.blow_spell(id, target, at, (kind, level), (s, rank), scale, now)
         });
         self.schedule(now + hit, spell.unwrap_or_else(blow));
         if let Some(&(kind, (level, _, rank))) = combo
@@ -1808,6 +1824,7 @@ impl World {
         at: IVec2,
         (kind, level): (u32, usize),
         (s, rank): (&data::Skill, &data::Rank),
+        scale: f64,
         now: f64,
     ) -> Option<Pending> {
         let cell = self.players[&id].cell();
@@ -1833,6 +1850,7 @@ impl World {
         }
         let mut spell = Spell::new(id, kind, level, Aim::Me, cell);
         spell.targets = Some(targets);
+        spell.swing_scale = scale;
         let aim = if matches!(s.sort, SPIN | AREA) {
             Aim::Me
         } else {
@@ -1859,7 +1877,7 @@ impl World {
         &mut self,
         by: u32,
         target: Target,
-        damage: Option<u32>,
+        damage: Blow,
         from: IVec2,
         reach: i32,
         knife: bool,
@@ -1887,8 +1905,10 @@ impl World {
                 return;
             }
         }
-        let melee = damage.is_none();
-        let damage = damage.unwrap_or_else(|| self.blow(by, 100, target, now));
+        let (damage, melee) = match damage {
+            Blow::Melee(scale) => (scaled(self.blow(by, 100, target, now), scale), true),
+            Blow::Shot(damage) => (damage, false),
+        };
         match target {
             Target::Monster(m) => {
                 let through = self.players[&by].share(data::Gift::Breakthrough);
@@ -2709,17 +2729,20 @@ impl World {
                 chance: if hero { chance } else { 100 },
             },
             GAPING if hero => SkillImpact::LifeShare(share.unwrap_or(0)),
-            _ => SkillImpact::Damage(match (sp.settled, s.sort, share, target) {
-                (Some(damage), ..) => damage,
-                (_, GAPING, Some(share), Target::Monster(m)) => {
-                    (u64::from(self.monsters[&m].hp) * u64::from(share) / 100).max(1) as u32
-                }
-                (_, _, Some(share), _) => {
-                    let share = rank.on_monsters.filter(|_| !hero).unwrap_or(share);
-                    self.blow(by, share, target, now)
-                }
-                _ => self.magic_blow(by, power, target),
-            }),
+            _ => SkillImpact::Damage(scaled(
+                match (sp.settled, s.sort, share, target) {
+                    (Some(damage), ..) => damage,
+                    (_, GAPING, Some(share), Target::Monster(m)) => {
+                        (u64::from(self.monsters[&m].hp) * u64::from(share) / 100).max(1) as u32
+                    }
+                    (_, _, Some(share), _) => {
+                        let share = rank.on_monsters.filter(|_| !hero).unwrap_or(share);
+                        self.blow(by, share, target, now)
+                    }
+                    _ => self.magic_blow(by, power, target),
+                },
+                sp.swing_scale,
+            )),
         };
         if !self.impact(by, target, Some((id, sp.level)), impact, now) {
             return;
@@ -2741,7 +2764,15 @@ impl World {
 
     /// Boom's or Earthquake's blow: a normal one that stuns, or keeps from attacking.
     fn strike_and_hold(&mut self, target: Target, sp: &Spell, rank: &data::Rank, now: f64) {
-        self.land_blow(sp.by, target, None, sp.stood(), i32::MAX, false, now);
+        self.land_blow(
+            sp.by,
+            target,
+            Blow::Melee(sp.swing_scale),
+            sp.stood(),
+            i32::MAX,
+            false,
+            now,
+        );
         if self.alive(target) && self.alive(Target::Hero(sp.by)) {
             let disarm = sp.id == EARTHQUAKE;
             let spell = (sp.id, sp.level);
@@ -3106,22 +3137,22 @@ mod tests {
     fn blows_and_spells_wait_only_for_each_others_hit() {
         let mut f = Fighter::new(0.0);
         f.swung(1000.0, SWING_MS, BLOW_MS);
-        assert_eq!((f.next_swing, f.next_cast), (1800.0, 1280.0));
-        f.chanted(1280.0, ATTACK, CAST_MS);
-        assert_eq!((f.next_swing, f.next_cast), (1800.0, 2080.0));
-        f.chanted(2080.0, ATTACK, 2000.0);
-        assert_eq!((f.next_swing, f.next_cast), (4080.0, 4080.0));
+        assert_eq!((f.next_swing, f.next_cast), (2000.0, 1360.0));
+        f.chanted(1360.0, ATTACK, CAST_MS);
+        assert_eq!((f.next_swing, f.next_cast), (2000.0, 2160.0));
+        f.chanted(2160.0, ATTACK, 2000.0);
+        assert_eq!((f.next_swing, f.next_cast), (4160.0, 4160.0));
     }
 
     #[test]
     fn a_swing_heard_late_or_early_keeps_the_beat() {
         let mut f = Fighter::new(0.0);
         f.swung(1000.0, SWING_MS, BLOW_MS);
-        for (at, due) in [(1860.0, 2600.0), (2540.0, 3400.0)] {
+        for (at, due) in [(2060.0, 3000.0), (2940.0, 4000.0)] {
             f.swung(at, SWING_MS, BLOW_MS);
             assert_eq!(f.next_swing, due);
         }
         f.swung(5000.0, SWING_MS, BLOW_MS);
-        assert_eq!(f.next_swing, 5800.0);
+        assert_eq!(f.next_swing, 6000.0);
     }
 }

@@ -72,11 +72,6 @@ const STRIDE_HOLD_MS: f64 = 120.0;
 /// in with this time constant (ms) rather than at once; setting off from still is at once.
 const PACE_EASE_MS: f32 = 80.0;
 
-/// The slowest a swing's frames go by after it, in ms each, to last until the next. A quick
-/// swing's go no quicker than its clip's own: what is left of them goes over into the next.
-const RECOVER_FRAME_MS: f32 = 40.0;
-/// How fast a blade that touches goes on while it bites, for its pace after.
-const BITE_PACE: f32 = 0.25;
 /// How quickly a body comes back to its feet when a lunge is cut short, and a scythe's chain is
 /// drawn in.
 const LEAN_BACK_MS: f32 = 90.0;
@@ -250,28 +245,38 @@ struct Overlay {
 /// How a clip is played: to frame `strike` in `ms`, then a frame each `after` ms.
 #[derive(Clone, Copy)]
 struct Pace {
-    /// Where else it is before: at so many ms, on what frame.
-    first: [(f32, f32); 3],
+    /// Earlier (ms, frame) pairs. A blow winds up, touches, reaches full extension,
+    /// then advances one more frame before releasing the hero.
+    first: [(f32, f32); 4],
     strike: f32,
     ms: f32,
     after: f32,
-    /// When a blow touches, and how long it then stops.
+    /// When a blow touches.
     touch: f32,
-    stop: f32,
 }
 
 impl Pace {
     const PLAIN: Self = Self {
-        first: [(0.0, 0.0); 3],
+        first: [(0.0, 0.0); 4],
         strike: 0.0,
         ms: 0.0,
         after: ATTACK_FRAME_MS,
         touch: 0.0,
-        stop: 0.0,
     };
 
+    fn fade_ms(self) -> f32 {
+        (self.first[1].0 * 0.9).clamp(role::FADE_INTO_ACTION_MS, 200.0)
+    }
+
     fn frame(self, age: f32) -> f32 {
-        let mut knots = [(0.0, self.first[0].1); 7];
+        // Enter a swing halfway through the overlap and accelerate to its own pace.
+        let fade = self.fade_ms();
+        let age = if self.touch > 0.0 && self.first[1].0 > 0.0 && age < fade {
+            0.5 * (fade + age * age / fade)
+        } else {
+            age
+        };
+        let mut knots = [(0.0, self.first[0].1); 5];
         let mut last = 0;
         let mut to = |ms: f32, frame: f32| {
             last += usize::from(ms > knots[last].0 + 0.5);
@@ -280,32 +285,18 @@ impl Pace {
         for (ms, frame) in self.first {
             to(ms, frame);
         }
-        if self.stop > 0.0 {
-            let (off, from) = self.first[2];
-            let way = (self.touch - off) / (self.ms - off).max(1.0);
-            let touch = from + (self.strike - from) * way;
-            to(self.touch, touch);
-            to(
-                self.touch + self.stop,
-                touch + BITE_PACE * self.stop / self.after,
-            );
-        }
-        to(self.ms + self.stop, self.strike);
+        to(self.ms, self.strike);
         let (age, end) = (age.max(0.0), knots[last]);
         if age >= end.0 {
             return end.1 + (age - end.0) / self.after;
         }
-        // It speeds up and slows evenly from knot to knot, but for the jolt as it touches.
         let slope = |i: usize| (knots[i + 1].1 - knots[i].1) / (knots[i + 1].0 - knots[i].0);
         let pace = |i: usize| {
-            let (a, b) = (
-                if i == 0 { slope(0) } else { slope(i - 1) },
-                if i == last {
-                    1.0 / self.after
-                } else {
-                    slope(i)
-                },
-            );
+            if i == last {
+                return (1.0 / self.after).min(3.0 * slope(i - 1));
+            }
+            let a = if i == 0 { slope(0) } else { slope(i - 1) };
+            let b = slope(i);
             if a + b > 0.0 {
                 2.0 * a * b / (a + b)
             } else {
@@ -314,9 +305,7 @@ impl Pace {
         };
         let i = (0..last).rfind(|&i| age >= knots[i].0).unwrap_or(0);
         let (a, b) = (knots[i], knots[i + 1]);
-        let jolt = |i: usize| self.stop > 0.0 && knots[i].0 == self.touch;
-        let from = if jolt(i) { slope(i) } else { pace(i) };
-        let to = if jolt(i + 1) { slope(i) } else { pace(i + 1) };
+        let (from, to) = (pace(i), pace(i + 1));
         let (ms, t) = (b.0 - a.0, (age - a.0) / (b.0 - a.0));
         let (u, eased) = (1.0 - t, smooth(t));
         a.1 + (b.1 - a.1) * eased + ms * t * u * (from * u - to * t)
@@ -337,6 +326,7 @@ impl Pace {
                     (0.0, 8.0),
                     (DRAG_OUT_MS as f32, 17.0),
                     (DRAG_PULL_MS as f32, 23.0),
+                    (0.0, 0.0),
                 ],
                 strike: 27.0,
                 ms: (DRAG_PULL_MS + DRAG_SWING_MS) as f32,
@@ -365,11 +355,6 @@ fn gesture_loop(action: u32) -> Option<u32> {
 }
 
 pub use rules::hero::{Profession, Stats};
-
-/// How long the clip before fades into a wind-up of `windup` ms.
-fn wind_in_ms(windup: f32) -> f32 {
-    (windup * 0.9).clamp(role::FADE_INTO_ACTION_MS, role::FADE_MS)
-}
 
 fn smooth(x: f32) -> f32 {
     let x = x.clamp(0.0, 1.0);
@@ -1285,18 +1270,18 @@ impl Hero {
                 let stroke = rules::stroke::of(stance, model.look(), action);
                 let met = stroke.meet(far, gap);
                 let windup = met.windup as f32;
-                // A long wind-up is joined late, by what little of it the clip before lets show, and
-                // slows before the blade starts forward.
-                let shows = windup - wind_in_ms(windup) / 2.0;
-                let from = (stroke.start - shows / ATTACK_FRAME_MS).max(0.0);
-                let drawn = from + (stroke.start - from) * 0.7;
+                let from = (stroke.start - windup / 22.0).max(0.0);
                 let pace = Pace {
-                    first: [(0.0, from), (windup * 0.5, drawn), (windup, stroke.start)],
-                    strike: stroke.strike,
-                    ms: met.full as f32,
+                    first: [
+                        (0.0, from),
+                        (windup, stroke.start),
+                        (met.ms as f32, met.frame),
+                        (met.full as f32, stroke.strike),
+                    ],
+                    strike: stroke.strike + 1.0,
+                    ms: met.free as f32,
                     after: ATTACK_FRAME_MS,
                     touch: met.ms as f32,
-                    stop: met.stop as f32,
                 };
                 (
                     pace,
@@ -1308,8 +1293,7 @@ impl Hero {
         let frames = model.frames(&db.vfs, db, action) as f32;
         let strike = pace.strike.min(frames - 1.0);
         let left = frames - strike;
-        let struck = pace.ms + pace.stop;
-        let after = ((gap as f32 - struck) / left).clamp(ATTACK_FRAME_MS, RECOVER_FRAME_MS);
+        let after = ((gap as f32 - pace.ms) / left).clamp(24.0, 60.0);
         let pace = Pace {
             strike,
             after,
@@ -1319,15 +1303,15 @@ impl Hero {
             self.act = Act::Attack {
                 action,
                 start: now,
-                ms: struck + left * after,
-                hold: struck,
+                ms: pace.ms + left * after,
+                hold: pace.ms,
                 pace,
                 lunge,
             };
             self.chain = tip.map(|at| Chain {
                 at,
                 start: now,
-                times: [pace.first[2].0, pace.touch, struck],
+                times: [pace.first[1].0 * 0.5, pace.touch, pace.ms],
                 touch: (action, pace.frame(pace.touch)),
             });
             self.note_clip(now, db, model);
@@ -1519,8 +1503,11 @@ impl Hero {
         {
             let ms = match self.act {
                 // A swing takes over while it winds up.
-                Act::Attack { pace, .. } if pace.touch > 0.0 => wind_in_ms(pace.first[2].0),
+                Act::Attack { pace, .. } if pace.touch > 0.0 => pace.fade_ms(),
                 _ if action => role::FADE_INTO_ACTION_MS,
+                _ if (401..=409).contains(&from) && model.stance() == rules::stroke::SCYTHE => {
+                    210.0
+                }
                 _ => role::FADE_MS,
             };
             let (action, frame) = match self.fade {
@@ -1555,15 +1542,16 @@ impl Hero {
                 ms,
                 pace,
                 lunge,
+                hold,
                 ..
             } if pace.touch > 0.0 => {
                 let age = (now - start) as f32;
-                let (sets_off, struck) = (pace.first[1].0, pace.touch + pace.stop);
-                if age < struck {
+                let sets_off = pace.first[1].0 * 0.5;
+                if age < hold {
                     let t = smooth((age - sets_off) / (pace.touch - sets_off).max(1.0));
                     lunge.from.lerp(lunge.to, t)
                 } else {
-                    lunge.to * (1.0 - smooth((age - struck) / (ms - struck).max(1.0)))
+                    lunge.to * (1.0 - smooth((age - hold) / (ms - hold).max(1.0)))
                 }
             }
             _ => self.lean * (-dt / LEAN_BACK_MS).exp(),

@@ -2,9 +2,9 @@
 
 use glam::Vec2;
 
-/// Time from the start of a normal swing to its first hit, which frees the hero to move or
-/// cast: the rest of the swing is for show.
-pub const BLOW_MS: f64 = 280.0;
+/// When a hero's normal melee swing reaches full extension.
+pub const BLOW_MS: f64 = 360.0;
+pub const MONSTER_BLOW_MS: f64 = 280.0;
 
 /// magictype's sorts this client casts.
 pub const ATTACK: u32 = 1;
@@ -115,10 +115,17 @@ pub const CANNON_BARRAGE_ID: u32 = 11050;
 pub const BLACKBEARDS_RAGE_ID: u32 = 11060;
 pub const BLACK_SPOT_ID: u32 = 11120;
 pub const ADRENALINE_ID: u32 = 11130;
-/// The least time between two swings, and between two spells; a blow and a spell only wait for
-/// each other's hit or release. Cyclone and its kin make swings quicker.
-pub const SWING_MS: f64 = 800.0;
-pub const HASTE_SWING_SCALE: f64 = 0.65;
+pub const SWING_MS: f64 = 1000.0;
+pub const HASTE_SWING_SCALE: f64 = 0.7;
+const CAST_GAP_MS: f64 = 800.0;
+
+/// Interval and damage multiplier, preserving the damage rate of 800 ms blows (520 with haste).
+pub fn swing_timing(speed: f64, hasted: bool) -> (f64, f64) {
+    let gap = (SWING_MS * speed * if hasted { HASTE_SWING_SCALE } else { 1.0 }).max(600.0);
+    let previous = speed * if hasted { 520.0 } else { 800.0 };
+    (gap, gap / previous)
+}
+
 /// A bow is drawn this long before it looses, a knife held 100 ms (`CMagicEffect::ProcessArrow`,
 /// whose bow takes 800).
 pub const DRAW_MS: f64 = 450.0;
@@ -155,7 +162,7 @@ pub fn next_cast_ms(sort: u32, root: f64) -> f64 {
     if matches!(sort, MORTAL_DRAG | REAP) {
         root
     } else {
-        root.max(SWING_MS)
+        root.max(CAST_GAP_MS)
     }
 }
 
@@ -754,6 +761,20 @@ pub const BLADE_FLURRY: u32 = 11610;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn faster_swings_keep_their_damage_rate_at_the_floor() {
+        for (speed, haste, old, gap) in [
+            (1.0, false, 800.0, 1000.0),
+            (1.0, true, 520.0, 700.0),
+            (0.5, false, 400.0, 600.0),
+            (0.5, true, 260.0, 600.0),
+        ] {
+            let (ms, scale) = swing_timing(speed, haste);
+            assert_eq!(ms, gap);
+            assert!((scale * old - ms).abs() < 0.001);
+        }
+    }
 
     #[test]
     fn flight_ms_and_flurry_front_are_monotonic_and_accurate() {

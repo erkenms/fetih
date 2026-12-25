@@ -843,7 +843,11 @@ impl Model {
         let fading = fade.and_then(|(from, f, w)| {
             let (i, sm) = trunk?;
             let mut fading = Between::new(sm, motion(i), frame, from.tracks.get(i), f, w)?;
-            blend_bones(&sm.joints, &mut fading.now, &fading.from, w);
+            let start = onto.map(|f| {
+                sample_whole(sm, motion(i), f, starts);
+                &starts[..]
+            });
+            carry_bones(&sm.joints, &mut fading.now, start, &fading.from, w);
             Some(fading)
         });
         // The body at the frames its clips have round this one, for its hands to go with it.
@@ -995,10 +999,12 @@ impl Model {
             sample(sm, s.motion, s.frame, bones);
             if let Some((from, f, w)) = s.from {
                 sample(sm, Some(from), f, others);
-                let start = onto.filter(|_| s.of == Of::Held).map(|frame| {
-                    sample(sm, s.motion, frame, starts);
-                    &starts[..]
-                });
+                let start = onto
+                    .filter(|_| matches!(s.of, Of::Held | Of::Body))
+                    .map(|frame| {
+                        sample(sm, s.motion, frame, starts);
+                        &starts[..]
+                    });
                 carry_bones(&sm.joints, bones, start, others, w);
             }
             if s.of == Of::Body

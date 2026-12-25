@@ -5,7 +5,7 @@
 use glam::{IVec2, Vec2};
 use net::{Down, Target};
 use rules::geo::{self, paces};
-use rules::skill::BLOW_MS;
+use rules::skill::MONSTER_BLOW_MS;
 
 use super::{
     Gait, JUMP_FRAME_MS, JUMP_MS, KEEP_SIGHT, Map, Monster, NEIGHBORS, STEP_MS, World, grid::Held,
@@ -522,7 +522,7 @@ impl World {
             m.duty.gaze = m.duty.facing;
             m.duty.swung_at = now;
             let soon = now - m.duty.lands < 150.0;
-            let blow = if soon { LEAP_BLOW_MS } else { BLOW_MS };
+            let blow = if soon { LEAP_BLOW_MS } else { MONSTER_BLOW_MS };
             self.monster_swings(id, target, blow, now);
             return;
         }

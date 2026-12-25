@@ -1981,7 +1981,7 @@ fn monsters_hurt_heroes_but_hits_and_kills_give_no_experience() {
     world.monster(monster).hp = life;
     let bite = |world: &mut World| {
         let now = world.now();
-        world.monster_swings(monster, Target::Hero(1), rules::skill::BLOW_MS, now);
+        world.monster_swings(monster, Target::Hero(1), rules::skill::MONSTER_BLOW_MS, now);
         land(world);
     };
     let hp = world.hero(1).hp;
