@@ -336,13 +336,11 @@ pub fn look(inv: &Inventory, body: u32, hair: u32) -> Look {
     let round = |id: u32| id / 10 * 10;
     let weapon = |hand| {
         let id = inv.worn(hand).filter(|&id| !is_arrow(id))?;
-        let Some(family) = inv.epic.filter(|_| Gear::of(id) == Some(Gear::Right)) else {
-            return Some(id);
-        };
-        // weapon.dbc indexes five-level steps up to 120, then single levels.
-        let level = data::get().item(id)?.level;
-        let tier = (level.min(120) / 5).saturating_sub(1) + level.saturating_sub(120);
-        Some(family * 1000 + tier * 10 + id % 10)
+        // Every family numbers its levels and qualities alike.
+        match inv.epic.filter(|_| Gear::of(id) == Some(Gear::Right)) {
+            Some(family) => Some(family * 1000 + id % 1000),
+            None => Some(id),
+        }
     };
     let right = weapon(Gear::Right);
     let left = weapon(Gear::Left);
