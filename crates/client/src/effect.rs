@@ -460,6 +460,10 @@ impl EffectDb {
             self.draw_vortex(vfs, gfx, f, pos, facing_deg, depth, age, fade_ms);
             return;
         }
+        if name.eq_ignore_ascii_case("blo_sic_lig") {
+            self.draw_whirl(gfx, f, name, pos, facing_deg, depth, age);
+            return;
+        }
         self.draw_parts(
             vfs,
             gfx,
@@ -652,6 +656,70 @@ impl EffectDb {
         }
     }
 
+    /// The light of Bloody Scythe, bent along the way its blade has just gone.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_whirl(
+        &mut self,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        name: &str,
+        origin: Vec2,
+        facing_deg: f32,
+        depth: Option<f32>,
+        age: f64,
+    ) {
+        const PIECES: u32 = 40;
+        let Some(def) = def_of(&self.defs, name) else {
+            return;
+        };
+        let cut = skill::blades(skill::REAP, 0).map_or(0.0, |blades| blades.ms());
+        let dim = crate::smoothstep(SCYTHE_DIM as f32, 0.0, (age - cut) as f32);
+        if age < 0.0 || dim <= 0.0 {
+            return;
+        }
+        let toward = (90.0 - facing_deg).to_radians();
+        let tilt = Mat4::from_rotation_x(TILT_DEG.to_radians());
+        for (id, [u0, v0, u1, v1], [inner, outer], trail, strength) in SCYTHE_LIGHT {
+            let Some(part) = def.parts.iter().find(|part| part.effect == id) else {
+                continue;
+            };
+            let Some(tex) = self.textures.get(&(part.texture as u64)) else {
+                continue;
+            };
+            gfx.texture_size(tex);
+            let blends = [f32::from(part.asb), f32::from(part.adb)];
+            let (head, tail) = (age.min(cut), (age - trail).max(0.0));
+            if tail >= head {
+                continue;
+            }
+            self.verts.clear();
+            self.tris.clear();
+            for k in 0..=PIECES {
+                let t = k as f32 / PIECES as f32;
+                let tip = skill::whirl_tip(toward, head + (tail - head) * f64::from(t));
+                let way = tip.normalize();
+                let u = u0 + (u1 - u0) * t;
+                // It thins out to the rim behind the blade, and has no hard edge at it.
+                let (thin, lit) = (1.0 - 0.75 * t, crate::smoothstep(0.0, 0.1, t));
+                for (off, v) in [(-inner * thin, v0), (outer * thin, v1)] {
+                    let at = tip + way * off * skill::CELL;
+                    let high = crate::role::WHIRL_HIGH * crate::role::ROLE_SCALE;
+                    let q = tilt.transform_point3(Vec3::new(at.x, -at.y, -high));
+                    self.verts.push(Vertex {
+                        pos: [origin.x + q.x, origin.y + q.z, q.y],
+                        uv: [u, v],
+                        color: [blends[0], blends[1], 1.0, strength * dim * lit],
+                    });
+                }
+                if k > 0 {
+                    let i = 2 * k;
+                    self.tris.extend([i - 2, i - 1, i + 1, i - 2, i + 1, i]);
+                }
+            }
+            f.effect(tex, Blend::Raw, true, depth, &self.verts, &self.tris);
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn draw_parts(
         &mut self,
@@ -759,11 +827,7 @@ impl EffectDb {
                 if !mesh.visible(frame) {
                     continue;
                 }
-                let mut pulse = mesh.alpha(frame).clamp(0.0, 1.0);
-                if part.effect == SCYTHE_LIGHT && i == 0 {
-                    // It comes up as the blade starts to cut, not halfway round.
-                    pulse = pulse.max(crate::smoothstep(skill::WHIRL_SKIP, 9.0, frame));
-                }
+                let pulse = mesh.alpha(frame).clamp(0.0, 1.0);
                 let alpha = if portal { 0.2 + 0.4 * pulse } else { pulse } * opacity;
                 if alpha <= 0.005 {
                     continue;
@@ -955,8 +1019,15 @@ fn def_of<'a>(defs: &'a HashMap<String, EffectDef>, name: &str) -> Option<&'a Ef
 /// The shurikens of `cyclonehandattack`. Their file has no ids to move them between frames by, as
 /// their glow does: they fly 50 a frame.
 const VORTEX_SHURIKENS: u32 = 10801;
-/// The light of Bloody Scythe's blade.
-const SCYTHE_LIGHT: u32 = 16902;
+/// The layers of the light of Bloody Scythe's blade: its streak and the glow round it. Each has
+/// what the light covers of its texture, front to back and inside to out, how far in from the
+/// blade's reach it goes and how far past it, in cells, how long it trails in ms, and its strength.
+const SCYTHE_LIGHT: [(u32, [f32; 4], [f32; 2], f64, f32); 2] = [
+    (16904, [0.1, 0.1, 0.9, 0.9], [2.4, 0.9], 150.0, 0.5),
+    (16902, [0.12, 0.24, 0.92, 0.78], [1.7, 0.5], 135.0, 0.9),
+];
+/// How long it takes to go out once the blade has gone round, in ms.
+const SCYTHE_DIM: f64 = 140.0;
 /// Radiant Palm's half sun.
 const PALM_SUN: u32 = 13575;
 
@@ -1029,10 +1100,6 @@ fn blades(name: &str, part: u32, age: f64) -> Option<Mat4> {
         } else {
             Mat4::from_scale(Vec3::new(skill::TIGER_LEAP, 1.0, 1.0))
         });
-    }
-    if name.eq_ignore_ascii_case("blo_sic_lig") {
-        // As big as the hero whose blade it follows is drawn.
-        return Some(Mat4::from_scale(Vec3::splat(crate::role::ROLE_SCALE)));
     }
     if name.get(..10)?.eq_ignore_ascii_case("dispersion") {
         // Its knives come up out of the air round the hero's waist: they leave its hand instead,

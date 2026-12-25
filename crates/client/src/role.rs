@@ -449,7 +449,8 @@ fn pose_chain(
 
 // The chain runs down -X from the grip to the blade at 252. Translate the
 // whole cutting edge together and distribute the pull back along the links.
-fn guide_chain(mesh: &Mesh, world: &mut [Vec3A], tip: Vec2, w: f32) {
+/// Gives where the middle of the blade comes to be.
+fn guide_chain(mesh: &Mesh, world: &mut [Vec3A], tip: Vec3, w: f32) -> Option<Vec3> {
     let mut blade = Vec3A::ZERO;
     let mut count = 0;
     for (v, &at) in mesh.vertices.iter().zip(world.iter()) {
@@ -459,18 +460,19 @@ fn guide_chain(mesh: &Mesh, world: &mut [Vec3A], tip: Vec2, w: f32) {
         }
     }
     if count == 0 {
-        return;
+        return None;
     }
-    // Pass the middle of the blade through the foe at chest height.
-    let offset = Vec3A::from(tip.extend(-100.0)) - blade / count as f32;
+    let blade = blade / count as f32;
+    let offset = (Vec3A::from(tip) - blade) * w;
     for (v, at) in mesh.vertices.iter().zip(world) {
         let pull = match v.bones[0] {
             0 => 0.0,
             13 => 1.0,
             _ => (-v.pos.x / 252.0).clamp(0.0, 1.0),
         };
-        *at += offset * (w * pull);
+        *at += offset * pull;
     }
+    Some((blade + offset).into())
 }
 
 /// One mesh to skin.
@@ -1145,7 +1147,7 @@ impl Model {
             let vertices = sm.mesh.vertices.iter();
             world.extend(vertices.map(|v| place.transform_point3a(skin(bones, initial, v))));
         }
-        if let Some(Tip { at: tip, w, swing }) = pose.tip {
+        if let Some(Tip { at: tip, w, high }) = pose.tip {
             // The way in `world` that `view` draws as `tip`.
             let tip = Mat4::from_rotation_z(-pose.facing_deg.to_radians())
                 .transform_vector3(Vec3::new(tip.x, -tip.y, 0.0) / pose.scale)
@@ -1155,8 +1157,14 @@ impl Model {
             for s in &skins {
                 let end = first + s.sm.mesh.vertices.len();
                 if s.of == Of::Held && s.parent == right {
-                    if swing {
-                        guide_chain(&s.sm.mesh, &mut world[first..end], tip, w);
+                    if let Some(high) = high {
+                        let tip = tip.extend(-high);
+                        let blade = guide_chain(&s.sm.mesh, &mut world[first..end], tip, w);
+                        if let Some(blade) = blade {
+                            for mark in held_marks[1].iter_mut().flatten() {
+                                mark.w_axis = blade.extend(1.0);
+                            }
+                        }
                     } else {
                         weapon.push(first..end);
                     }
@@ -2779,13 +2787,18 @@ pub fn fade_from(was: (u32, f32), now: (u32, f32), restart: bool) -> Option<(u32
     (changed || replayed).then_some(was)
 }
 
+/// How high a scythe's blade passes through a foe: at its chest, or low when whirled round.
+pub const CHEST_HIGH: f32 = 100.0;
+pub const WHIRL_HIGH: f32 = 45.0;
+
 /// Where the tip of a role's weapon is.
 #[derive(Clone, Copy)]
 pub struct Tip {
     /// Off its feet on the ground, and how surely.
     pub at: Vec2,
     pub w: f32,
-    pub swing: bool,
+    /// How high the middle of a scythe's blade passes there, if its chain gives way to it.
+    pub high: Option<f32>,
 }
 
 pub struct Pose {

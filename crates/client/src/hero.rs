@@ -2409,7 +2409,7 @@ impl Hero {
             (phase.abs() < 1.0).then(|| role::Tip {
                 at: Vec2::from_angle(phase * 2.2).rotate(chain.at),
                 w: 1.0 - smooth(phase.abs()),
-                swing: true,
+                high: Some(role::CHEST_HIGH),
             })
         });
         // The two follow-up motions straddle the server hits. They must not extend the attack lock.
@@ -2469,11 +2469,13 @@ impl Hero {
             scale: ROLE_SCALE,
             tip: self
                 .tip
-                .filter(|_| matches!(upper.as_ref().map_or(action, |u| u.action), WHIRL | DRAG))
-                .map(|(at, w)| role::Tip {
-                    at,
-                    w,
-                    swing: false,
+                .and_then(|(at, w)| {
+                    let high = match upper.as_ref().map_or(action, |u| u.action) {
+                        WHIRL => Some(role::WHIRL_HIGH),
+                        DRAG => None,
+                        _ => return None,
+                    };
+                    Some(role::Tip { at, w, high })
                 })
                 .or(chain),
             upper,

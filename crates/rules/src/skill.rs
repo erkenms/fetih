@@ -476,33 +476,24 @@ const TIGER: Throw = Throw {
     length: 60.0,
 };
 
-/// The frame of 511/932.c3 Bloody Scythe starts at: its blade then goes round once, out from
-/// behind its hero, over the front and in again.
+/// The frame of 511/932.c3 Bloody Scythe starts at: its blade then goes round once, from behind
+/// its hero over the front.
 pub const WHIRL_SKIP: f32 = 7.0;
 /// How long the blade cuts.
 const WHIRL_MS: f64 = 9.0 * BLADE_FRAME_MS;
-/// Where the blade's tip is each frame from there: degrees off the aim, and cells away.
-const WHIRL: [(f32, f32); 10] = [
-    (-137.0, 5.2),
-    (-194.0, 5.35),
-    (-247.0, 5.4),
-    (-300.0, 5.4),
-    (-351.0, 5.4),
-    (-396.0, 5.0),
-    (-430.0, 4.5),
-    (-455.0, 4.0),
-    (-477.0, 3.5),
-    (-499.0, 3.0),
+/// Which way the blade is each frame from there, in degrees off the aim.
+const WHIRL: [f32; 10] = [
+    -137.0, -194.0, -247.0, -300.0, -351.0, -396.0, -430.0, -455.0, -477.0, -499.0,
 ];
+/// How far from its hero the blade goes round, in cells.
+pub const WHIRL_REACH: i32 = 5;
 
 /// Where the tip of Bloody Scythe's blade is `age` ms on, off its hero.
 pub fn whirl_tip(toward: f32, age: f64) -> Vec2 {
     let frame = (age / BLADE_FRAME_MS).clamp(0.0, 9.0) as f32;
     let i = (frame as usize).min(WHIRL.len() - 2);
-    let ((a, near), (b, far)) = (WHIRL[i], WHIRL[i + 1]);
-    let t = frame - i as f32;
-    let way = (a + (b - a) * t).to_radians();
-    Vec2::from_angle(toward + way) * (near + (far - near) * t) * CELL
+    let way = WHIRL[i] + (WHIRL[i + 1] - WHIRL[i]) * (frame - i as f32);
+    Vec2::from_angle(toward + way.to_radians()) * WHIRL_REACH as f32 * CELL
 }
 
 /// How far out Mortal Drag's hook is `age` ms on, if it goes `reach`: 511/933.c3 winds up from
@@ -844,8 +835,8 @@ mod tests {
             |cells: f32, degrees: f32| Vec2::from_angle(1.0 + degrees.to_radians()) * cells * CELL;
         let whirl = blades(REAP, 0).unwrap();
         let ever = |off| whirl.touch(1.0, off, 0.0, whirl.ms());
-        assert!(ever(at(5.5, 0.0)) && ever(at(5.5, 90.0)) && !ever(at(6.2, 0.0)));
-        assert!(!ever(at(5.0, -110.0)) && ever(at(3.5, -110.0)));
+        assert!(ever(at(5.4, 0.0)) && ever(at(5.4, 90.0)) && !ever(at(5.6, 0.0)));
+        assert!(ever(at(5.4, -110.0)) && ever(at(5.4, 180.0)));
         assert!(!whirl.touch(1.0, at(5.0, 0.0), 0.0, 90.0));
         assert!(whirl.touch(1.0, at(5.0, 0.0), 90.0, 150.0));
         // What Mortal Drag left behind, whether its hero turned to it or not.

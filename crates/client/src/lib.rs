@@ -4463,16 +4463,11 @@ impl Game {
                         skill::BLADE_TEMPEST if !art.caster_special.is_empty() => {
                             (art.caster_special.as_str(), cast.facing, 0.0)
                         }
-                        // Its light turns with the blade, and goes out softly.
-                        skill::REAP => (art.caster_effect.as_str(), cast.facing, 160.0),
+                        // Its light turns with the blade.
+                        skill::REAP => (art.caster_effect.as_str(), cast.facing, 0.0),
                         _ => (art.caster_effect.as_str(), 0.0, 0.0),
                     };
-                    let skip = if magic.sort == skill::REAP {
-                        f64::from(skill::WHIRL_SKIP) * skill::BLADE_FRAME_MS
-                    } else {
-                        0.0
-                    };
-                    cast_fx.push((caster, effect, angle, age + skip, false, fade));
+                    cast_fx.push((caster, effect, angle, age, false, fade));
                 }
             }
             let lead = if magic.represent == skill::THROWN {
