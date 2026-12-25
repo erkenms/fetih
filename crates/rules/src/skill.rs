@@ -1,6 +1,8 @@
 //! What skills do, by number: their sorts, the skills the rules single out, and their timing.
 
-use glam::Vec2;
+use glam::{IVec2, Vec2};
+
+use crate::geo::{self, Ground};
 
 /// When a hero's normal melee swing reaches full extension.
 pub const BLOW_MS: f64 = 360.0;
@@ -83,6 +85,50 @@ pub const TEMPEST_WIDTH: f32 = 1.8;
 pub fn dash_paces(from: Vec2, aim: Vec2, distance: i32) -> i32 {
     (aim.distance(from).round() as i32).min(distance)
 }
+/// Our own: a dash toward the cell aimed at, whose skill says what it does on the way; and a leap
+/// beside the one aimed at, foe or friend.
+pub const STEP: u32 = 90;
+pub const LEAP_KICK: u32 = 91;
+pub const SHADOW_STEP: u32 = 31010;
+pub const FLYING_KICK: u32 = 31011;
+pub const TUMBLE: u32 = 31012;
+pub const FLAME_STEP: u32 = 31013;
+pub const TIDE: u32 = 31014;
+/// How far Shadow Step's shadow calls its ninja back from.
+pub const SHADOW_REACH: i32 = 18;
+/// How far past where a step lands it still hits, and either side, in cells.
+pub const STEP_REACH: f32 = 1.0;
+pub const STEP_WIDTH: f32 = 1.8;
+pub const KICK_PUSH: i32 = 3;
+pub const TIDE_PUSH: i32 = 4;
+
+pub fn dashes(sort: u32) -> bool {
+    matches!(sort, BLADE_TEMPEST | DRAGON_WHIRL | STEP)
+}
+
+/// Where a cast from `from` at `aim`, by one on `cell`, takes its caster, and the cells it leaps
+/// from and onto; none if it stays.
+pub fn way(
+    (sort, distance): (u32, i32),
+    cell: IVec2,
+    (from, aim): (Vec2, Vec2),
+    mounted: bool,
+    ground: impl Fn(IVec2) -> Ground,
+) -> Option<(IVec2, Option<(IVec2, IVec2)>)> {
+    match sort {
+        _ if dashes(sort) => {
+            let steps = dash_paces(from, aim, distance);
+            Some(geo::dash(cell, aim - from, steps, ground))
+        }
+        STAR_ARROW if !mounted => Some(geo::dash(cell, from - aim, STAR_ARROW_HOP, ground)),
+        LEAP_KICK => {
+            let open = |c| matches!(ground(c), Ground::Open { .. });
+            let to = geo::strike_landing(cell, aim.round().as_ivec2(), open)?;
+            Some((to, (to != cell).then_some((cell, to))))
+        }
+        _ => None,
+    }
+}
 pub const BLACKBEARDS_RAGE: u32 = 63;
 /// Ninja Scythe hook & drag (Mortal Drag).
 pub const MORTAL_DRAG: u32 = 65;
@@ -164,9 +210,9 @@ pub fn root_ms(id: u32, sort: u32, represent: u32, rank: &data::Rank) -> f64 {
 }
 
 /// How long after a spell that holds its caster for `root` ms the next may be cast: the scythe's
-/// lead into each other.
+/// lead into each other, and a step into anything.
 pub fn next_cast_ms(sort: u32, root: f64) -> f64 {
-    if matches!(sort, MORTAL_DRAG | REAP) {
+    if matches!(sort, MORTAL_DRAG | REAP | STEP) {
         root
     } else {
         root.max(CAST_GAP_MS)
@@ -189,6 +235,8 @@ pub const OWN_BLOWS: u32 = 8;
 pub const STRIKE: u32 = 16;
 pub const STAR_ARROW: u32 = 38;
 pub const STAR_ARROW_PUSH: i32 = 4;
+/// How far its archer springs back.
+pub const STAR_ARROW_HOP: i32 = 4;
 pub const DRAGON_WHIRL: u32 = 40;
 pub const CRIPPLING_PALM: u32 = 49;
 /// Cleanses a friend (Dispel).
@@ -228,9 +276,8 @@ pub const CONE: f32 = 60.0;
 pub const PRAY: u32 = 1100;
 /// Keeps a dead hero from rising and its ghost from moving.
 pub const SOUL_SHACKLE: u32 = 10405;
-/// Takes a share of the life its target has left; Archer Bane also ends a flight.
+/// Takes a share of the life its target has left.
 pub const SHADE: u32 = 74;
-pub const ARCHER_BANE: u32 = 6004;
 /// Black Spots on all round where it lands.
 pub const KRAKENS_REVENGE: u32 = 62;
 pub const ROAR: u32 = 1040;
@@ -239,21 +286,13 @@ pub const MAGIC_DEFENDER: u32 = 11200;
 pub const INTENSIFY: u32 = 9000;
 pub const SPIRIT_FOCUS: u32 = 11670;
 pub const SHADOW_CLONE: u32 = 12090;
-pub const TYRANT_AURA: u32 = 10395;
-pub const FEND_AURA: u32 = 10410;
 
 /// Whether it leaves a `Status::buffs` on those it is for: its caster, or with a `range` its
 /// team too.
 pub fn buffs(id: u32) -> bool {
     matches!(
         id,
-        ROAR | MAGIC_DEFENDER
-            | INTENSIFY
-            | SPIRIT_FOCUS
-            | SHADOW_CLONE
-            | TYRANT_AURA
-            | FEND_AURA
-            | ADRENALINE_ID
+        ROAR | MAGIC_DEFENDER | INTENSIFY | SPIRIT_FOCUS | SHADOW_CLONE | ADRENALINE_ID
     )
 }
 
@@ -273,6 +312,7 @@ pub fn impact(id: u32, sort: u32, rank: &data::Rank, flight: f64) -> (f64, f64) 
         (TWOFOLD, _) => TWOFOLD_BEAT_MS,
         (_, WHIRLWIND_KICK) => 4.0 * 33.0,
         (_, BLADE_TEMPEST) => 120.0,
+        (_, STEP | LEAP_KICK) => LEAP_MS,
         (_, CANNON_BARRAGE) => 300.0,
         (_, VORTEX) => f64::from(rank.step_secs.max(1)) * 500.0,
         (_, DANCE | CROSS) => rank.trace_delay,
@@ -346,6 +386,7 @@ pub fn directional(sort: u32) -> bool {
             | LINE
             | RADIANT_PALM
             | BLADE_TEMPEST
+            | STEP
             | CROSS
             | DANCE
             | SKILL_SHOT
@@ -381,7 +422,10 @@ pub fn casts_while_moving(id: u32) -> bool {
 /// Skills whose movement or form conflicts with riding, automatically dismounting the caster.
 pub fn dismounts_on_cast(id: u32, sort: u32) -> bool {
     matches!(id, FLY | FATAL_STRIKE | SHURIKEN_VORTEX)
-        || matches!(sort, VORTEX | DASH_HIT | DRAGON_WHIRL | MORTAL_DRAG)
+        || matches!(
+            sort,
+            VORTEX | DASH_HIT | DRAGON_WHIRL | MORTAL_DRAG | STEP | LEAP_KICK
+        )
 }
 
 pub fn combo_chance(chance: u32, player: bool) -> u32 {

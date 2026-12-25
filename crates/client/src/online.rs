@@ -532,6 +532,11 @@ impl Online {
         let _ = net::send(&mut self.stream, &msg).and_then(|()| self.stream.flush());
     }
 
+    /// A skill put the hero on `cell`, as the server knows.
+    pub(crate) fn stands(&mut self, cell: IVec2) {
+        self.sent.cell = cell;
+    }
+
     fn sync_move(&mut self, h: &mut Hero, world: &World) {
         if self.role.commands() {
             let preview = h.movement != Default::default();
@@ -946,7 +951,7 @@ impl Game {
     /// Whether `spell` is one that comes of itself: its hero never foresaw it.
     fn unasked(&self, spell: Option<(u32, usize)>) -> bool {
         let magic = spell.and_then(|(id, _)| self.ui.magics.get(&id));
-        magic.is_some_and(|m| m.passive())
+        magic.is_some_and(|m| m.passive() || matches!(m.sort, skill::STEP | skill::LEAP_KICK))
     }
 
     /// Shows the cast of the hero `by`, or one `leg` of it alone: from where, how much later, and
@@ -968,7 +973,8 @@ impl Game {
             return;
         };
         let vortex = magic.sort == skill::VORTEX;
-        if (by == o.id && !magic.passive()) || o.entered != Some(self.world.id) {
+        let mine = by == o.id && !magic.passive() && leg.is_none();
+        if mine || o.entered != Some(self.world.id) {
             return;
         }
         let aim = match aim {
@@ -1000,11 +1006,12 @@ impl Game {
             let from = self.world.cell_to_world(IVec2::from_array(cell));
             if let Some([weapon, ammo]) = gear {
                 let target = aim.target().unwrap_or(Target::Peer(o.id));
-                let Some(p) = o.peer_mut(by) else { return };
+                let Some((hero, model)) = o.actor_mut(by, &mut self.hero, &mut self.model) else {
+                    return;
+                };
                 let knife = weapon / 1000 == rules::gear::KNIFE;
-                let pose = p.hero.pose(start, &mut p.model, &self.db);
-                let origin = p
-                    .model
+                let pose = hero.pose(start, model, &self.db);
+                let origin = model
                     .weapon_grip(&pose, !knife)
                     .unwrap_or(from - Vec2::Y * (pose.lift + 60.0));
                 arrows.push(crate::Arrow {
@@ -1022,13 +1029,35 @@ impl Game {
         } else if by == o.id {
             (self.hero.pos, self.hero.lift(), self.hero.facing_to(to))
         } else {
+            let shadow = |i: &(u32, _, _, f64, _)| i.0 == by && i.3 == crate::SHADOW_MS;
+            if skill == skill::SHADOW_STEP && self.combo_images.iter().any(shadow) {
+                let cell = self.world.world_to_cell(to);
+                return self.leave_shadow(Some(by), cell, now);
+            }
             let Some(p) = o.peer_mut(by) else { return };
             let facing = p.hero.facing_to(to);
-            if matches!(magic.sort, skill::BLADE_TEMPEST | skill::DRAGON_WHIRL) {
-                let (from, aim) = (p.hero.cell, self.world.cell_at(to));
-                let dash = self.world.dash(from, from.as_vec2(), aim, rank.distance);
+            let (from, aim) = (p.hero.cell, self.world.cell_at(to));
+            let left = (p.hero.pos, p.hero.lift());
+            let way = {
+                let ground = |c| self.world.what(c);
+                let mounted = p.hero.mounted;
+                let to = (from.as_vec2(), aim);
+                skill::way((magic.sort, rank.distance), from, to, mounted, ground)
+            };
+            if let Some(way) = way {
+                if skill == skill::SHADOW_STEP {
+                    let pose = p.hero.pose(now, &mut p.model, &self.db);
+                    self.puffs.push((pose.feet, now));
+                    self.combo_images
+                        .push((by, pose, now, crate::SHADOW_MS, false));
+                }
+                let mut ahead = to;
+                if skill == skill::FLAME_STEP {
+                    p.hero.blink(&self.world, way.0, now);
+                    ahead += to - left.0;
+                }
                 p.hero
-                    .dash(now, to, dash, art.action, &self.db, &mut p.model);
+                    .dash(now, ahead, way, art.action, &self.db, &mut p.model);
                 p.hero.whirl = (magic.sort == skill::DRAGON_WHIRL).then_some(now);
             } else if skill::casts_while_moving(skill) && p.hero.is_moving() {
                 p.hero
@@ -1043,7 +1072,7 @@ impl Game {
                     &mut p.model,
                 );
             }
-            (p.hero.pos, p.hero.lift(), facing)
+            (left.0, left.1, facing)
         };
         if magic.sort == skill::TRIPLE_HIT && art.extra_command > 0.0 {
             let Some((hero, model)) = o.actor_mut(by, &mut self.hero, &mut self.model) else {
@@ -1829,7 +1858,9 @@ impl Game {
                 let cell = IVec2::from_array(cell);
                 if (cell - p.hero.cell).abs().max_element() > LOST {
                     p.hero.teleport(&self.world, cell, now);
-                } else if p.hero.dash_dest() == Some(cell) {
+                } else if p.hero.dash_dest() == Some(cell)
+                    || (step == Step::Jump && p.hero.cell == cell)
+                {
                     // Its Blade Tempest already lands there.
                 } else if step == Step::Jump {
                     p.hero.jump_to(cell);

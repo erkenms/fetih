@@ -2731,6 +2731,12 @@ for = "intern_archer"
 at = [-945, -3131]
 links = ["archer_knives"]
 
+[tumble]
+skill = "tumble"
+for = "intern_archer"
+at = [-859, -2987]
+links = ["kinetic_spark"]
+
 [archer_beyond]
 for = "intern_archer"
 kind = "notable"
@@ -2805,8 +2811,8 @@ for = "intern_ninja"
 at = [1136, -3107]
 links = ["fatal_strike"]
 
-[archer_bane]
-skill = "archer_bane"
+[shadow_step]
+skill = "shadow_step"
 for = "intern_ninja"
 at = [1555, -2434]
 links = ["mortal_drag"]
@@ -3224,16 +3230,10 @@ for = "intern_monk"
 at = [-3103, -771]
 links = ["crippling_palm"]
 
-[tyrant_aura]
-skill = "tyrant_aura"
+[flying_kick]
+skill = "flying_kick"
 for = "intern_monk"
-at = [-2957, -1220]
-links = ["monk_mercy"]
-
-[fend_aura]
-skill = "fend_aura"
-for = "intern_monk"
-at = [-2801, -1341]
+at = [-2903, -1267]
 links = ["monk_mercy"]
 
 [oblivion]
@@ -3280,8 +3280,8 @@ for = "fire_taoist"
 at = [-2359, 2008]
 links = ["fire_circle"]
 
-[bomb]
-skill = "bomb"
+[flame_step]
+skill = "flame_step"
 for = "fire_taoist"
 at = [-2794, 1359]
 links = ["tornado"]
@@ -3357,8 +3357,8 @@ for = "water_taoist"
 at = [-2244, 2136]
 links = ["cure"]
 
-[speed_lightning]
-skill = "speed_lightning"
+[tide]
+skill = "tide"
 for = "water_taoist"
 at = [-1644, 2637]
 links = ["azure_shield"]

@@ -2576,6 +2576,12 @@ impl World {
 
     fn place_player(&mut self, id: u32, map: MapId, cell: net::Cell) -> &mut Player {
         let p = self.players.get_mut(&id).unwrap();
+        if p.hero.map != map {
+            p.fight
+                .status
+                .buffs
+                .retain(|b| b.0 != rules::skill::SHADOW_STEP);
+        }
         self.player_blocks
             .move_role(id, (p.hero.map, p.cell()), (map, IVec2::from_array(cell)));
         (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);

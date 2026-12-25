@@ -528,7 +528,7 @@ impl World {
         })
     }
 
-    fn what(&self, c: IVec2) -> rules::geo::Ground {
+    pub fn what(&self, c: IVec2) -> rules::geo::Ground {
         use rules::geo::Ground;
         match self.at(c) {
             Some(i) if !self.blocked[i] => Ground::Open {

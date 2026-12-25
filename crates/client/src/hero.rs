@@ -1467,7 +1467,7 @@ impl Hero {
             origin: self.pos,
             to,
             leap,
-            above: self.lift - self.ground,
+            above: self.lift - self.ground - self.fly_height,
             start: now,
             ms,
             frame_ms: ATTACK_FRAME_MS,
@@ -2188,7 +2188,7 @@ impl Hero {
                         self.ground = self.lift.min(h(self.cell));
                     }
                 }
-                self.lift += above * (1.0 - t);
+                self.lift += above * (1.0 - t) + self.fly_height;
             }
             _ => {
                 self.ground = h(self.cell);

@@ -69,7 +69,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
     let shape = match s.sort {
         HEAL | STATUS if s.target & 2 != 0 => return None,
         HEAL | STATUS | DISPEL | ATTACK | DASH_HIT | STAR_ARROW | CRIPPLING_PALM
-        | BLACKBEARDS_RAGE | SPOOK_SORT | SHADE => Target(reach),
+        | BLACKBEARDS_RAGE | SPOOK_SORT | SHADE | LEAP_KICK => Target(reach),
         MORTAL_DRAG => Hook(reach),
         REAP => Around(reach),
         DRAGON_WHIRL => Leap { reach, radius },
@@ -93,7 +93,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
             length: reach as f32,
             width: LINE_WIDTH,
         },
-        BLADE_TEMPEST => Dash(reach),
+        BLADE_TEMPEST | STEP => Dash(reach),
         DANCE => Waves(rank.times.max(1)),
         SKILL_SHOT => Line {
             length: reach as f32,
@@ -688,10 +688,13 @@ impl View {
             }
             Shape::Dash(reach) => {
                 let (actual, end) = landing(reach);
-                hits = line(actual.distance(hero) + TEMPEST_REACH, TEMPEST_WIDTH);
-                let length = end.distance(hero) + TEMPEST_REACH;
+                let (past, width) = match self.sort {
+                    STEP => (STEP_REACH, STEP_WIDTH),
+                    _ => (TEMPEST_REACH, TEMPEST_WIDTH),
+                };
+                hits = line(actual.distance(hero) + past, width);
                 pen.reach(hero, far);
-                pen.lane(hero, dir, length, TEMPEST_WIDTH);
+                pen.lane(hero, dir, end.distance(hero) + past, width);
                 pen.way(hero, end, GOLD);
                 pen.feet(end, LAND);
             }

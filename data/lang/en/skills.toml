@@ -159,7 +159,7 @@ about = "Passive skill. Must have a bow equipped. Grants your arrows a {percent}
 
 [star_arrow]
 name = "StarArrow"
-about = "With a bow: shoot an enemy for {share}% damage and knock it back."
+about = "With a bow: shoot an enemy for {share}% damage and knock it back, and spring back yourself."
 
 [twofold_blades]
 name = "TwofoldBlades"
@@ -381,6 +381,10 @@ about = "With a shield: you and your team within {range} paces take {power}% les
 name = "Intensify"
 about = "With a bow: your next blow within {secs} seconds deals {share}% damage."
 
+[tumble]
+name = "Tumble"
+about = "With a throwing knife: roll up to {distance} paces, then throw a knife at each of the {times} nearest enemies within {range} paces for {share}% damage."
+
 [spirit_focus]
 name = "SpiritFocus"
 about = "With a throwing knife: your next blow within {secs} seconds deals {share}% damage."
@@ -397,21 +401,17 @@ about = "A knife in your hand makes you an assassin."
 name = "ShadowClone"
 about = "For {secs} seconds a clone fights beside you: each of your blows lands again for {share}% of its damage."
 
-[archer_bane]
-name = "ArcherBane"
-about = "Takes {share}% of the target's current HP and brings it down if it flies. From a monster, at most {monsters}% damage."
+[shadow_step]
+name = "ShadowStep"
+about = "Dash up to {distance} paces, strike all enemies in your way for {share}% damage, and leave your shadow behind. Cast it again within {secs} seconds to step back to your shadow."
 
 [soul_shackle]
 name = "SoulShackle"
 about = "Shackle a dead enemy's soul: it can't move or revive for {secs} seconds."
 
-[tyrant_aura]
-name = "TyrantAura"
-about = "You and your team within {range} paces gain {power}% critical strike chance for {secs} seconds, for blows and spells. It ends FendAura."
-
-[fend_aura]
-name = "FendAura"
-about = "Critical strikes on you and your team within {range} paces are {power}% less likely for {secs} seconds. It ends TyrantAura."
+[flying_kick]
+name = "FlyingKick"
+about = "Leap to a target up to {distance} paces away. An enemy takes {share}% damage and is knocked back; another character gets a shield that takes {close} damage for {secs} seconds."
 
 [krakens_revenge]
 name = "Kraken'sRevenge"
@@ -425,13 +425,13 @@ about = "You move and strike faster for {secs} seconds. When you take damage, yo
 name = "FireofHell"
 about = "Burn all enemies within {range} paces of you. M-Attack: +{power}."
 
-[bomb]
-name = "Bomb"
-about = "Throw a bomb at an enemy up to {distance} paces away. M-Attack: +{power}."
+[flame_step]
+name = "FlameStep"
+about = "Vanish and appear up to {distance} paces away. Where you stood burns for {times} seconds and strikes all enemies within {range} paces each second. M-Attack: +{power}."
 
-[speed_lightning]
-name = "SpeedLightning"
-about = "Strike all enemies within {range} paces of you with lightning. M-Attack: +{power}."
+[tide]
+name = "Tide"
+about = "Ride a wave up to {distance} paces. It strikes all enemies in its way and carries them off. M-Attack: +{power}. You and the teammates it meets recover {close} HP."
 
 [advanced_cure]
 name = "AdvancedCure"

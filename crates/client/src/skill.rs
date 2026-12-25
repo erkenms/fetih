@@ -49,7 +49,12 @@ pub fn ult_effect(id: u32) -> Option<&'static str> {
 }
 
 /// Pictures of skills no longer in the game, for those that shared one with another.
-pub const PICTURES: [(u32, &str); 8] = [
+pub const PICTURES: [(u32, &str); 13] = [
+    (SHADOW_STEP, "data/main/magicskilltype11620.dds"),
+    (FLYING_KICK, "data/main/xpskilltype2.dds"),
+    (TUMBLE, "data/main/skill1280.dds"),
+    (FLAME_STEP, "data/main/skill10423.dds"),
+    (TIDE, "data/main/skill10422.dds"),
     (REFLECT_ID, "data/main/magicskilltype11200.dds"),
     (SUPERMAN, "data/main/skill26.dds"),
     // Flying Moon, Arrow Rain and Volcano.
@@ -191,6 +196,47 @@ impl Art {
     }
 }
 
+/// The client's motions, effects and sounds that our own skills are shown with.
+fn dress(id: u32, art: &mut Art) {
+    let (action, caster, caster_sound, target, sound) = match id {
+        SHADOW_STEP => (
+            928,
+            "",
+            "sound/ninjamagic-04a.wav",
+            "zf2-e001",
+            "sound/twoknife_hit.wav",
+        ),
+        FLYING_KICK => (
+            921,
+            "",
+            "sound/Hytxj.wav",
+            "ws_hytxj_hit",
+            "sound/boxing_h01.wav",
+        ),
+        TUMBLE => (130, "", "sound/jump.wav", "Knifespin", "sound/bow2.wav"),
+        FLAME_STEP => (
+            903,
+            "firemagic",
+            "sound/fire.wav",
+            "zf2-e001",
+            "sound/blast.wav",
+        ),
+        TIDE => (
+            903,
+            "zf2-e067",
+            "sound/water.wav",
+            "halo_shui_fir",
+            "sound/magic014.wav",
+        ),
+        _ => return,
+    };
+    art.action = action;
+    art.caster_effect = caster.into();
+    art.caster_sound = caster_sound.into();
+    art.target_effect = target.into();
+    art.sound = sound.into();
+}
+
 /// `CTerainEffectUnit::Create`: `u32 count`, then `count` × 144-byte records
 /// (`char name[128]`, `u32 delay_ms`, `u32 random_delay`, `i32 offset_x`, `i32 offset_y`).
 fn parse_tme(data: &[u8]) -> Vec<TerrainUnit> {
@@ -284,7 +330,7 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 parsed
             };
             let terrain_units = units(terrain);
-            let art = Art {
+            let mut art = Art {
                 miss: units(get("role3deffectoftargetmiss")),
                 quake: num("earthquaketimes", 0.0) as u32,
                 shake: skill.shake,
@@ -315,6 +361,7 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                 sound: get("soundoftarget").replace('\\', "/"),
                 cooldown: numbers.cooldown,
             };
+            dress(id, &mut art);
             Rank {
                 numbers,
                 art,

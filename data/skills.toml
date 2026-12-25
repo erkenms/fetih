@@ -667,6 +667,22 @@ percent = 100
 secs = 10
 cooldown = { base = 16000, step = -1000 }
 
+[tumble]
+type = 31012
+key = "f"
+sort = 90
+target = 4
+tab = "kung_fu"
+weapon = 613
+represent = 1
+levels = 5
+power = { base = 30090, step = 10 }
+distance = 6
+range = 8
+percent = 100
+times = 3
+cooldown = { base = 12000, step = -1000 }
+
 [spirit_focus]
 type = 11670
 key = "d"
@@ -888,21 +904,19 @@ percent = 100
 secs = { base = 8, step = 1 }
 cooldown = { base = 35000, step = -2000 }
 
-[archer_bane]
-type = 6004
+[shadow_step]
+type = 31010
 key = "f"
-sort = 74
-target = 0
+sort = 90
+target = 4
 tab = "kung_fu"
-represent = 2
-status = 22
+represent = 1
 levels = 5
-power = { base = 30010, step = 2 }
-monsters = { base = 200, step = 25 }
-distance = 15
+power = { base = 30080, step = 10 }
+distance = 8
 percent = 100
-trace = [100, 300]
-cooldown = { base = 18000, step = -1000 }
+secs = 4
+cooldown = { base = 18000, step = -1250 }
 
 # Monk.
 
@@ -1015,39 +1029,20 @@ secs = { base = 30, step = 15 }
 cooldown = 10000
 intone = 500
 
-[tyrant_aura]
-type = 10395
+[flying_kick]
+type = 31011
 key = "f"
-sort = 6
-target = 2
-tab = "magic"
+sort = 91
+target = 0
+tab = "kung_fu"
 represent = 1
-shake = [0, 267, 447]
 levels = 5
-mana = { base = 50, step = 10 }
-power = { base = 6, step = 2 }
-range = 12
+power = { base = 30120, step = 15 }
+close = { base = 150, step = 100 }
+distance = [8, 8, 9, 9, 10]
 percent = 100
-secs = { base = 15, step = 3 }
-intone = 500
-cooldown = { base = 30000, step = -1500 }
-
-[fend_aura]
-type = 10410
-key = "f"
-sort = 6
-target = 2
-tab = "magic"
-represent = 1
-shake = [0, 267, 447]
-levels = 5
-mana = { base = 50, step = 10 }
-power = { base = 6, step = 2 }
-range = 12
-percent = 100
-secs = { base = 15, step = 3 }
-intone = 500
-cooldown = { base = 30000, step = -1500 }
+secs = 4
+cooldown = { base = 14000, step = -1000 }
 
 # Pirate.
 
@@ -1514,36 +1509,37 @@ range = [4, 4, 5, 5, 6]
 percent = 100
 cooldown = { base = 10000, step = -750 }
 
-[bomb]
-type = 1160
+[flame_step]
+type = 31013
 key = "f"
-sort = 1
-target = 0
+sort = 90
+target = 4
 tab = "magic"
-represent = 2
+represent = 1
 levels = 5
 mana = { base = 55, step = 15 }
-power = { base = 520, step = 130 }
-distance = [11, 12, 12, 13, 14]
+power = { base = 120, step = 35 }
+distance = 8
+range = 3
 percent = 100
-intone = 1000
-trace = [100, 300]
-cooldown = { base = 18000, step = -1000 }
+secs = 1
+times = 3
+cooldown = { base = 16000, step = -1250 }
 
-[speed_lightning]
-type = 5001
+[tide]
+type = 31014
 key = "d"
-sort = 5
-target = 0
+sort = 90
+target = 4
 tab = "magic"
-represent = 3
+represent = 1
 levels = 5
 mana = { base = 50, step = 15 }
-power = { base = 200, step = 55 }
-distance = { base = 6, step = 1 }
-range = [4, 4, 5, 5, 6]
+power = { base = 150, step = 45 }
+close = { base = 180, step = 110 }
+distance = 8
 percent = 100
-cooldown = { base = 12000, step = -1000 }
+cooldown = { base = 15000, step = -1000 }
 
 [advanced_cure]
 type = 1175

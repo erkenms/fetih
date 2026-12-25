@@ -2,6 +2,7 @@
 //! may not cast yet. The server keeps it; the client is sent it to show. Times are in the
 //! keeper's milliseconds; `shifted` moves them to another clock.
 
+use glam::IVec2;
 use serde::{Deserialize, Serialize};
 
 use crate::skill::*;
@@ -123,6 +124,8 @@ pub struct Status {
     pub toughness: Timed,
     /// What `skill::buffs` left on it: the skill, its share in percent, until when.
     pub buffs: Vec<(u32, u32, f64)>,
+    /// Where Shadow Step left its shadow, there while its buff is on.
+    pub shadow: Option<[i32; 2]>,
     pub shield_block: Timed,
     pub poison: Option<Poison>,
     pub no_potion_until: f64,
@@ -167,6 +170,7 @@ impl Default for Status {
             epic: None,
             toughness: None,
             buffs: Vec::new(),
+            shadow: None,
             shield_block: None,
             poison: None,
             no_potion_until: 0.0,
@@ -218,6 +222,7 @@ impl Status {
             buffs: (self.buffs.iter())
                 .map(|&(id, share, until)| (id, share, until + by))
                 .collect(),
+            shadow: self.shadow,
             shield_block: timed(self.shield_block),
             poison: self.poison.map(|p| Poison {
                 next: p.next + by,
@@ -289,11 +294,20 @@ impl Status {
         on.next().map(|b| b.1)
     }
 
-    /// Skill `id` leaves its buff; an aura takes the place of the other.
+    /// The cell of the shadow it can step back to.
+    pub fn shadow(&self, now: f64) -> Option<IVec2> {
+        self.buff(SHADOW_STEP, now)?;
+        self.shadow.map(IVec2::from_array)
+    }
+
+    pub fn drop_shadow(&mut self) {
+        self.buffs.retain(|b| b.0 != SHADOW_STEP);
+        self.shadow = None;
+    }
+
+    /// Skill `id` leaves its buff.
     pub fn give_buff(&mut self, id: u32, share: u32, until: f64) {
-        const AURAS: [u32; 2] = [TYRANT_AURA, FEND_AURA];
-        self.buffs
-            .retain(|b| b.0 != id && !(AURAS.contains(&id) && AURAS.contains(&b.0)));
+        self.buffs.retain(|b| b.0 != id);
         self.buffs.push((id, share, until));
         if id == ADRENALINE_ID {
             (self.haste_until, self.haste_scale) = (until, share as f32 / 100.0);

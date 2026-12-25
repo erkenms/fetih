@@ -426,6 +426,18 @@ impl Player {
         self.fight.status.cool(base(id), now + wait);
     }
 
+    /// Shadow Step waits from when its shadow is gone.
+    fn fade_shadow(&mut self, now: f64) {
+        let st = &mut self.fight.status;
+        if st.shadow.is_some() && st.shadow(now).is_none() {
+            st.drop_shadow();
+            if let Some((_, _, rank)) = self.known(SHADOW_STEP) {
+                let until = now + self.cooldown(rank.cooldown);
+                self.fight.status.cool(SHADOW_STEP, until);
+            }
+        }
+    }
+
     /// `ms` less what its cooldown reduction takes off.
     pub(super) fn cooldown(&self, ms: f64) -> f64 {
         let cut = self
@@ -739,7 +751,6 @@ impl World {
         let s = self.players[&by].stats();
         let st = &mut self.player(by).fight.status;
         let charge = st.take_charge(now).unwrap_or(100);
-        let tyrant = st.buff(TYRANT_AURA, now).unwrap_or(0) as i32;
         let strength = st.strength(now).unwrap_or(100);
         let might = u64::from(strength) * u64::from(st.might(now)) / 100;
         let mut damage = u64::from(self.range(s.min_attack, s.max_attack)) * u64::from(share) / 100
@@ -751,7 +762,7 @@ impl World {
             Target::Hero(_) => self.immunity(target),
             Target::Monster(_) => 0,
         };
-        let crit = self.players[&by].gift(data::Gift::CriticalStrike) + tyrant - resist;
+        let crit = self.players[&by].gift(data::Gift::CriticalStrike) - resist;
         if crit > 0 && (self.below(100) as i32) < crit {
             let more = self.players[&by].gift(data::Gift::CriticalDamage).max(-50);
             damage = damage * (150 + more) as u64 / 100;
@@ -1011,10 +1022,7 @@ impl World {
     /// Immunity (a Chi Master's, the tree's), off the chance of a critical strike on it.
     fn immunity(&self, target: Target) -> i32 {
         match target {
-            Target::Hero(q) => self.players.get(&q).map_or(0, |q| {
-                let fend = q.fight.status.buff(FEND_AURA, self.now()).unwrap_or(0);
-                q.gift(data::Gift::Immunity) + fend as i32
-            }),
+            Target::Hero(q) => (self.players.get(&q)).map_or(0, |q| q.gift(data::Gift::Immunity)),
             Target::Monster(_) => 0,
         }
     }
@@ -1025,10 +1033,9 @@ impl World {
         let p = &self.players[&by];
         let damage = p.stats().magic_attack.saturating_add(power).max(1);
         let damage = scaled(damage, f64::from(p.fight.status.might(now)) / 100.0);
-        let tyrant = p.fight.status.buff(TYRANT_AURA, now).unwrap_or(0) as i32;
         let damage = scaled(damage, f64::from(self.fury(by, target)) / 100.0);
         let p = &self.players[&by];
-        let crit = p.gift(data::Gift::SkillCriticalStrike) + tyrant - self.immunity(target);
+        let crit = p.gift(data::Gift::SkillCriticalStrike) - self.immunity(target);
         let damage = if crit > 0 && (self.below(100) as i32) < crit {
             damage.saturating_mul(2)
         } else {
@@ -1446,11 +1453,6 @@ impl World {
                 let hp = self.players[&id].hero.hp;
                 let damage = (u64::from(hp) * u64::from(share.min(100)) / 100).max(1) as u32;
                 self.tell_impact(id, by, spell, impact);
-                if spell.is_some_and(|(id, _)| id == ARCHER_BANE) {
-                    let st = &mut self.player(id).fight.status;
-                    st.fly_until = 0.0;
-                    st.turn_off(FLY);
-                }
                 self.take_blow(id, Target::Hero(by), damage, now);
                 return true;
             }
@@ -1731,7 +1733,12 @@ impl World {
             delay,
             gear,
         };
-        self.tell_watchers(sp.by, flight);
+        // Tumble's archer didn't choose its targets.
+        if sp.id == TUMBLE {
+            self.tell_near(sp.by, flight);
+        } else {
+            self.tell_watchers(sp.by, flight);
+        }
     }
 
     fn displace(
@@ -2298,6 +2305,13 @@ impl World {
             };
             return self.schedule(free, early);
         }
+        if skill_id == SHADOW_STEP {
+            self.player(id).fade_shadow(now);
+            if let Some(shadow) = self.players[&id].fight.status.shadow(now) {
+                return self.step_back(id, level, s, rank, shadow, now);
+            }
+        }
+        let p = &self.players[&id];
         if !p.can_cast(level, s) || p.hero.mp < rank.mana || !p.fight.ready(skill_id, now) {
             return;
         }
@@ -2342,9 +2356,25 @@ impl World {
             }
         }
 
+        // Where the caster goes.
+        let mounted = self.players[&id].fight.status.mounted && inv.crop().is_some();
+        let way = self.map(map).and_then(|m| {
+            let ground = |c| m.ground(c);
+            way((s.sort, rank.distance), cell, (from, spot), mounted, ground)
+        });
+        if s.sort == LEAP_KICK && way.is_none() {
+            return;
+        }
+
         // Paid for; what it turns on, on.
         let p = self.player(id);
         p.pay_for(skill_id, s, rank, now);
+        if skill_id == SHADOW_STEP {
+            let st = &mut p.fight.status;
+            st.cool(skill_id, 0.0);
+            st.give_buff(skill_id, 0, now + duration);
+            st.shadow = Some(cell.to_array());
+        }
         let st = &mut p.fight.status;
         if (dismounts_on_cast(skill_id, s.sort) || inv.crop().is_none()) && st.mounted {
             st.mounted = false;
@@ -2391,26 +2421,9 @@ impl World {
         self.refresh_look(id);
         let mut spell = Spell::new(id, skill_id, level, aim, cell);
 
-        // Where the caster goes: Blade Tempest and Dragon Whirl dash toward the aimed cell.
-        if matches!(s.sort, BLADE_TEMPEST | DRAGON_WHIRL) {
-            let steps = dash_paces(from, spot, rank.distance);
-            let end = self.map(map).map_or(cell, |m| {
-                geo::dash(cell, spot - from, steps, |c| m.ground(c)).0
-            });
+        if let Some((end, _)) = way {
             spell.dest = Some(end);
-            if end != cell {
-                self.place_player(id, map, end.to_array());
-                self.cancel_trade_if_far(id, end);
-                self.tell_watchers(
-                    id,
-                    Down::Moved {
-                        id,
-                        cell: end.to_array(),
-                        step: net::Step::Jump,
-                    },
-                );
-                self.refresh(id);
-            }
+            self.carry(id, end);
         }
         if s.sort == MORTAL_DRAG {
             spell.dest = Some(self.walkable_line(map, cell, from - spot, DRAG_PACES));
@@ -2532,6 +2545,7 @@ impl World {
             (_, STORM) => (STORM_PULSES, STORM_PULSE_MS),
             (_, VORTEX) => (rank.times.max(1), pulse),
             (_, SKILL_SHOT) => (rank.distance.max(1) as u32, SHOT_CELL_MS),
+            (FLAME_STEP, _) => (rank.times.max(1), pulse),
             _ => (1, 0.0),
         };
         spell.from = from;
@@ -2541,6 +2555,72 @@ impl World {
             self.schedule(now + VORTEX_SPIN_MS, Pending::Spell(Box::new(held)));
         }
         self.schedule(now + land + wound, Pending::Spell(Box::new(spell)));
+    }
+
+    /// A skill of hero `id`'s takes it to `cell`.
+    fn carry(&mut self, id: u32, cell: IVec2) {
+        let p = &self.players[&id];
+        if p.cell() == cell {
+            return;
+        }
+        let map = p.hero.map;
+        self.place_player(id, map, cell.to_array());
+        self.cancel_trade_if_far(id, cell);
+        self.tell_watchers(
+            id,
+            Down::Moved {
+                id,
+                cell: cell.to_array(),
+                step: net::Step::Jump,
+            },
+        );
+        self.refresh(id);
+    }
+
+    /// Shadow Step again: ninja `id` is back at its shadow.
+    fn step_back(
+        &mut self,
+        id: u32,
+        level: usize,
+        s: &data::Skill,
+        rank: &data::Rank,
+        shadow: IVec2,
+        now: f64,
+    ) {
+        if paces(self.players[&id].cell(), shadow) > SHADOW_REACH {
+            return;
+        }
+        let p = self.player(id);
+        p.fight.status.drop_shadow();
+        p.gesture = 0;
+        p.start_cooldown(SHADOW_STEP, s, rank, now);
+        let aim = Aim::Ground(shadow.as_vec2().to_array());
+        self.tell_watchers(id, cast_told(id, SHADOW_STEP, level, aim));
+        self.carry(id, shadow);
+        self.send_me(id);
+    }
+
+    /// Tumble's knives leave as its assassin is on its feet again.
+    fn tumble_throws(&mut self, sp: &Spell, rank: &data::Rank, now: f64) {
+        let by = sp.by;
+        let (cell, knife) = {
+            let p = &self.players[&by];
+            (p.cell(), p.worn_inv().knife())
+        };
+        let count = rank.times as usize;
+        let near = self.around(by, cell.as_vec2(), rank.range, count, None, now);
+        let Some(knife) = knife.filter(|_| !near.is_empty()) else {
+            return self.missed(by, sp.id, sp.level, sp.aim);
+        };
+        for target in near {
+            let Some(to) = self.target_cell(target) else {
+                continue;
+            };
+            let damage = self.blow(by, rank.weapon_share().unwrap_or(100), target, now);
+            self.tell_flight(sp, cell, target, 0.0, Some([knife, knife]));
+            let flight = ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, to));
+            self.schedule_hit(now + flight, sp, target, Some(damage.max(1)));
+        }
     }
 
     /// Hero `id` gets on its steed.
@@ -2663,7 +2743,8 @@ impl World {
             }
             STATUS if s.target == 0 => hostile(),
             STATUS => Some(Aim::Me),
-            WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | SKILL_SHOT | REAP
+            LEAP_KICK => hostile().or_else(|| another.then_some(aim)),
+            WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | STEP | SKILL_SHOT | REAP
             | MORTAL_DRAG => hostile().or_else(ground),
             FAN | FOG | STORM | DANCE | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB
             | CANNON_BARRAGE | DRAGON_WHIRL | KRAKENS_REVENGE => ground(),
@@ -2765,6 +2846,32 @@ impl World {
                 }];
             }
             (SHIELD_BLOCK | OBLIVION, _) => return vec![None],
+            (LEAP_KICK, _) => {
+                return match aim {
+                    Aim::Role(t) => vec![Some(t)],
+                    _ => Vec::new(),
+                };
+            }
+            (STEP, _) if sp.id == FLAME_STEP => around(from, geo::MOST),
+            (STEP, Some(at)) => {
+                let dashed = sp.dest.map_or(0.0, |end| end.as_vec2().distance(from));
+                let mut met = line(at, dashed + STEP_REACH, STEP_WIDTH);
+                if sp.id == TIDE {
+                    let p = &self.players[&by];
+                    let mates = p.heroes.iter().filter_map(|&q| {
+                        let mate = self.players.get(&q)?;
+                        let at = mate.cell().as_vec2();
+                        let ours = p.team.is_some() && mate.team == p.team && !mate.dead();
+                        ours.then_some((Target::Hero(q), at, at))
+                    });
+                    let dir = (at - from).normalize_or_zero();
+                    let mates = geo::in_line(mates, from, dir, dashed + STEP_REACH, STEP_WIDTH);
+                    met.extend(mates.into_iter().map(|(t, _)| t));
+                    let met = met.into_iter().map(Some);
+                    return std::iter::once(None).chain(met).collect();
+                }
+                met
+            }
             (DANCE, Some(centre)) => {
                 let wave = rank.times.max(1).saturating_sub(sp.pulses);
                 let dir = (centre - from).normalize_or_zero();
@@ -2882,6 +2989,9 @@ impl World {
             }
             return;
         }
+        if sp.id == TUMBLE && sp.targets.is_none() {
+            return self.tumble_throws(&sp, rank, now);
+        }
         let targets = match sp.targets.take() {
             Some(targets) => targets,
             None => self.spell_targets(&sp, s, rank, now),
@@ -2919,6 +3029,10 @@ impl World {
                 None if s.sort == HEAL => {
                     let spell = Some((sp.id, sp.level));
                     self.impact_hero(by, by, spell, SkillImpact::Heal(rank.power), now);
+                }
+                None if sp.id == TIDE => {
+                    let heal = SkillImpact::Heal(rank.close_share);
+                    self.impact_hero(by, by, Some((sp.id, sp.level)), heal, now);
                 }
                 None => {
                     self.on_caster(&sp, s, rank, now);
@@ -2967,6 +3081,18 @@ impl World {
             return self.strike_and_hold(target, sp, rank, now);
         }
         let (secs, chance, power) = (rank.step_secs, rank.percent, rank.power);
+        if matches!(id, TIDE | FLYING_KICK)
+            && let Target::Hero(q) = target
+            && !self.hostile(by, target, now)
+        {
+            let share = rank.close_share;
+            let (spell, help) = match id {
+                TIDE => ((id, sp.level), SkillImpact::Heal(share)),
+                _ => ((AZURE_SHIELD, 0), SkillImpact::Buff { share, secs }),
+            };
+            self.impact_hero(by, q, Some(spell), help, now);
+            return;
+        }
         let hero = matches!(target, Target::Hero(_));
         let marked = match target {
             Target::Hero(q) => self.players[&q].fight.status.black_spot_until,
@@ -3080,13 +3206,20 @@ impl World {
             WHIRLWIND_KICK | DANCE => {
                 self.displace(by, target, cell, Displacement::Knockup, spell, now)
             }
-            GALE_BOMB | DASH_HIT | STAR_ARROW => {
+            _ if id == TIDE => {
+                let way = self.aim_point(by, sp.aim).unwrap_or(sp.from) - sp.from;
+                let to = self.walkable_line(map, cell, way, TIDE_PUSH);
+                let to = self.landing(map, target, cell, to);
+                self.displace(by, target, to, Displacement::Blast, spell, now);
+            }
+            GALE_BOMB | DASH_HIT | STAR_ARROW | LEAP_KICK => {
                 let (origin, steps, motion) = match s.sort {
                     GALE_BOMB => {
                         let centre = self.aim_cell(by, sp.aim).unwrap_or(from);
                         (centre, 6, Displacement::Blast)
                     }
                     STAR_ARROW => (from, STAR_ARROW_PUSH, Displacement::Knockback),
+                    LEAP_KICK => (from, KICK_PUSH, Displacement::Knockback),
                     _ => (here, 2, Displacement::Knockback),
                 };
                 let origin = if s.sort == GALE_BOMB && cell == origin {
@@ -3231,6 +3364,7 @@ impl World {
         self.pk_tick(id, now);
         self.come_down(id, now);
         let p = self.player(id);
+        p.fade_shadow(now);
         p.fight.praying &= p.gesture != 0;
         let p = &self.players[&id];
         let prays = p.fight.praying;

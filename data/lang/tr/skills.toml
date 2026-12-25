@@ -158,7 +158,7 @@ about = "Pasif yetenek. Yay kuşanmalısın. Okların %{percent} şansla hedefi 
 
 [star_arrow]
 name = "YıldızOk"
-about = "Yayla: bir düşmana %{share} hasar verir ve onu geri itersin."
+about = "Yayla: bir düşmana %{share} hasar verir, onu geri iter ve sen de geri sıçrarsın."
 
 [twofold_blades]
 name = "İkiliKılıç"
@@ -380,6 +380,10 @@ about = "Kalkanla: sen ve {range} adım içindeki takımın {secs} saniye boyunc
 name = "Yoğunlaş"
 about = "Yayla: {secs} saniye içindeki ilk vuruşun %{share} hasar verir."
 
+[tumble]
+name = "Takla"
+about = "Fırlatma bıçağıyla: {distance} adıma kadar takla atar, sonra {range} adım içindeki en yakın {times} düşmana birer bıçak fırlatıp %{share} hasar verirsin."
+
 [spirit_focus]
 name = "RuhOdağı"
 about = "Fırlatma bıçağıyla: {secs} saniye içindeki ilk vuruşun %{share} hasar verir."
@@ -396,21 +400,17 @@ about = "Eline bıçak aldığında suikastçıya dönüşürsün."
 name = "GölgeKlon"
 about = "{secs} saniye boyunca yanında bir klon dövüşür: her vuruşun, hasarının %{share} kadarıyla bir kez daha iner."
 
-[archer_bane]
-name = "OkçuKabusu"
-about = "Hedefin mevcut CP'sini %{share} azaltır, uçuyorsa yere indirir. Canavarlara en fazla %{monsters} hasar verir."
+[shadow_step]
+name = "GölgeAdımı"
+about = "{distance} adıma kadar atılır, yolundaki tüm düşmanlara %{share} hasar verir ve gölgeni geride bırakırsın. {secs} saniye içinde yeniden kullanırsan gölgene dönersin."
 
 [soul_shackle]
 name = "RuhKapanı"
 about = "Ölü bir düşmanın ruhunu zincirlersin: {secs} saniye boyunca hareket edemez ve canlanamaz."
 
-[tyrant_aura]
-name = "TiranAura"
-about = "Sen ve {range} adım içindeki takımın {secs} saniye boyunca vuruş ve büyülerde %{power} kritik şansı kazanırsınız. BükülenAura'yı bitirir."
-
-[fend_aura]
-name = "BükülenAura"
-about = "Sana ve {range} adım içindeki takımına {secs} saniye boyunca %{power} daha az kritik vurulur. TiranAura'yı bitirir."
+[flying_kick]
+name = "UçanTekme"
+about = "{distance} adıma kadar uzaktaki bir hedefe sıçrarsın. Düşman %{share} hasar alır ve geri savrulur; başka bir karakter ise {secs} saniye boyunca {close} hasarı önleyen bir kalkan kazanır."
 
 [krakens_revenge]
 name = "Kraken'inİntikamı"
@@ -424,13 +424,13 @@ about = "{secs} saniye boyunca daha hızlı hareket eder ve vurursun. Hasar ald�
 name = "CehennemAteşi"
 about = "{range} adım çevrendeki tüm düşmanları yakarsın. B-Saldırı: +{power}."
 
-[bomb]
-name = "Bomba"
-about = "{distance} adıma kadar uzaktaki bir düşmana bomba atarsın. B-Saldırı: +{power}."
+[flame_step]
+name = "AlevAdımı"
+about = "Kaybolur, {distance} adıma kadar uzakta belirirsin. Ayrıldığın yer {times} saniye boyunca yanar ve her saniye {range} adım içindeki tüm düşmanlara vurur. B-Saldırı: +{power}."
 
-[speed_lightning]
-name = "HızlıŞimşek"
-about = "{range} adım çevrendeki tüm düşmanları şimşekle çarparsın. B-Saldırı: +{power}."
+[tide]
+name = "Gelgit"
+about = "Bir dalgayla {distance} adıma kadar ilerlersin. Dalga yolundaki tüm düşmanlara vurur ve onları sürükler. B-Saldırı: +{power}. Sen ve dalganın değdiği takım arkadaşların {close} CP kazanırsınız."
 
 [advanced_cure]
 name = "GelişmişŞifa"

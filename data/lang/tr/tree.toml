@@ -1,6 +1,6 @@
 # The Turkish of `lang/en/tree.toml`. A line commented out has none yet: the game says its English.
 archer_in2 = "Rüzgârı Okuyan"
-ninja_in2 = "Gölge Adımı"
+ninja_in2 = "Gece Yürüyen"
 trojan_in2 = "Savaş Coşkusu"
 pirate_in2 = "Deniz Kurdu"
 warrior_in2 = "Çelik Beden"

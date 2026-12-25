@@ -767,6 +767,8 @@ struct Game {
     /// Stills of a role: who, the pose, since, how long, and whether it is a Fatal Strike's.
     combo_images: Vec<(u32, role::Pose, f64, f64, bool)>,
     last_ghost: f64,
+    /// Shadow Step's smoke, where and since when.
+    puffs: Vec<(Vec2, f64)>,
     next_swing: f64,
     next_cast: f64,
     hunted: u32,
@@ -1118,6 +1120,7 @@ impl Game {
             ghosts: Vec::new(),
             combo_images: Vec::new(),
             last_ghost: 0.0,
+            puffs: Vec::new(),
             next_swing: 0.0,
             next_cast: 0.0,
             hunted: 0,
@@ -1174,6 +1177,7 @@ impl Game {
         self.landing_action = None;
         self.hit_fx.clear();
         self.combo_images.clear();
+        self.puffs.clear();
         self.pending_jump_mark = None;
         self.drag_mark = None;
         self.press_origin = None;
@@ -1930,6 +1934,9 @@ impl Game {
             };
             return self.on_the_dead(id, i, now);
         }
+        if id == skill::SHADOW_STEP && self.step_back(now) {
+            return true;
+        }
         let Some((skill, magic, rank)) = self.spell_rank(id) else {
             return false;
         };
@@ -1967,7 +1974,8 @@ impl Game {
                 .map(Aim::Role),
             skill::STATUS if magic.target != 0 => Some(Aim::Hero),
             skill::STATUS => foe().map(Aim::Role),
-            skill::MORTAL_DRAG => Some(Aim::Ground(self.hook_aim(p))),
+            skill::MORTAL_DRAG | skill::STEP => Some(Aim::Ground(self.hook_aim(p))),
+            skill::LEAP_KICK => foe().map(Aim::Role).or_else(friend),
             sort if skill::directional(sort) || skill::placed(magic) => {
                 Some(Aim::Ground(self.world.cell_at(p)))
             }
@@ -1991,7 +1999,52 @@ impl Game {
         true
     }
 
-    /// Where Mortal Drag thrown at `p` on the screen goes, in cells: to the feet of a foe there.
+    /// Shadow Step again: the hero is back at its shadow, if that stands near enough.
+    fn step_back(&mut self, now: f64) -> bool {
+        let (Some(shadow), Some((_, _, rank))) =
+            (self.status.shadow(now), self.spell_rank(skill::SHADOW_STEP))
+        else {
+            return false;
+        };
+        let cooldown = rank.art.cooldown;
+        let far = (shadow - self.hero.cell).abs().max_element() > skill::SHADOW_REACH;
+        if far || self.status.held(now) || now < self.next_cast || self.hero.dead() {
+            return true;
+        }
+        self.spell = None;
+        self.status.drop_shadow();
+        self.send_cast(
+            skill::SHADOW_STEP,
+            net::Aim::Ground(shadow.as_vec2().to_array()),
+        );
+        self.leave_shadow(None, shadow, now);
+        self.cast_done(skill::SHADOW_STEP, skill::CAST_MS, cooldown, now);
+        true
+    }
+
+    /// Shadow Step's ninja, the hero or a `peer`, is back at `cell`, in a puff of smoke.
+    fn leave_shadow(&mut self, peer: Option<u32>, cell: IVec2, now: f64) {
+        let id = peer.unwrap_or(self.online.id);
+        self.combo_images
+            .retain(|image| image.0 != id || image.3 != SHADOW_MS);
+        let hero = match peer {
+            Some(id) => self.online.peer_mut(id).map(|p| &mut p.hero),
+            None => Some(&mut self.hero),
+        };
+        let Some(hero) = hero else { return };
+        self.puffs.push((hero.pos, now));
+        hero.blink(&self.world, cell, now);
+        self.puffs.push((hero.pos, now));
+        if peer.is_none() {
+            self.online.stands(cell);
+        }
+        let sound = &self.ui.magics[&skill::SHADOW_STEP].ranks[0]
+            .art
+            .caster_sound;
+        self.sound.play(&self.vfs, sound);
+    }
+
+    /// Where Mortal Drag or a step aimed at `p` on the screen goes, in cells: to the feet of a foe there.
     fn hook_aim(&self, p: Vec2) -> Vec2 {
         let foe = self.hostile_near(p, self.ctrl);
         foe.and_then(|foe| self.aim_point(Aim::Role(foe)))
@@ -2189,7 +2242,8 @@ impl Game {
         let any_way = skill::directional(sort) || skill::placed(magic);
         let airborne_fly = id == skill::FLY && self.hero.airborne() && !self.hero.displaced();
         let airborne_throw = id == skill::MORTAL_WOUND && self.hero.airborne();
-        let airborne_dash = (sort == skill::BLADE_TEMPEST && !self.hero.mounted)
+        let airborne_dash = (matches!(sort, skill::BLADE_TEMPEST | skill::STEP)
+            && !self.hero.mounted)
             .then(|| self.hero.below(&self.world))
             .flatten();
         let origin_cell = if airborne_throw {
@@ -2312,16 +2366,42 @@ impl Game {
             self.wield_epic();
         }
 
+        let way = {
+            let ground = |c| self.world.what(c);
+            let mounted = self.hero.mounted;
+            skill::way(
+                (sort, reach),
+                self.hero.cell,
+                (origin, spot),
+                mounted,
+                ground,
+            )
+        };
+        if id == skill::SHADOW_STEP {
+            let pose = self.hero.pose(now, &mut self.model, &self.db);
+            self.puffs.push((pose.feet, now));
+            self.combo_images
+                .push((self.online.id, pose, now, SHADOW_MS, false));
+            cooldown = 0.0;
+            self.status.shadow = Some(self.hero.cell.to_array());
+            self.status.give_buff(id, 0, until);
+        }
+
         // Compute dash/drag destination before moving hero.
         let hero_start = (self.hero.pos, self.hero.lift());
         let mut dest = None;
         // A cast on the move faces its aim without turning the hero, so take it now.
         let look = moving_cast.then(|| role::facing(to - self.hero.pos));
         let (hero, db) = (&mut self.hero, &self.db);
-        let ms = if matches!(sort, skill::BLADE_TEMPEST | skill::DRAGON_WHIRL) {
-            let dash = self.world.dash(hero.cell, origin, spot, reach);
-            dest = Some(dash.0);
-            let ms = hero.dash(now, to, dash, action, db, &mut self.model);
+        let ms = if let Some(way) = way {
+            dest = Some(way.0);
+            let mut ahead = to;
+            if id == skill::FLAME_STEP {
+                hero.blink(&self.world, way.0, now);
+                self.online.stands(way.0);
+                ahead += to - hero_start.0;
+            }
+            let ms = hero.dash(now, ahead, way, action, db, &mut self.model);
             root = root.max(f64::from(ms));
             hero.whirl = (sort == skill::DRAGON_WHIRL).then_some(now);
             ms
@@ -2914,6 +2994,13 @@ impl Game {
             }
             if sort == skill::FLURRY {
                 self.flurry_hits(c, now, reach);
+                continue;
+            }
+            // Whom these reach the server says.
+            if matches!(sort, skill::STEP | skill::LEAP_KICK) {
+                if !self.casts[c].wounded && now >= land {
+                    self.casts[c].finish(now);
+                }
                 continue;
             }
             if matches!(sort, skill::LINE | skill::SKILL_SHOT) {
@@ -3638,6 +3725,7 @@ impl Game {
             self.ghosts.push((pose, now));
         }
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
+        self.puffs.retain(|&(_, at)| now - at < 2000.0);
         self.combo_images
             .retain(|(_, _, at, life, _)| now < at + life);
         self.refresh_shadow(now);
@@ -4426,6 +4514,14 @@ impl Game {
         let mut storms = Vec::new();
         // Ground effects with the cell they stand on, to draw after the roles they wrap.
         let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
+        for &(at, since) in &self.puffs {
+            let cell = w.world_to_cell(at);
+            let at = at - Vec2::Y * w.stacked(cell) as f32;
+            wraps.push((bases.len(), cell, WRAP_CELLS));
+            let depth = gfx::ground_depth(at, 0.0);
+            grounds.push((bases.len(), "replaceappear", at, 0.0, now - since, depth));
+            bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+        }
         for cast in &self.casts {
             let Some(magic) = self.ui.magics.get(&cast.id) else {
                 continue;
@@ -4460,6 +4556,18 @@ impl Game {
             };
             let to = target - Vec2::new(0.0, lift);
             let intone_ms = art.intone_ms;
+            if cast.id == skill::FLAME_STEP {
+                // The ground it left burns on, a ring of fire for each time it hits.
+                let cell = w.world_to_cell(cast.from);
+                for ring in 0..magic.ranks[cast.level].times {
+                    let age = age - f64::from(ring) * 1000.0;
+                    if (0.0..1500.0).contains(&age) {
+                        wraps.push((bases.len(), cell, WRAP_CELLS));
+                        storms.push((bases.len(), FLAMES, cast.from, age));
+                        bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+                    }
+                }
+            }
             if cast.damage.is_none() {
                 if magic.sort != skill::STORM && (age < intone_ms || intone_ms == 0.0) {
                     cast_fx.push((
@@ -4478,6 +4586,7 @@ impl Game {
                     }
                     // Ia_cast plants the dagger at the center of the storm, on a bridge too.
                     (_, skill::STORM) => Some((0.0, target, lift)),
+                    (skill::TIDE, _) => Some((cast.forward_angle(), cast.from, cast.lift)),
                     // Its circle burns where it is aimed.
                     (skill::FIRE_CIRCLE_ID, _) => Some((0.0, target, 0.0)),
                     // They break out of the ground it cast on.
@@ -6051,6 +6160,9 @@ impl Game {
         match magic.sort {
             skill::HEAL | skill::DISPEL | skill::SPOOK_SORT => peer(&|p| !p.hero.dead()),
             skill::STATUS if skill::for_friends(id) => peer(&|p| !p.hero.dead()),
+            skill::LEAP_KICK => {
+                (self.hostile_near(p, self.ctrl)).or_else(|| peer(&|p| !p.hero.dead()))
+            }
             _ => self
                 .hostile_near(p, self.ctrl)
                 .filter(|target| id != skill::POISON_STAR || matches!(target, Target::Peer(_))),
@@ -6075,7 +6187,7 @@ impl Game {
             cell: self.hero.visual_cell(&self.world),
             aim: target.or_else(|| {
                 Some(match magic.sort {
-                    skill::MORTAL_DRAG => self.hook_aim(mouse?),
+                    skill::MORTAL_DRAG | skill::STEP => self.hook_aim(mouse?),
                     _ => self.world.cell_at(mouse?),
                 })
             }),
@@ -6567,6 +6679,12 @@ fn wrap_roles(order: &mut Vec<usize>, effects: &[(usize, IVec2, i32)], roles: &[
     }
 }
 
+/// What Flame Step leaves burning.
+const FLAMES: &str = "fire4";
+/// How long Shadow Step's shadow stands, and marks its still among `combo_images`.
+const SHADOW_MS: f64 = 4000.0;
+const SHADOW_TINT: [f32; 4] = [0.25, 0.22, 0.4, 0.75];
+
 fn draw_combo(
     images: &[(u32, Pose, f64, f64, bool)],
     id: u32,
@@ -6576,7 +6694,9 @@ fn draw_combo(
     now: f64,
 ) {
     for (by, pose, start, lifetime, ko) in images {
-        if *by == id && now >= *start && now < start + lifetime {
+        if *by == id && *lifetime == SHADOW_MS {
+            draw_model_with(model, pose, gfx, f, SHADOW_TINT, true, false);
+        } else if *by == id && now >= *start && now < start + lifetime {
             // `CPlayer::ShowImage`: a Fatal Strike's still keeps `info.ini` [KOImage] Alpha=90 and
             // halves green; the rest fade.
             let left = (1.0 - (now - start) / lifetime) as f32;
