@@ -55,7 +55,7 @@ about = "Passive skill. Must have an axe equipped. Grants you a {percent}% chanc
 
 [dragon_whirl]
 name = "DragonWhirl"
-about = "Leap up to {distance} paces, spinning, and go on spinning where you land. Each turn strikes all enemies within {range} paces of you for {share}% damage, wherever you walk."
+about = "Lunge up to {distance} paces through your enemies, then spin. The lunge and each turn strike for {share}% damage; the turns reach all enemies within {range} paces of you, wherever you walk."
 
 [breath_focus]
 name = "BreathFocus"
@@ -200,6 +200,10 @@ about = "With a scythe: whirl it round you. It strikes each enemy its blade touc
 [mortal_drag]
 name = "MortalDrag"
 about = "With a scythe: throw it up to {distance} paces. It hooks the first enemy it touches for {share}% damage and swings it behind you."
+
+[super_dragon_whirl]
+name = "SuperDragonWhirl"
+about = "While SuperCyclone lasts: lunge up to {distance} paces through your enemies, then spin. The lunge and each turn strike for {share}% damage; the turns reach all enemies within {range} paces of you, wherever you walk."
 
 [super_twofold_blade]
 name = "SuperTwofoldBlade"

@@ -3518,6 +3518,11 @@ impl Ui {
 
     /// Three skills have the revive button for a picture; `CDlgXp`'s is their own.
     fn spell_picture(&self, id: u32) -> Option<&str> {
+        let id = if id == crate::skill::SUPER_WHIRL {
+            crate::skill::WHIRL_ID
+        } else {
+            id
+        };
         if let Some((_, path)) = crate::skill::PICTURES.iter().find(|p| p.0 == id) {
             return Some(path);
         }

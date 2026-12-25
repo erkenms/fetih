@@ -18,6 +18,9 @@ pub const JUMP: u32 = 130;
 /// `CRole::Charge`: a mounted dash, looped while the charge is held.
 const CHARGE: u32 = 713;
 const PICK: u32 = 280;
+const SPIN: u32 = 912;
+/// The part of the wide swing 403 that Dragon Whirl lunges in.
+const LUNGE: (f32, f32) = (0.42, 0.68);
 const HURT: u32 = 320;
 /// `CRole::DieNormal`: falls (330), then lies (331).
 const DIE: u32 = 330;
@@ -584,7 +587,7 @@ impl Hero {
         (0.0..rules::skill::SPIN_MS).contains(&age).then_some(age)
     }
 
-    /// Whether it spins, and so can only walk.
+    /// Whether it spins or is about to, and so can only walk.
     pub fn spinning(&self, now: f64) -> bool {
         self.vortex(now) || self.whirling(now).is_some()
     }
@@ -1511,7 +1514,7 @@ impl Hero {
             let ms = match self.act {
                 // A swing takes over while it winds up.
                 Act::Attack { pace, .. } if pace.touch > 0.0 => pace.fade_ms(),
-                _ if action => role::FADE_INTO_ACTION_MS,
+                _ if action && shown.0 != SPIN => role::FADE_INTO_ACTION_MS,
                 _ if (401..=409).contains(&from) && model.stance() == rules::stroke::SCYTHE => {
                     210.0
                 }
@@ -2284,20 +2287,24 @@ impl Hero {
                 (LAND, 1.0 - t)
             };
             (action, phase * model.frames(&db.vfs, db, action) as f32)
-        } else if spins && !self.dead() && model.clip(&db.vfs, db, 912).is_some() {
+        } else if let Some(age) =
+            whirl.filter(|&age| rules::skill::spun(age).is_none() && !self.dead())
+        {
+            // The deepest of a lunge.
+            let t = LUNGE.0 + (LUNGE.1 - LUNGE.0) * (age / rules::skill::LEAP_MS) as f32;
+            (403, t * model.frames(&db.vfs, db, 403) as f32)
+        } else if spins && !self.dead() && model.clip(&db.vfs, db, SPIN).is_some() {
             // CRole::SetActionData forces action 912 for every living state while status 46 is set.
-            let frames = model.frames(&db.vfs, db, 912).max(1) as f32;
+            let frames = model.frames(&db.vfs, db, SPIN).max(1) as f32;
             let turned = match (whirl, self.spin) {
-                // It lands facing as it leapt.
-                (Some(age), _) => ((age - rules::skill::SPIN_LAND_MS) / rules::skill::SPIN_TURN_MS)
-                    .rem_euclid(1.0) as f32,
+                (Some(age), _) => rules::skill::spun(age).unwrap_or_default().fract(),
                 (_, Some(deg)) => ((deg - self.facing) / 360.0).rem_euclid(1.0),
                 _ => (now / rules::skill::VORTEX_SPIN_MS).fract() as f32,
             };
             if !self.mounted {
                 facing_deg += turned * 360.0;
             }
-            (912, turned * frames)
+            (SPIN, turned * frames)
         } else if let Some(Overlay {
             action: cast_action,
             start,
@@ -2464,7 +2471,7 @@ impl Hero {
         }
         let fade = self
             .fade
-            .filter(|f| now >= f.start && !spins && upper.is_none())
+            .filter(|f| now >= f.start && (!spins || whirl.is_some()) && upper.is_none())
             .filter(|_| mount_offset.is_none())
             .map(|f| (f.action, f.frame, f.weight(now)))
             .filter(|&(_, _, w)| w > 0.0);

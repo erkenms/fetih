@@ -54,7 +54,7 @@ about = "Pasif yetenek. Balta kuşanmalısın. %{percent} şansla hedefi saldır
 
 [dragon_whirl]
 name = "EjderGirdabı"
-about = "Dönerek {distance} adıma kadar atılır, indiğinde de dönmeyi sürdürürsün. Her dönüşün, nereye yürürsen yürü, {range} adım çevrendeki tüm düşmanlara %{share} hasar verir."
+about = "Düşmanlarının arasından {distance} adıma kadar atılır, sonra dönmeye başlarsın. Atılışın ve her dönüşün %{share} hasar verir; dönüşlerin, nereye yürürsen yürü, {range} adım çevrendeki tüm düşmanlara ulaşır."
 
 [breath_focus]
 name = "NefesOdağı"
@@ -199,6 +199,10 @@ about = "Tırpanını çevrende savurursun; {distance} adıma kadar, değdiği h
 [mortal_drag]
 name = "CanKancası"
 about = "Tırpanını {distance} adıma kadar fırlatırsın; değdiği ilk düşmanı kancalayıp %{share} hasar verir ve arkana savurur."
+
+[super_dragon_whirl]
+name = "SüperEjderGirdabı"
+about = "SüperKasırga sürerken: düşmanlarının arasından {distance} adıma kadar atılır, sonra dönmeye başlarsın. Atılışın ve her dönüşün %{share} hasar verir; dönüşlerin, nereye yürürsen yürü, {range} adım çevrendeki tüm düşmanlara ulaşır."
 
 [super_twofold_blade]
 name = "SüperİkiliKılıç"

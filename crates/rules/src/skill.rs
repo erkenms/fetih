@@ -103,6 +103,9 @@ pub const FLY: u32 = 8003;
 pub const OBLIVION_ID: u32 = 10390;
 pub const TWOFOLD: u32 = 6000;
 pub const SUPER_TWOFOLD: u32 = 12080;
+pub const WHIRL_ID: u32 = 10315;
+/// Dragon Whirl while SuperCyclone lasts: our own, drawn as the other.
+pub const SUPER_WHIRL: u32 = 10316;
 pub const POISON_STAR: u32 = 6002;
 pub const FIRE_CIRCLE_ID: u32 = 1120;
 pub const SHURIKEN_VORTEX: u32 = 6010;
@@ -215,7 +218,7 @@ pub const POISONOUS_ARROWS: u32 = 5002;
 pub const REBORN: [u32; 6] = [
     HEAVEN_BLADE_ID,
     10313,
-    10315,
+    WHIRL_ID,
     REFLECT_ID,
     PERVADE_ID,
     AZURE_SHIELD,
@@ -534,11 +537,31 @@ pub fn swing(from: Vec2, to: Vec2, t: f32) -> Vec2 {
     Vec2::from_angle(turn * t).rotate(from.normalize()) * far
 }
 
-/// Dragon Whirl lands as its light, `zhtx_attack`, starts to turn, and turns with it.
+/// Dragon Whirl lands as its light, `zhtx_attack`, starts to turn, and turns with it. Until then
+/// it lunges, its blades close.
 pub const SPIN_LAND_MS: f64 = 10.0 * BLADE_FRAME_MS;
 pub const SPIN_TURN_MS: f64 = 7.0 * BLADE_FRAME_MS;
 const SPIN_TURNS: f64 = 4.0;
+const LUNGE: f32 = TEMPEST_WIDTH * CELL;
 pub const SPIN_MS: f64 = SPIN_LAND_MS + SPIN_TURNS * SPIN_TURN_MS;
+
+/// How long Dragon Whirl's hero takes to be in full spin, and to come out of it, and when it begins.
+const SPIN_UP_MS: f64 = 130.0;
+const SPIN_FROM_MS: f64 = SPIN_LAND_MS - SPIN_UP_MS;
+
+/// How far Dragon Whirl's hero has turned `age` ms on, in turns; none while it still lunges.
+pub fn spun(age: f64) -> Option<f32> {
+    let (since, left) = (age - SPIN_FROM_MS, SPIN_MS - age);
+    let ramp = |ms: f64| ms * ms / (2.0 * SPIN_UP_MS);
+    let ms = if since < SPIN_UP_MS {
+        ramp(since)
+    } else if left > SPIN_UP_MS {
+        since - SPIN_UP_MS / 2.0
+    } else {
+        SPIN_TURNS * SPIN_TURN_MS - ramp(left)
+    };
+    (since >= 0.0).then_some((ms / SPIN_TURN_MS) as f32)
+}
 
 /// Where Fatal Cross's swords are `age` ms after they leave, off where they were thrown: `end`
 /// is as far as they go.
@@ -644,7 +667,10 @@ impl Blades {
                 let tip = hook_tip(reach, until.min(DRAG_OUT_MS));
                 after <= DRAG_OUT_MS && near(off, Vec2::from_angle(toward) * tip, BLADE_TOUCH)
             }
-            Self::Spin(reach) => after < SPIN_MS && off.length() <= reach + BODY,
+            Self::Spin(reach) => {
+                let reach = if after < SPIN_LAND_MS { LUNGE } else { reach };
+                after < SPIN_MS && off.length() <= reach + BODY
+            }
             Self::Cross { reach, width, home } => {
                 let end = Vec2::from_angle(toward) * reach;
                 let turn = cross_leg_ms(reach).clamp(after, until.max(after));
@@ -734,13 +760,19 @@ pub fn arrows_per_cast(represent: u32, level: usize) -> u32 {
 
 /// The skill a hero learns to cast `id`: they share its level and cooldown.
 pub fn base(id: u32) -> u32 {
-    if id == SUPER_TWOFOLD { TWOFOLD } else { id }
+    match id {
+        SUPER_TWOFOLD => TWOFOLD,
+        SUPER_WHIRL => WHIRL_ID,
+        id => id,
+    }
 }
 
 /// What skill `id` is while an ultimate lends the weapon `epic`.
 pub fn form(id: u32, epic: Option<u32>) -> u32 {
+    let lent = epic.map(|epic| epic / 1000);
     match base(id) {
-        TWOFOLD if epic.is_some_and(|epic| epic / 1000 == 616) => SUPER_TWOFOLD,
+        TWOFOLD if lent == Some(616) => SUPER_TWOFOLD,
+        WHIRL_ID if lent == Some(614) => SUPER_WHIRL,
         id => id,
     }
 }
@@ -929,7 +961,9 @@ mod tests {
             .map(|ms| spin.part(f64::from(ms)) as u32)
             .collect();
         assert_eq!(parts.len(), 5);
-        assert!(spin.touch(0.0, at(3.4), 0.0, 33.0) && !spin.touch(0.0, at(3.6), 0.0, 33.0));
+        assert!(spin.touch(0.0, at(2.2), 0.0, 33.0) && !spin.touch(0.0, at(2.5), 0.0, 33.0));
+        assert!(spin.touch(0.0, at(3.4), 330.0, 363.0) && !spin.touch(0.0, at(3.6), 330.0, 363.0));
+        assert_eq!((spun(100.0), spun(SPIN_MS)), (None, Some(4.0)));
     }
 
     #[test]

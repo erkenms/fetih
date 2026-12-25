@@ -96,6 +96,21 @@ range = [3, 3, 4, 4, 5]
 percent = 100
 cooldown = { base = 13000, step = -1000 }
 
+[super_dragon_whirl]
+type = 10316
+art_after = [0, 10315]
+key = "e"
+sort = 40
+target = 4
+tab = "kung_fu"
+represent = 3
+levels = 5
+power = { base = 30040, step = 5 }
+distance = 12
+range = [4, 4, 5, 5, 6]
+percent = 100
+cooldown = { base = 13000, step = -1000 }
+
 [super_cyclone]
 type = 11970
 key = "r"

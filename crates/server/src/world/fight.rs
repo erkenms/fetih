@@ -2594,7 +2594,7 @@ impl World {
             .and_then(|s| s.ranks.get(level))
             .map_or(0, |r| r.mana);
         let back = spent * rank.percent / 100;
-        if back == 0 || REBORN.contains(&skill_id) {
+        if back == 0 || REBORN.contains(&base(skill_id)) {
             return;
         }
         self.player(by).restore(0, back);

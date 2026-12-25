@@ -465,6 +465,8 @@ impl EffectDb {
             self.draw_whirl(gfx, f, name, pos, facing_deg, depth, age);
             return;
         }
+        // Dragon Whirl's rings lie over each other and would hide the hero.
+        let strength = if name == "zhtx_attack" { 0.65 } else { 1.0 };
         self.draw_parts(
             vfs,
             gfx,
@@ -479,7 +481,7 @@ impl EffectDb {
             age,
             false,
             fade_ms,
-            1.0,
+            strength,
         );
     }
 
@@ -1090,12 +1092,17 @@ fn filter_vortex_ptcls(
 }
 
 /// How far out Dragon Whirl's light goes, in cells.
-pub const SPIN_LIGHT: f32 = 3.0;
+pub const SPIN_LIGHT: f32 = 3.5;
+/// Its two widest rings, which float high above the rest.
+const SPIN_RINGS: [u32; 2] = [13760, 13762];
 
 /// What fits the art of thrown blades to where `rules::skill::Blades` has them `age` ms on.
 fn blades(name: &str, part: u32, age: f64) -> Option<Mat4> {
     if name.eq_ignore_ascii_case("cyclonehandattack") {
         return Some(vortex_fit());
+    }
+    if name.eq_ignore_ascii_case("zhtx_attack") && SPIN_RINGS.contains(&part) {
+        return Some(Mat4::from_scale(Vec3::new(0.88, 0.88, 0.5)));
     }
     if name.eq_ignore_ascii_case("wsmhcxq_att") {
         // The half sun on the ground lies to the hero's side: it rises where the tiger leaps.
