@@ -568,6 +568,9 @@ impl World {
         let Some(p) = self.players.get_mut(&by) else {
             return;
         };
+        if p.dead() {
+            return;
+        }
         let was = p.infamy(now);
         p.crime_until = now + rules::pk::CRIME_MS;
         if !was.crime {
@@ -1004,6 +1007,7 @@ impl World {
                 self.mourn(id, now);
             }
         }
+        self.defy_guard(by, id, now);
     }
 
     fn displace_monster(
@@ -1039,6 +1043,7 @@ impl World {
         m.next_step = m.next_step.max(now + f64::from(motion.duration()));
         self.monster_blocks.move_role(id, (map, from), (map, to));
         self.tell_monster_watchers(id, told);
+        self.defy_guard(by, id, now);
     }
 
     fn mark_monster(
@@ -1087,6 +1092,7 @@ impl World {
                 impact,
             },
         );
+        self.defy_guard(by, id, now);
         true
     }
 
@@ -1806,7 +1812,6 @@ impl World {
         match target {
             Target::Monster(m) => {
                 self.hurt_monster(id, m, damage, Some(cell), false, true);
-                self.defy_guard(id, m, now);
             }
             Target::Hero(q) => {
                 self.pk_attack(id, q, now);
@@ -1914,15 +1919,14 @@ impl World {
                 let through = self.players[&by].share(data::Gift::Breakthrough);
                 let damage = damage * (100 + through) / 100;
                 self.hurt_monster(by, m, damage, Some(from), false, false);
-                self.defy_guard(by, m, now);
             }
             Target::Hero(q) => {
-                let flying = self.players[&q].fight.status.flying(now);
-                if !flying {
-                    let took = self.hurt_hero(by, q, damage, true, now);
-                    if melee && took > 0 {
-                        self.strike_back(q, Target::Hero(by), took, now);
-                    }
+                if self.players[&q].fight.status.flying(now) {
+                    return;
+                }
+                let took = self.hurt_hero(by, q, damage, true, now);
+                if melee && took > 0 {
+                    self.strike_back(q, Target::Hero(by), took, now);
                 }
             }
         }
@@ -2754,7 +2758,6 @@ impl World {
                 let turns = share.is_some() || rank.trace.is_some();
                 let from = turns.then_some(sp.stood());
                 self.hurt_monster(by, m, damage, from, false, false);
-                self.defy_guard(by, m, now);
             }
         } else if !hero {
             return;

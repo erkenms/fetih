@@ -132,9 +132,10 @@ pub const DRAW_MS: f64 = 450.0;
 pub const THROW_MS: f64 = 100.0;
 /// How long a spell with no incantation holds its caster.
 pub const CAST_MS: f64 = 300.0;
-/// The monk's legs come down on frame 24 of 673/921, and the second katana has gone through on
-/// frame 20 of 672/904.
+/// The monk's legs come down on frame 24 of 673/921, the ninja lands from Toxic Fog around the
+/// same mark, and the second katana has gone through on frame 20 of 672/904.
 pub const WHIRLWIND_MS: f64 = 24.0 * 33.0;
+pub const FOG_MS: f64 = 24.0 * 33.0;
 pub const TWOFOLD_MS: f64 = 20.0 * 33.0;
 
 /// When a swing that takes `hit` ms to its hit lands, if the next may follow after `gap`: a
@@ -148,6 +149,7 @@ pub fn root_ms(id: u32, sort: u32, represent: u32, rank: &data::Rank) -> f64 {
     let release = match (id, sort, represent) {
         (MORTAL_WOUND, ..) => THROW_MS,
         (TWOFOLD, ..) => TWOFOLD_MS,
+        (_, FOG, _) => FOG_MS,
         (_, WHIRLWIND_KICK, _) => WHIRLWIND_MS,
         (_, MORTAL_DRAG, _) => DRAG_PULL_MS + DRAG_SWING_MS,
         (_, _, VOLLEY | FAN_ARROWS) => DRAW_MS,
