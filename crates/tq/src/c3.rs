@@ -8,19 +8,22 @@ pub struct C3 {
     pub shapes: Vec<Shape>,
 }
 
-pub struct PtclFrame {
-    pub ids: Vec<u16>,
-    pub pos: Vec<Vec3>,
-    pub age: Vec<f32>,
-    pub size: Vec<f32>,
-    pub matrix: Mat4,
+#[derive(Clone, Copy)]
+pub struct Particle {
+    pub pos: Vec3,
+    pub dpos: Vec3,
+    pub way: Vec3,
+    pub age: f32,
+    pub dage: f32,
+    pub size: f32,
+    pub dsize: f32,
 }
 
 pub struct Ptcl {
     pub row: u32,
     /// Its pictures point the way they fly.
     pub along: bool,
-    pub frames: Vec<PtclFrame>,
+    pub frames: Vec<Vec<Particle>>,
 }
 
 pub struct Shape {
@@ -356,19 +359,24 @@ fn ptcl(r: &mut Reader, extended: bool) -> Result<Ptcl> {
     if count > r.rem() / 4 {
         bail!("invalid particle frame count");
     }
-    let mut frames = Vec::with_capacity(count);
+    struct RawFrame {
+        ids: Vec<u16>,
+        pos: Vec<Vec3>,
+        age: Vec<f32>,
+        size: Vec<f32>,
+    }
+    let mut raw = Vec::with_capacity(count);
     for _ in 0..count {
         let active = r.u32()? as usize;
         if (extended && active > max_count) || active > r.rem() / 20 {
             bail!("invalid active particle count");
         }
         if active == 0 {
-            frames.push(PtclFrame {
+            raw.push(RawFrame {
                 ids: Vec::new(),
                 pos: Vec::new(),
                 age: Vec::new(),
                 size: Vec::new(),
-                matrix: Mat4::IDENTITY,
             });
         } else {
             let ids = if extended {
@@ -376,18 +384,63 @@ fn ptcl(r: &mut Reader, extended: bool) -> Result<Ptcl> {
             } else {
                 Vec::new()
             };
-            let pos = (0..active).map(|_| r.vec3()).collect::<Result<_>>()?;
+            let mut pos: Vec<Vec3> = (0..active).map(|_| r.vec3()).collect::<Result<_>>()?;
             let age = (0..active).map(|_| r.f32()).collect::<Result<_>>()?;
             let size = (0..active).map(|_| r.f32()).collect::<Result<_>>()?;
             let matrix = r.mat4()?;
-            frames.push(PtclFrame {
+            for p in &mut pos {
+                *p = matrix.transform_point3(*p);
+            }
+            raw.push(RawFrame {
                 ids,
                 pos,
                 age,
                 size,
-                matrix,
             });
         }
+    }
+    let index_ids = |ids: &[u16]| {
+        let mut map = std::collections::HashMap::with_capacity(ids.len());
+        for (j, &id) in ids.iter().enumerate() {
+            map.entry(id).or_insert(j);
+        }
+        map
+    };
+    let maps: Vec<_> = raw.iter().map(|f| index_ids(&f.ids)).collect();
+    let mut frames = Vec::with_capacity(raw.len());
+    for (index, pf) in raw.iter().enumerate() {
+        let next_idx = (index + 1).min(raw.len() - 1);
+        let last_idx = index.saturating_sub(1);
+        let (next, next_map) = (&raw[next_idx], &maps[next_idx]);
+        let (last, last_map) = (&raw[last_idx], &maps[last_idx]);
+        let mut out = Vec::with_capacity(pf.pos.len());
+        for k in 0..pf.pos.len() {
+            let pos = pf.pos[k];
+            let (mut dpos, mut way, mut dage, mut dsize) = (Vec3::ZERO, Vec3::ZERO, 0.0, 0.0);
+            if let Some(&id) = pf.ids.get(k) {
+                if let Some(&j) = next_map.get(&id) {
+                    dpos = next.pos[j] - pos;
+                    way = dpos;
+                    dsize = next.size[j] - pf.size[k];
+                    dage = next.age[j] - pf.age[k];
+                }
+                if way == Vec3::ZERO
+                    && let Some(&j) = last_map.get(&id)
+                {
+                    way = pos - last.pos[j];
+                }
+            }
+            out.push(Particle {
+                pos,
+                dpos,
+                way,
+                age: pf.age[k],
+                dage,
+                size: pf.size[k],
+                dsize,
+            });
+        }
+        frames.push(out);
     }
     Ok(Ptcl { row, along, frames })
 }
