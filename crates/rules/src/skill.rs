@@ -615,6 +615,14 @@ impl Throw {
 
     fn touch(&self, toward: f32, off: Vec2, after: f64, until: f64) -> bool {
         let [after, until] = [after, until].map(|ms| (ms / BLADE_FRAME_MS) as f32);
+        if until < 0.0 {
+            return false;
+        }
+        let far = self.tip(until) + BLADE_TOUCH;
+        if off.length_squared() > far * far {
+            return false;
+        }
+        let touch_sq = BLADE_TOUCH * BLADE_TOUCH;
         self.ways.iter().any(|&(way, leaves)| {
             let (after, until) = (after - leaves, until - leaves);
             if until < 0.0 || after > self.life() {
@@ -627,7 +635,7 @@ impl Throw {
             };
             let dir = Vec2::from_angle(toward + way.to_radians());
             let along = off.dot(dir).clamp(back, self.tip(until));
-            off.distance(dir * along) <= BLADE_TOUCH
+            off.distance_squared(dir * along) <= touch_sq
         })
     }
 }

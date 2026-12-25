@@ -570,7 +570,17 @@ impl Frame {
             Blend::Add => Kind::EffectAdd,
             Blend::Raw => Kind::EffectRaw,
         };
-        self.push(kind, texture, clamp_uv, first);
+        if let Some(last) = self.draws[self.cut..].last()
+            && last.kind == kind
+            && last.clamp_uv == clamp_uv
+            && last.place == 0
+            && last.first + last.count == first
+            && self.texture(last) == texture
+        {
+            self.draws.last_mut().unwrap().count = self.indices.len() as u32 - last.first;
+        } else {
+            self.push(kind, texture, clamp_uv, first);
+        }
     }
 
     /// Keep the positive side of a line through a flat, uniformly tinted effect.
@@ -5018,6 +5028,18 @@ fn tap(acc: ptr<function, vec4<f32>>, sum: ptr<function, f32>, off: vec2<f32>, d
 fn easu(uv: vec2<f32>, dims: vec2<f32>) -> vec4<f32> {
     let p = uv * dims - 0.5;
     let f0 = floor(p) + 0.5;
+    let f = texel(f0, dims);
+    let g = texel(f0 + vec2(1.0, 0.0), dims);
+    let j = texel(f0 + vec2(0.0, 1.0), dims);
+    let k = texel(f0 + vec2(1.0, 1.0), dims);
+    let lo4 = min(min(f, g), min(j, k));
+    let hi4 = max(max(f, g), max(j, k));
+    if all(hi4 - lo4 <= vec4<f32>(1e-4)) {
+        if lo4.a <= 0.0 {
+            return vec4<f32>(0.0);
+        }
+        return vec4<f32>(lo4.rgb / lo4.a, lo4.a);
+    }
     let pp = p - floor(p);
     //    b c
     //  e f g h
@@ -5026,12 +5048,8 @@ fn easu(uv: vec2<f32>, dims: vec2<f32>) -> vec4<f32> {
     let b = texel(f0 + vec2(0.0, -1.0), dims);
     let c = texel(f0 + vec2(1.0, -1.0), dims);
     let e = texel(f0 + vec2(-1.0, 0.0), dims);
-    let f = texel(f0, dims);
-    let g = texel(f0 + vec2(1.0, 0.0), dims);
     let h = texel(f0 + vec2(2.0, 0.0), dims);
     let i = texel(f0 + vec2(-1.0, 1.0), dims);
-    let j = texel(f0 + vec2(0.0, 1.0), dims);
-    let k = texel(f0 + vec2(1.0, 1.0), dims);
     let l = texel(f0 + vec2(2.0, 1.0), dims);
     let n = texel(f0 + vec2(0.0, 2.0), dims);
     let o = texel(f0 + vec2(1.0, 2.0), dims);
@@ -5073,8 +5091,6 @@ fn easu(uv: vec2<f32>, dims: vec2<f32>) -> vec4<f32> {
     tap(&acc, &sum, vec2(1.0, 0.0) - pp, dir, len2, lob, clp, g);
     tap(&acc, &sum, vec2(1.0, 2.0) - pp, dir, len2, lob, clp, o);
     tap(&acc, &sum, vec2(0.0, 2.0) - pp, dir, len2, lob, clp, n);
-    let lo4 = min(min(f, g), min(j, k));
-    let hi4 = max(max(f, g), max(j, k));
     let m = clamp(acc / sum, lo4, hi4);
     if m.a <= 0.0 {
         return vec4<f32>(0.0);
@@ -5111,8 +5127,8 @@ fn to_linear(c: vec3<f32>) -> vec3<f32> {
 }
 
 // A D3DBLEND factor for source `s` with alpha `a` over `d`, on a target with no alpha.
-fn d3d_factor(blend: f32, s: vec3<f32>, a: f32, d: f32) -> vec3<f32> {
-    switch i32(round(blend)) {
+fn d3d_factor(blend: i32, s: vec3<f32>, a: f32, d: f32) -> vec3<f32> {
+    switch blend {
         case 1, 8, 11: { return vec3<f32>(0.0); }
         case 2, 7: { return vec3<f32>(1.0); }
         case 3: { return s; }
@@ -5125,36 +5141,56 @@ fn d3d_factor(blend: f32, s: vec3<f32>, a: f32, d: f32) -> vec3<f32> {
 }
 
 // The original's blend over grey `d`, in sRGB values, faded towards `d`, in linear light.
-fn raw_over(s: vec3<f32>, a: f32, blends: vec2<f32>, fade: f32, d: f32) -> vec3<f32> {
-    let r = s * d3d_factor(blends.x, s, a, d) + d * d3d_factor(blends.y, s, a, d);
+fn raw_over(s: vec3<f32>, a: f32, asb: i32, adb: i32, fade: f32, d: f32) -> vec3<f32> {
+    let r = s * d3d_factor(asb, s, a, d) + d * d3d_factor(adb, s, a, d);
     return to_linear(mix(vec3<f32>(d), clamp(r, vec3<f32>(0.0), vec3<f32>(1.0)), fade));
 }
+
+fn raw_noop(c: vec4<f32>, asb: i32, adb: i32, fade: f32) -> bool {
+    if fade <= 1.0 / 512.0 {
+        return true;
+    }
+    if asb == 5 && adb == 6 && c.a <= 1e-4 {
+        return true;
+    }
+    if max(c.r, max(c.g, c.b)) <= 1e-4 {
+        return adb == 2 || adb == 4 || adb == 7 || (adb == 6 && c.a <= 1e-4);
+    }
+    return false;
+}
+
+const RAW_GREY: vec3<f32> = vec3<f32>(0.25, 0.4, 0.7);
+const RAW_UNDER: vec3<f32> = vec3<f32>(0.05087609, 0.13286832, 0.44798842);
 
 // The target only adds a colour to what's under it times a factor, so both are fitted to the
 // original's result over grey ground, dark to bright. Where the original brightens faster than
 // that allows, as when adding, they fit its middle.
-struct Raw { add: vec3<f32>, keep: vec3<f32> };
+struct Raw { add: vec3<f32>, keep: vec3<f32>, empty: bool };
 
 fn raw(i: Out, per_channel: bool) -> Raw {
     let c = sample(i.uv);
+    let asb = i32(round(i.color.r));
+    let adb = i32(round(i.color.g));
+    if raw_noop(c, asb, adb, i.color.a) {
+        return Raw(vec3<f32>(0.0), vec3<f32>(1.0), true);
+    }
     let s = to_srgb(c.rgb);
-    let grey = vec3<f32>(0.25, 0.4, 0.7);
-    let under = to_linear(grey);
-    let y0 = raw_over(s, c.a, i.color.rg, i.color.a, grey.x);
-    let y1 = raw_over(s, c.a, i.color.rg, i.color.a, grey.y);
-    let y2 = raw_over(s, c.a, i.color.rg, i.color.a, grey.z);
-    var keep = clamp((y2 - y0) / (under.z - under.x), vec3<f32>(0.0), vec3<f32>(1.0));
+    let y0 = raw_over(s, c.a, asb, adb, i.color.a, RAW_GREY.x);
+    let y1 = raw_over(s, c.a, asb, adb, i.color.a, RAW_GREY.y);
+    let y2 = raw_over(s, c.a, asb, adb, i.color.a, RAW_GREY.z);
+    var keep = clamp((y2 - y0) / (RAW_UNDER.z - RAW_UNDER.x), vec3<f32>(0.0), vec3<f32>(1.0));
     if !per_channel {
         keep = vec3<f32>(min(keep.r, min(keep.g, keep.b)));
     }
-    let add = (y0 + y1 + y2 - keep * (under.x + under.y + under.z)) / 3.0;
-    return Raw(clamp(add, vec3<f32>(0.0), vec3<f32>(1.0)), keep);
+    let add = (y0 + y1 + y2 - keep * (RAW_UNDER.x + RAW_UNDER.y + RAW_UNDER.z)) / 3.0;
+    return Raw(clamp(add, vec3<f32>(0.0), vec3<f32>(1.0)), keep, false);
 }
 
 // Without a second colour output, one factor serves all channels: the least of theirs.
 @fragment
 fn fs_raw(i: Out) -> @location(0) vec4<f32> {
     let f = raw(i, false);
+    if f.empty { discard; }
     return vec4<f32>(f.add, 1.0 - f.keep.r);
 }
 
@@ -5492,6 +5528,7 @@ struct RawOut {
 @fragment
 fn fs_raw_dual(i: Out) -> RawOut {
     let f = raw(i, true);
+    if f.empty { discard; }
     return RawOut(vec4<f32>(f.add, 1.0 - dot(f.keep, vec3<f32>(1.0 / 3.0))), vec4<f32>(f.keep, 0.0));
 }
 "#;

@@ -80,6 +80,7 @@ pub struct EffectDb {
     /// `EffectPartPhy.ini`: `_p_<id>_*` -> `(part, dummy)`.
     part_phy: HashMap<u32, (String, String)>,
     cache: HashMap<u32, Option<C3>>,
+    vortex_ptcls: HashMap<(u32, u32), Vec<tq::c3::Ptcl>>,
     bones: Vec<Mat4>,
     verts: Vec<Vertex>,
     tris: Vec<u32>,
@@ -257,6 +258,7 @@ impl EffectDb {
             role_tables,
             part_phy,
             cache: HashMap::new(),
+            vortex_ptcls: HashMap::new(),
             bones: Vec::new(),
             verts: Vec::new(),
             tris: Vec::new(),
@@ -325,12 +327,12 @@ impl EffectDb {
 
     /// The texture of an effect's first part.
     pub fn texture(&self, name: &str) -> Option<&str> {
-        let part = self.defs.get(&name.to_ascii_lowercase())?.parts.first()?;
+        let part = def_of(&self.defs, name)?.parts.first()?;
         self.textures.get(&(part.texture as u64))
     }
 
     pub fn prepare(&self, gfx: &mut Gfx, name: &str) {
-        if let Some(def) = self.defs.get(&name.to_ascii_lowercase()) {
+        if let Some(def) = def_of(&self.defs, name) {
             for part in &def.parts {
                 if let Some(tex) = self.textures.get(&u64::from(part.texture)) {
                     gfx.texture_size(worded(tex));
@@ -366,7 +368,7 @@ impl EffectDb {
 
     /// The length of one loop of `name` in milliseconds.
     pub fn period(&mut self, vfs: &Vfs, name: &str) -> Option<f64> {
-        let def = self.defs.get(&name.to_ascii_lowercase())?;
+        let def = def_of(&self.defs, name)?;
         let interval = def.frame_interval.max(1) as f64;
         let loop_gap = def.loop_interval as f64;
         let mut active_ms = 0.0f64;
@@ -395,7 +397,7 @@ impl EffectDb {
 
     /// Screen-space `(dx, dy)` translation of `name`'s first mesh part at `age` ms.
     pub fn first_part_offset(&mut self, vfs: &Vfs, name: &str, age: f64) -> Option<Vec2> {
-        let def = self.defs.get(&name.to_ascii_lowercase())?;
+        let def = def_of(&self.defs, name)?;
         let interval = def.frame_interval.max(1) as f64;
         let part = def.parts.first()?;
         let c3 = self.cache.entry(part.effect).or_insert_with(|| {
@@ -455,26 +457,7 @@ impl EffectDb {
         fade_ms: f64,
     ) {
         if name.eq_ignore_ascii_case("cyclonehandattack") {
-            // One shuriken of the art stands for all, each as its own way and moment have it.
-            for &(way, leaves) in skill::SHURIKENS.ways {
-                let age = age - f64::from(leaves - VORTEX_ONE.1) * skill::BLADE_FRAME_MS;
-                self.draw_parts(
-                    vfs,
-                    gfx,
-                    f,
-                    name,
-                    Vec3::ONE,
-                    Mat4::IDENTITY,
-                    facing_deg - way - VORTEX_ONE.0,
-                    pos,
-                    1.0,
-                    depth,
-                    age,
-                    false,
-                    fade_ms,
-                    1.0,
-                );
-            }
+            self.draw_vortex(vfs, gfx, f, pos, facing_deg, depth, age, fade_ms);
             return;
         }
         self.draw_parts(
@@ -517,6 +500,159 @@ impl EffectDb {
     }
 
     #[allow(clippy::too_many_arguments)]
+    fn draw_vortex(
+        &mut self,
+        vfs: &Vfs,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        origin: Vec2,
+        facing_deg: f32,
+        depth: Option<f32>,
+        age: f64,
+        fade_ms: f64,
+    ) {
+        let Some(def) = self.defs.get("cyclonehandattack") else {
+            return;
+        };
+        let interval = def.frame_interval.max(1) as f64;
+        let off = Vec2::new(def.offset[0], def.offset[1]);
+        let tilt = Mat4::from_rotation_x(TILT_DEG.to_radians());
+        let ways: [(f64, Mat4); skill::SHURIKENS.ways.len()] = std::array::from_fn(|i| {
+            let (way, leaves) = skill::SHURIKENS.ways[i];
+            let t = age - f64::from(leaves - VORTEX_ONE.1) * skill::BLADE_FRAME_MS;
+            let view = tilt * Mat4::from_rotation_z((facing_deg - way - VORTEX_ONE.0).to_radians());
+            (t, view)
+        });
+        let fit = vortex_fit();
+        let one_dir = Vec2::from_angle(VORTEX_ONE.0.to_radians());
+        let perp = one_dir.perp();
+
+        // One shuriken of the art stands for all, each as its own way and moment have it.
+        for part in &def.parts {
+            let Some(tex) = self.textures.get(&(part.texture as u64)) else {
+                continue;
+            };
+            let tex = worded(tex);
+            gfx.texture_size(tex);
+            let c3 = self.cache.entry(part.effect).or_insert_with(|| {
+                let path = self.objects.get(&(part.effect as u64))?;
+                let bytes = vfs.read(path)?;
+                C3::parse(&bytes).ok()
+            });
+            let Some(c3) = c3.as_ref() else {
+                continue;
+            };
+            let frames = c3
+                .motions
+                .iter()
+                .map(|m| m.frames as usize)
+                .chain(c3.ptcls.iter().map(|p| p.frames.len()))
+                .chain(c3.shapes.iter().map(|s| s.frames.len()))
+                .max()
+                .unwrap_or(1)
+                .max(1);
+            let active_ms = frames as f64 * interval;
+            if !ways.iter().any(|&(t, _)| t >= 0.0 && t < active_ms) {
+                continue;
+            }
+            let (red, green) = (f32::from(part.asb), f32::from(part.adb));
+            let scale = if part.scale > 0.0 { part.scale } else { 1.0 };
+            let ptcls = self
+                .vortex_ptcls
+                .entry((part.effect, scale.to_bits()))
+                .or_insert_with(|| filter_vortex_ptcls(&c3.ptcls, fit, scale, one_dir, perp));
+
+            for ptcl in ptcls {
+                if ptcl.frames.is_empty() {
+                    continue;
+                }
+                let row = ptcl.row.max(1);
+                let cells = row * row;
+                let step = 1.0 / row as f32;
+                self.verts.clear();
+                self.tris.clear();
+                for &(t, view) in &ways {
+                    if t < 0.0 || t >= active_ms {
+                        continue;
+                    }
+                    let frame = (t / interval) as f32;
+                    let pf = &ptcl.frames[(frame as usize) % ptcl.frames.len()];
+                    if pf.is_empty() {
+                        continue;
+                    }
+                    let opacity = if fade_ms > 0.0 {
+                        let x = (t.min(active_ms - t) / fade_ms).min(1.0) as f32;
+                        x * x * (3.0 - 2.0 * x)
+                    } else {
+                        1.0
+                    };
+                    // Their file cuts them off at full strength.
+                    let way_opacity = opacity * (1.0 - crate::smoothstep(20.0, 22.0, frame));
+                    if way_opacity <= 0.002 {
+                        continue;
+                    }
+                    let frac = frame.fract();
+                    for pt in pf {
+                        let mut p = pt.pos + pt.dpos * frac;
+                        let flat = p.truncate();
+                        let mut len = flat.length();
+                        if one_dir.dot(flat) < 0.96 * len {
+                            continue;
+                        }
+                        if part.effect == VORTEX_SHURIKENS && len > 0.0 {
+                            let push = 50.0 * VORTEX_SPREAD * frac;
+                            let dir = flat / len;
+                            p.x += dir.x * push;
+                            p.y += dir.y * push;
+                            len += push;
+                        }
+                        let alpha = way_opacity * (1.0 - crate::smoothstep(760.0, 920.0, len));
+                        if alpha <= 0.002 {
+                            continue;
+                        }
+                        let color = [red, green, 1.0, alpha];
+                        let q = view.transform_point3(p);
+                        let up = if ptcl.along && pt.way != Vec3::ZERO {
+                            let way = view.transform_vector3(pt.way).normalize_or_zero();
+                            if way != Vec3::ZERO {
+                                Vec2::new(way.x, way.z)
+                            } else {
+                                Vec2::NEG_Y
+                            }
+                        } else {
+                            Vec2::NEG_Y
+                        };
+                        let cx = origin.x + q.x + off.x;
+                        let cy = origin.y + q.z + off.y;
+                        let half = (pt.size + pt.dsize * frac) * 0.5;
+                        let z = q.y;
+                        let pt_age = pt.age + pt.dage * frac;
+                        let cell = ((pt_age * cells as f32).max(0.0) as u32).min(cells - 1);
+                        let u0 = (cell % row) as f32 * step;
+                        let v0 = (cell / row) as f32 * step;
+                        let (u1, v1) = (u0 + step, v0 + step);
+                        let base = self.verts.len() as u32;
+                        let (up, right) = (up * half, up.perp() * half);
+                        let corner = |at: Vec2, uv| Vertex {
+                            pos: [cx + at.x, cy + at.y, z],
+                            uv,
+                            color,
+                        };
+                        self.verts.extend([
+                            corner(up - right, [u0, v0]),
+                            corner(up + right, [u1, v0]),
+                            corner(right - up, [u1, v1]),
+                            corner(-up - right, [u0, v1]),
+                        ]);
+                        self.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
+                    }
+                }
+                f.effect(tex, Blend::Raw, false, depth, &self.verts, &self.tris);
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn draw_parts(
         &mut self,
         vfs: &Vfs,
@@ -534,7 +670,7 @@ impl EffectDb {
         fade_ms: f64,
         alpha: f32,
     ) {
-        let Some(def) = self.defs.get(&name.to_ascii_lowercase()) else {
+        let Some(def) = def_of(&self.defs, name) else {
             return;
         };
         let portal = name.eq_ignore_ascii_case("exit");
@@ -556,7 +692,6 @@ impl EffectDb {
         };
         // The simple object's spinning blade is a single textured plane.
         let two_sided = name == "simpleobj10002";
-        let vortex = name.eq_ignore_ascii_case("cyclonehandattack");
 
         for part in &def.parts {
             let fit = blades(name, part.effect, now);
@@ -617,6 +752,7 @@ impl EffectDb {
             };
             let color = [red, green, 1.0, opacity];
             let scale = if part.scale > 0.0 { part.scale } else { 1.0 } * part_scale;
+            let vp_scale = view * parent * Mat4::from_scale(scale);
 
             // PHY meshes
             for (i, mesh) in c3.meshes.iter().enumerate() {
@@ -661,7 +797,7 @@ impl EffectDb {
                     } else {
                         bone(0).transform_point3(v.pos)
                     };
-                    let q = view.transform_point3(parent.transform_point3(p * scale));
+                    let q = vp_scale.transform_point3(p);
                     self.verts.push(Vertex {
                         pos: [
                             origin.x + (q.x + off.x) * role_scale,
@@ -692,60 +828,32 @@ impl EffectDb {
                 }
                 let index = (frame as usize) % ptcl.frames.len();
                 let pf = &ptcl.frames[index];
-                let next = &ptcl.frames[(index + 1).min(ptcl.frames.len() - 1)];
-                let last = &ptcl.frames[index.saturating_sub(1)];
-                if pf.pos.is_empty() {
+                if pf.is_empty() {
                     continue;
                 }
                 let row = ptcl.row.max(1);
                 let cells = row * row;
                 let step = 1.0 / row as f32;
+                let frac = frame.fract();
                 self.verts.clear();
                 self.tris.clear();
-                for k in 0..pf.pos.len() {
-                    let mut p = pf.matrix.transform_point3(pf.pos[k]);
-                    let (mut size, mut age) = (pf.size[k], pf.age[k]);
-                    let mut way = Vec3::ZERO;
-                    if let Some(id) = pf.ids.get(k) {
-                        let find = |f: &tq::c3::PtclFrame| f.ids.iter().position(|i| i == id);
-                        if let Some(j) = find(next) {
-                            let t = frame.fract();
-                            let to = next.matrix.transform_point3(next.pos[j]);
-                            way = to - p;
-                            p = p.lerp(to, t);
-                            size += (next.size[j] - size) * t;
-                            age += (next.age[j] - age) * t;
-                        }
-                        if way == Vec3::ZERO
-                            && let Some(j) = find(last)
-                        {
-                            way = p - last.matrix.transform_point3(last.pos[j]);
-                        }
-                    }
-                    let mut p = parent.transform_point3(p * scale);
-                    if vortex
-                        && Vec2::from_angle(VORTEX_ONE.0.to_radians()).dot(p.truncate())
-                            < 0.96 * p.truncate().length()
-                    {
-                        continue;
-                    }
+                for pt in pf {
+                    let mut p = pt.pos + pt.dpos * frac;
                     if part.effect == VORTEX_SHURIKENS {
                         p += (p * Vec3::new(1.0, 1.0, 0.0)).normalize_or_zero()
-                            * (50.0 * VORTEX_SPREAD * frame.fract());
+                            * (50.0 * VORTEX_SPREAD * frac);
                     }
-                    let mut color = color;
-                    if vortex {
-                        // Their file cuts them off at full strength.
-                        color[3] *= (1.0 - crate::smoothstep(760.0, 920.0, p.truncate().length()))
-                            * (1.0 - crate::smoothstep(20.0, 22.0, frame));
-                    }
-                    let q = view.transform_point3(p);
+                    let size = pt.size + pt.dsize * frac;
+                    let age = pt.age + pt.dage * frac;
+                    let q = vp_scale.transform_point3(p);
                     // `Ptcl_Draw` turns these to the viewer about the way they fly.
-                    let way = (view * parent)
-                        .transform_vector3(way * scale)
-                        .normalize_or_zero();
-                    let up = if ptcl.along && way != Vec3::ZERO {
-                        Vec2::new(way.x, way.z)
+                    let up = if ptcl.along && pt.way != Vec3::ZERO {
+                        let way = vp_scale.transform_vector3(pt.way).normalize_or_zero();
+                        if way != Vec3::ZERO {
+                            Vec2::new(way.x, way.z)
+                        } else {
+                            Vec2::NEG_Y
+                        }
                     } else {
                         Vec2::NEG_Y
                     };
@@ -793,16 +901,15 @@ impl EffectDb {
                     let base = self.verts.len() as u32;
                     for s in 0..=seg {
                         // `Shape_Draw`'s trail grows from where it starts.
-                        let m = shape.frames[if s as f64 <= now / interval {
-                            (f_idx + n - (s % n)) % n
-                        } else {
-                            0
-                        }];
+                        let m = vp_scale
+                            * shape.frames[if s as f64 <= now / interval {
+                                (f_idx + n - (s % n)) % n
+                            } else {
+                                0
+                            }];
                         let u = s as f32 / seg as f32;
                         for (k, &pt) in line.iter().enumerate() {
-                            let q = view.transform_point3(
-                                parent.transform_point3(m.transform_point3(pt) * scale),
-                            );
+                            let q = m.transform_point3(pt);
                             let v = k as f32 / (cols - 1) as f32;
                             self.verts.push(Vertex {
                                 pos: [
@@ -831,6 +938,20 @@ impl EffectDb {
     }
 }
 
+fn def_of<'a>(defs: &'a HashMap<String, EffectDef>, name: &str) -> Option<&'a EffectDef> {
+    if name.bytes().all(|b| !b.is_ascii_uppercase()) {
+        return defs.get(name);
+    }
+    let mut buf = [0u8; 64];
+    if let Some(slice) = buf.get_mut(..name.len()) {
+        slice.copy_from_slice(name.as_bytes());
+        slice.make_ascii_lowercase();
+        defs.get(std::str::from_utf8(slice).ok()?)
+    } else {
+        defs.get(&name.to_ascii_lowercase())
+    }
+}
+
 /// The shurikens of `cyclonehandattack`. Their file has no ids to move them between frames by, as
 /// their glow does: they fly 50 a frame.
 const VORTEX_SHURIKENS: u32 = 10801;
@@ -843,16 +964,63 @@ const PALM_SUN: u32 = 13575;
 /// frame it leaves on.
 const VORTEX_ONE: (f32, f32) = (-54.4, 5.0);
 
+/// Its shurikens fly round a point 66 before the hero, in a plane that faces the viewer:
+/// laid level, at the height of a chest.
+fn vortex_fit() -> Mat4 {
+    Mat4::from_scale(Vec3::new(VORTEX_SPREAD, VORTEX_SPREAD, 1.0))
+        * Mat4::from_translation(Vec3::new(1.0, -66.0, 44.0))
+        * Mat4::from_rotation_x(-TILT_DEG.to_radians())
+}
+
+fn filter_vortex_ptcls(
+    ptcls: &[tq::c3::Ptcl],
+    fit: Mat4,
+    scale: f32,
+    one_dir: Vec2,
+    perp: Vec2,
+) -> Vec<tq::c3::Ptcl> {
+    let in_cone = |p0: Vec2, dp: Vec2| {
+        let hit = |q: Vec2| one_dir.dot(q) >= 0.95 * q.length();
+        if hit(p0) || hit(p0 + dp) {
+            return true;
+        }
+        let (y0, y1) = (perp.dot(p0), perp.dot(p0 + dp));
+        y0 * y1 < 0.0 && hit(p0 + dp * (y0 / (y0 - y1)))
+    };
+    ptcls
+        .iter()
+        .map(|ptcl| tq::c3::Ptcl {
+            row: ptcl.row,
+            along: ptcl.along,
+            frames: ptcl
+                .frames
+                .iter()
+                .map(|pf| {
+                    pf.iter()
+                        .filter_map(|pt| {
+                            let pos = fit.transform_point3(pt.pos * scale);
+                            let dpos = fit.transform_vector3(pt.dpos * scale);
+                            in_cone(pos.truncate(), dpos.truncate()).then(|| tq::c3::Particle {
+                                pos,
+                                dpos,
+                                way: fit.transform_vector3(pt.way * scale),
+                                age: pt.age,
+                                dage: pt.dage,
+                                size: pt.size * scale,
+                                dsize: pt.dsize * scale,
+                            })
+                        })
+                        .collect()
+                })
+                .collect(),
+        })
+        .collect()
+}
+
 /// What fits the art of thrown blades to where `rules::skill::Blades` has them `age` ms on.
 fn blades(name: &str, part: u32, age: f64) -> Option<Mat4> {
     if name.eq_ignore_ascii_case("cyclonehandattack") {
-        // Its shurikens fly round a point 66 before the hero, in a plane that faces the viewer:
-        // laid level, at the height of a chest.
-        return Some(
-            Mat4::from_scale(Vec3::new(VORTEX_SPREAD, VORTEX_SPREAD, 1.0))
-                * Mat4::from_translation(Vec3::new(1.0, -66.0, 44.0))
-                * Mat4::from_rotation_x(-TILT_DEG.to_radians()),
-        );
+        return Some(vortex_fit());
     }
     if name.eq_ignore_ascii_case("wsmhcxq_att") {
         // The half sun on the ground lies to the hero's side: it rises where the tiger leaps.

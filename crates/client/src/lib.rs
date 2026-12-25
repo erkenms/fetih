@@ -4885,7 +4885,7 @@ impl Game {
                 }
             } else if i >= eff_start && i < item_start {
                 let e = visible_effects[i - eff_start];
-                let first = f.counts().0;
+                let first = f.cut();
                 fx.draw(vfs, gfx, f, &e.name, e.pos, None, now);
                 // The Job Center pillar is painted into the ground. Its left edge
                 // is 43 pixels right of the portal and leans 1 pixel per 25 down.
