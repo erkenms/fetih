@@ -5905,11 +5905,9 @@ impl Game {
             self.ui
                 .revival(gfx, &mut self.hud_frame, &self.effects, left, dpi, now);
             gfx.end_window(&mut self.hud_frame, window);
-        } else if !self.hero.dead() {
-            if self.ui.prefs.kills && !self.ui.booth_active() {
-                self.kills
-                    .draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
-            }
+        } else if !self.hero.dead() && self.ui.prefs.kills && !self.ui.booth_active() {
+            self.kills
+                .draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
         }
         if self.ui.prefs.status {
             self.ui.status_line(
