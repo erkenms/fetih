@@ -406,6 +406,21 @@ impl Ui {
         }
     }
 
+    /// What the hero is still to have before it may sign up.
+    fn arena_lack(&self, mode: ArenaMode) -> Option<String> {
+        let level = self.arena.board.as_ref().map(|b| b.me.level);
+        if level.is_some_and(|level| level < rules::arena::LEVEL) {
+            let least = rules::arena::LEVEL.to_string();
+            return Some(data::text("arena_lack_level").replace("%s", &least));
+        }
+        let key = match mode {
+            ArenaMode::Team if self.team.len() < 2 => "arena_lack_team",
+            ArenaMode::Team if !self.team_is_leader() => "arena_lack_leader",
+            _ => return None,
+        };
+        Some(data::text(key).into())
+    }
+
     /// The board of the open tab.
     pub(super) fn arena_window(&mut self, pen: &mut Pen) {
         let now = self.clock;
@@ -452,7 +467,12 @@ impl Ui {
             (2562, "arena_ranking", 577.0, 407.0, SMALL),
         ] {
             let place = (at + Vec2::new(x, y), size);
-            self.word_button(pen, &key(id), place, data::text(word), Look::Up);
+            let lack = (id == 1572).then(|| self.arena_lack(mode)).flatten();
+            let (word, look) = match &lack {
+                Some(lack) => (lack.as_str(), Look::Off),
+                None => (data::text(word), Look::Up),
+            };
+            self.word_button(pen, &key(id), place, word, look);
         }
         self.arena_turn(pen, &key(1570), false, false, at + Vec2::new(449.0, 408.0));
         self.arena_turn(pen, &key(1571), false, true, at + Vec2::new(527.0, 408.0));
