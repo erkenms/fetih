@@ -406,7 +406,7 @@ impl Window {
                 let rows = control(Action::Skill(0)) - control(Action::Attack);
                 145. + ROW_STEP * rows as f32
             }
-            Tab::Bars => 362.,
+            Tab::Bars => 362. + ROW_STEP,
         };
         let size = Vec2::new(506., height);
         let at = self.at.unwrap_or((screen - size) / 2.);
@@ -738,8 +738,10 @@ impl Game {
             }
         }
         if w.tab == Tab::Bars {
-            let (label, at) = (text("settings_hold_aim"), content + Vec2::Y * 207.);
-            p.check(label, Control::HoldAim, at, prefs.hold_aim);
+            // A row of its own under the skills.
+            let row = content + Vec2::Y * (23. + (items - skills) as f32 * ROW_STEP);
+            let label = text("settings_hold_aim");
+            p.check(label, Control::HoldAim, row, prefs.hold_aim);
         }
         let bottom = at + Vec2::new(24., size.y - 43.);
         let question = match w.pending {
