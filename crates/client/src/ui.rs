@@ -3774,6 +3774,7 @@ impl Ui {
             || std::mem::take(&mut self.picking_trader)
             || std::mem::take(&mut self.picking_view)
             || self.picking_team.take().is_some()
+            || std::mem::take(&mut self.pk_open)
             || self.close_broadcast_confirm()
             || self.close_top_window()
             || self.tree.take().is_some()
@@ -3782,35 +3783,22 @@ impl Ui {
             || self.gifts.picking.take().is_some()
             || self.gifts.close()
             || self.arena.escape()
+            || self.leave_npc()
+            || self.leave_trade()
+            || self.face.take().is_some()
+            || self.leave_booth()
+            || std::mem::take(&mut self.broadcast.open)
+            || self.leave_shop()
+            || self.view_equip.take().is_some()
+            || self.leave_team()
         {
             return;
         }
-        if self.npc_dialog.is_some() {
-            self.close_npc_dialog();
-            self.npc_replies.push((net::CLOSE_OPTION, String::new()));
-        } else if self.trade.is_some() {
-            self.close_trade();
-            self.trade_acts.push(TradeAct::Cancel);
-        } else if self.face_open() {
-            self.close_face();
-        } else if self.booth_visible() {
-            self.dismiss_booth_window();
-        } else if self.broadcast.open {
-            self.broadcast.open = false;
-        } else if self.shop_open() {
-            self.close_shop();
-        } else if self.view_equip.take().is_some() {
-            // Closes inspected player's equipment window.
-        } else if std::mem::take(&mut self.team_open) {
-            self.team_settings = false;
-        } else {
-            self.exit = !(std::mem::take(&mut self.subclass)
-                || std::mem::take(&mut self.quest)
-                || std::mem::take(&mut self.pk_open)
-                || self.close_top_pm()
-                || self.sheet.take().is_some()
-                || std::mem::take(&mut self.bag));
-        }
+        self.exit = !(std::mem::take(&mut self.subclass)
+            || std::mem::take(&mut self.quest)
+            || self.close_top_pm()
+            || self.sheet.take().is_some()
+            || std::mem::take(&mut self.bag));
     }
 
     /// Closes the window that lies over the others. A shop's and a bank's bag goes with them.
@@ -3820,19 +3808,65 @@ impl Ui {
             "0-131" => self.sheet.take().is_some(),
             "0-153" => !trading && std::mem::take(&mut self.bag),
             "0-258" => self.view_equip.take().is_some(),
-            "0-141" => {
-                self.team_settings = false;
-                std::mem::take(&mut self.team_open)
-            }
+            "0-141" => self.leave_team(),
+            "0-137" => self.leave_trade(),
+            "0-152" | "0-bank" | "0-426" | breed::WINDOW => self.leave_shop(),
+            booth::WINDOW_KEY => self.leave_booth(),
+            broadcast::WINDOW_KEY => std::mem::take(&mut self.broadcast.open),
+            "0-212" => self.face.take().is_some(),
+            "0-gift" => self.gifts.close(),
             "0-noble" => self.nobility.page.take().is_some(),
             "0-594" => std::mem::take(&mut self.subclass),
             "0-quest" => std::mem::take(&mut self.quest),
-            "0-402" => self.arena.escape(),
+            "0-402" | "arena ranking" | "arena score" | "arena result" => self.arena.escape(),
+            "npc" => self.leave_npc(),
             "tree" => self.tree.take().is_some(),
             "path" => self.close_path(),
             "pm" => self.close_top_pm(),
             _ => false,
         })
+    }
+
+    /// The window `name`, opened again while a part of it still showed, goes over the others.
+    fn raise(&mut self, name: &str) {
+        self.stack.retain(|&other| other != name);
+    }
+
+    fn leave_npc(&mut self) -> bool {
+        let open = self.npc_dialog.is_some();
+        if open {
+            self.close_npc_dialog();
+            self.npc_replies.push((net::CLOSE_OPTION, String::new()));
+        }
+        open
+    }
+
+    fn leave_trade(&mut self) -> bool {
+        let open = self.trade.is_some();
+        if open {
+            self.close_trade();
+            self.trade_acts.push(TradeAct::Cancel);
+        }
+        open
+    }
+
+    fn leave_booth(&mut self) -> bool {
+        let open = self.booth_visible();
+        if open {
+            self.dismiss_booth_window();
+        }
+        open
+    }
+
+    fn leave_shop(&mut self) -> bool {
+        let open = self.shop_open();
+        self.close_shop();
+        open
+    }
+
+    fn leave_team(&mut self) -> bool {
+        self.team_settings = false;
+        std::mem::take(&mut self.team_open)
     }
 
     /// Enter answers the open question, or goes to chat when none is open.
@@ -7391,14 +7425,11 @@ impl Ui {
                 "152-1551" => shop.page = (shop.page + 1).min(shop.pages.len().max(1) - 1),
                 _ => shop.selling = !shop.selling,
             },
-            "173-1180" => {
-                self.close_npc_dialog();
-                self.npc_replies.push((net::CLOSE_OPTION, String::new()));
-            }
+            "173-1180" => drop(self.leave_npc()),
             "173-1549" => self.submit_npc_input(),
             "130-1503" => return self.toggle_status(),
             "130-1006" => self.pk_open = !self.pk_open,
-            "130-1024" => self.pm.list_open = !self.pm.list_open,
+            "130-1024" => self.toggle_contacts(),
             "191-0" | "191-1" | "191-2" | "191-3" => {
                 self.pk_open = false;
                 return Hit::PkMode(PK_MODES[usize::from(key.as_bytes()[4] - b'0')].0);
@@ -7428,10 +7459,7 @@ impl Ui {
                     self.trade_acts.push(TradeAct::Agree(t.revision));
                 }
             }
-            "137-1571" | "137-1138" if self.trade.is_some() => {
-                self.close_trade();
-                self.trade_acts.push(TradeAct::Cancel);
-            }
+            "137-1571" | "137-1138" => drop(self.leave_trade()),
             "130-1011" | "141-1642" => {
                 self.team_open = key == "130-1011" && !self.team_open;
                 if !self.team_open {
