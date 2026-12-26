@@ -108,6 +108,14 @@ impl C3 {
             shapes,
         })
     }
+
+    /// How many frames its longest part plays, one at least.
+    pub fn frames(&self) -> usize {
+        let motions = self.motions.iter().map(|m| m.frames as usize);
+        let ptcls = self.ptcls.iter().map(|p| p.frames.len());
+        let shapes = self.shapes.iter().map(|s| s.frames.len());
+        motions.chain(ptcls).chain(shapes).fold(1, usize::max)
+    }
 }
 
 impl Motion {

@@ -66,11 +66,6 @@ pub struct Cell {
     pub altitude: i16,
 }
 
-pub struct Portal {
-    pub x: i32,
-    pub y: i32,
-}
-
 pub struct Terrain {
     pub scene: String,
     pub x: i32,
@@ -106,7 +101,6 @@ pub struct DMap {
     pub width: u32,
     pub height: u32,
     pub cells: Vec<Cell>,
-    pub portals: Vec<Portal>,
     pub terrains: Vec<Terrain>,
     pub covers: Vec<Cover>,
     pub effects: Vec<MapEffect>,
@@ -189,16 +183,8 @@ impl DMap {
             }));
             at += width as usize * 6 + 4;
         }
-        let portal_count = u32_at(d, at)?;
-        at += 4;
-        let mut portals = Vec::with_capacity(portal_count as usize);
-        for _ in 0..portal_count {
-            portals.push(Portal {
-                x: i32_at(d, at)?,
-                y: i32_at(d, at + 4)?,
-            });
-            at += 12;
-        }
+        let portals = u32_at(d, at)? as usize;
+        at += 4 + 12 * portals;
         let (mut terrains, mut covers, mut effects) = (Vec::new(), Vec::new(), Vec::new());
         let objects = u32_at(d, at)?;
         at += 4;
@@ -271,7 +257,6 @@ impl DMap {
             width,
             height,
             cells,
-            portals,
             terrains,
             covers,
             effects,
@@ -390,21 +375,10 @@ impl AniTable {
         let mut buf = String::with_capacity(total_bytes / 2);
         let mut frames = Vec::new();
         let mut raw_sections: Vec<AniSection> = Vec::new();
-        let mut line_buf = String::new();
 
         for &d in files {
             let mut cur: Option<usize> = None;
-            for raw in d.split(|&b| b == b'\n') {
-                let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
-                let line: &str = if raw.is_ascii() {
-                    // SAFETY: ASCII is valid UTF-8.
-                    unsafe { std::str::from_utf8_unchecked(raw) }
-                } else {
-                    line_buf.clear();
-                    line_buf.extend(raw.iter().map(|&b| b as char));
-                    &line_buf
-                };
-                let line = line.trim();
+            crate::lines(d, |line| {
                 if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
                     let name_start = buf.len() as u32;
                     for b in name.bytes() {
@@ -434,7 +408,7 @@ impl AniTable {
                             raw_sections[idx].frame_count.saturating_add(1);
                     }
                 }
-            }
+            });
         }
         // Stable sort by section name; keep the last entry for duplicate section names
         // (matching `HashMap::extend` / overwrite semantics).
@@ -594,7 +568,6 @@ mod tests {
                     };
                     (w * h) as usize
                 ],
-                portals: Vec::new(),
                 terrains: Vec::new(),
                 covers: Vec::new(),
                 effects: Vec::new(),

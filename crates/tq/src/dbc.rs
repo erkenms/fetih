@@ -20,33 +20,34 @@ use crate::{cstr, ini, u32_at};
 pub struct PathTable {
     data: Vec<u8>,
     entries: Vec<(u64, u32)>,
-    extra: HashMap<u64, String>,
+}
+
+/// An `RSDB` table's keys with where their strings are, and where its strings begin.
+fn index(data: &[u8], wide_keys: bool) -> Result<(Vec<(u64, u32)>, usize)> {
+    if !data.starts_with(b"RSDB") {
+        bail!("not an RSDB table");
+    }
+    let count = u32_at(data, 4)? as usize;
+    let pair = if wide_keys { 12 } else { 8 };
+    let end = 8 + count * pair;
+    if data.len() < end {
+        bail!("short RSDB table");
+    }
+    let entry = |i| {
+        let at = 8 + i * pair;
+        let mut key = u64::from(u32_at(data, at)?);
+        if wide_keys {
+            key |= u64::from(u32_at(data, at + 4)?) << 32;
+        }
+        Ok((key, u32_at(data, at + pair - 4)?))
+    };
+    Ok(((0..count).map(entry).collect::<Result<_>>()?, end))
 }
 
 impl PathTable {
     pub fn parse(mut data: Vec<u8>, wide_keys: bool) -> Result<Self> {
-        if !data.starts_with(b"RSDB") {
-            bail!("not an RSDB table");
-        }
-        let count = u32_at(&data, 4)? as usize;
-        let pair = if wide_keys { 12 } else { 8 };
-        let table_end = 8 + count * pair;
-        if data.len() < table_end {
-            bail!("short RSDB table");
-        }
-        let mut entries = Vec::with_capacity(count);
-        for i in 0..count {
-            let at = 8 + i * pair;
-            let key = if wide_keys {
-                u32_at(&data, at)? as u64 | (u32_at(&data, at + 4)? as u64) << 32
-            } else {
-                u32_at(&data, at)? as u64
-            };
-            let off = u32_at(&data, at + pair - 4)?;
-            entries.push((key, off));
-        }
+        let (mut entries, string_base) = index(&data, wide_keys)?;
         // Keep only the string pool tail so the index bytes aren't duplicated in memory.
-        let string_base = table_end;
         data.drain(..string_base);
         // Ensure valid UTF-8 in-place so lookups return `&str` without allocating.
         for b in &mut data {
@@ -71,47 +72,22 @@ impl PathTable {
         entries.truncate(write);
         entries.shrink_to_fit();
         data.shrink_to_fit();
-        Ok(Self {
-            data,
-            entries,
-            extra: HashMap::new(),
-        })
+        Ok(Self { data, entries })
     }
 
     pub fn get(&self, key: &u64) -> Option<&str> {
-        if let Some(s) = self.extra.get(key) {
-            return Some(s.as_str());
-        }
         let i = self.entries.binary_search_by_key(key, |&(k, _)| k).ok()?;
         let start = self.entries[i].1 as usize;
         let tail = self.data.get(start..)?;
         let end = tail.iter().position(|&b| b == 0).unwrap_or(tail.len());
         std::str::from_utf8(&tail[..end]).ok()
     }
-
-    pub fn insert(&mut self, key: u64, value: String) {
-        self.extra.insert(key, value);
-    }
 }
 
 pub fn paths(data: &[u8], wide_keys: bool) -> Result<HashMap<u64, String>> {
-    if !data.starts_with(b"RSDB") {
-        bail!("not an RSDB table");
-    }
-    let count = u32_at(data, 4)? as usize;
-    let pair = if wide_keys { 12 } else { 8 };
-    let mut out = HashMap::with_capacity(count);
-    for i in 0..count {
-        let at = 8 + i * pair;
-        let key = if wide_keys {
-            u32_at(data, at)? as u64 | (u32_at(data, at + 4)? as u64) << 32
-        } else {
-            u32_at(data, at)? as u64
-        };
-        let off = u32_at(data, at + pair - 4)? as usize;
-        out.insert(key, cstr(data.get(off..).unwrap_or_default()));
-    }
-    Ok(out)
+    let (entries, _) = index(data, wide_keys)?;
+    let path = |at: u32| cstr(data.get(at as usize..).unwrap_or_default());
+    Ok(entries.into_iter().map(|(k, at)| (k, path(at))).collect())
 }
 
 #[derive(Clone, Copy)]

@@ -401,24 +401,10 @@ impl EffectDb {
         let loop_gap = def.loop_interval as f64;
         let mut active_ms = 0.0f64;
         for part in &def.parts {
-            let c3 = self.scratch.cache.entry(part.effect).or_insert_with(|| {
-                let path = self.objects.get(&(part.effect as u64))?;
-                let bytes = vfs.read(path)?;
-                C3::parse(&bytes).ok()
-            });
-            let Some(c3) = c3.as_ref() else {
+            let Some(c3) = model(&mut self.scratch.cache, &self.objects, vfs, part.effect) else {
                 continue;
             };
-            let frames = c3
-                .motions
-                .iter()
-                .map(|m| m.frames as usize)
-                .chain(c3.ptcls.iter().map(|p| p.frames.len()))
-                .chain(c3.shapes.iter().map(|s| s.frames.len()))
-                .max()
-                .unwrap_or(1)
-                .max(1);
-            active_ms = active_ms.max(frames as f64 * interval);
+            active_ms = active_ms.max(c3.frames() as f64 * interval);
         }
         (active_ms > 0.0).then_some(active_ms + loop_gap)
     }
@@ -428,12 +414,8 @@ impl EffectDb {
         let def = def_of(&self.defs, name)?;
         let interval = def.frame_interval.max(1) as f64;
         let part = def.parts.first()?;
-        let c3 = self.scratch.cache.entry(part.effect).or_insert_with(|| {
-            let path = self.objects.get(&(part.effect as u64))?;
-            let bytes = vfs.read(path)?;
-            C3::parse(&bytes).ok()
-        });
-        let motion = c3.as_ref()?.motions.first()?;
+        let c3 = model(&mut self.scratch.cache, &self.objects, vfs, part.effect)?;
+        let motion = c3.motions.first()?;
         let frame = (age / interval).max(0.0) as f32;
         let mut pose = Vec::new();
         motion.pose(frame, &mut pose);
@@ -569,24 +551,10 @@ impl EffectDb {
             };
             let tex = worded(tex);
             gfx.texture_size(tex);
-            let c3 = self.scratch.cache.entry(part.effect).or_insert_with(|| {
-                let path = self.objects.get(&(part.effect as u64))?;
-                let bytes = vfs.read(path)?;
-                C3::parse(&bytes).ok()
-            });
-            let Some(c3) = c3.as_ref() else {
+            let Some(c3) = model(&mut self.scratch.cache, &self.objects, vfs, part.effect) else {
                 continue;
             };
-            let frames = c3
-                .motions
-                .iter()
-                .map(|m| m.frames as usize)
-                .chain(c3.ptcls.iter().map(|p| p.frames.len()))
-                .chain(c3.shapes.iter().map(|s| s.frames.len()))
-                .max()
-                .unwrap_or(1)
-                .max(1);
-            let active_ms = frames as f64 * interval;
+            let active_ms = c3.frames() as f64 * interval;
             if !ways.iter().any(|&(t, _)| t >= 0.0 && t < active_ms) {
                 continue;
             }
@@ -867,24 +835,10 @@ fn draw_parts(
         };
         let tex = worded(tex);
         gfx.texture_size(tex);
-        let c3 = scratch.cache.entry(part.effect).or_insert_with(|| {
-            let path = objects.get(&(part.effect as u64))?;
-            let bytes = vfs.read(path)?;
-            C3::parse(&bytes).ok()
-        });
-        let Some(c3) = c3.as_ref() else {
+        let Some(c3) = model(&mut scratch.cache, objects, vfs, part.effect) else {
             continue;
         };
-        let frames = c3
-            .motions
-            .iter()
-            .map(|m| m.frames as usize)
-            .chain(c3.ptcls.iter().map(|p| p.frames.len()))
-            .chain(c3.shapes.iter().map(|s| s.frames.len()))
-            .max()
-            .unwrap_or(1)
-            .max(1);
-        let active_ms = frames as f64 * interval;
+        let active_ms = c3.frames() as f64 * interval;
         let t = if repeat {
             now % (active_ms + loop_gap)
         } else {
@@ -1097,6 +1051,20 @@ fn draw_parts(
             f.effect(tex, blend, clamp_uv, depth, &scratch.verts, &scratch.tris);
         }
     }
+}
+
+/// A part's model, read the first time it is asked for.
+fn model<'a>(
+    cache: &'a mut HashMap<u32, Option<C3>>,
+    objects: &HashMap<u64, String>,
+    vfs: &Vfs,
+    part: u32,
+) -> Option<&'a C3> {
+    let model = cache.entry(part).or_insert_with(|| {
+        let bytes = vfs.read(objects.get(&u64::from(part))?)?;
+        C3::parse(&bytes).ok()
+    });
+    model.as_ref()
 }
 
 fn def_of<'a>(defs: &'a HashMap<String, EffectDef>, name: &str) -> Option<&'a EffectDef> {

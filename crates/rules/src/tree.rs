@@ -336,7 +336,7 @@ pub fn class_skills(profession: u8) -> Vec<u32> {
     let mut own: Vec<usize> = (0..t.nodes.len())
         .filter(|&i| hops[i] != usize::MAX && skill_of(i).is_some())
         .collect();
-    let path = |i: usize| t.nodes[i].owner % 10 != 0;
+    let path = |i: usize| !t.nodes[i].owner.is_multiple_of(10);
     own.sort_by_key(|&i| (!path(i), hops[i]));
     own.into_iter().filter_map(skill_of).collect()
 }
