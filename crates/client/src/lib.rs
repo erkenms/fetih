@@ -5777,7 +5777,7 @@ impl Game {
                     draw_monster_tag(gfx, &mut self.ui_frame, m);
                 }
             }
-            // NPC names always show above their heads in yellow; booths show their number.
+            // Booths show their number.
             for n in &self.online.npcs {
                 if let Some(num) = n.booth {
                     // Original Conquer booth signboard (`CPlayer::ShowBoothNumber`, `ini/booth.ini`).
@@ -5808,12 +5808,6 @@ impl Game {
                             }
                         }
                     }
-                    continue;
-                }
-                let head = to_screen(n.pos - Vec2::new(0.0, n.ground + n.height));
-                if on_screen(head) {
-                    let yellow = [0xffffff00, 0xff000000];
-                    role_name(gfx, &mut self.ui_frame, &n.name, yellow, name_top(head));
                 }
             }
             for i in 0..self.online.peers.len() {
@@ -5864,6 +5858,14 @@ impl Game {
             }
             if hovered_role != Some(Unit::Hero) {
                 draw_hero_tag(gfx, &mut self.ui_frame, Unit::Hero, false);
+            }
+            // NPC names always show above their heads in yellow, over the heroes' own.
+            for n in self.online.npcs.iter().filter(|n| n.booth.is_none()) {
+                let head = to_screen(n.pos - Vec2::new(0.0, n.ground + n.height));
+                if on_screen(head) {
+                    let yellow = [0xffffff00, 0xff000000];
+                    role_name(gfx, &mut self.ui_frame, &n.name, yellow, name_top(head));
+                }
             }
             let king = self
                 .king
