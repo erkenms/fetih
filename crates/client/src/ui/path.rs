@@ -446,6 +446,13 @@ impl Ui {
         }
     }
 
+    /// Says the open menu in the language set now.
+    pub(super) fn relang_path(&mut self) {
+        if let Some(menu) = &mut self.path.menu {
+            menu.groups = groups(menu.maps[menu.shown]);
+        }
+    }
+
     /// Shuts the menu; false if it wasn't open.
     pub(super) fn close_path(&mut self) -> bool {
         self.path.menu.take().is_some()

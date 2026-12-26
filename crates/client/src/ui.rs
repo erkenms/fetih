@@ -4899,6 +4899,18 @@ impl Ui {
         self.shop_bag = opened;
     }
 
+    /// Says in the language set now what the open windows keep the names of, `keeper` naming
+    /// a shop's.
+    pub fn relang(&mut self, keeper: impl Fn(u32) -> Option<String>) {
+        crate::skill::relang(&mut self.magics);
+        self.relang_path();
+        if let Some(shop) = &mut self.shop
+            && let Some(name) = keeper(shop.npc)
+        {
+            shop.name = name;
+        }
+    }
+
     /// Whether the shop or bank about to open counts as opening the bag: one already open
     /// passes on its claim.
     fn npc_opens_bag(&mut self) -> bool {
