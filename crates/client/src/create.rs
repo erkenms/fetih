@@ -642,7 +642,8 @@ impl Creation {
             }
             if i == self.chosen {
                 let dx = if i == PIRATE { -10.0 } else { -50.0 };
-                let at = Vec2::new(x + dx, r.rect[1]);
+                // Scrolled away from, its name stays at the edge it left by.
+                let at = Vec2::new((x + dx).clamp(left + 26., right - 282.), r.rect[1]);
                 pen.stretch("art/hero_name.png", [at.x - 6., at.y - 6., 268., 46.], lit);
                 let name = data::text(&format!("role_{}", r.key));
                 let ink = [NAME_INK[0], NAME_INK[1], NAME_INK[2], lit];
