@@ -2899,6 +2899,7 @@ impl Ui {
         world: &World,
         hero: &Hero,
         cards: Option<Vec<cards::Card>>,
+        shield: u32,
         effects: &mut crate::effect::EffectDb,
         models: (&Vfs, &RoleDb),
         figure: impl FnOnce(&mut Gfx, &mut Frame, &mut crate::effect::EffectDb, Vec2, bool),
@@ -2979,7 +2980,8 @@ impl Ui {
         });
         // Over the rows.
         self.orbs.update(
-            hero.hp as f32 / stats.max_hp.max(1) as f32,
+            (hero.hp, stats.max_hp),
+            shield,
             hero.mp as f32 / stats.max_mp.max(1) as f32,
             now,
         );

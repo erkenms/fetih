@@ -5575,6 +5575,8 @@ impl Game {
         let (model, alt_model, peer_model) =
             (&mut self.model, &mut self.alt_model, &mut self.peer_model);
         let cards = (!self.hero.dead()).then(|| ui::cards::of(&self.status, now));
+        let shield = self.status.barrier(now).filter(|_| !self.hero.dead());
+        let shield = shield.unwrap_or(0);
         let figure = |gfx: &mut Gfx,
                       f: &mut Frame,
                       effects: &mut effect::EffectDb,
@@ -5598,6 +5600,7 @@ impl Game {
             &self.world,
             &self.hero,
             cards,
+            shield,
             effects,
             (&self.vfs, &self.db),
             figure,

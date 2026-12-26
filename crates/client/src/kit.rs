@@ -456,6 +456,37 @@ impl OrbFluid {
     }
 }
 
+/// AzureShield's water, which a shield over life is made of.
+const SHIELD_WATER: &str = "c3/effect/other/sscs_htsd_app/13.dds";
+
+/// The shield over life: a crescent as wide as it was big when cast, against full life, which
+/// blows then narrow.
+#[derive(Default)]
+struct OrbShield {
+    left: u32,
+    /// How wide a point of it is.
+    point: f32,
+    width: f32,
+    /// 1 while it holds, more just after a cast or a blow, and none once it's gone.
+    glow: f32,
+}
+
+impl OrbShield {
+    fn update(&mut self, left: u32, max_hp: u32, dt: f32) {
+        if left > self.left {
+            let share = left as f32 / max_hp.max(1) as f32;
+            self.point = (0.26 + 0.6 * share.min(1.0)) / left as f32;
+            self.glow = 2.0;
+        } else if left < self.left {
+            self.glow = self.glow.max(1.7);
+        }
+        self.left = left;
+        let holds = if left > 0 { 1.0 } else { 0.0 };
+        self.width += (left as f32 * self.point - self.width) * (1.0 - (-7.0 * dt).exp());
+        self.glow += (holds - self.glow) * (1.0 - (-4.0 * dt).exp());
+    }
+}
+
 /// Life and mana globes, shaded on the GPU (`fs_orb`), each in our own ring, lit and casting
 /// its shadow.
 pub struct Orbs {
@@ -463,6 +494,7 @@ pub struct Orbs {
     art: Option<std::thread::JoinHandle<[Rgba; 2]>>,
     life: OrbFluid,
     mana: OrbFluid,
+    shield: OrbShield,
     last_ms: Option<f64>,
 }
 
@@ -479,6 +511,7 @@ impl Orbs {
             },
             life: OrbFluid::new(),
             mana: OrbFluid::new(),
+            shield: OrbShield::default(),
             last_ms: None,
         })
     }
@@ -498,13 +531,14 @@ impl Orbs {
         [light_brass(&ring), brass_shadow(&ring)]
     }
 
-    /// Moves both liquids on to `now` (ms).
-    pub fn update(&mut self, hp_ratio: f32, mp_ratio: f32, now: f64) {
+    /// Moves both liquids and the shield on to `now` (ms).
+    pub fn update(&mut self, (hp, max_hp): (u32, u32), shield: u32, mp_ratio: f32, now: f64) {
         let dt = self
             .last_ms
             .map_or(0.0, |prev| ((now - prev) / 1000.0) as f32);
         self.last_ms = Some(now);
-        self.life.update(hp_ratio, dt);
+        self.life.update(hp as f32 / max_hp.max(1) as f32, dt);
+        self.shield.update(shield, max_hp, dt.clamp(0.0, 0.1));
         self.mana.update(mp_ratio, dt);
     }
 
@@ -571,6 +605,15 @@ impl Orbs {
             WHOLE,
             WHITE,
         );
+        let shield = &self.shield;
+        if !mana && shield.glow > 0.01 && pen.gfx.texture_size(SHIELD_WATER).is_some() {
+            pen.f.orb_shield(
+                SHIELD_WATER,
+                at + HOLE_CENTRE * ORB_SIDE - Vec2::splat(r),
+                Vec2::splat(2.0 * r),
+                [shield.width, t, shield.glow],
+            );
+        }
         pen.f.quad("orb ring", at, size, WHOLE, WHITE);
     }
 }

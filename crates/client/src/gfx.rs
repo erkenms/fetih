@@ -82,6 +82,7 @@ enum Kind {
     Reflection,
     Sprite,
     Orb,
+    OrbShield,
     XpLiquid,
     Shadow,
     Silhouette,
@@ -452,6 +453,21 @@ impl Frame {
     pub fn orb(&mut self, pos: Vec2, size: Vec2, params: [f32; 4]) {
         let quad = tinted(corners(pos, size), [-1.0, -1.0, 1.0, 1.0], params);
         self.quads_of(Kind::Orb, "white", quad);
+    }
+
+    /// A crescent of `texture` in an orb's right side (`fs_orb_shield`): `params` is `[width,
+    /// time, glow]`, a glow over 1 a flash.
+    pub fn orb_shield(
+        &mut self,
+        texture: &str,
+        pos: Vec2,
+        size: Vec2,
+        [width, time, glow]: [f32; 3],
+    ) {
+        let params = [width, time, glow, 1.0];
+        let quad = tinted(corners(pos, size), [-1.0, -1.0, 1.0, 1.0], params);
+        self.quads_of(Kind::OrbShield, texture, quad);
+        self.draws.last_mut().unwrap().clamp_uv = false;
     }
 
     pub fn xp_liquid(&mut self, pos: Vec2, size: Vec2, ratio: f32, time: f32) {
@@ -1248,6 +1264,7 @@ impl Pipelines {
         for (kind, fs, blend) in [
             (Kind::Sprite, "fs_sprite", over),
             (Kind::Orb, "fs_orb", over),
+            (Kind::OrbShield, "fs_orb_shield", over),
             (Kind::Soft, "fs_soft", over),
             (Kind::SoftAdd, "fs_soft", additive),
             (
@@ -1350,6 +1367,7 @@ impl Pipelines {
             (Kind::OutlineFriend, "fs_outline_friend", over, Always),
             (Kind::OpaqueCut, "fs_opaque_cut", None, Less),
             (Kind::Orb, "fs_orb", over, Always),
+            (Kind::OrbShield, "fs_orb_shield", over, Always),
             (Kind::XpLiquid, "fs_xp_liquid", over, Always),
         ] {
             let how = How {
@@ -3005,8 +3023,8 @@ impl Gfx {
         let ground = frame.ground.filter(|_| water).unwrap_or(0);
         let ground = ground.min(frame.draws.len());
         let flat = |d: &Draw| {
-            use Kind::{Orb, Soft, SoftAdd, Sprite, XpLiquid};
-            matches!(d.kind, Sprite | Orb | XpLiquid | Soft | SoftAdd)
+            use Kind::{Orb, OrbShield, Soft, SoftAdd, Sprite, XpLiquid};
+            matches!(d.kind, Sprite | Orb | OrbShield | XpLiquid | Soft | SoftAdd)
         };
         let ground_2d = water && frame.draws[..ground].iter().all(flat);
         let at = (camera.origin * camera.scale).round().as_ivec2();
@@ -5806,6 +5824,48 @@ fn fs_orb(i: Out) -> @location(0) vec4<f32> {
     col = max(col + vec3<f32>(bayer / 56.0), vec3<f32>(0.0));
 
     return vec4<f32>(col, mask);
+}
+
+@fragment
+fn fs_orb_shield(i: Out) -> @location(0) vec4<f32> {
+    let p = i.uv;
+    let d = length(p);
+    let t = i.color.g;
+    let glow = min(i.color.b, 1.0);
+    let flash = max(i.color.b - 1.0, 0.0);
+
+    // Two sheets of the skill's water run up the globe, the far one bending the near one.
+    let s = sqrt(max(1.0 - p.y * p.y, 0.0001));
+    let globe = vec2<f32>(asin(clamp(p.x / s, -1.0, 1.0)), asin(clamp(p.y, -1.0, 1.0)));
+    let far = textureSample(tex, smp, globe * vec2<f32>(0.36, 0.34) + vec2<f32>(-t * 0.021, t * 0.050));
+    let bend = (far.a - 0.4) * 0.10;
+    let near = textureSample(tex, smp, globe * vec2<f32>(0.52, 0.50) + vec2<f32>(t * 0.017, t * 0.105) + bend);
+
+    // How far inside the crescent, from its inner edge, a meridian of the globe.
+    let k = 1.0 - i.color.r;
+    let lean = k * p.y / s;
+    let inside = (p.x - k * s) / sqrt(1.0 + lean * lean) + (near.a - 0.4) * 0.025;
+    let body = smoothstep(-0.012, 0.012, inside);
+
+    let web = smoothstep(0.35, 0.95, near.a * 0.75 + far.a * 0.40);
+    var col = mix(vec3<f32>(0.001, 0.022, 0.10), vec3<f32>(0.004, 0.20, 0.50), smoothstep(0.1, 0.7, far.a));
+    col += near.rgb * vec3<f32>(0.4, 1.25, 0.9) * near.a * 0.75;
+    col += vec3<f32>(0.30, 0.86, 1.0) * web * web;
+    // Lit from within along the glass, which darkens where it turns under the brass.
+    col *= 0.75 + 0.55 * smoothstep(0.55, 0.88, d) - 0.55 * smoothstep(0.88, 1.0, d);
+
+    // Its edge burns, and lights the liquid beside it.
+    let tips = smoothstep(1.0, 0.84, abs(p.y));
+    let edge = min(exp(-abs(inside) / 0.022) * tips * (0.65 + 0.6 * near.a), 1.0);
+    col = mix(col, vec3<f32>(0.55, 0.96, 1.0), edge * 0.9);
+    col += vec3<f32>(0.40, 0.85, 1.0) * flash * (0.10 + 0.9 * web);
+    let spill = exp(-max(-inside, 0.0) / 0.085) * tips * (0.34 + 0.4 * flash);
+    let solid = max(body, edge);
+    let a = max(solid, spill);
+    col = mix(vec3<f32>(0.02, 0.50, 0.95), col, solid / max(a, 0.001));
+    let aa = max(fwidth(d), 0.012);
+    let mask = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, d);
+    return vec4<f32>(col, a * mask * glow);
 }
 
 @fragment
