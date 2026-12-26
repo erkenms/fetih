@@ -32,6 +32,8 @@ pub(super) struct BreedUi {
     /// The bag slots put in, and their stacks.
     major: Option<(usize, Stack)>,
     minor: Option<(usize, Stack)>,
+    /// Breeding for the new breed or the major's own, once the player agrees.
+    ask: Option<bool>,
     won_at: Option<f64>,
 }
 
@@ -117,6 +119,14 @@ impl Ui {
         }
     }
 
+    pub(super) fn asking_to_breed(&self) -> bool {
+        self.breed.as_ref().is_some_and(|b| b.ask.is_some())
+    }
+
+    pub(super) fn cancel_breed(&mut self) -> bool {
+        (self.breed.as_mut()).is_some_and(|b| b.ask.take().is_some())
+    }
+
     pub(super) fn breed_click(&mut self, key: &str) {
         match key {
             "breed-close" => self.close_shop(),
@@ -131,8 +141,17 @@ impl Ui {
                 }
             }
             "breed-original" | "breed-new" => {
-                let new = key == "breed-new";
-                if let [Some(major), Some(minor)] = self.breed_steeds()
+                if let Some(b) = &mut self.breed {
+                    b.ask = Some(key == "breed-new");
+                }
+            }
+            "breed-cancel" => {
+                self.cancel_breed();
+            }
+            "breed-ok" => {
+                let new = self.breed.as_mut().and_then(|b| b.ask.take());
+                if let Some(new) = new
+                    && let [Some(major), Some(minor)] = self.breed_steeds()
                     && steed::breed(major.1, minor.1, new).is_some()
                 {
                     self.breed_ask = Some((major, minor, new));
@@ -244,7 +263,10 @@ impl Ui {
         let steeds = self.breed_steeds();
         let Some(b) = &mut self.breed else { return };
         [b.major, b.minor] = steeds;
-        let won_at = b.won_at;
+        if steeds.contains(&None) {
+            b.ask = None;
+        }
+        let (won_at, asking) = (b.won_at, b.ask.is_some());
         let steeds = steeds.map(|put| put.map(|(_, stack)| stack));
         let previews = Self::breed_previews_of(steeds);
         let Some(at) = self.at(WINDOW) else { return };
@@ -304,6 +326,13 @@ impl Ui {
             } else if let Some(b) = &mut self.breed {
                 b.won_at = None;
             }
+        }
+        if let ([Some(major), Some(minor)], true) = (steeds, asking) {
+            let name = |s: Stack| data::get().item(s.id).map_or("", |i| i.name.as_str());
+            let ask = data::text("breed_ask")
+                .replacen("%s", name(minor), 1)
+                .replacen("%s", name(major), 1);
+            self.confirm(pen, WINDOW, &ask, ["breed-ok", "breed-cancel"]);
         }
     }
 }
