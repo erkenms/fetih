@@ -791,72 +791,14 @@ impl Plant {
         t: f64,
         storm: f32,
     ) -> u32 {
-        use Foliage::*;
-        let (cols, rows, free, give, rate) = match self.foliage {
-            Tree => (7, 6, 0.72, 0.013, 2.2),
-            Bare => (3, 5, 0.72, 0.004, 1.9),
-            Willow => (8, 6, 0.94, 0.026, 2.5),
-            Palm => (6, 6, 0.66, 0.021, 2.8),
-            Grass => (4, 4, 0.86, 0.095, 5.8),
-            Flower => (3, 3, 0.86, 0.045, 4.2),
-        };
-        let foot = pos + self.root;
-        let seed = hash(foot.x as u32, foot.y as u32) as f64;
-        let phase = seed * std::f64::consts::TAU;
-        let pressure = breeze(foot, t) + 0.45 * storm;
-        let spring = t * rate * (0.88 + 0.24 * seed) + phase;
-        let push = 0.68 * pressure + (0.08 + 0.24 * pressure) * spring.sin() as f32;
-        let rustle = 0.12 + 0.88 * pressure;
-        let (pos, size) = f.snap_rect(pos, size);
-        let height = self.root.y.clamp(1.0, size.y);
-        let reach = height * give;
-        // The last strip holds the painted ground and shadow still, whatever the padding.
-        let hinge = height * free;
-        f.grid(texture, cols, rows, |x, y| {
-            let down = y as f32 / (rows - 1) as f32;
-            let at = Vec2::new(
-                size.x * x as f32 / cols as f32,
-                if y == rows { size.y } else { hinge * down },
-            );
-            let mut v = Vertex {
-                pos: (pos + at).extend(0.0).to_array(),
-                uv: (at / size).to_array(),
-                color: [1.0; 4],
-            };
-            if y >= rows - 1 {
-                return v;
-            }
-            let up = 1.0 - down;
-            let side = ((at.x - self.root.x) / height).clamp(-0.6, 0.6);
-            // A ripple crosses neighbouring branches. The ends catch more wind than the fork.
-            let ripple = (spring * 1.83 - (side * 6.0 + up * 2.1) as f64).sin() as f32;
-            let flutter = (t * 7.7 + phase - (side * 12.0 - up * 5.0) as f64).sin() as f32;
-            let wave = rustle * (0.28 * ripple + 0.12 * flutter);
-            let edge = smooth(0.06, 0.44, side.abs());
-            let (bend, tip, tilt) = match self.foliage {
-                Tree | Bare => (
-                    up * up,
-                    smooth(0.0, 0.55, up) * (0.35 * up + 0.65 * edge),
-                    side,
-                ),
-                Palm => (up * up, smooth(0.0, 0.5, up) * (0.4 * up + edge), side),
-                // Hanging branches bend from the crown down, clear of the trunk.
-                Willow => {
-                    let strand = edge * down * down;
-                    (0.4 * up * up + strand, strand + 0.2 * up, 0.15 * side)
-                }
-                Grass | Flower => (up * up, up * up * 0.6, 0.25 * side),
-            };
-            let flick = tip * wave;
-            let dx = bend * push + flick;
-            let dy = tilt * dx + 0.34 * flick + 0.5 * give * dx * dx;
-            v.pos[0] += reach * dx;
-            v.pos[1] += reach * dy;
-            if !matches!(self.foliage, Bare) {
-                v.color[..3].fill(1.0 + 0.16 * flick);
-            }
-            v
-        })
+        f.plant(
+            texture,
+            (pos, size),
+            self.root,
+            self.foliage as u32,
+            t,
+            |at| breeze(at, t) + 0.45 * storm,
+        )
     }
 }
 
@@ -870,8 +812,8 @@ fn breeze(p: Vec2, t: f64) -> f32 {
         let a = sample(i);
         a + (sample(i + 1.0) - a) * smooth(0.0, 1.0, (x - i) as f32)
     };
-    let broad = noise(time / 2.6, 90);
-    let fine = noise(time / 0.87 + p.dot(wind.perp()) as f64 / 780.0, 91);
+    let broad = noise(time / 5.0, 90);
+    let fine = noise(time / 1.4 + p.dot(wind.perp()) as f64 / 780.0, 91);
     smooth(0.12, 0.88, 0.62 * broad + 0.38 * fine)
 }
 
