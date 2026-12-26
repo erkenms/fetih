@@ -266,6 +266,10 @@ impl Ui {
     pub fn use_bar(&mut self, k: usize) -> Hit {
         self.restock_bar();
         match self.bar.slots[k] {
+            Some(Quick::Item(id)) if self.bagged(id) == 0 => {
+                self.refuse("none_left");
+                Hit::Handled
+            }
             Some(Quick::Item(id)) => (0..BAG)
                 .find(|&i| self.inv.bag[i].is_some_and(|s| s.id == id) && !self.offered(i))
                 .and_then(|i| self.use_bagged(i, id))
@@ -344,7 +348,7 @@ impl Ui {
         match quick {
             Quick::Skill(id) => self.bar_spell(pen, id, at, size),
             Quick::Item(id) => {
-                let gone = !self.inv.bag.iter().flatten().any(|s| s.id == id);
+                let gone = self.bagged(id) == 0;
                 if let Some(path) = self.icon(id)
                     && let Some(tex) = pen.gfx.texture_size(path)
                 {
@@ -407,16 +411,22 @@ impl Ui {
         brass(pen, (bar, SIZE), &[STEP, 2.0 * STEP], &[STEP], kit::BRASS);
     }
 
-    /// How many of `id` the bag holds, ending at `corner`.
-    fn bar_count(&self, pen: &mut Pen, id: u32, corner: Vec2) {
+    /// How many of `id` the bag holds.
+    pub(super) fn bagged(&self, id: u32) -> u32 {
         let bag = self.inv.bag.iter().flatten();
-        let count: u32 = bag.filter(|s| s.id == id).map(|s| s.amount).sum();
-        if count < 2 {
+        bag.filter(|s| s.id == id).map(|s| s.amount).sum()
+    }
+
+    /// How many of `id` the bag holds, ending at `corner`; one goes without saying.
+    fn bar_count(&self, pen: &mut Pen, id: u32, corner: Vec2) {
+        let count = self.bagged(id);
+        if count == 1 {
             return;
         }
+        let color = if count > 0 { kit::CREAM } else { NONE_LEFT };
         let text = count.to_string();
         let at = corner - Vec2::new(self.font.width(&text, COUNT_PX) + 2.0, COUNT_PX + 3.0);
-        pen.shaded(&self.font, &text, at, 1.0, COUNT_PX, kit::CREAM);
+        pen.shaded(&self.font, &text, at, 1.0, COUNT_PX, color);
     }
 
     /// What the open slot can take: the bag's potions and scrolls, the skills against riders
