@@ -807,7 +807,9 @@ pub enum ArenaAct {
     /// A team is signed up by its leader.
     SignUp(ArenaMode),
     Accept,
-    /// Out of the queue, a call or a fight, whichever the hero is in.
+    /// Out of the queue; nothing if an opponent was found meanwhile.
+    Withdraw,
+    /// Out of a call or a fight, which is lost.
     Leave,
 }
 
@@ -873,6 +875,8 @@ pub enum ArenaState {
         left_ms: u32,
         leads: bool,
         accepted: bool,
+        /// What losing it, by giving up too, moves the hero's points by.
+        loss: i32,
         rivals: Vec<ArenaRow>,
     },
     Fighting {
@@ -880,6 +884,7 @@ pub enum ArenaState {
         /// The leaders, the hero's own side first.
         names: [String; 2],
         foes: Vec<u32>,
+        loss: i32,
         ready_ms: u32,
         left_ms: u32,
     },

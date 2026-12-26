@@ -229,15 +229,14 @@ impl World {
                 let heroes = m.sides[side].heroes.clone();
                 self.send_arena_states(heroes);
             }
-            ArenaAct::Leave => {
+            ArenaAct::Withdraw => {
                 if self.arena.queue.iter().any(|e| e.leader == id) {
                     self.arena_withdraw(id);
                 } else if self.arena.queue.iter().any(|e| e.heroes.contains(&id)) {
                     self.players[&id].notice("arena_need_leader");
-                } else {
-                    self.leave_match(id);
                 }
             }
+            ArenaAct::Leave => self.leave_match(id),
         }
     }
 
@@ -451,6 +450,7 @@ impl World {
         };
         let m = &self.arena.matches[&room];
         let (mine, theirs) = (&m.sides[side], &m.sides[1 - side]);
+        let loss = arena::stake(mine.points, theirs.points, false);
         match m.stage {
             Stage::Called { until } => {
                 let ranked = self.arena.ranked(m.mode);
@@ -459,6 +459,7 @@ impl World {
                     left_ms: left(until),
                     leads: mine.leader == id,
                     accepted: mine.accepted,
+                    loss,
                     rivals: theirs
                         .names
                         .iter()
@@ -479,6 +480,7 @@ impl World {
                     mode: m.mode,
                     names: [&mine.names[0], &theirs.names[0]].map(Clone::clone),
                     foes,
+                    loss,
                     ready_ms,
                     left_ms: left(until),
                 }
