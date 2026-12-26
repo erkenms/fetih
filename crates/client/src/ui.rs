@@ -3726,6 +3726,7 @@ impl Ui {
         };
         self.menu_grip.draw(pen, row);
         self.touch("0-skills", row, Vec2::new(Grip::STEP, MENU_H), false);
+        let points = self.held_tree.left(self.profession) > 0;
         for k in 0..QUICK {
             let at = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
             pen.picture(kit::EMPTY_BUTTON, at, kit::BUTTON);
@@ -3734,11 +3735,16 @@ impl Ui {
                 let form = crate::skill::form(id, self.inv.epic);
                 self.spell_art(pen, form, well.0, well.1, SPELL_ICON);
                 self.cast_look(pen, id, well, COOL_PX);
+            } else if points {
+                // There's a skill to learn for it.
+                let middle = at + SKILL_WELL.0 + SKILL_WELL.1 / 2.0;
+                self.heading(pen, "+", middle, (SKILL_WELL.1.x, 26.0), kit::BRASS);
             }
             let cap = at + SKILL_WELL.0 + Vec2::new(0.0, SKILL_WELL.1.y - KEY_CAP);
             let key = self.prefs.cap(crate::settings::Action::Skill(k));
             self.key_cap(pen, &key, cap, KEY_CAP, KEY_PX);
-            self.touch(format!("quick {k}"), at, kit::BUTTON, false);
+            let empty = self.quick[k].is_none();
+            self.touch(format!("quick {k}"), at, kit::BUTTON, empty);
         }
     }
 
@@ -6639,6 +6645,12 @@ impl Ui {
                     return;
                 }
                 (Some(bar::Quick::SwapGear), _) => says("page_alternate", ""),
+                // An empty slot leads there.
+                (_, Some(key))
+                    if index::<usize>(key, "quick ").is_some_and(|k| self.quick[k].is_none()) =>
+                {
+                    says("tree_title", "")
+                }
                 (_, Some("noble-open")) => Some(self.nobility.tip(hero.body <= 2)),
                 (_, Some("0-orb")) => {
                     let stats = hero.stats(self.worn_items());
