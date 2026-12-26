@@ -439,6 +439,7 @@ impl Ui {
     ) -> usize {
         if open {
             self.pm.all_hidden = false;
+            self.raise("pm");
         }
         let seq = self.pm.bump_seq();
         if let Some(i) = self.pm.with(name) {
@@ -613,6 +614,7 @@ impl Ui {
         let s = &mut self.pm.sessions[top];
         (s.open, s.unread) = (true, false);
         self.pm.all_hidden = false;
+        self.raise("pm");
         self.chat_focus = ChatFocus::Whisper(top);
         top
     }
@@ -681,6 +683,11 @@ impl Ui {
     fn close_blacklist(&mut self) {
         self.pm.blacklist_open = false;
         self.lose_focus(ChatFocus::Blacklist);
+    }
+
+    pub(super) fn toggle_contacts(&mut self) {
+        self.pm.list_open = !self.pm.list_open;
+        self.raise("pm");
     }
 
     fn close_contacts(&mut self) {
@@ -867,7 +874,7 @@ impl Ui {
         }
         match down {
             "pm-conceal" => self.toggle_conceal_pm(),
-            "pm-more" => self.pm.list_open = !self.pm.list_open,
+            "pm-more" => self.toggle_contacts(),
             "2002-2334" => self.close_contacts(),
             "239-1696" => self.close_blacklist(),
             "239-1698" => self.blacklist_add_current(),

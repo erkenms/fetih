@@ -48,10 +48,6 @@ impl Ui {
         self.face = None;
     }
 
-    pub(super) fn face_open(&self) -> bool {
-        self.face.is_some()
-    }
-
     pub(super) fn face_click(&mut self, key: &str) {
         let Some(f) = &mut self.face else { return };
         if let Some(slot) = index::<usize>(key, "face-slot ") {
