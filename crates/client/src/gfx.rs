@@ -209,9 +209,9 @@ impl RoleMesh {
         });
     }
 
-    /// The triangles that aren't its shadow's.
-    pub fn lit(&self) -> impl Iterator<Item = &[u32; 3]> {
-        self.batches.iter().filter(|b| !b.shadow).flat_map(|b| {
+    /// The triangles that aren't its shadow's, by batch.
+    pub fn lit(&self) -> impl Iterator<Item = &[[u32; 3]]> {
+        self.batches.iter().filter(|b| !b.shadow).map(|b| {
             let indices = &self.indices[b.first as usize..][..b.count as usize];
             indices.as_chunks().0
         })
@@ -783,9 +783,13 @@ impl Frame {
         first
     }
 
+    pub fn figure(&mut self, mesh: &RoleMesh, depth: f32) {
+        self.mesh(mesh, None, Vec2::ZERO, depth);
+    }
+
     pub fn take_role(&mut self, depth: f32) {
         let mut mesh = std::mem::take(&mut self.role);
-        self.mesh(&mesh, None, Vec2::ZERO, depth);
+        self.figure(&mesh, depth);
         mesh.clear();
         self.role = mesh;
     }

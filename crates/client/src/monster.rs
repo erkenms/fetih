@@ -1080,6 +1080,7 @@ fn touch_frame(looks: (bool, u32), model: &mut Model, vfs: &Vfs, db: &RoleDb) ->
         let ahead = mesh
             .lit()
             .flatten()
+            .flatten()
             .map(|&i| mesh.vertices[i as usize].pos[0]);
         let far = ahead.fold(f32::MIN, f32::max);
         // Held out there, it touched as it got there.
@@ -1114,7 +1115,7 @@ fn height(model: &mut Model, vfs: &Vfs, db: &RoleDb, scale: f32) -> Option<(f32,
             mesh.clear();
             model.build(&pose, &unlit, &mut mesh);
             let ys = || {
-                let corners = mesh.lit().flatten();
+                let corners = mesh.lit().flatten().flatten();
                 corners.map(|&i| mesh.vertices[i as usize].pos[1])
             };
             if let (Some(top), Some(bottom)) =
