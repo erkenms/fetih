@@ -3779,7 +3779,7 @@ impl Ui {
             || self.bar.chooser.take().is_some()
             || std::mem::take(&mut self.chat_menu)
             || self.action_panel.take().is_some()
-            || self.losing.take().is_some()
+            || self.answer_no()
             || self.subclass_ask.take().is_some()
             || self.close_reset_question()
             || self.booth_ask.take().is_some()
@@ -3813,6 +3813,18 @@ impl Ui {
             || self.close_top_pm()
             || self.sheet.take().is_some()
             || std::mem::take(&mut self.bag));
+    }
+
+    /// Says No to what the hero is asked; false if it is asked nothing.
+    fn answer_no(&mut self) -> bool {
+        let asked = self.losing.is_some()
+            || self.marry_request.is_some()
+            || self.trade_request.is_some()
+            || !self.team_requests.is_empty();
+        if asked {
+            self.activate("456-1664");
+        }
+        asked
     }
 
     /// Closes the window that lies over the others. A shop's and a bank's bag goes with them.
