@@ -23,6 +23,18 @@ const LIGHT: wgpu::TextureFormat = if WEB {
 } else {
     wgpu::TextureFormat::Rgba16Float
 };
+/// Packed HDR format for chasm stage buffers when supported (32-bit vs 64-bit `Rgba16Float`),
+/// cutting tile and memory bandwidth in half without losing highlight range.
+fn stage_format(device: &wgpu::Device) -> wgpu::TextureFormat {
+    if device
+        .features()
+        .contains(wgpu::Features::RG11B10UFLOAT_RENDERABLE)
+    {
+        wgpu::TextureFormat::Rg11b10Ufloat
+    } else {
+        LIGHT
+    }
+}
 /// In a browser, where WebGL has no storage buffers and not every texture format, and which has
 /// no threads: it draws only pages, with no world.
 const WEB: bool = cfg!(target_arch = "wasm32");
@@ -85,6 +97,8 @@ enum Kind {
     EffectRaw,
     Soft,
     SoftAdd,
+    /// Motion-blurred 2D sheet (dragon arrival), smeared along `Place`'s UV delta in one pass.
+    Smear,
     /// What stands before the sky, taken out of the light that comes from it.
     Occluder,
     /// Marks the stencil where the ground is solid; roles' shadows fall only there.
@@ -496,6 +510,62 @@ impl Frame {
         rows: u32,
         vertex: impl Fn(u32, u32) -> Vertex,
     ) -> u32 {
+        let first = self.grid_verts(cols, rows, vertex);
+        self.batch(Kind::Sprite, texture, first);
+        cols * rows
+    }
+
+    /// Shared-vertex soft grid, batched with adjacent `Soft::Over` draws of the same texture.
+    pub fn soft_grid(
+        &mut self,
+        texture: &str,
+        cols: u32,
+        rows: u32,
+        vertex: impl Fn(u32, u32) -> Vertex,
+    ) {
+        let first = self.grid_verts(cols, rows, vertex);
+        self.batch(Kind::Soft, texture, first);
+    }
+
+    /// Shared-vertex motion-blurred grid. When `tile` is false, `smear` is a UV delta (wrapping U,
+    /// transparent outside V in 0..=1). When `tile` is true, `smear` is a screen-pixel delta
+    /// clamped to each 4×4 atlas cell, repeated `copies` times along `step`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn smear_grid(
+        &mut self,
+        texture: &str,
+        smear: Vec2,
+        tile: bool,
+        copies: u32,
+        step: Vec2,
+        cols: u32,
+        rows: u32,
+        vertex: impl Fn(u32, u32) -> Vertex,
+    ) {
+        let first = self.indices.len() as u32;
+        for n in 0..copies {
+            let shift = step * ((n as f32 + 0.5) / copies as f32 - 0.5);
+            self.grid_verts(cols, rows, |x, y| {
+                let mut v = vertex(x, y);
+                v.pos[0] += shift.x;
+                v.pos[1] += shift.y;
+                v
+            });
+        }
+        if self.indices.len() as u32 == first {
+            return;
+        }
+        let place = self.put(Place {
+            depth: smear.x,
+            feet: smear.y,
+            slope: u32::from(tile),
+            ..Place::STILL
+        });
+        self.push(Kind::Smear, texture, tile, first);
+        self.draws.last_mut().unwrap().place = place;
+    }
+
+    fn grid_verts(&mut self, cols: u32, rows: u32, vertex: impl Fn(u32, u32) -> Vertex) -> u32 {
         let first = self.indices.len() as u32;
         let base = self.vertices.len() as u32;
         let stride = cols + 1;
@@ -513,8 +583,7 @@ impl Frame {
                     .extend([i, i + 1, i + stride + 1, i, i + stride + 1, i + stride]);
             }
         }
-        self.batch(Kind::Sprite, texture, first);
-        cols * rows
+        first
     }
 
     /// Quads, four corners each, joined to the last draw where it's alike.
@@ -1181,15 +1250,20 @@ impl Pipelines {
             (Kind::Orb, "fs_orb", over),
             (Kind::Soft, "fs_soft", over),
             (Kind::SoftAdd, "fs_soft", additive),
+            (
+                Kind::Smear,
+                "fs_smear",
+                Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+            ),
             (Kind::Reflection, "fs_soft", over),
             (Kind::Occluder, "fs_occluder", occlude),
             (Kind::XpLiquid, "fs_xp_liquid", over),
         ] {
             let how = How {
-                vs: if kind == Kind::Reflection {
-                    "vs_reflect"
-                } else {
-                    "vs"
+                vs: match kind {
+                    Kind::Reflection => "vs_reflect",
+                    Kind::Smear => "vs_smear",
+                    _ => "vs",
                 },
                 corners: VERTICES,
                 blend,
@@ -1266,6 +1340,12 @@ impl Pipelines {
             (Kind::Alpha, "fs_alpha", over, LessEqual),
             (Kind::Soft, "fs_soft", over, Always),
             (Kind::SoftAdd, "fs_soft", additive, Always),
+            (
+                Kind::Smear,
+                "fs_smear",
+                Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                Always,
+            ),
             (Kind::OutlineFoe, "fs_outline_foe", over, Always),
             (Kind::OutlineFriend, "fs_outline_friend", over, Always),
             (Kind::OpaqueCut, "fs_opaque_cut", None, Less),
@@ -1276,6 +1356,7 @@ impl Pipelines {
                 vs: match kind {
                     Kind::OutlineFoe | Kind::OutlineFriend => "vs_outline",
                     Kind::Penumbra => "vs_penumbra",
+                    Kind::Smear => "vs_smear",
                     _ => "vs",
                 },
                 corners: VERTICES,
@@ -1326,6 +1407,12 @@ impl Pipelines {
             ..screen(&[SHADOW_MASK])
         };
         draws.insert((Kind::Penumbra, 1), later(&sprites, "fs_across", across));
+        let stage_fmt = stage_format(device);
+        let stage_screen: &[wgpu::TextureFormat] = if stage_fmt == LIGHT {
+            &[LIGHT]
+        } else {
+            &[wgpu::TextureFormat::Rg11b10Ufloat]
+        };
         let made = Self {
             draws,
             finish,
@@ -1344,22 +1431,14 @@ impl Pipelines {
                     vs: "vs_slab",
                     corners: SLAB_CORNERS,
                     blend: Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                    samples: SAMPLES,
-                    ..screen(&[LIGHT])
+                    ..screen(stage_screen)
                 },
             ),
-            fill: later(
-                &finishes,
-                "fs_fill",
-                How {
-                    samples: SAMPLES,
-                    ..screen(&[LIGHT])
-                },
-            ),
-            void: later(&finishes, "fs_void", screen(&[LIGHT])),
-            show: later(&finishes, "fs_show", screen(&[LIGHT])),
+            fill: later(&finishes, "fs_fill", screen(stage_screen)),
+            void: later(&finishes, "fs_void", screen(stage_screen)),
+            show: later(&finishes, "fs_show", screen(&[COLOR])),
             light: ["fs_bright", "fs_rays", "fs_glow"]
-                .map(|fs| later(&finishes, fs, screen(&[LIGHT]))),
+                .map(|fs| later(&finishes, fs, screen(stage_screen))),
             daylight: [
                 later(&lit, "streaks_rim", screen(&[COLOR, COLOR])),
                 later(&lit_pair, "beams_spill", screen(&[COLOR])),
@@ -1862,14 +1941,15 @@ impl Shadows {
 /// Where an arrival over a chasm is drawn, before its light is put on it.
 struct Stage {
     size: (u32, u32),
-    color: wgpu::TextureView,
     scene: wgpu::TextureView,
-    /// The void, half as large: its cliffs cost the most and are soft.
+    /// The void, a quarter as large: its cliffs cost the most and are soft.
     void: wgpu::TextureView,
     void_group: wgpu::BindGroup,
     /// The views left and reached, finished once, as slabs overlap.
     shown: [(wgpu::TextureView, wgpu::BindGroup); 2],
-    /// A quarter as large.
+    /// Whether `shown[0]` already holds the baked view left behind.
+    left_baked: bool,
+    /// Bright pass at quarter-size, rays and glow at eighth-size.
     light: [wgpu::TextureView; 3],
     /// What each of `Pipelines::light` reads, then the finish.
     groups: [wgpu::BindGroup; 4],
@@ -2531,12 +2611,22 @@ impl Gfx {
 
     /// Puts up the map's water: coverage and distance to shore. `mask` is only
     /// called for a map not already up.
-    pub fn set_water(&mut self, map: net::MapId, size: (u32, u32), mask: impl FnOnce() -> Vec<u8>) {
+    pub fn set_water(
+        &mut self,
+        map: net::MapId,
+        size: (u32, u32),
+        sandstorm: bool,
+        mask: impl FnOnce() -> Vec<u8>,
+    ) {
         if self.water_mask.as_ref().is_some_and(|w| w.map == map) {
             return;
         }
         let (rgba, wet) = enrich_water_mask(size, &mask());
-        let (carried, carried_size) = build_carried_map(size, &rgba);
+        let (carried, carried_size) = if sandstorm {
+            build_carried_map(size, &rgba, &wet)
+        } else {
+            (vec![255], (1, 1))
+        };
         let picture =
             |size, format, data: &[u8]| picture(&self.device, &self.queue, size, (format, 1), data);
         let mask = picture(size, wgpu::TextureFormat::Rgba8Unorm, &rgba);
@@ -2600,13 +2690,13 @@ impl Gfx {
     fn new_targets(&self, size: (u32, u32)) -> Targets {
         let part = |n| (size.0.div_ceil(n), size.1.div_ceil(n));
         let device = &self.device;
-        // Quarter-size for `OPEN`, eighth-size for `STREAKS`/`RIM`, sixteenth-size for `BEAMS`/`SPILL`, half for the veil.
+        // Quarter-size for `OPEN` and the arrival veil, eighth-size for `STREAKS`/`RIM`, sixteenth-size for `BEAMS`/`SPILL`.
         let light = [OPEN, STREAKS, BEAMS, RIM, VEIL, VEIL_WOOD].map(|i| {
             let (scale, format) = match i {
                 OPEN => (4, COLOR),
                 STREAKS | RIM => (8, COLOR),
                 BEAMS => (16, COLOR),
-                _ => (2, LIGHT),
+                _ => (4, LIGHT),
             };
             let view = target(device, part(scale), format);
             let group = reads(device, &self.layouts.texture, &[&view]);
@@ -2644,6 +2734,9 @@ impl Gfx {
 
     /// Keeps the last frame's world for the gust in `front` to sweep over.
     pub fn keep_view(&mut self) {
+        if let Some(s) = &mut self.stage {
+            s.left_baked = false;
+        }
         let Some(t) = &self.targets else {
             return;
         };
@@ -2683,17 +2776,18 @@ impl Gfx {
     }
 
     fn new_stage(&self, size: (u32, u32)) -> Stage {
-        let part = |n| {
+        let fmt = stage_format(&self.device);
+        let part = |n, format| {
             target(
                 &self.device,
                 (size.0.div_ceil(n), size.1.div_ceil(n)),
-                LIGHT,
+                format,
             )
         };
-        let scene = part(1);
-        let light = [(); 3].map(|()| part(4));
-        let void = part(2);
-        let [left, reached] = [(); 2].map(|()| part(1));
+        let scene = part(1, fmt);
+        let light = [part(4, fmt), part(8, fmt), part(8, fmt)];
+        let void = part(4, fmt);
+        let [left, reached] = [(); 2].map(|()| part(1, COLOR));
         // No daylight is read on the stage.
         let group = |first, second| {
             let mut views = [&self.cloud_shade.picture; 7];
@@ -2709,48 +2803,70 @@ impl Gfx {
         let [left_group, reached_group, void_group] = [&left, &reached, &void].map(|v| group(v, v));
         Stage {
             size,
-            color: sampled_target(&self.device, size, LIGHT, wgpu::TextureUsages::TRANSIENT),
             scene,
             void,
             void_group,
             shown: [(left, left_group), (reached, reached_group)],
+            left_baked: false,
             light,
             groups,
         }
     }
 
     /// The slabs over the void, and the light that comes up between them.
-    fn draw_stage(&self, encoder: &mut wgpu::CommandEncoder, targets: &Targets) {
+    fn draw_stage(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        targets: &Targets,
+        bake_left: bool,
+        gathered: f32,
+        passed: f32,
+    ) {
         let (Some(slabs), Some(stage)) = (&self.slabs, &self.stage) else {
             return;
         };
+        let [old, new, near] = slabs.starts;
+        let has_new = new < near;
+        let show_void = !(targets.left.is_some() && gathered < 0.27);
         let pipelines = &self.pipelines;
         let mut begin = |view, resolve| begin(encoder, "Stage", &[view], BLACK, resolve, None);
         let [(left_view, left), (reached_view, reached)] = &stage.shown;
-        if let Some(world) = &targets.left {
+        if bake_left && let Some(world) = &targets.left {
             self.cover(&mut begin(left_view, None), &pipelines.show, world);
         }
         let world = &targets.world_group;
-        self.cover(&mut begin(reached_view, None), &pipelines.show, world);
-        self.cover(&mut begin(&stage.void, None), &pipelines.void, world);
-        let mut pass = begin(&stage.color, Some(&stage.scene));
-        self.cover(&mut pass, &pipelines.fill, &stage.void_group);
-        pass.set_bind_group(0, reached, &[]);
+        if has_new {
+            self.cover(&mut begin(reached_view, None), &pipelines.show, world);
+        }
+        if show_void {
+            self.cover(&mut begin(&stage.void, None), &pipelines.void, world);
+        }
+        let mut pass = begin(&stage.scene, None);
+        if show_void {
+            self.cover(&mut pass, &pipelines.fill, &stage.void_group);
+        }
+        self.bind_scene(&mut pass, reached);
         pass.set_pipeline(&pipelines.slab);
         pass.set_vertex_buffer(0, self.slab_corners.slice(..));
-        let [old, new, near] = slabs.starts;
-        pass.draw(0..old, 0..1);
+        if show_void {
+            pass.draw(0..old, 0..1);
+        }
         if targets.left.is_some() {
             pass.set_bind_group(0, left, &[]);
             pass.draw(old..new, 0..1);
             pass.set_bind_group(0, reached, &[]);
         }
-        pass.draw(new..near, 0..1);
+        if has_new {
+            pass.draw(new..near, 0..1);
+        }
         pass.draw(near..slabs.corners.len() as u32, 0..1);
         drop(pass);
-        for ((view, pipeline), input) in stage.light.iter().zip(&pipelines.light).zip(&stage.groups)
-        {
-            self.cover(&mut begin(view, None), pipeline, input);
+        if gathered > 0.03 && passed < 0.93 {
+            for ((view, pipeline), input) in
+                stage.light.iter().zip(&pipelines.light).zip(&stage.groups)
+            {
+                self.cover(&mut begin(view, None), pipeline, input);
+            }
         }
     }
 
@@ -2830,9 +2946,17 @@ impl Gfx {
             Some((Gust::Feathers, sweep)) => (2.0, sweep),
             Some((Gust::Chasm, sweep)) => (3.0, sweep),
         };
+        let mut bake_left = false;
         if let Some(slabs) = &self.slabs {
             if self.stage.as_ref().is_none_or(|s| s.size != size) {
                 self.stage = Some(self.new_stage(size));
+            }
+            if let Some(stage) = &mut self.stage
+                && targets.left.is_some()
+                && !stage.left_baked
+            {
+                stage.left_baked = true;
+                bake_left = true;
             }
             let corners = bytemuck::cast_slice(&slabs.corners);
             fill(&self.device, &self.queue, &mut self.slab_corners, corners);
@@ -2846,16 +2970,29 @@ impl Gfx {
         // interface.
         let finish = !lone && self.finish_on(camera);
         self.finished = finish;
-        let water =
-            !lone && self.look.water > 0.0 && self.water_mask.is_some() && self.water_in_view;
+        // While only the frozen previous view is shown (gather phase of non-chasm arrivals, or
+        // chasm before the new ground starts rising), skip rendering the hidden new world.
+        let skip_world = finish
+            && ((targets.left.is_some() && self.slabs.is_none())
+                || self
+                    .slabs
+                    .as_ref()
+                    .is_some_and(|s| s.starts[1] == s.starts[2]));
+        let water = !lone
+            && !skip_world
+            && self.look.water > 0.0
+            && self.water_mask.is_some()
+            && self.water_in_view;
         // The clouds' pictures are in ground pixels, which are drawn at half height.
         let from = camera.origin * Vec2::new(1.0, 2.0);
         let span = Vec2::new(size.0 as f32, size.1 as f32 * 2.0) / camera.scale;
         let (mut shade_stale, mut shade_min) = (false, Vec2::ZERO);
         // The finish always reads them; without clouds they change nothing.
-        if finish {
+        if finish && !skip_world {
             let clouds = &mut self.cloud_shade.view;
             (shade_stale, shade_min) = clouds.show(from, span, camera.scale, self.now);
+        } else if finish {
+            shade_min = self.cloud_shade.view.min;
         }
         let (mut sky_stale, mut sky_min) = (false, Vec2::ZERO);
         if water {
@@ -2985,7 +3122,7 @@ impl Gfx {
         let mut commands = self.device.create_command_encoder(&Default::default());
         let encoder = &mut commands;
         let pipelines = &self.pipelines;
-        if let Some(shadows) = world.shadows {
+        if !skip_world && let Some(shadows) = world.shadows {
             self.draw_shadows(encoder, world, shadows);
         }
         if shade_stale {
@@ -2993,11 +3130,11 @@ impl Gfx {
             let mut pass = begin(encoder, "Cloud shade", &[onto], BLACK, None, None);
             self.cover(&mut pass, &pipelines.cloud_shade, &self.noise_group);
         }
-        if finish && daylight.is_some() {
+        if finish && !skip_world && daylight.is_some() {
             self.draw_daylight(encoder, &targets, world);
         }
-        if finish && arrival == 1.0 && gathered > 0.0 {
-            // What a wood's arrival does to the view: soft and slow to change, so half as large.
+        if finish && arrival < 2.5 && gathered > 0.0 {
+            // Atmospheric arrival veils (dust, canopy, high clouds) are soft, so quarter-size.
             let onto = [&targets.light[VEIL].0, &targets.light[VEIL_WOOD].0];
             let mut pass = begin(encoder, "Veil", &onto, NOTHING, None, None);
             self.cover(&mut pass, &pipelines.veil, &self.veil_inputs);
@@ -3011,34 +3148,36 @@ impl Gfx {
         // 1x pass right onto `target`, so the 4x MSAA world buffer stays tile-only (`Discard`).
         let flat_overlay = !lone && layers[1..].iter().all(|(_, f)| !f.has_3d);
         let back = if lone { NOTHING } else { BLACK };
-        if water {
-            if !frame.reflections.is_empty() {
-                self.draw_reflections(encoder, &targets, world);
+        if !skip_world {
+            if water {
+                if !frame.reflections.is_empty() {
+                    self.draw_reflections(encoder, &targets, world);
+                }
+                if ground_2d {
+                    self.draw_ground(encoder, &targets, world, camera, &redraw.ground, wrap[0]);
+                } else {
+                    let onto = Some(&targets.ground);
+                    let mut pass = self.begin_world(encoder, &targets, back, onto);
+                    self.draw_range(&mut pass, world, 0..ground);
+                }
+                self.draw_waves(encoder, &targets, &redraw.water, wrap[1]);
             }
-            if ground_2d {
-                self.draw_ground(encoder, &targets, world, camera, &redraw.ground, wrap[0]);
+            let resolve = if finish {
+                Some(&targets.world)
             } else {
-                let onto = Some(&targets.ground);
-                let mut pass = self.begin_world(encoder, &targets, back, onto);
-                self.draw_range(&mut pass, world, 0..ground);
+                (lone || flat_overlay).then_some(target)
+            };
+            let mut pass = self.begin_world(encoder, &targets, back, resolve);
+            if water {
+                // Keep the multisampled water on tile until the foreground resolves.
+                let inputs = &targets.prepared.as_ref().unwrap().inputs;
+                self.cover(&mut pass, &pipelines.water, inputs);
             }
-            self.draw_waves(encoder, &targets, &redraw.water, wrap[1]);
+            self.draw_range(&mut pass, world, ground..frame.draws.len());
+            drop(pass);
         }
-        let resolve = if finish {
-            Some(&targets.world)
-        } else {
-            (lone || flat_overlay).then_some(target)
-        };
-        let mut pass = self.begin_world(encoder, &targets, back, resolve);
-        if water {
-            // Keep the multisampled water on tile until the foreground resolves.
-            let inputs = &targets.prepared.as_ref().unwrap().inputs;
-            self.cover(&mut pass, &pipelines.water, inputs);
-        }
-        self.draw_range(&mut pass, world, ground..frame.draws.len());
-        drop(pass);
         if finish {
-            self.draw_stage(encoder, &targets);
+            self.draw_stage(encoder, &targets, bake_left, gathered, passed);
         }
         if flat_overlay {
             let clear = if finish { BLACK } else { None };
@@ -3410,7 +3549,9 @@ impl Gfx {
 /// dual-source blending for effects.
 pub fn device(adapter: &wgpu::Adapter) -> Result<(wgpu::Device, wgpu::Queue)> {
     let features = adapter.features()
-        & (wgpu::Features::TEXTURE_COMPRESSION_BC | wgpu::Features::DUAL_SOURCE_BLENDING);
+        & (wgpu::Features::TEXTURE_COMPRESSION_BC
+            | wgpu::Features::DUAL_SOURCE_BLENDING
+            | wgpu::Features::RG11B10UFLOAT_RENDERABLE);
     let desc = wgpu::DeviceDescriptor {
         required_features: features,
         ..Default::default()
@@ -3546,14 +3687,29 @@ fn enrich_water_mask(size: (u32, u32), raw: &[u8]) -> (Vec<u8>, WetBlocks) {
 
 /// Precomputes `carried(w)` at half map resolution so the sandstorm pass uses 1 bilinear fetch
 /// instead of 22 scattered mask fetches per screen pixel.
-fn build_carried_map(size: (u32, u32), rgba: &[u8]) -> (Vec<u8>, (u32, u32)) {
+fn build_carried_map(size: (u32, u32), rgba: &[u8], wet: &WetBlocks) -> (Vec<u8>, (u32, u32)) {
     let (w, h) = (size.0 as usize, size.1 as usize);
     let cw = size.0.div_ceil(2).max(1);
     let ch = size.1.div_ceil(2).max(1);
-    let mut out = vec![0u8; (cw * ch) as usize];
-    if w == 0 || h == 0 {
+    let mut out = vec![255u8; (cw * ch) as usize];
+    if w == 0 || h == 0 || wet.wet.iter().all(|&b| !b) {
         return (out, (cw, ch));
     }
+    // 2D prefix sum over wet blocks: O(1) check whether any water lies within upwind + disc reach.
+    let (aw, ah) = (wet.across as usize, wet.down as usize);
+    let mut sat = vec![0u32; (aw + 1) * (ah + 1)];
+    for by in 0..ah {
+        let mut row = 0u32;
+        for bx in 0..aw {
+            row += u32::from(wet.wet[by * aw + bx]);
+            sat[(by + 1) * (aw + 1) + (bx + 1)] = sat[by * (aw + 1) + (bx + 1)] + row;
+        }
+    }
+    let has_wet = |x0: usize, y0: usize, x1: usize, y1: usize| {
+        let s = aw + 1;
+        sat[(y1 + 1) * s + (x1 + 1)] + sat[y0 * s + x0]
+            > sat[y0 * s + (x1 + 1)] + sat[(y1 + 1) * s + x0]
+    };
     let map_w = w as f32;
     let along = (
         1.0f32 / (1.0f32 + 0.04f32).sqrt(),
@@ -3579,8 +3735,19 @@ fn build_carried_map(size: (u32, u32), rgba: &[u8]) -> (Vec<u8>, (u32, u32)) {
         let r = 260.0 * ((i as f32 + 0.5) / 12.0).sqrt();
         (a.cos() * r, a.sin() * 0.5 * r)
     });
+    // Upwind reaches up to ~25 cells (-cx, +cy); disc reaches ~9 cells in all directions.
+    let pad = 7usize;
     for oy in 0..ch {
+        let by = (oy as usize * 2) / WATER_BLOCK as usize;
+        let y0 = by.saturating_sub(3);
+        let y1 = (by + pad).min(ah - 1);
         for ox in 0..cw {
+            let bx = (ox as usize * 2) / WATER_BLOCK as usize;
+            let x0 = bx.saturating_sub(pad);
+            let x1 = (bx + 3).min(aw - 1);
+            if !has_wet(x0, y0, x1, y1) {
+                continue;
+            }
             let cx = (ox as f32 * 2.0 + 0.5).min((w - 1) as f32);
             let cy = (oy as f32 * 2.0 + 0.5).min((h - 1) as f32);
             let wx = 32.0 * map_w + (cx - cy) * 32.0;
@@ -3754,6 +3921,22 @@ fn vs_quad(@location(0) pos: vec2<f32>, @builtin(instance_index) turn: u32) -> @
     return vec4<f32>(pos + by * vec2<f32>(2.0, -2.0), 0.0, 1.0);
 }
 
+/// Precomputed 12-tap Vogel spiral offsets: `(cos(i * 2.39996), sin(i * 2.39996)) * sqrt((i + 0.5) / 12)`.
+const VOGEL_12 = array<vec2<f32>, 12>(
+    vec2<f32>( 0.204124,  0.000000),
+    vec2<f32>(-0.260725,  0.238794),
+    vec2<f32>( 0.039815, -0.454695),
+    vec2<f32>( 0.340147,  0.419485),
+    vec2<f32>(-0.577807, -0.202821),
+    vec2<f32>( 0.625607, -0.258746),
+    vec2<f32>(-0.422792,  0.602423),
+    vec2<f32>( 0.031523, -0.790051),
+    vec2<f32>( 0.484776,  0.688081),
+    vec2<f32>(-0.831577, -0.316180),
+    vec2<f32>( 0.875705, -0.329209),
+    vec2<f32>(-0.622382,  0.755561),
+);
+
 /// The world point under a screen pixel.
 fn world_at(px: vec2<f32>) -> vec2<f32> {
     return scene.view.xy + px / scene.view.z;
@@ -3775,21 +3958,6 @@ const LUMA = vec3<f32>(0.2126, 0.7152, 0.0722);
 const STREAKS_TAPS = 8;
 const BEAMS_TAPS = 12;
 const DISC_TAPS = 12;
-// Precomputed 12-tap Vogel spiral offsets: (cos(i * 2.39996), sin(i * 2.39996)) * sqrt((i + 0.5) / 12).
-const VOGEL_12 = array<vec2<f32>, 12>(
-    vec2<f32>( 0.204124,  0.000000),
-    vec2<f32>(-0.260725,  0.238794),
-    vec2<f32>( 0.039815, -0.454695),
-    vec2<f32>( 0.340147,  0.419485),
-    vec2<f32>(-0.577807, -0.202821),
-    vec2<f32>( 0.625607, -0.258746),
-    vec2<f32>(-0.422792,  0.602423),
-    vec2<f32>( 0.031523, -0.790051),
-    vec2<f32>( 0.484776,  0.688081),
-    vec2<f32>(-0.831577, -0.316180),
-    vec2<f32>( 0.875705, -0.329209),
-    vec2<f32>(-0.622382,  0.755561),
-);
 
 struct NearLight {
     @location(0) streaks: vec4<f32>,
@@ -3968,48 +4136,65 @@ fn daylight(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, w: vec2<f32>, t: f32) 
     return mix(c, col, scene.sun.w);
 }
 
-/// Dust boiling up: a broad shape with rounder, finer puffs on it, creased where they meet.
-/// Around 0.
-fn billows(p: vec2<f32>) -> f32 {
-    let turn = mat2x2<f32>(vec2<f32>(1.62, 1.22), vec2<f32>(-1.22, 1.62));
-    var q = p;
-    var sum = (layer(q) - 0.5) * 0.45;
-    var part = 0.24;
-    for (var i = 0; i < 3; i++) {
-        q = turn * q + vec2<f32>(0.37, 0.71);
-        sum += (abs(layer(q) - 0.5) - 0.085) * part;
-        part *= 0.56;
-    }
-    return sum;
+/// Noise height (.x) and UV gradient (.yz), scaled to match ~6-texel finite differences.
+fn noise_grad(p: vec2<f32>) -> vec3<f32> {
+    let s = textureSampleLevel(noise_tex, smp, p, 0.0);
+    return vec3<f32>(s.b, (s.rg - 0.5) * 34.0);
 }
 
-/// Low-frequency dust density for directional sun lighting (2 octaves).
-fn billows_lit(p: vec2<f32>) -> f32 {
+/// Dust boiling up: 4-octave value (.x) plus 2-octave gradient (.yz) for directional sun lighting.
+fn billows_grad(p: vec2<f32>) -> vec3<f32> {
     let turn = mat2x2<f32>(vec2<f32>(1.62, 1.22), vec2<f32>(-1.22, 1.62));
-    let q = turn * p + vec2<f32>(0.37, 0.71);
-    return (layer(p) - 0.5) * 0.45 + (abs(layer(q) - 0.5) - 0.085) * 0.24;
+    let s0 = noise_grad(p);
+    let q1 = turn * p + vec2<f32>(0.37, 0.71);
+    let s1 = noise_grad(q1);
+    let d1 = s1.x - 0.5;
+    let g1 = s1.yz * (0.24 * d1 * inverseSqrt(d1 * d1 + 0.005));
+    let grad = s0.yz * 0.45 + vec2<f32>(1.62 * g1.x + 1.22 * g1.y, -1.22 * g1.x + 1.62 * g1.y);
+    var sum = (s0.x - 0.5) * 0.45 + (abs(d1) - 0.085) * 0.24;
+    let q2 = turn * q1 + vec2<f32>(0.37, 0.71);
+    sum += (abs(layer(q2) - 0.5) - 0.085) * (0.24 * 0.56);
+    let q3 = turn * q2 + vec2<f32>(0.37, 0.71);
+    sum += (abs(layer(q3) - 0.5) - 0.085) * (0.24 * 0.56 * 0.56);
+    return vec3<f32>(sum, grad);
 }
+
+const FOCUS_4 = array<vec2<f32>, 4>(
+    vec2<f32>( 0.3536,  0.1464),
+    vec2<f32>(-0.1464,  0.6124),
+    vec2<f32>(-0.7906, -0.3274),
+    vec2<f32>( 0.3585, -0.8654),
+);
 
 /// The world as a lens finds focus on it again: `k` 1 is close and soft, 0 sharp.
 fn focusing(px: vec2<f32>, size: vec2<f32>, k: f32) -> vec3<f32> {
     let at = (px / size - 0.5) * (1.0 - 0.07 * k) + 0.5;
     let spread = 0.011 * k * size.y / size;
     var sum = vec3<f32>(0.0);
-    for (var i = 0; i < 8; i++) {
-        let a = f32(i) * 2.39996;
-        let o = vec2<f32>(cos(a), sin(a)) * sqrt((f32(i) + 0.5) / 8.0) * spread;
-        sum += textureSampleLevel(world, smp, clamp(at + o, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
+    for (var i = 0; i < 4; i++) {
+        sum += textureSampleLevel(world, smp, clamp(at + FOCUS_4[i] * spread, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb;
     }
-    return sum / 8.0;
+    return sum * 0.25;
+}
+
+/// Shared wave-front distance across a 3-layer arrival veil (`come` / `gone` sweep).
+fn veil_edge(across: f32, come: f32, gone: f32, k: f32) -> f32 {
+    let late = 0.10 * k;
+    return min(come * 3.5 - across - 0.95 - late, 0.95 + across - gone * (2.75 + late));
+}
+
+/// Warped billowing sample for one arrival veil layer: returns `(value, grad.x, grad.y)`.
+fn veil_billows(q0: vec2<f32>, t: f32, rate: vec2<f32>, amp: f32) -> vec3<f32> {
+    let q = q0 + vec2<f32>(layer(q0 * 0.9 + t * rate.x), layer(q0 * 0.9 + 0.43 - t * rate.y)) * amp;
+    return billows_grad(q);
 }
 
 /// The gust a hero arrives in: three depths of dust, far to near, each nearer one larger, faster
 /// and darker, lit from the sun behind them, sweep downwind over the view. `come` and `gone` are
 /// how far their fronts and their tails are across it.
-fn gust(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f32) -> vec3<f32> {
+fn gust_veil(px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f32) -> Veil {
     let turn = downwind();
     let p = turn * (px / size.y);
-    // 0 where the wind comes in to 1 where it leaves.
     let across = (turn * (px - size * 0.5)).x / size.x / 1.15 + 0.5;
     let sun = vec2<f32>(0.70, 0.14) * size;
     let glow = exp(-length(px - sun) / size.y * 1.9);
@@ -4018,41 +4203,36 @@ fn gust(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f
     // Fine dust hangs in the air before and after.
     let thin = smoothstep(0.0, 0.7, come * 1.7 - across) * (1.0 - smoothstep(0.0, 0.9, gone * 1.9 - across));
     let air = mix(vec3<f32>(0.60, 0.35, 0.14), vec3<f32>(1.0, 0.80, 0.48), glow);
-    var col = mix(c, c * vec3<f32>(1.0, 0.84, 0.62), thin);
-    col = mix(col, air, thin * (0.42 + 0.3 * glow));
+    let tint = mix(vec3<f32>(1.0), vec3<f32>(1.0, 0.84, 0.62), thin);
+    let a0 = thin * (0.42 + 0.3 * glow);
+    var keep = 1.0 - a0;
+    var over = air * a0;
 
     for (var i = 0; i < 3; i++) {
         let k = f32(i);
-        let speed = 0.55 + 0.55 * k;
-        let grain = 0.24 - 0.055 * k;
-        let late = 0.10 * k;
-        let front_base = come * 3.5 - across - 0.95 - late;
-        let tail_base = 0.95 + across - gone * (2.75 + late);
-        if min(front_base, tail_base) < -0.55 {
+        let edge = veil_edge(across, come, gone, k);
+        if edge < -0.55 {
             continue;
         }
-        var q = vec2<f32>((p.x - speed * t) * 0.82, p.y) * grain + vec2<f32>(0.31, 0.57) * k;
-        // It rolls over itself as it goes.
-        q += vec2<f32>(layer(q * 0.9 + t * 0.021), layer(q * 0.9 + 0.43 - t * 0.017)) * 0.07;
-        let n = billows(q);
-        let front = front_base + n * 2.6;
-        let tail = tail_base + n * 2.6;
-        let thick = smoothstep(0.0, 0.75, min(front, tail));
+        let speed = 0.55 + 0.55 * k;
+        let grain = 0.24 - 0.055 * k;
+        let q = vec2<f32>((p.x - speed * t) * 0.82, p.y) * grain + vec2<f32>(0.31, 0.57) * k;
+        let bg = veil_billows(q, t, vec2<f32>(0.021, 0.017), 0.07);
+        let n = bg.x;
+        let thick = smoothstep(0.0, 0.75, edge + n * 2.6);
         if thick <= 0.004 {
             continue;
         }
-        let lit = clamp(0.45 + (billows_lit(q) - billows_lit(q + to_sun * 1.6)) * 5.0 + n * 1.5, 0.0, 1.0);
+        let lit = clamp(0.45 - dot(bg.yz, to_sun * 1.6) * 5.0 + n * 1.5, 0.0, 1.0);
         let near = 1.0 - 0.17 * k;
         var dust = mix(vec3<f32>(0.26, 0.135, 0.058), vec3<f32>(0.58, 0.36, 0.165), smoothstep(0.0, 0.6, lit)) * near;
         dust = mix(dust, vec3<f32>(0.90, 0.68, 0.41), smoothstep(0.45, 1.1, lit) * 0.8);
-        // The sun burns through, most where the dust is thin.
         dust += vec3<f32>(0.95, 0.58, 0.24) * glow * (0.14 + 0.75 * (1.0 - thick)) * (0.4 + 0.6 * lit);
-        col = mix(col, dust, thick * (1.0 - 0.06 * k));
+        let a = thick * (1.0 - 0.06 * k);
+        over = mix(over, dust, a);
+        keep *= 1.0 - a;
     }
-    // Sand racing past the lens.
-    let racing = pow(1.0 - abs(layer(vec2<f32>((p.x - 2.6 * t) * 0.10, p.y * 1.9)) * 2.0 - 1.0), 16.0)
-        * smoothstep(0.45, 0.65, layer(vec2<f32>((p.x - 1.9 * t) * 0.2, p.y * 0.35)));
-    return mix(col, vec3<f32>(1.0, 0.82, 0.54), racing * thin * 0.35);
+    return Veil(vec4<f32>(tint * keep, thin), vec4<f32>(over, 1.0));
 }
 
 fn scatter(p: vec2<f32>) -> vec4<f32> {
@@ -4082,11 +4262,9 @@ fn gaps(p: vec2<f32>, size: f32, t: f32) -> f32 {
     return sum;
 }
 
-/// The wood a hero arrives through: sunlit mist and foliage too near to focus on roll over the
-/// view on the wind and off again, and the sun's shafts fall through all of it from the upper
-/// left, as in the map's own paint, onto the ground they leave behind. `come` and `gone` as in
-/// `gust`. It doesn't depend on the view, so `fs_veil` draws it at half size and `veiled` puts it
-/// on: what the world is multiplied by and the shafts' brightness, and the foliage over it.
+/// Atmospheric arrival veils (`gust`, `canopy`, `heights`) don't depend on the world's pixels, so
+/// `fs_veil` draws them at quarter size: `over` holds `(world_mult, highlight_or_thin)` and `wood`
+/// holds the premultiplied veil colour added over the world.
 struct Veil {
     @location(0) over: vec4<f32>,
     @location(1) wood: vec4<f32>,
@@ -4106,40 +4284,33 @@ fn canopy(px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f32) -> Veil 
     let shafts = smoothstep(0.40, 0.74, layer(vec2<f32>(side * 0.27 + slow, 0.13 + slow * 0.5))) * 0.42
         + smoothstep(0.42, 0.72, layer(vec2<f32>(side * 0.62 - slow, 0.57 + slow))) * 0.36
         + smoothstep(0.44, 0.70, layer(vec2<f32>(side * 1.7 + slow, 0.83))) * 0.22;
-    // They show where there's mist to catch them, and thin out on the way down.
     let mist = 0.45 + 1.1 * smoothstep(0.30, 0.70, layer((p - wind * t * 0.05) * vec2<f32>(0.22, 0.30)));
     let light = smoothstep(0.1, 1.0, come) * (1.0 - smoothstep(0.40, 1.0, gone));
     let beam = shafts * mist * smoothstep(0.95, -0.55, down);
 
-    // On the ground the light lies in patches, warm, between cool shade.
     let patches = smoothstep(0.36, 0.66, layer(p * vec2<f32>(0.34, 0.62) + slow)) * smoothstep(0.0, 0.5, shafts + 0.15);
     let tint = mix(vec3<f32>(1.0), mix(vec3<f32>(0.62, 0.70, 0.66), vec3<f32>(1.65, 1.42, 0.98), patches), light * 0.75);
-    // What's left of the world, and the foliage over it.
     var keep = 1.0;
     var leaves = vec3<f32>(0.0);
 
     for (var i = 0; i < 3; i++) {
         let k = f32(i);
-        let late = 0.10 * k;
-        let front_base = come * 3.5 - across - 0.95 - late;
-        let tail_base = 0.95 + across - gone * (2.75 + late);
-        if min(front_base, tail_base) < -0.55 {
+        let edge = veil_edge(across, come, gone, k);
+        if edge < -0.55 {
             continue;
         }
         let drift = p - wind * t * (0.26 + 0.22 * k);
-        var q = drift * (0.30 - 0.06 * k) + vec2<f32>(0.23, 0.61) * k;
-        q += vec2<f32>(layer(q * 0.9 + t * 0.015), layer(q * 0.9 + 0.43 - t * 0.012)) * 0.06;
-        let n = billows(q);
-        let thick = smoothstep(0.0, 0.8, min(front_base, tail_base) + n * 2.6);
+        let q = drift * (0.30 - 0.06 * k) + vec2<f32>(0.23, 0.61) * k;
+        let bg = veil_billows(q, t, vec2<f32>(0.015, 0.012), 0.06);
+        let n = bg.x;
+        let thick = smoothstep(0.0, 0.8, edge + n * 2.6);
         if thick <= 0.004 {
             continue;
         }
-        // Shade in the hollows, moss where light gets in, and the sun through the thin of it.
-        let lit = clamp(0.42 + (billows_lit(q) - billows_lit(q - fall * 0.026)) * -4.6 + n * 1.4, 0.0, 1.0);
+        let lit = clamp(0.42 - dot(bg.yz, fall * 0.026) * 4.6 + n * 1.4, 0.0, 1.0);
         let sunny = smoothstep(0.75, -0.75, down + 0.25 * p.x);
         var wood = mix(vec3<f32>(0.010, 0.020, 0.008), vec3<f32>(0.085, 0.125, 0.022), smoothstep(0.05, 0.6, lit));
         wood = mix(wood, vec3<f32>(0.62, 0.50, 0.11), smoothstep(0.45, 1.05, lit) * (0.25 + 0.75 * sunny));
-        // Light between the leaves, thrown out of focus.
         let open = smoothstep(0.40, 0.70, layer(drift * 0.42 + 0.37 * k)) * (0.35 + 0.65 * sunny);
         if open > 0.0 {
             let discs = gaps(drift + 0.31 * k, 0.075 + 0.055 * k, t);
@@ -4153,24 +4324,9 @@ fn canopy(px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f32) -> Veil 
     return Veil(vec4<f32>(tint * keep, bright), vec4<f32>(leaves, 1.0));
 }
 
-@fragment
-fn fs_veil(@builtin(position) pos: vec4<f32>) -> Veil {
-    return canopy(pos.xy * 2.0, scene.size.xy, scene.view.w, scene.motion.y, scene.motion.z);
-}
-
-fn veiled(c: vec3<f32>, px: vec2<f32>) -> vec3<f32> {
-    let half = vec2<f32>(textureDimensions(veil));
-    let uv = clamp(px / (2.0 * half), 0.5 / half, 1.0 - 0.5 / half);
-    let over = textureSampleLevel(veil, smp, uv, 0.0);
-    let col = c * over.rgb + textureSampleLevel(veil_wood, smp, uv, 0.0).rgb;
-    // The shafts stand in front of it all.
-    let gold = vec3<f32>(1.0, 0.76, 0.36);
-    return col + gold * over.a * (1.0 - 0.55 * clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
-}
-
 /// The sky a hero arrives through: up into turquoise air and sunlit cloud, then down out
-/// of it over a lake that glitters. The clouds climb the way the feathers fly, `air::FLIGHT`. `come` and `gone` as in `gust`.
-fn heights(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f32) -> vec3<f32> {
+/// of it over a lake that glitters. The clouds climb the way the feathers fly, `air::FLIGHT`.
+fn heights_veil(px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone: f32) -> Veil {
     let p = (px - size * 0.5) / size.y;
     let wind = normalize(vec2<f32>(1.0, -0.42));
     let across = dot(p, wind) / (size.x / size.y * wind.x - wind.y) + 0.5;
@@ -4180,49 +4336,76 @@ fn heights(c: vec3<f32>, px: vec2<f32>, size: vec2<f32>, t: f32, come: f32, gone
     let glow = exp(-far * 1.7);
     let light = smoothstep(0.1, 1.0, come) * (1.0 - smoothstep(0.45, 1.0, gone));
 
-    // The lake's light plays on everything as the hero comes down to it.
     let ripple = 1.0 - abs(layer(p * vec2<f32>(0.55, 1.0) + vec2<f32>(t * 0.02, -t * 0.013))
         + layer(p * vec2<f32>(0.62, 1.1) - vec2<f32>(t * 0.017, 0.4 - t * 0.015)) - 1.0) * 2.0;
-    var col = c * (1.0 + light * vec3<f32>(0.30, 0.42, 0.45) * pow(clamp(ripple, 0.0, 1.0), 9.0));
+    let tint = 1.0 + light * vec3<f32>(0.30, 0.42, 0.45) * pow(clamp(ripple, 0.0, 1.0), 9.0);
 
-    // Clear air, deep below and bright by the sun.
-    let front = come * 3.5 - across - 0.95;
-    let tail = 0.95 + across - gone * 2.75;
-    let open = smoothstep(-0.25, 0.55, min(front, tail) + (layer(p * 0.4 - wind * t * 0.05) - 0.5) * 1.2);
+    let open = smoothstep(-0.25, 0.55, veil_edge(across, come, gone, 0.0) + (layer(p * 0.4 - wind * t * 0.05) - 0.5) * 1.2);
     let deep = smoothstep(-0.55, 0.65, p.y - 0.22 * p.x);
     var air = mix(vec3<f32>(0.045, 0.38, 0.50), vec3<f32>(0.002, 0.13, 0.20), deep);
     air += vec3<f32>(0.95, 0.70, 0.36) * glow * glow * 1.3;
     let glints = gaps(p - wind * t * 0.16, 0.085, t) * smoothstep(0.42, 0.68, layer(p * 0.4 + 0.2 - wind * t * 0.04));
     air += vec3<f32>(0.50, 0.85, 0.80) * glints * 0.30;
-    col = mix(col, air, open * 0.97);
+    let a0 = open * 0.97;
+    var keep = 1.0 - a0;
+    var over = air * a0;
 
     for (var i = 0; i < 3; i++) {
         let k = f32(i);
-        let late = 0.10 * k;
-        let front_base = come * 3.5 - across - 0.95 - late;
-        let tail_base = 0.95 + across - gone * (2.75 + late);
-        if min(front_base, tail_base) < -0.55 {
+        let edge = veil_edge(across, come, gone, k);
+        if edge < -0.55 {
             continue;
         }
         let drift = p - wind * t * (0.20 + 0.24 * k);
-        var q = drift * vec2<f32>(0.25, 0.36) * (1.0 - 0.2 * k) + vec2<f32>(0.47, 0.19) * k;
-        q += vec2<f32>(layer(q * 0.9 + t * 0.013), layer(q * 0.9 + 0.43 - t * 0.011)) * 0.06;
-        let n = billows(q);
-        // Banks with air between them, not a wall.
+        let q = drift * vec2<f32>(0.25, 0.36) * (1.0 - 0.2 * k) + vec2<f32>(0.47, 0.19) * k;
+        let bg = veil_billows(q, t, vec2<f32>(0.013, 0.011), 0.06);
+        let n = bg.x;
         let bank = smoothstep(-0.03, 0.17, n - 0.02 - 0.012 * k);
-        let thick = bank * smoothstep(0.0, 0.8, min(front_base, tail_base) + n * 2.6);
+        let thick = bank * smoothstep(0.0, 0.8, edge + n * 2.6);
         if thick <= 0.004 {
             continue;
         }
-        let lit = clamp(0.50 + (billows_lit(q) - billows_lit(q + to_sun * 0.030)) * 5.0 + n * 0.9, 0.0, 1.0);
+        let lit = clamp(0.50 - dot(bg.yz, to_sun * 0.030) * 5.0 + n * 0.9, 0.0, 1.0);
         var cloud = mix(vec3<f32>(0.015, 0.17, 0.26), vec3<f32>(0.13, 0.43, 0.50), smoothstep(0.05, 0.60, lit));
         cloud = mix(cloud, vec3<f32>(0.95, 0.80, 0.58), smoothstep(0.50, 1.05, lit) * (0.35 + 0.65 * glow));
-        // The sun shines through where they're thin.
         cloud += vec3<f32>(1.0, 0.78, 0.48) * glow * (0.15 + 0.6 * (1.0 - bank));
-        col = mix(col, cloud, thick * (0.90 - 0.14 * k));
+        let a = thick * (0.90 - 0.14 * k);
+        over = mix(over, cloud, a);
+        keep *= 1.0 - a;
     }
-    let shine = light * glow * glow * 0.75;
-    return col + vec3<f32>(1.0, 0.86, 0.62) * shine * (1.0 - 0.6 * clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
+    return Veil(vec4<f32>(tint * keep, light * glow * glow * 0.75), vec4<f32>(over, 1.0));
+}
+
+@fragment
+fn fs_veil(@builtin(position) pos: vec4<f32>) -> Veil {
+    let px = pos.xy * 4.0;
+    let size = scene.size.xy;
+    let t = scene.view.w;
+    let come = scene.motion.y;
+    let gone = scene.motion.z;
+    if scene.arrival.x > 1.5 {
+        return heights_veil(px, size, t, come, gone);
+    }
+    if scene.arrival.x > 0.5 {
+        return canopy(px, size, t, come, gone);
+    }
+    return gust_veil(px, size, t, come, gone);
+}
+
+fn finish_veil(col_in: vec3<f32>, over_a: f32, px: vec2<f32>, size: vec2<f32>, t: f32) -> vec3<f32> {
+    var col = col_in;
+    if scene.arrival.x > 1.5 {
+        col += vec3<f32>(1.0, 0.86, 0.62) * over_a * (1.0 - 0.6 * clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
+    } else if scene.arrival.x > 0.5 {
+        col += vec3<f32>(1.0, 0.76, 0.36) * over_a * (1.0 - 0.55 * clamp(col, vec3<f32>(0.0), vec3<f32>(1.0)));
+    } else if over_a > 0.004 {
+        // Sand racing past the lens stays crisp at full resolution (2 noise taps).
+        let p = downwind() * (px / size.y);
+        let racing = pow(1.0 - abs(layer(vec2<f32>((p.x - 2.6 * t) * 0.10, p.y * 1.9)) * 2.0 - 1.0), 16.0)
+            * smoothstep(0.45, 0.65, layer(vec2<f32>((p.x - 1.9 * t) * 0.2, p.y * 0.35)));
+        col = mix(col, vec3<f32>(1.0, 0.82, 0.54), racing * over_a * 0.35);
+    }
+    return col;
 }
 
 /// Where the void's light is: a little under the hero, who is mid-view.
@@ -4241,14 +4424,29 @@ fn mist(px: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
         + vec3<f32>(0.42, 0.17, 0.20) * exp(-r * r * 22.0) + vec3<f32>(0.75, 0.46, 0.20) * exp(-r * r * 70.0);
 }
 
-/// Broken rock, 0 to 1: beds lying across it, a few deep clefts down it, then ever finer grain.
-fn crag(q: vec2<f32>) -> f32 {
-    let bend = layer(q * 0.045) - 0.5;
+/// Broken rock height (.x) and gradient (.yz) in one pass using precomputed noise slopes.
+fn crag_grad(q: vec2<f32>) -> vec3<f32> {
     let turned = vec2<f32>(q.x * 0.8 - q.y * 0.6, q.x * 0.6 + q.y * 0.8);
-    let beds = layer(vec2<f32>(q.x * 0.03 + 0.3, q.y * 0.16 + bend * 0.5));
-    let cleft = smoothstep(0.0, 0.13, abs(layer(q * vec2<f32>(0.13, 0.035) + bend * 0.3) - 0.5));
-    let lumps = layer(turned * 0.19 + 0.2) * 0.5 + layer(turned.yx * 0.43) * 0.3 + layer(turned * 1.07 + 0.4) * 0.2;
-    return clamp(0.5 + (beds - 0.5) * 0.9 + (lumps - 0.5) * 1.5, 0.0, 1.0) * (0.45 + 0.55 * cleft);
+    let sb = noise_grad(vec2<f32>(q.x * 0.03 + 0.3, q.y * 0.16));
+    let sc = noise_grad(q * vec2<f32>(0.13, 0.035) + (sb.x - 0.5) * 0.25);
+    let dc = sc.x - 0.5;
+    let ac = abs(dc);
+    let cleft = smoothstep(0.0, 0.13, ac);
+    let u = clamp(ac / 0.13, 0.0, 1.0);
+    let ds = (6.0 * u * (1.0 - u) / 0.13) * select(-1.0, 1.0, dc >= 0.0);
+    let gc = sc.yz * vec2<f32>(0.13, 0.035) * ds;
+
+    let s0 = noise_grad(turned * 0.19 + 0.2);
+    let s1 = noise_grad(turned.yx * 0.43);
+    let lumps = s0.x * 0.6 + s1.x * 0.4;
+    let gt = s0.yz * (0.6 * 0.19 * 0.85) + s1.zy * (0.4 * 0.43 * 0.45);
+    let gl = vec2<f32>(gt.x * 0.8 + gt.y * 0.6, -gt.x * 0.6 + gt.y * 0.8);
+
+    let base_raw = 0.5 + (sb.x - 0.5) * 0.9 + (lumps - 0.5) * 1.5;
+    let base = clamp(base_raw, 0.0, 1.0);
+    let gb = (sb.yz * vec2<f32>(0.03, 0.16) * 0.9 + gl * 1.5) * select(0.0, 1.0, base_raw > 0.0 && base_raw < 1.0);
+    let cm = 0.45 + 0.55 * cleft;
+    return vec3<f32>(base * cm, gb * cm + base * 0.55 * gc);
 }
 
 /// The void Ape City's canyons stand over, as one falls down it towards dawn: ledge under ledge
@@ -4279,20 +4477,26 @@ fn chasm(px: vec2<f32>, size: vec2<f32>, t: f32) -> vec3<f32> {
         if up <= 0.0 {
             continue;
         }
-        // The same rock all the way up, larger as it nears: none of it smears.
-        let q = p / wide * 6.0 + h.xy * 40.0;
-        let here = crag(q);
-        let slope = here - crag(q + inward * 0.35);
-        let lit = clamp(0.40 + slope * 3.0, 0.04, 1.5);
-        let low = exp(-up / wide * 2.2);
         let far = pow(1.0 - k, 1.35);
-        let stone = mix(vec3<f32>(0.030, 0.017, 0.014), vec3<f32>(0.27, 0.165, 0.115), here * here);
-        var rock = stone * lit * (vec3<f32>(0.95, 0.50, 0.42) * low * 1.7 + vec3<f32>(0.17, 0.125, 0.27));
-        // The lip each ledge catches the dawn on.
-        rock += vec3<f32>(1.0, 0.52, 0.26) * exp(-up / wide * 13.0) * here * here * (0.62 - 0.42 * k);
-        rock *= 1.0 - 0.55 * smoothstep(0.35, 1.5, up / wide);
         let there = smoothstep(0.0, 0.004, up) * smoothstep(1.0, 0.93, k);
-        c += clear * there * mix(rock, glow + dawn * far * far, clamp(far * 1.02, 0.0, 1.0));
+        let mist_k = clamp(far * 1.02, 0.0, 1.0);
+        if mist_k >= 0.99 {
+            c += clear * there * (glow + dawn * far * far);
+        } else {
+            // The same rock all the way up, larger as it nears: none of it smears.
+            let q = p / wide * 6.0 + h.xy * 40.0;
+            let cg = crag_grad(q);
+            let here = cg.x;
+            let slope = -dot(cg.yz, inward * 0.35);
+            let lit = clamp(0.40 + slope * 3.0, 0.04, 1.5);
+            let low = exp(-up / wide * 2.2);
+            let stone = mix(vec3<f32>(0.030, 0.017, 0.014), vec3<f32>(0.27, 0.165, 0.115), here * here);
+            var rock = stone * lit * (vec3<f32>(0.95, 0.50, 0.42) * low * 1.7 + vec3<f32>(0.17, 0.125, 0.27));
+            // The lip each ledge catches the dawn on.
+            rock += vec3<f32>(1.0, 0.52, 0.26) * exp(-up / wide * 13.0) * here * here * (0.62 - 0.42 * k);
+            rock *= 1.0 - 0.55 * smoothstep(0.35, 1.5, up / wide);
+            c += clear * there * mix(rock, glow + dawn * far * far, mist_k);
+        }
         clear *= 1.0 - there;
         if clear < 0.02 {
             break;
@@ -4308,9 +4512,9 @@ fn chasm(px: vec2<f32>, size: vec2<f32>, t: f32) -> vec3<f32> {
         let turn = mat2x2<f32>(cos(spin), sin(spin), -sin(spin), cos(spin));
         var q = turn * p / near * 0.62 + vec2<f32>(0.37, 0.19) * f32(i);
         q += vec2<f32>(layer(q * 1.1 + t * 0.02), layer(q * 1.1 + 0.4 - t * 0.017)) * 0.09;
-        let n = billows(q);
-        let puffs = smoothstep(-0.01, 0.22, n) * smoothstep(0.0, 0.3, k) * smoothstep(1.0, 0.6, k);
-        let lit = clamp(0.5 + (billows_lit(q) - billows_lit(q + turn * inward * 0.03)) * 5.0, 0.0, 1.0);
+        let bg = billows_grad(q);
+        let puffs = smoothstep(-0.01, 0.22, bg.x) * smoothstep(0.0, 0.3, k) * smoothstep(1.0, 0.6, k);
+        let lit = clamp(0.5 - dot(bg.yz, turn * inward * 0.03) * 5.0, 0.0, 1.0);
         let cloud = mix(vec3<f32>(0.045, 0.030, 0.105), vec3<f32>(0.62, 0.32, 0.27), lit * exp(-flat * 2.3));
         c = mix(c, cloud, puffs * (0.34 + 0.3 * exp(-flat * 3.0)));
     }
@@ -4319,66 +4523,73 @@ fn chasm(px: vec2<f32>, size: vec2<f32>, t: f32) -> vec3<f32> {
 
 /// The finished world at a pixel, which needn't be whole.
 fn picture(at: vec2<f32>) -> vec4<f32> {
-    let p = vec2<i32>(at);
-    let hi = vec2<i32>(textureDimensions(world)) - 1;
-    let e = textureSampleLevel(world, smp, at / vec2<f32>(textureDimensions(world)), 0.0).rgb;
-    var c = e;
-    // The view left behind goes out of focus in an arrival's gust, the new one comes into it;
-    // what's out of focus needs no sharpening.
-    let chasm_opens = scene.arrival.x > 2.5;
-    let soft = select(1.0, 0.0, chasm_opens) * smoothstep(0.0, 1.0, scene.motion.y) * pow(1.0 - scene.motion.z, 2.0);
-    if soft > 0.01 {
-        c = focusing(at, vec2<f32>(textureDimensions(world)), soft);
-    } else if scene.look.w > 0.0 {
-        let b = textureLoad(world, clamp(p + vec2(0, -1), vec2(0), hi), 0).rgb;
-        let d = textureLoad(world, clamp(p + vec2(-1, 0), vec2(0), hi), 0).rgb;
-        let f = textureLoad(world, clamp(p + vec2(1, 0), vec2(0), hi), 0).rgb;
-        let h = textureLoad(world, clamp(p + vec2(0, 1), vec2(0), hi), 0).rgb;
-        let mn = min(min(b, d), min(f, h));
-        let mx = max(max(b, d), max(f, h));
-        let hit_min = min(mn, e) / (4.0 * mx + 1e-5);
-        let hit_max = (1.0 - max(mx, e)) / (4.0 * mn - 4.0 - 1e-5);
-        let lobes = max(-hit_min, hit_max);
-        let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * scene.look.w;
-        c = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
-    }
-
-    // A shaken view smears along its travel.
-    let blur = min(scene.motion.x, 12.0);
-    if blur > 0.25 {
-        var sum = c;
-        for (var i = 1; i <= 4; i++) {
-            let o = i32(round(blur * f32(i) / 8.0));
-            sum += textureLoad(world, clamp(p + vec2(0, o), vec2(0), hi), 0).rgb
-                + textureLoad(world, clamp(p - vec2(0, o), vec2(0), hi), 0).rgb;
-        }
-        c = sum / 9.0;
-    }
-
     let size = vec2<f32>(textureDimensions(world));
-    let w = world_at(at);
     let t = scene.view.w;
-    let shade = textureSampleLevel(cloud_shade, smp, (vec2<f32>(w.x, w.y * 2.0) - scene.shade.xy) * scene.shade.zw, 0.0);
-    c = c * (shade.rgb * (255.0 / 239.0))
-        + vec3<f32>(0.5, 0.55, 0.66) * (dot(c, vec3<f32>(0.2126, 0.7152, 0.0722)) * shade.a);
-    if scene.sun.w > 0.0 {
-        c = daylight(c, at, size, w, t);
-    }
     let uv = at / size * 2.0 - 1.0;
     let sand = scene.map.x;
     let come = scene.motion.y;
     let gone = scene.motion.z;
-    if sand > 0.0 {
-        c = sandstorm(c, at / scene.view.z, t, sand * carried(w), smoothstep(0.35, 1.15, length(uv)));
+    let chasm_opens = scene.arrival.x > 2.5;
+    let has_veil = come > 0.0 && !chasm_opens;
+    var veil_over = vec4<f32>(1.0, 1.0, 1.0, 0.0);
+    var veil_add = vec3<f32>(0.0);
+    if has_veil {
+        let dim = vec2<f32>(textureDimensions(veil));
+        let vuv = clamp(at / (4.0 * dim), 0.5 / dim, 1.0 - 0.5 / dim);
+        veil_over = textureSampleLevel(veil, smp, vuv, 0.0);
+        veil_add = textureSampleLevel(veil_wood, smp, vuv, 0.0).rgb;
     }
-    if come > 0.0 && !chasm_opens {
-        if scene.arrival.x > 1.5 {
-            c = heights(c, at, size, t, come, gone);
-        } else if scene.arrival.x > 0.5 {
-            c = veiled(c, at);
-        } else {
-            c = gust(c, at, size, t, come, gone);
+    var c = veil_add;
+    if !has_veil || max(veil_over.r, max(veil_over.g, veil_over.b)) > 0.002 {
+        let p = vec2<i32>(at);
+        let hi = vec2<i32>(textureDimensions(world)) - 1;
+        let e = textureSampleLevel(world, smp, at / size, 0.0).rgb;
+        var wcol = e;
+        // The view left behind goes out of focus in an arrival's gust, the new one comes into it;
+        // what's out of focus needs no sharpening.
+        let soft = select(1.0, 0.0, chasm_opens) * smoothstep(0.0, 1.0, come) * pow(1.0 - gone, 2.0);
+        if soft > 0.01 {
+            wcol = focusing(at, size, soft);
+        } else if scene.look.w > 0.0 {
+            let b = textureLoad(world, clamp(p + vec2(0, -1), vec2(0), hi), 0).rgb;
+            let d = textureLoad(world, clamp(p + vec2(-1, 0), vec2(0), hi), 0).rgb;
+            let f = textureLoad(world, clamp(p + vec2(1, 0), vec2(0), hi), 0).rgb;
+            let h = textureLoad(world, clamp(p + vec2(0, 1), vec2(0), hi), 0).rgb;
+            let mn = min(min(b, d), min(f, h));
+            let mx = max(max(b, d), max(f, h));
+            let hit_min = min(mn, e) / (4.0 * mx + 1e-5);
+            let hit_max = (1.0 - max(mx, e)) / (4.0 * mn - 4.0 - 1e-5);
+            let lobes = max(-hit_min, hit_max);
+            let lobe = max(-0.1875, min(max(lobes.r, max(lobes.g, lobes.b)), 0.0)) * scene.look.w;
+            wcol = (lobe * (b + d + f + h) + e) / (4.0 * lobe + 1.0);
         }
+
+        // A shaken view smears along its travel.
+        let blur = min(scene.motion.x, 12.0);
+        if blur > 0.25 {
+            var sum = wcol;
+            for (var i = 1; i <= 4; i++) {
+                let o = i32(round(blur * f32(i) / 8.0));
+                sum += textureLoad(world, clamp(p + vec2(0, o), vec2(0), hi), 0).rgb
+                    + textureLoad(world, clamp(p - vec2(0, o), vec2(0), hi), 0).rgb;
+            }
+            wcol = sum / 9.0;
+        }
+
+        let w = world_at(at);
+        let shade = textureSampleLevel(cloud_shade, smp, (vec2<f32>(w.x, w.y * 2.0) - scene.shade.xy) * scene.shade.zw, 0.0);
+        wcol = wcol * (shade.rgb * (255.0 / 239.0))
+            + vec3<f32>(0.5, 0.55, 0.66) * (dot(wcol, vec3<f32>(0.2126, 0.7152, 0.0722)) * shade.a);
+        if scene.sun.w > 0.0 {
+            wcol = daylight(wcol, at, size, w, t);
+        }
+        if sand > 0.0 {
+            wcol = sandstorm(wcol, at / scene.view.z, t, sand * carried(w), smoothstep(0.35, 1.15, length(uv)));
+        }
+        c = wcol * veil_over.rgb + veil_add;
+    }
+    if has_veil {
+        c = finish_veil(c, veil_over.a, at, size, t);
     }
 
     // The grade works on display values.
@@ -4411,19 +4622,22 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
 /// A chasm's stage (`Gfx::draw_stage`) with its light on it, smeared a little along the fall.
 fn unveiled(px: vec2<f32>) -> vec4<f32> {
-    let size = vec2<f32>(textureDimensions(world));
-    let uv = px / size;
+    let uv = px * scene.size.zw;
     var c = textureSampleLevel(world, smp, uv, 0.0).rgb;
     let k = unearthly();
     if k <= 0.0 {
         return vec4<f32>(c, 1.0);
     }
     let away = uv - BOTTOM;
-    let rush = away * smoothstep(0.16, 0.75, length(away)) * k * 0.014;
-    for (var i = 1; i < 6; i++) {
-        c += textureSampleLevel(world, smp, uv - rush * f32(i) / 5.0, 0.0).rgb;
+    let dist = length(away);
+    if dist > 0.16 {
+        let rush = away * smoothstep(0.16, 0.75, dist) * k * 0.014;
+        for (var i = 1; i < 4; i++) {
+            c += textureSampleLevel(world, smp, uv - rush * f32(i) / 3.0, 0.0).rgb;
+        }
+        c *= 0.25;
     }
-    c = c / 6.0 + textureSampleLevel(cloud_shade, smp, clamp(uv, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb * k;
+    c += textureSampleLevel(cloud_shade, smp, clamp(uv, vec2<f32>(0.002), vec2<f32>(0.998)), 0.0).rgb * k;
     // Past what a screen can show, light rolls off to white and leaves the rest alone.
     let top = max(c.r, max(c.g, c.b));
     let over = max(top - 0.7, 0.0);
@@ -4441,19 +4655,20 @@ fn fs_show(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
 
 @fragment
 fn fs_void(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    return vec4<f32>(chasm(pos.xy * 2.0, vec2<f32>(textureDimensions(world)), scene.view.w), 1.0);
+    return vec4<f32>(chasm(pos.xy * 4.0, scene.size.xy, scene.view.w), 1.0);
 }
 
 @fragment
 fn fs_fill(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    return textureSampleLevel(world, smp, pos.xy * 0.5 / vec2<f32>(textureDimensions(world)), 0.0);
+    let dim = vec2<f32>(textureDimensions(world));
+    return textureSampleLevel(world, smp, clamp(pos.xy / (4.0 * dim), 0.5 / dim, 1.0 - 0.5 / dim), 0.0);
 }
 
 /// What shines, at a quarter of the size.
 @fragment
 fn fs_bright(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    let at = pos.xy * 4.0 / vec2<f32>(textureDimensions(world));
-    let texel = 1.0 / vec2<f32>(textureDimensions(world));
+    let at = pos.xy * 4.0 * scene.size.zw;
+    let texel = scene.size.zw;
     var sum = vec3<f32>(0.0);
     for (var i = 0; i < 4; i++) {
         let o = vec2<f32>(f32(i % 2), f32(i / 2)) * 2.0 - 1.0;
@@ -4461,42 +4676,42 @@ fn fs_bright(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         let top = max(c.r, max(c.g, c.b));
         sum += min(c * smoothstep(0.95, 1.7, top), vec3<f32>(3.0));
     }
-    return vec4<f32>(sum / 4.0, 1.0);
+    return vec4<f32>(sum * 0.25, 1.0);
 }
 
 const REACH: f32 = 0.62;
-const STEPS: i32 = 14;
+const STEPS: i32 = 10;
 
-/// Shafts: each point gets what shines between it and the bottom.
+/// Shafts: each eighth-size point gets what shines between it and the bottom.
 @fragment
 fn fs_rays(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    let uv = pos.xy / vec2<f32>(textureDimensions(world));
+    let uv = pos.xy * 8.0 * scene.size.zw;
     var sum = vec3<f32>(0.0);
     var weight = 1.0;
     for (var i = 0; i < STEPS; i++) {
         sum += textureSampleLevel(world, smp, mix(uv, BOTTOM, REACH * f32(i) / f32(STEPS)), 0.0).rgb * weight;
-        weight *= 0.90;
+        weight *= 0.87;
     }
     return vec4<f32>(sum / f32(STEPS), 1.0);
 }
 
-/// The steps between those of `fs_rays`, and a glow round what shines.
+/// The steps between those of `fs_rays`, and a glow round what shines, at eighth-size.
 @fragment
 fn fs_glow(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
-    let size = vec2<f32>(textureDimensions(world));
-    let uv = pos.xy / size;
+    let uv = pos.xy * 8.0 * scene.size.zw;
     var sum = vec3<f32>(0.0);
     for (var i = 0; i < STEPS; i++) {
         sum += textureSampleLevel(world, smp, mix(uv, BOTTOM, REACH * f32(i) / f32(STEPS * STEPS)), 0.0).rgb;
     }
+    let scale = vec2<f32>(scene.size.y * scene.size.z, 1.0) * 0.034;
     var near = vec3<f32>(0.0);
-    for (var i = 0; i < 24; i++) {
-        let turn = f32(i) * 2.39996;
-        let r = 0.034 * sqrt((f32(i) + 0.5) / 24.0);
-        let at = uv + vec2<f32>(cos(turn), sin(turn)) * r * size.y / size;
+    for (var i = 0; i < 12; i++) {
+        let o = VOGEL_12[i];
+        let r = 0.034 * length(o);
+        let at = uv + o * scale;
         near += textureSampleLevel(cloud_shade, smp, clamp(at, vec2<f32>(0.001), vec2<f32>(0.999)), 0.0).rgb * (1.0 - 24.0 * r);
     }
-    return vec4<f32>(sum / f32(STEPS) * 1.15 + near / 24.0 * 0.9, 1.0);
+    return vec4<f32>(sum / f32(STEPS) * 1.15 + near * (0.9 / 12.0), 1.0);
 }
 
 struct Slab {
@@ -4528,22 +4743,30 @@ fn fs_slab(in: Slab) -> @location(0) vec4<f32> {
     let strange = unearthly();
     if rim < -2.5 {
         let d = length(in.painted);
-        let n = billows(in.painted * 0.11 + in.lit.y * vec2<f32>(7.0, 3.0) + scene.view.w * 0.02);
+        if d > 1.2 {
+            return vec4<f32>(0.0);
+        }
+        let qp = in.painted * 0.11 + in.lit.y * vec2<f32>(7.0, 3.0) + scene.view.w * 0.02;
+        let q1 = mat2x2<f32>(vec2<f32>(1.62, 1.22), vec2<f32>(-1.22, 1.62)) * qp + vec2<f32>(0.37, 0.71);
+        let n = (layer(qp) - 0.5) * 0.45 + (abs(layer(q1) - 0.5) - 0.085) * 0.24;
         let thick = smoothstep(1.0, 0.25, d - n * 1.6) * in.lit.w;
         let dusty = mix(vec3<f32>(0.20, 0.125, 0.075), vec3<f32>(0.66, 0.47, 0.30), clamp(0.55 - in.painted.y * 0.35 + n * 2.0, 0.0, 1.0));
         return vec4<f32>(dusty, 1.0) * thick;
     }
     if rim < -1.5 {
         let d = length(in.painted);
-        let hot = smoothstep(0.24, 0.06, d) * 7.0 + pow(max(1.0 - d, 0.0), 3.0) * 0.45;
+        if d >= 1.0 {
+            return vec4<f32>(0.0);
+        }
+        let hot = smoothstep(0.24, 0.06, d) * 7.0 + pow(1.0 - d, 3.0) * 0.45;
         let hue = mix(vec3<f32>(1.0, 0.36, 0.10), vec3<f32>(1.0, 0.72, 0.34), in.lit.y);
         return vec4<f32>(hue * hot * in.lit.w, 0.0);
     }
     if rim < -0.5 {
         let q = in.painted / unit * 3.0;
-        let here = crag(q);
-        let e = 0.22;
-        let bump = vec2<f32>(crag(q + vec2<f32>(e, 0.0)) - here, crag(q + vec2<f32>(0.0, e)) - here) / e;
+        let cg = crag_grad(q);
+        let here = cg.x;
+        let bump = cg.yz;
         let n0 = normalize(in.normal);
         let along = normalize(cross(vec3<f32>(0.0, 0.85, 0.53), n0) + vec3<f32>(1e-4, 0.0, 0.0));
         let n = normalize(n0 - (along * bump.x + cross(n0, along) * bump.y) * 1.1);
@@ -5241,6 +5464,64 @@ fn fs_raw(i: Out) -> @location(0) vec4<f32> {
 @fragment
 fn fs_soft(i: Out) -> @location(0) vec4<f32> {
     return textureSample(tex, smp, i.uv) * i.color;
+}
+
+struct SmearOut {
+    @invariant @builtin(position) pos: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) color: vec4<f32>,
+    @location(2) @interpolate(flat) smear: vec2<f32>,
+    @location(3) @interpolate(flat) mode: u32,
+};
+
+@vertex
+fn vs_smear(
+    @location(0) p: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @location(2) color: vec4<f32>,
+    @builtin(instance_index) instance: u32,
+) -> SmearOut {
+    let place = places[instance / 32u];
+    let s = (p.xy + place.at - cam.origin) * cam.scale;
+    return SmearOut(
+        vec4<f32>(s.x - 1.0, 1.0 - s.y, 0.0, 1.0),
+        uv,
+        color,
+        vec2<f32>(place.depth, place.feet),
+        place.slope,
+    );
+}
+
+@fragment
+fn fs_smear(i: SmearOut) -> @location(0) vec4<f32> {
+    if i.mode == 1u {
+        // 5-tap screen-space directional blur clamped to the 4×4 atlas cell, bridging wide stamp steps.
+        let duv = dpdx(i.uv) * i.smear.x + dpdy(i.uv) * i.smear.y;
+        let step_uv = duv / max(1.0, length(duv) / 0.18);
+        let cell = floor(i.uv * 4.0) * 0.25;
+        let lo = cell + 0.001;
+        let hi = cell + 0.249;
+        var sum = vec4<f32>(0.0);
+        for (var n = 0; n < 5; n++) {
+            let t = (f32(n) + 0.5) / 5.0 - 0.5;
+            let uv = i.uv + step_uv * t;
+            let c = textureSampleLevel(tex, smp, clamp(uv, lo, hi), 0.0);
+            let a = c.a * select(0.0, 1.0, all(uv >= cell) && all(uv <= cell + 0.25));
+            sum += vec4<f32>(c.rgb * a, a);
+        }
+        return (sum * 0.2) * vec4<f32>(i.color.rgb * i.color.a, i.color.a);
+    }
+    // 7-tap directional motion blur along `i.smear`; V outside [0, 1] is transparent so the
+    // dragon's crest and belly edges blur cleanly in a single pass instead of 14 full-screen draws.
+    var sum = vec4<f32>(0.0);
+    for (var n = 0; n < 7; n++) {
+        let t = (f32(n) + 0.5) / 7.0 - 0.5;
+        let uv = i.uv + i.smear * t;
+        let c = textureSampleLevel(tex, smp, uv, 0.0);
+        let a = c.a * select(0.0, 1.0, uv.y >= 0.0 && uv.y <= 1.0);
+        sum += vec4<f32>(c.rgb * a, a);
+    }
+    return (sum * (1.0 / 7.0)) * vec4<f32>(i.color.rgb * i.color.a, i.color.a);
 }
 
 @fragment

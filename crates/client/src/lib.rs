@@ -4234,7 +4234,12 @@ impl Game {
         }
         let far = editing && self.gm.editor.far();
         let w = &self.world;
-        gfx.set_water(w.id, (w.width as u32, w.height as u32), || w.water_mask());
+        gfx.set_water(
+            w.id,
+            (w.width as u32, w.height as u32),
+            w.id.get().sandstorm.is_some(),
+            || w.water_mask(),
+        );
         let view_max = camera.origin + pixels / camera.scale;
         gfx.water_in_view = !far && w.has_water_in(camera.origin, view_max);
         self.hovered = (!far).then(|| self.pointed(camera)).flatten();
@@ -5583,7 +5588,7 @@ impl Game {
         self.ui_frame.clear();
         self.ui_frame.snap = dpi;
         if let Some(front) = &self.front {
-            front.draw(gfx, &mut self.ui_frame, screen, now);
+            front.draw(gfx, &mut self.ui_frame, screen, dpi, now);
         }
         let to_screen = |p: Vec2| world_to_ui(p, camera, dpi);
         let snap = |v: f32| v.round() / dpi;

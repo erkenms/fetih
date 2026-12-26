@@ -365,97 +365,100 @@ impl Front {
     }
 
     /// Over the finished world, `view` big in the interface's units: what flies by on the wind.
-    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, view: Vec2, now: f64) {
+    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, view: Vec2, dpi: f32, now: f64) {
         let t = ((now - self.landed) / 1000.0) as f32;
         let end = (self.gone_ms() / 1000.0) as f32;
         match self.gust {
             Gust::Sand | Gust::Chasm => {}
-            Gust::Leaves => leaves(gfx, f, view, t, end),
-            Gust::Feathers => feathers(gfx, f, view, t, end),
+            Gust::Leaves => leaves(gfx, f, view, dpi, t, end),
+            Gust::Feathers => feathers(gfx, f, view, dpi, t, end),
             Gust::Dragon => dragon(gfx, f, view, self, now),
         }
     }
 }
 
 /// Maple leaves tumble by, the far and the near ones out of focus, each smeared along its way.
-fn leaves(gfx: &mut Gfx, f: &mut Frame, view: Vec2, t: f32, end: f32) {
+fn leaves(gfx: &mut Gfx, f: &mut Frame, view: Vec2, dpi: f32, t: f32, end: f32) {
     if gfx.texture_size(LEAVES).is_none() {
         return;
     }
     const COUNT: u32 = 72;
-    /// The last few, which come once the wind has dropped.
     const LATE: u32 = 6;
-    // How far the wind has blown by `t`, in views' heights: it drops as the view clears.
     let blown = |t: f32| {
         let calm = (t - 1.15).max(0.0);
         2.1 * t.min(1.15) + 2.1 * 0.28 * (1.0 - (-calm / 0.28).exp()) + 0.10 * calm
     };
-    let mut verts = Vec::new();
+    let blown_now = blown(t);
+    let wind_dir = LEAF_WIND.normalize();
+    let sun_dir = TO_SUN.normalize();
     for i in 0..COUNT {
         let h = |k| hash(i + 9000, k);
-        // Drawn from far to near: most a little way off, a few right by the lens.
         let deep = (i as f32 + h(0)) / COUNT as f32;
         let late = i % (COUNT / LATE) == 3 && deep < 0.8;
         let size = view.y * (0.022 + 0.07 * deep + 0.26 * smooth(0.80, 1.0, deep).powi(2));
-        let blur = match deep {
-            d if d < 0.25 => 1,
-            d if d < 0.82 => 0,
-            d if d < 0.92 => 1,
-            d if d < 0.97 => 2,
-            _ => 3,
-        };
-        // Each is at home, somewhere in the view, at its own time.
+        let blur = blur_level(deep, 0.25, 0.82);
         let home = Vec2::new(1.1 * h(1) - 0.05, 1.1 * h(2) - 0.05) * view;
         let at_home = if late {
             1.35 + 0.6 * h(3)
         } else {
             0.10 + 0.85 * h(3)
         };
-        let way = LEAF_WIND
-            .normalize()
-            .rotate(Vec2::from_angle(0.5 * h(4) - 0.25));
+        let way = wind_dir.rotate(Vec2::from_angle(0.5 * h(4) - 0.25));
         let speed = view.y * (0.55 + 1.1 * deep + 0.35 * h(5));
-        let swing = |t: f32| (t * (1.6 + 1.4 * h(6)) + TAU * h(7)).sin();
-        let place = |t: f32| {
-            home + way * speed * (blown(t) - blown(at_home))
+        let w_rate = 1.6 + 1.4 * h(6);
+        let w_phase = TAU * h(7);
+        let swing = |t: f32| (t * w_rate + w_phase).sin();
+        let blown_home = blown(at_home);
+        let place = |t: f32, b: f32| {
+            home + way * speed * (b - blown_home)
                 + Vec2::new(swing(t), 0.35 * swing(t * 1.7)) * size * 0.9
                 + Vec2::Y * view.y * 0.11 * (t - at_home).max(0.0)
         };
-        let at = place(t);
+        let at = place(t, blown_now);
         if at.cmplt(Vec2::splat(-size * 1.5)).any() || at.cmpgt(view + size * 1.5).any() {
             continue;
         }
         let shown = 1.0 - smooth(end - 0.9 + 0.4 * h(8), end - 0.4 + 0.4 * h(8), t);
-        // It turns over as fast as the wind takes it.
-        let turned = blown(t) * (1.6 + 1.8 * h(9)) + 0.9 * t;
+        if shown <= 0.004 {
+            continue;
+        }
+        let turned = blown_now * (1.6 + 1.8 * h(9)) + 0.9 * t;
         let axis = Vec3::new(h(10) - 0.5, h(11) - 0.5, 0.5 * h(12) - 0.25).normalize_or(Vec3::X);
         let turn =
             Quat::from_axis_angle(axis, turned + TAU * h(13)) * Quat::from_rotation_z(TAU * h(14));
         let curl = Vec2::new(0.55 * h(15) - 0.15, 0.6 * h(16) - 0.3);
         let kind = [0, 1, 1, 2, 2, 3][(h(17) * 6.0) as usize] as f32;
-        let corner = |u: f32, v: f32| {
-            let (x, y) = (u * 2.0 - 1.0, v * 2.0 - 1.0);
-            let p = turn * Vec3::new(x, y, curl.x * x * x + curl.y * y * y);
-            let n = turn * Vec3::new(-2.0 * curl.x * x, -2.0 * curl.y * y, 1.0).normalize();
-            // The side seen is lit by the sun, or it shines through the blade.
-            let sun = TO_SUN.normalize().dot(n * n.z.signum());
-            let (front, through) = (sun.max(0.0), (-sun).max(0.0));
-            let light = 0.34 * Vec3::new(0.80, 0.95, 0.85)
-                + 1.05 * front * Vec3::new(1.0, 0.95, 0.82)
-                + 1.0 * through * Vec3::new(1.25, 1.05, 0.55)
-                + 0.35 * front.powi(12) * Vec3::ONE;
-            bent(p, size, [(kind + u) / 4.0, (blur as f32 + v) / 4.0], light)
+        let smear = if blur < 2 {
+            place(t + 0.005, blown(t + 0.005)) - place(t - 0.005, blown(t - 0.005))
+        } else {
+            Vec2::ZERO
         };
-        // What's far out of focus needs no smear.
-        let shutter = if blur < 2 { 0.005 } else { 0.0 };
-        let smear = place(t + shutter) - place(t - shutter);
-        sheet(&mut verts, 4, at, smear, size * 0.12, 0.985 * shown, corner);
+        let segs = if size > 65.0 { 3 } else { 2 };
+        sheet(
+            f,
+            LEAVES,
+            (segs, segs),
+            at,
+            smear,
+            dpi,
+            0.985 * shown,
+            size,
+            turn,
+            curl,
+            (kind, blur),
+            sun_dir,
+            |front, through| {
+                0.34 * Vec3::new(0.80, 0.95, 0.85)
+                    + 1.05 * front * Vec3::new(1.0, 0.95, 0.82)
+                    + 1.0 * through * Vec3::new(1.25, 1.05, 0.55)
+                    + 0.35 * front.powi(12) * Vec3::ONE
+            },
+        );
     }
-    f.soft(LEAVES, Soft::Over, &verts);
 }
 
 /// Feathers whirl up on the wind, then sink, rocking from side to side.
-fn feathers(gfx: &mut Gfx, f: &mut Frame, view: Vec2, t: f32, end: f32) {
+fn feathers(gfx: &mut Gfx, f: &mut Frame, view: Vec2, dpi: f32, t: f32, end: f32) {
     if gfx.texture_size(FEATHERS).is_none() {
         return;
     }
@@ -464,49 +467,45 @@ fn feathers(gfx: &mut Gfx, f: &mut Frame, view: Vec2, t: f32, end: f32) {
         let calm = (t - 1.05).max(0.0);
         1.9 * t.min(1.05) + 1.9 * 0.34 * (1.0 - (-calm / 0.34).exp())
     };
-    let mut verts = Vec::new();
+    let blown_now = blown(t);
+    let calm = smooth(0.7, 1.7, t);
+    let sway_now = 0.35 + 0.9 * calm;
+    let wind_dir = FLIGHT.normalize();
+    let sun_dir = LAKE_SUN.normalize();
     for i in 0..COUNT {
         let h = |k| hash(i + 11000, k);
         let deep = (i as f32 + h(0)) / COUNT as f32;
-        // Every fourth comes late, and is still sinking over the lake at the end.
         let late = i % 4 == 1 && deep < 0.9;
         let size = view.y * (0.032 + 0.07 * deep + 0.30 * smooth(0.82, 1.0, deep).powi(2));
-        let blur = match deep {
-            d if d < 0.2 => 1,
-            d if d < 0.84 => 0,
-            d if d < 0.92 => 1,
-            d if d < 0.97 => 2,
-            _ => 3,
-        };
+        let blur = blur_level(deep, 0.2, 0.84);
         let home = Vec2::new(1.1 * h(1) - 0.05, 1.05 * h(2) - 0.12) * view;
         let at_home = if late {
             1.3 + 0.7 * h(3)
         } else {
             0.10 + 0.95 * h(3)
         };
-        let way = FLIGHT
-            .normalize()
-            .rotate(Vec2::from_angle(0.7 * h(4) - 0.35));
+        let way = wind_dir.rotate(Vec2::from_angle(0.7 * h(4) - 0.35));
         let speed = view.y * (0.45 + 0.9 * deep + 0.35 * h(5));
         let pace = 2.3 + 1.3 * h(6);
         let phase = TAU * h(7);
-        // Its fall: it slides to a side, slows as it tips up there, and slides back.
-        let calm = smooth(0.7, 1.7, t);
+        let fall_rate = view.y * (0.10 + 0.05 * h(8));
+        let blown_home = blown(at_home);
         let rock = |t: f32| (t * pace + phase).sin();
-        let place = |t: f32| {
-            let sway = 0.35 + 0.9 * smooth(0.7, 1.7, t);
-            home + way * speed * (blown(t) - blown(at_home))
+        let place = |t: f32, b: f32, sway: f32| {
+            home + way * speed * (b - blown_home)
                 + Vec2::new(rock(t), -0.30 * (2.0 * (t * pace + phase)).cos()) * size * sway
-                + Vec2::Y * view.y * (0.10 + 0.05 * h(8)) * (t - at_home).max(0.0)
+                + Vec2::Y * fall_rate * (t - at_home).max(0.0)
         };
-        let at = place(t);
+        let at = place(t, blown_now, sway_now);
         if at.cmplt(Vec2::splat(-size * 1.5)).any() || at.cmpgt(view + size * 1.5).any() {
             continue;
         }
         let shown = smooth(0.0, 0.3, t - 0.25 * h(19))
             - smooth(end - 1.2 + 0.7 * h(9), end - 0.6 + 0.6 * h(9), t);
-        // Whirled over and over by the wind, hardly turning as it sinks.
-        let whirl = blown(t) * (0.8 + 1.6 * h(10)) * if h(11) < 0.5 { -1.0 } else { 1.0 };
+        if shown <= 0.004 {
+            continue;
+        }
+        let whirl = blown_now * (0.8 + 1.6 * h(10)) * if h(11) < 0.5 { -1.0 } else { 1.0 };
         let axis = Vec3::new(h(12) - 0.5, h(13) - 0.5, 0.3).normalize();
         let turn = Quat::from_rotation_z(0.55 * calm * rock(t))
             * Quat::from_axis_angle(axis, whirl)
@@ -520,21 +519,49 @@ fn feathers(gfx: &mut Gfx, f: &mut Frame, view: Vec2, t: f32, end: f32) {
             x if x < 0.84 => 2.0,
             _ => 3.0,
         };
-        let corner = |u: f32, v: f32| {
-            let (x, y) = (u * 2.0 - 1.0, v * 2.0 - 1.0);
-            let p = turn * Vec3::new(x, y, curl.x * x * x + curl.y * y * y);
-            let n = turn * Vec3::new(-2.0 * curl.x * x, -2.0 * curl.y * y, 1.0).normalize();
-            let sun = LAKE_SUN.normalize().dot(n * n.z.signum());
-            let light = Vec3::new(0.50, 0.66, 0.76)
-                + 0.62 * sun.max(0.0) * Vec3::new(1.0, 0.93, 0.80)
-                + 0.45 * (-sun).max(0.0) * Vec3::new(1.0, 0.88, 0.66);
-            bent(p, size, [(kind + u) / 4.0, (blur as f32 + v) / 4.0], light)
+        let smear = if blur < 2 {
+            place(t + 0.003, blown(t + 0.003), sway_now)
+                - place(t - 0.003, blown(t - 0.003), sway_now)
+        } else {
+            Vec2::ZERO
         };
-        let shutter = if blur < 2 { 0.003 } else { 0.0 };
-        let smear = place(t + shutter) - place(t - shutter);
-        sheet(&mut verts, 10, at, smear, size * 0.05, 0.97 * shown, corner);
+        let (cols, rows) = if size > 150.0 {
+            (6, 4)
+        } else if size > 70.0 {
+            (4, 3)
+        } else {
+            (3, 2)
+        };
+        sheet(
+            f,
+            FEATHERS,
+            (cols, rows),
+            at,
+            smear,
+            dpi,
+            0.97 * shown,
+            size,
+            turn,
+            curl,
+            (kind, blur),
+            sun_dir,
+            |front, through| {
+                Vec3::new(0.50, 0.66, 0.76)
+                    + 0.62 * front * Vec3::new(1.0, 0.93, 0.80)
+                    + 0.45 * through * Vec3::new(1.0, 0.88, 0.66)
+            },
+        );
     }
-    f.soft(FEATHERS, Soft::Over, &verts);
+}
+
+fn blur_level(deep: f32, far: f32, sharp: f32) -> u32 {
+    match deep {
+        d if d < far => 1,
+        d if d < sharp => 0,
+        d if d < 0.92 => 1,
+        d if d < 0.97 => 2,
+        _ => 3,
+    }
 }
 
 /// A dragon rushes by so near that there's only its side to see: its crest comes up over the view
@@ -548,119 +575,144 @@ fn dragon(gfx: &mut Gfx, f: &mut Frame, view: Vec2, front: &Front, now: f64) {
     const CREST: f32 = 0.13;
     /// Across it, from the crest's tips to the belly; its body is -1 to 1.
     const TOP: f32 = 1.0 - 2.0 / (1.0 - CREST);
-    const ROWS: usize = 14;
+    const ROWS: u32 = 12;
     const COLUMNS: i32 = 12;
-    // It flies up to the right.
     let ahead = Vec2::new(0.94, -0.34).normalize();
     let down = ahead.perp();
     let reach = |way: Vec2| view.dot(way.abs()) / 2.0;
     let body = reach(down) * 1.24;
     let tile = body * (1.0 - TOP);
     let middle = (front.landed + front.whole_ms() / 2.0) / 1000.0;
+    let far = reach(down) * 1.12 + body * -TOP;
 
-    /// A shutter's worth of moments, laid over each other evenly.
-    const MOMENTS: u32 = 14;
-    // Its shade on the ground, and it.
-    let (mut shade, mut verts) = (Vec::new(), Vec::new());
-    for n in 0..MOMENTS {
-        let now = now + 4.5 * ((n as f64 + 0.5) / MOMENTS as f64 - 0.5);
-        let [come, gone] = front.sweep(now);
-        let t = (now / 1000.0 - middle) as f32;
-        // Slower while it's all there is to see.
+    let motion = |at_ms: f64| {
+        let [come, gone] = front.sweep(at_ms);
+        let t = (at_ms / 1000.0 - middle) as f32;
         let flown = view.y * (2.3 * t + 6.0 * t * t * t);
-        let far = reach(down) * 1.12 + body * -TOP;
         let across = far * (1.0 - come).powf(1.7) - far * gone.powf(1.7);
         let wide = body * (1.0 - 0.22 * gone * gone);
-        let place = |s: f32, y: f32| {
-            let wave =
-                0.055 * (1.5 * s / view.y - 5.0 * t).sin() + 0.05 * (s / reach(ahead)).powi(2);
-            view / 2.0 + ahead * s + down * (across + body * wave + wide * y)
-        };
-        let strip = |texture: Option<f32>, s: [f32; 2], y: [f32; 2], a: [f32; 2]| {
-            let v = y.map(|y| (y - TOP) / (1.0 - TOP));
-            let color = |y: f32, a: f32| {
-                // Round: brightest where it faces the sun, in its own shade under the belly.
-                let lit = 0.50 + 0.72 * smooth(-1.05, -0.45, y)
-                    - 0.30 * smooth(-0.2, 0.55, y)
-                    - 0.66 * smooth(0.52, 1.0, y).powi(2);
-                if texture.is_some() {
-                    [lit, lit, lit, a]
-                } else {
-                    [0.05, 0.06, 0.08, a]
-                }
-            };
-            let u = texture.map_or([0.5; 2], |u| [u, u + 1.0 / COLUMNS as f32]);
-            [(0, 0), (1, 0), (1, 1), (0, 1)].map(|(i, j)| {
-                let at = place(s[i], y[j]);
-                Vertex {
-                    pos: [at.x, at.y, 0.0],
-                    uv: [u[i], if texture.is_some() { v[j] } else { 0.5 }],
-                    color: color(y[j], a[j]),
-                }
-            })
-        };
-        let long = tile / COLUMNS as f32;
-        let from = ((-reach(ahead) * 1.1 - flown) / long).floor() as i32;
-        let to = ((reach(ahead) * 1.1 - flown) / long).ceil() as i32;
-        let share = 1.0 / (n + 1) as f32;
-        for column in from..to {
-            let s = [column, column + 1].map(|c| c as f32 * long + flown);
-            let u = column.rem_euclid(COLUMNS) as f32 / COLUMNS as f32;
-            for row in 0..ROWS {
-                let y = [row, row + 1].map(|r| TOP + (1.0 - TOP) * r as f32 / ROWS as f32);
-                verts.extend(strip(Some(u), s, y, [share; 2]));
+        (t, flown, across, wide)
+    };
+    let (t, flown, across, wide) = motion(now);
+    let (_, flown0, across0, _) = motion(now - 2.25);
+    let (_, flown1, across1, _) = motion(now + 2.25);
+    let span_y = 1.0 - TOP;
+    let smear_uv = Vec2::new(
+        -(flown1 - flown0) / tile,
+        -(across1 - across0) / (wide * span_y),
+    );
+    let ahead_reach = reach(ahead);
+    let place = |s: f32, y: f32| {
+        let wave = 0.055 * (1.5 * s / view.y - 5.0 * t).sin() + 0.05 * (s / ahead_reach).powi(2);
+        view / 2.0 + ahead * s + down * (across + body * wave + wide * y)
+    };
+
+    let long = tile / COLUMNS as f32;
+    let from = ((-ahead_reach * 1.1 - flown) / long).floor() as i32;
+    let to = ((ahead_reach * 1.1 - flown) / long).ceil() as i32;
+    let cols = (to - from).max(0) as u32;
+    if cols == 0 {
+        return;
+    }
+    // Its shade on the ground, under the belly and over the back.
+    for (ys, alphas) in [([0.9, 1.9], [0.8, 0.0]), ([-1.7, -0.9], [0.0, 0.35])] {
+        f.soft_grid(BOKEH, cols, 1, |c, r| {
+            let s = (from + c as i32) as f32 * long + flown;
+            let at = place(s, ys[r as usize]);
+            Vertex {
+                pos: [at.x, at.y, 0.0],
+                uv: [0.5, 0.5],
+                color: [0.05, 0.06, 0.08, alphas[r as usize]],
             }
-            if n == MOMENTS / 2 {
-                shade.extend(strip(None, s, [0.9, 1.9], [0.8, 0.0]));
-                shade.extend(strip(None, s, [-1.7, -0.9], [0.0, 0.35]));
-            }
+        });
+    }
+    // Pad the mesh by half the vertical shutter travel so blurred crest/belly edges aren't clipped.
+    let pad = smear_uv.y.abs() * 0.5 * span_y;
+    let y0 = TOP - pad;
+    let y1 = 1.0 + pad;
+    f.smear_grid(DRAGON, smear_uv, false, 1, Vec2::ZERO, cols, ROWS, |c, r| {
+        let col = from + c as i32;
+        let s = col as f32 * long + flown;
+        let y = y0 + (y1 - y0) * r as f32 / ROWS as f32;
+        let at = place(s, y);
+        let lit = 0.50 + 0.72 * smooth(-1.05, -0.45, y)
+            - 0.30 * smooth(-0.2, 0.55, y)
+            - 0.66 * smooth(0.52, 1.0, y).powi(2);
+        Vertex {
+            pos: [at.x, at.y, 0.0],
+            uv: [col as f32 / COLUMNS as f32, (y - TOP) / span_y],
+            color: [lit, lit, lit, 1.0],
         }
-    }
-    f.soft(BOKEH, Soft::Over, &shade);
-    f.soft(DRAGON, Soft::Over, &verts);
+    });
 }
 
-/// A corner of something bent in space, `size` big, seen from a little above it.
-fn bent(p: Vec3, size: f32, uv: [f32; 2], light: Vec3) -> Vertex {
-    let near = size / (1.0 - 0.30 * p.z);
-    Vertex {
-        pos: [p.x * near, p.y * near, 0.0],
-        uv,
-        color: tint(light.to_array(), 1.0),
-    }
-}
-
-/// Adds a sheet of `parts` by `parts` quads, its corners from `corner`, at `at`: in copies up
-/// to `step` apart along `smear`, the way it goes while a shutter is open.
+/// Adds a bent, lit sheet as a shared-vertex grid; fast sheets combine sparse stamps with a
+/// 5-tap screen-space tile smear so motion blur stays smooth at a fraction of the overdraw.
+#[allow(clippy::too_many_arguments)]
 fn sheet(
-    verts: &mut Vec<Vertex>,
-    parts: u32,
+    f: &mut Frame,
+    texture: &str,
+    (cols, rows): (u32, u32),
     at: Vec2,
     smear: Vec2,
-    step: f32,
+    dpi: f32,
     alpha: f32,
-    corner: impl Fn(f32, f32) -> Vertex,
+    size: f32,
+    turn: Quat,
+    curl: Vec2,
+    (kind, blur): (f32, u32),
+    sun_dir: Vec3,
+    light_of: impl Fn(f32, f32) -> Vec3,
 ) {
-    let copies = (smear.length() / step.min(1.6)).ceil().clamp(1.0, 24.0);
+    let smear_px = smear * dpi;
+    let dist = smear_px.length();
+    let blurred = dist > 2.5;
+    let copies = if blurred {
+        (dist / 4.2).ceil().clamp(1.0, 8.0)
+    } else {
+        1.0
+    };
     let alpha = 1.0 - (1.0 - alpha).powf(1.0 / copies);
-    let part = |n: u32| n as f32 / parts as f32;
-    let corners: Vec<Vertex> = (0..=parts)
-        .flat_map(|y| (0..=parts).map(move |x| (x, y)))
-        .map(|(x, y)| corner(part(x), part(y)))
-        .collect();
-    for n in 0..copies as u32 {
-        let at = at + smear * ((n as f32 + 0.5) / copies - 0.5);
-        for (y, x) in (0..parts).flat_map(|y| (0..parts).map(move |x| (y, x))) {
-            verts.extend(
-                [(x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)].map(|(x, y)| {
-                    let mut v = corners[(y * (parts + 1) + x) as usize];
-                    v.pos[0] += at.x;
-                    v.pos[1] += at.y;
-                    v.color[3] = alpha;
-                    v
-                }),
-            );
+    let mut base = [Vertex {
+        pos: [0.0; 3],
+        uv: [0.0; 2],
+        color: [0.0; 4],
+    }; 35];
+    let stride = (cols + 1) as usize;
+    for iy in 0..=rows {
+        let v = iy as f32 / rows as f32;
+        let y = v * 2.0 - 1.0;
+        let uv_y = (blur as f32 + v) / 4.0;
+        for ix in 0..=cols {
+            let u = ix as f32 / cols as f32;
+            let x = u * 2.0 - 1.0;
+            let p = turn * Vec3::new(x, y, curl.x * x * x + curl.y * y * y);
+            let n = turn * Vec3::new(-2.0 * curl.x * x, -2.0 * curl.y * y, 1.0).normalize();
+            let sun = sun_dir.dot(n * n.z.signum());
+            let light = light_of(sun.max(0.0), (-sun).max(0.0));
+            let near = size / (1.0 - 0.30 * p.z);
+            base[iy as usize * stride + ix as usize] = Vertex {
+                pos: [at.x + p.x * near, at.y + p.y * near, 0.0],
+                uv: [(kind + u) / 4.0, uv_y],
+                color: tint(light.to_array(), alpha),
+            };
         }
+    }
+    if blurred {
+        f.smear_grid(
+            texture,
+            smear_px / copies,
+            true,
+            copies as u32,
+            smear,
+            cols,
+            rows,
+            |ix, iy| base[iy as usize * stride + ix as usize],
+        );
+    } else {
+        f.soft_grid(texture, cols, rows, |ix, iy| {
+            base[iy as usize * stride + ix as usize]
+        });
     }
 }
 
