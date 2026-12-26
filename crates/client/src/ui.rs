@@ -7483,7 +7483,10 @@ impl Ui {
                 } else if let Some((id, _)) = self.marry_request.take() {
                     self.marry_acts.push((id, yes));
                 } else if let Some((id, _)) = self.trade_request.take() {
-                    self.trade_acts.extend(yes.then_some(TradeAct::Accept(id)));
+                    self.trade_acts.push(match yes {
+                        true => TradeAct::Accept(id),
+                        false => TradeAct::Cancel,
+                    });
                 } else if !self.team_requests.is_empty() {
                     let id = self.team_requests.remove(0).id;
                     self.team_acts.push(match yes {
