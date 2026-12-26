@@ -6262,10 +6262,7 @@ impl Ui {
             for b in &built.batches {
                 pen.gfx.texture_size(&b.texture);
             }
-            pen.f.role.vertices.extend_from_slice(&built.vertices);
-            pen.f.role.indices.extend_from_slice(&built.indices);
-            pen.f.role.batches.extend_from_slice(&built.batches);
-            pen.f.take_role(depth);
+            pen.f.figure(built, depth);
             return;
         }
         let Some(path) = self.icon(id) else { return };

@@ -783,9 +783,13 @@ impl Frame {
         first
     }
 
+    pub fn figure(&mut self, mesh: &RoleMesh, depth: f32) {
+        self.mesh(mesh, None, Vec2::ZERO, depth);
+    }
+
     pub fn take_role(&mut self, depth: f32) {
         let mut mesh = std::mem::take(&mut self.role);
-        self.mesh(&mesh, None, Vec2::ZERO, depth);
+        self.figure(&mesh, depth);
         mesh.clear();
         self.role = mesh;
     }
