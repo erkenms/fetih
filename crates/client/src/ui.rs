@@ -88,6 +88,8 @@ const CHOOSER_COLUMNS: usize = 6;
 const CHOOSER_PAD: f32 = 3.0;
 const WHITE: [f32; 4] = [1.0; 4];
 const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+/// How many there are of what has run out.
+const NONE_LEFT: [f32; 4] = [1.0, 0.32, 0.25, 1.0];
 /// A teammate's life, and its mark on the maps.
 const LIFE: [f32; 4] = [0.48, 0.0, 0.0, 1.0];
 const TEAMMATE: [f32; 4] = [0.2, 1.0, 0.35, 1.0];
@@ -3608,11 +3610,7 @@ impl Ui {
                 pos.x + ((draw.x - text_w) * 0.5).round(),
                 pos.y + draw.y - bottom - 2.0,
             );
-            let color = if amount != "0" {
-                kit::CREAM
-            } else {
-                [1.0, 0.32, 0.25, 1.0]
-            };
+            let color = if amount != "0" { kit::CREAM } else { NONE_LEFT };
             pen.edged(&self.title, &amount, text_at, PX, color, true);
         }
     }
@@ -6634,7 +6632,10 @@ impl Ui {
             match (self.bar_under_mouse(), under) {
                 (Some(bar::Quick::Item(id)), _) => {
                     if let Some(item) = data::get().item(id) {
-                        self.item_tip(pen, hero, item, [id, 1, 0].into(), None);
+                        let count = self.bagged(id);
+                        let color = if count > 0 { MSG_BODY } else { NONE_LEFT };
+                        let left = data::text("tip_left").replace("%s", &data::number(count));
+                        self.item_tip(pen, hero, item, [id, 1, 0].into(), Some((left, color)));
                     }
                     return;
                 }
