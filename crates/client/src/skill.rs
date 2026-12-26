@@ -463,6 +463,21 @@ pub fn price(skill: &data::Skill, rank: &data::Rank) -> String {
     parts.join("   ")
 }
 
+/// `now` with what another rank changes in it: `150% → 175% damage`.
+pub fn toward(now: &str, then: &str) -> String {
+    if now.split(' ').count() != then.split(' ').count() {
+        return now.into();
+    }
+    let words = now
+        .split(' ')
+        .zip(then.split(' '))
+        .map(|(a, b)| match a == b {
+            true => a.into(),
+            false => format!("{} → {b}", a.trim_end_matches([',', '.', ':', ';'])),
+        });
+    words.collect::<Vec<String>>().join(" ")
+}
+
 pub use rules::tree::class_skills;
 
 #[cfg(test)]

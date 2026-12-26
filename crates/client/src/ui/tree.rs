@@ -14,6 +14,7 @@ use super::{ChatFocus, Hit, Ui, WHITE};
 use crate::gfx::{Frame, Gfx, Soft, Vertex, corners, tinted};
 use crate::hero::Hero;
 use crate::kit::{self, Look, PILL_H, Pen, WHOLE};
+use crate::skill::toward;
 
 /// The window at its largest, and what of it is round the tree: at the left, over it (the title),
 /// at the right and under it (the row of controls).
@@ -1069,6 +1070,8 @@ impl Ui {
         let n = &tree().nodes[i];
         let t = &self.held_tree;
         let rank = t.rank(i);
+        // What the next rank would change shows beside what this one gives.
+        let rises = (1..n.ranks).contains(&rank);
         let mut lines = Vec::new();
         let cost = t.path_to(self.profession, i).map_or(0, |s| s.len());
         match &n.kind {
@@ -1088,8 +1091,10 @@ impl Ui {
                 if let Some(m) = self.magics.get(id)
                     && let Some(r) = m.ranks.get(level)
                 {
-                    lines.push(crate::skill::price(m, r));
-                    lines.push(r.desc_ex.clone());
+                    let next = m.ranks.get(level + 1).filter(|_| rises).unwrap_or(r);
+                    let prices = [r, next].map(|r| crate::skill::price(m, r));
+                    lines.push(toward(&prices[0], &prices[1]));
+                    lines.push(toward(&r.desc_ex, &next.desc_ex));
                 }
             }
             _ => {
@@ -1104,7 +1109,10 @@ impl Ui {
                     );
                 }
                 let each = i32::from(rank.max(1));
-                lines.extend(n.give.iter().map(|&(g, v)| g.line(v * each)));
+                let next = each + i32::from(rises);
+                lines.extend(
+                    (n.give.iter()).map(|&(g, v)| toward(&g.line(v * each), &g.line(v * next))),
+                );
                 if !n.weapons.is_empty() {
                     let kinds: Vec<&str> = n
                         .weapons
