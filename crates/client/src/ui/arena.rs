@@ -187,7 +187,8 @@ impl Ui {
             }
             "404-1573" | "530-1573" => a.acts.push(ArenaAct::Board(a.open.unwrap_or_default())),
             "404-1572" | "530-1572" => a.acts.push(ArenaAct::SignUp(a.open.unwrap_or_default())),
-            "404-2482" | "530-2482" | "407-2689" => a.acts.push(ArenaAct::Leave),
+            "404-2482" | "530-2482" => a.acts.push(ArenaAct::Withdraw),
+            "407-2689" => a.acts.push(ArenaAct::Leave),
             "406-1669" | "531-1669" => a.ranking = None,
             "406-2600" | "531-2600" => a.turn_ranking(0),
             "406-2601" | "531-2601" => {
@@ -461,11 +462,19 @@ impl Ui {
         } else {
             (2482, "arena_sign_off")
         };
+        // Whoever was called answers in the call.
+        let called = !matches!(
+            self.arena.state,
+            ArenaState::Idle | ArenaState::Waiting { .. }
+        );
         for (id, word, x, y, size) in [
             (id, word, 552.0, 439.0, LARGE),
             (1573, "arena_renew", 361.0, 407.0, SMALL),
             (2562, "arena_ranking", 577.0, 407.0, SMALL),
         ] {
+            if called && id == 2482 {
+                continue;
+            }
             let place = (at + Vec2::new(x, y), size);
             let lack = (id == 1572).then(|| self.arena_lack(mode)).flatten();
             let (word, look) = match &lack {
@@ -719,6 +728,7 @@ impl Ui {
             left_ms,
             leads,
             accepted,
+            loss,
             ..
         } = self.arena.state
         else {
@@ -740,12 +750,13 @@ impl Ui {
                 self.arena_centred(pen, line, at, size.x, WHITE);
             }
         } else if leads {
-            for (key, word, x) in [
-                ("407-2688", "arena_accept", 66.0),
-                ("407-2689", "arena_quit", 160.0),
+            let (accept, quit) = (data::text("arena_accept"), give_up(loss));
+            for (key, word, x, w) in [
+                ("407-2688", accept, 53.0, SMALL.x),
+                ("407-2689", &quit, 127.0, 110.0),
             ] {
-                let place = (at + Vec2::new(x, 68.0), SMALL);
-                self.word_button(pen, key, place, data::text(word), Look::Up);
+                let place = (at + Vec2::new(x, 68.0), Vec2::new(w, SMALL.y));
+                self.word_button(pen, key, place, word, Look::Up);
             }
         }
 
@@ -838,6 +849,7 @@ impl Ui {
         let now = self.clock;
         let ArenaState::Fighting {
             names,
+            loss,
             ready_ms,
             left_ms,
             ..
@@ -845,6 +857,7 @@ impl Ui {
         else {
             return;
         };
+        let quit = give_up(*loss);
         let Some(at) = self.at("0-411") else { return };
         let size = self.size("0-411");
         self.arena_frame(pen, at, size);
@@ -876,12 +889,11 @@ impl Ui {
             let place = (middle, at.y + 10.0);
             self.arena_centred(pen, question, place, size.x - 20.0, WHITE);
             for (key, label, x) in [
-                ("arena-quit", "arena_quit", 0.27),
-                ("arena-stay", "arena_stay", 0.73),
+                ("arena-quit", quit.as_str(), 0.27),
+                ("arena-stay", data::text("arena_stay"), 0.73),
             ] {
                 let down = self.held(key);
                 let at = Vec2::new(at.x + size.x * x - 50.0, at.y + 34.0);
-                let label = data::text(label);
                 let button = self.pill.show(pen, at, 100.0, label, Look::held(down));
                 self.touch(key, at, button, true);
             }
@@ -923,6 +935,11 @@ impl Ui {
             }
         }
     }
+}
+
+/// Giving up a match, and what it moves the hero's points by.
+fn give_up(loss: i32) -> String {
+    format!("{} ({loss:+})", data::text("arena_quit"))
 }
 
 /// 0 is before the first fight.
