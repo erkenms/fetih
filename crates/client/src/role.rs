@@ -2960,10 +2960,14 @@ pub struct Hull {
 
 impl From<Vec<[Vec2; 3]>> for Hull {
     fn from(tris: Vec<[Vec2; 3]>) -> Self {
-        let corners = || tris.iter().flatten().copied();
+        let (mut min, mut max) = (Vec2::INFINITY, Vec2::NEG_INFINITY);
+        for [a, b, c] in &tris {
+            min = min.min(a.min(*b).min(*c));
+            max = max.max(a.max(*b).max(*c));
+        }
         Self {
-            min: corners().fold(Vec2::INFINITY, Vec2::min),
-            max: corners().fold(Vec2::NEG_INFINITY, Vec2::max),
+            min,
+            max,
             offset: Vec2::ZERO,
             tris: tris.into(),
         }
@@ -3372,6 +3376,7 @@ mod tests {
                         let mesh = built(&mut model, &pose, &unlit);
                         let at = |i: u32| Vec3::from(mesh.vertices[i as usize].pos);
                         mesh.lit()
+                            .flatten()
                             .flat_map(|&[a, b, c]| [(a, b), (b, c), (c, a)])
                             .map(|(a, b)| at(a).distance(at(b)))
                             .collect::<Vec<_>>()

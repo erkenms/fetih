@@ -209,9 +209,9 @@ impl RoleMesh {
         });
     }
 
-    /// The triangles that aren't its shadow's.
-    pub fn lit(&self) -> impl Iterator<Item = &[u32; 3]> {
-        self.batches.iter().filter(|b| !b.shadow).flat_map(|b| {
+    /// The triangles that aren't its shadow's, by batch.
+    pub fn lit(&self) -> impl Iterator<Item = &[[u32; 3]]> {
+        self.batches.iter().filter(|b| !b.shadow).map(|b| {
             let indices = &self.indices[b.first as usize..][..b.count as usize];
             indices.as_chunks().0
         })

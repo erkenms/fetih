@@ -4490,13 +4490,18 @@ impl Game {
             roles.extend(cells.map(|&(_, cell)| (cell, Role::Figure(slot, cell))));
         }
         let look = *gfx.look();
-        prepare_monsters(f, &mut jobs, look);
-        let mut skins = Vec::new();
+        f.monsters.resize_with(jobs.len(), Default::default);
+        let mut figures: Vec<_> = jobs
+            .into_iter()
+            .zip(&mut f.monsters)
+            .map(|((m, pose), mesh)| (m.model(), pose, Some(mesh)))
+            .collect();
         for (i, p) in self.online.peers.iter_mut().enumerate() {
             p.model.ready = None;
             if in_view(p.hero.pos) {
                 roles.push((p.hero.visual_cell(w), Role::Peer(i)));
-                skins.push(p.hero.draw_pose(now, &mut p.model, &self.db, w));
+                let (model, pose) = p.hero.draw_pose(now, &mut p.model, &self.db, w);
+                figures.push((model, pose, None));
             }
         }
         for (i, n) in self.online.npcs.iter_mut().enumerate() {
@@ -4504,10 +4509,14 @@ impl Game {
             if in_view(n.pos) {
                 roles.push((n.cell, Role::Npc(i)));
                 let pose = n.pose(now, &self.db);
-                skins.push((&mut n.model, pose));
+                figures.push((&mut n.model, pose, None));
             }
         }
-        in_threads(&mut skins, |(model, pose)| {
+        in_threads(&mut figures, |(model, pose, monster)| {
+            if let Some(monster) = monster {
+                build_monster(model, pose, &look, monster);
+                return;
+            }
             let mut mesh = std::mem::take(&mut model.mesh);
             mesh.clear();
             model.build(pose, &look, &mut mesh);
@@ -6704,24 +6713,18 @@ fn bake_minimap(vfs: &Arc<Vfs>, world: &World) -> Receiver<tq::tex::Rgba> {
     rx
 }
 
-fn prepare_monsters(f: &mut Frame, jobs: &mut [(&mut Monster, Pose)], look: gfx::Graphics) {
-    let meshes = &mut f.monsters;
-    meshes.resize_with(jobs.len(), Default::default);
-
-    let mut jobs: Vec<_> = jobs.iter_mut().zip(meshes).collect();
-    in_threads(&mut jobs, |((m, pose), output)| {
-        let mesh = &mut output.mesh;
-        mesh.clear();
-        m.model().build(pose, &look, mesh);
-        output.hull = hull(mesh);
-        output.min = Vec2::splat(f32::INFINITY);
-        output.max = Vec2::splat(f32::NEG_INFINITY);
-        for v in &mesh.vertices {
-            let p = Vec2::new(v.pos[0], v.pos[1]);
-            output.min = output.min.min(p);
-            output.max = output.max.max(p);
-        }
-    });
+fn build_monster(model: &mut Model, pose: &Pose, look: &gfx::Graphics, out: &mut gfx::MonsterMesh) {
+    let mesh = &mut out.mesh;
+    mesh.clear();
+    model.build(pose, look, mesh);
+    out.hull = hull(mesh);
+    out.min = Vec2::splat(f32::INFINITY);
+    out.max = Vec2::splat(f32::NEG_INFINITY);
+    for v in &mesh.vertices {
+        let p = Vec2::new(v.pos[0], v.pos[1]);
+        out.min = out.min.min(p);
+        out.max = out.max.max(p);
+    }
 }
 
 /// Does each job, four at once when there are enough to be worth it.
@@ -6749,7 +6752,11 @@ fn in_threads<T: Send>(jobs: &mut [T], work: impl Fn(&mut T) + Sync) {
 /// Picking triangles in the same space as the mesh.
 fn hull(f: &gfx::RoleMesh) -> role::Hull {
     let at = |i: u32| Vec3::from(f.vertices[i as usize].pos).truncate();
-    f.lit().map(|t| t.map(at)).collect::<Vec<_>>().into()
+    let mut tris = Vec::with_capacity(f.indices.len() / 3);
+    for batch in f.lit() {
+        tris.extend(batch.iter().map(|&[a, b, c]| [at(a), at(b), at(c)]));
+    }
+    tris.into()
 }
 
 /// Shadow Clone's stands where `CCloneMgr::GetStandPos` first finds room.
