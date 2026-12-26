@@ -2337,6 +2337,8 @@ pub struct Ui {
     pub tree_acts: Vec<net::TreeAct>,
     held_tree: net::Tree,
     tree_search: TextInput,
+    /// The nodes it finds.
+    tree_found: Vec<usize>,
 }
 
 impl Ui {
@@ -2524,6 +2526,7 @@ impl Ui {
             tree_acts: Vec::new(),
             held_tree: Default::default(),
             tree_search: TextInput::new(24),
+            tree_found: Vec::new(),
             orbs,
             menu_grip: Grip::new(),
             screen: Vec2::new(1024.0, 768.0),
@@ -4375,7 +4378,7 @@ impl Ui {
                         self.chat_focus = ChatFocus::None;
                     }
                     ChatFocus::NpcInput => self.submit_npc_input(),
-                    ChatFocus::TreeSearch => self.chat_focus = ChatFocus::None,
+                    ChatFocus::TreeSearch => self.next_found(),
                 }
                 true
             }

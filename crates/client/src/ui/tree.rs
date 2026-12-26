@@ -60,6 +60,8 @@ pub(super) struct TreeView {
     /// False until the first draw knows the hero's class.
     placed: bool,
     zoom: f32,
+    /// What the search last went to.
+    found: Option<usize>,
     /// The mouse and `look` when the stars were caught to drag.
     grab: Option<(Vec2, Vec2)>,
     /// Whether the sum of what it took shows.
@@ -280,6 +282,7 @@ impl Ui {
                 look: Vec2::ZERO,
                 placed: false,
                 zoom: ZOOM.1,
+                found: None,
                 grab: None,
                 sums: false,
                 resetting: false,
@@ -290,6 +293,26 @@ impl Ui {
             self.chat_focus = ChatFocus::None;
         }
         Hit::Click
+    }
+
+    /// Looks at the next node the search found: those the hero may take first, from its start on.
+    pub(super) fn next_found(&mut self) {
+        let Some(view) = &mut self.tree else { return };
+        let at = |i: usize| Vec2::from_array(tree().nodes[i].at);
+        let start = at(tree().start(class_of(self.profession)));
+        self.tree_found.sort_by_key(|&i| {
+            let far = at(i).distance(start) as u32;
+            (!rules::tree::open_to(self.profession, i), far)
+        });
+        let last = (self.tree_found.iter()).position(|&i| Some(i) == view.found);
+        let next = self.tree_found.get(last.map_or(0, |k| k + 1));
+        match next.or(self.tree_found.first()) {
+            Some(&i) => {
+                (view.found, view.look) = (Some(i), at(i));
+                view.zoom = view.zoom.max(ZOOM.1);
+            }
+            None => self.chat_focus = ChatFocus::None,
+        }
     }
 
     /// The window's place and size.
@@ -656,7 +679,8 @@ impl Ui {
             foot_y - SEARCH.y / 2.0,
         )
         .round();
-        let finds = found.iter().filter(|&&x| x).count();
+        self.tree_found = (0..found.len()).filter(|&i| found[i]).collect();
+        let finds = self.tree_found.len();
         self.tree_search_field(pen, field_at, finding.then_some(finds));
         let mut right = at.x + window.x - 18.0;
         for (key, label) in [
