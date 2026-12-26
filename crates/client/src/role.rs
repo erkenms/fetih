@@ -3,7 +3,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
-use glam::{Mat4, Quat, Vec2, Vec3, Vec3A};
+use glam::{Mat3A, Mat4, Quat, Vec2, Vec3, Vec3A};
 use tq::Vfs;
 use tq::c3::{C3, Mesh, Motion};
 use tq::dbc::{self, Part, PathTable};
@@ -1618,8 +1618,12 @@ fn smooth(
         round,
     } = curves;
     let shape = &sm.shape;
-    let place = |i: u16| shape.place[i as usize] as usize;
-    let corners = |t: &[u16; 3]| t.map(|i| q[i as usize]);
+    // Written out, for `map` stores one at a time what is then loaded all at once.
+    let places = |&[a, b, c]: &[u16; 3]| {
+        let place = |i: u16| shape.place[i as usize] as usize;
+        [place(a), place(b), place(c)]
+    };
+    let corners = |&[a, b, c]: &[u16; 3]| [q[a as usize], q[b as usize], q[c as usize]];
     faces.clear();
     faces.extend(tris.iter().map(|t| {
         let [a, b, c] = corners(t);
@@ -1635,8 +1639,8 @@ fn smooth(
     normals.resize(shape.places, Vec3A::ZERO);
     for (t, face) in tris.iter().zip(&mut *faces) {
         let n = *face * flip;
-        for &i in t {
-            normals[place(i)] += n;
+        for p in places(t) {
+            normals[p] += n;
         }
         *face = n.normalize_or_zero();
     }
@@ -1680,18 +1684,20 @@ fn smooth(
     round.clear();
     round.extend(shape.open.iter().map(|&open| f32::from(!open)));
     for (t, &face) in tris.iter().zip(&*faces) {
-        for p in t.map(place) {
+        for p in places(t) {
             let same = (face.dot(normals[p]) - 0.15) / 0.35;
             round[p] = round[p].min(same.clamp(0.0, 1.0));
         }
     }
     for (t, &face) in tris.iter().zip(&*faces) {
         let p = corners(t);
-        let n = t.map(|i| normals[place(i)]);
-        let k = t.map(|i| round[place(i)]);
-        let uv = t.map(|i| vertices[i as usize].uv);
+        let [a, b, c] = places(t);
+        let n = [normals[a], normals[b], normals[c]];
+        let k = Vec3A::new(round[a], round[b], round[c]);
+        let &[a, b, c] = t;
+        let uv = [a, b, c].map(|i| vertices[i as usize].uv);
         // A completely flat/crease triangle has zero curvature and uniform face shading.
-        if k == [0.0; 3] {
+        if k == Vec3A::ZERO {
             let (base, s) = (out.vertices.len() as u32, shaded(face));
             out.vertices.extend((0..3).map(|i| screen(p[i], uv[i], s)));
             out.indices.extend([base, base + 1, base + 2]);
@@ -1740,7 +1746,7 @@ fn bend<const N: usize, const I: usize>(
     cut: &Cut<N, I>,
     p: [Vec3A; 3],
     n: [Vec3A; 3],
-    k: [f32; 3],
+    k: Vec3A,
     uv: [Vec2; 3],
     face: Vec3A,
     light: Vec3A,
@@ -1748,27 +1754,37 @@ fn bend<const N: usize, const I: usize>(
     out: &mut RoleMesh,
     screen: impl Fn(Vec3A, Vec2, f32) -> Vertex,
 ) {
+    // By axis rather than by corner.
+    let across = |v: [Vec3A; 3]| {
+        let m = Mat3A::from_cols(v[0], v[1], v[2]).transpose();
+        [m.x_axis, m.y_axis, m.z_axis]
+    };
+    let ([px, py, pz], [nx, ny, nz]) = (across(p), across(n));
     // How far each corner's plane lies under the way to the two others.
-    let under = [0, 1, 2].map(|i| p.map(|to| (to - p[i]).dot(n[i])));
-    let axis = |v: [Vec3A; 3], i: usize| v.map(|v| v[i]);
-    let ([px, py, pz], [nx, ny, nz]) =
-        ([0, 1, 2].map(|i| axis(p, i)), [0, 1, 2].map(|i| axis(n, i)));
-    let [mut x, mut y, mut z, mut lit] = [[0.0; N]; 4];
+    let under = [0, 1, 2].map(|i| {
+        let to = [px - p[i].x, py - p[i].y, pz - p[i].z];
+        to[0] * n[i].x + to[1] * n[i].y + to[2] * n[i].z
+    });
+    let [us, vs] = [
+        Vec3A::new(uv[0].x, uv[1].x, uv[2].x),
+        Vec3A::new(uv[0].y, uv[1].y, uv[2].y),
+    ];
+    let [mut x, mut y, mut z, mut lit, mut u, mut v] = [[0.0; N]; 6];
     // One loop of plain numbers, which the compiler turns into four at a time.
     for i in 0..N {
         let of = [cut.of[0][i], cut.of[1][i], cut.of[2][i]];
-        let mix = |v: [f32; 3]| v[0] * of[0] + v[1] * of[1] + v[2] * of[2];
+        let mix = |v: Vec3A| v.x * of[0] + v.y * of[1] + v.z * of[2];
         let round = mix(k);
         let pull = [
             mix(under[0]) * of[0],
             mix(under[1]) * of[1],
             mix(under[2]) * of[2],
         ];
-        let pulled =
-            |n: [f32; 3]| (n[0] * pull[0] + n[1] * pull[1] + n[2] * pull[2]) * (0.75 * round);
+        let pulled = |n: Vec3A| (n.x * pull[0] + n.y * pull[1] + n.z * pull[2]) * (0.75 * round);
         x[i] = mix(px) - pulled(nx);
         y[i] = mix(py) - pulled(ny);
         z[i] = mix(pz) - pulled(nz);
+        (u[i], v[i]) = (mix(us), mix(vs));
         let nx = face.x + (mix(nx) - face.x) * round;
         let ny = face.y + (mix(ny) - face.y) * round;
         let nz = face.z + (mix(nz) - face.z) * round;
@@ -1777,10 +1793,10 @@ fn bend<const N: usize, const I: usize>(
         lit[i] = shade(toward * unit, ny * unit);
     }
     let base = out.vertices.len() as u32;
-    out.vertices.extend((0..cut.points).map(|i| {
-        let uv = uv[0] * cut.of[0][i] + uv[1] * cut.of[1][i] + uv[2] * cut.of[2][i];
-        screen(Vec3A::new(x[i], y[i], z[i]), uv, lit[i])
-    }));
+    out.vertices.extend(
+        (0..cut.points)
+            .map(|i| screen(Vec3A::new(x[i], y[i], z[i]), Vec2::new(u[i], v[i]), lit[i])),
+    );
     out.indices.extend(cut.joins.map(|i| base + i));
 }
 
