@@ -846,16 +846,18 @@ impl Game {
         }
     }
 
-    fn peer_hit(&mut self, id: u32, mine: bool, damage: u32, now: f64) {
+    fn peer_hit(&mut self, id: u32, mine: bool, damage: u32, absorbed: u32, now: f64) {
         let dx = zoomnum::aside(&mut self.rng);
         if let Some(p) = self.online.peer_mut(id) {
             let color = if mine { zoomnum::HERO_BLOW } else { [1.0; 3] };
-            p.numbers.push(ZoomNum {
-                value: damage,
-                start: now,
-                dx,
-                color,
-            });
+            if let Some(dx) = zoomnum::absorb(&mut p.numbers, absorbed, damage, dx, now) {
+                p.numbers.push(ZoomNum {
+                    value: damage,
+                    start: now,
+                    dx,
+                    color,
+                });
+            }
             p.hero.flinch(now, &self.db, &mut p.model);
         }
     }
@@ -1519,9 +1521,15 @@ impl Game {
                     hero.defend(now, dodge, &self.db, model);
                 }
             }
-            Down::Struck { id, by, damage, hp } if id == o.id => {
+            Down::Struck {
+                id,
+                by,
+                damage,
+                absorbed,
+                hp,
+            } if id == o.id => {
                 self.bolt(by, None, now);
-                self.struck(damage, hp, now);
+                self.struck(damage, absorbed, hp, now);
             }
             Down::Died(id) if id == o.id => self.die(now),
             Down::Vitals { hp, mp, level, exp } => {
@@ -1846,10 +1854,16 @@ impl Game {
                         .push((Some(Target::Monster(i)), BOLT_CAST.into(), now));
                 }
             }
-            Down::Struck { id, by, damage, .. } => {
+            Down::Struck {
+                id,
+                by,
+                damage,
+                absorbed,
+                ..
+            } => {
                 let mine = by == net::Target::Hero(o.id);
                 self.bolt(by, Some(Target::Peer(id)), now);
-                self.peer_hit(id, mine, damage, now);
+                self.peer_hit(id, mine, damage, absorbed, now);
             }
             Down::Died(id) => {
                 self.casts.retain(|c| c.replay != Some(id) || c.land <= now);
@@ -2345,6 +2359,7 @@ mod tests {
                 id: 1,
                 by: net::Target::Hero(2),
                 damage: 7,
+                absorbed: 0,
                 hp: 5,
             },
             3200.0,

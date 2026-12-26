@@ -31,6 +31,8 @@ pub const ABOVE_FEET: f32 = 100.0;
 pub const HERO_BLOW: [f32; 3] = [1.0, 1.0, 0.0];
 /// What the hero loses.
 pub const HERO_HURT: [f32; 3] = [1.0, 0.03, 0.02];
+/// What a shield takes of a blow.
+pub const ABSORBED: [f32; 3] = [0.1, 0.62, 1.0];
 pub const HEAL: [f32; 3] = [0.1, 1.0, 0.1];
 
 pub struct ZoomNum {
@@ -74,19 +76,39 @@ pub fn blaze(age: f64) -> f32 {
     }
 }
 
-/// The hero's wound: what a crowd deals at once is one number, which can be read.
-pub fn wound(numbers: &mut Vec<ZoomNum>, value: u32, dx: f32, now: f64) {
-    match numbers.last_mut() {
-        Some(n) if n.color == HERO_HURT && value > 0 && n.value > 0 && now - n.start < POP_MS => {
-            n.value += value;
-        }
+/// The hero's wound, or what a shield took: what a crowd deals at once is one number, which can
+/// be read.
+pub fn wound(numbers: &mut Vec<ZoomNum>, value: u32, dx: f32, color: [f32; 3], now: f64) {
+    match numbers.iter_mut().rfind(|n| n.color == color) {
+        Some(n) if value > 0 && n.value > 0 && now - n.start < POP_MS => n.value += value,
         _ => numbers.push(ZoomNum {
             value,
             start: now,
             dx,
-            color: HERO_HURT,
+            color,
         }),
     }
+}
+
+/// What a shield took of a blow that starts at `dx`. Returns where what's left of the blow
+/// starts, clear of it, if any is.
+pub fn absorb(
+    numbers: &mut Vec<ZoomNum>,
+    absorbed: u32,
+    damage: u32,
+    dx: f32,
+    now: f64,
+) -> Option<f32> {
+    const APART: f32 = 45.0;
+    if absorbed == 0 {
+        return Some(dx);
+    }
+    if damage == 0 {
+        wound(numbers, absorbed, dx, ABSORBED, now);
+        return None;
+    }
+    wound(numbers, absorbed, dx - APART, ABSORBED, now);
+    Some(dx + APART)
 }
 
 impl ZoomNum {

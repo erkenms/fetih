@@ -1461,13 +1461,16 @@ impl Game {
     }
 
     /// The server says the hero took `damage`, leaving it `hp`.
-    pub(crate) fn struck(&mut self, damage: u32, hp: u32, now: f64) {
+    pub(crate) fn struck(&mut self, damage: u32, absorbed: u32, hp: u32, now: f64) {
         if self.hero.dead() {
             return;
         }
         self.hero.hp = hp;
         let dx = zoomnum::aside(&mut self.rng);
-        zoomnum::wound(&mut self.hero_numbers, damage, dx, now);
+        let numbers = &mut self.hero_numbers;
+        if let Some(dx) = zoomnum::absorb(numbers, absorbed, damage, dx, now) {
+            zoomnum::wound(numbers, damage, dx, zoomnum::HERO_HURT, now);
+        }
         if hp > 0 {
             self.hero.flinch(now, &self.db, &mut self.model);
         }
@@ -5811,18 +5814,42 @@ impl Game {
                     draw_hero_tag(gfx, &mut self.ui_frame, Unit::Peer(i), false);
                 }
             }
-            for p in &self.online.peers {
-                let Some(life) = self.ui.team_life(p.id) else {
+            // Every hero's life. Its shield goes on where life ends; what's over a full bar
+            // squeezes both.
+            let own = (!self.hero.dead()).then(|| {
+                let max = self.hero.stats(self.ui.worn_items()).max_hp.max(1) as f32;
+                let shares = [self.hero.hp, shield].map(|of| of as f32 / max);
+                (self.hero.bubble_world_pos(), shares)
+            });
+            let peers = self.online.peers.iter().filter(|p| !p.hero.dead());
+            let peers = peers.map(|p| {
+                let shares = [p.hero.effects.life, p.hero.effects.shield];
+                let shares = shares.map(|percent| f32::from(percent) / 100.0);
+                (p.hero.bubble_world_pos(), shares)
+            });
+            for (head, [life, shield]) in peers.chain(own) {
+                let head = to_screen(head);
+                if !on_screen(head) {
                     continue;
-                };
-                let at = hung(to_screen(p.hero.bubble_world_pos()));
-                kit::fill(&mut self.ui_frame, at, bar, argb(0x80000000));
-                kit::fill(&mut self.ui_frame, at, part(life), argb(0xffb80303));
+                }
+                let at = hung(head);
+                let whole = (life + shield).max(1.0);
+                let both = part((life + shield) / whole);
+                let shine = Vec2::new(both.x, snap(both.y * dpi / 4.0));
+                for (size, color) in [
+                    (bar, 0x80000000),
+                    (both, 0xff1e8ee6),
+                    (shine, 0xff8fe6ff),
+                    (part(life / whole), 0xffb80303),
+                ] {
+                    kit::fill(&mut self.ui_frame, at, size, argb(color));
+                }
             }
-            // The vigor bar, over the hero while it means to charge: as wide as a life bar.
+            // The vigor bar, under the hero's life while it means to charge: as wide.
             let shown = self.hero.vigor_bar(now);
             if shown > 0.0 {
                 let at = hung(to_screen(self.hero.bubble_world_pos()));
+                let at = at + Vec2::Y * (bar.y + snap(dpi));
                 let faded = |[r, g, b, a]: [f32; 4]| [r, g, b, a * shown];
                 kit::fill(&mut self.ui_frame, at, bar, faded(argb(0xb0000000)));
                 let (ratio, color) = ui::vigor(&self.hero);
@@ -10581,12 +10608,12 @@ fn a_struck_hero_strikes_back_at_once() {
     let Some(mut game) = test_game() else { return };
     place(&mut game, &[(1, 0)]);
     game.update(0.0);
-    game.struck(1, 100, 10.0);
+    game.struck(1, 0, 100, 10.0);
     assert!(game.attack_nearest(10.0));
     game.update(10.0);
     assert_eq!(game.strikes.len(), 1);
     // Nor does a blow break a swing.
-    game.struck(1, 99, 50.0);
+    game.struck(1, 0, 99, 50.0);
     let pose = game.hero.pose(60.0, &mut game.model, &game.db);
     assert_eq!(pose.action, 401);
 }

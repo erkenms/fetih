@@ -361,6 +361,10 @@ impl Player {
         if effects.mounted {
             effects.mount_speed = self.worn().mount_speed(&self.hero.subclasses);
         }
+        let max_hp = u64::from(self.stats().max_hp.max(1));
+        let percent = |of: u32| (u64::from(of) * 100).div_ceil(max_hp).min(100) as u8;
+        effects.life = percent(self.hero.hp);
+        effects.shield = percent(self.fight.status.barrier(now).unwrap_or(0));
         effects
     }
 
@@ -1286,7 +1290,9 @@ impl World {
         } else {
             damage
         };
-        let mut damage = p.fight.status.absorb(damage, now);
+        let blow = damage;
+        let mut damage = p.fight.status.absorb(blow, now);
+        let absorbed = blow - damage;
         let shield = u64::from(damage) * u64::from(p.share(data::Gift::ManaShield).min(90)) / 100;
         let shield = (shield as u32).min(p.hero.mp);
         damage -= shield;
@@ -1310,7 +1316,14 @@ impl World {
         if let Some(debt) = buffs.find(|b| b.0 == BLOOD_DEBT) {
             debt.1 += dealt;
         }
-        self.tell_near(id, Down::Struck { id, by, damage, hp });
+        let struck = Down::Struck {
+            id,
+            by,
+            damage,
+            absorbed,
+            hp,
+        };
+        self.tell_near(id, struck);
         if saved {
             self.tell_near(id, spell_effect(id, LAST_BREATH, 0));
         }

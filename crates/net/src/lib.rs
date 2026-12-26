@@ -1090,6 +1090,9 @@ pub struct Effects {
     /// It prays for Lucky Time, or stands by one who does.
     pub prays: bool,
     pub blessed: bool,
+    /// Percentages of its full life.
+    pub life: u8,
+    pub shield: u8,
 }
 
 impl Effects {
@@ -1113,6 +1116,8 @@ impl Effects {
             shackled: st.shackled(now),
             prays: st.luck.prays(),
             blessed: st.luck.near(),
+            life: 0,
+            shield: 0,
         }
     }
 }
@@ -1344,11 +1349,12 @@ pub enum Down {
     Blocked {
         id: u32,
     },
-    /// `by` hit hero `id` for `damage`, leaving it `hp`.
+    /// `by` hit hero `id` for `damage`, its shield taking `absorbed` more, leaving it `hp`.
     Struck {
         id: u32,
         by: Target,
         damage: u32,
+        absorbed: u32,
         hp: u32,
     },
     Died(u32),
