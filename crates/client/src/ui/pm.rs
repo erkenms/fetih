@@ -1305,13 +1305,10 @@ impl Ui {
             pen.fill(at + thumb_at, Vec2::new(3.0, thumb), kit::BRASS);
         }
         let top = most - log.scroll;
-        let shown = log
-            .lost
-            .iter()
-            .filter(|(r, _)| (top..top + shown).contains(r));
         let word = data::text("pm_lost");
         let after = Vec2::X * (self.font.width(word, PX) + 10.0);
-        shown
+        (log.lost.iter())
+            .filter(|(r, _)| (top..top + shown).contains(r))
             .map(|&(r, n)| {
                 let at = at + ink + Vec2::Y * ((r - top) as f32 * CHAT_LINE);
                 pen.shaded(&self.font, word, at, pen.f.hairline(), PX, RED);

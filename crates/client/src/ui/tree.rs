@@ -698,13 +698,11 @@ impl Ui {
             let look = if off {
                 Look::Off
             } else {
-                Look::held(self.down.as_deref() == Some(key))
+                Look::held(self.held(key))
             };
-            let size = self
-                .pill
-                .draw(pen.gfx, pen.f, pill_at, 0.0, label, look, pen.dpi);
+            let size = self.pill.show(pen, pill_at, 0.0, label, look);
             if !off {
-                self.hot.push((key.into(), pill_at, size, true));
+                self.touch(key, pill_at, size, true);
             }
             right -= 6.0;
         }

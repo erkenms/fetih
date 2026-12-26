@@ -851,13 +851,7 @@ impl Game {
         if let Some(p) = self.online.peer_mut(id) {
             let color = if mine { zoomnum::HERO_BLOW } else { [1.0; 3] };
             if let Some(dx) = zoomnum::absorb(&mut p.numbers, absorbed, damage, dx, now) {
-                p.numbers.push(ZoomNum {
-                    value: damage,
-                    start: now,
-                    dx,
-                    color,
-                    raised: None,
-                });
+                p.numbers.push(ZoomNum::new(damage, now, dx, color));
             }
             p.hero.flinch(now, &self.db, &mut p.model);
         }
@@ -900,13 +894,7 @@ impl Game {
             self.online.peer_mut(id).map(|p| &mut p.numbers)
         };
         if let (Heal(value @ 1..), Some(numbers)) = (impact, numbers) {
-            numbers.push(ZoomNum {
-                value,
-                start: now,
-                dx: 0.,
-                color: zoomnum::HEAL,
-                raised: None,
-            });
+            numbers.push(ZoomNum::new(value, now, 0., zoomnum::HEAL));
         }
         if (by != self.online.id || self.unasked(spell))
             && !matches!(impact, Displace { .. })
