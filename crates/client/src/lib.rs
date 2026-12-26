@@ -806,6 +806,9 @@ struct Game {
     /// last moved.
     zoom: f32,
     zoomed: f64,
+    /// How far the camera has turned from the hero to frame its match before it begins, 0 to 1,
+    /// and the way from the hero to its foes.
+    face_off: (f32, Vec2),
     quit: bool,
     /// Back to the first screen, and why, by its key in `text.toml`.
     back: Option<&'static str>,
@@ -1160,6 +1163,7 @@ impl Game {
             glide: None,
             zoom,
             zoomed: 0.0,
+            face_off: (0.0, Vec2::ZERO),
             online,
             hero_numbers: Vec::new(),
             dust: Vec::new(),
@@ -4113,6 +4117,7 @@ impl Game {
     /// Glides to where the wheel asks the camera to be, and keeps that for the next time.
     fn ease_zoom(&mut self, now: f64) {
         let passed = (now - std::mem::replace(&mut self.zoomed, now)) as f32;
+        self.frame_foes(now, passed);
         let to = self.ui.prefs.zoom;
         if self.zoom == to {
             return;
@@ -4124,11 +4129,38 @@ impl Game {
         }
     }
 
+    /// Frames both sides of a match until it's about to begin.
+    fn frame_foes(&mut self, now: f64, passed: f32) {
+        const BACK_MS: u32 = 900;
+        let arena = &self.ui.arena;
+        let waits = arena.ready_in(now).is_some_and(|ms| ms > BACK_MS);
+        let foes = self.online.peers.iter().filter(|p| arena.opposes(p.id));
+        let foes: Vec<Vec2> = foes.map(|p| p.hero.pos).collect();
+        let (turned, way) = &mut self.face_off;
+        let to = if waits && !foes.is_empty() {
+            *way = foes.iter().sum::<Vec2>() / foes.len() as f32 - self.hero.pos;
+            1.0
+        } else {
+            0.0
+        };
+        *turned += (to - *turned) * (1.0 - (-passed / 200.0).exp());
+        if (*turned - to).abs() < 0.001 {
+            *turned = to;
+        }
+    }
+
     fn camera(&self, size: (u32, u32)) -> Camera {
         if self.editing() {
             return self.editor_camera(size);
         }
-        let scale = self.zoom * size.1 as f32 / WORLD_HEIGHT;
+        let mut scale = self.zoom * size.1 as f32 / WORLD_HEIGHT;
+        let (turned, way) = self.face_off;
+        if turned > 0.0 {
+            // As near as leaves both sides room to stand in.
+            let room = way.abs() + Vec2::new(360.0, 480.0);
+            let fits = (Vec2::new(size.0 as f32, size.1 as f32) / room).min_element();
+            scale *= (fits / scale).min(1.0).powf(turned);
+        }
         let view = Vec2::new(size.0 as f32, size.1 as f32) / scale;
         // `CGameMap::SetViewPos` keeps the view on the ground puzzle, its top-left first.
         let w = &self.world;
@@ -4141,7 +4173,8 @@ impl Game {
                 .max((ground_min * scale).ceil())
                 / scale
         };
-        let origin = clamp(self.hero.pos - Vec2::new(0.0, 50.0 - self.shake) - view / 2.0);
+        let focus = self.hero.pos + way * turned / 2.0;
+        let origin = clamp(focus - Vec2::new(0.0, 50.0 - self.shake) - view / 2.0);
         let Some(g) = &self.glide else {
             return Camera { origin, scale };
         };
