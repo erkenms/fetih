@@ -5662,6 +5662,11 @@ impl Game {
         if let Some((at, size)) = self.settings.bounds(screen) {
             self.ui.cover(at, size);
         }
+        if !self.hero.dead() {
+            let window = gfx.begin_window(f, "booth buttons");
+            self.ui.booth_buttons(gfx, f);
+            gfx.end_window(f, window);
+        }
         self.ui.overlay(gfx, f, &self.hero, dpi);
         let world_mouse = camera.origin + self.ui.mouse * dpi / camera.scale;
         let free = self.ui.mouse.x >= 0.0 && !self.ui.over_ui() && !self.ui.dragging();
@@ -5902,14 +5907,9 @@ impl Game {
             self.ui
                 .revival(gfx, &mut self.hud_frame, &self.effects, left, dpi, now);
             gfx.end_window(&mut self.hud_frame, window);
-        } else if !self.hero.dead() {
-            let window = gfx.begin_window(&self.hud_frame, "booth buttons");
-            self.ui.booth_buttons(gfx, &mut self.hud_frame);
-            gfx.end_window(&mut self.hud_frame, window);
-            if self.ui.prefs.kills && !self.ui.booth_active() {
-                self.kills
-                    .draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
-            }
+        } else if !self.hero.dead() && self.ui.prefs.kills && !self.ui.booth_active() {
+            self.kills
+                .draw(&self.effects, gfx, &mut self.ui_frame, screen, now);
         }
         if self.ui.prefs.status {
             self.ui.status_line(

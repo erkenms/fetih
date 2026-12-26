@@ -6767,6 +6767,8 @@ impl Ui {
                         &format!("{} / {}", data::number(now), data::number(most)),
                     )
                 }
+                (_, Some("booth-reopen")) => says("booth_tip_open", ""),
+                (_, Some("booth-quit")) => says("booth_tip_end", ""),
                 (_, Some("0-exp")) => {
                     says("tip_exp", &data::percent((hero.exp_ratio() * 100.0) as u32))
                 }

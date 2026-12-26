@@ -34,6 +34,8 @@ enum BoothPrompt {
         stack: Stack,
         price: u32,
     },
+    /// Packing up the hero's own stall.
+    End,
 }
 
 pub(super) struct BoothUi {
@@ -95,6 +97,11 @@ impl Ui {
         if self.booth_ask.is_some() {
             let ask = data::text("booth_start");
             self.confirm(pen, ASK_KEY, ask, ["booth-start-ok", "booth-start-cancel"]);
+        }
+        let prompt = self.booth.as_ref().and_then(|b| b.prompt.as_ref());
+        if let Some(BoothPrompt::End) = prompt {
+            let ask = data::text("booth_end");
+            self.confirm(pen, ASK_KEY, ask, ["booth-end-ok", "booth-end-cancel"]);
         }
     }
 
@@ -193,6 +200,7 @@ impl Ui {
             BoothPrompt::Add { .. } | BoothPrompt::Reprice { .. } => "booth-price-ok",
             BoothPrompt::Hawk => "booth-hawk-ok",
             BoothPrompt::Buy { .. } => "booth-buy-ok",
+            BoothPrompt::End => "booth-end-ok",
         });
     }
 
@@ -342,7 +350,7 @@ impl Ui {
                 let ask = ask.replacen("%s", &data::number(price), 1);
                 self.confirm(pen, WINDOW_KEY, &ask, ["booth-buy-ok", "booth-buy-cancel"]);
             }
-            None => {}
+            Some(BoothPrompt::End) | None => {}
         }
     }
 
@@ -417,7 +425,8 @@ impl Ui {
         match key {
             "booth-close" => self.dismiss_booth_window(),
             "booth-reopen" => self.show_booth(),
-            "booth-quit" => {
+            "booth-quit" => b.prompt = Some(BoothPrompt::End),
+            "booth-end-ok" => {
                 self.booth_acts.push(BoothAction::Close);
                 self.close_booth();
             }
@@ -438,7 +447,8 @@ impl Ui {
                 self.chat_focus = ChatFocus::None;
                 self.booth_acts.push(BoothAction::Hawk(text));
             }
-            "booth-hawk-cancel" | "booth-price-cancel" | "booth-buy-cancel" => {
+            "booth-hawk-cancel" | "booth-price-cancel" | "booth-buy-cancel"
+            | "booth-end-cancel" => {
                 b.prompt = None;
                 self.leave_booth_field();
             }
