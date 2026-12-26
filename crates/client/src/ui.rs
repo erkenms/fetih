@@ -5633,19 +5633,27 @@ impl Ui {
         self.frame(pen, outer_pos, outer_size);
     }
 
-    /// The big map's names, each over its place; one that would cover another before it is left
-    /// out.
+    /// The big map's marks, and over each its name; one that would cover another before it
+    /// shows under the mouse.
     fn landmarks(&self, pen: &mut Pen, view: MapView, world: &World) {
         const EDGE: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
+        let marks = path::landmarks(world.id);
+        let spot = |cell: data::Cell| view.to_screen(world.cell_to_world(cell.into())).round();
+        for &(_, color, cell) in &marks {
+            pen.fill(spot(cell) - 3.0, Vec2::splat(6.0), EDGE);
+            pen.fill(spot(cell) - 2.0, Vec2::splat(4.0), color);
+        }
         let mut taken: Vec<(Vec2, Vec2)> = Vec::new();
-        for (name, color, cell) in path::landmarks(world.id) {
+        let mut pointed = None;
+        let mut nearest = 8.0;
+        for (name, color, cell) in marks {
             let gate = color == path::GATE;
             let (font, px) = if gate {
                 (&self.title, 16.0)
             } else {
                 (&self.font, 12.0)
             };
-            let spot = view.to_screen(world.cell_to_world(cell.into())).round();
+            let spot = spot(cell);
             let size = Vec2::new(font.width(&name, px), px);
             let room = (view.at + view.size - size - 4.0).max(view.at + 4.0);
             let at = (spot - Vec2::new(size.x / 2.0, size.y + 5.0)).round();
@@ -5653,11 +5661,18 @@ impl Ui {
             let (from, to) = (at - 2.0, at + size + Vec2::new(2.0, 6.0));
             let covers = |&(a, b): &(Vec2, Vec2)| from.cmplt(b).all() && to.cmpgt(a).all();
             if taken.iter().any(covers) {
+                if spot.distance(self.mouse) < nearest {
+                    nearest = spot.distance(self.mouse);
+                    pointed = Some((name, font, px, at, size, color));
+                }
                 continue;
             }
             taken.push((from, to));
-            pen.fill(spot - 3.0, Vec2::splat(6.0), EDGE);
-            pen.fill(spot - 2.0, Vec2::splat(4.0), color);
+            pen.ringed(font, &name, at, px, color, EDGE);
+        }
+        if let Some((name, font, px, at, size, color)) = pointed {
+            let plate = size + Vec2::new(8.0, 5.0);
+            pen.fill(at - Vec2::new(4.0, 2.0), plate, [0.0, 0.0, 0.0, 0.85]);
             pen.ringed(font, &name, at, px, color, EDGE);
         }
     }
