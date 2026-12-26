@@ -1139,6 +1139,7 @@ impl Ui {
             let focused = self.chat_focus == ChatFocus::Whisper(i);
             let input = &self.pm.sessions[i].input;
             self.draw_multiline_input(pen, input_at, INPUT_SIZE, input, focused);
+            self.room_left(pen, input, input_at + INPUT_SIZE - 3.0);
 
             // Inline emotion picker (`2232-2338`, `CSEmotionBG.bmp`, 7×3 per page).
             if let Some(page) = self.pm.sessions[i].emotion_page {

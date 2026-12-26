@@ -158,6 +158,7 @@ tag_world = "[World]"
 # Who a line is to when it's to no one in particular.
 everyone = "All"
 whisper_offline = "%s is not online."
+chat_cut = "A message holds %s characters: its end was cut off."
 chat_too_fast = "You are talking too fast."
 pm_contacts = "Contacts"
 pm_friends = "Friends"

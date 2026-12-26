@@ -393,6 +393,8 @@ const CHAT_MAX_MESSAGES: usize = 200;
 const EMOTE: u32 = 0xE000;
 /// `CDlgTalk::OnInitDialog`'s limit for `145-1542`: `0x58`.
 const CHAT_MSG_LIMIT: usize = net::SAY_LIMIT;
+/// A line shows how many more characters fit from this many on.
+const CHAT_ROOM_SHOWN: usize = 20;
 /// `CSayHello::ShowWords`: shown 6000 ms (`0x176f`), wrapped at 130 px (`0x82`); the picture
 /// 112 px over the zoomed head, clear of the name, `DialogL` at x or `DialogR` 170 px left of it, the lines 12 px
 /// in and 8 px down.
@@ -1669,16 +1671,23 @@ impl TextInput {
         self.insert(text);
     }
 
-    pub(crate) fn insert(&mut self, s: &str) {
-        let mut count = self.text.chars().count();
-        for ch in s.chars() {
-            if ch.is_control() || count >= self.limit {
-                continue;
+    /// Writes `s` at the cursor; false if some of it doesn't fit.
+    pub(crate) fn insert(&mut self, s: &str) -> bool {
+        let mut room = self.room();
+        for ch in s.chars().filter(|ch| !ch.is_control()) {
+            if room == 0 {
+                return false;
             }
             self.text.insert(self.cursor, ch);
             self.cursor += ch.len_utf8();
-            count += 1;
+            room -= 1;
         }
+        true
+    }
+
+    /// How many more characters fit.
+    fn room(&self) -> usize {
+        self.limit.saturating_sub(self.text.chars().count())
     }
 
     /// Where the character at `i` ends.
@@ -3990,8 +3999,10 @@ impl Ui {
             self.pill(pen, "145-1094", label);
             let pill = self.hot.last().map_or(Vec2::ZERO, |(_, _, size, _)| *size);
             let x = 2.0 + pill.x + 4.0;
+            let corner = bar + Vec2::new(size.x - 26.0, 18.0);
+            let room = size.x - 26.0 - self.room_left(pen, &self.chat_input, corner);
             if let Some(line) = self.controls.get_mut("145-1542") {
-                (line.pos, line.size) = (Vec2::new(x, 0.0), Vec2::new(size.x - x - 26.0, size.y));
+                (line.pos, line.size) = (Vec2::new(x, 0.0), Vec2::new(room - x, size.y));
             }
             self.draw_field(pen, "145-1542", None, focused);
             self.button(pen, "145-1096", "button513");
@@ -4205,6 +4216,21 @@ impl Ui {
         }
     }
 
+    /// How many more characters fit in a line, up to `corner`, once they run short; gives its
+    /// width.
+    fn room_left(&self, pen: &mut Pen, input: &TextInput, corner: Vec2) -> f32 {
+        const PX: f32 = 12.0;
+        let room = input.room();
+        if room > CHAT_ROOM_SHOWN {
+            return 0.0;
+        }
+        let count = room.to_string();
+        let size = Vec2::new(self.font.width(&count, PX), PX);
+        let color = if room > 0 { kit::BRASS } else { WORSE };
+        pen.text(&self.font, &count, corner - size, PX, color);
+        size.x
+    }
+
     /// Where the next letter goes, blinking.
     fn cursor(&self, pen: &mut Pen, at: Vec2, height: f32) {
         if ((self.clock as u64) / 500).is_multiple_of(2) {
@@ -4247,11 +4273,14 @@ impl Ui {
                 | ChatFocus::BoothPrice
                 | ChatFocus::Donation
         );
+        let said = matches!(self.chat_focus, ChatFocus::Message | ChatFocus::Whisper(_));
         if let Some(input) = self.active_input() {
             if digits_only {
                 input.insert(&s.chars().filter(char::is_ascii_digit).collect::<String>());
-            } else {
-                input.insert(s);
+            } else if !input.insert(s) && said {
+                self.refuse(
+                    net::Line::new("chat_cut").with(net::Arg::Number(CHAT_MSG_LIMIT as u32)),
+                );
             }
         }
     }
