@@ -682,6 +682,9 @@ impl Ui {
         self.tree_found = (0..found.len()).filter(|&i| found[i]).collect();
         let finds = self.tree_found.len();
         self.tree_search_field(pen, field_at, finding.then_some(finds));
+        let gives = |n: &data::Node| !n.give.is_empty() || n.kind == NodeKind::Keystone;
+        let sums =
+            (t.0.keys()).any(|key| tree().index(key).is_some_and(|i| gives(&tree().nodes[i])));
         let mut right = at.x + window.x - 18.0;
         for (key, label) in [
             ("tree-reset", data::text("tree_reset")),
@@ -690,17 +693,19 @@ impl Ui {
             let width = self.pill.width(label);
             right -= width;
             let pill_at = Vec2::new(right, (foot_y - PILL_H / 2.0).round());
-            let down = self.down.as_deref() == Some(key);
-            let size = self.pill.draw(
-                pen.gfx,
-                pen.f,
-                pill_at,
-                0.0,
-                label,
-                Look::held(down),
-                pen.dpi,
-            );
-            self.hot.push((key.into(), pill_at, size, true));
+            // With no bonus yet there's nothing to sum up.
+            let off = key == "tree-sums" && !sums;
+            let look = if off {
+                Look::Off
+            } else {
+                Look::held(self.down.as_deref() == Some(key))
+            };
+            let size = self
+                .pill
+                .draw(pen.gfx, pen.f, pill_at, 0.0, label, look, pen.dpi);
+            if !off {
+                self.hot.push((key.into(), pill_at, size, true));
+            }
             right -= 6.0;
         }
         if view.resetting {
