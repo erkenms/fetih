@@ -3655,6 +3655,15 @@ impl World {
                     self.finish_trade(conn, with);
                 }
             }
+            // With no trade begun, it is a no to those who asked for one.
+            Up::TradeCancel if self.players[&conn].trade.is_none() => {
+                let name = Arg::Name(self.players[&conn].hero.name.clone());
+                for p in self.players.values_mut().filter(|p| p.asked == Some(conn)) {
+                    p.asked = None;
+                    let line = Line::new("trade_declined").with(name.clone());
+                    p.tell(Down::Notice(line));
+                }
+            }
             Up::TradeCancel => self.cancel_trade(conn),
             Up::Drop { slot, near } => self.drop_item(conn, slot, IVec2::from_array(near)),
             Up::PickUp(id) => self.pick_up(conn, id),
