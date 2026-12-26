@@ -145,12 +145,9 @@ impl Ui {
                     b.ask = Some(key == "breed-new");
                 }
             }
-            "breed-cancel" => {
-                self.cancel_breed();
-            }
+            "breed-cancel" => drop(self.cancel_breed()),
             "breed-ok" => {
-                let new = self.breed.as_mut().and_then(|b| b.ask.take());
-                if let Some(new) = new
+                if let Some(new) = self.breed.as_mut().and_then(|b| b.ask.take())
                     && let [Some(major), Some(minor)] = self.breed_steeds()
                     && steed::breed(major.1, minor.1, new).is_some()
                 {

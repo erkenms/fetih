@@ -317,19 +317,6 @@ impl Pill {
         size
     }
 
-    pub fn draw(
-        &self,
-        gfx: &mut Gfx,
-        f: &mut Frame,
-        at: Vec2,
-        min: f32,
-        label: &str,
-        look: Look,
-        dpi: f32,
-    ) -> Vec2 {
-        self.show(&mut Pen::new(gfx, f, dpi), at, min, label, look)
-    }
-
     pub fn draw_in(&self, pen: &mut Pen, (at, size): (Vec2, Vec2), label: &str, look: Look) {
         let look = if look == Look::Up && self.under == Some((at, size)) {
             Look::On

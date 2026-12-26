@@ -1535,13 +1535,8 @@ impl Game {
         let times = if parts.len() == 1 { vec![now] } else { times };
         for (value, start) in parts.into_iter().zip(times) {
             let dx = zoomnum::aside(&mut self.rng);
-            self.monsters[i].numbers.push(ZoomNum {
-                value,
-                start,
-                dx,
-                color: zoomnum::HERO_BLOW,
-                raised: None,
-            });
+            let number = ZoomNum::new(value, start, dx, zoomnum::HERO_BLOW);
+            self.monsters[i].numbers.push(number);
         }
     }
 
@@ -5587,12 +5582,9 @@ impl Game {
             .map(|p| (&mut p.numbers, over(p.hero.pos, p.hero.lift())));
         let hero = over(self.hero.pos, self.hero.lift());
         let hero = (&mut self.hero_numbers, hero);
-        zoomnum::lay(monsters.chain([hero]).chain(peers), now);
-        let monsters = (self.monsters.iter()).map(|m| (&m.numbers, over(m.pos, m.lift)));
-        let peers =
-            (self.online.peers.iter()).map(|p| (&p.numbers, over(p.hero.pos, p.hero.lift())));
-        let hero = over(self.hero.pos, self.hero.lift());
-        for (numbers, at) in monsters.chain([(&self.hero_numbers, hero)]).chain(peers) {
+        let mut placed: Vec<_> = monsters.chain([hero]).chain(peers).collect();
+        zoomnum::lay(&mut placed, now);
+        for (numbers, at) in placed {
             for n in numbers {
                 n.draw(&self.effects, gfx, f, at, now);
             }

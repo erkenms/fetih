@@ -42,7 +42,7 @@ pub struct ZoomNum {
     pub dx: f32,
     pub color: [f32; 3],
     /// How far over its place it stands to keep clear of the others, once `lay` found it room.
-    pub raised: Option<f32>,
+    raised: Option<f32>,
 }
 
 /// `CMagicEffectMultiHit::ProcessDropBloodEffectOfTarget`: a blow shown as `hits` numbers, each
@@ -83,13 +83,7 @@ pub fn blaze(age: f64) -> f32 {
 pub fn wound(numbers: &mut Vec<ZoomNum>, value: u32, dx: f32, color: [f32; 3], now: f64) {
     match numbers.iter_mut().rfind(|n| n.color == color) {
         Some(n) if value > 0 && n.value > 0 && now - n.start < POP_MS => n.value += value,
-        _ => numbers.push(ZoomNum {
-            value,
-            start: now,
-            dx,
-            color,
-            raised: None,
-        }),
+        _ => numbers.push(ZoomNum::new(value, now, dx, color)),
     }
 }
 
@@ -136,11 +130,11 @@ fn rise(age: f64) -> f32 {
 
 /// Gives each number that just came the nearest height at which it stays clear of those
 /// already up, each group of `numbers` around its anchor.
-pub fn lay<'a>(numbers: impl Iterator<Item = (&'a mut Vec<ZoomNum>, Vec2)>, now: f64) {
+pub fn lay(numbers: &mut [(&mut Vec<ZoomNum>, Vec2)], now: f64) {
     let (mut laid, mut new) = (Vec::new(), Vec::new());
     for (numbers, anchor) in numbers {
         for n in numbers.iter_mut().filter(|n| n.start <= now) {
-            let place = Place::of(n, anchor, now);
+            let place = Place::of(n, *anchor, now);
             if n.raised.is_none() {
                 new.push((n, place));
             } else if place.risen < RISE_PX * 0.7 {
@@ -189,6 +183,16 @@ pub fn absorb(
 }
 
 impl ZoomNum {
+    pub fn new(value: u32, start: f64, dx: f32, color: [f32; 3]) -> Self {
+        Self {
+            value,
+            start,
+            dx,
+            color,
+            raised: None,
+        }
+    }
+
     pub fn done(&self, now: f64) -> bool {
         now - self.start > POP_MS + RISE_MS
     }
