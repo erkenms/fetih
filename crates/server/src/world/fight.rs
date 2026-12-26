@@ -769,7 +769,6 @@ impl World {
             return from;
         };
         geo::line(from, to)
-            .into_iter()
             .rev()
             .find(|&c| m.walkable(c) && !held.contains(c))
             .unwrap_or(from)
@@ -1187,7 +1186,25 @@ impl World {
         (m.cell, m.left) = (to, to);
         m.next_step = m.next_step.max(now + f64::from(motion.duration()));
         self.monster_blocks.move_role(id, (map, from), (map, to));
-        self.tell_monster_watchers(id, told);
+        if from != to {
+            for (hero, at) in self.player_blocks.near(map, from, super::VIEW) {
+                let p = self.players.get_mut(&hero).unwrap();
+                if paces(at, to) > super::VIEW && p.monsters.remove(&id) {
+                    p.tell(Down::MonsterGone(id));
+                }
+            }
+            let m = &self.monsters[&id];
+            for (hero, _) in self.player_blocks.near(map, to, super::VIEW) {
+                let p = self.players.get_mut(&hero).unwrap();
+                if p.monsters.insert(id) {
+                    p.tell(super::monster_appear(m, id, now));
+                } else {
+                    p.tell(told.clone());
+                }
+            }
+        } else {
+            self.tell_monster_watchers(id, told);
+        }
         self.defy_guard(by, id, now);
     }
 
@@ -3507,7 +3524,7 @@ impl World {
         };
         let motion = Displacement::Landing;
         let q = self.place_player(id, map, to.to_array());
-        (q.jump, q.displaced_until) = (None, now + f64::from(motion.duration()));
+        q.displaced_until = now + f64::from(motion.duration());
         let cell = to.to_array();
         self.tell_impact(id, id, None, SkillImpact::Displace { cell, motion });
         self.refresh(id);

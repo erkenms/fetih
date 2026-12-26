@@ -474,7 +474,7 @@ impl World {
 
     /// The world point `c` cells from the first cell's middle: `cell_at` the other way.
     pub fn point_at(&self, c: Vec2) -> Vec2 {
-        cell_to_world(self.width, IVec2::ZERO) + world_delta(c)
+        cell_to_world(self.width, IVec2::ZERO) + rules::geo::screen(c)
     }
 
     fn at(&self, c: IVec2) -> Option<usize> {
@@ -539,13 +539,20 @@ impl World {
         }
     }
 
-    /// The height of the ground one flying over `c` would land on, `None` where it can't fly.
-    fn flight(&self, c: IVec2) -> Option<i32> {
-        let landings = self.landings.get_or_init(|| {
+    fn landings(&self) -> &[Option<u32>] {
+        self.landings.get_or_init(|| {
             let altitude = |c| self.altitude(c);
             rules::geo::landings(self.width, self.height, |c| self.what(c), altitude)
-        });
-        let on = landings[self.at(c)?]?;
+        })
+    }
+
+    /// The height of the ground one flying over `c` would land on, `None` where it can't fly.
+    fn flight(&self, c: IVec2) -> Option<i32> {
+        let i = self.at(c)?;
+        if !self.blocked[i] {
+            return Some(i32::from(self.altitude[i]));
+        }
+        let on = self.landings()[i]?;
         Some(i32::from(self.altitude[on as usize]))
     }
 
@@ -615,7 +622,7 @@ impl World {
         } else {
             target
         };
-        for c in rules::geo::line(from, end).into_iter().rev() {
+        for c in rules::geo::line(from, end).rev() {
             if self.can_jump(fly, from, c) {
                 return Some(c);
             }
@@ -632,13 +639,19 @@ impl World {
     }
 
     pub fn nearest_walkable(&self, c: IVec2) -> IVec2 {
-        for r in 0..64 {
+        if self.walkable(c) {
+            return c;
+        }
+        for r in 1i32..64 {
             for dy in -r..=r {
-                for dx in -r..=r {
+                let step = if dy.abs() == r { 1 } else { 2 * r };
+                let mut dx = -r;
+                while dx <= r {
                     let p = c + IVec2::new(dx, dy);
-                    if (dx.abs() == r || dy.abs() == r) && self.walkable(p) {
+                    if self.walkable(p) {
                         return p;
                     }
+                    dx += step;
                 }
             }
         }
@@ -663,13 +676,23 @@ impl World {
         if len2 < 1e-8 {
             return 1.0;
         }
+        let clearance2 = CLEARANCE * CLEARANCE;
         bodies.iter().fold(1.0, |reach, body| {
             let f = a - body.at;
-            let keep = CLEARANCE.min(f.length()) - 1e-4;
+            let b = f.dot(d);
+            if b >= 0.0 {
+                return reach;
+            }
+            let f2 = f.length_squared();
+            let keep = if f2 < clearance2 {
+                f2.sqrt() - 1e-4
+            } else {
+                CLEARANCE - 1e-4
+            };
             // Where |f + d t| = keep, entering.
-            let (b, c) = (f.dot(d), f.length_squared() - keep * keep);
+            let c = f2 - keep * keep;
             let disc = b * b - len2 * c;
-            if b >= 0.0 || disc < 0.0 {
+            if disc < 0.0 {
                 return reach;
             }
             let t = (-b - disc.sqrt()) / len2;
@@ -683,15 +706,15 @@ impl World {
 
     /// The cells of `bodies` within `NEAR` of `around` a search keeps off: true for a monster's,
     /// which it can't pass, false for a hero's or an NPC's, which it can at a cost.
-    fn held(&self, around: IVec2, bodies: &[Body]) -> HashMap<IVec2, bool> {
-        let mut held = HashMap::new();
-        for b in bodies {
+    fn held<'a>(
+        &self,
+        around: IVec2,
+        bodies: &'a [Body],
+    ) -> impl Iterator<Item = (IVec2, bool)> + 'a {
+        bodies.iter().filter_map(move |b| {
             let c = b.at.round().as_ivec2();
-            if (c - around).abs().max_element() <= NEAR {
-                *held.entry(c).or_insert(false) |= !b.soft;
-            }
-        }
-        held
+            ((c - around).abs().max_element() <= NEAR).then_some((c, !b.soft))
+        })
     }
 
     /// Where a step from `from` toward `to` ends among `bodies`: past one it would walk into,
@@ -701,20 +724,37 @@ impl World {
         let a = self.cell_at(from);
         let mut p = self.cell_at(to);
         let reach = GAP + (p - a).length() + 0.1;
-        let near: Vec<(Vec2, f32)> = bodies
-            .iter()
-            .filter(|b| !(phase && b.soft) && b.at.distance(a) < reach)
-            .map(|b| (b.at, GAP.min(a.distance(b.at))))
-            .collect();
-        if near.is_empty() {
+        let reach2 = reach * reach;
+        let mut stack = [(Vec2::ZERO, 0.0); 16];
+        let mut len = 0;
+        let mut extra = Vec::new();
+        for b in bodies {
+            if phase && b.soft {
+                continue;
+            }
+            let d2 = b.at.distance_squared(a);
+            if d2 < reach2 {
+                let entry = (b.at, GAP.min(d2.sqrt()));
+                if len < stack.len() {
+                    stack[len] = entry;
+                    len += 1;
+                } else {
+                    extra.push(entry);
+                }
+            }
+        }
+        if len == 0 {
             return to;
         }
+        let near = || stack[..len].iter().chain(extra.iter());
         for _ in 0..4 {
             let mut pushed = false;
-            for &(at, keep) in &near {
+            for &(at, keep) in near() {
                 let off = p - at;
-                let d = off.length();
-                if d < keep - 1e-4 {
+                let d2 = off.length_squared();
+                let limit = (keep - 1e-4).max(0.0);
+                if d2 < limit * limit {
+                    let d = d2.sqrt();
                     let out = if d > 1e-4 {
                         off / d
                     } else {
@@ -728,7 +768,10 @@ impl World {
                 break;
             }
         }
-        if near.iter().any(|&(at, keep)| p.distance(at) < keep - 1e-3) {
+        if near().any(|&(at, keep)| {
+            let limit = (keep - 1e-3).max(0.0);
+            p.distance_squared(at) < limit * limit
+        }) {
             return from;
         }
         let end = self.point_at(p);
@@ -742,23 +785,28 @@ impl World {
     /// of `bodies`; `seed` picks among equals, so two on one spot step off different ways.
     pub fn open_spot(&self, at: Vec2, bodies: &[Body], seed: u32) -> Option<Vec2> {
         let cell = self.world_to_cell(at);
-        let mut spots: Vec<(f32, u32, Vec2)> = (-2..=2)
-            .flat_map(|y| (-2..=2).map(move |x| cell + IVec2::new(x, y)))
-            .filter(|&c| self.walkable(c))
-            .map(|c| self.cell_to_world(c))
-            .filter(|&p| {
-                let c = self.cell_at(p);
-                bodies.iter().all(|b| b.at.distance(c) >= CLEARANCE)
-                    && self.clear_walk(false, at, p)
+        let clear2 = CLEARANCE * CLEARANCE;
+        (-2..=2)
+            .flat_map(|y| (-2..=2).map(move |x| IVec2::new(x, y)))
+            .filter_map(|off| {
+                let c = cell + off;
+                if !self.walkable(c) {
+                    return None;
+                }
+                let cf = c.as_vec2();
+                if bodies.iter().any(|b| b.at.distance_squared(cf) < clear2) {
+                    return None;
+                }
+                let p = self.cell_to_world(c);
+                if !self.clear_walk(false, at, p) {
+                    return None;
+                }
+                let u = (off + IVec2::splat(2)).as_uvec2();
+                let turn = (u.y * 5 + u.x).wrapping_add(seed.wrapping_mul(7)) % 25;
+                Some((cells_between(at, p), turn, p))
             })
-            .map(|p| {
-                let off = (self.world_to_cell(p) - cell + IVec2::splat(2)).as_uvec2();
-                let turn = (off.y * 5 + off.x).wrapping_add(seed.wrapping_mul(7)) % 25;
-                (cells_between(at, p), turn, p)
-            })
-            .collect();
-        spots.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        spots.first().map(|&(.., p)| p)
+            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+            .map(|(.., p)| p)
     }
 
     /// How far (0 to 1) a straight walk from `from` to `to` gets before a cell it can't step into.
@@ -850,8 +898,8 @@ impl World {
         if range == 0 && !self.enterable(fly, goal) {
             return self.toward(fly, from, to, bodies).into_iter().collect();
         }
-        let held = self.held(start, bodies);
-        let (range, exact) = if range == 0 && held.contains_key(&goal) {
+        let goal_held = range == 0 && self.held(start, bodies).any(|(c, _)| c == goal);
+        let (range, exact) = if goal_held {
             (1, false)
         } else {
             (range, range == 0)
@@ -862,7 +910,15 @@ impl World {
             i32::MAX
         };
         let mut points: Vec<Vec2> = self
-            .search(fly, start, &[goal], range, max_cost, BUDGET, &held)
+            .search(
+                fly,
+                start,
+                &[goal],
+                range,
+                max_cost,
+                BUDGET,
+                self.held(start, bodies),
+            )
             .into_iter()
             .map(|c| self.cell_to_world(c))
             .collect();
@@ -870,11 +926,7 @@ impl World {
             // A detour past a screen's walk, or more than twice the straight way, is not
             // what a click or a held cursor means.
             let straight = cells_between(from, to);
-            let long: f32 = std::iter::once(from)
-                .chain(points.iter().copied())
-                .zip(points.iter().copied())
-                .map(|(a, b)| cells_between(a, b))
-                .sum();
+            let long = path_cells(from, points.iter().copied());
             let reached = points.last() == Some(&self.cell_to_world(goal));
             if !reached || long > MAX_DETOUR || long > 2.0 * straight + 4.0 {
                 return self.toward(fly, from, to, bodies).into_iter().collect();
@@ -896,10 +948,11 @@ impl World {
         if self.clear_among(fly, from, to, bodies) && !crosses(from, to, &shun, self) {
             return vec![to];
         }
-        let mut held = self.held(start, bodies);
-        held.extend(shun.iter().flat_map(|&p| around(p)).map(|c| (c, true)));
+        let held = self
+            .held(start, bodies)
+            .chain(shun.iter().flat_map(|&p| around(p)).map(|c| (c, true)));
         let mut points: Vec<Vec2> = self
-            .search(fly, start, &[goal], 0, i32::MAX, usize::MAX, &held)
+            .search(fly, start, &[goal], 0, i32::MAX, usize::MAX, held)
             .into_iter()
             .map(|c| self.cell_to_world(c))
             .collect();
@@ -921,8 +974,7 @@ impl World {
     pub fn way(&self, fly: bool, from: IVec2, goals: &[IVec2], range: i32) -> Vec<IVec2> {
         let shun = self.shunned(from, goals);
         let held = shun.iter().flat_map(|&p| around(p)).map(|c| (c, true));
-        let held = held.collect();
-        self.search(fly, from, goals, range, i32::MAX, usize::MAX, &held)
+        self.search(fly, from, goals, range, i32::MAX, usize::MAX, held)
     }
 
     /// The portals a way from `from` to `goals` keeps out of: all but those at its ends.
@@ -982,7 +1034,8 @@ impl World {
             if len < STILL {
                 continue;
             }
-            let end = from + world_delta(dir);
+            let off = rules::geo::screen(dir);
+            let end = from + off;
             let go = len
                 * self
                     .reach(fly, from, end)
@@ -991,7 +1044,7 @@ impl World {
             if go < STILL || best.is_some_and(|(b, _)| b >= go) {
                 continue;
             }
-            best = Some((go, from + world_delta(dir) * (go / len)));
+            best = Some((go, from + off * (go / len)));
             // Straight ahead wins when it gets anywhere at all.
             if dir == d && go >= 0.5 {
                 break;
@@ -1008,7 +1061,7 @@ impl World {
 
     #[cfg(test)]
     fn path_within(&self, from: IVec2, to: IVec2, range: i32) -> Vec<IVec2> {
-        self.search(false, from, &[to], range, i32::MAX, BUDGET, &HashMap::new())
+        self.search(false, from, &[to], range, i32::MAX, BUDGET, [])
     }
 
     /// A* to within `range` of any of `goals` that gives up on ways costing more than `max_cost`
@@ -1022,7 +1075,7 @@ impl World {
         range: i32,
         max_cost: i32,
         budget: usize,
-        held: &HashMap<IVec2, bool>,
+        held: impl IntoIterator<Item = (IVec2, bool)>,
     ) -> Vec<IVec2> {
         const DIRS: [IVec2; 8] = [
             IVec2::new(1, 0),
@@ -1034,6 +1087,8 @@ impl World {
             IVec2::new(1, -1),
             IVec2::new(-1, 1),
         ];
+        // Cardinal pairs for each diagonal in `DIRS[4..8]`.
+        const CORNERS: [(usize, usize); 4] = [(0, 2), (1, 3), (0, 3), (1, 2)];
         let Some(start) = self.at(from) else {
             return Vec::new();
         };
@@ -1050,27 +1105,50 @@ impl World {
         if h(from) == 0 {
             return Vec::new();
         }
+        let landings = fly.then(|| self.landings());
+        let step_ok = |from_h: Option<i32>, at: usize| -> bool {
+            if let Some(landings) = landings {
+                let Some(on) = landings[at] else {
+                    return false;
+                };
+                let to_h = i32::from(self.altitude[on as usize]);
+                from_h.is_none_or(|fh| (to_h - fh).abs() <= rules::geo::FLIGHT)
+            } else {
+                !self.blocked[at]
+                    && (i32::from(self.altitude[at]) - from_h.unwrap_or(0)).abs()
+                        <= rules::geo::STEP
+            }
+        };
         let mut scratch = SCRATCH.take();
-        let Scratch { cells, used } = &mut scratch;
+        let Scratch { cells, used, open } = &mut scratch;
         for i in used.drain(..) {
             cells[i] = Seen::default();
         }
-        cells.resize_with(self.blocked.len(), Seen::default);
-        for (&c, &shut) in held {
+        if cells.len() < self.blocked.len() {
+            cells.resize_with(self.blocked.len(), Seen::default);
+        }
+        for (c, shut) in held {
             if let Some(i) = self.at(c) {
-                cells[i].toll = if shut { i32::MAX } else { THROUGH };
-                used.push(i);
+                let toll = if shut { i32::MAX } else { THROUGH };
+                if cells[i].toll == 0 {
+                    used.push(i);
+                }
+                cells[i].toll = cells[i].toll.max(toll);
             }
         }
+        if cells[start].toll == 0 {
+            used.push(start);
+        }
         cells[start].cost = 1;
-        used.push(start);
         let index = |c: IVec2| (c.y * self.width + c.x) as usize;
-        let mut open = BinaryHeap::from([Reverse((h(from), 0, from.x, from.y))]);
+        open.clear();
+        open.push(Reverse((h(from), 0, from.x, from.y)));
         let mut best = (h(from), from);
         let mut expanded = 0;
         while let Some(Reverse((f, g, x, y))) = open.pop() {
             let c = IVec2::new(x, y);
-            if cells[index(c)].cost <= g {
+            let ci = index(c);
+            if cells[ci].cost <= g {
                 continue;
             }
             if f == g {
@@ -1081,31 +1159,40 @@ impl World {
             if expanded > budget {
                 break;
             }
-            let free = |cells: &[Seen], to: IVec2| {
-                self.can_step(fly, c, to) && cells[index(to)].toll != i32::MAX
+            let from_h = if let Some(landings) = landings {
+                landings[ci].map(|on| i32::from(self.altitude[on as usize]))
+            } else {
+                Some(i32::from(self.altitude[ci]))
             };
+            let mut cardinal = [false; 4];
             for (i, d) in DIRS.iter().enumerate() {
                 let nb = c + *d;
                 let Some(at) = self.at(nb).filter(|&at| cells[at].toll != i32::MAX) else {
                     continue;
                 };
-                let ng = g + if i < 4 { 10 } else { 14 } + cells[at].toll;
-                if (1..=ng + 1).contains(&cells[at].cost) {
+                let ok = if i < 4 {
+                    let ok = step_ok(from_h, at);
+                    cardinal[i] = ok;
+                    ok
+                } else {
+                    let (a, b) = CORNERS[i - 4];
+                    cardinal[a] && cardinal[b] && step_ok(from_h, at)
+                };
+                if !ok {
                     continue;
                 }
-                // A diagonal rounds a corner only past open cells either side, as a straight walk does.
-                let corner = i >= 4
-                    && !(free(cells, c + IVec2::new(d.x, 0))
-                        && free(cells, c + IVec2::new(0, d.y)));
-                if corner || !free(cells, nb) {
+                let ng = g + if i < 4 { 10 } else { 14 } + cells[at].toll;
+                if (1..=ng + 1).contains(&cells[at].cost) {
                     continue;
                 }
                 let nh = h(nb);
                 if ng + nh > max_cost {
                     continue;
                 }
+                if cells[at].cost == 0 && cells[at].toll == 0 {
+                    used.push(at);
+                }
                 (cells[at].cost, cells[at].came) = (ng + 1, i as u8);
-                used.push(at);
                 if nh < best.0 {
                     best = (nh, nb);
                 }
@@ -1141,6 +1228,7 @@ struct Scratch {
     cells: Vec<Seen>,
     /// Those not as they start.
     used: Vec<usize>,
+    open: BinaryHeap<Reverse<(i32, i32, i32, i32)>>,
 }
 
 thread_local! {
@@ -1154,15 +1242,23 @@ fn around(p: IVec2) -> impl Iterator<Item = IVec2> {
 
 /// Whether the straight walk from `a` to `b` goes through one of `portals`.
 fn crosses(a: Vec2, b: Vec2, portals: &[IVec2], world: &World) -> bool {
+    if portals.is_empty() {
+        return false;
+    }
     let (a, b) = (world.cell_at(a), world.cell_at(b));
+    let lo = a.min(b) - Vec2::splat(1.5);
+    let hi = a.max(b) + Vec2::splat(1.5);
+    if !portals.iter().any(|&p| {
+        let pf = p.as_vec2();
+        pf.cmpge(lo).all() && pf.cmple(hi).all()
+    }) {
+        return false;
+    }
     let steps = (2.0 * a.distance(b)).ceil() as i32;
-    !portals.is_empty()
-        && (0..=steps).any(|i| {
-            let at = a.lerp(b, i as f32 / steps.max(1) as f32).round();
-            portals
-                .iter()
-                .any(|&p| (p - at.as_ivec2()).abs().max_element() <= 1)
-        })
+    (0..=steps).any(|i| {
+        let at = a.lerp(b, i as f32 / steps.max(1) as f32).round().as_ivec2();
+        portals.iter().any(|&p| (p - at).abs().max_element() <= 1)
+    })
 }
 
 /// Moves `pos` up to `cells` (in ground cells) along `route`, dropping the points it reaches;
@@ -1183,9 +1279,11 @@ pub fn advance(
             *leg = (*pos, next);
         }
         let (from, d) = (leg.0, next - leg.0);
-        let len = cell_delta(d).length();
-        let done = if len > 0.0 {
-            cell_delta(*pos - from).dot(cell_delta(d)) / (len * len)
+        let cd = cell_delta(d);
+        let len2 = cd.length_squared();
+        let len = len2.sqrt();
+        let done = if len2 > 0.0 {
+            cell_delta(*pos - from).dot(cd) / len2
         } else {
             1.0
         };
@@ -1204,9 +1302,14 @@ pub fn advance(
     dir
 }
 
-/// The world offset of a step of `d` cells.
-fn world_delta(d: Vec2) -> Vec2 {
-    rules::geo::screen(d)
+/// Total ground cells along `points`, starting from `from`.
+pub fn path_cells(mut from: Vec2, points: impl IntoIterator<Item = Vec2>) -> f32 {
+    let mut total = 0.0;
+    for to in points {
+        total += cells_between(from, to);
+        from = to;
+    }
+    total
 }
 
 /// Ground cells between two world points.

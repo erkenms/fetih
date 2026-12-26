@@ -3645,7 +3645,7 @@ impl Game {
         let prev = self.hero.cell;
         let displaced = self.hero.displaced();
         self.go_on(now);
-        self.hero.bodies = self.bodies(now);
+        self.fill_bodies(now);
         self.hero.seed = self.online.id;
         let (world, db) = (&self.world, &self.db);
         let jumped = (self.hero).update(now, world, chase, db, &mut self.model);
@@ -3849,7 +3849,8 @@ impl Game {
 
     /// The roles the hero walks round, in cells: living monsters, heroes on the ground, and
     /// NPCs the server shows.
-    fn bodies(&self, now: f64) -> Vec<world::Body> {
+    fn fill_bodies(&mut self, now: f64) {
+        self.hero.bodies.clear();
         let here = self.world.cell_at(self.hero.pos);
         let monsters = (self.monsters.iter())
             .filter(|m| m.alive())
@@ -3860,15 +3861,16 @@ impl Game {
         let npcs = (self.online.npcs.iter())
             .filter(|n| !n.editor)
             .map(|n| (n.pos, true));
-        monsters
-            .chain(heroes)
-            .chain(npcs)
-            .map(|(pos, soft)| world::Body {
-                at: self.world.cell_at(pos),
-                soft,
-            })
-            .filter(|b| (b.at - here).abs().max_element() < 40.0)
-            .collect()
+        self.hero.bodies.extend(
+            monsters
+                .chain(heroes)
+                .chain(npcs)
+                .map(|(pos, soft)| world::Body {
+                    at: self.world.cell_at(pos),
+                    soft,
+                })
+                .filter(|b| (b.at - here).abs().max_element() < 40.0),
+        );
     }
 
     fn ground_pos(&self, cell: IVec2) -> Vec2 {
@@ -6218,8 +6220,8 @@ impl Game {
             }
             return false;
         };
-        self.pickup = None;
-        self.target = None;
+        self.leave_be();
+        self.spell = None;
         self.landing_action = None;
         let to = self.hero.pos + rules::geo::screen(step.as_vec2() * KEY_LEAD);
         if charge && self.hero.mounted {
@@ -6479,8 +6481,8 @@ impl Game {
                     return true;
                 }
                 self.end_trip();
-                self.pickup = None;
-                self.target = None;
+                self.leave_be();
+                self.spell = None;
                 self.landing_action = None;
                 self.held = Some(button);
                 let action = self.afoot(action, now);

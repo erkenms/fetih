@@ -234,12 +234,20 @@ impl Map {
 
     /// Where one flying over `c` comes down, `None` where it can't fly.
     fn landing(&self, c: IVec2) -> Option<IVec2> {
+        let i = self.at(c)?;
+        if !self.blocked[i] {
+            return Some(c);
+        }
         let landings = self.landings.get_or_init(|| {
             let altitude = |c| self.altitude(c);
             rules::geo::landings(self.width, self.height, |c| self.ground(c), altitude)
         });
-        let on = landings[self.at(c)?]? as i32;
+        let on = landings[i]? as i32;
         Some(IVec2::new(on % self.width, on / self.width))
+    }
+
+    fn region_at(&self, c: IVec2) -> u32 {
+        self.at(c).map_or(0, |i| self.region[i])
     }
 
     /// Whether a walk/run/charge from `from` to `to` (within `STRIDE`) crosses only walkable cells
@@ -258,37 +266,46 @@ impl Map {
         if d == 1 {
             return can_step(from, to);
         }
-        if d > STRIDE || !fly && !self.walkable(to) {
+        if d > STRIDE || (!fly && !self.walkable(to)) || (fly && self.landing(to).is_none()) {
             return false;
         }
         let mut prev = from;
-        if rules::geo::line(from, to).into_iter().all(|c| {
+        if rules::geo::line(from, to).all(|c| {
             let ok = can_step(prev, c);
             prev = c;
             ok
         }) {
             return true;
         }
-        let region = |c| self.at(c).map_or(0, |i| self.region[i]);
-        if !fly && (region(from) == 0 || region(from) != region(to)) {
+        if !fly && (self.region_at(from) == 0 || self.region_at(from) != self.region_at(to)) {
             return false;
         }
+        const MAX_RADIUS: i32 = STRIDE + 1;
+        const MAX_SIDE: usize = (MAX_RADIUS as usize) * 2 + 1;
+        let idx = |c: IVec2| {
+            let off = c - from + IVec2::splat(MAX_RADIUS);
+            off.y as usize * MAX_SIDE + off.x as usize
+        };
         let limit = d + 1;
-        let mut seen = HashSet::from([from]);
+        let mut seen = [false; MAX_SIDE * MAX_SIDE];
+        seen[idx(from)] = true;
         let mut queue = VecDeque::from([(from, 0)]);
         while let Some((cell, dist)) = queue.pop_front() {
-            if dist >= limit {
-                continue;
-            }
+            let next_dist = dist + 1;
             for offset in NEIGHBORS {
                 let next = cell + offset;
-                if !can_step(cell, next) || !seen.insert(next) {
+                if next_dist + far(next, to) > limit {
+                    continue;
+                }
+                let slot = &mut seen[idx(next)];
+                if *slot || !can_step(cell, next) {
                     continue;
                 }
                 if next == to {
                     return true;
                 }
-                queue.push_back((next, dist + 1));
+                *slot = true;
+                queue.push_back((next, next_dist));
             }
         }
         false
@@ -1580,10 +1597,12 @@ impl World {
         let (map, from) = (m.map, m.cell);
         m.go(cell, gait, now);
         self.monster_blocks.move_role(id, (map, from), (map, cell));
-        for (hero, at) in self.player_blocks.near(map, from, VIEW) {
-            let p = self.players.get_mut(&hero).unwrap();
-            if far(at, cell) > VIEW && p.monsters.remove(&id) {
-                p.tell(Down::MonsterGone(id));
+        if from != cell {
+            for (hero, at) in self.player_blocks.near(map, from, VIEW) {
+                let p = self.players.get_mut(&hero).unwrap();
+                if far(at, cell) > VIEW && p.monsters.remove(&id) {
+                    p.tell(Down::MonsterGone(id));
+                }
             }
         }
         for (hero, _) in self.player_blocks.near(map, cell, VIEW) {
@@ -1835,16 +1854,20 @@ impl World {
     /// Steps toward `to`; false when it has nowhere to step.
     fn step(&mut self, id: u32, to: IVec2, reach: i32, now: f64) -> bool {
         let m = &self.monsters[&id];
-        // Past its leash it only looks at the cells round it.
-        let (around, across) = if far(m.cell, m.home) <= LEASH {
-            (m.home, LEASH + 1)
+        let next = if far(m.cell, to) <= reach || far(m.home, to) > LEASH + reach {
+            None
         } else {
-            (m.cell, 1)
+            // Past its leash it only looks at the cells round it.
+            let (around, across) = if far(m.cell, m.home) <= LEASH {
+                (m.home, LEASH + 1)
+            } else {
+                (m.cell, 1)
+            };
+            let taken = self.taken(m.map, around, across, id);
+            self.maps[&m.map]
+                .as_ref()
+                .and_then(|map| map.monster_step(m.cell, to, reach, m.home, &taken))
         };
-        let taken = self.taken(m.map, around, across, id);
-        let next = self.maps[&m.map]
-            .as_ref()
-            .and_then(|map| map.monster_step(m.cell, to, reach, m.home, &taken));
         let m = self.monster(id);
         m.next_step = now
             + if now < m.marks.slow_until {
@@ -1876,16 +1899,20 @@ impl World {
     ) -> Option<IVec2> {
         self.map(map)?;
         let m = self.maps[&map].as_ref()?;
-        for r in 0i32..=max_r {
+        let fits = |cell| m.walkable(cell) && (!free_ground || !self.ground_occupied(map, cell));
+        if fits(near) {
+            return Some(near);
+        }
+        for r in 1..=max_r {
             for y in -r..=r {
-                for x in -r..=r {
+                let step = if y.abs() == r { 1 } else { 2 * r };
+                let mut x = -r;
+                while x <= r {
                     let cell = near + IVec2::new(x, y);
-                    if x.abs().max(y.abs()) == r
-                        && m.walkable(cell)
-                        && (!free_ground || !self.ground_occupied(map, cell))
-                    {
+                    if fits(cell) {
                         return Some(cell);
                     }
+                    x += step;
                 }
             }
         }
@@ -1904,25 +1931,34 @@ impl World {
     /// heroes alive on the ground (not flying, nor a game master at the editor), living
     /// monsters and NPCs; all `but` one.
     fn holders(&self, map: MapId, around: IVec2, reach: i32, but: Option<net::Target>) -> Held {
+        self.holders_in(
+            map,
+            around - IVec2::splat(reach),
+            around + IVec2::splat(reach),
+            but,
+        )
+    }
+
+    fn holders_in(&self, map: MapId, min: IVec2, max: IVec2, but: Option<net::Target>) -> Held {
         use net::Target::{Hero, Monster};
         let now = self.now();
         let room = match but {
             Some(Hero(id)) => self.players.get(&id).and_then(Player::room),
             _ => None,
         };
-        let mut held = Held::new(around, reach);
-        for (id, cell) in self.player_blocks.near(map, around, reach) {
+        let mut held = Held::rect(min, max);
+        for (id, cell) in self.player_blocks.near_rect(map, min, max) {
             let p = &self.players[&id];
             if but != Some(Hero(id)) && p.room() == room && p.body(now) {
                 held.insert(cell);
             }
         }
-        for (id, cell) in self.monster_blocks.near(map, around, reach) {
+        for (id, cell) in self.monster_blocks.near_rect(map, min, max) {
             if but != Some(Monster(id)) && self.monsters[&id].hp > 0 {
                 held.insert(cell);
             }
         }
-        for (_, cell) in self.npc_blocks.near(map, around, reach) {
+        for (_, cell) in self.npc_blocks.near_rect(map, min, max) {
             held.insert(cell);
         }
         held
@@ -1948,7 +1984,16 @@ impl World {
     /// What monster `me` keeps off near `around`: the cells others hold, and the map's portals
     /// and where they land, so it never stands in a door or on one who comes through.
     fn taken(&self, map: MapId, around: IVec2, reach: i32, me: u32) -> Held {
-        let mut taken = self.holders(map, around, reach, Some(net::Target::Monster(me)));
+        self.taken_in(
+            map,
+            around - IVec2::splat(reach),
+            around + IVec2::splat(reach),
+            me,
+        )
+    }
+
+    fn taken_in(&self, map: MapId, min: IVec2, max: IVec2, me: u32) -> Held {
+        let mut taken = self.holders_in(map, min, max, Some(net::Target::Monster(me)));
         for &cell in self.doors.get(&map).into_iter().flatten() {
             taken.insert(cell);
         }
@@ -2607,6 +2652,8 @@ impl World {
         self.player_blocks
             .move_role(id, (p.hero.map, p.cell()), (map, IVec2::from_array(cell)));
         (p.hero.map, p.hero.cell, p.gesture, p.dirty) = (map, cell, 0, true);
+        p.walk = rules::geo::Walk::default();
+        p.jump = None;
         p
     }
 
@@ -3137,7 +3184,7 @@ impl World {
                 {
                     return;
                 }
-                self.place_player(conn, map, cell).jump = None;
+                self.place_player(conn, map, cell);
                 self.tell_watchers(conn, Down::JumpCut { id: conn, cell });
                 self.refresh(conn);
             }

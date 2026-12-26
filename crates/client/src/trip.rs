@@ -41,9 +41,7 @@ impl Game {
             self.ui.refuse(line);
             return;
         }
-        self.pickup = None;
-        self.target = None;
-        self.foe = None;
+        self.leave_be();
         self.spell = None;
         self.landing_action = None;
         self.pending_jump_mark = None;
@@ -101,8 +99,10 @@ impl Game {
         if held || self.hero.busy() || now - trip.ordered < ORDER_MS {
             return true;
         }
-        let end = match trip.leg {
-            Some((map, end)) if map == here && (here == trip.goal.map || cell != end) => end,
+        let (end, hops) = match trip.leg {
+            Some((map, end)) if map == here && (here == trip.goal.map || cell != end) => {
+                (end, None)
+            }
             _ => {
                 let Some(way) = leg(&self.world, cell, &trip.goal) else {
                     self.ui.refuse("path_lost");
@@ -110,12 +110,7 @@ impl Game {
                 };
                 let end = way.last().copied().unwrap_or(cell);
                 trip.leg = Some((here, end));
-                trip.ordered = now;
-                if !self.hero.mounted {
-                    self.hero.hop_along(way);
-                    return true;
-                }
-                end
+                (end, (!self.hero.mounted).then_some(way))
             }
         };
         if here == trip.goal.map && (cell - end).abs().max_element() <= 1 {
@@ -126,13 +121,17 @@ impl Game {
             return false;
         }
         trip.ordered = now;
-        // A steed gallops; on foot, jumping is the fastest.
-        let travel = if self.hero.mounted {
-            Travel::Run
+        if let Some(way) = hops {
+            self.hero.hop_along(way);
         } else {
-            Travel::Leap
-        };
-        self.hero.travel_to(self.world.cell_to_world(end), travel);
+            // A steed gallops; on foot, jumping is the fastest.
+            let travel = if self.hero.mounted {
+                Travel::Run
+            } else {
+                Travel::Leap
+            };
+            self.hero.travel_to(self.world.cell_to_world(end), travel);
+        }
         true
     }
 

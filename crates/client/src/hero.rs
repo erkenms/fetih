@@ -573,6 +573,7 @@ impl Hero {
 
     pub fn already_flying(&mut self) {
         self.fly_until = f64::INFINITY;
+        self.aloft = true;
         self.fly_height = FLY_HEIGHT;
         self.lift = self.ground + FLY_HEIGHT;
     }
@@ -616,11 +617,7 @@ impl Hero {
         if !self.remote {
             return 1.0;
         }
-        let left: f32 = std::iter::once(self.pos)
-            .chain(self.route.iter().copied())
-            .zip(self.route.iter().copied())
-            .map(|(a, b)| world::cells_between(a, b))
-            .sum();
+        let left = world::path_cells(self.pos, self.route.iter().copied());
         (1.0 + (left - BEHIND).max(0.0) * CATCH_UP).min(CATCH_UP_MAX)
     }
 
@@ -1417,7 +1414,10 @@ impl Hero {
         if matches!(motion, Landing) {
             // A jump adds what is left of the flight by itself.
             from -= self.fly_height;
-            self.face(facing(world.cell_to_world(cell) - self.pos));
+            let to = world.cell_to_world(cell);
+            if to != self.pos {
+                self.face(facing(to - self.pos));
+            }
         }
         let peak = if matches!(motion, Knockup) {
             height + motion.lift()
@@ -1571,7 +1571,7 @@ impl Hero {
         if std::mem::replace(&mut self.aloft, aloft) != aloft {
             self.replan(world);
         }
-        let (action, goal) = if self.flying(now) {
+        let (action, goal) = if aloft {
             if !self.fly_from_jump
                 && self.fly_height == 0.0
                 && let Act::Jump {
@@ -1697,30 +1697,30 @@ impl Hero {
         if let Some(f) = self.queued_turn.take() {
             self.face(f);
         }
+        let can_jump = !self.dead() && !self.spinning(now);
         if let Some((to, leap)) = self.far.take() {
             self.searched = None;
-            if leap && !self.dead() && !self.spinning(now) {
+            if leap && can_jump {
                 self.route.clear();
                 self.hops = world.hops(self.aloft, self.pos, to).into();
             } else {
                 self.route = world.travel(self.aloft, self.pos, to, &self.among()).into();
             }
         }
-        let can_jump = !self.dead() && !self.spinning(now);
         if !can_jump {
             self.hops.clear();
         }
         if self.queued_jump.is_none() && !self.hops.is_empty() {
             // The farthest cell of the way one jump reaches.
-            let mut pick = 0;
-            for (i, &c) in self.hops.iter().enumerate() {
-                if (c - self.cell).as_vec2().length().round() > JUMP_RANGE {
-                    break;
-                }
-                if world.can_jump(self.aloft, self.cell, c) {
-                    pick = i;
-                }
-            }
+            let end = self
+                .hops
+                .iter()
+                .position(|&c| (c - self.cell).as_vec2().length().round() > JUMP_RANGE)
+                .unwrap_or(self.hops.len());
+            let pick = (0..end)
+                .rev()
+                .find(|&i| world.can_jump(self.aloft, self.cell, self.hops[i]))
+                .unwrap_or(0);
             self.queued_jump = self.hops.drain(..=pick).next_back();
         }
         if let Some(cell) = self
@@ -1735,7 +1735,7 @@ impl Hero {
             let d = from.distance(to);
             let base = self.movement.jump_ms;
             let frame_ms = rules::geo::jump_frame_ms(base, d) / self.haste(now);
-            let peak = if self.flying(now) {
+            let peak = if aloft {
                 (h(self.cell) + h(cell)) * 0.5
             } else {
                 (h(world.highest(self.cell, cell)) + d / 3.0).trunc() + 20.0
@@ -1895,18 +1895,23 @@ impl Hero {
         } else if self.searched == Some((cell, range)) {
             // Same cell as the last search: only the exact end point moves, or, once there or
             // at a wall, the cursor steers.
-            match self.route.back_mut() {
-                Some(last) if range == 0 && world.world_to_cell(*last) == cell => *last = to,
-                Some(_) => {}
-                None if range == 0 => self
-                    .route
-                    .extend(world.toward(self.aloft, self.pos, to, &bodies)),
-                None => {}
+            if range == 0 && self.route.is_empty() {
+                let step = world.toward(self.aloft, self.pos, to, &bodies);
+                drop(bodies);
+                self.route.extend(step);
+            } else {
+                drop(bodies);
+                if let Some(last) = self.route.back_mut()
+                    && range == 0
+                    && world.world_to_cell(*last) == cell
+                {
+                    *last = to;
+                }
             }
         } else {
-            self.route = world
-                .route_among(self.aloft, self.pos, to, range, &bodies)
-                .into();
+            let route = world.route_among(self.aloft, self.pos, to, range, &bodies);
+            drop(bodies);
+            self.route = route.into();
             self.searched = Some((cell, range));
         }
     }
@@ -1945,9 +1950,14 @@ impl Hero {
 
     /// The roles it walks round now: while it passes through heroes and NPCs, monsters only,
     /// and none while it flies.
-    fn among(&self) -> Vec<Body> {
-        let met = |b: &&Body| !(self.aloft || self.phasing && b.soft);
-        self.bodies.iter().filter(met).copied().collect()
+    fn among(&self) -> std::borrow::Cow<'_, [Body]> {
+        if self.aloft {
+            std::borrow::Cow::Borrowed(&[])
+        } else if !self.phasing {
+            std::borrow::Cow::Borrowed(&self.bodies)
+        } else {
+            self.bodies.iter().copied().filter(|b| !b.soft).collect()
+        }
     }
 
     /// Keeps the step it just took from `from` out of the roles round it: it slides round one
@@ -1961,8 +1971,11 @@ impl Hero {
         let want = self.pos;
         let got = world.shove(from, want, &self.bodies, self.phasing);
         let at = world.cell_at(got);
-        let through = |b: &Body| b.soft && b.at.distance(at) < GAP + 0.1;
-        self.phasing &= self.bodies.iter().any(through);
+        let through_sq = (GAP + 0.1) * (GAP + 0.1);
+        self.phasing &= self
+            .bodies
+            .iter()
+            .any(|b| b.soft && b.at.distance_squared(at) < through_sq);
         if got == want {
             self.wedged = None;
             return Bump::Clear;
@@ -1977,10 +1990,11 @@ impl Hero {
             self.wedged = None;
             return Bump::Slid;
         }
+        let near_sq = (GAP + 0.05) * (GAP + 0.05);
         let soft = self
             .bodies
             .iter()
-            .filter(|b| b.at.distance(at) < GAP + 0.05)
+            .filter(|b| b.at.distance_squared(at) < near_sq)
             .all(|b| b.soft);
         let (since, soft) = match self.wedged {
             Some((since, all)) => (since, all && soft),
@@ -2006,10 +2020,14 @@ impl Hero {
     /// or that walked into it.
     fn step_off(&mut self, world: &World, now: f64) {
         let at = world.cell_at(self.pos);
+        let stacked_sq = STACKED * STACKED;
         let deep = self.solid(now)
             && matches!(self.act, Act::Stand { .. })
             && !self.ordered()
-            && self.bodies.iter().any(|b| b.at.distance(at) < STACKED);
+            && self
+                .bodies
+                .iter()
+                .any(|b| b.at.distance_squared(at) < stacked_sq);
         if !deep {
             self.stacked = None;
             return;
@@ -2026,7 +2044,11 @@ impl Hero {
     /// Where a jump to `cell` lands clear of the roles round it: there, or the cell beside it
     /// nearest, that the jump reaches.
     fn clear_landing(&self, world: &World, cell: IVec2, now: f64) -> IVec2 {
-        let free = |c: IVec2| (self.bodies.iter()).all(|b| b.at.distance(c.as_vec2()) >= GAP);
+        let gap_sq = GAP * GAP;
+        let free = |c: IVec2| {
+            let cf = c.as_vec2();
+            self.bodies.iter().all(|b| b.at.distance_squared(cf) >= gap_sq)
+        };
         if !self.solid(now) || free(cell) {
             return cell;
         }
@@ -2170,8 +2192,8 @@ impl Hero {
                 let t = ((now - start) / rules::skill::LEAP_MS).clamp(0.0, 1.0) as f32;
                 let end = world.cell_to_world(to);
                 self.pos = origin.lerp(end, t);
-                self.cell = world.world_to_cell(self.pos);
-                self.lift = h(self.cell);
+                let cell = self.visual_cell(world);
+                self.lift = h(cell);
                 self.ground = self.lift;
                 if let Some((from, onto)) = leap {
                     let way = end - origin;
@@ -2185,7 +2207,7 @@ impl Hero {
                         let over = (onto - from).abs().max_element() - 1;
                         let peak = (18 + 12 * over).min(66) as f32;
                         self.lift = h(from) + (h(onto) - h(from)) * u + peak * (PI * u).sin();
-                        self.ground = self.lift.min(h(self.cell));
+                        self.ground = self.lift.min(h(cell));
                     }
                 }
                 self.lift += above * (1.0 - t) + self.fly_height;

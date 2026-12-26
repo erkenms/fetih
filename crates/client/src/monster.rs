@@ -281,7 +281,9 @@ impl Monster {
         self.gaze = None;
         if leap {
             self.route.clear();
-            self.aim = facing(to - self.pos);
+            if to != self.pos {
+                self.aim = facing(to - self.pos);
+            }
             self.act = Act::Leap {
                 from: (self.pos, self.lift),
                 to: cell,
@@ -291,11 +293,7 @@ impl Monster {
             return;
         }
         self.route = world.route(self.pos, to, 0).into();
-        let cells: f32 = std::iter::once(self.pos)
-            .chain(self.route.iter().copied())
-            .zip(self.route.iter().copied())
-            .map(|(a, b)| world::cells_between(a, b))
-            .sum();
+        let cells = world::path_cells(self.pos, self.route.iter().copied());
         let gone = match self.act {
             Act::Run { gone, .. } => gone,
             _ => 0.0,
@@ -872,11 +870,7 @@ impl Monster {
             } else {
                 let clip_ms = self.model.frames(vfs, db, WALK) as f32 * FRAME_MS;
                 let full = CELLS_PER_CLIP / clip_ms;
-                let left: f32 = std::iter::once(self.pos)
-                    .chain(self.route.iter().copied())
-                    .zip(self.route.iter().copied())
-                    .map(|(a, b)| world::cells_between(a, b))
-                    .sum();
+                let left = world::path_cells(self.pos, self.route.iter().copied());
                 let pace = match self.due {
                     Some(due) if due > now => {
                         (left / (due - now) as f32).clamp(full * SLOWEST_STRIDE, full)

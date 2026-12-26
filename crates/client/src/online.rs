@@ -1879,9 +1879,11 @@ impl Game {
                 if (cell - p.hero.cell).abs().max_element() > LOST {
                     p.hero.teleport(&self.world, cell, now);
                 } else if p.hero.dash_dest() == Some(cell)
-                    || (step == Step::Jump && p.hero.cell == cell)
+                    || (step == Step::Jump
+                        && (p.hero.jump_dest() == Some(cell)
+                            || (!p.hero.is_moving() && p.hero.cell == cell)))
                 {
-                    // Its Blade Tempest already lands there.
+                    // Its dash or jump already lands there.
                 } else if step == Step::Jump {
                     p.hero.jump_to(cell);
                 } else if step == Step::Charge {

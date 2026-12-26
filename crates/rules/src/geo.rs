@@ -216,28 +216,26 @@ const LEAP: i32 = 5;
 const DASH_CLIMB: i32 = 60;
 
 /// The client's DDA line of cells from `from` (left out) to `to` (`CGameMap::DDALine`).
-pub fn line(from: IVec2, to: IVec2) -> Vec<IVec2> {
+pub fn line(from: IVec2, to: IVec2) -> impl DoubleEndedIterator<Item = IVec2> {
     let d = to - from;
     let steep = d.x.abs() <= d.y.abs();
     let (major, minor) = if steep { (d.y, d.x) } else { (d.x, d.y) };
     let n = major.abs();
-    (1..=n)
-        .map(|k| {
-            let m = (minor.signum() * n + 2 * minor * k) / (2 * n);
-            let a = major.signum() * k;
-            from + if steep {
-                IVec2::new(m, a)
-            } else {
-                IVec2::new(a, m)
-            }
-        })
-        .collect()
+    let (major_sign, minor_sign) = (major.signum(), minor.signum());
+    (1..=n).map(move |k| {
+        let m = (minor_sign * n + 2 * minor * k) / (2 * n);
+        let a = major_sign * k;
+        from + if steep {
+            IVec2::new(m, a)
+        } else {
+            IVec2::new(a, m)
+        }
+    })
 }
 
 /// The cell with the highest ground on the line from `from` to `to` (`CGameMap::Sampling`).
 pub fn highest(from: IVec2, to: IVec2, altitude: impl Fn(IVec2) -> i32) -> IVec2 {
     line(from, to)
-        .into_iter()
         .rev()
         .max_by_key(|&c| altitude(c))
         .unwrap_or(from)
@@ -279,10 +277,11 @@ pub fn can_leap(
     walkable: impl Fn(IVec2) -> bool,
     altitude: impl Fn(IVec2) -> i32,
 ) -> bool {
-    to != from
-        && (to - from).as_vec2().length().round() <= range
-        && walkable(to)
-        && altitude(highest(from, to, &altitude)) - altitude(from) <= JUMP_CLIMB
+    if to == from || (to - from).as_vec2().length().round() > range || !walkable(to) {
+        return false;
+    }
+    let base = altitude(from);
+    line(from, to).all(|c| altitude(c) - base <= JUMP_CLIMB)
 }
 
 /// How high over the ground a hero flies: it clears nothing higher.
@@ -301,87 +300,138 @@ pub fn landings(
     ground: impl Fn(IVec2) -> Ground,
     altitude: impl Fn(IVec2) -> i32,
 ) -> Vec<Option<u32>> {
+    if width <= 0 || height <= 0 {
+        return Vec::new();
+    }
     let index = |x: i32, y: i32| (y * width + x) as usize;
-    let cells = || (0..height).flat_map(|y| (0..width).map(move |x| (x, y)));
     let size = (width * height) as usize;
     // The largest square of obstacle each cell is the last corner of, then how far on before
-    // it each square of `BULK` reaches.
+    // it each square of `BULK` reaches. `square[i] != 0` iff cell `i` is `Ground::Obstacle`.
     let (mut square, mut bulk) = (vec![0u8; size], vec![0u8; size]);
-    for (x, y) in cells() {
-        if ground(IVec2::new(x, y)) == Ground::Obstacle {
-            let before = if x > 0 && y > 0 {
-                square[index(x - 1, y)]
-                    .min(square[index(x, y - 1)])
-                    .min(square[index(x - 1, y - 1)])
-            } else {
-                0
-            };
-            square[index(x, y)] = (before + 1).min(BULK);
-        }
-    }
-    for i in (0..size).rev() {
-        let (x, y) = (i as i32 % width, i as i32 / width);
-        let after = [(x + 1, y), (x, y + 1), (x + 1, y + 1)]
-            .into_iter()
-            .filter(|&(x, y)| x < width && y < height)
-            .map(|(x, y)| bulk[index(x, y)].saturating_sub(1))
-            .max();
-        bulk[i] = if square[i] == BULK {
-            BULK
-        } else {
-            after.unwrap_or(0)
-        };
-    }
-    let around = |c: IVec2| {
-        (-1..=1)
-            .flat_map(move |dy| (-1..=1).map(move |dx| c + IVec2::new(dx, dy)))
-            .filter(move |n| (0..width).contains(&n.x) && (0..height).contains(&n.y))
-    };
     let mut land = vec![None; size];
     let mut edge = Vec::new();
-    for (x, y) in cells() {
-        if matches!(ground(IVec2::new(x, y)), Ground::Open { .. }) {
-            land[index(x, y)] = Some(index(x, y) as u32);
-            edge.push(IVec2::new(x, y));
-        }
-    }
-    let landing_height = |on: u32| altitude(IVec2::new(on as i32 % width, on as i32 / width));
-    for _ in 0..ASTRAY {
-        for c in std::mem::take(&mut edge) {
-            let Some(on) = land[index(c.x, c.y)] else {
-                continue;
-            };
-            for n in around(c) {
-                let i = index(n.x, n.y);
-                if land[i].is_none() && bulk[i] == 0 && altitude(n) - landing_height(on) <= FLIGHT {
-                    land[i] = Some(on);
-                    edge.push(n);
+    for y in 0..height {
+        let row = (y * width) as usize;
+        for x in 0..width {
+            let i = row + x as usize;
+            let c = IVec2::new(x, y);
+            match ground(c) {
+                Ground::Obstacle => {
+                    let before = if x > 0 && y > 0 {
+                        square[i - 1]
+                            .min(square[i - width as usize])
+                            .min(square[i - width as usize - 1])
+                    } else {
+                        0
+                    };
+                    square[i] = (before + 1).min(BULK);
                 }
+                Ground::Open { .. } => {
+                    land[i] = Some(i as u32);
+                    edge.push(c);
+                }
+                Ground::Water => {}
             }
         }
     }
-    // The face of a wall narrower than `BULK`, up to a roof or a terrace.
-    let mut faces: Vec<IVec2> = cells()
-        .map(|(x, y)| IVec2::new(x, y))
-        .filter(|&c| {
-            let rises = |on| {
-                around(c)
-                    .filter_map(|n| land[index(n.x, n.y)])
-                    .any(|n| landing_height(n) - landing_height(on) > FLIGHT)
+    for y in (0..height).rev() {
+        let row = (y * width) as usize;
+        for x in (0..width).rev() {
+            let i = row + x as usize;
+            if square[i] == BULK {
+                bulk[i] = BULK;
+            } else {
+                let mut after = 0u8;
+                if x + 1 < width {
+                    after = after.max(bulk[i + 1].saturating_sub(1));
+                }
+                if y + 1 < height {
+                    let below = i + width as usize;
+                    after = after.max(bulk[below].saturating_sub(1));
+                    if x + 1 < width {
+                        after = after.max(bulk[below + 1].saturating_sub(1));
+                    }
+                }
+                bulk[i] = after;
+            }
+        }
+    }
+    const OFFSETS: [IVec2; 8] = [
+        IVec2::new(-1, -1),
+        IVec2::new(0, -1),
+        IVec2::new(1, -1),
+        IVec2::new(-1, 0),
+        IVec2::new(1, 0),
+        IVec2::new(-1, 1),
+        IVec2::new(0, 1),
+        IVec2::new(1, 1),
+    ];
+    let around = |c: IVec2| {
+        OFFSETS
+            .into_iter()
+            .map(move |d| c + d)
+            .filter(move |n| (0..width).contains(&n.x) && (0..height).contains(&n.y))
+    };
+    let landing_height = |on: u32| altitude(IVec2::new(on as i32 % width, on as i32 / width));
+    let mut next_edge = Vec::new();
+    for _ in 0..ASTRAY {
+        next_edge.clear();
+        for &c in &edge {
+            let Some(on) = land[index(c.x, c.y)] else {
+                continue;
             };
-            ground(c) == Ground::Obstacle && land[index(c.x, c.y)].is_some_and(rises)
-        })
-        .collect();
+            let on_h = landing_height(on);
+            for n in around(c) {
+                let i = index(n.x, n.y);
+                if land[i].is_none() && bulk[i] == 0 && altitude(n) - on_h <= FLIGHT {
+                    land[i] = Some(on);
+                    next_edge.push(n);
+                }
+            }
+        }
+        std::mem::swap(&mut edge, &mut next_edge);
+        if edge.is_empty() {
+            break;
+        }
+    }
+    // The face of a wall narrower than `BULK`, up to a roof or a terrace.
+    let mut faces = edge;
+    faces.clear();
+    for y in 0..height {
+        let row = (y * width) as usize;
+        for x in 0..width {
+            let i = row + x as usize;
+            if square[i] == 0 {
+                continue;
+            }
+            let Some(on) = land[i] else {
+                continue;
+            };
+            let on_h = landing_height(on);
+            let c = IVec2::new(x, y);
+            if around(c)
+                .filter_map(|n| land[index(n.x, n.y)])
+                .any(|n| landing_height(n) - on_h > FLIGHT)
+            {
+                faces.push(c);
+            }
+        }
+    }
     for _ in 0..=BULK / 2 {
-        for c in std::mem::take(&mut faces) {
+        next_edge.clear();
+        for &c in &faces {
             let Some(on) = land[index(c.x, c.y)].take() else {
                 continue;
             };
-            faces.extend(around(c).filter(|&n| {
-                ground(n) == Ground::Obstacle
-                    && land[index(n.x, n.y)]
-                        .is_some_and(|n| landing_height(n) <= landing_height(on))
+            let on_h = landing_height(on);
+            next_edge.extend(around(c).filter(|&n| {
+                let i = index(n.x, n.y);
+                square[i] != 0 && land[i].is_some_and(|n| landing_height(n) <= on_h)
             }));
+        }
+        std::mem::swap(&mut faces, &mut next_edge);
+        if faces.is_empty() {
+            break;
         }
     }
     land
@@ -406,37 +456,49 @@ pub enum Ground {
 
 /// Each cell's region: cells a walker can reach from each other share one; blocked cells get 0.
 pub fn regions(width: i32, height: i32, open: impl Fn(IVec2) -> Option<i32>) -> Vec<u32> {
+    if width <= 0 || height <= 0 {
+        return Vec::new();
+    }
     let mut region = vec![0u32; (width * height) as usize];
     let mut next = 0;
     let mut stack = Vec::new();
-    for start in 0..width * height {
-        let cell = IVec2::new(start % width, start / width);
-        if region[start as usize] != 0 || open(cell).is_none() {
-            continue;
-        }
-        next += 1;
-        region[start as usize] = next;
-        stack.push(cell);
-        while let Some(cell) = stack.pop() {
-            let h = open(cell).unwrap_or(0);
-            for d in [
-                IVec2::X,
-                IVec2::NEG_X,
-                IVec2::Y,
-                IVec2::NEG_Y,
-                IVec2::ONE,
-                IVec2::NEG_ONE,
-                IVec2::new(1, -1),
-                IVec2::new(-1, 1),
-            ] {
-                let n = cell + d;
-                if !(0..width).contains(&n.x) || !(0..height).contains(&n.y) {
-                    continue;
-                }
-                let i = (n.y * width + n.x) as usize;
-                if region[i] == 0 && open(n).is_some_and(|nh| (nh - h).abs() <= STEP) {
-                    region[i] = next;
-                    stack.push(n);
+    for y in 0..height {
+        let row = (y * width) as usize;
+        for x in 0..width {
+            let start = row + x as usize;
+            if region[start] != 0 {
+                continue;
+            }
+            let cell = IVec2::new(x, y);
+            let Some(h) = open(cell) else {
+                continue;
+            };
+            next += 1;
+            region[start] = next;
+            stack.push((cell, h));
+            while let Some((cell, h)) = stack.pop() {
+                for d in [
+                    IVec2::X,
+                    IVec2::NEG_X,
+                    IVec2::Y,
+                    IVec2::NEG_Y,
+                    IVec2::ONE,
+                    IVec2::NEG_ONE,
+                    IVec2::new(1, -1),
+                    IVec2::new(-1, 1),
+                ] {
+                    let n = cell + d;
+                    if !(0..width).contains(&n.x) || !(0..height).contains(&n.y) {
+                        continue;
+                    }
+                    let i = (n.y * width + n.x) as usize;
+                    if region[i] == 0
+                        && let Some(nh) = open(n)
+                        && (nh - h).abs() <= STEP
+                    {
+                        region[i] = next;
+                        stack.push((n, nh));
+                    }
                 }
             }
         }
@@ -568,13 +630,16 @@ impl Walk {
         }
         let by = (to - from).as_dvec2();
         let turned = by.x * self.stretch.x < 0.0 || by.y * self.stretch.y < 0.0;
-        let stretch = if turned || cell_ms != self.cell_ms || self.stretch.length() >= STRETCH {
-            DVec2::ZERO
+        let reset = turned
+            || cell_ms != self.cell_ms
+            || self.stretch.length_squared() >= STRETCH * STRETCH;
+        let (stretch, prev_len) = if reset {
+            (DVec2::ZERO, 0.0)
         } else {
-            self.stretch
+            (self.stretch, self.stretch.length())
         };
         let next = stretch + by;
-        let cost = cell_ms * (next.length() - stretch.length());
+        let cost = cell_ms * (next.length() - prev_len);
         let walk = Walk {
             stretch: next,
             cell_ms,

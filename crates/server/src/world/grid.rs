@@ -6,7 +6,7 @@ use std::hash::{BuildHasherDefault, Hasher};
 use data::MapId;
 use glam::IVec2;
 
-use super::{VIEW, far};
+use super::VIEW;
 
 /// Maps and sets keyed by our own ids and cells, which no player picks: a multiplication
 /// spreads them well enough, many times quicker than the standard hash.
@@ -52,10 +52,14 @@ impl Blocks {
     }
 
     pub fn remove(&mut self, id: u32, map: MapId, cell: IVec2) {
-        if let Some(block) = self.0.get_mut(&(map, Self::block(cell)))
+        let key = (map, Self::block(cell));
+        if let Some(block) = self.0.get_mut(&key)
             && let Some(i) = block.iter().position(|&(other, _)| other == id)
         {
             block.swap_remove(i);
+            if block.is_empty() {
+                self.0.remove(&key);
+            }
         }
     }
 
@@ -80,27 +84,43 @@ impl Blocks {
         cell: IVec2,
         reach: i32,
     ) -> impl Iterator<Item = (u32, IVec2)> + '_ {
-        let min = Self::block(cell - IVec2::splat(reach));
-        let max = Self::block(cell + IVec2::splat(reach));
-        (min.y..=max.y)
-            .flat_map(move |y| (min.x..=max.x).map(move |x| (map, IVec2::new(x, y))))
+        self.near_rect(map, cell - IVec2::splat(reach), cell + IVec2::splat(reach))
+    }
+
+    /// The roles inside `[min, max]` inclusive, and where each stands.
+    pub fn near_rect(
+        &self,
+        map: MapId,
+        min: IVec2,
+        max: IVec2,
+    ) -> impl Iterator<Item = (u32, IVec2)> + '_ {
+        let bmin = Self::block(min);
+        let bmax = Self::block(max);
+        (bmin.y..=bmax.y)
+            .flat_map(move |y| (bmin.x..=bmax.x).map(move |x| (map, IVec2::new(x, y))))
             .filter_map(|key| self.0.get(&key))
             .flatten()
             .copied()
-            .filter(move |&(_, at)| far(at, cell) <= reach)
+            .filter(move |&(_, at)| at.x >= min.x && at.x <= max.x && at.y >= min.y && at.y <= max.y)
     }
 
     /// The roles within `VIEW` cells of any of `others`, and some a little farther.
-    pub fn near_any(&self, others: &Blocks) -> impl Iterator<Item = u32> {
+    pub fn near_any(&self, others: &Blocks) -> impl Iterator<Item = u32> + '_ {
         let mut areas = HashSet::<_, BuildHasherDefault<IdHasher>>::default();
-        for (&(map, block), _) in others.0.iter().filter(|(_, roles)| !roles.is_empty()) {
+        for (&(map, block), roles) in &others.0 {
+            if roles.is_empty() {
+                continue;
+            }
             for y in -1..=1 {
-                areas.extend((-1..=1).map(|x| (map, block + IVec2::new(x, y))));
+                for x in -1..=1 {
+                    areas.insert((map, block + IVec2::new(x, y)));
+                }
             }
         }
-        let near = self.0.iter();
-        near.filter(move |(key, _)| areas.contains(key))
-            .flat_map(|(_, roles)| roles.iter().map(|&(id, _)| id))
+        areas
+            .into_iter()
+            .filter_map(|key| self.0.get(&key))
+            .flat_map(|roles| roles.iter().map(|&(id, _)| id))
     }
 
     #[cfg(test)]
@@ -109,27 +129,35 @@ impl Blocks {
     }
 }
 
-/// The cells others hold within some reach of a cell.
+/// The cells others hold within a rectangle of cells.
 pub struct Held {
     corner: IVec2,
-    side: i32,
+    width: i32,
+    height: i32,
     cells: Vec<bool>,
 }
 
 impl Held {
+    #[cfg(test)]
     pub fn new(around: IVec2, reach: i32) -> Self {
-        let side = 2 * reach + 1;
+        Self::rect(around - IVec2::splat(reach), around + IVec2::splat(reach))
+    }
+
+    pub fn rect(min: IVec2, max: IVec2) -> Self {
+        let width = (max.x - min.x + 1).max(0);
+        let height = (max.y - min.y + 1).max(0);
         Self {
-            corner: around - IVec2::splat(reach),
-            side,
-            cells: vec![false; (side * side) as usize],
+            corner: min,
+            width,
+            height,
+            cells: vec![false; (width * height) as usize],
         }
     }
 
     fn index(&self, cell: IVec2) -> Option<usize> {
         let at = cell - self.corner;
-        ((0..self.side).contains(&at.x) && (0..self.side).contains(&at.y))
-            .then(|| (at.y * self.side + at.x) as usize)
+        ((0..self.width).contains(&at.x) && (0..self.height).contains(&at.y))
+            .then(|| (at.y * self.width + at.x) as usize)
     }
 
     pub fn insert(&mut self, cell: IVec2) {
