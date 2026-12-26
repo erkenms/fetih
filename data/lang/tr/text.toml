@@ -160,6 +160,7 @@ tag_world = "[Dünya]"
 # Who a line is to when it's to no one in particular.
 everyone = "Herkes"
 whisper_offline = "%s çevrimiçi değil."
+chat_cut = "Bir mesaj en çok %s karakter olabilir: sonu kesildi."
 chat_too_fast = "Çok hızlı yazıyorsun."
 pm_contacts = "Kişiler"
 pm_friends = "Arkadaşlar"
