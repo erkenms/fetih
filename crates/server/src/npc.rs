@@ -373,10 +373,10 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
     }
     dialog = dialog.text("promote_ready");
     for p in &next {
-        let text = if next.len() == 1 {
-            Line::new("promote_do")
-        } else {
-            Line::new("promote_choose").with(Arg::Profession(p.id))
+        let text = match asks.item {
+            _ if next.len() > 1 => Line::new("promote_choose").with(Arg::Profession(p.id)),
+            Some(item) => Line::new("promote_for").with(Arg::Item(item)),
+            None => Line::new("promote_do"),
         };
         dialog = dialog.option(p.id, text);
     }
