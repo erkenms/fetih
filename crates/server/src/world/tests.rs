@@ -3320,7 +3320,7 @@ fn nothing_is_copied_or_lost_between_heroes() {
         let mut silver = 0;
         for p in world.players.values() {
             let h = &p.hero;
-            silver += u64::from(h.silver) + u64::from(h.bank.silver);
+            silver += u64::from(h.silver) + h.bank.silver;
             let tabs = h.bank.tabs.iter().flat_map(|t| &t.slots);
             let all = h.bag.iter().chain(&h.worn).chain(&h.alt).chain(tabs);
             stacks.extend(all.flatten());

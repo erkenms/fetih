@@ -3201,12 +3201,10 @@ impl Game {
                     (Some(Target::Peer(peer)), sort) => {
                         if let Some(p) = self.peer(peer)
                             && !p.hero.dead()
+                            && (sort == skill::BLADE_TEMPEST
+                                || id == skill::EAGLE_EYE && p.hero.effects.marked)
                         {
-                            if sort == skill::BLADE_TEMPEST {
-                                self.ready_eagle_eye(now);
-                            } else if id == skill::EAGLE_EYE && p.hero.effects.marked {
-                                self.ready_eagle_eye(now);
-                            }
+                            self.ready_eagle_eye(now);
                         }
                     }
                     (Some(Target::Monster(i)), sort) if self.monsters[i].alive() => match sort {
