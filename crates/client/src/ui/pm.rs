@@ -124,6 +124,8 @@ pub(crate) struct PmLine {
     pub target: String,
     pub body: String,
     pub time: String,
+    /// Whoever it was for wasn't there to hear it.
+    pub lost: bool,
 }
 
 /// Lines said, as they stand in a window of theirs.
@@ -132,6 +134,8 @@ pub(crate) struct Log {
     pub lines: Vec<PmLine>,
     /// The lines broken to the window's width, until a line comes.
     rows: Option<Vec<Vec<Piece>>>,
+    /// The rows left under the lost lines to say so on, and which lines those are.
+    lost: Vec<(usize, usize)>,
     /// Rows up from the last.
     scroll: usize,
 }
@@ -148,6 +152,25 @@ impl Log {
         self.lines.push(line);
         self.rows = None;
     }
+
+    /// Marks the last line `me` said as lost.
+    fn lose(&mut self, me: &str) {
+        let said = |l: &&mut PmLine| l.sender == me && !l.lost;
+        if let Some(line) = self.lines.iter_mut().rev().find(said) {
+            line.lost = true;
+            self.rows = None;
+        }
+    }
+}
+
+/// `line` as its file has it.
+fn log_row(line: &PmLine) -> String {
+    let words = [&line.time, &line.sender, &line.target, &line.body];
+    let mut row = words.map(|s| s.replace(['\t', '\r', '\n'], " ")).join("\t");
+    if line.lost {
+        row.push_str("\tlost");
+    }
+    row
 }
 
 pub(crate) struct PmSession {
@@ -272,15 +295,21 @@ impl PmUi {
             let _ = std::fs::create_dir_all(parent);
         }
         if let Ok(mut file) = OpenOptions::new().create(true).append(true).open(&path) {
-            let clean = |s: &str| s.replace(['\t', '\r', '\n'], " ");
-            let _ = writeln!(
-                file,
-                "{}\t{}\t{}\t{}",
-                clean(&line.time),
-                clean(&line.sender),
-                clean(&line.target),
-                clean(&line.body)
-            );
+            let _ = writeln!(file, "{}", log_row(line));
+        }
+    }
+
+    /// Changes what is kept of `contact`, in its file and where the history shows it.
+    fn amend_log(&mut self, contact: &str, change: impl Fn(&mut Log)) {
+        if let Some(path) = self.log_path(contact) {
+            let mut log = Log::of(self.load_log(contact));
+            change(&mut log);
+            let text = log.lines.iter().map(|l| log_row(l) + "\n").collect();
+            bar::write(&path, text);
+        }
+        let shown = self.history_contact.as_ref();
+        if self.history_open && shown.is_some_and(|c| c.eq_ignore_ascii_case(contact)) {
+            change(&mut self.history);
         }
     }
 
@@ -291,12 +320,13 @@ impl PmUi {
         };
         let text = std::fs::read_to_string(&path).unwrap_or_default();
         let read = |row: &str| {
-            let mut parts = row.splitn(4, '\t').map(str::to_string);
+            let mut parts = row.splitn(5, '\t').map(str::to_string);
             Some(PmLine {
                 time: parts.next()?,
                 sender: parts.next()?,
                 target: parts.next()?,
                 body: parts.next()?,
+                lost: parts.next().is_some(),
             })
         };
         text.lines().filter_map(read).collect()
@@ -495,6 +525,7 @@ impl Ui {
             target: target.into(),
             body: body.into(),
             time: now_stamp(),
+            lost: false,
         };
         let pm = &mut self.pm;
         pm.append_log(&pm.sessions[i].name, &line);
@@ -591,6 +622,33 @@ impl Ui {
             target: name,
             body,
         });
+    }
+
+    /// The last whisper to `name` found no one there.
+    pub fn whisper_lost(&mut self, name: &str) {
+        let me = &self.me;
+        if let Some(i) = self.pm.with(name) {
+            self.pm.sessions[i].log.lose(me);
+        }
+        self.pm.amend_log(name, |log| log.lose(me));
+    }
+
+    /// Says the lost line `n` of PM session `i` again, in place of the one that was lost.
+    fn whisper_again(&mut self, i: usize, n: usize) {
+        let s = &mut self.pm.sessions[i];
+        if self.dead || !s.log.lines.get(n).is_some_and(|l| l.lost) {
+            return;
+        }
+        let line = s.log.lines.remove(n);
+        let name = s.name.clone();
+        self.pm.amend_log(&name, |log| {
+            let same = |l: &PmLine| l.lost && l.time == line.time && l.body == line.body;
+            if let Some(n) = log.lines.iter().rposition(same) {
+                log.lines.remove(n);
+                log.rows = None;
+            }
+        });
+        self.whisper(i, line.body);
     }
 
     /// `CChatInfoMgr::AutoOpenUnReadWindow`: opens the first unread PM session.
@@ -849,6 +907,7 @@ impl Ui {
                         *page = (*page + 1).min(pages - 1);
                     }
                 }
+                other if let Some(n) = index(other, "pm-again ") => self.whisper_again(i, n),
                 other if let Some(idx) = index::<u32>(other, "pm-emote ") => {
                     if let Some(ch) = char::from_u32(EMOTE + idx) {
                         let mut buf = [0u8; 4];
@@ -1130,7 +1189,18 @@ impl Ui {
             // Message log (`2232-2005`, scrollable, `#C8FA96` sender name + white body with emotes).
             let mut log = std::mem::take(&mut self.pm.sessions[i].log);
             let ink = Vec2::new(4.0, 2.0);
-            self.said_log(pen, &mut log, (origin + LOG_AT, LOG_SIZE), 3.0, ink, false);
+            let place = (origin + LOG_AT, LOG_SIZE);
+            for (n, at) in self.said_log(pen, &mut log, place, 3.0, ink, false) {
+                let (key, word) = (format!("pm-again {n}"), data::text("pm_again"));
+                let size = Vec2::new(self.font.width(word, PX), CHAT_LINE);
+                let color = if self.over(at, size) {
+                    WHITE
+                } else {
+                    GOLD_COLOR
+                };
+                pen.shaded(&self.font, word, at, pen.f.hairline(), PX, color);
+                self.touch(key, at, size, true);
+            }
             self.pm.sessions[i].log = log;
 
             // Multi-line input box (`2232-2007`).
@@ -1184,7 +1254,8 @@ impl Ui {
     }
 
     /// A log's rows in its box, `ink` from its corner, and beside them where they stand among
-    /// all, `edge` from its sides. `stamped`, each says when.
+    /// all, `edge` from its sides. `stamped`, each says when. Gives the lost lines shown, and
+    /// the place after the words that say so.
     fn said_log(
         &self,
         pen: &mut Pen,
@@ -1193,15 +1264,21 @@ impl Ui {
         edge: f32,
         ink: Vec2,
         stamped: bool,
-    ) {
+    ) -> Vec<(usize, Vec2)> {
+        let lost = &mut log.lost;
         let rows = log.rows.get_or_insert_with(|| {
             let mut rows = Vec::new();
             let width = size.x - 8.0 - ink.x;
-            for line in &log.lines {
+            lost.clear();
+            for (n, line) in log.lines.iter().enumerate() {
                 let stamp = format!("[{}] {}", line.time, line.sender);
                 let head = if stamped { &stamp } else { &line.sender };
                 self.wrap_chat(&[(HEADER_COLOR, head)], width, &mut rows);
                 self.wrap_chat(&[(WHITE, &line.body)], width, &mut rows);
+                if line.lost {
+                    lost.push((rows.len(), n));
+                    rows.push(Vec::new());
+                }
             }
             rows
         });
@@ -1219,6 +1296,20 @@ impl Ui {
             let thumb_at = Vec2::new(size.x - edge - 2.0, edge + along * (track - thumb));
             pen.fill(at + thumb_at, Vec2::new(3.0, thumb), kit::BRASS);
         }
+        let top = most - log.scroll;
+        let shown = log
+            .lost
+            .iter()
+            .filter(|(r, _)| (top..top + shown).contains(r));
+        let word = data::text("pm_lost");
+        let after = Vec2::X * (self.font.width(word, PX) + 10.0);
+        shown
+            .map(|&(r, n)| {
+                let at = at + ink + Vec2::Y * ((r - top) as f32 * CHAT_LINE);
+                pen.shaded(&self.font, word, at, pen.f.hairline(), PX, RED);
+                (n, at + after)
+            })
+            .collect()
     }
 
     /// The names of a list in its box from the `scroll`th on: gives which that was.
