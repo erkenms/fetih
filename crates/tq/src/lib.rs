@@ -36,19 +36,8 @@ pub fn ini(data: &[u8]) -> HashMap<String, HashMap<String, String>> {
 /// an intermediate `HashMap<String, HashMap<String, String>>`.
 pub fn ini_visit(data: &[u8], mut f: impl FnMut(&str, &str, &str)) {
     let mut section = String::new();
-    let mut line_buf = String::new();
     let mut key_buf = String::new();
-    for raw in data.split(|&b| b == b'\n') {
-        let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
-        let line: &str = if raw.is_ascii() {
-            // SAFETY: ASCII is valid UTF-8.
-            unsafe { std::str::from_utf8_unchecked(raw) }
-        } else {
-            line_buf.clear();
-            line_buf.extend(raw.iter().map(|&b| b as char));
-            &line_buf
-        };
-        let line = line.trim();
+    lines(data, |line| {
         if let Some(rest) = line.strip_prefix('[') {
             section.clear();
             section.push_str(rest.split(']').next().unwrap_or_default());
@@ -60,6 +49,23 @@ pub fn ini_visit(data: &[u8], mut f: impl FnMut(&str, &str, &str)) {
             key_buf.make_ascii_lowercase();
             f(&section, &key_buf, v);
         }
+    });
+}
+
+/// Every line of a client's text file, trimmed; its bytes are Latin-1.
+pub(crate) fn lines(data: &[u8], mut each: impl FnMut(&str)) {
+    let mut latin = String::new();
+    for raw in data.split(|&b| b == b'\n') {
+        let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
+        let line = if raw.is_ascii() {
+            // SAFETY: ASCII is valid UTF-8.
+            unsafe { std::str::from_utf8_unchecked(raw) }
+        } else {
+            latin.clear();
+            latin.extend(raw.iter().map(|&b| b as char));
+            &latin
+        };
+        each(line.trim());
     }
 }
 

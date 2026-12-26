@@ -375,21 +375,10 @@ impl AniTable {
         let mut buf = String::with_capacity(total_bytes / 2);
         let mut frames = Vec::new();
         let mut raw_sections: Vec<AniSection> = Vec::new();
-        let mut line_buf = String::new();
 
         for &d in files {
             let mut cur: Option<usize> = None;
-            for raw in d.split(|&b| b == b'\n') {
-                let raw = raw.strip_suffix(b"\r").unwrap_or(raw);
-                let line: &str = if raw.is_ascii() {
-                    // SAFETY: ASCII is valid UTF-8.
-                    unsafe { std::str::from_utf8_unchecked(raw) }
-                } else {
-                    line_buf.clear();
-                    line_buf.extend(raw.iter().map(|&b| b as char));
-                    &line_buf
-                };
-                let line = line.trim();
+            crate::lines(d, |line| {
                 if let Some(name) = line.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
                     let name_start = buf.len() as u32;
                     for b in name.bytes() {
@@ -419,7 +408,7 @@ impl AniTable {
                             raw_sections[idx].frame_count.saturating_add(1);
                     }
                 }
-            }
+            });
         }
         // Stable sort by section name; keep the last entry for duplicate section names
         // (matching `HashMap::extend` / overwrite semantics).
