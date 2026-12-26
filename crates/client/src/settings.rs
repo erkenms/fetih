@@ -475,7 +475,9 @@ impl Game {
         for npc in &mut self.online.npcs {
             npc.relang();
         }
-        crate::skill::relang(&mut self.ui.magics);
+        let npcs = &self.online.npcs;
+        let keeper = |id| npcs.iter().find(|n| n.id == id).map(|n| n.name.clone());
+        self.ui.relang(keeper);
     }
 
     pub(crate) fn toggle_settings(&mut self) {
