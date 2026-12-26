@@ -583,8 +583,7 @@ impl World {
 
     /// Whether a role other than guard `id` stands on `cell` of its map, or it's a door.
     fn held(&self, id: u32, cell: IVec2) -> bool {
-        self.taken(self.monsters[&id].map, cell, 0, id)
-            .contains(cell)
+        self.cell_taken(self.monsters[&id].map, cell, id)
     }
 
     /// Leaps beside where one at `at`, running straight at `pace`, will be as it lands, `side`

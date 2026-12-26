@@ -582,9 +582,13 @@ impl Inventory {
     }
 
     /// Skill requirements count the ultimate's pair even with one weapon equipped.
-    pub fn hands(&self) -> impl Iterator<Item = u32> + use<> {
+    pub fn hands(&self) -> impl Iterator<Item = u32> + Clone + use<> {
+        self.hands_with(self.epic)
+    }
+
+    pub fn hands_with(&self, epic: Option<u32>) -> impl Iterator<Item = u32> + Clone + use<> {
         [Gear::Right, Gear::Left]
-            .map(|hand| self.epic.map(|family| family * 1000).or(self.worn(hand)))
+            .map(|hand| epic.map(|family| family * 1000).or(self.worn(hand)))
             .into_iter()
             .flatten()
     }

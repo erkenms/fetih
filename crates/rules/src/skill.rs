@@ -785,21 +785,28 @@ impl Blades {
             Self::Thrown(throw) => throw.touch(toward, off, after, until),
             Self::Whirl => {
                 let (after, until) = (after.max(0.0), until.min(WHIRL_MS));
+                let max_r = WHIRL_REACH as f32 * CELL + BODY;
+                if until < after || off.length_squared() > max_r * max_r {
+                    return false;
+                }
                 // Fine enough that the tip moves less than a body between two.
                 let steps = ((until - after) / 2.0).ceil().max(1.0);
-                until >= after
-                    && (0..=steps as u32).any(|k| {
-                        let age = after + (until - after) * f64::from(k) / steps;
-                        near(off, whirl_tip(toward, age), BODY)
-                    })
+                (0..=steps as u32).any(|k| {
+                    let age = after + (until - after) * f64::from(k) / steps;
+                    near(off, whirl_tip(toward, age), BODY)
+                })
             }
             Self::Hook(reach) => {
                 let tip = hook_tip(reach, until.min(DRAG_OUT_MS));
-                after <= DRAG_OUT_MS && near(off, Vec2::from_angle(toward) * tip, BLADE_TOUCH)
+                let max_r = tip + BLADE_TOUCH;
+                after <= DRAG_OUT_MS
+                    && off.length_squared() <= max_r * max_r
+                    && near(off, Vec2::from_angle(toward) * tip, BLADE_TOUCH)
             }
             Self::Spin(reach) => {
                 let reach = if after < SPIN_LAND_MS { LUNGE } else { reach };
-                after < SPIN_MS && off.length() <= reach + BODY
+                let r = reach + BODY;
+                after < SPIN_MS && off.length_squared() <= r * r
             }
             Self::Cross { reach, width, home } => {
                 let end = Vec2::from_angle(toward) * reach;
@@ -816,7 +823,7 @@ impl Blades {
 /// Whether `off` is within `reach` of the way from nothing to `tip`.
 fn near(off: Vec2, tip: Vec2, reach: f32) -> bool {
     let t = (off.dot(tip) / tip.length_squared().max(1e-6)).clamp(0.0, 1.0);
-    off.distance(tip * t) <= reach
+    off.distance_squared(tip * t) <= reach * reach
 }
 
 impl Throw {
@@ -956,6 +963,9 @@ pub fn flight_ms(represent: u32, trace: Option<(f32, f32)>, delay: f64, distance
     let v = v.max(1.0) as f64;
     let a = a.max(0.0) as f64;
     let target = f64::from(distance);
+    if a == 0.0 {
+        return (target / (15.0 * v)).sqrt().min(20.0) * 1000.0;
+    }
     let eval = |t: f64| 30.0 * (0.5 * v * t * t + (a / 3.0) * t * t * t);
     let (mut lo, mut hi) = (0.0_f64, 4.0_f64);
     while eval(hi) < target && hi < 20.0 {

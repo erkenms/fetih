@@ -217,13 +217,33 @@ impl Tree {
 
     /// What it gives a hero wearing `worn`.
     pub fn gifts<'a>(&self, worn: impl IntoIterator<Item = &'a Item>) -> Gifts {
-        let kinds: Vec<&str> = worn.into_iter().map(|i| i.kind_key.as_str()).collect();
+        if self.0.is_empty() {
+            return Gifts::default();
+        }
+        let mut stack = [""; crate::gear::WORN_SLOTS];
+        let mut len = 0;
+        let mut extra = Vec::new();
+        for item in worn {
+            let kind = item.kind_key.as_str();
+            if len < stack.len() {
+                stack[len] = kind;
+                len += 1;
+            } else {
+                extra.push(kind);
+            }
+        }
+        let t = tree();
         let mut gifts = Gifts::default();
         for (key, &rank) in &self.0 {
-            let Some(node) = tree().index(key).map(|i| &tree().nodes[i]) else {
+            let Some(node) = t.index(key).map(|i| &t.nodes[i]) else {
                 continue;
             };
-            if node.weapons.is_empty() || node.weapons.iter().any(|w| kinds.contains(&w.as_str())) {
+            if node.weapons.is_empty()
+                || node.weapons.iter().any(|w| {
+                    let w = w.as_str();
+                    stack[..len].contains(&w) || extra.contains(&w)
+                })
+            {
                 for &(gift, value) in &node.give {
                     gifts[gift] += value * i32::from(rank);
                 }

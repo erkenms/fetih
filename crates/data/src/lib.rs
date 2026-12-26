@@ -830,7 +830,6 @@ pub struct Skill {
     pub about: String,
     pub sort: u32,
     pub target: u32,
-    pub tab: Tab,
     pub weapon: u32,
     pub represent: u32,
     /// The key that casts it: 0 to 4 for Q, W, E, R and T; none if it works by itself.
@@ -838,19 +837,10 @@ pub struct Skill {
     /// Past this many levels it is drawn as another magic type.
     pub art_after: Option<(usize, u32)>,
     pub market: bool,
-    pub status: u32,
     /// For a skill that shakes the view, ms from the cast: when the view starts up, when it
     /// drops back from the top and when it's at rest.
     pub shake: Option<[f64; 3]>,
     pub ranks: Vec<Rank>,
-}
-
-/// Which list a skill is in: kung fu or magic.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Tab {
-    KungFu,
-    Magic,
 }
 
 /// What a skill does at one of its levels. Times are in milliseconds.
@@ -905,7 +895,6 @@ struct RawSkill {
     kind: u32,
     sort: u32,
     target: u32,
-    tab: Tab,
     #[serde(default)]
     weapon: u32,
     #[serde(default)]
@@ -914,8 +903,6 @@ struct RawSkill {
     art_after: Option<(usize, u32)>,
     #[serde(default)]
     market: bool,
-    #[serde(default)]
-    status: u32,
     shake: Option<[f64; 3]>,
     levels: usize,
     mana: Option<Graded<u32>>,
@@ -1000,13 +987,11 @@ impl RawSkill {
             about: words.get(&format!("{key}.about"))?,
             sort: self.sort,
             target: self.target,
-            tab: self.tab,
             weapon: self.weapon,
             represent: self.represent,
             key: self.key.map(|k| k as usize),
             art_after: self.art_after,
             market: self.market,
-            status: self.status,
             shake: self.shake,
             ranks,
         })

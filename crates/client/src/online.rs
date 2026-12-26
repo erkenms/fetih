@@ -91,8 +91,6 @@ pub struct Peer {
     pub bubble: Option<(String, f64)>,
     /// What it took, over its head.
     pub numbers: Vec<ZoomNum>,
-    /// One-shot effects on it, from when.
-    pub fx: Vec<(&'static str, f64)>,
 }
 
 /// `C3DTaskNpc::Draw`: 33 ms (`0x21`) per frame.
@@ -811,7 +809,6 @@ impl Game {
         }
         for p in &mut self.online.peers {
             p.numbers.retain(|n| !n.done(now));
-            p.fx.retain(|&(name, at)| now < at + crate::hit_fx_ms(name));
             p.hero
                 .update(now, &self.world, None, &self.db, &mut p.model);
             if p.bubble.as_ref().is_some_and(|(_, at)| now - at > 10_000.0) {
@@ -1094,7 +1091,7 @@ impl Game {
         let flight = if leg.is_none() && magic.represent == skill::LIGHT_CHAIN {
             0.0
         } else {
-            art.flight_ms(magic.represent, from.distance(to))
+            rank.flight_ms(magic.represent, from.distance(to))
         };
         let (impact, wound) = skill::impact(skill, magic.sort, rank.numbers, flight);
         let land = start + impact;
@@ -1111,10 +1108,10 @@ impl Game {
             wound: land + wound + duration,
             wounded: true,
             arrows,
-            damage: leg.map(|_| ()),
+            bolt: leg.is_some(),
             pulse_at: match magic.sort {
                 skill::VORTEX => f64::INFINITY,
-                skill::CROSS => now + art.trace_delay,
+                skill::CROSS => now + rank.trace_delay,
                 _ => now,
             },
             ..crate::Cast::new(skill, level, aim, (from, lift), start)
@@ -1824,7 +1821,6 @@ impl Game {
                     hull: role::Hull::default(),
                     bubble: None,
                     numbers: Vec::new(),
-                    fx: Vec::new(),
                 });
             }
             Down::GuardChase { id, on } => {

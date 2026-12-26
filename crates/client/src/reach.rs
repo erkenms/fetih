@@ -364,17 +364,33 @@ impl<'a> Pen<'a> {
     }
 
     fn put(self, f: &mut Frame) {
-        f.soft("white", Soft::Over, &self.fills);
-        f.soft(GLOW_TEX, Soft::Over, &self.glows);
-        f.soft(FLOW_TEX, Soft::Light, &self.flows);
-        f.soft(LINE_TEX, Soft::Over, &self.shades);
-        f.soft(LINE_TEX, Soft::Over, &self.lines);
-        let dark = self.knives.iter().map(|v| Vertex {
-            color: tint(SHADOW, v.color[3]),
-            ..*v
-        });
-        f.soft(KNIFE_SHADE_TEX, Soft::Over, &dark.collect::<Vec<_>>());
-        f.soft(KNIFE_TEX, Soft::Over, &self.knives);
+        if !self.fills.is_empty() {
+            f.soft("white", Soft::Over, &self.fills);
+        }
+        if !self.glows.is_empty() {
+            f.soft(GLOW_TEX, Soft::Over, &self.glows);
+        }
+        if !self.flows.is_empty() {
+            f.soft(FLOW_TEX, Soft::Light, &self.flows);
+        }
+        if !self.shades.is_empty() {
+            f.soft(LINE_TEX, Soft::Over, &self.shades);
+        }
+        if !self.lines.is_empty() {
+            f.soft(LINE_TEX, Soft::Over, &self.lines);
+        }
+        if !self.knives.is_empty() {
+            let dark: Vec<Vertex> = self
+                .knives
+                .iter()
+                .map(|v| Vertex {
+                    color: tint(SHADOW, v.color[3]),
+                    ..*v
+                })
+                .collect();
+            f.soft(KNIFE_SHADE_TEX, Soft::Over, &dark);
+            f.soft(KNIFE_TEX, Soft::Over, &self.knives);
+        }
     }
 
     /// How high the ground of `c` is drawn.
@@ -533,11 +549,9 @@ impl<'a> Pen<'a> {
                 (a - side, [u, 0.0]),
                 (b - side, [1.0, 0.0]),
                 (b + side, [1.0, 1.0]),
+                (a + side, [u, 1.0]),
             ]
-            .into_iter()
-            .chain([(a + side, [u, 1.0])])
-            .map(|(c, uv)| self.vertex(c, lift, uv, ICE.line, 0.5 * ends))
-            .collect::<Vec<_>>();
+            .map(|(c, uv)| self.vertex(c, lift, uv, ICE.line, 0.5 * ends));
             self.flows.extend(quad);
         }
     }

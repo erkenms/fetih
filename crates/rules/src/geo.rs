@@ -22,7 +22,8 @@ pub fn edge(cells: i32) -> f32 {
 
 /// Whether `at` is in the circle `reach` cells around `centre`.
 pub fn within(at: Vec2, centre: Vec2, reach: i32) -> bool {
-    at.distance(centre) <= edge(reach)
+    let r = edge(reach);
+    at.distance_squared(centre) <= r * r
 }
 
 /// `within` for two cells' middles.
@@ -32,7 +33,8 @@ pub fn near(a: IVec2, b: IVec2, reach: i32) -> bool {
 
 /// The points on a role's way from `a` to `b` it may be hit at.
 pub fn way(a: Vec2, b: Vec2) -> impl Iterator<Item = Vec2> {
-    (0..=4).map(move |k| a.lerp(b, k as f32 / 4.0))
+    let n = if a == b { 0 } else { 4 };
+    (0..=n).map(move |k| if k == 0 { a } else { a.lerp(b, k as f32 / 4.0) })
 }
 
 /// Up to `limit` of `hostiles` within `reach` of `centre`, nearest first, but `except`.
@@ -43,13 +45,14 @@ pub fn around<T: Copy + PartialEq>(
     limit: usize,
     except: Option<T>,
 ) -> Vec<T> {
+    let r_sq = edge(reach).powi(2);
     let near = hostiles
         .into_iter()
         .filter(|&(target, ..)| Some(target) != except)
         .filter_map(|(target, a, b)| {
             way(a, b)
-                .filter(|&at| within(at, centre, reach))
                 .map(|at| at.distance_squared(centre))
+                .filter(|&d2| d2 <= r_sq)
                 .min_by(f32::total_cmp)
                 .map(|far| (target, far))
         });
@@ -64,18 +67,20 @@ pub fn in_oval<T: Copy>(
     dir: Vec2,
     half: Vec2,
 ) -> Vec<T> {
-    let half = half + BODY;
+    if dir == Vec2::ZERO {
+        return Vec::new();
+    }
+    let inv = 1.0 / (half + BODY);
     let hits = hostiles.into_iter().filter_map(|(target, a, b)| {
         way(a, b)
             .map(|at| at - centre)
-            .filter(|off| (Vec2::new(off.dot(dir), off.perp_dot(dir)) / half).length() <= 1.0)
+            .filter(|off| {
+                (Vec2::new(off.dot(dir), off.perp_dot(dir)) * inv).length_squared() <= 1.0
+            })
             .map(Vec2::length_squared)
             .min_by(f32::total_cmp)
             .map(|far| (target, far))
     });
-    if dir == Vec2::ZERO {
-        return Vec::new();
-    }
     nearest(hits, MOST)
 }
 
@@ -134,18 +139,39 @@ pub fn in_fan<T: Copy>(
     reach: i32,
     half: f32,
 ) -> Vec<T> {
-    let half = half.to_radians();
-    let toward = aim - origin;
-    if toward == Vec2::ZERO {
+    if half < 0.0 {
         return Vec::new();
     }
+    let Some(toward) = (aim - origin).try_normalize() else {
+        return Vec::new();
+    };
+    let r_sq = edge(reach).powi(2);
+    let body_sq = BODY * BODY;
+    let half = half.to_radians();
+    let full = half >= std::f32::consts::PI;
+    let cos_half = half.cos();
+    let cos_sq = cos_half * cos_half;
     let hits = hostiles.into_iter().filter_map(|(target, a, b)| {
         way(a, b)
             .map(|at| at - origin)
-            .filter(|&off| off.length() <= edge(reach))
-            // One on the hero's own cell is hit whichever way it leans.
-            .filter(|&off| off.length() <= BODY || toward.angle_to(off).abs() <= half)
-            .map(Vec2::length_squared)
+            .filter_map(|off| {
+                let len_sq = off.length_squared();
+                if len_sq > r_sq {
+                    return None;
+                }
+                // One on the hero's own cell is hit whichever way it leans.
+                let inside = full
+                    || len_sq <= body_sq
+                    || {
+                        let dot = off.dot(toward);
+                        if cos_half >= 0.0 {
+                            dot >= 0.0 && dot * dot >= cos_sq * len_sq
+                        } else {
+                            dot >= 0.0 || dot * dot <= cos_sq * len_sq
+                        }
+                    };
+                inside.then_some(len_sq)
+            })
             .min_by(f32::total_cmp)
             .map(|far| (target, far))
     });

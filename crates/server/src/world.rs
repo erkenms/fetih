@@ -1704,7 +1704,7 @@ impl World {
             self.monster(id).next_wander = now + wait as f64;
             if far(home, goal) <= WANDER
                 && self.can_step(map, cell, goal)
-                && !self.taken(map, goal, 0, id).contains(goal)
+                && !self.cell_taken(map, goal, id)
             {
                 self.move_monster(id, goal, Gait::Walk);
             }
@@ -1926,6 +1926,23 @@ impl World {
             held.insert(cell);
         }
         held
+    }
+
+    /// Whether a single `cell` is held by another role or is a portal door (zero-allocation).
+    fn cell_taken(&self, map: MapId, cell: IVec2, me: u32) -> bool {
+        let now = self.now();
+        self.player_blocks.near(map, cell, 0).any(|(id, _)| {
+            let p = &self.players[&id];
+            p.room().is_none() && p.body(now)
+        }) || self
+            .monster_blocks
+            .near(map, cell, 0)
+            .any(|(id, _)| id != me && self.monsters[&id].hp > 0)
+            || self.npc_blocks.near(map, cell, 0).next().is_some()
+            || self
+                .doors
+                .get(&map)
+                .is_some_and(|doors| doors.contains(&cell))
     }
 
     /// What monster `me` keeps off near `around`: the cells others hold, and the map's portals
@@ -3017,9 +3034,8 @@ impl World {
                 } else {
                     1.0
                 };
-                let worn = p.worn_inv();
                 let mount_speed = if st.mounted {
-                    f64::from(worn.mount_speed(&p.hero.subclasses))
+                    f64::from(p.worn().mount_speed(&p.hero.subclasses))
                 } else {
                     1.0
                 };
@@ -3992,7 +4008,7 @@ impl World {
                 let p = self.player(id);
                 if !p.dead() {
                     let max = p.stats();
-                    let max_vigor = p.worn_inv().max_vigor().max(rules::gear::BASE_VIGOR);
+                    let max_vigor = p.worn().max_vigor().max(rules::gear::BASE_VIGOR);
                     (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
                     (p.fight.status.vigor, p.fight.status.winded) = (max_vigor, false);
                     p.dirty = true;

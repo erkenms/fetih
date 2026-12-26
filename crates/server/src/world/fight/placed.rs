@@ -116,11 +116,18 @@ impl World {
 
     /// Springs traps, and lets go what is past its time or whose hero left.
     pub(super) fn placed_tick(&mut self, now: f64) {
-        while let Some(i) = self.placed.iter().position(|placed| {
+        if self.placed.is_empty() {
+            return;
+        }
+        let mut i = 0;
+        while i < self.placed.len() {
+            let placed = &self.placed[i];
             let hero = self.players.get(&placed.by);
-            now >= placed.until || hero.is_none_or(|p| p.dead() || p.hero.map != placed.map)
-        }) {
-            self.lift(i, false);
+            if now >= placed.until || hero.is_none_or(|p| p.dead() || p.hero.map != placed.map) {
+                self.lift(i, false);
+            } else {
+                i += 1;
+            }
         }
         let mut sprung = Vec::new();
         for placed in &self.placed {
@@ -199,7 +206,7 @@ impl World {
             return;
         };
         if let Some((level, _, rank)) = p.known(RECALL)
-            && let Some(knife) = p.worn_inv().knife()
+            && let Some(knife) = p.worn().knife()
         {
             let (ms, most) = (f64::from(rank.step_secs) * 1000.0, rank.times as usize);
             let what = (cell.as_vec2(), Vec2::ZERO, knife);
@@ -215,7 +222,12 @@ impl World {
     pub(super) fn call_knives(&mut self, sp: &Spell, now: f64) {
         let by = sp.by;
         let to = self.players[&by].cell();
-        while let Some(i) = (self.placed.iter()).position(|p| p.by == by && p.skill == RECALL) {
+        let mut i = 0;
+        while i < self.placed.len() {
+            if self.placed[i].by != by || self.placed[i].skill != RECALL {
+                i += 1;
+                continue;
+            }
             let knife = self.lift(i, true);
             let from = knife.cell();
             self.tell_flight(sp, from, Target::Hero(by), 0.0, Some([knife.gear; 2]));

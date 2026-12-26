@@ -124,8 +124,36 @@ pub fn stats<'a>(
     subclasses: &Subclasses,
     tree: &Tree,
 ) -> Stats {
-    let worn: Vec<&data::Item> = worn.into_iter().collect();
-    let gifts = gifts(subclasses, tree, worn.iter().copied());
+    stats_and_gifts(profession, level, worn, subclasses, tree).0
+}
+
+/// Both [`stats`] and [`gifts`] in one pass over `worn`, `subclasses`, and `tree`.
+pub fn stats_and_gifts<'a>(
+    profession: Profession,
+    level: u32,
+    worn: impl IntoIterator<Item = &'a data::Item>,
+    subclasses: &Subclasses,
+    tree: &Tree,
+) -> (Stats, Gifts) {
+    let mut stack = [None::<&'a data::Item>; crate::gear::WORN_SLOTS];
+    let mut len = 0;
+    let mut extra = Vec::new();
+    for item in worn {
+        if len < stack.len() {
+            stack[len] = Some(item);
+            len += 1;
+        } else {
+            extra.push(item);
+        }
+    }
+    let items = || {
+        stack[..len]
+            .iter()
+            .flatten()
+            .copied()
+            .chain(extra.iter().copied())
+    };
+    let gifts = gifts(subclasses, tree, items());
     let gift = |g| i64::from(gifts[g]);
     let lvl = level.saturating_sub(1);
     let mana_scale = match profession.0 {
@@ -142,7 +170,7 @@ pub fn stats<'a>(
         magic_defense: 0,
         dodge: 0,
     };
-    for item in &worn {
+    for item in items() {
         s.max_hp += item.hp;
         s.max_mp += item.mp;
         s.min_attack += item.min_attack;
@@ -179,7 +207,7 @@ pub fn stats<'a>(
         0,
     );
     s.dodge = (i64::from(s.dodge) + gift(Gift::Dodge)).max(0) as u32;
-    s
+    (s, gifts)
 }
 
 /// What a blow of `damage` leaves through `defense`: 100 defense halves it, 300 quarters it.

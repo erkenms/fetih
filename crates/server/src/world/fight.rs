@@ -329,12 +329,14 @@ pub(super) struct Fit {
 impl Fit {
     pub(super) fn of(hero: &net::Hero) -> Self {
         let worn = Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on);
-        let (items, class) = (worn.worn_items(), Profession(hero.profession));
-        Self {
-            stats: hero::stats(class, hero.level, items, &hero.subclasses, &hero.tree),
-            gifts: hero::gifts(&hero.subclasses, &hero.tree, worn.worn_items()),
-            worn,
-        }
+        let (stats, gifts) = hero::stats_and_gifts(
+            Profession(hero.profession),
+            hero.level,
+            worn.worn_items(),
+            &hero.subclasses,
+            &hero.tree,
+        );
+        Self { stats, gifts, worn }
     }
 }
 
@@ -357,7 +359,7 @@ impl Player {
     pub(super) fn effects(&self, now: f64) -> net::Effects {
         let mut effects = net::Effects::at(&self.fight.status, now);
         if effects.mounted {
-            effects.mount_speed = self.worn_inv().mount_speed(&self.hero.subclasses);
+            effects.mount_speed = self.worn().mount_speed(&self.hero.subclasses);
         }
         effects
     }
@@ -375,12 +377,13 @@ impl Player {
         }
     }
 
-    /// Equipped slots only (no bag scan), for read-only combat/tick checks.
-    pub(super) fn worn_inv(&self) -> Inventory {
-        Inventory {
-            epic: self.fight.status.epic,
-            ..self.fitted().worn
-        }
+    /// Equipped slots only (no bag scan, no copy), for read-only combat/tick checks.
+    pub(super) fn worn(&self) -> &Inventory {
+        &self.fitted().worn
+    }
+
+    pub(super) fn hands(&self) -> impl Iterator<Item = u32> + Clone + use<> {
+        self.fitted().worn.hands_with(self.fight.status.epic)
     }
 
     pub(super) fn set_inv(&mut self, inv: &Inventory) {
@@ -465,7 +468,10 @@ impl Player {
 
     /// How it looks: a ghost, the assassin's suit, or its clothes.
     pub(super) fn derived_look(&self, now: f64) -> Look {
-        let inv = self.worn_inv();
+        let inv = Inventory {
+            epic: self.fight.status.epic,
+            ..*self.worn()
+        };
         let ghost = self.dead() && now >= self.hero.died_at as f64 + hero::GHOST_MS;
         hero::effective_look(
             &inv,
@@ -482,25 +488,23 @@ impl Player {
         if passive(s) || (self.hero.map.key() == "market" && !s.market) {
             return false;
         }
+        if !held(s.weapon, self.hands()) {
+            return false;
+        }
         let arrows = if s.weapon == 500 {
             arrows_per_cast(s.represent, level)
         } else {
             0
         };
-        let inv = if arrows > 0 {
-            self.inv()
-        } else {
-            self.worn_inv()
-        };
-        held(s.weapon, inv.hands())
-            && (arrows == 0
-                || inv
-                    .available_arrows(self.profession(), self.hero.level)
-                    .is_some_and(|stack| stack.amount >= arrows))
+        arrows == 0
+            || self
+                .inv()
+                .available_arrows(self.profession(), self.hero.level)
+                .is_some_and(|stack| stack.amount >= arrows)
     }
 
     fn holds(&self, family: u32) -> bool {
-        self.worn_inv().hands().any(|id| id / 1000 == family)
+        self.hands().any(|id| id / 1000 == family)
     }
 }
 
@@ -584,6 +588,10 @@ impl World {
         let (Some(p), Some(q)) = (self.players.get(&by), self.players.get(&q)) else {
             return false;
         };
+        self.pk_allows_players(p, q, now)
+    }
+
+    fn pk_allows_players(&self, p: &Player, q: &Player, now: f64) -> bool {
         if let Some(allowed) = self.arena_allows(p, q, now) {
             return allowed;
         }
@@ -677,26 +685,40 @@ impl World {
 
     /// The roles hero `by` may hurt, each as the way it is drawn walking: a monster from the
     /// cell it left to where it is until its step is done.
-    fn hostiles(&self, by: u32, now: f64) -> Vec<(Target, Vec2, Vec2)> {
+    fn hostiles(&self, by: u32, now: f64) -> impl Iterator<Item = (Target, Vec2, Vec2)> + '_ {
         let p = &self.players[&by];
-        p.monsters
-            .iter()
-            .map(|&m| Target::Monster(m))
-            .chain(p.heroes.iter().map(|&q| Target::Hero(q)))
-            .filter(|&t| self.hostile(by, t, now))
-            .filter_map(|t| {
-                let cell = self.target_cell(t)?;
-                let left = match t {
-                    Target::Monster(id) => self
-                        .monsters
-                        .get(&id)
-                        .filter(|m| now - m.stepped < super::STEP_MS)
-                        .map_or(cell, |m| m.left),
-                    Target::Hero(_) => cell,
-                };
-                Some((t, left.as_vec2(), cell.as_vec2()))
-            })
-            .collect()
+        let map = p.hero.map;
+        let mode = p.hero.pk_mode;
+        let guards = p.fight.guards;
+        let pvp = !map.get().peaceful;
+        let monsters = p.monsters.iter().filter_map(move |&id| {
+            let m = self.monsters.get(&id)?;
+            if m.hp == 0
+                || m.map != map
+                || !rules::pk::may_attack_monster(mode, m.kind.guard, guards || m.duty.after(by))
+            {
+                return None;
+            }
+            let cell = m.cell;
+            let left = if now - m.stepped < super::STEP_MS {
+                m.left
+            } else {
+                cell
+            };
+            Some((Target::Monster(id), left.as_vec2(), cell.as_vec2()))
+        });
+        let heroes = p.heroes.iter().filter_map(move |&id| {
+            if !pvp || id == by {
+                return None;
+            }
+            let q = self.players.get(&id)?;
+            if !q.hurtable(now) || q.hero.map != map || !self.pk_allows_players(p, q, now) {
+                return None;
+            }
+            let cell = q.cell().as_vec2();
+            Some((Target::Hero(id), cell, cell))
+        });
+        monsters.chain(heroes)
     }
 
     /// Those `by` may hit along the line from `from` toward `at`, nearest first, with how far along.
@@ -1367,7 +1389,7 @@ impl World {
             reduce(damage, cut)
         };
         let damage = reduce(damage, self.players[&by].fight.status.tamed(id, now));
-        let damage = reduce(damage, self.players[&id].worn_inv().blessing());
+        let damage = reduce(damage, self.players[&id].worn().blessing());
         self.take_blow(id, Target::Hero(by), damage, now);
         self.send_back(id, Target::Hero(by), damage, now);
         damage
@@ -1655,40 +1677,47 @@ impl World {
             sp.met.clear();
         }
         // A charge crosses a cell in a frame: a held blade goes along with its hero through it.
-        let parts = if came == from { 1 } else { 4 };
-        let mut near = self.hostiles(sp.by, now);
-        near.sort_by(|a, b| a.2.distance(from).total_cmp(&b.2.distance(from)));
-        for (target, a, b) in near {
-            let over = match target {
-                Target::Hero(q) => sort == VORTEX && self.players[&q].fight.status.flying(now),
-                Target::Monster(_) => false,
-            };
-            let touched = |at: Vec2| {
-                (0..parts).any(|k| {
-                    let [a, b] = [k, k + 1].map(|k| f64::from(k) / f64::from(parts));
-                    let off = geo::ground(at - came.lerp(from, b as f32));
-                    let [a, b] = [a, b].map(|t| after + t * BLADE_FRAME_MS);
-                    blades.touch(throw.toward, off, a, b)
-                })
-            };
-            if !over
-                && sp.met.len() < blades.most()
-                && !sp.met.contains(&target)
-                && geo::way(a, b).any(touched)
-            {
-                sp.met.push(target);
-                throw.hit = true;
-                self.schedule_hit(now, sp, target, None);
-                if let Some(to) = sp.dest {
-                    let pull = (due - until + DRAG_PULL_MS).max(now);
-                    self.schedule(
-                        pull,
-                        Pending::Drag {
-                            by: sp.by,
-                            target,
-                            to,
-                        },
-                    );
+        if sp.met.len() < blades.most() {
+            let parts = if came == from { 1 } else { 4 };
+            let mut near: Vec<_> = self
+                .hostiles(sp.by, now)
+                .filter(|&(target, ..)| !sp.met.contains(&target))
+                .collect();
+            near.sort_by(|a, b| {
+                a.2.distance_squared(from)
+                    .total_cmp(&b.2.distance_squared(from))
+            });
+            for (target, a, b) in near {
+                let over = match target {
+                    Target::Hero(q) => sort == VORTEX && self.players[&q].fight.status.flying(now),
+                    Target::Monster(_) => false,
+                };
+                let touched = |at: Vec2| {
+                    (0..parts).any(|k| {
+                        let [a, b] = [k, k + 1].map(|k| f64::from(k) / f64::from(parts));
+                        let off = geo::ground(at - came.lerp(from, b as f32));
+                        let [a, b] = [a, b].map(|t| after + t * BLADE_FRAME_MS);
+                        blades.touch(throw.toward, off, a, b)
+                    })
+                };
+                if !over && geo::way(a, b).any(touched) {
+                    sp.met.push(target);
+                    throw.hit = true;
+                    self.schedule_hit(now, sp, target, None);
+                    if let Some(to) = sp.dest {
+                        let pull = (due - until + DRAG_PULL_MS).max(now);
+                        self.schedule(
+                            pull,
+                            Pending::Drag {
+                                by: sp.by,
+                                target,
+                                to,
+                            },
+                        );
+                    }
+                    if sp.met.len() >= blades.most() {
+                        break;
+                    }
                 }
             }
         }
@@ -1784,7 +1813,7 @@ impl World {
         let Some((_, s, rank)) = p.known(BLACK_SPOT_ID).filter(|_| self.alive(target)) else {
             return;
         };
-        if guaranteed || (held(s.weapon, p.worn_inv().hands()) && self.below(100) < rank.percent) {
+        if guaranteed || (held(s.weapon, p.hands()) && self.below(100) < rank.percent) {
             self.impact(by, target, None, SkillImpact::Mark(rank.step_secs), now);
         }
     }
@@ -1796,7 +1825,7 @@ impl World {
         };
         let chance = rank.percent * if double { 2 } else { 1 };
         let cell = p.cell();
-        if held(s.weapon, p.worn_inv().hands()) && self.below(100) < chance {
+        if held(s.weapon, p.hands()) && self.below(100) < chance {
             let spell = Spell::new(by, GAPING_WOUNDS, level, Aim::Role(target), cell);
             self.schedule(now + rank.wound_delay, Pending::Spell(Box::new(spell)));
         }
@@ -1805,22 +1834,20 @@ impl World {
     /// Kinetic Spark: a knife that struck may spark on to the monsters near, each 80% of the last.
     fn spark(&mut self, by: u32, hit: Target, damage: u32, now: f64) {
         let p = &self.players[&by];
-        let mut known = p.hero.skills.iter().map(|&(id, _)| (id, p.known(id)));
-        let Some((id, (level, s, rank))) = known.find_map(|(id, known)| {
-            known
-                .filter(|(_, s, _)| s.sort == SPARK)
-                .map(|known| (id, known))
+        let Some((id, level, s, rank)) = p.hero.skills.iter().find_map(|&(id, level)| {
+            let s = skill(id).filter(|s| s.sort == SPARK)?;
+            Some((id, level, s, s.ranks.get(level)?))
         }) else {
             return;
         };
         let Some(centre) = self.target_cell(hit) else {
             return;
         };
-        let count = rank.times as usize;
-        let near = self.around(by, centre.as_vec2(), rank.range, count, Some(hit), now);
         if self.below(100) >= rank.percent {
             return;
         }
+        let count = rank.times as usize;
+        let near = self.around(by, centre.as_vec2(), rank.range, count, Some(hit), now);
         let mut damage = u64::from(damage);
         let sp = Spell::new(by, id, level, Aim::Role(hit), centre);
         self.schedule_chain(&sp, s.represent, rank, near, now, |_, _| {
@@ -1838,7 +1865,7 @@ impl World {
         if now >= p.fight.status.fatal_strike_until {
             return None;
         }
-        let inv = p.worn_inv();
+        let inv = p.worn();
         if p.fight.status.flying(now)
             || inv.bow().or(inv.knife()).is_some()
             || p.fight
@@ -1849,7 +1876,7 @@ impl World {
             return None;
         }
         let (_, s, rank) = p.known(FATAL_STRIKE)?;
-        held(s.weapon, inv.hands()).then_some((rank.distance, rank.weapon_share()?))
+        held(s.weapon, p.hands()).then_some((rank.distance, rank.weapon_share()?))
     }
 
     /// Hero `id` swings at `target`: a blow, a shot or a thrown knife, if it may.
@@ -1950,23 +1977,45 @@ impl World {
         }
         // Monk Triple Attack (10490) and Pirate Windstorm (11140): two more blows, now and then.
         let p = &self.players[&id];
-        let hands = p.worn_inv();
-        let known: Vec<_> = p
-            .hero
-            .skills
+        let hands = p.hands();
+        let mut combo = None;
+        let mut procs = [(0u32, 0usize, 0u32); 4];
+        let mut proc_len = 0;
+        let mut extra_procs = Vec::new();
+        for &(kind, level) in &p.hero.skills {
+            let Some(s) = skill(kind) else { continue };
+            let Some(rank) = s.ranks.get(level) else {
+                continue;
+            };
+            if !held(s.weapon, hands.clone()) {
+                continue;
+            }
+            if combo.is_none() && s.sort == TRIPLE_HIT {
+                combo = Some((kind, level, rank));
+            }
+            if replaces_blow(s) && kind != POISONOUS_ARROWS {
+                let entry = (kind, level, rank.percent);
+                if proc_len < procs.len() {
+                    procs[proc_len] = entry;
+                    proc_len += 1;
+                } else {
+                    extra_procs.push(entry);
+                }
+            }
+        }
+        let instead = procs[..proc_len]
             .iter()
-            .filter_map(|&(kind, _)| Some((kind, p.known(kind)?)))
-            .filter(|(_, (_, s, _))| held(s.weapon, hands.hands()))
-            .collect();
-        let combo = known.iter().find(|(_, (_, s, _))| s.sort == TRIPLE_HIT);
-        let instead = known.iter().find(|&&(kind, (_, s, rank))| {
-            replaces_blow(s) && kind != POISONOUS_ARROWS && self.below(100) < rank.percent
-        });
-        let spell = instead.and_then(|&(kind, (level, s, rank))| {
+            .chain(&extra_procs)
+            .find(|&&(_, _, percent)| self.below(100) < percent)
+            .and_then(|&(kind, level, _)| {
+                let s = skill(kind)?;
+                Some((kind, level, s, s.ranks.get(level)?))
+            });
+        let spell = instead.and_then(|(kind, level, s, rank)| {
             self.blow_spell(id, target, at, (kind, level), (s, rank), scale, now)
         });
         self.schedule(now + hit, spell.unwrap_or_else(blow));
-        if let Some(&(kind, (level, _, rank))) = combo
+        if let Some((kind, level, rank)) = combo
             && self.below(100) < combo_chance(rank.percent, matches!(target, Target::Hero(_)))
         {
             self.tell_near(id, cast_told(id, kind, level, Aim::Role(target)));
@@ -1978,7 +2027,7 @@ impl World {
     /// Fatal Strike: hero `id` flashes beside `target` and strikes it at once.
     fn flash(&mut self, id: u32, target: Target, at: IVec2, share: u32, now: f64) {
         let p = &self.players[&id];
-        let (cell, map, no_crop) = (p.cell(), p.hero.map, p.worn_inv().crop().is_none());
+        let (cell, map, no_crop) = (p.cell(), p.hero.map, p.worn().crop().is_none());
         let stays = match target {
             Target::Monster(m) => self.monsters[&m].kind.immovable(),
             Target::Hero(_) => false,
@@ -2247,7 +2296,7 @@ impl World {
                 let damage = mitigate(self.range(lo, hi), defense);
                 let damage = reduce(damage, rules::status::tamed(dared, id, now));
                 let damage = self.block(id, damage, now);
-                let damage = reduce(damage, self.players[&id].worn_inv().blessing());
+                let damage = reduce(damage, self.players[&id].worn().blessing());
                 self.take_blow(id, Target::Monster(monster), damage, now);
                 self.send_back(id, Target::Monster(monster), damage, now);
                 self.strike_back(id, Target::Monster(monster), damage, now);
@@ -2632,7 +2681,7 @@ impl World {
         let by = sp.by;
         let (cell, knife) = {
             let p = &self.players[&by];
-            (p.cell(), p.worn_inv().knife())
+            (p.cell(), p.worn().knife())
         };
         let count = rank.times as usize;
         let near = self.around(by, cell.as_vec2(), rank.range, count, None, now);
@@ -2657,7 +2706,7 @@ impl World {
         if st.mounted || p.booth.is_some() {
             return;
         }
-        if p.worn_inv().steed().is_none() {
+        if p.worn().steed().is_none() {
             p.notice("need_steed");
             return;
         }
@@ -2696,7 +2745,7 @@ impl World {
             return;
         }
         let line = |p: &Player| {
-            let steed = p.worn_inv().steed();
+            let steed = p.worn().steed();
             steed.map_or(0, rules::gear::steed_lineage)
         };
         let own_line = line(p);
@@ -2719,7 +2768,7 @@ impl World {
         self.tell_watchers(id, cast_told(id, skill_id, level, aim));
         for q in scared {
             let target = &self.players[&q];
-            let crop = target.worn_inv().crop();
+            let crop = target.worn().crop();
             let its_line = line(target) + crop.map_or(0, rules::gear::crop_lineage_bonus);
             if target.fight.status.mounted && own_line > its_line {
                 self.dismount(q, rules::gear::KNOCKED_OFF_MS);
@@ -2818,7 +2867,7 @@ impl World {
         {
             return;
         }
-        let no_crop = p.worn_inv().crop().is_none();
+        let no_crop = p.worn().crop().is_none();
         self.player(id).pay_for(skill_id, s, rank, now);
         if no_crop {
             self.dismount(id, rules::gear::FOUGHT_OFF_MS);
@@ -3007,16 +3056,21 @@ impl World {
             }
             if sp.held {
                 let from = caster.cell().as_vec2();
-                for (target, _, at) in self.hostiles(by, now) {
-                    let over = match target {
-                        Target::Hero(q) => self.players[&q].fight.status.flying(now),
-                        Target::Monster(_) => false,
-                    };
-                    if !over && geo::ground(at - from).length() <= VORTEX_ARM {
-                        let mut cut = Spell::new(by, sp.id, sp.level, sp.aim, from.as_ivec2());
-                        (cut.targets, cut.held) = (Some(vec![Some(target)]), true);
-                        self.schedule(now, Pending::Spell(Box::new(cut)));
-                    }
+                let hit: Vec<Target> = self
+                    .hostiles(by, now)
+                    .filter(|&(target, _, at)| {
+                        let over = match target {
+                            Target::Hero(q) => self.players[&q].fight.status.flying(now),
+                            Target::Monster(_) => false,
+                        };
+                        !over && geo::ground(at - from).length_squared() <= VORTEX_ARM * VORTEX_ARM
+                    })
+                    .map(|(target, ..)| target)
+                    .collect();
+                for target in hit {
+                    let mut cut = Spell::new(by, sp.id, sp.level, sp.aim, from.as_ivec2());
+                    (cut.targets, cut.held) = (Some(vec![Some(target)]), true);
+                    self.schedule(now, Pending::Spell(Box::new(cut)));
                 }
                 return self.schedule(due + VORTEX_SPIN_MS, Pending::Spell(Box::new(sp)));
             }
@@ -3377,11 +3431,13 @@ impl World {
     pub(super) fn land_due(&mut self, now: f64) {
         // A spell's pulses can be closer to each other than ticks are, so one may bring the next.
         loop {
-            let mut due: Vec<_> = self.pending.extract_if(.., |p| p.0 <= now).collect();
-            if due.is_empty() {
+            if !self.pending.iter().any(|p| p.0 <= now) {
                 break;
             }
-            due.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut due: Vec<_> = self.pending.extract_if(.., |p| p.0 <= now).collect();
+            if due.len() > 1 {
+                due.sort_by(|a, b| a.0.total_cmp(&b.0));
+            }
             for (at, what) in due {
                 match what {
                     Pending::Blow {
@@ -3480,10 +3536,10 @@ impl World {
             self.send_me(id);
             return;
         }
-        let inv = p.worn_inv();
-        let knife = inv.knife().is_some();
-        let steed = inv.steed();
-        let max_vigor = inv.max_vigor();
+        let (knife, steed, max_vigor) = {
+            let inv = p.worn();
+            (inv.knife().is_some(), inv.steed(), inv.max_vigor())
+        };
         let gesture = p.gesture;
         let max = p.stats();
         let detox = p.share(data::Gift::Detoxication);

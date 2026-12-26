@@ -120,7 +120,6 @@ pub struct Art {
     /// `ActOfAttacker`, played with `IntoneEffect` for `IntoneDuration` and
     /// `Role3DEffectOfAttaker` on the caster.
     pub action: u32,
-    pub intone_ms: f64,
     pub intone_effect: String,
     pub caster_effect: String,
     pub caster_special: String,
@@ -130,24 +129,18 @@ pub struct Art {
     /// pixels in `t` s (`TraceEffectSpeed`, `TraceEffectAcceleration`).
     pub trace_effect: String,
     pub trace_heights: (f32, f32),
-    pub trace_speed: (f32, f32),
-    /// How long a thrown trace waits to leave, whether it arcs (`TraceEffectType=1`), and the
-    /// effect(s) where it lands (parsed from `ini/tme/*.tme` or a direct 3D effect name).
-    pub trace_delay: f64,
+    /// Whether a thrown trace arcs (`TraceEffectType=1`), and the effect(s) where it lands
+    /// (parsed from `ini/tme/*.tme` or a direct 3D effect name).
     pub trace_parabola: bool,
     pub terrain_units: Vec<TerrainUnit>,
     /// `IsDirTerrianEffect`: the terrain effect turns toward where it was aimed.
     pub dir_terrain: bool,
     pub miss: Vec<TerrainUnit>,
     pub quake: u32,
-    /// When a shaken view starts up, drops from the top and is at rest (`skills.toml`'s `shake`).
-    pub shake: Option<[f64; 3]>,
     pub trace_lifetime: f64,
     pub extra_command: f64,
     pub target_effect: String,
     pub sound: String,
-    /// `CoolDown`: the least time from one cast of it to the next.
-    pub cooldown: f64,
 }
 
 impl Art {
@@ -161,27 +154,18 @@ impl Magic {
         passive(self.data)
     }
 
-    /// `MagicSkillType<type>` in `ani/Magic.Ani`, 50 × 50 of a 64 × 64 texture.
-    pub fn icon(id: u32) -> String {
-        format!("magicskilltype{id}")
-    }
-
-    /// `XpSkillType<type>` in `ani/Magic.Ani`, newer skills'.
-    pub fn xp_icon(id: u32) -> String {
-        format!("xpskilltype{id}")
-    }
-
     /// Whether a hand holds a weapon it needs.
     pub fn held(&self, hands: impl IntoIterator<Item = u32>) -> bool {
         held(self.weapon, hands)
     }
 }
 
-impl Art {
+impl Rank {
     /// How long its trace flies `distance` world pixels; a thrown one takes
     /// `TraceEffectSpeed` ms a pixel after its delay (`GetTerainEffectDelay`).
     pub fn flight_ms(&self, represent: u32, distance: f32) -> f64 {
-        let trace = (!self.trace_effect.is_empty()).then_some(self.trace_speed);
+        let trace = (!self.art.trace_effect.is_empty())
+            .then_some(self.trace.unwrap_or((100.0, 300.0)));
         flight_ms(represent, trace, self.trace_delay, distance)
     }
 
@@ -190,10 +174,8 @@ impl Art {
         if matches!(represent, THROWN | LIGHT_CHAIN | QUICK_HAND) {
             return u as f32;
         }
-        let (v, a) = (
-            self.trace_speed.0.max(1.0) as f64,
-            self.trace_speed.1.max(0.0) as f64,
-        );
+        let speed = self.trace.unwrap_or((100.0, 300.0));
+        let (v, a) = (speed.0.max(1.0) as f64, speed.1.max(0.0) as f64);
         let dur_s = (duration / 1000.0).max(1e-4);
         let t = u * dur_s;
         let s = |x: f64| 0.5 * v * x * x + (a / 3.0) * x * x * x;
@@ -368,11 +350,9 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
             let mut art = Art {
                 miss: units(get("role3deffectoftargetmiss")),
                 quake: num("earthquaketimes", 0.0) as u32,
-                shake: skill.shake,
                 trace_lifetime: f64::from(num("traceeffectalivetime", 0.0)),
                 extra_command: f64::from(num("extracmdtime", 0.0)),
                 action: num("actofattacker", 0.0) as u32,
-                intone_ms: numbers.intone,
                 intone_effect: get("intoneeffect").into(),
                 caster_effect: get("role3deffectofattaker").into(),
                 caster_special: get("role3deffectofattakerspecial").into(),
@@ -385,8 +365,6 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                     num("traceeffectoriginyoffset", 0.0),
                     num("traceeffecttargetyoffset", 0.0),
                 ),
-                trace_speed: numbers.trace.unwrap_or((100.0, 300.0)),
-                trace_delay: numbers.trace_delay,
                 trace_parabola: get("traceeffecttype") == "1",
                 terrain_units,
                 // CMagicEffectBodyTerrainBody::IsDirTerrianEffect: sorts 3, 4 (FAN), 14 (LINE, MortalStrike) or ini flag.
@@ -394,7 +372,6 @@ pub fn load(vfs: &Vfs) -> Result<HashMap<u32, Magic>> {
                     || matches!(skill.sort, 3 | FAN | LINE | MORTAL_STRIKE),
                 target_effect: get("role3deffectoftarget").into(),
                 sound: get("soundoftarget").replace('\\', "/"),
-                cooldown: numbers.cooldown,
             };
             dress(id, &mut art);
             Rank {

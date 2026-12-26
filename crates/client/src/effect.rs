@@ -11,11 +11,10 @@ use crate::gfx::{Blend, Frame, Gfx, Vertex};
 
 const TILT_DEG: f32 = -30.0;
 
-#[derive(Clone)]
-pub struct RoleEffect {
-    pub name: String,
-    pub scale: Vec3,
-    pub attach: Option<(String, String)>,
+struct RoleEffect {
+    name: String,
+    scale: Vec3,
+    attach: Option<(String, String)>,
 }
 
 #[derive(Clone, Default)]
@@ -68,6 +67,14 @@ fn worded(texture: &str) -> &str {
     })
 }
 
+struct Scratch {
+    cache: HashMap<u32, Option<C3>>,
+    vortex_ptcls: HashMap<(u32, u32), Vec<tq::c3::Ptcl>>,
+    bones: Vec<Mat4>,
+    verts: Vec<Vertex>,
+    tris: Vec<u32>,
+}
+
 pub struct EffectDb {
     defs: HashMap<String, EffectDef>,
     objects: HashMap<u64, String>,
@@ -75,15 +82,9 @@ pub struct EffectDb {
     arrows: HashMap<(u32, u32), ArrowArt>,
     /// `3DFlyingObjEx.ini`: Cross Saber weapon look -> spinning simple object models.
     cross_swords: HashMap<u32, Vec<String>>,
-    /// `Action3DEffect.ini`, `Action3DEffect1.ini`, `Action3DEffect2.ini`.
-    role_tables: [HashMap<u64, (String, Vec3)>; 3],
-    /// `EffectPartPhy.ini`: `_p_<id>_*` -> `(part, dummy)`.
-    part_phy: HashMap<u32, (String, String)>,
-    cache: HashMap<u32, Option<C3>>,
-    vortex_ptcls: HashMap<(u32, u32), Vec<tq::c3::Ptcl>>,
-    bones: Vec<Mat4>,
-    verts: Vec<Vertex>,
-    tris: Vec<u32>,
+    /// `Action3DEffect.ini`, `Action3DEffect1.ini`, `Action3DEffect2.ini`, with `EffectPartPhy.ini` resolved.
+    role_tables: [HashMap<u64, RoleEffect>; 3],
+    scratch: Scratch,
 }
 
 impl EffectDb {
@@ -108,6 +109,10 @@ impl EffectDb {
             vfs.read("ini/3DTexture.dbc").context("no 3DTexture.dbc")?,
             false,
         )?;
+        let part_phy = vfs
+            .read("ini/EffectPartPhy.ini")
+            .map(|d| parse_part_phy(&d))
+            .unwrap_or_default();
         let role_tables = [
             "ini/Action3DEffect.ini",
             "ini/Action3DEffect1.ini",
@@ -115,13 +120,9 @@ impl EffectDb {
         ]
         .map(|p| {
             vfs.read(p)
-                .map(|d| parse_role_effects(&d))
+                .map(|d| parse_role_effects(&d, &part_phy))
                 .unwrap_or_default()
         });
-        let part_phy = vfs
-            .read("ini/EffectPartPhy.ini")
-            .map(|d| parse_part_phy(&d))
-            .unwrap_or_default();
         let flying = vfs
             .read("ini/3DFlyingObj.ini")
             .map(|d| tq::ini(&d))
@@ -256,12 +257,13 @@ impl EffectDb {
             arrows,
             cross_swords,
             role_tables,
-            part_phy,
-            cache: HashMap::new(),
-            vortex_ptcls: HashMap::new(),
-            bones: Vec::new(),
-            verts: Vec::new(),
-            tris: Vec::new(),
+            scratch: Scratch {
+                cache: HashMap::new(),
+                vortex_ptcls: HashMap::new(),
+                bones: Vec::new(),
+                verts: Vec::new(),
+                tris: Vec::new(),
+            },
         })
     }
 
@@ -292,8 +294,22 @@ impl EffectDb {
             .unwrap_or(&[])
     }
 
-    /// Effects attached to an equipped item in `Action3DEffect*.ini` (`GetRolePart3DEffectInfo`).
-    pub fn role_effects(&self, look: u32, action: u32, item_id: u32) -> Vec<RoleEffect> {
+    /// Draws effects attached to an equipped item in `Action3DEffect*.ini` (`GetRolePart3DEffectInfo`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_role_effects(
+        &mut self,
+        vfs: &Vfs,
+        gfx: &mut Gfx,
+        f: &mut Frame,
+        (look, action, item_id): (u32, u32, u32),
+        part: &str,
+        parent: impl Fn(&str, Option<&str>) -> Mat4,
+        facing_deg: f32,
+        origin: Vec2,
+        role_scale: f32,
+        depth: Option<f32>,
+        now: f64,
+    ) {
         let hi = item_id / 1000;
         let lo = item_id % 1000;
         let look_w = look - (look % 1000) + 999;
@@ -305,24 +321,36 @@ impl EffectDb {
             role_key(look_w, action, hi, 999),
             role_key(look, 9999, hi, lo),
         ];
-        let mut out = Vec::new();
         for table in &self.role_tables {
-            if let Some((name, scale)) = keys.iter().find_map(|k| table.get(k))
-                && !(hi == 899 && name == "killerpattern")
+            if let Some(eff) = keys.iter().find_map(|k| table.get(k))
+                && !(hi == 899 && eff.name == "killerpattern")
             {
-                let attach = name
-                    .strip_prefix("_p_")
-                    .and_then(|s| s.split_once('_'))
-                    .and_then(|(id, _)| id.parse().ok())
-                    .and_then(|id| self.part_phy.get(&id).cloned());
-                out.push(RoleEffect {
-                    name: name.clone(),
-                    scale: *scale,
-                    attach,
-                });
+                let (p, dummy) = match &eff.attach {
+                    Some((p, d)) => (p.as_str(), Some(d.as_str())),
+                    None => (part, None),
+                };
+                draw_parts(
+                    &self.defs,
+                    &self.objects,
+                    &self.textures,
+                    &mut self.scratch,
+                    vfs,
+                    gfx,
+                    f,
+                    &eff.name,
+                    eff.scale,
+                    parent(p, dummy),
+                    facing_deg,
+                    origin,
+                    role_scale,
+                    depth,
+                    now,
+                    true,
+                    0.0,
+                    1.0,
+                );
             }
         }
-        out
     }
 
     /// The texture of an effect's first part.
@@ -373,7 +401,7 @@ impl EffectDb {
         let loop_gap = def.loop_interval as f64;
         let mut active_ms = 0.0f64;
         for part in &def.parts {
-            let c3 = self.cache.entry(part.effect).or_insert_with(|| {
+            let c3 = self.scratch.cache.entry(part.effect).or_insert_with(|| {
                 let path = self.objects.get(&(part.effect as u64))?;
                 let bytes = vfs.read(path)?;
                 C3::parse(&bytes).ok()
@@ -400,7 +428,7 @@ impl EffectDb {
         let def = def_of(&self.defs, name)?;
         let interval = def.frame_interval.max(1) as f64;
         let part = def.parts.first()?;
-        let c3 = self.cache.entry(part.effect).or_insert_with(|| {
+        let c3 = self.scratch.cache.entry(part.effect).or_insert_with(|| {
             let path = self.objects.get(&(part.effect as u64))?;
             let bytes = vfs.read(path)?;
             C3::parse(&bytes).ok()
@@ -541,7 +569,7 @@ impl EffectDb {
             };
             let tex = worded(tex);
             gfx.texture_size(tex);
-            let c3 = self.cache.entry(part.effect).or_insert_with(|| {
+            let c3 = self.scratch.cache.entry(part.effect).or_insert_with(|| {
                 let path = self.objects.get(&(part.effect as u64))?;
                 let bytes = vfs.read(path)?;
                 C3::parse(&bytes).ok()
@@ -565,6 +593,7 @@ impl EffectDb {
             let (red, green) = (f32::from(part.asb), f32::from(part.adb));
             let scale = if part.scale > 0.0 { part.scale } else { 1.0 };
             let ptcls = self
+                .scratch
                 .vortex_ptcls
                 .entry((part.effect, scale.to_bits()))
                 .or_insert_with(|| filter_vortex_ptcls(&c3.ptcls, fit, scale, one_dir, perp));
@@ -576,8 +605,8 @@ impl EffectDb {
                 let row = ptcl.row.max(1);
                 let cells = row * row;
                 let step = 1.0 / row as f32;
-                self.verts.clear();
-                self.tris.clear();
+                self.scratch.verts.clear();
+                self.scratch.tris.clear();
                 for &(t, view) in &ways {
                     if t < 0.0 || t >= active_ms {
                         continue;
@@ -638,23 +667,30 @@ impl EffectDb {
                         let u0 = (cell % row) as f32 * step;
                         let v0 = (cell / row) as f32 * step;
                         let (u1, v1) = (u0 + step, v0 + step);
-                        let base = self.verts.len() as u32;
+                        let base = self.scratch.verts.len() as u32;
                         let (up, right) = (up * half, up.perp() * half);
                         let corner = |at: Vec2, uv| Vertex {
                             pos: [cx + at.x, cy + at.y, z],
                             uv,
                             color,
                         };
-                        self.verts.extend([
+                        self.scratch.verts.extend([
                             corner(up - right, [u0, v0]),
                             corner(up + right, [u1, v0]),
                             corner(right - up, [u1, v1]),
                             corner(-up - right, [u0, v1]),
                         ]);
-                        self.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
+                        self.scratch.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
                     }
                 }
-                f.effect(tex, Blend::Raw, false, depth, &self.verts, &self.tris);
+                f.effect(
+                    tex,
+                    Blend::Raw,
+                    false,
+                    depth,
+                    &self.scratch.verts,
+                    &self.scratch.tris,
+                );
             }
         }
     }
@@ -695,8 +731,8 @@ impl EffectDb {
             if tail >= head {
                 continue;
             }
-            self.verts.clear();
-            self.tris.clear();
+            self.scratch.verts.clear();
+            self.scratch.tris.clear();
             for k in 0..=PIECES {
                 let t = k as f32 / PIECES as f32;
                 let tip = skill::whirl_tip(toward, head + (tail - head) * f64::from(t));
@@ -708,7 +744,7 @@ impl EffectDb {
                     let at = tip + way * off * skill::CELL;
                     let high = crate::role::WHIRL_HIGH * crate::role::ROLE_SCALE;
                     let q = tilt.transform_point3(Vec3::new(at.x, -at.y, -high));
-                    self.verts.push(Vertex {
+                    self.scratch.verts.push(Vertex {
                         pos: [origin.x + q.x, origin.y + q.z, q.y],
                         uv: [u, v],
                         color: [blends[0], blends[1], 1.0, strength * dim * lit],
@@ -716,10 +752,19 @@ impl EffectDb {
                 }
                 if k > 0 {
                     let i = 2 * k;
-                    self.tris.extend([i - 2, i - 1, i + 1, i - 2, i + 1, i]);
+                    self.scratch
+                        .tris
+                        .extend([i - 2, i - 1, i + 1, i - 2, i + 1, i]);
                 }
             }
-            f.effect(tex, Blend::Raw, true, depth, &self.verts, &self.tris);
+            f.effect(
+                tex,
+                Blend::Raw,
+                true,
+                depth,
+                &self.scratch.verts,
+                &self.scratch.tris,
+            );
         }
     }
 
@@ -741,266 +786,315 @@ impl EffectDb {
         fade_ms: f64,
         alpha: f32,
     ) {
-        let Some(def) = def_of(&self.defs, name) else {
-            return;
-        };
-        let portal = name.eq_ignore_ascii_case("exit");
-        let (interval, loop_gap) = if portal {
-            // Exit spins once in 36 frames, then normally vanishes for 500 ms.
-            (60.0, 0.0)
-        } else {
-            (def.frame_interval.max(1) as f64, def.loop_interval as f64)
-        };
-        let off = Vec2::new(def.offset[0], def.offset[1]);
-        let view = Mat4::from_rotation_x(TILT_DEG.to_radians())
-            * Mat4::from_rotation_z(facing_deg.to_radians());
-        // Blade Tempest's slash (`Rab_Est_att`) extends along -Y from the origin; shift it back by
-        // half its length (~3.4 cells) so it centers on the hero instead of protruding fully ahead.
-        let parent = if name.eq_ignore_ascii_case("rab_est_att") {
-            Mat4::from_translation(Vec3::new(0.0, 155.0, 0.0)) * parent
-        } else {
-            parent
-        };
-        // The simple object's spinning blade is a single textured plane.
-        let two_sided = name == "simpleobj10002";
+        draw_parts(
+            &self.defs,
+            &self.objects,
+            &self.textures,
+            &mut self.scratch,
+            vfs,
+            gfx,
+            f,
+            name,
+            part_scale,
+            parent,
+            facing_deg,
+            origin,
+            role_scale,
+            depth,
+            now,
+            repeat,
+            fade_ms,
+            alpha,
+        );
+    }
+}
 
-        for part in &def.parts {
-            let fit = blades(name, part.effect, now);
-            let parent = fit.map_or(parent, |fit| parent * fit);
-            // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
-            let additive = matches!(part.adb, 2 | 7);
-            // Assassin's smoke sheets scroll off their cards. Only its flame ribbon tiles.
-            let clamp_uv = name == "assassin" && part.effect != 18756;
-            let Some(tex) = self.textures.get(&(part.texture as u64)) else {
-                continue;
-            };
-            let tex = worded(tex);
-            gfx.texture_size(tex);
-            let c3 = self.cache.entry(part.effect).or_insert_with(|| {
-                let path = self.objects.get(&(part.effect as u64))?;
-                let bytes = vfs.read(path)?;
-                C3::parse(&bytes).ok()
-            });
-            let Some(c3) = c3.as_ref() else {
-                continue;
-            };
-            let frames = c3
-                .motions
-                .iter()
-                .map(|m| m.frames as usize)
-                .chain(c3.ptcls.iter().map(|p| p.frames.len()))
-                .chain(c3.shapes.iter().map(|s| s.frames.len()))
-                .max()
-                .unwrap_or(1)
-                .max(1);
-            let active_ms = frames as f64 * interval;
-            let t = if repeat {
-                now % (active_ms + loop_gap)
-            } else {
-                now
-            };
-            if t < 0.0 || t >= active_ms {
+#[allow(clippy::too_many_arguments)]
+fn draw_parts(
+    defs: &HashMap<String, EffectDef>,
+    objects: &HashMap<u64, String>,
+    textures: &dbc::PathTable,
+    scratch: &mut Scratch,
+    vfs: &Vfs,
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    name: &str,
+    part_scale: Vec3,
+    parent: Mat4,
+    facing_deg: f32,
+    origin: Vec2,
+    role_scale: f32,
+    depth: Option<f32>,
+    now: f64,
+    repeat: bool,
+    fade_ms: f64,
+    alpha: f32,
+) {
+    let Some(def) = def_of(defs, name) else {
+        return;
+    };
+    let portal = name.eq_ignore_ascii_case("exit");
+    let (interval, loop_gap) = if portal {
+        // Exit spins once in 36 frames, then normally vanishes for 500 ms.
+        (60.0, 0.0)
+    } else {
+        (def.frame_interval.max(1) as f64, def.loop_interval as f64)
+    };
+    let off = Vec2::new(def.offset[0], def.offset[1]);
+    let view = Mat4::from_rotation_x(TILT_DEG.to_radians())
+        * Mat4::from_rotation_z(facing_deg.to_radians());
+    // Blade Tempest's slash (`Rab_Est_att`) extends along -Y from the origin; shift it back by
+    // half its length (~3.4 cells) so it centers on the hero instead of protruding fully ahead.
+    let parent = if name.eq_ignore_ascii_case("rab_est_att") {
+        Mat4::from_translation(Vec3::new(0.0, 155.0, 0.0)) * parent
+    } else {
+        parent
+    };
+    // The simple object's spinning blade is a single textured plane.
+    let two_sided = name == "simpleobj10002";
+    let assassin = name == "assassin";
+    let blade_fit = blade_fit_of(name, now);
+
+    for part in &def.parts {
+        let fit = blade_fit.for_part(part.effect);
+        let parent = fit.map_or(parent, |fit| parent * fit);
+        // D3DBLEND_ONE (2) and D3DBLEND_DESTALPHA (7, opaque target = 1) are additive.
+        let additive = matches!(part.adb, 2 | 7);
+        // Assassin's smoke sheets scroll off their cards. Only its flame ribbon tiles.
+        let clamp_uv = assassin && part.effect != 18756;
+        let Some(tex) = textures.get(&(part.texture as u64)) else {
+            continue;
+        };
+        let tex = worded(tex);
+        gfx.texture_size(tex);
+        let c3 = scratch.cache.entry(part.effect).or_insert_with(|| {
+            let path = objects.get(&(part.effect as u64))?;
+            let bytes = vfs.read(path)?;
+            C3::parse(&bytes).ok()
+        });
+        let Some(c3) = c3.as_ref() else {
+            continue;
+        };
+        let frames = c3
+            .motions
+            .iter()
+            .map(|m| m.frames as usize)
+            .chain(c3.ptcls.iter().map(|p| p.frames.len()))
+            .chain(c3.shapes.iter().map(|s| s.frames.len()))
+            .max()
+            .unwrap_or(1)
+            .max(1);
+        let active_ms = frames as f64 * interval;
+        let t = if repeat {
+            now % (active_ms + loop_gap)
+        } else {
+            now
+        };
+        if t < 0.0 || t >= active_ms {
+            continue;
+        }
+        let frame = (t / interval) as f32;
+        let opacity = if fade_ms > 0.0 {
+            let x = (t.min(active_ms - t) / fade_ms).min(1.0) as f32;
+            x * x * (3.0 - 2.0 * x)
+        } else {
+            1.0
+        } * alpha;
+        // The exit portal's strength was set by eye in linear light.
+        let blend = match (portal, additive) {
+            (false, _) => Blend::Raw,
+            (true, false) => Blend::Over,
+            (true, true) => Blend::Add,
+        };
+        // `fs_raw` reads the source and destination blends from red and green.
+        let (red, green) = if blend == Blend::Raw {
+            (f32::from(part.asb), f32::from(part.adb))
+        } else {
+            (1.0, 1.0)
+        };
+        let color = [red, green, 1.0, opacity];
+        let scale = if part.scale > 0.0 { part.scale } else { 1.0 } * part_scale;
+        let vp_scale = view * parent * Mat4::from_scale(scale);
+
+        // PHY meshes
+        for (i, mesh) in c3.meshes.iter().enumerate() {
+            if !mesh.visible(frame) {
                 continue;
             }
-            let frame = (t / interval) as f32;
-            let opacity = if fade_ms > 0.0 {
-                let x = (t.min(active_ms - t) / fade_ms).min(1.0) as f32;
-                x * x * (3.0 - 2.0 * x)
+            let pulse = mesh.alpha(frame).clamp(0.0, 1.0);
+            let alpha = if portal { 0.2 + 0.4 * pulse } else { pulse } * opacity;
+            if alpha <= 0.005 {
+                continue;
+            }
+            // The original counts scroll steps on through every loop (`Phy_SetStepCount`).
+            let steps = if clamp_uv {
+                frame
             } else {
-                1.0
-            } * alpha;
-            // The exit portal's strength was set by eye in linear light.
-            let blend = match (portal, additive) {
-                (false, _) => Blend::Raw,
-                (true, false) => Blend::Over,
-                (true, true) => Blend::Add,
+                (now / interval) as f32
             };
-            // `fs_raw` reads the source and destination blends from red and green.
-            let (red, green) = if blend == Blend::Raw {
-                (f32::from(part.asb), f32::from(part.adb))
-            } else {
-                (1.0, 1.0)
-            };
-            let color = [red, green, 1.0, opacity];
-            let scale = if part.scale > 0.0 { part.scale } else { 1.0 } * part_scale;
-            let vp_scale = view * parent * Mat4::from_scale(scale);
-
-            // PHY meshes
-            for (i, mesh) in c3.meshes.iter().enumerate() {
-                if !mesh.visible(frame) {
-                    continue;
+            let uv_off = mesh.tex_offset(frame, steps);
+            match c3.motions.get(i) {
+                Some(m) => {
+                    m.pose(frame, &mut scratch.bones);
+                    for b in &mut scratch.bones {
+                        *b *= mesh.initial;
+                    }
                 }
-                let pulse = mesh.alpha(frame).clamp(0.0, 1.0);
-                let alpha = if portal { 0.2 + 0.4 * pulse } else { pulse } * opacity;
-                if alpha <= 0.005 {
-                    continue;
-                }
-                // The original counts scroll steps on through every loop (`Phy_SetStepCount`).
-                let steps = if clamp_uv {
-                    frame
+                None => scratch.bones.clear(),
+            }
+            scratch.verts.clear();
+            scratch.tris.clear();
+            for v in &mesh.vertices {
+                let bone = |b: u32| scratch.bones.get(b as usize).copied().unwrap_or(mesh.initial);
+                let p = if v.weights[0] + v.weights[1] > 0.0 {
+                    let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
+                    if v.weights[1] > 0.0 {
+                        p += bone(v.bones[1]).transform_point3(v.pos) * v.weights[1];
+                    }
+                    p
                 } else {
-                    (now / interval) as f32
+                    bone(0).transform_point3(v.pos)
                 };
-                let uv_off = mesh.tex_offset(frame, steps);
-                match c3.motions.get(i) {
-                    Some(m) => {
-                        m.pose(frame, &mut self.bones);
-                        for b in &mut self.bones {
-                            *b *= mesh.initial;
-                        }
-                    }
-                    None => self.bones.clear(),
-                }
-                self.verts.clear();
-                self.tris.clear();
-                for v in &mesh.vertices {
-                    let bone = |b: u32| self.bones.get(b as usize).copied().unwrap_or(mesh.initial);
-                    let p = if v.weights[0] + v.weights[1] > 0.0 {
-                        let mut p = bone(v.bones[0]).transform_point3(v.pos) * v.weights[0];
-                        if v.weights[1] > 0.0 {
-                            p += bone(v.bones[1]).transform_point3(v.pos) * v.weights[1];
-                        }
-                        p
-                    } else {
-                        bone(0).transform_point3(v.pos)
-                    };
-                    let q = vp_scale.transform_point3(p);
-                    self.verts.push(Vertex {
-                        pos: [
-                            origin.x + (q.x + off.x) * role_scale,
-                            origin.y + (q.z + off.y) * role_scale,
-                            q.y * role_scale,
-                        ],
-                        uv: [v.uv.x + uv_off.x, v.uv.y + uv_off.y],
-                        color: [red, green, 1.0, alpha],
-                    });
-                }
-                for tri in mesh.indices.as_chunks::<3>().0 {
-                    let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
-                    let (pa, pb, pc) = (self.verts[a].pos, self.verts[b].pos, self.verts[c].pos);
-                    // `Phy_DrawNormal` culls back faces; screen Y points down so front (CCW) has area < 0.
-                    let area =
-                        (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
-                    if two_sided || mesh.two_sided || area < 0.0 {
-                        self.tris.extend([a as u32, b as u32, c as u32]);
-                    }
-                }
-                f.effect(tex, blend, clamp_uv, depth, &self.verts, &self.tris);
+                let q = vp_scale.transform_point3(p);
+                scratch.verts.push(Vertex {
+                    pos: [
+                        origin.x + (q.x + off.x) * role_scale,
+                        origin.y + (q.z + off.y) * role_scale,
+                        q.y * role_scale,
+                    ],
+                    uv: [v.uv.x + uv_off.x, v.uv.y + uv_off.y],
+                    color: [red, green, 1.0, alpha],
+                });
             }
+            for tri in mesh.indices.as_chunks::<3>().0 {
+                let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+                let (pa, pb, pc) = (
+                    scratch.verts[a].pos,
+                    scratch.verts[b].pos,
+                    scratch.verts[c].pos,
+                );
+                // `Phy_DrawNormal` culls back faces; screen Y points down so front (CCW) has area < 0.
+                let area =
+                    (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]);
+                if two_sided || mesh.two_sided || area < 0.0 {
+                    scratch.tris.extend([a as u32, b as u32, c as u32]);
+                }
+            }
+            f.effect(tex, blend, clamp_uv, depth, &scratch.verts, &scratch.tris);
+        }
 
-            // PTCL billboards
-            for ptcl in &c3.ptcls {
-                if ptcl.frames.is_empty() {
-                    continue;
+        // PTCL billboards
+        for ptcl in &c3.ptcls {
+            if ptcl.frames.is_empty() {
+                continue;
+            }
+            let index = (frame as usize) % ptcl.frames.len();
+            let pf = &ptcl.frames[index];
+            if pf.is_empty() {
+                continue;
+            }
+            let row = ptcl.row.max(1);
+            let cells = row * row;
+            let step = 1.0 / row as f32;
+            let frac = frame.fract();
+            scratch.verts.clear();
+            scratch.tris.clear();
+            for pt in pf {
+                let mut p = pt.pos + pt.dpos * frac;
+                if part.effect == VORTEX_SHURIKENS {
+                    p += (p * Vec3::new(1.0, 1.0, 0.0)).normalize_or_zero()
+                        * (50.0 * VORTEX_SPREAD * frac);
                 }
-                let index = (frame as usize) % ptcl.frames.len();
-                let pf = &ptcl.frames[index];
-                if pf.is_empty() {
-                    continue;
-                }
-                let row = ptcl.row.max(1);
-                let cells = row * row;
-                let step = 1.0 / row as f32;
-                let frac = frame.fract();
-                self.verts.clear();
-                self.tris.clear();
-                for pt in pf {
-                    let mut p = pt.pos + pt.dpos * frac;
-                    if part.effect == VORTEX_SHURIKENS {
-                        p += (p * Vec3::new(1.0, 1.0, 0.0)).normalize_or_zero()
-                            * (50.0 * VORTEX_SPREAD * frac);
-                    }
-                    let size = pt.size + pt.dsize * frac;
-                    let age = pt.age + pt.dage * frac;
-                    let q = vp_scale.transform_point3(p);
-                    // `Ptcl_Draw` turns these to the viewer about the way they fly.
-                    let up = if ptcl.along && pt.way != Vec3::ZERO {
-                        let way = vp_scale.transform_vector3(pt.way).normalize_or_zero();
-                        if way != Vec3::ZERO {
-                            Vec2::new(way.x, way.z)
-                        } else {
-                            Vec2::NEG_Y
-                        }
+                let size = pt.size + pt.dsize * frac;
+                let age = pt.age + pt.dage * frac;
+                let q = vp_scale.transform_point3(p);
+                // `Ptcl_Draw` turns these to the viewer about the way they fly.
+                let up = if ptcl.along && pt.way != Vec3::ZERO {
+                    let way = vp_scale.transform_vector3(pt.way).normalize_or_zero();
+                    if way != Vec3::ZERO {
+                        Vec2::new(way.x, way.z)
                     } else {
                         Vec2::NEG_Y
-                    };
-                    let cx = origin.x + (q.x + off.x) * role_scale;
-                    let cy = origin.y + (q.z + off.y) * role_scale;
-                    let half = size * scale.x * role_scale * 0.5;
-                    let z = q.y * role_scale;
-                    let cell = ((age * cells as f32).max(0.0) as u32).min(cells - 1);
-                    let u0 = (cell % row) as f32 * step;
-                    let v0 = (cell / row) as f32 * step;
-                    let (u1, v1) = (u0 + step, v0 + step);
-                    let base = self.verts.len() as u32;
-                    let (up, right) = (up * half, up.perp() * half);
-                    let corner = |at: Vec2, uv| Vertex {
-                        pos: [cx + at.x, cy + at.y, z],
-                        uv,
-                        color,
-                    };
-                    self.verts.extend([
-                        corner(up - right, [u0, v0]),
-                        corner(up + right, [u1, v0]),
-                        corner(right - up, [u1, v1]),
-                        corner(-up - right, [u0, v1]),
-                    ]);
-                    self.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
-                }
-                f.effect(tex, blend, clamp_uv, depth, &self.verts, &self.tris);
+                    }
+                } else {
+                    Vec2::NEG_Y
+                };
+                let cx = origin.x + (q.x + off.x) * role_scale;
+                let cy = origin.y + (q.z + off.y) * role_scale;
+                let half = size * scale.x * role_scale * 0.5;
+                let z = q.y * role_scale;
+                let cell = ((age * cells as f32).max(0.0) as u32).min(cells - 1);
+                let u0 = (cell % row) as f32 * step;
+                let v0 = (cell / row) as f32 * step;
+                let (u1, v1) = (u0 + step, v0 + step);
+                let base = scratch.verts.len() as u32;
+                let (up, right) = (up * half, up.perp() * half);
+                let corner = |at: Vec2, uv| Vertex {
+                    pos: [cx + at.x, cy + at.y, z],
+                    uv,
+                    color,
+                };
+                scratch.verts.extend([
+                    corner(up - right, [u0, v0]),
+                    corner(up + right, [u1, v0]),
+                    corner(right - up, [u1, v1]),
+                    corner(-up - right, [u0, v1]),
+                ]);
+                scratch.tris.extend([0, 1, 2, 0, 2, 3].map(|j| base + j));
             }
+            f.effect(tex, blend, clamp_uv, depth, &scratch.verts, &scratch.tris);
+        }
 
-            // SHAP + SMOT ribbons
-            for shape in &c3.shapes {
-                let n = shape.frames.len();
-                if n == 0 {
+        // SHAP + SMOT ribbons
+        for shape in &c3.shapes {
+            let n = shape.frames.len();
+            if n == 0 {
+                continue;
+            }
+            let f_idx = (frame as usize) % n;
+            let seg = shape.segment.max(1) as usize;
+            scratch.verts.clear();
+            scratch.tris.clear();
+            for line in &shape.lines {
+                if line.len() < 2 {
                     continue;
                 }
-                let f_idx = (frame as usize) % n;
-                let seg = shape.segment.max(1) as usize;
-                self.verts.clear();
-                self.tris.clear();
-                for line in &shape.lines {
-                    if line.len() < 2 {
-                        continue;
-                    }
-                    let cols = line.len();
-                    let base = self.verts.len() as u32;
-                    for s in 0..=seg {
-                        // `Shape_Draw`'s trail grows from where it starts.
-                        let m = vp_scale
-                            * shape.frames[if s as f64 <= now / interval {
-                                (f_idx + n - (s % n)) % n
-                            } else {
-                                0
-                            }];
-                        let u = s as f32 / seg as f32;
-                        for (k, &pt) in line.iter().enumerate() {
-                            let q = m.transform_point3(pt);
-                            let v = k as f32 / (cols - 1) as f32;
-                            self.verts.push(Vertex {
-                                pos: [
-                                    origin.x + (q.x + off.x) * role_scale,
-                                    origin.y + (q.z + off.y) * role_scale,
-                                    q.y * role_scale,
-                                ],
-                                uv: [u, v],
-                                color,
-                            });
-                        }
-                    }
-                    for s in 0..seg {
-                        for k in 0..cols - 1 {
-                            let a = base + (s * cols + k) as u32;
-                            let b = a + 1;
-                            let c = a + cols as u32;
-                            let d = c + 1;
-                            self.tris.extend([a, b, d, a, d, c]);
-                        }
+                let cols = line.len();
+                let base = scratch.verts.len() as u32;
+                for s in 0..=seg {
+                    // `Shape_Draw`'s trail grows from where it starts.
+                    let m = vp_scale
+                        * shape.frames[if s as f64 <= now / interval {
+                            (f_idx + n - (s % n)) % n
+                        } else {
+                            0
+                        }];
+                    let u = s as f32 / seg as f32;
+                    for (k, &pt) in line.iter().enumerate() {
+                        let q = m.transform_point3(pt);
+                        let v = k as f32 / (cols - 1) as f32;
+                        scratch.verts.push(Vertex {
+                            pos: [
+                                origin.x + (q.x + off.x) * role_scale,
+                                origin.y + (q.z + off.y) * role_scale,
+                                q.y * role_scale,
+                            ],
+                            uv: [u, v],
+                            color,
+                        });
                     }
                 }
-                f.effect(tex, blend, clamp_uv, depth, &self.verts, &self.tris);
+                for s in 0..seg {
+                    for k in 0..cols - 1 {
+                        let a = base + (s * cols + k) as u32;
+                        let b = a + 1;
+                        let c = a + cols as u32;
+                        let d = c + 1;
+                        scratch.tris.extend([a, b, d, a, d, c]);
+                    }
+                }
             }
+            f.effect(tex, blend, clamp_uv, depth, &scratch.verts, &scratch.tris);
         }
     }
 }
@@ -1096,41 +1190,62 @@ pub const SPIN_LIGHT: f32 = 3.5;
 /// Its two widest rings, which float high above the rest.
 const SPIN_RINGS: [u32; 2] = [13760, 13762];
 
-/// What fits the art of thrown blades to where `rules::skill::Blades` has them `age` ms on.
-fn blades(name: &str, part: u32, age: f64) -> Option<Mat4> {
-    if name.eq_ignore_ascii_case("cyclonehandattack") {
-        return Some(vortex_fit());
+#[derive(Clone, Copy)]
+enum BladeFit {
+    None,
+    Spin,
+    Palm,
+    Knives(Mat4),
+}
+
+impl BladeFit {
+    fn for_part(self, part: u32) -> Option<Mat4> {
+        match self {
+            Self::None => None,
+            Self::Spin => SPIN_RINGS
+                .contains(&part)
+                .then(|| Mat4::from_scale(Vec3::new(0.88, 0.88, 0.5))),
+            Self::Palm => Some(if part == PALM_SUN {
+                // The half sun on the ground lies to the hero's side: it rises where the tiger leaps.
+                Mat4::from_rotation_z(-90f32.to_radians())
+            } else {
+                Mat4::from_scale(Vec3::new(skill::TIGER_LEAP, 1.0, 1.0))
+            }),
+            Self::Knives(m) => Some(m),
+        }
     }
-    if name.eq_ignore_ascii_case("zhtx_attack") && SPIN_RINGS.contains(&part) {
-        return Some(Mat4::from_scale(Vec3::new(0.88, 0.88, 0.5)));
+}
+
+/// What fits the art of thrown blades to where `rules::skill::Blades` has them `age` ms on.
+fn blade_fit_of(name: &str, age: f64) -> BladeFit {
+    if name.eq_ignore_ascii_case("zhtx_attack") {
+        return BladeFit::Spin;
     }
     if name.eq_ignore_ascii_case("wsmhcxq_att") {
-        // The half sun on the ground lies to the hero's side: it rises where the tiger leaps.
-        return Some(if part == PALM_SUN {
-            Mat4::from_rotation_z(-90f32.to_radians())
-        } else {
-            Mat4::from_scale(Vec3::new(skill::TIGER_LEAP, 1.0, 1.0))
-        });
+        return BladeFit::Palm;
     }
-    if name.get(..10)?.eq_ignore_ascii_case("dispersion") {
+    if name.get(..10).is_some_and(|p| p.eq_ignore_ascii_case("dispersion")) {
         // Its knives come up out of the air round the hero's waist: they leave its hand instead,
         // and are as the art has them five frames on.
         let t = crate::smoothstep(0.0, 165.0, age as f32);
         let (size, high) = (0.4 + 0.6 * t, 95.0 - 25.0 * t);
-        return Some(
+        return BladeFit::Knives(
             Mat4::from_translation(Vec3::new(0.0, 0.0, 70.0 * size - high))
                 * Mat4::from_rotation_z(-6f32.to_radians())
                 * Mat4::from_scale(Vec3::splat(size)),
         );
     }
-    None
+    BladeFit::None
 }
 
 fn role_key(look: u32, action: u32, hi: u32, lo: u32) -> u64 {
     look as u64 * 10_000_000_000 + action as u64 * 1_000_000 + hi as u64 * 1_000 + lo as u64
 }
 
-fn parse_role_effects(data: &[u8]) -> HashMap<u64, (String, Vec3)> {
+fn parse_role_effects(
+    data: &[u8],
+    part_phy: &HashMap<u32, (String, String)>,
+) -> HashMap<u64, RoleEffect> {
     let mut out = HashMap::new();
     let text = String::from_utf8_lossy(data);
     for line in text.lines() {
@@ -1153,7 +1268,19 @@ fn parse_role_effects(data: &[u8]) -> HashMap<u64, (String, Vec3)> {
                 .map_or(1.0, |v| v / 100.0)
         };
         let scale = Vec3::new(s(parts.next()), s(parts.next()), s(parts.next()));
-        out.insert(role_key(look, action, hi, lo), (name, scale));
+        let attach = name
+            .strip_prefix("_p_")
+            .and_then(|s| s.split_once('_'))
+            .and_then(|(id, _)| id.parse().ok())
+            .and_then(|id| part_phy.get(&id).cloned());
+        out.insert(
+            role_key(look, action, hi, lo),
+            RoleEffect {
+                name,
+                scale,
+                attach,
+            },
+        );
     }
     out
 }

@@ -3506,11 +3506,33 @@ impl Ui {
 
     /// Puts each key's spell on it: of several, the one chosen, else the weapon's own.
     pub(crate) fn fit_row(&mut self, skills: &[Skill]) {
+        let mut chosen = [false; QUICK];
+        let mut best = [None::<(u32, bool)>; QUICK];
+        let mut fallback = [None::<u32>; QUICK];
+        for s in skills {
+            let Some(m) = self.magics.get(&s.id) else {
+                continue;
+            };
+            let Some(k) = m.key.filter(|&k| k < QUICK && !m.passive()) else {
+                continue;
+            };
+            fallback[k] = Some(s.id);
+            if m.held(self.inv.hands()) {
+                if self.choice[k] == Some(s.id) {
+                    chosen[k] = true;
+                }
+                let needs = m.weapon != 0;
+                if best[k].is_none_or(|(_, prev)| needs >= prev) {
+                    best[k] = Some((s.id, needs));
+                }
+            }
+        }
         for k in 0..QUICK {
-            let ready = self.keyed(skills, k);
-            self.quick[k] = self.choice[k]
-                .filter(|id| ready.contains(id))
-                .or_else(|| (ready.iter().copied()).max_by_key(|id| self.magics[id].weapon != 0));
+            self.quick[k] = if chosen[k] {
+                self.choice[k]
+            } else {
+                best[k].map(|(id, _)| id).or(fallback[k])
+            };
         }
     }
 
@@ -3602,6 +3624,13 @@ impl Ui {
 
     /// Three skills have the revive button for a picture; `CDlgXp`'s is their own.
     fn spell_picture(&self, id: u32) -> Option<&str> {
+        fn format_key<'a>(buf: &'a mut [u8; 32], prefix: &str, id: u32) -> &'a str {
+            use std::io::Write;
+            let mut cursor = std::io::Cursor::new(&mut buf[..]);
+            let _ = write!(cursor, "{prefix}{id}");
+            let len = cursor.position() as usize;
+            std::str::from_utf8(&buf[..len]).unwrap_or_default()
+        }
         let id = if id == crate::skill::SUPER_WHIRL {
             crate::skill::WHIRL_ID
         } else {
@@ -3610,9 +3639,14 @@ impl Ui {
         if let Some((_, path)) = crate::skill::PICTURES.iter().find(|p| p.0 == id) {
             return Some(path);
         }
-        self.picture(&Magic::icon(id), 0)
-            .filter(|path| !path.to_ascii_lowercase().ends_with("relive01.dds"))
-            .or_else(|| self.picture(&Magic::xp_icon(id), 0))
+        let mut buf = [0u8; 32];
+        let relive = |path: &&str| {
+            path.len() >= 12
+                && path.as_bytes()[path.len() - 12..].eq_ignore_ascii_case(b"relive01.dds")
+        };
+        self.picture(format_key(&mut buf, "magicskilltype", id), 0)
+            .filter(|path| !relive(path))
+            .or_else(|| self.picture(format_key(&mut buf, "xpskilltype", id), 0))
     }
 
     /// Spell `id` has gone off, and can go again at `ready`.

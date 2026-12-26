@@ -276,7 +276,7 @@ struct Cast {
     /// Whom its `Role3DEffectOfTarget` plays on, from when.
     struck: Vec<(Option<Target>, f64)>,
     /// Set for a bolt, which strikes only the one it flies to.
-    damage: Option<()>,
+    bolt: bool,
     /// How many more times it lands, a second apart (Dagger Storm, Cannon Barrage, Shuriken Vortex).
     pulses: u32,
     /// When the current pulse began (used to replay Shuriken Vortex's terrain burst each pulse).
@@ -288,8 +288,8 @@ struct Cast {
 }
 
 impl Cast {
-    fn ground_age(&self, art: &skill::Art, now: f64) -> f64 {
-        now - self.start - art.intone_ms - self.flight
+    fn ground_age(&self, rank: &skill::Rank, now: f64) -> f64 {
+        now - self.start - rank.intone - self.flight
     }
 
     fn forward_angle(&self) -> f32 {
@@ -333,7 +333,7 @@ impl Cast {
             wounded: false,
             arrows: Vec::new(),
             struck: Vec::new(),
-            damage: None,
+            bolt: false,
             pulses: 1,
             pulse_at: start,
             dest: None,
@@ -1735,6 +1735,19 @@ impl Game {
         units.filter_map(move |u| Some((u, self.hostile(u, meant)?)))
     }
 
+    /// Whether `target` is a living foe the hero may attack now, a guard if `meant`.
+    fn target_hostile(&self, target: Target, meant: bool) -> bool {
+        match target {
+            Target::Monster(i) => self
+                .monsters
+                .get(i)
+                .is_some_and(|m| m.alive() && self.may_attack_monster(m, meant)),
+            Target::Peer(id) => self
+                .peer(id)
+                .is_some_and(|p| !p.hero.dead() && self.may_attack(p)),
+        }
+    }
+
     /// The foe under a world point that the hero may attack, guards if `meant`.
     fn hostile_at(&self, p: Vec2, meant: bool) -> Option<Target> {
         let unit = self.unit_at(p, |u| self.hostile(u, meant).is_some())?;
@@ -1806,10 +1819,9 @@ impl Game {
     }
 
     /// What it reaches with a blow, with the tree's range.
-    fn attack_range(&self, bow: Option<u32>, ammo: Option<Stack>) -> i32 {
+    fn attack_range(&self, bow: Option<u32>, ammo: Option<Stack>, reach_bonus: i32) -> i32 {
         let ammo = bow.and(ammo).map(|s| s.id);
-        rules::gear::attack_range(self.ui.inv.worn(Gear::Right), ammo)
-            + self.hero.tree.gifts(self.ui.worn_items()).reach()
+        rules::gear::attack_range(self.ui.inv.worn(Gear::Right), ammo) + reach_bonus
     }
 
     fn bow(&self) -> Option<u32> {
@@ -1890,17 +1902,19 @@ impl Game {
         if self.hero.vortex(now) {
             return false;
         }
+        let reach_bonus = self.hero.tree.gifts(self.ui.worn_items()).reach();
         let range = if let Some(reach) = self.fatal(now) {
             reach
         } else if let Some(knife) = self.shooter().filter(|&id| !is_bow(id)) {
-            self.attack_range(Some(knife), Some(stack(knife, 1)))
+            self.attack_range(Some(knife), Some(stack(knife, 1)), reach_bonus)
         } else if let Some(bow) = self.bow() {
             let Some(ammo) = self.ui.available_arrows(&self.hero) else {
                 return false;
             };
-            self.attack_range(Some(bow), Some(ammo))
+            self.attack_range(Some(bow), Some(ammo), reach_bonus)
         } else {
-            self.attack_range(None, None).max(MELEE_TARGET_RANGE)
+            self.attack_range(None, None, reach_bonus)
+                .max(MELEE_TARGET_RANGE)
         };
         let monsters = (self.monsters.iter().enumerate())
             .filter(|(_, m)| m.alive() && self.may_attack_monster(m, self.meant_guards))
@@ -2038,7 +2052,7 @@ impl Game {
         else {
             return false;
         };
-        let cooldown = rank.art.cooldown;
+        let cooldown = rank.cooldown;
         let far = (shadow - self.hero.cell).abs().max_element() > skill::SHADOW_REACH;
         if far || self.status.held(now) || now < self.next_cast || self.hero.dead() {
             return true;
@@ -2255,8 +2269,8 @@ impl Game {
         else {
             return;
         };
-        let flight = art.flight_ms(magic.represent, to.distance(self.hero.pos));
-        let (mut action, mut cooldown) = (art.action, art.cooldown);
+        let flight = rank.flight_ms(magic.represent, to.distance(self.hero.pos));
+        let (mut action, mut cooldown) = (art.action, rank.cooldown);
         let mut root = skill::root_ms(id, magic.sort, magic.represent, rank.numbers);
         if magic.sort == skill::VORTEX {
             action = 0;
@@ -2553,14 +2567,14 @@ impl Game {
                 continue;
             };
             let delta = at.0 - from.0;
-            let art = &self.ui.magics[&id].ranks[level].art;
-            let flight = art.flight_ms(represent, delta.length());
+            let rank = &self.ui.magics[&id].ranks[level];
+            let flight = rank.flight_ms(represent, delta.length());
             self.casts.push(Cast {
                 facing: role::facing(delta),
                 flight,
                 land: start + flight,
                 wound: start + flight,
-                damage: Some(()),
+                bolt: true,
                 ..Cast::new(id, level, Aim::Role(target), from, start)
             });
             from = at;
@@ -2650,8 +2664,8 @@ impl Game {
         if cast.wounded {
             return;
         }
-        let art = &self.ui.magics[&cast.id].ranks[cast.level].art;
-        let age = cast.ground_age(art, now);
+        let rank = &self.ui.magics[&cast.id].ranks[cast.level];
+        let age = cast.ground_age(rank, now);
         let front = skill::flurry_front(age);
         let back = cast.front;
         if front < 0.0 || front <= back {
@@ -2672,7 +2686,7 @@ impl Game {
             .map(|(hit, _, _)| hit)
             .collect();
         if back < 0.0 {
-            self.sound.impact(&self.vfs, &art.sound, now);
+            self.sound.impact(&self.vfs, &rank.art.sound, now);
         }
         self.casts[c].front = front;
         self.casts[c].strike(hits, now);
@@ -2827,7 +2841,7 @@ impl Game {
         let ready: Vec<_> = (cast.line.iter())
             .filter(|&&(t, along)| age >= front(along) + impact_ms && !cast.has_struck(t))
             .map(|&(t, _)| t)
-            .filter(|&t| self.hostiles(self.spell_guards).any(|(h, ..)| h == t))
+            .filter(|&t| self.target_hostile(t, self.spell_guards))
             .collect();
         self.casts[c].strike(ready, now);
         if age >= front(reach) + impact_ms + 50.0 {
@@ -2929,9 +2943,9 @@ impl Game {
                 .iter()
                 .filter(|c| c.replay.is_none_or(|by| by == me))
                 .map(|c| {
-                    let rank = &self.ui.magics[&c.id].ranks[c.level];
-                    if rank.art.quake > 0 {
-                        quake(at - c.start - c.flight, rank.art.shake)
+                    let magic = &self.ui.magics[&c.id];
+                    if magic.ranks[c.level].art.quake > 0 {
+                        quake(at - c.start - c.flight, magic.shake)
                     } else {
                         0.0
                     }
@@ -2944,27 +2958,26 @@ impl Game {
         self.hero.spin = None;
         for c in 0..self.casts.len() {
             let cast = &self.casts[c];
-            let rank = &self.ui.magics[&cast.id].ranks[cast.level];
-            let age = now - cast.start - rank.art.intone_ms - cast.flight;
             if let Some(by) = cast.replay {
-                if self.ui.magics[&cast.id].sort == skill::VORTEX {
+                let magic = &self.ui.magics[&cast.id];
+                let rank = &magic.ranks[cast.level];
+                let age = now - cast.start - rank.intone - cast.flight;
+                if magic.sort == skill::VORTEX {
                     let gap = f64::from(rank.step_secs.max(1)) * 1000.0;
                     let first = gap * 0.5;
                     if let Some(p) = self.online.peers.iter_mut().find(|p| p.id == by) {
                         p.hero.spin = Some(vortex_spin(by, age - first, gap));
-                    }
-                    if age >= first
-                        && age < f64::from(rank.times.max(1)) * gap
-                        && let Some(p) = self.online.peers.iter().find(|p| p.id == by)
-                    {
-                        let pulse_at = cast.start + first + ((age - first) / gap).floor() * gap;
-                        let cast = &mut self.casts[c];
-                        if !cast.pulse_at.is_finite() || pulse_at > cast.pulse_at {
-                            cast.from = p.hero.pos;
-                            cast.lift = p.hero.lift();
-                            cast.pulse_at = pulse_at;
-                            let throw = ((age - first) / gap) as u32;
-                            cast.turn(skill::vortex_turn(by, throw));
+                        if age >= first && age < f64::from(rank.times.max(1)) * gap {
+                            let pulse_at =
+                                cast.start + first + ((age - first) / gap).floor() * gap;
+                            let cast = &mut self.casts[c];
+                            if !cast.pulse_at.is_finite() || pulse_at > cast.pulse_at {
+                                cast.from = p.hero.pos;
+                                cast.lift = p.hero.lift();
+                                cast.pulse_at = pulse_at;
+                                let throw = ((age - first) / gap) as u32;
+                                cast.turn(skill::vortex_turn(by, throw));
+                            }
                         }
                     }
                 }
@@ -2983,7 +2996,9 @@ impl Game {
                 }
                 continue;
             }
-            let cast = &self.casts[c];
+            if cast.wounded {
+                continue;
+            }
             let (id, level, aim, from, dest) =
                 (cast.id, cast.level, cast.aim, cast.from, cast.dest);
             let (land, wound) = (cast.land, cast.wound);
@@ -2995,12 +3010,9 @@ impl Game {
                 (magic.sort, rank.power, rank.range, rank.weapon_share());
             if sort == skill::VORTEX {
                 let gap = f64::from(rank.step_secs.max(1)) * 1000.0;
-                let cast = &self.casts[c];
-                if !cast.wounded {
-                    let throw = rank.times.max(1) - cast.pulses;
-                    let age = f64::from(throw) * gap + now - cast.land;
-                    self.hero.spin = Some(vortex_spin(self.online.id, age, gap));
-                }
+                let throw = rank.times.max(1) - cast.pulses;
+                let age = f64::from(throw) * gap + now - cast.land;
+                self.hero.spin = Some(vortex_spin(self.online.id, age, gap));
                 self.vortex_hits(c, now, gap);
                 continue;
             }
@@ -3013,7 +3025,7 @@ impl Game {
                 skill::CROSS,
             ];
             if blown.contains(&sort) {
-                if !self.casts[c].wounded && now >= self.casts[c].pulse_at {
+                if now >= self.casts[c].pulse_at {
                     if self.casts[c].front < 0.0 {
                         let sound = rank.art.sound.clone();
                         self.sound.impact(&self.vfs, &sound, now);
@@ -3030,7 +3042,7 @@ impl Game {
             }
             // Whom these reach the server says.
             if skill::untold(sort) {
-                if !self.casts[c].wounded && now >= land {
+                if now >= land {
                     self.casts[c].finish(now);
                 }
                 continue;
@@ -3043,12 +3055,11 @@ impl Game {
                 self.line_hits(c, now, reach);
                 continue;
             }
-            let rank = &self.ui.magics[&id].ranks[level];
-            let pulse_delay = rank.art.trace_delay;
+            let pulse_delay = rank.trace_delay;
             let (chance, secs, times) = (rank.percent, rank.step_secs, rank.times);
             let step = f64::from(secs) * 1000.0;
             let sound = rank.art.sound.clone();
-            let volley = self.ui.magics[&id].represent == skill::VOLLEY;
+            let volley = magic.represent == skill::VOLLEY;
             for mut arrow in std::mem::take(&mut self.casts[c].arrows) {
                 let Some((pos, lift)) = self.target_point(arrow.target) else {
                     if volley && !arrow.launched {
@@ -3079,7 +3090,7 @@ impl Game {
                 }
             }
             if self.casts[c].targets.is_none() && now >= land {
-                let bolt = self.casts[c].damage.is_some();
+                let bolt = self.casts[c].bolt;
                 let direct = || {
                     let alive = |&target: &Target| self.target_alive(target);
                     aim.target().filter(alive).into_iter().collect()
@@ -3164,11 +3175,11 @@ impl Game {
                 }
                 self.casts[c].targets = Some(targets);
             }
-            if self.casts[c].wounded || now < wound || !self.casts[c].arrows.is_empty() {
+            if now < wound || !self.casts[c].arrows.is_empty() {
                 continue;
             }
             self.casts[c].wounded = true;
-            for target in self.casts[c].targets.clone().unwrap_or_default() {
+            for target in self.casts[c].targets.take().unwrap_or_default() {
                 match (target, sort) {
                     (None, skill::STATUS) if id == skill::REFLECT_ID => {
                         self.status.reflect = share.map(|share| (share, now + step));
@@ -3179,8 +3190,6 @@ impl Game {
                     (None, skill::STATUS) if skill::buffs(id) => {
                         let share = share.unwrap_or(power);
                         self.status.give_buff(id, share, now + step);
-                        let haste = (self.status.haste_until, self.status.haste_scale);
-                        (self.hero.haste_until, self.hero.haste_scale) = haste;
                     }
                     (None, skill::STATUS | skill::OBLIVION | skill::SHIELD_BLOCK) => {}
                     (None, skill::SERENITY | skill::DISPEL) => self.status.cleanse(),
@@ -3559,8 +3568,8 @@ impl Game {
         {
             self.follow_ride(now);
         }
-        self.hero.pace =
-            (self.hero.tree.gifts(self.ui.worn_items()).pace() * self.status.slow(now)) as f32;
+        let gifts = self.hero.tree.gifts(self.ui.worn_items());
+        self.hero.pace = (gifts.pace() * self.status.slow(now)) as f32;
         for m in &mut self.monsters {
             m.update(now, &self.world, &self.vfs, &self.db);
         }
@@ -3573,7 +3582,7 @@ impl Game {
             Some(_) if self.attack_target().is_some() => self.ui.ready_arrows(&self.hero),
             _ => self.ui.inv.arrows(),
         };
-        let range = self.attack_range(bow, ammo);
+        let range = self.attack_range(bow, ammo, gifts.reach());
         let mut chase = None;
         let mut onward = None;
         if let Some((id, aim)) = self.spell {
@@ -3787,7 +3796,9 @@ impl Game {
             .retain(|(_, _, at, life, _)| now < at + life);
         self.refresh_shadow(now);
         for m in &mut self.monsters {
-            m.poisoned(now);
+            if m.poison.is_some() {
+                m.poisoned(now);
+            }
         }
         if !self.hero.airborne()
             && let Some(action) = self.landing_action.take()
@@ -4570,38 +4581,42 @@ impl Game {
                 self.effects.prepare(gfx, trail);
             }
         }
-        let arrow_draw: Vec<_> = flying
-            .filter_map(|arrow| {
-                if !arrow.launched || now < arrow.release {
-                    return None;
-                }
-                let (target, lift) = if arrow.target == Target::Peer(self.online.id) {
-                    (self.hero.pos, self.hero.lift())
-                } else {
-                    arrow.target.point(&self.monsters, &self.online.peers)?
-                };
-                let to = arrow_destination(target, lift);
-                let (pos, progress) = arrow.flight(to, now);
-                if progress >= 1.0 {
-                    return None;
-                }
-                let ground = arrow.from.lerp(target, progress.min(1.0));
-                let cell = w.world_to_cell(ground);
-                let slot = bases.len();
-                bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
-                Some((
-                    slot,
-                    arrow,
-                    pos,
-                    role::facing(to - arrow.origin),
-                    gfx::ground_depth(ground, ground.y - pos.y),
-                ))
-            })
-            .collect();
+        enum DrawExtra<'a> {
+            Arrow(&'a Arrow, Vec2, f32, f32),
+            Storm(&'a str, Vec2, f64),
+            Ground(&'a str, Vec2, f32, f64, f32),
+            Placed(&'a Placed),
+        }
+        let extra_start = bases.len();
+        let mut extras: Vec<DrawExtra<'_>> = Vec::new();
+        for arrow in flying {
+            if !arrow.launched || now < arrow.release {
+                continue;
+            }
+            let Some((target, lift)) = (if arrow.target == Target::Peer(self.online.id) {
+                Some((self.hero.pos, self.hero.lift()))
+            } else {
+                arrow.target.point(&self.monsters, &self.online.peers)
+            }) else {
+                continue;
+            };
+            let to = arrow_destination(target, lift);
+            let (pos, progress) = arrow.flight(to, now);
+            if progress >= 1.0 {
+                continue;
+            }
+            let ground = arrow.from.lerp(target, progress.min(1.0));
+            let cell = w.world_to_cell(ground);
+            bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
+            extras.push(DrawExtra::Arrow(
+                arrow,
+                pos,
+                role::facing(to - arrow.origin),
+                gfx::ground_depth(ground, ground.y - pos.y),
+            ));
+        }
         let mut cast_fx = Vec::new();
         let mut traces = Vec::new();
-        let mut grounds = Vec::new();
-        let mut storms = Vec::new();
         // Ground effects with the cell they stand on, to draw after the roles they wrap.
         let mut wraps: Vec<(usize, IVec2, i32)> = Vec::new();
         for &(name, at, since) in &self.puffs {
@@ -4609,10 +4624,9 @@ impl Game {
             let at = at - Vec2::Y * w.stacked(cell) as f32;
             wraps.push((bases.len(), cell, WRAP_CELLS));
             let depth = gfx::ground_depth(at, 0.0);
-            grounds.push((bases.len(), name, at, 0.0, now - since, depth));
+            extras.push(DrawExtra::Ground(name, at, 0.0, now - since, depth));
             bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
         }
-        let mut set = Vec::new();
         for placed in &self.placed {
             if placed.skill == skill::SHIELD_WALL {
                 let age = (now - placed.since).min(SHIELD_HELD_MS);
@@ -4621,11 +4635,11 @@ impl Game {
                     let at = pos - Vec2::Y * w.stacked(cell) as f32;
                     wraps.push((bases.len(), cell, 1));
                     let depth = gfx::ground_depth(pos, 0.0);
-                    grounds.push((bases.len(), SHIELD, at, 0.0, age, depth));
+                    extras.push(DrawExtra::Ground(SHIELD, at, 0.0, age, depth));
                     bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                 }
             } else {
-                set.push((bases.len(), placed));
+                extras.push(DrawExtra::Placed(placed));
                 bases.push(world::Base::new(placed.cell.x, placed.cell.y, (1, 1)));
             }
         }
@@ -4633,7 +4647,8 @@ impl Game {
             let Some(magic) = self.ui.magics.get(&cast.id) else {
                 continue;
             };
-            let art = &magic.ranks[cast.level].art;
+            let rank = &magic.ranks[cast.level];
+            let art = &rank.art;
             // Warm upcoming trace/terrain/target textures while intone/flight runs.
             for name in [
                 art.trace_effect.as_str(),
@@ -4662,20 +4677,20 @@ impl Game {
                 continue;
             };
             let to = target - Vec2::new(0.0, lift);
-            let intone_ms = art.intone_ms;
+            let intone_ms = rank.intone;
             if cast.id == skill::FLAME_STEP {
                 // The ground it left burns on, a ring of fire for each time it hits.
                 let cell = w.world_to_cell(cast.from);
-                for ring in 0..magic.ranks[cast.level].times {
+                for ring in 0..rank.times {
                     let age = age - f64::from(ring) * 1000.0;
                     if (0.0..1500.0).contains(&age) {
                         wraps.push((bases.len(), cell, WRAP_CELLS));
-                        storms.push((bases.len(), FLAMES, cast.from, age));
+                        extras.push(DrawExtra::Storm(FLAMES, cast.from, age));
                         bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                     }
                 }
             }
-            if cast.damage.is_none() {
+            if !cast.bolt {
                 if magic.sort != skill::STORM && (age < intone_ms || intone_ms == 0.0) {
                     cast_fx.push((
                         caster,
@@ -4712,8 +4727,7 @@ impl Game {
                     let cell = w.world_to_cell(from);
                     let at = from - Vec2::new(0.0, lift);
                     wraps.push((bases.len(), cell, WRAP_CELLS));
-                    grounds.push((
-                        bases.len(),
+                    extras.push(DrawExtra::Ground(
                         effect,
                         at,
                         angle,
@@ -4732,7 +4746,7 @@ impl Game {
                         _ => (art.caster_effect.as_str(), 0.0, 0.0),
                     };
                     let wide = if magic.sort == skill::DRAGON_WHIRL {
-                        magic.ranks[cast.level].range as f32 / effect::SPIN_LIGHT
+                        rank.range as f32 / effect::SPIN_LIGHT
                     } else {
                         1.0
                     };
@@ -4740,7 +4754,7 @@ impl Game {
                 }
             }
             let lead = if magic.represent == skill::THROWN {
-                art.trace_delay
+                rank.trace_delay
             } else {
                 0.0
             };
@@ -4757,8 +4771,7 @@ impl Game {
                 }
                 .unwrap_or(614010);
                 let models = self.effects.cross_swords(weapon);
-                let elapsed = age - intone_ms - art.trace_delay;
-                let rank = &magic.ranks[cast.level];
+                let elapsed = age - intone_ms - rank.trace_delay;
                 if let Some(blades) = skill::blades(magic.sort, rank.distance, rank.range)
                     && elapsed < blades.ms()
                 {
@@ -4804,7 +4817,7 @@ impl Game {
                 }
                 let from = cast.from - Vec2::new(0.0, cast.lift + high);
                 let to = to - Vec2::new(0.0, low);
-                let progress = art.progress(magic.represent, flown, cast.flight - lead);
+                let progress = rank.progress(magic.represent, flown, cast.flight - lead);
                 let mut at = from.lerp(to, progress);
                 if art.trace_parabola {
                     let peak = (from.distance(to) * 0.35).clamp(45.0, 140.0);
@@ -4827,15 +4840,14 @@ impl Game {
             if !terrain.is_empty() && landed >= 0.0 {
                 if magic.sort == skill::DANCE {
                     self.effects.prepare(gfx, "Evendanceapp");
-                    let gap = art.trace_delay.max(1.0);
+                    let gap = rank.trace_delay.max(1.0);
                     let (from, aim) = (w.cell_at(cast.from), w.cell_at(target));
-                    let waves = magic.ranks[cast.level].times.max(1);
+                    let waves = rank.times.max(1);
                     let facing = cast.forward_angle();
                     let mut lay = |name, pos: Vec2, age: f64| {
                         if age >= 0.0 {
                             let cell = w.world_to_cell(pos);
-                            grounds.push((
-                                bases.len(),
+                            extras.push(DrawExtra::Ground(
                                 name,
                                 pos,
                                 facing,
@@ -4864,7 +4876,7 @@ impl Game {
                     {
                         let cell = at.round().as_ivec2();
                         wraps.push((bases.len(), cell, WRAP_CELLS));
-                        storms.push((bases.len(), art.terrain_effect(), to, landed));
+                        extras.push(DrawExtra::Storm(art.terrain_effect(), to, landed));
                         bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                     }
                 } else {
@@ -4875,7 +4887,6 @@ impl Game {
                         landed
                     };
                     // Thrown blades fly past roles all the way.
-                    let rank = &magic.ranks[cast.level];
                     let wrap = match magic.sort {
                         skill::WAVE => rank.distance,
                         skill::VORTEX => rank.range,
@@ -4885,8 +4896,7 @@ impl Game {
                         if age >= 0.0 {
                             let cell = w.world_to_cell(pos);
                             wraps.push((bases.len(), cell, wrap));
-                            grounds.push((
-                                bases.len(),
+                            extras.push(DrawExtra::Ground(
                                 name,
                                 pos,
                                 facing,
@@ -4902,7 +4912,7 @@ impl Game {
                         // its flowers as laid. The art is flat, so it faces the viewer: FastBlade's
                         // beams stand upright, ScentSword's swords lean `\` and flip to lean across.
                         let dir = (w.cell_at(target) - w.cell_at(cast.from)).normalize_or_zero();
-                        let reach = magic.ranks[cast.level].range.max(4) as f32;
+                        let reach = rank.range.max(4) as f32;
                         let far = terrain
                             .iter()
                             .filter(|u| !u.flower())
@@ -4981,14 +4991,13 @@ impl Game {
             if magic.sort == skill::SKILL_SHOT {
                 // Its art is the client's tornado on whom it hit; here it goes the way itself.
                 let along = (landed / skill::SHOT_CELL_MS) as f32;
-                let reach = magic.ranks[cast.level].distance as f32;
+                let reach = rank.distance as f32;
                 if (0.0..reach).contains(&along) {
                     let dir = (w.cell_at(target) - w.cell_at(cast.from)).normalize_or_zero();
                     let pos = cast.from + rules::geo::screen(dir * along);
                     let cell = w.world_to_cell(pos);
                     wraps.push((bases.len(), cell, WRAP_CELLS));
-                    grounds.push((
-                        bases.len(),
+                    extras.push(DrawExtra::Ground(
                         art.target_effect.as_str(),
                         pos,
                         0.0,
@@ -5012,6 +5021,7 @@ impl Game {
                 ));
             }
         }
+        let extra_end = extra_start + extras.len();
         let (fx, vfs, icons) = (&mut self.effects, &self.vfs, &self.map_icons);
         for (target, name, at) in &self.hit_fx {
             cast_fx.push((*target, name.as_str(), 0.0, now - *at, false, 0.0, 1.0));
@@ -5027,16 +5037,24 @@ impl Game {
                 bases.len() - 1
             }));
         }
+        let mut role_head = vec![usize::MAX; bases.len()];
+        let mut role_next = vec![usize::MAX; roles.len()];
+        for (r, &slot) in slots.iter().enumerate().rev() {
+            role_next[r] = role_head[slot];
+            role_head[slot] = r;
+        }
         let mut order = world::order(&bases);
         let deck = |i: usize| visible.get(i).is_some_and(|s| s.deck);
         order.sort_by_key(|&i| !deck(i));
         let decks = order.partition_point(|&i| deck(i));
-        let role_cells: Vec<(usize, IVec2)> = slots
-            .iter()
-            .zip(&roles)
-            .map(|(&slot, &(c, _))| (slot, c))
-            .collect();
-        wrap_roles(&mut order, &wraps, &role_cells);
+        if !wraps.is_empty() {
+            let role_cells: Vec<(usize, IVec2)> = slots
+                .iter()
+                .zip(&roles)
+                .map(|(&slot, &(c, _))| (slot, c))
+                .collect();
+            wrap_roles(&mut order, &wraps, &role_cells);
+        }
         let outline = |f: &mut gfx::Frame, first, unit| {
             if let Some((hovered, foe)) = outline
                 && hovered == unit
@@ -5154,52 +5172,66 @@ impl Game {
                 {
                     f.clip_effect(first, |p| 43.0 - (p - e.pos).dot(Vec2::new(1.0, 0.04)));
                 }
-            } else if let Some(&(_, arrow, pos, angle, depth)) =
-                arrow_draw.iter().find(|a| a.0 == i)
-            {
-                let age = now - arrow.release;
-                for name in
-                    std::iter::once(arrow.art.model.as_str()).chain(arrow.art.trail.as_deref())
-                {
-                    // ProcessArrow creates a small C3DMapSimpleObj, drawn at 65%.
-                    fx.draw_attached(
-                        vfs,
-                        gfx,
-                        f,
-                        name,
-                        Vec3::ONE,
-                        Mat4::IDENTITY,
-                        angle,
-                        pos,
-                        0.65,
-                        Some(depth),
-                        age,
-                    );
-                }
-            } else if let Some(&(_, name, pos, age)) = storms.iter().find(|storm| storm.0 == i) {
-                fx.draw(
-                    vfs,
-                    gfx,
-                    f,
-                    name,
-                    pos,
-                    Some(gfx::ground_depth(pos, 0.0)),
-                    age,
-                );
-            } else if let Some(&(_, name, pos, facing, age, depth)) =
-                grounds.iter().find(|g| g.0 == i)
-            {
-                fx.draw_once(vfs, gfx, f, name, pos, facing, Some(depth), age, 0.0, 1.0);
-            } else if let Some((_, placed)) = set.iter().find(|s| s.0 == i) {
-                Self::draw_placed(icons, w, gfx, f, placed);
-            } else if i >= item_start && i < item_start + free_items.len() {
+            } else if i >= item_start && i < extra_start {
                 let g = free_items[i - item_start];
                 Self::draw_ground_item(icons, fx, vfs, w, gfx, f, g, now);
-            }
-            for (&slot, &(_, role)) in slots.iter().zip(&roles) {
-                if slot != i {
-                    continue;
+            } else if i >= extra_start && i < extra_end {
+                match &extras[i - extra_start] {
+                    DrawExtra::Arrow(arrow, pos, angle, depth) => {
+                        let age = now - arrow.release;
+                        for name in std::iter::once(arrow.art.model.as_str())
+                            .chain(arrow.art.trail.as_deref())
+                        {
+                            // ProcessArrow creates a small C3DMapSimpleObj, drawn at 65%.
+                            fx.draw_attached(
+                                vfs,
+                                gfx,
+                                f,
+                                name,
+                                Vec3::ONE,
+                                Mat4::IDENTITY,
+                                *angle,
+                                *pos,
+                                0.65,
+                                Some(*depth),
+                                age,
+                            );
+                        }
+                    }
+                    DrawExtra::Storm(name, pos, age) => {
+                        fx.draw(
+                            vfs,
+                            gfx,
+                            f,
+                            name,
+                            *pos,
+                            Some(gfx::ground_depth(*pos, 0.0)),
+                            *age,
+                        );
+                    }
+                    DrawExtra::Ground(name, pos, facing, age, depth) => {
+                        fx.draw_once(
+                            vfs,
+                            gfx,
+                            f,
+                            name,
+                            *pos,
+                            *facing,
+                            Some(*depth),
+                            *age,
+                            0.0,
+                            1.0,
+                        );
+                    }
+                    DrawExtra::Placed(placed) => {
+                        Self::draw_placed(icons, w, gfx, f, placed);
+                    }
                 }
+            }
+            let mut r = role_head[i];
+            while r != usize::MAX {
+                let (_, role) = roles[r];
+                r = role_next[r];
                 match role {
                     Role::Hero | Role::Peer(_) => {
                         let (unit, numbers) = match role {
@@ -5207,40 +5239,37 @@ impl Game {
                             _ => (Unit::Hero, &self.hero_numbers),
                         };
                         let flare = zoomnum::flare(numbers, now);
-                        let (id, hero, model, effects, target_filter, hull_out, extra_fx) =
-                            match role {
-                                Role::Hero => {
-                                    for g in &hero_items {
-                                        Self::draw_ground_item(icons, fx, vfs, w, gfx, f, g, now);
-                                    }
-                                    let mut eff = net::Effects::at(&self.status, now);
-                                    eff.ult = self.status.ult.map(|ult| ult.id);
-                                    eff.shackled &= self.hero.dead();
-                                    (
-                                        self.online.id,
-                                        &mut self.hero,
-                                        &mut self.model,
-                                        eff,
-                                        None,
-                                        &mut self.hero_hull,
-                                        &[][..],
-                                    )
+                        let (id, hero, model, effects, target_filter, hull_out) = match role {
+                            Role::Hero => {
+                                for g in &hero_items {
+                                    Self::draw_ground_item(icons, fx, vfs, w, gfx, f, g, now);
                                 }
-                                Role::Peer(i) => {
-                                    let p = &mut self.online.peers[i];
-                                    let eff = p.hero.effects;
-                                    (
-                                        p.id,
-                                        &mut p.hero,
-                                        &mut p.model,
-                                        eff,
-                                        Some(Target::Peer(p.id)),
-                                        &mut p.hull,
-                                        p.fx.as_slice(),
-                                    )
-                                }
-                                _ => unreachable!(),
-                            };
+                                let mut eff = net::Effects::at(&self.status, now);
+                                eff.ult = self.status.ult.map(|ult| ult.id);
+                                eff.shackled &= self.hero.dead();
+                                (
+                                    self.online.id,
+                                    &mut self.hero,
+                                    &mut self.model,
+                                    eff,
+                                    None,
+                                    &mut self.hero_hull,
+                                )
+                            }
+                            Role::Peer(i) => {
+                                let p = &mut self.online.peers[i];
+                                let eff = p.hero.effects;
+                                (
+                                    p.id,
+                                    &mut p.hero,
+                                    &mut p.model,
+                                    eff,
+                                    Some(Target::Peer(p.id)),
+                                    &mut p.hull,
+                                )
+                            }
+                            _ => unreachable!(),
+                        };
                         let (cell, dead) = (hero.cell, hero.dead());
                         let (model, mut pose) = hero.draw_pose(now, model, &self.db, w);
                         let first = f.counts().0;
@@ -5279,51 +5308,39 @@ impl Game {
                             fx.draw(vfs, gfx, f, name, at, depth, now);
                         }
                         draw_status(fx, vfs, gfx, f, at, layer, effects, now);
-                        for (_, name, angle, age, repeat, fade, wide) in
-                            cast_fx.iter().filter(|fx| fx.0 == target_filter)
-                        {
-                            if *repeat {
-                                fx.draw_attached(
-                                    vfs,
-                                    gfx,
-                                    f,
-                                    name,
-                                    Vec3::ONE,
-                                    Mat4::IDENTITY,
-                                    *angle,
-                                    at,
-                                    1.0,
-                                    depth,
-                                    *age,
-                                );
-                            } else {
-                                fx.draw_once(
-                                    vfs,
-                                    gfx,
-                                    f,
-                                    name,
-                                    at,
-                                    *angle,
-                                    Some(layer),
-                                    *age,
-                                    *fade,
-                                    *wide,
-                                );
+                        if !cast_fx.is_empty() {
+                            for (_, name, angle, age, repeat, fade, wide) in
+                                cast_fx.iter().filter(|fx| fx.0 == target_filter)
+                            {
+                                if *repeat {
+                                    fx.draw_attached(
+                                        vfs,
+                                        gfx,
+                                        f,
+                                        name,
+                                        Vec3::ONE,
+                                        Mat4::IDENTITY,
+                                        *angle,
+                                        at,
+                                        1.0,
+                                        depth,
+                                        *age,
+                                    );
+                                } else {
+                                    fx.draw_once(
+                                        vfs,
+                                        gfx,
+                                        f,
+                                        name,
+                                        at,
+                                        *angle,
+                                        Some(layer),
+                                        *age,
+                                        *fade,
+                                        *wide,
+                                    );
+                                }
                             }
-                        }
-                        for (name, start) in extra_fx {
-                            fx.draw_once(
-                                vfs,
-                                gfx,
-                                f,
-                                name,
-                                at,
-                                0.0,
-                                Some(layer),
-                                now - start,
-                                0.0,
-                                1.0,
-                            );
                         }
                     }
                     Role::Monster(i, slot) => {
@@ -5346,33 +5363,35 @@ impl Game {
                             reflect_role(f, first, pos);
                         }
                         let at = m.pos - Vec2::new(0.0, m.lift + m.hover());
-                        for (_, name, angle, age, _, fade, wide) in
-                            cast_fx.iter().filter(|fx| fx.0 == Some(Target::Monster(i)))
-                        {
-                            if skill::FATAL_GLYPHS.contains(name) {
-                                fx.draw_screen(
-                                    vfs,
-                                    gfx,
-                                    f,
-                                    name,
-                                    at,
-                                    1.0 / camera.scale,
-                                    *age,
-                                    false,
-                                );
-                            } else {
-                                fx.draw_once(
-                                    vfs,
-                                    gfx,
-                                    f,
-                                    name,
-                                    at,
-                                    *angle,
-                                    Some(layer),
-                                    *age,
-                                    *fade,
-                                    *wide,
-                                );
+                        if !cast_fx.is_empty() {
+                            for (_, name, angle, age, _, fade, wide) in
+                                cast_fx.iter().filter(|fx| fx.0 == Some(Target::Monster(i)))
+                            {
+                                if skill::FATAL_GLYPHS.contains(name) {
+                                    fx.draw_screen(
+                                        vfs,
+                                        gfx,
+                                        f,
+                                        name,
+                                        at,
+                                        1.0 / camera.scale,
+                                        *age,
+                                        false,
+                                    );
+                                } else {
+                                    fx.draw_once(
+                                        vfs,
+                                        gfx,
+                                        f,
+                                        name,
+                                        at,
+                                        *angle,
+                                        Some(layer),
+                                        *age,
+                                        *fade,
+                                        *wide,
+                                    );
+                                }
                             }
                         }
                         let body = m.body_anchor();
@@ -6311,9 +6330,13 @@ impl Game {
             } else {
                 Vec::new()
             },
-            rooted: (self.monsters.iter().filter(|m| m.kind.immovable()))
-                .map(|m| self.world.cell_at(m.pos))
-                .collect(),
+            rooted: if mouse.is_some() && matches!(shape, reach::Shape::Hook(_)) {
+                (self.monsters.iter().filter(|m| m.kind.immovable()))
+                    .map(|m| self.world.cell_at(m.pos))
+                    .collect()
+            } else {
+                Vec::new()
+            },
             since: self.reaching?.2,
         })
     }
@@ -6774,19 +6797,27 @@ const WRAP_CELLS: i32 = 6;
 
 /// Ground effects write no depth, so each moves after the last role within its cells of it:
 /// that role's body then hides what is behind it and leaves what is in front.
-fn wrap_roles(order: &mut Vec<usize>, effects: &[(usize, IVec2, i32)], roles: &[(usize, IVec2)]) {
+fn wrap_roles(order: &mut [usize], effects: &[(usize, IVec2, i32)], roles: &[(usize, IVec2)]) {
+    let mut pos = vec![usize::MAX; order.len()];
+    for (idx, &base) in order.iter().enumerate() {
+        pos[base] = idx;
+    }
     for &(effect, cell, cells) in effects {
-        let Some(from) = order.iter().position(|&i| i == effect) else {
+        let from = pos[effect];
+        if from == usize::MAX {
             continue;
-        };
+        }
         let last = roles
             .iter()
             .filter(|(_, c)| (*c - cell).abs().max_element() <= cells)
-            .filter_map(|(slot, _)| order.iter().position(|i| i == slot))
+            .map(|&(slot, _)| pos[slot])
+            .filter(|&p| p != usize::MAX)
             .max();
         if let Some(to) = last.filter(|&to| to > from) {
-            order.remove(from);
-            order.insert(to, effect);
+            order[from..=to].rotate_left(1);
+            for (k, &base) in order[from..=to].iter().enumerate() {
+                pos[base] = from + k;
+            }
         }
     }
 }
@@ -6917,26 +6948,19 @@ fn draw_role_effects(
     let origin = Vec2::new(pose.feet.x, pose.feet.y - pose.lift);
     for (part, id) in model.glow_parts(pose.action) {
         let Some(id) = id else { continue };
-        for eff in effects.role_effects(model.look(), pose.action, id) {
-            let (p, dummy) = match &eff.attach {
-                Some((p, d)) => (p.as_str(), Some(d.as_str())),
-                None => (part, None),
-            };
-            let parent = model.part_matrix(p, dummy);
-            effects.draw_attached(
-                vfs,
-                gfx,
-                f,
-                &eff.name,
-                eff.scale,
-                parent,
-                pose.facing_deg,
-                origin,
-                pose.scale,
-                Some(depth),
-                now,
-            );
-        }
+        effects.draw_role_effects(
+            vfs,
+            gfx,
+            f,
+            (model.look(), pose.action, id),
+            part,
+            |p, dummy| model.part_matrix(p, dummy),
+            pose.facing_deg,
+            origin,
+            pose.scale,
+            Some(depth),
+            now,
+        );
     }
 }
 
@@ -9556,7 +9580,7 @@ fn last_arrow_hits_after_flight_and_the_bow_stops_when_empty() {
 
     let origin = game.hero.cell;
     let target = 0;
-    assert_eq!(game.attack_range(Some(bow), Some(ammo)), 23);
+    assert_eq!(game.attack_range(Some(bow), Some(ammo), 0), 23);
     place(&mut game, &[(24, 0)]);
     assert!(!game.shortcut(KeyCode::KeyA, None, 0.0));
     assert_eq!(game.ui.inv.bag[0], Some(ammo));

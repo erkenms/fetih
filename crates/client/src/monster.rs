@@ -343,6 +343,7 @@ impl Monster {
         now: f64,
     ) {
         self.away = hp == 0;
+        self.last_update = now;
         (self.facing, self.aim) = (facing, facing);
         self.hp = hp;
         self.numbers.clear();
@@ -359,6 +360,7 @@ impl Monster {
     /// Is born again on `cell`.
     pub fn born(&mut self, world: &World, cell: IVec2, now: f64, vfs: &Vfs, db: &RoleDb) {
         self.away = false;
+        self.last_update = now;
         self.hp = self.kind.life;
         self.numbers.clear();
         self.bubble = None;
@@ -721,6 +723,9 @@ impl Monster {
     }
 
     pub fn update(&mut self, now: f64, world: &World, vfs: &Vfs, db: &RoleDb) {
+        if self.away {
+            return;
+        }
         self.advance_to(now, world, vfs, db);
         let shown = self.clip_at(now, vfs, db);
         let action = matches!(self.act, Act::Once { .. } | Act::Leap { .. });

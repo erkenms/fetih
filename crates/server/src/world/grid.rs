@@ -52,12 +52,23 @@ impl Blocks {
     }
 
     pub fn remove(&mut self, id: u32, map: MapId, cell: IVec2) {
-        if let Some(block) = self.0.get_mut(&(map, Self::block(cell))) {
-            block.retain(|&(other, _)| other != id);
+        if let Some(block) = self.0.get_mut(&(map, Self::block(cell)))
+            && let Some(i) = block.iter().position(|&(other, _)| other == id)
+        {
+            block.swap_remove(i);
         }
     }
 
     pub fn move_role(&mut self, id: u32, from: (MapId, IVec2), to: (MapId, IVec2)) {
+        let from_key = (from.0, Self::block(from.1));
+        let to_key = (to.0, Self::block(to.1));
+        if from_key == to_key
+            && let Some(block) = self.0.get_mut(&from_key)
+            && let Some((_, at)) = block.iter_mut().find(|(other, _)| *other == id)
+        {
+            *at = to.1;
+            return;
+        }
         self.remove(id, from.0, from.1);
         self.insert(id, to.0, to.1);
     }
