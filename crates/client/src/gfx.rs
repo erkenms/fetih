@@ -81,6 +81,8 @@ pub struct Batch {
 enum Kind {
     Reflection,
     Sprite,
+    /// A picture of a plant, moved by the wind texel by texel.
+    Plant,
     Orb,
     OrbShield,
     XpLiquid,
@@ -163,7 +165,8 @@ struct Place {
     /// The line a reflection is mirrored at, and how it rises across the texture.
     feet: f32,
     slope: u32,
-    unused: u32,
+    /// The size of a plant's picture.
+    more: u32,
 }
 
 impl Place {
@@ -174,7 +177,7 @@ impl Place {
         light: 1.0,
         feet: 0.0,
         slope: 0,
-        unused: 0,
+        more: 0,
     };
 }
 
@@ -347,6 +350,7 @@ impl Frame {
     fn reflect(&mut self, draw: usize, indices: Range<u32>, feet: f32, slope: u32) {
         let place = match self.draws[draw].place {
             0 => Place::STILL,
+            _ if self.draws[draw].kind == Kind::Plant => Place::STILL,
             i => self.places[i as usize - 1],
         };
         let place = self.put(Place {
@@ -518,17 +522,40 @@ impl Frame {
         }
     }
 
-    /// One vertex per grid point, shared by adjacent quads.
-    pub fn grid(
+    /// A plant's picture at `pos`, growing from `root` in it, at `t` seconds; `gust` says how
+    /// hard the wind blows at a point. Says how many quads it is.
+    pub fn plant(
         &mut self,
         texture: &str,
-        cols: u32,
-        rows: u32,
-        vertex: impl Fn(u32, u32) -> Vertex,
+        (pos, size): (Vec2, Vec2),
+        root: Vec2,
+        kind: u32,
+        t: f64,
+        gust: impl Fn(Vec2) -> f32,
     ) -> u32 {
-        let first = self.grid_verts(cols, rows, vertex);
-        self.batch(Kind::Sprite, texture, first);
-        cols * rows
+        // The gust comes over it from side to side.
+        const SIDE: u32 = 2;
+        let first = self.grid_verts(SIDE, SIDE, |x, y| {
+            let uv = Vec2::new(x as f32, y as f32) / SIDE as f32;
+            let at = pos + size * uv;
+            Vertex {
+                pos: at.extend(gust(at)).into(),
+                uv: uv.into(),
+                color: [1.0; 4],
+            }
+        });
+        let foot = pos + root;
+        let place = self.put(Place {
+            depth: foot.x,
+            scale: foot.y,
+            feet: t as f32,
+            slope: kind | (root.y.clamp(1.0, size.y) as u32) << 3,
+            more: size.x as u32 | (size.y as u32) << 16,
+            ..Place::STILL
+        });
+        self.push(Kind::Plant, texture, true, first);
+        self.draws.last_mut().unwrap().place = place;
+        SIDE * SIDE
     }
 
     /// Shared-vertex soft grid, batched with adjacent `Soft::Over` draws of the same texture.
@@ -819,54 +846,6 @@ pub(crate) fn tinted(points: [Vec2; 4], uv: [f32; 4], color: [f32; 4]) -> [Verte
         uv: uvs[i],
         color,
     })
-}
-
-#[test]
-fn plants_hold_their_roots_and_share_vertices_even_in_a_storm() {
-    for (path, offset, size) in [
-        ("1-newplain/plain/np07", (136, 459), 512.0),
-        ("1-plain/plain/tree07", (227, 535), 1024.0),
-        ("1-newplain/plain/np28", (256, 385), 512.0),
-        ("1-desert/sand21", (140, 359), 512.0),
-        ("1-island/island14", (97, 187), 256.0),
-        ("1-plain/plain/flower47", (43, -15), 128.0),
-    ] {
-        let texture = format!("data/map/MapObj/{path}.dds");
-        let plant = crate::air::Plant::new(&texture, offset).unwrap();
-        let mut f = Frame::default();
-        let mut peak = 0.0_f32;
-        for step in 0..120 {
-            f.clear();
-            let n = plant.sway(
-                &mut f,
-                &texture,
-                Vec2::ZERO,
-                Vec2::splat(size),
-                step as f64 * 0.23,
-                1.0,
-            );
-            assert_eq!(f.counts(), (1, n as usize * 2));
-            assert!(n <= 48 && f.vertices.len() < 64);
-            let point = |v: &Vertex| Vec2::new(v.pos[0], v.pos[1]);
-            for v in &f.vertices {
-                let at = Vec2::from_array(v.uv) * size;
-                let moved = point(v).distance(at);
-                peak = peak.max(moved);
-                if at.y >= plant.root.y * 0.94 {
-                    assert!(moved < 0.001);
-                    assert_eq!(v.color, [1.0; 4]);
-                }
-            }
-            for tri in f.indices.as_chunks::<3>().0 {
-                let [a, b, c] = tri.map(|i| point(&f.vertices[i as usize]));
-                assert!((b - a).perp_dot(c - a) > 0.0);
-            }
-        }
-        assert!(
-            (0.25..plant.root.y * 0.18).contains(&peak),
-            "{path} moved {peak}"
-        );
-    }
 }
 
 #[test]
@@ -1354,6 +1333,7 @@ impl Pipelines {
             (Kind::Opaque, "fs_opaque", None, Less),
             (Kind::Ground, "fs_ground", None, Always),
             (Kind::Sprite, "fs_sprite", over, Always),
+            (Kind::Plant, "fs_plant", over, Always),
             (Kind::EffectAlpha, "fs_sprite", over, LessEqual),
             (Kind::EffectAdd, "fs_sprite", additive, LessEqual),
             (Kind::EffectRaw, raw.0, raw.1, LessEqual),
@@ -1379,6 +1359,7 @@ impl Pipelines {
                     Kind::OutlineFoe | Kind::OutlineFriend => "vs_outline",
                     Kind::Penumbra => "vs_penumbra",
                     Kind::Smear => "vs_smear",
+                    Kind::Plant => "vs_plant",
                     _ => "vs",
                 },
                 corners: VERTICES,
@@ -3490,7 +3471,9 @@ impl Gfx {
         let draws = (0..).zip(&world.frame.draws).filter_map(|(i, d)| {
             let kind = match d.kind {
                 Kind::Sprite if i < world.frame.sky => Kind::Soft,
-                Kind::Sprite | Kind::Opaque | Kind::Alpha if i >= world.frame.sky => Kind::Occluder,
+                Kind::Sprite | Kind::Plant | Kind::Opaque | Kind::Alpha if i >= world.frame.sky => {
+                    Kind::Occluder
+                }
                 _ => return None,
             };
             Some((i, kind))
@@ -5185,7 +5168,7 @@ const PLACES_LEAST: u64 = if WEB { 512 * 32 } else { 1 << 10 };
 const SHADER: &str = r#"
 struct Camera { origin: vec2<f32>, scale: vec2<f32>, options: vec4<f32> };
 // Where a draw's vertices go: moved by `at`, their depth `scale` times their own from `depth` on.
-struct Place { at: vec2<f32>, depth: f32, scale: f32, light: f32, feet: f32, slope: u32 };
+struct Place { at: vec2<f32>, depth: f32, scale: f32, light: f32, feet: f32, slope: u32, more: u32 };
 @group(0) @binding(0) var<uniform> cam: Camera;
 // An instance's place is its index over 32; what's left over is which copy it is.
 @group(0) @binding(1) var<storage, read> places: array<Place>;
@@ -5403,6 +5386,163 @@ fn sample(uv: vec2<f32>) -> vec4<f32> {
 @fragment
 fn fs_sprite(i: Out) -> @location(0) vec4<f32> {
     return sample(i.uv) * i.color;
+}
+
+struct Plant {
+    @builtin(position) pos: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    // From the root, in world pixels, and how hard the wind blows there.
+    @location(1) at: vec3<f32>,
+    @location(2) @interpolate(flat) t: f32,
+    @location(3) @interpolate(flat) seed: u32,
+    @location(4) @interpolate(flat) kind: u32,
+    @location(5) @interpolate(flat) size: vec3<f32>,
+};
+
+// See `Frame::plant` for what its place holds.
+@vertex
+fn vs_plant(
+    @location(0) p: vec3<f32>,
+    @location(1) uv: vec2<f32>,
+    @builtin(instance_index) instance: u32,
+) -> Plant {
+    let place = places[instance / 32u];
+    let root = vec2<f32>(place.depth, place.scale);
+    let s = (p.xy - cam.origin) * cam.scale;
+    let seed = bitcast<u32>(i32(root.x) * 7919 + i32(root.y));
+    let size = vec3<u32>(place.more & 0xffffu, place.more >> 16u, place.slope >> 3u);
+    return Plant(
+        vec4<f32>(s.x - 1.0, 1.0 - s.y, 0.0, 1.0),
+        uv,
+        vec3<f32>(p.xy - root, p.z),
+        place.feet,
+        seed,
+        place.slope & 7u,
+        vec3<f32>(size),
+    );
+}
+
+const BARE = 1u;
+const WILLOW = 2u;
+const PALM = 3u;
+const GRASS = 4u;
+const FLOWER = 5u;
+
+// Nearly a sine of so many turns.
+fn wave(turns: vec4<f32>) -> vec4<f32> {
+    let x = abs(fract(turns) * 2.0 - 1.0);
+    return x * x * (6.0 - 4.0 * x) - 1.0;
+}
+
+// Points `step` apart swing each on its own, about `rate` times a second, and take along what's
+// between them.
+fn swing(p: vec2<f32>, step: f32, rate: f32, t: f32, seed: u32) -> vec2<f32> {
+    let g = p / step;
+    let c = vec2<i32>(floor(g));
+    let f = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), fract(g));
+    let x = vec4<u32>(vec4<i32>(c.x, c.x + 1, c.x, c.x + 1));
+    let y = vec4<u32>(vec4<i32>(c.y, c.y, c.y + 1, c.y + 1));
+    var h = (x * 0x9E3779B9u) ^ (y * 0x85EBCA6Bu) ^ vec4<u32>(seed * 0x27D4EB2Fu);
+    h = (h ^ (h >> vec4<u32>(15u))) * 0x2C1B3C6Du;
+    h = (h ^ (h >> vec4<u32>(12u))) * 0x297A2D39u;
+    h ^= h >> vec4<u32>(15u);
+    let r = vec4<f32>(h & vec4<u32>(0xffffu)) / 65535.0;
+    let q = vec4<f32>(h >> vec4<u32>(16u)) / 65535.0;
+    let turns = t * rate * (0.7 + 0.6 * r);
+    let across = 0.65 * wave(turns + q) + 0.35 * wave(turns * 1.71 + r * 7.0);
+    let down = 0.65 * wave(turns * 1.13 + r * 5.0) + 0.35 * wave(turns * 1.57 + q * 3.0);
+    let w = vec4<f32>((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+    return vec2<f32>(dot(w, across), dot(w, down));
+}
+
+// How much a colour is the plant's own: its shadow is painted on the ground, black and half clear.
+fn solid(c: vec4<f32>) -> f32 {
+    let light = max(c.r, max(c.g, c.b)) * c.a;
+    return max(smoothstep(0.5, 0.62, c.a), smoothstep(0.006, 0.02, light));
+}
+
+@fragment
+fn fs_plant(i: Plant) -> @location(0) vec4<f32> {
+    let dims = vec2<f32>(textureDimensions(tex));
+    let footprint = dpdx(i.uv.x) * dims.x;
+    // What's within 8 world pixels.
+    let near = textureSampleLevel(tex, smp, i.uv, 3.0 + log2(dims.x / i.size.x));
+    if near.a < 0.003 {
+        return vec4<f32>(0.0);
+    }
+    let height = i.size.z;
+    let side = abs(i.at.x) / height;
+    let up = max(-i.at.y / height, 0.0);
+    let blow = 0.13 + 0.87 * i.at.z;
+    var d = vec2<f32>(0.0);
+    var light = 0.0;
+    if i.kind == GRASS {
+        // Each blade bends from the root it fans out of.
+        let fan = vec2<f32>(60.0 * i.at.x / height / (up + 0.45), 4.0 * up);
+        let a = swing(fan, 24.0, 0.65, i.t, i.seed);
+        let b = swing(fan, 8.0, 1.3, i.t, i.seed + 1u);
+        let bend = pow(up, 1.6) * height;
+        d.x = bend * (0.045 * i.at.z + blow * (0.08 * a.x + 0.025 * b.x));
+        d.y = 0.25 * abs(d.x) + 0.03 * bend * blow * b.y;
+        light = 0.12 * up * blow * (a.y + b.y);
+    } else {
+        // All of it leans, its boughs sway apart, then the twigs on them and single leaves.
+        // Wood is grey next to leaves.
+        let hue = sqrt(near.rgb);
+        let grey = min(hue.r, min(hue.g, hue.b));
+        let leafy = smoothstep(0.10, 0.32, max(hue.r, max(hue.g, hue.b)) - grey);
+        let k = height / 430.0;
+        let turns = 0.33 * i.t + f32(i.seed % 97u) / 97.0;
+        let lean = 2.6 * i.at.z + 1.3 * blow * wave(vec4<f32>(turns)).x;
+        d.x = k * lean * pow(up, 1.6);
+        // How far out of the trunk it is. What's below the root is ground.
+        let trunk = select(0.41, 0.0, i.kind == FLOWER);
+        let out = (side + 0.75 * max(up - trunk, 0.0)) * smoothstep(-0.12, 0.04, -i.at.y / height);
+        if out > 0.06 {
+            let bough = blow * sqrt(k) * smoothstep(0.08, 0.62, out);
+            let a = swing(i.at.xy, 105.0 * sqrt(k), 0.42 / sqrt(sqrt(k)), i.t, i.seed);
+            d += bough * vec2<f32>(3.8, 2.2) * a;
+            let twig = blow * smoothstep(0.06, 0.34, out);
+            let b = swing(i.at.xy, 32.0, 0.8, i.t, i.seed + 1u);
+            d += twig * (0.2 + 0.8 * leafy) * vec2<f32>(1.7, 1.2) * b;
+            if leafy > 0.0 {
+                let c = swing(i.at.xy, 9.0, 1.7, i.t, i.seed + 2u);
+                d += twig * leafy * 0.5 * c;
+                light = twig * leafy * (0.08 * b.y + 0.28 * smoothstep(0.0, 0.7, c.x) - 0.08);
+            }
+        }
+        if i.kind == BARE {
+            d *= 0.6;
+        } else if i.kind == PALM {
+            d *= 1.5;
+        } else if i.kind == WILLOW {
+            // Its strands hang from the crown, and the lower they are the later they swing.
+            let low = smoothstep(0.85, 0.1, up);
+            let e = swing(vec2<f32>(i.at.x, 0.12 * i.at.y), 15.0, 0.55, i.t - 0.5 * low, i.seed + 3u);
+            d += leafy * low * (blow * vec2<f32>(6.0, 1.0) * e + vec2<f32>(3.5 * i.at.z, 0.0));
+        }
+    }
+    let uv = i.uv - d / i.size.xy;
+    // As `sample`, but `uv` jumps from pixel to pixel.
+    let level = log2(footprint) - 0.5;
+    var moved = vec4<f32>(0.0);
+    if any(uv != saturate(uv)) {
+        // Nothing comes in from past the picture's edges.
+    } else if footprint > 0.75 || cam.options.x < 0.5 {
+        moved = textureSampleLevel(tex, smp, uv, level);
+    } else {
+        moved = easu(uv, dims);
+    }
+    let color = moved.rgb * (1.0 + light);
+    let own = solid(moved);
+    if own >= 1.0 {
+        return vec4<f32>(color, moved.a);
+    }
+    // The ground and the shadow on it stay.
+    let still = textureSampleLevel(tex, smp, i.uv, level);
+    let ground = (1.0 - own) * (1.0 - solid(still));
+    let a = mix(moved.a, still.a, ground);
+    return vec4<f32>(mix(color * moved.a, still.rgb * still.a, ground) / max(a, 1e-4), a);
 }
 
 fn to_srgb(c: vec3<f32>) -> vec3<f32> {
