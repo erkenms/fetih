@@ -74,22 +74,27 @@ fn tree() -> &'static data::Tree {
     &data::get().tree
 }
 
-/// What a search finds a node by: its name, its bonuses and weapons.
+/// What a search finds a node by, a line each: its name, its bonuses and weapons.
 fn words(n: &data::Node) -> String {
     let mut words = n.name.clone();
     for &(g, _) in &n.give {
-        words.push(' ');
+        words.push('\n');
         words.push_str(g.label());
     }
     for w in &n.weapons {
         if let Some(kind) = data::try_text(&format!("kind_{w}")) {
-            words.push(' ');
+            words.push('\n');
             words.push_str(kind);
         }
     }
-    words.push(' ');
+    words.push('\n');
     words.push_str(owner_name(n));
-    words.to_lowercase()
+    plain(&words)
+}
+
+/// Words as a search compares them: `Rapid Fire` finds RapidFire.
+fn plain(words: &str) -> String {
+    words.to_lowercase().replace(' ', "")
 }
 
 /// The class or path a node is for alone.
@@ -383,7 +388,7 @@ impl Ui {
         {
             way_links.push((from, first));
         }
-        let query = self.tree_search.text.trim().to_lowercase();
+        let query = plain(&self.tree_search.text);
         let found: Vec<bool> = tree()
             .nodes
             .iter()
