@@ -3788,6 +3788,7 @@ impl Ui {
             || self.booth_ask.take().is_some()
             || self.cancel_bank_buy()
             || self.cancel_booth_prompt()
+            || self.cancel_breed()
             || std::mem::take(&mut self.picking_trader)
             || std::mem::take(&mut self.picking_view)
             || self.picking_team.take().is_some()
@@ -3913,6 +3914,8 @@ impl Ui {
             self.bank_click("bank-ok");
         } else if self.booth_prompt_open() {
             self.confirm_booth_prompt();
+        } else if self.asking_to_breed() {
+            self.breed_click("breed-ok");
         } else if let Some(d) = &self.npc_dialog {
             if d.dialog.input.is_some() {
                 self.chat_focus = ChatFocus::NpcInput;
