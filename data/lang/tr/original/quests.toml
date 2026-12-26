@@ -92,13 +92,6 @@ IntentionDesp = "İmtihan Hamili sana İmtihan Şov ile ilgili bir şey söyleye
 Intention1 = "[npc İmtihanHamili,6168,1036,316,246] ile konuş."
 Content = "Pazartesiden Cumaya kadar, 3:00, 9:00, 15:00, 21:00 saatleri arasında İmtihan Şov düzenliyoruz. Eğer doğru cevapları verirsen güzel ödüller alacaksın!"
 
-[14]
-Name = "FP ve Alışveriş Merkezi"
-Prize = "TCRB: 1/12 TCRB Topu değerinde Tecrübe"
-IntentionDesp = "Büyük Tüccar sana Alışveriş Merkezi hakkında bilgiler verecek. Onun sana verdiği Tecrübe İksirini kullandıktan sonra [npc BüyükTüccar,0432,1036,0212,0179,1,0xFFFFEE00] ile konuş"
-Intention1 = "TCRB İksirini aktive et[mob TCRBİksiri,1036,0285,0228][chk_quest 706,1,1,1]"
-Content = "YFP ile alışveriş merkezinden kullanışlı itemler satın alabilirsin. Bir Tcrb İksiri aldın. Bunu kullandıktan sonra,elde edeceğin Tcrb 10 dakika boyunca ikiye katlanacak! Aktive etmek için sağ tıkla ya da bana geri rapor et."
-
 [15]
 Name = "Piyango"
 Prize = "TCRB: 1/6 TCRB Topu değerinde Tecrübe"
@@ -244,13 +237,6 @@ IntentionDesp = "Her akşam saat 20:30'da [npc ArenaYöneticisiWang,1881,1002,41
 Intention1 = "Güç Arenasına katılmak için [npc ArenaYöneticisiWang,1881,1002,419,246] ile konuş."
 Content = "Gücünü ve yeteneklerini test etmek mi istiyorsun? Güç Arenası şimdi sana böyle bir şans sunuyor.20:30 ve 21:30 arasında Arena Yöneticisi Wang' gelerek düelloyu kabul et!"
 
-[36]
-Name = "Fener Karnavalı"
-Prize = "Fener Festivali Paketi"
-IntentionDesp = "Şubat 25 – Mart 2 arasında belirtilen saatlerin başında,Svy40+ oyuncular İkiz Şehir’deki Adem’le (371,412) konuşarak Fener Karnavalı’na kaydolabilir.Çıra ile birlikte rotayı takip ederek İkiz Şehrin dışındaki Kağıt Fenerleri tutuştur.Görevi tamamladıktan sonra çırayı Emel’e geri getir."
-Intention1 = "İkiz Şehrin dışındaki Kağıt Fenerleri tutuştur."
-Content = "Şubat 25 – Mart 2 arasında belirtilen saatlerin başında,Svy40+ oyuncular İkiz Şehir’deki Adem’le (371,412) konuşarak Fener Karnavalı’na kaydolabilir."
-
 [37]
 Name = "Çiftler OÖ"
 Prize = "Tcrb: 5 TCRB Topu değerinde Tecrübe Itemler: 3 Orkide (Sadece erkekler)"
@@ -279,13 +265,6 @@ IntentionDesp = "Winni ile konuş ve Annesi için güzel mantılar yapmasına ya
 Intention1 = "Winni ile konuş ve güzel mantılar yapmasına yardım et."
 Content = "Winni, tatlı Mantılar yapmak hariç mutfakta çok hünerlidir. Ama yaklaşan Fener Festivali için annesine tatlı Mantılar yapmak istiyor. Bunun için çok endişeleniyor, gidip ona yardım etsen iyi olur!"
 
-[41]
-Name = "Havaifişek Karnavalı"
-Prize = "Festival Havaifişeği yaktığın zaman, 1/60 TCRB Topu değerinde tecrübe elde edeceksin!"
-IntentionDesp = "Svy 40+ üzeri oyuncular,Şubat 25 – Mart 2 arasında Bülent'ten günlük bir kez Fener Festivali Havaifişeği (10 festival havai fişeği) talep edebilir! Aldıktan sonra onları İkiz Şehrin etrafında alevle (426,256)."
-Intention1 = "Svy 40+ üzeri oyuncular,Şubat 25 – Mart 2 arasında Bülent'ten günlük bir kez Fener Festivali Havaifişeği (10 festival havai fişeği) talep edebilir! Aldıktan sonra onları İkiz Şehrin etrafında alevle (426,256)."
-Content = "Havaifişek Karnavalına katılmak için Bülent’ten Fener Festivali Havaifişeklerini talep et!"
-
 [42]
 Name = "Mantı Yapma"
 Prize = "Fener Festivali Paketi"
@@ -293,40 +272,12 @@ IntentionDesp = "Winni ile konuş ve ona annesi için tatlı mantılar yapmaya y
 Intention1 = "Winni ile konuş ve ona tatlı mantılar yapmaya yardım et."
 Content = "Winni, tatlı Mantılar yapmak hariç mutfakta çok hünerlidir. Ama yaklaşan Fener Festivali için annesine tatlı Mantılar yapmak istiyor. Bunun için çok endişeleniyor,gidip ona yardım etsen iyi olur!"
 
-[43]
-Name = "Havaifişek Karnavalı"
-Prize = "Festival Havaifişeği yaktığın zaman, 1/60 TCRB Topu değerinde tecrübe elde edeceksin!"
-IntentionDesp = "Svy 40+ üzeri oyuncular,Şubat 25 – Mart 2 arasında Bülent'ten günlük bir kez Fener Festivali Havaifişeği (10 festival havai fişeği) talep edebilir! Aldıktan sonra onları İkiz Şehrin etrafında alevle (426,256)."
-Intention1 = "Svy 40+ üzeri oyuncular,Şubat 25 – Mart 2 arasında Bülent'ten günlük bir kez Fener Festivali Havaifişeği (10 festival havai fişeği) talep edebilir! Aldıktan sonra onları İkiz Şehrin etrafında alevle (426,256)."
-Content = "Havaifişek Karnavalı’na katılmak için Bülent’ten Fener Festivali Havaifişeklerini talep et!!"
-
 [44]
 Name = "Ölümsüz Efsane"
 Prize = "AkıllıPaket"
 IntentionDesp = "Anka Kalesi'ne git ve Ölümsüz Efsane hakkındaki detayları Çu'dan öğren."
 Intention1 = "Anka Kalesi'ndeki Çu ile konuş."
 Content = "Mart 26 – Nisan 6 arasında, seviye 40+ oyuncular Anka Kalesindeki Çu (232,285) ile konuşarak Ölümsüz Efsane ile ilgili detayları öğrenebilir ve ÖlümsüzBay'ı bulabilir."
-
-[45]
-Name = "Paskalya Yumurtaları Ara"
-Prize = "Şanslı Kutu Paketi"
-IntentionDesp = "Her 4 saatte bir şehirlerde ve alt bölgelerde Paskalya Yumurtaları arayabilirsin."
-Intention1 = "Paskalya Yumurtaları Ara"
-Content = "Mart 26'dan Nisanın 6'sına kadar , her 4 saatte bir şehirlerde ve alt bölgelerde Paskalya Yumurtaları arayabilirsin.Paskalya Yumurtasını ilk bulan oyuncu bir ödül alacak."
-
-[46]
-Name = "Paskalya Yumurtaları Değiştir"
-Prize = "¡¤Paskalya Alev Paketi"
-IntentionDesp = "10 dakika içinde renkli yumurta ile değişmek için beyaz bir yumurta kullan."
-Intention1 = "Anka Kalesi'ndeki Teresa ile konuş."
-Content = "Mart 26 – Nisan 6 arasında, seviye 40+ oyuncular Anka Kalesi'ndeki Teresa'yı (190,271) bularak her 4 saatte bir beyaz bir yumurta kullanarak, 10 dakika içinde renkli bir yumurta alabilirler."
-
-[47]
-Name = "Şanslı Kutu"
-Prize = "Paskalya Altın Paketi \nPaskalya Gümüş Paketi\nPaskalya Bronz Paketi"
-IntentionDesp = "Her yarım saatte bir İkiz Şehir'deki Nisa'yı bularak Şanslı Kutu etkinliği için kaydolabilirsin."
-Intention1 = "İkiz Şehir'deki Nisa ile konuş."
-Content = "Mart 26 – Nisan 6 arası, seviye 40+ oyuncular İkiz Şehir'deki Nisa'yı (350,322) bularak her yarım saatte bir kaydolabilirler. 3 Şanslı Kutu aç ve 3 Paskalya Yumurtasının kombinasyonuna göre bir hediye elde edeceksin."
 
 [48]
 Prize = "TCRB Topu Parçaları, Dua Taşı (K) Parçaları, vb."
@@ -401,13 +352,6 @@ IntentionDesp = "Seviye 100 ilk İntibah oyuncular Çöl Şehirdeki [npc ÇölMu
 Intention1 = "Çöldeki [mob AskerKalıntıları,0,0,0][chk_quest 6049,1,2,16] bul ve ruhlarını serbest bırak!"
 Content = "Çöldeki 16 Askerin Kalıntılarını bul ve ruhlarını serbest bırak! Çöl Muhafızı hizmetin için seni ödüllendirecek."
 
-[79]
-Name = "Giysililer Karşılaşması"
-Prize = "Anniversary gift packs."
-IntentionDesp = "Uygun oyuncular belirtilen zaman içinde İkiz Şehirdeki Şahin'e gidip Giysililer Karşılaşması etkinliğine kayıt olabilir."
-Intention1 = "Şahin (İkiz Şehir 417,380) ile konuş."
-Content = "Her akşam, envanterinde Kara Büyücü veya İyi Şans Giysisi olan Seviye 30 üzeri oyuncular, saat 19:45 ve 19:50 arasında Şahina gidip kaydolabilir. Envanterinde Gölgeli Al veya Samuray Mirası giysisi olan Seviye 30 üzeri oyuncular ise saat 20:15 ve 20:20 arasında da kaydını yapabilir."
-
 [80]
 Name = "Çikolatalı Kek"
 Prize = "¡¤Pending"
@@ -433,13 +377,6 @@ Name = "Üvey Oğul"
 IntentionDesp = "<Tales> uzun zaman önce vazgeçtiği oğlunu arıyor. <DoktorMayer> onun oğlunun nerede olduğunu bilen tek kişidir. Onu Maymun Şehir’den bulabilirsin. <DoktorMayer> için 10 adet Yılan Safrası toplarsan sana küçük çocuğu evlatlık almış kimseyi anlatacak. <Donuk> ‘u bulup onun 30 Kılç Hayaleti ve 20 Svy85 Kılıç Hayaleti yenmesine yardım edersen, <Donuk> üvey oğlu <Doğan> ile ilgili gerçeği anlatmayi kabul edecek. <Doğan> ile konuş, o senden İkiz Şehir’deki öz babası <Tales>’e bir mektup götürmeni ister."
 Intention1 = "[npc Thales,7930,1002,350,347]'i ziyaret et"
 Content = "10 ve 22 Haziran arasında, <Tales> senden bir zamanlar vazgeçtiği oğlunu bulmanı ister. O sana oğlunun emniyeti için onu <DoktorMayer> 'e verdiğini söylemişti. <DoktorMayer> oğulun nerede olduğunu bilen tek kişidir. Maymun Şehirden onu bul. <DoktorMayer> için 10 adet Yılan Safrası toplarsan sana küçük çocuğu evlatlık almış kimseyi anlatacak. <Donuk> 'u bulup onun 30 Kılç Hayaleti ve 20 Svy85 Kılıç Hayaleti yenmesine yardım edersen, <Donuk> üvey oğlu <Doğan> ile ilgili gerçeği anlatmayi kabul edecek. <Doğan> ile konuş, o senden İkiz Şehir'deki öz babasına bir mektup götürmeni ister."
-
-[84]
-Name = "Yaz Avi"
-Prize = "Ödül Paketi"
-IntentionDesp = "CONQUER veya CONQUERS sözcüğünü oluşturup İkiz Şehirde bulunan Judi'nin (449,367) ödülüyle takas et!"
-Intention1 = "İkiz Şehir (449,367) bulunan Judi'ye uğra."
-Content = "Bu Yaz Tatili Etkinliği sırasında, Seviye 30+ oyuncular canavar öldürerek C O N Q U E R S harflarını toplayabilir. Eğer CONQUER veya CONQUERS olarak toplamış isen İkiz Şehirde bulunan Judi'nin (449,367) bir ödülüyle takas et!"
 
 [85]
 Name = "Tatlı Kutusu"
@@ -475,18 +412,6 @@ Prize = "YektaKritikDarbePaketi [item 720914,0,0,0,3,0,0]"
 IntentionDesp = "Artifakt ve Sabitleştirme hakkında bilgi aldıktan sonra, Markette bulunan Rafineri Sabitleştiricisi (262,223) öğrenip öğrenmediğini test edecek."
 Intention1 = "¡¤[npc RafineriSabitleştiricisi,7538,1036,0186,0199] ile konuş."
 Content = "Artifakt ve Sabitleştirme hakkında bilgi aldıktan sonra, Markette bulunan Rafineri Sabitleştiricisi (262,223) sana öğrettikleri hakkında 3 soru soracak."
-
-[90]
-Name = "Cadılar Bayramı"
-Prize = "HediyePaketleri"
-Intention1 = "İkiz Şehir'de bulunan Eren'i ziyaret et"
-Content = "Cadılar Bayramı ilgili daha fazla bilgi için İkiz Şehir'de bulunan Ereni'i 9-31 Ekim arasında ziyaret edebilirsin."
-
-[91]
-Name = "Şükran Günü"
-Prize = "Hediye Paketleri"
-Intention1 = "İkiz Şehir'de bulunan Lokman'ı ziyaret et"
-Content = "Kasım 13-29 arası Lokman'ı ziyaret et ve Şükran Günü etkinlikleri hakkında bilgi al."
 
 [92]
 Name = "Cin Çıkarma"
@@ -823,12 +748,6 @@ Prize = "TCRB ve Öğrenim Puanı"
 IntentionDesp = "Akçaağaç Ormanı haydutlarla kaynıyor! Oda Başkanı satıcıları koruyabilecek nitelikli kişiler arıyor!"
 Content = "Akçaağaç Ormanı haydutlarla kaynıyor! Oda Başkanı satıcılara eşlik edebilecek 120+ oyuncuları arıyor! (Günde bir kez)"
 
-[141]
-Name = "Paskalya Yumurtası Avı"
-IntentionDesp = "Şeytani canavarlar, Yeşim Paskalya Yumurtalarının olduğu haritayı çaldılar! Nisan 21-26 arası, senden en az 20 seviye düşük canavarları öldürerek haritaları geri almaya çalış. Sonrasında hazine haritalarındaki ipuçlarını kullanarak Paskalya Yumurtası avına çık!"
-Intention1 = "Haritayı senden en az 20 seviye düşük canavarları öldürerek haritaları geri almaya çalış."
-Content = "Şeytani canavarlar, Yeşim Paskalya Yumurtalarının olduğu haritayı çaldılar! Nisan 21-26 arası, senden en az 20 seviye düşük canavarları öldürerek haritaları geri almaya çalış. Sonrasında hazine haritalarındaki ipuçlarını kullanarak Paskalya Yumurtası avına çık!"
-
 [142]
 Name = "Alev Yumurtalarını bulma"
 IntentionDesp = "Nisan 21-26 arası eğer seviye 40'a ulaştıysan gidip İkiz Şehrin dışındaki [npc Zuhal,8724,1002,0447,0439]'e Alevli Yumurta bulmasında yardım edebilirsin. Onları açınca özel hediyelere sahip olacaksın!"
@@ -922,13 +841,6 @@ Name = "Takım Nitelendiricisi"
 Prize = "İtibar Puanı, TCRB Topu"
 IntentionDesp = "Hergün 11:00-14:00 ve 19:00-23:00 saatleri arasında, takım kurup Takım Nitelendiricisinde yarışabilir ve harika ödüller kazanabilirsin."
 Content = "Hergün 11:00-14:00 ve 19:00-23:00 saatleri arasında, Seviye 70+ oyuncular takım kurup Takım Nitelendiricisinde yarışabilirsin! Kaydolduktan sonra sistem otomatik olarak sana bir rakip bulacaktır. Savaşları kazan Arena Puanı elde et ve o puanları kullanarak harika ödüller elde edebilirsin!"
-
-[159]
-Name = "VIP Giysi Etkinliği"
-Prize = "[item 183395,0,0,0,3,0,0]"
-IntentionDesp = "Mayısın 5'inde, Şık VIP’in, Seviye 70+ veya İntibah VIP oyuncular için yepyeni giysileri var!"
-Intention1 = "Şık VIP’den Seviye 70+ yada İntibah VIP oyuncular yepyeni bir giysi alabilirler!"
-Content = "Şık VIP’den Seviye 70+ yada İntibah VIP oyuncular yepyeni bir giysi alabilirler! Unutma bu giysiler sadece VIP'ler içindir, başkasına verilemez."
 
 [160]
 Name = "Father & Daughter I"
@@ -1294,20 +1206,6 @@ Content = "Aralık 17-18 arası, Markette bulunan İblis Yumurta Satıcısından
 Name = "Kağıt Turnalar"
 IntentionDesp = "Değişik 2 çeşit Kağıt Turna topla"
 Content = "Ağustos 9-14 arası, seviye 40’a ulaşan kahramanlar canavarları öldürerek kağıt turna elde etme şansını bulacaklar. Erkekler Beyaz Kağıt Turna, Kadınlar ise Mavi Kağıt Turnalar elde edebilirler. Günde 5 kez yapmak koşulu ile bu iki değişik kağıt turnaları bir adet hediye paketi yapmakta kullanabilirsiniz."
-
-[215]
-Name = "Sevgililer Günü Kutlaması"
-Prize = "Çeşitli Paketler"
-IntentionDesp = "Ağustos 9-14 arası, Çin Sevgililer Günü Temsilcisi sana harika bir görev önerecek!"
-Intention1 = "[npc ÇinSevgililerGünüTemsilcisi,8617,1002,425,365]'ni bul."
-Content = "Ağustos 9-14 arası, seviye 40'a gelen kahramanlar Peri Lin (İkiz Şehir), Peri Can (Anka Kalesi), Peri Feng (Kuş Adası), Peri Zui ( Maymun Şehir) ve Peri Jale (Çöl Şehir) ile konuşup hepsinden birer tane Kutsama kartı alabilirler. Bütün kartları topladıktan sonra onları birleştirip büyük bir hediye paketi yapabilirsiniz!"
-
-[216]
-Name = "Sevgilinin Onayı"
-Prize = "Çeşitli Paketler"
-IntentionDesp = "Ağustos 9-14 arası, Çin Sevgililer Günü Temsilcisi sana harika bir görev önerecek!"
-Intention1 = "[npc ÇinSevgililerGünüTemsilcisi,8617,1002,425,365]'ni bul."
-Content = "Ağustos 9-14 arası, eğer her şehirdeki insanlara hediyeleri verirsen, ödülünü Çin Sevgililer Günü Temsilcisinden alabilirsin."
 
 [217]
 Name = "Konektör 1"

@@ -487,10 +487,6 @@ about = "Sadece seviye 100 olduğun zaman 10 Trcb Topu değerindeki Tcrb ile de�
 name = "KutsalSu"
 about = "Çıra sadece Kutsal Su ile dikilebilir."
 
-[710202]
-name = "SetBToplar"
-about = "Bu FutbolKart? BasketbolKartı ve VoleybolKartı içerir.Ödüller için KartlarMemurundan deği?"
-
 [710203]
 name = "SetAToplar"
 about = "Bu MasaTenisiKartı ,BadmintonKartı ve TenisKartı içerir. Ödüller için KartlarMemurundan deği?"
@@ -1549,10 +1545,6 @@ about = "7 farklı renkteki Kızılcık’tan yapıld? Bunu Müfettiş Çen’e 
 name = "HindiYumurtası"
 about = "Lenin ile Hindilerle Yumurtaları takas et."
 
-[711097]
-name = "KızarmışHindi"
-about = "Bir hindi yumurtası ile değiştirildi. Bunu, Asil Doktor Li, Yaşlı Dilenci, General Çen, General Long veya Ahmak Veng’e ver."
-
 [711103]
 name = "TazeMeyve"
 about = "Bu şeker yapımındaki materyallerden biridir."
@@ -1588,18 +1580,6 @@ about = "Odunları yakmak için kullanılır."
 [711111]
 name = "Odun"
 about = "Şeker Kabını ısıtmak için kullanılır."
-
-[711128]
-name = "Kartopu"
-about = "Kardanadam yapmak için bir materyal. Lütfen bunu Kardanadam Yapıcı’ya teslim et."
-
-[711129]
-name = "BuzluTakke"
-about = "Kardanadam yapmak için bir materyal. Lütfen bunu Kardanadam Yapıcı’ya teslim et."
-
-[711130]
-name = "BuzluHavuç"
-about = "Kardanadam yapmak için bir materyal. Lütfen bunu Kardanadam Yapıcı’ya teslim et."
 
 [711133]
 name = "ÇubukŞeker"
@@ -2117,10 +2097,6 @@ about = "Kutuyu açıp, ödülleri almak için sağ tıkla."
 name = "YaldızlıPaket"
 about = "Ödülleri almak için sağ tıkla."
 
-[720138]
-name = "KabakMobilya"
-about = "CadılarBayramı için özel mobilya."
-
 [720139]
 name = "SemaviPaket"
 about = "Ödülleri almak için sağ tıkla."
@@ -2628,10 +2604,6 @@ about = "Ambalajı boyamak için sağ tıkla."
 name = "Kürek"
 about = "Güherçileyi çıkarmak için sağ tıkla."
 
-[720296]
-name = "YılbaşıAğacıTohumu"
-about = "Evine dikmek için sağ tıkla. Onu Çiy ile sula."
-
 [720298]
 about = "Turta İçeriği."
 
@@ -2671,10 +2643,6 @@ about = "Yemek puanlarını kontrol etmek için sağ tıkla."
 name = "Pastırma"
 about = "Yeme Yarışması için. 50 yemek puanı yemek için sağ tıkla. Bazen üzerinde garip bir şekilde hareket edebilir.."
 
-[720347]
-name = "Hindi"
-about = "Yeme Yarışması için. 30 yemek puanı yemek için sağ tıkla. Bazen üzerinde garip bir şekilde hareket edebilir.."
-
 [720348]
 name = "SomBalığı"
 about = "Yeme Yarışması için. 20 yemek puanı yemek için sağ tıkla. Bazen üzerinde garip bir şekilde hareket edebilir.."
@@ -2699,10 +2667,6 @@ about = "3 Günlük Cennet Kutsalı için sağ tıkla."
 name = "SaadetKitabı"
 about = "Bir partner dansı öğrenmek için sağ tıkla, Saadet."
 
-[720360]
-name = "KızarmışHindi"
-about = "CP&MP’ni tazele. Onlardan 20 tanesi seni bir Hindiye dönüştürür"
-
 [720363]
 name = "Ispanak"
 about = "CP&MP’ni tazeleyebilir"
@@ -2710,10 +2674,6 @@ about = "CP&MP’ni tazeleyebilir"
 [720364]
 name = "FasulyeSapı"
 about = "CP&MP’ni tazeleyebilir"
-
-[720370]
-name = "800pKızarmışHindi"
-about = "O seni bir Hindiye dönüştürür"
 
 [720374]
 name = "HediyeÇantası"
@@ -2763,14 +2723,6 @@ about = "Bir hediye al."
 name = "HediyeÇorabı"
 about = "Bir hediye içerir"
 
-[720391]
-name = "YılbaşıÇelenki"
-about = "Evine yerleştir"
-
-[720392]
-name = "YılbaşıAğacı"
-about = "Evine yerleştir"
-
 [720393]
 name = "TcrbHapı"
 about = "2 saatliğine %300 Trcb"
@@ -2781,14 +2733,6 @@ about = "2 saatliğine %500 Trcb"
 
 [720395]
 name = "FiyongÇelenk"
-about = "Ev mobilyas?"
-
-[720396]
-name = "SüslüYılbaşıAğacı"
-about = "Ev mobilyas?"
-
-[720397]
-name = "SevimliYılbaşıAğacı"
 about = "Ev mobilyas?"
 
 [720399]
@@ -4219,23 +4163,11 @@ about = "Asa yeteneği. Düz çizgide bulunan çoklu hedeflere saldır. Asa Usta
 name = "EngerekDişi"
 about = "Mızrak yeteneği. Düz çizgide bulunan çoklu hedeflere saldır. Mızrak Ustalığı Seviye 5 gereklidir."
 
-[721160]
-name = "AyKeki1"
-about = "800 MP ve CP tazele"
-
 [721161]
 name = "TeslimiyetMek."
 
 [721162]
 name = "Pasaport"
-
-[721163]
-name = "AyKeki2"
-about = "CP tazele"
-
-[721164]
-name = "AyKeki3"
-about = "MP tazele"
 
 [721165]
 name = "BalŞarabı"
@@ -4967,10 +4899,6 @@ about = "Beyaz gül arkadaşlığın sembolüdür. Onu prensese layık olmayan b
 name = "ÇiçekYüzük"
 about = "Bu yüzük DüşlerDiyarı’nın sevgi ve güzelliğinden yapılmıştır."
 
-[721616]
-name = "Davetiye"
-about = "[SevgililerGün?008] Malikane’ye bir davetiye. Kullanmak için sağ tıkla ve anında oraya seyahat edeceksin."
-
 [721617]
 name = "PembeGül"
 about = "Sade ve hoş kokulu bir çiçek. Yeni tanışanlar için ilk buluşmalarda uygun bir hediye."
@@ -5152,10 +5080,6 @@ about = "Özel bir item. Kullanmak için sağ tıkla."
 [721751]
 name = "AlevKutu"
 about = "Olimpik Çıra’dan bir hediye. Kullanmak için sağ tıkla."
-
-[721752]
-name = "FutbolKartı"
-about = "Bu, Set B Toplara ait bir FutbolKartıdır."
 
 [721753]
 name = "BasketbolKartı"
@@ -5756,10 +5680,6 @@ about = "Sağ tıklayarak onu aç ve hediyeleri kap! Açmak için 4 koşuldan bi
 name = "TcrbTopu(Etkinlik)"
 about = "Tecrübe almak için sağ tıkla. Bankaya koyulamaz ya da takas edilemez. Düşerse kaybolur."
 
-[722137]
-name = "Kabak"
-about = "Onu İkiz Şehirdeki Lapa Ustası’na (440,352) ver."
-
 [722138]
 name = "KuruZambak"
 about = "Onu İkiz Şehirdeki Lapa Ustası’na (440,352) ver."
@@ -6192,10 +6112,6 @@ about = "Görev itemi. Rüzgar İlahı Şişesi B aldığında, onlardan birine 
 [722374]
 name = "RüzgarİlahŞişesiB"
 about = "Görev itemi. Rüzgar İlahı Şişesi A aldığında, onlardan birine sağ tıkla ve Rüzgar İlahı Kabağı alacaksın."
-
-[722375]
-name = "YeniYılPaketi"
-about = "Onu Açmak için sağ tıkla."
 
 [722376]
 name = "VenüsPaketi"
@@ -6918,22 +6834,6 @@ about = "İçindeki mistik hediyeler var"
 [722825]
 name = "FenerTokeni"
 
-[722826]
-name = "FındıklıAyKeki"
-about = "CP tazele"
-
-[722827]
-name = "FasulyeliAyKeki"
-about = "MP tazele"
-
-[722828]
-name = "YolkAyKeki"
-about = "CP ve MP tazele"
-
-[722830]
-name = "Hindi"
-about = "Rasgele ödül verir."
-
 [722831]
 name = "Meyve"
 about = "Rasgele ödül verir."
@@ -7310,14 +7210,6 @@ about = "Takas edilemez. Meç’in Büyü Saldırısını düble edebilme şans�
 [723135]
 name = "YetenekKritikDarbe(Süper)Paketi"
 about = "Takas edilemez. Meç’in Büyü Saldırısını düble edebilme şansını 8/10/12% arttıran bir rasgele Yetenekli Kritik Darbe materyalı içeriyor."
-
-[723232]
-name = "YeniyılŞekeri"
-about = "[Bahar Festivali] İkiz Şehir’deki Zaman Taşı ya da Minik Kabak’ı bul"
-
-[723233]
-name = "YeniyılKeki"
-about = "[Bahar Festivali] İkiz Şehir’deki Zaman Taşı ya da Minik Kabak’ı bul"
 
 [723268]
 name = "MeteorKutusu"
@@ -9700,26 +9592,6 @@ about = "Mobilya."
 name = "Salıncak"
 about = "Bu Salıncağı evinizde koyabilir siniz."
 
-[726036]
-name = "KabakMobilya"
-about = "Cadılar Bayramı mobilyas?"
-
-[726054]
-name = "YılbaşıAğacı"
-about = "Mobilya"
-
-[726055]
-name = "SevimliYılbaşıAğacı"
-about = "Mobilya"
-
-[726056]
-name = "SüslüYılbaşıAğacı"
-about = "Mobilya"
-
-[726057]
-name = "YılbaşıÇelenki"
-about = "Mobilya"
-
 [726058]
 name = "FiyongÇelenk"
 about = "Mobilya"
@@ -10523,10 +10395,6 @@ about = "E3-E6 arası rastgele bir Ejder Ruhu çıkarmak için sağ tıkla."
 name = "Meşale"
 about = "Kale içinde Haydut ve Depoları yakmak için sağ tıkla."
 
-[728720]
-name = "KutlamaÇantası"
-about = "Yıldönümü kutlaması için hazırland? Açıp 2 hediye elde etmek için sağ tıkla."
-
 [728721]
 name = "EğlencePaketi"
 about = "Hediye elde etmek için a? Günde en fazla 5 paket açabilirsin."
@@ -11121,18 +10989,6 @@ about = "Aşkını ifade etmek için bir erkek oyuncuya 99 Öpücük gönder!"
 [758999]
 name = "999Yeşim"
 about = "Aşkını ifade etmek için bir erkek oyuncuya 999 Yeşim gönder!"
-
-[780000]
-name = "PuanKart"
-about = "80 Puan"
-
-[780001]
-name = "PuanKartK"
-about = "40 Puan"
-
-[780010]
-name = "PuanKart"
-about = "120 PuanKartı"
 
 [790001]
 name = "KaraBoynuz"

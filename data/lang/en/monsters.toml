@@ -1,5 +1,4 @@
 # What every monster is called, by its key in `monsters.toml`.
-stake = "Stake"
 dummy = "TrainingBandit"
 city_guard = "Guard"
 gate_guard = "Guard"

@@ -9,7 +9,6 @@
 
 twin_city = [
     # Practice targets by where heroes start.
-    { monster = "stake", at = [306, 272], spread = 0, amount = 1, respawn = 3 },
     { monster = "dummy", at = [294, 261], spread = 0, amount = 1, respawn = 3 },
     # Pheasants: penned in the walled fold, and loose on the lawn before the south door.
     { monster = "pheasant", at = [286, 371], spread = 15, amount = 16, respawn = 6 },

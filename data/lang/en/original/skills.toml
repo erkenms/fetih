@@ -2832,11 +2832,6 @@ Name = "Transform8"
 Desc = "Fixed"
 DescEx = "Transform to a Bandit."
 
-[82140]
-Name = "ChristmasElf"
-Desc = "Fixed"
-DescEx = "Take an appearance of a Christmas Elf."
-
 [82250]
 Name = "GrumPig"
 Desc = "Fixed"

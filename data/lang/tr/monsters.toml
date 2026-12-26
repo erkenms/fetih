@@ -1,5 +1,4 @@
 # The Turkish of `lang/en/monsters.toml`. A line commented out has none yet: the game says its English.
-stake = "Kazık"
 dummy = "TalimHaydudu"
 city_guard = "Muhafız"
 gate_guard = "Muhafız"

@@ -948,7 +948,7 @@ mod tests {
 
     #[test]
     fn spawn_edits_keep_the_list_as_it_was_around_them() {
-        let mut doc: DocumentMut = "twin_city = [\n    # Near.\n    { monster = \"stake\", at = [1, 2], spread = 0, amount = 1, respawn = 3 },\n]\n".parse().unwrap();
+        let mut doc: DocumentMut = "twin_city = [\n    # Near.\n    { monster = \"dummy\", at = [1, 2], spread = 0, amount = 1, respawn = 3 },\n]\n".parse().unwrap();
         let area = SpawnArea {
             monster: "pheasant".into(),
             at: [3, 4],

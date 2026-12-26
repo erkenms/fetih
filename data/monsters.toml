@@ -15,18 +15,6 @@
 # As in the client, a kind has an elite a level above it, a messenger, an aide and a king, and
 # every fifth level a boss, most with their own skins.
 
-[stake]
-look = 1563
-npc = true
-passive = true
-level = 1
-life = 10000000
-size = 100
-attack = [0, 0]
-reach = 0
-sight = 0
-
-# A bandit to practise on.
 [dummy]
 look = 201
 passive = true

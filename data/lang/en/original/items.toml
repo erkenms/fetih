@@ -662,10 +662,6 @@ about = "You can swap it for EXP worth 10 EXP Balls only when you are at level 1
 name = "HolyWater"
 about = "The kindlings can only be planted with Holy Water."
 
-[710202]
-name = "BallsSetB"
-about = "It consists of the FootballCard, BasketballCard, and VolleyballCard.Swap it for rewards from CardsOfficer."
-
 [710203]
 name = "BallsSetA"
 about = "It consists of the PingPongCard, BadmintonCard, and TennisCard. Swap it for rewards from CardsOfficer."
@@ -1790,10 +1786,6 @@ about = "It is made of cranberries of 7 different colors. Give this to Inspector
 name = "TurkeyEgg"
 about = "Swap the eggs for turkeys with Lenin."
 
-[711097]
-name = "RoastedTurkey"
-about = "It's swapped with a turkey egg. Give it to Royal Doctor Li, Old Beggar, General Chen, General Long, or Jerk Wang."
-
 [711103]
 name = "FreshOrange"
 about = "It's one of the materials for making candies."
@@ -1829,18 +1821,6 @@ about = "It's used to light the Firewood."
 [711111]
 name = "Firewood"
 about = "It's used to heat the pot of candies."
-
-[711128]
-name = "Snowball"
-about = "A material for making snowman. Please hand in to the Snowman Maker."
-
-[711129]
-name = "IcyStockingCap"
-about = "A material for making snowman. Please hand in to the Snowman Maker."
-
-[711130]
-name = "IcyCarrot"
-about = "A material for making snowman. Please hand in to the Snowman Maker."
 
 [711133]
 name = "CandyBar"
@@ -2197,38 +2177,6 @@ about = "Taken from the Dainty Box. You can swap 3 Dainty Fruits for a prize pac
 [711305]
 name = "DaintyFruit(Grape)"
 about = "Taken from the Dainty Box. You can swap 3 Dainty Fruits for a prize pack from Wu Xing, in Twin City (367,318)."
-
-[711306]
-name = "LetterC"
-about = "Spell out CONQUER to trade for a prize, or spell CONQUERS for a bigger prize! Find Judy, in Twin City (449,367)!"
-
-[711307]
-name = "LetterO"
-about = "Spell out CONQUER to trade for a prize, or spell CONQUERS for a bigger prize! Find Judy, in Twin City (449,367)!"
-
-[711308]
-name = "LetterN"
-about = "Spell out CONQUER to trade for a prize, or spell CONQUERS for a bigger prize! Find Judy, in Twin City (449,367)!"
-
-[711309]
-name = "LetterQ"
-about = "Spell out CONQUER to trade for a prize, or spell CONQUERS for a bigger prize! Find Judy, in Twin City (449,367)!"
-
-[711310]
-name = "LetterU"
-about = "Spell out CONQUER to trade for a prize, or spell CONQUERS for a bigger prize! Find Judy, in Twin City (449,367)!"
-
-[711311]
-name = "LetterE"
-about = "Spell out CONQUER to trade for a prize, or spell CONQUERS for a bigger prize! Find Judy, in Twin City (449,367)!"
-
-[711312]
-name = "LetterR"
-about = "Spell out CONQUER to trade for a prize, or spell CONQUERS for a bigger prize! Find Judy, in Twin City (449,367)!"
-
-[711313]
-name = "LetterS"
-about = "Spell out CONQUER to trade for a prize, or spell CONQUERS for a bigger prize! Find Judy, in Twin City (449,367)!"
 
 [711315]
 name = "LetterHome"
@@ -2978,10 +2926,6 @@ about = "Some Pirate skills are written on it. Give it to the Card Collector, he
 name = "TaoistCard"
 about = "Some Taoist skills are written on it. Give it to the Card Collector, he'll love it."
 
-[711698]
-name = "Snowball"
-about = "Left click on a Snowman to make it bigger."
-
 [711699]
 name = "IceBerry"
 about = "A strange berry. BerryGirl (478,428) is looking for it."
@@ -3053,30 +2997,6 @@ about = "Violet Rabbit's favorite, which can be obtained from hunting. Try to us
 [711733]
 name = "Rock"
 about = "Used to open the Tough Eggs."
-
-[711738]
-name = "WheelCard-2"
-about = "Can be used to swapped for a prize from the Lucky Wheel Envoy. Expires on April 7th."
-
-[711739]
-name = "WheelCard-0"
-about = "Can be used to swapped for a prize from the Lucky Wheel Envoy. Expires on April 7th."
-
-[711740]
-name = "WheelCard-1"
-about = "Can be used to swapped for a prize from the Lucky Wheel Envoy. Expires on April 7th."
-
-[711741]
-name = "WheelCard-3"
-about = "Can be used to swapped for a prize from the Lucky Wheel Envoy. Expires on April 7th."
-
-[711742]
-name = "WheelCard-C"
-about = "Can be used to swapped for a prize from the Lucky Wheel Envoy. Expires on April 7th."
-
-[711743]
-name = "WheelCard-O"
-about = "Can be used to swapped for a prize from the Lucky Wheel Envoy. Expires on April 7th."
 
 [711746]
 name = "GrainLeather"
@@ -3423,10 +3343,6 @@ about = "Right click to open the box and get the rewards."
 [720137]
 name = "GildedPack"
 about = "Right click to get rewards."
-
-[720138]
-name = "PumpkinFurniture"
-about = "Special furniture for Halloween."
 
 [720139]
 name = "HeavenlyPack"
@@ -3936,10 +3852,6 @@ about = "Right click to dye the Wrapper."
 name = "Spade"
 about = "Right click to dig out the Saltpetre."
 
-[720296]
-name = "ChristmasTreeSeed"
-about = "Right click to plant in your house. Water it with Dew."
-
 [720298]
 name = "Mould"
 about = "Tart ingredient."
@@ -3980,10 +3892,6 @@ about = "Right click to check your food points."
 name = "Bacon"
 about = "For the Eating Contest. Right click to eat it for 50 food points. It may act peculiarly on you sometimes."
 
-[720347]
-name = "Turkey"
-about = "For the Eating Contest. Right click to eat it for 30 food points. It may act peculiarly on you sometimes."
-
 [720348]
 name = "Salmon"
 about = "For the Eating Contest. Right click to eat it for 20 food points. It may act peculiarly on you sometimes."
@@ -4008,10 +3916,6 @@ about = "Right click it to get 3 days' Heaven Blessing."
 name = "FelicityBook"
 about = "Right click it to learn a partner dance, the Felicity."
 
-[720360]
-name = "RoastTurkey"
-about = "Recover HP&MP. 20 of them will turn you to a Turkey"
-
 [720363]
 name = "Spinach"
 about = "It can recover your HP&MP"
@@ -4019,10 +3923,6 @@ about = "It can recover your HP&MP"
 [720364]
 name = "BeanStalk"
 about = "It can recover your HP&MP"
-
-[720370]
-name = "800pRoastTurkey"
-about = "It will change you to a Turkey"
 
 [720374]
 name = "GiftBag"
@@ -4072,14 +3972,6 @@ about = "Get a gift."
 name = "GiftStocking"
 about = "Contains a gift"
 
-[720391]
-name = "ChristmasWreath"
-about = "Place in your house"
-
-[720392]
-name = "ChristmasTree"
-about = "Place in your house"
-
 [720393]
 name = "ExpPill"
 about = "300% exp for 2 hours"
@@ -4090,14 +3982,6 @@ about = "500% exp for 2 hours"
 
 [720395]
 name = "BowknowWreath"
-about = "House furniture."
-
-[720396]
-name = "FloridChristmasTree"
-about = "House furniture."
-
-[720397]
-name = "LovelyChristmasTree"
 about = "House furniture."
 
 [720399]
@@ -5932,23 +5816,11 @@ about = "Wand skill. Attack multiple targets in a straight line."
 name = "ViperFang"
 about = "Spear skill. Attack multiple targets in a straight line."
 
-[721160]
-name = "MoonCake1"
-about = "Recover 800 MP and HP"
-
 [721161]
 name = "SurrenderLt."
 
 [721162]
 name = "Passport"
-
-[721163]
-name = "MoonCake2"
-about = "Heal HP"
-
-[721164]
-name = "MoonCake3"
-about = "Heal MP"
 
 [721165]
 name = "HoneyWine"
@@ -6846,10 +6718,6 @@ about = "The white rose symbolizes friendship. Give it to a prince who is not wo
 name = "FloralRing"
 about = "This ring was forged by the beauty and love of Dreamland."
 
-[721616]
-name = "Invitation"
-about = "[Valentines2008] An invitation to the manor house. Right click to use, and you will instantly travel there."
-
 [721617]
 name = "PinkRose"
 about = "A simple, yet fragrant flower. An appropriate gift for first meetings with new accquaintances."
@@ -7037,10 +6905,6 @@ about = "A special item. Right click to use."
 [721751]
 name = "FlameBox"
 about = "A gift from the Flame Tripod. Right click to use."
-
-[721752]
-name = "FootballCard"
-about = "This is a FootballCard, which belongs to the Balls Set B."
 
 [721753]
 name = "BasketballCard"
@@ -7642,10 +7506,6 @@ about = "Right click to open it and get rewards! You have to meet one of the 4 c
 name = "ExpBall(Event)"
 about = "Use it to gain much EXP. Can't be stored in Warehouse or traded. Disappear if discarded."
 
-[722137]
-name = "Pumpkin"
-about = "Give it to the Porridge Master in Twin City (440,352)."
-
 [722138]
 name = "DriedLily"
 about = "Give it to the Porridge Master in Twin City (440,352)."
@@ -8078,10 +7938,6 @@ about = "Quest item. When you get the Wind Deity Bottle B, right click either of
 [722374]
 name = "WindDeityBottleB"
 about = "Quest item. When you get the Wind Deity Bottle A, right click either of them to get a Wind Deity Gourd."
-
-[722375]
-name = "NewYearPack"
-about = "Right click to open it."
 
 [722376]
 name = "VenusPack"
@@ -8807,22 +8663,6 @@ about = "With mystic prizes inside"
 [722825]
 name = "LanternToken"
 
-[722826]
-name = "NutMooncake"
-about = "Recover HP"
-
-[722827]
-name = "BeanMooncake"
-about = "Recover MP"
-
-[722828]
-name = "YolkMooncake"
-about = "Recover HP and MP"
-
-[722830]
-name = "Turkey"
-about = "Gives random prize."
-
 [722831]
 name = "Fruit"
 about = "Gives random prize."
@@ -9199,14 +9039,6 @@ about = "Untradable. It contains a random Skill Critical Strike material for Bac
 [723135]
 name = "SkillCriticalStrike(Superior)Pack"
 about = "Untradable. It contains a random Skill Critical Strike material for Backsword to add 8/10/12% chance of double Magical Attack."
-
-[723232]
-name = "NewYearCandy"
-about = "[Spring Festival] Find Little Gourd or Time Stone in Twin City"
-
-[723233]
-name = "NewYearCake"
-about = "[Spring Festival] Find Little Gourd or Time Stone in Twin City"
 
 [723268]
 name = "MeteorBox"
@@ -11568,10 +11400,6 @@ about = "Right click to upgrade the Divine Hare Proficiency."
 name = "GameCoin"
 about = "A special token that is used to play the Game Machine."
 
-[725232]
-name = "PrincePumpkin'sGift"
-about = "This gift is given by Prince Pumpkin. Right click to open."
-
 [726001]
 name = "FloorLamp"
 about = "Furniture."
@@ -11623,26 +11451,6 @@ about = "Furniture."
 [726022]
 name = "Swing"
 about = "A swing. You can put it in your house."
-
-[726036]
-name = "PumpkinFurniture"
-about = "Furniture for Halloween."
-
-[726054]
-name = "ChristmasTree"
-about = "Furniture"
-
-[726055]
-name = "LovelyChristmasTree"
-about = "Furniture"
-
-[726056]
-name = "FloridChristmasTree"
-about = "Furniture"
-
-[726057]
-name = "ChristmasWreath"
-about = "Furniture"
 
 [726058]
 name = "BowWreath"
@@ -11827,10 +11635,6 @@ about = "Furniture for your house. Non-tradable."
 [726109]
 name = "Gramophone"
 about = "An antique music box for your house. Entertain your friends!"
-
-[726110]
-name = "Snowman"
-about = "You can put it in your house."
 
 [726111]
 name = "SnowRabbit"
@@ -13048,10 +12852,6 @@ about = "It contains plenty of fancy gifts."
 name = "CashRainForecast"
 about = "The forecast for the expected Cash Rain that will fall. Right click to read it!"
 
-[728027]
-name = "SourMoonCake"
-about = "A special moon cake which is used to punish the profiteers. Weird thing would happen, if you eat it by mistake."
-
 [728028]
 name = "BlackFlour"
 about = "A bowl of black flour. Collect the Black Flour, Rotten Fruit, Bad Sugar and Musty Spice to make a Sour Moon Cake."
@@ -13800,10 +13600,6 @@ about = "A reward received from Rory. It contains plenty of gifts."
 name = "GreenEyedBeastPack"
 about = "Right click to receive a 1% blessed mount armor, GreenEyed Beast."
 
-[728481]
-name = "ChristmasFurniturePack"
-about = "Open to receive a Lovely Christmas Tree, a Christmas Wreath, Snowman and Fire Stick."
-
 [728495]
 name = "BlackSpotBook"
 about = "Use it to upgrade the skill proficiency of Black Spot."
@@ -13855,10 +13651,6 @@ about = "Open to get a pair of level 10 Elite boots."
 [728533]
 name = "EliteRingPack"
 about = "Open to get a level 10 Elite ring."
-
-[728537]
-name = "LuxuryHousingPack"
-about = "Open to receive an Upgrade Certification (Class 5) and a Christmas Furniture Pack."
 
 [728538]
 name = "CelestialBirdBag"
@@ -14107,10 +13899,6 @@ about = "Right click to open and receive a P3 to P6 Dragon Soul at random."
 [728707]
 name = "Torch"
 about = "Right click to use it and burn bandits' Warehouses in the Stronghold."
-
-[728720]
-name = "CelebrationBag"
-about = "Prepared for anniversary celebration. Right click to open and receive 2 gifts."
 
 [728721]
 name = "JoyPack"
@@ -14776,10 +14564,6 @@ about = "Open to receive a 30-day -1 weapon accessory."
 name = "HolySoulPack"
 about = "Right click to open and receive a bound random P3, P4 or P5 Dragon Soul for your class."
 
-[729059]
-name = "ConquerNews"
-about = "This paper reports about latest updates of Conquer. Right click to read."
-
 [729060]
 name = "RoomCard"
 about = "Right click to swap it for House Permit(B), Upgrade Cert.(Class2)(B), Upgrade Cert.(Class3)(B) or Upgrade Cert.(Class4)(B)."
@@ -14979,10 +14763,6 @@ about = "Right click to receive 7-day Heaven Blessing."
 [729179]
 name = "GermanyNationalBlessing"
 about = "Right click to receive 7-day Heaven Blessing."
-
-[729180]
-name = "PirateCDTicket"
-about = "It can be used to exchange for a pirate edition of Conquer CD."
 
 [729185]
 name = "JoyofBirthPack"
@@ -15407,10 +15187,6 @@ about = "Open to receive a Magical Bottle (B)."
 [729396]
 name = "FlawlessPack"
 about = "You have a chance to get a certain amount of CP or EXP worth of 1/60 EXP Ball. Open it before 10:00, July 2nd."
-
-[729397]
-name = "MusicBox"
-about = "Can be placed in your house. Right click to play the music. Expires on Sep. 2nd, 2012."
 
 [729398]
 name = "SweetMusicPack"
@@ -16711,22 +16487,6 @@ about = "Send 99 Jades to a male player to show your love!"
 [758999]
 name = "999Jades"
 about = "Send 999 Jades to a male player to show your love!"
-
-[780000]
-name = "PointCard"
-about = "80 Points"
-
-[780001]
-name = "PointCardS"
-about = "40 Points"
-
-[780010]
-name = "PointCard"
-about = "120 PointCard"
-
-[780057]
-name = "4200PointCard"
-about = "4200 PointCard"
 
 [790001]
 name = "DarkHorn"
@@ -18806,14 +18566,6 @@ about = "It's said the Love Pea was born from the tear of a widow, whose husband
 name = "Fireworks"
 about = "Right click to set it off."
 
-[3000159]
-name = "Reindeer"
-about = "A model of Reindeer Chunk. Expires on Feb. 28th. Right click to use."
-
-[3000161]
-name = "No.0Snowman"
-about = "A beautiful snowman built by Infanta Mu. Expires on Feb. 28th. Right click to use."
-
 [3000168]
 name = "LuxuryVitalPillPack"
 about = "Right click to open and receive 5 Vital Pills."
@@ -19886,10 +19638,6 @@ about = "Right click to open and randomly receive 9 CPs, 99 CPs, 199 CPs, 399 CP
 name = "SilverBox"
 about = "Open to receive 1 million Silver and a Wheel Card."
 
-[3000851]
-name = "iPAD4Ticket"
-about = "Contract GM at Help Desk or send email to co@netdragon.com to swap this ticket for an iPad 4."
-
 [3000852]
 name = "NormalAprilPack"
 about = "For Level 80+ players (non-reborn). Open to receive some gifts."
@@ -19989,14 +19737,6 @@ about = "After being improved by Rich Hardy, this lovely mask fits a person's fa
 [3000933]
 name = "ToyMakersBook"
 about = "These instructions written by Rich Hardy explain how to make various toys. Right click to read."
-
-[3000948]
-name = "SmallPremiumPack"
-about = "Prepared for players who have credited certain TQ Point Cards. This pack contains 55 CPs, which can be opened after April 1st."
-
-[3000949]
-name = "BigPremiumPack"
-about = "Prepared for players who have credited certain TQ Point Cards. This pack contains 165 CPs, which can be opened after April 1st."
 
 [3000957]
 name = "Plasticine"
@@ -21010,10 +20750,6 @@ about = "Open at Level 110 after first rebirth, to receive a Moon Box (B)."
 name = "HonorEXPPack"
 about = "Open to receive an EXP Ball (B) and a Sweet EXP Potion (B), each day. Term: 30 days."
 
-[3001497]
-name = "GratitudePack"
-about = "Credit TQ Point Cards (more than 80 USD) to open it and receive a full set of Level 100 Super outfits, including Fan and Tower. Expires on August 31st."
-
 [3001505]
 name = "CouragePack"
 about = "Open to receive a Level 70 Super Outfit Pack, Class 1 Favor Pack, Glory EXP Pack and 1,000 CPs (B)."
@@ -21602,30 +21338,6 @@ about = "Using it beside a Bloody Devil can turn you into a Bloody Devil."
 name = "FieryTorch"
 about = "Use it to drive Amos's lazy turkeys on 9:00 and 21:00 of event time and the time compensated for the hero who asked for leave."
 
-[3002044]
-name = "YellowChocolateCandy"
-about = "Use to recover XP in the wild places of the 5 main cities, before Nov. 15th, 2013."
-
-[3002045]
-name = "BlueChocolateCandy"
-about = "Use to recover MP in the wild places of the 5 main cities, before Nov. 15th, 2013."
-
-[3002046]
-name = "RedChocolateCandy"
-about = "Use to recover HP in the wild places of the 5 main cities, before Nov. 15th, 2013."
-
-[3002115]
-name = "ExpertShooter-Paper"
-about = "Use it to shoot 'Paper' while playing Rock-paper-scissors with Gamer Turkey. Right click to use."
-
-[3002116]
-name = "ExpertShooter-Scissors"
-about = "Use it to shoot 'Scissors' while playing Rock-paper-scissors with Gamer Turkey. Right click to use."
-
-[3002117]
-name = "ExpertShooter-Rock"
-about = "Use it to shoot 'Rock' while playing Rock-paper-scissors with Gamer Turkey. Right click to use."
-
 [3002118]
 name = "EliteShooter-Paper"
 about = "Use it to shoot 'Paper' while playing Rock-paper-scissors with Gamer Eagle. Right click to use."
@@ -21862,21 +21574,9 @@ about = "A good heaping of flour, used to make different delicacies."
 name = "Ingredient"
 about = "A bundle of vegetables, used to make different delicacies."
 
-[3002247]
-name = "NewYearCelebrationPack"
-about = "Open it to receive some EXP and a special reward. There is a chance to get extra reward."
-
 [3002248]
 name = "ShopboyPacketizer"
 about = "It serves the pack function of the Shopboy. You need to expend one each time use it."
-
-[3002249]
-name = "MagicalXmasTree"
-about = "Place it in your house. You also can make a wish under it. It will disappear after Jan. 31st, 2014."
-
-[3002250]
-name = "XmasSnowman"
-about = "A lovely Xmas snowman that you can place in your house. It will disappear after Jan. 31st, 2014."
 
 [3002264]
 name = "DeadlyAnchor"
@@ -22098,14 +21798,6 @@ about = "Heroes open it 10 times, a day. If buying 100 packs, you will get 10 ex
 name = "BlessedMountArmorPack"
 about = "Open to select a 30-day -1 Mount Armor."
 
-[3002490]
-name = "1st-RebornPrivilegePack"
-about = "1st-reborn in old server or Lv. 15 of 1st-rebirth in new server hero opens for gift, before Nov. 27th, 2013. Be worth 1499 CPs."
-
-[3002491]
-name = "2nd-RebornPrivilegePack"
-about = "2nd-reborn in old server or Lv. 15 of 1st-rebirth in new server hero opens for gift, before Nov. 27th, 2013. Be worth 2499 CPs."
-
 [3002493]
 name = "Level50SuperWeaponPack"
 about = "Pay 100 CPs to open and receive a Level 50 Super weapon, based on your class."
@@ -22125,10 +21817,6 @@ about = "Heroes will have a 30% chance to get a Lv.5 Refinery and a 70% chance t
 [3002497]
 name = "MountArmorPack"
 about = "Open to select your favorite Mount Armor."
-
-[3002498]
-name = "2050CPPack"
-about = "The heroes who are 2nd-reborn in the new server can open it to receive 2,050 CPs, before Dec. 20th, 2013."
 
 [3002512]
 name = "LightVelocityBox"
@@ -22270,18 +21958,6 @@ about = "Credit another 20,000 CPs to claim. Open to receive 3,000 CPs and have 
 name = "10000RebatePack"
 about = "Credit another 50,000 CPs to claim. Open to receive 10,000 CPs and have a chance to get +8 Trojan Special Weapon"
 
-[3002685]
-name = "1st-RebornPrivilegePack"
-about = "1st-reborn in old server or Lv. 15 of 1st-rebirth in new server hero opens for gift, before Dec. 31th, 2013. Be worth 1499 CPs."
-
-[3002686]
-name = "2nd-RebornPrivilegePack"
-about = "2nd-reborn in old server or Lv. 15 of 1st-rebirth in new server hero opens for gift, before Dec. 31th, 2013. Be worth 2499 CPs."
-
-[3002688]
-name = "2050CPPack"
-about = "The heroes who are 2nd-reborn in the new server can open it to receive 2,050 CPs, before Jan. 23th, 2014."
-
 [3002699]
 name = "BlessingGarmentPack"
 about = "Open to select one of the 6 permanent blessed garments as your reward."
@@ -22373,26 +22049,6 @@ about = "It contains 5 bunches of 999 Tulips."
 [3002734]
 name = "BouquetofOrchids"
 about = "It contains 5 bunches of 999 Orchids."
-
-[3002735]
-name = "ChristmasTree"
-about = "Place it in your house. Expires on Jan. 25th, 2014. Right click to use."
-
-[3002736]
-name = "ChristmasWreath"
-about = "Place it in your house. Expires on Jan. 25th, 2014. Right click to use."
-
-[3002737]
-name = "DeerSculpture"
-about = "A deer-shaped sculpture. Place it in your house. Expires on Jan. 25th, 2014. Right click to use."
-
-[3002738]
-name = "ChristmasSnowman"
-about = "A lovely Christmas snowman. Right click to place it in your house. Expires on Jan. 25th, 2014."
-
-[3002739]
-name = "ChristmasBalloon"
-about = "A bunch of balloons. Right click to place it in your house. Expires on Jan. 25th, 2014."
 
 [3002740]
 name = "Valued+6StonePack"
@@ -22770,38 +22426,6 @@ about = "For credit amount reaches 1605 CPs a week: 2 Sweet EXP Potions(B), 5 Pe
 name = "FabulousCreditPack"
 about = "For credit amount reaches 3655 CPs a week: 5 Power EXP Ball Scraps(B), 15 Penitence Amulets(B), 200 CPs(B), etc."
 
-[3003219]
-name = "ActiveVotingBox"
-about = "Awarded to heroes who vote the 'Ms. Conquer' everyday, it contains wonderful gifts. Open it before 30th, March."
-
-[3003220]
-name = "LocalBeautyLadyBox"
-about = "For the 2nd runner-up of a server in the 'Finding Ms. Conquer': 30-dayCogsoftheHeart, 30-dayAladdin'sCarpet and 2 DragonBalls."
-
-[3003221]
-name = "LocalBeautyFairyBox"
-about = "For the 1st runner-up of a server in the 'Finding Ms. Conquer': 30-dayCogsoftheHeart, 30-dayAladdin'sCarpet and 3 DragonBalls."
-
-[3003222]
-name = "LocalBeautyQueenBox"
-about = "For the champion of a server in the 'Finding Ms. Conquer': 30-dayCogsoftheHeart, 30-dayAladdin'sCarpet and 5 DragonBalls."
-
-[3003223]
-name = "WorldBeautyLadyBox"
-about = "For the 2nd runner-up in the 'Finding Ms. Conquer': CogsoftheHeart, 30-dayLoveConfession(-1%) and 30-dayAladdin'sCarpet(-1%)."
-
-[3003224]
-name = "WorldBeautyFairyBox"
-about = "For the 1st runner-up in the 'Finding Ms. Conquer': CogsoftheHeart, 60-dayLoveConfession(-1%) and 60-dayAladdin'sCarpet(-1%)."
-
-[3003225]
-name = "WorldBeautyQueenBox"
-about = "For the champion in the 'Finding Ms. Conquer': CogsoftheHeart(-1%), 90-dayLoveConfession(-1%) and 90-dayAladdin'sCarpet(-1%)."
-
-[3003226]
-name = "AdmirationBox"
-about = "Awards a -1% Cogs of the Heart garment to the hero who's delivered the most flowers in the 'Finding Ms. Conquer'."
-
 [3003227]
 name = "FinalJustice"
 about = "A skill soul for Fire. A dazzling fireball falls from the sky, burning your enemies. Unlock all stages to use. Designed by MagicKnight from Eagle. Untradable."
@@ -23125,50 +22749,6 @@ about = "Open it with CPs to get a +6 Stone, up to 3 times. 1st time ¨C2,769 CP
 [3003474]
 name = "FlowerWeaponAccessoryPack"
 about = "Open to claim a 1-handed/2-handed Rod of Roses or a 1-handed/2-handed Floral Heart."
-
-[3003475]
-name = "FascinatingPack"
-about = "For the 'Finding Ms. Conquer' champion of a server: a 90-day Cogs of the Heart, a 90-day Aladdin's Carpet and 5 DBs."
-
-[3003476]
-name = "EndearingPack"
-about = "For the 'Finding Ms. Conquer' 2nd Place of a server: a 90-day Cogs of the Heart, a 90-day Aladdin's Carpet and 3 DBs."
-
-[3003477]
-name = "PleasantPack"
-about = "For the 'Finding Ms. Conquer' 3rd Place of a server: a 90-day Cogs of the Heart, a 90-day Aladdin's Carpet and 2 DBs."
-
-[3003478]
-name = "AngelicPack"
-about = "For the 'Finding Ms. Conquer' champion across all servers: a -1%%CogsoftheHeart, a -1%%Aladdin'sCarpet, and a ChampionLadyPack."
-
-[3003479]
-name = "CharmingPack"
-about = "For the 'Finding Ms. Conquer' 2nd Place across all servers : a Cogs of the Heart, a Aladdin's Carpet and a 2nd Place Lady Pack."
-
-[3003480]
-name = "GracefulPack"
-about = "For the 'Finding Ms. Conquer' 3rd Place across all servers : a Cogs of the Heart, a Aladdin's Carpet and a 3rd Place Lady Pack."
-
-[3003482]
-name = "ExtraApprovalPack"
-about = "A bonus of 100 CPs for the verified contestant of 'Finding Ms. Conquer' on a monthly basis, from April to September."
-
-[3003483]
-name = "ChampionLadyPack"
-about = "A bonus of 2050 CPs and 1000 Broadcast Horns for the 'Finding Ms. Conquer' champion on a monthly basis, from April to September."
-
-[3003484]
-name = "2ndPlaceLadyPack"
-about = "A bonus of 1075 CPs and 500 Broadcast Horns for the 'Finding Ms. Conquer' 2nd Place on a monthly basis, from April to September."
-
-[3003485]
-name = "3rdPlaceLadyPack"
-about = "A bonus of 530 CPs and 300 Broadcast Horns for the 'Finding Ms. Conquer' 3rd Place on a monthly basis, from April to September."
-
-[3003486]
-name = "LadyApprovalPack"
-about = "For the verified contestant of 'Finding Ms. Conquer'. Open to get a Flower Weapon Accessory Pack and an Extra Approval Pack."
 
 [3003487]
 name = "JoyfulPack"

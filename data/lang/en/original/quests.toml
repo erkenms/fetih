@@ -78,13 +78,6 @@ IntentionDesp = "Quiz Holder will tell you something about the Quiz Show."
 Intention1 = "Talk with [npc QuizHolder,6168,1036,316,246]"
 Content = "We hold a Quiz Show from Monday through Friday, at 3:00, 9:00, 15:00, 21:00. You can get a nice reward for giving the correct answers!"
 
-[12]
-Name = "CP and Shopping Mall"
-Prize = "EXP: 1/12 of an EXP Ball"
-IntentionDesp = "The Great Merchant will tell you something about the Shopping Mall. Talk with Great Merchant again when you have used the Exp Potion he gave you [npc GreatMerchant,0432,1036,0212,0179]"
-Intention1 = "Activate the Exp Potion [mob ExpPotion,1036,0285,0228][chk_quest 706,1,1,1]"
-Content = "You can purchase useful items from the shopping mall with CPs. You've received an Exp Potion. After using it, you will earn double EXP from hunting monsters for 10 minutes! Right click to drink it, and then report back to me."
-
 [13]
 Name = "Lottery"
 Prize = "EXP: 1/6 of an EXP Ball"
@@ -224,13 +217,6 @@ IntentionDesp = "At 20:30 every night, you can sign up at [npc ArenaManagerWang,
 Intention1 = "Sign up at [npc ArenaManagerWang,1881,1002,336,134] to enter the Power Arena."
 Content = "Want to test your power and skill? Power Arena now provides you such a chance. Come to Arena Manager Wang between 20:30 pm and 21:30 pm to accept the challenge!"
 
-[33]
-Name = "Lantern Carnival"
-Prize = "Lantern Festival Pack"
-IntentionDesp = "Between Feb. 25th to Mar. 2nd, at the top of each even numbered hour, Lv 40+ players can go see Edward (371,412) in Twin City to join in the Lantern Carnival. Follow the route outside Twin City and light the Paper Lanterns you find with the Kindling. Return the Kindling to Emily after you finish the task."
-Intention1 = "Light the Paper Lanterns outside Twin City."
-Content = "The Lantern Carnival will be held between Feb. 25th to Mar. 2nd, at the top of each even numbered hour. Find Edward (371,412) in Twin City to participate in the Lantern Carnival event."
-
 [34]
 Name = "Couples PK"
 Prize = "EXP: worth 5 EXP Balls Items: 3 Orchids (Male only)"
@@ -259,13 +245,6 @@ IntentionDesp = "Talk with Winni and help her to make sweet dumplings for her Mo
 Intention1 = "Talk with Winni and help her to make sweet dumplings."
 Content = "Winni is skilled in every culinary skill, except for making sweet Dumplings. But with the Lantern Festival coming, she wants to make some delicious sweet Dumplings for her mom. She is quite worried about this, so go see if you can help!"
 
-[38]
-Name = "Fireworks Carnival"
-Prize = "Once you light up a Festival FIrework, you'll receive EXP worth 1/60 EXP Ball!"
-IntentionDesp = "Players above level 40 can claim the Lantern Festival Fireworks (contains 10 Festival Fireworks) once daily from Blair from February 25th to March 2nd! Then light them up around Twin City (426,256)."
-Intention1 = "Players above level 40 can claim the Lantern Festival Fireworks (contains 10 Festival Fireworks) once daily from Blair from February 25th to March 2nd! Then light them up around Twin City (426,256)."
-Content = "Claim the Lantern Festival Fireworks from Blair to join the Fireworks Carnival!"
-
 [39]
 Name = "Making Dumplings"
 Prize = "Lantern Festival Pack"
@@ -273,40 +252,12 @@ IntentionDesp = "Talk with Winni and help her to make sweet dumplings for her Mo
 Intention1 = "Talk with Winni and help her to make sweet dumplings."
 Content = "Winni is skilled in every culinary skill, except for making sweet Dumplings. But with the Lantern Festival coming, she wants to make some delicious sweet Dumplings for her mom. She is quite worried about this, so go see if you can help!"
 
-[40]
-Name = "Fireworks Carnival"
-Prize = "Once you light up a Festival FIrework, you'll receive some EXP!"
-IntentionDesp = "Players above level 40 can claim the Lantern Festival Fireworks (contains 10 Festival Fireworks) once daily from Blair from February 25th to March 2nd! Then light them up around Twin City (426,256)."
-Intention1 = "Players above level 40 can claim the Lantern Festival Fireworks (contains 10 Festival Fireworks) once daily from Blair from February 25th to March 2nd! Then light them up around Twin City (426,256)."
-Content = "Claim the Lantern Festival Fireworks from Blair to join the Fireworks Carnival!"
-
 [41]
 Name = "Immortal Legend"
 Prize = "Wise Pack"
 IntentionDesp = "Go to Phoenix Castle and learn details about the Immortal Legend from Chou."
 Intention1 = "Talk to Chou in Phoenix Castle."
 Content = "From March 26th to April 6th, level 40+ players can talk to Chou in Phoenix Castle (232,285) to learn details about the Immortal Legend and find Immortal Bai."
-
-[42]
-Name = "Seek Easter Eggs"
-Prize = "Lucky Box Pack"
-IntentionDesp = "You can seek Easter Eggs in cities and suburbs every 4 hours."
-Intention1 = "Seek Easter Eggs"
-Content = "From March 26th to April 6th, level 40+ players can seek Easter Eggs in cities and suburbs every 4 hours. The first player who finds the Easter Egg will get a reward."
-
-[43]
-Name = "Easter Eggs Exchange"
-Prize = "¡¤Easter Flame Pack"
-IntentionDesp = "Use a white egg to exchange for a colored egg in 10 minutes."
-Intention1 = "Talk to Tracy in Phoenix Castle."
-Content = "From March 26th to April 6th, level 40+ players can find Tracy in Phoenix Castle (190,271) every 4 hours to use a white egg to exchange for a colored egg in 10 minutes."
-
-[44]
-Name = "Lucky Box"
-Prize = "Easter Gold Pack\nEaster Silver Pack\nEaster Bronze Pack"
-IntentionDesp = "You can find Nancy in Twin City to sign up for the Lucky Box event every half an hour."
-Intention1 = "Talk to Nancy in Twin City."
-Content = "From March 26th to April 6th, level 40+ players can find Nancy in Twin City (350,322) to sign up every half an hour. Open the 3 Lucky Boxes, you'll get the reward according to the color combination of the 3 Easter Eggs."
 
 [45]
 Name = "Bean Paste Buns"
@@ -390,20 +341,6 @@ IntentionDesp = "All Level 70+ heroes can speak with the [npc DesertGuardian,301
 Intention1 = "Search for the [mob SoldierRemains,1000,626,513][chk_quest 6049,1,2,8] in the Desert and then release their souls."
 Content = "Several days ago, a group of bandits appeared in the Desert and many soldiers were killed. The Desert Guardian wants you to release 8 of the soldiers' souls, and then report back to him."
 
-[68]
-Name = "Feudal Face Off"
-Prize = "Anniversary gift packs."
-IntentionDesp = "Qualified players can sign up for the Feudal Face Off event with Shawn in Twin City during the given time."
-Intention1 = "Speak with Shawn (Twin City 417,380)."
-Content = "Every night, players who are above Level 30 and have a Dark Wizard or Good Luck garment in their inventory can find Shawn to sign up from 19:45 to 19:50. Players who are above Level 30 and have a Scarlet Dusk or Samurai Legacy garment in their inventory can sign up for event from 20:15 to 20:20."
-
-[69]
-Name = "Summer Hunting"
-Prize = "Prize Pack"
-IntentionDesp = "Spell out CONQUER or CONQUERS and trade them for a prize from Judy in Twin City (449,367)!"
-Intention1 = "Pay a visit to Judy in Twin City (449,367)."
-Content = "During this Summer Vacation Event, Level 30+ players can hunt monsters to collect the letters C O N Q U E R S. If you can spell out CONQUER or CONQUERS, you can exchange them for a reward from Judy, in Twin City (449,367)!"
-
 [70]
 Name = "Dainty Box"
 Prize = "Packs"
@@ -439,12 +376,6 @@ Prize = "UniqueCriticalStrikePack [item 720914,0,0,0,3,0,0]"
 IntentionDesp = "After you learn about the Refinery & Stabilization, the Refinery Stabilizer in the Market (262,223) will test your knowledge."
 Intention1 = "¡¤Speak with the [npc RefineryStabilizer,7538,1036,0186,0199]."
 Content = "After you learn about the Refinery & Stabilization, the Refinery Stabilizer in the Market (262,223) will ask you three questions about what he just taught you."
-
-[75]
-Name = "Halloween"
-Prize = "Gift Packs"
-Intention1 = "Visit Eric in Twin City"
-Content = "From Oct. 9th to Oct. 31th, speak with Eric in Twin City to learn about the Halloween event details."
 
 [76]
 Name = "Thanks Giving Day"
@@ -779,12 +710,6 @@ IntentionDesp = "Report back to the [npc TaoistMoon,10000,1004,56,33] after you 
 Intention1 = "Enter the Job Center and speak with the [npc TaoistMoon,10000,1004,56,33]"
 Content = "Get ready to see the outside world after you get promoted."
 
-[124]
-Name = "Easter Egg Hunt"
-IntentionDesp = "Evil monsters stole the treasure maps which recorded the locations of the Jade Easter Eggs! Go kill the monsters that are at least 20 levels lower than yours to retrieve the maps, from April 21st - April 26th. Then hunt for the Easter Eggs using the hints on the treasure maps!"
-Intention1 = "Kill the monsters that are at least 20 levels lower than yours to retrieve a treasure map."
-Content = "Evil monsters stole the treasure maps which recorded the locations of the Jade Easter Eggs! o kill the monsters that are at least 20 levels lower than yours to retrieve the maps, from April 21st - April 26th. Then hunt for the Easter Eggs using the hints on the treasure maps!"
-
 [125]
 Name = "Finding Flame Eggs"
 IntentionDesp = "From Apr. 21st-26th, if you have reached Level 40 you can go help [npc XiaoQi,8724,1002,0447,0439] outside Twin City find the Flame Eggs. You will receive special gifts when you open them!"
@@ -878,13 +803,6 @@ Name = "Team Qualifier"
 Prize = "Honor Point, EXP Ball"
 IntentionDesp = "From 11:00-14:00 and 19:00-23:00 each day, create a team to compete in the Team Qualifier to win fabulous prize."
 Content = "From 11:00-14:00 and 19:00-23:00 each day, Level 70+ players can create a team to compete in the Team Qualifier! After signing up, the system will automatically find an opponent for you. Win battles to gain Arena Points, and use them to get great prizes!"
-
-[142]
-Name = "VIP Garment Event"
-Prize = "[item 183395,0,0,0,3,0,0]"
-IntentionDesp = "On May 5th, Le Chic VIP has some brand-new garments on offer for the Level 70+ or Reborn VIP players!"
-Intention1 = "Level 70+ or Reborn VIP players can claim a brand-new garment from Le Chic VIP!"
-Content = "If you are a Level 70+ or Reborn VIP player, go claim a brand-new garment from Le Chic VIP! Remember, these garments are only for VIPs, so they won't be able to be given away."
 
 [143]
 Name = "Father & Daughter I"
@@ -1239,13 +1157,6 @@ Content = "From February. 25th - February. 26th, you can purchase Demon Eggs fro
 Name = "Paper Cranes"
 IntentionDesp = "Collect 2 different paper cranes"
 Content = "Between August 9th-14th, heroes who have reached Level 40 will have the chance to get paper cranes by killing the monsters in the world. Men can get White Paper Cranes, while ladies can get Blue Paper Cranes. You can use 2 different paper cranes to compose 1 gift pack, up to 5 times a day."
-
-[195]
-Name = "Valentine's Celebration"
-Prize = "Various packs"
-IntentionDesp = "Between August 9th- 14th, the Chinese Valentine's Envoy will offer you a wonderful holiday task!"
-Intention1 = "Find [npc ChineseValentine'sEnvoy,8617,1002,425,365]"
-Content = "Between August 9th-14th, heroes who have reached Level 40 can talk to Fairy Lin (Twin City), Fairy Yan (Phoenix Castle), Fairy Feng (Bird Island), Fairy Xue (Ape City) and Fairy Jing (Desert City), and you can get a blessing card from each of them. When you have collected all 5 of the cards, you can use them to compose a big gift pack!"
 
 [196]
 Name = "The Connector 1"
@@ -3230,12 +3141,6 @@ Prize = "Item: Team Mode: Honor Dice Pack or Joy Dice Pack, Solo Mode: Sunny Dic
 IntentionDesp = "Level 40 and above players can pay a Dice Coupon to play the dice game."
 Content = "Croupier Janelle stays in Twin City. If you have reached Level 40, you can visit her and pay a Dice Coupon to play the dice game, to win handsome prizes!"
 
-[466]
-Name = "Gratitude"
-Prize = "[item 728860,0,0,0,0,0,0]"
-IntentionDesp = "Help QiQi bless the Wishing Lantern and then help WuWu make gloves."
-Content = "WuWu and QiQi want to give their mother gifts on Mother's Day. If you have reached Level 80, try your best to help them!"
-
 [467]
 Name = "Naughty Bunny"
 Prize = "[item 728720,0,0,0,3,0,0] EXP"
@@ -3922,18 +3827,6 @@ Intention1 = "Collect the Peace Token, Chaos Token, Deserted Token, Prosperous T
 Intention2 = "Obtain the Soul Jade."
 Content = "Fortuneteller (412,512) found a mysterious 'Eight-Diagram Tactics', including the Peace, Chaos, Deserted, Prosperous, Disturbed, Calm, Death and Life Tactics. Kill the monsters in the tactics except the Death and Life Tactics and collect corresponding tokens. You can speak with the ghost in the tactic to leave. If you were teleported to the Death Tactic, you'll get stuck to death unless you have 2 different tokens. After you've gathered all the token of Peace, Chaos, Deserted, Prosperous, Disturbed and Calm, talk to the ghost to enter the Life Tactic and make a Soul Jade. Release lonely ghosts in the tactic with the power of Soul Jade and you will be rewarded with a Moon Box."
 
-[563]
-Name = "Raging Birds"
-Prize = "[item 725232,0,0,0,0,0,0]"
-IntentionDesp = "Raging Birds"
-Content = "A big Halloween party is on from Oct. 27th - Nov. 1st! Buy Game Coins from the manager and you can play the game 'Raging Birds' on the Game Machine (438,346). It's sure to be a raging good time! You shouldn't miss it!"
-
-[564]
-Name = "Masquerade Ball"
-Prize = "[item 725232,0,0,0,0,0,0]"
-IntentionDesp = "Masquerade Ball"
-Content = "Bewteen October 27th - November 1st, the annual Halloween events will be held! In the Masquerade Ball event, the participants will attend in costume, and the Pumpkin Prince will organize a special pumpkin team to prevent the monsters from sneaking into the ball. If you want to join the team, register with the prince at the entrance of the ballroom."
-
 [565]
 Name = "Battlefield Heroes"
 Prize = "300 minutes of EXP, 100 Study Points or 40 Chi Points."
@@ -3954,20 +3847,6 @@ Prize = "Carnival Cards, Holiday Pack"
 IntentionDesp = "Claim Carnival Cards from the Card Swapper."
 Intention1 = "Find the [npc CardSwapper,15279,1002,512,428] to claim Carnival Cards."
 Content = "From Dec. 13th-Jan. 3rd, if you have reached Level 80 or got reborn, you can find the Card Swapper to claim Carnival Cards. Collect 5 used cards of different colors, and you can swap for a Holiday Pack!"
-
-[568]
-Name = "Christmas Candy"
-Prize = "Card Certificate, Holiday Pack, Small Present"
-IntentionDesp = "Find the Candy Giver to claim Christmas Candy"
-Intention1 = "Claim Christmas Candy from the [npc CandyGiver,15263,1002,478,440]"
-Content = "From Dec. 13th-Jan. 3rd, if you have reached Level 80 or got reborn, you can find the Candy Giver to claim Christmas Candies. You might find a Card Certificate in some of these candies. You can also swap the candies for a Holiday Pack or a Small Present by talking to the Sweet Kid or the Present Giver."
-
-[569]
-Name = "Making Wishes"
-Prize = "Surprised Tree Pack, Delicate Tree Pack, Luxury Tree Pack"
-IntentionDesp = "Decorate the Christmas Tree and make a wish"
-Intention1 = "Use the Small Presents given by the [npc PresentGiver,15273,1002,478,436] to decorate the Christmas Tree and make a wish to receive a gift."
-Content = "From Dec. 13th-Jan. 3rd, if you have reached Level 80 or got reborn, you can swap Christmas Candies for Small Presents which can be used to decorate the Christmas Tree and make a wish."
 
 [570]
 Name = "Stage One"
@@ -4158,16 +4037,6 @@ Intention3 = "Light the [mob Beacon-fire,3846,100,162][chk_quest 3302,1,3,1]"
 Intention4 = "Light the [mob Beacon-fire,3846,169,268][chk_quest 3302,1,4,1]"
 Intention5 = "Light the [mob Beacon-fire,3846,296,349][chk_quest 3302,1,5,1]"
 Content = "If you can help Shark Soldier patrol and light 5 Beacon-fire in the Bloodshed Sea, he will give you some useful rewards."
-
-[601]
-Name = "Football Girl"
-IntentionDesp = "Vote for the girl you like."
-Content = "From June 12th to July 14th, level 80+ or reborn heroes can find Football Girl Referee on the World Cup Field (71,119) to vote for the girl you like as football girl of the day! Please find the World Cup Mascot in Twin City (294,360) to enter the field."
-
-[602]
-Name = "Match Gift"
-IntentionDesp = "Claim a gift from Cheer Leader during each match."
-Content = "From June 12th to July 14th, level 80+ or reborn heroes can claim a gift from Cheer Leader on the World Cup Field (66,104) during each match!"
 
 [603]
 Name = "Chocolate Cake"

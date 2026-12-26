@@ -23,9 +23,6 @@ Name = "Lucky"
 Num = "Remaining time: %02uHr %02uMin %02uSec"
 Note = "The second rebirth character should use bless skill to store lucky time. Lucky time may enable you a double hit, damage immunity, XP soar etc. Furthermore, the lucky time will bring you good luck in improving or composing items."
 
-[31]
-Name = "Online Training"
-
 [45]
 Name = "Send Flower"
 Note = "You have a flower. Click this icon and choose a female player whom you would like to send flower to."

@@ -23,9 +23,6 @@ Name = "ŞanslıZaman"
 Num = "Kalan Süre: %02uSt %02uDk %02uSn"
 Note = "İkinci intibah karakterler şanslı zaman toplamak için kutsama yeteneklerini kullanmalıdırlar. Şanslı zaman sana, duble vuruş, hasar korunması, EG artışı vb. imkanlar verir. Daha da ötesi, şanslı zaman sana item geliştirmede veya bileştirmede iyi şans getirecektir."
 
-[31]
-Name = "Çevrimiçi Eğitim"
-
 [45]
 Name = "Çiçek Gönder"
 Note = "Bir çiçeğin var. Bu ikona tıkla ve çiçek göndermek istediğin bayan oyuncuyu seç."

@@ -1968,7 +1968,7 @@ fn practice_targets_stand_still_and_never_hit_back() {
     // Keep only passive practice targets so nearby roaming monsters do not flake the test.
     world.monsters.retain(|_, m| m.kind.passive);
     let _hero = join(&mut world, 1, "Trainee");
-    for key in ["stake", "dummy"] {
+    for key in ["dummy"] {
         let id = *world
             .monsters
             .iter()
