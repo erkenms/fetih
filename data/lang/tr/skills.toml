@@ -154,7 +154,7 @@ about = "Yayla: {secs} saniye uçar, vuruşlardan korunursun."
 
 [poisonous_arrows]
 name = "ZehirliOk"
-about = "Pasif yetenek. Yay kuşanmalısın. Okların %{percent} şansla hedefi zehirler; {times} kez, her {secs} saniyede mevcut CP'sini %{share} azaltır."
+about = "Pasif yetenek. Yay kuşanmalısın. Okların %{percent} şansla hedefi zehirler; {times} kez, her {secs} saniyede mevcut HP'sini %{share} azaltır."
 
 [star_arrow]
 name = "YıldızOk"
@@ -166,7 +166,7 @@ about = "İki katanayla: bir düşmana iki kez vurur, %{share} hasar verirsin. �
 
 [toxic_fog]
 name = "ZehirliSis"
-about = "Bir noktanın {range} adım çevresindeki tüm düşmanları zehirlersin: {times} kez, her saniye CP'lerinin %{share} kadarını kaybederler."
+about = "Bir noktanın {range} adım çevresindeki tüm düşmanları zehirlersin: {times} kez, her saniye HP'lerinin %{share} kadarını kaybederler."
 
 [shuriken_vortex]
 name = "YıldızGirdabı"
@@ -182,7 +182,7 @@ about = "Bir düşman oyuncu {secs} saniye iksir kullanamaz."
 
 [gaping_wounds]
 name = "DerinYara"
-about = "Pasif. Vuruşların %{percent} şansla düşmanın CP'sinin %{share} kadarını alır; SüperİkiliKılıç ile şans iki katıdır."
+about = "Pasif. Vuruşların %{percent} şansla düşmanın HP'sinin %{share} kadarını alır; SüperİkiliKılıç ile şans iki katıdır."
 
 [bloody_scythe]
 name = "KanlıTırpan"
@@ -278,7 +278,7 @@ about = "{distance} adıma kadar uzaktaki bir düşmanı çarparsın. B-Saldır�
 
 [cure]
 name = "Şifa"
-about = "Senin ya da {distance} adım içindeki bir karakterin {power} CP'sini tazeler."
+about = "Senin ya da {distance} adım içindeki bir karakterin {power} HP'sini tazeler."
 
 [invisibility]
 name = "Görünmezlik"
@@ -342,7 +342,7 @@ about = "Bir alandaki hedeflerin binek soyu seninkinden düşükse onları binek
 
 [healing_rain]
 name = "ŞifaYağmuru"
-about = "Senin ve {range} adım içindeki tüm takım arkadaşlarının {power} CP'sini tazeler."
+about = "Senin ve {range} adım içindeki tüm takım arkadaşlarının {power} HP'sini tazeler."
 
 [lightning]
 name = "Şimşek"
@@ -362,11 +362,11 @@ about = "Pasif yetenek. Öldürücü bir darbe seni sağ bırakır."
 
 [spirit_healing]
 name = "CanTazeleyici"
-about = "Son {secs} saniyede kaybettiğin CP'nin %{share} kadarını geri verir."
+about = "Son {secs} saniyede kaybettiğin HP'nin %{share} kadarını geri verir."
 
 [blood_debt]
 name = "KanBorcu"
-about = "{secs} saniye boyunca kaybettiğin CP'yi aklında tutarsın. Sonra {distance} adım içindeki tüm düşmanlara %100 hasar ve bu CP'nin %{share} kadarıyla vurursun."
+about = "{secs} saniye boyunca kaybettiğin HP'yi aklında tutarsın. Sonra {distance} adım içindeki tüm düşmanlara %100 hasar ve bu HP'nin %{share} kadarıyla vurursun."
 
 [roar]
 name = "Kükre"
@@ -430,8 +430,8 @@ about = "Kaybolur, {distance} adıma kadar uzakta belirirsin. Ayrıldığın yer
 
 [tide]
 name = "Gelgit"
-about = "Bir dalgayla {distance} adıma kadar ilerlersin. Dalga yolundaki tüm düşmanlara vurur ve onları sürükler. B-Saldırı: +{power}. Sen ve dalganın değdiği takım arkadaşların {close} CP kazanırsınız."
+about = "Bir dalgayla {distance} adıma kadar ilerlersin. Dalga yolundaki tüm düşmanlara vurur ve onları sürükler. B-Saldırı: +{power}. Sen ve dalganın değdiği takım arkadaşların {close} HP kazanırsınız."
 
 [advanced_cure]
 name = "GelişmişŞifa"
-about = "Senin ya da {distance} adım içindeki bir karakterin {power} CP'sini tazeler."
+about = "Senin ya da {distance} adım içindeki bir karakterin {power} HP'sini tazeler."

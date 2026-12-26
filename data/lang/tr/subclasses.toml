@@ -45,4 +45,4 @@ felicity = "Saadet"
 
 [wrangler]
 name = "Terbiyeci"
-about = "Azami CP +{gift}, Binek Hızı +%{level}"
+about = "Azami HP +{gift}, Binek Hızı +%{level}"
