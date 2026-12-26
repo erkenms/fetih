@@ -706,48 +706,39 @@ impl World {
             && m.duty.route.last().is_some_and(|&c| {
                 paces(c, from) == 1 && map.can_step(from, c) && lets_by(self, from, c)
             });
-        let (route, end, cells) = if known {
-            let mut route = std::mem::take(&mut self.monster(id).duty.route);
-            let (mut end, mut cells) = (from, 0.0);
-            while let Some(&cell) = route.last() {
-                let next = cells + geo_cells(end, cell);
-                // It turns corners where they are, and stops short of who came in the way.
-                if cells > 0.0
-                    && (next > stride
-                        || cell - end != (end - from).signum()
-                        || !lets_by(self, end, cell))
-                {
-                    break;
-                }
-                (end, cells) = (cell, next);
-                route.pop();
-            }
-            (route, end, cells)
+        let mut taken = None;
+        let mut route = if known {
+            std::mem::take(&mut self.monster(id).duty.route)
         } else {
             let pad = IVec2::splat(DETOUR + 1);
-            let taken = self.taken_in(map_id, from.min(to) - pad, from.max(to) + pad, id);
+            let held = self.taken_in(map_id, from.min(to) - pad, from.max(to) + pad, id);
             let Some(Some(map)) = self.maps.get(&map_id) else {
                 return false;
             };
-            let Some(mut route) = way(map, from, to, &taken) else {
+            let Some(mut route) = way(map, from, to, &held) else {
                 return false;
             };
             route.reverse();
-            let (mut end, mut cells) = (from, 0.0);
-            while let Some(&cell) = route.last() {
-                let next = cells + geo_cells(end, cell);
-                if cells > 0.0
-                    && (next > stride
-                        || cell - end != (end - from).signum()
-                        || !taken.lets_by(end, cell))
-                {
-                    break;
-                }
-                (end, cells) = (cell, next);
-                route.pop();
-            }
-            (route, end, cells)
+            taken = Some(held);
+            route
         };
+        let (mut end, mut cells) = (from, 0.0);
+        while let Some(&cell) = route.last() {
+            let next = cells + geo_cells(end, cell);
+            let free = |held: &Held| held.lets_by(end, cell);
+            // It turns corners where they are, and stops short of who came in the way.
+            if cells > 0.0
+                && (next > stride
+                    || cell - end != (end - from).signum()
+                    || !taken
+                        .as_ref()
+                        .map_or_else(|| lets_by(self, end, cell), free))
+            {
+                break;
+            }
+            (end, cells) = (cell, next);
+            route.pop();
+        }
         let run = stride > 1.0;
         let m = &self.monsters[&id];
         let slow = if now < m.marks.slow_until {
