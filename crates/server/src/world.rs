@@ -1362,7 +1362,7 @@ impl World {
             player.fight.status.cooldowns = cooldowns;
             player.crime_until = crime_until;
         }
-        let rested = (player.inv().max_vigor().max(1000), false);
+        let rested = (player.inv().max_vigor().max(rules::gear::BASE_VIGOR), false);
         let vigor = self.vigor.remove(&player.hero.name).unwrap_or(rested);
         (player.fight.status.vigor, player.fight.status.winded) = vigor;
         // A new or newly risen hero comes in whole.

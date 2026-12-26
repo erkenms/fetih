@@ -3553,25 +3553,29 @@ impl World {
             self.send_me(id);
             return;
         }
-        let (knife, steed, max_vigor) = {
+        let (knife, steed) = {
             let inv = p.worn();
-            (inv.knife().is_some(), inv.steed(), inv.max_vigor())
+            (inv.knife().is_some(), inv.steed())
         };
         let gesture = p.gesture;
         let max = p.stats();
         let detox = p.share(data::Gift::Detoxication);
-        let f = &mut p.fight;
         // A second at a time, counted from its last charge, as the client's bar fills.
-        let ticks = ((now - f.vigor_at) / 1000.0).max(0.0) as u32;
+        let ticks = ((now - p.fight.vigor_at) / 1000.0).max(0.0) as u32;
         if steed.is_none() {
-            f.vigor_at = now;
+            p.fight.vigor_at = now;
         } else if ticks > 0 {
+            let max_vigor = p.worn().max_vigor();
+            let f = &mut p.fight;
             let st = &mut f.status;
-            let gain = rules::gear::vigor_regen(max_vigor, !st.mounted || gesture == hero::SIT);
-            st.vigor = (st.vigor + ticks.saturating_mul(gain)).min(max_vigor);
-            st.winded = rules::gear::winded(st.winded, st.vigor, max_vigor);
+            if st.vigor < max_vigor || st.winded {
+                let gain = rules::gear::vigor_regen(max_vigor, !st.mounted || gesture == hero::SIT);
+                st.vigor = (st.vigor + ticks.saturating_mul(gain)).min(max_vigor);
+                st.winded = rules::gear::winded(st.winded, st.vigor, max_vigor);
+            }
             f.vigor_at += f64::from(ticks) * 1000.0;
         }
+        let f = &mut p.fight;
         let st = &mut f.status;
         let mut look = false;
         if st.mounted && steed.is_none() {

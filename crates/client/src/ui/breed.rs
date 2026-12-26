@@ -63,12 +63,16 @@ impl Ui {
             .map_or([None; 2], |b| [b.major, b.minor].map(lies))
     }
 
-    /// The major steed bred, of its own breed and of the new one.
-    pub(super) fn breed_previews(&self) -> [Option<Stack>; 2] {
-        let [Some((_, major)), Some((_, minor))] = self.breed_steeds() else {
+    fn breed_previews_of(steeds: [Option<Stack>; 2]) -> [Option<Stack>; 2] {
+        let [Some(major), Some(minor)] = steeds else {
             return [None; 2];
         };
         [false, true].map(|new| steed::breed(major, minor, new))
+    }
+
+    /// The major steed bred, of its own breed and of the new one.
+    pub(super) fn breed_previews(&self) -> [Option<Stack>; 2] {
+        Self::breed_previews_of(self.breed_steeds().map(|put| put.map(|(_, s)| s)))
     }
 
     pub(super) fn breeding(&self, slot: usize) -> bool {
@@ -86,13 +90,13 @@ impl Ui {
         let Some(stack) = self.inv.bag[slot].filter(|_| self.breed.is_some()) else {
             return;
         };
-        if self.offered(slot) || self.breeding(slot) {
+        let [major, minor] = self.breed_steeds();
+        if self.offered(slot) || [major, minor].iter().flatten().any(|&(i, _)| i == slot) {
             return;
         }
         if !is_steed(stack.id) {
             return self.refuse("breed_wrong_item");
         }
-        let [major, minor] = self.breed_steeds();
         let first = match self.hit(self.mouse) {
             Some("breed-major") => true,
             Some("breed-minor") => false,
@@ -128,8 +132,8 @@ impl Ui {
             }
             "breed-original" | "breed-new" => {
                 let new = key == "breed-new";
-                if self.breed_previews()[usize::from(new)].is_some()
-                    && let [Some(major), Some(minor)] = self.breed_steeds()
+                if let [Some(major), Some(minor)] = self.breed_steeds()
+                    && steed::breed(major.1, minor.1, new).is_some()
                 {
                     self.breed_ask = Some((major, minor, new));
                 }
@@ -139,12 +143,16 @@ impl Ui {
     }
 
     pub(super) fn breed_item_under_mouse(&self) -> Option<Stack> {
-        let steeds = self.breed_steeds().map(|put| put.map(|(_, stack)| stack));
-        match self.hit(self.mouse)? {
-            "breed-major" => steeds[0],
-            "breed-minor" => steeds[1],
-            "breed-preview 0" => self.breed_previews()[0],
-            "breed-preview 1" => self.breed_previews()[1],
+        let hit = self.hit(self.mouse)?;
+        match hit {
+            "breed-major" => self.breed_steeds()[0].map(|(_, s)| s),
+            "breed-minor" => self.breed_steeds()[1].map(|(_, s)| s),
+            "breed-preview 0" | "breed-preview 1" => {
+                let [Some((_, major)), Some((_, minor))] = self.breed_steeds() else {
+                    return None;
+                };
+                steed::breed(major, minor, hit == "breed-preview 1")
+            }
             _ => None,
         }
     }
@@ -238,7 +246,7 @@ impl Ui {
         [b.major, b.minor] = steeds;
         let won_at = b.won_at;
         let steeds = steeds.map(|put| put.map(|(_, stack)| stack));
-        let previews = self.breed_previews();
+        let previews = Self::breed_previews_of(steeds);
         let Some(at) = self.at(WINDOW) else { return };
         self.window(pen, at, WINDOW_SIZE);
         self.touch(WINDOW, at, WINDOW_SIZE, false);
@@ -275,17 +283,11 @@ impl Ui {
 
         for (i, (x, steed)) in COLUMNS.into_iter().zip(previews).enumerate() {
             let place = at + Vec2::new(x, PREVIEWS_Y);
-            let (key, word) = [
-                ("breed-original", "breed_original"),
-                ("breed-new", "breed_new"),
+            let (preview_key, key, word) = [
+                ("breed-preview 0", "breed-original", "breed_original"),
+                ("breed-preview 1", "breed-new", "breed_new"),
             ][i];
-            self.breed_box(
-                pen,
-                &format!("breed-preview {i}"),
-                place,
-                "bless_preview",
-                steed,
-            );
+            self.breed_box(pen, preview_key, place, "bless_preview", steed);
             let bars = place + Vec2::new((BOX - COLOUR.x) / 2.0, BOX + 24.0);
             self.breed_colours(pen, bars, steed);
             let look = if steed.is_some() { Look::Up } else { Look::Off };

@@ -2,7 +2,7 @@
 
 use std::sync::LazyLock;
 
-use data::{Item, MAX_LINEAGE};
+use data::MAX_LINEAGE;
 
 use crate::gear::{Stack, is_steed, steed_lineage};
 
@@ -13,13 +13,14 @@ const NEEDS: [u32; MAX_LINEAGE as usize] = [
     20, 20, 80, 240, 720, 2160, 6480, 19440, 58320, 2700, 5500, 9000,
 ];
 
-/// Every breed, at lineage +0.
-static BREEDS: LazyLock<Vec<&'static Item>> = LazyLock::new(|| {
-    let steeds = data::get().all_items();
-    let mut breeds: Vec<_> = steeds
+/// Every breed at lineage +0: `(id, colour, rare)`.
+static BREEDS: LazyLock<Vec<(u32, [u8; 3], bool)>> = LazyLock::new(|| {
+    let mut breeds: Vec<_> = data::get()
+        .all_items()
         .filter(|i| is_steed(i.id) && steed_lineage(i.id) == 0)
+        .map(|i| (i.id, i.colour, i.rare))
         .collect();
-    breeds.sort_by_key(|i| i.id);
+    breeds.sort_unstable_by_key(|&(id, ..)| id);
     breeds
 });
 
@@ -46,13 +47,20 @@ fn mix(major: [u8; 3], minor: [u8; 3]) -> [u8; 3] {
     std::array::from_fn(|i| (u32::from(major[i]) * 90 / 100 + u32::from(minor[i]) / 10) as u8)
 }
 
-fn breed_of(colour: [u8; 3]) -> &'static Item {
-    let off = |i: &Item| -> u32 {
-        let apart = i.colour.iter().zip(colour).map(|(&a, b)| a.abs_diff(b));
-        apart.map(|d| u32::from(d).pow(2)).sum()
+fn breed_of(colour: [u8; 3]) -> u32 {
+    let off = |c: [u8; 3]| -> u32 {
+        let d0 = u32::from(c[0].abs_diff(colour[0]));
+        let d1 = u32::from(c[1].abs_diff(colour[1]));
+        let d2 = u32::from(c[2].abs_diff(colour[2]));
+        d0 * d0 + d1 * d1 + d2 * d2
     };
-    let breeds = BREEDS.iter().filter(|i| !i.rare || i.colour == colour);
-    breeds.min_by_key(|i| off(i)).expect("no steeds")
+    BREEDS
+        .iter()
+        .copied()
+        .filter(|&(_, c, rare)| !rare || c == colour)
+        .min_by_key(|&(_, c, _)| off(c))
+        .expect("no steeds")
+        .0
 }
 
 /// Why `minor` can't be bred into `major`, by a key of `text.toml`.
@@ -69,23 +77,26 @@ pub fn refuses(major: Stack, minor: Stack) -> Option<&'static str> {
 
 /// `major` once `minor` is bred into it: of its own breed and colour, or else of the `new` one.
 pub fn breed(major: Stack, minor: Stack, new: bool) -> Option<Stack> {
-    if !is_steed(major.id) || !is_steed(minor.id) || refuses(major, minor).is_some() {
+    if !is_steed(major.id) || !is_steed(minor.id) {
         return None;
     }
-    let mut lineage = steed_lineage(major.id);
-    if !new && lineage == MAX_LINEAGE {
+    let major_lineage = steed_lineage(major.id);
+    let minor_lineage = steed_lineage(minor.id);
+    let gain = gives(minor_lineage)?;
+    if major_lineage < minor_lineage || (!new && major_lineage == MAX_LINEAGE) {
         return None;
     }
-    let mut progress = major.progress + gives(steed_lineage(minor.id))?;
+    let mut lineage = major_lineage;
+    let mut progress = major.progress + gain;
     while let Some(needed) = needs(lineage).filter(|n| progress >= *n) {
         progress -= needed;
         lineage += 1;
     }
     let (id, colour) = if new {
         let colour = mix(colour(major), colour(minor));
-        (breed_of(colour).id, colour)
+        (breed_of(colour), colour)
     } else {
-        (major.id - steed_lineage(major.id), major.colour)
+        (major.id - major_lineage, major.colour)
     };
     Some(Stack {
         id: id + lineage,

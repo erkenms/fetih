@@ -1901,12 +1901,17 @@ impl Game {
                 }
             }
             Down::Looked { id, look } => {
-                if let Some(p) = o.peer_mut(id)
-                    && let Some(model) = model(&self.db, look)
-                {
-                    p.hero.body = look.body;
-                    p.hero.show_mounted(look.mount.is_some(), now, &self.world);
-                    p.hero.replace_model(&mut p.model, model);
+                if let Some(p) = o.peer_mut(id) {
+                    if p.model.same_rider(&look) {
+                        p.hero.show_mounted(look.mount.is_some(), now, &self.world);
+                        let _ = p.hero.update_model(&mut p.model, &look, &self.db);
+                    } else if let Some(model) = model(&self.db, look) {
+                        p.hero.body = look.body;
+                        p.hero.show_mounted(look.mount.is_some(), now, &self.world);
+                        p.hero.replace_model(&mut p.model, model);
+                    } else {
+                        return;
+                    }
                     if look.is_ghost() {
                         p.hero.haunt(now);
                     }

@@ -143,14 +143,13 @@ impl RoleDb {
     /// `C3DRole::GetMountMotion`: `(mount_id / 10000 % 1000) * 10_000_000 + action`.
     fn mount_motion_path(&self, mount_id: u32, action: u32) -> Option<&str> {
         let base = ((mount_id / 10_000) % 1000) as u64;
-        let head = if action == CHARGE {
-            (mount_id % 100) as u64 * 1000 + base
-        } else {
-            base
-        };
-        self.mount_motions
-            .get(&(head * 10_000_000 + action as u64))
-            .or_else(|| self.mount_motions.get(&(base * 10_000_000 + action as u64)))
+        if action == CHARGE {
+            let head = (mount_id % 100) as u64 * 1000 + base;
+            if let Some(path) = self.mount_motions.get(&(head * 10_000_000 + action as u64)) {
+                return Some(path);
+            }
+        }
+        self.mount_motions.get(&(base * 10_000_000 + action as u64))
     }
 
     // GetWeaponMotion uses the item and body, with 999 for a shared body and 9999 for a shared action.
@@ -360,18 +359,17 @@ struct Room {
 
 #[derive(Default)]
 pub struct Model {
-    look: u32,
-    stance: u32,
-    armor: u32,
-    pub right_id: Option<u32>,
-    left_id: Option<u32>,
+    look: Look,
     mount_id: Option<u32>,
-    body: Vec<SubMesh>,
-    head: Vec<SubMesh>,
+    mount_root: Option<usize>,
+    body: Arc<[SubMesh]>,
+    head: Arc<[SubMesh]>,
     /// In the left hand, and in the right.
-    held: [Vec<SubMesh>; 2],
+    held: [Arc<[SubMesh]>; 2],
     mount: Vec<SubMesh>,
     clips: HashMap<u32, Option<Clip>>,
+    /// Cached leg joints for vault knee-bend IK, keyed by bone count.
+    bend_legs: Option<(usize, [Leg; 2])>,
     /// Where the last build had the places the body's and the held meshes mark.
     marks: Vec<Option<Mat4>>,
     held_marks: [Vec<Option<Mat4>>; 2],
@@ -507,15 +505,13 @@ impl Model {
                 .unwrap_or_default()
         };
         let mount = ridden_or_held(&db.mount, look.mount, 100);
+        let mount_root = mount.iter().position(|sm| sm.lower == "v_mount");
         Ok(Self {
-            look: look.body,
-            stance: look.stance,
-            armor: look.armor,
-            right_id: look.right,
-            left_id: look.left,
+            look: *look,
             mount_id: look.mount.filter(|_| !mount.is_empty()),
-            body: body?,
-            head: head.unwrap_or_default(),
+            mount_root,
+            body: body?.into(),
+            head: head.unwrap_or_default().into(),
             held: [look.left, look.right].map(|id| {
                 let parts = ridden_or_held(&db.weapon, id, 10);
                 // Older packs only have the Ninja's claw from level 105 onward.
@@ -524,10 +520,70 @@ impl Model {
                 } else {
                     parts
                 }
+                .into()
             }),
             mount,
             ..Self::default()
         })
+    }
+
+    pub fn look_key(&self) -> Look {
+        self.look
+    }
+
+    pub fn same_rider(&self, look: &Look) -> bool {
+        Look {
+            mount: None,
+            ..self.look
+        } == Look {
+            mount: None,
+            ..*look
+        }
+    }
+
+    /// Replaces only the mount parts on this model, keeping rider meshes and reusable clips.
+    pub fn set_mount(&mut self, vfs: &Vfs, db: &RoleDb, mount: Option<u32>) {
+        if self.look.mount == mount {
+            return;
+        }
+        let was = self.mount_id.is_some();
+        let parts = mount
+            .and_then(|id| load_parts(vfs, db, &db.mount, id, id / 100 * 100, true).ok())
+            .unwrap_or_default();
+        self.look.mount = mount;
+        self.mount_root = parts.iter().position(|sm| sm.lower == "v_mount");
+        self.mount_id = mount.filter(|_| !parts.is_empty());
+        self.mount = parts;
+        let now = self.mount_id.is_some();
+        self.clips = std::mem::take(&mut self.clips)
+            .into_iter()
+            .filter_map(|(k, v)| match (was, now) {
+                _ if k == VAULT => Some((k, v)),
+                (false, true) if k < ON_FOOT && !matches!(k, 110 | 111 | 120 | 121) => {
+                    Some((ON_FOOT | k, v))
+                }
+                (true, _) if k & ON_FOOT != 0 && k != HOLD => {
+                    Some((if now { k } else { k & !ON_FOOT }, v))
+                }
+                _ => None,
+            })
+            .collect();
+        self.ready = None;
+    }
+
+    /// Returns an unmounted copy sharing the rider's body, head, and weapon meshes.
+    pub fn without_mount(&self) -> Self {
+        Self {
+            look: Look {
+                mount: None,
+                ..self.look
+            },
+            body: self.body.clone(),
+            head: self.head.clone(),
+            held: self.held.clone(),
+            bend_legs: self.bend_legs.clone(),
+            ..Self::default()
+        }
     }
 
     /// Loads a `C3DTaskNpc` model from `npc.ini` + `3DSimpleObj.ini` for `NpcType<look>`, or a
@@ -552,7 +608,10 @@ impl Model {
                 Some((action, Some(clip)))
             });
         Ok(Self {
-            look,
+            look: Look {
+                body: look,
+                ..Look::default()
+            },
             body: load_parts(
                 vfs,
                 db,
@@ -560,7 +619,8 @@ impl Model {
                 spec.simple_id,
                 spec.simple_id,
                 false,
-            )?,
+            )?
+            .into(),
             clips: clips.collect(),
             ..Self::default()
         })
@@ -575,20 +635,24 @@ impl Model {
     }
 
     pub fn look(&self) -> u32 {
-        self.look
+        self.look.body
     }
 
     pub fn stance(&self) -> u32 {
-        self.stance
+        self.look.stance
     }
 
     pub fn armor(&self) -> u32 {
-        self.armor
+        self.look.armor
+    }
+
+    pub fn right_id(&self) -> Option<u32> {
+        self.look.right
     }
 
     /// `CRole::SetActionData` puts the scythe away in gestures: its chain has no motion for them.
     fn stows_weapon(&self, action: u32) -> bool {
-        self.stance == SCYTHE
+        self.look.stance == SCYTHE
             && matches!(
                 action,
                 1..=21 | 150 | 160 | 170 | 190 | 200 | 210 | 230 | 231 | 270 | 271
@@ -596,11 +660,11 @@ impl Model {
     }
 
     pub fn glow_parts(&self, action: u32) -> [(&'static str, Option<u32>); 3] {
-        let right = self.right_id.filter(|_| !self.stows_weapon(action));
+        let right = self.look.right.filter(|_| !self.stows_weapon(action));
         [
-            ("body", (self.armor != 0).then_some(self.armor)),
+            ("body", (self.look.armor != 0).then_some(self.look.armor)),
             ("r_weapon", right),
-            ("l_weapon", self.left_id),
+            ("l_weapon", self.look.left),
         ]
     }
 
@@ -613,7 +677,7 @@ impl Model {
                     .or_else(|| on_body(name))
             })
             .or_else(|| match part {
-                "r_weapon" if self.stance != 500 => on_body("v_r_weapon"),
+                "r_weapon" if self.look.stance != 500 => on_body("v_r_weapon"),
                 "r_weapon" | "l_weapon" => on_body("v_l_weapon"),
                 "armet" => on_body("v_armet"),
                 _ => None,
@@ -651,7 +715,7 @@ impl Model {
     }
 
     fn stand_in(&self, db: &RoleDb, action: u32) -> Option<(u32, u32)> {
-        let stance = self.stance;
+        let stance = self.look.stance;
         // `C3DRoleDataX::GetBodyMotionTransIndex`: what stands in for a motion a weapon lacks.
         // Bodies without weapons do without, so that a monster falls back to a motion it has.
         match (stance, action) {
@@ -677,7 +741,7 @@ impl Model {
         action: u32,
         mount_id: Option<u32>,
     ) -> Option<Clip> {
-        let (look, stance) = (self.look, self.stance);
+        let (look, stance) = (self.look.body, self.look.stance);
         let stand_in = self.stand_in(db, action);
         let partner = match (stance, action) {
             (SCYTHE, _) if let Some((SCYTHE, act)) = stand_in => act,
@@ -701,12 +765,21 @@ impl Model {
                 928 => &[CHARGE, action, partner, STAND],
                 _ => &[action, partner, STAND],
             };
-            let mut paths = order.iter().filter_map(|&a| db.mount_motion_path(id, a));
-            paths.find_map(|path| motions(vfs, path))
+            let mut prev = u32::MAX;
+            order
+                .iter()
+                .copied()
+                .filter(|&a| {
+                    let keep = a != prev;
+                    prev = a;
+                    keep
+                })
+                .filter_map(|a| db.mount_motion_path(id, a))
+                .find_map(|path| motions(vfs, path))
         });
         let mount = mount.unwrap_or_default();
         let frames = longest(&tracks)?;
-        let held = [self.left_id, self.right_id]
+        let held = [self.look.left, self.look.right]
             .map(|id| db.weapon_motion(vfs, look, id, action, partner, mount_id.is_some()));
         let mut clip = Clip {
             frames,
@@ -715,12 +788,13 @@ impl Model {
             held,
         };
         // A strong steed's charge has fewer frames than its rider's; the two end together.
-        clip.mount.iter_mut().for_each(|m| m.stretch(frames));
         if action == CHARGE && mount_id.is_some() {
             for track in clip.all() {
                 track.stretch(frames);
                 track.close_loop();
             }
+        } else {
+            clip.mount.iter_mut().for_each(|m| m.stretch(frames));
         }
         // The vortex's spin: between its few frames, far apart, a body would shrink.
         if action == 912 && mount_id.is_none() {
@@ -741,11 +815,11 @@ impl Model {
     pub fn ensure_hold_clip(&mut self, vfs: &Vfs, db: &RoleDb) {
         self.clip(vfs, db, STAND);
         self.clips.entry(HOLD).or_insert_with(|| {
-            if self.stance == SCYTHE || self.stance == 0 || self.mount_id.is_some() {
+            if self.look.stance == SCYTHE || self.look.stance == 0 || self.mount_id.is_some() {
                 return None;
             }
             Some(Clip {
-                tracks: motions(vfs, db.motion_path(self.look, 0, STAND, None)?)?,
+                tracks: motions(vfs, db.motion_path(self.look.body, 0, STAND, None)?)?,
                 ..Clip::default()
             })
         });
@@ -765,7 +839,7 @@ impl Model {
     ) {
         // The unarmed jump tucks the knees without the weapon-specific somersault.
         let jump = self.clips.entry(VAULT).or_insert_with(|| {
-            let tracks = motions(&db.vfs, db.motion_path(self.look, 0, JUMP, None)?)?;
+            let tracks = motions(&db.vfs, db.motion_path(self.look.body, 0, JUMP, None)?)?;
             Some(Clip {
                 frames: longest(&tracks)?,
                 tracks,
@@ -815,7 +889,7 @@ impl Model {
         frame: f32,
         room: &mut Vec<Mat4>,
     ) -> Mat4 {
-        let Some(sm) = self.mount.iter().find(|sm| sm.lower == "v_mount") else {
+        let Some(sm) = self.mount_root.map(|i| &self.mount[i]) else {
             return Mat4::IDENTITY;
         };
         first_bone(mount_motion(sm, clip, stand), frame, room) * sm.mesh.initial
@@ -830,6 +904,7 @@ impl Model {
         let mut room = std::mem::take(&mut self.room);
         let mut marks = std::mem::take(&mut self.marks);
         let mut held_marks = std::mem::take(&mut self.held_marks);
+        let mut bend_legs = self.bend_legs.take();
         let (bones, others, starts) = (&mut room.bones, &mut room.others, &mut room.starts);
         let view = pose.view();
         let clip = self.have(pose.action);
@@ -960,7 +1035,7 @@ impl Model {
                 });
                 continue;
             }
-            if self.stance == SCYTHE
+            if self.look.stance == SCYTHE
                 && sm.lower == "v_r_weapon"
                 && (swing(pose.action) || pose.fade.is_some_and(|(a, ..)| swing(a)))
             {
@@ -1024,7 +1099,7 @@ impl Model {
             parent: place("v_armet"),
         }));
         let left = place("v_l_weapon");
-        let right = if self.stance == 500 {
+        let right = if self.look.stance == 500 {
             left
         } else {
             place("v_r_weapon")
@@ -1043,7 +1118,7 @@ impl Model {
                 // The scythe's chain folds to nothing in most motions but blows, and has no shape
                 // between.
                 let from = fade
-                    .filter(|_| self.stance != SCYTHE || swift)
+                    .filter(|_| self.look.stance != SCYTHE || swift)
                     .and_then(|(c, f, w)| Some((c.held[hand].get(i)?, f, w)));
                 if !sm.dummy {
                     skins.push(Skin {
@@ -1119,11 +1194,19 @@ impl Model {
                 && let Some(m) = drop.filter(|m| m.bend > 0.0)
                 && let Some(rig) = Rig::of(bones.len())
             {
-                let pivots = bone_pivots(sm, bones.len());
+                let legs = match &bend_legs {
+                    Some((n, legs)) if *n == bones.len() => legs.clone(),
+                    _ => {
+                        let pivots = bone_pivots(sm, bones.len());
+                        let legs = HipTurn::legs(sm, rig, &pivots, &[]);
+                        bend_legs = Some((bones.len(), legs.clone()));
+                        legs
+                    }
+                };
                 let hips = HipTurn {
                     yaw: 0.0,
                     rot: Mat4::IDENTITY,
-                    legs: HipTurn::legs(sm, rig, &pivots, &[]),
+                    legs,
                 };
                 others.clone_from(bones);
                 hips.apply_legs(
@@ -1187,7 +1270,7 @@ impl Model {
             if let Some(from) = far {
                 let to = tip - grip.truncate();
                 // Only a scythe's chain draws out.
-                let most = if self.stance == SCYTHE { 2.4 } else { 1.0 };
+                let most = if self.look.stance == SCYTHE { 2.4 } else { 1.0 };
                 let size = (to.length() / from.length().max(1.0)).clamp(0.3, most);
                 let pull = Mat4::from_translation(grip)
                     * Mat4::from_rotation_z(from.angle_to(to) * w)
@@ -1204,7 +1287,7 @@ impl Model {
             }
         }
         // The woman's ghost (99) floats her hem 47–60 px off the ground; she stands like the man's.
-        if self.look == 99 {
+        if self.look.body == 99 {
             let low = world.iter().map(|v| v.z).fold(f32::MIN, f32::max);
             world.iter_mut().for_each(|v| v.z -= low);
         }
@@ -1306,6 +1389,7 @@ impl Model {
             }
         }
         (self.marks, self.held_marks) = (marks, held_marks);
+        self.bend_legs = bend_legs;
         self.last_rider_lift = pose.ground + rider_lift;
         self.room = room;
     }
@@ -2041,6 +2125,7 @@ fn joint_pivot(sm: &SubMesh, parents: &[usize], child: usize, pivots: &[Option<V
     }
 }
 
+#[derive(Clone)]
 struct Leg {
     bones: Range<usize>,
     hip: Vec3,

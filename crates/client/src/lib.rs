@@ -1617,13 +1617,8 @@ impl Game {
 
     /// Puts the hero on its steed or takes it off, as the server last said.
     fn follow_ride(&mut self, now: f64) {
-        if self.hero.mounted == self.status.mounted {
-            return;
-        }
-        if self.status.mounted {
-            self.get_on(now);
-        } else {
-            self.steed_leaves(now);
+        if self.hero.mounted != self.status.mounted {
+            self.set_mounted(self.status.mounted, now);
         }
     }
 
@@ -1635,7 +1630,7 @@ impl Game {
         } else {
             self.hero.mounted = false;
             self.hero.clear_mount_state();
-            self.hero.max_vigor = 1000;
+            self.hero.max_vigor = rules::gear::BASE_VIGOR;
             self.hero.mount_speed = 1.0;
         }
     }
@@ -1852,11 +1847,13 @@ impl Game {
     fn refresh_model(&mut self) {
         self.sync_steed();
         let (body, hair) = (self.hero.body, self.hero.hair);
+        let look = self.hero_look();
+        if let Err(err) = self.hero.update_model(&mut self.model, &look, &self.db) {
+            eprintln!("hero appearance: {err:#}");
+        }
         let alternate = rules::hero::look(&self.ui.inv.alternate(), body, hair);
-        let looks = [self.hero_look(), alternate];
-        for (i, look) in looks.into_iter().enumerate() {
-            match Model::load(&self.vfs, &self.db, &look) {
-                Ok(loaded) if i == 0 => self.hero.replace_model(&mut self.model, loaded),
+        if self.alt_model.look_key() != alternate {
+            match Model::load(&self.vfs, &self.db, &alternate) {
                 Ok(loaded) => self.alt_model = loaded,
                 Err(err) => eprintln!("hero appearance: {err:#}"),
             }
@@ -4762,13 +4759,13 @@ impl Game {
             };
             if magic.sort == skill::CROSS {
                 let weapon = match caster {
-                    None => self.model.right_id,
+                    None => self.model.right_id(),
                     Some(Target::Peer(id)) => self
                         .online
                         .peers
                         .iter()
                         .find(|p| p.id == id)
-                        .and_then(|p| p.model.right_id),
+                        .and_then(|p| p.model.right_id()),
                     _ => None,
                 }
                 .unwrap_or(614010);
@@ -6071,9 +6068,10 @@ impl Game {
         }
     }
 
-    fn steed_leaves(&mut self, now: f64) {
-        self.spawn_dust_burst(self.hero.pos, 4, 26.0, now + 430.0);
-        self.hero.show_mounted(false, now, &self.world);
+    fn set_mounted(&mut self, on: bool, now: f64) {
+        let (count, delay) = if on { (5, 310.0) } else { (4, 430.0) };
+        self.spawn_dust_burst(self.hero.pos, count, 26.0, now + delay);
+        self.hero.show_mounted(on, now, &self.world);
         self.refresh_model();
         self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
     }
@@ -6083,7 +6081,7 @@ impl Game {
         if !self.hero.mounted {
             return;
         }
-        self.steed_leaves(now);
+        self.set_mounted(false, now);
         self.ride_due = Some((now + RIDE_LAG_MS, false));
         let until = now + rules::gear::FOUGHT_OFF_MS;
         self.cooldowns.insert(skill::RIDING_ID, until);
@@ -6132,22 +6130,13 @@ impl Game {
         }
         self.send_cast(skill::RIDING_ID, net::Aim::Me);
         self.ride_due = Some((now + RIDE_LAG_MS, false));
-        self.get_on(now);
-        self.sync_steed();
-    }
-
-    /// The steed comes under the hero.
-    fn get_on(&mut self, now: f64) {
-        self.hero.show_mounted(true, now, &self.world);
-        self.spawn_dust_burst(self.hero.pos, 5, 26.0, now + 310.0);
-        self.refresh_model();
-        self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
+        self.set_mounted(true, now);
     }
 
     fn get_off(&mut self, now: f64) {
         self.send(net::Up::Dismount);
         self.ride_due = Some((now + RIDE_LAG_MS, false));
-        self.steed_leaves(now);
+        self.set_mounted(false, now);
     }
 
     /// Prays for Lucky Time in the pose the hero holds, or sits down to; again, it stands up.

@@ -403,12 +403,6 @@ pub fn look(inv: &Inventory, body: u32, hair: u32) -> Look {
     }
 }
 
-/// Puts `look` on mount `mount_id` (`mount.dbc` key).
-fn mounted_look(mut look: Look, mount_id: u32) -> Look {
-    look.mount = Some(mount_id);
-    look
-}
-
 /// The assassin's suit an archer with a knife in hand wears (SuitType 1005,
 /// `CPlayer::GetOffsetOfStatusSuit`).
 pub const SHADOW_ARMOR: u32 = 899_050;
@@ -431,7 +425,7 @@ pub fn effective_look(inv: &Inventory, body: u32, hair: u32, ghost: bool, mounte
         dressed
     };
     if mounted && let Some(steed) = inv.steed() {
-        out = mounted_look(out, crate::gear::steed_mount_id(steed));
+        out.mount = Some(crate::gear::steed_mount_id(steed));
     }
     out
 }
