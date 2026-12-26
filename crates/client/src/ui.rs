@@ -4557,15 +4557,17 @@ impl Ui {
     ) {
         let pen = &mut Pen::new(gfx, f, dpi);
         let corner = self.screen - Vec2::new(2.0, kit::ORB_SHOWN.y - 4.0);
-        if left > 0 {
-            crate::zoomnum::revive_countdown(effects, pen.gfx, pen.f, corner, left);
-            return;
-        }
         let size = Vec2::splat(SPELL_CELL);
         let at = corner - size;
         if let Some(path) = self.picture("xpskilltype0", 0)
             && draw_part(pen, path, at, size, (0.0, SPELL_CELL))
         {
+            // The box counts down to being the button.
+            if left > 0 {
+                let middle = at + size / 2.0;
+                crate::zoomnum::revive_countdown(effects, pen.gfx, pen.f, middle, left);
+                return;
+            }
             let beat = 0.5 - 0.5 * (now / 1400.0 * std::f64::consts::TAU).cos() as f32;
             let light = [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y].map(|p| Vertex {
                 pos: (at + size * p).extend(0.0).into(),

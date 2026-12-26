@@ -175,9 +175,9 @@ fn fmt_u32(mut n: u32, buf: &mut [u8; 10]) -> &str {
     std::str::from_utf8(&buf[i..]).unwrap()
 }
 
-/// `CImgNumCounter::Show`: each pair fades in for 200 ms, then grows to triple
-/// size from 750 to 1250 ms, overlapping the following pair.
-pub fn revive_countdown(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, corner: Vec2, left: u32) {
+/// `CImgNumCounter::Show`, made to fit the Revive button's box round `middle`: each pair fades
+/// in for 200 ms, then out from 750 to 1250 ms as it grows, overlapping the following pair.
+pub fn revive_countdown(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, middle: Vec2, left: u32) {
     let seconds = left.div_ceil(1000);
     let age = seconds * 1000 - left;
     for (value, t) in [(seconds, age), (seconds + 1, age + 1000)] {
@@ -187,8 +187,8 @@ pub fn revive_countdown(effects: &EffectDb, gfx: &mut Gfx, f: &mut Frame, corner
         }
         let fade = t.saturating_sub(750) as f32 / 500.0;
         let alpha = (t as f32 / 200.0).min(1.0) - fade;
-        let scale = 0.5 + fade;
-        let at = corner - Vec2::new(1.5, 0.5) * CHAR_PX * scale;
+        let scale = 0.36 * (1.0 + fade);
+        let at = middle - Vec2::X * CHAR_PX * scale / 2.0;
         string(
             effects,
             gfx,
