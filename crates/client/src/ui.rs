@@ -6659,6 +6659,9 @@ impl Ui {
                     let vigor = hero.vigor_shown.round() as u32;
                     says("tip_vigor", &format!("{vigor}/{}", hero.max_vigor))
                 }
+                (_, Some(key)) if let Some(i) = index::<usize>(key, "191-") => {
+                    says(&format!("pk_hits_{}", PK_MODES[i].1), "")
+                }
                 _ => (self.pm_tip().or_else(|| self.broadcast_tip()))
                     .map(|tip| vec![tip])
                     .or_else(|| self.card_tip()),
