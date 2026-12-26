@@ -390,13 +390,6 @@ IntentionDesp = "All Level 70+ heroes can speak with the [npc DesertGuardian,301
 Intention1 = "Search for the [mob SoldierRemains,1000,626,513][chk_quest 6049,1,2,8] in the Desert and then release their souls."
 Content = "Several days ago, a group of bandits appeared in the Desert and many soldiers were killed. The Desert Guardian wants you to release 8 of the soldiers' souls, and then report back to him."
 
-[67]
-Name = "Conquer7 Hunting"
-Prize = "Lots of rewards."
-IntentionDesp = "Collect the letters C O N Q U E R and the number 7, and exchange them for prizes from Judy, in Twin City (449,367)."
-Intention1 = "Speak with Judy (Twin City 449,367)."
-Content = "During the anniversary celebration, players above Level 30 can hunt monsters and collect the letters C O N Q U E R and the number 7, to exchange for prizes from Judy in Twin City (449,367). Judy will reward all who manage to collect all 7 letters, with special prizes for the ones who collect the whole CONQUER 7!"
-
 [68]
 Name = "Feudal Face Off"
 Prize = "Anniversary gift packs."

@@ -401,13 +401,6 @@ IntentionDesp = "Seviye 100 ilk İntibah oyuncular Çöl Şehirdeki [npc ÇölMu
 Intention1 = "Çöldeki [mob AskerKalıntıları,0,0,0][chk_quest 6049,1,2,16] bul ve ruhlarını serbest bırak!"
 Content = "Çöldeki 16 Askerin Kalıntılarını bul ve ruhlarını serbest bırak! Çöl Muhafızı hizmetin için seni ödüllendirecek."
 
-[78]
-Name = "Conquer7 Avı"
-Prize = "Bir sürü ödül."
-IntentionDesp = "C O N Q U E R harflerini ve 7'yi topla, karşılığında İkiz Şehirde bulunan Judi'den(449,367) ödülünü al."
-Intention1 = "Judi ile konuş (İkiz Şehir 449,367)."
-Content = "Kutlama sırasında, seviye 30 oyuncular canavarları öldürüp C O N Q U E R harflerini ve 7 sayısını bulup İkiz Şehirde bulunan Judi'den (449,367) harika ödüller alabilir. Judi 7 harfi toplayan herkese ödül verecek ve CONQUER 7 bütün olarak toplayanlara çok özel bir ödül verecektir!"
-
 [79]
 Name = "Giysililer Karşılaşması"
 Prize = "Anniversary gift packs."
