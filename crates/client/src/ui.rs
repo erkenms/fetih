@@ -99,7 +99,7 @@ const TIP_PX: f32 = 14.0;
 const TIP_LINE: f32 = 16.0;
 const TIP_WRAP: f32 = 165.0;
 /// Under a tip's words. The client's is half-black, too clear over our sharper art.
-const TIP_GROUND: [f32; 4] = [0.0, 0.0, 0.0, 0.78];
+const TIP_GROUND: [f32; 4] = [0.0, 0.0, 0.0, 0.98];
 /// `CMyShellDlg::ShowMagicTip` as `ShowMsgDlg` calls it: 12 px white text wrapped at 30 half-
 /// width characters (180 px), 5 px in from a `0xffcccccc` frame whose bottom is 42 px over
 /// the mouse.
