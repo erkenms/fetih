@@ -3774,6 +3774,7 @@ impl Ui {
             || self.action_panel.take().is_some()
             || self.losing.take().is_some()
             || self.subclass_ask.take().is_some()
+            || self.close_reset_question()
             || self.booth_ask.take().is_some()
             || self.cancel_bank_buy()
             || self.cancel_booth_prompt()
@@ -3848,6 +3849,8 @@ impl Ui {
         }
         if self.subclass_ask.is_some() {
             self.subclass_click("452-ok");
+        } else if self.close_reset_question() {
+            self.tree_click("tree-reset-ok");
         } else if self.booth_ask.is_some() {
             self.booth_click("booth-start-ok");
         } else if self.bank_buying() {
@@ -4769,7 +4772,11 @@ impl Ui {
         let Some(origin) = self.at(window) else {
             return;
         };
-        let center = origin + self.size(window) / 2.0;
+        self.question(pen, origin + self.size(window) / 2.0, ask, keys);
+    }
+
+    /// A question round `center`, answered by `keys`.
+    fn question(&mut self, pen: &mut Pen, center: Vec2, ask: &str, keys: [&str; 2]) {
         let question = Question::new(&self.font, ask, center, 14.);
         question.draw(pen, &self.font);
         self.touch("0-452", question.at, question.size, false);
