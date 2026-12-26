@@ -646,7 +646,11 @@ impl World {
         }
         let black = q.infamy(now).black();
         if innocent {
-            self.earn_pk(by, rules::pk::KILL_POINTS, now);
+            // Half as many for a pirate.
+            let class = |p: &Player| rules::tree::class_of(p.hero.profession);
+            let pirate = self.players.get(&by).is_some_and(|p| class(p) == "pirate");
+            let points = rules::pk::KILL_POINTS / if pirate { 2 } else { 1 };
+            self.earn_pk(by, points, now);
         }
         if black {
             self.send_to_jail(id, now);
