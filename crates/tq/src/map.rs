@@ -66,11 +66,6 @@ pub struct Cell {
     pub altitude: i16,
 }
 
-pub struct Portal {
-    pub x: i32,
-    pub y: i32,
-}
-
 pub struct Terrain {
     pub scene: String,
     pub x: i32,
@@ -106,7 +101,6 @@ pub struct DMap {
     pub width: u32,
     pub height: u32,
     pub cells: Vec<Cell>,
-    pub portals: Vec<Portal>,
     pub terrains: Vec<Terrain>,
     pub covers: Vec<Cover>,
     pub effects: Vec<MapEffect>,
@@ -189,16 +183,8 @@ impl DMap {
             }));
             at += width as usize * 6 + 4;
         }
-        let portal_count = u32_at(d, at)?;
-        at += 4;
-        let mut portals = Vec::with_capacity(portal_count as usize);
-        for _ in 0..portal_count {
-            portals.push(Portal {
-                x: i32_at(d, at)?,
-                y: i32_at(d, at + 4)?,
-            });
-            at += 12;
-        }
+        let portals = u32_at(d, at)? as usize;
+        at += 4 + 12 * portals;
         let (mut terrains, mut covers, mut effects) = (Vec::new(), Vec::new(), Vec::new());
         let objects = u32_at(d, at)?;
         at += 4;
@@ -271,7 +257,6 @@ impl DMap {
             width,
             height,
             cells,
-            portals,
             terrains,
             covers,
             effects,
@@ -594,7 +579,6 @@ mod tests {
                     };
                     (w * h) as usize
                 ],
-                portals: Vec::new(),
                 terrains: Vec::new(),
                 covers: Vec::new(),
                 effects: Vec::new(),

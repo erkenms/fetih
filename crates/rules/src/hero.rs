@@ -223,19 +223,6 @@ pub fn level_exp(level: u32) -> u64 {
 
 pub const MAX_LEVEL: u32 = 140;
 
-/// The level and experience `exp` more makes of `level` and `exp`.
-pub fn gain_exp(level: u32, exp: u64, more: u64) -> (u32, u64) {
-    let (mut level, mut exp) = (level, exp.saturating_add(more));
-    while level < MAX_LEVEL && exp >= level_exp(level) {
-        exp -= level_exp(level);
-        level += 1;
-    }
-    if level >= MAX_LEVEL {
-        exp = exp.min(level_exp(level) - 1);
-    }
-    (level, exp)
-}
-
 /// How a role looks: its body, what it wears and how it holds its weapons.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Look {
@@ -434,29 +421,6 @@ pub fn effective_look(inv: &Inventory, body: u32, hair: u32, ghost: bool, mounte
 mod tests {
     use super::*;
     use crate::gear::{Spot, Stack};
-
-    #[test]
-    fn gain_exp_is_associative_bounded_and_overflow_safe() {
-        let mut rng = crate::Rng::new(0x4001);
-        for _ in 0..1000 {
-            let level = rng.range(1, 145) as u32;
-            let cap = level_exp(level);
-            let exp = if cap > 0 { rng.next_u64() % cap } else { 0 };
-            let a = rng.next_u64() % 50_000;
-            let b = rng.next_u64() % 50_000;
-
-            let (l1, e1) = gain_exp(level, exp, a);
-            let (l2, e2) = gain_exp(l1, e1, b);
-            let (ls, es) = gain_exp(level, exp, a + b);
-            assert_eq!((l2, e2), (ls, es));
-            assert!(l2 <= MAX_LEVEL.max(level));
-            assert!(e2 < level_exp(l2));
-        }
-        // Extreme u64::MAX must never panic or loop infinitely.
-        let (l, e) = gain_exp(1, 0, u64::MAX);
-        assert_eq!(l, MAX_LEVEL);
-        assert!(e < level_exp(l));
-    }
 
     #[test]
     fn stats_and_effective_look_invariants() {

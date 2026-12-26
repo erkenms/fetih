@@ -634,11 +634,6 @@ impl Inventory {
         self.hands().find(|id| id / 1000 == KNIFE)
     }
 
-    /// A shield in either hand.
-    pub fn shield(&self) -> Option<u32> {
-        self.hands().find(|id| id / 1000 == SHIELD)
-    }
-
     pub fn spend_arrow(&mut self) {
         let slot = self.quiver();
         if let Some(stack) = slot.as_mut().filter(|s| is_arrow(s.id)) {
