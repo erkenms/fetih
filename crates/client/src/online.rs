@@ -856,6 +856,7 @@ impl Game {
                     start: now,
                     dx,
                     color,
+                    raised: None,
                 });
             }
             p.hero.flinch(now, &self.db, &mut p.model);
@@ -904,6 +905,7 @@ impl Game {
                 start: now,
                 dx: 0.,
                 color: zoomnum::HEAL,
+                raised: None,
             });
         }
         if (by != self.online.id || self.unasked(spell))

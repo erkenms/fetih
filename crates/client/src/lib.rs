@@ -1536,6 +1536,7 @@ impl Game {
                 start,
                 dx,
                 color: zoomnum::HERO_BLOW,
+                raised: None,
             });
         }
     }
@@ -5547,11 +5548,18 @@ impl Game {
         }
         // `CPlayer::Show` hands `CZoomNum` a point 100 px over the feet, and it draws 3D quads
         // there in the scene, so the zoom sizes them with everything else.
-        let monsters = (self.monsters.iter()).map(|m| (&m.numbers, m.pos, m.lift));
-        let peers = (self.online.peers.iter()).map(|p| (&p.numbers, p.hero.pos, p.hero.lift()));
-        let hero = (&self.hero_numbers, self.hero.pos, self.hero.lift());
-        for (numbers, pos, lift) in monsters.chain([hero]).chain(peers) {
-            let at = pos - Vec2::new(0.0, lift + zoomnum::ABOVE_FEET);
+        let over = |pos: Vec2, lift: f32| pos - Vec2::new(0.0, lift + zoomnum::ABOVE_FEET);
+        let monsters = (self.monsters.iter_mut()).map(|m| (&mut m.numbers, over(m.pos, m.lift)));
+        let peers = (self.online.peers.iter_mut())
+            .map(|p| (&mut p.numbers, over(p.hero.pos, p.hero.lift())));
+        let hero = over(self.hero.pos, self.hero.lift());
+        let hero = (&mut self.hero_numbers, hero);
+        zoomnum::lay(monsters.chain([hero]).chain(peers), now);
+        let monsters = (self.monsters.iter()).map(|m| (&m.numbers, over(m.pos, m.lift)));
+        let peers =
+            (self.online.peers.iter()).map(|p| (&p.numbers, over(p.hero.pos, p.hero.lift())));
+        let hero = over(self.hero.pos, self.hero.lift());
+        for (numbers, at) in monsters.chain([(&self.hero_numbers, hero)]).chain(peers) {
             for n in numbers {
                 n.draw(&self.effects, gfx, f, at, now);
             }

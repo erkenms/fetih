@@ -41,6 +41,8 @@ pub struct ZoomNum {
     /// The random x offset `CZoomNum::Add` picks, in -30..30.
     pub dx: f32,
     pub color: [f32; 3],
+    /// How far over its place it stands to keep clear of the others, once `lay` found it room.
+    pub raised: Option<f32>,
 }
 
 /// `CMagicEffectMultiHit::ProcessDropBloodEffectOfTarget`: a blow shown as `hits` numbers, each
@@ -86,7 +88,82 @@ pub fn wound(numbers: &mut Vec<ZoomNum>, value: u32, dx: f32, color: [f32; 3], n
             start: now,
             dx,
             color,
+            raised: None,
         }),
+    }
+}
+
+/// Where a number stands among the others: its middle and half its width, its foot, how far
+/// it has risen, and when it started.
+struct Place {
+    x: f32,
+    half: f32,
+    y: f32,
+    risen: f32,
+    start: f64,
+}
+
+/// A number's height, which keeps a gap over its digits.
+const TALL: f32 = CHAR_PX * SMALL;
+/// The least room between two numbers side by side.
+const BESIDE: f32 = 6.0;
+
+impl Place {
+    fn of(n: &ZoomNum, anchor: Vec2, now: f64) -> Self {
+        let mut buf = [0u8; 10];
+        let half = TALL * fmt_u32(n.value, &mut buf).len() as f32 / 2.0;
+        Self {
+            x: anchor.x + n.dx,
+            half,
+            y: anchor.y - n.raised.unwrap_or(0.0),
+            risen: rise(now - n.start),
+            start: n.start,
+        }
+    }
+
+    /// The least and the most this one gets below `other`, from now until both rise.
+    fn below(&self, other: &Self) -> (f32, f32) {
+        let now = self.y - self.risen - (other.y - other.risen);
+        let later = self.y - other.y + ((self.start - other.start) / RISE_MS) as f32 * RISE_PX;
+        (now.min(later), now.max(later))
+    }
+}
+
+/// How far a number has risen `age` ms after its blow.
+fn rise(age: f64) -> f32 {
+    ((age - POP_MS) / RISE_MS).clamp(0.0, 1.0) as f32 * RISE_PX
+}
+
+/// Gives each number that just came the nearest height at which it stays clear of those
+/// already up, each group of `numbers` around its anchor.
+pub fn lay<'a>(numbers: impl Iterator<Item = (&'a mut Vec<ZoomNum>, Vec2)>, now: f64) {
+    let (mut laid, mut new) = (Vec::new(), Vec::new());
+    for (numbers, anchor) in numbers {
+        for n in numbers.iter_mut().filter(|n| n.start <= now) {
+            let place = Place::of(n, anchor, now);
+            if n.raised.is_none() {
+                new.push((n, place));
+            } else if place.risen < RISE_PX * 0.7 {
+                laid.push(place);
+            }
+        }
+    }
+    for (n, mut place) in new {
+        let beside = |p: &&Place| (p.x - place.x).abs() < p.half + place.half + BESIDE;
+        let near: Vec<(f32, f32)> = laid.iter().filter(beside).map(|p| place.below(p)).collect();
+        let clear = |up: f32| {
+            let meets = |&(least, most)| least - up < TALL - 0.01 && most - up > 0.01 - TALL;
+            !near.iter().any(meets)
+        };
+        let raised = (near.iter())
+            .flat_map(|&(least, most)| [most + TALL, least - TALL])
+            .chain([0.0])
+            .filter(|&up| clear(up))
+            .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+            .unwrap_or(0.0);
+        n.raised = Some(raised);
+        place.y -= raised;
+        laid.push(place);
     }
 }
 
@@ -125,6 +202,7 @@ impl ZoomNum {
         let mut buf = [0u8; 10];
         let text = fmt_u32(self.value, &mut buf);
         let len = text.len() as f32;
+        let anchor = anchor - Vec2::Y * self.raised.unwrap_or(0.0);
         let x = |s: f32| (anchor.x + self.dx - CHAR_PX * s * len * 0.5).trunc();
         let [r, g, b] = self.color;
         if e <= POP_MS {
@@ -156,7 +234,7 @@ impl ZoomNum {
         } else {
             let u = ((e - POP_MS) / RISE_MS).min(1.0) as f32;
             let color = [r, g, b, ((1.0 - u) * 255.0).trunc() / 255.0];
-            let y = (anchor.y - RISE_PX * u).trunc();
+            let y = (anchor.y - rise(e)).trunc();
             string(effects, gfx, f, text, Vec2::new(x(SMALL), y), SMALL, color);
         }
     }
