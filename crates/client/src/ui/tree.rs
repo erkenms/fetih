@@ -63,6 +63,8 @@ pub(super) struct TreeView {
     grab: Option<(Vec2, Vec2)>,
     /// Whether the sum of what it took shows.
     sums: bool,
+    /// Whether it asks before a reset.
+    resetting: bool,
     /// The node under the mouse when the window was last drawn.
     hover: Option<usize>,
 }
@@ -274,6 +276,7 @@ impl Ui {
                 zoom: ZOOM.1,
                 grab: None,
                 sums: false,
+                resetting: false,
                 hover: None,
             }),
         };
@@ -670,6 +673,16 @@ impl Ui {
             self.hot.push((key.into(), pill_at, size, true));
             right -= 6.0;
         }
+        if view.resetting {
+            let ask = data::text("tree_reset_ask").replace("%s", &t.spent().to_string());
+            let keys = ["tree-reset-ok", "tree-reset-cancel"];
+            self.question(pen, clip.0 + clip.1 / 2.0, &ask, keys);
+        }
+    }
+
+    /// Takes back the question whether to reset; false if it wasn't asked.
+    pub(super) fn close_reset_question(&mut self) -> bool {
+        (self.tree.as_mut()).is_some_and(|view| std::mem::take(&mut view.resetting))
     }
 
     /// The search field: what's typed, a caret while it has focus, how many nodes it finds.
@@ -986,7 +999,16 @@ impl Ui {
         match key {
             "tree-close" => return self.toggle_tree(),
             "tree-search" => self.chat_focus = ChatFocus::TreeSearch,
-            "tree-reset" if self.held_tree.spent() > 0 => self.tree_acts.push(TreeAct::Reset),
+            "tree-reset" if self.held_tree.spent() > 0 => {
+                if let Some(view) = &mut self.tree {
+                    view.resetting = true;
+                }
+            }
+            "tree-reset-ok" => {
+                self.close_reset_question();
+                self.tree_acts.push(TreeAct::Reset);
+            }
+            "tree-reset-cancel" => drop(self.close_reset_question()),
             "tree-sums" => {
                 if let Some(view) = &mut self.tree {
                     view.sums = !view.sums;
