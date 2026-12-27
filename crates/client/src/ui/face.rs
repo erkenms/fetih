@@ -66,9 +66,11 @@ impl Ui {
                 }
             }
             "face-agree" => {
-                if let Some(id) = f.selected {
-                    self.face_pick = Some(id);
+                if self.silver < rules::hero::Look::FACE_PRICE {
+                    self.refuse("no_silver");
+                    return;
                 }
+                self.face_pick = f.selected;
                 self.face = None;
             }
             _ => {}
@@ -105,13 +107,22 @@ impl Ui {
         }
 
         self.close_button(pen, "face-close", origin + Vec2::new(227.0, 9.0));
+        let Some(ui) = &self.face else { return };
+        let (page, pages) = (ui.page + 1, ui.list.len().div_ceil(PER_PAGE).max(1));
         for (key, art, x) in [
             ("face-up", "ranking_back", 40.0),
             ("face-down", "ranking_next", 192.0),
         ] {
             let at = origin + Vec2::new(x, 186.0);
-            self.art_icon(pen, key, art, (at, Vec2::splat(24.0)));
+            let end = if key == "face-up" { 1 } else { pages };
+            if page != end {
+                self.art_icon(pen, key, art, (at, Vec2::splat(24.0)));
+            }
         }
+        let count = format!("{page} / {pages}");
+        let half = pen.snap(self.font.width(&count, PX) * 0.5);
+        let at = origin + Vec2::new(SIZE.x - 40.0 - half, 24.0);
+        pen.shaded(&self.font, &count, at, pen.f.hairline(), PX, MSG_BODY);
         let agree = (origin + Vec2::new(96.0, 187.0), arena::SMALL);
         let word = data::text("face_change");
         self.word_button(pen, "face-agree", agree, word, Look::Up);

@@ -762,7 +762,7 @@ struct Game {
     casts: Vec<Cast>,
     shake: f32,
     shake_blur: f32,
-    /// The hair style the hero tries on at the barber's.
+    /// The hair the hero tries on, a style of the barber's or a dye.
     tried_hair: Option<u32>,
     /// How far the world has paled for the dead hero, and when that was so.
     pale: (f32, f64),
@@ -1839,10 +1839,9 @@ impl Game {
             self.hero.ghost,
             self.hero.mounted,
         );
-        if let Some(style) = self.tried_hair {
+        if let Some(hair) = self.tried_hair {
             // Without its helmet, to be seen.
-            let color = Look::resolved_hair(self.hero.hair) / 100;
-            look.head = 119_000 + color * 100 + style;
+            look.head = 119_000 + hair;
         }
         look
     }
@@ -3545,7 +3544,7 @@ impl Game {
         });
         self.hear_server(now);
         self.editor_tick(now);
-        let hair = self.ui.hovered_hair().filter(|_| !self.hero.dead());
+        let hair = (self.ui.tried_hair(self.hero.hair)).filter(|_| !self.hero.dead());
         if hair != self.tried_hair {
             self.tried_hair = hair;
             self.refresh_model();

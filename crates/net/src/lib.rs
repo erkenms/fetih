@@ -535,7 +535,14 @@ impl Line {
         let mut with = self.with.iter();
         for (i, part) in line.split("%s").enumerate() {
             if i > 0 {
-                out.push_str(&with.next().map_or("%s".into(), Arg::say));
+                let word = with.next().map_or("%s".into(), Arg::say);
+                if data::lang() == data::Lang::En
+                    && out.ends_with(" a ")
+                    && word.starts_with(|c: char| "AEIOU".contains(c.to_ascii_uppercase()))
+                {
+                    out.insert(out.len() - 1, 'n');
+                }
+                out.push_str(&word);
             }
             out.push_str(part);
         }
