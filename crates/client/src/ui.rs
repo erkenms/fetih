@@ -2997,7 +2997,9 @@ impl Ui {
                 self.touch(key, at, PK_BUTTON, true);
             }
         }
-        self.orbs.danger(pen, self.screen, now);
+        if !hero.dead() {
+            self.orbs.danger(pen, self.screen, now);
+        }
         self.layer(pen, "skills", Self::skill_row);
         self.layer(pen, "items", Self::item_bar);
         self.layer(pen, "view button", Self::view_button);
@@ -3602,6 +3604,9 @@ impl Ui {
             let (at, btn) = (pos + bar::LINE, Vec2::splat(bar::STEED - 2.0 * bar::LINE));
             pen.fill(at, btn, kit::WELL);
             self.bar_spell(pen, crate::skill::RIDING_ID, at, btn);
+            if self.dead {
+                pen.fill(at, btn, bar::DEAD);
+            }
             self.cast_look(pen, crate::skill::RIDING_ID, (at, btn), COOL_PX);
             let key = self.prefs.cap(crate::settings::Action::Ride);
             self.bar_key(pen, &key, at, btn.y, KEY_CAP, KEY_PX);
@@ -4596,6 +4601,14 @@ impl Ui {
         now: f64,
     ) {
         let pen = &mut Pen::new(gfx, f, dpi);
+        let words = match left {
+            0 => data::text("revive_now").to_string(),
+            _ => data::text("revive_in").replace("%s", &left.div_ceil(1000).to_string()),
+        };
+        const WORDS_PX: f32 = 20.0;
+        let x = (self.screen.x - self.title.width(&words, WORDS_PX)) / 2.0;
+        let words_at = Vec2::new(x, self.screen.y * 0.2).round();
+        pen.ringed(&self.title, &words, words_at, WORDS_PX, kit::CREAM, BLACK);
         let corner = self.screen - Vec2::new(2.0, kit::ORB_SHOWN.y - 4.0);
         let size = Vec2::splat(SPELL_CELL);
         let at = corner - size;

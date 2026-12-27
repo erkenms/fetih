@@ -17,6 +17,10 @@ cant_load_hero = "Karakter yüklenemedi."
 
 # Told to one hero, in the system channel.
 cant_revive = "Şu anda canlanamazsın!"
+revive_in = "%s sn sonra canlanabilirsin"
+revive_now = "Dönmek için Canlan'a bas"
+dead_cant = "Ölüyken bunu yapamazsın"
+flying_pick_up = "Uçarken yerden bir şey alamazsın"
 revive_button = "Canlan"
 trade_done = "Takas tamamlandı."
 trade_cancelled = "Hedef takası iptal etti."
