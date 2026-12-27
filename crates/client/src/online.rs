@@ -849,15 +849,19 @@ impl Game {
         }
     }
 
-    /// Lightning on `target`, or the hero, if a messenger's blow is what struck it.
-    fn bolt(&mut self, by: net::Target, target: Option<crate::Target>, now: f64) {
-        if let net::Target::Monster(by) = by
-            && let Some(&i) = self.online.monsters.get(&by)
-            && self.monsters[i].kind.messenger
-        {
-            self.hit_fx.push((target, BOLT.into(), now));
-            self.sound.impact(&self.vfs, BOLT_SOUND, now);
+    /// Marked blows whose time has come strike, a messenger's with lightning.
+    pub(crate) fn strike_marks(&mut self, now: f64) {
+        for mark in &mut self.marks {
+            if !mark.struck && now >= mark.strikes() {
+                mark.struck = true;
+                let by = self.online.monsters.get(&mark.monster);
+                if by.is_some_and(|&i| self.monsters[i].kind.messenger) {
+                    self.puffs.push((BOLT, self.world.point_at(mark.at), now));
+                    self.sound.impact(&self.vfs, BOLT_SOUND, now);
+                }
+            }
         }
+        self.marks.retain(|mark| now < mark.until());
     }
 
     fn peer_hit(&mut self, id: u32, mine: bool, damage: u32, absorbed: u32, now: f64) {
@@ -1544,14 +1548,11 @@ impl Game {
             }
             Down::Struck {
                 id,
-                by,
                 damage,
                 absorbed,
                 hp,
-            } if id == o.id => {
-                self.bolt(by, None, now);
-                self.struck(damage, absorbed, hp, now);
-            }
+                ..
+            } if id == o.id => self.struck(damage, absorbed, hp, now),
             Down::Died(id) if id == o.id => self.die(now),
             Down::Vitals { hp, mp, level, exp } => {
                 if level > self.hero.level {
@@ -1891,11 +1892,39 @@ impl Game {
                 };
                 // What it takes the server says when it lands.
                 self.monsters[i].strike(now, target, ms, &self.vfs, &self.db);
-                if self.monsters[i].kind.messenger {
+            }
+            Down::Marked {
+                id,
+                blow,
+                at,
+                toward,
+            } => {
+                let Some(i) = o.monster(id) else { return };
+                let m = &mut self.monsters[i];
+                let Some(&blow) = m.kind.blows.get(blow) else {
+                    return;
+                };
+                let (at, toward) = (Vec2::from_array(at), Vec2::from_array(toward));
+                let aim = match blow.area {
+                    data::Area::Circle { .. } => at,
+                    _ => at + toward,
+                };
+                let aim = self.world.point_at(aim);
+                m.strike(now, aim, blow.warn as f32, &self.vfs, &self.db);
+                if m.kind.messenger {
                     self.hit_fx
                         .push((Some(Target::Monster(i)), BOLT_CAST.into(), now));
                 }
+                self.marks.push(crate::reach::Mark {
+                    monster: id,
+                    blow,
+                    at,
+                    toward,
+                    since: now,
+                    struck: false,
+                });
             }
+            Down::Unmarked(id) => self.marks.retain(|m| m.monster != id || m.struck),
             Down::Struck {
                 id,
                 by,
@@ -1904,7 +1933,6 @@ impl Game {
                 ..
             } => {
                 let mine = by == net::Target::Hero(o.id);
-                self.bolt(by, Some(Target::Peer(id)), now);
                 self.peer_hit(id, mine, damage, absorbed, now);
             }
             Down::Died(id) => {

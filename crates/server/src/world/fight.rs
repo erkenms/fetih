@@ -2,6 +2,7 @@
 //! what they leave on heroes and monsters. A client asks to swing or cast; what comes of it is
 //! worked out here and told to everyone who sees it.
 
+mod marked;
 mod placed;
 
 use std::time::Duration;
@@ -92,6 +93,7 @@ pub(super) enum Pending {
     },
     /// A monster's swing, a guard's maybe at another monster.
     MonsterBlow { monster: u32, target: Target },
+    Marked(marked::Marked),
     /// `king` comes where its last aide fell.
     King {
         king: &'static str,
@@ -1186,6 +1188,9 @@ impl World {
             .and_then(Option::as_ref)
             .map_or(0, |map| map.width);
         let from = from.map(|c| geo::cell_to_world(width, c).to_array());
+        if hp == 0 {
+            self.unmark(id);
+        }
         self.tell_monster_watchers(
             id,
             Down::MonsterHurt {
@@ -1255,6 +1260,7 @@ impl World {
         let (map, from) = (m.map, m.cell);
         (m.cell, m.left) = (to, to);
         m.next_step = m.next_step.max(now + f64::from(motion.duration()));
+        self.unmark(id);
         self.monster_blocks.move_role(id, (map, from), (map, to));
         if from != to {
             for (hero, at) in self.player_blocks.near(map, from, super::VIEW) {
@@ -1322,6 +1328,7 @@ impl World {
                     m.next_step = m.next_step.max(until);
                 }
                 m.marks.steady_at = until + STEADY_MS;
+                self.unmark(id);
             }
             _ => {}
         }
@@ -1508,7 +1515,7 @@ impl World {
             }
             Pending::Spell(s) => s.by != id,
             Pending::Throw(t) => t.spell.by != id,
-            Pending::MonsterBlow { .. } | Pending::King { .. } => true,
+            Pending::MonsterBlow { .. } | Pending::Marked(_) | Pending::King { .. } => true,
         });
     }
 
@@ -1681,19 +1688,21 @@ impl World {
                 }
                 self.cancel_pending(id);
             }
-            Displace { cell, motion } => {
-                self.dismount(id, rules::gear::KNOCKED_OFF_MS);
-                let to = IVec2::from_array(cell);
-                let q = self.place_player(id, map, cell);
-                q.displaced_until = now + f64::from(motion.duration());
-                self.cancel_trade_if_far(id, to);
-            }
+            Displace { cell, motion } => self.throw_hero(id, cell, motion, now),
         }
         self.tell_impact(id, by, spell, shown);
         if displaces {
             self.refresh(id);
         }
         true
+    }
+
+    fn throw_hero(&mut self, id: u32, cell: net::Cell, motion: Displacement, now: f64) {
+        self.dismount(id, rules::gear::KNOCKED_OFF_MS);
+        let map = self.players[&id].hero.map;
+        let q = self.place_player(id, map, cell);
+        q.displaced_until = now + f64::from(motion.duration());
+        self.cancel_trade_if_far(id, IVec2::from_array(cell));
     }
 
     fn tell_impact(&self, id: u32, by: u32, spell: Option<(u32, usize)>, impact: SkillImpact) {
@@ -2399,27 +2408,12 @@ impl World {
                 let Some(p) = self.players.get(&id) else {
                     return;
                 };
-                if !p.hurtable(now)
-                    || p.hero.map != map
-                    || paces(cell, p.cell()) > reach
-                    || (p.fight.status.flying(now) && !kind.shoots())
-                    || now < p.fight.status.invisible_until
+                if p.hero.map == map
+                    && paces(cell, p.cell()) <= reach
+                    && now >= p.fight.status.invisible_until
                 {
-                    return;
+                    self.monster_strikes((monster, kind, cell, dared), id, 100, now);
                 }
-                let defense = p.stats().defense;
-                if self.walled(Target::Monster(monster), cell, id)
-                    || self.luck_spares(id, Some(cell), now)
-                {
-                    return;
-                }
-                let damage = mitigate(self.range(lo, hi), defense);
-                let damage = reduce(damage, rules::status::tamed(dared, id, now));
-                let damage = self.block(id, damage, now);
-                let damage = reduce(damage, self.players[&id].worn().blessing());
-                self.take_blow(id, Target::Monster(monster), damage, now);
-                self.send_back(id, Target::Monster(monster), damage, now);
-                self.strike_back(id, Target::Monster(monster), damage, now);
             }
             Target::Monster(q) => {
                 if self
@@ -2432,6 +2426,37 @@ impl World {
                 }
             }
         }
+    }
+
+    /// A blow of `share` percent of a monster's attack, from its cell, reaches hero `id`;
+    /// `dared` is by whom it was challenged. Returns whether it struck.
+    fn monster_strikes(
+        &mut self,
+        (monster, kind, cell, dared): (u32, &data::Monster, IVec2, Option<(u32, u32, f64)>),
+        id: u32,
+        share: u32,
+        now: f64,
+    ) -> bool {
+        let p = &self.players[&id];
+        if !p.hurtable(now) || p.fight.status.flying(now) && !kind.shoots() {
+            return false;
+        }
+        let defense = p.stats().defense;
+        let by = Target::Monster(monster);
+        if self.walled(by, cell, id) || self.luck_spares(id, Some(cell), now) {
+            return false;
+        }
+        let damage = self.range(kind.attack.0, kind.attack.1) * share / 100;
+        let damage = reduce(
+            mitigate(damage, defense),
+            rules::status::tamed(dared, id, now),
+        );
+        let damage = self.block(id, damage, now);
+        let damage = reduce(damage, self.players[&id].worn().blessing());
+        self.take_blow(id, by, damage, now);
+        self.send_back(id, by, damage, now);
+        self.strike_back(id, by, damage, now);
+        true
     }
 
     /// Monster `monster` swings at `target`, its blow landing after `ms`.
@@ -3624,6 +3649,7 @@ impl World {
                     Pending::MonsterBlow { monster, target } => {
                         self.land_monster_blow(monster, target, now)
                     }
+                    Pending::Marked(m) => self.land_marked(m, at, now),
                     Pending::King { king, map, cell } => self.king_comes(king, map, cell, now),
                     Pending::Spell(spell) => self.land_spell(*spell, at, now),
                     Pending::Throw(throw) => self.fly(throw, at, now),

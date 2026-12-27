@@ -459,6 +459,8 @@ struct Monster {
     /// When it leaves, if no one fights it till then.
     leaves: f64,
     marks: fight::Marks,
+    /// When each of its marked blows is ready.
+    blows: Vec<f64>,
     duty: guard::Duty,
 }
 
@@ -485,6 +487,7 @@ impl Monster {
             next_step: 0.0,
             returning: false,
             leaves: f64::INFINITY,
+            blows: vec![0.0; place.kind.blows.len()],
             marks: fight::Marks::default(),
             duty: guard::Duty::facing(place.dir),
         }
@@ -2025,8 +2028,13 @@ impl World {
         let hero = m.target.expect("chosen above");
         let p = &self.players[&hero];
         let (at, flying) = (p.cell(), p.fight.status.flying(now));
-        if far(at, cell) <= reach {
-            if now >= m.next_swing && (!flying || kind.shoots()) {
+        let (swings, steps) = (now >= m.next_swing, now >= m.next_step);
+        if swings && self.marks_blow(id, hero, now) {
+            if kind.messenger {
+                self.send_one(id, hero, now);
+            }
+        } else if far(at, cell) <= reach {
+            if swings && (!flying || kind.shoots()) && !kind.messenger {
                 let m = self.monster(id);
                 m.next_swing = now + SWING_MS;
                 m.fought = Some((hero, now + sense::FOUGHT_MS));
@@ -2039,11 +2047,8 @@ impl World {
                     rules::skill::MONSTER_BLOW_MS,
                     now,
                 );
-                if kind.messenger {
-                    self.send_one(id, hero, now);
-                }
             }
-        } else if now >= m.next_step {
+        } else if steps {
             self.step(id, at, reach, now);
         }
         true
@@ -2353,14 +2358,14 @@ impl World {
         rules.items && stack[0] != dragon_ball && stack[0] != meteor
     }
 
-    /// Pays for monster `id`, which `killer` killed: experience as much as its life, silver by
+    /// Pays for monster `id`, which `killer` killed: its experience, silver by
     /// its level and its drops. Teammates by its side share the experience, and the silver if
     /// the team does. The kill comes out of the hunting pools of those paid, in equal parts;
     /// one with an empty pool gets nothing and has no part. The drops are for one of them, by chance.
     fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
-        let (exp, silver) = (m.kind.life, m.kind.level * KILL_SILVER);
+        let (exp, silver) = (m.kind.exp, m.kind.level * KILL_SILVER);
         let team = self.players[&killer].team;
         let shares = team.is_some_and(|leader| self.players[&leader].team_rules.silver);
         // Else a hero kept below that level could hunt the higher monsters without end.

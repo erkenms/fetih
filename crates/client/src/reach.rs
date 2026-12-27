@@ -493,6 +493,26 @@ impl<'a> Pen<'a> {
         }
     }
 
+    /// The ground between two circles about `middle`.
+    fn band(&mut self, middle: Vec2, inner: f32, outer: f32, ink: Ink) {
+        let bare = Ink {
+            glow: (0.0, 0.0),
+            fill: (0.0, 0.0),
+            ..ink
+        };
+        let rim = circle(middle, outer);
+        self.figure((middle, middle), &rim, bare, |_| 1.0);
+        self.figure((middle, middle), &circle(middle, inner), bare, |_| 1.0);
+        let lift = self.lift(middle);
+        for (i, &a) in rim.iter().enumerate() {
+            let b = rim[(i + 1) % rim.len()];
+            let to = |c: Vec2| middle + (c - middle) * inner / outer;
+            let quad = [to(a), a, b, to(b)]
+                .map(|c| self.vertex(c, lift, [0.5, 0.5], ink.tone.glow, ink.fill.1));
+            self.fills.extend(quad);
+        }
+    }
+
     /// The light on a circle at `c`: `lobes` brighter stretches going round.
     fn sweep(now: f64, middle: Vec2, lobes: f32, low: f32) -> impl Fn(Vec2) -> f32 {
         let turn = (now / 1000.0 / TURN).fract() as f32 * TAU;
@@ -682,6 +702,60 @@ pub fn standing(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Standing], n
         });
     }
     pen.put(f);
+}
+
+/// A monster's blow about to strike the ground, in cells.
+pub struct Mark {
+    pub monster: u32,
+    pub blow: data::Blow,
+    pub at: Vec2,
+    pub toward: Vec2,
+    pub since: f64,
+    /// Whether it has struck, and may again.
+    pub struck: bool,
+}
+
+impl Mark {
+    pub fn strikes(&self) -> f64 {
+        self.since + f64::from(self.blow.warn)
+    }
+
+    /// When it strikes last.
+    pub fn until(&self) -> f64 {
+        self.strikes() + f64::from(self.blow.times.max(1) - 1) * 1000.0
+    }
+}
+
+/// Where monsters' blows will strike, filling as their time comes.
+pub fn marks(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Mark], now: f64) {
+    for mark in all {
+        let mut pen = Pen::new(gfx, world, mark.since, now);
+        let near = ((now - mark.since) / f64::from(mark.blow.warn)).clamp(0.0, 1.0) as f32;
+        let fill = 0.08 + 0.34 * near * near;
+        let ink = Ink {
+            tone: RED,
+            line: 1.0,
+            glow: (0.5, 0.4),
+            fill: (fill, fill),
+        };
+        let (at, toward) = (mark.at, mark.toward);
+        match mark.blow.area {
+            data::Area::Circle { radius } => {
+                pen.figure((at, at), &circle(at, edge(radius)), ink, |_| 1.0);
+            }
+            data::Area::Ring { inner, outer } => pen.band(at, edge(inner), edge(outer), ink),
+            data::Area::Line { length, width } => {
+                let middle = at + toward * length / 2.0;
+                pen.figure((middle, at), &line(at, toward, length, width), ink, |_| 1.0);
+            }
+            data::Area::Fan { reach, half } => {
+                let ring = fan(at, toward, edge(reach), half);
+                let middle = at + toward * edge(reach) / 2.0;
+                pen.figure((middle, at), &ring, ink, |_| 1.0);
+            }
+        }
+        pen.put(f);
+    }
 }
 
 impl View {

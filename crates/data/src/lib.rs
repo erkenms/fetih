@@ -316,8 +316,61 @@ pub struct Monster {
     pub reach: i32,
     pub sight: i32,
     pub temper: Temper,
+    /// What a kill of it gives.
+    pub exp: u32,
+    pub blows: Vec<Blow>,
     pub drops: Vec<ItemDrop>,
 }
+
+/// A blow shown on the ground first, that then strikes whoever stands there.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Blow {
+    /// A circle is put under its target; the others start at the monster and face it.
+    pub area: Area,
+    /// Milliseconds it is shown before it strikes, and at least from one to the next.
+    pub warn: u32,
+    pub every: u32,
+    /// In percent of the monster's attack.
+    pub harm: u32,
+    /// How often it strikes there, a second apart.
+    #[serde(default = "once")]
+    pub times: u32,
+    pub does: Option<Ailment>,
+}
+
+/// The ground a marked blow strikes, in cells.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Area {
+    Circle { radius: i32 },
+    /// Safe within `inner` of its middle.
+    Ring { inner: i32, outer: i32 },
+    Line { length: f32, width: f32 },
+    /// `half` degrees to either side.
+    Fan { reach: i32, half: f32 },
+}
+
+fn once() -> u32 {
+    1
+}
+
+/// What a marked blow does besides its harm.
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Ailment {
+    /// Seconds.
+    Stun(u32),
+    Slow(u32),
+    /// Cells, from where the blow was put, or to there.
+    Push(i32),
+    Pull(i32),
+    /// Takes `share` percent of the life left, once a second.
+    Poison { share: u32, times: u32 },
+}
+
+/// The least a marked blow is shown: the player's connection takes some of it.
+const LEAST_WARN_MS: u32 = 600;
 
 /// How a monster takes to a hero it notices.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
@@ -1872,6 +1925,10 @@ struct RawMonster {
     #[serde(default)]
     temper: Temper,
     #[serde(default)]
+    exp: u32,
+    #[serde(default)]
+    blows: Vec<Blow>,
+    #[serde(default)]
     drops: BTreeMap<String, String>,
 }
 
@@ -2147,6 +2204,16 @@ fn load(lang: Lang) -> Result<Data, String> {
                 denominator,
             });
         }
+        if let Some(b) = (m.blows.iter()).find(|b| b.warn < LEAST_WARN_MS || b.every < b.warn) {
+            return Err(format!(
+                "monsters.toml: {key}: a blow shown {} ms, every {} ms: not under {LEAST_WARN_MS}, \
+                 nor longer than from one to the next",
+                b.warn, b.every
+            ));
+        }
+        if m.messenger && m.blows.is_empty() {
+            return Err(format!("monsters.toml: {key}: a messenger without a blow"));
+        }
         monsters.insert(
             key.clone(),
             Monster {
@@ -2167,6 +2234,8 @@ fn load(lang: Lang) -> Result<Data, String> {
                 reach: m.reach,
                 sight: m.sight,
                 temper: m.temper,
+                exp: m.exp,
+                blows: m.blows,
                 drops,
             },
         );

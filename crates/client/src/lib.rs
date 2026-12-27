@@ -794,6 +794,7 @@ struct Game {
     /// Effects that play once on the ground, where and since when.
     puffs: Vec<(&'static str, Vec2, f64)>,
     placed: Vec<Placed>,
+    marks: Vec<reach::Mark>,
     next_swing: f64,
     next_cast: f64,
     hunted: u32,
@@ -1151,6 +1152,7 @@ impl Game {
             ghosts: Vec::new(),
             combo_images: Vec::new(),
             last_ghost: 0.0,
+            marks: Vec::new(),
             puffs: Vec::new(),
             placed: Vec::new(),
             next_swing: 0.0,
@@ -1212,6 +1214,7 @@ impl Game {
         self.hit_fx.clear();
         self.combo_images.clear();
         self.puffs.clear();
+        self.marks.clear();
         self.pending_jump_mark = None;
         self.drag_mark = None;
         self.press_origin = None;
@@ -3874,6 +3877,7 @@ impl Game {
             self.ghosts.push((pose, now));
         }
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
+        self.strike_marks(now);
         self.puffs.retain(|&(.., at)| now - at < 2000.0);
         self.combo_images
             .retain(|(_, _, at, life, _)| now < at + life);
@@ -5237,6 +5241,7 @@ impl Game {
                 }
                 if !editing {
                     reach::standing(gfx, f, &self.world, &standing, now);
+                    reach::marks(gfx, f, &self.world, &self.marks, now);
                 }
                 if !editing && let Some(view) = &reach {
                     view.draw(gfx, f, &self.world, 1.0, now);

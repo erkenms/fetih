@@ -2,6 +2,7 @@
 //! not cell by cell. `hostiles` are the roles that may be hit, each as the way it walks between
 //! two points, so one drawn mid-step into an area is in it.
 
+use data::Area;
 use glam::{DVec2, IVec2, Vec2};
 
 /// The most roles one blow reaches.
@@ -89,6 +90,17 @@ fn nearest<T>(hits: impl Iterator<Item = (T, f32)>, limit: usize) -> Vec<T> {
     hits.sort_by(|a, b| a.1.total_cmp(&b.1));
     hits.truncate(limit);
     hits.into_iter().map(|(target, _)| target).collect()
+}
+
+/// Whether one at `who` stands in `area`, put at `at` facing unit `toward`.
+pub fn in_area(area: Area, at: Vec2, toward: Vec2, who: Vec2) -> bool {
+    let one = [((), who, who)];
+    match area {
+        Area::Circle { radius } => within(who, at, radius),
+        Area::Ring { inner, outer } => within(who, at, outer) && !within(who, at, inner),
+        Area::Line { length, width } => !in_line(one, at, toward, length, width).is_empty(),
+        Area::Fan { reach, half } => !in_fan(one, at, at + toward, reach, half).is_empty(),
+    }
 }
 
 /// How long a line's point is for each cell the line is wide either side.

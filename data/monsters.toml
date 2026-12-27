@@ -5,12 +5,18 @@
 # monkeys: decide quickly and go for all they see), "wary" (birds and flocks: watch long and
 # go only for who comes close) or, by default, steady;
 # `drops`: roll once per item key on a kill, e.g. drops = { meteor = "1/600", stancher = "15%" }.
-# Omit for no drops. A kill gives as much experience as its `life`, and 10 silver a level.
+# Omit for no drops. A kill gives its `exp`, and 10 silver a level.
 # `npc`: `look` is the client's NPC model instead. `passive`: a stationary practice target.
 # `boss`: nothing moves it. `guard`: hunts monsters and heroes whose names flash, and gives
 # nothing; it stands where it was put, or patrols its spawn's spread. `defense`: takes off blows
 # as a hero's does.
-# `messenger`: strikes with lightning, each bolt sending one more monster near it after the hero.
+# `blows`: shown on the ground first, then striking whoever stands there; the first that is ready
+# is used. `area`: circle = { radius }, put under its target, or from the monster toward it
+# ring = { inner, outer }, line = { length, width } or fan = { reach, half } (degrees to either
+# side). `warn`: ms it is shown, 600 or more; `every`: ms from one to the next; `harm`: percent of
+# `attack`; `times`: strikes there, a second apart; `does`: stun = SECONDS, slow = SECONDS,
+# push = CELLS, pull = CELLS or poison = { share, times }.
+# `messenger`: its blows are lightning and its only ones, each sending one more monster near it after the hero.
 # `king`: whose aide it is; every sixth of a king's aides to fall on a map brings the king there.
 # As in the client, a kind has an elite a level above it, a messenger, an aide and a king, and
 # every fifth level a boss, most with their own skins.
@@ -65,6 +71,7 @@ sight = 32
 look = 104
 level = 1
 life = 144
+exp = 144
 size = 70
 attack = [24, 26]
 reach = 1
@@ -75,6 +82,7 @@ temper = "wary"
 look = 304
 level = 7
 life = 179
+exp = 179
 size = 80
 attack = [32, 36]
 reach = 1
@@ -85,6 +93,7 @@ temper = "wary"
 look = 132
 level = 12
 life = 208
+exp = 208
 size = 70
 attack = [40, 44]
 reach = 1
@@ -95,6 +104,7 @@ temper = "wary"
 look = 108
 level = 17
 life = 237
+exp = 237
 size = 100
 attack = [48, 53]
 reach = 1
@@ -104,6 +114,7 @@ sight = 15
 look = 108
 level = 22
 life = 266
+exp = 266
 size = 100
 attack = [57, 63]
 reach = 1
@@ -113,6 +124,7 @@ sight = 15
 look = 203
 level = 27
 life = 295
+exp = 295
 size = 100
 attack = [66, 73]
 reach = 1
@@ -122,6 +134,7 @@ sight = 15
 look = 201
 level = 32
 life = 324
+exp = 324
 size = 100
 attack = [76, 83]
 reach = 1
@@ -132,6 +145,7 @@ temper = "fierce"
 look = 202
 level = 37
 life = 353
+exp = 353
 size = 80
 attack = [86, 95]
 reach = 1
@@ -141,6 +155,7 @@ sight = 15
 look = 202
 level = 42
 life = 382
+exp = 382
 size = 120
 attack = [96, 106]
 reach = 1
@@ -151,6 +166,7 @@ drops = { meteor = "1/600" }
 look = 156
 level = 47
 life = 411
+exp = 411
 size = 80
 attack = [107, 118]
 reach = 1
@@ -162,6 +178,7 @@ drops = { meteor = "1/600" }
 look = 156
 level = 52
 life = 440
+exp = 440
 size = 100
 attack = [119, 131]
 reach = 1
@@ -173,6 +190,7 @@ drops = { meteor = "1/600" }
 look = 103
 level = 57
 life = 469
+exp = 469
 size = 100
 attack = [131, 144]
 reach = 1
@@ -184,6 +202,7 @@ drops = { meteor = "1/600" }
 look = 204
 level = 62
 life = 498
+exp = 498
 size = 100
 attack = [143, 158]
 reach = 1
@@ -195,6 +214,7 @@ drops = { meteor = "1/600" }
 look = 131
 level = 67
 life = 527
+exp = 527
 size = 80
 attack = [156, 172]
 reach = 1
@@ -205,6 +225,7 @@ drops = { meteor = "1/600" }
 look = 105
 level = 72
 life = 556
+exp = 556
 size = 100
 attack = [169, 187]
 reach = 1
@@ -215,6 +236,7 @@ drops = { emerald = "1/100", meteor = "1/600" }
 look = 105
 level = 77
 life = 585
+exp = 585
 size = 110
 attack = [183, 202]
 reach = 1
@@ -225,6 +247,7 @@ drops = { meteor = "1/600" }
 look = 200
 level = 82
 life = 614
+exp = 614
 size = 120
 attack = [197, 218]
 reach = 1
@@ -235,6 +258,7 @@ drops = { meteor = "1/600" }
 look = 205
 level = 87
 life = 643
+exp = 643
 size = 100
 attack = [212, 235]
 reach = 1
@@ -245,6 +269,7 @@ drops = { meteor = "1/600" }
 look = 205
 level = 92
 life = 672
+exp = 672
 size = 120
 attack = [227, 251]
 reach = 1
@@ -255,6 +280,7 @@ drops = { meteor = "1/600" }
 look = 206
 level = 102
 life = 730
+exp = 730
 size = 60
 attack = [259, 287]
 reach = 1
@@ -265,6 +291,7 @@ drops = { meteor = "1/600" }
 look = 304
 level = 3
 life = 5501
+exp = 5501
 boss = true
 size = 80
 attack = [26, 28]
@@ -276,6 +303,7 @@ temper = "wary"
 look = 304
 level = 10
 life = 7640
+exp = 7640
 boss = true
 size = 100
 attack = [29, 33]
@@ -287,6 +315,7 @@ temper = "wary"
 look = 332
 level = 15
 life = 14585
+exp = 14585
 boss = true
 size = 90
 attack = [47, 52]
@@ -298,6 +327,7 @@ temper = "wary"
 look = 308
 level = 20
 life = 21160
+exp = 21160
 boss = true
 size = 90
 attack = [58, 64]
@@ -308,6 +338,7 @@ sight = 28
 look = 308
 level = 25
 life = 22672
+exp = 22672
 boss = true
 size = 120
 attack = [62, 69]
@@ -318,6 +349,7 @@ sight = 28
 look = 308
 level = 23
 life = 1087
+exp = 1087
 size = 90
 attack = [65, 72]
 reach = 1
@@ -327,6 +359,7 @@ sight = 28
 look = 603
 level = 28
 life = 1203
+exp = 1203
 size = 90
 attack = [75, 82]
 reach = 1
@@ -336,6 +369,7 @@ sight = 28
 look = 601
 level = 33
 life = 1319
+exp = 1319
 size = 90
 attack = [86, 94]
 reach = 1
@@ -346,6 +380,7 @@ temper = "fierce"
 look = 602
 level = 38
 life = 1435
+exp = 1435
 size = 90
 attack = [97, 107]
 reach = 1
@@ -355,6 +390,7 @@ sight = 28
 look = 602
 level = 43
 life = 1551
+exp = 1551
 size = 90
 attack = [108, 119]
 reach = 1
@@ -365,6 +401,7 @@ drops = { meteor = "1/600" }
 look = 556
 level = 48
 life = 1667
+exp = 1667
 size = 90
 attack = [120, 133]
 reach = 1
@@ -376,6 +413,7 @@ drops = { meteor = "1/600" }
 look = 556
 level = 53
 life = 1783
+exp = 1783
 size = 90
 attack = [134, 147]
 reach = 1
@@ -387,6 +425,7 @@ drops = { meteor = "1/600" }
 look = 503
 level = 58
 life = 1899
+exp = 1899
 size = 90
 attack = [147, 161]
 reach = 1
@@ -398,6 +437,7 @@ drops = { meteor = "1/600" }
 look = 604
 level = 63
 life = 2015
+exp = 2015
 size = 90
 attack = [160, 177]
 reach = 1
@@ -409,6 +449,7 @@ drops = { meteor = "1/600" }
 look = 531
 level = 68
 life = 2131
+exp = 2131
 size = 90
 attack = [174, 193]
 reach = 1
@@ -419,6 +460,7 @@ drops = { meteor = "1/600" }
 look = 505
 level = 73
 life = 2247
+exp = 2247
 size = 90
 attack = [189, 209]
 reach = 1
@@ -429,6 +471,7 @@ drops = { emerald = "1/100", meteor = "1/600" }
 look = 505
 level = 78
 life = 2363
+exp = 2363
 size = 90
 attack = [204, 226]
 reach = 1
@@ -439,6 +482,7 @@ drops = { meteor = "1/600" }
 look = 240
 level = 83
 life = 2479
+exp = 2479
 size = 90
 attack = [220, 244]
 reach = 1
@@ -449,6 +493,7 @@ drops = { meteor = "1/600" }
 look = 605
 level = 88
 life = 2595
+exp = 2595
 size = 90
 attack = [237, 262]
 reach = 1
@@ -459,6 +504,7 @@ drops = { meteor = "1/600" }
 look = 605
 level = 93
 life = 2711
+exp = 2711
 size = 90
 attack = [253, 280]
 reach = 1
@@ -469,6 +515,7 @@ drops = { meteor = "1/600" }
 look = 606
 level = 103
 life = 2943
+exp = 2943
 size = 90
 attack = [288, 320]
 reach = 1
@@ -479,6 +526,7 @@ drops = { meteor = "1/600" }
 look = 403
 level = 30
 life = 24992
+exp = 24992
 boss = true
 size = 120
 attack = [79, 87]
@@ -489,6 +537,7 @@ sight = 28
 look = 401
 level = 35
 life = 27312
+exp = 27312
 boss = true
 size = 120
 attack = [90, 99]
@@ -500,6 +549,7 @@ temper = "fierce"
 look = 402
 level = 40
 life = 29632
+exp = 29632
 boss = true
 size = 100
 attack = [101, 112]
@@ -511,6 +561,7 @@ drops = { meteor = "1/600" }
 look = 402
 level = 45
 life = 31952
+exp = 31952
 boss = true
 size = 130
 attack = [113, 125]
@@ -522,6 +573,7 @@ drops = { meteor = "1/600" }
 look = 356
 level = 50
 life = 34272
+exp = 34272
 boss = true
 size = 100
 attack = [126, 138]
@@ -534,6 +586,7 @@ drops = { meteor = "1/600" }
 look = 356
 level = 55
 life = 36592
+exp = 36592
 boss = true
 size = 120
 attack = [139, 153]
@@ -546,6 +599,7 @@ drops = { meteor = "1/600" }
 look = 303
 level = 60
 life = 38912
+exp = 38912
 boss = true
 size = 80
 attack = [152, 168]
@@ -558,6 +612,7 @@ drops = { meteor = "1/600" }
 look = 404
 level = 65
 life = 41232
+exp = 41232
 boss = true
 size = 120
 attack = [166, 183]
@@ -569,6 +624,7 @@ drops = { meteor = "1/600" }
 look = 131
 level = 70
 life = 43552
+exp = 43552
 boss = true
 size = 70
 attack = [180, 199]
@@ -580,6 +636,7 @@ drops = { meteor = "1/600" }
 look = 305
 level = 75
 life = 45872
+exp = 45872
 boss = true
 size = 110
 attack = [195, 216]
@@ -591,6 +648,7 @@ drops = { meteor = "1/600" }
 look = 305
 level = 80
 life = 48192
+exp = 48192
 boss = true
 size = 120
 attack = [211, 233]
@@ -602,6 +660,7 @@ drops = { meteor = "1/600" }
 look = 400
 level = 85
 life = 50512
+exp = 50512
 boss = true
 size = 150
 attack = [227, 251]
@@ -613,6 +672,7 @@ drops = { meteor = "1/600" }
 look = 405
 level = 90
 life = 52832
+exp = 52832
 boss = true
 size = 120
 attack = [243, 269]
@@ -624,6 +684,7 @@ drops = { meteor = "1/600" }
 look = 405
 level = 95
 life = 55152
+exp = 55152
 boss = true
 size = 130
 attack = [260, 288]
@@ -635,6 +696,7 @@ drops = { meteor = "1/600" }
 look = 246
 level = 102
 life = 58400
+exp = 58400
 boss = true
 size = 150
 attack = [363, 402]
@@ -646,6 +708,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 look = 201
 level = 97
 life = 701
+exp = 701
 size = 100
 attack = [243, 269]
 reach = 1
@@ -657,6 +720,7 @@ drops = { meteor = "1/600" }
 look = 601
 level = 98
 life = 2832
+exp = 2832
 size = 90
 attack = [270, 299]
 reach = 1
@@ -668,7 +732,9 @@ drops = { meteor = "1/600" }
 look = 108
 level = 22
 life = 532
+exp = 532
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 100
 attack = [51, 57]
 reach = 9
@@ -679,6 +745,7 @@ temper = "fierce"
 look = 108
 level = 22
 life = 931
+exp = 931
 king = "ghost_king"
 size = 100
 attack = [63, 69]
@@ -691,6 +758,7 @@ temper = "fierce"
 look = 108
 level = 22
 life = 7980
+exp = 7980
 boss = true
 size = 150
 attack = [86, 94]
@@ -703,7 +771,9 @@ drops = { moon_box = "100%" }
 look = 243
 level = 27
 life = 590
+exp = 590
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 100
 attack = [59, 66]
 reach = 9
@@ -713,6 +783,7 @@ sight = 21
 look = 243
 level = 27
 life = 1032
+exp = 1032
 king = "winged_snake_king"
 size = 100
 attack = [73, 80]
@@ -724,6 +795,7 @@ sight = 16
 look = 443
 level = 27
 life = 8850
+exp = 8850
 boss = true
 size = 150
 attack = [99, 110]
@@ -736,7 +808,9 @@ drops = { moon_box = "100%" }
 look = 241
 level = 32
 life = 648
+exp = 648
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 100
 attack = [68, 75]
 reach = 9
@@ -747,6 +821,7 @@ temper = "fierce"
 look = 241
 level = 32
 life = 1134
+exp = 1134
 king = "bandit_king"
 size = 100
 attack = [84, 91]
@@ -759,6 +834,7 @@ temper = "fierce"
 look = 241
 level = 32
 life = 9720
+exp = 9720
 boss = true
 size = 150
 attack = [114, 124]
@@ -772,7 +848,9 @@ drops = { moon_box = "100%" }
 look = 242
 level = 37
 life = 706
+exp = 706
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 80
 attack = [77, 86]
 reach = 9
@@ -782,6 +860,7 @@ sight = 21
 look = 242
 level = 37
 life = 1236
+exp = 1236
 king = "rat_king"
 size = 80
 attack = [95, 105]
@@ -793,6 +872,7 @@ sight = 16
 look = 442
 level = 37
 life = 10590
+exp = 10590
 boss = true
 size = 150
 attack = [129, 142]
@@ -805,7 +885,9 @@ drops = { moon_box = "100%" }
 look = 242
 level = 42
 life = 764
+exp = 764
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 120
 attack = [86, 95]
 reach = 9
@@ -816,6 +898,7 @@ drops = { meteor = "1/600" }
 look = 242
 level = 42
 life = 1337
+exp = 1337
 king = "eidolon_king"
 size = 120
 attack = [106, 117]
@@ -828,6 +911,7 @@ drops = { meteor = "1/600" }
 look = 442
 level = 42
 life = 11460
+exp = 11460
 boss = true
 size = 150
 attack = [144, 159]
@@ -840,7 +924,9 @@ drops = { meteor = "1/600", moon_box = "100%" }
 look = 196
 level = 47
 life = 822
+exp = 822
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 80
 attack = [96, 106]
 reach = 9
@@ -852,6 +938,7 @@ drops = { meteor = "1/600" }
 look = 196
 level = 47
 life = 1438
+exp = 1438
 king = "monkey_king"
 size = 80
 attack = [118, 130]
@@ -865,6 +952,7 @@ drops = { meteor = "1/600" }
 look = 196
 level = 47
 life = 12330
+exp = 12330
 boss = true
 size = 150
 attack = [160, 177]
@@ -878,7 +966,9 @@ drops = { meteor = "1/600", moon_box = "100%" }
 look = 196
 level = 52
 life = 880
+exp = 880
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 100
 attack = [107, 118]
 reach = 9
@@ -890,6 +980,7 @@ drops = { meteor = "1/600" }
 look = 196
 level = 52
 life = 1540
+exp = 1540
 king = "giant_ape_king"
 size = 100
 attack = [131, 144]
@@ -903,6 +994,7 @@ drops = { meteor = "1/600" }
 look = 196
 level = 52
 life = 13200
+exp = 13200
 boss = true
 size = 150
 attack = [178, 196]
@@ -916,7 +1008,9 @@ drops = { meteor = "1/600", moon_box = "100%" }
 look = 103
 level = 57
 life = 938
+exp = 938
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 100
 attack = [118, 130]
 reach = 9
@@ -928,6 +1022,7 @@ drops = { meteor = "1/600" }
 look = 103
 level = 57
 life = 1642
+exp = 1642
 king = "thunder_ape_king"
 size = 100
 attack = [144, 158]
@@ -941,6 +1036,7 @@ drops = { meteor = "1/600" }
 look = 103
 level = 57
 life = 14070
+exp = 14070
 boss = true
 size = 150
 attack = [196, 216]
@@ -954,7 +1050,9 @@ drops = { meteor = "1/600", moon_box = "100%" }
 look = 244
 level = 62
 life = 996
+exp = 996
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 100
 attack = [129, 142]
 reach = 9
@@ -966,6 +1064,7 @@ drops = { meteor = "1/600" }
 look = 244
 level = 62
 life = 1743
+exp = 1743
 king = "snakeman_king"
 size = 100
 attack = [157, 174]
@@ -979,6 +1078,7 @@ drops = { meteor = "1/600" }
 look = 244
 level = 62
 life = 14940
+exp = 14940
 boss = true
 size = 150
 attack = [214, 237]
@@ -992,7 +1092,9 @@ drops = { meteor = "1/600", moon_box = "100%" }
 look = 171
 level = 67
 life = 1054
+exp = 1054
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 80
 attack = [140, 155]
 reach = 9
@@ -1003,6 +1105,7 @@ drops = { meteor = "1/600" }
 look = 171
 level = 67
 life = 1844
+exp = 1844
 king = "sand_monster_king"
 size = 80
 attack = [172, 189]
@@ -1015,6 +1118,7 @@ drops = { meteor = "1/600" }
 look = 171
 level = 67
 life = 15810
+exp = 15810
 boss = true
 size = 150
 attack = [234, 258]
@@ -1027,7 +1131,9 @@ drops = { meteor = "1/600", moon_box = "100%" }
 look = 145
 level = 72
 life = 1112
+exp = 1112
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 100
 attack = [152, 168]
 reach = 9
@@ -1038,6 +1144,7 @@ drops = { emerald = "1/100", meteor = "1/600" }
 look = 145
 level = 72
 life = 1946
+exp = 1946
 king = "hill_monster_king"
 size = 100
 attack = [186, 206]
@@ -1050,6 +1157,7 @@ drops = { emerald = "1/100", meteor = "1/600" }
 look = 145
 level = 72
 life = 16680
+exp = 16680
 boss = true
 size = 150
 attack = [254, 280]
@@ -1062,7 +1170,9 @@ drops = { emerald = "1/100", meteor = "1/600", moon_box = "100%" }
 look = 145
 level = 77
 life = 1170
+exp = 1170
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 110
 attack = [165, 182]
 reach = 9
@@ -1073,6 +1183,7 @@ drops = { meteor = "1/600" }
 look = 145
 level = 77
 life = 2048
+exp = 2048
 king = "rock_monster_king"
 size = 110
 attack = [201, 222]
@@ -1085,6 +1196,7 @@ drops = { meteor = "1/600" }
 look = 145
 level = 77
 life = 17550
+exp = 17550
 boss = true
 size = 150
 attack = [274, 303]
@@ -1097,7 +1209,9 @@ drops = { meteor = "1/600", moon_box = "100%" }
 look = 240
 level = 82
 life = 1228
+exp = 1228
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 120
 attack = [177, 196]
 reach = 9
@@ -1108,6 +1222,7 @@ drops = { meteor = "1/600" }
 look = 240
 level = 82
 life = 2149
+exp = 2149
 king = "blade_ghost_king"
 size = 120
 attack = [217, 240]
@@ -1120,6 +1235,7 @@ drops = { meteor = "1/600" }
 look = 240
 level = 82
 life = 18420
+exp = 18420
 boss = true
 size = 150
 attack = [296, 327]
@@ -1132,7 +1248,9 @@ drops = { meteor = "1/600", moon_box = "100%" }
 look = 245
 level = 87
 life = 1286
+exp = 1286
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 100
 attack = [191, 212]
 reach = 9
@@ -1143,6 +1261,7 @@ drops = { meteor = "1/600" }
 look = 245
 level = 87
 life = 2250
+exp = 2250
 king = "birdman_king"
 size = 100
 attack = [233, 258]
@@ -1155,6 +1274,7 @@ drops = { meteor = "1/600" }
 look = 245
 level = 87
 life = 19290
+exp = 19290
 boss = true
 size = 150
 attack = [318, 352]
@@ -1167,7 +1287,9 @@ drops = { meteor = "1/600", moon_box = "100%" }
 look = 245
 level = 92
 life = 1344
+exp = 1344
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 120
 attack = [204, 226]
 reach = 9
@@ -1178,6 +1300,7 @@ drops = { meteor = "1/600" }
 look = 245
 level = 92
 life = 2352
+exp = 2352
 king = "hawk_boss"
 size = 120
 attack = [250, 276]
@@ -1190,6 +1313,7 @@ drops = { meteor = "1/600" }
 look = 245
 level = 92
 life = 20160
+exp = 20160
 boss = true
 size = 150
 attack = [340, 376]
@@ -1202,7 +1326,9 @@ drops = { meteor = "1/600", moon_box = "100%" }
 look = 241
 level = 97
 life = 1402
+exp = 1402
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 110
 attack = [219, 242]
 reach = 9
@@ -1214,6 +1340,7 @@ drops = { meteor = "1/600" }
 look = 241
 level = 97
 life = 2454
+exp = 2454
 king = "robber_king"
 size = 110
 attack = [267, 296]
@@ -1227,6 +1354,7 @@ drops = { meteor = "1/600" }
 look = 241
 level = 97
 life = 21030
+exp = 21030
 boss = true
 size = 150
 attack = [364, 404]
@@ -1240,7 +1368,9 @@ drops = { meteor = "1/600", moon_box = "100%" }
 look = 246
 level = 102
 life = 1460
+exp = 1460
 messenger = true
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 150 }]
 size = 60
 attack = [233, 258]
 reach = 9
@@ -1251,6 +1381,7 @@ drops = { meteor = "1/600" }
 look = 246
 level = 102
 life = 2555
+exp = 2555
 king = "bat_king"
 size = 60
 attack = [285, 316]

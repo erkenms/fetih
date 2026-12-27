@@ -1548,6 +1548,15 @@ pub enum Down {
         toward: Point,
         gear: u32,
     },
+    /// Monster `id` shows where its `blow` of that number will strike.
+    Marked {
+        id: u32,
+        blow: usize,
+        at: Point,
+        toward: Point,
+    },
+    /// Its blow not yet struck is called off.
+    Unmarked(u32),
     /// It is gone; `spent` if it did its work.
     Unplaced {
         id: u32,
