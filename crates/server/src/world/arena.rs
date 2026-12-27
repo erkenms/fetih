@@ -87,6 +87,8 @@ struct Side {
     /// All who were called, for whom the fight counts whether they stay or not.
     names: Vec<String>,
     points: u32,
+    /// When it signed up.
+    since: f64,
     accepted: bool,
     score: u32,
 }
@@ -607,6 +609,7 @@ impl World {
                     .collect(),
                 heroes: e.heroes,
                 points,
+                since: e.since,
                 accepted: false,
                 score: 0,
             };
@@ -639,6 +642,16 @@ impl World {
                 let ready = m.sides.iter().all(|s| s.accepted);
                 if !gone && !ready && now < until {
                     return;
+                }
+                if m.mode == Mode::Team && ready && !gone {
+                    let whole = [0, 1].map(|i| {
+                        let s = &m.sides[i];
+                        s.heroes.len() == s.names.len()
+                            && s.heroes.iter().all(|h| self.players[h].fit())
+                    });
+                    if whole != [true, true] {
+                        return self.call_off(room, whole);
+                    }
                 }
                 let comes = [0, 1].map(|i| {
                     let s = &m.sides[i];
@@ -686,7 +699,34 @@ impl World {
         }
     }
 
-    /// Takes both sides to the arena, whole and with nothing on them, those who can come.
+    /// The match is off, at no cost: a side that is `whole` has its place in the queue back.
+    fn call_off(&mut self, room: u32, whole: [bool; 2]) {
+        let m = self.arena.matches.remove(&room).unwrap();
+        for (side, whole) in m.sides.into_iter().zip(whole) {
+            let line = if whole {
+                "arena_foes_short"
+            } else {
+                "arena_team_short"
+            };
+            for id in &side.heroes {
+                self.players[id].notice(line);
+            }
+            if whole {
+                let queue = &mut self.arena.queue;
+                let place = queue.partition_point(|e| e.since <= side.since);
+                let entry = Entry {
+                    mode: m.mode,
+                    leader: side.leader,
+                    heroes: side.heroes.clone(),
+                    since: side.since,
+                };
+                queue.insert(place, entry);
+            }
+            self.send_arena_states(side.heroes);
+        }
+    }
+
+    /// Takes both sides to the arena, whole and with nothing on them.
     fn start_match(&mut self, room: u32, now: f64) {
         let m = self.arena.matches.get_mut(&room).unwrap();
         let from = now + arena::READY_MS;
@@ -694,20 +734,6 @@ impl World {
             from,
             until: from + m.mode.fight_ms(),
         };
-        let mut left = Vec::new();
-        for side in &mut m.sides {
-            side.heroes.retain(|h| {
-                let fit = self.players[h].fit();
-                if !fit {
-                    left.push(*h);
-                    side.names.retain(|name| *name != self.players[h].hero.name);
-                }
-                fit
-            });
-            if !side.heroes.contains(&side.leader) {
-                side.leader = side.heroes[0];
-            }
-        }
         let sides = [0, 1].map(|i| m.sides[i].heroes.clone());
         for (side, heroes) in sides.iter().enumerate() {
             for &id in heroes {
@@ -726,10 +752,7 @@ impl World {
                 self.freshen(id, None);
             }
         }
-        for id in &left {
-            self.players[id].notice("arena_left_out");
-        }
-        self.send_arena_states(sides.into_iter().flatten().chain(left));
+        self.send_arena_states(sides.into_iter().flatten());
     }
 
     /// Nothing ails or helps hero `id` any more; its life and mana are `vitals`, or full.
