@@ -503,7 +503,9 @@ impl Player {
         arrows == 0
             || self
                 .inv()
-                .available_arrows(self.profession(), self.hero.level, |i| self.is_offered(i))
+                .available_arrows(self.profession(), self.hero.level, arrows, |i| {
+                    self.is_offered(i)
+                })
                 .is_some_and(|stack| stack.amount >= arrows)
     }
 
@@ -1941,7 +1943,8 @@ impl World {
         let knife = inv.knife().filter(|_| bow.is_none());
         let shoots = bow.or(knife).is_some();
         let ammo = if bow.is_some() {
-            let Some(arrows) = inv.ready_arrows(p.profession(), p.hero.level, |i| p.is_offered(i))
+            let Some(arrows) =
+                inv.ready_arrows(p.profession(), p.hero.level, 1, |i| p.is_offered(i))
             else {
                 return;
             };
@@ -2454,7 +2457,9 @@ impl World {
         let mut inv = p.inv();
         if s.represent == STAR_SHOT {
             if inv
-                .ready_arrows(profession, hero_level, |i| self.players[&id].is_offered(i))
+                .ready_arrows(profession, hero_level, 1, |i| {
+                    self.players[&id].is_offered(i)
+                })
                 .is_none()
             {
                 return;
@@ -2463,9 +2468,9 @@ impl World {
             self.player(id).apply_inv(&inv);
         }
         if ranged && s.weapon != rules::gear::KNIFE {
-            let Some(quiver) =
-                inv.ready_arrows(profession, hero_level, |i| self.players[&id].is_offered(i))
-            else {
+            let need = arrows_per_cast(s.represent, level);
+            let kept = |i| self.players[&id].is_offered(i);
+            let Some(quiver) = inv.ready_arrows(profession, hero_level, need, kept) else {
                 return;
             };
             if s.represent == FAN_ARROWS {

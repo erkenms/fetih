@@ -302,6 +302,13 @@ pub fn bundle(id: u32) -> u32 {
     data::get().item(id).map_or(1, |item| item.stack)
 }
 
+/// What a shop pays for `stack`, by how much of a bundle is left.
+pub fn sale(stack: Stack) -> u32 {
+    let price = data::get().item(stack.id).map_or(0, |item| item.price);
+    let part = u64::from(price) * u64::from(stack.amount) / u64::from(bundle(stack.id).max(1));
+    (part / 3) as u32
+}
+
 /// Whether an item can be blessed: what is worn to fight, but arrows.
 pub fn can_bless(id: u32) -> bool {
     !is_arrow(id) && Gear::of(id).is_some_and(|g| ALT_GEAR.contains(&g))
@@ -922,16 +929,17 @@ impl Inventory {
         &self,
         profession: Profession,
         level: u32,
+        need: u32,
         kept: impl Fn(usize) -> bool,
     ) -> Option<usize> {
-        if self.worn(Gear::Left).is_some() {
+        if (self.wearing(Gear::Left)).is_some_and(|s| !is_arrow(s.id) || s.amount >= need) {
             return None;
         }
         self.bag
             .iter()
             .enumerate()
             .filter_map(|(i, slot)| {
-                let stack = slot.filter(|s| is_arrow(s.id) && !kept(i))?;
+                let stack = slot.filter(|s| is_arrow(s.id) && s.amount >= need && !kept(i))?;
                 let item = data::get().item(stack.id)?;
                 can_equip(profession, level, stack.id, Gear::Left)
                     .then_some((i, (item.level, stack.amount)))
@@ -940,28 +948,31 @@ impl Inventory {
             .map(|(slot, _)| slot)
     }
 
-    /// The arrows worn, or those that would be nocked: none in a bag slot that is `kept`.
+    /// The arrows worn, or those that would be nocked where they are fewer than `need`: none in
+    /// a bag slot that is `kept`.
     pub fn available_arrows(
         &self,
         profession: Profession,
         level: u32,
+        need: u32,
         kept: impl Fn(usize) -> bool,
     ) -> Option<Stack> {
-        self.arrows().or_else(|| {
-            self.arrow_slot(profession, level, kept)
-                .and_then(|slot| self.bag[slot])
-        })
+        match self.arrow_slot(profession, level, need, kept) {
+            Some(slot) => self.bag[slot],
+            None => self.arrows(),
+        }
     }
 
-    /// Nocks the best arrows from the bag if none are worn, into the set holding the bow,
-    /// and says what is worn.
+    /// Nocks the best arrows from the bag if fewer than `need` are worn, into the set holding
+    /// the bow, and says what is worn.
     pub fn ready_arrows(
         &mut self,
         profession: Profession,
         level: u32,
+        need: u32,
         kept: impl Fn(usize) -> bool,
     ) -> Option<Stack> {
-        if let Some(slot) = self.arrow_slot(profession, level, kept) {
+        if let Some(slot) = self.arrow_slot(profession, level, need, kept) {
             let to = if self.worn_from_alt(Gear::Left) {
                 Spot::Alt(Gear::Left)
             } else {

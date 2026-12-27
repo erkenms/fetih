@@ -2909,15 +2909,16 @@ impl Ui {
         swapped
     }
 
-    pub fn available_arrows(&self, hero: &Hero) -> Option<Stack> {
+    pub fn available_arrows(&self, hero: &Hero, need: u32) -> Option<Stack> {
         let kept = |i| self.reserved(i);
-        self.inv.available_arrows(hero.profession, hero.level, kept)
+        self.inv
+            .available_arrows(hero.profession, hero.level, need, kept)
     }
 
-    pub fn ready_arrows(&mut self, hero: &Hero) -> Option<Stack> {
+    pub fn ready_arrows(&mut self, hero: &Hero, need: u32) -> Option<Stack> {
         let kept: [bool; BAG] = std::array::from_fn(|i| self.reserved(i));
         self.inv
-            .ready_arrows(hero.profession, hero.level, |i| kept[i])
+            .ready_arrows(hero.profession, hero.level, need, |i| kept[i])
     }
 
     /// The windows, under the figure and the tip.
@@ -5006,7 +5007,8 @@ impl Ui {
         for (cell, idx, id) in items {
             let pos = grid + cell_pos(cell, SHOP_COLS) * GRID;
             self.touch(format!("shop {idx}"), pos, footprint(id), false);
-            self.grid_item(pen, [id, 500, 0].into(), pos, false, false);
+            let stack = [id, rules::gear::bundle(id), 0].into();
+            self.grid_item(pen, stack, pos, false, false);
         }
         if count > 1 {
             let label = format!("{} / {count}", page + 1);
@@ -6842,7 +6844,7 @@ impl Ui {
         } else if let Some(item) = self.quest_item_under_mouse() {
             ([item, 1, 0].into(), None)
         } else if let Some(item) = shop_item {
-            let stack = [item.id, 1, 0].into();
+            let stack = [item.id, item.stack, 0].into();
             (stack, (item.price > 0).then(|| price(item.price)))
         } else {
             let Some(spot) = self.spot_at(self.mouse) else {
@@ -6851,10 +6853,10 @@ impl Ui {
             let Some(stack) = self.inv.get(spot) else {
                 return;
             };
-            let worth = data::get().item(stack.id).map_or(0, |item| item.price);
-            let sellable = matches!(spot, Spot::Bag(_)) && worth >= 3 && !stack.bound;
+            let worth = rules::gear::sale(stack);
+            let sellable = matches!(spot, Spot::Bag(_)) && worth > 0 && !stack.bound;
             let sell = (self.shop.is_some() && sellable)
-                .then(|| data::text("tip_sell").replace("%s", &data::number(worth / 3)))
+                .then(|| data::text("tip_sell").replace("%s", &data::number(worth)))
                 .map(|line| (line, MSG_BODY));
             (stack, sell)
         };
