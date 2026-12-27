@@ -645,12 +645,24 @@ impl World {
             return;
         }
         let black = q.infamy(now).black();
+        let killed = q.hero.name.clone();
+        if let Some(p) = self.players.get(&by) {
+            let line = net::Line::new("killed_by").with(net::Arg::Name(p.hero.name.clone()));
+            q.tell(Down::Notice(line));
+        }
         if innocent {
             // Half as many for a pirate.
             let class = |p: &Player| rules::tree::class_of(p.hero.profession);
             let pirate = self.players.get(&by).is_some_and(|p| class(p) == "pirate");
             let points = rules::pk::KILL_POINTS / if pirate { 2 } else { 1 };
             self.earn_pk(by, points, now);
+            if let Some(p) = self.players.get(&by) {
+                let line = net::Line::new("pk_earned")
+                    .with(net::Arg::Name(killed))
+                    .with(net::Arg::Number(points))
+                    .with(net::Arg::Number(p.hero.pk_points));
+                p.tell(Down::Notice(line));
+            }
         }
         if black {
             self.send_to_jail(id, now);
@@ -679,8 +691,12 @@ impl World {
             p.pk_decay_at = now + rules::pk::DECAY_MS;
             if p.hero.pk_points > 0 {
                 let mut infamy = p.infamy(now);
+                let was_black = infamy.black();
                 infamy.decay(p.jailed());
                 p.hero.pk_points = infamy.points;
+                if p.jailed() && was_black && !infamy.black() {
+                    p.notice("jail_over");
+                }
                 p.dirty = true;
                 changed = true;
             }

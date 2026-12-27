@@ -2634,6 +2634,15 @@ impl World {
     fn send_to_jail(&mut self, id: u32, now: f64) {
         self.send_to(id, jail().map, jail().at);
         self.rise(id, now);
+        let p = &self.players[&id];
+        let (points, limit) = (p.hero.pk_points, rules::pk::BLACK);
+        let line = net::Line::new("jailed")
+            .with(net::Arg::Number(points))
+            .with(net::Arg::Number(limit))
+            .with(net::Arg::Number(rules::pk::minutes_below(
+                points, limit, true,
+            )));
+        p.tell(Down::Notice(line));
     }
 
     /// Hero `id` is at `cell` of `map` from now on, its client told.

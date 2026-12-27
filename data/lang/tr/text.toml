@@ -85,7 +85,11 @@ system_tag = "[Sistem]"
 # NPCs.
 fare_missing = "Üzgünüm, %s gümüşün yok."
 understood = "Anladım."
-pk_too_high = "%s ya da daha fazla OÖ puanın var; sana yardım edemem."
+pk_too_high = "%s OÖ puanın var. Sana ancak %s puanın altındayken yardım edebilirim; bu, oyunda yaklaşık %s dakika daha sürer."
+killed_by = "%s seni öldürdü."
+pk_earned = "%s adlı oyuncuyu öldürdün: +%s OÖ puanı, toplam %s."
+jailed = "Adın siyah olduğu için hapistesin. %s OÖ puanın var. %s puanın altına inince, oyunda yaklaşık %s dakika sonra, Gardiyan seni bırakır."
+jail_over = "OÖ puanın artık 100'ün altında. Gardiyan seni bırakır."
 # A class master. Its class; the hero's rank; the next rank, its level and item.
 promote_other = "Ben yalnızca %s sınıfını terfi ettiririm. Kendi ustanı bu salonda bulabilirsin."
 promote_rank = "Rütben: %s."

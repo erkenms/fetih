@@ -6544,6 +6544,11 @@ impl Ui {
         let pen = &mut Pen::new(gfx, f, dpi);
         let half = pen.snap(self.font.width(text, PX) / 2.0);
         let at = Vec2::new(top.x - half, top.y);
+        if color[..3] == BLACK[..3] {
+            // A light edge all round, or a dark wall would hide it.
+            pen.ringed(&self.font, text, at, PX, color, shadow);
+            return;
+        }
         let drop = Vec2::splat(pen.f.hairline());
         pen.text(&self.font, text, at + drop, PX, shadow);
         pen.text(&self.font, text, at, PX, color);

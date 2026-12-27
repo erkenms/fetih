@@ -1322,7 +1322,10 @@ impl Game {
     fn foe(&self, u: Unit) -> bool {
         match u {
             Unit::Hero | Unit::Npc(_) => false,
-            Unit::Peer(i) => self.may_attack(&self.online.peers[i]),
+            Unit::Peer(i) => {
+                let peer = &self.online.peers[i];
+                !peer.hero.dead() && self.may_attack(peer)
+            }
             Unit::Monster(i) => {
                 rules::pk::may_attack_monster(self.hero.pk_mode, self.monsters[i].kind.guard, true)
             }
