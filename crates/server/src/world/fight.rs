@@ -2936,7 +2936,7 @@ impl World {
         let around = |centre, limit| self.around(by, centre, reach, limit, None, now);
         let line = |at, reach, width| self.line_targets(by, from, at, reach, width, now);
         let mut hit = match (s.sort, self.aim_point(by, aim)) {
-            (HEAL | STATUS, Some(centre)) if reach > 0 => {
+            (HEAL | STATUS, Some(centre)) if reach > 0 && sp.id != POISON_STAR => {
                 let p = &self.players[&by];
                 let mates = p.heroes.iter().filter(|q| {
                     self.players.get(q).is_some_and(|q| {

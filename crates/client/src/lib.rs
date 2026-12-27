@@ -1604,7 +1604,7 @@ impl Game {
         self.status = st.clone();
         self.wield_epic();
         for wait in [1, 2] {
-            let ready = st.cooldown(wait);
+            let ready = st.cooldown(wait).max(st.no_potion_until);
             self.ui.sync_cast(wait, now, ready);
         }
         self.cooldowns = st.cooldowns.iter().copied().collect();
