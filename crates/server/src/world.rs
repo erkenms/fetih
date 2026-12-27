@@ -1876,9 +1876,10 @@ impl World {
         let m = self.monsters.get_mut(&id).unwrap();
         m.leaves = m.leaves.max(now + KING_STAYS_MS);
         let hero = m.target.expect("chosen above");
-        let at = self.players[&hero].cell();
+        let p = &self.players[&hero];
+        let (at, flying) = (p.cell(), p.fight.status.flying(now));
         if far(at, cell) <= reach {
-            if now >= m.next_swing {
+            if now >= m.next_swing && (!flying || kind.shoots()) {
                 let m = self.monster(id);
                 m.next_swing = now + SWING_MS;
                 m.fought = Some((hero, now + sense::FOUGHT_MS));
