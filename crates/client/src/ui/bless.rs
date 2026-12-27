@@ -83,7 +83,7 @@ impl Ui {
         let Some(stack) = self.inv.bag[slot].filter(|_| self.bless.is_some()) else {
             return;
         };
-        if self.offered(slot) {
+        if self.reserved(slot) {
             return;
         }
         if stack.id == gem() {

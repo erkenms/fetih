@@ -2865,8 +2865,8 @@ impl Ui {
         Some((self.at(gear_page(alt))? + FIGURE, alt))
     }
 
-    fn spot_offered(&self, spot: Spot) -> bool {
-        matches!(spot, Spot::Bag(i) if self.offered(i))
+    fn spot_reserved(&self, spot: Spot) -> bool {
+        matches!(spot, Spot::Bag(i) if self.reserved(i))
     }
 
     pub(crate) fn restore_gear_pos(&mut self, worn: &[[u8; 2]], alt: &[[u8; 2]]) {
@@ -2877,7 +2877,8 @@ impl Ui {
 
     /// Moves a thing between bag and body, and asks the server to.
     fn swap(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
-        if self.spot_offered(from) || self.spot_offered(to) {
+        if self.spot_reserved(from) || self.spot_reserved(to) {
+            self.refuse("item_reserved");
             return false;
         }
         let before = [self.inv.worn, self.inv.alt];
@@ -2909,11 +2910,14 @@ impl Ui {
     }
 
     pub fn available_arrows(&self, hero: &Hero) -> Option<Stack> {
-        self.inv.available_arrows(hero.profession, hero.level)
+        let kept = |i| self.reserved(i);
+        self.inv.available_arrows(hero.profession, hero.level, kept)
     }
 
     pub fn ready_arrows(&mut self, hero: &Hero) -> Option<Stack> {
-        self.inv.ready_arrows(hero.profession, hero.level)
+        let kept: [bool; BAG] = std::array::from_fn(|i| self.reserved(i));
+        self.inv
+            .ready_arrows(hero.profession, hero.level, |i| kept[i])
     }
 
     /// The windows, under the figure and the tip.
@@ -4607,6 +4611,11 @@ impl Ui {
     fn offered(&self, slot: usize) -> bool {
         let trade = self.trade.as_ref();
         trade.is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot))
+    }
+
+    /// Whether what bag slot `slot` holds is offered in a trade or a booth.
+    pub(super) fn reserved(&self, slot: usize) -> bool {
+        self.offered(slot) || self.booth_locked(net::BankSlot::Bag(slot))
     }
 
     pub fn open_trade(&mut self, name: String, level: u32, revision: u64) {
@@ -6308,12 +6317,11 @@ impl Ui {
             let Some(stack) = self.inv.bag[i] else {
                 continue;
             };
-            if self.drag == Some(Spot::Bag(i)) || self.offered(i) {
+            if self.drag == Some(Spot::Bag(i)) {
                 continue;
             }
             let pos = grid + cell_pos(i, COLUMNS) * GRID;
-            let locked =
-                self.booth_locked(net::BankSlot::Bag(i)) || self.blessing(i) || self.breeding(i);
+            let locked = self.reserved(i) || self.blessing(i) || self.breeding(i);
             self.grid_item(pen, stack, pos, false, locked);
         }
         if let Some(stack) = self.dragged()
@@ -6351,12 +6359,7 @@ impl Ui {
 
     /// Whether another window counts on where things in the bag lie.
     fn bag_in_use(&self) -> bool {
-        (0..BAG).any(|i| {
-            self.offered(i)
-                || self.blessing(i)
-                || self.breeding(i)
-                || self.booth_locked(net::BankSlot::Bag(i))
-        })
+        (0..BAG).any(|i| self.reserved(i) || self.blessing(i) || self.breeding(i))
     }
 
     /// An item where it lies: in its quality's colour, its picture and count.
@@ -6842,7 +6845,7 @@ impl Ui {
             let stack = [item.id, 1, 0].into();
             (stack, (item.price > 0).then(|| price(item.price)))
         } else {
-            let Some(spot) = self.spot_at(self.mouse).filter(|&s| !self.spot_offered(s)) else {
+            let Some(spot) = self.spot_at(self.mouse) else {
                 return;
             };
             let Some(stack) = self.inv.get(spot) else {
@@ -7012,7 +7015,7 @@ impl Ui {
         let Spot::Bag(i) = self.spot_at(self.mouse)? else {
             return None;
         };
-        (self.inv.bag[i].is_some() && !self.offered(i)).then_some((i, shop.npc))
+        (self.inv.bag[i].is_some() && !self.reserved(i)).then_some((i, shop.npc))
     }
 
     pub fn over_sold(&self) -> bool {
@@ -7138,9 +7141,9 @@ impl Ui {
                 self.sell(i, npc);
                 return Hit::Click;
             }
-            if self.inv.get(spot).is_some() && !matches!(spot, Spot::Bag(i) if self.offered(i)) {
-                if matches!(spot, Spot::Bag(i) if self.booth_locked(net::BankSlot::Bag(i))) {
-                    self.refuse("booth_locked");
+            if self.inv.get(spot).is_some() {
+                if self.spot_reserved(spot) {
+                    self.refuse("item_reserved");
                     return Hit::Handled;
                 }
                 self.drag = Some(spot);
@@ -7348,7 +7351,8 @@ impl Ui {
     }
 
     pub(crate) fn drink_potion(&mut self, slot: usize) -> bool {
-        if self.offered(slot) {
+        if self.reserved(slot) {
+            self.refuse("item_reserved");
             return false;
         }
         let stack = &mut self.inv.bag[slot];
@@ -7425,9 +7429,8 @@ impl Ui {
             let over = self.over_ui();
             return if over { Hit::Handled } else { Hit::Missed };
         };
-        if self.spot_offered(spot)
-            || matches!(spot, Spot::Bag(i) if self.booth_locked(net::BankSlot::Bag(i)))
-        {
+        if self.spot_reserved(spot) {
+            self.refuse("item_reserved");
             return Hit::Handled;
         }
         let Some(Stack { id, .. }) = self.inv.get(spot) else {
