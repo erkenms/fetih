@@ -464,13 +464,8 @@ impl Db {
                             &r.get::<_, String>(18)?,
                             r.get::<_, i64>(19)? as u64,
                         ),
-                        tree: net::Tree::default(),
+                        tree: store::tree(&r.get::<_, String>(22)?),
                     };
-                    for entry in r.get::<_, String>(22)?.split(',') {
-                        if let Some((key, Ok(rank))) = entry.split_once(':').map(|(k, r)| (k, r.parse())) {
-                            hero.tree.0.insert(key.into(), rank);
-                        }
-                    }
                     // A tree changed since keeps what still joins the start.
                     let had = std::mem::take(&mut hero.tree);
                     hero.tree = had.joined(hero.profession);
