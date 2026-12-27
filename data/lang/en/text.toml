@@ -2,8 +2,7 @@
 
 # Logging in and the hero select screen.
 name_rules = "A name is 2 to 15 letters or digits."
-no_account = "Wrong account."
-wrong_password = "Wrong password."
+wrong_password = "Wrong e-mail or password."
 banned = "This account has been banned."
 too_many_tries = "Too many tries. Please try again in a minute."
 busy = "The server is busy. Please try again later."
@@ -858,6 +857,7 @@ launcher_unsupported = "This launcher can't install the game. Please download th
 launcher_io = "The game's files can't be written: %s"
 launcher_play = "Play"
 launcher_retry = "Retry"
+launcher_get = "Download"
 launcher_repair = "Repair"
 
 # Said over the view as a hero comes to a place, by its title's effect in `maps.toml`.

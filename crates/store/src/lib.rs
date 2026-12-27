@@ -340,7 +340,9 @@ pub fn authenticate(
         )
         .optional()?
     else {
-        return Ok(Err("no_account"));
+        // As slow as a wrong password: no telling who has an account.
+        hash_password(password)?;
+        return Ok(Err("wrong_password"));
     };
     let hash = PasswordHash::new(&hash).map_err(|e| anyhow::anyhow!("{e}"))?;
     if Argon2::default()
@@ -465,7 +467,7 @@ mod tests {
         )?;
         assert_eq!(
             authenticate(&c, "x@b.co", "password")?.err(),
-            Some("no_account")
+            Some("wrong_password")
         );
         assert_eq!(
             authenticate(&c, "A@B.co", "wrong")?.err(),
