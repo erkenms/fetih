@@ -300,7 +300,7 @@ impl Preferences {
         prefs
     }
 
-    fn save(&self) {
+    pub fn save(&self) {
         let Some(dir) = support_dir() else { return };
         let result = std::fs::create_dir_all(&dir).and_then(|_| {
             let tmp = dir.join("settings.tmp");
