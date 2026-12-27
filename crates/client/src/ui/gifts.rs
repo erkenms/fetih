@@ -36,6 +36,8 @@ const SIGN: Vec2 = Vec2::splat(24.0);
 const BUTTON: Vec2 = Vec2::new(87.0, 22.0);
 /// The ends of a button, kept whole however wide it is.
 const BUTTON_CAP: f32 = 4.0;
+/// After the last blow, before a heart may cover the middle of the screen.
+const CALM_MS: f64 = 8000.0;
 
 struct Open {
     woman: bool,
@@ -56,7 +58,8 @@ pub struct Gifts {
     pub mark: Option<net::FlowerMark>,
     top: HashMap<Present, Vec<(String, u64)>>,
     open: Option<Open>,
-    receipt: Option<Receipt>,
+    /// What came and isn't seen yet, the first on show.
+    receipts: Vec<Receipt>,
     /// Waiting for a hero to be clicked, to give it this item or today's free one.
     pub picking: Option<Option<u32>>,
     pub acts: Vec<net::Up>,
@@ -132,11 +135,6 @@ fn gift_art(pen: &mut Pen, art: &str, at: Vec2, size: Vec2, tint: [f32; 4]) {
 }
 
 impl Gifts {
-    /// Closes the top one of its windows, if any is open.
-    pub(super) fn close(&mut self) -> bool {
-        self.receipt.take().is_some() || self.open.take().is_some()
-    }
-
     pub fn ranks(&mut self, present: Present, top: Vec<(String, u64)>) {
         self.top.insert(present, top);
     }
@@ -148,9 +146,33 @@ impl Gifts {
 }
 
 impl Ui {
+    /// Whether the heart may show: it waits for the end of a fight.
+    fn heart_shows(&self) -> bool {
+        !self.gifts.receipts.is_empty()
+            && self.clock - self.fought_at > CALM_MS
+            && !self.arena.fighting()
+    }
+
+    /// Closes the top one of the presents' windows, if any is open.
+    pub(super) fn close_gifts(&mut self) -> bool {
+        if self.heart_shows() {
+            self.gifts.receipts.remove(0);
+            return true;
+        }
+        self.gifts.open.take().is_some()
+    }
+
     /// Hero `from` gave hero `to`, one of whom is ours, a present.
     pub fn gift_given(&mut self, mine: bool, names: [String; 2], present: Present, count: u32) {
         let [from, to] = names;
+        if !mine && self.pm.is_blacklisted(&from) {
+            return;
+        }
+        if let Some(open) = &self.gifts.open
+            && open.present == Some(present)
+        {
+            self.gifts.acts.push(net::Up::GiftRanks(present));
+        }
         let line = if mine {
             let key = if present.for_woman() {
                 "flowers_sent"
@@ -165,7 +187,7 @@ impl Ui {
                 count,
             };
             let line = receipt.line();
-            self.gifts.receipt = Some(receipt);
+            self.gifts.receipts.push(receipt);
             line
         };
         self.log(ChatMessage {
@@ -198,8 +220,11 @@ impl Ui {
                     });
                     return;
                 }
-                let slot = (self.inv.bag.iter()).position(|s| s.is_some_and(|s| s.id == item));
+                let free =
+                    |i: &usize| self.inv.bag[*i].is_some_and(|s| s.id == item) && !self.offered(*i);
+                let slot = (0..BAG).find(free);
                 if slot.is_none() {
+                    self.refuse("none_left");
                     return;
                 }
                 slot
@@ -234,9 +259,13 @@ impl Ui {
                 };
             }
             "gift-close" => g.open = None,
-            "gift-heart-close" => g.receipt = None,
-            "gift-whisper" | "gift-thank" | "gift-kiss" => {
-                let Some(r) = g.receipt.take() else { return };
+            "gift-heart-close" | "gift-whisper" | "gift-thank" | "gift-kiss"
+                if !g.receipts.is_empty() =>
+            {
+                let r = g.receipts.remove(0);
+                if key == "gift-heart-close" {
+                    return;
+                }
                 let i = self.open_whisper(&r.from, None);
                 let line = match (key, r.present.for_woman()) {
                     ("gift-thank", true) => "flowers_thanks",
@@ -245,7 +274,7 @@ impl Ui {
                     ("gift-kiss", false) => "gifts_kiss",
                     _ => return,
                 };
-                self.whisper(i, data::text(line).into());
+                self.pm.sessions[i].input.set(data::text(line));
             }
             _ => {
                 let Some(open) = &mut g.open else { return };
@@ -504,9 +533,10 @@ impl Ui {
     }
 
     pub(super) fn heart_window(&mut self, pen: &mut Pen) {
-        let Some(receipt) = &self.gifts.receipt else {
+        if !self.heart_shows() {
             return;
-        };
+        }
+        let receipt = &self.gifts.receipts[0];
         let line = receipt.line();
         let at = self.at("0-heart").unwrap();
         self.touch(

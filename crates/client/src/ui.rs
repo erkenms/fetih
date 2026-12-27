@@ -420,7 +420,11 @@ fn stack_name(stack: Stack) -> String {
     let name = data::get().item(stack.id).map_or("", |i| &i.name);
     let quality = quality(stack.id).map_or(String::new(), |(q, ..)| format!("{q} "));
     let mark = if stack.bound { "(B)" } else { "" };
-    format!("{quality}{name}{mark}")
+    let count = match stack.amount {
+        n @ 2.. if is_arrow(stack.id) => format!(" x{n}"),
+        _ => String::new(),
+    };
+    format!("{quality}{name}{mark}{count}")
 }
 
 /// Quality name, tip colour (`CItem::GetTipNameColor`), and slot animation (`CItem::GetActType`).
@@ -1625,14 +1629,30 @@ pub struct Trade {
     revision: u64,
 }
 
+impl Trade {
+    /// The silver typed, if that much can be.
+    fn typed(&self) -> Option<u32> {
+        match self.silver_input.text.as_str() {
+            "" => Some(0),
+            text => text.parse().ok(),
+        }
+    }
+
+    /// Whether the silver typed is the silver offered.
+    fn settled(&self) -> bool {
+        !self.pending_silver && self.typed() == Some(self.silver)
+    }
+}
+
 /// What the trade window asks of the server.
 pub enum TradeAct {
-    /// Agrees to trade with the hero who asked.
-    Accept(u32),
+    /// Whether it agrees to trade with the hero who asked.
+    Reply(u32, bool),
     Offer {
         slot: usize,
         cell: usize,
     },
+    Take(usize),
     Silver(u32),
     Agree(u64),
     Cancel,
@@ -2273,7 +2293,12 @@ pub struct Ui {
     team_rules: net::TeamRules,
     team_requests: Vec<TeamRequest>,
     marry_request: Option<(u32, String)>,
-    trade_request: Option<(u32, String)>,
+    /// When the hero last struck, cast or was struck.
+    pub fought_at: f64,
+    trade_requests: Vec<(u32, String)>,
+    /// What was asked when a button under it was pressed.
+    asked: Option<(u8, u32)>,
+    pub bank_locks: Vec<net::BankSlot>,
     /// What the hero is asked about before it is gone: its bag slot and the shop it goes to,
     /// if not the ground.
     losing: Option<(usize, Stack, Option<u32>)>,
@@ -2592,7 +2617,10 @@ impl Ui {
             team_rules: net::TeamRules::default(),
             team_requests: Vec::new(),
             marry_request: None,
-            trade_request: None,
+            fought_at: f64::NEG_INFINITY,
+            trade_requests: Vec::new(),
+            asked: None,
+            bank_locks: Vec::new(),
             losing: None,
             marry_acts: Vec::new(),
             pm: pm::PmUi::new(),
@@ -2850,8 +2878,8 @@ impl Ui {
         Some((self.at(gear_page(alt))? + FIGURE, alt))
     }
 
-    fn spot_offered(&self, spot: Spot) -> bool {
-        matches!(spot, Spot::Bag(i) if self.offered(i))
+    fn spot_reserved(&self, spot: Spot) -> bool {
+        matches!(spot, Spot::Bag(i) if self.reserved(i))
     }
 
     pub(crate) fn restore_gear_pos(&mut self, worn: &[[u8; 2]], alt: &[[u8; 2]]) {
@@ -2862,7 +2890,8 @@ impl Ui {
 
     /// Moves a thing between bag and body, and asks the server to.
     fn swap(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
-        if self.spot_offered(from) || self.spot_offered(to) {
+        if self.spot_reserved(from) || self.spot_reserved(to) {
+            self.refuse("item_reserved");
             return false;
         }
         let before = [self.inv.worn, self.inv.alt];
@@ -2870,6 +2899,13 @@ impl Ui {
             .inv
             .swap(hero.profession, hero.level, hero.body, from, to);
         if swapped {
+            // Another of its kind may lie there now.
+            if [from, to]
+                .iter()
+                .any(|s| matches!(s, Spot::Bag(i) if self.blessing(*i)))
+            {
+                self.bless_empty();
+            }
             let sets = [
                 (before[0], self.inv.worn, &mut self.worn_pos),
                 (before[1], self.inv.alt, &mut self.alt_pos),
@@ -2893,12 +2929,16 @@ impl Ui {
         swapped
     }
 
-    pub fn available_arrows(&self, hero: &Hero) -> Option<Stack> {
-        self.inv.available_arrows(hero.profession, hero.level)
+    pub fn available_arrows(&self, hero: &Hero, need: u32) -> Option<Stack> {
+        let kept = |i| self.reserved(i);
+        self.inv
+            .available_arrows(hero.profession, hero.level, need, kept)
     }
 
-    pub fn ready_arrows(&mut self, hero: &Hero) -> Option<Stack> {
-        self.inv.ready_arrows(hero.profession, hero.level)
+    pub fn ready_arrows(&mut self, hero: &Hero, need: u32) -> Option<Stack> {
+        let kept: [bool; BAG] = std::array::from_fn(|i| self.reserved(i));
+        self.inv
+            .ready_arrows(hero.profession, hero.level, need, |i| kept[i])
     }
 
     /// The windows, under the figure and the tip.
@@ -3116,6 +3156,7 @@ impl Ui {
         let Some(at) = self.at("0-454") else { return };
         let size = self.size("0-454");
         self.control(pen, "0-454", false);
+        pen.fill(at, size, [0.0, 0.0, 0.0, 0.6]);
         let question = data::text("exit_question");
         let px = 17.;
         let x = ((size.x - self.font.width(question, px)) * 0.5).round();
@@ -3344,7 +3385,11 @@ impl Ui {
         let lift = if group == "menu" { ROW_STEP } else { 0.0 };
         let width = self.size("0-menu").x;
         // Where a narrow screen leaves the item bar no room by the mana orb, they all move left.
-        let last = self.bar_at().x - bar::ROW_GAP - width;
+        let last = if self.bar_lifted() {
+            f32::INFINITY
+        } else {
+            self.bar_at().x - bar::ROW_GAP - width
+        };
         let x = ((self.screen.x - width) / 2.0).min(last).floor();
         Vec2::new(x, self.screen.y - ROWS_BOTTOM - MENU_H - lift)
     }
@@ -3789,6 +3834,7 @@ impl Ui {
             || self.cancel_bank_buy()
             || self.cancel_booth_prompt()
             || self.cancel_breed()
+            || self.nobility.ask.take().is_some()
             || std::mem::take(&mut self.picking_trader)
             || std::mem::take(&mut self.picking_view)
             || self.picking_team.take().is_some()
@@ -3799,7 +3845,7 @@ impl Ui {
             || self.nobility.page.take().is_some()
             || self.close_path()
             || self.gifts.picking.take().is_some()
-            || self.gifts.close()
+            || self.close_gifts()
             || self.arena.escape()
             || self.leave_npc()
             || self.leave_trade()
@@ -3819,12 +3865,18 @@ impl Ui {
             || std::mem::take(&mut self.bag));
     }
 
+    /// What the hero is asked, and who or what it is about.
+    fn asking(&self) -> Option<(u8, u32)> {
+        let losing = self.losing.as_ref().map(|&(slot, ..)| (0, slot as u32));
+        losing
+            .or_else(|| self.marry_request.as_ref().map(|r| (1, r.0)))
+            .or_else(|| self.trade_requests.first().map(|r| (2, r.0)))
+            .or_else(|| self.team_requests.first().map(|r| (3, r.id)))
+    }
+
     /// Says No to what the hero is asked; false if it is asked nothing.
     fn answer_no(&mut self) -> bool {
-        let asked = self.losing.is_some()
-            || self.marry_request.is_some()
-            || self.trade_request.is_some()
-            || !self.team_requests.is_empty();
+        let asked = self.asking().is_some();
         if asked {
             self.activate("456-1664");
         }
@@ -3844,7 +3896,7 @@ impl Ui {
             booth::WINDOW_KEY => self.leave_booth(),
             broadcast::WINDOW_KEY => std::mem::take(&mut self.broadcast.open),
             "0-212" => self.face.take().is_some(),
-            "0-gift" => self.gifts.close(),
+            "0-gift" => self.close_gifts(),
             "0-noble" => self.nobility.page.take().is_some(),
             "0-594" => std::mem::take(&mut self.subclass),
             "0-quest" => std::mem::take(&mut self.quest),
@@ -4327,19 +4379,24 @@ impl Ui {
     pub fn chat_text(&mut self, s: &str) {
         let digits_only = matches!(
             self.chat_focus,
-            ChatFocus::TradeSilver
-                | ChatFocus::BankSilver
-                | ChatFocus::BoothPrice
-                | ChatFocus::Donation
+            ChatFocus::TradeSilver | ChatFocus::BankSilver | ChatFocus::Donation
         );
-        let said = matches!(self.chat_focus, ChatFocus::Message | ChatFocus::Whisper(_));
+        let priced = self.chat_focus == ChatFocus::BoothPrice;
+        let said = match self.chat_focus {
+            ChatFocus::Message | ChatFocus::Whisper(_) => Some(CHAT_MSG_LIMIT),
+            ChatFocus::BoothHawk => Some(net::BOOTH_HAWK_LIMIT),
+            _ => None,
+        };
         if let Some(input) = self.active_input() {
             if digits_only {
                 input.insert(&s.chars().filter(char::is_ascii_digit).collect::<String>());
-            } else if !input.insert(s) && said {
-                self.refuse(
-                    net::Line::new("chat_cut").with(net::Arg::Number(CHAT_MSG_LIMIT as u32)),
-                );
+            } else if priced {
+                let silver = |c: &char| c.is_ascii_digit() || ".,kmbKMB".contains(*c);
+                input.insert(&s.chars().filter(silver).collect::<String>());
+            } else if !input.insert(s)
+                && let Some(limit) = said
+            {
+                self.refuse(net::Line::new("chat_cut").with(net::Arg::Number(limit as u32)));
             }
         }
     }
@@ -4594,9 +4651,14 @@ impl Ui {
         trade.is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot))
     }
 
+    /// Whether what bag slot `slot` holds is offered in a trade or a booth.
+    pub(super) fn reserved(&self, slot: usize) -> bool {
+        self.offered(slot) || self.booth_locked(net::BankSlot::Bag(slot))
+    }
+
     pub fn open_trade(&mut self, name: String, level: u32, revision: u64) {
         self.picking_trader = false;
-        self.trade_request = None;
+        self.trade_requests.clear();
         if !self.bag {
             self.bag = true;
             self.shop_bag = true;
@@ -4635,33 +4697,28 @@ impl Ui {
         } else {
             t.their_silver = amount;
         }
-        if revision != t.revision {
+        self.trade_revised(revision);
+    }
+
+    /// Neither agrees to an offer that changed, nor does a press begun before it.
+    fn trade_revised(&mut self, revision: u64) {
+        if let Some(t) = self.trade.as_mut().filter(|t| t.revision != revision) {
             (t.agreed, t.they_agreed, t.revision) = (false, false, revision);
+            self.down.take_if(|key| key == "137-1139");
         }
     }
 
-    fn submit_trade_silver(&mut self) -> bool {
-        let Some(t) = &mut self.trade else {
-            return false;
+    fn submit_trade_silver(&mut self) {
+        let Some(t) = self.trade.as_mut().filter(|t| !t.pending_silver) else {
+            return;
         };
-        if t.pending_silver {
-            return true;
-        }
-        let text = &t.silver_input.text;
-        let Ok(amount) = (if text.is_empty() {
-            Ok(0)
-        } else {
-            text.parse::<u32>()
-        }) else {
-            self.refuse("no_silver");
-            return true;
+        let Some(amount) = t.typed() else {
+            return self.refuse("no_silver");
         };
-        if amount == t.silver {
-            return false;
+        if amount != t.silver {
+            t.pending_silver = true;
+            self.trade_acts.push(TradeAct::Silver(amount));
         }
-        t.pending_silver = true;
-        self.trade_acts.push(TradeAct::Silver(amount));
-        true
     }
 
     pub fn trade_offered(
@@ -4677,7 +4734,17 @@ impl Ui {
         } else {
             t.theirs.push((cell, stack.into()));
         }
-        (t.agreed, t.they_agreed, t.revision) = (false, false, revision);
+        self.trade_revised(revision);
+    }
+
+    pub fn trade_taken(&mut self, mine: bool, cell: usize, revision: u64) {
+        let Some(t) = &mut self.trade else { return };
+        if mine {
+            t.offered.retain(|&(_, at)| at != cell);
+        } else {
+            t.theirs.retain(|&(at, _)| at != cell);
+        }
+        self.trade_revised(revision);
     }
 
     pub fn trade_agreed(&mut self, mine: bool) {
@@ -4729,6 +4796,11 @@ impl Ui {
     }
 
     fn trade_item_under_mouse(&self) -> Option<Stack> {
+        self.traded_under_mouse().map(|(_, _, stack)| stack)
+    }
+
+    /// The trade grid under the mouse, and the cell and stack of the item there.
+    fn traded_under_mouse(&self) -> Option<(&str, usize, Stack)> {
         let key = self
             .hit(self.mouse)
             .filter(|k| matches!(*k, "137-1140" | "137-1141"))?;
@@ -4738,8 +4810,15 @@ impl Ui {
         self.trade_items(key).into_iter().find_map(|(cell, stack)| {
             rules::gear::footprint(cell, stack.id, columns, rows)?
                 .any(|c| c == under)
-                .then_some(stack)
+                .then_some((key, cell, stack))
         })
+    }
+
+    /// The bag slot of the hero's own offer under the mouse.
+    fn offer_under_mouse(&self) -> Option<usize> {
+        let (_, cell, _) = (self.traded_under_mouse()).filter(|t| t.0 == "137-1141")?;
+        let offered = &self.trade.as_ref()?.offered;
+        offered.iter().find(|o| o.1 == cell).map(|o| o.0)
     }
 
     /// `CDlgTrade` without its row of gems: the other's stacks on the left, the hero's on the right.
@@ -4750,7 +4829,12 @@ impl Ui {
         const FOOT: f32 = TOP + TRADE_GRID.y;
         const SIZE: Vec2 = Vec2::new(RIGHT + TRADE_GRID.x + GRID_AT.x, FOOT + 106.0);
         const COIN: Vec2 = Vec2::new(38.0, 19.0);
-        let Some(t) = &self.trade else { return };
+        let Some(t) = &mut self.trade else { return };
+        let settled = t.settled();
+        if !settled && !t.pending_silver && t.agreed {
+            t.pending_silver = true;
+            self.trade_acts.push(TradeAct::Silver(t.silver));
+        }
         let (name, level, agreed, they_agreed) = (t.name.clone(), t.level, t.agreed, t.they_agreed);
         let their_silver = data::number(t.their_silver);
         let silver_input = t.silver_input.clone();
@@ -4791,8 +4875,9 @@ impl Ui {
                 self.grid_item(pen, stack, pos, true, false);
             }
         }
-        if let Some(from @ Spot::Bag(_)) = self.drag
+        if let Some(from @ Spot::Bag(slot)) = self.drag
             && !agreed
+            && !self.offered(slot)
             && self.hit(self.mouse) == Some("137-1141")
             && let (Some((cell, fits)), Some(stack)) = (self.trade_drop(from), self.inv.get(from))
             && let Some(grid) = self.at("137-1141")
@@ -4831,7 +4916,7 @@ impl Ui {
                 SIZE.x / 2.0 - 72.0,
                 FOOT + 68.0,
                 "trade_agree",
-                agreed,
+                agreed || !settled,
             ),
             (
                 "137-1571",
@@ -4982,7 +5067,8 @@ impl Ui {
         for (cell, idx, id) in items {
             let pos = grid + cell_pos(cell, SHOP_COLS) * GRID;
             self.touch(format!("shop {idx}"), pos, footprint(id), false);
-            self.grid_item(pen, [id, 500, 0].into(), pos, false, false);
+            let stack = [id, rules::gear::bundle(id), 0].into();
+            self.grid_item(pen, stack, pos, false, false);
         }
         if count > 1 {
             let label = format!("{} / {count}", page + 1);
@@ -5177,6 +5263,9 @@ impl Ui {
 
     pub fn team_request(&mut self, id: u32, name: String, invite: bool) {
         self.team_request_gone(id);
+        if self.pm.is_blacklisted(&name) {
+            return;
+        }
         self.team_requests.push(TeamRequest { id, name, invite });
         self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
@@ -5186,19 +5275,23 @@ impl Ui {
     }
 
     pub fn marry_request(&mut self, from: u32, name: String) {
+        if self.pm.is_blacklisted(&name) {
+            return;
+        }
         self.marry_request = Some((from, name));
         self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
 
     pub fn trade_request(&mut self, from: u32, name: String) {
         if !self.pm.is_blacklisted(&name) {
-            self.trade_request = Some((from, name));
+            self.trade_request_gone(from);
+            self.trade_requests.push((from, name));
             self.calls = self.calls.or(Some(UserAttentionType::Informational));
         }
     }
 
     pub fn trade_request_gone(&mut self, from: u32) {
-        self.trade_request.take_if(|(id, _)| *id == from);
+        self.trade_requests.retain(|&(id, _)| id != from);
     }
 
     pub fn marry_request_gone(&mut self, from: u32) {
@@ -5238,6 +5331,7 @@ impl Ui {
             }
             let members = self.team.clone();
             let leader = self.team_is_leader();
+            let mut hovered = None;
             for (i, member) in members.iter().enumerate() {
                 let key = format!("141-{}", 1643 + i);
                 let Some(at) = self.at(&key) else { continue };
@@ -5258,14 +5352,18 @@ impl Ui {
                 }
                 self.touch(key, at, size, true);
                 if kit::inside(self.mouse, at, size) {
-                    let label = Vec2::new(self.font.width(&member.name, PX).ceil() + 8.0, PX + 8.0);
-                    let mut pos = at + Vec2::new(size.x + 4.0, (size.y - label.y) / 2.0);
-                    if pos.x + label.x > self.screen.x {
-                        pos.x = at.x - label.x - 4.0;
-                    }
-                    pen.inset(pos, label);
-                    pen.text(&self.font, &member.name, pos + 4.0, PX, WHITE);
+                    hovered = Some((&member.name, at, size));
                 }
+            }
+            // Over the portraits beside it.
+            if let Some((name, at, size)) = hovered {
+                let label = Vec2::new(self.font.width(name, PX).ceil() + 8.0, PX + 8.0);
+                let mut pos = at + Vec2::new(size.x + 4.0, (size.y - label.y) / 2.0);
+                if pos.x + label.x > self.screen.x {
+                    pos.x = at.x - label.x - 4.0;
+                }
+                pen.inset(pos, label);
+                pen.text(&self.font, name, pos + 4.0, PX, WHITE);
             }
             let (first, second) = match (members.is_empty(), leader) {
                 (true, _) => ("team_create", Some("team_join")),
@@ -5333,7 +5431,7 @@ impl Ui {
             Some((stack_name(*stack), ask))
         } else if let Some((_, name)) = &self.marry_request {
             Some((name.clone(), "marry_request"))
-        } else if let Some((_, name)) = &self.trade_request {
+        } else if let Some((_, name)) = self.trade_requests.first() {
             Some((name.clone(), "trade_request"))
         } else {
             let request = self.team_requests.first();
@@ -6293,12 +6391,11 @@ impl Ui {
             let Some(stack) = self.inv.bag[i] else {
                 continue;
             };
-            if self.drag == Some(Spot::Bag(i)) || self.offered(i) {
+            if self.drag == Some(Spot::Bag(i)) {
                 continue;
             }
             let pos = grid + cell_pos(i, COLUMNS) * GRID;
-            let locked =
-                self.booth_locked(net::BankSlot::Bag(i)) || self.blessing(i) || self.breeding(i);
+            let locked = self.reserved(i) || self.blessing(i) || self.breeding(i);
             self.grid_item(pen, stack, pos, false, locked);
         }
         if let Some(stack) = self.dragged()
@@ -6336,12 +6433,7 @@ impl Ui {
 
     /// Whether another window counts on where things in the bag lie.
     fn bag_in_use(&self) -> bool {
-        (0..BAG).any(|i| {
-            self.offered(i)
-                || self.blessing(i)
-                || self.breeding(i)
-                || self.booth_locked(net::BankSlot::Bag(i))
-        })
+        (0..BAG).any(|i| self.reserved(i) || self.blessing(i) || self.breeding(i))
     }
 
     /// An item where it lies: in its quality's colour, its picture and count.
@@ -6824,25 +6916,47 @@ impl Ui {
         } else if let Some(item) = self.quest_item_under_mouse() {
             ([item, 1, 0].into(), None)
         } else if let Some(item) = shop_item {
-            let stack = [item.id, 1, 0].into();
+            let stack = [item.id, item.stack, 0].into();
             (stack, (item.price > 0).then(|| price(item.price)))
         } else {
-            let Some(spot) = self.spot_at(self.mouse).filter(|&s| !self.spot_offered(s)) else {
+            let Some(spot) = self.spot_at(self.mouse) else {
                 return;
             };
             let Some(stack) = self.inv.get(spot) else {
                 return;
             };
-            let worth = data::get().item(stack.id).map_or(0, |item| item.price);
-            let sellable = matches!(spot, Spot::Bag(_)) && worth >= 3 && !stack.bound;
+            let worth = rules::gear::sale(stack);
+            let sellable = matches!(spot, Spot::Bag(_)) && worth > 0 && !stack.bound;
             let sell = (self.shop.is_some() && sellable)
-                .then(|| data::text("tip_sell").replace("%s", &data::number(worth / 3)))
+                .then(|| data::text("tip_sell").replace("%s", &data::number(worth)))
                 .map(|line| (line, MSG_BODY));
             (stack, sell)
         };
         if let Some(item) = data::get().item(stack.id) {
             self.item_tip(pen, hero, item, stack, price_line);
         }
+    }
+
+    /// The hero's numbers as it is, and with `stack` put on where a right click sends it; none
+    /// for what it wears or can't.
+    fn worn_with(
+        &self,
+        hero: &Hero,
+        item: &Item,
+        stack: Stack,
+    ) -> Option<(rules::hero::Stats, rules::hero::Stats)> {
+        let alt = self.sheet == Some(Page::Alternate);
+        let mut inv = self.inv;
+        inv.alt_on = alt;
+        let now = hero.stats(inv.worn_items());
+        inv.bag = [None; BAG];
+        inv.bag[0] = Some(stack);
+        let from = Spot::Bag(0);
+        let to = (inv.use_spot(hero.profession, from, alt))
+            .filter(|_| !matches!(self.spot_at(self.mouse), Some(Spot::Worn(_) | Spot::Alt(_))))?;
+        let level = hero.level.max(item.level);
+        inv.swap(hero.profession, level, hero.body, from, to)
+            .then(|| (now, hero.stats(inv.worn_items())))
     }
 
     fn item_tip(
@@ -6855,14 +6969,14 @@ impl Ui {
     ) -> (Vec2, Vec2) {
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
         let title_color = quality(item.id).map_or(WHITE, |(_, color, _)| color);
-        // What the hero wears where this would go, to say what changing them brings.
-        let worn = Gear::of(item.id)
-            .filter(|_| hero.profession.meets(item.profession))
-            .and_then(|g| self.inv.worn(g))
-            .filter(|&id| id != item.id)
-            .and_then(|id| data::get().item(id));
+        let worn = self.worn_with(hero, item, stack);
         type Stat = fn(&Item) -> u32;
-        let gain = |stat: Stat| worn.map_or(0, |w| i64::from(stat(item)) - i64::from(stat(w)));
+        type Total = fn(&rules::hero::Stats) -> u32;
+        let gain = |total: Total| {
+            worn.as_ref().map_or(0, |(now, then)| {
+                i64::from(total(then)) - i64::from(total(now))
+            })
+        };
         let meets = |met: bool| if met { WHITE } else { RED };
         let says = |key: &str, shown: &str| data::text(key).replace("%s", shown);
         let mut lines = vec![(stack_name(stack), title_color, 0)];
@@ -6892,19 +7006,23 @@ impl Ui {
         if item.max_attack > 0 {
             let (least, most) = (item.min_attack, item.max_attack);
             let range = format!("{}-{}", data::number(least), data::number(most));
-            let gain = gain(|i| i.min_attack.midpoint(i.max_attack));
+            let gain = gain(|s| s.min_attack.midpoint(s.max_attack));
             lines.push((says("tip_attack", &range), WHITE, gain));
         }
-        let stats: [(&str, Stat); 6] = [
-            ("tip_defense", |i| i.defense),
-            ("tip_magic_attack", |i| i.magic_attack),
-            ("tip_magic_defense", |i| i.magic_defense),
-            ("tip_dodge", |i| i.dodge),
-            ("tip_hp", |i| i.hp),
-            ("tip_mp", |i| i.mp),
+        let stats: [(&str, Stat, Total); 6] = [
+            ("tip_defense", |i| i.defense, |s| s.defense),
+            ("tip_magic_attack", |i| i.magic_attack, |s| s.magic_attack),
+            (
+                "tip_magic_defense",
+                |i| i.magic_defense,
+                |s| s.magic_defense,
+            ),
+            ("tip_dodge", |i| i.dodge, |s| s.dodge),
+            ("tip_hp", |i| i.hp, |s| s.max_hp),
+            ("tip_mp", |i| i.mp, |s| s.max_mp),
         ];
-        for (key, stat) in stats {
-            let (value, gain) = (stat(item), gain(stat));
+        for (key, stat, total) in stats {
+            let (value, gain) = (stat(item), gain(total));
             if value > 0 || gain != 0 {
                 lines.push((says(key, &data::number(value)), WHITE, gain));
             }
@@ -6997,7 +7115,7 @@ impl Ui {
         let Spot::Bag(i) = self.spot_at(self.mouse)? else {
             return None;
         };
-        (self.inv.bag[i].is_some() && !self.offered(i)).then_some((i, shop.npc))
+        (self.inv.bag[i].is_some() && !self.reserved(i)).then_some((i, shop.npc))
     }
 
     pub fn over_sold(&self) -> bool {
@@ -7077,7 +7195,10 @@ impl Ui {
         };
         let keeps = ["145-", "174-", "whisper ", "141-", "268-", "456-"];
         if !keeps.iter().any(|k| key.starts_with(k))
-            && !matches!(key.as_str(), "0-145" | "0-141" | "0-456" | "130-1011")
+            && !matches!(
+                key.as_str(),
+                "0-145" | "0-141" | "0-456" | "130-1011" | "bank-rename"
+            )
         {
             self.chat_focus = ChatFocus::None;
         }
@@ -7112,6 +7233,10 @@ impl Ui {
             self.chat_focus = field;
             return Hit::Handled;
         }
+        if let Some(slot) = self.offer_under_mouse() {
+            self.drag = Some(Spot::Bag(slot));
+            return Hit::Handled;
+        }
         if let Some(point) = self.minimap_point() {
             return Hit::Walk(point, Travel::Run);
         }
@@ -7119,19 +7244,20 @@ impl Ui {
             return Hit::Handled;
         }
         if let Some(spot) = self.spot_at(self.mouse) {
-            if let Some((i, npc)) = self.sold() {
-                self.sell(i, npc);
-                return Hit::Click;
+            if self.sold().is_some() {
+                self.down = Some(key);
+                return Hit::Handled;
             }
-            if self.inv.get(spot).is_some() && !matches!(spot, Spot::Bag(i) if self.offered(i)) {
-                if matches!(spot, Spot::Bag(i) if self.booth_locked(net::BankSlot::Bag(i))) {
-                    self.refuse("booth_locked");
+            if self.inv.get(spot).is_some() {
+                if self.spot_reserved(spot) {
+                    self.refuse("item_reserved");
                     return Hit::Handled;
                 }
                 self.drag = Some(spot);
             }
             return Hit::Handled;
         }
+        self.asked = self.asking();
         self.down = Some(key.clone());
         if self.bar_press(&key) {
             return Hit::Handled;
@@ -7196,11 +7322,21 @@ impl Ui {
             self.chooser = (self.chooser != Some(k)).then_some(k);
             return Hit::Click;
         }
+        if let Some(cell) = down.as_deref().and_then(|d| index(d, "bag ")) {
+            if let Some((i, npc)) = self.sold().filter(|s| self.inv.at_cell(cell) == Some(s.0)) {
+                self.sell(i, npc);
+            }
+            return Hit::Click;
+        }
         // A button acts when let go on it, so sliding off takes the press back.
         if let Some(key) = down.as_deref()
             && key != "357-1198"
             && self.hit(self.mouse) == Some(key)
         {
+            // Another question may have come up under the button.
+            if key.starts_with("456-") && self.asked != self.asking() {
+                return Hit::Handled;
+            }
             return self.activate(key);
         }
         if self.booth_drop() || self.bank_drop() {
@@ -7209,6 +7345,14 @@ impl Ui {
         let Some(from) = self.drag.take() else {
             return Hit::Handled;
         };
+        if let Spot::Bag(i) = from
+            && self.offered(i)
+        {
+            if self.hit(self.mouse) != Some("137-1141") {
+                self.trade_acts.push(TradeAct::Take(i));
+            }
+            return Hit::Handled;
+        }
         if let (Spot::Bag(i), Some(hit)) = (from, self.hit(self.mouse))
             && let Some(shop) = &self.shop
             && (hit == "0-152" || hit.starts_with("shop "))
@@ -7277,6 +7421,13 @@ impl Ui {
             self.refuse("bound_sell");
             return;
         }
+        let price = self.inv.bag[slot].map_or(0, rules::gear::sale);
+        if price == 0 {
+            return self.refuse("no_sale");
+        }
+        if self.silver.checked_add(price).is_none() {
+            return self.refuse("silver_full");
+        }
         if !self.ask_losing(slot, Some(npc)) {
             self.shop_acts.push(ShopAct::Sell { npc, slot });
             self.sounds.push("sound/Sell.wav");
@@ -7333,7 +7484,8 @@ impl Ui {
     }
 
     pub(crate) fn drink_potion(&mut self, slot: usize) -> bool {
-        if self.offered(slot) {
+        if self.reserved(slot) {
+            self.refuse("item_reserved");
             return false;
         }
         let stack = &mut self.inv.bag[slot];
@@ -7350,7 +7502,11 @@ impl Ui {
         let Some(idx) = index::<usize>(key, "shop ") else {
             return false;
         };
-        let Some(shop) = &self.shop else { return false };
+        let Some(shop) = &mut self.shop else {
+            return false;
+        };
+        // What is bought next must not be sold by the click that takes it.
+        shop.selling = false;
         let item = shop.items.get(idx);
         let buy = item.map(|&item| ShopAct::Buy {
             npc: shop.npc,
@@ -7398,6 +7554,10 @@ impl Ui {
         if self.booth_right_click() || self.bank_right_click() {
             return Hit::Click;
         }
+        if let Some(slot) = self.offer_under_mouse() {
+            self.trade_acts.push(TradeAct::Take(slot));
+            return Hit::Click;
+        }
         if let Some(key) = self.hit(self.mouse).map(str::to_owned) {
             if self.try_buy_shop(&key) {
                 return Hit::Click;
@@ -7410,9 +7570,8 @@ impl Ui {
             let over = self.over_ui();
             return if over { Hit::Handled } else { Hit::Missed };
         };
-        if self.spot_offered(spot)
-            || matches!(spot, Spot::Bag(i) if self.booth_locked(net::BankSlot::Bag(i)))
-        {
+        if self.spot_reserved(spot) {
+            self.refuse("item_reserved");
             return Hit::Handled;
         }
         let Some(Stack { id, .. }) = self.inv.get(spot) else {
@@ -7552,11 +7711,9 @@ impl Ui {
             }
             view::CLOSE_KEY => self.close_view_equip(),
             "revive" => return Hit::Revive,
-            "137-1145" => drop(self.submit_trade_silver()),
+            "137-1145" => self.submit_trade_silver(),
             "137-1139" => {
-                if !self.submit_trade_silver()
-                    && let Some(t) = self.trade.as_ref().filter(|t| !t.agreed)
-                {
+                if let Some(t) = self.trade.as_ref().filter(|t| !t.agreed && t.settled()) {
                     self.trade_acts.push(TradeAct::Agree(t.revision));
                 }
             }
@@ -7611,11 +7768,9 @@ impl Ui {
                     }
                 } else if let Some((id, _)) = self.marry_request.take() {
                     self.marry_acts.push((id, yes));
-                } else if let Some((id, _)) = self.trade_request.take() {
-                    self.trade_acts.push(match yes {
-                        true => TradeAct::Accept(id),
-                        false => TradeAct::Cancel,
-                    });
+                } else if !self.trade_requests.is_empty() {
+                    let (id, _) = self.trade_requests.remove(0);
+                    self.trade_acts.push(TradeAct::Reply(id, yes));
                 } else if !self.team_requests.is_empty() {
                     let id = self.team_requests.remove(0).id;
                     self.team_acts.push(match yes {

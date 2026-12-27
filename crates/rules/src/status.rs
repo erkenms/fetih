@@ -26,6 +26,11 @@ impl Poison {
         self.next + f64::from(self.left.saturating_sub(1)) * self.every
     }
 
+    /// Whether it takes more a second than `other`, which then doesn't replace it.
+    pub fn beats(&self, other: &Self) -> bool {
+        f64::from(self.share) / self.every > f64::from(other.share) / other.every
+    }
+
     /// What it takes of `hp` if it bites by `now`.
     pub fn tick(poison: &mut Option<Self>, hp: u32, now: f64) -> Option<u32> {
         if hp == 0 || poison.as_ref().is_some_and(|p| p.left == 0) {
@@ -148,6 +153,8 @@ pub struct Status {
     pub bleeding_until: f64,
     /// Soul Shackle holds its ghost until then.
     pub shackled_until: f64,
+    /// None can hurt it until then, newly risen.
+    pub protected_until: f64,
     /// Sends back this share of the blows it takes.
     pub reflect: Timed,
     /// Azure Shield takes this much more damage, until when.
@@ -189,6 +196,7 @@ impl Default for Status {
             disarmed_until: 0.0,
             bleeding_until: 0.0,
             shackled_until: 0.0,
+            protected_until: 0.0,
             reflect: None,
             barrier: None,
             luck: Luck::new(0.0, 0.0),
@@ -251,6 +259,7 @@ impl Status {
             disarmed_until: t(self.disarmed_until),
             bleeding_until: t(self.bleeding_until),
             shackled_until: t(self.shackled_until),
+            protected_until: t(self.protected_until),
             reflect: timed(self.reflect),
             barrier: timed(self.barrier),
             luck: Luck {
@@ -346,6 +355,28 @@ impl Status {
         self.ult.take_if(|ult| ult.id == id);
     }
 
+    /// Ends what the hero's own skills left on it: one was unlearned.
+    pub fn unlearn(&mut self, now: f64) {
+        *self = Self {
+            strength: None,
+            buffs: Vec::new(),
+            ult: None,
+            lasting: Vec::new(),
+            epic: None,
+            shadow: None,
+            shield_block: None,
+            reflect: None,
+            invisible_until: 0.0,
+            fatal_strike_until: 0.0,
+            oblivion_until: 0.0,
+            fly_until: self.fly_until.min(now),
+            vortex_until: 0.0,
+            haste_until: 0.0,
+            flurry_until: 0.0,
+            ..std::mem::take(self)
+        };
+    }
+
     pub fn strength(&self, now: f64) -> Option<u32> {
         on(self.strength, now)
     }
@@ -369,6 +400,13 @@ impl Status {
 
     pub fn barrier(&self, now: f64) -> Option<u32> {
         on(self.barrier, now)
+    }
+
+    /// Raises a barrier of `power`, unless what is left of one takes more.
+    pub fn shield(&mut self, power: u32, until: f64, now: f64) {
+        if self.barrier(now).is_none_or(|left| left <= power) {
+            self.barrier = Some((power, until));
+        }
     }
 
     /// What of a blow of `damage` its barrier lets through.

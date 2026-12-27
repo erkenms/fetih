@@ -17,14 +17,18 @@ impl Ui {
     pub fn open_bank(&mut self, data: Bank) {
         let opened = self.npc_opens_bag();
         self.close_shop();
-        let x = if self.booth.is_some() {
+        let mut at = Vec2::new(32.0, 45.0);
+        if self.booth.is_some() {
             self.offsets.remove("bank");
-            582.0
-        } else {
-            32.0
-        };
+            // Beside the booth, or under it on a narrow screen.
+            let room = (self.screen - self.size("0-bank")).max(Vec2::ZERO);
+            at.x = room.x.min(582.0);
+            if at.x < 24.0 + booth::WINDOW_SIZE.x {
+                at.y = room.y;
+            }
+        }
         if let Some(c) = self.controls.get_mut("0-bank") {
-            c.pos = Vec2::new(x, 45.0);
+            c.pos = at;
         }
         self.bank = Some(BankUi {
             data,
@@ -218,7 +222,12 @@ impl Ui {
             self.draw_field(pen, key, Some(&input), self.chat_focus == focus);
         }
         if buying {
-            let ask = data::text("bank_buy").replace("%s", &data::number(net::TAB_PRICE));
+            let ask = if self.silver >= net::TAB_PRICE {
+                "bank_buy"
+            } else {
+                "bank_buy_stored"
+            };
+            let ask = data::text(ask).replace("%s", &data::number(net::TAB_PRICE));
             self.confirm(pen, "0-bank", &ask, ["bank-ok", "bank-cancel"]);
         }
     }
@@ -236,6 +245,13 @@ impl Ui {
 
     pub(super) fn bank_click(&mut self, key: &str) {
         let item = self.bank_item();
+        let changes = matches!(
+            key,
+            "bank-deposit" | "bank-withdraw" | "bank-tidy" | "bank-buy" | "bank-rename"
+        );
+        if self.trade.is_some() && (changes || key.starts_with("bank-item ")) {
+            return self.refuse("trade_first");
+        }
         let Some(b) = &mut self.bank else { return };
         if let Some(i) = index(key, "bank-tab ") {
             if i < b.data.tabs.len() {
@@ -269,7 +285,14 @@ impl Ui {
                     self.bank_acts.push(BankAction::Tidy(tab));
                 }
             }
-            "bank-buy" => b.buying = !b.buying,
+            "bank-buy" => {
+                let short = b.data.silver.max(self.silver.into()) < net::TAB_PRICE.into();
+                b.buying = !b.buying && !short;
+                if short {
+                    let price = net::Arg::Number(net::TAB_PRICE);
+                    self.refuse(net::Line::new("bank_buy_short").with(price));
+                }
+            }
             "bank-cancel" => b.buying = false,
             "bank-ok" if b.buying => {
                 b.buying = false;
@@ -284,14 +307,16 @@ impl Ui {
                 } else {
                     b.data.silver.min(u32::MAX.into()) as u32
                 };
-                // Asking for more than there is moves it all.
                 let amount = b.amount.text.parse::<u64>().unwrap_or(0);
-                let amount = amount.min(has.into()) as u32;
                 if amount == 0 {
-                    let empty = b.amount.text.is_empty() || has > 0;
-                    self.refuse(if empty { "bank_amount" } else { "no_silver" });
-                    return;
+                    return self.refuse("bank_amount");
                 }
+                if amount > has.into() {
+                    // All there is, for the next press to move.
+                    b.amount.set(&has.to_string());
+                    return self.refuse(if deposit { "no_silver" } else { "bank_short" });
+                }
+                let amount = amount as u32;
                 self.bank_acts.push(if deposit {
                     BankAction::Deposit(amount)
                 } else {
@@ -358,6 +383,9 @@ impl Ui {
 
     /// Moves `stack` at once, and asks the server to, which answers with how things lie.
     fn bank_move(&mut self, from: BankSlot, to: BankSlot, stack: Stack) {
+        if self.trade.is_some() {
+            return self.refuse("trade_first");
+        }
         let Some(b) = &mut self.bank else { return };
         let mut tabs = b.data.tabs.clone();
         let mut inv = self.inv;
@@ -394,7 +422,7 @@ impl Ui {
             (BankSlot::Tab(tab, i), stack, to.ok_or("bag_full"))
         } else if let Some(Spot::Bag(i)) = self.spot_at(self.mouse)
             && let Some(stack) = self.inv.bag[i]
-            && !self.offered(i)
+            && !self.reserved(i)
         {
             let to = b.data.tabs[tab].free_spot(stack.id);
             let to = to.map(|cell| BankSlot::Tab(tab, cell));

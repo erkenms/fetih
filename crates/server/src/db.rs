@@ -220,9 +220,57 @@ impl Db {
                 name: hero.name,
                 profession: hero.profession,
                 level: hero.level,
+                leaves: self.leaves(&name)?,
             });
         }
         Ok((heroes, HEROES as u32))
+    }
+
+    /// In how many days hero `name` is deleted.
+    fn leaves(&self, name: &str) -> Result<Option<u32>> {
+        let sql = "SELECT (leaves - unixepoch() + 86399) / 86400 FROM hero
+                   WHERE name = ? AND leaves != 0";
+        let days = self.0.query_row(sql, [name], |r| r.get(0)).optional()?;
+        Ok(days.map(|days: i64| days.max(1) as u32))
+    }
+
+    /// `account`'s hero `name` is to be deleted in `LEAVE_DAYS`, or stays after all.
+    pub fn leave(&self, name: &str, account: i64, leaves: bool) -> Result<()> {
+        let days = if leaves { net::LEAVE_DAYS } else { 0 };
+        self.0.execute(
+            "UPDATE hero SET leaves = CASE ?3 WHEN 0 THEN 0 ELSE unixepoch() + ?3 * 86400 END
+             WHERE name = ?1 AND account = ?2",
+            params![name, account, days],
+        )?;
+        Ok(())
+    }
+
+    /// Deletes the heroes whose time has come, with all they hold, and names them. What they
+    /// gave others stays given.
+    pub fn delete_left(&mut self) -> Result<Vec<String>> {
+        let sql = "SELECT name FROM hero WHERE leaves BETWEEN 1 AND unixepoch()";
+        let names: Vec<String> = self.rows(sql, [], |r| r.get(0))?;
+        let tx = self.0.transaction()?;
+        for name in &names {
+            tx.execute(
+                "INSERT INTO present (receiver, sender, kind, day, amount)
+                 SELECT receiver, receiver, kind, day, amount FROM present
+                 WHERE sender = ?1 AND receiver != ?1
+                 ON CONFLICT DO UPDATE SET amount = amount + excluded.amount",
+                [name],
+            )?;
+            for sql in [
+                "DELETE FROM present WHERE sender = ?1 OR receiver = ?1",
+                "DELETE FROM item WHERE hero = ?1",
+                "DELETE FROM arena WHERE hero = ?1",
+                "UPDATE hero SET spouse = '' WHERE spouse = ?1",
+                "DELETE FROM hero WHERE name = ?1",
+            ] {
+                tx.execute(sql, [name])?;
+            }
+        }
+        tx.commit()?;
+        Ok(names)
     }
 
     /// `account`'s heroes and their platforms, oldest first; one on none or on another's
@@ -271,12 +319,12 @@ impl Db {
         Ok(())
     }
 
-    /// `name` as kept, if `account` owns it.
+    /// `name` as kept, if `account` owns it and it isn't to be deleted.
     pub fn owned(&self, name: &str, account: i64) -> Result<Option<String>> {
         Ok(self
             .0
             .query_row(
-                "SELECT name FROM hero WHERE name = ? AND account = ?",
+                "SELECT name FROM hero WHERE name = ? AND account = ? AND leaves = 0",
                 params![name, account],
                 |r| r.get(0),
             )
@@ -306,6 +354,14 @@ impl Db {
         let ranks = data.class(profession).professions().map(|p| p.id);
         let profession = ranks.min().context("no such class")?;
         let tx = Transaction::new_unchecked(&self.0, rusqlite::TransactionBehavior::Immediate)?;
+        let folded = store::fold(name);
+        let mut names = tx.prepare("SELECT name FROM hero")?;
+        for other in names.query_map([], |r| r.get::<_, String>(0))? {
+            if store::fold(&other?) == folded {
+                return Ok(Err("name_taken".into()));
+            }
+        }
+        drop(names);
         let kept = self.platforms(account)?.into_iter();
         let taken: Vec<usize> = kept.map(|(_, platform)| platform).collect();
         let platform = Some(usize::from(platform))
@@ -359,7 +415,7 @@ impl Db {
             .query_row(
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
-                    subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day
+                    subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day, market_from
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -389,6 +445,7 @@ impl Db {
                         silver: r.get(9)?,
                         donated: r.get(23)?,
                         gift_day: r.get(28)?,
+                        market_from: net::MapId::by_key(&r.get::<_, String>(29)?),
                         died_at: r.get(10)?,
                         shackled_until: r.get(11)?,
                         protected_until: r.get(12)?,
@@ -407,13 +464,8 @@ impl Db {
                             &r.get::<_, String>(18)?,
                             r.get::<_, i64>(19)? as u64,
                         ),
-                        tree: net::Tree::default(),
+                        tree: store::tree(&r.get::<_, String>(22)?),
                     };
-                    for entry in r.get::<_, String>(22)?.split(',') {
-                        if let Some((key, Ok(rank))) = entry.split_once(':').map(|(k, r)| (k, r.parse())) {
-                            hero.tree.0.insert(key.into(), rank);
-                        }
-                    }
                     // A tree changed since keeps what still joins the start.
                     let had = std::mem::take(&mut hero.tree);
                     hero.tree = had.joined(hero.profession);
@@ -516,7 +568,7 @@ impl Db {
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = ?26, protected_until = ?11, profession = ?12, skills = ?13,
                 pk_points = ?14, pk_mode = ?15, alt_on = ?16, subclasses = ?17,
-                study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25 WHERE name = ?1",
+                study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25, market_from = ?27 WHERE name = ?1",
         )?;
         update.execute(params![
             hero.name,
@@ -544,7 +596,8 @@ impl Db {
             hero.spouse.as_deref().unwrap_or(""),
             postcard::to_stdvec(&hero.last_booth)?,
             hero.gift_day,
-            hero.shackled_until
+            hero.shackled_until,
+            hero.market_from.map_or("", |map| map.key())
         ])?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {

@@ -8,6 +8,8 @@ pub struct Nobility {
     pub(super) page: Option<usize>,
     pub(super) amount: Option<TextInput>,
     lookup: Option<usize>,
+    /// What it would donate, to be asked about.
+    pub(super) ask: Option<u32>,
     pub pending: Option<u32>,
 }
 
@@ -172,6 +174,7 @@ impl Ui {
             "noble-open" | "noble-close" | "noble-x" => {
                 n.page = None;
                 n.amount = None;
+                n.ask = None;
             }
             "noble-top" => n.page = Some(1),
             "noble-titles" => n.page = Some(0),
@@ -202,11 +205,17 @@ impl Ui {
                     self.refuse("donation_min");
                 } else if amount > u64::from(self.silver) {
                     self.refuse("no_silver");
+                } else if self.dead {
+                    self.refuse("donation_dead");
                 } else {
-                    n.pending = Some(amount as u32);
-                    n.amount = Some(TextInput::new(10));
+                    n.ask = Some(amount as u32);
                 }
             }
+            "noble-yes" => {
+                n.pending = n.ask.take();
+                n.amount = Some(TextInput::new(10));
+            }
+            "noble-no" => n.ask = None,
             _ => {
                 n.lookup = index(key, "noble-tier-").filter(|i| (1..=6).contains(i));
                 if let Some(i) = n.lookup {
@@ -487,6 +496,14 @@ impl Ui {
                 let held = self.held(key);
                 self.picture_button(pen, key, section, at, Vec2::splat(side), held);
             }
+        }
+        if let Some(amount) = self.nobility.ask {
+            let left = data::number(self.silver.saturating_sub(amount));
+            let ask = data::text("donation_ask")
+                .replacen("%s", &data::number(amount), 1)
+                .replacen("%s", &left, 1);
+            let middle = pos(230., if board { 230. } else { 300. });
+            self.question(pen, middle, &ask, ["noble-yes", "noble-no"]);
         }
     }
 }

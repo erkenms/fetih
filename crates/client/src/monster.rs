@@ -528,6 +528,9 @@ impl Monster {
         vfs: &Vfs,
         db: &RoleDb,
     ) {
+        if self.kind.immovable() {
+            return;
+        }
         let knockup = matches!(motion, net::Displacement::Knockup);
         // Ignore the server's echo of a displacement the hero's own cast already played.
         if matches!(self.act, Act::Displace { motion: active, to: at, start, .. }

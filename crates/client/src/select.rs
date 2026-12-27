@@ -12,7 +12,7 @@ use winit::keyboard::KeyCode;
 use crate::create::{GOLD, Pen, inside};
 use crate::effect::EffectDb;
 use crate::gfx::{Camera, Frame, Gfx};
-use crate::kit::{self, Pill, WHOLE, part_of};
+use crate::kit::{self, Look, Pill, WHOLE, part_of};
 use crate::login::{Low, Panel};
 use crate::role::{Model, Pose, ROLE_SCALE, RoleDb};
 use crate::sound::Sound;
@@ -48,6 +48,8 @@ const HERO_SCALE: f32 = ROLE_SCALE * 768.0 / crate::WORLD_HEIGHT;
 const HERO_HEIGHT: f32 = 170.0;
 /// A ghost's, by the taller of the two.
 const GHOST_HEIGHT: f32 = 200.0;
+/// How far under a platform's top the button for it shows.
+const WORD_Y: f32 = 34.0;
 /// How far and how fast the platforms float up and down.
 const FLOAT: f32 = 4.0;
 const FLOAT_MS: f64 = 2600.0;
@@ -127,6 +129,8 @@ pub enum Outcome {
     SignOut,
     /// Signed in, whether the login is kept.
     Remember(bool),
+    /// How loud the music is now, in percent.
+    Music(u8),
     /// The next language, please.
     Language,
     /// The website's page that makes accounts.
@@ -137,6 +141,8 @@ pub enum Outcome {
     Create,
     /// The heroes on two platforms traded places.
     Swap(usize, usize),
+    /// This hero is to be deleted, or stays after all.
+    Leave(String, bool),
 }
 
 /// A hero picked up off its platform: where the pointer holds it, since when, and its
@@ -226,6 +232,8 @@ pub struct Select {
     slots: usize,
     chosen: usize,
     question: Option<Question>,
+    /// The question is whether to delete the hero.
+    deleting: bool,
     pill: Pill,
     answer: Option<bool>,
     db: RoleDb,
@@ -275,6 +283,7 @@ impl Select {
             slots: 0,
             chosen: 0,
             question: None,
+            deleting: false,
             answer: None,
             opened: now + OPENING as f64 * TICK,
             opening: true,
@@ -412,7 +421,7 @@ impl Select {
         }
         (0..self.slots).find(|&i| {
             let feet = FEET[i];
-            inside(p, [feet.x - 85.0, feet.y - 150.0, 170.0, 220.0])
+            inside(p, [feet.x - 85.0, feet.y - 150.0, 170.0, 240.0])
         })
     }
 
@@ -518,7 +527,38 @@ impl Select {
             return Some(outcome);
         }
         self.chosen = self.slot_at(self.mouse)?;
+        if self.over_delete(self.chosen, now) {
+            self.ask_delete();
+            return None;
+        }
         self.go(now)
+    }
+
+    /// Where the button under platform `i` that deletes its hero is.
+    fn delete_at(&self, i: usize, now: f64) -> Option<(Vec2, Vec2)> {
+        self.hero(i).filter(|h| !h.online && h.leaves.is_none())?;
+        let size = Vec2::new(self.pill.width(data::text("select_delete")), kit::PILL_H);
+        let at = Self::feet(i, now) + Vec2::new(-size.x / 2.0, WORD_Y + kit::PILL_H + 4.0);
+        Some((at, size))
+    }
+
+    fn over_delete(&self, i: usize, now: f64) -> bool {
+        let button = self.delete_at(i, now);
+        button.is_some_and(|(at, size)| kit::inside(self.mouse, at, size))
+    }
+
+    fn ask_delete(&mut self) {
+        let ask = data::text("select_delete_ask")
+            .replacen("%s", &self.hero(self.chosen).unwrap().name, 1)
+            .replacen("%s", &net::LEAVE_DAYS.to_string(), 1);
+        self.ask(&ask);
+        self.deleting = true;
+    }
+
+    fn ask(&mut self, ask: &str) {
+        let middle = Vec2::new(FEET[self.chosen].x, 219.);
+        self.question = Some(Question::new(&self.font, ask, middle, 24.));
+        self.deleting = false;
     }
 
     /// Lets go of a held hero: it jumps down onto the platform under the pointer, the one
@@ -593,18 +633,25 @@ impl Select {
         let hero = self.heroes[i].as_mut().unwrap();
         hero.online = true;
         let ask = data::text("select_replace").replace("%s", &hero.name);
-        self.question = Some(Question::new(
-            &self.font,
-            &ask,
-            Vec2::new(FEET[i].x, 219.),
-            24.,
-        ));
+        self.ask(&ask);
     }
 
     fn answer(&mut self, yes: bool, now: f64) -> Option<Outcome> {
         self.answer = None;
         self.question = None;
-        yes.then(|| self.enter(now, true))
+        if !yes {
+            return None;
+        }
+        if self.deleting {
+            return Some(self.leave(true));
+        }
+        Some(self.enter(now, true))
+    }
+
+    fn leave(&mut self, leaves: bool) -> Outcome {
+        let hero = self.heroes[self.chosen].as_mut().unwrap();
+        hero.leaves = leaves.then_some(net::LEAVE_DAYS);
+        Outcome::Leave(hero.name.clone(), leaves)
     }
 
     fn go(&mut self, now: f64) -> Option<Outcome> {
@@ -613,6 +660,9 @@ impl Select {
             self.panel.clicked = true;
             return Some(Outcome::Create);
         };
+        if hero.leaves.is_some() {
+            return Some(self.leave(false));
+        }
         if hero.online {
             self.ask_replace(self.chosen);
             return None;
@@ -818,6 +868,27 @@ impl Select {
             panel_alpha,
         );
         draw_dragon(&mut pen, up);
+        let asks = self.held.is_none() && self.going.is_none() && self.question.is_none();
+        if self.panel.signed_in && self.revealed.is_none() && asks {
+            let over = self.slot_at(self.mouse);
+            let i = over.unwrap_or(self.chosen);
+            let word = match self.hero(i) {
+                Some(h) if h.leaves.is_some() => "select_keep",
+                Some(_) => "select_enter",
+                None => "select_create",
+            };
+            let on_delete = self.over_delete(i, now);
+            let look = |on| if on { Look::On } else { Look::Up };
+            let word = data::text(word);
+            let at = Self::feet(i, now) + Vec2::new(-self.pill.width(word) / 2.0, WORD_Y);
+            let pen = &mut kit::Pen::new(pen.gfx, pen.f, dpi);
+            let look_word = look(over.is_some() && !on_delete);
+            self.pill.show(pen, at, 0.0, word, look_word);
+            if let Some(button) = self.delete_at(i, now) {
+                let word = data::text("select_delete");
+                self.pill.draw_in(pen, button, word, look(on_delete));
+            }
+        }
         if let Some(question) = &self.question {
             question.show(
                 &mut kit::Pen::new(pen.gfx, pen.f, dpi),
@@ -882,6 +953,7 @@ impl Select {
             }
             let (ground, lift, jump) = self.place(i, now);
             let going = self.going.as_ref();
+            let leaves = self.hero(i).is_some_and(|h| h.leaves.is_some());
             let gesture = going.and_then(|g| Some((*g.gestures.get(i)?, now - g.since)));
             if let Some(Some(model)) = self.models.get_mut(i) {
                 let (vfs, db) = (&self.vfs, &self.db);
@@ -912,7 +984,8 @@ impl Select {
                     fade: None,
                     onto: None,
                 };
-                let layer = crate::draw_model_alpha(model, &pose, pen.gfx, pen.f, shown, false);
+                let alpha = if leaves { shown * 0.45 } else { shown };
+                let layer = crate::draw_model_alpha(model, &pose, pen.gfx, pen.f, alpha, false);
                 let (effects, gfx, f) = (&mut self.effects, &mut *pen.gfx, &mut *pen.f);
                 crate::draw_role_effects(model, &pose, effects, vfs, gfx, f, layer, now);
             }
@@ -928,7 +1001,10 @@ impl Select {
             let level = data::text("select_level").replace("%s", &hero.level.to_string());
             let class = data::get().profession(hero.profession);
             let class = class.map_or("", |p| &p.name);
-            let line = format!("{level} · {class}");
+            let line = match hero.leaves {
+                Some(days) => data::text("select_leaves").replace("%s", &days.to_string()),
+                None => format!("{level} · {class}"),
+            };
             if hero.online {
                 let left = x - self.font.width(&hero.name, 15.) * 0.5;
                 pen.stretch(
@@ -1191,6 +1267,7 @@ mod tests {
             .iter()
             .map(|name| {
                 Some(net::Brief {
+                    leaves: None,
                     online: false,
                     name: name.to_string(),
                     profession: 10,

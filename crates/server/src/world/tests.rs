@@ -2697,7 +2697,7 @@ fn teleporter_npcs_charge_fare_and_relocate() {
             talk(&mut world, "desert_city_conductor");
             world.replies(1, 3);
             assert_eq!(world.hero(1).map, market);
-            assert_eq!(world.players[&1].market_from, Some(desert));
+            assert_eq!(world.players[&1].hero.market_from, Some(desert));
         }
         let silver = world.hero(1).silver;
         world.place_player(1, market, [215, 218]);
@@ -2715,7 +2715,7 @@ fn teleporter_npcs_charge_fare_and_relocate() {
             (hero.map, hero.cell, hero.silver),
             (home.map, home.at, silver)
         );
-        assert_eq!(world.players[&1].market_from, None);
+        assert_eq!(world.players[&1].hero.market_from, None);
     }
 }
 
@@ -4152,6 +4152,7 @@ fn result(inbox: &Inbox) -> Option<(bool, u32, i32)> {
             won,
             points,
             change,
+            ..
         } => Some((won, points, change)),
         _ => None,
     })

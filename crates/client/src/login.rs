@@ -22,7 +22,9 @@ const LABEL_RIGHT: f32 = 464.0;
 /// `saveBtn` and `clearBtn` where the movie places them.
 const SAVE: [f32; 4] = [625.0, 647.0, 22.0, 19.0];
 const CLEAR: [f32; 4] = [656.0, 648.0, 20.0, 20.0];
-const LANGUAGE: [f32; 4] = [656.0, 676.0, 60.0, 20.0];
+const SIGN: [f32; 4] = [636.0, 676.0, 100.0, 20.0];
+const LANGUAGE: [f32; 4] = [656.0, 700.0, 60.0, 20.0];
+const MUSIC: [f32; 4] = [274.0, 648.0, 118.0, 20.0];
 const REGISTER: [f32; 4] = [326.0, 676.0, 66.0, 20.0];
 const FORGOT: [f32; 4] = [274.0, 700.0, 118.0, 20.0];
 const NOTE: [f32; 4] = [262.0, 710.0, 500.0, 40.0];
@@ -68,6 +70,8 @@ enum Hit {
     Password,
     Save,
     Clear,
+    Sign,
+    Music,
     Language,
     Register,
     Forgot,
@@ -76,11 +80,13 @@ enum Hit {
 pub struct Panel {
     email: TextInput,
     password: TextInput,
-    /// Set once signed in: the panel then shows the account, and its clear button signs out.
+    /// Set once signed in: the panel then shows the account.
     pub signed_in: bool,
     /// Typing goes to the password, else to the e-mail.
     on_password: bool,
     remember: bool,
+    /// How loud the music is, in percent.
+    pub music: u8,
     /// What went wrong, by its key in `text.toml`.
     note: String,
     /// The pointer on the movie's stage.
@@ -98,6 +104,7 @@ impl Panel {
             signed_in: false,
             on_password: !email.is_empty(),
             remember: true,
+            music: 100,
             note: note.into(),
             mouse: Vec2::splat(-1.0),
             press: None,
@@ -140,12 +147,14 @@ impl Panel {
         let fields = [
             (Hit::Email, EMAIL),
             (Hit::Password, PASSWORD),
+            (Hit::Clear, CLEAR),
             (Hit::Register, REGISTER),
             (Hit::Forgot, FORGOT),
         ];
         let buttons = [
             (Hit::Save, SAVE),
-            (Hit::Clear, CLEAR),
+            (Hit::Sign, SIGN),
+            (Hit::Music, MUSIC),
             (Hit::Language, LANGUAGE),
         ];
         let shown = if self.signed_in { &[][..] } else { &fields };
@@ -180,10 +189,19 @@ impl Panel {
                 self.remember = !self.remember;
                 return self.signed_in.then_some(Outcome::Remember(self.remember));
             }
+            Hit::Music => {
+                self.music = match self.music {
+                    0 => 100,
+                    1..=50 => 0,
+                    _ => 50,
+                };
+                return Some(Outcome::Music(self.music));
+            }
             Hit::Register => return Some(Outcome::Register),
             Hit::Forgot => return Some(Outcome::Forgot),
             Hit::Language => return Some(Outcome::Language),
-            Hit::Clear if self.signed_in => return Some(Outcome::SignOut),
+            Hit::Sign if self.signed_in => return Some(Outcome::SignOut),
+            Hit::Sign => return self.submit(),
             Hit::Clear => {
                 self.email.clear();
                 self.password.clear();
@@ -295,7 +313,8 @@ impl Panel {
             }
         }
         let over = self.hit(self.mouse);
-        for (hit, r, name) in [(Hit::Save, SAVE, "save"), (Hit::Clear, CLEAR, "clear")] {
+        let icons = [(Hit::Save, SAVE, "save"), (Hit::Clear, CLEAR, "clear")];
+        for (hit, r, name) in icons.into_iter().take(1 + usize::from(typing)) {
             let on = over == Some(hit);
             let pressed = self.press == Some(hit) && on || hit == Hit::Save && self.remember;
             let look = match (pressed, on) {
@@ -309,7 +328,17 @@ impl Panel {
                 pen.stretch(&picture, [x, y, size.x * k, size.y * k], alpha);
             }
         }
-        let mut words = vec![(Hit::Language, LANGUAGE, data::lang().name())];
+        let sign = data::text(if typing {
+            "login_sign_in"
+        } else {
+            "login_sign_out"
+        });
+        let music = data::text("login_music").replace("%s", &self.music.to_string());
+        let mut words = vec![
+            (Hit::Sign, SIGN, sign),
+            (Hit::Music, MUSIC, &music),
+            (Hit::Language, LANGUAGE, data::lang().name()),
+        ];
         if !self.signed_in {
             words.push((Hit::Register, REGISTER, data::text("login_register")));
             words.push((Hit::Forgot, FORGOT, data::text("login_forgot")));
@@ -317,7 +346,8 @@ impl Panel {
         for (hit, r, word) in words {
             let [x, y, w, h] = at(r);
             // The two left of the panel end together beside it.
-            let along = if hit == Hit::Language { 0.5 } else { 1.0 };
+            let left = matches!(hit, Hit::Music | Hit::Register | Hit::Forgot);
+            let along = if left { 1.0 } else { 0.5 };
             let x = x + (w - font.width(word, size)) * along;
             let pos = Vec2::new(x, y + h / 2.0 - 9.0 * k);
             let ink = if over == Some(hit) { INK } else { GOLD };
@@ -326,7 +356,6 @@ impl Panel {
         // The movie's tips for its two buttons, over them.
         let tip = match over {
             Some(Hit::Save) => Some(("login_remember", SAVE)),
-            Some(Hit::Clear) if self.signed_in => Some(("login_sign_out", CLEAR)),
             Some(Hit::Clear) => Some(("login_clear", CLEAR)),
             _ => None,
         };
@@ -394,7 +423,7 @@ mod tests {
     }
 
     #[test]
-    fn signed_in_the_fields_rest_save_toggles_and_clear_signs_out() {
+    fn signed_in_the_fields_rest_save_toggles_and_sign_out_works() {
         let mut ui = Panel::new("", "");
         ui.sign_in("a@b.co", true);
         assert!(click(&mut ui, EMAIL).is_none());
@@ -402,7 +431,8 @@ mod tests {
             let saved = click(&mut ui, SAVE);
             assert!(matches!(saved, Some(Outcome::Remember(on)) if on == kept));
         }
-        assert!(matches!(click(&mut ui, CLEAR), Some(Outcome::SignOut)));
+        assert!(click(&mut ui, CLEAR).is_none());
+        assert!(matches!(click(&mut ui, SIGN), Some(Outcome::SignOut)));
         ui.sign_out("");
         assert!(!ui.signed_in && ui.on_password && ui.email.text == "a@b.co");
     }
