@@ -33,6 +33,8 @@ const BLEED_BITES: u32 = 3;
 const BLEED_EVERY_MS: f64 = 1000.0;
 const STUN_MS: f64 = 1500.0;
 const SLOW_MS: f64 = 3000.0;
+/// How long a hit, given or taken, keeps a hero in the fight.
+const FIGHT_MS: f64 = 10_000.0;
 /// Once held by a skill, none may hold it again until this long after.
 const STEADY_MS: f64 = 3000.0;
 /// Chance in 100 that Lucky Time doubles a blow, or takes away one on its hero.
@@ -192,6 +194,8 @@ pub(super) struct Fighter {
     /// The life and mana each part of its potions still gives, the parts left and when the next is.
     pub potions: [Option<(u32, u32, u32, f64)>; 2],
     pub steady_at: f64,
+    /// It is in a fight until then: hit, or hitting, of late.
+    pub fights_until: f64,
     /// It prays for Lucky Time as long as it holds its pose.
     pub praying: bool,
     /// Its player held Ctrl for its last blow or spell: guards are fair game to it.
@@ -260,6 +264,7 @@ impl Fighter {
             bleed: None,
             potions: [None; 2],
             steady_at: 0.0,
+            fights_until: 0.0,
             praying: false,
             guards: false,
             regen_at: now,
@@ -1143,6 +1148,9 @@ impl World {
                 fatal,
             },
         );
+        if !passive && let Some(p) = self.players.get_mut(&by) {
+            p.fight.fights_until = now + FIGHT_MS;
+        }
         if !poison {
             self.leech(by, dealt);
         }
@@ -1310,6 +1318,7 @@ impl World {
             damage = 0;
         }
         let innocent = p.infamy(now).innocent();
+        p.fight.fights_until = now + FIGHT_MS;
         let dealt = damage.min(p.hero.hp);
         p.hero.hp = p.hero.hp.saturating_sub(damage);
         p.dirty = true;
@@ -1319,6 +1328,11 @@ impl World {
         let mut buffs = p.fight.status.buffs.iter_mut();
         if let Some(debt) = buffs.find(|b| b.0 == BLOOD_DEBT) {
             debt.1 += dealt;
+        }
+        if let Target::Hero(by) = by
+            && let Some(by) = self.players.get_mut(&by)
+        {
+            by.fight.fights_until = now + FIGHT_MS;
         }
         let struck = Down::Struck {
             id,
@@ -2372,7 +2386,8 @@ impl World {
         let skill_id = form(skill_id, st.epic);
         if p.dead()
             || st.vortex(now)
-            || st.held(now)
+            || st.stunned(now) && data::get().skill_of(skill_id).is_none_or(|s| !frees(s))
+            || st.held(now) && data::get().skill_of(skill_id).is_none_or(|s| !harmless(s))
             || (matches!(skill_id, BLESS | FATAL_STRIKE | SHURIKEN_VORTEX) && st.flying(now))
         {
             return;
