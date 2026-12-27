@@ -411,19 +411,17 @@ pub fn lights_flames(id: u32) -> bool {
     matches!(id, TORNADO | FIRE_OF_HELL | FLAME_STEP)
 }
 
-/// Whether it eats its caster's flames, each for `EATEN_SHARE` percent of what lit it: less than
-/// one that burns to its end.
+/// Whether it eats its caster's flames, each for `EATEN_SHARE` percent of what lit it for every
+/// time it had still to burn.
 pub fn eats_flames(id: u32) -> bool {
     matches!(id, FIRE_METEOR | HEAVEN_BLADE_ID)
 }
 
-/// The most flames a hero can have on one enemy.
-pub const FLAMES: u32 = 3;
 pub const BURN_MS: f64 = 1000.0;
 pub const FLAME_BITES: u32 = 6;
 pub const LIT_SHARE: u32 = 50;
 pub const FLAME_SHARE: u32 = 10;
-pub const EATEN_SHARE: u32 = 40;
+pub const EATEN_SHARE: u32 = 7;
 /// How many paces flames leap from one who died.
 pub const FLAME_LEAP: f32 = 4.0;
 

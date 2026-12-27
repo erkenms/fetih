@@ -31,14 +31,16 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 | R | HeavenBlade | A sword of light strikes an enemy up to 10-15 paces away and eats your flames on it. M-Attack: +900-1780. | 80-60 s |
 | T | FireMeteor | A meteor strikes an enemy up to 10-14 paces away and eats your flames on it. M-Attack: +420-820. | 14-10 s |
 | D | FireofHell | Strike all enemies within 4-6 paces of you and leave a flame on each. M-Attack: +260-540. | 10-7 s |
-| F | FlameStep | Vanish and appear up to 8 paces away. Where you stood burns for 3 seconds and leaves a flame each second on all enemies within 3 paces. M-Attack: +120-260. | 16-11 s |
+| F | FlameStep | Vanish and appear up to 8 paces away. Where you stood burns for 3 seconds, strikes all enemies within 3 paces each second and leaves its flame on each. M-Attack: +120-260. | 16-11 s |
 
-**Flames.** A spell that leaves a flame does half of its damage at once. Each flame then does a tenth of that spell's whole damage every second, for 6 seconds.
+**Flames.** A spell that leaves a flame does half of its damage at once. The flame then does a tenth of that spell's whole damage every second, for 6 seconds.
 
-- An enemy holds up to 3 flames of one taoist. A new one makes all of them burn 6 seconds again, as strongly as the strongest spell that lit them.
-- When a burning enemy dies, its flames leap to the nearest one within 4 paces.
-- FireMeteor and HeavenBlade eat them: each does 40% at once, where one left alone would do 60%.
-- Serenity and Dispel wash them off.
+- Each of the three spells keeps one flame of its own on an enemy, so 3 flames need three keys. Cast again, it only renews its own.
+- When a burning enemy dies, its flames leap to the nearest one within 4 paces and burn 6 seconds again.
+- FireMeteor and HeavenBlade eat them: each does 7% at once for every second it had still to burn, so 42% when fresh, where one left alone would do 60%. If the spell does not land, the flames stay.
+- Serenity and Dispel wash them off. So does going where she cannot strike: out of sight, off the map, or unseen by Invisibility.
+- They burn on when she dies, but leap no more.
+- She sees the number of her own flames; the others see the most that anyone has there.
 
 ## Water
 
@@ -67,7 +69,7 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 - A plain monster of her level must live through two fire skills, or no flame matters. Two fire taoists each have their own flames on an enemy.
 - Thunder does not burn. It is what to do while waiting.
 - **FireCircle and Pervade go**: they were one skill with FireofHell, which takes FireCircle's picture if it is the finer one.
-- The flames are on the enemy, small and dark red, so everybody can count them. No glow over the whole screen.
+- The flames are on the enemy, small, the original's own, so that they can be counted. No glow over the whole screen.
 - The answer to fire: wash the flames off (Serenity, a water taoist), or walk away from your burning friend.
 
 ### Water: where does the water lie?

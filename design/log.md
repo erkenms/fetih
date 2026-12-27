@@ -4,11 +4,12 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-28: The fire taoist's flames
 
-- Fire was one skill in many pictures. Now Tornado, FireofHell and FlameStep do half their damage at once and leave a flame, up to 3 on an enemy; the dead give theirs to the next enemy; FireMeteor and HeavenBlade eat them for more damage now but less in all. So the question is when to stop feeding the fire.
+- Fire was one skill in many pictures. Now Tornado, FireofHell and FlameStep do half their damage at once and leave a flame; the dead give theirs to the next enemy; FireMeteor and HeavenBlade eat them for more damage now but less in all. So the question is when to stop feeding the fire.
 - The flames are the original's own, from the ring of FlameStep, small on the enemy's legs, so that they can be counted.
-- A level 40 taoist with gear of her level fought 7 bandits together, the same keys with the old and the new game, one fight for each length. One round: both killed 7, with 488 (old) and 479 (new) life left. Two rounds: 10 old, 9 new. Three rounds: 11 old, 10 new. So she is not stronger, and may be a little weaker; one fight each is too few to say. In a traced round the last bandits died by leaping flames alone.
-- Traced on the server: every bite, eating (2 flames), washing off with Serenity, flames on a player, and never more than 3. A first form gave one enemy two fires from one taoist; that is mended.
-- Not checked: Dispel, two fire taoists on one enemy, and high levels. A player who comes near sees flames lit before only when they change.
+- The first form was wrong, and the reviewer found it by playing: an old flame paid as much as a fresh one, so eating late was always best, and Tornado alone kept 3 flames alive for twice its old damage. Now each spell has one flame of its own, and eating pays by the time left: 157 for a fresh one, 63 for one with two bites left. Tornado alone does 110% of what it did. The reviewer has not seen this form.
+- A level 40 taoist with gear of her level fought 7 bandits, the same keys, two rounds, three fights each: 9, 9 and 7 kills in the old game, 9, 9 and 10 in the new, with about the same life left. So against plain monsters she is about as strong as before.
+- Seen in play: washing off with Serenity, no flames on the dead, two taoists on one enemy, each with their own count.
+- Not checked: Dispel, HeavenBlade, a blow that is stopped, bosses, high levels. A player who comes near sees flames lit before only when they change.
 
 ## 2026-12-28: How every class should play
 

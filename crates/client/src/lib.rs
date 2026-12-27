@@ -796,7 +796,7 @@ struct Game {
     placed: Vec<Placed>,
     marks: Vec<reach::Mark>,
     /// On whom fire taoists' flames burn, how many, and until when at most.
-    flames: Vec<(net::Target, u32, f64)>,
+    flames: Vec<(u32, net::Target, u32, f64)>,
     next_swing: f64,
     next_cast: f64,
     hunted: u32,
@@ -5473,8 +5473,11 @@ impl Game {
                             fx.draw(vfs, gfx, f, name, at, depth, now);
                         }
                         draw_status(fx, vfs, gfx, f, at, layer, effects, now);
-                        let burns = flames_on(&self.flames, net::Target::Hero(id), now);
-                        draw_flames(gfx, f, at, layer, burns, now);
+                        if !dead {
+                            let on = net::Target::Hero(id);
+                            let burns = flames_on(&self.flames, self.online.id, on, now);
+                            draw_flames(gfx, f, at, layer, burns, now);
+                        }
                         if !cast_fx.is_empty() {
                             for (_, name, angle, age, repeat, fade, wide) in
                                 cast_fx.iter().filter(|fx| fx.0 == target_filter)
@@ -5574,7 +5577,8 @@ impl Game {
                             );
                         }
                         if m.alive() {
-                            let burns = flames_on(&self.flames, net::Target::Monster(m.id), now);
+                            let on = net::Target::Monster(m.id);
+                            let burns = flames_on(&self.flames, self.online.id, on, now);
                             draw_flames(gfx, f, body, layer, burns, now);
                         }
                         if m.alive() && now < m.black_spot_until {
@@ -7221,20 +7225,22 @@ fn draw_status(
     }
 }
 
-fn flames_on(flames: &[(net::Target, u32, f64)], on: net::Target, now: f64) -> u32 {
-    let own = flames.iter().find(|f| f.0 == on && now < f.2);
-    own.map_or(0, |f| f.1)
+/// How many flames to show on `on`: hero `me`'s own, or else the most of another's.
+fn flames_on(flames: &[(u32, net::Target, u32, f64)], me: u32, on: net::Target, now: f64) -> u32 {
+    let here = || flames.iter().filter(|f| f.1 == on && f.2 > 0 && now < f.3);
+    let own = here().find(|f| f.0 == me);
+    own.or(here().max_by_key(|f| f.2)).map_or(0, |f| f.2)
 }
 
 /// `count` small flames side by side on a body, to be counted: the ones of `FLAMES`' ring.
 fn draw_flames(gfx: &mut Gfx, f: &mut Frame, feet: Vec2, depth: f32, count: u32, now: f64) {
     const SHEET: &str = "c3/effect/fire4/1.dds";
-    const HALF: f32 = 22.0;
+    const HALF: f32 = 26.0;
     // Its last 8 of 16 pictures, 4 a row, are a grown flame.
     const GROWN: u32 = 8;
     gfx.texture_size(SHEET);
     for i in 0..count {
-        let x = (i as f32 - (count - 1) as f32 / 2.0) * 28.0;
+        let x = (i as f32 - (count - 1) as f32 / 2.0) * 30.0;
         let at = feet + Vec2::new(x, -52.0);
         // There and back again, so that it never jumps.
         let beat = (now / 70.0) as u32 + i * 5;

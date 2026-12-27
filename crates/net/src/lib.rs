@@ -1563,8 +1563,9 @@ pub enum Down {
     },
     /// Its blow not yet struck is called off.
     Unmarked(u32),
-    /// So many flames burn on it.
+    /// So many flames of hero `by` burn on it.
     Flames {
+        by: u32,
         on: Target,
         count: u32,
     },

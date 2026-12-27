@@ -1943,10 +1943,11 @@ impl Game {
                 });
             }
             Down::Unmarked(id) => self.marks.retain(|m| m.monster != id || m.struck > 0),
-            Down::Flames { on, count } => {
-                self.flames.retain(|f| f.0 != on && now < f.2);
+            Down::Flames { by, on, count } => {
+                self.flames
+                    .retain(|f| (f.0, f.1) != (by, on) && now < f.3);
                 let most = rules::skill::BURN_MS * f64::from(rules::skill::FLAME_BITES + 1);
-                self.flames.push((on, count, now + most));
+                self.flames.push((by, on, count, now + most));
             }
             Down::Struck {
                 id,

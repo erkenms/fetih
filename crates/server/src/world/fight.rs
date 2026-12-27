@@ -3444,7 +3444,7 @@ impl World {
         }
         let hero = matches!(target, Target::Hero(_));
         let eaten = if eats_flames(id) {
-            self.eat_flames(by, target)
+            self.eaten(by, target)
         } else {
             0
         };
@@ -3500,8 +3500,11 @@ impl World {
         if !self.impact(by, target, Some((id, sp.level)), impact, now) {
             return;
         }
+        if eaten > 0 {
+            self.eat_flames(by, target);
+        }
         if worth > 0 {
-            self.light(by, target, 1, worth, now);
+            self.light(by, target, id, worth, now);
         }
         if matches!(id, FREEZING_ARROW | SNARE) {
             self.hold(by, target, (id, sp.level), secs, false, now);
