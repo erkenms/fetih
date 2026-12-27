@@ -589,6 +589,8 @@ struct Player {
     /// Its connection, gone once the client disconnects while the hero still lingers.
     link: Option<(Outbox, TcpStream)>,
     heroes: IdSet,
+    /// Those of `heroes` that can't see it, invisible.
+    unseen: IdSet,
     monsters: IdSet,
     npcs: IdSet,
     ground: IdSet,
@@ -685,9 +687,23 @@ impl Player {
         !self.dead() && !self.editing && now >= self.hero.protected_until as f64
     }
 
-    /// Whether others walk round it: alive, on the ground, and not at the editor.
+    /// Whether others walk round it: alive, on the ground, in sight, and not at the editor.
     fn body(&self, now: f64) -> bool {
-        !self.dead() && !self.editing && !self.fight.status.flying(now)
+        !self.dead() && !self.editing && !self.fight.status.flying(now) && !self.invisible(now)
+    }
+
+    fn invisible(&self, now: f64) -> bool {
+        now < self.fight.status.invisible_until
+    }
+
+    fn watchers(&self) -> impl Iterator<Item = u32> + '_ {
+        let seen = self.heroes.iter().copied();
+        seen.filter(|q| !self.unseen.contains(q))
+    }
+
+    /// Whether `q`, not of its team, can't see it.
+    fn hides_from(&self, q: &Player, now: f64) -> bool {
+        self.invisible(now) && (self.team.is_none() || self.team != q.team)
     }
 
     fn dead(&self) -> bool {
@@ -1189,13 +1205,29 @@ impl World {
 
     /// Tells everyone who sees hero `id` (not the hero).
     fn tell_watchers(&self, id: u32, msg: Down) {
-        self.tell_heroes(self.players[&id].heroes.iter().copied(), msg);
+        self.tell_heroes(self.players[&id].watchers(), msg);
     }
 
     /// Tells hero `id` and everyone who sees it.
     fn tell_near(&self, id: u32, msg: Down) {
-        let watchers = self.players[&id].heroes.iter().copied();
+        let watchers = self.players[&id].watchers();
         self.tell_heroes(watchers.chain([id]), msg);
+    }
+
+    /// Takes hero `id`, invisible, from the sight of who may not see it, and gives it back to
+    /// who may again.
+    fn sight(&mut self, id: u32, now: f64) {
+        let p = &self.players[&id];
+        let near = p.heroes.iter().copied();
+        let unseen: IdSet = near
+            .filter(|q| p.hides_from(&self.players[q], now))
+            .collect();
+        let lost = unseen.iter().copied().filter(|q| !p.unseen.contains(q));
+        self.tell_heroes(lost, Down::Gone(id));
+        let found = p.unseen.iter().copied();
+        let found = found.filter(|q| !unseen.contains(q) && p.heroes.contains(q));
+        self.tell_heroes(found, self.appearance(id));
+        self.player(id).unseen = unseen;
     }
 
     fn tell_heroes(&self, ids: impl IntoIterator<Item = u32>, msg: Down) {
@@ -1323,6 +1355,7 @@ impl World {
             gesture: 0,
             link: Some((out, stream)),
             heroes: IdSet::default(),
+            unseen: IdSet::default(),
             monsters: IdSet::default(),
             npcs: IdSet::default(),
             ground: IdSet::default(),
@@ -1491,6 +1524,7 @@ impl World {
     /// Shows hero `id` the roles that came into view and hides those that left it, and shows
     /// it to the heroes it came near.
     fn refresh(&mut self, id: u32) {
+        let now = self.now();
         let p = &self.players[&id];
         let (map, cell, room) = (p.hero.map, p.cell(), p.room());
         let sees =
@@ -1507,13 +1541,18 @@ impl World {
             for (a, b) in [(id, q), (q, id)] {
                 let a = self.player(a);
                 a.heroes.remove(&b);
+                a.unseen.remove(&b);
                 a.tell(Down::Gone(b));
             }
         }
         for q in found {
             for (a, b) in [(id, q), (q, id)] {
                 self.player(a).heroes.insert(b);
-                self.players[&a].tell(self.appearance(b));
+                if self.players[&b].hides_from(&self.players[&a], now) {
+                    self.player(b).unseen.insert(a);
+                } else {
+                    self.players[&a].tell(self.appearance(b));
+                }
             }
         }
         fn sync_seen(
@@ -1659,6 +1698,9 @@ impl World {
         self.tick_gifts(now);
         self.tick_arena(now);
         self.tick_teams(now);
+        for id in self.heroes_where(|p| p.invisible(now) || !p.unseen.is_empty()) {
+            self.sight(id, now);
+        }
         for ask in [Ask::Team, Ask::Marry] {
             for id in self.heroes_where(|p| p.asks(ask).is_some_and(|r| now >= r.until)) {
                 self.clear_request(id, ask);
@@ -2179,7 +2221,9 @@ impl World {
         p.put_back();
         self.tell_map(p);
         for &hero in &p.heroes {
-            p.tell(self.appearance(hero));
+            if !self.players[&hero].unseen.contains(&id) {
+                p.tell(self.appearance(hero));
+            }
         }
         for &monster in &p.monsters {
             p.tell(self.monster_appearance(monster));
@@ -2708,6 +2752,7 @@ impl World {
         self.tell_watchers(id, Down::Gone(id));
         let p = self.place_player(id, map, cell);
         let seen: Vec<u32> = p.heroes.drain().collect();
+        p.unseen.clear();
         p.monsters.clear();
         p.npcs.clear();
         p.ground.clear();
@@ -3325,7 +3370,7 @@ impl World {
                     body,
                 };
                 match channel {
-                    net::TALK_CHAT => self.tell_watchers(conn, said),
+                    net::TALK_CHAT => self.tell_heroes(p.heroes.iter().copied(), said),
                     net::GHOST_CHAT => {
                         let hears = |id: &u32| {
                             let q = &self.players[id];

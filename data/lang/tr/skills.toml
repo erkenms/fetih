@@ -282,7 +282,7 @@ about = "Senin ya da {distance} adım içindeki bir karakterin {power} HP'sini t
 
 [invisibility]
 name = "Görünmezlik"
-about = "{secs} saniye boyunca düşmanlar seni göremez ve sana vuramaz."
+about = "{secs} saniye boyunca düşmanlar seni göremez ve sana vuramaz. Saldırınca ya da yetenek kullanınca biter."
 
 [pray]
 name = "Dua"

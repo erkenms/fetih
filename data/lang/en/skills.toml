@@ -283,7 +283,7 @@ about = "Restores {power} HP to you or another character within {distance} paces
 
 [invisibility]
 name = "Invisibility"
-about = "Enemies can't see or strike you for {secs} seconds."
+about = "Enemies can't see or strike you for {secs} seconds. Attacking or casting ends it."
 
 [pray]
 name = "Pray"
