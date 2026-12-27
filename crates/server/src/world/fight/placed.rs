@@ -169,7 +169,10 @@ impl World {
             self.place(what, (at, toward, 0), ms, 1, now);
         } else {
             let ms = f64::from(rank.times) * 1000.0;
-            let at = aim.round();
+            let map = self.players[&sp.by].hero.map;
+            let Some(at) = (self.map(map)).map(|m| set_at(sp.from, aim, |c| m.walkable(c))) else {
+                return;
+            };
             self.place(what, (at, Vec2::ZERO, 0), ms, MOST_SET, now);
         }
     }
