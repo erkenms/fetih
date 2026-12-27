@@ -2967,10 +2967,22 @@ impl Ui {
             .available_arrows(hero.profession, hero.level, need, kept)
     }
 
+    pub fn available_arrows_up_to(&self, hero: &Hero, want: u32) -> Option<Stack> {
+        let kept = |i| self.reserved(i);
+        self.inv
+            .available_arrows_up_to(hero.profession, hero.level, want, kept)
+    }
+
     pub fn ready_arrows(&mut self, hero: &Hero, need: u32) -> Option<Stack> {
         let kept: [bool; BAG] = std::array::from_fn(|i| self.reserved(i));
         self.inv
             .ready_arrows(hero.profession, hero.level, need, |i| kept[i])
+    }
+
+    pub fn ready_arrows_up_to(&mut self, hero: &Hero, want: u32) -> Option<Stack> {
+        let kept: [bool; BAG] = std::array::from_fn(|i| self.reserved(i));
+        self.inv
+            .ready_arrows_up_to(hero.profession, hero.level, want, |i| kept[i])
     }
 
     /// The windows, under the figure and the tip.
@@ -3556,6 +3568,7 @@ impl Ui {
             let size = Vec2::splat(SKILL_ICON);
             let form = crate::skill::form(id, self.inv.epic);
             self.spell_art(pen, form, at, size, SPELL_ICON);
+            self.cast_look(pen, id, (at, size), COOL_PX);
             if self.quick[k] == Some(id) {
                 pen.outline(at, size, kit::BRASS);
             }
@@ -4707,6 +4720,15 @@ impl Ui {
         self.refused = Some((line.into().say(), self.clock));
     }
 
+    pub(super) fn bag_full_line(&self, id: u32) -> net::Line {
+        match self.inv.needed_space(id) {
+            Some((w, h)) => net::Line::new("bag_needs_space")
+                .with(net::Arg::Number(w))
+                .with(net::Arg::Number(h)),
+            None => net::Line::new("bag_full"),
+        }
+    }
+
     pub(crate) fn refusal(&mut self, gfx: &mut Gfx, f: &mut Frame, dpi: f32) {
         let pen = &mut Pen::new(gfx, f, dpi);
         const PX: f32 = 18.0;
@@ -5392,7 +5414,7 @@ impl Ui {
     pub fn team_roster(&mut self, roster: Vec<net::TeamMember>, rules: net::TeamRules, me: u32) {
         self.team_self = me;
         self.team_rules = rules;
-        self.team_settings &= roster.first().is_some_and(|p| p.id == me);
+        self.team_settings &= !roster.is_empty();
         self.team = roster;
         self.team_selected = self.team_selected.filter(|&id| self.teammate(id));
         self.team_states
@@ -5526,7 +5548,7 @@ impl Ui {
                 ("141-1641", second, asking(false)),
                 (
                     "141-1648",
-                    leader.then_some("team_options"),
+                    (!members.is_empty()).then_some("team_options"),
                     self.team_settings,
                 ),
                 ("141-1649", kick.then_some("team_kick"), false),
@@ -5538,7 +5560,7 @@ impl Ui {
                 let place = (at, arena::SMALL);
                 self.word_button(pen, key, place, data::text(word), look);
             }
-            if leader && self.team_settings {
+            if !members.is_empty() && self.team_settings {
                 for (key, word, on) in [
                     ("268-1650", "team_closed", !self.team_rules.recruiting),
                     ("268-1651", "team_silver", self.team_rules.silver),
@@ -5557,8 +5579,13 @@ impl Ui {
                     let word = data::text(word);
                     let px = self.font.fit(word, TEAM_RULE.x - 28.0, PX);
                     let words = at + Vec2::new(24.0, ((TEAM_RULE.y - px) / 2.0).floor());
-                    pen.text(&self.font, word, words, px, kit::CREAM);
-                    self.touch(key, at, TEAM_RULE, true);
+                    let color = if leader {
+                        kit::CREAM
+                    } else {
+                        [0.72, 0.70, 0.65, 1.0]
+                    };
+                    pen.text(&self.font, word, words, px, color);
+                    self.touch(key, at, TEAM_RULE, leader);
                 }
             }
             if let Some(at) = self.at("141-1642") {
@@ -6797,6 +6824,10 @@ impl Ui {
         pen.shaded(&self.font, &s, at, 1.0, PX, MSG_BODY);
     }
 
+    pub fn role_name_width(&self, text: &str) -> f32 {
+        self.font.width(text, PX)
+    }
+
     /// A role's name (`CPlayer::ShowName`): its top centred on `top`, shadowed 1 px down right.
     pub fn role_name(
         &self,
@@ -7005,7 +7036,7 @@ impl Ui {
 
     fn held_or_tip(&self, pen: &mut Pen, hero: &Hero) {
         if let Some(k) = self.bar.held {
-            if let Some(quick) = self.bar.slots[k]
+            if let Some(quick) = self.shown_quick(k)
                 && self.hit(self.mouse) != self.down.as_deref()
             {
                 self.quick_art(pen, quick, self.mouse - SKILL_ICON / 2.0, SKILL_ICON);
@@ -7362,7 +7393,7 @@ impl Ui {
     }
 
     pub fn over_sold(&self) -> bool {
-        self.sold().is_some()
+        self.losing.is_none() && self.sold().is_some()
     }
 
     pub fn over_button(&self) -> bool {
@@ -7488,7 +7519,9 @@ impl Ui {
         }
         if let Some(spot) = self.spot_at(self.mouse) {
             if self.sold().is_some() {
-                self.down = Some(key);
+                if self.losing.is_none() {
+                    self.down = Some(key);
+                }
                 return Hit::Handled;
             }
             if self.inv.get(spot).is_some() {
@@ -7662,6 +7695,9 @@ impl Ui {
     }
 
     fn sell(&mut self, slot: usize, npc: u32) {
+        if self.losing.is_some() {
+            return;
+        }
         if self.inv.bag[slot].is_some_and(|s| s.bound) {
             self.refuse("bound_sell");
             return;
@@ -7848,11 +7884,12 @@ impl Ui {
             Some(to) if self.swap(hero, spot, to) => Hit::Gear,
             _ => {
                 self.sounds.push("sound/error.wav");
-                self.refuse(match (spot, to) {
-                    (Spot::Bag(_), Some(_)) => "cannot_wear",
-                    (Spot::Bag(_), None) => "cannot_use",
-                    _ => "bag_full",
-                });
+                let line = match (spot, to) {
+                    (Spot::Bag(_), Some(_)) => net::Line::new("cannot_wear"),
+                    (Spot::Bag(_), None) => net::Line::new("cannot_use"),
+                    _ => self.bag_full_line(id),
+                };
+                self.refuse(line);
                 Hit::Handled
             }
         }
@@ -7997,8 +8034,8 @@ impl Ui {
                 let index = usize::from(key.as_bytes()[7] - b'3');
                 self.team_selected = self.team.get(index).map(|member| member.id);
             }
-            "141-1648" if self.team_is_leader() => self.team_settings = !self.team_settings,
-            "268-1650" | "268-1651" | "268-1652" if self.team_settings => {
+            "141-1648" if !self.team.is_empty() => self.team_settings = !self.team_settings,
+            "268-1650" | "268-1651" | "268-1652" if self.team_settings && self.team_is_leader() => {
                 let rule = match key {
                     "268-1650" => net::TeamRule::Recruiting,
                     "268-1651" => net::TeamRule::Silver,

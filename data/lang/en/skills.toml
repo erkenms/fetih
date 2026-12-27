@@ -159,7 +159,7 @@ about = "Passive skill. Must have a bow equipped. Grants your arrows a {percent}
 
 [star_arrow]
 name = "StarArrow"
-about = "With a bow: shoot an enemy for {share}% damage and knock it back, and spring back yourself."
+about = "With a bow: shoot an enemy for {share}% damage and knock it back; on foot, you also spring back."
 
 [twofold_blades]
 name = "TwofoldBlades"

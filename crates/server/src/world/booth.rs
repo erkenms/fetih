@@ -7,7 +7,7 @@ use net::{
     BoothItemView, BoothView, Down, Line, MAX_BOOTH_PRICE, Stack,
 };
 
-use super::{BAG_FULL, NO_SILVER, Player, World, typed};
+use super::{NO_SILVER, Player, World, typed};
 
 #[derive(Clone, Debug)]
 pub(super) struct Booth {
@@ -461,7 +461,7 @@ impl World {
             return;
         };
         let Some(free_cell) = buyer.inv().free_spot(stack[0]) else {
-            buyer.notice(BAG_FULL);
+            buyer.bag_full(stack[0]);
             return;
         };
         let mut buyer_hero = buyer.hero.clone();

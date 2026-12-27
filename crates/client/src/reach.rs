@@ -127,6 +127,10 @@ pub struct View {
     pub target: Option<Vec2>,
     /// Whether it could be cast now; else it is drawn faint.
     pub ready: bool,
+    /// Whether the hero stays mounted on this cast (skips StarArrow's hop).
+    pub mounted: bool,
+    /// Caps targets highlighted in a fan to the available arrow stack.
+    pub max_hits: Option<usize>,
     /// When it came up.
     pub since: f64,
 }
@@ -741,6 +745,19 @@ impl View {
                     // One out of reach the hero walks to first.
                     let near = geo::within(target, hero, reach);
                     pen.feet(target, if near { FEET } else { LAND });
+                    if self.sort == STAR_ARROW
+                        && near
+                        && let Some((end, _)) = skill::way(
+                            (STAR_ARROW, reach),
+                            self.cell,
+                            (hero, target),
+                            self.mounted,
+                            |c| pen.world.what(c),
+                        )
+                    {
+                        pen.way(hero, end.as_vec2(), GOLD);
+                        pen.feet(end.as_vec2(), LAND);
+                    }
                 }
             }
             Shape::Hook(reach) => {
@@ -814,6 +831,9 @@ impl View {
             }
             Shape::Fan { reach, half } => {
                 hits = blown(0, 0).unwrap_or_else(|| geo::in_fan(foes(), hero, aim, reach, half));
+                if let Some(limit) = self.max_hits {
+                    hits.truncate(limit);
+                }
                 pen.figure(
                     (hero, hero),
                     &fan(hero, dir, edge(reach), half),

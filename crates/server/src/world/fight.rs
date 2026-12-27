@@ -191,7 +191,7 @@ pub(super) struct Fighter {
     /// Who poisons it, for whose blow the poison's bites are.
     pub poisoner: Option<u32>,
     pub bleed: Option<Bleed>,
-    /// The life and mana each part of its potions still gives, the parts left and when the next is.
+    /// Remaining total life and mana each potion still gives, the parts left and when the next is.
     pub potions: [Option<(u32, u32, u32, f64)>; 2],
     pub steady_at: f64,
     /// It is in a fight until then: hit, or hitting, of late.
@@ -272,6 +272,28 @@ impl Fighter {
             regen_at: now,
             sent: None,
         }
+    }
+
+    /// Settles potion ticks due by `now`, distributing remainders so the scaled total is exact.
+    pub fn tick_potions(&mut self, now: f64) -> [u32; 2] {
+        let mut drunk = [0, 0];
+        for slot in &mut self.potions {
+            while let Some((hp, mp, left, next)) = slot
+                && *next <= now
+            {
+                let give_hp = (*hp).div_ceil(*left);
+                let give_mp = (*mp).div_ceil(*left);
+                *hp -= give_hp;
+                *mp -= give_mp;
+                drunk = [drunk[0] + give_hp, drunk[1] + give_mp];
+                *next += rules::gear::POTION_EVERY_MS;
+                *left -= 1;
+                if *left == 0 {
+                    *slot = None;
+                }
+            }
+        }
+        drunk
     }
 }
 
@@ -427,7 +449,7 @@ impl Player {
     }
 
     /// Gives it back so much life and mana, to its most.
-    fn restore(&mut self, hp: u32, mp: u32) {
+    pub(super) fn restore(&mut self, hp: u32, mp: u32) {
         let hero = &mut self.hero;
         (hero.hp, hero.mp) = (hero.hp.saturating_add(hp), hero.mp.saturating_add(mp));
         self.fit_life();
@@ -2527,9 +2549,15 @@ impl World {
             self.player(id).apply_inv(&inv);
         }
         if ranged && s.weapon != rules::gear::KNIFE {
-            let need = arrows_per_cast(s.represent, level);
             let kept = |i| self.players[&id].is_offered(i);
-            let Some(quiver) = inv.ready_arrows(profession, hero_level, need, kept) else {
+            let quiver = if s.represent == FAN_ARROWS {
+                let want = shots.len().max(1) as u32;
+                inv.ready_arrows_up_to(profession, hero_level, want, kept)
+            } else {
+                let need = arrows_per_cast(s.represent, level);
+                inv.ready_arrows(profession, hero_level, need, kept)
+            };
+            let Some(quiver) = quiver else {
                 return;
             };
             if s.represent == FAN_ARROWS {
@@ -3745,19 +3773,7 @@ impl World {
                 p.restore(life, mana);
             }
         }
-        let mut drunk = [0, 0];
-        for slot in &mut p.fight.potions {
-            while let Some((hp, mp, left, next)) = slot
-                && *next <= now
-            {
-                drunk = [drunk[0] + *hp, drunk[1] + *mp];
-                *next += rules::gear::POTION_EVERY_MS;
-                *left -= 1;
-                if *left == 0 {
-                    *slot = None;
-                }
-            }
-        }
+        let drunk = p.fight.tick_potions(now);
         if drunk != [0, 0] {
             p.restore(drunk[0], drunk[1]);
         }

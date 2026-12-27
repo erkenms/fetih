@@ -250,35 +250,45 @@ impl Ui {
         pen.text(&self.title, label, at, px, kit::CREAM);
     }
 
-    /// A potion run out gives its slot to the strongest one left that fills the same orb.
-    fn restock_bar(&mut self) {
+    /// What slot `k` acts on and shows: its assigned entry, or for a depleted potion the
+    /// strongest potion of the same orb in the bag that no other slot claims.
+    pub(super) fn shown_quick(&self, k: usize) -> Option<Quick> {
         let bag = &self.inv.bag;
-        for slot in &mut self.bar.slots {
-            let Some(Quick::Item(id)) = *slot else {
+        let mut claimed = [None; SLOTS];
+        for i in 0..=k {
+            let Some(quick) = self.bar.slots[i] else {
+                continue;
+            };
+            let Quick::Item(id) = quick else {
+                claimed[i] = Some(quick);
                 continue;
             };
             let Some((life, _)) = rules::gear::potion(id) else {
+                claimed[i] = Some(quick);
                 continue;
             };
             if bag.iter().flatten().any(|s| s.id == id) {
+                claimed[i] = Some(quick);
                 continue;
             }
             let next = bag
                 .iter()
                 .flatten()
                 .filter_map(|s| Some((s.id, rules::gear::potion(s.id)?)))
-                .filter(|(_, (hp, _))| (*hp > 0) == (life > 0))
+                .filter(|&(cand, (hp, _))| {
+                    (hp > 0) == (life > 0)
+                        && !self.bar.slots.contains(&Some(Quick::Item(cand)))
+                        && !claimed[..i].contains(&Some(Quick::Item(cand)))
+                })
                 .max_by_key(|(_, (hp, mp))| hp + mp);
-            if let Some((id, _)) = next {
-                *slot = Some(Quick::Item(id));
-            }
+            claimed[i] = Some(Quick::Item(next.map_or(id, |(cand, _)| cand)));
         }
+        claimed[k]
     }
 
     /// What slot `k` does when its key or a right click asks.
     pub fn use_bar(&mut self, k: usize) -> Hit {
-        self.restock_bar();
-        match self.bar.slots[k] {
+        match self.shown_quick(k) {
             Some(Quick::Item(id)) if self.bagged(id) == 0 => {
                 self.refuse("none_left");
                 Hit::Handled
@@ -357,7 +367,7 @@ impl Ui {
     pub(super) fn bar_under_mouse(&self) -> Option<Quick> {
         let key = self.hit(self.mouse)?;
         match slot_of(key) {
-            Some(k) => self.bar.slots[k],
+            Some(k) => self.shown_quick(k),
             None => Quick::by_key(key.strip_prefix("take ")?),
         }
     }
@@ -392,7 +402,6 @@ impl Ui {
     }
 
     pub(super) fn item_bar(&mut self, pen: &mut Pen) {
-        self.restock_bar();
         let Some(bar) = self.at("0-items") else {
             return;
         };
@@ -403,7 +412,7 @@ impl Ui {
             let at = bar + LINE + cell * STEP;
             let size = Vec2::splat(CELL);
             pen.fill(at, size, kit::WELL);
-            if let Some(quick) = self.bar.slots[k] {
+            if let Some(quick) = self.shown_quick(k) {
                 self.quick_art(pen, quick, at, CELL);
                 if self.dead && !matches!(quick, Quick::Skill(_)) {
                     pen.fill(at, size, DEAD);
@@ -465,6 +474,11 @@ impl Ui {
                 listed.push(quick);
             }
         }
+        if let Some(current @ Quick::Item(_)) = self.bar.slots[k]
+            && !listed.contains(&current)
+        {
+            listed.insert(0, current);
+        }
         listed.extend(
             skill::DISMOUNTING
                 .into_iter()
@@ -480,6 +494,19 @@ impl Ui {
         for (quick, at) in listed.into_iter().zip(cells) {
             self.quick_art(pen, quick, at, SKILL_ICON);
             let size = Vec2::splat(SKILL_ICON);
+            match quick {
+                Quick::Skill(id) => self.cast_look(pen, id, (at, size), COOL),
+                Quick::Item(id) => {
+                    if rules::gear::potion(id).is_some() {
+                        self.cast_look(pen, rules::gear::potion_cooldown(id), (at, size), COOL);
+                    }
+                    if self.bagged(id) == 0 {
+                        pen.fill(at, size, [0.0, 0.0, 0.0, 0.6]);
+                        self.bar_count(pen, id, at + size);
+                    }
+                }
+                Quick::SwapGear => {}
+            }
             if self.bar.slots[k] == Some(quick) {
                 pen.outline(at, size, kit::BRASS);
             }
@@ -516,11 +543,17 @@ mod tests {
         assert!(ui.use_bar(0) == Hit::Potion(1));
         ui.inv.bag[1] = None;
         assert!(ui.use_bar(0) == Hit::Potion(0));
-        assert_eq!(ui.bar.slots[0], Some(Quick::Item(item("life_potion"))));
-        (ui.inv.bag[0], ui.inv.bag[3]) = (None, None);
+        assert_eq!(ui.shown_quick(0), Some(Quick::Item(item("life_potion"))));
+        assert_eq!(ui.bar.slots[0], Some(Quick::Item(item("stancher"))));
+        // Restocking restores the chosen potion; another slot's reserve is skipped.
+        ui.bar.slots[2] = Some(Quick::Item(item("life_potion")));
+        assert_eq!(ui.shown_quick(0), Some(Quick::Item(item("amrita"))));
+        ui.inv.bag[1] = stack("stancher");
+        assert_eq!(ui.shown_quick(0), Some(Quick::Item(item("stancher"))));
+        (ui.inv.bag[0], ui.inv.bag[1], ui.inv.bag[3]) = (None, None, None);
         // Never mana for life; the slot waits for the next one.
         assert!(ui.use_bar(0) == Hit::Handled);
-        assert_eq!(ui.bar.slots[0], Some(Quick::Item(item("life_potion"))));
+        assert_eq!(ui.shown_quick(0), Some(Quick::Item(item("stancher"))));
     }
 
     #[test]

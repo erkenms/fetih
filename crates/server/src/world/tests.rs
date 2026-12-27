@@ -867,7 +867,8 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     let stack = [data::get().items["stancher"], 1, 0];
     let item = world.next_ground;
     let cell = IVec2::from_array(start().at);
-    world.put_ground(start().map, cell, stack, Some(1), now);
+    let owner = world.hero(1).name.clone();
+    world.put_ground(start().map, cell, stack, Some(owner.clone()), now);
     world.handle(2, Up::PickUp(item));
     assert!(world.ground.contains_key(&item));
     team(&mut world, 1, Toggle(TeamRule::Items));
@@ -876,7 +877,7 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     world.handle(2, Up::PickUp(item));
     assert_eq!(world.hero(2).bag[0], Some(stack));
     let meteor = [data::get().items["meteor"], 1, 0];
-    assert!(!world.shares_loot(&world.players[&2], 1, meteor));
+    assert!(!world.shares_loot(&world.players[&2], &owner, meteor));
     team(&mut world, 1, Toggle(TeamRule::Recruiting));
     team(&mut world, 3, Join(1));
     assert!(!asked(&leader, 3, false));
@@ -1149,7 +1150,8 @@ fn shared_loot_and_trade_keep_one_copy_across_relogins() {
     let now = world.now();
     let item = world.next_ground;
     let stack = [data::get().items["stancher"], 1, 0];
-    world.put_ground(map, IVec2::from_array(cell), stack, Some(1), now);
+    let owner = world.hero(1).name.clone();
+    world.put_ground(map, IVec2::from_array(cell), stack, Some(owner), now);
     world.handle(2, Up::PickUp(item));
     assert!(world.ground.contains_key(&item));
     world.ground.get_mut(&item).unwrap().expires -= LOOT_OWNER_MS;

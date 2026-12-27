@@ -158,7 +158,7 @@ about = "Pasif yetenek. Yay kuşanmalısın. Okların %{percent} şansla hedefi 
 
 [star_arrow]
 name = "YıldızOk"
-about = "Yayla: bir düşmana %{share} hasar verir, onu geri iter ve sen de geri sıçrarsın."
+about = "Yayla: bir düşmana %{share} hasar verir ve onu geri iter; yayayken sen de geri sıçrarsın."
 
 [twofold_blades]
 name = "İkiliKılıç"

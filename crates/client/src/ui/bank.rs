@@ -419,14 +419,18 @@ impl Ui {
         let tab = b.tab;
         let (from, stack, to) = if let Some((i, stack)) = self.bank_item() {
             let to = self.inv.free_spot(stack.id).map(BankSlot::Bag);
-            (BankSlot::Tab(tab, i), stack, to.ok_or("bag_full"))
+            (
+                BankSlot::Tab(tab, i),
+                stack,
+                to.ok_or_else(|| self.bag_full_line(stack.id)),
+            )
         } else if let Some(Spot::Bag(i)) = self.spot_at(self.mouse)
             && let Some(stack) = self.inv.bag[i]
             && !self.reserved(i)
         {
             let to = b.data.tabs[tab].free_spot(stack.id);
             let to = to.map(|cell| BankSlot::Tab(tab, cell));
-            (BankSlot::Bag(i), stack, to.ok_or("bank_full"))
+            (BankSlot::Bag(i), stack, to.ok_or_else(|| "bank_full".into()))
         } else {
             return false;
         };

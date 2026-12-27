@@ -2414,6 +2414,10 @@ impl Game {
         let quiver = match weapon {
             _ if !ranged => None,
             rules::gear::KNIFE => self.knife().map(|id| (id, stack(id, u32::MAX))),
+            _ if represent == skill::FAN_ARROWS => {
+                let want = shots.len().max(1) as u32;
+                self.bow().zip(self.ui.ready_arrows_up_to(&self.hero, want))
+            }
             _ => {
                 let need = skill::arrows_per_cast(represent, skill_level);
                 self.bow().zip(self.ui.ready_arrows(&self.hero, need))
@@ -3966,6 +3970,20 @@ impl Game {
             })
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(i, _)| i)
+    }
+
+    fn portal_at(&self, world_pos: Vec2) -> Option<&world::Portal> {
+        let cell = self.world.world_to_cell(world_pos);
+        self.world
+            .portals
+            .iter()
+            .filter_map(|p| {
+                let d2 = self.world.cell_to_world(p.cell).distance_squared(world_pos);
+                let near = (cell - p.cell).abs().max_element() <= 1 || d2 <= 56.0 * 56.0;
+                near.then_some((p, d2))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(p, _)| p)
     }
 
     fn drop_item(&mut self, slot: usize, world_pos: Vec2) {
@@ -5824,56 +5842,89 @@ impl Game {
             self.ground_names.clear();
         }
         let hovered_role = self.hovered;
+        type Rect2 = (Vec2, Vec2);
+        let hits = |r: Rect2, boxes: &[Rect2]| {
+            boxes
+                .iter()
+                .any(|&(a, b)| r.0.x < b.x && a.x < r.1.x && r.0.y < b.y && a.y < r.1.y)
+        };
+        let pad = |a: Vec2, b: Vec2| (a - Vec2::new(4.0, 2.0), b + Vec2::new(4.0, 2.0));
+        let join = |a: Rect2, b: Rect2| (a.0.min(b.0), a.1.max(b.1));
+        let name_box = |name: &str, top: Vec2| -> Rect2 {
+            let half = snap(self.ui.role_name_width(name) * dpi / 2.0);
+            (
+                Vec2::new(top.x - half, top.y),
+                Vec2::new(top.x + half, top.y + line),
+            )
+        };
+        let monster_layout = |m: &Monster, lift_y: f32| {
+            let head = to_screen(m.pos - Vec2::new(0.0, m.lift + m.height())) + Vec2::Y * lift_y;
+            let large = if m.kind.boss { 2.0 } else { 1.0 };
+            let bar_size = bar * large;
+            let bar_at = Vec2::new(
+                head.x - snap(bar_size.x * dpi / 2.0),
+                head.y - snap(4.0 * dpi) - bar_size.y,
+            );
+            let gap = if m.kind.guard { 5.0 } else { 7.0 };
+            let top = Vec2::new(head.x, bar_at.y - snap((gap + text::PX) * dpi));
+            let b = (bar_at, bar_at + bar_size);
+            let n = name_box(&m.kind.name, top);
+            let pair = if self.ui.prefs.monsters {
+                join(b, n)
+            } else {
+                b
+            };
+            (head, large, bar_at, top, b, n, pair)
+        };
         let role_name =
             |gfx: &mut Gfx, f: &mut Frame, name: &str, [color, shadow]: [u32; 2], top| {
                 (self.ui).role_name(gfx, f, name, argb(color), argb(shadow), top, dpi);
             };
-        let draw_monster_tag = |gfx: &mut Gfx, ui_frame: &mut gfx::Frame, m: &Monster| {
-            // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
-            // lands in tall models and floats over small ones: the bar (`ShowLife`'s 50 × 4 px
-            // and colours, zoomed), then the name (`ShowName`'s gap: 7 px for monsters, 5 px for
-            // guards).
-            let head = to_screen(m.pos - Vec2::new(0.0, m.lift + m.height()));
-            if !on_screen(head) {
-                return;
-            }
-            // A boss's is twice as large.
-            let large = if m.kind.boss { 2.0 } else { 1.0 };
-            let at = Vec2::new(head.x - snap(large * bar.x * dpi / 2.0), head.y);
-            let at = at - Vec2::Y * (snap(4.0 * dpi) + large * bar.y);
-            let life = m.kind.life as f32;
-            for (size, color) in [
-                (bar, 0x557f7f7f),
-                (part(m.life_shown / life), 0xffffd890),
-                (part(m.hp as f32 / life), 0xffb80303),
-            ] {
-                let size = size * large;
-                kit::fill(ui_frame, at, size, argb(color));
-            }
-            if !self.ui.prefs.monsters {
-                return;
-            }
-            // `CPlayer::ShowName`: coloured by level against the hero's; a name too dark to read
-            // gets a 0xaaaaaa shadow.
-            let (hero, lv) = (self.hero.level, m.kind.level);
-            let color = if lv >= hero + 5 {
-                0xff000000
-            } else if lv > hero {
-                0xffff0000
-            } else if hero < lv + 5 {
-                0xffffffff
-            } else {
-                0xff00ff00
+        let draw_monster_tag =
+            |gfx: &mut Gfx,
+             ui_frame: &mut gfx::Frame,
+             m: &Monster,
+             lift_y: f32,
+             show_name: bool| {
+                // Over the figure's own top rather than `CPlayer::ShowLife`'s zoom height, which
+                // lands in tall models and floats over small ones: the bar (`ShowLife`'s 50 × 4 px
+                // and colours, zoomed), then the name (`ShowName`'s gap: 7 px for monsters, 5 px for
+                // guards).
+                let (head, large, at, top, ..) = monster_layout(m, lift_y);
+                if !on_screen(head) {
+                    return;
+                }
+                let life = m.kind.life as f32;
+                for (size, color) in [
+                    (bar, 0x557f7f7f),
+                    (part(m.life_shown / life), 0xffffd890),
+                    (part(m.hp as f32 / life), 0xffb80303),
+                ] {
+                    let size = size * large;
+                    kit::fill(ui_frame, at, size, argb(color));
+                }
+                if !show_name {
+                    return;
+                }
+                // `CPlayer::ShowName`: coloured by level against the hero's; a name too dark to read
+                // gets a 0xaaaaaa shadow.
+                let (hero, lv) = (self.hero.level, m.kind.level);
+                let color = if lv >= hero + 5 {
+                    0xff000000
+                } else if lv > hero {
+                    0xffff0000
+                } else if hero < lv + 5 {
+                    0xffffffff
+                } else {
+                    0xff00ff00
+                };
+                let shadow = if lv >= hero + 5 {
+                    0xffaaaaaa
+                } else {
+                    0xff000000
+                };
+                role_name(gfx, ui_frame, &m.kind.name, [color, shadow], top);
             };
-            let shadow = if lv >= hero + 5 {
-                0xffaaaaaa
-            } else {
-                0xff000000
-            };
-            let gap = if m.kind.guard { 5.0 } else { 7.0 };
-            let top = Vec2::new(head.x, at.y - snap((gap + text::PX) * dpi));
-            role_name(gfx, ui_frame, &m.kind.name, [color, shadow], top);
-        };
         let hero_tag = |u: Unit| match u {
             Unit::Peer(i) => {
                 let p = &self.online.peers[i];
@@ -5912,13 +5963,74 @@ impl Game {
             }
             role_name(gfx, ui_frame, name, colors, top);
         };
-        // Names are always on by default (like `CPlayer::s_bShowName`); draw the hovered role last
-        // so it stays readable when tags overlap.
+        // Names are always on by default (like `CPlayer::s_bShowName`); reserve clear space for
+        // the player's own bar+name and the hovered target's pair so crowded packs don't merge them.
         if !hide_tags {
-            for (i, m) in self.monsters.iter().enumerate() {
-                if m.alive() && hovered_role != Some(Unit::Monster(i)) {
-                    draw_monster_tag(gfx, &mut self.ui_frame, m);
+            let vigor_shown = self.hero.vigor_bar(now);
+            let mut protected: Vec<Rect2> = Vec::new();
+            let hero_head = to_screen(self.hero.bubble_world_pos());
+            let hero_box = on_screen(hero_head).then(|| {
+                let mut r = name_box(&self.hero.name, name_top(hero_head));
+                if !self.hero.dead() {
+                    let at = hung(hero_head);
+                    let extra = if vigor_shown > 0.0 {
+                        snap(dpi) + bar.y
+                    } else {
+                        0.0
+                    };
+                    r = join(r, (at, at + Vec2::new(bar.x, bar.y + extra)));
                 }
+                pad(r.0, r.1)
+            });
+            if let Some(r) = hero_box {
+                protected.push(r);
+            }
+            let mut hovered_lift = 0.0;
+            match hovered_role {
+                Some(Unit::Monster(i)) if self.monsters[i].alive() => {
+                    let m = &self.monsters[i];
+                    let (head, _, _, _, _, _, pair) = monster_layout(m, 0.0);
+                    if on_screen(head) {
+                        if let Some(hb) = hero_box
+                            && hits(pair, &[hb])
+                        {
+                            hovered_lift = (hb.0.y - pair.1.y - 2.0).min(0.0);
+                        }
+                        let (_, _, _, _, _, _, pair) = monster_layout(m, hovered_lift);
+                        protected.push(pad(pair.0, pair.1));
+                    }
+                }
+                Some(Unit::Peer(i)) => {
+                    let p = &self.online.peers[i];
+                    let head = to_screen(p.hero.bubble_world_pos());
+                    if on_screen(head) {
+                        let mut r = name_box(&p.name, name_top(head));
+                        if !p.hero.dead() {
+                            let at = hung(head);
+                            r = join(r, (at, at + bar));
+                        }
+                        protected.push(pad(r.0, r.1));
+                    }
+                }
+                _ => {}
+            }
+            let mut placed_names = protected.clone();
+            let mut order: Vec<usize> = (0..self.monsters.len())
+                .filter(|&i| self.monsters[i].alive() && hovered_role != Some(Unit::Monster(i)))
+                .collect();
+            order.sort_by(|&a, &b| self.monsters[b].pos.y.total_cmp(&self.monsters[a].pos.y));
+            for i in order {
+                let m = &self.monsters[i];
+                let (head, _, _, _, b, n, _) = monster_layout(m, 0.0);
+                if !on_screen(head) || hits(b, &placed_names) {
+                    continue;
+                }
+                let show_name = self.ui.prefs.monsters && !hits(n, &placed_names);
+                placed_names.push(pad(b.0, b.1));
+                if show_name {
+                    placed_names.push(pad(n.0, n.1));
+                }
+                draw_monster_tag(gfx, &mut self.ui_frame, m, 0.0, show_name);
             }
             // Booths show their number.
             for n in &self.online.npcs {
@@ -5955,7 +6067,11 @@ impl Game {
             }
             for i in 0..self.online.peers.len() {
                 if self.ui.prefs.players && hovered_role != Some(Unit::Peer(i)) {
-                    draw_hero_tag(gfx, &mut self.ui_frame, Unit::Peer(i), false);
+                    let p = &self.online.peers[i];
+                    let head = to_screen(p.hero.bubble_world_pos());
+                    if on_screen(head) && !hits(name_box(&p.name, name_top(head)), &protected) {
+                        draw_hero_tag(gfx, &mut self.ui_frame, Unit::Peer(i), false);
+                    }
                 }
             }
             // Every hero's life. Its shield goes on where life ends; what's over a full bar
@@ -5963,20 +6079,32 @@ impl Game {
             let own = (!self.hero.dead()).then(|| {
                 let max = self.hero.stats(self.ui.worn_items()).max_hp.max(1) as f32;
                 let shares = [self.hero.hp, shield].map(|of| of as f32 / max);
-                (self.hero.bubble_world_pos(), shares)
+                (self.hero.bubble_world_pos(), shares, true)
             });
-            let peers = self.online.peers.iter().filter(|p| !p.hero.dead());
-            let peers = peers.map(|p| {
-                let shares = [p.hero.effects.life, p.hero.effects.shield];
-                let shares = shares.map(|percent| f32::from(percent) / 100.0);
-                (p.hero.bubble_world_pos(), shares)
-            });
-            for (head, [life, shield]) in peers.chain(own) {
+            let peers = self
+                .online
+                .peers
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| !p.hero.dead())
+                .map(|(i, p)| {
+                    let shares = [p.hero.effects.life, p.hero.effects.shield];
+                    let shares = shares.map(|percent| f32::from(percent) / 100.0);
+                    (
+                        p.hero.bubble_world_pos(),
+                        shares,
+                        hovered_role == Some(Unit::Peer(i)),
+                    )
+                });
+            for (head, [life, shield], keep) in peers.chain(own) {
                 let head = to_screen(head);
                 if !on_screen(head) {
                     continue;
                 }
                 let at = hung(head);
+                if !keep && hits((at, at + bar), &protected) {
+                    continue;
+                }
                 let whole = (life + shield).max(1.0);
                 let both = part((life + shield) / whole);
                 let shine = Vec2::new(both.x, snap(both.y * dpi / 4.0));
@@ -5990,11 +6118,10 @@ impl Game {
                 }
             }
             // The vigor bar, under the hero's life while it means to charge: as wide.
-            let shown = self.hero.vigor_bar(now);
-            if shown > 0.0 {
-                let at = hung(to_screen(self.hero.bubble_world_pos()));
+            if vigor_shown > 0.0 {
+                let at = hung(hero_head);
                 let at = at + Vec2::Y * (bar.y + snap(dpi));
-                let faded = |[r, g, b, a]: [f32; 4]| [r, g, b, a * shown];
+                let faded = |[r, g, b, a]: [f32; 4]| [r, g, b, a * vigor_shown];
                 kit::fill(&mut self.ui_frame, at, bar, faded(argb(0xb0000000)));
                 let (ratio, color) = ui::vigor(&self.hero);
                 kit::fill(&mut self.ui_frame, at, part(ratio), faded(color));
@@ -6010,6 +6137,20 @@ impl Game {
                     role_name(gfx, &mut self.ui_frame, &n.name, yellow, name_top(head));
                 }
             }
+            if free
+                && hovered_role.is_none()
+                && hovered_ground.is_none()
+                && let Some(portal) = self.portal_at(world_mouse)
+            {
+                let name = &portal.dest_map.get().name;
+                let head = to_screen(self.world.cell_to_world(portal.cell) - Vec2::new(0.0, 56.0));
+                let half = snap(self.ui.role_name_width(name) * dpi / 2.0);
+                let top = Vec2::new(
+                    head.x.clamp(half + 6.0, (screen.x - half - 6.0).max(half + 6.0)),
+                    (head.y - line).clamp(6.0, (screen.y - line - 6.0).max(6.0)),
+                );
+                role_name(gfx, &mut self.ui_frame, name, [0xff88e8ff, 0xff000000], top);
+            }
             let king = self
                 .king
                 .filter(|(_, since)| now - since < ui::path::TITLE_MS);
@@ -6022,11 +6163,17 @@ impl Game {
                     .place_title(gfx, &mut self.ui_frame, name, now - start, false, dpi);
             }
             match hovered_role {
-                Some(Unit::Monster(i)) => {
-                    draw_monster_tag(gfx, &mut self.ui_frame, &self.monsters[i]);
+                Some(Unit::Monster(i)) if self.monsters[i].alive() => {
+                    draw_monster_tag(
+                        gfx,
+                        &mut self.ui_frame,
+                        &self.monsters[i],
+                        hovered_lift,
+                        self.ui.prefs.monsters,
+                    );
                 }
+                Some(Unit::Monster(_)) | None => {}
                 Some(u) => draw_hero_tag(gfx, &mut self.ui_frame, u, true),
-                None => {}
             }
             // Over every name and bar.
             let hero = &self.hero;
@@ -6149,6 +6296,8 @@ impl Game {
             }
         } else if self.ground_at(world_mouse).is_some() {
             Pointer::Pickup
+        } else if self.portal_at(world_mouse).is_some() {
+            Pointer::Button
         } else {
             Pointer::Normal
         };
@@ -6579,6 +6728,12 @@ impl Game {
             } else {
                 Vec::new()
             },
+            mounted: self.hero.mounted && self.ui.inv.crop().is_some(),
+            max_hits: (magic.represent == skill::FAN_ARROWS).then(|| {
+                self.ui
+                    .available_arrows_up_to(&self.hero, u32::MAX)
+                    .map_or(0, |s| s.amount as usize)
+            }),
             since: self.reaching?.2,
         })
     }

@@ -699,6 +699,17 @@ impl Inventory {
         (0..BAG_SLOTS).find(|&cell| self.fits(cell, id))
     }
 
+    /// How many cells in the bag are empty.
+    pub fn free_cells(&self) -> usize {
+        (0..BAG_SLOTS).filter(|&c| self.at_cell(c).is_none()).count()
+    }
+
+    /// Why `id` doesn't fit in the bag: its footprint when enough cells are free, else none.
+    pub fn needed_space(&self, id: u32) -> Option<(u32, u32)> {
+        let (w, h) = size(id);
+        ((w > 1 || h > 1) && self.free_cells() >= w * h).then_some((w as u32, h as u32))
+    }
+
     /// Lays the bag out again, the biggest things first and the same ones together, so that
     /// what is empty is in one piece; false if that changes nothing.
     pub fn tidy(&mut self) -> bool {
@@ -950,6 +961,34 @@ impl Inventory {
             .map(|(slot, _)| slot)
     }
 
+    fn arrow_slot_up_to(
+        &self,
+        profession: Profession,
+        level: u32,
+        want: u32,
+        kept: impl Fn(usize) -> bool,
+    ) -> Option<usize> {
+        if let Some(slot) = self.arrow_slot(profession, level, want, &kept) {
+            return Some(slot);
+        }
+        let worn = match self.wearing(Gear::Left) {
+            Some(s) if !is_arrow(s.id) || s.amount >= want => return None,
+            Some(s) => s.amount,
+            None => 0,
+        };
+        self.bag
+            .iter()
+            .enumerate()
+            .filter_map(|(i, slot)| {
+                let stack = slot.filter(|s| is_arrow(s.id) && s.amount > worn && !kept(i))?;
+                let item = data::get().item(stack.id)?;
+                can_equip(profession, level, stack.id, Gear::Left)
+                    .then_some((i, (stack.amount, item.level)))
+            })
+            .max_by_key(|&(_, priority)| priority)
+            .map(|(slot, _)| slot)
+    }
+
     /// The arrows worn, or those that would be nocked where they are fewer than `need`: none in
     /// a bag slot that is `kept`.
     pub fn available_arrows(
@@ -965,6 +1004,29 @@ impl Inventory {
         }
     }
 
+    /// The arrows worn, or the bag stack that would be nocked for up to `want` shots.
+    pub fn available_arrows_up_to(
+        &self,
+        profession: Profession,
+        level: u32,
+        want: u32,
+        kept: impl Fn(usize) -> bool,
+    ) -> Option<Stack> {
+        match self.arrow_slot_up_to(profession, level, want, kept) {
+            Some(slot) => self.bag[slot],
+            None => self.arrows(),
+        }
+    }
+
+    fn equip_arrow(&mut self, slot: usize) {
+        let to = if self.worn_from_alt(Gear::Left) {
+            Spot::Alt(Gear::Left)
+        } else {
+            Spot::Worn(Gear::Left)
+        };
+        self.swap_unchecked(Spot::Bag(slot), to);
+    }
+
     /// Nocks the best arrows from the bag if fewer than `need` are worn, into the set holding
     /// the bow, and says what is worn.
     pub fn ready_arrows(
@@ -975,12 +1037,21 @@ impl Inventory {
         kept: impl Fn(usize) -> bool,
     ) -> Option<Stack> {
         if let Some(slot) = self.arrow_slot(profession, level, need, kept) {
-            let to = if self.worn_from_alt(Gear::Left) {
-                Spot::Alt(Gear::Left)
-            } else {
-                Spot::Worn(Gear::Left)
-            };
-            self.swap_unchecked(Spot::Bag(slot), to);
+            self.equip_arrow(slot);
+        }
+        self.arrows()
+    }
+
+    /// Nocks a bag stack large enough for `want` shots, else a larger stack than worn.
+    pub fn ready_arrows_up_to(
+        &mut self,
+        profession: Profession,
+        level: u32,
+        want: u32,
+        kept: impl Fn(usize) -> bool,
+    ) -> Option<Stack> {
+        if let Some(slot) = self.arrow_slot_up_to(profession, level, want, kept) {
+            self.equip_arrow(slot);
         }
         self.arrows()
     }

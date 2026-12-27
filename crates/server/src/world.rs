@@ -576,7 +576,7 @@ struct GroundItem {
     map: MapId,
     cell: IVec2,
     expires: f64,
-    owner: Option<u32>,
+    owner: Option<String>,
 }
 
 impl GroundItem {
@@ -670,6 +670,16 @@ impl Player {
 
     fn notice(&self, key: &str) {
         self.tell(Down::Notice(key.into()));
+    }
+
+    fn bag_full(&self, id: u32) {
+        let line = match self.inv().needed_space(id) {
+            Some((w, h)) => Line::new("bag_needs_space")
+                .with(Arg::Number(w))
+                .with(Arg::Number(h)),
+            None => Line::new(BAG_FULL),
+        };
+        self.tell(Down::Notice(line));
     }
 
     /// Its client may think it elsewhere.
@@ -804,8 +814,8 @@ pub struct World {
     luck: HashMap<String, f64>,
     /// The vigor of heroes that went, and whether it had run out, by name.
     vigor: HashMap<String, (u32, bool)>,
-    /// The cooldowns of heroes that went, and until when their names were blue.
-    waits: HashMap<String, (Vec<(u32, f64)>, f64)>,
+    /// The cooldowns, blue-name timer and active potion ticks of heroes that went.
+    waits: HashMap<String, (Vec<(u32, f64)>, f64, [Option<(u32, u32, u32, f64)>; 2])>,
     player_blocks: Blocks,
     monsters: IdMap<u32, Monster>,
     monster_blocks: Blocks,
@@ -1103,6 +1113,12 @@ impl World {
         Some(id)
     }
 
+    fn living_kind(&self, map: MapId, kind: &str) -> bool {
+        self.monsters
+            .values()
+            .any(|m| m.hp > 0 && m.map == map && m.kind.key == kind)
+    }
+
     /// Monster `id` fell: the last of enough aides brings their king to where it stood.
     fn mourn(&mut self, id: u32, now: f64) {
         let m = &self.monsters[&id];
@@ -1110,11 +1126,7 @@ impl World {
         let Some(king) = m.kind.king.as_deref() else {
             return;
         };
-        if self
-            .monsters
-            .values()
-            .any(|m| m.hp > 0 && m.map == map && m.kind.key == king)
-        {
+        if self.living_kind(map, king) {
             return;
         }
         let fallen = self.fallen.entry((map, king)).or_default();
@@ -1136,6 +1148,9 @@ impl World {
     }
 
     fn king_comes(&mut self, king: &str, map: MapId, at: IVec2, now: f64) {
+        if self.living_kind(map, king) {
+            return;
+        }
         let mut spawns = self.spawns.iter();
         let spawn = spawns
             .position(|s| s.once && s.map == map && s.kind.key == king)
@@ -1437,10 +1452,15 @@ impl World {
         if let Some(&luck) = self.luck.get(&player.hero.name) {
             player.fight.status.luck = rules::status::Luck::new(luck, self.now());
         }
-        if let Some((cooldowns, crime_until)) = self.waits.remove(&player.hero.name) {
+        let saved_potions = if let Some((cooldowns, crime_until, potions)) =
+            self.waits.remove(&player.hero.name)
+        {
             player.fight.status.cooldowns = cooldowns;
             player.crime_until = crime_until;
-        }
+            potions
+        } else {
+            [None; 2]
+        };
         let rested = (player.inv().max_vigor().max(rules::gear::BASE_VIGOR), false);
         let vigor = self.vigor.remove(&player.hero.name).unwrap_or(rested);
         (player.fight.status.vigor, player.fight.status.winded) = vigor;
@@ -1449,6 +1469,13 @@ impl World {
             (player.hero.hp, player.hero.mp) = (u32::MAX, u32::MAX);
         }
         player.fit_life();
+        if !player.dead() {
+            player.fight.potions = saved_potions;
+            let [hp, mp] = player.fight.tick_potions(self.now());
+            if hp > 0 || mp > 0 {
+                player.restore(hp, mp);
+            }
+        }
         player.fight.status.shackled_until = player.hero.shackled_until as f64;
         player.fight.status.protected_until = player.hero.protected_until as f64;
         player.look = player.derived_look(self.now());
@@ -1521,7 +1548,11 @@ impl World {
         self.luck.insert(p.hero.name.clone(), luck);
         let vigor = (p.fight.status.vigor, p.fight.status.winded);
         self.vigor.insert(p.hero.name.clone(), vigor);
-        let waits = (p.fight.status.cooldowns.clone(), p.crime_until);
+        let waits = (
+            p.fight.status.cooldowns.clone(),
+            p.crime_until,
+            p.fight.potions,
+        );
         self.waits.insert(p.hero.name.clone(), waits);
         if let Err(e) = self.db.save(&p.hero) {
             eprintln!("saving {}: {e:#}", p.hero.name);
@@ -1811,6 +1842,9 @@ impl World {
             }
             if once {
                 return self.remove_monster(id);
+            }
+            if m.kind.boss && self.living_kind(m.map, &m.kind.key) {
+                return;
             }
             let old_home = m.home;
             let home = self.spawn_cell(spawn).unwrap_or(old_home);
@@ -2147,7 +2181,7 @@ impl World {
         map: MapId,
         cell: IVec2,
         stack: net::Stack,
-        owner: Option<u32>,
+        owner: Option<String>,
         now: f64,
     ) {
         let id = self.next_ground;
@@ -2227,14 +2261,15 @@ impl World {
         if now < item.expires - GROUND_MS + LOOT_OWNER_MS
             && item
                 .owner
-                .is_some_and(|owner| owner != id && !self.shares_loot(p, owner, item.stack))
+                .as_deref()
+                .is_some_and(|owner| owner != p.hero.name && !self.shares_loot(p, owner, item.stack))
         {
             p.notice("loot_not_yours");
             return;
         }
         let stack = item.stack;
         let Some(cell) = p.inv().free_spot(stack[0]) else {
-            p.notice(BAG_FULL);
+            p.bag_full(stack[0]);
             return;
         };
         if !self.edit_items(id, |hero| {
@@ -2247,11 +2282,11 @@ impl World {
         self.players[&id].tell(Down::PickedUp);
     }
 
-    fn shares_loot(&self, player: &Player, owner: u32, stack: net::Stack) -> bool {
+    fn shares_loot(&self, player: &Player, owner: &str, stack: net::Stack) -> bool {
         let Some(leader) = player.team else {
             return false;
         };
-        let owner = self.players.get(&owner);
+        let owner = self.players.values().find(|p| p.hero.name == owner);
         if owner.is_none_or(|p| p.team != Some(leader)) {
             return false;
         }
@@ -2333,6 +2368,7 @@ impl World {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
         let kind = m.kind;
+        let owner = self.players.get(&killer).map(|p| p.hero.name.clone());
         let fortune = (self.players.get(&killer)).map_or(0, |p| p.gift(data::Gift::Fortune));
         let fortune = (100 + fortune).max(0) as u32;
         for drop in &kind.drops {
@@ -2340,7 +2376,7 @@ impl World {
                 < drop.numerator.saturating_mul(fortune)
                 && let Some(at) = self.ground_cell(map, cell)
             {
-                self.put_ground(map, at, [drop.item, 1, 0], Some(killer), now);
+                self.put_ground(map, at, [drop.item, 1, 0], owner.clone(), now);
             }
         }
     }
@@ -2665,10 +2701,21 @@ impl World {
                     TeamRule::Items => &mut rules.items,
                 };
                 *enabled = !*enabled;
-                if matches!(rule, TeamRule::Recruiting) && !*enabled {
+                let on = *enabled;
+                if matches!(rule, TeamRule::Recruiting) && !on {
                     self.clear_requests(id, Ask::Team);
                 }
                 self.send_team(id);
+                let notice = match (rule, on) {
+                    (TeamRule::Silver, true) => Some("team_silver_on"),
+                    (TeamRule::Silver, false) => Some("team_silver_off"),
+                    (TeamRule::Items, true) => Some("team_items_on"),
+                    (TeamRule::Items, false) => Some("team_items_off"),
+                    _ => None,
+                };
+                if let Some(key) = notice {
+                    self.tell_heroes(self.team_members(id), Down::Notice(key.into()));
+                }
             }
             TeamAction::Decline(from) => {
                 let asked = self.players.get(&from).and_then(|p| p.asks(Ask::Team));
@@ -3251,7 +3298,7 @@ impl World {
             return;
         }
         let Some(slot) = p.inv().free_spot(type_id) else {
-            p.notice(BAG_FULL);
+            p.bag_full(type_id);
             return;
         };
         let stack = [type_id, rules::gear::bundle(type_id), 0];
@@ -4115,8 +4162,8 @@ impl World {
             let power = (100 + p.gift(data::Gift::PotionPower)).max(0) as u32;
             let [hp, mp] = [hp, mp].map(|n| n * power / 100);
             p.fight.potions[wait as usize - 1] = Some((
-                hp.div_ceil(parts),
-                mp.div_ceil(parts),
+                hp,
+                mp,
                 parts,
                 now + rules::gear::POTION_EVERY_MS,
             ));
@@ -4339,7 +4386,7 @@ impl World {
                 }
                 let mut inv = p.inv();
                 let Some(slot) = inv.free_spot(stack[0]) else {
-                    p.notice(BAG_FULL);
+                    p.bag_full(stack[0]);
                     return;
                 };
                 inv.bag[slot] = Some(stack.into());

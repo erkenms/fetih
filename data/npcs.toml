@@ -25,10 +25,10 @@ face = 1
 fare = 100
 text = ["conductor_offer"]
 destinations = [
-    { text = "to_phoenix_castle", map = "twin_city", at = [807, 523] },
-    { text = "to_desert_city", map = "twin_city", at = [68, 351] },
-    { text = "to_ape_mountain", map = "twin_city", at = [524, 807] },
-    { text = "to_bird_island", map = "twin_city", at = [526, 330] },
+    { text = "to_phoenix_castle_portal", map = "twin_city", at = [807, 523] },
+    { text = "to_desert_city_portal", map = "twin_city", at = [68, 351] },
+    { text = "to_ape_mountain_portal", map = "twin_city", at = [524, 807] },
+    { text = "to_bird_island_portal", map = "twin_city", at = [526, 330] },
     { text = "to_market", map = "market", at = [211, 196] },
 ]
 leave = "passing_by"
@@ -42,8 +42,8 @@ face = 1
 fare = 100
 text = ["conductor_offer"]
 destinations = [
-    { text = "to_twin_city", map = "desert_city", at = [971, 666] },
-    { text = "to_mystic_castle", map = "desert_city", at = [85, 323] },
+    { text = "to_twin_city_portal", map = "desert_city", at = [971, 666] },
+    { text = "to_mystic_castle_portal", map = "desert_city", at = [85, 323] },
     { text = "to_market", map = "market", at = [211, 196] },
 ]
 leave = "passing_by"
@@ -57,7 +57,7 @@ face = 1
 fare = 100
 text = ["conductor_offer"]
 destinations = [
-    { text = "to_twin_city", map = "phoenix_castle", at = [11, 376] },
+    { text = "to_twin_city_portal", map = "phoenix_castle", at = [11, 376] },
     { text = "to_market", map = "market", at = [211, 196] },
 ]
 leave = "passing_by"
@@ -71,7 +71,7 @@ face = 1
 fare = 100
 text = ["conductor_far"]
 destinations = [
-    { text = "to_twin_city", map = "ape_city", at = [381, 11] },
+    { text = "to_twin_city_portal", map = "ape_city", at = [381, 11] },
     { text = "to_market", map = "market", at = [211, 196] },
 ]
 leave = "passing_by"
@@ -85,7 +85,7 @@ face = 1
 fare = 100
 text = ["conductor_offer"]
 destinations = [
-    { text = "to_twin_city", map = "bird_island", at = [1010, 710] },
+    { text = "to_twin_city_portal", map = "bird_island", at = [1010, 710] },
     { text = "to_market", map = "market", at = [211, 196] },
 ]
 leave = "passing_by"
