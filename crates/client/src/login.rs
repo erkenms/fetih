@@ -24,6 +24,7 @@ const SAVE: [f32; 4] = [625.0, 647.0, 22.0, 19.0];
 const CLEAR: [f32; 4] = [656.0, 648.0, 20.0, 20.0];
 const SIGN: [f32; 4] = [636.0, 676.0, 100.0, 20.0];
 const LANGUAGE: [f32; 4] = [656.0, 700.0, 60.0, 20.0];
+const MUSIC: [f32; 4] = [274.0, 648.0, 118.0, 20.0];
 const REGISTER: [f32; 4] = [326.0, 676.0, 66.0, 20.0];
 const FORGOT: [f32; 4] = [274.0, 700.0, 118.0, 20.0];
 const NOTE: [f32; 4] = [262.0, 710.0, 500.0, 40.0];
@@ -70,6 +71,7 @@ enum Hit {
     Save,
     Clear,
     Sign,
+    Music,
     Language,
     Register,
     Forgot,
@@ -83,6 +85,8 @@ pub struct Panel {
     /// Typing goes to the password, else to the e-mail.
     on_password: bool,
     remember: bool,
+    /// How loud the music is, in percent.
+    pub music: u8,
     /// What went wrong, by its key in `text.toml`.
     note: String,
     /// The pointer on the movie's stage.
@@ -100,6 +104,7 @@ impl Panel {
             signed_in: false,
             on_password: !email.is_empty(),
             remember: true,
+            music: 100,
             note: note.into(),
             mouse: Vec2::splat(-1.0),
             press: None,
@@ -149,6 +154,7 @@ impl Panel {
         let buttons = [
             (Hit::Save, SAVE),
             (Hit::Sign, SIGN),
+            (Hit::Music, MUSIC),
             (Hit::Language, LANGUAGE),
         ];
         let shown = if self.signed_in { &[][..] } else { &fields };
@@ -182,6 +188,14 @@ impl Panel {
             Hit::Save => {
                 self.remember = !self.remember;
                 return self.signed_in.then_some(Outcome::Remember(self.remember));
+            }
+            Hit::Music => {
+                self.music = match self.music {
+                    0 => 100,
+                    1..=50 => 0,
+                    _ => 50,
+                };
+                return Some(Outcome::Music(self.music));
             }
             Hit::Register => return Some(Outcome::Register),
             Hit::Forgot => return Some(Outcome::Forgot),
@@ -319,8 +333,10 @@ impl Panel {
         } else {
             "login_sign_out"
         });
+        let music = data::text("login_music").replace("%s", &self.music.to_string());
         let mut words = vec![
             (Hit::Sign, SIGN, sign),
+            (Hit::Music, MUSIC, &music),
             (Hit::Language, LANGUAGE, data::lang().name()),
         ];
         if !self.signed_in {
@@ -330,7 +346,7 @@ impl Panel {
         for (hit, r, word) in words {
             let [x, y, w, h] = at(r);
             // The two left of the panel end together beside it.
-            let left = matches!(hit, Hit::Register | Hit::Forgot);
+            let left = matches!(hit, Hit::Music | Hit::Register | Hit::Forgot);
             let along = if left { 1.0 } else { 0.5 };
             let x = x + (w - font.width(word, size)) * along;
             let pos = Vec2::new(x, y + h / 2.0 - 9.0 * k);

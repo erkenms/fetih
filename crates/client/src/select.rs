@@ -129,6 +129,8 @@ pub enum Outcome {
     SignOut,
     /// Signed in, whether the login is kept.
     Remember(bool),
+    /// How loud the music is now, in percent.
+    Music(u8),
     /// The next language, please.
     Language,
     /// The website's page that makes accounts.

@@ -7286,6 +7286,8 @@ struct Front {
     saved: Saved,
     /// Whether `saved` lives in a file.
     keep: bool,
+    /// The player set how loud the music is.
+    turned: bool,
     vfs: Arc<Vfs>,
 }
 
@@ -7315,8 +7317,10 @@ impl Front {
             session: None,
             saved,
             keep,
+            turned: false,
             vfs,
         };
+        front.show_music();
         if by_password {
             let (ticket, session) = online::ticket(&args.web, &args.email, &args.password, true)?;
             front.session = session;
@@ -7337,10 +7341,17 @@ impl Front {
             .expect("the first screen lasts until the game")
     }
 
+    fn show_music(&mut self) {
+        if self.keep {
+            self.select().panel.music = settings::Preferences::load().music;
+        }
+    }
+
     /// The first screen again after play, saying `why`.
     fn back(&mut self, why: &str) -> Result<()> {
         let select = select::Select::new(self.vfs.clone(), &self.saved.email, "", 0.0)?;
         self.select = Some(Box::new(select));
+        self.show_music();
         if why == "lost_server" {
             let again = self.login().map(|_| "reconnecting");
             self.sign_out(again.unwrap_or("cant_connect"));
@@ -7566,6 +7577,13 @@ impl Front {
                 self.saved.session = self.session.clone().filter(|_| on);
                 self.keep();
             }
+            Select(Music(percent)) if self.keep => {
+                let mut prefs = settings::Preferences::load();
+                prefs.music = percent;
+                prefs.save();
+                self.turned = true;
+            }
+            Select(Music(_)) => {}
             Select(Language) => {
                 let next = (data::lang() as usize + 1) % data::Lang::ALL.len();
                 data::set_lang(data::Lang::ALL[next]);
@@ -7774,6 +7792,18 @@ impl Launcher {
         camera.origin + self.mouse / camera.scale
     }
 
+    /// Whether another window is in front.
+    fn away(&self) -> bool {
+        self.state.as_ref().is_some_and(|s| !s.window.has_focus())
+    }
+
+    /// The title's music as loud as the player's settings have it.
+    fn hush(&mut self, away: bool) {
+        if let Some(sound) = &mut self.sound {
+            sound.set_away(away, &settings::Preferences::load());
+        }
+    }
+
     /// Plays a click, and gives back the game once a hero plays, the first screen over it.
     fn step(&mut self, step: Result<Option<Game>>, el: &ActiveEventLoop) -> Option<App> {
         if self.front.take_clicked()
@@ -7781,9 +7811,13 @@ impl Launcher {
         {
             sound.click(&self.vfs);
         }
+        if std::mem::take(&mut self.front.turned) {
+            self.hush(self.away());
+        }
         match step {
             Ok(None) => None,
             Ok(Some(mut game)) => {
+                game.sound.set_away(self.away(), &game.ui.prefs);
                 if let Some(curtain) = &mut game.curtain {
                     let late = || self.title.take()?.join().ok();
                     curtain.title = self.sound.take().or_else(late);
@@ -7802,6 +7836,7 @@ impl Launcher {
         let now = self.now();
         if let Some(title) = self.title.take_if(|t| t.is_finished()) {
             self.sound = title.join().ok();
+            self.hush(self.away());
         }
         let step = self.front.update(now);
         if let Some(app) = self.step(step, el) {
@@ -7859,6 +7894,7 @@ impl Launcher {
                 };
                 self.front.scroll(dx, now);
             }
+            WindowEvent::Focused(on) => self.hush(!on),
             WindowEvent::ModifiersChanged(mods) => self.mods = mods.state(),
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 if let PhysicalKey::Code(code) = event.physical_key {
@@ -8765,8 +8801,10 @@ impl ApplicationHandler for App {
             }
             WindowEvent::CursorLeft { .. } => self.let_go(),
             WindowEvent::Focused(on) => {
-                self.game.sound.away = !on;
-                self.game.sound.levels(&self.game.ui.prefs);
+                let title = self.game.curtain.as_mut().and_then(|c| c.title.as_mut());
+                for sound in title.into_iter().chain([&mut self.game.sound]) {
+                    sound.set_away(!on, &self.game.ui.prefs);
+                }
                 if !on {
                     self.lose_focus();
                 }

@@ -33,6 +33,9 @@ enum Track {
     },
 }
 
+/// The title's music, `selectCharacter.ini`'s 40.
+const TITLE_VOL: f32 = 0.4;
+
 pub struct Sound {
     sink: Option<MixerDeviceSink>,
     actions: HashMap<(u32, u32, u32), String>,
@@ -40,7 +43,7 @@ pub struct Sound {
     regions: &'static [data::MusicRegion],
     music: Option<Player>,
     /// Another window is in front.
-    pub away: bool,
+    away: bool,
     music_gain: f32,
     effects_gain: f32,
     playing: Vec<Player>,
@@ -80,11 +83,11 @@ impl Sound {
         }
     }
 
-    /// The hero creation screens': `music.mp3` looped at `selectCharacter.ini`'s volume, 40.
+    /// The hero creation screens': `music.mp3` looped.
     pub fn title(vfs: &Vfs) -> Self {
         let mut sound = Self::load(vfs, data::get().home().map, false);
         sound.levels(&Preferences::load());
-        sound.music = sound.looped(vfs, "sound/music.mp3", 0.4 * sound.music_gain);
+        sound.music = sound.looped(vfs, "sound/music.mp3", TITLE_VOL * sound.music_gain);
         sound
     }
 
@@ -108,6 +111,16 @@ impl Sound {
         for player in &self.playing {
             player.set_volume(self.effects_gain);
         }
+        // The title's; an area's goes by `update`.
+        if let Some(player) = self.music.as_ref().filter(|_| self.track.is_none()) {
+            player.set_volume(TITLE_VOL * self.music_gain);
+        }
+    }
+
+    /// Whether another window is in front of the game's.
+    pub fn set_away(&mut self, away: bool, prefs: &Preferences) {
+        self.away = away;
+        self.levels(prefs);
     }
 
     pub fn set_map(&mut self, map: net::MapId) {
