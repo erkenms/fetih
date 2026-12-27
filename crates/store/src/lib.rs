@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 20;
+const SCHEMA: i64 = 21;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -26,6 +26,8 @@ const STEPS: &[&str] = &[
     SHARE_BANKS,
     "ALTER TABLE hero ADD COLUMN market_from TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE hero ADD COLUMN leaves INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE account ADD COLUMN hunt_left INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE account ADD COLUMN hunt_day INTEGER NOT NULL DEFAULT 0",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -101,7 +103,10 @@ CREATE TABLE account (
     password TEXT NOT NULL,
     -- net::Role's number: 0 banned, 1 player, 2 verified, 3 moderator, 4 game master.
     role INTEGER NOT NULL DEFAULT 1,
-    bank BLOB
+    bank BLOB,
+    -- rules::hunt::Pool, its day counted as `present.day` is.
+    hunt_left INTEGER NOT NULL DEFAULT 0,
+    hunt_day INTEGER NOT NULL DEFAULT 0
 );
 -- Website logins and game tickets, kept by their tokens' SHA-256.
 CREATE TABLE session (

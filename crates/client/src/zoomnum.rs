@@ -322,12 +322,18 @@ const TURN_MS: f64 = 100.0;
 impl KillCount {
     pub fn new() -> Self {
         Self {
-            shown: "0".into(),
-            next: "0".into(),
+            shown: String::new(),
+            next: String::new(),
             since: None,
             queue: VecDeque::new(),
             flash: None,
         }
+    }
+
+    /// Shows `n` at once.
+    pub fn start(&mut self, n: u32) {
+        *self = Self::new();
+        self.shown = n.to_string();
     }
 
     /// True when the count starts a flash, which `CKillImgString::SetString` sounds.
@@ -373,7 +379,7 @@ impl KillCount {
         screen: Vec2,
         now: f64,
     ) {
-        if self.shown == "0" && self.since.is_none() {
+        if self.shown.is_empty() && self.since.is_none() {
             return;
         }
         let right = (screen.x - KILL_RIGHT).trunc();

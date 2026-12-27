@@ -184,6 +184,16 @@ impl Db {
         Ok(())
     }
 
+    pub fn hunt(&self, account: i64) -> Result<rules::hunt::Pool> {
+        let sql = "SELECT hunt_left, hunt_day FROM account WHERE id = ?";
+        Ok(self.0.query_row(sql, [account], |r| {
+            Ok(rules::hunt::Pool {
+                left: r.get(0)?,
+                day: r.get(1)?,
+            })
+        })?)
+    }
+
     pub fn publish_status(&self, online: usize) -> Result<()> {
         self.0.execute(
             "INSERT OR REPLACE INTO game_status VALUES (1, ?, unixepoch())",
@@ -538,11 +548,27 @@ impl Db {
     }
 
     pub fn save(&mut self, hero: &net::Hero) -> Result<()> {
-        self.save_heroes(&[hero])
+        self.save_items(&[hero], None)
     }
 
-    pub fn save_heroes(&mut self, heroes: &[&net::Hero]) -> Result<()> {
-        self.save_items(heroes, None)
+    /// Saves heroes and the hunting pools of accounts together.
+    pub fn save_hunters(
+        &mut self,
+        heroes: &[&net::Hero],
+        pools: &[(i64, rules::hunt::Pool)],
+    ) -> Result<()> {
+        let tx = self.0.transaction()?;
+        for (account, pool) in pools {
+            tx.execute(
+                "UPDATE account SET hunt_left = ?, hunt_day = ? WHERE id = ?",
+                params![pool.left, pool.day, account],
+            )?;
+        }
+        for hero in heroes {
+            Self::write_hero(&tx, hero)?;
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     pub fn save_items(

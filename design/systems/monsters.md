@@ -11,7 +11,7 @@ They walk up and strike, and the blow lands 280 ms after it starts, so nobody ca
 - A monster swings every 1.5 seconds, steps one cell each half second and gives up 20 cells from home.
 - It sees 15-22 cells ahead, less to its sides and behind, and hears a fight or a jump farther. People and apes attack quickly, birds watch long.
 - A messenger's bolt also sends one more monster after the hero. Six fallen aides bring their king.
-- A kill gives its life as experience and 10 silver for each of its levels. From level 42 on, 1 kill in 600 drops a meteor.
+- A kill gives its life as experience and 10 silver for each of its levels. From level 42 on, 1 kill in 600 drops a meteor. A hero of level 40 or more is paid for only so many kills a day: "The hunting pool" in `game.md`.
 
 ## Want
 

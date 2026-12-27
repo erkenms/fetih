@@ -44,11 +44,17 @@ When a player closes the game, they must already know what they will do tomorrow
 
 ### The hunting pool
 
-- It fills by 300 a day and holds 900. A new hero starts with it full.
+The game does this now:
+
+- It fills by 300 at midnight in Istanbul and holds 900. A new account starts with it full.
 - Only a paid kill gives experience, silver or drops, and takes 1 from the pool. With an empty pool, monsters fight as before and give nothing.
 - Below level 40 kills are always paid and the pool is not touched: the first evenings are free.
 - It belongs to the account, so more heroes do not mean more hunting.
+- **A team pays for a kill together.** Two friends who share its experience take half a kill each from their pools, so 300 kills' worth is the same day alone or with friends. A friend with an empty pool gets nothing and costs nothing; one below level 40 gets a share and costs the others nothing.
+- From level 40 the counter over the mana orb shows the kills that are left and falls with each one. The experience bar's tip says it too.
 - Kills are counted, not minutes. Who fights well is done sooner.
+
+Weak: only the killer has the drops, so in a team they go to who strikes last.
 
 ### How long it takes
 

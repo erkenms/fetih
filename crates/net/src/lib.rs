@@ -1552,6 +1552,8 @@ pub enum Down {
         level: u32,
         exp: u64,
     },
+    /// How many more kills pay the account.
+    Hunt(u32),
     /// A hero seen reached a new level.
     Leveled {
         id: u32,

@@ -810,6 +810,9 @@ pub struct World {
     map_revives: IdMap<MapId, Option<data::Place>>,
     maps: IdMap<MapId, Option<Map>>,
     players: IdMap<u32, Player>,
+    /// The hunting pools of accounts seen since the start, and those not saved yet.
+    hunts: HashMap<i64, rules::hunt::Pool>,
+    hunted: HashSet<i64>,
     /// Lucky Time left to heroes that went, ms, by name.
     luck: HashMap<String, f64>,
     /// The vigor of heroes that went, and whether it had run out, by name.
@@ -909,6 +912,8 @@ impl World {
             map_revives,
             maps: IdMap::default(),
             players: IdMap::default(),
+            hunts: HashMap::new(),
+            hunted: HashSet::new(),
             luck: HashMap::new(),
             vigor: HashMap::new(),
             waits: HashMap::new(),
@@ -1376,6 +1381,20 @@ impl World {
                 }
             }
         };
+        if !self.hunts.contains_key(&account) {
+            match self.db.hunt(account) {
+                Ok(pool) => self.hunts.insert(account, pool),
+                Err(e) => {
+                    eprintln!("loading the hunting pool of {name}: {e:#}");
+                    out.tell(&Down::Refused("cant_load_hero".into()));
+                    return;
+                }
+            };
+        }
+        let day = npc::day(self.now());
+        let pool = self.hunts.get_mut(&account).unwrap();
+        pool.fill(day);
+        let hunts = pool.kills();
         // The server stopped in the middle of its match, which costs it nothing.
         let fought = Self::left_in_arena(&hero);
         // It may have left in flight.
@@ -1498,6 +1517,7 @@ impl World {
         self.tell_map(&player);
         self.send_nobility(&player);
         self.send_gifts(&player);
+        player.tell(Down::Hunt(hunts));
         player.tell(Down::FlowerMark(conn, self.gifts.mark(&player.hero)));
         self.send_last_broadcast(&player);
         self.player_blocks.insert(conn, map, player.cell());
@@ -1570,14 +1590,16 @@ impl World {
 
     fn save_all(&mut self) {
         let dirty = self.heroes_where(|p| p.dirty);
-        if dirty.is_empty() {
+        if dirty.is_empty() && self.hunted.is_empty() {
             return;
         }
+        let pools: Vec<_> = self.hunted.iter().map(|&a| (a, self.hunts[&a])).collect();
         let heroes: Vec<&net::Hero> = dirty.iter().map(|id| &self.players[id].hero).collect();
-        if let Err(e) = self.db.save_heroes(&heroes) {
+        if let Err(e) = self.db.save_hunters(&heroes, &pools) {
             eprintln!("saving {} heroes: {e:#}", heroes.len());
             return;
         }
+        self.hunted.clear();
         for id in dirty {
             self.player(id).dirty = false;
         }
@@ -1787,6 +1809,7 @@ impl World {
         }
         self.tick_broadcasts(now);
         self.tick_gifts(now);
+        self.tick_hunts(now);
         self.tick_arena(now);
         self.tick_teams(now);
         for id in self.heroes_where(|p| p.invisible(now) || !p.unseen.is_empty()) {
@@ -2296,30 +2319,42 @@ impl World {
         rules.items && stack[0] != dragon_ball && stack[0] != meteor
     }
 
-    /// Experience as much as monster `id`'s life, and silver by its level, for `killer`: split
-    /// with the teammates by its side, the silver only if the team shares it.
-    fn reward(&mut self, id: u32, killer: u32) {
+    /// Pays for monster `id`, which `killer` killed: experience as much as its life, silver by
+    /// its level and its drops. Teammates by its side share the experience, and the silver if
+    /// the team does. The kill comes out of the hunting pools of those paid, in equal parts;
+    /// one with an empty pool gets nothing and has no part.
+    fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
         let (exp, silver) = (m.kind.life, m.kind.level * KILL_SILVER);
         let team = self.players[&killer].team;
         let shares = team.is_some_and(|leader| self.players[&leader].team_rules.silver);
-        let heroes: Vec<u32> = (self.players.iter())
+        let free = |p: &Player| p.hero.level < rules::hunt::FROM_LEVEL;
+        let paid: Vec<(u32, bool)> = (self.players.iter())
             .filter(|&(&hero, p)| {
                 let mate = team.is_some() && p.team == team;
                 let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
-                !p.dead() && (hero == killer || mate && near)
+                (hero == killer || !p.dead() && mate && near)
+                    && (free(p) || self.hunts[&p.account].left > 0)
             })
-            .map(|(&hero, _)| hero)
+            .map(|(&hero, p)| (hero, free(p)))
             .collect();
-        let n = heroes.len() as u32;
-        for hero in heroes {
+        let payers = paid.iter().filter(|(_, free)| !free).count() as u32;
+        for &(hero, free) in &paid {
+            // A low friend's share costs the others nothing.
+            let n = if free { paid.len() as u32 } else { payers };
+            if !free {
+                self.spend_hunt(self.players[&hero].account, n);
+            }
+            let p = self.player(hero);
+            if p.dead() {
+                continue;
+            }
             let silver = match shares {
                 true => silver / n,
                 false if hero == killer => silver,
                 false => 0,
             };
-            let p = self.player(hero);
             let before = p.hero.silver;
             p.hero.silver = p.hero.silver.saturating_add(silver);
             p.dirty = true;
@@ -2327,6 +2362,44 @@ impl World {
                 p.inventory();
             }
             self.earn(hero, u64::from(exp / n));
+        }
+        if paid.iter().any(|&(hero, _)| hero == killer) {
+            self.monster_loot(id, killer, now);
+        }
+    }
+
+    fn spend_hunt(&mut self, account: i64, among: u32) {
+        let pool = self.hunts.get_mut(&account).unwrap();
+        let before = pool.kills();
+        pool.spend(among);
+        self.hunted.insert(account);
+        let left = pool.kills();
+        if left != before {
+            self.tell_hunt(account, left);
+        }
+    }
+
+    fn tell_hunt(&self, account: i64, left: u32) {
+        for p in self.players.values().filter(|p| p.account == account) {
+            p.tell(Down::Hunt(left));
+            if left == 0 && p.hero.level >= rules::hunt::FROM_LEVEL {
+                p.notice("hunt_over");
+            }
+        }
+    }
+
+    /// A new day adds to the hunting pools.
+    fn tick_hunts(&mut self, now: f64) {
+        let day = npc::day(now);
+        let mut filled = Vec::new();
+        for (&account, pool) in &mut self.hunts {
+            if pool.day < day {
+                pool.fill(day);
+                filled.push((account, pool.kills()));
+            }
+        }
+        for (account, left) in filled {
+            self.tell_hunt(account, left);
         }
     }
 

@@ -797,6 +797,8 @@ struct Game {
     next_swing: f64,
     next_cast: f64,
     hunted: u32,
+    /// How many more kills pay.
+    hunts: u32,
     kills: KillCount,
     minimap: Option<Receiver<tq::tex::Rgba>>,
     frame: Frame,
@@ -1154,6 +1156,7 @@ impl Game {
             next_swing: 0.0,
             next_cast: 0.0,
             hunted: 0,
+            hunts: 0,
             kills: KillCount::new(),
             minimap,
             frame: Frame::default(),
@@ -1597,9 +1600,15 @@ impl Game {
         }
         if killed {
             self.hunted += 1;
-            if self.kills.set(self.hunted, now) {
-                self.sound.play(&self.vfs, "sound/KOflash.wav");
+            if self.hero.level < rules::hunt::FROM_LEVEL {
+                self.count_kills(self.hunted, now);
             }
+        }
+    }
+
+    fn count_kills(&mut self, n: u32, now: f64) {
+        if self.kills.set(n, now) {
+            self.sound.play(&self.vfs, "sound/KOflash.wav");
         }
     }
 

@@ -1566,7 +1566,23 @@ impl Game {
                         self.ui.notice("promote_ready");
                     }
                 }
+                let paced = |level| level >= rules::hunt::FROM_LEVEL;
+                if paced(level) != paced(self.hero.level) {
+                    let count = if paced(level) { self.hunts } else { self.hunted };
+                    self.kills.start(count);
+                }
                 (self.hero.hp, self.hero.mp, self.hero.level, self.hero.exp) = (hp, mp, level, exp);
+            }
+            Down::Hunt(left) => {
+                let falls = left < self.hunts;
+                (self.hunts, self.ui.hunts) = (left, left);
+                if self.hero.level >= rules::hunt::FROM_LEVEL {
+                    if falls {
+                        self.count_kills(left, now);
+                    } else {
+                        self.kills.start(left);
+                    }
+                }
             }
             Down::Status(status) => self.apply_status(&status.shifted(now), now),
             Down::Tree(tree) => self.hero.tree = tree,

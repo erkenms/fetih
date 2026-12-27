@@ -2194,6 +2194,7 @@ pub struct Ui {
     /// The spell chosen for each key two or more are ready for.
     pub(crate) choice: [Option<u32>; QUICK],
     exp_shown: f32,
+    pub(crate) hunts: u32,
     /// Whether several of the hero's spells share the slot's key.
     shared: [bool; QUICK],
     /// The slot whose spell chooser is open.
@@ -2544,6 +2545,7 @@ impl Ui {
             quick_file: None,
             choice: [None; QUICK],
             exp_shown: 0.0,
+            hunts: 0,
             shared: [false; QUICK],
             chooser: None,
             bar: bar::Bar::default(),
@@ -7108,7 +7110,12 @@ impl Ui {
                     } else {
                         data::text("tip_exp").replace("%s", &exp_percent(hero))
                     };
-                    Some(vec![level, second])
+                    let mut lines = vec![level, second];
+                    if hero.level >= rules::hunt::FROM_LEVEL {
+                        let left = format!("{} / {}", self.hunts, rules::hunt::MOST);
+                        lines.push(data::text("tip_hunts").replace("%s", &left));
+                    }
+                    Some(lines)
                 }
                 (_, Some("arrows")) => {
                     let reserve: u32 = self
