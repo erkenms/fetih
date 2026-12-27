@@ -2909,8 +2909,9 @@ impl World {
                         .with(spouse)
                         .with(Arg::Number(DIVORCE_METEORS)),
                 )
-                .option(OPT_DIVORCE_YES, "divorce_yes")
+                // No lies where the option before did.
                 .close("divorce_no")
+                .option(OPT_DIVORCE_YES, "divorce_yes")
                 .build(),
             (OPT_DIVORCE_YES, Some(_)) if divorce && p.trade.is_none() => {
                 let mut hero = p.hero.clone();
@@ -3564,7 +3565,10 @@ impl World {
                 }
                 if q.asked != Some(conn) {
                     p.notice("trade_sent");
-                    self.player(conn).asked = Some(hero);
+                    let before = self.player(conn).asked.replace(hero).filter(|&q| q != hero);
+                    if let Some(q) = before.and_then(|q| self.players.get(&q)) {
+                        q.tell(Down::TradeAskGone(conn));
+                    }
                     self.players[&hero].tell(Down::TradeAsked(conn));
                     return;
                 }
@@ -3655,14 +3659,20 @@ impl World {
                     self.finish_trade(conn, with);
                 }
             }
-            // With no trade begun, it is a no to those who asked for one.
-            Up::TradeCancel if self.players[&conn].trade.is_none() => {
-                let name = Arg::Name(self.players[&conn].hero.name.clone());
-                for p in self.players.values_mut().filter(|p| p.asked == Some(conn)) {
-                    p.asked = None;
-                    let line = Line::new("trade_declined").with(name.clone());
-                    p.tell(Down::Notice(line));
+            Up::TradeReply { from, accept } => {
+                let p = &self.players[&conn];
+                let Some(q) = self.players.get(&from).filter(|q| q.asked == Some(conn)) else {
+                    if accept {
+                        p.notice("trade_gone");
+                    }
+                    return;
+                };
+                if accept {
+                    return self.handle(conn, Up::TradeAsk { hero: from });
                 }
+                let line = Line::new("trade_declined").with(Arg::Name(p.hero.name.clone()));
+                q.tell(Down::Notice(line));
+                self.player(from).asked = None;
             }
             Up::TradeCancel => self.cancel_trade(conn),
             Up::Drop { slot, near } => self.drop_item(conn, slot, IVec2::from_array(near)),
