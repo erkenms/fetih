@@ -1908,7 +1908,7 @@ impl Game {
         } else if let Some(knife) = self.shooter().filter(|&id| !is_bow(id)) {
             self.attack_range(Some(knife), Some(stack(knife, 1)), reach_bonus)
         } else if let Some(bow) = self.bow() {
-            let Some(ammo) = self.ui.available_arrows(&self.hero) else {
+            let Some(ammo) = self.ui.available_arrows(&self.hero, 1) else {
                 return false;
             };
             self.attack_range(Some(bow), Some(ammo), reach_bonus)
@@ -1987,7 +1987,13 @@ impl Game {
                 none.then_some("no_knives")
             });
         if let Some(why) = why {
-            self.ui.refuse(why);
+            let need = skill::arrows_per_cast(magic.represent, skill.level);
+            self.ui.refuse(match why {
+                "need_arrows" if need > 1 => {
+                    net::Line::new("need_arrows_n").with(net::Arg::Number(need))
+                }
+                _ => why.into(),
+            });
             return false;
         }
         // One pressed just before it is ready is cast as soon as it is.
@@ -2216,7 +2222,7 @@ impl Game {
         if !magic.held(self.hands()) {
             return Some("need_weapon");
         }
-        let quiver = self.ui.available_arrows(&self.hero);
+        let quiver = self.ui.available_arrows(&self.hero, arrows);
         let enough = arrows == 0 || quiver.is_some_and(|stack| stack.amount >= arrows);
         (!enough).then_some("need_arrows")
     }
@@ -2369,7 +2375,10 @@ impl Game {
         let quiver = match weapon {
             _ if !ranged => None,
             rules::gear::KNIFE => self.knife().map(|id| (id, stack(id, u32::MAX))),
-            _ => self.bow().zip(self.ui.ready_arrows(&self.hero)),
+            _ => {
+                let need = skill::arrows_per_cast(represent, skill_level);
+                self.bow().zip(self.ui.ready_arrows(&self.hero, need))
+            }
         };
         if ranged {
             let Some((_, ammo)) = quiver else { return };
@@ -2378,7 +2387,7 @@ impl Game {
             }
         }
         if represent == skill::STAR_SHOT {
-            if self.ui.ready_arrows(&self.hero).is_none() {
+            if self.ui.ready_arrows(&self.hero, 1).is_none() {
                 return;
             }
             self.ui.inv.spend_arrow();
@@ -3602,7 +3611,7 @@ impl Game {
         let bow = self.shooter().filter(|_| self.spell.is_none());
         let ammo = match bow {
             Some(knife) if !is_bow(knife) => Some(stack(knife, 1)),
-            Some(_) if self.attack_target().is_some() => self.ui.ready_arrows(&self.hero),
+            Some(_) if self.attack_target().is_some() => self.ui.ready_arrows(&self.hero, 1),
             _ => self.ui.inv.arrows(),
         };
         let range = self.attack_range(bow, ammo, gifts.reach());
@@ -6285,7 +6294,7 @@ impl Game {
             LandingAction::Attack => {
                 let found = self.attack_nearest(now);
                 if !found {
-                    let quiver = self.ui.available_arrows(&self.hero);
+                    let quiver = self.ui.available_arrows(&self.hero, 1);
                     let bare = self.bow().is_some() && quiver.is_none();
                     self.ui.refuse(if bare { "need_arrows" } else { "no_foe" });
                 }

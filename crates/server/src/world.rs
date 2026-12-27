@@ -3062,13 +3062,13 @@ impl World {
             p.notice("trade_first");
             return;
         }
-        let Some(stack @ [type_id, ..]) = p.hero.bag.get(slot).and_then(|s| *s) else {
+        let Some(stack) = p.hero.bag.get(slot).and_then(|s| *s) else {
             return;
         };
         if rules::gear::is_bound(stack) {
             return;
         }
-        let price = data::get().item(type_id).map_or(0, |i| i.price) / 3;
+        let price = rules::gear::sale(stack.into());
         self.edit_items(conn, |hero| {
             hero.bag[slot] = None;
             hero.silver = hero.silver.saturating_add(price);
