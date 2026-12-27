@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 18;
+const SCHEMA: i64 = 19;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -24,6 +24,7 @@ const STEPS: &[&str] = &[
     "DELETE FROM item WHERE type / 1000 IN (614, 616)",
     "ALTER TABLE ticket ADD COLUMN key BLOB NOT NULL DEFAULT X''",
     SHARE_BANKS,
+    "ALTER TABLE hero ADD COLUMN market_from TEXT NOT NULL DEFAULT ''",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -153,7 +154,9 @@ CREATE TABLE hero (
     study INTEGER NOT NULL DEFAULT 0,
     -- Which of the hero select screen's platforms it stands on, from the left.
     platform INTEGER NOT NULL DEFAULT 0,
-    created INTEGER NOT NULL DEFAULT (unixepoch())
+    created INTEGER NOT NULL DEFAULT (unixepoch()),
+    -- The map it came to the market from.
+    market_from TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE item (
     hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,

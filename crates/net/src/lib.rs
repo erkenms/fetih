@@ -363,6 +363,9 @@ pub struct Hero {
     pub donated: u64,
     /// The day it last sent its free flower or kiss.
     pub gift_day: i64,
+    /// The map it came to the market from.
+    #[serde(skip)]
+    pub market_from: Option<MapId>,
     /// Unix milliseconds, or 0 when the timer is inactive.
     pub died_at: u64,
     pub shackled_until: u64,
