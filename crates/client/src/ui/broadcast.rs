@@ -263,7 +263,8 @@ impl Ui {
                     };
                     let other = name.filter(|n| !n.eq_ignore_ascii_case(&self.me));
                     if let Some(name) = other.cloned() {
-                        self.open_whisper(&name, None);
+                        let top = self.open_whisper(&name, None);
+                        self.chat_focus = ChatFocus::Whisper(top);
                     }
                 }
             }

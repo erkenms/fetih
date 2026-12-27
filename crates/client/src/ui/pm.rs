@@ -603,7 +603,7 @@ impl Ui {
     /// Sends what is typed in PM window `i`.
     pub(super) fn send_whisper(&mut self, i: usize) {
         if self.dead {
-            return;
+            return self.refuse("ghost_whisper");
         }
         let Some(w) = self.pm.sessions.get_mut(i) else {
             return;
@@ -644,6 +644,23 @@ impl Ui {
             self.pm.sessions[i].log.lose(me);
         }
         self.pm.amend_log(name, |log| log.lose(me));
+    }
+
+    /// There is no `name`: what was whispered to it goes back to be typed again, and nothing
+    /// is left of the talk.
+    pub fn whisper_unknown(&mut self, name: &str) {
+        self.whispered.retain(|n| !n.eq_ignore_ascii_case(name));
+        let Some(i) = self.pm.with(name) else { return };
+        let session = &self.pm.sessions[i];
+        let said = session.log.lines.last().map(|l| l.body.clone());
+        if session.log.lines.iter().any(|l| l.sender != self.me) {
+            return self.whisper_lost(name);
+        }
+        if let Some(said) = said.filter(|_| self.chat_input.text.is_empty()) {
+            self.chat_input.set(&format!("@{name} {said}"));
+        }
+        self.pm.delete_log(name);
+        self.close_pm_session(i);
     }
 
     /// Says the lost line `n` of PM session `i` again, in place of the one that was lost.
@@ -1227,9 +1244,11 @@ impl Ui {
                 ("2232-2336", "noble_close", Vec2::new(SIDE_X, FOOT_Y)),
             ] {
                 let key = format!("{key}#{i}");
+                let off = self.dead && word == "pm_send";
+                let look = if off { Look::Off } else { Look::Up };
                 let word = data::text(word);
                 let place = (origin + middle - arena::SMALL / 2.0, arena::SMALL);
-                self.word_button(pen, &key, place, word, Look::Up);
+                self.word_button(pen, &key, place, word, look);
             }
             for (n, (key, art)) in [
                 ("2232-2331", "emotion"),
