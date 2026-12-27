@@ -3896,6 +3896,11 @@ impl World {
         if p.dead() {
             return;
         }
+        let takes_back = !matches!(act, net::TreeAct::Raise(_));
+        if takes_back && (p.bout.is_some() || self.now() < p.fight.fights_until) {
+            p.notice("not_in_fight");
+            return;
+        }
         let profession = p.hero.profession;
         let tree = &data::get().tree;
         let mut t = p.hero.tree.clone();
