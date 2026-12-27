@@ -1953,6 +1953,10 @@ impl World {
             });
         if !keeps {
             let (facing, fought) = (m.duty.facing, m.fought);
+            let (middle, leash) = match self.camp_of(id) {
+                Some(camp) => self.camp_yard(&camp),
+                None => (home, LEASH + reach),
+            };
             let bent = sense::bent(kind.temper);
             let knows = |q: u32| fought.is_some_and(|(f, until)| f == q && now < until);
             let nearest = self
@@ -1971,7 +1975,7 @@ impl World {
                     (p.hurtable(now)
                         && now >= p.fight.status.invisible_until
                         && distance as f32 <= range
-                        && far(at, home) <= LEASH + reach)
+                        && far(at, middle) <= leash)
                         .then_some((distance, id))
                 })
                 .min()

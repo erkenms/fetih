@@ -9,7 +9,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The fallen of a fight you left do not rise early. Else a hero could kill only the aide, run, and bring a king in minutes.
 - The reviewer broke the first form: each monster had its own leash, so a hero could draw out one at a time while the rest stood frozen, and the camp healed when one of two friends died. Now the camp has one leash, from its rim, and remembers all who fight it. Both cases were played again and are gone.
 - Played with a trial camp of 7 bandits, now removed: all 7 attacked in the same half second; a hero that ran 40 cells away lost them, and a hurt aide healed from 715 to 1,134; killed, they came back at one moment. A second camp 32 cells away stopped the start and was named. In the editor the camp was dragged, saved and undone.
-- Not checked: a hero that shoots from where no monster can walk, and a king that camp aides bring.
+- Not checked: a hero that shoots from where no monster can walk, and a king that camp aides bring, and deleting a camp's row. A camp that another names in `walled_from` can't be renamed in the editor yet.
 
 ## 2026-12-27: A day's hunting has an end
 

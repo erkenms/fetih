@@ -356,6 +356,10 @@ impl World {
     pub(super) fn change_camp(&mut self, gm: u32, camp: &str, name: &str, by: Cell) -> Result<()> {
         ensure!(!name.is_empty(), "a camp needs a name");
         let map = self.players[&gm].hero.map;
+        ensure!(
+            name == camp || !self.camps.contains_key(&(map, name.to_owned())),
+            "there is a camp {name} here"
+        );
         let moved: Vec<(usize, Spawn)> = (self.spawns.iter().enumerate())
             .filter(|(_, s)| s.map == map && s.toml.is_some() && s.camp.as_deref() == Some(camp))
             .map(|(i, s)| {
