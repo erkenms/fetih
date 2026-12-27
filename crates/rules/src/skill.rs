@@ -405,6 +405,11 @@ pub fn for_friends(id: u32) -> bool {
     id == AZURE_SHIELD
 }
 
+/// Whether it frees its caster of a stun, so that a stunned one casts it.
+pub fn frees(s: &data::Skill) -> bool {
+    matches!(s.sort, SERENITY | DISPEL)
+}
+
 /// Whether it strikes no one, so that one who can't attack still casts it.
 pub fn harmless(s: &data::Skill) -> bool {
     match s.sort {

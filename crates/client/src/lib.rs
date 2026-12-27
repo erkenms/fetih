@@ -2198,7 +2198,7 @@ impl Game {
 
     /// What keeps the hero from casting it for now.
     fn cast_held(&self, magic: &skill::Magic, now: f64) -> Option<&'static str> {
-        if self.status.stunned(now) {
+        if self.status.stunned(now) && !skill::frees(magic) {
             return Some("card_stunned");
         }
         (self.status.held(now) && !skill::harmless(magic)).then_some("card_disarmed")
