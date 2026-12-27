@@ -2550,7 +2550,7 @@ impl World {
         // Paid for; what it turns on, on.
         let p = self.player(id);
         p.pay_for(skill_id, s, rank, now);
-        if s.sort != STATUS && !harmless(s) {
+        if !harmless(s) {
             self.expose(id, now);
         }
         let p = self.player(id);
@@ -3003,6 +3003,9 @@ impl World {
         }
         let no_crop = p.worn().crop().is_none();
         self.player(id).pay_for(skill_id, s, rank, now);
+        if !harmless(s) {
+            self.expose(id, now);
+        }
         self.sight(id, now);
         if no_crop {
             self.dismount(id, rules::gear::FOUGHT_OFF_MS);
