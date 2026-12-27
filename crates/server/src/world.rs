@@ -2389,6 +2389,7 @@ impl World {
                 let p = self.player(member);
                 p.team = None;
                 p.tell(no_team());
+                p.notice("team_dismissed");
             }
         } else if let Some(&first) = members.first() {
             let next = if id == leader { first } else { leader };
@@ -2458,6 +2459,7 @@ impl World {
                         .is_some_and(|p| p.team == Some(id)) =>
             {
                 self.leave_team(member, false);
+                self.players[&member].notice("team_kicked");
             }
             TeamAction::Toggle(rule) if p.team == Some(id) => {
                 let rules = &mut self.player(id).team_rules;
@@ -2500,9 +2502,11 @@ impl World {
                     }
                     _ => return,
                 };
-                if !self.players[&leader].team_rules.recruiting
-                    || self.team_members(leader).len() >= TEAM_SIZE
-                {
+                if !self.players[&leader].team_rules.recruiting {
+                    p.notice("team_shut");
+                    return;
+                }
+                if self.team_members(leader).len() >= TEAM_SIZE {
                     p.notice("team_full");
                     return;
                 }
