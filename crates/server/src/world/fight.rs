@@ -2403,7 +2403,8 @@ impl World {
         let skill_id = form(skill_id, st.epic);
         if p.dead()
             || st.vortex(now)
-            || st.held(now)
+            || st.stunned(now) && data::get().skill_of(skill_id).is_none_or(|s| !frees(s))
+            || st.held(now) && data::get().skill_of(skill_id).is_none_or(|s| !harmless(s))
             || (matches!(skill_id, BLESS | FATAL_STRIKE | SHURIKEN_VORTEX) && st.flying(now))
         {
             return;
