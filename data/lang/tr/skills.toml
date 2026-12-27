@@ -150,7 +150,7 @@ about = "Bıçakla: {secs} saniye boyunca daha hızlı hareket eder, her yöne b
 
 [fly]
 name = "Uç"
-about = "Yayla: {secs} saniye uçar, vuruşlardan korunursun."
+about = "Yayla: {secs} saniye uçarsın. Vuruşlar sana ulaşamaz; oklar, bıçaklar ve büyüler ulaşır."
 
 [poisonous_arrows]
 name = "ZehirliOk"
@@ -282,7 +282,7 @@ about = "Senin ya da {distance} adım içindeki bir karakterin {power} HP'sini t
 
 [invisibility]
 name = "Görünmezlik"
-about = "{secs} saniye boyunca düşmanlar seni göremez ve sana vuramaz."
+about = "{secs} saniye boyunca düşmanlar seni göremez ve sana vuramaz. Saldırınca ya da yetenek kullanınca biter."
 
 [pray]
 name = "Dua"

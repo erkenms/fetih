@@ -59,7 +59,7 @@
     <h1>Fetih</h1>
   </header>
   <nav aria-label="{{ t.menu }}">
-    {% for url, label in [("/", t.home), ("/news", t.news), ("/rankings", t.rankings), ("/download", t.download), ("/register", t.register)] %}
+    {% for url, label in [("/", t.home), ("/news", t.news), ("/rankings", t.rankings), ("/download", t.download), ("/register", t.register)] if not (email and url == "/register") %}
     <a href="{{ url }}"{% if path == url or (hero and url == "/rankings") %} aria-current="page"{% endif %}>{{ label }}</a>
     {% endfor %}
     <a href="https://discord.gg/qbCBh45sBb" target="_blank" rel="noopener">Discord</a>
@@ -77,14 +77,6 @@
       </form>
       {% else %}
       {% if login_error %}<p role="alert">{{ t[login_error] }}</p>{% endif %}
-      {% if login_error == "no_account" %}
-      <form class="offer" method="post" action="/register">
-        <input type="hidden" name="email" value="{{ typed }}">
-        <input type="hidden" name="password" value="{{ password }}">
-        <p>{{ t.offer_register }}</p>
-        <button name="offer">{{ t.register }}</button>
-      </form>
-      {% endif %}
       <form method="post" action="/login">
         <label>{{ t.email }}<input type="email" name="email" autocomplete="username" value="{{ typed if login_error }}" required></label>
         <label>{{ t.password }}<input type="password" name="password" autocomplete="current-password" required{% if login_error %} autofocus{% endif %}></label>

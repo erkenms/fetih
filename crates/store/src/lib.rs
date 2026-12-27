@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 18;
+const SCHEMA: i64 = 20;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -24,6 +24,8 @@ const STEPS: &[&str] = &[
     "DELETE FROM item WHERE type / 1000 IN (614, 616)",
     "ALTER TABLE ticket ADD COLUMN key BLOB NOT NULL DEFAULT X''",
     SHARE_BANKS,
+    "ALTER TABLE hero ADD COLUMN market_from TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE hero ADD COLUMN leaves INTEGER NOT NULL DEFAULT 0",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -153,7 +155,11 @@ CREATE TABLE hero (
     study INTEGER NOT NULL DEFAULT 0,
     -- Which of the hero select screen's platforms it stands on, from the left.
     platform INTEGER NOT NULL DEFAULT 0,
-    created INTEGER NOT NULL DEFAULT (unixepoch())
+    created INTEGER NOT NULL DEFAULT (unixepoch()),
+    -- The map it came to the market from.
+    market_from TEXT NOT NULL DEFAULT '',
+    -- When it is deleted, its player having asked for that; 0 if not.
+    leaves INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE item (
     hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
@@ -220,6 +226,15 @@ pub const REMEMBERED_LIFE: i64 = 90 * 24 * 60 * 60;
 /// How long the game client has to use a ticket from the website, in seconds.
 const TICKET_LIFE: i64 = 60;
 
+/// What a hero holds of the passive tree, as kept: node key:rank, comma separated.
+pub fn tree(list: &str) -> net::Tree {
+    let held = list.split(',').filter_map(|entry| {
+        let (key, rank) = entry.split_once(':')?;
+        Some((key.into(), rank.parse().ok()?))
+    });
+    net::Tree(held.collect())
+}
+
 /// A subclass no longer in the data is gone.
 pub fn subclasses(list: &str, study: u64) -> net::Subclasses {
     let joined: Vec<net::Subclass> = list
@@ -235,6 +250,11 @@ pub fn subclasses(list: &str, study: u64) -> net::Subclasses {
         })
         .collect();
     net::Subclasses { joined, study }
+}
+
+/// `name` with its case and its dotless i's put aside: two heroes' names differ in more.
+pub fn fold(name: &str) -> String {
+    name.replace(['İ', 'I', 'ı'], "i").to_lowercase()
 }
 
 pub fn item_id(id: u32) -> u32 {
@@ -340,7 +360,9 @@ pub fn authenticate(
         )
         .optional()?
     else {
-        return Ok(Err("no_account"));
+        // As slow as a wrong password: no telling who has an account.
+        hash_password(password)?;
+        return Ok(Err("wrong_password"));
     };
     let hash = PasswordHash::new(&hash).map_err(|e| anyhow::anyhow!("{e}"))?;
     if Argon2::default()
@@ -465,7 +487,7 @@ mod tests {
         )?;
         assert_eq!(
             authenticate(&c, "x@b.co", "password")?.err(),
-            Some("no_account")
+            Some("wrong_password")
         );
         assert_eq!(
             authenticate(&c, "A@B.co", "wrong")?.err(),

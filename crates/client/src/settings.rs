@@ -300,7 +300,7 @@ impl Preferences {
         prefs
     }
 
-    fn save(&self) {
+    pub fn save(&self) {
         let Some(dir) = support_dir() else { return };
         let result = std::fs::create_dir_all(&dir).and_then(|_| {
             let tmp = dir.join("settings.tmp");
@@ -514,9 +514,15 @@ impl Game {
         let control = self.settings.board.control_at(mouse);
         let listening_here =
             matches!(self.settings.pending, Some(Pending::Listen(i)) if control == Some(Bind(i)));
-        if (b.button != Button::Mouse(MouseButton::Left) || control.is_none() || listening_here)
-            && self.capture_binding(b)
+        let left = b.button == Button::Mouse(MouseButton::Left);
+        if (!left || listening_here) && self.capture_binding(b) {
+            return true;
+        }
+        if left
+            && control.is_none()
+            && let Some(Pending::Listen(_)) = self.settings.pending
         {
+            self.settings.pending = None;
             return true;
         }
         if !self.settings.over(mouse) {
@@ -547,6 +553,7 @@ impl Game {
             }
             Interface(percent) => {
                 prefs.interface = percent;
+                w.at = None;
                 self.save_settings();
             }
             Language(lang) => self.set_lang(lang),
@@ -722,7 +729,9 @@ impl Game {
                 let swap = matches!(w.pending, Some(Pending::Swap(a, b)) if i == a || i == b);
                 let lit = active || swap;
                 let ink = if lit { BRASS } else { CREAM };
-                p.text(&action_name(i), row + Vec2::Y * 4., PX, ink);
+                let name = action_name(i);
+                let px = p.ui.font.fit(&name, 98., PX);
+                p.text(&name, row + Vec2::Y * 4., px, ink);
                 let key = if active {
                     text("bind_listen").to_owned()
                 } else {
@@ -779,7 +788,7 @@ fn heading(p: &mut Panel<Control>, label: &str, at: Vec2, width: f32) {
     let s = text(label);
     p.text(s, at, PX, BRASS);
     let x = p.width(s) + 9.;
-    let line = Vec2::new(width - x, 1.);
+    let line = Vec2::new(width - x, p.pen.f.hairline());
     p.pen.fill(at + Vec2::new(x, 8.), line, BRASS_DARK);
 }
 

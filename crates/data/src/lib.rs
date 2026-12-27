@@ -348,6 +348,11 @@ fn drop_rate(rate: &str) -> Option<(u32, u32)> {
 }
 
 impl Monster {
+    /// Whether its blows reach one flying.
+    pub fn shoots(&self) -> bool {
+        self.reach > 2
+    }
+
     /// Bosses and guards never get displaced or tele-landed behind.
     pub fn immovable(&self) -> bool {
         self.boss || self.guard

@@ -272,8 +272,6 @@ footer {
 }
 
 button { cursor: pointer; }
-.offer { margin: 6px 0 10px; }
-.offer button { margin-top: 6px; }
 button:hover { filter: brightness(1.15); }
 .panel { overflow-wrap: break-word; }
 [role="alert"] { color: var(--crimson); font-weight: bold; }
@@ -385,6 +383,8 @@ th:last-child, td:last-child { text-align: right; }
 .sheet > p { display: none; margin: 0; text-align: center; }
 .sheet.failed > canvas { display: none; }
 .sheet.failed > p { display: block; }
+.sheet > .drawing { display: block; position: absolute; inset: 160px 0 auto; }
+.sheet:is(.drawn, .failed) > .drawing { display: none; }
 .sheet button {
   position: absolute;
   padding: 0;

@@ -25,6 +25,8 @@ pub struct Character {
     pub hair: u32,
     pub level: u32,
     pub subclasses: Subclasses,
+    #[serde(default)]
+    pub tree: Tree,
     pub worn: Vec<Option<Stack>>,
     pub alt: Vec<Option<Stack>>,
     pub alt_on: bool,
@@ -363,6 +365,9 @@ pub struct Hero {
     pub donated: u64,
     /// The day it last sent its free flower or kiss.
     pub gift_day: i64,
+    /// The map it came to the market from.
+    #[serde(skip)]
+    pub market_from: Option<MapId>,
     /// Unix milliseconds, or 0 when the timer is inactive.
     pub died_at: u64,
     pub shackled_until: u64,
@@ -387,6 +392,9 @@ pub struct Hero {
     pub tree: Tree,
 }
 
+/// How many days after its player asks a hero is deleted.
+pub const LEAVE_DAYS: u32 = 7;
+
 /// A hero as the hero select screen shows it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Brief {
@@ -395,6 +403,8 @@ pub struct Brief {
     pub profession: u8,
     pub level: u32,
     pub look: Look,
+    /// In how many days it is deleted, if its player asked for that.
+    pub leaves: Option<u32>,
 }
 
 /// The client's chat channels, by index.
@@ -535,7 +545,14 @@ impl Line {
         let mut with = self.with.iter();
         for (i, part) in line.split("%s").enumerate() {
             if i > 0 {
-                out.push_str(&with.next().map_or("%s".into(), Arg::say));
+                let word = with.next().map_or("%s".into(), Arg::say);
+                if data::lang() == data::Lang::En
+                    && out.ends_with(" a ")
+                    && word.starts_with(|c: char| "AEIOU".contains(c.to_ascii_uppercase()))
+                {
+                    out.insert(out.len() - 1, 'n');
+                }
+                out.push_str(&word);
             }
             out.push_str(part);
         }
@@ -917,6 +934,12 @@ pub enum Up {
     /// After `Down::Roster`: the heroes on two platforms trade places, either one perhaps
     /// empty.
     SwapPlatforms(u8, u8),
+    /// After `Down::Roster`: a hero not in the world is to be deleted in `LEAVE_DAYS`, or stays
+    /// after all.
+    Leave {
+        name: String,
+        leaves: bool,
+    },
     /// The hero set off for `cell`: a step, or a jump's landing.
     Move {
         cell: Cell,
@@ -971,6 +994,10 @@ pub enum Up {
     TradeOffer {
         slot: usize,
         cell: usize,
+    },
+    /// Takes what it holds back out of the trade.
+    TradeTake {
+        slot: usize,
     },
     TradeAgree(u64),
     TradeCancel,
@@ -1097,6 +1124,7 @@ pub struct Effects {
     pub debt: bool,
     pub clone: bool,
     pub shackled: bool,
+    pub protected: bool,
     /// It prays for Lucky Time, or stands by one who does.
     pub prays: bool,
     pub blessed: bool,
@@ -1124,6 +1152,7 @@ impl Effects {
             debt: st.buff(BLOOD_DEBT, now).is_some(),
             clone: st.buff(SHADOW_CLONE, now).is_some(),
             shackled: st.shackled(now),
+            protected: now < st.protected_until,
             prays: st.luck.prays(),
             blessed: st.luck.near(),
             life: 0,
@@ -1183,6 +1212,8 @@ pub struct WhisperDetails {
     pub id: u32,
     pub name: String,
     pub online: bool,
+    /// Whether there is such a hero.
+    pub known: bool,
     pub level: u32,
     pub body: u32,
     pub face: u16,
@@ -1395,6 +1426,12 @@ pub enum Down {
         stack: Stack,
         revision: u64,
     },
+    /// The stack at `cell` was taken back out.
+    TradeTaken {
+        mine: bool,
+        cell: usize,
+        revision: u64,
+    },
     TradeAgreed {
         mine: bool,
     },
@@ -1582,6 +1619,8 @@ pub enum Down {
         by: u32,
         bank: Bank,
     },
+    /// The warehouse slots that the account's heroes list in booths.
+    BankLocks(Vec<BankSlot>),
     BankClose,
     BoothOpen(BoothView),
     BoothClose,
@@ -1656,9 +1695,11 @@ pub enum Down {
     ArenaState(ArenaState),
     /// The damage each side of the hero's fight dealt, its own first.
     ArenaScore([u32; 2]),
-    /// The hero's fight is over: its arena points now, and by how much they changed.
+    /// The hero's fight is over: its arena points now, and by how much they changed. A drawn one
+    /// is neither won nor lost.
     ArenaResult {
         won: bool,
+        drawn: bool,
         points: u32,
         change: i32,
     },
