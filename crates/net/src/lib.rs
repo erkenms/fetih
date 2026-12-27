@@ -935,7 +935,7 @@ pub enum Up {
     /// empty.
     SwapPlatforms(u8, u8),
     /// After `Down::Roster`: a hero not in the world is to be deleted in `LEAVE_DAYS`, or stays
-    /// after all.
+    /// after all. Answered by the roster as it is now.
     Leave {
         name: String,
         leaves: bool,

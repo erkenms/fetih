@@ -7751,10 +7751,15 @@ impl Front {
                 }
             }
             Select(Leave(name, leaves)) => {
-                if let Some(lobby) = &mut self.lobby
-                    && let Err(e) = lobby.leave(&name, leaves)
-                {
-                    eprintln!("deleting a hero: {e:#}");
+                let Some(lobby) = &mut self.lobby else {
+                    return Ok(());
+                };
+                match lobby.leave(&name, leaves) {
+                    Ok(()) => {
+                        let heroes = lobby.heroes.clone();
+                        self.select().renew(heroes, &name);
+                    }
+                    Err(e) => self.dropped(&e, now),
                 }
             }
             Create(create::Outcome::Make {
@@ -7793,6 +7798,14 @@ impl Front {
         self.entering = Some(rx);
     }
 
+    /// The connection dropped: signs in again, or signs out.
+    fn dropped(&mut self, e: &anyhow::Error, now: f64) {
+        eprintln!("{e:#}");
+        self.forget_unsaved();
+        self.sign_out("cant_connect");
+        self.resume(now);
+    }
+
     /// The server's answer once it came: the game, its first screen over it, or why not on
     /// the screen the hero came from. A dropped connection signs in again, or signs out.
     fn entered(&mut self, now: f64) -> Result<Option<Game>> {
@@ -7822,12 +7835,7 @@ impl Front {
                     None => self.select().refused(&why, now),
                 }
             }
-            Answer::Dropped(e) => {
-                eprintln!("{e:#}");
-                self.forget_unsaved();
-                self.sign_out("cant_connect");
-                self.resume(now);
-            }
+            Answer::Dropped(e) => self.dropped(&e, now),
             Answer::Broken(e) => return Err(e),
         }
         Ok(None)
