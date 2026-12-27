@@ -7142,7 +7142,10 @@ impl Ui {
         };
         let keeps = ["145-", "174-", "whisper ", "141-", "268-", "456-"];
         if !keeps.iter().any(|k| key.starts_with(k))
-            && !matches!(key.as_str(), "0-145" | "0-141" | "0-456" | "130-1011")
+            && !matches!(
+                key.as_str(),
+                "0-145" | "0-141" | "0-456" | "130-1011" | "bank-rename"
+            )
         {
             self.chat_focus = ChatFocus::None;
         }

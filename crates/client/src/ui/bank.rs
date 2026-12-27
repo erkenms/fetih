@@ -222,7 +222,12 @@ impl Ui {
             self.draw_field(pen, key, Some(&input), self.chat_focus == focus);
         }
         if buying {
-            let ask = data::text("bank_buy").replace("%s", &data::number(net::TAB_PRICE));
+            let ask = if self.silver >= net::TAB_PRICE {
+                "bank_buy"
+            } else {
+                "bank_buy_stored"
+            };
+            let ask = data::text(ask).replace("%s", &data::number(net::TAB_PRICE));
             self.confirm(pen, "0-bank", &ask, ["bank-ok", "bank-cancel"]);
         }
     }
@@ -280,7 +285,14 @@ impl Ui {
                     self.bank_acts.push(BankAction::Tidy(tab));
                 }
             }
-            "bank-buy" => b.buying = !b.buying,
+            "bank-buy" => {
+                let short = b.data.silver.max(self.silver.into()) < net::TAB_PRICE.into();
+                b.buying = !b.buying && !short;
+                if short {
+                    let price = net::Arg::Number(net::TAB_PRICE);
+                    self.refuse(net::Line::new("bank_buy_short").with(price));
+                }
+            }
             "bank-cancel" => b.buying = false,
             "bank-ok" if b.buying => {
                 b.buying = false;
@@ -295,14 +307,16 @@ impl Ui {
                 } else {
                     b.data.silver.min(u32::MAX.into()) as u32
                 };
-                // Asking for more than there is moves it all.
                 let amount = b.amount.text.parse::<u64>().unwrap_or(0);
-                let amount = amount.min(has.into()) as u32;
                 if amount == 0 {
-                    let empty = b.amount.text.is_empty() || has > 0;
-                    self.refuse(if empty { "bank_amount" } else { "no_silver" });
-                    return;
+                    return self.refuse("bank_amount");
                 }
+                if amount > has.into() {
+                    // All there is, for the next press to move.
+                    b.amount.set(&has.to_string());
+                    return self.refuse(if deposit { "no_silver" } else { "bank_short" });
+                }
+                let amount = amount as u32;
                 self.bank_acts.push(if deposit {
                     BankAction::Deposit(amount)
                 } else {
