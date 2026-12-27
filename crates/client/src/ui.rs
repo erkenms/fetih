@@ -5326,6 +5326,7 @@ impl Ui {
             }
             let members = self.team.clone();
             let leader = self.team_is_leader();
+            let mut hovered = None;
             for (i, member) in members.iter().enumerate() {
                 let key = format!("141-{}", 1643 + i);
                 let Some(at) = self.at(&key) else { continue };
@@ -5346,14 +5347,18 @@ impl Ui {
                 }
                 self.touch(key, at, size, true);
                 if kit::inside(self.mouse, at, size) {
-                    let label = Vec2::new(self.font.width(&member.name, PX).ceil() + 8.0, PX + 8.0);
-                    let mut pos = at + Vec2::new(size.x + 4.0, (size.y - label.y) / 2.0);
-                    if pos.x + label.x > self.screen.x {
-                        pos.x = at.x - label.x - 4.0;
-                    }
-                    pen.inset(pos, label);
-                    pen.text(&self.font, &member.name, pos + 4.0, PX, WHITE);
+                    hovered = Some((&member.name, at, size));
                 }
+            }
+            // Over the portraits beside it.
+            if let Some((name, at, size)) = hovered {
+                let label = Vec2::new(self.font.width(name, PX).ceil() + 8.0, PX + 8.0);
+                let mut pos = at + Vec2::new(size.x + 4.0, (size.y - label.y) / 2.0);
+                if pos.x + label.x > self.screen.x {
+                    pos.x = at.x - label.x - 4.0;
+                }
+                pen.inset(pos, label);
+                pen.text(&self.font, name, pos + 4.0, PX, WHITE);
             }
             let (first, second) = match (members.is_empty(), leader) {
                 (true, _) => ("team_create", Some("team_join")),
