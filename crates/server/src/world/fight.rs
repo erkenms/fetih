@@ -212,6 +212,7 @@ impl Fighter {
         };
         self.next_swing = due + gap;
         self.next_cast = self.next_cast.max(now + free);
+        self.status.invisible_until = 0.0;
     }
 
     /// Its steed charges, spending `vigor`.
@@ -244,6 +245,7 @@ impl Fighter {
     fn chanted(&mut self, now: f64, sort: u32, root: f64) {
         self.next_cast = now + next_cast_ms(sort, root);
         self.next_swing = self.next_swing.max(now + root);
+        self.status.invisible_until = 0.0;
     }
 
     pub fn new(now: f64) -> Self {
@@ -2094,6 +2096,7 @@ impl World {
         let p = self.player(id);
         p.gesture = 0;
         p.fight.next_swing = now + FATAL_STRIKE_GAP_MS;
+        p.fight.status.invisible_until = 0.0;
         p.fight
             .struck
             .retain(|&(t, at)| t != target && now < at + FATAL_STRIKE_AGAIN_MS);
