@@ -1935,6 +1935,7 @@ impl World {
         if let Some((reach, share)) = self.fatal_strike(id, target, now)
             && near(reach)
         {
+            self.expose(id, now);
             return self.flash(id, target, at, share, now);
         }
         let mut inv = p.inv();
@@ -1976,6 +1977,7 @@ impl World {
         let p = self.player(id);
         p.gesture = 0;
         p.fight.swung(now, gap, free);
+        self.expose(id, now);
         if no_crop {
             self.dismount(id, rules::gear::FOUGHT_OFF_MS);
         }
@@ -2482,6 +2484,10 @@ impl World {
         // Paid for; what it turns on, on.
         let p = self.player(id);
         p.pay_for(skill_id, s, rank, now);
+        if s.sort != STATUS && !harmless(s) {
+            self.expose(id, now);
+        }
+        let p = self.player(id);
         if skill_id == SHADOW_STEP {
             let st = &mut p.fight.status;
             st.cool(skill_id, 0.0);
@@ -2759,6 +2765,17 @@ impl World {
         self.send_me(id);
     }
 
+    /// One who attacks can be hurt again at once.
+    fn expose(&mut self, id: u32, now: f64) {
+        let p = self.player(id);
+        if now < p.hero.protected_until as f64 {
+            p.hero.protected_until = 0;
+            p.fight.status.protected_until = 0.0;
+            self.refresh_look(id);
+            self.send_me(id);
+        }
+    }
+
     /// Spook and War Cry: riders whose steeds are of a lesser line than hero `id`'s fall off.
     fn scare(&mut self, id: u32, skill_id: u32, aim: Aim, now: f64) {
         let p = &self.players[&id];
@@ -2801,6 +2818,7 @@ impl World {
         };
         let p = self.player(id);
         p.start_cooldown(skill_id, s, rank, now);
+        self.expose(id, now);
         self.tell_watchers(id, cast_told(id, skill_id, level, aim));
         for q in scared {
             let target = &self.players[&q];
