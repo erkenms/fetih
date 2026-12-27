@@ -3766,7 +3766,7 @@ impl World {
         inv.spend(slot);
         let item = data::get().item(stack.id);
         if let Some(city) = item.and_then(|item| item.teleport) {
-            if p.jailed() || p.bout.is_some() {
+            if p.jailed() || p.bout.is_some() || p.fight.status.stunned(now) {
                 p.inventory();
                 p.notice("cannot_use");
                 return;
@@ -3898,6 +3898,11 @@ impl World {
         if p.dead() {
             return;
         }
+        let takes_back = !matches!(act, net::TreeAct::Raise(_));
+        if takes_back && (p.bout.is_some() || self.now() < p.fight.fights_until) {
+            p.notice("not_in_fight");
+            return;
+        }
         let profession = p.hero.profession;
         let tree = &data::get().tree;
         let mut t = p.hero.tree.clone();
@@ -3920,7 +3925,8 @@ impl World {
                 nodes.filter(|&node| had.rank(node) > 0).collect()
             }
         };
-        let mut skills = p.hero.skills.clone();
+        let had = p.hero.skills.clone();
+        let mut skills = had.clone();
         for node in changed {
             if let Some(kind) = rules::tree::skill_of(node) {
                 skills.retain(|&(k, _)| k != kind);
@@ -3930,6 +3936,16 @@ impl World {
             }
         }
         self.set_tree(id, t, skills);
+        let now = self.now();
+        let p = self.player(id);
+        let keeps = |&(kind, level): &(u32, usize)| {
+            (p.hero.skills.iter()).any(|&(k, l)| k == kind && l >= level)
+        };
+        if !had.iter().all(keeps) {
+            p.fight.status.unlearn(now);
+            self.refresh_look(id);
+            self.send_me(id);
+        }
     }
 
     fn set_tree(&mut self, id: u32, tree: net::Tree, skills: Vec<(u32, usize)>) {

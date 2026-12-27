@@ -350,6 +350,28 @@ impl Status {
         self.ult.take_if(|ult| ult.id == id);
     }
 
+    /// Ends what the hero's own skills left on it: one was unlearned.
+    pub fn unlearn(&mut self, now: f64) {
+        *self = Self {
+            strength: None,
+            buffs: Vec::new(),
+            ult: None,
+            lasting: Vec::new(),
+            epic: None,
+            shadow: None,
+            shield_block: None,
+            reflect: None,
+            invisible_until: 0.0,
+            fatal_strike_until: 0.0,
+            oblivion_until: 0.0,
+            fly_until: self.fly_until.min(now),
+            vortex_until: 0.0,
+            haste_until: 0.0,
+            flurry_until: 0.0,
+            ..std::mem::take(self)
+        };
+    }
+
     pub fn strength(&self, now: f64) -> Option<u32> {
         on(self.strength, now)
     }

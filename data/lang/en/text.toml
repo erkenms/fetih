@@ -16,6 +16,7 @@ cant_load_hero = "The character could not be loaded."
 
 # Told to one hero, in the system channel.
 cant_revive = "Your soul is shackled. You can't revive yet."
+not_in_fight = "You can't take skill points back in a fight."
 revive_button = "Revive"
 trade_done = "The trade is done."
 trade_cancelled = "The other player canceled the trade."
