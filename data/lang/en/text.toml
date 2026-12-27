@@ -92,7 +92,9 @@ promote_top = "You have reached the highest rank of your class. I have no higher
 promote_next = "The next rank: %s."
 promote_path = "Now you must choose your path. The Water Taoist heals and revives, the Fire Taoist burns the enemies. This choice is permanent."
 promote_level = "You must be at least level %s."
-promote_item = "You must bring me a %s."
+promote_item = "You must bring me 1 %s."
+promote_sure = "You are about to become a %s. This choice is permanent."
+level_reached = "You have reached level %s."
 promote_ready = "You are ready to get promoted."
 promote_do = "Promote me."
 promote_for = "Promote me for 1 %s."
@@ -102,6 +104,7 @@ promote_done = "Congratulations! Your new rank: %s."
 promote_points = "You received %s skill points."
 # The Quest window: what a rank gives, and the way to its master.
 quest_points = "%s skill points"
+quest_title = "Promotions"
 quest_go = "Go"
 # A sub-class master. The sub-class; what it gives; its study points and the hero's.
 join_offer = "I can take you on as a %s."

@@ -5405,7 +5405,7 @@ about = "[Sv. 70 Terfi] 70. seviyeye ulaştığında terfi için bu eşya gereki
 
 [moon_box]
 name = "AyKutusu"
-about = "110. seviyede terfi etmek için gerekli eşya."
+about = "110. seviyede terfi etmek için gerekli eşya. Her canavar kralı bir tane düşürür."
 
 [super_tortoise_gem]
 name = "SüperKaplumbağaCevheri"
@@ -5413,7 +5413,7 @@ about = "Market'teki Ethereal bununla ekipmanını kutsar."
 
 [meteor]
 name = "Meteor"
-about = "100. seviyede terfi etmek için gerekli eşya. Market'teki AşkTaşı boşanma için 3 tane ister."
+about = "100. seviyede terfi etmek için gerekli eşya. 40. seviyeden itibaren canavarlar düşürür. Market'teki AşkTaşı boşanma için 3 tane ister."
 
 [silver_coins]
 name = "Gümüş"
