@@ -848,6 +848,7 @@ pub struct World {
     pending: Vec<(f64, fight::Pending)>,
     /// What skills left on the ground.
     placed: Vec<fight::Placed>,
+    fires: Vec<fight::Fire>,
     next_placed: u32,
     /// When teams next hear how their members are.
     teams_due: f64,
@@ -945,6 +946,7 @@ impl World {
             rng: 0x2537,
             pending: Vec::new(),
             placed: Vec::new(),
+            fires: Vec::new(),
             next_placed: 0,
             teams_due: 0.0,
             fallen: HashMap::new(),

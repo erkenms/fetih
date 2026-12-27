@@ -1563,6 +1563,11 @@ pub enum Down {
     },
     /// Its blow not yet struck is called off.
     Unmarked(u32),
+    /// So many flames burn on it.
+    Flames {
+        on: Target,
+        count: u32,
+    },
     /// It is gone; `spent` if it did its work.
     Unplaced {
         id: u32,

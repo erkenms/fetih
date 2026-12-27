@@ -2,6 +2,7 @@
 //! what they leave on heroes and monsters. A client asks to swing or cast; what comes of it is
 //! worked out here and told to everyone who sees it.
 
+mod flames;
 mod marked;
 mod placed;
 
@@ -17,6 +18,7 @@ use rules::status::{Poison, Status, Ult};
 use rules::tree::Gifts;
 
 use super::{Player, World};
+pub(super) use flames::Fire;
 pub(super) use placed::Placed;
 
 /// What a client's clock may run ahead of the server's.
@@ -1675,7 +1677,10 @@ impl World {
                     st.give_buff(skill, share, now + lasts * scale);
                 }
             }
-            Cleanse => self.player(id).fight.cleanse(),
+            Cleanse => {
+                self.player(id).fight.cleanse();
+                self.put_out(id);
+            }
             Dare { share, secs } => {
                 self.player(id).fight.status.dared = Some((by, share, until(secs)))
             }
@@ -3403,6 +3408,9 @@ impl World {
             _ => {}
         }
         p.dirty = true;
+        if matches!(s.sort, SERENITY | DISPEL) {
+            self.put_out(by);
+        }
     }
 
     fn land_on(
@@ -3435,11 +3443,16 @@ impl World {
             return;
         }
         let hero = matches!(target, Target::Hero(_));
+        let eaten = if eats_flames(id) {
+            self.eat_flames(by, target)
+        } else {
+            0
+        };
         let marked = match target {
             Target::Hero(q) => self.players[&q].fight.status.black_spot_until,
             Target::Monster(m) => self.monsters[&m].marks.black_spot_until,
         } > now;
-        let impact = match s.sort {
+        let mut impact = match s.sort {
             STATUS if id == CHALLENGE => SkillImpact::Dare {
                 share: share.unwrap_or(0),
                 secs,
@@ -3477,8 +3490,18 @@ impl World {
                 sp.swing_scale,
             )),
         };
+        let mut worth = 0;
+        if let SkillImpact::Damage(damage) = &mut impact {
+            *damage = damage.saturating_add(eaten);
+            if lights_flames(id) {
+                worth = std::mem::replace(damage, flames::lit(*damage).max(1));
+            }
+        }
         if !self.impact(by, target, Some((id, sp.level)), impact, now) {
             return;
+        }
+        if worth > 0 {
+            self.light(by, target, 1, worth, now);
         }
         if matches!(id, FREEZING_ARROW | SNARE) {
             self.hold(by, target, (id, sp.level), secs, false, now);
@@ -3673,6 +3696,7 @@ impl World {
     pub(super) fn fight_tick(&mut self, now: f64) {
         self.land_due(now);
         self.placed_tick(now);
+        self.burn(now);
         let ids: Vec<u32> = self.players.keys().copied().collect();
         for id in ids {
             self.hero_tick(id, now);

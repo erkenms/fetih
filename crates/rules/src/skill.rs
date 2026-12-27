@@ -98,6 +98,9 @@ pub const SHADOW_STEP: u32 = 31010;
 pub const FLYING_KICK: u32 = 31011;
 pub const TUMBLE: u32 = 31012;
 pub const FLAME_STEP: u32 = 31013;
+const TORNADO: u32 = 1002;
+const FIRE_OF_HELL: u32 = 1165;
+const FIRE_METEOR: u32 = 1180;
 pub const TIDE: u32 = 31014;
 /// Its `Status::buffs` share is the life lost since.
 pub const BLOOD_DEBT: u32 = 31015;
@@ -401,6 +404,28 @@ pub fn replaces_blow(s: &data::Skill) -> bool {
 }
 
 pub const HERCULES: u32 = 1115;
+
+/// Whether it leaves a flame on whom it strikes: it does `LIT_SHARE` percent at once, and the
+/// flame `FLAME_SHARE` more of that every `BURN_MS`.
+pub fn lights_flames(id: u32) -> bool {
+    matches!(id, TORNADO | FIRE_OF_HELL | FLAME_STEP)
+}
+
+/// Whether it eats its caster's flames, each for `EATEN_SHARE` percent of what lit it: less than
+/// one that burns to its end.
+pub fn eats_flames(id: u32) -> bool {
+    matches!(id, FIRE_METEOR | HEAVEN_BLADE_ID)
+}
+
+/// The most flames a hero can have on one enemy.
+pub const FLAMES: u32 = 3;
+pub const BURN_MS: f64 = 1000.0;
+pub const FLAME_BITES: u32 = 6;
+pub const LIT_SHARE: u32 = 50;
+pub const FLAME_SHARE: u32 = 10;
+pub const EATEN_SHARE: u32 = 40;
+/// How many paces flames leap from one who died.
+pub const FLAME_LEAP: f32 = 4.0;
 
 /// Whether it reaches one flying: shot, thrown or cast, and no blow of the weapon it needs.
 pub fn reaches_up(s: &data::Skill) -> bool {
