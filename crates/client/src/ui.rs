@@ -3116,6 +3116,7 @@ impl Ui {
         let Some(at) = self.at("0-454") else { return };
         let size = self.size("0-454");
         self.control(pen, "0-454", false);
+        pen.fill(at, size, [0.0, 0.0, 0.0, 0.6]);
         let question = data::text("exit_question");
         let px = 17.;
         let x = ((size.x - self.font.width(question, px)) * 0.5).round();
@@ -3344,7 +3345,11 @@ impl Ui {
         let lift = if group == "menu" { ROW_STEP } else { 0.0 };
         let width = self.size("0-menu").x;
         // Where a narrow screen leaves the item bar no room by the mana orb, they all move left.
-        let last = self.bar_at().x - bar::ROW_GAP - width;
+        let last = if self.bar_lifted() {
+            f32::INFINITY
+        } else {
+            self.bar_at().x - bar::ROW_GAP - width
+        };
         let x = ((self.screen.x - width) / 2.0).min(last).floor();
         Vec2::new(x, self.screen.y - ROWS_BOTTOM - MENU_H - lift)
     }

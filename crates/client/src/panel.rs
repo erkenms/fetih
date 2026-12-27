@@ -648,7 +648,12 @@ impl<A: Copy + PartialEq> Panel<'_, '_, A> {
     }
 
     pub fn check(&mut self, label: &str, action: A, at: Vec2, on: bool) -> f32 {
-        self.option("metempsy_checkpic", 12.0, label, action, at, on)
+        let width = self.option("metempsy_checkpic", 12.0, label, action, at, on);
+        if !on {
+            self.pen
+                .outline(at + Vec2::Y * 3.0, Vec2::splat(12.0), BRASS);
+        }
+        width
     }
 
     fn option(

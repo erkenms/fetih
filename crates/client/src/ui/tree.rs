@@ -39,6 +39,7 @@ const FRAME_OFF: Vec2 = Vec2::new(1.0 / 64.0, 1.75 / 64.0);
 /// Clear of the status window on the left and the skill rows below.
 const LEFT: f32 = 215.0;
 const MARGIN: Vec2 = Vec2::new(15.0, 30.0);
+const MAP: f32 = 250.0;
 const BELOW: f32 = 140.0;
 const ZOOM: (f32, f32, f32) = (0.12, 0.5, 1.0);
 const PX: f32 = 13.0;
@@ -317,7 +318,9 @@ impl Ui {
 
     /// The window's place and size.
     fn tree_frame(&self) -> (Vec2, Vec2) {
-        let room = self.screen - Vec2::new(LEFT + MARGIN.x, MARGIN.y + BELOW);
+        // The minimap stays clear too, with the buttons beside it.
+        let right = if self.minimap_open { MAP } else { MARGIN.x };
+        let room = self.screen - Vec2::new(LEFT + right, MARGIN.y + BELOW);
         let size = room.min(WINDOW).max(Vec2::new(480.0, 320.0));
         let at = Vec2::new(LEFT + ((room.x - size.x) / 2.0).max(0.0), MARGIN.y);
         (at.round(), size.round())
