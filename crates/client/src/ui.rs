@@ -1627,8 +1627,8 @@ pub struct Trade {
 
 /// What the trade window asks of the server.
 pub enum TradeAct {
-    /// Agrees to trade with the hero who asked.
-    Accept(u32),
+    /// Whether it agrees to trade with the hero who asked.
+    Reply(u32, bool),
     Offer {
         slot: usize,
         cell: usize,
@@ -2273,7 +2273,11 @@ pub struct Ui {
     team_rules: net::TeamRules,
     team_requests: Vec<TeamRequest>,
     marry_request: Option<(u32, String)>,
-    trade_request: Option<(u32, String)>,
+    /// When the hero last struck, cast or was struck.
+    pub fought_at: f64,
+    trade_requests: Vec<(u32, String)>,
+    /// What was asked when a button under it was pressed.
+    asked: Option<(u8, u32)>,
     /// What the hero is asked about before it is gone: its bag slot and the shop it goes to,
     /// if not the ground.
     losing: Option<(usize, Stack, Option<u32>)>,
@@ -2594,7 +2598,9 @@ impl Ui {
             team_rules: net::TeamRules::default(),
             team_requests: Vec::new(),
             marry_request: None,
-            trade_request: None,
+            fought_at: f64::NEG_INFINITY,
+            trade_requests: Vec::new(),
+            asked: None,
             losing: None,
             dyeing: None,
             marry_acts: Vec::new(),
@@ -3802,7 +3808,7 @@ impl Ui {
             || self.nobility.page.take().is_some()
             || self.close_path()
             || self.gifts.picking.take().is_some()
-            || self.gifts.close()
+            || self.close_gifts()
             || self.arena.escape()
             || self.leave_npc()
             || self.leave_trade()
@@ -3822,13 +3828,19 @@ impl Ui {
             || std::mem::take(&mut self.bag));
     }
 
+    /// What the hero is asked, and who or what it is about.
+    fn asking(&self) -> Option<(u8, u32)> {
+        let losing = self.losing.as_ref().map(|&(slot, ..)| (0, slot as u32));
+        losing
+            .or_else(|| self.dyeing.as_ref().map(|&(slot, _)| (4, slot as u32)))
+            .or_else(|| self.marry_request.as_ref().map(|r| (1, r.0)))
+            .or_else(|| self.trade_requests.first().map(|r| (2, r.0)))
+            .or_else(|| self.team_requests.first().map(|r| (3, r.id)))
+    }
+
     /// Says No to what the hero is asked; false if it is asked nothing.
     fn answer_no(&mut self) -> bool {
-        let asked = self.losing.is_some()
-            || self.dyeing.is_some()
-            || self.marry_request.is_some()
-            || self.trade_request.is_some()
-            || !self.team_requests.is_empty();
+        let asked = self.asking().is_some();
         if asked {
             self.activate("456-1664");
         }
@@ -3848,7 +3860,7 @@ impl Ui {
             booth::WINDOW_KEY => self.leave_booth(),
             broadcast::WINDOW_KEY => std::mem::take(&mut self.broadcast.open),
             "0-212" => self.face.take().is_some(),
-            "0-gift" => self.gifts.close(),
+            "0-gift" => self.close_gifts(),
             "0-noble" => self.nobility.page.take().is_some(),
             "0-594" => std::mem::take(&mut self.subclass),
             "0-quest" => std::mem::take(&mut self.quest),
@@ -4600,7 +4612,7 @@ impl Ui {
 
     pub fn open_trade(&mut self, name: String, level: u32, revision: u64) {
         self.picking_trader = false;
-        self.trade_request = None;
+        self.trade_requests.clear();
         if !self.bag {
             self.bag = true;
             self.shop_bag = true;
@@ -5191,6 +5203,9 @@ impl Ui {
 
     pub fn team_request(&mut self, id: u32, name: String, invite: bool) {
         self.team_request_gone(id);
+        if self.pm.is_blacklisted(&name) {
+            return;
+        }
         self.team_requests.push(TeamRequest { id, name, invite });
         self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
@@ -5200,19 +5215,23 @@ impl Ui {
     }
 
     pub fn marry_request(&mut self, from: u32, name: String) {
+        if self.pm.is_blacklisted(&name) {
+            return;
+        }
         self.marry_request = Some((from, name));
         self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
 
     pub fn trade_request(&mut self, from: u32, name: String) {
         if !self.pm.is_blacklisted(&name) {
-            self.trade_request = Some((from, name));
+            self.trade_request_gone(from);
+            self.trade_requests.push((from, name));
             self.calls = self.calls.or(Some(UserAttentionType::Informational));
         }
     }
 
     pub fn trade_request_gone(&mut self, from: u32) {
-        self.trade_request.take_if(|(id, _)| *id == from);
+        self.trade_requests.retain(|&(id, _)| id != from);
     }
 
     pub fn marry_request_gone(&mut self, from: u32) {
@@ -5351,7 +5370,7 @@ impl Ui {
             Some((stack_name(*stack), "ask_dye"))
         } else if let Some((_, name)) = &self.marry_request {
             Some((name.clone(), "marry_request"))
-        } else if let Some((_, name)) = &self.trade_request {
+        } else if let Some((_, name)) = self.trade_requests.first() {
             Some((name.clone(), "trade_request"))
         } else {
             let request = self.team_requests.first();
@@ -7150,6 +7169,7 @@ impl Ui {
             }
             return Hit::Handled;
         }
+        self.asked = self.asking();
         self.down = Some(key.clone());
         if self.bar_press(&key) {
             return Hit::Handled;
@@ -7219,6 +7239,10 @@ impl Ui {
             && key != "357-1198"
             && self.hit(self.mouse) == Some(key)
         {
+            // Another question may have come up under the button.
+            if key.starts_with("456-") && self.asked != self.asking() {
+                return Hit::Handled;
+            }
             return self.activate(key);
         }
         if self.booth_drop() || self.bank_drop() {
@@ -7634,11 +7658,9 @@ impl Ui {
                     }
                 } else if let Some((id, _)) = self.marry_request.take() {
                     self.marry_acts.push((id, yes));
-                } else if let Some((id, _)) = self.trade_request.take() {
-                    self.trade_acts.push(match yes {
-                        true => TradeAct::Accept(id),
-                        false => TradeAct::Cancel,
-                    });
+                } else if !self.trade_requests.is_empty() {
+                    let (id, _) = self.trade_requests.remove(0);
+                    self.trade_acts.push(TradeAct::Reply(id, yes));
                 } else if !self.team_requests.is_empty() {
                     let id = self.team_requests.remove(0).id;
                     self.team_acts.push(match yes {
