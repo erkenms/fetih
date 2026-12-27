@@ -32,6 +32,21 @@ Far away and never still. With knives in hand, an assassin.
 - **PoisonousArrows**: With a bow: your arrows have a 10-18% chance to poison the target, taking 2% of its current HP every 2 seconds, 7-15 times.
 - **KineticSpark**: With a knife: your blows have a 15-35% chance to leap to 4-6 more enemies, 20% weaker each time.
 
+## Want
+
+**How far away are you?** With knives: **where do your knives lie?**
+
+| | Q | W | E | R | D | F |
+|---|---|---|---|---|---|---|
+| Bow | RapidFire | ScatterFire | StarArrow | ArrowRain | Snare | Fly |
+| Knives | MortalWound | BlisteringWave | Tumble | BladeFlurry | Recall | DaggerStorm |
+
+- **A bow likes distance.** An arrow does its full damage from 8 cells on and about two thirds beside the enemy. So every step of a monster towards her is a loss, and StarArrow and Snare win it back.
+- **Fly** moves from T to F. Plain blows still can't reach her, but marked ones can, and she cannot jump in the air. It is a breath, not a place to live.
+- **FreezingArrow goes.** Snare already holds, and a trap laid before the fight is the better idea.
+- **Knives stay on the ground where they land.** Recall cuts all that stands between them and her, so she throws, rolls to the other side and calls. Tumble comes to E, where every class has its dash. DaggerStorm leaves its daggers on the ground too.
+- The answer to her: come near the bow; stand beside the knives, not between.
+
 ## Weak
 
 Most monsters only strike from near, so a flying archer is safe from a whole camp. The new marked blows must reach the air, or at least some must.

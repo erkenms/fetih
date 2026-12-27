@@ -25,9 +25,28 @@ What a hero does. For monsters, see `monsters.md`.
 
 ## Want
 
-**Six keys: Q, W, E, R, D, F.** T goes away, because seven are too many to play well. Each class, and each path or weapon that has a set of its own, gives up one skill. It need not be the one on T: keep what is loved and what is fun, move it, and let the weakest go.
+**Six keys: Q, W, E, R, D, F.** T goes away, because seven are too many to play well. The skill that goes need not be the one on T: what is loved and fun moves, and the weakest goes. The tree already gives the points of a removed skill back.
 
 **A skill is a decision, not a number.** Two skills that differ only in damage, size and picture are one skill. Each should ask something of the player (when, where, on whom, after what) and give the enemy an answer to it. The skills of a class should speak to each other, so that a good player does more than press what is ready. A class is known by how it plays, even with its colours taken away.
+
+Each class asks its player one question that no other asks. Its page has the six keys and what goes:
+
+| Class | The question | What it plays with |
+|---|---|---|
+| Trojan | How long do you dare to stay? | His own life |
+| Warrior | Where do you stand, and when do you hold? | The enemy's blow |
+| Archer, bow | How far away are you? | Distance |
+| Archer, knives | Where do your knives lie? | The way between |
+| Ninja | Whom, and how do you get out? | The way back |
+| Monk | Where do you put them? | The enemies' bodies |
+| Pirate | What did you prepare? | What he set down |
+| Fire taoist | When do you stop feeding it? | Time |
+| Water taoist | Where does the water lie? | The ground |
+
+- All have their dash on E, so the hand that learned one class can play another.
+- Each has one new thing at most. The known skills keep their names, their pictures and their feeling.
+- If a class needs its question explained, the design is wrong: it must be found by playing.
+- **Alone too.** Whatever a class does for friends must also be worth its key alone in a camp.
 
 **It must look and sound as good as it plays,** in the style of this game, and what the hero does must be what the hero is seen and heard to do.
 

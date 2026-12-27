@@ -34,6 +34,20 @@ Two weapons, in the middle of everything, always moving.
 - **BreathFocus**: A skill that misses has a 50-70% chance to give back half its mana.
 - **MortalStrike**: While SuperCyclone lasts, your blows have a 25-45% chance to strike all enemies in front of you for 200-300% damage.
 
+## Want
+
+**How long do you dare to stay?** His life goes down and up like breath. He is strongest when he is hurt and does not leave.
+
+| Q | W | E | R | D | F |
+|---|---|---|---|---|---|
+| FastBlade, ScentSword (FatalCross) | Cyclone | DragonWhirl | SuperCyclone | Hercules (TwilightDance) | BloodDebt |
+
+- **BloodDebt is the heart.** For 4 seconds he remembers what he loses, then strikes all around him with it, and now also gets a part of it back for each enemy struck, up to a limit. In a camp he opens it just before the great blow, not after. Paid among many it saves him; paid alone it is lost.
+- **Hercules** moves from T to D and stays the plain, loved spin.
+- **SpiritHealing goes.** It was BloodDebt without the risk.
+- Cyclone stays as old players know it.
+- The answer to him: go away while he remembers, or kill him with one blow.
+
 ## Weak
 
 SpiritHealing and BloodDebt are nearly one idea: both look back at 4 seconds of lost life. Cyclone and SuperCyclone both give speed. FastBlade and ScentSword are also twins, but they are the heart of this game for old players, and they stay.

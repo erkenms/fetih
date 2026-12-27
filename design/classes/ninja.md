@@ -28,6 +28,22 @@ Out of nowhere, a wound, and gone.
 - **FatalSpin**: While FatalStrike lasts, your blows have a 25-45% chance to strike all enemies within 7 paces for 200-300% damage.
 - **GapingWounds**: Your blows have a 30% chance to take 10-18% of the enemy's HP, twice the chance with SuperTwofoldBlade.
 
+## Want
+
+**Whom, and how do you get out?** In, one wound, and gone before the answer comes.
+
+| | Q | W | E | R | D | F |
+|---|---|---|---|---|---|---|
+| Katanas | TwofoldBlades | ToxicFog | ShadowStep | FatalStrike | ShadowClone | ShurikenVortex |
+| Scythe | BloodyScythe | ToxicFog | ShadowStep | FatalStrike | MortalDrag | ShurikenVortex |
+
+- **ShadowStep is the heart** and moves to E. The way back is the skill: strike, wait for the red, and be where you were.
+- **From behind it hurts more.** After a ShadowStep through an enemy the next TwofoldBlades within 2 seconds opens GapingWounds for sure. So the wound is earned, not a lucky 30% on every blow. On kings and in the tower it takes at most as much as three of her good blows.
+- **The scythe is for many**: MortalDrag brings one into the fog, BloodyScythe turns among them.
+- **PoisonStar goes.** It worked only on players. ToxicFog now does its work: who stands in it can't drink.
+- ShurikenVortex moves from T to F.
+- The answer to her: remember where the shadow stands, and wait there.
+
 ## Weak
 
 PoisonStar works only on players, so while hunting with katanas E is an empty key. GapingWounds on a king or in the tower may be far too strong: 10-18% of life with a 30% chance.

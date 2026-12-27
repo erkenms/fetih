@@ -29,6 +29,20 @@ Rapier and pistol: one skill makes the next one ready.
 - **Boom**: With a hammer: a 10-22% chance to stun the target for 2 seconds.
 - **BlackSpot**: Your blows have a 20-40% chance to put a Black Spot on an enemy for 8-12 seconds.
 
+## Want
+
+**What did you prepare?** The pirate lays the fight out first and then sets it off.
+
+| Q | W | E | R | D | F |
+|---|---|---|---|---|---|
+| EagleEye | GaleBomb | BladeTempest | With a rapier CannonBarrage, with a pistol Blackbeard'sRage | Kraken'sRevenge | PowderKeg |
+
+- **The chain stays as it is.** It is the best design we have; learn from it, do not mend it.
+- **Two weapons, two distances.** Q on an enemy within 2 paces is a thrust of the rapier, if he holds one: the same damage and the same chain, but it looks and sounds like steel. Farther away it is the pistol.
+- **The bomb serves the keg.** GaleBomb throws enemies towards the keg if one stands near, else away. So: keg, bomb, shot.
+- **ScurvyBomb goes.** It tired enemies when the game had stamina; now it is one more area.
+- The answer to him: strike before he is ready, or leave the keg's side.
+
 ## Weak
 
 A pirate should fight with both weapons, by distance: the rapier near, the pistol far. Now the pistol is also used on an enemy who stands close, where it looks and sounds wrong. The keg is the best idea here: something set down first and used later.

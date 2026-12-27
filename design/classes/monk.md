@@ -26,6 +26,21 @@ Kicks, palms, and help for a friend.
 - **TripleAttack**: With prayer beads: 40-60% chance to strike monsters 3 times in a row, or a 1/3 chance against players.
 - **Celestial**: With a scepter: a 45-57% chance to cause 125-165% damage to a target.
 
+## Want
+
+**Where do you put them?** His enemies are his weapon. He throws, pulls and lines them up; a body that hits another hurts both.
+
+| Q | W | E | R | D | F |
+|---|---|---|---|---|---|
+| RadiantPalm | Serenity | FlyingKick | Oblivion | CripplingPalm | WhirlwindKick |
+
+- **Bodies strike bodies.** An enemy he kicks or pulls into another, or into a wall, takes 60% more, and the one it hits takes as much and falls. No other class has this. The big ones (aides, kings) are the wall, and are not thrown.
+- **So the order matters**: pull one in, kick it back into the rest, and send the palm down the line they now stand in.
+- **FlyingKick** moves to E: his dash. Towards a friend it is a shield, as now.
+- **Serenity gives to the team again.** Old players loved his auras. It also frees the friends within 6 paces, and holds off ailments from all of them for 3 seconds.
+- **SoulShackle leaves its key.** A hero that a monk fells is shackled for some seconds, without a key. While hunting the key did nothing.
+- The answer to him: do not stand beside your friends.
+
 ## Weak
 
 SoulShackle does nothing while hunting or in the tower. The original monk was loved for the auras he gave his team; now he has none.

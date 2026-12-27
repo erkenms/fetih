@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: How every class should play
+
+- Nothing changes for a player yet. Each class page now has a "Want": the one question the class asks its player, its six keys, what is new, what goes, and how an enemy answers it. All seven were written together, so that no two are alike; the table is in `systems/fighting.md`.
+- Each class gets one new thing at most, made from what it already has: flames that wait to be eaten, water that conducts, enemies thrown into enemies, a wound earned by a step through the enemy, a shield raised at the right moment, arrows that like distance.
+- What goes: SpiritHealing, FreezingArrow, PoisonStar, ScurvyBomb, FireCircle, AdvancedCure, Dispel, and Pervade and Invisibility from level 40. Each was a twin of another skill, or an empty key while hunting. SoulShackle works without a key.
+- Read from the skill tables and the code, not played. All numbers in it are guesses, for whoever builds the class to change.
+
 ## 2026-12-27: Making and choosing a hero
 
 Looked at the platforms, both pages of making a hero, and deleting one, as a new player.

@@ -6,9 +6,14 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 Nothing.
 
-## The skills, class by class (creative) [skills]
+## The skills, class by class (creative) [skills-CLASS]
 
-Read "Want" in `systems/fighting.md` and the class's page. Before the grounds below, because monsters are tuned against what heroes can do. First write how every class should play on its page, all of them together, so that no two are alike. Then build one class for each step, the weakest design first. T goes when the last class is done, or earlier if you find a clean way; saved heroes get back the points of what they lose.
+Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order: fire, water, monk, ninja, warrior, archer, trojan, pirate. Before the grounds below, because monsters are tuned against what heroes can do; but once fire and one fighter are done, the bandits may begin.
+
+- Build the one new thing first and play it. If it is not fun, change the page and say why.
+- Prove it alone against 7 bandits standing together, old beside new: seconds, life left, and frames. In a duel, check that the page's "answer to it" works.
+- Then the keys, the tree, the words of the skills, `class_info_…`, `class_about_…` and the page's "Now" table.
+- T goes from the game with the last class.
 
 ## 1. The first real ground: the bandits (creative) [bandits]
 

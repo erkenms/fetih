@@ -33,6 +33,20 @@ The wall. He goes first, stands longest and protects others.
 - **Boreas**: With a poleaxe: a 20-36% chance to deal 100-140% physical damage to targets in front of you.
 - **StrandedMonster**: With a halbert: a 20-36% chance to cause 130-150% damage to all targets in front of you within 3-5 paces.
 
+## Want
+
+**Where do you stand, and when do you hold?** He looks at the enemy's blow, not at his own. The marked blows of monsters are made for him.
+
+| Q | W | E | R | D | F |
+|---|---|---|---|---|---|
+| With a shield Dash, with a spear ViperFang, else FlyingMoon | With a shield ShieldBlock, else Reflect | ChargingVortex | Superman | Challenge | With a shield ShieldWall, else Roar |
+
+- **ShieldBlock is a moment, not a wait.** A blow that lands in its first half second is stopped whole, a marked one too, and Dash is ready again and stuns. Later it only blocks more, as now. This is the one class that may stay in the red.
+- **Shield or long weapon is a choice of how to play**: a shield holds and protects, a long weapon hurts more and gives the team Roar. With Perseverance he has both, and chooses for each key.
+- **Challenge** moves from T to D and turns a whole camp on him, not one monster. Against players it stays on one.
+- No skill goes: the two on F share it.
+- The answer to him: wait until the half second is over, or strike from behind the wall.
+
 ## Weak
 
 His long weapons all have nearly the same passive (20-36% to strike more enemies). The choice between them has little meaning. Superman no longer doubles the blow as old players remember; at its best it is 2.1 times.
