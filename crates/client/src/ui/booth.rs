@@ -1,6 +1,7 @@
 use super::*;
 use net::{
-    BOOTH_COLS as COLS, BOOTH_HAWK_LIMIT, BOOTH_ROWS as ROWS, BankSlot, BoothAction, BoothView,
+    BOOTH_COLS as COLS, BOOTH_HAWK_LIMIT, BOOTH_ROWS as ROWS, BankSlot, BoothAction, BoothEntry,
+    BoothView,
 };
 
 pub(super) const WINDOW_KEY: &str = "0-booth";
@@ -38,6 +39,8 @@ enum BoothPrompt {
         price: u32,
         low: bool,
     },
+    /// Putting up the first of `moved` again.
+    Moved,
     /// Packing up the hero's own stall.
     End,
 }
@@ -50,6 +53,8 @@ pub(super) struct BoothUi {
     pub drag: Option<(usize, Stack)>,
     drag_start: Option<Vec2>,
     prompt: Option<BoothPrompt>,
+    /// What of the last setup lies elsewhere now, and in which warehouse tab.
+    moved: Vec<(BoothEntry, Option<String>)>,
     grid: Vec2,
 }
 
@@ -134,8 +139,20 @@ impl Ui {
             drag: None,
             drag_start: None,
             prompt: None,
+            moved: Vec::new(),
             grid: Vec2::ZERO,
         });
+    }
+
+    /// Asks of each of the `moved` whether to put it up again.
+    pub fn booth_moved(&mut self, moved: Vec<(BoothEntry, Option<String>)>) {
+        if let Some(b) = self
+            .booth
+            .as_mut()
+            .filter(|b| b.visible && !moved.is_empty())
+        {
+            (b.moved, b.prompt) = (moved, Some(BoothPrompt::Moved));
+        }
     }
 
     pub(super) fn booth_start_window(&mut self, pen: &mut Pen) {
@@ -245,6 +262,7 @@ impl Ui {
             BoothPrompt::Add { .. } | BoothPrompt::Reprice { .. } => "booth-price-ok",
             BoothPrompt::Hawk => "booth-hawk-ok",
             BoothPrompt::Buy { .. } => "booth-buy-ok",
+            BoothPrompt::Moved => "booth-moved-ok",
             BoothPrompt::End => "booth-end-ok",
         });
     }
@@ -420,6 +438,19 @@ impl Ui {
                 let keys = ["booth-buy-ok", "booth-buy-cancel"];
                 self.question(pen, at + size * share, &ask, keys);
             }
+            Some(BoothPrompt::Moved) => {
+                let (entry, tab) = &self.booth.as_ref().unwrap().moved[0];
+                let place = match tab {
+                    Some(tab) => format!("{}, {tab}", data::text("bank")),
+                    None => data::text("bind_inventory").into(),
+                };
+                let ask = data::text("booth_moved")
+                    .replacen("%s", &stack_name(entry.stack.into()), 1)
+                    .replacen("%s", &data::number(entry.price), 1)
+                    .replacen("%s", &place, 1);
+                let keys = ["booth-moved-ok", "booth-moved-cancel"];
+                self.question(pen, at + size * 0.5, &ask, keys);
+            }
             Some(BoothPrompt::End) | None => {}
         }
     }
@@ -550,6 +581,24 @@ impl Ui {
                 }
                 b.price = TextInput::new(PRICE_LETTERS);
                 self.chat_focus = ChatFocus::None;
+            }
+            "booth-moved-ok" | "booth-moved-cancel" => {
+                let (entry, _) = b.moved.remove(0);
+                b.prompt = (!b.moved.is_empty()).then_some(BoothPrompt::Moved);
+                if key == "booth-moved-ok" {
+                    let BoothEntry {
+                        cell,
+                        source,
+                        stack,
+                        price,
+                    } = entry;
+                    self.booth_acts.push(BoothAction::Add {
+                        cell,
+                        source,
+                        stack,
+                        price,
+                    });
+                }
             }
             "booth-buy-ok" => {
                 if let Some(BoothPrompt::Buy {
