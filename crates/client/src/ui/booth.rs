@@ -28,11 +28,13 @@ enum BoothPrompt {
     Reprice { cell: usize, stack: Stack },
     /// Editing the overhead hawk/cry-out message.
     Hawk,
-    /// Visitor confirming purchase of an item.
+    /// Visitor confirming purchase of an item, asked `low` in the window or high: away from the
+    /// click on the item.
     Buy {
         cell: usize,
         stack: Stack,
         price: u32,
+        low: bool,
     },
     /// Packing up the hero's own stall.
     End,
@@ -74,6 +76,26 @@ impl Ui {
         {
             b.data = data;
             b.visible = true;
+            let listed = |cell, stack: Stack, price: Option<u32>| {
+                (b.data.items.iter()).any(|e| {
+                    e.cell == cell
+                        && Stack::from(e.stack) == stack
+                        && price.is_none_or(|price| e.price == price)
+                })
+            };
+            let stands = match b.prompt {
+                Some(BoothPrompt::Buy {
+                    cell, stack, price, ..
+                }) => listed(cell, stack, Some(price)),
+                Some(BoothPrompt::Reprice { cell, stack }) => listed(cell, stack, None),
+                _ => true,
+            };
+            if !stands {
+                if !b.data.mine {
+                    self.refuse("booth_changed");
+                }
+                self.cancel_booth_prompt();
+            }
             return;
         }
         // From one stall straight to the next, the bag stays the stall's to close.
@@ -343,12 +365,15 @@ impl Ui {
                 let title = data::text("booth_hawk");
                 self.booth_prompt(pen, (at, size), title, field);
             }
-            Some(BoothPrompt::Buy { stack, price, .. }) => {
-                let item_name = data::get().item(stack.id).map_or("", |i| i.name.as_str());
-                let ask = data::text("booth_buy").replace("%s", item_name);
-                // Replace second %s with price.
-                let ask = ask.replacen("%s", &data::number(price), 1);
-                self.confirm(pen, WINDOW_KEY, &ask, ["booth-buy-ok", "booth-buy-cancel"]);
+            Some(BoothPrompt::Buy {
+                stack, price, low, ..
+            }) => {
+                let ask = data::text("booth_buy")
+                    .replacen("%s", &stack_name(stack), 1)
+                    .replacen("%s", &data::number(price), 1);
+                let share = Vec2::new(0.5, if low { 0.75 } else { 0.25 });
+                let keys = ["booth-buy-ok", "booth-buy-cancel"];
+                self.question(pen, at + size * share, &ask, keys);
             }
             Some(BoothPrompt::End) | None => {}
         }
@@ -409,6 +434,7 @@ impl Ui {
                         cell,
                         stack,
                         price: entry.price,
+                        low: self.mouse.y < b.grid.y + GRID * ROWS as f32 / 2.0,
                     });
                 }
             }
@@ -480,7 +506,10 @@ impl Ui {
                 self.chat_focus = ChatFocus::None;
             }
             "booth-buy-ok" => {
-                if let Some(BoothPrompt::Buy { cell, stack, price }) = b.prompt.take() {
+                if let Some(BoothPrompt::Buy {
+                    cell, stack, price, ..
+                }) = b.prompt.take()
+                {
                     self.booth_acts.push(BoothAction::Buy {
                         owner: b.data.owner,
                         cell,
