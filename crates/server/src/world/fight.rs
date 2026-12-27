@@ -1484,7 +1484,7 @@ impl World {
         }
         let displaces = matches!(impact, Displace { .. });
         if matches!(impact, Heal(_) | Buff { .. } | Cleanse) {
-            if q.dead() && !matches!(impact, Cleanse) {
+            if q.dead() || self.opposed(by, id) {
                 return false;
             }
         } else {
@@ -2824,7 +2824,8 @@ impl World {
         let p = &self.players[&id];
         let another = matches!(aim, Aim::Role(Target::Hero(q))
             if q != id && p.heroes.contains(&q) && self.alive(Target::Hero(q)));
-        let friend = if another { aim } else { Aim::Me };
+        let friend = another && !matches!(aim, Aim::Role(Target::Hero(q)) if self.opposed(id, q));
+        let friend = friend.then_some(aim);
         let hostile = || match aim {
             Aim::Role(t) => self.hostile(id, t, now).then_some(aim),
             _ => None,
@@ -2845,15 +2846,15 @@ impl World {
             FLURRY | VORTEX | SERENITY | SHIELD_BLOCK | OBLIVION | WHIRLWIND_KICK | WARCRY_SORT
             | OWN => Some(Aim::Me),
             ATTACK if s.kind == EAGLE_EYE && self.aims_at_keg(id, aim) => Some(aim),
-            HEAL | DISPEL => Some(friend),
+            HEAL | DISPEL => friend.or(Some(Aim::Me)),
             SPOOK_SORT => another.then_some(aim),
-            STATUS if for_friends(s.kind) => Some(friend),
+            STATUS if for_friends(s.kind) => friend.or(Some(Aim::Me)),
             STATUS if s.kind == POISON_STAR => {
                 hostile().filter(|aim| matches!(aim, Aim::Role(Target::Hero(_))))
             }
             STATUS if s.target == 0 => hostile(),
             STATUS => Some(Aim::Me),
-            LEAP_KICK => hostile().or_else(|| another.then_some(aim)),
+            LEAP_KICK => hostile().or(friend),
             WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | STEP | SKILL_SHOT | REAP
             | MORTAL_DRAG | WALL => hostile().or_else(ground),
             FAN | FOG | STORM | DANCE | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB
