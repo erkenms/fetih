@@ -2273,6 +2273,8 @@ pub struct Ui {
     team_rules: net::TeamRules,
     team_requests: Vec<TeamRequest>,
     marry_request: Option<(u32, String)>,
+    /// When the hero last struck, cast or was struck.
+    pub fought_at: f64,
     trade_request: Option<(u32, String)>,
     /// What the hero is asked about before it is gone: its bag slot and the shop it goes to,
     /// if not the ground.
@@ -2592,6 +2594,7 @@ impl Ui {
             team_rules: net::TeamRules::default(),
             team_requests: Vec::new(),
             marry_request: None,
+            fought_at: f64::NEG_INFINITY,
             trade_request: None,
             losing: None,
             marry_acts: Vec::new(),
@@ -3799,7 +3802,7 @@ impl Ui {
             || self.nobility.page.take().is_some()
             || self.close_path()
             || self.gifts.picking.take().is_some()
-            || self.gifts.close()
+            || self.close_gifts()
             || self.arena.escape()
             || self.leave_npc()
             || self.leave_trade()
@@ -3844,7 +3847,7 @@ impl Ui {
             booth::WINDOW_KEY => self.leave_booth(),
             broadcast::WINDOW_KEY => std::mem::take(&mut self.broadcast.open),
             "0-212" => self.face.take().is_some(),
-            "0-gift" => self.gifts.close(),
+            "0-gift" => self.close_gifts(),
             "0-noble" => self.nobility.page.take().is_some(),
             "0-594" => std::mem::take(&mut self.subclass),
             "0-quest" => std::mem::take(&mut self.quest),
@@ -5177,6 +5180,9 @@ impl Ui {
 
     pub fn team_request(&mut self, id: u32, name: String, invite: bool) {
         self.team_request_gone(id);
+        if self.pm.is_blacklisted(&name) {
+            return;
+        }
         self.team_requests.push(TeamRequest { id, name, invite });
         self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
@@ -5186,6 +5192,9 @@ impl Ui {
     }
 
     pub fn marry_request(&mut self, from: u32, name: String) {
+        if self.pm.is_blacklisted(&name) {
+            return;
+        }
         self.marry_request = Some((from, name));
         self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
