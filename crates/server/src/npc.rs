@@ -262,11 +262,25 @@ fn handler(npc: &'static data::Npc) -> Handler {
     })
 }
 
+/// How many PK points the hero has, below how many it is helped, and how long that takes.
+fn pk_too_high(hero: &Hero, limit: u32) -> Line {
+    let jailed = hero.map.key() == "jail";
+    let minutes = rules::pk::minutes_below(hero.pk_points, limit, jailed);
+    Line::new("pk_too_high")
+        .with(Arg::Number(hero.pk_points))
+        .with(Arg::Number(limit))
+        .with(Arg::Number(minutes))
+}
+
 fn teleport(spec: &data::Teleporter, hero: &Hero, option: u8) -> Reply {
+    let limit = spec.pk_below.filter(|&limit| hero.pk_points >= limit);
     let Some(chosen) = usize::from(option).checked_sub(1) else {
         let mut dialog = DialogBuilder::new();
         for line in &spec.text {
             dialog = dialog.text(line.as_str());
+        }
+        if let Some(limit) = limit {
+            dialog = dialog.text(pk_too_high(hero, limit));
         }
         for (id, (to, _)) in (1..).zip(&spec.destinations) {
             dialog = dialog.option(id, to.as_str());
@@ -276,8 +290,8 @@ fn teleport(spec: &data::Teleporter, hero: &Hero, option: u8) -> Reply {
     let Some((_, to)) = spec.destinations.get(chosen) else {
         return Reply::Close;
     };
-    if let Some(limit) = spec.pk_below.filter(|&limit| hero.pk_points >= limit) {
-        return Reply::Show(told(Line::new("pk_too_high").with(Arg::Number(limit))));
+    if let Some(limit) = limit {
+        return Reply::Show(told(pk_too_high(hero, limit)));
     }
     if hero.silver < spec.fare {
         let fare = Arg::Number(spec.fare);

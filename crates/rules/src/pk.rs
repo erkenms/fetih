@@ -44,6 +44,13 @@ pub const DECAY_MS: f64 = 6.0 * 60_000.0;
 pub const DECAY: u32 = 1;
 pub const JAIL_DECAY: u32 = 3;
 
+/// Minutes online until a hero with so many PK points has fewer than `limit`, in jail or out.
+pub fn minutes_below(points: u32, limit: u32, jailed: bool) -> u32 {
+    let each = if jailed { JAIL_DECAY } else { DECAY };
+    let over = (points + 1).saturating_sub(limit);
+    over.div_ceil(each) * (DECAY_MS / 60_000.0) as u32
+}
+
 /// What others know of a hero's crimes: its PK points, and whether its name is blue.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Infamy {

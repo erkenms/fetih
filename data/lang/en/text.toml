@@ -103,7 +103,11 @@ system_tag = "[System]"
 # NPCs.
 fare_missing = "Sorry, you do not have %s silver."
 understood = "I see."
-pk_too_high = "You have %s or more PK points; I can't help you."
+pk_too_high = "You have %s PK points. I can only help you below %s, which takes about %s more minutes in the game."
+killed_by = "%s killed you."
+pk_earned = "You killed %s: +%s PK points, %s in all."
+jailed = "Your name is black, so you are in jail. You have %s PK points. Below %s, in about %s minutes in the game, the Warden lets you out."
+jail_over = "You have fewer than 100 PK points now. The Warden will let you out."
 # A class master. Its class; the hero's rank; the next rank, its level and item.
 promote_other = "I only promote the %s class. You can find your own master in this hall."
 promote_rank = "Your rank: %s."
