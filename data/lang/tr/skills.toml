@@ -294,7 +294,7 @@ about = "{range} adım içindeki tüm düşmanlara saldırırsın. B-Saldırı: 
 
 [fire_meteor]
 name = "AteşMeteoru"
-about = "{distance} adıma kadar uzaktaki bir düşmana meteor düşer. B-Saldırı: +{power}."
+about = "{distance} adıma kadar uzaktaki bir düşmana meteor düşer. B-Saldırı: +{power}. Düşmandaki alevlerini yutar ve her biri için daha çok hasar verir."
 
 [fire_circle]
 name = "AteşÇemberi"
@@ -302,7 +302,7 @@ about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara saldırırs
 
 [tornado]
 name = "Hortum"
-about = "{distance} adım giden bir hortum gönderirsin; yolundaki tüm düşmanlara çarpar. B-Saldırı: +{power}."
+about = "{distance} adım giden bir hortum gönderirsin; yolundaki tüm düşmanlara çarpar ve her birinde bir alev bırakır. B-Saldırı: +{power}, yarısı hemen."
 
 [snow]
 name = "Kar"
@@ -310,7 +310,7 @@ about = "Pasif yetenek. Asa kuşanmalısın. %{percent} şansla {range} adım i�
 
 [heaven_blade]
 name = "CennetKılıcı"
-about = "Işıktan bir kılıç {distance} adıma kadar uzaktaki bir düşmana iner. Büyü Saldırısı: +{power}."
+about = "Işıktan bir kılıç {distance} adıma kadar uzaktaki bir düşmana iner. Büyü Saldırısı: +{power}. Düşmandaki alevlerini yutar ve her biri için daha çok hasar verir."
 
 [pervade]
 name = "Yayılım"
@@ -422,11 +422,11 @@ about = "{times} saniyeliğine bir fıçı bırakır. KartalGözü ya da bir bom
 
 [fire_of_hell]
 name = "CehennemAteşi"
-about = "{range} adım çevrendeki tüm düşmanları yakarsın. B-Saldırı: +{power}."
+about = "{range} adım çevrendeki tüm düşmanlara vurur, her birinde bir alev bırakırsın. B-Saldırı: +{power}, yarısı hemen. Alev 6 saniye yanar, bir düşmanda en çok 3 alev olur. Düşman ölünce alevler yanındakine sıçrar."
 
 [flame_step]
 name = "AlevAdımı"
-about = "Kaybolur, {distance} adıma kadar uzakta belirirsin. Ayrıldığın yer {times} saniye boyunca yanar ve her saniye {range} adım içindeki tüm düşmanlara vurur. B-Saldırı: +{power}."
+about = "Kaybolur, {distance} adıma kadar uzakta belirirsin. Ayrıldığın yer {times} saniye boyunca yanar ve her saniye {range} adım içindeki tüm düşmanlarda bir alev bırakır. B-Saldırı: +{power}, yarısı hemen."
 
 [tide]
 name = "Gelgit"

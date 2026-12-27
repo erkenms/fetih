@@ -25,13 +25,20 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
-| W | Tornado | Send a tornado 10-14 paces out: it strikes all enemies in its way. M-Attack: +180-380. | 7-5 s |
+| W | Tornado | Send a tornado 10-14 paces out: it strikes all enemies in its way and leaves a flame on each. M-Attack: +180-380. | 7-5 s |
 | W | FireCircle | Strike all enemies within 6 paces of a spot. M-Attack: +180-380. | 10-7 s |
 | R | Volcano | Strike all enemies within 9 paces of you. M-Attack: +500-1020. | 80-60 s |
-| R | HeavenBlade | A sword of light strikes an enemy up to 10-15 paces away. M-Attack: +900-1780. | 80-60 s |
-| T | FireMeteor | A meteor strikes an enemy up to 10-14 paces away. M-Attack: +420-820. | 14-10 s |
-| D | FireofHell | Burn all enemies within 4-6 paces of you. M-Attack: +260-540. | 10-7 s |
-| F | FlameStep | Vanish and appear up to 8 paces away. Where you stood burns for 3 seconds and strikes all enemies within 3 paces each second. M-Attack: +120-260. | 16-11 s |
+| R | HeavenBlade | A sword of light strikes an enemy up to 10-15 paces away and eats your flames on it. M-Attack: +900-1780. | 80-60 s |
+| T | FireMeteor | A meteor strikes an enemy up to 10-14 paces away and eats your flames on it. M-Attack: +420-820. | 14-10 s |
+| D | FireofHell | Strike all enemies within 4-6 paces of you and leave a flame on each. M-Attack: +260-540. | 10-7 s |
+| F | FlameStep | Vanish and appear up to 8 paces away. Where you stood burns for 3 seconds and leaves a flame each second on all enemies within 3 paces. M-Attack: +120-260. | 16-11 s |
+
+**Flames.** A spell that leaves a flame does half of its damage at once. Each flame then does a tenth of that spell's whole damage every second, for 6 seconds.
+
+- An enemy holds up to 3 flames of one taoist. A new one makes all of them burn 6 seconds again, as strongly as the strongest spell that lit them.
+- When a burning enemy dies, its flames leap to the nearest one within 4 paces.
+- FireMeteor and HeavenBlade eat them: each does 40% at once, where one left alone would do 60%.
+- Serenity and Dispel wash them off.
 
 ## Water
 
@@ -55,8 +62,8 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 |---|---|---|---|---|---|
 | Thunder | Tornado | FlameStep | HeavenBlade or Volcano | FireofHell | FireMeteor |
 
-- **Fire stays on whom it touched.** Tornado, FlameStep and FireofHell do about half of today's damage at once and set enemies alight: up to 3 flames, each burning for 6 seconds. A new flame begins the time again. When a burning enemy dies, its flames leap to the nearest one within 4 paces.
-- **FireMeteor and HeavenBlade eat the flames** of the one they strike, and do more for each. An eaten flame does less than one that burns to its end, but at once, and it does not spread. So burning is for a camp, eating for a kill or a duel.
+- **Fire stays on whom it touched**, spreads from the dead, and can be eaten: see "Flames" above. This is built; the keys are not.
+- **An eaten flame does not spread.** So burning is for a camp, eating for a kill or a duel.
 - A plain monster of her level must live through two fire skills, or no flame matters. Two fire taoists each have their own flames on an enemy.
 - Thunder does not burn. It is what to do while waiting.
 - **FireCircle and Pervade go**: they were one skill with FireofHell, which takes FireCircle's picture if it is the finer one.
@@ -77,7 +84,7 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 
 ## Weak
 
-Fire is the weakest design of all classes: nearly every skill is magic damage with another number and another picture, and the pictures look old in the wrong way. Only FlameStep asks for a decision.
+Fire's pictures look old in the wrong way. Tornado and FireofHell still ask little by themselves; what they leave behind must carry them. Volcano leaves no flame yet, and nobody has a reason to take it.
 
 A water taoist alone has only Thunder, Pervade and Tide to hurt with. With a daily hunt that everybody must do, that is a long evening. It must be able to clear a camp of its level alone, perhaps slower and safer than others. Fire has the opposite question: does anything live long enough to reach it?
 

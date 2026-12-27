@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The fire taoist's flames
+
+- Fire was one skill in many pictures. Now Tornado, FireofHell and FlameStep do half their damage at once and leave a flame, up to 3 on an enemy; the dead give theirs to the next enemy; FireMeteor and HeavenBlade eat them for more damage now but less in all. So the question is when to stop feeding the fire.
+- The flames are the original's own, from the ring of FlameStep, small on the enemy's legs, so that they can be counted.
+- A level 40 taoist with gear of her level fought 7 bandits together, the same keys with the old and the new game: both killed all 7 in one round of about 11 seconds and kept about half their life (488 and 479). So she plays differently and is not stronger. In a longer fight the last bandits died by leaping flames alone.
+- Traced on the server: every bite, eating (2 flames), washing off with Serenity, flames on a player, and never more than 3. A first form gave one enemy two fires from one taoist; that is mended.
+- Not checked: Dispel, two fire taoists on one enemy, and high levels. A player who comes near sees flames lit before only when they change.
+
 ## 2026-12-28: How every class should play
 
 - Nothing changes for a player yet. Each class page now has a "Want": the one question the class asks its player, its six keys, what is new, what goes, and how an enemy answers it. All seven were written together, so that no two are alike; the table is in `systems/fighting.md`.
