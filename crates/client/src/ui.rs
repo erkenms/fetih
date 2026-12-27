@@ -2296,6 +2296,7 @@ pub struct Ui {
     trade_requests: Vec<(u32, String)>,
     /// What was asked when a button under it was pressed.
     asked: Option<(u8, u32)>,
+    pub bank_locks: Vec<net::BankSlot>,
     /// What the hero is asked about before it is gone: its bag slot and the shop it goes to,
     /// if not the ground.
     losing: Option<(usize, Stack, Option<u32>)>,
@@ -2616,6 +2617,7 @@ impl Ui {
             marry_request: None,
             trade_requests: Vec::new(),
             asked: None,
+            bank_locks: Vec::new(),
             losing: None,
             marry_acts: Vec::new(),
             pm: pm::PmUi::new(),
