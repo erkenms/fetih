@@ -94,8 +94,9 @@ fn words(n: &data::Node) -> String {
     plain(&words)
 }
 
-/// Words as a search compares them: `Rapid Fire` finds RapidFire.
+/// Words as a search compares them: `Rapid Fire` finds RapidFire, `isabet` finds İsabet.
 fn plain(words: &str) -> String {
+    let words = words.replace(['İ', 'I', 'ı'], "i");
     words.to_lowercase().replace(' ', "")
 }
 
