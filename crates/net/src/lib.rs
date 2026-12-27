@@ -972,6 +972,10 @@ pub enum Up {
         slot: usize,
         cell: usize,
     },
+    /// Takes what it holds back out of the trade.
+    TradeTake {
+        slot: usize,
+    },
     TradeAgree(u64),
     TradeCancel,
     /// Moves what is in one place to another, swapping.
@@ -1386,6 +1390,12 @@ pub enum Down {
         slot: Option<usize>,
         cell: usize,
         stack: Stack,
+        revision: u64,
+    },
+    /// The stack at `cell` was taken back out.
+    TradeTaken {
+        mine: bool,
+        cell: usize,
         revision: u64,
     },
     TradeAgreed {

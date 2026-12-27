@@ -1648,6 +1648,7 @@ pub enum TradeAct {
         slot: usize,
         cell: usize,
     },
+    Take(usize),
     Silver(u32),
     Agree(u64),
     Cancel,
@@ -4699,6 +4700,16 @@ impl Ui {
         self.trade_revised(revision);
     }
 
+    pub fn trade_taken(&mut self, mine: bool, cell: usize, revision: u64) {
+        let Some(t) = &mut self.trade else { return };
+        if mine {
+            t.offered.retain(|&(_, at)| at != cell);
+        } else {
+            t.theirs.retain(|&(at, _)| at != cell);
+        }
+        self.trade_revised(revision);
+    }
+
     pub fn trade_agreed(&mut self, mine: bool) {
         if let Some(t) = &mut self.trade {
             *(if mine {
@@ -4748,6 +4759,11 @@ impl Ui {
     }
 
     fn trade_item_under_mouse(&self) -> Option<Stack> {
+        self.traded_under_mouse().map(|(_, _, stack)| stack)
+    }
+
+    /// The trade grid under the mouse, and the cell and stack of the item there.
+    fn traded_under_mouse(&self) -> Option<(&str, usize, Stack)> {
         let key = self
             .hit(self.mouse)
             .filter(|k| matches!(*k, "137-1140" | "137-1141"))?;
@@ -4757,8 +4773,15 @@ impl Ui {
         self.trade_items(key).into_iter().find_map(|(cell, stack)| {
             rules::gear::footprint(cell, stack.id, columns, rows)?
                 .any(|c| c == under)
-                .then_some(stack)
+                .then_some((key, cell, stack))
         })
+    }
+
+    /// The bag slot of the hero's own offer under the mouse.
+    fn offer_under_mouse(&self) -> Option<usize> {
+        let (_, cell, _) = (self.traded_under_mouse()).filter(|t| t.0 == "137-1141")?;
+        let offered = &self.trade.as_ref()?.offered;
+        offered.iter().find(|o| o.1 == cell).map(|o| o.0)
     }
 
     /// `CDlgTrade` without its row of gems: the other's stacks on the left, the hero's on the right.
@@ -4815,8 +4838,9 @@ impl Ui {
                 self.grid_item(pen, stack, pos, true, false);
             }
         }
-        if let Some(from @ Spot::Bag(_)) = self.drag
+        if let Some(from @ Spot::Bag(slot)) = self.drag
             && !agreed
+            && !self.offered(slot)
             && self.hit(self.mouse) == Some("137-1141")
             && let (Some((cell, fits)), Some(stack)) = (self.trade_drop(from), self.inv.get(from))
             && let Some(grid) = self.at("137-1141")
@@ -7130,6 +7154,10 @@ impl Ui {
             self.chat_focus = field;
             return Hit::Handled;
         }
+        if let Some(slot) = self.offer_under_mouse() {
+            self.drag = Some(Spot::Bag(slot));
+            return Hit::Handled;
+        }
         if let Some(point) = self.minimap_point() {
             return Hit::Walk(point, Travel::Run);
         }
@@ -7227,6 +7255,14 @@ impl Ui {
         let Some(from) = self.drag.take() else {
             return Hit::Handled;
         };
+        if let Spot::Bag(i) = from
+            && self.offered(i)
+        {
+            if self.hit(self.mouse) != Some("137-1141") {
+                self.trade_acts.push(TradeAct::Take(i));
+            }
+            return Hit::Handled;
+        }
         if let (Spot::Bag(i), Some(hit)) = (from, self.hit(self.mouse))
             && let Some(shop) = &self.shop
             && (hit == "0-152" || hit.starts_with("shop "))
@@ -7415,6 +7451,10 @@ impl Ui {
     /// the bag.
     pub fn use_item(&mut self, hero: &Hero) -> Hit {
         if self.booth_right_click() || self.bank_right_click() {
+            return Hit::Click;
+        }
+        if let Some(slot) = self.offer_under_mouse() {
+            self.trade_acts.push(TradeAct::Take(slot));
             return Hit::Click;
         }
         if let Some(key) = self.hit(self.mouse).map(str::to_owned) {

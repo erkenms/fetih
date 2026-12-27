@@ -2571,10 +2571,17 @@ impl World {
     fn finish_trade(&mut self, a: u32, b: u32) {
         let heroes = match (self.traded(a, b), self.traded(b, a)) {
             (Ok(hero_a), Ok(hero_b)) if self.save_items(&[&hero_a, &hero_b]) => [hero_a, hero_b],
-            (Err(Some(why)), _) | (_, Err(Some(why))) => {
-                self.players[&a].notice(why);
-                self.players[&b].notice(why);
-                return self.cancel_trade(a);
+            (Err(Some(full)), _) | (_, Err(Some(full))) => {
+                let line = Line::new("trade_full").with(Arg::Name(full));
+                for id in [a, b] {
+                    self.players[&id].tell(Down::Notice(line.clone()));
+                }
+                let amount = self.players[&a].trade.as_ref().map_or(0, |t| t.silver);
+                return self.revise_trade(a, |mine, revision| Down::TradeSilver {
+                    mine,
+                    amount,
+                    revision,
+                });
             }
             _ => return self.cancel_trade(a),
         };
@@ -2590,8 +2597,8 @@ impl World {
         );
     }
 
-    /// Hero `id` as its trade with `with` leaves it; else what to tell them, if anything.
-    fn traded(&self, id: u32, with: u32) -> Result<net::Hero, Option<&'static str>> {
+    /// Hero `id` as its trade with `with` leaves it; else its name, if it has no room for it.
+    fn traded(&self, id: u32, with: u32) -> Result<net::Hero, Option<String>> {
         let (p, q) = (&self.players[&id], &self.players[&with]);
         let (gives, gets) = p.trade.as_ref().zip(q.trade.as_ref()).ok_or(None)?;
         let mut hero = p.hero.clone();
@@ -2605,16 +2612,16 @@ impl World {
         let stacks: Vec<_> = gets.offered.iter().map(|&(_, s)| s.into()).collect();
         let cells = p.inv().room_for(&slots, &stacks);
         for (cell, &(_, stack)) in cells
-            .ok_or(Some("trade_full"))?
+            .ok_or_else(|| Some(p.hero.name.clone()))?
             .into_iter()
             .zip(&gets.offered)
         {
             hero.bag[cell] = Some(stack);
         }
-        let silver = hero.silver.checked_sub(gives.silver);
-        hero.silver = silver
-            .and_then(|left| left.checked_add(gets.silver))
-            .ok_or(None)?;
+        let left = hero.silver.checked_sub(gives.silver).ok_or(None)?;
+        hero.silver = left
+            .checked_add(gets.silver)
+            .ok_or_else(|| Some(p.hero.name.clone()))?;
         Ok(hero)
     }
 
@@ -3623,6 +3630,21 @@ impl World {
                     slot: mine.then_some(slot),
                     cell,
                     stack,
+                    revision,
+                });
+            }
+            Up::TradeTake { slot } => {
+                let Some(trade) = &mut self.player(conn).trade else {
+                    return;
+                };
+                let Some(i) = trade.offered.iter().position(|&(s, _)| s == slot) else {
+                    return;
+                };
+                trade.offered.remove(i);
+                let cell = trade.cells.remove(i);
+                self.revise_trade(conn, |mine, revision| Down::TradeTaken {
+                    mine,
+                    cell,
                     revision,
                 });
             }

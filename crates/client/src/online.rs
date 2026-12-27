@@ -1453,6 +1453,11 @@ impl Game {
                 stack,
                 revision,
             } => self.ui.trade_offered(slot, cell, stack, revision),
+            Down::TradeTaken {
+                mine,
+                cell,
+                revision,
+            } => self.ui.trade_taken(mine, cell, revision),
             Down::TradeSilver {
                 mine,
                 amount,
@@ -2111,6 +2116,7 @@ impl Game {
             o.send(match act {
                 TradeAct::Accept(hero) => Up::TradeAsk { hero },
                 TradeAct::Offer { slot, cell } => Up::TradeOffer { slot, cell },
+                TradeAct::Take(slot) => Up::TradeTake { slot },
                 TradeAct::Silver(amount) => Up::TradeSilver(amount),
                 TradeAct::Agree(revision) => Up::TradeAgree(revision),
                 TradeAct::Cancel => Up::TradeCancel,
