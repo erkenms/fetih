@@ -150,7 +150,7 @@ about = "Bıçakla: {secs} saniye boyunca daha hızlı hareket eder, her yöne b
 
 [fly]
 name = "Uç"
-about = "Yayla: {secs} saniye uçar, vuruşlardan korunursun."
+about = "Yayla: {secs} saniye uçarsın. Vuruşlar sana ulaşamaz; oklar, bıçaklar ve büyüler ulaşır."
 
 [poisonous_arrows]
 name = "ZehirliOk"

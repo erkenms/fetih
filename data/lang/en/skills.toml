@@ -151,7 +151,7 @@ about = "With a knife: for {secs} seconds you move faster and blades fly out in 
 
 [fly]
 name = "Fly"
-about = "With a bow: fly for {secs} seconds, out of reach of blows."
+about = "With a bow: fly for {secs} seconds. Blows can't reach you; arrows, knives and spells can."
 
 [poisonous_arrows]
 name = "PoisonousArrows"

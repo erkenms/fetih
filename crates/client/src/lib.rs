@@ -1689,6 +1689,10 @@ impl Game {
             )
     }
 
+    fn flies(&self, target: Target, now: f64) -> bool {
+        matches!(target, Target::Peer(id) if self.peer(id).is_some_and(|p| p.hero.flying(now)))
+    }
+
     /// Where a role stands as drawn, and how high over the ground.
     fn target_point(&self, target: Target) -> Option<(Vec2, f32)> {
         target.point(&self.monsters, &self.online.peers)
@@ -1916,12 +1920,14 @@ impl Game {
             self.attack_range(None, None, reach_bonus)
                 .max(MELEE_TARGET_RANGE)
         };
+        let shoots = self.shooter().is_some();
         let monsters = (self.monsters.iter().enumerate())
             .filter(|(_, m)| m.alive() && self.may_attack_monster(m, self.meant_guards))
             .map(|(i, m)| (Target::Monster(i), m.cell));
         // Heroes only in a match: elsewhere a blow at one is a crime.
         let foes = (self.online.peers.iter())
             .filter(|p| !p.hero.dead() && self.ui.arena.foe(p.id) == Some(true))
+            .filter(|p| shoots || !p.hero.flying(now))
             .map(|p| (Target::Peer(p.id), p.hero.cell));
         let Some((nearest, _)) = monsters
             .chain(foes)
@@ -1999,7 +2005,8 @@ impl Game {
             let peer = &self.online.peers[self.peer_at(p)?];
             (!peer.hero.dead()).then_some(Aim::Role(Target::Peer(peer.id)))
         };
-        let foe = || self.hostile_near(p, meant);
+        let reaches = |&foe: &Target| skill::reaches_up(magic) || !self.flies(foe, now);
+        let foe = || self.hostile_near(p, meant).filter(reaches);
         let aim = match magic.sort {
             skill::HEAL if magic.target & 2 != 0 => Some(Aim::Hero),
             skill::HEAL | skill::DISPEL => friend().or(Some(Aim::Hero)),
@@ -2716,15 +2723,12 @@ impl Game {
         let toward = -cast.forward_angle().to_radians();
         let part = start + blades.part(age);
         let met = |hit| (cast.struck.iter()).any(|&(t, at)| t == Some(hit) && at >= part);
-        let flies = |hit| match hit {
-            Target::Peer(id) => self.peer(id).is_some_and(|p| p.hero.flying(now)),
-            Target::Monster(_) => false,
-        };
+        let reaches = skill::reaches_up(magic);
         let count = cast.struck.iter().filter(|s| s.1 >= part).count();
         let mut hits: Vec<_> = (self.hostiles(self.spell_guards))
             .map(|(hit, _, pos)| (hit, (pos - from) * GROUND))
             .filter(|&(hit, off)| {
-                !(sort == skill::VORTEX && flies(hit))
+                (reaches || !self.flies(hit, now))
                     && !met(hit)
                     && blades.touch(toward, off, after, age)
             })
@@ -3342,7 +3346,7 @@ impl Game {
     fn fatal_strike(&self, target: Target, now: f64) -> Option<i32> {
         let struck = |&(t, at): &_| t == target && now < at + skill::FATAL_STRIKE_AGAIN_MS;
         self.fatal(now)
-            .filter(|_| !self.fatal_struck.iter().any(struck))
+            .filter(|_| !self.fatal_struck.iter().any(struck) && !self.flies(target, now))
     }
 
     fn fatal_fx(&mut self, i: usize, killed: bool, now: f64) {
@@ -3447,6 +3451,7 @@ impl Game {
             || now < self.next_swing
             || (self.spell.is_some() && now >= self.next_cast)
             || (bow.is_some() && ammo.is_none())
+            || (bow.is_none() && self.flies(target, now))
         {
             return;
         }

@@ -1684,7 +1684,7 @@ impl World {
     fn fly(&mut self, mut throw: Box<Throw>, due: f64, now: f64) {
         let sp = &mut throw.spell;
         let Some(s) = skill(sp.id) else { return };
-        let sort = s.sort;
+        let (sort, reaches) = (s.sort, reaches_up(s));
         let rank = &s.ranks[sp.level];
         let Some(blades) = blades(sort, rank.distance, rank.range) else {
             return;
@@ -1722,10 +1722,7 @@ impl World {
                     .total_cmp(&b.2.distance_squared(from))
             });
             for (target, a, b) in near {
-                let over = match target {
-                    Target::Hero(q) => sort == VORTEX && self.players[&q].fight.status.flying(now),
-                    Target::Monster(_) => false,
-                };
+                let over = !reaches && self.flies(target, now);
                 let touched = |at: Vec2| {
                     (0..parts).any(|k| {
                         let [a, b] = [k, k + 1].map(|k| f64::from(k) / f64::from(parts));
@@ -1901,6 +1898,7 @@ impl World {
         }
         let inv = p.worn();
         if p.fight.status.flying(now)
+            || self.flies(target, now)
             || inv.bow().or(inv.knife()).is_some()
             || p.fight
                 .struck
@@ -1940,6 +1938,9 @@ impl World {
         let bow = inv.bow();
         let knife = inv.knife().filter(|_| bow.is_none());
         let shoots = bow.or(knife).is_some();
+        if !shoots && self.flies(target, now) {
+            return;
+        }
         let ammo = if bow.is_some() {
             let Some(arrows) = inv.ready_arrows(p.profession(), p.hero.level) else {
                 return;
@@ -2183,6 +2184,7 @@ impl World {
             || self
                 .target_cell(target)
                 .is_none_or(|at| !geo::near(at, from, reach))
+            || matches!(damage, Blow::Melee(_)) && self.flies(target, now)
         {
             return;
         }
@@ -2211,9 +2213,6 @@ impl World {
                 self.hurt_monster(by, m, damage, Some(from), false, false);
             }
             Target::Hero(q) => {
-                if self.players[&q].fight.status.flying(now) {
-                    return;
-                }
                 let took = self.hurt_hero(by, q, damage, true, now);
                 if melee && took > 0 {
                     self.strike_back(q, Target::Hero(by), took, now);
@@ -2270,6 +2269,9 @@ impl World {
             && let Some(at) = self.target_cell(target)
         {
             for beside in self.around(by, at.as_vec2(), 2, geo::MOST, Some(target), now) {
+                if self.flies(beside, now) {
+                    continue;
+                }
                 let damage = scaled(damage, f64::from(cleave) / 100.0);
                 self.echo(by, beside, ECHO, damage, now);
             }
@@ -2819,6 +2821,10 @@ impl World {
         self.send_me(id);
     }
 
+    fn flies(&self, target: Target, now: f64) -> bool {
+        matches!(target, Target::Hero(q) if self.players[&q].fight.status.flying(now))
+    }
+
     /// What a skill of sort `s` may be aimed at, given what its client says.
     fn valid_aim(&self, id: u32, s: &data::Skill, aim: Aim, now: f64) -> Option<Aim> {
         let p = &self.players[&id];
@@ -2826,7 +2832,10 @@ impl World {
             if q != id && p.heroes.contains(&q) && self.alive(Target::Hero(q)));
         let friend = if another { aim } else { Aim::Me };
         let hostile = || match aim {
-            Aim::Role(t) => self.hostile(id, t, now).then_some(aim),
+            Aim::Role(t) => {
+                let reached = reaches_up(s) || !self.flies(t, now);
+                (reached && self.hostile(id, t, now)).then_some(aim)
+            }
             _ => None,
         };
         let ground = || match aim {
@@ -3252,6 +3261,9 @@ impl World {
         now: f64,
     ) {
         let (by, id) = (sp.by, sp.id);
+        if !reaches_up(s) && self.flies(target, now) {
+            return;
+        }
         if s.sort == STRIKE && matches!(id, BOOM | EARTHQUAKE) {
             return self.strike_and_hold(target, sp, rank, now);
         }

@@ -400,6 +400,18 @@ pub fn replaces_blow(s: &data::Skill) -> bool {
         || s.target == OWN_BLOWS && matches!(s.sort, STRIKE | FAN | AREA | LINE)
 }
 
+pub const HERCULES: u32 = 1115;
+
+/// Whether it reaches one flying: shot, thrown or cast, and no blow of the weapon it needs.
+pub fn reaches_up(s: &data::Skill) -> bool {
+    match s.sort {
+        CANNON_BARRAGE | RADIANT_PALM => true,
+        VORTEX | SPIN | LEAP_KICK => false,
+        _ if s.kind == HERCULES => false,
+        _ => matches!(s.weapon, 0 | 500 | 612 | 613),
+    }
+}
+
 /// What a skill gives a friend it is aimed at, or else its caster.
 pub fn for_friends(id: u32) -> bool {
     id == AZURE_SHIELD
