@@ -700,6 +700,11 @@ impl Player {
         self.hero.map == jail().map
     }
 
+    /// Whether it is no crime to fight it here.
+    fn lawless(&self) -> bool {
+        self.jailed() || self.hero.map == arena::map()
+    }
+
     fn infamy(&self, now: f64) -> net::Infamy {
         net::Infamy {
             points: self.hero.pk_points,
@@ -3378,6 +3383,10 @@ impl World {
                     p.notice("need_nearer");
                     return;
                 }
+                if p.bout.is_some() {
+                    p.notice("arena_in_match");
+                    return;
+                }
                 if let Some(Job::Booth(_)) = npc.job {
                     self.open_booth_npc(conn, npc_id);
                     return;
@@ -3520,11 +3529,14 @@ impl World {
                     return;
                 }
                 let fallback = self.home();
-                let rise = self
-                    .map_revives
-                    .get(&p.hero.map)
-                    .copied()
-                    .flatten()
+                let there = data::Place {
+                    map: p.hero.map,
+                    at: p.hero.cell,
+                };
+                // In the arena, where it fell.
+                let rise = Some(there)
+                    .filter(|there| there.map == arena::map())
+                    .or_else(|| self.map_revives.get(&p.hero.map).copied().flatten())
                     .unwrap_or(fallback);
                 let rise = if self.walkable(rise.map, IVec2::from_array(rise.at)) {
                     rise

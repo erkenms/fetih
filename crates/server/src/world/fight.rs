@@ -619,7 +619,7 @@ impl World {
             || !self
                 .players
                 .get(&id)
-                .is_some_and(|q| q.infamy(now).innocent() && !q.jailed() && q.room().is_none())
+                .is_some_and(|q| q.infamy(now).innocent() && !q.lawless() && q.room().is_none())
         {
             return;
         }
@@ -643,12 +643,12 @@ impl World {
     }
 
     /// Hero `by` killed hero `id`, `innocent` as it was: that earns PK points, and a black name
-    /// is jailed there and then. Nobody cares what happens in jail.
+    /// is jailed there and then. Nobody cares what happens in jail or in the arena.
     fn pk_kill(&mut self, by: u32, id: u32, innocent: bool, now: f64) {
         let Some(q) = self.players.get(&id) else {
             return;
         };
-        if by == id || q.jailed() || q.room().is_some() {
+        if by == id || q.lawless() || q.room().is_some() {
             return;
         }
         let black = q.infamy(now).black();
