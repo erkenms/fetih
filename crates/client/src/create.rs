@@ -69,6 +69,8 @@ const PARALLAX: f32 = 2.5;
 const CLICK_SLOP: f32 = 6.0;
 /// How quickly a fling's speed falls away, per ms.
 const FLING_FADE: f32 = 1.0 / 220.0;
+/// How far a press of the arrows beside the roles moves the backdrop.
+const ARROW_SLIDE: f32 = 280.0;
 /// How long a picture takes to light up or dim when chosen.
 const FADE_MS: f64 = 180.0;
 
@@ -118,6 +120,8 @@ enum Page {
 enum Button {
     Back,
     Next,
+    Left,
+    Right,
     Big,
     Small,
     Create,
@@ -300,19 +304,28 @@ impl Creation {
         }
     }
 
-    fn buttons(&self) -> &'static [(Button, [f32; 4])] {
-        match (self.page, self.confirm.is_some()) {
-            (Page::Choose, _) => &[
+    fn page_buttons(&self) -> &'static [(Button, [f32; 4])] {
+        match self.page {
+            Page::Choose => &[
                 (Button::Back, [56.0, 713.0, 120.0, 30.0]),
                 (Button::Next, [856.0, 713.0, 120.0, 30.0]),
+                (Button::Left, [12.0, 400.0, 40.0, 44.0]),
+                (Button::Right, [972.0, 400.0, 40.0, 44.0]),
             ],
-            (Page::Make, false) => &[
+            Page::Make => &[
                 (Button::Back, [56.0, 713.0, 120.0, 30.0]),
                 (Button::Create, [854.0, 713.0, 153.0, 30.0]),
                 (Button::Big, [784.0, 242.0, 80.0, 34.0]),
                 (Button::Small, [891.0, 242.0, 80.0, 34.0]),
             ],
-            (Page::Make, true) => &[
+        }
+    }
+
+    /// Those that work now.
+    fn buttons(&self) -> &'static [(Button, [f32; 4])] {
+        match self.confirm {
+            None => self.page_buttons(),
+            Some(_) => &[
                 (Button::Ok, [377.0, 521.0, 100.0, 28.0]),
                 (Button::Cancel, [549.0, 521.0, 100.0, 28.0]),
             ],
@@ -411,6 +424,8 @@ impl Creation {
                 self.closing = Some((now, true));
             }
             Button::Next => {}
+            Button::Left => self.fling = ARROW_SLIDE * FLING_FADE,
+            Button::Right => self.fling = -ARROW_SLIDE * FLING_FADE,
             Button::Big => self.size(true, now),
             Button::Small => self.size(false, now),
             Button::Create if self.name.text.chars().count() < 2 => {
@@ -549,9 +564,7 @@ impl Creation {
                 pen.image(&art("image92"), Vec2::new(reveal - 70.0, 40.0), 1.0);
             }
         }
-        if self.confirm.is_none() {
-            self.draw_buttons(&mut pen, 1.);
-        }
+        self.draw_buttons(&mut pen, self.page_buttons(), 1.);
         let role = &ROLES[self.chosen];
         if self.page == Page::Choose {
             let class = &data::get().class(role.profession).key;
@@ -593,26 +606,30 @@ impl Creation {
             let at = Vec2::new(554., y + 18. - px);
             pen.text(&self.font, value, at, px, [1., 0.96, 0.86, shade]);
         }
-        self.draw_buttons(&mut pen, shade);
+        self.draw_buttons(&mut pen, self.buttons(), shade);
         self.sizes = sizes;
     }
 
-    fn draw_buttons(&self, pen: &mut Pen, alpha: f32) {
-        for &(button, rect) in self.buttons() {
-            let word = data::text(match button {
-                Button::Back => "create_back",
-                Button::Next => "create_next",
-                Button::Create => "create_make",
-                Button::Big => "body_big",
-                Button::Small => "body_small",
-                Button::Ok => "create_ok",
-                Button::Cancel => "create_cancel",
-            });
+    fn draw_buttons(&self, pen: &mut Pen, buttons: &[(Button, [f32; 4])], alpha: f32) {
+        for &(button, rect) in buttons {
+            let word = match button {
+                Button::Left if self.shift >= SHIFT[1] => continue,
+                Button::Right if self.shift <= SHIFT[0] => continue,
+                Button::Left => "<",
+                Button::Right => ">",
+                Button::Back => data::text("create_back"),
+                Button::Next => data::text("create_next"),
+                Button::Create => data::text("create_make"),
+                Button::Big => data::text("body_big"),
+                Button::Small => data::text("body_small"),
+                Button::Ok => data::text("create_ok"),
+                Button::Cancel => data::text("create_cancel"),
+            };
             let on = match button {
                 Button::Big if self.big => true,
                 Button::Small if !self.big => true,
                 _ => {
-                    inside(self.mouse, rect)
+                    self.button_at(self.mouse) == Some(button)
                         || matches!(self.press, Some((_, Some(b), _)) if b == button)
                 }
             };
