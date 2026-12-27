@@ -53,7 +53,11 @@ The distance between Now and Want is the work.
 
 "Iterate" (or "ilerlet") means: make the game one step better, alone, from start to finish. Ask nobody. In a loop, begin again when a step is done, for as long as you are allowed. There is always a next step.
 
-Several agents may work at once in this repository, each in a worktree of its own. A branch is how you say "I have this one", so make it first.
+Several agents may work at once in this repository, each in a worktree of its own. A branch is how you say "I have this one", so make it first, with a name that tells the work. All worktrees see it at once.
+
+- Choose work in other files than the open branches change (`git diff --stat main...BRANCH`). If all of it overlaps, review, or look at a row of "Looked at".
+- Keep steps small and merge the same day. Take in `main` before the review and again before the merge.
+- Change `log.md` and `next.md` last, on the newest `main`: everybody writes there.
 
 1. **Look.** Read this page, `game.md`, `next.md`, the top of `log.md`, and the branches that are not merged. A branch is finished when it has its entry in `log.md`. An agent's unfinished one without a commit for a week may be taken over; never delete it.
 2. **Review first.** If another agent's finished branch waits, review it (below).
