@@ -1474,6 +1474,7 @@ impl Game {
         if let Some(debt) = buffs.find(|buff| buff.0 == skill::BLOOD_DEBT) {
             debt.1 += lost;
         }
+        self.ui.fought_at = now;
         self.hero.hp = hp;
         let dx = zoomnum::aside(&mut self.rng);
         let numbers = &mut self.hero_numbers;
@@ -2148,6 +2149,7 @@ impl Game {
     fn chanted(&mut self, now: f64, sort: u32, root: f64) {
         self.next_cast = now + skill::next_cast_ms(sort, root);
         self.next_swing = self.next_swing.max(now + root);
+        self.ui.fought_at = now;
     }
 
     /// When a spell, or a potion's kind, may be used again.
@@ -3476,6 +3478,7 @@ impl Game {
         let (action, hit, free) = self.hero.attack(now, pos, gap, &self.db, model, rng);
         self.send_swing(target, action);
         self.next_swing = now + gap;
+        self.ui.fought_at = now;
         self.next_cast = self.next_cast.max(now + free);
         self.sound
             .action(&self.vfs, self.hero.body, self.model.stance(), action);
