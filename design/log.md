@@ -4,13 +4,14 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-27: The messenger's lightning can be dodged
 
-- A messenger now marks the ground under you for 900 ms, then the bolt strikes there. Before, it always hit. It comes every 3 seconds instead of 1.5 and hurts half as much again, so one who stands still loses less than before, and one who moves loses nothing.
+- A messenger now marks the ground under you for 900 ms, then the bolt strikes there. Before, it always hit. It comes every 3 seconds instead of 1.5 and hurts three times as much, about a quarter of the life of a hero of its level, so one who stands still loses half as much again as before, and one who moves loses nothing.
 - Any monster can now have such blows: circle, ring, line or fan, that stun, slow, push, pull or poison. No other has one yet: that is for whoever makes its ground.
-- After a stun or a throw nothing holds or throws you for 3 seconds, and at most two marks are put for one hero.
+- After a stun or a throw nothing holds or throws you for 3 seconds, and no monster marks a hero who already has two marks.
 - What a kill gives is now a number of its own, with the same values, so that life can change alone.
 - Played with trial monsters, now removed. Each shape struck who stood in it, and each effect came. A hero that jumped out was not hurt, nor one in the middle of the ring. Of three messengers the third waited until the first had struck. A monster killed during its warning did not strike. In real time the mark, the lightning and the harm came within 7 ms.
 - `--frames` runs its clock slower than the server's, so there the lightning seems late. Measure times with `--shot`.
-- Not checked: sand and stone, a real slow connection, and a hero that arrives in the middle of a warning, who does not see the mark.
+- The reviewer found that a stun from the skill tree did not call the blow off, and that two heroes side by side could have four marks on them. Both are mended.
+- Not checked: flying heroes, duels and the arena, sand and stone, a real slow connection, and a hero that arrives in the middle of a warning, who does not see the mark.
 
 ## 2026-12-27: The first login
 

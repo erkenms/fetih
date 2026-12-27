@@ -1048,13 +1048,17 @@ impl World {
                     m.marks.bleed = bleed;
                 }
                 let free = !m.kind.immovable();
-                if stun && free && now >= m.marks.steady_at {
+                let stun = stun && free && now >= m.marks.steady_at;
+                if stun {
                     m.next_swing = m.next_swing.max(now + STUN_MS);
                     m.next_step = m.next_step.max(now + STUN_MS);
                     m.marks.steady_at = now + STUN_MS + STEADY_MS;
                 }
                 if slow && free {
                     m.marks.slow_until = now + SLOW_MS;
+                }
+                if stun {
+                    self.unmark(id);
                 }
             }
             Target::Hero(id) => {

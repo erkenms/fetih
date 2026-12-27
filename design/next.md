@@ -8,7 +8,7 @@ Nothing.
 
 ## 1. How marks look (creative) [marks-look]
 
-Read "How it looks" in `systems/monsters.md`. Marks work (`crates/client/src/reach.rs`, `marks`), but they are plain red shapes that fill as their time comes. Make them belong to our game: clear on sand, grass and stone, behind trees too, and unlike the reach of the player's own skills. A blow should also show where it landed: only the messenger's has an effect now.
+Read "How it looks" in `systems/monsters.md`. Marks work (`crates/client/src/reach.rs`, `marks`), but they are plain red shapes that fill as their time comes. Make them belong to our game: clear on sand, grass and stone, behind trees too, and unlike the reach of the player's own skills. A blow should also show where it landed: only the messenger's has an effect now. One that strikes several times stays full red and does not show when it strikes again.
 
 ## The skills, class by class (creative) [skills]
 

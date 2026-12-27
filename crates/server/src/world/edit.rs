@@ -538,6 +538,7 @@ impl World {
     }
 
     pub(super) fn remove_monster(&mut self, id: u32) {
+        self.unmark(id);
         let m = self.monsters.remove(&id).unwrap();
         self.monster_blocks.remove(id, m.map, m.cell);
         self.camps.retain(|_, camp| {

@@ -2211,6 +2211,9 @@ fn load(lang: Lang) -> Result<Data, String> {
                 b.warn, b.every
             ));
         }
+        if m.exp == 0 && !m.passive && !m.guard {
+            return Err(format!("monsters.toml: {key}: a kill gives no exp"));
+        }
         if m.messenger && m.blows.is_empty() {
             return Err(format!("monsters.toml: {key}: a messenger without a blow"));
         }

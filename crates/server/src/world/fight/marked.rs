@@ -5,7 +5,7 @@ use data::{Ailment, Area};
 use super::*;
 use crate::world::{VIEW, far};
 
-/// How many marks may be put for one hero at once.
+/// How many marks may be on one hero at once.
 const MOST_MARKS: usize = 2;
 /// How long a monster rests after its blow struck.
 const REST_MS: f64 = 600.0;
@@ -35,9 +35,11 @@ impl World {
         }
         let p = &self.players[&hero];
         let to = p.cell();
-        let marks = self.pending.iter().filter(
-            |(_, what)| matches!(what, Pending::Marked(m) if m.hero == hero && m.struck == 0),
-        );
+        let marks = self.pending.iter().filter(|(_, what)| {
+            matches!(what, Pending::Marked(m) if m.map == map
+                && (m.hero == hero && m.struck == 0
+                    || geo::in_area(m.blow.area, m.at, m.toward, to.as_vec2())))
+        });
         if p.fight.status.flying(now) && !kind.shoots() || marks.count() >= MOST_MARKS {
             return false;
         }
@@ -93,7 +95,7 @@ impl World {
     }
 
     /// Calls off the blow monster `id` has marked but not struck.
-    pub(super) fn unmark(&mut self, id: u32) {
+    pub(in crate::world) fn unmark(&mut self, id: u32) {
         let gone = self.pending.extract_if(
             ..,
             |(_, what)| matches!(what, Pending::Marked(m) if m.monster == id && m.struck == 0),
