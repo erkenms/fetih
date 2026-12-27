@@ -32,7 +32,7 @@ const SWAP_ICON: (f32, f32) = (2.0, 30.0);
 const CAP: f32 = 12.0;
 const CAP_PX: f32 = 11.0;
 const COUNT_PX: f32 = 12.0;
-const COOL: f32 = 16.0;
+pub(super) const COOL: f32 = 16.0;
 /// An item the bag has run out of.
 const GONE: [f32; 4] = [1.0, 1.0, 1.0, 0.35];
 

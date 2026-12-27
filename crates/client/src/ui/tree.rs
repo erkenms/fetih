@@ -161,9 +161,9 @@ fn clip_polygon(mut poly: Vec<Vec2>, (at, size): (Vec2, Vec2)) -> Vec<Vec2> {
 }
 
 /// The skill ball (`SkillBallPic01`–`16`) a bonus shows as.
-fn ball(gift: Gift) -> u8 {
+pub(super) fn ball(gift: Gift) -> String {
     use Gift::*;
-    match gift {
+    let n = match gift {
         MaxLife | LifePercent | HealingPower | LifeRegen | LifeOnKill | PotionPower
         | LastBreath => 9,
         MaxMana | ManaPercent | ManaRegen | ManaLeech | ManaOnKill | ManaShield | Rest => 10,
@@ -181,7 +181,8 @@ fn ball(gift: Gift) -> u8 {
         Breakthrough => 4,
         Detoxication | PoisonPower | Venom => 14,
         LifeLeech | Bleed | Berserk | SoulBurst => 7,
-    }
+    };
+    format!("data/interface/Style01/SkillBall/SkillBallPic{n:02}.dds")
 }
 
 /// The ends of segment `a`–`b` inside the box, if any of it is.
@@ -545,11 +546,7 @@ impl Ui {
                         .iter()
                         .max_by_key(|&&(_, v)| v)
                         .map_or(Gift::MaxLife, |&(g, _)| g);
-                    let ball = format!(
-                        "data/interface/Style01/SkillBall/SkillBallPic{:02}.dds",
-                        ball(gift)
-                    );
-                    (ball, None)
+                    (ball(gift), None)
                 };
                 let picture = match &n.kind {
                     NodeKind::Skill(id) => self

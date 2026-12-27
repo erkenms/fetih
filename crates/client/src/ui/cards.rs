@@ -15,6 +15,8 @@ const CELL: f32 = 30.0;
 /// Drawn slightly smaller than `CELL` so it visually matches the framed cards' height.
 const LUCKY: f32 = 28.0;
 const STEP: f32 = 35.0;
+/// The time left, over the picture's foot.
+const LEFT_PX: f32 = 12.0;
 /// How wide the shine on the Lucky Time card's edge is.
 const EDGE: f32 = 1.8;
 /// The pictures fill 24 px of a 32 px texture.
@@ -46,12 +48,30 @@ pub enum Face {
     /// A section of `ani/effect.ani`.
     Picture(&'static str),
     Skill(u32),
+    /// What the passive tree gives, and whether it can work now.
+    Gift(data::Gift, bool),
 }
 
 impl Face {
     /// Whether it's a skill's or an ailment's, for the second row.
     fn effect(self) -> bool {
-        matches!(self, Self::Picture(_) | Self::Skill(_))
+        matches!(self, Self::Picture(_) | Self::Skill(_) | Self::Gift(..))
+    }
+
+    /// Whether it does its hero harm.
+    fn ill(self) -> bool {
+        match self {
+            Self::Picture(section) => section != "bodycare",
+            Self::Skill(id) => matches!(
+                id,
+                skill::TOXIC_FOG
+                    | skill::GAPING_WOUNDS
+                    | skill::POISON_STAR
+                    | skill::BLACK_SPOT_ID
+                    | skill::CHALLENGE
+            ),
+            _ => false,
+        }
     }
 
     /// What a click on it does.
@@ -62,7 +82,7 @@ impl Face {
             Self::Flowers => Some("gift-flowers"),
             Self::Gifts => Some("gift-gifts"),
             Self::Free(true) => Some("gift-free"),
-            Self::Free(false) | Self::Picture(_) | Self::Skill(_) => None,
+            Self::Free(false) | Self::Picture(_) | Self::Skill(_) | Self::Gift(..) => None,
         }
     }
 }
@@ -125,10 +145,20 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
         .shield_block
         .map(|(_, until)| (skill::SHIELD_BLOCK_ID, until));
     let hides = (skill::INVISIBILITY, st.invisible_until);
-    let buffs = st.buffs.iter().map(|&(id, _, until)| (id, until));
+    let (debts, buffs): (Vec<_>, Vec<_>) =
+        (st.buffs.iter().copied()).partition(|buff| buff.0 == skill::BLOOD_DEBT);
+    let buffs = buffs.into_iter().map(|(id, _, until)| (id, until));
     let all = ult.into_iter().chain(older).chain(block).chain([hides]);
     for (id, until) in all.chain(buffs) {
         add(Skill(id), named(id), Some(until));
+    }
+    for (id, lost, until) in debts {
+        let lost = data::text("card_debt").replace("%s", &data::number(lost));
+        add(Skill(id), format!("{}: {lost}", named(id)), Some(until));
+    }
+    if let Some((.., until)) = st.dared {
+        let name = data::text("card_challenged").into();
+        add(Skill(skill::CHALLENGE), name, Some(until));
     }
     let poisoned = st.poison.map_or(0.0, |p| p.until());
     for (until, face, name) in [
@@ -154,6 +184,46 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
     cards
 }
 
+/// The cards for the tree's Mana Shield and Last Breath, of a hero with so much mana.
+pub fn gifts(
+    st: &rules::status::Status,
+    gifts: &rules::tree::Gifts,
+    mp: u32,
+    now: f64,
+) -> Vec<Card> {
+    let back = st.cooldown(skill::LAST_BREATH);
+    let shown = [
+        (data::Gift::ManaShield, mp > 0, None),
+        (
+            data::Gift::LastBreath,
+            now >= back,
+            (now < back).then(|| back - now),
+        ),
+    ];
+    let shown = shown.into_iter().filter(|&(gift, ..)| gifts[gift] > 0);
+    let shown = shown.map(|(gift, ready, left)| Card {
+        face: Face::Gift(gift, ready),
+        name: match (gift, ready) {
+            (data::Gift::ManaShield, _) => data::text("card_mana_shield"),
+            (_, true) => data::text("card_last_breath"),
+            _ => data::text("card_last_breath_spent"),
+        }
+        .into(),
+        left,
+    });
+    shown.collect()
+}
+
+/// What a card says of the time left.
+fn short(left: f64) -> String {
+    let secs = (left / 1000.0).ceil() as u64;
+    if secs < 100 {
+        secs.to_string()
+    } else {
+        format!("{}:{:02}", secs / 60, secs % 60)
+    }
+}
+
 impl Ui {
     pub(crate) fn show_cards(&mut self, pen: &mut Pen, cards: Vec<Card>, woman: bool, now: f64) {
         let size = Vec2::splat(CELL);
@@ -171,13 +241,20 @@ impl Ui {
                 Face::Nobility => self.effect_picture(self.nobility.card(woman)),
                 Face::Picture(section) => self.effect_picture(section),
                 Face::Skill(id) => self.spell_picture(id).map(str::to_owned),
+                Face::Gift(gift, _) => Some(super::tree::ball(gift)),
             };
             let (draw_at, draw_size) = if card.face == Face::Lucky {
                 (at + Vec2::splat((CELL - LUCKY) / 2.0), Vec2::splat(LUCKY))
             } else {
                 (at, size)
             };
-            if let Some(path) = path {
+            if let (Some(path), Face::Gift(_, ready)) = (&path, card.face) {
+                if pen.gfx.texture_size(path).is_some() {
+                    let shade = if ready { 1.0 } else { 0.35 };
+                    let color = [shade, shade, shade, 1.0];
+                    pen.f.quad(path, at, size, [0.0, 0.0, 1.0, 1.0], color);
+                }
+            } else if let Some(path) = path {
                 let part = match card.face {
                     Face::Skill(_) => (0.0, super::SPELL_CELL),
                     // The moon has a clear rim.
@@ -188,6 +265,27 @@ impl Ui {
             }
             if card.face == Face::Lucky {
                 self.lucky(pen, draw_at, card.left.is_some(), now);
+            }
+            if card.face.effect() {
+                let edge = if card.face.ill() {
+                    super::WORSE
+                } else {
+                    super::BETTER
+                };
+                pen.outline(at - 1.0, size + 2.0, edge);
+                if let Some(left) = card.left {
+                    let word = short(left);
+                    let x = (CELL - self.title.width(&word, LEFT_PX)) / 2.0;
+                    let word_at = (at + Vec2::new(x, CELL - LEFT_PX - 1.0)).round();
+                    pen.edged(
+                        &self.title,
+                        &word,
+                        word_at,
+                        LEFT_PX,
+                        super::kit::CREAM,
+                        true,
+                    );
+                }
             }
             let key = card.face.button();
             let button = key.is_some();
@@ -309,6 +407,7 @@ mod tests {
                 Face::Nobility => game.ui.effect_picture(game.ui.nobility.card(false)),
                 Face::Picture(section) => game.ui.effect_picture(section),
                 Face::Skill(id) => game.ui.spell_picture(id).map(str::to_owned),
+                Face::Gift(gift, _) => Some(super::super::tree::ball(gift)),
             };
             assert!(path.is_some_and(|p| game.vfs.exists(&p)), "{}", card.name);
         }
