@@ -6845,6 +6845,28 @@ impl Ui {
         }
     }
 
+    /// The hero's numbers as it is, and with `stack` put on where a right click sends it; none
+    /// for what it wears or can't.
+    fn worn_with(
+        &self,
+        hero: &Hero,
+        item: &Item,
+        stack: Stack,
+    ) -> Option<(rules::hero::Stats, rules::hero::Stats)> {
+        let alt = self.sheet == Some(Page::Alternate);
+        let mut inv = self.inv;
+        inv.alt_on = alt;
+        let now = hero.stats(inv.worn_items());
+        inv.bag = [None; BAG];
+        inv.bag[0] = Some(stack);
+        let from = Spot::Bag(0);
+        let to = (inv.use_spot(hero.profession, from, alt))
+            .filter(|_| !matches!(self.spot_at(self.mouse), Some(Spot::Worn(_) | Spot::Alt(_))))?;
+        let level = hero.level.max(item.level);
+        inv.swap(hero.profession, level, hero.body, from, to)
+            .then(|| (now, hero.stats(inv.worn_items())))
+    }
+
     fn item_tip(
         &self,
         pen: &mut Pen,
@@ -6855,14 +6877,14 @@ impl Ui {
     ) -> (Vec2, Vec2) {
         // StrRes.ini's labels, in `[DlgItemTip]`'s order.
         let title_color = quality(item.id).map_or(WHITE, |(_, color, _)| color);
-        // What the hero wears where this would go, to say what changing them brings.
-        let worn = Gear::of(item.id)
-            .filter(|_| hero.profession.meets(item.profession))
-            .and_then(|g| self.inv.worn(g))
-            .filter(|&id| id != item.id)
-            .and_then(|id| data::get().item(id));
+        let worn = self.worn_with(hero, item, stack);
         type Stat = fn(&Item) -> u32;
-        let gain = |stat: Stat| worn.map_or(0, |w| i64::from(stat(item)) - i64::from(stat(w)));
+        type Total = fn(&rules::hero::Stats) -> u32;
+        let gain = |total: Total| {
+            worn.as_ref().map_or(0, |(now, then)| {
+                i64::from(total(then)) - i64::from(total(now))
+            })
+        };
         let meets = |met: bool| if met { WHITE } else { RED };
         let says = |key: &str, shown: &str| data::text(key).replace("%s", shown);
         let mut lines = vec![(stack_name(stack), title_color, 0)];
@@ -6892,19 +6914,23 @@ impl Ui {
         if item.max_attack > 0 {
             let (least, most) = (item.min_attack, item.max_attack);
             let range = format!("{}-{}", data::number(least), data::number(most));
-            let gain = gain(|i| i.min_attack.midpoint(i.max_attack));
+            let gain = gain(|s| s.min_attack.midpoint(s.max_attack));
             lines.push((says("tip_attack", &range), WHITE, gain));
         }
-        let stats: [(&str, Stat); 6] = [
-            ("tip_defense", |i| i.defense),
-            ("tip_magic_attack", |i| i.magic_attack),
-            ("tip_magic_defense", |i| i.magic_defense),
-            ("tip_dodge", |i| i.dodge),
-            ("tip_hp", |i| i.hp),
-            ("tip_mp", |i| i.mp),
+        let stats: [(&str, Stat, Total); 6] = [
+            ("tip_defense", |i| i.defense, |s| s.defense),
+            ("tip_magic_attack", |i| i.magic_attack, |s| s.magic_attack),
+            (
+                "tip_magic_defense",
+                |i| i.magic_defense,
+                |s| s.magic_defense,
+            ),
+            ("tip_dodge", |i| i.dodge, |s| s.dodge),
+            ("tip_hp", |i| i.hp, |s| s.max_hp),
+            ("tip_mp", |i| i.mp, |s| s.max_mp),
         ];
-        for (key, stat) in stats {
-            let (value, gain) = (stat(item), gain(stat));
+        for (key, stat, total) in stats {
+            let (value, gain) = (stat(item), gain(total));
             if value > 0 || gain != 0 {
                 lines.push((says(key, &data::number(value)), WHITE, gain));
             }
