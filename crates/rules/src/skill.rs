@@ -405,6 +405,16 @@ pub fn for_friends(id: u32) -> bool {
     id == AZURE_SHIELD
 }
 
+/// Whether it strikes no one, so that one who can't attack still casts it.
+pub fn harmless(s: &data::Skill) -> bool {
+    match s.sort {
+        HEAL | SERENITY | DISPEL | SHIELD_BLOCK | WALL | RIDING_SORT => true,
+        STATUS if s.kind == SOUL_SHACKLE => false,
+        STATUS => s.target != 0 || for_friends(s.kind),
+        _ => s.kind == PRAY,
+    }
+}
+
 pub fn directional(sort: u32) -> bool {
     matches!(
         sort,

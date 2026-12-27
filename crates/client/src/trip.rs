@@ -84,7 +84,7 @@ impl Game {
     fn stride(&mut self, trip: &mut Trip, now: f64) -> bool {
         let here = self.world.id;
         let cell = self.hero.cell;
-        let held = self.status.held(now) || self.status.stunned(now) || self.spell.is_some();
+        let held = self.status.stunned(now) || self.spell.is_some();
         if held || cell != trip.seen.0 {
             trip.seen = (cell, now);
         } else if now - trip.seen.1 > STUCK_MS {

@@ -1980,6 +1980,7 @@ impl Game {
         };
         let why = self
             .cast_block(skill, magic)
+            .or_else(|| self.cast_held(magic, now))
             .or_else(|| (self.hero.mp < rank.mana).then_some("need_mana"))
             .or_else(|| {
                 let mine = |p: &Placed| p.skill == id && p.by == self.online.id;
@@ -1991,7 +1992,7 @@ impl Game {
             return false;
         }
         // One pressed just before it is ready is cast as soon as it is.
-        if self.status.held(now) || now + EARLY_MS < self.ready_at(id) {
+        if now + EARLY_MS < self.ready_at(id) {
             return false;
         }
         let meant = self.ctrl;
@@ -2117,18 +2118,17 @@ impl Game {
             Some("need_mana")
         } else if !rules::geo::near(target.hero.cell, self.hero.cell, rank.distance) {
             Some("need_nearer")
+        } else if self.ui.arena.fighting() || target.hero.effects.shackled {
+            Some("soul_held")
         } else {
             self.cast_block(skill, magic)
+                .or_else(|| self.cast_held(magic, now))
         };
         if let Some(why) = why {
             self.ui.refuse(why);
             return false;
         }
-        if now < self.next_cast
-            || self.status.held(now)
-            || now < self.ready_at(id)
-            || self.hero.busy()
-        {
+        if now < self.next_cast || now < self.ready_at(id) || self.hero.busy() {
             return false;
         }
         self.hero.mp -= mana;
@@ -2194,6 +2194,14 @@ impl Game {
         let quiver = self.ui.available_arrows(&self.hero);
         let enough = arrows == 0 || quiver.is_some_and(|stack| stack.amount >= arrows);
         (!enough).then_some("need_arrows")
+    }
+
+    /// What keeps the hero from casting it for now.
+    fn cast_held(&self, magic: &skill::Magic, now: f64) -> Option<&'static str> {
+        if self.status.stunned(now) {
+            return Some("card_stunned");
+        }
+        (self.status.held(now) && !skill::harmless(magic)).then_some("card_disarmed")
     }
 
     fn hands(&self) -> impl Iterator<Item = u32> + use<> {
@@ -2306,7 +2314,7 @@ impl Game {
         if (!any_way && !rules::geo::near(cell, origin_cell, reach))
             || (busy && !airborne_throw && !airborne_fly && airborne_dash.is_none())
             || now < self.next_cast
-            || self.status.held(now)
+            || self.cast_held(magic, now).is_some()
             || now < self.ready_at(id)
         {
             return;
@@ -3707,7 +3715,7 @@ impl Game {
             if self.hero.mounted
                 && !self.hero.dead()
                 && !self.hero.vortex(now)
-                && !self.status.held(now)
+                && !self.status.stunned(now)
             {
                 self.get_off(now);
             }
@@ -6166,7 +6174,7 @@ impl Game {
         if self.hero.dead()
             || self.hero.spinning(now)
             || self.hero.flying(now)
-            || self.status.held(now)
+            || self.status.stunned(now)
         {
             return;
         }
@@ -6213,7 +6221,7 @@ impl Game {
 
     /// Prays for Lucky Time in the pose the hero holds, or sits down to; again, it stands up.
     fn pray(&mut self, now: f64) {
-        if self.hero.dead() || self.hero.spinning(now) || self.status.held(now) {
+        if self.hero.dead() || self.hero.spinning(now) || self.status.stunned(now) {
             return;
         }
         if self.status.luck.prays() {
