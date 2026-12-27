@@ -113,13 +113,24 @@ fn groups(map: MapId) -> Vec<Group> {
         let leads = data.subclasses.iter().find(|s| s.master == npc.key);
         match (&npc.job, leads) {
             (Some(Job::Sells(items)), _) => {
-                // Two shops of a name differ by the levels they sell for.
+                // Two shops of a name differ by the equipment levels they sell for.
                 let twin =
                     |n: &data::Npc| n.place.map == map && n.key != npc.key && n.name == npc.name;
-                let levels = items.iter().filter_map(|&i| data.item(i)).map(|i| i.level);
+                let gear = items
+                    .iter()
+                    .copied()
+                    .filter(|&i| rules::gear::Gear::of(i).is_some() && !rules::gear::is_arrow(i))
+                    .filter_map(|i| data.item(i))
+                    .map(|i| i.level);
+                let all = items.iter().filter_map(|&i| data.item(i)).map(|i| i.level);
+                let range = gear
+                    .clone()
+                    .min()
+                    .zip(gear.max())
+                    .or_else(|| all.clone().min().zip(all.max()));
                 let mut row = row(&npc.name, spot);
                 if data.npcs.iter().any(twin)
-                    && let (Some(lo), Some(hi)) = (levels.clone().min(), levels.max())
+                    && let Some((lo, hi)) = range
                 {
                     row.detail = format!("{lo}-{hi}");
                 }
