@@ -2316,7 +2316,7 @@ impl World {
                 if !p.hurtable(now)
                     || p.hero.map != map
                     || paces(cell, p.cell()) > reach
-                    || p.fight.status.flying(now)
+                    || (p.fight.status.flying(now) && !kind.shoots())
                     || now < p.fight.status.invisible_until
                 {
                     return;
