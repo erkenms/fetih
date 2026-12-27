@@ -1104,6 +1104,7 @@ pub struct Effects {
     pub debt: bool,
     pub clone: bool,
     pub shackled: bool,
+    pub protected: bool,
     /// It prays for Lucky Time, or stands by one who does.
     pub prays: bool,
     pub blessed: bool,
@@ -1131,6 +1132,7 @@ impl Effects {
             debt: st.buff(BLOOD_DEBT, now).is_some(),
             clone: st.buff(SHADOW_CLONE, now).is_some(),
             shackled: st.shackled(now),
+            protected: now < st.protected_until,
             prays: st.luck.prays(),
             blessed: st.luck.near(),
             life: 0,

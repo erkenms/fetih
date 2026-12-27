@@ -5366,7 +5366,10 @@ impl Game {
                             hull_out.clear();
                             draw_model_alpha(model, &pose, gfx, f, 0.45, true)
                         } else {
-                            let (layer, built) = draw_model_hull(model, &pose, gfx, f);
+                            let alpha = if effects.protected { 0.7 } else { 1.0 };
+                            let tint = [1.0, 1.0, 1.0, alpha];
+                            let (layer, built) =
+                                draw_model_with(model, &pose, gfx, f, tint, true, true);
                             *hull_out = built;
                             layer
                         };

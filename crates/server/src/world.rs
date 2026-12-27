@@ -1412,6 +1412,7 @@ impl World {
         }
         player.fit_life();
         player.fight.status.shackled_until = player.hero.shackled_until as f64;
+        player.fight.status.protected_until = player.hero.protected_until as f64;
         player.look = player.derived_look(self.now());
         let hero = Box::new(player.hero.clone());
         player.tell(Down::Welcome {
@@ -2687,6 +2688,7 @@ impl World {
         let max = p.stats();
         (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
         p.fight.status.reset();
+        p.fight.status.protected_until = p.hero.protected_until as f64;
         Self::save_player(&mut self.db, p);
         self.tell_near(id, Down::Revived(id));
         self.refresh_look(id);
