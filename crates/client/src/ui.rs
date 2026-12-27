@@ -7110,12 +7110,9 @@ impl Ui {
                     } else {
                         data::text("tip_exp").replace("%s", &exp_percent(hero))
                     };
-                    let mut lines = vec![level, second];
-                    if hero.level >= rules::hunt::FROM_LEVEL {
-                        let left = format!("{} / {}", self.hunts, rules::hunt::MOST);
-                        lines.push(data::text("tip_hunts").replace("%s", &left));
-                    }
-                    Some(lines)
+                    let left = format!("{} / {}", self.hunts, rules::hunt::MOST);
+                    let hunts = data::text("tip_hunts").replace("%s", &left);
+                    Some(vec![level, second, hunts])
                 }
                 (_, Some("arrows")) => {
                     let reserve: u32 = self

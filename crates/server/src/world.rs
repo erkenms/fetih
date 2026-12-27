@@ -2322,7 +2322,7 @@ impl World {
     /// Pays for monster `id`, which `killer` killed: experience as much as its life, silver by
     /// its level and its drops. Teammates by its side share the experience, and the silver if
     /// the team does. The kill comes out of the hunting pools of those paid, in equal parts;
-    /// one with an empty pool gets nothing and has no part. The drops are one payer's, by chance.
+    /// one with an empty pool gets nothing and has no part. The drops are for one of them, by chance.
     fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
@@ -2370,11 +2370,7 @@ impl World {
             }
             self.earn(hero, u64::from(exp / n));
         }
-        let owners: Vec<u32> = (paid.iter())
-            .filter(|&&(_, free)| payers == 0 || !free)
-            .map(|&(hero, _)| hero)
-            .collect();
-        let owner = owners[self.below(owners.len() as u32) as usize];
+        let (owner, _) = paid[self.below(paid.len() as u32) as usize];
         self.monster_loot(id, owner, now);
     }
 

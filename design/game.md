@@ -51,8 +51,8 @@ The game does this now:
 - While hero and monster are both below level 40, kills are always paid and the pool is not touched: the first evenings are free. A low hero that kills higher monsters pays like all others.
 - It belongs to the account, so more heroes do not mean more hunting.
 - **A team pays for a kill together.** Two friends who share its experience take half a kill each from their pools, so 300 kills' worth is the same day alone or with friends. A friend with an empty pool gets nothing and costs nothing; one below level 40 gets a share of low monsters and costs the others nothing.
-- The drops of a shared kill belong to one of those who paid, by chance. So nobody hurries to strike last, and idle second accounts bring the killer no more meteors.
-- From level 40 the counter over the mana orb shows the kills that are left and falls with each one. The experience bar's tip says it too.
+- The drops of a shared kill belong to one of those it paid, by chance, a new player too. So nobody hurries to strike last, and idle second accounts bring the killer no more meteors.
+- From level 40 the counter over the mana orb shows the kills that are left and falls with each one. The experience bar's tip says it at every level.
 - Kills are counted, not minutes. Who fights well is done sooner.
 
 Weak:
