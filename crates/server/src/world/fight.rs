@@ -1176,6 +1176,7 @@ impl World {
             if guard {
                 self.earn_pk(by, rules::pk::GUARD_POINTS, now);
             } else if !passive {
+                self.reward(id, by);
                 self.monster_loot(id, by, now);
                 self.mourn(id, now);
             }
