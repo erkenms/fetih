@@ -3619,11 +3619,13 @@ impl World {
             Up::TradeSilver(amount) => {
                 let p = &self.players[&conn];
                 let Some(trade) = &p.trade else { return };
-                let (had, revision) = (trade.silver, trade.revision);
-                if amount > p.hero.silver {
+                let (had, agreed, revision) = (trade.silver, trade.agreed, trade.revision);
+                let short = amount != had && amount > p.hero.silver;
+                if short {
                     p.notice(NO_SILVER);
                 }
-                if amount > p.hero.silver || amount == had {
+                // The same amount again takes back the hero's word.
+                if short || amount == had && !agreed {
                     p.tell(Down::TradeSilver {
                         mine: true,
                         amount: had,
