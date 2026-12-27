@@ -1625,6 +1625,21 @@ pub struct Trade {
     revision: u64,
 }
 
+impl Trade {
+    /// The silver typed, if that much can be.
+    fn typed(&self) -> Option<u32> {
+        match self.silver_input.text.as_str() {
+            "" => Some(0),
+            text => text.parse().ok(),
+        }
+    }
+
+    /// Whether the silver typed is the silver offered.
+    fn settled(&self) -> bool {
+        !self.pending_silver && self.typed() == Some(self.silver)
+    }
+}
+
 /// What the trade window asks of the server.
 pub enum TradeAct {
     /// Agrees to trade with the hero who asked.
@@ -4635,33 +4650,28 @@ impl Ui {
         } else {
             t.their_silver = amount;
         }
-        if revision != t.revision {
+        self.trade_revised(revision);
+    }
+
+    /// Neither agrees to an offer that changed, nor does a press begun before it.
+    fn trade_revised(&mut self, revision: u64) {
+        if let Some(t) = self.trade.as_mut().filter(|t| t.revision != revision) {
             (t.agreed, t.they_agreed, t.revision) = (false, false, revision);
+            self.down.take_if(|key| key == "137-1139");
         }
     }
 
-    fn submit_trade_silver(&mut self) -> bool {
-        let Some(t) = &mut self.trade else {
-            return false;
+    fn submit_trade_silver(&mut self) {
+        let Some(t) = self.trade.as_mut().filter(|t| !t.pending_silver) else {
+            return;
         };
-        if t.pending_silver {
-            return true;
-        }
-        let text = &t.silver_input.text;
-        let Ok(amount) = (if text.is_empty() {
-            Ok(0)
-        } else {
-            text.parse::<u32>()
-        }) else {
-            self.refuse("no_silver");
-            return true;
+        let Some(amount) = t.typed() else {
+            return self.refuse("no_silver");
         };
-        if amount == t.silver {
-            return false;
+        if amount != t.silver {
+            t.pending_silver = true;
+            self.trade_acts.push(TradeAct::Silver(amount));
         }
-        t.pending_silver = true;
-        self.trade_acts.push(TradeAct::Silver(amount));
-        true
     }
 
     pub fn trade_offered(
@@ -4677,7 +4687,7 @@ impl Ui {
         } else {
             t.theirs.push((cell, stack.into()));
         }
-        (t.agreed, t.they_agreed, t.revision) = (false, false, revision);
+        self.trade_revised(revision);
     }
 
     pub fn trade_agreed(&mut self, mine: bool) {
@@ -4750,7 +4760,12 @@ impl Ui {
         const FOOT: f32 = TOP + TRADE_GRID.y;
         const SIZE: Vec2 = Vec2::new(RIGHT + TRADE_GRID.x + GRID_AT.x, FOOT + 106.0);
         const COIN: Vec2 = Vec2::new(38.0, 19.0);
-        let Some(t) = &self.trade else { return };
+        let Some(t) = &mut self.trade else { return };
+        let settled = t.settled();
+        if !settled && !t.pending_silver && t.agreed {
+            t.pending_silver = true;
+            self.trade_acts.push(TradeAct::Silver(t.silver));
+        }
         let (name, level, agreed, they_agreed) = (t.name.clone(), t.level, t.agreed, t.they_agreed);
         let their_silver = data::number(t.their_silver);
         let silver_input = t.silver_input.clone();
@@ -4831,7 +4846,7 @@ impl Ui {
                 SIZE.x / 2.0 - 72.0,
                 FOOT + 68.0,
                 "trade_agree",
-                agreed,
+                agreed || !settled,
             ),
             (
                 "137-1571",
@@ -7552,11 +7567,9 @@ impl Ui {
             }
             view::CLOSE_KEY => self.close_view_equip(),
             "revive" => return Hit::Revive,
-            "137-1145" => drop(self.submit_trade_silver()),
+            "137-1145" => self.submit_trade_silver(),
             "137-1139" => {
-                if !self.submit_trade_silver()
-                    && let Some(t) = self.trade.as_ref().filter(|t| !t.agreed)
-                {
+                if let Some(t) = self.trade.as_ref().filter(|t| !t.agreed && t.settled()) {
                     self.trade_acts.push(TradeAct::Agree(t.revision));
                 }
             }
