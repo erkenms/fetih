@@ -47,6 +47,9 @@ pub struct Online {
     pub cells: HashMap<net::MapId, HashMap<net::Cell, bool>>,
     pub peers: Vec<Peer>,
     pub npcs: Vec<Npc>,
+    /// Whether the hero was of the first rank's level when a guide last spoke to it; he calls
+    /// until he has, and again when it is.
+    guided: Option<bool>,
     /// For a game master: the map's NPCs (out of sight too), spawns, portals and spawn points.
     pub edit_npcs: Vec<(u32, net::NpcEdit, IVec2)>,
     pub spawns: Vec<(u32, net::SpawnArea)>,
@@ -542,6 +545,7 @@ impl Online {
             sent,
             pinged: None,
             waiting: false,
+            guided: None,
             heard: Instant::now(),
             ping: None,
         }
@@ -839,17 +843,21 @@ impl Game {
         }
         const HAWK_EVERY_MS: f64 = 15_000.0;
         const CALL_EVERY_MS: f64 = 30_000.0;
+        let grown = self.hero.level >= data::get().promotions.ranks[0].level;
+        let called = self.hero.profession.0 % 10 == 0
+            && !self.hero.dead()
+            && self.online.guided != Some(grown);
         for n in &mut self.online.npcs {
             let guides = |key: &String| {
                 let npc = data::get().npc(key);
                 npc.is_some_and(|n| matches!(n.job, Some(data::Job::Guides)))
             };
-            if self.hero.profession.0 % 10 == 0
+            if called
                 && now - n.hawk_at >= CALL_EVERY_MS
                 && n.key.as_ref().is_some_and(guides)
             {
                 n.hawk_at = now;
-                n.bubble = Some((data::text("guide_call").into(), now));
+                n.bubble = Some((data::text(if grown { "guide_call_grown" } else { "guide_call" }).into(), now));
             }
             if let Some((owner, hawk)) = &n.booth_sign
                 && !hawk.is_empty()
@@ -1206,8 +1214,9 @@ impl Game {
                 }
             }
             Down::NpcDialog(dialog) => {
-                for n in o.npcs.iter_mut().filter(|n| n.bubble.is_some()) {
-                    (n.bubble, n.hawk_at) = (None, f64::INFINITY);
+                if dialog.text.iter().any(|l| l.key.starts_with("guide_")) {
+                    o.guided = Some(self.hero.level >= data::get().promotions.ranks[0].level);
+                    o.npcs.iter_mut().for_each(|n| n.bubble = None);
                 }
                 self.ui.open_npc_dialog(dialog);
             }

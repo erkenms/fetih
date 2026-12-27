@@ -525,6 +525,7 @@ pub enum Arg {
     /// A class and a monster, by their keys.
     Class(String),
     Monster(String),
+    Map(MapId),
     Profession(u8),
     /// A subclass, and what its first level gives, by its key.
     Subclass(String),
@@ -581,6 +582,7 @@ impl Arg {
             Self::Item(id) => data.item(*id).map_or(String::new(), |i| i.name.clone()),
             Self::Class(key) => data.class_name(key).into(),
             Self::Monster(key) => data.monsters.get(key).map_or(key, |m| &m.name).clone(),
+            Self::Map(id) => id.get().name.clone(),
             Self::Profession(id) => data
                 .profession(*id)
                 .map_or(String::new(), |p| p.name.clone()),
@@ -605,6 +607,9 @@ pub struct DialogInput {
     pub max_len: u16,
     pub prompt: Line,
 }
+
+/// Near enough a pack to choose the fight: a way to its ground ends here.
+pub const GROUND_RIM: i32 = 12;
 
 /// Where a guide leads a hero: to an NPC or a monster's ground, by their keys.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]

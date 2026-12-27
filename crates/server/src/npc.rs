@@ -420,12 +420,14 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
     Reply::Show(dialog.close("promote_later").build())
 }
 
-/// What the hero should do next: hunt what suits its level, or see its master.
+/// What the hero should do next: see its master when a rank waits, else hunt what suits its level.
 fn guide(hero: &Hero, option: u8) -> Reply {
     let data = data::get();
-    let unranked = hero.profession % 10 == 0;
-    let first = data.promotions.ranks[0].level;
-    let (way, dialog) = if unranked && hero.level >= first {
+    let held = usize::from(hero.profession % 10);
+    let carried = |item| hero.bag.iter().flatten().any(|&[id, ..]| id == item);
+    let rank = data.promotions.ranks.get(held);
+    let ready = rank.is_some_and(|r| hero.level >= r.level && r.item.is_none_or(carried));
+    let (way, dialog) = if ready {
         let class = &data.class(hero.profession).key;
         let master = (data.npcs.iter())
             .find(|n| matches!(&n.job, Some(Job::Promotes(c)) if c == class))
@@ -438,21 +440,31 @@ fn guide(hero: &Hero, option: u8) -> Reply {
         kinds.sort_by_key(|(_, m)| m.level);
         let at = kinds.partition_point(|(_, m)| m.level <= hero.level);
         let mut dialog = DialogBuilder::new();
-        let now = at.checked_sub(1).map(|i| kinds[i]);
-        if let Some((_, m)) = now {
-            dialog = dialog.text(Line::new("guide_hunt").with(Arg::Monster(m.key.clone())));
+        let mut ground = None;
+        if let Some((map, m)) = at.checked_sub(1).map(|i| kinds[i]) {
+            let prey = Arg::Monster(m.key.clone());
+            dialog = dialog.text(if map == hero.map {
+                Line::new("guide_hunt").with(prey)
+            } else {
+                Line::new("guide_hunt_far").with(prey).with(Arg::Map(map))
+            });
+            let here = data.spawns.iter().any(|s| {
+                let off = IVec2::from_array(s.at) - IVec2::from_array(hero.cell);
+                (s.map, &s.monster) == (hero.map, &m.key)
+                    && off.abs().max_element() <= net::GROUND_RIM
+            });
+            ground = (!here).then(|| net::Way::Ground {
+                map,
+                monster: m.key.clone(),
+            });
         }
         if let Some((_, m)) = kinds.get(at) {
             let line = Line::new("guide_next").with(Arg::Number(m.level));
             dialog = dialog.text(line.with(Arg::Monster(m.key.clone())));
         }
-        if unranked {
-            dialog = dialog.text(Line::new("guide_rank").with(Arg::Number(first)));
+        if let Some(first) = rank.filter(|_| held == 0) {
+            dialog = dialog.text(Line::new("guide_rank").with(Arg::Number(first.level)));
         }
-        let ground = now.map(|(map, m)| net::Way::Ground {
-            map,
-            monster: m.key.clone(),
-        });
         (ground, dialog)
     };
     match way {

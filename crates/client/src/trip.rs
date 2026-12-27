@@ -9,9 +9,8 @@ use crate::hero::Travel;
 use crate::ui::path::{Goal, Spot, reachable};
 use crate::world::World;
 
-/// Near enough an NPC to talk, and to a pack to choose the fight.
+/// Near enough an NPC to talk.
 const TALK: i32 = 3;
-const RIM: i32 = 12;
 /// How many of a monster's packs, the nearest as the crow flies, a way is sought to.
 const PACKS: usize = 8;
 /// Standing still this long, it's stuck; orders are at least this far apart.
@@ -180,7 +179,7 @@ fn leg(world: &World, cell: IVec2, goal: &Goal) -> Option<Vec<IVec2>> {
                     .collect();
                 packs.sort_by_key(|&p| (p - cell).length_squared());
                 packs.truncate(PACKS);
-                (packs, RIM)
+                (packs, net::GROUND_RIM)
             }
             Spot::Map => return None,
         }

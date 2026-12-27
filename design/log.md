@@ -5,9 +5,10 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 ## 2026-12-28: A captain for the new hero
 
 - A new hero now wakes beside the TC Captain, whom the original had for its first quests. He calls out, names what to hunt now and next, and gives the first goal: a rank from the master at level 15. Before, nobody spoke to a new player.
-- He leads: the hero walks to the ground or to the master by itself, as with the Pathfinding button. From level 15 on he points to the master first.
+- He leads: the hero walks to the ground or to the master by itself, as with the Pathfinding button. When a rank waits he points to the master first.
 - No list of tasks and no reward. The birds already pay, and a list to tick off tires by the third hero.
-- He calls every half minute until one talks to him, and only to heroes without a rank.
+- He calls every half minute until one talks to him, and again at level 15; a new login starts it anew. Only heroes without a rank hear him.
+- The review found that "Show me the way" did nothing among the first birds, the first button a new player presses. Now it is offered only when there is a way to go.
 - A hero whose tree no longer fits gets its points back at login, and now a line says so.
 - Not checked: whether a person who has never seen the game understands him.
 
