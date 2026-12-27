@@ -23,6 +23,9 @@ const COLOURS: [&str; 3] = [
     "data/interface/Style01/HorseUp/GreenBarPic.dds",
     "data/interface/Style01/HorseUp/YellowBarPic.dds",
 ];
+const NAMES: [&str; 3] = ["breed_red", "breed_blue", "breed_green"];
+/// Dark enough for white words over it.
+const DEEP: [f32; 4] = [0.35, 0.35, 0.35, 1.0];
 const FAINT: [f32; 4] = kit::rgb(0x5c, 0x84, 0x98);
 const GAIN: [f32; 4] = kit::rgb(0x8c, 0xff, 0x7a);
 const WON: &str = "upequipwin";
@@ -190,7 +193,8 @@ impl Ui {
         self.touch(key, at, size, true);
     }
 
-    fn breed_colours(&self, pen: &mut Pen, at: Vec2, steed: Option<Stack>) {
+    /// The colours of `steed`, and how far each is from `major`'s now.
+    fn breed_colours(&self, pen: &mut Pen, at: Vec2, steed: Option<Stack>, major: Option<Stack>) {
         let hollow = COLOUR - 2.0;
         for (i, path) in COLOURS.into_iter().enumerate() {
             let at = at + Vec2::Y * (17.0 * i as f32);
@@ -204,15 +208,17 @@ impl Ui {
             let uv = [0.0, 0.0, 0.75 * share, 0.625];
             if pen.gfx.texture_size(path).is_some() {
                 let size = Vec2::new(hollow.x * share, hollow.y);
-                pen.f.quad(path, at + 1.0, size, uv, WHITE);
+                pen.f.quad(path, at + 1.0, size, uv, DEEP);
             }
-            self.heading(
-                pen,
-                &value.to_string(),
-                at + COLOUR / 2.0,
-                (60.0, 11.0),
-                WHITE,
-            );
+            let was = major.map_or(value, |s| steed::colour(s)[i]);
+            let change = i32::from(value) - i32::from(was);
+            let mut says = format!("{} {value}", data::text(NAMES[i]));
+            if change != 0 {
+                says.push_str(&format!(" ({change:+})"));
+            }
+            let color = if change == 0 { WHITE } else { GAIN };
+            let size = (COLOUR.x - 6.0, 11.0);
+            self.heading(pen, &says, at + COLOUR / 2.0, size, color);
         }
     }
 
@@ -308,7 +314,7 @@ impl Ui {
             ][i];
             self.breed_box(pen, preview_key, place, "bless_preview", steed);
             let bars = place + Vec2::new((BOX - COLOUR.x) / 2.0, BOX + 24.0);
-            self.breed_colours(pen, bars, steed);
+            self.breed_colours(pen, bars, steed, steeds[0]);
             let look = if steed.is_some() { Look::Up } else { Look::Off };
             let button = Vec2::new((BOX - arena::SMALL.x) / 2.0, BOX + 80.0);
             let button = (place + button, arena::SMALL);
