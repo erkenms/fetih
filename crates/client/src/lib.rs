@@ -5241,7 +5241,7 @@ impl Game {
                 }
                 if !editing {
                     reach::standing(gfx, f, &self.world, &standing, now);
-                    reach::marks(gfx, f, &self.world, &self.marks, now);
+                    reach::marks(gfx, f, &self.world, &self.marks, 1.0, now);
                 }
                 if !editing && let Some(view) = &reach {
                     view.draw(gfx, f, &self.world, 1.0, now);
@@ -5615,6 +5615,9 @@ impl Game {
         // Again through the roofs and trees over it.
         if !editing && let Some(view) = reach.as_ref().filter(|view| view.aim.is_some()) {
             view.draw(gfx, f, &self.world, 0.3, now);
+        }
+        if !editing {
+            reach::marks(gfx, f, &self.world, &self.marks, 0.45, now);
         }
         if !self.dust.is_empty() {
             ensure_dust_texture(gfx);
@@ -6411,7 +6414,7 @@ impl Game {
         }
     }
 
-    fn spawn_dust_burst(&mut self, pos: Vec2, count: usize, spread: f32, now: f64) {
+    pub(crate) fn spawn_dust_burst(&mut self, pos: Vec2, count: usize, spread: f32, now: f64) {
         let ground = self.world.stacked(self.world.world_to_cell(pos)) as f32;
         for k in 0..count {
             let phase = self.rng.below(10_000) as f32 / 10_000.0;

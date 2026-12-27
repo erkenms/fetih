@@ -507,8 +507,9 @@ impl<'a> Pen<'a> {
         for (i, &a) in rim.iter().enumerate() {
             let b = rim[(i + 1) % rim.len()];
             let to = |c: Vec2| middle + (c - middle) * inner / outer;
-            let quad = [to(a), a, b, to(b)]
-                .map(|c| self.vertex(c, lift, [0.5, 0.5], ink.tone.glow, ink.fill.1));
+            let (near, far) = ink.fill;
+            let quad = [(to(a), near), (a, far), (b, far), (to(b), near)]
+                .map(|(c, fill)| self.vertex(c, lift, [0.5, 0.5], ink.tone.glow, fill));
             self.fills.extend(quad);
         }
     }
@@ -711,48 +712,135 @@ pub struct Mark {
     pub at: Vec2,
     pub toward: Vec2,
     pub since: f64,
-    /// Whether it has struck, and may again.
-    pub struck: bool,
+    /// How often it has struck.
+    pub struck: u32,
 }
+
+/// Milliseconds the ground flares after a blow struck it.
+const FLARE: f64 = 260.0;
+/// The ground a monster's blow will strike: darkened, its rim like embers.
+const DOOM: Ink = Ink {
+    tone: Tone {
+        line: [1.0, 0.30, 0.10],
+        glow: [0.05, 0.0, 0.0],
+    },
+    line: 0.9,
+    glow: (0.0, 0.0),
+    fill: (0.34, 0.34),
+};
+/// How far the blow has come in it.
+const COMING: Ink = Ink {
+    tone: Tone {
+        line: [1.0, 0.62, 0.25],
+        glow: [0.95, 0.10, 0.01],
+    },
+    line: 0.7,
+    glow: (0.45, 0.5),
+    fill: (0.34, 0.34),
+};
 
 impl Mark {
+    /// When it strikes next, or struck last.
     pub fn strikes(&self) -> f64 {
-        self.since + f64::from(self.blow.warn)
+        let last = self.blow.times.max(1) - 1;
+        self.since + f64::from(self.blow.warn) + f64::from(self.struck.min(last)) * 1000.0
     }
 
-    /// When it strikes last.
-    pub fn until(&self) -> f64 {
-        self.strikes() + f64::from(self.blow.times.max(1) - 1) * 1000.0
+    /// The cells of its ground.
+    pub fn cells(&self) -> Vec<IVec2> {
+        let far = match self.blow.area {
+            data::Area::Circle { radius: r }
+            | data::Area::Ring { outer: r, .. }
+            | data::Area::Fan { reach: r, .. } => r,
+            data::Area::Line { length, .. } => length as i32 + 1,
+        };
+        let middle = self.at.round().as_ivec2();
+        (-far..=far)
+            .flat_map(|x| (-far..=far).map(move |y| IVec2::new(x, y)))
+            .map(|c| middle + c)
+            .filter(|c| geo::in_area(self.blow.area, self.at, self.toward, c.as_vec2()))
+            .collect()
+    }
+
+    pub fn over(&self) -> bool {
+        self.struck >= self.blow.times.max(1)
+    }
+
+    pub fn gone(&self, now: f64) -> bool {
+        self.over() && now >= self.strikes() + FLARE
+    }
+
+    /// Draws the part of its ground that is nearer than `part` of the way from its source,
+    /// `trail` as strong there as at its front.
+    fn trace(&self, pen: &mut Pen, part: f32, ink: Ink, trail: f32) {
+        let (at, toward) = (self.at, self.toward);
+        let shade = |far: f32| {
+            move |c: Vec2| trail + (1.0 - trail) * (c.distance(at) / far).min(1.0).powi(2)
+        };
+        match self.blow.area {
+            data::Area::Circle { radius } => {
+                let radius = edge(radius) * part;
+                pen.figure((at, at), &circle(at, radius), ink, shade(radius));
+            }
+            data::Area::Ring { inner, outer } => {
+                let (inner, outer) = (edge(inner), edge(outer));
+                let ink = Ink {
+                    fill: (ink.fill.0 * trail, ink.fill.1),
+                    ..ink
+                };
+                pen.band(at, inner, inner + (outer - inner) * part, ink);
+            }
+            data::Area::Line { length, width } => {
+                let middle = at + toward * length * part / 2.0;
+                let ring = line(at, toward, length * part, width);
+                pen.figure((middle, at), &ring, ink, shade(length * part));
+            }
+            data::Area::Fan { reach, half } => {
+                let reach = edge(reach) * part;
+                let middle = at + toward * reach / 2.0;
+                pen.figure((middle, at), &fan(at, toward, reach, half), ink, shade(reach));
+            }
+        }
     }
 }
 
-/// Where monsters' blows will strike, filling as their time comes.
-pub fn marks(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Mark], now: f64) {
+/// Where monsters' blows will strike. What runs out from each one's source is at its rim when it
+/// strikes. `strength` is 1 on the ground and less over what stands on it.
+pub fn marks(
+    gfx: &mut Gfx,
+    f: &mut Frame,
+    world: &World,
+    all: &[Mark],
+    strength: f32,
+    now: f64,
+) {
     for mark in all {
         let mut pen = Pen::new(gfx, world, mark.since, now);
-        let near = ((now - mark.since) / f64::from(mark.blow.warn)).clamp(0.0, 1.0) as f32;
-        let fill = 0.08 + 0.34 * near * near;
-        let ink = Ink {
-            tone: RED,
-            line: 1.0,
-            glow: (0.5, 0.4),
-            fill: (fill, fill),
+        let (over, strikes) = (mark.over(), mark.strikes());
+        let step = if mark.struck == 0 {
+            f64::from(mark.blow.warn)
+        } else {
+            1000.0
         };
-        let (at, toward) = (mark.at, mark.toward);
-        match mark.blow.area {
-            data::Area::Circle { radius } => {
-                pen.figure((at, at), &circle(at, edge(radius)), ink, |_| 1.0);
-            }
-            data::Area::Ring { inner, outer } => pen.band(at, edge(inner), edge(outer), ink),
-            data::Area::Line { length, width } => {
-                let middle = at + toward * length / 2.0;
-                pen.figure((middle, at), &line(at, toward, length, width), ink, |_| 1.0);
-            }
-            data::Area::Fan { reach, half } => {
-                let ring = fan(at, toward, edge(reach), half);
-                let middle = at + toward * edge(reach) / 2.0;
-                pen.figure((middle, at), &ring, ink, |_| 1.0);
-            }
+        let struck = if over { strikes } else { strikes - step };
+        let flare = if mark.struck > 0 {
+            (1.0 - (now - struck) / FLARE).clamp(0.0, 1.0) as f32
+        } else {
+            0.0
+        };
+        pen.strength = strength * if over { flare } else { 1.0 };
+        mark.trace(&mut pen, 1.0, DOOM, 1.0);
+        if !over {
+            let part = 1.0 - (strikes - now) / step;
+            mark.trace(&mut pen, part.clamp(0.08, 1.0) as f32, COMING, 0.0);
+        }
+        if flare > 0.0 {
+            let hot = 0.42 * flare;
+            let ink = Ink {
+                fill: (hot, hot),
+                ..COMING
+            };
+            mark.trace(&mut pen, 1.0, ink, 0.4);
         }
         pen.put(f);
     }

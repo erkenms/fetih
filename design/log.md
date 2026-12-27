@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-27: You can see when a marked blow will strike
+
+- A mark was a plain red shape, so you knew where but had to guess when. Now a wave runs from its source to its rim and arrives with the blow. Where it struck, the ground flares and dust rises, with the sound of the shaking ground.
+- A blow that strikes several times shows each time.
+- It is dark and ember red, so nobody takes it for the cool light of their own skills.
+- Looked at in frames of trial monsters, now removed: line, fan, ring and circle on the grass of Phoenix Castle, the sand of the desert and the stone of Mystic Castle, old beside new. The first form was one flat red and its dust lay in rows like dots; both looked like a game board.
+- Not checked: how loud the sound is beside others, and several marks over each other.
+
 ## 2026-12-27: The messenger's lightning can be dodged
 
 - A messenger now marks the ground under you for 900 ms, then the bolt strikes there. Before, it always hit. It comes every 3 seconds instead of 1.5 and hurts three times as much, about a quarter of the life of a hero of its level, so one who stands still loses half as much again as before, and one who moves loses nothing.

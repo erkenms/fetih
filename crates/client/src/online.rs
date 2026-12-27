@@ -24,6 +24,8 @@ const LOST: i32 = 20;
 /// The messengers' spells in `MagicEffect.ini`.
 const BOLT_CAST: &str = "Intone-1";
 const BOLT: &str = "Thunder-2";
+/// A marked blow of any other striking the ground.
+const GROUND_SOUND: &str = "sound/Shake.wav";
 const BOLT_SOUND: &str = "sound/thunder.wav";
 /// `CRole::CtrlAction` keeps a Fatal Strike's still this long.
 const KO_IMAGE_MS: f64 = 5000.0;
@@ -849,19 +851,30 @@ impl Game {
         }
     }
 
-    /// Marked blows whose time has come strike, a messenger's with lightning.
+    /// Marked blows whose time has come strike, a messenger's with lightning, others throwing up
+    /// the ground.
     pub(crate) fn strike_marks(&mut self, now: f64) {
-        for mark in &mut self.marks {
-            if !mark.struck && now >= mark.strikes() {
-                mark.struck = true;
-                let by = self.online.monsters.get(&mark.monster);
-                if by.is_some_and(|&i| self.monsters[i].kind.messenger) {
-                    self.puffs.push((BOLT, self.world.point_at(mark.at), now));
-                    self.sound.impact(&self.vfs, BOLT_SOUND, now);
+        let mut marks = std::mem::take(&mut self.marks);
+        for mark in &mut marks {
+            if mark.over() || now < mark.strikes() {
+                continue;
+            }
+            mark.struck += 1;
+            let by = self.online.monsters.get(&mark.monster);
+            if by.is_some_and(|&i| self.monsters[i].kind.messenger) {
+                self.puffs.push((BOLT, self.world.point_at(mark.at), now));
+                self.sound.impact(&self.vfs, BOLT_SOUND, now);
+            } else {
+                for cell in mark.cells() {
+                    if self.rng.below(3) == 0 {
+                        self.spawn_dust_burst(self.world.cell_to_world(cell), 2, 0.0, now);
+                    }
                 }
+                self.sound.impact(&self.vfs, GROUND_SOUND, now);
             }
         }
-        self.marks.retain(|mark| now < mark.until());
+        marks.retain(|mark| !mark.gone(now));
+        self.marks = marks;
     }
 
     fn peer_hit(&mut self, id: u32, mine: bool, damage: u32, absorbed: u32, now: f64) {
@@ -1921,10 +1934,10 @@ impl Game {
                     at,
                     toward,
                     since: now,
-                    struck: false,
+                    struck: 0,
                 });
             }
-            Down::Unmarked(id) => self.marks.retain(|m| m.monster != id || m.struck),
+            Down::Unmarked(id) => self.marks.retain(|m| m.monster != id || m.struck > 0),
             Down::Struck {
                 id,
                 by,
