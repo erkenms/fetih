@@ -2414,6 +2414,7 @@ impl World {
             id,
             name: hero.name.clone(),
             online: true,
+            known: true,
             level: hero.level,
             body: hero.body,
             face: hero.face,
@@ -2422,11 +2423,21 @@ impl World {
         })
     }
 
-    fn offline_whisper_details(name: String) -> Down {
-        Down::WhisperDetails(net::WhisperDetails {
-            name,
-            ..Default::default()
-        })
+    fn offline_whisper_details(&self, name: String) -> net::WhisperDetails {
+        match self.db.card(&name) {
+            Ok(Some((name, level, body, face))) => net::WhisperDetails {
+                name,
+                known: true,
+                level,
+                body,
+                face,
+                ..Default::default()
+            },
+            _ => net::WhisperDetails {
+                name,
+                ..Default::default()
+            },
+        }
     }
 
     fn donate(&mut self, id: u32, amount: u32) {
@@ -3489,9 +3500,13 @@ impl World {
                             q.tell(self.whisper_details(conn));
                             p.tell(self.whisper_details(other));
                         } else {
-                            p.tell(Self::offline_whisper_details(to.clone()));
-                            let line = Line::new("whisper_offline").with(Arg::Name(to));
-                            p.tell(Down::Notice(line));
+                            let details = self.offline_whisper_details(to.clone());
+                            let key = match details.known {
+                                true => "whisper_offline",
+                                false => "whisper_unknown",
+                            };
+                            p.tell(Down::WhisperDetails(details));
+                            p.tell(Down::Notice(Line::new(key).with(Arg::Name(to))));
                         }
                     }
                     net::WORLD_CHAT => {
@@ -3510,7 +3525,7 @@ impl World {
             Up::WhisperDetails { name } => {
                 self.players[&conn].tell(match self.playing(&name, conn) {
                     Some(id) => self.whisper_details(id),
-                    None => Self::offline_whisper_details(name),
+                    None => Down::WhisperDetails(self.offline_whisper_details(name)),
                 });
             }
             Up::Broadcast(act) => self.handle_broadcast(conn, act),

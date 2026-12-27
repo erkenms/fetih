@@ -2241,7 +2241,7 @@ fn whispers_report_offline_targets_and_exchange_details_across_maps() {
     world.says(1, net::WHISPER_CHAT, "GhostNobody", "hello");
     let d = details(&alice).unwrap();
     assert!(d.name == "GhostNobody" && !d.online);
-    assert!(alice.hears(|m| matches!(m, Down::Notice(line) if line.key == "whisper_offline")));
+    assert!(alice.hears(|m| matches!(m, Down::Notice(line) if line.key == "whisper_unknown")));
 
     // One online hears it, and each learns who the other is.
     world.says(1, net::WHISPER_CHAT, "bob", "hi");

@@ -1212,6 +1212,8 @@ pub struct WhisperDetails {
     pub id: u32,
     pub name: String,
     pub online: bool,
+    /// Whether there is such a hero.
+    pub known: bool,
     pub level: u32,
     pub body: u32,
     pub face: u16,

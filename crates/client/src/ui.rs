@@ -3868,6 +3868,7 @@ impl Ui {
             || self.answer_no()
             || self.subclass_ask.take().is_some()
             || self.close_reset_question()
+            || self.pm.removing.take().is_some()
             || self.booth_ask.take().is_some()
             || self.cancel_bank_buy()
             || self.cancel_booth_prompt()
@@ -3999,6 +4000,8 @@ impl Ui {
             self.subclass_click("452-ok");
         } else if self.close_reset_question() {
             self.tree_click("tree-reset-ok");
+        } else if self.pm.removing.is_some() {
+            self.remove_asked();
         } else if self.booth_ask.is_some() {
             self.booth_click("booth-start-ok");
         } else if self.bank_buying() {

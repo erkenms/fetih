@@ -196,6 +196,12 @@ pub(crate) struct PmSession {
     pub details_asked: bool,
 }
 
+/// What is taken away once the player agrees: a friend, or all that was said with one.
+pub(crate) enum Removing {
+    Friend(String),
+    Log(String),
+}
+
 pub(crate) struct PmUi {
     pub sessions: Vec<PmSession>,
     next_seq: u64,
@@ -204,7 +210,10 @@ pub(crate) struct PmUi {
     pub moving: Option<usize>,
 
     pub list_open: bool,
+    /// The contact list lies over the windows, opened after them.
+    list_front: bool,
     pub friends: Friends,
+    pub removing: Option<Removing>,
 
     pub blacklist: Vec<String>,
     pub blacklist_open: bool,
@@ -236,7 +245,9 @@ impl PmUi {
             all_hidden: false,
             moving: None,
             list_open: false,
+            list_front: false,
             friends: Friends::new(),
+            removing: None,
             blacklist: Vec::new(),
             blacklist_open: false,
             blacklist_input: TextInput::new(BLACKLIST_NAME_LIMIT),
@@ -406,11 +417,12 @@ fn decode_contact_key(hex: &str) -> Option<String> {
     String::from_utf8(bytes?).ok()
 }
 
-/// Formats the current wall clock as `YYYY-MM-DD HH:MM` (UTC) without external crates.
+/// Formats the current wall clock as `YYYY-MM-DD HH:MM`, in Istanbul as the game's days are.
 fn now_stamp() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
+        .map_or(0, |d| d.as_secs())
+        + 3 * 3600;
     let days = (secs / 86_400) as i64;
     let rem = secs % 86_400;
     let hour = rem / 3600;
@@ -710,6 +722,7 @@ impl Ui {
     }
 
     fn bring_pm_to_front(&mut self, i: usize) -> usize {
+        self.pm.list_front = false;
         if i + 1 >= self.pm.sessions.len() {
             return i;
         }
@@ -745,6 +758,7 @@ impl Ui {
 
     pub(super) fn toggle_contacts(&mut self) {
         self.pm.list_open = !self.pm.list_open;
+        self.pm.list_front = true;
         self.raise("pm");
     }
 
@@ -756,6 +770,9 @@ impl Ui {
     /// Closes the top-most PM sub-window (emotion popup, blacklist, history, contact list, or
     /// open PM window) on Escape. Returns true if something was closed.
     pub(super) fn close_top_pm(&mut self) -> bool {
+        if self.pm.removing.take().is_some() {
+            return true;
+        }
         if self.pm.blacklist_open {
             self.close_blacklist();
             return true;
@@ -834,6 +851,32 @@ impl Ui {
         }
         self.select_history_contact(chosen);
         self.pm.history_open = true;
+    }
+
+    pub(super) fn remove_asked(&mut self) {
+        match self.pm.removing.take() {
+            Some(Removing::Friend(name)) => self.pm.friends.remove(&name),
+            Some(Removing::Log(contact)) => {
+                self.pm.delete_log(&contact);
+                self.pm.history = Log::default();
+                self.pm.history_contacts = self.pm.scan_history_contacts();
+            }
+            None => {}
+        }
+    }
+
+    fn removing_question(&mut self, pen: &mut Pen) {
+        let (window, ask, name) = match &self.pm.removing {
+            Some(Removing::Friend(name)) if self.pm.list_open => {
+                (LIST_KEY, "friend_remove_ask", name)
+            }
+            Some(Removing::Log(name)) if self.pm.history_open => {
+                (HISTORY_KEY, "pm_delete_ask", name)
+            }
+            _ => return self.pm.removing = None,
+        };
+        let ask = data::text(ask).replace("%s", name);
+        self.confirm(pen, window, &ask, ["pm-remove-ok", "pm-remove-no"]);
     }
 
     fn select_history_contact(&mut self, contact: Option<String>) {
@@ -940,12 +983,12 @@ impl Ui {
             "239-1697" => self.blacklist_delete_selected(),
             "218-1657" => self.pm.history_open = false,
             "218-1655" => {
-                if let Some(contact) = &self.pm.history_contact {
-                    self.pm.delete_log(contact);
-                    self.pm.history = Log::default();
-                    self.pm.history_contacts = self.pm.scan_history_contacts();
+                if !self.pm.history.lines.is_empty() {
+                    self.pm.removing = self.pm.history_contact.clone().map(Removing::Log);
                 }
             }
+            "pm-remove-ok" => self.remove_asked(),
+            "pm-remove-no" => self.pm.removing = None,
             "218-2406" => self.pm.history.scroll += 10,
             "218-1569" => {
                 self.pm.history.scroll = self.pm.history.scroll.saturating_sub(10);
@@ -1012,6 +1055,8 @@ impl Ui {
             "2232-2333" => "pm_tip_blacklist",
             "2232-2334" => "pm_tip_minimize",
             "2232-2337" => "pm_tip_details",
+            _ if hit.starts_with("friend-out ") => "friend_remove",
+            _ if hit.starts_with("friend-in ") => "friend_add",
             _ => {
                 let i = index::<usize>(hit, "pm-dock ")?;
                 return self.pm.sessions.get(i).map(|s| s.name.clone());
@@ -1098,11 +1143,17 @@ impl Ui {
     /// chat history log (`0-218`).
     pub(super) fn pm_windows(&mut self, pen: &mut Pen) {
         self.pm_dock(pen);
-        self.pm_chat_windows(pen);
         self.ask_friends(self.clock);
-        self.contact_list(pen);
+        if self.pm.list_front {
+            self.pm_chat_windows(pen);
+            self.contact_list(pen);
+        } else {
+            self.contact_list(pen);
+            self.pm_chat_windows(pen);
+        }
         self.pm_blacklist_window(pen);
         self.pm_history_window(pen);
+        self.removing_question(pen);
     }
 
     fn pm_chat_windows(&mut self, pen: &mut Pen) {
@@ -1162,7 +1213,14 @@ impl Ui {
 
             // Pressed under the names `#{i}` gives them below.
             let close = format!("2232-2334#{i}");
-            self.close_button(pen, &close, origin + Vec2::new(415.0, PLATE.y - 8.0));
+            let at = origin + Vec2::new(415.0, PLATE.y - 8.0);
+            let color = if self.over(at, Vec2::splat(16.0)) {
+                WHITE
+            } else {
+                kit::BRASS
+            };
+            pen.fill(at + Vec2::new(2.0, 11.0), Vec2::new(12.0, 2.0), color);
+            self.touch(close, at, Vec2::splat(16.0), true);
             let right = LOG_BOX.0.x + LOG_BOX.1.x + 1.0 - arena::SMALL.x / 2.0;
             for (key, word, middle) in [
                 ("2232-2234", "pm_send", Vec2::new(right, FOOT_Y)),
@@ -1422,13 +1480,16 @@ impl Ui {
         self.type_field(pen, (edit_at, BLACKLIST_EDIT_SIZE), true, input, focused);
 
         // Delete (`239-1697`) and Add (`239-1698`) buttons.
-        for (key, pos, label_key) in [
-            ("239-1697", BLACKLIST_DEL_AT, "pm_delete"),
-            ("239-1698", BLACKLIST_ADD_AT, "pm_add"),
+        let chosen = (self.pm.blacklist_selected).is_some_and(|i| i < self.pm.blacklist.len());
+        let typed = !self.pm.blacklist_input.text.trim().is_empty();
+        for (key, pos, label_key, on) in [
+            ("239-1697", BLACKLIST_DEL_AT, "pm_delete", chosen),
+            ("239-1698", BLACKLIST_ADD_AT, "pm_add", typed),
         ] {
             let word = data::text(label_key);
             let place = (at + pos, arena::SMALL);
-            self.word_button(pen, key, place, word, Look::Up);
+            let look = if on { Look::Up } else { Look::Off };
+            self.word_button(pen, key, place, word, look);
         }
 
         // Count footer (`N / 50`).
@@ -1476,15 +1537,26 @@ impl Ui {
             ("218-2406", "ranking_back", 0.0),
             ("218-1569", "ranking_next", 26.0),
         ] {
-            let place = (Vec2::new(l_at.x + x, btn_y - 1.0), Vec2::splat(24.0));
-            self.art_icon(pen, key, art, place);
+            // They point left and right: turned to go up and down.
+            let (at, size) = (Vec2::new(l_at.x + x, btn_y - 1.0), 24.0);
+            let tint = if self.held(key) { MENU_HELD } else { WHITE };
+            let path = format!("art/{art}.png");
+            if pen.gfx.texture_size(&path).is_some() {
+                let turned = [Vec2::X, Vec2::ONE, Vec2::Y, Vec2::ZERO].map(|p| at + p * size);
+                pen.f.quad_points(&path, turned, kit::WHOLE, tint);
+            }
+            self.touch(key, at, Vec2::splat(size), true);
         }
         let del_w = 108.0;
         let del_at = Vec2::new(l_at.x + HISTORY_LOG_SIZE.x - del_w, btn_y);
         let del_size = Vec2::new(del_w, 22.0);
         let word = data::text("pm_delete_log");
         let place = (del_at, del_size);
-        self.word_button(pen, "218-1655", place, word, Look::Up);
+        let look = match self.pm.history.lines.is_empty() {
+            true => Look::Off,
+            false => Look::Up,
+        };
+        self.word_button(pen, "218-1655", place, word, look);
         pen.f.restore_snap_origin(prev);
     }
 }
