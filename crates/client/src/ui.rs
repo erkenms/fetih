@@ -3819,6 +3819,7 @@ impl Ui {
             || self.cancel_bank_buy()
             || self.cancel_booth_prompt()
             || self.cancel_breed()
+            || self.nobility.ask.take().is_some()
             || std::mem::take(&mut self.picking_trader)
             || std::mem::take(&mut self.picking_view)
             || self.picking_team.take().is_some()
