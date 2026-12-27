@@ -688,6 +688,7 @@ impl World {
                 let fit = self.players[h].fit();
                 if !fit {
                     left.push(*h);
+                    side.names.retain(|name| *name != self.players[h].hero.name);
                 }
                 fit
             });
@@ -712,6 +713,9 @@ impl World {
                 self.send_to(id, map(), cell);
                 self.freshen(id, None);
             }
+        }
+        for id in &left {
+            self.players[id].notice("arena_left_out");
         }
         self.send_arena_states(sides.into_iter().flatten().chain(left));
     }
