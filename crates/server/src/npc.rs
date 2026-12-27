@@ -335,6 +335,9 @@ fn barber(hero: &Hero, option: u8) -> Reply {
 
 /// A class master's talk. An option is the profession it leads to, so one pressed twice can't
 /// promote twice.
+/// Added to a path's option once the hero is sure of it.
+const OPT_SURE: u8 = 100;
+
 fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
     let data = data::get();
     let own = data.class(hero.profession);
@@ -352,11 +355,21 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
     let carried = |item| hero.bag.iter().flatten().any(|&[id, ..]| id == item);
     let low = hero.level < asks.level;
     let lacks = asks.item.filter(|&item| !carried(item));
-    if !low && lacks.is_none() && next.iter().any(|p| p.id == option) {
-        return Reply::Promote {
-            to: option,
-            item: asks.item,
-        };
+    if !low && lacks.is_none() {
+        // A path is for good, so it is asked about once more.
+        let sure = option.saturating_sub(OPT_SURE);
+        if next.len() > 1 && next.iter().any(|p| p.id == option) {
+            let path = Line::new("promote_sure").with(Arg::Profession(option));
+            let dialog = dialog.text(path).option(option + OPT_SURE, "promote_do");
+            return Reply::Show(dialog.close("promote_later").build());
+        }
+        let to = if next.len() > 1 { sure } else { option };
+        if next.iter().any(|p| p.id == to) {
+            return Reply::Promote {
+                to,
+                item: asks.item,
+            };
+        }
     }
     let mut dialog = dialog.text(match next[..] {
         [only] => Line::new("promote_next").with(Arg::Profession(only.id)),

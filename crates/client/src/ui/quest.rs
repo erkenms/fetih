@@ -62,7 +62,7 @@ impl Ui {
             return;
         };
         let size = self.size("0-quest");
-        let title = data::text("menu_quest");
+        let title = data::text("quest_title");
         self.titled_panel(pen, "0-quest", (at, size), title, false);
         self.close_button(pen, "quest-close", at + Vec2::new(size.x - 32.0, 9.0));
 
@@ -124,7 +124,11 @@ impl Ui {
             if next {
                 let go = row + ROW - Vec2::new(SMALL.x + 10.0, (ROW.y + SMALL.y) / 2.0);
                 let word = data::text("quest_go");
-                self.word_button(pen, "quest-go", (go, SMALL), word, Look::Up);
+                if promotion_ready(profession, hero.level, |item| self.carries(item)) {
+                    self.word_button(pen, "quest-go", (go, SMALL), word, Look::Up);
+                } else {
+                    self.pill.draw_in(pen, (go, SMALL), word, Look::Off);
+                }
             }
         }
     }

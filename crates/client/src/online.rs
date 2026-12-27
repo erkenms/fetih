@@ -1547,6 +1547,8 @@ impl Game {
             Down::Vitals { hp, mp, level, exp } => {
                 if level > self.hero.level {
                     self.level_up(None, now);
+                    let number = net::Arg::Number(level);
+                    self.ui.notice(net::Line::new("level_reached").with(number));
                     let ready = |level| {
                         let carries = |item| self.ui.carries(item);
                         crate::ui::promotion_ready(self.hero.profession.0, level, carries)
