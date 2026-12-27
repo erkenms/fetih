@@ -3777,6 +3777,9 @@ impl Ui {
     /// Escape closes one thing, the most fleeting first; with nothing open it opens
     /// `CDlgExitGameConfirm`.
     pub fn escape(&mut self) {
+        if self.dragging() {
+            return self.cancel_pointer();
+        }
         if std::mem::take(&mut self.exit)
             || self.chooser.take().is_some()
             || self.bar.chooser.take().is_some()
@@ -6581,32 +6584,32 @@ impl Ui {
     /// `C2DMapItem::Show`: each item's name centred on its `top` in quality colour
     /// (`CItem::GetTipNameColor`) or `0xffff00`, outlined 1 px in black so every rarity stays
     /// readable on bright floors. One that would lie on another goes over it; the one under the
-    /// mouse stands on a plate, over the others.
+    /// mouse stands on a plate, over the others. Gives back where each item's name lies.
     pub fn ground_labels(
         &self,
         gfx: &mut Gfx,
         f: &mut Frame,
-        mut tags: Vec<(u32, Vec2, bool)>,
+        mut tags: Vec<(usize, u32, Vec2, bool)>,
         line: f32,
         dpi: f32,
-    ) {
+    ) -> Vec<(usize, Vec2, Vec2)> {
         let pen = &mut Pen::new(gfx, f, dpi);
-        tags.sort_by(|a, b| b.1.y.total_cmp(&a.1.y));
-        let mut laid: Vec<(Vec2, Vec2)> = Vec::new();
+        tags.sort_by(|a, b| b.2.y.total_cmp(&a.2.y));
+        let mut laid: Vec<(usize, Vec2, Vec2)> = Vec::new();
         let mut names = Vec::new();
-        for (id, top, lit) in tags {
+        for (i, id, top, lit) in tags {
             let Some(item) = data::get().item(id) else {
                 continue;
             };
             let width = self.font.width(&item.name, PX);
             let mut at = Vec2::new(top.x - pen.snap(width / 2.0), top.y);
             let size = Vec2::new(width + 4.0, line);
-            while let Some((other, _)) = laid.iter().find(|&&(other, wide)| {
+            while let Some((_, other, _)) = laid.iter().find(|&&(_, other, wide)| {
                 at.cmplt(other + wide - 0.01).all() && other.cmplt(at + size - 0.01).all()
             }) {
                 at.y = other.y - line;
             }
-            laid.push((at, size));
+            laid.push((i, at, size));
             names.push((id, &item.name, at, size, lit));
         }
         names.sort_by_key(|n| n.4);
@@ -6622,6 +6625,7 @@ impl Ui {
             }
             pen.text(&self.font, name, at, PX, color);
         }
+        laid
     }
 
     pub fn over_ui(&self) -> bool {
@@ -7264,7 +7268,8 @@ impl Ui {
             };
         }
         match from {
-            Spot::Bag(i) if !self.over_ui() => match self.ask_losing(i, None) {
+            // The bag may have closed under what was held.
+            Spot::Bag(i) if self.bag && !self.over_ui() => match self.ask_losing(i, None) {
                 true => Hit::DropAsked,
                 false => Hit::Drop(i),
             },
@@ -7288,8 +7293,11 @@ impl Ui {
         let Some(stack) = self.inv.bag[slot] else {
             return false;
         };
-        let precious =
-            stack.bound || stack.bless > 0 || quality(stack.id).is_some_and(|_| stack.id % 10 >= 8);
+        let rare = |item: &data::Item| ["rare", "quest"].contains(&item.kind_key.as_str());
+        let precious = stack.bound
+            || stack.bless > 0
+            || quality(stack.id).is_some_and(|_| stack.id % 10 >= 8)
+            || data::get().item(stack.id).is_some_and(rare);
         if precious {
             self.losing = Some((slot, stack, shop));
         }
@@ -7323,6 +7331,9 @@ impl Ui {
         self.pm.moving = None;
         self.drag = None;
         if let Some(b) = &mut self.bank {
+            b.drag = None;
+        }
+        if let Some(b) = &mut self.booth {
             b.drag = None;
         }
         self.bar.held = None;

@@ -739,6 +739,8 @@ struct Game {
     king: Option<(&'static str, f64)>,
     map_icons: tq::map::AniTable,
     ground: Vec<GroundItem>,
+    /// Where in the world the names of things on the ground lie, by their ids.
+    ground_names: Vec<(u32, Vec2, Vec2)>,
     pickup: Option<u32>,
     /// What the pick-up key last went for.
     picked: Option<u32>,
@@ -1114,6 +1116,7 @@ impl Game {
             king: None,
             map_icons,
             ground: Vec::new(),
+            ground_names: Vec::new(),
             pickup: None,
             picked: None,
             pending_booth: None,
@@ -3875,9 +3878,16 @@ impl Game {
         self.world.cell_to_world(cell) - Vec2::new(0.0, self.world.stacked(cell) as f32)
     }
 
-    /// Closest ground item within 32 px (`CMapItemManager::GetFocusItem`).
+    /// The ground item whose name is there, or the closest within 32 px
+    /// (`CMapItemManager::GetFocusItem`).
     fn ground_at(&self, world_pos: Vec2) -> Option<usize> {
         const RADIUS_SQ: f32 = 32.0 * 32.0;
+        let named = (self.ground_names.iter())
+            .find(|&&(_, at, size)| kit::inside(world_pos, at, size))
+            .and_then(|&(id, ..)| self.ground.iter().position(|g| g.id == id));
+        if named.is_some() {
+            return named;
+        }
         self.ground
             .iter()
             .enumerate()
@@ -5716,11 +5726,19 @@ impl Game {
                     - Vec2::new(0.0, self.world.stacked(g.cell) as f32 + icon_h * 0.5);
                 let head = to_screen(anchor);
                 let top = Vec2::new(head.x, head.y - line);
-                on_screen(head).then_some((g.type_id, top, hovered_ground == Some(i)))
+                on_screen(head).then_some((i, g.type_id, top, hovered_ground == Some(i)))
             };
             let tags = (0..self.ground.len()).filter_map(tag).collect();
-            self.ui
-                .ground_labels(gfx, &mut self.ui_frame, tags, line, dpi);
+            let names = (self.ui).ground_labels(gfx, &mut self.ui_frame, tags, line, dpi);
+            let to_world = |p: Vec2| camera.origin + p * dpi / camera.scale;
+            self.ground_names = (names.into_iter())
+                .map(|(i, at, size)| {
+                    let id = self.ground[i].id;
+                    (id, to_world(at), size * dpi / camera.scale)
+                })
+                .collect();
+        } else {
+            self.ground_names.clear();
         }
         let hovered_role = self.hovered;
         let role_name =
