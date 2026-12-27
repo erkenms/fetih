@@ -1469,6 +1469,11 @@ impl Game {
         if self.hero.dead() {
             return;
         }
+        let lost = self.hero.hp.saturating_sub(hp);
+        let mut buffs = self.status.buffs.iter_mut();
+        if let Some(debt) = buffs.find(|buff| buff.0 == skill::BLOOD_DEBT) {
+            debt.1 += lost;
+        }
         self.ui.fought_at = now;
         self.hero.hp = hp;
         let dx = zoomnum::aside(&mut self.rng);
@@ -5687,6 +5692,18 @@ impl Game {
         let bosses = self.monsters.iter().filter(|m| m.kind.boss && m.alive());
         self.ui.bosses = bosses.map(|m| (m.kind.name.clone(), m.pos)).collect();
         let hide_tags = self.front_strength(now) > 0.1;
+        let lacks = self.hero.skills.iter().filter_map(|skill| {
+            let (known, magic, rank) = self.spell_rank(skill.id)?;
+            let lack = if self.cast_block(known, magic).is_some() {
+                ui::Lack::Means
+            } else if self.hero.mp < rank.mana {
+                ui::Lack::Mana
+            } else {
+                return None;
+            };
+            Some((skill.id, lack))
+        });
+        self.ui.lacks = lacks.collect();
         let f = &mut self.hud_frame;
         let (vfs, db, effects) = (&self.vfs, &self.db, &mut self.effects);
         let (model, alt_model, peer_model) =
@@ -5694,7 +5711,12 @@ impl Game {
         self.ui.shadow_until = (self.status.buffs.iter())
             .find(|buff| buff.0 == skill::SHADOW_STEP && self.status.shadow.is_some())
             .map(|buff| buff.2);
-        let cards = (!self.hero.dead()).then(|| ui::cards::of(&self.status, now));
+        let gifts = self.hero.tree.gifts(self.ui.worn_items());
+        let cards = (!self.hero.dead()).then(|| {
+            let mut cards = ui::cards::of(&self.status, now);
+            cards.extend(ui::cards::gifts(&self.status, &gifts, self.hero.mp, now));
+            cards
+        });
         let shield = self.status.barrier(now).filter(|_| !self.hero.dead());
         let shield = shield.unwrap_or(0);
         let figure = |gfx: &mut Gfx,

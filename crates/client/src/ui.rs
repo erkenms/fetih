@@ -78,6 +78,12 @@ const UNFIT: [f32; 4] = [0.0, 0.0, 0.0, 0.7];
 /// A spell that made its hero wait this long lights up as it is ready, for so long.
 const READY_WAIT_MS: f64 = 1500.0;
 const READY_MS: f64 = 450.0;
+/// Why a skill can't be cast: for mana, or for a weapon, arrows, a steed or the place.
+#[derive(Clone, Copy)]
+pub(crate) enum Lack {
+    Mana,
+    Means,
+}
 const COOL_SHADE: [f32; 4] = [0.0, 0.0, 0.0, 0.78];
 const COOL_PX: f32 = 18.0;
 /// A spell's picture, 50 px a side.
@@ -2250,6 +2256,8 @@ pub struct Ui {
     gliding: bool,
     /// When each slot's spell last went off, and when it can go again.
     pub(crate) casts: HashMap<u32, (f64, f64)>,
+    /// The hero's skills it can't cast whether or not they are cool.
+    pub(crate) lacks: HashMap<u32, Lack>,
     /// When Shadow Step's shadow goes, while it stands.
     pub(crate) shadow_until: Option<f64>,
     /// A row springing to where it docks: its group, where, and its speed.
@@ -2589,6 +2597,7 @@ impl Ui {
             row_target: Vec2::ZERO,
             gliding: false,
             casts: HashMap::new(),
+            lacks: HashMap::new(),
             shadow_until: None,
             settle: None,
             last_draw: 0.0,
@@ -3775,6 +3784,13 @@ impl Ui {
     /// `COOL_COUNT_MS`.
     fn cast_look(&mut self, pen: &mut Pen, id: u32, (at, size): (Vec2, Vec2), px: f32) {
         let now = self.clock;
+        if let Some(lack) = self.lacks.get(&id) {
+            let shade = match lack {
+                Lack::Mana => [0.0, 0.03, 0.22, 0.72],
+                Lack::Means => [0.0, 0.0, 0.0, 0.66],
+            };
+            pen.fill(at, size, shade);
+        }
         let shadow = self
             .shadow_until
             .filter(|_| id == crate::skill::SHADOW_STEP);
@@ -3810,7 +3826,9 @@ impl Ui {
         pen.fill(at + Vec2::Y * drained, shade, COOL_SHADE);
         if ready - since >= COOL_COUNT_MS {
             let secs = ((ready - now) / 1000.0).ceil().to_string();
-            let middle = at + size / 2.0;
+            // An item's stands over how many there are.
+            let high = if px == bar::COOL { 0.32 } else { 0.5 };
+            let middle = at + size * Vec2::new(0.5, high);
             let x = (middle.x - self.title.width(&secs, px) / 2.0).round();
             let at = Vec2::new(x, (middle.y - px * 0.55).round());
             pen.edged(&self.title, &secs, at, px, kit::CREAM, true);
