@@ -584,6 +584,7 @@ impl World {
                         .players
                         .get(&q)
                         .is_some_and(|q| q.hurtable(now) && q.hero.map == p.hero.map)
+                    && !self.players[&q].unseen.contains(&by)
                     && self.pk_allows(by, q, now)
             }
         }
@@ -722,7 +723,11 @@ impl World {
                 return None;
             }
             let q = self.players.get(&id)?;
-            if !q.hurtable(now) || q.hero.map != map || !self.pk_allows_players(p, q, now) {
+            if !q.hurtable(now)
+                || q.unseen.contains(&by)
+                || q.hero.map != map
+                || !self.pk_allows_players(p, q, now)
+            {
                 return None;
             }
             let cell = q.cell().as_vec2();
@@ -1977,6 +1982,7 @@ impl World {
         let p = self.player(id);
         p.gesture = 0;
         p.fight.swung(now, gap, free);
+        self.sight(id, now);
         if no_crop {
             self.dismount(id, rules::gear::FOUGHT_OFF_MS);
         }
@@ -2530,6 +2536,7 @@ impl World {
             });
             st.epic = rules::gear::epic_family(skill_id);
         }
+        self.sight(id, now);
         self.tell_watchers(id, cast_told(id, skill_id, level, aim));
         self.refresh_look(id);
         let mut spell = Spell::new(id, skill_id, level, aim, cell);
@@ -2802,6 +2809,7 @@ impl World {
         };
         let p = self.player(id);
         p.start_cooldown(skill_id, s, rank, now);
+        self.sight(id, now);
         self.tell_watchers(id, cast_told(id, skill_id, level, aim));
         for q in scared {
             let target = &self.players[&q];
@@ -2906,6 +2914,7 @@ impl World {
         }
         let no_crop = p.worn().crop().is_none();
         self.player(id).pay_for(skill_id, s, rank, now);
+        self.sight(id, now);
         if no_crop {
             self.dismount(id, rules::gear::FOUGHT_OFF_MS);
         }
