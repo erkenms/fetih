@@ -674,6 +674,7 @@ select_keep = "Geri al"
 select_delete = "Sil"
 select_delete_ask = "%s, eşyaları ve gümüşüyle birlikte %s gün sonra silinecek. O zamana kadar geri alabilirsin. Silinsin mi?"
 select_leaves = "Silinmesine kalan gün: %s"
+select_deleted = "Geri almak için geç kalındı. Karakter silindi."
 select_level = "Seviye %s"
 
 # Nobility.

@@ -673,6 +673,7 @@ select_keep = "Undo deletion"
 select_delete = "Delete"
 select_delete_ask = "%s will be deleted in %s days, with its items and silver. You can undo it until then. Delete?"
 select_leaves = "Days until deletion: %s"
+select_deleted = "It was too late to undo. The character is deleted."
 select_level = "Level %s"
 
 # Nobility.

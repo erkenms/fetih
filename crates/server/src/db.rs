@@ -206,7 +206,10 @@ impl Db {
     pub fn roster(&self, account: i64) -> Result<(Vec<Option<net::Brief>>, u32)> {
         let mut heroes = vec![None; HEROES];
         for (name, platform) in self.platforms(account)? {
-            let hero = self.hero(&name)?.context("hero vanished")?;
+            // Deleted since.
+            let Some(hero) = self.hero(&name)? else {
+                continue;
+            };
             let worn = rules::gear::Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on);
             heroes[platform] = Some(net::Brief {
                 online: false,
@@ -247,10 +250,10 @@ impl Db {
 
     /// Deletes the heroes whose time has come, with all they hold, and names them. What they
     /// gave others stays given.
-    pub fn delete_left(&mut self) -> Result<Vec<String>> {
+    pub fn delete_left(&self) -> Result<Vec<String>> {
+        let tx = Transaction::new_unchecked(&self.0, rusqlite::TransactionBehavior::Immediate)?;
         let sql = "SELECT name FROM hero WHERE leaves BETWEEN 1 AND unixepoch()";
         let names: Vec<String> = self.rows(sql, [], |r| r.get(0))?;
-        let tx = self.0.transaction()?;
         for name in &names {
             tx.execute(
                 "INSERT INTO present (receiver, sender, kind, day, amount)

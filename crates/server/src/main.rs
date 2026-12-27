@@ -274,11 +274,16 @@ fn serve(
                 continue;
             }
             Up::Leave { name, leaves } => {
-                let (heroes, _) = roster(&db, account, world)?;
-                let mut heroes = heroes.iter().flatten();
-                if heroes.any(|h| h.name == name && !h.online) {
-                    db.leave(&name, account, leaves)?;
-                }
+                let (reply, rx) = mpsc::channel();
+                world.send(Event::Leave {
+                    account,
+                    name,
+                    leaves,
+                    reply,
+                })?;
+                rx.recv()?;
+                let (heroes, slots) = roster(&db, account, world)?;
+                net::send(&mut writer, &Down::Roster { heroes, slots })?;
                 continue;
             }
             _ => bail!("spoke before choosing a hero"),
@@ -301,10 +306,10 @@ fn serve(
             out,
             stream: stream.try_clone()?,
         })?;
-        if rx.recv()? {
-            break frames;
+        match rx.recv()? {
+            Ok(()) => break frames,
+            Err(why) => net::send(&mut writer, &Down::Refused(why.into()))?,
         }
-        net::send(&mut writer, &Down::Refused("hero_online".into()))?;
     };
     stream.set_read_timeout(Some(PLAY_WAIT))?;
     thread::spawn(move || {
@@ -448,7 +453,7 @@ mod tests {
         else {
             panic!("it never joined");
         };
-        reply.send(true).unwrap();
+        reply.send(Ok(())).unwrap();
         assert_eq!(name, "Bir");
         for key in ["one", "two"] {
             out.tell(&Down::Refused(key.into()));

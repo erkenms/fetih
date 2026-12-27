@@ -648,10 +648,25 @@ impl Select {
         Some(self.enter(now, true))
     }
 
-    fn leave(&mut self, leaves: bool) -> Outcome {
-        let hero = self.heroes[self.chosen].as_mut().unwrap();
-        hero.leaves = leaves.then_some(net::LEAVE_DAYS);
-        Outcome::Leave(hero.name.clone(), leaves)
+    fn leave(&self, leaves: bool) -> Outcome {
+        Outcome::Leave(self.hero(self.chosen).unwrap().name.clone(), leaves)
+    }
+
+    /// The heroes as the server has them, one of them `asked` to be deleted or to stay.
+    pub fn renew(&mut self, mut heroes: Vec<Option<net::Brief>>, asked: &str) {
+        heroes.resize(self.slots, None);
+        for (i, hero) in heroes.iter().enumerate() {
+            let name = |h: &net::Brief| h.name.clone();
+            if self.hero(i).map(name) != hero.as_ref().map(name) {
+                let look = hero.as_ref().map(|h| h.look);
+                self.models[i] = look.and_then(|look| crate::online::model(&self.db, look));
+                self.hops[i] = None;
+            }
+        }
+        self.heroes = heroes;
+        if self.heroes.iter().flatten().all(|h| h.name != asked) {
+            self.panel.refused("select_deleted");
+        }
     }
 
     fn go(&mut self, now: f64) -> Option<Outcome> {

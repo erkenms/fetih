@@ -364,10 +364,18 @@ impl Lobby {
         )?)
     }
 
-    /// The hero is to be deleted, or stays after all.
+    /// The hero is to be deleted, or stays after all; then the heroes are as the server says.
     pub fn leave(&mut self, name: &str, leaves: bool) -> Result<()> {
         let name = name.into();
-        Ok(net::send(&mut self.stream, &Up::Leave { name, leaves })?)
+        net::send(&mut self.stream, &Up::Leave { name, leaves })?;
+        self.reader.get_mut().set_read_timeout(Some(SILENT))?;
+        let reply = net::recv(&mut self.reader)?;
+        self.reader.get_mut().set_read_timeout(None)?;
+        match reply {
+            Down::Roster { heroes, .. } => self.heroes = heroes,
+            other => bail!("server said {other:?} to Leave"),
+        }
+        Ok(())
     }
 
     fn choose(mut self, msg: Up) -> Result<std::result::Result<Entered, (Self, String)>> {

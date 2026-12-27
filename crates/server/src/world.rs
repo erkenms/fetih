@@ -116,10 +116,17 @@ pub enum Event {
         heroes: Vec<Option<net::Brief>>,
         reply: Sender<Vec<Option<net::Brief>>>,
     },
+    /// Hero `name`, if not in the world, is to be deleted, or stays after all.
+    Leave {
+        account: i64,
+        name: String,
+        leaves: bool,
+        reply: Sender<()>,
+    },
     Joined {
         account: i64,
         replace: bool,
-        reply: Sender<bool>,
+        reply: Sender<Result<(), &'static str>>,
         conn: u32,
         name: String,
         out: Outbox,
@@ -998,6 +1005,19 @@ impl World {
                 }
                 let _ = reply.send(heroes);
             }
+            Event::Leave {
+                account,
+                name,
+                leaves,
+                reply,
+            } => {
+                if self.playing(&name, 0).is_none()
+                    && let Err(e) = self.db.leave(&name, account, leaves)
+                {
+                    eprintln!("deleting {name}: {e:#}");
+                }
+                let _ = reply.send(());
+            }
             Event::Joined {
                 account,
                 replace,
@@ -1007,8 +1027,14 @@ impl World {
                 out,
                 stream,
             } => {
-                let allowed = replace || self.playing(&name, conn).is_none();
-                if reply.send(allowed).is_ok() && allowed {
+                let allowed = if !replace && self.playing(&name, conn).is_some() {
+                    Err("hero_online")
+                } else if !matches!(self.db.owned(&name, account), Ok(Some(_))) {
+                    Err("cant_load_hero")
+                } else {
+                    Ok(())
+                };
+                if reply.send(allowed).is_ok() && allowed.is_ok() {
                     self.joined(conn, account, &name, out, stream);
                 }
             }
