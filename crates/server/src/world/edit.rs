@@ -310,7 +310,8 @@ impl World {
             area.camp.is_empty() || !kind.guard && !kind.passive,
             "a camp has only monsters that fight"
         );
-        self.camps_fit(&[(spawn.0, new.clone())])?;
+        self.has_ground(&new)?;
+        self.camps_fit(map, &[spawn.0], &[&new])?;
         self.write(gm, Change::Spawns(vec![(spawn.0, old)]), |doc| {
             put_spawn(doc, map.key(), spawn.1, &area)
         })?;
@@ -320,14 +321,25 @@ impl World {
         Ok(())
     }
 
-    /// Whether camps stand far enough apart once `changed` spawns are so.
-    fn camps_fit(&self, changed: &[(usize, Spawn)]) -> Result<()> {
-        let map = changed[0].1.map;
+    /// Whether one at its post has ground to stand on.
+    fn has_ground(&mut self, s: &Spawn) -> Result<()> {
+        ensure!(
+            s.spread > 0 || self.walkable(s.map, s.at),
+            "{} can't stand at {}, {}",
+            s.kind.name,
+            s.at.x,
+            s.at.y
+        );
+        Ok(())
+    }
+
+    /// Whether the map's camps stand far enough apart with `new` spawns in place of `old`.
+    fn camps_fit(&self, map: MapId, old: &[usize], new: &[&Spawn]) -> Result<()> {
         let kept = (self.spawns.iter().enumerate())
-            .filter(|(i, s)| s.map == map && s.toml.is_some() && changed.iter().all(|c| c.0 != *i))
+            .filter(|(i, s)| s.map == map && s.toml.is_some() && !old.contains(i))
             .map(|(_, s)| s);
         let posts: Vec<data::Post> = kept
-            .chain(changed.iter().map(|(_, s)| s))
+            .chain(new.iter().copied())
             .filter_map(|s| {
                 Some(data::Post {
                     map,
@@ -341,22 +353,39 @@ impl World {
         data::camps_apart(&posts).map_err(anyhow::Error::msg)
     }
 
-    pub(super) fn move_camp(&mut self, gm: u32, camp: &str, by: Cell) -> Result<()> {
+    pub(super) fn change_camp(&mut self, gm: u32, camp: &str, name: &str, by: Cell) -> Result<()> {
+        ensure!(!name.is_empty(), "a camp needs a name");
         let map = self.players[&gm].hero.map;
         let moved: Vec<(usize, Spawn)> = (self.spawns.iter().enumerate())
             .filter(|(_, s)| s.map == map && s.toml.is_some() && s.camp.as_deref() == Some(camp))
             .map(|(i, s)| {
                 let at = s.at + IVec2::from_array(by);
-                (i, Spawn { at, ..s.clone() })
+                let camp = Some(name.to_owned());
+                (
+                    i,
+                    Spawn {
+                        at,
+                        camp,
+                        ..s.clone()
+                    },
+                )
             })
             .collect();
         ensure!(!moved.is_empty(), "no camp {camp} here");
-        self.camps_fit(&moved)?;
-        let old = moved.iter().map(|&(i, _)| (i, Some(self.spawns[i].clone())));
+        for (_, s) in &moved {
+            self.has_ground(s)?;
+        }
+        let ids: Vec<usize> = moved.iter().map(|m| m.0).collect();
+        let new: Vec<&Spawn> = moved.iter().map(|m| &m.1).collect();
+        self.camps_fit(map, &ids, &new)?;
+        let old = moved
+            .iter()
+            .map(|&(i, _)| (i, Some(self.spawns[i].clone())));
         self.write(gm, Change::Spawns(old.collect()), |doc| {
             for (_, s) in &moved {
                 edit_row(doc.as_table_mut(), map.key(), s.toml.unwrap(), |row| {
                     set(row, "at", cell(s.at.to_array()));
+                    set(row, "camp", name);
                 })?;
             }
             Ok(())
@@ -377,6 +406,7 @@ impl World {
             .filter(|s| s.map == map)
             .and_then(|s| s.toml)
             .context("no such spawn here")?;
+        self.camps_fit(map, &[id as usize], &[])?;
         self.write(
             gm,
             Change::Spawns(vec![(id as usize, Some(self.spawns[id as usize].clone()))]),

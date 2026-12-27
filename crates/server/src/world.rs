@@ -344,22 +344,22 @@ impl Map {
         from: IVec2,
         to: IVec2,
         reach: i32,
-        home: IVec2,
+        (home, leash): (IVec2, i32),
         taken: &Held,
     ) -> Option<IVec2> {
-        if far(from, to) <= reach || far(home, to) > LEASH + reach {
+        if far(from, to) <= reach || far(home, to) > leash + reach {
             return None;
         }
         let open = |from, next| self.can_step(from, next) && taken.lets_by(from, next);
         // A displaced monster outside its leash walks straight back toward home so it cannot lock.
-        if far(home, from) > LEASH {
+        if far(home, from) > leash {
             return NEIGHBORS
                 .into_iter()
                 .map(|d| from + d)
                 .filter(|&next| far(home, next) < far(home, from) && open(from, next))
                 .min_by_key(|&next| (next - home).length_squared());
         }
-        let can_step = |from, next| far(home, next) <= LEASH && open(from, next);
+        let can_step = |from, next| far(home, next) <= leash && open(from, next);
         // A clear direct route takes the minimum number of steps without a search.
         let first = from + (to - from).signum();
         let (mut prev, mut cell) = (from, first);
@@ -371,14 +371,14 @@ impl Map {
             cell += (to - cell).signum();
         }
 
-        match self.leash_search(from, to, reach, home, can_step) {
+        match self.leash_search(from, to, reach, (home, leash), can_step) {
             Ok(first) => Some(first),
             // Others are in the way: up as near as it gets, if a way past them is there at all.
             Err(Some((best, first)))
                 if far(best, to) < far(from, to)
                     && self
-                        .leash_search(from, to, reach, home, |a, b| {
-                            far(home, b) <= LEASH && self.can_step(a, b)
+                        .leash_search(from, to, reach, (home, leash), |a, b| {
+                            far(home, b) <= leash && self.can_step(a, b)
                         })
                         .is_ok() =>
             {
@@ -395,14 +395,14 @@ impl Map {
         from: IVec2,
         to: IVec2,
         reach: i32,
-        home: IVec2,
+        (home, leash): (IVec2, i32),
         can_step: impl Fn(IVec2, IVec2) -> bool,
     ) -> Result<IVec2, Option<(IVec2, IVec2)>> {
-        const SIDE: usize = (LEASH as usize) * 2 + 1;
+        let side = leash as usize * 2 + 1;
         let idx =
-            |c: IVec2| (c.y - home.y + LEASH) as usize * SIDE + (c.x - home.x + LEASH) as usize;
-        let mut seen = [false; SIDE * SIDE];
-        if far(home, from) <= LEASH {
+            |c: IVec2| (c.y - home.y + leash) as usize * side + (c.x - home.x + leash) as usize;
+        let mut seen = vec![false; side * side];
+        if far(home, from) <= leash {
             seen[idx(from)] = true;
         }
         let gap = |c: IVec2| ((c - to).length_squared(), far(c, to));
@@ -1941,11 +1941,16 @@ impl World {
             }
             return true;
         }
-        // A camp keeps to whom any of it can follow.
-        let keeps = m.target.is_some_and(|hero| {
-            self.keeps(id, hero, now)
-                || self.spawns[m.spawn].camp.is_some() && self.players.contains_key(&hero)
-        });
+        let keeps = m
+            .target
+            .is_some_and(|hero| match self.spawns[m.spawn].camp {
+                // The camp chose it for all.
+                Some(_) => self.players.get(&hero).is_some_and(|p| p.hurtable(now)),
+                None => {
+                    self.follows(hero, map, (home, LEASH + reach), now)
+                        && far(self.players[&hero].cell(), cell) <= KEEP_SIGHT
+                }
+            });
         if !keeps {
             let (facing, fought) = (m.duty.facing, m.fought);
             let bent = sense::bent(kind.temper);
@@ -2043,19 +2048,23 @@ impl World {
     /// Steps toward `to`; false when it has nowhere to step.
     fn step(&mut self, id: u32, to: IVec2, reach: i32, now: f64) -> bool {
         let m = &self.monsters[&id];
-        let next = if far(m.cell, to) <= reach || far(m.home, to) > LEASH + reach {
+        let (middle, leash) = match self.camp_of(id) {
+            Some(camp) => self.camp_yard(&camp),
+            None => (m.home, LEASH),
+        };
+        let next = if far(m.cell, to) <= reach || far(middle, to) > leash + reach {
             None
         } else {
             // Past its leash it only looks at the cells round it.
-            let (around, across) = if far(m.cell, m.home) <= LEASH {
-                (m.home, LEASH + 1)
+            let (around, across) = if far(m.cell, middle) <= leash {
+                (middle, leash + 1)
             } else {
                 (m.cell, 1)
             };
             let taken = self.taken(m.map, around, across, id);
             self.maps[&m.map]
                 .as_ref()
-                .and_then(|map| map.monster_step(m.cell, to, reach, m.home, &taken))
+                .and_then(|map| map.monster_step(m.cell, to, reach, (middle, leash), &taken))
         };
         let m = self.monster(id);
         m.next_step = now
@@ -4589,7 +4598,9 @@ impl World {
                 id: spawn,
                 spawn: area,
             } => self.edited(id, |w| w.place_spawn(id, spawn, area)),
-            MoveCamp { camp, by } => self.edited(id, |w| w.move_camp(id, &camp, by)),
+            ChangeCamp { camp, name, by } => {
+                self.edited(id, |w| w.change_camp(id, &camp, &name, by))
+            }
             RemoveSpawn(spawn) => self.edited(id, |w| w.remove_spawn(id, spawn)),
             SpawnMonster { monster, cell } => {
                 self.edited(id, |w| w.spawn_monster(id, monster, cell))

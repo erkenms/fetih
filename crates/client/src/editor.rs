@@ -515,7 +515,10 @@ impl Game {
     pub(crate) fn camps(&self) -> Vec<u32> {
         let mut seen = std::collections::HashSet::new();
         let camps = self.online.spawns.iter().filter(|s| !s.1.camp.is_empty());
-        camps.filter(|s| seen.insert(&s.1.camp)).map(|s| s.0).collect()
+        camps
+            .filter(|s| seen.insert(&s.1.camp))
+            .map(|s| s.0)
+            .collect()
     }
 
     /// The middle of the camp of spawn `id`, and how far its rim is.
@@ -598,8 +601,8 @@ impl Game {
                 let (from, _) = self.camp_ground(id).context("They are gone")?;
                 let camp = self.edit_spawn(id).unwrap().camp.clone();
                 if cell != from {
-                    let by = (cell - from).to_array();
-                    self.send_command(net::Command::MoveCamp { camp, by });
+                    let (name, by) = (camp.clone(), (cell - from).to_array());
+                    self.send_command(net::Command::ChangeCamp { camp, name, by });
                 }
             }
             Thing::Portal(id) => {

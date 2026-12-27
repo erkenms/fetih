@@ -1201,6 +1201,9 @@ impl World {
         );
         if !passive && let Some(p) = self.players.get_mut(&by) {
             p.fight.fights_until = now + FIGHT_MS;
+            if let Some(camp) = self.camp_of(id) {
+                self.camps.get_mut(&camp).unwrap().foes.insert(by);
+            }
         }
         if !poison {
             self.leech(by, dealt);

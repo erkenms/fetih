@@ -820,6 +820,14 @@ impl Game {
                     self.change_spawn(id, spawn, true);
                 }
             }
+            (Field::Camp, Some(Thing::Camp(id))) => {
+                if let Some(camp) = self.edit_spawn(id).map(|s| s.camp.clone())
+                    && camp != text
+                {
+                    let (name, by) = (text, [0, 0]);
+                    self.send_command(net::Command::ChangeCamp { camp, name, by });
+                }
+            }
             (Field::Landing, Some(Thing::Portal(id))) => {
                 let Some(&portal) = self.edit_portal(id) else {
                     return Ok(());
@@ -867,6 +875,11 @@ impl Game {
                 Thing::Spawn(id) => {
                     if let Some(s) = self.edit_spawn(id) {
                         fields.push((Field::Respawn, s.respawn_secs.to_string()));
+                        fields.push((Field::Camp, s.camp.clone()));
+                    }
+                }
+                Thing::Camp(id) => {
+                    if let Some(s) = self.edit_spawn(id) {
                         fields.push((Field::Camp, s.camp.clone()));
                     }
                 }
@@ -2082,9 +2095,8 @@ impl Game {
             }
             Thing::Camp(id) => {
                 let (_, rim) = self.camp_ground(id)?;
-                let name = self.edit_spawn(id)?.camp.clone();
                 let rows = vec![
-                    Row::Line("Name", name),
+                    Row::Input("Name", Field::Camp, None),
                     Row::Line("Rim", rim.to_string()),
                     position,
                 ];

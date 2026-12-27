@@ -2189,7 +2189,10 @@ fn load(lang: Lang) -> Result<Data, String> {
         for s in list {
             let kind = monsters.get(&s.monster);
             if s.camp.is_some() && kind.is_some_and(|m| m.guard || m.passive) {
-                return Err(format!("spawns.toml: {m}: {} is in a camp but doesn't fight", s.monster));
+                return Err(format!(
+                    "spawns.toml: {m}: {} is in a camp but doesn't fight",
+                    s.monster
+                ));
             }
             spawns.push(Spawn {
                 monster: monster("spawns.toml", &s.monster)?,

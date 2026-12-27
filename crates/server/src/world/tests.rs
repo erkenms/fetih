@@ -287,20 +287,34 @@ fn monster_steps_around_a_wall_to_attack_range() {
     let hero = IVec2::new(6, 4);
     let mut cell = home;
     for _ in 0..7 {
-        let next = map.monster_step(cell, hero, 1, home, &held([])).unwrap();
+        let next = map
+            .monster_step(cell, hero, 1, (home, LEASH), &held([]))
+            .unwrap();
         assert_eq!(far(cell, next), 1);
         assert!(map.walkable(next));
         cell = next;
     }
     assert_eq!(far(cell, hero), 1);
-    assert_eq!(map.monster_step(cell, hero, 1, home, &held([])), None);
     assert_eq!(
-        map.monster_step(home, home + IVec2::X * (LEASH + 2), 1, home, &held([])),
+        map.monster_step(cell, hero, 1, (home, LEASH), &held([])),
+        None
+    );
+    assert_eq!(
+        map.monster_step(
+            home,
+            home + IVec2::X * (LEASH + 2),
+            1,
+            (home, LEASH),
+            &held([])
+        ),
         None
     );
 
     map.blocked[4] = true;
-    assert_eq!(map.monster_step(home, hero, 1, home, &held([])), None);
+    assert_eq!(
+        map.monster_step(home, hero, 1, (home, LEASH), &held([])),
+        None
+    );
 }
 
 fn shown(m: &Monster, now: f64) -> ([i32; 2], [i32; 2], f32) {
@@ -382,7 +396,7 @@ fn crowd(map: &Map, hero: IVec2, monsters: &mut [(IVec2, IVec2)]) -> usize {
             let (cell, home) = monsters[i];
             let others = (0..monsters.len()).filter(|&j| j != i);
             let taken = held(others.map(|j| monsters[j].0).chain([hero]));
-            if let Some(next) = map.monster_step(cell, hero, 1, home, &taken) {
+            if let Some(next) = map.monster_step(cell, hero, 1, (home, LEASH), &taken) {
                 assert_eq!(far(cell, next), 1);
                 assert!(!taken.contains(next), "{next} is held");
                 assert!(!taken.squeezes(cell, next), "{cell} squeezes to {next}");
@@ -445,13 +459,13 @@ fn a_monster_never_squeezes_between_two_others() {
     let from = IVec2::new(4, 4);
     let taken = held([IVec2::new(5, 4), IVec2::new(4, 5)]);
     let next = map
-        .monster_step(from, IVec2::new(8, 8), 1, from, &taken)
+        .monster_step(from, IVec2::new(8, 8), 1, (from, LEASH), &taken)
         .unwrap();
     assert!(!taken.contains(next) && next != IVec2::new(5, 5), "{next}");
     // Walled in by others, it waits.
     let around = held(NEIGHBORS.map(|d| from + d));
     assert_eq!(
-        map.monster_step(from, IVec2::new(8, 8), 1, from, &around),
+        map.monster_step(from, IVec2::new(8, 8), 1, (from, LEASH), &around),
         None
     );
 }
@@ -3756,7 +3770,7 @@ fn monster_step_converges_and_respects_leash_and_walls() {
         }
         let mut cell = from;
         let mut visited = HashSet::from([cell]);
-        while let Some(next) = map.monster_step(cell, to, reach, home, &held([])) {
+        while let Some(next) = map.monster_step(cell, to, reach, (home, LEASH), &held([])) {
             assert_eq!(far(cell, next), 1);
             assert!(map.walkable(next) && far(home, next) <= LEASH);
             assert!(visited.insert(next), "it goes in circles");
@@ -3851,7 +3865,7 @@ fn elevation_limits_for_walk_jump_and_monsters() {
     let mut cliff = open_map(10, 10);
     cliff.altitude = (0..100).map(|i| if i % 10 >= 5 { 30 } else { 0 }).collect();
     let from = IVec2::new(4, 5);
-    let step = cliff.monster_step(from, IVec2::new(7, 5), 1, from, &held([]));
+    let step = cliff.monster_step(from, IVec2::new(7, 5), 1, (from, LEASH), &held([]));
     assert_eq!(step, None);
 }
 

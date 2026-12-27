@@ -13,11 +13,11 @@ About 4,560 monsters stand in 1,730 packs. The next pack is usually 8 free cells
 The game can do camps, but no ground has one yet. Monsters in `data/spawns.toml` that name the same `camp`:
 
 - all attack, within half a second, when one of them sees or is hit by a hero;
-- all go home and heal when no hero is left within 20 cells of any one's home;
+- fight on while anyone who fought them is within 20 cells of the camp's rim: when one hero falls or runs, they turn on the next. With none left, all go home and heal;
 - return all at one moment, some time after the last of them fell. Those that fell in a fight you left stay down until then, so you can't run in and out to kill the aide again and again;
 - stand 40 free cells from the next camp, or the game does not start. A pair with walls between is named in the file.
 
-In the world editor a camp has a frame, a name and a mark in its middle: drag it, and the whole camp moves.
+In the world editor a camp has a frame, a name and a mark in its middle: drag it, and the whole camp moves. Its name is changed there for all of it.
 
 ## Want
 

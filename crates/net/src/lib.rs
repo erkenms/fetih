@@ -754,9 +754,10 @@ pub enum Command {
         spawn: SpawnArea,
     },
     RemoveSpawn(u32),
-    /// Moves all of a camp of the hero's map by so many cells.
-    MoveCamp {
+    /// Names a camp of the hero's map so, and moves all of it by so many cells.
+    ChangeCamp {
         camp: String,
+        name: String,
         by: Cell,
     },
     /// Puts one monster there that doesn't come back once dead.
