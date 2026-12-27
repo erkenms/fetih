@@ -34,6 +34,8 @@ use window::{Action, Art, SIZE, View};
 /// A game that stops with an error before this didn't start.
 const STARTS: Duration = Duration::from_secs(10);
 
+const DOWNLOADS: &str = "https://fetihoyun.com/download";
+
 /// What the launcher is doing, or waits with.
 #[derive(Debug, PartialEq)]
 enum Stage {
@@ -203,7 +205,7 @@ fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>)
                     Recovery::Nothing => "launcher_broken",
                 })
             }
-            Action::Language => continue,
+            Action::Get | Action::Language => continue,
         };
         match done {
             Ok(said) => stage(Stage::Ready(said)),
@@ -213,6 +215,21 @@ fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>)
                 stage(Stage::Failed(problem));
             }
         }
+    }
+}
+
+fn browse(url: &str) {
+    let mut open = if cfg!(target_os = "macos") {
+        Command::new("open")
+    } else if cfg!(windows) {
+        let mut open = Command::new("rundll32");
+        open.arg("url.dll,FileProtocolHandler");
+        open
+    } else {
+        Command::new("xdg-open")
+    };
+    if let Err(e) = open.arg(url).spawn() {
+        eprintln!("opening {url}: {e}");
     }
 }
 
@@ -302,6 +319,10 @@ fn view(stage: &Stage, done: u64, total: u64, rate: Option<f64>, playable: bool)
     let (buttons, links) = match stage {
         Stage::Ready(_) => (vec![Action::Play], vec![Action::Language, Action::Repair]),
         Stage::Failed(Problem::Busy) => (vec![Action::Retry], vec![Action::Language]),
+        Stage::Failed(Problem::Unsupported) if playable => {
+            (vec![Action::Play, Action::Get], vec![Action::Language])
+        }
+        Stage::Failed(Problem::Unsupported) => (vec![Action::Get], vec![Action::Language]),
         Stage::Failed(_) if playable => (
             vec![Action::Play, Action::Retry],
             vec![Action::Language, Action::Repair],
@@ -370,6 +391,8 @@ impl App {
             let next = (at.unwrap() + 1) % data::Lang::ALL.len();
             data::set_lang(data::Lang::ALL[next]);
             data::keep_lang();
+        } else if action == Action::Get {
+            browse(DOWNLOADS);
         } else {
             // Its button goes at once, so it isn't pressed twice.
             *self.shared.stage.lock().unwrap() = Stage::Checking;

@@ -281,8 +281,6 @@ struct Shown {
     login_error: &'static str,
     notice: &'static str,
     typed: String,
-    /// The password of a login without an account, to sign up with.
-    password: String,
 }
 
 impl Shown {
@@ -477,18 +475,8 @@ impl Site {
             }
             shown
         };
-        // The login box offers to sign up with what was typed there.
-        if path == "/register" && form.contains_key("offer") {
-            let shown = if password.chars().count() < 8 {
-                Shown::error("short_password", email)
-            } else {
-                Shown {
-                    typed: email.into(),
-                    password: password.into(),
-                    ..Shown::default()
-                }
-            };
-            return self.render(c, page, preference(req), account, shown);
+        if path == "/register" && account.is_some() {
+            return Ok(redirect("/"));
         }
         let refused = if !self.may_try(visitor(req)) {
             Some("too_many_tries")
@@ -516,13 +504,7 @@ impl Site {
                 }
                 Ok(id) => return self.logged_in(req, c, id, get("remember") == "on"),
                 Err(why) if ticket => return Ok(text(403, why)),
-                Err(why) => {
-                    let mut shown = fail(why);
-                    if why == "no_account" {
-                        shown.password = password.into();
-                    }
-                    shown
-                }
+                Err(why) => fail(why),
             },
             "/register" => {
                 if !valid_email(email) {
@@ -615,6 +597,7 @@ impl Site {
         let mut hero = None;
         let page = match path {
             "/" => "home",
+            "/register" if account.is_some() => return Ok(redirect("/")),
             "/register" => "account",
             "/password" if account.is_some() => "account",
             "/password" => return Ok(redirect("/")),
@@ -663,7 +646,6 @@ impl Site {
             login_error => shown.login_error,
             notice => shown.notice,
             typed => shown.typed,
-            password => shown.password,
             email => account.map(|a| a.1)
         })?;
         Ok(Response::from_string(html)
@@ -814,6 +796,7 @@ mod tests {
         let session = made.cookie().unwrap();
         assert!(web.get("/", session).body.contains("a@b.co"));
         assert!(!web.get("/", "guess").body.contains("a@b.co"));
+        assert_eq!(web.get("/register", session).status, 303);
 
         let again = web.post(
             "/register",
@@ -1015,7 +998,7 @@ mod tests {
         let invalid = web.ask("POST", "/register", headers, "email=bad");
         assert!(invalid.body.contains(&words(Lang::En)["bad_email"]));
         let ticket = web.ask("POST", "/ticket", headers, "email=bad");
-        assert_eq!(ticket.body, "no_account");
+        assert_eq!(ticket.body, "wrong_password");
     }
 
     #[test]
