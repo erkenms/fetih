@@ -60,11 +60,11 @@ The game does this now:
 Weak:
 
 - A weak monster takes as much from the pool as a strong one, so a kill on the road wastes a little of the day.
-- With today's easy monsters 300 kills take 16 minutes or less, not 30. The camps should mend that.
+- For a strong hero 300 kills take 16 minutes or less, not 30. For one in shop gear many monsters are too hard. The camps should mend both.
 
 ### How long it takes
 
-Level 140 is about 90 million experience. Thirty camps near level 90 give about 270,000: a year, near the length of the tower. Low levels go fast. When a change to monsters moves this much, move the experience back. **A kill's experience is now the monster's life: if you raise life, you raise experience too.**
+Level 140 is about 90 million experience. Alone and always at one's own level it is about 64,000 kills, 200 days of 300 from level 40 on. Thirty camps near level 90 give about 270,000: a year, near the length of the tower. Low levels go fast. When a change to monsters moves this much, move the experience back. **A kill's experience is now the monster's life: if you raise life, you raise experience too.**
 
 ## Bots
 

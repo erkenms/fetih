@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Ten steps on: would we build this today?
+
+- We forgot the plan and played: heroes at the level of the monsters beside them, in shop gear, with the points and the main skill of that level, 45 seconds of standing and striking. Before, only strong heroes had been tried, and monsters seemed too easy.
+- From level 7 to 27 a normal warrior killed one or none and fell. So the game ended for a new player right after the pheasants. Now those monsters bite with about 30% of their old strength at level 7, 45% at 22 and 60% at 27. The warrior kills about 8 at level 12, 6 at 17 and 5 at 22. An archer at 17 kills 7 where it killed none. Bosses, and bandits at 32, are as before.
+- One fight each, and the numbers jump: the untouched bandits gave the archer 9 kills once and 3 the next time. From level 17 on, one who only strikes still falls in the end, as the page asks. That one who dodges wins is not measured, and nothing above level 32 is.
+- The road: a day holds one thing. From level 40 on it is about 61,600 kills, 200 days of the same. We would not mend seven more classes in a row first. So `next.md` now begins with the saddle thief, a second reason to come tomorrow, then a first goal for new heroes; classes take turns with other work.
+
 ## 2026-12-28: A new hero's first minute
 
 - A new hero woke on an empty square about 60 paces from any prey, with 175 points to spend in a tree of hundreds of nodes. Now it wakes among the pheasants and has 10 points; each level brings 3 more, all 175 at level 56. From there on nothing changes.
@@ -87,17 +94,7 @@ Looked at the website, a new account and the game's login panel as a new player.
 - The review found that a friend with an empty pool destroyed the team's drops, and that a bot kept at level 39 could hunt level 42 monsters, with their meteors, without end. Both are mended and played again.
 - Not checked: a killer that dies before its poison kills, and whether 300 is right with today's easy monsters, which die faster than those we plan.
 
-## 2026-12-27: The design can now grow by itself
+## Older
 
-- The folder has a page for each system and class, so that anybody can see how the game works without the code.
-- Agents choose, build, review and merge alone, and judge through the eyes of five players. The owner is no designer and stands too near the game to judge it; only the purpose is fixed.
-- Steeds: a daily chase after nine saddle thieves, in place of killing bandits for a rare saddle. Endless killing pays bots, and searching a map grows dull, but a chase uses what is best in our game.
-
-## 2026-12-27: The first direction
-
-- Growth gets a daily limit, being in the world does not. People have 40 minutes, and a bot has 24 hours.
-- 300 paid kills a day, not 500 or 1,000: with real fights 300 take about 30 minutes, 1,000 more than an hour and a half.
-- Unused days wait, up to 3, so that a busy day costs nothing.
-- Camps stand 40 cells apart and fight as one. Now packs stand 8 cells apart while monsters see 15-22, so fights have no beginning or end.
-- Trade stays free, but a hero can take in only so much a day. Otherwise a hundred bots feed one hero.
-- A tower of 1,000 floors at 3 a day: 11 months that nobody can buy.
+- 2026-12-27: The design can now grow by itself: a page for each system and class, agents who judge as five players, and a chase after saddle thieves in place of killing for a rare saddle.
+- 2026-12-27: The first direction: growth has a daily limit (300 paid kills, up to 3 days wait), camps stand apart and fight as one, a hero can take in only so much a day, a tower of 1,000 floors at 3 a day.
