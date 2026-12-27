@@ -29,8 +29,8 @@ const REGISTER: [f32; 4] = [326.0, 700.0, 66.0, 20.0];
 const FORGOT: [f32; 4] = [274.0, 724.0, 118.0, 20.0];
 const NOTE: [f32; 4] = [396.0, 706.0, 236.0, 60.0];
 const EMAIL_LIMIT: usize = 254;
-/// More than anybody has: the website takes a password of any length.
-const PASSWORD_LIMIT: usize = 1024;
+/// The website's `maxlength` too, or a longer one made there would never open the game.
+const PASSWORD_LIMIT: usize = 256;
 const INK: [f32; 4] = [1.0, 0.96, 0.86, 1.0];
 const TEXT: f32 = 15.0;
 
@@ -135,7 +135,7 @@ impl Panel {
     pub fn refused(&mut self, why: &str) {
         self.note = why.into();
         if !self.signed_in {
-            if why == "wrong_password" {
+            if !matches!(why, "cant_connect" | "busy") {
                 self.password.clear();
             }
             self.on_password = !self.email.text.is_empty();

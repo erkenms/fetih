@@ -6,9 +6,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 Looked at the website, a new account and the game's login panel as a new player.
 
-- A password longer than 64 letters worked on the website, but the game cut it and called it wrong. Now an account with 80 letters gets in.
+- A password longer than 64 letters worked on the website, but the game cut it and called it wrong. Now both take 256, and an account with 80 letters gets in.
 - "Music" was written in gold on the gold dragon, so nobody could read it. It now stands first in the column under it.
-- When the server is down, the password you typed stays, so you only press Sign In again. A wrong one is still cleared.
+- When the server is down or busy, the password you typed stays, so you only press Sign In again. After any other failure it is cleared.
 - A message has the room between the two columns to itself. The two labels have the same size. The game says "Sign Up" and "Email" as the website does.
 - Fine as it was: signing up with mistakes, the website on a phone and in Turkish, changing the password.
 - Not checked: the launcher, and the website's drawn heroes. News and Download are empty until the game opens.
