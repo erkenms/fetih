@@ -7167,9 +7167,9 @@ impl Ui {
             return Hit::Handled;
         }
         if let Some(spot) = self.spot_at(self.mouse) {
-            if let Some((i, npc)) = self.sold() {
-                self.sell(i, npc);
-                return Hit::Click;
+            if self.sold().is_some() {
+                self.down = Some(key);
+                return Hit::Handled;
             }
             if self.inv.get(spot).is_some() {
                 if self.spot_reserved(spot) {
@@ -7242,6 +7242,12 @@ impl Ui {
             && self.hit(self.mouse) == down.as_deref()
         {
             self.chooser = (self.chooser != Some(k)).then_some(k);
+            return Hit::Click;
+        }
+        if let Some(cell) = down.as_deref().and_then(|d| index(d, "bag ")) {
+            if let Some((i, npc)) = self.sold().filter(|s| self.inv.at_cell(cell) == Some(s.0)) {
+                self.sell(i, npc);
+            }
             return Hit::Click;
         }
         // A button acts when let go on it, so sliding off takes the press back.
@@ -7333,6 +7339,13 @@ impl Ui {
             self.refuse("bound_sell");
             return;
         }
+        let price = self.inv.bag[slot].map_or(0, rules::gear::sale);
+        if price == 0 {
+            return self.refuse("no_sale");
+        }
+        if self.silver.checked_add(price).is_none() {
+            return self.refuse("silver_full");
+        }
         if !self.ask_losing(slot, Some(npc)) {
             self.shop_acts.push(ShopAct::Sell { npc, slot });
             self.sounds.push("sound/Sell.wav");
@@ -7407,7 +7420,11 @@ impl Ui {
         let Some(idx) = index::<usize>(key, "shop ") else {
             return false;
         };
-        let Some(shop) = &self.shop else { return false };
+        let Some(shop) = &mut self.shop else {
+            return false;
+        };
+        // What is bought next must not be sold by the click that takes it.
+        shop.selling = false;
         let item = shop.items.get(idx);
         let buy = item.map(|&item| ShopAct::Buy {
             npc: shop.npc,
