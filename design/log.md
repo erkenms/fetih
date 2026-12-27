@@ -6,7 +6,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 - A second reason to come tomorrow. The cave behind the waterfall of Phoenix Castle is open, and three thieves a day hide in it with stolen saddles. A chase of about half a minute, three hits, and the Mount Officer gives a steed worth 10 lineage.
 - Each hero has their own thief, so nobody can take another's. The count is the account's, not the hero's as first written: the bank is shared, and five heroes would feed one horse.
-- Shop steeds give colour only. 100 of them bought two years of chases for 500,000 silver.
+- Shop steeds give colour only. 100 of them, for 500,000 silver, gave as much lineage as a whole day of all three caves should: a way around the day.
 - The first form was unfair: an archer caught him from afar every 10 seconds, a warrior in 28. Now he dodges what comes from more than 6 cells, and hits are 1.5 seconds apart. An archer who comes near needs as long as the others.
 - The net was thrown where the hero stood, so it never touched one who ran. Now it falls on the way ahead.
 - Three snakes and their boss stood in the cave's mouth. They moved away from it.
