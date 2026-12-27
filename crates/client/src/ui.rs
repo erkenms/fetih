@@ -2278,6 +2278,7 @@ pub struct Ui {
     team_requests: Vec<TeamRequest>,
     marry_request: Option<(u32, String)>,
     trade_request: Option<(u32, String)>,
+    pub bank_locks: Vec<net::BankSlot>,
     /// What the hero is asked about before it is gone: its bag slot and the shop it goes to,
     /// if not the ground.
     losing: Option<(usize, Stack, Option<u32>)>,
@@ -2597,6 +2598,7 @@ impl Ui {
             team_requests: Vec::new(),
             marry_request: None,
             trade_request: None,
+            bank_locks: Vec::new(),
             losing: None,
             marry_acts: Vec::new(),
             pm: pm::PmUi::new(),

@@ -17,14 +17,18 @@ impl Ui {
     pub fn open_bank(&mut self, data: Bank) {
         let opened = self.npc_opens_bag();
         self.close_shop();
-        let x = if self.booth.is_some() {
+        let mut at = Vec2::new(32.0, 45.0);
+        if self.booth.is_some() {
             self.offsets.remove("bank");
-            582.0
-        } else {
-            32.0
-        };
+            // Beside the booth, or under it on a narrow screen.
+            let room = (self.screen - self.size("0-bank")).max(Vec2::ZERO);
+            at.x = room.x.min(582.0);
+            if at.x < 24.0 + booth::WINDOW_SIZE.x {
+                at.y = room.y;
+            }
+        }
         if let Some(c) = self.controls.get_mut("0-bank") {
-            c.pos = Vec2::new(x, 45.0);
+            c.pos = at;
         }
         self.bank = Some(BankUi {
             data,

@@ -1575,6 +1575,8 @@ pub enum Down {
         by: u32,
         bank: Bank,
     },
+    /// The warehouse slots that the account's heroes list in booths.
+    BankLocks(Vec<BankSlot>),
     BankClose,
     BoothOpen(BoothView),
     BoothClose,

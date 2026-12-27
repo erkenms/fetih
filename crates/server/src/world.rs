@@ -2715,7 +2715,7 @@ impl World {
         match reply {
             Reply::Show(dialog) => p.tell(Down::NpcDialog(dialog)),
             Reply::Close => Self::close_npc(&self.npcs, self.players.get_mut(&conn).unwrap()),
-            Reply::OpenBank => p.tell(Down::BankOpen(p.hero.bank.clone())),
+            Reply::OpenBank => self.open_bank(conn),
             Reply::OpenFace => p.tell(Down::FaceOpen),
             Reply::OpenBless => p.tell(Down::BlessOpen),
             Reply::OpenBreed => p.tell(Down::BreedOpen),

@@ -220,9 +220,9 @@ impl Ui {
     }
 
     pub(super) fn booth_locked(&self, slot: BankSlot) -> bool {
-        self.booth
-            .as_ref()
-            .is_some_and(|b| b.data.mine && b.data.locked.contains(&slot))
+        let booth = self.booth.as_ref();
+        booth.is_some_and(|b| b.data.mine && b.data.locked.contains(&slot))
+            || self.bank_locks.contains(&slot)
     }
 
     pub(super) fn booth_prompt_open(&self) -> bool {
