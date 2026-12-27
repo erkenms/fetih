@@ -719,6 +719,9 @@ booth_locked = "That item is already listed."
 booth_no_room = "Not enough space in the booth."
 
 # Broadcast queue.
+broadcast_title = "Broadcasts"
+broadcast_none = "No messages here."
+cost_thousands = "%sk"
 broadcast_tab_queue = "Pending"
 broadcast_tab_my_queue = "My Pending"
 broadcast_tab_sent = "Sent"

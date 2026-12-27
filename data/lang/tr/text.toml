@@ -720,6 +720,9 @@ booth_locked = "Bu eşya zaten tezgâhta."
 booth_no_room = "Tezgâhta yeterli yer yok."
 
 # Genel yayın sırası.
+broadcast_title = "Genel Yayınlar"
+broadcast_none = "Burada mesaj yok."
+cost_thousands = "%s bin"
 broadcast_tab_queue = "Bekleyen"
 broadcast_tab_my_queue = "Bekleyenlerim"
 broadcast_tab_sent = "Yayınlanan"
