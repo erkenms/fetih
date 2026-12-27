@@ -29,6 +29,10 @@ pub enum Shape {
     Line { length: f32, width: f32 },
     /// All on the hero's way to the aim, at most this many cells away, and past where it lands.
     Dash(i32),
+    /// The same way, but it burns all within `radius` cells of where the hero was.
+    Burn { reach: i32, radius: i32 },
+    /// The wall it raises across the way to the aim.
+    Wall,
     /// All that so many of Twilight Dance's cuts touch, in a row toward the aim.
     Waves(u32),
     /// All within `reach` cells and `half` degrees of the way to the aim.
@@ -46,9 +50,11 @@ impl Shape {
             | Shape::Around(r)
             | Shape::Dash(r)
             | Shape::Knives(r) => edge(r),
-            Shape::Ground { reach, .. } | Shape::Leap { reach, .. } | Shape::Fan { reach, .. } => {
-                edge(reach)
-            }
+            Shape::Ground { reach, .. }
+            | Shape::Leap { reach, .. }
+            | Shape::Burn { reach, .. }
+            | Shape::Fan { reach, .. } => edge(reach),
+            Shape::Wall => WALL_AHEAD + BODY,
             Shape::Line { length, .. } => length + BODY,
             Shape::Waves(count) => dance_far(count),
         }
@@ -67,7 +73,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
     }
     let (reach, radius) = (rank.distance, rank.range);
     let shape = match s.sort {
-        HEAL | STATUS if s.target & 2 != 0 => return None,
+        HEAL | STATUS if s.target & 2 != 0 => Around(radius),
         HEAL | STATUS | DISPEL | ATTACK | DASH_HIT | STAR_ARROW | CRIPPLING_PALM
         | BLACKBEARDS_RAGE | SPOOK_SORT | LEAP_KICK => Target(reach),
         MORTAL_DRAG => Hook(reach),
@@ -93,11 +99,9 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
             length: reach as f32,
             width: LINE_WIDTH,
         },
+        STEP if s.kind == FLAME_STEP => Burn { reach, radius },
         BLADE_TEMPEST | STEP => Dash(reach),
-        WALL => Line {
-            length: WALL_AHEAD,
-            width: WALL_HALF,
-        },
+        WALL => Wall,
         OWN if reach > 0 => Around(reach),
         DANCE => Waves(rank.times.max(1)),
         SKILL_SHOT => Line {
@@ -121,8 +125,23 @@ pub struct View {
     pub aim: Option<Vec2>,
     /// The role it would take, for one that picks its target.
     pub target: Option<Vec2>,
+    /// Whether it could be cast now; else it is drawn faint.
+    pub ready: bool,
     /// When it came up.
     pub since: f64,
+}
+
+/// A trap, a keg or a wall that stands on the ground, in cells.
+pub struct Standing {
+    pub at: Vec2,
+    /// How far from it whoever comes near is hit; a wall has none.
+    pub radius: Option<i32>,
+    /// Where a wall faces.
+    pub toward: Vec2,
+    /// The hero's own or a teammate's.
+    pub ours: bool,
+    /// How much of its time is left, where the hero knows.
+    pub left: f32,
 }
 
 const LINE_TEX: &str = "reach line";
@@ -337,6 +356,7 @@ struct Pen<'a> {
     now: f64,
     /// How far the figures have opened, 0 to 1.
     open: f32,
+    strength: f32,
     fills: Vec<Vertex>,
     glows: Vec<Vertex>,
     flows: Vec<Vertex>,
@@ -354,6 +374,7 @@ impl<'a> Pen<'a> {
             world,
             now,
             open: 1.0 - (1.0 - t).powi(3),
+            strength: 1.0,
             fills: Vec::new(),
             glows: Vec::new(),
             flows: Vec::new(),
@@ -403,7 +424,7 @@ impl<'a> Pen<'a> {
         Vertex {
             pos: [at.x, at.y, 0.0],
             uv,
-            color: tint(color, alpha * self.open),
+            color: tint(color, alpha * self.open * self.strength),
         }
     }
 
@@ -556,6 +577,26 @@ impl<'a> Pen<'a> {
         }
     }
 
+    /// A wall about `middle` that stops what comes at it from where it faces, `toward`: a bar as
+    /// wide as it is, bright as far as its time is `left`, and an arrowhead on that side.
+    fn wall(&mut self, middle: Vec2, toward: Vec2, tone: Tone, left: f32) {
+        let (side, thick) = (toward.perp() * WALL_HALF, toward * 0.35);
+        let ink = Ink { tone, ..COVER };
+        let ring: Vec<Vec2> = straight(middle - side - thick, middle + side - thick)
+            .chain(straight(middle + side - thick, middle + side + thick))
+            .chain(straight(middle + side + thick, middle - side + thick))
+            .chain(straight(middle - side + thick, middle - side - thick))
+            .collect();
+        self.figure((middle, middle), &ring, ink, |c| {
+            let along = 0.5 + 0.5 * (c - middle).dot(side) / (WALL_HALF * WALL_HALF);
+            if along <= left { 1.0 } else { 0.25 }
+        });
+        let foot = middle + toward * 0.7;
+        let half = toward.perp() * 0.6;
+        let head = [foot - half, foot + half, foot + toward * 0.8];
+        self.figure((foot + toward * 0.25, middle), &head, ink, |_| 1.0);
+    }
+
     /// The way a knife thrown along `dir` flies.
     fn knife(&mut self, hero: Vec2, dir: Vec2, length: f32) {
         let lift = self.lift(hero);
@@ -612,9 +653,38 @@ pub fn mark(
     pen.put(f);
 }
 
+/// Whose each thing on the ground is, where it hits or faces, and how much of its time is left.
+pub fn standing(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Standing], now: f64) {
+    if all.is_empty() {
+        return;
+    }
+    let mut pen = Pen::new(gfx, world, f64::MIN, now);
+    pen.strength = 0.6;
+    for it in all {
+        let tone = if it.ours { ICE } else { RED };
+        let Some(radius) = it.radius else {
+            pen.wall(it.at, it.toward, tone, it.left);
+            continue;
+        };
+        let ring = circle(it.at, edge(radius));
+        let ink = Ink {
+            tone,
+            fill: (0.0, 0.0),
+            ..COVER
+        };
+        pen.figure((it.at, it.at), &ring, ink, |c| {
+            let turn = (c - it.at).to_angle().rem_euclid(TAU) / TAU;
+            if turn <= it.left { 1.0 } else { 0.25 }
+        });
+    }
+    pen.put(f);
+}
+
 impl View {
-    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, world: &World, now: f64) {
+    /// `strength` is 1 on the ground and less over what stands on it.
+    pub fn draw(&self, gfx: &mut Gfx, f: &mut Frame, world: &World, strength: f32, now: f64) {
         let mut pen = Pen::new(gfx, world, self.since, now);
+        pen.strength = strength * if self.ready { 1.0 } else { 0.35 };
         self.sketch(&mut pen);
         pen.put(f);
     }
@@ -665,10 +735,12 @@ impl View {
         };
         let mut hits = Vec::new();
         match self.shape {
-            Shape::Target(_) => {
+            Shape::Target(reach) => {
                 pen.reach(hero, far);
                 if let Some(target) = self.target {
-                    pen.feet(target, FEET);
+                    // One out of reach the hero walks to first.
+                    let near = geo::within(target, hero, reach);
+                    pen.feet(target, if near { FEET } else { LAND });
                 }
             }
             Shape::Hook(reach) => {
@@ -688,7 +760,10 @@ impl View {
             }
             Shape::Ground { reach, radius } => {
                 pen.reach(hero, far);
-                let centre = place(hero, aim, reach);
+                let mut centre = place(hero, aim, reach);
+                if self.sort == SET {
+                    centre = set_at(hero, centre, |c| pen.world.walkable(c));
+                }
                 pen.blast(centre, edge(radius));
                 hits = around(centre, radius);
             }
@@ -702,10 +777,17 @@ impl View {
             }
             Shape::Line { length, width } => {
                 pen.lane(hero, dir, length, width);
-                if self.sort != WALL {
-                    hits = blown(length as i32 * 2, width as i32)
-                        .unwrap_or_else(|| line(length, width));
-                }
+                hits =
+                    blown(length as i32 * 2, width as i32).unwrap_or_else(|| line(length, width));
+            }
+            Shape::Wall => pen.wall(hero + dir * WALL_AHEAD, dir, ICE, 1.0),
+            Shape::Burn { reach, radius } => {
+                let (_, end) = landing(reach);
+                hits = around(hero, radius);
+                pen.reach(hero, far);
+                pen.blast(hero, edge(radius));
+                pen.way(hero, end, GOLD);
+                pen.feet(end, LAND);
             }
             Shape::Dash(reach) => {
                 let (actual, end) = landing(reach);

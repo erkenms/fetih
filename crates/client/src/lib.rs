@@ -2254,7 +2254,11 @@ impl Game {
             }
             aim = Aim::Ground(spot);
         } else if skill::placed(magic) {
-            aim = Aim::Ground(skill::place(origin, spot, rank.distance));
+            let mut spot = skill::place(origin, spot, rank.distance);
+            if magic.sort == skill::SET {
+                spot = skill::set_at(origin, spot, |c| self.world.walkable(c));
+            }
+            aim = Aim::Ground(spot);
         }
         let (Some(cell), Some(spot)) = (self.aim_cell(aim), self.aim_point(aim)) else {
             self.spell = None;
@@ -2309,6 +2313,14 @@ impl Game {
             || self.status.held(now)
             || now < self.ready_at(id)
         {
+            return;
+        }
+        // A step that would leave the hero in place isn't spent.
+        if matches!(sort, skill::BLADE_TEMPEST | skill::STEP)
+            && self.world.dash(origin_cell, origin, spot, reach).0 == origin_cell
+        {
+            self.spell = None;
+            self.ui.refuse("no_way");
             return;
         }
         let sound = art.caster_sound.clone();
@@ -4300,7 +4312,8 @@ impl Game {
         // Pre-warm equipped projectile textures so the first throw never drops initial frames.
         let shooter = self.shooter();
         let live_mouse = self.game_mouse(camera);
-        let reach = self.reach_view(live_mouse);
+        let reach = self.reach_view(live_mouse, now);
+        let standing = self.standing(now);
         let outline = self
             .hovered
             .filter(|_| {
@@ -5123,8 +5136,11 @@ impl Game {
                 if !editing && let Some((at, size, since)) = marked {
                     reach::mark(gfx, f, &self.world, (at, size), since, now);
                 }
+                if !editing {
+                    reach::standing(gfx, f, &self.world, &standing, now);
+                }
                 if !editing && let Some(view) = &reach {
-                    view.draw(gfx, f, &self.world, now);
+                    view.draw(gfx, f, &self.world, 1.0, now);
                 }
             }
             if let Some(s) = visible.get(i) {
@@ -5489,6 +5505,10 @@ impl Game {
                 }
             }
         }
+        // Again through the roofs and trees over it.
+        if !editing && let Some(view) = reach.as_ref().filter(|view| view.aim.is_some()) {
+            view.draw(gfx, f, &self.world, 0.3, now);
+        }
         if !self.dust.is_empty() {
             ensure_dust_texture(gfx);
             for d in &self.dust {
@@ -5617,6 +5637,9 @@ impl Game {
         let (vfs, db, effects) = (&self.vfs, &self.db, &mut self.effects);
         let (model, alt_model, peer_model) =
             (&mut self.model, &mut self.alt_model, &mut self.peer_model);
+        self.ui.shadow_until = (self.status.buffs.iter())
+            .find(|buff| buff.0 == skill::SHADOW_STEP && self.status.shadow.is_some())
+            .map(|buff| buff.2);
         let cards = (!self.hero.dead()).then(|| ui::cards::of(&self.status, now));
         let shield = self.status.barrier(now).filter(|_| !self.hero.dead());
         let shield = shield.unwrap_or(0);
@@ -6007,7 +6030,7 @@ impl Game {
         } else if let Some((id, _)) = self.aiming {
             if !self.reach_shape(id).is_some_and(reach::Shape::picks) {
                 Pointer::Normal
-            } else if self.picked(id, world_mouse).is_some() {
+            } else if self.in_reach(id, world_mouse) {
                 Pointer::Locked
             } else {
                 Pointer::Sight
@@ -6362,18 +6385,62 @@ impl Game {
         }
     }
 
+    /// Whether spell `id` takes someone at `p` from where the hero stands.
+    fn in_reach(&self, id: u32, p: Vec2) -> bool {
+        let hero = self.world.cell_at(self.hero.pos);
+        let rank = self.spell_rank(id).map(|(_, _, rank)| rank.distance);
+        let at = self.picked_at(id, p);
+        at.zip(rank)
+            .is_some_and(|(at, reach)| rules::geo::within(at, hero, reach))
+    }
+
+    /// Where the one it would take stands, or the hero's own keg for Eagle Eye.
+    fn picked_at(&self, id: u32, p: Vec2) -> Option<Vec2> {
+        let keg = (id == skill::EAGLE_EYE).then(|| self.keg_at(p)).flatten();
+        keg.map(|cell| cell.as_vec2())
+            .or_else(|| self.aim_point(Aim::Role(self.picked(id, p)?)))
+    }
+
+    /// The traps, kegs and walls about.
+    fn standing(&self, now: f64) -> Vec<reach::Standing> {
+        let shown = self.placed.iter().filter_map(|placed| {
+            let own = placed.by == self.online.id;
+            let magic = self.ui.magics.get(&placed.skill)?;
+            let level = self.spell_rank(placed.skill).filter(|_| own);
+            let level = level.map_or(0, |(skill, ..)| skill.level);
+            let rank = magic.ranks.get(level)?;
+            let (radius, secs) = match placed.skill {
+                skill::SHIELD_WALL => (None, rank.step_secs),
+                skill::SNARE | skill::POWDER_KEG => (Some(rank.range), rank.times),
+                _ => return None,
+            };
+            let gone = (now - placed.since) / (f64::from(secs.max(1)) * 1000.0);
+            Some(reach::Standing {
+                at: placed.cell.as_vec2(),
+                radius,
+                toward: placed.toward,
+                ours: own || self.ui.teammate(placed.by),
+                left: if own {
+                    1.0 - gone.clamp(0.0, 1.0) as f32
+                } else {
+                    1.0
+                },
+            })
+        });
+        shown.collect()
+    }
+
     /// The reach to draw: the spell aimed, else the one whose key is under the mouse.
-    fn reach_view(&self, mouse: Option<Vec2>) -> Option<reach::View> {
+    fn reach_view(&self, mouse: Option<Vec2>, now: f64) -> Option<reach::View> {
         let (id, mouse) = match self.aiming {
             Some((id, _)) => (id, Some(mouse?)),
             None => (self.ui.hovered_spell()?, None),
         };
         let shape = self.reach_shape(id)?;
-        let (_, magic, _) = self.spell_rank(id)?;
+        let (skill, magic, rank) = self.spell_rank(id)?;
         let target = mouse
             .filter(|_| shape.picks())
-            .and_then(|p| self.picked(id, p));
-        let target = target.and_then(|target| self.aim_point(Aim::Role(target)));
+            .and_then(|p| self.picked_at(id, p));
         Some(reach::View {
             shape,
             hero: self.world.cell_at(self.hero.pos),
@@ -6385,6 +6452,11 @@ impl Game {
                 })
             }),
             target,
+            ready: mouse.is_none()
+                || self.cast_block(skill, magic).is_none()
+                    && self.hero.mp >= rank.mana
+                    && !self.status.held(now)
+                    && now + EARLY_MS >= self.ready_at(id),
             sort: magic.sort,
             foes: if mouse.is_some() && (skill::directional(magic.sort) || skill::placed(magic)) {
                 self.hostiles(self.ctrl)
@@ -6610,6 +6682,9 @@ impl Game {
                 return;
             }
             if button == MouseButton::Right {
+                if self.aiming.take().is_some() {
+                    return;
+                }
                 if self.ui.press_rows() || self.ui.tree_right() {
                     return;
                 }
@@ -8657,6 +8732,7 @@ impl App {
         self.game.ctrl = false;
         self.game.settings.cancel();
         self.game.arrow_keys.clear();
+        self.game.aiming = None;
         self.game.ui.show_big_map(false);
         self.game.gm_let_go();
     }

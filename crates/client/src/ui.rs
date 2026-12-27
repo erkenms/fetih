@@ -2222,6 +2222,8 @@ pub struct Ui {
     gliding: bool,
     /// When each slot's spell last went off, and when it can go again.
     pub(crate) casts: HashMap<u32, (f64, f64)>,
+    /// When Shadow Step's shadow goes, while it stands.
+    pub(crate) shadow_until: Option<f64>,
     /// A row springing to where it docks: its group, where, and its speed.
     settle: Option<(&'static str, Vec2, Vec2)>,
     last_draw: f64,
@@ -2549,6 +2551,7 @@ impl Ui {
             row_target: Vec2::ZERO,
             gliding: false,
             casts: HashMap::new(),
+            shadow_until: None,
             settle: None,
             last_draw: 0.0,
             down: None,
@@ -3689,6 +3692,19 @@ impl Ui {
     /// `COOL_COUNT_MS`.
     fn cast_look(&mut self, pen: &mut Pen, id: u32, (at, size): (Vec2, Vec2), px: f32) {
         let now = self.clock;
+        let shadow = self
+            .shadow_until
+            .filter(|_| id == crate::skill::SHADOW_STEP);
+        if let Some(until) = shadow.filter(|&until| now < until) {
+            // Pressed again, it goes back: how long it still can.
+            pen.outline(at, size, kit::BRASS);
+            pen.outline(at + 1.0, size - 2.0, kit::BRASS);
+            let secs = ((until - now) / 1000.0).ceil().to_string();
+            let x = at.x + (size.x - self.title.width(&secs, px)) / 2.0;
+            let word_at = Vec2::new(x.round(), (at.y + size.y / 2.0 - px * 0.55).round());
+            pen.edged(&self.title, &secs, word_at, px, kit::BRASS, true);
+            return;
+        }
         let Some(&(since, ready)) = self.casts.get(&id) else {
             return;
         };

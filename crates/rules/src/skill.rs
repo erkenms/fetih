@@ -442,6 +442,15 @@ pub fn place(from: Vec2, aim: Vec2, distance: i32) -> Vec2 {
     from + (aim - from).clamp_length_max(crate::geo::edge(distance))
 }
 
+/// Where a trap or a keg aimed at `aim` from `from` is set: there, or as near it on the way back as
+/// there is open ground.
+pub fn set_at(from: Vec2, aim: Vec2, open: impl Fn(IVec2) -> bool) -> Vec2 {
+    let steps = from.distance(aim).ceil() as i32;
+    let back = (0..=steps).map(|k| aim.lerp(from, k as f32 / steps.max(1) as f32).round());
+    let mut back = back.filter(|at| open(at.as_ivec2()));
+    back.next().unwrap_or(from.round())
+}
+
 /// Skills that can be cast while moving or charging without stopping the caster.
 pub fn casts_while_moving(id: u32) -> bool {
     id == BLOODY_SCYTHE
