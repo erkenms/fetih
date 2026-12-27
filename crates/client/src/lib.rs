@@ -2011,12 +2011,17 @@ impl Game {
             | skill::SHIELD_BLOCK
             | skill::OBLIVION
             | skill::WHIRLWIND_KICK
-            | skill::OWN
-            | skill::WARCRY_SORT => Some(Aim::Hero),
+            | skill::OWN => Some(Aim::Hero),
+            skill::WARCRY_SORT => self
+                .hostiles(meant)
+                .any(|(foe, cell, _)| {
+                    self.rides(foe) && rules::geo::near(cell, self.hero.cell, rank.range)
+                })
+                .then_some(Aim::Hero),
             skill::ATTACK if id == skill::EAGLE_EYE && self.keg_at(p).is_some() => {
                 self.keg_at(p).map(|at| Aim::Ground(at.as_vec2()))
             }
-            skill::SPOOK_SORT => friend(),
+            skill::SPOOK_SORT => foe().filter(|&foe| self.rides(foe)).map(Aim::Role),
             skill::STATUS if id == skill::POISON_STAR => foe()
                 .filter(|foe| matches!(foe, Target::Peer(_)))
                 .map(Aim::Role),
@@ -2036,7 +2041,9 @@ impl Game {
             _ => return false,
         };
         let Some(aim) = aim else {
-            self.ui.refuse("need_target");
+            let scares = matches!(magic.sort, skill::SPOOK_SORT | skill::WARCRY_SORT);
+            let none = if scares { "no_rider" } else { "need_target" };
+            self.ui.refuse(self.spared(p).unwrap_or(none));
             return false;
         };
         self.landing_action = None;
@@ -2044,6 +2051,23 @@ impl Game {
         self.spell = Some((id, aim));
         self.spell_guards = meant;
         true
+    }
+
+    fn rides(&self, target: Target) -> bool {
+        matches!(target, Target::Peer(id) if self.peer(id).is_some_and(|p| p.hero.mounted))
+    }
+
+    /// Why the living hero at `p` can't be attacked, by its key in `text.toml`.
+    fn spared(&self, p: Vec2) -> Option<&'static str> {
+        let peer = &self.online.peers[self.peer_at(p)?];
+        if peer.hero.dead() || self.may_attack(peer) || self.ui.arena.foe(peer.id).is_some() {
+            return None;
+        }
+        Some(if self.pvp() {
+            "mode_spares"
+        } else {
+            "safe_here"
+        })
     }
 
     /// Shadow Step again: the hero is back at its shadow, if that stands near enough.
@@ -6352,7 +6376,8 @@ impl Game {
             return peer(&|p| p.hero.dead());
         }
         match magic.sort {
-            skill::HEAL | skill::DISPEL | skill::SPOOK_SORT => peer(&|p| !p.hero.dead()),
+            skill::HEAL | skill::DISPEL => peer(&|p| !p.hero.dead()),
+            skill::SPOOK_SORT => (self.hostile_near(p, self.ctrl)).filter(|&foe| self.rides(foe)),
             skill::STATUS if skill::for_friends(id) => peer(&|p| !p.hero.dead()),
             skill::LEAP_KICK => {
                 (self.hostile_near(p, self.ctrl)).or_else(|| peer(&|p| !p.hero.dead()))
