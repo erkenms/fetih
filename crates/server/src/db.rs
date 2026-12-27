@@ -388,7 +388,7 @@ impl Db {
         let Some(platform) = platform else {
             return Ok(Err("hero_limit".into()));
         };
-        let start = data::get().home();
+        let start = data::get().birthplace();
         let made = tx.execute(
             "INSERT INTO hero (name, account, profession, body, level, exp, map, x, y, hp, mp, skills, platform)
              VALUES (?1, ?2, ?3, ?8, 1, 0, ?4, ?5, ?6, 0, 0, ?7, ?9)",
@@ -486,7 +486,7 @@ impl Db {
                     };
                     // A tree changed since keeps what still joins the start.
                     let had = std::mem::take(&mut hero.tree);
-                    hero.tree = had.joined(hero.profession);
+                    hero.tree = had.joined(hero.profession, hero.level);
                     for entry in r.get::<_, String>(14)?.split(',') {
                         let mut parts = entry.split(':');
                         if let (Some(Ok(kind)), Some(Ok(level))) = (parts.next().map(str::parse), parts.next().map(str::parse)) {

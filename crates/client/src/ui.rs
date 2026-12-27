@@ -3885,7 +3885,7 @@ impl Ui {
         };
         self.menu_grip.draw(pen, row);
         self.touch("0-skills", row, Vec2::new(Grip::STEP, MENU_H), false);
-        let points = self.held_tree.left(self.profession) > 0;
+        let points = self.held_tree.left(self.profession, self.level) > 0;
         for k in 0..QUICK {
             let at = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
             pen.picture(kit::EMPTY_BUTTON, at, kit::BUTTON);
@@ -6170,7 +6170,7 @@ impl Ui {
         // Where the attribute points were: the passive tree's.
         let (box_at, room) = (at + Vec2::new(8.0, 222.0), right - at.x - 4.0);
         pen.inset(box_at, Vec2::new(room, 36.0));
-        let left = hero.tree.left(hero.profession.0).to_string();
+        let left = hero.tree.left(hero.profession.0, hero.level).to_string();
         let (p, right) = (box_at + Vec2::new(10.0, 12.0), box_at.x + room - 10.0);
         kit::line(pen, &self.font, p, right, data::text("tree_points"), &left);
     }

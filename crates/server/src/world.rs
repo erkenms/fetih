@@ -1978,6 +1978,7 @@ impl World {
                         sense::range(sight, facing, cell, at, noisy)
                     };
                     (p.hurtable(now)
+                        && (kind.temper != data::Temper::Meek || knows(id))
                         && now >= p.fight.status.invisible_until
                         && distance as f32 <= range
                         && far(at, middle) <= leash)
@@ -4377,7 +4378,7 @@ impl World {
         let mut t = p.hero.tree.clone();
         let changed: Vec<usize> = match act {
             net::TreeAct::Raise(key) => {
-                match tree.index(&key).filter(|&node| t.raise(profession, node)) {
+                match tree.index(&key).filter(|&node| t.raise(profession, p.hero.level, node)) {
                     Some(node) => vec![node],
                     None => return,
                 }
@@ -4528,7 +4529,7 @@ impl World {
                 let changed = profession != p.hero.profession;
                 let (from, to) = (p.hero.profession, profession);
                 let other = data::get().class(to).key != data::get().class(from).key
-                    || p.hero.tree.joined(to) != p.hero.tree;
+                    || p.hero.tree.joined(to, level) != p.hero.tree;
                 let p = self.player(id);
                 if other {
                     p.hero.tree = net::Tree::default();

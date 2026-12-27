@@ -49,7 +49,7 @@ Read `systems/steeds.md`. The road into the cave from Phoenix Castle, one plain 
 
 Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them were only somewhere to start. For each, first say what the player should feel (how long a fight between equals lasts, how many mistakes one may make, how often something good falls, how far the next goal is). Then find the numbers that give it: work them out, let scripted heroes fight many times, and change them until the measurement fits the feeling. Write the feeling on the page beside the number, so that the next agent can judge both. Do it again after the skills change.
 
-Seen so far: Performer's +1,000 attack and Wrangler's +1,200 life (`systems/hero.md`), GapingWounds on kings (`classes/ninja.md`), whether a water taoist can hunt alone (`classes/taoist.md`).
+Heroes below level 56 have fewer points since they come with levels: 103 at level 32 where it was 175. Seen so far: Performer's +1,000 attack and Wrangler's +1,200 life (`systems/hero.md`), GapingWounds on kings (`classes/ninja.md`), whether a water taoist can hunt alone (`classes/taoist.md`).
 
 Also: a team's leader who invites a second hero silently calls off the first invitation, so a team of five takes four rounds of waiting.
 
@@ -65,7 +65,8 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 |---|---|
 | Website, account, first login | 2026-12-27 |
 | Making and choosing a hero | 2026-12-27 |
-| The first 40 minutes | never |
+| The first minute | 2026-12-28 |
+| Levels 5 to 15, and the first promotion | never |
 | Twin City and its keepers | never |
 | Phoenix Castle | never |
 | Ape City | never |

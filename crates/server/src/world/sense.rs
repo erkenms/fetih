@@ -44,7 +44,7 @@ pub(super) fn bent(temper: Temper) -> Bent {
             commit: 0.85,
             noise: 2.0,
         },
-        Temper::Wary => Bent {
+        Temper::Wary | Temper::Meek => Bent {
             look_ms: (800, 1400),
             commit: 0.5,
             noise: 0.0,

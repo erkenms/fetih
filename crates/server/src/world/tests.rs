@@ -1314,7 +1314,7 @@ fn only_configured_items_drop_once_even_for_bosses() {
         assert_eq!(world.next_ground, next + 1);
         let item = &world.ground[&next];
         assert_eq!(item.stack, [meteor, 1, 0]);
-        assert_eq!(item.owner, Some(1));
+        assert_eq!(item.owner.as_ref(), Some(&world.hero(1).name));
     }
 }
 
@@ -2629,11 +2629,11 @@ fn class_masters_promote_their_own_for_a_level_and_an_item() {
         "not its class"
     );
     // The first is free, and a second press of the same option does nothing more.
-    let points = world.hero(1).tree.left(10);
+    let points = world.hero(1).tree.left(10, 130);
     assert_eq!(ask(&mut world, trojan, (10, 130), 11).1, 11);
     world.replies(1, 11);
     assert_eq!(world.hero(1).profession, 11);
-    assert_eq!(world.hero(1).tree.left(11), points + 5);
+    assert_eq!(world.hero(1).tree.left(11, 130), points + 5);
 
     // The third takes one Emerald.
     let emerald = Some([data::get().items["emerald"], 1, 0]);

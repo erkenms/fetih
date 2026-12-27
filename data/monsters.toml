@@ -3,7 +3,8 @@
 # `reach`/`sight`: cells it hits from and sees a hero ahead of it from (less to the sides and
 # behind; one fighting or jumping it hears all round); `temper`: "fierce" (people, apes and
 # monkeys: decide quickly and go for all they see), "wary" (birds and flocks: watch long and
-# go only for who comes close) or, by default, steady;
+# go only for who comes close), "meek" (pheasants: go only for who struck them) or, by
+# default, steady;
 # `drops`: roll once per item key on a kill, e.g. drops = { meteor = "1/600", stancher = "15%" }.
 # Omit for no drops. A kill gives its `exp`, and 10 silver a level.
 # `npc`: `look` is the client's NPC model instead. `passive`: a stationary practice target.
@@ -76,7 +77,7 @@ size = 70
 attack = [24, 26]
 reach = 1
 sight = 3
-temper = "wary"
+temper = "meek"
 
 [turtledove]
 look = 304

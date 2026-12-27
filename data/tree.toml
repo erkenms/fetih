@@ -36,7 +36,10 @@
 # 5 s while sitting), fortune (likelier drops), venom (chance a blow poisons), overflow (of a heal
 # past full life made a shield).
 
-# The points every hero has to spend; promotions earn more (`promotions.toml`), 200 in all.
+# The points a hero has at level 1, those of each level after it, and where they end (level 56);
+# promotions earn more (`promotions.toml`), 200 in all.
+first = 10
+each_level = 3
 points = 175
 
 [archer]

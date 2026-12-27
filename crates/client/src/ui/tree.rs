@@ -385,7 +385,7 @@ impl Ui {
             gfx.upload(DISC, &disc_picture());
         }
         let t = &hero.tree;
-        let left = t.left(self.profession);
+        let left = t.left(self.profession, self.level);
         let holds = |i: usize| t.holds(self.profession, i);
         let open_to = |i: usize| rules::tree::open_to(self.profession, i);
         let hovered = view.hover;
@@ -398,7 +398,7 @@ impl Ui {
 
         // The way to a node under the mouse that isn't next to what it holds, and its links.
         let mut way = hovered
-            .filter(|&i| !t.can_raise(self.profession, i))
+            .filter(|&i| !t.can_raise(self.profession, self.level, i))
             .and_then(|i| t.path_to(self.profession, i))
             .unwrap_or_default();
         let way_color = if way.len() as u32 <= left {
@@ -493,7 +493,7 @@ impl Ui {
                 continue;
             }
             let held = holds(i);
-            let open = !held && t.can_raise(self.profession, i);
+            let open = !held && t.can_raise(self.profession, self.level, i);
             let on_way = way.contains(&i);
             let dim = if held || hover || on_way || found[i] {
                 1.0
@@ -1065,7 +1065,7 @@ impl Ui {
                 let Some(steps) = self
                     .held_tree
                     .path_to(self.profession, i)
-                    .filter(|s| s.len() as u32 <= self.held_tree.left(self.profession))
+                    .filter(|s| s.len() as u32 <= self.held_tree.left(self.profession, self.level))
                 else {
                     return Hit::Handled;
                 };
@@ -1073,7 +1073,7 @@ impl Ui {
                     self.tree_acts
                         .push(TreeAct::Raise(tree().nodes[i].key.clone()));
                     // Shown now; the server's answer stands.
-                    self.held_tree.raise(self.profession, i);
+                    self.held_tree.raise(self.profession, self.level, i);
                 }
                 self.sounds.push("sound/AddPoint.wav");
                 return Hit::Handled;

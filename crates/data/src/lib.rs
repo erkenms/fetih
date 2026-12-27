@@ -216,6 +216,8 @@ pub struct Map {
     pub music: Vec<MusicRegion>,
     pub titles: Vec<TitleRegion>,
     pub revive: Option<Place>,
+    /// Where new heroes start, if not at the revive point.
+    pub born: Option<Place>,
     pub exits: Vec<Exit>,
     /// Overrides to the map file, true for blocked and false for open.
     pub cells: BTreeMap<Cell, bool>,
@@ -382,6 +384,8 @@ pub enum Temper {
     Steady,
     /// Watches long, and goes only for who comes close.
     Wary,
+    /// Goes only for who struck it.
+    Meek,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -1409,6 +1413,9 @@ impl Subclass {
 /// The passive tree; see `tree.toml`. Nodes are by their place in `nodes`.
 #[derive(Debug)]
 pub struct Tree {
+    /// The points of level 1, of each level after it, and the most levels give.
+    pub first: u32,
+    pub each_level: u32,
     pub points: u32,
     pub nodes: Vec<Node>,
     by_key: HashMap<String, usize>,
@@ -1489,6 +1496,8 @@ fn load_tree(
 ) -> Result<Tree, String> {
     #[derive(Deserialize)]
     struct RawTree {
+        first: u32,
+        each_level: u32,
         points: u32,
         #[serde(flatten)]
         nodes: BTreeMap<String, RawNode>,
@@ -1607,6 +1616,8 @@ fn load_tree(
         }
     }
     Ok(Tree {
+        first: raw.first,
+        each_level: raw.each_level,
         points: raw.points,
         nodes,
         by_key,
@@ -1700,7 +1711,13 @@ fn percent_in(lang: Lang, n: impl std::fmt::Display) -> String {
 }
 
 impl Data {
-    /// Twin City's revive point: where new heroes start, fallback revives land, and scrolls go.
+    /// Where a new hero starts.
+    pub fn birthplace(&self) -> Place {
+        let born = self.maps.iter().find_map(|m| m.born);
+        born.unwrap_or_else(|| self.home())
+    }
+
+    /// Twin City's revive point: where fallback revives land, and scrolls go.
     pub fn home(&self) -> Place {
         let tc = *self
             .by_key
@@ -1874,7 +1891,8 @@ struct RawMap {
     music: Vec<MusicRegion>,
     #[serde(default)]
     titles: Vec<TitleRegion>,
-    revive: Option<RawRevive>,
+    revive: Option<RawPlace>,
+    born: Option<RawPlace>,
     #[serde(default)]
     exits: Vec<RawExit>,
     #[serde(default)]
@@ -1886,7 +1904,7 @@ struct RawMap {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RawRevive {
+struct RawPlace {
     map: Option<String>,
     at: Cell,
 }
@@ -2046,6 +2064,15 @@ fn load(lang: Lang) -> Result<Data, String> {
     let words = Words::load(lang, "maps.toml")?;
     let mut maps = Vec::new();
     for (key, m) in &raw.maps {
+        let place = |p: &Option<RawPlace>| {
+            let place = |p: &RawPlace| {
+                Ok::<_, String>(Place {
+                    map: map("maps.toml", p.map.as_deref().unwrap_or(key))?,
+                    at: p.at,
+                })
+            };
+            p.as_ref().map(place).transpose()
+        };
         for (i, region) in m.music.iter().enumerate() {
             let at = format!("maps.toml: {key}.music region {}", i + 1);
             if region.areas.is_empty() && i + 1 != m.music.len() {
@@ -2087,16 +2114,8 @@ fn load(lang: Lang) -> Result<Data, String> {
             titles: m.titles.clone(),
             cells: m.cells(key)?,
             air: m.air.clone(),
-            revive: m
-                .revive
-                .as_ref()
-                .map(|p| {
-                    Ok::<_, String>(Place {
-                        map: map("maps.toml", p.map.as_deref().unwrap_or(key))?,
-                        at: p.at,
-                    })
-                })
-                .transpose()?,
+            revive: place(&m.revive)?,
+            born: place(&m.born)?,
             exits: m
                 .exits
                 .iter()

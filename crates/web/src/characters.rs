@@ -105,7 +105,7 @@ pub fn profile(c: &Connection, data: &Data, slug: &str) -> Result<Option<Value>>
                         hair: row.get(8)?,
                         level: row.get(3)?,
                         subclasses: store::subclasses(&row.get::<_, String>(4)?, 0),
-                        tree: store::tree(&row.get::<_, String>(9)?).joined(row.get(2)?),
+                        tree: store::tree(&row.get::<_, String>(9)?).joined(row.get(2)?, row.get(3)?),
                         alt_on: row.get(5)?,
                         worn: vec![None; net::WORN_SLOTS],
                         alt: vec![None; net::WORN_SLOTS],
