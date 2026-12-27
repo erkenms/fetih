@@ -8951,6 +8951,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             alt_pos: Vec::new(),
             donated: 0,
             gift_day: 0,
+            market_from: None,
             bank: Default::default(),
             name: "Hero".into(),
             role: net::Role::GameMaster,
