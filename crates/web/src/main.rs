@@ -152,11 +152,33 @@ fn cookie_value<'a>(req: &'a Request, name: &str) -> &'a str {
         .unwrap_or("")
 }
 
+/// The page at a Turkish address, which bookmarks and older clients still use.
+fn turkish(path: &str) -> Option<&'static str> {
+    Some(match path {
+        "/kayit" => "/register",
+        "/parola" => "/password",
+        "/parolami-unuttum" => "/forgot-password",
+        "/havadisler" => "/news",
+        "/siralamalar" => "/rankings",
+        "/indir" => "/download",
+        "/iletisim" => "/contact",
+        "/oyun-kurallari" => "/game-rules",
+        "/kullanim-kosullari" => "/terms",
+        "/gizlilik" => "/privacy",
+        _ => return None,
+    })
+}
+
+/// The language the address itself asks for.
 fn selection(req: &Request) -> Option<Lang> {
-    let (_, query) = req.url().split_once('?')?;
+    let (path, query) = req.url().split_once('?').unwrap_or((req.url(), ""));
     form_urlencoded::parse(query.as_bytes())
         .find(|(key, _)| key == "lang")
         .and_then(|(_, value)| Lang::by_code(&value))
+        .or_else(|| {
+            let tr = turkish(path).is_some() || path.starts_with("/karakter/");
+            tr.then_some(Lang::Tr)
+        })
 }
 
 fn preference(req: &Request) -> Lang {
@@ -576,20 +598,9 @@ impl Site {
         shown: Shown,
     ) -> Result<Reply> {
         let (path, query) = path.split_once('?').unwrap_or((path, ""));
-        // Bookmarks and older clients still use the Turkish addresses.
         let path = match path {
             "/index.html" => "/",
-            "/kayit" => "/register",
-            "/parola" => "/password",
-            "/parolami-unuttum" => "/forgot-password",
-            "/havadisler" => "/news",
-            "/siralamalar" => "/rankings",
-            "/indir" => "/download",
-            "/iletisim" => "/contact",
-            "/oyun-kurallari" => "/game-rules",
-            "/kullanim-kosullari" => "/terms",
-            "/gizlilik" => "/privacy",
-            _ => path,
+            _ => turkish(path).unwrap_or(path),
         };
         let character = path
             .strip_prefix("/character/")
@@ -984,14 +995,20 @@ mod tests {
             assert!(page.head.contains(&format!("Content-Language: {lang}")));
         }
         let browser = "Accept-Language: de, tr;q=0.3, en-GB;q=0.8\r\n";
-        let first = web.ask("GET", "/kayit", browser, "");
+        let first = web.ask("GET", "/register", browser, "");
         assert!(first.body.contains("Sign Up"));
         assert!(!first.head.contains("Set-Cookie"));
+        let english = "Accept-Language: en\r\nCookie: lang=en\r\n";
+        let turkish = web.ask("GET", "/kayit", english, "");
+        assert!(turkish.head.contains("Set-Cookie: lang=tr;"));
+        assert!(turkish.body.contains("Kayıt Ol"));
+        let asked = web.ask("GET", "/kayit?lang=en", english, "");
+        assert!(asked.body.contains("Sign Up"));
         let changed = web.ask("GET", "/register?lang=tr", browser, "");
         assert!(changed.head.contains("Set-Cookie: lang=tr;"));
         assert!(changed.body.contains("Kayıt Ol"));
         let saved = format!("{browser}Cookie: session=x; lang=tr\r\n");
-        let forgot = web.ask("GET", "/parolami-unuttum?lang=xx", &saved, "");
+        let forgot = web.ask("GET", "/forgot-password?lang=xx", &saved, "");
         assert!(forgot.body.contains(&words(Lang::Tr)["reset"]));
         assert!(!forgot.head.contains("Set-Cookie"));
         let headers = "Origin: https://fetih.test\r\nCookie: lang=en\r\n";
@@ -1013,17 +1030,13 @@ mod tests {
             .unwrap();
         for (lang, rank) in [("tr", "TruvanUsta"), ("en", "TrojanMaster")] {
             let headers = format!("Cookie: lang={lang}\r\n");
-            for path in [
-                "/",
-                "/character/%C4%B0pek",
-                "/karakter/%C4%B0pek",
-                "/rankings",
-            ] {
+            for path in ["/", "/character/%C4%B0pek", "/rankings"] {
                 let page = web.ask("GET", path, &headers, "");
                 assert_eq!(page.status, 200, "{path}");
                 assert!(page.body.contains(rank), "{path}");
             }
-            let old = web.ask("GET", "/siralamalar?ara=ipek&sinif=trojan", &headers, "");
+            let old = format!("/siralamalar?ara=ipek&sinif=trojan&lang={lang}");
+            let old = web.ask("GET", &old, "", "");
             assert!(old.body.contains(rank));
             assert!(
                 old.body

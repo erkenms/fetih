@@ -17,10 +17,6 @@ fn profession(data: &Data, id: u8) -> &str {
     data.profession(id).map_or("", |p| &p.name)
 }
 
-fn fold(name: &str) -> String {
-    name.replace('İ', "i").replace('I', "ı").to_lowercase()
-}
-
 pub fn rankings(c: &Connection, data: &Data, query: &str) -> Result<Value> {
     const PAGE: usize = 20;
     let fields = form_urlencoded::parse(query.as_bytes()).collect::<BTreeMap<_, _>>();
@@ -31,7 +27,7 @@ pub fn rankings(c: &Connection, data: &Data, query: &str) -> Result<Value> {
             .map_or("", |v| v.as_ref())
     };
     let search = get("search", "ara").trim();
-    let needle = fold(search);
+    let needle = store::fold(search);
     let class = get("class", "sinif");
     let page = get("page", "sayfa").parse::<usize>().unwrap_or(1).max(1);
     let start = (page - 1).saturating_mul(PAGE);
@@ -52,7 +48,7 @@ pub fn rankings(c: &Connection, data: &Data, query: &str) -> Result<Value> {
             continue;
         }
         let name: String = row.get(0)?;
-        if !needle.is_empty() && !fold(&name).contains(&needle) {
+        if !needle.is_empty() && !store::fold(&name).contains(&needle) {
             continue;
         }
         if count >= start && ranks.len() < PAGE {
