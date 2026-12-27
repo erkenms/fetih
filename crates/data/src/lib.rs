@@ -353,9 +353,9 @@ impl Monster {
         self.reach > 2
     }
 
-    /// Bosses and guards never get displaced or tele-landed behind.
+    /// Bosses, guards and practice targets never get displaced or tele-landed behind.
     pub fn immovable(&self) -> bool {
-        self.boss || self.guard
+        self.boss || self.guard || self.passive
     }
 }
 
