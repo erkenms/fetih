@@ -148,6 +148,8 @@ pub struct Status {
     pub bleeding_until: f64,
     /// Soul Shackle holds its ghost until then.
     pub shackled_until: f64,
+    /// None can hurt it until then, newly risen.
+    pub protected_until: f64,
     /// Sends back this share of the blows it takes.
     pub reflect: Timed,
     /// Azure Shield takes this much more damage, until when.
@@ -189,6 +191,7 @@ impl Default for Status {
             disarmed_until: 0.0,
             bleeding_until: 0.0,
             shackled_until: 0.0,
+            protected_until: 0.0,
             reflect: None,
             barrier: None,
             luck: Luck::new(0.0, 0.0),
@@ -251,6 +254,7 @@ impl Status {
             disarmed_until: t(self.disarmed_until),
             bleeding_until: t(self.bleeding_until),
             shackled_until: t(self.shackled_until),
+            protected_until: t(self.protected_until),
             reflect: timed(self.reflect),
             barrier: timed(self.barrier),
             luck: Luck {

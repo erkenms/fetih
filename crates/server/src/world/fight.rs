@@ -865,6 +865,7 @@ impl World {
         }
         match by {
             Target::Monster(m) => self.hurt_monster(id, m, back, None, false, false),
+            Target::Hero(q) if !self.players[&q].hurtable(now) => {}
             Target::Hero(q) => self.take_blow(q, Target::Hero(id), back, now),
         }
     }
@@ -1039,7 +1040,7 @@ impl World {
         match by {
             Target::Monster(m) => self.hurt_monster(id, m, total, None, false, false),
             Target::Hero(q) => {
-                if self.players.get(&q).is_some_and(|q| !q.dead()) {
+                if self.players.get(&q).is_some_and(|q| q.hurtable(now)) {
                     self.hurt_hero(id, q, total, true, now);
                 }
             }

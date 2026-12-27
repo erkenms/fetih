@@ -746,6 +746,7 @@ impl World {
         self.freshen(id, Some((bout.hp, bout.mp)));
         let p = self.players.get_mut(&id).unwrap();
         p.hero.protected_until = now as u64 + PROTECTION_MS;
+        p.fight.status.protected_until = p.hero.protected_until as f64;
         Self::save_player(&mut self.db, p);
     }
 

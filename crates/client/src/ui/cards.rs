@@ -143,6 +143,7 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
             Skill(skill::POISON_STAR),
             "card_no_potions",
         ),
+        (st.protected_until, Picture("bodycare"), "card_protected"),
         (st.stunned_until, Picture("giddy"), "card_stunned"),
         (st.disarmed_until, Picture("fears"), "card_disarmed"),
         (st.slowed_until, Picture("lowermove"), "card_slowed"),
