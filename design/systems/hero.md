@@ -12,11 +12,11 @@
 
 Fire and water taoists have 3 to 6 times this mana, more with each rank. Then gear, tree and subclasses are added: first the flat numbers, then the percents.
 
-**Levels.** Level L needs 100 × L × L experience for the next. All of them to 140 need about 90 million.
+**Levels.** Level L needs 100 × L × L experience for the next; below 40 only (L + 20) / 60 of that. So level 15 takes about 275 kills, near half an hour of fighting. All of them to 140 need about 90 million.
 
 **Ranks.** A class's master promotes a hero at levels 15, 40, 70 (an emerald), 100 (a meteor) and 110 (a moon box). Each rank gives 5 points for the tree.
 
-**The first minute.** A new hero stands among the pheasants before Twin City's south door, not in the city. Pheasants fight back but never begin, so one can read the tree in peace. The captain beside them calls out until the hero talks to him. He names the plain monster for the hero's level, its map if that is another, and the next one. He says that a master gives the first rank at level 15; when a rank waits, that one or a later, he sends the hero to the master. At level 15 he calls once more. "Show me the way" walks the hero there; he does not offer it when the ground is already here. He does the same for every level, to the last monster we have. He gives no reward and keeps no task. Each empty key shows a "+" while there are points; the first skill goes onto its key by itself.
+**The first minute.** A new hero has a weapon, a ring, clothes, 10 potions, and an archer 200 arrows. It stands among the pheasants before Twin City's south door, not in the city. Pheasants fight back but never begin, so one can read the tree in peace. The captain beside them calls out until the hero talks to him. He names the plain monster for the hero's level, its map if that is another, and the next one. He says that a master gives the first rank at level 15; when a rank waits, that one or a later, he sends the hero to the master. At level 15 he calls once more. "Show me the way" walks the hero there; he does not offer it when the ground is already here. He does the same for every level, to the last monster we have. He gives no reward and keeps no task. Each empty key shows a "+" while there are points; the first skill goes onto its key by itself.
 
 **The tree.** 10 points at level 1, 3 more with each level until 175 at level 56, and 25 from ranks, 200 in all. A hero whose tree costs more than its level gives gets every point back, and a line at login says so. Each class starts at its own place on a ring. Its skills are on its own branch; the middle is open to everybody. Every skill costs a point for each of its levels. Big nodes far from the starts trade one thing for another, such as +25% attack for -30% life.
 

@@ -406,13 +406,15 @@ impl Db {
         );
         Ok(match made {
             Ok(_) => {
-                let worn = rules::gear::Inventory::starter(profession).worn;
-                for (slot, stack) in worn.into_iter().enumerate() {
-                    if let Some([id, amount, bless]) = stack.map(net::Stack::from) {
-                        tx.execute(
-                            "INSERT INTO item (hero, worn, slot, type, amount, bless) VALUES (?1, 1, ?2, ?3, ?4, ?5)",
-                            params![name, slot, id, amount, bless],
-                        )?;
+                let (bag, worn, _) = rules::gear::Inventory::starter(profession).stacks();
+                for (worn, slots) in [(false, bag), (true, worn)] {
+                    for (slot, stack) in slots.into_iter().enumerate() {
+                        if let Some([id, amount, bless]) = stack {
+                            tx.execute(
+                                "INSERT INTO item (hero, worn, slot, type, amount, bless) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                                params![name, worn, slot, id, amount, bless],
+                            )?;
+                        }
                     }
                 }
                 tx.commit()?;

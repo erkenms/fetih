@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The first rank within the first evening
+
+- Levels 5 to 15 were never looked at. Fights there go well: at 5, 10 and 14 a warrior, an archer and a taoist in shop gear kill 7 to 10 in 45 seconds. But level 15 took 540 kills, an hour and more, on birds alone. Now levels below 40 need less, and 15 takes about 275. From 40 on nothing changed.
+- A new hero had no potions, and life comes back by itself in 8 minutes. Now it starts with 10.
+- A fault mended: a new archer was meant to have many arrows but got only the 20 it wears, with no silver for more. They are spent after 6 birds. Now it has 200; to level 7 it needs about 90.
+- The promotion itself is good: the master, the light, the 5 points.
+- Not checked: the whole way from 1 to 15 in one go, by a person. The half hour is reckoned from fights of 45 seconds. Two of three taoists at 10 and 14 fell when they only stood and struck.
+
 ## 2026-12-28: A captain for the new hero
 
 - A new hero now wakes beside the TC Captain, whom the original had for its first quests. He calls out, names what to hunt now and next, and gives the first goal: a rank from the master at level 15. Before, nobody spoke to a new player.
@@ -90,17 +98,9 @@ Looked at the website, a new account and the game's login panel as a new player.
 - Fine as it was: signing up with mistakes, the website on a phone and in Turkish, changing the password.
 - Not checked: the launcher, and the website's drawn heroes. News and Download are empty until the game opens.
 
-## 2026-12-27: Monsters can stand in camps
-
-- Nothing changes for a player yet: this is what the new grounds will be made of. A camp attacks together, goes home and heals together, and returns whole.
-- A camp has no place or size of its own in the file. Both come from where its monsters stand, so they can't disagree.
-- The fallen of a fight you left do not rise early. Else a hero could kill only the aide, run, and bring a king in minutes.
-- The reviewer broke the first form: each monster had its own leash, so a hero could draw out one at a time while the rest stood frozen, and the camp healed when one of two friends died. Now the camp has one leash, from its rim, and remembers all who fight it. Both cases were played again and are gone.
-- Played with a trial camp of 7 bandits, now removed: all 7 attacked in the same half second; a hero that ran 40 cells away lost them, and a hurt aide healed from 715 to 1,134; killed, they came back at one moment. A second camp 32 cells away stopped the start and was named. In the editor the camp was dragged, saved and undone.
-- Not checked: a hero that shoots from where no monster can walk, and a king that camp aides bring, and deleting a camp's row. A camp that another names in `walled_from` can't be renamed in the editor yet.
-
 ## Older
 
+- 2026-12-27: Monsters can stand in camps, which attack, go home, heal and return as one, with one leash from the camp's rim.
 - 2026-12-27: A day's hunting has an end: from level 40, 300 kills a day pay and up to 900 wait, shared by an account's heroes; a team pays one kill together.
 - 2026-12-27: The design can now grow by itself: a page for each system and class, agents who judge as five players, and a chase after saddle thieves in place of killing for a rare saddle.
 - 2026-12-27: The first direction: growth has a daily limit (300 paid kills, up to 3 days wait), camps stand apart and fight as one, a hero can take in only so much a day, a tower of 1,000 floors at 3 a day.

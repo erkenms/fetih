@@ -41,6 +41,8 @@ After the bandits are on `main`. The same work and the same report, for one of: 
 
 Needs nothing else, so do it whenever the items above are taken. Go to every shop and keeper as a player and ask of each thing: would this person sell it here, does anybody want it, is it a step on a road or only one more line? Look at the whole road of gear, not at single things: 939 things in 22 shops, and all of it only costs silver. Remove, move and price again. Then write `systems/shops.md`: who sells what, and why.
 
+Seen: from level 7 on silver means nothing. A dove pays 70, so a hero has 2,500 by level 8 and everything Twin City sells for levels 10 and 15 costs less.
+
 ## 6. What a player waits for, and hears (creative) [waits-sounds]
 
 Play an ordinary evening and note each moment in which the player can only wait, and each sound that is too loud or too quiet beside the others. Then mend them all by one thought, not one by one.
@@ -68,7 +70,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Website, account, first login | 2026-12-27 |
 | Making and choosing a hero | 2026-12-27 |
 | The first minute | 2026-12-28 |
-| Levels 5 to 15, and the first promotion | never |
+| Levels 5 to 15, and the first promotion | 2026-12-28 |
 | Twin City and its keepers | never |
 | Phoenix Castle | never |
 | Ape City | never |

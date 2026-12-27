@@ -285,7 +285,9 @@ pub fn next_bless(bless: u32) -> Option<(u32, u32)> {
 }
 
 /// The arrows a new archer has.
-const STARTER_ARROWS: u32 = 500;
+const STARTER_ARROWS: u32 = 200;
+/// The potions any new hero has.
+const STARTER_POTIONS: u32 = 10;
 /// A potion gives what it gives in this many parts, `POTION_EVERY_MS` apart, and keeps the
 /// next of its kind waiting.
 pub const POTION_PARTS: u32 = 10;
@@ -470,22 +472,27 @@ impl Inventory {
         inv
     }
 
-    /// What a new hero of `profession` wears, all bound to it.
+    /// What a new hero of `profession` wears and carries, all bound to it.
     pub fn starter(profession: u8) -> Self {
         let mut inv = Self::default();
         for &id in &data::get().class(profession).starter {
-            if let Some(g) = Gear::of(id) {
-                let stack = Stack {
-                    bound: true,
-                    ..Stack::new(id, bundle(id))
-                };
+            let stack = Stack {
+                bound: true,
+                ..Stack::new(id, bundle(id))
+            };
+            let carried = if let Some(g) = Gear::of(id) {
                 inv.worn[g as usize] = Some(stack);
                 if is_arrow(id) {
-                    for _ in 1..STARTER_ARROWS / stack.amount {
-                        let Some(slot) = inv.free_spot(id) else { break };
-                        inv.bag[slot] = Some(stack);
-                    }
+                    STARTER_ARROWS / stack.amount - 1
+                } else {
+                    0
                 }
+            } else {
+                STARTER_POTIONS / stack.amount
+            };
+            for _ in 0..carried {
+                let Some(slot) = inv.free_spot(id) else { break };
+                inv.bag[slot] = Some(stack);
             }
         }
         inv
@@ -1506,7 +1513,8 @@ mod tests {
             let inv = Inventory::starter(first);
             assert!(inv.worn[Gear::Right as usize].is_some(), "{}", class.key);
             assert!(inv.worn[Gear::Body as usize].is_some(), "{}", class.key);
-            assert_eq!(inv.worn.iter().flatten().count(), class.starter.len());
+            // All but its potions.
+            assert_eq!(inv.worn.iter().flatten().count(), class.starter.len() - 1);
             for g in Gear::ALL {
                 if let Some(stack) = inv.worn[g as usize] {
                     assert!(can_equip(Profession(first), 1, stack.id, g), "{}", stack.id);

@@ -225,7 +225,8 @@ pub fn mitigate(damage: u32, defense: u32) -> u32 {
 /// The experience a level takes to the next.
 pub fn level_exp(level: u32) -> u64 {
     let l = level.max(1) as u64;
-    100 * l * l
+    // The levels before 40 go faster: the first rank belongs to the first evening.
+    100 * l * l * (l + 20).min(60) / 60
 }
 
 pub const MAX_LEVEL: u32 = 140;
