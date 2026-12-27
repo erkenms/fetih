@@ -107,6 +107,18 @@ destinations = [
 ]
 leave = "passing_by"
 
+[arena_doorman]
+look = 26
+map = "arena"
+at = [54, 72]
+dir = 7
+face = 7
+text = ["arena_leave_ask"]
+destinations = [
+    { text = "to_twin_city", map = "twin_city", at = [328, 194] },
+]
+leave = "arena_remain"
+
 [captain_ali]
 look = 39
 map = "twin_city"
