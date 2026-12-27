@@ -305,7 +305,14 @@ fn barber(hero: &Hero, option: u8) -> Reply {
         0 | PAGE_BASE..=29 => {
             let last = Look::HAIR_STYLES.len().div_ceil(PER_PAGE) - 1;
             let page = usize::from(option.saturating_sub(PAGE_BASE)).min(last);
-            let mut dlg = DialogBuilder::new().text(Line::new("barber_welcome").with(price));
+            let mut dlg = DialogBuilder::new()
+                .text(Line::new("barber_welcome").with(price))
+                .text(
+                    Line::new("barber_now")
+                        .with(Arg::Number(current % 100))
+                        .with(Arg::Number(page as u32 + 1))
+                        .with(Arg::Number(last as u32 + 1)),
+                );
             for &style in Look::HAIR_STYLES.chunks(PER_PAGE).nth(page).unwrap() {
                 dlg = dlg.option(
                     STYLE_BASE + style as u8,

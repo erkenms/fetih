@@ -2304,6 +2304,8 @@ pub struct Ui {
     /// What the hero is asked about before it is gone: its bag slot and the shop it goes to,
     /// if not the ground.
     losing: Option<(usize, Stack, Option<u32>)>,
+    /// A dye about to be used.
+    dyeing: Option<(usize, Stack)>,
     pub marry_acts: Vec<(u32, bool)>,
     pub(crate) pm: pm::PmUi,
     /// The hero's name and appearance, for its own whispers.
@@ -2625,6 +2627,7 @@ impl Ui {
             asked: None,
             bank_locks: Vec::new(),
             losing: None,
+            dyeing: None,
             marry_acts: Vec::new(),
             pm: pm::PmUi::new(),
             me: String::new(),
@@ -3904,6 +3907,7 @@ impl Ui {
     fn asking(&self) -> Option<(u8, u32)> {
         let losing = self.losing.as_ref().map(|&(slot, ..)| (0, slot as u32));
         losing
+            .or_else(|| self.dyeing.as_ref().map(|&(slot, _)| (4, slot as u32)))
             .or_else(|| self.marry_request.as_ref().map(|r| (1, r.0)))
             .or_else(|| self.trade_requests.first().map(|r| (2, r.0)))
             .or_else(|| self.team_requests.first().map(|r| (3, r.id)))
@@ -5140,8 +5144,18 @@ impl Ui {
         });
     }
 
+    /// The hair that `hair` would be with the dye it is asked about or the barber's style
+    /// under the mouse.
+    pub fn tried_hair(&self, hair: u32) -> Option<u32> {
+        let hair = rules::hero::Look::resolved_hair(hair);
+        if let Some((_, dye)) = self.dyeing {
+            return Some(rules::hero::Look::dye_color(dye.id)? * 100 + hair % 100);
+        }
+        Some(hair / 100 * 100 + self.hovered_hair()?)
+    }
+
     /// The barber's hair style under the mouse.
-    pub fn hovered_hair(&self) -> Option<u32> {
+    fn hovered_hair(&self) -> Option<u32> {
         let id: u8 = index(self.hit(self.mouse)?, "npc option ")?;
         let options = &self.npc_dialog.as_ref()?.dialog.options;
         let text = &options.iter().find(|o| o.id == id)?.text;
@@ -5460,6 +5474,8 @@ impl Ui {
         self.losing.take_if(|(slot, stack, to)| {
             self.inv.bag[*slot] != Some(*stack) || to.is_some() && *to != shop
         });
+        self.dyeing
+            .take_if(|(slot, stack)| self.inv.bag[*slot] != Some(*stack));
         let asked = if let Some((_, stack, shop)) = &self.losing {
             let ask = match shop {
                 Some(_) => "ask_sell",
@@ -5467,6 +5483,8 @@ impl Ui {
                 None => "ask_drop",
             };
             Some((stack_name(*stack), ask))
+        } else if let Some((_, stack)) = &self.dyeing {
+            Some((stack_name(*stack), "ask_dye"))
         } else if let Some((_, name)) = &self.marry_request {
             Some((name.clone(), "marry_request"))
         } else if let Some((_, name)) = self.trade_requests.first() {
@@ -7582,11 +7600,12 @@ impl Ui {
             self.gifts.picking = Some(Some(id));
             return Some(Hit::Click);
         }
+        if rules::hero::Look::dye_color(id).is_some() {
+            self.dyeing = self.inv.bag[slot].map(|stack| (slot, stack));
+            return Some(Hit::Click);
+        }
         let item = data::get().item(id)?;
-        if item.teleport.is_none()
-            && item.firework.is_none()
-            && rules::hero::Look::dye_color(id).is_none()
-        {
+        if item.teleport.is_none() && item.firework.is_none() {
             return None;
         }
         self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));
@@ -7821,6 +7840,10 @@ impl Ui {
                             self.sounds.push("sound/Sell.wav");
                         }
                         None => return Hit::DropConfirmed(slot),
+                    }
+                } else if let Some((slot, _)) = self.dyeing.take() {
+                    if yes {
+                        self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));
                     }
                 } else if let Some((id, _)) = self.marry_request.take() {
                     self.marry_acts.push((id, yes));

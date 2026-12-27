@@ -2962,13 +2962,15 @@ impl World {
         {
             return;
         }
-        if Look::resolved_hair(p.hero.hair) != hair {
-            if !self.pay(conn, Look::HAIR_PRICE, |hero| hero.hair = hair) {
-                return;
-            }
-            self.refresh_look(conn);
-            self.players[&conn].tell(Down::HairChanged { id: conn, hair });
+        if Look::resolved_hair(p.hero.hair) == hair {
+            p.notice("hair_same");
+            return;
         }
+        if !self.pay(conn, Look::HAIR_PRICE, |hero| hero.hair = hair) {
+            return;
+        }
+        self.refresh_look(conn);
+        self.players[&conn].tell(Down::HairChanged { id: conn, hair });
         self.npc_says(conn, npc_id, npc::told("barber_done"));
     }
 
