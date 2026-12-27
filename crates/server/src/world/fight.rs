@@ -1241,6 +1241,9 @@ impl World {
                     next: now + every,
                     left: times,
                 };
+                if m.marks.poison.is_some_and(|(on, _)| on.beats(&poison)) {
+                    return false;
+                }
                 m.marks.poison = Some((poison, by));
             }
             SkillImpact::Dare { share, secs } => {
@@ -1535,10 +1538,8 @@ impl World {
                 q.restore(amount, 0);
                 let over = amount.saturating_sub(q.hero.hp.saturating_sub(before));
                 let shield = (u64::from(over) * u64::from(overflow) / 100) as u32;
-                let st = &mut q.fight.status;
-                let left = st.barrier.filter(|&(_, until)| now < until);
-                if shield > left.map_or(0, |(left, _)| left) {
-                    st.barrier = Some((shield, now + OVERFLOW_MS));
+                if shield > 0 {
+                    q.fight.status.shield(shield, now + OVERFLOW_MS, now);
                 }
                 shown = Heal(q.hero.hp.saturating_sub(before));
             }
@@ -1553,14 +1554,17 @@ impl World {
                 }
                 let every = f64::from(step.clamp(1, 60)) * 1000.0;
                 let share = self.poison_share(by, share);
-                let q = self.player(id);
-                q.fight.status.poison = Some(rules::status::Poison {
+                let poison = rules::status::Poison {
                     share: share.min(100),
                     every,
                     next: now + every,
                     left: times.min(60),
-                });
-                q.fight.poisoner = Some(by);
+                };
+                let f = &mut self.player(id).fight;
+                if f.status.poison.is_some_and(|on| on.beats(&poison)) {
+                    return false;
+                }
+                (f.status.poison, f.poisoner) = (Some(poison), Some(by));
                 shown = Poison {
                     share,
                     step,
@@ -1588,7 +1592,7 @@ impl World {
                 let scale = self.players[&by].gifts().buff_scale();
                 let st = &mut self.player(id).fight.status;
                 if skill == AZURE_SHIELD {
-                    st.barrier = Some((share, now + lasts * scale));
+                    st.shield(share, now + lasts * scale, now);
                 } else {
                     st.give_buff(skill, share, now + lasts * scale);
                 }
@@ -3233,7 +3237,7 @@ impl World {
         match s.sort {
             STATUS if buffs(id) => st.give_buff(id, buff_share(rank), now + step * scale),
             STATUS if id == REFLECT_ID => st.reflect = share.map(|share| (share, now + step)),
-            STATUS if id == AZURE_SHIELD => st.barrier = Some((rank.power, now + step)),
+            STATUS if id == AZURE_SHIELD => st.shield(rank.power, now + step, now),
             STATUS if id == INVISIBILITY => st.invisible_until = now + step,
             SHIELD_BLOCK => st.shield_block = Some((rank.power, now + step)),
             SERENITY | DISPEL => p.fight.cleanse(),
