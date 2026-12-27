@@ -25,7 +25,9 @@ const LOST: i32 = 20;
 const BOLT_CAST: &str = "Intone-1";
 const BOLT: &str = "Thunder-2";
 /// A marked blow of any other striking the ground.
-const GROUND_SOUND: &str = "sound/Shake.wav";
+const GROUND_SOUND: &str = "sound/sunder.wav";
+/// How far off a marked blow is heard, in cells.
+const HEARD: f32 = 18.0;
 const BOLT_SOUND: &str = "sound/thunder.wav";
 /// `CRole::CtrlAction` keeps a Fatal Strike's still this long.
 const KO_IMAGE_MS: f64 = 5000.0;
@@ -861,16 +863,19 @@ impl Game {
             }
             mark.struck += 1;
             let by = self.online.monsters.get(&mark.monster);
-            if by.is_some_and(|&i| self.monsters[i].kind.messenger) {
+            let bolt = by.is_some_and(|&i| self.monsters[i].kind.messenger);
+            if mark.at.distance(self.hero.cell.as_vec2()) <= HEARD {
+                let sound = if bolt { BOLT_SOUND } else { GROUND_SOUND };
+                self.sound.impact(&self.vfs, sound, now);
+            }
+            if bolt {
                 self.puffs.push((BOLT, self.world.point_at(mark.at), now));
-                self.sound.impact(&self.vfs, BOLT_SOUND, now);
             } else {
                 for cell in mark.cells() {
-                    if self.rng.below(3) == 0 {
-                        self.spawn_dust_burst(self.world.cell_to_world(cell), 2, 0.0, now);
+                    if self.rng.below(3) == 0 && self.world.walkable(cell) {
+                        self.spawn_dust_burst(self.world.cell_to_world(cell), 2, 8.0, now);
                     }
                 }
-                self.sound.impact(&self.vfs, GROUND_SOUND, now);
             }
         }
         marks.retain(|mark| !mark.gone(now));

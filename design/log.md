@@ -4,11 +4,12 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-27: You can see when a marked blow will strike
 
-- A mark was a plain red shape, so you knew where but had to guess when. Now a wave runs from its source to its rim and arrives with the blow. Where it struck, the ground flares and dust rises, with the sound of the shaking ground.
+- A mark was a plain red shape, so you knew where but had to guess when. Now a wave runs from its source to its rim and arrives with the blow. Where it struck, the ground flares and dust rises, with a deep crack that is heard only near it.
 - A blow that strikes several times shows each time.
 - It is dark and ember red, so nobody takes it for the cool light of their own skills.
 - Looked at in frames of trial monsters, now removed: line, fan, ring and circle on the grass of Phoenix Castle, the sand of the desert and the stone of Mystic Castle, old beside new. The first form was one flat red and its dust lay in rows like dots; both looked like a game board.
-- Not checked: how loud the sound is beside others, and several marks over each other.
+- The reviewer chose the new marks over the old without knowing which was which, and found that the first sound lasted 5 seconds, that the red covered bodies, and that dust rose over water. The sound is now one of 1.4 seconds, as loud as the thunder; only the rim is drawn over bodies; dust keeps to open ground, and on sand it is so pale that the flare does its work.
+- Not checked: the sound by ear, marks on bridges and raised ground, and whether new players think that the wave itself hurts. Three or more marks over each other are hard to read: remember it when camps are made.
 
 ## 2026-12-27: The messenger's lightning can be dodged
 

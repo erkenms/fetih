@@ -805,13 +805,13 @@ impl Mark {
 }
 
 /// Where monsters' blows will strike. What runs out from each one's source is at its rim when it
-/// strikes. `strength` is 1 on the ground and less over what stands on it.
+/// strikes. Over what stands on them only their `rims` are drawn, weakly.
 pub fn marks(
     gfx: &mut Gfx,
     f: &mut Frame,
     world: &World,
     all: &[Mark],
-    strength: f32,
+    rims: bool,
     now: f64,
 ) {
     for mark in all {
@@ -828,7 +828,17 @@ pub fn marks(
         } else {
             0.0
         };
-        pen.strength = strength * if over { flare } else { 1.0 };
+        pen.strength = if over { flare } else { 1.0 };
+        if rims {
+            pen.strength *= 0.45;
+            let ink = Ink {
+                fill: (0.0, 0.0),
+                ..DOOM
+            };
+            mark.trace(&mut pen, 1.0, ink, 1.0);
+            pen.put(f);
+            continue;
+        }
         mark.trace(&mut pen, 1.0, DOOM, 1.0);
         if !over {
             let part = 1.0 - (strikes - now) / step;

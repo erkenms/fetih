@@ -5241,7 +5241,7 @@ impl Game {
                 }
                 if !editing {
                     reach::standing(gfx, f, &self.world, &standing, now);
-                    reach::marks(gfx, f, &self.world, &self.marks, 1.0, now);
+                    reach::marks(gfx, f, &self.world, &self.marks, false, now);
                 }
                 if !editing && let Some(view) = &reach {
                     view.draw(gfx, f, &self.world, 1.0, now);
@@ -5617,10 +5617,13 @@ impl Game {
             view.draw(gfx, f, &self.world, 0.3, now);
         }
         if !editing {
-            reach::marks(gfx, f, &self.world, &self.marks, 0.45, now);
+            reach::marks(gfx, f, &self.world, &self.marks, true, now);
         }
         if !self.dust.is_empty() {
             ensure_dust_texture(gfx);
+            // On sand its brown would look like stains.
+            let sand = self.world.id.get().sandstorm.is_some();
+            let pale = if sand { 1.4 } else { 1.0 };
             for d in &self.dust {
                 let t = ((now - d.start) / d.life).clamp(0.0, 1.0) as f32;
                 let inv = 1.0 - t;
@@ -5632,7 +5635,7 @@ impl Game {
                 let p = d.pos + d.vel * ((now - d.start) as f32 * 0.001)
                     - Vec2::new(0.0, d.ground + size * 0.2);
                 let half = Vec2::new(0.5, 0.325) * size;
-                let verts = quad(p, half, [1.0, 1.0, 1.0, alpha]);
+                let verts = quad(p, half, [pale, pale, pale, alpha]);
                 let depth = gfx::ground_depth(d.pos, d.ground) - 18.0;
                 f.effect(
                     DUST_TEX,
@@ -6420,7 +6423,7 @@ impl Game {
             let phase = self.rng.below(10_000) as f32 / 10_000.0;
             let angle = (k as f32 / count.max(1) as f32 + phase * 0.35) * std::f32::consts::TAU;
             let dir = Vec2::new(angle.cos(), angle.sin() * 0.6);
-            let r = (0.55 + phase * 0.65) * spread.max(32.0);
+            let r = (0.55 + phase * 0.65) * spread;
             let speed = 46.0 + phase * 52.0;
             self.dust.push(DustPuff {
                 pos: pos + dir * r,
@@ -6437,7 +6440,7 @@ impl Game {
 
     fn set_mounted(&mut self, on: bool, now: f64) {
         let (count, delay) = if on { (5, 310.0) } else { (4, 430.0) };
-        self.spawn_dust_burst(self.hero.pos, count, 26.0, now + delay);
+        self.spawn_dust_burst(self.hero.pos, count, 32.0, now + delay);
         self.hero.show_mounted(on, now, &self.world);
         self.refresh_model();
         self.sound.play(&self.vfs, "sound/Rpet_up_down.wav");
