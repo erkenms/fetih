@@ -29,6 +29,7 @@ mod gift;
 mod grid;
 mod guard;
 mod sense;
+mod thief;
 use crate::npc::{self, Npc, Reply};
 use grid::{Blocks, Held, IdMap, IdSet};
 
@@ -462,6 +463,7 @@ struct Monster {
     /// When each of its marked blows is ready.
     blows: Vec<f64>,
     duty: guard::Duty,
+    thief: Option<thief::Thief>,
 }
 
 impl Monster {
@@ -490,6 +492,7 @@ impl Monster {
             blows: vec![0.0; place.kind.blows.len()],
             marks: fight::Marks::default(),
             duty: guard::Duty::facing(place.dir),
+            thief: None,
         }
     }
 
@@ -517,6 +520,10 @@ impl Monster {
             || self.leaves.is_finite()
             || self.duty.busy()
             || (self.kind.guard && self.hp < self.life)
+    }
+
+    fn shows_to(&self, hero: u32) -> bool {
+        self.thief.as_ref().is_none_or(|t| t.hunter == hero)
     }
 
     /// Where one who first sees it at `now` sees it walk from: still on its last step, or
@@ -602,6 +609,8 @@ struct Player {
     account: i64,
     history: edit::History,
     hero: net::Hero,
+    /// When the next thief can come for it.
+    thief_comes: f64,
     look: Look,
     gesture: u32,
     /// Its connection, gone once the client disconnects while the hero still lingers.
@@ -822,6 +831,9 @@ pub struct World {
     /// The hunting pools of accounts seen since the start, and those not saved yet.
     hunts: HashMap<i64, rules::hunt::Pool>,
     hunted: HashSet<i64>,
+    /// What each account seen since the start can still take from thieves, and the thieves.
+    saddles: HashMap<i64, rules::saddle::Saddles>,
+    thieves: Vec<u32>,
     /// Lucky Time left to heroes that went, ms, by name.
     luck: HashMap<String, f64>,
     /// The vigor of heroes that went, and whether it had run out, by name.
@@ -927,6 +939,8 @@ impl World {
             players: IdMap::default(),
             hunts: HashMap::new(),
             hunted: HashSet::new(),
+            saddles: HashMap::new(),
+            thieves: Vec::new(),
             luck: HashMap::new(),
             vigor: HashMap::new(),
             waits: HashMap::new(),
@@ -1113,7 +1127,7 @@ impl World {
     fn populate(&mut self, map: MapId) {
         let now = self.now();
         for spawn in 0..self.spawns.len() {
-            if self.spawns[spawn].map != map {
+            if self.spawns[spawn].map != map || self.spawns[spawn].kind.thief {
                 continue;
             }
             for _ in 0..self.spawns[spawn].amount {
@@ -1413,6 +1427,16 @@ impl World {
                 }
             };
         }
+        if !self.saddles.contains_key(&account) {
+            match self.db.saddles(account) {
+                Ok(saddles) => self.saddles.insert(account, saddles),
+                Err(e) => {
+                    eprintln!("loading the saddles left to {name}: {e:#}");
+                    out.tell(&Down::Refused("cant_load_hero".into()));
+                    return;
+                }
+            };
+        }
         let day = npc::day(self.now());
         let pool = self.hunts.get_mut(&account).unwrap();
         pool.fill(day);
@@ -1441,6 +1465,7 @@ impl World {
         );
         let map = hero.map;
         let mut player = Player {
+            thief_comes: 0.0,
             account,
             history: edit::History::default(),
             fit: fight::Fit::of(&hero),
@@ -1736,7 +1761,10 @@ impl World {
             out,
             |m| self.monsters[&m].map == map && far(self.monsters[&m].cell, cell) <= VIEW,
             Down::MonsterGone,
-            |m| (self.monsters[&m].hp > 0).then(|| monster_appear(&self.monsters[&m], m, now)),
+            |m| {
+                let m_ = &self.monsters[&m];
+                (m_.hp > 0 && m_.shows_to(id)).then(|| monster_appear(m_, m, now))
+            },
         );
         let npcs_map = &self.npcs;
         let booth_by_npc = &self.booth_by_npc;
@@ -1795,6 +1823,9 @@ impl World {
             }
         }
         for (hero, _) in self.player_blocks.near(map, cell, VIEW) {
+            if !m.shows_to(hero) {
+                continue;
+            }
             let p = self.players.get_mut(&hero).unwrap();
             let msg = if p.monsters.insert(id) {
                 monster_appear(m, id, now)
@@ -1839,6 +1870,7 @@ impl World {
         self.tick_broadcasts(now);
         self.tick_gifts(now);
         self.tick_hunts(now);
+        self.tick_thieves(now);
         self.tick_arena(now);
         self.tick_teams(now);
         for id in self.heroes_where(|p| p.invisible(now) || !p.unseen.is_empty()) {
@@ -1885,6 +1917,9 @@ impl World {
         let Some(m) = self.monsters.get(&id) else {
             return;
         };
+        if m.kind.thief {
+            return;
+        }
         if m.hp == 0 {
             let spawn = m.spawn;
             let Spawn {
@@ -2107,6 +2142,7 @@ impl World {
         let m = &self.monsters[&id];
         self.player_blocks
             .near(m.map, m.cell, VIEW)
+            .filter(|&(hero, _)| m.shows_to(hero))
             .map(|(hero, _)| &self.players[&hero])
             .filter(move |p| p.monsters.contains(&id))
     }
@@ -3098,6 +3134,9 @@ impl World {
             self.player(q).heroes.remove(&id);
         }
         self.refresh(id);
+        if old_map != map {
+            self.enters_cave(id);
+        }
     }
 
     fn add_npc(&mut self, npc: Npc) {
@@ -3130,6 +3169,7 @@ impl World {
                 let items = self.npcs[&npc_id].shop.clone();
                 p.tell(Down::ShopOpen { npc: npc_id, items });
             }
+            Reply::Saddle => self.change_saddle(conn, npc_id),
             Reply::Promote { to, item } => self.promote(conn, npc_id, to, item),
             Reply::Join(sub) => self.join_subclass(conn, npc_id, sub),
             Reply::Teleport { map, cell, fare } => {

@@ -13641,6 +13641,11 @@ kind = "rare"
 price = 0
 range = 0
 
+[saddle]
+type = 723903
+kind = "rare"
+price = 0
+
 [meteor]
 type = 1088001
 kind = "rare"

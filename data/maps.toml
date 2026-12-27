@@ -241,6 +241,7 @@ air = { within = [
 ] }
 exits = [
     { at = [5, 376], to = "twin_city", land = [807, 523] },
+    { at = [379, 23], to = "tiger_cave", land = [55, 82] },
 ]
 
 [[phoenix_castle.music]]
@@ -280,6 +281,10 @@ place = "maple_forest"
 
 [tiger_cave]
 art = "tiger"
+revive = { map = "phoenix_castle", at = [193, 266] }
+exits = [
+    { at = [55, 87], to = "phoenix_castle", land = [381, 29] },
+]
 
 [[tiger_cave.music]]
 areas = [[[11, 10], [93, 91]]]

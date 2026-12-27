@@ -1595,6 +1595,8 @@ pub enum Down {
     },
     /// How many more kills pay the account.
     Hunt(u32),
+    /// Where the thief is, of whom only a glint is seen.
+    Glint(Cell),
     /// A hero seen reached a new level.
     Leveled {
         id: u32,

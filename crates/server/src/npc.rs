@@ -94,6 +94,8 @@ pub enum Reply {
     Marriage(u8),
     /// Takes the hero on in this subclass, for its study points.
     Join(&'static data::Subclass),
+    /// Takes a saddle and gives a steed.
+    Saddle,
     /// Shows the hero's client the way.
     Lead(net::Way),
     /// Makes the hero this profession, for one of `item`.
@@ -261,6 +263,7 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Marriage { .. } => Reply::Marriage(option),
         Job::Promotes(class) => promote(class, hero, option),
         Job::Guides => guide(hero, option),
+        Job::Saddles => saddles(hero, option),
         Job::Teleports(spec) => teleport(spec, hero, option),
     })
 }
@@ -421,6 +424,30 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
 }
 
 /// What the hero should do next: see its master when a rank waits, else hunt what suits its level.
+fn saddles(hero: &Hero, option: u8) -> Reply {
+    let data = data::get();
+    let saddle = data.items["saddle"];
+    let has = hero.bag.iter().flatten().any(|&[id, ..]| id == saddle);
+    match option {
+        1 if has => Reply::Saddle,
+        2 => (data.spawns.iter())
+            .find(|s| data.monsters[&s.monster].thief)
+            .map_or(Reply::Close, |s| {
+                Reply::Lead(net::Way::Ground {
+                    map: s.map,
+                    monster: s.monster.clone(),
+                })
+            }),
+        _ => {
+            let mut dialog = DialogBuilder::new().text("saddle_story");
+            if has {
+                dialog = dialog.option(1, "saddle_give");
+            }
+            Reply::Show(dialog.option(2, "guide_lead").understood())
+        }
+    }
+}
+
 fn guide(hero: &Hero, option: u8) -> Reply {
     let data = data::get();
     let held = usize::from(hero.profession % 10);

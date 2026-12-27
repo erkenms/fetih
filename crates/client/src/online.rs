@@ -1638,6 +1638,9 @@ impl Game {
                 }
                 (self.hero.hp, self.hero.mp, self.hero.level, self.hero.exp) = (hp, mp, level, exp);
             }
+            Down::Glint(cell) => {
+                self.ui.glint = Some((self.world.cell_to_world(cell.into()), now));
+            }
             Down::Hunt(left) => {
                 let falls = left < self.hunts;
                 (self.hunts, self.ui.hunts) = (left, left);

@@ -36,7 +36,7 @@ When a player closes the game, they must already know what they will do tomorrow
 | Hunting | 300 paid kills, about 30 camps | 30 min | Experience, silver, meteors |
 | Tower | 3 new floors | 8 min | Lasting power, floor by floor |
 | Arena | Until 5 wins | Beside the rest | Honor, for the arena's own shop |
-| Saddle thieves | 9 thieves, 10 saddles | 5 min | A finer steed |
+| Saddle thieves | 3 thieves in Tiger Cave; later 9 in three caves | 2 min; later 5 | A finer steed |
 | Forge | Put one thing in, take one out | 2 min | Better gear |
 
 - The first 40 minutes give 70-80% of what a day can give.

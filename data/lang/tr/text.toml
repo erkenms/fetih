@@ -142,6 +142,12 @@ guide_next = "%s. seviyede sıradaki avın: %s."
 guide_rank = "%s. seviyede ustan sana ilk rütbeni verecek."
 guide_master = "Artık güçlendin. Ustana git ve yeni rütbeni al!"
 guide_lead = "Bana yolu göster."
+saddle_story = "Haydutlar eyerlerimizi çaldı, Kaplan Mağarası'nda saklanıyorlar. Çok hızlılar ama üç vuruş hepsini durdurur. Bana bir eyer getir, sana soylu bir binek vereyim. Her gün üç tanesi daha ortaya çıkar."
+saddle_give = "İşte bir eyer."
+saddle_done = "Sağ ol! Bu senin: %s."
+thief_seen = "Beni asla yakalayamazsın!\nBu eyer benim!\nÇok yavaşsın!"
+thieves_left = "Bugün kalan eyer haydudu: %s."
+thieves_over = "Bugün başka eyer haydudu kalmadı."
 
 tree_returned = "Yetenek Ağacı değişti. Yetenek puanların geri verildi, yeniden seç."
 # The Quest window: what a rank gives, and the way to its master.

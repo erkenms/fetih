@@ -11,6 +11,8 @@
 # `boss`: nothing moves it. `guard`: hunts monsters and heroes whose names flash, and gives
 # nothing; it stands where it was put, or patrols its spawn's spread. `defense`: takes off blows
 # as a hero's does.
+# `thief`: hides from the one hero it is there for, who alone sees it, and runs; three hits of any
+# strength take its saddle, so its life is 3.
 # `blows`: shown on the ground first, then striking whoever stands there; the first that is ready
 # is used. `area`: circle = { radius }, put under its target, or from the monster toward it
 # ring = { inner, outer }, line = { length, width } or fan = { reach, half } (degrees to either
@@ -141,6 +143,18 @@ attack = [47, 51]
 reach = 1
 sight = 18
 temper = "fierce"
+
+[saddle_bandit]
+look = 201
+level = 1
+life = 3
+thief = true
+size = 100
+attack = [20, 25]
+reach = 13
+sight = 13
+temper = "fierce"
+blows = [{ area = { circle = { radius = 2 } }, warn = 800, every = 6500, harm = 100, does = { slow = 2 } }]
 
 [ratling]
 look = 202

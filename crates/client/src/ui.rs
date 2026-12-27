@@ -354,6 +354,8 @@ const VIGOR_H: f32 = 5.0;
 /// The word on the Walk/Run button, its figure's blue but lighter.
 const GAIT: [f32; 4] = kit::rgb(0xe2, 0xf4, 0xff);
 /// A boss on the maps.
+/// How long the small map shows where a thief glinted.
+const GLINT_MS: f64 = 3000.0;
 const BOSS: [f32; 4] = kit::rgb(0xff, 0x30, 0x30);
 /// The steed button's edge while it's ridden.
 const RIDING: [f32; 4] = [1.0, 0.85, 0.3, 1.0];
@@ -2195,6 +2197,8 @@ pub struct Ui {
     pub(crate) choice: [Option<u32>; QUICK],
     exp_shown: f32,
     pub(crate) hunts: u32,
+    /// Where the thief last showed, and when.
+    pub(crate) glint: Option<(Vec2, f64)>,
     /// Whether several of the hero's spells share the slot's key.
     shared: [bool; QUICK],
     /// The slot whose spell chooser is open.
@@ -2546,6 +2550,7 @@ impl Ui {
             choice: [None; QUICK],
             exp_shown: 0.0,
             hunts: 0,
+            glint: None,
             shared: [false; QUICK],
             chooser: None,
             bar: bar::Bar::default(),
@@ -6131,6 +6136,14 @@ impl Ui {
 
         for (_, at) in &self.bosses {
             mark(pen, view.to_screen(*at), 4.0, 1.0, BOSS);
+        }
+
+        if let Some((at, since)) = self.glint {
+            let left = 1.0 - ((self.clock - since) / GLINT_MS) as f32;
+            if left > 0.0 {
+                let r = if (self.clock - since) % 500.0 < 250.0 { 3.0 } else { 2.0 };
+                mark(pen, view.to_screen(at), r, left, [1.0, 0.95, 0.6, left]);
+            }
         }
 
         if let Some(path) = self.hero_icon.as_deref()

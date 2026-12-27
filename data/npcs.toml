@@ -11,6 +11,7 @@
 # - `love_stone`, marries eligible couples and divorces for 3 Meteors;
 # - `sells`, a stock in shops.toml (a shop has no face);
 # - `guides`, tells heroes what to hunt and leads them there;
+# - `saddles`, gives a steed for a saddle and leads heroes to the thieves;
 # - `promotes`, the class whose heroes it raises in rank (`promotions.toml`);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
 #   `fare` silver, and `leave` to say no; with `pk_below`, only for heroes with fewer PK points.
@@ -207,6 +208,13 @@ map = "twin_city"
 at = [296, 251]
 dir = 0
 sells = "twin_city_accessories"
+
+[phoenix_castle_officer]
+look = 622
+map = "phoenix_castle"
+at = [201, 262]
+dir = 0
+saddles = true
 
 [phoenix_castle_pharmacist]
 look = 3

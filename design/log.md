@@ -2,6 +2,17 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The saddle thief in Tiger Cave
+
+- A second reason to come tomorrow. The cave behind the waterfall of Phoenix Castle is open, and three thieves a day hide in it with stolen saddles. A chase of about half a minute, three hits, and the Mount Officer gives a steed worth 10 lineage.
+- Each hero has their own thief, so nobody can take another's. The count is the account's, not the hero's as first written: the bank is shared, and five heroes would feed one horse.
+- Shop steeds give colour only. 100 of them bought two years of chases for 500,000 silver.
+- The first form was unfair: an archer caught him from afar every 10 seconds, a warrior in 28. Now he dodges what comes from more than 6 cells, and hits are 1.5 seconds apart. An archer who comes near needs as long as the others.
+- The net was thrown where the hero stood, so it never touched one who ran. Now it falls on the way ahead.
+- Three snakes and their boss stood in the cave's mouth. They moved away from it.
+- Played with a trojan, warrior, archer, ninja and taoist, about 25 catches; the way in by "Show me the way"; the trade, in both languages.
+- Not checked: a person, a high level hero, a rider, the change of day, a full bag, breeding with the new steed.
+
 ## 2026-12-28: The first rank within the first evening
 
 - Levels 5 to 15 were never looked at. Fights there go well: at 5, 10 and 14 a warrior, an archer and a taoist in shop gear kill 7 to 10 in 45 seconds. But level 15 took 540 kills, an hour and more, on birds alone. Now levels below 40 need less, and 15 takes about 275. From 40 on nothing changed.
@@ -87,19 +98,9 @@ Looked at the platforms, both pages of making a hero, and deleting one, as a new
 - The reviewer found that a stun from the skill tree did not call the blow off, and that two heroes side by side could have four marks on them. Both are mended.
 - Not checked: flying heroes, duels and the arena, sand and stone, a real slow connection, and a hero that arrives in the middle of a warning, who does not see the mark.
 
-## 2026-12-27: The first login
-
-Looked at the website, a new account and the game's login panel as a new player.
-
-- A password longer than 64 letters worked on the website, but the game cut it and called it wrong. Now both take 256, and an account with 80 letters gets in.
-- "Music" was written in gold on the gold dragon, so nobody could read it. It now stands first in the column under it.
-- When the server is down or busy, the password you typed stays, so you only press Sign In again. After any other failure it is cleared.
-- A message has the room between the two columns to itself. The two labels have the same size. The game says "Sign Up" and "Email" as the website does.
-- Fine as it was: signing up with mistakes, the website on a phone and in Turkish, changing the password.
-- Not checked: the launcher, and the website's drawn heroes. News and Download are empty until the game opens.
-
 ## Older
 
+- 2026-12-27: Long passwords work in the game as on the website, a typed one stays when the server is busy, and the login panel's words no longer cover each other.
 - 2026-12-27: Monsters can stand in camps, which attack, go home, heal and return as one, with one leash from the camp's rim.
 - 2026-12-27: A day's hunting has an end: from level 40, 300 kills a day pay and up to 900 wait, shared by an account's heroes; a team pays one kill together.
 - 2026-12-27: The design can now grow by itself: a page for each system and class, agents who judge as five players, and a chase after saddle thieves in place of killing for a rare saddle.

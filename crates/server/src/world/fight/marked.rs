@@ -56,6 +56,10 @@ impl World {
         };
         let blow = &kind.blows[n];
         let at = match blow.area {
+            // The thief throws its net where its hero will be on the way to it.
+            Area::Circle { .. } if kind.thief => {
+                to.as_vec2() - toward * (far(from, to) - 1).min(7) as f32
+            }
             Area::Circle { .. } => to.as_vec2(),
             _ => from.as_vec2(),
         };
@@ -114,6 +118,7 @@ impl World {
         let inside: Vec<u32> = near
             .filter(|(_, cell)| geo::in_area(m.blow.area, m.at, m.toward, cell.as_vec2()))
             .map(|(id, _)| id)
+            .filter(|&id| !m.kind.thief || id == m.hero)
             .collect();
         for id in inside {
             let by = (m.monster, m.kind, m.from, dared);

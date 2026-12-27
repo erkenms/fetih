@@ -507,7 +507,7 @@ bird_island = [
 
 phoenix_castle = [
     # Winged Snakes: the meadow past the north bridge, and up the cliff paths to the Fire Snake.
-    { monster = "fire_snake", at = [380, 32], spread = 1, amount = 1, respawn = 600 },
+    { monster = "fire_snake", at = [350, 40], spread = 1, amount = 1, respawn = 600 },
     { monster = "winged_snake_aide", at = [401, 112], spread = 1, amount = 1, respawn = 60 },
     { monster = "winged_snake_messenger", at = [404, 112], spread = 1, amount = 1, respawn = 60 },
     { monster = "winged_snake", at = [394, 99], spread = 4, amount = 2, respawn = 40 },
@@ -557,7 +557,7 @@ phoenix_castle = [
     { monster = "winged_snake", at = [395, 172], spread = 4, amount = 2, respawn = 20 },
     { monster = "winged_snake", at = [539, 181], spread = 4, amount = 2, respawn = 20 },
     { monster = "winged_snake", at = [352, 41], spread = 3, amount = 3, respawn = 20 },
-    { monster = "winged_snake", at = [380, 23], spread = 3, amount = 3, respawn = 20 },
+    { monster = "winged_snake", at = [330, 67], spread = 3, amount = 3, respawn = 20 },
     { monster = "winged_snake", at = [376, 66], spread = 3, amount = 3, respawn = 20 },
     { monster = "winged_snake", at = [396, 53], spread = 3, amount = 3, respawn = 20 },
     # Bandits: camps all round the black lake, their chief at the bay on its south shore.
@@ -1834,4 +1834,8 @@ mystic_castle = [
     # Guards around the portal.
     { monster = "road_guard", at = [314, 645], spread = 5, amount = 1, respawn = 60 },
     { monster = "road_guard", at = [317, 645], spread = 5, amount = 1, respawn = 60 },
+]
+
+tiger_cave = [
+    { monster = "saddle_bandit", at = [52, 50], spread = 34, amount = 1, respawn = 3 },
 ]

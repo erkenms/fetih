@@ -7,6 +7,7 @@ pub mod geo;
 pub mod hero;
 pub mod hunt;
 pub mod pk;
+pub mod saddle;
 pub mod skill;
 pub mod status;
 pub mod steed;

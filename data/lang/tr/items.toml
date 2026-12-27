@@ -5411,6 +5411,10 @@ about = "110. seviyede terfi etmek için gerekli eşya. Her canavar kralı bir t
 name = "SüperKaplumbağaCevheri"
 about = "Market'teki Ethereal bununla ekipmanını kutsar."
 
+[saddle]
+name = "Eyer"
+about = "Onu Anka Kalesi'ndeki Binek Subayına götür. Karşılığında bir binek verir."
+
 [meteor]
 name = "Meteor"
 about = "100. seviyede terfi etmek için gerekli eşya. 40. seviyeden itibaren canavarlar düşürür. Market'teki AşkTaşı boşanma için 3 tane ister."

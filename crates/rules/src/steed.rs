@@ -6,8 +6,9 @@ use data::MAX_LINEAGE;
 
 use crate::gear::{Stack, is_steed, steed_lineage};
 
-/// What a minor steed gives, by its lineage; higher ones can't be one.
-const GIVES: [u32; 9] = [1, 10, 40, 120, 360, 1080, 3240, 9720, 29160];
+/// What a minor steed gives, by its lineage; higher ones can't be one. A plain one, which the
+/// shops sell, gives only its colour.
+const GIVES: [u32; 9] = [0, 10, 40, 120, 360, 1080, 3240, 9720, 29160];
 /// What each lineage needs for the next, fewer after +9 as in the client.
 const NEEDS: [u32; MAX_LINEAGE as usize] = [
     20, 20, 80, 240, 720, 2160, 6480, 19440, 58320, 2700, 5500, 9000,
@@ -63,6 +64,16 @@ fn breed_of(colour: [u8; 3]) -> u32 {
         .0
 }
 
+/// What a saddle is changed for: the `n`th of the common breeds, at +1.
+pub fn for_saddle(n: usize) -> Stack {
+    let common = || BREEDS.iter().filter(|b| !b.2);
+    let id = common().cycle().nth(n % common().count()).expect("no steeds").0;
+    Stack {
+        bound: true,
+        ..Stack::new(id + 1, 1)
+    }
+}
+
 /// Why `minor` can't be bred into `major`, by a key of `text.toml`.
 pub fn refuses(major: Stack, minor: Stack) -> Option<&'static str> {
     let minor = steed_lineage(minor.id);
@@ -83,7 +94,7 @@ pub fn breed(major: Stack, minor: Stack, new: bool) -> Option<Stack> {
     let major_lineage = steed_lineage(major.id);
     let minor_lineage = steed_lineage(minor.id);
     let gain = gives(minor_lineage)?;
-    if major_lineage < minor_lineage || (!new && major_lineage == MAX_LINEAGE) {
+    if major_lineage < minor_lineage || (!new && (gain == 0 || major_lineage == MAX_LINEAGE)) {
         return None;
     }
     let mut lineage = major_lineage;

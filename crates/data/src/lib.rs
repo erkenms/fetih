@@ -306,6 +306,8 @@ pub struct Monster {
     /// Hunts monsters and flashing heroes, and keeps a post: stands at it, or with a spread,
     /// patrols it.
     pub guard: bool,
+    /// Hides from the one hero it is there for and runs from it; three hits take its saddle.
+    pub thief: bool,
     /// Strikes with lightning, each bolt sending a monster near it after the hero.
     pub messenger: bool,
     /// Whose aide it is: that king comes when enough of them have fallen.
@@ -410,9 +412,9 @@ impl Monster {
         self.reach > 2
     }
 
-    /// Bosses, guards and practice targets never get displaced or tele-landed behind.
+    /// Bosses, guards, thieves and practice targets never get displaced or tele-landed behind.
     pub fn immovable(&self) -> bool {
-        self.boss || self.guard || self.passive
+        self.boss || self.guard || self.passive || self.thief
     }
 }
 
@@ -502,6 +504,8 @@ pub enum Job {
     Promotes(String),
     /// Tells heroes what to hunt, and leads them to it or to their master.
     Guides,
+    /// Gives a steed for a saddle, and leads heroes to the thieves.
+    Saddles,
     Teleports(Teleporter),
 }
 
@@ -1776,7 +1780,12 @@ impl Data {
         let mut kinds: Vec<&Monster> = Vec::new();
         for spawn in self.spawns.iter().filter(|s| s.map == map) {
             let m = &self.monsters[&spawn.monster];
-            let plain = !(m.guard || m.passive || m.boss || m.messenger || m.king.is_some());
+            let plain = !(m.guard
+                || m.passive
+                || m.boss
+                || m.thief
+                || m.messenger
+                || m.king.is_some());
             if plain && !kinds.iter().any(|k| k.key == m.key) {
                 kinds.push(m);
             }
@@ -1951,6 +1960,8 @@ struct RawMonster {
     #[serde(default)]
     guard: bool,
     #[serde(default)]
+    thief: bool,
+    #[serde(default)]
     messenger: bool,
     king: Option<String>,
     size: u32,
@@ -2008,6 +2019,8 @@ struct RawNpc {
     breeds: bool,
     #[serde(default)]
     guides: bool,
+    #[serde(default)]
+    saddles: bool,
     booth: Option<u32>,
     promotes: Option<String>,
     face: Option<u16>,
@@ -2251,7 +2264,7 @@ fn load(lang: Lang) -> Result<Data, String> {
                 b.warn, b.every
             ));
         }
-        if m.exp == 0 && !m.passive && !m.guard {
+        if m.exp == 0 && !m.passive && !m.guard && !m.thief {
             return Err(format!("monsters.toml: {key}: a kill gives no exp"));
         }
         if m.messenger && m.blows.is_empty() {
@@ -2269,6 +2282,7 @@ fn load(lang: Lang) -> Result<Data, String> {
                 boss: m.boss,
                 passive: m.passive,
                 guard: m.guard,
+                thief: m.thief,
                 messenger: m.messenger,
                 king: m.king,
                 size: m.size,
@@ -2390,6 +2404,9 @@ fn load(lang: Lang) -> Result<Data, String> {
         }
         if n.guides {
             jobs.push(Job::Guides);
+        }
+        if n.saddles {
+            jobs.push(Job::Saddles);
         }
         if n.bank {
             jobs.push(Job::Bank);

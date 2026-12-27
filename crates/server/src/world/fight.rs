@@ -1164,6 +1164,9 @@ impl World {
             return;
         };
         let kind = m.kind;
+        if kind.thief {
+            return self.hit_thief(by, id, from, fatal);
+        }
         // Neither gives anything, nor goes for what hits it as monsters do.
         let guard = kind.guard;
         let passive = kind.passive || guard;
@@ -1302,7 +1305,7 @@ impl World {
             SkillImpact::Poison { share, .. } => self.poison_share(by, share),
             _ => 0,
         };
-        let Some(m) = self.monsters.get_mut(&id).filter(|m| m.hp > 0) else {
+        let Some(m) = (self.monsters.get_mut(&id)).filter(|m| m.hp > 0 && !m.kind.thief) else {
             return false;
         };
         match impact {

@@ -159,7 +159,7 @@ impl World {
         &mut self.monster(id).duty
     }
 
-    fn between(&mut self, (lo, hi): (u32, u32)) -> f64 {
+    pub(super) fn between(&mut self, (lo, hi): (u32, u32)) -> f64 {
         f64::from(lo + self.below(hi - lo))
     }
 
@@ -940,7 +940,7 @@ impl World {
 }
 
 /// How long a guard's leap from `from` to `to` takes: as long as a hero's.
-fn leap_ms(from: IVec2, to: IVec2) -> f64 {
+pub(super) fn leap_ms(from: IVec2, to: IVec2) -> f64 {
     let frame = geo::jump_frame_ms(JUMP_FRAME_MS, geo::pixels(from, to));
     f64::from(geo::JUMP_FRAMES * frame).max(JUMP_MS)
 }

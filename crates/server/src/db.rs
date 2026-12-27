@@ -194,6 +194,24 @@ impl Db {
         })?)
     }
 
+    pub fn saddles(&self, account: i64) -> Result<rules::saddle::Saddles> {
+        let sql = "SELECT saddles_left, saddles_day FROM account WHERE id = ?";
+        Ok(self.0.query_row(sql, [account], |r| {
+            Ok(rules::saddle::Saddles {
+                left: r.get(0)?,
+                day: r.get(1)?,
+            })
+        })?)
+    }
+
+    pub fn save_saddles(&self, account: i64, saddles: rules::saddle::Saddles) -> Result<()> {
+        self.0.execute(
+            "UPDATE account SET saddles_left = ?, saddles_day = ? WHERE id = ?",
+            params![saddles.left, saddles.day, account],
+        )?;
+        Ok(())
+    }
+
     pub fn publish_status(&self, online: usize) -> Result<()> {
         self.0.execute(
             "INSERT OR REPLACE INTO game_status VALUES (1, ?, unixepoch())",

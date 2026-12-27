@@ -141,6 +141,12 @@ guide_next = "At level %s, go for the %s."
 guide_rank = "At level %s your master will give you your first rank."
 guide_master = "You have grown strong. Go to your master and take your next rank!"
 guide_lead = "Show me the way."
+saddle_story = "Bandits have stolen our saddles and hide in Tiger Cave. They are quick, but three hits stop any of them. Bring me a saddle and I will give you a steed with a good lineage. Three more come out every day."
+saddle_give = "Here is a saddle."
+saddle_done = "My thanks! This is yours: %s."
+thief_seen = "You will never catch me!\nThis saddle is mine!\nToo slow!"
+thieves_left = "Saddle bandits left today: %s."
+thieves_over = "No more saddle bandits today."
 
 tree_returned = "The Skill Tree has changed. Your skill points are back: choose again."
 # The Quest window: what a rank gives, and the way to its master.

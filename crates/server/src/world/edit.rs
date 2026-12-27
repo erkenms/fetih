@@ -561,7 +561,8 @@ impl World {
         let map = self.spawns[spawn].map;
         if self.maps.get(&map).is_some_and(Option::is_some) {
             let now = self.now();
-            for _ in 0..self.spawns[spawn].amount {
+            let thief = self.spawns[spawn].kind.thief;
+            for _ in 0..if thief { 0 } else { self.spawns[spawn].amount } {
                 self.add_monster(spawn, now);
             }
             for id in self.heroes_where(|p| p.hero.map == map) {
