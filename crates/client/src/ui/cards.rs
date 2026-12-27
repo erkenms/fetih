@@ -152,6 +152,8 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
     }
     let spot = skill::BLACK_SPOT_ID;
     add(Skill(spot), named(spot), Some(st.black_spot_until));
+    let shackle = skill::SOUL_SHACKLE;
+    add(Skill(shackle), named(shackle), Some(st.shackled_until));
     cards
 }
 

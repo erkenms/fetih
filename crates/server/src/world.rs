@@ -3866,7 +3866,7 @@ impl World {
             return;
         };
         let st = &p.fight.status;
-        if !st.mounted || st.held(now) {
+        if !st.mounted || st.stunned(now) {
             // Its client took it off already.
             p.tell(Down::Status(Box::new(st.shifted(-now))));
             return;
