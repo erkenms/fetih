@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-27: Monsters can stand in camps
+
+- Nothing changes for a player yet: this is what the new grounds will be made of. A camp attacks together, goes home and heals together, and returns whole.
+- A camp has no place or size of its own in the file. Both come from where its monsters stand, so they can't disagree.
+- The fallen of a fight you left do not rise early. Else a hero could kill only the aide, run, and bring a king in minutes.
+- Played with a trial camp of 7 bandits, now removed: all 7 attacked in the same half second; a hero that ran 40 cells away lost them, and a hurt aide healed from 715 to 1,134; killed, they came back at one moment. A second camp 32 cells away stopped the start and was named. In the editor the camp was dragged, saved and undone.
+- Not checked: two heroes on one camp, and a hero that shoots from where no monster can walk.
+
 ## 2026-12-27: A day's hunting has an end
 
 - From level 40, 300 kills a day pay, and up to 900 wait. A bot that hunts for 24 hours gets what a person gets in one. The old counter of kills now counts down what is left.

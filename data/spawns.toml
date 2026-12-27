@@ -1,6 +1,9 @@
 # Where monsters live: up to `amount` of `monster` within `spread` cells of `at`, each back
 # `respawn` seconds after it dies. A guard with no `spread` stands at its post, facing `dir` (0-7);
 # with one, it patrols it.
+# Rows of a map with the same `camp` are one camp: it wakes, goes home and returns as one, `respawn`
+# seconds after its last fell. Camps keep 40 free cells between them, but for those one of their
+# rows names in `walled_from = ["other"]`.
 # Packs stand apart enough to fight one at a time: at a ground's rim as many as a hero of their
 # level beats with plain blows, at its heart one more. Among them camps: an aide and a messenger in
 # a horseshoe of packs, open to the way heroes come, for a hero with potions or friends. Levels

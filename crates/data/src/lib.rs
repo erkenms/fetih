@@ -401,10 +401,9 @@ pub fn camps_apart(posts: &[Post]) -> Result<(), String> {
             let free = x.max(y) - a.spread - b.spread - 1;
             if free < CAMP_GAP && !walled(a, b) && !walled(b, a) {
                 return Err(format!(
-                    "the camps {} and {} of {} have {} free cells between them, not {CAMP_GAP}",
+                    "the camps {} and {} have {} free cells between them, not {CAMP_GAP}",
                     a.camp,
                     b.camp,
-                    a.map.key(),
                     free.max(0)
                 ));
             }
@@ -2188,6 +2187,10 @@ fn load(lang: Lang) -> Result<Data, String> {
     let mut spawns = Vec::new();
     for (m, list) in &raw {
         for s in list {
+            let kind = monsters.get(&s.monster);
+            if s.camp.is_some() && kind.is_some_and(|m| m.guard || m.passive) {
+                return Err(format!("spawns.toml: {m}: {} is in a camp but doesn't fight", s.monster));
+            }
             spawns.push(Spawn {
                 monster: monster("spawns.toml", &s.monster)?,
                 map: map("spawns.toml", m)?,
