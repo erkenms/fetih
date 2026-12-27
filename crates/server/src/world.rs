@@ -2202,6 +2202,16 @@ impl World {
             let max = p.stats();
             (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
             self.tell_watchers(id, Down::Leveled { id, level });
+            let studied = level.saturating_sub(was.max(net::Subclasses::LEVEL - 1));
+            if studied > 0 {
+                let points = studied * net::Subclasses::STUDY;
+                let p = &self.players[&id];
+                let mut s = p.hero.subclasses.clone();
+                s.study += u64::from(points);
+                let gained = net::Line::new("study_gained").with(net::Arg::Number(points));
+                p.tell(Down::Notice(gained));
+                self.set_subclasses(id, s);
+            }
         }
         self.send_me(id);
     }

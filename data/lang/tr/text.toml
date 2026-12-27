@@ -107,6 +107,8 @@ quest_go = "Git"
 # A sub-class master. The sub-class; what it gives; its study points and the hero's.
 join_offer = "%s olarak yetişmek istersen sana yol gösterebilirim."
 join_gives = "İlk seviyen: %s."
+join_earn = "70. seviyeden itibaren her yeni seviye sana %s puan kazandırır."
+study_gained = "%s Öğrenim Puanı kazandın."
 join_study = "%s Öğrenim Puanı gerekir; sende %s var."
 join_do = "Beni yetiştir."
 join_done = "Hoş geldin! Artık %s oldun."

@@ -106,6 +106,8 @@ quest_go = "Go"
 # A sub-class master. The sub-class; what it gives; its study points and the hero's.
 join_offer = "I can take you on as a %s."
 join_gives = "Your first level: %s."
+join_earn = "Each new level from 70 on gives you %s."
+study_gained = "You received %s Study Points."
 join_study = "It takes %s Study Points; you have %s."
 join_do = "Take me on."
 join_done = "Welcome! You are a %s now."

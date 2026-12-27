@@ -412,6 +412,8 @@ fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
     let study = Line::new("join_study").with(number(cost));
     dialog = dialog.text(study.with(number(has)));
     if has < cost {
+        let each = Arg::Number(net::Subclasses::STUDY);
+        dialog = dialog.text(Line::new("join_earn").with(each));
         return Reply::Show(dialog.understood());
     }
     let dialog = dialog.option(1, "join_do");
