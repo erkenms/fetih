@@ -97,6 +97,12 @@ impl Ui {
         }
     }
 
+    pub(super) fn bless_empty(&mut self) {
+        if let Some(b) = &mut self.bless {
+            (b.item, b.gems) = (None, 0);
+        }
+    }
+
     /// Puts in up to `count` more gems, as many as the item takes and the bag has.
     fn put_gems(&mut self, count: u32) {
         let Some((_, needed)) = self.bless_next() else {
@@ -113,11 +119,7 @@ impl Ui {
         match key {
             PUT_ALL => self.put_gems(u32::MAX),
             CANCEL => self.close_shop(),
-            ITEM => {
-                if let Some(b) = &mut self.bless {
-                    (b.item, b.gems) = (None, 0);
-                }
-            }
+            ITEM => self.bless_empty(),
             GEMS => {
                 if let Some(b) = &mut self.bless {
                     b.gems = b.gems.saturating_sub(1);
@@ -128,8 +130,11 @@ impl Ui {
                 else {
                     return;
                 };
-                if self.bless.as_ref().is_some_and(|b| b.gems < needed) {
+                if self.inv.count(gem()) < needed {
                     self.refuse("bless_no_gems");
+                } else if self.bless.as_ref().is_some_and(|b| b.gems < needed) {
+                    let needed = net::Arg::Number(needed);
+                    self.refuse(net::Line::new("bless_gems_first").with(needed));
                 } else {
                     self.bless_ask = Some(asked);
                 }

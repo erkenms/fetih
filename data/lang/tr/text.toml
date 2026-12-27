@@ -479,6 +479,7 @@ bless_next = "Kutsanmış Öznitelik: %s. Yeni değer (%s) için %s Süper Kaplu
 bless_gems = "Süper Kaplumbağa Cevherin: %s adet"
 bless_no_item = "Ekipman koymadın."
 bless_no_gems = "Yeterli Süper Kaplumbağa Cevherin yok. Kutsanmış Öznitelik elde etme ya da yükseltme başarısız."
+bless_gems_first = "Önce %s Süper Kaplumbağa Cevheri koy."
 bless_wrong_item = "Bu eşyanın Kutsanmış Özniteliği geliştirilemez."
 bless_top = "Bu ekipmanın Kutsanmış Öznitelikleri maksimum seviyeye ulaştı."
 bless_title = "Kutsanmış Öznitelikler"

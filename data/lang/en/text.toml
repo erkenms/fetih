@@ -478,6 +478,7 @@ bless_next = "Blessed Attribute: %s. To increase to %s, you need %s Super Tortoi
 bless_gems = "Your Super Tortoise Gem(s): %s"
 bless_no_item = "You haven't put in any equipment."
 bless_no_gems = "Failed to obtain or upgrade blessed attribute. You don't have enough Super Tortoise Gem(s)."
+bless_gems_first = "Put in %s Super Tortoise Gem(s) first."
 bless_wrong_item = "The blessing effect can't be improved."
 bless_top = "The Blessed Attribute of this equipment has reached the maximum level."
 bless_title = "Blessed Attributes"
