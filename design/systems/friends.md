@@ -2,7 +2,7 @@
 
 ## Now
 
-**Teams** of 5. Near teammates share a kill's experience evenly. The leader decides whether silver and things are shared; meteors and dragon balls never are.
+**Teams** of 5. Near teammates share a kill's experience and its cost, as "The hunting pool" in `game.md` says. The leader decides whether silver and things are shared; meteors and dragon balls never are.
 
 **Marriage** from level 20, before the matchmaker. A divorce costs 3 meteors.
 

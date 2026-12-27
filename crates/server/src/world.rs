@@ -2322,14 +2322,16 @@ impl World {
     /// Pays for monster `id`, which `killer` killed: experience as much as its life, silver by
     /// its level and its drops. Teammates by its side share the experience, and the silver if
     /// the team does. The kill comes out of the hunting pools of those paid, in equal parts;
-    /// one with an empty pool gets nothing and has no part.
+    /// one with an empty pool gets nothing and has no part. The drops are one payer's, by chance.
     fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
         let (exp, silver) = (m.kind.life, m.kind.level * KILL_SILVER);
         let team = self.players[&killer].team;
         let shares = team.is_some_and(|leader| self.players[&leader].team_rules.silver);
-        let free = |p: &Player| p.hero.level < rules::hunt::FROM_LEVEL;
+        // Else a hero kept below that level could hunt the higher monsters without end.
+        let easy = m.kind.level < rules::hunt::FROM_LEVEL;
+        let free = |p: &Player| easy && p.hero.level < rules::hunt::FROM_LEVEL;
         let paid: Vec<(u32, bool)> = (self.players.iter())
             .filter(|&(&hero, p)| {
                 let mate = team.is_some() && p.team == team;
@@ -2339,6 +2341,14 @@ impl World {
             })
             .map(|(&hero, p)| (hero, free(p)))
             .collect();
+        let Some(&(first, _)) = paid.first() else {
+            return;
+        };
+        // Silver the team doesn't share is the killer's, or another's if it isn't paid.
+        let taker = match paid.iter().any(|&(hero, _)| hero == killer) {
+            true => killer,
+            false => first,
+        };
         let payers = paid.iter().filter(|(_, free)| !free).count() as u32;
         for &(hero, free) in &paid {
             // A low friend's share costs the others nothing.
@@ -2347,12 +2357,9 @@ impl World {
                 self.spend_hunt(self.players[&hero].account, n);
             }
             let p = self.player(hero);
-            if p.dead() {
-                continue;
-            }
             let silver = match shares {
                 true => silver / n,
-                false if hero == killer => silver,
+                false if hero == taker => silver,
                 false => 0,
             };
             let before = p.hero.silver;
@@ -2363,9 +2370,12 @@ impl World {
             }
             self.earn(hero, u64::from(exp / n));
         }
-        if paid.iter().any(|&(hero, _)| hero == killer) {
-            self.monster_loot(id, killer, now);
-        }
+        let owners: Vec<u32> = (paid.iter())
+            .filter(|&&(_, free)| payers == 0 || !free)
+            .map(|&(hero, _)| hero)
+            .collect();
+        let owner = owners[self.below(owners.len() as u32) as usize];
+        self.monster_loot(id, owner, now);
     }
 
     fn spend_hunt(&mut self, account: i64, among: u32) {
@@ -2382,7 +2392,7 @@ impl World {
     fn tell_hunt(&self, account: i64, left: u32) {
         for p in self.players.values().filter(|p| p.account == account) {
             p.tell(Down::Hunt(left));
-            if left == 0 && p.hero.level >= rules::hunt::FROM_LEVEL {
+            if left == 0 {
                 p.notice("hunt_over");
             }
         }
@@ -2421,7 +2431,9 @@ impl World {
         if level > was {
             p.refit();
             let max = p.stats();
-            (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
+            if !p.dead() {
+                (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
+            }
             self.tell_watchers(id, Down::Leveled { id, level });
             let studied = level.saturating_sub(was.max(net::Subclasses::LEVEL - 1));
             if studied > 0 {
@@ -2437,12 +2449,13 @@ impl World {
         self.send_me(id);
     }
 
-    fn monster_loot(&mut self, id: u32, killer: u32, now: f64) {
+    fn monster_loot(&mut self, id: u32, owner: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
         let kind = m.kind;
-        let owner = self.players.get(&killer).map(|p| p.hero.name.clone());
-        let fortune = (self.players.get(&killer)).map_or(0, |p| p.gift(data::Gift::Fortune));
+        let p = &self.players[&owner];
+        let owner = Some(p.hero.name.clone());
+        let fortune = p.gift(data::Gift::Fortune);
         let fortune = (100 + fortune).max(0) as u32;
         for drop in &kind.drops {
             if self.below(drop.denominator.saturating_mul(100))

@@ -3,7 +3,7 @@
 /// Kills a day adds, and the most that wait.
 pub const DAILY: u32 = 300;
 pub const MOST: u32 = 900;
-/// Below this level every kill pays and takes nothing.
+/// While hero and monster are both below this level, a kill pays and takes nothing.
 pub const FROM_LEVEL: u32 = 40;
 
 /// What a kill takes, divisible among a team's five.

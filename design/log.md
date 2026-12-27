@@ -5,9 +5,10 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 ## 2026-12-27: A day's hunting has an end
 
 - From level 40, 300 kills a day pay, and up to 900 wait. A bot that hunts for 24 hours gets what a person gets in one. The old counter of kills now counts down what is left.
-- The plan let each member of a team pay a whole kill for a part of its experience. Then a team of five would have grown five times slower than five who hunt alone, so nobody would hunt together. Now they pay one kill together.
-- Played with scripted heroes at level 60, with exact numbers: 9 kills took 9; a pool of 2 paid 2 of 9 kills; a day away added 300; two heroes of one account shared a pool; in a team of four with one empty pool and one hero of level 4, two paid half a kill each.
-- Not checked: midnight while the server runs, drops, and whether 300 is right with today's easy monsters, which die faster than those we plan.
+- The plan let each member of a team pay a whole kill for a part of its experience. Then a team of five would have grown five times slower than five who hunt alone, so nobody would hunt together. Now they pay one kill together, and the drops go to one of them by chance.
+- Played with scripted heroes at level 60, with exact numbers: 9 kills took 9; a pool of 2 paid 2 of 9 kills; a day away added 300; two heroes of one account shared a pool; in a team of four with one empty pool and one hero of level 4, two paid half a kill each. A reviewer played midnight on a running server: the pool grew by 300 and stopped at 900.
+- The review found that a friend with an empty pool destroyed the team's drops, and that a bot kept at level 39 could hunt level 42 monsters, with their meteors, without end. Both are mended and played again.
+- Not checked: a killer that dies before its poison kills, and whether 300 is right with today's easy monsters, which die faster than those we plan.
 
 ## 2026-12-27: The design can now grow by itself
 
