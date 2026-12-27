@@ -593,8 +593,6 @@ struct Player {
     npcs: IdSet,
     ground: IdSet,
     talking_npc: Option<u32>,
-    /// The map this hero came to the market from, so MarketController can send it back.
-    market_from: Option<MapId>,
     displaced_until: f64,
     /// When it last moved, and how far ahead of time it may move again (ms).
     moved_at: f64,
@@ -1329,7 +1327,6 @@ impl World {
             npcs: IdSet::default(),
             ground: IdSet::default(),
             talking_npc: None,
-            market_from: None,
             displaced_until: 0.0,
             moved_at: self.now(),
             move_savings: MOVE_SAVINGS_MS,
@@ -2716,7 +2713,7 @@ impl World {
         p.ground.clear();
         p.displaced_until = 0.0;
         if map.key() != "market" {
-            p.market_from = None;
+            p.hero.market_from = None;
         }
         Self::close_npc(&self.npcs, self.players.get_mut(&id).unwrap());
         self.tell_map(&self.players[&id]);
@@ -2761,6 +2758,7 @@ impl World {
                 let from = p.hero.map;
                 let (map, cell) = if self.npcs[&npc_id].key == "market_controller" {
                     let back = p
+                        .hero
                         .market_from
                         .and_then(|city| self.map_revives.get(&city).copied().flatten())
                         .unwrap_or_else(|| self.home());
@@ -2769,6 +2767,7 @@ impl World {
                     (map, cell)
                 };
                 let Some(to) = self.nearest_walkable(map, IVec2::from_array(cell)) else {
+                    self.players[&conn].notice("no_way_there");
                     return;
                 };
                 let to = self.open_cell(conn, map, to, ARRIVAL);
@@ -2776,7 +2775,7 @@ impl World {
                     return;
                 }
                 if map.key() == "market" && from.key() != "market" {
-                    self.player(conn).market_from = Some(from);
+                    self.player(conn).hero.market_from = Some(from);
                 }
                 self.send_to(conn, map, to.to_array());
             }
