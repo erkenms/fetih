@@ -161,6 +161,8 @@ tag_broadcast = "[GenelYayın]"
 tag_world = "[Dünya]"
 # Who a line is to when it's to no one in particular.
 everyone = "Herkes"
+team_none = "Bir takımda değilsin."
+ghost_whisper = "Ölüler yalnızca diğer hayaletler, Taoistler ve Rahiplerle konuşabilir."
 whisper_offline = "%s çevrimiçi değil."
 chat_cut = "Bir mesaj en çok %s karakter olabilir: sonu kesildi."
 chat_too_fast = "Çok hızlı yazıyorsun."

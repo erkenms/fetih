@@ -1414,9 +1414,14 @@ impl Game {
                             .or(Some(winit::window::UserAttentionType::Informational));
                     }
                     "booth_bought" => self.ui.sounds.push("sound/Sell.wav"),
-                    "whisper_offline" | "whisper_unknown" => {
+                    "whisper_offline" => {
                         if let [net::Arg::Name(name)] = &line.with[..] {
                             self.ui.whisper_lost(name);
+                        }
+                    }
+                    "whisper_unknown" => {
+                        if let [net::Arg::Name(name)] = &line.with[..] {
+                            self.ui.whisper_unknown(name);
                         }
                     }
                     _ => {}

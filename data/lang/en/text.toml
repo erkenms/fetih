@@ -160,6 +160,8 @@ tag_broadcast = "[Broadcast]"
 tag_world = "[World]"
 # Who a line is to when it's to no one in particular.
 everyone = "All"
+team_none = "You are not in a team."
+ghost_whisper = "The dead can only talk to other ghosts, Taoists and Monks."
 whisper_offline = "%s is not online."
 chat_cut = "A message holds %s characters: its end was cut off."
 chat_too_fast = "You are talking too fast."

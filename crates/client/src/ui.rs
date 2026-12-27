@@ -4363,6 +4363,9 @@ impl Ui {
                     ChatFocus::None => return false,
                     ChatFocus::Message => {
                         let sent = self.submit_chat(sender, now);
+                        if !sent && !self.chat_input.text.trim().is_empty() {
+                            return false;
+                        }
                         self.chat_focus = ChatFocus::None;
                         self.chat_menu = false;
                         self.action_panel = None;
@@ -4453,7 +4456,10 @@ impl Ui {
         }
         let line = body.to_string();
         let (channel, target, body) = match body.strip_prefix('@') {
-            Some(_) if self.dead => return false,
+            Some(_) if self.dead => {
+                self.refuse("ghost_whisper");
+                return false;
+            }
             Some(rest) => {
                 let (name, said) = rest.split_once(' ').unwrap_or((rest, ""));
                 if name.is_empty() || said.trim().is_empty() {
@@ -4463,6 +4469,10 @@ impl Ui {
                 self.remember_whisper(&name);
                 self.record_chat_bar_whisper(sender, &name, &said);
                 (Channel::Whisper, name, said)
+            }
+            None if self.outgoing_channel() == Channel::Team && self.team.is_empty() => {
+                self.refuse("team_none");
+                return false;
             }
             None => (self.outgoing_channel(), String::new(), body.to_string()),
         };
