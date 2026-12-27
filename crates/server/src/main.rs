@@ -193,6 +193,14 @@ impl Pace {
     }
 }
 
+/// `account`'s heroes, those in the world marked so, and how many it may have.
+fn roster(db: &Db, account: i64, world: &Sender<Event>) -> Result<(Vec<Option<net::Brief>>, u32)> {
+    let (heroes, slots) = db.roster(account)?;
+    let (reply, rx) = mpsc::channel();
+    world.send(Event::Roster { heroes, reply })?;
+    Ok((rx.recv()?, slots))
+}
+
 /// Logs the connection in, then hands what it says to the world until it closes.
 fn serve(
     conn: u32,
@@ -244,12 +252,7 @@ fn serve(
     waiting.take();
     reader.get_mut().end = None;
     stream.set_read_timeout(Some(LOBBY_WAIT))?;
-    let (mut heroes, slots) = db.roster(account)?;
-    if heroes.iter().any(Option::is_some) {
-        let (reply, rx) = mpsc::channel();
-        world.send(Event::Roster { heroes, reply })?;
-        heroes = rx.recv()?;
-    }
+    let (heroes, slots) = roster(&db, account, world)?;
     net::send(&mut writer, &Down::Roster { heroes, slots })?;
     let mut pace = Pace::new();
     let waiting = loop {
@@ -268,6 +271,14 @@ fn serve(
             } => db.create(name.trim(), account, profession, body, platform)?,
             Up::SwapPlatforms(a, b) => {
                 db.swap(account, a, b)?;
+                continue;
+            }
+            Up::Leave { name, leaves } => {
+                let (heroes, _) = roster(&db, account, world)?;
+                let mut heroes = heroes.iter().flatten();
+                if heroes.any(|h| h.name == name && !h.online) {
+                    db.leave(&name, account, leaves)?;
+                }
                 continue;
             }
             _ => bail!("spoke before choosing a hero"),

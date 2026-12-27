@@ -603,6 +603,10 @@ logged_in_elsewhere = "This character was logged in from another location."
 select_replace = "%s is online. Disconnect the other session and log in here?"
 select_enter = "Enter the game"
 select_create = "New character"
+select_keep = "Undo deletion"
+select_delete = "Delete"
+select_delete_ask = "%s will be deleted in %s days, with its items and silver. You can undo it until then. Delete?"
+select_leaves = "Days until deletion: %s"
 select_level = "Level %s"
 
 # Nobility.
