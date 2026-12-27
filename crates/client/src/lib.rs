@@ -1997,7 +1997,8 @@ impl Game {
         let meant = self.ctrl;
         let friend = || {
             let peer = &self.online.peers[self.peer_at(p)?];
-            (!peer.hero.dead()).then_some(Aim::Role(Target::Peer(peer.id)))
+            let helped = !peer.hero.dead() && !self.ui.arena.opposes(peer.id);
+            helped.then_some(Aim::Role(Target::Peer(peer.id)))
         };
         let foe = || self.hostile_near(p, meant);
         let aim = match magic.sort {
