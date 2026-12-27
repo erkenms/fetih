@@ -90,7 +90,7 @@ dragon = true
 peaceful = true
 revive = { map = "twin_city", at = [310, 277] }
 # Among the pheasants before the south door.
-born = { at = [366, 356] }
+born = { at = [362, 352] }
 exits = [
     { at = [273, 286], to = "job_center", land = [51, 71] },
     { at = [274, 184], to = "subclass_center", land = [51, 71] },

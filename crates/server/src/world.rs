@@ -1478,8 +1478,12 @@ impl World {
         own.alt.resize(net::WORN_SLOTS, None);
         own.worn_pos.resize(net::WORN_SLOTS, [0, 0]);
         own.alt_pos.resize(net::WORN_SLOTS, [0, 0]);
-        let inv = player.inv();
-        player.hero.bag = inv.stacks().0;
+        let mut inv = player.inv();
+        // Its tree may have come back since it left, and Perseverance with it.
+        if !inv.perseveres {
+            inv.part_shields();
+        }
+        player.set_inv(&inv);
         player.refit();
         for (skill, level) in rules::skill::starter() {
             if !player.hero.skills.iter().any(|&(kind, _)| kind == skill) {
@@ -1922,7 +1926,7 @@ impl World {
         let dir = self.spawns[spawn].dir;
         let home = self.spawn_cell(spawn).unwrap_or(old_home);
         let m = self.monster(id);
-        (m.hp, m.home) = (m.life, home);
+        (m.hp, m.home, m.fought) = (m.life, home, None);
         m.duty = guard::Duty::facing(dir);
         m.next_wander = now + WANDER_MS.1 as f64;
         self.move_monster(id, home, Gait::Born);
@@ -3045,7 +3049,7 @@ impl World {
         p
     }
 
-    /// Twin City's revive point: where new heroes start, fallback revives land, and scrolls go.
+    /// Twin City's revive point: where fallback revives land, and scrolls go.
     fn home(&self) -> data::Place {
         MapId::by_key("twin_city")
             .and_then(|tc| self.map_revives.get(&tc).copied().flatten())

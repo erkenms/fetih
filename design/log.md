@@ -5,9 +5,11 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 ## 2026-12-28: A new hero's first minute
 
 - A new hero woke on an empty square about 60 paces from any prey, with 175 points to spend in a tree of hundreds of nodes. Now it wakes among the pheasants and has 10 points; each level brings 3 more, all 175 at level 56. From there on nothing changes.
-- Pheasants went for anybody who stood near, and a taoist was dead after 36 seconds. Now they are "meek": they fight only who struck them.
-- Played with new heroes who are no game masters: 38 seconds of standing still cost no life. In about 35 seconds of skill and blows a warrior reached level 3, a taoist with 1 point in Thunder level 2, one with 5 points level 3, all near full life. A level 1 hero whose tree cost 12 points had it all back at login; one at level 20 with a small tree kept it.
-- Not checked: the rest of the 40 minutes, and how the bandits feel to a level 32 hero with 103 points where it had 175.
+- Pheasants went for anybody who stood near, and a taoist was dead after 36 seconds. Now they are "meek": they fight only who struck them, and bite half as hard.
+- The reviewer saw a pheasant rise and kill the hero who had killed it: it still remembered. Now every monster that rises has forgotten. That also holds for the others, which only makes them a little slower to go for their killer again.
+- Played with new heroes who are no game masters: 38 seconds of standing still cost no life, nor did 20 seconds of rest after a kill. In 40 to 45 seconds of plain blows and no skill, a warrior reached level 4 and an archer level 3, with most of their life.
+- A hero whose tree costs more than its level gives has all its points back at login, and a shield beside a two-handed weapon goes to the bag. Nothing tells the player why; before the game opens to old heroes, it should.
+- Not checked: the rest of the 40 minutes, many new heroes at once, and how the bandits feel to a level 32 hero with 103 points where it had 175. The first screen still gives no goal and nobody to talk to.
 
 ## 2026-12-28: The fire taoist's flames
 
