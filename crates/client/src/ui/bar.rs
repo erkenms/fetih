@@ -305,6 +305,7 @@ impl Ui {
         let to = self.hit(self.mouse).and_then(slot_of);
         if to == Some(from) {
             self.bar.chooser = (self.bar.chooser != Some(from)).then_some(from);
+            (self.chooser, self.pk_open) = (None, false);
             return Some(Hit::Click);
         }
         if let (Some(from), Some(to)) = (held, to) {
