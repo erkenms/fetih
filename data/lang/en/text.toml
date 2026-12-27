@@ -39,6 +39,7 @@ trade_agreed = "Agreed"
 trade_waiting = "Waiting"
 trade_set = "OK"
 trade_cancel = "Cancel"
+view_equip = "Inspect a player"
 cannot_view_equip = "Failed to view the other player's information."
 # Under the asker's name in the team request window.
 team_invite = "invites you to the team."
