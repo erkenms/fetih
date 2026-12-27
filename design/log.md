@@ -5,7 +5,7 @@ Newest first: the date, what changed for a player, and why. Before you undo some
 ## 2026-12-27: The design can now grow by itself
 
 - The folder has a page for each system and class, so that anybody can see how the game works without the code.
-- Agents choose, build, review and merge alone. The owner cannot direct a whole game by hand; only the purpose is fixed.
+- Agents choose, build, review and merge alone, and judge through the eyes of five players. The owner is no designer and stands too near the game to judge it; only the purpose is fixed.
 - Steeds: a daily chase after nine saddle thieves, in place of killing bandits for a rare saddle. Endless killing pays bots, and searching a map grows dull, but a chase uses what is best in our game.
 
 ## 2026-12-27: The first direction

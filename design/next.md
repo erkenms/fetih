@@ -61,7 +61,7 @@ Needs nothing else, so do it whenever the items above are taken. Go to every sho
 
 Play an ordinary evening and note each moment in which the player can only wait, and each sound that is too loud or too quiet beside the others. Then mend them all by one thought, not one by one.
 
-Known so far: the arrivals (`crates/client/src/air.rs`) last from 1.35 seconds (the dragon) to 2.75 (the chasm), with leaves at 2.1 and feathers at 2.2. The owner likes what they show. They find those of about 1 second better, some overdone, and the sounds uneven. Measure loudness; do not guess it.
+Known so far: the arrivals (`crates/client/src/air.rs`) last from 1.35 seconds (the dragon) to 2.75 (the chasm), with leaves at 2.1 and feathers at 2.2. Some may also show too much, and their sounds are not equally loud. Measure loudness; do not guess it.
 
 ## 8. The thief in Tiger Cave (creative)
 
@@ -74,3 +74,36 @@ Measure, then mend: Performer's +1,000 attack and Wrangler's +1,200 life (`syste
 ## 10. Pages before work (creative)
 
 Each needs its page thought through before anybody builds: the forge and what a meteor does (`systems/gear.md`), the arena's shop (`systems/arena.md`), what power the tower gives, what death costs (`systems/pk.md`), guilds and houses (`systems/friends.md`).
+
+## Looked at
+
+So that the loop comes to everything. When nothing above waits, take the oldest row, go through it as the five players of `README.md`, and mend what you find. Split a row or add one when it is too big.
+
+| What | Last |
+|---|---|
+| Website, account, first login | never |
+| Making and choosing a hero | never |
+| The first 40 minutes | never |
+| Twin City and its keepers | never |
+| Phoenix Castle | never |
+| Ape City | never |
+| Desert City and Mystic Castle | never |
+| Bird Island | never |
+| The market and booths | never |
+| Shops and prices | never |
+| Gear, looks and garments | never |
+| Each class alone, hunting | never |
+| Each class against each | never |
+| The tree and subclasses | never |
+| Monsters, kings and bosses | never |
+| Death, PK, guards and jail | never |
+| The arena | never |
+| Teams, marriage, gifts, nobility | never |
+| Steeds | never |
+| Windows, buttons and keys | never |
+| Arrivals and effects | never |
+| Sounds and music | never |
+| Words, in English and Turkish | never |
+| Quests, and what to do tomorrow | never |
+| What a bot or a cheat could do | never |
+| Speed, on an old computer | never |
