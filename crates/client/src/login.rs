@@ -24,12 +24,13 @@ const SAVE: [f32; 4] = [625.0, 647.0, 22.0, 19.0];
 const CLEAR: [f32; 4] = [656.0, 648.0, 20.0, 20.0];
 const SIGN: [f32; 4] = [636.0, 676.0, 100.0, 20.0];
 const LANGUAGE: [f32; 4] = [656.0, 700.0, 60.0, 20.0];
-const MUSIC: [f32; 4] = [274.0, 648.0, 118.0, 20.0];
-const REGISTER: [f32; 4] = [326.0, 676.0, 66.0, 20.0];
-const FORGOT: [f32; 4] = [274.0, 700.0, 118.0, 20.0];
-const NOTE: [f32; 4] = [262.0, 710.0, 500.0, 40.0];
+const MUSIC: [f32; 4] = [274.0, 676.0, 118.0, 20.0];
+const REGISTER: [f32; 4] = [326.0, 700.0, 66.0, 20.0];
+const FORGOT: [f32; 4] = [274.0, 724.0, 118.0, 20.0];
+const NOTE: [f32; 4] = [396.0, 706.0, 236.0, 60.0];
 const EMAIL_LIMIT: usize = 254;
-const PASSWORD_LIMIT: usize = 64;
+/// More than anybody has: the website takes a password of any length.
+const PASSWORD_LIMIT: usize = 1024;
 const INK: [f32; 4] = [1.0, 0.96, 0.86, 1.0];
 const TEXT: f32 = 15.0;
 
@@ -134,7 +135,9 @@ impl Panel {
     pub fn refused(&mut self, why: &str) {
         self.note = why.into();
         if !self.signed_in {
-            self.password.clear();
+            if why == "wrong_password" {
+                self.password.clear();
+            }
             self.on_password = !self.email.text.is_empty();
         }
     }
@@ -289,16 +292,18 @@ impl Panel {
         let email = self.email.text.as_str();
         let first = ("login_email", EMAIL, email, typing && !self.on_password);
         let size = TEXT * k;
+        // The longer label shrinks both to stay in the panel.
+        let widest = [first, second].map(|(key, ..)| font.width(data::text(key), size));
+        let room = (LABEL_RIGHT - LABEL_LEFT) * k;
+        let fit = size * (room / widest[0].max(widest[1])).min(1.0);
         for (key, r, text, focused) in [first, second] {
             let [x, y, w, h] = at(r);
             let label = data::text(key);
             let edge = low.point(Vec2::new(LABEL_RIGHT, 0.0)).x;
             let ly = y + h / 2.0 - 9.0 * k;
-            // A long one shrinks to stay in the panel.
-            let room = (LABEL_RIGHT - LABEL_LEFT) * k;
-            let fit = size * (room / font.width(label, size)).min(1.0);
             let lx = edge - font.width(label, fit);
-            pen.text(font, label, Vec2::new(lx, ly), fit, fade(GOLD));
+            let low = ly + (size - fit) / 2.0;
+            pen.text(font, label, Vec2::new(lx, low), fit, fade(GOLD));
             // As much of what's typed as fits, its start first unless the caret is further.
             let room = w - 10.0 * k;
             let caret = if focused { caret } else { 0 };

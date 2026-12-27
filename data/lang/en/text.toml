@@ -2,7 +2,7 @@
 
 # Logging in and the hero select screen.
 name_rules = "A name is 2 to 15 letters or digits."
-wrong_password = "Wrong e-mail or password."
+wrong_password = "Wrong email or password."
 banned = "This account has been banned."
 too_many_tries = "Too many tries. Please try again in a minute."
 busy = "The server is busy. Please try again later."
@@ -666,15 +666,15 @@ aides_left = "Aides left to kill before %s comes: %s"
 king_came = "%s has come to avenge its aides! (%s, %s)"
 
 # The login and hero select screens.
-login_email = "E-mail:"
+login_email = "Email:"
 login_password = "Password:"
 login_server = "Server:"
 login_remember = "Save Account"
 login_clear = "Clear Account"
-login_sign_in = "Sign in"
-login_sign_out = "Sign out"
+login_sign_in = "Sign In"
+login_sign_out = "Sign Out"
 login_music = "Music: %s%"
-login_register = "Register"
+login_register = "Sign Up"
 login_forgot = "Forgot Password"
 server_name = "Altay"
 cant_connect = "Failed to connect to the server. Please try again later."

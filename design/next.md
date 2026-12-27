@@ -68,7 +68,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 
 | What | Last |
 |---|---|
-| Website, account, first login | never |
+| Website, account, first login | 2026-12-27 |
 | Making and choosing a hero | never |
 | The first 40 minutes | never |
 | Twin City and its keepers | never |
