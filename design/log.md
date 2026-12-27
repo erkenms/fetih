@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-27: Making and choosing a hero
+
+Looked at the platforms, both pages of making a hero, and deleting one, as a new player.
+
+- The words about each class were the original's praise ("the strongest attack", "a great tank class", "use Tortoise Gems"). A new player chooses for years and could not tell from them how a class plays. Now each says in one line what it feels like, and on the next page its weapons, what it is good at and what it must beware of. Change them when a class changes: they are `class_info_…` and `class_about_…`.
+- A name could be typed in letters that the server refuses, such as Cyrillic, and the message did not say why. Now such letters don't go in, and the message says "Latin letters".
+- The warrior's page said a shield comes at level 15. The lowest one needs level 40.
+- Fine as it was: empty, long and taken names, Turkish letters, the confirmation, the first steps into the game, and deleting, which waits 7 days and can be undone.
+- Not checked: other sizes of window, and dragging heroes between platforms.
+
 ## 2026-12-27: You can see when a marked blow will strike
 
 - A mark was a plain red shape, so you knew where but had to guess when. Now a wave runs from its source to its rim and arrives with the blow. Where it struck, the ground flares and dust rises, with a deep crack that is heard only near it.

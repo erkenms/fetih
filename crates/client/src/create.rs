@@ -86,7 +86,7 @@ const SEAL_INK: [f32; 4] = [0.27, 0.04, 0.034, 1.0];
 
 /// What of `s` a name can have.
 fn letters(s: &str) -> String {
-    s.chars().filter(|c| c.is_alphanumeric()).collect()
+    s.chars().filter(|&c| net::in_name(c)).collect()
 }
 
 /// A picture in `data/role`: a PNG unless its name says otherwise.

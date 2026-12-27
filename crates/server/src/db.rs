@@ -361,9 +361,7 @@ impl Db {
         body: u32,
         platform: u8,
     ) -> Result<Result<String, String>> {
-        // Latin letters only: others pass for them.
-        let plain = |c: char| c.is_ascii_digit() || c.is_alphabetic() && c < '\u{180}';
-        if !(2..=15).contains(&name.chars().count()) || !name.chars().all(plain) {
+        if !(2..=15).contains(&name.chars().count()) || !name.chars().all(net::in_name) {
             return Ok(Err("name_rules".into()));
         }
         if !(1..=4).contains(&body) {

@@ -2,7 +2,7 @@
 
 The wall. He goes first, stands longest and protects others.
 
-**Gear.** Any plain weapon, two-handed ones best, and a shield from level 15. Warrior armor and helmet, 12 and 7 defense at level 1.
+**Gear.** Any plain weapon, two-handed ones best, and a shield from level 40, which is the lowest there is. Warrior armor and helmet, 12 and 7 defense at level 1.
 
 **What makes it special**
 
