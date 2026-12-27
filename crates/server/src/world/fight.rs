@@ -992,11 +992,13 @@ impl World {
                 if bleed.is_some() {
                     m.marks.bleed = bleed;
                 }
-                if stun {
+                let free = !m.kind.immovable();
+                if stun && free && now >= m.marks.steady_at {
                     m.next_swing = m.next_swing.max(now + STUN_MS);
                     m.next_step = m.next_step.max(now + STUN_MS);
+                    m.marks.steady_at = now + STUN_MS + STEADY_MS;
                 }
-                if slow {
+                if slow && free {
                     m.marks.slow_until = now + SLOW_MS;
                 }
             }
@@ -1011,8 +1013,9 @@ impl World {
                 if slow {
                     q.fight.status.slowed_until = now + SLOW_MS;
                 }
-                if stun {
+                if stun && now >= q.fight.steady_at {
                     q.fight.status.stunned_until = now + STUN_MS;
+                    q.fight.steady_at = now + STUN_MS + STEADY_MS;
                     self.cancel_pending(id);
                 }
             }
@@ -1183,9 +1186,9 @@ impl World {
                 motion,
             },
         };
-        // Its numbers still follow the killing kick's blows.
-        if m.hp == 0 {
-            if matches!(motion, Displacement::Knockup) {
+        // Its numbers still follow the kick's blows.
+        if m.hp == 0 || m.kind.immovable() {
+            if m.hp > 0 || matches!(motion, Displacement::Knockup) {
                 self.tell_monster_watchers(id, told);
             }
             return;
@@ -1519,8 +1522,7 @@ impl World {
                             .is_some_and(|r| r.weapon_share().is_some())
                 });
                 self.tell_impact(id, by, spell, impact);
-                self.hurt_hero(by, id, damage, physical, now);
-                return true;
+                return self.hurt_hero(by, id, damage, physical, now) > 0;
             }
             LifeShare(share) => {
                 let hp = self.players[&id].hero.hp;
@@ -2172,6 +2174,7 @@ impl World {
         hit.into_iter().map(|(t, _)| t).collect()
     }
 
+    /// Returns whether it struck.
     fn land_blow(
         &mut self,
         by: u32,
@@ -2181,14 +2184,14 @@ impl World {
         reach: i32,
         knife: bool,
         now: f64,
-    ) {
+    ) -> bool {
         if self.players.get(&by).is_none_or(Player::dead)
             || !self.hostile(by, target, now)
             || self
                 .target_cell(target)
                 .is_none_or(|at| !geo::near(at, from, reach))
         {
-            return;
+            return false;
         }
         if let Target::Hero(q) = target {
             let accuracy = (100 + self.players[&by].gift(data::Gift::Accuracy)).max(1) as u32;
@@ -2201,28 +2204,36 @@ impl World {
                         facing: geo::facing(self.players[&q].cell(), from),
                     },
                 );
-                return;
+                return false;
             }
         }
         let (damage, melee) = match damage {
             Blow::Melee(scale) => (scaled(self.blow(by, 100, target, now), scale), true),
             Blow::Shot(damage) => (damage, false),
         };
-        match target {
+        let struck = match target {
             Target::Monster(m) => {
                 let through = self.players[&by].share(data::Gift::Breakthrough);
                 let damage = damage * (100 + through) / 100;
                 self.hurt_monster(by, m, damage, Some(from), false, false);
+                true
             }
             Target::Hero(q) => {
                 if self.players[&q].fight.status.flying(now) {
-                    return;
+                    return false;
                 }
                 let took = self.hurt_hero(by, q, damage, true, now);
                 if melee && took > 0 {
                     self.strike_back(q, Target::Hero(by), took, now);
                 }
+                took > 0
             }
+        };
+        if knife && let Some(cell) = self.target_cell(target) {
+            self.drop_knife(by, cell, now);
+        }
+        if !struck {
+            return false;
         }
         self.after_blow(by, target, damage, now);
         self.arc(by, target, damage, now);
@@ -2232,13 +2243,11 @@ impl World {
             self.try_black_spot(by, target, false, now);
         }
         if knife {
-            if let Some(cell) = self.target_cell(target) {
-                self.drop_knife(by, cell, now);
-            }
             self.spark(by, target, damage, now);
         } else if !melee {
             self.try_arrows(by, target, now);
         }
+        true
     }
 
     /// Hero `by`'s blow of `damage` may poison `target`, land again, and hits those beside it.
@@ -3346,7 +3355,7 @@ impl World {
 
     /// Boom's or Earthquake's blow: a normal one that stuns, or keeps from attacking.
     fn strike_and_hold(&mut self, target: Target, sp: &Spell, rank: &data::Rank, now: f64) {
-        self.land_blow(
+        let struck = self.land_blow(
             sp.by,
             target,
             Blow::Melee(sp.swing_scale),
@@ -3355,7 +3364,7 @@ impl World {
             false,
             now,
         );
-        if self.alive(target) && self.alive(Target::Hero(sp.by)) {
+        if struck && self.alive(target) && self.alive(Target::Hero(sp.by)) {
             let disarm = sp.id == EARTHQUAKE;
             let spell = (sp.id, sp.level);
             self.hold(sp.by, target, spell, rank.step_secs, disarm, now);
@@ -3485,7 +3494,9 @@ impl World {
                         from,
                         reach,
                         knife,
-                    } => self.land_blow(by, target, damage, from, reach, knife, now),
+                    } => {
+                        self.land_blow(by, target, damage, from, reach, knife, now);
+                    }
                     Pending::MonsterBlow { monster, target } => {
                         self.land_monster_blow(monster, target, now)
                     }
