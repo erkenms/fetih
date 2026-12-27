@@ -3058,13 +3058,21 @@ impl World {
         let Some(stack) = p.hero.bag.get(slot).and_then(|s| *s) else {
             return;
         };
-        if rules::gear::is_bound(stack) {
+        if rules::gear::is_bound(stack) || p.is_offered(slot) {
             return;
         }
         let price = rules::gear::sale(stack.into());
+        if price == 0 {
+            p.notice("no_sale");
+            return;
+        }
+        let Some(silver) = p.hero.silver.checked_add(price) else {
+            p.notice("silver_full");
+            return;
+        };
         self.edit_items(conn, |hero| {
             hero.bag[slot] = None;
-            hero.silver = hero.silver.saturating_add(price);
+            hero.silver = silver;
             true
         });
     }
@@ -3417,6 +3425,12 @@ impl World {
                     && p.hero.bank.silver < u64::from(net::TAB_PRICE)
                 {
                     p.notice(NO_SILVER);
+                    return;
+                }
+                if let net::BankAction::Withdraw(amount) = action
+                    && p.hero.silver.checked_add(amount).is_none()
+                {
+                    p.notice("silver_full");
                     return;
                 }
                 let mut hero = p.hero.clone();
