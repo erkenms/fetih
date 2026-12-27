@@ -271,6 +271,13 @@ impl Db {
         Ok(())
     }
 
+    /// Hero `name` as it is kept, its level, body and face.
+    pub fn card(&self, name: &str) -> Result<Option<(String, u32, u32, u16)>> {
+        let sql = "SELECT name, level, body, face FROM hero WHERE name = ?";
+        let read = |r: &Row| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?));
+        Ok(self.0.query_row(sql, [name], read).optional()?)
+    }
+
     /// `name` as kept, if `account` owns it.
     pub fn owned(&self, name: &str, account: i64) -> Result<Option<String>> {
         Ok(self
