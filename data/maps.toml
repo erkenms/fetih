@@ -81,7 +81,7 @@ tracks = [
 delay = 5
 
 [[mystic_castle.titles]]
-place = "ancient_maze"
+place = "mystic_castle"
 
 [twin_city]
 art = "n-newplain"

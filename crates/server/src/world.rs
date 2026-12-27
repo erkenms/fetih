@@ -1069,6 +1069,13 @@ impl World {
                 now + KING_COMES_MS,
                 fight::Pending::King { king, map, cell },
             );
+        } else {
+            let line = net::Line::new("aides_left")
+                .with(net::Arg::Monster(king.into()))
+                .with(net::Arg::Number(AIDES - *fallen));
+            for (hero, _) in self.player_blocks.near(map, cell, VIEW) {
+                self.players[&hero].tell(Down::Notice(line.clone()));
+            }
         }
     }
 
