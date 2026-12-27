@@ -305,7 +305,14 @@ fn barber(hero: &Hero, option: u8) -> Reply {
         0 | PAGE_BASE..=29 => {
             let last = Look::HAIR_STYLES.len().div_ceil(PER_PAGE) - 1;
             let page = usize::from(option.saturating_sub(PAGE_BASE)).min(last);
-            let mut dlg = DialogBuilder::new().text(Line::new("barber_welcome").with(price));
+            let mut dlg = DialogBuilder::new()
+                .text(Line::new("barber_welcome").with(price))
+                .text(
+                    Line::new("barber_now")
+                        .with(Arg::Number(current % 100))
+                        .with(Arg::Number(page as u32 + 1))
+                        .with(Arg::Number(last as u32 + 1)),
+                );
             for &style in Look::HAIR_STYLES.chunks(PER_PAGE).nth(page).unwrap() {
                 dlg = dlg.option(
                     STYLE_BASE + style as u8,
@@ -335,6 +342,9 @@ fn barber(hero: &Hero, option: u8) -> Reply {
 
 /// A class master's talk. An option is the profession it leads to, so one pressed twice can't
 /// promote twice.
+/// Added to a path's option once the hero is sure of it.
+const OPT_SURE: u8 = 100;
+
 fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
     let data = data::get();
     let own = data.class(hero.profession);
@@ -352,11 +362,21 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
     let carried = |item| hero.bag.iter().flatten().any(|&[id, ..]| id == item);
     let low = hero.level < asks.level;
     let lacks = asks.item.filter(|&item| !carried(item));
-    if !low && lacks.is_none() && next.iter().any(|p| p.id == option) {
-        return Reply::Promote {
-            to: option,
-            item: asks.item,
-        };
+    if !low && lacks.is_none() {
+        // A path is for good, so it is asked about once more.
+        let sure = option.saturating_sub(OPT_SURE);
+        if next.len() > 1 && next.iter().any(|p| p.id == option) {
+            let path = Line::new("promote_sure").with(Arg::Profession(option));
+            let dialog = dialog.text(path).option(option + OPT_SURE, "promote_do");
+            return Reply::Show(dialog.close("promote_later").build());
+        }
+        let to = if next.len() > 1 { sure } else { option };
+        if next.iter().any(|p| p.id == to) {
+            return Reply::Promote {
+                to,
+                item: asks.item,
+            };
+        }
     }
     let mut dialog = dialog.text(match next[..] {
         [only] => Line::new("promote_next").with(Arg::Profession(only.id)),
@@ -412,6 +432,8 @@ fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
     let study = Line::new("join_study").with(number(cost));
     dialog = dialog.text(study.with(number(has)));
     if has < cost {
+        let each = Arg::Number(net::Subclasses::STUDY);
+        dialog = dialog.text(Line::new("join_earn").with(each));
         return Reply::Show(dialog.understood());
     }
     let dialog = dialog.option(1, "join_do");

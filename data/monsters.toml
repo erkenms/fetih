@@ -5,7 +5,7 @@
 # monkeys: decide quickly and go for all they see), "wary" (birds and flocks: watch long and
 # go only for who comes close) or, by default, steady;
 # `drops`: roll once per item key on a kill, e.g. drops = { meteor = "1/600", stancher = "15%" }.
-# Omit for no drops. Monsters give no experience or silver.
+# Omit for no drops. A kill gives as much experience as its `life`, and 10 silver a level.
 # `npc`: `look` is the client's NPC model instead. `passive`: a stationary practice target.
 # `boss`: nothing moves it. `guard`: hunts monsters and heroes whose names flash, and gives
 # nothing; it stands where it was put, or patrols its spawn's spread. `defense`: takes off blows
@@ -145,6 +145,7 @@ size = 120
 attack = [96, 106]
 reach = 1
 sight = 15
+drops = { meteor = "1/600" }
 
 [macaque]
 look = 156
@@ -155,6 +156,7 @@ attack = [107, 118]
 reach = 1
 sight = 18
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [giant_ape]
 look = 156
@@ -165,6 +167,7 @@ attack = [119, 131]
 reach = 1
 sight = 18
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [thunder_ape]
 look = 103
@@ -175,6 +178,7 @@ attack = [131, 144]
 reach = 1
 sight = 18
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [snakeman]
 look = 204
@@ -185,6 +189,7 @@ attack = [143, 158]
 reach = 1
 sight = 18
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [sand_monster]
 look = 131
@@ -194,6 +199,7 @@ size = 80
 attack = [156, 172]
 reach = 1
 sight = 15
+drops = { meteor = "1/600" }
 
 [hill_monster]
 look = 105
@@ -203,6 +209,7 @@ size = 100
 attack = [169, 187]
 reach = 1
 sight = 15
+drops = { emerald = "1/100", meteor = "1/600" }
 
 [rock_monster]
 look = 105
@@ -212,6 +219,7 @@ size = 110
 attack = [183, 202]
 reach = 1
 sight = 15
+drops = { meteor = "1/600" }
 
 [blade_ghost]
 look = 200
@@ -221,6 +229,7 @@ size = 120
 attack = [197, 218]
 reach = 1
 sight = 22
+drops = { meteor = "1/600" }
 
 [birdman]
 look = 205
@@ -230,6 +239,7 @@ size = 100
 attack = [212, 235]
 reach = 1
 sight = 15
+drops = { meteor = "1/600" }
 
 [hawk_king]
 look = 205
@@ -239,6 +249,7 @@ size = 120
 attack = [227, 251]
 reach = 1
 sight = 18
+drops = { meteor = "1/600" }
 
 [tomb_bat]
 look = 206
@@ -248,6 +259,7 @@ size = 60
 attack = [259, 287]
 reach = 1
 sight = 18
+drops = { meteor = "1/600" }
 
 [flying_rooster]
 look = 304
@@ -347,6 +359,7 @@ size = 90
 attack = [108, 119]
 reach = 1
 sight = 28
+drops = { meteor = "1/600" }
 
 [macaque_elite]
 look = 556
@@ -357,6 +370,7 @@ attack = [120, 133]
 reach = 1
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [giant_ape_elite]
 look = 556
@@ -367,6 +381,7 @@ attack = [134, 147]
 reach = 1
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [thunder_ape_elite]
 look = 503
@@ -377,6 +392,7 @@ attack = [147, 161]
 reach = 1
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [snakeman_elite]
 look = 604
@@ -387,6 +403,7 @@ attack = [160, 177]
 reach = 1
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [sand_monster_elite]
 look = 531
@@ -396,6 +413,7 @@ size = 90
 attack = [174, 193]
 reach = 1
 sight = 28
+drops = { meteor = "1/600" }
 
 [hill_monster_elite]
 look = 505
@@ -405,6 +423,7 @@ size = 90
 attack = [189, 209]
 reach = 1
 sight = 28
+drops = { emerald = "1/100", meteor = "1/600" }
 
 [rock_monster_elite]
 look = 505
@@ -414,6 +433,7 @@ size = 90
 attack = [204, 226]
 reach = 1
 sight = 28
+drops = { meteor = "1/600" }
 
 [blade_ghost_elite]
 look = 240
@@ -423,6 +443,7 @@ size = 90
 attack = [220, 244]
 reach = 1
 sight = 28
+drops = { meteor = "1/600" }
 
 [birdman_elite]
 look = 605
@@ -432,6 +453,7 @@ size = 90
 attack = [237, 262]
 reach = 1
 sight = 28
+drops = { meteor = "1/600" }
 
 [hawk_king_elite]
 look = 605
@@ -441,6 +463,7 @@ size = 90
 attack = [253, 280]
 reach = 1
 sight = 28
+drops = { meteor = "1/600" }
 
 [tomb_bat_elite]
 look = 606
@@ -450,6 +473,7 @@ size = 90
 attack = [288, 320]
 reach = 1
 sight = 28
+drops = { meteor = "1/600" }
 
 [fire_snake]
 look = 403
@@ -481,6 +505,7 @@ size = 100
 attack = [101, 112]
 reach = 9
 sight = 28
+drops = { meteor = "1/600" }
 
 [elf_king]
 look = 402
@@ -491,6 +516,7 @@ size = 130
 attack = [113, 125]
 reach = 9
 sight = 28
+drops = { meteor = "1/600" }
 
 [smart_monkey]
 look = 356
@@ -502,6 +528,7 @@ attack = [126, 138]
 reach = 9
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [roaring_ape]
 look = 356
@@ -513,6 +540,7 @@ attack = [139, 153]
 reach = 9
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [snow_ape]
 look = 303
@@ -524,6 +552,7 @@ attack = [152, 168]
 reach = 9
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [crazy_snake]
 look = 404
@@ -534,6 +563,7 @@ size = 120
 attack = [166, 183]
 reach = 9
 sight = 28
+drops = { meteor = "1/600" }
 
 [sand_devil]
 look = 131
@@ -544,6 +574,7 @@ size = 70
 attack = [180, 199]
 reach = 9
 sight = 28
+drops = { meteor = "1/600" }
 
 [mount_monster]
 look = 305
@@ -554,6 +585,7 @@ size = 110
 attack = [195, 216]
 reach = 9
 sight = 28
+drops = { meteor = "1/600" }
 
 [stone_monster]
 look = 305
@@ -564,6 +596,7 @@ size = 120
 attack = [211, 233]
 reach = 9
 sight = 28
+drops = { meteor = "1/600" }
 
 [blade_monster]
 look = 400
@@ -574,6 +607,7 @@ size = 150
 attack = [227, 251]
 reach = 9
 sight = 28
+drops = { meteor = "1/600" }
 
 [bird_king]
 look = 405
@@ -584,6 +618,7 @@ size = 120
 attack = [243, 269]
 reach = 9
 sight = 28
+drops = { meteor = "1/600" }
 
 [silver_hawk]
 look = 405
@@ -594,6 +629,7 @@ size = 130
 attack = [260, 288]
 reach = 9
 sight = 28
+drops = { meteor = "1/600" }
 
 [bat_king]
 look = 246
@@ -604,6 +640,7 @@ size = 150
 attack = [363, 402]
 reach = 1
 sight = 28
+drops = { meteor = "1/600", moon_box = "100%" }
 
 [robber]
 look = 201
@@ -614,6 +651,7 @@ attack = [243, 269]
 reach = 1
 sight = 18
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [robber_elite]
 look = 601
@@ -624,6 +662,7 @@ attack = [270, 299]
 reach = 1
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [human_messenger]
 look = 108
@@ -658,6 +697,7 @@ attack = [86, 94]
 defense = 50
 reach = 2
 sight = 28
+drops = { moon_box = "100%" }
 
 [winged_snake_messenger]
 look = 243
@@ -690,6 +730,7 @@ attack = [99, 110]
 defense = 50
 reach = 2
 sight = 28
+drops = { moon_box = "100%" }
 
 [bandit_messenger]
 look = 241
@@ -725,6 +766,7 @@ defense = 50
 reach = 2
 sight = 32
 temper = "fierce"
+drops = { moon_box = "100%" }
 
 [ratling_messenger]
 look = 242
@@ -757,6 +799,7 @@ attack = [129, 142]
 defense = 50
 reach = 2
 sight = 28
+drops = { moon_box = "100%" }
 
 [eidolon_messenger]
 look = 242
@@ -767,6 +810,7 @@ size = 120
 attack = [86, 95]
 reach = 9
 sight = 21
+drops = { meteor = "1/600" }
 
 [eidolon_aide]
 look = 242
@@ -778,6 +822,7 @@ attack = [106, 117]
 defense = 30
 reach = 1
 sight = 16
+drops = { meteor = "1/600" }
 
 [eidolon_king]
 look = 442
@@ -789,6 +834,7 @@ attack = [144, 159]
 defense = 50
 reach = 2
 sight = 28
+drops = { meteor = "1/600", moon_box = "100%" }
 
 [macaque_messenger]
 look = 196
@@ -800,6 +846,7 @@ attack = [96, 106]
 reach = 9
 sight = 24
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [macaque_aide]
 look = 196
@@ -812,6 +859,7 @@ defense = 30
 reach = 1
 sight = 20
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [monkey_king]
 look = 196
@@ -824,6 +872,7 @@ defense = 50
 reach = 2
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600", moon_box = "100%" }
 
 [giant_ape_messenger]
 look = 196
@@ -835,6 +884,7 @@ attack = [107, 118]
 reach = 9
 sight = 24
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [giant_ape_aide]
 look = 196
@@ -847,6 +897,7 @@ defense = 30
 reach = 1
 sight = 20
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [giant_ape_king]
 look = 196
@@ -859,6 +910,7 @@ defense = 50
 reach = 2
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600", moon_box = "100%" }
 
 [thunder_ape_messenger]
 look = 103
@@ -870,6 +922,7 @@ attack = [118, 130]
 reach = 9
 sight = 24
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [thunder_ape_aide]
 look = 103
@@ -882,6 +935,7 @@ defense = 30
 reach = 1
 sight = 20
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [thunder_ape_king]
 look = 103
@@ -894,6 +948,7 @@ defense = 50
 reach = 2
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600", moon_box = "100%" }
 
 [snakeman_messenger]
 look = 244
@@ -905,6 +960,7 @@ attack = [129, 142]
 reach = 9
 sight = 24
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [snakeman_aide]
 look = 244
@@ -917,6 +973,7 @@ defense = 30
 reach = 1
 sight = 20
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [snakeman_king]
 look = 244
@@ -929,6 +986,7 @@ defense = 50
 reach = 2
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600", moon_box = "100%" }
 
 [sand_monster_messenger]
 look = 171
@@ -939,6 +997,7 @@ size = 80
 attack = [140, 155]
 reach = 9
 sight = 21
+drops = { meteor = "1/600" }
 
 [sand_monster_aide]
 look = 171
@@ -950,6 +1009,7 @@ attack = [172, 189]
 defense = 30
 reach = 1
 sight = 16
+drops = { meteor = "1/600" }
 
 [sand_monster_king]
 look = 171
@@ -961,6 +1021,7 @@ attack = [234, 258]
 defense = 50
 reach = 2
 sight = 28
+drops = { meteor = "1/600", moon_box = "100%" }
 
 [hill_monster_messenger]
 look = 145
@@ -971,6 +1032,7 @@ size = 100
 attack = [152, 168]
 reach = 9
 sight = 21
+drops = { emerald = "1/100", meteor = "1/600" }
 
 [hill_monster_aide]
 look = 145
@@ -982,6 +1044,7 @@ attack = [186, 206]
 defense = 30
 reach = 1
 sight = 16
+drops = { emerald = "1/100", meteor = "1/600" }
 
 [hill_monster_king]
 look = 145
@@ -993,6 +1056,7 @@ attack = [254, 280]
 defense = 50
 reach = 2
 sight = 28
+drops = { emerald = "1/100", meteor = "1/600", moon_box = "100%" }
 
 [rock_monster_messenger]
 look = 145
@@ -1003,6 +1067,7 @@ size = 110
 attack = [165, 182]
 reach = 9
 sight = 21
+drops = { meteor = "1/600" }
 
 [rock_monster_aide]
 look = 145
@@ -1014,6 +1079,7 @@ attack = [201, 222]
 defense = 30
 reach = 1
 sight = 16
+drops = { meteor = "1/600" }
 
 [rock_monster_king]
 look = 145
@@ -1025,6 +1091,7 @@ attack = [274, 303]
 defense = 50
 reach = 2
 sight = 28
+drops = { meteor = "1/600", moon_box = "100%" }
 
 [blade_ghost_messenger]
 look = 240
@@ -1035,6 +1102,7 @@ size = 120
 attack = [177, 196]
 reach = 9
 sight = 21
+drops = { meteor = "1/600" }
 
 [blade_ghost_aide]
 look = 240
@@ -1046,6 +1114,7 @@ attack = [217, 240]
 defense = 30
 reach = 1
 sight = 16
+drops = { meteor = "1/600" }
 
 [blade_ghost_king]
 look = 240
@@ -1057,6 +1126,7 @@ attack = [296, 327]
 defense = 50
 reach = 2
 sight = 28
+drops = { meteor = "1/600", moon_box = "100%" }
 
 [birdman_messenger]
 look = 245
@@ -1067,6 +1137,7 @@ size = 100
 attack = [191, 212]
 reach = 9
 sight = 21
+drops = { meteor = "1/600" }
 
 [birdman_aide]
 look = 245
@@ -1078,6 +1149,7 @@ attack = [233, 258]
 defense = 30
 reach = 1
 sight = 16
+drops = { meteor = "1/600" }
 
 [birdman_king]
 look = 245
@@ -1089,6 +1161,7 @@ attack = [318, 352]
 defense = 50
 reach = 2
 sight = 28
+drops = { meteor = "1/600", moon_box = "100%" }
 
 [hawk_messenger]
 look = 245
@@ -1099,6 +1172,7 @@ size = 120
 attack = [204, 226]
 reach = 9
 sight = 21
+drops = { meteor = "1/600" }
 
 [hawk_aide]
 look = 245
@@ -1110,6 +1184,7 @@ attack = [250, 276]
 defense = 30
 reach = 1
 sight = 16
+drops = { meteor = "1/600" }
 
 [hawk_boss]
 look = 245
@@ -1121,6 +1196,7 @@ attack = [340, 376]
 defense = 50
 reach = 2
 sight = 28
+drops = { meteor = "1/600", moon_box = "100%" }
 
 [robber_messenger]
 look = 241
@@ -1132,6 +1208,7 @@ attack = [219, 242]
 reach = 9
 sight = 24
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [robber_aide]
 look = 241
@@ -1144,6 +1221,7 @@ defense = 30
 reach = 1
 sight = 20
 temper = "fierce"
+drops = { meteor = "1/600" }
 
 [robber_king]
 look = 241
@@ -1156,6 +1234,7 @@ defense = 50
 reach = 2
 sight = 32
 temper = "fierce"
+drops = { meteor = "1/600", moon_box = "100%" }
 
 [bat_messenger]
 look = 246
@@ -1166,13 +1245,16 @@ size = 60
 attack = [233, 258]
 reach = 9
 sight = 21
+drops = { meteor = "1/600" }
 
 [bat_aide]
 look = 246
 level = 102
 life = 2555
+king = "bat_king"
 size = 60
 attack = [285, 316]
 defense = 30
 reach = 1
 sight = 16
+drops = { meteor = "1/600" }

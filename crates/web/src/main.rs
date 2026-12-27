@@ -152,11 +152,33 @@ fn cookie_value<'a>(req: &'a Request, name: &str) -> &'a str {
         .unwrap_or("")
 }
 
+/// The page at a Turkish address, which bookmarks and older clients still use.
+fn turkish(path: &str) -> Option<&'static str> {
+    Some(match path {
+        "/kayit" => "/register",
+        "/parola" => "/password",
+        "/parolami-unuttum" => "/forgot-password",
+        "/havadisler" => "/news",
+        "/siralamalar" => "/rankings",
+        "/indir" => "/download",
+        "/iletisim" => "/contact",
+        "/oyun-kurallari" => "/game-rules",
+        "/kullanim-kosullari" => "/terms",
+        "/gizlilik" => "/privacy",
+        _ => return None,
+    })
+}
+
+/// The language the address itself asks for.
 fn selection(req: &Request) -> Option<Lang> {
-    let (_, query) = req.url().split_once('?')?;
+    let (path, query) = req.url().split_once('?').unwrap_or((req.url(), ""));
     form_urlencoded::parse(query.as_bytes())
         .find(|(key, _)| key == "lang")
         .and_then(|(_, value)| Lang::by_code(&value))
+        .or_else(|| {
+            let tr = turkish(path).is_some() || path.starts_with("/karakter/");
+            tr.then_some(Lang::Tr)
+        })
 }
 
 fn preference(req: &Request) -> Lang {
@@ -281,8 +303,6 @@ struct Shown {
     login_error: &'static str,
     notice: &'static str,
     typed: String,
-    /// The password of a login without an account, to sign up with.
-    password: String,
 }
 
 impl Shown {
@@ -477,18 +497,8 @@ impl Site {
             }
             shown
         };
-        // The login box offers to sign up with what was typed there.
-        if path == "/register" && form.contains_key("offer") {
-            let shown = if password.chars().count() < 8 {
-                Shown::error("short_password", email)
-            } else {
-                Shown {
-                    typed: email.into(),
-                    password: password.into(),
-                    ..Shown::default()
-                }
-            };
-            return self.render(c, page, preference(req), account, shown);
+        if path == "/register" && account.is_some() {
+            return Ok(redirect("/"));
         }
         let refused = if !self.may_try(visitor(req)) {
             Some("too_many_tries")
@@ -516,13 +526,7 @@ impl Site {
                 }
                 Ok(id) => return self.logged_in(req, c, id, get("remember") == "on"),
                 Err(why) if ticket => return Ok(text(403, why)),
-                Err(why) => {
-                    let mut shown = fail(why);
-                    if why == "no_account" {
-                        shown.password = password.into();
-                    }
-                    shown
-                }
+                Err(why) => fail(why),
             },
             "/register" => {
                 if !valid_email(email) {
@@ -594,20 +598,9 @@ impl Site {
         shown: Shown,
     ) -> Result<Reply> {
         let (path, query) = path.split_once('?').unwrap_or((path, ""));
-        // Bookmarks and older clients still use the Turkish addresses.
         let path = match path {
             "/index.html" => "/",
-            "/kayit" => "/register",
-            "/parola" => "/password",
-            "/parolami-unuttum" => "/forgot-password",
-            "/havadisler" => "/news",
-            "/siralamalar" => "/rankings",
-            "/indir" => "/download",
-            "/iletisim" => "/contact",
-            "/oyun-kurallari" => "/game-rules",
-            "/kullanim-kosullari" => "/terms",
-            "/gizlilik" => "/privacy",
-            _ => path,
+            _ => turkish(path).unwrap_or(path),
         };
         let character = path
             .strip_prefix("/character/")
@@ -615,6 +608,7 @@ impl Site {
         let mut hero = None;
         let page = match path {
             "/" => "home",
+            "/register" if account.is_some() => return Ok(redirect("/")),
             "/register" => "account",
             "/password" if account.is_some() => "account",
             "/password" => return Ok(redirect("/")),
@@ -663,7 +657,6 @@ impl Site {
             login_error => shown.login_error,
             notice => shown.notice,
             typed => shown.typed,
-            password => shown.password,
             email => account.map(|a| a.1)
         })?;
         Ok(Response::from_string(html)
@@ -814,6 +807,7 @@ mod tests {
         let session = made.cookie().unwrap();
         assert!(web.get("/", session).body.contains("a@b.co"));
         assert!(!web.get("/", "guess").body.contains("a@b.co"));
+        assert_eq!(web.get("/register", session).status, 303);
 
         let again = web.post(
             "/register",
@@ -1001,21 +995,27 @@ mod tests {
             assert!(page.head.contains(&format!("Content-Language: {lang}")));
         }
         let browser = "Accept-Language: de, tr;q=0.3, en-GB;q=0.8\r\n";
-        let first = web.ask("GET", "/kayit", browser, "");
+        let first = web.ask("GET", "/register", browser, "");
         assert!(first.body.contains("Sign Up"));
         assert!(!first.head.contains("Set-Cookie"));
+        let english = "Accept-Language: en\r\nCookie: lang=en\r\n";
+        let turkish = web.ask("GET", "/kayit", english, "");
+        assert!(turkish.head.contains("Set-Cookie: lang=tr;"));
+        assert!(turkish.body.contains("Kayıt Ol"));
+        let asked = web.ask("GET", "/kayit?lang=en", english, "");
+        assert!(asked.body.contains("Sign Up"));
         let changed = web.ask("GET", "/register?lang=tr", browser, "");
         assert!(changed.head.contains("Set-Cookie: lang=tr;"));
         assert!(changed.body.contains("Kayıt Ol"));
         let saved = format!("{browser}Cookie: session=x; lang=tr\r\n");
-        let forgot = web.ask("GET", "/parolami-unuttum?lang=xx", &saved, "");
+        let forgot = web.ask("GET", "/forgot-password?lang=xx", &saved, "");
         assert!(forgot.body.contains(&words(Lang::Tr)["reset"]));
         assert!(!forgot.head.contains("Set-Cookie"));
         let headers = "Origin: https://fetih.test\r\nCookie: lang=en\r\n";
         let invalid = web.ask("POST", "/register", headers, "email=bad");
         assert!(invalid.body.contains(&words(Lang::En)["bad_email"]));
         let ticket = web.ask("POST", "/ticket", headers, "email=bad");
-        assert_eq!(ticket.body, "no_account");
+        assert_eq!(ticket.body, "wrong_password");
     }
 
     #[test]
@@ -1030,17 +1030,13 @@ mod tests {
             .unwrap();
         for (lang, rank) in [("tr", "TruvanUsta"), ("en", "TrojanMaster")] {
             let headers = format!("Cookie: lang={lang}\r\n");
-            for path in [
-                "/",
-                "/character/%C4%B0pek",
-                "/karakter/%C4%B0pek",
-                "/rankings",
-            ] {
+            for path in ["/", "/character/%C4%B0pek", "/rankings"] {
                 let page = web.ask("GET", path, &headers, "");
                 assert_eq!(page.status, 200, "{path}");
                 assert!(page.body.contains(rank), "{path}");
             }
-            let old = web.ask("GET", "/siralamalar?ara=ipek&sinif=trojan", &headers, "");
+            let old = format!("/siralamalar?ara=ipek&sinif=trojan&lang={lang}");
+            let old = web.ask("GET", &old, "", "");
             assert!(old.body.contains(rank));
             assert!(
                 old.body

@@ -198,10 +198,21 @@ fn slot_of(key: &str) -> Option<usize> {
 impl Ui {
     /// Left of the mana orb.
     pub(super) fn bar_at(&self) -> Vec2 {
-        Vec2::new(
-            self.screen.x - kit::ORB_SHOWN.x - ORB_GAP - SIZE.x,
-            self.screen.y - ROWS_BOTTOM - SIZE.y,
-        )
+        let lift = if self.bar_lifted() {
+            2.0 * ROW_STEP + ROW_GAP
+        } else {
+            0.0
+        };
+        Vec2::new(self.bar_left(), self.screen.y - ROWS_BOTTOM - SIZE.y - lift)
+    }
+
+    fn bar_left(&self) -> f32 {
+        self.screen.x - kit::ORB_SHOWN.x - ORB_GAP - SIZE.x
+    }
+
+    /// Whether the rows leave it no room between the orbs, so it stands over them.
+    pub(super) fn bar_lifted(&self) -> bool {
+        self.bar_left() - ROW_GAP - self.size("0-menu").x < kit::ORB_SHOWN.x
     }
 
     /// A spell's picture with no frame, lit to stand out.
@@ -270,10 +281,15 @@ impl Ui {
                 self.refuse("none_left");
                 Hit::Handled
             }
-            Some(Quick::Item(id)) => (0..BAG)
-                .find(|&i| self.inv.bag[i].is_some_and(|s| s.id == id) && !self.offered(i))
-                .and_then(|i| self.use_bagged(i, id))
-                .unwrap_or(Hit::Handled),
+            Some(Quick::Item(id)) => {
+                let free = (0..BAG)
+                    .find(|&i| self.inv.bag[i].is_some_and(|s| s.id == id) && !self.reserved(i));
+                let Some(slot) = free else {
+                    self.refuse("item_reserved");
+                    return Hit::Handled;
+                };
+                self.use_bagged(slot, id).unwrap_or(Hit::Handled)
+            }
             Some(Quick::Skill(id)) => Hit::Spell(id),
             Some(Quick::SwapGear) => self.swap_sets(),
             None => Hit::Handled,
@@ -294,6 +310,7 @@ impl Ui {
         let to = self.hit(self.mouse).and_then(slot_of);
         if to == Some(from) {
             self.bar.chooser = (self.bar.chooser != Some(from)).then_some(from);
+            (self.chooser, self.pk_open) = (None, false);
             return Some(Hit::Click);
         }
         if let (Some(from), Some(to)) = (held, to) {
@@ -392,6 +409,9 @@ impl Ui {
                         if rules::gear::potion(id).is_some() {
                             let wait = rules::gear::potion_cooldown(id);
                             self.cast_look(pen, wait, (at, size), COOL);
+                        }
+                        if self.bagged(id) == 0 {
+                            pen.fill(at, size, [0.0, 0.0, 0.0, 0.6]);
                         }
                         self.bar_count(pen, id, at + size);
                     }

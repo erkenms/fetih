@@ -762,7 +762,7 @@ struct Game {
     casts: Vec<Cast>,
     shake: f32,
     shake_blur: f32,
-    /// The hair style the hero tries on at the barber's.
+    /// The hair the hero tries on, a style of the barber's or a dye.
     tried_hair: Option<u32>,
     /// How far the world has paled for the dead hero, and when that was so.
     pale: (f32, f64),
@@ -1271,7 +1271,7 @@ impl Game {
 
     fn view_equipment(&mut self, view: PeerEquipView) {
         self.peer_model = Model::load(&self.vfs, &self.db, &view.look).ok();
-        self.ui.view_equip = Some(view);
+        self.ui.show_view_equip(view);
     }
 
     /// The other hero under a world point.
@@ -1610,7 +1610,7 @@ impl Game {
         self.status = st.clone();
         self.wield_epic();
         for wait in [1, 2] {
-            let ready = st.cooldown(wait);
+            let ready = st.cooldown(wait).max(st.no_potion_until);
             self.ui.sync_cast(wait, now, ready);
         }
         self.cooldowns = st.cooldowns.iter().copied().collect();
@@ -1693,6 +1693,10 @@ impl Game {
                 self.ui.teammate(peer.id),
                 peer.hero.infamy,
             )
+    }
+
+    fn flies(&self, target: Target, now: f64) -> bool {
+        matches!(target, Target::Peer(id) if self.peer(id).is_some_and(|p| p.hero.flying(now)))
     }
 
     /// Where a role stands as drawn, and how high over the ground.
@@ -1845,10 +1849,9 @@ impl Game {
             self.hero.ghost,
             self.hero.mounted,
         );
-        if let Some(style) = self.tried_hair {
+        if let Some(hair) = self.tried_hair {
             // Without its helmet, to be seen.
-            let color = Look::resolved_hair(self.hero.hair) / 100;
-            look.head = 119_000 + color * 100 + style;
+            look.head = 119_000 + hair;
         }
         look
     }
@@ -1914,7 +1917,7 @@ impl Game {
         } else if let Some(knife) = self.shooter().filter(|&id| !is_bow(id)) {
             self.attack_range(Some(knife), Some(stack(knife, 1)), reach_bonus)
         } else if let Some(bow) = self.bow() {
-            let Some(ammo) = self.ui.available_arrows(&self.hero) else {
+            let Some(ammo) = self.ui.available_arrows(&self.hero, 1) else {
                 return false;
             };
             self.attack_range(Some(bow), Some(ammo), reach_bonus)
@@ -1922,12 +1925,14 @@ impl Game {
             self.attack_range(None, None, reach_bonus)
                 .max(MELEE_TARGET_RANGE)
         };
+        let shoots = self.shooter().is_some();
         let monsters = (self.monsters.iter().enumerate())
             .filter(|(_, m)| m.alive() && self.may_attack_monster(m, self.meant_guards))
             .map(|(i, m)| (Target::Monster(i), m.cell));
         // Heroes only in a match: elsewhere a blow at one is a crime.
         let foes = (self.online.peers.iter())
             .filter(|p| !p.hero.dead() && self.ui.arena.foe(p.id) == Some(true))
+            .filter(|p| shoots || !p.hero.flying(now))
             .map(|p| (Target::Peer(p.id), p.hero.cell));
         let Some((nearest, _)) = monsters
             .chain(foes)
@@ -1986,6 +1991,7 @@ impl Game {
         };
         let why = self
             .cast_block(skill, magic)
+            .or_else(|| self.cast_held(magic, now))
             .or_else(|| (self.hero.mp < rank.mana).then_some("need_mana"))
             .or_else(|| {
                 let mine = |p: &Placed| p.skill == id && p.by == self.online.id;
@@ -1993,19 +1999,27 @@ impl Game {
                 none.then_some("no_knives")
             });
         if let Some(why) = why {
-            self.ui.refuse(why);
+            let need = skill::arrows_per_cast(magic.represent, skill.level);
+            self.ui.refuse(match why {
+                "need_arrows" if need > 1 => {
+                    net::Line::new("need_arrows_n").with(net::Arg::Number(need))
+                }
+                _ => why.into(),
+            });
             return false;
         }
         // One pressed just before it is ready is cast as soon as it is.
-        if self.status.held(now) || now + EARLY_MS < self.ready_at(id) {
+        if now + EARLY_MS < self.ready_at(id) {
             return false;
         }
         let meant = self.ctrl;
         let friend = || {
             let peer = &self.online.peers[self.peer_at(p)?];
-            (!peer.hero.dead()).then_some(Aim::Role(Target::Peer(peer.id)))
+            let helped = !peer.hero.dead() && !self.ui.arena.opposes(peer.id);
+            helped.then_some(Aim::Role(Target::Peer(peer.id)))
         };
-        let foe = || self.hostile_near(p, meant);
+        let reaches = |&foe: &Target| skill::reaches_up(magic) || !self.flies(foe, now);
+        let foe = || self.hostile_near(p, meant).filter(reaches);
         let aim = match magic.sort {
             skill::HEAL if magic.target & 2 != 0 => Some(Aim::Hero),
             skill::HEAL | skill::DISPEL => friend().or(Some(Aim::Hero)),
@@ -2016,12 +2030,17 @@ impl Game {
             | skill::SHIELD_BLOCK
             | skill::OBLIVION
             | skill::WHIRLWIND_KICK
-            | skill::OWN
-            | skill::WARCRY_SORT => Some(Aim::Hero),
+            | skill::OWN => Some(Aim::Hero),
+            skill::WARCRY_SORT => self
+                .hostiles(meant)
+                .any(|(foe, cell, _)| {
+                    self.rides(foe) && rules::geo::near(cell, self.hero.cell, rank.range)
+                })
+                .then_some(Aim::Hero),
             skill::ATTACK if id == skill::EAGLE_EYE && self.keg_at(p).is_some() => {
                 self.keg_at(p).map(|at| Aim::Ground(at.as_vec2()))
             }
-            skill::SPOOK_SORT => friend(),
+            skill::SPOOK_SORT => foe().filter(|&foe| self.rides(foe)).map(Aim::Role),
             skill::STATUS if id == skill::POISON_STAR => foe()
                 .filter(|foe| matches!(foe, Target::Peer(_)))
                 .map(Aim::Role),
@@ -2041,7 +2060,9 @@ impl Game {
             _ => return false,
         };
         let Some(aim) = aim else {
-            self.ui.refuse("need_target");
+            let scares = matches!(magic.sort, skill::SPOOK_SORT | skill::WARCRY_SORT);
+            let none = if scares { "no_rider" } else { "need_target" };
+            self.ui.refuse(self.spared(p).unwrap_or(none));
             return false;
         };
         self.landing_action = None;
@@ -2049,6 +2070,23 @@ impl Game {
         self.spell = Some((id, aim));
         self.spell_guards = meant;
         true
+    }
+
+    fn rides(&self, target: Target) -> bool {
+        matches!(target, Target::Peer(id) if self.peer(id).is_some_and(|p| p.hero.mounted))
+    }
+
+    /// Why the living hero at `p` can't be attacked, by its key in `text.toml`.
+    fn spared(&self, p: Vec2) -> Option<&'static str> {
+        let peer = &self.online.peers[self.peer_at(p)?];
+        if peer.hero.dead() || self.may_attack(peer) || self.ui.arena.foe(peer.id).is_some() {
+            return None;
+        }
+        Some(if self.pvp() {
+            "mode_spares"
+        } else {
+            "safe_here"
+        })
     }
 
     /// Shadow Step again: the hero is back at its shadow, if that stands near enough.
@@ -2123,18 +2161,17 @@ impl Game {
             Some("need_mana")
         } else if !rules::geo::near(target.hero.cell, self.hero.cell, rank.distance) {
             Some("need_nearer")
+        } else if self.ui.arena.fighting() || target.hero.effects.shackled {
+            Some("soul_held")
         } else {
             self.cast_block(skill, magic)
+                .or_else(|| self.cast_held(magic, now))
         };
         if let Some(why) = why {
             self.ui.refuse(why);
             return false;
         }
-        if now < self.next_cast
-            || self.status.held(now)
-            || now < self.ready_at(id)
-            || self.hero.busy()
-        {
+        if now < self.next_cast || now < self.ready_at(id) || self.hero.busy() {
             return false;
         }
         self.hero.mp -= mana;
@@ -2198,9 +2235,17 @@ impl Game {
         if !magic.held(self.hands()) {
             return Some("need_weapon");
         }
-        let quiver = self.ui.available_arrows(&self.hero);
+        let quiver = self.ui.available_arrows(&self.hero, arrows);
         let enough = arrows == 0 || quiver.is_some_and(|stack| stack.amount >= arrows);
         (!enough).then_some("need_arrows")
+    }
+
+    /// What keeps the hero from casting it for now.
+    fn cast_held(&self, magic: &skill::Magic, now: f64) -> Option<&'static str> {
+        if self.status.stunned(now) && !skill::frees(magic) {
+            return Some("card_stunned");
+        }
+        (self.status.held(now) && !skill::harmless(magic)).then_some("card_disarmed")
     }
 
     fn hands(&self) -> impl Iterator<Item = u32> + use<> {
@@ -2317,7 +2362,7 @@ impl Game {
         if (!any_way && !rules::geo::near(cell, origin_cell, reach))
             || (busy && !airborne_throw && !airborne_fly && airborne_dash.is_none())
             || now < self.next_cast
-            || self.status.held(now)
+            || self.cast_held(magic, now).is_some()
             || now < self.ready_at(id)
         {
             return;
@@ -2363,7 +2408,10 @@ impl Game {
         let quiver = match weapon {
             _ if !ranged => None,
             rules::gear::KNIFE => self.knife().map(|id| (id, stack(id, u32::MAX))),
-            _ => self.bow().zip(self.ui.ready_arrows(&self.hero)),
+            _ => {
+                let need = skill::arrows_per_cast(represent, skill_level);
+                self.bow().zip(self.ui.ready_arrows(&self.hero, need))
+            }
         };
         if ranged {
             let Some((_, ammo)) = quiver else { return };
@@ -2372,7 +2420,7 @@ impl Game {
             }
         }
         if represent == skill::STAR_SHOT {
-            if self.ui.ready_arrows(&self.hero).is_none() {
+            if self.ui.ready_arrows(&self.hero, 1).is_none() {
                 return;
             }
             self.ui.inv.spend_arrow();
@@ -2735,15 +2783,12 @@ impl Game {
         let toward = -cast.forward_angle().to_radians();
         let part = start + blades.part(age);
         let met = |hit| (cast.struck.iter()).any(|&(t, at)| t == Some(hit) && at >= part);
-        let flies = |hit| match hit {
-            Target::Peer(id) => self.peer(id).is_some_and(|p| p.hero.flying(now)),
-            Target::Monster(_) => false,
-        };
+        let reaches = skill::reaches_up(magic);
         let count = cast.struck.iter().filter(|s| s.1 >= part).count();
         let mut hits: Vec<_> = (self.hostiles(self.spell_guards))
             .map(|(hit, _, pos)| (hit, (pos - from) * GROUND))
             .filter(|&(hit, off)| {
-                !(sort == skill::VORTEX && flies(hit))
+                (reaches || !self.flies(hit, now))
                     && !met(hit)
                     && blades.touch(toward, off, after, age)
             })
@@ -3204,7 +3249,7 @@ impl Game {
                         self.status.reflect = share.map(|share| (share, now + step));
                     }
                     (None, skill::STATUS) if id == skill::AZURE_SHIELD => {
-                        self.status.barrier = Some((power, now + step));
+                        self.status.shield(power, now + step, now);
                     }
                     (None, skill::STATUS) if skill::buffs(id) => {
                         let share = share.unwrap_or(power);
@@ -3361,7 +3406,7 @@ impl Game {
     fn fatal_strike(&self, target: Target, now: f64) -> Option<i32> {
         let struck = |&(t, at): &_| t == target && now < at + skill::FATAL_STRIKE_AGAIN_MS;
         self.fatal(now)
-            .filter(|_| !self.fatal_struck.iter().any(struck))
+            .filter(|_| !self.fatal_struck.iter().any(struck) && !self.flies(target, now))
     }
 
     fn fatal_fx(&mut self, i: usize, killed: bool, now: f64) {
@@ -3466,6 +3511,7 @@ impl Game {
             || now < self.next_swing
             || (self.spell.is_some() && now >= self.next_cast)
             || (bow.is_some() && ammo.is_none())
+            || (bow.is_none() && self.flies(target, now))
         {
             return;
         }
@@ -3565,7 +3611,7 @@ impl Game {
         });
         self.hear_server(now);
         self.editor_tick(now);
-        let hair = self.ui.hovered_hair().filter(|_| !self.hero.dead());
+        let hair = (self.ui.tried_hair(self.hero.hair)).filter(|_| !self.hero.dead());
         if hair != self.tried_hair {
             self.tried_hair = hair;
             self.refresh_model();
@@ -3597,7 +3643,7 @@ impl Game {
         let bow = self.shooter().filter(|_| self.spell.is_none());
         let ammo = match bow {
             Some(knife) if !is_bow(knife) => Some(stack(knife, 1)),
-            Some(_) if self.attack_target().is_some() => self.ui.ready_arrows(&self.hero),
+            Some(_) if self.attack_target().is_some() => self.ui.ready_arrows(&self.hero, 1),
             _ => self.ui.inv.arrows(),
         };
         let range = self.attack_range(bow, ammo, gifts.reach());
@@ -3727,7 +3773,7 @@ impl Game {
             if self.hero.mounted
                 && !self.hero.dead()
                 && !self.hero.vortex(now)
-                && !self.status.held(now)
+                && !self.status.stunned(now)
             {
                 self.get_off(now);
             }
@@ -5340,7 +5386,10 @@ impl Game {
                             hull_out.clear();
                             draw_model_alpha(model, &pose, gfx, f, 0.45, true)
                         } else {
-                            let (layer, built) = draw_model_hull(model, &pose, gfx, f);
+                            let alpha = if effects.protected { 0.7 } else { 1.0 };
+                            let tint = [1.0, 1.0, 1.0, alpha];
+                            let (layer, built) =
+                                draw_model_with(model, &pose, gfx, f, tint, true, true);
                             *hull_out = built;
                             layer
                         };
@@ -5640,6 +5689,8 @@ impl Game {
         }
         self.ui.me.clone_from(&self.hero.name);
         self.ui.set_self_portrait(self.hero.body, self.hero.face);
+        let bosses = self.monsters.iter().filter(|m| m.kind.boss && m.alive());
+        self.ui.bosses = bosses.map(|m| (m.kind.name.clone(), m.pos)).collect();
         let hide_tags = self.front_strength(now) > 0.1;
         let lacks = self.hero.skills.iter().filter_map(|skill| {
             let (known, magic, rank) = self.spell_rank(skill.id)?;
@@ -5716,30 +5767,6 @@ impl Game {
         let bar = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;
         let part = |share: f32| Vec2::new(snap(bar.x * dpi * share), bar.y);
         let hung = |head: Vec2| Vec2::new(head.x - snap(bar.x * dpi / 2.0), head.y);
-        if !hide_tags {
-            let hero = &self.hero;
-            let hero =
-                (!hero.dead()).then(|| (&self.ui.chat_bubble, hero.bubble_world_pos(), hero.dir()));
-            let peers = (self.online.peers.iter())
-                .filter(|p| !p.hero.dead())
-                .map(|p| (&p.bubble, p.hero.bubble_world_pos(), p.hero.dir()));
-            let monsters = self.monsters.iter().filter(|m| m.alive()).map(|m| {
-                let head = m.pos - Vec2::new(0.0, m.lift + m.height());
-                (&m.bubble, head, m.dir())
-            });
-            for (bubble, head, dir) in hero.into_iter().chain(peers).chain(monsters) {
-                self.ui.speech_bubble(
-                    gfx,
-                    &mut self.ui_frame,
-                    bubble.as_ref(),
-                    to_screen(head),
-                    dir,
-                    screen,
-                    dpi,
-                    now,
-                );
-            }
-        }
         if let Some((at, size)) = self.settings.bounds(screen) {
             self.ui.cover(at, size);
         }
@@ -5784,13 +5811,17 @@ impl Game {
             if !on_screen(head) {
                 return;
             }
-            let at = hung(head) - Vec2::Y * (snap(4.0 * dpi) + bar.y);
+            // A boss's is twice as large.
+            let large = if m.kind.boss { 2.0 } else { 1.0 };
+            let at = Vec2::new(head.x - snap(large * bar.x * dpi / 2.0), head.y);
+            let at = at - Vec2::Y * (snap(4.0 * dpi) + large * bar.y);
             let life = m.kind.life as f32;
             for (size, color) in [
                 (bar, 0x557f7f7f),
                 (part(m.life_shown / life), 0xffffd890),
                 (part(m.hp as f32 / life), 0xffb80303),
             ] {
+                let size = size * large;
                 kit::fill(ui_frame, at, size, argb(color));
             }
             if !self.ui.prefs.monsters {
@@ -5970,6 +6001,29 @@ impl Game {
                 }
                 Some(u) => draw_hero_tag(gfx, &mut self.ui_frame, u, true),
                 None => {}
+            }
+            // Over every name and bar.
+            let hero = &self.hero;
+            let hero =
+                (!hero.dead()).then(|| (&self.ui.chat_bubble, hero.bubble_world_pos(), hero.dir()));
+            let peers = (self.online.peers.iter())
+                .filter(|p| !p.hero.dead())
+                .map(|p| (&p.bubble, p.hero.bubble_world_pos(), p.hero.dir()));
+            let monsters = self.monsters.iter().filter(|m| m.alive()).map(|m| {
+                let head = m.pos - Vec2::new(0.0, m.lift + m.height());
+                (&m.bubble, head, m.dir())
+            });
+            for (bubble, head, dir) in hero.into_iter().chain(peers).chain(monsters) {
+                self.ui.speech_bubble(
+                    gfx,
+                    &mut self.ui_frame,
+                    bubble.as_ref(),
+                    to_screen(head),
+                    dir,
+                    screen,
+                    dpi,
+                    now,
+                );
             }
         }
         let window = gfx.begin_window(&self.hud_frame, "refusal");
@@ -6214,7 +6268,7 @@ impl Game {
         if self.hero.dead()
             || self.hero.spinning(now)
             || self.hero.flying(now)
-            || self.status.held(now)
+            || self.status.stunned(now)
         {
             return;
         }
@@ -6261,7 +6315,7 @@ impl Game {
 
     /// Prays for Lucky Time in the pose the hero holds, or sits down to; again, it stands up.
     fn pray(&mut self, now: f64) {
-        if self.hero.dead() || self.hero.spinning(now) || self.status.held(now) {
+        if self.hero.dead() || self.hero.spinning(now) || self.status.stunned(now) {
             return;
         }
         if self.status.luck.prays() {
@@ -6308,7 +6362,7 @@ impl Game {
             LandingAction::Attack => {
                 let found = self.attack_nearest(now);
                 if !found {
-                    let quiver = self.ui.available_arrows(&self.hero);
+                    let quiver = self.ui.available_arrows(&self.hero, 1);
                     let bare = self.bow().is_some() && quiver.is_none();
                     self.ui.refuse(if bare { "need_arrows" } else { "no_foe" });
                 }
@@ -6399,7 +6453,8 @@ impl Game {
             return peer(&|p| p.hero.dead());
         }
         match magic.sort {
-            skill::HEAL | skill::DISPEL | skill::SPOOK_SORT => peer(&|p| !p.hero.dead()),
+            skill::HEAL | skill::DISPEL => peer(&|p| !p.hero.dead()),
+            skill::SPOOK_SORT => (self.hostile_near(p, self.ctrl)).filter(|&foe| self.rides(foe)),
             skill::STATUS if skill::for_friends(id) => peer(&|p| !p.hero.dead()),
             skill::LEAP_KICK => {
                 (self.hostile_near(p, self.ctrl)).or_else(|| peer(&|p| !p.hero.dead()))
@@ -7332,6 +7387,8 @@ struct Front {
     saved: Saved,
     /// Whether `saved` lives in a file.
     keep: bool,
+    /// The player set how loud the music is.
+    turned: bool,
     vfs: Arc<Vfs>,
 }
 
@@ -7361,8 +7418,10 @@ impl Front {
             session: None,
             saved,
             keep,
+            turned: false,
             vfs,
         };
+        front.show_music();
         if by_password {
             let (ticket, session) = online::ticket(&args.web, &args.email, &args.password, true)?;
             front.session = session;
@@ -7383,10 +7442,17 @@ impl Front {
             .expect("the first screen lasts until the game")
     }
 
+    fn show_music(&mut self) {
+        if self.keep {
+            self.select().panel.music = settings::Preferences::load().music;
+        }
+    }
+
     /// The first screen again after play, saying `why`.
     fn back(&mut self, why: &str) -> Result<()> {
         let select = select::Select::new(self.vfs.clone(), &self.saved.email, "", 0.0)?;
         self.select = Some(Box::new(select));
+        self.show_music();
         if why == "lost_server" {
             let again = self.login().map(|_| "reconnecting");
             self.sign_out(again.unwrap_or("cant_connect"));
@@ -7612,6 +7678,13 @@ impl Front {
                 self.saved.session = self.session.clone().filter(|_| on);
                 self.keep();
             }
+            Select(Music(percent)) if self.keep => {
+                let mut prefs = settings::Preferences::load();
+                prefs.music = percent;
+                prefs.save();
+                self.turned = true;
+            }
+            Select(Music(_)) => {}
             Select(Language) => {
                 let next = (data::lang() as usize + 1) % data::Lang::ALL.len();
                 data::set_lang(data::Lang::ALL[next]);
@@ -7644,6 +7717,13 @@ impl Front {
                     && let Err(e) = lobby.swap(a, b)
                 {
                     eprintln!("moving a hero: {e:#}");
+                }
+            }
+            Select(Leave(name, leaves)) => {
+                if let Some(lobby) = &mut self.lobby
+                    && let Err(e) = lobby.leave(&name, leaves)
+                {
+                    eprintln!("deleting a hero: {e:#}");
                 }
             }
             Create(create::Outcome::Make {
@@ -7813,6 +7893,18 @@ impl Launcher {
         camera.origin + self.mouse / camera.scale
     }
 
+    /// Whether another window is in front.
+    fn away(&self) -> bool {
+        self.state.as_ref().is_some_and(|s| !s.window.has_focus())
+    }
+
+    /// The title's music as loud as the player's settings have it.
+    fn hush(&mut self, away: bool) {
+        if let Some(sound) = &mut self.sound {
+            sound.set_away(away, &settings::Preferences::load());
+        }
+    }
+
     /// Plays a click, and gives back the game once a hero plays, the first screen over it.
     fn step(&mut self, step: Result<Option<Game>>, el: &ActiveEventLoop) -> Option<App> {
         if self.front.take_clicked()
@@ -7820,9 +7912,13 @@ impl Launcher {
         {
             sound.click(&self.vfs);
         }
+        if std::mem::take(&mut self.front.turned) {
+            self.hush(self.away());
+        }
         match step {
             Ok(None) => None,
             Ok(Some(mut game)) => {
+                game.sound.set_away(self.away(), &game.ui.prefs);
                 if let Some(curtain) = &mut game.curtain {
                     let late = || self.title.take()?.join().ok();
                     curtain.title = self.sound.take().or_else(late);
@@ -7841,6 +7937,7 @@ impl Launcher {
         let now = self.now();
         if let Some(title) = self.title.take_if(|t| t.is_finished()) {
             self.sound = title.join().ok();
+            self.hush(self.away());
         }
         let step = self.front.update(now);
         if let Some(app) = self.step(step, el) {
@@ -7898,6 +7995,7 @@ impl Launcher {
                 };
                 self.front.scroll(dx, now);
             }
+            WindowEvent::Focused(on) => self.hush(!on),
             WindowEvent::ModifiersChanged(mods) => self.mods = mods.state(),
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 if let PhysicalKey::Code(code) = event.physical_key {
@@ -8805,8 +8903,10 @@ impl ApplicationHandler for App {
             }
             WindowEvent::CursorLeft { .. } => self.let_go(),
             WindowEvent::Focused(on) => {
-                self.game.sound.away = !on;
-                self.game.sound.levels(&self.game.ui.prefs);
+                let title = self.game.curtain.as_mut().and_then(|c| c.title.as_mut());
+                for sound in title.into_iter().chain([&mut self.game.sound]) {
+                    sound.set_away(!on, &self.game.ui.prefs);
+                }
                 if !on {
                     self.lose_focus();
                 }
@@ -9032,6 +9132,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         .unwrap();
         let _: net::Up = net::recv(&mut r).unwrap();
         let brief = net::Brief {
+            leaves: None,
             online: false,
             name: "Hero".into(),
             profession: 100,
@@ -9052,6 +9153,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             alt_pos: Vec::new(),
             donated: 0,
             gift_day: 0,
+            market_from: None,
             bank: Default::default(),
             name: "Hero".into(),
             role: net::Role::GameMaster,

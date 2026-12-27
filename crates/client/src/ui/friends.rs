@@ -1,7 +1,7 @@
 //! The contact list (`CDlgFriendList`, 0-2002): a hero's friends, kept in a file as the
 //! blacklist is, then the others lately whispered with.
 
-use super::pm::{PmUi, STATUS_GEM};
+use super::pm::{PmUi, Removing, STATUS_GEM};
 use super::*;
 use std::path::PathBuf;
 
@@ -38,7 +38,7 @@ pub(crate) struct Friends {
     pub all: Vec<Friend>,
     pub input: TextInput,
     pub scroll: usize,
-    /// Typed, and a friend once the server says that hero is on.
+    /// Typed, and a friend once the server says that there is such a hero.
     wanted: Option<String>,
     asked: f64,
     file: Option<PathBuf>,
@@ -97,6 +97,11 @@ impl Friends {
         self.all.iter().any(|f| f.name.eq_ignore_ascii_case(name))
     }
 
+    pub fn remove(&mut self, name: &str) {
+        self.all.retain(|f| f.name != name);
+        self.save();
+    }
+
     /// Those on first, then by name.
     fn sort(&mut self) {
         self.all
@@ -144,11 +149,11 @@ impl Ui {
             .is_some_and(|n| n.eq_ignore_ascii_case(&d.name))
         {
             friends.wanted = None;
-            if d.online {
+            if d.known {
                 friends.input.clear();
-                self.befriend(d.name.clone(), Some(true), d.level, d.body, d.face);
+                self.befriend(d.name.clone(), Some(d.online), d.level, d.body, d.face);
             } else {
-                let line = net::Line::new("whisper_offline");
+                let line = net::Line::new("whisper_unknown");
                 self.notice(line.with(net::Arg::Name(d.name.clone())));
             }
             return;
@@ -205,7 +210,7 @@ impl Ui {
         friends.save();
     }
 
-    /// Asks the server for the hero typed: only one who is on can be told from a wrong name.
+    /// Asks the server for the hero typed.
     pub(super) fn add_typed_friend(&mut self) {
         let name = self.pm.friends.input.text.trim().to_string();
         if name.is_empty() {
@@ -225,10 +230,8 @@ impl Ui {
         if key == "2002-add" {
             self.add_typed_friend();
         } else if let Some(i) = index::<usize>(key, "friend-out ") {
-            if i < self.pm.friends.all.len() {
-                self.pm.friends.all.remove(i);
-                self.pm.friends.save();
-            }
+            let friend = self.pm.friends.all.get(i).map(|f| f.name.clone());
+            self.pm.removing = friend.map(Removing::Friend);
         } else if let Some(i) = index::<usize>(key, "friend-in ") {
             if let Some(s) = self.pm.sessions.get(i) {
                 let (name, level) = (s.name.clone(), s.level.unwrap_or(0));
@@ -295,6 +298,10 @@ impl Ui {
         let focused = self.chat_focus == ChatFocus::Friend;
         let input = &self.pm.friends.input;
         self.type_field(pen, (field, FIELD_SIZE), true, input, focused);
+        if input.text.is_empty() && !focused {
+            let at = field + Vec2::new(4.0, ((FIELD_SIZE.y - PX) / 2.0).floor());
+            pen.text(&self.font, data::text("pm_name"), at, PX, subclass::GREY);
+        }
         let place = (home + ADD_AT, ADD_SIZE);
         let word = data::text("pm_add");
         self.word_button(pen, "2002-add", place, word, Look::Up);
@@ -394,6 +401,7 @@ mod tests {
             id: 7,
             name: name.into(),
             online,
+            known: online,
             level: 90,
             body: 1,
             face: 201,
@@ -420,6 +428,7 @@ mod tests {
         assert_eq!(ui.chat_messages.len(), before + 1);
 
         assert!(ui.friends_activate("friend-out 0"));
+        ui.remove_asked();
         assert!(ui.pm.friends.all.is_empty());
     }
 

@@ -28,6 +28,8 @@ pub enum Action {
     Play,
     Retry,
     Repair,
+    /// Opens the page a new launcher is on.
+    Get,
     Language,
 }
 
@@ -57,6 +59,7 @@ fn word(action: Action) -> &'static str {
         Action::Play => data::text("launcher_play"),
         Action::Retry => data::text("launcher_retry"),
         Action::Repair => data::text("launcher_repair"),
+        Action::Get => data::text("launcher_get"),
         Action::Language => data::lang().name(),
     }
 }

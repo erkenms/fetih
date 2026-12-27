@@ -364,6 +364,12 @@ impl Lobby {
         )?)
     }
 
+    /// The hero is to be deleted, or stays after all.
+    pub fn leave(&mut self, name: &str, leaves: bool) -> Result<()> {
+        let name = name.into();
+        Ok(net::send(&mut self.stream, &Up::Leave { name, leaves })?)
+    }
+
     fn choose(mut self, msg: Up) -> Result<std::result::Result<Entered, (Self, String)>> {
         net::send(&mut self.stream, &msg)?;
         Ok(match net::recv(&mut self.reader)? {
@@ -1183,9 +1189,13 @@ impl Game {
             Down::ArenaScore(score) => self.ui.arena.score(score),
             Down::ArenaResult {
                 won,
+                drawn,
                 points,
                 change,
-            } => self.ui.arena.result(won, points, change),
+            } => {
+                let won = (!drawn).then_some(won);
+                self.ui.arena.result(won, points, change);
+            }
             Down::Donated(id, total) => {
                 if let Some(peer) = o.peer_mut(id) {
                     peer.donated = total;
@@ -1232,6 +1242,7 @@ impl Game {
             }
             Down::BankOpen(bank) => self.ui.open_bank(bank),
             Down::BankUpdate { by, bank } => self.ui.update_bank(bank, by == o.id),
+            Down::BankLocks(slots) => self.ui.bank_locks = slots,
             Down::BankClose => self.ui.close_bank(),
             Down::BoothOpen(view) => {
                 if view.mine
@@ -1419,6 +1430,11 @@ impl Game {
                             self.ui.whisper_lost(name);
                         }
                     }
+                    "whisper_unknown" => {
+                        if let [net::Arg::Name(name)] = &line.with[..] {
+                            self.ui.whisper_unknown(name);
+                        }
+                    }
                     _ => {}
                 }
                 self.ui.refuse(line.clone());
@@ -1454,6 +1470,11 @@ impl Game {
                 stack,
                 revision,
             } => self.ui.trade_offered(slot, cell, stack, revision),
+            Down::TradeTaken {
+                mine,
+                cell,
+                revision,
+            } => self.ui.trade_taken(mine, cell, revision),
             Down::TradeSilver {
                 mine,
                 amount,
@@ -1531,6 +1552,8 @@ impl Game {
             Down::Vitals { hp, mp, level, exp } => {
                 if level > self.hero.level {
                     self.level_up(None, now);
+                    let number = net::Arg::Number(level);
+                    self.ui.notice(net::Line::new("level_reached").with(number));
                     let ready = |level| {
                         let carries = |item| self.ui.carries(item);
                         crate::ui::promotion_ready(self.hero.profession.0, level, carries)
@@ -2112,6 +2135,7 @@ impl Game {
             o.send(match act {
                 TradeAct::Reply(from, accept) => Up::TradeReply { from, accept },
                 TradeAct::Offer { slot, cell } => Up::TradeOffer { slot, cell },
+                TradeAct::Take(slot) => Up::TradeTake { slot },
                 TradeAct::Silver(amount) => Up::TradeSilver(amount),
                 TradeAct::Agree(revision) => Up::TradeAgree(revision),
                 TradeAct::Cancel => Up::TradeCancel,

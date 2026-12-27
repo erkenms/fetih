@@ -35,7 +35,8 @@ function addItem(name, [x, y, w, h], picture) {
     tip.hidden = false;
     const { width, height } = tip.getBoundingClientRect();
     const below = py + 42;
-    const top = below + height < innerHeight ? below : py - height - 12;
+    const foot = document.querySelector("footer").getBoundingClientRect().top;
+    const top = below + height < Math.min(innerHeight, foot) ? below : py - height - 12;
     tip.style.left = Math.max(1, Math.min(px, innerWidth - width - 12)) + "px";
     tip.style.top = Math.max(1, Math.min(top, innerHeight - height - 1)) + "px";
   }

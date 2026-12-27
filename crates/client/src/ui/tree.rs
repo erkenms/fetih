@@ -39,6 +39,7 @@ const FRAME_OFF: Vec2 = Vec2::new(1.0 / 64.0, 1.75 / 64.0);
 /// Clear of the status window on the left and the skill rows below.
 const LEFT: f32 = 215.0;
 const MARGIN: Vec2 = Vec2::new(15.0, 30.0);
+const MAP: f32 = 250.0;
 const BELOW: f32 = 140.0;
 const ZOOM: (f32, f32, f32) = (0.12, 0.5, 1.0);
 const PX: f32 = 13.0;
@@ -94,8 +95,9 @@ fn words(n: &data::Node) -> String {
     plain(&words)
 }
 
-/// Words as a search compares them: `Rapid Fire` finds RapidFire.
+/// Words as a search compares them: `Rapid Fire` finds RapidFire, `isabet` finds İsabet.
 fn plain(words: &str) -> String {
+    let words = words.replace(['İ', 'I', 'ı'], "i");
     words.to_lowercase().replace(' ', "")
 }
 
@@ -318,7 +320,9 @@ impl Ui {
 
     /// The window's place and size.
     fn tree_frame(&self) -> (Vec2, Vec2) {
-        let room = self.screen - Vec2::new(LEFT + MARGIN.x, MARGIN.y + BELOW);
+        // The minimap stays clear too, with the buttons beside it.
+        let right = if self.minimap_open { MAP } else { MARGIN.x };
+        let room = self.screen - Vec2::new(LEFT + right, MARGIN.y + BELOW);
         let size = room.min(WINDOW).max(Vec2::new(480.0, 320.0));
         let at = Vec2::new(LEFT + ((room.x - size.x) / 2.0).max(0.0), MARGIN.y);
         (at.round(), size.round())
@@ -753,8 +757,8 @@ impl Ui {
         let kinds: Vec<&str> = self.worn_items().map(|i| i.kind_key.as_str()).collect();
         let mut sums = std::collections::BTreeMap::<Gift, i32>::new();
         let mut keystones = Vec::new();
-        // A weapon's mastery while another is held: its name and what it would give.
-        let mut idle = Vec::new();
+        // Masteries of the weapons held, and of others: a name and what each gives or would.
+        let (mut active, mut idle) = (Vec::new(), Vec::new());
         for (key, &rank) in &t.0 {
             let Some(n) = tree().index(key).map(|i| &tree().nodes[i]) else {
                 continue;
@@ -767,6 +771,9 @@ impl Ui {
                 idle.push((n.name.clone(), gives.collect::<Vec<_>>()));
                 continue;
             }
+            if !n.weapons.is_empty() {
+                active.push(n.name.clone());
+            }
             for (g, v) in gives {
                 *sums.entry(g).or_default() += v;
             }
@@ -778,8 +785,11 @@ impl Ui {
                 .filter(|&(_, v)| v != 0)
                 .map(|(g, v)| (g.line(v), [0.86, 0.89, 0.96, 1.0])),
         );
+        let state = |name: &str, key| format!("{name}: {}", data::text(key));
+        lines
+            .extend((active.iter()).map(|name| (state(name, "tree_active"), [0.6, 0.9, 0.5, 1.0])));
         for (name, gives) in idle {
-            lines.push((name, [0.6, 0.53, 0.38, 1.0]));
+            lines.push((state(&name, "tree_inactive"), [0.6, 0.53, 0.38, 1.0]));
             lines.extend(
                 gives
                     .into_iter()
@@ -1083,11 +1093,15 @@ impl Ui {
         if let Some(i) = key
             .strip_prefix("tree-node ")
             .and_then(|i| i.parse::<usize>().ok())
-            && self.held_tree.lower(self.profession, i)
+            && self.held_tree.rank(i) > 0
         {
-            self.tree_acts
-                .push(TreeAct::Lower(tree().nodes[i].key.clone()));
-            self.sounds.push("sound/AddPoint.wav");
+            if self.held_tree.lower(self.profession, i) {
+                self.tree_acts
+                    .push(TreeAct::Lower(tree().nodes[i].key.clone()));
+                self.sounds.push("sound/AddPoint.wav");
+            } else {
+                self.refuse("tree_holds");
+            }
         }
         true
     }
@@ -1152,6 +1166,12 @@ impl Ui {
                 if !n.name.is_empty() {
                     lines.push(n.name.clone());
                 }
+                match n.kind {
+                    NodeKind::Notable => lines.push(data::text("tree_notable").into()),
+                    NodeKind::Keystone => lines.push(data::text("tree_keystone").into()),
+                    NodeKind::Mastery => lines.push(data::text("tree_mastery").into()),
+                    _ => {}
+                }
                 if n.ranks > 1 {
                     lines.push(
                         data::text("tree_rank")
@@ -1171,11 +1191,26 @@ impl Ui {
                         .filter_map(|w| data::try_text(&format!("kind_{w}")))
                         .collect();
                     lines.push(data::text("tree_weapons").replace("%s", &kinds.join(", ")));
+                    if rank > 0 {
+                        let worn = |i: &data::Item| n.weapons.contains(&i.kind_key);
+                        let key = match self.worn_items().any(worn) {
+                            true => "tree_active",
+                            false => "tree_inactive",
+                        };
+                        lines.push(data::text(key).into());
+                    }
                 }
             }
         }
         if !rules::tree::open_to(self.profession, i) && !matches!(n.kind, NodeKind::Start(_)) {
             lines.push(data::text("tree_owner").replace("%s", owner_name(n)));
+        }
+        if rank > 0 {
+            let key = match self.held_tree.clone().lower(self.profession, i) {
+                true => "tree_refund",
+                false => "tree_holds",
+            };
+            lines.push(data::text(key).into());
         }
         if cost > 1 {
             lines.push(data::text("tree_cost").replace("%s", &cost.to_string()));

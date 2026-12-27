@@ -5397,7 +5397,7 @@ about = "Use it to dye your hair white"
 
 [dragon_ball]
 name = "DragonBall"
-about = "Used to upgrade quality of items on the Forging interface."
+about = "A rare treasure that players trade. A shop pays silver for it."
 
 [emerald]
 name = "Emerald"
@@ -5405,15 +5405,15 @@ about = "[Lv.70 Promotion] This item is required to get promoted when you reach 
 
 [moon_box]
 name = "MoonBox"
-about = "Open to get a present. Required for promotion at Level 110."
+about = "Required for promotion at Level 110. Every monster king drops one."
 
 [super_tortoise_gem]
 name = "SuperTortoiseGem"
-about = "A required item to add blessed attributes."
+about = "Ethereal in the Market blesses your equipment with it."
 
 [meteor]
 name = "Meteor"
-about = "Used to upgrade level of items on the Forging interface."
+about = "Required for promotion at Level 100. Monsters from Level 40 up drop it. LoveStone in the Market takes 3 of them for a divorce."
 
 [silver_coins]
 name = "Silver"

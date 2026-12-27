@@ -137,12 +137,17 @@ impl Ui {
         let Some(sub) = self.subclass_ask.and_then(|i| subclasses().get(i)) else {
             return;
         };
-        let Some(cost) = self.raise_cost(sub) else {
+        let Some((cost, joined)) = self.raise_cost(sub).zip(self.subclasses.get(&sub.key)) else {
             return;
         };
         let ask = line(
             "subclass_raise_ask",
-            &[&data::number(self.subclasses.study), &data::number(cost)],
+            &[
+                &sub.name,
+                &(joined.level + 1).to_string(),
+                &data::number(cost),
+                &data::number(self.subclasses.study),
+            ],
         );
         self.confirm(pen, "0-594", &ask, ["452-ok", "452-cancel"]);
     }
@@ -152,14 +157,20 @@ impl Ui {
         sub.study_from(self.subclasses.get(&sub.key)?.level)
     }
 
-    /// The tip over an Upgrade button: what the next level takes.
+    /// The tip over an Upgrade or a Join button: what it takes.
     pub(super) fn subclass_tip(&self) -> Option<String> {
-        let i: usize = self
-            .hit(self.mouse)?
-            .strip_prefix("594-up ")?
-            .parse()
-            .ok()?;
-        self.raise_needs(subclasses().get(i)?)
+        let (key, i) = self.hit(self.mouse)?.split_once(' ')?;
+        let sub = || subclasses().get(i.parse::<usize>().ok()?);
+        match key {
+            "594-up" => self.raise_needs(sub()?),
+            "594-join" => Self::join_needs(sub()?),
+            _ => None,
+        }
+    }
+
+    fn join_needs(sub: &data::Subclass) -> Option<String> {
+        let cost = data::number(sub.study_from(0)?);
+        Some(line("subclass_join_needs", &[&cost]))
     }
 
     fn raise_needs(&self, sub: &data::Subclass) -> Option<String> {
@@ -174,7 +185,17 @@ impl Ui {
     /// The way to the master of the subclass whose Join was clicked.
     pub(super) fn subclass_join(&mut self, key: &str) -> Option<Goal> {
         let i: usize = key.strip_prefix("594-join ")?.parse().ok()?;
-        let master = data::get().npc(&subclasses().get(i)?.master)?;
+        let sub = subclasses()
+            .get(i)
+            .filter(|_| self.subclass_ask.is_none())?;
+        if sub
+            .study_from(0)
+            .is_some_and(|cost| self.subclasses.study < cost)
+        {
+            self.refuse(Self::join_needs(sub)?.as_str());
+            return None;
+        }
+        let master = data::get().npc(&sub.master)?;
         self.subclass = false;
         Some(Goal {
             map: master.place.map,
@@ -199,6 +220,8 @@ impl Ui {
                 }
             }
             "452-cancel" => self.subclass_ask = None,
+            // The question stays about what it names.
+            _ if self.subclass_ask.is_some() => return key.starts_with("594-"),
             _ => {
                 let Some(sub) = key
                     .strip_prefix("594-up ")
