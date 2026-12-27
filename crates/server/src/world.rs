@@ -740,6 +740,12 @@ impl Player {
             || self.booth_locks_bag(slot)
     }
 
+    /// The silver it may spend: all but what it offers.
+    fn purse(&self) -> u32 {
+        let offered = self.trade.as_ref().map_or(0, |t| t.silver);
+        self.hero.silver.saturating_sub(offered)
+    }
+
     fn spot_offered(&self, spot: net::Spot) -> bool {
         matches!(spot, net::Spot::Bag(slot) if self.is_offered(slot))
     }
@@ -1250,12 +1256,12 @@ impl World {
     /// Hero `id` pays `price` for what `edit` gives it, if it can.
     fn pay(&mut self, id: u32, price: u32, edit: impl FnOnce(&mut net::Hero)) -> bool {
         let p = &self.players[&id];
-        let Some(left) = p.hero.silver.checked_sub(price) else {
+        if p.purse() < price {
             p.notice(NO_SILVER);
             return false;
-        };
+        }
         self.edit_items(id, |hero| {
-            hero.silver = left;
+            hero.silver -= price;
             edit(hero);
             true
         })
@@ -2287,7 +2293,11 @@ impl World {
 
     fn donate(&mut self, id: u32, amount: u32) {
         let p = &self.players[&id];
-        if p.trade.is_some() || p.dead() {
+        if p.dead() {
+            return;
+        }
+        if p.trade.is_some() {
+            p.notice("trade_first");
             return;
         }
         if amount < net::MIN_DONATION {
@@ -3021,7 +3031,7 @@ impl World {
         if price == 0 {
             return;
         }
-        if p.hero.silver < price {
+        if p.purse() < price {
             p.notice(NO_SILVER);
             return;
         }
@@ -3038,11 +3048,11 @@ impl World {
             return;
         };
         let p = &self.players[&conn];
-        if p.dead()
-            || p.trade.is_some()
-            || npc.shop.is_empty()
-            || !npc.in_view(p.hero.map, p.cell())
-        {
+        if p.dead() || npc.shop.is_empty() || !npc.in_view(p.hero.map, p.cell()) {
+            return;
+        }
+        if p.trade.is_some() {
+            p.notice("trade_first");
             return;
         }
         let Some(stack @ [type_id, ..]) = p.hero.bag.get(slot).and_then(|s| *s) else {

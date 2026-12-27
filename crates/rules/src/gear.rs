@@ -918,7 +918,12 @@ impl Inventory {
     }
 
     /// The bag slot of the best arrows a hero may nock, when no arrows are worn.
-    fn arrow_slot(&self, profession: Profession, level: u32) -> Option<usize> {
+    fn arrow_slot(
+        &self,
+        profession: Profession,
+        level: u32,
+        kept: impl Fn(usize) -> bool,
+    ) -> Option<usize> {
         if self.worn(Gear::Left).is_some() {
             return None;
         }
@@ -926,7 +931,7 @@ impl Inventory {
             .iter()
             .enumerate()
             .filter_map(|(i, slot)| {
-                let stack = slot.filter(|s| is_arrow(s.id))?;
+                let stack = slot.filter(|s| is_arrow(s.id) && !kept(i))?;
                 let item = data::get().item(stack.id)?;
                 can_equip(profession, level, stack.id, Gear::Left)
                     .then_some((i, (item.level, stack.amount)))
@@ -935,18 +940,28 @@ impl Inventory {
             .map(|(slot, _)| slot)
     }
 
-    /// The arrows worn, or those that would be nocked.
-    pub fn available_arrows(&self, profession: Profession, level: u32) -> Option<Stack> {
+    /// The arrows worn, or those that would be nocked: none in a bag slot that is `kept`.
+    pub fn available_arrows(
+        &self,
+        profession: Profession,
+        level: u32,
+        kept: impl Fn(usize) -> bool,
+    ) -> Option<Stack> {
         self.arrows().or_else(|| {
-            self.arrow_slot(profession, level)
+            self.arrow_slot(profession, level, kept)
                 .and_then(|slot| self.bag[slot])
         })
     }
 
     /// Nocks the best arrows from the bag if none are worn, into the set holding the bow,
     /// and says what is worn.
-    pub fn ready_arrows(&mut self, profession: Profession, level: u32) -> Option<Stack> {
-        if let Some(slot) = self.arrow_slot(profession, level) {
+    pub fn ready_arrows(
+        &mut self,
+        profession: Profession,
+        level: u32,
+        kept: impl Fn(usize) -> bool,
+    ) -> Option<Stack> {
+        if let Some(slot) = self.arrow_slot(profession, level, kept) {
             let to = if self.worn_from_alt(Gear::Left) {
                 Spot::Alt(Gear::Left)
             } else {
