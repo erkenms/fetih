@@ -363,6 +363,9 @@ pub struct Hero {
     pub donated: u64,
     /// The day it last sent its free flower or kiss.
     pub gift_day: i64,
+    /// The map it came to the market from.
+    #[serde(skip)]
+    pub market_from: Option<MapId>,
     /// Unix milliseconds, or 0 when the timer is inactive.
     pub died_at: u64,
     pub shackled_until: u64,
@@ -387,6 +390,9 @@ pub struct Hero {
     pub tree: Tree,
 }
 
+/// How many days after its player asks a hero is deleted.
+pub const LEAVE_DAYS: u32 = 7;
+
 /// A hero as the hero select screen shows it.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Brief {
@@ -395,6 +401,8 @@ pub struct Brief {
     pub profession: u8,
     pub level: u32,
     pub look: Look,
+    /// In how many days it is deleted, if its player asked for that.
+    pub leaves: Option<u32>,
 }
 
 /// The client's chat channels, by index.
@@ -917,6 +925,12 @@ pub enum Up {
     /// After `Down::Roster`: the heroes on two platforms trade places, either one perhaps
     /// empty.
     SwapPlatforms(u8, u8),
+    /// After `Down::Roster`: a hero not in the world is to be deleted in `LEAVE_DAYS`, or stays
+    /// after all.
+    Leave {
+        name: String,
+        leaves: bool,
+    },
     /// The hero set off for `cell`: a step, or a jump's landing.
     Move {
         cell: Cell,

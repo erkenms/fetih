@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 18;
+const SCHEMA: i64 = 20;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -24,6 +24,8 @@ const STEPS: &[&str] = &[
     "DELETE FROM item WHERE type / 1000 IN (614, 616)",
     "ALTER TABLE ticket ADD COLUMN key BLOB NOT NULL DEFAULT X''",
     SHARE_BANKS,
+    "ALTER TABLE hero ADD COLUMN market_from TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE hero ADD COLUMN leaves INTEGER NOT NULL DEFAULT 0",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -153,7 +155,11 @@ CREATE TABLE hero (
     study INTEGER NOT NULL DEFAULT 0,
     -- Which of the hero select screen's platforms it stands on, from the left.
     platform INTEGER NOT NULL DEFAULT 0,
-    created INTEGER NOT NULL DEFAULT (unixepoch())
+    created INTEGER NOT NULL DEFAULT (unixepoch()),
+    -- The map it came to the market from.
+    market_from TEXT NOT NULL DEFAULT '',
+    -- When it is deleted, its player having asked for that; 0 if not.
+    leaves INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE item (
     hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
@@ -235,6 +241,11 @@ pub fn subclasses(list: &str, study: u64) -> net::Subclasses {
         })
         .collect();
     net::Subclasses { joined, study }
+}
+
+/// `name` with its case and its dotless i's put aside: two heroes' names differ in more.
+pub fn fold(name: &str) -> String {
+    name.replace(['İ', 'I', 'ı'], "i").to_lowercase()
 }
 
 pub fn item_id(id: u32) -> u32 {
