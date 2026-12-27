@@ -68,7 +68,7 @@ place = "desert"
 art = "d_antre01"
 revive = { map = "desert_city", at = [499, 650] }
 exits = [
-    { at = [312, 651], to = "desert_city", land = [85, 323] },
+    { at = [314, 649], to = "desert_city", land = [85, 323] },
 ]
 
 [[mystic_castle.music]]
