@@ -216,6 +216,7 @@ impl Fighter {
         };
         self.next_swing = due + gap;
         self.next_cast = self.next_cast.max(now + free);
+        self.status.invisible_until = 0.0;
     }
 
     /// Its steed charges, spending `vigor`.
@@ -248,6 +249,7 @@ impl Fighter {
     fn chanted(&mut self, now: f64, sort: u32, root: f64) {
         self.next_cast = now + next_cast_ms(sort, root);
         self.next_swing = self.next_swing.max(now + root);
+        self.status.invisible_until = 0.0;
     }
 
     pub fn new(now: f64) -> Self {
@@ -587,6 +589,7 @@ impl World {
                         .players
                         .get(&q)
                         .is_some_and(|q| q.hurtable(now) && q.hero.map == p.hero.map)
+                    && !self.players[&q].unseen.contains(&by)
                     && self.pk_allows(by, q, now)
             }
         }
@@ -725,7 +728,11 @@ impl World {
                 return None;
             }
             let q = self.players.get(&id)?;
-            if !q.hurtable(now) || q.hero.map != map || !self.pk_allows_players(p, q, now) {
+            if !q.hurtable(now)
+                || q.unseen.contains(&by)
+                || q.hero.map != map
+                || !self.pk_allows_players(p, q, now)
+            {
                 return None;
             }
             let cell = q.cell().as_vec2();
@@ -1992,6 +1999,7 @@ impl World {
         p.gesture = 0;
         p.fight.swung(now, gap, free);
         self.expose(id, now);
+        self.sight(id, now);
         if no_crop {
             self.dismount(id, rules::gear::FOUGHT_OFF_MS);
         }
@@ -2111,6 +2119,7 @@ impl World {
         let p = self.player(id);
         p.gesture = 0;
         p.fight.next_swing = now + FATAL_STRIKE_GAP_MS;
+        p.fight.status.invisible_until = 0.0;
         p.fight
             .struck
             .retain(|&(t, at)| t != target && now < at + FATAL_STRIKE_AGAIN_MS);
@@ -2549,6 +2558,7 @@ impl World {
             });
             st.epic = rules::gear::epic_family(skill_id);
         }
+        self.sight(id, now);
         self.tell_watchers(id, cast_told(id, skill_id, level, aim));
         self.refresh_look(id);
         let mut spell = Spell::new(id, skill_id, level, aim, cell);
@@ -2833,6 +2843,7 @@ impl World {
         let p = self.player(id);
         p.start_cooldown(skill_id, s, rank, now);
         self.expose(id, now);
+        self.sight(id, now);
         self.tell_watchers(id, cast_told(id, skill_id, level, aim));
         for q in scared {
             let target = &self.players[&q];
@@ -2937,6 +2948,7 @@ impl World {
         }
         let no_crop = p.worn().crop().is_none();
         self.player(id).pay_for(skill_id, s, rank, now);
+        self.sight(id, now);
         if no_crop {
             self.dismount(id, rules::gear::FOUGHT_OFF_MS);
         }
