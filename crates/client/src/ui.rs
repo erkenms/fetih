@@ -420,7 +420,11 @@ fn stack_name(stack: Stack) -> String {
     let name = data::get().item(stack.id).map_or("", |i| &i.name);
     let quality = quality(stack.id).map_or(String::new(), |(q, ..)| format!("{q} "));
     let mark = if stack.bound { "(B)" } else { "" };
-    format!("{quality}{name}{mark}")
+    let count = match stack.amount {
+        n @ 2.. if is_arrow(stack.id) => format!(" x{n}"),
+        _ => String::new(),
+    };
+    format!("{quality}{name}{mark}{count}")
 }
 
 /// Quality name, tip colour (`CItem::GetTipNameColor`), and slot animation (`CItem::GetActType`).
@@ -4327,19 +4331,24 @@ impl Ui {
     pub fn chat_text(&mut self, s: &str) {
         let digits_only = matches!(
             self.chat_focus,
-            ChatFocus::TradeSilver
-                | ChatFocus::BankSilver
-                | ChatFocus::BoothPrice
-                | ChatFocus::Donation
+            ChatFocus::TradeSilver | ChatFocus::BankSilver | ChatFocus::Donation
         );
-        let said = matches!(self.chat_focus, ChatFocus::Message | ChatFocus::Whisper(_));
+        let priced = self.chat_focus == ChatFocus::BoothPrice;
+        let said = match self.chat_focus {
+            ChatFocus::Message | ChatFocus::Whisper(_) => Some(CHAT_MSG_LIMIT),
+            ChatFocus::BoothHawk => Some(net::BOOTH_HAWK_LIMIT),
+            _ => None,
+        };
         if let Some(input) = self.active_input() {
             if digits_only {
                 input.insert(&s.chars().filter(char::is_ascii_digit).collect::<String>());
-            } else if !input.insert(s) && said {
-                self.refuse(
-                    net::Line::new("chat_cut").with(net::Arg::Number(CHAT_MSG_LIMIT as u32)),
-                );
+            } else if priced {
+                let silver = |c: &char| c.is_ascii_digit() || ".,kmbKMB".contains(*c);
+                input.insert(&s.chars().filter(silver).collect::<String>());
+            } else if !input.insert(s)
+                && let Some(limit) = said
+            {
+                self.refuse(net::Line::new("chat_cut").with(net::Arg::Number(limit as u32)));
             }
         }
     }
