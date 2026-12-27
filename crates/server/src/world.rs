@@ -593,8 +593,6 @@ struct Player {
     npcs: IdSet,
     ground: IdSet,
     talking_npc: Option<u32>,
-    /// The map this hero came to the market from, so MarketController can send it back.
-    market_from: Option<MapId>,
     displaced_until: f64,
     /// When it last moved, and how far ahead of time it may move again (ms).
     moved_at: f64,
@@ -947,6 +945,9 @@ impl World {
                 if now >= next_save {
                     next_save = now + SAVE_MS;
                     self.save_all();
+                    if let Err(e) = self.delete_left() {
+                        eprintln!("deleting heroes: {e:#}");
+                    }
                 }
                 if crate::STOP.load(Ordering::Relaxed) {
                     self.save_all();
@@ -1318,7 +1319,6 @@ impl World {
             npcs: IdSet::default(),
             ground: IdSet::default(),
             talking_npc: None,
-            market_from: None,
             displaced_until: 0.0,
             moved_at: self.now(),
             move_savings: MOVE_SAVINGS_MS,
@@ -1470,6 +1470,27 @@ impl World {
         for id in dirty {
             self.player(id).dirty = false;
         }
+    }
+
+    /// Heroes whose players had them deleted are gone.
+    fn delete_left(&mut self) -> Result<()> {
+        let names = self.db.delete_left()?;
+        if names.is_empty() {
+            return Ok(());
+        }
+        for name in &names {
+            eprintln!("{name} is deleted");
+            self.luck.remove(name);
+            self.vigor.remove(name);
+            self.waits.remove(name);
+            self.arena.forget(name);
+            for id in self.heroes_where(|p| p.hero.spouse.as_ref() == Some(name)) {
+                self.wed(id, None);
+            }
+        }
+        self.donors = self.db.donors()?;
+        self.gifts = gift::Board::load(&self.db, self.gifts.day)?;
+        Ok(())
     }
 
     fn save_player(db: &mut Db, p: &mut Player) {
@@ -2701,7 +2722,7 @@ impl World {
         p.ground.clear();
         p.displaced_until = 0.0;
         if map.key() != "market" {
-            p.market_from = None;
+            p.hero.market_from = None;
         }
         Self::close_npc(&self.npcs, self.players.get_mut(&id).unwrap());
         self.tell_map(&self.players[&id]);
@@ -2746,6 +2767,7 @@ impl World {
                 let from = p.hero.map;
                 let (map, cell) = if self.npcs[&npc_id].key == "market_controller" {
                     let back = p
+                        .hero
                         .market_from
                         .and_then(|city| self.map_revives.get(&city).copied().flatten())
                         .unwrap_or_else(|| self.home());
@@ -2754,6 +2776,7 @@ impl World {
                     (map, cell)
                 };
                 let Some(to) = self.nearest_walkable(map, IVec2::from_array(cell)) else {
+                    self.players[&conn].notice("no_way_there");
                     return;
                 };
                 let to = self.open_cell(conn, map, to, ARRIVAL);
@@ -2761,7 +2784,7 @@ impl World {
                     return;
                 }
                 if map.key() == "market" && from.key() != "market" {
-                    self.player(conn).market_from = Some(from);
+                    self.player(conn).hero.market_from = Some(from);
                 }
                 self.send_to(conn, map, to.to_array());
             }
@@ -3075,7 +3098,11 @@ impl World {
             return;
         }
         match msg {
-            Up::Login { .. } | Up::Enter { .. } | Up::Create { .. } | Up::SwapPlatforms(..) => {}
+            Up::Login { .. }
+            | Up::Enter { .. }
+            | Up::Create { .. }
+            | Up::SwapPlatforms(..)
+            | Up::Leave { .. } => {}
             Up::Ping => self.players[&conn].tell(Down::Pong),
             Up::Move { cell, step } => {
                 let now = self.now();

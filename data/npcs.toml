@@ -25,11 +25,10 @@ face = 1
 fare = 100
 text = ["conductor_offer"]
 destinations = [
-    { text = "to_phoenix_castle", map = "twin_city", at = [958, 555] },
-    { text = "to_desert_city", map = "twin_city", at = [69, 473] },
-    { text = "to_ape_mountain", map = "twin_city", at = [555, 957] },
-    { text = "to_bird_island", map = "twin_city", at = [232, 190] },
-    { text = "to_mine_cave", map = "twin_city", at = [53, 399] },
+    { text = "to_phoenix_castle", map = "twin_city", at = [807, 523] },
+    { text = "to_desert_city", map = "twin_city", at = [68, 351] },
+    { text = "to_ape_mountain", map = "twin_city", at = [524, 807] },
+    { text = "to_bird_island", map = "twin_city", at = [526, 330] },
     { text = "to_market", map = "market", at = [211, 196] },
 ]
 leave = "passing_by"
@@ -72,7 +71,7 @@ face = 1
 fare = 100
 text = ["conductor_far"]
 destinations = [
-    { text = "to_twin_city", map = "ape_city", at = [381, 21] },
+    { text = "to_twin_city", map = "ape_city", at = [381, 11] },
     { text = "to_market", map = "market", at = [211, 196] },
 ]
 leave = "passing_by"

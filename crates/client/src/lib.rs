@@ -7546,6 +7546,13 @@ impl Front {
                     eprintln!("moving a hero: {e:#}");
                 }
             }
+            Select(Leave(name, leaves)) => {
+                if let Some(lobby) = &mut self.lobby
+                    && let Err(e) = lobby.leave(&name, leaves)
+                {
+                    eprintln!("deleting a hero: {e:#}");
+                }
+            }
             Create(create::Outcome::Make {
                 name,
                 profession,
@@ -8931,6 +8938,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
         .unwrap();
         let _: net::Up = net::recv(&mut r).unwrap();
         let brief = net::Brief {
+            leaves: None,
             online: false,
             name: "Hero".into(),
             profession: 100,
@@ -8951,6 +8959,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             alt_pos: Vec::new(),
             donated: 0,
             gift_day: 0,
+            market_from: None,
             bank: Default::default(),
             name: "Hero".into(),
             role: net::Role::GameMaster,

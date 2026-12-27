@@ -364,6 +364,12 @@ impl Lobby {
         )?)
     }
 
+    /// The hero is to be deleted, or stays after all.
+    pub fn leave(&mut self, name: &str, leaves: bool) -> Result<()> {
+        let name = name.into();
+        Ok(net::send(&mut self.stream, &Up::Leave { name, leaves })?)
+    }
+
     fn choose(mut self, msg: Up) -> Result<std::result::Result<Entered, (Self, String)>> {
         net::send(&mut self.stream, &msg)?;
         Ok(match net::recv(&mut self.reader)? {

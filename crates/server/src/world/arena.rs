@@ -124,6 +124,12 @@ pub(super) struct Arena {
 }
 
 impl Arena {
+    pub(super) fn forget(&mut self, name: &str) {
+        for records in &mut self.records {
+            records.remove(name);
+        }
+    }
+
     pub(super) fn load(rows: Vec<(Mode, String, Record)>, now: f64) -> Self {
         let mut records = [HashMap::new(), HashMap::new()];
         // Days end for all at once, so the latest is everyone's.
@@ -703,7 +709,7 @@ impl World {
                     cell: p.hero.cell,
                     hp: p.hero.hp,
                     mp: p.hero.mp,
-                    market_from: p.market_from,
+                    market_from: p.hero.market_from,
                 });
                 let cell = self.open_cell(id, map(), STARTS[side], SPREAD).to_array();
                 self.send_to(id, map(), cell);
@@ -739,7 +745,7 @@ impl World {
             .to_array();
         let dead = self.players[&id].dead();
         self.send_to(id, bout.map, cell);
-        self.player(id).market_from = bout.market_from;
+        self.player(id).hero.market_from = bout.market_from;
         if dead {
             self.rise(id, now);
         }

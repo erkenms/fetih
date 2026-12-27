@@ -468,10 +468,14 @@ impl Creation {
             }
             _ if typing && self.name.edit_key(key) => self.note.clear(),
             _ if typing => {
-                let typed = letters(text.unwrap_or_default());
+                let text = text.unwrap_or_default();
+                let typed = letters(text);
                 if !typed.is_empty() {
                     self.name.insert(&typed);
                     self.note.clear();
+                }
+                if typed != text && !text.contains(char::is_control) {
+                    self.note = "name_rules".into();
                 }
             }
             _ => {}
