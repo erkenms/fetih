@@ -124,6 +124,12 @@ pub(super) struct Arena {
 }
 
 impl Arena {
+    pub(super) fn forget(&mut self, name: &str) {
+        for records in &mut self.records {
+            records.remove(name);
+        }
+    }
+
     pub(super) fn load(rows: Vec<(Mode, String, Record)>, now: f64) -> Self {
         let mut records = [HashMap::new(), HashMap::new()];
         // Days end for all at once, so the latest is everyone's.

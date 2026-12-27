@@ -972,6 +972,9 @@ impl World {
                 if now >= next_save {
                     next_save = now + SAVE_MS;
                     self.save_all();
+                    if let Err(e) = self.delete_left() {
+                        eprintln!("deleting heroes: {e:#}");
+                    }
                 }
                 if crate::STOP.load(Ordering::Relaxed) {
                     self.save_all();
@@ -1512,6 +1515,27 @@ impl World {
         for id in dirty {
             self.player(id).dirty = false;
         }
+    }
+
+    /// Heroes whose players had them deleted are gone.
+    fn delete_left(&mut self) -> Result<()> {
+        let names = self.db.delete_left()?;
+        if names.is_empty() {
+            return Ok(());
+        }
+        for name in &names {
+            eprintln!("{name} is deleted");
+            self.luck.remove(name);
+            self.vigor.remove(name);
+            self.waits.remove(name);
+            self.arena.forget(name);
+            for id in self.heroes_where(|p| p.hero.spouse.as_ref() == Some(name)) {
+                self.wed(id, None);
+            }
+        }
+        self.donors = self.db.donors()?;
+        self.gifts = gift::Board::load(&self.db, self.gifts.day)?;
+        Ok(())
     }
 
     fn save_player(db: &mut Db, p: &mut Player) {
@@ -3146,7 +3170,11 @@ impl World {
             return;
         }
         match msg {
-            Up::Login { .. } | Up::Enter { .. } | Up::Create { .. } | Up::SwapPlatforms(..) => {}
+            Up::Login { .. }
+            | Up::Enter { .. }
+            | Up::Create { .. }
+            | Up::SwapPlatforms(..)
+            | Up::Leave { .. } => {}
             Up::Ping => self.players[&conn].tell(Down::Pong),
             Up::Move { cell, step } => {
                 let now = self.now();
