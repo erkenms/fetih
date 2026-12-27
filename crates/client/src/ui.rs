@@ -2896,6 +2896,13 @@ impl Ui {
             .inv
             .swap(hero.profession, hero.level, hero.body, from, to);
         if swapped {
+            // Another of its kind may lie there now.
+            if [from, to]
+                .iter()
+                .any(|s| matches!(s, Spot::Bag(i) if self.blessing(*i)))
+            {
+                self.bless_empty();
+            }
             let sets = [
                 (before[0], self.inv.worn, &mut self.worn_pos),
                 (before[1], self.inv.alt, &mut self.alt_pos),
