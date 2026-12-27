@@ -3409,13 +3409,21 @@ impl Ui {
         at.x < hi.x && lo.x < at.x + size.x && at.y < hi.y && lo.y < at.y + size.y
     }
 
-    /// A row at `offset`, kept on the screen.
+    /// A row at `offset`, kept on the screen and its grip out from under the life orb. The mana
+    /// orb never reaches one.
     fn on_screen(&self, group: &str, offset: Vec2) -> Vec2 {
         let (home, size) = (self.row_home(group), self.size(&format!("0-{group}")));
-        offset.clamp(
-            -home,
-            (self.screen - home - size - Vec2::Y * XP_BAR_HEIGHT).max(-home),
-        )
+        let most = (self.screen - home - size - Vec2::Y * XP_BAR_HEIGHT).max(-home);
+        let offset = offset.clamp(-home, most);
+        let orb = Vec2::new(kit::ORB_SHOWN.x, self.screen.y - kit::ORB_SHOWN.y);
+        let (beside, over) = (orb.x - home.x, orb.y - size.y - home.y);
+        if offset == Vec2::ZERO || offset.x >= beside || offset.y <= over {
+            offset
+        } else if beside <= most.x && beside - offset.x <= offset.y - over {
+            Vec2::new(beside, offset.y)
+        } else {
+            Vec2::new(offset.x, over)
+        }
     }
 
     /// Where a row (`group`, one of `ROWS`) at `offset` docks, if it's that near: over or under
@@ -3532,7 +3540,20 @@ impl Ui {
             .clamp(0.0, (self.screen.x - size.x).max(0.0));
         let up = slot.y >= size.y;
         let y = slot.y + if up { 1.0 - size.y } else { slot_size.y - 1.0 };
-        let at = Vec2::new(x, y);
+        let mut at = Vec2::new(x, y);
+        // Clear of the buttons, the orbs and the magnifying glass over the slot.
+        let covers = |at: Vec2| {
+            let under = |(key, a, s, _): &&(String, Vec2, Vec2, bool)| {
+                let fixed = key == "0-orb" || key == view::BTN_KEY || key == "ride";
+                (fixed || MENU.iter().any(|(k, _)| k == key))
+                    && at.cmplt(a + s).all()
+                    && a.cmplt(at + size - 1.0).all()
+            };
+            self.hot.iter().find(under).map(|(_, a, ..)| a.y)
+        };
+        while up && let Some(top) = covers(at).filter(|top| *top >= size.y) {
+            at.y = top - size.y;
+        }
         pen.fill(at, size, kit::WELL);
         pen.outline(at, size, kit::BRASS_DARK);
         self.touch("chooser", at, size, false);
@@ -4095,6 +4116,9 @@ impl Ui {
         }
 
         if let Some(at) = self.at("357-1198") {
+            let size = self.size("357-1198");
+            let track = Vec2::new(size.x, CHAT_SLIDER + size.y);
+            pen.fill(at, track, [0.0, 0.01, 0.03, 0.5]);
             let at = at + Vec2::new(0.0, self.chat_slider);
             self.pic_of(pen, "slider0", 0, at);
             self.touch("357-1198", at, self.size("357-1198"), false);
@@ -6877,7 +6901,9 @@ impl Ui {
                 (_, Some("booth-reopen")) => says("booth_tip_open", ""),
                 (_, Some("booth-quit")) => says("booth_tip_end", ""),
                 (_, Some("0-exp")) => {
-                    says("tip_exp", &data::percent((hero.exp_ratio() * 100.0) as u32))
+                    let level = data::text("select_level").replace("%s", &hero.level.to_string());
+                    let gained = data::percent((hero.exp_ratio() * 100.0) as u32);
+                    Some(vec![level, data::text("tip_exp").replace("%s", &gained)])
                 }
                 (_, Some("vigor")) => {
                     let vigor = hero.vigor_shown.round() as u32;
@@ -7320,6 +7346,7 @@ impl Ui {
             && self.hit(self.mouse) == down.as_deref()
         {
             self.chooser = (self.chooser != Some(k)).then_some(k);
+            (self.bar.chooser, self.pk_open) = (None, false);
             return Hit::Click;
         }
         if let Some(cell) = down.as_deref().and_then(|d| index(d, "bag ")) {
@@ -7688,7 +7715,10 @@ impl Ui {
             "173-1180" => drop(self.leave_npc()),
             "173-1549" => self.submit_npc_input(),
             "130-1503" => return self.toggle_status(),
-            "130-1006" => self.pk_open = !self.pk_open,
+            "130-1006" => {
+                self.pk_open = !self.pk_open;
+                (self.chooser, self.bar.chooser) = (None, None);
+            }
             "130-1024" => self.toggle_contacts(),
             "191-0" | "191-1" | "191-2" | "191-3" => {
                 self.pk_open = false;
