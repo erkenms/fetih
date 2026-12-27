@@ -978,6 +978,11 @@ pub enum Up {
     },
     TradeAgree(u64),
     TradeCancel,
+    /// Answers hero `from`, who asked for a trade.
+    TradeReply {
+        from: u32,
+        accept: bool,
+    },
     /// Moves what is in one place to another, swapping.
     Swap {
         from: Spot,
@@ -1377,6 +1382,8 @@ pub enum Down {
     },
     /// Hero `id` asks to trade.
     TradeAsked(u32),
+    /// This hero no longer asks.
+    TradeAskGone(u32),
     /// Hero `info`'s worn equipment.
     PeerEquip(PeerEquip),
     /// A trade with another hero begins.

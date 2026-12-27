@@ -1436,6 +1436,7 @@ impl Game {
                 self.sound.play(&self.vfs, "sound/drum2.wav");
             }
             Down::Revived(id) if id == o.id => self.revive(now),
+            Down::TradeAskGone(id) => self.ui.trade_request_gone(id),
             Down::TradeAsked(id) => {
                 if let Some(p) = o.peer_mut(id) {
                     self.ui.trade_request(id, p.name.clone());
@@ -2114,7 +2115,7 @@ impl Game {
         }
         for act in trade {
             o.send(match act {
-                TradeAct::Accept(hero) => Up::TradeAsk { hero },
+                TradeAct::Reply(from, accept) => Up::TradeReply { from, accept },
                 TradeAct::Offer { slot, cell } => Up::TradeOffer { slot, cell },
                 TradeAct::Take(slot) => Up::TradeTake { slot },
                 TradeAct::Silver(amount) => Up::TradeSilver(amount),
