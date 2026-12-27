@@ -53,7 +53,13 @@ The distance between Now and Want is the work.
 
 "Iterate" (or "ilerlet") means: make the game one step better, alone, from start to finish. Ask nobody. In a loop, begin again when a step is done, for as long as you are allowed. There is always a next step.
 
-Several agents may work at once in this repository, each in a worktree of its own. A branch is how you say "I have this one", so make it first, with a name that tells the work. All worktrees see it at once.
+Several agents may work at once in this repository, each in a worktree of its own. A branch is how you say "I have this one", and all worktrees see it at once. Make it before anything else, named by the key in brackets in `next.md` and without your own name:
+
+```
+git switch -c loop/KEY main && git config branch.loop/KEY.description "claude"
+```
+
+If git says that the branch exists, another was quicker: choose again. The description says who works there, for the review. Work without a key gets a short plain one; look first whether an open branch already means the same. Once merged, delete the branch.
 
 - Choose work in other files than the open branches change (`git diff --stat main...BRANCH`). If all of it overlaps, review, or look at a row of "Looked at".
 - Keep steps small and merge the same day. Take in `main` before the review and again before the merge.
@@ -67,7 +73,7 @@ Several agents may work at once in this repository, each in a worktree of its ow
    - the first item of `next.md` that nobody has a branch for, or your own better idea in its place;
    - when nothing waits: the oldest row again.
 4. **Think wider than the item.** Ask first: does this still serve the purpose? If there is a better way, take it and rewrite the page. You may study how other games solved it and what players say. If an item is a bad idea, remove it and say why: that is a good step too.
-5. **Make it**, on a branch named after you (`claude/…`, `codex/…`). Change the pages in the same branch as the game. A step is finished work that can go to `main` alone. A big idea is a page first, then several steps in `next.md`.
+5. **Make it**, and change the pages in the same branch as the game. A step is finished work that can go to `main` alone. A big idea is a page first, then several steps in `next.md`.
 6. **Prove it.** Play it with a scripted hero and look at pictures or frames. Measure what the page promises. "It builds" is not proof.
 7. **Write it down.** Add to `log.md` what changed for a player, why, how you know and what you did not check. Put what you found on the way in `next.md`, and today's date in "Looked at".
 8. **Have it reviewed**, then merge it to `main`.
