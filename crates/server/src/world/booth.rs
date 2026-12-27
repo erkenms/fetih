@@ -365,6 +365,7 @@ impl World {
         }
         let sold = |e: &BoothEntry| e.cell == cell && e.stack == stack && e.price == price;
         let Some(&entry) = booth.items.iter().find(|e| sold(e)) else {
+            buyer.notice("booth_changed");
             return;
         };
         if slot_get(&owner.hero, entry.source) != Some(stack) {
