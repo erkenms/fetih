@@ -126,6 +126,8 @@ pub(crate) struct PmLine {
     pub time: String,
     /// Whoever it was for wasn't there to hear it.
     pub lost: bool,
+    /// Client-side sequence for outgoing whispers sent this session (0 for others).
+    pub seq: u32,
 }
 
 /// Lines said, as they stand in a window of theirs.
@@ -153,10 +155,39 @@ impl Log {
         self.rows = None;
     }
 
-    /// Marks the last line `me` said as lost.
-    fn lose(&mut self, me: &str) {
-        let said = |l: &&mut PmLine| l.sender == me && !l.lost;
-        if let Some(line) = self.lines.iter_mut().rev().find(said) {
+    /// Marks the line with `seq` (or the last non-lost line `me` said if `seq == 0`) as lost.
+    /// Returns the marked line and how many identical `(time, sender, target, body)` lines follow
+    /// it, so the saved log file marks the exact same entry.
+    fn lose(&mut self, me: &str, seq: u32) -> Option<(PmLine, usize)> {
+        let idx = if seq != 0 {
+            self.lines.iter().rposition(|l| l.seq == seq && !l.lost)
+        } else {
+            self.lines.iter().rposition(|l| l.sender == me && !l.lost)
+        }?;
+        self.lines[idx].lost = true;
+        self.rows = None;
+        let line = self.lines[idx].clone();
+        let after = self.lines[idx + 1..]
+            .iter()
+            .filter(|l| {
+                l.time == line.time
+                    && l.sender == line.sender
+                    && l.target == line.target
+                    && l.body == line.body
+            })
+            .count();
+        Some((line, after))
+    }
+
+    /// Marks the `skip`-th matching `(time, sender, target, body)` line from the end as lost.
+    fn lose_match(&mut self, target: &PmLine, skip: usize) {
+        let matching = self.lines.iter_mut().rev().filter(|l| {
+            l.time == target.time
+                && l.sender == target.sender
+                && l.target == target.target
+                && l.body == target.body
+        });
+        if let Some(line) = matching.skip(skip).next() {
             line.lost = true;
             self.rows = None;
         }
@@ -205,6 +236,7 @@ pub(crate) enum Removing {
 pub(crate) struct PmUi {
     pub sessions: Vec<PmSession>,
     next_seq: u64,
+    next_send_seq: u32,
     saved_pos: HashMap<String, Vec2>,
     pub all_hidden: bool,
     pub moving: Option<usize>,
@@ -241,6 +273,7 @@ impl PmUi {
         Self {
             sessions: Vec::new(),
             next_seq: 0,
+            next_send_seq: 0,
             saved_pos: HashMap::new(),
             all_hidden: false,
             moving: None,
@@ -338,6 +371,7 @@ impl PmUi {
                 target: parts.next()?,
                 body: parts.next()?,
                 lost: parts.next().is_some(),
+                seq: 0,
             })
         };
         text.lines().filter_map(read).collect()
@@ -392,6 +426,11 @@ impl PmUi {
     fn bump_seq(&mut self) -> u64 {
         self.next_seq += 1;
         self.next_seq
+    }
+
+    fn next_send_seq(&mut self) -> u32 {
+        self.next_send_seq = self.next_send_seq.wrapping_add(1).max(1);
+        self.next_send_seq
     }
 
     /// Indices into `sessions` sorted by most recent activity first (for dock and contact list).
@@ -532,13 +571,14 @@ impl Ui {
 
     /// Keeps what `sender` said to `target` in session `i`, in its file and in the history if
     /// that shows it.
-    fn record(&mut self, i: usize, sender: &str, target: &str, body: &str) {
+    fn record(&mut self, i: usize, sender: &str, target: &str, body: &str, seq: u32) {
         let line = PmLine {
             sender: sender.into(),
             target: target.into(),
             body: body.into(),
             time: now_stamp(),
             lost: false,
+            seq,
         };
         let pm = &mut self.pm;
         pm.append_log(&pm.sessions[i].name, &line);
@@ -584,7 +624,7 @@ impl Ui {
     pub(super) fn receive_whisper(&mut self, sender: &str, body: &str, level: Option<u32>) {
         let i = self.ensure_pm_session(sender, level, false);
         let me = self.me.clone();
-        self.record(i, sender, &me, body);
+        self.record(i, sender, &me, body, 0);
         let s = &mut self.pm.sessions[i];
         s.online = Some(true);
         s.unread |= !s.open;
@@ -593,11 +633,13 @@ impl Ui {
 
     /// Records a whisper sent from the main chat bar (`@name body`): stops unread flashing
     /// for `target`, keeps the session on the dock without popping open a closed window.
-    pub(super) fn record_chat_bar_whisper(&mut self, sender: &str, target: &str, body: &str) {
+    pub(super) fn record_chat_bar_whisper(&mut self, sender: &str, target: &str, body: &str) -> u32 {
         let i = self.ensure_pm_session(target, None, false);
         let target = self.pm.sessions[i].name.clone();
-        self.record(i, sender, &target, body);
+        let seq = self.pm.next_send_seq();
+        self.record(i, sender, &target, body, seq);
         self.pm.sessions[i].unread = false;
+        seq
     }
 
     /// Sends what is typed in PM window `i`.
@@ -619,15 +661,16 @@ impl Ui {
     /// Says `body` in PM session `i`.
     pub(super) fn whisper(&mut self, i: usize, body: String) {
         let seq = self.pm.bump_seq();
+        let send_seq = self.pm.next_send_seq();
         let w = &mut self.pm.sessions[i];
         (w.log.scroll, w.unread, w.seq) = (0, false, seq);
         let (me, name) = (self.me.clone(), w.name.clone());
-        self.record(i, &me, &name, &body);
+        self.record(i, &me, &name, &body, send_seq);
         let index = CHANNELS
             .iter()
             .position(|(c, _)| *c == Channel::Whisper)
             .unwrap_or(1) as u8;
-        self.said.push((index, name.clone(), body.clone()));
+        self.said.push((index, name.clone(), body.clone(), send_seq));
         self.remember_whisper(&name);
         self.log(ChatMessage {
             channel: Channel::Whisper,
@@ -637,13 +680,25 @@ impl Ui {
         });
     }
 
-    /// The last whisper to `name` found no one there.
-    pub fn whisper_lost(&mut self, name: &str) {
-        let me = &self.me;
-        if let Some(i) = self.pm.with(name) {
-            self.pm.sessions[i].log.lose(me);
+    /// Outgoing whisper `seq` to `name` was not delivered.
+    pub fn whisper_lost(&mut self, name: &str, seq: u32) {
+        let me = self.me.clone();
+        let found = self
+            .pm
+            .with(name)
+            .and_then(|i| self.pm.sessions[i].log.lose(&me, seq));
+        if let Some((line, after)) = found {
+            self.pm.amend_log(name, |log| {
+                if seq != 0 && log.lose(&me, seq).is_some() {
+                    return;
+                }
+                log.lose_match(&line, after);
+            });
+        } else {
+            self.pm.amend_log(name, |log| {
+                log.lose(&me, seq);
+            });
         }
-        self.pm.amend_log(name, |log| log.lose(me));
     }
 
     /// There is no `name`: what was whispered to it goes back to be typed again, and nothing
@@ -654,7 +709,7 @@ impl Ui {
         let session = &self.pm.sessions[i];
         let said = session.log.lines.last().map(|l| l.body.clone());
         if session.log.lines.iter().any(|l| l.sender != self.me) {
-            return self.whisper_lost(name);
+            return self.whisper_lost(name, 0);
         }
         if let Some(said) = said.filter(|_| self.chat_input.text.is_empty()) {
             self.chat_input.set(&format!("@{name} {said}"));
@@ -875,7 +930,14 @@ impl Ui {
             Some(Removing::Friend(name)) => self.pm.friends.remove(&name),
             Some(Removing::Log(contact)) => {
                 self.pm.delete_log(&contact);
-                self.pm.history = Log::default();
+                if self
+                    .pm
+                    .history_contact
+                    .as_ref()
+                    .is_some_and(|c| c.eq_ignore_ascii_case(&contact))
+                {
+                    self.pm.history = Log::default();
+                }
                 self.pm.history_contacts = self.pm.scan_history_contacts();
             }
             None => {}
@@ -897,6 +959,9 @@ impl Ui {
     }
 
     fn select_history_contact(&mut self, contact: Option<String>) {
+        if matches!(self.pm.removing, Some(Removing::Log(_))) {
+            self.pm.removing = None;
+        }
         let lines = contact.as_deref().map(|c| self.pm.load_log(c));
         self.pm.history = Log::of(lines.unwrap_or_default());
         self.pm.history_contact = contact;

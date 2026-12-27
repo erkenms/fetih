@@ -146,7 +146,15 @@ impl World {
 
     fn says(&mut self, by: u32, channel: u8, to: &str, body: &str) {
         let (to, body) = (to.into(), body.into());
-        self.handle(by, Up::Say { channel, to, body });
+        self.handle(
+            by,
+            Up::Say {
+                channel,
+                to,
+                body,
+                seq: 0,
+            },
+        );
     }
 
     fn put(&mut self, id: u32, map: MapId, cell: IVec2) {
@@ -2192,6 +2200,7 @@ fn only_ghosts_taoists_and_monks_hear_the_dead() {
         channel,
         to: to.into(),
         body: "Hello".into(),
+        seq: 0,
     };
     let heard = |rx: &Inbox| rx.hears(|m| matches!(m, Down::Said { .. }));
     for channel in [net::TALK_CHAT, net::GHOST_CHAT] {

@@ -974,6 +974,7 @@ pub enum Up {
         channel: u8,
         to: String,
         body: String,
+        seq: u32,
     },
     /// Asks for an online hero's details for the private message window (`MsgName` action 26).
     WhisperDetails {
@@ -1305,6 +1306,11 @@ pub enum Down {
         from: String,
         to: String,
         body: String,
+    },
+    /// Outgoing whisper `seq` to `to` was not delivered (offline or rate-limited).
+    WhisperFailed {
+        to: String,
+        seq: u32,
     },
     WhisperDetails(WhisperDetails),
     /// Walking in from `from` on its last step, or standing when that is `cell`.

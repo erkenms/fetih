@@ -680,12 +680,27 @@ impl Hero {
         )
     }
 
+    pub fn at_max_level(&self) -> bool {
+        self.level >= rules::hero::MAX_LEVEL
+    }
+
     fn next_exp(&self) -> u64 {
         rules::hero::level_exp(self.level)
     }
 
+    /// Experience progress in tenths of a percent (`0..=999`), never reaching 100.0% before
+    /// leveling up.
+    pub fn exp_tenths(&self) -> u32 {
+        let next = u128::from(self.next_exp());
+        ((u128::from(self.exp) * 1000) / next).min(999) as u32
+    }
+
     pub fn exp_ratio(&self) -> f32 {
-        (self.exp as f64 / self.next_exp() as f64).clamp(0.0, 1.0) as f32
+        if self.at_max_level() {
+            1.0
+        } else {
+            (self.exp as f64 / self.next_exp() as f64).clamp(0.0, 1.0) as f32
+        }
     }
 
     pub fn clamp_vitals(&mut self, stats: &Stats) {

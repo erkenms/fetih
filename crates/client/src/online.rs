@@ -1434,11 +1434,6 @@ impl Game {
                             .or(Some(winit::window::UserAttentionType::Informational));
                     }
                     "booth_bought" => self.ui.sounds.push("sound/Sell.wav"),
-                    "whisper_offline" => {
-                        if let [net::Arg::Name(name)] = &line.with[..] {
-                            self.ui.whisper_lost(name);
-                        }
-                    }
                     "whisper_unknown" => {
                         if let [net::Arg::Name(name)] = &line.with[..] {
                             self.ui.whisper_unknown(name);
@@ -1732,6 +1727,9 @@ impl Game {
                 {
                     p.bubble = Some((body, now));
                 }
+            }
+            Down::WhisperFailed { to, seq } => {
+                self.ui.whisper_lost(&to, seq);
             }
             Down::WhisperDetails(details) => {
                 self.ui.apply_whisper_details(details);
@@ -2107,7 +2105,14 @@ impl Game {
         let o = &mut self.online;
         let ui = &mut self.ui;
         let mut out: Vec<Up> = Vec::new();
-        out.extend((said.into_iter()).map(|(channel, to, body)| Up::Say { channel, to, body }));
+        out.extend(
+            (said.into_iter()).map(|(channel, to, body, seq)| Up::Say {
+                channel,
+                to,
+                body,
+                seq,
+            }),
+        );
         out.extend((ui.pm.detail_queries.drain(..)).map(|name| Up::WhisperDetails { name }));
         out.extend((ui.pm.equip_views.drain(..)).map(|hero| Up::ViewEquip { hero }));
         out.extend(ui.team_acts.drain(..).map(Up::Team));

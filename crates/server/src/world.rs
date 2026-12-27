@@ -2285,8 +2285,12 @@ impl World {
                 false => 0,
             };
             let p = self.player(hero);
+            let before = p.hero.silver;
             p.hero.silver = p.hero.silver.saturating_add(silver);
             p.dirty = true;
+            if p.hero.silver != before {
+                p.inventory();
+            }
             self.earn(hero, u64::from(exp / n));
         }
     }
@@ -2993,12 +2997,14 @@ impl World {
         let Some(rank) = data::get().profession(to) else {
             return;
         };
-        if self.players[&conn].trade.is_some()
-            || !self.edit_items(conn, |hero| {
-                hero.profession = to;
-                item.is_none_or(|item| take_items(&mut hero.bag, item, 1))
-            })
-        {
+        if self.players[&conn].trade.is_some() {
+            self.npc_says(conn, npc_id, npc::told("trade_first"));
+            return;
+        }
+        if !self.edit_items(conn, |hero| {
+            hero.profession = to;
+            item.is_none_or(|item| take_items(&mut hero.bag, item, 1))
+        }) {
             return;
         }
         self.players[&conn].tell(Down::Profession(to));
@@ -3492,17 +3498,31 @@ impl World {
                 p.gesture = action;
                 self.tell_watchers(conn, Down::Gestured { id: conn, action });
             }
-            Up::Say { channel, to, body } => {
+            Up::Say {
+                channel,
+                to,
+                body,
+                seq,
+            } => {
                 let body = typed(&body, net::SAY_LIMIT);
                 if body.trim().is_empty() {
                     return;
                 }
                 let to = typed(&to, 32);
+                if channel == net::WHISPER_CHAT
+                    && to.eq_ignore_ascii_case(&self.players[&conn].hero.name)
+                {
+                    self.players[&conn].notice("whisper_self");
+                    return;
+                }
                 let now = self.now();
                 let p = self.player(conn);
                 let until = p.said_until.max(now) + SAY_MS;
                 if until > now + SAY_DEBT_MS {
                     p.notice("chat_too_fast");
+                    if channel == net::WHISPER_CHAT && !to.is_empty() {
+                        p.tell(Down::WhisperFailed { to, seq });
+                    }
                     return;
                 }
                 p.said_until = until;
@@ -3543,11 +3563,18 @@ impl World {
                             p.tell(self.whisper_details(other));
                         } else {
                             let details = self.offline_whisper_details(to.clone());
-                            let key = match details.known {
+                            let known = details.known;
+                            let key = match known {
                                 true => "whisper_offline",
                                 false => "whisper_unknown",
                             };
                             p.tell(Down::WhisperDetails(details));
+                            if known {
+                                p.tell(Down::WhisperFailed {
+                                    to: to.clone(),
+                                    seq,
+                                });
+                            }
                             p.tell(Down::Notice(Line::new(key).with(Arg::Name(to))));
                         }
                     }
@@ -4532,20 +4559,26 @@ fn bank_action(hero: &mut net::Hero, action: net::BankAction) -> bool {
     true
 }
 
-/// Takes `count` of item `id` out of `bag`; false, and nothing taken, if it holds fewer.
+/// Takes `count` of item `id` out of `bag`, bound copies first; false, and nothing taken, if it
+/// holds fewer.
 fn take_items(bag: &mut [Option<net::Stack>], id: u32, count: u32) -> bool {
     let held = bag.iter().flatten().filter(|s| s[0] == id);
     if held.map(|s| s[1]).sum::<u32>() < count {
         return false;
     }
     let mut left = count;
-    for slot in bag {
-        if let Some([_, amount, _]) = slot.as_mut().filter(|s| s[0] == id) {
-            let take = left.min(*amount);
-            left -= take;
-            *amount -= take;
-            if *amount == 0 {
-                *slot = None;
+    for bound in [true, false] {
+        for slot in bag.iter_mut() {
+            if let Some(stack) = slot
+                .as_mut()
+                .filter(|s| s[0] == id && rules::gear::is_bound(**s) == bound)
+            {
+                let take = left.min(stack[1]);
+                left -= take;
+                stack[1] -= take;
+                if stack[1] == 0 {
+                    *slot = None;
+                }
             }
         }
     }

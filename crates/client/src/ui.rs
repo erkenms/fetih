@@ -142,6 +142,11 @@ fn percent(value: f32) -> String {
     data::percent(format!("{value:.1}"))
 }
 
+fn exp_percent(hero: &Hero) -> String {
+    let tenths = hero.exp_tenths();
+    data::percent(format!("{}.{}", tenths / 10, tenths % 10))
+}
+
 /// The window an equipment page lays its slots on: the main set's, or the alternate set's.
 fn gear_page(alt: bool) -> &'static str {
     if alt { "0-428" } else { "0-135" }
@@ -2279,7 +2284,7 @@ pub struct Ui {
     chat_cache: Option<(f32, Vec<Vec<Piece>>)>,
     pub chat_bubble: Option<(String, f64)>,
     /// Lines sent and not yet handed to the server: channel, whom to, what.
-    pub said: Vec<(u8, String, String)>,
+    pub said: Vec<(u8, String, String, u32)>,
     chat_scroll: usize,
     chat_log_rect: Option<(Vec2, Vec2)>,
     chat_slider: f32,
@@ -3715,15 +3720,22 @@ impl Ui {
             let draw = tex * (height / tex.y);
             let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - draw.y);
             pen.picture(icon, pos, draw);
-            let amount = self.inv.arrows().map_or(0, |s| s.amount).to_string();
+            let worn = self.inv.arrows();
+            let next = worn.or_else(|| self.available_arrows(hero, 1));
+            let amount = next.map_or(0, |s| s.amount).to_string();
             let text_w = self.title.width(&amount, PX);
             let (_, bottom) = self.title.figures(PX);
             let text_at = Vec2::new(
                 pos.x + ((draw.x - text_w) * 0.5).round(),
                 pos.y + draw.y - bottom - 2.0,
             );
-            let color = if amount != "0" { kit::CREAM } else { NONE_LEFT };
+            let color = match (worn, next) {
+                (Some(_), _) => kit::CREAM,
+                (None, Some(_)) => arena::GOLD,
+                (None, None) => NONE_LEFT,
+            };
             pen.edged(&self.title, &amount, text_at, PX, color, true);
+            self.touch("arrows", pos, draw, false);
         }
     }
 
@@ -4608,7 +4620,7 @@ impl Ui {
             return false;
         }
         let line = body.to_string();
-        let (channel, target, body) = match body.strip_prefix('@') {
+        let (channel, target, body, seq) = match body.strip_prefix('@') {
             Some(_) if self.dead => {
                 self.refuse("ghost_whisper");
                 return false;
@@ -4618,16 +4630,23 @@ impl Ui {
                 if name.is_empty() || said.trim().is_empty() {
                     return false;
                 }
+                if name.eq_ignore_ascii_case(sender)
+                    || (!self.me.is_empty() && name.eq_ignore_ascii_case(&self.me))
+                {
+                    self.refuse("whisper_self");
+                    self.notice("whisper_self");
+                    return false;
+                }
                 let (name, said) = (name.to_string(), said.trim().to_string());
                 self.remember_whisper(&name);
-                self.record_chat_bar_whisper(sender, &name, &said);
-                (Channel::Whisper, name, said)
+                let seq = self.record_chat_bar_whisper(sender, &name, &said);
+                (Channel::Whisper, name, said, seq)
             }
             None if self.outgoing_channel() == Channel::Team && self.team.is_empty() => {
                 self.refuse("team_none");
                 return false;
             }
-            None => (self.outgoing_channel(), String::new(), body.to_string()),
+            None => (self.outgoing_channel(), String::new(), body.to_string(), 0),
         };
         self.chat_back = 0;
         if self.chat_sent.last() != Some(&line) {
@@ -4648,7 +4667,7 @@ impl Ui {
         } else {
             CHANNELS.iter().position(|(c, _)| *c == channel).unwrap() as u8
         };
-        self.said.push((index, target.clone(), body.clone()));
+        self.said.push((index, target.clone(), body.clone(), seq));
         self.log(ChatMessage {
             channel,
             sender: sender.to_string(),
@@ -5060,7 +5079,9 @@ impl Ui {
 
     /// A question round `center`, answered by `keys`.
     fn question(&mut self, pen: &mut Pen, center: Vec2, ask: &str, keys: [&str; 2]) {
-        let question = Question::new(&self.font, ask, center, 14.);
+        let mut question = Question::new(&self.font, ask, center, 14.);
+        let limit = (self.screen - question.size).max(Vec2::ZERO);
+        question.at = question.at.clamp(Vec2::ZERO, limit).floor();
         question.draw(pen, &self.font);
         self.touch("0-452", question.at, question.size, false);
         self.yes_or_no(pen, question.foot(), keys);
@@ -6098,7 +6119,11 @@ impl Ui {
         let Some(at) = self.at("0-132") else { return };
         let right = at.x + self.size("0-132").x - 12.0;
         let level = hero.level.to_string();
-        let exp = percent(hero.exp_ratio() * 100.0);
+        let exp = if hero.at_max_level() {
+            data::text("level_max").to_string()
+        } else {
+            exp_percent(hero)
+        };
         let pk = hero.infamy.points.to_string();
         let lines = [
             ("role_name", hero.name.as_str()),
@@ -7047,8 +7072,55 @@ impl Ui {
                 (_, Some("145-1096")) => says("act_tip", ""),
                 (_, Some("0-exp")) => {
                     let level = data::text("select_level").replace("%s", &hero.level.to_string());
-                    let gained = data::percent((hero.exp_ratio() * 100.0) as u32);
-                    Some(vec![level, data::text("tip_exp").replace("%s", &gained)])
+                    let second = if hero.at_max_level() {
+                        data::text("level_max").to_string()
+                    } else {
+                        data::text("tip_exp").replace("%s", &exp_percent(hero))
+                    };
+                    Some(vec![level, second])
+                }
+                (_, Some("arrows")) => {
+                    let reserve: u32 = self
+                        .inv
+                        .bag
+                        .iter()
+                        .enumerate()
+                        .filter(|&(i, _)| !self.reserved(i))
+                        .filter_map(|(_, slot)| slot.filter(|s| rules::gear::is_arrow(s.id)))
+                        .filter(|s| {
+                            rules::gear::can_equip(hero.profession, hero.level, s.id, Gear::Left)
+                        })
+                        .map(|s| s.amount)
+                        .sum();
+                    let mut lines = Vec::new();
+                    if let Some(worn) = self.inv.arrows() {
+                        let name = data::get()
+                            .item(worn.id)
+                            .map_or("", |item| item.name.as_str());
+                        lines.push(format!("{name}: {}", data::number(worn.amount)));
+                        if reserve > 0 {
+                            lines.push(
+                                data::text("tip_arrows_reserve")
+                                    .replace("%s", &data::number(reserve)),
+                            );
+                        }
+                    } else if let Some(next) = self.available_arrows(hero, 1) {
+                        let name = data::get()
+                            .item(next.id)
+                            .map_or("", |item| item.name.as_str());
+                        lines.push(
+                            data::text("tip_arrows_next")
+                                .replacen("%s", name, 1)
+                                .replacen("%s", &data::number(next.amount), 1),
+                        );
+                        lines.push(
+                            data::text("tip_arrows_reserve")
+                                .replace("%s", &data::number(reserve)),
+                        );
+                    } else {
+                        lines.push(data::text("need_arrows").to_string());
+                    }
+                    Some(lines)
                 }
                 (_, Some("vigor")) => {
                     let vigor = hero.vigor_shown.round() as u32;
