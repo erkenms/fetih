@@ -6,12 +6,14 @@ A camp should feel like a fight with a player: you read it, you move, you choose
 
 ## Now
 
-They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. A messenger's lightning always hits.
+They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. Only a messenger can be dodged: its lightning is a marked blow, and it has no other.
+
+- **Marked blows** can be given to any kind in `data/monsters.toml`, as a circle, ring, line or fan, that also stuns, slows, pushes, pulls or poisons, once or some times in the same place. "Two kinds of blow" and "Keep it fair" below hold for all of them. The monster stands still until its blow has struck. Kill, stun or throw it first, and the blow is called off.
 
 - A monster swings every 1.5 seconds, steps one cell each half second and gives up 20 cells from home.
 - It sees 15-22 cells ahead, less to its sides and behind, and hears a fight or a jump farther. People and apes attack quickly, birds watch long.
-- A messenger's bolt also sends one more monster after the hero. Six fallen aides bring their king.
-- A kill gives its life as experience and 10 silver for each of its levels. From level 42 on, 1 kill in 600 drops a meteor. A hero of level 40 or more is paid for only so many kills a day: "The hunting pool" in `game.md`.
+- A messenger marks a circle of 2 cells under you every 3 seconds, shown for 900 ms. The bolt also sends one more monster after the hero. Six fallen aides bring their king.
+- A kill gives its `exp` as experience, still as much as its life, and 10 silver for each of its levels. From level 42 on, 1 kill in 600 drops a meteor. A hero of level 40 or more is paid for only so many kills a day: "The hunting pool" in `game.md`.
 
 ## Want
 
@@ -31,7 +33,7 @@ A good marked blow:
 ### Who does what
 
 - **Plain ones** press and surround. Alone they are easy.
-- **The messenger** stands back. Its lightning becomes a marked circle under your feet, and each bolt still sends one more monster after you. You want to reach it first.
+- **The messenger** stands back. Its lightning is a marked circle under your feet, and each bolt sends one more monster after you, hit or not. You want to reach it first.
 - **The aide** leads. It is slow and heavy: a marked line or fan in front of it that stuns or throws. You want it to miss, and then you strike.
 - **Elites, kings and bosses** have two or three marked blows and change their order when they are hurt.
 

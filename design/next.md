@@ -6,17 +6,9 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 Nothing.
 
-## 1. Marked blows (mechanical, then the look) [marked-blows]
+## 1. How marks look (creative) [marks-look]
 
-Read `systems/monsters.md`. Let a monster kind have marked blows in `data/monsters.toml`: shape (circle, line, fan, ring), size, warning time, wait between two, harm, and what it does (stun, hold, slow, push, pull, poison, or something left on the ground).
-
-- The server strikes who is in the shape when the time is over, and keeps the rules of "Keep it fair". Use the effects that skills already have (`rules/src/status.rs`, `fight/placed.rs`) before you write new ones.
-- The client draws the mark from the moment it hears of it, for the time that is left.
-- Turn the messenger's lightning into a marked circle.
-- Take a kill's experience out of `life`, into a number of its own with today's values, so that life can change alone.
-- Then, as work of its own for a creative agent: how marks look on sand, grass and stone.
-
-Done: with `--frames`, a hero that jumps away in time is not hurt, one that stays is, and mark and harm have the same shape.
+Read "How it looks" in `systems/monsters.md`. Marks work (`crates/client/src/reach.rs`, `marks`), but they are plain red shapes that fill as their time comes. Make them belong to our game: clear on sand, grass and stone, behind trees too, and unlike the reach of the player's own skills. A blow should also show where it landed: only the messenger's has an effect now.
 
 ## The skills, class by class (creative) [skills]
 
@@ -24,7 +16,7 @@ Read "Want" in `systems/fighting.md` and the class's page. Before the grounds be
 
 ## 2. The first real ground: the bandits (creative) [bandits]
 
-Read `systems/camps.md` and `systems/monsters.md`. After item 1. Make the bandits' ground in Phoenix Castle again: only bandits, their elite, aide, messenger and king, level 32. Leave the other grounds of the map.
+Read `systems/camps.md` and `systems/monsters.md`. Make the bandits' ground in Phoenix Castle again: only bandits, their elite, aide, messenger and king, level 32. Leave the other grounds of the map.
 
 - Look at the map first, with `--shot` as a GM, all over the ground. Choose places the land offers and give each a name for the report.
 - Give the bandits their trick and tune the camps until both sides of "The test" are true, with at least a trojan, an archer and a taoist.
