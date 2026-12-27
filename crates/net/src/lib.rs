@@ -110,9 +110,10 @@ pub const BANK_TABS: usize = 8;
 pub const TAB_PRICE: u32 = 100_000;
 pub const TAB_NAME: usize = 10;
 
-/// Whether a hero's name can have `c`: Latin letters only, as others pass for them.
+/// Whether a hero's name can have `c`: Latin letters only, and none that passes for another.
 pub fn in_name(c: char) -> bool {
-    c.is_ascii_digit() || c.is_alphabetic() && c < '\u{180}'
+    c.is_ascii_alphanumeric()
+        || c.is_alphabetic() && ('À'..='ž').contains(&c) && !matches!(c, 'ĸ' | 'ŉ')
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]

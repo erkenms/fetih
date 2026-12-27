@@ -57,7 +57,8 @@ const ROLES: [Role; 14] = [
 /// `Role_EffectSelect`: light rising under the chosen one, a frame each 35 ms.
 const GLOW: [u32; 13] = [19, 23, 27, 35, 39, 43, 47, 55, 59, 63, 71, 75, 77];
 const GLOW_MS: f64 = 35.0;
-/// Initially selected role.
+/// Chosen at first: the plainest class to play.
+const WARRIOR: usize = 5;
 const PIRATE: usize = 6;
 /// Where the backdrop and the roles start, and how far they go (`CDlgRoleChoose::MoveScroll`,
 /// `MoveRole`).
@@ -179,10 +180,10 @@ impl Creation {
             page: Page::Choose,
             opened: now,
             closing: None,
-            scroll: -500.0,
-            shift: -1210.0,
-            chosen: PIRATE,
-            was: PIRATE,
+            scroll: -350.0,
+            shift: -810.0,
+            chosen: WARRIOR,
+            was: WARRIOR,
             chose_at: f64::MIN,
             big: true,
             sized_at: f64::MIN,
@@ -267,10 +268,10 @@ impl Creation {
     }
 
     /// The opening slide (states 0 and 1): the backdrop rolls out 30 a frame for 24 frames and
-    /// back for 10, the roles 80 a frame; then where drags leave them.
+    /// back for 15 (the original's 10 stop at the pirate), the roles 80 a frame; then where drags leave them.
     fn offsets(&self, now: f64) -> (f32, f32) {
         let t = self.age(now);
-        if self.page != Page::Choose || t >= 34.0 {
+        if self.page != Page::Choose || t >= 39.0 {
             (self.scroll, self.shift)
         } else if t < 24.0 {
             ((-90.0 - 30.0 * t).max(SCROLL[0]), -90.0 - 80.0 * t)
@@ -280,7 +281,7 @@ impl Creation {
     }
 
     fn settled(&self, now: f64) -> bool {
-        self.closing.is_none() && self.age(now) >= 34.0
+        self.closing.is_none() && self.age(now) >= 39.0
     }
 
     /// Drags the backdrop `dx`, and the roles 2.5 times that.
@@ -417,7 +418,7 @@ impl Creation {
             }
             Button::Back => {
                 self.page = Page::Choose;
-                self.opened = now - 34.0 * TICK;
+                self.opened = now - 39.0 * TICK;
             }
             Button::Next if self.settled(now) => {
                 self.fling = 0.0;

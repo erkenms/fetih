@@ -7,7 +7,7 @@ Far away and never still. With knives in hand, an assassin.
 **What makes it special**
 
 - **Two classes in one.** A bow and knives have different skills on nearly every key. An archer becomes an assassin the moment they hold knives.
-- With Fly no blow reaches them for 6-10 seconds; arrows and spells do.
+- With Fly no plain blow reaches them for 6-10 seconds; arrows, knives, pistols and most skills that need no weapon do.
 
 ## Skills
 
