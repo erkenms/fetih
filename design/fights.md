@@ -1,0 +1,62 @@
+# How monsters fight
+
+## The feeling
+
+A camp should feel like a fight with a player: you read it, you move, you choose when to use your skills. The best thing in our game is its fighting, with aimed skills, jumps and dashes. Monsters must ask for it.
+
+Now they do not. They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. A messenger's lightning always hits.
+
+## Two kinds of blow
+
+- **Plain blows** always land and hurt little. They press you.
+- **Marked blows** are shown on the ground first, then strike what stands there. They hurt much, or they hold, push or slow. **Everybody can dodge them.**
+
+A good marked blow:
+
+- shows its true shape. What is drawn is what strikes;
+- gives time: about 900 ms on a common one, more for a big one. Never less than 600 ms, because the player's connection takes some of it;
+- stays where it was put. It does not follow;
+- costs about a quarter of a hero's life when it hits. Three mistakes are a lesson, not one;
+- is seen from the body too: the monster raises its arms or draws back.
+
+## Who does what
+
+- **Plain ones** press and surround. Alone they are easy.
+- **The messenger** stands back. Its lightning becomes a marked circle under your feet, and each bolt still sends one more monster after you. You want to reach it first.
+- **The aide** leads. It is slow and heavy: a marked line or fan in front of it that stuns or throws. You want it to miss, and then you strike.
+- **Elites, kings and bosses** have two or three marked blows and change their order when they are hurt.
+
+## Each kind has one trick
+
+A player should know a kind by how it fights. One trick to a kind is enough. Some ideas; better ones are welcome:
+
+| Kind | Trick |
+|---|---|
+| Birds | Fly through you in a line |
+| Apparitions, poltergeists | A cold ring that slows |
+| Winged snakes, snakemen | Spit poison that stays on the ground |
+| Bandits, robbers | Throw a net that holds; robbers hide traps |
+| Ratlings, fire spirits | Leave fire behind them |
+| Macaques and apes | Leap on the place where you stood |
+| Sand monsters | Pull you to them |
+| Hill and rock monsters | Break the ground in a ring: stand close or far |
+| Blade ghosts | Dash along a marked line |
+| Birdmen, hawk kings | A gust that pushes you |
+| Tomb bats | Many and weak; drink life |
+
+## Keep it fair
+
+- Only one hard hold (stun, net, throw) at a time. After one, about 3 seconds in which no other can take you.
+- At most two marks on one hero at once. More is noise.
+- Nothing strikes from outside the screen.
+- Every class can win at its level: a slow warrior, an archer from far, a taoist with little life. If only one class can do a camp, the camp is wrong.
+- Difficulty comes from tricks that meet, not from more life.
+
+## How it looks
+
+Like this game in its best year. Use the original client's own effects and the ground marks our skills already have. A mark must be clear on sand, grass and stone, but it is a sign on the ground, not a glowing game board. Nothing covers the monsters.
+
+## The test
+
+- A hero of the camp's level that only holds the attack key **dies**, in every camp from level 17 on.
+- The same hero that dodges and uses skills wins with a third of its life or more, without potions.

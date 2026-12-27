@@ -1,5 +1,7 @@
 Fetih Online: a Conquer Online remake in Rust. Run with `cargo run --release -p CRATE`; each crate's `main.rs` lists its flags.
 
+**Design**: `design/game.md` says what we make, for whom and why; read it before you change how the game plays. It is a direction, not a law.
+
 ## Crates
 
 - **`client`**: The game; needs `web` and `server` running. `--email E --password P --name N [--class C]` signs in and plays; `--lang en|tr`. Headless: `--script`, `--shot`, `--frames`; two scripted clients can play together, in real time.
@@ -21,7 +23,7 @@ Fetih Online: a Conquer Online remake in Rust. Run with `cargo run --release -p 
 - **`data/`**: TOML keyed by our own names. Never use client IDs; items alone still have the client's `type`.
 - **Words**: Every line a player reads is in `data/lang/en/` and `data/lang/tr/`: add to both. The server sends keys (`net::Line`), never text. `lang/*/original/` is only for reference.
 - **Skills**: Q is the main strike, W utility, E a dash or pull, R the ultimate, T, D and F one more each. No stamina or XP skills; all have cooldowns.
-- **Spawns**: `spread = 0` stands at its post. An aide and its messenger lead each camp; kings are never placed. A pack at a ground's rim is what a hero of its level beats with plain blows.
+- **Spawns**: `spread = 0` stands at its post. An aide and its messenger lead each camp; kings are never placed. `design/world.md` says how camps should become.
 - **Bound items** (`…(B)`) can't be sold, traded or put in a stall.
 - **`assets/`** (gitignored; a new worktree needs the link): `game/` is every finished asset and nothing else; `originals/` what they were made from, never changed. Pictures we redraw have no words: the client writes them.
 - Put screenshots and scratch files in the system temp folder.

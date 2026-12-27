@@ -1,0 +1,94 @@
+# What we are making
+
+A remaster of a 2004 Chinese fantasy MMORPG that people still love. We are not making a new game against the big studios, and we are not one more private server among hundreds. We change the few things that make the game better to play now, and we keep what makes an old player say "yes, this is it".
+
+**How to read these files.** They are a picture of the place we walk to, not a law. A number is a first try: change it when play shows a better one. An example is there to show a feeling, not to be copied. If you have a better way to the same feeling, take it, and say so. Only the short list "What stays fixed" is a promise.
+
+- `game.md`: why, for whom, the player's day, growth, trade
+- `world.md`: hunting grounds and camps
+- `fights.md`: how monsters fight
+- `tower.md`: the tower
+- `briefs.md`: the work in order, one brief for each agent
+
+## Who plays, and why
+
+Most of our players know this game from their youth. They come for the jump, the sound of a skill, Twin City, the market full of stalls, a red name on the road. They are adults now, with work and family. They have 40 minutes on a normal evening, not 8 hours.
+
+So the game must be worth 40 minutes, every day, for years.
+
+## What may change
+
+It is not a question of how much we change, but of what. Ask: *would an old player miss it, or only be glad that it is gone?*
+
+| Glad of the change | Would miss it |
+|---|---|
+| Sharper art, same picture | A new art style |
+| Smooth movement, fair hits, skills you aim | A known skill that becomes another skill |
+| Monsters that fight back | Monsters that nobody knows |
+| No endless hunting, no bots | No hunting |
+| A window that is easier to read | A window that looks like a web page or a phone game |
+| A map with better camps | A city or the market with another shape |
+
+The market looks strange and is not practical. It stays as it is: it is a place in people's memory.
+
+## A player's day
+
+When a player closes the game, they must already know what they will do tomorrow, and want to do it. This is the most important sentence here. Test every new system with it.
+
+| | Each day | Time | Gives what nothing else gives |
+|---|---|---|---|
+| Hunting | 300 paid kills, about 30 camps | 30 min | Experience, silver, meteors |
+| Tower | 3 new floors | 8 min | Lasting power, floor by floor |
+| Arena | Until 5 wins | Beside the rest | Honor, for the arena's own shop |
+| Forge | Put one thing in, take one out | 2 min | Better gear |
+
+- The first 40 minutes give 70-80% of what a day can give.
+- The arena calls a hero from anywhere, so its queue runs while they hunt or travel. About 10 matches make 5 wins.
+- What is not used waits, up to 3 days' worth. A busy day costs nothing; a lost week costs something.
+- After the day's work the game goes on, but not the growth: friends, the market, the arena for rank, PK, houses, looks. **Looks never give power.** Houses to furnish and raise and armor for the steed belong here.
+
+### The hunting pool
+
+- It fills by 300 a day and holds 900. A new hero starts with it full.
+- Only a paid kill gives experience, silver or drops, and takes 1 from the pool. With an empty pool, monsters fight as before and give nothing.
+- Below level 40 kills are always paid and the pool is not touched: the first evenings are free.
+- It belongs to the account, so more heroes do not mean more hunting.
+- Kills are counted, not minutes. Who fights well is done sooner.
+
+### How long it takes
+
+Level 140 is about 90 million experience. Thirty camps near level 90 give about 270,000: a year, near the length of the tower. Low levels go fast. When a change to monsters moves this much, move the experience back. **A kill's experience is now the monster's life: if you raise life, you raise experience too.**
+
+## Bots
+
+We do not win by catching bots. We win when a bot gains little.
+
+1. **A day has an end.** A bot that plays 24 hours gets what a person gets in one.
+2. **A stone on the attack key dies.** Camps and tower floors need movement and skills.
+3. **Time cannot be bought.** A thousand floors at 3 a day take 11 months, for everybody.
+4. **Many accounts do not add up.** See trade.
+
+## Trade
+
+Trade and risk are half of this game; daily limits must not kill them. So we limit **what a hero can take in**, not what players may trade.
+
+- Meteors, plain gear and silver stay free to trade.
+- A hero can use only so many meteors a day. A hundred bots that feed one hero make it no faster than others.
+- An upgrade binds the thing to its hero. Nobody buys a finished weapon.
+- What the tower gives is part of the hero and cannot be traded.
+- A killed hero may lose unbound things from its bag, never bound gear.
+
+This part is a direction. The upgrade system and what death costs are not designed yet: do not build them from these lines.
+
+## What stays fixed
+
+- Looks and money never give power that play cannot.
+- The market, the cities and the known skills stay recognisable.
+- No daily limit on being in the world, only on growth.
+- The server decides everything.
+
+## Open questions
+
+- With few players, how do arena wins stay honest between two friends?
+- What does a house give its owner to do, beyond silver spent?
+- Which shared events, at which hours, bring everybody to one place?
