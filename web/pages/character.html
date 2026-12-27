@@ -10,6 +10,7 @@
 </div>
 <div class="sheet" data-version="{{ version }}" data-hero='{{ hero.sheet|tojson }}'>
   <canvas width="940" height="1100" role="img" aria-label="{{ hero.name }} · {{ t.equipment }}"></canvas>
+  <p class="drawing" role="status">{{ t.drawing }}</p>
   <p>{{ t.draw_failed }}</p>
 </div>
 <script defer src="/profile.js?{{ version }}"></script>

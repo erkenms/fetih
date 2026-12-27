@@ -25,6 +25,8 @@ pub struct Character {
     pub hair: u32,
     pub level: u32,
     pub subclasses: Subclasses,
+    #[serde(default)]
+    pub tree: Tree,
     pub worn: Vec<Option<Stack>>,
     pub alt: Vec<Option<Stack>>,
     pub alt_on: bool,

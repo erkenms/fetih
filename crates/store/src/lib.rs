@@ -220,6 +220,15 @@ pub const REMEMBERED_LIFE: i64 = 90 * 24 * 60 * 60;
 /// How long the game client has to use a ticket from the website, in seconds.
 const TICKET_LIFE: i64 = 60;
 
+/// What a hero holds of the passive tree, as kept: node key:rank, comma separated.
+pub fn tree(list: &str) -> net::Tree {
+    let held = list.split(',').filter_map(|entry| {
+        let (key, rank) = entry.split_once(':')?;
+        Some((key.into(), rank.parse().ok()?))
+    });
+    net::Tree(held.collect())
+}
+
 /// A subclass no longer in the data is gone.
 pub fn subclasses(list: &str, study: u64) -> net::Subclasses {
     let joined: Vec<net::Subclass> = list

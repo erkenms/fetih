@@ -45,16 +45,24 @@ impl Page {
     pub fn new(vfs: Arc<Vfs>, gfx: Gfx, ch: &net::Character) -> Result<Self> {
         let mut ui = Ui::new(&vfs)?;
         ui.sheet = Some(super::Page::Equipment);
-        // Nothing closes on a page.
-        ui.controls
-            .retain(|key, _| !matches!(key.as_str(), "131-1027" | "451-1180"));
+        // A page has nothing to close, and no other pages.
+        for key in [
+            "131-1027", "451-1180", "131-1504", "131-1506", "131-1030", "131-1028", "131-3009",
+        ] {
+            ui.controls.remove(key);
+        }
         ui.screen = Vec2::new(1024., 768.);
         ui.scale = DPI;
         ui.mouse = Vec2::splat(-100.);
         let mut hero = Hero::unplaced(Profession(ch.profession), ch.level);
         hero.subclasses = ch.subclasses.clone();
+        hero.tree = ch.tree.clone();
         ui.know_hero(hero.level, false, &hero.subclasses);
-        ui.inv = Inventory::from_stacks(&[], &ch.worn, &ch.alt, ch.alt_on);
+        // The slots show what it wears, of either set.
+        ui.inv = Inventory {
+            worn: Inventory::from_stacks(&[], &ch.worn, &ch.alt, ch.alt_on).outfit(),
+            ..Default::default()
+        };
         let db = RoleDb::load(&vfs)?;
         let origin = ui.at("0-131").context("equipment page")?;
         let end = ui.at("0-451").context("attributes")? + ui.size("0-451");

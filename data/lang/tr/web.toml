@@ -68,6 +68,7 @@ no_rankings = "Henüz sıralamaya giren karakter yok."
 previous = "Önceki"
 next = "Sonraki"
 equipment = "Ekipman ve özellikler"
+drawing = "Karakter çiziliyor…"
 draw_failed = "Tarayıcınız karakteri çizemedi."
 
 game_rules = "Küfür etmeyin. Burası kahvehane değil."

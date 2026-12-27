@@ -68,6 +68,7 @@ no_rankings = "No characters have been ranked yet."
 previous = "Previous"
 next = "Next"
 equipment = "Equipment and attributes"
+drawing = "Drawing the character…"
 draw_failed = "Your browser couldn’t display this character."
 
 game_rules = "No swearing. This isn’t a tavern."
