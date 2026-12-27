@@ -41,7 +41,7 @@ After the bandits are on `main`. The same work and the same report, for one of: 
 
 Needs nothing else, so do it whenever the items above are taken. Go to every shop and keeper as a player and ask of each thing: would this person sell it here, does anybody want it, is it a step on a road or only one more line? Look at the whole road of gear, not at single things: 939 things in 22 shops, and all of it only costs silver. Remove, move and price again. Then write `systems/shops.md`: who sells what, and why.
 
-Seen: from level 7 on silver means nothing. A dove pays 70, so a hero has 2,500 by level 8 and everything Twin City sells for levels 10 and 15 costs less.
+Seen: from about level 10 on silver means little. A dove pays 70, so a hero has near 3,800 by then, and a full set for level 10 or 15 costs less.
 
 ## 6. What a player waits for, and hears (creative) [waits-sounds]
 

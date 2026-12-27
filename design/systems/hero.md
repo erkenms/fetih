@@ -38,5 +38,7 @@ Fire and water taoists have 3 to 6 times this mana, more with each rank. Then ge
 
 ## Weak
 
+- The first rank takes half an hour, the second about 10 hours: 5,400 kills from level 15 to 40, on plain monsters alone. Skill points still come, but nothing else is new on the way.
+- Levels 1 to 6 pass in two minutes, faster than anybody can read the tree and spend the points.
 - From level 57 a level gives life and little else, so it does not feel like a gift.
 - Performer's +1,000 attack is many times a hero's own 48. It looks like a number from the original that our smaller numbers never followed. Wrangler's +1,200 life is half a hero's life. Measure both.

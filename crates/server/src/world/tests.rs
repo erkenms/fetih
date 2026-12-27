@@ -79,11 +79,13 @@ pub(super) fn join_class(
         .unwrap();
     let name = match world.db.owned(name, account).unwrap() {
         Some(name) => name,
-        None => world
-            .db
-            .create(name, account, profession, 3, 0)
-            .unwrap()
-            .unwrap(),
+        None => {
+            let made = world.db.create(name, account, profession, 3, 0);
+            let name = made.unwrap().unwrap();
+            let bare = "DELETE FROM item WHERE hero = ?1 AND worn = 0";
+            world.db.0.execute(bare, [&name]).unwrap();
+            name
+        }
     };
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let _peer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
@@ -2039,7 +2041,7 @@ fn monsters_hurt_heroes_and_only_kills_give_experience() {
     assert_eq!(world.hero(1).exp, 0);
     world.monster(monster).hp = life;
     world.earn(1, 150);
-    assert_eq!((world.hero(1).level, world.hero(1).exp), (2, 50));
+    assert_eq!((world.hero(1).level, world.hero(1).exp), (2, 115));
     let bite = |world: &mut World| {
         let now = world.now();
         world.monster_swings(monster, Target::Hero(1), rules::skill::MONSTER_BLOW_MS, now);
