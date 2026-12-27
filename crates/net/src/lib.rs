@@ -1623,6 +1623,9 @@ pub enum Down {
     BankLocks(Vec<BankSlot>),
     BankClose,
     BoothOpen(BoothView),
+    /// What of the last setup lies elsewhere now, and in which warehouse tab if not in the bag:
+    /// put up again only if the hero says so.
+    BoothMoved(Vec<(BoothEntry, Option<String>)>),
     BoothClose,
     BoothSign {
         npc: u32,

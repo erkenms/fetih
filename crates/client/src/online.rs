@@ -1252,6 +1252,7 @@ impl Game {
             Down::BankUpdate { by, bank } => self.ui.update_bank(bank, by == o.id),
             Down::BankLocks(slots) => self.ui.bank_locks = slots,
             Down::BankClose => self.ui.close_bank(),
+            Down::BoothMoved(moved) => self.ui.booth_moved(moved),
             Down::BoothOpen(view) => {
                 if view.mine
                     && let Some(npc) = o.npcs.iter().find(|n| n.id == view.npc)

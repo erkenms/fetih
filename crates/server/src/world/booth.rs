@@ -101,30 +101,41 @@ impl World {
         }
     }
 
-    fn restorable(&self, conn: u32, booth: &Booth) -> Vec<BoothEntry> {
+    /// What of its last setup hero `conn` can put up again: what lies where it did, and what may
+    /// have moved, if the hero says so.
+    fn restorable(&self, conn: u32, booth: &Booth) -> (Vec<BoothEntry>, Vec<BoothEntry>) {
         let hero = &self.players[&conn].hero;
+        let free = |placed: &[BoothEntry], entry: &BoothEntry, slot: BankSlot| {
+            slot_get(hero, slot) == Some(entry.stack)
+                && placed.iter().all(|e| e.source != slot)
+                && !self.locked(conn, slot)
+        };
+        let fits = |placed: &[BoothEntry], entry: &BoothEntry| {
+            (1..=MAX_BOOTH_PRICE).contains(&entry.price)
+                && fits_entries(placed, entry.cell, entry.stack[0], None)
+        };
         let mut placed = booth.items.clone();
+        let mut elsewhere = Vec::new();
+        for entry in &hero.last_booth {
+            if !free(&placed, entry, entry.source) {
+                elsewhere.push(entry);
+            } else if fits(&placed, entry) {
+                placed.push(*entry);
+            }
+        }
+        let still = placed.len();
         let bag = (0..hero.bag.len()).map(BankSlot::Bag);
         let tabs = hero.bank.tabs.iter().enumerate();
         let tabs = tabs.flat_map(|(t, tab)| (0..tab.slots.len()).map(move |i| BankSlot::Tab(t, i)));
         let slots: Vec<_> = bag.chain(tabs).collect();
-        for entry in &hero.last_booth {
-            if !(1..=MAX_BOOTH_PRICE).contains(&entry.price)
-                || !fits_entries(&placed, entry.cell, entry.stack[0], None)
-            {
-                continue;
+        for entry in elsewhere {
+            if fits(&placed, entry) {
+                let source = slots.iter().find(|&&slot| free(&placed, entry, slot));
+                placed.extend(source.map(|&source| BoothEntry { source, ..*entry }));
             }
-            // Where it was, or where it lies now.
-            let source = std::iter::once(entry.source)
-                .chain(slots.iter().copied())
-                .find(|&slot| {
-                    slot_get(hero, slot) == Some(entry.stack)
-                        && placed.iter().all(|e| e.source != slot)
-                        && !self.locked(conn, slot)
-                });
-            placed.extend(source.map(|source| BoothEntry { source, ..*entry }));
         }
-        placed.split_off(booth.items.len())
+        let moved = placed.split_off(still);
+        (placed.split_off(booth.items.len()), moved)
     }
 
     fn booth_view(&self, owner: u32, for_conn: u32) -> Option<BoothView> {
@@ -137,6 +148,10 @@ impl World {
             price: e.price,
         });
         let locked = booth.items.iter().filter(|_| mine).map(|e| e.source);
+        let can_restore = mine && {
+            let (still, moved) = self.restorable(owner, booth);
+            !still.is_empty() || !moved.is_empty()
+        };
         Some(BoothView {
             owner,
             owner_name: p.hero.name.clone(),
@@ -146,7 +161,7 @@ impl World {
             mine,
             items: items.collect(),
             locked: locked.collect(),
-            can_restore: mine && !self.restorable(owner, booth).is_empty(),
+            can_restore,
         })
     }
 
@@ -339,24 +354,34 @@ impl World {
                 let Some(booth) = p.booth.as_ref().filter(|_| !p.dead()) else {
                     return;
                 };
-                let restored = self.restorable(conn, booth);
-                if restored.is_empty() {
+                let (still, moved) = self.restorable(conn, booth);
+                if still.is_empty() && moved.is_empty() {
                     p.notice("booth_none_to_restore");
                     return self.broadcast_booth_view(conn);
                 }
-                let count = Arg::Number(restored.len() as u32);
-                p.tell(Down::Notice(Line::new("booth_restored").with(count)));
+                if !still.is_empty() {
+                    let count = Arg::Number(still.len() as u32);
+                    p.tell(Down::Notice(Line::new("booth_restored").with(count)));
+                }
                 let gone = p.hero.last_booth.iter().filter(|last| {
-                    let placed = booth.items.iter().chain(&restored);
-                    placed.clone().all(|e| e.stack != last.stack)
+                    let placed = booth.items.iter().chain(&still).chain(&moved);
+                    placed
+                        .clone()
+                        .all(|e| (e.cell, e.stack) != (last.cell, last.stack))
                 });
                 for last in gone {
                     let line = Line::new("booth_not_restored").with(Arg::Item(last.stack[0]));
                     p.tell(Down::Notice(line));
                 }
+                let tab = |e: &BoothEntry| match e.source {
+                    BankSlot::Tab(t, _) => Some(p.hero.bank.tabs[t].name.clone()),
+                    BankSlot::Bag(_) => None,
+                };
+                let moved = moved.into_iter().map(|e| (e, tab(&e))).collect();
+                p.tell(Down::BoothMoved(moved));
                 self.edit_booth(conn, |booth| {
-                    booth.items.extend(restored);
-                    true
+                    booth.items.extend(&still);
+                    !still.is_empty()
                 });
             }
             BoothAction::Buy {
@@ -374,11 +399,26 @@ impl World {
         let Some(booth) = &mut p.booth else { return };
         let before = booth.items.clone();
         if edit(booth) {
-            // What of the last setup isn't back yet keeps its price.
+            // What of the last setup isn't back yet keeps its price, each of what's alike its own.
+            let mut waits = p.hero.last_booth.clone();
+            let same = |a: &BoothEntry, b: &BoothEntry| (a.source, a.stack) == (b.source, b.stack);
+            waits.retain(|e| before.iter().all(|b| !same(b, e)));
             let mut last = booth.items.clone();
-            let waits =
-                |e: &BoothEntry| (before.iter().chain(&booth.items)).all(|b| b.stack != e.stack);
-            last.extend(p.hero.last_booth.iter().copied().filter(waits));
+            for new in last.iter().filter(|e| before.iter().all(|b| !same(b, e))) {
+                // It was there, or it's one that has moved, rather the one of its cell.
+                let was = |e: &BoothEntry| match e.stack == new.stack {
+                    true if e.source == new.source => Some(0),
+                    true if slot_get(&p.hero, e.source) != Some(e.stack) => {
+                        Some(1 + u32::from(e.cell != new.cell))
+                    }
+                    _ => None,
+                };
+                let old = (0..waits.len()).filter_map(|i| Some((was(&waits[i])?, i)));
+                if let Some((_, i)) = old.min() {
+                    waits.remove(i);
+                }
+            }
+            last.extend(waits);
             last.truncate(BOOTH_COLS * BOOTH_ROWS);
             p.hero.last_booth = last;
             p.dirty = true;
