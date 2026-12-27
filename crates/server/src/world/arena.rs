@@ -352,6 +352,12 @@ impl World {
         )
     }
 
+    /// Whether heroes `a` and `b` are on the two sides of a match, begun or not.
+    pub(super) fn opposed(&self, a: u32, b: u32) -> bool {
+        let side = |id| Some(self.players.get(&id)?.bout.as_ref()?.side);
+        matches!((side(a), side(b)), (Some(a), Some(b)) if a != b)
+    }
+
     /// Hero `by` took `dealt` life off hero `id`.
     pub(super) fn arena_hit(&mut self, by: u32, id: u32, dealt: u32) {
         let bout = |id| {
