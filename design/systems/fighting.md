@@ -25,7 +25,7 @@ What a hero does. For monsters, see `monsters.md`.
 
 ## Want
 
-**Six keys: Q, W, E, R, D, F.** T goes away, because seven are too many to play well. The skill that goes need not be the one on T: what is loved and fun moves, and the weakest goes. The tree already gives the points of a removed skill back.
+**Six keys: Q, W, E, R, D, F.** T goes away, because seven are too many to play well. The skill that goes need not be the one on T: what is loved and fun moves, and the weakest goes. A hero gets back the points of a skill that goes.
 
 **A skill is a decision, not a number.** Two skills that differ only in damage, size and picture are one skill. Each should ask something of the player (when, where, on whom, after what) and give the enemy an answer to it. The skills of a class should speak to each other, so that a good player does more than press what is ready. A class is known by how it plays, even with its colours taken away.
 
@@ -43,7 +43,8 @@ Each class asks its player one question that no other asks. Its page has the six
 | Fire taoist | When do you stop feeding it? | Time |
 | Water taoist | Where does the water lie? | The ground |
 
-- All have their dash on E, so the hand that learned one class can play another.
+- All have their dash on E from level 40 at the latest, so the hand that learned one class can play another. A pirate needs his rapier for it.
+- Where two skills share a key and both can be cast, the player chooses one before the fight. No design may need both in one fight.
 - Each has one new thing at most. The known skills keep their names, their pictures and their feeling.
 - If a class needs its question explained, the design is wrong: it must be found by playing.
 - **Alone too.** Whatever a class does for friends must also be worth its key alone in a camp.

@@ -41,9 +41,9 @@ The wall. He goes first, stands longest and protects others.
 |---|---|---|---|---|---|
 | With a shield Dash, with a spear ViperFang, else FlyingMoon | With a shield ShieldBlock, else Reflect | ChargingVortex | Superman | Challenge | With a shield ShieldWall, else Roar |
 
-- **ShieldBlock is a moment, not a wait.** A blow that lands in its first half second is stopped whole, a marked one too, and Dash is ready again and stuns. Later it only blocks more, as now. This is the one class that may stay in the red.
-- **Shield or long weapon is a choice of how to play**: a shield holds and protects, a long weapon hurts more and gives the team Roar. With Perseverance he has both, and chooses for each key.
-- **Challenge** moves from T to D and turns a whole camp on him, not one monster. Against players it stays on one.
+- **ShieldBlock is a moment, not a wait.** A blow that lands in its first half second is stopped whole. If it was a marked blow, or a hero's skill, Dash is ready again and stuns; a plain blow gives nothing, or a blind press would always win in a camp. Later it only blocks more, as now. This is the one class that may stay in the red.
+- **Shield or long weapon is a choice of how to play**: a shield holds and protects, a long weapon hurts more and gives the team Roar. With Perseverance he has both, and chooses before the fight what each key casts.
+- **Challenge** moves from T to D and calls all within 8 paces: they come to him at once and hurt everybody less, him too, for 4 seconds. So alone it gathers a camp for ChargingVortex. Against players it stays on one.
 - No skill goes: the two on F share it.
 - The answer to him: wait until the half second is over, or strike from behind the wall.
 

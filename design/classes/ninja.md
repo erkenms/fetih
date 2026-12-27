@@ -38,7 +38,7 @@ Out of nowhere, a wound, and gone.
 | Scythe | BloodyScythe | ToxicFog | ShadowStep | FatalStrike | MortalDrag | ShurikenVortex |
 
 - **ShadowStep is the heart** and moves to E. The way back is the skill: strike, wait for the red, and be where you were.
-- **From behind it hurts more.** After a ShadowStep through an enemy the next TwofoldBlades within 2 seconds opens GapingWounds for sure. So the wound is earned, not a lucky 30% on every blow. On kings and in the tower it takes at most as much as three of her good blows.
+- **Through is deeper.** After a ShadowStep through an enemy the next Q on it within 2 seconds, with katanas or scythe, opens GapingWounds for sure, and nothing else opens it. So the wound is earned, not a lucky 30% on every blow. On kings and in the tower it takes at most as much as three of her good blows.
 - **The scythe is for many**: MortalDrag brings one into the fog, BloodyScythe turns among them.
 - **PoisonStar goes.** It worked only on players. ToxicFog now does its work: who stands in it can't drink.
 - ShurikenVortex moves from T to F.

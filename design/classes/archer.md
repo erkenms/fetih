@@ -41,10 +41,10 @@ Far away and never still. With knives in hand, an assassin.
 | Bow | RapidFire | ScatterFire | StarArrow | ArrowRain | Snare | Fly |
 | Knives | MortalWound | BlisteringWave | Tumble | BladeFlurry | Recall | DaggerStorm |
 
-- **A bow likes distance.** An arrow does its full damage from 8 cells on and about two thirds beside the enemy. So every step of a monster towards her is a loss, and StarArrow and Snare win it back.
+- **A bow likes distance.** An arrow does its full damage from 8 cells on and about two thirds beside the enemy. A jump must not give this for nothing: for a second after her own jump she shoots as from near. StarArrow and Snare win real distance.
 - **Fly** moves from T to F. Plain blows still can't reach her, but marked ones can, and she cannot jump in the air. It is a breath, not a place to live.
 - **FreezingArrow goes.** Snare already holds, and a trap laid before the fight is the better idea.
-- **Knives stay on the ground where they land.** Recall cuts all that stands between them and her, so she throws, rolls to the other side and calls. Tumble comes to E, where every class has its dash. DaggerStorm leaves its daggers on the ground too.
+- **Knives stay on the ground where they land.** Recall cuts all that stands between them and her, so she throws, rolls to the other side and calls. Tumble comes to E, where every class has its dash. DaggerStorm leaves only two, in its middle: only 6 can lie, and it must not push out those she placed.
 - The answer to her: come near the bow; stand beside the knives, not between.
 
 ## Weak

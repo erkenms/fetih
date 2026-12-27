@@ -37,7 +37,7 @@ Rapier and pistol: one skill makes the next one ready.
 |---|---|---|---|---|---|
 | EagleEye | GaleBomb | BladeTempest | With a rapier CannonBarrage, with a pistol Blackbeard'sRage | Kraken'sRevenge | PowderKeg |
 
-- **The chain stays as it is.** It is the best design we have; learn from it, do not mend it.
+- **A shot uses up the Black Spot.** Now one Kraken's Revenge lets EagleEye fire without a wait for 8-12 seconds, so one key wins. Used up, each spot is one free shot: one for each enemy, then he must prepare again. The rest of the chain (dash, keg) stays.
 - **Two weapons, two distances.** Q on an enemy within 2 paces is a thrust of the rapier, if he holds one: the same damage and the same chain, but it looks and sounds like steel. Farther away it is the pistol.
 - **The bomb serves the keg.** GaleBomb throws enemies towards the keg if one stands near, else away. So: keg, bomb, shot.
 - **ScurvyBomb goes.** It tired enemies when the game had stamina; now it is one more area.

@@ -47,7 +47,7 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 
 ## Want
 
-**Young, both paths:** Thunder on Q, Pervade on W, Invisibility on E. Three keys are enough to learn the class. At level 40 the path takes the place of Pervade and Invisibility, and gives back their points. Thunder stays on Q for life: it is the sound of this class.
+**Young, both paths:** Thunder on Q, Pervade on W, Invisibility on E. Three keys are enough to learn the class. At level 40 the path takes the place of Pervade and Invisibility, and gives back their points at once. Thunder stays on Q for life: it is the sound of this class.
 
 ### Fire: when do you stop feeding it?
 
@@ -55,10 +55,11 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 |---|---|---|---|---|---|
 | Thunder | Tornado | FlameStep | HeavenBlade or Volcano | FireofHell | FireMeteor |
 
-- **Fire stays on whom it touched.** Tornado, FlameStep and FireofHell do less at once and set enemies alight: up to 3 flames, each burning for 6 seconds. A new flame begins the time again. When a burning enemy dies, its flames leap to the nearest one within 4 paces.
-- **FireMeteor eats the flames** of all it hits and does far more for each. HeavenBlade eats them too. So fire always chooses: let it burn and spread, or take it all now.
+- **Fire stays on whom it touched.** Tornado, FlameStep and FireofHell do about half of today's damage at once and set enemies alight: up to 3 flames, each burning for 6 seconds. A new flame begins the time again. When a burning enemy dies, its flames leap to the nearest one within 4 paces.
+- **FireMeteor and HeavenBlade eat the flames** of the one they strike, and do more for each. An eaten flame does less than one that burns to its end, but at once, and it does not spread. So burning is for a camp, eating for a kill or a duel.
+- A plain monster of her level must live through two fire skills, or no flame matters. Two fire taoists each have their own flames on an enemy.
 - Thunder does not burn. It is what to do while waiting.
-- **FireCircle and Pervade go**: they were one skill with FireofHell.
+- **FireCircle and Pervade go**: they were one skill with FireofHell, which takes FireCircle's picture if it is the finer one.
 - The flames are on the enemy, small and dark red, so everybody can count them. No glow over the whole screen.
 - The answer to fire: wash the flames off (Serenity, a water taoist), or walk away from your burning friend.
 
@@ -69,9 +70,9 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 | Thunder | HealingRain | Tide | Pray | Cure | AzureShield |
 
 - **Water conducts.** HealingRain falls on a place and lies there for 6 seconds: friends in it heal, enemies in it are wet. Tide leaves its way wet too. Thunder on a wet enemy leaps to all other wet ones near it. This is how she clears a camp alone, slower than fire and safer, with the same water that heals her friends.
-- **Thunder on Q, always.** Cure moves to D and grows as strong as AdvancedCure was, which goes: they were one skill.
+- **Thunder on Q, always.** Cure moves to D. Its last level heals and looks as AdvancedCure did, with AdvancedCure's wait of 12 seconds, or she could never die. AdvancedCure goes: they were one skill.
 - **AzureShield** also washes off all ailments, so Dispel goes.
-- **Pray has two uses.** It raises a fallen friend, as now. On one who still stands, herself too, it waits 8 seconds: the blow that would kill leaves them a quarter of their life instead. Alone, it is her courage.
+- **Pray has two uses.** It raises a fallen friend, as now. On one who still stands, herself too, it waits 8 seconds: the blow that would kill leaves them a quarter of their life instead. Alone, it is her courage. In the arena it does nothing, as raising the dead does not.
 - The answer to water: fight on dry ground, and make her choose whom to save.
 
 ## Weak

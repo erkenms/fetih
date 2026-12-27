@@ -7,6 +7,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Nothing changes for a player yet. Each class page now has a "Want": the one question the class asks its player, its six keys, what is new, what goes, and how an enemy answers it. All seven were written together, so that no two are alike; the table is in `systems/fighting.md`.
 - Each class gets one new thing at most, made from what it already has: flames that wait to be eaten, water that conducts, enemies thrown into enemies, a wound earned by a step through the enemy, a shield raised at the right moment, arrows that like distance.
 - What goes: SpiritHealing, FreezingArrow, PoisonStar, ScurvyBomb, FireCircle, AdvancedCure, Dispel, and Pervade and Invisibility from level 40. Each was a twin of another skill, or an empty key while hunting. SoulShackle works without a key.
+- The reviewer found in the first form two keys that won alone: a shield raised blindly in a camp, and a pistol that shoots without end at a spotted enemy, as it does today. It also found that a bow's distance cost nothing after a jump, that a monk had no question in a duel, and that heroes would lose the skills behind a removed one. The pages answer each.
 - Read from the skill tables and the code, not played. All numbers in it are guesses, for whoever builds the class to change.
 
 ## 2026-12-27: Making and choosing a hero

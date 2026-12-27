@@ -35,11 +35,13 @@ Kicks, palms, and help for a friend.
 | RadiantPalm | Serenity | FlyingKick | Oblivion | CripplingPalm | WhirlwindKick |
 
 - **Bodies strike bodies.** An enemy he kicks or pulls into another, or into a wall, takes 60% more, and the one it hits takes as much and falls. No other class has this. The big ones (aides, kings) are the wall, and are not thrown.
+- **Alone against one** there is nobody to throw it into. So an enemy still in the air or sliding takes a third more from his next blow: in a duel he follows his own throw.
+- **A fall is a hold.** On heroes it counts for the 3 seconds in which nothing else holds, and so do his throws, or kick, pull and fall would never end.
 - **So the order matters**: pull one in, kick it back into the rest, and send the palm down the line they now stand in.
 - **FlyingKick** moves to E: his dash. Towards a friend it is a shield, as now.
 - **Serenity gives to the team again.** Old players loved his auras. It also frees the friends within 6 paces, and holds off ailments from all of them for 3 seconds.
 - **SoulShackle leaves its key.** A hero that a monk fells is shackled for some seconds, without a key. While hunting the key did nothing.
-- The answer to him: do not stand beside your friends.
+- The answer to him: do not stand beside your friends or a wall; alone, jump as soon as you land.
 
 ## Weak
 

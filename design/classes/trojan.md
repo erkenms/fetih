@@ -36,7 +36,7 @@ Two weapons, in the middle of everything, always moving.
 
 ## Want
 
-**How long do you dare to stay?** His life goes down and up like breath. He is strongest when he is hurt and does not leave.
+**How long do you dare to stay?** His life goes down and up like breath. He wins when he is hurt and does not leave.
 
 | Q | W | E | R | D | F |
 |---|---|---|---|---|---|
