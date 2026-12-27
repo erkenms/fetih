@@ -1582,7 +1582,7 @@ impl World {
                 let over = amount.saturating_sub(q.hero.hp.saturating_sub(before));
                 let shield = (u64::from(over) * u64::from(overflow) / 100) as u32;
                 if shield > 0 {
-                    q.fight.status.shield(shield, now + OVERFLOW_MS, now);
+                    q.fight.status.shield(shield, now + OVERFLOW_MS, false, now);
                 }
                 shown = Heal(q.hero.hp.saturating_sub(before));
             }
@@ -1635,7 +1635,7 @@ impl World {
                 let scale = self.players[&by].gifts().buff_scale();
                 let st = &mut self.player(id).fight.status;
                 if skill == AZURE_SHIELD {
-                    st.shield(share, now + lasts * scale, now);
+                    st.shield(share, now + lasts * scale, by == id, now);
                 } else {
                     st.give_buff(skill, share, now + lasts * scale);
                 }
@@ -3337,7 +3337,7 @@ impl World {
         match s.sort {
             STATUS if buffs(id) => st.give_buff(id, buff_share(rank), now + step * scale),
             STATUS if id == REFLECT_ID => st.reflect = share.map(|share| (share, now + step)),
-            STATUS if id == AZURE_SHIELD => st.shield(rank.power, now + step, now),
+            STATUS if id == AZURE_SHIELD => st.shield(rank.power, now + step, true, now),
             STATUS if id == INVISIBILITY => st.invisible_until = now + step,
             SHIELD_BLOCK => st.shield_block = Some((rank.power, now + step)),
             SERENITY | DISPEL => p.fight.cleanse(),
