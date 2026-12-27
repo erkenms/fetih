@@ -43,6 +43,8 @@ const BLOCKED: [f32; 4] = [0.78, 0.05, 0.04, 0.42];
 pub(crate) enum Thing {
     Npc(u32),
     Spawn(u32),
+    /// The camp of this spawn, its first.
+    Camp(u32),
     Portal(u32),
     Revive,
     Hero,
@@ -52,7 +54,7 @@ impl Thing {
     pub fn color(self) -> [f32; 4] {
         match self {
             Thing::Npc(_) => NPC,
-            Thing::Spawn(_) => MONSTER,
+            Thing::Spawn(_) | Thing::Camp(_) => MONSTER,
             Thing::Portal(_) => PORTAL,
             Thing::Revive => REVIVE,
             Thing::Hero => WHITE,
@@ -493,6 +495,7 @@ impl Game {
         match thing {
             Thing::Npc(id) => self.edit_npc(id).map(|n| n.2),
             Thing::Spawn(id) => self.edit_spawn(id).map(|s| IVec2::from_array(s.at)),
+            Thing::Camp(id) => self.camp_ground(id).map(|(at, _)| at),
             Thing::Portal(id) => self.edit_portal(id).map(|p| IVec2::from_array(p.at)),
             Thing::Revive => self.online.revive.and_then(here),
             Thing::Hero => Some(self.hero.cell),
@@ -506,6 +509,25 @@ impl Game {
     pub(crate) fn edit_spawn(&self, id: u32) -> Option<&net::SpawnArea> {
         let mut spawns = self.online.spawns.iter();
         spawns.find(|s| s.0 == id).map(|s| &s.1)
+    }
+
+    /// The camps' first spawns.
+    pub(crate) fn camps(&self) -> Vec<u32> {
+        let mut seen = std::collections::HashSet::new();
+        let camps = self.online.spawns.iter().filter(|s| !s.1.camp.is_empty());
+        camps.filter(|s| seen.insert(&s.1.camp)).map(|s| s.0).collect()
+    }
+
+    /// The middle of the camp of spawn `id`, and how far its rim is.
+    pub(crate) fn camp_ground(&self, id: u32) -> Option<(IVec2, i32)> {
+        let camp = &self.edit_spawn(id)?.camp;
+        let its = self.online.spawns.iter().filter(|s| s.1.camp == *camp);
+        let ends = its.map(|(_, s)| {
+            let at = IVec2::from_array(s.at);
+            (at - s.spread, at + s.spread)
+        });
+        let (min, max) = ends.reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))?;
+        Some(((min + max) / 2, (max - min + 1).max_element() / 2))
     }
 
     pub(crate) fn edit_portal(&self, id: u32) -> Option<&net::PortalEdit> {
@@ -572,6 +594,14 @@ impl Game {
                     self.change_spawn(id, spawn, true);
                 }
             }
+            Thing::Camp(id) => {
+                let (from, _) = self.camp_ground(id).context("They are gone")?;
+                let camp = self.edit_spawn(id).unwrap().camp.clone();
+                if cell != from {
+                    let by = (cell - from).to_array();
+                    self.send_command(net::Command::MoveCamp { camp, by });
+                }
+            }
             Thing::Portal(id) => {
                 let mut portal = *self.edit_portal(id).context("The portal is gone")?;
                 if portal.at != at {
@@ -632,7 +662,7 @@ impl Game {
             // A portal's id is its place in the list, so the rest stay till the server's word.
             Thing::Portal(id) => self.send_command(net::Command::RemovePortal(id)),
             Thing::Revive => self.change_revive(None),
-            Thing::Hero => return,
+            Thing::Camp(_) | Thing::Hero => return,
         }
         self.pick(None);
     }
@@ -856,6 +886,9 @@ impl Game {
         if e.layer(Layer::Monsters) {
             for (id, _) in &self.online.spawns {
                 try_one(Thing::Spawn(*id), wide);
+            }
+            for id in self.camps() {
+                try_one(Thing::Camp(id), wide);
             }
         }
         found.map(|f| f.1).or_else(|| {
@@ -1162,6 +1195,7 @@ impl Game {
                         spread: 0,
                         amount: 1,
                         respawn_secs: 1,
+                        camp: String::new(),
                     };
                     spawns.push((IN_HAND, one));
                 }
@@ -1279,6 +1313,10 @@ impl Game {
                 for (id, s) in &self.online.spawns {
                     things.push((Thing::Spawn(*id), spawn_name(s)));
                 }
+                for id in self.camps() {
+                    let camp = self.edit_spawn(id).unwrap().camp.clone();
+                    things.push((Thing::Camp(id), camp));
+                }
             }
             if e.layer(Layer::Npcs) {
                 for (id, npc, at) in &self.online.edit_npcs {
@@ -1307,6 +1345,13 @@ impl Game {
                         area(&mut f, at, spread, strong);
                     }
                 }
+                if let Thing::Camp(id) = thing {
+                    let rim = self.camp_ground(id).map_or(0, |(_, rim)| rim);
+                    let size = half * (2 * rim + 1) as f32;
+                    reach += size;
+                    let k = if strong { 1.0 } else { 0.7 };
+                    outline(&mut f, at, size, 2.5, tint(CREAM, k));
+                }
                 if !on_screen(at, reach) {
                     continue;
                 }
@@ -1333,7 +1378,7 @@ impl Game {
                 }
                 let rank = match thing {
                     _ if strong => 0,
-                    Thing::Revive => 1,
+                    Thing::Revive | Thing::Camp(_) => 1,
                     Thing::Portal(_) => 2,
                     Thing::Npc(_) => 3,
                     _ => 4,

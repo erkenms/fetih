@@ -754,6 +754,11 @@ pub enum Command {
         spawn: SpawnArea,
     },
     RemoveSpawn(u32),
+    /// Moves all of a camp of the hero's map by so many cells.
+    MoveCamp {
+        camp: String,
+        by: Cell,
+    },
     /// Puts one monster there that doesn't come back once dead.
     SpawnMonster {
         monster: String,
@@ -812,6 +817,8 @@ pub struct SpawnArea {
     pub spread: i32,
     pub amount: u32,
     pub respawn_secs: u32,
+    /// The camp they are of, if any.
+    pub camp: String,
 }
 
 /// What a player asks of the Arena Qualifier.

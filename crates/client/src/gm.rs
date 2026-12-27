@@ -812,6 +812,14 @@ impl Game {
                     self.change_spawn(id, spawn, true);
                 }
             }
+            (Field::Camp, Some(Thing::Spawn(id))) => {
+                if let Some(mut spawn) = self.edit_spawn(id).cloned()
+                    && spawn.camp != text
+                {
+                    spawn.camp = text;
+                    self.change_spawn(id, spawn, true);
+                }
+            }
             (Field::Landing, Some(Thing::Portal(id))) => {
                 let Some(&portal) = self.edit_portal(id) else {
                     return Ok(());
@@ -859,6 +867,7 @@ impl Game {
                 Thing::Spawn(id) => {
                     if let Some(s) = self.edit_spawn(id) {
                         fields.push((Field::Respawn, s.respawn_secs.to_string()));
+                        fields.push((Field::Camp, s.camp.clone()));
                     }
                 }
                 Thing::Portal(id) => {
@@ -1184,6 +1193,7 @@ impl Game {
                     spread: if guard { 0 } else { 10 },
                     amount: if guard { 1 } else { 5 },
                     respawn_secs: 10,
+                    camp: String::new(),
                 })));
             }
             (Picker::NewPortal, Value::Map(to)) => self.take_up(Some(New::Portal(to))),
@@ -1918,10 +1928,16 @@ impl Game {
             let name = format!("{name} ×{}", s.amount);
             (Thing::Spawn(*id), name, pair_text(s.at))
         });
-        let mut groups: [(&str, Vec<_>); 4] = [
+        let camps = self.camps().into_iter().filter_map(|id| {
+            let at = self.cell_of(Thing::Camp(id))?;
+            let name = self.edit_spawn(id)?.camp.clone();
+            Some((Thing::Camp(id), name, pair_text(at.to_array())))
+        });
+        let mut groups: [(&str, Vec<_>); 5] = [
             ("Points", points),
             ("Portals", portals.collect()),
             ("NPCs", npcs.collect()),
+            ("Camps", camps.collect()),
             ("Monsters", spawns.collect()),
         ];
         let mut rows: Vec<(Option<Thing>, String, String)> = Vec::new();
@@ -2052,6 +2068,7 @@ impl Game {
                         Action::Slide(Slide::Spread),
                     ),
                     Row::Input("Respawn (s)", Field::Respawn, None),
+                    Row::Input("Camp", Field::Camp, None),
                 ];
                 if s.spread == 0 {
                     rows.push(facing(s.dir));
@@ -2062,6 +2079,16 @@ impl Game {
                     rows.insert(2, Row::Line("Life", m.life.to_string()));
                 }
                 ("Monsters", rows)
+            }
+            Thing::Camp(id) => {
+                let (_, rim) = self.camp_ground(id)?;
+                let name = self.edit_spawn(id)?.camp.clone();
+                let rows = vec![
+                    Row::Line("Name", name),
+                    Row::Line("Rim", rim.to_string()),
+                    position,
+                ];
+                ("Camp", rows)
             }
             Thing::Portal(id) => {
                 let p = self.edit_portal(id)?;

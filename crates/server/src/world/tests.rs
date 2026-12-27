@@ -324,6 +324,8 @@ fn a_monster_comes_into_sight_facing_and_walking_the_way_it_went() {
         dir: 0,
         toml: None,
         once: false,
+        camp: None,
+        walled_from: Vec::new(),
     };
     let mut m = Monster::new(0, &spawn, spawn.at, 0.0);
     let east = rules::geo::facing(IVec2::new(10, 10), IVec2::new(11, 10));

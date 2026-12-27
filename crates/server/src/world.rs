@@ -22,6 +22,7 @@ use crate::outbox::{Outbox, tell_all};
 pub(crate) mod arena;
 mod booth;
 mod broadcast;
+mod camp;
 mod edit;
 mod fight;
 mod gift;
@@ -153,6 +154,9 @@ struct Spawn {
     dir: u8,
     /// Its place among its map's in `data/spawns.toml`.
     toml: Option<usize>,
+    /// As `data::Spawn`'s.
+    camp: Option<String>,
+    walled_from: Vec<String>,
     /// A game master's one monster, or a king, gone once dead.
     once: bool,
 }
@@ -168,6 +172,8 @@ impl Spawn {
             kind,
             dir: 0,
             toml: None,
+            camp: None,
+            walled_from: Vec::new(),
             once: true,
         }
     }
@@ -822,6 +828,7 @@ pub struct World {
     player_blocks: Blocks,
     monsters: IdMap<u32, Monster>,
     monster_blocks: Blocks,
+    camps: HashMap<camp::Key, camp::Camp>,
     /// Those that take their turn even with no hero near.
     busy: IdSet,
     npcs: IdMap<u32, Npc>,
@@ -886,6 +893,8 @@ impl World {
                     *place += 1;
                     *place - 1
                 }),
+                camp: s.camp.clone(),
+                walled_from: s.walled_from.clone(),
                 once: false,
             })
             .collect::<Vec<_>>();
@@ -920,6 +929,7 @@ impl World {
             player_blocks: Blocks::default(),
             monsters: IdMap::default(),
             monster_blocks: Blocks::default(),
+            camps: HashMap::new(),
             busy: IdSet::default(),
             npcs: IdMap::default(),
             npc_blocks: Blocks::default(),
@@ -1115,6 +1125,9 @@ impl World {
         self.monster_blocks.insert(id, self.spawns[spawn].map, home);
         let monster = Monster::new(spawn, &self.spawns[spawn], home, next_wander);
         self.monsters.insert(id, monster);
+        if let Some(camp) = self.camp_of(id) {
+            self.camps.entry(camp).or_default().members.push(id);
+        }
         Some(id)
     }
 
@@ -1831,6 +1844,10 @@ impl World {
         // Who has no hero near and nothing going on rests.
         let mut awake = std::mem::take(&mut self.busy);
         awake.extend(self.monster_blocks.near_any(&self.player_blocks));
+        let camps: HashSet<camp::Key> = awake.iter().filter_map(|&id| self.camp_of(id)).collect();
+        for camp in camps {
+            self.camp_turn(&camp, now);
+        }
         for id in awake {
             self.monster_turn(id, now);
             if self.monsters.get(&id).is_some_and(Monster::busy) {
@@ -1856,10 +1873,13 @@ impl World {
             let spawn = m.spawn;
             let Spawn {
                 respawn_ms,
-                dir,
                 once,
+                ref camp,
                 ..
             } = self.spawns[spawn];
+            if camp.is_some() {
+                return;
+            }
             if now - m.died < respawn_ms {
                 return;
             }
@@ -1869,13 +1889,7 @@ impl World {
             if m.kind.boss && self.living_kind(m.map, &m.kind.key) {
                 return;
             }
-            let old_home = m.home;
-            let home = self.spawn_cell(spawn).unwrap_or(old_home);
-            let m = self.monster(id);
-            (m.hp, m.home) = (m.life, home);
-            m.duty = guard::Duty::facing(dir);
-            m.next_wander = now + WANDER_MS.1 as f64;
-            self.move_monster(id, home, Gait::Born);
+            self.monster_rises(id, now);
         } else if m.kind.passive {
             // It only stands there to be hit.
         } else if now >= m.leaves {
@@ -1897,6 +1911,18 @@ impl World {
         }
     }
 
+    fn monster_rises(&mut self, id: u32, now: f64) {
+        let m = &self.monsters[&id];
+        let (spawn, old_home) = (m.spawn, m.home);
+        let dir = self.spawns[spawn].dir;
+        let home = self.spawn_cell(spawn).unwrap_or(old_home);
+        let m = self.monster(id);
+        (m.hp, m.home) = (m.life, home);
+        m.duty = guard::Duty::facing(dir);
+        m.next_wander = now + WANDER_MS.1 as f64;
+        self.move_monster(id, home, Gait::Born);
+    }
+
     /// Hunts: goes for the nearest hero it sees, swings when in reach, else steps closer.
     /// False when it has no one to go for and may wander.
     fn think(&mut self, id: u32, now: f64) -> bool {
@@ -1915,16 +1941,11 @@ impl World {
             }
             return true;
         }
-        let keeps = m
-            .target
-            .and_then(|t| self.players.get(&t))
-            .is_some_and(|p| {
-                p.hero.map == map
-                    && p.hurtable(now)
-                    && now >= p.fight.status.invisible_until
-                    && far(p.cell(), cell) <= KEEP_SIGHT
-                    && far(p.cell(), home) <= LEASH + reach
-            });
+        // A camp keeps to whom any of it can follow.
+        let keeps = m.target.is_some_and(|hero| {
+            self.keeps(id, hero, now)
+                || self.spawns[m.spawn].camp.is_some() && self.players.contains_key(&hero)
+        });
         if !keeps {
             let (facing, fought) = (m.duty.facing, m.fought);
             let bent = sense::bent(kind.temper);
@@ -4568,6 +4589,7 @@ impl World {
                 id: spawn,
                 spawn: area,
             } => self.edited(id, |w| w.place_spawn(id, spawn, area)),
+            MoveCamp { camp, by } => self.edited(id, |w| w.move_camp(id, &camp, by)),
             RemoveSpawn(spawn) => self.edited(id, |w| w.remove_spawn(id, spawn)),
             SpawnMonster { monster, cell } => {
                 self.edited(id, |w| w.spawn_monster(id, monster, cell))

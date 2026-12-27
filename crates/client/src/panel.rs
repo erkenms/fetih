@@ -32,6 +32,7 @@ pub(crate) enum Field {
     Key,
     Position,
     Respawn,
+    Camp,
     Landing,
     Level,
     Amount,

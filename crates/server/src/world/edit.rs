@@ -34,7 +34,8 @@ struct Rewrite {
 enum Change {
     Cells(MapId, Vec<Cell>),
     Npc(u32, Option<Npc>),
-    Spawn(usize, Option<Spawn>),
+    /// Undone together, as when a camp moves.
+    Spawns(Vec<(usize, Option<Spawn>)>),
     Portals(MapId, Vec<data::Exit>),
     Revive(MapId, Option<data::Place>),
 }
@@ -43,7 +44,7 @@ impl Change {
     fn file(&self) -> &'static str {
         match self {
             Self::Npc(..) => "npcs.toml",
-            Self::Spawn(..) => "spawns.toml",
+            Self::Spawns(..) => "spawns.toml",
             _ => "maps.toml",
         }
     }
@@ -291,11 +292,7 @@ impl World {
                     .count(),
             ),
         };
-        self.write(
-            gm,
-            Change::Spawn(spawn.0, self.spawns.get(spawn.0).cloned()),
-            |doc| put_spawn(doc, map.key(), spawn.1, &area),
-        )?;
+        let old = self.spawns.get(spawn.0).cloned();
         let new = Spawn {
             dir: area.dir % 8,
             map,
@@ -305,10 +302,69 @@ impl World {
             respawn_ms: f64::from(area.respawn_secs) * 1000.0,
             kind,
             toml: Some(spawn.1),
+            camp: (!area.camp.is_empty()).then(|| area.camp.clone()),
+            walled_from: old.as_ref().map_or(Vec::new(), |s| s.walled_from.clone()),
             once: false,
         };
+        ensure!(
+            area.camp.is_empty() || !kind.guard && !kind.passive,
+            "a camp has only monsters that fight"
+        );
+        self.camps_fit(&[(spawn.0, new.clone())])?;
+        self.write(gm, Change::Spawns(vec![(spawn.0, old)]), |doc| {
+            put_spawn(doc, map.key(), spawn.1, &area)
+        })?;
         self.set_spawn(spawn.0, new);
         self.restock(spawn.0);
+        self.tell_editable(map);
+        Ok(())
+    }
+
+    /// Whether camps stand far enough apart once `changed` spawns are so.
+    fn camps_fit(&self, changed: &[(usize, Spawn)]) -> Result<()> {
+        let map = changed[0].1.map;
+        let kept = (self.spawns.iter().enumerate())
+            .filter(|(i, s)| s.map == map && s.toml.is_some() && changed.iter().all(|c| c.0 != *i))
+            .map(|(_, s)| s);
+        let posts: Vec<data::Post> = kept
+            .chain(changed.iter().map(|(_, s)| s))
+            .filter_map(|s| {
+                Some(data::Post {
+                    map,
+                    camp: s.camp.as_deref()?,
+                    at: s.at.to_array(),
+                    spread: s.spread,
+                    walled_from: &s.walled_from,
+                })
+            })
+            .collect();
+        data::camps_apart(&posts).map_err(anyhow::Error::msg)
+    }
+
+    pub(super) fn move_camp(&mut self, gm: u32, camp: &str, by: Cell) -> Result<()> {
+        let map = self.players[&gm].hero.map;
+        let moved: Vec<(usize, Spawn)> = (self.spawns.iter().enumerate())
+            .filter(|(_, s)| s.map == map && s.toml.is_some() && s.camp.as_deref() == Some(camp))
+            .map(|(i, s)| {
+                let at = s.at + IVec2::from_array(by);
+                (i, Spawn { at, ..s.clone() })
+            })
+            .collect();
+        ensure!(!moved.is_empty(), "no camp {camp} here");
+        self.camps_fit(&moved)?;
+        let old = moved.iter().map(|&(i, _)| (i, Some(self.spawns[i].clone())));
+        self.write(gm, Change::Spawns(old.collect()), |doc| {
+            for (_, s) in &moved {
+                edit_row(doc.as_table_mut(), map.key(), s.toml.unwrap(), |row| {
+                    set(row, "at", cell(s.at.to_array()));
+                })?;
+            }
+            Ok(())
+        })?;
+        for (i, s) in moved {
+            self.set_spawn(i, s);
+            self.restock(i);
+        }
         self.tell_editable(map);
         Ok(())
     }
@@ -323,7 +379,7 @@ impl World {
             .context("no such spawn here")?;
         self.write(
             gm,
-            Change::Spawn(id as usize, Some(self.spawns[id as usize].clone())),
+            Change::Spawns(vec![(id as usize, Some(self.spawns[id as usize].clone()))]),
             |doc| {
                 let list = doc
                     .get_mut(map.key())
@@ -450,6 +506,10 @@ impl World {
     pub(super) fn remove_monster(&mut self, id: u32) {
         let m = self.monsters.remove(&id).unwrap();
         self.monster_blocks.remove(id, m.map, m.cell);
+        self.camps.retain(|_, camp| {
+            camp.members.retain(|&member| member != id);
+            !camp.members.is_empty()
+        });
         for p in self.players.values_mut() {
             if p.monsters.remove(&id) {
                 p.tell(Down::MonsterGone(id));
@@ -518,6 +578,7 @@ impl World {
                     spread: s.spread,
                     amount: s.amount,
                     respawn_secs: (s.respawn_ms / 1000.0).round() as u32,
+                    camp: s.camp.clone().unwrap_or_default(),
                 };
                 (i as u32, area)
             })
@@ -664,8 +725,10 @@ impl World {
                 *saved = current;
                 self.tell_editable(map);
             }
-            Change::Spawn(id, saved) => {
-                *saved = self.replace_spawn(*id, saved.take());
+            Change::Spawns(spawns) => {
+                for (id, saved) in spawns {
+                    *saved = self.replace_spawn(*id, saved.take());
+                }
             }
             Change::Portals(map, exits) => {
                 swap(self.exits.get_mut(map).unwrap(), exits);
@@ -841,6 +904,11 @@ fn put_spawn(doc: &mut DocumentMut, map: &str, index: usize, area: &SpawnArea) -
         } else {
             set(row, "dir", i64::from(area.dir % 8));
         }
+        if area.camp.is_empty() {
+            row.remove("camp");
+        } else {
+            set(row, "camp", area.camp.as_str());
+        }
     })
 }
 
@@ -956,6 +1024,7 @@ mod tests {
             spread: 5,
             amount: 6,
             respawn_secs: 7,
+            camp: String::new(),
         };
         put_spawn(&mut doc, "twin_city", 0, &area).unwrap();
         put_spawn(&mut doc, "twin_city", 1, &area).unwrap();

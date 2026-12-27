@@ -368,6 +368,49 @@ pub struct Spawn {
     pub respawn_secs: u32,
     /// The way a guard stands here, as an NPC's.
     pub dir: u8,
+    /// The camp it is of, and those it is parted from by walls.
+    pub camp: Option<String>,
+    pub walled_from: Vec<String>,
+}
+
+/// Free cells from the rim of a camp to the next: farther than a monster hears and a screen shows.
+pub const CAMP_GAP: i32 = 40;
+
+/// Some monsters of a camp: where, how far round, and the camps walls part it from.
+pub struct Post<'a> {
+    pub map: MapId,
+    pub camp: &'a str,
+    pub at: Cell,
+    pub spread: i32,
+    pub walled_from: &'a [String],
+}
+
+/// Whether camps stand far enough apart; the two that don't, and how far they do.
+pub fn camps_apart(posts: &[Post]) -> Result<(), String> {
+    let walled = |a: &Post, b: &Post| {
+        let mut of_a = posts.iter().filter(|p| (p.map, p.camp) == (a.map, a.camp));
+        of_a.any(|p| p.walled_from.iter().any(|c| c == b.camp))
+    };
+    for (i, a) in posts.iter().enumerate() {
+        for b in &posts[i + 1..] {
+            if a.map != b.map || a.camp == b.camp {
+                continue;
+            }
+            let [x, y] = [0, 1].map(|k| (a.at[k] - b.at[k]).abs());
+            // Neighbouring cells have none between them.
+            let free = x.max(y) - a.spread - b.spread - 1;
+            if free < CAMP_GAP && !walled(a, b) && !walled(b, a) {
+                return Err(format!(
+                    "the camps {} and {} of {} have {} free cells between them, not {CAMP_GAP}",
+                    a.camp,
+                    b.camp,
+                    a.map.key(),
+                    free.max(0)
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 pub struct Npc {
@@ -1843,6 +1886,9 @@ struct RawSpawn {
     respawn: u32,
     #[serde(default)]
     dir: u8,
+    camp: Option<String>,
+    #[serde(default)]
+    walled_from: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -2150,9 +2196,23 @@ fn load(lang: Lang) -> Result<Data, String> {
                 amount: s.amount,
                 respawn_secs: s.respawn,
                 dir: s.dir,
+                camp: s.camp.clone(),
+                walled_from: s.walled_from.clone(),
             });
         }
     }
+    let posts: Vec<Post> = (spawns.iter())
+        .filter_map(|s| {
+            Some(Post {
+                map: s.map,
+                camp: s.camp.as_deref()?,
+                at: s.at,
+                spread: s.spread,
+                walled_from: &s.walled_from,
+            })
+        })
+        .collect();
+    camps_apart(&posts).map_err(|e| format!("spawns.toml: {e}"))?;
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
