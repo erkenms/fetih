@@ -13,6 +13,9 @@ const PAD: f32 = 26.0;
 const ROW_H: f32 = 34.0;
 const ROWS_TOP: f32 = 44.0;
 const ROW_W: f32 = WINDOW_SIZE.x - PAD * 2.0 - 24.0;
+/// The two buttons that bring one's own message forward, over its words.
+const PROMOTE_X: f32 = 104.0;
+const PROMOTE_W: f32 = 70.0;
 const SENT_CAP: usize = 100;
 /// `CDlgShowPigeon::Show` sender color (`0xFFAAFFAA`).
 const SENDER_COLOR: [f32; 4] = [0xAA as f32 / 255.0, 1.0, 0xAA as f32 / 255.0, 1.0];
@@ -117,7 +120,7 @@ impl BroadcastUi {
 
 fn short_cost(n: u32) -> String {
     if n >= 1_000 && n.is_multiple_of(1_000) {
-        format!("{}k", n / 1_000)
+        data::text("cost_thousands").replace("%s", &(n / 1_000).to_string())
     } else {
         data::number(n)
     }
@@ -160,6 +163,10 @@ impl Ui {
     }
 
     pub fn broadcast_receive(&mut self, sender: &str, body: &str, now: f64) {
+        // It left the queue.
+        if self.broadcast.open {
+            self.query_broadcast();
+        }
         if !self.pm.is_blacklisted(sender) {
             self.broadcast_last(sender, body);
             self.broadcast.banner = Some((sender.into(), body.into(), now));
@@ -168,6 +175,9 @@ impl Ui {
     }
 
     pub fn broadcast_last(&mut self, sender: &str, body: &str) {
+        if self.pm.is_blacklisted(sender) {
+            return;
+        }
         let b = &mut self.broadcast;
         let received = Received {
             sender: sender.into(),
@@ -368,11 +378,18 @@ impl Ui {
     }
 
     /// A line of the list: who sent it and what.
-    fn broadcast_row(&self, pen: &mut Pen, at: Vec2, name_x: f32, sender: &str, body: &str) {
+    fn broadcast_row(
+        &self,
+        pen: &mut Pen,
+        at: Vec2,
+        (name_x, name_w): (f32, f32),
+        sender: &str,
+        body: &str,
+    ) {
         let mine = sender.eq_ignore_ascii_case(&self.me);
         let name_color = if mine { WHITE } else { SENDER_COLOR };
         let name_at = at + Vec2::X * name_x;
-        pen.text(&self.font, sender, name_at, PX, name_color);
+        self.fitted(pen, sender, name_at, name_w, PX, name_color);
         let body_at = at + Vec2::new(0.0, 15.0);
         if self.rich_width(body) <= ROW_W {
             self.rich_line(pen, body, body_at, kit::CREAM);
@@ -396,7 +413,7 @@ impl Ui {
             return;
         };
         let size = WINDOW_SIZE;
-        let title = data::text("channel_broadcast");
+        let title = data::text("broadcast_title");
         self.titled_panel(pen, WINDOW_KEY, (at, size), title, false);
         self.close_button(pen, "broadcast-close", at + Vec2::new(size.x - 32.0, 9.0));
 
@@ -407,16 +424,19 @@ impl Ui {
                 let row = row_at(i);
                 let rank = format!("{}.", entry.position + 1);
                 pen.text(&self.font, &rank, row, PX, ORDER_COLOR);
-                self.broadcast_row(pen, row, 24.0, &entry.sender, &entry.body);
+                let name = (24.0, PROMOTE_X - 28.0);
+                self.broadcast_row(pen, row, name, &entry.sender, &entry.body);
                 if entry.position > 0 && entry.sender.eq_ignore_ascii_case(&self.me) {
-                    let mut to = Vec2::new(at.x + 132.0, row.y - 1.0);
+                    let mut to = row + Vec2::new(PROMOTE_X, -3.0);
                     for (kind, word, cost) in [
                         ("urgent", "broadcast_urgent_five", BROADCAST_URGENT_COST),
                         ("top", "broadcast_urgent_top", BROADCAST_TOP_COST),
                     ] {
                         let key = format!("broadcast-{kind} {}", entry.id);
                         let label = format!("{} ({})", data::text(word), short_cost(cost));
-                        to.x += self.pill_at(pen, &key, to, 56.0, &label).x + 4.0;
+                        let size = Vec2::new(PROMOTE_W, 18.0);
+                        self.word_button(pen, &key, (to, size), &label, Look::Up);
+                        to.x += PROMOTE_W + 4.0;
                     }
                 }
                 if entry.addition > 0 {
@@ -432,16 +452,37 @@ impl Ui {
             let sent = self.broadcast.sent(&self.me).enumerate().skip(start);
             let mut contacts = Vec::new();
             for (i, (n, r)) in sent.take(BROADCAST_PAGE_SIZE).enumerate() {
-                self.broadcast_row(pen, row_at(i), 0.0, &r.sender, &r.body);
+                let name = (0.0, ROW_W - 60.0);
+                self.broadcast_row(pen, row_at(i), name, &r.sender, &r.body);
                 if !r.sender.eq_ignore_ascii_case(&self.me) {
                     contacts.push((i, n));
                 }
             }
             let word = data::text("broadcast_contact");
             for (i, n) in contacts {
-                let to = row_at(i) + Vec2::new(ROW_W - 54.0, -1.0);
-                self.pill_at(pen, &format!("broadcast-contact {n}"), to, 54.0, word);
+                let place = (
+                    row_at(i) + Vec2::new(ROW_W - 54.0, -3.0),
+                    Vec2::new(54.0, 18.0),
+                );
+                self.word_button(
+                    pen,
+                    &format!("broadcast-contact {n}"),
+                    place,
+                    word,
+                    Look::Up,
+                );
             }
+        }
+
+        let empty = match self.broadcast.tab.is_queue() {
+            true => self.broadcast.queue.is_empty(),
+            false => self.broadcast.sent(&self.me).next().is_none(),
+        };
+        if empty {
+            let word = data::text("broadcast_none");
+            let left = (ROW_W - self.font.width(word, PX)) / 2.0;
+            let word_at = row_at(4) + Vec2::X * left.floor();
+            pen.text(&self.font, word, word_at, PX, subclass::GREY);
         }
 
         // Page up / down controls on the right side (matching GUI.ini 294-1531 / 294-1532).
