@@ -384,9 +384,9 @@ const ACTIONS: [(&str, &str, u32); 10] = [
     ("140-1090", "act_bow", 200),
     ("140-1091", "act_sit", crate::hero::SIT),
 ];
-/// The buttons of the emote panel, four a row.
-const ACTION_STEP: Vec2 = Vec2::new(62.0, 27.0);
-const ACTION_BUTTON: Vec2 = Vec2::new(58.0, 22.0);
+/// The buttons of the emote panel, three a row.
+const ACTION_STEP: Vec2 = Vec2::new(82.0, 20.0);
+const ACTION_BUTTON: Vec2 = Vec2::new(79.0, 18.0);
 /// `CDlgDanceAct`'s buttons, `421-2719` on, hold the hero's dances in order.
 const DANCE_KEY: usize = 2719;
 const DANCE_BUTTONS: usize = 20;
@@ -3076,6 +3076,9 @@ impl Ui {
                 ui.show_cards(pen, cards, woman, now);
             }
         });
+        self.layer(pen, "broadcast banner", |ui, pen| {
+            ui.broadcast_banner(pen, effects, models.0);
+        });
         let windows = self.layers.len();
         for (open, group) in [
             (self.sheet.is_some(), "131"),
@@ -3116,9 +3119,6 @@ impl Ui {
         self.layer(pen, "0-152", Self::shop_window);
         self.layer(pen, "0-bank", Self::bank_window);
         self.layer(pen, "0-booth", Self::booth_window);
-        self.layer(pen, "broadcast banner", |ui, pen| {
-            ui.broadcast_banner(pen, effects, models.0);
-        });
         self.layer(pen, "0-broadcast", Self::broadcast_window);
         self.layer(pen, "0-212", Self::face_window);
         self.layer(pen, "0-426", |ui, pen| {
@@ -4073,10 +4073,11 @@ impl Ui {
                     &msg.target
                 };
                 let spans: &[([f32; 4], &str)] = if msg.channel == Channel::System {
-                    &[(MSG_TAG, system), (MSG_BODY, &msg.body)]
+                    &[(MSG_TAG, system), (MSG_TAG, " "), (MSG_BODY, &msg.body)]
                 } else {
                     &[
                         (MSG_TAG, msg.channel.tag()),
+                        (MSG_TAG, " "),
                         (MSG_SELF, &msg.sender),
                         (MSG_LINK, " → "),
                         (WHITE, target),
@@ -4103,7 +4104,7 @@ impl Ui {
             self.chat_log_rect = Some((Vec2::new(CHAT_X, top_y), Vec2::new(max_w, total_h)));
 
             // A shade under the words, gone toward the right and the top.
-            let (dark, ink) = (if open { 0.72 } else { 0.56 }, [0.0, 0.01, 0.03]);
+            let (dark, ink) = (if open { 0.8 } else { 0.68 }, [0.0, 0.01, 0.03]);
             let (left, right) = (0.0, CHAT_X + max_w + 30.0);
             let (head, foot) = (top_y - CHAT_LINE, top_y + total_h + 3.0);
             let corner = |x: f32, y: f32, a: f32| Vertex {
@@ -4382,8 +4383,9 @@ impl Ui {
         }
         let count = room.to_string();
         let size = Vec2::new(self.font.width(&count, PX), PX);
-        let color = if room > 0 { kit::BRASS } else { WORSE };
-        pen.text(&self.font, &count, corner - size, PX, color);
+        let color = if room > 0 { kit::CREAM } else { WORSE };
+        let at = corner - size;
+        pen.shaded(&self.font, &count, at, pen.f.hairline(), PX, color);
         size.x
     }
 
@@ -5687,7 +5689,7 @@ impl Ui {
             ActionPanel::Emoticons(_) => Vec::new(),
         };
         for (i, (key, word)) in buttons.iter().enumerate() {
-            let cell = Vec2::new((i % 4) as f32, (i / 4) as f32);
+            let cell = Vec2::new((i % 3) as f32, (i / 3) as f32);
             let at = body + Vec2::new(6.0, 9.0) + cell * ACTION_STEP;
             self.word_button(pen, key, (at, ACTION_BUTTON), word, Look::Up);
         }
@@ -6957,6 +6959,7 @@ impl Ui {
                 (_, Some(view::BTN_KEY)) => says("view_equip", ""),
                 (_, Some("booth-reopen")) => says("booth_tip_open", ""),
                 (_, Some("booth-quit")) => says("booth_tip_end", ""),
+                (_, Some("145-1096")) => says("act_tip", ""),
                 (_, Some("0-exp")) => {
                     let level = data::text("select_level").replace("%s", &hero.level.to_string());
                     let gained = data::percent((hero.exp_ratio() * 100.0) as u32);
