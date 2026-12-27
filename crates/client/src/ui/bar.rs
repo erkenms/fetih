@@ -33,6 +33,8 @@ const CAP: f32 = 12.0;
 const CAP_PX: f32 = 11.0;
 const COUNT_PX: f32 = 12.0;
 pub(super) const COOL: f32 = 16.0;
+/// Over what a ghost can't use.
+pub(super) const DEAD: [f32; 4] = [0.0, 0.0, 0.0, 0.66];
 /// An item the bag has run out of.
 const GONE: [f32; 4] = [1.0, 1.0, 1.0, 0.35];
 
@@ -403,6 +405,9 @@ impl Ui {
             pen.fill(at, size, kit::WELL);
             if let Some(quick) = self.bar.slots[k] {
                 self.quick_art(pen, quick, at, CELL);
+                if self.dead && !matches!(quick, Quick::Skill(_)) {
+                    pen.fill(at, size, DEAD);
+                }
                 match quick {
                     Quick::Skill(id) => self.cast_look(pen, id, (at, size), COOL),
                     Quick::Item(id) => {

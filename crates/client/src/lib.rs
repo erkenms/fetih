@@ -3981,12 +3981,13 @@ impl Game {
     }
 
     fn click_ground(&mut self, world_pos: Vec2, now: f64) -> bool {
-        if self.hero.flying(now) {
-            return false;
-        }
         let Some(i) = self.ground_at(world_pos) else {
             return false;
         };
+        if self.hero.flying(now) {
+            self.ui.refuse("flying_pick_up");
+            return false;
+        }
         self.go_pick_up(i, now);
         true
     }
@@ -3994,6 +3995,10 @@ impl Game {
     /// Goes to the nearest thing on the ground, or past one it stands on and couldn't take.
     fn pick_up_nearest(&mut self, now: f64) -> bool {
         const REACH: i32 = 12;
+        if self.hero.flying(now) {
+            self.ui.refuse("flying_pick_up");
+            return false;
+        }
         let away = |g: &GroundItem| (g.cell - self.hero.cell).abs().max_element();
         let nearest = (0..self.ground.len())
             .filter(|&i| away(&self.ground[i]) <= REACH)
@@ -4001,7 +4006,7 @@ impl Game {
                 let g = &self.ground[i];
                 (self.picked == Some(g.id), away(g))
             });
-        let Some(i) = nearest.filter(|_| !self.hero.dead() && !self.hero.flying(now)) else {
+        let Some(i) = nearest.filter(|_| !self.hero.dead()) else {
             return false;
         };
         self.end_trip();
@@ -5694,7 +5699,7 @@ impl Game {
         let hide_tags = self.front_strength(now) > 0.1;
         let lacks = self.hero.skills.iter().filter_map(|skill| {
             let (known, magic, rank) = self.spell_rank(skill.id)?;
-            let lack = if self.cast_block(known, magic).is_some() {
+            let lack = if self.hero.dead() || self.cast_block(known, magic).is_some() {
                 ui::Lack::Means
             } else if self.hero.mp < rank.mana {
                 ui::Lack::Mana
@@ -6174,6 +6179,7 @@ impl Game {
                 let full = (hp == 0 || self.hero.hp >= stats.max_hp)
                     && (mp == 0 || self.hero.mp >= stats.max_mp);
                 if self.hero.dead() || self.hero.hp == 0 {
+                    self.ui.refuse("dead_cant");
                 } else if now < self.status.no_potion_until {
                     self.ui.refuse("potion_barred");
                 } else if full {
@@ -6643,11 +6649,15 @@ impl Game {
         now: f64,
     ) -> bool {
         use Action::*;
-        if self.ui.shortcuts_blocked()
-            || (self.hero.dead()
-                && !matches!(action, Inventory | Character | Map | BigMap | Settings)
-                && !matches!(action, Move | Jump | Turn | Charge | Step(_)))
+        if self.ui.shortcuts_blocked() {
+            return false;
+        }
+        if self.hero.dead()
+            && !matches!(action, Inventory | Character | Map | BigMap | Settings)
+            && !matches!(action, Move | Jump | Turn | Charge | Step(_))
+            && !matches!(action, Tree | UnreadPm)
         {
+            self.ui.refuse("dead_cant");
             return false;
         }
         if matches!(action, Move | Jump | Charge | Step(_) | Attack | Sit) {
