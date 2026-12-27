@@ -12,7 +12,7 @@ use winit::keyboard::KeyCode;
 use crate::create::{GOLD, Pen, inside};
 use crate::effect::EffectDb;
 use crate::gfx::{Camera, Frame, Gfx};
-use crate::kit::{self, Pill, WHOLE, part_of};
+use crate::kit::{self, Look, Pill, WHOLE, part_of};
 use crate::login::{Low, Panel};
 use crate::role::{Model, Pose, ROLE_SCALE, RoleDb};
 use crate::sound::Sound;
@@ -818,6 +818,20 @@ impl Select {
             panel_alpha,
         );
         draw_dragon(&mut pen, up);
+        let asks = self.held.is_none() && self.going.is_none() && self.question.is_none();
+        if self.panel.signed_in && self.revealed.is_none() && asks {
+            let over = self.slot_at(self.mouse);
+            let i = over.unwrap_or(self.chosen);
+            let word = match self.hero(i) {
+                Some(_) => "select_enter",
+                None => "select_create",
+            };
+            let look = if over.is_some() { Look::On } else { Look::Up };
+            let word = data::text(word);
+            let at = Self::feet(i, now) + Vec2::new(-self.pill.width(word) / 2.0, 34.0);
+            let pen = &mut kit::Pen::new(pen.gfx, pen.f, dpi);
+            self.pill.show(pen, at, 0.0, word, look);
+        }
         if let Some(question) = &self.question {
             question.show(
                 &mut kit::Pen::new(pen.gfx, pen.f, dpi),

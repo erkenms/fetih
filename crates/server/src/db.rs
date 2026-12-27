@@ -306,6 +306,14 @@ impl Db {
         let ranks = data.class(profession).professions().map(|p| p.id);
         let profession = ranks.min().context("no such class")?;
         let tx = Transaction::new_unchecked(&self.0, rusqlite::TransactionBehavior::Immediate)?;
+        let folded = store::fold(name);
+        let mut names = tx.prepare("SELECT name FROM hero")?;
+        for other in names.query_map([], |r| r.get::<_, String>(0))? {
+            if store::fold(&other?) == folded {
+                return Ok(Err("name_taken".into()));
+            }
+        }
+        drop(names);
         let kept = self.platforms(account)?.into_iter();
         let taken: Vec<usize> = kept.map(|(_, platform)| platform).collect();
         let platform = Some(usize::from(platform))

@@ -237,6 +237,11 @@ pub fn subclasses(list: &str, study: u64) -> net::Subclasses {
     net::Subclasses { joined, study }
 }
 
+/// `name` with its case and its dotless i's put aside: two heroes' names differ in more.
+pub fn fold(name: &str) -> String {
+    name.replace(['İ', 'I', 'ı'], "i").to_lowercase()
+}
+
 pub fn item_id(id: u32) -> u32 {
     // Normal gear once came in three numbers, ending in 3, 4 and 5.
     let normal = id / 10 * 10 + 3;
