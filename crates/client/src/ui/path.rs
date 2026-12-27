@@ -205,7 +205,11 @@ pub(super) fn landmarks(map: MapId) -> Vec<(String, [f32; 4], data::Cell)> {
             }
             Spot::Npc(key) => {
                 let npc = data.npcs.iter().find(|n| n.key == key)?;
-                Some((2, npc.name.clone(), SERVICE, npc.place.at))
+                let name = match row.detail.as_str() {
+                    "" => npc.name.clone(),
+                    levels => format!("{} {levels}", npc.name),
+                };
+                Some((2, name, SERVICE, npc.place.at))
             }
         })
         .collect();

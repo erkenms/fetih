@@ -307,9 +307,12 @@ pub(crate) fn world_rect(world: &World) -> (Vec2, Vec2) {
     (world.tile_origin, size)
 }
 
-/// The whole of `(min, size)` as large as `screen` holds with `BIG_MAP_MARGIN` and the frame
+/// The skills and items under the big map.
+const BIG_MAP_FOOT: f32 = ROWS_BOTTOM + MENU_H;
+/// The whole of `(min, size)` as large as `screen` holds over them with `BIG_MAP_MARGIN` and the frame
 /// round it, in the middle of the screen.
 fn big_map_view(screen: Vec2, (min, size): (Vec2, Vec2)) -> MapView {
+    let screen = screen - Vec2::Y * BIG_MAP_FOOT;
     let room = (screen - 2.0 * (BIG_MAP_MARGIN + FRAME_EDGE)).max(Vec2::ONE);
     let scale = (room / size).min_element();
     let size = (size * scale).floor();
@@ -337,8 +340,10 @@ const SMALL_WINDOW: [f32; 4] = [0.013, 0.0176, 0.0409, 1.0];
 const CHAT_X: f32 = 2.0;
 const XP_BAR_HEIGHT: f32 = 10.0;
 const VIGOR_H: f32 = 5.0;
-/// The word on the Walk/Run button, in its figure's blue.
-const GAIT: [f32; 4] = kit::rgb(0x9c, 0xd4, 0xf4);
+/// The word on the Walk/Run button, its figure's blue but lighter.
+const GAIT: [f32; 4] = kit::rgb(0xe2, 0xf4, 0xff);
+/// A boss on the maps.
+const BOSS: [f32; 4] = kit::rgb(0xff, 0x30, 0x30);
 /// The steed button's edge while it's ridden.
 const RIDING: [f32; 4] = [1.0, 0.85, 0.3, 1.0];
 const CHAT_W: f32 = 420.0;
@@ -532,7 +537,8 @@ mod inventory_tests {
             let room = BIG_MAP_MARGIN + FRAME_EDGE;
             assert!(view.at.cmpge(Vec2::splat(room)).all(), "{view:?}");
             assert!((view.at + view.size).cmple(screen - room).all(), "{view:?}");
-            let gaps = (view.at, screen - view.at - view.size);
+            let over = screen - Vec2::Y * BIG_MAP_FOOT;
+            let gaps = (view.at, over - view.at - view.size);
             assert!((gaps.0 - gaps.1).abs().max_element() <= 1.0, "{view:?}");
             assert!(view.to_screen(min).abs_diff_eq(view.at, 1e-3));
             assert!(
@@ -2290,6 +2296,8 @@ pub struct Ui {
     team_self: u32,
     team: Vec<net::TeamMember>,
     pub team_states: Vec<net::TeamState>,
+    /// The bosses in sight, for the maps.
+    pub bosses: Vec<(String, Vec2)>,
     team_selected: Option<u32>,
     team_settings: bool,
     team_rules: net::TeamRules,
@@ -2616,6 +2624,7 @@ impl Ui {
             team_open: false,
             team_self: 0,
             team_states: Vec::new(),
+            bosses: Vec::new(),
             team: Vec::new(),
             team_selected: None,
             team_settings: false,
@@ -3054,6 +3063,12 @@ impl Ui {
             let at = Vec2::new(left, self.screen.y - shown.y);
             self.touch("0-orb", at, shown, false);
         }
+        // Under the minimap with its buttons, and the windows.
+        if self.big_map {
+            self.layer(pen, "big map", |ui, pen| {
+                ui.big_map(pen, world, hero.pos, &hero.trail(world));
+            });
+        }
         self.layer(pen, "minimap", |ui, pen| {
             ui.minimap(pen, hero.run, world, hero.pos, &hero.trail(world));
         });
@@ -3141,11 +3156,6 @@ impl Ui {
         self.layer(pen, "pm", Self::pm_windows);
         self.layer(pen, "path", Self::path_menu);
         self.layer(pen, "0-heart", Self::heart_window);
-        if self.big_map {
-            self.layer(pen, "big map", |ui, pen| {
-                ui.big_map(pen, world, hero.pos, &hero.trail(world));
-            });
-        }
         self.layer(pen, "booth start", Self::booth_start_window);
         self.stack_windows(pen.f, windows);
         self.layer(pen, "exit", Self::exit_window);
@@ -5905,31 +5915,46 @@ impl Ui {
             pen.fill(spot(cell) - 3.0, Vec2::splat(6.0), EDGE);
             pen.fill(spot(cell) - 2.0, Vec2::splat(4.0), color);
         }
+        let bosses = (self.bosses.iter()).map(|(name, at)| (name.clone(), BOSS, *at));
+        let places = marks.into_iter().map(|(name, color, cell)| {
+            let at = world.cell_to_world(cell.into());
+            (name, color, at)
+        });
         let mut taken: Vec<(Vec2, Vec2)> = Vec::new();
         let mut pointed = None;
         let mut nearest = 8.0;
-        for (name, color, cell) in marks {
+        for (name, color, at) in bosses.chain(places) {
             let gate = color == path::GATE;
             let (font, px) = if gate {
                 (&self.title, 16.0)
             } else {
                 (&self.font, 12.0)
             };
-            let spot = spot(cell);
+            let spot = view.to_screen(at).round();
             let size = Vec2::new(font.width(&name, px), px);
             let room = (view.at + view.size - size - 4.0).max(view.at + 4.0);
-            let at = (spot - Vec2::new(size.x / 2.0, size.y + 5.0)).round();
-            let at = at.clamp(view.at + 4.0, room);
-            let (from, to) = (at - 2.0, at + size + Vec2::new(2.0, 6.0));
-            let covers = |&(a, b): &(Vec2, Vec2)| from.cmplt(b).all() && to.cmpgt(a).all();
-            if taken.iter().any(covers) {
+            // Over its mark, or under or beside it where another name is.
+            let ways = [
+                Vec2::new(-size.x / 2.0, -size.y - 5.0),
+                Vec2::new(-size.x / 2.0, 4.0),
+                Vec2::new(6.0, -size.y / 2.0),
+                Vec2::new(-size.x - 6.0, -size.y / 2.0),
+            ];
+            let ways = ways.map(|way| (spot + way).round().clamp(view.at + 4.0, room));
+            let bounds = |at: Vec2| (at - 2.0, at + size + Vec2::new(2.0, 3.0));
+            let free = |at: &Vec2| {
+                let (from, to) = bounds(*at);
+                (taken.iter()).all(|&(a, b)| !(from.cmplt(b).all() && to.cmpgt(a).all()))
+            };
+            let Some(at) = ways.into_iter().find(free) else {
+                let at = ways[0];
                 if spot.distance(self.mouse) < nearest {
                     nearest = spot.distance(self.mouse);
                     pointed = Some((name, font, px, at, size, color));
                 }
                 continue;
-            }
-            taken.push((from, to));
+            };
+            taken.push(bounds(at));
             pen.ringed(font, &name, at, px, color, EDGE);
         }
         if let Some((name, font, px, at, size, color)) = pointed {
@@ -6002,6 +6027,10 @@ impl Ui {
                 let at = world.cell_to_world(mate.cell.into());
                 mark(pen, view.to_screen(at), 3.0, 0.8, TEAMMATE);
             }
+        }
+
+        for (_, at) in &self.bosses {
+            mark(pen, view.to_screen(*at), 4.0, 1.0, BOSS);
         }
 
         if let Some(path) = self.hero_icon.as_deref()

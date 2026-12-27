@@ -634,6 +634,7 @@ guard_greet = "Have a good journey.\nBe careful on the road.\nYou are safe here.
 # everyone on the map is told then; %s is the king.
 messenger_calls = "A stranger! Gather round!\nSpread the word, we are under attack!\nGet them!"
 king_comes = "Who killed my aides?\nI will avenge my aides!"
+aides_left = "Aides left to kill before %s comes: %s"
 king_came = "%s has come to avenge its aides! (%s, %s)"
 
 # The login and hero select screens.
@@ -940,7 +941,7 @@ place_desert_city = "Desert City"
 place_moon_spring = "Moon Spring"
 place_ancient_city = "Ancient City"
 place_desert = "Desert"
-place_ancient_maze = "Ancient Maze"
+place_mystic_castle = "Mystic Castle"
 place_birth_village = "Birth Village"
 place_phoenix_city = "Phoenix Castle"
 place_waterfall_cave = "Waterfall Cave"

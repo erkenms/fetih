@@ -5664,6 +5664,8 @@ impl Game {
         }
         self.ui.me.clone_from(&self.hero.name);
         self.ui.set_self_portrait(self.hero.body, self.hero.face);
+        let bosses = self.monsters.iter().filter(|m| m.kind.boss && m.alive());
+        self.ui.bosses = bosses.map(|m| (m.kind.name.clone(), m.pos)).collect();
         let hide_tags = self.front_strength(now) > 0.1;
         let f = &mut self.hud_frame;
         let (vfs, db, effects) = (&self.vfs, &self.db, &mut self.effects);
@@ -5764,13 +5766,17 @@ impl Game {
             if !on_screen(head) {
                 return;
             }
-            let at = hung(head) - Vec2::Y * (snap(4.0 * dpi) + bar.y);
+            // A boss's is twice as large.
+            let large = if m.kind.boss { 2.0 } else { 1.0 };
+            let at = Vec2::new(head.x - snap(large * bar.x * dpi / 2.0), head.y);
+            let at = at - Vec2::Y * (snap(4.0 * dpi) + large * bar.y);
             let life = m.kind.life as f32;
             for (size, color) in [
                 (bar, 0x557f7f7f),
                 (part(m.life_shown / life), 0xffffd890),
                 (part(m.hp as f32 / life), 0xffb80303),
             ] {
+                let size = size * large;
                 kit::fill(ui_frame, at, size, argb(color));
             }
             if !self.ui.prefs.monsters {

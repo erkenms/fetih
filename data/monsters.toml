@@ -1251,6 +1251,7 @@ drops = { meteor = "1/600" }
 look = 246
 level = 102
 life = 2555
+king = "bat_king"
 size = 60
 attack = [285, 316]
 defense = 30
