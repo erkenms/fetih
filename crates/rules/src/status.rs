@@ -159,6 +159,8 @@ pub struct Status {
     pub reflect: Timed,
     /// Azure Shield takes this much more damage, until when.
     pub barrier: Timed,
+    /// Whether that is its own Azure Shield, and no friend's.
+    pub barrier_own: bool,
     pub luck: Luck,
     /// Mounted on the equipped steed, and its current vigor (`MountMovePoint`).
     pub mounted: bool,
@@ -199,6 +201,7 @@ impl Default for Status {
             protected_until: 0.0,
             reflect: None,
             barrier: None,
+            barrier_own: false,
             luck: Luck::new(0.0, 0.0),
             mounted: false,
             vigor: crate::gear::BASE_VIGOR,
@@ -262,6 +265,7 @@ impl Status {
             protected_until: t(self.protected_until),
             reflect: timed(self.reflect),
             barrier: timed(self.barrier),
+            barrier_own: self.barrier_own,
             luck: Luck {
                 at: self.luck.at + by,
                 ..self.luck
@@ -402,10 +406,20 @@ impl Status {
         on(self.barrier, now)
     }
 
-    /// Raises a barrier of `power`, unless what is left of one takes more.
-    pub fn shield(&mut self, power: u32, until: f64, now: f64) {
+    /// Raises a barrier of `power`, its `own` or another's, unless what is left of one takes
+    /// more.
+    pub fn shield(&mut self, power: u32, until: f64, own: bool, now: f64) {
         if self.barrier(now).is_none_or(|left| left <= power) {
             self.barrier = Some((power, until));
+            self.barrier_own = own;
+        }
+    }
+
+    /// Its own Azure Shield is at most what the skill gives now, `None` once unlearned.
+    pub fn lower_shield(&mut self, most: Timed) {
+        if self.barrier_own {
+            self.barrier = (self.barrier.zip(most))
+                .map(|((left, until), (power, end))| (left.min(power), until.min(end)));
         }
     }
 

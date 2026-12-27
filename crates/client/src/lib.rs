@@ -3255,7 +3255,7 @@ impl Game {
                         self.status.reflect = share.map(|share| (share, now + step));
                     }
                     (None, skill::STATUS) if id == skill::AZURE_SHIELD => {
-                        self.status.shield(power, now + step, now);
+                        self.status.shield(power, now + step, true, now);
                     }
                     (None, skill::STATUS) if skill::buffs(id) => {
                         let share = share.unwrap_or(power);

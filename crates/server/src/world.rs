@@ -4189,6 +4189,11 @@ impl World {
         };
         if !had.iter().all(keeps) {
             p.fight.status.unlearn(now);
+            let most = p.known(rules::skill::AZURE_SHIELD).map(|(.., rank)| {
+                let lasts = f64::from(rank.step_secs) * 1000.0;
+                (rank.power, now + lasts)
+            });
+            p.fight.status.lower_shield(most);
             self.refresh_look(id);
             self.send_me(id);
         }
