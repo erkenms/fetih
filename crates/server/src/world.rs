@@ -595,8 +595,6 @@ struct Player {
     npcs: IdSet,
     ground: IdSet,
     talking_npc: Option<u32>,
-    /// The map this hero came to the market from, so MarketController can send it back.
-    market_from: Option<MapId>,
     displaced_until: f64,
     /// When it last moved, and how far ahead of time it may move again (ms).
     moved_at: f64,
@@ -716,6 +714,11 @@ impl Player {
         self.hero.map == jail().map
     }
 
+    /// Whether it is no crime to fight it here.
+    fn lawless(&self) -> bool {
+        self.jailed() || self.hero.map == arena::map()
+    }
+
     fn infamy(&self, now: f64) -> net::Infamy {
         net::Infamy {
             points: self.hero.pk_points,
@@ -754,6 +757,12 @@ impl Player {
             .as_ref()
             .is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot))
             || self.booth_locks_bag(slot)
+    }
+
+    /// The silver it may spend: all but what it offers.
+    fn purse(&self) -> u32 {
+        let offered = self.trade.as_ref().map_or(0, |t| t.silver);
+        self.hero.silver.saturating_sub(offered)
     }
 
     fn spot_offered(&self, spot: net::Spot) -> bool {
@@ -1282,12 +1291,12 @@ impl World {
     /// Hero `id` pays `price` for what `edit` gives it, if it can.
     fn pay(&mut self, id: u32, price: u32, edit: impl FnOnce(&mut net::Hero)) -> bool {
         let p = &self.players[&id];
-        let Some(left) = p.hero.silver.checked_sub(price) else {
+        if p.purse() < price {
             p.notice(NO_SILVER);
             return false;
-        };
+        }
         self.edit_items(id, |hero| {
-            hero.silver = left;
+            hero.silver -= price;
             edit(hero);
             true
         })
@@ -1351,7 +1360,6 @@ impl World {
             npcs: IdSet::default(),
             ground: IdSet::default(),
             talking_npc: None,
-            market_from: None,
             displaced_until: 0.0,
             moved_at: self.now(),
             move_savings: MOVE_SAVINGS_MS,
@@ -1869,9 +1877,10 @@ impl World {
         let m = self.monsters.get_mut(&id).unwrap();
         m.leaves = m.leaves.max(now + KING_STAYS_MS);
         let hero = m.target.expect("chosen above");
-        let at = self.players[&hero].cell();
+        let p = &self.players[&hero];
+        let (at, flying) = (p.cell(), p.fight.status.flying(now));
         if far(at, cell) <= reach {
-            if now >= m.next_swing {
+            if now >= m.next_swing && (!flying || kind.shoots()) {
                 let m = self.monster(id);
                 m.next_swing = now + SWING_MS;
                 m.fought = Some((hero, now + sense::FOUGHT_MS));
@@ -2332,7 +2341,11 @@ impl World {
 
     fn donate(&mut self, id: u32, amount: u32) {
         let p = &self.players[&id];
-        if p.trade.is_some() || p.dead() {
+        if p.dead() {
+            return;
+        }
+        if p.trade.is_some() {
+            p.notice("trade_first");
             return;
         }
         if amount < net::MIN_DONATION {
@@ -2434,6 +2447,7 @@ impl World {
                 let p = self.player(member);
                 p.team = None;
                 p.tell(no_team());
+                p.notice("team_dismissed");
             }
         } else if let Some(&first) = members.first() {
             let next = if id == leader { first } else { leader };
@@ -2503,6 +2517,7 @@ impl World {
                         .is_some_and(|p| p.team == Some(id)) =>
             {
                 self.leave_team(member, false);
+                self.players[&member].notice("team_kicked");
             }
             TeamAction::Toggle(rule) if p.team == Some(id) => {
                 let rules = &mut self.player(id).team_rules;
@@ -2545,9 +2560,11 @@ impl World {
                     }
                     _ => return,
                 };
-                if !self.players[&leader].team_rules.recruiting
-                    || self.team_members(leader).len() >= TEAM_SIZE
-                {
+                if !self.players[&leader].team_rules.recruiting {
+                    p.notice("team_shut");
+                    return;
+                }
+                if self.team_members(leader).len() >= TEAM_SIZE {
                     p.notice("team_full");
                     return;
                 }
@@ -2606,10 +2623,17 @@ impl World {
     fn finish_trade(&mut self, a: u32, b: u32) {
         let heroes = match (self.traded(a, b), self.traded(b, a)) {
             (Ok(hero_a), Ok(hero_b)) if self.save_items(&[&hero_a, &hero_b]) => [hero_a, hero_b],
-            (Err(Some(why)), _) | (_, Err(Some(why))) => {
-                self.players[&a].notice(why);
-                self.players[&b].notice(why);
-                return self.cancel_trade(a);
+            (Err(Some(full)), _) | (_, Err(Some(full))) => {
+                let line = Line::new("trade_full").with(Arg::Name(full));
+                for id in [a, b] {
+                    self.players[&id].tell(Down::Notice(line.clone()));
+                }
+                let amount = self.players[&a].trade.as_ref().map_or(0, |t| t.silver);
+                return self.revise_trade(a, |mine, revision| Down::TradeSilver {
+                    mine,
+                    amount,
+                    revision,
+                });
             }
             _ => return self.cancel_trade(a),
         };
@@ -2625,8 +2649,8 @@ impl World {
         );
     }
 
-    /// Hero `id` as its trade with `with` leaves it; else what to tell them, if anything.
-    fn traded(&self, id: u32, with: u32) -> Result<net::Hero, Option<&'static str>> {
+    /// Hero `id` as its trade with `with` leaves it; else its name, if it has no room for it.
+    fn traded(&self, id: u32, with: u32) -> Result<net::Hero, Option<String>> {
         let (p, q) = (&self.players[&id], &self.players[&with]);
         let (gives, gets) = p.trade.as_ref().zip(q.trade.as_ref()).ok_or(None)?;
         let mut hero = p.hero.clone();
@@ -2640,16 +2664,16 @@ impl World {
         let stacks: Vec<_> = gets.offered.iter().map(|&(_, s)| s.into()).collect();
         let cells = p.inv().room_for(&slots, &stacks);
         for (cell, &(_, stack)) in cells
-            .ok_or(Some("trade_full"))?
+            .ok_or_else(|| Some(p.hero.name.clone()))?
             .into_iter()
             .zip(&gets.offered)
         {
             hero.bag[cell] = Some(stack);
         }
-        let silver = hero.silver.checked_sub(gives.silver);
-        hero.silver = silver
-            .and_then(|left| left.checked_add(gets.silver))
-            .ok_or(None)?;
+        let left = hero.silver.checked_sub(gives.silver).ok_or(None)?;
+        hero.silver = left
+            .checked_add(gets.silver)
+            .ok_or_else(|| Some(p.hero.name.clone()))?;
         Ok(hero)
     }
 
@@ -2737,7 +2761,7 @@ impl World {
         p.ground.clear();
         p.displaced_until = 0.0;
         if map.key() != "market" {
-            p.market_from = None;
+            p.hero.market_from = None;
         }
         Self::close_npc(&self.npcs, self.players.get_mut(&id).unwrap());
         self.tell_map(&self.players[&id]);
@@ -2762,7 +2786,7 @@ impl World {
         match reply {
             Reply::Show(dialog) => p.tell(Down::NpcDialog(dialog)),
             Reply::Close => Self::close_npc(&self.npcs, self.players.get_mut(&conn).unwrap()),
-            Reply::OpenBank => p.tell(Down::BankOpen(p.hero.bank.clone())),
+            Reply::OpenBank => self.open_bank(conn),
             Reply::OpenFace => p.tell(Down::FaceOpen),
             Reply::OpenBless => p.tell(Down::BlessOpen),
             Reply::OpenBreed => p.tell(Down::BreedOpen),
@@ -2782,6 +2806,7 @@ impl World {
                 let from = p.hero.map;
                 let (map, cell) = if self.npcs[&npc_id].key == "market_controller" {
                     let back = p
+                        .hero
                         .market_from
                         .and_then(|city| self.map_revives.get(&city).copied().flatten())
                         .unwrap_or_else(|| self.home());
@@ -2790,6 +2815,7 @@ impl World {
                     (map, cell)
                 };
                 let Some(to) = self.nearest_walkable(map, IVec2::from_array(cell)) else {
+                    self.players[&conn].notice("no_way_there");
                     return;
                 };
                 let to = self.open_cell(conn, map, to, ARRIVAL);
@@ -2797,7 +2823,7 @@ impl World {
                     return;
                 }
                 if map.key() == "market" && from.key() != "market" {
-                    self.player(conn).market_from = Some(from);
+                    self.player(conn).hero.market_from = Some(from);
                 }
                 self.send_to(conn, map, to.to_array());
             }
@@ -2956,8 +2982,9 @@ impl World {
                         .with(spouse)
                         .with(Arg::Number(DIVORCE_METEORS)),
                 )
-                .option(OPT_DIVORCE_YES, "divorce_yes")
+                // No lies where the option before did.
                 .close("divorce_no")
+                .option(OPT_DIVORCE_YES, "divorce_yes")
                 .build(),
             (OPT_DIVORCE_YES, Some(_)) if divorce && p.trade.is_none() => {
                 let mut hero = p.hero.clone();
@@ -3068,7 +3095,7 @@ impl World {
         if price == 0 {
             return;
         }
-        if p.hero.silver < price {
+        if p.purse() < price {
             p.notice(NO_SILVER);
             return;
         }
@@ -3085,23 +3112,31 @@ impl World {
             return;
         };
         let p = &self.players[&conn];
-        if p.dead()
-            || p.trade.is_some()
-            || npc.shop.is_empty()
-            || !npc.in_view(p.hero.map, p.cell())
-        {
+        if p.dead() || npc.shop.is_empty() || !npc.in_view(p.hero.map, p.cell()) {
             return;
         }
-        let Some(stack @ [type_id, ..]) = p.hero.bag.get(slot).and_then(|s| *s) else {
+        if p.trade.is_some() {
+            p.notice("trade_first");
+            return;
+        }
+        let Some(stack) = p.hero.bag.get(slot).and_then(|s| *s) else {
             return;
         };
-        if rules::gear::is_bound(stack) {
+        if rules::gear::is_bound(stack) || p.is_offered(slot) {
             return;
         }
-        let price = data::get().item(type_id).map_or(0, |i| i.price) / 3;
+        let price = rules::gear::sale(stack.into());
+        if price == 0 {
+            p.notice("no_sale");
+            return;
+        }
+        let Some(silver) = p.hero.silver.checked_add(price) else {
+            p.notice("silver_full");
+            return;
+        };
         self.edit_items(conn, |hero| {
             hero.bag[slot] = None;
-            hero.silver = hero.silver.saturating_add(price);
+            hero.silver = silver;
             true
         });
     }
@@ -3395,6 +3430,10 @@ impl World {
                     p.notice("need_nearer");
                     return;
                 }
+                if p.bout.is_some() {
+                    p.notice("arena_in_match");
+                    return;
+                }
                 if let Some(Job::Booth(_)) = npc.job {
                     self.open_booth_npc(conn, npc_id);
                     return;
@@ -3454,6 +3493,12 @@ impl World {
                     && p.hero.bank.silver < u64::from(net::TAB_PRICE)
                 {
                     p.notice(NO_SILVER);
+                    return;
+                }
+                if let net::BankAction::Withdraw(amount) = action
+                    && p.hero.silver.checked_add(amount).is_none()
+                {
+                    p.notice("silver_full");
                     return;
                 }
                 let mut hero = p.hero.clone();
@@ -3531,11 +3576,14 @@ impl World {
                     return;
                 }
                 let fallback = self.home();
-                let rise = self
-                    .map_revives
-                    .get(&p.hero.map)
-                    .copied()
-                    .flatten()
+                let there = data::Place {
+                    map: p.hero.map,
+                    at: p.hero.cell,
+                };
+                // In the arena, where it fell.
+                let rise = Some(there)
+                    .filter(|there| there.map == arena::map())
+                    .or_else(|| self.map_revives.get(&p.hero.map).copied().flatten())
                     .unwrap_or(fallback);
                 let rise = if self.walkable(rise.map, IVec2::from_array(rise.at)) {
                     rise
@@ -3611,7 +3659,10 @@ impl World {
                 }
                 if q.asked != Some(conn) {
                     p.notice("trade_sent");
-                    self.player(conn).asked = Some(hero);
+                    let before = self.player(conn).asked.replace(hero).filter(|&q| q != hero);
+                    if let Some(q) = before.and_then(|q| self.players.get(&q)) {
+                        q.tell(Down::TradeAskGone(conn));
+                    }
                     self.players[&hero].tell(Down::TradeAsked(conn));
                     return;
                 }
@@ -3663,14 +3714,31 @@ impl World {
                     revision,
                 });
             }
+            Up::TradeTake { slot } => {
+                let Some(trade) = &mut self.player(conn).trade else {
+                    return;
+                };
+                let Some(i) = trade.offered.iter().position(|&(s, _)| s == slot) else {
+                    return;
+                };
+                trade.offered.remove(i);
+                let cell = trade.cells.remove(i);
+                self.revise_trade(conn, |mine, revision| Down::TradeTaken {
+                    mine,
+                    cell,
+                    revision,
+                });
+            }
             Up::TradeSilver(amount) => {
                 let p = &self.players[&conn];
                 let Some(trade) = &p.trade else { return };
-                let (had, revision) = (trade.silver, trade.revision);
-                if amount > p.hero.silver {
+                let (had, agreed, revision) = (trade.silver, trade.agreed, trade.revision);
+                let short = amount != had && amount > p.hero.silver;
+                if short {
                     p.notice(NO_SILVER);
                 }
-                if amount > p.hero.silver || amount == had {
+                // The same amount again takes back the hero's word.
+                if short || amount == had && !agreed {
                     p.tell(Down::TradeSilver {
                         mine: true,
                         amount: had,
@@ -3702,14 +3770,20 @@ impl World {
                     self.finish_trade(conn, with);
                 }
             }
-            // With no trade begun, it is a no to those who asked for one.
-            Up::TradeCancel if self.players[&conn].trade.is_none() => {
-                let name = Arg::Name(self.players[&conn].hero.name.clone());
-                for p in self.players.values_mut().filter(|p| p.asked == Some(conn)) {
-                    p.asked = None;
-                    let line = Line::new("trade_declined").with(name.clone());
-                    p.tell(Down::Notice(line));
+            Up::TradeReply { from, accept } => {
+                let p = &self.players[&conn];
+                let Some(q) = self.players.get(&from).filter(|q| q.asked == Some(conn)) else {
+                    if accept {
+                        p.notice("trade_gone");
+                    }
+                    return;
+                };
+                if accept {
+                    return self.handle(conn, Up::TradeAsk { hero: from });
                 }
+                let line = Line::new("trade_declined").with(Arg::Name(p.hero.name.clone()));
+                q.tell(Down::Notice(line));
+                self.player(from).asked = None;
             }
             Up::TradeCancel => self.cancel_trade(conn),
             Up::Drop { slot, near } => self.drop_item(conn, slot, IVec2::from_array(near)),

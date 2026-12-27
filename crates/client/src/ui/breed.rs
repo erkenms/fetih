@@ -93,7 +93,7 @@ impl Ui {
             return;
         };
         let [major, minor] = self.breed_steeds();
-        if self.offered(slot) || [major, minor].iter().flatten().any(|&(i, _)| i == slot) {
+        if self.reserved(slot) || [major, minor].iter().flatten().any(|&(i, _)| i == slot) {
             return;
         }
         if !is_steed(stack.id) {

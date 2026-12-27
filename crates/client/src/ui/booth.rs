@@ -14,6 +14,8 @@ pub(super) const WINDOW_SIZE: Vec2 = Vec2::new(
     PAD * 2.0 + GRID * COLS as f32,
     HEADER_H + GRID * ROWS as f32 + FOOTER_H,
 );
+/// As long as the highest price with its groups.
+const PRICE_LETTERS: usize = 13;
 const PRICE_BG: [f32; 4] = [0.0, 0.0, 0.0, 0.72];
 
 #[derive(Clone, Debug)]
@@ -28,11 +30,13 @@ enum BoothPrompt {
     Reprice { cell: usize, stack: Stack },
     /// Editing the overhead hawk/cry-out message.
     Hawk,
-    /// Visitor confirming purchase of an item.
+    /// Visitor confirming purchase of an item, asked `low` in the window or high: away from the
+    /// click on the item.
     Buy {
         cell: usize,
         stack: Stack,
         price: u32,
+        low: bool,
     },
     /// Packing up the hero's own stall.
     End,
@@ -49,21 +53,42 @@ pub(super) struct BoothUi {
     grid: Vec2,
 }
 
+/// `n` in as few letters as a cell has room for, never more than it is.
 fn short_silver(n: u32) -> String {
     let short = |unit: u32, letter| {
-        let n = f64::from(n) / f64::from(unit);
-        if n.fract() < 0.05 {
-            format!("{}{letter}", n as u32)
-        } else {
-            format!("{}{letter}", data::number(format!("{n:.1}")))
+        let tenths = n / (unit / 10);
+        match (tenths / 10, tenths % 10) {
+            (whole @ ..100, tenth @ 1..) => {
+                format!("{}{letter}", data::number(format!("{whole}.{tenth}")))
+            }
+            (whole, _) => format!("{whole}{letter}"),
         }
     };
     match n {
         1_000_000_000.. => short(1_000_000_000, "B"),
         1_000_000.. => short(1_000_000, "M"),
-        10_000.. => format!("{}K", n / 1_000),
+        10_000.. => short(1_000, "K"),
         _ => data::number(n),
     }
+}
+
+/// The silver `text` stands for: its digits, grouped or not, or as `short_silver` writes it.
+fn silver_of(text: &str) -> Option<u32> {
+    let text = text.trim().to_ascii_uppercase();
+    let units = [('K', 1e3), ('M', 1e6), ('B', 1e9)];
+    if let Some((n, unit)) = units
+        .into_iter()
+        .find_map(|(letter, unit)| Some((text.strip_suffix(letter)?, unit)))
+    {
+        let silver = n.replace(',', ".").parse::<f64>().ok()? * unit;
+        return (silver <= f64::from(u32::MAX)).then_some(silver.round() as u32);
+    }
+    let mut groups = text.split([',', '.']);
+    let first = groups.next()?;
+    let whole = groups.clone().next().is_none() || first.len() <= 3;
+    (whole && groups.all(|g| g.len() == 3))
+        .then(|| text.replace([',', '.'], "").parse().ok())
+        .flatten()
 }
 
 impl Ui {
@@ -74,6 +99,26 @@ impl Ui {
         {
             b.data = data;
             b.visible = true;
+            let listed = |cell, stack: Stack, price: Option<u32>| {
+                (b.data.items.iter()).any(|e| {
+                    e.cell == cell
+                        && Stack::from(e.stack) == stack
+                        && price.is_none_or(|price| e.price == price)
+                })
+            };
+            let stands = match b.prompt {
+                Some(BoothPrompt::Buy {
+                    cell, stack, price, ..
+                }) => listed(cell, stack, Some(price)),
+                Some(BoothPrompt::Reprice { cell, stack }) => listed(cell, stack, None),
+                _ => true,
+            };
+            if !stands {
+                if !b.data.mine {
+                    self.refuse("booth_changed");
+                }
+                self.cancel_booth_prompt();
+            }
             return;
         }
         // From one stall straight to the next, the bag stays the stall's to close.
@@ -84,7 +129,7 @@ impl Ui {
         self.booth = Some(BoothUi {
             data,
             visible: true,
-            price: TextInput::new(10),
+            price: TextInput::new(PRICE_LETTERS),
             hawk: TextInput::new(BOOTH_HAWK_LIMIT),
             drag: None,
             drag_start: None,
@@ -175,9 +220,9 @@ impl Ui {
     }
 
     pub(super) fn booth_locked(&self, slot: BankSlot) -> bool {
-        self.booth
-            .as_ref()
-            .is_some_and(|b| b.data.mine && b.data.locked.contains(&slot))
+        let booth = self.booth.as_ref();
+        booth.is_some_and(|b| b.data.mine && b.data.locked.contains(&slot))
+            || self.bank_locks.contains(&slot)
     }
 
     pub(super) fn booth_prompt_open(&self) -> bool {
@@ -224,6 +269,16 @@ impl Ui {
             self.booth_acts.extend(cell.map(BoothAction::Remove));
         }
         remove
+    }
+
+    /// As much of `s` as `width` holds.
+    fn clipped(&self, s: &str, width: f32, px: f32) -> String {
+        if self.font.width(s, px) <= width {
+            return s.into();
+        }
+        let mut cut = s.to_owned();
+        while cut.pop().is_some() && self.font.width(&format!("{cut}…"), px) > width {}
+        cut + "…"
     }
 
     pub(super) fn booth_window(&mut self, pen: &mut Pen) {
@@ -275,11 +330,17 @@ impl Ui {
             self.touch(format!("booth-item {}", entry.cell), pos, sz, false);
             self.grid_item(pen, stack, pos, prompt.is_some(), false);
             let tag = short_silver(entry.price);
-            let tag_px = 10.0;
-            let tw = self.font.width(&tag, tag_px);
             let bar_h = 13.0;
-            let bar_at = pos + Vec2::new(1.0, sz.y - bar_h - 2.0);
+            // Arrows have their count at the bottom.
+            let bar_y = if rules::gear::is_arrow(stack.id) {
+                1.0
+            } else {
+                sz.y - bar_h - 2.0
+            };
+            let bar_at = pos + Vec2::new(1.0, bar_y);
             let bar_w = (sz.x - 3.0).max(1.0);
+            let tag_px = self.font.fit(&tag, bar_w - 2.0, 10.0);
+            let tw = self.font.width(&tag, tag_px);
             pen.fill(bar_at, Vec2::new(bar_w, bar_h), PRICE_BG);
             let tx = bar_at.x + ((bar_w - tw) * 0.5).round().max(1.0);
             let tag_at = Vec2::new(tx, bar_at.y + 1.0);
@@ -308,7 +369,8 @@ impl Ui {
             let max_w = size.x - PAD - text_x - 210.0;
             if max_w > 30.0 {
                 let text_at = at + Vec2::new(text_x, footer_y + 5.0);
-                self.fitted(pen, &hawk, text_at, max_w, 12.0, WHITE);
+                let hawk = self.clipped(&hawk, max_w, 12.0);
+                pen.text(&self.font, &hawk, text_at, 12.0, WHITE);
             }
             let bank = data::text("booth_bank");
             let last = data::text("booth_last");
@@ -332,7 +394,12 @@ impl Ui {
             Some(BoothPrompt::Add { stack, .. } | BoothPrompt::Reprice { stack, .. }) => {
                 let item = data::get().item(stack.id).map_or("", |i| i.name.as_str());
                 let title = format!("{item}: {}", data::text("booth_price"));
-                let input = price_input.grouped();
+                let typed = price_input.text.bytes().all(|c| c.is_ascii_digit());
+                let input = if typed {
+                    price_input.grouped()
+                } else {
+                    price_input
+                };
                 let focused = self.chat_focus == ChatFocus::BoothPrice;
                 let field = ("booth-price", &input, focused);
                 self.booth_prompt(pen, (at, size), &title, field);
@@ -343,12 +410,15 @@ impl Ui {
                 let title = data::text("booth_hawk");
                 self.booth_prompt(pen, (at, size), title, field);
             }
-            Some(BoothPrompt::Buy { stack, price, .. }) => {
-                let item_name = data::get().item(stack.id).map_or("", |i| i.name.as_str());
-                let ask = data::text("booth_buy").replace("%s", item_name);
-                // Replace second %s with price.
-                let ask = ask.replacen("%s", &data::number(price), 1);
-                self.confirm(pen, WINDOW_KEY, &ask, ["booth-buy-ok", "booth-buy-cancel"]);
+            Some(BoothPrompt::Buy {
+                stack, price, low, ..
+            }) => {
+                let ask = data::text("booth_buy")
+                    .replacen("%s", &stack_name(stack), 1)
+                    .replacen("%s", &data::number(price), 1);
+                let share = Vec2::new(0.5, if low { 0.75 } else { 0.25 });
+                let keys = ["booth-buy-ok", "booth-buy-cancel"];
+                self.question(pen, at + size * share, &ask, keys);
             }
             Some(BoothPrompt::End) | None => {}
         }
@@ -409,6 +479,7 @@ impl Ui {
                         cell,
                         stack,
                         price: entry.price,
+                        low: self.mouse.y < b.grid.y + GRID * ROWS as f32 / 2.0,
                     });
                 }
             }
@@ -453,11 +524,12 @@ impl Ui {
                 self.leave_booth_field();
             }
             "booth-price-ok" => {
-                let price = b.price.text.parse::<u32>().unwrap_or(0);
-                if !(1..=net::MAX_BOOTH_PRICE).contains(&price) {
-                    self.refuse("booth_price_zero");
-                    return;
-                }
+                let price = silver_of(&b.price.text)
+                    .filter(|price| (1..=net::MAX_BOOTH_PRICE).contains(price));
+                let Some(price) = price else {
+                    let most = net::Arg::Number(net::MAX_BOOTH_PRICE);
+                    return self.refuse(net::Line::new("booth_price_range").with(most));
+                };
                 match b.prompt.take() {
                     Some(BoothPrompt::Add {
                         cell,
@@ -476,11 +548,14 @@ impl Ui {
                     }
                     _ => {}
                 }
-                b.price = TextInput::new(10);
+                b.price = TextInput::new(PRICE_LETTERS);
                 self.chat_focus = ChatFocus::None;
             }
             "booth-buy-ok" => {
-                if let Some(BoothPrompt::Buy { cell, stack, price }) = b.prompt.take() {
+                if let Some(BoothPrompt::Buy {
+                    cell, stack, price, ..
+                }) = b.prompt.take()
+                {
                     self.booth_acts.push(BoothAction::Buy {
                         owner: b.data.owner,
                         cell,
@@ -510,7 +585,7 @@ impl Ui {
                 } else {
                     String::new()
                 };
-                b.price = TextInput::with(10, &shown);
+                b.price = TextInput::with(PRICE_LETTERS, &shown);
                 b.prompt = Some(BoothPrompt::Reprice { cell: from, stack });
                 self.chat_focus = ChatFocus::BoothPrice;
                 return true;
@@ -557,7 +632,7 @@ impl Ui {
             return true;
         }
         let b = self.booth.as_mut().unwrap();
-        b.price = TextInput::new(10);
+        b.price = TextInput::new(PRICE_LETTERS);
         b.prompt = Some(BoothPrompt::Add {
             cell,
             source,

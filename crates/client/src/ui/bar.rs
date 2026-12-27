@@ -270,10 +270,15 @@ impl Ui {
                 self.refuse("none_left");
                 Hit::Handled
             }
-            Some(Quick::Item(id)) => (0..BAG)
-                .find(|&i| self.inv.bag[i].is_some_and(|s| s.id == id) && !self.offered(i))
-                .and_then(|i| self.use_bagged(i, id))
-                .unwrap_or(Hit::Handled),
+            Some(Quick::Item(id)) => {
+                let free = (0..BAG)
+                    .find(|&i| self.inv.bag[i].is_some_and(|s| s.id == id) && !self.reserved(i));
+                let Some(slot) = free else {
+                    self.refuse("item_reserved");
+                    return Hit::Handled;
+                };
+                self.use_bagged(slot, id).unwrap_or(Hit::Handled)
+            }
             Some(Quick::Skill(id)) => Hit::Spell(id),
             Some(Quick::SwapGear) => self.swap_sets(),
             None => Hit::Handled,

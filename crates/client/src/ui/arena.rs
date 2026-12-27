@@ -39,7 +39,8 @@ pub struct Arena {
     since: f64,
     pub now: f64,
     score: [u32; 2],
-    result: Option<(bool, u32, i32, ArenaMode)>,
+    /// Whether it won, if either did.
+    result: Option<(Option<bool>, u32, i32, ArenaMode)>,
     quitting: bool,
     pub acts: Vec<ArenaAct>,
 }
@@ -90,7 +91,7 @@ impl Arena {
         self.score = score;
     }
 
-    pub fn result(&mut self, won: bool, points: u32, change: i32) {
+    pub fn result(&mut self, won: Option<bool>, points: u32, change: i32) {
         let mode = match self.state {
             ArenaState::Called { mode, .. } | ArenaState::Fighting { mode, .. } => mode,
             _ => return,
@@ -457,7 +458,18 @@ impl Ui {
             let place = (at + Vec2::new(x, 440.0), TAB);
             self.art_button(pen, key, art, place, (data::text(word), color));
         }
-        let (id, word) = if matches!(self.arena.state, ArenaState::Idle) {
+        // Signed up under the other tab.
+        let elsewhere = match self.arena.state {
+            ArenaState::Waiting { mode: queue, .. } if queue != mode => {
+                Some(data::text(match queue {
+                    ArenaMode::Solo => "arena_in_solo",
+                    ArenaMode::Team => "arena_in_team",
+                }))
+            }
+            _ => None,
+        };
+        let idle = matches!(self.arena.state, ArenaState::Idle);
+        let (id, word) = if idle || elsewhere.is_some() {
             (1572, "arena_sign_up")
         } else {
             (2482, "arena_sign_off")
@@ -479,6 +491,7 @@ impl Ui {
             let lack = (id == 1572).then(|| self.arena_lack(mode)).flatten();
             let (word, look) = match &lack {
                 Some(lack) => (lack.as_str(), Look::Off),
+                None if id == 1572 && elsewhere.is_some() => (data::text(word), Look::Off),
                 None => (data::text(word), Look::Up),
             };
             self.word_button(pen, &key(id), place, word, look);
@@ -614,7 +627,9 @@ impl Ui {
             ArenaState::Called { .. } => ("arena_in_queue", None),
             ArenaState::Fighting { .. } => ("arena_in_fight", None),
         };
-        let mut lines = vec![("arena_status", data::text(status).into())];
+        let waited = waited.filter(|_| elsewhere.is_none());
+        let status = elsewhere.unwrap_or_else(|| data::text(status));
+        let mut lines = vec![("arena_status", status.into())];
         if let Some(ms) = waited {
             lines.push(("arena_wait_time", clock(ms)));
         }
@@ -741,15 +756,18 @@ impl Ui {
         self.titled_panel(pen, "0-407", (at, size), title, false);
         let secs = self.arena.left(left_ms, now).div_ceil(1000);
         self.arena_number(pen, secs, at.x + size.x / 2.0, at.y + 32.0);
-        if accepted {
-            let lines = self
-                .font
-                .wrap(data::text("arena_wait_for"), size.x - 40.0, PX);
+        if accepted || !leads {
+            let words = data::text(if accepted {
+                "arena_wait_for"
+            } else {
+                "arena_leader_answers"
+            });
+            let lines = self.font.wrap(words, size.x - 40.0, PX);
             for (i, line) in lines.iter().enumerate() {
                 let at = (at.x + size.x / 2.0, at.y + 62.0 + i as f32 * 15.0);
                 self.arena_centred(pen, line, at, size.x, WHITE);
             }
-        } else if leads {
+        } else {
             let (accept, quit) = (data::text("arena_accept"), give_up(loss));
             for (key, word, x, w) in [
                 ("407-2688", accept, 53.0, SMALL.x),
@@ -858,8 +876,19 @@ impl Ui {
             return;
         };
         let quit = give_up(*loss);
-        let Some(at) = self.at("0-411") else { return };
+        let Some(mut at) = self.at("0-411") else {
+            return;
+        };
         let size = self.size("0-411");
+        // Under the team's faces.
+        if self.team_open
+            && let Some(team) = self.at("0-141")
+        {
+            let faces = self.size("0-141");
+            if at.x < team.x + faces.x && team.x < at.x + size.x && at.y < team.y + faces.y {
+                at.y = team.y + faces.y + 4.0;
+            }
+        }
         self.arena_frame(pen, at, size);
         let middle = at.x + size.x / 2.0;
         self.pic_of(pen, "arena_vslpic", 0, Vec2::new(middle - 8.0, at.y + 16.0));
@@ -906,10 +935,11 @@ impl Ui {
         };
         let Some(at) = self.at("0-408") else { return };
         let size = self.size("0-408");
-        let (art, word, color) = if won {
-            ("arena_victory", "arena_won", [0.86, 0.16, 0.04, 1.0])
-        } else {
-            ("arena_defeat", "arena_lost", [0.36, 0.33, 0.24, 1.0])
+        let lost = [0.36, 0.33, 0.24, 1.0];
+        let (art, word, color) = match won {
+            Some(true) => ("arena_victory", "arena_won", [0.86, 0.16, 0.04, 1.0]),
+            Some(false) => ("arena_defeat", "arena_lost", lost),
+            None => ("arena_defeat", "arena_drawn", lost),
         };
         Self::art(pen, art, at, Vec2::new(305.0, 155.0));
         self.touch("0-408", at, size, false);
@@ -919,18 +949,22 @@ impl Ui {
         let points = data::number(points);
         let line = data::text("arena_score").replace("%s", &format!("{points} ({change:+})"));
         let middle = at.x + 152.5;
-        let ink = if won { [0.08, 0.01, 0.0, 1.0] } else { WHITE };
+        let ink = if won == Some(true) {
+            [0.08, 0.01, 0.0, 1.0]
+        } else {
+            WHITE
+        };
         let px = self.font.fit(&line, 240.0, 17.0);
         let left = middle - self.font.width(&line, px) / 2.0;
         let place = pen.f.snap_point(Vec2::new(left, at.y + 88.0));
         pen.text(&self.font, &line, place, px, ink);
         // Until they're home, there's no signing up again.
         if !self.arena.fighting() {
-            for (key, word, x) in [
-                ("408-2439", "arena_again", 75.0),
-                ("408-2482", "arena_exit", 166.0),
+            for (key, word, x, w) in [
+                ("408-2439", "arena_again", 64.0, 104.0),
+                ("408-2482", "arena_exit", 176.0, SMALL.x),
             ] {
-                let place = (at + Vec2::new(x, 119.0), SMALL);
+                let place = (at + Vec2::new(x, 119.0), Vec2::new(w, SMALL.y));
                 self.word_button(pen, key, place, data::text(word), Look::Up);
             }
         }
