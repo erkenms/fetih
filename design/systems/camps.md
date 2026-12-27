@@ -1,4 +1,4 @@
-# Hunting grounds
+# Hunting grounds and camps
 
 ## The feeling
 
@@ -10,7 +10,9 @@ You do not walk through a field of monsters. You attack **a camp**, and the camp
 
 About 4,560 monsters stand in 1,730 packs. The next pack is usually 8 free cells away, but monsters see 15-22 cells and hear 4 more. So the grounds melt together: in Ape City, 277 monsters are linked with less than 20 cells between packs. There is no beginning or end to a fight.
 
-## A camp
+## Want
+
+### A camp
 
 - **One opponent.** 6-10 monsters, usually one aide who leads, one messenger at the back, and the rest. Not every camp needs the same people: an elite in place of an aide, two messengers, a camp of only small quick ones.
 - **It wakes together, and it falls together.** Attack one and all come. It returns whole, about 2 minutes after its last one fell.
@@ -19,14 +21,14 @@ About 4,560 monsters stand in 1,730 packs. The next pack is usually 8 free cells
 - **It has a place.** A ruin, a bend of the river, a hollow between rocks. A player should be able to say "the camp at the broken bridge".
 - **It has a way in,** and often a second, better one for who looks first.
 
-## Between camps
+### Between camps
 
 - **40 free cells** from the rim of one camp to the rim of the next. The farthest eyes and ears reach 26, and a normal screen shows 25: while you fight one camp, you neither see nor wake another. In a cave, walls can do this work, but monsters notice through walls today, so check it.
 - The land between is empty on purpose. Two or three jumps, a breath, the choice of where to go.
 - Roads, doors and portals stay out of every monster's sight.
 - Three or four camps make a round: when you finish the last, the first is back.
 
-## A ground
+### A ground
 
 - One kind of monster to a ground, as now, and in the land where old players know it.
 - Levels climb with the way from the city. The first camps are open and simple; deeper ones have worse ground and better company.
@@ -34,7 +36,7 @@ About 4,560 monsters stand in 1,730 packs. The next pack is usually 8 free cells
 - Enough camps that players find a free one: about 10 for each kind, if the land holds them. If it does not, make fewer camps. Never make the gaps smaller.
 - The first birds (levels 1-15) are small loose flocks that teach the hands. They follow the gaps, not the danger.
 
-## Do not
+### Take care
 
 - Do not lay camps on a grid or repeat one shape. Look at the painted map and let the land choose.
 - Do not change the painted maps, the cities or the market.

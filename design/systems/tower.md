@@ -1,6 +1,10 @@
 # The tower
 
-## The feeling
+## Now
+
+Nothing is built.
+
+## Want
 
 "I am on floor 214." Everybody understands it, everybody has a number, and tomorrow it can be 217. One floor is one short fight that you must understand. Nobody can buy a floor, and nobody can be carried.
 
@@ -9,7 +13,7 @@
 - 1,000 floors. A hero goes in alone, and always at the next floor it has not beaten.
 - **3 new floors a day.** Unused ones wait, up to 9. All thousand take about 11 months, for everybody.
 - A lost floor costs nothing: try again at once, as often as you like. The day's three are floors won, not tries.
-- A floor takes 1-3 minutes. Its fights use everything in `fights.md`.
+- A floor takes 1-3 minutes. Its fights use everything in `monsters.md`.
 - Every floor gives a little lasting power, bound to the hero. Every 10th gives more. No other place gives this kind.
 - A list shows the highest heroes, and a hero's floor can be seen by others.
 

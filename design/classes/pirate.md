@@ -1,0 +1,38 @@
+# Pirate
+
+Rapier and pistol: one skill makes the next one ready.
+
+**Gear.** A rapier, a pistol, or both. Pirate armor and headgear, 12 and 7 defense at level 1.
+
+**What makes it special**
+
+- **The chain.** EagleEye is ready again after a dash, a keg, or a shot at an enemy with a Black Spot. Who keeps the chain going shoots without waiting.
+- Killing an innocent gives a pirate only half the PK points.
+
+## Skills
+
+| Key | Skill | What it does | Wait |
+|---|---|---|---|
+| Q | EagleEye | With a pistol: shoot an enemy for 150-230% damage. Ready again at once if it has a Black Spot. | 5-4 s |
+| W | GaleBomb | Strike 3 enemies within 5 paces of a spot for 90-150% damage and push them 6 paces back. | 12-9 s |
+| E | BladeTempest | With a rapier: dash up to 14 paces and strike all enemies in your way for 120-180% damage. EagleEye is ready again. | 11-8 s |
+| R | CannonBarrage | With a rapier: cannons strike all enemies within 5 paces of a spot for 280-440% damage. | 80-60 s |
+| R | Blackbeard'sRage | With a pistol: a shot leaps between up to 3-5 enemies, for 220-340% damage each. | 70-50 s |
+| T | ScurvyBomb | Strike all enemies within 4 paces of a spot for 80-140% damage and tire them for 10-15 seconds. | 20-14 s |
+| D | Kraken'sRevenge | Puts a Black Spot on all enemies within 5 paces of where you aim, for 8-12 seconds. | 18-14 s |
+| F | PowderKeg | Sets down a keg for 15 seconds. Hit it with EagleEye or a bomb: it blasts all enemies within 4 paces for 220-300% damage and throws them back. EagleEye is then ready again. | 12-9 s |
+
+**By themselves**
+
+- **Windstorm**: With a rapier: a 40-60% chance to land a combo on monsters, or a 1/3 chance on players.
+- **Roamer**: With a whip: a 45-53% chance to cause 130-150% damage to all targets within the fan area in front of you.
+- **Boom**: With a hammer: a 10-22% chance to stun the target for 2 seconds.
+- **BlackSpot**: Your blows have a 20-40% chance to put a Black Spot on an enemy for 8-12 seconds.
+
+## Weak
+
+The best class to play well and the hardest to read. Measure what a perfect chain does against other classes.
+
+---
+
+A range such as 150-210% is from a skill's first level to its last. Paces are cells. Life and attack are the same for all classes: see `../systems/hero.md`.

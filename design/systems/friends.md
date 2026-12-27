@@ -1,0 +1,24 @@
+# People
+
+## Now
+
+**Teams** of 5. Near teammates share a kill's experience evenly. The leader decides whether silver and things are shared; meteors and dragon balls never are.
+
+**Marriage** from level 20, before the matchmaker. A divorce costs 3 meteors.
+
+**Nobility** for donated silver: Knight from 300,000, Baron from 1,000,000, Earl from 2,000,000. Above that, only by rank: the first 3 are Kings, to 15 Princes, to 50 Dukes. It is a title and a badge, without power.
+
+**Flowers and gifts.** From level 50 a hero has one free each day. The most given stand on a list and wear a mark by their name.
+
+**Talk:** nearby, team, whisper, world, broadcast, and ghosts among themselves.
+
+**Lucky Time.** Who prays gathers luck, and who stands within 3 cells gathers it too: a 5% chance to double a blow or to avoid one, for up to 2 hours.
+
+## Want
+
+A world in which people stay after the day's work is done: houses to furnish, raise and show; armor for the steed; evenings when everybody comes to one place. These give looks and stories, never power.
+
+## Weak
+
+- There are no guilds. In this kind of game they are the first reason to come back.
+- A team shares experience but gains nothing by it, so hunting alone is always as good.

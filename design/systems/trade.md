@@ -1,0 +1,22 @@
+# Silver and trade
+
+## Now
+
+**Silver comes** from kills (10 for each level of the monster, so 900 at level 90) and from what a shop buys back, at a third of its price.
+
+**Silver goes** to gear, potions, steeds, broadcasts, more room in the warehouse (100,000 a tab) and donations.
+
+**Between players:** a trade window, face to face; booths in the market, up to 96 cells of goods from the bag or the warehouse, with a cry of your own; things dropped on the ground. The market is where everybody meets.
+
+**The warehouse** has 8 tabs and is shared by all heroes of an account.
+
+**Broadcasts** cost 10,000 silver, 30,000 for the top, one each minute.
+
+## Want
+
+Trade stays free. We limit what a hero can take in, not what may be sold: see "Trade" in `game.md`.
+
+## Weak
+
+- Little is worth trading: shops sell all gear, and monsters drop almost only meteors, which nearly nothing uses.
+- Silver has no end once a hero has its gear. Houses and looks could take it.

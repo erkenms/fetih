@@ -1,0 +1,34 @@
+# Gear
+
+## Now
+
+**Where it comes from.** Shops, for silver. No monster drops gear. Shops sell plain gear up to about level 121.
+
+**How strong it is.** A kind of weapon or armor has numbers for level 1. At level L they are multiplied by 1 + (L - 1) / 20: 6 times at level 101, 8 times at level 140.
+
+| Grade | Strength |
+|---|---|
+| Normal | 100% |
+| Refined | 105% |
+| Unique | 110% |
+| Elite | 115% |
+| Super | 120% |
+
+**Some weapons at level 1:** blade 27, club, axe and hammer 28 but uneven, two-handed glaive, spear and halbert 38, bow 26, taoist's backsword 14 and 20 magic. A two-handed weapon fills both hands, or takes a shield if the warrior knows Perseverance.
+
+**Armor at level 1** (defense / magic defense): warrior, trojan and pirate 12 / 5-6, monk 11 / 6, ninja 10 / 5, archer 8 / 6, taoist 6 / 7 with 6 magic attack.
+
+**Blessing** takes a percent off all blows: 1, 3, 5 or 7 for each piece, for 14 Super Tortoise Gems in all.
+
+**Two sets.** A hero can carry a second set and change to it in a fight.
+
+**Bound** gear cannot be sold or traded. Starter gear is bound.
+
+## Want
+
+Better gear is a long road with a step nearly every day: the forge in `game.md`. An upgrade binds the piece. A hero can use only so many meteors a day.
+
+## Weak
+
+- There is no way to raise a grade or a level, so nothing to do with gear but buy it.
+- I found no source for dragon balls or Super Tortoise Gems, and only one use for a meteor besides divorce: the promotion at level 100.

@@ -1,0 +1,36 @@
+# A hero's growth
+
+## Now
+
+**Every class has the same body.** A class differs only by its gear, its skills and its part of the tree.
+
+| | At level 1 | Each level | At level 140 |
+|---|---|---|---|
+| Life | 300 | +15 | 2,385 |
+| Mana | 40 | +5 | 735 |
+| Attack | 10-14 | +1 in 4 levels | 44-48 |
+
+Fire and water taoists have 3 to 6 times this mana, more with each rank. Then gear, tree and subclasses are added: first the flat numbers, then the percents.
+
+**Levels.** Level L needs 100 × L × L experience for the next. All of them to 140 need about 90 million.
+
+**Ranks.** A class's master promotes a hero at levels 15, 40, 70 (an emerald), 100 (a meteor) and 110 (a moon box). Each rank gives 5 points for the tree.
+
+**The tree.** 175 points from the start and 25 from ranks, 200 in all. Each class starts at its own place on a ring. Its skills are on its own branch; the middle is open to everybody. Every skill costs a point for each of its levels. Big nodes far from the starts trade one thing for another, such as +25% attack for -30% life.
+
+**Subclasses.** From level 70, each level gives 1,000 study points: 71,000 by level 140. A subclass has 9 levels.
+
+| Subclass | At level 9 | All its study points |
+|---|---|---|
+| Martial Artist | 15% chance that a blow does 1.5 times | 30,800 |
+| Warlock | 15% chance that a spell does 2 times | 30,800 |
+| Chi Master | Takes 15% off an enemy's chance of these | 60,800 |
+| Sage | Spells go through 15% of magic defense | 40,800 |
+| Apothecary | 72% less poison | 16,300 |
+| Performer | +1,000 attack, and dances | 40,800 |
+| Wrangler | +1,200 life, a faster steed | 40,800 |
+
+## Weak
+
+- All 175 points are there at level 1. A level gives life and little else, so it does not feel like a gift.
+- Performer's +1,000 attack is many times a hero's own 48. It looks like a number from the original that our smaller numbers never followed. Wrangler's +1,200 life is half a hero's life. Measure both.

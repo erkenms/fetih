@@ -2,13 +2,7 @@
 
 A remaster of a 2004 Chinese fantasy MMORPG that people still love. We are not making a new game against the big studios, and we are not one more private server among hundreds. We change the few things that make the game better to play now, and we keep what makes an old player say "yes, this is it".
 
-**How to read these files.** They are a picture of the place we walk to, not a law. A number is a first try: change it when play shows a better one. An example is there to show a feeling, not to be copied. If you have a better way to the same feeling, take it, and say so. Only the short list "What stays fixed" is a promise.
-
-- `game.md`: why, for whom, the player's day, growth, trade
-- `world.md`: hunting grounds and camps
-- `fights.md`: how monsters fight
-- `tower.md`: the tower
-- `briefs.md`: the work in order, one brief for each agent
+`README.md` says what of this is fixed (only the purpose) and how it changes.
 
 ## Who plays, and why
 
@@ -40,6 +34,7 @@ When a player closes the game, they must already know what they will do tomorrow
 | Hunting | 300 paid kills, about 30 camps | 30 min | Experience, silver, meteors |
 | Tower | 3 new floors | 8 min | Lasting power, floor by floor |
 | Arena | Until 5 wins | Beside the rest | Honor, for the arena's own shop |
+| Saddle thieves | 9 thieves, 10 saddles | 5 min | A finer steed |
 | Forge | Put one thing in, take one out | 2 min | Better gear |
 
 - The first 40 minutes give 70-80% of what a day can give.
@@ -80,11 +75,13 @@ Trade and risk are half of this game; daily limits must not kill them. So we lim
 
 This part is a direction. The upgrade system and what death costs are not designed yet: do not build them from these lines.
 
-## What stays fixed
+## What we believe now
+
+Change these only with a strong reason:
 
 - Looks and money never give power that play cannot.
 - The market, the cities and the known skills stay recognisable.
-- No daily limit on being in the world, only on growth.
+- Growth has a daily limit; being in the world has none.
 - The server decides everything.
 
 ## Open questions
