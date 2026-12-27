@@ -503,7 +503,9 @@ impl Player {
         arrows == 0
             || self
                 .inv()
-                .available_arrows(self.profession(), self.hero.level)
+                .available_arrows(self.profession(), self.hero.level, arrows, |i| {
+                    self.is_offered(i)
+                })
                 .is_some_and(|stack| stack.amount >= arrows)
     }
 
@@ -992,11 +994,13 @@ impl World {
                 if bleed.is_some() {
                     m.marks.bleed = bleed;
                 }
-                if stun {
+                let free = !m.kind.immovable();
+                if stun && free && now >= m.marks.steady_at {
                     m.next_swing = m.next_swing.max(now + STUN_MS);
                     m.next_step = m.next_step.max(now + STUN_MS);
+                    m.marks.steady_at = now + STUN_MS + STEADY_MS;
                 }
-                if slow {
+                if slow && free {
                     m.marks.slow_until = now + SLOW_MS;
                 }
             }
@@ -1011,8 +1015,9 @@ impl World {
                 if slow {
                     q.fight.status.slowed_until = now + SLOW_MS;
                 }
-                if stun {
+                if stun && now >= q.fight.steady_at {
                     q.fight.status.stunned_until = now + STUN_MS;
+                    q.fight.steady_at = now + STUN_MS + STEADY_MS;
                     self.cancel_pending(id);
                 }
             }
@@ -1183,9 +1188,9 @@ impl World {
                 motion,
             },
         };
-        // Its numbers still follow the killing kick's blows.
-        if m.hp == 0 {
-            if matches!(motion, Displacement::Knockup) {
+        // Its numbers still follow the kick's blows.
+        if m.hp == 0 || m.kind.immovable() {
+            if m.hp > 0 || matches!(motion, Displacement::Knockup) {
                 self.tell_monster_watchers(id, told);
             }
             return;
@@ -1241,6 +1246,9 @@ impl World {
                     next: now + every,
                     left: times,
                 };
+                if m.marks.poison.is_some_and(|(on, _)| on.beats(&poison)) {
+                    return false;
+                }
                 m.marks.poison = Some((poison, by));
             }
             SkillImpact::Dare { share, secs } => {
@@ -1484,7 +1492,7 @@ impl World {
         }
         let displaces = matches!(impact, Displace { .. });
         if matches!(impact, Heal(_) | Buff { .. } | Cleanse) {
-            if q.dead() && !matches!(impact, Cleanse) {
+            if q.dead() || self.opposed(by, id) {
                 return false;
             }
         } else {
@@ -1516,8 +1524,7 @@ impl World {
                             .is_some_and(|r| r.weapon_share().is_some())
                 });
                 self.tell_impact(id, by, spell, impact);
-                self.hurt_hero(by, id, damage, physical, now);
-                return true;
+                return self.hurt_hero(by, id, damage, physical, now) > 0;
             }
             LifeShare(share) => {
                 let hp = self.players[&id].hero.hp;
@@ -1535,10 +1542,8 @@ impl World {
                 q.restore(amount, 0);
                 let over = amount.saturating_sub(q.hero.hp.saturating_sub(before));
                 let shield = (u64::from(over) * u64::from(overflow) / 100) as u32;
-                let st = &mut q.fight.status;
-                let left = st.barrier.filter(|&(_, until)| now < until);
-                if shield > left.map_or(0, |(left, _)| left) {
-                    st.barrier = Some((shield, now + OVERFLOW_MS));
+                if shield > 0 {
+                    q.fight.status.shield(shield, now + OVERFLOW_MS, now);
                 }
                 shown = Heal(q.hero.hp.saturating_sub(before));
             }
@@ -1553,14 +1558,17 @@ impl World {
                 }
                 let every = f64::from(step.clamp(1, 60)) * 1000.0;
                 let share = self.poison_share(by, share);
-                let q = self.player(id);
-                q.fight.status.poison = Some(rules::status::Poison {
+                let poison = rules::status::Poison {
                     share: share.min(100),
                     every,
                     next: now + every,
                     left: times.min(60),
-                });
-                q.fight.poisoner = Some(by);
+                };
+                let f = &mut self.player(id).fight;
+                if f.status.poison.is_some_and(|on| on.beats(&poison)) {
+                    return false;
+                }
+                (f.status.poison, f.poisoner) = (Some(poison), Some(by));
                 shown = Poison {
                     share,
                     step,
@@ -1588,7 +1596,7 @@ impl World {
                 let scale = self.players[&by].gifts().buff_scale();
                 let st = &mut self.player(id).fight.status;
                 if skill == AZURE_SHIELD {
-                    st.barrier = Some((share, now + lasts * scale));
+                    st.shield(share, now + lasts * scale, now);
                 } else {
                     st.give_buff(skill, share, now + lasts * scale);
                 }
@@ -1941,7 +1949,9 @@ impl World {
         let knife = inv.knife().filter(|_| bow.is_none());
         let shoots = bow.or(knife).is_some();
         let ammo = if bow.is_some() {
-            let Some(arrows) = inv.ready_arrows(p.profession(), p.hero.level) else {
+            let Some(arrows) =
+                inv.ready_arrows(p.profession(), p.hero.level, 1, |i| p.is_offered(i))
+            else {
                 return;
             };
             Some(arrows.id)
@@ -2168,6 +2178,7 @@ impl World {
         hit.into_iter().map(|(t, _)| t).collect()
     }
 
+    /// Returns whether it struck.
     fn land_blow(
         &mut self,
         by: u32,
@@ -2177,14 +2188,14 @@ impl World {
         reach: i32,
         knife: bool,
         now: f64,
-    ) {
+    ) -> bool {
         if self.players.get(&by).is_none_or(Player::dead)
             || !self.hostile(by, target, now)
             || self
                 .target_cell(target)
                 .is_none_or(|at| !geo::near(at, from, reach))
         {
-            return;
+            return false;
         }
         if let Target::Hero(q) = target {
             let accuracy = (100 + self.players[&by].gift(data::Gift::Accuracy)).max(1) as u32;
@@ -2197,28 +2208,36 @@ impl World {
                         facing: geo::facing(self.players[&q].cell(), from),
                     },
                 );
-                return;
+                return false;
             }
         }
         let (damage, melee) = match damage {
             Blow::Melee(scale) => (scaled(self.blow(by, 100, target, now), scale), true),
             Blow::Shot(damage) => (damage, false),
         };
-        match target {
+        let struck = match target {
             Target::Monster(m) => {
                 let through = self.players[&by].share(data::Gift::Breakthrough);
                 let damage = damage * (100 + through) / 100;
                 self.hurt_monster(by, m, damage, Some(from), false, false);
+                true
             }
             Target::Hero(q) => {
                 if self.players[&q].fight.status.flying(now) {
-                    return;
+                    return false;
                 }
                 let took = self.hurt_hero(by, q, damage, true, now);
                 if melee && took > 0 {
                     self.strike_back(q, Target::Hero(by), took, now);
                 }
+                took > 0
             }
+        };
+        if knife && let Some(cell) = self.target_cell(target) {
+            self.drop_knife(by, cell, now);
+        }
+        if !struck {
+            return false;
         }
         self.after_blow(by, target, damage, now);
         self.arc(by, target, damage, now);
@@ -2228,13 +2247,11 @@ impl World {
             self.try_black_spot(by, target, false, now);
         }
         if knife {
-            if let Some(cell) = self.target_cell(target) {
-                self.drop_knife(by, cell, now);
-            }
             self.spark(by, target, damage, now);
         } else if !melee {
             self.try_arrows(by, target, now);
         }
+        true
     }
 
     /// Hero `by`'s blow of `damage` may poison `target`, land again, and hits those beside it.
@@ -2452,14 +2469,21 @@ impl World {
         };
         let mut inv = p.inv();
         if s.represent == STAR_SHOT {
-            if inv.ready_arrows(profession, hero_level).is_none() {
+            if inv
+                .ready_arrows(profession, hero_level, 1, |i| {
+                    self.players[&id].is_offered(i)
+                })
+                .is_none()
+            {
                 return;
             }
             inv.spend_arrow();
             self.player(id).apply_inv(&inv);
         }
         if ranged && s.weapon != rules::gear::KNIFE {
-            let Some(quiver) = inv.ready_arrows(profession, hero_level) else {
+            let need = arrows_per_cast(s.represent, level);
+            let kept = |i| self.players[&id].is_offered(i);
+            let Some(quiver) = inv.ready_arrows(profession, hero_level, need, kept) else {
                 return;
             };
             if s.represent == FAN_ARROWS {
@@ -2784,19 +2808,23 @@ impl World {
         };
         let own_line = line(p);
         let name = net::Arg::Name(p.hero.name.clone());
-        let scared: Vec<u32> = match aim {
+        let mut scared: Vec<u32> = match aim {
             Aim::Role(Target::Hero(q)) => vec![q],
-            _ => {
-                let heroes = p.heroes.iter().copied();
-                let rides = |q: &Player| !q.dead() && q.fight.status.mounted;
-                heroes
-                    .filter(|q| {
-                        let q = &self.players[q];
-                        rides(q) && geo::near(q.cell(), cell, rank.range)
-                    })
-                    .collect()
-            }
+            _ => p
+                .heroes
+                .iter()
+                .copied()
+                .filter(|q| {
+                    geo::near(self.players[q].cell(), cell, rank.range)
+                        && self.hostile(id, Target::Hero(*q), now)
+                })
+                .collect(),
         };
+        scared.retain(|q| self.players[q].fight.status.mounted);
+        if scared.is_empty() {
+            p.notice("no_rider");
+            return;
+        }
         let p = self.player(id);
         p.start_cooldown(skill_id, s, rank, now);
         self.tell_watchers(id, cast_told(id, skill_id, level, aim));
@@ -2804,7 +2832,7 @@ impl World {
             let target = &self.players[&q];
             let crop = target.worn().crop();
             let its_line = line(target) + crop.map_or(0, rules::gear::crop_lineage_bonus);
-            if target.fight.status.mounted && own_line > its_line {
+            if own_line > its_line {
                 self.dismount(q, rules::gear::KNOCKED_OFF_MS);
                 self.tell_near(q, spell_effect(q, skill_id, level));
                 let line = net::Line::new("dismounted_by").with(name.clone());
@@ -2824,7 +2852,8 @@ impl World {
         let p = &self.players[&id];
         let another = matches!(aim, Aim::Role(Target::Hero(q))
             if q != id && p.heroes.contains(&q) && self.alive(Target::Hero(q)));
-        let friend = if another { aim } else { Aim::Me };
+        let friend = another && !matches!(aim, Aim::Role(Target::Hero(q)) if self.opposed(id, q));
+        let friend = friend.then_some(aim);
         let hostile = || match aim {
             Aim::Role(t) => self.hostile(id, t, now).then_some(aim),
             _ => None,
@@ -2845,15 +2874,15 @@ impl World {
             FLURRY | VORTEX | SERENITY | SHIELD_BLOCK | OBLIVION | WHIRLWIND_KICK | WARCRY_SORT
             | OWN => Some(Aim::Me),
             ATTACK if s.kind == EAGLE_EYE && self.aims_at_keg(id, aim) => Some(aim),
-            HEAL | DISPEL => Some(friend),
-            SPOOK_SORT => another.then_some(aim),
-            STATUS if for_friends(s.kind) => Some(friend),
+            HEAL | DISPEL => friend.or(Some(Aim::Me)),
+            SPOOK_SORT => hostile().filter(|aim| matches!(aim, Aim::Role(Target::Hero(_)))),
+            STATUS if for_friends(s.kind) => friend.or(Some(Aim::Me)),
             STATUS if s.kind == POISON_STAR => {
                 hostile().filter(|aim| matches!(aim, Aim::Role(Target::Hero(_))))
             }
             STATUS if s.target == 0 => hostile(),
             STATUS => Some(Aim::Me),
-            LEAP_KICK => hostile().or_else(|| another.then_some(aim)),
+            LEAP_KICK => hostile().or(friend),
             WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | STEP | SKILL_SHOT | REAP
             | MORTAL_DRAG | WALL => hostile().or_else(ground),
             FAN | FOG | STORM | DANCE | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB
@@ -2936,7 +2965,7 @@ impl World {
         let around = |centre, limit| self.around(by, centre, reach, limit, None, now);
         let line = |at, reach, width| self.line_targets(by, from, at, reach, width, now);
         let mut hit = match (s.sort, self.aim_point(by, aim)) {
-            (HEAL | STATUS, Some(centre)) if reach > 0 => {
+            (HEAL | STATUS, Some(centre)) if reach > 0 && sp.id != POISON_STAR => {
                 let p = &self.players[&by];
                 let mates = p.heroes.iter().filter(|q| {
                     self.players.get(q).is_some_and(|q| {
@@ -3233,7 +3262,7 @@ impl World {
         match s.sort {
             STATUS if buffs(id) => st.give_buff(id, buff_share(rank), now + step * scale),
             STATUS if id == REFLECT_ID => st.reflect = share.map(|share| (share, now + step)),
-            STATUS if id == AZURE_SHIELD => st.barrier = Some((rank.power, now + step)),
+            STATUS if id == AZURE_SHIELD => st.shield(rank.power, now + step, now),
             STATUS if id == INVISIBILITY => st.invisible_until = now + step,
             SHIELD_BLOCK => st.shield_block = Some((rank.power, now + step)),
             SERENITY | DISPEL => p.fight.cleanse(),
@@ -3342,7 +3371,7 @@ impl World {
 
     /// Boom's or Earthquake's blow: a normal one that stuns, or keeps from attacking.
     fn strike_and_hold(&mut self, target: Target, sp: &Spell, rank: &data::Rank, now: f64) {
-        self.land_blow(
+        let struck = self.land_blow(
             sp.by,
             target,
             Blow::Melee(sp.swing_scale),
@@ -3351,7 +3380,7 @@ impl World {
             false,
             now,
         );
-        if self.alive(target) && self.alive(Target::Hero(sp.by)) {
+        if struck && self.alive(target) && self.alive(Target::Hero(sp.by)) {
             let disarm = sp.id == EARTHQUAKE;
             let spell = (sp.id, sp.level);
             self.hold(sp.by, target, spell, rank.step_secs, disarm, now);
@@ -3481,7 +3510,9 @@ impl World {
                         from,
                         reach,
                         knife,
-                    } => self.land_blow(by, target, damage, from, reach, knife, now),
+                    } => {
+                        self.land_blow(by, target, damage, from, reach, knife, now);
+                    }
                     Pending::MonsterBlow { monster, target } => {
                         self.land_monster_blow(monster, target, now)
                     }

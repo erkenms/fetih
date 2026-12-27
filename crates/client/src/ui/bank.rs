@@ -240,6 +240,13 @@ impl Ui {
 
     pub(super) fn bank_click(&mut self, key: &str) {
         let item = self.bank_item();
+        let changes = matches!(
+            key,
+            "bank-deposit" | "bank-withdraw" | "bank-tidy" | "bank-buy" | "bank-rename"
+        );
+        if self.trade.is_some() && (changes || key.starts_with("bank-item ")) {
+            return self.refuse("trade_first");
+        }
         let Some(b) = &mut self.bank else { return };
         if let Some(i) = index(key, "bank-tab ") {
             if i < b.data.tabs.len() {
@@ -362,6 +369,9 @@ impl Ui {
 
     /// Moves `stack` at once, and asks the server to, which answers with how things lie.
     fn bank_move(&mut self, from: BankSlot, to: BankSlot, stack: Stack) {
+        if self.trade.is_some() {
+            return self.refuse("trade_first");
+        }
         let Some(b) = &mut self.bank else { return };
         let mut tabs = b.data.tabs.clone();
         let mut inv = self.inv;
@@ -398,7 +408,7 @@ impl Ui {
             (BankSlot::Tab(tab, i), stack, to.ok_or("bag_full"))
         } else if let Some(Spot::Bag(i)) = self.spot_at(self.mouse)
             && let Some(stack) = self.inv.bag[i]
-            && !self.offered(i)
+            && !self.reserved(i)
         {
             let to = b.data.tabs[tab].free_spot(stack.id);
             let to = to.map(|cell| BankSlot::Tab(tab, cell));

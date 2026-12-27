@@ -1629,6 +1629,21 @@ pub struct Trade {
     revision: u64,
 }
 
+impl Trade {
+    /// The silver typed, if that much can be.
+    fn typed(&self) -> Option<u32> {
+        match self.silver_input.text.as_str() {
+            "" => Some(0),
+            text => text.parse().ok(),
+        }
+    }
+
+    /// Whether the silver typed is the silver offered.
+    fn settled(&self) -> bool {
+        !self.pending_silver && self.typed() == Some(self.silver)
+    }
+}
+
 /// What the trade window asks of the server.
 pub enum TradeAct {
     /// Whether it agrees to trade with the hero who asked.
@@ -1637,6 +1652,7 @@ pub enum TradeAct {
         slot: usize,
         cell: usize,
     },
+    Take(usize),
     Silver(u32),
     Agree(u64),
     Cancel,
@@ -2859,8 +2875,8 @@ impl Ui {
         Some((self.at(gear_page(alt))? + FIGURE, alt))
     }
 
-    fn spot_offered(&self, spot: Spot) -> bool {
-        matches!(spot, Spot::Bag(i) if self.offered(i))
+    fn spot_reserved(&self, spot: Spot) -> bool {
+        matches!(spot, Spot::Bag(i) if self.reserved(i))
     }
 
     pub(crate) fn restore_gear_pos(&mut self, worn: &[[u8; 2]], alt: &[[u8; 2]]) {
@@ -2871,7 +2887,8 @@ impl Ui {
 
     /// Moves a thing between bag and body, and asks the server to.
     fn swap(&mut self, hero: &Hero, from: Spot, to: Spot) -> bool {
-        if self.spot_offered(from) || self.spot_offered(to) {
+        if self.spot_reserved(from) || self.spot_reserved(to) {
+            self.refuse("item_reserved");
             return false;
         }
         let before = [self.inv.worn, self.inv.alt];
@@ -2902,12 +2919,16 @@ impl Ui {
         swapped
     }
 
-    pub fn available_arrows(&self, hero: &Hero) -> Option<Stack> {
-        self.inv.available_arrows(hero.profession, hero.level)
+    pub fn available_arrows(&self, hero: &Hero, need: u32) -> Option<Stack> {
+        let kept = |i| self.reserved(i);
+        self.inv
+            .available_arrows(hero.profession, hero.level, need, kept)
     }
 
-    pub fn ready_arrows(&mut self, hero: &Hero) -> Option<Stack> {
-        self.inv.ready_arrows(hero.profession, hero.level)
+    pub fn ready_arrows(&mut self, hero: &Hero, need: u32) -> Option<Stack> {
+        let kept: [bool; BAG] = std::array::from_fn(|i| self.reserved(i));
+        self.inv
+            .ready_arrows(hero.profession, hero.level, need, |i| kept[i])
     }
 
     /// The windows, under the figure and the tip.
@@ -4614,6 +4635,11 @@ impl Ui {
         trade.is_some_and(|t| t.offered.iter().any(|&(i, _)| i == slot))
     }
 
+    /// Whether what bag slot `slot` holds is offered in a trade or a booth.
+    pub(super) fn reserved(&self, slot: usize) -> bool {
+        self.offered(slot) || self.booth_locked(net::BankSlot::Bag(slot))
+    }
+
     pub fn open_trade(&mut self, name: String, level: u32, revision: u64) {
         self.picking_trader = false;
         self.trade_requests.clear();
@@ -4655,33 +4681,28 @@ impl Ui {
         } else {
             t.their_silver = amount;
         }
-        if revision != t.revision {
+        self.trade_revised(revision);
+    }
+
+    /// Neither agrees to an offer that changed, nor does a press begun before it.
+    fn trade_revised(&mut self, revision: u64) {
+        if let Some(t) = self.trade.as_mut().filter(|t| t.revision != revision) {
             (t.agreed, t.they_agreed, t.revision) = (false, false, revision);
+            self.down.take_if(|key| key == "137-1139");
         }
     }
 
-    fn submit_trade_silver(&mut self) -> bool {
-        let Some(t) = &mut self.trade else {
-            return false;
+    fn submit_trade_silver(&mut self) {
+        let Some(t) = self.trade.as_mut().filter(|t| !t.pending_silver) else {
+            return;
         };
-        if t.pending_silver {
-            return true;
-        }
-        let text = &t.silver_input.text;
-        let Ok(amount) = (if text.is_empty() {
-            Ok(0)
-        } else {
-            text.parse::<u32>()
-        }) else {
-            self.refuse("no_silver");
-            return true;
+        let Some(amount) = t.typed() else {
+            return self.refuse("no_silver");
         };
-        if amount == t.silver {
-            return false;
+        if amount != t.silver {
+            t.pending_silver = true;
+            self.trade_acts.push(TradeAct::Silver(amount));
         }
-        t.pending_silver = true;
-        self.trade_acts.push(TradeAct::Silver(amount));
-        true
     }
 
     pub fn trade_offered(
@@ -4697,7 +4718,17 @@ impl Ui {
         } else {
             t.theirs.push((cell, stack.into()));
         }
-        (t.agreed, t.they_agreed, t.revision) = (false, false, revision);
+        self.trade_revised(revision);
+    }
+
+    pub fn trade_taken(&mut self, mine: bool, cell: usize, revision: u64) {
+        let Some(t) = &mut self.trade else { return };
+        if mine {
+            t.offered.retain(|&(_, at)| at != cell);
+        } else {
+            t.theirs.retain(|&(at, _)| at != cell);
+        }
+        self.trade_revised(revision);
     }
 
     pub fn trade_agreed(&mut self, mine: bool) {
@@ -4749,6 +4780,11 @@ impl Ui {
     }
 
     fn trade_item_under_mouse(&self) -> Option<Stack> {
+        self.traded_under_mouse().map(|(_, _, stack)| stack)
+    }
+
+    /// The trade grid under the mouse, and the cell and stack of the item there.
+    fn traded_under_mouse(&self) -> Option<(&str, usize, Stack)> {
         let key = self
             .hit(self.mouse)
             .filter(|k| matches!(*k, "137-1140" | "137-1141"))?;
@@ -4758,8 +4794,15 @@ impl Ui {
         self.trade_items(key).into_iter().find_map(|(cell, stack)| {
             rules::gear::footprint(cell, stack.id, columns, rows)?
                 .any(|c| c == under)
-                .then_some(stack)
+                .then_some((key, cell, stack))
         })
+    }
+
+    /// The bag slot of the hero's own offer under the mouse.
+    fn offer_under_mouse(&self) -> Option<usize> {
+        let (_, cell, _) = (self.traded_under_mouse()).filter(|t| t.0 == "137-1141")?;
+        let offered = &self.trade.as_ref()?.offered;
+        offered.iter().find(|o| o.1 == cell).map(|o| o.0)
     }
 
     /// `CDlgTrade` without its row of gems: the other's stacks on the left, the hero's on the right.
@@ -4770,7 +4813,12 @@ impl Ui {
         const FOOT: f32 = TOP + TRADE_GRID.y;
         const SIZE: Vec2 = Vec2::new(RIGHT + TRADE_GRID.x + GRID_AT.x, FOOT + 106.0);
         const COIN: Vec2 = Vec2::new(38.0, 19.0);
-        let Some(t) = &self.trade else { return };
+        let Some(t) = &mut self.trade else { return };
+        let settled = t.settled();
+        if !settled && !t.pending_silver && t.agreed {
+            t.pending_silver = true;
+            self.trade_acts.push(TradeAct::Silver(t.silver));
+        }
         let (name, level, agreed, they_agreed) = (t.name.clone(), t.level, t.agreed, t.they_agreed);
         let their_silver = data::number(t.their_silver);
         let silver_input = t.silver_input.clone();
@@ -4811,8 +4859,9 @@ impl Ui {
                 self.grid_item(pen, stack, pos, true, false);
             }
         }
-        if let Some(from @ Spot::Bag(_)) = self.drag
+        if let Some(from @ Spot::Bag(slot)) = self.drag
             && !agreed
+            && !self.offered(slot)
             && self.hit(self.mouse) == Some("137-1141")
             && let (Some((cell, fits)), Some(stack)) = (self.trade_drop(from), self.inv.get(from))
             && let Some(grid) = self.at("137-1141")
@@ -4851,7 +4900,7 @@ impl Ui {
                 SIZE.x / 2.0 - 72.0,
                 FOOT + 68.0,
                 "trade_agree",
-                agreed,
+                agreed || !settled,
             ),
             (
                 "137-1571",
@@ -5002,7 +5051,8 @@ impl Ui {
         for (cell, idx, id) in items {
             let pos = grid + cell_pos(cell, SHOP_COLS) * GRID;
             self.touch(format!("shop {idx}"), pos, footprint(id), false);
-            self.grid_item(pen, [id, 500, 0].into(), pos, false, false);
+            let stack = [id, rules::gear::bundle(id), 0].into();
+            self.grid_item(pen, stack, pos, false, false);
         }
         if count > 1 {
             let label = format!("{} / {count}", page + 1);
@@ -6314,12 +6364,11 @@ impl Ui {
             let Some(stack) = self.inv.bag[i] else {
                 continue;
             };
-            if self.drag == Some(Spot::Bag(i)) || self.offered(i) {
+            if self.drag == Some(Spot::Bag(i)) {
                 continue;
             }
             let pos = grid + cell_pos(i, COLUMNS) * GRID;
-            let locked =
-                self.booth_locked(net::BankSlot::Bag(i)) || self.blessing(i) || self.breeding(i);
+            let locked = self.reserved(i) || self.blessing(i) || self.breeding(i);
             self.grid_item(pen, stack, pos, false, locked);
         }
         if let Some(stack) = self.dragged()
@@ -6357,12 +6406,7 @@ impl Ui {
 
     /// Whether another window counts on where things in the bag lie.
     fn bag_in_use(&self) -> bool {
-        (0..BAG).any(|i| {
-            self.offered(i)
-                || self.blessing(i)
-                || self.breeding(i)
-                || self.booth_locked(net::BankSlot::Bag(i))
-        })
+        (0..BAG).any(|i| self.reserved(i) || self.blessing(i) || self.breeding(i))
     }
 
     /// An item where it lies: in its quality's colour, its picture and count.
@@ -6845,19 +6889,19 @@ impl Ui {
         } else if let Some(item) = self.quest_item_under_mouse() {
             ([item, 1, 0].into(), None)
         } else if let Some(item) = shop_item {
-            let stack = [item.id, 1, 0].into();
+            let stack = [item.id, item.stack, 0].into();
             (stack, (item.price > 0).then(|| price(item.price)))
         } else {
-            let Some(spot) = self.spot_at(self.mouse).filter(|&s| !self.spot_offered(s)) else {
+            let Some(spot) = self.spot_at(self.mouse) else {
                 return;
             };
             let Some(stack) = self.inv.get(spot) else {
                 return;
             };
-            let worth = data::get().item(stack.id).map_or(0, |item| item.price);
-            let sellable = matches!(spot, Spot::Bag(_)) && worth >= 3 && !stack.bound;
+            let worth = rules::gear::sale(stack);
+            let sellable = matches!(spot, Spot::Bag(_)) && worth > 0 && !stack.bound;
             let sell = (self.shop.is_some() && sellable)
-                .then(|| data::text("tip_sell").replace("%s", &data::number(worth / 3)))
+                .then(|| data::text("tip_sell").replace("%s", &data::number(worth)))
                 .map(|line| (line, MSG_BODY));
             (stack, sell)
         };
@@ -7018,7 +7062,7 @@ impl Ui {
         let Spot::Bag(i) = self.spot_at(self.mouse)? else {
             return None;
         };
-        (self.inv.bag[i].is_some() && !self.offered(i)).then_some((i, shop.npc))
+        (self.inv.bag[i].is_some() && !self.reserved(i)).then_some((i, shop.npc))
     }
 
     pub fn over_sold(&self) -> bool {
@@ -7133,6 +7177,10 @@ impl Ui {
             self.chat_focus = field;
             return Hit::Handled;
         }
+        if let Some(slot) = self.offer_under_mouse() {
+            self.drag = Some(Spot::Bag(slot));
+            return Hit::Handled;
+        }
         if let Some(point) = self.minimap_point() {
             return Hit::Walk(point, Travel::Run);
         }
@@ -7140,13 +7188,13 @@ impl Ui {
             return Hit::Handled;
         }
         if let Some(spot) = self.spot_at(self.mouse) {
-            if let Some((i, npc)) = self.sold() {
-                self.sell(i, npc);
-                return Hit::Click;
+            if self.sold().is_some() {
+                self.down = Some(key);
+                return Hit::Handled;
             }
-            if self.inv.get(spot).is_some() && !matches!(spot, Spot::Bag(i) if self.offered(i)) {
-                if matches!(spot, Spot::Bag(i) if self.booth_locked(net::BankSlot::Bag(i))) {
-                    self.refuse("booth_locked");
+            if self.inv.get(spot).is_some() {
+                if self.spot_reserved(spot) {
+                    self.refuse("item_reserved");
                     return Hit::Handled;
                 }
                 self.drag = Some(spot);
@@ -7218,6 +7266,12 @@ impl Ui {
             self.chooser = (self.chooser != Some(k)).then_some(k);
             return Hit::Click;
         }
+        if let Some(cell) = down.as_deref().and_then(|d| index(d, "bag ")) {
+            if let Some((i, npc)) = self.sold().filter(|s| self.inv.at_cell(cell) == Some(s.0)) {
+                self.sell(i, npc);
+            }
+            return Hit::Click;
+        }
         // A button acts when let go on it, so sliding off takes the press back.
         if let Some(key) = down.as_deref()
             && key != "357-1198"
@@ -7235,6 +7289,14 @@ impl Ui {
         let Some(from) = self.drag.take() else {
             return Hit::Handled;
         };
+        if let Spot::Bag(i) = from
+            && self.offered(i)
+        {
+            if self.hit(self.mouse) != Some("137-1141") {
+                self.trade_acts.push(TradeAct::Take(i));
+            }
+            return Hit::Handled;
+        }
         if let (Spot::Bag(i), Some(hit)) = (from, self.hit(self.mouse))
             && let Some(shop) = &self.shop
             && (hit == "0-152" || hit.starts_with("shop "))
@@ -7303,6 +7365,13 @@ impl Ui {
             self.refuse("bound_sell");
             return;
         }
+        let price = self.inv.bag[slot].map_or(0, rules::gear::sale);
+        if price == 0 {
+            return self.refuse("no_sale");
+        }
+        if self.silver.checked_add(price).is_none() {
+            return self.refuse("silver_full");
+        }
         if !self.ask_losing(slot, Some(npc)) {
             self.shop_acts.push(ShopAct::Sell { npc, slot });
             self.sounds.push("sound/Sell.wav");
@@ -7359,7 +7428,8 @@ impl Ui {
     }
 
     pub(crate) fn drink_potion(&mut self, slot: usize) -> bool {
-        if self.offered(slot) {
+        if self.reserved(slot) {
+            self.refuse("item_reserved");
             return false;
         }
         let stack = &mut self.inv.bag[slot];
@@ -7376,7 +7446,11 @@ impl Ui {
         let Some(idx) = index::<usize>(key, "shop ") else {
             return false;
         };
-        let Some(shop) = &self.shop else { return false };
+        let Some(shop) = &mut self.shop else {
+            return false;
+        };
+        // What is bought next must not be sold by the click that takes it.
+        shop.selling = false;
         let item = shop.items.get(idx);
         let buy = item.map(|&item| ShopAct::Buy {
             npc: shop.npc,
@@ -7424,6 +7498,10 @@ impl Ui {
         if self.booth_right_click() || self.bank_right_click() {
             return Hit::Click;
         }
+        if let Some(slot) = self.offer_under_mouse() {
+            self.trade_acts.push(TradeAct::Take(slot));
+            return Hit::Click;
+        }
         if let Some(key) = self.hit(self.mouse).map(str::to_owned) {
             if self.try_buy_shop(&key) {
                 return Hit::Click;
@@ -7436,9 +7514,8 @@ impl Ui {
             let over = self.over_ui();
             return if over { Hit::Handled } else { Hit::Missed };
         };
-        if self.spot_offered(spot)
-            || matches!(spot, Spot::Bag(i) if self.booth_locked(net::BankSlot::Bag(i)))
-        {
+        if self.spot_reserved(spot) {
+            self.refuse("item_reserved");
             return Hit::Handled;
         }
         let Some(Stack { id, .. }) = self.inv.get(spot) else {
@@ -7578,11 +7655,9 @@ impl Ui {
             }
             view::CLOSE_KEY => self.close_view_equip(),
             "revive" => return Hit::Revive,
-            "137-1145" => drop(self.submit_trade_silver()),
+            "137-1145" => self.submit_trade_silver(),
             "137-1139" => {
-                if !self.submit_trade_silver()
-                    && let Some(t) = self.trade.as_ref().filter(|t| !t.agreed)
-                {
+                if let Some(t) = self.trade.as_ref().filter(|t| !t.agreed && t.settled()) {
                     self.trade_acts.push(TradeAct::Agree(t.revision));
                 }
             }

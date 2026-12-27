@@ -972,6 +972,10 @@ pub enum Up {
         slot: usize,
         cell: usize,
     },
+    /// Takes what it holds back out of the trade.
+    TradeTake {
+        slot: usize,
+    },
     TradeAgree(u64),
     TradeCancel,
     /// Answers hero `from`, who asked for a trade.
@@ -1393,6 +1397,12 @@ pub enum Down {
         slot: Option<usize>,
         cell: usize,
         stack: Stack,
+        revision: u64,
+    },
+    /// The stack at `cell` was taken back out.
+    TradeTaken {
+        mine: bool,
+        cell: usize,
         revision: u64,
     },
     TradeAgreed {
