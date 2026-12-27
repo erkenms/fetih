@@ -876,12 +876,14 @@ fn team_requests_gate_membership_and_kills_give_no_team_exp() {
     world.says(1, net::TEAM_CHAT, "", "Ready");
     assert!(said(&member) && !said(&bystander));
     let prey = prey(&world, |m| m.map == start().map);
-    let had = [2, 3].map(|id| (world.hero(id).exp, world.hero(id).level));
+    let kind = world.monsters[&prey].kind;
+    let near = world.monsters[&prey].cell;
+    world.relocate(2, start().map, near.to_array());
+    let had = [1, 2, 3].map(|id| world.hero(id).silver);
     world.hurt_monster(1, prey, u32::MAX, None, false, false);
-    assert_eq!(
-        [2, 3].map(|id| (world.hero(id).exp, world.hero(id).level)),
-        had
-    );
+    let got = [1, 2, 3].map(|id| world.hero(id).silver - had[id as usize - 1]);
+    let half = kind.level * KILL_SILVER / 2;
+    assert_eq!(got, [half, half, 0]);
 
     // Only its leader kicks; distance parts nobody.
     team(&mut world, 2, Kick(1));
@@ -1996,7 +1998,7 @@ fn practice_targets_stand_still_and_never_hit_back() {
 }
 
 #[test]
-fn monsters_hurt_heroes_but_hits_and_kills_give_no_experience() {
+fn monsters_hurt_heroes_and_only_kills_give_experience() {
     let Some(mut world) = new_world() else { return };
     let hero = join(&mut world, 1, "Hunter");
     let monster = prey(&world, |_| true);
@@ -2010,6 +2012,8 @@ fn monsters_hurt_heroes_but_hits_and_kills_give_no_experience() {
     assert!(world.monsters[&monster].hp < life);
     assert_eq!(world.hero(1).exp, 0);
     world.monster(monster).hp = life;
+    world.earn(1, 150);
+    assert_eq!((world.hero(1).level, world.hero(1).exp), (2, 50));
     let bite = |world: &mut World| {
         let now = world.now();
         world.monster_swings(monster, Target::Hero(1), rules::skill::MONSTER_BLOW_MS, now);

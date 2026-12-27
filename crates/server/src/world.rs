@@ -87,6 +87,8 @@ const KING_COMES_MS: f64 = 2500.0;
 const KING_STAYS_MS: f64 = 300_000.0;
 /// The risen can't be hurt for 5 s (fetih-legacy's `Death.Protection`).
 const PROTECTION_MS: u64 = 5000;
+/// The silver a kill gives, for each of the monster's levels.
+const KILL_SILVER: u32 = 10;
 const TEAM_SIZE: usize = 5;
 /// How long a request to team up or marry stands.
 const REQUEST_MS: f64 = 30_000.0;
@@ -2148,6 +2150,60 @@ impl World {
         let items = &data::get().items;
         let (dragon_ball, meteor) = (items["dragon_ball"], items["meteor"]);
         rules.items && stack[0] != dragon_ball && stack[0] != meteor
+    }
+
+    /// Experience as much as monster `id`'s life, and silver by its level, for `killer`: split
+    /// with the teammates by its side, the silver only if the team shares it.
+    fn reward(&mut self, id: u32, killer: u32) {
+        let m = &self.monsters[&id];
+        let (map, cell) = (m.map, m.cell);
+        let (exp, silver) = (m.kind.life, m.kind.level * KILL_SILVER);
+        let team = self.players[&killer].team;
+        let shares = team.is_some_and(|leader| self.players[&leader].team_rules.silver);
+        let heroes: Vec<u32> = (self.players.iter())
+            .filter(|&(&hero, p)| {
+                let mate = team.is_some() && p.team == team;
+                let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
+                !p.dead() && (hero == killer || mate && near)
+            })
+            .map(|(&hero, _)| hero)
+            .collect();
+        let n = heroes.len() as u32;
+        for hero in heroes {
+            let silver = match shares {
+                true => silver / n,
+                false if hero == killer => silver,
+                false => 0,
+            };
+            let p = self.player(hero);
+            p.hero.silver = p.hero.silver.saturating_add(silver);
+            p.dirty = true;
+            self.earn(hero, u64::from(exp / n));
+        }
+    }
+
+    /// Hero `id` gains `exp`, and rises whole by as many levels as it makes.
+    fn earn(&mut self, id: u32, exp: u64) {
+        let p = self.player(id);
+        let was = p.hero.level;
+        p.hero.exp += exp;
+        while p.hero.level < rules::hero::MAX_LEVEL
+            && p.hero.exp >= rules::hero::level_exp(p.hero.level)
+        {
+            p.hero.exp -= rules::hero::level_exp(p.hero.level);
+            p.hero.level += 1;
+        }
+        let level = p.hero.level;
+        if level == rules::hero::MAX_LEVEL {
+            p.hero.exp = 0;
+        }
+        if level > was {
+            p.refit();
+            let max = p.stats();
+            (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
+            self.tell_watchers(id, Down::Leveled { id, level });
+        }
+        self.send_me(id);
     }
 
     fn monster_loot(&mut self, id: u32, killer: u32, now: f64) {

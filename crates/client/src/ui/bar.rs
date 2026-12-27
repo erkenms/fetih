@@ -393,6 +393,9 @@ impl Ui {
                             let wait = rules::gear::potion_cooldown(id);
                             self.cast_look(pen, wait, (at, size), COOL);
                         }
+                        if self.bagged(id) == 0 {
+                            pen.fill(at, size, [0.0, 0.0, 0.0, 0.6]);
+                        }
                         self.bar_count(pen, id, at + size);
                     }
                     Quick::SwapGear => {}
