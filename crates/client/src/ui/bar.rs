@@ -198,10 +198,21 @@ fn slot_of(key: &str) -> Option<usize> {
 impl Ui {
     /// Left of the mana orb.
     pub(super) fn bar_at(&self) -> Vec2 {
-        Vec2::new(
-            self.screen.x - kit::ORB_SHOWN.x - ORB_GAP - SIZE.x,
-            self.screen.y - ROWS_BOTTOM - SIZE.y,
-        )
+        let lift = if self.bar_lifted() {
+            2.0 * ROW_STEP + ROW_GAP
+        } else {
+            0.0
+        };
+        Vec2::new(self.bar_left(), self.screen.y - ROWS_BOTTOM - SIZE.y - lift)
+    }
+
+    fn bar_left(&self) -> f32 {
+        self.screen.x - kit::ORB_SHOWN.x - ORB_GAP - SIZE.x
+    }
+
+    /// Whether the rows leave it no room between the orbs, so it stands over them.
+    pub(super) fn bar_lifted(&self) -> bool {
+        self.bar_left() - ROW_GAP - self.size("0-menu").x < kit::ORB_SHOWN.x
     }
 
     /// A spell's picture with no frame, lit to stand out.
