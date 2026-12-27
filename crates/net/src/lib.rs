@@ -1668,9 +1668,11 @@ pub enum Down {
     ArenaState(ArenaState),
     /// The damage each side of the hero's fight dealt, its own first.
     ArenaScore([u32; 2]),
-    /// The hero's fight is over: its arena points now, and by how much they changed.
+    /// The hero's fight is over: its arena points now, and by how much they changed. A drawn one
+    /// is neither won nor lost.
     ArenaResult {
         won: bool,
+        drawn: bool,
         points: u32,
         change: i32,
     },
