@@ -606,6 +606,13 @@ pub struct DialogInput {
     pub prompt: Line,
 }
 
+/// Where a guide leads a hero: to an NPC or a monster's ground, by their keys.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+pub enum Way {
+    Npc(String),
+    Ground { map: MapId, monster: String },
+}
+
 /// A page of an NPC conversation (`CDlgTask`).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub struct NpcDialog {
@@ -1623,6 +1630,8 @@ pub enum Down {
     },
     NpcDialog(NpcDialog),
     NpcDialogClose,
+    /// The hero asked to be led there.
+    Lead(Way),
     /// Open `CDlgNpcBuy` for shop NPC `npc` with the item type IDs it sells.
     ShopOpen {
         npc: u32,

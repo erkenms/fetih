@@ -1379,6 +1379,7 @@ impl World {
     }
 
     fn joined(&mut self, conn: u32, account: i64, name: &str, out: Outbox, stream: TcpStream) {
+        let mut returned = false;
         let mut hero = if let Some(old) = self.named(name, conn) {
             self.leave_match(old);
             let mut hero = self.players[&old].hero.clone();
@@ -1391,7 +1392,10 @@ impl World {
             hero
         } else {
             match self.db.hero(name) {
-                Ok(Some(hero)) => hero,
+                Ok(Some(hero)) => {
+                    returned = self.db.tree_returned(&hero).unwrap_or_default();
+                    hero
+                }
                 result => {
                     eprintln!("loading {name}: {result:?}");
                     out.tell(&Down::Refused("cant_load_hero".into()));
@@ -1542,6 +1546,9 @@ impl World {
         player.tell(Down::Hunt(hunts));
         player.tell(Down::FlowerMark(conn, self.gifts.mark(&player.hero)));
         self.send_last_broadcast(&player);
+        if returned {
+            player.notice("tree_returned");
+        }
         self.player_blocks.insert(conn, map, player.cell());
         self.players.insert(conn, player);
         self.refresh(conn);
@@ -3108,6 +3115,10 @@ impl World {
         match reply {
             Reply::Show(dialog) => p.tell(Down::NpcDialog(dialog)),
             Reply::Close => Self::close_npc(&self.npcs, self.players.get_mut(&conn).unwrap()),
+            Reply::Lead(way) => {
+                p.tell(Down::Lead(way));
+                Self::close_npc(&self.npcs, self.players.get_mut(&conn).unwrap());
+            }
             Reply::OpenBank => self.open_bank(conn),
             Reply::OpenFace => p.tell(Down::FaceOpen),
             Reply::OpenBless => p.tell(Down::BlessOpen),

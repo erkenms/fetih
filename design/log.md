@@ -2,6 +2,15 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: A captain for the new hero
+
+- A new hero now wakes beside the TC Captain, whom the original had for its first quests. He calls out, names what to hunt now and next, and gives the first goal: a rank from the master at level 15. Before, nobody spoke to a new player.
+- He leads: the hero walks to the ground or to the master by itself, as with the Pathfinding button. From level 15 on he points to the master first.
+- No list of tasks and no reward. The birds already pay, and a list to tick off tires by the third hero.
+- He calls every half minute until one talks to him, and only to heroes without a rank.
+- A hero whose tree no longer fits gets its points back at login, and now a line says so.
+- Not checked: whether a person who has never seen the game understands him.
+
 ## 2026-12-28: Ten steps on: would we build this today?
 
 - We forgot the plan and played heroes at the level of the monsters beside them, in shop gear, with the points and the main skill of that level, for 45 seconds. Before, only strong heroes had been tried, and monsters seemed too easy.
@@ -89,15 +98,8 @@ Looked at the website, a new account and the game's login panel as a new player.
 - Played with a trial camp of 7 bandits, now removed: all 7 attacked in the same half second; a hero that ran 40 cells away lost them, and a hurt aide healed from 715 to 1,134; killed, they came back at one moment. A second camp 32 cells away stopped the start and was named. In the editor the camp was dragged, saved and undone.
 - Not checked: a hero that shoots from where no monster can walk, and a king that camp aides bring, and deleting a camp's row. A camp that another names in `walled_from` can't be renamed in the editor yet.
 
-## 2026-12-27: A day's hunting has an end
-
-- From level 40, 300 kills a day pay, and up to 900 wait. A bot that hunts for 24 hours gets what a person gets in one. The old counter of kills now counts down what is left.
-- The plan let each member of a team pay a whole kill for a part of its experience. Then a team of five would have grown five times slower than five who hunt alone, so nobody would hunt together. Now they pay one kill together, and the drops go by chance to one of those the kill paid.
-- Played with scripted heroes at level 60, with exact numbers: 9 kills took 9; a pool of 2 paid 2 of 9 kills; a day away added 300; two heroes of one account shared a pool; in a team of four with one empty pool and one hero of level 4, two paid half a kill each. A reviewer played midnight on a running server: the pool grew by 300 and stopped at 900.
-- The review found that a friend with an empty pool destroyed the team's drops, and that a bot kept at level 39 could hunt level 42 monsters, with their meteors, without end. Both are mended and played again.
-- Not checked: a killer that dies before its poison kills, and whether 300 is right with today's easy monsters, which die faster than those we plan.
-
 ## Older
 
+- 2026-12-27: A day's hunting has an end: from level 40, 300 kills a day pay and up to 900 wait, shared by an account's heroes; a team pays one kill together.
 - 2026-12-27: The design can now grow by itself: a page for each system and class, agents who judge as five players, and a chase after saddle thieves in place of killing for a rare saddle.
 - 2026-12-27: The first direction: growth has a daily limit (300 paid kills, up to 3 days wait), camps stand apart and fight as one, a hero can take in only so much a day, a tower of 1,000 floors at 3 a day.

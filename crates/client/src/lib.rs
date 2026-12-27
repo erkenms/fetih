@@ -6220,7 +6220,12 @@ impl Game {
                 let head = m.pos - Vec2::new(0.0, m.lift + m.height());
                 (&m.bubble, head, m.dir())
             });
-            for (bubble, head, dir) in hero.into_iter().chain(peers).chain(monsters) {
+            let npcs = self.online.npcs.iter().filter_map(|n| {
+                let head = n.pos - Vec2::new(0.0, n.ground + n.height);
+                on_screen(to_screen(head)).then_some((&n.bubble, head, n.dir))
+            });
+            let speakers = hero.into_iter().chain(peers).chain(monsters).chain(npcs);
+            for (bubble, head, dir) in speakers {
                 self.ui.speech_bubble(
                     gfx,
                     &mut self.ui_frame,

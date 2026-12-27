@@ -94,6 +94,8 @@ pub enum Reply {
     Marriage(u8),
     /// Takes the hero on in this subclass, for its study points.
     Join(&'static data::Subclass),
+    /// Shows the hero's client the way.
+    Lead(net::Way),
     /// Makes the hero this profession, for one of `item`.
     Promote {
         to: u8,
@@ -258,6 +260,7 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Barber => barber(hero, option),
         Job::Marriage { .. } => Reply::Marriage(option),
         Job::Promotes(class) => promote(class, hero, option),
+        Job::Guides => guide(hero, option),
         Job::Teleports(spec) => teleport(spec, hero, option),
     })
 }
@@ -415,6 +418,48 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
         dialog = dialog.option(p.id, text);
     }
     Reply::Show(dialog.close("promote_later").build())
+}
+
+/// What the hero should do next: hunt what suits its level, or see its master.
+fn guide(hero: &Hero, option: u8) -> Reply {
+    let data = data::get();
+    let unranked = hero.profession % 10 == 0;
+    let first = data.promotions.ranks[0].level;
+    let (way, dialog) = if unranked && hero.level >= first {
+        let class = &data.class(hero.profession).key;
+        let master = (data.npcs.iter())
+            .find(|n| matches!(&n.job, Some(Job::Promotes(c)) if c == class))
+            .map(|n| net::Way::Npc(n.key.clone()));
+        (master, DialogBuilder::new().text("guide_master"))
+    } else {
+        let mut kinds: Vec<_> = (data.maps())
+            .flat_map(|(map, _)| data.quarry(map).into_iter().map(move |m| (map, m)))
+            .collect();
+        kinds.sort_by_key(|(_, m)| m.level);
+        let at = kinds.partition_point(|(_, m)| m.level <= hero.level);
+        let mut dialog = DialogBuilder::new();
+        let now = at.checked_sub(1).map(|i| kinds[i]);
+        if let Some((_, m)) = now {
+            dialog = dialog.text(Line::new("guide_hunt").with(Arg::Monster(m.key.clone())));
+        }
+        if let Some((_, m)) = kinds.get(at) {
+            let line = Line::new("guide_next").with(Arg::Number(m.level));
+            dialog = dialog.text(line.with(Arg::Monster(m.key.clone())));
+        }
+        if unranked {
+            dialog = dialog.text(Line::new("guide_rank").with(Arg::Number(first)));
+        }
+        let ground = now.map(|(map, m)| net::Way::Ground {
+            map,
+            monster: m.key.clone(),
+        });
+        (ground, dialog)
+    };
+    match way {
+        Some(way) if option == 1 => Reply::Lead(way),
+        Some(_) => Reply::Show(dialog.option(1, "guide_lead").understood()),
+        None => Reply::Show(dialog.understood()),
+    }
 }
 
 /// A subclass master's talk.

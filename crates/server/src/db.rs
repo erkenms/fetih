@@ -428,6 +428,13 @@ impl Db {
         })
     }
 
+    /// Whether the tree that hero `name` was kept with is no longer its own, so its points are back.
+    pub fn tree_returned(&self, hero: &net::Hero) -> Result<bool> {
+        let sql = "SELECT tree FROM hero WHERE name = ?1";
+        let kept: String = self.0.query_row(sql, [&hero.name], |r| r.get(0))?;
+        Ok(store::tree(&kept) != hero.tree)
+    }
+
     pub fn hero(&self, name: &str) -> Result<Option<net::Hero>> {
         self.0
             .query_row(

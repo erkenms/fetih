@@ -500,6 +500,8 @@ pub enum Job {
     Sells(Vec<u32>),
     /// The class, by key, whose heroes it raises in rank.
     Promotes(String),
+    /// Tells heroes what to hunt, and leads them to it or to their master.
+    Guides,
     Teleports(Teleporter),
 }
 
@@ -1769,6 +1771,23 @@ impl Data {
             .unwrap_or_else(|| self.classes.iter().find(|c| c.key == "taoist").unwrap())
     }
 
+    /// The plain monsters of `map`, weakest first.
+    pub fn quarry(&self, map: MapId) -> Vec<&Monster> {
+        let mut kinds: Vec<&Monster> = Vec::new();
+        for spawn in self.spawns.iter().filter(|s| s.map == map) {
+            let m = &self.monsters[&spawn.monster];
+            let plain = !(m.guard || m.passive || m.boss || m.messenger || m.king.is_some());
+            if plain && !kinds.iter().any(|k| k.key == m.key) {
+                kinds.push(m);
+            }
+        }
+        kinds.sort_by_key(|m| m.level);
+        // An elite is a level above its kind and lives among it.
+        let levels: Vec<u32> = kinds.iter().map(|m| m.level).collect();
+        kinds.retain(|m| !levels.contains(&(m.level - 1)));
+        kinds
+    }
+
     pub fn npc(&self, key: &str) -> Option<&Npc> {
         self.npcs.iter().find(|n| n.key == key)
     }
@@ -1987,6 +2006,8 @@ struct RawNpc {
     blesses: bool,
     #[serde(default)]
     breeds: bool,
+    #[serde(default)]
+    guides: bool,
     booth: Option<u32>,
     promotes: Option<String>,
     face: Option<u16>,
@@ -2366,6 +2387,9 @@ fn load(lang: Lang) -> Result<Data, String> {
                 return Err(format!("{file}: no class {class} to promote"));
             }
             jobs.push(Job::Promotes(class));
+        }
+        if n.guides {
+            jobs.push(Job::Guides);
         }
         if n.bank {
             jobs.push(Job::Bank);

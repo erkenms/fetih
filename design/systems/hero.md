@@ -16,9 +16,9 @@ Fire and water taoists have 3 to 6 times this mana, more with each rank. Then ge
 
 **Ranks.** A class's master promotes a hero at levels 15, 40, 70 (an emerald), 100 (a meteor) and 110 (a moon box). Each rank gives 5 points for the tree.
 
-**The first minute.** A new hero stands among the pheasants before Twin City's south door, not in the city. Pheasants fight back but never begin, so one can read the tree in peace. Each empty key shows a "+" while there are points; the first skill goes onto its key by itself.
+**The first minute.** A new hero stands among the pheasants before Twin City's south door, not in the city. Pheasants fight back but never begin, so one can read the tree in peace. The captain beside them calls out until the hero talks to him. He names the plain monster for the hero's level and the next one, and says that a master gives the first rank at level 15; then he sends the hero to that master. "Show me the way" walks the hero there. He does the same for every level, to the last monster we have. He gives no reward and keeps no task. Each empty key shows a "+" while there are points; the first skill goes onto its key by itself.
 
-**The tree.** 10 points at level 1, 3 more with each level until 175 at level 56, and 25 from ranks, 200 in all. A hero whose tree costs more than its level gives gets every point back. Each class starts at its own place on a ring. Its skills are on its own branch; the middle is open to everybody. Every skill costs a point for each of its levels. Big nodes far from the starts trade one thing for another, such as +25% attack for -30% life.
+**The tree.** 10 points at level 1, 3 more with each level until 175 at level 56, and 25 from ranks, 200 in all. A hero whose tree costs more than its level gives gets every point back, and a line at login says so. Each class starts at its own place on a ring. Its skills are on its own branch; the middle is open to everybody. Every skill costs a point for each of its levels. Big nodes far from the starts trade one thing for another, such as +25% attack for -30% life.
 
 **Subclasses.** From level 70, each level gives 1,000 study points: 71,000 by level 140. A subclass has 9 levels.
 

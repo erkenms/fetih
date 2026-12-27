@@ -132,6 +132,16 @@ promote_choose = "%s olmak istiyorum."
 promote_later = "Henüz değil."
 promote_done = "Tebrikler! Yeni rütben: %s."
 promote_points = "%s yetenek puanı kazandın."
+
+# The captain who tells heroes what to hunt.
+guide_call = "Hey, sen! Yanıma gel, sana bir işim var."
+guide_hunt = "Şimdi avın: %s. Haydi, göster kendini!"
+guide_next = "%s. seviyede sıradaki avın: %s."
+guide_rank = "%s. seviyede ustan sana ilk rütbeni verecek."
+guide_master = "Artık güçlendin. Ustana git ve ilk rütbeni al!"
+guide_lead = "Bana yolu göster."
+
+tree_returned = "Yetenek Ağacı değişti. Bazı yetenek puanların geri verildi."
 # The Quest window: what a rank gives, and the way to its master.
 quest_points = "%s yetenek puanı"
 quest_title = "Terfiler"

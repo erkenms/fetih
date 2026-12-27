@@ -14,6 +14,7 @@ use crate::hero::{GHOST_MS, Hero, Profession};
 use crate::monster::Monster;
 use crate::role::{self, Model, RoleDb};
 use crate::skill::{self, Skill};
+use crate::ui::path::{Goal, Spot};
 use crate::ui::{ItemAct, ShopAct, TradeAct};
 use crate::world::World;
 use crate::zoomnum::{self, ZoomNum};
@@ -133,8 +134,10 @@ pub struct Npc {
     pub booth: Option<u32>,
     /// Current booth owner ID and hawk message when occupied.
     pub booth_sign: Option<(u32, String)>,
-    /// When the booth's hawk chat bubble was last shown.
+    /// When the booth's hawk chat bubble, or a guide's call, was last shown.
     pub hawk_at: f64,
+    /// What a guide calls to a hero without a rank until it comes to talk.
+    pub bubble: Option<(String, f64)>,
     /// Floor carpet (`look = 40`) drawn east of the flag while occupied.
     pub carpet: Option<(Model, Vec2, role::Hull)>,
 }
@@ -213,7 +216,8 @@ impl Npc {
             editor: false,
             booth: None,
             booth_sign: None,
-            hawk_at: -15_000.0,
+            hawk_at: f64::NEG_INFINITY,
+            bubble: None,
             carpet: None,
         })
     }
@@ -834,7 +838,19 @@ impl Game {
             }
         }
         const HAWK_EVERY_MS: f64 = 15_000.0;
+        const CALL_EVERY_MS: f64 = 30_000.0;
         for n in &mut self.online.npcs {
+            let guides = |key: &String| {
+                let npc = data::get().npc(key);
+                npc.is_some_and(|n| matches!(n.job, Some(data::Job::Guides)))
+            };
+            if self.hero.profession.0 % 10 == 0
+                && now - n.hawk_at >= CALL_EVERY_MS
+                && n.key.as_ref().is_some_and(guides)
+            {
+                n.hawk_at = now;
+                n.bubble = Some((data::text("guide_call").into(), now));
+            }
             if let Some((owner, hawk)) = &n.booth_sign
                 && !hawk.is_empty()
                 && now - n.hawk_at >= HAWK_EVERY_MS
@@ -1189,7 +1205,12 @@ impl Game {
                     self.forget_monsters();
                 }
             }
-            Down::NpcDialog(dialog) => self.ui.open_npc_dialog(dialog),
+            Down::NpcDialog(dialog) => {
+                for n in o.npcs.iter_mut().filter(|n| n.bubble.is_some()) {
+                    (n.bubble, n.hawk_at) = (None, f64::INFINITY);
+                }
+                self.ui.open_npc_dialog(dialog);
+            }
             Down::BroadcastPage {
                 mine,
                 page,
@@ -1200,6 +1221,22 @@ impl Game {
             Down::BroadcastPromoted { rank, top } => self.ui.broadcast_promoted(rank, top),
             Down::BroadcastLast { from, body } => self.ui.broadcast_last(&from, &body),
             Down::NpcDialogClose => self.ui.close_npc_dialog(),
+            Down::Lead(way) => {
+                let data = data::get();
+                let goal = match way {
+                    net::Way::Npc(key) => data.npc(&key).map(|n| Goal {
+                        map: n.place.map,
+                        spot: Spot::Npc(&n.key),
+                    }),
+                    net::Way::Ground { map, monster } => data.monsters.get(&monster).map(|m| Goal {
+                        map,
+                        spot: Spot::Ground(&m.key),
+                    }),
+                };
+                if let Some(goal) = goal {
+                    self.set_out(goal, now);
+                }
+            }
             Down::Nobility { top, rank, total } => self.ui.nobility.update(top, rank, total),
             Down::ArenaBoard(board) => self.ui.arena.board(board),
             Down::ArenaRanking {

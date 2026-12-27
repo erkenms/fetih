@@ -10,6 +10,7 @@
 # - `matchmaker`, marries eligible couples;
 # - `love_stone`, marries eligible couples and divorces for 3 Meteors;
 # - `sells`, a stock in shops.toml (a shop has no face);
+# - `guides`, tells heroes what to hunt and leads them there;
 # - `promotes`, the class whose heroes it raises in rank (`promotions.toml`);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
 #   `fare` silver, and `leave` to say no; with `pk_below`, only for heroes with fewer PK points.
@@ -117,6 +118,14 @@ destinations = [
     { text = "to_twin_city", map = "twin_city", at = [328, 194] },
 ]
 leave = "arena_remain"
+
+[twin_city_captain]
+look = 174
+map = "twin_city"
+at = [357, 352]
+dir = 7
+face = 24
+guides = true
 
 [captain_ali]
 look = 39

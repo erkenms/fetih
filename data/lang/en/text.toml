@@ -131,6 +131,16 @@ promote_choose = "I want to be a %s."
 promote_later = "Not yet."
 promote_done = "Congratulations! Your new rank: %s."
 promote_points = "You received %s skill points."
+
+# The captain who tells heroes what to hunt.
+guide_call = "You there! Come here, I have work for you."
+guide_hunt = "You are a match for the %s now. Go and hunt!"
+guide_next = "At level %s, go for the %s."
+guide_rank = "At level %s your master will give you your first rank."
+guide_master = "You have grown strong. Go to your master and take your first rank!"
+guide_lead = "Show me the way."
+
+tree_returned = "The Skill Tree has changed. Some of your skill points are back."
 # The Quest window: what a rank gives, and the way to its master.
 quest_points = "%s skill points"
 quest_title = "Promotions"

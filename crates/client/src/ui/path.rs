@@ -144,20 +144,9 @@ fn groups(map: MapId) -> Vec<Group> {
         }
     }
 
-    let mut kinds: Vec<&data::Monster> = Vec::new();
-    for spawn in data.spawns.iter().filter(|s| s.map == map) {
-        let m = &data.monsters[&spawn.monster];
-        let plain = !(m.guard || m.passive || m.boss || m.messenger || m.king.is_some());
-        if plain && !kinds.iter().any(|k| k.key == m.key) {
-            kinds.push(m);
-        }
-    }
-    kinds.sort_by_key(|m| m.level);
-    // An elite is a level above its kind and lives among it.
-    let levels: Vec<u32> = kinds.iter().map(|m| m.level).collect();
-    kinds.retain(|m| !levels.contains(&(m.level - 1)));
-    let hunting = kinds
-        .iter()
+    let hunting = data
+        .quarry(map)
+        .into_iter()
         .map(|m| Row {
             detail: data::text("path_level").replace("%s", &m.level.to_string()),
             level: m.level,
