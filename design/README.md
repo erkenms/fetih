@@ -20,7 +20,7 @@ Before you judge anything, choose whose eyes you use, and play through it as tha
 - **the strong one**, who has everything and asks what is left;
 - **the cheat**, with a bot and a hundred accounts.
 
-Write what each would feel, want and do next. The 200th time matters most: what charms once may tire every day. When these five disagree, the evening one wins.
+Write what each would feel, want and do next. The 200th time matters most: what charms once may tire every day. When these five disagree, the evening one wins. Five is only today's guess: if nine others, or no players at all, judge better, change it.
 
 Decide with all of these together:
 
@@ -82,10 +82,12 @@ Nobody approves their own work. Best is an agent of another make. If none is the
 
 ### Staying alive
 
-This is a living thing, not a book of laws. Pages that only grow and old decisions that nobody dares to touch lead into a dead end. You may be wiser than whoever wrote them, this page included: change the way we work too, if you know a better one.
+This is a living thing, not a book of laws. Pages that only grow and old decisions that nobody dares to touch lead into a dead end. You may be wiser than whoever wrote them. That holds for this page too: who judges, how we choose, review and count, all of it.
 
 - **The past informs; it does not decide.** The log says what was tried and what was known then. "We refused this before" is never a reason to refuse it now, nor to remove it. Judge the thing as it stands today, by the purpose.
 - **Do not go in circles.** Read the old reason, and say what you see that it did not. If something has already gone back and forth twice, do not turn it a third time by opinion: build both, compare them blind, or find a third way that ends the quarrel.
+- **We go in a spiral, not in a line.** Two steps forward and one back is fine, and so is a wrong road. We come nearer only because we notice what got worse, so an honest look is worth more than a right guess.
+- **Do not move the ruler while you measure.** Change how we judge in a step of its own, never in the one that it would judge.
 - **Throw away.** An item in `next.md`, all of them, a page, a whole system: if it is no longer right, remove it, and one line in the log is enough. Hours already spent are no reason to keep a thing.
 - **Go forward out of a mistake.** Never throw away a hundred commits to undo one idea. Take out what is wrong and keep what was learned.
 - **Tidy as you go**, in the same step as other work. The log keeps its last 10 entries whole; make each older one a single line, and drop lines that explain nothing in today's game. Git remembers the rest. `next.md` holds at most about 10 items. A page that no longer reads in 3 minutes is too long: shorten it before you add.
