@@ -17,6 +17,12 @@ Decide with all of these together:
 - **The old player.** Would they miss it, or be glad?
 - **What others learned.** Study other games and what their players say when you do not know.
 
+**Every example stands for all like it.** The owner gives one to show how to think, never as a list to finish. When you hear or find one, ask what is wrong underneath, look for the same fault everywhere, and mend the cause.
+
+One example, thought through: *an arrival effect is beautiful, but it lasts 2.75 seconds.* A player sees it several times each evening, and thousands of times in a year. After the third time they only wait for it. So it must give back control early, and what is only beauty may go on behind the play. That thought is not about arrivals. It holds for every window that opens, every walk to a keeper, every line that must be clicked away. In the same way, one sound louder than its neighbours means that nobody has listened to all of them together.
+
+**Be brave.** Choose the number, say in a line why, and do it. You need no permission for what is right for the player, and a wrong number is mended in a minute. A timid step that leaves the fault in place helps nobody.
+
 ## The files
 
 - `game.md`: who plays, what they want, a player's day, growth, bots, trade

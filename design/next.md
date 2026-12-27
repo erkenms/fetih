@@ -57,14 +57,20 @@ After item 4 is on `main`. The same work and the same report, for one of: the re
 
 Needs nothing else, so do it whenever the items above are taken. Go to every shop and keeper as a player and ask of each thing: would this person sell it here, does anybody want it, is it a step on a road or only one more line? Look at the whole road of gear, not at single things: 939 things in 22 shops, and all of it only costs silver. Remove, move and price again. Then write `systems/shops.md`: who sells what, and why.
 
-## 7. The thief in Tiger Cave (creative)
+## 7. What a player waits for, and hears (creative)
+
+Play an ordinary evening and note each moment in which the player can only wait, and each sound that is too loud or too quiet beside the others. Then mend them all by one thought, not one by one.
+
+Known so far: the arrivals (`crates/client/src/air.rs`) last from 1.35 seconds (the dragon) to 2.75 (the chasm), with leaves at 2.1 and feathers at 2.2. The owner likes what they show. They find those of about 1 second better, some overdone, and the sounds uneven. Measure loudness; do not guess it.
+
+## 8. The thief in Tiger Cave (creative)
 
 Read `systems/steeds.md`. The road into the cave from Phoenix Castle, one plain chase, the saddle, and the stableman. Only this cave. Play it ten times before you say that it is fun.
 
-## 8. Numbers that look wrong (mechanical)
+## 9. Numbers that look wrong (mechanical)
 
 Measure, then mend: Performer's +1,000 attack and Wrangler's +1,200 life (`systems/hero.md`), GapingWounds on kings (`classes/ninja.md`), whether a water taoist can hunt alone (`classes/taoist.md`).
 
-## 9. Pages before work (creative)
+## 10. Pages before work (creative)
 
 Each needs its page thought through before anybody builds: the forge and what a meteor does (`systems/gear.md`), the arena's shop (`systems/arena.md`), what power the tower gives, what death costs (`systems/pk.md`), guilds and houses (`systems/friends.md`).
