@@ -2177,6 +2177,8 @@ pub struct Ui {
     /// The spell chosen for each key two or more are ready for.
     pub(crate) choice: [Option<u32>; QUICK],
     exp_shown: f32,
+    /// Whether several of the hero's spells share the slot's key.
+    shared: [bool; QUICK],
     /// The slot whose spell chooser is open.
     chooser: Option<usize>,
     pub bar: bar::Bar,
@@ -2517,6 +2519,7 @@ impl Ui {
             quick_file: None,
             choice: [None; QUICK],
             exp_shown: 0.0,
+            shared: [false; QUICK],
             chooser: None,
             bar: bar::Bar::default(),
             controls,
@@ -3610,6 +3613,7 @@ impl Ui {
             }
         }
         for k in 0..QUICK {
+            self.shared[k] = self.keyed(skills, k).len() > 1;
             self.quick[k] = if chosen[k] {
                 self.choice[k]
             } else {
@@ -3815,6 +3819,16 @@ impl Ui {
                 // There's a skill to learn for it.
                 let middle = at + SKILL_WELL.0 + SKILL_WELL.1 / 2.0;
                 self.heading(pen, "+", middle, (SKILL_WELL.1.x, 26.0), kit::BRASS);
+            }
+            if self.shared[k] {
+                // More to choose from.
+                let tip = at + SKILL_WELL.0 + Vec2::new(SKILL_WELL.1.x - 8.0, 3.0);
+                for (grow, color) in [(1.5, kit::KEY_CAP), (0.0, kit::BRASS)] {
+                    let left = tip + Vec2::new(-5.0 - grow, 5.0 + grow);
+                    let right = tip + Vec2::new(5.0 + grow, 5.0 + grow);
+                    let top = tip - Vec2::Y * grow;
+                    (pen.f).quad_points("white", [top, top, right, left], kit::WHOLE, color);
+                }
             }
             let cap = at + SKILL_WELL.0 + Vec2::new(0.0, SKILL_WELL.1.y - KEY_CAP);
             let key = self.prefs.cap(crate::settings::Action::Skill(k));
@@ -6781,18 +6795,29 @@ impl Ui {
 
     /// `CMyShellDlg::ShowMagicTip`: its name, its level line and what it does; the passive
     /// tree raises it.
-    fn magic_tip(&self, pen: &mut Pen, skill: Skill) {
+    fn magic_tip(&self, pen: &mut Pen, skill: Skill, skills: &[Skill]) {
         let form = crate::skill::form(skill.id, self.inv.epic);
         let magic = self.magics.get(&form);
         let Some((magic, rank)) = magic.and_then(|m| Some((m, m.ranks.get(skill.level)?))) else {
             return;
         };
         let level = data::text("skill_level").replace("%s", &(skill.level + 1).to_string());
+        let slot = self.hit(self.mouse).and_then(|key| index(key, "quick "));
+        let others = slot.map_or(Vec::new(), |k| self.keyed(skills, k));
+        let others: Vec<&str> = (others.iter())
+            .filter(|&&id| id != skill.id)
+            .map(|id| self.magics[id].name.as_str())
+            .collect();
+        let shares = match others.is_empty() {
+            true => String::new(),
+            false => data::text("skill_shares").replace("%s", &others.join(", ")),
+        };
         let lines = [
             magic.name.clone(),
             level,
             crate::skill::price(magic, rank),
             rank.desc_ex.clone(),
+            shares,
         ];
         self.text_tip(pen, &lines);
     }
@@ -6855,7 +6880,7 @@ impl Ui {
             return;
         }
         if let Some(skill) = self.spell_under_mouse(hero) {
-            self.magic_tip(pen, skill);
+            self.magic_tip(pen, skill, &hero.skills);
             return;
         }
         let under = self.hit(self.mouse);
