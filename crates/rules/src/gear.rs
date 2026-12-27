@@ -901,7 +901,9 @@ impl Inventory {
                 s => s,
             };
             return match other.use_spot(profession, spot, false)? {
-                Spot::Worn(g) => ALT_GEAR.contains(&g).then_some(Spot::Alt(g)),
+                // The sets share the rest.
+                Spot::Worn(g) if !ALT_GEAR.contains(&g) => Some(Spot::Worn(g)),
+                Spot::Worn(g) => Some(Spot::Alt(g)),
                 s => Some(s),
             };
         }
