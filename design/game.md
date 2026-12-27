@@ -77,7 +77,7 @@ This part is a direction. The upgrade system and what death costs are not design
 
 ## What we believe now
 
-Change these only with a strong reason:
+Where we stand today. It may be wrong:
 
 - Looks and money never give power that play cannot.
 - The market, the cities and the known skills stay recognisable.

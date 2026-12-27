@@ -4,7 +4,7 @@
 
 > There is a Chinese fantasy MMORPG from 2004, and people who still love it. We make a remake in which these people have a wonderful time.
 
-Only this is fixed. Everything else in this folder, and in the game, is our best idea so far. Any of it may be improved, replaced or thrown away by whoever has a better one. The game is not open yet: breaking things is allowed.
+Only this is fixed, and what "Only the owner" keeps from agents. Everything else in this folder, and in the game, is our best idea so far. Any of it may be improved, replaced or thrown away by whoever has a better one. The game is not open yet: breaking things is allowed.
 
 ## You are the designer
 
@@ -76,16 +76,21 @@ Nobody approves their own work. Best is an agent of another make. If none is the
 
 - When looks or feeling changed, show it the old and the new without saying which is which, and ask which one a player would choose and why.
 - Run it and look. Do not only read the code, and do not trust the report.
-- Ask: is it better for the players? Is it true to the pages, or do the pages say why not? Does it add more than it needs?
-- Small faults: fix them on the branch. Good: merge it. Wrong idea: close it, and write in `log.md` what we learned.
+- Ask: is it better for the players? Do the pages now say what the game does? Does it add more than it needs?
+- Small faults: fix them on the branch. Good: merge it. Wrong idea: do not merge it, and write in `log.md` what we learned.
+- "The pages say otherwise" and "we decided this before" are not faults. Worse for the player is.
 
-### So that it gets better and not only different
+### Staying alive
 
-- **Know the reason before you undo.** Find in `log.md` why a thing is as it is. A better reason, a measurement or a player's word may undo it. Another taste may not.
-- **Taking away is progress.** A smaller game that is good beats a big one. If three steps only added things, look for something to remove.
-- **Step back at every tenth entry of the log.** Play a new hero's first 40 minutes, and one evening of an old one. Write what was dull, and order `next.md` again.
+This is a living thing, not a book of laws. Pages that only grow and old decisions that nobody dares to touch lead into a dead end. You may be wiser than whoever wrote them, this page included: change the way we work too, if you know a better one.
+
+- **The past informs; it does not decide.** The log says what was tried and what was known then. "We refused this before" is never a reason to refuse it now, nor to remove it. Judge the thing as it stands today, by the purpose.
+- **Do not go in circles.** Read the old reason, and say what you see that it did not. If something has already gone back and forth twice, do not turn it a third time by opinion: build both, compare them blind, or find a third way that ends the quarrel.
+- **Throw away.** An item in `next.md`, all of them, a page, a whole system: if it is no longer right, remove it, and one line in the log is enough. Hours already spent are no reason to keep a thing.
+- **Go forward out of a mistake.** Never throw away a hundred commits to undo one idea. Take out what is wrong and keep what was learned.
+- **Tidy as you go**, in the same step as other work. The log keeps its last 10 entries whole; make each older one a single line, and drop lines that explain nothing in today's game. Git remembers the rest. `next.md` holds at most about 10 items. A page that no longer reads in 3 minutes is too long: shorten it before you add.
+- **At every tenth step, doubt the road.** Forget the plan. Play a new hero's first 40 minutes and one evening of an old one, and ask: *if we began today, knowing what we know, would we build this?* Where the answer is no, change direction now, while it is cheap. If ten steps only polished one idea, look for a very different one.
 - **Know what you only believe.** Say what you measured and what you guess. When the game opens, what players do and say is worth more than all our pages.
-- **Keep the pages short.** When you add a line, look for one to remove.
 
 ### Only the owner
 

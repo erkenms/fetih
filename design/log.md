@@ -1,6 +1,6 @@
 # What changed
 
-Newest first: the date, what changed for a player, and why. Before you undo something, find its reason here.
+Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
 ## 2026-12-27: The design can now grow by itself
 
