@@ -5,7 +5,7 @@
 # monkeys: decide quickly and go for all they see), "wary" (birds and flocks: watch long and
 # go only for who comes close) or, by default, steady;
 # `drops`: roll once per item key on a kill, e.g. drops = { meteor = "1/600", stancher = "15%" }.
-# Omit for no drops. Monsters give no experience or silver.
+# Omit for no drops. A kill gives as much experience as its `life`, and 10 silver a level.
 # `npc`: `look` is the client's NPC model instead. `passive`: a stationary practice target.
 # `boss`: nothing moves it. `guard`: hunts monsters and heroes whose names flash, and gives
 # nothing; it stands where it was put, or patrols its spawn's spread. `defense`: takes off blows
