@@ -4,10 +4,13 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-28: Ten steps on: would we build this today?
 
-- We forgot the plan and played: heroes at the level of the monsters beside them, in shop gear, with the points and the main skill of that level, 45 seconds of standing and striking. Before, only strong heroes had been tried, and monsters seemed too easy.
-- From level 7 to 27 a normal warrior killed one or none and fell. So the game ended for a new player right after the pheasants. Now those monsters bite with about 30% of their old strength at level 7, 45% at 22 and 60% at 27. The warrior kills about 8 at level 12, 6 at 17 and 5 at 22. An archer at 17 kills 7 where it killed none. Bosses, and bandits at 32, are as before.
-- One fight each, and the numbers jump: the untouched bandits gave the archer 9 kills once and 3 the next time. From level 17 on, one who only strikes still falls in the end, as the page asks. That one who dodges wins is not measured, and nothing above level 32 is.
-- The road: a day holds one thing. From level 40 on it is about 61,600 kills, 200 days of the same. We would not mend seven more classes in a row first. So `next.md` now begins with the saddle thief, a second reason to come tomorrow, then a first goal for new heroes; classes take turns with other work.
+- We forgot the plan and played heroes at the level of the monsters beside them, in shop gear, with the points and the main skill of that level, for 45 seconds. Before, only strong heroes had been tried, and monsters seemed too easy.
+- A normal warrior who stood and struck killed 0 to 3 and fell, from level 7 to 32. The game was a wall right after the pheasants. Now monsters bite with 28% of their old strength at level 7, 35% at 12, 42% at 17, 45% at 22 and 27, and 62% at the bandits of 32. Pheasants bite 7-8, in place of 12-13, so that they stay below the doves.
+- The warrior now kills about 8 at level 12, 4 to 7 at 17. One who strikes and jumps about killed 5 at 27 and 6 at 32 and lived; before he always fell.
+- The messengers' lightning still takes about a quarter of a life: its harm went up as the bite went down.
+- Bosses are as before, so a king now stands further above his camp: the ghost king bites 3 times as hard as his aide, not 1.4.
+- Still weak: the place matters as much as the level. Beside a camp, or among three snakes, warriors and taoists at 22 and 27 often fall with 0 to 2 kills, even when they jump about. At 17 some who only strike are alive after 45 seconds. Each case was played only once to three times. Above 32 nothing is measured.
+- The road: from level 40 on, plain monsters alone need about 134,000 kills, 450 days of the same. We would not mend seven more classes in a row first. So `next.md` now begins with a first goal for new heroes, then the saddle thief as a second reason to come tomorrow; classes take turns with other work.
 
 ## 2026-12-28: A new hero's first minute
 

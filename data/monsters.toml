@@ -127,7 +127,7 @@ level = 27
 life = 295
 exp = 295
 size = 100
-attack = [40, 44]
+attack = [30, 33]
 reach = 1
 sight = 15
 
@@ -137,7 +137,7 @@ level = 32
 life = 324
 exp = 324
 size = 100
-attack = [76, 83]
+attack = [47, 51]
 reach = 1
 sight = 18
 temper = "fierce"
@@ -362,7 +362,7 @@ level = 28
 life = 1203
 exp = 1203
 size = 90
-attack = [45, 49]
+attack = [34, 37]
 reach = 1
 sight = 28
 
@@ -372,7 +372,7 @@ level = 33
 life = 1319
 exp = 1319
 size = 90
-attack = [86, 94]
+attack = [53, 58]
 reach = 1
 sight = 32
 temper = "fierce"
@@ -735,7 +735,7 @@ level = 22
 life = 532
 exp = 532
 messenger = true
-blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 300 }]
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
 size = 100
 attack = [23, 26]
 reach = 9
@@ -774,9 +774,9 @@ level = 27
 life = 590
 exp = 590
 messenger = true
-blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 300 }]
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 650 }]
 size = 100
-attack = [35, 40]
+attack = [27, 30]
 reach = 9
 sight = 21
 
@@ -787,7 +787,7 @@ life = 1032
 exp = 1032
 king = "winged_snake_king"
 size = 100
-attack = [44, 48]
+attack = [33, 36]
 defense = 30
 reach = 1
 sight = 16
@@ -811,9 +811,9 @@ level = 32
 life = 648
 exp = 648
 messenger = true
-blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 300 }]
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 450 }]
 size = 100
-attack = [68, 75]
+attack = [42, 46]
 reach = 9
 sight = 24
 temper = "fierce"
@@ -825,7 +825,7 @@ life = 1134
 exp = 1134
 king = "bandit_king"
 size = 100
-attack = [84, 91]
+attack = [52, 56]
 defense = 30
 reach = 1
 sight = 20

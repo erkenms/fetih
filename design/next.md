@@ -6,19 +6,21 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 Nothing.
 
-## 1. The thief in Tiger Cave (creative) [tiger-cave]
-
-Read `systems/steeds.md`. The road into the cave from Phoenix Castle, one plain chase, the saddle, and the stableman. Only this cave. Play it ten times before you say that it is fun.
-
-First because a day today holds one thing: hunting, and from level 40 about 200 days of it. The next step after any class must give a second reason to come tomorrow.
-
-## 2. Somebody to talk to, and a first goal (creative) [first-goal]
+## 1. Somebody to talk to, and a first goal (creative) [first-goal]
 
 A new hero stands among pheasants and nobody tells them why. One person of this world, at the place where heroes start, who sends them on: to the first promotion at level 15, by way of the doves and the robins. No window full of text, no arrows. Also a line at login for a hero whose tree gave its points back.
 
+First because it is small, and every player meets it.
+
+## 2. The thief in Tiger Cave (creative) [tiger-cave]
+
+Read `systems/steeds.md`. The road into the cave from Phoenix Castle, one plain chase, the saddle, and the stableman. Only this cave. Play it ten times before you say that it is fun.
+
+A day today holds one thing: hunting, and from level 40 more than a year of it. The next step after any class must give a second reason to come tomorrow.
+
 ## 3. The skills, class by class (creative) [skills-CLASS]
 
-Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order, and never two classes without another kind of step between them: fire, water, monk, ninja, warrior, archer, trojan, pirate. The bandits may begin once one fighter is done.
+Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order, and never two classes without another kind of step between them: fire, monk (the bandits wait for a fighter), water, ninja, warrior, archer, trojan, pirate. The bandits may begin once one fighter is done.
 
 - Build the one new thing first and play it. If it is not fun, change the page and say why.
 - Prove it alone against 7 bandits standing together, old beside new: seconds, life left, and frames. In a duel, check that the page's "answer to it" works.
