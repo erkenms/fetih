@@ -6898,6 +6898,7 @@ impl Ui {
                         &format!("{} / {}", data::number(now), data::number(most)),
                     )
                 }
+                (_, Some(view::BTN_KEY)) => says("view_equip", ""),
                 (_, Some("booth-reopen")) => says("booth_tip_open", ""),
                 (_, Some("booth-quit")) => says("booth_tip_end", ""),
                 (_, Some("0-exp")) => {

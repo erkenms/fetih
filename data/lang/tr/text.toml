@@ -45,6 +45,7 @@ trade_agreed = "Onayladı"
 trade_waiting = "Bekliyor"
 trade_set = "Tamam"
 trade_cancel = "İptal"
+view_equip = "Bir oyuncuyu incele"
 cannot_view_equip = "Diğer oyuncunun bilgileri görüntülenemedi."
 # Under the asker's name in the team request window.
 team_invite = "seni takıma davet ediyor."

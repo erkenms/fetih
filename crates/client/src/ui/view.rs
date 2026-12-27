@@ -73,6 +73,12 @@ impl PeerEquipView {
 }
 
 impl Ui {
+    /// Over the other windows, whether open already or not.
+    pub fn show_view_equip(&mut self, view: PeerEquipView) {
+        self.view_equip = Some(view);
+        self.raise(WINDOW_KEY);
+    }
+
     pub fn close_view_equip(&mut self) {
         self.view_equip = None;
     }
@@ -99,6 +105,7 @@ impl Ui {
         } else {
             "data/main/NpcEquip.dds"
         };
+        pen.fill(at, BTN_SIZE, kit::WELL);
         if let Some(tex) = pen.gfx.texture_size(path) {
             pen.f.quad(
                 path,
@@ -108,6 +115,8 @@ impl Ui {
                 WHITE,
             );
         }
+        let edge = if active { RIDING } else { kit::BRASS };
+        pen.outline(at, BTN_SIZE, edge);
         self.touch(BTN_KEY, at, BTN_SIZE, true);
     }
 

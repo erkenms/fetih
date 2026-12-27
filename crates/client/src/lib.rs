@@ -1271,7 +1271,7 @@ impl Game {
 
     fn view_equipment(&mut self, view: PeerEquipView) {
         self.peer_model = Model::load(&self.vfs, &self.db, &view.look).ok();
-        self.ui.view_equip = Some(view);
+        self.ui.show_view_equip(view);
     }
 
     /// The other hero under a world point.
