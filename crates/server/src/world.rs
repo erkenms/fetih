@@ -700,6 +700,11 @@ impl Player {
         self.hero.map == jail().map
     }
 
+    /// Whether it is no crime to fight it here.
+    fn lawless(&self) -> bool {
+        self.jailed() || self.hero.map == arena::map()
+    }
+
     fn infamy(&self, now: f64) -> net::Infamy {
         net::Infamy {
             points: self.hero.pk_points,
