@@ -1183,9 +1183,13 @@ impl Game {
             Down::ArenaScore(score) => self.ui.arena.score(score),
             Down::ArenaResult {
                 won,
+                drawn,
                 points,
                 change,
-            } => self.ui.arena.result(won, points, change),
+            } => {
+                let won = (!drawn).then_some(won);
+                self.ui.arena.result(won, points, change);
+            }
             Down::Donated(id, total) => {
                 if let Some(peer) = o.peer_mut(id) {
                     peer.donated = total;

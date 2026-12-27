@@ -260,6 +260,9 @@ impl World {
         if !p.fit() {
             return Err("arena_unfit");
         }
+        if heroes.iter().any(|h| !self.players[h].fit()) {
+            return Err("arena_team_unfit");
+        }
         if heroes.iter().any(|&h| self.arena_holds(h)) {
             return Err("arena_busy");
         }
@@ -634,7 +637,7 @@ impl World {
                 match comes {
                     [true, true] => self.start_match(room, now),
                     _ => {
-                        self.decide(room, comes.iter().position(|&c| c));
+                        self.decide(room, comes.iter().position(|&c| c), false);
                         self.close_match(room);
                     }
                 }
@@ -655,7 +658,7 @@ impl World {
                         std::cmp::Ordering::Equal => None,
                     },
                 };
-                self.decide(room, winner);
+                self.decide(room, winner, winner.is_none());
                 let m = self.arena.matches.get_mut(&room).unwrap();
                 m.stage = Stage::Over {
                     until: now + arena::OVER_MS,
@@ -749,8 +752,9 @@ impl World {
         Self::save_player(&mut self.db, p);
     }
 
-    /// The match is `winner`'s, or neither's: moves everyone's points and tells them.
-    fn decide(&mut self, room: u32, winner: Option<usize>) {
+    /// The match is `winner`'s, or neither's: moves everyone's points and tells them. A `drawn`
+    /// one costs nobody anything; one that neither came to is lost by both.
+    fn decide(&mut self, room: u32, winner: Option<usize>, drawn: bool) {
         let m = &self.arena.matches[&room];
         let records = &mut self.arena.records[m.mode as usize];
         let mut changed = Vec::new();
@@ -762,14 +766,17 @@ impl World {
                     continue;
                 };
                 let before = r.points;
-                r.points = r.points.saturating_add_signed(stake);
-                r.wins += u32::from(won);
-                r.losses += u32::from(!won);
-                r.today_wins += u32::from(won);
-                r.today_fights += 1;
+                if !drawn {
+                    r.points = r.points.saturating_add_signed(stake);
+                    r.wins += u32::from(won);
+                    r.losses += u32::from(!won);
+                    r.today_wins += u32::from(won);
+                    r.today_fights += 1;
+                }
                 if let Some(p) = self.players.values().find(|p| p.hero.name == *name) {
                     p.tell(Down::ArenaResult {
                         won,
+                        drawn,
                         points: r.points,
                         change: r.points as i32 - before as i32,
                     });

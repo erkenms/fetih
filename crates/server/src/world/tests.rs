@@ -4148,6 +4148,7 @@ fn result(inbox: &Inbox) -> Option<(bool, u32, i32)> {
             won,
             points,
             change,
+            ..
         } => Some((won, points, change)),
         _ => None,
     })
