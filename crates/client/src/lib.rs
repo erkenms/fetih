@@ -5668,30 +5668,6 @@ impl Game {
         let bar = (Vec2::new(50.0, 4.0) * camera.scale).round() / dpi;
         let part = |share: f32| Vec2::new(snap(bar.x * dpi * share), bar.y);
         let hung = |head: Vec2| Vec2::new(head.x - snap(bar.x * dpi / 2.0), head.y);
-        if !hide_tags {
-            let hero = &self.hero;
-            let hero =
-                (!hero.dead()).then(|| (&self.ui.chat_bubble, hero.bubble_world_pos(), hero.dir()));
-            let peers = (self.online.peers.iter())
-                .filter(|p| !p.hero.dead())
-                .map(|p| (&p.bubble, p.hero.bubble_world_pos(), p.hero.dir()));
-            let monsters = self.monsters.iter().filter(|m| m.alive()).map(|m| {
-                let head = m.pos - Vec2::new(0.0, m.lift + m.height());
-                (&m.bubble, head, m.dir())
-            });
-            for (bubble, head, dir) in hero.into_iter().chain(peers).chain(monsters) {
-                self.ui.speech_bubble(
-                    gfx,
-                    &mut self.ui_frame,
-                    bubble.as_ref(),
-                    to_screen(head),
-                    dir,
-                    screen,
-                    dpi,
-                    now,
-                );
-            }
-        }
         if let Some((at, size)) = self.settings.bounds(screen) {
             self.ui.cover(at, size);
         }
@@ -5922,6 +5898,29 @@ impl Game {
                 }
                 Some(u) => draw_hero_tag(gfx, &mut self.ui_frame, u, true),
                 None => {}
+            }
+            // Over every name and bar.
+            let hero = &self.hero;
+            let hero =
+                (!hero.dead()).then(|| (&self.ui.chat_bubble, hero.bubble_world_pos(), hero.dir()));
+            let peers = (self.online.peers.iter())
+                .filter(|p| !p.hero.dead())
+                .map(|p| (&p.bubble, p.hero.bubble_world_pos(), p.hero.dir()));
+            let monsters = self.monsters.iter().filter(|m| m.alive()).map(|m| {
+                let head = m.pos - Vec2::new(0.0, m.lift + m.height());
+                (&m.bubble, head, m.dir())
+            });
+            for (bubble, head, dir) in hero.into_iter().chain(peers).chain(monsters) {
+                self.ui.speech_bubble(
+                    gfx,
+                    &mut self.ui_frame,
+                    bubble.as_ref(),
+                    to_screen(head),
+                    dir,
+                    screen,
+                    dpi,
+                    now,
+                );
             }
         }
         let window = gfx.begin_window(&self.hud_frame, "refusal");
