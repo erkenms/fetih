@@ -25,4 +25,14 @@ What a hero does. For monsters, see `monsters.md`.
 
 ## Want
 
+**Six keys: Q, W, E, R, D, F.** T goes away, because seven are too many to play well. Each class, and each path or weapon that has a set of its own, gives up one skill. It need not be the one on T: keep what is loved and what is fun, move it, and let the weakest go.
+
+**A skill is a decision, not a number.** Two skills that differ only in damage, size and picture are one skill. Each should ask something of the player (when, where, on whom, after what) and give the enemy an answer to it. The skills of a class should speak to each other, so that a good player does more than press what is ready. A class is known by how it plays, even with its colours taken away.
+
+**It must look and sound as good as it plays,** in the style of this game, and what the hero does must be what the hero is seen and heard to do.
+
 This is the best thing we have. Aimed skills, jumps and dashes stay the heart, and the rest of the game must give reasons to use them.
+
+## Weak
+
+The formulas and numbers here were only somewhere to start. Nobody has found out whether they are right.

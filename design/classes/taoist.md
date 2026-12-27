@@ -47,6 +47,8 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 
 ## Weak
 
+Fire is the weakest design of all classes: nearly every skill is magic damage with another number and another picture, and the pictures look old in the wrong way. Only FlameStep asks for a decision.
+
 A water taoist alone has only Thunder, Pervade and Tide to hurt with. With a daily hunt that everybody must do, that is a long evening. It must be able to clear a camp of its level alone, perhaps slower and safer than others. Fire has the opposite question: does anything live long enough to reach it?
 
 ---

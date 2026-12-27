@@ -31,6 +31,8 @@ Rapier and pistol: one skill makes the next one ready.
 
 ## Weak
 
+A pirate should fight with both weapons, by distance: the rapier near, the pistol far. Now the pistol is also used on an enemy who stands close, where it looks and sounds wrong. The keg is the best idea here: something set down first and used later.
+
 The best class to play well and the hardest to read. Measure what a perfect chain does against other classes.
 
 ---

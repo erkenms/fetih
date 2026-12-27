@@ -10,6 +10,8 @@ Most of our players know this game from their youth. They come for the jump, the
 
 So the game must be worth 40 minutes, every day, for years.
 
+We want every one of them, on whichever server they play today. We win them only by being the best place to play this game: they stay because tomorrow is worth it, never because leaving hurts.
+
 ## What may change
 
 It is not a question of how much we change, but of what. Ask: *would an old player miss it, or only be glad that it is gone?*

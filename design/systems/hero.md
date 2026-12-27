@@ -30,6 +30,10 @@ Fire and water taoists have 3 to 6 times this mana, more with each rank. Then ge
 | Performer | +1,000 attack, and dances | 40,800 |
 | Wrangler | +1,200 life, a faster steed | 40,800 |
 
+## Want
+
+**Study points come from studying.** Small daily tasks give them, not levels. A level already gives enough, and a hero at the last level must still have something to learn tomorrow. Different kinds of growth should come from different things to do.
+
 ## Weak
 
 - All 175 points are there at level 1. A level gives life and little else, so it does not feel like a gift.

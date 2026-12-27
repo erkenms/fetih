@@ -29,6 +29,10 @@ Read `systems/monsters.md`. After item 1. Let a monster kind have marked blows i
 
 Done: with `--frames`, a hero that jumps away in time is not hurt, one that stays is, and mark and harm have the same shape.
 
+## The skills, class by class (creative)
+
+Read "Want" in `systems/fighting.md` and the class's page. Before the grounds below, because monsters are tuned against what heroes can do. First write how every class should play on its page, all of them together, so that no two are alike. Then build one class for each step, the weakest design first. T goes when the last class is done, or earlier if you find a clean way; saved heroes get back the points of what they lose.
+
 ## 3. The first real ground: the bandits (creative)
 
 Read `systems/camps.md` and `systems/monsters.md`. After item 2. Make the bandits' ground in Phoenix Castle again: only bandits, their elite, aide, messenger and king, level 32. Leave the other grounds of the map.
@@ -57,15 +61,17 @@ Known so far: the arrivals (`crates/client/src/air.rs`) last from 1.35 seconds (
 
 Read `systems/steeds.md`. The road into the cave from Phoenix Castle, one plain chase, the saddle, and the stableman. Only this cave. Play it ten times before you say that it is fun.
 
-## 8. Numbers that look wrong (mechanical)
+## 8. The right numbers (mechanical, judged by a creative one)
 
-Measure, then mend: Performer's +1,000 attack and Wrangler's +1,200 life (`systems/hero.md`), GapingWounds on kings (`classes/ninja.md`), whether a water taoist can hunt alone (`classes/taoist.md`).
+Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them were only somewhere to start. For each, first say what the player should feel (how long a fight between equals lasts, how many mistakes one may make, how often something good falls, how far the next goal is). Then find the numbers that give it: work them out, let scripted heroes fight many times, and change them until the measurement fits the feeling. Write the feeling on the page beside the number, so that the next agent can judge both. Do it again after the skills change.
+
+Seen so far: Performer's +1,000 attack and Wrangler's +1,200 life (`systems/hero.md`), GapingWounds on kings (`classes/ninja.md`), whether a water taoist can hunt alone (`classes/taoist.md`).
 
 Also: a team's leader who invites a second hero silently calls off the first invitation, so a team of five takes four rounds of waiting.
 
 ## 9. Pages before work (creative)
 
-Each needs its page thought through before anybody builds: the forge and what a meteor does (`systems/gear.md`), the arena's shop (`systems/arena.md`), what power the tower gives, what death costs (`systems/pk.md`), guilds and houses (`systems/friends.md`).
+Each needs its page thought through before anybody builds: the daily tasks that give study points (`systems/hero.md`), the forge and what a meteor does (`systems/gear.md`), the arena's shop (`systems/arena.md`), what power the tower gives, what death costs (`systems/pk.md`), guilds and houses (`systems/friends.md`).
 
 ## Looked at
 

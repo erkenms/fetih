@@ -36,6 +36,8 @@ Two weapons, in the middle of everything, always moving.
 
 ## Weak
 
+SpiritHealing and BloodDebt are nearly one idea: both look back at 4 seconds of lost life. Cyclone and SuperCyclone both give speed. FastBlade and ScentSword are also twins, but they are the heart of this game for old players, and they stay.
+
 Two weapons give him two passives at once. Check that it is not worth more than a warrior's two-handed weapon in every fight.
 
 ---
