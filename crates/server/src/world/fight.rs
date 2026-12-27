@@ -2784,19 +2784,23 @@ impl World {
         };
         let own_line = line(p);
         let name = net::Arg::Name(p.hero.name.clone());
-        let scared: Vec<u32> = match aim {
+        let mut scared: Vec<u32> = match aim {
             Aim::Role(Target::Hero(q)) => vec![q],
-            _ => {
-                let heroes = p.heroes.iter().copied();
-                let rides = |q: &Player| !q.dead() && q.fight.status.mounted;
-                heroes
-                    .filter(|q| {
-                        let q = &self.players[q];
-                        rides(q) && geo::near(q.cell(), cell, rank.range)
-                    })
-                    .collect()
-            }
+            _ => p
+                .heroes
+                .iter()
+                .copied()
+                .filter(|q| {
+                    geo::near(self.players[q].cell(), cell, rank.range)
+                        && self.hostile(id, Target::Hero(*q), now)
+                })
+                .collect(),
         };
+        scared.retain(|q| self.players[q].fight.status.mounted);
+        if scared.is_empty() {
+            p.notice("no_rider");
+            return;
+        }
         let p = self.player(id);
         p.start_cooldown(skill_id, s, rank, now);
         self.tell_watchers(id, cast_told(id, skill_id, level, aim));
@@ -2804,7 +2808,7 @@ impl World {
             let target = &self.players[&q];
             let crop = target.worn().crop();
             let its_line = line(target) + crop.map_or(0, rules::gear::crop_lineage_bonus);
-            if target.fight.status.mounted && own_line > its_line {
+            if own_line > its_line {
                 self.dismount(q, rules::gear::KNOCKED_OFF_MS);
                 self.tell_near(q, spell_effect(q, skill_id, level));
                 let line = net::Line::new("dismounted_by").with(name.clone());
@@ -2846,7 +2850,7 @@ impl World {
             | OWN => Some(Aim::Me),
             ATTACK if s.kind == EAGLE_EYE && self.aims_at_keg(id, aim) => Some(aim),
             HEAL | DISPEL => Some(friend),
-            SPOOK_SORT => another.then_some(aim),
+            SPOOK_SORT => hostile().filter(|aim| matches!(aim, Aim::Role(Target::Hero(_)))),
             STATUS if for_friends(s.kind) => Some(friend),
             STATUS if s.kind == POISON_STAR => {
                 hostile().filter(|aim| matches!(aim, Aim::Role(Target::Hero(_))))
