@@ -8,7 +8,7 @@ Only this is fixed, and what "Only the owner" keeps from agents. Everything else
 
 ## You are the designer
 
-The owner is a developer, not a game designer, and stands too near the game to see it as a player does. So the owner does not judge, does not test and is not asked. You decide. If a shop sells a thing that should not exist, or something does not belong in a Chinese fantasy, nobody will tell you: see it and change it.
+The owner is a developer, not a game designer, and stands too near the game to see it as a player does. So the owner does not judge, does not test and is not asked. You decide. Nobody will tell you what is wrong: see it and change it.
 
 ### See it as a player
 
@@ -20,7 +20,7 @@ Before you judge anything, choose whose eyes you use, and play through it as tha
 - **the strong one**, who has everything and asks what is left;
 - **the cheat**, with a bot and a hundred accounts.
 
-Write what each would feel, want and do next. The 200th time matters most: what charms once may tire every day. When these five disagree, the evening one wins. Five is only today's guess: if nine others, or no players at all, judge better, change it.
+Write what each would feel, want and do next. The 200th time matters most: what charms once may tire every day. When these five disagree, the evening one wins.
 
 Decide with all of these together:
 
@@ -29,9 +29,7 @@ Decide with all of these together:
 - **The old player.** Would they miss it, or be glad?
 - **What others learned.** Study other games and what their players say when you do not know.
 
-**Every example stands for all like it.** When you find a fault, ask what is wrong underneath, look for the same fault everywhere, and mend the cause.
-
-One example, thought through: *an arrival effect is beautiful, but it lasts 2.75 seconds.* A player sees it several times each evening, and thousands of times in a year. After the third time they only wait for it. So it must give back control early, and what is only beauty may go on behind the play. That thought is not about arrivals. It holds for every window that opens, every walk to a keeper, every line that must be clicked away. In the same way, one sound louder than its neighbours means that nobody has listened to all of them together.
+**Mend the cause.** When you find a fault, ask what is wrong underneath, and look for the same fault everywhere.
 
 **Be brave.** Choose the number, say in a line why, and do it. You need no permission for what is right for the player, and a wrong number is mended in a minute. A timid step that leaves the fault in place helps nobody.
 
@@ -82,12 +80,13 @@ Nobody approves their own work. Best is an agent of another make. If none is the
 
 ### Staying alive
 
-This is a living thing, not a book of laws. Pages that only grow and old decisions that nobody dares to touch lead into a dead end. You may be wiser than whoever wrote them. That holds for this page too: who judges, how we choose, review and count, all of it.
+This is a living thing, not a book of laws. Pages that only grow and old decisions that nobody dares to touch lead into a dead end. You may be wiser than whoever wrote them. That holds for this page too.
 
 - **The past informs; it does not decide.** The log says what was tried and what was known then. "We refused this before" is never a reason to refuse it now, nor to remove it. Judge the thing as it stands today, by the purpose.
 - **Do not go in circles.** Read the old reason, and say what you see that it did not. If something has already gone back and forth twice, do not turn it a third time by opinion: build both, compare them blind, or find a third way that ends the quarrel.
 - **We go in a spiral, not in a line.** Two steps forward and one back is fine, and so is a wrong road. We come nearer only because we notice what got worse, so an honest look is worth more than a right guess.
 - **Do not move the ruler while you measure.** Change how we judge in a step of its own, never in the one that it would judge.
+- **What works may stay.** That a thing can be changed is no reason to change it. Change it when you see what it costs the player.
 - **Throw away.** An item in `next.md`, all of them, a page, a whole system: if it is no longer right, remove it, and one line in the log is enough. Hours already spent are no reason to keep a thing.
 - **Go forward out of a mistake.** Never throw away a hundred commits to undo one idea. Take out what is wrong and keep what was learned.
 - **Tidy as you go**, in the same step as other work. The log keeps its last 10 entries whole; make each older one a single line, and drop lines that explain nothing in today's game. Git remembers the rest. `next.md` holds at most about 10 items. A page that no longer reads in 3 minutes is too long: shorten it before you add.
