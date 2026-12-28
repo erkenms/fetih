@@ -2,14 +2,15 @@
 
 ## Now
 
-The first thirty floors. `data/tower.toml` has them: the rooms, who stands in which hall, and the marked blows.
+The first forty floors. `data/tower.toml` has them: the rooms, who stands in which hall, and the marked blows.
 
 - The TowerKeeper stands in the middle of Twin City (Pathfinding: Services). He says how many floors are left today, takes the hero to its next floor, and names the ten highest. A hero gets its first three floors on the day it comes to level 40.
-- Each hero has its own copy of a room, one of seven mazes in turn. The keeper waits at the entrance. Two halls of enemies follow, sometimes three. When the last one falls the floor is won, and the keeper comes to the winner for the next one.
+- Each hero has its own copy of a room: one of seven mazes in turn, and from floor 31 one of six places in two blue ice crypts. The keeper waits at the entrance. Two halls of enemies follow, sometimes three. When the last one falls the floor is won, and the keeper comes to the winner for the next one.
 - Who falls can rise after 6 seconds instead of 23, beside the keeper, and the floor begins anew. Who leaves, signs out or uses a scroll is back in Twin City, and the floor begins anew too.
 - Enemies are kinds of the world, made as strong as the floor's level. Killing them pays nothing: the floor pays, once, and as much to a hero of level 100 as to one of 40, so who starts late climbs for something.
 - Nobody can follow a hero in. Its team sees it standing at the keeper in Twin City.
 - Floors 1 to 9 show one trick each, 11 to 19 two, 21 to 29 two or three together and more enemies. Floors 10, 20 and 30 are the ghost king, the bandit king and the monkey king alone.
+- **Twins**, from floor 31: two of a kind that fall only together. When one falls, the other calls it, and after 8 seconds it stands up where it lay with its whole life, unless the other fell too. So bring both low, then finish both. Every odd floor to 39 has twins, among others or alone; the even ones slow, hook and shake. Floor 40 is two SnowApes.
 - The ten blows: stone, fire, frost and venom fall under the hero; lance, hook, sweep and shove go straight ahead; the quake is all round (go out), the wave is a ring (go in).
 - A hero's floor stands in its status window, and in the window that shows its equipment to others.
 
@@ -35,11 +36,11 @@ Nobody can draw a thousand floors by hand, and nobody has to. A floor is a **roo
 
 - **Rooms**: we have maps that nobody uses now: nine mazes, six ice crypts, the glacier, the star land. Each hundred floors has its own look.
 - **Company**: the kinds that players know, in mixtures the world does not have. Bandits' nets with fire spirits' fire.
-- **Twists**: one rule for some floors. No jumps. The floor burns from the rim. Two kings that must fall together.
+- **Twists**: one rule for some floors. No jumps. The floor burns from the rim. Twins that fall only together (built).
 - **Every 10th floor** is one strong enemy alone. **Every 100th** is made by hand and people talk about it.
 
 New tricks come early, alone and easy; later floors mix them. A floor that stops a hero says why: it hit me with that, I can do better, or I must grow first.
 
 ## Not decided
 
-How the later rooms look, and what the hundredth floors are. The nine mazes look alike, so by floor 30 a player has seen what they have to show: the twists must come before the next floors.
+How the later rooms look, and what the hundredth floors are. Four more ice crypts (violet and dark red) are free, and the glacier; the star land is a chain of small stepping stones, too narrow for a fight.

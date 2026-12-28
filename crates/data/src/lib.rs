@@ -316,6 +316,8 @@ pub struct Monster {
     pub messenger: bool,
     /// Whose aide it is: that king comes when enough of them have fallen.
     pub king: Option<String>,
+    /// They fall for good only together: one rises again while another of its kind stands.
+    pub twins: bool,
     /// How big it's drawn, in percent; its name and life bar sit with it.
     pub size: u32,
     pub attack: (u32, u32),
@@ -2357,6 +2359,7 @@ fn load(lang: Lang) -> Result<Data, String> {
                 guard: m.guard,
                 thief: m.thief,
                 messenger: m.messenger,
+                twins: false,
                 king: m.king,
                 size: m.size,
                 attack: m.attack,

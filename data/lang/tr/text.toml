@@ -713,6 +713,9 @@ messenger_calls = "Bir yabancı! Toplanın!\nHaber salın, saldırı altındayı
 king_comes = "Yaverlerimi kim öldürdü?\nYaverlerimin intikamını alacağım!"
 aides_left = "%s gelmeden öldürülecek yaver: %s"
 king_came = "%s yaverlerinin intikamını almaya geldi! (%s, %s)"
+# What one of the tower's twins says when the other falls, and when it rises again.
+twin_calls = "Kalk kardeşim! Bunu ben oyalarım!\nKalk! Sensiz olmaz!"
+twin_rises = "Kardeşim beni çağırıyor!\nYa birlikte düşeriz ya hiç!"
 
 # The login and hero select screens.
 login_email = "E-posta:"

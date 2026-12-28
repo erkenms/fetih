@@ -1947,6 +1947,10 @@ impl World {
             return;
         }
         if m.hp == 0 {
+            if self.twin_waits(id, now) {
+                return;
+            }
+            let m = &self.monsters[&id];
             let spawn = m.spawn;
             let Spawn {
                 respawn_ms,

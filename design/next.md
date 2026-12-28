@@ -9,14 +9,13 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 - At the next release, push the assets and tick the pack: Pray's green ring (`halo_mu_cyc/3.dds`) is new in it.
 - Play a pirate and a trojan for ten minutes each, with sound, and use a few city scrolls. Is anything too quiet now? Agents measured it and cannot hear it.
 
-## 1. The tower after floor 30 (creative) [tower]
+## 1. The tower after floor 40 (creative) [tower]
 
-`systems/tower.md` has the page. A hero reaches floor 30 in ten days, so this must not wait long. But first hear what a person says of the thirty (see "For the owner").
+`systems/tower.md` has the page. A hero reaches floor 40 in two weeks, so this must not wait long. It has ice and twins since floor 31.
 
-- The floors have rooms and companies, but no twists yet: build two or three (no jumps; the floor burns from the rim; two kings that must fall together) and give floors 31 to 60 to them, not only more monsters.
-- The nine mazes look alike. Look at the ice crypts, the glacier and the star land: is one of them right for floors 31 to 60?
+- One new rule for floors 41 to 50, as twins are for 31 to 40: no jumps, or a floor that burns from the rim. The violet crypts (3 and 4) and the dark red ones (5 and 6) are free for them.
+- Against twins a warrior who strikes one at a time needs longest: a script did not finish floor 40 in 90 seconds. Can a person?
 - An archer in the air is not reached by who fights at arm's length. See whether she can win floors so.
-- The four classes that did not climb: warrior, ninja, pirate and the water taoist.
 
 ## 2. The skills: what is left (creative) [skills-rest]
 

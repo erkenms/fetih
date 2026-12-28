@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Ten floors on the ice, and twins that fall only together
+
+- The tower ended after ten days, and its seven brown mazes looked alike. Floors 31 to 40 are in two blue ice crypts, wide and open.
+- They bring the first rule that is not a blow: of two twins, the one that falls stands up again after 8 seconds unless the other falls too. The other one calls it, so a player sees at once what is about to happen.
+- Played with scripts, all eight classes at level 50 in shop gear with their six keys learned and no other points: each floor by one to eight of them. Fights took 6 to 60 seconds. On floor 40 seven classes won in 11 to 47 seconds with two strengths of the apes, the last one between them; the warrior won against a weaker pair and did not finish the last one in 90 seconds, for his script never changes its target. One fallen ape was seen to rise 8 seconds later, twice.
+- No person has played it.
+
 ## 2026-12-29: The Quest window shows today and tomorrow
 
 - What brings a player back was told in four places: kills over the mana orb, floors by the TowerKeeper, thieves only on entering the cave, arena wins in its own window. The Quest window showed ranks alone. It now begins with the day: what is left of each, how many there will be tomorrow, and a button that leads there or opens the arena. What is used up has a tick.
@@ -52,13 +59,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A new pirate could read the whole tree without finding which skill would fill Q. Hovering a skill now shows its shortcut beside its name. Skills that work by themselves keep just their name.
 - Compared a new pirate's EagleEye at rank zero before and after. Its title showed Q, then T after rebinding in settings. Did not check every class or a mouse binding.
 
-## 2026-12-28: Less work for the skill bar
-
-- To mark a key with a choice of spells, each frame now checks the list once while choosing the spells. It used to scan it at least seven times and build temporary lists. The chooser still lists the spells on demand.
-- A level 139 fire taoist had the same two choices on R before and after. Also corrected two old seven-slot expectations. No frame rate measurement on an old machine.
-
 ## Older
 
+- 2026-12-28: The skill bar does less work in each frame.
 - 2026-12-28: The empty T slot is gone: the bar has six keys, and D and F follow R.
 - 2026-12-28: Ratlings and fire spirits stand in 20 camps in place of 188 scattered packs, and leave ground that burns for some seconds.
 - 2026-12-28: Necklaces now gain defense with each upgrade. Two bracelets at 115 and 117 still give the same benefit.

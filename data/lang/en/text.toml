@@ -712,6 +712,9 @@ messenger_calls = "A stranger! Gather round!\nSpread the word, we are under atta
 king_comes = "Who killed my aides?\nI will avenge my aides!"
 aides_left = "Aides left to kill before %s comes: %s"
 king_came = "%s has come to avenge its aides! (%s, %s)"
+# What one of the tower's twins says when the other falls, and when it rises again.
+twin_calls = "Get up, brother! I will hold this one!\nUp! Not without you!"
+twin_rises = "My brother calls me!\nWe fall together, or not at all!"
 
 # The login and hero select screens.
 login_email = "Email:"

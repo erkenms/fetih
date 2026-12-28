@@ -5,6 +5,9 @@ use super::*;
 /// How far a floor's monsters stand from the middle of their hall.
 const SPREAD: i32 = 4;
 
+/// How long one of twins lies before the other has it up again.
+const RISES_MS: f64 = 8_000.0;
+
 fn keeper() -> &'static data::Npc {
     let mut npcs = data::get().npcs.iter();
     let keeper = npcs.find(|n| matches!(n.job, Some(Job::Tower)));
@@ -128,6 +131,34 @@ impl World {
         self.refresh(id);
         self.earn(id, u64::from(exp * rules::tower::Tower::pays(floor)));
         Self::save_player(&mut self.db, self.players.get_mut(&id).unwrap());
+    }
+
+    /// Another of the twins calls the fallen one, `id`.
+    pub(super) fn twin_calls(&mut self, id: u32, now: f64) {
+        let m = &self.monsters[&id];
+        let stands = (self.monsters.iter())
+            .find(|(_, t)| m.kind.twins && t.hp > 0 && t.map == m.map && t.kind.key == m.kind.key)
+            .map(|(&t, _)| t);
+        if let Some(twin) = stands {
+            self.say(twin, "twin_calls", 100, now);
+        }
+    }
+
+    /// The fallen `id` waits for its twin to have it up, and then rises where it lies.
+    pub(super) fn twin_waits(&mut self, id: u32, now: f64) -> bool {
+        let m = &self.monsters[&id];
+        let (map, cell) = (m.map, m.cell);
+        if !m.kind.twins || !self.living_kind(map, &m.kind.key) {
+            return false;
+        }
+        if now - m.died >= RISES_MS {
+            let cell = self.nearest_walkable(map, cell).unwrap_or(cell);
+            let m = self.monster(id);
+            (m.hp, m.home, m.fought) = (m.life, cell, None);
+            self.move_monster(id, cell, Gait::Born);
+            self.say(id, "twin_rises", 100, now);
+        }
+        true
     }
 
     /// Takes hero `id` out to the city.

@@ -32,8 +32,14 @@ struct Raw {
 #[serde(deny_unknown_fields)]
 struct RawRoom {
     map: String,
+    #[serde(default = "first")]
+    from: usize,
     start: Cell,
     halls: [Cell; 3],
+}
+
+fn first() -> usize {
+    1
 }
 
 #[derive(Deserialize)]
@@ -50,6 +56,8 @@ struct RawFoe {
     hall: usize,
     #[serde(default)]
     blows: Vec<String>,
+    #[serde(default)]
+    twins: bool,
     life: Option<u32>,
     strength: Option<u32>,
 }
@@ -84,7 +92,16 @@ pub(crate) fn load(
 ) -> Result<Vec<Floor>, String> {
     let raw: Raw = parse("tower.toml")?;
     let mut floors = Vec::new();
-    for (i, (floor, room)) in raw.floors.iter().zip(raw.rooms.iter().cycle()).enumerate() {
+    for (i, floor) in raw.floors.iter().enumerate() {
+        let from = (raw
+            .rooms
+            .iter()
+            .map(|r| r.from)
+            .filter(|&f| f <= i + 1)
+            .max())
+        .ok_or_else(|| format!("tower.toml: no room for floor {}", i + 1))?;
+        let rooms: Vec<_> = raw.rooms.iter().filter(|r| r.from == from).collect();
+        let room = rooms[(i + 1 - from) % rooms.len()];
         let level = level(i as u32 + 1);
         let mut foes = Vec::new();
         for (n, foe) in floor.foes.iter().enumerate() {
@@ -107,6 +124,9 @@ pub(crate) fn load(
             if base.messenger && blows.is_empty() {
                 return Err(format!("{file}: a messenger without a blow"));
             }
+            if foe.twins && foe.amount < 2 {
+                return Err(format!("{file}: a twin alone"));
+            }
             let key = format!("{KEY}{}_{n}", i + 1);
             let made = Monster {
                 key: key.clone(),
@@ -114,6 +134,7 @@ pub(crate) fn load(
                 life: life as u32,
                 attack: (least as u32, (least * 1.1) as u32),
                 blows,
+                twins: foe.twins,
                 king: None,
                 drops: Vec::new(),
                 ..base.clone()
