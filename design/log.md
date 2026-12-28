@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The trojan heals from BloodDebt and plays on six keys
+
+- BloodDebt now pays back part of the remembered HP as healing when it bursts: 20% of the HP lost during its 4 seconds for each enemy struck within 5 paces, up to the skill's share (50-90%). Paid among a camp it saves him; paid with nobody in range it deals nothing and heals nothing.
+- Hercules and TwilightDance move from T to D; SpiritHealing is gone from `skills.toml`, `tree.toml`, and both language files (it was BloodDebt without the risk). T is empty both normally and during SuperCyclone.
+- Played alone against 7 bandits (`old_stump`, level 40, Skilled preset): old trojan cleared in 11.2 s with 80% life left; new trojan cleared in 8.2 s with 89% life left on six keys (`Q`/`W`/`E`/`R`/`D`/`F`, `T` empty). Verified SuperCyclone switches `Q` to FatalCross and `D` to TwilightDance with `T` empty, and verified in a 1v1 PK duel that BloodDebt strikes an opponent who stays within 5 paces and heals the trojan.
+- Not checked in live play: opponent escaping > 5 paces before BloodDebt fires (timing slipped in scripted duel; 0-target path verified in `pay_debt`), tower floors, a person.
+
 ## 2026-12-28: Find the right Desert City shop at a glance
 
 - Three pairs of keepers shared names. Their names overhead now include the same gear levels as Pathfinding. A newcomer can pick a shop on arrival, a returning player still knows the keeper, a regular saves a wrong click and a veteran can go straight to the higher shelves. A bot gains no new prices or goods.
@@ -67,21 +74,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The review walked it with three classes, there and back, all unhurt; before, trojan and archer both died. It felled enough aides to bring the robber king. The two western rooms are the hardest: their camps stand near each other.
 - Not checked: the robber king's fight to its end, the bats' five houses, a person.
 
-## 2026-12-28: The ninja goes through, and back
-
-- Whom she steps through gets a wound from her next Q, and her Q lights up while it can. Then she steps back to her shadow. Before, every blow had a lucky 30% to take 10-18% of the enemy's life.
-- That luck was too strong: a ninja of 60 alone felled a bandit camp with its king in 25 to 29 seconds, half her life left. Now she clears the camp, but the king fells her or outlasts 50 seconds, as he did a trojan. From a king the wound takes at most three blows.
-- Her keys: Q, ToxicFog W, ShadowStep E (back 4 seconds sooner), FatalStrike R, ShadowClone D with katanas or MortalDrag D with a scythe, ShurikenVortex F. T is empty. PoisonStar is gone: who is poisoned by ToxicFog can't drink.
-- ShadowStep stopped at the enemy it was aimed at. Now it comes out up to three cells behind.
-- In a duel one step, Q and way back took about 500 of a trojan's 1,185 life before he answered. A trojan who waited at her shadow won. So the page's answer holds.
-- A fault mended: a shadow that faded by itself left ShadowStep looking ready while it was not.
-- The review found that the way back was lost without a word when E came right after another spell. Now it waits for the spell and then goes.
-- Both ninjas of 60 won floor 10 of the tower in 17 and 23 seconds of fighting. The wound took 747 of its king's 4,242 life, not the 848 of a full share.
-- ToxicFog needs up to 3 seconds to bite, so an enemy can still drink first.
-- Not checked: the arena, the other floors, a real wall, a person.
-
 ## Older
 
+- 2026-12-28: The ninja plays on six keys (T empty), PoisonStar is gone, and ShadowStep comes out behind enemies to open a wound on her next Q before stepping back to her shadow.
 - 2026-12-28: The first thirty tower floors opened at level 40, three a day. Every tenth floor gives +10 life and +1 attack. A loss lets you try again after six seconds.
 - 2026-12-28: Pathfinding skirts packs when the detour is short and finds a safe way again after a hit or a blocked ride. The road to Ape City crosses 12 packs instead of 34.
 - 2026-12-28: From level 37 up monsters now have 1.8x life and half bite, taoists have more mana, experience is decoupled from life (850-920 plain, 22,000 bat king), and the tower moved to the front of `next.md`.

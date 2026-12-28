@@ -349,13 +349,9 @@ about = "Passive. A blow lands again."
 name = "LastBreath"
 about = "Passive. A killing blow leaves you alive."
 
-[spirit_healing]
-name = "SpiritHealing"
-about = "Gives back {share}% of the HP you lost in the last {secs} seconds."
-
 [blood_debt]
 name = "BloodDebt"
-about = "For {secs} seconds you remember the HP you lose. Then you strike all enemies within {distance} paces for 100% damage, plus {share}% of that HP."
+about = "For {secs} seconds you remember the HP you lose. Then you strike all enemies within {distance} paces for 100% damage, plus {share}% of that HP, and recover {close}% of it for each enemy struck, up to {share}%."
 
 [roar]
 name = "Roar"

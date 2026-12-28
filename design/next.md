@@ -19,11 +19,11 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 ## 2. The skills, class by class (creative) [skills-CLASS]
 
-Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order, and never two classes without another kind of step between them: trojan, pirate.
+Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order, and never two classes without another kind of step between them: pirate.
 
 - Build the one new thing first and play it. If it is not fun, change the page and say why.
 - Prove it alone against 7 bandits standing together, old beside new: seconds, life left, and frames. In a duel, check that the page's "answer to it" works.
-- Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew, or they fall away with it: ScurvyBomb both pirate ultimates, FreezingArrow PoisonousArrows.
+- Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew, or they fall away with it: ScurvyBomb both pirate ultimates.
 - A taoist of level 40 has 137 points and all her skills at their last level cost near 40: nobody has to choose. Look at it with every class.
 - Then the keys, the tree, the words of the skills, `class_info_…`, `class_about_…` and the page's "Now" table.
 - T goes from the game with the last class.

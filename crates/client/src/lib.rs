@@ -3330,7 +3330,6 @@ impl Game {
                     (None, skill::STATUS | skill::OBLIVION | skill::SHIELD_BLOCK) => {}
                     (None, skill::SERENITY) => self.status.cleanse(),
                     (None, _) if id == skill::PRAY => self.status.give_buff(id, 0, now + step),
-                    (None, _) if id == skill::SPIRIT_HEALING => {}
                     (None, _) => {
                         let max = self.hero.stats(self.ui.worn_items()).max_hp;
                         self.hero.hp = self.hero.hp.saturating_add(power).min(max);

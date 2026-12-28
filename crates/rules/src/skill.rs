@@ -119,7 +119,6 @@ pub const SNARE: u32 = 31018;
 pub const POWDER_KEG: u32 = 31019;
 /// Its knives lie where they fell until called.
 pub const RECALL: u32 = 31020;
-pub const SPIRIT_HEALING: u32 = 1190;
 /// How far Shadow Step's shadow calls its ninja back from.
 pub const SHADOW_REACH: i32 = 18;
 /// How far past where a step lands it still hits, and either side, in cells.
