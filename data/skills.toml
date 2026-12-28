@@ -117,7 +117,7 @@ cooldown = { base = 120000, step = -7500 }
 
 [hercules]
 type = 1115
-key = "t"
+key = "d"
 sort = 5
 target = 0
 represent = 3
@@ -130,7 +130,7 @@ cooldown = { base = 11000, step = -750 }
 
 [twilight_dance]
 type = 12070
-key = "t"
+key = "d"
 sort = 76
 target = 4
 weapon = 61614614
@@ -215,19 +215,6 @@ represent = 1
 levels = 3
 percent = { base = 50, step = 10 }
 
-[spirit_healing]
-type = 1190
-market = true
-key = "d"
-sort = 2
-target = 2
-represent = 1
-levels = 5
-power = { base = 30050, step = 10 }
-percent = 100
-secs = 4
-cooldown = { base = 18000, step = -1000 }
-
 [blood_debt]
 type = 31015
 key = "f"
@@ -237,6 +224,7 @@ represent = 1
 levels = 5
 power = { base = 30050, step = 10 }
 distance = 5
+close = { base = 10, step = 2 }
 percent = 100
 secs = 4
 cooldown = { base = 18000, step = -1000 }

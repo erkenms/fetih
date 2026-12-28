@@ -7,7 +7,7 @@ Two weapons, in the middle of everything, always moving.
 **What makes it special**
 
 - His weapon decides his passive: club for many enemies, sword for monsters, dagger for one strong blow, axe to disarm.
-- Two of his seven keys give back life or pay it back, so he wins long fights and loses to one great blow.
+- BloodDebt gives back life for each enemy it strikes. Among many he lives by being hurt; against one it is worth little, and one great blow fells him.
 
 ## Skills
 
@@ -19,10 +19,9 @@ Two weapons, in the middle of everything, always moving.
 | W | Cyclone | You move and strike faster for 6-10 seconds. | 26-20 s |
 | E | DragonWhirl | Lunge up to 12 paces through your enemies, then spin. The lunge and each turn strike for 40-60% damage; the turns reach all enemies within 3-5 paces of you, wherever you walk. | 13-9 s |
 | R | SuperCyclone | For 30 seconds your weapons become Cross Sabers: you move and strike faster, for 120-140% damage, and can cast FatalCross and TwilightDance. | 120-90 s |
-| T | Hercules | Spin and strike all enemies within 3-6 paces for 160-240% damage. | 11-8 s |
-| T | TwilightDance | While SuperCyclone lasts: send 3 waves of blades up from the ground ahead of you, each stronger than the one before. They toss up each enemy once, and miss those right in front of you. | 9-7 s |
-| D | SpiritHealing | Gives back 50-90% of the HP you lost in the last 4 seconds. | 18-14 s |
-| F | BloodDebt | For 4 seconds you remember the HP you lose. Then you strike all enemies within 5 paces for 100% damage, plus 50-90% of that HP. | 18-14 s |
+| D | Hercules | Spin and strike all enemies within 3-6 paces for 160-240% damage. | 11-8 s |
+| D | TwilightDance | While SuperCyclone lasts: send 3 waves of blades up from the ground ahead of you, each stronger than the one before. They toss up each enemy once, and miss those right in front of you. | 9-7 s |
+| F | BloodDebt | For 4 seconds you remember the HP you lose. Then you strike all enemies within 5 paces for 100% damage, plus 50-90% of that HP. Each enemy struck, up to 5, gives you 10-18% of it back. | 18-14 s |
 
 **By themselves**
 
@@ -42,15 +41,15 @@ Two weapons, in the middle of everything, always moving.
 |---|---|---|---|---|---|
 | FastBlade, ScentSword (FatalCross) | Cyclone | DragonWhirl | SuperCyclone | Hercules (TwilightDance) | BloodDebt |
 
-- **BloodDebt is the heart.** For 4 seconds he remembers what he loses, then strikes all around him with it, and now also gets a part of it back for each enemy struck, up to a limit. In a camp he opens it just before the great blow, not after. Paid among many it saves him; paid alone it is lost.
-- **Hercules** moves from T to D and stays the plain, loved spin.
-- **SpiritHealing goes.** It was BloodDebt without the risk.
+- **BloodDebt is the heart.** In a camp he opens it just before the great blow, not after. Paid among many it saves him; paid alone it is lost. Measured with a trojan of 42 at its last level: beside one bandit he lost 40 and got 8 back, among three 173 and 98, among seven 399 and 411.
 - Cyclone stays as old players know it.
 - The answer to him: go away while he remembers, or kill him with one blow.
 
 ## Weak
 
-SpiritHealing and BloodDebt are nearly one idea: both look back at 4 seconds of lost life. Cyclone and SuperCyclone both give speed. FastBlade and ScentSword are also twins, but they are the heart of this game for old players, and they stay.
+Cyclone and SuperCyclone both give speed. FastBlade and ScentSword are also twins, but they are the heart of this game for old players, and they stay.
+
+He clears a camp of the bandits (an aide, an elite, a messenger and four more) in 17 to 26 seconds at level 32 in shop gear, where an archer needs 30 to 40 and a ninja 35 to 50. Without his ultimate, by a script.
 
 Two weapons give him two passives at once. Check that it is not worth more than a warrior's two-handed weapon in every fight.
 

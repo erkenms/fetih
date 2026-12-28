@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The trojan's debt is paid by those he strikes
+
+- BloodDebt now gives life back: 10 to 18% of what the trojan lost in its 4 seconds for each enemy it strikes, up to five. So the best moment is in the middle of the camp just before the great blow, and the worst is alone with one.
+- SpiritHealing is gone. It was the same look back at 4 seconds, without the risk. Its points come back at the next login. Hercules and TwilightDance moved from T to D, so the trojan plays with six keys.
+- An old trojan finds FastBlade, Hercules and Cyclone as they were. A new one has one key less to learn. In a duel he has less to save him: 18% of what he lost, where SpiritHealing gave 90%.
+- Played before and after, at level 42 among 1, 3 and 7 bandits: he got back 8 of 40, 98 of 173 and 411 of 399 lost life; before nothing. Alone against a whole camp of level 32, passives taken and no ultimate, five of six scripts won in 17 to 26 seconds; the sixth fell with one enemy left.
+- Not checked: a duel, how the healing looks on the screen, a person.
+
 ## 2026-12-28: The arena pays for wins, not for friends
 
 - One fight a day was enough for a whole day's honor, 15,000 for the first of two. Now each win earns a fifth of what the rank pays, up to five wins a day. A line after the fight says how many it is.
@@ -65,17 +73,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A newcomer can try a flag safely. A returning trader and a regular with forty minutes keep their prices and their place. A rich merchant loses the convenience of browsing while seated. The server applies the same rule to scripted clicks.
 - Two scripted sellers sat at flags 1 and 2. Clicking 1 from 2 used to show the other seller’s goods. Now booth 2 keeps its controls. A second run hid the window and requested fresh booth data. Only the reopen and quit buttons stayed up. No actual sale or human play checked.
 
-## 2026-12-28: The archer shoots farther with a bow and plays on six keys
-
-- A bow now scales with distance: full damage from 8 paces on, about two thirds (67%) beside the enemy. For 1 second after landing a jump she shoots as from near, so StarArrow and Snare win real distance rather than jump spam.
-- Fly moves from T to F and no longer allows jumping in the air. Plain melee blows still cannot reach her, while monsters' marked blows now target and hit her in the air.
-- FreezingArrow is gone from `skills.toml`, `tree.toml` (PoisonousArrows now links from ScatterFire), and both language files.
-- With knives: Tumble moves to E, DaggerStorm moves to F and drops only two knives in its middle when cast instead of wiping out all 6 placed knives on every hit. T is empty for both bow and knives.
-- Played in live scripted tests: bow six-key hotbar (`Q`/`W`/`E`/`R`/`D`/`F`, `T` empty), jumping refused while flying, BanditMessenger marked blow hitting a flying archer, 7-bandit camp (`old_stump`) cleared in 22.9 s with 61% life left, and 1v1 duel showing RapidFire dealing full damage at 8 paces and ~two thirds at 1 pace.
-- Not checked: knife Recall/DaggerStorm in live play (verified in code), post-jump penalty in a duel, tower floors, a person. (The automated reviewer subagent stopped on a TLS handshake timeout before finishing.)
-
 ## Older
 
+- 2026-12-28: A bow does two thirds beside its enemy and all from 8 paces on, and for a second after a jump as if near; the archer plays with six keys, and marked blows reach her in the air.
 - 2026-12-28: Bird Island holds up. Field bosses pay as summoned kings do (2,500 to 20,700), for they had paid their whole life as experience.
 - 2026-12-28: The warrior stops any blow in ShieldBlock's first half second, which readies a Dash that stuns, and Challenge calls all monsters within 8 paces; he plays with six keys.
 - 2026-12-28: Trade requests end after 30 seconds or when their asker turns to another, for a Yes could answer a deal long gone.

@@ -19,7 +19,7 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 ## 2. The skills, class by class (creative) [skills-CLASS]
 
-Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order, and never two classes without another kind of step between them: trojan, pirate.
+Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, and never two classes without another kind of step between them. Left: pirate.
 
 - Build the one new thing first and play it. If it is not fun, change the page and say why.
 - Prove it alone against 7 bandits standing together, old beside new: seconds, life left, and frames. In a duel, check that the page's "answer to it" works.

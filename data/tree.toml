@@ -2897,12 +2897,6 @@ give = { physical_attack_percent = 6, critical_strike = 2 }
 at = [2910, -946]
 links = ["dragon_whirl", "hercules"]
 
-[spirit_healing]
-skill = "spirit_healing"
-for = "intern_trojan"
-at = [2956, -1165]
-links = ["trojan_core"]
-
 [blood_debt]
 skill = "blood_debt"
 for = "intern_trojan"
