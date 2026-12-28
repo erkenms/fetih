@@ -6,7 +6,7 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 
 **What makes it special**
 
-- The only class whose skills cost much mana. Fire and water have 3 to 6 times the mana of others, more with each rank.
+- The only class whose skills cost much mana. They have 3 times the mana of others, fire and water up to 6 times, more with each rank.
 - Spells hit where they are aimed and nobody dodges them by chance; only magic defense helps.
 
 ## Skills of both

@@ -165,6 +165,7 @@ pub fn stats_and_gifts<'a>(
     let lvl = level.saturating_sub(1);
     let mana_scale = match profession.0 {
         132..=135 | 142..=145 => u32::from(profession.0 % 10 + 1),
+        100 | 101 => 3,
         _ => 1,
     };
     let mut s = Stats {
