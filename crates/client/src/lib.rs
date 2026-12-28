@@ -5833,7 +5833,9 @@ impl Game {
         }
         self.ui.me.clone_from(&self.hero.name);
         self.ui.set_self_portrait(self.hero.body, self.hero.face);
-        let bosses = self.monsters.iter().filter(|m| m.kind.boss && m.alive());
+        // On a floor of the tower, all: its halls lie out of sight.
+        let marked = |m: &&Monster| m.kind.boss || m.kind.of_tower();
+        let bosses = self.monsters.iter().filter(marked).filter(|m| m.alive());
         self.ui.bosses = bosses.map(|m| (m.kind.name.clone(), m.pos)).collect();
         let hide_tags = self.front_strength(now) > 0.1;
         let lacks = self.hero.skills.iter().filter_map(|skill| {

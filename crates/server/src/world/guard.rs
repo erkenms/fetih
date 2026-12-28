@@ -108,7 +108,7 @@ pub(super) struct Duty {
     route: Vec<IVec2>,
     next_look: f64,
     mends: f64,
-    hushed: f64,
+    pub(super) hushed: f64,
     /// Found no way back since then.
     stuck: Option<f64>,
     /// The hero its head follows, until then, and where its head points.
@@ -155,7 +155,7 @@ impl World {
             .is_some_and(|m| m.hp > 0 && m.kind.guard)
     }
 
-    fn duty(&mut self, id: u32) -> &mut Duty {
+    pub(super) fn duty(&mut self, id: u32) -> &mut Duty {
         &mut self.monster(id).duty
     }
 

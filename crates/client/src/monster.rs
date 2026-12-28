@@ -253,7 +253,9 @@ impl Monster {
     }
 
     pub fn shown(&self, now: f64) -> bool {
-        !self.away && !matches!(self.act, Act::Dead { since } if now - since > CORPSE_MS)
+        // A twin lies until it rises, or the server takes both away.
+        let gone = matches!(self.act, Act::Dead { since } if now - since > CORPSE_MS);
+        !self.away && (!gone || self.kind.twins)
     }
 
     /// The server's monster walks to `cell`.

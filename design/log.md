@@ -6,7 +6,8 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 - The tower ended after ten days, and its seven brown mazes looked alike. Floors 31 to 40 are in two blue ice crypts, wide and open.
 - They bring the first rule that is not a blow: of two twins, the one that falls stands up again after 8 seconds unless the other falls too. The other one calls it, so a player sees at once what is about to happen.
-- Played with scripts, all eight classes at level 50 in shop gear with their six keys learned and no other points: each floor by one to eight of them. Fights took 6 to 60 seconds. On floor 40 seven classes won in 11 to 47 seconds with two strengths of the apes, the last one between them; the warrior won against a weaker pair and did not finish the last one in 90 seconds, for his script never changes its target. One fallen ape was seen to rise 8 seconds later, twice.
+- On every floor the small map now marks the enemies. The scripts knew the way, so only the reviewer saw that nothing on the wide ice showed where to go. The fallen twin also vanished after 3 seconds, so that the other called to nobody; now it lies there until it stands up.
+- Played with scripts at level 50, in shop gear, with the six keys learned and no other points. Each floor was won at least once. On floor 40, at its last strength, trojan, ninja, pirate and monk won in 11 to 47 seconds, and the pirate and the ninja also fell once. Warrior and water taoist did not finish it in 90 seconds. The fire taoist and the archer won only against other strengths. The script never changes its target, which is the wrong way to fight twins.
 - No person has played it.
 
 ## 2026-12-29: The Quest window shows today and tomorrow

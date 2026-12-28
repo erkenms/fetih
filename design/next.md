@@ -14,7 +14,7 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 `systems/tower.md` has the page. A hero reaches floor 40 in two weeks, so this must not wait long. It has ice and twins since floor 31.
 
 - One new rule for floors 41 to 50, as twins are for 31 to 40: no jumps, or a floor that burns from the rim. The violet crypts (3 and 4) and the dark red ones (5 and 6) are free for them.
-- Against twins a warrior who strikes one at a time needs longest: a script did not finish floor 40 in 90 seconds. Can a person?
+- Floor 40 is hardest for the warrior and the water taoist: their scripts, which never change target, did not finish it in 90 seconds, and her mana ran out. Can a person?
 - An archer in the air is not reached by who fights at arm's length. See whether she can win floors so.
 
 ## 2. The skills: what is left (creative) [skills-rest]

@@ -140,6 +140,7 @@ impl World {
             .find(|(_, t)| m.kind.twins && t.hp > 0 && t.map == m.map && t.kind.key == m.kind.key)
             .map(|(&t, _)| t);
         if let Some(twin) = stands {
+            self.duty(twin).hushed = 0.0;
             self.say(twin, "twin_calls", 100, now);
         }
     }
@@ -156,6 +157,7 @@ impl World {
             let m = self.monster(id);
             (m.hp, m.home, m.fought) = (m.life, cell, None);
             self.move_monster(id, cell, Gait::Born);
+            self.duty(id).hushed = 0.0;
             self.say(id, "twin_rises", 100, now);
         }
         true
