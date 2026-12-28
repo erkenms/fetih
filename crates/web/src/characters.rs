@@ -7,11 +7,20 @@ use net::{Character, Role};
 use rules::hero::Look;
 use rusqlite::{Connection, OptionalExtension, params};
 
-const RANKED: &str = "WITH ranked AS (
-    SELECT h.name,h.profession,h.level,h.body,h.face,
-           row_number() OVER (ORDER BY h.level DESC,h.exp DESC,h.name) AS place
-    FROM hero h JOIN account a ON h.account=a.id WHERE a.role BETWEEN ?1 AND ?2
-)";
+/// Players' heroes by level, or those who won a floor by the highest, the first there first.
+fn ranked(by_tower: bool) -> String {
+    let (order, only) = match by_tower {
+        true => ("h.tower DESC,h.tower_at,h.name", "AND h.tower>0"),
+        false => ("h.level DESC,h.exp DESC,h.name", ""),
+    };
+    format!(
+        "WITH ranked AS (
+    SELECT h.name,h.profession,h.level,h.body,h.face,h.tower,
+           row_number() OVER (ORDER BY {order}) AS place
+    FROM hero h JOIN account a ON h.account=a.id WHERE a.role BETWEEN ?1 AND ?2 {only}
+)"
+    )
+}
 
 fn profession(data: &Data, id: u8) -> &str {
     data.profession(id).map_or("", |p| &p.name)
@@ -29,6 +38,7 @@ pub fn rankings(c: &Connection, data: &Data, query: &str) -> Result<Value> {
     let search = get("search", "ara").trim();
     let needle = store::fold(search);
     let class = get("class", "sinif");
+    let by_tower = get("by", "") == "tower";
     let page = get("page", "sayfa").parse::<usize>().unwrap_or(1).max(1);
     let start = (page - 1).saturating_mul(PAGE);
     let mut classes = BTreeMap::new();
@@ -39,7 +49,8 @@ pub fn rankings(c: &Connection, data: &Data, query: &str) -> Result<Value> {
     let mut ranks = Vec::new();
     let mut count = 0;
     let mut stmt = c.prepare(&format!(
-        "{RANKED} SELECT name,profession,level,place,body,face FROM ranked ORDER BY place"
+        "{} SELECT name,profession,level,place,body,face,tower FROM ranked ORDER BY place",
+        ranked(by_tower)
     ))?;
     let mut rows = stmt.query(params![Role::Player.number(), Role::Moderator.number()])?;
     while let Some(row) = rows.next()? {
@@ -57,21 +68,25 @@ pub fn rankings(c: &Connection, data: &Data, query: &str) -> Result<Value> {
                 level => row.get::<_, u32>(2)?,
                 place => row.get::<_, usize>(3)?,
                 face => Look::resolved_face(row.get(4)?, row.get(5)?),
+                floor => row.get::<_, u32>(6)?,
             });
         }
         count += 1;
     }
     let filters = |n: usize| {
-        form_urlencoded::Serializer::new(String::new())
-            .append_pair("search", search)
+        let mut link = form_urlencoded::Serializer::new(String::new());
+        if by_tower {
+            link.append_pair("by", "tower");
+        }
+        link.append_pair("search", search)
             .append_pair("class", class)
             .append_pair("page", &n.to_string())
             .finish()
     };
     let link = |n| format!("/rankings?{}", filters(n));
     Ok(context! {
-        classes, class, search, ranks, count, page,
-        filters => (page > 1 || !search.is_empty() || !class.is_empty()).then(|| filters(page)),
+        classes, class, search, by_tower, ranks, count, page,
+        filters => (page > 1 || by_tower || !search.is_empty() || !class.is_empty()).then(|| filters(page)),
         pages => count.div_ceil(PAGE),
         prev => link(page - 1), next => link(page.saturating_add(1)),
     })
@@ -85,10 +100,11 @@ pub fn profile(c: &Connection, data: &Data, slug: &str) -> Result<Option<Value>>
     let Some((name, place, mut ch, face)) = tx
         .query_row(
             &format!(
-                "{RANKED}
+                "{}
         SELECT h.name,r.place,h.profession,h.level,h.subclasses,h.alt_on,h.body,h.face,h.hair,h.tree,h.tower
         FROM hero h LEFT JOIN ranked r ON r.name=h.name
-        WHERE h.name=?3"
+        WHERE h.name=?3",
+                ranked(false)
             ),
             params![
                 Role::Player.number(),

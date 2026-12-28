@@ -12,7 +12,7 @@
     <img class="face" src="/portrait/{{ r.face }}.png" alt="">
     <strong>{{ r.name }}</strong>
     <span>{{ r.profession }}</span>
-    <b>{{ t.level }} {{ r.level }}</b>
+    <b>{% if board.by_tower %}{{ t.floor }} {{ r.floor }}{% else %}{{ t.level }} {{ r.level }}{% endif %}</b>
   </a>
   {% endfor %}
 </div>

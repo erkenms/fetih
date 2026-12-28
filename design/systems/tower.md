@@ -12,7 +12,7 @@ The first forty floors. `data/tower.toml` has them: the rooms, who stands in whi
 - Floors 1 to 9 show one trick each, 11 to 19 two, 21 to 29 two or three together and more enemies. Floors 10, 20 and 30 are the ghost king, the bandit king and the monkey king alone.
 - **Twins**, from floor 31: two of a kind that fall only together. When one falls, the other calls it, and after 8 seconds it stands up where it lay with its whole life, unless the other fell too. So bring both low, then finish both. Every odd floor to 39 has twins, among others or alone; the even ones slow, hook and shake. Floor 40 is two SnowApes.
 - The ten blows: stone, fire, frost and venom fall under the hero; lance, hook, sweep and shove go straight ahead; the quake is all round (go out), the wave is a ring (go in).
-- A hero's floor stands in its status window, and in the window that shows its equipment to others.
+- A hero's floor stands in its status window, in the window that shows its equipment to others, and in the website's rankings, which can be ordered by it. Of two on the same floor, the first there stands higher.
 
 ## Want
 

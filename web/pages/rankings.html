@@ -3,7 +3,12 @@
 
 {% block content %}
 {% call box(title, "rank") %}
+<div class="boards">
+  <a href="/rankings"{% if not board.by_tower %} aria-current="page"{% endif %}>{{ t.level }}</a>
+  <a href="/rankings?by=tower"{% if board.by_tower %} aria-current="page"{% endif %}>{{ t.tower }}</a>
+</div>
 <form class="filters" action="/rankings">
+  {% if board.by_tower %}<input type="hidden" name="by" value="tower">{% endif %}
   <input type="search" name="search" aria-label="{{ t.character_name }}" placeholder="{{ t.character_name }}" value="{{ board.search }}" maxlength="15">
   <select name="class" aria-label="{{ t.class }}">
     <option value="">{{ t.all_classes }}</option>
@@ -14,7 +19,7 @@
   <button>{{ t.search }}</button>
 </form>
 {% if board.search or board.class %}
-<div class="results">{{ board.count }} {{ t.one_result if board.count == 1 else t.results }} <a href="/rankings">{{ t.clear_filters }}</a></div>
+<div class="results">{{ board.count }} {{ t.one_result if board.count == 1 else t.results }} <a href="/rankings{% if board.by_tower %}?by=tower{% endif %}">{{ t.clear_filters }}</a></div>
 {% endif %}
 {% set first = board.page == 1 and not board.search and not board.class %}
 {% if first and board.ranks %}
@@ -22,14 +27,16 @@
 {% endif %}
 {% if board.ranks|length > (3 if first else 0) %}
 <table class="ranks">
-  <thead><tr><th>{{ t.rank }}</th><th>{{ t.character }}</th><th>{{ t.class }}</th><th>{{ t.level }}</th></tr></thead>
+  <thead><tr><th>{{ t.rank }}</th><th>{{ t.character }}</th><th>{{ t.class }}</th>{% if board.by_tower %}<th>{{ t.level }}</th><th>{{ t.floor }}</th>{% else %}<th>{{ t.floor }}</th><th>{{ t.level }}</th>{% endif %}</tr></thead>
   <tbody>
     {% for r in board.ranks %}
     {% if not first or r.place > 3 %}
     <tr>
       <td>{{ r.place }}</td>
       <td><a href="/character/{{ r.name }}"><img class="face" src="/portrait/{{ r.face }}.png" alt="">{{ r.name }}</a></td>
-      <td>{{ r.profession }}</td><td>{{ r.level }}</td>
+      <td>{{ r.profession }}</td>
+      {% set floor = r.floor or "–" %}
+      {% if board.by_tower %}<td>{{ r.level }}</td><td>{{ floor }}</td>{% else %}<td>{{ floor }}</td><td>{{ r.level }}</td>{% endif %}
     </tr>
     {% endif %}
     {% endfor %}

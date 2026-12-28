@@ -75,7 +75,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 
 | What | Last |
 |---|---|
-| Website, account, first login | 2026-12-27 |
+| Website, account, first login | 2026-12-29, rankings; the first login itself not |
 | Making and choosing a hero | 2026-12-27 |
 | The first minute | 2026-12-28, empty skill slots |
 | Levels 5 to 15, and the first promotion | 2026-12-28 |

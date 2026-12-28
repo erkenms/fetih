@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: The website ranks the tower too
+
+- "I am on floor 39" could be said only inside the game: the website ranked levels alone, and a level says how long one has played, not how well. The rankings now have a second order, by the highest floor, and show both numbers for everybody. Who has won no floor has a dash, and is not in the tower's order.
+- Looked at both orders with eight heroes, in English and Turkish, at 1280 pixels and at a phone's width; searched and filtered by class within the tower's order. The other pages were only looked at.
+
 ## 2026-12-29: Ten floors on the ice, and twins that fall only together
 
 - The tower ended after ten days, and its seven brown mazes looked alike. Floors 31 to 40 are in two blue ice crypts, wide and open.
@@ -55,13 +60,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Clicking an empty slot now rings its skills in gold in the tree, using the same rings as search. The click replaces an old search, which could otherwise point to the wrong skill. A new search takes priority. Learning a skill for that slot clears the mark.
 - A new pirate saw both R choices at 1280×800 and 1024×768. Switched to Q and learned EagleEye. The bar filled, the rings cleared and 15 points became 14. Did not check every class or a manually panned view.
 
-## 2026-12-28: See a skill's key before learning it
-
-- A new pirate could read the whole tree without finding which skill would fill Q. Hovering a skill now shows its shortcut beside its name. Skills that work by themselves keep just their name.
-- Compared a new pirate's EagleEye at rank zero before and after. Its title showed Q, then T after rebinding in settings. Did not check every class or a mouse binding.
-
 ## Older
 
+- 2026-12-28: The tree shows which key a skill will use before it is learned.
 - 2026-12-28: The skill bar does less work in each frame.
 - 2026-12-28: The empty T slot is gone: the bar has six keys, and D and F follow R.
 - 2026-12-28: Ratlings and fire spirits stand in 20 camps in place of 188 scattered packs, and leave ground that burns for some seconds.
