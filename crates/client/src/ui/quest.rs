@@ -1,5 +1,5 @@
-//! The Quest button's window: what waits today and tomorrow, then the ranks of the hero's class, what the next one asks, and the
-//! way to the master who gives it.
+//! The Quest button's window: what waits today and tomorrow, then the ranks of the hero's class,
+//! what the next one asks, and the way to the master who gives it.
 
 use data::Profession;
 use glam::Vec2;
@@ -56,13 +56,20 @@ pub(crate) fn promotion_ready(profession: u8, level: u32, carries: impl Fn(u32) 
     asks.is_some_and(|asks| level >= asks.level && asks.item.is_none_or(carries))
 }
 
+pub(super) type Prey = (data::MapId, &'static data::Monster);
+
 enum Count {
-    Left { now: u32, tomorrow: u32 },
+    /// Kills that take nothing from the pool.
+    Free,
+    Left {
+        now: u32,
+        tomorrow: u32,
+    },
     Won(u32),
 }
 
 /// The highest plain monster a hero of `level` hunts, and where.
-fn prey(level: u32) -> Option<(data::MapId, &'static data::Monster)> {
+fn prey(level: u32) -> Option<Prey> {
     let mut kinds = data::get().hunts();
     kinds.retain(|(_, m)| m.level <= level);
     kinds.pop()
@@ -160,7 +167,13 @@ impl Ui {
         let size = Vec2::new(ROW.x, DAY);
         pen.fill(list, Vec2::new(ROW.x, DAY * 4.0), CARD);
         let thin = pen.f.hairline();
-        let prey = prey(hero.level).map_or("", |(_, m)| &m.name);
+        if self.prey.is_none_or(|(level, _)| level != hero.level) {
+            self.prey = Some((hero.level, prey(hero.level)));
+        }
+        let prey = self
+            .prey
+            .and_then(|(_, prey)| prey)
+            .map_or("", |(_, m)| &m.name);
         let built = data::get().tower.len() as u32;
         let floor = super::floor_name((hero.tower.won + 1).min(built));
         let floors = built.saturating_sub(hero.tower.won);
@@ -168,12 +181,15 @@ impl Ui {
             now: left.min(most),
             tomorrow: (left + daily).min(most),
         };
-        let hunts = waits(self.hunts, hunt::DAILY, hunt::MOST);
+        let hunts = match hero.level < hunt::FROM_LEVEL {
+            true => Count::Free,
+            false => waits(self.hunts, hunt::DAILY, hunt::MOST),
+        };
         let climbs = waits(hero.tower.left, tower::DAILY, tower::MOST.min(floors));
         let thieves = waits(self.thieves, saddle::DAILY, saddle::MOST);
         let wins = Count::Won(self.arena_wins.min(arena::HONOR_WINS));
         for (i, (thing, about, count, level)) in [
-            ("hunt", prey, hunts, hunt::FROM_LEVEL),
+            ("hunt", prey, hunts, 0),
             ("tower", &floor, climbs, tower::FROM_LEVEL),
             ("thieves", "", thieves, 0),
             ("arena", "", wins, arena::LEVEL),
@@ -198,6 +214,7 @@ impl Ui {
             }
             pen.text(&self.font, about, row + Vec2::new(10.0, 19.0), PX, GREY);
             let (count, y, over) = match count {
+                Count::Free => (String::new(), 0.0, false),
                 // Every floor there is.
                 Count::Left { tomorrow: 0, .. } => (String::new(), 0.0, true),
                 Count::Left { now, tomorrow } => {

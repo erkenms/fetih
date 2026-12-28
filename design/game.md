@@ -39,7 +39,7 @@ When a player closes the game, they must already know what they will do tomorrow
 | Saddle thieves | 3 thieves in Tiger Cave; later 9 in three caves | 2 min; later 5 | A finer steed |
 | Forge | Put one thing in, take one out | 2 min | Better gear |
 
-- The Quest window shows the day: the kills, floors and thieves left, how many there will be tomorrow, the arena wins, and the way to each. Hunting leads to the highest plain monster of the hero's level. Below level 40 it says from when each one opens.
+- The Quest window shows the day: the kills, floors and thieves left, how many there will be tomorrow, the solo wins in the arena, and the way to each. Hunting leads to the highest plain monster of the hero's level. Below level 40 kills are free, so none are counted; the tower and the arena say from when they open.
 - The first 40 minutes give 70-80% of what a day can give.
 - The arena calls a hero from anywhere, so its queue runs while they hunt or travel. About 10 matches make 5 wins.
 - What is not used waits, up to 3 days' worth. A busy day costs nothing; a lost week costs something.

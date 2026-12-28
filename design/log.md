@@ -7,7 +7,8 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - What brings a player back was told in four places: kills over the mana orb, floors by the TowerKeeper, thieves only on entering the cave, arena wins in its own window. The Quest window showed ranks alone. It now begins with the day: what is left of each, how many there will be tomorrow, and a button that leads there or opens the arena. What is used up has a tick.
 - Nine thieves with "Tomorrow: 9" says by itself that a day not used is lost. No line of text explains it.
 - After midnight, or on reaching level 40, the game did not learn of its new floors until the next login or won floor. It does now.
-- Pressed all four buttons with a hero of level 72, and saw the window full, used up, with every floor won, at level 1 in Turkish, and right after reaching level 40. Nobody waited for midnight. A win in the arena and a caught thief were not played; those counts were only set in the test's save.
+- The reviewer chose the new window blind, and saw that it called hunting closed below level 40, where kills are free. Now it names the monster and leads there.
+- Pressed all four buttons with a hero of level 72, and saw the window full, used up, with every floor won, at level 1 in Turkish, and right after reaching level 40. Nobody waited for midnight. The reviewer caught a thief and won a floor, and the counts were right. No win in the arena was played.
 
 ## 2026-12-28: No sound shouts, and no arrival makes you wait
 

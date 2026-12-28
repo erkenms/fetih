@@ -175,7 +175,7 @@ quest_today = "Today"
 quest_hunt = "Paid Kills"
 quest_tower = "Tower"
 quest_thieves = "Saddle Bandits"
-quest_arena = "Arena Wins"
+quest_arena = "Solo Arena Wins"
 quest_tomorrow = "Tomorrow: %s"
 quest_go = "Go"
 # A sub-class master. The sub-class; what it gives; its study points and the hero's.

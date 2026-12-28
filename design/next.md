@@ -49,8 +49,10 @@ Arrivals are short and effects have one ceiling (`systems/sounds.md`). Left:
 The Quest window shows what is left and what comes tomorrow (`game.md`). Left:
 
 - Who never opens it sees none of it. Would a player want it once, for example in the question that asks before leaving the game?
+- The arena row counts solo wins only, but a team's wins earn honor too.
+- "Go" for the thieves leads to the Mount Officer even from inside the cave.
 - Nothing marks the moment a day's work is done. A small one, without a reward, may be enough.
-- Below level 40 only the thieves are open. What does a hero of level 20 look forward to tomorrow?
+- Below level 40 only hunting and the thieves are open. What does a hero of level 20 look forward to tomorrow?
 
 ## 7. The right numbers (mechanical, judged by a creative one) [numbers]
 

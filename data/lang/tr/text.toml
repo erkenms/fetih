@@ -176,7 +176,7 @@ quest_today = "Bugün"
 quest_hunt = "Kazançlı Av"
 quest_tower = "Kule"
 quest_thieves = "Eyer Haydutları"
-quest_arena = "Arena Galibiyeti"
+quest_arena = "Tekli Arena Galibiyeti"
 quest_tomorrow = "Yarın: %s"
 quest_go = "Git"
 # A sub-class master. The sub-class; what it gives; its study points and the hero's.
