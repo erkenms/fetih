@@ -6,7 +6,8 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 - A new hero has time to read the invitation. An old friend can gather the usual five before an evening hunt without waiting for each reply. Even a full-grown hero has four places to fill, so the leader gets four invitations at once. Sending the same one twice cannot keep a prompt open past 30 seconds.
 - In Twin City four friends answered in reverse order. Before, only the last invited joined. Now all four did. In another round one friend declined between two who accepted, and both joined.
-- Not checked in play: expiry, marriage proposals or a crowded town.
+- The reviewer filled all five places too. In a separate round the first invitation expired despite a repeat, and the friend invited seven seconds later could still join.
+- Marriage proposals and a crowded town remain unchecked in play.
 
 ## 2026-12-28: Desert City and Mystic Castle
 
