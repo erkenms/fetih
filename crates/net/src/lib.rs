@@ -608,9 +608,6 @@ pub struct DialogInput {
     pub prompt: Line,
 }
 
-/// Near enough a pack to choose the fight: a way to its ground ends here.
-pub const GROUND_RIM: i32 = 12;
-
 /// Where a guide leads a hero: to an NPC or a monster's ground, by their keys.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 pub enum Way {

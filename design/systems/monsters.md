@@ -6,15 +6,16 @@ A camp should feel like a fight with a player: you read it, you move, you choose
 
 ## Now
 
-They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. Only a messenger can be dodged: its lightning is a marked blow, and it has no other.
+They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. Only marked blows can be dodged. Every messenger has its lightning; the bandits also have nets.
 
 - **Marked blows** can be given to any kind in `data/monsters.toml`, as a circle, ring, line or fan, that also stuns, slows, pushes, pulls or poisons, once or some times in the same place. "Two kinds of blow" and "Keep it fair" below hold for all of them. The monster stands still until its blow has struck. Kill, stun or throw it first, and the blow is called off.
 - A mark is darkened ground with a rim like embers. A wave runs out in it from its source and reaches the rim when the blow strikes; then the ground flares and dust rises, or lightning falls. One that strikes again sends its wave again. Its rim shows weakly over all that stands on it, so a tree can't hide it.
 
+- **The bandits' trick is a net.** The aide or the elite throws it in a line of 12 paces, about 900 ms after it shows, and it holds for 2 seconds whoever stands there. That is long enough for the lightning. The elite also swings a fan that hurts much and throws back.
 - A monster swings every 1.5 seconds, steps one cell each half second and gives up 20 cells from home.
 - It sees 15-22 cells ahead, less to its sides and behind, and hears a fight or a jump farther. People and apes attack quickly, birds watch long.
 - A messenger marks a circle of 2 cells under you every 3 seconds, shown for 900 ms. The bolt also sends one more monster after the hero. Six fallen aides bring their king.
-- A kill gives its `exp` as experience, still as much as its life, and 10 silver for each of its levels. From level 42 on, 1 kill in 600 drops a meteor. A hero of level 40 or more is paid for only so many kills a day: "The hunting pool" in `game.md`.
+- A kill gives its `exp` as experience, still as much as its life. A monster more than 5 levels below the hero gives a tenth less for each level more, and at least a tenth. The highest monsters, of level 102, pay all heroes in full. It also gives 10 silver for each of its levels. From level 42 on, 1 kill in 600 drops a meteor. A hero of level 40 or more is paid for only so many kills a day: "The hunting pool" in `game.md`.
 
 ## Want
 

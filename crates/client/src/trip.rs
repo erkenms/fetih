@@ -172,14 +172,11 @@ fn leg(world: &World, cell: IVec2, goal: &Goal) -> Option<Vec<IVec2>> {
         match goal.spot {
             Spot::Npc(key) => (vec![data::get().npc(key)?.place.at.into()], TALK),
             Spot::Ground(key) => {
-                let spawns = data::get().spawns.iter();
-                let mut packs: Vec<IVec2> = spawns
-                    .filter(|s| s.map == here && s.monster == key)
-                    .map(|s| s.at.into())
-                    .collect();
+                let (packs, range) = data::get().ground(here, key);
+                let mut packs: Vec<IVec2> = packs.iter().map(|s| s.at.into()).collect();
                 packs.sort_by_key(|&p| (p - cell).length_squared());
                 packs.truncate(PACKS);
-                (packs, net::GROUND_RIM)
+                (packs, range)
             }
             Spot::Map => return None,
         }

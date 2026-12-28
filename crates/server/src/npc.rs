@@ -475,11 +475,12 @@ fn guide(hero: &Hero, option: u8) -> Reply {
             } else {
                 Line::new("guide_hunt_far").with(prey).with(Arg::Map(map))
             });
-            let here = data.spawns.iter().any(|s| {
-                let off = IVec2::from_array(s.at) - IVec2::from_array(hero.cell);
-                (s.map, &s.monster) == (hero.map, &m.key)
-                    && off.abs().max_element() <= net::GROUND_RIM
-            });
+            let (packs, near) = data.ground(map, &m.key);
+            let here = map == hero.map
+                && packs.iter().any(|s| {
+                    let off = IVec2::from_array(s.at) - IVec2::from_array(hero.cell);
+                    off.abs().max_element() <= near
+                });
             ground = (!here).then(|| net::Way::Ground {
                 map,
                 monster: m.key.clone(),

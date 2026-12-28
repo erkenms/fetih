@@ -2,6 +2,18 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The bandits stand in camps
+
+- The first real hunting ground. In place of 238 bandits all over Phoenix Castle's south, thirteen camps stand about the black lake, each at a place one can name, with empty land between. They wake, fight, go home and return as one, 90 seconds after the last fell.
+- The bandits' trick: the leader throws a net in a line, shown first. Who stands there is held, and the lightning finds him.
+- Skills made the old bandits a joke: a level 32 trojan felled a camp in 12 seconds with 83% life. Who only struck fell. Now bandits have 2.6 times the life and bite a quarter less. A trojan needs about 21 seconds, an archer 19 to over 42, a taoist one mana potion for most camps, and who only strikes still falls.
+- A cause underneath: a young taoist had a warrior's mana, gone after four spells, so she could clear no camp. Now she has three times that from level 1, as fire and water have from 40.
+- Another: a weak monster paid a strong hero as much as a weak one. With tougher bandits, a level 90 hero would have spent the day's 300 kills on them. Now a monster more than 5 levels below pays less.
+- The review found that this cut most of the experience of heroes above 108, who have no ground of their own level. They now count as high as the highest ground. It also found that Pathfinding ended inside a camp and the big map named one far in the south. Both now lead to the first camp and stop before it sees the hero.
+- For the first time a script plays as a person might, stepping out of marks a third of a second late. It gave the table in `systems/camps.md`; the next grounds can use it.
+- A trojan's experience is as before: about 230 a second then; reckoned with 10 seconds of walk between camps, 250 now.
+- Not checked: a person, a team, two hours of rounds, the road from 32 to 37, other classes, the chief with a team.
+
 ## 2026-12-28: The monk throws his enemies
 
 - The monk now plays by where his enemies stand. One he kicks flies into the nearest behind it: both are hurt, and all it strikes lie for a second. An enemy he has just thrown takes a third more from his next blow.
@@ -90,16 +102,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Seen in play: washing off with Serenity, no flames on the dead, two taoists on one enemy, each with their own count.
 - Not checked: Dispel, HeavenBlade, a blow that is stopped, bosses, high levels. A player who comes near sees flames lit before only when they change.
 
-## 2026-12-28: How every class should play
-
-- Nothing changes for a player yet. Each class page now has a "Want": the one question the class asks its player, its six keys, what is new, what goes, and how an enemy answers it. All seven were written together, so that no two are alike; the table is in `systems/fighting.md`.
-- Each class gets one new thing at most, made from what it already has: flames that wait to be eaten, water that conducts, enemies thrown into enemies, a wound earned by a step through the enemy, a shield raised at the right moment, arrows that like distance.
-- What goes: SpiritHealing, FreezingArrow, PoisonStar, ScurvyBomb, FireCircle, AdvancedCure, Dispel, and Pervade and Invisibility from level 40. Each was a twin of another skill, or an empty key while hunting. SoulShackle works without a key.
-- The reviewer found in the first form two keys that won alone: a shield raised blindly in a camp, and a pistol that shoots without end at a spotted enemy, as it does today. It also found that a bow's distance cost nothing after a jump, that a monk had no question in a duel, and that heroes would lose the skills behind a removed one. The pages answer each.
-- Read from the skill tables and the code, not played. All numbers in it are guesses, for whoever builds the class to change.
-
 ## Older
 
+- 2026-12-28: Each class page says how the class should play, with six keys and one idea of its own; T goes, and classes are built one at a time.
 - 2026-12-27: Each class says in one line how it plays, and names take only Latin letters that nobody can mistake for another's; monks, ninjas and pirates start with a blade, as their own weapons begin at level 5.
 - 2026-12-27: On a marked blow's ground a wave runs from its source to its rim and arrives as it strikes, so you see when, not only where.
 - 2026-12-27: The messenger's lightning marks the ground first, so one who watches can step out of it.

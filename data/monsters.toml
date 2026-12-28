@@ -136,10 +136,10 @@ sight = 15
 [bandit]
 look = 201
 level = 32
-life = 324
-exp = 324
+life = 850
+exp = 850
 size = 100
-attack = [47, 51]
+attack = [36, 40]
 reach = 1
 sight = 18
 temper = "fierce"
@@ -383,12 +383,16 @@ sight = 28
 [bandit_elite]
 look = 601
 level = 33
-life = 1319
-exp = 1319
+life = 3200
+exp = 3200
+blows = [
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 9000, harm = 60, does = { stun = 2 } },
+    { area = { fan = { reach = 4, half = 60 } }, warn = 900, every = 5000, harm = 300, does = { push = 4 } },
+]
 size = 90
 attack = [53, 58]
 reach = 1
-sight = 32
+sight = 22
 temper = "fierce"
 
 [fire_rat]
@@ -822,22 +826,24 @@ drops = { moon_box = "100%" }
 [bandit_messenger]
 look = 241
 level = 32
-life = 648
-exp = 648
+life = 1100
+exp = 1100
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 450 }]
 size = 100
 attack = [42, 46]
-reach = 9
+reach = 14
 sight = 24
 temper = "fierce"
 
 [bandit_aide]
 look = 241
 level = 32
-life = 1134
-exp = 1134
+life = 2700
+exp = 2700
 king = "bandit_king"
+# Its net: who stands in it when the lightning falls is held there.
+blows = [{ area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7000, harm = 60, does = { stun = 2 } }]
 size = 100
 attack = [52, 56]
 defense = 30

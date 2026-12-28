@@ -212,9 +212,8 @@ pub(super) fn landmarks(map: MapId) -> Vec<(String, [f32; 4], data::Cell)> {
                 Some((0, row.name, GATE, exit.at))
             }
             Spot::Ground(key) => {
-                let camps = data.spawns.iter();
-                let camps = camps.filter(|s| s.map == map && s.monster == key);
-                let camp = camps.max_by_key(|s| s.amount)?;
+                let (packs, _) = data.ground(map, key);
+                let camp = packs.iter().max_by_key(|s| s.amount)?;
                 Some((1, format!("{} {}", row.name, row.level), GROUND, camp.at))
             }
             Spot::Npc(key) => {
