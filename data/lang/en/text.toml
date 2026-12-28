@@ -53,6 +53,7 @@ cannot_view_equip = "Failed to view the other player's information."
 # Under the asker's name in the team request window.
 team_invite = "invites you to the team."
 team_apply = "wants to join your team."
+team_invites_pending = "Four invitations are still waiting for a reply."
 team_full = "The team can't accept any more members."
 team_dismissed = "The team has been dismissed."
 team_kicked = "You were removed from the team."

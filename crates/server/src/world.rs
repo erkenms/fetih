@@ -650,7 +650,7 @@ struct Player {
     /// What a leader's team was last told of its members.
     team_states: Vec<net::TeamState>,
     /// What it asked another hero, by `Ask`.
-    requests: [Option<Request>; 2],
+    requests: [Vec<Request>; 2],
     /// Candidates shown on the open marriage NPC dialog, matched by option index.
     marry_candidates: Vec<u32>,
     /// Until when what it said takes.
@@ -711,8 +711,8 @@ impl Player {
         });
     }
 
-    fn asks(&self, ask: Ask) -> Option<&Request> {
-        self.requests[ask as usize].as_ref()
+    fn asks(&self, ask: Ask, to: u32) -> Option<&Request> {
+        self.requests[ask as usize].iter().find(|r| r.to == to)
     }
 
     /// Its life and mana are no more than its stats allow.
@@ -1508,7 +1508,7 @@ impl World {
             team: None,
             team_rules: TeamRules::default(),
             team_states: Vec::new(),
-            requests: [None; 2],
+            requests: Default::default(),
             marry_candidates: Vec::new(),
             said_until: 0.0,
             crime_until: 0.0,
@@ -1892,8 +1892,9 @@ impl World {
             self.sight(id, now);
         }
         for ask in [Ask::Team, Ask::Marry] {
-            for id in self.heroes_where(|p| p.asks(ask).is_some_and(|r| now >= r.until)) {
-                self.clear_request(id, ask);
+            for id in self.heroes_where(|p| p.requests[ask as usize].iter().any(|r| now >= r.until))
+            {
+                self.clear_matching(id, ask, |r| now >= r.until);
             }
         }
         let expired: Vec<_> = self
@@ -2831,21 +2832,27 @@ impl World {
 
     /// What hero `id` asked others, or they it, is off.
     fn clear_requests(&mut self, id: u32, ask: Ask) {
-        self.clear_request(id, ask);
-        for from in self.heroes_where(|p| p.asks(ask).is_some_and(|r| r.to == id)) {
-            self.clear_request(from, ask);
+        self.clear_matching(id, ask, |_| true);
+        for from in self.heroes_where(|p| p.asks(ask, id).is_some()) {
+            self.clear_matching(from, ask, |r| r.to == id);
         }
     }
 
-    fn clear_request(&mut self, from: u32, ask: Ask) {
-        if let Some(request) = self.player(from).requests[ask as usize].take()
-            && let Some(p) = self.players.get(&request.to)
-        {
-            p.tell(match ask {
-                Ask::Team => Down::TeamRequestGone(from),
-                Ask::Marry => Down::MarryRequestGone(from),
-            });
-        }
+    fn clear_matching(&mut self, from: u32, ask: Ask, matches: impl Fn(&Request) -> bool) {
+        let mut requests = std::mem::take(&mut self.player(from).requests[ask as usize]);
+        requests.retain(|r| {
+            if !matches(r) {
+                return true;
+            }
+            if let Some(p) = self.players.get(&r.to) {
+                p.tell(match ask {
+                    Ask::Team => Down::TeamRequestGone(from),
+                    Ask::Marry => Down::MarryRequestGone(from),
+                });
+            }
+            false
+        });
+        self.player(from).requests[ask as usize] = requests;
     }
 
     fn team_action(&mut self, id: u32, action: TeamAction) {
@@ -2913,9 +2920,8 @@ impl World {
                 }
             }
             TeamAction::Decline(from) => {
-                let asked = self.players.get(&from).and_then(|p| p.asks(Ask::Team));
-                if asked.is_some_and(|r| r.to == id) {
-                    self.clear_request(from, Ask::Team);
+                if self.players.contains_key(&from) {
+                    self.clear_matching(from, Ask::Team, |r| r.to == id);
                 }
             }
             TeamAction::Invite(other) | TeamAction::Join(other) | TeamAction::Accept(other) => {
@@ -2929,8 +2935,7 @@ impl World {
                     TeamAction::Invite(_) if p.team == Some(id) && q.team.is_none() => (id, other),
                     TeamAction::Join(_) if p.team.is_none() && q.team == Some(other) => (other, id),
                     TeamAction::Accept(_)
-                        if q.asks(Ask::Team)
-                            .is_some_and(|r| r.to == id && self.now() < r.until) =>
+                        if q.asks(Ask::Team, id).is_some_and(|r| self.now() < r.until) =>
                     {
                         match (p.team, q.team) {
                             (Some(leader), None) if leader == id => (id, other),
@@ -2944,14 +2949,17 @@ impl World {
                     p.notice("team_shut");
                     return;
                 }
-                if self.team_members(leader).len() >= TEAM_SIZE {
+                let size = self.team_members(leader).len();
+                if size >= TEAM_SIZE {
                     p.notice("team_full");
                     return;
                 }
                 if matches!(action, TeamAction::Accept(_)) {
-                    self.clear_request(other, Ask::Team);
                     self.clear_requests(member, Ask::Team);
                     self.player(member).team = Some(leader);
+                    if size + 1 == TEAM_SIZE {
+                        self.clear_requests(leader, Ask::Team);
+                    }
                     self.arena_team_changed(leader);
                     self.send_team(leader);
                 } else {
@@ -3465,18 +3473,32 @@ impl World {
 
     /// Hero `from` asks `to` something: `request`, which stands for a while.
     fn ask(&mut self, from: u32, to: u32, ask: Ask, npc: Option<u32>, request: Down) {
-        self.clear_request(from, ask);
+        if matches!(request, Down::TeamRequest { invite: true, .. }) {
+            let leader = &self.players[&from];
+            if leader.asks(ask, to).is_some() {
+                return;
+            }
+            if leader.requests[ask as usize].len() >= TEAM_SIZE - 1 {
+                leader.notice("team_invites_pending");
+                return;
+            }
+        } else {
+            self.clear_matching(from, ask, |_| true);
+        }
         self.players[&to].tell(request);
         let until = self.now() + REQUEST_MS;
-        self.player(from).requests[ask as usize] = Some(Request { to, until, npc });
+        self.player(from).requests[ask as usize].push(Request { to, until, npc });
     }
 
     fn handle_marry_reply(&mut self, conn: u32, from: u32, accept: bool) {
-        let asked = self.players.get(&from).and_then(|p| p.asks(Ask::Marry));
-        let Some(&Request { until, npc, .. }) = asked.filter(|r| r.to == conn) else {
+        let asked = self
+            .players
+            .get(&from)
+            .and_then(|p| p.asks(Ask::Marry, conn));
+        let Some(&Request { until, npc, .. }) = asked else {
             return;
         };
-        self.clear_request(from, Ask::Marry);
+        self.clear_matching(from, Ask::Marry, |_| true);
         let now = self.now();
         if !accept {
             if now < until {

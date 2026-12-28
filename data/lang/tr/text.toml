@@ -54,6 +54,7 @@ cannot_view_equip = "Diğer oyuncunun bilgileri görüntülenemedi."
 # Under the asker's name in the team request window.
 team_invite = "seni takıma davet ediyor."
 team_apply = "takımına katılmak istiyor."
+team_invites_pending = "Dört davet hâlâ yanıt bekliyor."
 team_full = "Takım daha fazla üye kabul edemez."
 team_dismissed = "Takım dağıtıldı."
 team_kicked = "Takımdan çıkarıldın."

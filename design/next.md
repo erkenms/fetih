@@ -52,8 +52,6 @@ Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them
 
 Heroes below level 56 have fewer points since they come with levels: 103 at level 32 where it was 175. A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 102 were played with trojan, archer and fire taoist, one to three times each: with their skills all live through 35 seconds, except a fire taoist of 42 at the fire spirits, who fell twice of two. The archer ends nearly dead at 62 and 77. The other classes, kings and bosses are not measured. Seen so far: Performer's +1,000 attack and Wrangler's +1,200 life (`systems/hero.md`).
 
-Also: a team's leader who invites a second hero silently calls off the first invitation, so a team of five takes four rounds of waiting.
-
 ## 7. Pages before work (creative) [pages-TOPIC]
 
 Each needs its page thought through before anybody builds: the daily tasks that give study points (`systems/hero.md`), the forge and what a meteor does (`systems/gear.md`), the arena's shop (`systems/arena.md`), what death costs (`systems/pk.md`), guilds and houses (`systems/friends.md`).
@@ -82,7 +80,8 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Monsters, kings and bosses | never |
 | Death, PK, guards and jail | never |
 | The arena | never |
-| Teams, marriage, gifts, nobility | never |
+| Team invitations | 2026-12-28 |
+| Team hunting, marriage, gifts, nobility | never |
 | Steeds | 2026-12-28 |
 | Windows, buttons and keys | never |
 | Arrivals and effects | never |

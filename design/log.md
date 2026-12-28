@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Invite the whole team
+
+- A new hero has time to read the invitation. An old friend can gather the usual five before an evening hunt without waiting for each reply. Even a full-grown hero has four places to fill, so the leader gets four invitations at once. Sending the same one twice cannot keep a prompt open past 30 seconds.
+- In Twin City four friends answered in reverse order. Before, only the last invited joined. Now all four did. In another round one friend declined between two who accepted, and both joined.
+- Not checked in play: expiry, marriage proposals or a crowded town.
+
 ## 2026-12-28: Desert City and Mystic Castle
 
 - Desert City holds up. Its keepers stand at fitting places and open the right windows, and heroes of 67 to 82 walked to its four grounds and to the castle's door unhurt.
@@ -100,16 +106,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Tried between heroes: the throw, the shackle, the shield, a team that Serenity kept free. An old monk's points come back where his tree no longer joins.
 - Not checked: a duel in which the other answers, a body beside a wall or a flying archer, the arena, a whole team hunting, a person.
 
-## 2026-12-28: Twin City and its keepers
-
-- Looked at all twelve keepers, the Pathfinding lists and the big map. They hold up: each stands at a fitting house and says plainly what he does. The Barber's styles have only numbers, but the hero wears the one under the pointer.
-- One gap: the Market was in no list. It has the booths, the blessing and the weddings, and the only way in was a line in the Conductress's talk outside the south gate. Now "Other Places" also names where keepers take heroes: Market, Arena and Jail. A click walks to the keeper, who begins to talk.
-- Tiger Cave greeted heroes with "Wonderland", the original's name for it. Now it says its own.
-- A hero who signed in inside Tiger Cave was told that no thieves were left, on the first sign-in of a day. Now the day's thieves are counted first.
-- Not checked: the shops' goods and prices, which have a step of their own.
-
 ## Older
 
+- 2026-12-28: Pathfinding leads to the keepers for Market, Arena and Jail. Tiger Cave has its own name and counts thieves before greeting the hero.
 - 2026-12-28: The fire taoist plays with six keys, and Volcano feeds flames that the other spells eat; what belongs to the young is given back at the promotion, and all ultimates of a hero wait together.
 - 2026-12-28: Three thieves a day hide in Tiger Cave with stolen saddles, one for each account; a chase of half a minute gives a steed worth 10 lineage, a second reason to come tomorrow.
 - 2026-12-28: The first rank is reached within the first evening: levels to 40 cost less, for level 15 alone took 540 kills; a new hero has 10 potions, and an archer 200 arrows.
