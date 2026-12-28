@@ -28,7 +28,7 @@ pub fn class_of(profession: u8) -> &'static str {
 pub fn open_to(profession: u8, node: usize) -> bool {
     let n = &tree().nodes[node];
     data::get().meets(profession, n.owner)
-        && (n.until == 0 || !data::get().meets(profession, n.until))
+        && !n.until.iter().any(|&until| data::get().meets(profession, until))
 }
 
 /// The ranks a hero took, by node key; never its start.
@@ -407,9 +407,9 @@ mod tests {
         assert!(of_fire.contains(&kind("volcano")) && !of_fire.contains(&kind("cure")));
         assert!(of_water.contains(&kind("cure")) && !of_water.contains(&kind("volcano")));
         assert!(!class_skills(100).contains(&kind("cure")));
-        // Fire leaves Pervade behind and keeps what stood past it.
+        // Both paths leave Pervade behind and keeps what stood past it.
         assert!(class_skills(100).contains(&kind("pervade")));
-        assert!(!of_fire.contains(&kind("pervade")) && of_water.contains(&kind("pervade")));
+        assert!(!of_fire.contains(&kind("pervade")) && !of_water.contains(&kind("pervade")));
         t.0.insert("fire_heart".into(), 1);
         let kept = t.joined(fire, TOP);
         assert_eq!((kept.spent(), kept.rank(flame)), (2, 1));

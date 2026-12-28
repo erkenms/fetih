@@ -441,7 +441,7 @@ impl Status {
         }
     }
 
-    /// Clears all that ails it (Serenity, Dispel).
+    /// Clears all that ails it (Serenity, AzureShield).
     pub fn cleanse(&mut self) {
         self.poison = None;
         (self.stunned_until, self.slowed_until, self.disarmed_until) = (0.0, 0.0, 0.0);

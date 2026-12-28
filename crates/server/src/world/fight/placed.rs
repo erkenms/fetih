@@ -1,10 +1,12 @@
-//! What skills leave on the ground: walls, traps, kegs, and thrown knives that lie where they fell.
+//! What skills leave on the ground: walls, traps, kegs, water, and thrown knives that lie where they fell.
 
 use super::*;
 use crate::world::{VIEW, far};
 
 /// How many traps and kegs of a hero may lie at once.
 const MOST_SET: usize = 2;
+/// Tide's water lies in so many rounds along its way.
+const TIDE_ROUNDS: usize = 3;
 /// A trap opens this long after it is set.
 const SNARE_OPENS_MS: f64 = 500.0;
 /// The keg's fuse once lit.
@@ -22,6 +24,8 @@ pub(in crate::world) struct Placed {
     gear: u32,
     since: f64,
     until: f64,
+    /// When rain on the ground heals next.
+    heals: f64,
     /// The heroes who were told of it.
     seen: Vec<u32>,
 }
@@ -61,6 +65,7 @@ impl World {
             gear,
             since: now,
             until: now + ms,
+            heals: now,
             seen: Vec::new(),
         });
         self.show_placed();
@@ -147,6 +152,7 @@ impl World {
             let sp = Self::spell_of(&placed);
             self.schedule_hit(now, &sp, target, None);
         }
+        self.rain(now);
         self.show_placed();
     }
 
@@ -174,6 +180,79 @@ impl World {
                 return;
             };
             self.place(what, (at, Vec2::ZERO, 0), ms, MOST_SET, now);
+        }
+    }
+
+    /// Tide `sp` leaves its way wet, as far as it carries them it meets.
+    pub(super) fn leave_water(&mut self, sp: &Spell, rank: &data::Rank, now: f64) {
+        let Some(end) = sp.dest else { return };
+        let way = end.as_vec2() - sp.from;
+        let long = way.length() + TIDE_PUSH as f32;
+        for i in 0..TIDE_ROUNDS {
+            let along = long * i as f32 / (TIDE_ROUNDS - 1) as f32;
+            let at = sp.from + way.normalize_or_zero() * along;
+            let ms = f64::from(rank.times) * 1000.0;
+            let what = (sp.by, TIDE, sp.level);
+            self.place(what, (at.round(), Vec2::ZERO, 0), ms, TIDE_ROUNDS, now);
+        }
+    }
+
+    /// Heals who stands in rain of their own team's.
+    fn rain(&mut self, now: f64) {
+        let mut healed = Vec::new();
+        for rain in &mut self.placed {
+            if rain.skill != HEALING_RAIN || now < rain.heals {
+                continue;
+            }
+            rain.heals += 1000.0;
+            let Some(rank) = skill(HEALING_RAIN).and_then(|s| s.ranks.get(rain.level)) else {
+                continue;
+            };
+            let team = self.players.get(&rain.by).and_then(|p| p.team);
+            for (&id, p) in &self.players {
+                let ours = id == rain.by || team.is_some() && p.team == team;
+                if ours
+                    && !p.dead()
+                    && (p.hero.map, p.room()) == (rain.map, rain.room)
+                    && geo::within(p.cell().as_vec2(), rain.at, rank.range)
+                {
+                    healed.push((rain.by, id, rank.power));
+                }
+            }
+        }
+        for (by, id, power) in healed {
+            self.impact_hero(by, id, None, SkillImpact::Heal(power), now);
+        }
+    }
+
+    /// Whether `target` stands in water of hero `by` or its team.
+    fn wet(&self, by: u32, target: Target, now: f64) -> bool {
+        let (Some(p), Some(cell)) = (self.players.get(&by), self.target_cell(target)) else {
+            return false;
+        };
+        !self.flies(target, now)
+            && self.placed.iter().any(|water| {
+                let team = self.players.get(&water.by).and_then(|p| p.team);
+                wets(water.skill)
+                    && (water.by == by || team.is_some() && team == p.team)
+                    && (water.map, water.room) == (p.hero.map, p.room())
+                    && skill(water.skill).is_some_and(|s| {
+                        geo::within(cell.as_vec2(), water.at, s.ranks[water.level].range)
+                    })
+            })
+    }
+
+    /// Hero `by`'s Thunder of `damage` on `target` goes on through the water it stands in.
+    pub(super) fn conduct(&mut self, by: u32, target: Target, damage: u32, now: f64) {
+        let Some(at) = self.target_cell(target).filter(|_| self.wet(by, target, now)) else {
+            return;
+        };
+        let near = self.around(by, at.as_vec2(), CONDUCT_CELLS, geo::MOST, Some(target), now);
+        let damage = flames::share_of(damage, CONDUCT_SHARE);
+        for next in near {
+            if self.wet(by, next, now) {
+                self.echo(by, next, LIGHTNING, damage, now);
+            }
         }
     }
 

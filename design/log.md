@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The water taoist's water lies on the ground
+
+- HealingRain falls on a place and stays 6 seconds. Tide leaves its way wet. Friends in the rain heal; Thunder on an enemy in either leaps to all others in it, with 60% of its damage. So she asks of each cast: under my friends, or under them?
+- Her keys: Thunder Q, HealingRain W, Tide E, Pray R, Cure D, AzureShield F. T is empty. AdvancedCure went into Cure, Dispel into AzureShield; Pervade and Invisibility are left behind at 40, as fire leaves them.
+- Pray on one who still stands waits 8 seconds and turns the killing blow: a blow of 147 on 120 life left her 221.
+- Alone she felled no bandit in 40 seconds before. Now five of seven in 30, nearly unhurt. HealingRain cost 200 of her 705 mana, the price of a rare spell; as the spell she lives by it costs 90.
+- The old rain's pink sparks flew far outside the water and hid where it lay, so they are gone. The water is AzureShield's own surface.
+- Two heroes in a duel: Thunder on one took 262, and 157 from the other beside it in the rain.
+- Not checked: a person, a whole team, a fight between teams, levels above 40.
+
 ## 2026-12-28: Phoenix Castle, and the ways to all grounds
 
 - Looked at the seven keepers of Phoenix Castle, its gate, the way to Tiger Cave, the Pathfinding lists and the big map, some in Turkish. The city holds up: each keeper stands at a fitting place and opens the right window.
@@ -94,17 +104,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Still weak: the place matters as much as the level. Beside a camp, or among three snakes, warriors and taoists at 22 and 27 often fall with 0 to 2 kills, even when they jump about. At 17 some who only strike are alive after 45 seconds. Each case was played only once to three times. Above 32 nothing is measured.
 - The road: from level 40 on, plain monsters alone need about 134,000 kills, 450 days of the same. We would not mend seven more classes in a row first. So `next.md` now begins with a first goal for new heroes, then the saddle thief as a second reason to come tomorrow; classes take turns with other work.
 
-## 2026-12-28: A new hero's first minute
-
-- A new hero woke on an empty square about 60 paces from any prey, with 175 points to spend in a tree of hundreds of nodes. Now it wakes among the pheasants and has 10 points; each level brings 3 more, all 175 at level 56. From there on nothing changes.
-- Pheasants went for anybody who stood near, and a taoist was dead after 36 seconds. Now they are "meek": they fight only who struck them, and bite half as hard.
-- The reviewer saw a pheasant rise and kill the hero who had killed it: it still remembered. Now every monster that rises has forgotten. That also holds for the others, which only makes them a little slower to go for their killer again.
-- Played with new heroes who are no game masters: 38 seconds of standing still cost no life, nor did 20 seconds of rest after a kill. In 40 to 45 seconds of plain blows and no skill, a warrior reached level 4 and an archer level 3, with most of their life.
-- A hero whose tree costs more than its level gives has all its points back at login, and a shield beside a two-handed weapon goes to the bag. Nothing tells the player why; before the game opens to old heroes, it should.
-- Not checked: the rest of the 40 minutes, many new heroes at once, and how the bandits feel to a level 32 hero with 103 points where it had 175. The first screen still gives no goal and nobody to talk to.
-
 ## Older
 
+- 2026-12-28: A new hero wakes among pheasants that fight only who struck them, with 10 points and 3 more each level, all 175 at level 56; before, it woke on an empty square and a taoist was dead in 36 seconds.
 - 2026-12-28: The fire taoist's spells leave flames, one of each spell, and FireMeteor and HeavenBlade eat them; an old flame must pay less than a fresh one, or eating late is always best.
 - 2026-12-28: Each class page says how the class should play, with six keys and one idea of its own; T goes, and classes are built one at a time.
 - 2026-12-27: Each class says in one line how it plays, and names take only Latin letters that nobody can mistake for another's; monks, ninjas and pirates start with a blade, as their own weapons begin at level 5.

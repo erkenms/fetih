@@ -245,6 +245,11 @@ fn dress(id: u32, art: &mut Art) {
             "sou_swo_stb",
             "sound/tknife_m01.wav",
         ),
+        // Its water shows where it fell.
+        HEALING_RAIN => {
+            art.target_effect.clear();
+            return art.terrain_units.clear();
+        }
         _ => return,
     };
     art.action = action;

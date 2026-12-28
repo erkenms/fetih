@@ -17,7 +17,7 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 | W | Pervade | Strike all enemies within 5 paces of a spot. M-Attack: +110-270. | 5-4 s |
 | E | Invisibility | Enemies can't see or strike you for 3-7 seconds. Attacking or casting ends it. | 25-19 s |
 
-Fire leaves Pervade and Invisibility behind: at the promotion their points come back at once. Water still has both.
+Both paths leave Pervade and Invisibility behind: at the promotion their points come back at once.
 
 **By itself**
 
@@ -39,7 +39,7 @@ Fire leaves Pervade and Invisibility behind: at the promotion their points come 
 - Each of the four spells keeps one flame of its own on an enemy, so 4 flames need four keys. Cast again, it only renews its own.
 - When a burning enemy dies, its flames leap to the nearest one within 4 paces and burn 6 seconds again.
 - FireMeteor and HeavenBlade eat them: each does 7% at once for every second it had still to burn, so 42% when fresh, where one left alone would do 60%. If the spell does not land, the flames stay.
-- Serenity and Dispel wash them off. So does going where she cannot strike: out of sight, off the map, or unseen by Invisibility.
+- Serenity and AzureShield wash them off. So does going where she cannot strike: out of sight, off the map, or unseen by Invisibility.
 - They burn on when she dies, but leap no more.
 - She sees the number of her own flames; the others see the most that anyone has there.
 
@@ -47,17 +47,22 @@ Fire leaves Pervade and Invisibility behind: at the promotion their points come 
 
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
-| Q | Cure | Restores 150-630 HP to you or another character within 12 paces. | 5-4 s |
-| W | AzureShield | A shield on you or another character takes 400-1400 damage for 5-9 seconds. | 20-14 s |
-| W | HealingRain | Restores 200-720 HP to you and all teammates within 8-12 paces. | 14-10 s |
-| R | Pray | Revives a fallen character within 12 paces. | 120-60 s |
-| T | Dispel | Clears poison, stun and all other ailments from you or another character within 12 paces. | 18-12 s |
-| D | Tide | Ride a wave up to 8 paces. It strikes all enemies in its way and carries them off. M-Attack: +150-330. You and the teammates it meets recover 180-620 HP. | 15-11 s |
-| F | AdvancedCure | Recovers 500-1500 HP for you or another character within 10-12 paces. | 18-12 s |
+| W | HealingRain | Rain falls up to 9 paces away and lies there for 6 seconds, 5 paces each way. She and her teammates in it recover 50-170 HP each second. | 14-10 s |
+| E | Tide | Ride a wave up to 8 paces. It strikes all enemies in its way and carries them off. M-Attack: +150-330. She and the teammates it meets recover 180-620 HP. Its way stays wet for 6 seconds, 3 paces to each side. | 15-11 s |
+| R | Pray | Revives a fallen character within 12 paces. On one who still stands, herself too, it waits 8 seconds: the blow that would kill leaves a quarter of the life. | 120-60 s |
+| D | Cure | Restores 500-1500 HP to her or another character within 12 paces. | 18-12 s |
+| F | AzureShield | A shield on her or another character takes 400-1400 damage for 5-9 seconds, and all ailments are washed off. She can cast it while stunned. | 20-14 s |
+
+**Water conducts.** Thunder on an enemy who stands in water of hers, or of her team's, leaps to all others who stand in such water within 10 paces, with 60% of its damage.
+
+- The water does nothing by itself to an enemy, and who steps out of it is dry at once. The other side sees its rim in red.
+- Rain and wave lie apart: a second rain takes the place of the first two.
+- It is gone when she leaves the map.
+- In the arena Pray does nothing, on the dead or the living.
 
 ## Want
 
-**Young, both paths:** Thunder on Q, Pervade on W, Invisibility on E. Three keys are enough to learn the class. At level 40 the path takes the place of Pervade and Invisibility, and gives back their points at once: built for fire, not yet for water. Thunder stays on Q for life: it is the sound of this class.
+**Young, both paths:** Thunder on Q, Pervade on W, Invisibility on E. Three keys are enough to learn the class. At level 40 the path takes the place of Pervade and Invisibility, and gives back their points at once. Thunder stays on Q for life: it is the sound of this class.
 
 ### Fire: when do you stop feeding it?
 
@@ -80,17 +85,18 @@ Fire leaves Pervade and Invisibility behind: at the promotion their points come 
 |---|---|---|---|---|---|
 | Thunder | HealingRain | Tide | Pray | Cure | AzureShield |
 
-- **Water conducts.** HealingRain falls on a place and lies there for 6 seconds: friends in it heal, enemies in it are wet. Tide leaves its way wet too. Thunder on a wet enemy leaps to all other wet ones near it. This is how she clears a camp alone, slower than fire and safer, with the same water that heals her friends.
-- **Thunder on Q, always.** Cure moves to D. Its last level heals and looks as AdvancedCure did, with AdvancedCure's wait of 12 seconds, or she could never die. AdvancedCure goes: they were one skill.
-- **AzureShield** also washes off all ailments, so Dispel goes.
-- **Pray has two uses.** It raises a fallen friend, as now. On one who still stands, herself too, it waits 8 seconds: the blow that would kill leaves them a quarter of their life instead. Alone, it is her courage. In the arena it does nothing, as raising the dead does not.
+- **The same water heals her friends and carries her lightning.** So where she lays it is the whole question: under her team, or under the enemy. The numbers are under "Water" above.
+- **Thunder on Q, always.** Cure's last level looks as AdvancedCure did; with a short wait she could never die.
+- **Pray on the living** is her courage when alone.
 - The answer to water: fight on dry ground, and make her choose whom to save.
 
 ## Weak
 
 Fire's pictures look old in the wrong way. Tornado and FireofHell still ask little by themselves; what they leave behind must carry them.
 
-A water taoist alone has only Thunder, Pervade and Tide to hurt with. With a daily hunt that everybody must do, that is a long evening. It must be able to clear a camp of its level alone, perhaps slower and safer than others. Fire has the opposite question: does anything live long enough to reach it?
+A water taoist alone, level 40 in shop gear, against camps of seven bandits, a script at the keys: five of them fall in 30 seconds and one mana potion, where she used to kill none in 40. The leader and his messenger, who never stand close, take her 30 seconds more, and often a second potion. She keeps nearly all her life; fire is about as quick and loses near half. Nobody has seen a person play her.
+
+Pray costs 280 mana and she has 705 at level 40: courage is dear when alone.
 
 ---
 

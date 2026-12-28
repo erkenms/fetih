@@ -74,7 +74,7 @@ pub fn shape(s: &data::Skill, rank: &data::Rank) -> Option<Shape> {
     let (reach, radius) = (rank.distance, rank.range);
     let shape = match s.sort {
         HEAL | STATUS if s.target & 2 != 0 => Around(radius),
-        HEAL | STATUS | DISPEL | ATTACK | DASH_HIT | STAR_ARROW | CRIPPLING_PALM
+        HEAL | STATUS | ATTACK | DASH_HIT | STAR_ARROW | CRIPPLING_PALM
         | BLACKBEARDS_RAGE | SPOOK_SORT | LEAP_KICK => Target(reach),
         MORTAL_DRAG => Hook(reach),
         REAP => Around(reach),

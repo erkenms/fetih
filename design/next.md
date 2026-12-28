@@ -8,13 +8,12 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 ## 1. The skills, class by class (creative) [skills-CLASS]
 
-Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order, and never two classes without another kind of step between them: water, ninja, warrior, archer, trojan, pirate.
+Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order, and never two classes without another kind of step between them: ninja, warrior, archer, trojan, pirate.
 
 - Build the one new thing first and play it. If it is not fun, change the page and say why.
 - Prove it alone against 7 bandits standing together, old beside new: seconds, life left, and frames. In a duel, check that the page's "answer to it" works.
-- Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew, or they fall away with it: PoisonStar holds ToxicFog, ScurvyBomb both pirate ultimates, FreezingArrow PoisonousArrows, Dispel Tide.
-- Water leaves Pervade and Invisibility behind, as fire does: `until` in `tree.toml`. It names one path now; water makes it both.
-- A fire taoist of level 40 has 137 points and all her skills at their last level cost 40: nobody has to choose. Look at it with every class.
+- Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew, or they fall away with it: PoisonStar holds ToxicFog, ScurvyBomb both pirate ultimates, FreezingArrow PoisonousArrows.
+- A taoist of level 40 has 137 points and all her skills at their last level cost near 40: nobody has to choose. Look at it with every class.
 - Then the keys, the tree, the words of the skills, `class_info_…`, `class_about_…` and the page's "Now" table.
 - T goes from the game with the last class.
 
@@ -40,7 +39,7 @@ Known so far: the arrivals (`crates/client/src/air.rs`) last from 1.35 seconds (
 
 Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them were only somewhere to start. For each, first say what the player should feel (how long a fight between equals lasts, how many mistakes one may make, how often something good falls, how far the next goal is). Then find the numbers that give it: work them out, let scripted heroes fight many times, and change them until the measurement fits the feeling. Write the feeling on the page beside the number, so that the next agent can judge both. Do it again after the skills change.
 
-Heroes below level 56 have fewer points since they come with levels: 103 at level 32 where it was 175. A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 140 are not measured yet, and strong test heroes hid the fault below 32. Seen so far: Performer's +1,000 attack and Wrangler's +1,200 life (`systems/hero.md`), GapingWounds on kings (`classes/ninja.md`), whether a water taoist can hunt alone (`classes/taoist.md`).
+Heroes below level 56 have fewer points since they come with levels: 103 at level 32 where it was 175. A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 140 are not measured yet, and strong test heroes hid the fault below 32. Seen so far: Performer's +1,000 attack and Wrangler's +1,200 life (`systems/hero.md`), GapingWounds on kings (`classes/ninja.md`).
 
 Also: a team's leader who invites a second hero silently calls off the first invitation, so a team of five takes four rounds of waiting.
 

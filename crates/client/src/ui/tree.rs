@@ -1203,8 +1203,9 @@ impl Ui {
             }
         }
         if !rules::tree::open_to(self.profession, i) && !matches!(n.kind, NodeKind::Start(_)) {
-            let left = data::get().profession(n.until);
-            let left = left.filter(|_| data::get().meets(self.profession, n.until));
+            let mut left = n.until.iter();
+            let left = left.find(|&&path| data::get().meets(self.profession, path));
+            let left = left.and_then(|&path| data::get().profession(path));
             lines.push(match left {
                 Some(path) => data::text("tree_left").replace("%s", &path.name),
                 None => data::text("tree_owner").replace("%s", owner_name(n)),

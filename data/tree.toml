@@ -6,7 +6,7 @@
 # `at` is where a node is drawn, in tree units from the middle. `links` names nodes it joins
 # (either end may say it). `for` is the profession (`classes.toml`) a node is for alone, and those
 # above it: a class's first for the whole class, `fire_taoist` or `water_taoist` for that path.
-# `until` closes it to that profession and those above it: what a path leaves behind.
+# `until` closes it to those professions and those above them: what a path leaves behind.
 # A node is one of:
 # - a class's start: `class`, a `classes.toml` key; it is free and its class's own.
 # - a skill: `skill`, a `skills.toml` key; one rank a level of the skill, always with `for`.
@@ -3163,14 +3163,14 @@ links = ["taoist"]
 [pervade]
 skill = "pervade"
 for = "intern_taoist"
-until = "fire_taoist"
+until = ["fire_taoist", "water_taoist"]
 at = [-2130, 1740]
 links = ["thunder"]
 
 [invisibility]
 skill = "invisibility"
 for = "intern_taoist"
-until = "fire_taoist"
+until = ["fire_taoist", "water_taoist"]
 at = [-1975, 1915]
 links = ["thunder"]
 
@@ -3345,18 +3345,6 @@ for = "water_taoist"
 at = [-1775, 2408]
 links = ["water_heart"]
 
-[dispel]
-skill = "dispel"
-for = "water_taoist"
-at = [-1868, 2637]
-links = ["azure_shield"]
-
-[advanced_cure]
-skill = "advanced_cure"
-for = "water_taoist"
-at = [-2244, 2136]
-links = ["cure"]
-
 [tide]
 skill = "tide"
 for = "water_taoist"
@@ -3381,13 +3369,13 @@ for = "water_taoist"
 kind = "notable"
 give = { buff_duration = 20, cooldown_reduction = 6 }
 at = [-1891, 2860]
-links = ["dispel"]
+links = ["tide"]
 
 [pray]
 skill = "pray"
 for = "water_taoist"
 at = [-2091, 2693]
-links = ["dispel", "water_sword"]
+links = ["azure_shield", "water_sword"]
 
 [water_spring]
 for = "water_taoist"

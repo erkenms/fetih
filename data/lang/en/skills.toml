@@ -287,7 +287,7 @@ about = "Enemies can't see or strike you for {secs} seconds. Attacking or castin
 
 [pray]
 name = "Pray"
-about = "Revives a fallen character within {distance} paces."
+about = "Revives a fallen character within {distance} paces. On you or one who still stands, it waits {secs} seconds: the blow that would kill leaves a quarter of the life."
 
 [volcano]
 name = "Volcano"
@@ -315,11 +315,7 @@ about = "Strike all enemies within {range} paces of a spot. M-Attack: +{power}."
 
 [azure_shield]
 name = "AzureShield"
-about = "A shield on you or another character takes {power} damage for {secs} seconds."
-
-[dispel]
-name = "Dispel"
-about = "Clears poison, stun and all other ailments from you or another character within {distance} paces."
+about = "A shield on you or another character takes {power} damage for {secs} seconds. It also clears poison, stun and all other ailments."
 
 [bless]
 name = "Bless"
@@ -339,7 +335,7 @@ about = "Causes targets in an area to dismount if their mount's Lineage is lower
 
 [healing_rain]
 name = "HealingRain"
-about = "Restores {power} HP to you and all teammates within {range} paces."
+about = "Rain falls up to {distance} paces away and lies there for {times} seconds, {range} paces wide each way. You and your teammates in it recover {power} HP each second. Thunder on an enemy in the water leaps to all others in it."
 
 [lightning]
 name = "Lightning"
@@ -427,8 +423,5 @@ about = "Vanish and appear up to {distance} paces away. Where you stood burns fo
 
 [tide]
 name = "Tide"
-about = "Ride a wave up to {distance} paces. It strikes all enemies in its way and carries them off. M-Attack: +{power}. You and the teammates it meets recover {close} HP."
+about = "Ride a wave up to {distance} paces. It strikes all enemies in its way and carries them off. M-Attack: +{power}. You and the teammates it meets recover {close} HP. Its water stays on the ground for {times} seconds and carries Thunder."
 
-[advanced_cure]
-name = "AdvancedCure"
-about = "Recovers {power} HP for you or another character within {distance} paces."

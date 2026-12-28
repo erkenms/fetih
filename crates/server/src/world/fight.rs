@@ -1425,6 +1425,12 @@ impl World {
             p.hero.hp = (u64::from(max) * u64::from(breath) / 100).max(1) as u32;
             damage = 0;
         }
+        let prayed = damage >= p.hero.hp && p.fight.status.buff(PRAY, now).is_some();
+        if prayed {
+            p.fight.status.buffs.retain(|b| b.0 != PRAY);
+            p.hero.hp = (u64::from(max) * u64::from(PRAY_LEAVES) / 100).max(1) as u32;
+            damage = 0;
+        }
         let innocent = p.infamy(now).innocent();
         p.fight.fights_until = now + FIGHT_MS;
         let dealt = damage.min(p.hero.hp);
@@ -1453,7 +1459,10 @@ impl World {
         if saved {
             self.tell_near(id, spell_effect(id, LAST_BREATH, 0));
         }
-        if saved || shield > 0 {
+        if prayed {
+            self.tell_near(id, spell_effect(id, PRAY, 0));
+        }
+        if saved || prayed || shield > 0 {
             self.send_me(id);
         }
         if let Target::Hero(by) = by {
@@ -2552,10 +2561,14 @@ impl World {
             return;
         }
         if skill_id == PRAY {
-            if let Aim::Role(Target::Hero(q)) = aim {
-                self.on_the_dead(id, skill_id, q, now);
+            if let Aim::Role(Target::Hero(q)) = aim
+                && !self.alive(Target::Hero(q))
+            {
+                return self.on_the_dead(id, skill_id, q, now);
             }
-            return;
+            if p.room().is_some() {
+                return;
+            }
         }
         let Some((level, s, rank)) = p.known(skill_id) else {
             return;
@@ -3062,7 +3075,8 @@ impl World {
             FLURRY | VORTEX | SERENITY | SHIELD_BLOCK | OBLIVION | WHIRLWIND_KICK | WARCRY_SORT
             | OWN => Some(Aim::Me),
             ATTACK if s.kind == EAGLE_EYE && self.aims_at_keg(id, aim) => Some(aim),
-            HEAL | DISPEL => friend.or(Some(Aim::Me)),
+            HEAL => friend.or(Some(Aim::Me)),
+            _ if s.kind == PRAY => friend.or(Some(Aim::Me)),
             SPOOK_SORT => hostile().filter(|aim| matches!(aim, Aim::Role(Target::Hero(_)))),
             STATUS if for_friends(s.kind) => friend.or(Some(Aim::Me)),
             STATUS if s.kind == POISON_STAR => {
@@ -3179,7 +3193,7 @@ impl World {
                 let mates = mates.map(|&q| Some(Target::Hero(q)));
                 return std::iter::once(None).chain(mates).collect();
             }
-            (HEAL | SERENITY | STATUS | DISPEL, _) => {
+            _ if matches!(s.sort, HEAL | SERENITY | STATUS) || sp.id == PRAY => {
                 return vec![match aim {
                     Aim::Role(t) => Some(t),
                     _ => None,
@@ -3349,6 +3363,9 @@ impl World {
         if sp.id == TUMBLE && sp.targets.is_none() {
             return self.tumble_throws(&sp, rank, now);
         }
+        if sp.id == TIDE && sp.targets.is_none() {
+            self.leave_water(&sp, rank, now);
+        }
         let targets = match sp.targets.take() {
             Some(targets) => targets,
             None => self.spell_targets(&sp, s, rank, now),
@@ -3463,10 +3480,13 @@ impl World {
         match s.sort {
             STATUS if buffs(id) => st.give_buff(id, buff_share(rank), now + step * scale),
             STATUS if id == REFLECT_ID => st.reflect = share.map(|share| (share, now + step)),
-            STATUS if id == AZURE_SHIELD => st.shield(rank.power, now + step, true, now),
+            STATUS if id == AZURE_SHIELD => {
+                p.fight.cleanse();
+                p.fight.status.shield(rank.power, now + step, true, now);
+            }
+            _ if id == PRAY => st.give_buff(PRAY, 0, now + step),
             STATUS if id == INVISIBILITY => st.invisible_until = now + step,
             SHIELD_BLOCK => st.shield_block = Some((rank.power, now + step)),
-            DISPEL => p.fight.cleanse(),
             SERENITY => {
                 p.fight.cleanse();
                 p.fight.clear_until = now + step;
@@ -3474,7 +3494,7 @@ impl World {
             _ => {}
         }
         p.dirty = true;
-        if matches!(s.sort, SERENITY | DISPEL) {
+        if frees(s) {
             self.put_out(by);
         }
     }
@@ -3525,8 +3545,15 @@ impl World {
             },
             STATUS if !hero => return,
             HEAL if hero => SkillImpact::Heal(power),
-            DISPEL | SERENITY if hero => SkillImpact::Cleanse,
-            STATUS if id == AZURE_SHIELD => SkillImpact::Buff { share: power, secs },
+            SERENITY if hero => SkillImpact::Cleanse,
+            STATUS if id == AZURE_SHIELD => {
+                if let Target::Hero(q) = target {
+                    self.player(q).fight.cleanse();
+                    self.put_out(q);
+                }
+                SkillImpact::Buff { share: power, secs }
+            }
+            _ if id == PRAY => SkillImpact::Buff { share: 0, secs },
             STATUS if buffs(id) => SkillImpact::Buff {
                 share: buff_share(rank),
                 secs,
@@ -3588,6 +3615,9 @@ impl World {
                 && let Some(cell) = self.target_cell(target)
             {
                 self.drop_knife(by, cell, now);
+            }
+            if id == THUNDER {
+                self.conduct(by, target, damage, now);
             }
             if !matches!(id, LIGHTNING | SOUL_BURST | ECHO) {
                 self.arc(by, target, damage, now);

@@ -1446,8 +1446,8 @@ pub struct Node {
     /// The profession it is for, as an item's (`Data::meets`): its class's first, or the first of
     /// a taoist's path. 0 is anyone's.
     pub owner: u8,
-    /// The profession that has left it behind, likewise; 0 is none.
-    pub until: u8,
+    /// The professions that have left it behind, likewise.
+    pub until: Vec<u8>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1484,7 +1484,8 @@ struct RawNode {
     skill: Option<String>,
     #[serde(rename = "for")]
     owner: Option<String>,
-    until: Option<String>,
+    #[serde(default)]
+    until: Vec<String>,
     kind: Option<String>,
     weapons: Option<Vec<String>>,
     ranks: Option<u8>,
@@ -1570,7 +1571,7 @@ fn load_tree(
                 .map(|p| p.id)
                 .ok_or_else(|| format!("{file}: no profession {key}"))
         };
-        let until = n.until.as_ref().map_or(Ok(0), profession)?;
+        let until = n.until.iter().map(profession).collect::<Result<_, _>>()?;
         let owner = match &n.owner {
             Some(owner) => profession(owner)?,
             None if n.skill.is_some() => {

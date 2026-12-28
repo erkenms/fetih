@@ -1141,32 +1141,35 @@ cooldown = { base = 2000, step = -50 }
 
 [cure]
 type = 1005
+art_after = [4, 1175]
 market = true
-key = "q"
+key = "d"
 sort = 2
 target = 1
 represent = 1
 levels = 5
-mana = { base = 30, step = 20 }
-power = { base = 150, step = 120 }
+mana = { base = 80, step = 25 }
+power = { base = 500, step = 250 }
 distance = 12
 percent = 100
-intone = 300
-cooldown = { base = 5000, step = -250 }
+intone = 500
+cooldown = { base = 18000, step = -1500 }
 
-# Heals its caster and its team.
+# Lies where it fell: heals its caster's team there each second, and wets the enemies.
 [healing_rain]
 type = 1055
 market = true
 key = "w"
-sort = 2
-target = 2
+sort = 92
+target = 4
 represent = 1
 levels = 5
-mana = { base = 80, step = 30 }
-power = { base = 200, step = 130 }
-range = { base = 8, step = 1 }
+mana = { base = 50, step = 10 }
+power = { base = 50, step = 30 }
+distance = 9
+range = 5
 percent = 100
+times = 6
 intone = 500
 cooldown = { base = 14000, step = -1000 }
 
@@ -1203,7 +1206,7 @@ cooldown = { base = 7000, step = -500 }
 [azure_shield]
 type = 30000
 market = true
-key = "w"
+key = "f"
 sort = 6
 target = 1
 represent = 1
@@ -1241,6 +1244,7 @@ levels = 5
 mana = { base = 200, step = 20 }
 distance = 12
 percent = 100
+secs = 8
 cooldown = { base = 120000, step = -15000 }
 
 [volcano]
@@ -1286,19 +1290,6 @@ percent = 100
 cooldown = { base = 14000, step = -1000 }
 target_delay = 500
 wound_delay = 500
-
-[dispel]
-type = 1065
-market = true
-key = "t"
-sort = 78
-target = 1
-represent = 1
-levels = 5
-mana = 50
-distance = 12
-percent = 100
-cooldown = { base = 18000, step = -1500 }
 
 [snow]
 type = 5010
@@ -1386,7 +1377,7 @@ cooldown = { base = 16000, step = -1250 }
 
 [tide]
 type = 31014
-key = "d"
+key = "e"
 sort = 90
 target = 4
 represent = 1
@@ -1395,23 +1386,10 @@ mana = { base = 50, step = 15 }
 power = { base = 150, step = 45 }
 close = { base = 180, step = 110 }
 distance = 8
+range = 3
 percent = 100
+times = 6
 cooldown = { base = 15000, step = -1000 }
-
-[advanced_cure]
-type = 1175
-market = true
-key = "f"
-sort = 2
-target = 1
-represent = 1
-levels = 5
-mana = { base = 80, step = 25 }
-power = { base = 500, step = 250 }
-distance = [10, 10, 11, 12, 12]
-percent = 100
-intone = 500
-cooldown = { base = 18000, step = -1500 }
 
 # What the tree's passives set off (`rules::skill`): no hero learns them. Drawn as Thunder, Fire
 # Circle, nothing and Pray.

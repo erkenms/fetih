@@ -103,6 +103,14 @@ const FIRE_OF_HELL: u32 = 1165;
 const VOLCANO: u32 = 1125;
 const FIRE_METEOR: u32 = 1180;
 pub const TIDE: u32 = 31014;
+pub const THUNDER: u32 = 1000;
+pub const HEALING_RAIN: u32 = 1055;
+/// Thunder on one who stands in a water taoist's water goes on to the others in it so near, with
+/// so much of its damage, in percent.
+pub const CONDUCT_CELLS: i32 = 10;
+pub const CONDUCT_SHARE: u32 = 60;
+/// What Pray on the living leaves of the life a blow would end, in percent.
+pub const PRAY_LEAVES: u32 = 25;
 /// Its `Status::buffs` share is the life lost since.
 pub const BLOOD_DEBT: u32 = 31015;
 pub const CHALLENGE: u32 = 31016;
@@ -277,8 +285,6 @@ pub const STAR_ARROW_PUSH: i32 = 4;
 pub const STAR_ARROW_HOP: i32 = 4;
 pub const DRAGON_WHIRL: u32 = 40;
 pub const CRIPPLING_PALM: u32 = 49;
-/// Cleanses a friend (Dispel).
-pub const DISPEL: u32 = 78;
 /// What travels from its caster and hits each it meets (Tornado): the time it takes a cell, and
 /// how far to either side of its way it hits, in cells.
 pub const SKILL_SHOT: u32 = 79;
@@ -442,15 +448,15 @@ pub fn for_friends(id: u32) -> bool {
 
 /// Whether it frees its caster of a stun, so that a stunned one casts it.
 pub fn frees(s: &data::Skill) -> bool {
-    matches!(s.sort, SERENITY | DISPEL)
+    s.sort == SERENITY || s.kind == AZURE_SHIELD
 }
 
 /// Whether it strikes no one, so that one who can't attack still casts it.
 pub fn harmless(s: &data::Skill) -> bool {
     match s.sort {
-        HEAL | SERENITY | DISPEL | SHIELD_BLOCK | WALL | RIDING_SORT => true,
+        HEAL | SERENITY | SHIELD_BLOCK | WALL | RIDING_SORT => true,
         STATUS => s.target != 0 || for_friends(s.kind),
-        _ => s.kind == PRAY,
+        _ => matches!(s.kind, PRAY | HEALING_RAIN),
     }
 }
 
@@ -469,6 +475,11 @@ pub fn directional(sort: u32) -> bool {
             | MORTAL_DRAG
             | REAP
     )
+}
+
+/// Skills whose water lies on the ground.
+pub fn wets(id: u32) -> bool {
+    matches!(id, HEALING_RAIN | TIDE)
 }
 
 /// Skills that land around the spot aimed at, at most their `distance` away.

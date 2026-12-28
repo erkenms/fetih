@@ -1999,11 +1999,13 @@ impl Game {
         }
         if id == skill::PRAY {
             let dead = |&i: &usize| self.online.peers[i].hero.dead();
-            let Some(i) = self.peer_at(p).filter(dead) else {
-                self.ui.refuse("need_target");
+            if let Some(i) = self.peer_at(p).filter(dead) {
+                return self.on_the_dead(id, i, now);
+            }
+            if self.ui.arena.fighting() {
+                self.ui.refuse("soul_held");
                 return false;
-            };
-            return self.on_the_dead(id, i, now);
+            }
         }
         if id == skill::SHADOW_STEP && self.step_back(now) {
             return true;
@@ -2044,7 +2046,8 @@ impl Game {
         let foe = || self.hostile_near(p, meant).filter(reaches);
         let aim = match magic.sort {
             skill::HEAL if magic.target & 2 != 0 => Some(Aim::Hero),
-            skill::HEAL | skill::DISPEL => friend().or(Some(Aim::Hero)),
+            skill::HEAL => friend().or(Some(Aim::Hero)),
+            _ if id == skill::PRAY => friend().or(Some(Aim::Hero)),
             skill::STATUS if skill::for_friends(id) => friend().or(Some(Aim::Hero)),
             skill::FLURRY
             | skill::VORTEX
@@ -3240,9 +3243,8 @@ impl Game {
                         std::iter::once(None).chain(mates).collect()
                     }
                     // It helps the one it is cast on, or the hero.
-                    skill::HEAL | skill::SERENITY | skill::STATUS | skill::DISPEL if !bolt => {
-                        vec![aim.target()]
-                    }
+                    skill::HEAL | skill::SERENITY | skill::STATUS if !bolt => vec![aim.target()],
+                    _ if id == skill::PRAY => vec![aim.target()],
                     skill::SHIELD_BLOCK | skill::OBLIVION if !bolt => vec![None],
                     _ => struck.into_iter().map(Some).collect(),
                 };
@@ -3271,6 +3273,7 @@ impl Game {
                         self.status.reflect = share.map(|share| (share, now + step));
                     }
                     (None, skill::STATUS) if id == skill::AZURE_SHIELD => {
+                        self.status.cleanse();
                         self.status.shield(power, now + step, true, now);
                     }
                     (None, skill::STATUS) if skill::buffs(id) => {
@@ -3278,7 +3281,8 @@ impl Game {
                         self.status.give_buff(id, share, now + step);
                     }
                     (None, skill::STATUS | skill::OBLIVION | skill::SHIELD_BLOCK) => {}
-                    (None, skill::SERENITY | skill::DISPEL) => self.status.cleanse(),
+                    (None, skill::SERENITY) => self.status.cleanse(),
+                    (None, _) if id == skill::PRAY => self.status.give_buff(id, 0, now + step),
                     (None, _) if id == skill::SPIRIT_HEALING => {}
                     (None, _) => {
                         let max = self.hero.stats(self.ui.worn_items()).max_hp;
@@ -4797,7 +4801,7 @@ impl Game {
                     extras.push(DrawExtra::Ground(SHIELD, at, 0.0, age, depth));
                     bases.push(world::Base::new(cell.x, cell.y, (1, 1)));
                 }
-            } else {
+            } else if !skill::wets(placed.skill) {
                 extras.push(DrawExtra::Placed(placed));
                 bases.push(world::Base::new(placed.cell.x, placed.cell.y, (1, 1)));
             }
@@ -5243,6 +5247,7 @@ impl Game {
                     reach::mark(gfx, f, &self.world, (at, size), since, now);
                 }
                 if !editing {
+                    draw_water(&self.placed, &self.world, gfx, f, now);
                     reach::standing(gfx, f, &self.world, &standing, now);
                     reach::marks(gfx, f, &self.world, &self.marks, false, now);
                 }
@@ -6666,10 +6671,10 @@ impl Game {
             fits(peer).then_some(Target::Peer(peer.id))
         };
         if id == skill::PRAY {
-            return peer(&|p| p.hero.dead());
+            return peer(&|_| true);
         }
         match magic.sort {
-            skill::HEAL | skill::DISPEL => peer(&|p| !p.hero.dead()),
+            skill::HEAL => peer(&|p| !p.hero.dead()),
             skill::SPOOK_SORT => (self.hostile_near(p, self.ctrl)).filter(|&foe| self.rides(foe)),
             skill::STATUS if skill::for_friends(id) => peer(&|p| !p.hero.dead()),
             skill::LEAP_KICK => {
@@ -6707,7 +6712,9 @@ impl Game {
             let rank = magic.ranks.get(level)?;
             let (radius, secs) = match placed.skill {
                 skill::SHIELD_WALL => (None, rank.step_secs),
-                skill::SNARE | skill::POWDER_KEG => (Some(rank.range), rank.times),
+                skill::SNARE | skill::POWDER_KEG | skill::HEALING_RAIN | skill::TIDE => {
+                    (Some(rank.range), rank.times)
+                }
                 _ => return None,
             };
             let gone = (now - placed.since) / (f64::from(secs.max(1)) * 1000.0);
@@ -7227,6 +7234,65 @@ fn draw_status(
     ] {
         if active {
             db.draw(vfs, gfx, f, name, at, Some(depth), now);
+        }
+    }
+}
+
+/// Rain and Tide lie on the ground: AzureShield's water in a round with a soft edge, and on rain
+/// the splashes of the original's water halo.
+fn draw_water(placed: &[Placed], world: &World, gfx: &mut Gfx, f: &mut Frame, now: f64) {
+    const WATER: &str = "c3/effect/other/sscs_htsd_app/13.dds";
+    const SPLASH: &str = "c3/effect/other/halo_shui_fir/3.dds";
+    const SIDES: u32 = 32;
+    gfx.texture_size(WATER);
+    gfx.texture_size(SPLASH);
+    for it in placed.iter().filter(|it| skill::wets(it.skill)) {
+        let Some(rank) = data::get().skill_of(it.skill).map(|s| &s.ranks[0]) else {
+            continue;
+        };
+        let age = (now - it.since) / 1000.0;
+        let left = f64::from(rank.times) - age;
+        let strength = (age / 0.4).min(left / 0.8).clamp(0.0, 1.0) as f32;
+        let drift = Vec2::new(0.03, 0.017) * (now / 1000.0) as f32;
+        let middle = it.cell.as_vec2();
+        let vertex = |at: Vec2, alpha: f32| {
+            let pos = world.point_at(at);
+            gfx::Vertex {
+                pos: [pos.x, pos.y, 0.0],
+                uv: (pos / Vec2::new(420.0, 210.0) + drift).to_array(),
+                color: [1.0, 1.0, 1.0, alpha * strength],
+            }
+        };
+        let radius = rank.range as f32 + 0.5;
+        let mut verts = vec![vertex(middle, 0.42)];
+        let mut tris = Vec::new();
+        for i in 0..SIDES {
+            let turn = i as f32 / SIDES as f32 * std::f32::consts::TAU;
+            // Its edge laps in and out.
+            let lap = 1.0 + 0.03 * (turn * 5.0 + (now / 700.0) as f32).sin();
+            let out = Vec2::from_angle(turn) * radius * lap;
+            verts.push(vertex(middle + out * 0.8, 0.42));
+            verts.push(vertex(middle + out, 0.0));
+            let (a, b) = (1 + i * 2, 1 + (i + 1) % SIDES * 2);
+            tris.extend([0, a, b, a, a + 1, b + 1, a, b + 1, b]);
+        }
+        f.effect(WATER, gfx::Blend::Over, false, None, &verts, &tris);
+        if it.skill != skill::HEALING_RAIN {
+            continue;
+        }
+        for drop in 0..14u32 {
+            const LASTS: f64 = 640.0;
+            let beat = now / LASTS + f64::from(drop) * 0.37;
+            let seed = (beat as u64 * 31 + u64::from(drop)) as f32;
+            let out = Vec2::from_angle(seed * 2.4) * (seed * 0.618).fract().sqrt();
+            let at = world.point_at(middle + out * (radius - 1.0));
+            let cell = (beat.fract() * 16.0) as u32;
+            let from = Vec2::new((cell % 4) as f32, (cell / 4) as f32);
+            let mut verts = quad(at - Vec2::Y * 8.0, Vec2::splat(30.0), [1.0, 1.0, 1.0, strength]);
+            for v in &mut verts {
+                v.uv = ((from + Vec2::from(v.uv)) / 4.0).to_array();
+            }
+            f.effect(SPLASH, gfx::Blend::Over, true, None, &verts, &[0, 1, 2, 0, 2, 3]);
         }
     }
 }

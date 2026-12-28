@@ -286,7 +286,7 @@ about = "{secs} saniye boyunca düşmanlar seni göremez ve sana vuramaz. Saldı
 
 [pray]
 name = "Dua"
-about = "{distance} adım içinde ölmüş bir karakteri diriltir."
+about = "{distance} adım içinde ölmüş bir karakteri diriltir. Sana ya da ayakta olan birine yapılırsa {secs} saniye bekler: öldürecek darbe, canın dörtte birini bırakır."
 
 [volcano]
 name = "Volkan"
@@ -314,11 +314,7 @@ about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara saldırırs
 
 [azure_shield]
 name = "GökmavisiKalkan"
-about = "Senin ya da başka bir karakterin üzerindeki kalkan {secs} saniye boyunca {power} hasarı önler."
-
-[dispel]
-name = "Arındırma"
-about = "Senin ya da {distance} adım içindeki bir karakterin zehir, afallama ve diğer tüm olumsuz etkilerini giderir."
+about = "Senin ya da başka bir karakterin üzerindeki kalkan {secs} saniye boyunca {power} hasarı önler. Zehir, afallama ve diğer tüm olumsuz etkileri de giderir."
 
 [bless]
 name = "Kutsama"
@@ -338,7 +334,7 @@ about = "Bir alandaki hedeflerin binek soyu seninkinden düşükse onları binek
 
 [healing_rain]
 name = "ŞifaYağmuru"
-about = "Senin ve {range} adım içindeki tüm takım arkadaşlarının {power} HP'sini tazeler."
+about = "{distance} adıma kadar uzağa yağmur yağar ve orada her yöne {range} adım, {times} saniye su kalır. İçindeyken sen ve takım arkadaşların her saniye {power} HP kazanırsınız. Suyun içindeki bir düşmana düşen Yıldırım, sudaki tüm düşmanlara sıçrar."
 
 [lightning]
 name = "Şimşek"
@@ -426,8 +422,5 @@ about = "Kaybolur, {distance} adıma kadar uzakta belirirsin. Ayrıldığın yer
 
 [tide]
 name = "Gelgit"
-about = "Bir dalgayla {distance} adıma kadar ilerlersin. Dalga yolundaki tüm düşmanlara vurur ve onları sürükler. B-Saldırı: +{power}. Sen ve dalganın değdiği takım arkadaşların {close} HP kazanırsınız."
+about = "Bir dalgayla {distance} adıma kadar ilerlersin. Dalga yolundaki tüm düşmanlara vurur ve onları sürükler. B-Saldırı: +{power}. Sen ve dalganın değdiği takım arkadaşların {close} HP kazanırsınız. Suyu {times} saniye yerde kalır ve Yıldırım'ı iletir."
 
-[advanced_cure]
-name = "GelişmişŞifa"
-about = "Senin ya da {distance} adım içindeki bir karakterin {power} HP'sini tazeler."

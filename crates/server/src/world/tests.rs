@@ -1692,9 +1692,9 @@ fn a_weapons_passive_fires_on_its_blows_alone() {
 }
 
 #[test]
-fn a_hold_is_not_renewed_at_once_and_dispel_ends_it() {
+fn a_hold_is_not_renewed_at_once_and_azure_shield_ends_it() {
     use rules::skill::*;
-    let Some((mut world, ..)) = duel(1, &[EARTHQUAKE, BOOM, 1065], &[]) else {
+    let Some((mut world, ..)) = duel(1, &[EARTHQUAKE, BOOM, AZURE_SHIELD], &[]) else {
         return;
     };
     let now = world.now();
@@ -1706,7 +1706,7 @@ fn a_hold_is_not_renewed_at_once_and_dispel_ends_it() {
     assert!(!world.status(2).held(now + 4000.0));
     world.hold(1, two, (BOOM, 0), 60, false, now + 5100.0);
     assert!(world.status(2).stunned(now + 5100.0));
-    cast_at_two(&mut world, 1065);
+    cast_at_two(&mut world, AZURE_SHIELD);
     assert!(!world.status(2).stunned(now + 5100.0));
 }
 
