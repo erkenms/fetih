@@ -44,7 +44,7 @@ Each class asks its player one question that no other asks. Its page has the six
 | Water taoist | Where does the water lie? | The ground |
 
 - All have their dash on E from level 40 at the latest, so the hand that learned one class can play another. A pirate needs his rapier for it.
-- Where two skills share a key and both can be cast, the player chooses one before the fight. No design may need both in one fight.
+- Where two skills share a key and both can be cast, the player chooses one before the fight. No design may need both in one fight. The ultimates wait together, so nobody casts two.
 - Each has one new thing at most. The known skills keep their names, their pictures and their feeling.
 - If a class needs its question explained, the design is wrong: it must be found by playing.
 - **Alone too.** Whatever a class does for friends must also be worth its key alone in a camp.

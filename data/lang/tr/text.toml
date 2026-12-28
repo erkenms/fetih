@@ -132,7 +132,7 @@ promote_choose = "%s olmak istiyorum."
 promote_later = "Henüz değil."
 promote_done = "Tebrikler! Yeni rütben: %s."
 promote_points = "%s yetenek puanı kazandın."
-promote_left = "Yolun eski büyüleri geride bıraktı: %s puan daha geri geldi."
+promote_left = "Yolun bazı eski büyüleri geride bıraktı: onlardan %s puan geri geldi."
 
 # The captain who tells heroes what to hunt.
 guide_call = "Hey, sen! Buralarda yeni misin? Yanıma gel."
@@ -151,7 +151,7 @@ thief_dodges = "Iskaladın! Yaklaşmaya korkuyor musun?\nOradan mı? Hah!"
 thieves_left = "Kalan eyer haydudu: %s."
 thieves_over = "Bugün başka eyer haydudu kalmadı."
 
-tree_returned = "Yetenek Ağacı değişti. Yetenek puanların geri verildi, yeniden seç."
+tree_returned = "Yetenek Ağacı değişti. Artık sende olmayan yeteneklerin puanları geri geldi, yeniden seç."
 # The Quest window: what a rank gives, and the way to its master.
 quest_points = "%s yetenek puanı"
 quest_title = "Terfiler"

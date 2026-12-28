@@ -529,12 +529,8 @@ impl Db {
                         }
                     }
                     // Nor does it know another class's skill, or one whose points came back.
-                    let nodes = &data::get().tree.nodes;
-                    hero.skills.retain(|&(kind, _)| {
-                        nodes.iter().position(|n| n.kind == data::NodeKind::Skill(kind)).is_none_or(|i| {
-                            rules::tree::open_to(hero.profession, i) && had.rank(i) <= hero.tree.rank(i)
-                        })
-                    });
+                    let (tree, profession) = (&hero.tree, hero.profession);
+                    hero.skills.retain(|&(kind, _)| tree.keeps(&had, profession, kind));
                     Ok(hero)
                 },
             )

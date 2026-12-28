@@ -963,6 +963,19 @@ pub fn base(id: u32) -> u32 {
     }
 }
 
+/// The ultimates' one wait, among the skills' own by magic type and the potions' 1 and 2.
+const ULTIMATE: u32 = 3;
+
+/// What skill `id` waits under: the ultimates, all on R, wait together, so that a hero with two
+/// has to choose.
+pub fn wait(id: u32) -> u32 {
+    const R: Option<usize> = Some(3);
+    match base(id) {
+        id if data::get().skill_of(id).is_some_and(|s| s.key == R) => ULTIMATE,
+        id => id,
+    }
+}
+
 /// What skill `id` becomes during an ultimate.
 pub fn form(id: u32, epic: Option<u32>) -> u32 {
     match base(id) {

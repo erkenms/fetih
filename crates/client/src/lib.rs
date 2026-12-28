@@ -2213,14 +2213,14 @@ impl Game {
 
     /// When a spell, or a potion's kind, may be used again.
     fn ready_at(&self, id: u32) -> f64 {
-        self.cooldowns.get(&skill::base(id)).copied().unwrap_or(0.0)
+        self.cooldowns.get(&skill::wait(id)).copied().unwrap_or(0.0)
     }
 
     /// Holds the hero for `root` ms for spell `id`, cast at `now`, and starts its cooldown.
     fn cast_done(&mut self, id: u32, root: f64, cooldown: f64, now: f64) {
         let sort = self.ui.magics.get(&id).map_or(0, |magic| magic.sort);
         self.chanted(now, sort, root);
-        let id = skill::base(id);
+        let id = skill::wait(id);
         self.cooldowns.insert(id, now + cooldown);
         self.ui.cast(id, now, self.next_cast.max(now + cooldown));
     }

@@ -5,11 +5,12 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 ## 2026-12-28: The fire taoist's six keys
 
 - Fire now plays with six keys: Thunder, Tornado, FlameStep, HeavenBlade or Volcano, FireofHell, FireMeteor. T is empty for fire.
-- FireCircle is gone: it was FireofHell once more. Pervade and Invisibility belong to the young: who becomes a fire taoist gets their points back in the same moment, and the master says so. A fire taoist from before finds them back at login.
-- Volcano leaves a flame too. Nobody had a reason to take it before; now R asks whether to feed or to eat. It strikes with half at once, so a bandit falls to it a second later than before.
+- FireCircle is gone: it was FireofHell once more. Pervade and Invisibility belong to the young: who becomes a fire taoist gets their points back in the same moment, and the master says so. Water keeps both, with Pervade on W. A fire taoist from before finds them back at login.
+- Volcano leaves a flame too. Nobody had a reason to take it before; now R asks whether to feed or to eat. The review found that she could do both, a click apart. So all ultimates of a hero now wait together, in every class. It strikes with half at once, so a bandit falls to it a second later than before.
 - A level 40 fire taoist alone at a bandit camp, one try each: Volcano alone felled 4 before and 6 now, for its flames leap on. One round of W, Q, D and FireMeteor felled 4, before and now; with Volcano first, 6 both times.
 - A fault mended: on big monsters the flames burned inside the body and could not be seen, so nobody could count them on a king.
-- Not checked: HeavenBlade, FlameStep on its new key, high levels, a person.
+- The review, at level 40 for 20 seconds: FireofHell alone felled 5, the keys in turn about 14. No key wins alone.
+- Not checked: a king of her level, the pirate's two ultimates in play, a person.
 
 ## 2026-12-28: The saddle thief in Tiger Cave
 

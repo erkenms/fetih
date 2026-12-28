@@ -189,6 +189,14 @@ impl Tree {
         }
     }
 
+    /// Whether a hero of `profession` still knows skill `kind` now that its tree is this and not
+    /// `had`.
+    pub fn keeps(&self, had: &Tree, profession: u8, kind: u32) -> bool {
+        (0..tree().nodes.len())
+            .find(|&i| skill_of(i) == Some(kind))
+            .is_none_or(|i| open_to(profession, i) && had.rank(i) <= self.rank(i))
+    }
+
     /// What of it is open to `profession` and joins its start.
     fn rooted(&self, profession: u8) -> Tree {
         let t = tree();

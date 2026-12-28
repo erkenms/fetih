@@ -3247,12 +3247,8 @@ impl World {
         let tree = h.tree.joined(h.profession, h.level);
         let points = h.tree.spent() - tree.spent();
         if points > 0 {
-            let nodes = &data::get().tree.nodes;
             let mut skills = h.skills.clone();
-            skills.retain(|&(kind, _)| {
-                (nodes.iter().position(|n| n.kind == data::NodeKind::Skill(kind)))
-                    .is_none_or(|i| tree.rank(i) == h.tree.rank(i))
-            });
+            skills.retain(|&(kind, _)| tree.keeps(&h.tree, h.profession, kind));
             self.set_tree(id, tree, skills);
         }
         points

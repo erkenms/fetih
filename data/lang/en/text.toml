@@ -131,7 +131,7 @@ promote_choose = "I want to be a %s."
 promote_later = "Not yet."
 promote_done = "Congratulations! Your new rank: %s."
 promote_points = "You received %s skill points."
-promote_left = "The path leaves young spells behind: %s more points are back."
+promote_left = "Your path leaves some old spells behind: their %s points are back."
 
 # The captain who tells heroes what to hunt.
 guide_call = "You there! Are you new here? Come to me."
@@ -150,7 +150,7 @@ thief_dodges = "Missed! Are you afraid to come near?\nFrom there? Ha!"
 thieves_left = "Saddle bandits left: %s."
 thieves_over = "No more saddle bandits today."
 
-tree_returned = "The Skill Tree has changed. Your skill points are back: choose again."
+tree_returned = "The Skill Tree has changed. Points of skills you no longer have are back: choose again."
 # The Quest window: what a rank gives, and the way to its master.
 quest_points = "%s skill points"
 quest_title = "Promotions"

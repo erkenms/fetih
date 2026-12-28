@@ -3841,7 +3841,7 @@ impl Ui {
             pen.edged(&self.title, &secs, word_at, px, kit::BRASS, true);
             return;
         }
-        let Some(&(since, ready)) = self.casts.get(&id) else {
+        let Some(&(since, ready)) = self.casts.get(&rules::skill::wait(id)) else {
             return;
         };
         let corners = [Vec2::ZERO, Vec2::X, Vec2::ONE, Vec2::Y];

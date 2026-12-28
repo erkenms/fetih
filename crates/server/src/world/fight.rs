@@ -246,7 +246,7 @@ impl Fighter {
 
     /// Whether neither its last cast nor skill `id`'s own cooldown keeps it from casting it.
     fn ready(&self, id: u32, now: f64) -> bool {
-        now + SLACK_MS >= self.status.cooldown(base(id)).max(self.next_cast)
+        now + SLACK_MS >= self.status.cooldown(wait(id)).max(self.next_cast)
     }
 
     /// A spell cast at `now`, holding its caster for `root` ms.
@@ -470,10 +470,10 @@ impl Player {
 
     fn start_cooldown(&mut self, id: u32, s: &data::Skill, rank: &data::Rank, now: f64) {
         let least = if id == WHIRLWIND_KICK_ID { 1500.0 } else { 0.0 };
-        let wait = self.cooldown(rank.cooldown).max(least);
+        let ready = now + self.cooldown(rank.cooldown).max(least);
         self.fight
             .chanted(now, s.sort, root_ms(id, s.sort, s.represent, rank));
-        self.fight.status.cool(base(id), now + wait);
+        self.fight.status.cool(wait(id), ready);
     }
 
     /// Shadow Step waits from when its shadow is gone.

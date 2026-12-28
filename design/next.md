@@ -14,6 +14,7 @@ Each class page now says under "Want" how the class should play, with its six ke
 - Prove it alone against 7 bandits standing together, old beside new: seconds, life left, and frames. In a duel, check that the page's "answer to it" works.
 - Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew, or they fall away with it: PoisonStar holds ToxicFog, ScurvyBomb both pirate ultimates, FreezingArrow PoisonousArrows, Dispel Tide.
 - Water leaves Pervade and Invisibility behind, as fire does: `until` in `tree.toml`. It names one path now; water makes it both.
+- A fire taoist of level 40 has 137 points and all her skills at their last level cost 40: nobody has to choose. Look at it with every class.
 - Then the keys, the tree, the words of the skills, `class_info_…`, `class_about_…` and the page's "Now" table.
 - T goes from the game with the last class.
 
