@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: An empty key points to its skills
+
+- Clicking an empty slot now rings its skills in gold in the tree, using the same rings as search. The click replaces an old search, which could otherwise point to the wrong skill. A new search takes priority. Learning a skill for that slot clears the mark.
+- A new pirate saw both R choices at 1280×800 and 1024×768. Switched to Q and learned EagleEye. The bar filled, the rings cleared and 15 points became 14. Did not check every class or a manually panned view.
+
 ## 2026-12-28: See a skill's key before learning it
 
 - A new pirate could read the whole tree without finding which skill would fill Q. Hovering a skill now shows its shortcut beside its name. Skills that work by themselves keep just their name.
@@ -63,17 +68,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A shop buys gear from level 10 on back for a twentieth instead of a third. That is near what the old gear in a bag sold for before, so nobody gets rich overnight.
 - Not checked: how it feels, a person.
 
-## 2026-12-28: Company pays
-
-- A team shared a kill's experience and its cost, so hunting with a friend was never better than hunting alone. Now those who fight near each other each get more: 10% with one friend, 15, 20 and 25% with two, three and four. A line says so whenever somebody joins.
-- Who wants to hunt alone loses nothing. Old friends have a reason to call each other. A second account that only stands there brings nothing, even with monsters at it, and one that a script lets fight brings a tenth.
-- Played before and after with ninjas of 72 on a kill worth 890: alone 890 both times. Two who fight got 445 each, now 489. Three got 296, now 341. With one who only stands there 445 each, both times.
-- Who heals one who fights counts as fighting too. Read, not played.
-- Flowers, gifts and nobility were read through, not played: each hero has one free gift a day from level 50, and titles give no power. Nothing there needed a change.
-- Not checked: four and five heroes, a person.
-
 ## Older
 
+- 2026-12-28: Friends who fight together get 10 to 25% more experience. An idle teammate adds nothing.
 - 2026-12-28: A shot consumes a Black Spot. GaleBomb pulls enemies to a nearby keg without setting it off. ScurvyBomb retired.
 - 2026-12-28: Rewrote eighteen passive skills, clarified chances against players and corrected place names and Turkish terms.
 - 2026-12-28: Five wins earn the day's arena honor, only two per opponent count, and a call waits for ten seconds out of PvP.

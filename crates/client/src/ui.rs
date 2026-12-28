@@ -3574,8 +3574,14 @@ impl Ui {
         if listed.len() < 2 {
             self.chooser = None;
             // A hero with no spell there yet learns one in the tree.
-            if listed.is_empty() && self.tree.is_none() {
-                self.toggle_tree();
+            if listed.is_empty() {
+                self.tree_search.clear();
+                if self.tree.is_none() {
+                    self.toggle_tree();
+                }
+                if let Some(view) = &mut self.tree {
+                    view.slot = Some(k);
+                }
             }
             return;
         }

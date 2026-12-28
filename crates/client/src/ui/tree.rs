@@ -63,6 +63,7 @@ pub(super) struct TreeView {
     zoom: f32,
     /// What the search last went to.
     found: Option<usize>,
+    pub(super) slot: Option<usize>,
     /// The mouse and `look` when the stars were caught to drag.
     grab: Option<(Vec2, Vec2)>,
     /// Whether the sum of what it took shows.
@@ -286,6 +287,7 @@ impl Ui {
                 placed: false,
                 zoom: ZOOM.1,
                 found: None,
+                slot: None,
                 grab: None,
                 sums: false,
                 resetting: false,
@@ -357,6 +359,9 @@ impl Ui {
             view.grab = None;
         }
         view.look = view.look.clamp(Vec2::splat(-REACH), Vec2::splat(REACH));
+        if view.slot.is_some_and(|k| self.quick[k].is_some()) {
+            view.slot = None;
+        }
         self.tree = Some(view);
 
         let (at, window) = self.tree_frame();
@@ -495,7 +500,13 @@ impl Ui {
             let held = holds(i);
             let open = !held && t.can_raise(self.profession, self.level, i);
             let on_way = way.contains(&i);
-            let dim = if held || hover || on_way || found[i] {
+            let marked = match (view.slot, &n.kind) {
+                (Some(k), NodeKind::Skill(id)) if !finding => {
+                    open_to(i) && self.magics.get(id).is_some_and(|m| m.key == Some(k))
+                }
+                _ => found[i],
+            };
+            let dim = if held || hover || on_way || marked {
                 1.0
             } else if finding {
                 0.3
@@ -523,7 +534,7 @@ impl Ui {
                 );
             } else {
                 let outer = size.x * RING / 2.0;
-                if found[i] {
+                if marked {
                     let [r, gr, b, _] = FOUND;
                     let color = [r, gr, b, 0.45 + 0.35 * pulse];
                     Self::tree_glow(f, at, outer * 5.0, color, clip);
@@ -617,7 +628,7 @@ impl Ui {
                     let corner = corner + size * FRAME_OFF;
                     Self::tree_quad(f, &path, corner, size, uv, [rim, rim, rim, 1.0], clip);
                 }
-                if found[i] {
+                if marked {
                     let px = (outer / 40.0).clamp(0.5, 1.6);
                     let [r, g, b, _] = FOUND;
                     let ring = outer * 1.18;
