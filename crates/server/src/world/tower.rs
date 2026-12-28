@@ -120,7 +120,6 @@ impl World {
         ));
         let level = data::tower::level(floor);
         let exp = data::tower::exp(level);
-        let exp = rules::hunt::exp_for(p.hero.level, data::get().top_ground(), level, exp);
         if stronger {
             self.tell_near(id, Down::Rose(id));
         }
@@ -157,7 +156,9 @@ impl World {
     /// A new day opens more floors.
     pub(super) fn tick_tower(&mut self, now: f64) {
         let day = npc::day(now);
-        for id in self.heroes_where(|p| p.hero.tower.day < day) {
+        for id in self.heroes_where(|p| {
+            p.hero.level >= rules::tower::FROM_LEVEL && p.hero.tower.day < day
+        }) {
             let p = self.player(id);
             p.hero.tower.fill(day);
             p.dirty = true;

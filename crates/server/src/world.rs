@@ -181,6 +181,7 @@ impl Spawn {
     }
 }
 
+#[derive(Clone)]
 struct Map {
     width: i32,
     height: i32,
@@ -1090,12 +1091,14 @@ impl World {
 
     /// Map `id`, loaded and peopled with its monsters the first time it's asked for.
     fn map(&mut self, id: MapId) -> Option<&Map> {
-        if !self.maps.contains_key(&id) {
-            let own = id.copy_of().is_none();
+        if !self.maps.contains_key(&id) && id.copy_of().is_some() {
+            let map = self.map(id.original()).cloned();
+            self.maps.insert(id, map);
+        } else if !self.maps.contains_key(&id) {
             let map = match DMap::find(&self.vfs, &id.get().art) {
                 Ok((_, mut dmap)) => {
                     dmap.stamp_scenes(&self.vfs);
-                    Some(Map::new(&dmap, self.cells.get_mut(&id.original()).unwrap()))
+                    Some(Map::new(&dmap, self.cells.get_mut(&id).unwrap()))
                 }
                 Err(e) => {
                     eprintln!("map {id}: {e:#}");
@@ -1104,7 +1107,7 @@ impl World {
             };
             let loaded = map.is_some();
             self.maps.insert(id, map);
-            if loaded && own {
+            if loaded {
                 self.populate(id);
             }
         }
@@ -1444,7 +1447,9 @@ impl World {
         pool.fill(day);
         let hunts = pool.kills();
         self.saddles.get_mut(&account).unwrap().fill(day);
-        hero.tower.fill(day);
+        if hero.level >= rules::tower::FROM_LEVEL {
+            hero.tower.fill(day);
+        }
         if let Some(out) = Self::left_in_tower(hero.map) {
             (hero.map, hero.cell) = (out.map, out.at);
         }
@@ -2753,11 +2758,17 @@ impl World {
                 .map(|&id| {
                     let p = &self.players[&id];
                     let life = (p.hero.hp * 100).div_ceil(p.stats().max_hp.max(1));
+                    let here = data::Place {
+                        map: p.hero.map,
+                        at: p.hero.cell,
+                    };
+                    // Nobody finds a friend in the tower but by its keeper.
+                    let there = Self::left_in_tower(p.hero.map).unwrap_or(here);
                     net::TeamState {
                         id,
                         life: life.min(100) as u8,
-                        map: p.hero.map,
-                        cell: p.cell().to_array(),
+                        map: there.map,
+                        cell: there.at,
                     }
                 })
                 .collect();
@@ -4728,7 +4739,13 @@ impl World {
     }
 
     fn edited(&mut self, id: u32, edit: impl FnOnce(&mut Self) -> Result<()>) {
-        if let Err(e) = edit(self) {
+        // A hero's own room is only a copy: its map is edited from outside the tower.
+        let copy = self.players[&id].hero.map.copy_of().is_some();
+        let done = match copy {
+            true => Err(anyhow::anyhow!("This is a floor of the tower")),
+            false => edit(self),
+        };
+        if let Err(e) = done {
             self.players[&id].tell(Down::EditError(e.to_string()));
             // The editor shows an edit before it is made.
             self.players[&id].tell(self.editable(self.players[&id].hero.map));

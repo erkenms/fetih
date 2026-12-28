@@ -17,14 +17,15 @@ pub struct Tower {
     pub won: u32,
     /// How many more can be won.
     pub left: u32,
-    /// The day `left` was last filled; 0 for one never filled.
+    /// The day `left` was last filled; 0 for one that never came to `FROM_LEVEL`.
     pub day: i64,
 }
 
 impl Tower {
-    /// Adds what the days up to `day` bring.
+    /// Adds what the days up to `day` bring; the first time, one day's.
     pub fn fill(&mut self, day: i64) {
-        let days = (day - self.day).clamp(0, i64::from(MOST / DAILY)) as u32;
+        let since = if self.day == 0 { day - 1 } else { self.day };
+        let days = (day - since).clamp(0, i64::from(MOST / DAILY)) as u32;
         self.left = (self.left + days * DAILY).min(MOST);
         self.day = self.day.max(day);
     }

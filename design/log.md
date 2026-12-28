@@ -10,6 +10,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The floor stands in the status window and in the one that shows a hero's equipment. The keeper names the ten highest.
 - Played with trojan, archer and fire taoist in shop gear of level 40 to 46, once or twice a floor and without potions. In the end all three won every floor. The archer needed two tries for floors 18 and 21, and ends floor 7 with almost no life, even after three enemies were taken from it. Common floors take 12 to 80 seconds of fighting, kings 30 to 80.
 - Two faults of the first try: the king of floor 10 put three marks over one another and felled the trojan in 7 seconds, so kings have fewer and slower blows; and in three mazes the third hall was up to 220 cells away round a wall, now at most 60.
+- The review found four things, now mended: a hero who asked for a floor again and again made the server read the maze from disk each time; a game master could edit a room as if it were the world; teammates in two rooms saw each other's dots; and a new hero had nine floors at once. It played the arena from inside the tower: both heroes come back beside the keeper.
 - Not checked: a person, so nobody knows whether floor 9 bores; ten days in a row; the four other classes; an archer in the air.
 
 ## 2026-12-28: Ape City, and ways that go round monsters
