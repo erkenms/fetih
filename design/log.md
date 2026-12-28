@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Company pays
+
+- A team shared a kill's experience and its cost, so hunting with a friend was never better than hunting alone. Now those who fight near each other each get more: 10% with one friend, 15, 20 and 25% with two, three and four. A line says so whenever somebody joins.
+- Who wants to hunt alone loses nothing. Old friends have a reason to call each other. A second account that only stands there brings nothing, and one that a script lets fight brings a tenth.
+- Played before and after with ninjas of 72 on a kill worth 890: alone 890 both times. Two who fight got 445 each, now 489. Three got 296, now 341. With one who only stands there 445 each, both times.
+- Flowers, gifts and nobility were read through, not played: each hero has one free gift a day from level 50, and titles give no power. Nothing there needed a change.
+- Not checked: four and five heroes, a person.
+
 ## 2026-12-28: The pirate prepares, then shoots
 
 - A Black Spot let EagleEye fire without a wait for 8 to 12 seconds, so one key won. Now a shot uses the spot up: one spot, one free shot. Kraken's Revenge on three enemies gives three.
@@ -74,16 +82,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The review broke the first try: a jump of 16 cells cut one cell beside its start gave all its time back, so a script glided 30 cells a second. Now what is given back is by the ground covered, and the same script makes 15, less what it saved.
 - Not checked: our own client on a bad line.
 
-## 2026-12-28: The trojan heals from BloodDebt and plays on six keys
-
-- BloodDebt now pays back part of the remembered HP as healing when it bursts: 20% of the HP lost during its 4 seconds for each enemy struck within 5 paces, up to the skill's share (50-90%). Paid among a camp it saves him; paid with nobody in range it deals nothing and heals nothing.
-- Hercules and TwilightDance move from T to D; SpiritHealing is gone from `skills.toml`, `tree.toml`, and both language files (it was BloodDebt without the risk). T is empty both normally and during SuperCyclone.
-- Played alone against 7 bandits (`old_stump`, level 40, Skilled preset): old trojan cleared in 11.2 s with 80% life left; new trojan cleared in 8.2 s with 89% life left on six keys (`Q`/`W`/`E`/`R`/`D`/`F`, `T` empty). Verified SuperCyclone switches `Q` to FatalCross and `D` to TwilightDance with `T` empty, and verified in a 1v1 PK duel that BloodDebt strikes an opponent who stays within 5 paces and heals the trojan.
-- The review verified normal and SuperCyclone hotbars, English and Turkish tooltips, camp and duel BloodDebt behavior (including no burst if the caster dies before 4 s), and caught an ungrammatical Turkish suffix in BloodDebt's tooltip (fixed).
-- Not checked in live play: opponent escaping > 5 paces before BloodDebt fires (0-target path verified in `pay_debt`), tower floors, a person.
-
 ## Older
 
+- 2026-12-28: The trojan plays with six keys; BloodDebt gives back 20% of the lost life for each enemy struck, up to 50-90%, and SpiritHealing is gone.
 - 2026-12-28: Keepers of one name show the levels of their gear overhead, as in Pathfinding.
 - 2026-12-28: A seller must stop vending before opening another's stall, for closing the neighbour's window shut down their own.
 - 2026-12-28: A bow does two thirds beside its enemy and all from 8 paces on, and for a second after a jump as if near; the archer plays with six keys, and marked blows reach her in the air.

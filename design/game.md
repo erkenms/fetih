@@ -54,6 +54,7 @@ The game does this now:
 - It belongs to the account, so more heroes do not mean more hunting.
 - **A team pays for a kill together.** Two friends who share its experience take half a kill each from their pools, so 300 kills' worth is the same day alone or with friends. A friend with an empty pool gets nothing and costs nothing; one below level 40 gets a share of low monsters and costs the others nothing.
 - The drops of a shared kill belong to one of those it paid, by chance, a new player too. So nobody hurries to strike last, and idle second accounts bring the killer no more meteors.
+- **Company pays.** Friends who fight side by side each get 10 to 25% more experience from a kill, by their number. A second account that only stands there brings nothing.
 - From level 40 the counter over the mana orb shows the kills that are left and falls with each one. The experience bar's tip says it at every level.
 - Kills are counted, not minutes. Who fights well is done sooner.
 
@@ -64,7 +65,7 @@ Weak:
 
 ### How long it takes
 
-Level 140 is about 90 million experience. From level 32 up every plain monster pays 850 to 920, its messenger a third more, its aide three times as much, so 300 kills give about 300,000 a day, and the kings that aides call some more: 260 to 300 days, near the length of the tower. Low levels go fast. When a change to monsters moves this much, move the experience back. What a monster pays (`exp`) and its life are two numbers from level 37 up: change one without the other. A monster far below the hero pays less, so tougher low camps are no road for the strong.
+Level 140 is about 90 million experience. From level 32 up every plain monster pays 850 to 920, its messenger a third more, its aide three times as much, so 300 kills give about 300,000 a day, and the kings that aides call some more: 260 to 300 days, near the length of the tower. Who always hunts with four friends needs a fifth less. Low levels go fast. When a change to monsters moves this much, move the experience back. What a monster pays (`exp`) and its life are two numbers from level 37 up: change one without the other. A monster far below the hero pays less, so tougher low camps are no road for the strong.
 
 ## Bots
 

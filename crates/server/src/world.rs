@@ -2465,6 +2465,14 @@ impl World {
             false => first,
         };
         let payers = paid.iter().filter(|(_, free)| !free).count() as u32;
+        // Company pays those who fight in it; a second account that only stands there does not.
+        let fights = |hero: u32| {
+            let p = &self.players[&hero];
+            let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
+            near && !p.dead() && now < p.fight.fights_until
+        };
+        let mates: Vec<u32> = team.map_or(Vec::new(), |leader| self.team_members(leader));
+        let mates: Vec<u32> = mates.into_iter().filter(|&hero| fights(hero)).collect();
         for &(hero, free) in &paid {
             // A low friend's share costs the others nothing.
             let n = if free { paid.len() as u32 } else { payers };
@@ -2484,7 +2492,11 @@ impl World {
                 p.inventory();
             }
             let exp = rules::hunt::exp_for(p.hero.level, top, level, exp);
-            self.earn(hero, u64::from(exp / n));
+            let more = match mates.contains(&hero) {
+                true => rules::hunt::company(mates.len()),
+                false => 0,
+            };
+            self.earn(hero, u64::from(exp * (100 + more) / 100 / n));
         }
         let (owner, _) = paid[self.below(paid.len() as u32) as usize];
         self.monster_loot(id, owner, now);
@@ -2972,6 +2984,9 @@ impl World {
                     }
                     self.arena_team_changed(leader);
                     self.send_team(leader);
+                    let more = rules::hunt::company(size + 1);
+                    let line = net::Line::new("team_company").with(net::Arg::Number(more));
+                    self.tell_heroes(self.team_members(leader), Down::Notice(line));
                 } else {
                     let request = Down::TeamRequest {
                         from: id,

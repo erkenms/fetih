@@ -83,7 +83,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | The arena | 2026-12-28 |
 | Team invitations | 2026-12-28 |
 | Marriage | 2026-12-28 |
-| Team hunting, gifts, nobility | never |
+| Team hunting, gifts, nobility | 2026-12-28 |
 | Steeds | 2026-12-28 |
 | Windows, buttons and keys | never |
 | Arrivals and effects | never |
