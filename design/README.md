@@ -51,7 +51,7 @@ The distance between Now and Want is the work.
 
 ## Iterate
 
-"Iterate" (or "ilerlet") means: make the game one step better, alone, from start to finish. Ask nobody. In a loop, begin again when a step is done, for as long as you are allowed. There is always a next step.
+"Iterate" means: make the game one step better, alone, from start to finish. Ask nobody. In a loop, begin again when a step is done, for as long as you are allowed. There is always a next step.
 
 Several agents may work at once in this repository, each in a worktree of its own. A branch is how you say "I have this one", and all worktrees see it at once. Make it before anything else, named by the key in brackets in `next.md` and without your own name:
 
