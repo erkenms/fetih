@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: A new weapon is worth saving for
+
+- A full set of gear cost near 3% of the silver that a hero earned meanwhile, so from level 10 on silver meant nothing. Now each piece costs a share of what the five levels before it bring: 7% for a weapon in one hand, 14% for two hands or a bow, 10% for armor, 5.5% for the rest. At level 50 a blade costs 40,000 instead of 5,920, at 100 350,000 instead of 45,000.
+- A newcomer notices little: the things for level 10 cost less than before, a whole set for level 15 costs 6,000 of near 30,000 earned. From level 20 on a new weapon is something to look forward to. Rich players still have what they had.
+- Worked out from what each ground pays and what each level needs, for every class from 1 to 121. No price falls as the level rises.
+- A shop buys back for a third. Gear bought before the release at the old price sells for more after it, so nobody should hear of the new prices before.
+- Not checked: how it feels, a person.
+
 ## 2026-12-28: Company pays
 
 - A team shared a kill's experience and its cost, so hunting with a friend was never better than hunting alone. Now those who fight near each other each get more: 10% with one friend, 15, 20 and 25% with two, three and four. A line says so whenever somebody joins.
@@ -74,16 +82,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Played before and after with two ninjas and trojans of level 80. A poisoned trojan signed in again: the poison was gone, now it is still there. A black name was struck to a third of its life and cut its line: a second later nobody saw it, now it was killed and woke in jail.
 - Not checked: a real client's way back in, a person.
 
-## 2026-12-28: Nobody jumps faster than a player
-
-- A changed client could jump three times as fast as ours: the server asked only 0.4 seconds for a jump that takes a player 1.3. In a fight nobody could hit or catch such a cheat. Now a jump costs its whole time in the air. A dash that breaks one off gives the rest back.
-- Who plays honestly notices nothing. Two of the longest jumps may still arrive at once, as after a short stop of the connection.
-- A script jumped 12 seconds, 16 cells each time. Asking every 0.42 s: 36 cells a second before, 14 now, no faster than our client (12) but for what it saved by standing. Jumps at our client's own pace, long, short, slanted and cut half way: never put back, before or now.
-- The review broke the first try: a jump of 16 cells cut one cell beside its start gave all its time back, so a script glided 30 cells a second. Now what is given back is by the ground covered, and the same script makes 15, less what it saved.
-- Not checked: our own client on a bad line.
-
 ## Older
 
+- 2026-12-28: A jump costs its whole time in the air, so a script can no longer cross the land three times as fast.
 - 2026-12-28: The trojan plays with six keys; BloodDebt gives back 20% of the lost life for each enemy struck, up to 50-90%, and SpiritHealing is gone.
 - 2026-12-28: Keepers of one name show the levels of their gear overhead, as in Pathfinding.
 - 2026-12-28: A seller must stop vending before opening another's stall, for closing the neighbour's window shut down their own.

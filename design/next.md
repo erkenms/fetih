@@ -34,9 +34,7 @@ The trojan is twice as quick in a camp as the archer and three times as quick as
 
 ## 4. What the shops sell (creative) [shops]
 
-Needs nothing else, so do it whenever the items above are taken. Go to every shop and keeper as a player and ask of each thing: would this person sell it here, does anybody want it, is it a step on a road or only one more line? Look at the whole road of gear, not at single things: 939 things in 22 shops, and all of it only costs silver. Remove, move and price again. Then write `systems/shops.md`: who sells what, and why.
-
-From about level 10 on silver means little. A dove pays 70, so a hero has near 3,800 by then, and a full set for level 10 or 15 costs less.
+`systems/shops.md` has the page, and gear has its prices. Left: what is weak there. First the blacksmith's window of 162 things, then a keeper whose goods are worth a look every day.
 
 ## 5. What a player waits for, and hears (creative) [waits-sounds]
 
