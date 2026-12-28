@@ -233,7 +233,7 @@ impl World {
         npc.context("no such NPC here")
     }
 
-    fn take_npc(&mut self, id: u32) -> Npc {
+    pub(super) fn take_npc(&mut self, id: u32) -> Npc {
         for p in self.players.values_mut() {
             if p.talking_npc == Some(id) {
                 Self::close_npc(&self.npcs, p);

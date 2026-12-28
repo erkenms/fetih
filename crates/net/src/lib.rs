@@ -27,6 +27,8 @@ pub struct Character {
     pub subclasses: Subclasses,
     #[serde(default)]
     pub tree: Tree,
+    #[serde(default)]
+    pub tower: Tower,
     pub worn: Vec<Option<Stack>>,
     pub alt: Vec<Option<Stack>>,
     pub alt_on: bool,
@@ -34,6 +36,16 @@ pub struct Character {
 pub use rules::gear::{BAG_SLOTS, WORN_SLOTS};
 /// Three seconds lying down and twenty as a ghost before a hero can revive.
 pub const REVIVE_MS: u32 = 23_000;
+/// In the tower one tries again soon.
+const TOWER_REVIVE_MS: u32 = 6_000;
+
+pub fn revive_ms(map: MapId) -> u32 {
+    match data::tower::is_room(map) {
+        true => TOWER_REVIVE_MS,
+        false => REVIVE_MS,
+    }
+}
+
 pub use rules::hero::MELEE_RANGE;
 
 pub use rules::arena::Mode as ArenaMode;
@@ -41,6 +53,7 @@ pub use rules::gear::{Gear, Spot};
 pub use rules::hero::{Look, Subclass, Subclasses};
 pub use rules::pk::{Infamy, Mode as PkMode};
 use rules::status::Status;
+pub use rules::tower::Tower;
 pub use rules::tree::Tree;
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
@@ -371,6 +384,10 @@ pub struct Hero {
     pub donated: u64,
     /// The day it last sent its free flower or kiss.
     pub gift_day: i64,
+    pub tower: Tower,
+    /// When it won its highest floor, in Unix seconds: of two on one floor the first is higher.
+    #[serde(skip)]
+    pub tower_at: u64,
     /// The map it came to the market from.
     #[serde(skip)]
     pub market_from: Option<MapId>,
@@ -1236,6 +1253,8 @@ pub struct PeerEquip {
     pub hair: u32,
     pub spouse: Option<String>,
     pub donated: u64,
+    /// The highest floor of the tower it won.
+    pub floor: u32,
     pub worn: Vec<Option<Stack>>,
     pub worn_pos: Vec<[u8; 2]>,
 }
@@ -1602,6 +1621,8 @@ pub enum Down {
     },
     /// How many more kills pay the account.
     Hunt(u32),
+    /// The hero won a floor of the tower.
+    Tower(Tower),
     /// Where the thief is, of whom only a glint is seen.
     Glint(Cell),
     /// A hero seen reached a new level.

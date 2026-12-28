@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use data::Gift;
 
 use crate::gear::{Gear, Inventory, dressed, is_arrow};
+use crate::tower::Tower;
 use crate::tree::{Gifts, Tree};
 
 pub const MELEE_RANGE: i32 = 1;
@@ -123,24 +124,26 @@ pub fn gifts<'a>(
     gifts
 }
 
-/// What a hero of `profession` at `level` wearing `worn` with `subclasses` and `tree` has.
+/// What a hero of `profession` at `level` wearing `worn` with `subclasses`, `tree` and `tower` has.
 pub fn stats<'a>(
     profession: Profession,
     level: u32,
     worn: impl IntoIterator<Item = &'a data::Item>,
     subclasses: &Subclasses,
     tree: &Tree,
+    tower: &Tower,
 ) -> Stats {
-    stats_and_gifts(profession, level, worn, subclasses, tree).0
+    stats_and_gifts(profession, level, worn, subclasses, tree, tower).0
 }
 
-/// Both [`stats`] and [`gifts`] in one pass over `worn`, `subclasses`, and `tree`.
+/// Both [`stats`] and [`gifts`] in one pass over `worn`, `subclasses`, `tree` and `tower`.
 pub fn stats_and_gifts<'a>(
     profession: Profession,
     level: u32,
     worn: impl IntoIterator<Item = &'a data::Item>,
     subclasses: &Subclasses,
     tree: &Tree,
+    tower: &Tower,
 ) -> (Stats, Gifts) {
     let mut stack = [None::<&'a data::Item>; crate::gear::WORN_SLOTS];
     let mut len = 0;
@@ -160,7 +163,9 @@ pub fn stats_and_gifts<'a>(
             .copied()
             .chain(extra.iter().copied())
     };
-    let gifts = gifts(subclasses, tree, items());
+    let mut gifts = gifts(subclasses, tree, items());
+    gifts[Gift::MaxLife] += tower.power() as i32 * 10;
+    gifts[Gift::Attack] += tower.power() as i32;
     let gift = |g| i64::from(gifts[g]);
     let lvl = level.saturating_sub(1);
     let mana_scale = match profession.0 {
@@ -441,7 +446,7 @@ mod tests {
             let l2 = l1 + rng.range(0, 10) as u32;
             let bare = |level| {
                 let none = std::iter::empty();
-                stats(p, level, none, &Subclasses::default(), &Tree::default())
+                stats(p, level, none, &Subclasses::default(), &Tree::default(), &Tower::default())
             };
             let (s1, s2) = (bare(l1), bare(l2));
             assert!(

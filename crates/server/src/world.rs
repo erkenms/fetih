@@ -30,6 +30,7 @@ mod grid;
 mod guard;
 mod sense;
 mod thief;
+mod tower;
 use crate::npc::{self, Npc, Reply};
 use grid::{Blocks, Held, IdMap, IdSet};
 
@@ -1090,10 +1091,11 @@ impl World {
     /// Map `id`, loaded and peopled with its monsters the first time it's asked for.
     fn map(&mut self, id: MapId) -> Option<&Map> {
         if !self.maps.contains_key(&id) {
+            let own = id.copy_of().is_none();
             let map = match DMap::find(&self.vfs, &id.get().art) {
                 Ok((_, mut dmap)) => {
                     dmap.stamp_scenes(&self.vfs);
-                    Some(Map::new(&dmap, self.cells.get_mut(&id).unwrap()))
+                    Some(Map::new(&dmap, self.cells.get_mut(&id.original()).unwrap()))
                 }
                 Err(e) => {
                     eprintln!("map {id}: {e:#}");
@@ -1102,7 +1104,7 @@ impl World {
             };
             let loaded = map.is_some();
             self.maps.insert(id, map);
-            if loaded {
+            if loaded && own {
                 self.populate(id);
             }
         }
@@ -1442,6 +1444,10 @@ impl World {
         pool.fill(day);
         let hunts = pool.kills();
         self.saddles.get_mut(&account).unwrap().fill(day);
+        hero.tower.fill(day);
+        if let Some(out) = Self::left_in_tower(hero.map) {
+            (hero.map, hero.cell) = (out.map, out.at);
+        }
         // The server stopped in the middle of its match, which costs it nothing.
         let fought = Self::left_in_arena(&hero);
         // It may have left in flight.
@@ -1636,6 +1642,7 @@ impl World {
         self.tell_watchers(conn, Down::Gone(conn));
         let mut p = self.players.remove(&conn).expect("checked above");
         self.player_blocks.remove(conn, p.hero.map, p.cell());
+        self.clear_room(p.hero.map);
         p.disconnect();
         for q in p.heroes {
             if let Some(q) = self.players.get_mut(&q) {
@@ -1872,6 +1879,7 @@ impl World {
         self.tick_broadcasts(now);
         self.tick_gifts(now);
         self.tick_hunts(now);
+        self.tick_tower(now);
         self.tick_thieves(now);
         self.tick_arena(now);
         self.tick_teams(now);
@@ -3140,6 +3148,9 @@ impl World {
         }
         self.refresh(id);
         if old_map != map {
+            if old_map.copy_of() == Some(id) {
+                self.clear_room(old_map);
+            }
             self.enters_cave(id);
         }
     }
@@ -3174,6 +3185,9 @@ impl World {
                 let items = self.npcs[&npc_id].shop.clone();
                 p.tell(Down::ShopOpen { npc: npc_id, items });
             }
+            Reply::Climb => self.climb(conn),
+            Reply::Highest => self.show_highest(conn, npc_id),
+            Reply::LeaveTower => self.leave_tower(conn),
             Reply::Saddle => self.change_saddle(conn, npc_id),
             Reply::Promote { to, item } => self.promote(conn, npc_id, to, item),
             Reply::Join(sub) => self.join_subclass(conn, npc_id, sub),
@@ -3996,8 +4010,13 @@ impl World {
                 }
                 if !p.dead()
                     || p.bout.is_some()
-                    || now < (p.hero.died_at + u64::from(net::REVIVE_MS)) as f64
+                    || now < (p.hero.died_at + u64::from(net::revive_ms(p.hero.map))) as f64
                 {
+                    return;
+                }
+                if p.hero.map.copy_of() == Some(conn) {
+                    self.climb(conn);
+                    self.rise(conn, now);
                     return;
                 }
                 let fallback = self.home();
@@ -4059,6 +4078,7 @@ impl World {
                     hair: q.hero.hair,
                     spouse: q.hero.spouse.clone(),
                     donated: q.hero.donated,
+                    floor: q.hero.tower.won,
                     worn,
                     worn_pos,
                 }));

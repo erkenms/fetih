@@ -460,7 +460,8 @@ impl Db {
             .query_row(
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
-                    subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day, market_from
+                    subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day, market_from,
+                    tower, tower_left, tower_day, tower_at
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -490,6 +491,12 @@ impl Db {
                         silver: r.get(9)?,
                         donated: r.get(23)?,
                         gift_day: r.get(28)?,
+                        tower: net::Tower {
+                            won: r.get(30)?,
+                            left: r.get(31)?,
+                            day: r.get(32)?,
+                        },
+                        tower_at: r.get(33)?,
                         market_from: net::MapId::by_key(&r.get::<_, String>(29)?),
                         died_at: r.get(10)?,
                         shackled_until: r.get(11)?,
@@ -622,12 +629,24 @@ impl Db {
         Ok(())
     }
 
+    /// The players' heroes highest in the tower, and their floors.
+    pub fn highest(&self) -> Result<Vec<(String, u32)>> {
+        let mut heroes = self.0.prepare_cached(
+            "SELECT h.name, h.tower FROM hero h JOIN account a ON h.account = a.id
+             WHERE h.tower > 0 AND a.role BETWEEN 1 AND 2
+             ORDER BY h.tower DESC, h.tower_at LIMIT 10",
+        )?;
+        let heroes = heroes.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(heroes.collect::<Result<_, _>>()?)
+    }
+
     fn write_hero(tx: &Transaction<'_>, hero: &net::Hero) -> Result<()> {
         let mut update = tx.prepare_cached(
             "UPDATE hero SET level = ?2, exp = ?3, map = ?4, x = ?5, y = ?6, hp = ?7, mp = ?8, silver = ?9,
                 died_at = ?10, shackled_until = ?26, protected_until = ?11, profession = ?12, skills = ?13,
                 pk_points = ?14, pk_mode = ?15, alt_on = ?16, subclasses = ?17,
-                study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25, market_from = ?27 WHERE name = ?1",
+                study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25, market_from = ?27,
+                tower = ?28, tower_left = ?29, tower_day = ?30, tower_at = ?31 WHERE name = ?1",
         )?;
         update.execute(params![
             hero.name,
@@ -656,7 +675,11 @@ impl Db {
             postcard::to_stdvec(&hero.last_booth)?,
             hero.gift_day,
             hero.shackled_until,
-            hero.market_from.map_or("", |map| map.key())
+            hero.market_from.map_or("", |map| map.key()),
+            hero.tower.won,
+            hero.tower.left,
+            hero.tower.day,
+            hero.tower_at
         ])?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {

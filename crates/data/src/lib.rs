@@ -12,12 +12,15 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-const FILES: [(&str, &str); 12] = [
+pub mod tower;
+
+const FILES: [(&str, &str); 13] = [
     ("maps.toml", include_str!("../../../data/maps.toml")),
     ("items.toml", include_str!("../../../data/items.toml")),
     ("gear.toml", include_str!("../../../data/gear.toml")),
     ("monsters.toml", include_str!("../../../data/monsters.toml")),
     ("spawns.toml", include_str!("../../../data/spawns.toml")),
+    ("tower.toml", include_str!("../../../data/tower.toml")),
     ("shops.toml", include_str!("../../../data/shops.toml")),
     ("npcs.toml", include_str!("../../../data/npcs.toml")),
     ("skills.toml", include_str!("../../../data/skills.toml")),
@@ -193,9 +196,10 @@ impl Words {
 
 pub type Cell = [i32; 2];
 
-/// A map, by its place in `maps.toml`; sent and stored by its key.
+/// A map, by its place in `maps.toml`, and which copy of it: 0 is the world's own, any other one
+/// hero's floor of the tower. Sent and stored by its key alone.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct MapId(u16);
+pub struct MapId(u16, u32);
 
 pub struct Map {
     pub key: String,
@@ -412,6 +416,11 @@ impl Monster {
         self.reach > 2
     }
 
+    /// Whether it is one of the tower's, made from another.
+    pub fn of_tower(&self) -> bool {
+        self.key.starts_with(tower::KEY)
+    }
+
     /// Bosses, guards, thieves and practice targets never get displaced or tele-landed behind.
     pub fn immovable(&self) -> bool {
         self.boss || self.guard || self.passive || self.thief
@@ -506,6 +515,8 @@ pub enum Job {
     Guides,
     /// Gives a steed for a saddle, and leads heroes to the thieves.
     Saddles,
+    /// Takes heroes into the tower.
+    Tower,
     Teleports(Teleporter),
 }
 
@@ -1648,6 +1659,8 @@ pub struct Data {
     by_key: HashMap<String, MapId>,
     pub monsters: HashMap<String, Monster>,
     pub spawns: Vec<Spawn>,
+    /// The first floor first.
+    pub tower: Vec<tower::Floor>,
     pub npcs: Vec<Npc>,
     /// Every item key, a grade's (`_v2`, `_refined`, …) too, to its number.
     pub items: HashMap<String, u32>,
@@ -1874,7 +1887,7 @@ impl Data {
         self.maps
             .iter()
             .enumerate()
-            .map(|(i, m)| (MapId(i as u16), m))
+            .map(|(i, m)| (MapId(i as u16, 0), m))
     }
 }
 
@@ -1885,6 +1898,20 @@ impl MapId {
 
     pub fn key(self) -> &'static str {
         &self.get().key
+    }
+
+    /// Hero `id`'s own copy of it.
+    pub fn copy_for(self, id: u32) -> Self {
+        Self(self.0, id)
+    }
+
+    /// Whose copy it is.
+    pub fn copy_of(self) -> Option<u32> {
+        (self.1 != 0).then_some(self.1)
+    }
+
+    pub fn original(self) -> Self {
+        Self(self.0, 0)
     }
 
     pub fn by_key(key: &str) -> Option<Self> {
@@ -2056,6 +2083,8 @@ struct RawNpc {
     guides: bool,
     #[serde(default)]
     saddles: bool,
+    #[serde(default)]
+    tower: bool,
     booth: Option<u32>,
     promotes: Option<String>,
     face: Option<u16>,
@@ -2122,7 +2151,7 @@ fn load(lang: Lang) -> Result<Data, String> {
         .maps
         .keys()
         .enumerate()
-        .map(|(i, k)| (k.clone(), MapId(i as u16)))
+        .map(|(i, k)| (k.clone(), MapId(i as u16, 0)))
         .collect();
     let map = |file: &str, key: &str| {
         by_key
@@ -2332,6 +2361,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             },
         );
     }
+    let tower = tower::load(&mut monsters, &map)?;
     let monster = |file: &str, key: &str| {
         monsters
             .contains_key(key)
@@ -2443,6 +2473,9 @@ fn load(lang: Lang) -> Result<Data, String> {
         if n.saddles {
             jobs.push(Job::Saddles);
         }
+        if n.tower {
+            jobs.push(Job::Tower);
+        }
         if n.bank {
             jobs.push(Job::Bank);
         }
@@ -2544,6 +2577,7 @@ fn load(lang: Lang) -> Result<Data, String> {
         by_key,
         monsters,
         spawns,
+        tower,
         npcs,
         items,
         item_types,

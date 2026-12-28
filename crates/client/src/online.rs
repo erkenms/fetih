@@ -1654,6 +1654,7 @@ impl Game {
             }
             Down::Status(status) => self.apply_status(&status.shifted(now), now),
             Down::Tree(tree) => self.hero.tree = tree,
+            Down::Tower(tower) => self.hero.tower = tower,
             Down::Skills(skills) => {
                 let skills = skills
                     .into_iter()

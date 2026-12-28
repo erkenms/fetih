@@ -20,6 +20,7 @@ pub struct PeerEquipView {
     name: String,
     profession: Profession,
     level: u32,
+    floor: u32,
     spouse: Option<String>,
     pub look: rules::hero::Look,
     pub inv: Inventory,
@@ -37,6 +38,7 @@ impl PeerEquipView {
             name: info.name,
             profession: Profession(info.profession),
             level: info.level,
+            floor: info.floor,
             spouse: info.spouse,
             look: rules::hero::look(&inv, info.body, info.hair),
             inv,
@@ -64,6 +66,7 @@ impl PeerEquipView {
             name: kind.name.clone(),
             profession: Profession(data.profession_named("warrior").unwrap().id),
             level: kind.level,
+            floor: 0,
             spouse: None,
             look: rules::hero::Look::monster(kind.look),
             inv,
@@ -139,7 +142,10 @@ impl Ui {
             return;
         };
         let name = view.name.clone();
-        let class = self.profession_name(view.profession);
+        let mut class = self.profession_name(view.profession).to_string();
+        if view.floor > 0 {
+            class = format!("{class}, {}", super::floor_name(view.floor));
+        }
         let level = view.level;
         let spouse = view.spouse.clone();
         let inv = view.inv;
@@ -154,7 +160,7 @@ impl Ui {
         let name_at = page + Vec2::new(1.0, 2.0);
         self.fitted(pen, &name, name_at, HEADER_W, PX, NAME_COLOR);
         let class_at = page + Vec2::new(1.0, 20.0);
-        self.fitted(pen, class, class_at, HEADER_W, PX, SUB_COLOR);
+        self.fitted(pen, &class, class_at, HEADER_W, PX, SUB_COLOR);
         for (i, &(gear, _)) in DOLL.iter().enumerate() {
             let item = inv.worn[gear as usize].map(|stack| {
                 let kept = worn_pos[gear as usize];

@@ -776,11 +776,17 @@ impl World {
         let Some(bout) = self.players.get_mut(&id).and_then(|p| p.bout.take()) else {
             return;
         };
+        // Its floor of the tower was given up.
+        let there = data::Place {
+            map: bout.map,
+            at: bout.cell,
+        };
+        let there = Self::left_in_tower(bout.map).unwrap_or(there);
         let cell = self
-            .open_cell(id, bout.map, IVec2::from_array(bout.cell), ARRIVAL)
+            .open_cell(id, there.map, IVec2::from_array(there.at), ARRIVAL)
             .to_array();
         let dead = self.players[&id].dead();
-        self.send_to(id, bout.map, cell);
+        self.send_to(id, there.map, cell);
         self.player(id).hero.market_from = bout.market_from;
         if dead {
             self.rise(id, now);

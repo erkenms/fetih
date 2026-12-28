@@ -2,7 +2,15 @@
 
 ## Now
 
-Nothing is built.
+The first thirty floors. `data/tower.toml` has them: the rooms, who stands in which hall, and the marked blows.
+
+- The TowerKeeper stands in the middle of Twin City (Pathfinding: Services). He says how many floors are left today, takes the hero to its next floor, and names the ten highest.
+- Each hero has its own copy of a room, one of seven mazes in turn. The keeper waits at the entrance. Two halls of enemies follow, sometimes three. When the last one falls the floor is won, and the keeper comes to the winner for the next one.
+- Who falls can rise after 6 seconds instead of 23, beside the keeper, and the floor begins anew. Who leaves, signs out or uses a scroll is back in Twin City, and the floor begins anew too.
+- Enemies are kinds of the world, made as strong as the floor's level. Killing them pays nothing: the floor pays, once.
+- Floors 1 to 9 show one trick each, 11 to 19 two, 21 to 29 two or three together and more enemies. Floors 10, 20 and 30 are the ghost king, the bandit king and the monkey king alone.
+- The ten blows: stone, fire, frost and venom fall under the hero; lance, hook, sweep and shove go straight ahead; the quake is all round (go out), the wave is a ring (go in).
+- A hero's floor stands in its status window, and in the window that shows its equipment to others.
 
 ## Want
 
@@ -14,7 +22,7 @@ Nothing is built.
 - **3 new floors a day.** Unused ones wait, up to 9. All thousand take about 11 months, for everybody.
 - A lost floor costs nothing: try again at once, as often as you like. The day's three are floors won, not tries.
 - A floor takes 1-3 minutes. Its fights use everything in `monsters.md`.
-- Every floor pays experience. Every 10th gives lasting power, bound to the hero: +10 life and +1 attack, or magic attack for a taoist. That is one step in three or four days, 1,000 life and 100 attack after a thousand floors. It is a first guess: a hero of level 140 has 2,385 life, so watch what it does to PK before anybody comes far.
+- Every floor pays experience. Every 10th gives lasting power, bound to the hero: +10 life, +1 attack and +1 magic attack. That is one step in three or four days, 1,000 life and 100 attack after a thousand floors. It is a first guess: a hero of level 140 has 2,385 life, so watch what it does to PK before anybody comes far.
 - It opens at level 40, with the daily hunt.
 - **A floor has a level, the hero does not matter:** floor F has monsters of level 40 + F / 10, so floor 1,000 is for level 140. Who starts late climbs the first floors easily, three a day like all.
 - A won floor pays as much as 10 plain monsters of its level, every tenth as much as 30. It takes nothing from the hunting pool.
@@ -33,4 +41,4 @@ New tricks come early, alone and easy; later floors mix them. A floor that stops
 
 ## Not decided
 
-How the later rooms look, and what the hundredth floors are.
+How the later rooms look, and what the hundredth floors are. The nine mazes look alike, so by floor 30 a player has seen what they have to show: the twists must come before the next floors.

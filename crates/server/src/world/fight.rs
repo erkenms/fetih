@@ -397,6 +397,7 @@ impl Fit {
             worn.worn_items(),
             &hero.subclasses,
             &hero.tree,
+            &hero.tower,
         );
         Self { stats, gifts, worn }
     }
@@ -1266,8 +1267,12 @@ impl World {
             if guard {
                 self.earn_pk(by, rules::pk::GUARD_POINTS, now);
             } else if !passive {
-                self.reward(id, by, now);
-                self.mourn(id, now);
+                if self.monsters[&id].map.copy_of().is_some() {
+                    self.floor_thins(by);
+                } else {
+                    self.reward(id, by, now);
+                    self.mourn(id, now);
+                }
             }
         }
         self.defy_guard(by, id, now);

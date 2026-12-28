@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 22;
+const SCHEMA: i64 = 23;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -30,6 +30,10 @@ const STEPS: &[&str] = &[
      ALTER TABLE account ADD COLUMN hunt_day INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE account ADD COLUMN saddles_left INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE account ADD COLUMN saddles_day INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE hero ADD COLUMN tower INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE hero ADD COLUMN tower_left INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE hero ADD COLUMN tower_day INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE hero ADD COLUMN tower_at INTEGER NOT NULL DEFAULT 0",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -169,7 +173,12 @@ CREATE TABLE hero (
     -- The map it came to the market from.
     market_from TEXT NOT NULL DEFAULT '',
     -- When it is deleted, its player having asked for that; 0 if not.
-    leaves INTEGER NOT NULL DEFAULT 0
+    leaves INTEGER NOT NULL DEFAULT 0,
+    -- rules::tower::Tower, its day counted as `present.day` is, and when it won its highest floor.
+    tower INTEGER NOT NULL DEFAULT 0,
+    tower_left INTEGER NOT NULL DEFAULT 0,
+    tower_day INTEGER NOT NULL DEFAULT 0,
+    tower_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE item (
     hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,

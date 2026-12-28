@@ -57,6 +57,7 @@ impl Page {
         let mut hero = Hero::unplaced(Profession(ch.profession), ch.level);
         hero.subclasses = ch.subclasses.clone();
         hero.tree = ch.tree.clone();
+        hero.tower = ch.tower;
         ui.know_hero(hero.level, false, &hero.subclasses);
         // The slots show what it wears, of either set.
         ui.inv = Inventory {

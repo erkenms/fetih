@@ -1,0 +1,125 @@
+# The tower: a hero's own fights, floor after floor, each in a room of its own.
+#
+# `rooms` take turns from the first floor on. A hero comes in at `start`, beside the keeper; the
+# `halls` follow in the order one comes to them, the fourth farthest.
+#
+# `floors`, from the first: who stands in which hall. Floor F is level 40 + F / 10, and every
+# monster there is as strong for that level as it is out in the world for its own. Only a floor's
+# own `blows` are marked, by those they are given to; `life` and `strength` are in percent of a
+# plain monster's, for the strong one of every tenth floor.
+
+[blows]
+# From afar, under the hero.
+stone = { area = { circle = { radius = 2 } }, warn = 900, every = 4000, harm = 300 }
+fire = { area = { circle = { radius = 2 } }, warn = 1000, every = 7000, harm = 150, times = 4 }
+frost = { area = { circle = { radius = 3 } }, warn = 1100, every = 6000, harm = 150, does = { slow = 3 } }
+venom = { area = { circle = { radius = 2 } }, warn = 900, every = 8000, harm = 80, does = { poison = { share = 6, times = 5 } } }
+# Straight ahead.
+lance = { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7000, harm = 60, does = { stun = 2 } }
+hook = { area = { line = { length = 11, width = 1.5 } }, warn = 900, every = 7000, harm = 60, does = { pull = 9 } }
+sweep = { area = { fan = { reach = 4, half = 60 } }, warn = 900, every = 5000, harm = 300 }
+shove = { area = { fan = { reach = 4, half = 60 } }, warn = 900, every = 6000, harm = 200, does = { push = 5 } }
+# All round it: away from the first, and in to the second.
+quake = { area = { circle = { radius = 4 } }, warn = 1200, every = 9000, harm = 350 }
+wave = { area = { ring = { inner = 2, outer = 7 } }, warn = 1200, every = 9000, harm = 350 }
+
+[[rooms]]
+map = "maze_4"
+start = [102, 46]
+halls = [[132, 78], [156, 88], [158, 118], [138, 136]]
+
+[[rooms]]
+map = "maze_9"
+start = [100, 52]
+halls = [[128, 80], [112, 106], [122, 128], [166, 134]]
+
+[[rooms]]
+map = "maze_3"
+start = [140, 62]
+halls = [[160, 96], [128, 108], [128, 134], [160, 162]]
+
+[[rooms]]
+map = "maze_8"
+start = [100, 52]
+halls = [[134, 80], [112, 98], [108, 146], [142, 170]]
+
+[[rooms]]
+map = "maze_5"
+start = [102, 46]
+halls = [[132, 76], [156, 88], [140, 116], [114, 180]]
+
+[[rooms]]
+map = "maze_7"
+start = [128, 68]
+halls = [[164, 92], [188, 112], [158, 154], [178, 202]]
+
+[[rooms]]
+map = "maze_2"
+start = [140, 62]
+halls = [[160, 96], [128, 134], [144, 154], [206, 184]]
+
+# One trick a floor.
+[[floors]]
+foes = [{ monster = "ratling", amount = 4, hall = 1 }, { monster = "ratling", amount = 5, hall = 2 }]
+[[floors]]
+foes = [{ monster = "ratling", amount = 4, hall = 1 }, { monster = "ratling_messenger", amount = 2, hall = 2, blows = ["stone"] }, { monster = "ratling", amount = 3, hall = 2 }]
+[[floors]]
+foes = [{ monster = "bandit", amount = 3, hall = 1, blows = ["lance"] }, { monster = "bandit", amount = 4, hall = 2, blows = ["lance"] }]
+[[floors]]
+foes = [{ monster = "fire_spirit", amount = 4, hall = 1 }, { monster = "fire_spirit_elite", amount = 1, hall = 2, blows = ["fire"] }, { monster = "fire_spirit", amount = 3, hall = 2 }]
+[[floors]]
+foes = [{ monster = "giant_ape", amount = 3, hall = 1, blows = ["shove"] }, { monster = "giant_ape", amount = 4, hall = 2, blows = ["shove"] }]
+[[floors]]
+foes = [{ monster = "winged_snake", amount = 5, hall = 1 }, { monster = "winged_snake_messenger", amount = 2, hall = 2, blows = ["venom"] }, { monster = "winged_snake", amount = 4, hall = 2 }]
+[[floors]]
+foes = [{ monster = "macaque", amount = 4, hall = 1 }, { monster = "macaque_elite", amount = 1, hall = 2, blows = ["quake"] }, { monster = "macaque", amount = 4, hall = 2 }]
+[[floors]]
+foes = [{ monster = "poltergeist", amount = 5, hall = 1 }, { monster = "human_messenger", amount = 2, hall = 2, blows = ["frost"] }, { monster = "poltergeist", amount = 4, hall = 2 }]
+[[floors]]
+foes = [{ monster = "snakeman", amount = 4, hall = 1 }, { monster = "snakeman_elite", amount = 1, hall = 2, blows = ["wave"] }, { monster = "snakeman", amount = 3, hall = 2 }]
+[[floors]]
+foes = [{ monster = "ghost_king", amount = 1, hall = 2, life = 900, strength = 110, blows = ["quake", "wave"] }]
+
+# Two.
+[[floors]]
+foes = [{ monster = "bandit", amount = 3, hall = 1, blows = ["lance"] }, { monster = "bandit_messenger", amount = 2, hall = 2, blows = ["fire"] }, { monster = "bandit", amount = 3, hall = 2, blows = ["lance"] }]
+[[floors]]
+foes = [{ monster = "ratling", amount = 5, hall = 1 }, { monster = "fire_rat", amount = 2, hall = 2, blows = ["sweep"] }, { monster = "ratling", amount = 4, hall = 3 }]
+[[floors]]
+foes = [{ monster = "macaque", amount = 4, hall = 1 }, { monster = "macaque_messenger", amount = 2, hall = 2, blows = ["frost"] }, { monster = "macaque_elite", amount = 1, hall = 2, blows = ["quake"] }]
+[[floors]]
+foes = [{ monster = "hill_monster", amount = 3, hall = 1, blows = ["hook"] }, { monster = "hill_monster", amount = 3, hall = 2, blows = ["hook"] }, { monster = "fire_spirit_elite", amount = 1, hall = 2, blows = ["quake"] }]
+[[floors]]
+foes = [{ monster = "winged_snake", amount = 6, hall = 1 }, { monster = "winged_snake_messenger", amount = 3, hall = 2, blows = ["venom"] }, { monster = "winged_snake_elite", amount = 2, hall = 2, blows = ["sweep"] }]
+[[floors]]
+foes = [{ monster = "giant_ape", amount = 3, hall = 1, blows = ["shove"] }, { monster = "giant_ape_messenger", amount = 3, hall = 2, blows = ["stone"] }, { monster = "giant_ape", amount = 3, hall = 2, blows = ["shove"] }]
+[[floors]]
+foes = [{ monster = "heavy_ghost", amount = 3, hall = 1, blows = ["sweep"] }, { monster = "human_messenger", amount = 3, hall = 2, blows = ["frost"] }, { monster = "poltergeist", amount = 5, hall = 2 }]
+[[floors]]
+foes = [{ monster = "thunder_ape", amount = 4, hall = 1 }, { monster = "thunder_ape_elite", amount = 1, hall = 2, blows = ["wave"] }, { monster = "thunder_ape_elite", amount = 1, hall = 3, blows = ["quake"] }]
+[[floors]]
+foes = [{ monster = "snakeman", amount = 4, hall = 1, blows = ["hook"] }, { monster = "snakeman_messenger", amount = 2, hall = 2, blows = ["venom"] }, { monster = "snakeman", amount = 4, hall = 2 }]
+[[floors]]
+foes = [{ monster = "bandit_king", amount = 1, hall = 2, life = 1100, strength = 115, blows = ["lance", "sweep", "fire"] }]
+
+# Two together, and more of them.
+[[floors]]
+foes = [{ monster = "sand_monster", amount = 4, hall = 1, blows = ["hook"] }, { monster = "sand_monster_elite", amount = 1, hall = 2, blows = ["quake"] }, { monster = "sand_monster", amount = 4, hall = 2, blows = ["hook"] }]
+[[floors]]
+foes = [{ monster = "bandit", amount = 4, hall = 1, blows = ["lance"] }, { monster = "bandit_elite", amount = 1, hall = 2, blows = ["lance", "shove"] }, { monster = "bandit_messenger", amount = 2, hall = 2, blows = ["stone"] }]
+[[floors]]
+foes = [{ monster = "macaque", amount = 6, hall = 1 }, { monster = "macaque_elite", amount = 2, hall = 2, blows = ["wave"] }, { monster = "macaque_messenger", amount = 2, hall = 3, blows = ["fire"] }]
+[[floors]]
+foes = [{ monster = "blade_ghost", amount = 3, hall = 1, blows = ["sweep"] }, { monster = "blade_ghost", amount = 3, hall = 2, blows = ["sweep"] }, { monster = "human_messenger", amount = 3, hall = 2, blows = ["frost"] }]
+[[floors]]
+foes = [{ monster = "fire_spirit", amount = 5, hall = 1 }, { monster = "fire_spirit_elite", amount = 2, hall = 2, blows = ["fire", "sweep"] }]
+[[floors]]
+foes = [{ monster = "rock_monster", amount = 4, hall = 1, blows = ["quake"] }, { monster = "rock_monster", amount = 4, hall = 2, blows = ["quake"] }]
+[[floors]]
+foes = [{ monster = "winged_snake", amount = 6, hall = 1 }, { monster = "winged_snake_messenger", amount = 3, hall = 2, blows = ["venom"] }, { monster = "hill_monster", amount = 4, hall = 2, blows = ["hook"] }]
+[[floors]]
+foes = [{ monster = "thunder_ape", amount = 4, hall = 1, blows = ["shove"] }, { monster = "thunder_ape_messenger", amount = 3, hall = 2, blows = ["fire"] }, { monster = "thunder_ape", amount = 3, hall = 2, blows = ["shove"] }]
+[[floors]]
+foes = [{ monster = "robber", amount = 3, hall = 1, blows = ["lance"] }, { monster = "robber_elite", amount = 1, hall = 2, blows = ["lance", "wave"] }, { monster = "robber_messenger", amount = 2, hall = 2, blows = ["stone"] }]
+[[floors]]
+foes = [{ monster = "monkey_king", amount = 1, hall = 2, life = 1300, strength = 120, blows = ["quake", "wave", "hook"] }]

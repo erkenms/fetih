@@ -460,7 +460,9 @@ fn pair_text(at: [i32; 2]) -> String {
 
 /// Every monster, weakest first.
 fn monster_kinds() -> Vec<&'static data::Monster> {
-    let mut kinds: Vec<_> = data::get().monsters.values().collect();
+    let mut kinds: Vec<_> = (data::get().monsters.values())
+        .filter(|m| !m.of_tower())
+        .collect();
     kinds.sort_by_key(|m| (m.level, m.key.as_str()));
     kinds
 }

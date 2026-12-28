@@ -138,6 +138,11 @@ const DOLL: [(Gear, [f32; 4]); net::WORN_SLOTS] = [
     (Gear::Garment, [79.0, 387.0, 1.0, 1.0]),
 ];
 
+/// A floor of the tower, as the player reads it.
+fn floor_name(floor: u32) -> String {
+    data::text("tower_floor").replace("%s", &floor.to_string())
+}
+
 fn percent(value: f32) -> String {
     data::percent(format!("{value:.1}"))
 }
@@ -6167,6 +6172,10 @@ impl Ui {
             exp_percent(hero)
         };
         let pk = hero.infamy.points.to_string();
+        let floor = match hero.tower.won {
+            0 => "—".to_string(),
+            won => floor_name(won),
+        };
         let lines = [
             ("role_name", hero.name.as_str()),
             ("role_level", &level),
@@ -6175,9 +6184,10 @@ impl Ui {
             ("role_pk", &pk),
             ("role_spouse", hero.spouse.as_deref().unwrap_or("—")),
             ("role_title", self.nobility.title(hero.body <= 2)),
+            ("role_tower", &floor),
         ];
         for (i, (label, value)) in lines.into_iter().enumerate() {
-            let at = at + Vec2::new(12.0, 14.0 + i as f32 * 30.0);
+            let at = at + Vec2::new(12.0, 14.0 + i as f32 * 26.0);
             kit::line(pen, &self.font, at, right, data::text(label), value);
         }
         // Where the attribute points were: the passive tree's.

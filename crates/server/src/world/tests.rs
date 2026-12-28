@@ -2479,7 +2479,7 @@ fn black_names_rise_in_jail_where_nobody_cares_and_the_warden_frees_the_reformed
     world.relocate(1, jail.map, jail.at);
     kill(&mut world, 2, 1);
     assert!(world.players[&1].dead());
-    world.player(1).hero.died_at -= u64::from(net::REVIVE_MS) + 5000;
+    world.player(1).hero.died_at -= u64::from(net::revive_ms(world.player(1).hero.map)) + 5000;
     world.handle(1, Up::Revive);
     assert!(!world.players[&1].dead() && world.players[&1].jailed());
     assert_eq!(world.hero(2).pk_points, BLACK);

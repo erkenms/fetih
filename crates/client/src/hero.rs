@@ -474,6 +474,7 @@ pub struct Hero {
     pub skills: Vec<Skill>,
     pub subclasses: net::Subclasses,
     pub tree: net::Tree,
+    pub tower: net::Tower,
     /// When it died; none while it lives.
     pub died: Option<f64>,
     /// Dead and walking as a ghost.
@@ -677,6 +678,7 @@ impl Hero {
             worn,
             &self.subclasses,
             &self.tree,
+            &self.tower,
         )
     }
 
@@ -1269,8 +1271,8 @@ impl Hero {
         self.act = Act::Stand { since: now };
     }
 
-    pub fn revive_ms(&self, now: f64) -> Option<u32> {
-        let left = self.died? + f64::from(net::REVIVE_MS) - now;
+    pub fn revive_ms(&self, map: net::MapId, now: f64) -> Option<u32> {
+        let left = self.died? + f64::from(net::revive_ms(map)) - now;
         self.ghost.then_some(left.max(0.0).ceil() as u32)
     }
 

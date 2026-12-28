@@ -12,6 +12,7 @@
 # - `sells`, a stock in shops.toml (a shop has no face);
 # - `guides`, tells heroes what to hunt and leads them there;
 # - `saddles`, gives a steed for a saddle and leads heroes to the thieves;
+# - `tower`, takes heroes into the tower (tower.toml);
 # - `promotes`, the class whose heroes it raises in rank (`promotions.toml`);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
 #   `fare` silver, and `leave` to say no; with `pk_below`, only for heroes with fewer PK points.
@@ -91,6 +92,13 @@ destinations = [
     { text = "to_market", map = "market", at = [211, 196] },
 ]
 leave = "passing_by"
+
+[tower_keeper]
+look = 39
+map = "twin_city"
+at = [322, 270]
+dir = 0
+tower = true
 
 [arena_guard]
 look = 26

@@ -96,6 +96,12 @@ pub enum Reply {
     Join(&'static data::Subclass),
     /// Takes a saddle and gives a steed.
     Saddle,
+    /// Takes the hero to its next floor of the tower.
+    Climb,
+    /// Tells who is highest in it.
+    Highest,
+    /// Takes the hero out of it.
+    LeaveTower,
     /// Shows the hero's client the way.
     Lead(net::Way),
     /// Makes the hero this profession, for one of `item`.
@@ -264,6 +270,7 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Promotes(class) => promote(class, hero, option),
         Job::Guides => guide(hero, option),
         Job::Saddles => saddles(hero, option),
+        Job::Tower => tower(hero, option),
         Job::Teleports(spec) => teleport(spec, hero, option),
     })
 }
@@ -446,6 +453,45 @@ fn saddles(hero: &Hero, option: u8) -> Reply {
             Reply::Show(dialog.option(2, "guide_lead").understood())
         }
     }
+}
+
+fn tower(hero: &Hero, option: u8) -> Reply {
+    let inside = hero.map.copy_of().is_some();
+    let next = hero.tower.won + 1;
+    let low = hero.level < rules::tower::FROM_LEVEL;
+    let top = next as usize > data::get().tower.len();
+    match option {
+        1 => return Reply::Climb,
+        2 => return Reply::Highest,
+        3 if inside => return Reply::LeaveTower,
+        _ => {}
+    }
+    let left = Line::new("tower_left").with(Arg::Number(hero.tower.left));
+    let mut dialog = DialogBuilder::new().text("tower_story");
+    dialog = match hero.tower.left {
+        _ if low => dialog.text(Line::new("tower_low").with(Arg::Number(rules::tower::FROM_LEVEL))),
+        _ if top => dialog.text("tower_top"),
+        0 => dialog.text("tower_tomorrow"),
+        _ => (dialog.text(left)).option(1, Line::new("tower_climb").with(Arg::Number(next))),
+    };
+    dialog = dialog.option(2, "tower_highest");
+    if inside {
+        dialog = dialog.option(3, "tower_leave");
+    }
+    Reply::Show(dialog.close("not_yet").build())
+}
+
+/// Who is highest in the tower, and on which floor.
+pub fn highest(heroes: Vec<(String, u32)>) -> NpcDialog {
+    let mut dialog = DialogBuilder::new();
+    if heroes.is_empty() {
+        dialog = dialog.text("tower_nobody");
+    }
+    for (place, (name, floor)) in (1..).zip(heroes) {
+        let line = Line::new("tower_place").with(Arg::Number(place));
+        dialog = dialog.text(line.with(Arg::Name(name)).with(Arg::Number(floor)));
+    }
+    dialog.understood()
 }
 
 fn guide(hero: &Hero, option: u8) -> Reply {

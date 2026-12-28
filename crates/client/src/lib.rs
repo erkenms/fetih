@@ -1033,6 +1033,7 @@ impl Game {
         let mut hero = Hero::new(&world, cell, profession, saved.level);
         hero.subclasses = saved.subclasses.clone();
         hero.tree = saved.tree.clone();
+        hero.tower = saved.tower;
         hero.body = saved.body;
         hero.face = saved.face;
         hero.hair = saved.hair;
@@ -1048,7 +1049,7 @@ impl Game {
         };
         if saved.died_at != 0 {
             let age = now_ms.saturating_sub(saved.died_at);
-            let age = age.min(u64::from(net::REVIVE_MS)) as f64;
+            let age = age.min(u64::from(net::revive_ms(saved.map))) as f64;
             hero.hp = 0;
             hero.mp = saved.mp.min(stats.max_mp);
             hero.die(-age);
@@ -6263,7 +6264,7 @@ impl Game {
             zoomnum::count_in(&self.effects, gfx, &mut self.hud_frame, at, left);
         }
         // The fallen are out until the match is over.
-        if let Some(left) = self.hero.revive_ms(now)
+        if let Some(left) = self.hero.revive_ms(self.world.id, now)
             && !self.ui.arena.fighting()
         {
             let left = left.max((self.status.shackled_until - now) as u32);
@@ -9546,6 +9547,8 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             alt_pos: Vec::new(),
             donated: 0,
             gift_day: 0,
+            tower: Default::default(),
+            tower_at: 0,
             market_from: None,
             bank: Default::default(),
             name: "Hero".into(),
@@ -10921,7 +10924,7 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
     game.update(1000.0);
     assert!(game.hero.dead() && !game.hero.ghost && game.target.is_none());
     assert!(!game.aim_spell(1000, game.monsters[0].pos, 1100.0));
-    assert_eq!(game.hero.revive_ms(1000.0), None);
+    assert_eq!(game.hero.revive_ms(game.world.id, 1000.0), None);
     let ghost = 1000.0 + hero::GHOST_MS;
     game.update(ghost);
     assert!(game.hero.ghost && game.model.look() == 98);
@@ -10938,7 +10941,7 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
     game.update(ghost + 16.0);
     assert_eq!(game.hero.jump_dest(), None);
     assert_eq!(game.hero.cell, from);
-    assert_eq!(game.hero.revive_ms(ghost), Some(20_000));
+    assert_eq!(game.hero.revive_ms(game.world.id, ghost), Some(20_000));
     game.hero
         .travel_to(game.world.cell_to_world(to), Travel::Leap);
     for i in 1..=15 {
@@ -10946,16 +10949,16 @@ fn the_dead_lie_three_seconds_then_walk_as_ghosts_and_rise_whole_twenty_seconds_
         assert_eq!(game.hero.jump_dest(), None);
     }
     assert_eq!((game.hero.cell - from).abs().max_element(), 1);
-    let ready = 1000.0 + f64::from(net::REVIVE_MS);
-    assert_eq!(game.hero.revive_ms(ready - 1.0), Some(1));
+    let ready = 1000.0 + f64::from(net::revive_ms(game.world.id));
+    assert_eq!(game.hero.revive_ms(game.world.id, ready - 1.0), Some(1));
     game.update(ready);
-    assert_eq!(game.hero.revive_ms(ready), Some(0));
+    assert_eq!(game.hero.revive_ms(game.world.id, ready), Some(0));
     game.hit(Hit::Revive, game.hero.pos, 25_000.0);
     // Where and when the dead rise is the server's to say.
     assert!(game.hero.dead());
     game.revive(25_000.0);
     let stats = game.hero.stats(game.ui.worn_items());
-    assert!(!game.hero.dead() && game.hero.revive_ms(25_000.0).is_none());
+    assert!(!game.hero.dead() && game.hero.revive_ms(game.world.id, 25_000.0).is_none());
     assert!(game.hero.hp == stats.max_hp && game.model.look() != 98);
 }
 

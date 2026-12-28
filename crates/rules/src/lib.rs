@@ -12,6 +12,7 @@ pub mod skill;
 pub mod status;
 pub mod steed;
 pub mod stroke;
+pub mod tower;
 pub mod tree;
 
 #[cfg(test)]
