@@ -293,6 +293,8 @@ const STARTER_POTIONS: u32 = 10;
 pub const POTION_PARTS: u32 = 10;
 pub const POTION_EVERY_MS: f64 = 500.0;
 pub const POTION_COOLDOWN_MS: f64 = 20_000.0;
+/// The most of a hero's life, in percent, that a potion gives while it fights another hero.
+pub const POTION_IN_DUEL: u32 = 30;
 
 /// What a potion's wait is kept under among the skills': those for life, and those for mana.
 pub fn potion_cooldown(id: u32) -> u32 {

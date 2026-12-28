@@ -50,6 +50,8 @@ const STUN_MS: f64 = 1500.0;
 const SLOW_MS: f64 = 3000.0;
 /// How long a hit, given or taken, keeps a hero in the fight.
 const FIGHT_MS: f64 = 10_000.0;
+/// Percent that heroes take off each other's blows, so a duel leaves time to answer.
+const AMONG_HEROES: u32 = 25;
 /// Once held by a skill, none may hold it again until this long after.
 const STEADY_MS: f64 = 3000.0;
 /// Chance in 100 that Lucky Time doubles a blow, or takes away one on its hero.
@@ -1660,6 +1662,7 @@ impl World {
         };
         let damage = reduce(damage, self.players[&by].fight.status.tamed(id, now));
         let damage = reduce(damage, self.players[&id].worn().blessing());
+        let damage = reduce(damage, AMONG_HEROES);
         self.take_blow(id, Target::Hero(by), damage, now);
         self.send_back(id, Target::Hero(by), damage, now);
         damage
@@ -4222,7 +4225,12 @@ impl World {
                 p.restore(life, mana);
             }
         }
-        let drunk = p.fight.tick_potions(now);
+        let mut drunk = p.fight.tick_potions(now);
+        if now < p.fight.duels_until || p.bout.is_some() {
+            use rules::gear::{POTION_IN_DUEL, POTION_PARTS};
+            let most = max.max_hp * POTION_IN_DUEL / 100 / POTION_PARTS;
+            drunk[0] = drunk[0].min(most.max(1));
+        }
         if drunk != [0, 0] {
             p.restore(drunk[0], drunk[1]);
         }

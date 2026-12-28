@@ -48,6 +48,8 @@ Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them
 
 A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 102 were played with trojan, archer and fire taoist, one to three times each: with their skills all live through 35 seconds, except a fire taoist of 42 at the fire spirits, who fell twice of two. The archer ends nearly dead at 62 and 77. The other classes, kings and bosses are not measured.
 
+Duels are measured too (`systems/fighting.md`). Left there: the archer, whom fire taoist and pirate beat in 5 to 6 seconds.
+
 Since the tree has half the points, every class of level 7 to 102 was played against three plain monsters at a time, with skills and passives: 20 to 90 kills a minute, but the two taoists only 4 to 30, with nothing but Thunder. The archer that stands still falls at 22: play one that keeps her distance, and look whether she needs help.
 
 ## 7. Pages before work (creative) [pages-TOPIC]

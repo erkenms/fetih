@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: A duel leaves time to answer
+
+- Ninja, trojan and fire taoist killed an equal who stood still in 6 to 7 seconds. That is no time to see what comes and answer it. Now heroes take a quarter off each other's blows and spells: the quickest classes need 7 to 9 seconds, warrior and monk 12. Monsters and hunting are as before.
+- One LifePotion gave a whole life back in 5 seconds, so who carried one won. In a fight with another hero, the arena too, a potion now gives at most 30% of a life, and its tip says so.
+- Measured with scripts at level 70: every class for 12 seconds on a hero that stands still, and each class against each before and after. A LifePotion drunk at 200 life ends at 1,365 alone and at 613 in a duel.
+- Not solved: fire taoist and pirate still beat an archer in 5 to 6 seconds. Not checked: persons, who move better than scripts.
+
 ## 2026-12-28: A new weapon is worth saving for
 
 - A full set of gear cost near 3% of the silver that a hero earned meanwhile, so from level 10 on silver meant nothing. Now each piece costs a share of what the five levels before it bring: 7% for a weapon in one hand, 14% for two hands or a bow, 10% for armor, 5.5% for the rest. At level 50 a blade costs 40,000 instead of 5,920, at 100 350,000 instead of 45,000. All of it together takes a quarter to two fifths, by class.
@@ -76,15 +83,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Played before and after: a trojan of 90 in Capture killed a red name; the name turned blue and got 10 points, now nothing. A white, a red and a black name of 70 stood by the road guards of Phoenix Castle for 21 seconds: the black one is in jail after 4 seconds, before it was let be. The two others stayed unhurt.
 - Not checked: a black name that fights the guards, a person.
 
-## 2026-12-28: Pulling the plug saves nobody
-
-- Whoever was losing to another hero could pull the plug and be gone. A black name escaped jail so. Now a hero stays in the world until 10 seconds after the last blow between it and another hero, as a blue name already stayed until it faded. Fights with monsters, in the arena and in jail let go at once.
-- A new connection also washed off poison, stuns and bleeding, and made the next blow ready. Now a hero comes back as it left: what was cast on it went on, and poison bites from where it stopped. Its own buffs stay too, so a short break of the line no longer costs an honest player the ultimate.
-- Played before and after with two ninjas and trojans of level 80. A poisoned trojan signed in again: the poison was gone, now it is still there. A black name was struck to a third of its life and cut its line: a second later nobody saw it, now it was killed and woke in jail.
-- Not checked: a real client's way back in, a person.
-
 ## Older
 
+- 2026-12-28: A hero stays in the world until 10 seconds after a blow between it and another hero, and comes back as it left, poison and all.
 - 2026-12-28: A jump costs its whole time in the air, so a script can no longer cross the land three times as fast.
 - 2026-12-28: The trojan plays with six keys; BloodDebt gives back 20% of the lost life for each enemy struck, up to 50-90%, and SpiritHealing is gone.
 - 2026-12-28: Keepers of one name show the levels of their gear overhead, as in Pathfinding.

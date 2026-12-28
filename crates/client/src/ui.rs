@@ -7341,6 +7341,10 @@ impl Ui {
                 lines.push((says(key, &data::number(value)), WHITE, gain));
             }
         }
+        if rules::gear::potion(item.id).is_some_and(|(hp, _)| hp > 0) {
+            let most = data::percent(rules::gear::POTION_IN_DUEL);
+            lines.push((says("tip_potion_duel", &most), WHITE, 0));
+        }
         const CYAN: [f32; 4] = [0.45, 0.85, 1.0, 1.0];
         let mut horse = |key, shown: String| lines.push((says(key, &shown), CYAN, 0));
         let id = item.id;
