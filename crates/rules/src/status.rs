@@ -126,7 +126,7 @@ pub struct Status {
     pub lasting: Vec<(u32, f64)>,
     /// Weapon family of the active ultimate.
     pub epic: Option<u32>,
-    /// Whom it was challenged by, how much less it hurts others, in percent, and until when.
+    /// Whom it was challenged by, how much less it hurts everybody, in percent, and until when.
     pub dared: Option<(u32, u32, f64)>,
     /// What `skill::buffs` left on it: the skill, its share in percent, until when.
     pub buffs: Vec<(u32, u32, f64)>,
@@ -215,7 +215,7 @@ fn on(t: Timed, now: f64) -> Option<u32> {
     t.filter(|&(_, until)| now < until).map(|(share, _)| share)
 }
 
-/// How much less one so `dared` hurts hero `id`, in percent.
+/// How much less one so `dared` hurts everybody, in percent.
 pub fn tamed(dared: Option<(u32, u32, f64)>, _id: u32, now: f64) -> u32 {
     dared
         .filter(|&(.., until)| now < until)

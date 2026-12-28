@@ -2,6 +2,15 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The warrior parries with ShieldBlock and gathers with Challenge
+
+- ShieldBlock is now a timed parry: any blow in its first half second is stopped whole. Against a monster's marked blow or a hero's skill, Dash comes off cooldown at once, lights up in brass, and stuns its target for 2 seconds; a plain blow is stopped without empowering Dash. Waiting past the half second lets skills land normally.
+- Challenge moves from T to D and calls all monsters within 8 paces at once, reducing their damage against everybody (the warrior included) by 40-80% for 4 seconds. Against players it stays on one target.
+- Roar moves from D to F, sharing F with ShieldWall (as Dash shares Q and ShieldBlock shares W); T is empty. With Perseverance, the warrior chooses before a fight which skill sits on each shared key.
+- Played alone in two 7-bandit camps (old_stump and west_shore): cleared all 7 in 15.6 s (57% life) with D/W/E/Q and 15.0 s (70% life) with E/Q. In 1v1 PK duels: a timed ShieldBlock stopped FastBlade whole (0 damage), reset Dash from cooldown with a brass outline, and the empowered Dash knocked back and stunned the attacker for 2 seconds; waiting 800 ms past the half second let FastBlade hit normally without lighting Dash.
+- The review verified plain-blow parry (0 damage, no Dash glow), skill parry with Dash cooldown reset and 2 s stun, AoE monster Challenge within 8 paces, single-target player Challenge (FastBlade dropped from 711 to 109 at rank 5), and caught three stale `hurt_hero` call sites in `tests.rs` (fixed).
+- Not checked: monster marked-blow parry in live camp play (verified in code), ShieldWall behind-the-wall counter in a duel, tower floors, a person.
+
 ## 2026-12-28: Trade requests end when the deal is off
 
 - A newcomer has 30 seconds to answer, like a team invitation. A regular trader can still take as long as needed to check the goods. A repeat cannot hold the question open forever.
@@ -85,18 +94,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The review found that a Pray which missed the fallen friend was spent on herself, two minutes long. Now it is refused. It also found that nobody could see the ward: a green ring now shows it. And Tide's water was three plates in a chain; now it is one long pool.
 - Not checked: a person, a whole team, a fight between teams, a match in the arena. At level 70 mana still runs out before a camp does.
 
-## 2026-12-28: Phoenix Castle, and the ways to all grounds
-
-- Looked at the seven keepers of Phoenix Castle, its gate, the way to Tiger Cave, the Pathfinding lists and the big map, some in Turkish. The city holds up: each keeper stands at a fitting place and opens the right window.
-- One bad fault, on all maps: Pathfinding ended 12 cells from the nearest monsters, and they see 15 to 24. Of four idle heroes in Phoenix Castle two died where they had been led, at the ratlings and the fire spirits, and one was bitten at the winged snakes. Now every way to a ground ends 30 cells before the first of its monsters, and the hero turns to them. Asked again, it leads on up to them.
-- With 24 cells one of twelve still died, at the giant apes: a messenger there sees 24 cells and hears a jump from farther. With 30 the hero stood unhurt at ten grounds on five maps.
-- The review found two faults in the first form. A new hero stopped before the pheasants came into view: shy animals now let him come to 12 cells, as before. And a long way could still end among other packs of the same kind, at three grounds: now the first pack counts, not the last.
-- What it costs: from 30 cells a small window does not show the monsters yet.
-- Still so: the way to the tomb bats leads through the robbers, who follow and kill an idle hero of level 102.
-- Not checked: a steed's way, what the shops sell (`next.md` has a step for it).
-
 ## Older
 
+- 2026-12-28: Phoenix Castle holds up; Pathfinding now stops 30 cells before hostile grounds (12 for shy animals) so idle heroes arrive unhurt.
 - 2026-12-28: Thirteen bandit camps by the black lake replaced 238 scattered bandits. Leaders cast nets before lightning and the camp returns 90 seconds after the last falls.
 - 2026-12-28: The monk kicks one enemy into others, frees nearby teammates with Serenity and shackles fallen heroes automatically.
 - 2026-12-28: Pathfinding leads to the keepers for Market, Arena and Jail. Tiger Cave has its own name and counts thieves before greeting the hero.

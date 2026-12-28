@@ -1766,7 +1766,7 @@ fn reflect_sends_back_and_azure_shield_absorbs() {
     world.player(2).fight.status.reflect = Some((20, now + 9000.0));
     let life = world.hero(1).hp;
     one.forget();
-    world.hurt_hero(1, 2, 100, true, now);
+    world.hurt_hero(1, 2, 100, true, false, now);
     let hurt = one
         .try_iter()
         .find_map(|msg| match msg {
@@ -1854,7 +1854,7 @@ fn a_flashing_hero_lingers_after_disconnect_until_its_name_stops_flashing() {
     assert!(!world.players[&1].online());
     assert!(!two.hears(|m| matches!(m, Down::Gone(1))));
 
-    world.hurt_hero(2, 1, 50, true, world.now());
+    world.hurt_hero(2, 1, 50, true, false, world.now());
     assert!(world.hero(1).hp < world.players[&1].stats().max_hp);
 
     // Once its name stops flashing, it leaves the world.
@@ -3105,7 +3105,7 @@ fn ethereal_blesses_bagged_gear_for_gems_and_blessings_soften_blows() {
         p.hero.hp = 1_000_000;
         p.refit();
         let now = w.now();
-        w.hurt_hero(2, 1, 100_000, false, now)
+        w.hurt_hero(2, 1, 100_000, false, false, now)
     };
     let (plain, blessed) = (took(0), took(7));
     assert_eq!(blessed, plain * 93 / 100);
