@@ -350,7 +350,7 @@ about = "Pasif yetenek. Öldürücü bir darbe seni sağ bırakır."
 
 [blood_debt]
 name = "KanBorcu"
-about = "{secs} saniye boyunca kaybettiğin HP'yi aklında tutarsın. Sonra {distance} adım içindeki tüm düşmanlara %100 hasar ve bu HP'nin %{share} kadarıyla vurur, vurduğun her düşman için bu HP'nin %{close} kadarını en fazla %{share}'ine kadar geri alırsın."
+about = "{secs} saniye boyunca kaybettiğin HP'yi aklında tutarsın. Sonra {distance} adım içindeki tüm düşmanlara %100 hasar ve bu HP'nin %{share} kadarıyla vurur, vurduğun her düşman için bu HP'nin %{close} kadarını (en fazla %{share}) geri alırsın."
 
 [roar]
 name = "Kükre"
