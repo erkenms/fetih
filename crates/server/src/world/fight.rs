@@ -2443,6 +2443,7 @@ impl World {
         let Roll { damage, critical } = self.blow(id, share, target, now);
         match target {
             Target::Monster(m) => {
+                self.attacks(id, target, now);
                 self.hurt_monster(id, m, damage, Some(cell), false, true);
             }
             Target::Hero(q) => {
@@ -2561,6 +2562,8 @@ impl World {
             Target::Monster(m) => {
                 let through = self.players[&by].share(data::Gift::Breakthrough);
                 let damage = damage * (100 + through) / 100;
+                // Before it falls, or its killer would not count as one who fights.
+                self.attacks(by, target, now);
                 self.hurt_monster(by, m, damage, Some(from), false, false);
                 true
             }
@@ -3818,7 +3821,8 @@ impl World {
         if critical {
             self.players[&by].tell(Down::Contact { critical });
         }
-        if matches!(impact, SkillImpact::Damage(_) | SkillImpact::LifeShare(_)) {
+        use SkillImpact::{Buff, Cleanse, Displace, Heal};
+        if !matches!(impact, Heal(_) | Buff { .. } | Cleanse | Displace { .. }) {
             self.attacks(by, target, now);
         }
         if eaten > 0 {
@@ -3846,8 +3850,11 @@ impl World {
                 self.drop_knife(by, cell, now);
             }
             // What it does more to a monster doesn't go on to a hero beside it.
-            let on_hero = match rank.on_monsters.filter(|_| !hero && share.is_none()) {
-                Some(more) => scaled(damage, 100.0 / f64::from(more.max(1))),
+            let on_hero = match rank.on_monsters.filter(|_| !hero) {
+                Some(more) => {
+                    let among = f64::from(share.unwrap_or(100));
+                    scaled(damage, among / f64::from(more.max(1)))
+                }
                 None => damage,
             };
             if id == THUNDER {
@@ -4356,7 +4363,8 @@ impl World {
         if drunk != [0, 0] {
             p.restore(drunk[0], drunk[1]);
         }
-        let bled = Bleed::tick(&mut p.fight.bleed, now);
+        let bled = Bleed::tick(&mut p.fight.bleed, now).into_iter();
+        let bled = bled.map(|(bite, by)| (reduce(bite, AMONG_HEROES), by));
         let poisoned = bite.map(|bite| match p.fight.poisoner {
             Some(by) if by != id => (reduce(bite, AMONG_HEROES), by),
             _ => (bite, id),

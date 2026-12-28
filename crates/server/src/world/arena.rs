@@ -748,7 +748,8 @@ impl World {
                             .any(|h| late.contains(&self.players[h].hero.name))
                     };
                     // Else to answer and then strike a friend would refuse a rival for nothing.
-                    if let Some(i) = (0..2).find(|&i| again(i) && ready[1 - i] == Ready::Yes) {
+                    let comes = |i: usize| matches!(ready[i], Ready::Yes | Ready::Struck);
+                    if let Some(i) = (0..2).find(|&i| again(i) && comes(1 - i)) {
                         for id in &m.sides[i].heroes {
                             self.players[id].notice("arena_late");
                         }

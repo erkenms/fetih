@@ -11,7 +11,8 @@ const MOST_MARKS: usize = 2;
 const REST_MS: f64 = 600.0;
 /// How far a boss puts a circle, though it strikes only what is near.
 const BOSS_THROWS: i32 = 10;
-/// A hero that flies longer than this yet is not marked: it could not leave the mark in time.
+/// A hero that lands from its jump later than this is not marked: it could not leave the mark
+/// in time.
 const LANDS_MS: f64 = 350.0;
 const AGAIN_MS: f64 = 1000.0;
 
@@ -39,7 +40,7 @@ impl World {
         }
         let p = &self.players[&hero];
         let to = p.cell();
-        if p.fight.status.flying(now + LANDS_MS) {
+        if now + LANDS_MS < p.fight.jumped_at {
             return false;
         }
         let marks = self.pending.iter().filter(|(_, what)| {

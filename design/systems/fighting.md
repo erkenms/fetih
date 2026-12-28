@@ -12,7 +12,7 @@ What a hero does. For monsters, see `monsters.md`.
 2. A critical strike does 1.5 times. Lucky Time has a 5% chance to double it.
 3. The target's defense takes its part: **damage × 100 / (100 + defense)**. So 100 defense halves it and 300 leaves a quarter.
 4. A block halves what is left. Then blessed gear takes off its percent.
-5. Against another hero, a quarter is taken off at the end: of blows, spells, poison and what takes a share of the life left.
+5. Against another hero, a quarter is taken off at the end: of blows, spells, poison, bleeding and what takes a share of the life left.
 
 **A spell** is magic attack plus the skill's own number. A critical one does 2 times. Magic defense works like defense.
 
