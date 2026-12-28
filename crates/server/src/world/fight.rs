@@ -1593,7 +1593,6 @@ impl World {
             return;
         }
         (p.hero.died_at, p.hero.protected_until, p.hero.hp) = (now as u64, 0, 0);
-        p.asked = None;
         p.gesture = 0;
         p.fight.status.reset();
         (p.fight.poisoner, p.fight.bleed) = (None, None);
@@ -1603,6 +1602,8 @@ impl World {
         super::World::save_player(&mut self.db, p);
         self.cancel_trade(id);
         self.clear_requests(id, super::Ask::Team);
+        self.clear_requests(id, super::Ask::Trade);
+        self.clear_requests(id, super::Ask::Marry);
         self.tell_near(id, Down::Died(id));
         self.cancel_pending(id);
         self.pending.retain(|(_, what)| match what {

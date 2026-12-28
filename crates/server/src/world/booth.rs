@@ -220,6 +220,7 @@ impl World {
             self.players[&conn].notice("booth_taken");
             return;
         }
+        self.clear_requests(conn, super::Ask::Trade);
         self.dismount(conn, 0.0);
         let p = self.player(conn);
         p.viewing_booth = None;

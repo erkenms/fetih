@@ -565,6 +565,7 @@ struct Trade {
 enum Ask {
     Team,
     Marry,
+    Trade,
 }
 
 /// One hero's question to another.
@@ -641,8 +642,6 @@ struct Player {
     booth: Option<booth::Booth>,
     /// Owner conn ID of the booth this hero is currently viewing.
     viewing_booth: Option<u32>,
-    /// The hero it asked to trade.
-    asked: Option<u32>,
     /// The arena match it's fighting.
     bout: Option<arena::Bout>,
     team: Option<u32>,
@@ -650,7 +649,7 @@ struct Player {
     /// What a leader's team was last told of its members.
     team_states: Vec<net::TeamState>,
     /// What it asked another hero, by `Ask`.
-    requests: [Vec<Request>; 2],
+    requests: [Vec<Request>; 3],
     /// Candidates shown on the open marriage NPC dialog, matched by option index.
     marry_candidates: Vec<u32>,
     /// Until when what it said takes.
@@ -1503,7 +1502,6 @@ impl World {
             trade: None,
             booth: None,
             viewing_booth: None,
-            asked: None,
             bout: None,
             team: None,
             team_rules: TeamRules::default(),
@@ -1606,12 +1604,10 @@ impl World {
         self.close_booth(conn);
         self.clear_requests(conn, Ask::Marry);
         self.clear_requests(conn, Ask::Team);
-        for p in self.players.values_mut().filter(|p| p.asked == Some(conn)) {
-            p.asked = None;
-        }
+        self.clear_requests(conn, Ask::Trade);
         let p = self.players.get_mut(&conn).unwrap();
         Self::close_npc(&self.npcs, p);
-        (p.asked, p.editing) = (None, false);
+        p.editing = false;
         p.disconnect();
         eprintln!("{} disconnected while flashing", p.hero.name);
     }
@@ -1626,9 +1622,7 @@ impl World {
         self.close_booth(conn);
         self.clear_requests(conn, Ask::Marry);
         self.leave_team(conn, false);
-        for p in self.players.values_mut().filter(|p| p.asked == Some(conn)) {
-            p.asked = None;
-        }
+        self.clear_requests(conn, Ask::Trade);
         let p = &self.players[&conn];
         eprintln!("{} left", p.hero.name);
         let luck = p.fight.status.luck.left(self.now());
@@ -1891,7 +1885,7 @@ impl World {
         for id in self.heroes_where(|p| p.invisible(now) || !p.unseen.is_empty()) {
             self.sight(id, now);
         }
-        for ask in [Ask::Team, Ask::Marry] {
+        for ask in [Ask::Team, Ask::Marry, Ask::Trade] {
             for id in self.heroes_where(|p| p.requests[ask as usize].iter().any(|r| now >= r.until))
             {
                 self.clear_matching(id, ask, |r| now >= r.until);
@@ -2848,6 +2842,7 @@ impl World {
                 p.tell(match ask {
                     Ask::Team => Down::TeamRequestGone(from),
                     Ask::Marry => Down::MarryRequestGone(from),
+                    Ask::Trade => Down::TradeAskGone(from),
                 });
             }
             false
@@ -3145,6 +3140,7 @@ impl World {
         self.close_booth_view(id);
         self.clear_requests(id, Ask::Marry);
         self.clear_requests(id, Ask::Team);
+        self.clear_requests(id, Ask::Trade);
         self.cancel_pending(id);
         if map == jail().map {
             self.leave_team(id, false);
@@ -4116,10 +4112,27 @@ impl World {
                     worn_pos,
                 }));
             }
-            Up::TradeAsk { hero } => {
-                let (p, Some(q)) = (&self.players[&conn], self.players.get(&hero)) else {
-                    return;
-                };
+            Up::TradeAsk { hero } | Up::TradeReply { from: hero, .. } => {
+                let p = &self.players[&conn];
+                let other = self.players.get(&hero);
+                let pending = other
+                    .and_then(|q| q.asks(Ask::Trade, conn))
+                    .is_some_and(|r| self.now() < r.until);
+                if let Up::TradeReply { accept, .. } = msg {
+                    if !pending {
+                        if accept {
+                            p.notice("trade_gone");
+                        }
+                        return;
+                    }
+                    if !accept {
+                        let line = Line::new("trade_declined").with(Arg::Name(p.hero.name.clone()));
+                        self.players[&hero].tell(Down::Notice(line));
+                        self.clear_matching(hero, Ask::Trade, |_| true);
+                        return;
+                    }
+                }
+                let Some(q) = other else { return };
                 if p.trade.is_some() || p.booth.is_some() || p.bout.is_some() {
                     p.notice("trade_busy");
                     return;
@@ -4135,17 +4148,14 @@ impl World {
                     p.notice("trade_far");
                     return;
                 }
-                if q.asked != Some(conn) {
+                if !pending {
                     p.notice("trade_sent");
-                    let before = self.player(conn).asked.replace(hero).filter(|&q| q != hero);
-                    if let Some(q) = before.and_then(|q| self.players.get(&q)) {
-                        q.tell(Down::TradeAskGone(conn));
-                    }
-                    self.players[&hero].tell(Down::TradeAsked(conn));
+                    self.ask(conn, hero, Ask::Trade, None, Down::TradeAsked(conn));
                     return;
                 }
                 let revision = self.next_trade_revision();
                 for (a, b) in [(conn, hero), (hero, conn)] {
+                    self.clear_requests(a, Ask::Trade);
                     let other = &self.players[&b];
                     let open = Down::TradeOpen {
                         name: other.hero.name.clone(),
@@ -4153,17 +4163,14 @@ impl World {
                         revision,
                     };
                     let p = self.player(a);
-                    (p.asked, p.trade) = (
-                        None,
-                        Some(Trade {
-                            with: b,
-                            offered: Vec::new(),
-                            cells: Vec::new(),
-                            agreed: false,
-                            silver: 0,
-                            revision,
-                        }),
-                    );
+                    p.trade = Some(Trade {
+                        with: b,
+                        offered: Vec::new(),
+                        cells: Vec::new(),
+                        agreed: false,
+                        silver: 0,
+                        revision,
+                    });
                     p.tell(open);
                 }
             }
@@ -4247,21 +4254,6 @@ impl World {
                 if self.players[&with].trade.as_ref().is_some_and(|t| t.agreed) {
                     self.finish_trade(conn, with);
                 }
-            }
-            Up::TradeReply { from, accept } => {
-                let p = &self.players[&conn];
-                let Some(q) = self.players.get(&from).filter(|q| q.asked == Some(conn)) else {
-                    if accept {
-                        p.notice("trade_gone");
-                    }
-                    return;
-                };
-                if accept {
-                    return self.handle(conn, Up::TradeAsk { hero: from });
-                }
-                let line = Line::new("trade_declined").with(Arg::Name(p.hero.name.clone()));
-                q.tell(Down::Notice(line));
-                self.player(from).asked = None;
             }
             Up::TradeCancel => self.cancel_trade(conn),
             Up::Drop { slot, near } => self.drop_item(conn, slot, IVec2::from_array(near)),

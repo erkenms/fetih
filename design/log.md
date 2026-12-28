@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Trade requests end when the deal is off
+
+- A newcomer has 30 seconds to answer, like a team invitation. A regular trader can still take as long as needed to check the goods. A repeat cannot hold the question open forever.
+- Rose asked Rain to trade, then accepted Reed’s invitation. Before, Rain still saw a Yes button for a trade that could no longer open. Now it vanished while Rose and Reed traded.
+- Not played through death, a map change or opening a booth.
+
 ## 2026-12-28: A second proposal waits
 
 - A new hero can read the name before answering. Old friends and busy couples can trust Yes even at a crowded Matchmaker. Even a rich hero pays three meteors to undo a mistake. Repeating a proposal or asking to join the same team again cannot extend the 30 seconds.
@@ -89,20 +95,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Still so: the way to the tomb bats leads through the robbers, who follow and kill an idle hero of level 102.
 - Not checked: a steed's way, what the shops sell (`next.md` has a step for it).
 
-## 2026-12-28: The bandits stand in camps
-
-- The first real hunting ground. In place of 238 bandits all over Phoenix Castle's south, thirteen camps stand about the black lake, each at a place one can name, with empty land between. They wake, fight, go home and return as one, 90 seconds after the last fell.
-- The bandits' trick: the leader throws a net in a line, shown first. Who stands there is held, and the lightning finds him.
-- Skills made the old bandits a joke: a level 32 trojan felled a camp in 12 seconds with 83% life. Who only struck fell. Now bandits have 2.6 times the life and bite a quarter less. A trojan needs about 21 seconds, an archer 19 to over 42, a taoist one mana potion for most camps, and who only strikes still falls.
-- A cause underneath: a young taoist had a warrior's mana, gone after four spells, so she could clear no camp. Now she has three times that from level 1, as fire and water have from 40.
-- Another: a weak monster paid a strong hero as much as a weak one. With tougher bandits, a level 90 hero would have spent the day's 300 kills on them. Now a monster more than 5 levels below pays less.
-- The review found that this cut most of the experience of heroes above 108, who have no ground of their own level. They now count as high as the highest ground. It also found that Pathfinding ended inside a camp and the big map named one far in the south. Both now lead to the first camp and stop before it sees the hero.
-- For the first time a script plays as a person might, stepping out of marks a third of a second late. It gave the table in `systems/camps.md`; the next grounds can use it.
-- A trojan's experience is as before: about 230 a second then; reckoned with 10 seconds of walk between camps, 250 now.
-- Not checked: a person, a team, two hours of rounds, the road from 32 to 37, other classes, the chief with a team.
-
 ## Older
 
+- 2026-12-28: Thirteen bandit camps by the black lake replaced 238 scattered bandits. Leaders cast nets before lightning and the camp returns 90 seconds after the last falls.
 - 2026-12-28: The monk kicks one enemy into others, frees nearby teammates with Serenity and shackles fallen heroes automatically.
 - 2026-12-28: Pathfinding leads to the keepers for Market, Arena and Jail. Tiger Cave has its own name and counts thieves before greeting the hero.
 - 2026-12-28: The fire taoist plays with six keys, and Volcano feeds flames that the other spells eat; what belongs to the young is given back at the promotion, and all ultimates of a hero wait together.

@@ -71,6 +71,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Ape City | 2026-12-28 |
 | Desert City and Mystic Castle | 2026-12-28 |
 | Bird Island | never |
+| Face-to-face trade requests | 2026-12-28 |
 | The market and booths | never |
 | Shops and prices | never |
 | Gear, looks and garments | never |
