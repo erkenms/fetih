@@ -98,7 +98,10 @@ pub(crate) fn load(
                 .and_then(|h| room.halls.get(h))
                 .ok_or_else(|| format!("{file}: no hall {}", foe.hall))?;
             let ((life, attack), (was_life, was_attack)) = (plain(level), plain(base.level));
-            let life = life * foe.life.map_or(base.life as f32 / was_life, |p| p as f32 / 100.0);
+            let life = life
+                * foe
+                    .life
+                    .map_or(base.life as f32 / was_life, |p| p as f32 / 100.0);
             let least = attack
                 * (foe.strength).map_or(base.attack.0 as f32 / was_attack, |p| p as f32 / 100.0);
             if base.messenger && blows.is_empty() {

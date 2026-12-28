@@ -446,7 +446,14 @@ mod tests {
             let l2 = l1 + rng.range(0, 10) as u32;
             let bare = |level| {
                 let none = std::iter::empty();
-                stats(p, level, none, &Subclasses::default(), &Tree::default(), &Tower::default())
+                stats(
+                    p,
+                    level,
+                    none,
+                    &Subclasses::default(),
+                    &Tree::default(),
+                    &Tower::default(),
+                )
             };
             let (s1, s2) = (bare(l1), bare(l2));
             assert!(
