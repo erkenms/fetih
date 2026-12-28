@@ -4,8 +4,8 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-28: A ban works at once
 
-- A banned player kept playing until the next login, and a new or former game master too kept the old powers. Now the server looks every five seconds. The banned one is told and gone, the others change where they stand.
-- A script was banned while it played: gone after 3.5 seconds, before it was still there after 12. Changes from and to game master are not played.
+- A banned player kept playing until the next login, and a new or former game master too kept the old powers. Now the server looks every five seconds. The banned one is told and gone, for the others the server at once does, or no longer does, what they ask.
+- A script was banned while it played: gone after 3.5 seconds, before it was still there after 12. A new game master sees the tools at the next login.
 
 ## 2026-12-28: One question at a time
 
@@ -33,6 +33,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A changed client could jump three times as fast as ours: the server asked only 0.4 seconds for a jump that takes a player 1.3. In a fight nobody could hit or catch such a cheat. Now a jump costs its whole time in the air. A dash that breaks one off gives the rest back.
 - Who plays honestly notices nothing. Two of the longest jumps may still arrive at once, as after a short stop of the connection.
 - A script jumped 12 seconds, 16 cells each time. Asking every 0.42 s: 36 cells a second before, 14 now, no faster than our client (12) but for what it saved by standing. Jumps at our client's own pace, long, short, slanted and cut half way: never put back, before or now.
+- The review broke the first try: a jump of 16 cells cut one cell beside its start gave all its time back, so a script glided 30 cells a second. Now what is given back is by the ground covered, and the same script makes 15, less what it saved.
 - Not checked: our own client on a bad line.
 
 ## 2026-12-28: Find the right Desert City shop at a glance

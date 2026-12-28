@@ -18,7 +18,7 @@ Only a white name is innocent. To strike a blue, red or black one is no crime, a
 
 Twin City and some other places are peaceful: nobody can be hurt there. The arena and the jail count no points.
 
-**Pulling the plug** saves nobody. A hero whose player goes stays in the world while its name is blue, and for 10 seconds after a blow between it and another hero.
+**Pulling the plug** saves nobody. A hero whose player goes stays in the world while its name is blue, and for 10 seconds after a blow between it and another hero or a guard.
 
 **Death costs the dead nothing.**
 

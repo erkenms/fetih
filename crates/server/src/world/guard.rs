@@ -224,10 +224,9 @@ impl World {
     fn wanted(&self, id: u32, q: u32, now: f64) -> bool {
         let m = &self.monsters[&id];
         self.players.get(&q).is_some_and(|p| {
-            let infamy = p.infamy(now);
             p.hero.map == m.map
                 && p.hurtable(now)
-                && (infamy.crime || infamy.black())
+                && p.infamy(now).hunted()
                 && paces(p.cell(), m.home) <= CHASE
         })
     }
@@ -290,8 +289,9 @@ impl World {
                 let seen = self.monsters[&id].duty.seen;
                 let map = self.monsters[&id].map;
                 let p = self.players.get(&q);
-                let spared =
-                    p.is_some_and(|p| p.hero.map == map && p.hurtable(now) && !p.infamy(now).crime);
+                let spared = p.is_some_and(|p| {
+                    p.hero.map == map && p.hurtable(now) && !p.infamy(now).hunted()
+                });
                 // A portal or a login away, or unseen: it can't know which. The dead and those
                 // beyond its chase it leaves.
                 let gone =

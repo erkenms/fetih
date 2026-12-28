@@ -243,7 +243,7 @@ pub(super) struct Fighter {
     pub aloft: Option<(u32, f64)>,
     /// It is in a fight until then: hit, or hitting, of late.
     pub fights_until: f64,
-    /// And in one with another hero until then, where that is a crime.
+    /// And in one with another hero or a guard until then, where there is a law.
     pub duels_until: f64,
     /// It prays for Lucky Time as long as it holds its pose.
     pub praying: bool,
@@ -1459,9 +1459,14 @@ impl World {
 
     /// A blow of `damage` lands on hero `id`: Shuriken Vortex takes all but a point.
     pub(super) fn take_blow(&mut self, id: u32, by: Target, damage: u32, now: f64) {
+        let duels = match by {
+            Target::Hero(by) => by != id,
+            Target::Monster(m) => self.monsters.get(&m).is_some_and(|m| m.kind.guard),
+        };
         let Some(p) = self.players.get_mut(&id) else {
             return;
         };
+        let duels = duels && !p.lawless();
         if p.dead() || p.hero.hp == 0 {
             return;
         }
@@ -1499,7 +1504,6 @@ impl World {
         }
         let innocent = p.infamy(now).innocent();
         p.fight.fights_until = now + FIGHT_MS;
-        let duels = !p.lawless() && matches!(by, Target::Hero(by) if by != id);
         if duels {
             p.fight.duels_until = now + FIGHT_MS;
         }

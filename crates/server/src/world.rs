@@ -649,8 +649,6 @@ struct Player {
     team_states: Vec<net::TeamState>,
     /// What it asked another hero, by `Ask`.
     requests: [Vec<Request>; 3],
-    /// Whom it asked what of late, and when it may again: not at once if they didn't say yes.
-    asked: Vec<(Ask, u32, f64)>,
     /// Candidates shown on the open marriage NPC dialog, matched by option index.
     marry_candidates: Vec<u32>,
     /// Until when what it said takes.
@@ -765,8 +763,8 @@ impl Player {
         }
     }
 
-    /// Whether it is flashing or fought another hero of late: it stays when its client goes, or
-    /// who loses could pull the plug.
+    /// Whether it is flashing or fought another hero or a guard of late: it stays when its
+    /// client goes, or who loses could pull the plug.
     fn hunted(&self, now: f64) -> bool {
         now < self.crime_until || now < self.fight.duels_until
     }
@@ -845,6 +843,9 @@ pub struct World {
     /// How heroes that went stood in their fights, until when their names are blue, and when
     /// they went, by name.
     away: HashMap<String, (fight::Fighter, f64, f64)>,
+    /// Who asked whom what of late, and when it may again: not at once if there was no yes. By
+    /// name, or a new connection would ask anew.
+    asked: Vec<(Ask, [String; 2], f64)>,
     player_blocks: Blocks,
     monsters: IdMap<u32, Monster>,
     monster_blocks: Blocks,
@@ -947,6 +948,7 @@ impl World {
             saddles: HashMap::new(),
             thieves: Vec::new(),
             away: HashMap::new(),
+            asked: Vec::new(),
             player_blocks: Blocks::default(),
             monsters: IdMap::default(),
             monster_blocks: Blocks::default(),
@@ -1049,7 +1051,12 @@ impl World {
     fn tick_roles(&mut self) {
         for id in self.heroes_where(|_| true) {
             let role = match self.db.role(self.players[&id].account) {
-                Ok(role) if role != self.players[&id].hero.role => role,
+                // The banned may have been choosing a hero when it came.
+                Ok(role)
+                    if role != self.players[&id].hero.role || role == net::Role::Banned =>
+                {
+                    role
+                }
                 Ok(_) => continue,
                 Err(e) => {
                     eprintln!("reading a role: {e:#}");
@@ -1532,7 +1539,6 @@ impl World {
             team_rules: TeamRules::default(),
             team_states: Vec::new(),
             requests: Default::default(),
-            asked: Vec::new(),
             marry_candidates: Vec::new(),
             said_until: 0.0,
             crime_until: 0.0,
@@ -3486,11 +3492,11 @@ impl World {
             return true;
         }
         let now = self.now();
-        let p = self.player(from);
-        p.asked.retain(|&(.., again)| now < again);
-        if p.asked.iter().any(|&(a, q, _)| (a, q) == (ask, to)) {
-            let name = Arg::Name(self.players[&to].hero.name.clone());
-            let line = Line::new("asked_lately").with(name);
+        let names = [from, to].map(|id| self.players[&id].hero.name.clone());
+        self.asked.retain(|&(.., again)| now < again);
+        if self.asked.iter().any(|(a, n, _)| (a, n) == (&ask, &names)) {
+            let [_, name] = names;
+            let line = Line::new("asked_lately").with(Arg::Name(name));
             self.players[&from].tell(Down::Notice(line));
             return false;
         }
@@ -3505,16 +3511,15 @@ impl World {
         }
         self.players[&to].tell(request);
         let until = now + REQUEST_MS;
-        let p = self.player(from);
-        p.requests[ask as usize].push(Request { to, until, npc });
-        p.asked.push((ask, to, until));
+        self.player(from).requests[ask as usize].push(Request { to, until, npc });
+        self.asked.push((ask, names, until));
         true
     }
 
     /// Hero `to` said yes to `from`, who may ask the same again at once.
     fn agreed(&mut self, from: u32, ask: Ask, to: u32) {
-        let asked = &mut self.player(from).asked;
-        asked.retain(|&(a, q, _)| (a, q) != (ask, to));
+        let names = [from, to].map(|id| self.players[&id].hero.name.clone());
+        self.asked.retain(|(a, n, _)| (a, n) != (&ask, &names));
     }
 
     fn handle_marry_reply(&mut self, conn: u32, from: u32, accept: bool) {
@@ -3732,7 +3737,8 @@ impl World {
                     let (way, off) = ((to - from).as_vec2(), (at - from).as_vec2());
                     let along = (off.dot(way) / way.length_squared()).clamp(0.0, 1.0);
                     let over = p.cell() == to && now < lands && off.distance(way * along) <= 1.0;
-                    over.then_some(air * f64::from(1.0 - along))
+                    let flown = rules::geo::pixels(from, at) / rules::geo::pixels(from, to);
+                    over.then_some(air * f64::from((1.0 - flown).max(0.0)))
                 });
                 let Some(rest) = rest else { return };
                 if p.dead()

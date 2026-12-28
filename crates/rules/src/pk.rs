@@ -72,6 +72,11 @@ impl Infamy {
         self.crime || self.points >= RED
     }
 
+    /// Blue or black: whom guards go for.
+    pub fn hunted(self) -> bool {
+        self.crime || self.black()
+    }
+
     /// A white name: attacking it is a crime, and killing it earns PK points.
     pub fn innocent(self) -> bool {
         !self.wanted()
