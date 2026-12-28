@@ -2982,12 +2982,6 @@ for = "intern_pirate"
 at = [2695, 1082]
 links = ["black_spot"]
 
-[scurvy_bomb]
-skill = "scurvy_bomb"
-for = "intern_pirate"
-at = [2506, 1447]
-links = ["gale_bomb"]
-
 [krakens_revenge]
 skill = "krakens_revenge"
 for = "intern_pirate"
@@ -2999,7 +2993,7 @@ for = "intern_pirate"
 kind = "notable"
 give = { physical_attack_percent = 6, critical_strike = 2 }
 at = [2682, 1548]
-links = ["scurvy_bomb"]
+links = ["gale_bomb"]
 
 [cannon_barrage]
 skill = "cannon_barrage"

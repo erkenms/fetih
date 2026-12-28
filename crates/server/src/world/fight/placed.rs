@@ -344,6 +344,15 @@ impl World {
         any
     }
 
+    /// Hero `by`'s keg nearest to `cell`, if Gale Bomb throws an enemy there towards it.
+    pub(super) fn keg_near(&self, by: u32, cell: IVec2) -> Option<IVec2> {
+        let kegs = (self.placed.iter()).filter(|p| p.by == by && p.skill == POWDER_KEG);
+        let cells = kegs.map(|p| p.at.round().as_ivec2());
+        cells
+            .filter(|&at| paces(at, cell) <= KEG_PULL)
+            .min_by_key(|at| at.distance_squared(cell))
+    }
+
     /// Whether one of hero `by`'s kegs stands where it aims.
     pub(super) fn aims_at_keg(&self, by: u32, aim: Aim) -> bool {
         let Aim::Ground(at) = aim else { return false };

@@ -17,15 +17,14 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 - An archer in the air is not reached by who fights at arm's length. See whether she can win floors so.
 - The four classes that did not climb: warrior, ninja, pirate and the water taoist.
 
-## 2. The skills, class by class (creative) [skills-CLASS]
+## 2. The skills: what is left (creative) [skills-rest]
 
-Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, and never two classes without another kind of step between them. Left: pirate.
+All classes have their six keys. Left:
 
-- Build the one new thing first and play it. If it is not fun, change the page and say why.
-- Prove it alone against 7 bandits standing together, old beside new: seconds, life left, and frames. In a duel, check that the page's "answer to it" works.
-- Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew, or they fall away with it: ScurvyBomb both pirate ultimates.
-- Then the keys, the tree, the words of the skills, `class_info_…`, `class_about_…` and the page's "Now" table.
-- T goes from the game with the last class.
+- No class uses T any more. Take its slot off the skill bar and out of the settings.
+- The pirate's Q on an enemy within 2 paces is a thrust of the rapier: the same damage and chain, but it looks and sounds like steel (`classes/pirate.md`).
+- Ninja, trojan and fire taoist kill an equal who stands still in 6 to 7 seconds, too quick by the page (`systems/fighting.md`). Find in each the one thing that does it: the ninja's fog alone takes 53% of a life in two casts, the fire taoist's Thunder 100% in 12 seconds from 13 paces away. Change it against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
+- Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew.
 
 ## 3. The other grounds (creative, one agent for each map) [grounds-MAP]
 
@@ -77,7 +76,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Shops and prices | 2026-12-28 |
 | Gear, looks and garments | never |
 | Each class alone, hunting | never |
-| Each class against each | never |
+| Each class against each | 2026-12-28, by scripts that stand still |
 | The tree and subclasses | 2026-12-28 |
 | Monsters, kings and bosses | never |
 | Death, PK, guards and jail | 2026-12-28 |

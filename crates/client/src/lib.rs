@@ -3257,7 +3257,6 @@ impl Game {
                         | skill::STORM
                         | skill::CHARGING_VORTEX
                         | skill::CANNON_BARRAGE
-                        | skill::SCURVY_BOMB
                         | skill::KRAKENS_REVENGE,
                         Some(centre),
                     ) => around(centre),
@@ -3448,6 +3447,13 @@ impl Game {
                 } else {
                     cell - origin
                 };
+                let kegs = (self.placed.iter())
+                    .filter(|p| p.skill == skill::POWDER_KEG && p.by == self.online.id)
+                    .map(|p| p.cell);
+                let keg = kegs
+                    .filter(|&at| sort == skill::GALE_BOMB && rules::geo::paces(at, cell) <= skill::KEG_PULL)
+                    .min_by_key(|at| at.distance_squared(cell));
+                let (away, steps) = keg.map_or((away, steps), |at| (at - cell, rules::geo::paces(at, cell)));
                 let to = self.walkable_line(cell, away.as_vec2(), steps);
                 self.monsters[monster].displace(now, to, motion, Some(face), &self.vfs, &self.db);
             }
@@ -3456,6 +3462,7 @@ impl Game {
                 self.ready_eagle_eye(now);
             }
             _ if id == skill::EAGLE_EYE && now < self.monsters[monster].black_spot_until => {
+                self.monsters[monster].black_spot_until = 0.0;
                 self.ready_eagle_eye(now);
             }
             _ => self.try_black_spot(monster, now, false),
@@ -10816,6 +10823,8 @@ fn blade_tempest_marks_whom_it_passes_and_readies_eagle_eye() {
     game.update(2500.0);
     assert_eq!(landed(&game, skill::EAGLE_EYE), [0]);
     assert_eq!(game.cooldowns.get(&skill::EAGLE_EYE), None);
+    // The spot is used up.
+    assert_eq!(game.monsters[0].black_spot_until, 0.0);
 }
 
 #[test]

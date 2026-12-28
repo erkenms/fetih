@@ -243,15 +243,11 @@ about = "With a rapier: cannons strike all enemies within {range} paces of a spo
 
 [gale_bomb]
 name = "GaleBomb"
-about = "Strike 3 enemies within {range} paces of a spot for {share}% damage and push them {close} paces back."
+about = "Strike 3 enemies within {range} paces of a spot for {share}% damage and throw them {close} paces back, or to your PowderKeg if it stands within 10 paces of them."
 
 [eagle_eye]
 name = "EagleEye"
-about = "With a pistol: shoot an enemy for {share}% damage. Ready again at once if it has a Black Spot."
-
-[scurvy_bomb]
-name = "ScurvyBomb"
-about = "Strike all enemies within {range} paces of a spot for {share}% damage and tire them for {secs} seconds."
+about = "With a pistol: shoot an enemy for {share}% damage. A Black Spot on it makes EagleEye ready again at once, and is used up."
 
 [black_spot]
 name = "BlackSpot"
@@ -399,7 +395,7 @@ about = "Puts a Black Spot on all enemies within {range} paces of where you aim,
 
 [powder_keg]
 name = "PowderKeg"
-about = "Sets down a keg for {times} seconds. Hit it with EagleEye or a bomb: it blasts all enemies within {range} paces for {share}% damage and throws them back. EagleEye is then ready again."
+about = "Sets down a keg for {times} seconds. Hit it with EagleEye or CannonBarrage: it blasts all enemies within {range} paces for {share}% damage and throws them back. EagleEye is then ready again."
 
 [fire_of_hell]
 name = "FireofHell"

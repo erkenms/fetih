@@ -4,7 +4,7 @@ What a hero does. For monsters, see `monsters.md`.
 
 ## Now
 
-**Keys.** Q is the main strike, W helps, E is a dash or a pull, R is the ultimate, T, D and F are one more each. Every skill has a cooldown; there is no stamina. A plain blow comes once a second. Jumps reach 16 cells and take 0.7 to 1.6 seconds, by their length. The server counts that time, so no script jumps faster than a player.
+**Keys.** Q is the main strike, W helps, E is a dash or a pull, R is the ultimate, D and F are one more each. T is empty in every class. Every skill has a cooldown; there is no stamina. A plain blow comes once a second. Jumps reach 16 cells and take 0.7 to 1.6 seconds, by their length. The server counts that time, so no script jumps faster than a player.
 
 **A blow** (weapons and most skills):
 
@@ -19,13 +19,15 @@ What a hero does. For monsters, see `monsters.md`.
 
 **Holds.** After a skill has held a hero, no other can for 3 seconds.
 
+**How long a duel lasts.** A hero that stands still before an equal in shop gear, both with their points spent, loses all its life in this time, without ultimates: ninja, fire taoist and trojan 6 to 7 seconds, pirate 8, warrior and monk 9, archer 12 from 8 paces on, water taoist 15 to 19. The heaviest blow takes 10 to 20% of a life, FireMeteor on her own flames 29%. It is the same at level 70 and 115. Measured by scripts.
+
 **Potions** give their life in 10 parts over 5 seconds, one every 20 seconds.
 
 **Death.** A hero can rise after 23 seconds and cannot be hurt for 5 more. Death costs nothing else.
 
 ## Want
 
-**Six keys: Q, W, E, R, D, F.** T goes away, because seven are too many to play well. The skill that goes need not be the one on T: what is loved and fun moves, and the weakest goes. A hero gets back the points of a skill that goes.
+**Six keys: Q, W, E, R, D, F.** Seven are too many to play well.
 
 **A skill is a decision, not a number.** Two skills that differ only in damage, size and picture are one skill. Each should ask something of the player (when, where, on whom, after what) and give the enemy an answer to it. The skills of a class should speak to each other, so that a good player does more than press what is ready. A class is known by how it plays, even with its colours taken away.
 
@@ -48,6 +50,8 @@ Each class asks its player one question that no other asks. Its page has the six
 - Each has one new thing at most. The known skills keep their names, their pictures and their feeling.
 - If a class needs its question explained, the design is wrong: it must be found by playing.
 - **Alone too.** Whatever a class does for friends must also be worth its key alone in a camp.
+
+**A duel between equals gives time to answer.** Who stands still should live 8 to 12 seconds, and twice that who moves well. No single blow but an ultimate takes more than a quarter of a life. Ninja, trojan and fire taoist are too quick yet.
 
 **It must look and sound as good as it plays,** in the style of this game, and what the hero does must be what the hero is seen and heard to do.
 

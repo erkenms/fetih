@@ -69,7 +69,6 @@ pub const OBLIVION: u32 = 53;
 pub const WHIRLWIND_KICK: u32 = 54;
 pub const TRIPLE_HIT: u32 = 55;
 /// Pirate skill sorts.
-pub const SCURVY_BOMB: u32 = 56;
 pub const CANNON_BARRAGE: u32 = 57;
 pub const BLACK_SPOT: u32 = 58;
 pub const GALE_BOMB: u32 = 60;
@@ -128,6 +127,8 @@ pub const KICK_PUSH: i32 = 5;
 pub const TIDE_PUSH: i32 = 4;
 
 pub const KEG_PUSH: i32 = 4;
+/// How near the caster's keg Gale Bomb throws enemies to it, not away, in cells.
+pub const KEG_PULL: i32 = 10;
 /// How near a keg a shot must land to set it off, in cells.
 pub const KEG_REACH: i32 = 1;
 /// How far ahead of its warrior the middle of a Shield Wall stands, and how far to either side it
@@ -490,7 +491,6 @@ pub fn placed(s: &data::Skill) -> bool {
         s.sort,
         FOG | STORM
             | CHARGING_VORTEX
-            | SCURVY_BOMB
             | GALE_BOMB
             | CANNON_BARRAGE
             | DRAGON_WHIRL

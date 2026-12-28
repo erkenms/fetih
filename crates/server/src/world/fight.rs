@@ -3191,7 +3191,7 @@ impl World {
             LEAP_KICK => hostile().or(friend),
             WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | STEP | SKILL_SHOT | REAP
             | MORTAL_DRAG | WALL => hostile().or_else(ground),
-            FAN | FOG | STORM | DANCE | CHARGING_VORTEX | SCURVY_BOMB | GALE_BOMB
+            FAN | FOG | STORM | DANCE | CHARGING_VORTEX | GALE_BOMB
             | CANNON_BARRAGE | DRAGON_WHIRL | KRAKENS_REVENGE | SET => ground(),
             AREA if s.target & AT_CELL != 0 => ground(),
             AREA => Some(Aim::Me),
@@ -3351,7 +3351,7 @@ impl World {
             }
             (AREA | WHIRLWIND_KICK, _) if aim == Aim::Me => around(from, geo::MOST),
             (
-                AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | SCURVY_BOMB | FOG
+                AREA | STORM | CHARGING_VORTEX | CANNON_BARRAGE | FOG
                 | KRAKENS_REVENGE,
                 Some(centre),
             ) => around(centre, geo::MOST),
@@ -3489,7 +3489,7 @@ impl World {
             && sp.pulses == 1
             && matches!(
                 s.sort,
-                AREA | RADIANT_PALM | BLADE_TEMPEST | FOG | SCURVY_BOMB | GALE_BOMB
+                AREA | RADIANT_PALM | BLADE_TEMPEST | FOG | GALE_BOMB
             )
         {
             self.missed(by, sp.id, sp.level, sp.aim);
@@ -3498,16 +3498,9 @@ impl World {
             self.missed(by, sp.id, sp.level, sp.aim);
             return;
         }
-        let bombs = [
-            CHARGING_VORTEX,
-            CANNON_BARRAGE,
-            SCURVY_BOMB,
-            GALE_BOMB,
-            KRAKENS_REVENGE,
-        ];
         let reach = match s.sort {
             _ if sp.id == EAGLE_EYE => Some(KEG_REACH),
-            sort if bombs.contains(&sort) => Some(rank.range),
+            CANNON_BARRAGE => Some(rank.range),
             _ => None,
         };
         if let (Some(reach), Some(at)) = (reach, self.aim_point(by, sp.aim))
@@ -3808,6 +3801,12 @@ impl World {
                 let to = self.landing(map, target, cell, to);
                 self.displace(by, target, to, Displacement::Blast, spell, now);
             }
+            GALE_BOMB if let Some(keg) = self.keg_near(by, cell) => {
+                let way = (keg - cell).as_vec2();
+                let to = self.walkable_line(map, cell, way, paces(cell, keg));
+                let to = self.landing(map, target, cell, to);
+                self.displace(by, target, to, Displacement::Blast, spell, now);
+            }
             GALE_BOMB | DASH_HIT | STAR_ARROW => {
                 let (origin, steps, motion) = match s.sort {
                     GALE_BOMB => {
@@ -3841,7 +3840,11 @@ impl World {
                 self.try_black_spot(by, target, true, now);
                 self.player(by).fight.status.cool(EAGLE_EYE, 0.0);
             }
-            _ if id == EAGLE_EYE && marked => self.player(by).fight.status.cool(EAGLE_EYE, 0.0),
+            // One spot is one free shot.
+            _ if id == EAGLE_EYE && marked => {
+                self.player(by).fight.status.cool(EAGLE_EYE, 0.0);
+                self.impact(by, target, None, SkillImpact::Mark(0), now);
+            }
             _ if dealt => self.try_black_spot(by, target, false, now),
             _ => {}
         }

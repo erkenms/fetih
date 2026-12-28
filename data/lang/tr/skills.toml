@@ -242,15 +242,11 @@ about = "Flöreyle: toplar bir noktanın {range} adım çevresindeki tüm düşm
 
 [gale_bomb]
 name = "FırtınaBombası"
-about = "Bir noktanın {range} adım çevresindeki 3 düşmana %{share} hasar verir ve onları {close} adım geri itersin."
+about = "Bir noktanın {range} adım çevresindeki 3 düşmana %{share} hasar verir ve onları {close} adım geri, 10 adım yakınlarında BarutFıçın varsa ona doğru savurursun."
 
 [eagle_eye]
 name = "KartalGözü"
-about = "Tabancayla: bir düşmana %{share} hasar verirsin. Düşmanda KaraLeke varsa hemen yeniden hazır olur."
-
-[scurvy_bomb]
-name = "KalleşBomba"
-about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara %{share} hasar verir ve onları {secs} saniye yorarsın."
+about = "Tabancayla: bir düşmana %{share} hasar verirsin. Düşmandaki KaraLeke KartalGözü'nü hemen yeniden hazır eder ve silinir."
 
 [black_spot]
 name = "KaraLeke"
@@ -398,7 +394,7 @@ about = "Nişan aldığın yerin {range} adım çevresindeki tüm düşmanlara {
 
 [powder_keg]
 name = "BarutFıçısı"
-about = "{times} saniyeliğine bir fıçı bırakır. KartalGözü ya da bir bombayla vur: {range} adım içindeki tüm düşmanlara %{share} hasar verir ve onları savurur. KartalGözü hemen yeniden hazır olur."
+about = "{times} saniyeliğine bir fıçı bırakır. KartalGözü ya da TopYağmuru ile vur: {range} adım içindeki tüm düşmanlara %{share} hasar verir ve onları savurur. KartalGözü hemen yeniden hazır olur."
 
 [fire_of_hell]
 name = "CehennemAteşi"

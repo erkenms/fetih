@@ -6,21 +6,20 @@ Rapier and pistol: one skill makes the next one ready.
 
 **What makes it special**
 
-- **The chain.** EagleEye is ready again after a dash, a keg, or a shot at an enemy with a Black Spot. Who keeps the chain going shoots without waiting.
+- **The chain.** EagleEye is ready again after a dash, a keg, or a shot at an enemy with a Black Spot. That shot uses the spot up: one spot, one free shot. Who prepares well shoots three or four times without waiting, then must prepare again.
 - Killing an innocent gives a pirate only half the PK points.
 
 ## Skills
 
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
-| Q | EagleEye | With a pistol: shoot an enemy for 150-230% damage. Ready again at once if it has a Black Spot. | 5-4 s |
-| W | GaleBomb | Strike 3 enemies within 5 paces of a spot for 90-150% damage and push them 6 paces back. | 12-9 s |
+| Q | EagleEye | With a pistol: shoot an enemy for 150-230% damage. A Black Spot on it makes EagleEye ready again at once, and is used up. | 5-4 s |
+| W | GaleBomb | Strike 3 enemies within 5 paces of a spot for 90-150% damage and throw them 6 paces back, or to your PowderKeg if it stands within 10 paces of them. | 12-9 s |
 | E | BladeTempest | With a rapier: dash up to 14 paces and strike all enemies in your way for 120-180% damage. EagleEye is ready again. | 11-8 s |
 | R | CannonBarrage | With a rapier: cannons strike all enemies within 5 paces of a spot for 280-440% damage. | 80-60 s |
 | R | Blackbeard'sRage | With a pistol: a shot leaps between up to 3-5 enemies, for 220-340% damage each. | 70-50 s |
-| T | ScurvyBomb | Strike all enemies within 4 paces of a spot for 80-140% damage and tire them for 10-15 seconds. | 20-14 s |
 | D | Kraken'sRevenge | Puts a Black Spot on all enemies within 5 paces of where you aim, for 8-12 seconds. | 18-14 s |
-| F | PowderKeg | Sets down a keg for 15 seconds. Hit it with EagleEye or a bomb: it blasts all enemies within 4 paces for 220-300% damage and throws them back. EagleEye is then ready again. | 12-9 s |
+| F | PowderKeg | Sets down a keg for 15 seconds. Hit it with EagleEye or CannonBarrage: it blasts all enemies within 4 paces for 220-300% damage and throws them back. EagleEye is then ready again. | 12-9 s |
 
 **By themselves**
 
@@ -37,10 +36,8 @@ Rapier and pistol: one skill makes the next one ready.
 |---|---|---|---|---|---|
 | EagleEye | GaleBomb | BladeTempest | With a rapier CannonBarrage, with a pistol Blackbeard'sRage | Kraken'sRevenge | PowderKeg |
 
-- **A shot uses up the Black Spot.** Now one Kraken's Revenge lets EagleEye fire without a wait for 8-12 seconds, so one key wins. Used up, each spot is one free shot: one for each enemy, then he must prepare again. The rest of the chain (dash, keg) stays.
-- **Two weapons, two distances.** Q on an enemy within 2 paces is a thrust of the rapier, if he holds one: the same damage and the same chain, but it looks and sounds like steel. Farther away it is the pistol.
-- **The bomb serves the keg.** GaleBomb throws enemies towards the keg if one stands near, else away. So: keg, bomb, shot.
-- **ScurvyBomb goes.** It tired enemies when the game had stamina; now it is one more area.
+- The road through a fight: keg, bomb, shot. GaleBomb gathers three enemies at the keg, and EagleEye at the keg strikes them all. Kraken's Revenge gives as many free shots as it finds enemies.
+- **Two weapons, two distances.** Not built, it needs the picture. Q on an enemy within 2 paces is a thrust of the rapier, if he holds one: the same damage and the same chain, but it looks and sounds like steel. Farther away it is the pistol.
 - The answer to him: strike before he is ready, or leave the keg's side.
 
 ## Weak

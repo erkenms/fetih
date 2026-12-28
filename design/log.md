@@ -2,6 +2,17 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The pirate prepares, then shoots
+
+- A Black Spot let EagleEye fire without a wait for 8 to 12 seconds, so one key won. Now a shot uses the spot up: one spot, one free shot. Kraken's Revenge on three enemies gives three.
+- GaleBomb throws enemies to the pirate's own keg if it stands within 10 paces of them, else away as before. It no longer blows the keg up itself, nor does Kraken's Revenge. So the class's best moment is now three keys: keg, bomb, shot.
+- ScurvyBomb is gone, and its points come back. T is empty in every class now, and all play with six keys.
+- An old pirate finds the known chain, but must feed it. A new one learns it from the first Black Spot. Who only pressed Q loses most.
+- Played before and after at level 115. Kraken's Revenge on three bosses, then Q whenever it was ready: 16 shots in 12 seconds before, 6 now. Three bats 5 paces beyond the keg: the bomb threw them past it and the keg was spent, now it laid them at the keg and the shot struck each for 1,344 to 1,419. A hero who stood still lost 187% of its life in 12 seconds, now 159%.
+- Alone against a whole camp of level 32 without the ultimate, passives taken, five of six scripts won in 29 to 36 seconds.
+- Every class then beat on a trojan who stood still, at levels 70 and 115: `systems/fighting.md` has the times and what they should be.
+- Not checked: a good player's chain, how the throw to the keg looks, a person.
+
 ## 2026-12-28: Old skills in plain words
 
 - Eighteen skills that work by themselves were written in the old game's words: "Passive skill. Must have a sword equipped. Grants you a 40% chance to cause …". Now they read as all other skills do: "Passive. With a sword: your blows have …". Two said "a 1/3 chance against players", where it is a third of the chance on monsters. Perseverance spoke of BP, which this game does not have.
@@ -71,13 +82,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The review verified normal and SuperCyclone hotbars, English and Turkish tooltips, camp and duel BloodDebt behavior (including no burst if the caster dies before 4 s), and caught an ungrammatical Turkish suffix in BloodDebt's tooltip (fixed).
 - Not checked in live play: opponent escaping > 5 paces before BloodDebt fires (0-target path verified in `pay_debt`), tower floors, a person.
 
-## 2026-12-28: Find the right Desert City shop at a glance
-
-- Three pairs of keepers shared names. Their names overhead now include the same gear levels as Pathfinding. A newcomer can pick a shop on arrival, a returning player still knows the keeper, a regular saves a wrong click and a veteran can go straight to the higher shelves. A bot gains no new prices or goods.
-- GM screenshots in English and Turkish showed both blacksmiths (65–95 and 105–121), armorers (67–100 and 102–120) and storekeepers (65–97 and 105–120). All 22 lists had positive prices and no repeated item within a shop. No purchases or human timing checked.
-
 ## Older
 
+- 2026-12-28: Keepers of one name show the levels of their gear overhead, as in Pathfinding.
 - 2026-12-28: A seller must stop vending before opening another's stall, for closing the neighbour's window shut down their own.
 - 2026-12-28: A bow does two thirds beside its enemy and all from 8 paces on, and for a second after a jump as if near; the archer plays with six keys, and marked blows reach her in the air.
 - 2026-12-28: Bird Island holds up. Field bosses pay as summoned kings do (2,500 to 20,700), for they had paid their whole life as experience.
