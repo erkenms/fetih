@@ -2274,14 +2274,11 @@ mod tests {
             game.hero.skills.iter().any(|s| s.id == 8001)
                 && game.hero.skills.iter().all(|s| s.level == 0)
         );
-        // The skill row is the bow's: Rapid Fire, Scatter, Star Arrow, Arrow Rain, empty T,
-        // Snare, Fly.
         let row = [
             Some("rapid_fire"),
             Some("scatter"),
             Some("star_arrow"),
             Some("arrow_rain"),
-            None,
             Some("snare"),
             Some("fly"),
         ];

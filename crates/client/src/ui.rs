@@ -1224,7 +1224,7 @@ mod inventory_tests {
         crate::teach(hero, ui, skills.to_vec());
         assert_eq!(
             ui.quick,
-            [Some(1045), Some(1110), None, None, None, None, None]
+            [Some(1045), Some(1110), None, None, None, None]
         );
         arm(ui, [Some(420_301), None]);
         ui.fit_row(&hero.skills);
@@ -3655,6 +3655,7 @@ impl Ui {
     /// Puts each key's spell on it: of several, the one chosen, else the weapon's own.
     pub(crate) fn fit_row(&mut self, skills: &[Skill]) {
         let mut chosen = [false; QUICK];
+        self.shared.fill(false);
         let mut best = [None::<(u32, bool)>; QUICK];
         let mut fallback = [None::<u32>; QUICK];
         for s in skills {
@@ -3666,6 +3667,7 @@ impl Ui {
             };
             fallback[k] = Some(s.id);
             if m.held(self.inv.hands()) {
+                self.shared[k] |= best[k].is_some();
                 if self.choice[k] == Some(s.id) {
                     chosen[k] = true;
                 }
@@ -3676,7 +3678,6 @@ impl Ui {
             }
         }
         for k in 0..QUICK {
-            self.shared[k] = self.keyed(skills, k).len() > 1;
             self.quick[k] = if chosen[k] {
                 self.choice[k]
             } else {

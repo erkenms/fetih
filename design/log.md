@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Less work for the skill bar
+
+- To mark a key with a choice of spells, each frame now checks the list once while choosing the spells. It used to scan it at least seven times and build temporary lists. The chooser still lists the spells on demand.
+- A level 139 fire taoist had the same two choices on R before and after. Also corrected two old seven-slot expectations. No frame rate measurement on an old machine.
+
 ## 2026-12-28: Six keys on the skill bar
 
 - The empty T slot showed a plus even though no class could learn a skill there. D and F now follow R on the bar and in settings. Old bindings and saved skill choices keep their places on D and F.
@@ -73,16 +78,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Every class then beat on a trojan who stood still, at levels 70 and 115: `systems/fighting.md` has the times and what they should be.
 - Not checked: a good player's chain, how the throw to the keg looks, a person.
 
-## 2026-12-28: Old skills in plain words
-
-- Eighteen skills that work by themselves were written in the old game's words: "Passive skill. Must have a sword equipped. Grants you a 40% chance to cause …". Now they read as all other skills do: "Passive. With a sword: your blows have …". Two said "a 1/3 chance against players", where it is a third of the chance on monsters. Perseverance spoke of BP, which this game does not have.
-- The conductress offered a portal to Ape Mountain. The place behind it is called Ape City everywhere else.
-- In Turkish, the player you trade with was "the target", a window's button said bank where the thing is a warehouse, and rüzgâr was written in two ways.
-- A script held both languages side by side: no line is missing in one, and the numbers they fill in are the same. All lines but the names of the 3,700 items and the monsters were then read by eye.
-- Not checked: whether each line fits its window, a person whose first language is Turkish.
-
 ## Older
 
+- 2026-12-28: Rewrote eighteen passive skills, clarified chances against players and corrected place names and Turkish terms.
 - 2026-12-28: Five wins earn the day's arena honor, only two per opponent count, and a call waits for ten seconds out of PvP.
 - 2026-12-28: A hero has 99 points for its tree in place of 200, so it has to choose, and Performer and Wrangler give far less; heroes who had spent more get all back.
 - 2026-12-28: A ban or a new role counts within five seconds, also for a hero that is playing.

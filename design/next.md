@@ -93,4 +93,4 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Words, in English and Turkish | 2026-12-28 |
 | Quests, and what to do tomorrow | never |
 | What a bot or a cheat could do | 2026-12-28 |
-| Speed, on an old computer | never |
+| Speed, on an old computer | 2026-12-28, skill row scans only |
