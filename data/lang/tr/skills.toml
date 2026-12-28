@@ -348,13 +348,9 @@ about = "Pasif yetenek. Darben bir kez daha iner."
 name = "SonNefes"
 about = "Pasif yetenek. Öldürücü bir darbe seni sağ bırakır."
 
-[spirit_healing]
-name = "CanTazeleyici"
-about = "Son {secs} saniyede kaybettiğin HP'nin %{share} kadarını geri verir."
-
 [blood_debt]
 name = "KanBorcu"
-about = "{secs} saniye boyunca kaybettiğin HP'yi aklında tutarsın. Sonra {distance} adım içindeki tüm düşmanlara %100 hasar ve bu HP'nin %{share} kadarıyla vurursun."
+about = "{secs} saniye boyunca kaybettiğin HP'yi aklında tutarsın. Sonra {distance} adım içindeki tüm düşmanlara %100 hasar ve bu HP'nin %{share} kadarıyla vurur, vurduğun her düşman için bu HP'nin %{close} kadarını (en fazla %{share}) geri alırsın."
 
 [roar]
 name = "Kükre"

@@ -2,6 +2,19 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The trojan heals from BloodDebt and plays on six keys
+
+- BloodDebt now pays back part of the remembered HP as healing when it bursts: 20% of the HP lost during its 4 seconds for each enemy struck within 5 paces, up to the skill's share (50-90%). Paid among a camp it saves him; paid with nobody in range it deals nothing and heals nothing.
+- Hercules and TwilightDance move from T to D; SpiritHealing is gone from `skills.toml`, `tree.toml`, and both language files (it was BloodDebt without the risk). T is empty both normally and during SuperCyclone.
+- Played alone against 7 bandits (`old_stump`, level 40, Skilled preset): old trojan cleared in 11.2 s with 80% life left; new trojan cleared in 8.2 s with 89% life left on six keys (`Q`/`W`/`E`/`R`/`D`/`F`, `T` empty). Verified SuperCyclone switches `Q` to FatalCross and `D` to TwilightDance with `T` empty, and verified in a 1v1 PK duel that BloodDebt strikes an opponent who stays within 5 paces and heals the trojan.
+- The review verified normal and SuperCyclone hotbars, English and Turkish tooltips, camp and duel BloodDebt behavior (including no burst if the caster dies before 4 s), and caught an ungrammatical Turkish suffix in BloodDebt's tooltip (fixed).
+- Not checked in live play: opponent escaping > 5 paces before BloodDebt fires (0-target path verified in `pay_debt`), tower floors, a person.
+
+## 2026-12-28: Find the right Desert City shop at a glance
+
+- Three pairs of keepers shared names. Their names overhead now include the same gear levels as Pathfinding. A newcomer can pick a shop on arrival, a returning player still knows the keeper, a regular saves a wrong click and a veteran can go straight to the higher shelves. A bot gains no new prices or goods.
+- GM screenshots in English and Turkish showed both blacksmiths (65–95 and 105–121), armorers (67–100 and 102–120) and storekeepers (65–97 and 105–120). All 22 lists had positive prices and no repeated item within a shop. No purchases or human timing checked.
+
 ## 2026-12-28: Keep your stall when you click next door
 
 - A seller could open the neighbour’s stall, lose the selling controls and shut down their own business by closing the neighbour’s window. Now the seller must stop vending first. A hidden stall window also stays hidden when its contents change.
@@ -62,32 +75,10 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The review walked it with three classes, there and back, all unhurt; before, trojan and archer both died. It felled enough aides to bring the robber king. The two western rooms are the hardest: their camps stand near each other.
 - Not checked: the robber king's fight to its end, the bats' five houses, a person.
 
-## 2026-12-28: The ninja goes through, and back
-
-- Whom she steps through gets a wound from her next Q, and her Q lights up while it can. Then she steps back to her shadow. Before, every blow had a lucky 30% to take 10-18% of the enemy's life.
-- That luck was too strong: a ninja of 60 alone felled a bandit camp with its king in 25 to 29 seconds, half her life left. Now she clears the camp, but the king fells her or outlasts 50 seconds, as he did a trojan. From a king the wound takes at most three blows.
-- Her keys: Q, ToxicFog W, ShadowStep E (back 4 seconds sooner), FatalStrike R, ShadowClone D with katanas or MortalDrag D with a scythe, ShurikenVortex F. T is empty. PoisonStar is gone: who is poisoned by ToxicFog can't drink.
-- ShadowStep stopped at the enemy it was aimed at. Now it comes out up to three cells behind.
-- In a duel one step, Q and way back took about 500 of a trojan's 1,185 life before he answered. A trojan who waited at her shadow won. So the page's answer holds.
-- A fault mended: a shadow that faded by itself left ShadowStep looking ready while it was not.
-- The review found that the way back was lost without a word when E came right after another spell. Now it waits for the spell and then goes.
-- Both ninjas of 60 won floor 10 of the tower in 17 and 23 seconds of fighting. The wound took 747 of its king's 4,242 life, not the 848 of a full share.
-- ToxicFog needs up to 3 seconds to bite, so an enemy can still drink first.
-- Not checked: the arena, the other floors, a real wall, a person.
-
-## 2026-12-28: The first thirty floors of the tower
-
-- A hero of level 40 now has a number: the floor of the tower it has won. The TowerKeeper in the middle of Twin City leads it to the next one, three new floors a day, up to nine wait. It climbs alone, in its own copy of a maze.
-- Losing costs nothing: up again beside the keeper after 6 seconds instead of 23, and the floor begins anew. After a win the keeper comes to the winner, for the walk back to him was the dull part.
-- Each floor shows one trick on the ground, from 11 on two, from 21 on more. Every tenth is a king alone, and pays +10 life and +1 attack for good.
-- The floor stands in the status window and in the one that shows a hero's equipment. The keeper names the ten highest.
-- Played with trojan, archer and fire taoist in shop gear of level 40 to 46, once or twice a floor and without potions. In the end all three won every floor. The archer needed two tries for floors 18 and 21, and ends floor 7 with almost no life, even after three enemies were taken from it. Common floors take 12 to 80 seconds of fighting, kings 30 to 80.
-- Two faults of the first try: the king of floor 10 put three marks over one another and felled the trojan in 7 seconds, so kings have fewer and slower blows; and in three mazes the third hall was up to 220 cells away round a wall, now at most 60.
-- The review found four things, now mended: a hero who asked for a floor again and again made the server read the maze from disk each time; a game master could edit a room as if it were the world; teammates in two rooms saw each other's dots; and a new hero had nine floors at once. It played the arena from inside the tower: both heroes come back beside the keeper.
-- Not checked: a person, so nobody knows whether floor 9 bores; ten days in a row; the four other classes; an archer in the air.
-
 ## Older
 
+- 2026-12-28: The ninja plays on six keys (T empty), PoisonStar is gone, and ShadowStep comes out behind enemies to open a wound on her next Q before stepping back to her shadow.
+- 2026-12-28: The first thirty tower floors opened at level 40, three a day. Every tenth floor gives +10 life and +1 attack. A loss lets you try again after six seconds.
 - 2026-12-28: Pathfinding skirts packs when the detour is short and finds a safe way again after a hit or a blocked ride. The road to Ape City crosses 12 packs instead of 34.
 - 2026-12-28: From level 37 up monsters now have 1.8x life and half bite, taoists have more mana, experience is decoupled from life (850-920 plain, 22,000 bat king), and the tower moved to the front of `next.md`.
 - 2026-12-28: The water taoist's HealingRain and Tide leave water on the ground that conducts Thunder (60%) and heals friends; Pray wards the living, keys are Q/W/E/R/D/F with T empty.

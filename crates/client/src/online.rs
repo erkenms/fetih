@@ -149,7 +149,7 @@ impl Npc {
     /// Its name in the language set now, when it's `npcs.toml`'s.
     pub fn relang(&mut self) {
         if let Some(n) = self.key.as_deref().and_then(|k| data::get().npc(k)) {
-            self.name = n.name.clone();
+            self.name = crate::ui::path::npc_name(n);
         }
         if let Some(next) = &mut self.turning {
             next.relang();
@@ -1443,7 +1443,7 @@ impl Game {
                 });
                 let named = name.is_none().then(|| key.clone());
                 let name = name
-                    .or_else(|| data::get().npc(&key).map(|n| n.name.clone()))
+                    .or_else(|| data::get().npc(&key).map(crate::ui::path::npc_name))
                     .unwrap_or(key);
                 let cell = IVec2::from_array(cell);
                 if let Some(mut npc) = Npc::load(&self.db, &self.world, id, name, look, dir, cell) {

@@ -3330,7 +3330,6 @@ impl Game {
                     (None, skill::STATUS | skill::OBLIVION | skill::SHIELD_BLOCK) => {}
                     (None, skill::SERENITY) => self.status.cleanse(),
                     (None, _) if id == skill::PRAY => self.status.give_buff(id, 0, now + step),
-                    (None, _) if id == skill::SPIRIT_HEALING => {}
                     (None, _) => {
                         let max = self.hero.stats(self.ui.worn_items()).max_hp;
                         self.hero.hp = self.hero.hp.saturating_add(power).min(max);
@@ -8949,6 +8948,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 "talk" => {
                     let called = |n: &online::Npc| {
                         n.name == text
+                            || n.key.as_deref().and_then(|k| data::get().npc(k))
+                                .is_some_and(|npc| npc.name == text)
                             || n.id.to_string() == text
                             || n.booth.is_some_and(|b| format!("booth_{b}") == text)
                     };
