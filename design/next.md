@@ -76,7 +76,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | The market and booths | 2026-12-28 |
 | Shops and prices | 2026-12-28, gear levels |
 | Gear, its numbers and shops | 2026-12-28 |
-| Looks and garments | never |
+| Looks and garments | 2026-12-28, dye previews |
 | Each class alone, hunting | 2026-12-28 |
 | Each class against each | 2026-12-28, by scripts that stand still |
 | The tree and subclasses | 2026-12-28, skill shortcuts |

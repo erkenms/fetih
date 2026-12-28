@@ -5325,12 +5325,23 @@ impl Ui {
         });
     }
 
-    /// The hair that `hair` would be with the dye it is asked about or the barber's style
-    /// under the mouse.
+    fn shop_item(&self, key: &str) -> Option<u32> {
+        let i = index::<usize>(key, "shop ")?;
+        self.shop.as_ref()?.items.get(i).copied()
+    }
+
+    /// A dye awaiting confirmation takes precedence over what the mouse passes over.
     pub fn tried_hair(&self, hair: u32) -> Option<u32> {
         let hair = rules::hero::Look::resolved_hair(hair);
-        if let Some((_, dye)) = self.dyeing {
-            return Some(rules::hero::Look::dye_color(dye.id)? * 100 + hair % 100);
+        let dye = self.dyeing.map(|(_, stack)| stack.id).or_else(|| {
+            self.shop.as_ref()?;
+            if self.dragging() {
+                return None;
+            }
+            self.shop_item(self.hit(self.mouse)?)
+        });
+        if let Some(color) = dye.and_then(rules::hero::Look::dye_color) {
+            return Some(color * 100 + hair % 100);
         }
         Some(hair / 100 * 100 + self.hovered_hair()?)
     }
@@ -7249,8 +7260,7 @@ impl Ui {
             return;
         }
         let shop_item = under
-            .and_then(|k| index::<usize>(k, "shop "))
-            .and_then(|i| self.shop.as_ref()?.items.get(i).copied())
+            .and_then(|key| self.shop_item(key))
             .and_then(|id| data::get().item(id));
         let price = |n: u32| {
             let color = if self.silver >= n { MSG_BODY } else { RED };

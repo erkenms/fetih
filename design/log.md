@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Try hair dye before buying
+
+- The barber already showed a style on the hero. Storekeepers now let each shopper see a color the same way, without buying a bottle first. The preview is local. A dye already being confirmed wins over a bottle under the pointer.
+- With zero silver at the Twin City storekeeper, WhiteDye left the hair black before. Now it goes white, then black when the pointer leaves. Did not use a bottle or check every hairstyle.
+
 ## 2026-12-28: See the level on the shelf
 
 - A buyer used to hover over rows of similar weapons to find the next sword. Gear in shops now shows its level at the top left. Arrow bundles keep their count at the bottom right.
@@ -54,15 +59,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - All 1,700 pieces were read as the game reads them: each class finds each piece in a shop at most 22 levels apart up to 121, none is weaker than the one before it, and all have their names in both languages. Two bracelets, of 115 and 117, are still equal.
 - Not checked: how anything looks when worn.
 
-## 2026-12-28: Every boss has a trick
-
-- Bosses and kings only walked up and struck. Nobody could dodge, so the stronger number won: no class could beat the boss of level 15, and only the ninja those of 25 and 35. Later ones took up to over a minute of standing there.
-- Now each kind has two blows that it shows on the ground first: apes leap on where you stood, sand monsters pull you into their fan, snakes leave poison, bandits throw nets. A hit costs a tenth to a quarter of a life, more of an archer's. Their plain blows are 40% weaker and reach 3 paces instead of 9, so distance counts again, but their circles come 10 paces far. The bosses up to level 45 have less life.
-- Played with scripts: 8 classes against 14 bosses and 2 kings of their level, alone, in shop gear, without potions. Who never leaves a mark dies in 60 of 64 fights. Who dodges wins 109 of 128.
-- Not checked: how the marks look on these monsters and in their places, and a person.
-
 ## Older
 
+- 2026-12-28: Kings and bosses show two attacks before they hit. A marked hit costs roughly a tenth to a quarter of a life.
 - 2026-12-28: Thunder hits monsters twice as hard and a kill with it gives back 10% mana.
 - 2026-12-28: Heroes deal a quarter less damage to each other. A potion restores at most 30% of life in PvP.
 - 2026-12-28: Gear prices from level 10 take a share of five levels of hunting income, from 5.5% for boots to 14% for a bow.

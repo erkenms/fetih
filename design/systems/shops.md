@@ -21,6 +21,8 @@ So two cities always sell what a hero needs next, and nobody walks back for it. 
 
 Shops group stock by class and kind. If there is a tab for your class, the shop opens there. Changing language translates the tabs in place and keeps the current page. Gear with a level requirement shows it at the top left. Arrows keep their count instead. The wheel over a shop turns pages and stops at either end. A held click or dragged item keeps the page still.
 
+**Hair dye.** The city storekeepers sell seven colors for 200 silver each. Rest the pointer on a bottle to see your own hair in that color without a helmet. Move away and the old look returns. Only using a bottle from the bag and confirming changes the color.
+
 The five pharmacists sell the same: potions from 5 to 2,300 silver, scrolls to the cities, the riding crop and three steeds. The one in the market sells three potions, small things too. The florist has flowers and presents up to 999,000. The stable and its trainer have steeds for 5,000.
 
 **What gear costs.** One rule for all gear from level 10 on: a share of the silver that five levels of hunting bring just before it.
