@@ -4239,9 +4239,6 @@ impl Ui {
         }
 
         if let Some(at) = self.at("357-1198") {
-            let size = self.size("357-1198");
-            let track = Vec2::new(size.x, CHAT_SLIDER + size.y);
-            pen.fill(at, track, [0.0, 0.01, 0.03, 0.5]);
             let at = at + Vec2::new(0.0, self.chat_slider);
             self.pic_of(pen, "slider0", 0, at);
             self.touch("357-1198", at, self.size("357-1198"), false);
