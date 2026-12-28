@@ -4,7 +4,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-28: No necklace for nothing
 
-- The CrystalNecklace of level 45 cost 23,000 silver and did nothing more than the one of 37. Necklaces now give a little more defense, and each step gives something.
+- The CrystalNecklace of level 45 cost 23,000 silver and did nothing more than the one of 37. Necklaces now give a little more defense, and each one that a shop sells is better than the last.
 - All 1,700 pieces were read as the game reads them: each class finds each piece in a shop at most 22 levels apart up to 121, none is weaker than the one before it, and all have their names in both languages. Two bracelets, of 115 and 117, are still equal.
 - Not checked: how anything looks when worn.
 
