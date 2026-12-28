@@ -25,6 +25,10 @@ pub(super) use placed::Placed;
 pub(super) const SLACK_MS: f64 = 80.0;
 /// How long after a Shadow Step through an enemy a Q still opens a wound in it.
 const PIERCED_MS: f64 = 2500.0;
+/// First half second of ShieldBlock stops any blow whole; a timed parry empowers Dash for this long.
+const PARRY_MS: f64 = 500.0;
+const PARRY_HOLD_MS: f64 = 4000.0;
+const PARRY_STUN_SECS: u32 = 2;
 /// The most a wound takes from a king, or in the tower, in normal blows; from others at least one.
 const MOST_WOUND: u32 = 3;
 /// How early a spell may be heard, the one before it having come late, and still be cast.
@@ -227,6 +231,8 @@ pub(super) struct Fighter {
     pub steady_at: f64,
     /// No ailment takes hold of it until then (Serenity).
     pub clear_until: f64,
+    /// ShieldBlock's opening parry window: stops any blow whole until then.
+    pub parry_until: f64,
     /// As `Marks::aloft`.
     pub aloft: Option<(u32, f64)>,
     /// It is in a fight until then: hit, or hitting, of late.
@@ -303,6 +309,7 @@ impl Fighter {
             steady_at: 0.0,
             pierced: Vec::new(),
             clear_until: 0.0,
+            parry_until: 0.0,
             aloft: None,
             fights_until: 0.0,
             praying: false,
@@ -1147,7 +1154,7 @@ impl World {
             Target::Monster(m) => self.hurt_monster(id, m, total, None, false, false),
             Target::Hero(q) => {
                 if self.players.get(&q).is_some_and(|q| q.hurtable(now)) {
-                    self.hurt_hero(id, q, total, true, now);
+                    self.hurt_hero(id, q, total, true, false, now);
                 }
             }
         }
@@ -1496,6 +1503,27 @@ impl World {
         }
     }
 
+    /// Stops a blow whole in ShieldBlock's opening half second; a marked blow or a hero's skill
+    /// readies Dash and makes it stun.
+    fn parried(&mut self, id: u32, special: bool, now: f64) -> bool {
+        let p = &self.players[&id];
+        if !p.holds(rules::gear::SHIELD)
+            || p.fight.status.shield_block(now).is_none()
+            || now >= p.fight.parry_until
+        {
+            return false;
+        }
+        self.tell_near(id, Down::Blocked { id });
+        if special && self.players[&id].known(DASH_ID).is_some() {
+            let p = self.player(id);
+            p.fight.status.cool(DASH_ID, 0.0);
+            p.fight.status.give_buff(DASH_ID, 0, now + PARRY_HOLD_MS);
+            p.dirty = true;
+            self.send_me(id);
+        }
+        true
+    }
+
     /// Halves a blow on a hero whose Shield Block or block takes it, then takes its damage
     /// reduction off.
     fn block(&mut self, id: u32, damage: u32, now: f64) -> u32 {
@@ -1540,6 +1568,7 @@ impl World {
         id: u32,
         damage: u32,
         physical: bool,
+        skill: bool,
         now: f64,
     ) -> u32 {
         let Some(p) = self.players.get(&id) else {
@@ -1549,7 +1578,10 @@ impl World {
             return 0;
         }
         let from = self.players[&by].cell();
-        if self.walled(Target::Hero(by), from, id) || self.luck_spares(id, Some(from), now) {
+        if self.walled(Target::Hero(by), from, id)
+            || self.luck_spares(id, Some(from), now)
+            || self.parried(id, skill, now)
+        {
             return 0;
         }
         let p = &self.players[&id];
@@ -1666,9 +1698,12 @@ impl World {
                             .is_some_and(|r| r.weapon_share().is_some())
                 });
                 self.tell_impact(id, by, spell, impact);
-                return self.hurt_hero(by, id, damage, physical, now) > 0;
+                return self.hurt_hero(by, id, damage, physical, spell.is_some(), now) > 0;
             }
             LifeShare(share) => {
+                if self.parried(id, spell.is_some(), now) {
+                    return false;
+                }
                 let hp = self.players[&id].hero.hp;
                 let damage = (u64::from(hp) * u64::from(share.min(100)) / 100).max(1) as u32;
                 self.tell_impact(id, by, spell, impact);
@@ -2277,7 +2312,7 @@ impl World {
             }
             Target::Hero(q) => {
                 self.pk_attack(id, q, now);
-                self.hurt_hero(id, q, damage, true, now);
+                self.hurt_hero(id, q, damage, true, true, now);
             }
         }
     }
@@ -2349,6 +2384,7 @@ impl World {
         from: IVec2,
         reach: i32,
         knife: bool,
+        skill: bool,
         now: f64,
     ) -> bool {
         if self.players.get(&by).is_none_or(Player::dead)
@@ -2386,7 +2422,7 @@ impl World {
                 true
             }
             Target::Hero(q) => {
-                let took = self.hurt_hero(by, q, damage, true, now);
+                let took = self.hurt_hero(by, q, damage, true, skill, now);
                 if melee && took > 0 {
                     self.strike_back(q, Target::Hero(by), took, now);
                 }
@@ -2496,7 +2532,7 @@ impl World {
                     && paces(cell, p.cell()) <= reach
                     && now >= p.fight.status.invisible_until
                 {
-                    self.monster_strikes((monster, kind, cell, dared), id, 100, now);
+                    self.monster_strikes((monster, kind, cell, dared), id, 100, false, now);
                 }
             }
             Target::Monster(q) => {
@@ -2519,6 +2555,7 @@ impl World {
         (monster, kind, cell, dared): (u32, &data::Monster, IVec2, Option<(u32, u32, f64)>),
         id: u32,
         share: u32,
+        marked: bool,
         now: f64,
     ) -> bool {
         let p = &self.players[&id];
@@ -2527,7 +2564,10 @@ impl World {
         }
         let defense = p.stats().defense;
         let by = Target::Monster(monster);
-        if self.walled(by, cell, id) || self.luck_spares(id, Some(cell), now) {
+        if self.walled(by, cell, id)
+            || self.luck_spares(id, Some(cell), now)
+            || self.parried(id, marked, now)
+        {
             return false;
         }
         let damage = self.range(kind.attack.0, kind.attack.1) * share / 100;
@@ -3092,6 +3132,9 @@ impl World {
             _ if s.kind == PRAY => friend.or(Some(Aim::Me)),
             SPOOK_SORT => hostile().filter(|aim| matches!(aim, Aim::Role(Target::Hero(_)))),
             STATUS if for_friends(s.kind) => friend.or(Some(Aim::Me)),
+            STATUS if s.kind == CHALLENGE => hostile()
+                .filter(|aim| matches!(aim, Aim::Role(Target::Hero(_))))
+                .or(Some(Aim::Me)),
             STATUS if s.target == 0 => hostile(),
             STATUS => Some(Aim::Me),
             LEAP_KICK => hostile().or(friend),
@@ -3202,6 +3245,17 @@ impl World {
                 });
                 let mates = mates.map(|&q| Some(Target::Hero(q)));
                 return std::iter::once(None).chain(mates).collect();
+            }
+            _ if sp.id == CHALLENGE => {
+                return match aim {
+                    Aim::Role(Target::Hero(q)) => vec![Some(Target::Hero(q))],
+                    _ => self
+                        .around(by, from, rank.distance, geo::MOST, None, now)
+                        .into_iter()
+                        .filter(|t| matches!(t, Target::Monster(_)))
+                        .map(Some)
+                        .collect(),
+                };
             }
             _ if matches!(s.sort, HEAL | SERENITY | STATUS) || sp.id == PRAY => {
                 return vec![match aim {
@@ -3496,7 +3550,10 @@ impl World {
             }
             _ if id == PRAY => st.give_buff(PRAY, 0, now + step * scale),
             STATUS if id == INVISIBILITY => st.invisible_until = now + step,
-            SHIELD_BLOCK => st.shield_block = Some((rank.power, now + step)),
+            SHIELD_BLOCK => {
+                st.shield_block = Some((rank.power, now + step));
+                p.fight.parry_until = now + PARRY_MS;
+            }
             SERENITY => {
                 p.fight.cleanse();
                 p.fight.clear_until = now + step;
@@ -3647,6 +3704,7 @@ impl World {
             sp.stood(),
             i32::MAX,
             false,
+            true,
             now,
         );
         if struck && self.alive(target) && self.alive(Target::Hero(sp.by)) {
@@ -3717,6 +3775,14 @@ impl World {
                 let to = self.walkable_line(map, cell, (cell - origin).as_vec2(), steps);
                 let to = self.landing(map, target, cell, to);
                 self.displace(by, target, to, motion, spell, now);
+                if dealt
+                    && s.sort == DASH_HIT
+                    && self.players[&by].fight.status.buff(DASH_ID, now).is_some()
+                {
+                    self.player(by).fight.status.drop_buff(DASH_ID);
+                    self.send_me(by);
+                    self.hold(by, target, (id, sp.level), PARRY_STUN_SECS, false, now);
+                }
             }
             WHIRLWIND_KICK | LEAP_KICK | CRIPPLING_PALM => {
                 self.hurl(by, target, cell, (id, sp.level), s, now)
@@ -3921,7 +3987,7 @@ impl World {
                         reach,
                         knife,
                     } => {
-                        self.land_blow(by, target, damage, from, reach, knife, now);
+                        self.land_blow(by, target, damage, from, reach, knife, false, now);
                     }
                     Pending::MonsterBlow { monster, target } => {
                         self.land_monster_blow(monster, target, now)

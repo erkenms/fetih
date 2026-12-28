@@ -122,7 +122,7 @@ impl World {
             .collect();
         for id in inside {
             let by = (m.monster, m.kind, m.from, dared);
-            if self.monster_strikes(by, id, m.blow.harm, now)
+            if self.monster_strikes(by, id, m.blow.harm, true, now)
                 && !self.players[&id].dead()
                 && let Some(does) = m.blow.does
             {

@@ -1649,6 +1649,10 @@ impl Game {
         if now < ready {
             self.ui.sync_cast(skill::SHADOW_STEP, now, ready);
         }
+        if self.status.buff(skill::DASH_ID, now).is_some() {
+            let ready = self.ready_at(skill::DASH_ID);
+            self.ui.sync_cast(skill::DASH_ID, now, ready);
+        }
         // Word of a hero just on or off its steed may be older than that.
         match &mut self.ride_due {
             None => self.follow_ride(now),
@@ -2089,6 +2093,11 @@ impl Game {
             }
             skill::SPOOK_SORT => foe().filter(|&foe| self.rides(foe)).map(Aim::Role),
             skill::STATUS if magic.target != 0 => Some(Aim::Hero),
+            _ if id == skill::CHALLENGE => Some(
+                foe()
+                    .filter(|t| matches!(t, Target::Peer(_)))
+                    .map_or(Aim::Hero, Aim::Role),
+            ),
             skill::STATUS => foe().map(Aim::Role),
             _ if id == skill::SHADOW_STEP => Some(Aim::Ground(self.step_aim(p))),
             skill::MORTAL_DRAG | skill::STEP => Some(Aim::Ground(self.hook_aim(p))),
@@ -5830,6 +5839,7 @@ impl Game {
             .find(|buff| buff.0 == skill::SHADOW_STEP && self.status.shadow.is_some())
             .map(|buff| buff.2);
         self.ui.pierced = self.status.buff(skill::GAPING_WOUNDS, now).is_some();
+        self.ui.parried = self.status.buff(skill::DASH_ID, now).is_some();
         let gifts = self.hero.tree.gifts(self.ui.worn_items());
         let cards = (!self.hero.dead()).then(|| {
             let mut cards = ui::cards::of(&self.status, now);

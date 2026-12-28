@@ -216,9 +216,9 @@ fn on(t: Timed, now: f64) -> Option<u32> {
 }
 
 /// How much less one so `dared` hurts hero `id`, in percent.
-pub fn tamed(dared: Option<(u32, u32, f64)>, id: u32, now: f64) -> u32 {
+pub fn tamed(dared: Option<(u32, u32, f64)>, _id: u32, now: f64) -> u32 {
     dared
-        .filter(|&(by, _, until)| by != id && now < until)
+        .filter(|&(.., until)| now < until)
         .map_or(0, |(_, share, _)| share)
 }
 

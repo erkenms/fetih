@@ -96,7 +96,7 @@ impl World {
                     let bite = bites.sum::<u32>().max(1);
                     match on {
                         Target::Hero(q) => {
-                            self.hurt_hero(by, q, bite, false, now);
+                            self.hurt_hero(by, q, bite, false, false, now);
                         }
                         Target::Monster(m) if self.monsters[&m].kind.thief => {}
                         Target::Monster(m) => {

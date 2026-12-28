@@ -146,8 +146,10 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
     let hides = (skill::INVISIBILITY, st.invisible_until);
     let (debts, buffs): (Vec<_>, Vec<_>) =
         (st.buffs.iter().copied()).partition(|buff| buff.0 == skill::BLOOD_DEBT);
-    // What GapingWounds waits for lights its key.
-    let buffs = buffs.into_iter().filter(|buff| buff.0 != skill::GAPING_WOUNDS);
+    // What GapingWounds or a parried Dash waits for lights its key.
+    let buffs = buffs
+        .into_iter()
+        .filter(|buff| !matches!(buff.0, skill::GAPING_WOUNDS | skill::DASH_ID));
     let buffs = buffs.map(|(id, _, until)| (id, until));
     let all = ult.into_iter().chain(older).chain(block).chain([hides]);
     for (id, until) in all.chain(buffs) {

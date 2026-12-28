@@ -67,7 +67,7 @@ about = "Your blows deal {share}% damage for {secs} seconds."
 
 [dash]
 name = "Dash"
-about = "With a shield: strike an enemy beside you for {share}% damage and knock it 2 paces back."
+about = "With a shield: strike an enemy beside you for {share}% damage and knock it 2 paces back. After a timed ShieldBlock, stuns it too."
 
 [flying_moon]
 name = "FlyingMoon"
@@ -75,11 +75,11 @@ about = "Strike an enemy up to {distance} paces away for {share}% damage."
 
 [challenge]
 name = "Challenge"
-about = "The target turns on you. For {secs} seconds it deals {share}% less damage to all others."
+about = "Call all monsters within {distance} paces, or one enemy hero. For {secs} seconds they deal {share}% less damage to everybody."
 
 [shield_block]
 name = "ShieldBlock"
-about = "With a shield: block {power}% more blows for {secs} seconds."
+about = "With a shield: stop any blow in the first half second; against a marked blow or a hero's skill, Dash is ready again and stuns. Then block {power}% more blows for {secs} seconds."
 
 [charging_vortex]
 name = "ChargingVortex"

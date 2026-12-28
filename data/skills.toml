@@ -339,7 +339,7 @@ cooldown = { base = 110000, step = -7500 }
 
 [challenge]
 type = 31016
-key = "t"
+key = "d"
 sort = 6
 target = 0
 represent = 1
@@ -347,7 +347,7 @@ levels = 5
 power = { base = 30040, step = 10 }
 distance = 8
 percent = 100
-secs = { base = 4, step = 1 }
+secs = 4
 cooldown = { base = 18000, step = -1000 }
 
 [speed_gun]
@@ -416,7 +416,7 @@ percent = 100
 [roar]
 type = 1040
 market = true
-key = "d"
+key = "f"
 sort = 6
 target = 2
 represent = 1

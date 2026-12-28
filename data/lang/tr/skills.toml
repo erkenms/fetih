@@ -66,7 +66,7 @@ about = "{secs} saniye boyunca vuruşların %{share} hasar verir."
 
 [dash]
 name = "Atılım"
-about = "Kalkanla: yanındaki düşmana %{share} hasar verir ve onu 2 adım geri itersin."
+about = "Kalkanla: yanındaki düşmana %{share} hasar verir ve onu 2 adım geri itersin. Zamanında bir KalkanBloğu sonrasında onu sersemletir."
 
 [flying_moon]
 name = "UçanAy"
@@ -74,11 +74,11 @@ about = "{distance} adıma kadar uzaktaki bir düşmana %{share} hasar verirsin.
 
 [challenge]
 name = "MeydanOkuma"
-about = "Hedef sana döner. {secs} saniye boyunca diğer herkese %{share} daha az hasar verir."
+about = "{distance} adım içindeki tüm canavarları ya da bir düşman kahramanı üstüne çekersin. {secs} saniye boyunca herkese %{share} daha az hasar verirler."
 
 [shield_block]
 name = "KalkanBloğu"
-about = "Kalkanla: {secs} saniye boyunca %{power} daha çok vuruş bloklarsın."
+about = "Kalkanla: ilk yarım saniyede gelen her vuruşu tamamen durdurursun; işaretli bir vuruşta veya bir kahramanın yeteneğinde Atılım hemen hazır olur ve sersemletir. Ardından {secs} saniye boyunca %{power} daha çok vuruş bloklarsın."
 
 [charging_vortex]
 name = "AtılımGirdabı"
