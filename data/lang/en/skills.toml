@@ -351,7 +351,7 @@ about = "Passive. A killing blow leaves you alive."
 
 [blood_debt]
 name = "BloodDebt"
-about = "For {secs} seconds you remember the HP you lose. Then you strike all enemies within {distance} paces for 100% damage, plus {share}% of that HP. Each enemy struck, up to 5, gives you {close}% of it back."
+about = "For {secs} seconds you remember the HP you lose. Then you strike all enemies within {distance} paces for 100% damage, plus {share}% of that HP, and recover {close}% of it for each enemy struck, up to {share}%."
 
 [roar]
 name = "Roar"

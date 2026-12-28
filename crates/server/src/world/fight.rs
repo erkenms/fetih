@@ -87,8 +87,6 @@ const LAST_BREATH_MS: f64 = 180_000.0;
 const WEALTH: u32 = 10_000_000;
 /// How long a shield of healing past full life lasts.
 const OVERFLOW_MS: f64 = 10_000.0;
-/// The most enemies who pay back a part of a Blood Debt.
-const DEBT_PAYERS: usize = 5;
 /// Life and mana regeneration come this often.
 const REGEN_MS: f64 = 5000.0;
 /// What a ninja's blows do while its epic weapons are out, in percent.
@@ -3555,9 +3553,12 @@ impl World {
         self.schedule_pulse(sp, due);
     }
 
-    /// Hero `id`'s Blood Debt is due: it strikes all near for it, and gets a part back for each.
+    /// Hero `id`'s Blood Debt is due: it strikes all near for it and heals per enemy struck.
     fn pay_debt(&mut self, id: u32, now: f64) {
         let p = &self.players[&id];
+        if p.dead() {
+            return;
+        }
         let mut buffs = p.fight.status.buffs.iter();
         let debt = buffs.find(|b| b.0 == BLOOD_DEBT && now >= b.2);
         let (Some(&(_, lost, _)), Some((level, _, rank))) = (debt, p.known(BLOOD_DEBT)) else {
@@ -3565,18 +3566,19 @@ impl World {
         };
         let cell = p.cell();
         let sp = Spell::new(id, BLOOD_DEBT, level, Aim::Me, cell);
-        let more = (u64::from(lost) * u64::from(rank.weapon_share().unwrap_or(0)) / 100) as u32;
+        let share = rank.weapon_share().unwrap_or(0);
+        let more = (u64::from(lost) * u64::from(share) / 100) as u32;
         self.tell_near(id, spell_effect(id, BLOOD_DEBT, level));
-        let struck = self.around(id, cell.as_vec2(), rank.distance, geo::MOST, None, now);
-        let payers = struck.len().min(DEBT_PAYERS) as u64;
-        for target in struck {
+        let targets = self.around(id, cell.as_vec2(), rank.distance, geo::MOST, None, now);
+        for &target in &targets {
             let damage = self.blow(id, 100, target, now).saturating_add(more);
             self.schedule_hit(now, &sp, target, Some(damage));
         }
-        let back = (u64::from(lost) * payers * u64::from(rank.close_share) / 100) as u32;
-        if back > 0 {
+        let back = (targets.len() as u64 * u64::from(rank.close_share)).min(u64::from(share));
+        let heal = (u64::from(lost) * back / 100) as u32;
+        if heal > 0 {
             let spell = Some((BLOOD_DEBT, level));
-            self.impact_hero(id, id, spell, SkillImpact::Heal(back), now);
+            self.impact_hero(id, id, spell, SkillImpact::Heal(heal), now);
         }
     }
 

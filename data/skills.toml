@@ -223,8 +223,8 @@ target = 2
 represent = 1
 levels = 5
 power = { base = 30050, step = 10 }
+close = 20
 distance = 5
-close = { base = 10, step = 2 }
 percent = 100
 secs = 4
 cooldown = { base = 18000, step = -1000 }

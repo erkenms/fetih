@@ -10,14 +10,6 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A script held both languages side by side: no line is missing in one, and the numbers they fill in are the same. All lines but the names of the 3,700 items and the monsters were then read by eye.
 - Not checked: whether each line fits its window, a person whose first language is Turkish.
 
-## 2026-12-28: The trojan's debt is paid by those he strikes
-
-- BloodDebt now gives life back: 10 to 18% of what the trojan lost in its 4 seconds for each enemy it strikes, up to five. So the best moment is in the middle of the camp just before the great blow, and the worst is alone with one.
-- SpiritHealing is gone. It was the same look back at 4 seconds, without the risk. Its points come back at the next login. Hercules and TwilightDance moved from T to D, so the trojan plays with six keys.
-- An old trojan finds FastBlade, Hercules and Cyclone as they were. A new one has one key less to learn. In a duel he has less to save him: 18% of what he lost, where SpiritHealing gave 90%.
-- Played before and after, at level 42 among 1, 3 and 7 bandits: he got back 9 of 52, 98 of 182 and 432 of 481 lost life; before nothing. Alone against a whole camp of level 32, passives taken and no ultimate, five of six scripts won in 17 to 26 seconds; the sixth fell with one enemy left.
-- Not checked: a duel, how the healing looks on the screen, a person.
-
 ## 2026-12-28: The arena pays for wins, not for friends
 
 - One fight a day was enough for a whole day's honor, 15,000 for the first of two. Now each win earns a fifth of what the rank pays, up to five wins a day. A line after the fight says how many it is.
@@ -70,6 +62,14 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A script jumped 12 seconds, 16 cells each time. Asking every 0.42 s: 36 cells a second before, 14 now, no faster than our client (12) but for what it saved by standing. Jumps at our client's own pace, long, short, slanted and cut half way: never put back, before or now.
 - The review broke the first try: a jump of 16 cells cut one cell beside its start gave all its time back, so a script glided 30 cells a second. Now what is given back is by the ground covered, and the same script makes 15, less what it saved.
 - Not checked: our own client on a bad line.
+
+## 2026-12-28: The trojan heals from BloodDebt and plays on six keys
+
+- BloodDebt now pays back part of the remembered HP as healing when it bursts: 20% of the HP lost during its 4 seconds for each enemy struck within 5 paces, up to the skill's share (50-90%). Paid among a camp it saves him; paid with nobody in range it deals nothing and heals nothing.
+- Hercules and TwilightDance move from T to D; SpiritHealing is gone from `skills.toml`, `tree.toml`, and both language files (it was BloodDebt without the risk). T is empty both normally and during SuperCyclone.
+- Played alone against 7 bandits (`old_stump`, level 40, Skilled preset): old trojan cleared in 11.2 s with 80% life left; new trojan cleared in 8.2 s with 89% life left on six keys (`Q`/`W`/`E`/`R`/`D`/`F`, `T` empty). Verified SuperCyclone switches `Q` to FatalCross and `D` to TwilightDance with `T` empty, and verified in a 1v1 PK duel that BloodDebt strikes an opponent who stays within 5 paces and heals the trojan.
+- The review verified normal and SuperCyclone hotbars, English and Turkish tooltips, camp and duel BloodDebt behavior (including no burst if the caster dies before 4 s), and caught an ungrammatical Turkish suffix in BloodDebt's tooltip (fixed).
+- Not checked in live play: opponent escaping > 5 paces before BloodDebt fires (0-target path verified in `pay_debt`), tower floors, a person.
 
 ## 2026-12-28: Find the right Desert City shop at a glance
 
