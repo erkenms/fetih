@@ -8,13 +8,13 @@
 
 | Name | How |
 |---|---|
-| Blue | 30 seconds after you attack somebody innocent |
+| Blue | 30 seconds after you attack a white name |
 | Red | 30 PK points |
 | Black | 100 PK points |
 
-A kill of an innocent gives 10 points, 5 for a pirate. A city guard gives 5. A point fades every 6 minutes online.
+Only a white name is innocent. To strike a blue, red or black one is no crime, and its fall gives no points: who killed three may be hunted by all. A kill of an innocent gives 10 points, 5 for a pirate. A city guard gives 5. A point fades every 6 minutes online.
 
-**Guards** hunt blue, red and black names, call each other and cut you off. A black name that is killed goes to jail, where 3 points fade every 6 minutes.
+**Guards** hunt blue and black names, call each other and cut you off. A red name may pass them. A black name that is killed goes to jail, where 3 points fade every 6 minutes.
 
 Twin City and some other places are peaceful: nobody can be hurt there. The arena and the jail count no points.
 

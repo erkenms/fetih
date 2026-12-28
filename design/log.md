@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: A red name is fair game, and guards know a black one
+
+- Everybody begins in Capture, the mode that strikes blue, red and black names. But whoever struck a red one with it turned blue, earned 10 points for the kill and had the guards after them. Now only a white name is innocent. Who killed three may be hunted by everybody, at no cost.
+- Black names walked through the city gates, for guards went only for blue ones. The page said otherwise. Now guards go for a black name on sight, and it wakes in jail.
+- A newcomer is safe in Twin City as before. An old player finds the guards they remember. A killer must think before the tenth kill of an evening: the portals between the maps have guards too.
+- Played before and after: a trojan of 90 in Capture killed a red name; the name turned blue and got 10 points, now nothing. A white, a red and a black name of 70 stood by the road guards of Phoenix Castle for 21 seconds: the black one is in jail after 4 seconds, before it was let be. The two others stayed unhurt.
+- Not checked: a black name that fights the guards, a person.
+
 ## 2026-12-28: Pulling the plug saves nobody
 
 - Whoever was losing to another hero could pull the plug and be gone. A black name escaped jail so. Now a hero stays in the world until 10 seconds after the last blow between it and another hero, as a blue name already stayed until it faded. Fights with monsters, in the arena and in jail let go at once.
@@ -65,15 +73,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - In Desert City, Reed proposed first, then Rain. Before, Rain replaced Reed on Rose’s screen. Now Reed stayed. Rose declined, then accepted, and the saved spouses were Rose and Rain.
 - Not checked in play: blocked names or a proposal arriving during a trade.
 
-## 2026-12-28: Invite the whole team
-
-- A new hero has time to read the invitation. An old friend can gather the usual five before an evening hunt without waiting for each reply. Even a full-grown hero has four places to fill, so the leader gets four invitations at once. Sending the same one twice cannot keep a prompt open past 30 seconds.
-- In Twin City four friends answered in reverse order. Before, only the last invited joined. Now all four did. In another round one friend declined between two who accepted, and both joined.
-- The reviewer filled all five places too. In a separate round the first invitation expired despite a repeat, and the friend invited seven seconds later could still join.
-- Marriage proposals and a crowded town remain unchecked in play.
-
 ## Older
 
+- 2026-12-28: A team's leader can invite four friends at once; before, each new invitation replaced the last, and only the last invited could join.
 - 2026-12-28: Mystic Castle has a free way through: its robbers camp in the side rooms, 76 in place of 109, and are called robbers in both languages.
 - 2026-12-28: The ninja steps through an enemy, wounds it with her next Q and steps back to her shadow; before, every blow had a lucky 30% to take 10-18% of its life, which felled camps alone.
 - 2026-12-28: The first thirty tower floors opened at level 40, three a day. Every tenth floor gives +10 life and +1 attack. A loss lets you try again after six seconds.

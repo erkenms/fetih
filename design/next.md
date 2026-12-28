@@ -79,7 +79,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Each class against each | never |
 | The tree and subclasses | never |
 | Monsters, kings and bosses | never |
-| Death, PK, guards and jail | never |
+| Death, PK, guards and jail | 2026-12-28 |
 | The arena | never |
 | Team invitations | 2026-12-28 |
 | Marriage | 2026-12-28 |
@@ -90,5 +90,5 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Sounds and music | never |
 | Words, in English and Turkish | never |
 | Quests, and what to do tomorrow | never |
-| What a bot or a cheat could do | never |
+| What a bot or a cheat could do | 2026-12-28 |
 | Speed, on an old computer | never |

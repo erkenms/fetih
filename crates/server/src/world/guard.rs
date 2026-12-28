@@ -1,6 +1,6 @@
 //! City guards: they keep a post or patrol around one, go for monsters that come near and for
-//! heroes whose names flash, call each other to them, look for those they lose sight of, and walk
-//! back when it's over.
+//! heroes whose names flash or are black, call each other to them, look for those they lose sight
+//! of, and walk back when it's over.
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -219,13 +219,15 @@ impl World {
         }
     }
 
-    /// Whether guard `id` may go for hero `q`, seen or not: its name flashes within the chase.
+    /// Whether guard `id` may go for hero `q`, seen or not: its name flashes or is black, within
+    /// the chase.
     fn wanted(&self, id: u32, q: u32, now: f64) -> bool {
         let m = &self.monsters[&id];
         self.players.get(&q).is_some_and(|p| {
+            let infamy = p.infamy(now);
             p.hero.map == m.map
                 && p.hurtable(now)
-                && p.infamy(now).crime
+                && (infamy.crime || infamy.black())
                 && paces(p.cell(), m.home) <= CHASE
         })
     }
