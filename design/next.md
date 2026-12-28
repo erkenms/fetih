@@ -79,7 +79,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Looks and garments | never |
 | Each class alone, hunting | 2026-12-28 |
 | Each class against each | 2026-12-28, by scripts that stand still |
-| The tree and subclasses | 2026-12-28 |
+| The tree and subclasses | 2026-12-28, skill shortcuts |
 | Monsters, kings and bosses | 2026-12-28 |
 | Death, PK, guards and jail | 2026-12-28 |
 | The arena | 2026-12-28 |

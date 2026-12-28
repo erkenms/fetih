@@ -1142,7 +1142,14 @@ impl Ui {
         match &n.kind {
             NodeKind::Start(_) => lines.push(n.name.clone()),
             NodeKind::Skill(id) => {
-                lines.push(n.name.clone());
+                let magic = self.magics.get(id);
+                lines.push(match magic.and_then(|m| m.key) {
+                    Some(k) => {
+                        let key = self.prefs.cap(crate::settings::Action::Skill(k));
+                        format!("{} ({key})", n.name)
+                    }
+                    None => n.name.clone(),
+                });
                 lines.push(
                     data::text("tree_rank")
                         .replacen("%s", &rank.to_string(), 1)
@@ -1153,7 +1160,7 @@ impl Ui {
                     .iter()
                     .find(|s| s.id == *id)
                     .map_or(0, |s| s.level);
-                if let Some(m) = self.magics.get(id)
+                if let Some(m) = magic
                     && let Some(r) = m.ranks.get(level)
                 {
                     let next = m.ranks.get(level + 1).filter(|_| rises).unwrap_or(r);

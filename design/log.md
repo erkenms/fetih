@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: See a skill's key before learning it
+
+- A new pirate could read the whole tree without finding which skill would fill Q. Hovering a skill now shows its shortcut beside its name. Skills that work by themselves keep just their name.
+- Compared a new pirate's EagleEye at rank zero before and after. Its title showed Q, then T after rebinding in settings. Did not check every class or a mouse binding.
+
 ## 2026-12-28: Less work for the skill bar
 
 - To mark a key with a choice of spells, each frame now checks the list once while choosing the spells. It used to scan it at least seven times and build temporary lists. The chooser still lists the spells on demand.
@@ -67,19 +72,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Flowers, gifts and nobility were read through, not played: each hero has one free gift a day from level 50, and titles give no power. Nothing there needed a change.
 - Not checked: four and five heroes, a person.
 
-## 2026-12-28: The pirate prepares, then shoots
-
-- A Black Spot let EagleEye fire without a wait for 8 to 12 seconds, so one key won. Now a shot uses the spot up: one spot, one free shot. Kraken's Revenge on three enemies gives three.
-- GaleBomb throws enemies to the pirate's own keg if it stands within 10 paces of them, else away as before. It no longer blows the keg up itself, nor does Kraken's Revenge. So the class's best moment is now three keys: keg, bomb, shot.
-- ScurvyBomb is gone, and its points come back. T is empty in every class now, and all play with six keys.
-- An old pirate finds the known chain, but must feed it. A new one learns it from the first Black Spot. Who only pressed Q loses most.
-- Played before and after at level 115. Kraken's Revenge on three bosses, then Q whenever it was ready: 16 shots in 12 seconds before, 6 now. Three bats 5 paces beyond the keg: the bomb threw them past it and the keg was spent, now it laid them at the keg and the shot struck each for 1,344 to 1,419. A hero who stood still lost 187% of its life in 12 seconds, now 159%.
-- Alone against a whole camp of level 32 without the ultimate, passives taken, five of six scripts won in 29 to 36 seconds.
-- Every class then beat on a trojan who stood still, at levels 70 and 115: `systems/fighting.md` has the times and what they should be.
-- Not checked: a good player's chain, how the throw to the keg looks, a person.
-
 ## Older
 
+- 2026-12-28: A shot consumes a Black Spot. GaleBomb pulls enemies to a nearby keg without setting it off. ScurvyBomb retired.
 - 2026-12-28: Rewrote eighteen passive skills, clarified chances against players and corrected place names and Turkish terms.
 - 2026-12-28: Five wins earn the day's arena honor, only two per opponent count, and a call waits for ten seconds out of PvP.
 - 2026-12-28: A hero has 99 points for its tree in place of 200, so it has to choose, and Performer and Wrangler give far less; heroes who had spent more get all back.
