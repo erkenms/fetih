@@ -29,6 +29,10 @@ const PIERCED_MS: f64 = 2500.0;
 const PARRY_MS: f64 = 500.0;
 const PARRY_HOLD_MS: f64 = 4000.0;
 const PARRY_STUN_SECS: u32 = 2;
+/// Bow damage scales from two-thirds beside the foe to full at 8 cells; a jump shoots as near for 1 s.
+const BOW_NEAR: u64 = 67;
+const BOW_FAR: i32 = 8;
+const JUMP_BOW_MS: f64 = 1000.0;
 /// The most a wound takes from a king, or in the tower, in normal blows; from others at least one.
 const MOST_WOUND: u32 = 3;
 /// How early a spell may be heard, the one before it having come late, and still be cast.
@@ -233,6 +237,8 @@ pub(super) struct Fighter {
     pub clear_until: f64,
     /// ShieldBlock's opening parry window: stops any blow whole until then.
     pub parry_until: f64,
+    /// When the hero's last jump landed: bow shots count as point-blank for a second after.
+    pub jumped_at: f64,
     /// As `Marks::aloft`.
     pub aloft: Option<(u32, f64)>,
     /// It is in a fight until then: hit, or hitting, of late.
@@ -310,6 +316,7 @@ impl Fighter {
             pierced: Vec::new(),
             clear_until: 0.0,
             parry_until: 0.0,
+            jumped_at: f64::NEG_INFINITY,
             aloft: None,
             fights_until: 0.0,
             praying: false,
@@ -903,11 +910,29 @@ impl World {
             let more = self.players[&by].gift(data::Gift::CriticalDamage).max(-50);
             damage = damage * (150 + more) as u64 / 100;
         }
+        damage = damage * self.bow_scale(by, target, now) / 100;
         damage = damage * u64::from(self.fury(by, target)) / 100;
         if self.lucky(by, now) {
             damage *= 2;
         }
         damage.clamp(1, u64::from(u32::MAX)) as u32
+    }
+
+    /// Distance scaling for bows, in percent: two-thirds up close (or within 1 s of a jump),
+    /// full from 8 cells on.
+    fn bow_scale(&self, by: u32, target: Target, now: f64) -> u64 {
+        let p = &self.players[&by];
+        if p.worn().bow().is_none() {
+            return 100;
+        }
+        if now < p.fight.jumped_at + JUMP_BOW_MS {
+            return BOW_NEAR;
+        }
+        let dist = self
+            .target_cell(target)
+            .map_or(BOW_FAR, |at| geo::paces(p.cell(), at))
+            .clamp(1, BOW_FAR);
+        BOW_NEAR + (100 - BOW_NEAR) * (dist - 1) as u64 / (BOW_FAR - 1) as u64
     }
 
     /// What the moment makes of hero `by`'s hit on `target`, in percent.
@@ -2491,27 +2516,22 @@ impl World {
         }
     }
 
-    /// An arrow that struck may stun or poison: Freezing Arrow, Poisonous Arrows.
+    /// An arrow that struck may poison: Poisonous Arrows.
     fn try_arrows(&mut self, by: u32, target: Target, now: f64) {
-        for id in [FREEZING_ARROW, POISONOUS_ARROWS] {
-            let Some((level, _, rank)) = self.players.get(&by).and_then(|p| p.known(id)) else {
-                continue;
-            };
-            if !self.alive(target) || self.below(100) >= rank.percent {
-                continue;
-            }
-            if id == FREEZING_ARROW {
-                self.hold(by, target, (id, level), rank.step_secs, false, now);
-            } else {
-                let poison = SkillImpact::Poison {
-                    share: rank.weapon_share().unwrap_or(0),
-                    step: rank.step_secs,
-                    times: rank.times,
-                    chance: 100,
-                };
-                self.impact(by, target, Some((id, level)), poison, now);
-            }
+        let Some((level, _, rank)) = self.players.get(&by).and_then(|p| p.known(POISONOUS_ARROWS))
+        else {
+            return;
+        };
+        if !self.alive(target) || self.below(100) >= rank.percent {
+            return;
         }
+        let poison = SkillImpact::Poison {
+            share: rank.weapon_share().unwrap_or(0),
+            step: rank.step_secs,
+            times: rank.times,
+            chance: 100,
+        };
+        self.impact(by, target, Some((POISONOUS_ARROWS, level)), poison, now);
     }
 
     /// A monster's blow lands on what it swung at, unless it flew or got away.
@@ -2559,7 +2579,7 @@ impl World {
         now: f64,
     ) -> bool {
         let p = &self.players[&id];
-        if !p.hurtable(now) || p.fight.status.flying(now) && !kind.shoots() {
+        if !p.hurtable(now) || !marked && p.fight.status.flying(now) && !kind.shoots() {
             return false;
         }
         let defense = p.stats().defense;
@@ -2921,6 +2941,11 @@ impl World {
             let mut held = Spell::new(id, skill_id, level, aim, cell);
             held.held = true;
             self.schedule(now + VORTEX_SPIN_MS, Pending::Spell(Box::new(held)));
+        }
+        if s.sort == STORM {
+            for _ in 0..2 {
+                self.drop_knife(id, at, now);
+            }
         }
         self.schedule(now + land + wound, Pending::Spell(Box::new(spell)));
     }
@@ -3666,7 +3691,7 @@ impl World {
         if worth > 0 {
             self.light(by, target, id, worth, now);
         }
-        if matches!(id, FREEZING_ARROW | SNARE) {
+        if id == SNARE {
             self.hold(by, target, (id, sp.level), secs, false, now);
         }
         let mut dealt = false;
@@ -3679,6 +3704,7 @@ impl World {
             }
             if s.weapon == rules::gear::KNIFE
                 && id != RECALL
+                && s.sort != STORM
                 && let Some(cell) = self.target_cell(target)
             {
                 self.drop_knife(by, cell, now);

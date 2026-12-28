@@ -139,7 +139,7 @@ about = "With a knife: throw a fan of burning knives that strike each enemy they
 
 [dagger_storm]
 name = "DaggerStorm"
-about = "With a knife: daggers rain on a spot for 4 seconds and strike all enemies within {range} paces for {share}% damage each time."
+about = "With a knife: daggers rain on a spot for 4 seconds and strike all enemies within {range} paces for {share}% damage each time, leaving two knives in its middle."
 
 [kinetic_spark]
 name = "KineticSpark"
@@ -151,7 +151,7 @@ about = "With a knife: for {secs} seconds you move faster and blades fly out in 
 
 [fly]
 name = "Fly"
-about = "With a bow: fly for {secs} seconds. Blows can't reach you; arrows, knives and spells can."
+about = "With a bow: fly for {secs} seconds without jumping. Plain blows can't reach you; arrows, knives, spells and marked blows can."
 
 [poisonous_arrows]
 name = "PoisonousArrows"
@@ -376,10 +376,6 @@ about = "With a throwing knife: roll up to {distance} paces, then throw a knife 
 [recall]
 name = "Recall"
 about = "With a throwing knife: your last {times} thrown knives stay on the ground for {secs} seconds. Call them back: each cuts the enemies on its way for {share}% damage."
-
-[freezing_arrow]
-name = "FreezingArrow"
-about = "With a bow: an arrow that deals {share}% damage and stuns the target for {secs} seconds. Your other arrows have a {percent}% chance to stun it too."
 
 [path_of_shadow]
 name = "PathOfShadow"

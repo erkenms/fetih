@@ -138,7 +138,7 @@ about = "Bıçakla: önüne yelpaze gibi kızgın bıçaklar atarsın; değdikle
 
 [dagger_storm]
 name = "HançerFırtınası"
-about = "Bıçakla: bir noktaya 4 saniye bıçak yağar, {range} adım içindeki tüm düşmanlara her seferinde %{share} hasar verir."
+about = "Bıçakla: bir noktaya 4 saniye bıçak yağar, {range} adım içindeki tüm düşmanlara her seferinde %{share} hasar verir ve ortasına iki bıçak bırakır."
 
 [kinetic_spark]
 name = "KinetikKıvılcım"
@@ -150,7 +150,7 @@ about = "Bıçakla: {secs} saniye boyunca daha hızlı hareket eder, her yöne b
 
 [fly]
 name = "Uç"
-about = "Yayla: {secs} saniye uçarsın. Vuruşlar sana ulaşamaz; oklar, bıçaklar ve büyüler ulaşır."
+about = "Yayla: zıplamadan {secs} saniye uçarsın. Düz vuruşlar sana ulaşamaz; oklar, bıçaklar, büyüler ve işaretli vuruşlar ulaşır."
 
 [poisonous_arrows]
 name = "ZehirliOk"
@@ -375,10 +375,6 @@ about = "Fırlatma bıçağıyla: {distance} adıma kadar takla atar, sonra {ran
 [recall]
 name = "GeriÇağır"
 about = "Fırlatma bıçağıyla: attığın son {times} bıçak {secs} saniye yerde kalır. Onları geri çağır: her biri yolundaki düşmanları %{share} hasarla keser."
-
-[freezing_arrow]
-name = "DondurucuOk"
-about = "Yayla: %{share} hasar veren ve hedefi {secs} saniye afallatan bir ok atarsın. Diğer okların da %{percent} şansla afallatır."
 
 [path_of_shadow]
 name = "GölgeYolu"

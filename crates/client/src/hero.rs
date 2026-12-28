@@ -1835,7 +1835,7 @@ impl Hero {
         if let Some(f) = self.queued_turn.take() {
             self.face(f);
         }
-        let can_jump = !self.dead() && !self.spinning(now);
+        let can_jump = !self.dead() && !self.spinning(now) && !self.flying(now);
         if let Some((to, leap)) = self.far.take() {
             self.searched = None;
             if leap && can_jump {

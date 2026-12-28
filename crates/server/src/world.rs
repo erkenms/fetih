@@ -3647,6 +3647,7 @@ impl World {
                     net::Step::Charge => {
                         !st.mounted || st.winded && now - p.fight.winded_at >= 1000.0
                     }
+                    net::Step::Jump => fly,
                     _ => false,
                 };
                 if savings < cost || stunned || balked || !self.can_move(map, fly, from, to, step) {
@@ -3661,6 +3662,7 @@ impl World {
                     let frame =
                         rules::geo::jump_frame_ms(JUMP_FRAME_MS, rules::geo::pixels(from, to));
                     let air = f64::from(rules::geo::JUMP_FRAMES * frame) / haste;
+                    p.fight.jumped_at = now + air;
                     (from, to, now + air + AIR_SLACK_MS)
                 });
                 // A step back is given back, but never past what may be saved.

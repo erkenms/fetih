@@ -6859,9 +6859,9 @@ impl Game {
         }
     }
 
-    /// One who spins can't jump: it walks there.
+    /// One who spins or flies can't jump: it walks there.
     fn afoot(&self, action: Action, now: f64) -> Action {
-        if action == Action::Jump && self.hero.spinning(now) {
+        if action == Action::Jump && (self.hero.spinning(now) || self.hero.flying(now)) {
             Action::Move
         } else {
             action

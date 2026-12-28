@@ -307,7 +307,6 @@ pub const AZURE_SHIELD: u32 = 30000;
 pub const BLESS: u32 = 9876;
 pub const BOOM: u32 = 5040;
 pub const EARTHQUAKE: u32 = 7010;
-pub const FREEZING_ARROW: u32 = 5000;
 pub const POISONOUS_ARROWS: u32 = 5002;
 /// Skills of the reborn, whose misses Breath Focus gives nothing back for.
 pub const REBORN: [u32; 6] = [

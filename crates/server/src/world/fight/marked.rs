@@ -40,7 +40,7 @@ impl World {
                 && (m.hero == hero && m.struck == 0
                     || geo::in_area(m.blow.area, m.at, m.toward, to.as_vec2())))
         });
-        if p.fight.status.flying(now) && !kind.shoots() || marks.count() >= MOST_MARKS {
+        if marks.count() >= MOST_MARKS {
             return false;
         }
         let toward = (to - from).as_vec2().normalize_or(Vec2::X);

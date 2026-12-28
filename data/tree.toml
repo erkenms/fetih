@@ -2662,17 +2662,11 @@ for = "intern_archer"
 at = [-1356, -2341]
 links = ["rapid_fire"]
 
-[freezing_arrow]
-skill = "freezing_arrow"
-for = "intern_archer"
-at = [-1563, -2451]
-links = ["scatter"]
-
 [poisonous_arrows]
 skill = "poisonous_arrows"
 for = "intern_archer"
 at = [-1683, -2621]
-links = ["freezing_arrow"]
+links = ["scatter"]
 
 [star_arrow]
 skill = "star_arrow"

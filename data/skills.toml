@@ -498,7 +498,7 @@ cooldown = { base = 8000, step = -500 }
 
 [dagger_storm]
 type = 11600
-key = "e"
+key = "f"
 sort = 21
 target = 0
 weapon = 613
@@ -558,7 +558,7 @@ cooldown = { base = 80000, step = -5000 }
 
 [fly]
 type = 8003
-key = "t"
+key = "f"
 sort = 6
 target = 2
 weapon = 500
@@ -615,7 +615,7 @@ cooldown = { base = 14000, step = -1000 }
 
 [tumble]
 type = 31012
-key = "f"
+key = "e"
 sort = 90
 target = 4
 weapon = 613
@@ -641,23 +641,6 @@ percent = 100
 secs = 6
 times = 6
 cooldown = { base = 12000, step = -1000 }
-
-[freezing_arrow]
-type = 5000
-art_after = [0, 10313]
-key = "f"
-sort = 1
-target = 0
-weapon = 500
-represent = 105
-levels = 5
-power = { base = 30110, step = 10 }
-distance = 15
-percent = { base = 5, step = 1 }
-secs = [1, 1, 2, 2, 2]
-intone = 500
-trace = [50, 0]
-cooldown = { base = 16000, step = -1000 }
 
 [path_of_shadow]
 type = 11620

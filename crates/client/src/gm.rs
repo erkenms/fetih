@@ -2274,18 +2274,18 @@ mod tests {
             game.hero.skills.iter().any(|s| s.id == 8001)
                 && game.hero.skills.iter().all(|s| s.level == 0)
         );
-        // The skill row is the bow's: Rapid Fire, Scatter, Star Arrow, Arrow Rain, Fly,
-        // Snare, Freezing Arrow.
+        // The skill row is the bow's: Rapid Fire, Scatter, Star Arrow, Arrow Rain, empty T,
+        // Snare, Fly.
         let row = [
-            "rapid_fire",
-            "scatter",
-            "star_arrow",
-            "arrow_rain",
-            "fly",
-            "snare",
-            "freezing_arrow",
+            Some("rapid_fire"),
+            Some("scatter"),
+            Some("star_arrow"),
+            Some("arrow_rain"),
+            None,
+            Some("snare"),
+            Some("fly"),
         ];
-        let row = row.map(|key| Some(data::get().skills[key].kind));
+        let row = row.map(|key| key.map(|key| data::get().skills[key].kind));
         assert_eq!(game.ui.quick, row);
 
         game.gm_action(Action::Preset(Preset::Maxed), 0.0);
