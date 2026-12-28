@@ -710,10 +710,10 @@ impl World {
         &self,
         around: IVec2,
         bodies: &'a [Body],
-    ) -> impl Iterator<Item = (IVec2, bool)> + 'a {
+    ) -> impl Iterator<Item = (IVec2, i32)> + 'a {
         bodies.iter().filter_map(move |b| {
             let c = b.at.round().as_ivec2();
-            ((c - around).abs().max_element() <= NEAR).then_some((c, !b.soft))
+            ((c - around).abs().max_element() <= NEAR).then_some((c, if b.soft { THROUGH } else { i32::MAX }))
         })
     }
 
@@ -950,7 +950,7 @@ impl World {
         }
         let held = self
             .held(start, bodies)
-            .chain(shun.iter().flat_map(|&p| around(p)).map(|c| (c, true)));
+            .chain(shun.iter().flat_map(|&p| around(p)).map(|c| (c, i32::MAX)));
         let mut points: Vec<Vec2> = self
             .search(fly, start, &[goal], 0, i32::MAX, usize::MAX, held)
             .into_iter()
@@ -966,15 +966,44 @@ impl World {
 
     /// The cells of the whole way to `to`, however far round, off the portals it isn't going to.
     pub fn hops(&self, fly: bool, from: Vec2, to: Vec2) -> Vec<IVec2> {
-        self.way(fly, self.world_to_cell(from), &[self.world_to_cell(to)], 0)
+        self.way(fly, self.world_to_cell(from), &[self.world_to_cell(to)], 0, &[])
     }
 
     /// The cells of the shortest way to within `range` of any of `goals`, or to the closest cell
-    /// it can reach, off the portals it isn't going to.
-    pub fn way(&self, fly: bool, from: IVec2, goals: &[IVec2], range: i32) -> Vec<IVec2> {
+    /// it can reach, off the portals it isn't going to; round the `watched` places, each with how
+    /// far it sees, where that isn't much longer.
+    pub fn way(
+        &self,
+        fly: bool,
+        from: IVec2,
+        goals: &[IVec2],
+        range: i32,
+        watched: &[(IVec2, i32)],
+    ) -> Vec<IVec2> {
         let shun = self.shunned(from, goals);
-        let held = shun.iter().flat_map(|&p| around(p)).map(|c| (c, true));
+        let held = shun.iter().flat_map(|&p| around(p)).map(|c| (c, i32::MAX));
+        let seen = watched.iter().flat_map(|&(at, sight)| {
+            let side = -sight..=sight;
+            side.clone().flat_map(move |y| {
+                side.clone().map(move |x| {
+                    let d = IVec2::new(x, y);
+                    (at + d, 10 + sight - d.abs().max_element())
+                })
+            })
+        });
+        let held = held.chain(seen);
         self.search(fly, from, goals, range, i32::MAX, usize::MAX, held)
+    }
+
+    /// The points to ride through along `way`, never far off it.
+    pub fn ride(&self, from: Vec2, way: &[IVec2]) -> Vec<Vec2> {
+        let mut points = Vec::new();
+        for part in way.chunks(12) {
+            let part: Vec<Vec2> = part.iter().map(|&c| self.cell_to_world(c)).collect();
+            let at = points.last().copied().unwrap_or(from);
+            points.extend(self.taut(false, at, &part, &[], &[]));
+        }
+        points
     }
 
     /// The portals a way from `from` to `goals` keeps out of: all but those at its ends.
@@ -1065,8 +1094,8 @@ impl World {
     }
 
     /// A* to within `range` of any of `goals` that gives up on ways costing more than `max_cost`
-    /// (10 a straight step), or after looking at `budget` cells; off the cells monsters hold,
-    /// through those heroes and NPCs hold only at a cost (`held`).
+    /// (10 a straight step), or after looking at `budget` cells; through the cells in `held` only
+    /// at their cost, and never at `i32::MAX`.
     fn search(
         &self,
         fly: bool,
@@ -1075,7 +1104,7 @@ impl World {
         range: i32,
         max_cost: i32,
         budget: usize,
-        held: impl IntoIterator<Item = (IVec2, bool)>,
+        held: impl IntoIterator<Item = (IVec2, i32)>,
     ) -> Vec<IVec2> {
         const DIRS: [IVec2; 8] = [
             IVec2::new(1, 0),
@@ -1127,9 +1156,8 @@ impl World {
         if cells.len() < self.blocked.len() {
             cells.resize_with(self.blocked.len(), Seen::default);
         }
-        for (c, shut) in held {
+        for (c, toll) in held {
             if let Some(i) = self.at(c) {
-                let toll = if shut { i32::MAX } else { THROUGH };
                 if cells[i].toll == 0 {
                     used.push(i);
                 }
@@ -2274,10 +2302,10 @@ pub(crate) mod tests {
         }];
         let from = IVec2::new(12, 4);
         let near_door = |c: IVec2| (c - door).abs().max_element() <= 1;
-        let way = world.way(false, from, &[IVec2::new(23, 23), goal], 0);
+        let way = world.way(false, from, &[IVec2::new(23, 23), goal], 0, &[]);
         assert_eq!(way.last(), Some(&goal));
         assert!(!way.iter().any(|&c| near_door(c)), "{way:?}");
-        let way = world.way(false, from, &[goal], 3);
+        let way = world.way(false, from, &[goal], 3, &[]);
         assert_eq!(way.last().unwrap().y, 17);
         // Walking there, no leg cuts across it either; going to it, the way ends on it.
         let mut at = world.cell_to_world(from);
@@ -2285,7 +2313,7 @@ pub(crate) mod tests {
             assert!(!crosses(at, next, &[door], &world));
             at = next;
         }
-        assert_eq!(world.way(false, from, &[door], 0).last(), Some(&door));
+        assert_eq!(world.way(false, from, &[door], 0, &[]).last(), Some(&door));
     }
 
     #[test]

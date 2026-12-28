@@ -898,7 +898,7 @@ ape_city = [
     { monster = "macaque", at = [864, 595], spread = 4, amount = 3, respawn = 40 },
     { monster = "macaque", at = [861, 610], spread = 4, amount = 3, respawn = 40 },
     { monster = "macaque", at = [846, 613], spread = 4, amount = 3, respawn = 40 },
-    { monster = "macaque_elite", at = [850, 566], spread = 3, amount = 1, respawn = 90 },
+    { monster = "macaque_elite", at = [818, 608], spread = 3, amount = 1, respawn = 90 },
     { monster = "macaque", at = [814, 605], spread = 4, amount = 4, respawn = 20 },
     { monster = "macaque", at = [886, 590], spread = 4, amount = 4, respawn = 20 },
     { monster = "macaque", at = [829, 629], spread = 4, amount = 4, respawn = 20 },

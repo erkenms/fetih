@@ -2,10 +2,10 @@
 //! Pathfinding menu, map by map. Unlike the original's, a blow, a spell or a fall off the way
 //! doesn't end it: from wherever that leaves the hero, it goes on.
 
+use data::{MapId, Temper};
 use glam::IVec2;
 
 use crate::Game;
-use crate::hero::Travel;
 use crate::ui::path::{Goal, Spot, reachable};
 use crate::world::World;
 
@@ -100,7 +100,7 @@ impl Game {
         if held || self.hero.busy() || now - trip.ordered < ORDER_MS {
             return true;
         }
-        let (end, hops) = match trip.leg {
+        let (end, way) = match trip.leg {
             Some((map, end)) if map == here && (here == trip.goal.map || cell != end) => {
                 (end, None)
             }
@@ -111,7 +111,7 @@ impl Game {
                 };
                 let end = way.last().copied().unwrap_or(cell);
                 trip.leg = Some((here, end));
-                (end, (!self.hero.mounted).then_some(way))
+                (end, Some(way))
             }
         };
         if here == trip.goal.map && (cell - end).abs().max_element() <= 1 {
@@ -130,16 +130,13 @@ impl Game {
             return false;
         }
         trip.ordered = now;
-        if let Some(way) = hops {
-            self.hero.hop_along(way);
+        let way =
+            way.unwrap_or_else(|| self.world.way(false, cell, &[end], 0, &watched(here)));
+        // A steed gallops; on foot, jumping is the fastest.
+        if self.hero.mounted {
+            self.hero.run_along(self.world.ride(self.hero.pos, &way));
         } else {
-            // A steed gallops; on foot, jumping is the fastest.
-            let travel = if self.hero.mounted {
-                Travel::Run
-            } else {
-                Travel::Leap
-            };
-            self.hero.travel_to(self.world.cell_to_world(end), travel);
+            self.hero.hop_along(way);
         }
         true
     }
@@ -161,6 +158,20 @@ impl Game {
 /// What the original shows on a hero underway and as it arrives (`3DEffect.ini`).
 pub(crate) const UNDERWAY: &str = "autorun";
 pub(crate) const ARRIVED: &str = "autorun_end";
+
+/// The packs on `map` that would go for a hero passing by, and from how far.
+fn watched(map: MapId) -> Vec<(IVec2, i32)> {
+    let data = data::get();
+    let packs = data.spawns.iter().filter(|s| s.map == map);
+    packs
+        .filter_map(|s| {
+            let m = &data.monsters[&s.monster];
+            let lets_be = m.guard || m.thief || matches!(m.temper, Temper::Meek | Temper::Wary);
+            // The 4 more are how much farther a jump is heard.
+            (!lets_be).then(|| (s.at.into(), m.sight + s.spread + 4))
+        })
+        .collect()
+}
 
 /// The way over `world`'s map from `cell` toward `goal`; none if there isn't one.
 fn leg(world: &World, cell: IVec2, goal: &Goal) -> Option<Vec<IVec2>> {
@@ -191,7 +202,7 @@ fn leg(world: &World, cell: IVec2, goal: &Goal) -> Option<Vec<IVec2>> {
             Spot::Map => return None,
         }
     };
-    let mut way = world.way(false, cell, &goals, range);
+    let mut way = world.way(false, cell, &goals, range, &watched(here));
     let end = way.last().copied().unwrap_or(cell);
     let near = |c: IVec2, range| goals.iter().any(|&g| (g - c).abs().max_element() <= range);
     if !near(end, range) {

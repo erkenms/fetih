@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Ape City, and ways that go round monsters
+
+- We looked at Ape City as a hero of 47 to 62: the six keepers, the big map, the lists, the shops and the ways. The shops sell gear from level 45 to 75, right for its grounds, and all stands where it should.
+- The road from Twin City was the fault. Pathfinding took the shortest line, through 34 packs. A trojan of 47 came to the city with 772 to 800 of 990 life without ever stopping. Now every way in the game goes round what the packs see, where that is not much longer: here 12 packs, none nearer than 17 cells, for a quarter more cells. He arrives unhurt, on foot and on a steed.
+- A hero thrown off his way by a blow forgot it and took the straight line. Now he goes round again.
+- One strong macaque stood at the only bridge to the city. It stands in the woods now.
+- Tried also in Phoenix Castle, Desert City and Twin City: nobody lost life. Not checked: the ways between the narrow walls of Mystic Castle and Bird Island, and a person.
+
 ## 2026-12-28: Twenty steps on: the evening after level 40
 
 - We asked again whether we would build this today, and looked at the evening one: the hero of 40 to 100 whose daily hunt is the middle of the plan. Nobody had ever played it with a normal hero.
@@ -96,18 +104,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The promotion itself is good: the master, the light, the 5 points.
 - Not checked: the whole way from 1 to 15 in one go, by a person. The half hour is reckoned from fights of 45 seconds. Two of three taoists at 10 and 14 fell when they only stood and struck.
 
-## 2026-12-28: A captain for the new hero
-
-- A new hero now wakes beside the TC Captain, whom the original had for its first quests. He calls out, names what to hunt now and next, and gives the first goal: a rank from the master at level 15. Before, nobody spoke to a new player.
-- He leads: the hero walks to the ground or to the master by itself, as with the Pathfinding button. When a rank waits he points to the master first.
-- No list of tasks and no reward. The birds already pay, and a list to tick off tires by the third hero.
-- He calls every half minute until one talks to him, and again at level 15; a new login starts it anew. Only heroes without a rank hear him.
-- The review found that "Show me the way" did nothing among the first birds, the first button a new player presses. Now it is offered only when there is a way to go.
-- A hero whose tree no longer fits gets its points back at login, and now a line says so.
-- Not checked: whether a person who has never seen the game understands him.
-
 ## Older
 
+- 2026-12-28: A captain in Twin City sends the new hero to the monsters of his level, one after another, for nobody knew where to go.
 - 2026-12-28: Monsters up to level 32 bite with 28 to 62% of their old strength, for in shop gear the game was a wall after the pheasants; classes take turns with other work.
 - 2026-12-28: A new hero wakes among pheasants that fight only who struck them, with 10 points and 3 more each level, all 175 at level 56; before, it woke on an empty square and a taoist was dead in 36 seconds.
 - 2026-12-28: The fire taoist's spells leave flames, one of each spell, and FireMeteor and HeavenBlade eat them; an old flame must pay less than a fresh one, or eating late is always best.

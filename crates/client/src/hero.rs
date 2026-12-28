@@ -1167,6 +1167,12 @@ impl Hero {
         self.hops = cells.into();
     }
 
+    /// Runs through `points`.
+    pub fn run_along(&mut self, points: Vec<Vec2>) {
+        self.halt();
+        self.route = points.into();
+    }
+
     pub fn walk_to(&mut self, world: &World, target: IVec2) {
         self.travel_to(world.cell_to_world(target), Travel::Run);
     }

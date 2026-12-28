@@ -24,7 +24,7 @@ Each class page now says under "Want" how the class should play, with its six ke
 
 ## 3. The other grounds (creative, one agent for each map) [grounds-MAP]
 
-As the bandits' ground in `systems/camps.md`: look at the land, place camps, give the kind its trick, play the test with `fight` and write its table. One of: the rest of Phoenix Castle, Twin City, Ape City, Desert City, Bird Island, Mystic Castle. Leave a free way through: a hero led to the tomb bats runs among the robbers all the way, and to the thunder apes among others for half of it. Read the bandits' camps as an example of quality, not as a mould: another kind is another fight. The ratlings and fire spirits come first.
+As the bandits' ground in `systems/camps.md`: look at the land, place camps, give the kind its trick, play the test with `fight` and write its table. One of: the rest of Phoenix Castle, Twin City, Ape City, Desert City, Bird Island, Mystic Castle. Leave a free way through: Pathfinding goes round packs only where there is room. Read the bandits' camps as an example of quality, not as a mould: another kind is another fight. The ratlings and fire spirits come first.
 
 The trojan is twice as quick in a camp as the archer and three times as quick as the taoist: see [numbers] and the class pages.
 
@@ -64,7 +64,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Levels 5 to 15, and the first promotion | 2026-12-28 |
 | Twin City and its keepers | 2026-12-28 |
 | Phoenix Castle, its city and keepers | 2026-12-28 |
-| Ape City | never |
+| Ape City | 2026-12-28 |
 | Desert City and Mystic Castle | never |
 | Bird Island | never |
 | The market and booths | never |
