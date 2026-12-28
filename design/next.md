@@ -38,7 +38,7 @@ The trojan is twice as quick in a camp as the archer and three times as quick as
 
 Needs nothing else, so do it whenever the items above are taken. Go to every shop and keeper as a player and ask of each thing: would this person sell it here, does anybody want it, is it a step on a road or only one more line? Look at the whole road of gear, not at single things: 939 things in 22 shops, and all of it only costs silver. Remove, move and price again. Then write `systems/shops.md`: who sells what, and why.
 
-Seen: from about level 10 on silver means little. A dove pays 70, so a hero has near 3,800 by then, and a full set for level 10 or 15 costs less.
+Seen: in Ape City and Desert City two keepers with one name stand side by side, one for lower and one for higher levels, and nothing tells which. From about level 10 on silver means little. A dove pays 70, so a hero has near 3,800 by then, and a full set for level 10 or 15 costs less.
 
 ## 5. What a player waits for, and hears (creative) [waits-sounds]
 
@@ -71,7 +71,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Twin City and its keepers | 2026-12-28 |
 | Phoenix Castle, its city and keepers | 2026-12-28 |
 | Ape City | 2026-12-28 |
-| Desert City and Mystic Castle | never |
+| Desert City and Mystic Castle | 2026-12-28 |
 | Bird Island | never |
 | The market and booths | never |
 | Shops and prices | never |

@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Desert City and Mystic Castle
+
+- Desert City holds up. Its keepers stand at fitting places and open the right windows, and heroes of 67 to 82 walked to its four grounds and to the castle's door unhurt.
+- Mystic Castle had no way on. Robbers stood in every hall and on every stair of its first two houses, and a trojan of 102 whom Pathfinding led to the tomb bats died among them. Now they camp in the side rooms, 76 of them in place of 109, and the halls between stay free. He arrives with all his life.
+- The robbers of level 97 were called "Bandit", as those of 32, in both languages. Now "Robber". In Turkish the hill monsters' leaders had another name than their people.
+- Played in the moved camps at 97, 35 seconds each: trojan 11 and 8 kills with 21 and 33% life left, archer 7 and 6 with 11 and 72%, fire taoist 4 with 74%. One trojan who began between two camps died; those packs stand farther apart now.
+- Not checked: the robber king, the way back out, the bats' five houses, a person.
+
 ## 2026-12-28: The ninja goes through, and back
 
 - Whom she steps through gets a wound from her next Q, and her Q lights up while it can. Then she steps back to her shadow. Before, every blow had a lucky 30% to take 10-18% of the enemy's life.
@@ -99,18 +107,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A hero who signed in inside Tiger Cave was told that no thieves were left, on the first sign-in of a day. Now the day's thieves are counted first.
 - Not checked: the shops' goods and prices, which have a step of their own.
 
-## 2026-12-28: The fire taoist's six keys
-
-- Fire now plays with six keys: Thunder, Tornado, FlameStep, HeavenBlade or Volcano, FireofHell, FireMeteor. T is empty for fire.
-- FireCircle is gone: it was FireofHell once more. Pervade and Invisibility belong to the young: who becomes a fire taoist gets their points back in the same moment, and the master says so. Water keeps both, with Pervade on W. A fire taoist from before finds them back at login.
-- Volcano leaves a flame too. Nobody had a reason to take it before; now R asks whether to feed or to eat. The review found that she could do both, a click apart. So all ultimates of a hero now wait together, in every class. It strikes with half at once, so a bandit falls to it a second later than before.
-- A level 40 fire taoist alone at a bandit camp, one try each: Volcano alone felled 4 before and 6 now, for its flames leap on. One round of W, Q, D and FireMeteor felled 4, before and now; with Volcano first, 6 both times.
-- A fault mended: on big monsters the flames burned inside the body and could not be seen, so nobody could count them on a king.
-- The review, at level 40 for 20 seconds: FireofHell alone felled 5, the keys in turn about 14. No key wins alone.
-- Not checked: a king of her level, the pirate's two ultimates in play, a person.
-
 ## Older
 
+- 2026-12-28: The fire taoist plays with six keys, and Volcano feeds flames that the other spells eat; what belongs to the young is given back at the promotion, and all ultimates of a hero wait together.
 - 2026-12-28: Three thieves a day hide in Tiger Cave with stolen saddles, one for each account; a chase of half a minute gives a steed worth 10 lineage, a second reason to come tomorrow.
 - 2026-12-28: The first rank is reached within the first evening: levels to 40 cost less, for level 15 alone took 540 kills; a new hero has 10 potions, and an archer 200 arrows.
 - 2026-12-28: A captain in Twin City sends the new hero to the monsters of his level, one after another, for nobody knew where to go.
