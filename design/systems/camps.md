@@ -21,7 +21,9 @@ In the world editor a camp has a frame, a name and a mark in its middle: drag it
 
 ### The bandits
 
-Thirteen camps about the black lake and south of it, 5 to 8 bandits each. The land between is empty. A camp returns whole 90 seconds after its last one fell. Pathfinding, the captain and the big map lead to the first camp and stop 24 cells before it, where it has not seen the hero.
+Thirteen camps about the black lake and south of it, 5 to 8 bandits each. The land between is empty. A camp returns whole 90 seconds after its last one fell. Pathfinding, the captain and the big map lead to the first camp.
+
+Every way to a ground, with camps or without, ends 30 cells before the first of its monsters, facing them. That is farther than they see, or hear a jump. Pheasants and other shy animals let the hero come to 12 cells. Who asks for the way again there walks up to the pack. Other monsters on the way are not avoided.
 
 | Camp | Who | Its place |
 |---|---|---|

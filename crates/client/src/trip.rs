@@ -13,6 +13,8 @@ use crate::world::World;
 const TALK: i32 = 3;
 /// How many of a monster's packs, the nearest as the crow flies, a way is sought to.
 const PACKS: usize = 8;
+/// So near a pack a way must come for it to lead there.
+const BESIDE: i32 = 12;
 /// Standing still this long, it's stuck; orders are at least this far apart.
 const STUCK_MS: f64 = 4000.0;
 const ORDER_MS: f64 = 400.0;
@@ -114,8 +116,16 @@ impl Game {
         };
         if here == trip.goal.map && (cell - end).abs().max_element() <= 1 {
             self.arrived(now);
-            if let Spot::Npc(key) = trip.goal.spot {
-                self.talk_to(key, now);
+            match trip.goal.spot {
+                Spot::Npc(key) => self.talk_to(key, now),
+                Spot::Ground(key) => {
+                    let packs = data::get().ground(here, key).into_iter();
+                    let packs = packs.map(|s| IVec2::from(s.at));
+                    if let Some(pack) = packs.min_by_key(|&p| (p - cell).length_squared()) {
+                        self.hero.turn_to(self.world.cell_to_world(pack));
+                    }
+                }
+                Spot::Map => {}
             }
             return false;
         }
@@ -172,21 +182,34 @@ fn leg(world: &World, cell: IVec2, goal: &Goal) -> Option<Vec<IVec2>> {
         match goal.spot {
             Spot::Npc(key) => (vec![data::get().npc(key)?.place.at.into()], TALK),
             Spot::Ground(key) => {
-                let (packs, range) = data::get().ground(here, key);
+                let packs = data::get().ground(here, key);
                 let mut packs: Vec<IVec2> = packs.iter().map(|s| s.at.into()).collect();
                 packs.sort_by_key(|&p| (p - cell).length_squared());
                 packs.truncate(PACKS);
-                (packs, range)
+                (packs, BESIDE)
             }
             Spot::Map => return None,
         }
     };
-    let way = world.way(false, cell, &goals, range);
+    let mut way = world.way(false, cell, &goals, range);
     let end = way.last().copied().unwrap_or(cell);
-    goals
-        .iter()
-        .any(|&g| (g - end).abs().max_element() <= range)
-        .then_some(way)
+    let near = |c: IVec2, range| goals.iter().any(|&g| (g - c).abs().max_element() <= range);
+    if !near(end, range) {
+        return None;
+    }
+    if here == goal.map
+        && let Spot::Ground(key) = goal.spot
+    {
+        let packs = data::get().ground(here, key);
+        let rim = data::get().monsters[key].rim();
+        let packs: Vec<IVec2> = packs.iter().map(|s| s.at.into()).collect();
+        let seen = |c: IVec2| packs.iter().any(|&p| (p - c).abs().max_element() <= rim);
+        // Who is already there and asks again walks on, up to them.
+        if let Some(stop) = way.iter().position(|&c| seen(c)).filter(|&i| i > 0) {
+            way.truncate(stop);
+        }
+    }
+    Some(way)
 }
 
 #[test]

@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Phoenix Castle, and the ways to all grounds
+
+- Looked at the seven keepers of Phoenix Castle, its gate, the way to Tiger Cave, the Pathfinding lists and the big map, some in Turkish. The city holds up: each keeper stands at a fitting place and opens the right window.
+- One bad fault, on all maps: Pathfinding ended 12 cells from the nearest monsters, and they see 15 to 24. Of four idle heroes in Phoenix Castle two died where they had been led, at the ratlings and the fire spirits, and one was bitten at the winged snakes. Now every way to a ground ends 30 cells before the first of its monsters, and the hero turns to them. Asked again, it leads on up to them.
+- With 24 cells one of twelve still died, at the giant apes: a messenger there sees 24 cells and hears a jump from farther. With 30 the hero stood unhurt at ten grounds on five maps.
+- The review found two faults in the first form. A new hero stopped before the pheasants came into view: shy animals now let him come to 12 cells, as before. And a long way could still end among other packs of the same kind, at three grounds: now the first pack counts, not the last.
+- What it costs: from 30 cells a small window does not show the monsters yet.
+- Still so: the way to the tomb bats leads through the robbers, who follow and kill an idle hero of level 102.
+- Not checked: a steed's way, what the shops sell (`next.md` has a step for it).
+
 ## 2026-12-28: The bandits stand in camps
 
 - The first real hunting ground. In place of 238 bandits all over Phoenix Castle's south, thirteen camps stand about the black lake, each at a place one can name, with empty land between. They wake, fight, go home and return as one, 90 seconds after the last fell.
@@ -93,17 +103,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A hero whose tree costs more than its level gives has all its points back at login, and a shield beside a two-handed weapon goes to the bag. Nothing tells the player why; before the game opens to old heroes, it should.
 - Not checked: the rest of the 40 minutes, many new heroes at once, and how the bandits feel to a level 32 hero with 103 points where it had 175. The first screen still gives no goal and nobody to talk to.
 
-## 2026-12-28: The fire taoist's flames
-
-- Fire was one skill in many pictures. Now Tornado, FireofHell and FlameStep do half their damage at once and leave a flame; the dead give theirs to the next enemy; FireMeteor and HeavenBlade eat them for more damage now but less in all. So the question is when to stop feeding the fire.
-- The flames are the original's own, from the ring of FlameStep, small on the enemy's legs, so that they can be counted.
-- The first form was wrong, and the reviewer found it by playing: an old flame paid as much as a fresh one, so eating late was always best, and Tornado alone kept 3 flames alive for twice its old damage. Now each spell has one flame of its own, and eating pays by the time left: 157 for a fresh one, 63 for one with two bites left. Tornado alone does 110% of what it did. The reviewer has not seen this form.
-- A level 40 taoist with gear of her level fought 7 bandits, the same keys, two rounds, three fights each: 9, 9 and 7 kills in the old game, 9, 9 and 10 in the new, with about the same life left. So against plain monsters she is about as strong as before.
-- Seen in play: washing off with Serenity, no flames on the dead, two taoists on one enemy, each with their own count.
-- Not checked: Dispel, HeavenBlade, a blow that is stopped, bosses, high levels. A player who comes near sees flames lit before only when they change.
-
 ## Older
 
+- 2026-12-28: The fire taoist's spells leave flames, one of each spell, and FireMeteor and HeavenBlade eat them; an old flame must pay less than a fresh one, or eating late is always best.
 - 2026-12-28: Each class page says how the class should play, with six keys and one idea of its own; T goes, and classes are built one at a time.
 - 2026-12-27: Each class says in one line how it plays, and names take only Latin letters that nobody can mistake for another's; monks, ninjas and pirates start with a blade, as their own weapons begin at level 5.
 - 2026-12-27: On a marked blow's ground a wave runs from its source to its rim and arrives as it strikes, so you see when, not only where.

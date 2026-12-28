@@ -1722,6 +1722,18 @@ fn percent_in(lang: Lang, n: impl std::fmt::Display) -> String {
     }
 }
 
+impl Monster {
+    /// How far from its packs a way to its ground ends: past the 24 cells a messenger sees and
+    /// the 4 more it hears a jump from, or near those that let heroes be or flee.
+    pub fn rim(&self) -> i32 {
+        if self.thief || matches!(self.temper, Temper::Meek | Temper::Wary) {
+            12
+        } else {
+            30
+        }
+    }
+}
+
 impl Data {
     /// Where a new hero starts.
     pub fn birthplace(&self) -> Place {
@@ -1810,17 +1822,13 @@ impl Data {
         plain.map(|m| m.level).max().unwrap_or(0)
     }
 
-    /// Where to go on `map` to hunt `monster`, and how near: among its packs, or before the first
-    /// of its camps, which has not seen the hero there.
-    pub fn ground(&self, map: MapId, monster: &str) -> (Vec<&Spawn>, i32) {
+    /// Where to go on `map` to hunt `monster`: its packs, or those of its first camp.
+    pub fn ground(&self, map: MapId, monster: &str) -> Vec<&Spawn> {
         let packs = self.spawns.iter();
         let mut packs: Vec<_> = packs.filter(|s| s.map == map && s.monster == monster).collect();
         let first = packs.first().and_then(|s| s.camp.clone());
-        if first.is_none() {
-            return (packs, 12);
-        }
-        packs.retain(|s| s.camp == first);
-        (packs, 24)
+        packs.retain(|s| first.is_none() || s.camp == first);
+        packs
     }
 
     pub fn npc(&self, key: &str) -> Option<&Npc> {
