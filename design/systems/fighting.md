@@ -4,7 +4,7 @@ What a hero does. For monsters, see `monsters.md`.
 
 ## Now
 
-**Keys.** Q is the main strike, W helps, E is a dash or a pull, R is the ultimate, T, D and F are one more each. Every skill has a cooldown; there is no stamina. A plain blow comes once a second. Jumps reach 16 cells.
+**Keys.** Q is the main strike, W helps, E is a dash or a pull, R is the ultimate, T, D and F are one more each. Every skill has a cooldown; there is no stamina. A plain blow comes once a second. Jumps reach 16 cells and take 0.7 to 1.6 seconds, by their length. The server counts that time, so no script jumps faster than a player.
 
 **A blow** (weapons and most skills):
 

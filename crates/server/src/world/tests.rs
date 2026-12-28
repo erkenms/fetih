@@ -4099,7 +4099,7 @@ fn a_dash_may_start_from_anywhere_along_the_jump_under_way() {
     world.put(1, map, from);
     world.player(1).move_savings = MOVE_SAVINGS_MS;
     world.handle(1, Up::Move { cell, step });
-    world.player(1).jump.as_mut().unwrap().2 = 0.0;
+    world.player(1).jump.as_mut().unwrap().3 = 0.0;
     assert_eq!(cut(&mut world, from + way * 3), to);
 }
 

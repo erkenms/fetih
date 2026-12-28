@@ -46,14 +46,13 @@ pub(super) const KEEP_SIGHT: i32 = 36;
 /// The farthest a hero gets in one move: a jump's 16 cells, Fatal Strike's 18-cell blink, a
 /// dash; anything more is put back.
 const STRIDE: i32 = 20;
-/// The quickest a hero runs a cell, and the least a jump takes, in ms; what it saved up by
-/// standing may be spent at once, as a client's steps come in bursts.
+/// The quickest a hero runs a cell, in ms. A jump costs its time in the air. What it saved up by
+/// standing may be spent at once, as a client's steps come in bursts: two of the longest jumps.
 const RUN_CELL_MS: f64 = 100.0;
-const JUMP_MS: f64 = 400.0;
 /// `Movement::jump_ms`, and how late word of a jump's end may come.
 const JUMP_FRAME_MS: f32 = 33.0;
 const AIR_SLACK_MS: f64 = 250.0;
-const MOVE_SAVINGS_MS: f64 = 2000.0;
+const MOVE_SAVINGS_MS: f64 = 3200.0;
 /// How far from a portal a hero may be when it goes through, and land from where it leads.
 const LANDING: i32 = 3;
 /// How far from where it's put a hero coming into the world looks for a cell no one stands on.
@@ -631,8 +630,8 @@ struct Player {
     move_savings: f64,
     /// The walk it is on, to charge a step only for the ground it covers.
     walk: rules::geo::Walk,
-    /// Its last jump: from where, to where, and until when it's in the air.
-    jump: Option<(IVec2, IVec2, f64)>,
+    /// Its last jump: from where, to where, how long it takes and until when it's in the air.
+    jump: Option<(IVec2, IVec2, f64, f64)>,
     speed_preview: bool,
     editing: bool,
     dirty: bool,
@@ -769,7 +768,7 @@ impl Player {
     fn noisy(&self, now: f64) -> bool {
         let ready = self.fight.next_swing.max(self.fight.next_cast);
         self.jump
-            .is_some_and(|(_, _, lands)| now - lands < sense::NOISE_MS)
+            .is_some_and(|(.., lands)| now - lands < sense::NOISE_MS)
             || now - ready < sense::NOISE_MS / 2.0
     }
 
@@ -3631,9 +3630,10 @@ impl World {
                     }
                     _ => RUN_CELL_MS / haste.max(mount_speed) / pace,
                 };
+                let air = guard::leap_ms(from, to) / haste;
                 let (cost, walk) = match step {
                     _ if p.speed_preview && !p.dead() => (0.0, rules::geo::Walk::default()),
-                    net::Step::Jump if !p.dead() => (JUMP_MS / haste, rules::geo::Walk::default()),
+                    net::Step::Jump if !p.dead() => (air, rules::geo::Walk::default()),
                     _ => p.walk.step(from, to, cell_ms),
                 };
                 let (stunned, fly) = (st.stunned(now), st.flying(now));
@@ -3659,11 +3659,8 @@ impl World {
                 let p = self.place_player(conn, map, cell);
                 p.walk = walk;
                 p.jump = (step == net::Step::Jump).then(|| {
-                    let frame =
-                        rules::geo::jump_frame_ms(JUMP_FRAME_MS, rules::geo::pixels(from, to));
-                    let air = f64::from(rules::geo::JUMP_FRAMES * frame) / haste;
                     p.fight.jumped_at = now + air;
-                    (from, to, now + air + AIR_SLACK_MS)
+                    (from, to, air, now + air + AIR_SLACK_MS)
                 });
                 // A step back is given back, but never past what may be saved.
                 (p.moved_at, p.move_savings) = (now, (savings - cost).min(limit));
@@ -3698,20 +3695,22 @@ impl World {
                 let now = self.now();
                 let p = &self.players[&conn];
                 let (map, at) = (p.hero.map, IVec2::from_array(cell));
-                let over = p.jump.is_some_and(|(from, to, lands)| {
+                // The rest of its time in the air is given back.
+                let rest = p.jump.and_then(|(from, to, air, lands)| {
                     let (way, off) = ((to - from).as_vec2(), (at - from).as_vec2());
                     let along = (off.dot(way) / way.length_squared()).clamp(0.0, 1.0);
-                    p.cell() == to && now < lands && off.distance(way * along) <= 1.0
+                    let over = p.cell() == to && now < lands && off.distance(way * along) <= 1.0;
+                    over.then_some(air * f64::from(1.0 - along))
                 });
-                if !over
-                    || p.dead()
+                let Some(rest) = rest else { return };
+                if p.dead()
                     || now < p.displaced_until
                     || p.fight.status.stunned(now)
                     || !self.walkable(map, at)
                 {
                     return;
                 }
-                self.place_player(conn, map, cell);
+                self.place_player(conn, map, cell).move_savings += rest;
                 self.tell_watchers(conn, Down::JumpCut { id: conn, cell });
                 self.refresh(conn);
             }

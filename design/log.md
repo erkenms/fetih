@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Nobody jumps faster than a player
+
+- A changed client could jump three times as fast as ours: the server asked only 0.4 seconds for a jump that takes a player 1.3. In a fight nobody could hit or catch such a cheat. Now a jump costs its whole time in the air. A dash that breaks one off gives the rest back.
+- Who plays honestly notices nothing. Two of the longest jumps may still arrive at once, as after a short stop of the connection.
+- A script jumped 12 seconds, 16 cells each time. Asking every 0.42 s: 36 cells a second before, 14 now, no faster than our client (12) but for what it saved by standing. Jumps at our client's own pace, long, short, slanted and cut half way: never put back, before or now.
+- Not checked: our own client on a bad line.
+
 ## 2026-12-28: Find the right Desert City shop at a glance
 
 - Three pairs of keepers shared names. Their names overhead now include the same gear levels as Pathfinding. A newcomer can pick a shop on arrival, a returning player still knows the keeper, a regular saves a wrong click and a veteran can go straight to the higher shelves. A bot gains no new prices or goods.
@@ -58,30 +65,10 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The reviewer filled all five places too. In a separate round the first invitation expired despite a repeat, and the friend invited seven seconds later could still join.
 - Marriage proposals and a crowded town remain unchecked in play.
 
-## 2026-12-28: Desert City and Mystic Castle
-
-- Desert City holds up. Its keepers stand at fitting places and open the right windows, and heroes of 67 to 82 walked to its four grounds and to the castle's door unhurt.
-- Mystic Castle had no way on. Robbers stood in every hall and on every stair of its first two houses, and a trojan of 102 whom Pathfinding led to the tomb bats died among them. Now they camp in the side rooms, 76 of them in place of 109, and the halls between stay free. He arrives with all his life.
-- The robbers of level 97 were called "Bandit", as those of 32, in both languages. Now "Robber". In Turkish the hill monsters' leaders had another name than their people.
-- Played in the moved camps at 97, 35 seconds each: trojan 11 and 8 kills with 21 and 33% life left, archer 7 and 6 with 11 and 72%, fire taoist 4 with 74%. One trojan who began between two camps died; those packs stand farther apart now.
-- The review walked it with three classes, there and back, all unhurt; before, trojan and archer both died. It felled enough aides to bring the robber king. The two western rooms are the hardest: their camps stand near each other.
-- Not checked: the robber king's fight to its end, the bats' five houses, a person.
-
-## 2026-12-28: The ninja goes through, and back
-
-- Whom she steps through gets a wound from her next Q, and her Q lights up while it can. Then she steps back to her shadow. Before, every blow had a lucky 30% to take 10-18% of the enemy's life.
-- That luck was too strong: a ninja of 60 alone felled a bandit camp with its king in 25 to 29 seconds, half her life left. Now she clears the camp, but the king fells her or outlasts 50 seconds, as he did a trojan. From a king the wound takes at most three blows.
-- Her keys: Q, ToxicFog W, ShadowStep E (back 4 seconds sooner), FatalStrike R, ShadowClone D with katanas or MortalDrag D with a scythe, ShurikenVortex F. T is empty. PoisonStar is gone: who is poisoned by ToxicFog can't drink.
-- ShadowStep stopped at the enemy it was aimed at. Now it comes out up to three cells behind.
-- In a duel one step, Q and way back took about 500 of a trojan's 1,185 life before he answered. A trojan who waited at her shadow won. So the page's answer holds.
-- A fault mended: a shadow that faded by itself left ShadowStep looking ready while it was not.
-- The review found that the way back was lost without a word when E came right after another spell. Now it waits for the spell and then goes.
-- Both ninjas of 60 won floor 10 of the tower in 17 and 23 seconds of fighting. The wound took 747 of its king's 4,242 life, not the 848 of a full share.
-- ToxicFog needs up to 3 seconds to bite, so an enemy can still drink first.
-- Not checked: the arena, the other floors, a real wall, a person.
-
 ## Older
 
+- 2026-12-28: Mystic Castle has a free way through: its robbers camp in the side rooms, 76 in place of 109, and are called robbers in both languages.
+- 2026-12-28: The ninja steps through an enemy, wounds it with her next Q and steps back to her shadow; before, every blow had a lucky 30% to take 10-18% of its life, which felled camps alone.
 - 2026-12-28: The first thirty tower floors opened at level 40, three a day. Every tenth floor gives +10 life and +1 attack. A loss lets you try again after six seconds.
 - 2026-12-28: Pathfinding skirts packs when the detour is short and finds a safe way again after a hit or a blocked ride. The road to Ape City crosses 12 packs instead of 34.
 - 2026-12-28: From level 37 up monsters now have 1.8x life and half bite, taoists have more mana, experience is decoupled from life (850-920 plain, 22,000 bat king), and the tower moved to the front of `next.md`.

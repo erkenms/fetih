@@ -11,7 +11,7 @@ use rules::geo::{self, paces};
 use rules::skill::MONSTER_BLOW_MS;
 
 use super::{
-    Gait, JUMP_FRAME_MS, JUMP_MS, KEEP_SIGHT, Map, Monster, NEIGHBORS, STEP_MS, World, grid::Held,
+    Gait, JUMP_FRAME_MS, KEEP_SIGHT, Map, Monster, NEIGHBORS, STEP_MS, World, grid::Held,
     sense::off,
 };
 
@@ -939,10 +939,10 @@ impl World {
     }
 }
 
-/// How long a guard's leap from `from` to `to` takes: as long as a hero's.
+/// How long a jump from `from` to `to` takes, a guard's as a hero's.
 pub(super) fn leap_ms(from: IVec2, to: IVec2) -> f64 {
     let frame = geo::jump_frame_ms(JUMP_FRAME_MS, geo::pixels(from, to));
-    f64::from(geo::JUMP_FRAMES * frame).max(JUMP_MS)
+    f64::from(geo::JUMP_FRAMES * frame)
 }
 
 /// The way from `at` that one at `me` takes to come at it where the others (meaning to stand at
