@@ -2,6 +2,15 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The archer shoots farther with a bow and plays on six keys
+
+- A bow now scales with distance: full damage from 8 paces on, about two thirds (67%) beside the enemy. For 1 second after landing a jump she shoots as from near, so StarArrow and Snare win real distance rather than jump spam.
+- Fly moves from T to F and no longer allows jumping in the air. Plain melee blows still cannot reach her, while monsters' marked blows now target and hit her in the air.
+- FreezingArrow is gone from `skills.toml`, `tree.toml` (PoisonousArrows now links from ScatterFire), and both language files.
+- With knives: Tumble moves to E, DaggerStorm moves to F and drops only two knives in its middle when cast instead of wiping out all 6 placed knives on every hit. T is empty for both bow and knives.
+- Played in live scripted tests: bow six-key hotbar (`Q`/`W`/`E`/`R`/`D`/`F`, `T` empty), jumping refused while flying, BanditMessenger marked blow hitting a flying archer, 7-bandit camp (`old_stump`) cleared in 22.9 s with 61% life left, and 1v1 duel showing RapidFire dealing full damage at 8 paces and ~two thirds at 1 pace.
+- Not checked: knife Recall/DaggerStorm in live play (verified in code), post-jump penalty in a duel, tower floors, a person. (The automated reviewer subagent stopped on a TLS handshake timeout before finishing.)
+
 ## 2026-12-28: Bird Island, and field bosses' experience
 
 - Bird Island holds up. All six keepers (Conductress, Pharmacist, Blacksmith, Armorer, Storekeeper, Warehouseman) stand in fitting places and open the right windows, the big map and Pathfinding lists read cleanly in English and Turkish, and heroes walked between the Twin City portal, Bird Island city, Birdman ground (87) and HawkKing ground (92) unhurt.
@@ -80,19 +89,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Tried also in Phoenix Castle, Desert City and Twin City: nobody lost life. The review reckoned 772 ways: from the doors of Desert City they meet 0.5 packs in place of 8.8, and the longest detour is 1.8 times the old way. In Mystic Castle there is no room to go round, so nothing changed: its camps must leave it.
 - Not checked: Bird Island in play, and a person.
 
-## 2026-12-28: Twenty steps on: the evening after level 40
-
-- We asked again whether we would build this today, and looked at the evening one: the hero of 40 to 100 whose daily hunt is the middle of the plan. Nobody had ever played it with a normal hero.
-- It was broken. Ten steps ago the bite of monsters went down, but only to level 32. The ratling of 37 bit more than twice as hard as the bandit of 32 and had less than half his life, and so did all after it. A trojan in shop gear kept 13 to 39% life after 35 seconds up to level 62, and fell at 77 and 87. An archer kept over 80%. The day's 300 kills were done in ten minutes.
-- Now all from 37 up have 1.8 times the life and half the bite. Trojan, archer and fire taoist lived through 35 seconds at six levels from 47 to 97, one to three tries each, with 9 to 20 kills. Who only strikes falls within 17 to 32 seconds.
-- The first try gave them the bandits' 2.4 times the life. The review found the fire taoist without mana and with half her kills. Then archers of 62 and 77 fell too: these grounds are crowded, and a longer fight wakes the next pack. So less life, and fire and water taoists have more mana, 5 to 8 times others' in place of 3 to 6.
-- Experience was a monster's life. It is now its own number, 850 to 920 for a plain one, so that a ratling pays no less than a bandit and the road to 140 stays at 260 to 300 days of hunting. The bat king paid 58,400 for one kill of the day; now 22,000, as the other kings.
-- The larger doubt: ten steps mended fights, and none gave a reason to come tomorrow but the saddle thief. The tower, the best answer we have, stood in no step. Its first thirty floors are now first, and what they give is decided on its page.
-- Still so: a fire taoist of 42 falls among the fire spirits, and archers end nearly dead at 62 and 77.
-- Not done: a new hero's 40 minutes were not played again. Not checked: kings, the water taoist with her new mana, the four other classes, two hours of rounds, a person.
-
 ## Older
 
+- 2026-12-28: From level 37 up monsters now have 1.8x life and half bite, taoists have more mana, experience is decoupled from life (850-920 plain, 22,000 bat king), and the tower moved to the front of `next.md`.
 - 2026-12-28: The water taoist's HealingRain and Tide leave water on the ground that conducts Thunder (60%) and heals friends; Pray wards the living, keys are Q/W/E/R/D/F with T empty.
 - 2026-12-28: Phoenix Castle holds up; Pathfinding now stops 30 cells before hostile grounds (12 for shy animals) so idle heroes arrive unhurt.
 - 2026-12-28: Thirteen bandit camps by the black lake replaced 238 scattered bandits. Leaders cast nets before lightning and the camp returns 90 seconds after the last falls.
