@@ -34,23 +34,23 @@ about = "SüperKasırga sürerken: ilerinde yerden, her biri öncekinden güçl�
 
 [phoenix]
 name = "Anka"
-about = "Pasif yetenek. Kılıç kuşanmalısın. %{percent} şansla bir oyuncuya %{share}, bir canavara %{monsters} hasar verir."
+about = "Pasif. Kılıçla: vuruşların %{percent} şansla oyunculara %{share}, canavarlara %{monsters} hasar verir."
 
 [penetration]
 name = "Penetrasyon"
-about = "Pasif yetenek. Hançer kuşanmalısın. %{percent} şansla hedefe %{share} hasar verir."
+about = "Pasif. Hançerle: vuruşların %{percent} şansla %{share} hasar verir."
 
 [rage]
 name = "Gazap"
-about = "Pasif yetenek. Gürz kuşanmalısın. %{percent} şansla {range} adım içindeki tüm hedeflere %{share} hasar verir."
+about = "Pasif. Gürzle: vuruşların %{percent} şansla {range} adım içindeki tüm düşmanlara %{share} hasar verir."
 
 [seizer]
 name = "Kıskaç"
-about = "Pasif yetenek. Kanca kuşanmalısın. %{percent} şansla hedefe %{share} hasar verir."
+about = "Pasif. Kancayla: vuruşların %{percent} şansla %{share} hasar verir."
 
 [earthquake]
 name = "Deprem"
-about = "Pasif yetenek. Balta kuşanmalısın. %{percent} şansla hedefi saldıramaz hale getirir."
+about = "Pasif. Baltayla: vuruşların %{percent} şansla düşmanı saldıramaz hâle getirir."
 
 [dragon_whirl]
 name = "EjderGirdabı"
@@ -86,23 +86,23 @@ about = "{distance} adıma kadar atılır, {range} adım içindeki tüm düşman
 
 [speed_gun]
 name = "HızlıSilah"
-about = "Pasif yetenek. Mızrak kuşanmalısın. %{percent} şansla {range} adımlık bir hattaki tüm hedeflere %{share} hasar verir."
+about = "Pasif. Mızrakla: vuruşların %{percent} şansla {range} adımlık bir hattaki tüm düşmanlara %{share} hasar verir."
 
 [wide_strike]
 name = "GenişDarbe"
-about = "Pasif yetenek. Kazıklı Kılıç kuşanmalısın. %{percent} şansla önündeki hedeflere %{share} hasar verir."
+about = "Pasif. Kazıklı Kılıçla: vuruşların %{percent} şansla önündeki tüm düşmanlara %{share} hasar verir."
 
 [halt]
 name = "Durdurma"
-about = "Pasif yetenek. Uzun Tokmak kuşanmalısın. %{percent} şansla önündeki hedeflere %{share} fiziksel hasar verir."
+about = "Pasif. Uzun Tokmakla: vuruşların %{percent} şansla önündeki tüm düşmanlara %{share} hasar verir."
 
 [boreas]
 name = "Poyraz"
-about = "Pasif yetenek. Uzun Balta kuşanmalısın. %{percent} şansla önündeki hedeflere %{share} fiziksel hasar verir."
+about = "Pasif. Uzun Baltayla: vuruşların %{percent} şansla önündeki tüm düşmanlara %{share} hasar verir."
 
 [stranded_monster]
 name = "ÇaresizCanavar"
-about = "Pasif yetenek. Teber kuşanmalısın. %{percent} şansla önünde {range} adım içindeki tüm hedeflere %{share} hasar verir."
+about = "Pasif. Teberle: vuruşların %{percent} şansla önünde {range} adım içindeki tüm düşmanlara %{share} hasar verir."
 
 [viper_fang]
 name = "EngerekDişi"
@@ -110,7 +110,7 @@ about = "Mızrakla: {range} adımlık bir hattaki tüm düşmanlara %{share} has
 
 [perseverance]
 name = "Azim"
-about = "Pasif yetenek. 2 elli silah ile kalkanı birlikte kuşanmana izin verir. 2 elli silahın Bonus SG'si ikiye katlanmaz."
+about = "Pasif. Çift elli silahla birlikte kalkan da taşıyabilirsin."
 
 [reflect]
 name = "Yansıtma"
@@ -154,7 +154,7 @@ about = "Yayla: zıplamadan {secs} saniye uçarsın. Düz vuruşlar sana ulaşam
 
 [poisonous_arrows]
 name = "ZehirliOk"
-about = "Pasif yetenek. Yay kuşanmalısın. Okların %{percent} şansla hedefi zehirler; {times} kez, her {secs} saniyede mevcut HP'sini %{share} azaltır."
+about = "Pasif. Yayla: okların %{percent} şansla düşmanı zehirler; {times} kez, her {secs} saniyede kalan HP'sinin %{share} kadarını alır."
 
 [star_arrow]
 name = "YıldızOk"
@@ -202,7 +202,7 @@ about = "Pasif. ÖlümcülVuruş sürerken vuruşların %{percent} şansla {dist
 
 [triple_attack]
 name = "ÜçlüSaldırı"
-about = "Rahiplere özgü yetenek. Tespih kuşanmalısın. Canavarlara art arda 3 kez saldırma şansı %{percent}; oyuncularda bu şans 1/3'tür."
+about = "Pasif. Tespihle: vuruşların %{percent} şansla art arda 3 kez iner; oyunculara karşı bu şansın üçte biri kadar."
 
 [oblivion]
 name = "HafızaKaybı"
@@ -222,7 +222,7 @@ about = "Tespihle: {distance} adımlık bir hattaki tüm düşmanlara %{share} h
 
 [celestial]
 name = "Göksel"
-about = "Pasif yetenek. Kral Asası kuşanmalısın. %{percent} şansla hedefe %{share} hasar verir."
+about = "Pasif. Kral Asasıyla: vuruşların %{percent} şansla %{share} hasar verir."
 
 [crippling_palm]
 name = "SakatlayanAvuç"
@@ -230,7 +230,7 @@ about = "İki tespihle: {distance} adıma kadar uzaktaki bir düşmanı yanına 
 
 [windstorm]
 name = "Fırtına"
-about = "Yalnızca korsanlara özgü pasif yetenek. Flöre kuşanmalısın. Canavarlara kombo vurma şansın %{percent}, oyunculara 1/3'tür."
+about = "Pasif. Flöreyle: vuruşların %{percent} şansla art arda 3 kez iner; oyunculara karşı bu şansın üçte biri kadar."
 
 [blade_tempest]
 name = "KılıçFırtınası"
@@ -262,11 +262,11 @@ about = "Tabancayla: atışın en çok {times} düşman arasında sıçrar, her 
 
 [roamer]
 name = "Serseri"
-about = "Pasif yetenek. Kamçı kuşanmalısın. %{percent} şansla önündeki yelpaze alandaki tüm hedeflere %{share} hasar verir."
+about = "Pasif. Kamçıyla: vuruşların %{percent} şansla önündeki yelpaze alandaki tüm düşmanlara %{share} hasar verir."
 
 [boom]
 name = "Bum"
-about = "Pasif yetenek. Tokmak kuşanmalısın. %{percent} şansla hedefi {secs} saniye afallatır."
+about = "Pasif. Tokmakla: vuruşların %{percent} şansla düşmanı {secs} saniye afallatır."
 
 [thunder]
 name = "Yıldırım"
@@ -298,11 +298,11 @@ about = "{distance} adım giden bir hortum gönderirsin; yolundaki tüm düşman
 
 [snow]
 name = "Kar"
-about = "Pasif yetenek. Asa kuşanmalısın. %{percent} şansla {range} adım içindeki tüm hedeflere saldırır, %{share} hasar verir."
+about = "Pasif. Asayla: vuruşların %{percent} şansla {range} adım içindeki tüm düşmanlara %{share} hasar verir."
 
 [heaven_blade]
 name = "CennetKılıcı"
-about = "Işıktan bir kılıç {distance} adıma kadar uzaktaki bir düşmana iner. Büyü Saldırısı: +{power}. Düşmanın üstündeki kendi alevlerini yutar: daha ne kadar yanacaklarsa o kadar çok hasar verir."
+about = "Işıktan bir kılıç {distance} adıma kadar uzaktaki bir düşmana iner. B-Saldırı: +{power}. Düşmanın üstündeki kendi alevlerini yutar: daha ne kadar yanacaklarsa o kadar çok hasar verir."
 
 [pervade]
 name = "Yayılım"
@@ -334,19 +334,19 @@ about = "{distance} adıma kadar uzağa yağmur yağar ve orada her yöne {range
 
 [lightning]
 name = "Şimşek"
-about = "Pasif yetenek. Şimşek başka bir düşmana sıçrar."
+about = "Pasif. Şimşek başka bir düşmana sıçrar."
 
 [soul_burst]
 name = "RuhPatlaması"
-about = "Pasif yetenek. Ölen düşman patlar."
+about = "Pasif. Ölen düşman patlar."
 
 [echo]
 name = "ÇifteVuruş"
-about = "Pasif yetenek. Darben bir kez daha iner."
+about = "Pasif. Darben bir kez daha iner."
 
 [last_breath]
 name = "SonNefes"
-about = "Pasif yetenek. Öldürücü bir darbe seni sağ bırakır."
+about = "Pasif. Öldürücü bir darbe seni sağ bırakır."
 
 [blood_debt]
 name = "KanBorcu"

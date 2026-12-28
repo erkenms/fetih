@@ -1374,7 +1374,7 @@ name = "OkyanusPalto"
 name = "TunaPalto"
 
 [shark_coat_110]
-name = "KöpekbalığıPalto"
+name = "KöpekbalığıPost"
 
 [whale_coat]
 name = "BalinaPalto"
@@ -2414,7 +2414,7 @@ name = "OriMeç"
 name = "BulutMeç"
 
 [wind_backsword]
-name = "RüzgarMeç"
+name = "RüzgârMeç"
 
 [thun_backsword]
 name = "ŞimşekMeç"
@@ -4096,7 +4096,7 @@ name = "Kargı"
 name = "ÇelikMızrak"
 
 [wind_spear]
-name = "RüzgarMızrak"
+name = "RüzgârMızrak"
 
 [moon_spear]
 name = "AyMızrak"
@@ -5611,7 +5611,7 @@ name = "RenkliElbise"
 name = "KaraBüyücü"
 
 [prairie_wind_white]
-name = "BozkırRüzgarı"
+name = "BozkırRüzgârı"
 about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_white]
@@ -5646,7 +5646,7 @@ name = "RenkliElbise"
 name = "KaraBüyücü"
 
 [prairie_wind_brown]
-name = "BozkırRüzgarı"
+name = "BozkırRüzgârı"
 about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_brown]
@@ -5677,7 +5677,7 @@ name = "RenkliElbise"
 name = "KaraBüyücü"
 
 [prairie_wind_black]
-name = "BozkırRüzgarı"
+name = "BozkırRüzgârı"
 about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_black]
@@ -5708,7 +5708,7 @@ name = "RenkliElbise"
 name = "KaraBüyücü"
 
 [prairie_wind_red]
-name = "BozkırRüzgarı"
+name = "BozkırRüzgârı"
 about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_red]
@@ -5739,7 +5739,7 @@ name = "RenkliElbise"
 name = "KaraBüyücü"
 
 [prairie_wind_green]
-name = "BozkırRüzgarı"
+name = "BozkırRüzgârı"
 about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_green]
@@ -5770,7 +5770,7 @@ name = "RenkliElbise"
 name = "KaraBüyücü"
 
 [prairie_wind_blue]
-name = "BozkırRüzgarı"
+name = "BozkırRüzgârı"
 about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_blue]
@@ -5801,7 +5801,7 @@ name = "RenkliElbise"
 name = "KaraBüyücü"
 
 [prairie_wind_purple]
-name = "BozkırRüzgarı"
+name = "BozkırRüzgârı"
 about = "Bozkır otlaklarındaki göçebe insanların görkemli giysisi."
 
 [songof_tianshan_purple]
@@ -6616,7 +6616,7 @@ name = "KolejKıyafeti"
 about = "Okul günlerini hatırlatan ekose desenli, derli toplu bir kıyafet."
 
 [color_of_wind]
-name = "RüzgarınRengi"
+name = "RüzgârınRengi"
 about = "Yıl dönümüne özel bir giysi. Her şey için teşekkürler."
 
 [cogsofthe_heart]

@@ -24,7 +24,7 @@ Rapier and pistol: one skill makes the next one ready.
 
 **By themselves**
 
-- **Windstorm**: With a rapier: a 40-60% chance to land a combo on monsters, or a 1/3 chance on players.
+- **Windstorm**: With a rapier: a 40-60% chance to strike 3 times in a row; against players, a third of that.
 - **Roamer**: With a whip: a 45-53% chance to cause 130-150% damage to all targets within the fan area in front of you.
 - **Boom**: With a hammer: a 10-22% chance to stun the target for 2 seconds.
 - **BlackSpot**: Your blows have a 20-40% chance to put a Black Spot on an enemy for 8-12 seconds.

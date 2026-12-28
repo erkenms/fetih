@@ -35,23 +35,23 @@ about = "While SuperCyclone lasts: send {times} waves of blades up from the grou
 
 [phoenix]
 name = "Phoenix"
-about = "Passive skill. Must have a sword equipped. Grants you a {percent}% chance to deal {share}% damage to a player, and {monsters}% damage to a monster."
+about = "Passive. With a sword: your blows have a {percent}% chance to deal {share}% damage to a player and {monsters}% to a monster."
 
 [penetration]
 name = "Penetration"
-about = "Passive skill. Must have a dagger equipped. Grants you a {percent}% chance to cause {share}% damage to a target."
+about = "Passive. With a dagger: your blows have a {percent}% chance to deal {share}% damage."
 
 [rage]
 name = "Rage"
-about = "Passive skill. Must have a club equipped. Grants you a {percent}% chance to cause {share}% damage to all targets within {range} paces."
+about = "Passive. With a club: your blows have a {percent}% chance to strike all enemies within {range} paces for {share}% damage."
 
 [seizer]
 name = "Seizer"
-about = "Passive skill. Must have a hook equipped. Grants you a {percent}% chance to cause {share}% damage to a target."
+about = "Passive. With a hook: your blows have a {percent}% chance to deal {share}% damage."
 
 [earthquake]
 name = "Earthquake"
-about = "Passive skill. Must have an axe equipped. Grants you a {percent}% chance to prevent your target from attacking."
+about = "Passive. With an axe: your blows have a {percent}% chance to keep the enemy from attacking."
 
 [dragon_whirl]
 name = "DragonWhirl"
@@ -87,23 +87,23 @@ about = "Charge up to {distance} paces and strike all enemies within {range} pac
 
 [speed_gun]
 name = "SpeedGun"
-about = "Passive skill. Must have a spear equipped. Grants you a {percent}% chance to cause {share}% damage to all targets in a line of {range} paces."
+about = "Passive. With a spear: your blows have a {percent}% chance to strike all enemies in a line of {range} paces for {share}% damage."
 
 [wide_strike]
 name = "WideStrike"
-about = "Passive skill. Must have a glaive equipped. Grants you a {percent}% chance to deal {share}% damage to targets in front of you."
+about = "Passive. With a glaive: your blows have a {percent}% chance to strike all enemies in front of you for {share}% damage."
 
 [halt]
 name = "Halt"
-about = "Passive skill. Must have a long hammer equipped. Grants you a {percent}% chance to deal {share}% physical damage to targets in front of you."
+about = "Passive. With a long hammer: your blows have a {percent}% chance to strike all enemies in front of you for {share}% damage."
 
 [boreas]
 name = "Boreas"
-about = "Passive skill. Must have a poleaxe equipped. Grants you a {percent}% chance to deal {share}% physical damage to targets in front of you."
+about = "Passive. With a poleaxe: your blows have a {percent}% chance to strike all enemies in front of you for {share}% damage."
 
 [stranded_monster]
 name = "StrandedMonster"
-about = "Passive skill. Must have a halbert equipped. Grants you a {percent}% chance to cause {share}% damage to all targets in front of you within {range} paces."
+about = "Passive. With a halbert: your blows have a {percent}% chance to strike all enemies in front of you within {range} paces for {share}% damage."
 
 [viper_fang]
 name = "ViperFang"
@@ -111,7 +111,7 @@ about = "With a spear: strike all enemies in a line of {range} paces for {share}
 
 [perseverance]
 name = "Perseverance"
-about = "Passive skill. Allows you to equip both a 2-handed weapon and a shield. Bonus BP from the 2-handed weapon is not doubled."
+about = "Passive. You can hold a shield together with a two-handed weapon."
 
 [reflect]
 name = "Reflect"
@@ -155,7 +155,7 @@ about = "With a bow: fly for {secs} seconds without jumping. Plain blows can't r
 
 [poisonous_arrows]
 name = "PoisonousArrows"
-about = "Passive skill. Must have a bow equipped. Grants your arrows a {percent}% chance to poison the target, taking {share}% of its current HP every {secs} seconds, {times} times."
+about = "Passive. With a bow: your arrows have a {percent}% chance to poison the enemy, which takes {share}% of the HP it has left every {secs} seconds, {times} times."
 
 [star_arrow]
 name = "StarArrow"
@@ -203,7 +203,7 @@ about = "Passive. While FatalStrike lasts, your blows have a {percent}% chance t
 
 [triple_attack]
 name = "TripleAttack"
-about = "Passive skill for Monks only. Must have prayer beads equipped. {percent}% chance to strike monsters 3 times in a row, or a 1/3 chance against players."
+about = "Passive. With prayer beads: your blows have a {percent}% chance to strike 3 times in a row; against players, a third of that."
 
 [oblivion]
 name = "Oblivion"
@@ -223,7 +223,7 @@ about = "With prayer beads: strike all enemies in a line of {distance} paces for
 
 [celestial]
 name = "Celestial"
-about = "Passive skill. Must have a scepter equipped. Grants you a {percent}% chance to cause {share}% damage to a target."
+about = "Passive. With a scepter: your blows have a {percent}% chance to deal {share}% damage."
 
 [crippling_palm]
 name = "CripplingPalm"
@@ -231,7 +231,7 @@ about = "With two prayer beads: pull an enemy up to {distance} paces away to you
 
 [windstorm]
 name = "Windstorm"
-about = "Passive skill for Pirates only. Must have a rapier equipped. Grants a {percent}% chance to land a combo on monsters, or a 1/3 chance on players."
+about = "Passive. With a rapier: your blows have a {percent}% chance to strike 3 times in a row; against players, a third of that."
 
 [blade_tempest]
 name = "BladeTempest"
@@ -263,11 +263,11 @@ about = "With a pistol: a shot leaps between up to {times} enemies, for {share}%
 
 [roamer]
 name = "Roamer"
-about = "Passive skill. Must have a whip equipped. Grants you a {percent}% chance to cause {share}% damage to all targets within the fan area in front of you."
+about = "Passive. With a whip: your blows have a {percent}% chance to strike all enemies in a fan in front of you for {share}% damage."
 
 [boom]
 name = "Boom"
-about = "Passive skill. Must have a hammer equipped. Grants you a {percent}% chance to stun the target for {secs} seconds."
+about = "Passive. With a hammer: your blows have a {percent}% chance to stun the enemy for {secs} seconds."
 
 [thunder]
 name = "Thunder"
@@ -299,7 +299,7 @@ about = "Send a tornado {distance} paces out: it strikes all enemies in its way 
 
 [snow]
 name = "Snow"
-about = "Passive skill. Must have a wand equipped. Grants you a {percent}% chance to strike all targets within {range} paces for {share}% damage."
+about = "Passive. With a wand: your blows have a {percent}% chance to strike all enemies within {range} paces for {share}% damage."
 
 [heaven_blade]
 name = "HeavenBlade"

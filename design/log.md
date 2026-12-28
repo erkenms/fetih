@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Old skills in plain words
+
+- Eighteen skills that work by themselves were written in the old game's words: "Passive skill. Must have a sword equipped. Grants you a 40% chance to cause …". Now they read as all other skills do: "Passive. With a sword: your blows have …". Two said "a 1/3 chance against players", where it is a third of the chance on monsters. Perseverance spoke of BP, which this game does not have.
+- The conductress offered a portal to Ape Mountain. The place behind it is called Ape City everywhere else.
+- In Turkish, the player you trade with was "the target", a window's button said bank where the thing is a warehouse, and rüzgâr was written in two ways.
+- A script held both languages side by side: no line is missing in one, and the numbers they fill in are the same. All lines but the names of the 3,700 items and the monsters were then read by eye.
+- Not checked: whether each line fits its window, a person whose first language is Turkish.
+
 ## 2026-12-28: The trojan's debt is paid by those he strikes
 
 - BloodDebt now gives life back: 10 to 18% of what the trojan lost in its 4 seconds for each enemy it strikes, up to five. So the best moment is in the middle of the camp just before the great blow, and the worst is alone with one.
@@ -68,14 +76,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Three pairs of keepers shared names. Their names overhead now include the same gear levels as Pathfinding. A newcomer can pick a shop on arrival, a returning player still knows the keeper, a regular saves a wrong click and a veteran can go straight to the higher shelves. A bot gains no new prices or goods.
 - GM screenshots in English and Turkish showed both blacksmiths (65–95 and 105–121), armorers (67–100 and 102–120) and storekeepers (65–97 and 105–120). All 22 lists had positive prices and no repeated item within a shop. No purchases or human timing checked.
 
-## 2026-12-28: Keep your stall when you click next door
-
-- A seller could open the neighbour’s stall, lose the selling controls and shut down their own business by closing the neighbour’s window. Now the seller must stop vending first. A hidden stall window also stays hidden when its contents change.
-- A newcomer can try a flag safely. A returning trader and a regular with forty minutes keep their prices and their place. A rich merchant loses the convenience of browsing while seated. The server applies the same rule to scripted clicks.
-- Two scripted sellers sat at flags 1 and 2. Clicking 1 from 2 used to show the other seller’s goods. Now booth 2 keeps its controls. A second run hid the window and requested fresh booth data. Only the reopen and quit buttons stayed up. No actual sale or human play checked.
-
 ## Older
 
+- 2026-12-28: A seller must stop vending before opening another's stall, for closing the neighbour's window shut down their own.
 - 2026-12-28: A bow does two thirds beside its enemy and all from 8 paces on, and for a second after a jump as if near; the archer plays with six keys, and marked blows reach her in the air.
 - 2026-12-28: Bird Island holds up. Field bosses pay as summoned kings do (2,500 to 20,700), for they had paid their whole life as experience.
 - 2026-12-28: The warrior stops any blow in ShieldBlock's first half second, which readies a Dash that stuns, and Challenge calls all monsters within 8 paces; he plays with six keys.
