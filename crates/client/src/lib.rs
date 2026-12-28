@@ -1370,7 +1370,7 @@ impl Game {
         }
     }
 
-    /// Vending, a click opens the occupied booth under it, ours too, without a step.
+    /// While vending, handle flag clicks without walking away from the booth.
     fn open_booth_at(&mut self, p: Vec2) -> bool {
         let Some(n) = self.booth_at(p).map(|i| &self.online.npcs[i]) else {
             return false;

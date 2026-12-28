@@ -103,7 +103,6 @@ impl Ui {
             && b.data.npc == data.npc
         {
             b.data = data;
-            b.visible = true;
             let listed = |cell, stack: Stack, price: Option<u32>| {
                 (b.data.items.iter()).any(|e| {
                     e.cell == cell

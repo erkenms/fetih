@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Keep your stall when you click next door
+
+- A seller could open the neighbour’s stall, lose the selling controls and shut down their own business by closing the neighbour’s window. Now the seller must stop vending first. A hidden stall window also stays hidden when its contents change.
+- A newcomer can try a flag safely. A returning trader and a regular with forty minutes keep their prices and their place. A rich merchant loses the convenience of browsing while seated. The server applies the same rule to scripted clicks.
+- Two scripted sellers sat at flags 1 and 2. Clicking 1 from 2 used to show the other seller’s goods. Now booth 2 keeps its controls. A second run hid the window and requested fresh booth data. Only the reopen and quit buttons stayed up. No actual sale or human play checked.
+
 ## 2026-12-28: The archer shoots farther with a bow and plays on six keys
 
 - A bow now scales with distance: full damage from 8 paces on, about two thirds (67%) beside the enemy. For 1 second after landing a jump she shoots as from near, so StarArrow and Snare win real distance rather than jump spam.
@@ -80,17 +86,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The review found four things, now mended: a hero who asked for a floor again and again made the server read the maze from disk each time; a game master could edit a room as if it were the world; teammates in two rooms saw each other's dots; and a new hero had nine floors at once. It played the arena from inside the tower: both heroes come back beside the keeper.
 - Not checked: a person, so nobody knows whether floor 9 bores; ten days in a row; the four other classes; an archer in the air.
 
-## 2026-12-28: Ape City, and ways that go round monsters
-
-- We looked at Ape City as a hero of 47 to 62: the six keepers, the big map, the lists, the shops and the ways. The shops sell gear from level 45 to 75, right for its grounds, and all stands where it should.
-- The road from Twin City was the fault. Pathfinding took the shortest line, through 34 packs. A trojan of 47 came to the city with 772 to 800 of 990 life without ever stopping. Now every way in the game goes round what the packs see, where that is not much longer: here 12 packs, none nearer than 17 cells, for a quarter more cells. He arrives unhurt, on foot and on a steed.
-- A hero thrown off his way by a blow forgot it and took the straight line. Now he looks for a way round again. A rider who had to pass somebody forgot it too: the review found that, and now he comes back to his way behind them.
-- One strong macaque stood at the only bridge to the city. It stands with the others to the south now.
-- Tried also in Phoenix Castle, Desert City and Twin City: nobody lost life. The review reckoned 772 ways: from the doors of Desert City they meet 0.5 packs in place of 8.8, and the longest detour is 1.8 times the old way. In Mystic Castle there is no room to go round, so nothing changed: its camps must leave it.
-- Not checked: Bird Island in play, and a person.
-
 ## Older
 
+- 2026-12-28: Pathfinding skirts packs when the detour is short and finds a safe way again after a hit or a blocked ride. The road to Ape City crosses 12 packs instead of 34.
 - 2026-12-28: From level 37 up monsters now have 1.8x life and half bite, taoists have more mana, experience is decoupled from life (850-920 plain, 22,000 bat king), and the tower moved to the front of `next.md`.
 - 2026-12-28: The water taoist's HealingRain and Tide leave water on the ground that conducts Thunder (60%) and heals friends; Pray wards the living, keys are Q/W/E/R/D/F with T empty.
 - 2026-12-28: Phoenix Castle holds up; Pathfinding now stops 30 cells before hostile grounds (12 for shy animals) so idle heroes arrive unhurt.

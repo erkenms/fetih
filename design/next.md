@@ -72,7 +72,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Desert City and Mystic Castle | 2026-12-28 |
 | Bird Island | 2026-12-28 |
 | Face-to-face trade requests | 2026-12-28 |
-| The market and booths | never |
+| The market and booths | 2026-12-28 |
 | Shops and prices | never |
 | Gear, looks and garments | never |
 | Each class alone, hunting | never |

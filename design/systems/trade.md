@@ -8,6 +8,8 @@
 
 **Between players:** a trade window, face to face; booths in the market, up to 96 cells of goods from the bag or the warehouse, with a cry of your own; things dropped on the ground. The market is where everybody meets.
 
+**Selling at a booth** keeps you at your own flag. Hide the window and sales continue quietly. Reopen it with your flag or the booth button. Stop vending to browse another stall.
+
 **Trade requests** last 30 seconds, even if repeated. Asking someone else withdraws the first request. When a trade opens, both players’ other requests close. The trade itself has no timer.
 
 **The warehouse** has 8 tabs and is shared by all heroes of an account.

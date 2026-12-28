@@ -199,13 +199,19 @@ impl World {
         if p.dead() || p.trade.is_some() || !npc.in_view(p.hero.map, p.cell()) {
             return;
         }
+        if let Some(booth) = &p.booth {
+            if booth.npc == npc_id {
+                self.show_booth(conn, conn);
+            } else {
+                p.notice("booth_vending");
+            }
+            return;
+        }
         // Right beside the flag, facing east across the carpet.
         let (map, seat) = (npc.map, npc.cell + IVec2::new(2, 0));
         if let Some(&(owner, _)) = self.booth_by_npc.get(&npc_id) {
-            if owner == conn || self.players.contains_key(&owner) {
-                if owner != conn {
-                    self.player(conn).viewing_booth = Some(owner);
-                }
+            if self.players.contains_key(&owner) {
+                self.player(conn).viewing_booth = Some(owner);
                 return self.show_booth(owner, conn);
             }
             self.booth_by_npc.remove(&npc_id);
@@ -214,7 +220,6 @@ impl World {
         if p.fight.status.flying(self.now()) || rules::geo::paces(p.cell(), seat) > 3 {
             return;
         }
-        self.close_booth(conn);
         let sits = |p: &Player| p.booth.is_some() && p.hero.map == map && p.cell() == seat;
         if !self.heroes_where(sits).is_empty() {
             self.players[&conn].notice("booth_taken");
