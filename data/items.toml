@@ -39,7 +39,7 @@ grades = 5
 kind = "warrior_helmet"
 needs = "warrior"
 level = 37
-price = 17000
+price = 19000
 
 [syenitic_helmet]
 type = 111043
@@ -287,7 +287,7 @@ grades = 5
 kind = "ninja_veil"
 needs = "intern_ninja"
 level = 37
-price = 17000
+price = 19000
 
 [aster_veil]
 type = 112043
@@ -519,7 +519,7 @@ grades = 5
 kind = "archer_hat"
 needs = "intern_archer"
 level = 37
-price = 17000
+price = 19000
 
 [jackal_hat]
 type = 113023
@@ -783,7 +783,7 @@ grades = 5
 kind = "taoist_cap"
 needs = "intern_taoist"
 level = 37
-price = 17000
+price = 19000
 
 [cloud_cap]
 type = 114043
@@ -1031,7 +1031,7 @@ type = 117033
 grades = 5
 kind = "earring"
 level = 37
-price = 17000
+price = 19000
 
 [tassel_earring]
 type = 117043
@@ -1252,7 +1252,7 @@ grades = 5
 kind = "trojan_coronet"
 needs = "trojan"
 level = 37
-price = 17000
+price = 19000
 
 [jade_coronet]
 type = 118043
@@ -1496,7 +1496,7 @@ type = 120063
 grades = 5
 kind = "necklace"
 level = 37
-price = 17000
+price = 19000
 
 [crystal_necklace]
 type = 120083
@@ -1605,7 +1605,7 @@ grades = 5
 kind = "taoist_bag"
 needs = "intern_taoist"
 level = 37
-price = 17000
+price = 19000
 
 [blue_bag]
 type = 121083
@@ -1725,7 +1725,7 @@ grades = 5
 kind = "ninja_hood"
 needs = "intern_ninja"
 level = 37
-price = 17000
+price = 19000
 
 [wolf_hood]
 type = 123043
@@ -1976,7 +1976,7 @@ grades = 5
 kind = "trojan_armor"
 needs = "trojan"
 level = 40
-price = 32000
+price = 37000
 range = 0
 
 [dipper_armor]
@@ -2252,7 +2252,7 @@ grades = 5
 kind = "warrior_armor"
 needs = "warrior"
 level = 40
-price = 32000
+price = 37000
 
 [bright_armor]
 type = 131043
@@ -2537,7 +2537,7 @@ grades = 5
 kind = "archer_coat"
 needs = "intern_archer"
 level = 42
-price = 32000
+price = 39000
 
 [leopard_coat]
 type = 133033
@@ -2793,7 +2793,7 @@ grades = 5
 kind = "taoist_robe"
 needs = "intern_taoist"
 level = 40
-price = 32000
+price = 37000
 
 [pure_gown]
 type = 134043
@@ -3041,7 +3041,7 @@ grades = 5
 kind = "ninja_vest"
 needs = "intern_ninja"
 level = 40
-price = 32000
+price = 37000
 
 [myth_vest]
 type = 135043
@@ -3289,7 +3289,7 @@ grades = 5
 kind = "monk_frock"
 needs = "intern_monk"
 level = 40
-price = 32000
+price = 37000
 
 [radiant_frock]
 type = 136043
@@ -3592,7 +3592,7 @@ grades = 5
 kind = "pirate_armor"
 needs = "intern_pirate"
 level = 40
-price = 32000
+price = 37000
 
 [abyss_coat]
 type = 139043
@@ -3840,7 +3840,7 @@ grades = 5
 kind = "headband"
 needs = "warrior"
 level = 37
-price = 17000
+price = 19000
 
 [pearl_headband]
 type = 141043
@@ -4072,7 +4072,7 @@ grades = 5
 kind = "plume"
 needs = "intern_archer"
 level = 37
-price = 17000
+price = 19000
 
 [violet_plume]
 type = 142023
@@ -4336,7 +4336,7 @@ grades = 5
 kind = "monk_headband"
 needs = "intern_monk"
 level = 37
-price = 17000
+price = 19000
 
 [spiked_headband]
 type = 143043
@@ -4584,7 +4584,7 @@ grades = 5
 kind = "pirate_headgear"
 needs = "intern_pirate"
 level = 37
-price = 17000
+price = 19000
 
 [billow_hat]
 type = 144043
@@ -4832,7 +4832,7 @@ grades = 5
 kind = "pirate_hood"
 needs = "intern_pirate"
 level = 37
-price = 17000
+price = 19000
 
 [boa_skin_hood]
 type = 145043
@@ -5083,7 +5083,7 @@ type = 150073
 grades = 5
 kind = "ring"
 level = 40
-price = 17000
+price = 20000
 
 [ivory_ring]
 type = 150093
@@ -5195,7 +5195,7 @@ type = 151073
 grades = 5
 kind = "heavy_ring"
 level = 43
-price = 19000
+price = 22000
 
 [bone_heavy_ring]
 type = 151093
@@ -5311,7 +5311,7 @@ grades = 5
 kind = "bracelet"
 needs = "intern_taoist"
 level = 35
-price = 17000
+price = 18000
 
 [gold_bracelet]
 type = 152083
@@ -5443,7 +5443,7 @@ type = 160073
 grades = 5
 kind = "boots"
 level = 40
-price = 17000
+price = 20000
 
 [light_boots]
 type = 160093
@@ -5562,14 +5562,14 @@ type = 410063
 grades = 5
 kind = "blade"
 level = 35
-price = 22000
+price = 23000
 
 [cutlass]
 type = 410073
 grades = 5
 kind = "blade"
 level = 40
-price = 22000
+price = 26000
 
 [amethyst_blade]
 type = 410083
@@ -5876,14 +5876,14 @@ type = 420063
 grades = 5
 kind = "sword"
 level = 35
-price = 22000
+price = 23000
 
 [mount_sword]
 type = 420073
 grades = 5
 kind = "sword"
 level = 40
-price = 22000
+price = 26000
 
 [peace_sword]
 type = 420083
@@ -6175,7 +6175,7 @@ grades = 5
 kind = "backsword"
 needs = "intern_taoist"
 level = 35
-price = 38000
+price = 40000
 
 [end_backsword]
 type = 421073
@@ -6183,7 +6183,7 @@ grades = 5
 kind = "backsword"
 needs = "intern_taoist"
 level = 40
-price = 38000
+price = 44000
 
 [iron_backsword]
 type = 421083
@@ -6511,14 +6511,14 @@ type = 430063
 grades = 5
 kind = "hook"
 level = 35
-price = 22000
+price = 23000
 
 [crescent_hook]
 type = 430073
 grades = 5
 kind = "hook"
 level = 40
-price = 22000
+price = 26000
 
 [phoenix_hook]
 type = 430083
@@ -6819,14 +6819,14 @@ type = 440063
 grades = 5
 kind = "whip"
 level = 35
-price = 22000
+price = 23000
 
 [bronze_whip]
 type = 440073
 grades = 5
 kind = "whip"
 level = 40
-price = 22000
+price = 26000
 
 [shaolin_mace]
 type = 440083
@@ -7127,14 +7127,14 @@ type = 450063
 grades = 5
 kind = "axe"
 level = 35
-price = 22000
+price = 23000
 
 [emei_axe]
 type = 450073
 grades = 5
 kind = "axe"
 level = 40
-price = 22000
+price = 26000
 
 [shaolin_axe]
 type = 450083
@@ -7435,14 +7435,14 @@ type = 460063
 grades = 5
 kind = "hammer"
 level = 35
-price = 22000
+price = 23000
 
 [bone_hammer]
 type = 460073
 grades = 5
 kind = "hammer"
 level = 40
-price = 22000
+price = 26000
 
 [war_hammer]
 type = 460083
@@ -7743,14 +7743,14 @@ type = 480063
 grades = 5
 kind = "club"
 level = 35
-price = 22000
+price = 23000
 
 [iron_club]
 type = 480073
 grades = 5
 kind = "club"
 level = 40
-price = 22000
+price = 26000
 
 [unit_club]
 type = 480083
@@ -8051,14 +8051,14 @@ type = 481063
 grades = 5
 kind = "scepter"
 level = 35
-price = 22000
+price = 23000
 
 [lightning_rod]
 type = 481073
 grades = 5
 kind = "scepter"
 level = 40
-price = 22000
+price = 26000
 
 [lotus_scepter]
 type = 481083
@@ -8359,14 +8359,14 @@ type = 490063
 grades = 5
 kind = "dagger"
 level = 35
-price = 22000
+price = 23000
 
 [star_dagger]
 type = 490073
 grades = 5
 kind = "dagger"
 level = 40
-price = 22000
+price = 26000
 
 [dragon_dagger]
 type = 490083
@@ -8670,7 +8670,7 @@ type = 500053
 kind = "bow"
 needs = "intern_archer"
 level = 35
-price = 44000
+price = 46000
 grades = 5
 range = { base = 12, step = 1 }
 
@@ -8679,7 +8679,7 @@ type = 500063
 kind = "bow"
 needs = "intern_archer"
 level = 40
-price = 44000
+price = 52000
 grades = 5
 range = { base = 14, step = 1 }
 
@@ -9062,14 +9062,14 @@ type = 510063
 grades = 5
 kind = "glaive"
 level = 35
-price = 44000
+price = 46000
 
 [moon_glaive]
 type = 510073
 grades = 5
 kind = "glaive"
 level = 40
-price = 44000
+price = 52000
 
 [rock_glaive]
 type = 510083
@@ -9377,7 +9377,7 @@ grades = 5
 kind = "scythe"
 needs = "intern_ninja"
 level = 35
-price = 44000
+price = 46000
 
 [hatred_scythe]
 type = 511073
@@ -9385,7 +9385,7 @@ grades = 5
 kind = "scythe"
 needs = "intern_ninja"
 level = 40
-price = 44000
+price = 52000
 
 [demon_scythe]
 type = 511083
@@ -9722,14 +9722,14 @@ type = 530063
 grades = 5
 kind = "poleaxe"
 level = 35
-price = 44000
+price = 46000
 
 [round_poleaxe]
 type = 530073
 grades = 5
 kind = "poleaxe"
 level = 40
-price = 44000
+price = 52000
 
 [swallow_poleaxe]
 type = 530083
@@ -10030,14 +10030,14 @@ type = 540063
 grades = 5
 kind = "long_hammer"
 level = 35
-price = 44000
+price = 46000
 
 [demon_long_hammer]
 type = 540073
 grades = 5
 kind = "long_hammer"
 level = 40
-price = 44000
+price = 52000
 
 [ghost_long_hammer]
 type = 540083
@@ -10338,14 +10338,14 @@ type = 560063
 grades = 5
 kind = "spear"
 level = 35
-price = 44000
+price = 46000
 
 [wind_spear]
 type = 560073
 grades = 5
 kind = "spear"
 level = 40
-price = 44000
+price = 52000
 
 [moon_spear]
 type = 560083
@@ -10646,14 +10646,14 @@ type = 561063
 grades = 5
 kind = "wand"
 level = 35
-price = 44000
+price = 46000
 
 [tiger_wand]
 type = 561073
 grades = 5
 kind = "wand"
 level = 40
-price = 44000
+price = 52000
 
 [time_wand]
 type = 561083
@@ -10954,14 +10954,14 @@ type = 580063
 grades = 5
 kind = "halbert"
 level = 35
-price = 44000
+price = 46000
 
 [steel_halbert]
 type = 580073
 grades = 5
 kind = "halbert"
 level = 40
-price = 44000
+price = 52000
 
 [hawk_halbert]
 type = 580083
@@ -11269,7 +11269,7 @@ grades = 5
 kind = "ninja_weapon"
 needs = "intern_ninja"
 level = 35
-price = 22000
+price = 23000
 
 [moon_katana]
 type = 601073
@@ -11277,7 +11277,7 @@ grades = 5
 kind = "ninja_weapon"
 needs = "intern_ninja"
 level = 40
-price = 22000
+price = 26000
 
 [thunder_katana]
 type = 601083
@@ -11621,7 +11621,7 @@ grades = 5
 kind = "prayer_beads"
 needs = "intern_monk"
 level = 35
-price = 22000
+price = 23000
 
 [beads_of_wisdom]
 type = 610073
@@ -11629,7 +11629,7 @@ grades = 5
 kind = "prayer_beads"
 needs = "intern_monk"
 level = 40
-price = 22000
+price = 26000
 
 [polished_prayer_beads]
 type = 610083
@@ -11973,7 +11973,7 @@ grades = 5
 kind = "rapier"
 needs = "intern_pirate"
 level = 35
-price = 22000
+price = 23000
 
 [siren_rapier]
 type = 611073
@@ -11981,7 +11981,7 @@ grades = 5
 kind = "rapier"
 needs = "intern_pirate"
 level = 40
-price = 22000
+price = 26000
 
 [wave_rapier]
 type = 611083
@@ -12325,7 +12325,7 @@ grades = 5
 kind = "pistol"
 needs = "intern_pirate"
 level = 35
-price = 22000
+price = 23000
 
 [steel_pistol]
 type = 612073
@@ -12333,7 +12333,7 @@ grades = 5
 kind = "pistol"
 needs = "intern_pirate"
 level = 40
-price = 22000
+price = 26000
 
 [silver_pistol]
 type = 612083
@@ -12674,7 +12674,7 @@ grades = 5
 kind = "throwing_knife"
 needs = "intern_archer"
 level = 35
-price = 22000
+price = 23000
 range = 15
 
 [nothosaur_knife]
@@ -12683,7 +12683,7 @@ grades = 5
 kind = "throwing_knife"
 needs = "intern_archer"
 level = 40
-price = 22000
+price = 26000
 range = 15
 
 [secret_knife]
@@ -13035,7 +13035,7 @@ grades = 5
 kind = "shield"
 needs = "warrior"
 level = 40
-price = 22000
+price = 26000
 
 [rattan_shield]
 type = 900013

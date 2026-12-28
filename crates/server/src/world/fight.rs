@@ -241,6 +241,10 @@ pub(super) struct Fighter {
     pub fights_until: f64,
     /// And in one with another hero or a guard until then, where there is a law.
     pub duels_until: f64,
+    /// Until when it counts as one who strikes others itself, monsters or heroes, or heals one who does.
+    pub strikes_until: f64,
+    /// The same, for heroes out in the world alone.
+    pub attacks_until: f64,
     /// It prays for Lucky Time as long as it holds its pose.
     pub praying: bool,
     /// Its player held Ctrl for its last blow or spell: guards are fair game to it.
@@ -317,6 +321,8 @@ impl Fighter {
             aloft: None,
             fights_until: 0.0,
             duels_until: 0.0,
+            strikes_until: 0.0,
+            attacks_until: 0.0,
             praying: false,
             guards: false,
             regen_at: now,
@@ -1307,6 +1313,7 @@ impl World {
         );
         if !passive && let Some(p) = self.players.get_mut(&by) {
             p.fight.fights_until = now + FIGHT_MS;
+            p.fight.strikes_until = now + FIGHT_MS;
             if let Some(camp) = self.camp_of(id) {
                 self.camps.get_mut(&camp).unwrap().foes.insert(by);
             }
@@ -1514,8 +1521,10 @@ impl World {
             && let Some(by) = self.players.get_mut(&by)
         {
             by.fight.fights_until = now + FIGHT_MS;
+            by.fight.strikes_until = now + FIGHT_MS;
             if duels {
                 by.fight.duels_until = now + FIGHT_MS;
+                by.fight.attacks_until = now + FIGHT_MS;
             }
         }
         let struck = Down::Struck {
@@ -1773,7 +1782,12 @@ impl World {
                 if shield > 0 {
                     q.fight.status.shield(shield, now + OVERFLOW_MS, false, now);
                 }
-                shown = Heal(q.hero.hp.saturating_sub(before));
+                let healed = q.hero.hp.saturating_sub(before);
+                let helps = id != by && healed > 0 && now < q.fight.strikes_until;
+                shown = Heal(healed);
+                if helps {
+                    self.player(by).fight.strikes_until = now + FIGHT_MS;
+                }
             }
             Poison {
                 share,

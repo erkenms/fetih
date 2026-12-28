@@ -235,7 +235,7 @@ about = "Passive. With a rapier: your blows have a {percent}% chance to strike 3
 
 [blade_tempest]
 name = "BladeTempest"
-about = "With a rapier: dash up to {distance} paces and strike all enemies in your way for {share}% damage. EagleEye is ready again."
+about = "With a rapier: dash up to {distance} paces and strike all enemies in your way for {share}% damage. EagleEye is ready again. If you know BlackSpot, each of them gets a Black Spot."
 
 [cannon_barrage]
 name = "CannonBarrage"

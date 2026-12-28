@@ -15,7 +15,7 @@ Rapier and pistol: one skill makes the next one ready.
 |---|---|---|---|
 | Q | EagleEye | With a pistol: shoot an enemy for 150-230% damage. A Black Spot on it makes EagleEye ready again at once, and is used up. | 5-4 s |
 | W | GaleBomb | Strike 3 enemies within 5 paces of a spot for 90-150% damage and throw them 6 paces back, or to your PowderKeg if it stands within 10 paces of them. | 12-9 s |
-| E | BladeTempest | With a rapier: dash up to 14 paces and strike all enemies in your way for 120-180% damage. EagleEye is ready again. | 11-8 s |
+| E | BladeTempest | With a rapier: dash up to 14 paces and strike all enemies in your way for 120-180% damage. EagleEye is ready again. A pirate who knows BlackSpot puts a Black Spot on each of them. | 11-8 s |
 | R | CannonBarrage | With a rapier: cannons strike all enemies within 5 paces of a spot for 280-440% damage. | 80-60 s |
 | R | Blackbeard'sRage | With a pistol: a shot leaps between up to 3-5 enemies, for 220-340% damage each. | 70-50 s |
 | D | Kraken'sRevenge | Puts a Black Spot on all enemies within 5 paces of where you aim, for 8-12 seconds. | 18-14 s |
@@ -24,8 +24,8 @@ Rapier and pistol: one skill makes the next one ready.
 **By themselves**
 
 - **Windstorm**: With a rapier: a 40-60% chance to strike 3 times in a row; against players, a third of that.
-- **Roamer**: With a whip: a 45-53% chance to cause 130-150% damage to all targets within the fan area in front of you.
-- **Boom**: With a hammer: a 10-22% chance to stun the target for 2 seconds.
+- **Roamer**: With a whip: each blow has a 45-53% chance to strike all enemies in a fan in front of you for 130-150% damage.
+- **Boom**: With a hammer: each blow has a 10-22% chance to stun the enemy for 2 seconds.
 - **BlackSpot**: Your blows have a 20-40% chance to put a Black Spot on an enemy for 8-12 seconds.
 
 ## Want

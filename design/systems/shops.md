@@ -4,7 +4,7 @@ For what gear does, see `gear.md`.
 
 ## Now
 
-**Silver** comes from kills: 10 for each level of the monster, from paid kills alone. A shop buys anything back for a third of its price.
+**Silver** comes from kills: 10 for each level of the monster, from paid kills alone. A shop buys things back for a third of their price, and gear from level 10 on for a twentieth: a new weapon is a choice, not a loan.
 
 **Who sells what.** Each city has a pharmacist, a blacksmith, an armorer and a storekeeper (rings, necklaces, earrings, boots). They sell plain gear for the levels that hunt about their city, for every class:
 
@@ -40,7 +40,7 @@ The five pharmacists sell the same: potions from 5 to 2,300 silver, scrolls to t
 | 100 | 5,070,000 | 350,000 | 510,000 |
 | 120 | 8,890,000 | 620,000 | 890,000 |
 
-Who buys every piece as it comes spends near a third of all silver on gear.
+Who buys every piece as it comes spends a quarter (taoist) to two fifths (archer, warrior with a shield) of all silver on gear. Bosses, camps and company bring more experience for the same silver, so who hunts mostly there has less to spend at each level.
 
 ## Want
 

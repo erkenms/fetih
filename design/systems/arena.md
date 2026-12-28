@@ -10,7 +10,7 @@ From level 40, alone or as a team. A hero signs up from anywhere, is called, and
 
 **The same two.** Only two wins a day over the same account count. A third moves no points and earns no honor, for either, and a line says so. For teams a win does not count if more than half of its heroes beat more than half of the others twice already. Two whose fight cannot count wait near 20 seconds longer for each other, so that others come first.
 
-**No way out.** Who strikes or is struck by another hero out in the world is not called, and if already called, not taken to the arena before 10 seconds without a blow. If the 30 seconds of the call end first, or a hero is dead or in jail when all have answered, the match is off and costs nobody a point. The side that was ready keeps its place in the queue. Who does not answer or gives up loses, whatever the other is doing.
+**No way out.** Who strikes or is struck by another hero out in the world is not called, and if already called, not taken to the arena before 10 seconds without a blow. If the 30 seconds of the call end first, or a hero is dead or in jail when all have answered, the match is off and costs nobody a point. The side that was ready keeps its place in the queue, and one that was only struck goes to the end of it. Who still struck others himself signs up again, and the second time in a day he loses the match: else to answer and then strike a friend would refuse a rival for nothing. Who does not answer or gives up loses, whatever the other is doing.
 
 Kills here do not make a name red.
 

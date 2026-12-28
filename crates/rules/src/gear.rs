@@ -304,11 +304,14 @@ pub fn bundle(id: u32) -> u32 {
     data::get().item(id).map_or(1, |item| item.stack)
 }
 
-/// What a shop pays for `stack`, by how much of a bundle is left.
+/// What a shop pays for `stack`, by how much of a bundle is left: a third, or for gear from level
+/// 10 on a twentieth.
 pub fn sale(stack: Stack) -> u32 {
     let price = data::get().item(stack.id).map_or(0, |item| item.price);
     let part = u64::from(price) * u64::from(stack.amount) / u64::from(bundle(stack.id).max(1));
-    (part / 3) as u32
+    let level = data::get().item(stack.id).map_or(0, |item| item.level);
+    let part_paid = if can_bless(stack.id) && level >= 10 { 20 } else { 3 };
+    (part / part_paid) as u32
 }
 
 /// Whether an item can be blessed: what is worn to fight, but arrows.

@@ -234,7 +234,7 @@ about = "Pasif. Flöreyle: vuruşların %{percent} şansla art arda 3 kez iner; 
 
 [blade_tempest]
 name = "KılıçFırtınası"
-about = "Flöreyle: {distance} adıma kadar atılır, yolundaki tüm düşmanlara %{share} hasar verirsin. KartalGözü yeniden hazır olur."
+about = "Flöreyle: {distance} adıma kadar atılır, yolundaki tüm düşmanlara %{share} hasar verirsin. KartalGözü yeniden hazır olur. KaraLeke'yi biliyorsan hepsine KaraLeke bırakırsın."
 
 [cannon_barrage]
 name = "TopYağmuru"

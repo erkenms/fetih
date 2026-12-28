@@ -4,17 +4,18 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-28: A new weapon is worth saving for
 
-- A full set of gear cost near 3% of the silver that a hero earned meanwhile, so from level 10 on silver meant nothing. Now each piece costs a share of what the five levels before it bring: 7% for a weapon in one hand, 14% for two hands or a bow, 10% for armor, 5.5% for the rest. At level 50 a blade costs 40,000 instead of 5,920, at 100 350,000 instead of 45,000.
+- A full set of gear cost near 3% of the silver that a hero earned meanwhile, so from level 10 on silver meant nothing. Now each piece costs a share of what the five levels before it bring: 7% for a weapon in one hand, 14% for two hands or a bow, 10% for armor, 5.5% for the rest. At level 50 a blade costs 40,000 instead of 5,920, at 100 350,000 instead of 45,000. All of it together takes a quarter to two fifths, by class.
 - A newcomer notices little: the things for level 10 cost less than before, a whole set for level 15 costs 6,000 of near 30,000 earned. From level 20 on a new weapon is something to look forward to. Rich players still have what they had.
 - Worked out from what each ground pays and what each level needs, for every class from 1 to 121. No price falls as the level rises.
-- A shop buys back for a third. Gear bought before the release at the old price sells for more after it, so nobody should hear of the new prices before.
+- A shop buys gear from level 10 on back for a twentieth instead of a third. That is near what the old gear in a bag sold for before, so nobody gets rich overnight.
 - Not checked: how it feels, a person.
 
 ## 2026-12-28: Company pays
 
 - A team shared a kill's experience and its cost, so hunting with a friend was never better than hunting alone. Now those who fight near each other each get more: 10% with one friend, 15, 20 and 25% with two, three and four. A line says so whenever somebody joins.
-- Who wants to hunt alone loses nothing. Old friends have a reason to call each other. A second account that only stands there brings nothing, and one that a script lets fight brings a tenth.
+- Who wants to hunt alone loses nothing. Old friends have a reason to call each other. A second account that only stands there brings nothing, even with monsters at it, and one that a script lets fight brings a tenth.
 - Played before and after with ninjas of 72 on a kill worth 890: alone 890 both times. Two who fight got 445 each, now 489. Three got 296, now 341. With one who only stands there 445 each, both times.
+- Who heals one who fights counts as fighting too. Read, not played.
 - Flowers, gifts and nobility were read through, not played: each hero has one free gift a day from level 50, and titles give no power. Nothing there needed a change.
 - Not checked: four and five heroes, a person.
 

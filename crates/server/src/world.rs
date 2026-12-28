@@ -2465,11 +2465,12 @@ impl World {
             false => first,
         };
         let payers = paid.iter().filter(|(_, free)| !free).count() as u32;
-        // Company pays those who fight in it; a second account that only stands there does not.
+        // Company pays those who strike or heal in it; a second account that only stands there,
+        // struck or not, does not.
         let fights = |hero: u32| {
             let p = &self.players[&hero];
             let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
-            near && !p.dead() && now < p.fight.fights_until
+            near && !p.dead() && now < p.fight.strikes_until
         };
         let mates: Vec<u32> = team.map_or(Vec::new(), |leader| self.team_members(leader));
         let mates: Vec<u32> = mates.into_iter().filter(|&hero| fights(hero)).collect();
