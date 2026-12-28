@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: See the level on the shelf
+
+- A buyer used to hover over rows of similar weapons to find the next sword. Gear in shops now shows its level at the top left. Arrow bundles keep their count at the bottom right.
+- Compared the Twin City blacksmith before and after. The reviewer found both level 20 pieces at a glance. Checked three digits on Bird Island weapons at 1280×800 and jewelry at 1024×768. Did not try every interface size.
+
 ## 2026-12-28: Turn shop pages under the pointer
 
 - Wheel down for the next shelf, up for the previous one. A single wheel event turns at most one page. A swipe can send several events. The buttons still work. The shop consumes wheel input at both ends too.
@@ -56,15 +61,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Played with scripts: 8 classes against 14 bosses and 2 kings of their level, alone, in shop gear, without potions. Who never leaves a mark dies in 60 of 64 fights. Who dodges wins 109 of 128.
 - Not checked: how the marks look on these monsters and in their places, and a person.
 
-## 2026-12-28: The taoist keeps up
-
-- A young taoist had mana for ten spells, then stood there and struck with her sword. She killed 14 to 28 monsters a minute, where others killed 20 to 97, and the water taoist stayed at 10 for life. Now Thunder is twice as strong against monsters, and one that dies by it gives back 10% of her mana. So a good last blow keeps her going.
-- Played with scripts, 40 seconds each, against three plain monsters of the hero's level, before and after. Level 7: 14, now 38. Level 22: 26, now 56. Level 32: 8, now 25. Fire of 47: 26, now 46. Water of 62: 10, now 23. The tower's floors fall sooner to her too: fire wins floor 30 in 26 seconds, water in 44.
-- Between heroes nothing changed.
-- Not checked: a person. The ninja still kills twice as many as the middle.
-
 ## Older
 
+- 2026-12-28: Thunder hits monsters twice as hard and a kill with it gives back 10% mana.
 - 2026-12-28: Heroes deal a quarter less damage to each other. A potion restores at most 30% of life in PvP.
 - 2026-12-28: Gear prices from level 10 take a share of five levels of hunting income, from 5.5% for boots to 14% for a bow.
 - 2026-12-28: Friends who fight together get 10 to 25% more experience. An idle teammate adds nothing.

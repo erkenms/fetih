@@ -19,7 +19,7 @@ For what gear does, see `gear.md`.
 
 So two cities always sell what a hero needs next, and nobody walks back for it. A new weapon comes every 5 levels, every other piece every 10.
 
-Shops group stock by class and kind. If there is a tab for your class, the shop opens there. Changing language translates the tabs in place and keeps the current page. The wheel over a shop turns pages and stops at either end. A held click or dragged item keeps the page still.
+Shops group stock by class and kind. If there is a tab for your class, the shop opens there. Changing language translates the tabs in place and keeps the current page. Gear with a level requirement shows it at the top left. Arrows keep their count instead. The wheel over a shop turns pages and stops at either end. A held click or dragged item keeps the page still.
 
 The five pharmacists sell the same: potions from 5 to 2,300 silver, scrolls to the cities, the riding crop and three steeds. The one in the market sells three potions, small things too. The florist has flowers and presents up to 999,000. The stable and its trainer have steeds for 5,000.
 
@@ -54,6 +54,5 @@ When what a kill or a level pays changes, work the prices out again by the same 
 
 ## Weak
 
-- Blacksmiths group up to 162 items by class and kind. Finding the right level among similar weapons still takes a lot of hovering.
 - A LifePotion for 1,000 heals any hero whole. From level 50 that is two kills, so nobody needs a potion between it and the cheapest.
 - Nothing in a shop is ever special: no guest, no rare piece, no reason to look in tomorrow.

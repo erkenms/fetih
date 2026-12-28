@@ -33,7 +33,7 @@ The trojan is twice as quick in a camp as the archer and three times as quick as
 
 ## 4. What the shops sell (creative) [shops]
 
-`systems/shops.md` has the page, and gear has its prices. Left: what is weak there. First the blacksmith's window of 162 things, then a keeper whose goods are worth a look every day.
+`systems/shops.md` has the page, and gear has its prices. Left: what is weak there. Look at potions and a keeper whose goods are worth a look every day.
 
 ## 5. What a player waits for, and hears (creative) [waits-sounds]
 
@@ -74,7 +74,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Bird Island | 2026-12-28 |
 | Face-to-face trade requests | 2026-12-28 |
 | The market and booths | 2026-12-28 |
-| Shops and prices | 2026-12-28 |
+| Shops and prices | 2026-12-28, gear levels |
 | Gear, its numbers and shops | 2026-12-28 |
 | Looks and garments | never |
 | Each class alone, hunting | 2026-12-28 |

@@ -5285,6 +5285,13 @@ impl Ui {
             self.touch(format!("shop {idx}"), pos, footprint(id), false);
             let stack = [id, rules::gear::bundle(id), 0].into();
             self.grid_item(pen, stack, pos, false, false);
+            if !is_arrow(id) && Gear::of(id).is_some()
+                && let Some(item) = data::get().item(id)
+                && item.level > 0
+            {
+                let level = item.level.to_string();
+                pen.edged(&self.title, &level, pos + 3.0, KEY_PX, kit::BRASS, false);
+            }
         }
         if count > 1 {
             let label = format!("{} / {count}", page + 1);
