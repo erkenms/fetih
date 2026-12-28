@@ -97,9 +97,15 @@ const EPIC_STRENGTH: u32 = 120;
 const MOST_COOLDOWN_CUT: i32 = 60;
 
 #[derive(Clone, Copy)]
+pub(super) struct Roll {
+    damage: u32,
+    critical: bool,
+}
+
+#[derive(Clone, Copy)]
 pub(super) enum Blow {
     Melee(f64),
-    Shot(u32),
+    Shot(Roll),
 }
 
 fn scaled(damage: u32, scale: f64) -> u32 {
@@ -137,10 +143,14 @@ pub(super) enum Pending {
         spell: (u32, usize),
         thrown: Target,
         into: Vec<Target>,
-        damage: u32,
+        damage: Roll,
     },
     /// Mortal Drag pulls its target behind the caster.
-    Drag { by: u32, target: Target, to: IVec2 },
+    Drag {
+        by: u32,
+        target: Target,
+        to: IVec2,
+    },
     /// A spell heard before its caster was free of its last.
     Cast {
         by: u32,
@@ -161,7 +171,7 @@ pub(super) struct Spell {
     /// Decided when cast (shots, chains); none to choose where it lands.
     targets: Option<Vec<Option<Target>>>,
     /// The blow it was settled at, for chains and sparks.
-    settled: Option<u32>,
+    settled: Option<Roll>,
     swing_scale: f64,
     pulses: u32,
     gap: f64,
@@ -893,7 +903,7 @@ impl World {
         self.pending.push((at, what));
     }
 
-    fn blow(&mut self, by: u32, share: u32, target: Target, now: f64) -> u32 {
+    fn blow(&mut self, by: u32, share: u32, target: Target, now: f64) -> Roll {
         let s = self.players[&by].stats();
         let st = &mut self.player(by).fight.status;
         let strength = st.strength(now).unwrap_or(100);
@@ -906,7 +916,8 @@ impl World {
             Target::Monster(_) => 0,
         };
         let crit = self.players[&by].gift(data::Gift::CriticalStrike) - resist;
-        if crit > 0 && (self.below(100) as i32) < crit {
+        let critical = crit > 0 && (self.below(100) as i32) < crit;
+        if critical {
             let more = self.players[&by].gift(data::Gift::CriticalDamage).max(-50);
             damage = damage * (150 + more) as u64 / 100;
         }
@@ -915,7 +926,10 @@ impl World {
         if self.lucky(by, now) {
             damage *= 2;
         }
-        damage.clamp(1, u64::from(u32::MAX)) as u32
+        Roll {
+            damage: damage.clamp(1, u64::from(u32::MAX)) as u32,
+            critical,
+        }
     }
 
     /// Distance scaling for bows, in percent: two-thirds up close (or within 1 s of a jump),
@@ -1059,7 +1073,15 @@ impl World {
             return;
         };
         let sp = Spell::new(by, skill, 0, Aim::Role(target), cell);
-        self.schedule_hit(now + ECHO_MS, &sp, target, Some(damage.max(1)));
+        self.schedule_hit(
+            now + ECHO_MS,
+            &sp,
+            target,
+            Some(Roll {
+                damage: damage.max(1),
+                critical: false,
+            }),
+        );
     }
 
     /// Hero `by`'s hit of `damage` on `target` may send lightning on to the nearest other foe.
@@ -1169,19 +1191,30 @@ impl World {
         let back = if counter > 0 && self.below(100) < counter {
             self.blow(id, 100, by, now)
         } else {
-            0
+            Roll {
+                damage: 0,
+                critical: false,
+            }
         };
-        let total = thorns.saturating_add(back);
+        let total = thorns.saturating_add(back.damage);
         if total == 0 {
             return;
         }
-        match by {
-            Target::Monster(m) => self.hurt_monster(id, m, total, None, false, false),
+        let landed = match by {
+            Target::Monster(m) => {
+                self.hurt_monster(id, m, total, None, false, false);
+                true
+            }
             Target::Hero(q) => {
                 if self.players.get(&q).is_some_and(|q| q.hurtable(now)) {
-                    self.hurt_hero(id, q, total, true, false, now);
+                    self.hurt_hero(id, q, total, true, false, now) > 0
+                } else {
+                    false
                 }
             }
+        };
+        if landed && back.critical {
+            self.players[&id].tell(Down::Contact { critical: true });
         }
     }
 
@@ -1203,7 +1236,7 @@ impl World {
     }
 
     /// A spell's damage; skill critical strike (a Warlock's, the tree's) doubles it.
-    fn magic_blow(&mut self, by: u32, power: u32, target: Target) -> u32 {
+    fn magic_blow(&mut self, by: u32, power: u32, target: Target) -> Roll {
         let now = self.now();
         let p = &self.players[&by];
         let damage = p.stats().magic_attack.saturating_add(power).max(1);
@@ -1211,16 +1244,18 @@ impl World {
         let damage = scaled(damage, f64::from(self.fury(by, target)) / 100.0);
         let p = &self.players[&by];
         let crit = p.gift(data::Gift::SkillCriticalStrike) - self.immunity(target);
-        let damage = if crit > 0 && (self.below(100) as i32) < crit {
+        let critical = crit > 0 && (self.below(100) as i32) < crit;
+        let damage = if critical {
             damage.saturating_mul(2)
         } else {
             damage
         };
-        if self.lucky(by, now) {
+        let damage = if self.lucky(by, now) {
             damage.saturating_mul(2)
         } else {
             damage
-        }
+        };
+        Roll { damage, critical }
     }
 
     // ---- What happens to monsters ----
@@ -1872,7 +1907,7 @@ impl World {
     }
 
     /// A part of `sp` hits `target` at `at`: what flew at it alone is `settled`.
-    fn schedule_hit(&mut self, at: f64, sp: &Spell, target: Target, settled: Option<u32>) {
+    fn schedule_hit(&mut self, at: f64, sp: &Spell, target: Target, settled: Option<Roll>) {
         let aim = settled.map_or(sp.aim, |_| Aim::Role(target));
         let mut hit = Spell::new(sp.by, sp.id, sp.level, aim, sp.stood());
         (hit.targets, hit.settled) = (Some(vec![Some(target)]), settled);
@@ -1994,7 +2029,7 @@ impl World {
         rank: &data::Rank,
         targets: impl IntoIterator<Item = Target>,
         now: f64,
-        mut damage: impl FnMut(&mut Self, Target) -> u32,
+        mut damage: impl FnMut(&mut Self, Target) -> Roll,
     ) {
         let (mut at, mut source) = (now, sp.stood());
         for target in targets {
@@ -2108,7 +2143,10 @@ impl World {
         let sp = Spell::new(by, id, level, Aim::Role(hit), centre);
         self.schedule_chain(&sp, s.represent, rank, near, now, |_, _| {
             damage = (damage * 80 / 100).max(1);
-            damage as u32
+            Roll {
+                damage: damage as u32,
+                critical: false,
+            }
         });
     }
 
@@ -2220,7 +2258,9 @@ impl World {
             },
         );
         let damage = if shoots {
-            Blow::Shot(scaled(self.blow(id, 100, target, now), scale))
+            let mut roll = self.blow(id, 100, target, now);
+            roll.damage = scaled(roll.damage, scale);
+            Blow::Shot(roll)
         } else {
             Blow::Melee(scale)
         };
@@ -2330,16 +2370,19 @@ impl World {
             .struck
             .retain(|&(t, at)| t != target && now < at + FATAL_STRIKE_AGAIN_MS);
         p.fight.struck.push((target, now));
-        let damage = self.blow(id, share, target, now);
+        let Roll { damage, critical } = self.blow(id, share, target, now);
         match target {
             Target::Monster(m) => {
                 self.hurt_monster(id, m, damage, Some(cell), false, true);
             }
             Target::Hero(q) => {
                 self.pk_attack(id, q, now);
-                self.hurt_hero(id, q, damage, true, true, now);
+                if self.hurt_hero(id, q, damage, true, true, now) == 0 {
+                    return;
+                }
             }
         }
+        self.players[&id].tell(Down::Contact { critical });
     }
 
     /// The passive `kind` hero `id` strikes with in place of its blow at `target`, on `at`, and
@@ -2435,8 +2478,12 @@ impl World {
                 return false;
             }
         }
-        let (damage, melee) = match damage {
-            Blow::Melee(scale) => (scaled(self.blow(by, 100, target, now), scale), true),
+        let (Roll { damage, critical }, melee) = match damage {
+            Blow::Melee(scale) => {
+                let mut roll = self.blow(by, 100, target, now);
+                roll.damage = scaled(roll.damage, scale);
+                (roll, true)
+            }
             Blow::Shot(damage) => (damage, false),
         };
         let struck = match target {
@@ -2460,6 +2507,7 @@ impl World {
         if !struck {
             return false;
         }
+        self.players[&by].tell(Down::Contact { critical });
         self.after_blow(by, target, damage, now);
         self.arc(by, target, damage, now);
         self.follow_up(by, target, damage, melee, now);
@@ -2824,8 +2872,8 @@ impl World {
                 self.missed(id, skill_id, level, aim);
             }
             let whole = match shots.first() {
-                Some(&t) if volley => self.blow(id, share, t, now),
-                _ => 0,
+                Some(&t) if volley => Some(self.blow(id, share, t, now)),
+                _ => None,
             };
             let count = shots.len() as u32;
             let (draw, gap) = (
@@ -2841,9 +2889,14 @@ impl World {
                 .map(|knife| [knife, knife])
                 .or_else(|| Some([inv.bow()?, inv.worn(Gear::Left)?]));
             for (k, &target) in shots.iter().enumerate() {
-                let damage = match volley {
-                    true => whole / count + if k == 0 { whole % count } else { 0 },
-                    false => self.blow(id, share, target, now),
+                let roll = match whole {
+                    Some(mut roll) => {
+                        roll.damage = (roll.damage / count
+                            + if k == 0 { roll.damage % count } else { 0 })
+                        .max(1);
+                        roll
+                    }
+                    None => self.blow(id, share, target, now),
                 };
                 let Some(to) = self.target_cell(target) else {
                     continue;
@@ -2851,7 +2904,7 @@ impl World {
                 let release = draw + k as f64 * gap;
                 self.tell_flight(&spell, cell, target, release, gear);
                 let flight = ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, to));
-                self.schedule_hit(now + release + flight, &spell, target, Some(damage.max(1)));
+                self.schedule_hit(now + release + flight, &spell, target, Some(roll));
             }
             if s.weapon != rules::gear::KNIFE {
                 let spent = if s.represent == FAN_ARROWS {
@@ -3012,7 +3065,7 @@ impl World {
             let damage = self.blow(by, rank.weapon_share().unwrap_or(100), target, now);
             self.tell_flight(sp, cell, target, 0.0, Some([knife, knife]));
             let flight = ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, to));
-            self.schedule_hit(now + flight, sp, target, Some(damage.max(1)));
+            self.schedule_hit(now + flight, sp, target, Some(damage));
         }
     }
 
@@ -3553,8 +3606,9 @@ impl World {
         let more = (u64::from(lost) * u64::from(rank.weapon_share().unwrap_or(0)) / 100) as u32;
         self.tell_near(id, spell_effect(id, BLOOD_DEBT, level));
         for target in self.around(id, cell.as_vec2(), rank.distance, geo::MOST, None, now) {
-            let damage = self.blow(id, 100, target, now).saturating_add(more);
-            self.schedule_hit(now, &sp, target, Some(damage));
+            let mut roll = self.blow(id, 100, target, now);
+            roll.damage = roll.damage.saturating_add(more);
+            self.schedule_hit(now, &sp, target, Some(roll));
         }
     }
 
@@ -3630,6 +3684,7 @@ impl World {
             Target::Hero(q) => self.players[&q].fight.status.black_spot_until,
             Target::Monster(m) => self.monsters[&m].marks.black_spot_until,
         } > now;
+        let mut critical = false;
         let mut impact = match s.sort {
             STATUS if id == CHALLENGE => SkillImpact::Dare {
                 share: share.unwrap_or(0),
@@ -3653,27 +3708,32 @@ impl World {
             },
             GAPING if hero => SkillImpact::LifeShare(share.unwrap_or(0)),
             KRAKENS_REVENGE => SkillImpact::Mark(secs),
-            _ => SkillImpact::Damage(scaled(
-                match (sp.settled, s.sort, share, target) {
+            _ => {
+                let roll = match (sp.settled, s.sort, share, target) {
                     (Some(damage), ..) => damage,
                     (_, GAPING, Some(share), Target::Monster(m)) => {
-                        let least = self.blow(by, 100, target, now);
+                        let roll = self.blow(by, 100, target, now);
+                        let least = roll.damage;
                         let m = &self.monsters[&m];
                         let most = match m.kind.immovable() || data::tower::is_room(m.map) {
                             true => least.saturating_mul(MOST_WOUND),
                             false => u32::MAX,
                         };
                         let share = u64::from(m.hp) * u64::from(share) / 100;
-                        (share as u32).clamp(least, most)
+                        Roll {
+                            damage: (share as u32).clamp(least, most),
+                            ..roll
+                        }
                     }
                     (_, _, Some(share), _) => {
                         let share = rank.on_monsters.filter(|_| !hero).unwrap_or(share);
                         self.blow(by, share, target, now)
                     }
                     _ => self.magic_blow(by, power, target),
-                },
-                sp.swing_scale,
-            )),
+                };
+                critical = roll.critical;
+                SkillImpact::Damage(scaled(roll.damage, sp.swing_scale))
+            }
         };
         let mut worth = 0;
         if let SkillImpact::Damage(damage) = &mut impact {
@@ -3684,6 +3744,9 @@ impl World {
         }
         if !self.impact(by, target, Some((id, sp.level)), impact, now) {
             return;
+        }
+        if critical {
+            self.players[&by].tell(Down::Contact { critical });
         }
         if eaten > 0 {
             self.eat_flames(by, target);
@@ -3940,7 +4003,10 @@ impl World {
         spell: (u32, usize),
         thrown: Target,
         into: Vec<Target>,
-        damage: u32,
+        Roll {
+            damage,
+            mut critical,
+        }: Roll,
         now: f64,
     ) {
         for target in std::iter::once(thrown).chain(into.iter().copied()) {
@@ -3952,8 +4018,14 @@ impl World {
             match target {
                 Target::Monster(m) => self.hurt_monster(by, m, damage, None, false, false),
                 Target::Hero(q) => {
-                    self.impact_hero(by, q, Some(spell), SkillImpact::Damage(damage), now);
+                    if !self.impact_hero(by, q, Some(spell), SkillImpact::Damage(damage), now) {
+                        continue;
+                    }
                 }
+            }
+            if critical {
+                self.players[&by].tell(Down::Contact { critical });
+                critical = false;
             }
         }
         for target in into {

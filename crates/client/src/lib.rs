@@ -1607,7 +1607,7 @@ impl Game {
         self.monster_number(i, damage, now);
         let look = self.monsters[i].look();
         if killed {
-            self.sound.action(&self.vfs, look, 999, 330);
+            self.sound.monster_death(&self.vfs, look, now);
         } else if !felt {
             self.sound.action(&self.vfs, look, 999, 320);
         }
@@ -2781,7 +2781,7 @@ impl Game {
         }
         arrow.launched = true;
         if let Some(path) = &arrow.art.sound {
-            self.sound.play(&self.vfs, path);
+            self.sound.impact(&self.vfs, path, now);
         }
     }
 
