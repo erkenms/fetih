@@ -4872,8 +4872,6 @@ impl Game {
                     // Ia_cast plants the dagger at the center of the storm, on a bridge too.
                     (_, skill::STORM) => Some((0.0, target, lift)),
                     (skill::TIDE, _) => Some((cast.forward_angle(), cast.from, cast.lift)),
-                    // Its circle burns where it is aimed.
-                    (skill::FIRE_CIRCLE_ID, _) => Some((0.0, target, 0.0)),
                     // They break out of the ground it cast on.
                     (_, skill::AREA | skill::WHIRLWIND_KICK) if cast.aim == Aim::Hero => {
                         Some((0.0, cast.from, cast.lift))
@@ -5584,7 +5582,9 @@ impl Game {
                         if m.alive() {
                             let on = net::Target::Monster(m.id);
                             let burns = flames_on(&self.flames, self.online.id, on, now);
-                            draw_flames(gfx, f, body, layer, burns, now);
+                            // Out of a big one's thick body.
+                            let front = layer - (m.height() - 100.0).max(0.0);
+                            draw_flames(gfx, f, body, front, burns, now);
                         }
                         if m.alive() && now < m.black_spot_until {
                             fx.draw(vfs, gfx, f, "die_paa_ass", at, Some(layer), now);

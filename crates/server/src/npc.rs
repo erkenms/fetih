@@ -557,12 +557,16 @@ pub fn joined(sub: &data::Subclass) -> NpcDialog {
 }
 
 /// What a class master says to a hero it made `to`.
-pub fn promoted(to: &data::Profession) -> NpcDialog {
+/// `left` points came back from skills it left behind.
+pub fn promoted(to: &data::Profession, left: u32) -> NpcDialog {
     let points = Arg::Number(data::get().promotions.points);
-    DialogBuilder::new()
+    let mut dialog = DialogBuilder::new()
         .text(Line::new("promote_done").with(Arg::Profession(to.id)))
-        .text(Line::new("promote_points").with(points))
-        .understood()
+        .text(Line::new("promote_points").with(points));
+    if left > 0 {
+        dialog = dialog.text(Line::new("promote_left").with(Arg::Number(left)));
+    }
+    dialog.understood()
 }
 
 #[cfg(test)]

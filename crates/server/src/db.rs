@@ -521,8 +521,10 @@ impl Db {
                             if kind == rules::skill::SUPER_TWOFOLD {
                                 continue;
                             }
-                            // A level past the skill's last, from when it had more.
-                            let top = data::get().skill_of(kind).map_or(0, |s| s.ranks.len().saturating_sub(1));
+                            // Nor is one gone from the data kept, or a level past the skill's last.
+                            let Some(top) = data::get().skill_of(kind).map(|s| s.ranks.len() - 1) else {
+                                continue;
+                            };
                             hero.skills.push((kind, usize::min(level, top)));
                         }
                     }

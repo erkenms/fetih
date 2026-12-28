@@ -3235,9 +3235,27 @@ impl World {
             return;
         }
         self.players[&conn].tell(Down::Profession(to));
-        self.npc_says(conn, npc_id, npc::promoted(rank));
+        let left = self.leave_behind(conn);
+        self.npc_says(conn, npc_id, npc::promoted(rank, left));
         self.tell_near(conn, Down::Rose(conn));
         self.send_me(conn);
+    }
+
+    /// Hero `id` gives back what of its tree its new profession leaves behind: how many points.
+    fn leave_behind(&mut self, id: u32) -> u32 {
+        let h = &self.players[&id].hero;
+        let tree = h.tree.joined(h.profession, h.level);
+        let points = h.tree.spent() - tree.spent();
+        if points > 0 {
+            let nodes = &data::get().tree.nodes;
+            let mut skills = h.skills.clone();
+            skills.retain(|&(kind, _)| {
+                (nodes.iter().position(|n| n.kind == data::NodeKind::Skill(kind)))
+                    .is_none_or(|i| tree.rank(i) == h.tree.rank(i))
+            });
+            self.set_tree(id, tree, skills);
+        }
+        points
     }
 
     fn change_hair(&mut self, conn: u32, npc_id: u32, hair: u32) {

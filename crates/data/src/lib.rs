@@ -1446,6 +1446,8 @@ pub struct Node {
     /// The profession it is for, as an item's (`Data::meets`): its class's first, or the first of
     /// a taoist's path. 0 is anyone's.
     pub owner: u8,
+    /// The profession that has left it behind, likewise; 0 is none.
+    pub until: u8,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1482,6 +1484,7 @@ struct RawNode {
     skill: Option<String>,
     #[serde(rename = "for")]
     owner: Option<String>,
+    until: Option<String>,
     kind: Option<String>,
     weapons: Option<Vec<String>>,
     ranks: Option<u8>,
@@ -1561,13 +1564,15 @@ fn load_tree(
         {
             return Err(format!("{file}: `ranks` is for passives, 1 or more"));
         }
-        let owner = match &n.owner {
-            Some(owner) => classes
-                .iter()
-                .flat_map(Class::professions)
-                .find(|p| &p.key == owner)
+        let profession = |key: &String| {
+            (classes.iter().flat_map(Class::professions))
+                .find(|p| &p.key == key)
                 .map(|p| p.id)
-                .ok_or_else(|| format!("{file}: no profession {owner}"))?,
+                .ok_or_else(|| format!("{file}: no profession {key}"))
+        };
+        let until = n.until.as_ref().map_or(Ok(0), profession)?;
+        let owner = match &n.owner {
+            Some(owner) => profession(owner)?,
             None if n.skill.is_some() => {
                 return Err(format!("{file}: whose skill is it? (`for`)"));
             }
@@ -1600,6 +1605,7 @@ fn load_tree(
             weapons: n.weapons.clone().unwrap_or_default(),
             gate: n.gate,
             owner,
+            until,
         });
     }
     for i in 0..nodes.len() {

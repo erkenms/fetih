@@ -291,15 +291,11 @@ about = "Revives a fallen character within {distance} paces."
 
 [volcano]
 name = "Volcano"
-about = "Strike all enemies within {range} paces of you. M-Attack: +{power}."
+about = "Strike all enemies within {range} paces of you and leave its flame on each. M-Attack: +{power}. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
 
 [fire_meteor]
 name = "FireMeteor"
 about = "A meteor strikes an enemy up to {distance} paces away. M-Attack: +{power}. It eats your flames on the enemy: the longer they still had to burn, the more it hurts."
-
-[fire_circle]
-name = "FireCircle"
-about = "Strike all enemies within {range} paces of a spot. M-Attack: +{power}."
 
 [tornado]
 name = "Tornado"

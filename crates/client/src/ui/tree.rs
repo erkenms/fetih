@@ -1203,7 +1203,12 @@ impl Ui {
             }
         }
         if !rules::tree::open_to(self.profession, i) && !matches!(n.kind, NodeKind::Start(_)) {
-            lines.push(data::text("tree_owner").replace("%s", owner_name(n)));
+            let left = data::get().profession(n.until);
+            let left = left.filter(|_| data::get().meets(self.profession, n.until));
+            lines.push(match left {
+                Some(path) => data::text("tree_left").replace("%s", &path.name),
+                None => data::text("tree_owner").replace("%s", owner_name(n)),
+            });
         }
         if rank > 0 {
             let key = match self.held_tree.clone().lower(self.profession, i) {

@@ -1081,10 +1081,10 @@ mod tests {
         assert_eq!(of("bloody_scythe"), Some(Around(5)));
         assert_eq!(of("hercules"), Some(Around(3)));
         assert_eq!(
-            of("fire_circle"),
+            of("pervade"),
             Some(Ground {
                 reach: 7,
-                radius: 6
+                radius: 5
             })
         );
         assert_eq!(

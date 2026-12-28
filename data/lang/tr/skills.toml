@@ -290,15 +290,11 @@ about = "{distance} adım içinde ölmüş bir karakteri diriltir."
 
 [volcano]
 name = "Volkan"
-about = "{range} adım içindeki tüm düşmanlara saldırırsın. B-Saldırı: +{power}."
+about = "{range} adım içindeki tüm düşmanlara vurur, her birinde kendi alevini bırakırsın. B-Saldırı: +{power}. Yarısı hemen vurur; alev 6 saniye boyunca her saniye onda birini verir, düşman ölünce yanındakine sıçrar."
 
 [fire_meteor]
 name = "AteşMeteoru"
 about = "{distance} adıma kadar uzaktaki bir düşmana meteor düşer. B-Saldırı: +{power}. Düşmanın üstündeki kendi alevlerini yutar: daha ne kadar yanacaklarsa o kadar çok hasar verir."
-
-[fire_circle]
-name = "AteşÇemberi"
-about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara saldırırsın. B-Saldırı: +{power}."
 
 [tornado]
 name = "Hortum"

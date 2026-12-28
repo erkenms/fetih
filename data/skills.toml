@@ -1174,7 +1174,7 @@ cooldown = { base = 14000, step = -1000 }
 
 [pervade]
 type = 3090
-key = "q"
+key = "w"
 sort = 5
 target = 4
 represent = 1
@@ -1186,22 +1186,6 @@ range = 5
 percent = 100
 intone = 300
 cooldown = { base = 5000, step = -250 }
-
-[fire_circle]
-type = 1120
-key = "w"
-sort = 5
-target = 4
-represent = 3
-levels = 5
-mana = { base = 50, step = 10 }
-power = { base = 180, step = 50 }
-distance = [7, 8, 8, 9, 10]
-range = 6
-percent = 100
-intone = 500
-cooldown = { base = 10000, step = -750 }
-wound_delay = 400
 
 [tornado]
 type = 1002
@@ -1292,7 +1276,7 @@ wound_delay = 800
 
 [fire_meteor]
 type = 1180
-key = "t"
+key = "f"
 sort = 1
 target = 0
 represent = 1
@@ -1388,7 +1372,7 @@ cooldown = { base = 10000, step = -750 }
 
 [flame_step]
 type = 31013
-key = "f"
+key = "e"
 sort = 90
 target = 4
 represent = 1

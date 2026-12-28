@@ -6,6 +6,7 @@
 # `at` is where a node is drawn, in tree units from the middle. `links` names nodes it joins
 # (either end may say it). `for` is the profession (`classes.toml`) a node is for alone, and those
 # above it: a class's first for the whole class, `fire_taoist` or `water_taoist` for that path.
+# `until` closes it to that profession and those above it: what a path leaves behind.
 # A node is one of:
 # - a class's start: `class`, a `classes.toml` key; it is free and its class's own.
 # - a skill: `skill`, a `skills.toml` key; one rank a level of the skill, always with `for`.
@@ -3162,20 +3163,22 @@ links = ["taoist"]
 [pervade]
 skill = "pervade"
 for = "intern_taoist"
-at = [-2100, 1660]
+until = "fire_taoist"
+at = [-2130, 1740]
 links = ["thunder"]
 
 [invisibility]
 skill = "invisibility"
 for = "intern_taoist"
-at = [-1870, 1915]
+until = "fire_taoist"
+at = [-1975, 1915]
 links = ["thunder"]
 
 [snow]
 skill = "snow"
 for = "intern_taoist"
-at = [-2095, 1887]
-links = ["pervade", "invisibility"]
+at = [-2170, 1935]
+links = ["thunder"]
 
 [radiant_palm]
 skill = "radiant_palm"
@@ -3257,18 +3260,12 @@ for = "fire_taoist"
 kind = "notable"
 give = { magic_attack_percent = 8, skill_critical_strike = 3 }
 at = [-2341, 1558]
-links = ["pervade"]
+links = ["thunder"]
 
 [tornado]
 skill = "tornado"
 for = "fire_taoist"
 at = [-2581, 1514]
-links = ["fire_heart"]
-
-[fire_circle]
-skill = "fire_circle"
-for = "fire_taoist"
-at = [-2420, 1774]
 links = ["fire_heart"]
 
 [fire_meteor]
@@ -3280,8 +3277,8 @@ links = ["tornado"]
 [fire_of_hell]
 skill = "fire_of_hell"
 for = "fire_taoist"
-at = [-2359, 2008]
-links = ["fire_circle"]
+at = [-2420, 1774]
+links = ["fire_heart"]
 
 [flame_step]
 skill = "flame_step"
@@ -3294,13 +3291,13 @@ for = "fire_taoist"
 kind = "notable"
 give = { skill_critical_strike = 4, penetration = 6 }
 at = [-2646, 1746]
-links = ["tornado", "fire_circle"]
+links = ["tornado", "fire_of_hell"]
 
 [volcano]
 skill = "volcano"
 for = "fire_taoist"
 at = [-2557, 1955]
-links = ["fire_circle"]
+links = ["fire_of_hell"]
 
 [fire_ash]
 for = "fire_taoist"
@@ -3334,7 +3331,7 @@ for = "water_taoist"
 kind = "notable"
 give = { healing_power = 10, mana_regen = 15 }
 at = [-1794, 2165]
-links = ["invisibility"]
+links = ["thunder"]
 
 [cure]
 skill = "cure"

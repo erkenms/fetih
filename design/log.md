@@ -2,6 +2,15 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The fire taoist's six keys
+
+- Fire now plays with six keys: Thunder, Tornado, FlameStep, HeavenBlade or Volcano, FireofHell, FireMeteor. T is empty for fire.
+- FireCircle is gone: it was FireofHell once more. Pervade and Invisibility belong to the young: who becomes a fire taoist gets their points back in the same moment, and the master says so. A fire taoist from before finds them back at login.
+- Volcano leaves a flame too. Nobody had a reason to take it before; now R asks whether to feed or to eat. It strikes with half at once, so a bandit falls to it a second later than before.
+- A level 40 fire taoist alone at a bandit camp, one try each: Volcano alone felled 4 before and 6 now, for its flames leap on. One round of W, Q, D and FireMeteor felled 4, before and now; with Volcano first, 6 both times.
+- A fault mended: on big monsters the flames burned inside the body and could not be seen, so nobody could count them on a king.
+- Not checked: HeavenBlade, FlameStep on its new key, high levels, a person.
+
 ## 2026-12-28: The saddle thief in Tiger Cave
 
 - A second reason to come tomorrow. The cave behind the waterfall of Phoenix Castle is open, and three thieves a day hide in it with stolen saddles. A chase of about half a minute, three hits, and the Mount Officer gives a steed worth 10 lineage.
@@ -88,19 +97,9 @@ Looked at the platforms, both pages of making a hero, and deleting one, as a new
 - The reviewer chose the new marks over the old without knowing which was which, and found that the first sound lasted 5 seconds, that the red covered bodies, and that dust rose over water. The sound is now one of 1.4 seconds, as loud as the thunder; only the rim is drawn over bodies; dust keeps to open ground, and on sand it is so pale that the flare does its work.
 - Not checked: the sound by ear, marks on bridges and raised ground, and whether new players think that the wave itself hurts. Three or more marks over each other are hard to read: remember it when camps are made.
 
-## 2026-12-27: The messenger's lightning can be dodged
-
-- A messenger now marks the ground under you for 900 ms, then the bolt strikes there. Before, it always hit. It comes every 3 seconds instead of 1.5 and hurts three times as much, about a quarter of the life of a hero of its level, so one who stands still loses half as much again as before, and one who moves loses nothing.
-- Any monster can now have such blows: circle, ring, line or fan, that stun, slow, push, pull or poison. No other has one yet: that is for whoever makes its ground.
-- After a stun or a throw nothing holds or throws you for 3 seconds, and no monster marks a hero who already has two marks.
-- What a kill gives is now a number of its own, with the same values, so that life can change alone.
-- Played with trial monsters, now removed. Each shape struck who stood in it, and each effect came. A hero that jumped out was not hurt, nor one in the middle of the ring. Of three messengers the third waited until the first had struck. A monster killed during its warning did not strike. In real time the mark, the lightning and the harm came within 7 ms.
-- `--frames` runs its clock slower than the server's, so there the lightning seems late. Measure times with `--shot`.
-- The reviewer found that a stun from the skill tree did not call the blow off, and that two heroes side by side could have four marks on them. Both are mended.
-- Not checked: flying heroes, duels and the arena, sand and stone, a real slow connection, and a hero that arrives in the middle of a warning, who does not see the mark.
-
 ## Older
 
+- 2026-12-27: The messenger's lightning marks the ground first, so one who watches can step out of it.
 - 2026-12-27: Long passwords work in the game as on the website, a typed one stays when the server is busy, and the login panel's words no longer cover each other.
 - 2026-12-27: Monsters can stand in camps, which attack, go home, heal and return as one, with one leash from the camp's rim.
 - 2026-12-27: A day's hunting has an end: from level 40, 300 kills a day pay and up to 900 wait, shared by an account's heroes; a team pays one kill together.

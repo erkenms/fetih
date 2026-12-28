@@ -131,6 +131,7 @@ promote_choose = "I want to be a %s."
 promote_later = "Not yet."
 promote_done = "Congratulations! Your new rank: %s."
 promote_points = "You received %s skill points."
+promote_left = "The path leaves young spells behind: %s more points are back."
 
 # The captain who tells heroes what to hunt.
 guide_call = "You there! Are you new here? Come to me."
@@ -400,6 +401,7 @@ tree_refund = "Right click: take a point back"
 tree_holds = "Other points stand on this one"
 skill_shares = "On the same key: %s"
 tree_owner = "Only for %s"
+tree_left = "Not for a %s."
 
 # An item's tip.
 quality_refined = "Refined"

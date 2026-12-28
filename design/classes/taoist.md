@@ -14,8 +14,10 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
 | Q | Thunder | Strike an enemy up to 9-14 paces away. M-Attack: +25-205. | 2-1.55 s |
-| Q | Pervade | Strike all enemies within 5 paces of a spot. M-Attack: +110-270. | 5-4 s |
+| W | Pervade | Strike all enemies within 5 paces of a spot. M-Attack: +110-270. | 5-4 s |
 | E | Invisibility | Enemies can't see or strike you for 3-7 seconds. Attacking or casting ends it. | 25-19 s |
+
+Fire leaves Pervade and Invisibility behind: at the promotion their points come back at once. Water still has both.
 
 **By itself**
 
@@ -26,16 +28,15 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
 | W | Tornado | Send a tornado 10-14 paces out: it strikes all enemies in its way and leaves a flame on each. M-Attack: +180-380. | 7-5 s |
-| W | FireCircle | Strike all enemies within 6 paces of a spot. M-Attack: +180-380. | 10-7 s |
-| R | Volcano | Strike all enemies within 9 paces of you. M-Attack: +500-1020. | 80-60 s |
+| E | FlameStep | Vanish and appear up to 8 paces away. Where you stood burns for 3 seconds, strikes all enemies within 3 paces each second and leaves its flame on each. M-Attack: +120-260. | 16-11 s |
 | R | HeavenBlade | A sword of light strikes an enemy up to 10-15 paces away and eats your flames on it. M-Attack: +900-1780. | 80-60 s |
-| T | FireMeteor | A meteor strikes an enemy up to 10-14 paces away and eats your flames on it. M-Attack: +420-820. | 14-10 s |
+| R | Volcano | Strike all enemies within 9 paces of you and leave a flame on each. M-Attack: +500-1020. | 80-60 s |
 | D | FireofHell | Strike all enemies within 4-6 paces of you and leave a flame on each. M-Attack: +260-540. | 10-7 s |
-| F | FlameStep | Vanish and appear up to 8 paces away. Where you stood burns for 3 seconds, strikes all enemies within 3 paces each second and leaves its flame on each. M-Attack: +120-260. | 16-11 s |
+| F | FireMeteor | A meteor strikes an enemy up to 10-14 paces away and eats your flames on it. M-Attack: +420-820. | 14-10 s |
 
 **Flames.** A spell that leaves a flame does half of its damage at once. The flame then does a tenth of that spell's whole damage every second, for 6 seconds.
 
-- Each of the three spells keeps one flame of its own on an enemy, so 3 flames need three keys. Cast again, it only renews its own.
+- Each of the four spells keeps one flame of its own on an enemy, so 4 flames need four keys. Cast again, it only renews its own.
 - When a burning enemy dies, its flames leap to the nearest one within 4 paces and burn 6 seconds again.
 - FireMeteor and HeavenBlade eat them: each does 7% at once for every second it had still to burn, so 42% when fresh, where one left alone would do 60%. If the spell does not land, the flames stay.
 - Serenity and Dispel wash them off. So does going where she cannot strike: out of sight, off the map, or unseen by Invisibility.
@@ -56,7 +57,7 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 
 ## Want
 
-**Young, both paths:** Thunder on Q, Pervade on W, Invisibility on E. Three keys are enough to learn the class. At level 40 the path takes the place of Pervade and Invisibility, and gives back their points at once. Thunder stays on Q for life: it is the sound of this class.
+**Young, both paths:** Thunder on Q, Pervade on W, Invisibility on E. Three keys are enough to learn the class. At level 40 the path takes the place of Pervade and Invisibility, and gives back their points at once: built for fire, not yet for water. Thunder stays on Q for life: it is the sound of this class.
 
 ### Fire: when do you stop feeding it?
 
@@ -64,11 +65,12 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 |---|---|---|---|---|---|
 | Thunder | Tornado | FlameStep | HeavenBlade or Volcano | FireofHell | FireMeteor |
 
-- **Fire stays on whom it touched**, spreads from the dead, and can be eaten: see "Flames" above. This is built; the keys are not.
+- **Fire stays on whom it touched**, spreads from the dead, and can be eaten: see "Flames" above. Flames and keys are built.
 - **An eaten flame does not spread.** So burning is for a camp, eating for a kill or a duel.
 - A plain monster of her level must live through two fire skills, or no flame matters. Two fire taoists each have their own flames on an enemy.
 - Thunder does not burn. It is what to do while waiting.
-- **FireCircle and Pervade go**: they were one skill with FireofHell, which takes FireCircle's picture if it is the finer one.
+- **R is a choice.** Volcano feeds: one flame on all within 9 paces. HeavenBlade eats: one enemy, once. Volcano is for a camp, HeavenBlade for a king or a duel.
+- FireCircle is gone, and Pervade for fire: they were one skill with FireofHell.
 - The flames are on the enemy, small, the original's own, so that they can be counted. No glow over the whole screen.
 - The answer to fire: wash the flames off (Serenity, a water taoist), or walk away from your burning friend.
 
@@ -86,7 +88,7 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 
 ## Weak
 
-Fire's pictures look old in the wrong way. Tornado and FireofHell still ask little by themselves; what they leave behind must carry them. Volcano leaves no flame yet, and nobody has a reason to take it.
+Fire's pictures look old in the wrong way. Tornado and FireofHell still ask little by themselves; what they leave behind must carry them.
 
 A water taoist alone has only Thunder, Pervade and Tide to hurt with. With a daily hunt that everybody must do, that is a long evening. It must be able to clear a camp of its level alone, perhaps slower and safer than others. Fire has the opposite question: does anything live long enough to reach it?
 

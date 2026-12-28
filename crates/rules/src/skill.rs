@@ -100,6 +100,7 @@ pub const TUMBLE: u32 = 31012;
 pub const FLAME_STEP: u32 = 31013;
 const TORNADO: u32 = 1002;
 const FIRE_OF_HELL: u32 = 1165;
+const VOLCANO: u32 = 1125;
 const FIRE_METEOR: u32 = 1180;
 pub const TIDE: u32 = 31014;
 /// Its `Status::buffs` share is the life lost since.
@@ -191,7 +192,6 @@ pub const WHIRL_ID: u32 = 10315;
 /// Dragon Whirl while SuperCyclone lasts: our own, drawn as the other.
 pub const SUPER_WHIRL: u32 = 10316;
 pub const POISON_STAR: u32 = 6002;
-pub const FIRE_CIRCLE_ID: u32 = 1120;
 pub const SHURIKEN_VORTEX: u32 = 6010;
 pub const FATAL_STRIKE: u32 = 6011;
 pub const FATAL_STRIKE_GAP_MS: f64 = 300.0;
@@ -408,7 +408,7 @@ pub const HERCULES: u32 = 1115;
 /// Whether it leaves a flame on whom it strikes: it does `LIT_SHARE` percent at once, and the
 /// flame `FLAME_SHARE` more of that every `BURN_MS`.
 pub fn lights_flames(id: u32) -> bool {
-    matches!(id, TORNADO | FIRE_OF_HELL | FLAME_STEP)
+    matches!(id, TORNADO | FIRE_OF_HELL | VOLCANO | FLAME_STEP)
 }
 
 /// Whether it eats its caster's flames, each for `EATEN_SHARE` percent of what lit it for every

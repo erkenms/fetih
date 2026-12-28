@@ -8,12 +8,12 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 ## 1. The skills, class by class (creative) [skills-CLASS]
 
-Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order, and never two classes without another kind of step between them: fire, monk (the bandits wait for a fighter), water, ninja, warrior, archer, trojan, pirate. The bandits may begin once one fighter is done.
+Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order, and never two classes without another kind of step between them: monk (the bandits wait for a fighter), water, ninja, warrior, archer, trojan, pirate. The bandits may begin once one fighter is done.
 
 - Build the one new thing first and play it. If it is not fun, change the page and say why.
 - Prove it alone against 7 bandits standing together, old beside new: seconds, life left, and frames. In a duel, check that the page's "answer to it" works.
-- Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew, or they fall away with it: PoisonStar holds ToxicFog, ScurvyBomb both pirate ultimates, FreezingArrow PoisonousArrows, FireCircle FireofHell and Volcano, Dispel Tide.
-- Fire has its flames; its six keys are the next step. It brings the change of path: both hearts and Snow hang on Thunder, the tree's `for` can say "until a path", and a promotion cleans tree and skills at once, not at the next login. Until water is built, water keeps Pervade and Invisibility.
+- Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew, or they fall away with it: PoisonStar holds ToxicFog, ScurvyBomb both pirate ultimates, FreezingArrow PoisonousArrows, Dispel Tide.
+- Water leaves Pervade and Invisibility behind, as fire does: `until` in `tree.toml`. It names one path now; water makes it both.
 - Then the keys, the tree, the words of the skills, `class_info_…`, `class_about_…` and the page's "Now" table.
 - T goes from the game with the last class.
 

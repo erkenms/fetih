@@ -132,6 +132,7 @@ promote_choose = "%s olmak istiyorum."
 promote_later = "Henüz değil."
 promote_done = "Tebrikler! Yeni rütben: %s."
 promote_points = "%s yetenek puanı kazandın."
+promote_left = "Yolun eski büyüleri geride bıraktı: %s puan daha geri geldi."
 
 # The captain who tells heroes what to hunt.
 guide_call = "Hey, sen! Buralarda yeni misin? Yanıma gel."
@@ -401,6 +402,7 @@ tree_refund = "Sağ tık: bir puanı geri al"
 tree_holds = "Diğer puanlar buna bağlı"
 skill_shares = "Aynı tuşta: %s"
 tree_owner = "Yalnızca %s için"
+tree_left = "%s için değil."
 
 # An item's tip.
 quality_refined = "Rafine"
