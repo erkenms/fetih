@@ -651,10 +651,6 @@ pub enum SkillImpact {
         times: u32,
         chance: u32,
     },
-    PoisonStar {
-        secs: u32,
-        chance: u32,
-    },
     Mark(u32),
     Displace {
         cell: Cell,

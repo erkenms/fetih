@@ -461,7 +461,7 @@ card_challenged = "Challenged: you hurt others less"
 card_mana_shield = "Part of the damage you take comes from MP"
 card_last_breath = "A killing blow will leave you some HP"
 card_last_breath_spent = "Saved from a killing blow"
-card_no_potions = "Can't drink potions"
+card_no_potions = "Poisoned, can't drink potions"
 tip_lineage = "Lineage: %s"
 
 # Item kinds (`items.toml`).
@@ -654,7 +654,7 @@ class_about_taoist = "A Taoist casts spells, which need a lot of mana. The backs
 class_about_trojan = "A Trojan fights with a blade, sword, club, dagger or axe, and from level 40 with one in each hand. Each kind of weapon strikes in its own way.\n\nTrojans are at home among many enemies, but lose to one great blow."
 class_about_archer = "An Archer shoots with a bow or throws knives, and has different skills with each.\n\nWith a bow, they can fly for some seconds: plain blows can't reach them then, but arrows, knives and many skills can.\n\nArchers wear light armor and must stay at a distance."
 class_about_warrior = "A Warrior fights best with a two-handed weapon. From level 40 they can carry a shield, and one skill lets them hold both.\n\nWarriors return part of the damage they take, draw an enemy away from friends and, with a shield, put up a wall that shelters a team."
-class_about_ninja = "A Ninja fights with katanas, or with a scythe that reaches farther than any other blade.\n\nNinjas wound, poison and hook an enemy. The more life the enemy has, the deeper the wound.\n\nThey wear light armor and must strike first."
+class_about_ninja = "A Ninja fights with katanas, or with a scythe that reaches farther than any other blade.\n\nNinjas step through an enemy, open a wound and are back in their shadow before the answer comes. The more life the enemy has, the deeper the wound.\n\nThey wear light armor and must strike first."
 class_about_monk = "Monks and Saints fight with prayer beads, close to the enemy, and their enemies are their weapon.\n\nOne they kick or pull strikes the next, and both are hurt. The same leap shields a friend. They free the whole team of poison and stuns."
 class_about_pirate = "A Pirate fights with a rapier or a pistol, and from level 40 with both.\n\nA dash through an enemy, a keg blown up or a shot at an enemy with a Black Spot makes the pistol ready again at once.\n\nPirates get only half the punishment others get for killing an innocent player."
 role_male_taoist = "Male Taoist"

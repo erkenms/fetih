@@ -367,15 +367,15 @@ mod tests {
     #[test]
     fn a_node_is_taken_next_to_one_held_and_given_back_from_the_edge() {
         let mut t = Tree::default();
-        assert!(!t.raise(NINJA, TOP, at("poison_star")));
+        assert!(!t.raise(NINJA, TOP, at("shadow_step")));
         assert!(t.raise(NINJA, TOP, at("twofold_blades")));
-        assert!(t.raise(NINJA, TOP, at("poison_star")));
-        assert!(t.raise(NINJA, TOP, at("poison_star")));
-        assert_eq!((t.rank(at("poison_star")), t.spent()), (2, 3));
+        assert!(t.raise(NINJA, TOP, at("shadow_step")));
+        assert!(t.raise(NINJA, TOP, at("shadow_step")));
+        assert_eq!((t.rank(at("shadow_step")), t.spent()), (2, 3));
         // Giving back the way in would strand what's past it.
         assert!(!t.lower(NINJA, at("twofold_blades")));
-        assert!(t.lower(NINJA, at("poison_star")));
-        assert!(t.lower(NINJA, at("poison_star")));
+        assert!(t.lower(NINJA, at("shadow_step")));
+        assert!(t.lower(NINJA, at("shadow_step")));
         assert!(t.lower(NINJA, at("twofold_blades")));
         assert_eq!(t.spent(), 0);
     }
@@ -489,7 +489,7 @@ mod tests {
             t.joined(NINJA, TOP).0,
             BTreeMap::from([("twofold_blades".into(), 1)])
         );
-        t.0.insert("poison_star".into(), 1);
+        t.0.insert("shadow_step".into(), 1);
         assert_eq!(t.joined(NINJA, TOP).rank(at("toxic_fog")), 5);
     }
 

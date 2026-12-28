@@ -321,8 +321,12 @@ impl Status {
         self.shadow.map(IVec2::from_array)
     }
 
+    pub fn drop_buff(&mut self, id: u32) {
+        self.buffs.retain(|b| b.0 != id);
+    }
+
     pub fn drop_shadow(&mut self) {
-        self.buffs.retain(|b| b.0 != SHADOW_STEP);
+        self.drop_buff(SHADOW_STEP);
         self.shadow = None;
     }
 

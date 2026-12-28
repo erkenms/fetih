@@ -6,8 +6,9 @@ Out of nowhere, a wound, and gone.
 
 **What makes it special**
 
-- GapingWounds takes a share of the enemy's life, so a ninja is worst for those with the most of it.
-- FatalStrike jumps from enemy to enemy, up to 18 paces.
+- Through is deeper: a ninja who steps through an enemy opens a wound in it with her next Q. Her Q lights up while she can.
+- The wound takes a share of the life that is left, so it is worst for those with the most of it, and best struck first.
+- Her shadow stands where she came from, and she can be back there before the answer comes.
 
 ## Skills
 
@@ -15,18 +16,17 @@ Out of nowhere, a wound, and gone.
 |---|---|---|---|
 | Q | TwofoldBlades | With two katanas: strike an enemy twice for 75-115% damage. Becomes SuperTwofoldBlade while FatalStrike lasts. | 3.5-2.5 s |
 | Q | BloodyScythe | With a scythe: whirl it round you. It strikes each enemy its blade touches, up to 5 paces away, for 130-190% damage. | 4-3 s |
-| W | ToxicFog | Poison all enemies within 4 paces of a spot: they lose 2-6% of their HP each second, 6-10 times. | 15-11 s |
-| E | PoisonStar | An enemy player can't use potions for 4-8 seconds. | 16-12 s |
-| E | MortalDrag | With a scythe: throw it up to 7-11 paces. It hooks the first enemy it touches for 100-160% damage and swings it behind you. | 14-10 s |
+| W | ToxicFog | Poison all enemies within 4 paces of a spot: they lose 2-6% of their HP each second, 6-10 times, and can't use potions meanwhile. | 15-11 s |
+| E | ShadowStep | Dash up to 8 paces and come out behind the enemy you aim at, strike all in your way for 80-120% damage, and leave your shadow behind. Cast it again within 4 seconds to step back to your shadow. | 14-10 s |
 | R | FatalStrike | For 30 seconds your weapons become epic and your blows flash you to enemies up to 18 paces away for 200-300% damage, once every 5 seconds for each enemy. | 120-90 s |
-| T | ShurikenVortex | Spin and throw shurikens all around you 4-8 times. They strike each enemy they touch for 30-50% damage. Each turn, your blades strike those beside you for 10% damage. Meanwhile, blows barely hurt you. | 40-30 s |
-| D | ShadowClone | For 8-12 seconds a clone fights beside you: each of your blows lands again for 25-45% of its damage. | 35-27 s |
-| F | ShadowStep | Dash up to 8 paces, strike all enemies in your way for 80-120% damage, and leave your shadow behind. Cast it again within 4 seconds to step back to your shadow. | 18-13 s |
+| D | ShadowClone | With two katanas: for 8-12 seconds a clone fights beside you: each of your blows lands again for 25-45% of its damage. | 35-27 s |
+| D | MortalDrag | With a scythe: throw it up to 7-11 paces. It hooks the first enemy it touches for 100-160% damage and swings it behind you. | 14-10 s |
+| F | ShurikenVortex | Spin and throw shurikens all around you 4-8 times. They strike each enemy they touch for 30-50% damage. Each turn, your blades strike those beside you for 10% damage. Meanwhile, blows barely hurt you. | 40-30 s |
 
 **By themselves**
 
 - **FatalSpin**: While FatalStrike lasts, your blows have a 25-45% chance to strike all enemies within 7 paces for 200-300% damage.
-- **GapingWounds**: Your blows have a 30% chance to take 10-18% of the enemy's HP, twice the chance with SuperTwofoldBlade.
+- **GapingWounds**: After a ShadowStep through an enemy, your next TwofoldBlades or BloodyScythe on it within 2 seconds also takes 12-20% of its HP. From a monster it takes at least a normal blow, and from a king or in the tower at most three.
 
 ## Want
 
@@ -37,16 +37,14 @@ Out of nowhere, a wound, and gone.
 | Katanas | TwofoldBlades | ToxicFog | ShadowStep | FatalStrike | ShadowClone | ShurikenVortex |
 | Scythe | BloodyScythe | ToxicFog | ShadowStep | FatalStrike | MortalDrag | ShurikenVortex |
 
-- **ShadowStep is the heart** and moves to E. The way back is the skill: strike, wait for the red, and be where you were.
-- **Through is deeper.** After a ShadowStep through an enemy the next Q on it within 2 seconds, with katanas or scythe, opens GapingWounds for sure, and nothing else opens it. So the wound is earned, not a lucky 30% on every blow. On kings and in the tower it takes at most as much as three of her good blows.
+- **ShadowStep is the heart.** The way back is the skill: strike, wait for the red, and be where you were.
+- **Through is deeper.** The wound is earned by the step, not a lucky 30% on every blow: so it was before, and she felled a king of level 35 in 25 seconds by luck alone.
 - **The scythe is for many**: MortalDrag brings one into the fog, BloodyScythe turns among them.
-- **PoisonStar goes.** It worked only on players. ToxicFog now does its work: who stands in it can't drink.
-- ShurikenVortex moves from T to F.
 - The answer to her: remember where the shadow stands, and wait there.
 
 ## Weak
 
-PoisonStar works only on players, so while hunting with katanas E is an empty key. GapingWounds on a king or in the tower may be far too strong: 10-18% of life with a 30% chance.
+On a weak monster the two cuts of TwofoldBlades often kill before the wound opens. She has little for a pack that stands around her: alone against a camp with its king she falls, as a trojan of her level does.
 
 ---
 

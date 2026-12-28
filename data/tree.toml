@@ -2770,13 +2770,7 @@ links = ["twofold_blades"]
 skill = "gaping_wounds"
 for = "intern_ninja"
 at = [821, -2802]
-links = ["fatal_spin"]
-
-[poison_star]
-skill = "poison_star"
-for = "intern_ninja"
-at = [1094, -2457]
-links = ["twofold_blades", "bloody_scythe"]
+links = ["fatal_spin", "shadow_step"]
 
 [mortal_drag]
 skill = "mortal_drag"
@@ -2784,11 +2778,17 @@ for = "intern_ninja"
 at = [1375, -2332]
 links = ["bloody_scythe"]
 
+[shadow_step]
+skill = "shadow_step"
+for = "intern_ninja"
+at = [1094, -2457]
+links = ["twofold_blades", "bloody_scythe"]
+
 [toxic_fog]
 skill = "toxic_fog"
 for = "intern_ninja"
 at = [1177, -2643]
-links = ["poison_star"]
+links = ["shadow_step"]
 
 [ninja_blood]
 for = "intern_ninja"
@@ -2814,12 +2814,6 @@ skill = "shadow_clone"
 for = "intern_ninja"
 at = [1136, -3107]
 links = ["fatal_strike"]
-
-[shadow_step]
-skill = "shadow_step"
-for = "intern_ninja"
-at = [1555, -2434]
-links = ["mortal_drag"]
 
 [ninja_crown]
 for = "intern_ninja"

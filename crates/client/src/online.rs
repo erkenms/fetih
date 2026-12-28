@@ -2348,7 +2348,7 @@ mod tests {
         g.apply(
             net::Down::Miss {
                 by: 2,
-                skill: skill::POISON_STAR,
+                skill: skill::TOXIC_FOG,
                 level: 0,
                 aim: net::Aim::Role(net::Target::Hero(g.online.id)),
             },

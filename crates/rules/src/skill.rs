@@ -196,10 +196,13 @@ pub const FLY: u32 = 8003;
 pub const OBLIVION_ID: u32 = 10390;
 pub const TWOFOLD: u32 = 6000;
 pub const SUPER_TWOFOLD: u32 = 12080;
+/// Whether skill `id` opens a wound in whom Shadow Step went through.
+pub fn opens_wounds(id: u32) -> bool {
+    matches!(id, TWOFOLD | SUPER_TWOFOLD | BLOODY_SCYTHE)
+}
 pub const WHIRL_ID: u32 = 10315;
 /// Dragon Whirl while SuperCyclone lasts: our own, drawn as the other.
 pub const SUPER_WHIRL: u32 = 10316;
-pub const POISON_STAR: u32 = 6002;
 pub const SHURIKEN_VORTEX: u32 = 6010;
 pub const FATAL_STRIKE: u32 = 6011;
 pub const FATAL_STRIKE_GAP_MS: f64 = 300.0;

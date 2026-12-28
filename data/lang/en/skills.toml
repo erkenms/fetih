@@ -167,7 +167,7 @@ about = "With two katanas: strike an enemy twice for {share}% damage. Becomes Su
 
 [toxic_fog]
 name = "ToxicFog"
-about = "Poison all enemies within {range} paces of a spot: they lose {share}% of their HP each second, {times} times."
+about = "Poison all enemies within {range} paces of a spot: they lose {share}% of their HP each second, {times} times, and can't use potions meanwhile."
 
 [shuriken_vortex]
 name = "ShurikenVortex"
@@ -177,13 +177,9 @@ about = "Spin and throw shurikens all around you {times} times. They strike each
 name = "FatalStrike"
 about = "For {secs} seconds your weapons become epic and your blows flash you to enemies up to {distance} paces away for {share}% damage, once every 5 seconds for each enemy."
 
-[poison_star]
-name = "PoisonStar"
-about = "An enemy player can't use potions for {secs} seconds."
-
 [gaping_wounds]
 name = "GapingWounds"
-about = "Passive. Your blows have a {percent}% chance to take {share}% of the enemy's HP, twice the chance with SuperTwofoldBlade."
+about = "Passive. After a ShadowStep through an enemy, your next TwofoldBlades or BloodyScythe on it within 2 seconds also takes {share}% of its HP."
 
 [bloody_scythe]
 name = "BloodyScythe"

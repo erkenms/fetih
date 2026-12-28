@@ -2275,6 +2275,8 @@ pub struct Ui {
     pub(crate) lacks: HashMap<u32, Lack>,
     /// When Shadow Step's shadow goes, while it stands.
     pub(crate) shadow_until: Option<f64>,
+    /// Its ninja went through an enemy just now: a Q opens a wound.
+    pub(crate) pierced: bool,
     /// A row springing to where it docks: its group, where, and its speed.
     settle: Option<(&'static str, Vec2, Vec2)>,
     last_draw: f64,
@@ -2616,6 +2618,7 @@ impl Ui {
             casts: HashMap::new(),
             lacks: HashMap::new(),
             shadow_until: None,
+            pierced: false,
             settle: None,
             last_draw: 0.0,
             down: None,
@@ -3832,6 +3835,10 @@ impl Ui {
                 Lack::Means => [0.0, 0.0, 0.0, 0.66],
             };
             pen.fill(at, size, shade);
+        }
+        if self.pierced && crate::skill::opens_wounds(id) {
+            pen.outline(at, size, kit::BRASS);
+            pen.outline(at + 1.0, size - 2.0, kit::BRASS);
         }
         let shadow = self
             .shadow_until

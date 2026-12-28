@@ -24,6 +24,10 @@ pub(super) use placed::Placed;
 /// What a client's clock may run ahead of the server's.
 pub(super) const SLACK_MS: f64 = 80.0;
 /// How early a spell may be heard, the one before it having come late, and still be cast.
+/// How long after a Shadow Step through an enemy a Q still opens a wound in it.
+const PIERCED_MS: f64 = 2500.0;
+/// The most a wound takes from a king, or in the tower, in normal blows; from others at least one.
+const MOST_WOUND: u32 = 3;
 const EARLY_MS: f64 = 300.0;
 /// What a role may have moved since the client aimed.
 const SLACK_CELLS: i32 = 2;
@@ -210,6 +214,8 @@ pub(super) struct Fighter {
     pub lost: Vec<(f64, u32)>,
     /// Whom Fatal Strike flashed to of late, and when.
     pub struck: Vec<(Target, f64)>,
+    /// Through whom Shadow Step went, and until when a Q opens a wound in it.
+    pub pierced: Vec<(Target, f64)>,
     /// When its steed last charged or regained vigor, and when it was last winded.
     pub vigor_at: f64,
     pub winded_at: f64,
@@ -295,6 +301,7 @@ impl Fighter {
             bleed: None,
             potions: [None; 2],
             steady_at: 0.0,
+            pierced: Vec::new(),
             clear_until: 0.0,
             aloft: None,
             fights_until: 0.0,
@@ -1642,10 +1649,7 @@ impl World {
                 self.pk_attack(by, id, now);
             }
         }
-        let ails = matches!(
-            impact,
-            Poison { .. } | PoisonStar { .. } | Mark(_) | Hold { .. } | Dare { .. }
-        );
+        let ails = matches!(impact, Poison { .. } | Mark(_) | Hold { .. } | Dare { .. });
         if ails && now < self.players[&id].fight.clear_until {
             return false;
         }
@@ -1706,23 +1710,15 @@ impl World {
                     return false;
                 }
                 (f.status.poison, f.poisoner) = (Some(poison), Some(by));
+                if spell.is_some_and(|(skill, _)| skill == TOXIC_FOG) {
+                    f.status.no_potion_until = poison.until();
+                }
                 shown = Poison {
                     share,
                     step,
                     times,
                     chance: 100,
                 };
-            }
-            PoisonStar { secs, chance } => {
-                let secs = secs.min(60);
-                if self.below(100) >= chance.min(100) || secs == 0 {
-                    if let Some((skill, level)) = spell {
-                        self.missed(by, skill, level, Aim::Role(Target::Hero(id)));
-                    }
-                    return false;
-                }
-                self.player(id).fight.status.no_potion_until = until(secs);
-                shown = PoisonStar { secs, chance: 0 };
             }
             Mark(secs) => self.player(id).fight.status.black_spot_until = until(secs.min(60)),
             Buff { share, secs } => {
@@ -2010,14 +2006,21 @@ impl World {
         }
     }
 
-    fn try_gaping_wounds(&mut self, by: u32, target: Target, double: bool, now: f64) {
+    /// Ninja `by` opens a wound in `target` if it came through it just now.
+    fn try_gaping_wounds(&mut self, by: u32, target: Target, now: f64) {
         let p = &self.players[&by];
         let Some((level, s, rank)) = p.known(GAPING_WOUNDS).filter(|_| self.alive(target)) else {
             return;
         };
-        let chance = rank.percent * if double { 2 } else { 1 };
         let cell = p.cell();
-        if held(s.weapon, p.hands()) && self.below(100) < chance {
+        let pierced = p.fight.pierced.iter();
+        let place = pierced.clone().position(|&(at, until)| at == target && now < until);
+        if let Some(place) = place.filter(|_| held(s.weapon, p.hands())) {
+            let f = &mut self.player(by).fight;
+            f.pierced.remove(place);
+            if f.pierced.is_empty() {
+                f.status.drop_buff(GAPING_WOUNDS);
+            }
             let spell = Spell::new(by, GAPING_WOUNDS, level, Aim::Role(target), cell);
             self.schedule(now + rank.wound_delay, Pending::Spell(Box::new(spell)));
         }
@@ -2399,7 +2402,6 @@ impl World {
         self.arc(by, target, damage, now);
         self.follow_up(by, target, damage, melee, now);
         if melee {
-            self.try_gaping_wounds(by, target, false, now);
             self.try_black_spot(by, target, false, now);
         }
         if knife {
@@ -3089,9 +3091,6 @@ impl World {
             _ if s.kind == PRAY => friend.or(Some(Aim::Me)),
             SPOOK_SORT => hostile().filter(|aim| matches!(aim, Aim::Role(Target::Hero(_)))),
             STATUS if for_friends(s.kind) => friend.or(Some(Aim::Me)),
-            STATUS if s.kind == POISON_STAR => {
-                hostile().filter(|aim| matches!(aim, Aim::Role(Target::Hero(_))))
-            }
             STATUS if s.target == 0 => hostile(),
             STATUS => Some(Aim::Me),
             LEAP_KICK => hostile().or(friend),
@@ -3190,7 +3189,7 @@ impl World {
         let around = |centre, limit| self.around(by, centre, reach, limit, None, now);
         let line = |at, reach, width| self.line_targets(by, from, at, reach, width, now);
         let mut hit = match (s.sort, self.aim_point(by, aim)) {
-            (HEAL | STATUS | SERENITY, Some(centre)) if reach > 0 && sp.id != POISON_STAR => {
+            (HEAL | STATUS | SERENITY, Some(centre)) if reach > 0 => {
                 let p = &self.players[&by];
                 let mates = p.heroes.iter().filter(|q| {
                     self.players.get(q).is_some_and(|q| {
@@ -3562,7 +3561,6 @@ impl World {
                 share: buff_share(rank),
                 secs,
             },
-            STATUS if id == POISON_STAR => SkillImpact::PoisonStar { secs, chance },
             STATUS => return,
             FOG => SkillImpact::Poison {
                 share: share.unwrap_or(0),
@@ -3576,7 +3574,14 @@ impl World {
                 match (sp.settled, s.sort, share, target) {
                     (Some(damage), ..) => damage,
                     (_, GAPING, Some(share), Target::Monster(m)) => {
-                        (u64::from(self.monsters[&m].hp) * u64::from(share) / 100).max(1) as u32
+                        let least = self.blow(by, 100, target, now);
+                        let m = &self.monsters[&m];
+                        let most = match m.kind.immovable() || data::tower::is_room(m.map) {
+                            true => least.saturating_mul(MOST_WOUND),
+                            false => u32::MAX,
+                        };
+                        let share = u64::from(m.hp) * u64::from(share) / 100;
+                        (share as u32).clamp(least, most)
                     }
                     (_, _, Some(share), _) => {
                         let share = rank.on_monsters.filter(|_| !hero).unwrap_or(share);
@@ -3665,9 +3670,15 @@ impl World {
         let Some(cell) = self.target_cell(target) else {
             return;
         };
-        if s.sort == ATTACK && dealt && s.represent != VOLLEY {
-            let close = id == SUPER_TWOFOLD && geo::near(from, cell, 3);
-            self.try_gaping_wounds(by, target, close, now);
+        if dealt && opens_wounds(id) {
+            self.try_gaping_wounds(by, target, now);
+        }
+        if dealt && id == SHADOW_STEP && self.players[&by].known(GAPING_WOUNDS).is_some() {
+            let until = now + PIERCED_MS;
+            let f = &mut self.player(by).fight;
+            f.pierced.retain(|&(at, until)| at != target && now < until);
+            f.pierced.push((target, until));
+            f.status.give_buff(GAPING_WOUNDS, 0, until);
         }
         let Some(p) = self.players.get(&by) else {
             return;

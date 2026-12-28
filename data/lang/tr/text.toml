@@ -462,7 +462,7 @@ card_challenged = "Meydan okundu: başkalarına daha az hasar verirsin"
 card_mana_shield = "Aldığın hasarın bir kısmı MP'den gider"
 card_last_breath = "Öldürücü bir darbe seni öldürmez"
 card_last_breath_spent = "Öldürücü darbeden kurtuldun"
-card_no_potions = "İksir içemez"
+card_no_potions = "Zehirlendi, iksir içemez"
 tip_lineage = "Soy: %s"
 
 # Item kinds (`items.toml`).
@@ -655,7 +655,7 @@ class_about_taoist = "Taoist, çok mana isteyen büyüler yapar; meçi onları g
 class_about_trojan = "Truvan; pala, kılıç, gürz, hançer ya da baltayla, 40. seviyeden sonra iki elinde birer silahla dövüşür. Her silah türü başka türlü vurur.\n\nDüşman kalabalığında evindedir, tek bir ağır darbeye ise yenilir."
 class_about_archer = "Okçu yayla ok atar ya da bıçak fırlatır; ikisinin yetenekleri ayrıdır.\n\nYayla birkaç saniye uçabilir: o sırada düz vuruşlar ona yetişmez, ama oklar, bıçaklar ve birçok yetenek yetişir.\n\nHafif zırh giyer, mesafesini korumalıdır."
 class_about_warrior = "Savaşçı en iyi çift elli silahla dövüşür. 40. seviyeden sonra kalkan taşıyabilir; bir yeteneği ikisini birlikte tutmasını sağlar.\n\nAldığı hasarın bir kısmını geri çevirir, bir düşmanı dostlarından uzaklaştırıp kendi üstüne çeker ve kalkanıyla takımını koruyan bir duvar kurar."
-class_about_ninja = "Ninja, katanalarla ya da yakın dövüş silahlarının en uzunu olan tırpanla dövüşür.\n\nDüşmanı yaralar, zehirler ve kancayla çeker. Düşmanın canı ne kadar çoksa yarası o kadar derindir.\n\nHafif zırh giyer, ilk vuran o olmalıdır."
+class_about_ninja = "Ninja, katanalarla ya da yakın dövüş silahlarının en uzunu olan tırpanla dövüşür.\n\nDüşmanın içinden geçer, yarayı açar ve karşılık gelmeden gölgesine döner. Düşmanın canı ne kadar çoksa yarası o kadar derindir.\n\nHafif zırh giyer, ilk vuran o olmalıdır."
 class_about_monk = "Rahip ve Rahibe, düşmanın dibinde tespihle dövüşür; silahları düşmanın kendisidir.\n\nTekmeledikleri ya da çektikleri düşman bir sonrakine çarpar, ikisi de yaralanır. Aynı sıçrayış bir dosta kalkan olur. Bütün takımı zehirden ve afallamadan kurtarırlar."
 class_about_pirate = "Korsan flöreyle ya da tabancayla, 40. seviyeden sonra ikisiyle birden dövüşür.\n\nBir düşmanın içinden atılmak, bir fıçıyı patlatmak ya da KaraLeke'li bir düşmanı vurmak tabancayı hemen yeniden hazırlar.\n\nMasum bir oyuncuyu öldürünce cezası başkalarınınkinin yarısı kadardır."
 role_male_taoist = "Erkek Taoist"

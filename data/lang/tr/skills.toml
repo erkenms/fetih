@@ -166,7 +166,7 @@ about = "İki katanayla: bir düşmana iki kez vurur, %{share} hasar verirsin. �
 
 [toxic_fog]
 name = "ZehirliSis"
-about = "Bir noktanın {range} adım çevresindeki tüm düşmanları zehirlersin: {times} kez, her saniye HP'lerinin %{share} kadarını kaybederler."
+about = "Bir noktanın {range} adım çevresindeki tüm düşmanları zehirlersin: {times} kez, her saniye HP'lerinin %{share} kadarını kaybeder ve bu sırada iksir kullanamazlar."
 
 [shuriken_vortex]
 name = "YıldızGirdabı"
@@ -176,13 +176,9 @@ about = "Dönerek {times} kez dört bir yana yıldızlar atarsın; değdikleri h
 name = "ÖlümcülVuruş"
 about = "{secs} saniye boyunca silahların destansı olur ve vuruşun seni {distance} adıma kadar uzaktaki düşmanın yanına ışınlar, %{share} hasar verir. Her düşmana 5 saniyede bir kez."
 
-[poison_star]
-name = "ZehirYıldızı"
-about = "Bir düşman oyuncu {secs} saniye iksir kullanamaz."
-
 [gaping_wounds]
 name = "DerinYara"
-about = "Pasif. Vuruşların %{percent} şansla düşmanın HP'sinin %{share} kadarını alır; SüperİkiliKılıç ile şans iki katıdır."
+about = "Pasif. GölgeAdımı ile içinden geçtiğin düşmana 2 saniye içinde İkiliKılıç ya da KanlıTırpan ile vurursan HP'sinin %{share} kadarını da alırsın."
 
 [bloody_scythe]
 name = "KanlıTırpan"

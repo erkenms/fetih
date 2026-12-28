@@ -4378,7 +4378,7 @@ impl World {
             self.refresh_look(id);
             self.players[&id].tell(Down::HairChanged { id, hair });
         } else if let Some((hp, mp)) = rules::gear::potion(stack.id) {
-            // Poison Star keeps potions from working.
+            // Toxic Fog keeps potions from working.
             let wait = rules::gear::potion_cooldown(stack.id);
             if now < p.fight.status.no_potion_until
                 || now + fight::SLACK_MS < p.fight.status.cooldown(wait)

@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The ninja goes through, and back
+
+- Whom she steps through gets a wound from her next Q, and her Q lights up while it can. Then she steps back to her shadow. Before, every blow had a lucky 30% to take 10-18% of the enemy's life.
+- That luck was too strong: a ninja of 60 alone felled a bandit camp with its king in 25 to 29 seconds, half her life left. Now she clears the camp, but the king fells her or outlasts 50 seconds, as he did a trojan. From a king the wound takes at most three blows.
+- Her keys: Q, ToxicFog W, ShadowStep E (back 4 seconds sooner), FatalStrike R, ShadowClone D with katanas or MortalDrag D with a scythe, ShurikenVortex F. T is empty. PoisonStar is gone: who is poisoned by ToxicFog can't drink.
+- ShadowStep stopped at the enemy it was aimed at. Now it comes out three cells behind.
+- In a duel one step, Q and way back took about 500 of a trojan's 1,185 life before he answered. A trojan who waited at her shadow won. So the page's answer holds.
+- A fault mended: a shadow that faded by itself left ShadowStep looking ready while it was not.
+- Not checked: the wound on a king in play, the arena, the tower, a person.
+
 ## 2026-12-28: The first thirty floors of the tower
 
 - A hero of level 40 now has a number: the floor of the tower it has won. The TowerKeeper in the middle of Twin City leads it to the next one, three new floors a day, up to nine wait. It climbs alone, in its own copy of a maze.
@@ -96,20 +106,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The review, at level 40 for 20 seconds: FireofHell alone felled 5, the keys in turn about 14. No key wins alone.
 - Not checked: a king of her level, the pirate's two ultimates in play, a person.
 
-## 2026-12-28: The saddle thief in Tiger Cave
-
-- A second reason to come tomorrow. The cave behind the waterfall of Phoenix Castle is open, and three thieves a day hide in it with stolen saddles. A chase of about half a minute, three hits, and the Mount Officer gives a steed worth 10 lineage.
-- Each hero has their own thief, so nobody can take another's. The count is the account's, not the hero's as first written: the bank is shared, and five heroes would feed one horse.
-- Shop steeds give colour only. 100 of them, for 500,000 silver, gave as much lineage as a whole day of all three caves should: a way around the day.
-- The first form was unfair: an archer caught him from afar every 10 seconds, a warrior in 28. Now he dodges what comes from afar, and hits are 1.5 seconds apart. The review found that archers then caught nobody, for a plain shot stands far off. Now it runs up to him first, and an archer needs as long as the others.
-- The net was thrown where the hero stood, so it never touched one who ran. Now it falls on the way ahead.
-- Three snakes and their boss stood in the cave's mouth. They moved away from it.
-- The review found a cheat: with one saddle left, two heroes of one account caught one each. Now they share one thief, and the same trial gives one saddle.
-- Played with a trojan, warrior, archer, ninja and taoist, about 25 catches; the way in by "Show me the way"; the trade, in both languages.
-- Not checked: a person, a rider, flying and invisible heroes, dying in the cave, the change of day, a full bag, breeding with the new steed.
-
 ## Older
 
+- 2026-12-28: Three thieves a day hide in Tiger Cave with stolen saddles, one for each account; a chase of half a minute gives a steed worth 10 lineage, a second reason to come tomorrow.
 - 2026-12-28: The first rank is reached within the first evening: levels to 40 cost less, for level 15 alone took 540 kills; a new hero has 10 potions, and an archer 200 arrows.
 - 2026-12-28: A captain in Twin City sends the new hero to the monsters of his level, one after another, for nobody knew where to go.
 - 2026-12-28: Monsters up to level 32 bite with 28 to 62% of their old strength, for in shop gear the game was a wall after the pheasants; classes take turns with other work.

@@ -409,6 +409,8 @@ struct DustPuff {
 
 const DUST_TEX: &str = "steed dust";
 /// How long after the hero gets on or off its steed the server may still say otherwise.
+/// How far behind an enemy Shadow Step comes out, in cells.
+const STEP_PAST: f32 = 3.0;
 const RIDE_LAG_MS: f64 = 600.0;
 
 /// Uploads a picture `n` texels a side, `paint`ed at each, 0 to 1 across, unless it is there.
@@ -1639,6 +1641,11 @@ impl Game {
         self.cooldowns = st.cooldowns.iter().copied().collect();
         let ready = self.ready_at(skill::RIDING_ID);
         self.ui.sync_cast(skill::RIDING_ID, now, ready);
+        // Only the server says when its shadow went.
+        let ready = self.ready_at(skill::SHADOW_STEP);
+        if now < ready {
+            self.ui.sync_cast(skill::SHADOW_STEP, now, ready);
+        }
         // Word of a hero just on or off its steed may be older than that.
         match &mut self.ride_due {
             None => self.follow_ride(now),
@@ -2078,11 +2085,9 @@ impl Game {
                 self.keg_at(p).map(|at| Aim::Ground(at.as_vec2()))
             }
             skill::SPOOK_SORT => foe().filter(|&foe| self.rides(foe)).map(Aim::Role),
-            skill::STATUS if id == skill::POISON_STAR => foe()
-                .filter(|foe| matches!(foe, Target::Peer(_)))
-                .map(Aim::Role),
             skill::STATUS if magic.target != 0 => Some(Aim::Hero),
             skill::STATUS => foe().map(Aim::Role),
+            _ if id == skill::SHADOW_STEP => Some(Aim::Ground(self.step_aim(p))),
             skill::MORTAL_DRAG | skill::STEP => Some(Aim::Ground(self.hook_aim(p))),
             skill::LEAP_KICK => foe().map(Aim::Role).or_else(friend),
             sort if skill::directional(sort) || skill::placed(magic) => {
@@ -2176,6 +2181,16 @@ impl Game {
         let foe = self.hostile_near(p, self.ctrl);
         foe.and_then(|foe| self.aim_point(Aim::Role(foe)))
             .unwrap_or_else(|| self.world.cell_at(p))
+    }
+
+    /// Where Shadow Step at `p` goes: out behind the enemy there.
+    fn step_aim(&self, p: Vec2) -> Vec2 {
+        let foe = self.hostile_near(p, self.ctrl);
+        let Some(at) = foe.and_then(|foe| self.aim_point(Aim::Role(foe))) else {
+            return self.world.cell_at(p);
+        };
+        let from = self.hero.cell.as_vec2();
+        at + (at - from).normalize_or_zero() * STEP_PAST
     }
 
     /// Pray for a dead hero within the spell's reach.
@@ -5799,6 +5814,7 @@ impl Game {
         self.ui.shadow_until = (self.status.buffs.iter())
             .find(|buff| buff.0 == skill::SHADOW_STEP && self.status.shadow.is_some())
             .map(|buff| buff.2);
+        self.ui.pierced = self.status.buff(skill::GAPING_WOUNDS, now).is_some();
         let gifts = self.hero.tree.gifts(self.ui.worn_items());
         let cards = (!self.hero.dead()).then(|| {
             let mut cards = ui::cards::of(&self.status, now);
@@ -6692,9 +6708,7 @@ impl Game {
             skill::LEAP_KICK => {
                 (self.hostile_near(p, self.ctrl)).or_else(|| peer(&|p| !p.hero.dead()))
             }
-            _ => self
-                .hostile_near(p, self.ctrl)
-                .filter(|target| id != skill::POISON_STAR || matches!(target, Target::Peer(_))),
+            _ => self.hostile_near(p, self.ctrl),
         }
     }
 
@@ -6762,6 +6776,7 @@ impl Game {
             cell: self.hero.visual_cell(&self.world),
             aim: target.or_else(|| {
                 Some(match magic.sort {
+                    _ if id == skill::SHADOW_STEP => self.step_aim(mouse?),
                     skill::MORTAL_DRAG | skill::STEP => self.hook_aim(mouse?),
                     _ => self.world.cell_at(mouse?),
                 })

@@ -66,7 +66,6 @@ impl Face {
                 id,
                 skill::TOXIC_FOG
                     | skill::GAPING_WOUNDS
-                    | skill::POISON_STAR
                     | skill::BLACK_SPOT_ID
                     | skill::CHALLENGE
             ),
@@ -147,7 +146,9 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
     let hides = (skill::INVISIBILITY, st.invisible_until);
     let (debts, buffs): (Vec<_>, Vec<_>) =
         (st.buffs.iter().copied()).partition(|buff| buff.0 == skill::BLOOD_DEBT);
-    let buffs = buffs.into_iter().map(|(id, _, until)| (id, until));
+    // What GapingWounds waits for lights its key.
+    let buffs = buffs.into_iter().filter(|buff| buff.0 != skill::GAPING_WOUNDS);
+    let buffs = buffs.map(|(id, _, until)| (id, until));
     let all = ult.into_iter().chain(older).chain(block).chain([hides]);
     for (id, until) in all.chain(buffs) {
         add(Skill(id), named(id), Some(until));
@@ -160,18 +161,17 @@ pub fn of(st: &rules::status::Status, now: f64) -> Vec<Card> {
         let name = data::text("card_challenged").into();
         add(Skill(skill::CHALLENGE), name, Some(until));
     }
+    let poison = match now < st.no_potion_until {
+        true => "card_no_potions",
+        false => "card_poisoned",
+    };
     let poisoned = st.poison.map_or(0.0, |p| p.until());
     for (until, face, name) in [
-        (poisoned, Skill(skill::TOXIC_FOG), "card_poisoned"),
+        (poisoned, Skill(skill::TOXIC_FOG), poison),
         (
             st.bleeding_until,
             Skill(skill::GAPING_WOUNDS),
             "card_bleeding",
-        ),
-        (
-            st.no_potion_until,
-            Skill(skill::POISON_STAR),
-            "card_no_potions",
         ),
         (st.protected_until, Picture("bodycare"), "card_protected"),
         (st.stunned_until, Picture("giddy"), "card_stunned"),
