@@ -179,7 +179,7 @@ about = "For {secs} seconds your weapons become epic and your blows flash you to
 
 [gaping_wounds]
 name = "GapingWounds"
-about = "Passive. After a ShadowStep through an enemy, your next TwofoldBlades or BloodyScythe on it within 2 seconds also takes {share}% of its HP."
+about = "Passive. After a ShadowStep through an enemy, your next TwofoldBlades or BloodyScythe on it within 2 seconds also takes {share}% of its HP, or at most three blows' worth from a king or in the tower."
 
 [bloody_scythe]
 name = "BloodyScythe"

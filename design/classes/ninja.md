@@ -17,7 +17,7 @@ Out of nowhere, a wound, and gone.
 | Q | TwofoldBlades | With two katanas: strike an enemy twice for 75-115% damage. Becomes SuperTwofoldBlade while FatalStrike lasts. | 3.5-2.5 s |
 | Q | BloodyScythe | With a scythe: whirl it round you. It strikes each enemy its blade touches, up to 5 paces away, for 130-190% damage. | 4-3 s |
 | W | ToxicFog | Poison all enemies within 4 paces of a spot: they lose 2-6% of their HP each second, 6-10 times, and can't use potions meanwhile. | 15-11 s |
-| E | ShadowStep | Dash up to 8 paces and come out behind the enemy you aim at, strike all in your way for 80-120% damage, and leave your shadow behind. Cast it again within 4 seconds to step back to your shadow. | 14-10 s |
+| E | ShadowStep | Dash up to 8 paces and come out up to three paces behind the enemy you aim at, strike all in your way for 80-120% damage, and leave your shadow behind. Cast it again within 4 seconds to step back to your shadow. | 14-10 s |
 | R | FatalStrike | For 30 seconds your weapons become epic and your blows flash you to enemies up to 18 paces away for 200-300% damage, once every 5 seconds for each enemy. | 120-90 s |
 | D | ShadowClone | With two katanas: for 8-12 seconds a clone fights beside you: each of your blows lands again for 25-45% of its damage. | 35-27 s |
 | D | MortalDrag | With a scythe: throw it up to 7-11 paces. It hooks the first enemy it touches for 100-160% damage and swings it behind you. | 14-10 s |

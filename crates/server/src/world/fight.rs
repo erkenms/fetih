@@ -23,11 +23,11 @@ pub(super) use placed::Placed;
 
 /// What a client's clock may run ahead of the server's.
 pub(super) const SLACK_MS: f64 = 80.0;
-/// How early a spell may be heard, the one before it having come late, and still be cast.
 /// How long after a Shadow Step through an enemy a Q still opens a wound in it.
 const PIERCED_MS: f64 = 2500.0;
 /// The most a wound takes from a king, or in the tower, in normal blows; from others at least one.
 const MOST_WOUND: u32 = 3;
+/// How early a spell may be heard, the one before it having come late, and still be cast.
 const EARLY_MS: f64 = 300.0;
 /// What a role may have moved since the client aimed.
 const SLACK_CELLS: i32 = 2;

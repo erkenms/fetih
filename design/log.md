@@ -7,10 +7,13 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Whom she steps through gets a wound from her next Q, and her Q lights up while it can. Then she steps back to her shadow. Before, every blow had a lucky 30% to take 10-18% of the enemy's life.
 - That luck was too strong: a ninja of 60 alone felled a bandit camp with its king in 25 to 29 seconds, half her life left. Now she clears the camp, but the king fells her or outlasts 50 seconds, as he did a trojan. From a king the wound takes at most three blows.
 - Her keys: Q, ToxicFog W, ShadowStep E (back 4 seconds sooner), FatalStrike R, ShadowClone D with katanas or MortalDrag D with a scythe, ShurikenVortex F. T is empty. PoisonStar is gone: who is poisoned by ToxicFog can't drink.
-- ShadowStep stopped at the enemy it was aimed at. Now it comes out three cells behind.
+- ShadowStep stopped at the enemy it was aimed at. Now it comes out up to three cells behind.
 - In a duel one step, Q and way back took about 500 of a trojan's 1,185 life before he answered. A trojan who waited at her shadow won. So the page's answer holds.
 - A fault mended: a shadow that faded by itself left ShadowStep looking ready while it was not.
-- Not checked: the wound on a king in play, the arena, the tower, a person.
+- The review found that the way back was lost without a word when E came right after another spell. Now it waits for the spell and then goes.
+- Both ninjas of 60 won floor 10 of the tower in 17 and 23 seconds of fighting. The wound took 747 of its king's 4,242 life, not the 848 of a full share.
+- ToxicFog needs up to 3 seconds to bite, so an enemy can still drink first.
+- Not checked: the arena, the other floors, a real wall, a person.
 
 ## 2026-12-28: The first thirty floors of the tower
 

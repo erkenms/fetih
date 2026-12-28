@@ -178,7 +178,7 @@ about = "{secs} saniye boyunca silahların destansı olur ve vuruşun seni {dist
 
 [gaping_wounds]
 name = "DerinYara"
-about = "Pasif. GölgeAdımı ile içinden geçtiğin düşmana 2 saniye içinde İkiliKılıç ya da KanlıTırpan ile vurursan HP'sinin %{share} kadarını da alırsın."
+about = "Pasif. GölgeAdımı ile içinden geçtiğin düşmana 2 saniye içindeki ilk İkiliKılıç ya da KanlıTırpan vuruşun HP'sinin %{share} kadarını da alır; krallardan ve kulede en çok üç vuruşluk."
 
 [bloody_scythe]
 name = "KanlıTırpan"

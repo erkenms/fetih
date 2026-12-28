@@ -408,9 +408,9 @@ struct DustPuff {
 }
 
 const DUST_TEX: &str = "steed dust";
-/// How long after the hero gets on or off its steed the server may still say otherwise.
 /// How far behind an enemy Shadow Step comes out, in cells.
 const STEP_PAST: f32 = 3.0;
+/// How long after the hero gets on or off its steed the server may still say otherwise.
 const RIDE_LAG_MS: f64 = 600.0;
 
 /// Uploads a picture `n` texels a side, `paint`ed at each, 0 to 1 across, unless it is there.
@@ -801,6 +801,8 @@ struct Game {
     flames: Vec<(u32, net::Target, u32, f64)>,
     next_swing: f64,
     next_cast: f64,
+    /// Asked back to its shadow while still casting: it goes once it may.
+    steps_back: bool,
     hunted: u32,
     /// How many more kills pay.
     hunts: u32,
@@ -1163,6 +1165,7 @@ impl Game {
             placed: Vec::new(),
             next_swing: 0.0,
             next_cast: 0.0,
+            steps_back: false,
             hunted: 0,
             hunts: 0,
             kills: KillCount::new(),
@@ -2140,7 +2143,15 @@ impl Game {
         };
         let cooldown = rank.cooldown;
         let far = (shadow - self.hero.cell).abs().max_element() > skill::SHADOW_REACH;
-        if far || self.status.held(now) || now < self.next_cast || self.hero.dead() {
+        if far {
+            self.ui.refuse("need_nearer");
+            return true;
+        }
+        if self.status.held(now) || self.hero.dead() {
+            return true;
+        }
+        self.steps_back = now < self.next_cast;
+        if self.steps_back {
             return true;
         }
         self.spell = None;
@@ -3663,6 +3674,10 @@ impl Game {
             last.unwrap_or((target, now))
         });
         self.hear_server(now);
+        if self.steps_back && now >= self.next_cast {
+            self.steps_back = false;
+            self.step_back(now);
+        }
         self.editor_tick(now);
         let hair = (self.ui.tried_hair(self.hero.hair)).filter(|_| !self.hero.dead());
         if hair != self.tried_hair {
