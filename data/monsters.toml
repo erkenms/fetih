@@ -305,59 +305,78 @@ drops = { meteor = "1/600" }
 [flying_rooster]
 look = 304
 level = 3
-life = 5501
+life = 2000
 exp = 2500
 boss = true
+blows = [
+    { area = { line = { length = 9, width = 2 } }, warn = 1300, every = 10500, harm = 410 },
+]
 size = 80
-attack = [26, 28]
-reach = 9
+attack = [16, 17]
+reach = 3
 sight = 28
 temper = "wary"
 
 [blue_cooer]
 look = 304
 level = 10
-life = 7640
+life = 3400
 exp = 4500
 boss = true
+blows = [
+    { area = { line = { length = 12, width = 2 } }, warn = 1000, every = 10500, harm = 670, does = { push = 4 } },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 600 },
+]
 size = 100
-attack = [29, 33]
-reach = 9
+attack = [17, 20]
+reach = 3
 sight = 28
 temper = "wary"
 
 [game_bird]
 look = 332
 level = 15
-life = 14585
+life = 5400
 exp = 6000
 boss = true
+blows = [
+    { area = { line = { length = 12, width = 2 } }, warn = 1000, every = 10500, harm = 560, does = { push = 4 } },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 500 },
+]
 size = 90
-attack = [47, 52]
-reach = 9
+attack = [28, 31]
+reach = 3
 sight = 28
 temper = "wary"
 
 [war_ghost]
 look = 308
 level = 20
-life = 21160
+life = 7600
 exp = 7600
 boss = true
+blows = [
+    { area = { ring = { inner = 2, outer = 8 } }, warn = 1200, every = 13500, harm = 390, does = { slow = 3 } },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 560 },
+]
 size = 90
-attack = [58, 64]
-reach = 9
+attack = [35, 38]
+reach = 3
 sight = 28
 
 [battle_ghost]
 look = 308
 level = 25
-life = 22672
+life = 10500
 exp = 8500
 boss = true
+blows = [
+    { area = { ring = { inner = 2, outer = 8 } }, warn = 1200, every = 13500, harm = 480, does = { slow = 3 } },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 690 },
+]
 size = 120
-attack = [62, 69]
-reach = 9
+attack = [37, 41]
+reach = 3
 sight = 28
 
 [heavy_ghost]
@@ -544,47 +563,63 @@ drops = { meteor = "1/600" }
 [fire_snake]
 look = 403
 level = 30
-life = 24992
+life = 14000
 exp = 9400
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 300, times = 3, does = { poison = { share = 3, times = 4 } } },
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7500, harm = 750 },
+]
 size = 120
-attack = [79, 87]
-reach = 9
+attack = [47, 52]
+reach = 3
 sight = 28
 
 [cateran_boss]
 look = 401
 level = 35
-life = 27312
+life = 18000
 exp = 10250
 boss = true
+blows = [
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 13500, harm = 260, does = { stun = 2 } },
+    { area = { fan = { reach = 5, half = 60 } }, warn = 900, every = 7500, harm = 950, does = { push = 4 } },
+]
 size = 120
-attack = [90, 99]
-reach = 9
+attack = [54, 59]
+reach = 3
 sight = 32
 temper = "fierce"
 
 [blue_elf]
 look = 402
 level = 40
-life = 29632
+life = 22000
 exp = 11100
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 500, times = 4 },
+    { area = { ring = { inner = 3, outer = 8 } }, warn = 1100, every = 12000, harm = 900 },
+]
 size = 100
-attack = [101, 112]
-reach = 9
+attack = [61, 67]
+reach = 3
 sight = 28
 drops = { meteor = "1/600" }
 
 [elf_king]
 look = 402
 level = 45
-life = 31952
+life = 27000
 exp = 12000
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 550, times = 4 },
+    { area = { ring = { inner = 3, outer = 8 } }, warn = 1100, every = 12000, harm = 990 },
+]
 size = 130
-attack = [113, 125]
-reach = 9
+attack = [68, 75]
+reach = 3
 sight = 28
 drops = { meteor = "1/600" }
 
@@ -594,9 +629,13 @@ level = 50
 life = 34272
 exp = 12850
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 1170 },
+    { area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 12000, harm = 850, does = { push = 5 } },
+]
 size = 100
-attack = [126, 138]
-reach = 9
+attack = [76, 83]
+reach = 3
 sight = 32
 temper = "fierce"
 drops = { meteor = "1/600" }
@@ -607,9 +646,13 @@ level = 55
 life = 36592
 exp = 13750
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 1130 },
+    { area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 12000, harm = 820, does = { push = 5 } },
+]
 size = 120
-attack = [139, 153]
-reach = 9
+attack = [83, 92]
+reach = 3
 sight = 32
 temper = "fierce"
 drops = { meteor = "1/600" }
@@ -620,9 +663,13 @@ level = 60
 life = 38912
 exp = 14600
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 1130 },
+    { area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 12000, harm = 820, does = { push = 5 } },
+]
 size = 80
-attack = [152, 168]
-reach = 9
+attack = [91, 101]
+reach = 3
 sight = 32
 temper = "fierce"
 drops = { meteor = "1/600" }
@@ -633,9 +680,13 @@ level = 65
 life = 41232
 exp = 15450
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 410, times = 3, does = { poison = { share = 3, times = 4 } } },
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7500, harm = 1030 },
+]
 size = 120
-attack = [166, 183]
-reach = 9
+attack = [100, 110]
+reach = 3
 sight = 28
 drops = { meteor = "1/600" }
 
@@ -645,9 +696,13 @@ level = 70
 life = 43552
 exp = 16350
 boss = true
+blows = [
+    { area = { ring = { inner = 3, outer = 10 } }, warn = 1100, every = 13500, harm = 350, does = { pull = 7 } },
+    { area = { fan = { reach = 5, half = 80 } }, warn = 1000, every = 6750, harm = 1270 },
+]
 size = 70
-attack = [180, 199]
-reach = 9
+attack = [108, 119]
+reach = 3
 sight = 28
 drops = { meteor = "1/600" }
 
@@ -657,9 +712,13 @@ level = 75
 life = 45872
 exp = 17200
 boss = true
+blows = [
+    { area = { ring = { inner = 3, outer = 9 } }, warn = 1200, every = 12000, harm = 1380 },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 8250, harm = 1130 },
+]
 size = 110
-attack = [195, 216]
-reach = 9
+attack = [117, 130]
+reach = 3
 sight = 28
 drops = { meteor = "1/600" }
 
@@ -669,9 +728,13 @@ level = 80
 life = 48192
 exp = 18100
 boss = true
+blows = [
+    { area = { ring = { inner = 3, outer = 9 } }, warn = 1200, every = 12000, harm = 1360 },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 8250, harm = 1110 },
+]
 size = 120
-attack = [211, 233]
-reach = 9
+attack = [127, 140]
+reach = 3
 sight = 28
 drops = { meteor = "1/600" }
 
@@ -681,9 +744,13 @@ level = 85
 life = 50512
 exp = 18950
 boss = true
+blows = [
+    { area = { line = { length = 14, width = 2 } }, warn = 900, every = 7500, harm = 1340 },
+    { area = { fan = { reach = 4, half = 70 } }, warn = 800, every = 10500, harm = 980 },
+]
 size = 150
-attack = [227, 251]
-reach = 9
+attack = [136, 151]
+reach = 3
 sight = 28
 drops = { meteor = "1/600" }
 
@@ -693,9 +760,13 @@ level = 90
 life = 52832
 exp = 19800
 boss = true
+blows = [
+    { area = { fan = { reach = 9, half = 40 } }, warn = 1000, every = 12000, harm = 860, does = { push = 7 } },
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7500, harm = 1220 },
+]
 size = 120
-attack = [243, 269]
-reach = 9
+attack = [146, 161]
+reach = 3
 sight = 28
 drops = { meteor = "1/600" }
 
@@ -705,9 +776,13 @@ level = 95
 life = 55152
 exp = 20700
 boss = true
+blows = [
+    { area = { fan = { reach = 9, half = 40 } }, warn = 1000, every = 12000, harm = 850, does = { push = 7 } },
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7500, harm = 1220 },
+]
 size = 130
-attack = [260, 288]
-reach = 9
+attack = [156, 173]
+reach = 3
 sight = 28
 drops = { meteor = "1/600" }
 
@@ -717,8 +792,12 @@ level = 102
 life = 58400
 exp = 22000
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 900, every = 9000, harm = 510, times = 3 },
+    { area = { ring = { inner = 2, outer = 7 } }, warn = 1100, every = 13500, harm = 1020, does = { slow = 2 } },
+]
 size = 150
-attack = [363, 402]
+attack = [218, 241]
 reach = 1
 sight = 28
 drops = { meteor = "1/600", moon_box = "100%" }
@@ -779,8 +858,12 @@ level = 22
 life = 7980
 exp = 7980
 boss = true
+blows = [
+    { area = { ring = { inner = 2, outer = 8 } }, warn = 1200, every = 13500, harm = 300, does = { slow = 3 } },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 430 },
+]
 size = 150
-attack = [86, 94]
+attack = [52, 56]
 defense = 50
 reach = 2
 sight = 28
@@ -816,8 +899,12 @@ level = 27
 life = 8850
 exp = 8850
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 200, times = 3, does = { poison = { share = 3, times = 4 } } },
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7500, harm = 500 },
+]
 size = 150
-attack = [99, 110]
+attack = [59, 66]
 defense = 50
 reach = 2
 sight = 28
@@ -857,8 +944,12 @@ level = 32
 life = 9720
 exp = 9720
 boss = true
+blows = [
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 13500, harm = 180, does = { stun = 2 } },
+    { area = { fan = { reach = 5, half = 60 } }, warn = 900, every = 7500, harm = 650, does = { push = 4 } },
+]
 size = 150
-attack = [114, 124]
+attack = [68, 74]
 defense = 50
 reach = 2
 sight = 32
@@ -895,8 +986,12 @@ level = 37
 life = 10590
 exp = 10590
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 340, times = 4 },
+    { area = { ring = { inner = 3, outer = 8 } }, warn = 1100, every = 12000, harm = 610 },
+]
 size = 150
-attack = [129, 142]
+attack = [77, 85]
 defense = 50
 reach = 2
 sight = 28
@@ -934,8 +1029,12 @@ level = 42
 life = 11460
 exp = 11460
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 390, times = 4 },
+    { area = { ring = { inner = 3, outer = 8 } }, warn = 1100, every = 12000, harm = 700 },
+]
 size = 150
-attack = [144, 159]
+attack = [86, 95]
 defense = 50
 reach = 2
 sight = 28
@@ -975,8 +1074,12 @@ level = 47
 life = 12330
 exp = 12330
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 880 },
+    { area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 12000, harm = 640, does = { push = 5 } },
+]
 size = 150
-attack = [160, 177]
+attack = [96, 106]
 defense = 50
 reach = 2
 sight = 32
@@ -1017,8 +1120,12 @@ level = 52
 life = 13200
 exp = 13200
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 850 },
+    { area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 12000, harm = 620, does = { push = 5 } },
+]
 size = 150
-attack = [178, 196]
+attack = [107, 118]
 defense = 50
 reach = 2
 sight = 32
@@ -1059,8 +1166,12 @@ level = 57
 life = 14070
 exp = 14070
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 900, every = 7500, harm = 830 },
+    { area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 12000, harm = 600, does = { push = 5 } },
+]
 size = 150
-attack = [196, 216]
+attack = [118, 130]
 defense = 50
 reach = 2
 sight = 32
@@ -1101,8 +1212,12 @@ level = 62
 life = 14940
 exp = 14940
 boss = true
+blows = [
+    { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 300, times = 3, does = { poison = { share = 3, times = 4 } } },
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7500, harm = 760 },
+]
 size = 150
-attack = [214, 237]
+attack = [128, 142]
 defense = 50
 reach = 2
 sight = 32
@@ -1141,8 +1256,12 @@ level = 67
 life = 15810
 exp = 15810
 boss = true
+blows = [
+    { area = { ring = { inner = 3, outer = 10 } }, warn = 1100, every = 13500, harm = 240, does = { pull = 7 } },
+    { area = { fan = { reach = 5, half = 80 } }, warn = 1000, every = 6750, harm = 880 },
+]
 size = 150
-attack = [234, 258]
+attack = [140, 155]
 defense = 50
 reach = 2
 sight = 28
@@ -1180,8 +1299,12 @@ level = 72
 life = 16680
 exp = 16680
 boss = true
+blows = [
+    { area = { ring = { inner = 3, outer = 9 } }, warn = 1200, every = 12000, harm = 970 },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 8250, harm = 790 },
+]
 size = 150
-attack = [254, 280]
+attack = [152, 168]
 defense = 50
 reach = 2
 sight = 28
@@ -1219,8 +1342,12 @@ level = 77
 life = 17550
 exp = 17550
 boss = true
+blows = [
+    { area = { ring = { inner = 3, outer = 9 } }, warn = 1200, every = 12000, harm = 1010 },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 8250, harm = 830 },
+]
 size = 150
-attack = [274, 303]
+attack = [164, 182]
 defense = 50
 reach = 2
 sight = 28
@@ -1258,8 +1385,12 @@ level = 82
 life = 18420
 exp = 18420
 boss = true
+blows = [
+    { area = { line = { length = 14, width = 2 } }, warn = 900, every = 7500, harm = 990 },
+    { area = { fan = { reach = 4, half = 70 } }, warn = 800, every = 10500, harm = 720 },
+]
 size = 150
-attack = [296, 327]
+attack = [178, 196]
 defense = 50
 reach = 2
 sight = 28
@@ -1297,8 +1428,12 @@ level = 87
 life = 19290
 exp = 19290
 boss = true
+blows = [
+    { area = { fan = { reach = 9, half = 40 } }, warn = 1000, every = 12000, harm = 630, does = { push = 7 } },
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7500, harm = 900 },
+]
 size = 150
-attack = [318, 352]
+attack = [191, 211]
 defense = 50
 reach = 2
 sight = 28
@@ -1336,8 +1471,12 @@ level = 92
 life = 20160
 exp = 20160
 boss = true
+blows = [
+    { area = { fan = { reach = 9, half = 40 } }, warn = 1000, every = 12000, harm = 630, does = { push = 7 } },
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7500, harm = 900 },
+]
 size = 150
-attack = [340, 376]
+attack = [204, 226]
 defense = 50
 reach = 2
 sight = 28
@@ -1377,8 +1516,12 @@ level = 97
 life = 21030
 exp = 21030
 boss = true
+blows = [
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 13500, harm = 270, does = { stun = 2 } },
+    { area = { fan = { reach = 5, half = 60 } }, warn = 900, every = 7500, harm = 1000, does = { push = 4 } },
+]
 size = 150
-attack = [364, 404]
+attack = [218, 242]
 defense = 50
 reach = 2
 sight = 32

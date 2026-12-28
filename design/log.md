@@ -2,9 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Every boss has a trick
+
+- Bosses and kings only walked up and struck. Nobody could dodge, so the stronger number won: every class but the ninja lost to the first six bosses, and later ones took over a minute of standing there.
+- Now each kind has two blows that it shows on the ground first: apes leap on where you stood, sand monsters pull you into their fan, snakes leave poison, bandits throw nets. A hit costs about a quarter of a life. Their plain blows are 40% weaker and reach 3 paces instead of 9, so an archer's distance counts again. The bosses up to level 45 have less life.
+- Played with scripts: 8 classes against 14 bosses and 2 kings of their level, alone, in shop gear, without potions. Who never leaves a mark dies in 10 to 50 seconds in all but one of 64 fights. Who dodges wins 101 of 128, and most others nearly.
+- Not checked: how the marks look on these monsters and in their places, and a person.
+
 ## 2026-12-28: The taoist keeps up
 
-- A young taoist had mana for ten spells, then stood there and struck with her sword. She killed 14 to 28 monsters a minute, where others killed 34 to 97, and the water taoist stayed at 10 for life. Now Thunder is twice as strong against monsters, and one that dies by it gives back 10% of her mana. So a good last blow keeps her going.
+- A young taoist had mana for ten spells, then stood there and struck with her sword. She killed 14 to 28 monsters a minute, where others killed 20 to 97, and the water taoist stayed at 10 for life. Now Thunder is twice as strong against monsters, and one that dies by it gives back 10% of her mana. So a good last blow keeps her going.
 - Played with scripts, 40 seconds each, against three plain monsters of the hero's level, before and after. Level 7: 14, now 38. Level 22: 26, now 56. Level 32: 8, now 25. Fire of 47: 26, now 46. Water of 62: 10, now 23. The tower's floors fall sooner to her too: fire wins floor 30 in 26 seconds, water in 44.
 - Between heroes nothing changed.
 - Not checked: a person. The ninja still kills twice as many as the middle.
@@ -76,14 +83,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A banned player kept playing until the next login, and a new or former game master too kept the old powers. Now the server looks every five seconds. The banned one is told and gone, for the others the server at once does, or no longer does, what they ask.
 - A script was banned while it played: gone after 3.5 seconds, before it was still there after 12. A new game master sees the tools at the next login.
 
-## 2026-12-28: One question at a time
-
-- A script could put a question on somebody's screen five times a second for as long as it liked, by asking two players in turn or by making its team anew. Now who asked a player to trade, team up or marry, and heard no yes, can ask the same player the same again after 30 seconds. Friends who trade several times in a row wait for nothing.
-- A script did so for ten seconds. The one it pestered saw 50 trade requests and 50 invitations before, and one of each now. Two friends then traded twice at once.
-- Not checked: marriage, a hundred accounts that ask once each.
-
 ## Older
 
+- 2026-12-28: Who asked a player to trade, team up or marry and heard no yes can ask the same player again only after 30 seconds.
 - 2026-12-28: Only a white name is innocent: striking a red or black one costs nothing, and guards go for black names on sight.
 - 2026-12-28: A hero stays in the world until 10 seconds after a blow between it and another hero, and comes back as it left, poison and all.
 - 2026-12-28: A jump costs its whole time in the air, so a script can no longer cross the land three times as fast.

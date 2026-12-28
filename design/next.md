@@ -46,11 +46,13 @@ Known so far: the arrivals (`crates/client/src/air.rs`) last from 1.35 seconds (
 
 Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them were only somewhere to start. For each, first say what the player should feel (how long a fight between equals lasts, how many mistakes one may make, how often something good falls, how far the next goal is). Then find the numbers that give it: work them out, let scripted heroes fight many times, and change them until the measurement fits the feeling. Write the feeling on the page beside the number, so that the next agent can judge both. Do it again after the skills change.
 
-A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 102 were played with trojan, archer and fire taoist, one to three times each: with their skills all live through 35 seconds, except a fire taoist of 42 at the fire spirits, who fell twice of two. The archer ends nearly dead at 62 and 77. The other classes, kings and bosses are not measured.
+A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 102 were played with trojan, archer and fire taoist, one to three times each: with their skills all live through 35 seconds, except a fire taoist of 42 at the fire spirits, who fell twice of two. The archer ends nearly dead at 62 and 77. 
 
 Duels are measured too (`systems/fighting.md`). Left there: the archer, whom fire taoist and pirate beat in 5 to 6 seconds.
 
-Every class of level 7 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute from level 47 on: ninja 77-95, pirate, monk and trojan 43-53, fire taoist 34-46, warrior 32, archer 26-34, water taoist 22-28. Left: the ninja is twice the middle, and warrior and archer are slow while young too (20-26 up to level 12, others 34-64). The archer that stands still falls at 22: play one that keeps her distance, and look whether she needs help.
+Every class of level 7 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute from level 47 on: ninja 77-95, warrior, pirate, monk and trojan 43-53, fire taoist 34-46, archer 26-34, water taoist 22-28. Left: the ninja is twice the middle, and the archer is the slowest while young (20-25 up to level 12, others 34-64) and has the least life. The one that stands still falls at 22: play one that keeps her distance, and look whether she needs help.
+
+Every class was played against 14 bosses and 2 kings of its level, alone (`systems/monsters.md`). Left: the archer lost to 5 of 16, the trojan to 7, mostly where a mark lies about the boss for seconds, the two taoists need 60 to 100 seconds. Look at them with a person at the keys. Elites, aides and plain ones above the bandits still have no trick of their own: [grounds-MAP].
 
 ## 7. Pages before work (creative) [pages-TOPIC]
 
@@ -78,7 +80,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Each class alone, hunting | 2026-12-28 |
 | Each class against each | 2026-12-28, by scripts that stand still |
 | The tree and subclasses | 2026-12-28 |
-| Monsters, kings and bosses | never |
+| Monsters, kings and bosses | 2026-12-28 |
 | Death, PK, guards and jail | 2026-12-28 |
 | The arena | 2026-12-28 |
 | Team invitations | 2026-12-28 |

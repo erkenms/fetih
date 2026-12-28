@@ -6,16 +6,32 @@ A camp should feel like a fight with a player: you read it, you move, you choose
 
 ## Now
 
-They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. Only marked blows can be dodged. Every messenger has its lightning; the bandits also have nets.
+They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. Only marked blows can be dodged. Every messenger has its lightning, the bandits also have nets, and every boss and king has two marked blows of its own.
 
 - **Marked blows** can be given to any kind in `data/monsters.toml`, as a circle, ring, line or fan, that also stuns, slows, pushes, pulls or poisons, once or some times in the same place. "Two kinds of blow" and "Keep it fair" below hold for all of them. The monster stands still until its blow has struck. Kill, stun or throw it first, and the blow is called off.
 - A mark is darkened ground with a rim like embers. A wave runs out in it from its source and reaches the rim when the blow strikes; then the ground flares and dust rises, or lightning falls. One that strikes again sends its wave again. Its rim shows weakly over all that stands on it, so a tree can't hide it.
 
 - **The bandits' trick is a net.** The aide or the elite throws it in a line of 12 paces, about 900 ms after it shows, and it holds for 2 seconds whoever stands there. That is long enough for the lightning. The elite also swings a fan that hurts much and throws back.
+- **Bosses and kings** mark a blow about every 4 seconds. One hit costs about a quarter of a life, their plain blows little, and they reach 3 paces, kings 2. Who never leaves the mark dies in 10 to 50 seconds, in every class; who dodges wins alone at their level, in half a minute to a minute and a half. Each kind has its trick:
+
+| Kind | First mark | Second mark |
+|---|---|---|
+| Birds (the rooster only the first) | A line of 12 paces that throws you | A circle |
+| Ghosts | A cold ring that slows | A circle |
+| Snakes | Poison that lies on the ground for 3 seconds | A line it spits |
+| Bandits, robbers | A net in a line that holds | A fan that throws you |
+| Elves, ratlings, fire spirits | Fire that lies for 4 seconds | A ring |
+| Apes | A leap on where you stood | A wide fan that throws you |
+| Sand monsters | A ring that pulls you to them | A wide fan, just after |
+| Hill and rock monsters | A ring: stand close or far | A circle |
+| Blade ghosts | A long line | A short fan |
+| Birdmen, hawks | A gust that pushes you far | A line |
+| Bats | A circle that strikes 3 times | A ring that slows |
+
 - A monster swings every 1.5 seconds, steps one cell each half second and gives up 20 cells from home.
 - It sees 15-22 cells ahead, less to its sides and behind, and hears a fight or a jump farther. People and apes attack quickly, birds watch long.
 - A messenger marks a circle of 2 cells under you every 3 seconds, shown for 900 ms. The bolt also sends one more monster after the hero. Six fallen aides bring their king.
-- From level 37 up, plain ones, messengers, aides and elites have 1.8 times the original's life and half its bite. The bandits have 2.6 times: in a camp a longer fight is good, but on the crowded grounds it wakes pack after pack. Lightning, kings and bosses kept their strength.
+- From level 37 up, plain ones, messengers, aides and elites have 1.8 times the original's life and half its bite. The bandits have 2.6 times: in a camp a longer fight is good, but on the crowded grounds it wakes pack after pack. Lightning, kings and bosses kept their life; the bosses up to level 45 have less of it than the original's, or a young hero could not win.
 - A kill gives its `exp` as experience: up to the bandits as much as its life, above them nearly the same for every kind. A monster more than 5 levels below the hero gives a tenth less for each level more, and at least a tenth. A king pays 10,000 to 22,000 for a single kill of the day. The highest monsters, of level 102, pay all heroes in full. It also gives 10 silver for each of its levels. From level 42 on, 1 kill in 600 drops a meteor. A hero of level 40 or more is paid for only so many kills a day: "The hunting pool" in `game.md`.
 
 ## Want
