@@ -85,9 +85,9 @@ impl Strike {
     }
 }
 
-/// How loud a sound is where it's loudest in its first seconds, within 1 of a real meter's LUFS
-/// (EBU R 128), played on two speakers.
-fn loudness(source: impl Source) -> f32 {
+/// How loud a sound is where it's loudest in its first seconds, near a real meter's LUFS
+/// (EBU R 128) played on two speakers, and how many tenths of a second in that is.
+fn loudness(source: impl Source) -> (f32, u64) {
     let (channels, rate) = (source.channels().get().into(), source.sample_rate().get());
     // The ear hears little of the deep and more of the high.
     let ease = |hz: f32| 1. - (-std::f32::consts::TAU * hz / rate as f32).exp();
@@ -102,17 +102,20 @@ fn loudness(source: impl Source) -> f32 {
         *mid += high * (s - *mid);
         tenths[i / tenth] += (s + 0.6 * (s - *mid)).powi(2);
     }
-    let most = (tenths.windows(4)).fold(0., |most: f32, w| most.max(w.iter().sum()));
+    let sums = tenths.windows(4).map(|w| w.iter().sum::<f32>());
+    let (most, at) =
+        (sums.zip(0..)).fold((0., 0), |most, sum| if sum.0 > most.0 { sum } else { most });
     // Both speakers' power together; a single channel comes from both.
-    10. * (2. * most / (4 * tenth) as f32).max(1e-9).log10() - 0.6
+    let loud = 10. * (2. * most / (4 * tenth) as f32).max(1e-9).log10() - 0.6;
+    (loud, at)
 }
 
 pub fn gain_of(decibels: f32) -> f32 {
     10f32.powf(decibels / 20.)
 }
 
-/// A sound's file, and how loud it is.
-type Sample = (Arc<[u8]>, f32);
+/// A sound's file, and its `loudness`.
+type Sample = (Arc<[u8]>, (f32, u64));
 
 pub struct Sound {
     sink: Option<MixerDeviceSink>,
@@ -233,13 +236,14 @@ impl Sound {
             .clone()
     }
 
-    /// Loops the wind in `path` as hard as it blows, 0 to 1, `height` loud at 1.
+    /// Loops the wind in `path` as hard as it blows, 0 to 1, `height` loud at 1. The recordings
+    /// begin softly, so it comes in just before their loudest part.
     pub fn wind(&mut self, vfs: &Vfs, path: &'static str, height: f32, strength: f32) {
         if strength <= 0.0 || self.sink.is_none() {
             self.wind = None;
             return;
         }
-        let Some((bytes, loud)) = self.sample(vfs, path) else {
+        let Some((bytes, (loud, at))) = self.sample(vfs, path) else {
             return;
         };
         let volume = self.effects_gain * strength * gain_of(height - loud);
@@ -248,6 +252,8 @@ impl Sound {
         {
             player.set_volume(volume);
         } else if let Ok(source) = Decoder::new_looped(Cursor::new(bytes)) {
+            let start = std::time::Duration::from_millis((at * 100).saturating_sub(300));
+            let source = source.skip_duration(start);
             self.wind = self.player(source, volume).map(|p| (path, p));
         }
     }
@@ -277,7 +283,7 @@ impl Sound {
         if self.sink.is_none() {
             return;
         }
-        let Some((bytes, loud)) = self.sample(vfs, path) else {
+        let Some((bytes, (loud, _))) = self.sample(vfs, path) else {
             return;
         };
         let gain = gain.min(gain_of(LOUDEST - loud)) * share;

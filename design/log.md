@@ -4,9 +4,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-28: No sound shouts, and no arrival makes you wait
 
-- A pirate's EagleEye played 18 decibels louder than a trojan's FastBlade, over three times as loud to the ear, and Bird Island's birds were 23 louder than Desert City's sand. About 15 sounds had been set by ear and all others played as they were recorded. Now the game measures each sound and none passes the loudest of those set by ear. The five arrivals have the same loudness.
+- A pirate's EagleEye played 18 decibels louder than a trojan's FastBlade, over three times as loud to the ear, and Bird Island's birds were 23 louder than Desert City's sand. About 15 sounds had been set by ear and all others played as they were recorded. Now the game measures each sound and none passes the loudest of those set by ear. The five arrivals are within 2 decibels of each other, by calculation.
 - Phoenix Castle, Bird Island and Ape City took 1.5 to 1.9 seconds to show their ground, against 1.1 in Twin City. They now take 1.1 to 1.3. The pictures are the same, only quicker.
-- A city's name flashed for a moment over the place left behind, and in Ape City never came back. It now comes up once the new ground is there.
+- A city's name flashed for a moment over the place left behind, and in Ape City never came back. It now comes up once the new ground is there, and also after a scroll within one map, where it often did not.
 - Compared frames of the three changed arrivals before and after. The game's measure agrees with a real meter within 1.5 decibels on sounds of half a second and more, but for two monsters' cries that it takes for up to 3.4 louder. Nobody has listened to it, and no fight was heard.
 
 ## 2026-12-28: Name the dye and firework shelves

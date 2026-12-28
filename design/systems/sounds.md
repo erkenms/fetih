@@ -17,7 +17,7 @@ What a player hears, and what a scroll shows on landing in a city.
 
 What others cast is heard at a quarter of that. A new sound needs no number of its own, unless it should be quieter than the ceiling.
 
-**Arrivals.** A city scroll shows a flight; portals and guides do not. Each has one loud voice, at the ceiling. The hero can move all the while. When the new ground lies open, the city's name comes up.
+**Arrivals.** A city scroll shows a flight; portals and guides do not. Each has one loud voice, within 2 decibels of the ceiling. The winds are recorded with a soft beginning, so they come in just before their loudest part. The hero can move all the while. When the last of it has passed, the city's name comes up, also after a flight within one map.
 
 | City | What passes | Voice | Ground lies open after |
 |---|---|---|---|
@@ -25,7 +25,7 @@ What others cast is heard at a quarter of that. A new sound needs no number of i
 | Desert City | Sand | The sand | 1.0 s |
 | Phoenix Castle | Leaves in the sun | Wind | 1.1 s |
 | Bird Island | Cloud and feathers | Birds | 1.2 s |
-| Ape City | The ground breaks over a void | Its rumble | 1.3 s |
+| Ape City | The ground breaks over a void | Its rumble | 1.3 s, and the cracks close by 1.8 |
 
 ## Want
 

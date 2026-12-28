@@ -4396,6 +4396,8 @@ impl Game {
 
     /// The hero has flown in on a scroll: in a gust, on a map that has one.
     fn arrive(&mut self, now: f64) {
+        // Its name comes up again, also for who flies within one map.
+        self.region_title.set_map(self.world.id);
         let map = self.world.id.get();
         let gust = if map.leaves {
             Some(air::Gust::Leaves)
