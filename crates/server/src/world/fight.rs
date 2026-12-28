@@ -1726,6 +1726,11 @@ impl World {
                 };
                 let lasts = f64::from(secs.min(300)) * 1000.0;
                 let scale = self.players[&by].gifts().buff_scale();
+                // FlyingKick's shield washes nothing off.
+                if skill == AZURE_SHIELD && self.players[&by].known(AZURE_SHIELD).is_some() {
+                    self.player(id).fight.cleanse();
+                    self.put_out(id);
+                }
                 let st = &mut self.player(id).fight.status;
                 if skill == AZURE_SHIELD {
                     st.shield(share, now + lasts * scale, by == id, now);
@@ -3484,7 +3489,7 @@ impl World {
                 p.fight.cleanse();
                 p.fight.status.shield(rank.power, now + step, true, now);
             }
-            _ if id == PRAY => st.give_buff(PRAY, 0, now + step),
+            _ if id == PRAY => st.give_buff(PRAY, 0, now + step * scale),
             STATUS if id == INVISIBILITY => st.invisible_until = now + step,
             SHIELD_BLOCK => st.shield_block = Some((rank.power, now + step)),
             SERENITY => {
@@ -3546,13 +3551,7 @@ impl World {
             STATUS if !hero => return,
             HEAL if hero => SkillImpact::Heal(power),
             SERENITY if hero => SkillImpact::Cleanse,
-            STATUS if id == AZURE_SHIELD => {
-                if let Target::Hero(q) = target {
-                    self.player(q).fight.cleanse();
-                    self.put_out(q);
-                }
-                SkillImpact::Buff { share: power, secs }
-            }
+            STATUS if id == AZURE_SHIELD => SkillImpact::Buff { share: power, secs },
             _ if id == PRAY => SkillImpact::Buff { share: 0, secs },
             STATUS if buffs(id) => SkillImpact::Buff {
                 share: buff_share(rank),

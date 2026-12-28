@@ -49,15 +49,15 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 |---|---|---|---|
 | W | HealingRain | Rain falls up to 9 paces away and lies there for 6 seconds, 5 paces each way. She and her teammates in it recover 50-170 HP each second. | 14-10 s |
 | E | Tide | Ride a wave up to 8 paces. It strikes all enemies in its way and carries them off. M-Attack: +150-330. She and the teammates it meets recover 180-620 HP. Its way stays wet for 6 seconds, 3 paces to each side. | 15-11 s |
-| R | Pray | Revives a fallen character within 12 paces. On one who still stands, herself too, it waits 8 seconds: the blow that would kill leaves a quarter of the life. | 120-60 s |
+| R | Pray | Revives a fallen character within 12 paces. On one who still stands, herself too, it waits 8 seconds: the blow that would kill leaves a quarter of the life. All see a green ring on who is so guarded. | 120-60 s |
 | D | Cure | Restores 500-1500 HP to her or another character within 12 paces. | 18-12 s |
 | F | AzureShield | A shield on her or another character takes 400-1400 damage for 5-9 seconds, and all ailments are washed off. She can cast it while stunned. | 20-14 s |
 
 **Water conducts.** Thunder on an enemy who stands in water of hers, or of her team's, leaps to all others who stand in such water within 10 paces, with 60% of its damage.
 
 - The water does nothing by itself to an enemy, and who steps out of it is dry at once. The other side sees its rim in red.
-- Rain and wave lie apart: a second rain takes the place of the first two.
-- It is gone when she leaves the map.
+- Two rains and one wave of hers can lie at once.
+- It is gone when she dies or leaves the map.
 - In the arena Pray does nothing, on the dead or the living.
 
 ## Want
@@ -88,7 +88,7 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 - **The same water heals her friends and carries her lightning.** So where she lays it is the whole question: under her team, or under the enemy. The numbers are under "Water" above.
 - **Thunder on Q, always.** Cure's last level looks as AdvancedCure did; with a short wait she could never die.
 - **Pray on the living** is her courage when alone.
-- The answer to water: fight on dry ground, and make her choose whom to save.
+- The answer to water: fight on dry ground, make her choose whom to save, and wait out the green ring.
 
 ## Weak
 
@@ -96,7 +96,7 @@ Fire's pictures look old in the wrong way. Tornado and FireofHell still ask litt
 
 A water taoist alone, level 40 in shop gear, against camps of seven bandits, a script at the keys: five of them fall in 30 seconds and one mana potion, where she used to kill none in 40. The leader and his messenger, who never stand close, take her 30 seconds more, and often a second potion. She keeps nearly all her life; fire is about as quick and loses near half. Nobody has seen a person play her.
 
-Pray costs 280 mana and she has 705 at level 40: courage is dear when alone.
+Pray costs 280 mana and she has 705 at level 40: courage is dear when alone. At level 70 her mana still ends before a camp does.
 
 ---
 

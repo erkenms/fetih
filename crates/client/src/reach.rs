@@ -140,7 +140,7 @@ pub struct Standing {
     pub at: Vec2,
     /// How far from it whoever comes near is hit; a wall has none.
     pub radius: Option<i32>,
-    /// Where a wall faces.
+    /// Where a wall faces, or how far from `at` the water of a wave goes on.
     pub toward: Vec2,
     /// The hero's own or a teammate's.
     pub ours: bool,
@@ -691,14 +691,19 @@ pub fn standing(gfx: &mut Gfx, f: &mut Frame, world: &World, all: &[Standing], n
             pen.wall(it.at, it.toward, tone, it.left);
             continue;
         };
-        let ring = circle(it.at, edge(radius));
+        let ends = [it.at, it.at + it.toward];
+        let mut ring = circle(Vec2::ZERO, edge(radius));
+        for c in &mut ring {
+            *c += ends[usize::from(c.dot(it.toward) >= 0.0)];
+        }
+        let middle = it.at + it.toward / 2.0;
         let ink = Ink {
             tone,
             fill: (0.0, 0.0),
             ..COVER
         };
-        pen.figure((it.at, it.at), &ring, ink, |c| {
-            let turn = (c - it.at).to_angle().rem_euclid(TAU) / TAU;
+        pen.figure((middle, it.at), &ring, ink, |c| {
+            let turn = (c - middle).to_angle().rem_euclid(TAU) / TAU;
             if turn <= it.left { 1.0 } else { 0.25 }
         });
     }

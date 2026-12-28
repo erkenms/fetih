@@ -5,8 +5,6 @@ use crate::world::{VIEW, far};
 
 /// How many traps and kegs of a hero may lie at once.
 const MOST_SET: usize = 2;
-/// Tide's water lies in so many rounds along its way.
-const TIDE_ROUNDS: usize = 3;
 /// A trap opens this long after it is set.
 const SNARE_OPENS_MS: f64 = 500.0;
 /// The keg's fuse once lit.
@@ -185,16 +183,14 @@ impl World {
 
     /// Tide `sp` leaves its way wet, as far as it carries them it meets.
     pub(super) fn leave_water(&mut self, sp: &Spell, rank: &data::Rank, now: f64) {
-        let Some(end) = sp.dest else { return };
-        let way = end.as_vec2() - sp.from;
-        let long = way.length() + TIDE_PUSH as f32;
-        for i in 0..TIDE_ROUNDS {
-            let along = long * i as f32 / (TIDE_ROUNDS - 1) as f32;
-            let at = sp.from + way.normalize_or_zero() * along;
-            let ms = f64::from(rank.times) * 1000.0;
-            let what = (sp.by, TIDE, sp.level);
-            self.place(what, (at.round(), Vec2::ZERO, 0), ms, TIDE_ROUNDS, now);
-        }
+        let (Some(land), Some(p)) = (sp.dest, self.players.get(&sp.by)) else {
+            return;
+        };
+        let (map, way) = (p.hero.map, land.as_vec2() - sp.from);
+        let end = self.walkable_line(map, land, way, TIDE_PUSH).as_vec2();
+        let ms = f64::from(rank.times) * 1000.0;
+        let what = (sp.by, TIDE, sp.level);
+        self.place(what, (sp.from, end - sp.from, 0), ms, 1, now);
     }
 
     /// Heals who stands in rain of their own team's.
@@ -237,7 +233,10 @@ impl World {
                     && (water.by == by || team.is_some() && team == p.team)
                     && (water.map, water.room) == (p.hero.map, p.room())
                     && skill(water.skill).is_some_and(|s| {
-                        geo::within(cell.as_vec2(), water.at, s.ranks[water.level].range)
+                        let (cell, way) = (cell.as_vec2(), water.toward);
+                        let along = (cell - water.at).dot(way) / way.length_squared().max(1.0);
+                        let at = water.at + way * along.clamp(0.0, 1.0);
+                        geo::within(cell, at, s.ranks[water.level].range)
                     })
             })
     }

@@ -315,7 +315,7 @@ about = "Strike all enemies within {range} paces of a spot. M-Attack: +{power}."
 
 [azure_shield]
 name = "AzureShield"
-about = "A shield on you or another character takes {power} damage for {secs} seconds. It also clears poison, stun and all other ailments."
+about = "A shield on you or another character takes {power} damage for {secs} seconds. It also clears poison, stun and all other ailments, and can be cast while stunned."
 
 [bless]
 name = "Bless"
@@ -335,7 +335,7 @@ about = "Causes targets in an area to dismount if their mount's Lineage is lower
 
 [healing_rain]
 name = "HealingRain"
-about = "Rain falls up to {distance} paces away and lies there for {times} seconds, {range} paces wide each way. You and your teammates in it recover {power} HP each second. Thunder on an enemy in the water leaps to all others in it."
+about = "Rain falls up to {distance} paces away and lies there for {times} seconds, {range} paces each way. You and your teammates in it recover {power} HP each second. Thunder on an enemy in the water leaps to all others in it."
 
 [lightning]
 name = "Lightning"

@@ -1153,6 +1153,8 @@ pub struct Effects {
     pub barrier: bool,
     pub dared: bool,
     pub debt: bool,
+    /// Pray waits on it.
+    pub warded: bool,
     pub clone: bool,
     pub shackled: bool,
     pub protected: bool,
@@ -1181,6 +1183,7 @@ impl Effects {
             barrier: st.barrier(now).is_some(),
             dared: st.dared.is_some_and(|(.., until)| now < until),
             debt: st.buff(BLOOD_DEBT, now).is_some(),
+            warded: st.buff(PRAY, now).is_some(),
             clone: st.buff(SHADOW_CLONE, now).is_some(),
             shackled: st.shackled(now),
             protected: now < st.protected_until,

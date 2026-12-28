@@ -2006,6 +2006,17 @@ impl Game {
                 self.ui.refuse("soul_held");
                 return false;
             }
+            // Meant for the fallen beside the pointer, not for herself.
+            const NEAR: f32 = 160.0;
+            let meant = |p: Vec2, x: &online::Peer| {
+                x.hero.dead() && (self.ui.teammate(x.id) || x.hero.pos.distance(p) < NEAR)
+            };
+            if self.unit_at(p, |u| matches!(u, Unit::Hero | Unit::Peer(_))).is_none()
+                && self.online.peers.iter().any(|x| meant(p, x))
+            {
+                self.ui.refuse("need_target");
+                return false;
+            }
         }
         if id == skill::SHADOW_STEP && self.step_back(now) {
             return true;
@@ -7228,6 +7239,7 @@ fn draw_status(
         (effects.barrier, "sscs_htsd_cyc"),
         (effects.dared, "halo_jin_cyc"),
         (effects.debt, "halo_huo_cyc"),
+        (effects.warded, "halo_mu_cyc"),
         (effects.shackled, "wssfs_cyc"),
         (effects.prays, "LuckDiffuse"),
         (effects.blessed, "LuckAbsorb"),
@@ -7254,7 +7266,7 @@ fn draw_water(placed: &[Placed], world: &World, gfx: &mut Gfx, f: &mut Frame, no
         let left = f64::from(rank.times) - age;
         let strength = (age / 0.4).min(left / 0.8).clamp(0.0, 1.0) as f32;
         let drift = Vec2::new(0.03, 0.017) * (now / 1000.0) as f32;
-        let middle = it.cell.as_vec2();
+        let middle = it.cell.as_vec2() + it.toward / 2.0;
         let vertex = |at: Vec2, alpha: f32| {
             let pos = world.point_at(at);
             gfx::Vertex {
@@ -7271,8 +7283,9 @@ fn draw_water(placed: &[Placed], world: &World, gfx: &mut Gfx, f: &mut Frame, no
             // Its edge laps in and out.
             let lap = 1.0 + 0.03 * (turn * 5.0 + (now / 700.0) as f32).sin();
             let out = Vec2::from_angle(turn) * radius * lap;
-            verts.push(vertex(middle + out * 0.8, 0.42));
-            verts.push(vertex(middle + out, 0.0));
+            let end = middle + it.toward / 2.0 * if out.dot(it.toward) < 0.0 { -1.0 } else { 1.0 };
+            verts.push(vertex(end + out * 0.8, 0.42));
+            verts.push(vertex(end + out, 0.0));
             let (a, b) = (1 + i * 2, 1 + (i + 1) % SIDES * 2);
             tris.extend([0, a, b, a, a + 1, b + 1, a, b + 1, b]);
         }

@@ -5,6 +5,7 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 ## For the owner
 
 - Play the thief in Tiger Cave a few times (the Mount Officer in Phoenix Castle leads there). Is it fun? Only a person can say, and the two other caves wait for it.
+- At the next release, push the assets and tick the pack: Pray's green ring (`halo_mu_cyc/3.dds`) is new in it.
 
 ## 1. The skills, class by class (creative) [skills-CLASS]
 

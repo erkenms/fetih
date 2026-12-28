@@ -10,7 +10,8 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Alone she felled no bandit in 40 seconds before. Now five of seven in 30, nearly unhurt. HealingRain cost 200 of her 705 mana, the price of a rare spell; as the spell she lives by it costs 90.
 - The old rain's pink sparks flew far outside the water and hid where it lay, so they are gone. The water is AzureShield's own surface.
 - Two heroes in a duel: Thunder on one took 262, and 157 from the other beside it in the rain.
-- Not checked: a person, a whole team, a fight between teams, levels above 40.
+- The review found that a Pray which missed the fallen friend was spent on herself, two minutes long. Now it is refused. It also found that nobody could see the ward: a green ring now shows it. And Tide's water was three plates in a chain; now it is one long pool.
+- Not checked: a person, a whole team, a fight between teams, a match in the arena. At level 70 mana still runs out before a camp does.
 
 ## 2026-12-28: Phoenix Castle, and the ways to all grounds
 
