@@ -8949,6 +8949,8 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 "talk" => {
                     let called = |n: &online::Npc| {
                         n.name == text
+                            || n.key.as_deref().and_then(|k| data::get().npc(k))
+                                .is_some_and(|npc| npc.name == text)
                             || n.id.to_string() == text
                             || n.booth.is_some_and(|b| format!("booth_{b}") == text)
                     };
