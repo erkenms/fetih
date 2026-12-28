@@ -1074,6 +1074,7 @@ levels = 10
 mana = { base = 5, step = 3 }
 power = { base = 25, step = 20 }
 distance = [9, 10, 10, 11, 11, 12, 12, 13, 13, 14]
+monsters = 200
 percent = 100
 intone = 250
 lead = 66

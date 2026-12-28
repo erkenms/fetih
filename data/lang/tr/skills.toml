@@ -266,7 +266,7 @@ about = "Pasif. Tokmakla: vuruşların %{percent} şansla düşmanı {secs} sani
 
 [thunder]
 name = "Yıldırım"
-about = "{distance} adıma kadar uzaktaki bir düşmanı çarparsın. B-Saldırı: +{power}."
+about = "{distance} adıma kadar uzaktaki bir düşmanı çarparsın. B-Saldırı: +{power}. Canavarlara iki kat vurur; bununla ölen her canavar MP'nin %10'unu geri verir."
 
 [cure]
 name = "Şifa"

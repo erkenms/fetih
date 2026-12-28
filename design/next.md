@@ -23,7 +23,7 @@ All classes have their six keys. Left:
 
 - No class uses T any more. Take its slot off the skill bar and out of the settings.
 - The pirate's Q on an enemy within 2 paces is a thrust of the rapier: the same damage and chain, but it looks and sounds like steel (`classes/pirate.md`).
-- Ninja, trojan and fire taoist kill an equal who stands still in 6 to 7 seconds, too quick by the page (`systems/fighting.md`). Find in each the one thing that does it: the ninja's fog alone takes 53% of a life in two casts, the fire taoist's Thunder 100% in 12 seconds from 13 paces away. Change it against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
+- Ninja and fire taoist are the quickest against heroes (`systems/fighting.md`): the ninja's fog alone takes 40% of a life in two casts. Change such a thing against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
 - Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew.
 
 ## 3. The other grounds (creative, one agent for each map) [grounds-MAP]
@@ -50,7 +50,7 @@ A script that measures the road: a hero in shop gear, with the points and the ma
 
 Duels are measured too (`systems/fighting.md`). Left there: the archer, whom fire taoist and pirate beat in 5 to 6 seconds.
 
-Since the tree has half the points, every class of level 7 to 102 was played against three plain monsters at a time, with skills and passives: 20 to 90 kills a minute, but the two taoists only 4 to 30, with nothing but Thunder. The archer that stands still falls at 22: play one that keeps her distance, and look whether she needs help.
+Every class of level 7 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute from level 47 on: ninja 77-95, pirate, monk and trojan 43-53, fire taoist 34-46, warrior 32, archer 26-34, water taoist 22-28. Left: the ninja is twice the middle, and warrior and archer are slow while young too (20-26 up to level 12, others 34-64). The archer that stands still falls at 22: play one that keeps her distance, and look whether she needs help.
 
 ## 7. Pages before work (creative) [pages-TOPIC]
 
@@ -75,7 +75,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | The market and booths | 2026-12-28 |
 | Shops and prices | 2026-12-28 |
 | Gear, looks and garments | never |
-| Each class alone, hunting | never |
+| Each class alone, hunting | 2026-12-28 |
 | Each class against each | 2026-12-28, by scripts that stand still |
 | The tree and subclasses | 2026-12-28 |
 | Monsters, kings and bosses | never |

@@ -50,6 +50,8 @@ const STUN_MS: f64 = 1500.0;
 const SLOW_MS: f64 = 3000.0;
 /// How long a hit, given or taken, keeps a hero in the fight.
 const FIGHT_MS: f64 = 10_000.0;
+/// Percent of its caster's mana that a monster gives back which Thunder strikes down.
+const THUNDER_GIVES: u32 = 10;
 /// Percent that heroes take off each other's blows, so a duel leaves time to answer.
 const AMONG_HEROES: u32 = 25;
 /// Once held by a skill, none may hold it again until this long after.
@@ -3704,7 +3706,11 @@ impl World {
                         let share = rank.on_monsters.filter(|_| !hero).unwrap_or(share);
                         self.blow(by, share, target, now)
                     }
-                    _ => self.magic_blow(by, power, target),
+                    _ => {
+                        let more = rank.on_monsters.filter(|_| !hero).unwrap_or(100);
+                        let damage = self.magic_blow(by, power, target);
+                        scaled(damage, f64::from(more) / 100.0)
+                    }
                 },
                 sp.swing_scale,
             )),
@@ -3744,6 +3750,12 @@ impl World {
                 self.drop_knife(by, cell, now);
             }
             if id == THUNDER {
+                if matches!(target, Target::Monster(_))
+                    && !self.alive(target)
+                    && let Some(p) = self.players.get_mut(&by).filter(|p| !p.dead())
+                {
+                    p.restore(0, p.stats().max_mp * THUNDER_GIVES / 100);
+                }
                 self.conduct(by, target, damage, now);
             }
             if !matches!(id, LIGHTNING | SOUL_BURST | ECHO) {

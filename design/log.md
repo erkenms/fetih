@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The taoist keeps up
+
+- A young taoist had mana for ten spells, then stood there and struck with her sword. She killed 14 to 28 monsters a minute, where others killed 34 to 97, and the water taoist stayed at 10 for life. Now Thunder is twice as strong against monsters, and one that dies by it gives back 10% of her mana. So a good last blow keeps her going.
+- Played with scripts, 40 seconds each, against three plain monsters of the hero's level, before and after. Level 7: 14, now 38. Level 22: 26, now 56. Level 32: 8, now 25. Fire of 47: 26, now 46. Water of 62: 10, now 23. The tower's floors fall sooner to her too: fire wins floor 30 in 26 seconds, water in 44.
+- Between heroes nothing changed.
+- Not checked: a person. The ninja still kills twice as many as the middle.
+
 ## 2026-12-28: A duel leaves time to answer
 
 - Ninja, trojan and fire taoist killed an equal who stood still in 6 to 7 seconds. That is no time to see what comes and answer it. Now heroes take a quarter off each other's blows and spells: the quickest classes need 7 to 9 seconds, warrior and monk 12. Monsters and hunting are as before.
@@ -75,16 +82,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A script did so for ten seconds. The one it pestered saw 50 trade requests and 50 invitations before, and one of each now. Two friends then traded twice at once.
 - Not checked: marriage, a hundred accounts that ask once each.
 
-## 2026-12-28: A red name is fair game, and guards know a black one
-
-- Everybody begins in Capture, the mode that strikes blue, red and black names. But whoever struck a red one with it turned blue, earned 10 points for the kill and had the guards after them. Now only a white name is innocent. Who killed three may be hunted by everybody, at no cost.
-- Black names walked through the city gates, for guards went only for blue ones. The page said otherwise. Now guards go for a black name on sight, and it wakes in jail.
-- A newcomer is safe in Twin City as before. An old player finds the guards they remember. A killer must think before the tenth kill of an evening: the portals between the maps have guards too.
-- Played before and after: a trojan of 90 in Capture killed a red name; the name turned blue and got 10 points, now nothing. A white, a red and a black name of 70 stood by the road guards of Phoenix Castle for 21 seconds: the black one is in jail after 4 seconds, before it was let be. The two others stayed unhurt.
-- Not checked: a black name that fights the guards, a person.
-
 ## Older
 
+- 2026-12-28: Only a white name is innocent: striking a red or black one costs nothing, and guards go for black names on sight.
 - 2026-12-28: A hero stays in the world until 10 seconds after a blow between it and another hero, and comes back as it left, poison and all.
 - 2026-12-28: A jump costs its whole time in the air, so a script can no longer cross the land three times as fast.
 - 2026-12-28: The trojan plays with six keys; BloodDebt gives back 20% of the lost life for each enemy struck, up to 50-90%, and SpiritHealing is gone.

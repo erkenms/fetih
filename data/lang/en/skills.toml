@@ -267,7 +267,7 @@ about = "Passive. With a hammer: your blows have a {percent}% chance to stun the
 
 [thunder]
 name = "Thunder"
-about = "Strike an enemy up to {distance} paces away. M-Attack: +{power}."
+about = "Strike an enemy up to {distance} paces away. M-Attack: +{power}. Twice as strong against monsters, and one that dies by it gives you back 10% of your MP."
 
 [cure]
 name = "Cure"
