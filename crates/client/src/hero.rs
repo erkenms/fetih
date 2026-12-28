@@ -2067,15 +2067,20 @@ impl Hero {
         self.replan(world);
     }
 
-    /// Finds another way to where it is going, from where it is.
+    /// Finds another way to where it is going, from where it is: back to its route past those near.
     fn replan(&mut self, world: &World) {
         self.searched = None;
         if self.planned.is_some() {
             self.goal = self.goal.or(self.planned);
         } else if let Some(&end) = self.route.back() {
-            self.route = world
-                .travel(self.aloft, self.pos, end, &self.among())
-                .into();
+            let past = |&p: &Vec2| world::cells_between(self.pos, p) > world::NEAR as f32 * 1.5;
+            let back = self.route.iter().position(past);
+            let (to, rest) = match back {
+                Some(i) => (self.route[i], self.route.split_off(i + 1)),
+                None => (end, VecDeque::new()),
+            };
+            self.route = world.travel(self.aloft, self.pos, to, &self.among()).into();
+            self.route.extend(rest);
         }
     }
 

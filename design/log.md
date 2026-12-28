@@ -6,9 +6,10 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 - We looked at Ape City as a hero of 47 to 62: the six keepers, the big map, the lists, the shops and the ways. The shops sell gear from level 45 to 75, right for its grounds, and all stands where it should.
 - The road from Twin City was the fault. Pathfinding took the shortest line, through 34 packs. A trojan of 47 came to the city with 772 to 800 of 990 life without ever stopping. Now every way in the game goes round what the packs see, where that is not much longer: here 12 packs, none nearer than 17 cells, for a quarter more cells. He arrives unhurt, on foot and on a steed.
-- A hero thrown off his way by a blow forgot it and took the straight line. Now he goes round again.
-- One strong macaque stood at the only bridge to the city. It stands in the woods now.
-- Tried also in Phoenix Castle, Desert City and Twin City: nobody lost life. Not checked: the ways between the narrow walls of Mystic Castle and Bird Island, and a person.
+- A hero thrown off his way by a blow forgot it and took the straight line. Now he looks for a way round again. A rider who had to pass somebody forgot it too: the review found that, and now he comes back to his way behind them.
+- One strong macaque stood at the only bridge to the city. It stands with the others to the south now.
+- Tried also in Phoenix Castle, Desert City and Twin City: nobody lost life. The review reckoned 772 ways: from the doors of Desert City they meet 0.5 packs in place of 8.8, and the longest detour is 1.8 times the old way. In Mystic Castle there is no room to go round, so nothing changed: its camps must leave it.
+- Not checked: Bird Island in play, and a person.
 
 ## 2026-12-28: Twenty steps on: the evening after level 40
 

@@ -130,8 +130,7 @@ impl Game {
             return false;
         }
         trip.ordered = now;
-        let way =
-            way.unwrap_or_else(|| self.world.way(false, cell, &[end], 0, &watched(here)));
+        let way = way.unwrap_or_else(|| self.world.way(false, cell, &[end], 0, &watched(here)));
         // A steed gallops; on foot, jumping is the fastest.
         if self.hero.mounted {
             self.hero.run_along(self.world.ride(self.hero.pos, &way));

@@ -22,7 +22,7 @@ pub const GAP: f32 = 0.9;
 /// How wide of a role a planned way keeps: a little more than `GAP`, so walking it never rubs.
 const CLEARANCE: f32 = 0.95;
 /// Searches keep off the roles this near the hero, in cells; those farther will have moved on.
-const NEAR: i32 = 12;
+pub const NEAR: i32 = 12;
 /// What a way through a hero or NPC costs a search, as so many straight steps (10 each): it goes
 /// round them when it can.
 const THROUGH: i32 = 120;
@@ -704,8 +704,8 @@ impl World {
         })
     }
 
-    /// The cells of `bodies` within `NEAR` of `around` a search keeps off: true for a monster's,
-    /// which it can't pass, false for a hero's or an NPC's, which it can at a cost.
+    /// The cells of `bodies` within `NEAR` of `around` a search keeps off, and at what cost:
+    /// a monster's it can't pass, a hero's or an NPC's it can.
     fn held<'a>(
         &self,
         around: IVec2,
@@ -713,7 +713,8 @@ impl World {
     ) -> impl Iterator<Item = (IVec2, i32)> + 'a {
         bodies.iter().filter_map(move |b| {
             let c = b.at.round().as_ivec2();
-            ((c - around).abs().max_element() <= NEAR).then_some((c, if b.soft { THROUGH } else { i32::MAX }))
+            let toll = if b.soft { THROUGH } else { i32::MAX };
+            ((c - around).abs().max_element() <= NEAR).then_some((c, toll))
         })
     }
 
