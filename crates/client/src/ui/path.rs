@@ -169,8 +169,10 @@ fn groups(map: MapId) -> Vec<Group> {
             }
         })
         .collect();
-    // Where no portal leads but somebody here takes heroes.
-    for npc in data.npcs.iter().filter(|n| n.place.map == map) {
+    // Where no portal leads but somebody here takes heroes. The market's sends each back to the
+    // city it came from, which only the server knows.
+    let here = |n: &&data::Npc| n.place.map == map && n.key != "market_controller";
+    for npc in data.npcs.iter().filter(here) {
         if let Some(Job::Teleports(t)) = &npc.job {
             let away = t.destinations.iter().filter(|(_, to)| to.map != map);
             places.extend(away.map(|(_, to)| row(&to.map.get().name, Spot::Npc(&npc.key))));
