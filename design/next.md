@@ -30,7 +30,7 @@ Each class page now says under "Want" how the class should play, with its six ke
 
 ## 3. The other grounds (creative, one agent for each map) [grounds-MAP]
 
-As the bandits' ground in `systems/camps.md`: look at the land, place camps, give the kind its trick, play the test with `fight` and write its table. One of: the rest of Phoenix Castle, Twin City, Ape City, Desert City, Bird Island, Mystic Castle. Leave a free way through: Pathfinding goes round packs only where there is room. Read the bandits' camps as an example of quality, not as a mould: another kind is another fight. The ratlings and fire spirits come first.
+As the bandits', ratlings' and fire spirits' grounds in `systems/camps.md`: look at the land, place camps, give the kind its trick, play the test with `fight` and write its table. One of: Phoenix Castle's winged snakes, Twin City, Ape City, Desert City, Bird Island, Mystic Castle. Leave a free way through: Pathfinding goes round packs only where there is room. Read the existing camps as an example of quality, not as a mould: another kind is another fight.
 
 The trojan is twice as quick in a camp as the archer and three times as quick as the taoist: see [numbers] and the class pages.
 

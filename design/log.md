@@ -2,6 +2,15 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Ratlings and fire spirits gather in camps and leave burning ground
+
+- Replaced 188 scattered ratling and fire spirit packs across Phoenix Castle with 20 landmark camps (10 ratling camps from `east_glade` through the autumn wood to `overrun_village`; 10 fire spirit camps across the southern wooden bridge from `bridge_glade` to `elf_corner`), all at least 40 free cells apart (44+ cells across all 33 Phoenix Castle camps) with the central meadow and southern bridge left clear.
+- Gave both kinds lingering multi-pulse fire marks (`times = 3..4`, burning once a second): ratling aides lay an 8-pace burning trail, Fire Rats add a 2-pace melee ember circle, eidolon aides scorch a 5-pace cone ahead, Fire Spirit Elites ignite a 2-to-6-pace burning ring beside the cone, and Rat King, Blue Elf, Eidolon King and Elf King carry matching fire blows. Raised camp life (~2.6x original) and softened plain melee bite (`38-42` / `42-46`) while keeping `exp` untouched.
+- Proved in headless live runs: Pathfinding from Phoenix Castle reaches `east_glade` (`[377, 265]`) and crosses the southern bridge to `bridge_glade` (`[646, 670]`) at 100% life. Across all 9 non-boss camps of each ground in shop gear with no potions, Trojan cleared 9/9 ratlings (7.1-22.5 s, 22-93% life) and 9/9 fire spirits (6.6-23.9 s, 39-99% life), Fire Taoist cleared 7/9 ratlings (7.1-24.1 s, 66-100% life) and 7/9 fire spirits (12.5-28.3 s, 50-96% life) — fixing the old fire taoist deaths at 42 — and Archer cleared 2/9 and 1/9 (2 fell per ground; the rest still fighting at 42 s under the `fight` script's close-range bow penalty). Plain blows alone died in 4.2-7.4 s in every class.
+- Verified painted-map placements (`phoenix_bigmap`, `east_glade`, `overrun_village`, `bridge_glade`, `twin_ponds`, `elf_corner`) and live burning marks (Scorching Trail, Cinder Cone, Ring of Fire).
+- The independent review verified all 20 camps' spacing and walkability, inspected headless screenshots and multi-pulse fire frames (8-pace burning line and simultaneous burning ring + fan), confirmed unhurt Pathfinding to both grounds, and ran live fights (including a real rank-1 level-37 taoist with `Thunder` and `Pervade` clearing `east_glade` in 26.5 s with 27% life left).
+- Not checked in live play: killing `blue_elf`, `elf_king`, `rat_king`, or `eidolon_king` to zero life; archer kiting at 8+ paces; a person.
+
 ## 2026-12-28: The trojan heals from BloodDebt and plays on six keys
 
 - BloodDebt now pays back part of the remembered HP as healing when it bursts: 20% of the HP lost during its 4 seconds for each enemy struck within 5 paces, up to the skill's share (50-90%). Paid among a camp it saves him; paid with nobody in range it deals nothing and heals nothing.
@@ -66,16 +75,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The reviewer filled all five places too. In a separate round the first invitation expired despite a repeat, and the friend invited seven seconds later could still join.
 - Marriage proposals and a crowded town remain unchecked in play.
 
-## 2026-12-28: Desert City and Mystic Castle
-
-- Desert City holds up. Its keepers stand at fitting places and open the right windows, and heroes of 67 to 82 walked to its four grounds and to the castle's door unhurt.
-- Mystic Castle had no way on. Robbers stood in every hall and on every stair of its first two houses, and a trojan of 102 whom Pathfinding led to the tomb bats died among them. Now they camp in the side rooms, 76 of them in place of 109, and the halls between stay free. He arrives with all his life.
-- The robbers of level 97 were called "Bandit", as those of 32, in both languages. Now "Robber". In Turkish the hill monsters' leaders had another name than their people.
-- Played in the moved camps at 97, 35 seconds each: trojan 11 and 8 kills with 21 and 33% life left, archer 7 and 6 with 11 and 72%, fire taoist 4 with 74%. One trojan who began between two camps died; those packs stand farther apart now.
-- The review walked it with three classes, there and back, all unhurt; before, trojan and archer both died. It felled enough aides to bring the robber king. The two western rooms are the hardest: their camps stand near each other.
-- Not checked: the robber king's fight to its end, the bats' five houses, a person.
-
 ## Older
+
+- 2026-12-28: Desert City held up; Mystic Castle's robbers moved into side-room camps (76 from 109) so heroes walk the halls unhurt, and level-97 bandits became "Robber".
 
 - 2026-12-28: The ninja plays on six keys (T empty), PoisonStar is gone, and ShadowStep comes out behind enemies to open a wound on her next Q before stepping back to her shadow.
 - 2026-12-28: The first thirty tower floors opened at level 40, three a day. Every tenth floor gives +10 life and +1 attack. A loss lets you try again after six seconds.

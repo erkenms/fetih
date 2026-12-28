@@ -6,16 +6,20 @@ A camp should feel like a fight with a player: you read it, you move, you choose
 
 ## Now
 
-They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. Only marked blows can be dodged. Every messenger has its lightning; the bandits also have nets.
+They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. Only marked blows can be dodged. Every messenger has its lightning; the bandits have nets, and the ratlings and fire spirits leave fire burning on the ground.
 
 - **Marked blows** can be given to any kind in `data/monsters.toml`, as a circle, ring, line or fan, that also stuns, slows, pushes, pulls or poisons, once or some times in the same place. "Two kinds of blow" and "Keep it fair" below hold for all of them. The monster stands still until its blow has struck. Kill, stun or throw it first, and the blow is called off.
 - A mark is darkened ground with a rim like embers. A wave runs out in it from its source and reaches the rim when the blow strikes; then the ground flares and dust rises, or lightning falls. One that strikes again sends its wave again. Its rim shows weakly over all that stands on it, so a tree can't hide it.
 
 - **The bandits' trick is a net.** The aide or the elite throws it in a line of 12 paces, about 900 ms after it shows, and it holds for 2 seconds whoever stands there. That is long enough for the lightning. The elite also swings a fan that hurts much and throws back.
+- **The ratlings' and fire spirits' trick is lingering fire.** After 900-1050 ms the ground ignites and burns three or four times, a second apart, shrinking safe space:
+  - Ratling aides lay an 8-pace burning line; Fire Rats add a burning 2-pace circle under melee foes.
+  - Eidolon aides scorch a 5-pace burning fan in front of them; Fire Spirit Elites ignite a burning ring (2 to 6 paces: dive inside or stay outside) alongside the fan.
+  - Rat King, Blue Elf, Eidolon King and Elf King carry matching multi-pulse fire blows.
 - A monster swings every 1.5 seconds, steps one cell each half second and gives up 20 cells from home.
 - It sees 15-22 cells ahead, less to its sides and behind, and hears a fight or a jump farther. People and apes attack quickly, birds watch long.
 - A messenger marks a circle of 2 cells under you every 3 seconds, shown for 900 ms. The bolt also sends one more monster after the hero. Six fallen aides bring their king.
-- From level 37 up, plain ones, messengers, aides and elites have 1.8 times the original's life and half its bite. The bandits have 2.6 times: in a camp a longer fight is good, but on the crowded grounds it wakes pack after pack. Lightning, kings and bosses kept their strength.
+- From level 37 up, plain ones, messengers, aides and elites have 1.8 times the original's life and half its bite. Bandits, ratlings and fire spirits (now in camps) have ~2.6 times life and softer plain blows (`attack` 38-42 on ratlings, 42-46 on fire spirits) while keeping their `exp` untouched; camp messengers carry `harm = 450-500` lightning alongside the camp's trick. Kings and bosses kept their strength.
 - A kill gives its `exp` as experience: up to the bandits as much as its life, above them nearly the same for every kind. A monster more than 5 levels below the hero gives a tenth less for each level more, and at least a tenth. A king pays 10,000 to 22,000 for a single kill of the day. The highest monsters, of level 102, pay all heroes in full. It also gives 10 silver for each of its levels. From level 42 on, 1 kill in 600 drops a meteor. A hero of level 40 or more is paid for only so many kills a day: "The hunting pool" in `game.md`.
 
 ## Want
