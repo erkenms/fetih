@@ -243,6 +243,8 @@ pub(super) struct Fighter {
     pub aloft: Option<(u32, f64)>,
     /// It is in a fight until then: hit, or hitting, of late.
     pub fights_until: f64,
+    /// And in one with another hero until then, where that is a crime.
+    pub duels_until: f64,
     /// It prays for Lucky Time as long as it holds its pose.
     pub praying: bool,
     /// Its player held Ctrl for its last blow or spell: guards are fair game to it.
@@ -319,11 +321,31 @@ impl Fighter {
             jumped_at: f64::NEG_INFINITY,
             aloft: None,
             fights_until: 0.0,
+            duels_until: 0.0,
             praying: false,
             guards: false,
             regen_at: now,
             sent: None,
         }
+    }
+
+    /// Its hero, gone since `left`, comes back: what it cast and what holds it went on
+    /// meanwhile, but its luck, its steed and what gnaws at it stood still.
+    pub(super) fn back(&mut self, left: f64, now: f64) {
+        let st = &mut self.status;
+        st.luck = rules::status::Luck::new(st.luck.left(left), now);
+        st.mounted = false;
+        for next in [
+            st.poison.as_mut().map(|p| &mut p.next),
+            self.bleed.as_mut().map(|b| &mut b.next),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            *next += now - left;
+        }
+        (self.vigor_at, self.regen_at, self.praying) = (now, now, false);
+        (self.sent, self.visible) = (None, net::Effects::default());
     }
 
     /// Settles potion ticks due by `now`, distributing remainders so the scaled total is exact.
@@ -1477,6 +1499,10 @@ impl World {
         }
         let innocent = p.infamy(now).innocent();
         p.fight.fights_until = now + FIGHT_MS;
+        let duels = !p.lawless() && matches!(by, Target::Hero(by) if by != id);
+        if duels {
+            p.fight.duels_until = now + FIGHT_MS;
+        }
         let dealt = damage.min(p.hero.hp);
         p.hero.hp = p.hero.hp.saturating_sub(damage);
         p.dirty = true;
@@ -1491,6 +1517,9 @@ impl World {
             && let Some(by) = self.players.get_mut(&by)
         {
             by.fight.fights_until = now + FIGHT_MS;
+            if duels {
+                by.fight.duels_until = now + FIGHT_MS;
+            }
         }
         let struck = Down::Struck {
             id,

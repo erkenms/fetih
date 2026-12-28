@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Pulling the plug saves nobody
+
+- Whoever was losing to another hero could pull the plug and be gone. A black name escaped jail so. Now a hero stays in the world until 10 seconds after the last blow between it and another hero, as a blue name already stayed until it faded. Fights with monsters, in the arena and in jail let go at once.
+- A new connection also washed off poison, stuns and bleeding, and made the next blow ready. Now a hero comes back as it left: what was cast on it went on, and poison bites from where it stopped. Its own buffs stay too, so a short break of the line no longer costs an honest player the ultimate.
+- Played before and after with two ninjas and trojans of level 80. A poisoned trojan signed in again: the poison was gone, now it is still there. A black name was struck to a third of its life and cut its line: a second later nobody saw it, now it was killed and woke in jail.
+- Not checked: a real client's way back in, a person.
+
 ## 2026-12-28: Nobody jumps faster than a player
 
 - A changed client could jump three times as fast as ours: the server asked only 0.4 seconds for a jump that takes a player 1.3. In a fight nobody could hit or catch such a cheat. Now a jump costs its whole time in the air. A dash that breaks one off gives the rest back.

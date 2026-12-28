@@ -18,6 +18,8 @@ A kill of an innocent gives 10 points, 5 for a pirate. A city guard gives 5. A p
 
 Twin City and some other places are peaceful: nobody can be hurt there. The arena and the jail count no points.
 
+**Pulling the plug** saves nobody. A hero whose player goes stays in the world while its name is blue, and for 10 seconds after a blow between it and another hero.
+
 **Death costs the dead nothing.**
 
 ## Want

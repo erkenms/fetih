@@ -763,6 +763,12 @@ impl Player {
         }
     }
 
+    /// Whether it is flashing or fought another hero of late: it stays when its client goes, or
+    /// who loses could pull the plug.
+    fn hunted(&self, now: f64) -> bool {
+        now < self.crime_until || now < self.fight.duels_until
+    }
+
     /// Whether it fought or jumped so lately that monsters hear it all round: its next blow or
     /// spell comes a swing after its last.
     fn noisy(&self, now: f64) -> bool {
@@ -834,12 +840,9 @@ pub struct World {
     /// What each account seen since the start can still take from thieves, and the thieves.
     saddles: HashMap<i64, rules::saddle::Saddles>,
     thieves: Vec<u32>,
-    /// Lucky Time left to heroes that went, ms, by name.
-    luck: HashMap<String, f64>,
-    /// The vigor of heroes that went, and whether it had run out, by name.
-    vigor: HashMap<String, (u32, bool)>,
-    /// The cooldowns, blue-name timer and active potion ticks of heroes that went.
-    waits: HashMap<String, (Vec<(u32, f64)>, f64, [Option<(u32, u32, u32, f64)>; 2])>,
+    /// How heroes that went stood in their fights, until when their names are blue, and when
+    /// they went, by name.
+    away: HashMap<String, (fight::Fighter, f64, f64)>,
     player_blocks: Blocks,
     monsters: IdMap<u32, Monster>,
     monster_blocks: Blocks,
@@ -941,9 +944,7 @@ impl World {
             hunted: HashSet::new(),
             saddles: HashMap::new(),
             thieves: Vec::new(),
-            luck: HashMap::new(),
-            vigor: HashMap::new(),
-            waits: HashMap::new(),
+            away: HashMap::new(),
             player_blocks: Blocks::default(),
             monsters: IdMap::default(),
             monster_blocks: Blocks::default(),
@@ -1528,29 +1529,21 @@ impl World {
                 player.hero.skills.push((skill, level));
             }
         }
-        if let Some(&luck) = self.luck.get(&player.hero.name) {
-            player.fight.status.luck = rules::status::Luck::new(luck, self.now());
+        let now = self.now();
+        match self.away.remove(&player.hero.name) {
+            Some((mut fight, crime_until, left)) => {
+                fight.back(left, now);
+                (player.fight, player.crime_until) = (fight, crime_until);
+            }
+            None => player.fight.status.vigor = player.inv().max_vigor().max(rules::gear::BASE_VIGOR),
         }
-        let saved_potions = if let Some((cooldowns, crime_until, potions)) =
-            self.waits.remove(&player.hero.name)
-        {
-            player.fight.status.cooldowns = cooldowns;
-            player.crime_until = crime_until;
-            potions
-        } else {
-            [None; 2]
-        };
-        let rested = (player.inv().max_vigor().max(rules::gear::BASE_VIGOR), false);
-        let vigor = self.vigor.remove(&player.hero.name).unwrap_or(rested);
-        (player.fight.status.vigor, player.fight.status.winded) = vigor;
         // A new or newly risen hero comes in whole.
         if !player.dead() && player.hero.hp == 0 {
             (player.hero.hp, player.hero.mp) = (u32::MAX, u32::MAX);
         }
         player.fit_life();
         if !player.dead() {
-            player.fight.potions = saved_potions;
-            let [hp, mp] = player.fight.tick_potions(self.now());
+            let [hp, mp] = player.fight.tick_potions(now);
             if hp > 0 || mp > 0 {
                 player.restore(hp, mp);
             }
@@ -1593,7 +1586,7 @@ impl World {
         let Some(p) = self.players.get(&conn) else {
             return;
         };
-        if !p.infamy(self.now()).crime {
+        if !p.hunted(self.now()) {
             self.depart(conn);
             return;
         }
@@ -1608,7 +1601,7 @@ impl World {
         Self::close_npc(&self.npcs, p);
         p.editing = false;
         p.disconnect();
-        eprintln!("{} disconnected while flashing", p.hero.name);
+        eprintln!("{} disconnected in a fight", p.hero.name);
     }
 
     fn depart(&mut self, conn: u32) {
@@ -1624,16 +1617,6 @@ impl World {
         self.clear_requests(conn, Ask::Trade);
         let p = &self.players[&conn];
         eprintln!("{} left", p.hero.name);
-        let luck = p.fight.status.luck.left(self.now());
-        self.luck.insert(p.hero.name.clone(), luck);
-        let vigor = (p.fight.status.vigor, p.fight.status.winded);
-        self.vigor.insert(p.hero.name.clone(), vigor);
-        let waits = (
-            p.fight.status.cooldowns.clone(),
-            p.crime_until,
-            p.fight.potions,
-        );
-        self.waits.insert(p.hero.name.clone(), waits);
         if let Err(e) = self.db.save(&p.hero) {
             eprintln!("saving {}: {e:#}", p.hero.name);
         }
@@ -1642,6 +1625,8 @@ impl World {
         self.player_blocks.remove(conn, p.hero.map, p.cell());
         self.clear_room(p.hero.map);
         p.disconnect();
+        let away = (p.fight, p.crime_until, self.now());
+        self.away.insert(p.hero.name, away);
         for q in p.heroes {
             if let Some(q) = self.players.get_mut(&q) {
                 q.heroes.remove(&conn);
@@ -1674,9 +1659,7 @@ impl World {
         }
         for name in &names {
             eprintln!("{name} is deleted");
-            self.luck.remove(name);
-            self.vigor.remove(name);
-            self.waits.remove(name);
+            self.away.remove(name);
             self.arena.forget(name);
             for id in self.heroes_where(|p| p.hero.spouse.as_ref() == Some(name)) {
                 self.wed(id, None);
@@ -1871,7 +1854,7 @@ impl World {
 
     fn tick(&mut self, now: f64) {
         self.fight_tick(now);
-        for id in self.heroes_where(|p| !p.online() && !p.infamy(now).crime) {
+        for id in self.heroes_where(|p| !p.online() && !p.hunted(now)) {
             self.depart(id);
         }
         self.tick_broadcasts(now);
