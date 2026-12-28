@@ -81,7 +81,8 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Death, PK, guards and jail | never |
 | The arena | never |
 | Team invitations | 2026-12-28 |
-| Team hunting, marriage, gifts, nobility | never |
+| Marriage | 2026-12-28 |
+| Team hunting, gifts, nobility | never |
 | Steeds | 2026-12-28 |
 | Windows, buttons and keys | never |
 | Arrivals and effects | never |

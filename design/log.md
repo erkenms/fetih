@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: A second proposal waits
+
+- A new hero can read the name before answering. Old friends and busy couples can trust Yes even at a crowded Matchmaker. Even a rich hero pays three meteors to undo a mistake. Repeating a proposal or asking to join the same team again cannot extend the 30 seconds.
+- In Desert City, Reed proposed first, then Rain. Before, Rain replaced Reed on Rose’s screen. Now Reed stayed. Rose declined, then accepted, and the saved spouses were Rose and Rain.
+- Not checked in play: blocked names or a proposal arriving during a trade.
+
 ## 2026-12-28: Invite the whole team
 
 - A new hero has time to read the invitation. An old friend can gather the usual five before an evening hunt without waiting for each reply. Even a full-grown hero has four places to fill, so the leader gets four invitations at once. Sending the same one twice cannot keep a prompt open past 30 seconds.
@@ -95,20 +101,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A trojan's experience is as before: about 230 a second then; reckoned with 10 seconds of walk between camps, 250 now.
 - Not checked: a person, a team, two hours of rounds, the road from 32 to 37, other classes, the chief with a team.
 
-## 2026-12-28: The monk throws his enemies
-
-- The monk now plays by where his enemies stand. One he kicks flies into the nearest behind it: both are hurt, and all it strikes lie for a second. An enemy he has just thrown takes a third more from his next blow.
-- FlyingKick is on E and comes back sooner (10 seconds, before 14), CripplingPalm on D, WhirlwindKick on F. T is empty.
-- Serenity frees the team near him too, and keeps ailments off for 3 seconds. Old players loved his auras.
-- SoulShackle has no key: while hunting it did nothing. Now a hero that a monk fells waits 26 to 42 seconds to rise, not 23.
-- First the body flew straight on and met nobody, for monsters stand in a ring. Now it finds the nearest behind it. Of six kicks at a bandit camp four struck one or two others; in two nobody stood there.
-- One round of keys at the bandits, level 40, life filled by hand, nine times each: before, 13 kills in all and three deaths; now 19 and none. The spread is wide (1 to 4), so this is a hint, not proof. With more time both clear the camp of six.
-- The review found that his pull no longer stunned heroes, his only sure hold in a duel. It does again. It also found bodies that struck through a wall, and struck flying archers.
-- Tried between heroes: the throw, the shackle, the shield, a team that Serenity kept free. An old monk's points come back where his tree no longer joins.
-- Not checked: a duel in which the other answers, a body beside a wall or a flying archer, the arena, a whole team hunting, a person.
-
 ## Older
 
+- 2026-12-28: The monk kicks one enemy into others, frees nearby teammates with Serenity and shackles fallen heroes automatically.
 - 2026-12-28: Pathfinding leads to the keepers for Market, Arena and Jail. Tiger Cave has its own name and counts thieves before greeting the hero.
 - 2026-12-28: The fire taoist plays with six keys, and Volcano feeds flames that the other spells eat; what belongs to the young is given back at the promotion, and all ultimates of a hero wait together.
 - 2026-12-28: Three thieves a day hide in Tiger Cave with stolen saddles, one for each account; a chase of half a minute gives a steed worth 10 lineage, a second reason to come tomorrow.

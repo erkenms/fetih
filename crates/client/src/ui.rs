@@ -2329,7 +2329,7 @@ pub struct Ui {
     team_settings: bool,
     team_rules: net::TeamRules,
     team_requests: Vec<TeamRequest>,
-    marry_request: Option<(u32, String)>,
+    marry_requests: Vec<(u32, String)>,
     /// When the hero last struck, cast or was struck.
     pub fought_at: f64,
     trade_requests: Vec<(u32, String)>,
@@ -2662,7 +2662,7 @@ impl Ui {
             team_settings: false,
             team_rules: net::TeamRules::default(),
             team_requests: Vec::new(),
-            marry_request: None,
+            marry_requests: Vec::new(),
             fought_at: f64::NEG_INFINITY,
             trade_requests: Vec::new(),
             asked: None,
@@ -4005,7 +4005,7 @@ impl Ui {
         let losing = self.losing.as_ref().map(|&(slot, ..)| (0, slot as u32));
         losing
             .or_else(|| self.dyeing.as_ref().map(|&(slot, _)| (4, slot as u32)))
-            .or_else(|| self.marry_request.as_ref().map(|r| (1, r.0)))
+            .or_else(|| self.marry_requests.first().map(|r| (1, r.0)))
             .or_else(|| self.trade_requests.first().map(|r| (2, r.0)))
             .or_else(|| self.team_requests.first().map(|r| (3, r.id)))
     }
@@ -5467,7 +5467,8 @@ impl Ui {
         if self.pm.is_blacklisted(&name) {
             return;
         }
-        self.marry_request = Some((from, name));
+        self.marry_request_gone(from);
+        self.marry_requests.push((from, name));
         self.calls = self.calls.or(Some(UserAttentionType::Informational));
     }
 
@@ -5484,7 +5485,7 @@ impl Ui {
     }
 
     pub fn marry_request_gone(&mut self, from: u32) {
-        self.marry_request.take_if(|(id, _)| *id == from);
+        self.marry_requests.retain(|&(id, _)| id != from);
     }
 
     fn team_is_leader(&self) -> bool {
@@ -5627,7 +5628,7 @@ impl Ui {
             Some((stack_name(*stack), ask))
         } else if let Some((_, stack)) = &self.dyeing {
             Some((stack_name(*stack), "ask_dye"))
-        } else if let Some((_, name)) = &self.marry_request {
+        } else if let Some((_, name)) = self.marry_requests.first() {
             Some((name.clone(), "marry_request"))
         } else if let Some((_, name)) = self.trade_requests.first() {
             Some((name.clone(), "trade_request"))
@@ -8096,7 +8097,8 @@ impl Ui {
                     if yes {
                         self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));
                     }
-                } else if let Some((id, _)) = self.marry_request.take() {
+                } else if !self.marry_requests.is_empty() {
+                    let (id, _) = self.marry_requests.remove(0);
                     self.marry_acts.push((id, yes));
                 } else if !self.trade_requests.is_empty() {
                     let (id, _) = self.trade_requests.remove(0);

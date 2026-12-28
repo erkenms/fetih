@@ -3473,11 +3473,11 @@ impl World {
 
     /// Hero `from` asks `to` something: `request`, which stands for a while.
     fn ask(&mut self, from: u32, to: u32, ask: Ask, npc: Option<u32>, request: Down) {
+        if self.players[&from].asks(ask, to).is_some() {
+            return;
+        }
         if matches!(request, Down::TeamRequest { invite: true, .. }) {
             let leader = &self.players[&from];
-            if leader.asks(ask, to).is_some() {
-                return;
-            }
             if leader.requests[ask as usize].len() >= TEAM_SIZE - 1 {
                 leader.notice("team_invites_pending");
                 return;
