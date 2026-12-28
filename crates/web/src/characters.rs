@@ -73,7 +73,7 @@ pub fn rankings(c: &Connection, data: &Data, query: &str) -> Result<Value> {
         }
         count += 1;
     }
-    let filters = |n: usize| {
+    let filters = |by_tower: bool, n: usize| {
         let mut link = form_urlencoded::Serializer::new(String::new());
         if by_tower {
             link.append_pair("by", "tower");
@@ -83,11 +83,18 @@ pub fn rankings(c: &Connection, data: &Data, query: &str) -> Result<Value> {
             .append_pair("page", &n.to_string())
             .finish()
     };
-    let link = |n| format!("/rankings?{}", filters(n));
+    let link = |n| format!("/rankings?{}", filters(by_tower, n));
+    // Each order keeps what was searched.
+    let order = |tower| match (search.is_empty() && class.is_empty(), tower) {
+        (true, false) => "/rankings".to_string(),
+        (true, true) => "/rankings?by=tower".to_string(),
+        _ => format!("/rankings?{}", filters(tower, 1)),
+    };
     Ok(context! {
         classes, class, search, by_tower, ranks, count, page,
-        filters => (page > 1 || by_tower || !search.is_empty() || !class.is_empty()).then(|| filters(page)),
+        filters => (page > 1 || by_tower || !search.is_empty() || !class.is_empty()).then(|| filters(by_tower, page)),
         pages => count.div_ceil(PAGE),
+        by_level => order(false), tower => order(true),
         prev => link(page - 1), next => link(page.saturating_add(1)),
     })
 }

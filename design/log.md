@@ -4,8 +4,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-29: The website ranks the tower too
 
-- "I am on floor 39" could be said only inside the game: the website ranked levels alone, and a level says how long one has played, not how well. The rankings now have a second order, by the highest floor, and show both numbers for everybody. Who has won no floor has a dash, and is not in the tower's order.
+- "I am on floor 39" could be said only inside the game: the website ranked levels alone, and a level says how long one has played, not how well. The rankings now have a second order, by the highest floor, and the table shows both numbers. Who has won no floor has a dash, and is not in the tower's order.
 - Looked at both orders with eight heroes, in English and Turkish, at 1280 pixels and at a phone's width; searched and filtered by class within the tower's order. The other pages were only looked at.
+- The TowerKeeper's list of the highest left moderators out, and the website counts them. Now both do.
 
 ## 2026-12-29: Ten floors on the ice, and twins that fall only together
 

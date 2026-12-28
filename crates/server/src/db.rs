@@ -638,7 +638,7 @@ impl Db {
     pub fn highest(&self) -> Result<Vec<(String, u32)>> {
         let mut heroes = self.0.prepare_cached(
             "SELECT h.name, h.tower FROM hero h JOIN account a ON h.account = a.id
-             WHERE h.tower > 0 AND a.role BETWEEN 1 AND 2
+             WHERE h.tower > 0 AND a.role BETWEEN 1 AND 3
              ORDER BY h.tower DESC, h.tower_at LIMIT 10",
         )?;
         let heroes = heroes.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;

@@ -4,8 +4,8 @@
 {% block content %}
 {% call box(title, "rank") %}
 <div class="boards">
-  <a href="/rankings"{% if not board.by_tower %} aria-current="page"{% endif %}>{{ t.level }}</a>
-  <a href="/rankings?by=tower"{% if board.by_tower %} aria-current="page"{% endif %}>{{ t.tower }}</a>
+  <a href="{{ board.by_level }}"{% if not board.by_tower %} aria-current="page"{% endif %}>{{ t.level }}</a>
+  <a href="{{ board.tower }}"{% if board.by_tower %} aria-current="page"{% endif %}>{{ t.tower }}</a>
 </div>
 <form class="filters" action="/rankings">
   {% if board.by_tower %}<input type="hidden" name="by" value="tower">{% endif %}
