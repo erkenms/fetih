@@ -1550,6 +1550,8 @@ fn shop_category(id: u32) -> ShopTab {
         Some(Gear::Steed | Gear::Crop) => "shop_mount",
         _ => match item {
             Some(i) if i.teleport.is_some() => "shop_scroll",
+            Some(i) if i.firework.is_some() => "shop_fireworks",
+            _ if rules::hero::Look::dye_color(id).is_some() => "shop_dyes",
             Some(i) if i.hp > 0 => "shop_hp",
             Some(i) if i.mp > 0 => "shop_mp",
             _ => "shop_other",

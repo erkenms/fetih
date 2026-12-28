@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Name the dye and firework shelves
+
+- Two tabs called Others now say what they sell, Hair Dye or Fireworks. The Bird Island storekeeper no longer sells RicePaper. No quest takes it and there is no action for it. Existing copies stay in bags.
+- Counted seven dyes at each of five shops and two fireworks at the market. Compared the Bird Island and market windows before and after. Did not use a firework.
+
 ## 2026-12-28: Try hair dye before buying
 
 - The barber already showed a style on the hero. Storekeepers now let each shopper see a color the same way, without buying a bottle first. The preview is local. A dye already being confirmed wins over a bottle under the pointer.
@@ -53,14 +58,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Joined with "Every boss has a trick": the four keep their burning marks and what a mark takes, but mark a third less often, strike 40% weaker by hand and reach 2 to 3 paces, as all bosses do. With 99 points for the tree, scripts of all classes won 27 of 32 camp fights on flat ground and 41 of 64 against the four. In the table of `camps.md` heroes still had 200 points.
 - Not checked in live play: killing `blue_elf`, `elf_king`, `rat_king`, or `eidolon_king` to zero life; archer kiting at 8+ paces; a person.
 
-## 2026-12-28: No necklace for nothing
-
-- The CrystalNecklace of level 45 cost 23,000 silver and did nothing more than the one of 37. Necklaces now give a little more defense, and each one that a shop sells is better than the last.
-- All 1,700 pieces were read as the game reads them: each class finds each piece in a shop at most 22 levels apart up to 121, none is weaker than the one before it, and all have their names in both languages. Two bracelets, of 115 and 117, are still equal.
-- Not checked: how anything looks when worn.
-
 ## Older
 
+- 2026-12-28: Necklaces now gain defense with each upgrade. Two bracelets at 115 and 117 still give the same benefit.
 - 2026-12-28: Kings and bosses show two attacks before they hit. A marked hit costs roughly a tenth to a quarter of a life.
 - 2026-12-28: Thunder hits monsters twice as hard and a kill with it gives back 10% mana.
 - 2026-12-28: Heroes deal a quarter less damage to each other. A potion restores at most 30% of life in PvP.
