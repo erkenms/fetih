@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Bird Island, and field bosses' experience
+
+- Bird Island holds up. All six keepers (Conductress, Pharmacist, Blacksmith, Armorer, Storekeeper, Warehouseman) stand in fitting places and open the right windows, the big map and Pathfinding lists read cleanly in English and Turkish, and heroes walked between the Twin City portal, Bird Island city, Birdman ground (87) and HawkKing ground (92) unhurt.
+- `hawk_king_elite` was the only elite monster whose name did not match its base kind ("Hawk" / "Doğan" beside "HawkKing" / "DoğanKral"). It is now "HawkKing" / "DoğanKral" in both languages.
+- Bird Island's field bosses (`bird_king` at 52,832 and `silver_hawk` at 55,152) — and all other field bosses from level 3 to 95 — still paid their full life as experience for one kill of the daily pool, up to 2.5 times a summoned king (`bat_king` was already 22,000). All field bosses now sit on the same scale as the summoned kings (`2,500` at level 3 up to `20,700` at level 95).
+- The review verified `hawk_king_elite` in English and Turkish, all six keepers, both Bird Island bosses, and portal/hunting paths unhurt, and caught the five Twin City field bosses (level 3 to 25) that still had `exp = life` (now aligned too).
+- Not checked: fighting Birdmen and HawkKings in level-appropriate shop gear across all classes, a person.
+
 ## 2026-12-28: The warrior parries with ShieldBlock and gathers with Challenge
 
 - ShieldBlock is now a timed parry: any blow in its first half second is stopped whole. Against a monster's marked blow or a hero's skill, Dash comes off cooldown at once, lights up in brass, and stuns its target for 2 seconds; a plain blow is stopped without empowering Dash. Waiting past the half second lets skills land normally.
@@ -83,19 +91,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Still so: a fire taoist of 42 falls among the fire spirits, and archers end nearly dead at 62 and 77.
 - Not done: a new hero's 40 minutes were not played again. Not checked: kings, the water taoist with her new mana, the four other classes, two hours of rounds, a person.
 
-## 2026-12-28: The water taoist's water lies on the ground
-
-- HealingRain falls on a place and stays 6 seconds. Tide leaves its way wet. Friends in the rain heal; Thunder on an enemy in either leaps to all others in it, with 60% of its damage. So she asks of each cast: under my friends, or under them?
-- Her keys: Thunder Q, HealingRain W, Tide E, Pray R, Cure D, AzureShield F. T is empty. AdvancedCure went into Cure, Dispel into AzureShield; Pervade and Invisibility are left behind at 40, as fire leaves them.
-- Pray on one who still stands waits 8 seconds and turns the killing blow: a blow of 147 on 120 life left her 221.
-- Alone she felled no bandit in 40 seconds before. Now five of seven in 30, nearly unhurt. HealingRain cost 200 of her 705 mana, the price of a rare spell; as the spell she lives by it costs 90.
-- The old rain's pink sparks flew far outside the water and hid where it lay, so they are gone. The water is AzureShield's own surface.
-- Two heroes in a duel: Thunder on one took 262, and 157 from the other beside it in the rain.
-- The review found that a Pray which missed the fallen friend was spent on herself, two minutes long. Now it is refused. It also found that nobody could see the ward: a green ring now shows it. And Tide's water was three plates in a chain; now it is one long pool.
-- Not checked: a person, a whole team, a fight between teams, a match in the arena. At level 70 mana still runs out before a camp does.
-
 ## Older
 
+- 2026-12-28: The water taoist's HealingRain and Tide leave water on the ground that conducts Thunder (60%) and heals friends; Pray wards the living, keys are Q/W/E/R/D/F with T empty.
 - 2026-12-28: Phoenix Castle holds up; Pathfinding now stops 30 cells before hostile grounds (12 for shy animals) so idle heroes arrive unhurt.
 - 2026-12-28: Thirteen bandit camps by the black lake replaced 238 scattered bandits. Leaders cast nets before lightning and the camp returns 90 seconds after the last falls.
 - 2026-12-28: The monk kicks one enemy into others, frees nearby teammates with Serenity and shackles fallen heroes automatically.

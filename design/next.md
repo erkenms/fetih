@@ -70,7 +70,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Phoenix Castle, its city and keepers | 2026-12-28 |
 | Ape City | 2026-12-28 |
 | Desert City and Mystic Castle | 2026-12-28 |
-| Bird Island | never |
+| Bird Island | 2026-12-28 |
 | Face-to-face trade requests | 2026-12-28 |
 | The market and booths | never |
 | Shops and prices | never |
