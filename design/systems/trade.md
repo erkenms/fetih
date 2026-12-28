@@ -2,7 +2,7 @@
 
 ## Now
 
-**Silver comes** from kills (10 for each level of the monster, so 900 at level 90) and from what a shop buys back, at a third of its price.
+**Silver comes** from kills (10 for each level of the monster, so 900 at level 90) and from what a shop buys back, at a third, for gear from level 10 on a twentieth, of its price.
 
 **Silver goes** to gear, potions, steeds, broadcasts, more room in the warehouse (100,000 a tab) and donations.
 

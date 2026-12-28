@@ -23,7 +23,7 @@ All classes have their six keys. Left:
 
 - No class uses T any more. Take its slot off the skill bar and out of the settings.
 - The pirate's Q on an enemy within 2 paces is a thrust of the rapier: the same damage and chain, but it looks and sounds like steel (`classes/pirate.md`).
-- Ninja and fire taoist are the quickest against heroes (`systems/fighting.md`): the ninja's fog alone takes 40% of a life in two casts. Change such a thing against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
+- Ninja and fire taoist are the quickest against heroes (`systems/fighting.md`): one cast of the ninja's fog takes near 30% of a life. Change such a thing against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
 - Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew.
 
 ## 3. The other grounds (creative, one agent for each map) [grounds-MAP]
@@ -52,7 +52,7 @@ Duels are measured too (`systems/fighting.md`). Left there: the archer, whom fir
 
 Every class of level 7 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute from level 47 on: ninja 77-95, warrior, pirate, monk and trojan 43-53, fire taoist 34-46, archer 26-34, water taoist 22-28. Left: the ninja is twice the middle, and the archer is the slowest while young (20-25 up to level 12, others 34-64) and has the least life. The one that stands still falls at 22: play one that keeps her distance, and look whether she needs help.
 
-Every class was played against 14 bosses and 2 kings of its level, alone (`systems/monsters.md`). Left: the archer lost to 5 of 16, the trojan to 8, mostly where a mark lies about the boss for seconds, the two taoists need 60 to 100 seconds. Look at them with a person at the keys. Elites, aides and plain ones above the bandits still have no trick of their own: [grounds-MAP].
+Every class was played against 14 bosses and 2 kings of its level, alone (`systems/monsters.md`). They win 111 of 128. Left: archer and trojan lose or run out of time in 3 or 4 of 16, mostly where a mark lies about the boss for seconds, and the two taoists need 50 to 100 seconds from level 20 on. Look at them with a person at the keys. Elites, aides and plain ones above the bandits still have no trick of their own: [grounds-MAP].
 
 ## 7. Pages before work (creative) [pages-TOPIC]
 

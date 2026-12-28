@@ -980,6 +980,7 @@ arena_after_fight = "You are still in a fight. You go to the arena after 10 seco
 arena_you_away = "The match is off: you were still in another fight. You lose no points this time, but the next time today you lose the match."
 arena_late = "You lose the match: you were in another fight again."
 arena_you_struck = "The match is off: somebody was still attacking you. You go to the end of the queue."
+arena_struck_out = "You were attacked again when your match came, so you are out of the queue. You can sign up again in 10 minutes, and you lose no points."
 arena_you_unfit = "The match is off: you couldn't come. You lose no points. Sign up again."
 arena_foe_away = "The match is off: your opponent couldn't come. You keep your place in the queue."
 arena_won = "You win!"

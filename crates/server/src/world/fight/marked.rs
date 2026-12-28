@@ -9,6 +9,10 @@ use crate::world::{VIEW, far};
 const MOST_MARKS: usize = 2;
 /// How long a monster rests after its blow struck.
 const REST_MS: f64 = 600.0;
+/// How far a boss puts a circle, though it strikes only what is near.
+const BOSS_THROWS: i32 = 10;
+/// A hero that flies longer than this yet is not marked: it could not leave the mark in time.
+const LANDS_MS: f64 = 350.0;
 const AGAIN_MS: f64 = 1000.0;
 
 pub(in crate::world) struct Marked {
@@ -35,6 +39,9 @@ impl World {
         }
         let p = &self.players[&hero];
         let to = p.cell();
+        if p.fight.status.flying(now + LANDS_MS) {
+            return false;
+        }
         let marks = self.pending.iter().filter(|(_, what)| {
             matches!(what, Pending::Marked(m) if m.map == map
                 && (m.hero == hero && m.struck == 0
@@ -47,6 +54,7 @@ impl World {
         let ready = kind.blows.iter().zip(&m.blows).position(|(blow, &at)| {
             now >= at
                 && match blow.area {
+                    Area::Circle { .. } if kind.boss => far(from, to) <= BOSS_THROWS,
                     Area::Circle { .. } => far(from, to) <= kind.reach,
                     area => geo::in_area(area, from.as_vec2(), toward, to.as_vec2()),
                 }
@@ -66,6 +74,13 @@ impl World {
         let strikes = now + f64::from(blow.warn);
         let m = self.monster(id);
         m.blows[n] = now + f64::from(blow.every);
+        // Whom a boss's net holds can't dodge, so its next mark waits until that is over.
+        if let (true, Some(Ailment::Stun(secs))) = (kind.boss, blow.does) {
+            let free = strikes + f64::from(secs) * 1000.0;
+            for at in &mut m.blows {
+                *at = at.max(free);
+            }
+        }
         (m.next_swing, m.next_step) = (strikes + REST_MS, strikes + REST_MS);
         m.fought = Some((hero, now + crate::world::sense::FOUGHT_MS));
         if to != from {
