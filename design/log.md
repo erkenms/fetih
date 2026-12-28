@@ -8,7 +8,8 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Mystic Castle had no way on. Robbers stood in every hall and on every stair of its first two houses, and a trojan of 102 whom Pathfinding led to the tomb bats died among them. Now they camp in the side rooms, 76 of them in place of 109, and the halls between stay free. He arrives with all his life.
 - The robbers of level 97 were called "Bandit", as those of 32, in both languages. Now "Robber". In Turkish the hill monsters' leaders had another name than their people.
 - Played in the moved camps at 97, 35 seconds each: trojan 11 and 8 kills with 21 and 33% life left, archer 7 and 6 with 11 and 72%, fire taoist 4 with 74%. One trojan who began between two camps died; those packs stand farther apart now.
-- Not checked: the robber king, the way back out, the bats' five houses, a person.
+- The review walked it with three classes, there and back, all unhurt; before, trojan and archer both died. It felled enough aides to bring the robber king. The two western rooms are the hardest: their camps stand near each other.
+- Not checked: the robber king's fight to its end, the bats' five houses, a person.
 
 ## 2026-12-28: The ninja goes through, and back
 
