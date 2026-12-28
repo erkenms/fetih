@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Ratlings and fire spirits gather in camps and leave burning ground
+
+- Replaced 188 scattered ratling and fire spirit packs across Phoenix Castle with 20 landmark camps (10 ratling camps from `east_glade` through the autumn wood to `overrun_village`; 10 fire spirit camps across the southern wooden bridge from `bridge_glade` to `elf_corner`), all at least 40 free cells apart (44+ cells across all 33 Phoenix Castle camps) with the central meadow and southern bridge left clear.
+- Gave both kinds lingering multi-pulse fire marks (`times = 3..4`, burning once a second): ratling aides lay an 8-pace burning trail, Fire Rats add a 2-pace melee ember circle, eidolon aides scorch a 5-pace cone ahead, Fire Spirit Elites ignite a 2-to-6-pace burning ring beside the cone, and Rat King, Blue Elf, Eidolon King and Elf King carry matching fire blows. Raised camp life (~2.6x original) and softened plain melee bite (`38-42` / `42-46`) while keeping `exp` untouched.
+- Proved in headless live runs: Pathfinding from Phoenix Castle reaches `east_glade` (`[377, 265]`) and crosses the southern bridge to `bridge_glade` (`[646, 670]`) at 100% life. Across all 9 non-boss camps of each ground in shop gear with no potions, Trojan cleared 9/9 ratlings (7.1-22.5 s, 22-93% life) and 9/9 fire spirits (6.6-23.9 s, 39-99% life), Fire Taoist cleared 7/9 ratlings (7.1-24.1 s, 66-100% life) and 7/9 fire spirits (12.5-28.3 s, 50-96% life) — fixing the old fire taoist deaths at 42 — and Archer cleared 2/9 and 1/9 (2 fell per ground; the rest still fighting at 42 s under the `fight` script's close-range bow penalty). Plain blows alone died in 4.2-7.4 s in every class.
+- Verified painted-map placements (`phoenix_bigmap`, `east_glade`, `overrun_village`, `bridge_glade`, `twin_ponds`, `elf_corner`) and live burning marks (Scorching Trail, Cinder Cone, Ring of Fire).
+- The independent review verified all 20 camps' spacing and walkability, inspected headless screenshots and multi-pulse fire frames (8-pace burning line and simultaneous burning ring + fan), confirmed unhurt Pathfinding to both grounds, and ran live fights (including a real rank-1 level-37 taoist with `Thunder` and `Pervade` clearing `east_glade` in 26.5 s with 27% life left).
+- Joined with "Every boss has a trick": the four keep their burning marks and what a mark takes, but mark a third less often, strike 40% weaker by hand and reach 2 to 3 paces, as all bosses do. With 99 points for the tree, scripts of all classes won 27 of 32 camp fights on flat ground and 41 of 64 against the four. In the table of `camps.md` heroes still had 200 points.
+- Not checked in live play: killing `blue_elf`, `elf_king`, `rat_king`, or `eidolon_king` to zero life; archer kiting at 8+ paces; a person.
+
 ## 2026-12-28: No necklace for nothing
 
 - The CrystalNecklace of level 45 cost 23,000 silver and did nothing more than the one of 37. Necklaces now give a little more defense, and each one that a shop sells is better than the last.
@@ -75,17 +85,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A friend of the rival struck the called one every 8 seconds: the match was called off after 30. A team with one member just struck, or dead, stayed out too.
 - Not checked: a whole team fight, how the lines look on the screen, a person.
 
-## 2026-12-28: A tree that asks what you want to be
-
-- A hero had 200 points for its tree, and that was enough for every skill and every way at once. Its blow could grow 30 times, its life 12 times. In shop gear and with its points spent, a hero lost no more than 5% of its life to three monsters of its own level, from level 17 to the last. Now it has 99: 15 at the start, one more with each level until 40, then one with every fifth. All six keys take 30 to 37. The rest is a choice.
-- Heroes who have spent more get all points back at their next login, and a line says so.
-- Performer gave +1,000 attack where a trojan of 120 has 440, Wrangler +1,200 life. Everybody would have joined the one and nobody the others. They give +50 and +240 now, about as much as Martial Artist's chance.
-- Played before and after with every class at eight levels, 40 seconds each: a warrior of 47 killed 47 a minute with 99% of its life left, and now 28 with 89% left. An archer 52 and 99%, now 28 and 64%. The first levels are about as before.
-- All eight classes of level 43 climbed eight floors of the tower. They won before in 11 to 57 seconds and win now in 15 to 74, but the warrior and both taoists needed more than 75 for the monkey king.
-- Not checked: duels with the new points, a person.
-
 ## Older
 
+- 2026-12-28: A hero has 99 points for its tree in place of 200, so it has to choose, and Performer and Wrangler give far less; heroes who had spent more get all back.
 - 2026-12-28: A ban or a new role counts within five seconds, also for a hero that is playing.
 - 2026-12-28: Who asked a player to trade, team up or marry and heard no yes can ask the same player again only after 30 seconds.
 - 2026-12-28: Only a white name is innocent: striking a red or black one costs nothing, and guards go for black names on sight.

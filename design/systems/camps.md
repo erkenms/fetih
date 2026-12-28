@@ -8,7 +8,7 @@ You do not walk through a field of monsters. You attack **a camp**, and the camp
 
 ## Now
 
-**The bandits of Phoenix Castle have camps; all other grounds wait for theirs.** There, about 4,400 monsters stand in packs. The next pack is usually 8 free cells away, but monsters see 15-22 cells and hear 4 more. So the grounds melt together: in Ape City, 277 monsters are linked with less than 20 cells between packs. There is no beginning or end to a fight.
+**The bandits, ratlings and fire spirits of Phoenix Castle have camps; all other grounds wait for theirs.** There, about 4,000 monsters still stand in packs. The next pack is usually 8 free cells away, but monsters see 15-22 cells and hear 4 more. So the grounds melt together: in Ape City, 277 monsters are linked with less than 20 cells between packs. There is no beginning or end to a fight.
 
 Monsters in `data/spawns.toml` that name the same `camp`:
 
@@ -53,6 +53,62 @@ A script plays the test: `fight MS KEYS` steps out of marks 300 ms after it sees
 The others still fought after 42 seconds, with 1 to 3 enemies left.
 
 Who only strikes falls in 8 to 12 seconds, in every class. The taoist is out of mana after five bandits: she needs one mana potion for the rest.
+
+### The ratlings
+
+Ten camps through the autumn wood east of Phoenix Castle to the overrun village, 5 to 8 ratlings each, returning 90 seconds after the last falls (600 for the village boss). The central meadow to the southern bridge stays open. Pathfinding and the big map lead to `east_glade`.
+
+| Camp | Who | Its place |
+|---|---|---|
+| east_glade | Aide, 5 | Open glade east of the city gate; first camp, no messenger |
+| river_bend | Aide, messenger, 5 | Red maples by the upper river bend |
+| maple_hollow | Aide, messenger, 5 | Clearing ringed by crimson and gold maples |
+| crimson_grove | Fire Rat, 4 | Autumn maples west of the bridge road |
+| north_bank | 2 messengers, 5 | High river bank; lightning from two sides |
+| two_pines | Aide, messenger, 5 | Green pines east of the forest pond |
+| burn_trail | 8 | Stony ground in the deeper wood; quick pack, no leader |
+| amber_wood | Fire Rat, messenger, 4 | Yellow maples on the road to the village |
+| high_bank | Aide, 2 messengers, 5 | High bank above the south river bends |
+| overrun_village | Blue Elf, messenger, 5 | The thatched village at the far end; 10 min respawn |
+
+Tested with `fight 42000` at level 37 in shop gear, full skills, no potions, across all 9 non-boss camps:
+
+| | Trojan | Archer | Fire Taoist |
+|---|---|---|---|
+| Camps cleared within 42 s | 9 | 2 | 7 |
+| Seconds, when cleared | 7.1-22.5 | 23.8-35.1 | 7.1-24.1 |
+| Life left, when cleared | 22-93% | 4-65% | 66-100% |
+| Fell | 0 | 2 | 0 |
+
+Plain blows alone fall in 4.4 to 6.9 seconds in every class. The fire taoist finishes the last two camps with a mana potion; the `fight` script's archer still eats melee hits and the close-range bow penalty until below half life.
+
+### The fire spirits
+
+Ten camps across the southern wooden bridge along the burning shore to the Elf King, 5 to 8 fire spirits each. Crossing the bridge lands clear of sight; `bridge_glade` waits ahead.
+
+| Camp | Who | Its place |
+|---|---|---|
+| bridge_glade | Aide, 5 | Open glade south of the wooden bridge; no messenger |
+| river_bluff | Aide, messenger, 5 | West along the turquoise river bluff |
+| east_meadow | Aide, messenger, 5 | Open maple meadow east of the bridge |
+| ash_bank | Elite, 4 | Clearing east of the ponds; introduces the fire ring |
+| twin_ponds | Aide, messenger, 5 | Between the two mossy ponds |
+| ember_hollow | 2 messengers, 5 | Lower western pond; lightning from two sides |
+| cinder_shore | Elite, messenger, 4 | Along the eastern river shore |
+| far_cape | Aide, 2 messengers, 5 | Far northeastern maple cape |
+| south_pond | 8 | Dense pack beside the southern pond, no leader |
+| elf_corner | Elf King, messenger, 5 | Southern corner ringed by maples; 10 min respawn |
+
+Tested with `fight 42000` at level 42 in shop gear, full skills, no potions, across all 9 non-boss camps:
+
+| | Trojan | Archer | Fire Taoist |
+|---|---|---|---|
+| Camps cleared within 42 s | 9 | 1 | 7 |
+| Seconds, when cleared | 6.6-23.9 | 26.1 | 12.5-28.3 |
+| Life left, when cleared | 39-99% | 57% | 50-96% |
+| Fell | 0 | 2 | 0 |
+
+Plain blows alone fall in 4.2 to 7.4 seconds in every class. Pathfinding from Phoenix Castle reaches `east_glade` and crosses the southern bridge to `bridge_glade` with full life.
 
 ## Want
 

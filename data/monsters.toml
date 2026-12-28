@@ -159,22 +159,22 @@ blows = [{ area = { circle = { radius = 2 } }, warn = 800, every = 6500, harm = 
 [ratling]
 look = 202
 level = 37
-life = 635
+life = 920
 exp = 855
 size = 80
-attack = [43, 48]
+attack = [38, 42]
 reach = 1
-sight = 15
+sight = 18
 
 [fire_spirit]
 look = 202
 level = 42
-life = 690
+life = 1000
 exp = 860
 size = 120
-attack = [48, 53]
+attack = [42, 46]
 reach = 1
-sight = 15
+sight = 18
 drops = { meteor = "1/600" }
 
 [macaque]
@@ -417,22 +417,32 @@ temper = "fierce"
 [fire_rat]
 look = 602
 level = 38
-life = 2585
+life = 3350
 exp = 3210
+# Leaves a trail of fire and scorches whoever stays beside it.
+blows = [
+    { area = { line = { length = 9.0, width = 1.8 } }, warn = 900, every = 7000, harm = 260, times = 4 },
+    { area = { circle = { radius = 2 } }, warn = 900, every = 5500, harm = 240, times = 4 },
+]
 size = 90
 attack = [48, 54]
 reach = 1
-sight = 28
+sight = 22
 
 [fire_spirit_elite]
 look = 602
 level = 43
-life = 2790
+life = 3600
 exp = 3230
+# Rings itself in fire and scorches a cone ahead: dive in or stay far, and step to its flank.
+blows = [
+    { area = { ring = { inner = 2, outer = 6 } }, warn = 1000, every = 7500, harm = 260, times = 4 },
+    { area = { fan = { reach = 5, half = 45 } }, warn = 900, every = 5500, harm = 240, times = 3 },
+]
 size = 90
 attack = [54, 60]
 reach = 1
-sight = 28
+sight = 22
 drops = { meteor = "1/600" }
 
 [macaque_elite]
@@ -598,13 +608,13 @@ life = 22000
 exp = 11100
 boss = true
 blows = [
-    { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 380, times = 4 },
-    { area = { ring = { inner = 3, outer = 8 } }, warn = 1100, every = 12000, harm = 680 },
+    { area = { ring = { inner = 3, outer = 6 } }, warn = 1050, every = 12000, harm = 380, times = 4 },
+    { area = { circle = { radius = 2 } }, warn = 900, every = 6750, harm = 350, times = 4 },
 ]
 size = 100
 attack = [61, 67]
 reach = 3
-sight = 28
+sight = 24
 drops = { meteor = "1/600" }
 
 [elf_king]
@@ -614,13 +624,13 @@ life = 27000
 exp = 12000
 boss = true
 blows = [
-    { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 410, times = 4 },
-    { area = { ring = { inner = 3, outer = 8 } }, warn = 1100, every = 12000, harm = 750 },
+    { area = { ring = { inner = 3, outer = 7 } }, warn = 1050, every = 11250, harm = 380, times = 4 },
+    { area = { circle = { radius = 2 } }, warn = 900, every = 6750, harm = 350, times = 4 },
 ]
 size = 130
 attack = [68, 75]
 reach = 3
-sight = 28
+sight = 24
 drops = { meteor = "1/600" }
 
 [smart_monkey]
@@ -959,26 +969,28 @@ drops = { moon_box = "100%" }
 [ratling_messenger]
 look = 242
 level = 37
-life = 1270
+life = 1300
 exp = 1110
 messenger = true
-blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 500 }]
 size = 80
 attack = [38, 43]
-reach = 9
-sight = 21
+reach = 14
+sight = 24
 
 [ratling_aide]
 look = 242
 level = 37
-life = 2225
+life = 2850
 exp = 2735
 king = "rat_king"
+# Leaves a lane of fire across the ground that burns four times.
+blows = [{ area = { line = { length = 8.0, width = 1.8 } }, warn = 900, every = 6500, harm = 260, times = 4 }]
 size = 80
 attack = [48, 52]
 defense = 30
 reach = 1
-sight = 16
+sight = 20
 
 [rat_king]
 look = 442
@@ -987,8 +999,8 @@ life = 10590
 exp = 10590
 boss = true
 blows = [
-    { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 250, times = 4 },
-    { area = { ring = { inner = 3, outer = 8 } }, warn = 1100, every = 12000, harm = 460 },
+    { area = { line = { length = 10.0, width = 2.0 } }, warn = 950, every = 9000, harm = 280, times = 4 },
+    { area = { circle = { radius = 3 } }, warn = 1000, every = 11250, harm = 280, times = 4 },
 ]
 size = 150
 attack = [77, 85]
@@ -1000,27 +1012,29 @@ drops = { moon_box = "100%" }
 [eidolon_messenger]
 look = 242
 level = 42
-life = 1375
+life = 1450
 exp = 1120
 messenger = true
-blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 500 }]
 size = 120
 attack = [43, 48]
-reach = 9
-sight = 21
+reach = 14
+sight = 24
 drops = { meteor = "1/600" }
 
 [eidolon_aide]
 look = 242
 level = 42
-life = 2405
+life = 3100
 exp = 2750
 king = "eidolon_king"
+# Scorches a cone ahead that keeps burning: flank it or step clear.
+blows = [{ area = { fan = { reach = 5, half = 45 } }, warn = 900, every = 6000, harm = 260, times = 4 }]
 size = 120
 attack = [53, 58]
 defense = 30
 reach = 1
-sight = 16
+sight = 20
 drops = { meteor = "1/600" }
 
 [eidolon_king]
@@ -1030,8 +1044,8 @@ life = 11460
 exp = 11460
 boss = true
 blows = [
-    { area = { circle = { radius = 3 } }, warn = 1000, every = 10500, harm = 290, times = 4 },
-    { area = { ring = { inner = 3, outer = 8 } }, warn = 1100, every = 12000, harm = 520 },
+    { area = { ring = { inner = 2, outer = 6 } }, warn = 1000, every = 10500, harm = 280, times = 4 },
+    { area = { fan = { reach = 6, half = 50 } }, warn = 950, every = 8250, harm = 280, times = 3 },
 ]
 size = 150
 attack = [86, 95]
