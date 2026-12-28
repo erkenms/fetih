@@ -160,6 +160,22 @@ impl Arena {
         all
     }
 
+    /// Whether one more win of `winners` over `losers`, heroes and their accounts, is worth
+    /// nothing today, or friends could give each other wins: more than half of the ones beat
+    /// more than half of the others often enough.
+    fn stale(&self, mode: Mode, winners: &[(String, i64)], losers: &[(String, i64)]) -> bool {
+        let often = |name: &String, foe| {
+            let beaten = self.beaten.get(&(mode, name.clone(), foe));
+            beaten.is_some_and(|&n| n >= arena::WINS_OVER_ONE)
+        };
+        let most = |some: usize, all: usize| some * 2 > all;
+        let beaten = losers.iter().filter(|&&(_, foe)| {
+            let by = winners.iter().filter(|(name, _)| often(name, foe));
+            most(by.count(), winners.len())
+        });
+        most(beaten.count(), losers.len())
+    }
+
     fn match_of(&self, id: u32) -> Option<(u32, usize)> {
         self.matches.iter().find_map(|(&room, m)| {
             let side = m.sides.iter().position(|s| s.heroes.contains(&id))?;
@@ -192,10 +208,13 @@ impl Player {
         !self.dead() && !self.editing && !self.jailed()
     }
 
-    /// Whether nobody would lose their prey if it went to a fight now: the call is no way out of
-    /// another fight.
+    /// Whether it fights another hero out in the world: a call is no way out of that.
+    fn dueling(&self, now: f64) -> bool {
+        now < self.fight.duels_until
+    }
+
     fn free(&self, now: f64) -> bool {
-        self.fit() && !self.hunted(now)
+        self.fit() && !self.dueling(now)
     }
 }
 
@@ -229,6 +248,7 @@ impl World {
                 }
             }
             ArenaAct::Accept => {
+                let now = self.now();
                 let fit = self.players[&id].fit();
                 let Some((room, side)) = self.arena.match_of(id) else {
                     return;
@@ -242,6 +262,11 @@ impl World {
                     return;
                 }
                 m.sides[side].accepted = true;
+                for id in &m.sides[side].heroes {
+                    if self.players[id].dueling(now) {
+                        self.players[id].notice("arena_after_fight");
+                    }
+                }
                 let heroes = m.sides[side].heroes.clone();
                 self.send_arena_states(heroes);
             }
@@ -592,7 +617,9 @@ impl World {
                 .queue
                 .iter()
                 .enumerate()
-                .filter(|(_, e)| e.mode == mode)
+                .filter(|(_, e)| {
+                    e.mode == mode && !e.heroes.iter().any(|h| self.players[h].dueling(now))
+                })
                 .map(|(i, e)| {
                     let entrant = arena::Entrant {
                         points: average(e),
@@ -603,7 +630,16 @@ impl World {
                 })
                 .collect();
             let entrants: Vec<_> = waiting.iter().map(|&(_, e)| e).collect();
-            let Some((a, b)) = arena::pair(&entrants) else {
+            let accounts = |i: usize| -> Vec<(String, i64)> {
+                let heroes = arena.queue[waiting[i].0].heroes.iter();
+                let of = |h| self.players.get(h).map(|p| (p.hero.name.clone(), p.account));
+                heroes.filter_map(of).collect()
+            };
+            let stale = |a: usize, b: usize| {
+                let (a, b) = (accounts(a), accounts(b));
+                arena.stale(mode, &a, &b) || arena.stale(mode, &b, &a)
+            };
+            let Some((a, b)) = arena::pair(&entrants, stale) else {
                 return;
             };
             // The later first, so taking it out leaves the other's place.
@@ -648,35 +684,30 @@ impl World {
         match m.stage {
             Stage::Called { until } => {
                 let gone = m.sides.iter().any(|s| s.heroes.is_empty());
-                // Who fights out there comes once that is over, or not in time.
-                let ready = (m.sides.iter())
-                    .all(|s| s.accepted && s.heroes.iter().all(|h| !self.players[h].hunted(now)));
-                if !gone && !ready && now < until {
-                    return;
-                }
-                if m.mode == Mode::Team && ready && !gone {
+                if !gone && m.sides.iter().all(|s| s.accepted) {
                     let whole = [0, 1].map(|i| {
                         let s = &m.sides[i];
                         s.heroes.len() == s.names.len()
-                            && s.heroes.iter().all(|h| self.players[h].fit())
+                            && s.heroes.iter().all(|h| self.players[h].free(now))
                     });
-                    if whole != [true, true] {
-                        return self.call_off(room, whole);
+                    // Who fights out in the world comes once that is over, if it is in time.
+                    let fights = |h: &u32| self.players[h].dueling(now);
+                    if now < until && m.sides.iter().any(|s| s.heroes.iter().any(fights)) {
+                        return;
                     }
+                    return match whole {
+                        [true, true] => self.start_match(room, now),
+                        _ => self.call_off(room, whole),
+                    };
                 }
-                let comes = [0, 1].map(|i| {
-                    let s = &m.sides[i];
-                    // One who gave up leaves the other the win, answered yet or not.
-                    let answered = s.accepted || gone;
-                    answered && s.heroes.iter().any(|h| self.players[h].free(now))
-                });
-                match comes {
-                    [true, true] => self.start_match(room, now),
-                    _ => {
-                        self.decide(room, comes.iter().position(|&c| c), false);
-                        self.close_match(room);
-                    }
+                if !gone && now < until {
+                    return;
                 }
+                // One who gave up leaves the other the win, answered yet or not.
+                let comes = (m.sides.iter())
+                    .position(|s| !s.heroes.is_empty() && (s.accepted || gone));
+                self.decide(room, comes, false);
+                self.close_match(room);
             }
             Stage::Fighting { until, .. } => {
                 let alive = |h: &u32| !self.players[h].dead();
@@ -714,10 +745,11 @@ impl World {
     fn call_off(&mut self, room: u32, whole: [bool; 2]) {
         let m = self.arena.matches.remove(&room).unwrap();
         for (side, whole) in m.sides.into_iter().zip(whole) {
-            let line = if whole {
-                "arena_foes_short"
-            } else {
-                "arena_team_short"
+            let line = match (m.mode, whole) {
+                (Mode::Team, true) => "arena_foes_short",
+                (Mode::Team, false) => "arena_team_short",
+                (Mode::Solo, true) => "arena_foe_away",
+                (Mode::Solo, false) => "arena_you_away",
             };
             for id in &side.heroes {
                 self.players[id].notice(line);
@@ -809,31 +841,25 @@ impl World {
         Self::save_player(&mut self.db, p);
     }
 
-    /// Whether the win of side `won` counts, noting it: not if most of it beat most of the
-    /// others often enough today, or friends could give each other wins.
+    /// Whether the win of side `won` counts, noting it.
     fn win_counts(&mut self, room: u32, won: usize) -> bool {
         let m = &self.arena.matches[&room];
         let account = |name: &String| {
             let mut all = self.players.values();
             let here = all.find(|p| p.hero.name == *name).map(|p| p.account);
-            here.or_else(|| self.db.account_of(name).ok())
+            let account = here.or_else(|| self.db.account_of(name).ok())?;
+            Some((name.clone(), account))
         };
-        let foes: Vec<i64> = (m.sides[1 - won].names.iter())
-            .filter_map(account)
-            .collect();
-        let mode = m.mode;
-        let pairs = (m.sides[won].names.iter())
-            .flat_map(|name| foes.iter().map(move |&foe| (mode, name.clone(), foe)));
-        let pairs: Vec<_> = pairs.collect();
-        let beaten = &mut self.arena.beaten;
-        let stale = pairs
-            .iter()
-            .filter(|p| beaten.get(p).is_some_and(|&n| n >= arena::WINS_OVER_ONE))
-            .count();
-        for pair in &pairs {
-            *beaten.entry(pair.clone()).or_default() += 1;
+        let side = |i: usize| -> Vec<_> { m.sides[i].names.iter().filter_map(account).collect() };
+        let (mode, winners, losers) = (m.mode, side(won), side(1 - won));
+        let counts = !self.arena.stale(mode, &winners, &losers);
+        for (name, _) in &winners {
+            for &(_, foe) in &losers {
+                let beaten = self.arena.beaten.entry((mode, name.clone(), foe));
+                *beaten.or_default() += 1;
+            }
         }
-        stale * 2 < pairs.len().max(1)
+        counts
     }
 
     /// The match is `winner`'s, or neither's: moves everyone's points and tells them. A `drawn`

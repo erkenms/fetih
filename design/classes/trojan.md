@@ -41,7 +41,7 @@ Two weapons, in the middle of everything, always moving.
 |---|---|---|---|---|---|
 | FastBlade, ScentSword (FatalCross) | Cyclone | DragonWhirl | SuperCyclone | Hercules (TwilightDance) | BloodDebt |
 
-- **BloodDebt is the heart.** In a camp he opens it just before the great blow, not after. Paid among many it saves him; paid alone it is lost. Measured with a trojan of 42 at its last level: beside one bandit he lost 40 and got 8 back, among three 173 and 98, among seven 399 and 411.
+- **BloodDebt is the heart.** In a camp he opens it just before the great blow, not after. Paid among many it saves him; paid alone it is lost. Measured with a trojan of 42 at its last level: beside one bandit he lost 52 and got 9 back, among three 182 and 98, among seven 481 and 432.
 - Cyclone stays as old players know it.
 - The answer to him: go away while he remembers, or kill him with one blow.
 

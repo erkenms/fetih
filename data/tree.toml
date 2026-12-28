@@ -39,7 +39,7 @@
 
 # The points a hero has at level 1; one more comes with each level until `every_level`, and then
 # one with each `later`th level. Promotions earn more (`promotions.toml`): 99 in all at level 140.
-# About 40 of them are a class's skills, so no hero has everything.
+# Its six keys take 30 to 37 of them, so no hero has everything.
 first = 15
 every_level = 40
 later = 5

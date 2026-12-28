@@ -7,21 +7,22 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - BloodDebt now gives life back: 10 to 18% of what the trojan lost in its 4 seconds for each enemy it strikes, up to five. So the best moment is in the middle of the camp just before the great blow, and the worst is alone with one.
 - SpiritHealing is gone. It was the same look back at 4 seconds, without the risk. Its points come back at the next login. Hercules and TwilightDance moved from T to D, so the trojan plays with six keys.
 - An old trojan finds FastBlade, Hercules and Cyclone as they were. A new one has one key less to learn. In a duel he has less to save him: 18% of what he lost, where SpiritHealing gave 90%.
-- Played before and after, at level 42 among 1, 3 and 7 bandits: he got back 8 of 40, 98 of 173 and 411 of 399 lost life; before nothing. Alone against a whole camp of level 32, passives taken and no ultimate, five of six scripts won in 17 to 26 seconds; the sixth fell with one enemy left.
+- Played before and after, at level 42 among 1, 3 and 7 bandits: he got back 9 of 52, 98 of 182 and 432 of 481 lost life; before nothing. Alone against a whole camp of level 32, passives taken and no ultimate, five of six scripts won in 17 to 26 seconds; the sixth fell with one enemy left.
 - Not checked: a duel, how the healing looks on the screen, a person.
 
 ## 2026-12-28: The arena pays for wins, not for friends
 
 - One fight a day was enough for a whole day's honor, 15,000 for the first of two. Now each win earns a fifth of what the rank pays, up to five wins a day. A line after the fight says how many it is.
 - Two friends could give each other wins without end. Now only two wins a day over the same account move points or earn honor. A line tells both when a fight did not count.
-- A call to the arena was a door out of a lost fight: whoever was being beaten accepted, was gone at once, and came home protected. Now the arena waits until 10 seconds have passed without a blow between that hero and another.
+- A call to the arena was a door out of a lost fight: whoever was being beaten accepted, was gone at once, and came home protected. Now the arena waits until 10 seconds have passed without a blow between that hero and another. If that takes longer than the call, the match is off and nobody loses a point, or a friend of the rival could win it by striking.
 - The arena's day ends at midnight in Istanbul as every other day of the game, not at three in the night.
 - Played before and after with three ninjas of level 80. One gave up four times in a row: 16, 15, 13 and 12 points before; 16, 15 and nothing now. A struck one took the call and was gone after 0.2 seconds, now after 10.4.
-- Not checked: teams, how the lines look on the screen, a person.
+- A friend of the rival struck the called one every 8 seconds: the match was called off after 30. A team with one member just struck, or dead, stayed out too.
+- Not checked: a whole team fight, how the lines look on the screen, a person.
 
 ## 2026-12-28: A tree that asks what you want to be
 
-- A hero had 200 points for its tree, and that was enough for every skill and every way at once. Its blow could grow 30 times, its life 12 times. In shop gear and with its points spent, a hero lost no more than 5% of its life to three monsters of its own level, from level 17 to the last. Now it has 99: 15 at the start, one more with each level until 40, then one with every fifth. All six keys take about 30. The rest is a choice.
+- A hero had 200 points for its tree, and that was enough for every skill and every way at once. Its blow could grow 30 times, its life 12 times. In shop gear and with its points spent, a hero lost no more than 5% of its life to three monsters of its own level, from level 17 to the last. Now it has 99: 15 at the start, one more with each level until 40, then one with every fifth. All six keys take 30 to 37. The rest is a choice.
 - Heroes who have spent more get all points back at their next login, and a line says so.
 - Performer gave +1,000 attack where a trojan of 120 has 440, Wrangler +1,200 life. Everybody would have joined the one and nobody the others. They give +50 and +240 now, about as much as Martial Artist's chance.
 - Played before and after with every class at eight levels, 40 seconds each: a warrior of 47 killed 47 a minute with 99% of its life left, and now 28 with 89% left. An archer 52 and 99%, now 28 and 64%. The first levels are about as before.
