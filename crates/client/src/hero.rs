@@ -1528,6 +1528,7 @@ impl Hero {
             Landing => (JUMP, None),
             // A rider's 482 is its idle.
             _ if self.mounted => (HURT, None),
+            Hurl | Fall => (482, Some(924)),
             Drag | Blast | Knockback => (482, None),
         };
         let action = if model.clip(&db.vfs, db, action).is_some() {

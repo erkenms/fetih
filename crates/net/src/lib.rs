@@ -670,6 +670,10 @@ pub enum Displacement {
     Knockback,
     Blast,
     Knockup,
+    /// A monk's kick, that sends it into whoever stands behind.
+    Hurl,
+    /// Down where it stands, struck by a body, and up again.
+    Fall,
     /// Down to open ground, where a flight ended over blocked cells.
     Landing,
 }
@@ -681,6 +685,8 @@ impl Displacement {
             Self::Knockback => 12.0,
             Self::Blast => 18.0,
             Self::Landing => 90.0,
+            Self::Hurl => 45.0,
+            Self::Fall => 14.0,
             // Places humanoid targets (923, body mid ~56 px) around Monk 921's kicking feet
             // (~349 px unmounted, ~368 px mounted) instead of its upside-down head (~218-238 px).
             Self::Knockup => 300.0,
@@ -691,7 +697,8 @@ impl Displacement {
         match self {
             Self::Drag => rules::skill::DRAG_SWING_MS as u32,
             Self::Knockback => 220,
-            Self::Blast => 300,
+            Self::Blast | Self::Hurl => 300,
+            Self::Fall => 200,
             // Matches Monk action 921's airborne window (frames 4..=28: 24 * 33 ms).
             Self::Knockup => 792,
             // The jump's 20 frames.

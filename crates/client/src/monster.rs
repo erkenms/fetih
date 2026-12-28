@@ -560,7 +560,9 @@ impl Monster {
                 (act, None)
             }
         } else if self.model.clip(vfs, db, HIT_FLY).is_some() {
-            (HIT_FLY, None)
+            let falls = matches!(motion, net::Displacement::Hurl | net::Displacement::Fall);
+            let land = falls && self.model.clip(vfs, db, KNOCKUP_LAND).is_some();
+            (HIT_FLY, land.then_some(KNOCKUP_LAND))
         } else {
             self.model.clip(vfs, db, HURT);
             (HURT, None)

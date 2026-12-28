@@ -1781,7 +1781,7 @@ impl Game {
                         cell,
                         motion: net::Displacement::Knockup,
                     } => self.knock_up(i, IVec2::from_array(cell), from, now),
-                    SkillImpact::Displace { cell, motion } => {
+                    SkillImpact::Displace { cell, motion } if m.alive() || m.just_died(now) => {
                         m.displace(
                             now,
                             IVec2::from_array(cell),

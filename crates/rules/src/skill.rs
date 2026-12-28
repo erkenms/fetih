@@ -117,7 +117,7 @@ pub const SHADOW_REACH: i32 = 18;
 /// How far past where a step lands it still hits, and either side, in cells.
 pub const STEP_REACH: f32 = 1.0;
 pub const STEP_WIDTH: f32 = 1.8;
-pub const KICK_PUSH: i32 = 3;
+pub const KICK_PUSH: i32 = 5;
 pub const TIDE_PUSH: i32 = 4;
 
 pub const KEG_PUSH: i32 = 4;
@@ -449,7 +449,6 @@ pub fn frees(s: &data::Skill) -> bool {
 pub fn harmless(s: &data::Skill) -> bool {
     match s.sort {
         HEAL | SERENITY | DISPEL | SHIELD_BLOCK | WALL | RIDING_SORT => true,
-        STATUS if s.kind == SOUL_SHACKLE => false,
         STATUS => s.target != 0 || for_friends(s.kind),
         _ => s.kind == PRAY,
     }

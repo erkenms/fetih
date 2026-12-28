@@ -866,12 +866,14 @@ target = 0
 represent = 1
 levels = 5
 mana = 30
+range = 6
 percent = 100
+secs = 3
 cooldown = { base = 20000, step = -1500 }
 
 [whirlwind_kick]
 type = 10415
-key = "e"
+key = "f"
 sort = 54
 target = 0
 weapon = 610
@@ -896,7 +898,7 @@ cooldown = { base = 110000, step = -7500 }
 
 [crippling_palm]
 type = 10435
-key = "t"
+key = "d"
 sort = 49
 target = 0
 weapon = 61610610
@@ -933,20 +935,16 @@ percent = { base = 45, step = 3 }
 
 [soul_shackle]
 type = 10405
-key = "d"
 sort = 6
-target = 64
+target = 8
 represent = 1
 levels = 5
-distance = 15
 percent = 100
-secs = { base = 30, step = 15 }
-cooldown = 10000
-intone = 500
+secs = { base = 26, step = 4 }
 
 [flying_kick]
 type = 31011
-key = "f"
+key = "e"
 sort = 91
 target = 0
 represent = 1
@@ -956,7 +954,7 @@ close = { base = 150, step = 100 }
 distance = [8, 8, 9, 9, 10]
 percent = 100
 secs = 4
-cooldown = { base = 14000, step = -1000 }
+cooldown = { base = 10000, step = -1000 }
 
 # Pirate.
 

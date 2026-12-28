@@ -141,7 +141,9 @@ impl World {
         let until = |secs: u32| now + f64::from(secs) * 1000.0;
         let f = &mut self.player(id).fight;
         let steady = now < f.steady_at;
+        let clear = now < f.clear_until;
         match does {
+            Ailment::Slow(_) | Ailment::Poison { .. } | Ailment::Stun(_) if clear => {}
             Ailment::Slow(secs) => f.status.slowed_until = f.status.slowed_until.max(until(secs)),
             Ailment::Poison { share, times } => {
                 let poison = Poison {

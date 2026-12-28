@@ -214,11 +214,11 @@ about = "{secs} saniye boyunca daha hızlı hareket eder ve saldırırsın, vuru
 
 [whirlwind_kick]
 name = "KasırgaTekme"
-about = "Tespihle: {range} adım içindeki tüm düşmanları havaya savurur, %{share} hasar verirsin."
+about = "Tespihle: {range} adım içindeki tüm düşmanları havaya savurur, %{share} hasar verirsin. Yeni savurduğun düşman bir sonraki darbenden üçte bir fazla hasar alır."
 
 [serenity]
 name = "Sükûnet"
-about = "Üzerindeki zehir, afallama ve diğer tüm olumsuz etkileri giderir."
+about = "Senin ve {range} adım içindeki takımının üzerindeki zehir, afallama ve diğer tüm olumsuz etkileri giderir, {secs} saniye boyunca da uzak tutar."
 
 [radiant_palm]
 name = "IşıyanAvuç"
@@ -230,7 +230,7 @@ about = "Pasif yetenek. Kral Asası kuşanmalısın. %{percent} şansla hedefe %
 
 [crippling_palm]
 name = "SakatlayanAvuç"
-about = "İki tespihle: {distance} adıma kadar uzaktaki bir düşmanı yanına çeker, %{share} hasar verir ve {secs} saniye afallatırsın."
+about = "İki tespihle: {distance} adıma kadar uzaktaki bir düşmanı yanına çeker, %{share} hasar verir ve {secs} saniye afallatırsın. Yolda başkalarına çarparsa hepsi yaralanır. Yeni savurduğun düşman bir sonraki darbenden üçte bir fazla hasar alır."
 
 [windstorm]
 name = "Fırtına"
@@ -402,11 +402,11 @@ about = "{distance} adıma kadar atılır, yolundaki tüm düşmanlara %{share} 
 
 [soul_shackle]
 name = "RuhKapanı"
-about = "Ölü bir düşmanın ruhunu zincirlersin: {secs} saniye boyunca hareket edemez ve canlanamaz."
+about = "Öldürdüğün düşman {secs} saniye boyunca hareket edemez ve canlanamaz."
 
 [flying_kick]
 name = "UçanTekme"
-about = "{distance} adıma kadar uzaktaki bir hedefe sıçrarsın. Düşman %{share} hasar alır ve geri savrulur; başka bir karakter ise {secs} saniye boyunca {close} hasarı önleyen bir kalkan kazanır."
+about = "{distance} adıma kadar uzaktaki bir hedefe sıçrarsın. Düşman %{share} hasar alır, arkasındakilere ya da duvara çarpar: hepsi yaralanır, çarptıkları bir saniye yerde kalır. Yeni savurduğun düşman bir sonraki darbenden üçte bir fazla hasar alır. Başka bir karakter ise {secs} saniye boyunca {close} hasarı önleyen bir kalkan kazanır."
 
 [krakens_revenge]
 name = "Kraken'inİntikamı"

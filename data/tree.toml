@@ -3201,8 +3201,8 @@ links = ["radiant_palm"]
 [whirlwind_kick]
 skill = "whirlwind_kick"
 for = "intern_monk"
-at = [-2611, -848]
-links = ["radiant_palm"]
+at = [-2903, -1267]
+links = ["monk_mercy"]
 
 [celestial]
 skill = "celestial"
@@ -3221,14 +3221,14 @@ links = ["triple_attack"]
 skill = "crippling_palm"
 for = "intern_monk"
 at = [-2873, -761]
-links = ["whirlwind_kick"]
+links = ["flying_kick"]
 
 [monk_mercy]
 for = "intern_monk"
 kind = "notable"
 give = { healing_power = 10, buff_duration = 6 }
 at = [-2772, -1073]
-links = ["whirlwind_kick", "serenity"]
+links = ["flying_kick", "serenity"]
 
 [soul_shackle]
 skill = "soul_shackle"
@@ -3239,8 +3239,8 @@ links = ["crippling_palm"]
 [flying_kick]
 skill = "flying_kick"
 for = "intern_monk"
-at = [-2903, -1267]
-links = ["monk_mercy"]
+at = [-2611, -848]
+links = ["radiant_palm"]
 
 [oblivion]
 skill = "oblivion"

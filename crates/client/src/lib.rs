@@ -1997,7 +1997,7 @@ impl Game {
         {
             return false;
         }
-        if matches!(id, skill::PRAY | skill::SOUL_SHACKLE) {
+        if id == skill::PRAY {
             let dead = |&i: &usize| self.online.peers[i].hero.dead();
             let Some(i) = self.peer_at(p).filter(dead) else {
                 self.ui.refuse("need_target");
@@ -2163,14 +2163,10 @@ impl Game {
             .unwrap_or_else(|| self.world.cell_at(p))
     }
 
-    /// Pray or Soul Shackle on a dead hero within the spell's reach.
+    /// Pray for a dead hero within the spell's reach.
     fn on_the_dead(&mut self, id: u32, peer: usize, now: f64) -> bool {
         let target = &self.online.peers[peer];
         if self.hero.dead() || !target.hero.dead() {
-            return false;
-        }
-        if id == skill::SOUL_SHACKLE && !self.may_attack(target) {
-            self.ui.refuse("need_target");
             return false;
         }
         let Some((skill, magic, rank)) = self.spell_rank(id) else {
@@ -6669,7 +6665,7 @@ impl Game {
             let peer = &self.online.peers[self.peer_at(p)?];
             fits(peer).then_some(Target::Peer(peer.id))
         };
-        if matches!(id, skill::PRAY | skill::SOUL_SHACKLE) {
+        if id == skill::PRAY {
             return peer(&|p| p.hero.dead());
         }
         match magic.sort {
@@ -8822,16 +8818,11 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                     let found = game.click_ground(game.ground_pos(target), now);
                     anyhow::ensure!(found, "no ground item at {target}");
                 }
-                // Prays for the dead hero named, or shackles it.
-                "raise" | "shackle" => {
+                // Prays for the dead hero named.
+                "raise" => {
                     let id = game.peer_named(&text)?.id;
                     let peer = game.online.peers.iter().position(|p| p.id == id);
-                    let spell = if name == "raise" {
-                        skill::PRAY
-                    } else {
-                        skill::SOUL_SHACKLE
-                    };
-                    let casts = game.on_the_dead(spell, peer.unwrap(), now);
+                    let casts = game.on_the_dead(skill::PRAY, peer.unwrap(), now);
                     anyhow::ensure!(casts, "can't {name} {text}");
                 }
                 "preset" => {

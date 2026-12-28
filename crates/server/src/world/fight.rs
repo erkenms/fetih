@@ -54,6 +54,19 @@ const LEAP_CELLS: i32 = 6;
 const LEAP_SHARE: u32 = 60;
 /// How far a slain foe's burst reaches.
 const BURST_CELLS: i32 = 4;
+/// A body thrown into another, or into a wall: it takes this share of the blow that threw it, and
+/// so do those it strikes and who stand as near them as `CRASH_REACH`.
+const CRASH_SHARE: u32 = 60;
+const CRASH_REACH: i32 = 1;
+/// How near its way one must stand to be struck by a body pulled past, and the cosine of how
+/// far beside its way one kicked still finds another.
+const CRASH_WIDTH: f32 = 1.5;
+const CRASH_COS: f32 = 0.5;
+/// How long they stay down that a body struck, in seconds.
+const FALL_SECS: u32 = 1;
+/// How long after a monk threw it his next blow finds it helpless, and does this much more.
+const ALOFT_MS: f64 = 1200.0;
+const ALOFT_MORE: i32 = 33;
 /// What the tree's chances set off lands this long after, a double strike's second blow too.
 const ECHO_MS: f64 = 180.0;
 /// A last breath comes once in this long.
@@ -106,6 +119,14 @@ pub(super) enum Pending {
     Spell(Box<Spell>),
     /// Blades in flight.
     Throw(Box<Throw>),
+    /// A thrown body meets another, or a wall.
+    Crash {
+        by: u32,
+        spell: (u32, usize),
+        thrown: Target,
+        into: Vec<Target>,
+        damage: u32,
+    },
     /// Mortal Drag pulls its target behind the caster.
     Drag { by: u32, target: Target, to: IVec2 },
     /// A spell heard before its caster was free of its last.
@@ -198,6 +219,10 @@ pub(super) struct Fighter {
     /// Remaining total life and mana each potion still gives, the parts left and when the next is.
     pub potions: [Option<(u32, u32, u32, f64)>; 2],
     pub steady_at: f64,
+    /// No ailment takes hold of it until then (Serenity).
+    pub clear_until: f64,
+    /// As `Marks::aloft`.
+    pub aloft: Option<(u32, f64)>,
     /// It is in a fight until then: hit, or hitting, of late.
     pub fights_until: f64,
     /// It prays for Lucky Time as long as it holds its pose.
@@ -270,6 +295,8 @@ impl Fighter {
             bleed: None,
             potions: [None; 2],
             steady_at: 0.0,
+            clear_until: 0.0,
+            aloft: None,
             fights_until: 0.0,
             praying: false,
             guards: false,
@@ -311,6 +338,8 @@ pub(super) struct Marks {
     /// As `Status::dared`.
     pub dared: Option<(u32, u32, f64)>,
     pub steady_at: f64,
+    /// The monk who threw it, for whose next blow it is helpless until then.
+    pub aloft: Option<(u32, f64)>,
 }
 
 impl Marks {
@@ -884,6 +913,11 @@ impl World {
             more += p.gift(Ambush);
         }
         let gamble = p.share(Gamble).min(90);
+        let now = self.now();
+        let aloft = self.aloft(target);
+        if aloft.is_some_and(|a| a.take_if(|a| a.0 == by && now < a.1).is_some()) {
+            more += ALOFT_MORE;
+        }
         if gamble > 0 {
             more += self.below(gamble * 5 / 2 + 1) as i32 - gamble as i32;
         }
@@ -1064,7 +1098,8 @@ impl World {
                 }
             }
             Target::Hero(id) => {
-                let Some(q) = self.players.get_mut(&id).filter(|q| !q.dead()) else {
+                let open = |q: &&mut Player| !q.dead() && now >= q.fight.clear_until;
+                let Some(q) = self.players.get_mut(&id).filter(open) else {
                     return;
                 };
                 if bleed.is_some() {
@@ -1261,7 +1296,7 @@ impl World {
         };
         // Its numbers still follow the kick's blows.
         if m.hp == 0 || m.kind.immovable() {
-            if m.hp > 0 || matches!(motion, Displacement::Knockup) {
+            if m.hp > 0 || matches!(motion, Displacement::Knockup | Displacement::Hurl) {
                 self.tell_monster_watchers(id, told);
             }
             return;
@@ -1430,6 +1465,7 @@ impl World {
             self.kill_hero(id, now);
             match by {
                 Target::Hero(by) => {
+                    self.shackle(by, id, now);
                     let cell = self.players[&id].cell();
                     self.pk_kill(by, id, innocent, now);
                     self.reap(by, max, cell, now);
@@ -1519,9 +1555,10 @@ impl World {
     /// Drops every in-flight blow, spell, or drag cast by hero `id`.
     pub(super) fn cancel_pending(&mut self, id: u32) {
         self.pending.retain(|(_, what)| match what {
-            Pending::Blow { by, .. } | Pending::Drag { by, .. } | Pending::Cast { by, .. } => {
-                *by != id
-            }
+            Pending::Blow { by, .. }
+            | Pending::Crash { by, .. }
+            | Pending::Drag { by, .. }
+            | Pending::Cast { by, .. } => *by != id,
             Pending::Spell(s) => s.by != id,
             Pending::Throw(t) => t.spell.by != id,
             Pending::MonsterBlow { .. } | Pending::Marked(_) | Pending::King { .. } => true,
@@ -1590,6 +1627,13 @@ impl World {
             if !displaces {
                 self.pk_attack(by, id, now);
             }
+        }
+        let ails = matches!(
+            impact,
+            Poison { .. } | PoisonStar { .. } | Mark(_) | Hold { .. } | Dare { .. }
+        );
+        if ails && now < self.players[&id].fight.clear_until {
+            return false;
         }
         let until = |secs: u32| now + f64::from(secs) * 1000.0;
         let mut shown = impact;
@@ -1681,7 +1725,13 @@ impl World {
                 }
             }
             Cleanse => {
-                self.player(id).fight.cleanse();
+                let calm = spell.and_then(|(id, level)| Some((skill(id)?, level)));
+                let calm = calm.filter(|(s, _)| s.sort == SERENITY);
+                let f = &mut self.player(id).fight;
+                f.cleanse();
+                if let Some(rank) = calm.and_then(|(s, level)| s.ranks.get(level)) {
+                    f.clear_until = until(rank.step_secs);
+                }
                 self.put_out(id);
             }
             Dare { share, secs } => {
@@ -2501,7 +2551,7 @@ impl World {
         {
             return;
         }
-        if matches!(skill_id, PRAY | SOUL_SHACKLE) {
+        if skill_id == PRAY {
             if let Aim::Role(Target::Hero(q)) = aim {
                 self.on_the_dead(id, skill_id, q, now);
             }
@@ -3044,8 +3094,7 @@ impl World {
         self.aim_point(id, aim).map(|at| at.round().as_ivec2())
     }
 
-    /// Pray or Soul Shackle on dead hero `q` within the spell's reach; the shackle only where
-    /// heroes may fight.
+    /// Pray on dead hero `q` within the spell's reach.
     fn on_the_dead(&mut self, id: u32, skill_id: u32, q: u32, now: f64) {
         let (p, Some(target)) = (&self.players[&id], self.players.get(&q)) else {
             return;
@@ -3053,10 +3102,8 @@ impl World {
         let Some((level, s, rank)) = p.known(skill_id) else {
             return;
         };
-        let shackle = skill_id == SOUL_SHACKLE;
         if !target.dead()
             || target.fight.status.shackled(now)
-            || (shackle && (p.hero.map.get().peaceful || !self.pk_allows(id, q, now)))
             // The fallen are out until the match is over.
             || target.room().is_some()
             || target.hero.map != p.hero.map
@@ -3081,17 +3128,29 @@ impl World {
             id,
             cast_told(id, skill_id, level, Aim::Role(Target::Hero(q))),
         );
-        if shackle {
-            let until = now + f64::from(rank.step_secs) * 1000.0;
-            let p = self.player(q);
-            p.fight.status.shackled_until = until;
-            p.hero.shackled_until = until as u64;
-            super::World::save_player(&mut self.db, self.players.get_mut(&q).unwrap());
-            self.send_me(q);
-        } else {
-            self.rise(q, now);
-        }
+        self.rise(q, now);
         self.tell_near(q, spell_effect(q, skill_id, level));
+    }
+
+    /// The soul of hero `q`, whom `by` felled, is held a while by a monk who knows how.
+    fn shackle(&mut self, by: u32, q: u32, now: f64) {
+        let Some(p) = self.players.get(&by) else {
+            return;
+        };
+        let Some((level, _, rank)) = p.known(SOUL_SHACKLE) else {
+            return;
+        };
+        let until = now + f64::from(rank.step_secs) * 1000.0;
+        // The fallen are out until the match is over.
+        if by == q || self.players[&q].room().is_some() {
+            return;
+        }
+        let p = self.player(q);
+        p.fight.status.shackled_until = until;
+        p.hero.shackled_until = until as u64;
+        super::World::save_player(&mut self.db, self.players.get_mut(&q).unwrap());
+        self.send_me(q);
+        self.tell_near(q, spell_effect(q, SOUL_SHACKLE, level));
     }
 
     /// Who a spell lands on where it lands, if it wasn't decided when cast.
@@ -3107,7 +3166,7 @@ impl World {
         let around = |centre, limit| self.around(by, centre, reach, limit, None, now);
         let line = |at, reach, width| self.line_targets(by, from, at, reach, width, now);
         let mut hit = match (s.sort, self.aim_point(by, aim)) {
-            (HEAL | STATUS, Some(centre)) if reach > 0 && sp.id != POISON_STAR => {
+            (HEAL | STATUS | SERENITY, Some(centre)) if reach > 0 && sp.id != POISON_STAR => {
                 let p = &self.players[&by];
                 let mates = p.heroes.iter().filter(|q| {
                     self.players.get(q).is_some_and(|q| {
@@ -3407,7 +3466,11 @@ impl World {
             STATUS if id == AZURE_SHIELD => st.shield(rank.power, now + step, true, now),
             STATUS if id == INVISIBILITY => st.invisible_until = now + step,
             SHIELD_BLOCK => st.shield_block = Some((rank.power, now + step)),
-            SERENITY | DISPEL => p.fight.cleanse(),
+            DISPEL => p.fight.cleanse(),
+            SERENITY => {
+                p.fight.cleanse();
+                p.fight.clear_until = now + step;
+            }
             _ => {}
         }
         p.dirty = true;
@@ -3462,7 +3525,7 @@ impl World {
             },
             STATUS if !hero => return,
             HEAL if hero => SkillImpact::Heal(power),
-            DISPEL if hero => SkillImpact::Cleanse,
+            DISPEL | SERENITY if hero => SkillImpact::Cleanse,
             STATUS if id == AZURE_SHIELD => SkillImpact::Buff { share: power, secs },
             STATUS if buffs(id) => SkillImpact::Buff {
                 share: buff_share(rank),
@@ -3577,7 +3640,7 @@ impl World {
         };
         let (here, map) = (p.cell(), p.hero.map);
         match s.sort {
-            WHIRLWIND_KICK | DANCE => {
+            DANCE => {
                 self.displace(by, target, cell, Displacement::Knockup, spell, now)
             }
             _ if id == TIDE => {
@@ -3591,14 +3654,13 @@ impl World {
                 let to = self.landing(map, target, cell, to);
                 self.displace(by, target, to, Displacement::Blast, spell, now);
             }
-            GALE_BOMB | DASH_HIT | STAR_ARROW | LEAP_KICK => {
+            GALE_BOMB | DASH_HIT | STAR_ARROW => {
                 let (origin, steps, motion) = match s.sort {
                     GALE_BOMB => {
                         let centre = self.aim_cell(by, sp.aim).unwrap_or(from);
                         (centre, 6, Displacement::Blast)
                     }
                     STAR_ARROW => (from, STAR_ARROW_PUSH, Displacement::Knockback),
-                    LEAP_KICK => (from, KICK_PUSH, Displacement::Knockback),
                     _ => (here, 2, Displacement::Knockback),
                 };
                 let origin = if s.sort == GALE_BOMB && cell == origin {
@@ -3610,19 +3672,8 @@ impl World {
                 let to = self.landing(map, target, cell, to);
                 self.displace(by, target, to, motion, spell, now);
             }
-            CRIPPLING_PALM => {
-                let held = self.holders(map, here, 2, Some(target));
-                let to = self
-                    .map(map)
-                    .and_then(|m| {
-                        geo::strike_landing(cell, here, |c| m.walkable(c) && !held.contains(c))
-                    })
-                    .unwrap_or(cell);
-                self.displace(by, target, to, Displacement::Drag, spell, now);
-                let rank = &s.ranks[sp.level];
-                if self.alive(target) && self.below(100) < rank.percent {
-                    self.hold(by, target, (id, sp.level), rank.step_secs, false, now);
-                }
+            WHIRLWIND_KICK | LEAP_KICK | CRIPPLING_PALM => {
+                self.hurl(by, target, cell, (id, sp.level), s, now)
             }
             BLADE_TEMPEST => {
                 self.try_black_spot(by, target, true, now);
@@ -3631,6 +3682,153 @@ impl World {
             _ if id == EAGLE_EYE && marked => self.player(by).fight.status.cool(EAGLE_EYE, 0.0),
             _ if dealt => self.try_black_spot(by, target, false, now),
             _ => {}
+        }
+    }
+
+    /// A monk throws `target`, which stands at `cell`: up, away or to his side. Whoever stands in
+    /// its way is struck by it. A hero is thrown as seldom as it is held.
+    fn hurl(
+        &mut self,
+        by: u32,
+        target: Target,
+        cell: IVec2,
+        spell: (u32, usize),
+        s: &data::Skill,
+        now: f64,
+    ) {
+        if let Target::Hero(q) = target
+            && now < self.players[&q].fight.steady_at
+        {
+            return;
+        }
+        // An aide is as heavy as a king: a wall to throw others against.
+        let light = match target {
+            Target::Monster(m) => (self.monsters.get(&m))
+                .is_some_and(|m| !m.kind.immovable() && m.kind.king.is_none()),
+            Target::Hero(_) => true,
+        };
+        let rank = &s.ranks[spell.1];
+        let stuns = s.sort == CRIPPLING_PALM && self.below(100) < rank.percent;
+        if !light && s.sort != WHIRLWIND_KICK {
+            if stuns {
+                self.hold(by, target, spell, rank.step_secs, false, now);
+            }
+            return;
+        }
+        let p = &self.players[&by];
+        let (here, map) = (p.cell(), p.hero.map);
+        let at = cell.as_vec2();
+        let (to, motion, struck, wall) = match s.sort {
+            CRIPPLING_PALM => {
+                let held = self.holders(map, here, 2, Some(target));
+                let beside = self.map(map).and_then(|m| {
+                    geo::strike_landing(cell, here, |c| m.walkable(c) && !held.contains(c))
+                });
+                let to = beside.unwrap_or(cell);
+                let reach = to.as_vec2().distance(at);
+                let met = self.in_line(by, at, to.as_vec2(), reach, CRASH_WIDTH, now);
+                let met = (met.into_iter())
+                    .find(|m| m.0 != target && m.1 > 0.0 && !self.flies(m.0, now));
+                (to, Displacement::Drag, met.map(|m| m.0), false)
+            }
+            LEAP_KICK => {
+                let away = (cell - here).as_vec2();
+                let end = self.walkable_line(map, cell, away, KICK_PUSH);
+                // It flies into the nearest that stands about where it is kicked.
+                let near: Vec<_> = (self.hostiles(by, now))
+                    .map(|(t, _, other)| (t, other - at))
+                    .filter(|&(t, off)| {
+                        let far = off.length();
+                        t != target
+                            && !self.flies(t, now)
+                            && far <= KICK_PUSH as f32 + 1.0
+                            && off.dot(away.normalize_or_zero()) > far * CRASH_COS
+                    })
+                    .collect();
+                let behind = (near.into_iter())
+                    .filter_map(|(t, off)| {
+                        let steps = off.length().round() as i32 - 1;
+                        let end = self.walkable_line(map, cell, off, steps);
+                        let open = end == geo::walkable_line(cell, off, steps, |_| true);
+                        open.then_some((t, end, off.length_squared()))
+                    })
+                    .min_by(|a, b| a.2.total_cmp(&b.2));
+                let to = behind.map_or(end, |m| m.1);
+                let to = self.landing(map, target, cell, to);
+                let wall = end != geo::walkable_line(cell, away, KICK_PUSH, |_| true);
+                (to, Displacement::Hurl, behind.map(|m| m.0), wall)
+            }
+            _ => (cell, Displacement::Knockup, None, false),
+        };
+        let mut into = struck.and_then(|t| self.target_cell(t)).map_or(vec![], |at| {
+            self.around(by, at.as_vec2(), CRASH_REACH, geo::MOST, Some(target), now)
+        });
+        into.retain(|&t| !self.flies(t, now));
+        if !into.is_empty() || wall {
+            let share = rank.weapon_share().unwrap_or(100) * CRASH_SHARE / 100;
+            let crash = Pending::Crash {
+                by,
+                spell,
+                thrown: target,
+                into,
+                damage: self.blow(by, share, target, now),
+            };
+            self.schedule(now + f64::from(motion.duration()) * 0.6, crash);
+        }
+        self.displace(by, target, to, motion, Some(spell), now);
+        if stuns && self.alive(target) {
+            self.hold(by, target, spell, rank.step_secs, false, now);
+        }
+        if let Target::Hero(q) = target {
+            let f = &mut self.player(q).fight;
+            f.steady_at = f.steady_at.max(now + STEADY_MS);
+        }
+        if light && let Some(aloft) = self.aloft(target) {
+            *aloft = Some((by, now + ALOFT_MS));
+        }
+    }
+
+    fn aloft(&mut self, target: Target) -> Option<&mut Option<(u32, f64)>> {
+        match target {
+            Target::Monster(m) => self.monsters.get_mut(&m).map(|m| &mut m.marks.aloft),
+            Target::Hero(q) => self.players.get_mut(&q).map(|q| &mut q.fight.aloft),
+        }
+    }
+
+    /// The body `thrown` strikes those in its way, who fall, or a wall.
+    fn crash(
+        &mut self,
+        by: u32,
+        spell: (u32, usize),
+        thrown: Target,
+        into: Vec<Target>,
+        damage: u32,
+        now: f64,
+    ) {
+        for target in std::iter::once(thrown).chain(into.iter().copied()) {
+            // What the first throws back may fell him.
+            let strikes = self.alive(Target::Hero(by)) && self.alive(target);
+            if !strikes || !self.hostile(by, target, now) {
+                continue;
+            }
+            match target {
+                Target::Monster(m) => self.hurt_monster(by, m, damage, None, false, false),
+                Target::Hero(q) => {
+                    self.impact_hero(by, q, Some(spell), SkillImpact::Damage(damage), now);
+                }
+            }
+        }
+        for target in into {
+            let Some(cell) = self.target_cell(target).filter(|_| self.alive(target)) else {
+                continue;
+            };
+            if let Target::Hero(q) = target
+                && now < self.players[&q].fight.steady_at
+            {
+                continue;
+            }
+            self.displace(by, target, cell, Displacement::Fall, Some(spell), now);
+            self.hold(by, target, spell, FALL_SECS, false, now);
         }
     }
 
@@ -3686,6 +3884,13 @@ impl World {
                     Pending::King { king, map, cell } => self.king_comes(king, map, cell, now),
                     Pending::Spell(spell) => self.land_spell(*spell, at, now),
                     Pending::Throw(throw) => self.fly(throw, at, now),
+                    Pending::Crash {
+                        by,
+                        spell,
+                        thrown,
+                        into,
+                        damage,
+                    } => self.crash(by, spell, thrown, into, damage, now),
                     Pending::Drag { by, target, to } => self.land_drag(by, target, to, now),
                     Pending::Cast {
                         by,

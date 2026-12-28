@@ -8,7 +8,7 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 ## 1. The skills, class by class (creative) [skills-CLASS]
 
-Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order, and never two classes without another kind of step between them: monk (the bandits wait for a fighter), water, ninja, warrior, archer, trojan, pirate. The bandits may begin once one fighter is done.
+Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order, and never two classes without another kind of step between them: water, ninja, warrior, archer, trojan, pirate.
 
 - Build the one new thing first and play it. If it is not fun, change the page and say why.
 - Prove it alone against 7 bandits standing together, old beside new: seconds, life left, and frames. In a duel, check that the page's "answer to it" works.
@@ -20,7 +20,7 @@ Each class page now says under "Want" how the class should play, with its six ke
 
 ## 2. The first real ground: the bandits (creative) [bandits]
 
-Read `systems/camps.md` and `systems/monsters.md`. Make the bandits' ground in Phoenix Castle again: only bandits, their elite, aide, messenger and king, level 32. Leave the other grounds of the map.
+It may begin: the monk is a finished fighter. Read `systems/camps.md` and `systems/monsters.md`. Make the bandits' ground in Phoenix Castle again: only bandits, their elite, aide, messenger and king, level 32. Leave the other grounds of the map.
 
 - Look at the map first, with `--shot` as a GM, all over the ground. Choose places the land offers and give each a name for the report.
 - Give the bandits their trick and tune the camps until both sides of "The test" are true, with at least a trojan, an archer and a taoist.

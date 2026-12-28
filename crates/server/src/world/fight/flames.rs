@@ -24,6 +24,11 @@ struct Flame {
 impl World {
     /// Hero `by` sets `on` alight with `spell`, in place of the flame it left there before.
     pub(super) fn light(&mut self, by: u32, on: Target, spell: u32, worth: u32, now: f64) {
+        if let Target::Hero(q) = on
+            && now < self.players[&q].fight.clear_until
+        {
+            return;
+        }
         let i = self.fire(by, on).unwrap_or_else(|| {
             self.fires.push(Fire {
                 by,

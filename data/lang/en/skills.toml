@@ -215,11 +215,11 @@ about = "For {secs} seconds you move and strike faster, and your blows deal {sha
 
 [whirlwind_kick]
 name = "WhirlwindKick"
-about = "With prayer beads: kick all enemies within {range} paces into the air for {share}% damage."
+about = "With prayer beads: kick all enemies within {range} paces into the air for {share}% damage. Your next blow does a third more to one you have just thrown."
 
 [serenity]
 name = "Serenity"
-about = "Clears poison, stun and all other ailments from you."
+about = "Clears poison, stun and all other ailments from you and your team within {range} paces, and holds them off for {secs} seconds."
 
 [radiant_palm]
 name = "RadiantPalm"
@@ -231,7 +231,7 @@ about = "Passive skill. Must have a scepter equipped. Grants you a {percent}% ch
 
 [crippling_palm]
 name = "CripplingPalm"
-about = "With two prayer beads: pull an enemy up to {distance} paces away to your side for {share}% damage and stun it for {secs} seconds."
+about = "With two prayer beads: pull an enemy up to {distance} paces away to your side for {share}% damage and stun it for {secs} seconds. If it hits others on its way, all are hurt. Your next blow does a third more to one you have just thrown."
 
 [windstorm]
 name = "Windstorm"
@@ -403,11 +403,11 @@ about = "Dash up to {distance} paces, strike all enemies in your way for {share}
 
 [soul_shackle]
 name = "SoulShackle"
-about = "Shackle a dead enemy's soul: it can't move or revive for {secs} seconds."
+about = "An enemy you kill can't move or revive for {secs} seconds."
 
 [flying_kick]
 name = "FlyingKick"
-about = "Leap to a target up to {distance} paces away. An enemy takes {share}% damage and is knocked back; another character gets a shield that takes {close} damage for {secs} seconds."
+about = "Leap to a target up to {distance} paces away. An enemy takes {share}% damage and flies into those behind it or a wall: all are hurt, and those it hits fall for a second. Your next blow does a third more to one you have just thrown. Another character gets a shield that takes {close} damage for {secs} seconds."
 
 [krakens_revenge]
 name = "Kraken'sRevenge"
