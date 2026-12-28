@@ -156,7 +156,7 @@ fn groups(map: MapId) -> Vec<Group> {
 
     let mut places: Vec<MapId> = map.get().exits.iter().map(|e| e.to).collect();
     places.dedup();
-    let places = places
+    let mut places: Vec<Row> = places
         .into_iter()
         .map(|to| {
             let goal = Goal {
@@ -169,6 +169,13 @@ fn groups(map: MapId) -> Vec<Group> {
             }
         })
         .collect();
+    // Where no portal leads but somebody here takes heroes.
+    for npc in data.npcs.iter().filter(|n| n.place.map == map) {
+        if let Some(Job::Teleports(t)) = &npc.job {
+            let away = t.destinations.iter().filter(|(_, to)| to.map != map);
+            places.extend(away.map(|(_, to)| row(&to.map.get().name, Spot::Npc(&npc.key))));
+        }
+    }
 
     [
         ("path_shops", shops),
@@ -191,7 +198,12 @@ pub(super) fn landmarks(map: MapId) -> Vec<(String, [f32; 4], data::Cell)> {
     let data = data::get();
     let mut marks: Vec<(u8, String, [f32; 4], data::Cell)> = groups(map)
         .into_iter()
-        .flat_map(|g| g.rows)
+        .flat_map(|g| {
+            // Who takes heroes away is named among the services.
+            let doors = g.name == data::text("path_places");
+            let twice = move |r: &Row| doors && r.goal.spot != Spot::Map;
+            g.rows.into_iter().filter(move |r| !twice(r))
+        })
         .filter_map(|row| match row.goal.spot {
             Spot::Map => {
                 let exit = map.get().exits.iter().find(|e| e.to == row.goal.map)?;
@@ -515,7 +527,7 @@ fn the_menu_lists_a_maps_shops_grounds_and_doors() {
     assert_eq!(hunting.len(), 5, "{hunting:?}");
     assert_eq!(hunting[0].spot, Spot::Ground("pheasant"));
     assert_eq!(of(&twin, "path_shops").len(), 5);
-    assert_eq!(of(&twin, "path_places").len(), 7);
+    assert_eq!(of(&twin, "path_places").len(), 10);
     assert_eq!(of(&groups(map("job_center")), "path_masters").len(), 7);
     assert_eq!(of(&groups(map("subclass_center")), "path_masters").len(), 7);
     // No booths among the market's, and nothing on a map that has nothing.

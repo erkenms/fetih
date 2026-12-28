@@ -292,7 +292,7 @@ tracks = [{ track = "DeadorHealth", duration = 83 }]
 delay = 5
 
 [[tiger_cave.titles]]
-place = "wonderland"
+place = "tiger_cave"
 
 [dragon_cave]
 art = "dragon"

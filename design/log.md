@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Twin City and its keepers
+
+- Looked at all twelve keepers, the Pathfinding lists and the big map. They hold up: each stands at a fitting house and says plainly what he does. The Barber's styles have only numbers, but the hero wears the one under the pointer.
+- One gap: the Market was in no list. It has the booths, the blessing and the weddings, and the only way in was a line in the Conductress's talk outside the south gate. Now "Other Places" also names where keepers take heroes: Market, Arena and Jail, and the way out of the Market. A click walks to the keeper, who begins to talk.
+- Tiger Cave greeted heroes with "Wonderland", the original's name for it. Now it says its own.
+- Not checked: the shops' goods and prices, which have a step of their own; the Conductresses of the other cities.
+
 ## 2026-12-28: The fire taoist's six keys
 
 - Fire now plays with six keys: Thunder, Tornado, FlameStep, HeavenBlade or Volcano, FireofHell, FireMeteor. T is empty for fire.
@@ -89,17 +96,9 @@ Looked at the platforms, both pages of making a hero, and deleting one, as a new
 - Fine as it was: empty, long and taken names, Turkish letters, the confirmation, the first steps into the game, and deleting, which waits 7 days and can be undone.
 - Still open: `AIi` with a capital i looks like `Ali`; Big and Small don't say that they are looks; monks, ninjas and pirates start with a blade, as their own weapons begin at level 5.
 
-## 2026-12-27: You can see when a marked blow will strike
-
-- A mark was a plain red shape, so you knew where but had to guess when. Now a wave runs from its source to its rim and arrives with the blow. Where it struck, the ground flares and dust rises, with a deep crack that is heard only near it.
-- A blow that strikes several times shows each time.
-- It is dark and ember red, so nobody takes it for the cool light of their own skills.
-- Looked at in frames of trial monsters, now removed: line, fan, ring and circle on the grass of Phoenix Castle, the sand of the desert and the stone of Mystic Castle, old beside new. The first form was one flat red and its dust lay in rows like dots; both looked like a game board.
-- The reviewer chose the new marks over the old without knowing which was which, and found that the first sound lasted 5 seconds, that the red covered bodies, and that dust rose over water. The sound is now one of 1.4 seconds, as loud as the thunder; only the rim is drawn over bodies; dust keeps to open ground, and on sand it is so pale that the flare does its work.
-- Not checked: the sound by ear, marks on bridges and raised ground, and whether new players think that the wave itself hurts. Three or more marks over each other are hard to read: remember it when camps are made.
-
 ## Older
 
+- 2026-12-27: On a marked blow's ground a wave runs from its source to its rim and arrives as it strikes, so you see when, not only where.
 - 2026-12-27: The messenger's lightning marks the ground first, so one who watches can step out of it.
 - 2026-12-27: Long passwords work in the game as on the website, a typed one stays when the server is busy, and the login panel's words no longer cover each other.
 - 2026-12-27: Monsters can stand in camps, which attack, go home, heal and return as one, with one leash from the camp's rim.
