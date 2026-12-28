@@ -162,6 +162,7 @@ impl World {
             let p = self.player(id);
             p.hero.tower.fill(day);
             p.dirty = true;
+            p.tell(Down::Tower(p.hero.tower));
         }
     }
 }

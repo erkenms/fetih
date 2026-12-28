@@ -1679,6 +1679,8 @@ impl Game {
                     }
                 }
             }
+            Down::Thieves(left) => self.ui.thieves = left,
+            Down::ArenaWins(wins) => self.ui.arena_wins = wins,
             Down::Status(status) => self.apply_status(&status.shifted(now), now),
             Down::Tree(tree) => self.hero.tree = tree,
             Down::Tower(tower) => self.hero.tower = tower,

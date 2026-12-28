@@ -1603,6 +1603,8 @@ impl World {
         self.send_nobility(&player);
         self.send_gifts(&player);
         player.tell(Down::Hunt(hunts));
+        player.tell(Down::Thieves(self.saddles[&account].left));
+        player.tell(Down::ArenaWins(self.arena.solo_wins(&player.hero.name)));
         player.tell(Down::FlowerMark(conn, self.gifts.mark(&player.hero)));
         self.send_last_broadcast(&player);
         if returned {

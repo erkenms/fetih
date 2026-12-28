@@ -54,8 +54,13 @@ impl World {
     /// Thieves come for the heroes in their caves, take their turns, and go.
     pub(super) fn tick_thieves(&mut self, now: f64) {
         let day = npc::day(now);
-        for saddles in self.saddles.values_mut().filter(|s| s.day < day) {
+        let mut filled = Vec::new();
+        for (&account, saddles) in self.saddles.iter_mut().filter(|(_, s)| s.day < day) {
             saddles.fill(day);
+            filled.push(account);
+        }
+        for account in filled {
+            self.count_thieves(account);
         }
         for id in self.thieves.clone() {
             let Some(m) = self.monsters.get(&id) else {
@@ -106,6 +111,13 @@ impl World {
             if p.inv().free_spot(data::get().items["saddle"]).is_none() {
                 p.notice(super::BAG_FULL);
             }
+        }
+    }
+
+    fn count_thieves(&self, account: i64) {
+        let left = self.saddles[&account].left;
+        for p in self.players.values().filter(|p| p.account == account) {
+            p.tell(Down::Thieves(left));
         }
     }
 
@@ -369,6 +381,7 @@ impl World {
             return;
         }
         self.saddles.insert(account, left);
+        self.count_thieves(account);
         let stack = rules::gear::Stack {
             bound: true,
             ..rules::gear::Stack::new(saddle, 1)

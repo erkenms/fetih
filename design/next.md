@@ -44,7 +44,15 @@ Arrivals are short and effects have one ceiling (`systems/sounds.md`). Left:
 - The music: its recordings differ by 20 decibels in their first seconds. Measure whole pieces before you change them, for some begin softly on purpose.
 - Which few moments deserve to be louder than all others?
 
-## 6. The right numbers (mechanical, judged by a creative one) [numbers]
+## 6. The day, a second look (creative) [day]
+
+The Quest window shows what is left and what comes tomorrow (`game.md`). Left:
+
+- Who never opens it sees none of it. Would a player want it once, for example in the question that asks before leaving the game?
+- Nothing marks the moment a day's work is done. A small one, without a reward, may be enough.
+- Below level 40 only the thieves are open. What does a hero of level 20 look forward to tomorrow?
+
+## 7. The right numbers (mechanical, judged by a creative one) [numbers]
 
 Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them were only somewhere to start. For each, first say what the player should feel (how long a fight between equals lasts, how many mistakes one may make, how often something good falls, how far the next goal is). Then find the numbers that give it: work them out, let scripted heroes fight many times, and change them until the measurement fits the feeling. Write the feeling on the page beside the number, so that the next agent can judge both. Do it again after the skills change.
 
@@ -56,7 +64,7 @@ Every class of level 7 to 102 was played alone against three plain monsters at a
 
 Every class was played against 14 bosses and 2 kings of its level, alone (`systems/monsters.md`). They win 109 of 128. Left: archer and trojan lose or run out of time in 3 or 4 of 16, mostly where a mark lies about the boss for seconds, and the two taoists need 50 to 100 seconds from level 20 on. Look at them with a person at the keys. Elites, aides and plain ones above the bandits still have no trick of their own: [grounds-MAP].
 
-## 7. Pages before work (creative) [pages-TOPIC]
+## 8. Pages before work (creative) [pages-TOPIC]
 
 Each needs its page thought through before anybody builds: the daily tasks that give study points (`systems/hero.md`), the forge and what a meteor does (`systems/gear.md`), the arena's shop (`systems/arena.md`), what death costs (`systems/pk.md`), guilds and houses (`systems/friends.md`).
 
@@ -94,6 +102,6 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Arrivals and effects | 2026-12-28, arrivals only |
 | Sounds and music | 2026-12-28, loudness of effects |
 | Words, in English and Turkish | 2026-12-28, open shop tabs |
-| Quests, and what to do tomorrow | never |
+| Quests, and what to do tomorrow | 2026-12-29, the day in the Quest window |
 | What a bot or a cheat could do | 2026-12-28 |
 | Speed, on an old computer | 2026-12-28, skill row scans only |

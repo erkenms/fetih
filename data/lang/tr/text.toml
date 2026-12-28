@@ -168,9 +168,16 @@ tower_won = "%s. katı kazandın!"
 tower_stronger = "%s. katı kazandın! Canın 10, saldırın 1 arttı."
 
 tree_returned = "Yetenek Ağacı değişti, yeniden dağıtacak puanların var. Seçimini tekrar yap."
-# The Quest window: what a rank gives, and the way to its master.
+# The Quest window: what waits today; what a rank gives, and the way to its master.
 quest_points = "%s yetenek puanı"
 quest_title = "Terfiler"
+quest_window = "Görevler"
+quest_today = "Bugün"
+quest_hunt = "Kazançlı Av"
+quest_tower = "Kule"
+quest_thieves = "Eyer Haydutları"
+quest_arena = "Arena Galibiyeti"
+quest_tomorrow = "Yarın: %s"
 quest_go = "Git"
 # A sub-class master. The sub-class; what it gives; its study points and the hero's.
 join_offer = "%s olarak yetişmek istersen sana yol gösterebilirim."

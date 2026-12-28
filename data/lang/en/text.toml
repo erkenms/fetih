@@ -167,9 +167,16 @@ tower_won = "You won floor %s!"
 tower_stronger = "You won floor %s! Your life grows by 10 and your attack by 1."
 
 tree_returned = "The Skill Tree has changed, and you have points to spend again. Choose anew."
-# The Quest window: what a rank gives, and the way to its master.
+# The Quest window: what waits today; what a rank gives, and the way to its master.
 quest_points = "%s skill points"
 quest_title = "Promotions"
+quest_window = "Quests"
+quest_today = "Today"
+quest_hunt = "Paid Kills"
+quest_tower = "Tower"
+quest_thieves = "Saddle Bandits"
+quest_arena = "Arena Wins"
+quest_tomorrow = "Tomorrow: %s"
 quest_go = "Go"
 # A sub-class master. The sub-class; what it gives; its study points and the hero's.
 join_offer = "I can take you on as a %s."

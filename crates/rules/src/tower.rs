@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 pub const FROM_LEVEL: u32 = 40;
 
 /// New floors a day adds, and the most that wait.
-const DAILY: u32 = 3;
-const MOST: u32 = 9;
+pub const DAILY: u32 = 3;
+pub const MOST: u32 = 9;
 
 /// Every so many floors a strong enemy stands alone, and winning makes the hero stronger for good.
 const STEP: u32 = 10;

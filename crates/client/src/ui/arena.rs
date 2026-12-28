@@ -135,7 +135,7 @@ impl Arena {
             || self.open.take().is_some()
     }
 
-    fn show(&mut self, mode: ArenaMode) {
+    pub(super) fn show(&mut self, mode: ArenaMode) {
         self.open = Some(mode);
         self.page = 0;
         self.acts.push(ArenaAct::Board(mode));

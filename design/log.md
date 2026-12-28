@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: The Quest window shows today and tomorrow
+
+- What brings a player back was told in four places: kills over the mana orb, floors by the TowerKeeper, thieves only on entering the cave, arena wins in its own window. The Quest window showed ranks alone. It now begins with the day: what is left of each, how many there will be tomorrow, and a button that leads there or opens the arena. What is used up has a tick.
+- Nine thieves with "Tomorrow: 9" says by itself that a day not used is lost. No line of text explains it.
+- After midnight, or on reaching level 40, the game did not learn of its new floors until the next login or won floor. It does now.
+- Pressed all four buttons with a hero of level 72, and saw the window full, used up, with every floor won, at level 1 in Turkish, and right after reaching level 40. Nobody waited for midnight. A win in the arena and a caught thief were not played; those counts were only set in the test's save.
+
 ## 2026-12-28: No sound shouts, and no arrival makes you wait
 
 - A pirate's EagleEye played 18 decibels louder than a trojan's FastBlade, over three times as loud to the ear, and Bird Island's birds were 23 louder than Desert City's sand. About 15 sounds had been set by ear and all others played as they were recorded. Now the game measures each sound and none passes the loudest of those set by ear. The five arrivals are within 2 decibels of each other, by calculation.
@@ -49,14 +56,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - To mark a key with a choice of spells, each frame now checks the list once while choosing the spells. It used to scan it at least seven times and build temporary lists. The chooser still lists the spells on demand.
 - A level 139 fire taoist had the same two choices on R before and after. Also corrected two old seven-slot expectations. No frame rate measurement on an old machine.
 
-## 2026-12-28: Six keys on the skill bar
-
-- The empty T slot showed a plus even though no class could learn a skill there. D and F now follow R on the bar and in settings. Old bindings and saved skill choices keep their places on D and F.
-- Compared GM screenshots of a level 139 Trojan. A reviewer preferred the six slots blind and reproduced the result. Six skills fill the row and line up with six item shortcuts in settings. The bar is one button shorter and the settings panel is 29 pixels shorter at full scale.
-- Did not try an old player's saved choices in game.
-
 ## Older
 
+- 2026-12-28: The empty T slot is gone: the bar has six keys, and D and F follow R.
 - 2026-12-28: Ratlings and fire spirits stand in 20 camps in place of 188 scattered packs, and leave ground that burns for some seconds.
 - 2026-12-28: Necklaces now gain defense with each upgrade. Two bracelets at 115 and 117 still give the same benefit.
 - 2026-12-28: Kings and bosses show two attacks before they hit. A marked hit costs roughly a tenth to a quarter of a life.

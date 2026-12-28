@@ -2207,6 +2207,8 @@ pub struct Ui {
     pub(crate) choice: [Option<u32>; QUICK],
     exp_shown: f32,
     pub(crate) hunts: u32,
+    pub(crate) thieves: u32,
+    pub(crate) arena_wins: u32,
     /// Where the thief last showed, and when.
     pub(crate) glint: Option<(Vec2, f64)>,
     /// Whether several of the hero's spells share the slot's key.
@@ -2433,7 +2435,7 @@ impl Ui {
             ("noble-amount", 0, (106., 161.), Vec2::new(105., 20.)),
             ("0-bank", 0, (32., 45.), Vec2::new(462., 524.)),
             (breed::WINDOW, 0, (190., 60.), breed::WINDOW_SIZE),
-            ("0-quest", 0, (292., 120.), Vec2::new(440., 312.)),
+            ("0-quest", 0, (292., 120.), Vec2::new(440., 516.)),
             ("bank-name", 0, (0., 0.), Vec2::new(103., 18.)),
             ("bank-silver", 0, (185., 0.), Vec2::new(119., 22.)),
             ("0-menu", 0, (0., 0.), row(MENU.len())),
@@ -2564,6 +2566,8 @@ impl Ui {
             choice: [None; QUICK],
             exp_shown: 0.0,
             hunts: 0,
+            thieves: 0,
+            arena_wins: 0,
             glint: None,
             shared: [false; QUICK],
             chooser: None,
@@ -8217,6 +8221,13 @@ impl Ui {
             "131-3009" => self.toggle_subclass(),
             "130-1009" => self.quest = !self.quest,
             "quest-close" => self.quest = false,
+            "quest-arena" => {
+                self.quest = false;
+                self.arena.show(net::ArenaMode::Solo);
+            }
+            "quest-hunt" | "quest-tower" | "quest-thieves" => {
+                return self.day_goal(key).map_or(Hit::Handled, Hit::Travel);
+            }
             "quest-go" => return self.quest_goal().map_or(Hit::Handled, Hit::Travel),
             "131-1506" | "131-1030" => {
                 let alt = key == "131-1030";

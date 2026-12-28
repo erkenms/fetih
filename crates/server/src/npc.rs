@@ -507,10 +507,7 @@ fn guide(hero: &Hero, option: u8) -> Reply {
             .map(|n| net::Way::Npc(n.key.clone()));
         (master, DialogBuilder::new().text("guide_master"))
     } else {
-        let mut kinds: Vec<_> = (data.maps())
-            .flat_map(|(map, _)| data.quarry(map).into_iter().map(move |m| (map, m)))
-            .collect();
-        kinds.sort_by_key(|(_, m)| m.level);
+        let kinds = data.hunts();
         let at = kinds.partition_point(|(_, m)| m.level <= hero.level);
         let mut dialog = DialogBuilder::new();
         let mut ground = None;

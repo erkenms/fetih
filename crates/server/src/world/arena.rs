@@ -174,6 +174,11 @@ impl Arena {
         }
     }
 
+    pub(super) fn solo_wins(&self, name: &str) -> u32 {
+        let record = self.records[Mode::Solo as usize].get(name);
+        record.map_or(0, |r| r.today_wins)
+    }
+
     /// Everyone who has fought, best first; equal points by name.
     fn ranked(&self, mode: Mode) -> Vec<(&String, &Record)> {
         let mut all: Vec<_> = self.records[mode as usize]
@@ -619,6 +624,7 @@ impl World {
             }
         }
         self.save_arena(&ended);
+        self.tell_everyone(Down::ArenaWins(0));
     }
 
     fn save_arena(&mut self, rows: &[(Mode, String, Record)]) {
@@ -980,6 +986,9 @@ impl World {
                         points: r.points,
                         change: r.points as i32 - before as i32,
                     });
+                    if m.mode == Mode::Solo {
+                        p.tell(Down::ArenaWins(r.today_wins));
+                    }
                     if !counts {
                         p.notice("arena_friendly");
                     } else if won && r.today_wins <= arena::HONOR_WINS {

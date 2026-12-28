@@ -1,4 +1,4 @@
-//! The Quest button's window: the ranks of the hero's class, what the next one asks, and the
+//! The Quest button's window: what waits today and tomorrow, then the ranks of the hero's class, what the next one asks, and the
 //! way to the master who gives it.
 
 use data::Profession;
@@ -14,6 +14,10 @@ use crate::kit::{Look, Pen};
 const PX: f32 = 13.0;
 const TOP: f32 = 34.0;
 const EDGE: f32 = 16.0;
+/// A heading's line, a thing of the day's row, and where the ranks' heading is.
+const HEAD: f32 = 22.0;
+const DAY: f32 = 38.0;
+const RANKS: f32 = TOP + HEAD + DAY * 4.0 + 8.0;
 const ROW: Vec2 = Vec2::new(408.0, 44.0);
 const ICON: f32 = 32.0;
 const LEVEL_X: f32 = 206.0;
@@ -52,6 +56,18 @@ pub(crate) fn promotion_ready(profession: u8, level: u32, carries: impl Fn(u32) 
     asks.is_some_and(|asks| level >= asks.level && asks.item.is_none_or(carries))
 }
 
+enum Count {
+    Left { now: u32, tomorrow: u32 },
+    Won(u32),
+}
+
+/// The highest plain monster a hero of `level` hunts, and where.
+fn prey(level: u32) -> Option<(data::MapId, &'static data::Monster)> {
+    let mut kinds = data::get().hunts();
+    kinds.retain(|(_, m)| m.level <= level);
+    kinds.pop()
+}
+
 impl Ui {
     pub(crate) fn carries(&self, item: u32) -> bool {
         self.inv.bag.iter().flatten().any(|s| s.id == item)
@@ -62,7 +78,7 @@ impl Ui {
             return;
         };
         let size = self.size("0-quest");
-        let title = data::text("quest_title");
+        let title = data::text("quest_window");
         self.titled_panel(pen, "0-quest", (at, size), title, false);
         self.close_button(pen, "quest-close", at + Vec2::new(size.x - 32.0, 9.0));
 
@@ -71,7 +87,10 @@ impl Ui {
         let points =
             data::text("quest_points").replace("%s", &data::get().promotions.points.to_string());
         let thin = pen.f.hairline();
-        let list = at + Vec2::new(EDGE, TOP);
+        self.day_rows(pen, hero, at + Vec2::new(EDGE, TOP));
+        let head = at + Vec2::new(EDGE, RANKS);
+        pen.text(&self.font, data::text("quest_title"), head, PX, GOLD);
+        let list = head + Vec2::Y * HEAD;
         pen.fill(list, Vec2::new(ROW.x, ROW.y * 6.0), CARD);
         for (i, rank) in ranks.iter().enumerate() {
             let row = list + Vec2::Y * ROW.y * i as f32;
@@ -131,6 +150,92 @@ impl Ui {
                 }
             }
         }
+    }
+
+    /// What waits today, how much there will be tomorrow, and the way to each.
+    fn day_rows(&mut self, pen: &mut Pen, hero: &Hero, at: Vec2) {
+        use rules::{arena, hunt, saddle, tower};
+        pen.text(&self.font, data::text("quest_today"), at, PX, GOLD);
+        let list = at + Vec2::Y * HEAD;
+        let size = Vec2::new(ROW.x, DAY);
+        pen.fill(list, Vec2::new(ROW.x, DAY * 4.0), CARD);
+        let thin = pen.f.hairline();
+        let prey = prey(hero.level).map_or("", |(_, m)| &m.name);
+        let built = data::get().tower.len() as u32;
+        let floor = super::floor_name((hero.tower.won + 1).min(built));
+        let floors = built.saturating_sub(hero.tower.won);
+        let waits = |left: u32, daily: u32, most: u32| Count::Left {
+            now: left.min(most),
+            tomorrow: (left + daily).min(most),
+        };
+        let hunts = waits(self.hunts, hunt::DAILY, hunt::MOST);
+        let climbs = waits(hero.tower.left, tower::DAILY, tower::MOST.min(floors));
+        let thieves = waits(self.thieves, saddle::DAILY, saddle::MOST);
+        let wins = Count::Won(self.arena_wins.min(arena::HONOR_WINS));
+        for (i, (thing, about, count, level)) in [
+            ("hunt", prey, hunts, hunt::FROM_LEVEL),
+            ("tower", &floor, climbs, tower::FROM_LEVEL),
+            ("thieves", "", thieves, 0),
+            ("arena", "", wins, arena::LEVEL),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let row = list + Vec2::Y * DAY * i as f32;
+            if i > 0 {
+                pen.fill(pen.f.snap_point(row), Vec2::new(ROW.x, thin), CARD_EDGE);
+            }
+            let open = hero.level >= level;
+            let y = if about.is_empty() || !open { 12.0 } else { 3.0 };
+            let color = if open { WHITE } else { GREY };
+            let word = data::text(&format!("quest_{thing}"));
+            pen.text(&self.font, word, row + Vec2::new(10.0, y), PX, color);
+            let middle = row + Vec2::new(LEVEL_X, 12.0);
+            if !open {
+                let level = data::text("path_level").replace("%s", &level.to_string());
+                pen.text(&self.font, &level, middle, PX, GREY);
+                continue;
+            }
+            pen.text(&self.font, about, row + Vec2::new(10.0, 19.0), PX, GREY);
+            let (count, y, over) = match count {
+                // Every floor there is.
+                Count::Left { tomorrow: 0, .. } => (String::new(), 0.0, true),
+                Count::Left { now, tomorrow } => {
+                    let line = data::text("quest_tomorrow").replace("%s", &tomorrow.to_string());
+                    pen.text(&self.font, &line, row + Vec2::new(LEVEL_X, 19.0), PX, GREY);
+                    (now.to_string(), 3.0, now == 0)
+                }
+                Count::Won(wins) => {
+                    let most = arena::HONOR_WINS;
+                    (format!("{wins} / {most}"), 12.0, wins == most)
+                }
+            };
+            let count_at = row + Vec2::new(LEVEL_X, y);
+            pen.text(&self.font, &count, count_at, PX, MSG_BODY);
+            if over {
+                let tick = row + Vec2::new(ROW.x - SMALL.x / 2.0 - 10.0 - 8.0, 11.0);
+                Self::art(pen, "tick", tick, Vec2::splat(16.0));
+            } else {
+                let go = row + size - Vec2::new(SMALL.x + 10.0, (DAY + SMALL.y) / 2.0);
+                let key = format!("quest-{thing}");
+                self.word_button(pen, &key, (go, SMALL), data::text("quest_go"), Look::Up);
+            }
+        }
+    }
+
+    /// The way to a thing of the day.
+    pub(super) fn day_goal(&mut self, key: &str) -> Option<Goal> {
+        let to = |job: fn(&data::Job) -> bool| {
+            let npc = (data::get().npcs.iter()).find(|n| n.job.as_ref().is_some_and(job))?;
+            Some((npc.place.map, Spot::Npc(&npc.key)))
+        };
+        let (map, spot) = match key {
+            "quest-hunt" => prey(self.level).map(|(map, m)| (map, Spot::Ground(&m.key))),
+            "quest-tower" => to(|j| matches!(j, data::Job::Tower)),
+            _ => to(|j| matches!(j, data::Job::Saddles)),
+        }?;
+        self.quest = false;
+        Some(Goal { map, spot })
     }
 
     pub(super) fn quest_item_under_mouse(&self) -> Option<u32> {

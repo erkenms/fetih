@@ -1829,6 +1829,15 @@ impl Data {
         kinds
     }
 
+    /// The plain monsters of every map, the lowest first.
+    pub fn hunts(&self) -> Vec<(MapId, &Monster)> {
+        let mut kinds: Vec<_> = (self.maps())
+            .flat_map(|(map, _)| self.quarry(map).into_iter().map(move |m| (map, m)))
+            .collect();
+        kinds.sort_by_key(|(_, m)| m.level);
+        kinds
+    }
+
     /// The level of the highest plain monsters.
     pub fn top_ground(&self) -> u32 {
         let kinds = self.spawns.iter().map(|s| &self.monsters[&s.monster]);
