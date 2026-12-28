@@ -11,6 +11,13 @@ use tq::Vfs;
 const CLICK: &str = "sound/btnclick.wav";
 const MUSIC_VOL: f32 = 0.5;
 const FADE_S: f64 = 5.0;
+/// In LUFS over a sound's loudest 400 ms, as `loudness` has it: no effect is louder.
+const LOUDEST: f32 = -15.0;
+/// A sandstorm at its height, near the 90 of 255 that `CSandSys` plays it at on average.
+pub const STORM: f32 = -29.0;
+/// The wind an arrival comes in on: by itself, or under a voice of its own.
+pub const GUST: f32 = LOUDEST;
+pub const BREEZE: f32 = -22.0;
 
 fn region_at(regions: &[data::MusicRegion], cell: IVec2) -> Option<usize> {
     regions.iter().position(|r| {
@@ -78,10 +85,39 @@ impl Strike {
     }
 }
 
+/// How loud a sound is where it's loudest in its first seconds, within 1 of a real meter's LUFS
+/// (EBU R 128), played on two speakers.
+fn loudness(source: impl Source) -> f32 {
+    let (channels, rate) = (source.channels().get().into(), source.sample_rate().get());
+    // The ear hears little of the deep and more of the high.
+    let ease = |hz: f32| 1. - (-std::f32::consts::TAU * hz / rate as f32).exp();
+    let (deep, high) = (ease(60.), ease(1500.));
+    let mut held = vec![[0.; 2]; channels];
+    let tenth = rate as usize / 10 * channels;
+    let mut tenths = [0f32; 50];
+    for (i, mut s) in source.take(tenth * tenths.len()).enumerate() {
+        let [low, mid] = &mut held[i % channels];
+        *low += deep * (s - *low);
+        s -= *low;
+        *mid += high * (s - *mid);
+        tenths[i / tenth] += (s + 0.6 * (s - *mid)).powi(2);
+    }
+    let most = (tenths.windows(4)).fold(0., |most: f32, w| most.max(w.iter().sum()));
+    // Both speakers' power together; a single channel comes from both.
+    10. * (2. * most / (4 * tenth) as f32).max(1e-9).log10() - 0.6
+}
+
+pub fn gain_of(decibels: f32) -> f32 {
+    10f32.powf(decibels / 20.)
+}
+
+/// A sound's file, and how loud it is.
+type Sample = (Arc<[u8]>, f32);
+
 pub struct Sound {
     sink: Option<MixerDeviceSink>,
     actions: HashMap<(u32, u32, u32), String>,
-    cache: HashMap<String, Option<Arc<[u8]>>>,
+    cache: HashMap<String, Option<Sample>>,
     regions: &'static [data::MusicRegion],
     music: Option<Player>,
     /// Another window is in front.
@@ -186,33 +222,44 @@ impl Sound {
         self.track = None;
     }
 
-    /// Loops the wind in `path` as loud as it blows, 0 to 1; `CSandSys` plays `sand.wav` at
-    /// 20 to 140 of 255.
-    pub fn wind(&mut self, vfs: &Vfs, path: &'static str, strength: f32) {
-        if strength <= 0.0 {
+    fn sample(&mut self, vfs: &Vfs, path: &str) -> Option<Sample> {
+        let load = || {
+            let bytes: Arc<[u8]> = vfs.read(path)?.into();
+            let loud = loudness(Decoder::new(Cursor::new(bytes.clone())).ok()?);
+            Some((bytes, loud))
+        };
+        (self.cache.entry(path.to_ascii_lowercase()))
+            .or_insert_with(load)
+            .clone()
+    }
+
+    /// Loops the wind in `path` as hard as it blows, 0 to 1, `height` loud at 1.
+    pub fn wind(&mut self, vfs: &Vfs, path: &'static str, height: f32, strength: f32) {
+        if strength <= 0.0 || self.sink.is_none() {
             self.wind = None;
             return;
         }
-        let volume = self.effects_gain * strength * 90.0 / 255.0;
+        let Some((bytes, loud)) = self.sample(vfs, path) else {
+            return;
+        };
+        let volume = self.effects_gain * strength * gain_of(height - loud);
         if let Some((playing, player)) = &self.wind
             && *playing == path
         {
             player.set_volume(volume);
-        } else {
-            self.wind = self.looped(vfs, path, volume).map(|p| (path, p));
+        } else if let Ok(source) = Decoder::new_looped(Cursor::new(bytes)) {
+            self.wind = self.player(source, volume).map(|p| (path, p));
         }
     }
 
     /// Plays a one-shot sound effect from the client's sound folder.
     pub fn play(&mut self, vfs: &Vfs, path: &str) {
-        self.effect(vfs, path, Self::gain(path), 1., 0);
+        self.effect(vfs, path, Self::gain(path), 1., 1., 0);
     }
 
     fn gain(path: &str) -> f32 {
         // The buff and blade effects each last over two seconds, spanning several swings.
         match path {
-            "sound/thunder01.wav" => 0.24,
-            "sound/magic003.wav" => 0.32,
             "sound/magic002.wav" => 0.24,
             "sound/thunder.wav" => 0.33,
             "sound/fire.wav" | "sound/Health.wav" | "sound/thunder05.wav" => 0.5,
@@ -225,18 +272,15 @@ impl Sound {
         }
     }
 
-    fn effect(&mut self, vfs: &Vfs, path: &str, gain: f32, speed: f32, delay_ms: u64) {
+    /// `share` is how much of it is heard from where it plays.
+    fn effect(&mut self, vfs: &Vfs, path: &str, gain: f32, share: f32, speed: f32, delay_ms: u64) {
         if self.sink.is_none() {
             return;
         }
-        let key = path.to_ascii_lowercase();
-        let bytes = self
-            .cache
-            .entry(key)
-            .or_insert_with(|| vfs.read(path).map(Arc::from));
-        let Some(bytes) = bytes.as_ref().cloned() else {
+        let Some((bytes, loud)) = self.sample(vfs, path) else {
             return;
         };
+        let gain = gain.min(gain_of(LOUDEST - loud)) * share;
         if let Ok(source) = Decoder::new(Cursor::new(bytes)) {
             let source = source
                 .speed(speed)
@@ -265,10 +309,10 @@ impl Sound {
             Strike::Arrow => ("sound/attack012.wav", 0.34, 1.14),
             Strike::Magic => ("sound/attack004.wav", 0.42, 0.84),
         };
-        self.effect(vfs, path, gain, speed * pitch, 0);
+        self.effect(vfs, path, gain, 1., speed * pitch, 0);
         if critical {
             self.next_critical = now + 140.;
-            self.effect(vfs, "sound/attack006.wav", 0.20, 0.8 * pitch, 9);
+            self.effect(vfs, "sound/attack006.wav", 0.20, 1., 0.8 * pitch, 9);
         }
         let layer = self
             .resonances
@@ -290,10 +334,10 @@ impl Sound {
             && let Some(path) = action_sound(&self.actions, look, 999, 330).map(str::to_owned)
         {
             self.last_voice = now;
-            self.effect(vfs, &path, 0.18, pitch, 115);
+            self.effect(vfs, &path, 0.18, 1., pitch, 115);
         }
         if gap > 650. {
-            self.effect(vfs, "sound/attack013.wav", 0.23, 0.73 * pitch, 105);
+            self.effect(vfs, "sound/attack013.wav", 0.23, 1., 0.73 * pitch, 105);
         }
     }
 
@@ -318,12 +362,13 @@ impl Sound {
         }
         let volley = arrow && now - *last < 380.;
         *last = now;
-        let gain = Self::gain(path) * if remote { 0.24 } else { 1. };
+        let gain = Self::gain(path);
+        let share = if remote { 0.24 } else { 1. };
         if volley {
             let speed = self.variation.range(92, 108) as f32 / 100.;
-            self.effect(vfs, path, gain * 0.4, speed, 0);
+            self.effect(vfs, path, gain, share * 0.4, speed, 0);
         } else {
-            self.effect(vfs, path, gain, 1., 0);
+            self.effect(vfs, path, gain, share, 1., 0);
         }
     }
 
@@ -352,10 +397,10 @@ impl Sound {
             };
             if path.starts_with("sound/tsword_") {
                 let speed = self.variation.range(82, 102) as f32 / 100.;
-                self.effect(vfs, "sound/sword_m04.wav", 0.24, speed, 0);
-                self.effect(vfs, &path, 0.085, speed, 23);
+                self.effect(vfs, "sound/sword_m04.wav", 0.24, 1., speed, 0);
+                self.effect(vfs, &path, 0.085, 1., speed, 23);
             } else {
-                self.effect(vfs, &path, gain, 1., 0);
+                self.effect(vfs, &path, gain, 1., 1., 0);
             }
         }
     }

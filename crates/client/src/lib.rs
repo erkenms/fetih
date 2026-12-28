@@ -3893,14 +3893,23 @@ impl Game {
             self.sound.update(&self.vfs, self.hero.cell, now);
         }
         if self.curtain.as_ref().is_none_or(select::Curtain::open) {
-            self.region_title.update(self.hero.cell, now);
+            if self.front.as_ref().is_none_or(|front| front.passed(now)) {
+                self.region_title.update(self.hero.cell, now);
+            }
             let arriving = self.front_strength(now);
-            let (wind, strength) = match &self.front {
-                Some(front) if front.gust == air::Gust::Chasm => ("sound/Shake.wav", arriving),
-                Some(front) if front.gust != air::Gust::Sand => ("sound/wind.wav", arriving),
-                _ => ("sound/sand.wav", self.sandstorm(now).max(arriving)),
+            let (wind, height, strength) = match self.front.as_ref().map(|front| front.gust) {
+                Some(air::Gust::Leaves) => ("sound/wind.wav", sound::GUST, arriving),
+                Some(air::Gust::Chasm) => ("sound/Shake.wav", sound::GUST, arriving),
+                Some(air::Gust::Feathers | air::Gust::Dragon) => {
+                    ("sound/wind.wav", sound::BREEZE, arriving)
+                }
+                // A hero may arrive in the middle of a storm.
+                Some(air::Gust::Sand) | None => {
+                    let storm = self.sandstorm(now) * sound::gain_of(sound::STORM - sound::GUST);
+                    ("sound/sand.wav", sound::GUST, storm.max(arriving))
+                }
             };
-            self.sound.wind(&self.vfs, wind, strength);
+            self.sound.wind(&self.vfs, wind, height, strength);
         }
         self.fight(now, bow, ammo, range);
         self.cast_spell(now);

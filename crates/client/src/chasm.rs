@@ -97,7 +97,7 @@ pub struct Cut {
     pub unit: f32,
 }
 
-/// Times (ms) since the hero landed.
+/// Times since the hero landed, in ms that `air::RUSH` shortens.
 #[derive(Clone, Copy)]
 pub struct Times {
     pub now: f64,

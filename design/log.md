@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: No sound shouts, and no arrival makes you wait
+
+- A pirate's EagleEye played 18 decibels louder than a trojan's FastBlade, over three times as loud to the ear, and Bird Island's birds were 23 louder than Desert City's sand. About 15 sounds had been set by ear and all others played as they were recorded. Now the game measures each sound and none passes the loudest of those set by ear. The five arrivals have the same loudness.
+- Phoenix Castle, Bird Island and Ape City took 1.5 to 1.9 seconds to show their ground, against 1.1 in Twin City. They now take 1.1 to 1.3. The pictures are the same, only quicker.
+- A city's name flashed for a moment over the place left behind, and in Ape City never came back. It now comes up once the new ground is there.
+- Compared frames of the three changed arrivals before and after. The game's measure agrees with a real meter within 1.5 decibels on sounds of half a second and more, but for two monsters' cries that it takes for up to 3.4 louder. Nobody has listened to it, and no fight was heard.
+
 ## 2026-12-28: Name the dye and firework shelves
 
 - Two tabs called Others now say what they sell, Hair Dye or Fireworks. The Bird Island storekeeper no longer sells RicePaper. No quest takes it and there is no action for it. Existing copies stay in bags.
@@ -48,18 +55,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Compared GM screenshots of a level 139 Trojan. A reviewer preferred the six slots blind and reproduced the result. Six skills fill the row and line up with six item shortcuts in settings. The bar is one button shorter and the settings panel is 29 pixels shorter at full scale.
 - Did not try an old player's saved choices in game.
 
-## 2026-12-28: Ratlings and fire spirits gather in camps and leave burning ground
-
-- Replaced 188 scattered ratling and fire spirit packs across Phoenix Castle with 20 landmark camps (10 ratling camps from `east_glade` through the autumn wood to `overrun_village`; 10 fire spirit camps across the southern wooden bridge from `bridge_glade` to `elf_corner`), all at least 40 free cells apart (44+ cells across all 33 Phoenix Castle camps) with the central meadow and southern bridge left clear.
-- Gave both kinds lingering multi-pulse fire marks (`times = 3..4`, burning once a second): ratling aides lay an 8-pace burning trail, Fire Rats add a 2-pace melee ember circle, eidolon aides scorch a 5-pace cone ahead, Fire Spirit Elites ignite a 2-to-6-pace burning ring beside the cone, and Rat King, Blue Elf, Eidolon King and Elf King carry matching fire blows. Raised camp life (~2.6x original) and softened plain melee bite (`38-42` / `42-46`) while keeping `exp` untouched.
-- Proved in headless live runs: Pathfinding from Phoenix Castle reaches `east_glade` (`[377, 265]`) and crosses the southern bridge to `bridge_glade` (`[646, 670]`) at 100% life. Across all 9 non-boss camps of each ground in shop gear with no potions, Trojan cleared 9/9 ratlings (7.1-22.5 s, 22-93% life) and 9/9 fire spirits (6.6-23.9 s, 39-99% life), Fire Taoist cleared 7/9 ratlings (7.1-24.1 s, 66-100% life) and 7/9 fire spirits (12.5-28.3 s, 50-96% life) — fixing the old fire taoist deaths at 42 — and Archer cleared 2/9 and 1/9 (2 fell per ground; the rest still fighting at 42 s under the `fight` script's close-range bow penalty). Plain blows alone died in 4.2-7.4 s in every class.
-- Verified painted-map placements (`phoenix_bigmap`, `east_glade`, `overrun_village`, `bridge_glade`, `twin_ponds`, `elf_corner`) and live burning marks (Scorching Trail, Cinder Cone, Ring of Fire).
-- The independent review verified all 20 camps' spacing and walkability, inspected headless screenshots and multi-pulse fire frames (8-pace burning line and simultaneous burning ring + fan), confirmed unhurt Pathfinding to both grounds, and ran live fights (including a real rank-1 level-37 taoist with `Thunder` and `Pervade` clearing `east_glade` in 26.5 s with 27% life left).
-- Joined with "Every boss has a trick": the four keep their burning marks and what a mark takes, but mark a third less often, strike 40% weaker by hand and reach 2 to 3 paces, as all bosses do. With 99 points for the tree, scripts of all classes won 27 of 32 camp fights on flat ground and 41 of 64 against the four. In the table of `camps.md` heroes still had 200 points.
-- Not checked in live play: killing `blue_elf`, `elf_king`, `rat_king`, or `eidolon_king` to zero life; archer kiting at 8+ paces; a person.
-
 ## Older
 
+- 2026-12-28: Ratlings and fire spirits stand in 20 camps in place of 188 scattered packs, and leave ground that burns for some seconds.
 - 2026-12-28: Necklaces now gain defense with each upgrade. Two bracelets at 115 and 117 still give the same benefit.
 - 2026-12-28: Kings and bosses show two attacks before they hit. A marked hit costs roughly a tenth to a quarter of a life.
 - 2026-12-28: Thunder hits monsters twice as hard and a kill with it gives back 10% mana.

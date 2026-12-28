@@ -7,6 +7,7 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 - Play the thief in Tiger Cave a few times (the Mount Officer in Phoenix Castle leads there). Is it fun? Only a person can say, and the two other caves wait for it.
 - Climb the first ten floors of the tower (TowerKeeper, in the middle of Twin City, from level 40). Would you come back tomorrow for three more? Where did it bore you?
 - At the next release, push the assets and tick the pack: Pray's green ring (`halo_mu_cyc/3.dds`) is new in it.
+- Play a pirate and a trojan for ten minutes each, with sound, and use a few city scrolls. Is anything too quiet now? Agents measured it and cannot hear it.
 
 ## 1. The tower after floor 30 (creative) [tower]
 
@@ -37,9 +38,11 @@ The trojan is twice as quick in a camp as the archer and three times as quick as
 
 ## 5. What a player waits for, and hears (creative) [waits-sounds]
 
-Play an ordinary evening and note each moment in which the player can only wait, and each sound that is too loud or too quiet beside the others. Then mend them all by one thought, not one by one.
+Arrivals are short and effects have one ceiling (`systems/sounds.md`). Left:
 
-Known so far: the arrivals (`crates/client/src/air.rs`) last from 1.35 seconds (the dragon) to 2.75 (the chasm), with leaves at 2.1 and feathers at 2.2. Some may also show too much, and their sounds are not equally loud. Measure loudness; do not guess it.
+- Play an ordinary evening and note each moment in which the player can only wait. Then mend them all by one thought, not one by one.
+- The music: its recordings differ by 20 decibels in their first seconds. Measure whole pieces before you change them, for some begin softly on purpose.
+- Which few moments deserve to be louder than all others?
 
 ## 6. The right numbers (mechanical, judged by a creative one) [numbers]
 
@@ -88,8 +91,8 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Team hunting, gifts, nobility | 2026-12-28 |
 | Steeds | 2026-12-28 |
 | Windows, buttons and keys | 2026-12-28, skill bindings and shop wheel |
-| Arrivals and effects | never |
-| Sounds and music | never |
+| Arrivals and effects | 2026-12-28, arrivals only |
+| Sounds and music | 2026-12-28, loudness of effects |
 | Words, in English and Turkish | 2026-12-28, open shop tabs |
 | Quests, and what to do tomorrow | never |
 | What a bot or a cheat could do | 2026-12-28 |

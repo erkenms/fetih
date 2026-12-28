@@ -237,6 +237,9 @@ pub fn exposure(storm: &Sandstorm, cell: IVec2) -> f32 {
     0.18 + 0.82 * smooth(0.0, 40.0, off.fold(f32::MAX, f32::min))
 }
 
+/// How much faster the ground breaks up over a chasm than `chasm.rs` counts.
+const RUSH: f64 = 1.45;
+
 /// What a hero arrives in on a map that has it.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Gust {
@@ -287,17 +290,18 @@ impl Front {
             Gust::Sand => 420.0,
             Gust::Leaves | Gust::Feathers => 480.0,
             Gust::Dragon => 400.0,
-            Gust::Chasm => 980.0,
+            Gust::Chasm => 980.0 / RUSH,
         }
     }
 
+    /// A hero stands on open ground again after a second or little more, wherever it lands.
     fn whole_ms(&self) -> f64 {
         match self.gust {
             Gust::Sand => 1500.0,
-            Gust::Leaves => 2100.0,
-            Gust::Feathers => 2200.0,
+            Gust::Leaves => 1500.0,
+            Gust::Feathers => 1550.0,
             Gust::Dragon => 1350.0,
-            Gust::Chasm => 2750.0,
+            Gust::Chasm => 2750.0 / RUSH,
         }
     }
 
@@ -327,6 +331,11 @@ impl Front {
         ]
     }
 
+    /// Whether the new view has all but come out of it.
+    pub fn passed(&self, now: f64) -> bool {
+        self.sweep(now)[1] > 0.9
+    }
+
     /// The ground in slabs over the void, on a screen `size` px big, for a hero at `hero` in
     /// the world; `hold` as in `chasm::slabs`.
     pub fn slabs(
@@ -348,9 +357,9 @@ impl Front {
         };
         let old = *self.cut.get_or_insert(cut);
         let times = chasm::Times {
-            now: now - self.landed,
-            opens: self.opens - self.landed,
-            whole: self.whole_ms(),
+            now: (now - self.landed) * RUSH,
+            opens: (self.opens - self.landed) * RUSH,
+            whole: self.whole_ms() * RUSH,
         };
         let hero = on_screen(hero);
         Some(chasm::slabs(
