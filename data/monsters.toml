@@ -545,7 +545,7 @@ drops = { meteor = "1/600" }
 look = 403
 level = 30
 life = 24992
-exp = 24992
+exp = 9400
 boss = true
 size = 120
 attack = [79, 87]
@@ -556,7 +556,7 @@ sight = 28
 look = 401
 level = 35
 life = 27312
-exp = 27312
+exp = 10250
 boss = true
 size = 120
 attack = [90, 99]
@@ -568,7 +568,7 @@ temper = "fierce"
 look = 402
 level = 40
 life = 29632
-exp = 29632
+exp = 11100
 boss = true
 size = 100
 attack = [101, 112]
@@ -580,7 +580,7 @@ drops = { meteor = "1/600" }
 look = 402
 level = 45
 life = 31952
-exp = 31952
+exp = 12000
 boss = true
 size = 130
 attack = [113, 125]
@@ -592,7 +592,7 @@ drops = { meteor = "1/600" }
 look = 356
 level = 50
 life = 34272
-exp = 34272
+exp = 12850
 boss = true
 size = 100
 attack = [126, 138]
@@ -605,7 +605,7 @@ drops = { meteor = "1/600" }
 look = 356
 level = 55
 life = 36592
-exp = 36592
+exp = 13750
 boss = true
 size = 120
 attack = [139, 153]
@@ -618,7 +618,7 @@ drops = { meteor = "1/600" }
 look = 303
 level = 60
 life = 38912
-exp = 38912
+exp = 14600
 boss = true
 size = 80
 attack = [152, 168]
@@ -631,7 +631,7 @@ drops = { meteor = "1/600" }
 look = 404
 level = 65
 life = 41232
-exp = 41232
+exp = 15450
 boss = true
 size = 120
 attack = [166, 183]
@@ -643,7 +643,7 @@ drops = { meteor = "1/600" }
 look = 131
 level = 70
 life = 43552
-exp = 43552
+exp = 16350
 boss = true
 size = 70
 attack = [180, 199]
@@ -655,7 +655,7 @@ drops = { meteor = "1/600" }
 look = 305
 level = 75
 life = 45872
-exp = 45872
+exp = 17200
 boss = true
 size = 110
 attack = [195, 216]
@@ -667,7 +667,7 @@ drops = { meteor = "1/600" }
 look = 305
 level = 80
 life = 48192
-exp = 48192
+exp = 18100
 boss = true
 size = 120
 attack = [211, 233]
@@ -679,7 +679,7 @@ drops = { meteor = "1/600" }
 look = 400
 level = 85
 life = 50512
-exp = 50512
+exp = 18950
 boss = true
 size = 150
 attack = [227, 251]
@@ -691,7 +691,7 @@ drops = { meteor = "1/600" }
 look = 405
 level = 90
 life = 52832
-exp = 52832
+exp = 19800
 boss = true
 size = 120
 attack = [243, 269]
@@ -703,7 +703,7 @@ drops = { meteor = "1/600" }
 look = 405
 level = 95
 life = 55152
-exp = 55152
+exp = 20700
 boss = true
 size = 130
 attack = [260, 288]
