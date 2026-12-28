@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use crate::settings::Preferences;
 use glam::IVec2;
-use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player};
+use rodio::buffer::SamplesBuffer;
+use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player, Source};
 use tq::Vfs;
 
 const CLICK: &str = "sound/btnclick.wav";
@@ -36,6 +37,47 @@ enum Track {
 /// The title's music, `selectCharacter.ini`'s 40.
 const TITLE_VOL: f32 = 0.4;
 
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Strike {
+    Melee,
+    Arrow,
+    Magic,
+}
+
+impl Strike {
+    fn resonance(self, critical: bool) -> SamplesBuffer {
+        use std::f32::consts::TAU;
+        // A short falling thump under the recording, then the material ringing out.
+        let (base, modes, decay) = match self {
+            Self::Melee => (97., [847., 2120., 3372.], 23.),
+            Self::Arrow => (128., [362., 604., 1455.], 47.),
+            Self::Magic => (79., [634., 1528., 2271.], 16.),
+        };
+        let mut samples = Vec::new();
+        let rate = 24000;
+        for i in 0..if critical { rate * 3 / 4 } else { rate / 3 } {
+            let t = i as f32 / rate as f32;
+            let phase = TAU * (base * t + 1.6 * (1. - (-85. * t).exp()));
+            let body = (phase.sin() + 0.32 * (phase * 2.05).sin()) * (-32. * t).exp();
+            let ring = |hz: f32| (TAU * hz * t).sin();
+            let edge = ring(modes[0]) + 0.6 * ring(modes[1]) + 0.32 * ring(modes[2]);
+            let dry = 0.19 * body + 0.049 * edge * (-decay * t).exp();
+            for side in [-1., 1.] {
+                let mut sample = dry;
+                if critical {
+                    let u = (t - 0.037).max(0.);
+                    let glint = (TAU * (1601. + side * 2.) * u).sin()
+                        + 0.5 * (TAU * (2579. - side * 4.) * u).sin()
+                        + 0.28 * (TAU * 4133. * u).sin();
+                    sample = 1.22 * dry + 0.091 * glint * (-8. * u).exp();
+                }
+                samples.push(sample);
+            }
+        }
+        SamplesBuffer::new(2.try_into().unwrap(), rate.try_into().unwrap(), samples)
+    }
+}
+
 pub struct Sound {
     sink: Option<MixerDeviceSink>,
     actions: HashMap<(u32, u32, u32), String>,
@@ -51,7 +93,14 @@ pub struct Sound {
     wind: Option<(&'static str, Player)>,
     region: Option<usize>,
     track: Option<Track>,
-    impacts: HashMap<String, f64>,
+    impacts: HashMap<String, [f64; 2]>,
+    resonances: HashMap<(Strike, bool), SamplesBuffer>,
+    last_voice: f64,
+    last_cut: u32,
+    next_hit: f64,
+    next_critical: f64,
+    last_death: f64,
+    variation: crate::monster::Rng,
 }
 
 impl Sound {
@@ -80,6 +129,13 @@ impl Sound {
             region: None,
             track: None,
             impacts: HashMap::new(),
+            next_critical: 0.,
+            resonances: HashMap::new(),
+            last_voice: f64::NEG_INFINITY,
+            last_cut: 0,
+            next_hit: 0.,
+            last_death: f64::NEG_INFINITY,
+            variation: crate::monster::Rng(71),
         }
     }
 
@@ -149,6 +205,27 @@ impl Sound {
 
     /// Plays a one-shot sound effect from the client's sound folder.
     pub fn play(&mut self, vfs: &Vfs, path: &str) {
+        self.effect(vfs, path, Self::gain(path), 1., 0);
+    }
+
+    fn gain(path: &str) -> f32 {
+        // The buff and blade effects each last over two seconds, spanning several swings.
+        match path {
+            "sound/thunder01.wav" => 0.24,
+            "sound/magic003.wav" => 0.32,
+            "sound/magic002.wav" => 0.24,
+            "sound/thunder.wav" => 0.33,
+            "sound/fire.wav" | "sound/Health.wav" | "sound/thunder05.wav" => 0.5,
+            "sound/bow.wav" => 0.42,
+            "sound/bow1.wav" | "sound/bow2.wav" => 0.32,
+            "sound/KOflash.wav" => 0.28,
+            "sound/magic018.wav" => 0.45,
+            "sound/magic029.wav" | "sound/magic030.wav" => 0.32,
+            _ => 1.,
+        }
+    }
+
+    fn effect(&mut self, vfs: &Vfs, path: &str, gain: f32, speed: f32, delay_ms: u64) {
         if self.sink.is_none() {
             return;
         }
@@ -161,25 +238,93 @@ impl Sound {
             return;
         };
         if let Ok(source) = Decoder::new(Cursor::new(bytes)) {
+            let source = source
+                .speed(speed)
+                .amplify(gain)
+                .delay(std::time::Duration::from_millis(delay_ms));
             self.playing.retain(|p| !p.empty());
             self.playing.extend(self.player(source, self.effects_gain));
         }
     }
 
-    // Area spells deliver one impact per recipient in the same update.
+    pub(crate) fn contact(&mut self, vfs: &Vfs, strike: Strike, critical: bool, now: f64) {
+        if self.sink.is_none() || now < self.next_critical || (!critical && now < self.next_hit) {
+            return;
+        }
+        self.next_hit = now + 100.;
+        let pitch = self.variation.range(94, 106) as f32 / 100.;
+        let (path, gain, speed) = match strike {
+            Strike::Melee => {
+                self.last_cut = (self.last_cut + self.variation.range(1, 2)) % 3;
+                match self.last_cut {
+                    0 => ("sound/attack024.wav", 0.33, 1.05),
+                    1 => ("sound/attack030.wav", 0.22, 0.85),
+                    _ => ("sound/attack012.wav", 0.36, 0.86),
+                }
+            }
+            Strike::Arrow => ("sound/attack012.wav", 0.34, 1.14),
+            Strike::Magic => ("sound/attack004.wav", 0.42, 0.84),
+        };
+        self.effect(vfs, path, gain, speed * pitch, 0);
+        if critical {
+            self.next_critical = now + 140.;
+            self.effect(vfs, "sound/attack006.wav", 0.20, 0.8 * pitch, 9);
+        }
+        let layer = self
+            .resonances
+            .entry((strike, critical))
+            .or_insert_with(|| strike.resonance(critical))
+            .clone();
+        self.playing
+            .extend(self.player(layer.speed(pitch), self.effects_gain));
+    }
+
+    pub fn monster_death(&mut self, vfs: &Vfs, look: u32, now: f64) {
+        let gap = now - self.last_death;
+        if gap < 250. {
+            return;
+        }
+        self.last_death = now;
+        let pitch = self.variation.range(88, 104) as f32 / 100.;
+        if now - self.last_voice >= 3200.
+            && let Some(path) = action_sound(&self.actions, look, 999, 330).map(str::to_owned)
+        {
+            self.last_voice = now;
+            self.effect(vfs, &path, 0.18, pitch, 115);
+        }
+        if gap > 650. {
+            self.effect(vfs, "sound/attack013.wav", 0.23, 0.73 * pitch, 105);
+        }
+    }
+
+    // A fan releases together but its arrows arrive over several frames.
     pub fn impact(&mut self, vfs: &Vfs, path: &str, now: f64) {
+        self.spell(vfs, path, now, false);
+    }
+
+    pub fn spell(&mut self, vfs: &Vfs, path: &str, now: f64, remote: bool) {
         if path.is_empty() || self.sink.is_none() {
             return;
         }
-        if let Some(last) = self.impacts.get_mut(path) {
-            if *last == now {
-                return;
-            }
-            *last = now;
-        } else {
-            self.impacts.insert(path.to_owned(), now);
+        // A nearby cast must never suppress our own cue for the same spell.
+        let times = self
+            .impacts
+            .entry(path.to_owned())
+            .or_insert([f64::NEG_INFINITY; 2]);
+        let last = &mut times[usize::from(remote)];
+        let arrow = matches!(path, "sound/bow1.wav" | "sound/bow2.wav");
+        if *last == now || ((remote || arrow) && now - *last < 90.) {
+            return;
         }
-        self.play(vfs, path);
+        let volley = arrow && now - *last < 380.;
+        *last = now;
+        let gain = Self::gain(path) * if remote { 0.24 } else { 1. };
+        if volley {
+            let speed = self.variation.range(92, 108) as f32 / 100.;
+            self.effect(vfs, path, gain * 0.4, speed, 0);
+        } else {
+            self.effect(vfs, path, gain, 1., 0);
+        }
     }
 
     pub fn click(&mut self, vfs: &Vfs) {
@@ -200,7 +345,18 @@ impl Sound {
     /// Looks up `<body|look>.<weapon/1000|999>.<action>` in `ActionSound.ini`.
     pub fn action(&mut self, vfs: &Vfs, body: u32, stance: u32, action: u32) {
         if let Some(path) = action_sound(&self.actions, body, stance, action).map(str::to_owned) {
-            self.play(vfs, &path);
+            let gain = match action {
+                130 | 131 => 0.42,
+                401..=409 => 0.35,
+                _ => 1.,
+            };
+            if path.starts_with("sound/tsword_") {
+                let speed = self.variation.range(82, 102) as f32 / 100.;
+                self.effect(vfs, "sound/sword_m04.wav", 0.24, speed, 0);
+                self.effect(vfs, &path, 0.085, speed, 23);
+            } else {
+                self.effect(vfs, &path, gain, 1., 0);
+            }
         }
     }
 

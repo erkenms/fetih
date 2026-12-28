@@ -1437,6 +1437,9 @@ pub enum Down {
         cell: Cell,
         facing: f32,
     },
+    Contact {
+        critical: bool,
+    },
     Dodged {
         id: u32,
         facing: f32,

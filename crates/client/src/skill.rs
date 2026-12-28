@@ -201,13 +201,7 @@ fn dress(id: u32, art: &mut Art) {
             "sound/boxing_h01.wav",
         ),
         TUMBLE => (130, "", "sound/jump.wav", "Knifespin", "sound/bow2.wav"),
-        FLAME_STEP => (
-            903,
-            "firemagic",
-            "sound/fire.wav",
-            "zf2-e001",
-            "sound/blast.wav",
-        ),
+        FLAME_STEP => (903, "firemagic", "sound/fire.wav", "zf2-e001", ""),
         TIDE => (
             903,
             "zf2-e067",

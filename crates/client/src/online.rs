@@ -802,6 +802,18 @@ impl Game {
         }
     }
 
+    fn contact(&mut self, critical: bool, now: f64) {
+        use crate::sound::Strike;
+        let strike = if self.shooter().is_some() {
+            Strike::Arrow
+        } else if self.hero.profession.0 >= 100 {
+            Strike::Magic
+        } else {
+            Strike::Melee
+        };
+        self.sound.contact(&self.vfs, strike, critical, now);
+    }
+
     /// Takes in what the server said and moves the other heroes on.
     pub(crate) fn hear_server(&mut self, now: f64) {
         let o = &mut self.online;
@@ -817,8 +829,21 @@ impl Game {
             o.heard = Instant::now();
         }
         let silent = o.heard.elapsed() > SILENT;
+        let mut spell_hit = false;
         for msg in said {
+            if let Down::MonsterImpact {
+                by,
+                impact: SkillImpact::Damage(1..),
+                ..
+            } = &msg
+            {
+                spell_hit |= *by == self.online.id;
+            }
             self.apply(msg, now);
+        }
+        // A confirmed crit in the same batch takes priority over an ordinary spell hit.
+        if spell_hit {
+            self.contact(false, now);
         }
         if self.back.is_some() {
             return;
@@ -919,10 +944,10 @@ impl Game {
 
     fn level_up(&mut self, target: Option<crate::Target>, now: f64) {
         self.hit_fx.push((target, "LevelUp".into(), now));
-        self.sound.impact(&self.vfs, "sound/LevelUp.wav", now);
+        self.sound.spell(&self.vfs, "sound/LevelUp.wav", now, target.is_some());
     }
 
-    fn spell_effect(&mut self, id: u32, spell: u32, level: usize, now: f64) {
+    fn spell_effect(&mut self, id: u32, spell: u32, level: usize, now: f64, remote: bool) {
         if let Some(rank) = self.ui.magics.get(&spell).and_then(|m| m.ranks.get(level)) {
             // Breath Focus is never cast: what its caster shows, it shows here.
             let (effect, sound) = if spell == skill::BREATH_FOCUS_ID {
@@ -934,7 +959,7 @@ impl Game {
                 let target = (id != self.online.id).then_some(Target::Peer(id));
                 self.hit_fx.push((target, effect.clone(), now));
             }
-            self.sound.impact(&self.vfs, sound, now);
+            self.sound.spell(&self.vfs, sound, now, remote);
         }
     }
 
@@ -960,7 +985,7 @@ impl Game {
             && !matches!(impact, Displace { .. })
             && let Some((spell, level)) = spell
         {
-            self.spell_effect(id, spell, level, now);
+            self.spell_effect(id, spell, level, now, !mine && by != self.online.id);
         }
         self.hook((by, spell), self.online.role(id), now);
         // What else it does to the hero the server sends as its numbers and status.
@@ -1138,7 +1163,7 @@ impl Game {
             }
         }
         if leg.is_none() {
-            self.sound.play(&self.vfs, &art.caster_sound);
+            self.sound.spell(&self.vfs, &art.caster_sound, now, by != o.id);
         }
         let flight = if leg.is_none() && magic.represent == skill::LIGHT_CHAIN {
             0.0
@@ -1598,6 +1623,7 @@ impl Game {
             Down::FatalStrike { id, cell, facing } => {
                 self.fatal_attack(id, IVec2::from_array(cell), facing, now)
             }
+            Down::Contact { critical } => self.contact(critical, now),
             Down::Dodged { id, .. } | Down::Blocked { id } => {
                 let dodge = match msg {
                     Down::Dodged { facing, .. } => Some(facing),
@@ -1762,7 +1788,7 @@ impl Game {
                         let target = Some(Target::Monster(i));
                         (self.hit_fx).extend(times.iter().map(|&at| (target, effect.clone(), at)));
                     }
-                    self.sound.impact(&self.vfs, &rank.art.sound, now);
+                    self.sound.spell(&self.vfs, &rank.art.sound, now, by != self.online.id);
                 }
                 self.hook((by, spell), Some(Target::Monster(i)), now);
                 let m = &mut self.monsters[i];
@@ -1822,7 +1848,9 @@ impl Game {
             }
             // The rest speak of the map the server thinks the hero is on.
             _ if o.entered != Some(self.world.id) => {}
-            Down::SpellEffect { id, skill, level } => self.spell_effect(id, skill, level, now),
+            Down::SpellEffect { id, skill, level } => {
+                self.spell_effect(id, skill, level, now, id != self.online.id)
+            }
             Down::SkillImpact {
                 id,
                 by,
