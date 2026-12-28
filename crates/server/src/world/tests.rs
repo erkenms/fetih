@@ -4256,7 +4256,7 @@ fn an_arena_match_is_called_fought_scored_and_left() {
         panic!("{kept:?}")
     };
     assert_eq!((name.as_str(), best.points), ("Fighter1", 1516));
-    assert_eq!(best.honor, rules::arena::honor(solo, 1));
+    assert_eq!(best.honor, rules::arena::honor(solo, 1, 1));
     assert_eq!((next.last_rank, next.today_fights), (2, 0));
 }
 

@@ -220,6 +220,12 @@ impl Db {
         Ok(())
     }
 
+    /// The account hero `name` belongs to.
+    pub fn account_of(&self, name: &str) -> Result<i64> {
+        let mut find = (self.0).prepare_cached("SELECT account FROM hero WHERE name = ?")?;
+        Ok(find.query_row([name], |r| r.get(0))?)
+    }
+
     pub fn role(&self, account: i64) -> Result<net::Role> {
         let role = self
             .0

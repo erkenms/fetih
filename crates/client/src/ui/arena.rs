@@ -714,7 +714,7 @@ impl Ui {
         let mine = self.arena.board.as_ref().map(|b| &b.me.name);
         for (i, row) in r.rows.iter().enumerate() {
             let y = lines.y + 4.0 + i as f32 * RANKING_LINE;
-            let honor = rules::arena::honor(mode, row.rank);
+            let honor = rules::arena::most_honor(mode, row.rank);
             let class = self.profession_name(Profession(row.profession));
             let cells = [
                 rank(row.rank),

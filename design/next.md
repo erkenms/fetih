@@ -81,7 +81,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | The tree and subclasses | 2026-12-28 |
 | Monsters, kings and bosses | never |
 | Death, PK, guards and jail | 2026-12-28 |
-| The arena | never |
+| The arena | 2026-12-28 |
 | Team invitations | 2026-12-28 |
 | Marriage | 2026-12-28 |
 | Team hunting, gifts, nobility | never |

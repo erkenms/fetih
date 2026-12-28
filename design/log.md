@@ -2,6 +2,15 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The arena pays for wins, not for friends
+
+- One fight a day was enough for a whole day's honor, 15,000 for the first of two. Now each win earns a fifth of what the rank pays, up to five wins a day. A line after the fight says how many it is.
+- Two friends could give each other wins without end. Now only two wins a day over the same account move points or earn honor. A line tells both when a fight did not count.
+- A call to the arena was a door out of a lost fight: whoever was being beaten accepted, was gone at once, and came home protected. Now the arena waits until 10 seconds have passed without a blow between that hero and another.
+- The arena's day ends at midnight in Istanbul as every other day of the game, not at three in the night.
+- Played before and after with three ninjas of level 80. One gave up four times in a row: 16, 15, 13 and 12 points before; 16, 15 and nothing now. A struck one took the call and was gone after 0.2 seconds, now after 10.4.
+- Not checked: teams, how the lines look on the screen, a person.
+
 ## 2026-12-28: A tree that asks what you want to be
 
 - A hero had 200 points for its tree, and that was enough for every skill and every way at once. Its blow could grow 30 times, its life 12 times. In shop gear and with its points spent, a hero lost no more than 5% of its life to three monsters of its own level, from level 17 to the last. Now it has 99: 15 at the start, one more with each level until 40, then one with every fifth. All six keys take about 30. The rest is a choice.
@@ -65,16 +74,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Played in live scripted tests: bow six-key hotbar (`Q`/`W`/`E`/`R`/`D`/`F`, `T` empty), jumping refused while flying, BanditMessenger marked blow hitting a flying archer, 7-bandit camp (`old_stump`) cleared in 22.9 s with 61% life left, and 1v1 duel showing RapidFire dealing full damage at 8 paces and ~two thirds at 1 pace.
 - Not checked: knife Recall/DaggerStorm in live play (verified in code), post-jump penalty in a duel, tower floors, a person. (The automated reviewer subagent stopped on a TLS handshake timeout before finishing.)
 
-## 2026-12-28: Bird Island, and field bosses' experience
-
-- Bird Island holds up. All six keepers (Conductress, Pharmacist, Blacksmith, Armorer, Storekeeper, Warehouseman) stand in fitting places and open the right windows, the big map and Pathfinding lists read cleanly in English and Turkish, and heroes walked between the Twin City portal, Bird Island city, Birdman ground (87) and HawkKing ground (92) unhurt.
-- `hawk_king_elite` was the only elite monster whose name did not match its base kind ("Hawk" / "Doğan" beside "HawkKing" / "DoğanKral"). It is now "HawkKing" / "DoğanKral" in both languages.
-- Bird Island's field bosses (`bird_king` at 52,832 and `silver_hawk` at 55,152) — and all other field bosses from level 3 to 95 — still paid their full life as experience for one kill of the daily pool, up to 2.5 times a summoned king (`bat_king` was already 22,000). All field bosses now sit on the same scale as the summoned kings (`2,500` at level 3 up to `20,700` at level 95).
-- The review verified `hawk_king_elite` in English and Turkish, all six keepers, both Bird Island bosses, and portal/hunting paths unhurt, and caught the five Twin City field bosses (level 3 to 25) that still had `exp = life` (now aligned too).
-- Not checked: fighting Birdmen and HawkKings in level-appropriate shop gear across all classes, a person.
-
 ## Older
 
+- 2026-12-28: Bird Island holds up. Field bosses pay as summoned kings do (2,500 to 20,700), for they had paid their whole life as experience.
 - 2026-12-28: The warrior stops any blow in ShieldBlock's first half second, which readies a Dash that stuns, and Challenge calls all monsters within 8 paces; he plays with six keys.
 - 2026-12-28: Trade requests end after 30 seconds or when their asker turns to another, for a Yes could answer a deal long gone.
 - 2026-12-28: Marriage proposals wait in the order they came, so Yes always answers the name on the screen.

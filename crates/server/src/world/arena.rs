@@ -12,7 +12,6 @@ const STARTS: [IVec2; 2] = [IVec2::new(45, 57), IVec2::new(57, 45)];
 const SPREAD: i32 = 3;
 /// The most fights a board lists.
 const FIGHTS: usize = 60;
-const DAY_MS: f64 = 86_400_000.0;
 
 /// A hero's name in the arena, one for each mode.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -123,6 +122,8 @@ pub(super) struct Arena {
     queue: Vec<Entry>,
     matches: BTreeMap<u32, Match>,
     next: u32,
+    /// How often a hero beat one of an account today.
+    beaten: HashMap<(Mode, String, i64), u32>,
 }
 
 impl Arena {
@@ -140,11 +141,12 @@ impl Arena {
             records[mode as usize].insert(name, record);
         }
         Self {
-            day: day.unwrap_or((now / DAY_MS) as u32),
+            day: day.unwrap_or(npc::day(now) as u32),
             records,
             queue: Vec::new(),
             matches: BTreeMap::new(),
             next: 1,
+            beaten: HashMap::new(),
         }
     }
 
@@ -188,6 +190,12 @@ impl Player {
     /// Whether it can be taken to a fight as it is.
     fn fit(&self) -> bool {
         !self.dead() && !self.editing && !self.jailed()
+    }
+
+    /// Whether nobody would lose their prey if it went to a fight now: the call is no way out of
+    /// another fight.
+    fn free(&self, now: f64) -> bool {
+        self.fit() && !self.hunted(now)
     }
 }
 
@@ -514,7 +522,7 @@ impl World {
     }
 
     pub(super) fn tick_arena(&mut self, now: f64) {
-        let day = (now / DAY_MS) as u32;
+        let day = npc::day(now) as u32;
         if day > self.arena.day {
             self.end_day(day);
         }
@@ -530,6 +538,7 @@ impl World {
     /// Ranks the day that ended, pays its honor and starts the new one.
     fn end_day(&mut self, day: u32) {
         self.arena.day = day;
+        self.arena.beaten.clear();
         let mut ended = Vec::new();
         for mode in Mode::ALL {
             let ranks: HashMap<String, u32> = self
@@ -545,7 +554,7 @@ impl World {
                     .copied()
                     .filter(|_| r.today_fights > 0)
                     .unwrap_or(0);
-                r.honor = r.honor.saturating_add(arena::honor(mode, rank));
+                r.honor = (r.honor).saturating_add(arena::honor(mode, rank, r.today_wins));
                 (r.last_rank, r.last_points) = (rank, r.points);
                 (r.last_wins, r.last_losses) = (r.today_wins, r.today_fights - r.today_wins);
                 (r.day, r.today_wins, r.today_fights) = (day, 0, 0);
@@ -639,7 +648,9 @@ impl World {
         match m.stage {
             Stage::Called { until } => {
                 let gone = m.sides.iter().any(|s| s.heroes.is_empty());
-                let ready = m.sides.iter().all(|s| s.accepted);
+                // Who fights out there comes once that is over, or not in time.
+                let ready = (m.sides.iter())
+                    .all(|s| s.accepted && s.heroes.iter().all(|h| !self.players[h].hunted(now)));
                 if !gone && !ready && now < until {
                     return;
                 }
@@ -657,7 +668,7 @@ impl World {
                     let s = &m.sides[i];
                     // One who gave up leaves the other the win, answered yet or not.
                     let answered = s.accepted || gone;
-                    answered && s.heroes.iter().any(|h| self.players[h].fit())
+                    answered && s.heroes.iter().any(|h| self.players[h].free(now))
                 });
                 match comes {
                     [true, true] => self.start_match(room, now),
@@ -798,9 +809,38 @@ impl World {
         Self::save_player(&mut self.db, p);
     }
 
+    /// Whether the win of side `won` counts, noting it: not if most of it beat most of the
+    /// others often enough today, or friends could give each other wins.
+    fn win_counts(&mut self, room: u32, won: usize) -> bool {
+        let m = &self.arena.matches[&room];
+        let account = |name: &String| {
+            let mut all = self.players.values();
+            let here = all.find(|p| p.hero.name == *name).map(|p| p.account);
+            here.or_else(|| self.db.account_of(name).ok())
+        };
+        let foes: Vec<i64> = (m.sides[1 - won].names.iter())
+            .filter_map(account)
+            .collect();
+        let mode = m.mode;
+        let pairs = (m.sides[won].names.iter())
+            .flat_map(|name| foes.iter().map(move |&foe| (mode, name.clone(), foe)));
+        let pairs: Vec<_> = pairs.collect();
+        let beaten = &mut self.arena.beaten;
+        let stale = pairs
+            .iter()
+            .filter(|p| beaten.get(p).is_some_and(|&n| n >= arena::WINS_OVER_ONE))
+            .count();
+        for pair in &pairs {
+            *beaten.entry(pair.clone()).or_default() += 1;
+        }
+        stale * 2 < pairs.len().max(1)
+    }
+
     /// The match is `winner`'s, or neither's: moves everyone's points and tells them. A `drawn`
-    /// one costs nobody anything; one that neither came to is lost by both.
+    /// one costs nobody anything, nor does one more win over the same; one that neither came to
+    /// is lost by both.
     fn decide(&mut self, room: u32, winner: Option<usize>, drawn: bool) {
+        let counts = winner.is_none_or(|won| self.win_counts(room, won));
         let m = &self.arena.matches[&room];
         let records = &mut self.arena.records[m.mode as usize];
         let mut changed = Vec::new();
@@ -812,7 +852,7 @@ impl World {
                     continue;
                 };
                 let before = r.points;
-                if !drawn {
+                if !drawn && counts {
                     r.points = r.points.saturating_add_signed(stake);
                     r.wins += u32::from(won);
                     r.losses += u32::from(!won);
@@ -826,6 +866,12 @@ impl World {
                         points: r.points,
                         change: r.points as i32 - before as i32,
                     });
+                    if !counts {
+                        p.notice("arena_friendly");
+                    } else if won && r.today_wins <= arena::HONOR_WINS {
+                        let line = net::Line::new("arena_honor_win");
+                        p.tell(Down::Notice(line.with(net::Arg::Number(r.today_wins))));
+                    }
                 }
                 changed.push((m.mode, name.clone(), r.clone()));
             }
