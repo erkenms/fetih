@@ -2,6 +2,15 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: A tree that asks what you want to be
+
+- A hero had 200 points for its tree, and that was enough for every skill and every way at once. Its blow could grow 30 times, its life 12 times. In shop gear and with its points spent, a hero lost no more than 5% of its life to three monsters of its own level, from level 17 to the last. Now it has 99: 15 at the start, one more with each level until 40, then one with every fifth. All six keys take about 30. The rest is a choice.
+- Heroes who have spent more get all points back at their next login, and a line says so.
+- Performer gave +1,000 attack where a trojan of 120 has 440, Wrangler +1,200 life. Everybody would have joined the one and nobody the others. They give +50 and +240 now, about as much as Martial Artist's chance.
+- Played before and after with every class at eight levels, 40 seconds each: a warrior of 47 killed 47 a minute with 99% of its life left, and now 28 with 89% left. An archer 52 and 99%, now 28 and 64%. The first levels are about as before.
+- All eight classes of level 43 climbed eight floors of the tower. They won before in 11 to 57 seconds and win now in 15 to 74, but the warrior and both taoists needed more than 75 for the monkey king.
+- Not checked: duels with the new points, a person.
+
 ## 2026-12-28: A ban works at once
 
 - A banned player kept playing until the next login, and a new or former game master too kept the old powers. Now the server looks every five seconds. The banned one is told and gone, for the others the server at once does, or no longer does, what they ask.
@@ -64,17 +73,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The review verified `hawk_king_elite` in English and Turkish, all six keepers, both Bird Island bosses, and portal/hunting paths unhurt, and caught the five Twin City field bosses (level 3 to 25) that still had `exp = life` (now aligned too).
 - Not checked: fighting Birdmen and HawkKings in level-appropriate shop gear across all classes, a person.
 
-## 2026-12-28: The warrior parries with ShieldBlock and gathers with Challenge
-
-- ShieldBlock is now a timed parry: any blow in its first half second is stopped whole. Against a monster's marked blow or a hero's skill, Dash comes off cooldown at once, lights up in brass, and stuns its target for 2 seconds; a plain blow is stopped without empowering Dash. Waiting past the half second lets skills land normally.
-- Challenge moves from T to D and calls all monsters within 8 paces at once, reducing their damage against everybody (the warrior included) by 40-80% for 4 seconds. Against players it stays on one target.
-- Roar moves from D to F, sharing F with ShieldWall (as Dash shares Q and ShieldBlock shares W); T is empty. With Perseverance, the warrior chooses before a fight which skill sits on each shared key.
-- Played alone in two 7-bandit camps (old_stump and west_shore): cleared all 7 in 15.6 s (57% life) with D/W/E/Q and 15.0 s (70% life) with E/Q. In 1v1 PK duels: a timed ShieldBlock stopped FastBlade whole (0 damage), reset Dash from cooldown with a brass outline, and the empowered Dash knocked back and stunned the attacker for 2 seconds; waiting 800 ms past the half second let FastBlade hit normally without lighting Dash.
-- The review verified plain-blow parry (0 damage, no Dash glow), skill parry with Dash cooldown reset and 2 s stun, AoE monster Challenge within 8 paces, single-target player Challenge (FastBlade dropped from 711 to 109 at rank 5), and caught three stale `hurt_hero` call sites in `tests.rs` (fixed).
-- Not checked: monster marked-blow parry in live camp play (verified in code), ShieldWall behind-the-wall counter in a duel, tower floors, a person.
-
 ## Older
 
+- 2026-12-28: The warrior stops any blow in ShieldBlock's first half second, which readies a Dash that stuns, and Challenge calls all monsters within 8 paces; he plays with six keys.
 - 2026-12-28: Trade requests end after 30 seconds or when their asker turns to another, for a Yes could answer a deal long gone.
 - 2026-12-28: Marriage proposals wait in the order they came, so Yes always answers the name on the screen.
 - 2026-12-28: A team's leader can invite four friends at once; before, each new invitation replaced the last, and only the last invited could join.

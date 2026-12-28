@@ -18,7 +18,7 @@ Taoists have 3 times this mana, fire and water 5 to 8 times, more with each rank
 
 **The first minute.** A new hero has a weapon, a ring, clothes, 10 potions, and an archer 200 arrows. It stands among the pheasants before Twin City's south door, not in the city. Pheasants fight back but never begin, so one can read the tree in peace. The captain beside them calls out until the hero talks to him. He names the plain monster for the hero's level, its map if that is another, and the next one. He says that a master gives the first rank at level 15; when a rank waits, that one or a later, he sends the hero to the master. At level 15 he calls once more. "Show me the way" walks the hero there; he does not offer it when the ground is already here. He does the same for every level, to the last monster we have. He gives no reward and keeps no task. Each empty key shows a "+" while there are points; the first skill goes onto its key by itself.
 
-**The tree.** 10 points at level 1, 3 more with each level until 175 at level 56, and 25 from ranks, 200 in all. A hero whose tree costs more than its level gives gets every point back, and a line at login says so. Each class starts at its own place on a ring. Its skills are on its own branch; the middle is open to everybody. Every skill costs a point for each of its levels. Big nodes far from the starts trade one thing for another, such as +25% attack for -30% life.
+**The tree.** 15 points at level 1, 1 more with each level until 40, then 1 with every 5th level, and 25 from ranks: 26 at level 12, 64 at 40, 99 at 140. The six keys of a class cost 25 to 33 at their last levels. What is left is a choice: at level 120 all 95 points on attack make a blow 6 to 9 times as strong, or all on life make a hero last 6 to 8 times as long, or both 3 to 4 times. Twice that many points made each of these more than 20 or 10 times, and nothing in the world could hurt a hero who had them. A hero whose tree costs more than its level gives gets every point back, and a line at login says so. Each class starts at its own place on a ring. Its skills are on its own branch; the middle is open to everybody. Every skill costs a point for each of its levels. Big nodes far from the starts trade one thing for another, such as +25% attack for -30% life.
 
 **Subclasses.** From level 70, each level gives 1,000 study points: 71,000 by level 140. A subclass has 9 levels.
 
@@ -29,8 +29,8 @@ Taoists have 3 times this mana, fire and water 5 to 8 times, more with each rank
 | Chi Master | Takes 15% off an enemy's chance of these | 60,800 |
 | Sage | Spells go through 15% of magic defense | 40,800 |
 | Apothecary | 72% less poison | 16,300 |
-| Performer | +1,000 attack, and dances | 40,800 |
-| Wrangler | +1,200 life, a faster steed | 40,800 |
+| Performer | +50 attack, and dances | 40,800 |
+| Wrangler | +240 life, a faster steed | 40,800 |
 
 ## Want
 
@@ -40,5 +40,6 @@ Taoists have 3 times this mana, fire and water 5 to 8 times, more with each rank
 
 - The first rank takes half an hour, the second about 10 hours: 5,400 kills from level 15 to 40, on plain monsters alone. Skill points still come, but nothing else is new on the way.
 - Levels 1 to 6 pass in two minutes, faster than anybody can read the tree and spend the points.
-- From level 57 a level gives life and little else, so it does not feel like a gift.
-- Performer's +1,000 attack is many times a hero's own 48. It looks like a number from the original that our smaller numbers never followed. Wrangler's +1,200 life is half a hero's life. Measure both.
+- From level 40 four levels of five give life and little else, so they do not feel like a gift.
+- The last point is still worth as much as the first: each 25 or so make a hero twice as strong. A taoist's life is worst, for her mana shields it.
+- A subclass at level 9 is worth 7 to 20% of what it helps, and all in about the same way. None changes how a hero plays.

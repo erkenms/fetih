@@ -1430,10 +1430,11 @@ impl Subclass {
 /// The passive tree; see `tree.toml`. Nodes are by their place in `nodes`.
 #[derive(Debug)]
 pub struct Tree {
-    /// The points of level 1, of each level after it, and the most levels give.
+    /// The points of level 1, the level up to which each gives one more, and how many levels one
+    /// costs after that.
     pub first: u32,
-    pub each_level: u32,
-    pub points: u32,
+    pub every_level: u32,
+    pub later: u32,
     pub nodes: Vec<Node>,
     by_key: HashMap<String, usize>,
 }
@@ -1518,8 +1519,8 @@ fn load_tree(
     #[derive(Deserialize)]
     struct RawTree {
         first: u32,
-        each_level: u32,
-        points: u32,
+        every_level: u32,
+        later: u32,
         #[serde(flatten)]
         nodes: BTreeMap<String, RawNode>,
     }
@@ -1641,8 +1642,8 @@ fn load_tree(
     }
     Ok(Tree {
         first: raw.first,
-        each_level: raw.each_level,
-        points: raw.points,
+        every_level: raw.every_level,
+        later: raw.later,
         nodes,
         by_key,
     })

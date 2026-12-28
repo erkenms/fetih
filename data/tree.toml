@@ -37,11 +37,12 @@
 # 5 s while sitting), fortune (likelier drops), venom (chance a blow poisons), overflow (of a heal
 # past full life made a shield).
 
-# The points a hero has at level 1, those of each level after it, and where they end (level 56);
-# promotions earn more (`promotions.toml`), 200 in all.
-first = 10
-each_level = 3
-points = 175
+# The points a hero has at level 1; one more comes with each level until `every_level`, and then
+# one with each `later`th level. Promotions earn more (`promotions.toml`): 99 in all at level 140.
+# About 40 of them are a class's skills, so no hero has everything.
+first = 15
+every_level = 40
+later = 5
 
 [archer]
 class = "archer"

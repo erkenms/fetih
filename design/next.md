@@ -24,7 +24,6 @@ Each class page now says under "Want" how the class should play, with its six ke
 - Build the one new thing first and play it. If it is not fun, change the page and say why.
 - Prove it alone against 7 bandits standing together, old beside new: seconds, life left, and frames. In a duel, check that the page's "answer to it" works.
 - Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew, or they fall away with it: ScurvyBomb both pirate ultimates, FreezingArrow PoisonousArrows.
-- A taoist of level 40 has 137 points and all her skills at their last level cost near 40: nobody has to choose. Look at it with every class.
 - Then the keys, the tree, the words of the skills, `class_info_…`, `class_about_…` and the page's "Now" table.
 - T goes from the game with the last class.
 
@@ -50,7 +49,9 @@ Known so far: the arrivals (`crates/client/src/air.rs`) last from 1.35 seconds (
 
 Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them were only somewhere to start. For each, first say what the player should feel (how long a fight between equals lasts, how many mistakes one may make, how often something good falls, how far the next goal is). Then find the numbers that give it: work them out, let scripted heroes fight many times, and change them until the measurement fits the feeling. Write the feeling on the page beside the number, so that the next agent can judge both. Do it again after the skills change.
 
-Heroes below level 56 have fewer points since they come with levels: 103 at level 32 where it was 175. A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 102 were played with trojan, archer and fire taoist, one to three times each: with their skills all live through 35 seconds, except a fire taoist of 42 at the fire spirits, who fell twice of two. The archer ends nearly dead at 62 and 77. The other classes, kings and bosses are not measured. Seen so far: Performer's +1,000 attack and Wrangler's +1,200 life (`systems/hero.md`).
+A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 102 were played with trojan, archer and fire taoist, one to three times each: with their skills all live through 35 seconds, except a fire taoist of 42 at the fire spirits, who fell twice of two. The archer ends nearly dead at 62 and 77. The other classes, kings and bosses are not measured.
+
+Since the tree has half the points, every class of level 7 to 102 was played against three plain monsters at a time, with skills and passives: 20 to 90 kills a minute, but the two taoists only 4 to 30, with nothing but Thunder. The archer that stands still falls at 22: play one that keeps her distance, and look whether she needs help.
 
 ## 7. Pages before work (creative) [pages-TOPIC]
 
@@ -77,7 +78,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Gear, looks and garments | never |
 | Each class alone, hunting | never |
 | Each class against each | never |
-| The tree and subclasses | never |
+| The tree and subclasses | 2026-12-28 |
 | Monsters, kings and bosses | never |
 | Death, PK, guards and jail | 2026-12-28 |
 | The arena | never |

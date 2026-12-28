@@ -16,8 +16,9 @@ fn tree() -> &'static data::Tree {
 /// The points a hero of `profession` and `level` has in all: its levels', and its promotions'.
 pub fn points(profession: u8, level: u32) -> u32 {
     let t = tree();
-    let levels = t.first + t.each_level * level.saturating_sub(1);
-    levels.min(t.points) + data::get().promotions.points * u32::from(profession % 10)
+    let late = level.saturating_sub(t.every_level) / t.later;
+    let levels = t.first + level.min(t.every_level).saturating_sub(1) + late;
+    levels + data::get().promotions.points * u32::from(profession % 10)
 }
 
 pub fn class_of(profession: u8) -> &'static str {
@@ -422,8 +423,8 @@ mod tests {
         assert!(steps.len() < 40, "{}", steps.len());
         let shared = tree().nodes.iter().filter(|n| n.owner == 0);
         let whole: u32 = shared.map(|n| u32::from(n.ranks)).sum();
-        assert_eq!(points(55, TOP), 200);
-        assert!(whole > 3 * points(55, TOP));
+        assert_eq!(points(55, TOP), 99);
+        assert!(whole > 6 * points(55, TOP));
     }
 
     #[test]
@@ -494,17 +495,17 @@ mod tests {
     }
 
     #[test]
-    fn levels_earn_the_points_until_all_are_there() {
+    fn each_level_earns_a_point_and_later_every_fifth() {
         let at = |level| points(NINJA, level);
-        assert_eq!([1, 2, 55, 56, 140].map(at), [10, 13, 172, 175, 175]);
+        assert_eq!([1, 2, 40, 44, 45, 140].map(at), [15, 16, 54, 54, 55, 74]);
     }
 
     #[test]
     fn each_promotion_earns_points() {
         let given = data::get().promotions.points;
         let t = Tree::default();
-        assert_eq!(t.left(NINJA, TOP), tree().points);
-        assert_eq!(t.left(55, TOP), tree().points + 5 * given);
-        assert_eq!(t.left(142, TOP), tree().points + 2 * given);
+        assert_eq!(t.left(NINJA, TOP), 74);
+        assert_eq!(t.left(55, TOP), 74 + 5 * given);
+        assert_eq!(t.left(142, TOP), 74 + 2 * given);
     }
 }
