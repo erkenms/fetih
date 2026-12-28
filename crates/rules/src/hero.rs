@@ -164,7 +164,7 @@ pub fn stats_and_gifts<'a>(
     let gift = |g| i64::from(gifts[g]);
     let lvl = level.saturating_sub(1);
     let mana_scale = match profession.0 {
-        132..=135 | 142..=145 => u32::from(profession.0 % 10 + 1),
+        132..=135 | 142..=145 => u32::from(profession.0 % 10 + 3),
         100 | 101 => 3,
         _ => 1,
     };

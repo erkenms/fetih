@@ -16,6 +16,8 @@ Nothing is built.
 - A floor takes 1-3 minutes. Its fights use everything in `monsters.md`.
 - Every floor pays experience. Every 10th gives lasting power, bound to the hero: +10 life and +1 attack, or magic attack for a taoist. That is one step in three or four days, 1,000 life and 100 attack after a thousand floors. It is a first guess: a hero of level 140 has 2,385 life, so watch what it does to PK before anybody comes far.
 - It opens at level 40, with the daily hunt.
+- **A floor has a level, the hero does not matter:** floor F has monsters of level 40 + F / 10, so floor 1,000 is for level 140. Who starts late climbs the first floors easily, three a day like all.
+- A won floor pays as much as 10 plain monsters of its level, every tenth as much as 30. It takes nothing from the hunting pool.
 - A list shows the highest heroes, and a hero's floor can be seen by others.
 
 ## How a thousand floors stay fresh

@@ -10,7 +10,7 @@
 | Mana | 40 | +5 | 735 |
 | Attack | 10-14 | +1 in 4 levels | 44-48 |
 
-Taoists have 3 times this mana, fire and water up to 6 times, more with each rank. Then gear, tree and subclasses are added: first the flat numbers, then the percents.
+Taoists have 3 times this mana, fire and water 5 to 8 times, more with each rank. Then gear, tree and subclasses are added: first the flat numbers, then the percents.
 
 **Levels.** Level L needs 100 × L × L experience for the next; below 40 only (L + 20) / 60 of that. So level 15 takes about 275 kills, near half an hour of fighting. All of them to 140 need about 90 million.
 

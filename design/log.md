@@ -6,10 +6,12 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 - We asked again whether we would build this today, and looked at the evening one: the hero of 40 to 100 whose daily hunt is the middle of the plan. Nobody had ever played it with a normal hero.
 - It was broken. Ten steps ago the bite of monsters went down, but only to level 32. The ratling of 37 bit more than twice as hard as the bandit of 32 and had less than half his life, and so did all after it. A trojan in shop gear kept 13 to 39% life after 35 seconds up to level 62, and fell at 77 and 87. An archer kept over 80%. The day's 300 kills were done in ten minutes.
-- Now all from 37 up have the bandits' balance: 2.4 times the life, half the bite. The trojan ends with 43 to 79%, except among the rock monsters, where he still falls after 22 kills. Who only strikes falls within 10 to 29 seconds. An archer now has to move: at 62 one ended with 4%.
-- Experience was a monster's life. It is now its own number, 850 to 920 for a plain one, so that a ratling pays no less than a bandit and the road to 140 stays near 300 days of hunting.
+- Now all from 37 up have 1.8 times the life and half the bite. Trojan, archer and fire taoist lived through 35 seconds at six levels from 47 to 97, one to three tries each, with 9 to 20 kills. Who only strikes falls within 17 to 32 seconds.
+- The first try gave them the bandits' 2.4 times the life. The review found the fire taoist without mana and with half her kills. Then archers of 62 and 77 fell too: these grounds are crowded, and a longer fight wakes the next pack. So less life, and fire and water taoists have more mana, 5 to 8 times others' in place of 3 to 6.
+- Experience was a monster's life. It is now its own number, 850 to 920 for a plain one, so that a ratling pays no less than a bandit and the road to 140 stays at 260 to 300 days of hunting. The bat king paid 58,400 for one kill of the day; now 22,000, as the other kings.
 - The larger doubt: ten steps mended fights, and none gave a reason to come tomorrow but the saddle thief. The tower, the best answer we have, stood in no step. Its first thirty floors are now first, and what they give is decided on its page.
-- Not done: a new hero's 40 minutes were not played again. Not checked: kings, the four other classes, two hours of rounds, a person.
+- Still so: a fire taoist of 42 falls among the fire spirits, and archers end nearly dead at 62 and 77.
+- Not done: a new hero's 40 minutes were not played again. Not checked: kings, the water taoist with her new mana, the four other classes, two hours of rounds, a person.
 
 ## 2026-12-28: The water taoist's water lies on the ground
 

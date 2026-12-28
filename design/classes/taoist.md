@@ -6,7 +6,7 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 
 **What makes it special**
 
-- The only class whose skills cost much mana. They have 3 times the mana of others, fire and water up to 6 times, more with each rank.
+- The only class whose skills cost much mana. The young have 3 times the mana of others, fire and water 5 to 8 times, more with each rank.
 - Spells hit where they are aimed and nobody dodges them by chance; only magic defense helps.
 
 ## Skills of both
@@ -96,7 +96,7 @@ Fire's pictures look old in the wrong way. Tornado and FireofHell still ask litt
 
 A water taoist alone, level 40 in shop gear, against camps of seven bandits, a script at the keys: five of them fall in 30 seconds and one mana potion, where she used to kill none in 40. The leader and his messenger, who never stand close, take her 30 seconds more, and often a second potion. She keeps nearly all her life; fire is about as quick and loses near half. Nobody has seen a person play her.
 
-Pray costs 280 mana and she has 705 at level 40: courage is dear when alone. At level 70 her mana still ends before a camp does.
+Pray costs 280 mana and she has 1,175 at level 40. The fights above were played when she had 705, so she should need fewer potions now.
 
 ---
 
