@@ -575,7 +575,7 @@ mod inventory_tests {
         let mut stock = vec![data.items["stancher"]; 49];
         stock.push(data.items["lucky_bow"]);
         let mut shop = ShopUi::new(1, stock, Profession(archer));
-        assert_eq!(shop.tab, ShopTab::Class(&data.class(archer).name));
+        assert_eq!(shop.tab, ShopTab::Class(&data.class(archer).key));
         assert_eq!(shop.pages[0], [(0, 49)]);
         shop.filter(ShopTab::Kind("shop_hp"));
         assert_eq!(shop.pages[0].len(), 48);
@@ -1527,7 +1527,7 @@ enum ShopTab {
 impl ShopTab {
     fn label(self) -> &'static str {
         match self {
-            Self::Class(name) => name,
+            Self::Class(key) => data::get().class_name(key),
             Self::Kind(key) => data::text(key),
         }
     }
@@ -1538,7 +1538,7 @@ fn shop_category(id: u32) -> ShopTab {
     if let Some(i) = item
         && i.profession != 0
     {
-        return ShopTab::Class(&data::get().class(i.profession).name);
+        return ShopTab::Class(&data::get().class(i.profession).key);
     }
     ShopTab::Kind(match Gear::of(id) {
         Some(Gear::Right) if rules::gear::is_two_handed(id) => "shop_two",
@@ -1587,10 +1587,10 @@ impl ShopUi {
             }
         }
         tabs.sort_by_key(|t| match t {
-            ShopTab::Class(name) => *name,
+            ShopTab::Class(_) => t.label(),
             ShopTab::Kind(_) => "",
         });
-        let class = ShopTab::Class(&data::get().class(profession.0).name);
+        let class = ShopTab::Class(&data::get().class(profession.0).key);
         let tab = if tabs.contains(&class) {
             class
         } else {

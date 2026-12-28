@@ -90,7 +90,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Windows, buttons and keys | 2026-12-28, skill bar and bindings |
 | Arrivals and effects | never |
 | Sounds and music | never |
-| Words, in English and Turkish | 2026-12-28 |
+| Words, in English and Turkish | 2026-12-28, open shop tabs |
 | Quests, and what to do tomorrow | never |
 | What a bot or a cheat could do | 2026-12-28 |
 | Speed, on an old computer | 2026-12-28, skill row scans only |

@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Changing language keeps the shop stocked
+
+- At the Twin City blacksmith, switching to Turkish left the old English class tabs. Clicking Archer showed an empty grid. Class tabs now translate in place and still find the same goods.
+- Switched English to Turkish with the window open. Okçu showed weapons and arrows on page 1 of 2. Did not buy an item or check every shop.
+
 ## 2026-12-28: An empty key points to its skills
 
 - Clicking an empty slot now rings its skills in gold in the tree, using the same rings as search. The click replaces an old search, which could otherwise point to the wrong skill. A new search takes priority. Learning a skill for that slot clears the mark.
@@ -60,16 +65,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Measured with scripts at level 70: every class for 12 seconds on a hero that stands still, and each class against each before and after. A LifePotion drunk at 200 life ends at 1,365 alone and at 613 in a duel.
 - Not solved: fire taoist and pirate still beat an archer in 5 to 6 seconds. Not checked: persons, who move better than scripts.
 
-## 2026-12-28: A new weapon is worth saving for
-
-- A full set of gear cost near 3% of the silver that a hero earned meanwhile, so from level 10 on silver meant nothing. Now each piece costs a share of what the five levels before it bring: 7% for a weapon in one hand, 14% for two hands or a bow, 10% for armor, 5.5% for the rest. At level 50 a blade costs 40,000 instead of 5,920, at 100 350,000 instead of 45,000. All of it together takes a quarter to two fifths, by class.
-- A newcomer notices little: the things for level 10 cost less than before, a whole set for level 15 costs 6,000 of near 30,000 earned. From level 20 on a new weapon is something to look forward to. Rich players still have what they had.
-- Worked out from what each ground pays and what each level needs, for every class from 1 to 121. No price falls as the level rises.
-- A shop buys gear from level 10 on back for a twentieth instead of a third. That is near what the old gear in a bag sold for before, so nobody gets rich overnight.
-- Not checked: how it feels, a person.
-
 ## Older
 
+- 2026-12-28: Gear prices from level 10 take a share of five levels of hunting income, from 5.5% for boots to 14% for a bow.
 - 2026-12-28: Friends who fight together get 10 to 25% more experience. An idle teammate adds nothing.
 - 2026-12-28: A shot consumes a Black Spot. GaleBomb pulls enemies to a nearby keg without setting it off. ScurvyBomb retired.
 - 2026-12-28: Rewrote eighteen passive skills, clarified chances against players and corrected place names and Turkish terms.
