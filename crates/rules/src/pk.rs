@@ -72,9 +72,14 @@ impl Infamy {
         self.crime || self.points >= RED
     }
 
-    /// White or red, and not blue: attacking it is a crime, and killing it earns PK points.
+    /// Blue or black: whom guards go for.
+    pub fn hunted(self) -> bool {
+        self.crime || self.black()
+    }
+
+    /// A white name: attacking it is a crime, and killing it earns PK points.
     pub fn innocent(self) -> bool {
-        !self.crime && !self.black()
+        !self.wanted()
     }
 
     /// Loses a period's PK points.
@@ -118,7 +123,7 @@ fn names_follow_points_and_modes_pick_targets() {
         crime: true,
     };
     assert!(!white.red() && red.red() && !black.red() && black.black());
-    assert!(white.innocent() && red.innocent() && !black.innocent() && !blue.innocent());
+    assert!(white.innocent() && [red, black, blue].iter().all(|x| !x.innocent()));
     for target in [white, red, black, blue] {
         assert!(may_attack(Mode::Pk, true, target));
         assert!(!may_attack(Mode::Peace, false, target));

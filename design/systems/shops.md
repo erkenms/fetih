@@ -1,0 +1,57 @@
+# Shops
+
+For what gear does, see `gear.md`.
+
+## Now
+
+**Silver** comes from kills: 10 for each level of the monster, from paid kills alone. A shop buys things back for a third of their price, and gear from level 10 on for a twentieth: a new weapon is a choice, not a loan.
+
+**Who sells what.** Each city has a pharmacist, a blacksmith, an armorer and a storekeeper (rings, necklaces, earrings, boots). They sell plain gear for the levels that hunt about their city, for every class:
+
+| City | Weapons | Armor and jewelry |
+|---|---|---|
+| Twin City | 1-35 | 1-42 |
+| Phoenix Castle | 25-55 | 25-57 |
+| Ape City | 45-75 | 45-72 |
+| Desert City, first keepers | 65-95 | 65-100 |
+| Bird Island | 85-115 | 85-116 |
+| Desert City, second keepers | 105-121 | 102-120 |
+
+So two cities always sell what a hero needs next, and nobody walks back for it. A new weapon comes every 5 levels, every other piece every 10.
+
+The five pharmacists sell the same: potions from 5 to 2,300 silver, scrolls to the cities, the riding crop and three steeds. The one in the market sells three potions, small things too. The florist has flowers and presents up to 999,000. The stable and its trainer have steeds for 5,000.
+
+**What gear costs.** One rule for all gear from level 10 on: a share of the silver that five levels of hunting bring just before it.
+
+| Piece | Share |
+|---|---|
+| Two-handed weapon, bow | 14% |
+| Taoist's backsword | 12% |
+| Armor | 10% |
+| Any weapon for one hand, shield | 7% |
+| Hat, jewelry, boots | 5.5% |
+
+| Level | Five levels bring | A one-handed weapon | Armor |
+|---|---|---|---|
+| 15 | 21,000 | 1,400 | 2,100 |
+| 30 | 254,000 | 18,000 | 25,000 |
+| 50 | 578,000 | 40,000 | 58,000 |
+| 70 | 1,670,000 | 120,000 | 170,000 |
+| 100 | 5,070,000 | 350,000 | 510,000 |
+| 120 | 8,890,000 | 620,000 | 890,000 |
+
+Who buys every piece as it comes spends a quarter (taoist) to two fifths (archer, warrior with a shield) of all silver on gear. Bosses, camps and company bring more experience for the same silver, so who hunts mostly there has less to spend at each level.
+
+## Want
+
+**A new weapon is an event.** A hero should look forward to it, feel it in the next fight, and sometimes have to choose: the weapon now, or the armor? Whoever hunts and does nothing else can always wear what fits the level. Whoever spends on presents, titles or steeds must skip a piece now and then.
+
+The rest of the silver is for what others see: titles, steeds, presents, later houses.
+
+When what a kill or a level pays changes, work the prices out again by the same shares.
+
+## Weak
+
+- Every blacksmith sells every kind of weapon, 162 things in one window. A newcomer must know which are for the own class.
+- A LifePotion for 1,000 heals any hero whole. From level 50 that is two kills, so nobody needs a potion between it and the cheapest.
+- Nothing in a shop is ever special: no guest, no rare piece, no reason to look in tomorrow.

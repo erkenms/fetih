@@ -46,14 +46,13 @@ pub(super) const KEEP_SIGHT: i32 = 36;
 /// The farthest a hero gets in one move: a jump's 16 cells, Fatal Strike's 18-cell blink, a
 /// dash; anything more is put back.
 const STRIDE: i32 = 20;
-/// The quickest a hero runs a cell, and the least a jump takes, in ms; what it saved up by
-/// standing may be spent at once, as a client's steps come in bursts.
+/// The quickest a hero runs a cell, in ms. A jump costs its time in the air. What it saved up by
+/// standing may be spent at once, as a client's steps come in bursts: two of the longest jumps.
 const RUN_CELL_MS: f64 = 100.0;
-const JUMP_MS: f64 = 400.0;
 /// `Movement::jump_ms`, and how late word of a jump's end may come.
 const JUMP_FRAME_MS: f32 = 33.0;
 const AIR_SLACK_MS: f64 = 250.0;
-const MOVE_SAVINGS_MS: f64 = 2000.0;
+const MOVE_SAVINGS_MS: f64 = 3200.0;
 /// How far from a portal a hero may be when it goes through, and land from where it leads.
 const LANDING: i32 = 3;
 /// How far from where it's put a hero coming into the world looks for a cell no one stands on.
@@ -561,7 +560,7 @@ struct Trade {
     revision: u64,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Ask {
     Team,
     Marry,
@@ -631,8 +630,8 @@ struct Player {
     move_savings: f64,
     /// The walk it is on, to charge a step only for the ground it covers.
     walk: rules::geo::Walk,
-    /// Its last jump: from where, to where, and until when it's in the air.
-    jump: Option<(IVec2, IVec2, f64)>,
+    /// Its last jump: from where, to where, how long it takes and until when it's in the air.
+    jump: Option<(IVec2, IVec2, f64, f64)>,
     speed_preview: bool,
     editing: bool,
     dirty: bool,
@@ -764,12 +763,18 @@ impl Player {
         }
     }
 
+    /// Whether it is flashing or fought another hero or a guard of late: it stays when its
+    /// client goes, or who loses could pull the plug.
+    fn hunted(&self, now: f64) -> bool {
+        now < self.crime_until || now < self.fight.duels_until
+    }
+
     /// Whether it fought or jumped so lately that monsters hear it all round: its next blow or
     /// spell comes a swing after its last.
     fn noisy(&self, now: f64) -> bool {
         let ready = self.fight.next_swing.max(self.fight.next_cast);
         self.jump
-            .is_some_and(|(_, _, lands)| now - lands < sense::NOISE_MS)
+            .is_some_and(|(.., lands)| now - lands < sense::NOISE_MS)
             || now - ready < sense::NOISE_MS / 2.0
     }
 
@@ -835,12 +840,12 @@ pub struct World {
     /// What each account seen since the start can still take from thieves, and the thieves.
     saddles: HashMap<i64, rules::saddle::Saddles>,
     thieves: Vec<u32>,
-    /// Lucky Time left to heroes that went, ms, by name.
-    luck: HashMap<String, f64>,
-    /// The vigor of heroes that went, and whether it had run out, by name.
-    vigor: HashMap<String, (u32, bool)>,
-    /// The cooldowns, blue-name timer and active potion ticks of heroes that went.
-    waits: HashMap<String, (Vec<(u32, f64)>, f64, [Option<(u32, u32, u32, f64)>; 2])>,
+    /// How heroes that went stood in their fights, until when their names are blue, and when
+    /// they went, by name.
+    away: HashMap<String, (fight::Fighter, f64, f64)>,
+    /// Who asked whom what of late, and when it may again: not at once if there was no yes. By
+    /// name, or a new connection would ask anew.
+    asked: Vec<(Ask, [String; 2], f64)>,
     player_blocks: Blocks,
     monsters: IdMap<u32, Monster>,
     monster_blocks: Blocks,
@@ -942,9 +947,8 @@ impl World {
             hunted: HashSet::new(),
             saddles: HashMap::new(),
             thieves: Vec::new(),
-            luck: HashMap::new(),
-            vigor: HashMap::new(),
-            waits: HashMap::new(),
+            away: HashMap::new(),
+            asked: Vec::new(),
             player_blocks: Blocks::default(),
             monsters: IdMap::default(),
             monster_blocks: Blocks::default(),
@@ -1022,6 +1026,7 @@ impl World {
                     if let Err(e) = self.db.publish_status(online) {
                         eprintln!("publishing game status: {e}");
                     }
+                    self.tick_roles();
                 }
                 if now >= next_save {
                     next_save = now + SAVE_MS;
@@ -1039,6 +1044,33 @@ impl World {
                 .values()
                 .filter_map(Player::out)
                 .for_each(Outbox::flush);
+        }
+    }
+
+    /// What an account may do can change while its heroes play: the banned go at once.
+    fn tick_roles(&mut self) {
+        for id in self.heroes_where(|_| true) {
+            let role = match self.db.role(self.players[&id].account) {
+                // The banned may have been choosing a hero when it came.
+                Ok(role)
+                    if role != self.players[&id].hero.role || role == net::Role::Banned =>
+                {
+                    role
+                }
+                Ok(_) => continue,
+                Err(e) => {
+                    eprintln!("reading a role: {e:#}");
+                    return;
+                }
+            };
+            let p = self.player(id);
+            p.hero.role = role;
+            p.editing &= role.commands();
+            p.speed_preview &= role.commands();
+            if role == net::Role::Banned {
+                p.tell(Down::Refused("banned".into()));
+                self.depart(id);
+            }
         }
     }
 
@@ -1529,29 +1561,21 @@ impl World {
                 player.hero.skills.push((skill, level));
             }
         }
-        if let Some(&luck) = self.luck.get(&player.hero.name) {
-            player.fight.status.luck = rules::status::Luck::new(luck, self.now());
+        let now = self.now();
+        match self.away.remove(&player.hero.name) {
+            Some((mut fight, crime_until, left)) => {
+                fight.back(left, now);
+                (player.fight, player.crime_until) = (fight, crime_until);
+            }
+            None => player.fight.status.vigor = player.inv().max_vigor().max(rules::gear::BASE_VIGOR),
         }
-        let saved_potions = if let Some((cooldowns, crime_until, potions)) =
-            self.waits.remove(&player.hero.name)
-        {
-            player.fight.status.cooldowns = cooldowns;
-            player.crime_until = crime_until;
-            potions
-        } else {
-            [None; 2]
-        };
-        let rested = (player.inv().max_vigor().max(rules::gear::BASE_VIGOR), false);
-        let vigor = self.vigor.remove(&player.hero.name).unwrap_or(rested);
-        (player.fight.status.vigor, player.fight.status.winded) = vigor;
         // A new or newly risen hero comes in whole.
         if !player.dead() && player.hero.hp == 0 {
             (player.hero.hp, player.hero.mp) = (u32::MAX, u32::MAX);
         }
         player.fit_life();
         if !player.dead() {
-            player.fight.potions = saved_potions;
-            let [hp, mp] = player.fight.tick_potions(self.now());
+            let [hp, mp] = player.fight.tick_potions(now);
             if hp > 0 || mp > 0 {
                 player.restore(hp, mp);
             }
@@ -1594,7 +1618,7 @@ impl World {
         let Some(p) = self.players.get(&conn) else {
             return;
         };
-        if !p.infamy(self.now()).crime {
+        if !p.hunted(self.now()) {
             self.depart(conn);
             return;
         }
@@ -1609,7 +1633,7 @@ impl World {
         Self::close_npc(&self.npcs, p);
         p.editing = false;
         p.disconnect();
-        eprintln!("{} disconnected while flashing", p.hero.name);
+        eprintln!("{} disconnected in a fight", p.hero.name);
     }
 
     fn depart(&mut self, conn: u32) {
@@ -1625,16 +1649,6 @@ impl World {
         self.clear_requests(conn, Ask::Trade);
         let p = &self.players[&conn];
         eprintln!("{} left", p.hero.name);
-        let luck = p.fight.status.luck.left(self.now());
-        self.luck.insert(p.hero.name.clone(), luck);
-        let vigor = (p.fight.status.vigor, p.fight.status.winded);
-        self.vigor.insert(p.hero.name.clone(), vigor);
-        let waits = (
-            p.fight.status.cooldowns.clone(),
-            p.crime_until,
-            p.fight.potions,
-        );
-        self.waits.insert(p.hero.name.clone(), waits);
         if let Err(e) = self.db.save(&p.hero) {
             eprintln!("saving {}: {e:#}", p.hero.name);
         }
@@ -1643,6 +1657,8 @@ impl World {
         self.player_blocks.remove(conn, p.hero.map, p.cell());
         self.clear_room(p.hero.map);
         p.disconnect();
+        let away = (p.fight, p.crime_until, self.now());
+        self.away.insert(p.hero.name, away);
         for q in p.heroes {
             if let Some(q) = self.players.get_mut(&q) {
                 q.heroes.remove(&conn);
@@ -1675,9 +1691,7 @@ impl World {
         }
         for name in &names {
             eprintln!("{name} is deleted");
-            self.luck.remove(name);
-            self.vigor.remove(name);
-            self.waits.remove(name);
+            self.away.remove(name);
             self.arena.forget(name);
             for id in self.heroes_where(|p| p.hero.spouse.as_ref() == Some(name)) {
                 self.wed(id, None);
@@ -1872,7 +1886,7 @@ impl World {
 
     fn tick(&mut self, now: f64) {
         self.fight_tick(now);
-        for id in self.heroes_where(|p| !p.online() && !p.infamy(now).crime) {
+        for id in self.heroes_where(|p| !p.online() && !p.hunted(now)) {
             self.depart(id);
         }
         self.tick_broadcasts(now);
@@ -2451,6 +2465,15 @@ impl World {
             false => first,
         };
         let payers = paid.iter().filter(|(_, free)| !free).count() as u32;
+        // Company pays those who strike or heal in it; a second account that only stands there,
+        // struck or not, does not.
+        let fights = |hero: u32| {
+            let p = &self.players[&hero];
+            let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
+            near && !p.dead() && now < p.fight.strikes_until
+        };
+        let mates: Vec<u32> = team.map_or(Vec::new(), |leader| self.team_members(leader));
+        let mates: Vec<u32> = mates.into_iter().filter(|&hero| fights(hero)).collect();
         for &(hero, free) in &paid {
             // A low friend's share costs the others nothing.
             let n = if free { paid.len() as u32 } else { payers };
@@ -2470,7 +2493,11 @@ impl World {
                 p.inventory();
             }
             let exp = rules::hunt::exp_for(p.hero.level, top, level, exp);
-            self.earn(hero, u64::from(exp / n));
+            let more = match mates.contains(&hero) {
+                true => rules::hunt::company(mates.len()),
+                false => 0,
+            };
+            self.earn(hero, u64::from(exp * (100 + more) / 100 / n));
         }
         let (owner, _) = paid[self.below(paid.len() as u32) as usize];
         self.monster_loot(id, owner, now);
@@ -2950,6 +2977,7 @@ impl World {
                     return;
                 }
                 if matches!(action, TeamAction::Accept(_)) {
+                    self.agreed(other, Ask::Team, id);
                     self.clear_requests(member, Ask::Team);
                     self.player(member).team = Some(leader);
                     if size + 1 == TEAM_SIZE {
@@ -2957,6 +2985,9 @@ impl World {
                     }
                     self.arena_team_changed(leader);
                     self.send_team(leader);
+                    let more = rules::hunt::company(size + 1);
+                    let line = net::Line::new("team_company").with(net::Arg::Number(more));
+                    self.tell_heroes(self.team_members(leader), Down::Notice(line));
                 } else {
                     let request = Down::TeamRequest {
                         from: id,
@@ -3394,9 +3425,12 @@ impl World {
                 if self.can_marry_pair(conn, target, npc_id) {
                     let name = self.players[&conn].hero.name.clone();
                     let request = Down::MarryRequest { from: conn, name };
-                    self.ask(conn, target, Ask::Marry, Some(npc_id), request);
                     let name = self.players[&target].hero.name.clone();
-                    npc::told(Line::new("marry_sent").with(Arg::Name(name)))
+                    let key = match self.ask(conn, target, Ask::Marry, Some(npc_id), request) {
+                        true => "marry_sent",
+                        false => "asked_lately",
+                    };
+                    npc::told(Line::new(key).with(Arg::Name(name)))
                 } else {
                     npc::told("marry_failed")
                 }
@@ -3467,23 +3501,41 @@ impl World {
         self.tell_near(id, Down::Spouse { id, spouse });
     }
 
-    /// Hero `from` asks `to` something: `request`, which stands for a while.
-    fn ask(&mut self, from: u32, to: u32, ask: Ask, npc: Option<u32>, request: Down) {
+    /// Hero `from` asks `to` something: `request`, which stands for a while. False if it asked
+    /// just that of late.
+    fn ask(&mut self, from: u32, to: u32, ask: Ask, npc: Option<u32>, request: Down) -> bool {
         if self.players[&from].asks(ask, to).is_some() {
-            return;
+            return true;
+        }
+        let now = self.now();
+        let names = [from, to].map(|id| self.players[&id].hero.name.clone());
+        self.asked.retain(|&(.., again)| now < again);
+        if self.asked.iter().any(|(a, n, _)| (a, n) == (&ask, &names)) {
+            let [_, name] = names;
+            let line = Line::new("asked_lately").with(Arg::Name(name));
+            self.players[&from].tell(Down::Notice(line));
+            return false;
         }
         if matches!(request, Down::TeamRequest { invite: true, .. }) {
             let leader = &self.players[&from];
             if leader.requests[ask as usize].len() >= TEAM_SIZE - 1 {
                 leader.notice("team_invites_pending");
-                return;
+                return false;
             }
         } else {
             self.clear_matching(from, ask, |_| true);
         }
         self.players[&to].tell(request);
-        let until = self.now() + REQUEST_MS;
+        let until = now + REQUEST_MS;
         self.player(from).requests[ask as usize].push(Request { to, until, npc });
+        self.asked.push((ask, names, until));
+        true
+    }
+
+    /// Hero `to` said yes to `from`, who may ask the same again at once.
+    fn agreed(&mut self, from: u32, ask: Ask, to: u32) {
+        let names = [from, to].map(|id| self.players[&id].hero.name.clone());
+        self.asked.retain(|(a, n, _)| (a, n) != (&ask, &names));
     }
 
     fn handle_marry_reply(&mut self, conn: u32, from: u32, accept: bool) {
@@ -3631,9 +3683,10 @@ impl World {
                     }
                     _ => RUN_CELL_MS / haste.max(mount_speed) / pace,
                 };
+                let air = guard::leap_ms(from, to) / haste;
                 let (cost, walk) = match step {
                     _ if p.speed_preview && !p.dead() => (0.0, rules::geo::Walk::default()),
-                    net::Step::Jump if !p.dead() => (JUMP_MS / haste, rules::geo::Walk::default()),
+                    net::Step::Jump if !p.dead() => (air, rules::geo::Walk::default()),
                     _ => p.walk.step(from, to, cell_ms),
                 };
                 let (stunned, fly) = (st.stunned(now), st.flying(now));
@@ -3659,11 +3712,8 @@ impl World {
                 let p = self.place_player(conn, map, cell);
                 p.walk = walk;
                 p.jump = (step == net::Step::Jump).then(|| {
-                    let frame =
-                        rules::geo::jump_frame_ms(JUMP_FRAME_MS, rules::geo::pixels(from, to));
-                    let air = f64::from(rules::geo::JUMP_FRAMES * frame) / haste;
                     p.fight.jumped_at = now + air;
-                    (from, to, now + air + AIR_SLACK_MS)
+                    (from, to, air, now + air + AIR_SLACK_MS)
                 });
                 // A step back is given back, but never past what may be saved.
                 (p.moved_at, p.move_savings) = (now, (savings - cost).min(limit));
@@ -3698,20 +3748,23 @@ impl World {
                 let now = self.now();
                 let p = &self.players[&conn];
                 let (map, at) = (p.hero.map, IVec2::from_array(cell));
-                let over = p.jump.is_some_and(|(from, to, lands)| {
+                // The rest of its time in the air is given back.
+                let rest = p.jump.and_then(|(from, to, air, lands)| {
                     let (way, off) = ((to - from).as_vec2(), (at - from).as_vec2());
                     let along = (off.dot(way) / way.length_squared()).clamp(0.0, 1.0);
-                    p.cell() == to && now < lands && off.distance(way * along) <= 1.0
+                    let over = p.cell() == to && now < lands && off.distance(way * along) <= 1.0;
+                    let flown = rules::geo::pixels(from, at) / rules::geo::pixels(from, to);
+                    over.then_some(air * f64::from((1.0 - flown).max(0.0)))
                 });
-                if !over
-                    || p.dead()
+                let Some(rest) = rest else { return };
+                if p.dead()
                     || now < p.displaced_until
                     || p.fight.status.stunned(now)
                     || !self.walkable(map, at)
                 {
                     return;
                 }
-                self.place_player(conn, map, cell);
+                self.place_player(conn, map, cell).move_savings += rest;
                 self.tell_watchers(conn, Down::JumpCut { id: conn, cell });
                 self.refresh(conn);
             }
@@ -4151,10 +4204,12 @@ impl World {
                     return;
                 }
                 if !pending {
-                    p.notice("trade_sent");
-                    self.ask(conn, hero, Ask::Trade, None, Down::TradeAsked(conn));
+                    if self.ask(conn, hero, Ask::Trade, None, Down::TradeAsked(conn)) {
+                        self.players[&conn].notice("trade_sent");
+                    }
                     return;
                 }
+                self.agreed(hero, Ask::Trade, conn);
                 let revision = self.next_trade_revision();
                 for (a, b) in [(conn, hero), (hero, conn)] {
                     self.clear_requests(a, Ask::Trade);

@@ -37,11 +37,14 @@ Two weapons, in the middle of everything, always moving.
 
 He plays on six keys (T is empty), risking his life inside the fight so BloodDebt pays it back among many enemies.
 
+- In a camp he opens BloodDebt just before the great blow, not after. Measured with a trojan of 42 at its last level: beside one bandit he lost 50 and got 10 back, among three 175 and 105, among seven 491 and 441.
 - **The answer to him**: go away while he remembers, or kill him with one blow.
 
 ## Weak
 
 Cyclone and SuperCyclone both give speed. FastBlade and ScentSword are twins, but they are the heart of this game for old players, and they stay.
+
+He clears a camp of the bandits (an aide, an elite, a messenger and four more) in 19 to 21 seconds at level 32 in shop gear, where an archer needs 30 to 40 and a ninja 35 to 50. Without his ultimate, by a script.
 
 Two weapons give him two passives at once. Check that it is not worth more than a warrior's two-handed weapon in every fight.
 

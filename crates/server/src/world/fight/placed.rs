@@ -241,14 +241,29 @@ impl World {
             })
     }
 
-    /// Hero `by`'s Thunder of `damage` on `target` goes on through the water it stands in.
-    pub(super) fn conduct(&mut self, by: u32, target: Target, damage: u32, now: f64) {
-        let Some(at) = self.target_cell(target).filter(|_| self.wet(by, target, now)) else {
+    /// Hero `by`'s Thunder of `damage` on `target` goes on through the water it stands in, to
+    /// heroes with `on_hero`.
+    pub(super) fn conduct(&mut self, by: u32, target: Target, damage: u32, on_hero: u32, now: f64) {
+        let Some(at) = self
+            .target_cell(target)
+            .filter(|_| self.wet(by, target, now))
+        else {
             return;
         };
-        let near = self.around(by, at.as_vec2(), CONDUCT_CELLS, geo::MOST, Some(target), now);
-        let damage = flames::share_of(damage, CONDUCT_SHARE);
+        let near = self.around(
+            by,
+            at.as_vec2(),
+            CONDUCT_CELLS,
+            geo::MOST,
+            Some(target),
+            now,
+        );
+        let [damage, on_hero] = [damage, on_hero].map(|d| flames::share_of(d, CONDUCT_SHARE));
         for next in near {
+            let damage = match next {
+                Target::Hero(_) => on_hero,
+                Target::Monster(_) => damage,
+            };
             if self.wet(by, next, now) {
                 self.echo(by, next, LIGHTNING, damage, now);
             }
@@ -342,6 +357,15 @@ impl World {
             }
         }
         any
+    }
+
+    /// Hero `by`'s keg nearest to `cell`, if Gale Bomb throws an enemy there towards it.
+    pub(super) fn keg_near(&self, by: u32, cell: IVec2) -> Option<IVec2> {
+        let kegs = (self.placed.iter()).filter(|p| p.by == by && p.skill == POWDER_KEG);
+        let cells = kegs.map(|p| p.at.round().as_ivec2());
+        cells
+            .filter(|&at| paces(at, cell) <= KEG_PULL)
+            .min_by_key(|at| at.distance_squared(cell))
     }
 
     /// Whether one of hero `by`'s kegs stands where it aims.

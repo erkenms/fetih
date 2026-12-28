@@ -26,7 +26,7 @@ Kicks, palms, and help for a friend.
 - **Bodies strike bodies.** An enemy he kicks or pulls takes 60% of that blow again when it meets others on its way, or a wall when kicked. Those it meets take as much and lie for a second. A kicked body finds the nearest enemy behind it by itself, within 60 degrees of the kick and 6 paces. A flying archer is not struck.
 - **In the air.** His next blow at an enemy he has just thrown, up to 1.2 seconds later, deals a third more.
 - **SoulShackle**: A hero he fells can't rise for 26-42 seconds, where others wait 23, and nobody can pray him back before. Not in the arena.
-- **TripleAttack**: With prayer beads: 40-60% chance to strike monsters 3 times in a row, or a 1/3 chance against players.
+- **TripleAttack**: With prayer beads: a 40-60% chance to strike 3 times in a row; against players, a third of that.
 - **Celestial**: With a scepter: a 45-57% chance to cause 125-165% damage to a target.
 
 ## Want

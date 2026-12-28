@@ -9,77 +9,101 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Proved in headless live runs: Pathfinding from Phoenix Castle reaches `east_glade` (`[377, 265]`) and crosses the southern bridge to `bridge_glade` (`[646, 670]`) at 100% life. Across all 9 non-boss camps of each ground in shop gear with no potions, Trojan cleared 9/9 ratlings (7.1-22.5 s, 22-93% life) and 9/9 fire spirits (6.6-23.9 s, 39-99% life), Fire Taoist cleared 7/9 ratlings (7.1-24.1 s, 66-100% life) and 7/9 fire spirits (12.5-28.3 s, 50-96% life) — fixing the old fire taoist deaths at 42 — and Archer cleared 2/9 and 1/9 (2 fell per ground; the rest still fighting at 42 s under the `fight` script's close-range bow penalty). Plain blows alone died in 4.2-7.4 s in every class.
 - Verified painted-map placements (`phoenix_bigmap`, `east_glade`, `overrun_village`, `bridge_glade`, `twin_ponds`, `elf_corner`) and live burning marks (Scorching Trail, Cinder Cone, Ring of Fire).
 - The independent review verified all 20 camps' spacing and walkability, inspected headless screenshots and multi-pulse fire frames (8-pace burning line and simultaneous burning ring + fan), confirmed unhurt Pathfinding to both grounds, and ran live fights (including a real rank-1 level-37 taoist with `Thunder` and `Pervade` clearing `east_glade` in 26.5 s with 27% life left).
+- Joined with "Every boss has a trick": the four keep their burning marks and what a mark takes, but mark a third less often, strike 40% weaker by hand and reach 2 to 3 paces, as all bosses do. With 99 points for the tree, scripts of all classes won 27 of 32 camp fights on flat ground and 41 of 64 against the four. In the table of `camps.md` heroes still had 200 points.
 - Not checked in live play: killing `blue_elf`, `elf_king`, `rat_king`, or `eidolon_king` to zero life; archer kiting at 8+ paces; a person.
 
-## 2026-12-28: The trojan heals from BloodDebt and plays on six keys
+## 2026-12-28: No necklace for nothing
 
-- BloodDebt now pays back part of the remembered HP as healing when it bursts: 20% of the HP lost during its 4 seconds for each enemy struck within 5 paces, up to the skill's share (50-90%). Paid among a camp it saves him; paid with nobody in range it deals nothing and heals nothing.
-- Hercules and TwilightDance move from T to D; SpiritHealing is gone from `skills.toml`, `tree.toml`, and both language files (it was BloodDebt without the risk). T is empty both normally and during SuperCyclone.
-- Played alone against 7 bandits (`old_stump`, level 40, Skilled preset): old trojan cleared in 11.2 s with 80% life left; new trojan cleared in 8.2 s with 89% life left on six keys (`Q`/`W`/`E`/`R`/`D`/`F`, `T` empty). Verified SuperCyclone switches `Q` to FatalCross and `D` to TwilightDance with `T` empty, and verified in a 1v1 PK duel that BloodDebt strikes an opponent who stays within 5 paces and heals the trojan.
-- The review verified normal and SuperCyclone hotbars, English and Turkish tooltips, camp and duel BloodDebt behavior (including no burst if the caster dies before 4 s), and caught an ungrammatical Turkish suffix in BloodDebt's tooltip (fixed).
-- Not checked in live play: opponent escaping > 5 paces before BloodDebt fires (0-target path verified in `pay_debt`), tower floors, a person.
+- The CrystalNecklace of level 45 cost 23,000 silver and did nothing more than the one of 37. Necklaces now give a little more defense, and each one that a shop sells is better than the last.
+- All 1,700 pieces were read as the game reads them: each class finds each piece in a shop at most 22 levels apart up to 121, none is weaker than the one before it, and all have their names in both languages. Two bracelets, of 115 and 117, are still equal.
+- Not checked: how anything looks when worn.
 
-## 2026-12-28: Find the right Desert City shop at a glance
+## 2026-12-28: Every boss has a trick
 
-- Three pairs of keepers shared names. Their names overhead now include the same gear levels as Pathfinding. A newcomer can pick a shop on arrival, a returning player still knows the keeper, a regular saves a wrong click and a veteran can go straight to the higher shelves. A bot gains no new prices or goods.
-- GM screenshots in English and Turkish showed both blacksmiths (65–95 and 105–121), armorers (67–100 and 102–120) and storekeepers (65–97 and 105–120). All 22 lists had positive prices and no repeated item within a shop. No purchases or human timing checked.
+- Bosses and kings only walked up and struck. Nobody could dodge, so the stronger number won: no class could beat the boss of level 15, and only the ninja those of 25 and 35. Later ones took up to over a minute of standing there.
+- Now each kind has two blows that it shows on the ground first: apes leap on where you stood, sand monsters pull you into their fan, snakes leave poison, bandits throw nets. A hit costs a tenth to a quarter of a life, more of an archer's. Their plain blows are 40% weaker and reach 3 paces instead of 9, so distance counts again, but their circles come 10 paces far. The bosses up to level 45 have less life.
+- Played with scripts: 8 classes against 14 bosses and 2 kings of their level, alone, in shop gear, without potions. Who never leaves a mark dies in 60 of 64 fights. Who dodges wins 109 of 128.
+- Not checked: how the marks look on these monsters and in their places, and a person.
 
-## 2026-12-28: Keep your stall when you click next door
+## 2026-12-28: The taoist keeps up
 
-- A seller could open the neighbour’s stall, lose the selling controls and shut down their own business by closing the neighbour’s window. Now the seller must stop vending first. A hidden stall window also stays hidden when its contents change.
-- A newcomer can try a flag safely. A returning trader and a regular with forty minutes keep their prices and their place. A rich merchant loses the convenience of browsing while seated. The server applies the same rule to scripted clicks.
-- Two scripted sellers sat at flags 1 and 2. Clicking 1 from 2 used to show the other seller’s goods. Now booth 2 keeps its controls. A second run hid the window and requested fresh booth data. Only the reopen and quit buttons stayed up. No actual sale or human play checked.
+- A young taoist had mana for ten spells, then stood there and struck with her sword. She killed 14 to 28 monsters a minute, where others killed 20 to 97, and the water taoist stayed at 10 for life. Now Thunder is twice as strong against monsters, and one that dies by it gives back 10% of her mana. So a good last blow keeps her going.
+- Played with scripts, 40 seconds each, against three plain monsters of the hero's level, before and after. Level 7: 14, now 38. Level 22: 26, now 56. Level 32: 8, now 25. Fire of 47: 26, now 46. Water of 62: 10, now 23. The tower's floors fall sooner to her too: fire wins floor 30 in 26 seconds, water in 44.
+- Between heroes nothing changed.
+- Not checked: a person. The ninja still kills twice as many as the middle.
 
-## 2026-12-28: The archer shoots farther with a bow and plays on six keys
+## 2026-12-28: A duel leaves time to answer
 
-- A bow now scales with distance: full damage from 8 paces on, about two thirds (67%) beside the enemy. For 1 second after landing a jump she shoots as from near, so StarArrow and Snare win real distance rather than jump spam.
-- Fly moves from T to F and no longer allows jumping in the air. Plain melee blows still cannot reach her, while monsters' marked blows now target and hit her in the air.
-- FreezingArrow is gone from `skills.toml`, `tree.toml` (PoisonousArrows now links from ScatterFire), and both language files.
-- With knives: Tumble moves to E, DaggerStorm moves to F and drops only two knives in its middle when cast instead of wiping out all 6 placed knives on every hit. T is empty for both bow and knives.
-- Played in live scripted tests: bow six-key hotbar (`Q`/`W`/`E`/`R`/`D`/`F`, `T` empty), jumping refused while flying, BanditMessenger marked blow hitting a flying archer, 7-bandit camp (`old_stump`) cleared in 22.9 s with 61% life left, and 1v1 duel showing RapidFire dealing full damage at 8 paces and ~two thirds at 1 pace.
-- Not checked: knife Recall/DaggerStorm in live play (verified in code), post-jump penalty in a duel, tower floors, a person. (The automated reviewer subagent stopped on a TLS handshake timeout before finishing.)
+- Ninja, trojan and fire taoist killed an equal who stood still in 6 to 7 seconds. That is no time to see what comes and answer it. Now heroes take a quarter off each other's blows and spells: the quickest classes need 7 to 9 seconds, warrior and monk 12. Monsters and hunting are as before.
+- One LifePotion gave a whole life back in 5 seconds, so who carried one won. In a fight with another hero, the arena too, a potion now gives at most 30% of a life, and its tip says so.
+- Measured with scripts at level 70: every class for 12 seconds on a hero that stands still, and each class against each before and after. A LifePotion drunk at 200 life ends at 1,365 alone and at 613 in a duel.
+- Not solved: fire taoist and pirate still beat an archer in 5 to 6 seconds. Not checked: persons, who move better than scripts.
 
-## 2026-12-28: Bird Island, and field bosses' experience
+## 2026-12-28: A new weapon is worth saving for
 
-- Bird Island holds up. All six keepers (Conductress, Pharmacist, Blacksmith, Armorer, Storekeeper, Warehouseman) stand in fitting places and open the right windows, the big map and Pathfinding lists read cleanly in English and Turkish, and heroes walked between the Twin City portal, Bird Island city, Birdman ground (87) and HawkKing ground (92) unhurt.
-- `hawk_king_elite` was the only elite monster whose name did not match its base kind ("Hawk" / "Doğan" beside "HawkKing" / "DoğanKral"). It is now "HawkKing" / "DoğanKral" in both languages.
-- Bird Island's field bosses (`bird_king` at 52,832 and `silver_hawk` at 55,152) — and all other field bosses from level 3 to 95 — still paid their full life as experience for one kill of the daily pool, up to 2.5 times a summoned king (`bat_king` was already 22,000). All field bosses now sit on the same scale as the summoned kings (`2,500` at level 3 up to `20,700` at level 95).
-- The review verified `hawk_king_elite` in English and Turkish, all six keepers, both Bird Island bosses, and portal/hunting paths unhurt, and caught the five Twin City field bosses (level 3 to 25) that still had `exp = life` (now aligned too).
-- Not checked: fighting Birdmen and HawkKings in level-appropriate shop gear across all classes, a person.
+- A full set of gear cost near 3% of the silver that a hero earned meanwhile, so from level 10 on silver meant nothing. Now each piece costs a share of what the five levels before it bring: 7% for a weapon in one hand, 14% for two hands or a bow, 10% for armor, 5.5% for the rest. At level 50 a blade costs 40,000 instead of 5,920, at 100 350,000 instead of 45,000. All of it together takes a quarter to two fifths, by class.
+- A newcomer notices little: the things for level 10 cost less than before, a whole set for level 15 costs 6,000 of near 30,000 earned. From level 20 on a new weapon is something to look forward to. Rich players still have what they had.
+- Worked out from what each ground pays and what each level needs, for every class from 1 to 121. No price falls as the level rises.
+- A shop buys gear from level 10 on back for a twentieth instead of a third. That is near what the old gear in a bag sold for before, so nobody gets rich overnight.
+- Not checked: how it feels, a person.
 
-## 2026-12-28: The warrior parries with ShieldBlock and gathers with Challenge
+## 2026-12-28: Company pays
 
-- ShieldBlock is now a timed parry: any blow in its first half second is stopped whole. Against a monster's marked blow or a hero's skill, Dash comes off cooldown at once, lights up in brass, and stuns its target for 2 seconds; a plain blow is stopped without empowering Dash. Waiting past the half second lets skills land normally.
-- Challenge moves from T to D and calls all monsters within 8 paces at once, reducing their damage against everybody (the warrior included) by 40-80% for 4 seconds. Against players it stays on one target.
-- Roar moves from D to F, sharing F with ShieldWall (as Dash shares Q and ShieldBlock shares W); T is empty. With Perseverance, the warrior chooses before a fight which skill sits on each shared key.
-- Played alone in two 7-bandit camps (old_stump and west_shore): cleared all 7 in 15.6 s (57% life) with D/W/E/Q and 15.0 s (70% life) with E/Q. In 1v1 PK duels: a timed ShieldBlock stopped FastBlade whole (0 damage), reset Dash from cooldown with a brass outline, and the empowered Dash knocked back and stunned the attacker for 2 seconds; waiting 800 ms past the half second let FastBlade hit normally without lighting Dash.
-- The review verified plain-blow parry (0 damage, no Dash glow), skill parry with Dash cooldown reset and 2 s stun, AoE monster Challenge within 8 paces, single-target player Challenge (FastBlade dropped from 711 to 109 at rank 5), and caught three stale `hurt_hero` call sites in `tests.rs` (fixed).
-- Not checked: monster marked-blow parry in live camp play (verified in code), ShieldWall behind-the-wall counter in a duel, tower floors, a person.
+- A team shared a kill's experience and its cost, so hunting with a friend was never better than hunting alone. Now those who fight near each other each get more: 10% with one friend, 15, 20 and 25% with two, three and four. A line says so whenever somebody joins.
+- Who wants to hunt alone loses nothing. Old friends have a reason to call each other. A second account that only stands there brings nothing, even with monsters at it, and one that a script lets fight brings a tenth.
+- Played before and after with ninjas of 72 on a kill worth 890: alone 890 both times. Two who fight got 445 each, now 489. Three got 296, now 341. With one who only stands there 445 each, both times.
+- Who heals one who fights counts as fighting too. Read, not played.
+- Flowers, gifts and nobility were read through, not played: each hero has one free gift a day from level 50, and titles give no power. Nothing there needed a change.
+- Not checked: four and five heroes, a person.
 
-## 2026-12-28: Trade requests end when the deal is off
+## 2026-12-28: The pirate prepares, then shoots
 
-- A newcomer has 30 seconds to answer, like a team invitation. A regular trader can still take as long as needed to check the goods. A repeat cannot hold the question open forever.
-- Rose asked Rain to trade, then accepted Reed’s invitation. Before, Rain still saw a Yes button for a trade that could no longer open. Now it vanished while Rose and Reed traded.
-- Not played through death, a map change or opening a booth.
+- A Black Spot let EagleEye fire without a wait for 8 to 12 seconds, so one key won. Now a shot uses the spot up: one spot, one free shot. Kraken's Revenge on three enemies gives three.
+- GaleBomb throws enemies to the pirate's own keg if it stands within 10 paces of them, else away as before. It no longer blows the keg up itself, nor does Kraken's Revenge. So the class's best moment is now three keys: keg, bomb, shot.
+- ScurvyBomb is gone, and its points come back. T is empty in every class now, and all play with six keys.
+- An old pirate finds the known chain, but must feed it. A new one learns it from the first Black Spot. Who only pressed Q loses most.
+- Played before and after at level 115. Kraken's Revenge on three bosses, then Q whenever it was ready: 16 shots in 12 seconds before, 6 now. Three bats 5 paces beyond the keg: the bomb threw them past it and the keg was spent, now it laid them at the keg and the shot struck each for 1,344 to 1,419. A hero who stood still lost 187% of its life in 12 seconds, now 159%.
+- Alone against a whole camp of level 32 without the ultimate, passives taken, five of six scripts won in 29 to 36 seconds.
+- Every class then beat on a trojan who stood still, at levels 70 and 115: `systems/fighting.md` has the times and what they should be.
+- Not checked: a good player's chain, how the throw to the keg looks, a person.
 
-## 2026-12-28: A second proposal waits
+## 2026-12-28: Old skills in plain words
 
-- A new hero can read the name before answering. Old friends and busy couples can trust Yes even at a crowded Matchmaker. Even a rich hero pays three meteors to undo a mistake. Repeating a proposal or asking to join the same team again cannot extend the 30 seconds.
-- In Desert City, Reed proposed first, then Rain. Before, Rain replaced Reed on Rose’s screen. Now Reed stayed. Rose declined, then accepted, and the saved spouses were Rose and Rain.
-- Not checked in play: blocked names or a proposal arriving during a trade.
+- Eighteen skills that work by themselves were written in the old game's words: "Passive skill. Must have a sword equipped. Grants you a 40% chance to cause …". Now they read as all other skills do: "Passive. With a sword: your blows have …". Two said "a 1/3 chance against players", where it is a third of the chance on monsters. Perseverance spoke of BP, which this game does not have.
+- The conductress offered a portal to Ape Mountain. The place behind it is called Ape City everywhere else.
+- In Turkish, the player you trade with was "the target", a window's button said bank where the thing is a warehouse, and rüzgâr was written in two ways.
+- A script held both languages side by side: no line is missing in one, and the numbers they fill in are the same. All lines but the names of the 3,700 items and the monsters were then read by eye.
+- Not checked: whether each line fits its window, a person whose first language is Turkish.
 
-## 2026-12-28: Invite the whole team
+## 2026-12-28: The arena pays for wins, not for friends
 
-- A new hero has time to read the invitation. An old friend can gather the usual five before an evening hunt without waiting for each reply. Even a full-grown hero has four places to fill, so the leader gets four invitations at once. Sending the same one twice cannot keep a prompt open past 30 seconds.
-- In Twin City four friends answered in reverse order. Before, only the last invited joined. Now all four did. In another round one friend declined between two who accepted, and both joined.
-- The reviewer filled all five places too. In a separate round the first invitation expired despite a repeat, and the friend invited seven seconds later could still join.
-- Marriage proposals and a crowded town remain unchecked in play.
+- One fight a day was enough for a whole day's honor, 15,000 for the first of two. Now each win earns a fifth of what the rank pays, up to five wins a day. A line after the fight says how many it is.
+- Two friends could give each other wins without end. Now only two wins a day over the same account move points or earn honor. A line tells both when a fight did not count.
+- A call to the arena was a door out of a lost fight: whoever was being beaten accepted, was gone at once, and came home protected. Now the arena waits until 10 seconds have passed without a blow between that hero and another. If that takes longer than the call, the match is off and nobody loses a point, or a friend of the rival could win it by striking.
+- The arena's day ends at midnight in Istanbul as every other day of the game, not at three in the night.
+- Played before and after with three ninjas of level 80. One gave up four times in a row: 16, 15, 13 and 12 points before; 16, 15 and nothing now. A struck one took the call and was gone after 0.2 seconds, now after 10.4.
+- A friend of the rival struck the called one every 8 seconds: the match was called off after 30. A team with one member just struck, or dead, stayed out too.
+- Not checked: a whole team fight, how the lines look on the screen, a person.
 
 ## Older
 
-- 2026-12-28: Desert City held up; Mystic Castle's robbers moved into side-room camps (76 from 109) so heroes walk the halls unhurt, and level-97 bandits became "Robber".
-
-- 2026-12-28: The ninja plays on six keys (T empty), PoisonStar is gone, and ShadowStep comes out behind enemies to open a wound on her next Q before stepping back to her shadow.
+- 2026-12-28: A hero has 99 points for its tree in place of 200, so it has to choose, and Performer and Wrangler give far less; heroes who had spent more get all back.
+- 2026-12-28: A ban or a new role counts within five seconds, also for a hero that is playing.
+- 2026-12-28: Who asked a player to trade, team up or marry and heard no yes can ask the same player again only after 30 seconds.
+- 2026-12-28: Only a white name is innocent: striking a red or black one costs nothing, and guards go for black names on sight.
+- 2026-12-28: A hero stays in the world until 10 seconds after a blow between it and another hero, and comes back as it left, poison and all.
+- 2026-12-28: A jump costs its whole time in the air, so a script can no longer cross the land three times as fast.
+- 2026-12-28: The trojan plays with six keys; BloodDebt gives back 20% of the lost life for each enemy struck, up to 50-90%, and SpiritHealing is gone.
+- 2026-12-28: Keepers of one name show the levels of their gear overhead, as in Pathfinding.
+- 2026-12-28: A seller must stop vending before opening another's stall, for closing the neighbour's window shut down their own.
+- 2026-12-28: A bow does two thirds beside its enemy and all from 8 paces on, and for a second after a jump as if near; the archer plays with six keys, and marked blows reach her in the air.
+- 2026-12-28: Bird Island holds up. Field bosses pay as summoned kings do (2,500 to 20,700), for they had paid their whole life as experience.
+- 2026-12-28: The warrior stops any blow in ShieldBlock's first half second, which readies a Dash that stuns, and Challenge calls all monsters within 8 paces; he plays with six keys.
+- 2026-12-28: Trade requests end after 30 seconds or when their asker turns to another, for a Yes could answer a deal long gone.
+- 2026-12-28: Marriage proposals wait in the order they came, so Yes always answers the name on the screen.
+- 2026-12-28: A team's leader can invite four friends at once; before, each new invitation replaced the last, and only the last invited could join.
+- 2026-12-28: Mystic Castle has a free way through: its robbers camp in the side rooms, 76 in place of 109, and are called robbers in both languages.
+- 2026-12-28: The ninja steps through an enemy, wounds it with her next Q and steps back to her shadow; before, every blow had a lucky 30% to take 10-18% of its life, which felled camps alone.
 - 2026-12-28: The first thirty tower floors opened at level 40, three a day. Every tenth floor gives +10 life and +1 attack. A loss lets you try again after six seconds.
 - 2026-12-28: Pathfinding skirts packs when the detour is short and finds a safe way again after a hit or a blocked ride. The road to Ape City crosses 12 packs instead of 34.
 - 2026-12-28: From level 37 up monsters now have 1.8x life and half bite, taoists have more mana, experience is decoupled from life (850-920 plain, 22,000 bat king), and the tower moved to the front of `next.md`.

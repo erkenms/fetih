@@ -5357,7 +5357,7 @@ about = "Right click on it to teleport yourself to Desert City"
 
 [ape_city_gate]
 name = "ApeCityGate"
-about = "Right click on it to teleport yourself to Ape Mountain"
+about = "Right click on it to teleport yourself to Ape City"
 
 [castle_gate]
 name = "CastleGate"

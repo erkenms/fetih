@@ -220,13 +220,18 @@ impl Db {
         Ok(())
     }
 
-    pub fn banned(&self, account: i64) -> Result<bool> {
-        let role: u8 =
-            self.0
-                .query_row("SELECT role FROM account WHERE id = ?", [account], |r| {
-                    r.get(0)
-                })?;
-        Ok(role == net::Role::Banned.number())
+    /// The account hero `name` belongs to.
+    pub fn account_of(&self, name: &str) -> Result<i64> {
+        let mut find = (self.0).prepare_cached("SELECT account FROM hero WHERE name = ?")?;
+        Ok(find.query_row([name], |r| r.get(0))?)
+    }
+
+    pub fn role(&self, account: i64) -> Result<net::Role> {
+        let role = self
+            .0
+            .prepare_cached("SELECT role FROM account WHERE id = ?")?
+            .query_row([account], |r| r.get(0))?;
+        Ok(net::Role::from_number(role).unwrap_or_default())
     }
 
     /// `account`'s heroes on their platforms, as the hero select screen shows them, and how
@@ -798,9 +803,9 @@ mod account_tests {
             db.create("Bir", db.0.last_insert_rowid(), 10, 4, 0)?,
             Err("name_taken".into())
         );
-        assert!(!db.banned(accounts[0])?);
+        assert_ne!(db.role(accounts[0])?, net::Role::Banned);
         store::set_role(&db.0, "one@example.org", net::Role::Banned)?;
-        assert!(db.banned(accounts[0])?);
+        assert_eq!(db.role(accounts[0])?, net::Role::Banned);
         Ok(())
     }
 

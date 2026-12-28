@@ -4,7 +4,7 @@ What a hero does. For monsters, see `monsters.md`.
 
 ## Now
 
-**Keys.** Q is the main strike, W helps, E is a dash or a pull, R is the ultimate, T, D and F are one more each. Every skill has a cooldown; there is no stamina. A plain blow comes once a second. Jumps reach 16 cells.
+**Keys.** Q is the main strike, W helps, E is a dash or a pull, R is the ultimate, D and F are one more each. T is empty in every class. Every skill has a cooldown; there is no stamina. A plain blow comes once a second. Jumps reach 16 cells and take 0.7 to 1.6 seconds, by their length. The server counts that time, so no script jumps faster than a player.
 
 **A blow** (weapons and most skills):
 
@@ -12,6 +12,7 @@ What a hero does. For monsters, see `monsters.md`.
 2. A critical strike does 1.5 times. Lucky Time has a 5% chance to double it.
 3. The target's defense takes its part: **damage × 100 / (100 + defense)**. So 100 defense halves it and 300 leaves a quarter.
 4. A block halves what is left. Then blessed gear takes off its percent.
+5. Against another hero, a quarter is taken off at the end: of blows, spells, poison, bleeding and what takes a share of the life left.
 
 **A spell** is magic attack plus the skill's own number. A critical one does 2 times. Magic defense works like defense.
 
@@ -19,13 +20,15 @@ What a hero does. For monsters, see `monsters.md`.
 
 **Holds.** After a skill has held a hero, no other can for 3 seconds.
 
-**Potions** give their life in 10 parts over 5 seconds, one every 20 seconds.
+**How long a duel lasts.** A hero that stands still before an equal in shop gear, both with their points spent, loses all its life in this time, without ultimates: ninja and fire taoist 7 to 8 seconds, trojan and pirate 9, warrior and monk 12, archer near 16 from 8 paces on, water taoist 18. The heaviest blow takes 6 to 15% of a life, FireMeteor on her own flames 21%. Measured by scripts at level 70.
+
+**Potions** give their life in 10 parts over 5 seconds, one every 20 seconds. In a fight with another hero, one gives at most 30% of a life.
 
 **Death.** A hero can rise after 23 seconds and cannot be hurt for 5 more. Death costs nothing else.
 
 ## Want
 
-**Six keys: Q, W, E, R, D, F.** T goes away, because seven are too many to play well. The skill that goes need not be the one on T: what is loved and fun moves, and the weakest goes. A hero gets back the points of a skill that goes.
+**Six keys: Q, W, E, R, D, F.** Seven are too many to play well.
 
 **A skill is a decision, not a number.** Two skills that differ only in damage, size and picture are one skill. Each should ask something of the player (when, where, on whom, after what) and give the enemy an answer to it. The skills of a class should speak to each other, so that a good player does more than press what is ready. A class is known by how it plays, even with its colours taken away.
 
@@ -49,10 +52,14 @@ Each class asks its player one question that no other asks. Its page has the six
 - If a class needs its question explained, the design is wrong: it must be found by playing.
 - **Alone too.** Whatever a class does for friends must also be worth its key alone in a camp.
 
+**A duel between equals gives time to answer.** Who stands still should live 8 to 12 seconds, and twice that who moves well. No single blow but an ultimate takes more than a quarter of a life. Ninja and fire taoist are at the quick end.
+
 **It must look and sound as good as it plays,** in the style of this game, and what the hero does must be what the hero is seen and heard to do.
 
 This is the best thing we have. Aimed skills, jumps and dashes stay the heart, and the rest of the game must give reasons to use them.
 
 ## Weak
+
+- Of two scripts that meet at 8 paces, fire taoist and pirate beat an archer in 5 to 6 seconds, and keep half their life or more. Watch whether a person who keeps her distance does better, and else give the archer more to answer with.
 
 The formulas and numbers here were only somewhere to start. Nobody has found out whether they are right.

@@ -2,7 +2,7 @@
 
 ## Now
 
-**Silver comes** from kills (10 for each level of the monster, so 900 at level 90) and from what a shop buys back, at a third of its price.
+**Silver comes** from kills (10 for each level of the monster, so 900 at level 90) and from what a shop buys back, at a third, for gear from level 10 on a twentieth, of its price.
 
 **Silver goes** to gear, potions, steeds, broadcasts, more room in the warehouse (100,000 a tab) and donations.
 
@@ -10,7 +10,7 @@
 
 **Selling at a booth** keeps you at your own flag. Hide the window and sales continue quietly. Reopen it with your flag or the booth button. Stop vending to browse another stall.
 
-**Trade requests** last 30 seconds, even if repeated. Asking someone else withdraws the first request. When a trade opens, both players’ other requests close. The trade itself has no timer.
+**Trade requests** last 30 seconds, even if repeated, and can be sent to the same player again only after that. After a trade, at once. Asking someone else withdraws the first request. When a trade opens, both players’ other requests close. The trade itself has no timer.
 
 **The warehouse** has 8 tabs and is shared by all heroes of an account.
 

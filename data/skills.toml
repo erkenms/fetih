@@ -989,22 +989,6 @@ times = [3, 4, 4, 4, 5]
 trace = [8, 2]
 cooldown = { base = 70000, step = -5000 }
 
-[scurvy_bomb]
-type = 11040
-key = "t"
-sort = 56
-target = 4
-represent = 3
-levels = 5
-power = { base = 30080, step = 15 }
-distance = 10
-range = 4
-percent = 100
-secs = [10, 11, 12, 14, 15]
-cooldown = { base = 20000, step = -1500 }
-trace = [2, 20]
-trace_delay = 250
-
 [windstorm]
 type = 11140
 sort = 55
@@ -1090,6 +1074,7 @@ levels = 10
 mana = { base = 5, step = 3 }
 power = { base = 25, step = 20 }
 distance = [9, 10, 10, 11, 11, 12, 12, 13, 13, 14]
+monsters = 200
 percent = 100
 intone = 250
 lead = 66

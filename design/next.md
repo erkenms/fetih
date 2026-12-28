@@ -17,16 +17,14 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 - An archer in the air is not reached by who fights at arm's length. See whether she can win floors so.
 - The four classes that did not climb: warrior, ninja, pirate and the water taoist.
 
-## 2. The skills, class by class (creative) [skills-CLASS]
+## 2. The skills: what is left (creative) [skills-rest]
 
-Each class page now says under "Want" how the class should play, with its six keys. Build one for each step, in this order, and never two classes without another kind of step between them: pirate.
+All classes have their six keys. Left:
 
-- Build the one new thing first and play it. If it is not fun, change the page and say why.
-- Prove it alone against 7 bandits standing together, old beside new: seconds, life left, and frames. In a duel, check that the page's "answer to it" works.
-- Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew, or they fall away with it: ScurvyBomb both pirate ultimates.
-- A taoist of level 40 has 137 points and all her skills at their last level cost near 40: nobody has to choose. Look at it with every class.
-- Then the keys, the tree, the words of the skills, `class_info_…`, `class_about_…` and the page's "Now" table.
-- T goes from the game with the last class.
+- No class uses T any more. Take its slot off the skill bar and out of the settings.
+- The pirate's Q on an enemy within 2 paces is a thrust of the rapier: the same damage and chain, but it looks and sounds like steel (`classes/pirate.md`).
+- Ninja and fire taoist are the quickest against heroes (`systems/fighting.md`): one cast of the ninja's fog takes near 30% of a life. Change such a thing against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
+- Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew.
 
 ## 3. The other grounds (creative, one agent for each map) [grounds-MAP]
 
@@ -36,9 +34,7 @@ The trojan is twice as quick in a camp as the archer and three times as quick as
 
 ## 4. What the shops sell (creative) [shops]
 
-Needs nothing else, so do it whenever the items above are taken. Go to every shop and keeper as a player and ask of each thing: would this person sell it here, does anybody want it, is it a step on a road or only one more line? Look at the whole road of gear, not at single things: 939 things in 22 shops, and all of it only costs silver. Remove, move and price again. Then write `systems/shops.md`: who sells what, and why.
-
-From about level 10 on silver means little. A dove pays 70, so a hero has near 3,800 by then, and a full set for level 10 or 15 costs less.
+`systems/shops.md` has the page, and gear has its prices. Left: what is weak there. First the blacksmith's window of 162 things, then a keeper whose goods are worth a look every day.
 
 ## 5. What a player waits for, and hears (creative) [waits-sounds]
 
@@ -50,7 +46,13 @@ Known so far: the arrivals (`crates/client/src/air.rs`) last from 1.35 seconds (
 
 Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them were only somewhere to start. For each, first say what the player should feel (how long a fight between equals lasts, how many mistakes one may make, how often something good falls, how far the next goal is). Then find the numbers that give it: work them out, let scripted heroes fight many times, and change them until the measurement fits the feeling. Write the feeling on the page beside the number, so that the next agent can judge both. Do it again after the skills change.
 
-Heroes below level 56 have fewer points since they come with levels: 103 at level 32 where it was 175. A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 102 were played with trojan, archer and fire taoist, one to three times each: with their skills all live through 35 seconds, except a fire taoist of 42 at the fire spirits, who fell twice of two. The archer ends nearly dead at 62 and 77. The other classes, kings and bosses are not measured. Seen so far: Performer's +1,000 attack and Wrangler's +1,200 life (`systems/hero.md`).
+A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 102 were played with trojan, archer and fire taoist, one to three times each: with their skills all live through 35 seconds, except a fire taoist of 42 at the fire spirits, who fell twice of two. The archer ends nearly dead at 62 and 77. 
+
+Duels are measured too (`systems/fighting.md`). Left there: the archer, whom fire taoist and pirate beat in 5 to 6 seconds.
+
+Every class of level 7 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute from level 47 on: ninja 77-95, warrior, pirate, monk and trojan 43-53, fire taoist 34-46, archer 26-34, water taoist 22-28. Left: the ninja is twice the middle, and the archer is the slowest while young (20-25 up to level 12, others 34-64) and has the least life. The one that stands still falls at 22: one that keeps her distance lives, but kills no more. Tried and left out, because nothing changed: RapidFire a third stronger against monsters, ScatterFire half again stronger and nearly twice as often. A single hit of hers does what the others' do; her fan only meets what stands before her, and scripts stand amid monsters. Let a person line them up first.
+
+Every class was played against 14 bosses and 2 kings of its level, alone (`systems/monsters.md`). They win 109 of 128. Left: archer and trojan lose or run out of time in 3 or 4 of 16, mostly where a mark lies about the boss for seconds, and the two taoists need 50 to 100 seconds from level 20 on. Look at them with a person at the keys. Elites, aides and plain ones above the bandits still have no trick of their own: [grounds-MAP].
 
 ## 7. Pages before work (creative) [pages-TOPIC]
 
@@ -74,21 +76,22 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Face-to-face trade requests | 2026-12-28 |
 | The market and booths | 2026-12-28 |
 | Shops and prices | 2026-12-28 |
-| Gear, looks and garments | never |
-| Each class alone, hunting | never |
-| Each class against each | never |
-| The tree and subclasses | never |
-| Monsters, kings and bosses | never |
-| Death, PK, guards and jail | never |
-| The arena | never |
+| Gear, its numbers and shops | 2026-12-28 |
+| Looks and garments | never |
+| Each class alone, hunting | 2026-12-28 |
+| Each class against each | 2026-12-28, by scripts that stand still |
+| The tree and subclasses | 2026-12-28 |
+| Monsters, kings and bosses | 2026-12-28 |
+| Death, PK, guards and jail | 2026-12-28 |
+| The arena | 2026-12-28 |
 | Team invitations | 2026-12-28 |
 | Marriage | 2026-12-28 |
-| Team hunting, gifts, nobility | never |
+| Team hunting, gifts, nobility | 2026-12-28 |
 | Steeds | 2026-12-28 |
 | Windows, buttons and keys | never |
 | Arrivals and effects | never |
 | Sounds and music | never |
-| Words, in English and Turkish | never |
+| Words, in English and Turkish | 2026-12-28 |
 | Quests, and what to do tomorrow | never |
-| What a bot or a cheat could do | never |
+| What a bot or a cheat could do | 2026-12-28 |
 | Speed, on an old computer | never |

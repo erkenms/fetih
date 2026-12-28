@@ -244,7 +244,7 @@ fn serve(
         net::send(&mut writer, &Down::Refused("ticket_expired".into()))?;
         return Ok(());
     };
-    if db.banned(account)? {
+    if db.role(account)? == net::Role::Banned {
         net::send(&mut writer, &Down::Refused("banned".into()))?;
         return Ok(());
     }

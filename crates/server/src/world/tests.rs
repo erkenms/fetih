@@ -3539,7 +3539,7 @@ fn only_game_masters_teleport_and_the_banned_stay_out() {
             r.get(0)
         })
         .unwrap();
-    assert!(world.db.banned(walker).unwrap());
+    assert_eq!(world.db.role(walker).unwrap(), net::Role::Banned);
 }
 
 #[test]
@@ -4099,7 +4099,7 @@ fn a_dash_may_start_from_anywhere_along_the_jump_under_way() {
     world.put(1, map, from);
     world.player(1).move_savings = MOVE_SAVINGS_MS;
     world.handle(1, Up::Move { cell, step });
-    world.player(1).jump.as_mut().unwrap().2 = 0.0;
+    world.player(1).jump.as_mut().unwrap().3 = 0.0;
     assert_eq!(cut(&mut world, from + way * 3), to);
 }
 
@@ -4256,7 +4256,7 @@ fn an_arena_match_is_called_fought_scored_and_left() {
         panic!("{kept:?}")
     };
     assert_eq!((name.as_str(), best.points), ("Fighter1", 1516));
-    assert_eq!(best.honor, rules::arena::honor(solo, 1));
+    assert_eq!(best.honor, rules::arena::honor(solo, 1, 1));
     assert_eq!((next.last_rank, next.today_fights), (2, 0));
 }
 

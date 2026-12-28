@@ -13,7 +13,7 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
-| Q | Thunder | Strike an enemy up to 9-14 paces away. M-Attack: +25-205. | 2-1.55 s |
+| Q | Thunder | Strike an enemy up to 9-14 paces away. M-Attack: +25-205. Twice as strong against monsters, and one that dies by it gives back 10% of her mana. | 2-1.55 s |
 | W | Pervade | Strike all enemies within 5 paces of a spot. M-Attack: +110-270. | 5-4 s |
 | E | Invisibility | Enemies can't see or strike you for 3-7 seconds. Attacking or casting ends it. | 25-19 s |
 
@@ -73,7 +73,7 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 - **Fire stays on whom it touched**, spreads from the dead, and can be eaten: see "Flames" above. Flames and keys are built.
 - **An eaten flame does not spread.** So burning is for a camp, eating for a kill or a duel.
 - A plain monster of her level must live through two fire skills, or no flame matters. Two fire taoists each have their own flames on an enemy.
-- Thunder does not burn. It is what to do while waiting.
+- Thunder does not burn. It is what to do while waiting, and the last blow with it pays her mana.
 - **R is a choice.** Volcano feeds: one flame on all within 9 paces. HeavenBlade eats: one enemy, once. Volcano is for a camp, HeavenBlade for a king or a duel.
 - FireCircle is gone, and Pervade for fire: they were one skill with FireofHell.
 - The flames are on the enemy, small, the original's own, so that they can be counted. No glow over the whole screen.
@@ -95,6 +95,8 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 Fire's pictures look old in the wrong way. Tornado and FireofHell still ask little by themselves; what they leave behind must carry them.
 
 A water taoist alone, level 40 in shop gear, against camps of seven bandits, a script at the keys: five of them fall in 30 seconds and one mana potion, where she used to kill none in 40. The leader and his messenger, who never stand close, take her 30 seconds more, and often a second potion. She keeps nearly all her life; fire is about as quick and loses near half. Nobody has seen a person play her.
+
+Against three plain monsters at a time a young taoist kills 34 to 58 a minute, like the others; before Thunder paid mana back she stood empty after ten spells and killed 14 to 28. Fire of 47 to 102 kills 34 to 46, water 22 to 28, near the archer. Those were scripts in shop gear with their points spent.
 
 Pray costs 280 mana and she has 1,175 at level 40. The fights above were played when she had 705, so she should need fewer potions now.
 

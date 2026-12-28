@@ -35,6 +35,15 @@ impl Pool {
     }
 }
 
+/// How much more experience, in percent, a kill gives each of so many teammates who fight side
+/// by side.
+pub fn company(fighters: usize) -> u32 {
+    match fighters {
+        0 | 1 => 0,
+        n => 5 * n as u32,
+    }
+}
+
 /// What a kill worth `exp` gives a hero of level `hero`: all of it from a monster up to 5 levels
 /// below, then a tenth less for each level more, and at least a tenth. Heroes above `top`, the
 /// level of the highest ground, have nothing better to hunt and count as that high.

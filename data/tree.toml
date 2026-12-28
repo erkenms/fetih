@@ -37,11 +37,12 @@
 # 5 s while sitting), fortune (likelier drops), venom (chance a blow poisons), overflow (of a heal
 # past full life made a shield).
 
-# The points a hero has at level 1, those of each level after it, and where they end (level 56);
-# promotions earn more (`promotions.toml`), 200 in all.
-first = 10
-each_level = 3
-points = 175
+# The points a hero has at level 1; one more comes with each level until `every_level`, and then
+# one with each `later`th level. Promotions earn more (`promotions.toml`): 99 in all at level 140.
+# Its six keys take 30 to 37 of them, so no hero has everything.
+first = 15
+every_level = 40
+later = 5
 
 [archer]
 class = "archer"
@@ -2981,12 +2982,6 @@ for = "intern_pirate"
 at = [2695, 1082]
 links = ["black_spot"]
 
-[scurvy_bomb]
-skill = "scurvy_bomb"
-for = "intern_pirate"
-at = [2506, 1447]
-links = ["gale_bomb"]
-
 [krakens_revenge]
 skill = "krakens_revenge"
 for = "intern_pirate"
@@ -2998,7 +2993,7 @@ for = "intern_pirate"
 kind = "notable"
 give = { physical_attack_percent = 6, critical_strike = 2 }
 at = [2682, 1548]
-links = ["scurvy_bomb"]
+links = ["gale_bomb"]
 
 [cannon_barrage]
 skill = "cannon_barrage"

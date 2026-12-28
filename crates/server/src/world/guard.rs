@@ -1,6 +1,6 @@
 //! City guards: they keep a post or patrol around one, go for monsters that come near and for
-//! heroes whose names flash, call each other to them, look for those they lose sight of, and walk
-//! back when it's over.
+//! heroes whose names flash or are black, call each other to them, look for those they lose sight
+//! of, and walk back when it's over.
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -11,7 +11,7 @@ use rules::geo::{self, paces};
 use rules::skill::MONSTER_BLOW_MS;
 
 use super::{
-    Gait, JUMP_FRAME_MS, JUMP_MS, KEEP_SIGHT, Map, Monster, NEIGHBORS, STEP_MS, World, grid::Held,
+    Gait, JUMP_FRAME_MS, KEEP_SIGHT, Map, Monster, NEIGHBORS, STEP_MS, World, grid::Held,
     sense::off,
 };
 
@@ -219,13 +219,14 @@ impl World {
         }
     }
 
-    /// Whether guard `id` may go for hero `q`, seen or not: its name flashes within the chase.
+    /// Whether guard `id` may go for hero `q`, seen or not: its name flashes or is black, within
+    /// the chase.
     fn wanted(&self, id: u32, q: u32, now: f64) -> bool {
         let m = &self.monsters[&id];
         self.players.get(&q).is_some_and(|p| {
             p.hero.map == m.map
                 && p.hurtable(now)
-                && p.infamy(now).crime
+                && p.infamy(now).hunted()
                 && paces(p.cell(), m.home) <= CHASE
         })
     }
@@ -288,8 +289,9 @@ impl World {
                 let seen = self.monsters[&id].duty.seen;
                 let map = self.monsters[&id].map;
                 let p = self.players.get(&q);
-                let spared =
-                    p.is_some_and(|p| p.hero.map == map && p.hurtable(now) && !p.infamy(now).crime);
+                let spared = p.is_some_and(|p| {
+                    p.hero.map == map && p.hurtable(now) && !p.infamy(now).hunted()
+                });
                 // A portal or a login away, or unseen: it can't know which. The dead and those
                 // beyond its chase it leaves.
                 let gone =
@@ -939,10 +941,10 @@ impl World {
     }
 }
 
-/// How long a guard's leap from `from` to `to` takes: as long as a hero's.
+/// How long a jump from `from` to `to` takes, a guard's as a hero's.
 pub(super) fn leap_ms(from: IVec2, to: IVec2) -> f64 {
     let frame = geo::jump_frame_ms(JUMP_FRAME_MS, geo::pixels(from, to));
-    f64::from(geo::JUMP_FRAMES * frame).max(JUMP_MS)
+    f64::from(geo::JUMP_FRAMES * frame)
 }
 
 /// The way from `at` that one at `me` takes to come at it where the others (meaning to stand at

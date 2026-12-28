@@ -26,7 +26,7 @@ The wall. He goes first, stands longest and protects others.
 
 **By themselves**
 
-- **Perseverance**: Allows you to equip both a 2-handed weapon and a shield. Bonus BP from the 2-handed weapon is not doubled.
+- **Perseverance**: You can hold a shield together with a two-handed weapon.
 - **SpeedGun**: With a spear: a 20-36% chance to cause 100-140% damage to all targets in a line of 4-6 paces.
 - **WideStrike**: With a glaive: a 20-36% chance to deal 100-140% damage to targets in front of you.
 - **Halt**: With a long hammer: a 20-36% chance to deal 100-140% physical damage to targets in front of you.

@@ -2,7 +2,7 @@
 
 ## Now
 
-**Teams** of 5. The leader can invite four people at once. Each has 30 seconds to answer. The first to accept get the places, and all unanswered invitations and requests to join close when the team fills. A lone hero can ask one team at a time. Near teammates share a kill's experience and its cost, as "The hunting pool" in `game.md` says. The leader decides whether silver and things are shared; meteors and dragon balls never are.
+**Teams** of 5. The leader can invite four people at once. Each has 30 seconds to answer. The first to accept get the places, and all unanswered invitations and requests to join close when the team fills. A lone hero can ask one team at a time. Who asked somebody to team up, trade or marry, and heard no yes, can ask them the same again after 30 seconds. Near teammates share a kill's experience and its cost, as "The hunting pool" in `game.md` says. Teammates who fight near each other get more of it: 10% with one friend, 15, 20 and 25% with two, three and four. To fight is to strike, or to heal one who does. Who only stands there, struck or not, gets a share as before, and gives nobody more. The leader decides whether silver and things are shared; meteors and dragon balls never are.
 
 **Marriage** from level 20, before the matchmaker. A hero may propose to one person at a time. Proposals appear in the order they arrive. Each lasts 30 seconds from the first request, even if repeated. Marrying clears both partners’ other proposals. A divorce costs 3 meteors.
 
@@ -21,4 +21,5 @@ A world in which people stay after the day's work is done: houses to furnish, ra
 ## Weak
 
 - There are no guilds. In this kind of game they are the first reason to come back.
-- A team shares experience but gains nothing by it, so hunting alone is always as good.
+- A water taoist who only heals does not count as fighting. She must strike too.
+- Nothing in the world yet needs a team.
