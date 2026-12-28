@@ -180,7 +180,7 @@ defense = 2
 magic_attack = 8
 magic_defense = 2
 [kinds.necklace]
-defense = 2
+defense = 3
 magic_defense = 1
 [kinds.ring]
 attack = 3

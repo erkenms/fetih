@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: No necklace for nothing
+
+- The CrystalNecklace of level 45 cost 23,000 silver and did nothing more than the one of 37. Necklaces now give a little more defense, and each step gives something.
+- All 1,700 pieces were read as the game reads them: each class finds each piece in a shop at most 22 levels apart up to 121, none is weaker than the one before it, and all have their names in both languages. Two bracelets, of 115 and 117, are still equal.
+- Not checked: how anything looks when worn.
+
 ## 2026-12-28: Every boss has a trick
 
 - Bosses and kings only walked up and struck. Nobody could dodge, so the stronger number won: no class could beat the boss of level 15, and only the ninja those of 25 and 35. Later ones took up to over a minute of standing there.
@@ -78,13 +84,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - All eight classes of level 43 climbed eight floors of the tower. They won before in 11 to 57 seconds and win now in 15 to 74, but the warrior and both taoists needed more than 75 for the monkey king.
 - Not checked: duels with the new points, a person.
 
-## 2026-12-28: A ban works at once
-
-- A banned player kept playing until the next login, and a new or former game master too kept the old powers. Now the server looks every five seconds. The banned one is told and gone, for the others the server at once does, or no longer does, what they ask.
-- A script was banned while it played: gone after 3.5 seconds, before it was still there after 12. A new game master sees the tools at the next login.
-
 ## Older
 
+- 2026-12-28: A ban or a new role counts within five seconds, also for a hero that is playing.
 - 2026-12-28: Who asked a player to trade, team up or marry and heard no yes can ask the same player again only after 30 seconds.
 - 2026-12-28: Only a white name is innocent: striking a red or black one costs nothing, and guards go for black names on sight.
 - 2026-12-28: A hero stays in the world until 10 seconds after a blow between it and another hero, and comes back as it left, poison and all.

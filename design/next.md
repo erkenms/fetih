@@ -50,7 +50,7 @@ A script that measures the road: a hero in shop gear, with the points and the ma
 
 Duels are measured too (`systems/fighting.md`). Left there: the archer, whom fire taoist and pirate beat in 5 to 6 seconds.
 
-Every class of level 7 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute from level 47 on: ninja 77-95, warrior, pirate, monk and trojan 43-53, fire taoist 34-46, archer 26-34, water taoist 22-28. Left: the ninja is twice the middle, and the archer is the slowest while young (20-25 up to level 12, others 34-64) and has the least life. The one that stands still falls at 22: play one that keeps her distance, and look whether she needs help.
+Every class of level 7 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute from level 47 on: ninja 77-95, warrior, pirate, monk and trojan 43-53, fire taoist 34-46, archer 26-34, water taoist 22-28. Left: the ninja is twice the middle, and the archer is the slowest while young (20-25 up to level 12, others 34-64) and has the least life. The one that stands still falls at 22: one that keeps her distance lives, but kills no more. Tried and left out, because nothing changed: RapidFire a third stronger against monsters, ScatterFire half again stronger and nearly twice as often. A single hit of hers does what the others' do; her fan only meets what stands before her, and scripts stand amid monsters. Let a person line them up first.
 
 Every class was played against 14 bosses and 2 kings of its level, alone (`systems/monsters.md`). They win 111 of 128. Left: archer and trojan lose or run out of time in 3 or 4 of 16, mostly where a mark lies about the boss for seconds, and the two taoists need 50 to 100 seconds from level 20 on. Look at them with a person at the keys. Elites, aides and plain ones above the bandits still have no trick of their own: [grounds-MAP].
 
@@ -76,7 +76,8 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Face-to-face trade requests | 2026-12-28 |
 | The market and booths | 2026-12-28 |
 | Shops and prices | 2026-12-28 |
-| Gear, looks and garments | never |
+| Gear, its numbers and shops | 2026-12-28 |
+| Looks and garments | never |
 | Each class alone, hunting | 2026-12-28 |
 | Each class against each | 2026-12-28, by scripts that stand still |
 | The tree and subclasses | 2026-12-28 |
