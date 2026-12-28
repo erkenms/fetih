@@ -60,11 +60,11 @@ The game does this now:
 Weak:
 
 - A weak monster takes as much from the pool as a strong one, so a kill on the road wastes a little of the day.
-- For a strong hero 300 kills take 16 minutes or less, not 30. For one in shop gear many monsters are too hard. The camps should mend both.
+- In shop gear, a script needs about 35 seconds for 8 to 14 kills from level 47 to 102, so 300 are near 17 minutes of fighting, and more with the ways and rests between. A strong hero is quicker.
 
 ### How long it takes
 
-Level 140 is about 90 million experience. Plain monsters alone are too slow: about 134,000 kills from level 40 on, 450 days of 300. Thirty camps near level 90 give about 270,000 a day: a year, near the length of the tower. Low levels go fast. When a change to monsters moves this much, move the experience back. **A kill's experience is now the monster's life: if you raise life, you raise experience too.** A monster far below the hero pays less, so tougher low camps are no road for the strong.
+Level 140 is about 90 million experience. From level 32 up every plain monster pays 850 to 920, its messenger a third more, its aide three times as much, so 300 kills give about 300,000 a day: 300 days, near the length of the tower. Low levels go fast. When a change to monsters moves this much, move the experience back. What a monster pays (`exp`) and its life are two numbers from level 37 up: change one without the other. A monster far below the hero pays less, so tougher low camps are no road for the strong.
 
 ## Bots
 

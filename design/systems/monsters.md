@@ -15,7 +15,8 @@ They walk up and strike, and the blow lands 280 ms after it starts, so nobody ca
 - A monster swings every 1.5 seconds, steps one cell each half second and gives up 20 cells from home.
 - It sees 15-22 cells ahead, less to its sides and behind, and hears a fight or a jump farther. People and apes attack quickly, birds watch long.
 - A messenger marks a circle of 2 cells under you every 3 seconds, shown for 900 ms. The bolt also sends one more monster after the hero. Six fallen aides bring their king.
-- A kill gives its `exp` as experience, still as much as its life. A monster more than 5 levels below the hero gives a tenth less for each level more, and at least a tenth. The highest monsters, of level 102, pay all heroes in full. It also gives 10 silver for each of its levels. From level 42 on, 1 kill in 600 drops a meteor. A hero of level 40 or more is paid for only so many kills a day: "The hunting pool" in `game.md`.
+- From level 37 up, plain ones, messengers, aides and elites have 2.4 times the original's life and half its bite, the bandits' balance. Lightning, kings and bosses kept their strength.
+- A kill gives its `exp` as experience: up to the bandits as much as its life, above them nearly the same for every kind. A monster more than 5 levels below the hero gives a tenth less for each level more, and at least a tenth. The highest monsters, of level 102, pay all heroes in full. It also gives 10 silver for each of its levels. From level 42 on, 1 kill in 600 drops a meteor. A hero of level 40 or more is paid for only so many kills a day: "The hunting pool" in `game.md`.
 
 ## Want
 

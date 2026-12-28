@@ -14,7 +14,8 @@ Nothing is built.
 - **3 new floors a day.** Unused ones wait, up to 9. All thousand take about 11 months, for everybody.
 - A lost floor costs nothing: try again at once, as often as you like. The day's three are floors won, not tries.
 - A floor takes 1-3 minutes. Its fights use everything in `monsters.md`.
-- Every floor gives a little lasting power, bound to the hero. Every 10th gives more. No other place gives this kind.
+- Every floor pays experience. Every 10th gives lasting power, bound to the hero: +10 life and +1 attack, or magic attack for a taoist. That is one step in three or four days, 1,000 life and 100 attack after a thousand floors. It is a first guess: a hero of level 140 has 2,385 life, so watch what it does to PK before anybody comes far.
+- It opens at level 40, with the daily hunt.
 - A list shows the highest heroes, and a hero's floor can be seen by others.
 
 ## How a thousand floors stay fresh
@@ -30,4 +31,4 @@ New tricks come early, alone and easy; later floors mix them. A floor that stops
 
 ## Not decided
 
-Which power it gives, and how much. It must matter after a year and must not make a new player hopeless in PK. Decide this with the gear upgrades, before the tower is built.
+How the later rooms look, and what the hundredth floors are.

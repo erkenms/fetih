@@ -2,6 +2,15 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Twenty steps on: the evening after level 40
+
+- We asked again whether we would build this today, and looked at the evening one: the hero of 40 to 100 whose daily hunt is the middle of the plan. Nobody had ever played it with a normal hero.
+- It was broken. Ten steps ago the bite of monsters went down, but only to level 32. The ratling of 37 bit more than twice as hard as the bandit of 32 and had less than half his life, and so did all after it. A trojan in shop gear kept 13 to 39% life after 35 seconds up to level 62, and fell at 77 and 87. An archer kept over 80%. The day's 300 kills were done in ten minutes.
+- Now all from 37 up have the bandits' balance: 2.4 times the life, half the bite. The trojan ends with 43 to 79%, except among the rock monsters, where he still falls after 22 kills. Who only strikes falls within 10 to 29 seconds. An archer now has to move: at 62 one ended with 4%.
+- Experience was a monster's life. It is now its own number, 850 to 920 for a plain one, so that a ratling pays no less than a bandit and the road to 140 stays near 300 days of hunting.
+- The larger doubt: ten steps mended fights, and none gave a reason to come tomorrow but the saddle thief. The tower, the best answer we have, stood in no step. Its first thirty floors are now first, and what they give is decided on its page.
+- Not done: a new hero's 40 minutes were not played again. Not checked: kings, the four other classes, two hours of rounds, a person.
+
 ## 2026-12-28: The water taoist's water lies on the ground
 
 - HealingRain falls on a place and stays 6 seconds. Tide leaves its way wet. Friends in the rain heal; Thunder on an enemy in either leaps to all others in it, with 60% of its damage. So she asks of each cast: under my friends, or under them?
@@ -95,18 +104,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A hero whose tree no longer fits gets its points back at login, and now a line says so.
 - Not checked: whether a person who has never seen the game understands him.
 
-## 2026-12-28: Ten steps on: would we build this today?
-
-- We forgot the plan and played heroes at the level of the monsters beside them, in shop gear, with the points and the main skill of that level, for 45 seconds. Before, only strong heroes had been tried, and monsters seemed too easy.
-- A normal warrior who stood and struck killed 0 to 3 and fell, from level 7 to 32. The game was a wall right after the pheasants. Now monsters bite with 28% of their old strength at level 7, 35% at 12, 42% at 17, 45% at 22 and 27, and 62% at the bandits of 32. Pheasants bite 7-8, in place of 12-13, so that they stay below the doves.
-- The warrior now kills about 8 at level 12, 4 to 7 at 17. One who strikes and jumps about killed 5 at 27 and 6 at 32 and lived; before he always fell.
-- The messengers' lightning still takes about a quarter of a life: its harm went up as the bite went down.
-- Bosses are as before, so a king now stands further above his camp: the ghost king bites 3 times as hard as his aide, not 1.4.
-- Still weak: the place matters as much as the level. Beside a camp, or among three snakes, warriors and taoists at 22 and 27 often fall with 0 to 2 kills, even when they jump about. At 17 some who only strike are alive after 45 seconds. Each case was played only once to three times. Above 32 nothing is measured.
-- The road: from level 40 on, plain monsters alone need about 134,000 kills, 450 days of the same. We would not mend seven more classes in a row first. So `next.md` now begins with a first goal for new heroes, then the saddle thief as a second reason to come tomorrow; classes take turns with other work.
-
 ## Older
 
+- 2026-12-28: Monsters up to level 32 bite with 28 to 62% of their old strength, for in shop gear the game was a wall after the pheasants; classes take turns with other work.
 - 2026-12-28: A new hero wakes among pheasants that fight only who struck them, with 10 points and 3 more each level, all 175 at level 56; before, it woke on an empty square and a taoist was dead in 36 seconds.
 - 2026-12-28: The fire taoist's spells leave flames, one of each spell, and FireMeteor and HeavenBlade eat them; an old flame must pay less than a fresh one, or eating late is always best.
 - 2026-12-28: Each class page says how the class should play, with six keys and one idea of its own; T goes, and classes are built one at a time.
