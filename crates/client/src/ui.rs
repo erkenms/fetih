@@ -1566,6 +1566,7 @@ struct ShopUi {
     // (grid cell, original stock index) on each page.
     pages: Vec<Vec<(usize, usize)>>,
     page: usize,
+    wheel: f32,
     selling: bool,
 }
 
@@ -1604,6 +1605,7 @@ impl ShopUi {
             tab,
             pages: Vec::new(),
             page: 0,
+            wheel: 0.0,
             selling: false,
         };
         shop.filter(tab);
@@ -1613,6 +1615,7 @@ impl ShopUi {
     fn filter(&mut self, tab: ShopTab) {
         self.tab = tab;
         self.page = 0;
+        self.wheel = 0.0;
         self.pages = vec![Vec::new()];
         let mut used = [false; SHOP_COLS * SHOP_ROWS];
         for (idx, &id) in self.items.iter().enumerate() {
@@ -5215,6 +5218,31 @@ impl Ui {
 
     pub fn shop_open(&self) -> bool {
         self.bank.is_some() || self.shop.is_some() || self.bless.is_some() || self.breed.is_some()
+    }
+
+    pub fn scroll_shop(&mut self, steps: f32) -> bool {
+        if self.layer_at(self.mouse) != Some("0-152") {
+            return false;
+        }
+        if self.down.is_none()
+            && !self.dragging()
+            && let Some(shop) = &mut self.shop
+        {
+            if steps * shop.wheel < 0.0 {
+                shop.wheel = 0.0;
+            }
+            shop.wheel += steps;
+            if shop.wheel.abs() >= 1.0 {
+                let key = if shop.wheel > 0.0 {
+                    "152-1550"
+                } else {
+                    "152-1551"
+                };
+                shop.wheel = 0.0;
+                self.activate(key);
+            }
+        }
+        true
     }
 
     fn shop_window(&mut self, pen: &mut Pen) {

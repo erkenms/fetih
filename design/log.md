@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Turn shop pages under the pointer
+
+- Wheel down for the next shelf, up for the previous one. A single wheel event turns at most one page. A swipe can send several events. The buttons still work. The shop consumes wheel input at both ends too.
+- At the Twin City blacksmith, one step on the first one-handed shelf stayed on page 1 before, now lands on 2. Four steps stopped on 4 of 4. Up from 2 returned to 1 and scrolling with a tab pressed stayed there. Scripted wheel events only, no physical trackpad.
+
 ## 2026-12-28: Changing language keeps the shop stocked
 
 - At the Twin City blacksmith, switching to Turkish left the old English class tabs. Clicking Archer showed an empty grid. Class tabs now translate in place and still find the same goods.
@@ -58,15 +63,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Between heroes nothing changed.
 - Not checked: a person. The ninja still kills twice as many as the middle.
 
-## 2026-12-28: A duel leaves time to answer
-
-- Ninja, trojan and fire taoist killed an equal who stood still in 6 to 7 seconds. That is no time to see what comes and answer it. Now heroes take a quarter off each other's blows and spells: the quickest classes need 7 to 9 seconds, warrior and monk 12. Monsters and hunting are as before.
-- One LifePotion gave a whole life back in 5 seconds, so who carried one won. In a fight with another hero, the arena too, a potion now gives at most 30% of a life, and its tip says so.
-- Measured with scripts at level 70: every class for 12 seconds on a hero that stands still, and each class against each before and after. A LifePotion drunk at 200 life ends at 1,365 alone and at 613 in a duel.
-- Not solved: fire taoist and pirate still beat an archer in 5 to 6 seconds. Not checked: persons, who move better than scripts.
-
 ## Older
 
+- 2026-12-28: Heroes deal a quarter less damage to each other. A potion restores at most 30% of life in PvP.
 - 2026-12-28: Gear prices from level 10 take a share of five levels of hunting income, from 5.5% for boots to 14% for a bow.
 - 2026-12-28: Friends who fight together get 10 to 25% more experience. An idle teammate adds nothing.
 - 2026-12-28: A shot consumes a Black Spot. GaleBomb pulls enemies to a nearby keg without setting it off. ScurvyBomb retired.

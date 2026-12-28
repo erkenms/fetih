@@ -87,7 +87,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Marriage | 2026-12-28 |
 | Team hunting, gifts, nobility | 2026-12-28 |
 | Steeds | 2026-12-28 |
-| Windows, buttons and keys | 2026-12-28, skill bar and bindings |
+| Windows, buttons and keys | 2026-12-28, skill bindings and shop wheel |
 | Arrivals and effects | never |
 | Sounds and music | never |
 | Words, in English and Turkish | 2026-12-28, open shop tabs |

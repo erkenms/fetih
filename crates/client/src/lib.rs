@@ -8839,11 +8839,10 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                         game.build_view(&mut gfx, &camera, args.size, now);
                     }
                 }
-                // The wheel over the game master's lists, the editor and the tree, in lines (up is
-                // positive).
+                // Wheel movement in lines (up is positive).
                 "scroll" => {
                     let lines = target.x as f32;
-                    if !game.gm_scroll(lines, None, false) {
+                    if !game.gm_scroll(lines, None, false) && !game.ui.scroll_shop(lines) {
                         game.ui.scroll_tree(lines);
                     }
                 }
@@ -9388,6 +9387,7 @@ impl ApplicationHandler for App {
                 let zoom = self.mods.super_key() || self.mods.control_key();
                 if self.game.gm_scroll(notches, pixels, zoom)
                     || self.cursor_world().is_none()
+                    || self.game.ui.scroll_shop(steps)
                     || self.game.ui.scroll_tree(steps)
                     || lines != 0.0 && self.game.ui.scroll_chat(lines as i32)
                 {

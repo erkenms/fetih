@@ -19,7 +19,7 @@ For what gear does, see `gear.md`.
 
 So two cities always sell what a hero needs next, and nobody walks back for it. A new weapon comes every 5 levels, every other piece every 10.
 
-Shops group stock by class and kind. If there is a tab for your class, the shop opens there. Changing language translates the tabs in place and keeps the current page.
+Shops group stock by class and kind. If there is a tab for your class, the shop opens there. Changing language translates the tabs in place and keeps the current page. The wheel over a shop turns pages and stops at either end. A held click or dragged item keeps the page still.
 
 The five pharmacists sell the same: potions from 5 to 2,300 silver, scrolls to the cities, the riding crop and three steeds. The one in the market sells three potions, small things too. The florist has flowers and presents up to 999,000. The stable and its trainer have steeds for 5,000.
 
