@@ -1577,6 +1577,7 @@ impl World {
         self.player_blocks.insert(conn, map, player.cell());
         self.players.insert(conn, player);
         self.refresh(conn);
+        self.enters_cave(conn);
     }
 
     fn left(&mut self, conn: u32) {

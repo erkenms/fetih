@@ -93,6 +93,7 @@ impl World {
                         Target::Hero(q) => {
                             self.hurt_hero(by, q, bite, false, now);
                         }
+                        Target::Monster(m) if self.monsters[&m].kind.thief => {}
                         Target::Monster(m) => {
                             self.hurt_monster(by, m, bite, None, false, false);
                         }

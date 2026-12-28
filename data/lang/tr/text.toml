@@ -146,7 +146,8 @@ saddle_story = "Haydutlar eyerlerimizi çaldı, Kaplan Mağarası'nda saklanıyo
 saddle_give = "İşte bir eyer."
 saddle_done = "Sağ ol! Bu senin: %s."
 thief_seen = "Beni asla yakalayamazsın!\nBu eyer benim!\nÇok yavaşsın!"
-thieves_left = "Bugün kalan eyer haydudu: %s."
+thief_dodges = "Iskaladın! Yaklaşmaya korkuyor musun?\nOradan mı? Hah!"
+thieves_left = "Kalan eyer haydudu: %s."
 thieves_over = "Bugün başka eyer haydudu kalmadı."
 
 tree_returned = "Yetenek Ağacı değişti. Yetenek puanların geri verildi, yeniden seç."

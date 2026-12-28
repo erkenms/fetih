@@ -4,6 +4,9 @@
 pub const DAILY: u32 = 3;
 pub const MOST: u32 = 9;
 
+/// A thief dodges what comes from farther than this, or bows would have no chase.
+pub const DODGES: i32 = 8;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Saddles {
     pub left: u32,

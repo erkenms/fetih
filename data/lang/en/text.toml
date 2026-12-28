@@ -145,7 +145,8 @@ saddle_story = "Bandits have stolen our saddles and hide in Tiger Cave. They are
 saddle_give = "Here is a saddle."
 saddle_done = "My thanks! This is yours: %s."
 thief_seen = "You will never catch me!\nThis saddle is mine!\nToo slow!"
-thieves_left = "Saddle bandits left today: %s."
+thief_dodges = "Missed! Are you afraid to come near?\nFrom there? Ha!"
+thieves_left = "Saddle bandits left: %s."
 thieves_over = "No more saddle bandits today."
 
 tree_returned = "The Skill Tree has changed. Your skill points are back: choose again."

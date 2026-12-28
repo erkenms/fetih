@@ -3672,7 +3672,12 @@ impl Game {
             Some(_) if self.attack_target().is_some() => self.ui.ready_arrows(&self.hero, 1),
             _ => self.ui.inv.arrows(),
         };
-        let range = self.attack_range(bow, ammo, gifts.reach());
+        let mut range = self.attack_range(bow, ammo, gifts.reach());
+        if let Some(Target::Monster(i)) = self.attack_target()
+            && self.monsters[i].kind.thief
+        {
+            range = range.min(rules::saddle::DODGES - 2);
+        }
         let mut chase = None;
         let mut onward = None;
         if let Some((id, aim)) = self.spell {

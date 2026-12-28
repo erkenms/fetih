@@ -19,16 +19,16 @@ A steed has a **lineage** from +0 to +12. A higher one looks finer, and gives:
 
 **Where lineage comes from.** Saddles. Bandits have stolen them and hide in Tiger Cave, behind the waterfall of Phoenix Castle. The Mount Officer in the castle tells of them and leads heroes there. He gives a +1 steed of a random common colour for each saddle. The saddle and the steed are bound.
 
-**The chase.** Each hero has their own thief, which nobody else sees or hits. An account can catch 3 a day, and up to 9 wait.
+**The chase.** Each hero has their own thief, which nobody else sees or hits. An account can catch 3 a day, and up to 9 wait. Two heroes of one account in the cave have one thief between them.
 
 - He hides at least 22 cells away. The small map shows a glint where he is every 8 seconds.
 - When he sees you he runs, a little slower than a hero. He leaps away from who comes within 5 cells, keeps off walls, and in a corner he leaps past you.
 - He stops to throw a net where you will be on your way to him. It slows you for 2 seconds. That stop is your chance, and so is the moment after he lands.
-- **Three hits catch him**, whatever the level or weapon, 1.5 seconds apart or more. He dodges all that comes from more than 6 cells away, or a bow would have no chase.
-- Nothing holds, pulls or poisons him. If he is 20 cells away for 5 seconds he hides again, whole.
-- With a full bag the catch is not counted, and another thief comes.
+- **Three hits catch him**, whatever the level or weapon, 1.5 seconds apart or more. He dodges all that comes from more than 8 cells away, and mocks you for it, or a bow would have no chase. A plain shot at him is made from 6 cells, so archers run up by themselves.
+- Nothing holds, pulls, poisons, burns or bleeds him. If he is 20 cells away for 5 seconds he hides again, whole.
+- With a full bag the catch is not counted, and another thief comes. The hero is told on entering.
 
-Scripted heroes of four classes at level 1 took 13 to 28 seconds for each.
+Scripted heroes with plain blows, at level 1 and at 139, mostly took 15 to 45 seconds for each. Level gives no advantage.
 
 ## Want
 
@@ -56,5 +56,6 @@ Play Tiger Cave as a person before the other two are built. If it is not fun on 
 
 - Is +9 after 2.4 years a dream or an insult? The numbers are the original's.
 - No person has played the chase yet, only scripted heroes who run straight at him.
+- The net is only the red circle of every marked blow; no net is seen.
 - Two friends in the cave see each other run after nothing.
 - From the castle to the cave is a long walk each day, past snakes of level 7 to 12.

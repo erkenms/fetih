@@ -6,6 +6,7 @@ use std::collections::{HashMap, VecDeque};
 use glam::{IVec2, Vec2};
 use net::Down;
 use rules::geo;
+use rules::saddle::DODGES;
 
 use super::guard::leap_ms;
 use super::{Gait, Monster, NEIGHBORS, World, far, npc};
@@ -26,8 +27,6 @@ const GLINT_RUNNING_MS: f64 = 2500.0;
 const STARTLE_MS: f64 = 350.0;
 /// One skill's many blows are one hit, and it gets away before the next.
 const HIT_MS: f64 = 1500.0;
-/// It dodges what comes from farther than this, or bows would have no chase.
-const DODGES: i32 = 6;
 /// A cell of its run; a hero on foot runs one in 100 ms.
 const RUN_MS: f64 = 112.0;
 const STRIDE: u32 = 5;
@@ -75,16 +74,20 @@ impl World {
         }
         for spawn in 0..self.spawns.len() {
             let place = &self.spawns[spawn];
-            if !place.kind.thief {
+            if !place.kind.thief || place.amount == 0 || place.once {
                 continue;
             }
             let map = place.map;
             for hero in self.heroes_where(|p| {
                 p.hero.map == map && !p.dead() && p.online() && now >= p.thief_comes
             }) {
-                let taken = (self.thieves.iter())
-                    .any(|t| self.monsters[t].thief.as_ref().unwrap().hunter == hero);
-                if !taken && self.saddles[&self.players[&hero].account].left > 0 {
+                // One for an account, or its heroes could catch the last one several times.
+                let account = self.players[&hero].account;
+                let taken = self.thieves.iter().any(|t| {
+                    let hunter = self.monsters[t].thief.as_ref().unwrap().hunter;
+                    (self.players.get(&hunter)).is_some_and(|p| p.account == account)
+                });
+                if !taken && self.saddles[&account].left > 0 {
                     self.thief_comes(spawn, hero, now);
                 }
             }
@@ -99,6 +102,10 @@ impl World {
         let map = p.hero.map;
         if self.spawns.iter().any(|s| s.map == map && s.kind.thief) {
             self.tell_thieves(id);
+            let p = &self.players[&id];
+            if p.inv().free_spot(data::get().items["saddle"]).is_none() {
+                p.notice(super::BAG_FULL);
+            }
         }
     }
 
@@ -307,21 +314,20 @@ impl World {
         if t.hunter != by || m.hp == 0 || now < t.hit_at {
             return;
         }
-        let near = far(self.players[&by].cell(), m.cell) <= DODGES;
+        if far(self.players[&by].cell(), m.cell) > DODGES {
+            self.flees(id, now);
+            self.say(id, "thief_dodges", 100, now);
+            return;
+        }
         let width = self.map(m.map).map_or(0, |map| map.width);
         let from = from.map(|c| geo::cell_to_world(width, c).to_array());
         self.unmark(id);
         self.flees(id, now);
         let t = self.thief(id);
-        t.hit_at = now + HIT_MS;
-        if near {
-            t.leaps_at = now;
-        }
+        (t.hit_at, t.leaps_at) = (now + HIT_MS, now);
         let m = self.monster(id);
-        if near {
-            m.hp -= 1;
-            m.next_step = now + 150.0;
-        }
+        m.hp -= 1;
+        m.next_step = now + 150.0;
         let hp = m.hp;
         if hp == 0 {
             m.died = now;
@@ -329,8 +335,8 @@ impl World {
         let told = Down::MonsterHurt {
             id,
             by,
-            damage: u32::from(near),
-            dealt: u32::from(near),
+            damage: 1,
+            dealt: 1,
             hp,
             from,
             poison: false,
@@ -353,7 +359,10 @@ impl World {
         };
         let account = p.account;
         let mut left = self.saddles[&account];
-        left.left = left.left.saturating_sub(1);
+        let Some(rest) = left.left.checked_sub(1) else {
+            return;
+        };
+        left.left = rest;
         // Counted first: a saddle lost to a crash is better than one too many.
         if let Err(e) = self.db.save_saddles(account, left) {
             eprintln!("saving the saddles left to account {account}: {e:#}");

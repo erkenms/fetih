@@ -3722,7 +3722,10 @@ impl World {
                 }
             }
             let m = self.monster(id);
-            if let Some((bite, by)) = Bleed::tick(&mut m.marks.bleed, now) {
+            let thief = m.kind.thief;
+            if let Some((bite, by)) = Bleed::tick(&mut m.marks.bleed, now)
+                && !thief
+            {
                 self.hurt_monster(by, id, bite, None, false, false);
             }
         }
