@@ -4,9 +4,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-28: Every boss has a trick
 
-- Bosses and kings only walked up and struck. Nobody could dodge, so the stronger number won: every class but the ninja lost to the first six bosses, and later ones took over a minute of standing there.
+- Bosses and kings only walked up and struck. Nobody could dodge, so the stronger number won: no class could beat the boss of level 15, and only the ninja those of 25 and 35. Later ones took up to over a minute of standing there.
 - Now each kind has two blows that it shows on the ground first: apes leap on where you stood, sand monsters pull you into their fan, snakes leave poison, bandits throw nets. A hit costs about a quarter of a life. Their plain blows are 40% weaker and reach 3 paces instead of 9, so an archer's distance counts again. The bosses up to level 45 have less life.
-- Played with scripts: 8 classes against 14 bosses and 2 kings of their level, alone, in shop gear, without potions. Who never leaves a mark dies in 10 to 50 seconds in all but one of 64 fights. Who dodges wins 101 of 128, and most others nearly.
+- Played with scripts: 8 classes against 14 bosses and 2 kings of their level, alone, in shop gear, without potions. Who never leaves a mark dies in 10 to 50 seconds in all but one of 64 fights. Who dodges wins 103 of 128.
 - Not checked: how the marks look on these monsters and in their places, and a person.
 
 ## 2026-12-28: The taoist keeps up

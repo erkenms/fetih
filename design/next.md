@@ -52,7 +52,7 @@ Duels are measured too (`systems/fighting.md`). Left there: the archer, whom fir
 
 Every class of level 7 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute from level 47 on: ninja 77-95, warrior, pirate, monk and trojan 43-53, fire taoist 34-46, archer 26-34, water taoist 22-28. Left: the ninja is twice the middle, and the archer is the slowest while young (20-25 up to level 12, others 34-64) and has the least life. The one that stands still falls at 22: play one that keeps her distance, and look whether she needs help.
 
-Every class was played against 14 bosses and 2 kings of its level, alone (`systems/monsters.md`). Left: the archer lost to 5 of 16, the trojan to 7, mostly where a mark lies about the boss for seconds, the two taoists need 60 to 100 seconds. Look at them with a person at the keys. Elites, aides and plain ones above the bandits still have no trick of their own: [grounds-MAP].
+Every class was played against 14 bosses and 2 kings of its level, alone (`systems/monsters.md`). Left: the archer lost to 5 of 16, the trojan to 8, mostly where a mark lies about the boss for seconds, the two taoists need 60 to 100 seconds. Look at them with a person at the keys. Elites, aides and plain ones above the bandits still have no trick of their own: [grounds-MAP].
 
 ## 7. Pages before work (creative) [pages-TOPIC]
 
