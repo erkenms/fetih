@@ -34,3 +34,11 @@ impl Pool {
         self.left.div_ceil(KILL)
     }
 }
+
+/// What a kill worth `exp` gives a hero of level `hero`: all of it from a monster up to 5 levels
+/// below, then a tenth less for each level more, and at least a tenth. Heroes above `top`, the
+/// level of the highest ground, have nothing better to hunt and count as that high.
+pub fn exp_for(hero: u32, top: u32, monster: u32, exp: u32) -> u32 {
+    let below = hero.min(top).saturating_sub(monster + 5);
+    exp * 10u32.saturating_sub(below).max(1) / 10
+}

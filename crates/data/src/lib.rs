@@ -1803,6 +1803,26 @@ impl Data {
         kinds
     }
 
+    /// The level of the highest plain monsters.
+    pub fn top_ground(&self) -> u32 {
+        let kinds = self.spawns.iter().map(|s| &self.monsters[&s.monster]);
+        let plain = kinds.filter(|m| !(m.guard || m.passive || m.boss));
+        plain.map(|m| m.level).max().unwrap_or(0)
+    }
+
+    /// Where to go on `map` to hunt `monster`, and how near: among its packs, or before the first
+    /// of its camps, which has not seen the hero there.
+    pub fn ground(&self, map: MapId, monster: &str) -> (Vec<&Spawn>, i32) {
+        let packs = self.spawns.iter();
+        let mut packs: Vec<_> = packs.filter(|s| s.map == map && s.monster == monster).collect();
+        let first = packs.first().and_then(|s| s.camp.clone());
+        if first.is_none() {
+            return (packs, 12);
+        }
+        packs.retain(|s| s.camp == first);
+        (packs, 24)
+    }
+
     pub fn npc(&self, key: &str) -> Option<&Npc> {
         self.npcs.iter().find(|n| n.key == key)
     }

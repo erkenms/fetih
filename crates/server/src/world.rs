@@ -2417,7 +2417,9 @@ impl World {
     fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
-        let (exp, silver) = (m.kind.exp, m.kind.level * KILL_SILVER);
+        let (level, exp) = (m.kind.level, m.kind.exp);
+        let silver = level * KILL_SILVER;
+        let top = data::get().top_ground();
         let team = self.players[&killer].team;
         let shares = team.is_some_and(|leader| self.players[&leader].team_rules.silver);
         // Else a hero kept below that level could hunt the higher monsters without end.
@@ -2459,6 +2461,7 @@ impl World {
             if p.hero.silver != before {
                 p.inventory();
             }
+            let exp = rules::hunt::exp_for(p.hero.level, top, level, exp);
             self.earn(hero, u64::from(exp / n));
         }
         let (owner, _) = paid[self.below(paid.len() as u32) as usize];

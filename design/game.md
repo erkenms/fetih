@@ -64,7 +64,7 @@ Weak:
 
 ### How long it takes
 
-Level 140 is about 90 million experience. Plain monsters alone are too slow: about 134,000 kills from level 40 on, 450 days of 300. Thirty camps near level 90 give about 270,000 a day: a year, near the length of the tower. Low levels go fast. When a change to monsters moves this much, move the experience back. **A kill's experience is now the monster's life: if you raise life, you raise experience too.**
+Level 140 is about 90 million experience. Plain monsters alone are too slow: about 134,000 kills from level 40 on, 450 days of 300. Thirty camps near level 90 give about 270,000 a day: a year, near the length of the tower. Low levels go fast. When a change to monsters moves this much, move the experience back. **A kill's experience is now the monster's life: if you raise life, you raise experience too.** A monster far below the hero pays less, so tougher low camps are no road for the strong.
 
 ## Bots
 
