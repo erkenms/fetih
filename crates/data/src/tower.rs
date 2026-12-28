@@ -33,7 +33,7 @@ struct Raw {
 struct RawRoom {
     map: String,
     start: Cell,
-    halls: [Cell; 4],
+    halls: [Cell; 3],
 }
 
 #[derive(Deserialize)]

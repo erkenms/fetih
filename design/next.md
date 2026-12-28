@@ -5,11 +5,17 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 ## For the owner
 
 - Play the thief in Tiger Cave a few times (the Mount Officer in Phoenix Castle leads there). Is it fun? Only a person can say, and the two other caves wait for it.
+- Climb the first ten floors of the tower (TowerKeeper, in the middle of Twin City, from level 40). Would you come back tomorrow for three more? Where did it bore you?
 - At the next release, push the assets and tick the pack: Pray's green ring (`halo_mu_cyc/3.dds`) is new in it.
 
-## 1. The first thirty floors of the tower (creative) [tower]
+## 1. The tower after floor 30 (creative) [tower]
 
-Ten steps made fights better, and still a hero of level 80 has one thing to look forward to tomorrow: a level, every few days. "I am on floor 14" is what this game needs most. `systems/tower.md` has the page. Build it small and whole: a keeper, one of the unused maps, three floors a day that wait up to nine, the number on the hero, the list of the highest. Thirty floors from the kinds we have, with marked blows, one trick for a floor; every tenth one strong enemy alone. Then play ten days of it. If floor 9 bores, stop and change the page before building more.
+`systems/tower.md` has the page. A hero reaches floor 30 in ten days, so this must not wait long. But first hear what a person says of the thirty (see "For the owner").
+
+- The floors have rooms and companies, but no twists yet: build two or three (no jumps; the floor burns from the rim; two kings that must fall together) and give floors 31 to 60 to them, not only more monsters.
+- The nine mazes look alike. Look at the ice crypts, the glacier and the star land: is one of them right for floors 31 to 60?
+- An archer in the air is not reached by who fights at arm's length. See whether she can win floors so.
+- The four classes that did not climb: warrior, ninja, pirate and the water taoist.
 
 ## 2. The skills, class by class (creative) [skills-CLASS]
 

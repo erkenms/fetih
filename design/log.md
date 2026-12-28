@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: The first thirty floors of the tower
+
+- A hero of level 40 now has a number: the floor of the tower it has won. The TowerKeeper in the middle of Twin City leads it to the next one, three new floors a day, up to nine wait. It climbs alone, in its own copy of a maze.
+- Losing costs nothing: up again beside the keeper after 6 seconds instead of 23, and the floor begins anew. After a win the keeper comes to the winner, for the walk back to him was the dull part.
+- Each floor shows one trick on the ground, from 11 on two, from 21 on more. Every tenth is a king alone, and pays +10 life and +1 attack for good.
+- The floor stands in the status window and in the one that shows a hero's equipment. The keeper names the ten highest.
+- Played with trojan, archer and fire taoist in shop gear of level 40 to 46, once or twice a floor and without potions. In the end all three won every floor. The archer needed two tries for floors 18 and 21, and ends floor 7 with almost no life, even after three enemies were taken from it. Common floors take 12 to 80 seconds of fighting, kings 30 to 80.
+- Two faults of the first try: the king of floor 10 put three marks over one another and felled the trojan in 7 seconds, so kings have fewer and slower blows; and in three mazes the third hall was up to 220 cells away round a wall, now at most 60.
+- Not checked: a person, so nobody knows whether floor 9 bores; ten days in a row; the four other classes; an archer in the air.
+
 ## 2026-12-28: Ape City, and ways that go round monsters
 
 - We looked at Ape City as a hero of 47 to 62: the six keepers, the big map, the lists, the shops and the ways. The shops sell gear from level 45 to 75, right for its grounds, and all stands where it should.
@@ -97,16 +107,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Played with a trojan, warrior, archer, ninja and taoist, about 25 catches; the way in by "Show me the way"; the trade, in both languages.
 - Not checked: a person, a rider, flying and invisible heroes, dying in the cave, the change of day, a full bag, breeding with the new steed.
 
-## 2026-12-28: The first rank within the first evening
-
-- Levels 5 to 15 were never looked at. Fights there go well: at 5, 10 and 14 a warrior, an archer and a taoist in shop gear kill 7 to 10 in 45 seconds. But level 15 took 540 kills, an hour and more, on birds alone. Now levels below 40 need less, and 15 takes about 275. From 40 on nothing changed.
-- A new hero had no potions, and life comes back by itself in 8 minutes. Now it starts with 10.
-- A fault mended: a new archer was meant to have many arrows but got only the 20 it wears, with no silver for more. They are spent after 6 birds. Now it has 200; to level 7 it needs about 90.
-- The promotion itself is good: the master, the light, the 5 points.
-- Not checked: the whole way from 1 to 15 in one go, by a person. The half hour is reckoned from fights of 45 seconds. Two of three taoists at 10 and 14 fell when they only stood and struck.
-
 ## Older
 
+- 2026-12-28: The first rank is reached within the first evening: levels to 40 cost less, for level 15 alone took 540 kills; a new hero has 10 potions, and an archer 200 arrows.
 - 2026-12-28: A captain in Twin City sends the new hero to the monsters of his level, one after another, for nobody knew where to go.
 - 2026-12-28: Monsters up to level 32 bite with 28 to 62% of their old strength, for in shop gear the game was a wall after the pheasants; classes take turns with other work.
 - 2026-12-28: A new hero wakes among pheasants that fight only who struck them, with 10 points and 3 more each level, all 175 at level 56; before, it woke on an empty square and a taoist was dead in 36 seconds.

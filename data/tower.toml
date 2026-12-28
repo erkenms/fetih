@@ -1,7 +1,7 @@
 # The tower: a hero's own fights, floor after floor, each in a room of its own.
 #
 # `rooms` take turns from the first floor on. A hero comes in at `start`, beside the keeper; the
-# `halls` follow in the order one comes to them, the fourth farthest.
+# `halls` follow in the order one comes to them, at most 60 cells' walk from one to the next.
 #
 # `floors`, from the first: who stands in which hall. Floor F is level 40 + F / 10, and every
 # monster there is as strong for that level as it is out in the world for its own. Only a floor's
@@ -26,37 +26,37 @@ wave = { area = { ring = { inner = 2, outer = 7 } }, warn = 1200, every = 9000, 
 [[rooms]]
 map = "maze_4"
 start = [102, 46]
-halls = [[132, 78], [156, 88], [158, 118], [138, 136]]
+halls = [[132, 78], [156, 88], [94, 86]]
 
 [[rooms]]
 map = "maze_9"
 start = [100, 52]
-halls = [[128, 80], [112, 106], [122, 128], [166, 134]]
+halls = [[128, 80], [112, 106], [122, 128]]
 
 [[rooms]]
 map = "maze_3"
 start = [140, 62]
-halls = [[160, 96], [128, 108], [128, 134], [160, 162]]
+halls = [[160, 96], [128, 108], [128, 134]]
 
 [[rooms]]
 map = "maze_8"
 start = [100, 52]
-halls = [[134, 80], [112, 98], [108, 146], [142, 170]]
+halls = [[134, 80], [112, 98], [74, 94]]
 
 [[rooms]]
 map = "maze_5"
 start = [102, 46]
-halls = [[132, 76], [156, 88], [140, 116], [114, 180]]
+halls = [[132, 76], [156, 88], [140, 116]]
 
 [[rooms]]
 map = "maze_7"
 start = [128, 68]
-halls = [[164, 92], [188, 112], [158, 154], [178, 202]]
+halls = [[164, 92], [188, 112], [230, 140]]
 
 [[rooms]]
 map = "maze_2"
 start = [140, 62]
-halls = [[160, 96], [128, 134], [144, 154], [206, 184]]
+halls = [[160, 96], [128, 134], [144, 154]]
 
 # One trick a floor.
 [[floors]]
@@ -72,7 +72,7 @@ foes = [{ monster = "giant_ape", amount = 3, hall = 1, blows = ["shove"] }, { mo
 [[floors]]
 foes = [{ monster = "winged_snake", amount = 5, hall = 1 }, { monster = "winged_snake_messenger", amount = 2, hall = 2, blows = ["venom"] }, { monster = "winged_snake", amount = 4, hall = 2 }]
 [[floors]]
-foes = [{ monster = "macaque", amount = 4, hall = 1 }, { monster = "macaque_elite", amount = 1, hall = 2, blows = ["quake"] }, { monster = "macaque", amount = 4, hall = 2 }]
+foes = [{ monster = "macaque", amount = 3, hall = 1 }, { monster = "macaque_elite", amount = 1, hall = 2, blows = ["quake"] }, { monster = "macaque", amount = 2, hall = 2 }]
 [[floors]]
 foes = [{ monster = "poltergeist", amount = 5, hall = 1 }, { monster = "human_messenger", amount = 2, hall = 2, blows = ["frost"] }, { monster = "poltergeist", amount = 4, hall = 2 }]
 [[floors]]
