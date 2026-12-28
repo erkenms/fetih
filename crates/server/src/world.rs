@@ -1441,6 +1441,7 @@ impl World {
         let pool = self.hunts.get_mut(&account).unwrap();
         pool.fill(day);
         let hunts = pool.kills();
+        self.saddles.get_mut(&account).unwrap().fill(day);
         // The server stopped in the middle of its match, which costs it nothing.
         let fought = Self::left_in_arena(&hero);
         // It may have left in flight.

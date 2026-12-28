@@ -7,6 +7,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Looked at all twelve keepers, the Pathfinding lists and the big map. They hold up: each stands at a fitting house and says plainly what he does. The Barber's styles have only numbers, but the hero wears the one under the pointer.
 - One gap: the Market was in no list. It has the booths, the blessing and the weddings, and the only way in was a line in the Conductress's talk outside the south gate. Now "Other Places" also names where keepers take heroes: Market, Arena and Jail, and the way out of the Market. A click walks to the keeper, who begins to talk.
 - Tiger Cave greeted heroes with "Wonderland", the original's name for it. Now it says its own.
+- A hero who signed in inside Tiger Cave was told that no thieves were left, on the first sign-in of a day. Now the day's thieves are counted first.
 - Not checked: the shops' goods and prices, which have a step of their own; the Conductresses of the other cities.
 
 ## 2026-12-28: The fire taoist's six keys
