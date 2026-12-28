@@ -119,7 +119,7 @@ fn args() -> Result<Args> {
                 a.lang = Some(lang.with_context(|| format!("no language {code}"))?);
             }
             other => bail!(
-                "unknown flag {other}\nflags: --pack DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; gift NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT,BLESS; pickup X,Y; raise NAME; shackle NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|d|f|v|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
+                "unknown flag {other}\nflags: --pack DIR --server HOST[:PORT] --web URL --email EMAIL (or FETIH_EMAIL) --password PW (or FETIH_PASSWORD) --lang en|tr --name NAME --class NAME --shot OUT.png --frames DIR --size WxH --zoom Z --script \"map KEY,X,Y; talk NPC; npc OPT; foe NAME; trader NAME; gift NAME; invite NAME; join NAME; offer SLOT; silver AMOUNT; drop SLOT; give ITEM,AMOUNT,BLESS; pickup X,Y; raise NAME; walk X,Y; run X,Y; jump X,Y; charge X,Y; far-charge X,Y; leap X,Y; turn X,Y; hunt; fight MS[ KEYS]; preset CLASS,0|1|2; slot K,SPELL; hp|mp|exp|xp|level N; say TEXT; type TEXT; wait MS; key o|i|s|m|shift-m|space|a|g|q|w|e|r|t|d|f|v|1..6|f12|cmd-z|cmd-shift-z|cmd-d|tab|...; hold KEY; press CONTROL; mouse X,Y; pointer X,Y; aim [NAME]; devtext TEXT; scroll LINES; click; rclick; rdown; rup; down; up; esc\""
             ),
         }
     }
@@ -8575,6 +8575,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
     let dt = 1000.0 / 144.0;
     let mut now = 0.0f64;
     let mut wait_until = 0.0;
+    let mut fight_since = None;
     let mut index = 0;
     let mut show_cursor = false;
     let mut mouse = Vec2::ZERO;
@@ -8594,7 +8595,7 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
         }
         // The player's own hands need not wait for the hero.
         let input_command = commands.last().is_some_and(|(name, _, _)| {
-            let hands = "mouse pointer aim click ctrl-click down up key hold devtext wait scroll";
+            let hands = "fight mouse pointer aim click ctrl-click down up key hold devtext wait scroll";
             hands.split(' ').any(|hand| hand == name)
         });
         if now >= wait_until
@@ -8764,6 +8765,59 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                 "hunt" => {
                     game.spell = None;
                     game.target = game.nearest_monster();
+                }
+                // For so long against all that is near: plain blows, or with KEYS in turn, stepping
+                // out of marks and, when hurt, out of the crowd.
+                "fight" => {
+                    let mut words = text.split(' ');
+                    let most: f64 = words.next().unwrap_or_default().parse()?;
+                    let mut keys: Vec<&str> = words.collect();
+                    let since = *fight_since.get_or_insert(now);
+                    let cell = game.hero.cell;
+                    let near = |c: IVec2, far: i32| {
+                        let foes = game.monsters.iter().filter(|m| m.alive() && !m.kind.guard);
+                        foes.filter(|m| (m.cell - c).abs().max_element() <= far).count()
+                    };
+                    let full = game.hero.stats(game.ui.worn_items()).max_hp.max(1);
+                    let life = game.hero.hp * 100 / full;
+                    let spent = now - since;
+                    if near(cell, 30) == 0 || game.hero.dead() || spent > most {
+                        println!("fought {:.1} s, life {life}%, foes {}", spent / 1000.0, near(cell, 30));
+                        fight_since = None;
+                        (game.target, game.spell) = (None, None);
+                        continue;
+                    }
+                    let marked = |c: IVec2| {
+                        // Nobody sees a mark at once.
+                        let seen = |m: &&reach::Mark| !m.over() && now - m.since > 300.0;
+                        let mut ahead = game.marks.iter().filter(seen);
+                        ahead.any(|m| m.cells().contains(&c))
+                    };
+                    let frail = game.hero.profession.0 >= 100;
+                    let crowd = if frail { 0 } else { 1 };
+                    let flees = marked(cell) || (frail || life < 50) && near(cell, 2) > crowd;
+                    if !keys.is_empty() && flees && !game.hero.airborne() {
+                        let to = (-8..=8)
+                            .flat_map(|x| (-8..=8).map(move |y| cell + IVec2::new(x, y)))
+                            .filter(|&c| (c - cell).abs().max_element() >= 4)
+                            .filter(|&c| game.world.walkable(c) && !marked(c))
+                            .min_by_key(|&c| (near(c, 3), (c - cell).length_squared()));
+                        if let Some(to) = to {
+                            (game.target, game.spell) = (None, None);
+                            game.hero.jump_to(to);
+                        }
+                    } else if game.target.is_none() && game.spell.is_none() && !(frail && !keys.is_empty()) {
+                        game.target = game.nearest_monster();
+                    }
+                    let key = (!keys.is_empty()).then(|| keys.remove(0).to_string());
+                    let turned = keys.iter().copied().chain(key.as_deref()).collect::<Vec<_>>();
+                    let again = format!("{most} {}", turned.join(" ")).trim_end().to_string();
+                    commands.push((name, again, n));
+                    commands.push(("wait".into(), String::new(), vec![120]));
+                    if let Some(key) = key {
+                        commands.push(("key".into(), key, Vec::new()));
+                        commands.push(("aim".into(), String::new(), Vec::new()));
+                    }
                 }
                 "wait" => wait_until = now + n.first().copied().unwrap_or(0) as f64,
                 "map" => {
