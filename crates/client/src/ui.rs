@@ -49,8 +49,8 @@ pub use view::PeerEquipView;
 pub const BAG: usize = net::BAG_SLOTS;
 const COLUMNS: usize = rules::gear::BAG_COLUMNS;
 const ROWS_BAG: usize = rules::gear::BAG_ROWS;
-pub const QUICK: usize = 7;
-/// The skill row (window `0-skills`), with a grip of its own: five slots in the buttons' frame,
+pub const QUICK: usize = 6;
+/// The skill row (window `0-skills`), with a grip of its own: six slots in the buttons' frame,
 /// 50 px apart as they are. A spell's icon is drawn `SKILL_ICON` a side where it's dragged.
 const SKILL_ICON: f32 = 39.0;
 /// A slot's well, inside the button frame's 4 px: a spell's framed icon fills it, its copper

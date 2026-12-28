@@ -34,7 +34,7 @@ Far away and never still. With knives in hand, an assassin.
 
 ## Want
 
-She plays on six keys (T is empty), keeping distance with a bow or placing and recalling knives.
+She plays on six keys, keeping distance with a bow or placing and recalling knives.
 
 - **The answer to her**: come near the bow; stand beside the knives, not between.
 

@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: Six keys on the skill bar
+
+- The empty T slot showed a plus even though no class could learn a skill there. D and F now follow R on the bar and in settings. Old bindings and saved skill choices keep their places on D and F.
+- Compared GM screenshots of a level 139 Trojan. A reviewer preferred the six slots blind and reproduced the result. Six skills fill the row and line up with six item shortcuts in settings. The bar is one button shorter and the settings panel is 29 pixels shorter at full scale.
+- Did not try an old player's saved choices in game.
+
 ## 2026-12-28: Ratlings and fire spirits gather in camps and leave burning ground
 
 - Replaced 188 scattered ratling and fire spirit packs across Phoenix Castle with 20 landmark camps (10 ratling camps from `east_glade` through the autumn wood to `overrun_village`; 10 fire spirit camps across the southern wooden bridge from `bridge_glade` to `elf_corner`), all at least 40 free cells apart (44+ cells across all 33 Phoenix Castle camps) with the central meadow and southern bridge left clear.
@@ -75,18 +81,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - A script held both languages side by side: no line is missing in one, and the numbers they fill in are the same. All lines but the names of the 3,700 items and the monsters were then read by eye.
 - Not checked: whether each line fits its window, a person whose first language is Turkish.
 
-## 2026-12-28: The arena pays for wins, not for friends
-
-- One fight a day was enough for a whole day's honor, 15,000 for the first of two. Now each win earns a fifth of what the rank pays, up to five wins a day. A line after the fight says how many it is.
-- Two friends could give each other wins without end. Now only two wins a day over the same account move points or earn honor. A line tells both when a fight did not count.
-- A call to the arena was a door out of a lost fight: whoever was being beaten accepted, was gone at once, and came home protected. Now the arena waits until 10 seconds have passed without a blow between that hero and another. If that takes longer than the call, the match is off and nobody loses a point, or a friend of the rival could win it by striking.
-- The arena's day ends at midnight in Istanbul as every other day of the game, not at three in the night.
-- Played before and after with three ninjas of level 80. One gave up four times in a row: 16, 15, 13 and 12 points before; 16, 15 and nothing now. A struck one took the call and was gone after 0.2 seconds, now after 10.4.
-- A friend of the rival struck the called one every 8 seconds: the match was called off after 30. A team with one member just struck, or dead, stayed out too.
-- Not checked: a whole team fight, how the lines look on the screen, a person.
-
 ## Older
 
+- 2026-12-28: Five wins earn the day's arena honor, only two per opponent count, and a call waits for ten seconds out of PvP.
 - 2026-12-28: A hero has 99 points for its tree in place of 200, so it has to choose, and Performer and Wrangler give far less; heroes who had spent more get all back.
 - 2026-12-28: A ban or a new role counts within five seconds, also for a hero that is playing.
 - 2026-12-28: Who asked a player to trade, team up or marry and heard no yes can ask the same player again only after 30 seconds.

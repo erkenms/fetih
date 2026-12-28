@@ -149,7 +149,13 @@ impl Ui {
     pub fn keep_skills_in(&mut self, file: PathBuf) {
         if let Ok(text) = std::fs::read_to_string(&file) {
             let mut ids = text.split_whitespace();
-            self.choice = std::array::from_fn(|_| ids.next()?.parse().ok());
+            let legacy = ids.clone().count() == 7;
+            self.choice = std::array::from_fn(|k| {
+                if legacy && k == 4 {
+                    ids.next(); // The old T slot came before D and F.
+                }
+                ids.next()?.parse().ok()
+            });
         }
         self.quick_file = Some(file);
     }

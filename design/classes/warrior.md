@@ -35,7 +35,7 @@ The wall. He goes first, stands longest and protects others.
 
 ## Want
 
-He plays on six keys (T is empty), looks at the enemy's blow, and holds the line.
+He plays on six keys, looks at the enemy's blow, and holds the line.
 
 - **Shield or long weapon is a choice of how to play**: a shield holds and protects (Dash, ShieldBlock, ShieldWall), a long weapon hurts more and gives the team Roar. With Perseverance he has both, and chooses before the fight what each key casts.
 - **The answer to him**: wait until ShieldBlock's half second is over, or strike from behind ShieldWall.

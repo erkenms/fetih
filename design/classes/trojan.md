@@ -35,7 +35,7 @@ Two weapons, in the middle of everything, always moving.
 
 ## Want
 
-He plays on six keys (T is empty), risking his life inside the fight so BloodDebt pays it back among many enemies.
+He plays on six keys, risking his life inside the fight so BloodDebt pays it back among many enemies.
 
 - In a camp he opens BloodDebt just before the great blow, not after. Measured with a trojan of 42 at its last level: beside one bandit he lost 50 and got 10 back, among three 175 and 105, among seven 491 and 441.
 - **The answer to him**: go away while he remembers, or kill him with one blow.

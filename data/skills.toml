@@ -6,7 +6,7 @@
 # a monster), close (% of a blow up close), distance, range, percent (a chance), secs, times,
 # cool (seconds).
 #
-# `key` is the key that casts it (q, w, e, r, t, d or f); a skill with none works by itself or has its
+# `key` is the key that casts it (q, w, e, r, d or f); a skill with none works by itself or has its
 # own button. Skills that share a key need different weapons, or the hero picks one of them on its
 # slot. `art_after = [N, TYPE]` draws the levels past the Nth as another magic type.
 #

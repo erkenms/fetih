@@ -21,7 +21,6 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 All classes have their six keys. Left:
 
-- No class uses T any more. Take its slot off the skill bar and out of the settings.
 - The pirate's Q on an enemy within 2 paces is a thrust of the rapier: the same damage and chain, but it looks and sounds like steel (`classes/pirate.md`).
 - Ninja and fire taoist are the quickest against heroes (`systems/fighting.md`): one cast of the ninja's fog takes near 30% of a life. Change such a thing against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
 - Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew.
@@ -88,7 +87,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Marriage | 2026-12-28 |
 | Team hunting, gifts, nobility | 2026-12-28 |
 | Steeds | 2026-12-28 |
-| Windows, buttons and keys | never |
+| Windows, buttons and keys | 2026-12-28, skill bar and bindings |
 | Arrivals and effects | never |
 | Sounds and music | never |
 | Words, in English and Turkish | 2026-12-28 |

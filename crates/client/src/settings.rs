@@ -202,9 +202,8 @@ const CONTROLS: &[(Action, &str, Binding)] = {
         (Skill(1), "skill2", key(KeyW)),
         (Skill(2), "skill3", key(KeyE)),
         (Skill(3), "skill4", key(KeyR)),
-        (Skill(4), "skill5", key(KeyT)),
-        (Skill(5), "skill6", key(KeyD)),
-        (Skill(6), "skill7", key(KeyF)),
+        (Skill(4), "skill6", key(KeyD)),
+        (Skill(5), "skill7", key(KeyF)),
         (Item(0), "item1", key(Digit1)),
         (Item(1), "item2", key(Digit2)),
         (Item(2), "item3", key(Digit3)),
@@ -406,7 +405,7 @@ impl Window {
                 let rows = control(Action::Skill(0)) - control(Action::Attack);
                 145. + ROW_STEP * rows as f32
             }
-            Tab::Bars => 362. + ROW_STEP,
+            Tab::Bars => 362.,
         };
         let size = Vec2::new(506., height);
         let at = self.at.unwrap_or((screen - size) / 2.);
@@ -807,7 +806,7 @@ mod tests {
         for k in 0..crate::ui::QUICK {
             assert_eq!(
                 p.cap(Action::Skill(k)),
-                ["Q", "W", "E", "R", "T", "D", "F"][k]
+                ["Q", "W", "E", "R", "D", "F"][k]
             );
         }
         for k in 0..crate::ui::bar::SLOTS {
@@ -829,7 +828,7 @@ mod tests {
         let sit = p.find(key(Space)).unwrap();
         p.assign(sit, click(Modifier::Plain));
         let alt = Binding::new(Button::Mouse(MouseButton::Back), ModifiersState::ALT);
-        p.assign(p.find(key(KeyT)).unwrap(), alt);
+        p.assign(p.find(key(KeyD)).unwrap(), alt);
         let extra = Binding::new(
             Button::Mouse(MouseButton::Other(9)),
             ModifiersState::empty(),
@@ -841,7 +840,7 @@ mod tests {
         assert_eq!(p.action(key(Space)), Some(Action::Move));
         assert_eq!(p.action(click(Modifier::Plain)), Some(Action::Sit));
         assert_eq!(p.action(alt), Some(Action::Skill(4)));
-        assert_eq!(p.action(key(KeyT)), None);
+        assert_eq!(p.action(key(KeyD)), None);
     }
 
     #[test]

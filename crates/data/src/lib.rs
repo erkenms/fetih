@@ -953,7 +953,7 @@ pub struct Skill {
     pub target: u32,
     pub weapon: u32,
     pub represent: u32,
-    /// The key that casts it: 0 to 4 for Q, W, E, R and T; none if it works by itself.
+    /// The key that casts it: 0 to 5 for Q, W, E, R, D and F; none if it works by itself.
     pub key: Option<usize>,
     /// Past this many levels it is drawn as another magic type.
     pub art_after: Option<(usize, u32)>,
@@ -1004,7 +1004,6 @@ enum Key {
     W,
     E,
     R,
-    T,
     D,
     F,
 }
