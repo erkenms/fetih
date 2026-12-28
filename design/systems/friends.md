@@ -2,7 +2,7 @@
 
 ## Now
 
-**Teams** of 5. The leader can invite four people at once. Each has 30 seconds to answer. The first to accept get the places, and all unanswered invitations and requests to join close when the team fills. A lone hero can ask one team at a time. Near teammates share a kill's experience and its cost, as "The hunting pool" in `game.md` says. The leader decides whether silver and things are shared; meteors and dragon balls never are.
+**Teams** of 5. The leader can invite four people at once. Each has 30 seconds to answer. The first to accept get the places, and all unanswered invitations and requests to join close when the team fills. A lone hero can ask one team at a time. Who asked somebody to team up, trade or marry, and heard no yes, can ask them the same again after 30 seconds. Near teammates share a kill's experience and its cost, as "The hunting pool" in `game.md` says. The leader decides whether silver and things are shared; meteors and dragon balls never are.
 
 **Marriage** from level 20, before the matchmaker. A hero may propose to one person at a time. Proposals appear in the order they arrive. Each lasts 30 seconds from the first request, even if repeated. Marrying clears both partners’ other proposals. A divorce costs 3 meteors.
 

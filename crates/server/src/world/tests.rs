@@ -3539,7 +3539,7 @@ fn only_game_masters_teleport_and_the_banned_stay_out() {
             r.get(0)
         })
         .unwrap();
-    assert!(world.db.banned(walker).unwrap());
+    assert_eq!(world.db.role(walker).unwrap(), net::Role::Banned);
 }
 
 #[test]

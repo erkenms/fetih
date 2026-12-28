@@ -2,6 +2,17 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-28: A ban works at once
+
+- A banned player kept playing until the next login, and a new or former game master too kept the old powers. Now the server looks every five seconds. The banned one is told and gone, the others change where they stand.
+- A script was banned while it played: gone after 3.5 seconds, before it was still there after 12. Changes from and to game master are not played.
+
+## 2026-12-28: One question at a time
+
+- A script could put a question on somebody's screen five times a second for as long as it liked, by asking two players in turn or by making its team anew. Now who asked a player to trade, team up or marry, and heard no yes, can ask the same player the same again after 30 seconds. Friends who trade several times in a row wait for nothing.
+- A script did so for ten seconds. The one it pestered saw 50 trade requests and 50 invitations before, and one of each now. Two friends then traded twice at once.
+- Not checked: marriage, a hundred accounts that ask once each.
+
 ## 2026-12-28: A red name is fair game, and guards know a black one
 
 - Everybody begins in Capture, the mode that strikes blue, red and black names. But whoever struck a red one with it turned blue, earned 10 points for the kill and had the guards after them. Now only a white name is innocent. Who killed three may be hunted by everybody, at no cost.
@@ -61,20 +72,10 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The review verified plain-blow parry (0 damage, no Dash glow), skill parry with Dash cooldown reset and 2 s stun, AoE monster Challenge within 8 paces, single-target player Challenge (FastBlade dropped from 711 to 109 at rank 5), and caught three stale `hurt_hero` call sites in `tests.rs` (fixed).
 - Not checked: monster marked-blow parry in live camp play (verified in code), ShieldWall behind-the-wall counter in a duel, tower floors, a person.
 
-## 2026-12-28: Trade requests end when the deal is off
-
-- A newcomer has 30 seconds to answer, like a team invitation. A regular trader can still take as long as needed to check the goods. A repeat cannot hold the question open forever.
-- Rose asked Rain to trade, then accepted Reed’s invitation. Before, Rain still saw a Yes button for a trade that could no longer open. Now it vanished while Rose and Reed traded.
-- Not played through death, a map change or opening a booth.
-
-## 2026-12-28: A second proposal waits
-
-- A new hero can read the name before answering. Old friends and busy couples can trust Yes even at a crowded Matchmaker. Even a rich hero pays three meteors to undo a mistake. Repeating a proposal or asking to join the same team again cannot extend the 30 seconds.
-- In Desert City, Reed proposed first, then Rain. Before, Rain replaced Reed on Rose’s screen. Now Reed stayed. Rose declined, then accepted, and the saved spouses were Rose and Rain.
-- Not checked in play: blocked names or a proposal arriving during a trade.
-
 ## Older
 
+- 2026-12-28: Trade requests end after 30 seconds or when their asker turns to another, for a Yes could answer a deal long gone.
+- 2026-12-28: Marriage proposals wait in the order they came, so Yes always answers the name on the screen.
 - 2026-12-28: A team's leader can invite four friends at once; before, each new invitation replaced the last, and only the last invited could join.
 - 2026-12-28: Mystic Castle has a free way through: its robbers camp in the side rooms, 76 in place of 109, and are called robbers in both languages.
 - 2026-12-28: The ninja steps through an enemy, wounds it with her next Q and steps back to her shadow; before, every blow had a lucky 30% to take 10-18% of its life, which felled camps alone.

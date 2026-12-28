@@ -1190,6 +1190,7 @@ impl Game {
         }
         let o = &mut self.online;
         match msg {
+            Down::Refused(why) if why == "banned" => self.back = Some("banned"),
             Down::Welcome { .. } | Down::Refused(_) | Down::Roster { .. } | Down::Place { .. } => {}
             Down::Pong => {
                 o.ping = Some((now - o.pinged.unwrap_or(now)).round() as u32);

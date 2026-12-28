@@ -560,7 +560,7 @@ struct Trade {
     revision: u64,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Ask {
     Team,
     Marry,
@@ -649,6 +649,8 @@ struct Player {
     team_states: Vec<net::TeamState>,
     /// What it asked another hero, by `Ask`.
     requests: [Vec<Request>; 3],
+    /// Whom it asked what of late, and when it may again: not at once if they didn't say yes.
+    asked: Vec<(Ask, u32, f64)>,
     /// Candidates shown on the open marriage NPC dialog, matched by option index.
     marry_candidates: Vec<u32>,
     /// Until when what it said takes.
@@ -1022,6 +1024,7 @@ impl World {
                     if let Err(e) = self.db.publish_status(online) {
                         eprintln!("publishing game status: {e}");
                     }
+                    self.tick_roles();
                 }
                 if now >= next_save {
                     next_save = now + SAVE_MS;
@@ -1039,6 +1042,28 @@ impl World {
                 .values()
                 .filter_map(Player::out)
                 .for_each(Outbox::flush);
+        }
+    }
+
+    /// What an account may do can change while its heroes play: the banned go at once.
+    fn tick_roles(&mut self) {
+        for id in self.heroes_where(|_| true) {
+            let role = match self.db.role(self.players[&id].account) {
+                Ok(role) if role != self.players[&id].hero.role => role,
+                Ok(_) => continue,
+                Err(e) => {
+                    eprintln!("reading a role: {e:#}");
+                    return;
+                }
+            };
+            let p = self.player(id);
+            p.hero.role = role;
+            p.editing &= role.commands();
+            p.speed_preview &= role.commands();
+            if role == net::Role::Banned {
+                p.tell(Down::Refused("banned".into()));
+                self.depart(id);
+            }
         }
     }
 
@@ -1507,6 +1532,7 @@ impl World {
             team_rules: TeamRules::default(),
             team_states: Vec::new(),
             requests: Default::default(),
+            asked: Vec::new(),
             marry_candidates: Vec::new(),
             said_until: 0.0,
             crime_until: 0.0,
@@ -2932,6 +2958,7 @@ impl World {
                     return;
                 }
                 if matches!(action, TeamAction::Accept(_)) {
+                    self.agreed(other, Ask::Team, id);
                     self.clear_requests(member, Ask::Team);
                     self.player(member).team = Some(leader);
                     if size + 1 == TEAM_SIZE {
@@ -3376,9 +3403,12 @@ impl World {
                 if self.can_marry_pair(conn, target, npc_id) {
                     let name = self.players[&conn].hero.name.clone();
                     let request = Down::MarryRequest { from: conn, name };
-                    self.ask(conn, target, Ask::Marry, Some(npc_id), request);
                     let name = self.players[&target].hero.name.clone();
-                    npc::told(Line::new("marry_sent").with(Arg::Name(name)))
+                    let key = match self.ask(conn, target, Ask::Marry, Some(npc_id), request) {
+                        true => "marry_sent",
+                        false => "asked_lately",
+                    };
+                    npc::told(Line::new(key).with(Arg::Name(name)))
                 } else {
                     npc::told("marry_failed")
                 }
@@ -3449,23 +3479,42 @@ impl World {
         self.tell_near(id, Down::Spouse { id, spouse });
     }
 
-    /// Hero `from` asks `to` something: `request`, which stands for a while.
-    fn ask(&mut self, from: u32, to: u32, ask: Ask, npc: Option<u32>, request: Down) {
+    /// Hero `from` asks `to` something: `request`, which stands for a while. False if it asked
+    /// just that of late.
+    fn ask(&mut self, from: u32, to: u32, ask: Ask, npc: Option<u32>, request: Down) -> bool {
         if self.players[&from].asks(ask, to).is_some() {
-            return;
+            return true;
+        }
+        let now = self.now();
+        let p = self.player(from);
+        p.asked.retain(|&(.., again)| now < again);
+        if p.asked.iter().any(|&(a, q, _)| (a, q) == (ask, to)) {
+            let name = Arg::Name(self.players[&to].hero.name.clone());
+            let line = Line::new("asked_lately").with(name);
+            self.players[&from].tell(Down::Notice(line));
+            return false;
         }
         if matches!(request, Down::TeamRequest { invite: true, .. }) {
             let leader = &self.players[&from];
             if leader.requests[ask as usize].len() >= TEAM_SIZE - 1 {
                 leader.notice("team_invites_pending");
-                return;
+                return false;
             }
         } else {
             self.clear_matching(from, ask, |_| true);
         }
         self.players[&to].tell(request);
-        let until = self.now() + REQUEST_MS;
-        self.player(from).requests[ask as usize].push(Request { to, until, npc });
+        let until = now + REQUEST_MS;
+        let p = self.player(from);
+        p.requests[ask as usize].push(Request { to, until, npc });
+        p.asked.push((ask, to, until));
+        true
+    }
+
+    /// Hero `to` said yes to `from`, who may ask the same again at once.
+    fn agreed(&mut self, from: u32, ask: Ask, to: u32) {
+        let asked = &mut self.player(from).asked;
+        asked.retain(|&(a, q, _)| (a, q) != (ask, to));
     }
 
     fn handle_marry_reply(&mut self, conn: u32, from: u32, accept: bool) {
@@ -4133,10 +4182,12 @@ impl World {
                     return;
                 }
                 if !pending {
-                    p.notice("trade_sent");
-                    self.ask(conn, hero, Ask::Trade, None, Down::TradeAsked(conn));
+                    if self.ask(conn, hero, Ask::Trade, None, Down::TradeAsked(conn)) {
+                        self.players[&conn].notice("trade_sent");
+                    }
                     return;
                 }
+                self.agreed(hero, Ask::Trade, conn);
                 let revision = self.next_trade_revision();
                 for (a, b) in [(conn, hero), (hero, conn)] {
                     self.clear_requests(a, Ask::Trade);
