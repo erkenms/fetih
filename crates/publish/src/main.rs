@@ -47,6 +47,9 @@ fn make_key(file: &Path, public: &Path) -> Result<()> {
         .with_context(|| file.display().to_string())?;
     std::io::Write::write_all(&mut out, hex(&seed).as_bytes())?;
     let mut known = std::fs::read_to_string(public)?;
+    if !known.is_empty() && !known.ends_with('\n') {
+        known.push('\n');
+    }
     known += &hex(SigningKey::from_bytes(&seed).verifying_key().as_bytes());
     known.push('\n');
     std::fs::write(public, known)?;
