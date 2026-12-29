@@ -2,6 +2,10 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Where the fire began
+
+A circle alone could be any marked blow. A fallen enemy that lights the ground now bears one flame while its fire threatens the hero. On 41 a scripted trojan jumped clear and saw it on the ratling inside the ring. It was harder to read in the pack. We did not check the twins.
+
 ## 2026-12-29: No empty trip to Tiger Cave
 
 The Mount Officer used to send a hero across Phoenix Castle even after the last catch. He now gives the account’s remaining count and offers the way only if a bandit is left. A scripted hero with two left followed him to Tiger Cave. Another with none left could still trade a saddle for a +1 steed. We saw both languages but did not catch a bandit on this trip.
@@ -50,13 +54,9 @@ With nine wins saved and only floor 50 ahead, the keeper promised nine floors. H
 - By scripts of 47 to 120 fire kills 22 to 30 a minute and water 22 to 24; a boss lasts fire 49 seconds (60 before), water 73 (85).
 - Against heroes that would have been too much, so spells there lose two fifths at the end in place of a quarter. Fire wins 61, 59 and 36% of scripted duels at 40, 70 and 120 (69, 70 and 53% before), water 89, 50 and 11%.
 
-## 2026-12-29: A bow bites harder
-
-- With a bow an archer was the slowest nearly everywhere: 20 to 28 plain monsters a minute where others kill 30 to 50, 19 seconds for a pack of seven, 56 for a boss. RapidFire now gives 190 to 310% (150 to 250% before), ScatterFire 110 to 190% (80 to 140%).
-- By scripts she kills 24 to 31 a minute, a pack in 17 seconds, a boss in 51, and wins 38 to 53% of duels where she won 28 to 44%. She stays the slowest beside the water taoist, and is hurt the least: that is her bargain.
-
 ## Older
 
+- 2026-12-29: RapidFire and ScatterFire hit harder. Archers cleared a pack in 17 seconds and a boss in 51 in scripted play.
 - 2026-12-29: Warriors, ninjas, monks and pirates start with their own weapons so they can use their first skills at level 1. Older heroes keep their blades.
 - 2026-12-29: Bosses and kings gain 60% life and matching experience per extra teammate who strikes them and can mark any nearby attacker. Tower fights stay solo.
 - 2026-12-29: Below half life, kings, bosses and elites mark blows in pairs so the first dodge sets up the second. Scripts won 79 of 80 boss fights.

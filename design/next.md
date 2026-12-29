@@ -19,6 +19,7 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 `systems/tower.md` has the page. A hero reaches floor 50 in two and a half weeks, so this must not wait long. Blue ice and twins begin at 31. Violet crypts and enemies that burn where they fall begin at 41.
 
 - The dark red crypts (5 and 6) are free. Keep the first fight visible from the entrance. Put packs at most 44 paces away so even an enemy four paces beyond the center shows.
+- Watch a whole fight on 41. The flame shows on a fallen ratling after jumping clear, but some crowded shots showed no circle at all. Check the timing of the kill and the warning together.
 - One new rule for floors 51 to 60: no jumps, or a floor that burns from the rim.
 - Floor 40 is hardest for the warrior and the water taoist: their scripts need 25 to 37 seconds now, and floor 50 takes them 52 to 58. Can a person?
 
@@ -93,7 +94,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Each class alone, hunting | 2026-12-29, by scripts of level 1 to 120 |
 | Each class against each | 2026-12-29, by scripts |
 | The tree and subclasses | 2026-12-29, what each class can buy near its start, and lessons |
-| Monsters, kings and bosses | 2026-12-29, by scripts and tower entrances 10, 20, 30 and 41 to 50 |
+| Monsters, kings and bosses | 2026-12-29, tower entrances and the fire on 41 |
 | Death, PK, guards and jail | 2026-12-29, what death costs |
 | The arena | 2026-12-29, honor and its shop |
 | Team invitations | 2026-12-28 |

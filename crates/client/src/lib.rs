@@ -5667,6 +5667,10 @@ impl Game {
                             // Out of a big one's thick body.
                             let front = layer - (m.height() - 100.0).max(0.0);
                             draw_flames(gfx, f, body, front, burns, now);
+                        } else if self.marks.iter().any(|mark| {
+                            mark.monster == m.id && mark.blow.falls && !mark.over()
+                        }) {
+                            draw_flames(gfx, f, at + Vec2::Y * 26.0, layer, 1, now);
                         }
                         if m.alive() && now < m.black_spot_until {
                             fx.draw(vfs, gfx, f, "die_paa_ass", at, Some(layer), now);
