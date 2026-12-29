@@ -83,10 +83,15 @@ fn build(root: &Path) -> Result<()> {
     // What players download again is what moves in a file.
     paths.sort_by_cached_key(|(path, _)| path.to_ascii_lowercase());
     let loose = out.join("files");
-    let _ = std::fs::remove_dir_all(&loose);
+    if let Err(e) = std::fs::remove_dir_all(&loose)
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        return Err(e.into());
+    }
     for dir in ["art", "fonts"] {
         std::fs::create_dir_all(loose.join(dir))?;
-        for file in std::fs::read_dir(game.join(dir))?.flatten() {
+        for file in std::fs::read_dir(game.join(dir))? {
+            let file = file?;
             if file.file_name() != ".DS_Store" {
                 std::fs::copy(file.path(), loose.join(dir).join(file.file_name()))?;
             }
