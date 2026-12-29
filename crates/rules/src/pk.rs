@@ -47,6 +47,9 @@ pub const JAIL_DECAY: u32 = 3;
 /// The level from which a hero that another kills loses something.
 pub const LOSES_FROM_LEVEL: u32 = 40;
 
+/// How long a hero that lost something loses nothing more.
+pub const SPARED_MS: f64 = 10.0 * 60_000.0;
+
 /// Percent of the silver a hero carries that it drops when another kills it, by its name then.
 pub fn silver_lost(infamy: Infamy) -> u32 {
     match infamy {

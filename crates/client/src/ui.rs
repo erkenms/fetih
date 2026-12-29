@@ -5361,6 +5361,11 @@ impl Ui {
         self.shop_item(self.hit(self.mouse)?)
     }
 
+    fn affords(&self, item: u32) -> bool {
+        (data::get().item(item))
+            .is_some_and(|i| self.honor >= i.honor && (i.honor > 0 || self.silver >= i.price))
+    }
+
     /// The garment or weapon look under the mouse in a shop, to see on the hero of `body`.
     pub fn tried_look(&self, body: u32) -> Option<(Gear, u32)> {
         let asked = self.buying.map(|(item, _)| item);
@@ -5717,7 +5722,9 @@ impl Ui {
         } else if let Some((_, stack)) = &self.dyeing {
             Some((stack_name(*stack), "ask_dye"))
         } else if let Some((item, _)) = self.buying {
-            Some((stack_name(Stack::new(item, 1)), "ask_buy"))
+            let honor = data::get().item(item).is_some_and(|i| i.honor > 0);
+            let ask = if honor { "ask_buy_honor" } else { "ask_buy" };
+            Some((stack_name(Stack::new(item, 1)), ask))
         } else if let Some((_, name)) = self.marry_requests.first() {
             Some((name.clone(), "marry_request"))
         } else if let Some((_, name)) = self.trade_requests.first() {
@@ -5736,7 +5743,9 @@ impl Ui {
             })
         };
         if let Some((name, key)) = asked {
-            self.ask(pen, &name, data::text(key));
+            let cost = self.buying.and_then(|(item, _)| data::get().item(item));
+            let cost = cost.map_or(0, |i| i.honor.max(i.price));
+            self.ask(pen, &name, &data::text(key).replace("%s", &data::number(cost)));
         }
     }
 
@@ -7937,7 +7946,7 @@ impl Ui {
         let (npc, item) = (shop.npc, shop.items.get(idx).copied());
         match item {
             // Days of silver or weeks of honor: not by a slip of the hand.
-            Some(item) if is_look(item) => self.buying = Some((item, npc)),
+            Some(item) if is_look(item) && self.affords(item) => self.buying = Some((item, npc)),
             _ => (self.shop_acts).extend(item.map(|item| ShopAct::Buy { npc, item })),
         }
         item.is_some()

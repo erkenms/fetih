@@ -4,8 +4,8 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-29: The road has robbers
 
-- A killer got nothing and the dead lost nothing, so killing was only a nuisance. Now a hero of level 40 or more that another hero kills drops 10% of the silver it carries, 20% with a blue or red name, 30% with a black one, and with such a name also one unbound thing from its bag. For 20 seconds only the killer may pick it up.
-- So a full purse makes a road exciting, and the warehouse has a use. Gear on the body, bound things and the warehouse are never at risk, for that would be weeks.
+- A killer got nothing and the dead lost nothing, so killing was only a nuisance. Now a hero of level 40 or more that another hero kills drops 10% of the silver it carries, 20% with a blue or red name, 30% with a black one, and red and black names also one unbound thing from the bag. For 20 seconds only the killer may pick it up.
+- So a full purse makes a road exciting, and the warehouse has a use. Gear, looks, bound things and the warehouse are never at risk, for that would be weeks. The reviewer saw that a strong hunter could empty who revives beside a camp: now one loses nothing more for 10 minutes.
 - Played by scripts with a million silver each: a white name dropped 100,000, a red one 200,000 and a meteor, a black one 300,000 and a potion before it went to jail, one of level 39 nothing. The killer picked all up.
 - The shares are a guess. Nobody has been robbed by a person, or seen the coins on the ground.
 
@@ -13,7 +13,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 - Honor was a number that nothing asked for, and with few players it was given away: of ten who fought, the last was paid as the tenth of thousands. Now each of a day's first five wins pays at once, by arena points: 1,000 at the start, up to 3,000 for the best.
 - The ArenaGuard gives 13 looks for it that nobody sells, from a GoldenDragonHammer for five good days to Winner-take-all for forty. They are bound: who wears HolyArmor won fights for it.
-- The arena's window shows the honor that is left. What a look costs and what one has stand on its tip. Before any look is bought, for honor or silver, the hero is asked, because a slip of the hand would cost weeks.
+- The arena's window shows the honor that is left. What a look costs and what one has stand on its tip. Before any look is bought, for honor or silver, the hero is asked, because a slip of the hand would cost weeks. Honor from earlier days stays, so who fought before may buy at once.
 - Played by scripts: two wins paid 1,032 and 1,062, the third over the same player nothing. A look was refused without the honor, bought with it, bound, not sold back, and still there after a restart. A database of the last release was brought to the new form.
 - Nobody saw the window, the question or the looks worn.
 

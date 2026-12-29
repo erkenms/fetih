@@ -497,21 +497,11 @@ pub struct Npc {
     pub daily: Option<usize>,
 }
 
-/// What a shop that shows only so many of its `goods` a day has on that day: all in turn, those
-/// next to each other in the list on days apart.
+/// What a shop that shows only so many of its `goods` a day has on that day: all in turn.
 pub fn goods_of(goods: &[u32], daily: usize, day: i64) -> Vec<u32> {
-    let n = goods.len() as u64;
-    let shares = |mut a: u64, mut b: u64| {
-        while b > 0 {
-            (a, b) = (b, a % b);
-        }
-        a > 1
-    };
-    let step = (n * 3 / 8 + 1..).find(|&step| !shares(step, n)).unwrap();
-    let first = day.rem_euclid(goods.len() as i64) as u64 * daily as u64;
-    (first..first + daily as u64)
-        .map(|i| goods[(i % n * step % n) as usize])
-        .collect()
+    let turn = day.rem_euclid(goods.len() as i64) as usize;
+    let first = turn * daily % goods.len();
+    goods.iter().cycle().skip(first).take(daily).copied().collect()
 }
 
 pub enum Job {

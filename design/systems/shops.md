@@ -59,4 +59,5 @@ When what a kill or a level pays changes, work the prices out again by the same 
 ## Weak
 
 - A LifePotion for 1,000 heals any hero whole. From level 50 that is two kills, so nobody needs a potion between it and the cheapest.
+- A weapon look is seen only over its own kind of weapon, so who holds a blade cannot try a bow's.
 - Only the CaravanTrader has something new each day, and nobody hears of it who does not pass by.

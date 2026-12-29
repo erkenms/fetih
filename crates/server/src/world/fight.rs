@@ -798,29 +798,30 @@ impl World {
         }
     }
 
-    /// Hero `id`, whom `by` killed, drops some of the silver it carries, and one unbound thing if
-    /// its name wasn't white.
+    /// Hero `id`, whom `by` killed, drops some of the silver it carries, and with a red or black
+    /// name one unbound thing that nobody wears.
     fn despoil(&mut self, by: u32, id: u32, infamy: rules::pk::Infamy, now: f64) {
-        let q = &self.players[&id];
-        if q.hero.level < rules::pk::LOSES_FROM_LEVEL {
+        let q = self.players.get_mut(&id).unwrap();
+        if q.hero.level < rules::pk::LOSES_FROM_LEVEL || now < q.spared_until {
             return;
         }
+        q.spared_until = now + rules::pk::SPARED_MS;
         let (map, at) = (q.hero.map, q.cell());
         let lost = u64::from(q.hero.silver) * u64::from(rules::pk::silver_lost(infamy)) / 100;
         let mut dropped = Vec::new();
         if let Some(coins) = super::coins(lost as u32) {
             dropped.push((None, coins));
         }
-        if !infamy.innocent() {
+        if infamy.red() || infamy.black() {
             let bag = q.hero.bag.iter().enumerate();
             let loose: Vec<_> = bag
-                .filter_map(|(slot, stack)| Some((Some(slot), (*stack)?)))
-                .filter(|&(slot, stack)| {
-                    !rules::gear::is_bound(stack) && !slot.is_some_and(|slot| q.is_offered(slot))
-                })
+                .filter_map(|(slot, stack)| Some((slot, (*stack)?)))
+                .filter(|&(_, stack)| !rules::gear::is_bound(stack))
+                .filter(|&(_, [id, ..])| rules::gear::Gear::of(id).is_none())
                 .collect();
             if !loose.is_empty() {
-                dropped.push(loose[self.below(loose.len() as u32) as usize]);
+                let (slot, [id, _, blessing]) = loose[self.below(loose.len() as u32) as usize];
+                dropped.push((Some(slot), [id, 1, blessing]));
             }
         }
         let owner = self.players.get(&by).map(|p| p.hero.name.clone());
@@ -830,7 +831,11 @@ impl World {
             };
             let gone = self.edit_items(id, |hero| {
                 match slot {
-                    Some(slot) => hero.bag[slot] = None,
+                    Some(slot) => {
+                        hero.bag[slot] = hero.bag[slot]
+                            .filter(|&[_, n, _]| n > 1)
+                            .map(|[id, n, blessing]| [id, n - 1, blessing]);
+                    }
                     None => hero.silver -= stack[1],
                 }
                 true

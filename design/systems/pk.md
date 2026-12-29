@@ -25,10 +25,11 @@ Twin City and some other places are peaceful: nobody can be hurt there. The aren
 | Name of the dead | Drops of the silver it carries | And from its bag |
 |---|---|---|
 | White | 10% | nothing |
-| Blue, red | 20% | one unbound thing |
-| Black | 30% | one unbound thing |
+| Blue | 20% | nothing |
+| Red | 20% | one unbound thing that is not worn |
+| Black | 30% | the same |
 
-It lies where the hero fell. For 20 seconds only the killer may pick it up, then anyone. What is worn, what is bound and what lies in the warehouse is safe. A monster or a guard takes nothing, nor does a death in the arena, a room or the jail.
+It lies where the hero fell. For 20 seconds only the killer may pick it up, then anyone. Gear and looks, what is bound and what lies in the warehouse is safe. Who lost something loses nothing more for 10 minutes, so nobody is emptied at the place where it revives. A monster or a guard takes nothing, nor does a death in the arena, a room or the jail.
 
 ## Want
 
@@ -37,4 +38,3 @@ Danger on the road is part of what people remember. A long road with a full purs
 ## Weak
 
 - The shares were chosen, not measured: nobody has yet been robbed by a person. If the strong live from the weak, lower the 10% before anything else.
-- A stack in the bag falls whole, ten meteors as one.

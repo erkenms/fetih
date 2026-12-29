@@ -655,6 +655,8 @@ struct Player {
     said_until: f64,
     /// Its name is blue until then.
     crime_until: f64,
+    /// Until when it loses nothing if another kills it.
+    spared_until: f64,
     /// When it next loses PK points.
     pk_decay_at: f64,
 }
@@ -1545,6 +1547,7 @@ impl World {
             marry_candidates: Vec::new(),
             said_until: 0.0,
             crime_until: 0.0,
+            spared_until: 0.0,
             pk_decay_at: self.now() + rules::pk::DECAY_MS,
         };
         let own = &mut player.hero;
@@ -2454,6 +2457,9 @@ impl World {
             return false;
         }
         let rules = self.players[&leader].team_rules;
+        if is_coins(stack) {
+            return rules.silver;
+        }
         let items = &data::get().items;
         let (dragon_ball, meteor) = (items["dragon_ball"], items["meteor"]);
         rules.items && stack[0] != dragon_ball && stack[0] != meteor

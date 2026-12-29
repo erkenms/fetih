@@ -6021,7 +6021,7 @@ name = "KumAkıncısı"
 
 [samurai_legacy]
 name = "SamurayMirası"
-about = "Soylu Samuray'ın mirası sana hem yiğitlik hem de göz alıcı bir görünüm kazandıracak!"
+about = "Soylu bir samurayın, onu onuruyla giyecek olana bıraktığı miras."
 
 [dusk_romance]
 name = "GölgeliAşk"
@@ -6059,7 +6059,7 @@ name = "GösterişliGökmavisi"
 about = "Geleneksel Çin desenleri işlenmiş bu mavi giysi saray üslubunu yansıtır."
 [flame_robe]
 name = "AlevKaftanı"
-about = "Bu kırmızı kaftanı gizemli bir hava sarar. Giyersen seni mistik bir güç korur."
+about = "Rüzgâr esmese de alev gibi dalgalanan kırmızı bir kaftan."
 
 [charming_suit]
 name = "BüyüleyiciTakım"
@@ -6072,7 +6072,7 @@ name = "KarayipKorsanı"
 name = "ÖlümcülCazibe"
 [evernight]
 name = "SonsuzGece"
-about = "Cadılar Bayramı için özel bir giysi! Benzersiz tasarımı onu Cadılar Bayramı'nın en moda kostümü yapar!"
+about = "Bitmeyen bir gece için koyu renkli bir giysi."
 
 [punk_rocker]
 name = "PunkRocker"
@@ -6080,7 +6080,7 @@ about = "El yapımı bu giysi seni özel ve eşsiz kılar."
 
 [beach_suit]
 name = "PlajGiysisi"
-about = "Sınırlı üretim. Giydiğinde güzel denizin karşısında tatlı güneşin tadını çıkarır gibi olursun."
+about = "Giydiğinde güzel denizin karşısında tatlı güneşin tadını çıkarır gibi olursun."
 
 [evening_wear]
 name = "GeceGiysisi"
@@ -6126,8 +6126,8 @@ name = "MiaoKıyafeti"
 about = "Miao stili güzel bir giysi."
 
 [warlock_robe]
-name = "BüyücüKaftanı"
-about = "Gizemli aurası olan batı büyücüleri kaftanı. Üzerine giydiğinde mistik bir güç seni korur."
+name = "BatıBüyücüsüKaftanı"
+about = "Batı büyücülerinin giydiği kaftan."
 
 [mongolian_dress]
 name = "MoğolKıyafeti"
@@ -6178,7 +6178,7 @@ name = "AnkaElbisesi"
 about = "Bu mor elbiseye birçok güzel yeşim taşı işlenmiştir!"
 
 [swallow_robe]
-name = "KırlangıçKaftan"
+name = "KırlangıçGiysi"
 about = "Eski saray dans giysilerinin desenini taşıyan görkemli bir kıyafet!"
 
 [purple_celestial_2]
@@ -6230,11 +6230,11 @@ about = "Gök İmparatoru'nun Maymun Kral'a verdiği kaftan örnek alınarak yap
 
 [golden_storm]
 name = "AltınFırtına"
-about = "Sınırlı üretim. Yakışıklı Maymun Kral'ın deniz altı sarayında kargaşa çıkarırken elde ettiği giysidir."
+about = "Yakışıklı Maymun Kral'ın deniz altı sarayında kargaşa çıkarırken elde ettiği giysidir."
 
 [featered_robe]
 name = "TüylüKaftan"
-about = "Sınırlı eşya. Tavus Kuşu Tüyü ile süslenmiş bu giysi, cesaret ve gurur sembolüdür."
+about = "Tavus Kuşu Tüyü ile süslenmiş bu giysi, cesaret ve gurur sembolüdür."
 
 [beach_suit_2]
 name = "PlajKıyafeti"
@@ -6242,7 +6242,7 @@ about = "Kumsalda giy; güneşin ve güzel denizin tadını çıkar."
 
 [pure_punk]
 name = "SafPunk"
-about = "Sınırlı eşya. Bu giysi Hayır demeye cesaret edebilenler için hazırlanmıştır."
+about = "Bu giysi Hayır demeye cesaret edebilenler için hazırlanmıştır."
 
 [armorof_holy_light]
 name = "KutsalIşıkZırhı"
@@ -6266,7 +6266,7 @@ name = "KanaSusamış"
 about = "Giydiğinde zarafet, cazibe ve gizem hissedersin."
 [anniversary_suit_female]
 name = "YıldönümüKıyafeti(Kadın)"
-about = "Sınırlı üretim. 9. yıl dönümüne özel yapıldı."
+about = "9. yıl dönümüne özel yapıldı."
 
 [graceful_beauty]
 name = "NazlıGüzel"
@@ -6274,7 +6274,7 @@ about = "Bu giysi bir hanımın zarafetini bütünüyle sergiler."
 
 [anniversary_suit_female_2]
 name = "YıldönümüKıyafeti(Kadın)"
-about = "Sınırlı üretim. 9. yıl dönümüne özel yapıldı."
+about = "9. yıl dönümüne özel yapıldı."
 
 [sober_dark]
 name = "AğırbaşlıKaranlık"
@@ -6294,7 +6294,7 @@ about = "Göz alıcı bir peri elbisesi."
 
 [beach_suit_4]
 name = "PlajKıyafeti"
-about = "Sınırlı üretim. Giydiğinde güzel denizin ve tatlı güneşin tadını çıkarır gibi olursun."
+about = "Giydiğinde güzel denizin ve tatlı güneşin tadını çıkarır gibi olursun."
 
 [fairy_tale]
 name = "PeriMasalı"
@@ -6350,7 +6350,7 @@ about = "Bu giysi tekvando felsefesini anlatır: adaletin, özgürlüğün ve ay
 
 [beach_suit_5]
 name = "PlajKıyafeti"
-about = "Sınırlı üretim. Giydiğinde güzel denizin karşısında tatlı güneşin tadını çıkarır gibi olursun."
+about = "Giydiğinde güzel denizin karşısında tatlı güneşin tadını çıkarır gibi olursun."
 
 [delightof_speed_2]
 name = "HızınKeyfi"
@@ -6394,7 +6394,7 @@ about = "Eski çağın en büyük savaşçılarının, Sparta savunucularının 
 
 [beach_suit_6]
 name = "PlajKıyafeti"
-about = "Sınırlı üretim. Giydiğinde güzel denizin karşısında tatlı güneşin tadını çıkarır gibi olursun."
+about = "Giydiğinde güzel denizin karşısında tatlı güneşin tadını çıkarır gibi olursun."
 
 [holy_armor]
 name = "KutsalZırh"
@@ -6434,7 +6434,7 @@ about = "Koyu renkli, derli toplu bir üniforma."
 
 [dream_garment]
 name = "RüyaGiysisi"
-about = "Senin için özel tasarlandı. Oyunu arkadaşlarınla paylaştığın için teşekkürler."
+about = "Uyanmak istemediğin bir rüya kadar hafif bir giysi."
 
 [dancing_dress]
 name = "DansElbisesi"
@@ -6446,7 +6446,7 @@ about = "Kusursuz dikilmiş bu resmi takım, klasik siyahıyla giyenin zarafetin
 
 [featered_robe_2]
 name = "TüylüKaftan"
-about = "Sınırlı üretim. Tavus kuşu tüylerinden dokunan bu giysi cesaret ve gururu simgeler."
+about = "Tavus kuşu tüylerinden dokunan bu giysi cesaret ve gururu simgeler."
 
 [nobody_suit_2]
 name = "HiçkimseKıyafeti"
@@ -6458,7 +6458,7 @@ about = "Ailelerin yeraltı dünyası için kapıştığı yılları hatırlatı
 
 [pure_punk_2]
 name = "SafPunk"
-about = "Sınırlı üretim. HAYIR diyecek cesareti olanlar için."
+about = "HAYIR diyecek cesareti olanlar için."
 
 [fairy_tale_2]
 name = "PeriMasalı"
@@ -6544,7 +6544,7 @@ about = "Bu nadir giysi, antik peri masallarına göre ve en yumuşak kumaşlard
 
 [anniversary_suit_male]
 name = "YıldönümüKıyafeti(Erkek)"
-about = "Sınırlı üretim. 9. yıl dönümüne özel yapıldı."
+about = "9. yıl dönümüne özel yapıldı."
 
 [assassin_suit]
 name = "SuikastçıKıyafeti"
@@ -6552,7 +6552,7 @@ about = "Acımasız bir katile yaraşan havalı bir giysi."
 
 [anniversary_suit_male_2]
 name = "YıldönümüKıyafeti(Erkek)"
-about = "Sınırlı üretim. 9. yıl dönümüne özel yapıldı."
+about = "9. yıl dönümüne özel yapıldı."
 
 [beggars_rags]
 name = "DilenciPaçavrası"
@@ -6617,7 +6617,7 @@ about = "Okul günlerini hatırlatan ekose desenli, derli toplu bir kıyafet."
 
 [color_of_wind]
 name = "RüzgârınRengi"
-about = "Yıl dönümüne özel bir giysi. Her şey için teşekkürler."
+about = "Rüzgârın alacakaranlıktaki renklerini taşıyan ince bir kumaş."
 
 [cogsofthe_heart]
 name = "KalbinÇarkları"
