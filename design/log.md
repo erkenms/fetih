@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Glacier fights wait at the far end without spawn aggro
+
+On the compact glacier map, placing Hall 1 only 17 to 19 paces from `start` let fierce messengers and elites spot and attack an idle hero beside `TowerKeeper` within 8 to 15 seconds, while Hall 2 bled into Hall 1. Each glacier floor (61 to 70) is now a single arena at the far end of the ridge (`19,15` -> `46,40` descending, `44,45` -> `20,17` climbing, 27 to 28 paces away), and tower monster sight is capped at 16 so no pack wakes at the entrance.
+
+A scripted level 47 trojan in shop gear (no tree points or potions) stood idle for 15 seconds at the entrance of all ten glacier floors (61 to 70) at full 1110/1110 HP, cleared floor 61 in 6.0 seconds (73% life left) with a jump rejected while active and accepted (`42,40`) after winning, and beat `SnakemanKing` on floor 70 in 38.6 seconds (21% life left).
+
 ## 2026-12-29: Glacier floors 61 to 70 with no jumping
 
 Floors 61 to 70 alternate between climbing the glacier and descending from its summit. On slick ice, jumping gives way to running until the last enemy falls. Class dashes still work. The SnakemanKing waits at the summit on 70.
@@ -54,12 +60,9 @@ A scripted trojan cleared floor 41 twice. In the first run 11 deaths lit four ci
 
 A circle alone could be any marked blow. A fallen enemy that lights the ground now bears one flame while its fire threatens the hero. On 41 a scripted trojan jumped clear and saw it on the ratling inside the ring. It was harder to read in the pack. We did not check the twins.
 
-## 2026-12-29: No empty trip to Tiger Cave
-
-The Mount Officer used to send a hero across Phoenix Castle even after the last catch. He now gives the account’s remaining count and offers the way only if a bandit is left. A scripted hero with two left followed him to Tiger Cave. Another with none left could still trade a saddle for a +1 steed. We saw both languages but did not catch a bandit on this trip.
-
 ## Older
 
+- 2026-12-29: The Mount Officer gives the remaining bandit count and only sends a hero to Tiger Cave while a catch is left.
 - 2026-12-29: The kings on floors 10, 20 and 30 wait in the first hall, 32 to 36 steps from the entrance.
 - 2026-12-29: Floors 41 to 50 have distinct violet crypt routes with every fight 33 to 39 paces apart.
 - 2026-12-29: The goodbye puts an unclaimed promotion ahead of future ranks.
