@@ -174,9 +174,10 @@ impl Arena {
         }
     }
 
-    pub(super) fn solo_wins(&self, name: &str) -> u32 {
-        let record = self.records[Mode::Solo as usize].get(name);
-        record.map_or(0, |r| r.today_wins)
+    /// Hero `name`'s wins today, alone and in a team.
+    pub(super) fn wins(&self, name: &str) -> [u32; 2] {
+        [Mode::Solo, Mode::Team]
+            .map(|mode| (self.records[mode as usize].get(name)).map_or(0, |r| r.today_wins))
     }
 
     /// Everyone who has fought, best first; equal points by name.
@@ -636,7 +637,7 @@ impl World {
             }
         }
         self.save_arena(&ended);
-        self.tell_everyone(Down::ArenaWins(0));
+        self.tell_everyone(Down::ArenaWins([0; 2]));
     }
 
     fn save_arena(&mut self, rows: &[(Mode, String, Record)]) {
@@ -1003,9 +1004,6 @@ impl World {
                         points: r.points,
                         change: r.points as i32 - before as i32,
                     });
-                    if m.mode == Mode::Solo {
-                        p.tell(Down::ArenaWins(r.today_wins));
-                    }
                     if !counts {
                         p.notice("arena_friendly");
                     } else if honor > 0 {
@@ -1021,6 +1019,8 @@ impl World {
         self.save_arena(&changed);
         for id in honored {
             self.send_honor(id);
+            let p = &self.players[&id];
+            p.tell(Down::ArenaWins(self.arena.wins(&p.hero.name)));
         }
     }
 

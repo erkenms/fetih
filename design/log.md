@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: The last thing one sees is tomorrow
+
+- Whoever never opened the Quest window left without knowing what waits. Now it stands under "What would you like to do now?": the paid kills, "Tower floors 41 to 43", and what tomorrow's lesson asks. A hero below level 40 sees its next rank and what opens at 40. It names things to look forward to, not what was missed today.
+- The arena's row counts a team's wins too, for they pay honor of their own. "Go" is gone from the thieves' row while the hero is in the cave with one.
+- No sign marks a finished day: with six things in it few finish all, and each row has its tick.
+- This time the windows were seen. The client drew them in the cloud with empty models and grey buttons in place of the art, but true words and widths: the Quest window, the smith, the CaravanTrader with a tip and the question before buying, the ArenaGuard's looks and the goodbye, in English and Turkish. The smith's lines broke in two and are shorter now. So are the honor's.
+- What the art looks like around them nobody saw.
+
 ## 2026-12-29: A lesson a day
 
 - Subclasses grew by themselves, 1,000 points with each level, and stopped for good at the last one. Now levels give none. From level 70 a hero learns a lesson a day for 500 points: 3 kills in 5 seconds; 15 kills without a marked blow that hits; 15 without a healing potion; or 5 messengers. Each comes back every fourth day, and three wait.

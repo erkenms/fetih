@@ -2219,7 +2219,7 @@ pub struct Ui {
     /// The arena honor it can spend.
     pub(crate) honor: u32,
     pub(crate) thieves: u32,
-    pub(crate) arena_wins: u32,
+    pub(crate) arena_wins: [u32; 2],
     /// What a hero of a level hunts, for the Quest window.
     prey: Option<(u32, Option<quest::Prey>)>,
     /// Where the thief last showed, and when.
@@ -2583,7 +2583,7 @@ impl Ui {
             hunts: 0,
             honor: 0,
             thieves: 0,
-            arena_wins: 0,
+            arena_wins: [0; 2],
             prey: None,
             glint: None,
             shared: [false; QUICK],
@@ -3234,14 +3234,14 @@ impl Ui {
         self.layer(pen, "0-heart", Self::heart_window);
         self.layer(pen, "booth start", Self::booth_start_window);
         self.stack_windows(pen.f, windows);
-        self.layer(pen, "exit", Self::exit_window);
+        self.layer(pen, "exit", |ui, pen| ui.exit_window(pen, hero));
         self.layer(pen, "chooser", |ui, pen| ui.chooser(pen, &hero.skills));
         self.layer(pen, "bar chooser", |ui, pen| {
             ui.bar_chooser(pen, &hero.skills)
         });
     }
 
-    fn exit_window(&mut self, pen: &mut Pen) {
+    fn exit_window(&mut self, pen: &mut Pen, hero: &Hero) {
         if !self.exit {
             return;
         }
@@ -3263,6 +3263,19 @@ impl Ui {
             ("454-1671", "exit_resume", Vec2::new(64., 83.)),
         ] {
             self.pill_at(pen, key, center + offset, width, data::text(label));
+        }
+        let foot = at + Vec2::Y * (size.y + 2.0);
+        let lines = self.tomorrow(hero);
+        let height = 42.0 + lines.len() as f32 * 20.0;
+        pen.fill(foot, Vec2::new(size.x, height), [0.0, 0.0, 0.0, 0.6]);
+        let mut line = |text: &str, y: f32, color| {
+            let px = self.font.fit(text, size.x - 24.0, 14.0);
+            let x = ((size.x - self.font.width(text, px)) * 0.5).round();
+            pen.shaded(&self.font, text, foot + Vec2::new(x, y), 1.0, px, color);
+        };
+        line(data::text("tomorrow"), 10.0, [1., 0.78, 0.32, 1.]);
+        for (i, text) in lines.iter().enumerate() {
+            line(text, 32.0 + i as f32 * 20.0, WHITE);
         }
     }
 
@@ -7329,8 +7342,8 @@ impl Ui {
             };
             let honor = || {
                 let color = if self.honor >= item.honor { MSG_BODY } else { RED };
-                let line = data::text("tip_honor").replacen("%s", &data::number(item.honor), 1);
-                (line.replacen("%s", &data::number(self.honor), 1), color)
+                let line = data::text("tip_honor").replacen("%s", &data::number(self.honor), 1);
+                (line.replacen("%s", &data::number(item.honor), 1), color)
             };
             let cost = match item.honor {
                 0 => (item.price > 0).then(|| price(item.price)),

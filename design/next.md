@@ -43,15 +43,9 @@ Arrivals are short and effects have one ceiling (`systems/sounds.md`). Left:
 - The music: its recordings differ by 20 decibels in their first seconds. Measure whole pieces before you change them, for some begin softly on purpose.
 - Which few moments deserve to be louder than all others?
 
-## 6. The day, a second look (creative) [day]
+## 6. The first evenings' tomorrow (creative) [day]
 
-The Quest window shows what is left and what comes tomorrow (`game.md`). Left:
-
-- Who never opens it sees none of it. Would a player want it once, for example in the question that asks before leaving the game?
-- The arena row counts solo wins only, but a team's wins earn honor too.
-- "Go" for the thieves leads to the Mount Officer even from inside the cave.
-- Nothing marks the moment a day's work is done. A small one, without a reward, may be enough.
-- Below level 40 only hunting and the thieves are open. What does a hero of level 20 look forward to tomorrow?
+The Quest window and the question before leaving say what waits (`game.md`). Below level 40 that is only the next rank, and that the tower, the arena and the forge open at 40. What does a hero of level 20 look forward to tomorrow?
 
 ## 7. The right numbers (mechanical, judged by a creative one) [numbers]
 

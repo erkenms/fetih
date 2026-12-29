@@ -579,7 +579,7 @@ fn raises(hero: &Hero) -> NpcDialog {
     if raised.peek().is_none() {
         return dialog.text("forge_raised").understood();
     }
-    dialog = dialog.text("forge_which");
+    dialog = dialog.text("forge_price");
     for (option, line) in raised {
         dialog = dialog.option(option, line);
     }

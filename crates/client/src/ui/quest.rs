@@ -66,7 +66,8 @@ enum Count {
         now: u32,
         tomorrow: u32,
     },
-    Won(u32),
+    /// Alone, and in a team.
+    Won([u32; 2]),
 }
 
 /// What the day's lesson asks, and how many of its kills `hero` has made.
@@ -203,7 +204,7 @@ impl Ui {
         let meteors = waits(hero.forge.left, day::DAILY, day::MOST);
         let lessons = waits(hero.lessons.left, day::DAILY, day::MOST);
         let lesson = lesson(hero).unwrap_or_default();
-        let wins = Count::Won(self.arena_wins.min(arena::HONOR_WINS));
+        let wins = Count::Won(self.arena_wins);
         for (i, (thing, about, count, level)) in [
             ("hunt", prey, hunts, 0),
             ("tower", &floor, climbs, tower::FROM_LEVEL),
@@ -243,7 +244,11 @@ impl Ui {
                 }
                 Count::Won(wins) => {
                     let most = arena::HONOR_WINS;
-                    (format!("{wins} / {most}"), 12.0, wins == most)
+                    let [alone, team] = wins.map(|wins| format!("{} / {most}", wins.min(most)));
+                    let line = format!("{}: {team}", data::text("arena_team"));
+                    pen.text(&self.font, &line, row + Vec2::new(LEVEL_X, 19.0), PX, GREY);
+                    let line = format!("{}: {alone}", data::text("arena_solo"));
+                    (line, 3.0, wins.iter().all(|&wins| wins >= most))
                 }
             };
             let count_at = row + Vec2::new(LEVEL_X, y);
@@ -251,12 +256,52 @@ impl Ui {
             if over {
                 let tick = row + Vec2::new(ROW.x - SMALL.x / 2.0 - 10.0 - 8.0, 11.0);
                 Self::art(pen, "tick", tick, Vec2::splat(16.0));
-            } else {
+            } else if thing != "thieves" || !self.among_thieves() {
                 let go = row + size - Vec2::new(SMALL.x + 10.0, (DAY + SMALL.y) / 2.0);
                 let key = format!("quest-{thing}");
                 self.word_button(pen, &key, (go, SMALL), data::text("quest_go"), Look::Up);
             }
         }
+    }
+
+    /// Whether the hero is in a cave where a thief hides from it.
+    fn among_thieves(&self) -> bool {
+        let data = data::get();
+        let thief = |key: &str| data.monsters.get(key).is_some_and(|m| m.thief);
+        (data.spawns.iter()).any(|s| Some(s.map) == self.path.here() && thief(&s.monster))
+    }
+
+    /// What `hero` can look forward to when the player leaves the game.
+    pub(super) fn tomorrow(&self, hero: &Hero) -> Vec<String> {
+        use rules::{hunt, lesson, tower};
+        let number = |key, n: u32| data::text(key).replace("%s", &data::number(n));
+        let ranks = &data::get().promotions.ranks;
+        let next = ranks.iter().find(|rank| rank.level > hero.level);
+        let mut lines = Vec::new();
+        if hero.level < hunt::FROM_LEVEL {
+            lines.extend(next.map(|rank| number("tomorrow_rank", rank.level)));
+            lines.push(number("tomorrow_opens", tower::FROM_LEVEL));
+            return lines;
+        }
+        lines.push(number(
+            "tomorrow_kills",
+            (self.hunts + hunt::DAILY).min(hunt::MOST),
+        ));
+        let first = hero.tower.won + 1;
+        let left = (hero.tower.left + tower::DAILY).min(tower::MOST);
+        let last = (hero.tower.won + left).min(data::get().tower.len() as u32);
+        if first <= last {
+            let line = data::text("tomorrow_floors").replacen("%s", &first.to_string(), 1);
+            lines.push(line.replacen("%s", &last.to_string(), 1));
+        }
+        if hero.level < lesson::FROM_LEVEL {
+            lines.push(number("tomorrow_studies", lesson::FROM_LEVEL));
+        } else {
+            let lesson = lesson::Lesson::of(hero.lessons.day + 1);
+            let asks = data::text(&format!("lesson_{}", lesson.key()));
+            lines.push(format!("{}: {asks}", data::text("quest_lesson")));
+        }
+        lines
     }
 
     /// The way to a thing of the day.

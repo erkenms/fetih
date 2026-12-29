@@ -1629,8 +1629,8 @@ pub enum Down {
     Hunt(u32),
     /// How many more thieves the account can catch.
     Thieves(u32),
-    /// The hero's solo wins in the arena today.
-    ArenaWins(u32),
+    /// The hero's wins in the arena today, alone and in a team.
+    ArenaWins([u32; 2]),
     /// The honor the hero has left to spend.
     Honor(u32),
     /// The hero won a floor of the tower.
