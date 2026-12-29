@@ -160,9 +160,6 @@ fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>)
     let mut lock: Option<File> = None;
     let update = |lock: &mut Option<File>| -> Result<(), Problem> {
         stage(Stage::Checking);
-        if lock.is_none() {
-            *lock = Some(home.lock()?);
-        }
         let (sealed, manifest) = source.manifest()?;
         progress.begin(0);
         stage(Stage::Launcher);
@@ -179,6 +176,15 @@ fn work(shared: &Shared, todo: &Receiver<Action>, window: &EventLoopProxy<Told>)
         home.update(source, &sealed, &manifest, progress)
     };
     for job in todo {
+        if lock.is_none() {
+            match home.lock() {
+                Ok(file) => lock = Some(file),
+                Err(problem) => {
+                    stage(Stage::Failed(problem));
+                    continue;
+                }
+            }
+        }
         let done = match job {
             Action::Retry => update(&mut lock).map(|()| "launcher_ready"),
             Action::Repair => {
