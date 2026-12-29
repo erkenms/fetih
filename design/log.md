@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Dodge saves a hero from monsters too
+
+- The status window promised a chance to dodge, 29 places of the tree sell it, and no monster ever missed. It counted only for heroes' plain blows. So the light classes had bought nothing: near archer, ninja and monk the tree has dodge where trojan, pirate and warrior find life and defense. At level 40 good points made a trojan 3.2 times as strong and an archer, assassin or monk 1.5 to 1.7 times.
+- Now a monster's plain blow can miss, never a marked one or a guard's. With all points on dodge a hero could have reached 80% and more, and stood untouched among any number, so 60% is the most, against heroes too.
+- Scripts played the same fights before and after, at five levels. With points on strength, archer and monk end a hunt with 7 to 29% more life, the ninja with 13% more at best. Against an aide with six others the three won 43 of 48, before 36. The trojan is as before.
+
 ## 2026-12-29: Every kind's leader has the trick of its kind
 
 - Only bandits, ratlings and fire spirits had aides and elites that fight with a trick. From the ghosts to the bats the other eleven kinds were one kind in eleven skins: a leader was a plain monster with three lives. Now each shows the mark its king has, smaller: ghosts slow, snakes poison, apes throw, sand pulls, rocks break twice, birds blow you away, robbers net. Who meets the king later knows him already.

@@ -6,7 +6,7 @@ A camp should feel like a fight with a player: you read it, you move, you choose
 
 ## Now
 
-They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. Only marked blows can be dodged. Every messenger has its lightning, every aide, elite, boss and king has marked blows of its kind.
+They walk up and strike, and the blow lands 280 ms after it starts, so nobody can step out of it; a hero's dodge may let it miss. Marked blows can be stepped out of, and only so. Every messenger has its lightning, every aide, elite, boss and king has marked blows of its kind.
 
 - **Marked blows** can be given to any kind in `data/monsters.toml`, as a circle, ring, line or fan, that also stuns, slows, pushes, pulls or poisons, once or some times in the same place. "Two kinds of blow" and "Keep it fair" below hold for all of them. The monster stands still until its blow has struck. Kill, stun or throw it first, and the blow is called off.
 - A mark is darkened ground with a rim like embers. A wave runs out in it from its source and reaches the rim when the blow strikes; then the ground flares and dust rises, or lightning falls. One that strikes again sends its wave again. Its rim shows weakly over all that stands on it, so a tree can't hide it.
@@ -59,7 +59,7 @@ They walk up and strike, and the blow lands 280 ms after it starts, so nobody ca
 
 ### Two kinds of blow
 
-- **Plain blows** always land and hurt little. They press you.
+- **Plain blows** hurt little and nobody steps out of them. They press you.
 - **Marked blows** are shown on the ground first, then strike what stands there. They hurt much, or they hold, push or slow. **Everybody can dodge them.**
 
 A good marked blow:

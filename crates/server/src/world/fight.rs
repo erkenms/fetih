@@ -1013,6 +1013,16 @@ impl World {
         self.players[&id].fight.status.luck.on(now) && self.below(100) < LUCK
     }
 
+    /// Whether hero `id`, whose chance is `dodge` in 100, dodges a blow from `from`.
+    fn dodges(&mut self, id: u32, from: IVec2, dodge: u32) -> bool {
+        let dodges = dodge > 0 && self.below(100) < dodge;
+        if dodges {
+            let facing = geo::facing(self.players[&id].cell(), from);
+            self.tell_near(id, Down::Dodged { id, facing });
+        }
+        dodges
+    }
+
     /// Whether Lucky Time takes away a blow from `from` on hero `id`.
     fn luck_spares(&mut self, id: u32, from: Option<IVec2>, now: f64) -> bool {
         let spares = self.lucky(id, now);
@@ -2539,15 +2549,8 @@ impl World {
         }
         if let Target::Hero(q) = target {
             let accuracy = (100 + self.players[&by].gift(data::Gift::Accuracy)).max(1) as u32;
-            let dodge = self.players[&q].stats().dodge.min(100) * 100 / accuracy.max(100);
-            if dodge > 0 && self.below(100) < dodge {
-                self.tell_near(
-                    q,
-                    Down::Dodged {
-                        id: q,
-                        facing: geo::facing(self.players[&q].cell(), from),
-                    },
-                );
+            let dodge = self.players[&q].stats().dodge * 100 / accuracy.max(100);
+            if self.dodges(q, from, dodge) {
                 return false;
             }
         }
@@ -2709,8 +2712,12 @@ impl World {
         if !p.hurtable(now) || !marked && p.fight.status.flying(now) && !kind.shoots() {
             return false;
         }
-        let defense = p.stats().defense;
+        let (defense, dodge) = (p.stats().defense, p.stats().dodge);
         let by = Target::Monster(monster);
+        // A mark is stepped out of, not dodged by luck; nobody slips past a guard.
+        if !marked && !kind.guard && self.dodges(id, cell, dodge) {
+            return false;
+        }
         if self.walled(by, cell, id)
             || self.luck_spares(id, Some(cell), now)
             || self.parried(id, marked, now)

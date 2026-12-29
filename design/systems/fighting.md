@@ -16,7 +16,7 @@ What a hero does. For monsters, see `monsters.md`.
 
 **A spell** is magic attack plus the skill's own number. A critical one does 2 times. Magic defense works like defense.
 
-**Dodge** is a percent chance that a blow misses a hero. Monsters never dodge.
+**Dodge** is a percent chance, 60 at most, that a plain blow misses a hero, from a monster too. Skills, spells, marked blows and guards always hit. Monsters never dodge. Boots give up to 14%; the rest is in the tree, thickest near archer, ninja and monk, where life and defense are thin.
 
 **Holds.** After a skill has held a hero, no other can for 3 seconds.
 
