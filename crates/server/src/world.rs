@@ -1052,7 +1052,7 @@ impl World {
                     }
                 }
                 Err(RecvTimeoutError::Timeout) => {}
-                Err(RecvTimeoutError::Disconnected) => return Ok(()),
+                Err(RecvTimeoutError::Disconnected) => break,
             }
             self.land_due(self.now());
             if Instant::now() >= next_tick {
@@ -1082,8 +1082,7 @@ impl World {
                     let end = *self.closes.get_or_insert(now + CLOSES_MS);
                     let alone = !self.players.values().any(Player::online);
                     if alone || now >= end || crate::AT_ONCE.load(Ordering::Relaxed) {
-                        self.save_all();
-                        return Ok(());
+                        break;
                     }
                     let left = ((end - now) / 1000.0).ceil() as u32;
                     if left < told && (left <= 5 || [10, 30, 60].contains(&left)) {
@@ -1100,6 +1099,8 @@ impl World {
                 .filter_map(Player::out)
                 .for_each(Outbox::flush);
         }
+        self.save_all();
+        Ok(())
     }
 
     /// What an account may do can change while its heroes play: the banned go at once.
