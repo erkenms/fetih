@@ -542,7 +542,7 @@ impl Db {
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
                     subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day, market_from,
                     tower, tower_left, tower_day, tower_at, honor_spent,
-                    forge_left, forge_day, lessons_left, lessons_day
+                    forge_left, forge_day, lessons_left, lessons_day, horses
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -589,6 +589,7 @@ impl Db {
                             day: r.get(38)?,
                         },
                         market_from: net::MapId::by_key(&r.get::<_, String>(29)?),
+                        horses: r.get(39)?,
                         died_at: r.get(10)?,
                         shackled_until: r.get(11)?,
                         protected_until: r.get(12)?,
@@ -739,7 +740,7 @@ impl Db {
                 pk_points = ?14, pk_mode = ?15, alt_on = ?16, subclasses = ?17,
                 study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25, market_from = ?27,
                 tower = ?28, tower_left = ?29, tower_day = ?30, tower_at = ?31, honor_spent = ?32,
-                forge_left = ?33, forge_day = ?34, lessons_left = ?35, lessons_day = ?36 WHERE name = ?1",
+                forge_left = ?33, forge_day = ?34, lessons_left = ?35, lessons_day = ?36, horses = ?37 WHERE name = ?1",
         )?;
         update.execute(params![
             hero.name,
@@ -777,7 +778,8 @@ impl Db {
             hero.forge.left,
             hero.forge.day,
             hero.lessons.left,
-            hero.lessons.day
+            hero.lessons.day,
+            hero.horses
         ])?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {

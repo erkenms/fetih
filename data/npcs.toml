@@ -11,6 +11,7 @@
 # - `love_stone`, marries eligible couples and divorces for 3 Meteors;
 # - `sells`, a stock in shops.toml (a shop has no face), all of it or `daily` things each day;
 # - `saddles`, gives a steed for a saddle and leads heroes to the thieves;
+# - `horses`, gives a riding crop for the horses that broke out;
 # - `tower`, takes heroes into the tower (tower.toml);
 # - `promotes`, the class whose heroes it raises in rank (`promotions.toml`);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
@@ -634,7 +635,7 @@ look = 632
 map = "twin_city"
 at = [259, 284]
 dir = 1
-sells = "steeds"
+horses = true
 
 [mount_trainer_zebra]
 look = 633

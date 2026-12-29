@@ -2,6 +2,16 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: A rope, six rounds and a finisher
+
+The owner found the thief joyless, the crop a purchase, Cyclone empty and the pirate's pistol absurd at arm's length.
+
+- One rope now catches thieves and the MountTrainer's five horses, and earns the riding crop: `systems/steeds.md`. From Conquer's own HuntingRope, Black Desert's horse taming (throw when it stops, then hold on) and the hooks of League of Legends.
+- The pirate cuts near and shoots far, six rounds and a reload, as Jhin in League of Legends. Three kegs may stand and set each other off, as Gangplank's.
+- DeathBlow takes Cyclone's place: a leap that kills the wounded and is ready again when it does, as Execute in World of Warcraft and Darius's ultimate.
+
+Scripted heroes caught thieves in 7 to 15 seconds. Two kegs went off a quarter second apart. DeathBlow killed four in a row. No person has played any of it.
+
 ## 2026-12-29: Monsters leave gear
 
 Hunting gave silver, experience and a rare meteor, and never a thing to look at. Now a monster can leave a refined, unique, elite or super piece of its own level, for any class, and a king always leaves one. `systems/gear.md` has the chances. We saw them fall with the chances raised for the test; how it feels over a real day is not known.
@@ -56,14 +66,9 @@ Two server bugs skewed assassin damage: `BladeFlurry` never applied its 50% play
 
 In live two-client checks against a level 139 Warrior dummy, `BladeFlurry` dropped from 319 to 16 damage (shield block on 50% share), `BlisteringWave` from 143 to 94, `DaggerStorm` dealt 185 across 4 pulses, and `MortalWound` kept 112 against heroes while striking `TrainingBandit` at 230%. We verified tooltips in both languages and hunting in Twin City; we did not re-run the full 9-class shop-gear duel matrix across levels 40, 70 and 120.
 
-## 2026-12-29: Music on every map, leveled across whole pieces
-
-Twenty maps had boxed music areas that left 36 portals, landings and keepers (including every Job and Subclass master) in silence and restarted the same track mid-song whenever a hero crossed between rectangles; 22 maps — including all tower floors — had no music at all. Every map now carries a map-wide music fallback (with Twin City still separating its walls from its fields), tower mazes and burning crypts play `DeadorHealth` and blue ice crypts and the glacier play `Snow`. All twelve music pieces were measured across their full length with EBU R 128 and leveled to -23 LUFS at full slider (8 dB under the effects ceiling), preserving quiet openings while removing the 7 dB gap between the title, weddings and Bird Island.
-
-We audited every map, portal, landing, revive and keeper in `data/maps.toml` and verified live client entry into Twin City, Job Center, Ape City's portal and tower floors 1, 31 and 51. Headless runs have no audio device, so loudness was verified by EBU R 128 measurements rather than by ear.
-
 ## Older
 
+- 2026-12-29: Music on every map, leveled across whole pieces.
 - 2026-12-29: A pirate's Q thrusts with the rapier up close.
 - 2026-12-29: Dark red crypts and closing rims for floors 51 to 60.
 - 2026-12-29: Complete shield stock across city armorers.

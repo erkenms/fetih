@@ -194,7 +194,9 @@ const DRAIN_MS: f32 = 1200.0;
 impl Monster {
     pub fn new(vfs: &Vfs, db: &RoleDb, world: &World, kind: &Kind, cell: IVec2) -> Result<Self> {
         let look = Look::monster(kind.look);
-        let mut model = if kind.npc {
+        let mut model = if kind.steed {
+            Model::steed(vfs, db, kind.look)?
+        } else if kind.npc {
             Model::npc(vfs, db, kind.look)?
         } else {
             Model::load(vfs, db, &look)?

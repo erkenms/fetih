@@ -46,6 +46,9 @@ mod tree;
 mod view;
 pub use view::PeerEquipView;
 
+/// The original's hunting rope.
+const ROPE: &str = "data/itemminicon/711333.dds";
+
 pub const BAG: usize = net::BAG_SLOTS;
 const COLUMNS: usize = rules::gear::BAG_COLUMNS;
 const ROWS_BAG: usize = rules::gear::BAG_ROWS;
@@ -2236,6 +2239,8 @@ pub struct Ui {
     pub(crate) hero_icon: Option<String>,
     dialog_bubble: Vec<String>,
     arrow_icon: Option<String>,
+    /// Whether Q throws a rope.
+    pub rope: bool,
     /// The rounds in a pistol, if the hero shoots one.
     pub rounds: Option<u32>,
     /// The status cards shown, and the pictures in `ani/effect.ani`.
@@ -2608,6 +2613,7 @@ impl Ui {
             hero_icon: first(ani("ani/MiniMap.Ani").remove("hero")),
             dialog_bubble: common.remove("dialog").unwrap_or_default(),
             arrow_icon: first(common.remove("noarrow")),
+            rope: false,
             rounds: None,
             cards: Vec::new(),
             lucky_rest: 0.0,
@@ -3986,8 +3992,10 @@ impl Ui {
         for k in 0..QUICK {
             let at = row + Vec2::new(Grip::STEP + k as f32 * MENU_STEP, 0.0);
             pen.picture(kit::EMPTY_BUTTON, at, kit::BUTTON);
-            if let Some(id) = self.quick[k] {
-                let well = (at + SKILL_WELL.0, SKILL_WELL.1);
+            let well = (at + SKILL_WELL.0, SKILL_WELL.1);
+            if self.rope && k == 0 {
+                pen.picture(ROPE, well.0, well.1);
+            } else if let Some(id) = self.quick[k] {
                 let form = crate::skill::form(id, self.inv.epic);
                 self.spell_art(pen, form, well.0, well.1, SPELL_ICON);
                 self.cast_look(pen, id, well, COOL_PX);
@@ -3996,7 +4004,7 @@ impl Ui {
                 let middle = at + SKILL_WELL.0 + SKILL_WELL.1 / 2.0;
                 self.heading(pen, "+", middle, (SKILL_WELL.1.x, 26.0), kit::BRASS);
             }
-            if self.shared[k] {
+            if self.shared[k] && !(self.rope && k == 0) {
                 // More to choose from.
                 let tip = at + SKILL_WELL.0 + Vec2::new(SKILL_WELL.1.x - 8.0, 3.0);
                 for (grow, color) in [(1.5, kit::KEY_CAP), (0.0, kit::BRASS)] {

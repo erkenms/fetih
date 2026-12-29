@@ -527,6 +527,19 @@ impl Model {
         })
     }
 
+    /// Steed `id` with nobody on it.
+    pub fn steed(vfs: &Vfs, db: &RoleDb, id: u32) -> Result<Self> {
+        let mut steed = Self {
+            look: Look {
+                body: 3,
+                ..Look::default()
+            },
+            ..Self::default()
+        };
+        steed.set_mount(vfs, db, Some(rules::gear::steed_mount_id(id)));
+        Ok(steed)
+    }
+
     pub fn look_key(&self) -> Look {
         self.look
     }

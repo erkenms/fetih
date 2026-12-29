@@ -11,9 +11,9 @@
 - Found a guild with a friend. Is it easy to find how to invite? And is 10% of the silver you carry a fair price for being killed?
 - **Before opening, only you can:** order the better server (GitHub issue 88), set Cloudflare's limits (89), install with the launcher on a clean Mac and a clean Windows computer (90), and say whether e-mail addresses are confirmed (95).
 - When the game is published, look once for heroes that have a name like the team's already: they keep it.
-- Play the thief in Tiger Cave a few times (the Mount Officer in Phoenix Castle leads there). Is it fun? Only a person can say, and the two other caves wait for it.
+- Play the rope: the MountTrainer's horses (Twin City, 259 284, with no crop) and the thief in Tiger Cave. Is the throw fun on the tenth try? The two other caves wait for it.
 - At the next release, push the assets and tick the pack: Pray's green ring (`halo_mu_cyc/3.dds`) is new in it.
-- Play a pirate and a trojan for ten minutes each, with sound, and use a few city scrolls. Is anything too quiet now? Agents measured it and cannot hear it.
+- Play a pirate and a trojan for ten minutes each, with sound: his six rounds and chains of kegs, and DeathBlow. Is anything too quiet or too strong?
 
 ## Before opening
 

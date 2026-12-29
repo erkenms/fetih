@@ -24,7 +24,6 @@ pharmacy = [
     "maroon_steed",
     "white_steed",
     "black_steed",
-    "riding_crop",
 ]
 
 # The three breeding starts from, and the four no breeding of those gives.
@@ -36,7 +35,6 @@ steeds = [
     "amber_steed",
     "crystal_steed",
     "spitfire",
-    "riding_crop",
 ]
 
 twin_city_weapons = [

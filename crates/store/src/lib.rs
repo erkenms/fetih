@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 25;
+const SCHEMA: i64 = 26;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -56,6 +56,7 @@ const STEPS: &[&str] = &[
     "UPDATE hero SET
         tree = trim(replace(',' || tree, ',cyclone:', ',death_blow:'), ','),
         skills = trim(replace(',' || skills, ',1110:', ',31021:'), ',')",
+    "ALTER TABLE hero ADD COLUMN horses INTEGER NOT NULL DEFAULT 0",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -206,7 +207,9 @@ CREATE TABLE hero (
     forge_left INTEGER NOT NULL DEFAULT 0,
     forge_day INTEGER NOT NULL DEFAULT 0,
     lessons_left INTEGER NOT NULL DEFAULT 0,
-    lessons_day INTEGER NOT NULL DEFAULT 0
+    lessons_day INTEGER NOT NULL DEFAULT 0,
+    -- One more than the horses it brought back to the trainer; 0 if it isn't after them.
+    horses INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE item (
     hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,

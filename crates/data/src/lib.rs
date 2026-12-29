@@ -310,8 +310,11 @@ pub struct Monster {
     /// Hunts monsters and flashing heroes, and keeps a post: stands at it, or with a spread,
     /// patrols it.
     pub guard: bool,
-    /// Hides from the one hero it is there for and runs from it; three hits take its saddle.
+    /// Hides from the one hero it is there for and runs from it, until a rope holds it for its
+    /// life, in tenths of a second.
     pub thief: bool,
+    /// Its `look` is a steed's.
+    pub steed: bool,
     /// Strikes with lightning, each bolt sending a monster near it after the hero.
     pub messenger: bool,
     /// Whose aide it is: that king comes when enough of them have fallen.
@@ -550,6 +553,8 @@ pub enum Job {
     Promotes(String),
     /// Gives a steed for a saddle, and leads heroes to the thieves.
     Saddles,
+    /// Wants its horses back, for a riding crop.
+    Horses,
     /// Takes heroes into the tower.
     Tower,
     /// Makes gear finer for meteors, and raises its level.
@@ -2077,6 +2082,8 @@ struct RawMonster {
     #[serde(default)]
     thief: bool,
     #[serde(default)]
+    steed: bool,
+    #[serde(default)]
     messenger: bool,
     king: Option<String>,
     size: u32,
@@ -2135,6 +2142,8 @@ struct RawNpc {
     breeds: bool,
     #[serde(default)]
     saddles: bool,
+    #[serde(default)]
+    horses: bool,
     #[serde(default)]
     tower: bool,
     #[serde(default)]
@@ -2404,6 +2413,7 @@ fn load(lang: Lang) -> Result<Data, String> {
                 passive: m.passive,
                 guard: m.guard,
                 thief: m.thief,
+                steed: m.steed,
                 messenger: m.messenger,
                 twins: false,
                 king: m.king,
@@ -2540,6 +2550,9 @@ fn load(lang: Lang) -> Result<Data, String> {
         }
         if n.saddles {
             jobs.push(Job::Saddles);
+        }
+        if n.horses {
+            jobs.push(Job::Horses);
         }
         if n.tower {
             jobs.push(Job::Tower);

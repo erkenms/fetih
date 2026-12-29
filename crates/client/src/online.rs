@@ -1716,6 +1716,25 @@ impl Game {
             Down::Glint(cell) => {
                 self.ui.glint = Some((self.world.cell_to_world(cell.into()), now));
             }
+            Down::Rope { by, at } => {
+                let Some(from) = self.peer(by).map(|p| p.hero.pos) else {
+                    return;
+                };
+                let at = self.world.point_at(at.into());
+                if let Some(p) = self.online.peer_mut(by) {
+                    let (hero, model) = (&mut p.hero, &mut p.model);
+                    hero.cast(
+                        now,
+                        at,
+                        crate::ROPE_ACTION,
+                        rules::saddle::ROPE_THROW_MS,
+                        &self.db,
+                        model,
+                    );
+                }
+                self.rope_leaves(by, from, at, now);
+            }
+            Down::Roped(held) => self.roped(held, now),
             Down::Hunt(left) => {
                 let falls = left < self.hunts;
                 (self.hunts, self.ui.hunts) = (left, left);

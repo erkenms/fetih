@@ -19,7 +19,8 @@ pub fn next_grade(id: u32) -> Option<(u32, u32)> {
         6..=8 => id + 1,
         _ => return None,
     };
-    let known = can_bless(id) && data::get().item(next).is_some();
+    let crop = Gear::of(id) == Some(Gear::Crop);
+    let known = (can_bless(id) || crop) && data::get().item(next).is_some();
     known.then(|| (next, METEORS[(next % 10 - 6) as usize]))
 }
 

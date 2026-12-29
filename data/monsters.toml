@@ -144,10 +144,22 @@ reach = 1
 sight = 18
 temper = "fierce"
 
+[wild_horse]
+look = 300000
+level = 1
+life = 28
+thief = true
+steed = true
+size = 100
+attack = [0, 0]
+reach = 1
+sight = 9
+temper = "meek"
+
 [saddle_bandit]
 look = 201
 level = 1
-life = 3
+life = 45
 thief = true
 size = 100
 attack = [20, 25]

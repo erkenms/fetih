@@ -140,6 +140,20 @@ fn stack(id: u32, amount: u32) -> Stack {
 }
 
 /// What a skill left on the ground.
+/// How a hero throws a rope, and how long a missed one takes to come back.
+const ROPE_ACTION: u32 = 401;
+const ROPE_BACK_MS: f64 = 260.0;
+
+struct Rope {
+    by: u32,
+    /// The way it was thrown, in cells.
+    way: Vec2,
+    from: Vec2,
+    since: f64,
+    /// The monster it holds.
+    holds: Option<u32>,
+}
+
 struct Placed {
     id: u32,
     by: u32,
@@ -186,6 +200,7 @@ struct PendingStrike {
     range: i32,
 }
 
+use rules::saddle::{ROPE_CELL_MS, ROPE_EVERY_MS, ROPE_HOLDS, ROPE_REACH, ROPE_THROW_MS};
 use rules::status::Ult;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -750,6 +765,7 @@ struct Game {
     cylinder: rules::gear::Cylinder,
     /// The keg the hero was told to shoot.
     keg_shot: Option<u32>,
+    ropes: Vec<Rope>,
     pickup: Option<u32>,
     /// What the pick-up key last went for.
     picked: Option<u32>,
@@ -1142,6 +1158,7 @@ impl Game {
             ground_names: Vec::new(),
             cylinder: Default::default(),
             keg_shot: None,
+            ropes: Vec::new(),
             pickup: None,
             picked: None,
             pending_booth: None,
@@ -1478,6 +1495,12 @@ impl Game {
                 self.send_synced(net::Up::NpcTalk(self.online.npcs[booth].id));
                 return true;
             }
+        }
+        if let Some(Unit::Monster(i)) = unit
+            && self.monsters[i].kind.thief
+        {
+            self.throw_rope(p, now);
+            return true;
         }
         if let Some(Unit::Npc(i)) = unit {
             let n = &mut self.online.npcs[i];
@@ -3720,6 +3743,109 @@ impl Game {
         }
     }
 
+    /// The thief or horse that is there for the hero, in sight.
+    fn quarry(&self) -> Option<usize> {
+        (self.monsters.iter()).position(|m| m.kind.thief && m.alive())
+    }
+
+    /// Throws the rope toward `p`.
+    fn throw_rope(&mut self, p: Vec2, now: f64) -> bool {
+        let held = self.ropes.iter().any(|r| r.holds.is_some());
+        if held || self.hero.dead() || self.hero.airborne() || self.status.held(now) {
+            return false;
+        }
+        if now < self.next_cast {
+            return false;
+        }
+        self.leave_be();
+        self.next_cast = now + ROPE_EVERY_MS;
+        self.send_synced(net::Up::Rope(self.world.cell_at(p).to_array()));
+        let (db, model) = (&self.db, &mut self.model);
+        self.hero
+            .cast(now, p, ROPE_ACTION, ROPE_THROW_MS, db, model);
+        self.rope_leaves(self.online.id, self.hero.pos, p, now);
+        true
+    }
+
+    fn rope_leaves(&mut self, by: u32, from: Vec2, at: Vec2, now: f64) {
+        let way = (self.world.cell_at(at) - self.world.cell_at(from)).normalize_or_zero();
+        self.ropes.retain(|r| r.by != by);
+        self.ropes.push(Rope {
+            by,
+            way,
+            from,
+            since: now + ROPE_THROW_MS,
+            holds: None,
+        });
+        self.sound.play(&self.vfs, "sound/handcasting.wav");
+    }
+
+    /// The hero's rope takes hold of a monster, or lets go.
+    fn roped(&mut self, held: Option<u32>, now: f64) {
+        let me = self.online.id;
+        match held {
+            Some(_) => {
+                if let Some(rope) = self.ropes.iter_mut().find(|r| r.by == me) {
+                    rope.holds = held;
+                }
+                self.sound.play(&self.vfs, "sound/dropequip.wav");
+            }
+            None => self.ropes.retain(|r| r.by != me || now < r.since),
+        }
+    }
+
+    /// Ropes in the air, and the one that holds: taut when its end is far off.
+    fn rope_lines(&self, now: f64) -> Vec<Vec<Vec2>> {
+        const HAND: Vec2 = Vec2::new(0.0, -62.0);
+        const PARTS: usize = 14;
+        let mut lines = Vec::new();
+        for rope in &self.ropes {
+            let hero = if rope.by == self.online.id {
+                &self.hero
+            } else if let Some(p) = self.peer(rope.by) {
+                &p.hero
+            } else {
+                continue;
+            };
+            let hand = hero.pos + HAND;
+            let held = rope.holds.and_then(|id| {
+                let m = self.monsters.iter().find(|m| m.id == id)?;
+                Some(m.pos - Vec2::Y * m.height() * 0.6)
+            });
+            let age = now - rope.since;
+            if held.is_none() && age < 0.0 {
+                continue;
+            }
+            let (end, sag, wide) = match held {
+                Some(end) => {
+                    let far = (end - hand).length() / (ROPE_HOLDS as f32 * 45.0);
+                    (end, 34.0 * (1.0 - far).max(0.0), 13.0)
+                }
+                None => {
+                    let out = f64::from(ROPE_REACH) * ROPE_CELL_MS;
+                    let back = ((age - out) / ROPE_BACK_MS).clamp(0.0, 1.0) as f32;
+                    if back >= 1.0 {
+                        continue;
+                    }
+                    let gone = (age / ROPE_CELL_MS).min(ROPE_REACH.into()) as f32;
+                    let from = self.world.cell_at(rope.from);
+                    let tip = self.world.point_at(from + rope.way * gone) - Vec2::Y * 30.0;
+                    (tip.lerp(hand, back), 10.0 + 40.0 * back, 26.0)
+                }
+            };
+            let line = (0..=PARTS).map(|k| {
+                let t = k as f32 / PARTS as f32;
+                hand.lerp(end, t) + Vec2::Y * sag * 4.0 * t * (1.0 - t)
+            });
+            let noose = (0..=PARTS * 2).map(|k| {
+                let turn = k as f32 / (PARTS * 2) as f32 * std::f32::consts::TAU;
+                end + Vec2::new(turn.cos(), turn.sin() * 0.5) * wide
+            });
+            lines.extend([line.collect(), noose.collect()]);
+        }
+        lines
+    }
+
     /// Fires at the keg it was told to, as soon as it can.
     fn shoot_keg(&mut self, now: f64) {
         let Some(id) = self.keg_shot else { return };
@@ -3881,12 +4007,8 @@ impl Game {
         if self.ui.rounds.is_some() {
             range = range.max(rules::gear::PISTOL_RANGE + gifts.reach());
         }
-        if let Some(Target::Monster(i)) = self.attack_target()
-            && self.monsters[i].kind.thief
-        {
-            range = range.min(rules::saddle::DODGES - 2);
-        }
         self.shoot_keg(now);
+        self.ui.rope = self.quarry().is_some();
         let mut chase = None;
         let mut onward = None;
         if let Some((id, aim)) = self.spell {
@@ -4116,6 +4238,8 @@ impl Game {
         self.ghosts.retain(|&(_, at)| now - at < 650.0);
         self.strike_marks(now);
         self.puffs.retain(|&(.., at)| now - at < 2000.0);
+        self.ropes
+            .retain(|r| r.holds.is_some() || now - r.since < 1000.0);
         self.combo_images
             .retain(|(_, _, at, life, _)| now < at + life);
         self.refresh_shadow(now);
@@ -4674,6 +4798,7 @@ impl Game {
                 };
                 Some((self.aim_point(Aim::Role(target))?, size, since))
             });
+        let ropes = self.rope_lines(now);
         let f = &mut self.frame;
         f.clear();
         f.depth_origin = gfx::ground_depth((view_min + view_max) / 2.0, 0.0);
@@ -5884,6 +6009,7 @@ impl Game {
         if !editing {
             reach::marks(gfx, f, &self.world, &self.marks, true, now);
         }
+        draw_ropes(f, &ropes);
         if !self.dust.is_empty() {
             ensure_dust_texture(gfx);
             // On sand its brown would look like stains.
@@ -7199,6 +7325,9 @@ impl Game {
             Sit => return self.perform_action(LandingAction::Gesture(hero::SIT), now),
             Attack => return self.perform_action(LandingAction::Attack, now),
             PickUp => return self.pick_up_nearest(now),
+            Skill(0) if self.ui.rope => {
+                return mouse.is_some_and(|p| self.throw_rope(p, now));
+            }
             Skill(k) => {
                 let (Some(id), Some(p)) = (self.ui.quick[k], mouse) else {
                     return false;
@@ -7493,6 +7622,24 @@ fn draw_status(
     ] {
         if active {
             db.draw(vfs, gfx, f, name, at, Some(depth), now);
+        }
+    }
+}
+
+fn draw_ropes(f: &mut Frame, lines: &[Vec<Vec2>]) {
+    for (thick, color) in [
+        (2.6, [0.12, 0.07, 0.03, 0.9]),
+        (1.4, [0.62, 0.45, 0.24, 1.0]),
+    ] {
+        for pair in lines.iter().flat_map(|line| line.windows(2)) {
+            let side = (pair[1] - pair[0]).perp().normalize_or_zero() * thick;
+            let ends = [
+                pair[0] - side,
+                pair[1] - side,
+                pair[1] + side,
+                pair[0] + side,
+            ];
+            f.quad_points("white", ends, kit::WHOLE, color);
         }
     }
 }
@@ -9110,6 +9257,34 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                     game.spell = None;
                     game.target = game.nearest_monster();
                 }
+                // For so long after the thief or horse in sight, with the rope.
+                "rope" => {
+                    let since = *fight_since.get_or_insert(now);
+                    let caught = game.quarry().is_none() && now - since > 3000.0;
+                    if now - since > text.parse()? || caught {
+                        println!("roped for {:.1} s, caught {caught}", (now - since) / 1000.0);
+                        fight_since = None;
+                        continue;
+                    }
+                    if let Some(i) = game.quarry() {
+                        let m = &game.monsters[i];
+                        let (cell, at) = (m.cell, m.pos);
+                        let far = (cell - game.hero.cell).abs().max_element();
+                        let held = game.ropes.iter().any(|r| r.holds.is_some());
+                        if held || far > 8 {
+                            if !game.hero.is_moving() {
+                                game.hero.walk_to(&game.world, cell);
+                            }
+                        } else {
+                            let to = game.world.cell_to_world(cell);
+                            let way = to - at;
+                            let ahead = way.clamp_length_max(150.0);
+                            game.throw_rope(at + ahead, now);
+                        }
+                    }
+                    commands.push((name, text, n));
+                    commands.push(("wait".into(), String::new(), vec![60]));
+                }
                 // For so long against all that is near: plain blows, or with KEYS in turn, stepping
                 // out of marks and, when hurt, out of the crowd.
                 "fight" => {
@@ -9833,6 +10008,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             gift_day: 0,
             tower: Default::default(),
             tower_at: 0,
+            horses: 0,
             forge: Default::default(),
             lessons: Default::default(),
             honor_spent: 0,

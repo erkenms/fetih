@@ -3339,6 +3339,7 @@ impl World {
             Reply::Climb => self.climb(conn),
             Reply::Highest => self.show_highest(conn, npc_id),
             Reply::Saddles(option) => self.mount_officer(conn, npc_id, option),
+            Reply::Horses(option) => self.horse_trainer(conn, npc_id, option),
             Reply::Found => {
                 let name = input.to_owned();
                 self.found_guild(conn, npc_id, &name);
@@ -4080,6 +4081,10 @@ impl World {
                 let f = &mut self.player(conn).fight;
                 f.guards = guards;
                 self.swing(conn, target, action, from);
+            }
+            Up::Rope(at) => {
+                self.close_booth(conn);
+                self.throw_rope(conn, at.into());
             }
             Up::ShootKeg(keg) => {
                 self.close_booth(conn);

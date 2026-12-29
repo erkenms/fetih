@@ -104,6 +104,7 @@ pub enum Reply {
     /// Takes the hero on in this subclass, for its study points.
     Join(&'static data::Subclass),
     Saddles(u8),
+    Horses(u8),
     /// Takes the hero to its next floor of the tower.
     Climb,
     /// Tells who is highest in it.
@@ -295,6 +296,7 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Marriage { .. } => Reply::Marriage(option),
         Job::Promotes(class) => promote(class, hero, option),
         Job::Saddles => Reply::Saddles(option),
+        Job::Horses => Reply::Horses(option),
         Job::Tower => tower(hero, option),
         Job::Forges => forge(hero, option),
         Job::Guilds => guild(hero, option),

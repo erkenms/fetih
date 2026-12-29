@@ -394,6 +394,9 @@ pub struct Hero {
     /// The map it came to the market from.
     #[serde(skip)]
     pub market_from: Option<MapId>,
+    /// One more than the horses it brought back to the trainer; 0 if it isn't after them.
+    #[serde(skip)]
+    pub horses: u8,
     /// Unix milliseconds, or 0 when the timer is inactive.
     pub died_at: u64,
     pub shackled_until: u64,
@@ -1028,6 +1031,8 @@ pub enum Up {
         from: Point,
         guards: bool,
     },
+    /// Throws a rope toward a point, at a thief or a horse that is there for the hero.
+    Rope(Point),
     /// Shoots at the hero's own keg, as `Down::Placed` numbers it.
     ShootKeg(u32),
     /// Breaks off the jump under way over this cell, for the dash cast next to start from there.
@@ -1688,6 +1693,13 @@ pub enum Down {
     Lessons(Daily, u32),
     /// Where the thief is, of whom only a glint is seen.
     Glint(Cell),
+    /// Hero `by` throws a rope toward a point.
+    Rope {
+        by: u32,
+        at: Point,
+    },
+    /// The hero's rope holds this monster, or none any more.
+    Roped(Option<u32>),
     /// A hero seen reached a new level.
     Leveled {
         id: u32,

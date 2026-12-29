@@ -141,6 +141,13 @@ pub(super) enum Pending {
         reach: i32,
         knife: bool,
     },
+    /// A rope thrown from `from` along `way` has flown so many cells.
+    Rope {
+        by: u32,
+        from: Vec2,
+        way: Vec2,
+        flown: f32,
+    },
     /// A round reaches the keg it was shot at.
     Keg {
         by: u32,
@@ -1513,7 +1520,7 @@ impl World {
         };
         let kind = m.kind;
         if kind.thief {
-            return self.hit_thief(by, id, from, fatal);
+            return self.hit_thief(by, id);
         }
         // Neither gives anything, nor goes for what hits it as monsters do.
         let guard = kind.guard;
@@ -1929,6 +1936,7 @@ impl World {
         self.pending.retain(|(_, what)| match what {
             Pending::Blow { by, .. }
             | Pending::Keg { by, .. }
+            | Pending::Rope { by, .. }
             | Pending::Crash { by, .. }
             | Pending::Drag { by, .. }
             | Pending::Cast { by, .. } => *by != id,
@@ -4448,6 +4456,12 @@ impl World {
                 } => {
                     self.land_blow(by, target, damage, from, reach, knife, false, now);
                 }
+                Pending::Rope {
+                    by,
+                    from,
+                    way,
+                    flown,
+                } => self.rope_flies(by, from, way, flown, at),
                 Pending::Keg { by, at } => {
                     if self.players.contains_key(&by) {
                         self.light_kegs(by, at.as_vec2(), KEG_REACH, now);
