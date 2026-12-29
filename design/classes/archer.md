@@ -14,9 +14,9 @@ Far away and never still. With knives in hand, an assassin.
 
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
-| Q | RapidFire | With a bow: shoot an enemy several times for 150-250% damage in all. | 4.5-3.5 s |
+| Q | RapidFire | With a bow: shoot an enemy several times for 190-310% damage in all. | 4.5-3.5 s |
 | Q | MortalWound | With a knife: throw several knives at an enemy for 150-230% damage to a monster and 110-170% to a player. | 3.5-2.5 s |
-| W | ScatterFire | With a bow: shoot all enemies in front of you for 80-140% damage. | 8-6 s |
+| W | ScatterFire | With a bow: shoot all enemies in front of you for 110-190% damage. | 8-6 s |
 | W | BlisteringWave | With a knife: throw a fan of burning knives that strike each enemy they touch for 120-180% damage. | 8-6 s |
 | E | StarArrow | With a bow: shoot an enemy for 120-180% damage and knock it back; on foot, you also spring back. | 13-9 s |
 | E | Tumble | With a throwing knife: roll up to 6 paces, then throw a knife at each of the 3 nearest enemies within 8 paces for 90-130% damage. | 12-8 s |
@@ -42,7 +42,7 @@ She plays on six keys, keeping distance with a bow or placing and recalling kniv
 
 In a camp of melee monsters that have no marked blows, a flying archer is still safe for 6-10 seconds while walking. Check how bow distance scaling feels in the tower and at level 62/77 where archers already ended nearly dead.
 
-With a bow she is the slowest against a pack but for the water taoist, with knives the fastest: 19 seconds against 7.
+With a bow she is the slowest against a pack but for the water taoist, with knives the fastest: 17 seconds against 8.
 
 ---
 

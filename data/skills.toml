@@ -438,7 +438,7 @@ target = 0
 weapon = 500
 represent = 96
 levels = 5
-power = { base = 30150, step = 25 }
+power = { base = 30190, step = 30 }
 distance = [15, 16, 18, 19, 20]
 percent = 100
 cooldown = { base = 4500, step = -250 }
@@ -465,7 +465,7 @@ target = 4
 weapon = 500
 represent = 97
 levels = 5
-power = { base = 30080, step = 15 }
+power = { base = 30110, step = 20 }
 distance = [15, 16, 18, 19, 20]
 range = [8, 9, 10, 12, 13]
 percent = 100
