@@ -176,7 +176,10 @@ impl Home {
     pub fn lock(&self) -> Result<fs::File, Problem> {
         fs::create_dir_all(&self.root)?;
         let file = fs::File::create(self.root.join("lock"))?;
-        file.try_lock().map_err(|_| Problem::Busy)?;
+        file.try_lock().map_err(|error| match error {
+            fs::TryLockError::WouldBlock => Problem::Busy,
+            fs::TryLockError::Error(e) => e.into(),
+        })?;
         Ok(file)
     }
 
