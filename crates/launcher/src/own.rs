@@ -131,9 +131,12 @@ impl Home {
                 let _ = remove_dir(&entry.path());
             }
         }
-        let path = self.own_dir(&id).join(&program.path);
-        if !matches(&path, program) {
-            let dir = self.own_dir(&id);
+        let dir = self.own_dir(&id);
+        let path = dir.join(&program.path);
+        if !files
+            .iter()
+            .all(|file| matches(&dir.join(&file.path), file))
+        {
             self.assembled(source, &dir, &[("", files)], progress, |_| Ok(()))?;
         }
         new.tries += 1;
