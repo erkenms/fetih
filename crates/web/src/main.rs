@@ -190,12 +190,18 @@ fn preference(req: &Request) -> Lang {
     }
     let mut best = Lang::En;
     let mut weight = 0.0;
-    for entry in field(req, "Accept-Language").split(',') {
+    let entries = req
+        .headers()
+        .iter()
+        .filter(|h| h.field.equiv("Accept-Language"))
+        .flat_map(|h| h.value.as_str().split(','));
+    for entry in entries {
         let mut parts = entry.trim().split(';');
-        let code = parts.next().unwrap().split('-').next().unwrap();
+        let code = parts.next().unwrap().trim().split('-').next().unwrap();
         let q = parts.next().map_or(1.0, |q| {
             q.trim()
-                .strip_prefix("q=")
+                .strip_prefix(['q', 'Q'])
+                .and_then(|s| s.strip_prefix('='))
                 .and_then(|v| v.parse::<f32>().ok())
                 .unwrap_or(0.0)
         });
