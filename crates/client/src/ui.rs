@@ -2450,7 +2450,7 @@ impl Ui {
             ("noble-amount", 0, (106., 161.), Vec2::new(105., 20.)),
             ("0-bank", 0, (32., 45.), Vec2::new(462., 524.)),
             (breed::WINDOW, 0, (190., 60.), breed::WINDOW_SIZE),
-            ("0-quest", 0, (292., 82.), Vec2::new(440., 592.)),
+            ("0-quest", 0, (292., 64.), Vec2::new(440., 592.)),
             ("bank-name", 0, (0., 0.), Vec2::new(103., 18.)),
             ("bank-silver", 0, (185., 0.), Vec2::new(119., 22.)),
             ("0-menu", 0, (0., 0.), row(MENU.len())),

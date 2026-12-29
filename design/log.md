@@ -4,9 +4,10 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-29: A lesson a day
 
-- Subclasses grew by themselves, 1,000 points with each level, and stopped for good at the last one. Now levels give none. From level 70 a hero learns a lesson a day for 500 points: 3 kills in 5 seconds; 15 kills without a marked blow that hits; 15 without a potion; or 5 messengers. Each comes back every fourth day, and three wait.
+- Subclasses grew by themselves, 1,000 points with each level, and stopped for good at the last one. Now levels give none. From level 70 a hero learns a lesson a day for 500 points: 3 kills in 5 seconds; 15 kills without a marked blow that hits; 15 without a healing potion; or 5 messengers. Each comes back every fourth day, and three wait.
 - It costs no time beside the hunt but changes how one hunts: for an evening the potion is forbidden, or the messenger is the one to run for.
-- A hero that rises a level in three or four days had about 300 points a day before, so the way is a little shorter now, and never ends at a level. Points already earned stay.
+- By experience a hero had about 600 points a day at level 70 and 270 near 140 before. Until about level 86 the lessons are slower, then faster, and they never end. Points already earned stay.
+- The reviewer saw that friends would race for the last blow, as they once did for meteors: now a kill teaches all who fight beside each other.
 - The masters explain the day's lesson, and the Quest window and the Sub-classes window show it with the kills made.
 - Played by scripts against hill monsters at level 72, on four faked days: a sip at 4 kills and four hits by messengers' lightning each sent the count back, and three of the lessons were learned in 11 to 64 seconds with a weapon far too strong. The fourth stood at 4 of 5 messengers when time was up.
 - Nobody has learned one as a player should: in shop gear, with six keys. Nobody saw the sixth row of the window.
@@ -15,7 +16,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 - Gear could only be bought. A meteor, the one good thing monsters drop, was worth nothing before level 100. Now ArtisanWind works one a day into a piece that the hero wears: 1 makes it refined, 2 more unique, then 3 elite and 4 super. He stands where he stood in the old market.
 - He never fails, and a day not used waits, up to three. A set takes 70 days at the least, so there is a step tomorrow for a long time. In old times he could break a weapon; nobody with 40 minutes an evening would forgive that.
-- For silver he raises a worn piece to the hero's level and keeps its grade, so nobody throws away what they worked on. A new level costs what the shop would take. Gear for levels 122 to 140 was in the game and nobody sold it: it comes from him alone.
+- For silver he raises a worn piece to the hero's level and keeps its grade, so nobody throws away what they worked on. Eight levels cost what the shop would take for a new piece. Gear for levels 122 to 140 was in the game and nobody sold it: it comes from him alone.
 - What he touches is bound: meteors stay free to trade, a finished sword is not.
 - Played by scripts at level 100 and 140: a blade went from normal to unique in three meteors, the second meteor of a day was refused, one more came after midnight, three after five days away, and the raised blade kept its grade, its two meteors and its bond over a restart.
 - Nobody saw him, the fifth row in the Quest window, or the line on a piece's tip.

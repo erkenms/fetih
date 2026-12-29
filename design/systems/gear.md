@@ -22,8 +22,8 @@
 
 | He takes | Gives | How often |
 |---|---|---|
-| Meteors: 1, then 2, 3 and 4 | The next grade, up to super | One meteor a day from level 40; three days wait |
-| Silver: a fifth of the new piece's price for each level, at most all of it | The highest of its kind that the hero may wear, with its grade, blessing and meteors | Always |
+| Meteors: 1, then 2, 3 and 4 | The next grade, up to super | One meteor a day from level 40; three wait |
+| Silver: an eighth of the new piece's price for each level, at most all of it | The highest of its kind that the hero may wear, with its grade, blessing and meteors | Always |
 
 It never fails. The piece is bound from the first touch. A set of seven takes 70 meteors, so 70 days for who buys them, and near 140 for who finds 1 in 600 kills. Gear above level 121 comes only from here. The Quest window counts the meteors, and a piece's tip shows those already in it.
 
@@ -40,6 +40,7 @@ Better gear is a long road with a step nearly every day, and a piece one has wor
 ## Weak
 
 - The first meteor makes a piece 5% better and the tenth makes it 20%: the tenth takes four days and feels like the first.
+- Who raises a piece at every level from 121 to 140 pays 2.4 times what one pays who waits till the end, and nothing says so.
 - After super there is no next step. That is 70 days away at the least.
 - Who only hunts finds a meteor every second day, so half of the days have no step unless they buy one.
 - I found no source for dragon balls or Super Tortoise Gems.

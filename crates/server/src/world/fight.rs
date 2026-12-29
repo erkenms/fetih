@@ -802,11 +802,10 @@ impl World {
     /// Hero `id`, whom `by` killed, drops some of the silver it carries, and with a red or black
     /// name one unbound thing that nobody wears.
     fn despoil(&mut self, by: u32, id: u32, infamy: rules::pk::Infamy, now: f64) {
-        let q = self.players.get_mut(&id).unwrap();
+        let q = &self.players[&id];
         if q.hero.level < rules::pk::LOSES_FROM_LEVEL || now < q.spared_until {
             return;
         }
-        q.spared_until = now + rules::pk::SPARED_MS;
         let (map, at) = (q.hero.map, q.cell());
         let lost = u64::from(q.hero.silver) * u64::from(rules::pk::silver_lost(infamy)) / 100;
         let mut dropped = Vec::new();
@@ -845,7 +844,9 @@ impl World {
                 return;
             }
             self.put_ground(map, cell, stack, owner.clone(), now);
-            self.players[&id].tell(Down::Notice(match slot {
+            let q = self.player(id);
+            q.spared_until = now + rules::pk::SPARED_MS;
+            q.tell(Down::Notice(match slot {
                 Some(_) => net::Line::new("lost_thing").with(net::Arg::Item(stack[0])),
                 None => net::Line::new("lost_silver").with(net::Arg::Number(stack[1])),
             }));
@@ -1453,7 +1454,7 @@ impl World {
                     self.floor_thins(by);
                     self.twin_calls(id, now);
                 } else {
-                    self.learn(by, self.monsters[&id].kind, now);
+                    self.teach(id, by, now);
                     self.reward(id, by, now);
                     self.mourn(id, now);
                 }

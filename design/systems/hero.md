@@ -26,10 +26,10 @@ Taoists have 3 times this mana, fire and water 5 to 8 times, more with each rank
 |---|---|
 | 3 kills in 5 seconds | Time |
 | 15 kills without a marked blow that hits | One hit: begin anew |
-| 15 kills without a potion | One sip: begin anew |
+| 15 kills without a healing potion | One sip: begin anew |
 | 5 messengers | Nothing |
 
-The Quest window shows the day's, with the kills made. A subclass has 9 levels.
+A friend's kill beside the hero counts too, if both fight. Three wait on the day a hero reaches level 70, so that it can join its first subclass at once. Who leaves the game begins the count anew. The Quest window shows the day's, with the kills made. A subclass has 9 levels.
 
 | Subclass | At level 9 | All its study points |
 |---|---|---|

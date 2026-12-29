@@ -9,8 +9,8 @@ pub const FROM_LEVEL: u32 = 40;
 /// The meteors that make a piece refined, unique, elite and super.
 const METEORS: [u32; 4] = [1, 2, 3, 4];
 
-/// A new piece costs what so many levels of hunting leave for it.
-const PRICED_LEVELS: u32 = 5;
+/// Over how many levels a piece costs as much as a new one.
+const PRICED_LEVELS: u32 = 8;
 
 /// The next grade of item `id`, by its last digit, and the meteors it takes in all.
 pub fn next_grade(id: u32) -> Option<(u32, u32)> {

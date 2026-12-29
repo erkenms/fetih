@@ -15,10 +15,9 @@ pub struct Daily {
 }
 
 impl Daily {
-    /// Adds what the days up to `day` bring; the first time, one day's.
+    /// Adds what the days up to `day` bring; the first time, all that can wait.
     pub fn fill(&mut self, day: i64) {
-        let since = if self.day == 0 { day - 1 } else { self.day };
-        let days = (day - since).clamp(0, i64::from(MOST / DAILY)) as u32;
+        let days = (day - self.day).clamp(0, i64::from(MOST)) as u32;
         self.left = (self.left + days * DAILY).min(MOST);
         self.day = self.day.max(day);
     }

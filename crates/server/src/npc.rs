@@ -5,6 +5,7 @@ use std::sync::Arc;
 use data::{Job, MapId};
 use glam::IVec2;
 use net::{Arg, Cell, DialogOption, Down, Hero, Line, NpcDialog, NpcEdit};
+use rules::gear::{Inventory, Stack};
 use rules::lesson::Lesson;
 
 /// Option ID that closes the dialog without another server step (Conquer's `NoOption`).
@@ -511,8 +512,8 @@ const RAISE: u8 = 40;
 
 fn forge(hero: &Hero, option: u8) -> Reply {
     match option {
-        TEMPER => return Reply::Show(tempers(hero, DialogBuilder::new())),
-        RAISE => return Reply::Show(raises(hero, DialogBuilder::new())),
+        TEMPER => return Reply::Show(tempers(hero)),
+        RAISE => return Reply::Show(raises(hero)),
         TEMPER..RAISE => return Reply::Temper(usize::from(option - TEMPER - 1)),
         RAISE.. => return Reply::Raise(usize::from(option - RAISE - 1)),
         _ => {}
@@ -530,14 +531,16 @@ fn forge(hero: &Hero, option: u8) -> Reply {
     Reply::Show(dialog.option(RAISE, "forge_raise").close("not_yet").build())
 }
 
-/// The worn pieces, each by the option past `first` that picks it.
-fn pieces(hero: &Hero, first: u8) -> impl Iterator<Item = (u8, rules::gear::Stack)> + '_ {
+/// The pieces the hero wears, each by the option past `first` that picks it.
+fn pieces(hero: &Hero, first: u8) -> impl Iterator<Item = (u8, Stack)> + use<> {
+    let sets = Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on);
     (first + 1..)
-        .zip(&hero.worn)
-        .filter_map(|(option, worn)| Some((option, (*worn)?.into())))
+        .zip(sets.outfit())
+        .filter_map(|(option, worn)| Some((option, worn?)))
 }
 
-fn tempers(hero: &Hero, mut dialog: DialogBuilder) -> NpcDialog {
+fn tempers(hero: &Hero) -> NpcDialog {
+    let mut dialog = DialogBuilder::new();
     let meteor = data::get().items["meteor"];
     if hero.forge.left == 0 {
         return dialog.text("forge_tomorrow").understood();
@@ -559,7 +562,8 @@ fn tempers(hero: &Hero, mut dialog: DialogBuilder) -> NpcDialog {
     dialog.close("not_yet").build()
 }
 
-fn raises(hero: &Hero, mut dialog: DialogBuilder) -> NpcDialog {
+fn raises(hero: &Hero) -> NpcDialog {
+    let mut dialog = DialogBuilder::new();
     let profession = rules::hero::Profession(hero.profession);
     let mut raised = pieces(hero, RAISE)
         .filter_map(|(option, piece)| {
@@ -582,18 +586,20 @@ fn raises(hero: &Hero, mut dialog: DialogBuilder) -> NpcDialog {
     dialog.close("not_yet").build()
 }
 
-/// What the smith says over the piece he `made`, and what he could do next.
-pub fn forged(hero: &Hero, made: rules::gear::Stack, raised: bool) -> NpcDialog {
+/// What the smith says over the piece he `made`. The others are a step away, or the second half
+/// of a double click would pay for one.
+pub fn forged(made: Stack, raised: bool) -> NpcDialog {
     let grade = format!("forge_now_{}", made.id % 10);
     let line = match made.progress {
-        0 if !raised => Line::new(&grade).with(Arg::Item(made.id)),
-        _ => Line::new("forge_done").with(Arg::Item(made.id)),
+        0 if !raised => Line::new(&grade),
+        _ => Line::new("forge_done"),
     };
-    let dialog = DialogBuilder::new().text(line);
-    match raised {
-        true => raises(hero, dialog),
-        false => tempers(hero, dialog),
-    }
+    let more = if raised { RAISE } else { TEMPER };
+    DialogBuilder::new()
+        .text(line.with(Arg::Item(made.id)))
+        .option(more, "forge_more")
+        .close("understood")
+        .build()
 }
 
 /// Who is highest in the tower, and on which floor.
@@ -668,7 +674,7 @@ fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
         let line = line.with(Arg::Number(own.level.into()));
         let mut dialog = DialogBuilder::new().text(line);
         if own.level < data::SUBCLASS_TOP {
-            dialog = dialog.text("join_raise");
+            dialog = dialog.text("join_raise").text(teaches(hero));
         }
         return Reply::Show(dialog.understood());
     }
@@ -688,15 +694,20 @@ fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
     }
     let study = Line::new("join_study").with(number(cost));
     dialog = dialog.text(study.with(number(has)));
-    dialog = dialog.text(match hero.lessons.left {
-        0 => Line::new("teach_over"),
-        _ => Line::new(&format!("teach_{}", Lesson::of(hero.lessons.day).key())),
-    });
+    dialog = dialog.text(teaches(hero));
     if has < cost {
         return Reply::Show(dialog.understood());
     }
     let dialog = dialog.option(1, "join_do");
     Reply::Show(dialog.close("promote_later").build())
+}
+
+/// The day's lesson.
+fn teaches(hero: &Hero) -> Line {
+    match hero.lessons.left {
+        0 => Line::new("teach_over"),
+        _ => Line::new(&format!("teach_{}", Lesson::of(hero.lessons.day).key())),
+    }
 }
 
 /// What a subclass master says to a hero it took on.

@@ -71,10 +71,12 @@ enum Count {
 
 /// What the day's lesson asks, and how many of its kills `hero` has made.
 pub(super) fn lesson(hero: &Hero) -> Option<String> {
-    let lesson = rules::lesson::Lesson::of(hero.lessons.day);
+    use rules::lesson::Lesson;
+    let lesson = Lesson::of(hero.lessons.day);
     let asks = data::text(&format!("lesson_{}", lesson.key()));
     (hero.lessons.left > 0).then(|| match hero.learning {
-        0 => asks.to_owned(),
+        // What a burst has made runs out by itself.
+        kills if kills == 0 || lesson == Lesson::Burst => asks.to_owned(),
         kills => format!("{asks} ({kills} / {})", lesson.kills()),
     })
 }

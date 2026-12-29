@@ -11,6 +11,7 @@ use anyhow::Result;
 use data::Job;
 use glam::IVec2;
 use net::{Arg, Down, Line, Look, MapId, TeamAction, TeamRule, TeamRules, Up};
+use rules::gear::Gear;
 use rules::geo::{Ground, paces as far};
 use rules::hero::{GHOST_CELL_MS, GHOST_MS};
 use rules::lesson::Lesson;
@@ -1912,8 +1913,7 @@ impl World {
         self.tick_gifts(now);
         self.tick_hunts(now);
         self.tick_tower(now);
-        self.tick_forge(now);
-        self.tick_lessons(now);
+        self.tick_days(now);
         self.tick_thieves(now);
         self.tick_arena(now);
         self.tick_teams(now);
@@ -2510,15 +2510,7 @@ impl World {
             false => first,
         };
         let payers = paid.iter().filter(|(_, free)| !free).count() as u32;
-        // Company pays those who strike or heal in it; a second account that only stands there,
-        // struck or not, does not.
-        let fights = |hero: u32| {
-            let p = &self.players[&hero];
-            let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
-            near && !p.dead() && now < p.fight.strikes_until
-        };
-        let mates: Vec<u32> = team.map_or(Vec::new(), |leader| self.team_members(leader));
-        let mates: Vec<u32> = mates.into_iter().filter(|&hero| fights(hero)).collect();
+        let mates = self.fighting(killer, (map, cell), now);
         for &(hero, free) in &paid {
             // A low friend's share costs the others nothing.
             let n = if free { paid.len() as u32 } else { payers };
@@ -2546,6 +2538,19 @@ impl World {
         }
         let (owner, _) = paid[self.below(paid.len() as u32) as usize];
         self.monster_loot(id, owner, now);
+    }
+
+    /// Those of the killer's team who strike or heal near where it killed: a second account that
+    /// only stands there, struck or not, is none of them.
+    fn fighting(&self, killer: u32, (map, cell): (MapId, IVec2), now: f64) -> Vec<u32> {
+        let team = self.players[&killer].team;
+        let mut mates = team.map_or(Vec::new(), |leader| self.team_members(leader));
+        mates.retain(|hero| {
+            let p = &self.players[hero];
+            let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
+            near && !p.dead() && now < p.fight.strikes_until
+        });
+        mates
     }
 
     fn spend_hunt(&mut self, account: i64, among: u32) {
@@ -3349,10 +3354,13 @@ impl World {
             self.npc_says(conn, npc_id, npc::told("trade_first"));
             return;
         }
-        let Some(&Some(worn)) = p.hero.worn.get(gear).filter(|_| !p.dead()) else {
+        let Some(&gear) = Gear::ALL.get(gear).filter(|_| !p.dead()) else {
             return;
         };
-        let piece = worn.into();
+        let from_alt = p.worn().worn_from_alt(gear);
+        let Some(piece) = p.worn().wearing(gear) else {
+            return;
+        };
         let made = if raises {
             rules::forge::raise(piece, p.profession(), p.hero.level)
         } else {
@@ -3367,7 +3375,12 @@ impl World {
         }
         let meteor = data::get().items["meteor"];
         if !self.edit_items(conn, |hero| {
-            hero.worn[gear] = Some(made.into());
+            let set = if from_alt {
+                &mut hero.alt
+            } else {
+                &mut hero.worn
+            };
+            set[gear as usize] = Some(made.into());
             hero.silver -= silver;
             if raises {
                 return true;
@@ -3381,22 +3394,9 @@ impl World {
         self.dressed(conn, &inv);
         let p = &self.players[&conn];
         p.tell(Down::Forge(p.hero.forge));
-        self.npc_says(conn, npc_id, npc::forged(&p.hero, made, raises));
+        self.npc_says(conn, npc_id, npc::forged(made, raises));
         if !raises && made.progress == 0 {
             self.tell_near(conn, Down::Rose(conn));
-        }
-    }
-
-    /// A new day brings another lesson.
-    fn tick_lessons(&mut self, now: f64) {
-        let day = npc::day(now);
-        for id in self.heroes_where(|p| {
-            p.hero.level >= rules::lesson::FROM_LEVEL && p.hero.lessons.day < day
-        }) {
-            let p = self.player(id);
-            p.hero.lessons.fill(day);
-            p.dirty = true;
-            self.unlearn(id);
         }
     }
 
@@ -3407,8 +3407,20 @@ impl World {
         p.tell(Down::Lessons(p.hero.lessons, 0));
     }
 
-    /// Hero `id`'s kill of a monster of `kind` counts for the day's lesson, if that is not
-    /// beneath the hero.
+    /// The kill of `monster` counts for the day's lesson of `killer` and of who fights beside it.
+    fn teach(&mut self, monster: u32, killer: u32, now: f64) {
+        let m = &self.monsters[&monster];
+        let kind = m.kind;
+        let mut heroes = self.fighting(killer, (m.map, m.cell), now);
+        if !heroes.contains(&killer) {
+            heroes.push(killer);
+        }
+        for hero in heroes {
+            self.learn(hero, kind, now);
+        }
+    }
+
+    /// A kill of a monster of `kind` counts for hero `id`'s lesson, if that is not beneath it.
     fn learn(&mut self, id: u32, kind: &data::Monster, now: f64) {
         let top = data::get().top_ground();
         let p = self.player(id);
@@ -3443,16 +3455,24 @@ impl World {
         }
     }
 
-    /// A new day lets each hero bring another meteor.
-    fn tick_forge(&mut self, now: f64) {
+    /// A new day brings another meteor to the forge and another lesson.
+    fn tick_days(&mut self, now: f64) {
         let day = npc::day(now);
-        for id in self.heroes_where(|p| {
-            p.hero.level >= rules::forge::FROM_LEVEL && p.hero.forge.day < day
-        }) {
+        for id in self
+            .heroes_where(|p| p.hero.level >= rules::forge::FROM_LEVEL && p.hero.forge.day < day)
+        {
             let p = self.player(id);
             p.hero.forge.fill(day);
             p.dirty = true;
             p.tell(Down::Forge(p.hero.forge));
+        }
+        for id in self.heroes_where(|p| {
+            p.hero.level >= rules::lesson::FROM_LEVEL && p.hero.lessons.day < day
+        }) {
+            let p = self.player(id);
+            p.hero.lessons.fill(day);
+            p.dirty = true;
+            self.unlearn(id);
         }
     }
 
@@ -4645,7 +4665,9 @@ impl World {
             p.fight.status.cool(wait, ready);
             p.apply_inv(&inv);
             self.send_me(id);
-            self.spoil(id, Lesson::Dry);
+            if hp > 0 {
+                self.spoil(id, Lesson::Dry);
+            }
         } else {
             self.put_on(id, spot);
         }
