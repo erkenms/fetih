@@ -28,8 +28,8 @@ impl Guilds {
     }
 
     fn taken(&self, name: &str) -> bool {
-        let name = name.to_lowercase();
-        self.0.keys().any(|guild| guild.to_lowercase() == name)
+        let name = store::fold(name);
+        self.0.keys().any(|guild| store::fold(guild) == name)
     }
 
     fn leads(&self, guild: &str, name: &str) -> bool {
@@ -167,16 +167,22 @@ impl World {
                 let q = &self.players[&other].hero;
                 if self.guilds.0[&guild].len() >= MEMBERS {
                     p.notice("guild_full");
+                } else if !p.heroes.contains(&other) {
+                    let line = Line::new("guild_far").with(Arg::Name(q.name.clone()));
+                    p.tell(Down::Notice(line));
                 } else if q.guild.is_some() {
                     let line = Line::new("guild_has").with(Arg::Name(q.name.clone()));
                     p.tell(Down::Notice(line));
                 } else {
+                    let sent = Line::new("guild_sent").with(Arg::Name(q.name.clone()));
                     let ask = Down::GuildAsk {
                         from: id,
                         name: hero.name.clone(),
                         guild,
                     };
-                    self.ask(id, other, Ask::Guild, None, ask);
+                    if self.ask(id, other, Ask::Guild, None, ask) {
+                        self.players[&id].tell(Down::Notice(sent));
+                    }
                 }
             }
             GuildAct::Answer { from, accept } => {
@@ -188,11 +194,15 @@ impl World {
                 let guild = self.players[&from].hero.guild.clone();
                 self.clear_matching(from, Ask::Guild, |r| r.to == id);
                 let Some(guild) = guild.filter(|_| accept) else {
+                    let name = Arg::Name(self.players[&id].hero.name.clone());
+                    let line = Line::new("guild_declined").with(name);
+                    self.players[&from].tell(Down::Notice(line));
                     return;
                 };
                 self.agreed(from, Ask::Guild, id);
-                let free = self.players[&id].hero.guild.is_none();
-                if free && self.guilds.0[&guild].len() < MEMBERS {
+                if self.guilds.0[&guild].len() >= MEMBERS {
+                    self.players[&id].notice("guild_full");
+                } else if self.players[&id].hero.guild.is_none() {
                     self.enter_guild(id, &guild);
                 }
             }

@@ -424,6 +424,12 @@ pub fn effective_look(inv: &Inventory, body: u32, hair: u32, ghost: bool, mounte
     out
 }
 
+/// Whether a hero's name can have `c`: Latin letters only, and none that passes for another.
+pub fn in_name(c: char) -> bool {
+    c.is_ascii_alphanumeric()
+        || c.is_alphabetic() && ('À'..='ž').contains(&c) && !matches!(c, 'ĸ' | 'ŉ')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -290,7 +290,9 @@ impl Ui {
         let first = hero.tower.won + 1;
         let left = (hero.tower.left + tower::DAILY).min(tower::MOST);
         let last = (hero.tower.won + left).min(data::get().tower.len() as u32);
-        if first <= last {
+        if first == last {
+            lines.push(number("tomorrow_floor", first));
+        } else if first < last {
             let line = data::text("tomorrow_floors").replacen("%s", &first.to_string(), 1);
             lines.push(line.replacen("%s", &last.to_string(), 1));
         }

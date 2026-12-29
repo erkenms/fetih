@@ -114,16 +114,16 @@ impl Friends {
 impl PmUi {
     fn contact_rows(&self, me: &str) -> Vec<Row> {
         let mut rows = Vec::new();
+        if !self.friends.all.is_empty() {
+            rows.push(Row::Heading(data::text("pm_friends").into()));
+            rows.extend((0..self.friends.all.len()).map(Row::Friend));
+        }
         if let Some(guild) = &self.guild {
             rows.push(Row::Heading(guild.name.clone()));
             let mates = (0..guild.members.len()).filter(|&i| guild.members[i].name != me);
             let mut mates: Vec<usize> = mates.collect();
             mates.sort_by_key(|&i| !guild.members[i].online);
             rows.extend(mates.into_iter().map(Row::Mate));
-        }
-        if !self.friends.all.is_empty() {
-            rows.push(Row::Heading(data::text("pm_friends").into()));
-            rows.extend((0..self.friends.all.len()).map(Row::Friend));
         }
         let talked: Vec<Row> = self
             .dock_indices()

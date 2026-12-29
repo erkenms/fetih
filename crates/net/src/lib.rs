@@ -52,6 +52,7 @@ pub use rules::arena::Mode as ArenaMode;
 pub use rules::gear::{Gear, Spot};
 pub use rules::hero::{Look, Subclass, Subclasses};
 pub use rules::pk::{Infamy, Mode as PkMode};
+pub use rules::hero::in_name;
 use rules::status::Status;
 pub use rules::day::Daily;
 pub use rules::tower::Tower;
@@ -123,12 +124,6 @@ pub const BANK_SIDE: usize = 10;
 pub const BANK_TABS: usize = 8;
 pub const TAB_PRICE: u32 = 100_000;
 pub const TAB_NAME: usize = 10;
-
-/// Whether a hero's name can have `c`: Latin letters only, and none that passes for another.
-pub fn in_name(c: char) -> bool {
-    c.is_ascii_alphanumeric()
-        || c.is_alphabetic() && ('À'..='ž').contains(&c) && !matches!(c, 'ĸ' | 'ŉ')
-}
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Bank {

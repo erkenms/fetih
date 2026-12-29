@@ -6099,6 +6099,10 @@ impl Game {
             let hero_head = to_screen(self.hero.bubble_world_pos());
             let hero_box = on_screen(hero_head).then(|| {
                 let mut r = name_box(&self.hero.name, name_top(hero_head));
+                if let Some(guild) = &self.hero.guild {
+                    let over = Vec2::Y * snap((text::PX + 2.0) * dpi);
+                    r = join(r, name_box(guild, name_top(hero_head) - over));
+                }
                 if !self.hero.dead() {
                     let at = hung(hero_head);
                     let extra = if vigor_shown > 0.0 {

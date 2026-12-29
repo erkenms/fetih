@@ -1931,7 +1931,7 @@ impl World {
         for id in self.heroes_where(|p| p.invisible(now) || !p.unseen.is_empty()) {
             self.sight(id, now);
         }
-        for ask in [Ask::Team, Ask::Marry, Ask::Trade] {
+        for ask in [Ask::Team, Ask::Marry, Ask::Trade, Ask::Guild] {
             for id in self.heroes_where(|p| p.requests[ask as usize].iter().any(|r| now >= r.until))
             {
                 self.clear_matching(id, ask, |r| now >= r.until);
@@ -2621,6 +2621,7 @@ impl World {
                 (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
             }
             self.tell_watchers(id, Down::Leveled { id, level });
+            self.guild_sees(id, true);
         }
         self.send_me(id);
     }
@@ -3714,7 +3715,7 @@ impl World {
                 leader.notice("team_invites_pending");
                 return false;
             }
-        } else {
+        } else if ask != Ask::Guild {
             self.clear_matching(from, ask, |_| true);
         }
         self.players[&to].tell(request);
@@ -4952,6 +4953,7 @@ impl World {
                 }
                 let level = p.hero.level;
                 self.tell_watchers(id, Down::Leveled { id, level });
+                self.guild_sees(id, true);
                 self.refresh_look(id);
                 self.send_me(id);
             }

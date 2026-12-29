@@ -4,10 +4,11 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-29: Guilds
 
-- "First of all to come back for friends", says `game.md`, and there was no name to be friends under. Now a hero of level 40 founds a guild with the GuildDirector in Twin City for 500,000 silver. Its name stands over 30 heads at most, it talks in its own channel, and the Contacts window shows who is on.
+- Friends are the first reason to come back to a game of this kind, and here they had no name to be friends under. Now a hero of level 40 founds a guild with the GuildDirector in Twin City for 500,000 silver. Its name stands over 30 heads at most, it talks in its own channel, and the Contacts window shows who is on.
 - Any member invites, so that a guild grows without its leader. Only the leader puts others out, and the lead goes to who has been in it longest. No ranks, funds or levels: they would be work before there is a reason for them.
 - It gives nothing in a fight, only that guildmates are spared where teammates are.
 - Played by three scripted heroes: bad and taken names refused without a cost, a no and a yes, an answer to a question nobody asked, the channel, a put-out member who was away, the lead passed on, the name free again after the last left, and all of it after a restart. In the team's fighting mode a stranger was struck and a guildmate not.
+- The reviewer saw that an invitation never ran out and blocked the next, and that a name with a Cyrillic letter could pass for another guild's. Both are mended, one may ask several friends at once, and who asks hears the answer.
 - Seen in the cloud with stand-in art: the names over heads, the list, the button to invite and the channel in the chat's menu, which the game's own window file doesn't know.
 - Nobody has been in one with real people, and the GuildDirector's look was not seen.
 
