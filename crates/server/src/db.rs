@@ -276,10 +276,13 @@ impl Db {
     }
 
     pub fn save_saddles(&self, account: i64, saddles: rules::saddle::Saddles) -> Result<()> {
-        self.0.execute(
+        if self.0.execute(
             "UPDATE account SET saddles_left = ?, saddles_day = ? WHERE id = ?",
             params![saddles.left, saddles.day, account],
-        )?;
+        )? != 1
+        {
+            bail!("missing account {account}");
+        }
         Ok(())
     }
 
@@ -682,10 +685,13 @@ impl Db {
     ) -> Result<()> {
         let tx = self.0.transaction()?;
         for (account, pool) in pools {
-            tx.execute(
+            if tx.execute(
                 "UPDATE account SET hunt_left = ?, hunt_day = ? WHERE id = ?",
                 params![pool.left, pool.day, account],
-            )?;
+            )? != 1
+            {
+                bail!("missing account {account}");
+            }
         }
         for hero in heroes {
             Self::write_hero(&tx, hero)?;
@@ -701,10 +707,13 @@ impl Db {
     ) -> Result<()> {
         let tx = self.0.transaction()?;
         if let Some((account, bank)) = bank {
-            tx.execute(
+            if tx.execute(
                 "UPDATE account SET bank = ? WHERE id = ?",
                 params![postcard::to_stdvec(bank)?, account],
-            )?;
+            )? != 1
+            {
+                bail!("missing account {account}");
+            }
         }
         for hero in heroes {
             Self::write_hero(&tx, hero)?;
