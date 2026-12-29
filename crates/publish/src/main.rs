@@ -122,6 +122,10 @@ fn main() -> Result<()> {
             let store = open(PUBLIC)?;
             for file in files.iter().map(Path::new) {
                 let name = file.file_name().and_then(|n| n.to_str()).context(USAGE)?;
+                ensure!(
+                    !name.eq_ignore_ascii_case("manifest"),
+                    "reserved download name {name}"
+                );
                 store.put(name, &std::fs::read(file)?, FRESH)?;
                 println!("{name}");
             }
