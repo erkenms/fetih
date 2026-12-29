@@ -248,9 +248,17 @@ impl Home {
     }
 
     /// Whether a game is running from this version.
-    fn played(&self, version: u64) -> bool {
-        fs::File::open(self.version(version).join("pack/lock"))
-            .is_ok_and(|lock| matches!(lock.try_lock(), Err(fs::TryLockError::WouldBlock)))
+    fn played(&self, version: u64) -> Result<bool, Problem> {
+        let lock = match fs::File::open(self.version(version).join("pack/lock")) {
+            Ok(lock) => lock,
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(false),
+            Err(e) => return Err(e.into()),
+        };
+        match lock.try_lock() {
+            Ok(()) => Ok(false),
+            Err(fs::TryLockError::WouldBlock) => Ok(true),
+            Err(fs::TryLockError::Error(e)) => Err(e.into()),
+        }
     }
 
     /// Installs what the manifest names, unless it is there or was tried and didn't run.
@@ -295,7 +303,7 @@ impl Home {
         progress: &Progress,
     ) -> Result<(), Problem> {
         let folders = wanted(manifest)?;
-        if self.played(manifest.version) {
+        if self.played(manifest.version)? {
             return Err(Problem::Running);
         }
         let dir = self.version(manifest.version);
@@ -454,7 +462,7 @@ impl Home {
                 Ok,
             )?;
         let (version, (sealed, manifest)) = installed;
-        if self.played(version) {
+        if self.played(version)? {
             return Err(Problem::Running);
         }
         let folders = wanted(&manifest)?;
@@ -579,7 +587,7 @@ impl Home {
                 continue;
             }
             let needed = [state.current, state.previous].contains(&Some(version));
-            if name != base || !needed && !self.played(version) {
+            if name != base || !needed && !self.played(version).unwrap_or(true) {
                 // One still in use on Windows goes another time.
                 let _ = remove_dir(&versions.join(&name));
             } else if let Some((_, manifest)) = self.installed(version) {
