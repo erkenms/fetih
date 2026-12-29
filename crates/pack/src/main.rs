@@ -82,11 +82,14 @@ fn build(root: &Path) -> Result<()> {
     list::walk(&game, &game, &mut paths)?;
     // What players download again is what moves in a file.
     paths.sort_by_cached_key(|(path, _)| path.to_ascii_lowercase());
-    let loose = out.join("files");
-    if let Err(e) = std::fs::remove_dir_all(&loose)
-        && e.kind() != std::io::ErrorKind::NotFound
-    {
-        return Err(e.into());
+    let loose = out.join("files.tmp");
+    let current = out.join("files");
+    let old = out.join("files.old.tmp");
+    if old.try_exists()? && !current.try_exists()? {
+        std::fs::rename(&old, &current)?;
+    }
+    if loose.try_exists()? {
+        std::fs::remove_dir_all(&loose)?;
     }
     for dir in ["art", "fonts"] {
         std::fs::create_dir_all(loose.join(dir))?;
@@ -138,6 +141,19 @@ fn build(root: &Path) -> Result<()> {
         file.blob.flush()?;
         std::fs::write(&file.places[1].0, index)?;
     }
+    if old.try_exists()? {
+        std::fs::remove_dir_all(&old)?;
+    }
+    let replacing = current.try_exists()?;
+    if replacing {
+        std::fs::rename(&current, &old)?;
+    }
+    if let Err(e) = std::fs::rename(loose, &current) {
+        if replacing {
+            std::fs::rename(&old, &current)?;
+        }
+        return Err(e.into());
+    }
     for (blob, index, size) in blobs {
         let place = blob.finish()?;
         println!(
@@ -146,6 +162,9 @@ fn build(root: &Path) -> Result<()> {
             size >> 20,
             place.display()
         );
+    }
+    if replacing {
+        std::fs::remove_dir_all(old)?;
     }
     Ok(())
 }
