@@ -143,6 +143,8 @@ fn stack(id: u32, amount: u32) -> Stack {
 /// How a hero throws a rope, and how long a missed one takes to come back.
 const ROPE_ACTION: u32 = 401;
 const ROPE_BACK_MS: f64 = 260.0;
+/// Hands together, then the pistol flicked aside.
+const LOAD_ACTION: u32 = 927;
 
 struct Rope {
     by: u32,
@@ -763,6 +765,8 @@ struct Game {
     /// Where in the world the names of things on the ground lie, by their ids.
     ground_names: Vec<(u32, Vec2, Vec2)>,
     cylinder: rules::gear::Cylinder,
+    /// When the hero begins to load it.
+    loads_at: Option<f64>,
     /// The keg the hero was told to shoot.
     keg_shot: Option<u32>,
     ropes: Vec<Rope>,
@@ -1157,6 +1161,7 @@ impl Game {
             ground: Vec::new(),
             ground_names: Vec::new(),
             cylinder: Default::default(),
+            loads_at: None,
             keg_shot: None,
             ropes: Vec::new(),
             pickup: None,
@@ -3707,7 +3712,7 @@ impl Game {
         self.ui.fought_at = now;
         self.next_cast = self.next_cast.max(now + free);
         if pistol {
-            self.cylinder.fire(now, gap);
+            self.loads_at = self.cylinder.fire(now, gap).then_some(now + gap);
             let release = now + hit;
             let origin = self.projectile_origin(release, false, action);
             self.arrows.push(Arrow {
@@ -3874,11 +3879,29 @@ impl Game {
         self.send_synced(net::Up::ShootKeg(id));
         self.next_swing = now + gap;
         self.next_cast = self.next_cast.max(now + free);
-        self.cylinder.fire(now, gap);
+        self.loads_at = self.cylinder.fire(now, gap).then_some(now + gap);
         let sound = self.pistol_art().sound;
         if let Some(sound) = sound {
             self.sound.impact(&self.vfs, &sound, now + hit);
         }
+    }
+
+    /// Once the last round is out, the hero loads, walking or not.
+    fn load_pistol(&mut self, now: f64) {
+        if self.loads_at.is_none_or(|at| now < at) || self.hero.busy() {
+            return;
+        }
+        self.loads_at = None;
+        if self.ui.rounds != Some(0) || self.hero.dead() {
+            return;
+        }
+        let (hero, db, model) = (&mut self.hero, &self.db, &mut self.model);
+        if hero.is_moving() {
+            hero.cast_overlay(now, hero.facing(), LOAD_ACTION, db, model);
+        } else {
+            hero.cast(now, hero.pos, LOAD_ACTION, 0.0, db, model);
+        }
+        self.sound.play(&self.vfs, "sound/dropequip.wav");
     }
 
     /// A pistol's shot flies and sounds as EagleEye's.
@@ -4004,6 +4027,7 @@ impl Game {
         };
         let mut range = self.attack_range(bow, ammo, gifts.reach());
         self.ui.rounds = self.pistol().then(|| self.cylinder.rounds(now));
+        self.load_pistol(now);
         if self.ui.rounds.is_some() {
             range = range.max(rules::gear::PISTOL_RANGE + gifts.reach());
         }
