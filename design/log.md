@@ -2,6 +2,10 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Monsters leave gear
+
+Hunting gave silver, experience and a rare meteor, and never a thing to look at. Now a monster can leave a refined, unique, elite or super piece of its own level, for any class, and a king always leaves one. `systems/gear.md` has the chances. We saw them fall with the chances raised for the test; how it feels over a real day is not known.
+
 ## 2026-12-29: Ready for a crowd
 
 A crowd of 256 scripted heroes fought on one meadow, all in sight of each other: 99 of 100 answers came within 5 ms, for a processor and a half. `cargo run --release -p server --example crowd` repeats it. An address may now hold 256 connections in place of 8, since Turkish providers put many homes behind one.

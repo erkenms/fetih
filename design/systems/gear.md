@@ -2,7 +2,14 @@
 
 ## Now
 
-**Where it comes from.** Shops, for silver: `shops.md` says what it costs and why. No monster drops gear. Shops sell plain gear up to level 121.
+**Where it comes from.** Shops, for silver: `shops.md` says what it costs and why. They sell plain gear up to level 121. Finer gear comes from monsters, as in Conquer, and may be traded.
+
+| Of so many paid kills, one leaves | Refined | Unique | Elite | Super |
+|---|---|---|---|---|
+| A common monster | 100 | 400 | 1,800 | 9,000 |
+| An aide or a messenger | 33 | 133 | 600 | 3,000 |
+
+A king or a boss always leaves a piece: 43% refined, 40% unique, 15% elite, 2% super; and one in 20 leaves a Super Tortoise Gem too. A piece is for any class and any slot, at most 2 levels above the monster and 14 below. So 300 kills leave about four pieces. Sold to a shop, they add near 5% to the silver of the kills at level 50 and 30% at 110.
 
 **How strong it is.** A kind of weapon or armor has numbers for level 1. At level L they are multiplied by 1 + (L - 1) / 20: 6 times at level 101, 8 times at level 140.
 
@@ -43,4 +50,4 @@ Better gear is a long road with a step nearly every day, and a piece one has wor
 - Who raises a piece at every level from 121 to 140 pays 2.4 times what one pays who waits till the end, and nothing says so.
 - After super there is no next step. That is 70 days away at the least.
 - Who only hunts finds a meteor every second day, so half of the days have no step unless they buy one.
-- I found no source for dragon balls or Super Tortoise Gems.
+- I found no source for dragon balls.

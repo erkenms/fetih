@@ -31,6 +31,7 @@ mod gift;
 mod grid;
 mod guard;
 mod guild;
+mod loot;
 mod sense;
 mod thief;
 mod tower;
@@ -2701,6 +2702,11 @@ impl World {
                 && let Some(at) = self.ground_cell(map, cell)
             {
                 self.put_ground(map, at, [drop.item, 1, 0], owner.clone(), now);
+            }
+        }
+        for item in self.gear_left(kind, fortune) {
+            if let Some(at) = self.ground_cell(map, cell) {
+                self.put_ground(map, at, [item, 1, 0], owner.clone(), now);
             }
         }
     }
