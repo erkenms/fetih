@@ -81,6 +81,14 @@ fn admit(ip: IpAddr) -> Option<Waiting> {
     Some(Waiting)
 }
 
+struct AddressSlot(IpAddr);
+
+impl Drop for AddressSlot {
+    fn drop(&mut self) {
+        release(self.0);
+    }
+}
+
 fn release(ip: IpAddr) {
     let mut open = OPEN.lock().unwrap();
     if let Some(held) = open.get_mut(&ip) {
@@ -141,12 +149,15 @@ fn main() -> Result<()> {
             };
             let Some(waiting) = admit(ip) else { continue };
             let (tx, db) = (tx.clone(), db.clone());
-            thread::spawn(move || {
+            let slot = AddressSlot(ip);
+            if let Err(e) = thread::Builder::new().spawn(move || {
+                let _slot = slot;
                 if let Err(e) = serve(conn, stream, waiting, &db, &tx) {
                     eprintln!("connection {conn}: {e:#}");
                 }
-                release(ip);
-            });
+            }) {
+                eprintln!("starting connection {conn}: {e}");
+            }
         }
     });
     #[cfg(unix)]
