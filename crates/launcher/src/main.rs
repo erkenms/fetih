@@ -76,16 +76,16 @@ fn main() -> Result<()> {
     if let Some(lang) = lang {
         data::set_lang(lang);
     }
-    let home = Home {
-        root: std::path::absolute(root.context("no home folder")?)?,
-    };
+    if !check && let Some(dir) = shots {
+        return draw_all(&dir);
+    }
     let source = Source::new(launcher::URL, launcher::manifest::keys(launcher::KEYS)?);
     if check {
         return works(&source);
     }
-    if let Some(dir) = shots {
-        return draw_all(&dir);
-    }
+    let home = Home {
+        root: std::path::absolute(root.context("no home folder")?)?,
+    };
     if let Some(newer) = home.newer() {
         become_program(&newer);
     }
