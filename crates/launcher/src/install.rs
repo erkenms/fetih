@@ -323,8 +323,8 @@ impl Home {
         let all = parts(folders.iter().flat_map(|(_, files)| *files));
         // A part found damaged as it is put in place is gone, and downloaded again.
         for _ in 0..3 {
-            self.fetch(source, &all, folders, progress)?;
             remove_dir(&new)?;
+            self.fetch(source, &all, folders, progress)?;
             let made = folders
                 .iter()
                 .try_for_each(|(folder, files)| self.assemble(&new.join(folder), files))
