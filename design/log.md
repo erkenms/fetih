@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: An assassin's first key hits heroes less
+
+- MortalWound alone won an assassin her duels: scripts who left it out won 17 to 22% of them in place of 72 to 81%. Against heroes it now gives 110 to 170%, against monsters 150 to 230% as before.
+- She wins 70% at level 40, 69% at 70 and 72% at 120, and clears packs and bosses as quickly. Still the best duelist beside the warrior, who beats her every time.
+
 ## 2026-12-29: A boss is a fight for five too
 
 - Five friends felled any boss in 8 seconds, three in 17, and only the one it went for ever had to move. Now a boss or king grows with each teammate who strikes it: 60% more life, and experience for what was added. The share of life it has left stays the same, so a friend who comes late does no harm. Only the team of who struck first makes it grow, so strangers cannot spoil a fight, and when all leave it is as big as before. In the tower nothing changes.

@@ -451,7 +451,8 @@ target = 0
 weapon = 613
 represent = 96
 levels = 5
-power = { base = 30150, step = 20 }
+power = { base = 30110, step = 15 }
+monsters = { base = 150, step = 20 }
 distance = 15
 percent = 100
 cooldown = { base = 3500, step = -250 }

@@ -131,7 +131,7 @@ about = "With a bow: arrows rain on all enemies within {range} paces for {share}
 
 [mortal_wound]
 name = "MortalWound"
-about = "With a knife: throw several knives at an enemy for {share}% damage."
+about = "With a knife: throw several knives at an enemy for {monsters}% damage to a monster and {share}% to a player."
 
 [blistering_wave]
 name = "BlisteringWave"

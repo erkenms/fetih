@@ -130,7 +130,7 @@ about = "Yayla: {range} adım içindeki tüm düşmanlara ok yağar, %{share} ha
 
 [mortal_wound]
 name = "ÖlümcülYara"
-about = "Bıçakla: bir düşmana birkaç bıçak fırlatır, %{share} hasar verirsin."
+about = "Bıçakla: bir düşmana birkaç bıçak fırlatır, canavara %{monsters}, oyuncuya %{share} hasar verirsin."
 
 [blistering_wave]
 name = "KavurucuDalga"
