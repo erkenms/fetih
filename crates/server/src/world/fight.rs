@@ -54,6 +54,11 @@ const FIGHT_MS: f64 = 10_000.0;
 const THUNDER_GIVES: u32 = 10;
 /// Percent that heroes take off each other's blows, so a duel leaves time to answer.
 const AMONG_HEROES: u32 = 25;
+/// What one hero does to another beyond this percent of its full life in `SHOCK_MS` counts only
+/// `SHOCK_LEFT` percent: nobody falls before there is time to answer.
+const SHOCK: u32 = 25;
+const SHOCK_MS: f64 = 2000.0;
+const SHOCK_LEFT: u32 = 33;
 /// Once held by a skill, none may hold it again until this long after.
 const STEADY_MS: f64 = 3000.0;
 /// Chance in 100 that Lucky Time doubles a blow, or takes away one on its hero.
@@ -254,6 +259,8 @@ pub(super) struct Fighter {
     pub jumped_at: f64,
     /// As `Marks::aloft`.
     pub aloft: Option<(u32, f64)>,
+    /// Who hurt it of late, how much of the most that counts in full, and when.
+    shocks: Vec<(u32, f64, f64)>,
     /// It is in a fight until then: hit, or hitting, of late.
     pub fights_until: f64,
     /// And in one with another hero or a guard until then, where there is a law.
@@ -336,6 +343,7 @@ impl Fighter {
             parry_until: 0.0,
             jumped_at: f64::NEG_INFINITY,
             aloft: None,
+            shocks: Vec::new(),
             fights_until: 0.0,
             duels_until: 0.0,
             strikes_until: 0.0,
@@ -364,6 +372,21 @@ impl Fighter {
         }
         (self.vigor_at, self.regen_at, self.praying) = (now, now, false);
         (self.sent, self.visible) = (None, net::Effects::default());
+    }
+
+    /// What is left of hero `by`'s blow of `damage` on this one of `max` life: see `SHOCK`.
+    fn shock(&mut self, by: u32, damage: u32, max: u32, now: f64) -> u32 {
+        let most = f64::from(max) * f64::from(SHOCK) / 100.0;
+        self.shocks.retain(|s| now - s.2 < SHOCK_MS);
+        let old = self.shocks.iter().position(|s| s.0 == by);
+        let had = old.map_or(0.0, |i| {
+            let (_, had, at) = self.shocks.swap_remove(i);
+            (had - most * (now - at) / SHOCK_MS).max(0.0)
+        });
+        let full = f64::from(damage).min(most - had);
+        self.shocks.push((by, had + full, now));
+        let over = f64::from(damage) - full;
+        ((full + over * f64::from(SHOCK_LEFT) / 100.0).round() as u32).max(1)
     }
 
     /// Settles potion ticks due by `now`, distributing remainders so the scaled total is exact.
@@ -1733,6 +1756,7 @@ impl World {
         let damage = reduce(damage, self.players[&by].fight.status.tamed(id, now));
         let damage = reduce(damage, self.players[&id].worn().blessing());
         let damage = reduce(damage, AMONG_HEROES);
+        let damage = self.player(id).fight.shock(by, damage, stats.max_hp, now);
         self.take_blow(id, Target::Hero(by), damage, now);
         self.send_back(id, Target::Hero(by), damage, now);
         damage

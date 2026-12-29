@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: No hero falls before it can answer
+
+- With points on strength alone, equals fell in 1.4 to 4 seconds: an assassin's first two keys were the whole fight. Whoever saw the other first had won, and the one who fell had learned nothing.
+- What one hero does to another beyond a quarter of its life in 2 seconds now counts a third. A steady fight is as long as before; the shortest is 3.3 seconds where it was 1.4. Each attacker has a quarter of its own, so a team that chooses one target still fells it.
+- 216 scripted fights against one who stands still, at levels 40, 70 and 120: 5 to 17 seconds with points spent well, 3.3 to 7.5 with all on strength. Poison and wounds that take a share of the life left do not count. Ultimates do: a HeavenBlade that would take 60% takes 37%. Nobody has fought so by hand.
+
 ## 2026-12-29: Six knives in one enemy no longer strike six times
 
 - An assassin's MortalWound leaves up to six knives under the enemy it strikes, and Recall then cut that one enemy with all six: 600% damage from a key that waits 8 seconds, more than any ultimate does to one. It felled an equal who stood still in 5 seconds, or in 1.4 if both had spent their points on strength.
