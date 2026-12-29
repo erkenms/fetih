@@ -269,7 +269,16 @@ pub fn prune(
         }
     }
     let parts = store.list("parts/")?;
-    gone.extend(parts.into_keys().filter(|key| !used.contains(key)));
+    gone.extend(parts.into_keys().filter(|key| {
+        let Some((prefix, hash)) = key.strip_prefix("parts/").and_then(|s| s.split_once('/'))
+        else {
+            return false;
+        };
+        prefix.len() == 2
+            && hash.starts_with(prefix)
+            && launcher::manifest::hash_name(hash, 64)
+            && !used.contains(key)
+    }));
     if delete {
         // Versions first: one without its parts couldn't be gone back to.
         for name in &gone {

@@ -56,6 +56,10 @@ impl File {
     }
 }
 
+pub fn hash_name(name: &str, len: usize) -> bool {
+    name.len() == len && name.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 impl Part {
     /// Where it is, in the bucket and in the installed game's folder.
     pub fn key(&self) -> String {
@@ -151,9 +155,10 @@ impl Manifest {
                 bail!("bad path {:?}", file.path);
             }
             for Part(name, size, _) in &file.parts {
-                let named = name.len() == 64
-                    && name.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
-                ensure!(named && *size <= MAX_PART, "bad part {name:?}");
+                ensure!(
+                    hash_name(name, 64) && *size <= MAX_PART,
+                    "bad part {name:?}"
+                );
             }
         }
         Ok(())

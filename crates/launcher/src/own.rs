@@ -11,8 +11,8 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::Problem;
-use crate::install::{Home, ended, hash_name, install_name, matches, remove_dir, write};
-use crate::manifest::{Manifest, platform};
+use crate::install::{Home, ended, install_name, matches, remove_dir, write};
+use crate::manifest::{Manifest, hash_name, platform};
 use crate::net::{Progress, Source};
 
 /// Failed starts in a row after which a launcher is left alone.

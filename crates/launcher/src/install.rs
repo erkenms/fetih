@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::Problem;
-use crate::manifest::{FORMAT, File, Manifest, Part, platform};
+use crate::manifest::{FORMAT, File, Manifest, Part, hash_name, platform};
 use crate::net::{Progress, Source, is};
 
 const DOWNLOADS: usize = 6;
@@ -154,10 +154,6 @@ pub(crate) fn install_name(name: &str) -> &str {
     name.strip_suffix(".old")
         .or_else(|| name.strip_suffix(".new"))
         .unwrap_or(name)
-}
-
-pub(crate) fn hash_name(name: &str, len: usize) -> bool {
-    name.len() == len && name.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 impl Home {
