@@ -140,7 +140,12 @@ impl Manifest {
             manifest.client.clear();
             manifest.pack.clear();
         }
-        for file in manifest.files() {
+        manifest.validate()?;
+        Ok(manifest)
+    }
+
+    pub(crate) fn validate(&self) -> Result<()> {
+        for file in self.files() {
             if !stays_inside(&file.path) {
                 bail!("bad path {:?}", file.path);
             }
@@ -150,7 +155,7 @@ impl Manifest {
                 ensure!(named && *size <= MAX_PART, "bad part {name:?}");
             }
         }
-        Ok(manifest)
+        Ok(())
     }
 }
 

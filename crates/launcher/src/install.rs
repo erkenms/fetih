@@ -210,7 +210,11 @@ impl Home {
     fn installed(&self, version: u64) -> Option<(Vec<u8>, Manifest)> {
         let sealed = fs::read(self.version(version).join("manifest")).ok()?;
         let body = &sealed[sealed.iter().position(|&b| b == b'\n')? + 1..];
-        let manifest = serde_json::from_slice(body).ok()?;
+        let manifest: Manifest = serde_json::from_slice(body).ok()?;
+        if manifest.version != version {
+            return None;
+        }
+        manifest.validate().ok()?;
         Some((sealed, manifest))
     }
 
