@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Problem;
 use crate::install::{Home, ended, install_name, matches, remove_dir, write};
-use crate::manifest::{Manifest, hash_name, platform};
+use crate::manifest::{Manifest, hash_name, platform, stays_inside};
 use crate::net::{Progress, Source};
 
 /// Failed starts in a row after which a launcher is left alone.
@@ -34,7 +34,11 @@ struct Own {
 impl Home {
     fn list(&self) -> std::io::Result<Vec<Own>> {
         match fs::read(self.root.join("launcher/list")) {
-            Ok(data) => Ok(serde_json::from_slice(&data).unwrap_or_default()),
+            Ok(data) => {
+                let mut list: Vec<Own> = serde_json::from_slice(&data).unwrap_or_default();
+                list.retain(|own| hash_name(&own.id, 16) && stays_inside(&own.program));
+                Ok(list)
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
             Err(e) => Err(e),
         }
@@ -64,7 +68,7 @@ impl Home {
                 return None;
             }
             let program = self.own_dir(&list[i].id).join(&list[i].program);
-            if list[i].proven && list[i].tries < TRIES && program.exists() {
+            if list[i].proven && list[i].tries < TRIES && program.is_file() {
                 list[i].tries += 1;
                 self.keep_list(&list).ok()?;
                 return Some(program);
@@ -110,7 +114,10 @@ impl Home {
         let id = blake3::hash(&serde_json::to_vec(files).unwrap()).to_hex()[..16].to_string();
         let mut list = self.list()?;
         let mut new = match list.iter().position(|own| own.id == id) {
-            Some(i) => list.remove(i),
+            Some(i) => Own {
+                program: program.path.clone(),
+                ..list.remove(i)
+            },
             None => Own {
                 id: id.clone(),
                 program: program.path.clone(),
