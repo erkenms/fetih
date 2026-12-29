@@ -134,11 +134,11 @@ about = "Bıçakla: bir düşmana birkaç bıçak fırlatır, canavara %{monster
 
 [blistering_wave]
 name = "KavurucuDalga"
-about = "Bıçakla: önüne yelpaze gibi kızgın bıçaklar atarsın; değdikleri her düşmana %{share} hasar verirler."
+about = "Bıçakla: önüne yelpaze gibi kızgın bıçaklar atarsın; değdikleri canavarlara %{monsters}, oyunculara %{share} hasar verirler."
 
 [dagger_storm]
 name = "HançerFırtınası"
-about = "Bıçakla: bir noktaya 4 saniye bıçak yağar, {range} adım içindeki tüm düşmanlara her seferinde %{share} hasar verir ve ortasına iki bıçak bırakır."
+about = "Bıçakla: bir noktaya 4 saniye bıçak yağar, {range} adım içindeki canavarlara her seferinde %{monsters}, oyunculara %{share} hasar verir ve ortasına iki bıçak bırakır."
 
 [kinetic_spark]
 name = "KinetikKıvılcım"
@@ -146,7 +146,7 @@ about = "Pasif. Bıçakla: vuruşların %{percent} şansla {times} düşmana dah
 
 [blade_flurry]
 name = "BıçakSağanağı"
-about = "Bıçakla: {secs} saniye boyunca daha hızlı hareket eder, her yöne bıçak saçarsın; canavarlara %{share}, oyunculara %{close} hasar verir."
+about = "Bıçakla: {secs} saniye boyunca daha hızlı hareket eder, her yöne bıçak saçarsın; canavarlara %{monsters}, oyunculara %{share} hasar verir."
 
 [fly]
 name = "Uç"

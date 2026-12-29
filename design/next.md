@@ -23,41 +23,34 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 - Measure floors 51 to 60 across the slower classes (warrior, archer, water taoist): only a shop-geared trojan cleared 51 and 60 so far.
 - Floor 40 is hardest for the warrior and the water taoist: their scripts need 25 to 37 seconds now, and floor 50 takes them 52 to 58. Can a person?
 
-## 2. The skills: what is left (creative) [skills-rest]
-
-All classes have their six keys. Left:
-
-- The assassin wins most duels of scripts (`systems/fighting.md`). Change such a thing against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
-- Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew.
-
-## 3. The other grounds (creative, one agent for each map) [grounds-MAP]
+## 2. The other grounds (creative, one agent for each map) [grounds-MAP]
 
 As the bandits', ratlings' and fire spirits' grounds in `systems/camps.md`: look at the land, place camps (each kind has its trick already: `systems/monsters.md`), play the test with `fight` and write its table. One of: Phoenix Castle's winged snakes, Twin City, Ape City, Desert City, Bird Island, Mystic Castle. Leave a free way through: Pathfinding goes round packs only where there is room. Read the existing camps as an example of quality, not as a mould: another kind is another fight.
 
 The trojan is twice as quick in a camp as the archer and three times as quick as the taoist: see [numbers] and the class pages.
 
-## 4. What the shops sell (creative) [shops]
+## 3. What the shops sell (creative) [shops]
 
 `systems/shops.md` has the page, and gear has its prices. The CaravanTrader has other looks each day. Left: what is weak there.
 
-## 5. What a player waits for, and hears (creative) [waits-sounds]
+## 4. What a player waits for, and hears (creative) [waits-sounds]
 
 Arrivals are short, effects have one ceiling, and every map's music is leveled across its whole piece (`systems/sounds.md`). Left:
 
 - Play an ordinary evening and note each moment in which the player can only wait. Then mend them all by one thought, not one by one.
 - Which few moments deserve to be louder than all others?
 
-## 6. The first evenings' tomorrow (creative) [day]
+## 5. The first evenings' tomorrow (creative) [day]
 
 By the kills that each level takes, at 35 a minute, the first evening of 40 minutes ends near level 24, the second near 33, the third at 40, the fourth near 47. The question before leaving names the next monster, rank and what opens next. The second evening has a new land and the thieves, and then tower and arena begin at 40, the smith at 50, the subclasses at 70. Nobody has played these evenings: does a hero of 27 catch the thief?
 
-## 7. The right numbers (mechanical, judged by a creative one) [numbers]
+## 6. The right numbers (mechanical, judged by a creative one) [numbers]
 
 Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them were only somewhere to start. For each, first say what the player should feel (how long a fight between equals lasts, how many mistakes one may make, how often something good falls, how far the next goal is). Then find the numbers that give it: work them out, let scripted heroes fight many times, and change them until the measurement fits the feeling. Write the feeling on the page beside the number, so that the next agent can judge both. Do it again after the skills change.
 
 A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 102 were played with trojan, archer and fire taoist, one to three times each: with their skills all live through 35 seconds, except a fire taoist of 42 at the fire spirits, who fell twice of two. The archer ends nearly dead at 62 and 77. 
 
-Duels are measured too (`systems/fighting.md`). Left there: the assassin wins most, 67 to 73%; at level 40 fire wins 22% and an archer 81%. Hercules, DragonWhirl and BloodDebt win a scripted trojan nothing in a duel: see whether they do for a person.
+Duels are measured too (`systems/fighting.md`). Left there: re-measure the full 9-class matrix after the assassin PvP fix (`BladeFlurry` 50%, `BlisteringWave` 90-130%, `DaggerStorm` 40-60%); at level 40 fire previously won 22% and archer 81%. Hercules, DragonWhirl and BloodDebt win a scripted trojan nothing in a duel: see whether they do for a person.
 
 Every class from level 47 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute: trojan 52-54, pirate, monk and ninja 39-44, assassin 34-38, warrior 30-32, fire taoist 28-34, water taoist 26-30, archer 24-31. The archer's fan only meets what stands before her, and scripts stand amid monsters: let a person line them up first.
 
@@ -65,7 +58,7 @@ Every class was played alone against 36 bosses and kings of its level (`systems/
 
 Three pieces of level 100 in `items.toml`, phoenix_dress among them, have several times the defense of any other. Nobody sells or drops them; mend them before anybody does.
 
-## 8. Pages before work (creative) [pages-TOPIC]
+## 7. Pages before work (creative) [pages-TOPIC]
 
 Each needs its page thought through before anybody builds: houses, for a hero and for a guild (`systems/friends.md`).
 

@@ -135,11 +135,11 @@ about = "With a knife: throw several knives at an enemy for {monsters}% damage t
 
 [blistering_wave]
 name = "BlisteringWave"
-about = "With a knife: throw a fan of burning knives that strike each enemy they touch for {share}% damage."
+about = "With a knife: throw a fan of burning knives that strike each enemy they touch for {monsters}% damage to monsters and {share}% to players."
 
 [dagger_storm]
 name = "DaggerStorm"
-about = "With a knife: daggers rain on a spot for 4 seconds and strike all enemies within {range} paces for {share}% damage each time, leaving two knives in its middle."
+about = "With a knife: daggers rain on a spot for 4 seconds and strike all enemies within {range} paces for {monsters}% damage to monsters and {share}% to players each time, leaving two knives in its middle."
 
 [kinetic_spark]
 name = "KineticSpark"
@@ -147,7 +147,7 @@ about = "Passive. With a knife: your blows have a {percent}% chance to leap to {
 
 [blade_flurry]
 name = "BladeFlurry"
-about = "With a knife: for {secs} seconds you move faster and blades fly out in all directions, for {share}% damage to monsters and {close}% to players."
+about = "With a knife: for {secs} seconds you move faster and blades fly out in all directions, for {monsters}% damage to monsters and {share}% to players."
 
 [fly]
 name = "Fly"

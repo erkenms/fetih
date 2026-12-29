@@ -479,7 +479,8 @@ target = 4
 weapon = 613
 represent = 3
 levels = 5
-power = { base = 30120, step = 15 }
+power = { base = 30090, step = 10 }
+monsters = { base = 120, step = 15 }
 close = 45
 distance = 23
 percent = 100
@@ -493,7 +494,8 @@ target = 0
 weapon = 613
 represent = 4
 levels = 5
-power = { base = 30060, step = 10 }
+power = { base = 30040, step = 5 }
+monsters = { base = 60, step = 10 }
 close = 1058
 distance = 10
 range = 4
@@ -537,8 +539,8 @@ target = 0
 weapon = 613
 represent = 1
 levels = 5
-power = { base = 30240, step = 30 }
-close = 50
+power = 30050
+monsters = { base = 240, step = 30 }
 distance = 20
 range = 12
 percent = 100

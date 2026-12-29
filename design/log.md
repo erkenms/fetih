@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Fairer assassin PvP damage and fixed monster shares
+
+Two server bugs skewed assassin damage: `BladeFlurry` never applied its 50% player cap and hit heroes for its full 240 to 360% monster share, while ranged throws (`MortalWound`, `ScatterFire`, `Tumble`) settled their blow before checking `monsters`, so `MortalWound` only dealt its 95 to 155% PvP share to monsters instead of 150 to 230%. `BladeFlurry` now uses `power = 30050` with `monsters = 240..360` so players actually take 50% (and KineticSpark splash scales down accordingly), ranged throws and `Tumble` now honor `monsters`, and `BlisteringWave` (90 to 130% vs players, 120 to 180% vs monsters) and `DaggerStorm` (40 to 60% vs players, 60 to 100% vs monsters) hit heroes less without changing hunting. English and Turkish tooltips show both shares.
+
+In live two-client checks against a level 139 Warrior dummy, `BladeFlurry` dropped from 319 to 16 damage (shield block on 50% share), `BlisteringWave` from 143 to 94, `DaggerStorm` dealt 185 across 4 pulses, and `MortalWound` kept 112 against heroes while striking `TrainingBandit` at 230%. We verified tooltips in both languages and hunting in Twin City; we did not re-run the full 9-class shop-gear duel matrix across levels 40, 70 and 120.
+
 ## 2026-12-29: Music on every map, leveled across whole pieces
 
 Twenty maps had boxed music areas that left 36 portals, landings and keepers (including every Job and Subclass master) in silence and restarted the same track mid-song whenever a hero crossed between rectangles; 22 maps — including all tower floors — had no music at all. Every map now carries a map-wide music fallback (with Twin City still separating its walls from its fields), tower mazes and burning crypts play `DeadorHealth` and blue ice crypts and the glacier play `Snow`. All twelve music pieces were measured across their full length with EBU R 128 and leveled to -23 LUFS at full slider (8 dB under the effects ceiling), preserving quiet openings while removing the 7 dB gap between the title, weddings and Bird Island.
@@ -52,12 +58,9 @@ The change at 41 now shows at the door. Each floor through 50 has its own route 
 
 A scripted GM entered all ten floors and saw red enemy marks from every entrance. We measured the walks on the maps and fought the first pack on 41. The ratlings crowded around the fallen one made it hard to see where the fire began. We did not clear all ten.
 
-## 2026-12-29: A rank waiting at the master
-
-At level 15 the goodbye pointed straight to level 40 even if the first rank was still waiting. It now puts a ready promotion and its five points first. A scripted trojan saw level 15 at 14, the offer at 15 in both languages, then level 40 after taking the rank. At 40 the offer returned. At 70 it appeared only with an emerald. We did not play the other classes.
-
 ## Older
 
+- 2026-12-29: The goodbye puts an unclaimed promotion ahead of future ranks.
 - 2026-12-29: The team bonus message gives the most this team can earn and includes healers.
 - 2026-12-29: TowerKeeper counts only remaining built floors, agreeing with the Quest window near the top.
 - 2026-12-29: Monk follow-up blows after a throw and ninja wounds after stepping through hit harder against heroes, while assassin's MortalWound hits less in PvP.

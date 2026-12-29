@@ -3145,8 +3145,13 @@ impl World {
             if shots.is_empty() {
                 self.missed(id, skill_id, level, aim);
             }
+            let share_on = |target: Target| {
+                rank.on_monsters
+                    .filter(|_| !matches!(target, Target::Hero(_)))
+                    .unwrap_or(share)
+            };
             let whole = match shots.first() {
-                Some(&t) if volley => Some(self.blow(id, share, t, now)),
+                Some(&t) if volley => Some(self.blow(id, share_on(t), t, now)),
                 _ => None,
             };
             let count = shots.len() as u32;
@@ -3170,7 +3175,7 @@ impl World {
                         .max(1);
                         roll
                     }
-                    None => self.blow(id, share, target, now),
+                    None => self.blow(id, share_on(target), target, now),
                 };
                 let Some(to) = self.target_cell(target) else {
                     continue;
@@ -3340,7 +3345,12 @@ impl World {
             let Some(to) = self.target_cell(target) else {
                 continue;
             };
-            let damage = self.blow(by, rank.weapon_share().unwrap_or(100), target, now);
+            let base = rank.weapon_share().unwrap_or(100);
+            let share = rank
+                .on_monsters
+                .filter(|_| !matches!(target, Target::Hero(_)))
+                .unwrap_or(base);
+            let damage = self.blow(by, share, target, now);
             self.tell_flight(sp, cell, target, 0.0, Some([knife, knife]));
             let flight = ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, to));
             self.schedule_hit(now + flight, sp, target, Some(damage));

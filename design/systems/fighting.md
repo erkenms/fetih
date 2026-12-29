@@ -66,6 +66,6 @@ This is the best thing we have. Aimed skills, jumps and dashes stay the heart, a
 
 ## Weak
 
-- Of two scripts that meet at 8 paces, each with its points spent well, an assassin wins 67 to 73% of the duels with the eight others at levels 40, 70 and 120, warrior 47 to 52%, pirate 36 to 59%, trojan 34 to 55%, monk 33 to 52%, ninja 33 to 44%. Archer (81, 50 and 39%) fades with the levels, fire (22, 55 and 62%) and water taoist (36, 42 and 75%) grow. A script does not keep its distance as a person would, so watch people before you change more.
+- Before `BladeFlurry` was fixed to hit heroes for 50% (instead of 240 to 360%) and `BlisteringWave` / `DaggerStorm` were lowered against heroes, scripts meeting at 8 paces with points spent well saw an assassin win 67 to 73% of duels at levels 40, 70 and 120, warrior 47 to 52%, pirate 36 to 59%, trojan 34 to 55%, monk 33 to 52%, ninja 33 to 44%. Archer (81, 50 and 39%) faded with the levels, fire (22, 55 and 62%) and water taoist (36, 42 and 75%) grew. Re-measure the full matrix after the assassin PvP changes; a script does not keep its distance as a person would, so watch people before changing more.
 
 The formulas and numbers here were only somewhere to start. Nobody has found out whether they are right.
