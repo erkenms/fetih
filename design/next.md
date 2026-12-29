@@ -99,7 +99,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Team invitations | 2026-12-28 |
 | Guilds | 2026-12-29, by scripts |
 | Marriage | 2026-12-29, divorce with an open booth |
-| Team hunting, gifts, nobility | 2026-12-29, bosses in a team only |
+| Team hunting, gifts, nobility | 2026-12-29, bosses and the team bonus message |
 | Steeds | 2026-12-28 |
 | Windows, buttons and keys | 2026-12-28, skill bindings and shop wheel |
 | Arrivals and effects | 2026-12-28, arrivals only |

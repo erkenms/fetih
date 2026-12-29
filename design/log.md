@@ -2,6 +2,10 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: The team bonus
+
+Joining sounded like a promise of extra experience on every kill, even for a hero standing by. The message now gives the most this team can earn and includes healers. Two scripted heroes saw 10% when they teamed up in English and Turkish. We checked the message only. Rewards are unchanged.
+
 ## 2026-12-29: One floor left
 
 With nine wins saved and only floor 50 ahead, the keeper promised nine floors. He now agrees with the Quest window. A scripted GM with nine saved saw nine after floor 40, one after 49 and the summit after 50. We checked the English dialogue only.
@@ -52,15 +56,9 @@ With nine wins saved and only floor 50 ahead, the keeper promised nine floors. H
 - Kings, bosses and elites fought the same from their first moment to their last. Now, below half their life, their marked blows come in pairs: as the circle lands the line is shown, and then they rest as before. So the end of the fight asks more than its beginning: not only out of the mark, but out to where the next one will not find you.
 - Scripts that see late win as before, 79 of 80 fights with bosses of 35 to 102 (78 before), in about the same time. A net still gives its 2 seconds, and nothing new is drawn. Nobody has felt it by hand.
 
-## 2026-12-29: The tower goes on to floor 50, and what falls there burns
-
-- From floor 41 enemies burn the ground where they fall: a circle of 3 paces, a second after, three times, a second apart. Where one burns already no other does. So a fight has a new question, where do I fell it? Whom you fell beside its friends makes you leave them, and whom you felled first can bar your way. Kings' and rats' fires look the same, so everybody can read it.
-- Ten floors mix it with what is known: slowing frost, hooks that pull into the fire, nets, twins that lie in their own fire. Floor 50 is the Eidolon King with four spirits.
-- Scripts of level 40 with their points spent won all floors in 11 to 70 seconds. When they stood in every mark, five classes still won all 100 fights, with less life left; with no points outside their six keys, they lost 18 of 50.
-- Any monster can have the trick (`falls` in its blow). The floors stand on the ice of 31 to 40, for the maps were not at hand. Nobody has seen the fire under a body.
-
 ## Older
 
+- 2026-12-29: Floors 41 to 50 add fires where enemies fall, so where you finish a fight matters. Level 40 scripts won in 11 to 70 seconds with their points spent.
 - 2026-12-29: SuperCyclone grants its three replacement skills at its own level and refunds their tree points on login. Without them a trojan was weaker during his ultimate.
 - 2026-12-29: An assassin's knives and a monk's Oblivion and TripleAttack are weaker: both cleared camps faster than all others.
 - 2026-12-29: The tree near the archer sells life and attack in place of most accuracy.
