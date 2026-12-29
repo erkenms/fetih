@@ -328,12 +328,17 @@ fn serve(
         }
     };
     drop(db);
-    stream.set_read_timeout(Some(PLAY_WAIT))?;
-    thread::spawn(move || {
-        let mut frames = Vec::new();
-        while waiting.next(&mut frames) && writer.write_all(&frames).is_ok() {}
-        let _ = writer.into_inner().shutdown(Shutdown::Both);
+    let started = stream.set_read_timeout(Some(PLAY_WAIT)).and_then(|()| {
+        thread::Builder::new().spawn(move || {
+            let mut frames = Vec::new();
+            while waiting.next(&mut frames) && writer.write_all(&frames).is_ok() {}
+            let _ = writer.into_inner().shutdown(Shutdown::Both);
+        })
     });
+    if let Err(e) = started {
+        world.send(Event::Left { conn })?;
+        return Err(e.into());
+    }
     while let Ok(msg) = net::recv(&mut reader) {
         world.send(Event::Up { conn, msg })?;
         thread::sleep(pace.wait(Instant::now()));
