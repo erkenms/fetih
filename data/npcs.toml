@@ -9,7 +9,7 @@
 # - `breeds`, breeds steeds;
 # - `matchmaker`, marries eligible couples;
 # - `love_stone`, marries eligible couples and divorces for 3 Meteors;
-# - `sells`, a stock in shops.toml (a shop has no face);
+# - `sells`, a stock in shops.toml (a shop has no face), all of it or `daily` things each day;
 # - `guides`, tells heroes what to hunt and leads them there;
 # - `saddles`, gives a steed for a saddle and leads heroes to the thieves;
 # - `tower`, takes heroes into the tower (tower.toml);
@@ -497,6 +497,14 @@ map = "market"
 at = [190, 180]
 dir = 0
 sells = "florist"
+
+[caravan_trader]
+look = 993
+map = "market"
+at = [195, 180]
+dir = 0
+sells = "caravan"
+daily = 8
 
 [love_stone]
 look = 160

@@ -493,6 +493,25 @@ pub struct Npc {
     pub face: Option<u16>,
     /// None for one that only stands there.
     pub job: Option<Job>,
+    /// How many of its goods a shop shows each day, if not all.
+    pub daily: Option<usize>,
+}
+
+/// What a shop that shows only so many of its `goods` a day has on that day: all in turn, those
+/// next to each other in the list on days apart.
+pub fn goods_of(goods: &[u32], daily: usize, day: i64) -> Vec<u32> {
+    let n = goods.len() as u64;
+    let shares = |mut a: u64, mut b: u64| {
+        while b > 0 {
+            (a, b) = (b, a % b);
+        }
+        a > 1
+    };
+    let step = (n * 3 / 8 + 1..).find(|&step| !shares(step, n)).unwrap();
+    let first = day.rem_euclid(goods.len() as i64) as u64 * daily as u64;
+    (first..first + daily as u64)
+        .map(|i| goods[(i % n * step % n) as usize])
+        .collect()
 }
 
 pub enum Job {
@@ -2076,6 +2095,7 @@ struct RawNpc {
     at: Cell,
     dir: u8,
     sells: Option<String>,
+    daily: Option<usize>,
     #[serde(default)]
     bank: bool,
     #[serde(default)]
@@ -2458,6 +2478,11 @@ fn load(lang: Lang) -> Result<Data, String> {
     let raw: BTreeMap<String, RawNpc> = parse("npcs.toml")?;
     let words = Words::load(lang, "npcs.toml")?;
     let mut npcs = Vec::new();
+    if let Some(free) = (stocks.values().flatten())
+        .find(|&i| items.get(i).is_some_and(|id| item_types[id].price == 0))
+    {
+        return Err(format!("shops.toml: {free} has no price"));
+    }
     for (key, n) in raw {
         let file = format!("npcs.toml [{key}]");
         if let Some(line) = (n.text.iter().chain(&n.leave))
@@ -2511,6 +2536,9 @@ fn load(lang: Lang) -> Result<Data, String> {
             let list = stocks
                 .get(&stock)
                 .ok_or_else(|| format!("{file}: no stock {stock} in shops.toml"))?;
+            if n.daily.is_some_and(|daily| daily == 0 || daily > list.len()) {
+                return Err(format!("{file}: `daily` is 1 to {}", list.len()));
+            }
             let sold = list.iter().map(|i| item("shops.toml", i));
             jobs.push(Job::Sells(sold.collect::<Result<_, _>>()?));
         }
@@ -2548,6 +2576,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             dir: n.dir % 8,
             face: n.face,
             job: jobs.pop(),
+            daily: n.daily,
         });
     }
 

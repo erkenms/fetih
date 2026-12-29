@@ -3234,7 +3234,7 @@ impl World {
             Reply::ChangeHair(hair) => self.change_hair(conn, npc_id, hair),
             Reply::Marriage(option) => self.handle_marriage(conn, npc_id, option),
             Reply::OpenShop => {
-                let items = self.npcs[&npc_id].shop.clone();
+                let items = self.npcs[&npc_id].goods(npc::day(self.now()));
                 p.tell(Down::ShopOpen { npc: npc_id, items });
             }
             Reply::Climb => self.climb(conn),
@@ -3585,7 +3585,15 @@ impl World {
             return;
         };
         let p = &self.players[&conn];
-        if p.dead() || !npc.in_view(p.hero.map, p.cell()) || !npc.shop.contains(&type_id) {
+        if p.dead() || !npc.in_view(p.hero.map, p.cell()) {
+            return;
+        }
+        let items = npc.goods(npc::day(self.now()));
+        if !items.contains(&type_id) {
+            // Yesterday's window, still open past midnight.
+            if npc.daily.is_some() {
+                p.tell(Down::ShopOpen { npc: npc_id, items });
+            }
             return;
         }
         let price = data::get().item(type_id).map_or(0, |i| i.price);

@@ -768,6 +768,8 @@ struct Game {
     shake_blur: f32,
     /// The hair the hero tries on, a style of the barber's or a dye.
     tried_hair: Option<u32>,
+    /// What a shop sells to be seen in, as it tries that on.
+    tried_look: Option<(Gear, u32)>,
     /// How far the world has paled for the dead hero, and when that was so.
     pale: (f32, f64),
     /// Standalone one-shot hit effects (e.g. `hitstar`, `sou_swo_stb`, `RapidReplace`).
@@ -1145,6 +1147,7 @@ impl Game {
             shake: 0.0,
             shake_blur: 0.0,
             tried_hair: None,
+            tried_look: None,
             pale: (0.0, 0.0),
             hit_fx: Vec::new(),
             trip: None,
@@ -1879,8 +1882,12 @@ impl Game {
     }
 
     fn hero_look(&self) -> Look {
+        let mut inv = self.ui.inv;
+        if let Some((gear, id)) = self.tried_look {
+            inv.worn[gear as usize] = Some(Stack::new(id, 1));
+        }
         let mut look = rules::hero::effective_look(
-            &self.ui.inv,
+            &inv,
             self.hero.body,
             self.hero.hair,
             self.hero.ghost,
@@ -3695,8 +3702,9 @@ impl Game {
         }
         self.editor_tick(now);
         let hair = (self.ui.tried_hair(self.hero.hair)).filter(|_| !self.hero.dead());
-        if hair != self.tried_hair {
-            self.tried_hair = hair;
+        let look = (self.ui.tried_look(self.hero.body)).filter(|_| !self.hero.dead());
+        if (hair, look) != (self.tried_hair, self.tried_look) {
+            (self.tried_hair, self.tried_look) = (hair, look);
             self.refresh_model();
         }
         self.hero_numbers.retain(|n| !n.done(now));

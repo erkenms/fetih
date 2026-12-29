@@ -1548,6 +1548,7 @@ fn shop_category(id: u32) -> ShopTab {
         Some(Gear::Ring | Gear::Neck) => "shop_jewelry",
         Some(Gear::Boots) => "kind_boots",
         Some(Gear::Steed | Gear::Crop) => "shop_mount",
+        Some(Gear::Garment | Gear::RightAccessory | Gear::LeftAccessory) => "shop_looks",
         _ => match item {
             Some(i) if i.teleport.is_some() => "shop_scroll",
             Some(i) if i.firework.is_some() => "shop_fireworks",
@@ -5339,16 +5340,24 @@ impl Ui {
         self.shop.as_ref()?.items.get(i).copied()
     }
 
+    /// What the shop sells under the mouse, unless something is dragged there.
+    fn hovered_goods(&self) -> Option<u32> {
+        self.shop.as_ref().filter(|_| !self.dragging())?;
+        self.shop_item(self.hit(self.mouse)?)
+    }
+
+    /// The garment or weapon look under the mouse in a shop, to see on the hero of `body`.
+    pub fn tried_look(&self, body: u32) -> Option<(Gear, u32)> {
+        let id = self.hovered_goods()?;
+        let gear = Gear::of(id)?;
+        let looks = [Gear::Garment, Gear::RightAccessory, Gear::LeftAccessory];
+        (looks.contains(&gear) && rules::gear::cut_for(id, body)).then_some((gear, id))
+    }
+
     /// A dye awaiting confirmation takes precedence over what the mouse passes over.
     pub fn tried_hair(&self, hair: u32) -> Option<u32> {
         let hair = rules::hero::Look::resolved_hair(hair);
-        let dye = self.dyeing.map(|(_, stack)| stack.id).or_else(|| {
-            self.shop.as_ref()?;
-            if self.dragging() {
-                return None;
-            }
-            self.shop_item(self.hit(self.mouse)?)
-        });
+        let dye = (self.dyeing.map(|(_, stack)| stack.id)).or_else(|| self.hovered_goods());
         if let Some(color) = dye.and_then(rules::hero::Look::dye_color) {
             return Some(color * 100 + hair % 100);
         }

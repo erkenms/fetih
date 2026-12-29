@@ -128,6 +128,8 @@ pub struct Npc {
     pub map: MapId,
     pub cell: IVec2,
     pub shop: Vec<u32>,
+    /// How many of these it shows each day, if not all.
+    pub daily: Option<usize>,
     pub job: Option<&'static Job>,
     handler: Handler,
 }
@@ -166,8 +168,17 @@ impl Npc {
             map,
             cell,
             shop: Vec::new(),
+            daily: None,
             job: None,
             handler: Arc::new(handler),
+        }
+    }
+
+    /// What its shop sells on `day`.
+    pub fn goods(&self, day: i64) -> Vec<u32> {
+        match self.daily {
+            Some(daily) => data::goods_of(&self.shop, daily, day),
+            None => self.shop.clone(),
         }
     }
 
@@ -237,6 +248,7 @@ pub fn from_data() -> Vec<Npc> {
                 Some(Job::Sells(items)) => items.clone(),
                 _ => Vec::new(),
             },
+            daily: npc.daily,
             handler: handler(npc),
             ..Npc::new(
                 id,

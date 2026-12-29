@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: A trader with other goods each day
+
+- No shop had anything special, and 280 garments and 170 weapon looks lay in the game that no player could ever get. A CaravanTrader in the market now shows 8 of the 176 that fit this world each day, others after midnight. Beach suits, police uniforms and tennis rackets stay out.
+- Each one comes back after exactly 22 days, so nobody has to fear missing one. They cost silver, give no power and are not bound: what is gone tomorrow may be worth something in a booth.
+- Rest the pointer on one, and the hero wears it. Buying was a gamble before one saw it on oneself.
+- Checked by scripts: all 176 come in turn, 22 days apart. A hero bought one and wore it. What is not of the day is refused. A window left open over midnight shows the new goods instead of selling an old one.
+- Nobody saw it: neither the trader's place between the FlowerFairy and the Pharmacist, nor a garment tried on, nor whether all 176 suit the world.
+
 ## 2026-12-29: The website ranks the tower too
 
 - "I am on floor 39" could be said only inside the game: the website ranked levels alone, and a level says how long one has played, not how well. The rankings now have a second order, by the highest floor, and the table shows both numbers. Who has won no floor has a dash, and is not in the tower's order.

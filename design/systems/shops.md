@@ -25,6 +25,8 @@ Shops group stock by class and kind. If there is a tab for your class, the shop 
 
 The five pharmacists sell the same: potions from 5 to 2,300 silver, scrolls to the cities, the riding crop and three steeds. The one in the market sells three potions and two fireworks under Fireworks. The florist has flowers and presents up to 999,000. The stable and its trainer have steeds for 5,000.
 
+**The CaravanTrader** in the market, between the FlowerFairy and the Pharmacist, has 8 garments and weapon looks a day out of 176, and others after midnight in Istanbul. Each comes back after 22 days, always, so a missed one is never lost. The 134 plainer ones cost 100,000 each and the 42 finer ones 250,000: all the silver of a day at level 35, or at 85. They give no power, are not bound, and may be sold on in a booth. Rest the pointer on one to see your hero in it.
+
 **What gear costs.** One rule for all gear from level 10 on: a share of the silver that five levels of hunting bring just before it.
 
 | Piece | Share |
@@ -57,4 +59,4 @@ When what a kill or a level pays changes, work the prices out again by the same 
 ## Weak
 
 - A LifePotion for 1,000 heals any hero whole. From level 50 that is two kills, so nobody needs a potion between it and the cheapest.
-- Nothing in a shop is ever special: no guest, no rare piece, no reason to look in tomorrow.
+- Only the CaravanTrader has something new each day, and nobody hears of it who does not pass by.
