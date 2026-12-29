@@ -78,11 +78,11 @@ pub fn is_room(map: MapId) -> bool {
     crate::get().tower.iter().any(|f| f.map == map)
 }
 
-/// A plain monster's life and least attack in the world at `level`, between the ratlings and the
+/// A plain monster's life and least attack in the world at `level`, from the fire spirits to the
 /// bats.
 fn plain(level: u32) -> (f32, f32) {
     let level = level as f32;
-    (246.0 + 10.5 * level, 1.2 * level - 2.4)
+    (55.0 + 22.5 * level, 1.2 * level - 2.4)
 }
 
 /// Reads the floors and puts their monsters among `monsters`.

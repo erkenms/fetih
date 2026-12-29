@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Monsters above level 46 grow as heroes do
+
+- The game grew easier with every level. A hero's blows grow with gear and points, near threefold from level 42 to 102, but a monster's life only by a third, and the macaques after the fire spirits had less than those. An aide with its messenger and five others fell in 9 seconds, who stood in every mark still won all 108 fights, and a trojan, an archer or a pirate who only struck won too. No trick can show itself in 9 seconds.
+- From the macaques to the bats all but kings and bosses have 1.1 to 1.8 times the life: one line from the fire spirits up, in place of a dip and a flat road. Their bite and what they pay are as before.
+- The same seven now last 12 to 14 seconds against well spent points, and who only strikes loses two fights of three. Three plain ones at a time fall at 17 to 41 a minute, not 22 to 57. Nobody lost to three or five plain ones, even with no point outside the six keys.
+- The tower's own floors keep the strength they had for ratlings, bandits, spirits and kings; other kinds there are 1.4 times as tough, as those always were. Every class still won every floor to 40, at level 40.
+- Measured with a new bench: the server's own code with scripted heroes in simulated time, on open ground, thousands of fights. It has no walls, no camps' ground, and no person.
+
 ## 2026-12-29: The website ranks the tower too
 
 - "I am on floor 39" could be said only inside the game: the website ranked levels alone, and a level says how long one has played, not how well. The rankings now have a second order, by the highest floor, and the table shows both numbers. Who has won no floor has a dash, and is not in the tower's order.
