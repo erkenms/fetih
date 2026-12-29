@@ -22,6 +22,8 @@ shove = { area = { fan = { reach = 4, half = 60 } }, warn = 900, every = 6000, h
 # All round it: away from the first, and in to the second.
 quake = { area = { circle = { radius = 4 } }, warn = 1200, every = 9000, harm = 350 }
 wave = { area = { ring = { inner = 2, outer = 7 } }, warn = 1200, every = 9000, harm = 350 }
+# Where it falls: it burns 3 times, but where another burns already, or for the last of the floor.
+ember = { area = { circle = { radius = 3 } }, warn = 1000, every = 5000, harm = 200, times = 3, falls = true }
 
 [[rooms]]
 map = "maze_4"
@@ -114,7 +116,7 @@ foes = [{ monster = "poltergeist", amount = 5, hall = 1 }, { monster = "human_me
 [[floors]]
 foes = [{ monster = "snakeman", amount = 4, hall = 1 }, { monster = "snakeman_elite", amount = 1, hall = 2, blows = ["wave"] }, { monster = "snakeman", amount = 3, hall = 2 }]
 [[floors]]
-foes = [{ monster = "ghost_king", amount = 1, hall = 2, life = 900, strength = 110, blows = ["quake", "wave"] }]
+foes = [{ monster = "ghost_king", amount = 1, hall = 2, life = 630, strength = 110, blows = ["quake", "wave"] }]
 
 # Two.
 [[floors]]
@@ -136,7 +138,7 @@ foes = [{ monster = "thunder_ape", amount = 4, hall = 1 }, { monster = "thunder_
 [[floors]]
 foes = [{ monster = "snakeman", amount = 4, hall = 1, blows = ["hook"] }, { monster = "snakeman_messenger", amount = 2, hall = 2, blows = ["venom"] }, { monster = "snakeman", amount = 4, hall = 2 }]
 [[floors]]
-foes = [{ monster = "bandit_king", amount = 1, hall = 2, life = 1100, strength = 115, blows = ["lance", "sweep", "fire"] }]
+foes = [{ monster = "bandit_king", amount = 1, hall = 2, life = 770, strength = 115, blows = ["lance", "sweep", "fire"] }]
 
 # Two together, and more of them.
 [[floors]]
@@ -158,26 +160,48 @@ foes = [{ monster = "thunder_ape", amount = 4, hall = 1, blows = ["shove"] }, { 
 [[floors]]
 foes = [{ monster = "robber", amount = 3, hall = 1, blows = ["lance"] }, { monster = "robber_elite", amount = 1, hall = 2, blows = ["lance", "wave"] }, { monster = "robber_messenger", amount = 2, hall = 2, blows = ["stone"] }]
 [[floors]]
-foes = [{ monster = "monkey_king", amount = 1, hall = 2, life = 1300, strength = 120, blows = ["quake", "wave", "hook"] }]
+foes = [{ monster = "monkey_king", amount = 1, hall = 2, life = 910, strength = 120, blows = ["quake", "wave", "hook"] }]
 
 # On the ice: twins, by themselves first, and what slows between them.
 [[floors]]
-foes = [{ monster = "macaque", amount = 4, hall = 1 }, { monster = "macaque_elite", amount = 2, hall = 2, twins = true, life = 280 }]
+foes = [{ monster = "macaque", amount = 4, hall = 1 }, { monster = "macaque_elite", amount = 2, hall = 2, twins = true, life = 200 }]
 [[floors]]
 foes = [{ monster = "human_messenger", amount = 3, hall = 1, blows = ["frost"] }, { monster = "hill_monster", amount = 4, hall = 2, blows = ["hook"] }]
 [[floors]]
-foes = [{ monster = "giant_ape", amount = 4, hall = 1 }, { monster = "giant_ape_elite", amount = 2, hall = 2, twins = true, life = 300, blows = ["shove"] }]
+foes = [{ monster = "giant_ape", amount = 4, hall = 1 }, { monster = "giant_ape_elite", amount = 2, hall = 2, twins = true, life = 210, blows = ["shove"] }]
 [[floors]]
 foes = [{ monster = "blade_ghost", amount = 4, hall = 1, blows = ["sweep"] }, { monster = "macaque_messenger", amount = 3, hall = 2, blows = ["frost"] }, { monster = "macaque", amount = 4, hall = 2 }]
 [[floors]]
-foes = [{ monster = "robber_elite", amount = 2, hall = 1, twins = true, life = 280, blows = ["lance"] }, { monster = "robber", amount = 5, hall = 2 }]
+foes = [{ monster = "robber_elite", amount = 2, hall = 1, twins = true, life = 200, blows = ["lance"] }, { monster = "robber", amount = 5, hall = 2 }]
 [[floors]]
 foes = [{ monster = "rock_monster", amount = 3, hall = 1, blows = ["quake"] }, { monster = "rock_monster_messenger", amount = 3, hall = 2, blows = ["stone"] }, { monster = "rock_monster", amount = 2, hall = 2, blows = ["quake"] }]
 [[floors]]
-foes = [{ monster = "snakeman_elite", amount = 2, hall = 1, twins = true, life = 260, blows = ["wave"] }, { monster = "snakeman_messenger", amount = 2, hall = 2, blows = ["venom"] }, { monster = "snakeman", amount = 4, hall = 2 }]
+foes = [{ monster = "snakeman_elite", amount = 2, hall = 1, twins = true, life = 180, blows = ["wave"] }, { monster = "snakeman_messenger", amount = 2, hall = 2, blows = ["venom"] }, { monster = "snakeman", amount = 4, hall = 2 }]
 [[floors]]
 foes = [{ monster = "sand_monster", amount = 5, hall = 1, blows = ["hook"] }, { monster = "sand_monster_elite", amount = 1, hall = 2, blows = ["quake", "frost"] }, { monster = "sand_monster", amount = 3, hall = 2, blows = ["hook"] }]
 [[floors]]
-foes = [{ monster = "thunder_ape_elite", amount = 2, hall = 1, twins = true, life = 260, blows = ["wave"] }, { monster = "hill_monster_elite", amount = 2, hall = 2, twins = true, life = 300, blows = ["quake"] }]
+foes = [{ monster = "thunder_ape_elite", amount = 2, hall = 1, twins = true, life = 180, blows = ["wave"] }, { monster = "hill_monster_elite", amount = 2, hall = 2, twins = true, life = 210, blows = ["quake"] }]
 [[floors]]
-foes = [{ monster = "snow_ape", amount = 2, hall = 2, twins = true, life = 1000, strength = 120, blows = ["quake", "frost"] }]
+foes = [{ monster = "snow_ape", amount = 2, hall = 2, twins = true, life = 700, strength = 120, blows = ["quake", "frost"] }]
+
+# Still on the ice, but what falls burns: where do you fell it, and who stands beside it?
+[[floors]]
+foes = [{ monster = "ratling", amount = 5, hall = 1, blows = ["ember"] }, { monster = "ratling", amount = 6, hall = 2, blows = ["ember"] }]
+[[floors]]
+foes = [{ monster = "macaque", amount = 5, hall = 1, blows = ["ember"] }, { monster = "macaque_messenger", amount = 3, hall = 2, blows = ["frost"] }, { monster = "macaque", amount = 4, hall = 2, blows = ["ember"] }]
+[[floors]]
+foes = [{ monster = "bandit", amount = 4, hall = 1, blows = ["ember"] }, { monster = "bandit_elite", amount = 1, hall = 2, blows = ["lance", "sweep"] }, { monster = "bandit", amount = 5, hall = 2, blows = ["ember"] }]
+[[floors]]
+foes = [{ monster = "sand_monster", amount = 4, hall = 1, blows = ["hook"] }, { monster = "sand_monster_elite", amount = 1, hall = 2, blows = ["hook", "quake"] }, { monster = "fire_spirit", amount = 5, hall = 2, blows = ["ember"] }]
+[[floors]]
+foes = [{ monster = "thunder_ape", amount = 4, hall = 1, blows = ["ember"] }, { monster = "thunder_ape_elite", amount = 2, hall = 2, twins = true, life = 210, blows = ["shove", "ember"] }]
+[[floors]]
+foes = [{ monster = "winged_snake", amount = 6, hall = 1, blows = ["ember"] }, { monster = "winged_snake_messenger", amount = 3, hall = 2, blows = ["venom"] }, { monster = "hill_monster", amount = 4, hall = 2, blows = ["ember"] }]
+[[floors]]
+foes = [{ monster = "blade_ghost", amount = 4, hall = 1, blows = ["sweep", "ember"] }, { monster = "robber_elite", amount = 2, hall = 2, twins = true, life = 220, blows = ["lance"] }, { monster = "robber", amount = 3, hall = 2, blows = ["ember"] }]
+[[floors]]
+foes = [{ monster = "rock_monster", amount = 4, hall = 1, blows = ["quake", "ember"] }, { monster = "rock_monster_messenger", amount = 3, hall = 2, blows = ["stone"] }, { monster = "rock_monster", amount = 3, hall = 2, blows = ["quake", "ember"] }]
+[[floors]]
+foes = [{ monster = "snakeman_elite", amount = 2, hall = 1, twins = true, life = 200, blows = ["wave", "ember"] }, { monster = "snakeman_messenger", amount = 2, hall = 2, blows = ["frost"] }, { monster = "snakeman", amount = 6, hall = 2, blows = ["ember"] }]
+[[floors]]
+foes = [{ monster = "eidolon_king", amount = 1, hall = 2, life = 1000, strength = 125, blows = ["quake", "wave", "fire"] }, { monster = "fire_spirit", amount = 4, hall = 2, blows = ["ember"] }]

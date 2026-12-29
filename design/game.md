@@ -63,7 +63,7 @@ The game does this now:
 Weak:
 
 - A weak monster takes as much from the pool as a strong one, so a kill on the road wastes a little of the day.
-- In shop gear, a script fells 9 to 20 in 35 seconds from level 47 to 97, so 300 kills are 9 to 20 minutes of fighting, and more with the ways and rests between. The camps should bring it to the half hour.
+- In shop gear, a script fells 17 to 41 a minute from level 47 to 102, three at a time, so 300 kills are 8 to 17 minutes of fighting, and about twice that with the ways and rests between.
 
 ### How long it takes
 

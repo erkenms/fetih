@@ -14,7 +14,7 @@
 | Elite | 115% |
 | Super | 120% |
 
-**Some weapons at level 1:** blade 27, club, axe and hammer 28 but uneven, two-handed glaive, spear and halbert 38, bow 26, taoist's backsword 14 and 20 magic. A two-handed weapon fills both hands, or takes a shield if the warrior knows Perseverance.
+**Some weapons at level 1:** blade 27, club, axe and hammer 28 but uneven, two-handed glaive, spear and halbert 38, bow 26, taoist's backsword 14 and 32 magic. A two-handed weapon fills both hands, or takes a shield if the warrior knows Perseverance.
 
 **Armor at level 1** (defense / magic defense): warrior, trojan and pirate 12 / 5-6, monk 11 / 6, ninja 10 / 5, archer 8 / 6, taoist 6 / 7 with 6 magic attack.
 

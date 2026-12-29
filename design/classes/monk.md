@@ -2,7 +2,7 @@
 
 Kicks, palms, and help for a friend.
 
-**Gear.** Two sets of prayer beads, or a scepter and other plain weapons. Monk frock and headband, 11 and 7 defense at level 1.
+**Gear.** Two sets of prayer beads, or a scepter and other plain weapons. Monk frock and headband, 11 and 7 defense at level 1. Beads reach only the cell beside him, so they strike a little harder than a sword (attack 26 to 24).
 
 **What makes it special**
 
@@ -16,17 +16,17 @@ Kicks, palms, and help for a friend.
 |---|---|---|---|
 | Q | RadiantPalm | With prayer beads: strike all enemies in a line of 6 paces for 140-200% damage. | 4-3 s |
 | W | Serenity | Frees you and the team within 6 paces from poison, stun and all other ailments, and keeps them off for 3 seconds. | 20-14 s |
-| E | FlyingKick | Leap to a target up to 8-10 paces away. An enemy takes 120-180% damage and flies up to 5 paces; a friend gets a shield that takes 150-550 damage for 4 seconds. | 10-6 s |
-| R | Oblivion | For 12-16 seconds you move and strike faster, and your blows deal 150-190% damage. | 110-80 s |
+| E | FlyingKick | Leap to a target up to 8-10 paces away. An enemy takes 120-180% damage and flies up to 5 paces; a friend gets a shield that takes 45-145% of his attack for 4 seconds. | 10-6 s |
+| R | Oblivion | For 12-16 seconds you move and strike faster, and your blows deal 130-170% damage. | 110-80 s |
 | D | CripplingPalm | With two prayer beads: pull an enemy up to 10 paces away to your side for 100-160% damage and stun it for 1 second. | 15-11 s |
 | F | WhirlwindKick | With prayer beads: kick all enemies within 5 paces into the air for 100-160% damage. | 12-9 s |
 
 **By themselves**
 
 - **Bodies strike bodies.** An enemy he kicks or pulls takes 60% of that blow again when it meets others on its way, or a wall when kicked. Those it meets take as much and lie for a second. A kicked body finds the nearest enemy behind it by itself, within 60 degrees of the kick and 6 paces. A flying archer is not struck.
-- **In the air.** His next blow at an enemy he has just thrown, up to 1.2 seconds later, deals a third more.
+- **In the air.** His next blow at an enemy he has just thrown, up to 1.2 seconds later, deals a third more to a monster and four fifths more to a hero.
 - **SoulShackle**: A hero he fells can't rise for 26-42 seconds, where others wait 23, and nobody can pray him back before. Not in the arena.
-- **TripleAttack**: With prayer beads: a 40-60% chance to strike 3 times in a row; against players, a third of that.
+- **TripleAttack**: With prayer beads: a 25-45% chance to strike 3 times in a row; against players, a third of that.
 - **Celestial**: With a scepter: a 45-57% chance to cause 125-165% damage to a target.
 
 ## Want
@@ -42,7 +42,7 @@ Kicks, palms, and help for a friend.
 
 - The kick needs somebody behind the one he kicks. In the middle of a ring he must jump out first, and nothing tells him so.
 - The pull seldom meets a body: he mostly pulls the nearest.
-- In a single duel the third more is all he has of his idea.
+- In a single duel that is all he has of his idea. Alone he wins 44% of scripted duels at level 40, 33% at 70 and 52% at 120.
 
 ---
 

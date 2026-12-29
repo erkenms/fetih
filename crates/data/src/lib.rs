@@ -347,6 +347,9 @@ pub struct Blow {
     #[serde(default = "once")]
     pub times: u32,
     pub does: Option<Ailment>,
+    /// It marks this only when it falls, where it falls.
+    #[serde(default)]
+    pub falls: bool,
 }
 
 /// The ground a marked blow strikes, in cells.
@@ -990,7 +993,7 @@ pub struct Skill {
 #[derive(Clone, Debug, Default)]
 pub struct Rank {
     pub mana: u32,
-    /// From 30000 on, a share of the weapon's blow in percent (30150 is 150%).
+    /// Of a spell, percent of the magic attack; from 30000 on, of the weapon's blow (30150 is 150%).
     pub power: u32,
     /// Its share of a blow on a monster, if another than on a hero.
     pub on_monsters: Option<u32>,

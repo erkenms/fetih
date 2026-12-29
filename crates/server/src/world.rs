@@ -444,6 +444,10 @@ struct Monster {
     kind: &'static data::Monster,
     life: u32,
     hp: u32,
+    /// The heroes who struck it, if it is a boss, and the life they had to take: see
+    /// `World::meets_team`.
+    foes: Vec<u32>,
+    worth: u32,
     home: IVec2,
     cell: IVec2,
     /// The cell it last stepped from, and when: its client draws it walking between them.
@@ -464,8 +468,9 @@ struct Monster {
     /// When it leaves, if no one fights it till then.
     leaves: f64,
     marks: fight::Marks,
-    /// When each of its marked blows is ready.
+    /// When each of its marked blows is ready, and whether the next is the second of a pair.
     blows: Vec<f64>,
+    pairs: bool,
     duty: guard::Duty,
     thief: Option<thief::Thief>,
 }
@@ -478,6 +483,8 @@ impl Monster {
             kind: place.kind,
             life: place.kind.life,
             hp: place.kind.life,
+            foes: Vec::new(),
+            worth: place.kind.life,
             home,
             cell: home,
             left: home,
@@ -494,10 +501,21 @@ impl Monster {
             returning: false,
             leaves: f64::INFINITY,
             blows: vec![0.0; place.kind.blows.len()],
+            pairs: false,
             marks: fight::Marks::default(),
             duty: guard::Duty::facing(place.dir),
             thief: None,
         }
+    }
+
+    /// Forgets the foes who fell or went out of its sight.
+    fn left(&mut self, players: &IdMap<u32, Player>) {
+        let (map, cell) = (self.map, self.cell);
+        self.foes.retain(|f| {
+            players.get(f).is_some_and(|p| {
+                !p.dead() && p.hero.map == map && far(p.cell(), cell) <= KEEP_SIGHT
+            })
+        });
     }
 
     /// Moves to `cell`, facing the way it went unless born there.
@@ -820,7 +838,8 @@ impl Player {
         matches!(spot, net::Spot::Bag(slot) if self.is_offered(slot))
     }
 
-    fn reset_skills(&mut self, skills: Vec<(u32, usize)>) {
+    fn reset_skills(&mut self, mut skills: Vec<(u32, usize)>) {
+        rules::skill::lend(&mut skills);
         self.hero.skills = skills;
         self.fight.status.reset();
         self.tell(Down::Skills(self.hero.skills.clone()));
@@ -901,6 +920,7 @@ fn monster_appear(m: &Monster, id: u32, now: f64) -> Down {
         from: m.seen_from(now).to_array(),
         cell: m.cell.to_array(),
         hp: m.hp,
+        life: m.life,
         facing: m.duty.facing,
     }
 }
@@ -2044,7 +2064,9 @@ impl World {
         (m.hp, m.home, m.fought) = (m.life, home, None);
         m.duty = guard::Duty::facing(dir);
         m.next_wander = now + WANDER_MS.1 as f64;
+        self.monster(id).foes.clear();
         self.move_monster(id, home, Gait::Born);
+        self.shrinks(id);
     }
 
     /// Hunts: goes for the nearest hero it sees, swings when in reach, else steps closer.
@@ -2076,6 +2098,8 @@ impl World {
                 }
             });
         if !keeps {
+            self.shrinks(id);
+            let m = &self.monsters[&id];
             let (facing, fought) = (m.duty.facing, m.fought);
             let (middle, leash) = match self.camp_of(id) {
                 Some(camp) => self.camp_yard(&camp),
@@ -2508,7 +2532,8 @@ impl World {
     fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
-        let (level, exp) = (m.kind.level, m.kind.exp);
+        let (kind, worth) = (m.kind, u64::from(m.worth));
+        let level = kind.level;
         let silver = level * KILL_SILVER;
         let top = data::get().top_ground();
         let team = self.players[&killer].team;
@@ -2528,6 +2553,9 @@ impl World {
         let Some(&(first, _)) = paid.first() else {
             return;
         };
+        // What a boss grew by is paid to those who are still there for it.
+        let worth = worth.min(fight::grown(kind, paid.len()));
+        let exp = (u64::from(kind.exp) * worth / u64::from(kind.life)) as u32;
         // Silver the team doesn't share is the killer's, or another's if it isn't paid.
         let taker = match paid.iter().any(|&(hero, _)| hero == killer) {
             true => killer,
@@ -4842,7 +4870,7 @@ impl World {
             p.fight.status.unlearn(now);
             let most = p.known(rules::skill::AZURE_SHIELD).map(|(.., rank)| {
                 let lasts = f64::from(rank.step_secs) * 1000.0;
-                (rank.power, now + lasts)
+                (p.stats().magic(rank.power), now + lasts)
             });
             p.fight.status.lower_shield(most);
             self.refresh_look(id);
@@ -4850,7 +4878,8 @@ impl World {
         }
     }
 
-    fn set_tree(&mut self, id: u32, tree: net::Tree, skills: Vec<(u32, usize)>) {
+    fn set_tree(&mut self, id: u32, tree: net::Tree, mut skills: Vec<(u32, usize)>) {
+        rules::skill::lend(&mut skills);
         let p = self.player(id);
         let mut inv = p.inv();
         if inv.perseveres

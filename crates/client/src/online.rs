@@ -2059,7 +2059,10 @@ impl Game {
                     struck: 0,
                 });
             }
-            Down::Unmarked(id) => self.marks.retain(|m| m.monster != id || m.struck > 0),
+            Down::Unmarked(id) => {
+                self.marks
+                    .retain(|m| m.monster != id || m.struck > 0 && !m.blow.falls);
+            }
             Down::Flames { by, on, count } => {
                 self.flames
                     .retain(|f| (f.0, f.1) != (by, on) && now < f.3);
@@ -2186,10 +2189,12 @@ impl Game {
                 from,
                 cell,
                 hp,
+                life,
                 facing,
             } => {
                 let (from, cell) = (IVec2::from_array(from), IVec2::from_array(cell));
                 if let Some(&i) = o.monsters.get(&id) {
+                    self.monsters[i].kind.life = life;
                     self.monsters[i].appear(&self.world, from, cell, hp, facing, now);
                     return;
                 }
@@ -2199,6 +2204,7 @@ impl Game {
                 match Monster::new(&self.vfs, &self.db, &self.world, kind, cell) {
                     Ok(mut m) => {
                         m.id = id;
+                        m.kind.life = life;
                         m.appear(&self.world, from, cell, hp, facing, now);
                         o.monsters.insert(id, self.monsters.len());
                         self.monsters.push(m);
@@ -2222,6 +2228,7 @@ impl Game {
             | Down::MonsterLook { id, .. }
             | Down::MonsterRest(id)
             | Down::MonsterHealed { id, .. }
+            | Down::MonsterGrew { id, .. }
             | Down::MonsterBorn { id, .. }
             | Down::MonsterGone(id) => {
                 if matches!(msg, Down::MonsterBorn { .. }) {
@@ -2238,6 +2245,10 @@ impl Game {
                     Down::MonsterLook { facing, .. } => m.look_to(facing),
                     Down::MonsterRest(_) => m.rest(now, &self.vfs, &self.db),
                     Down::MonsterHealed { hp, .. } => m.hp = hp,
+                    Down::MonsterGrew { hp, life, .. } => {
+                        m.life_shown *= life as f32 / m.kind.life as f32;
+                        (m.hp, m.kind.life) = (hp, life);
+                    }
                     Down::MonsterBorn { cell, .. } => {
                         m.born(world, cell.into(), now, &self.vfs, &self.db);
                     }
@@ -2631,6 +2642,7 @@ mod tests {
                 from: game.hero.cell.to_array(),
                 cell: game.hero.cell.to_array(),
                 hp: 8,
+                life: 8,
                 facing: 0.0,
             },
             0.0,

@@ -2,19 +2,20 @@
 
 Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others alive.
 
-**Gear.** A backsword, with 14 attack and 20 magic attack at level 1. Robe, cap, bag and bracelet add more magic. The weakest armor: 6 and 4 defense at level 1, but 7 against magic.
+**Gear.** A backsword, with 14 attack and 32 magic attack at level 1. Robe, cap, bag and bracelet add more magic. The weakest armor: 6 and 4 defense at level 1, but 7 against magic.
 
 **What makes it special**
 
 - The only class whose skills cost much mana. The young have 3 times the mana of others, fire and water 5 to 8 times, more with each rank.
 - Spells hit where they are aimed and nobody dodges them by chance; only magic defense helps.
+- **Every number of hers is a share of her magic attack**, what she hurts, heals and shields. So a better sword, a robe or a point in the tree is worth as much to her as to the others, and nothing she casts grows old. A wand gives a little less magic attack than a backsword, for its blows are harder.
 
 ## Skills of both
 
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
-| Q | Thunder | Strike an enemy up to 9-14 paces away. M-Attack: +25-205. Twice as strong against monsters, and one that dies by it gives back 10% of her mana. | 2-1.55 s |
-| W | Pervade | Strike all enemies within 5 paces of a spot. M-Attack: +110-270. | 5-4 s |
+| Q | Thunder | Strike an enemy up to 9-14 paces away. 135-171% of her magic attack, 280% of that against monsters, and one that dies by it gives back 10% of her mana. | 2-1.55 s |
+| W | Pervade | Strike all enemies within 5 paces of a spot. 220-260%, 170% of that against monsters. | 5-4 s |
 | E | Invisibility | Enemies can't see or strike you for 3-7 seconds. Attacking or casting ends it. | 25-19 s |
 
 Both paths leave Pervade and Invisibility behind: at the promotion their points come back at once.
@@ -27,12 +28,12 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
-| W | Tornado | Send a tornado 10-14 paces out: it strikes all enemies in its way and leaves a flame on each. M-Attack: +180-380. | 7-5 s |
-| E | FlameStep | Vanish and appear up to 8 paces away. Where you stood burns for 3 seconds, strikes all enemies within 3 paces each second and leaves its flame on each. M-Attack: +120-260. | 16-11 s |
-| R | HeavenBlade | A sword of light strikes an enemy up to 10-15 paces away and eats your flames on it. M-Attack: +900-1780. | 80-60 s |
-| R | Volcano | Strike all enemies within 9 paces of you and leave a flame on each. M-Attack: +500-1020. | 80-60 s |
-| D | FireofHell | Strike all enemies within 4-6 paces of you and leave a flame on each. M-Attack: +260-540. | 10-7 s |
-| F | FireMeteor | A meteor strikes an enemy up to 10-14 paces away and eats your flames on it. M-Attack: +420-820. | 14-10 s |
+| W | Tornado | Send a tornado 10-14 paces out: it strikes all enemies in its way and leaves a flame on each. 175-215%. | 7-5 s |
+| E | FlameStep | Vanish and appear up to 8 paces away. Where you stood burns for 3 seconds, strikes all enemies within 3 paces each second and leaves its flame on each. 140-180%. | 16-11 s |
+| R | HeavenBlade | A sword of light strikes an enemy up to 10-15 paces away and eats your flames on it. 480-640%. | 80-60 s |
+| R | Volcano | Strike all enemies within 9 paces of you and leave a flame on each. 310-410%. | 80-60 s |
+| D | FireofHell | Strike all enemies within 4-6 paces of you and leave a flame on each. 205-265%. | 10-7 s |
+| F | FireMeteor | A meteor strikes an enemy up to 10-14 paces away and eats your flames on it. 270-350%. | 14-10 s |
 
 **Flames.** A spell that leaves a flame does half of its damage at once. The flame then does a tenth of that spell's whole damage every second, for 6 seconds.
 
@@ -47,11 +48,11 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
-| W | HealingRain | Rain falls up to 9 paces away and lies there for 6 seconds, 5 paces each way. She and her teammates in it recover 50-170 HP each second. | 14-10 s |
-| E | Tide | Ride a wave up to 8 paces. It strikes all enemies in its way and carries them off. M-Attack: +150-330. She and the teammates it meets recover 180-620 HP. Its way stays wet for 6 seconds, 3 paces to each side. | 15-11 s |
+| W | HealingRain | Rain falls up to 9 paces away and lies there for 6 seconds, 5 paces each way. She and her teammates in it recover 39-67% each second. | 14-10 s |
+| E | Tide | Ride a wave up to 8 paces. It strikes all enemies in its way and carries them off. 190-230%. She and the teammates it meets recover 125-245%. Its way stays wet for 6 seconds, 3 paces to each side. | 15-11 s |
 | R | Pray | Revives a fallen character within 12 paces. On one who still stands, herself too, it waits 8 seconds: the blow that would kill leaves a quarter of the life. All see a green ring on who is so guarded. | 120-60 s |
-| D | Cure | Restores 500-1500 HP to her or another character within 12 paces. | 18-12 s |
-| F | AzureShield | A shield on her or another character takes 400-1400 damage for 5-9 seconds, and all ailments are washed off. She can cast it while stunned. | 20-14 s |
+| D | Cure | Restores 350-590% to her or another character within 12 paces. | 18-12 s |
+| F | AzureShield | A shield on her or another character takes 310-550% for 5-9 seconds, and all ailments are washed off. She can cast it while stunned. | 20-14 s |
 
 **Water conducts.** Thunder on an enemy who stands in water of hers, or of her team's, leaps to all others who stand in such water within 10 paces, with 60% of its damage.
 
@@ -88,7 +89,7 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 - **The same water heals her friends and carries her lightning.** So where she lays it is the whole question: under her team, or under the enemy. The numbers are under "Water" above.
 - **Thunder on Q, always.** Cure's last level looks as AdvancedCure did; with a short wait she could never die.
 - **Pray on the living** is her courage when alone.
-- The answer to water: fight on dry ground, make her choose whom to save, and wait out the green ring.
+- The answer to water: fight on dry ground, make her choose whom to save, and wait out the green ring. In a fight between heroes her heals and shields are weaker (`../systems/fighting.md`), or nobody could fell her alone.
 
 ## Weak
 
@@ -96,7 +97,9 @@ Fire's pictures look old in the wrong way. Tornado and FireofHell still ask litt
 
 A water taoist alone, level 40 in shop gear, against camps of seven bandits, a script at the keys: five of them fall in 30 seconds and one mana potion, where she used to kill none in 40. The leader and his messenger, who never stand close, take her 30 seconds more, and often a second potion. She keeps nearly all her life; fire is about as quick and loses near half. Nobody has seen a person play her.
 
-Against three plain monsters at a time a young taoist kills 34 to 58 a minute, like the others; before Thunder paid mana back she stood empty after ten spells and killed 14 to 28. Fire of 47 to 102 kills 34 to 46, water 22 to 28, near the archer. Those were scripts in shop gear with their points spent.
+Against three plain monsters at a time a young taoist kills 24 to 52 a minute, like the others; before Thunder paid mana back she stood empty after ten spells and killed 14 to 28. Fire of 47 to 102 kills 28 to 34, water 26 to 30, a little more than the archer. Those were scripts in shop gear with their points spent.
+
+Of scripted duels, water wins 38% at level 40, 44% at 70 and 77% at 120; fire 27, 59 and 62%.
 
 Pray costs 280 mana and she has 1,175 at level 40. The fights above were played when she had 705, so she should need fewer potions now.
 

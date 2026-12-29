@@ -3702,7 +3702,7 @@ impl Ui {
         if ready.is_empty() {
             return skills
                 .iter()
-                .rfind(of_key)
+                .rfind(|s| of_key(s) && !crate::skill::lent(s.id))
                 .map(|s| s.id)
                 .into_iter()
                 .collect();
@@ -3723,7 +3723,9 @@ impl Ui {
             let Some(k) = m.key.filter(|&k| k < QUICK && !m.passive()) else {
                 continue;
             };
-            fallback[k] = Some(s.id);
+            if !crate::skill::lent(s.id) {
+                fallback[k] = Some(s.id);
+            }
             if m.held(self.inv.hands()) {
                 self.shared[k] |= best[k].is_some();
                 if self.choice[k] == Some(s.id) {

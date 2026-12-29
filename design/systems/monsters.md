@@ -6,7 +6,7 @@ A camp should feel like a fight with a player: you read it, you move, you choose
 
 ## Now
 
-They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. Only marked blows can be dodged. Every messenger has its lightning, the bandits have nets, the ratlings and fire spirits leave fire burning on the ground, and every boss and king has two marked blows of its own.
+They walk up and strike, and the blow lands 280 ms after it starts, so nobody can step out of it; a hero's dodge may let it miss. Marked blows can be stepped out of, and only so. Every messenger has its lightning, every aide, elite, boss and king has marked blows of its kind.
 
 - **Marked blows** can be given to any kind in `data/monsters.toml`, as a circle, ring, line or fan, that also stuns, slows, pushes, pulls or poisons, once or some times in the same place. "Two kinds of blow" and "Keep it fair" below hold for all of them. The monster stands still until its blow has struck. Kill, stun or throw it first, and the blow is called off.
 - A mark is darkened ground with a rim like embers. A wave runs out in it from its source and reaches the rim when the blow strikes; then the ground flares and dust rises, or lightning falls. One that strikes again sends its wave again. Its rim shows weakly over all that stands on it, so a tree can't hide it.
@@ -15,7 +15,22 @@ They walk up and strike, and the blow lands 280 ms after it starts, so nobody ca
 - **The ratlings' and fire spirits' trick is lingering fire.** After 900-1050 ms the ground ignites and burns three or four times, a second apart, shrinking safe space:
   - Ratling aides lay an 8-pace burning line; Fire Rats add a burning 2-pace circle under melee foes.
   - Eidolon aides scorch a 5-pace burning fan in front of them; Fire Spirit Elites ignite a burning ring (2 to 6 paces: dive inside or stay outside) alongside the fan.
-- **Bosses and kings** mark a blow about every 4 seconds. One hit costs a tenth to a quarter of a life, up to half of an archer's who spent no points on life. Their plain blows cost little and reach 1 to 3 paces, but they put a circle under who is up to 10 paces away. After a net they mark nothing until it lets go, and nobody is marked high in a jump. Fly is no shelter from marks. Who never leaves the mark dies in 15 to 70 seconds, nearly always; who dodges mostly wins alone at their level, in half a minute to a minute and a half. The four that burn the ground (both elves, the Rat King and the Eidolon King) are the hardest: scripts won 41 of 64, and most others came near. Each kind has its trick:
+- **Every other aide and elite has its kind's trick,** a smaller one than its king's. The aide shows one mark every 6 to 7 seconds, the elite two in turn. An aide with a ring marks a small circle or fan at who stands beside it, inside the ring. A hit costs a fifth of a life with no points on life, a tenth with many.
+
+| Kind | The aide's mark | The elite's second |
+|---|---|---|
+| Ghosts | A cold ring that slows | A fan |
+| Winged snakes, snakemen | A line of 9-10 paces that poisons | A pool that burns 3 times |
+| Macaques and apes | A wide fan that throws you | A circle |
+| Sand monsters | A ring that pulls you in | A wide fan, just after |
+| Hill monsters | A ring: stand close or far | A circle |
+| Rock monsters | A ring that breaks twice | A circle |
+| Blade ghosts | A long line | A short fan |
+| Birdmen, hawks | A gust that pushes you far | A line |
+| Robbers | A net that holds | A fan that throws you |
+| Bats | A circle that strikes 3 times | A ring that slows |
+
+- **Bosses and kings** mark a blow about every 4 seconds. One hit costs a tenth to a quarter of a life, up to half of an archer's who spent no points on life. Their plain blows cost little and reach 1 to 3 paces, but they put a circle under who is up to 10 paces away. **A team meets a bigger one:** with each teammate of the one who struck first, a boss or king gets 60% more life. The share of life it has left stays the same, so nobody comes too late, and what was added to it is paid with as much more experience, to those who are still near. When all have left it is as big as before. It puts its marks for any near who struck it, not only for the one it goes for. **Below half its life its marks come in pairs:** as one blow lands the next is ready, the circle and then the line, and one has to know where to go after the first. All who have two marked blows do the same. After a net nothing marks until it lets go, an elite neither, and nobody is marked high in a jump. Fly is no shelter from marks. Who never leaves the mark dies in 15 to 70 seconds, nearly always; who dodges mostly wins alone at their level, in half a minute to a minute and a half. The four that burn the ground (both elves, the Rat King and the Eidolon King) are the hardest: scripts won 41 of 64, and most others came near. Each kind has its trick:
 
 | Kind | First mark | Second mark |
 |---|---|---|
@@ -36,14 +51,15 @@ They walk up and strike, and the blow lands 280 ms after it starts, so nobody ca
 - A monster swings every 1.5 seconds, steps one cell each half second and gives up 20 cells from home.
 - It sees 15-22 cells ahead, less to its sides and behind, and hears a fight or a jump farther. People and apes attack quickly, birds watch long.
 - A messenger marks a circle of 2 cells under you every 3 seconds, shown for 900 ms. The bolt also sends one more monster after the hero. Six fallen aides bring their king.
-- From level 37 up, plain ones, messengers, aides and elites have 1.8 times the original's life and half its bite. Bandits, ratlings and fire spirits, who stand in camps, have about 2.6 times the life and softer plain blows (`attack` 38-42 on ratlings, 42-46 on fire spirits), and their messengers' lightning is weaker (`harm` 450-500). Their `exp` is untouched. Kings and bosses kept their life; the bosses up to level 45 have less of it than the original's, or a young hero could not win.
-- A kill gives its `exp` as experience: up to the bandits as much as its life, above them nearly the same for every kind. A monster more than 5 levels below the hero gives a tenth less for each level more, and at least a tenth. A king pays 10,000 to 22,000 for a single kill of the day. The highest monsters, of level 102, pay all heroes in full. It also gives 10 silver for each of its levels. From level 42 on, 1 kill in 600 drops a meteor. A hero of level 40 or more is paid for only so many kills a day: "The hunting pool" in `game.md`.
+- **Life grows as heroes do.** A hero's blows grow with its gear and again with its points, so from level 37 up a plain monster of level L has 55 + 22.5 × L life: 1,000 at 42, 2,350 at 102. An aide has 3.1 times that, an elite 3.6, a messenger 1.45. Their plain blows bite half as hard as the original's, those of ratlings and fire spirits less (`attack` 38-46), and the messengers of the camps have weaker lightning (`harm` 450-500).
+- **What it gives, by scripts that need half a second to see and a third to press:** five plain ones with their aide and messenger last 12 to 14 seconds against a hero who spent its points well, at every level from 47 to 102, and cost it a tenth to half of its life. With no point outside its six keys it wins against five plain ones, but mostly falls to all seven. Who only strikes falls to them in two of three fights. Kings and bosses kept their life; the bosses up to level 45 have less of it than the original's, or a young hero could not win.
+- A kill gives its `exp` as experience: up to the bandits as much as its life, above them nearly the same for every kind. A monster more than 5 levels below the hero gives a tenth less for each level more, and at least a tenth. A king pays 10,000 to 22,000 for a single kill of the day, more to a team. The highest monsters, of level 102, pay all heroes in full. It also gives 10 silver for each of its levels. From level 42 on, 1 kill in 600 drops a meteor. A hero of level 40 or more is paid for only so many kills a day: "The hunting pool" in `game.md`.
 
 ## Want
 
 ### Two kinds of blow
 
-- **Plain blows** always land and hurt little. They press you.
+- **Plain blows** hurt little and nobody steps out of them. They press you.
 - **Marked blows** are shown on the ground first, then strike what stands there. They hurt much, or they hold, push or slow. **Everybody can dodge them.**
 
 A good marked blow:
@@ -59,7 +75,7 @@ A good marked blow:
 - **Plain ones** press and surround. Alone they are easy.
 - **The messenger** stands back. Its lightning is a marked circle under your feet, and each bolt sends one more monster after you, hit or not. You want to reach it first.
 - **The aide** leads. It is slow and heavy: a marked line or fan in front of it that stuns or throws. You want it to miss, and then you strike.
-- **Elites, kings and bosses** have two or three marked blows and change their order when they are hurt.
+- **Elites, kings and bosses** have two or three marked blows, and when they are hurt these come one on the other's heels.
 
 ### Each kind has one trick
 

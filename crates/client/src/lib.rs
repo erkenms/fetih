@@ -3331,7 +3331,8 @@ impl Game {
                     }
                     (None, skill::STATUS) if id == skill::AZURE_SHIELD => {
                         self.status.cleanse();
-                        self.status.shield(power, now + step, true, now);
+                        let shield = self.hero.stats(self.ui.worn_items()).magic(power);
+                        self.status.shield(shield, now + step, true, now);
                     }
                     (None, skill::STATUS) if skill::buffs(id) => {
                         let share = share.unwrap_or(power);
@@ -3341,8 +3342,8 @@ impl Game {
                     (None, skill::SERENITY) => self.status.cleanse(),
                     (None, _) if id == skill::PRAY => self.status.give_buff(id, 0, now + step),
                     (None, _) => {
-                        let max = self.hero.stats(self.ui.worn_items()).max_hp;
-                        self.hero.hp = self.hero.hp.saturating_add(power).min(max);
+                        let s = self.hero.stats(self.ui.worn_items());
+                        self.hero.hp = self.hero.hp.saturating_add(s.magic(power)).min(s.max_hp);
                     }
                     (Some(Target::Peer(peer)), sort) => {
                         if let Some(p) = self.peer(peer)

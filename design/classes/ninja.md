@@ -26,7 +26,7 @@ Out of nowhere, a wound, and gone.
 **By themselves**
 
 - **FatalSpin**: While FatalStrike lasts, your blows have a 25-45% chance to strike all enemies within 7 paces for 200-300% damage.
-- **GapingWounds**: After a ShadowStep through an enemy, your next TwofoldBlades or BloodyScythe on it within 2 seconds also takes 12-20% of its HP. From a monster it takes at least a normal blow, and from a king or in the tower at most three.
+- **GapingWounds**: After a ShadowStep through an enemy, your next TwofoldBlades or BloodyScythe on it within 2 seconds also takes 16-28% of its HP. From a monster it takes at least a normal blow, and from a king or in the tower at most three.
 
 ## Want
 

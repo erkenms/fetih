@@ -104,6 +104,13 @@ pub struct Stats {
     pub dodge: u32,
 }
 
+impl Stats {
+    /// So many percent of the magic attack: what a spell hurts, heals or shields.
+    pub fn magic(&self, percent: u32) -> u32 {
+        (u64::from(self.magic_attack) * u64::from(percent) / 100).max(1) as u32
+    }
+}
+
 /// What `subclasses` and `tree` give a hero wearing `worn`.
 pub fn gifts<'a>(
     subclasses: &Subclasses,
@@ -212,7 +219,7 @@ pub fn stats_and_gifts<'a>(
         Gift::MagicDefensePercent,
         0,
     );
-    s.dodge = (i64::from(s.dodge) + gift(Gift::Dodge)).max(0) as u32;
+    s.dodge = (i64::from(s.dodge) + gift(Gift::Dodge)).clamp(0, MOST_DODGE) as u32;
     (s, gifts)
 }
 
@@ -229,6 +236,9 @@ pub fn level_exp(level: u32) -> u64 {
 }
 
 pub const MAX_LEVEL: u32 = 140;
+
+/// Whatever a hero wears and learned, two plain blows of five still find it.
+const MOST_DODGE: i64 = 60;
 
 /// How a role looks: its body, what it wears and how it holds its weapons.
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]

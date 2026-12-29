@@ -60,13 +60,13 @@ reach = 2
 attack = 21
 spread = 50
 [kinds.prayer_beads]
-attack = 20
+attack = 26
 spread = 20
 [kinds.backsword]
 reach = 2
 attack = 14
 spread = 15
-magic_attack = 20
+magic_attack = 32
 
 # Two-handed and ranged weapons.
 [kinds.glaive]
@@ -93,6 +93,7 @@ spread = 25
 reach = 3
 attack = 38
 spread = 25
+magic_attack = 26
 [kinds.scythe]
 reach = 4
 attack = 38

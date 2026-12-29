@@ -629,6 +629,7 @@ impl Db {
                     // Nor does it know another class's skill, or one whose points came back.
                     let (tree, profession) = (&hero.tree, hero.profession);
                     hero.skills.retain(|&(kind, _)| tree.keeps(&had, profession, kind));
+                    rules::skill::lend(&mut hero.skills);
                     Ok(hero)
                 },
             )

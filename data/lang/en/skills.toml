@@ -19,7 +19,7 @@ about = "With a sword: strike all enemies in a line of {range} paces for {share}
 
 [super_cyclone]
 name = "SuperCyclone"
-about = "For {secs} seconds your weapons become Cross Sabers: you move and strike faster, for {share}% damage, and can cast FatalCross and TwilightDance."
+about = "For {secs} seconds your weapons become Cross Sabers: you move and strike faster, for {share}% damage. FatalCross, TwilightDance and MortalStrike come with it and grow with it."
 
 [fatal_cross]
 name = "FatalCross"
@@ -131,7 +131,7 @@ about = "With a bow: arrows rain on all enemies within {range} paces for {share}
 
 [mortal_wound]
 name = "MortalWound"
-about = "With a knife: throw several knives at an enemy for {share}% damage."
+about = "With a knife: throw several knives at an enemy for {monsters}% damage to a monster and {share}% to a player."
 
 [blistering_wave]
 name = "BlisteringWave"
@@ -211,7 +211,7 @@ about = "For {secs} seconds you move and strike faster, and your blows deal {sha
 
 [whirlwind_kick]
 name = "WhirlwindKick"
-about = "With prayer beads: kick all enemies within {range} paces into the air for {share}% damage. Your next blow does a third more to one you have just thrown."
+about = "With prayer beads: kick all enemies within {range} paces into the air for {share}% damage. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player."
 
 [serenity]
 name = "Serenity"
@@ -227,7 +227,7 @@ about = "Passive. With a scepter: your blows have a {percent}% chance to deal {s
 
 [crippling_palm]
 name = "CripplingPalm"
-about = "With two prayer beads: pull an enemy up to {distance} paces away to your side for {share}% damage and stun it for {secs} seconds. If it hits others on its way, all are hurt. Your next blow does a third more to one you have just thrown."
+about = "With two prayer beads: pull an enemy up to {distance} paces away to your side for {share}% damage and stun it for {secs} seconds. If it hits others on its way, all are hurt. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player."
 
 [windstorm]
 name = "Windstorm"
@@ -267,11 +267,11 @@ about = "Passive. With a hammer: your blows have a {percent}% chance to stun the
 
 [thunder]
 name = "Thunder"
-about = "Strike an enemy up to {distance} paces away. M-Attack: +{power}. Twice as strong against monsters, and one that dies by it gives you back 10% of your MP."
+about = "Strike an enemy up to {distance} paces away. M-Attack: {power}%. Nearly three times as strong against monsters, and one that dies by it gives you back 10% of your MP."
 
 [cure]
 name = "Cure"
-about = "Restores {power} HP to you or another character within {distance} paces."
+about = "Restores HP to you or another character within {distance} paces, {power}% of your M-Attack. Someone in a fight with another hero gets less: a third if it is you, half if a friend."
 
 [invisibility]
 name = "Invisibility"
@@ -283,15 +283,15 @@ about = "Revives a fallen character within {distance} paces. On you or one who s
 
 [volcano]
 name = "Volcano"
-about = "Strike all enemies within {range} paces of you and leave its flame on each. M-Attack: +{power}. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
+about = "Strike all enemies within {range} paces of you and leave its flame on each. M-Attack: {power}%. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
 
 [fire_meteor]
 name = "FireMeteor"
-about = "A meteor strikes an enemy up to {distance} paces away. M-Attack: +{power}. It eats your flames on the enemy: the longer they still had to burn, the more it hurts."
+about = "A meteor strikes an enemy up to {distance} paces away. M-Attack: {power}%. It eats your flames on the enemy: the longer they still had to burn, the more it hurts."
 
 [tornado]
 name = "Tornado"
-about = "Send a tornado {distance} paces out: it strikes all enemies in its way and leaves its flame on each. M-Attack: +{power}. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
+about = "Send a tornado {distance} paces out: it strikes all enemies in its way and leaves its flame on each. M-Attack: {power}%. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
 
 [snow]
 name = "Snow"
@@ -299,15 +299,15 @@ about = "Passive. With a wand: your blows have a {percent}% chance to strike all
 
 [heaven_blade]
 name = "HeavenBlade"
-about = "A sword of light strikes an enemy up to {distance} paces away. M-Attack: +{power}. It eats your flames on the enemy: the longer they still had to burn, the more it hurts."
+about = "A sword of light strikes an enemy up to {distance} paces away. M-Attack: {power}%. It eats your flames on the enemy: the longer they still had to burn, the more it hurts."
 
 [pervade]
 name = "Pervade"
-about = "Strike all enemies within {range} paces of a spot. M-Attack: +{power}."
+about = "Strike all enemies within {range} paces of a spot. M-Attack: {power}%, and {monsters}% of that against monsters."
 
 [azure_shield]
 name = "AzureShield"
-about = "A shield on you or another character takes {power} damage for {secs} seconds. It also clears poison, stun and all other ailments, and can be cast while stunned."
+about = "For {secs} seconds a shield on you or another character takes damage, {power}% of your M-Attack. It also clears poison, stun and all other ailments, and can be cast while stunned. Someone in a fight with another hero gets less: a third if it is you, half if a friend."
 
 [bless]
 name = "Bless"
@@ -327,7 +327,7 @@ about = "Causes targets in an area to dismount if their mount's Lineage is lower
 
 [healing_rain]
 name = "HealingRain"
-about = "Rain falls up to {distance} paces away and lies there for {times} seconds, {range} paces each way. You and your teammates in it recover {power} HP each second. Thunder on an enemy in the water leaps to all others in it."
+about = "Rain falls up to {distance} paces away and lies there for {times} seconds, {range} paces each way. You and your teammates in it recover {power}% of your M-Attack in HP each second. Thunder on an enemy in the water leaps to all others in it. Someone in a fight with another hero gets less: a third if it is you, half if a friend."
 
 [lightning]
 name = "Lightning"
@@ -367,7 +367,7 @@ about = "With a throwing knife: roll up to {distance} paces, then throw a knife 
 
 [recall]
 name = "Recall"
-about = "With a throwing knife: your last {times} thrown knives stay on the ground for {secs} seconds. Call them back: each cuts the enemies on its way for {share}% damage."
+about = "With a throwing knife: your last {times} thrown knives stay on the ground for {secs} seconds. Call them back: each cuts the enemies on its way for {share}% damage, one already cut for a third of that."
 
 [path_of_shadow]
 name = "PathOfShadow"
@@ -387,7 +387,7 @@ about = "An enemy you kill can't move or revive for {secs} seconds."
 
 [flying_kick]
 name = "FlyingKick"
-about = "Leap to a target up to {distance} paces away. An enemy takes {share}% damage and flies into those behind it or a wall: all are hurt, and those it hits fall for a second. Your next blow does a third more to one you have just thrown. Another character gets a shield that takes {close} damage for {secs} seconds."
+about = "Leap to a target up to {distance} paces away. An enemy takes {share}% damage and flies into those behind it or a wall: all are hurt, and those it hits fall for a second. Your next blow does a third more to a monster you have just thrown, and four fifths more to a player. Another character gets a shield for {secs} seconds that takes {close}% of your attack. The shield is half as strong on a friend who fights another hero."
 
 [krakens_revenge]
 name = "Kraken'sRevenge"
@@ -399,13 +399,13 @@ about = "Sets down a keg for {times} seconds. Hit it with EagleEye or CannonBarr
 
 [fire_of_hell]
 name = "FireofHell"
-about = "Strike all enemies within {range} paces of you and leave its flame on each. M-Attack: +{power}. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
+about = "Strike all enemies within {range} paces of you and leave its flame on each. M-Attack: {power}%. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
 
 [flame_step]
 name = "FlameStep"
-about = "Vanish and appear up to {distance} paces away. Where you stood burns for {times} seconds, strikes all enemies within {range} paces each second and leaves its flame on each. M-Attack: +{power}. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
+about = "Vanish and appear up to {distance} paces away. Where you stood burns for {times} seconds, strikes all enemies within {range} paces each second and leaves its flame on each. M-Attack: {power}%. Half of it strikes at once; the flame burns on for 6 seconds with a tenth each second, and leaps to the next enemy when this one dies."
 
 [tide]
 name = "Tide"
-about = "Ride a wave up to {distance} paces. It strikes all enemies in its way and carries them off. M-Attack: +{power}. You and the teammates it meets recover {close} HP. Its water stays on the ground for {times} seconds and carries Thunder."
+about = "Ride a wave up to {distance} paces. It strikes all enemies in its way and carries them off. M-Attack: {power}%. You and the teammates it meets recover {close}% of your M-Attack in HP. Its water stays on the ground for {times} seconds and carries Thunder. Someone in a fight with another hero gets less: a third if it is you, half if a friend."
 

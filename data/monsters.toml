@@ -180,7 +180,7 @@ drops = { meteor = "1/600" }
 [macaque]
 look = 156
 level = 47
-life = 740
+life = 1110
 exp = 865
 size = 80
 attack = [54, 59]
@@ -192,7 +192,7 @@ drops = { meteor = "1/600" }
 [giant_ape]
 look = 156
 level = 52
-life = 790
+life = 1220
 exp = 870
 size = 100
 attack = [60, 66]
@@ -204,7 +204,7 @@ drops = { meteor = "1/600" }
 [thunder_ape]
 look = 103
 level = 57
-life = 845
+life = 1340
 exp = 875
 size = 100
 attack = [66, 72]
@@ -216,7 +216,7 @@ drops = { meteor = "1/600" }
 [snakeman]
 look = 204
 level = 62
-life = 895
+life = 1450
 exp = 880
 size = 100
 attack = [72, 79]
@@ -228,7 +228,7 @@ drops = { meteor = "1/600" }
 [sand_monster]
 look = 131
 level = 67
-life = 950
+life = 1560
 exp = 885
 size = 80
 attack = [78, 86]
@@ -239,7 +239,7 @@ drops = { meteor = "1/600" }
 [hill_monster]
 look = 105
 level = 72
-life = 1000
+life = 1680
 exp = 890
 size = 100
 attack = [84, 94]
@@ -250,7 +250,7 @@ drops = { emerald = "1/100", meteor = "1/600" }
 [rock_monster]
 look = 105
 level = 77
-life = 1055
+life = 1790
 exp = 895
 size = 110
 attack = [92, 101]
@@ -261,7 +261,7 @@ drops = { meteor = "1/600" }
 [blade_ghost]
 look = 200
 level = 82
-life = 1105
+life = 1900
 exp = 900
 size = 120
 attack = [98, 109]
@@ -272,7 +272,7 @@ drops = { meteor = "1/600" }
 [birdman]
 look = 205
 level = 87
-life = 1155
+life = 2010
 exp = 905
 size = 100
 attack = [106, 118]
@@ -283,7 +283,7 @@ drops = { meteor = "1/600" }
 [hawk_king]
 look = 205
 level = 92
-life = 1210
+life = 2120
 exp = 910
 size = 120
 attack = [114, 126]
@@ -294,7 +294,7 @@ drops = { meteor = "1/600" }
 [tomb_bat]
 look = 206
 level = 102
-life = 1315
+life = 2350
 exp = 920
 size = 60
 attack = [130, 144]
@@ -384,6 +384,10 @@ look = 308
 level = 23
 life = 1087
 exp = 1087
+blows = [
+    { area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 7500, harm = 260, does = { slow = 3 } },
+    { area = { fan = { reach = 4, half = 60 } }, warn = 900, every = 5500, harm = 380 },
+]
 size = 90
 attack = [29, 32]
 reach = 1
@@ -394,6 +398,10 @@ look = 603
 level = 28
 life = 1203
 exp = 1203
+blows = [
+    { area = { line = { length = 9, width = 1.5 } }, warn = 900, every = 7500, harm = 200, does = { poison = { share = 3, times = 4 } } },
+    { area = { circle = { radius = 2 } }, warn = 900, every = 5500, harm = 170, times = 3 },
+]
 size = 90
 attack = [34, 37]
 reach = 1
@@ -448,8 +456,12 @@ drops = { meteor = "1/600" }
 [macaque_elite]
 look = 556
 level = 48
-life = 3000
+life = 4000
 exp = 3250
+blows = [
+    { area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 7500, harm = 430, does = { push = 5 } },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 5500, harm = 640 },
+]
 size = 90
 attack = [60, 66]
 reach = 1
@@ -460,8 +472,12 @@ drops = { meteor = "1/600" }
 [giant_ape_elite]
 look = 556
 level = 53
-life = 3210
+life = 4410
 exp = 3265
+blows = [
+    { area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 7500, harm = 430, does = { push = 5 } },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 5500, harm = 640 },
+]
 size = 90
 attack = [67, 74]
 reach = 1
@@ -472,8 +488,12 @@ drops = { meteor = "1/600" }
 [thunder_ape_elite]
 look = 503
 level = 58
-life = 3420
+life = 4820
 exp = 3285
+blows = [
+    { area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 7500, harm = 430, does = { push = 5 } },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 5500, harm = 640 },
+]
 size = 90
 attack = [74, 80]
 reach = 1
@@ -484,8 +504,12 @@ drops = { meteor = "1/600" }
 [snakeman_elite]
 look = 604
 level = 63
-life = 3625
+life = 5220
 exp = 3305
+blows = [
+    { area = { line = { length = 10, width = 1.5 } }, warn = 900, every = 7500, harm = 370, does = { poison = { share = 3, times = 4 } } },
+    { area = { circle = { radius = 2 } }, warn = 900, every = 5500, harm = 250, times = 3 },
+]
 size = 90
 attack = [80, 88]
 reach = 1
@@ -496,8 +520,12 @@ drops = { meteor = "1/600" }
 [sand_monster_elite]
 look = 531
 level = 68
-life = 3835
+life = 5620
 exp = 3320
+blows = [
+    { area = { ring = { inner = 3, outer = 9 } }, warn = 1000, every = 8000, harm = 280, does = { pull = 7 } },
+    { area = { fan = { reach = 4, half = 80 } }, warn = 1000, every = 5500, harm = 680 },
+]
 size = 90
 attack = [87, 96]
 reach = 1
@@ -507,8 +535,12 @@ drops = { meteor = "1/600" }
 [hill_monster_elite]
 look = 505
 level = 73
-life = 4045
+life = 6030
 exp = 3340
+blows = [
+    { area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 7500, harm = 640 },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 5500, harm = 620 },
+]
 size = 90
 attack = [94, 104]
 reach = 1
@@ -518,8 +550,12 @@ drops = { emerald = "1/100", meteor = "1/600" }
 [rock_monster_elite]
 look = 505
 level = 78
-life = 4255
+life = 6440
 exp = 3360
+blows = [
+    { area = { ring = { inner = 2, outer = 7 } }, warn = 1100, every = 8000, harm = 370, times = 2 },
+    { area = { circle = { radius = 3 } }, warn = 900, every = 5500, harm = 620 },
+]
 size = 90
 attack = [102, 113]
 reach = 1
@@ -529,8 +565,12 @@ drops = { meteor = "1/600" }
 [blade_ghost_elite]
 look = 240
 level = 83
-life = 4460
+life = 6840
 exp = 3380
+blows = [
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7000, harm = 650 },
+    { area = { fan = { reach = 4, half = 70 } }, warn = 800, every = 5500, harm = 560 },
+]
 size = 90
 attack = [110, 122]
 reach = 1
@@ -540,8 +580,12 @@ drops = { meteor = "1/600" }
 [birdman_elite]
 look = 605
 level = 88
-life = 4670
+life = 7240
 exp = 3400
+blows = [
+    { area = { fan = { reach = 8, half = 40 } }, warn = 1000, every = 7500, harm = 380, does = { push = 6 } },
+    { area = { line = { length = 11, width = 1.5 } }, warn = 900, every = 5500, harm = 620 },
+]
 size = 90
 attack = [118, 131]
 reach = 1
@@ -551,8 +595,12 @@ drops = { meteor = "1/600" }
 [hawk_king_elite]
 look = 605
 level = 93
-life = 4880
+life = 7650
 exp = 3415
+blows = [
+    { area = { fan = { reach = 8, half = 40 } }, warn = 1000, every = 7500, harm = 380, does = { push = 6 } },
+    { area = { line = { length = 11, width = 1.5 } }, warn = 900, every = 5500, harm = 620 },
+]
 size = 90
 attack = [126, 140]
 reach = 1
@@ -562,8 +610,12 @@ drops = { meteor = "1/600" }
 [tomb_bat_elite]
 look = 606
 level = 103
-life = 5295
+life = 8460
 exp = 3455
+blows = [
+    { area = { circle = { radius = 2 } }, warn = 900, every = 6500, harm = 280, times = 3 },
+    { area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 8000, harm = 380, does = { slow = 2 } },
+]
 size = 90
 attack = [144, 160]
 reach = 1
@@ -815,7 +867,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 [robber]
 look = 201
 level = 97
-life = 1260
+life = 2240
 exp = 915
 size = 100
 attack = [122, 134]
@@ -827,8 +879,12 @@ drops = { meteor = "1/600" }
 [robber_elite]
 look = 601
 level = 98
-life = 5100
+life = 8060
 exp = 3435
+blows = [
+    { area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 9000, harm = 60, does = { stun = 2 } },
+    { area = { fan = { reach = 4, half = 60 } }, warn = 900, every = 5000, harm = 560, does = { push = 4 } },
+]
 size = 90
 attack = [135, 150]
 reach = 1
@@ -855,6 +911,10 @@ level = 22
 life = 931
 exp = 931
 king = "ghost_king"
+blows = [
+    { area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 7000, harm = 280, does = { slow = 3 } },
+    { area = { circle = { radius = 2 } }, warn = 900, every = 7000, harm = 240 },
+]
 size = 100
 attack = [28, 31]
 defense = 30
@@ -897,6 +957,7 @@ level = 27
 life = 1032
 exp = 1032
 king = "winged_snake_king"
+blows = [{ area = { line = { length = 9, width = 1.5 } }, warn = 900, every = 6500, harm = 220, does = { poison = { share = 3, times = 4 } } }]
 size = 100
 attack = [33, 36]
 defense = 30
@@ -1057,7 +1118,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 [macaque_messenger]
 look = 196
 level = 47
-life = 1480
+life = 1610
 exp = 1125
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
@@ -1071,9 +1132,10 @@ drops = { meteor = "1/600" }
 [macaque_aide]
 look = 196
 level = 47
-life = 2590
+life = 3450
 exp = 2770
 king = "monkey_king"
+blows = [{ area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 6500, harm = 480, does = { push = 5 } }]
 size = 80
 attack = [59, 65]
 defense = 30
@@ -1103,7 +1165,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 [giant_ape_messenger]
 look = 196
 level = 52
-life = 1585
+life = 1780
 exp = 1130
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
@@ -1117,9 +1179,10 @@ drops = { meteor = "1/600" }
 [giant_ape_aide]
 look = 196
 level = 52
-life = 2770
+life = 3800
 exp = 2785
 king = "giant_ape_king"
+blows = [{ area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 6500, harm = 480, does = { push = 5 } }]
 size = 100
 attack = [66, 72]
 defense = 30
@@ -1149,7 +1212,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 [thunder_ape_messenger]
 look = 103
 level = 57
-life = 1690
+life = 1940
 exp = 1140
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
@@ -1163,9 +1226,10 @@ drops = { meteor = "1/600" }
 [thunder_ape_aide]
 look = 103
 level = 57
-life = 2955
+life = 4150
 exp = 2800
 king = "thunder_ape_king"
+blows = [{ area = { fan = { reach = 5, half = 70 } }, warn = 900, every = 6500, harm = 480, does = { push = 5 } }]
 size = 100
 attack = [72, 79]
 defense = 30
@@ -1195,7 +1259,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 [snakeman_messenger]
 look = 244
 level = 62
-life = 1795
+life = 2100
 exp = 1145
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
@@ -1209,9 +1273,10 @@ drops = { meteor = "1/600" }
 [snakeman_aide]
 look = 244
 level = 62
-life = 3135
+life = 4500
 exp = 2815
 king = "snakeman_king"
+blows = [{ area = { line = { length = 10, width = 1.5 } }, warn = 900, every = 6500, harm = 400, does = { poison = { share = 3, times = 4 } } }]
 size = 100
 attack = [78, 87]
 defense = 30
@@ -1241,7 +1306,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 [sand_monster_messenger]
 look = 171
 level = 67
-life = 1895
+life = 2270
 exp = 1150
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
@@ -1254,9 +1319,13 @@ drops = { meteor = "1/600" }
 [sand_monster_aide]
 look = 171
 level = 67
-life = 3320
+life = 4840
 exp = 2830
 king = "sand_monster_king"
+blows = [
+    { area = { ring = { inner = 3, outer = 9 } }, warn = 1000, every = 7000, harm = 300, does = { pull = 7 } },
+    { area = { fan = { reach = 4, half = 60 } }, warn = 1000, every = 7000, harm = 480 },
+]
 size = 80
 attack = [86, 94]
 defense = 30
@@ -1284,7 +1353,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 [hill_monster_messenger]
 look = 145
 level = 72
-life = 2000
+life = 2430
 exp = 1155
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
@@ -1297,9 +1366,13 @@ drops = { emerald = "1/100", meteor = "1/600" }
 [hill_monster_aide]
 look = 145
 level = 72
-life = 3505
+life = 5190
 exp = 2850
 king = "hill_monster_king"
+blows = [
+    { area = { ring = { inner = 2, outer = 6 } }, warn = 1100, every = 6500, harm = 700 },
+    { area = { circle = { radius = 2 } }, warn = 900, every = 7000, harm = 480 },
+]
 size = 100
 attack = [93, 103]
 defense = 30
@@ -1327,7 +1400,7 @@ drops = { emerald = "1/100", meteor = "1/600", moon_box = "100%" }
 [rock_monster_messenger]
 look = 145
 level = 77
-life = 2105
+life = 2590
 exp = 1165
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
@@ -1340,9 +1413,13 @@ drops = { meteor = "1/600" }
 [rock_monster_aide]
 look = 145
 level = 77
-life = 3685
+life = 5540
 exp = 2865
 king = "rock_monster_king"
+blows = [
+    { area = { ring = { inner = 2, outer = 7 } }, warn = 1100, every = 7000, harm = 400, times = 2 },
+    { area = { circle = { radius = 2 } }, warn = 900, every = 7000, harm = 480 },
+]
 size = 110
 attack = [100, 111]
 defense = 30
@@ -1370,7 +1447,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 [blade_ghost_messenger]
 look = 240
 level = 82
-life = 2210
+life = 2760
 exp = 1170
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
@@ -1383,9 +1460,10 @@ drops = { meteor = "1/600" }
 [blade_ghost_aide]
 look = 240
 level = 82
-life = 3870
+life = 5890
 exp = 2880
 king = "blade_ghost_king"
+blows = [{ area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 6000, harm = 720 }]
 size = 120
 attack = [108, 120]
 defense = 30
@@ -1413,7 +1491,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 [birdman_messenger]
 look = 245
 level = 87
-life = 2315
+life = 2920
 exp = 1175
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
@@ -1426,9 +1504,10 @@ drops = { meteor = "1/600" }
 [birdman_aide]
 look = 245
 level = 87
-life = 4050
+life = 6240
 exp = 2895
 king = "birdman_king"
+blows = [{ area = { fan = { reach = 8, half = 40 } }, warn = 1000, every = 6500, harm = 420, does = { push = 6 } }]
 size = 100
 attack = [116, 129]
 defense = 30
@@ -1456,7 +1535,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 [hawk_messenger]
 look = 245
 level = 92
-life = 2420
+life = 3080
 exp = 1185
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
@@ -1469,9 +1548,10 @@ drops = { meteor = "1/600" }
 [hawk_aide]
 look = 245
 level = 92
-life = 4235
+life = 6590
 exp = 2910
 king = "hawk_boss"
+blows = [{ area = { fan = { reach = 8, half = 40 } }, warn = 1000, every = 6500, harm = 420, does = { push = 6 } }]
 size = 120
 attack = [125, 138]
 defense = 30
@@ -1499,7 +1579,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 [robber_messenger]
 look = 241
 level = 97
-life = 2525
+life = 3240
 exp = 1190
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
@@ -1513,9 +1593,10 @@ drops = { meteor = "1/600" }
 [robber_aide]
 look = 241
 level = 97
-life = 4415
+life = 6940
 exp = 2930
 king = "robber_king"
+blows = [{ area = { line = { length = 12, width = 1.5 } }, warn = 900, every = 7000, harm = 60, does = { stun = 2 } }]
 size = 110
 attack = [134, 148]
 defense = 30
@@ -1545,7 +1626,7 @@ drops = { meteor = "1/600", moon_box = "100%" }
 [bat_messenger]
 look = 246
 level = 102
-life = 2630
+life = 3410
 exp = 1195
 messenger = true
 blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 3000, harm = 600 }]
@@ -1558,9 +1639,10 @@ drops = { meteor = "1/600" }
 [bat_aide]
 look = 246
 level = 102
-life = 4600
+life = 7280
 exp = 2945
 king = "bat_king"
+blows = [{ area = { circle = { radius = 2 } }, warn = 900, every = 6000, harm = 300, times = 3 }]
 size = 60
 attack = [142, 158]
 defense = 30

@@ -31,8 +31,24 @@ pub(in crate::world) struct Marked {
 }
 
 impl World {
+    /// Whom monster `id`, going for `hero`, puts its next mark for: a boss any near who struck it,
+    /// so that nobody only watches.
+    fn marks_whom(&mut self, id: u32, hero: u32, now: f64) -> u32 {
+        let m = &self.monsters[&id];
+        let near = |f: &u32| {
+            self.players.get(f).is_some_and(|p| {
+                let seen = p.hurtable(now) && now >= p.fight.status.invisible_until;
+                seen && p.hero.map == m.map && far(p.cell(), m.cell) <= BOSS_THROWS
+            })
+        };
+        let all: Vec<u32> = m.foes.iter().copied().filter(near).collect();
+        let pick = self.below(all.len() as u32) as usize;
+        all.get(pick).copied().unwrap_or(hero)
+    }
+
     /// Monster `id` marks the first of its blows that is ready and would reach `hero`, if any.
     pub(in crate::world) fn marks_blow(&mut self, id: u32, hero: u32, now: f64) -> bool {
+        let hero = self.marks_whom(id, hero, now);
         let m = &self.monsters[&id];
         let (kind, map, from) = (m.kind, m.map, m.cell);
         if kind.blows.is_empty() {
@@ -45,7 +61,7 @@ impl World {
         }
         let marks = self.pending.iter().filter(|(_, what)| {
             matches!(what, Pending::Marked(m) if m.map == map
-                && (m.hero == hero && m.struck == 0
+                && (m.hero == hero && m.struck == 0 && !m.blow.falls
                     || geo::in_area(m.blow.area, m.at, m.toward, to.as_vec2())))
         });
         if marks.count() >= MOST_MARKS {
@@ -54,6 +70,7 @@ impl World {
         let toward = (to - from).as_vec2().normalize_or(Vec2::X);
         let ready = kind.blows.iter().zip(&m.blows).position(|(blow, &at)| {
             now >= at
+                && !blow.falls
                 && match blow.area {
                     Area::Circle { .. } if kind.boss => far(from, to) <= BOSS_THROWS,
                     Area::Circle { .. } => far(from, to) <= kind.reach,
@@ -74,9 +91,16 @@ impl World {
         };
         let strikes = now + f64::from(blow.warn);
         let m = self.monster(id);
+        // Below half its life its blows come in pairs: the next follows this one.
+        m.pairs = m.hp * 2 < m.life && !m.pairs;
+        if m.pairs {
+            for at in &mut m.blows {
+                *at = at.min(strikes);
+            }
+        }
         m.blows[n] = now + f64::from(blow.every);
-        // Whom a boss's net holds can't dodge, so its next mark waits until that is over.
-        if let (true, Some(Ailment::Stun(secs))) = (kind.boss, blow.does) {
+        // Whom a net holds can't dodge, so the next mark waits until that is over.
+        if let Some(Ailment::Stun(secs)) = blow.does {
             let free = strikes + f64::from(secs) * 1000.0;
             for at in &mut m.blows {
                 *at = at.max(free);
@@ -87,6 +111,14 @@ impl World {
         if to != from {
             m.duty.facing = geo::facing(from, to);
         }
+        self.puts(id, n, hero, (at, toward), strikes);
+        true
+    }
+
+    /// Shows blow `n` of monster `id` on the ground, to strike there at `strikes`.
+    fn puts(&mut self, id: u32, n: usize, hero: u32, (at, toward): (Vec2, Vec2), strikes: f64) {
+        let m = &self.monsters[&id];
+        let (kind, map, from) = (m.kind, m.map, m.cell);
         let told = Down::Marked {
             id,
             blow: n,
@@ -97,7 +129,7 @@ impl World {
         let marked = Marked {
             monster: id,
             kind,
-            blow,
+            blow: &kind.blows[n],
             hero,
             map,
             at,
@@ -106,7 +138,43 @@ impl World {
             struck: 0,
         };
         self.schedule(strikes, Pending::Marked(marked));
-        true
+    }
+
+    /// Whether any monster on `map` still stands.
+    fn any_stands(&self, map: data::MapId) -> bool {
+        self.monsters.values().any(|m| m.map == map && m.hp > 0)
+    }
+
+    /// Monster `id` fell: it marks the ground under it, if that is its trick, another of its room
+    /// still stands and none burns there yet. With the last of the room all such fires go out.
+    pub(super) fn marks_fall(&mut self, id: u32, hero: u32, now: f64) {
+        let m = &self.monsters[&id];
+        let (map, at) = (m.map, m.cell.as_vec2());
+        let fire =
+            |what: &Pending| matches!(what, Pending::Marked(m) if m.map == map && m.blow.falls);
+        if self.pending.iter().any(|(_, what)| fire(what)) && !self.any_stands(map) {
+            let out: Vec<_> = self
+                .pending
+                .extract_if(.., |(_, what)| fire(what))
+                .collect();
+            for (_, what) in out {
+                if let Pending::Marked(m) = what {
+                    self.tell_ground(map, m.at, Down::Unmarked(m.monster));
+                }
+            }
+            return;
+        }
+        let Some(n) = m.kind.blows.iter().position(|b| b.falls) else {
+            return;
+        };
+        let burns = self.pending.iter().any(|(_, what)| {
+            matches!(what, Pending::Marked(m) if m.map == map && m.blow.falls
+                && geo::in_area(m.blow.area, m.at, m.toward, at))
+        });
+        if !burns && self.any_stands(map) {
+            let strikes = now + f64::from(m.kind.blows[n].warn);
+            self.puts(id, n, hero, (at, Vec2::X), strikes);
+        }
     }
 
     fn tell_ground(&self, map: data::MapId, at: Vec2, told: Down) {

@@ -27,4 +27,4 @@ A world in which people stay after the day's work is done: houses to furnish, ra
 - A guild whose leader never comes back cannot put anybody out, so a full one stays full.
 - A guild has no place of its own, and what it does together it does alone: each hunts for the week where they like.
 - A water taoist who only heals does not count as fighting. She must strike too.
-- Nothing in the world yet needs a team.
+- Nothing in the world yet needs a team. Bosses and kings at least grow with one (`monsters.md`); their things do not, so five still share one moon box.

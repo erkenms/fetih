@@ -192,6 +192,8 @@ pub const SUPERMAN: u32 = 1025;
 pub const SCENT_SWORD: u32 = 1046;
 pub const CYCLONE: u32 = 1110;
 pub const SUPER_CYCLONE: u32 = 11970;
+/// FatalCross, TwilightDance and MortalStrike, SuperCyclone's own.
+const CROSS_SABERS: [u32; 3] = [11980, 12070, 11990];
 pub const FLY: u32 = 8003;
 pub const OBLIVION_ID: u32 = 10390;
 pub const TWOFOLD: u32 = 6000;
@@ -973,6 +975,19 @@ pub fn base(id: u32) -> u32 {
         SUPER_WHIRL => WHIRL_ID,
         id => id,
     }
+}
+
+/// Gives those who know SuperCyclone its three skills, at its level, and takes them from others.
+pub fn lend(skills: &mut Vec<(u32, usize)>) {
+    skills.retain(|(id, _)| !CROSS_SABERS.contains(id));
+    if let Some(&(_, level)) = skills.iter().find(|&&(id, _)| id == SUPER_CYCLONE) {
+        skills.extend(CROSS_SABERS.map(|id| (id, level)));
+    }
+}
+
+/// Whether skill `id` can be cast only while SuperCyclone lasts.
+pub fn lent(id: u32) -> bool {
+    CROSS_SABERS.contains(&id)
 }
 
 /// The ultimates' one wait, among the skills' own by magic type and the potions' 1 and 2.

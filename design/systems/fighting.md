@@ -12,17 +12,21 @@ What a hero does. For monsters, see `monsters.md`.
 2. A critical strike does 1.5 times. Lucky Time has a 5% chance to double it.
 3. The target's defense takes its part: **damage × 100 / (100 + defense)**. So 100 defense halves it and 300 leaves a quarter.
 4. A block halves what is left. Then blessed gear takes off its percent.
-5. Against another hero, a quarter is taken off at the end: of blows, spells, poison, bleeding and what takes a share of the life left.
+5. Against another hero, a quarter is taken off at the end: of blows, poison, bleeding and what takes a share of the life left; of spells, which no luck dodges and no armor softens much, half.
 
-**A spell** is magic attack plus the skill's own number. A critical one does 2 times. Magic defense works like defense.
+**A spell** is a share of the magic attack, as a blow is of the attack, and so are a taoist's heals and shields. A critical one does 2 times. Magic defense works like defense.
 
-**Dodge** is a percent chance that a blow misses a hero. Monsters never dodge.
+**No hero falls before it can answer.** A hero takes a quarter of its full life from one other hero at once, and an eighth more each second; what goes beyond counts only a third. A steady fight hardly reaches that; a burst does. Poison and what takes a share of the life left stay outside. Two who strike the same hero each have their own quarter, so friends who choose one target still fell it.
+
+**Dodge** is a percent chance, 60 at most, that a plain blow misses a hero, from a monster too. Skills, spells, marked blows and guards always hit. Monsters never dodge. Boots give up to 14%; the rest is in the tree, thickest near archer, ninja and monk, where life and defense are thin.
 
 **Holds.** After a skill has held a hero, no other can for 3 seconds.
 
-**How long a duel lasts.** A hero that stands still before an equal in shop gear, both with their points spent, loses all its life in this time, without ultimates: ninja and fire taoist 7 to 8 seconds, trojan and pirate 9, warrior and monk 12, archer near 16 from 8 paces on, water taoist 18. The heaviest blow takes 6 to 15% of a life, FireMeteor on her own flames 21%. Measured by scripts at level 70.
+**How long a duel lasts.** A hero that stands still before an equal in shop gear, both with their points spent well, loses all its life in this time, without ultimates: to a trojan, assassin, monk or pirate in 6 to 10 seconds, to an archer (from 8 paces on), ninja or fire taoist in 9 to 14, to a warrior in 12 to 15, to a water taoist in 21 to 29. If both spent every point on strength and none on life, in 4 to 8, a water taoist in 14 to 15. Measured by scripts.
 
 **Potions** give their life in 10 parts over 5 seconds, one every 20 seconds. In a fight with another hero, one gives at most 30% of a life.
+
+**Heals and shields** from skills are a third as strong on oneself while one fights another hero or a guard, and half as strong on a friend who does. Against monsters they are whole. BloodDebt pays back in full, for it gives only what was lost.
 
 **Death.** A hero can rise after 23 seconds and cannot be hurt for 5 more. Death costs nothing else.
 
@@ -52,7 +56,7 @@ Each class asks its player one question that no other asks. Its page has the six
 - If a class needs its question explained, the design is wrong: it must be found by playing.
 - **Alone too.** Whatever a class does for friends must also be worth its key alone in a camp.
 
-**A duel between equals gives time to answer.** Who stands still should live 8 to 12 seconds, and twice that who moves well. No single blow but an ultimate takes more than a quarter of a life. Ninja and fire taoist are at the quick end.
+**A duel between equals gives time to answer.** Who stands still should live 8 to 12 seconds, and twice that who moves well. No single blow but an ultimate takes much more than a quarter of a life.
 
 **It must look and sound as good as it plays,** in the style of this game, and what the hero does must be what the hero is seen and heard to do.
 
@@ -60,6 +64,6 @@ This is the best thing we have. Aimed skills, jumps and dashes stay the heart, a
 
 ## Weak
 
-- Of two scripts that meet at 8 paces, fire taoist and pirate beat an archer in 5 to 6 seconds, and keep half their life or more. Watch whether a person who keeps her distance does better, and else give the archer more to answer with.
+- Of two scripts that meet at 8 paces, each with its points spent well, an assassin wins 67 to 73% of the duels with the eight others at levels 40, 70 and 120, warrior 47 to 52%, pirate 36 to 59%, trojan 34 to 55%, monk 33 to 52%, ninja 33 to 44%. Archer (81, 50 and 39%) fades with the levels, fire (22, 55 and 62%) and water taoist (36, 42 and 75%) grow. A script does not keep its distance as a person would, so watch people before you change more.
 
 The formulas and numbers here were only somewhere to start. Nobody has found out whether they are right.

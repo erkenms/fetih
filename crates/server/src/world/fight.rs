@@ -55,6 +55,19 @@ const FIGHT_MS: f64 = 10_000.0;
 const THUNDER_GIVES: u32 = 10;
 /// Percent that heroes take off each other's blows, so a duel leaves time to answer.
 const AMONG_HEROES: u32 = 25;
+/// The same for spells, which no luck dodges and no armor softens much.
+const SPELLS_AMONG_HEROES: u32 = 50;
+/// Percent that a skill heals or shields less while its target fights another hero: a friend, and
+/// its caster, who else could not be felled alone.
+const HEALS_LESS: u32 = 50;
+const HEALS_SELF_LESS: u32 = 67;
+/// What one hero does to another beyond this percent of its full life at once counts only
+/// `SHOCK_LEFT` percent, and `SHOCK_MS` give it all back: nobody falls before it can answer.
+const SHOCK: u32 = 25;
+const SHOCK_MS: f64 = 2000.0;
+const SHOCK_LEFT: u32 = 33;
+/// Percent of its life that a boss grows by with each of a team who strikes it, but the first.
+const BOSS_GROWS: u64 = 60;
 /// Once held by a skill, none may hold it again until this long after.
 const STEADY_MS: f64 = 3000.0;
 /// Chance in 100 that Lucky Time doubles a blow, or takes away one on its hero.
@@ -81,9 +94,10 @@ const CRASH_WIDTH: f32 = 1.5;
 const CRASH_COS: f32 = 0.5;
 /// How long they stay down that a body struck, in seconds.
 const FALL_SECS: u32 = 1;
-/// How long after a monk threw it his next blow finds it helpless, and does this much more.
+/// How long after a monk threw it his next blow finds it helpless, and does this much more to a
+/// monster, and to a hero.
 const ALOFT_MS: f64 = 1200.0;
-const ALOFT_MORE: i32 = 33;
+const ALOFT_MORE: [i32; 2] = [33, 80];
 /// What the tree's chances set off lands this long after, a double strike's second blow too.
 const ECHO_MS: f64 = 180.0;
 /// A last breath comes once in this long.
@@ -255,6 +269,8 @@ pub(super) struct Fighter {
     pub jumped_at: f64,
     /// As `Marks::aloft`.
     pub aloft: Option<(u32, f64)>,
+    /// Who hurt it of late, how much of the most that counts in full, and when.
+    shocks: Vec<(u32, f64, f64)>,
     /// It is in a fight until then: hit, or hitting, of late.
     pub fights_until: f64,
     /// And in one with another hero or a guard until then, where there is a law.
@@ -305,6 +321,7 @@ impl Fighter {
     #[cfg(test)]
     pub fn rest(&mut self) {
         (self.next_swing, self.next_cast) = (0.0, 0.0);
+        self.shocks.clear();
     }
 
     /// Whether neither its last cast nor skill `id`'s own cooldown keeps it from casting it.
@@ -337,6 +354,7 @@ impl Fighter {
             parry_until: 0.0,
             jumped_at: f64::NEG_INFINITY,
             aloft: None,
+            shocks: Vec::new(),
             fights_until: 0.0,
             duels_until: 0.0,
             strikes_until: 0.0,
@@ -365,6 +383,21 @@ impl Fighter {
         }
         (self.vigor_at, self.regen_at, self.praying) = (now, now, false);
         (self.sent, self.visible) = (None, net::Effects::default());
+    }
+
+    /// What is left of hero `by`'s blow of `damage` on this one of `max` life: see `SHOCK`.
+    fn shock(&mut self, by: u32, damage: u32, max: u32, now: f64) -> u32 {
+        let most = f64::from(max) * f64::from(SHOCK) / 100.0;
+        self.shocks.retain(|s| now - s.2 < SHOCK_MS);
+        let old = self.shocks.iter().position(|s| s.0 == by);
+        let had = old.map_or(0.0, |i| {
+            let (_, had, at) = self.shocks.swap_remove(i);
+            (had - most * (now - at) / SHOCK_MS).max(0.0)
+        });
+        let full = f64::from(damage).min((most - had).max(0.0));
+        self.shocks.push((by, had + full, now));
+        let over = f64::from(damage) - full;
+        ((full + over * f64::from(SHOCK_LEFT) / 100.0).round() as u32).max(1)
     }
 
     /// Settles potion ticks due by `now`, distributing remainders so the scaled total is exact.
@@ -544,6 +577,20 @@ impl Player {
         self.gift(gift).clamp(0, 100) as u32
     }
 
+    /// Whether it is in a fight with another hero, in the arena too.
+    fn among_heroes(&self, now: f64) -> bool {
+        now < self.fight.duels_until || self.bout.is_some()
+    }
+
+    /// What a skill's healing or shield of `amount` is to it now, `own` if it is its own.
+    fn helped(&self, amount: u32, own: bool, now: f64) -> u32 {
+        match own {
+            _ if !self.among_heroes(now) => amount,
+            true => reduce(amount, HEALS_SELF_LESS),
+            false => reduce(amount, HEALS_LESS),
+        }
+    }
+
     /// Gives it back so much life and mana, to its most.
     pub(super) fn restore(&mut self, hp: u32, mp: u32) {
         let hero = &mut self.hero;
@@ -637,6 +684,12 @@ impl Player {
     fn holds(&self, family: u32) -> bool {
         self.hands().any(|id| id / 1000 == family)
     }
+}
+
+/// The whole life of a boss of `kind` that `mates` of one team fight.
+pub(super) fn grown(kind: &data::Monster, mates: usize) -> u64 {
+    let more = mates.saturating_sub(1) as u64 * BOSS_GROWS;
+    u64::from(kind.life) * (100 + more) / 100
 }
 
 impl World {
@@ -1058,7 +1111,7 @@ impl World {
         let now = self.now();
         let aloft = self.aloft(target);
         if aloft.is_some_and(|a| a.take_if(|a| a.0 == by && now < a.1).is_some()) {
-            more += ALOFT_MORE;
+            more += ALOFT_MORE[usize::from(matches!(target, Target::Hero(_)))];
         }
         if gamble > 0 {
             more += self.below(gamble * 5 / 2 + 1) as i32 - gamble as i32;
@@ -1069,6 +1122,16 @@ impl World {
     /// Whether Lucky Time helps hero `id` this once.
     fn lucky(&mut self, id: u32, now: f64) -> bool {
         self.players[&id].fight.status.luck.on(now) && self.below(100) < LUCK
+    }
+
+    /// Whether hero `id`, whose chance is `dodge` in 100, dodges a blow from `from`.
+    fn dodges(&mut self, id: u32, from: IVec2, dodge: u32) -> bool {
+        let dodges = dodge > 0 && self.below(100) < dodge;
+        if dodges {
+            let facing = geo::facing(self.players[&id].cell(), from);
+            self.tell_near(id, Down::Dodged { id, facing });
+        }
+        dodges
     }
 
     /// Whether Lucky Time takes away a blow from `from` on hero `id`.
@@ -1349,7 +1412,7 @@ impl World {
     fn magic_blow(&mut self, by: u32, power: u32, target: Target) -> Roll {
         let now = self.now();
         let p = &self.players[&by];
-        let damage = p.stats().magic_attack.saturating_add(power).max(1);
+        let damage = p.stats().magic(power);
         let damage = scaled(damage, f64::from(p.fight.status.might(now)) / 100.0);
         let damage = scaled(damage, f64::from(self.fury(by, target)) / 100.0);
         let p = &self.players[&by];
@@ -1369,6 +1432,50 @@ impl World {
     }
 
     // ---- What happens to monsters ----
+
+    /// Hero `by` strikes monster `id`: a boss in the open grows with each who does of the team
+    /// that began.
+    fn meets_team(&mut self, id: u32, by: u32) {
+        let m = self.monsters.get_mut(&id).unwrap();
+        if !m.kind.boss || m.map.copy_of().is_some() || !self.players.contains_key(&by) {
+            return;
+        }
+        m.left(&self.players);
+        if !m.foes.contains(&by) {
+            m.foes.push(by);
+        }
+        let team = |f: &u32| self.players.get(f).and_then(|p| p.team);
+        let first = team(&m.foes[0]);
+        let mates = m
+            .foes
+            .iter()
+            .filter(|f| first.is_some() && team(f) == first);
+        let life = grown(m.kind, mates.count());
+        if life > u64::from(m.life) {
+            // As much of it is left as before, so that nobody comes too late to help.
+            let hp = (u64::from(m.hp) * life / u64::from(m.life)) as u32;
+            m.worth += hp - m.hp;
+            (m.hp, m.life) = (hp, life as u32);
+            self.tell_grew(id);
+        }
+    }
+
+    /// Monster `id` is as big as before once all who fought it have left.
+    pub(super) fn shrinks(&mut self, id: u32) {
+        let m = self.monsters.get_mut(&id).unwrap();
+        m.left(&self.players);
+        if m.foes.is_empty() && m.life > m.kind.life {
+            let hp = u64::from(m.hp) * u64::from(m.kind.life) / u64::from(m.life);
+            (m.hp, m.life, m.worth) = ((hp as u32).max(1), m.kind.life, m.kind.life);
+            self.tell_grew(id);
+        }
+    }
+
+    fn tell_grew(&self, id: u32) {
+        let m = &self.monsters[&id];
+        let (hp, life) = (m.hp, m.life);
+        self.tell_monster_watchers(id, Down::MonsterGrew { id, hp, life });
+    }
 
     pub(super) fn hurt_monster(
         &mut self,
@@ -1390,10 +1497,11 @@ impl World {
         // Neither gives anything, nor goes for what hits it as monsters do.
         let guard = kind.guard;
         let passive = kind.passive || guard;
-        let m = self.monster(id);
-        if damage == 0 || m.hp == 0 {
+        if damage == 0 || self.monsters[&id].hp == 0 {
             return;
         }
+        self.meets_team(id, by);
+        let m = &self.monsters[&id];
         let damage = mitigate(damage, kind.defense);
         let dealt = damage.min(if poison { m.hp - 1 } else { m.hp });
         if dealt == 0 {
@@ -1441,6 +1549,9 @@ impl World {
         }
         if !poison {
             self.leech(by, dealt);
+        }
+        if hp == 0 {
+            self.marks_fall(id, by, now);
         }
         if hp == 0 && self.players.contains_key(&by) {
             if !passive {
@@ -1781,7 +1892,13 @@ impl World {
         };
         let damage = reduce(damage, self.players[&by].fight.status.tamed(id, now));
         let damage = reduce(damage, self.players[&id].worn().blessing());
-        let damage = reduce(damage, AMONG_HEROES);
+        let among = if physical {
+            AMONG_HEROES
+        } else {
+            SPELLS_AMONG_HEROES
+        };
+        let damage = reduce(damage, among);
+        let damage = self.player(id).fight.shock(by, damage, stats.max_hp, now);
         self.take_blow(id, Target::Hero(by), damage, now);
         self.send_back(id, Target::Hero(by), damage, now);
         damage
@@ -1874,7 +1991,7 @@ impl World {
             Damage(damage) => {
                 let source = spell.and_then(|(kind, level)| Some((skill(kind)?, level)));
                 let physical = source.is_none_or(|(s, level)| {
-                    s.sort == DANCE
+                    matches!(s.sort, DANCE | SPARK)
                         || s.ranks
                             .get(level)
                             .is_some_and(|r| r.weapon_share().is_some())
@@ -1898,6 +2015,11 @@ impl World {
                 let amount = (u64::from(amount) * (100 + power).max(0) as u64 / 100) as u32;
                 let overflow = self.players[&by].share(data::Gift::Overflow);
                 let q = self.player(id);
+                // A debt gives back only what its hero lost.
+                let amount = match spell {
+                    Some((BLOOD_DEBT, _)) => amount,
+                    _ => q.helped(amount, by == id, now),
+                };
                 let before = q.hero.hp;
                 q.restore(amount, 0);
                 let over = amount.saturating_sub(q.hero.hp.saturating_sub(before));
@@ -1956,10 +2078,13 @@ impl World {
                     self.player(id).fight.cleanse();
                     self.put_out(id);
                 }
-                let st = &mut self.player(id).fight.status;
+                let p = self.player(id);
                 if skill == AZURE_SHIELD {
-                    st.shield(share, now + lasts * scale, by == id, now);
+                    let shield = p.helped(share, by == id, now);
+                    let st = &mut p.fight.status;
+                    st.shield(shield, now + lasts * scale, by == id, now);
                 } else {
+                    let st = &mut p.fight.status;
                     st.give_buff(skill, share, now + lasts * scale);
                 }
             }
@@ -2039,6 +2164,7 @@ impl World {
         let aim = settled.map_or(sp.aim, |_| Aim::Role(target));
         let mut hit = Spell::new(sp.by, sp.id, sp.level, aim, sp.stood());
         (hit.targets, hit.settled) = (Some(vec![Some(target)]), settled);
+        hit.swing_scale = sp.swing_scale;
         self.schedule(at, Pending::Spell(Box::new(hit)));
     }
 
@@ -2598,15 +2724,8 @@ impl World {
         }
         if let Target::Hero(q) = target {
             let accuracy = (100 + self.players[&by].gift(data::Gift::Accuracy)).max(1) as u32;
-            let dodge = self.players[&q].stats().dodge.min(100) * 100 / accuracy.max(100);
-            if dodge > 0 && self.below(100) < dodge {
-                self.tell_near(
-                    q,
-                    Down::Dodged {
-                        id: q,
-                        facing: geo::facing(self.players[&q].cell(), from),
-                    },
-                );
+            let dodge = self.players[&q].stats().dodge * 100 / accuracy.max(100);
+            if self.dodges(q, from, dodge) {
                 return false;
             }
         }
@@ -2768,8 +2887,12 @@ impl World {
         if !p.hurtable(now) || !marked && p.fight.status.flying(now) && !kind.shoots() {
             return false;
         }
-        let defense = p.stats().defense;
+        let (defense, dodge) = (p.stats().defense, p.stats().dodge);
         let by = Target::Monster(monster);
+        // A mark is stepped out of, not dodged by luck; nobody slips past a guard.
+        if !marked && !kind.guard && self.dodges(id, cell, dodge) {
+            return false;
+        }
         if self.walled(by, cell, id)
             || self.luck_spares(id, Some(cell), now)
             || self.parried(id, marked, now)
@@ -3694,10 +3817,11 @@ impl World {
             match target.filter(|&t| t != Target::Hero(by)) {
                 None if s.sort == HEAL => {
                     let spell = Some((sp.id, sp.level));
-                    self.impact_hero(by, by, spell, SkillImpact::Heal(rank.power), now);
+                    let heal = SkillImpact::Heal(self.players[&by].stats().magic(rank.power));
+                    self.impact_hero(by, by, spell, heal, now);
                 }
                 None if sp.id == TIDE => {
-                    let heal = SkillImpact::Heal(rank.close_share);
+                    let heal = SkillImpact::Heal(self.players[&by].stats().magic(rank.close_share));
                     self.impact_hero(by, by, Some((sp.id, sp.level)), heal, now);
                 }
                 None => {
@@ -3756,7 +3880,8 @@ impl World {
             STATUS if id == REFLECT_ID => st.reflect = share.map(|share| (share, now + step)),
             STATUS if id == AZURE_SHIELD => {
                 p.fight.cleanse();
-                p.fight.status.shield(rank.power, now + step, true, now);
+                let shield = p.helped(p.stats().magic(rank.power), true, now);
+                p.fight.status.shield(shield, now + step, true, now);
             }
             _ if id == PRAY => st.give_buff(PRAY, 0, now + step * scale),
             STATUS if id == INVISIBILITY => st.invisible_until = now + step,
@@ -3797,10 +3922,17 @@ impl World {
             && let Target::Hero(q) = target
             && !self.hostile(by, target, now)
         {
-            let share = rank.close_share;
+            let p = &self.players[&by];
             let (spell, help) = match id {
-                TIDE => ((id, sp.level), SkillImpact::Heal(share)),
-                _ => ((AZURE_SHIELD, 0), SkillImpact::Buff { share, secs }),
+                TIDE => (
+                    (id, sp.level),
+                    SkillImpact::Heal(p.stats().magic(rank.close_share)),
+                ),
+                _ => {
+                    let s = p.stats();
+                    let share = (s.min_attack + s.max_attack) / 2 * rank.close_share / 100;
+                    ((AZURE_SHIELD, 0), SkillImpact::Buff { share, secs })
+                }
             };
             self.impact_hero(by, q, Some(spell), help, now);
             return;
@@ -3822,9 +3954,12 @@ impl World {
                 secs,
             },
             STATUS if !hero => return,
-            HEAL if hero => SkillImpact::Heal(power),
+            HEAL if hero => SkillImpact::Heal(self.players[&by].stats().magic(power)),
             SERENITY if hero => SkillImpact::Cleanse,
-            STATUS if id == AZURE_SHIELD => SkillImpact::Buff { share: power, secs },
+            STATUS if id == AZURE_SHIELD => SkillImpact::Buff {
+                share: self.players[&by].stats().magic(power),
+                secs,
+            },
             _ if id == PRAY => SkillImpact::Buff { share: 0, secs },
             STATUS if buffs(id) => SkillImpact::Buff {
                 share: buff_share(rank),
@@ -3850,7 +3985,8 @@ impl World {
                             true => least.saturating_mul(MOST_WOUND),
                             false => u32::MAX,
                         };
-                        let share = u64::from(m.hp) * u64::from(share) / 100;
+                        let share = u64::from(rank.on_monsters.unwrap_or(share));
+                        let share = u64::from(m.hp) * share / 100;
                         Roll {
                             damage: (share as u32).clamp(least, most),
                             ..roll
@@ -4418,7 +4554,7 @@ impl World {
             }
         }
         let mut drunk = p.fight.tick_potions(now);
-        if now < p.fight.duels_until || p.bout.is_some() {
+        if p.among_heroes(now) {
             use rules::gear::{POTION_IN_DUEL, POTION_PARTS};
             let most = max.max_hp * POTION_IN_DUEL / 100 / POTION_PARTS;
             drunk[0] = drunk[0].min(most.max(1));
@@ -4426,8 +4562,11 @@ impl World {
         if drunk != [0, 0] {
             p.restore(drunk[0], drunk[1]);
         }
-        let bled = Bleed::tick(&mut p.fight.bleed, now).into_iter();
-        let bled = bled.map(|(bite, by)| (reduce(bite, AMONG_HEROES), by));
+        let bled = Bleed::tick(&mut p.fight.bleed, now);
+        let bled = bled.map(|(bite, by)| {
+            let bite = reduce(bite, AMONG_HEROES);
+            (p.fight.shock(by, bite, max.max_hp, now), by)
+        });
         let poisoned = bite.map(|bite| match p.fight.poisoner {
             Some(by) if by != id => (reduce(bite, AMONG_HEROES), by),
             _ => (bite, id),

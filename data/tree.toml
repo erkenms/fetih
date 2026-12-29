@@ -73,13 +73,13 @@ class = "monk"
 at = [-2187, -711]
 
 [archer_in1]
-give = { accuracy = 4 }
+give = { max_life = 40 }
 at = [-846, -1900]
 links = ["archer"]
 
 [archer_in2]
 kind = "notable"
-give = { accuracy = 8, dodge = 5 }
+give = { dodge = 5, life_percent = 5 }
 at = [-769, -1727]
 links = ["archer_in1"]
 
@@ -289,13 +289,13 @@ at = [-632, 569]
 links = ["taoist_in5"]
 
 [monk_in1]
-give = { immunity = 1 }
+give = { max_life = 40 }
 at = [-1978, -643]
 links = ["monk"]
 
 [monk_in2]
 kind = "notable"
-give = { max_life = 60, immunity = 4 }
+give = { max_life = 60, life_percent = 4 }
 at = [-1797, -584]
 links = ["monk_in1"]
 
@@ -305,7 +305,7 @@ at = [-1607, -522]
 links = ["monk_in2"]
 
 [monk_mid]
-give = { magic_defense_percent = 2 }
+give = { life_percent = 2 }
 at = [-1408, -457]
 links = ["monk_in3"]
 
@@ -315,7 +315,7 @@ at = [-1208, -392]
 links = ["monk_mid"]
 
 [monk_in5]
-give = { healing_power = 2 }
+give = { life_percent = 2 }
 at = [-1008, -328]
 links = ["monk_in4"]
 
@@ -372,7 +372,7 @@ links = ["archer_ninja_mid1"]
 
 [archer_ninja_mid3]
 kind = "notable"
-give = { critical_strike = 3, breakthrough = 4 }
+give = { critical_strike = 3, breakthrough = 4, max_life = 60 }
 at = [0, -1480]
 links = ["archer_ninja_mid2"]
 
@@ -1022,7 +1022,7 @@ at = [-1475, 116]
 links = ["taoist_monk_mid4"]
 
 [taoist_monk_mid6]
-give = { healing_power = 2 }
+give = { life_percent = 2 }
 at = [-1478, -77]
 links = ["taoist_monk_mid5"]
 
@@ -1131,7 +1131,7 @@ at = [-1150, -1992]
 links = ["monk_archer_6", "archer"]
 
 [monk_archer_mid1]
-give = { healing_power = 2 }
+give = { physical_attack = 6 }
 at = [-1330, -649]
 links = ["monk_mid"]
 
@@ -1147,7 +1147,7 @@ at = [-1100, -990]
 links = ["monk_archer_mid2"]
 
 [monk_archer_mid4]
-give = { accuracy = 4 }
+give = { physical_attack = 6 }
 at = [-951, -1134]
 links = ["monk_archer_mid3"]
 
@@ -1234,7 +1234,7 @@ links = ["archer_w4", "monk_archer_6"]
 
 [archer_w4]
 ranks = 2
-give = { accuracy = 4 }
+give = { critical_strike = 1 }
 at = [-1293, -1444]
 links = ["archer_w5"]
 
@@ -1265,7 +1265,7 @@ links = ["monk_archer_6"]
 
 [archer_leaf_w2]
 kind = "notable"
-give = { range = 1, accuracy = 5 }
+give = { range = 1, dodge = 3 }
 at = [-1666, -1850]
 links = ["monk_archer_5"]
 
@@ -1295,13 +1295,13 @@ links = ["archer_e5"]
 
 [archer_e5]
 kind = "notable"
-give = { ambush = 12, dodge = 4 }
+give = { ambush = 12, life_percent = 5 }
 at = [-227, -1743]
 links = ["archer_e6", "archer_ninja_mid2"]
 
 [archer_e6]
 ranks = 2
-give = { accuracy = 4 }
+give = { max_life = 40 }
 at = [-396, -1668]
 links = ["archer_e1"]
 
@@ -1314,7 +1314,7 @@ links = ["archer_e2", "archer_e6"]
 
 [archer_leaf_e1]
 kind = "notable"
-give = { accuracy = 8, critical_strike = 2 }
+give = { critical_strike = 2, breakthrough = 4 }
 at = [-520, -2445]
 links = ["archer_ninja_2"]
 
@@ -1886,7 +1886,7 @@ links = ["taoist_monk_3"]
 
 [monk_w1]
 ranks = 2
-give = { immunity = 1 }
+give = { max_life = 40 }
 at = [-1824, -357]
 links = ["monk_w2", "monk_in2"]
 
@@ -1904,13 +1904,13 @@ links = ["monk_w4", "taoist_monk_8"]
 
 [monk_w4]
 ranks = 2
-give = { magic_defense_percent = 2 }
+give = { defense = 12 }
 at = [-1938, -5]
 links = ["monk_w5"]
 
 [monk_w5]
 kind = "notable"
-give = { life_regen = 15, mana_regen = 10 }
+give = { life_regen = 15, life_percent = 6 }
 at = [-1758, -44]
 links = ["monk_w6", "taoist_monk_mid6"]
 
@@ -1923,7 +1923,7 @@ links = ["monk_w1"]
 [monk_mastery_w]
 weapons = ["prayer_beads"]
 ranks = 5
-give = { immunity = 2, healing_power = 2 }
+give = { critical_strike = 1, critical_damage = 4 }
 at = [-1881, -181]
 links = ["monk_w2", "monk_w6"]
 
@@ -1941,7 +1941,7 @@ links = ["taoist_monk_7"]
 
 [monk_e1]
 ranks = 2
-give = { healing_power = 2 }
+give = { physical_attack = 6 }
 at = [-1686, -783]
 links = ["monk_e2", "monk_in2"]
 
@@ -1965,7 +1965,7 @@ links = ["monk_e5"]
 
 [monk_e5]
 kind = "notable"
-give = { buff_duration = 10, healing_power = 6 }
+give = { buff_duration = 10, life_percent = 5 }
 at = [-1448, -998]
 links = ["monk_e6", "monk_archer_mid2"]
 
@@ -1978,7 +1978,7 @@ links = ["monk_e1"]
 [monk_mastery_e]
 weapons = ["scepter"]
 ranks = 5
-give = { healing_power = 3, magic_attack_percent = 2 }
+give = { physical_attack_percent = 1, stun = 1 }
 at = [-1628, -959]
 links = ["monk_e2", "monk_e6"]
 
@@ -1990,7 +1990,7 @@ links = ["monk_archer_2"]
 
 [monk_leaf_e2]
 kind = "notable"
-give = { damage_reduction = 2, immunity = 4 }
+give = { defense_percent = 8, damage_reduction = 2 }
 at = [-2014, -1464]
 links = ["monk_archer_3"]
 
@@ -2495,7 +2495,7 @@ links = ["taoist_monk_wild_w3"]
 
 [keystone_taoist_monk_wild_w]
 kind = "keystone"
-give = { mana_to_magic = 4, mana_percent = 40, life_percent = -15 }
+give = { mana_to_magic = 1, mana_percent = 40, life_percent = -15 }
 at = [-3197, 777]
 links = ["taoist_monk_wild_w4"]
 
@@ -2524,7 +2524,7 @@ links = ["taoist_monk_wild_e3"]
 
 [keystone_taoist_monk_wild_e]
 kind = "keystone"
-give = { healing_to_magic = 60, healing_power = 15, defense_percent = -15 }
+give = { healing_to_magic = 20, healing_power = 15, defense_percent = -15 }
 at = [-3289, -95]
 links = ["taoist_monk_wild_e4"]
 
@@ -2909,30 +2909,12 @@ for = "intern_trojan"
 at = [3086, -1003]
 links = ["trojan_core"]
 
-[fatal_cross]
-skill = "fatal_cross"
-for = "intern_trojan"
-at = [3140, -1257]
-links = ["super_cyclone"]
-
-[mortal_strike]
-skill = "mortal_strike"
-for = "intern_trojan"
-at = [3280, -1066]
-links = ["super_cyclone"]
-
-[twilight_dance]
-skill = "twilight_dance"
-for = "intern_trojan"
-at = [3279, -828]
-links = ["super_cyclone"]
-
 [trojan_beyond]
 for = "intern_trojan"
 kind = "keystone"
 give = { attack_speed = 15, physical_attack_percent = 15, defense_percent = -25, damage_reduction = -5 }
-at = [3473, -1129]
-links = ["mortal_strike"]
+at = [3280, -1066]
+links = ["super_cyclone"]
 
 [eagle_eye]
 skill = "eagle_eye"
@@ -3203,7 +3185,7 @@ links = ["flying_kick"]
 [monk_mercy]
 for = "intern_monk"
 kind = "notable"
-give = { healing_power = 10, buff_duration = 6 }
+give = { damage_reduction = 3, buff_duration = 6 }
 at = [-2772, -1073]
 links = ["flying_kick", "serenity"]
 
