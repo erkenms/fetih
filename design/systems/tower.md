@@ -4,7 +4,7 @@
 
 The first fifty floors. `data/tower.toml` has them: the rooms, who stands in which hall, and the marked blows.
 
-- The TowerKeeper stands in the middle of Twin City (Pathfinding: Services). He says how many floors are left today, takes the hero to its next floor, and names the ten highest. A hero gets its first three floors on the day it comes to level 40.
+- The TowerKeeper stands in the middle of Twin City (Pathfinding: Services). He counts only floors open today, up to the last floor built, takes the hero to its next floor, and names the ten highest. A hero gets its first three floors on the day it comes to level 40.
 - Each hero has its own copy of a room: one of seven mazes in turn, and from floor 31 one of six places in two blue ice crypts. The keeper waits at the entrance, and the small map marks every enemy of the floor. Two halls of enemies follow, sometimes three. When the last one falls the floor is won, and the keeper comes to the winner for the next one.
 - Who falls can rise after 6 seconds instead of 23, beside the keeper, and the floor begins anew. Who leaves, signs out or uses a scroll is back in Twin City, and the floor begins anew too.
 - Enemies are kinds of the world, made as strong as the floor's level. Killing them pays nothing: the floor pays, once, and as much to a hero of level 100 as to one of 40, so who starts late climbs for something.

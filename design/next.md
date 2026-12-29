@@ -80,7 +80,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Making and choosing a hero | 2026-12-29, names only |
 | The first minute | 2026-12-29, the first weapon |
 | Levels 5 to 15, and the first promotion | 2026-12-28 |
-| Twin City and its keepers | 2026-12-28 |
+| Twin City and its keepers | 2026-12-29, tower count near the summit only |
 | Phoenix Castle, its city and keepers | 2026-12-28 |
 | Ape City | 2026-12-28 |
 | Desert City and Mystic Castle | 2026-12-28 |

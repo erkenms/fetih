@@ -494,18 +494,18 @@ fn tower(hero: &Hero, option: u8) -> Reply {
     let inside = hero.map.copy_of().is_some();
     let next = hero.tower.won + 1;
     let low = hero.level < rules::tower::FROM_LEVEL;
-    let top = next as usize > data::get().tower.len();
+    let remaining = (data::get().tower.len() as u32).saturating_sub(hero.tower.won);
     match option {
         1 => return Reply::Climb,
         2 => return Reply::Highest,
         3 if inside => return Reply::LeaveTower,
         _ => {}
     }
-    let left = Line::new("tower_left").with(Arg::Number(hero.tower.left));
+    let left = Line::new("tower_left").with(Arg::Number(hero.tower.left.min(remaining)));
     let mut dialog = DialogBuilder::new().text("tower_story");
     dialog = match hero.tower.left {
         _ if low => dialog.text(Line::new("tower_low").with(Arg::Number(rules::tower::FROM_LEVEL))),
-        _ if top => dialog.text("tower_top"),
+        _ if remaining == 0 => dialog.text("tower_top"),
         0 => dialog.text("tower_tomorrow"),
         _ => (dialog.text(left)).option(1, Line::new("tower_climb").with(Arg::Number(next))),
     };

@@ -2,6 +2,10 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: One floor left
+
+With nine wins saved and only floor 50 ahead, the keeper promised nine floors. He now agrees with the Quest window. A scripted GM with nine saved saw nine after floor 40, one after 49 and the summit after 50. We checked the English dialogue only.
+
 ## 2026-12-29: Monk and ninja by their own ideas
 
 - A monk and a ninja won least in scripted duels, a quarter to a third. What sets them apart did little there: the blow after a throw a third more, the wound after a step through 12 to 20% of the life. Against a hero the blow after a throw now does four fifths more, and the wound takes 16 to 28%; monsters lose as much as before.
@@ -55,14 +59,9 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Scripts of level 40 with their points spent won all floors in 11 to 70 seconds. When they stood in every mark, five classes still won all 100 fights, with less life left; with no points outside their six keys, they lost 18 of 50.
 - Any monster can have the trick (`falls` in its blow). The floors stand on the ice of 31 to 40, for the maps were not at hand. Nobody has seen the fire under a body.
 
-## 2026-12-29: SuperCyclone arms a trojan again
-
-- SuperCyclone puts Cross Sabers in a trojan's hands, so for 30 seconds FastBlade, Hercules and his sword's own passive are gone. What takes their place, FatalCross, TwilightDance and MortalStrike, cost 15 points more, and nothing said so. Who had not paid was weaker with his ultimate than without it: a boss lasted 43 seconds with it and 37 without.
-- The three now come with SuperCyclone, at its level, and have no places in the tree. Who had spent points on them gets those back at login.
-- By scripts a boss now lasts him 23 seconds, and he wins 33 to 39% of duels where he won 8 to 16%. Nobody has seen in the real game that the keys change by themselves for one who never learned the three; they did for those who had.
-
 ## Older
 
+- 2026-12-29: SuperCyclone grants its three replacement skills at its own level and refunds their tree points on login. Without them a trojan was weaker during his ultimate.
 - 2026-12-29: An assassin's knives and a monk's Oblivion and TripleAttack are weaker: both cleared camps faster than all others.
 - 2026-12-29: The tree near the archer sells life and attack in place of most accuracy.
 - 2026-12-29: The tree near the monk sells life and attack in place of healing, and beads strike harder.
