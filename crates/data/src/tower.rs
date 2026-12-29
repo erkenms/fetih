@@ -151,6 +151,8 @@ pub(crate) fn load(
                 level,
                 life: life as u32,
                 attack: (least as u32, (least * 1.1) as u32),
+                // Keep packs from spotting an idle hero at the entrance of compact rooms.
+                sight: base.sight.min(16),
                 blows,
                 twins: foe.twins,
                 king: None,
