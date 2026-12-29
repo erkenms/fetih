@@ -16,7 +16,8 @@ const held = new Map();
 async function fetchAll(paths) {
   await Promise.all(paths.filter(path => !held.has(path)).map(async path => {
     const answer = await fetch(files + encodeURI(path) + ".bin");
-    held.set(path, answer.ok ? new Uint8Array(await answer.arrayBuffer()) : undefined);
+    if (answer.ok) held.set(path, new Uint8Array(await answer.arrayBuffer()));
+    else if (answer.status === 404) held.set(path, undefined);
   }));
 }
 
@@ -27,7 +28,7 @@ globalThis.ask = path => {
   request.responseType = "arraybuffer";
   request.send();
   if (request.status === 200) return new Uint8Array(request.response);
-  held.set(path, undefined);
+  if (request.status === 404) held.set(path, undefined);
 };
 
 // What was read is kept inside the program, but not that there is no such file.
