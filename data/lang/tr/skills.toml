@@ -246,7 +246,7 @@ about = "Bir noktanın {range} adım çevresindeki 3 düşmana %{share} hasar ve
 
 [eagle_eye]
 name = "KartalGözü"
-about = "Flöre veya tabancayla: 2 adım içindeki düşmana flörenle saplar, uzaktakine tabancanla ateş ederek %{share} hasar verirsin. Düşmandaki KaraLeke KartalGözü'nü hemen yeniden hazır eder ve silinir."
+about = "Flöre veya tabancayla: 2 adım içindeki düşmana flöreni saplayarak veya uzaktakine tabancanla ateş ederek %{share} hasar verirsin. Düşmandaki KaraLeke KartalGözü'nü hemen yeniden hazır eder ve silinir."
 
 [black_spot]
 name = "KaraLeke"

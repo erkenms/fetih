@@ -1116,6 +1116,15 @@ impl Game {
                 }
             }
         };
+        let flying = match aim {
+            Aim::Hero => self.hero.flying(now),
+            Aim::Role(Target::Peer(id)) => o
+                .peers
+                .iter()
+                .find(|p| p.id == id)
+                .is_some_and(|p| p.hero.flying(now)),
+            _ => false,
+        };
         let Some((to, _)) = aim.point(&self.world, &self.hero, &self.monsters, &o.peers) else {
             return;
         };
@@ -1162,7 +1171,13 @@ impl Game {
             let (from, aim_at) = (p.hero.cell, self.world.cell_at(to));
             let hands = [p.model.right_id(), p.model.left_id()].into_iter().flatten();
             thrust = skill == skill::EAGLE_EYE
-                && skill::eagle_thrust(hands, from, aim_at.round().as_ivec2(), matches!(aim, Aim::Ground(_)));
+                && skill::eagle_thrust(
+                    hands,
+                    from,
+                    aim_at.round().as_ivec2(),
+                    matches!(aim, Aim::Ground(_)),
+                    flying,
+                );
             let action = if thrust { 401 } else { art.action };
             let left = (p.hero.pos, p.hero.lift());
             let way = {

@@ -448,6 +448,14 @@ pub fn reaches_up(s: &data::Skill) -> bool {
     }
 }
 
+/// Whether it reaches one flying, given the weapons in `hands`.
+pub fn reaches_up_with(s: &data::Skill, hands: impl IntoIterator<Item = u32>) -> bool {
+    if s.kind == EAGLE_EYE {
+        return held(crate::gear::PISTOL, hands);
+    }
+    reaches_up(s)
+}
+
 /// What a skill gives a friend it is aimed at, or else its caster.
 pub fn for_friends(id: u32) -> bool {
     id == AZURE_SHIELD
@@ -1054,13 +1062,14 @@ pub fn eagle_thrust(
     origin: IVec2,
     target: IVec2,
     keg: bool,
+    flying: bool,
 ) -> bool {
     let (mut rapier, mut pistol) = (false, false);
     for id in hands {
         rapier |= id / 1000 == crate::gear::RAPIER;
         pistol |= id / 1000 == crate::gear::PISTOL;
     }
-    rapier && crate::geo::near(target, origin, EAGLE_THRUST_PACES) && (!keg || !pistol)
+    rapier && (!pistol || (!keg && !flying && crate::geo::near(target, origin, EAGLE_THRUST_PACES)))
 }
 
 /// How long what a skill throws flies `distance` world pixels: `trace` is its speed and

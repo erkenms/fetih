@@ -2082,7 +2082,9 @@ impl Game {
             let helped = !peer.hero.dead() && !self.ui.arena.opposes(peer.id);
             helped.then_some(Aim::Role(Target::Peer(peer.id)))
         };
-        let reaches = |&foe: &Target| skill::reaches_up(magic) || !self.flies(foe, now);
+        let reaches = |&foe: &Target| {
+            skill::reaches_up_with(magic, self.hands()) || !self.flies(foe, now)
+        };
         let foe = || self.hostile_near(p, meant).filter(reaches);
         let aim = match magic.sort {
             skill::HEAL if magic.target & 2 != 0 => Some(Aim::Hero),
@@ -2407,12 +2409,14 @@ impl Game {
         else {
             return;
         };
+        let flying = aim.target().is_some_and(|t| self.flies(t, now));
         let thrust = id == skill::EAGLE_EYE
             && skill::eagle_thrust(
                 self.hands(),
                 self.hero.cell,
                 cell,
                 matches!(aim, Aim::Ground(_)),
+                flying,
             );
         let flight = if thrust {
             0.0
@@ -3202,9 +3206,7 @@ impl Game {
                 if now >= self.casts[c].pulse_at {
                     if self.casts[c].front < 0.0 {
                         let sound = rank.art.sound.clone();
-                        if !self.casts[c].thrust {
-                    self.sound.impact(&self.vfs, &sound, now);
-                }
+                        self.sound.impact(&self.vfs, &sound, now);
                     }
                     if self.blade_hits(c, now) {
                         self.casts[c].finish(now);
@@ -3260,9 +3262,7 @@ impl Game {
                 if !arrow.knife {
                     self.casts[c].struck.push((Some(arrow.target), now));
                 }
-                if !self.casts[c].thrust {
-                    self.sound.impact(&self.vfs, &sound, now);
-                }
+                self.sound.impact(&self.vfs, &sound, now);
                 if arrow.knife && self.target_alive(arrow.target) {
                     self.spark(arrow.target, now);
                 }
@@ -6807,6 +6807,12 @@ impl Game {
 
     fn reach_shape(&self, id: u32) -> Option<reach::Shape> {
         let (_, magic, rank) = self.spell_rank(id)?;
+        if id == skill::EAGLE_EYE {
+            return Some(reach::Shape::Target(skill::eagle_reach(
+                self.hands(),
+                rank.distance,
+            )));
+        }
         reach::shape(magic, rank)
     }
 

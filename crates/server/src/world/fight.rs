@@ -3016,8 +3016,9 @@ impl World {
         if !directional(s.sort) && !geo::within(spot, from, reach + SLACK_CELLS) {
             return;
         }
+        let flying = matches!(aim, Aim::Role(t) if self.flies(t, now));
         let thrust = skill_id == EAGLE_EYE
-            && eagle_thrust(p.hands(), cell, at, matches!(aim, Aim::Ground(_)));
+            && eagle_thrust(p.hands(), cell, at, matches!(aim, Aim::Ground(_)), flying);
         let map = p.hero.map;
         let profession = p.profession();
         let hero_level = p.hero.level;
@@ -3462,7 +3463,7 @@ impl World {
         let friend = friend.then_some(aim);
         let hostile = || match aim {
             Aim::Role(t) => {
-                let reached = reaches_up(s) || !self.flies(t, now);
+                let reached = reaches_up_with(s, p.hands()) || !self.flies(t, now);
                 (reached && self.hostile(id, t, now)).then_some(aim)
             }
             _ => None,
@@ -3924,7 +3925,11 @@ impl World {
         now: f64,
     ) {
         let (by, id) = (sp.by, sp.id);
-        if !reaches_up(s) && self.flies(target, now) {
+        let reaches = self
+            .players
+            .get(&by)
+            .map_or_else(|| reaches_up(s), |p| reaches_up_with(s, p.hands()));
+        if !reaches && self.flies(target, now) {
             return;
         }
         if s.sort == STRIKE && matches!(id, BOOM | EARTHQUAKE) {
