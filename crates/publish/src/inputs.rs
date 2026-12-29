@@ -214,7 +214,7 @@ pub fn pull(store: &Store, root: &Path, names: &[String], force: bool) -> Result
             }
             let data = store.get(key)?.with_context(|| format!("no {key}"))?;
             ensure!(md5(&data) == held.md5, "{key} came damaged");
-            crate::store::write(&path, &data)?;
+            crate::store::write(&path, &data, force)?;
             tally.add(did, held.size);
             Ok(())
         })?;

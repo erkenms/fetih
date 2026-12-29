@@ -38,19 +38,33 @@ pub fn md5(data: &[u8]) -> String {
     launcher::manifest::hex(&Md5::digest(data))
 }
 
-pub(crate) fn write(path: &Path, data: &[u8]) -> Result<()> {
+pub(crate) fn write(path: &Path, data: &[u8], replace: bool) -> Result<()> {
     let dir = path.parent().context("missing destination directory")?;
     std::fs::create_dir_all(dir)?;
     let id = getrandom::u64().map_err(|e| anyhow::anyhow!("temporary filename: {e}"))?;
     let new = dir.join(format!(".{id:016x}.tmp"));
-    let mut file = std::fs::File::create_new(&new)?;
-    let written = file.write_all(data);
-    drop(file);
-    if let Err(error) = written.and_then(|()| std::fs::rename(&new, path)) {
+    let create = |file: &Path| -> std::io::Result<()> {
+        let mut out = std::fs::File::create_new(file)?;
+        let written = out.write_all(data);
+        drop(out);
+        if written.is_err() {
+            let _ = std::fs::remove_file(file);
+        }
+        written
+    };
+    create(&new)?;
+    let result = if replace {
+        std::fs::rename(&new, path)
+    } else {
+        match std::fs::hard_link(&new, path) {
+            Err(e) if e.kind() == std::io::ErrorKind::Unsupported => create(path),
+            result => result,
+        }
+    };
+    if !replace || result.is_err() {
         let _ = std::fs::remove_file(new);
-        return Err(error.into());
     }
-    Ok(())
+    result.with_context(|| path.display().to_string())
 }
 
 /// The files under a folder by their path in it, with `/`. Names with a dot in front are the
@@ -224,7 +238,7 @@ impl Store {
         match self {
             Self::Folder(dir) => {
                 let path = dir.join(key);
-                write(&path, data)?;
+                write(&path, data, true)?;
             }
             Self::Bucket {
                 bucket,
