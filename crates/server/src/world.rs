@@ -1099,7 +1099,9 @@ impl World {
                 .filter_map(Player::out)
                 .for_each(Outbox::flush);
         }
-        self.save_all();
+        if !self.save_all() {
+            anyhow::ensure!(self.save_all(), "final save failed");
+        }
         Ok(())
     }
 
@@ -1744,22 +1746,23 @@ impl World {
         }
     }
 
-    fn save_all(&mut self) {
-        self.save_guilds();
+    fn save_all(&mut self) -> bool {
+        let guilds_saved = self.save_guilds();
         let dirty = self.heroes_where(|p| p.dirty);
         if dirty.is_empty() && self.hunted.is_empty() {
-            return;
+            return guilds_saved;
         }
         let pools: Vec<_> = self.hunted.iter().map(|&a| (a, self.hunts[&a])).collect();
         let heroes: Vec<&net::Hero> = dirty.iter().map(|id| &self.players[id].hero).collect();
         if let Err(e) = self.db.save_hunters(&heroes, &pools) {
             eprintln!("saving {} heroes: {e:#}", heroes.len());
-            return;
+            return false;
         }
         self.hunted.clear();
         for id in dirty {
             self.player(id).dirty = false;
         }
+        guilds_saved
     }
 
     /// Heroes whose players had them deleted are gone.

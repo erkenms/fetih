@@ -206,10 +206,10 @@ impl World {
         }
     }
 
-    pub(super) fn save_guilds(&mut self) {
+    pub(super) fn save_guilds(&mut self) -> bool {
         let guilds = &mut self.guilds;
         if guilds.unsaved.is_empty() {
-            return;
+            return true;
         }
         let kills: Vec<_> = (guilds.unsaved.iter())
             .map(|name| (name.as_str(), guilds.kills[name]))
@@ -218,6 +218,7 @@ impl World {
             Ok(()) => guilds.unsaved.clear(),
             Err(e) => eprintln!("saving the guilds' kills: {e:#}"),
         }
+        guilds.unsaved.is_empty()
     }
 
     /// Which guilds lead this week, and where `own` stands.
