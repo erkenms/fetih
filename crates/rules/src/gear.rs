@@ -486,6 +486,11 @@ impl Inventory {
                 ..Stack::new(id, bundle(id))
             };
             let carried = if let Some(g) = Gear::of(id) {
+                // A second weapon goes in the other hand.
+                let g = match g {
+                    Gear::Right if inv.worn[g as usize].is_some() => Gear::Left,
+                    g => g,
+                };
                 inv.worn[g as usize] = Some(stack);
                 if is_arrow(id) {
                     STARTER_ARROWS / stack.amount - 1

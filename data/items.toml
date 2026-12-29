@@ -10295,7 +10295,7 @@ price = 2000000
 type = 560003
 grades = 5
 kind = "spear"
-level = 5
+level = 1
 price = 102
 
 [swirl_spear]
@@ -11220,7 +11220,7 @@ type = 601003
 grades = 5
 kind = "ninja_weapon"
 needs = "intern_ninja"
-level = 5
+level = 1
 price = 102
 
 [iron_katana]
@@ -11572,7 +11572,7 @@ type = 610003
 grades = 5
 kind = "prayer_beads"
 needs = "intern_monk"
-level = 5
+level = 1
 price = 102
 
 [bamboo_prayer_beads]
@@ -11924,7 +11924,7 @@ type = 611003
 grades = 5
 kind = "rapier"
 needs = "intern_pirate"
-level = 5
+level = 1
 price = 102
 
 [recruit_rapier]
