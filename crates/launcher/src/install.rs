@@ -161,15 +161,20 @@ impl Home {
     pub fn default_root() -> Option<PathBuf> {
         let folder = if cfg!(target_os = "macos") {
             data::support_dir()?
-        } else if let Some(local) = std::env::var_os("LOCALAPPDATA") {
-            PathBuf::from(local).join(data::APP_NAME)
+        } else if let Some(local) = std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+        {
+            local.join(data::APP_NAME)
         } else {
-            let share = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from);
+            let share = std::env::var_os("XDG_DATA_HOME")
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute());
             share
                 .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")))?
                 .join(data::APP_NAME)
         };
-        Some(folder.join("game"))
+        folder.is_absolute().then(|| folder.join("game"))
     }
 
     /// Takes the folder for this launcher; a second one gets `Busy`.
