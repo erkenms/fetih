@@ -277,6 +277,8 @@ struct Cast {
     struck: Vec<(Option<Target>, f64)>,
     /// Set for a bolt, which strikes only the one it flies to.
     bolt: bool,
+    /// EagleEye thrusting with a rapier within 2 paces instead of shooting a pistol.
+    thrust: bool,
     /// How many more times it lands, a second apart (Dagger Storm, Cannon Barrage, Shuriken Vortex).
     pulses: u32,
     /// When the current pulse began (used to replay Shuriken Vortex's terrain burst each pulse).
@@ -334,6 +336,7 @@ impl Cast {
             arrows: Vec::new(),
             struck: Vec::new(),
             bolt: false,
+            thrust: false,
             pulses: 1,
             pulse_at: start,
             dest: None,
@@ -2404,16 +2407,35 @@ impl Game {
         else {
             return;
         };
-        let flight = rank.flight_ms(magic.represent, to.distance(self.hero.pos));
+        let thrust = id == skill::EAGLE_EYE
+            && skill::eagle_thrust(
+                self.hands(),
+                self.hero.cell,
+                cell,
+                matches!(aim, Aim::Ground(_)),
+            );
+        let flight = if thrust {
+            0.0
+        } else {
+            rank.flight_ms(magic.represent, to.distance(self.hero.pos))
+        };
         let (mut action, mut cooldown) = (art.action, rank.cooldown);
         let mut root = skill::root_ms(id, magic.sort, magic.represent, rank.numbers);
         if magic.sort == skill::VORTEX {
             action = 0;
         }
+        if thrust {
+            action = 401;
+        }
         if id == skill::WHIRLWIND_KICK_ID {
             cooldown = cooldown.max(1500.0);
         }
-        let (reach, mana) = (rank.distance, rank.mana);
+        let reach = if id == skill::EAGLE_EYE {
+            skill::eagle_reach(self.hands(), rank.distance)
+        } else {
+            rank.distance
+        };
+        let mana = rank.mana;
         let (skill_level, range, times, step_secs) =
             (skill.level, rank.range, rank.times, rank.step_secs);
         let (impact, wound) = skill::impact(id, magic.sort, rank.numbers, flight);
@@ -2454,7 +2476,11 @@ impl Game {
             self.ui.refuse("no_way");
             return;
         }
-        let sound = art.caster_sound.clone();
+        let sound = if thrust {
+            "sound/WildSword.wav".into()
+        } else {
+            art.caster_sound.clone()
+        };
         let release_sound = art.sound.clone();
         let attacker_fx = art.caster_effect.clone();
         self.spell = None;
@@ -2690,6 +2716,7 @@ impl Game {
             wound: land + wound,
             targets: ranged.then(Vec::new),
             arrows,
+            thrust,
             pulses,
             pulse_at: match sort {
                 skill::VORTEX => f64::INFINITY,
@@ -3175,7 +3202,9 @@ impl Game {
                 if now >= self.casts[c].pulse_at {
                     if self.casts[c].front < 0.0 {
                         let sound = rank.art.sound.clone();
-                        self.sound.impact(&self.vfs, &sound, now);
+                        if !self.casts[c].thrust {
+                    self.sound.impact(&self.vfs, &sound, now);
+                }
                     }
                     if self.blade_hits(c, now) {
                         self.casts[c].finish(now);
@@ -3231,7 +3260,9 @@ impl Game {
                 if !arrow.knife {
                     self.casts[c].struck.push((Some(arrow.target), now));
                 }
-                self.sound.impact(&self.vfs, &sound, now);
+                if !self.casts[c].thrust {
+                    self.sound.impact(&self.vfs, &sound, now);
+                }
                 if arrow.knife && self.target_alive(arrow.target) {
                     self.spark(arrow.target, now);
                 }
@@ -3305,7 +3336,9 @@ impl Game {
                     skill::SHIELD_BLOCK | skill::OBLIVION if !bolt => vec![None],
                     _ => struck.into_iter().map(Some).collect(),
                 };
-                self.sound.impact(&self.vfs, &sound, now);
+                if !self.casts[c].thrust {
+                    self.sound.impact(&self.vfs, &sound, now);
+                }
                 if !self.casts[c].missed && (id != skill::TWOFOLD || self.casts[c].pulses == 2) {
                     // CMagicEffectMultiHit::ProcessTarget replays target hit FX on each blow.
                     let blows = if sort == skill::WHIRLWIND_KICK {
@@ -3762,6 +3795,8 @@ impl Game {
             let reach = ready.map(|(_, magic, rank)| {
                 if skill::directional(magic.sort) || skill::placed(magic) {
                     i32::MAX
+                } else if id == skill::EAGLE_EYE {
+                    skill::eagle_reach(self.hands(), rank.distance)
                 } else {
                     rank.distance
                 }
@@ -4894,10 +4929,17 @@ impl Game {
             let rank = &magic.ranks[cast.level];
             let art = &rank.art;
             // Warm upcoming trace/terrain/target textures while intone/flight runs.
+            let extra = if cast.thrust {
+                ["Rab_Est_att", "Rab_Est_acc"]
+            } else {
+                ["", ""]
+            };
             for name in [
                 art.trace_effect.as_str(),
                 art.target_effect.as_str(),
                 art.caster_special.as_str(),
+                extra[0],
+                extra[1],
             ]
             .into_iter()
             .chain(art.terrain_units.iter().map(|u| u.name.as_str()))
@@ -4983,6 +5025,7 @@ impl Game {
                         skill::BLADE_TEMPEST if !art.caster_special.is_empty() => {
                             (art.caster_special.as_str(), cast.facing, 0.0)
                         }
+                        _ if cast.thrust => ("Rab_Est_att", cast.facing, 0.0),
                         // Its light turns with the blade.
                         skill::REAP => (art.caster_effect.as_str(), cast.facing, 0.0),
                         _ => (art.caster_effect.as_str(), 0.0, 0.0),
@@ -5052,7 +5095,7 @@ impl Game {
                 }
             }
             let flown = age - intone_ms - lead;
-            if !art.trace_effect.is_empty() && flown >= 0.0 && flown < cast.flight - lead {
+            if !cast.thrust && !art.trace_effect.is_empty() && flown >= 0.0 && flown < cast.flight - lead {
                 let (mut high, low) = art.trace_heights;
                 if high == 0.0 && magic.represent == skill::LIGHT_CHAIN {
                     high = low;
@@ -5252,9 +5295,14 @@ impl Game {
             }
             for &(target, at) in &cast.struck {
                 // CMagicEffectBase::ProcessRole3DEffectOfTarget adds body FX without a turn.
+                let hit = if cast.thrust {
+                    "Rab_Est_acc"
+                } else {
+                    art.target_effect.as_str()
+                };
                 cast_fx.push((
                     target,
-                    art.target_effect.as_str(),
+                    hit,
                     0.0,
                     now - at,
                     false,
@@ -6786,7 +6834,13 @@ impl Game {
     /// Whether spell `id` takes someone at `p` from where the hero stands.
     fn in_reach(&self, id: u32, p: Vec2) -> bool {
         let hero = self.world.cell_at(self.hero.pos);
-        let rank = self.spell_rank(id).map(|(_, _, rank)| rank.distance);
+        let rank = self.spell_rank(id).map(|(_, _, rank)| {
+            if id == skill::EAGLE_EYE {
+                skill::eagle_reach(self.hands(), rank.distance)
+            } else {
+                rank.distance
+            }
+        });
         let at = self.picked_at(id, p);
         at.zip(rank)
             .is_some_and(|(at, reach)| rules::geo::within(at, hero, reach))

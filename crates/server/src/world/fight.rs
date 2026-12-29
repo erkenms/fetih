@@ -3008,9 +3008,16 @@ impl World {
         let (Some(spot), Some(at)) = (self.aim_point(id, aim), self.aim_cell(id, aim)) else {
             return;
         };
-        if !directional(s.sort) && !geo::within(spot, from, rank.distance + SLACK_CELLS) {
+        let reach = if skill_id == EAGLE_EYE {
+            eagle_reach(p.hands(), rank.distance)
+        } else {
+            rank.distance
+        };
+        if !directional(s.sort) && !geo::within(spot, from, reach + SLACK_CELLS) {
             return;
         }
+        let thrust = skill_id == EAGLE_EYE
+            && eagle_thrust(p.hands(), cell, at, matches!(aim, Aim::Ground(_)));
         let map = p.hero.map;
         let profession = p.profession();
         let hero_level = p.hero.level;
@@ -3244,7 +3251,11 @@ impl World {
         }
 
         let pixels = geo::pixels(cell, at);
-        let flight = flight_ms(s.represent, rank.trace, rank.trace_delay, pixels);
+        let flight = if thrust {
+            0.0
+        } else {
+            flight_ms(s.represent, rank.trace, rank.trace_delay, pixels)
+        };
         let (land, wound) = impact(skill_id, s.sort, rank, flight);
         (spell.pulses, spell.gap) = match (skill_id, s.sort) {
             (TWOFOLD, _) => (2, TWOFOLD_BEAT_MS),

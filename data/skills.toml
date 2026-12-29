@@ -921,7 +921,7 @@ type = 11030
 key = "q"
 sort = 1
 target = 0
-weapon = 612
+weapon = 611612
 represent = 2
 levels = 5
 power = { base = 30150, step = 20 }

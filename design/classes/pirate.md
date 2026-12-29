@@ -13,7 +13,7 @@ Rapier and pistol: one skill makes the next one ready.
 
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
-| Q | EagleEye | With a pistol: shoot an enemy for 150-230% damage. A Black Spot on it makes EagleEye ready again at once, and is used up. | 5-4 s |
+| Q | EagleEye | With a rapier or pistol: thrust an enemy within 2 paces with the rapier, or shoot from afar with the pistol, for 150-230% damage. A Black Spot on it makes EagleEye ready again at once, and is used up. | 5-4 s |
 | W | GaleBomb | Strike 3 enemies within 5 paces of a spot for 90-150% damage and throw them 6 paces back, or to your PowderKeg if it stands within 10 paces of them. | 12-9 s |
 | E | BladeTempest | With a rapier: dash up to 14 paces and strike all enemies in your way for 120-180% damage. EagleEye is ready again. A pirate who knows BlackSpot puts a Black Spot on each of them. | 11-8 s |
 | R | CannonBarrage | With a rapier: cannons strike all enemies within 5 paces of a spot for 280-440% damage. | 80-60 s |
@@ -37,14 +37,12 @@ Rapier and pistol: one skill makes the next one ready.
 | EagleEye | GaleBomb | BladeTempest | With a rapier CannonBarrage, with a pistol Blackbeard'sRage | Kraken'sRevenge | PowderKeg |
 
 - The road through a fight: keg, bomb, shot. GaleBomb gathers three enemies at the keg, and EagleEye at the keg strikes them all. Kraken's Revenge gives as many free shots as it finds enemies.
-- **Two weapons, two distances.** Not built, it needs the picture. Q on an enemy within 2 paces is a thrust of the rapier, if he holds one: the same damage and the same chain, but it looks and sounds like steel. Farther away it is the pistol.
+- **Two weapons, two distances.** Q on an enemy within 2 paces is a thrust of the rapier, if he holds one: the same damage and the same chain, but it looks and sounds like steel (and works with a rapier alone). Farther away, or at a keg while holding a pistol, it is the pistol.
 - The answer to him: strike before he is ready, or leave the keg's side.
 
 ## Weak
 
-A pirate should fight with both weapons, by distance: the rapier near, the pistol far. Now the pistol is also used on an enemy who stands close, where it looks and sounds wrong. The keg is the best idea here: something set down first and used later.
-
-The best class to play well and the hardest to read. Measure what a perfect chain does against other classes.
+The keg is the best idea here: something set down first and used later. The best class to play well and the hardest to read. Measure what a perfect chain does against other classes.
 
 ---
 

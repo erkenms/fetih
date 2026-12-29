@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: A pirate's Q thrusts with the rapier up close
+
+EagleEye now uses both of a pirate's weapons by distance: against an enemy within 2 paces while holding a rapier, Q is an immediate thrust of the rapier with steel animation, effects (`Rab_Est_att` and `Rab_Est_acc`) and sound (`WildSword.wav`), with the same damage and Black Spot reset. Farther away — or at a PowderKeg when holding a pistol — it fires the pistol as before. A pirate holding only a rapier can now cast Q too, walking up to 2 paces to thrust. Tooltips are updated in English and Turkish, and peers see the same close thrust.
+
+A scripted pirate in Twin City cast Q on the TrainingBandit at 2 paces (captured the rapier thrust lunge and steel slash frames), at 6 paces (captured the pistol shot and smoke burst), chained D into two Q thrusts at 2 paces, and with a rapier alone walked from 5 paces to 2 paces to thrust. We did not test two clients observing each other or PvP peer impact playback live.
+
 ## 2026-12-29: Dark red crypts and closing rims for floors 51 to 60
 
 The tower now reaches floor 60 across ten distinct routes in the two dark red crypts (`ice_crypt_5` and `ice_crypt_6`), each with wide open halls 33 to 39 paces apart so the next fight always shows on the small map. Once a hall's pack wakes, a ring of fire closes inward from 22 paces out in three steps — leaving a safe eye of 10, then 8, then 6 paces — and goes out as soon as the last enemy in that hall falls. Floors 51 to 59 layer it with shoves, frost, fallen fires, hooks, waves and twins, and floor 60 pits the hero against ThunderApeKing inside the closing rim.
@@ -48,12 +54,9 @@ At level 15 the goodbye pointed straight to level 40 even if the first rank was 
 
 Joining sounded like a promise of extra experience on every kill, even for a hero standing by. The message now gives the most this team can earn and includes healers. Two scripted heroes saw 10% when they teamed up in English and Turkish. We checked the message only. Rewards are unchanged.
 
-## 2026-12-29: One floor left
-
-With nine wins saved and only floor 50 ahead, the keeper promised nine floors. He now agrees with the Quest window. A scripted GM with nine saved saw nine after floor 40, one after 49 and the summit after 50. We checked the English dialogue only.
-
 ## Older
 
+- 2026-12-29: TowerKeeper counts only remaining built floors, agreeing with the Quest window near the top.
 - 2026-12-29: Monk follow-up blows after a throw and ninja wounds after stepping through hit harder against heroes, while assassin's MortalWound hits less in PvP.
 - 2026-12-29: A taoist's spells, heals and shields now scale with her magic attack, wands gain magic attack, and tips show percents.
 - 2026-12-29: A backsword’s magic attack now grows with its level so a taoist can keep up.

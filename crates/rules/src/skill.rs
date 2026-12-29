@@ -213,6 +213,8 @@ pub const FATAL_STRIKE_AGAIN_MS: f64 = 5000.0;
 pub const GAPING_WOUNDS: u32 = 11230;
 pub const WHIRLWIND_KICK_ID: u32 = 10415;
 pub const EAGLE_EYE: u32 = 11030;
+/// Within this many paces, EagleEye thrusts with a held rapier instead of shooting.
+pub const EAGLE_THRUST_PACES: i32 = 2;
 pub const CANNON_BARRAGE_ID: u32 = 11050;
 pub const BLACKBEARDS_RAGE_ID: u32 = 11060;
 pub const BLACK_SPOT_ID: u32 = 11120;
@@ -1035,6 +1037,30 @@ pub fn held(weapon: u32, hands: impl IntoIterator<Item = u32>) -> bool {
             .any(|n| n % 1000 == kind)
     };
     hands.any(accepts)
+}
+
+/// How far EagleEye reaches with the weapons in `hands`: full range with a pistol, else 2 paces.
+pub fn eagle_reach(hands: impl IntoIterator<Item = u32>, pistol_reach: i32) -> i32 {
+    if held(crate::gear::PISTOL, hands) {
+        pistol_reach
+    } else {
+        EAGLE_THRUST_PACES
+    }
+}
+
+/// Whether EagleEye thrusts with a rapier instead of shooting a pistol.
+pub fn eagle_thrust(
+    hands: impl IntoIterator<Item = u32>,
+    origin: IVec2,
+    target: IVec2,
+    keg: bool,
+) -> bool {
+    let (mut rapier, mut pistol) = (false, false);
+    for id in hands {
+        rapier |= id / 1000 == crate::gear::RAPIER;
+        pistol |= id / 1000 == crate::gear::PISTOL;
+    }
+    rapier && crate::geo::near(target, origin, EAGLE_THRUST_PACES) && (!keg || !pistol)
 }
 
 /// How long what a skill throws flies `distance` world pixels: `trace` is its speed and

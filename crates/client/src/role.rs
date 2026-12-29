@@ -650,6 +650,10 @@ impl Model {
         self.look.right
     }
 
+    pub fn left_id(&self) -> Option<u32> {
+        self.look.left
+    }
+
     /// `CRole::SetActionData` puts the scythe away in gestures: its chain has no motion for them.
     fn stows_weapon(&self, action: u32) -> bool {
         self.look.stance == SCYTHE

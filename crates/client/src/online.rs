@@ -1016,7 +1016,12 @@ impl Game {
             && !matches!(impact, Displace { .. })
             && let Some((spell, level)) = spell
         {
-            self.spell_effect(id, spell, level, now, !mine && by != self.online.id);
+            if self.is_thrust_replay(by, spell) {
+                let target = (id != self.online.id).then_some(Target::Peer(id));
+                self.hit_fx.push((target, "Rab_Est_acc".into(), now));
+            } else {
+                self.spell_effect(id, spell, level, now, !mine && by != self.online.id);
+            }
         }
         self.hook((by, spell), self.online.role(id), now);
         // What else it does to the hero the server sends as its numbers and status.
@@ -1051,6 +1056,17 @@ impl Game {
         {
             cast.struck.push((target, now));
         }
+    }
+
+    /// Whether `by`'s latest replayed cast of `spell` is a close-range rapier thrust.
+    fn is_thrust_replay(&self, by: u32, spell: u32) -> bool {
+        spell == skill::EAGLE_EYE
+            && self
+                .casts
+                .iter()
+                .rev()
+                .find(|c| c.replay == Some(by) && c.id == spell)
+                .is_some_and(|c| c.thrust)
     }
 
     /// Whether `spell` is one that comes of itself: its hero never foresaw it.
@@ -1106,6 +1122,7 @@ impl Game {
         let art = &rank.art;
         let mut arrows = Vec::new();
         let mut start = now;
+        let mut thrust = false;
         let (from, lift, facing) = if let Some((cell, delay, gear)) = leg {
             start += delay;
             let from = self.world.cell_to_world(IVec2::from_array(cell));
@@ -1142,12 +1159,16 @@ impl Game {
             }
             let Some(p) = o.peer_mut(by) else { return };
             let facing = p.hero.facing_to(to);
-            let (from, aim) = (p.hero.cell, self.world.cell_at(to));
+            let (from, aim_at) = (p.hero.cell, self.world.cell_at(to));
+            let hands = [p.model.right_id(), p.model.left_id()].into_iter().flatten();
+            thrust = skill == skill::EAGLE_EYE
+                && skill::eagle_thrust(hands, from, aim_at.round().as_ivec2(), matches!(aim, Aim::Ground(_)));
+            let action = if thrust { 401 } else { art.action };
             let left = (p.hero.pos, p.hero.lift());
             let way = {
                 let ground = |c| self.world.what(c);
                 let mounted = p.hero.mounted;
-                let to = (from.as_vec2(), aim);
+                let to = (from.as_vec2(), aim_at);
                 skill::way((magic.sort, rank.distance), from, to, mounted, ground)
             };
             if let Some(way) = way {
@@ -1163,16 +1184,16 @@ impl Game {
                     ahead += to - left.0;
                 }
                 p.hero
-                    .dash(now, ahead, way, art.action, &self.db, &mut p.model);
+                    .dash(now, ahead, way, action, &self.db, &mut p.model);
                 p.hero.whirl = (magic.sort == skill::DRAGON_WHIRL).then_some(now);
             } else if skill::casts_while_moving(skill) && p.hero.is_moving() {
                 p.hero
-                    .cast_overlay(now, facing, art.action, &self.db, &mut p.model);
-            } else if art.action > 0 && !magic.passive() {
+                    .cast_overlay(now, facing, action, &self.db, &mut p.model);
+            } else if action > 0 && !magic.passive() {
                 p.hero.cast(
                     now,
                     to,
-                    art.action,
+                    action,
                     skill::root_ms(skill, magic.sort, magic.represent, rank.numbers),
                     &self.db,
                     &mut p.model,
@@ -1194,9 +1215,14 @@ impl Game {
             }
         }
         if leg.is_none() {
-            self.sound.spell(&self.vfs, &art.caster_sound, now, by != o.id);
+            let sound = if thrust {
+                "sound/WildSword.wav"
+            } else {
+                &art.caster_sound
+            };
+            self.sound.spell(&self.vfs, sound, now, by != o.id);
         }
-        let flight = if leg.is_none() && magic.represent == skill::LIGHT_CHAIN {
+        let flight = if thrust || leg.is_none() && magic.represent == skill::LIGHT_CHAIN {
             0.0
         } else {
             rank.flight_ms(magic.represent, from.distance(to))
@@ -1217,6 +1243,7 @@ impl Game {
             wounded: true,
             arrows,
             bolt: leg.is_some(),
+            thrust,
             pulse_at: match magic.sort {
                 skill::VORTEX => f64::INFINITY,
                 skill::CROSS => now + rank.trace_delay,
@@ -1826,7 +1853,12 @@ impl Game {
                     && let Some(rank) = spell
                         .and_then(|(spell, level)| self.ui.magics.get(&spell)?.ranks.get(level))
                 {
-                    let effect = &rank.art.target_effect;
+                    let thrust = spell.is_some_and(|(id, _)| self.is_thrust_replay(by, id));
+                    let effect = if thrust {
+                        "Rab_Est_acc"
+                    } else {
+                        rank.art.target_effect.as_str()
+                    };
                     if !effect.is_empty() {
                         let kick = spell.is_some_and(|(id, _)| id == skill::WHIRLWIND_KICK_ID);
                         let times = if kick {
@@ -1835,9 +1867,13 @@ impl Game {
                             vec![now]
                         };
                         let target = Some(Target::Monster(i));
-                        (self.hit_fx).extend(times.iter().map(|&at| (target, effect.clone(), at)));
+                        (self.hit_fx)
+                            .extend(times.iter().map(|&at| (target, effect.to_string(), at)));
                     }
-                    self.sound.spell(&self.vfs, &rank.art.sound, now, by != self.online.id);
+                    if !thrust {
+                        self.sound
+                            .spell(&self.vfs, &rank.art.sound, now, by != self.online.id);
+                    }
                 }
                 self.hook((by, spell), Some(Target::Monster(i)), now);
                 let m = &mut self.monsters[i];

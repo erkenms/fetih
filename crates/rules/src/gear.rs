@@ -185,7 +185,9 @@ pub fn fits(
     })
 }
 
-/// Throwing knives, by item number / 1000.
+/// Rapiers, pistols and throwing knives, by item number / 1000.
+pub const RAPIER: u32 = 611;
+pub const PISTOL: u32 = 612;
 pub const KNIFE: u32 = 613;
 /// Shields, by item type / 1000.
 pub const SHIELD: u32 = 900;

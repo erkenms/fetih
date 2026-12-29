@@ -247,7 +247,7 @@ about = "Strike 3 enemies within {range} paces of a spot for {share}% damage and
 
 [eagle_eye]
 name = "EagleEye"
-about = "With a pistol: shoot an enemy for {share}% damage. A Black Spot on it makes EagleEye ready again at once, and is used up."
+about = "With a rapier or pistol: thrust an enemy within 2 paces with your rapier, or shoot from afar with your pistol, for {share}% damage. A Black Spot on it makes EagleEye ready again at once, and is used up."
 
 [black_spot]
 name = "BlackSpot"

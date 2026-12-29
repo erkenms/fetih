@@ -27,7 +27,6 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 All classes have their six keys. Left:
 
-- The pirate's Q on an enemy within 2 paces is a thrust of the rapier: the same damage and chain, but it looks and sounds like steel (`classes/pirate.md`).
 - The assassin wins most duels of scripts (`systems/fighting.md`). Change such a thing against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
 - Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew.
 
