@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Every kind's leader has the trick of its kind
+
+- Only bandits, ratlings and fire spirits had aides and elites that fight with a trick. From the ghosts to the bats the other eleven kinds were one kind in eleven skins: a leader was a plain monster with three lives. Now each shows the mark its king has, smaller: ghosts slow, snakes poison, apes throw, sand pulls, rocks break twice, birds blow you away, robbers net. Who meets the king later knows him already.
+- An aide shows one mark in 6 to 7 seconds, so with its messenger there is one to step out of every other second, and never more than two at once.
+- Against aide, messenger and five others, scripts that step out won 343 of 351 fights, about as many as before and in 1 to 3 seconds more. Who stands in every mark now falls in 24 of 297 fights. The monk is the one who falls when he does not stand still. Nobody has seen these marks on the ground of the deserts and islands.
+
 ## 2026-12-29: Monsters above level 46 grow as heroes do
 
 - The game grew easier with every level. A hero's blows grow with gear and points, near threefold from level 42 to 102, but a monster's life only by a third, and the macaques after the fire spirits had less than those. An aide with its messenger and five others fell in 9 seconds, who stood in every mark still won all 108 fights, and a trojan, an archer or a pirate who only struck won too. No trick can show itself in 9 seconds.

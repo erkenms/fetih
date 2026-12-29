@@ -27,7 +27,7 @@ All classes have their six keys. Left:
 
 ## 3. The other grounds (creative, one agent for each map) [grounds-MAP]
 
-As the bandits', ratlings' and fire spirits' grounds in `systems/camps.md`: look at the land, place camps, give the kind its trick, play the test with `fight` and write its table. One of: Phoenix Castle's winged snakes, Twin City, Ape City, Desert City, Bird Island, Mystic Castle. Leave a free way through: Pathfinding goes round packs only where there is room. Read the existing camps as an example of quality, not as a mould: another kind is another fight.
+As the bandits', ratlings' and fire spirits' grounds in `systems/camps.md`: look at the land, place camps (each kind has its trick already: `systems/monsters.md`), play the test with `fight` and write its table. One of: Phoenix Castle's winged snakes, Twin City, Ape City, Desert City, Bird Island, Mystic Castle. Leave a free way through: Pathfinding goes round packs only where there is room. Read the existing camps as an example of quality, not as a mould: another kind is another fight.
 
 The trojan is twice as quick in a camp as the archer and three times as quick as the taoist: see [numbers] and the class pages.
 
@@ -63,7 +63,7 @@ Duels are measured too (`systems/fighting.md`). Left there: the archer, whom fir
 
 Every class from level 47 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute: pirate 37-41, trojan, ninja, monk and assassin 30-37, fire taoist 24-34, warrior 23-28, archer and water taoist 17-23. Left: the monk is the one who bleeds (45-86% life at the end, others over 80), and the archer is slow and slowest while young. Tried and left out, because nothing changed: RapidFire a third stronger against monsters, ScatterFire half again stronger and nearly twice as often. A single hit of hers does what the others' do; her fan only meets what stands before her, and scripts stand amid monsters. Let a person line them up first.
 
-Every class was played against 14 bosses and 2 kings of its level, alone (`systems/monsters.md`). They win 109 of 128. Left: archer and trojan lose or run out of time in 3 or 4 of 16, mostly where a mark lies about the boss for seconds, and the two taoists need 50 to 100 seconds from level 20 on. Look at them with a person at the keys. Elites, aides and plain ones above the bandits still have no trick of their own: [grounds-MAP].
+Every class was played against 14 bosses and 2 kings of its level, alone (`systems/monsters.md`). They win 109 of 128. Left: archer and trojan lose or run out of time in 3 or 4 of 16, mostly where a mark lies about the boss for seconds, and the two taoists need 50 to 100 seconds from level 20 on. Look at them with a person at the keys.
 
 ## 8. Pages before work (creative) [pages-TOPIC]
 

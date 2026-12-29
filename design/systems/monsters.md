@@ -6,7 +6,7 @@ A camp should feel like a fight with a player: you read it, you move, you choose
 
 ## Now
 
-They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. Only marked blows can be dodged. Every messenger has its lightning, the bandits have nets, the ratlings and fire spirits leave fire burning on the ground, and every boss and king has two marked blows of its own.
+They walk up and strike, and the blow lands 280 ms after it starts, so nobody can dodge it. Only marked blows can be dodged. Every messenger has its lightning, every aide, elite, boss and king has marked blows of its kind.
 
 - **Marked blows** can be given to any kind in `data/monsters.toml`, as a circle, ring, line or fan, that also stuns, slows, pushes, pulls or poisons, once or some times in the same place. "Two kinds of blow" and "Keep it fair" below hold for all of them. The monster stands still until its blow has struck. Kill, stun or throw it first, and the blow is called off.
 - A mark is darkened ground with a rim like embers. A wave runs out in it from its source and reaches the rim when the blow strikes; then the ground flares and dust rises, or lightning falls. One that strikes again sends its wave again. Its rim shows weakly over all that stands on it, so a tree can't hide it.
@@ -15,6 +15,21 @@ They walk up and strike, and the blow lands 280 ms after it starts, so nobody ca
 - **The ratlings' and fire spirits' trick is lingering fire.** After 900-1050 ms the ground ignites and burns three or four times, a second apart, shrinking safe space:
   - Ratling aides lay an 8-pace burning line; Fire Rats add a burning 2-pace circle under melee foes.
   - Eidolon aides scorch a 5-pace burning fan in front of them; Fire Spirit Elites ignite a burning ring (2 to 6 paces: dive inside or stay outside) alongside the fan.
+- **Every other aide and elite has its kind's trick,** a smaller one than its king's. The aide shows one mark every 6 to 7 seconds, the elite two in turn. A hit costs a fifth of a life with no points on life, a tenth with many.
+
+| Kind | The aide's mark | The elite's second |
+|---|---|---|
+| Ghosts | A cold ring that slows | A fan |
+| Winged snakes, snakemen | A line of 9-10 paces that poisons | A pool that burns 3 times |
+| Macaques and apes | A wide fan that throws you | A circle |
+| Sand monsters | A ring that pulls you in | A wide fan, just after |
+| Hill monsters | A ring: stand close or far | A circle |
+| Rock monsters | A ring that breaks twice | A circle |
+| Blade ghosts | A long line | A short fan |
+| Birdmen, hawks | A gust that pushes you far | A line |
+| Robbers | A net that holds | A fan that throws you |
+| Bats | A circle that strikes 3 times | A ring that slows |
+
 - **Bosses and kings** mark a blow about every 4 seconds. One hit costs a tenth to a quarter of a life, up to half of an archer's who spent no points on life. Their plain blows cost little and reach 1 to 3 paces, but they put a circle under who is up to 10 paces away. After a net they mark nothing until it lets go, and nobody is marked high in a jump. Fly is no shelter from marks. Who never leaves the mark dies in 15 to 70 seconds, nearly always; who dodges mostly wins alone at their level, in half a minute to a minute and a half. The four that burn the ground (both elves, the Rat King and the Eidolon King) are the hardest: scripts won 41 of 64, and most others came near. Each kind has its trick:
 
 | Kind | First mark | Second mark |
