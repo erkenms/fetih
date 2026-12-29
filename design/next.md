@@ -42,7 +42,7 @@ Arrivals are short, effects have one ceiling, and every map's music is leveled a
 
 ## 5. The first evenings' tomorrow (creative) [day]
 
-By the kills that each level takes, at 35 a minute, the first evening of 40 minutes ends near level 24, the second near 33, the third at 40, the fourth near 47. The question before leaving names the next monster, rank and what opens next. The second evening has a new land and the thieves, and then tower and arena begin at 40, the smith at 50, the subclasses at 70. Nobody has played these evenings: does a hero of 27 catch the thief?
+At 35 kills a minute the first 40 minutes would end near level 24. A new scripted trojan reached 19, with eight deaths despite skipping travel. Five came before replacing the starter blade at 14, three against apparitions after promotion and new armor. The script learned FastBlade at 12 and used only Stanchers for healing. Try buying a blade at 5 and stronger medicine before changing experience. When does a second evening on that route reach Phoenix Castle, and can the hero catch the thief at 27?
 
 ## 6. The right numbers (mechanical, judged by a creative one) [numbers]
 
@@ -97,6 +97,6 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Arrivals and effects | 2026-12-28, arrivals only |
 | Sounds and music | 2026-12-29, map music coverage and whole-piece leveling |
 | Words, in English and Turkish | 2026-12-28, open shop tabs |
-| Quests, and what to do tomorrow | 2026-12-29, the goodbye and the first evenings |
+| Quests, and what to do tomorrow | 2026-12-29, the first 40 minutes and the last hunting ground |
 | What a bot or a cheat could do | 2026-12-29, random orders in towns and at booths |
 | Speed, on an old computer | 2026-12-28, skill row scans only |

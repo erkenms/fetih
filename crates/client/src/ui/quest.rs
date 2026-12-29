@@ -282,10 +282,15 @@ impl Ui {
         let number = |key, n: u32| data::text(key).replace("%s", &data::number(n));
         let profession = hero.profession.0;
         let promotions = &data::get().promotions;
-        let [_, prey] = self.prey_of(hero.level);
-        let prey = prey.map(|(map, prey)| {
-            let line = number("tomorrow_prey", prey.level).replacen("%m", &prey.name, 1);
-            line.replacen("%p", &map.get().name, 1)
+        let [current, next] = self.prey_of(hero.level);
+        let prey = next.or(current).map(|(map, prey)| {
+            let line = if next.is_some() {
+                number("tomorrow_prey", prey.level)
+            } else {
+                data::text("tomorrow_hunt").to_owned()
+            };
+            line.replacen("%m", &prey.name, 1)
+                .replacen("%p", &map.get().name, 1)
         });
         let mut lines = Vec::new();
         if promotion_ready(profession, hero.level, |item| self.carries(item)) {
