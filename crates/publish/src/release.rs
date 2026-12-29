@@ -68,6 +68,7 @@ fn upload(
     store: &Store,
     dir: &Path,
     level: i32,
+    pack: bool,
     held: &Mutex<HashMap<String, u32>>,
     sent: &AtomicU64,
 ) -> Result<Vec<File>> {
@@ -109,8 +110,8 @@ fn upload(
         .into_iter()
         .enumerate()
         .map(|(i, (path, _))| File {
-            exec: is_program(&path),
-            split: SPLIT.contains(&path.as_str()),
+            exec: !pack && is_program(&path),
+            split: pack && SPLIT.contains(&path.as_str()),
             parts: std::iter::from_fn(|| parts.next_if(|((of, _), _)| *of == i))
                 .map(|(_, part)| part)
                 .collect(),
@@ -150,9 +151,9 @@ pub fn release(store: &Store, key: &SigningKey, release: &Release) -> Result<(Ma
     let last = live(store, key)?;
     let mut manifest = last.clone().unwrap_or_default();
     let (held, sent) = (Mutex::new(held(store)?), AtomicU64::new(0));
-    let up = |dir: &Path| upload(store, dir, release.level, &held, &sent);
+    let up = |dir: &Path, pack| upload(store, dir, release.level, pack, &held, &sent);
     if let Some(pack) = &release.pack {
-        manifest.pack = up(pack)?;
+        manifest.pack = up(pack, true)?;
         for name in SPLIT {
             ensure!(
                 manifest.pack.iter().any(|f| f.path == name),
@@ -166,7 +167,7 @@ pub fn release(store: &Store, key: &SigningKey, release: &Release) -> Result<(Ma
     ];
     for (role, folders, published) in programs {
         for (platform, dir) in folders {
-            let files = up(dir)?;
+            let files = up(dir, false)?;
             let mut programs = files.iter().filter(|f| f.exec);
             let name = programs.next().and_then(|f| Path::new(&f.path).file_stem());
             ensure!(
