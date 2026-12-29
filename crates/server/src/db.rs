@@ -443,6 +443,9 @@ impl Db {
         if !(2..=15).contains(&name.chars().count()) || !name.chars().all(net::in_name) {
             return Ok(Err("name_rules".into()));
         }
+        if crate::names::poses(name) && self.role(account)? < net::Role::Moderator {
+            return Ok(Err("name_reserved".into()));
+        }
         if !(1..=4).contains(&body) {
             bail!("no body {body}");
         }

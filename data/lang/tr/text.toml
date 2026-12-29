@@ -11,6 +11,7 @@ ticket_expired = "Giriş biletinin süresi doldu. Lütfen yeniden giriş yap."
 game_outdated = "Oyun güncellendi. Lütfen kapatıp yeniden başlat."
 session_ended = "Oturumun sona erdi. Lütfen yeniden giriş yap."
 hero_limit = "Bir hesapta en fazla üç karakter olabilir."
+name_reserved = "Bu isim oyunun kendi ekibine ayrılmış."
 name_taken = "Bu isim alınmış."
 cant_load_hero = "Karakter yüklenemedi."
 

@@ -10,6 +10,7 @@ ticket_expired = "Your login ticket has expired. Please log in again."
 game_outdated = "The game has been updated. Please close it and start it again."
 session_ended = "Your session has ended. Please log in again."
 hero_limit = "An account can have three characters at most."
+name_reserved = "This name is kept for the game's own people."
 name_taken = "This name is taken."
 cant_load_hero = "The character could not be loaded."
 

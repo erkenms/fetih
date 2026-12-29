@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Nobody can be called GMAli
+
+- A hero could be named GM, Admin or RüzgarUsta, and a guild too, and then ask others for their gear. That is the oldest fraud in this kind of game, and one who loses a sword to it doesn't come back.
+- Names that begin or end like the team's, digits for letters included, and the keepers' names in both languages are now refused with a line that says why. Badminton and Gmze are still free. The team's own accounts may have them.
+- Tried with ten names against the server. Heroes that have such a name already keep it: look for them once the game is open.
+
 ## 2026-12-29: One new thing for each of the first evenings
 
 - Tower, arena and the smith all opened at 40, on the third evening, and a hero has no use for refined gear at 40: it outgrows a piece every five levels. Now the smith waits for level 50, on the fourth evening or the fifth, when Ape City is new too. The three meteors that wait at first are still there.

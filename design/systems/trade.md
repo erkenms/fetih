@@ -16,6 +16,8 @@
 
 **Broadcasts** cost 10,000 silver, 30,000 for the top, one each minute.
 
+**Nobody passes for the team.** A new hero or guild cannot be called GMAli, Admin, Adm1n or Yönetim, nor by the name of a keeper in either language. "I am from the team, give me your sword" is the oldest trick in this kind of game. Accounts with the role of a moderator or higher may have such names.
+
 ## Want
 
 Trade stays free. We limit what a hero can take in, not what may be sold: see "Trade" in `game.md`.

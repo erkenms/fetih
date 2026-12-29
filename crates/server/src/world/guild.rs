@@ -97,6 +97,8 @@ impl World {
             "no_silver"
         } else if !valid_name(name) {
             "guild_bad_name"
+        } else if crate::names::poses(name) && hero.role < net::Role::Moderator {
+            "name_reserved"
         } else if self.guilds.taken(name) {
             "guild_taken"
         } else {
