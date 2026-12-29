@@ -981,11 +981,11 @@ pub fn base(id: u32) -> u32 {
 pub fn lend(skills: &mut Vec<(u32, usize)>) {
     skills.retain(|(id, _)| !CROSS_SABERS.contains(id));
     if let Some(&(_, level)) = skills.iter().find(|&&(id, _)| id == SUPER_CYCLONE) {
-        skills.splice(0..0, CROSS_SABERS.map(|id| (id, level)));
+        skills.extend(CROSS_SABERS.map(|id| (id, level)));
     }
 }
 
-/// Whether skill `id` is there only while SuperCyclone lasts.
+/// Whether skill `id` can be cast only while SuperCyclone lasts.
 pub fn lent(id: u32) -> bool {
     CROSS_SABERS.contains(&id)
 }

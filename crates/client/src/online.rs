@@ -2206,7 +2206,10 @@ impl Game {
                     Down::MonsterLook { facing, .. } => m.look_to(facing),
                     Down::MonsterRest(_) => m.rest(now, &self.vfs, &self.db),
                     Down::MonsterHealed { hp, .. } => m.hp = hp,
-                    Down::MonsterGrew { hp, life, .. } => (m.hp, m.kind.life) = (hp, life),
+                    Down::MonsterGrew { hp, life, .. } => {
+                        m.life_shown *= life as f32 / m.kind.life as f32;
+                        (m.hp, m.kind.life) = (hp, life);
+                    }
                     Down::MonsterBorn { cell, .. } => {
                         m.born(world, cell.into(), now, &self.vfs, &self.db);
                     }
@@ -2242,6 +2245,10 @@ impl Game {
                     o.actor_pos(by, self.hero.pos)
                 };
                 let felt = self.monster_hurt(i, hp, from, mine, now);
+                // With the last of a floor its fires go out.
+                if hp == 0 && !self.monsters.iter().any(Monster::alive) {
+                    self.marks.retain(|m| !m.blow.falls);
+                }
                 if mine {
                     self.monster_credit(i, damage, (hp == 0, felt), fatal, now);
                 } else if fatal {

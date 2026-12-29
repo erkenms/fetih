@@ -22,7 +22,7 @@ shove = { area = { fan = { reach = 4, half = 60 } }, warn = 900, every = 6000, h
 # All round it: away from the first, and in to the second.
 quake = { area = { circle = { radius = 4 } }, warn = 1200, every = 9000, harm = 350 }
 wave = { area = { ring = { inner = 2, outer = 7 } }, warn = 1200, every = 9000, harm = 350 }
-# Where it falls: it burns until its body is gone, but for the last of the floor.
+# Where it falls: it burns 3 times, but where another burns already, or for the last of the floor.
 ember = { area = { circle = { radius = 3 } }, warn = 1000, every = 5000, harm = 200, times = 3, falls = true }
 
 [[rooms]]

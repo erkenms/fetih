@@ -505,6 +505,16 @@ impl Monster {
         }
     }
 
+    /// Forgets the foes who fell or went out of its sight.
+    fn left(&mut self, players: &IdMap<u32, Player>) {
+        let (map, cell) = (self.map, self.cell);
+        self.foes.retain(|f| {
+            players.get(f).is_some_and(|p| {
+                !p.dead() && p.hero.map == map && far(p.cell(), cell) <= KEEP_SIGHT
+            })
+        });
+    }
+
     /// Moves to `cell`, facing the way it went unless born there.
     fn go(&mut self, cell: IVec2, gait: Gait, now: f64) {
         if matches!(gait, Gait::Born) {
@@ -2011,6 +2021,7 @@ impl World {
         (m.hp, m.home, m.fought) = (m.life, home, None);
         m.duty = guard::Duty::facing(dir);
         m.next_wander = now + WANDER_MS.1 as f64;
+        self.monster(id).foes.clear();
         self.move_monster(id, home, Gait::Born);
         self.shrinks(id);
     }
@@ -2044,6 +2055,8 @@ impl World {
                 }
             });
         if !keeps {
+            self.shrinks(id);
+            let m = &self.monsters[&id];
             let (facing, fought) = (m.duty.facing, m.fought);
             let (middle, leash) = match self.camp_of(id) {
                 Some(camp) => self.camp_yard(&camp),
@@ -2078,8 +2091,7 @@ impl World {
             let Some(q) = nearest else {
                 m.noticed = None;
                 m.returning = far(cell, home) > WANDER;
-                self.shrinks(id);
-                return self.monsters[&id].returning;
+                return m.returning;
             };
             let at = self.players[&q].cell();
             if m.noticed != Some(q) {
@@ -2457,8 +2469,8 @@ impl World {
     fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
-        let exp = u64::from(m.kind.exp) * u64::from(m.worth) / u64::from(m.kind.life);
-        let (level, exp) = (m.kind.level, exp as u32);
+        let (kind, worth) = (m.kind, u64::from(m.worth));
+        let level = kind.level;
         let silver = level * KILL_SILVER;
         let top = data::get().top_ground();
         let team = self.players[&killer].team;
@@ -2478,6 +2490,9 @@ impl World {
         let Some(&(first, _)) = paid.first() else {
             return;
         };
+        // What a boss grew by is paid to those who are still there for it.
+        let worth = worth.min(fight::grown(kind, paid.len()));
+        let exp = (u64::from(kind.exp) * worth / u64::from(kind.life)) as u32;
         // Silver the team doesn't share is the killer's, or another's if it isn't paid.
         let taker = match paid.iter().any(|&(hero, _)| hero == killer) {
             true => killer,

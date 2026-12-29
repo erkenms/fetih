@@ -3100,6 +3100,7 @@ fn ethereal_blesses_bagged_gear_for_gems_and_blessings_soften_blows() {
 
     let mut took = |bless| {
         let p = w.player(1);
+        p.fight.rest();
         p.hero.worn = vec![None; net::WORN_SLOTS];
         p.hero.worn[rules::gear::Gear::Body as usize] = Some(armor(bless));
         p.hero.hp = 1_000_000;

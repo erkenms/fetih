@@ -54,7 +54,7 @@ const FIGHT_MS: f64 = 10_000.0;
 const THUNDER_GIVES: u32 = 10;
 /// Percent that heroes take off each other's blows, so a duel leaves time to answer.
 const AMONG_HEROES: u32 = 25;
-/// The same for spells, which nobody dodges or blocks.
+/// The same for spells, which no luck dodges and no armor softens much.
 const SPELLS_AMONG_HEROES: u32 = 40;
 /// Percent that a skill heals or shields less while its target fights another hero: a friend, and
 /// its caster, who else could not be felled alone.
@@ -319,6 +319,7 @@ impl Fighter {
     #[cfg(test)]
     pub fn rest(&mut self) {
         (self.next_swing, self.next_cast) = (0.0, 0.0);
+        self.shocks.clear();
     }
 
     /// Whether neither its last cast nor skill `id`'s own cooldown keeps it from casting it.
@@ -681,6 +682,12 @@ impl Player {
     fn holds(&self, family: u32) -> bool {
         self.hands().any(|id| id / 1000 == family)
     }
+}
+
+/// The whole life of a boss of `kind` that `mates` of one team fight.
+pub(super) fn grown(kind: &data::Monster, mates: usize) -> u64 {
+    let more = mates.saturating_sub(1) as u64 * BOSS_GROWS;
+    u64::from(kind.life) * (100 + more) / 100
 }
 
 impl World {
@@ -1374,6 +1381,7 @@ impl World {
         if !m.kind.boss || m.map.copy_of().is_some() || !self.players.contains_key(&by) {
             return;
         }
+        m.left(&self.players);
         if !m.foes.contains(&by) {
             m.foes.push(by);
         }
@@ -1383,8 +1391,7 @@ impl World {
             .foes
             .iter()
             .filter(|f| first.is_some() && team(f) == first);
-        let more = mates.count().saturating_sub(1) as u64;
-        let life = u64::from(m.kind.life) * (100 + more * BOSS_GROWS) / 100;
+        let life = grown(m.kind, mates.count());
         if life > u64::from(m.life) {
             // As much of it is left as before, so that nobody comes too late to help.
             let hp = (u64::from(m.hp) * life / u64::from(m.life)) as u32;
@@ -1394,11 +1401,11 @@ impl World {
         }
     }
 
-    /// Nobody fights monster `id` any more: it is as big as before.
+    /// Monster `id` is as big as before once all who fought it have left.
     pub(super) fn shrinks(&mut self, id: u32) {
-        let m = self.monster(id);
-        m.foes.clear();
-        if m.life > m.kind.life {
+        let m = self.monsters.get_mut(&id).unwrap();
+        m.left(&self.players);
+        if m.foes.is_empty() && m.life > m.kind.life {
             let hp = u64::from(m.hp) * u64::from(m.kind.life) / u64::from(m.life);
             (m.hp, m.life, m.worth) = ((hp as u32).max(1), m.kind.life, m.kind.life);
             self.tell_grew(id);
@@ -1924,7 +1931,7 @@ impl World {
             Damage(damage) => {
                 let source = spell.and_then(|(kind, level)| Some((skill(kind)?, level)));
                 let physical = source.is_none_or(|(s, level)| {
-                    s.sort == DANCE
+                    matches!(s.sort, DANCE | SPARK)
                         || s.ranks
                             .get(level)
                             .is_some_and(|r| r.weapon_share().is_some())

@@ -12,7 +12,7 @@ What a hero does. For monsters, see `monsters.md`.
 2. A critical strike does 1.5 times. Lucky Time has a 5% chance to double it.
 3. The target's defense takes its part: **damage × 100 / (100 + defense)**. So 100 defense halves it and 300 leaves a quarter.
 4. A block halves what is left. Then blessed gear takes off its percent.
-5. Against another hero, a quarter is taken off at the end: of blows, poison, bleeding and what takes a share of the life left; of spells, which nobody dodges or blocks, two fifths.
+5. Against another hero, a quarter is taken off at the end: of blows, poison, bleeding and what takes a share of the life left; of spells, which no luck dodges and no armor softens much, two fifths.
 
 **A spell** is magic attack plus the skill's own number. A critical one does 2 times. Magic defense works like defense.
 
@@ -22,7 +22,7 @@ What a hero does. For monsters, see `monsters.md`.
 
 **Holds.** After a skill has held a hero, no other can for 3 seconds.
 
-**How long a duel lasts.** A hero that stands still before an equal in shop gear, both with their points spent well, loses all its life in this time, without ultimates: assassin, pirate, trojan and fire taoist 7 to 8 seconds, ninja, warrior and monk 10 to 12, archer 14 from 8 paces on, water taoist 17. If both spent every point on strength and none on life, 3.5 to 7.5. It is nearly the same at level 40, 70 and 120. Measured by scripts.
+**How long a duel lasts.** A hero that stands still before an equal in shop gear, both with their points spent well, loses all its life in this time, without ultimates: to a trojan, assassin, monk or pirate in 6 to 10 seconds, to an archer (from 8 paces on), ninja or fire taoist in 7 to 14, to a warrior in 12 to 15, to a water taoist in 15 at level 40 and 31 at 120. If both spent every point on strength and none on life, in 4 to 8, a water taoist in 10 to 15. Measured by scripts.
 
 **Potions** give their life in 10 parts over 5 seconds, one every 20 seconds. In a fight with another hero, one gives at most 30% of a life.
 

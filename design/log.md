@@ -15,7 +15,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-29: Every class begins with its own weapon
 
-- New warriors, ninjas, monks and pirates began with a plain blade, and most of their keys need a spear, two katanas, beads or a rapier. So whoever learned RadiantPalm first could not cast it before level 5 and a walk to the shop. Now they start with their first own weapon, and it can be worn from level 1 (from 5 before).
+- New warriors, ninjas, monks and pirates began with a plain blade, and some of their keys, often the first, need a spear, two katanas, beads or a rapier. So whoever learned RadiantPalm first could not cast it before level 5 and a walk to the shop. Now they start with their first own weapon, and it can be worn from level 1 (from 5 before).
 - By scripts the four kill 30 to 50 plain monsters a minute at levels 1 to 4, 18 to 24 before, and at 5 to 9 up to a tenth fewer, for that weapon is a little weaker now. The trojan kills 46, the archer 26 with nobody ever reaching her. The next weapon is at level 10. Heroes made before this keep their blade.
 
 ## 2026-12-29: An assassin's first key hits heroes less
