@@ -101,8 +101,7 @@ pub enum Reply {
     Marriage(u8),
     /// Takes the hero on in this subclass, for its study points.
     Join(&'static data::Subclass),
-    /// Takes a saddle and gives a steed.
-    Saddle,
+    Saddles(u8),
     /// Takes the hero to its next floor of the tower.
     Climb,
     /// Tells who is highest in it.
@@ -296,7 +295,7 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Marriage { .. } => Reply::Marriage(option),
         Job::Promotes(class) => promote(class, hero, option),
         Job::Guides => guide(hero, option),
-        Job::Saddles => saddles(hero, option),
+        Job::Saddles => Reply::Saddles(option),
         Job::Tower => tower(hero, option),
         Job::Forges => forge(hero, option),
         Job::Guilds => guild(hero, option),
@@ -463,31 +462,6 @@ fn promote(class: &str, hero: &Hero, option: u8) -> Reply {
         dialog = dialog.option(p.id, text);
     }
     Reply::Show(dialog.close("promote_later").build())
-}
-
-/// What the hero should do next: see its master when a rank waits, else hunt what suits its level.
-fn saddles(hero: &Hero, option: u8) -> Reply {
-    let data = data::get();
-    let saddle = data.items["saddle"];
-    let has = hero.bag.iter().flatten().any(|&[id, ..]| id == saddle);
-    match option {
-        1 if has => Reply::Saddle,
-        2 => (data.spawns.iter())
-            .find(|s| data.monsters[&s.monster].thief)
-            .map_or(Reply::Close, |s| {
-                Reply::Lead(net::Way::Ground {
-                    map: s.map,
-                    monster: s.monster.clone(),
-                })
-            }),
-        _ => {
-            let mut dialog = DialogBuilder::new().text("saddle_story");
-            if has {
-                dialog = dialog.option(1, "saddle_give");
-            }
-            Reply::Show(dialog.option(2, "guide_lead").understood())
-        }
-    }
 }
 
 fn tower(hero: &Hero, option: u8) -> Reply {
@@ -675,6 +649,7 @@ pub fn highest(heroes: Vec<(String, u32)>) -> NpcDialog {
     dialog.understood()
 }
 
+/// What the hero should do next: see its master when a rank waits, else hunt what suits its level.
 fn guide(hero: &Hero, option: u8) -> Reply {
     let data = data::get();
     let held = usize::from(hero.profession % 10);

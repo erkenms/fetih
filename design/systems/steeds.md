@@ -17,7 +17,7 @@ A steed has a **lineage** from +0 to +12. A higher one looks finer, and gives:
 
 **The way up:** 20, 20, 80, 240, 720, 2,160, 6,480, 19,440 and 58,320 to reach +9, then 17,200 more to +12. In all 104,680.
 
-**Where lineage comes from.** Saddles. Bandits have stolen them and hide in Tiger Cave, behind the waterfall of Phoenix Castle. The Mount Officer in the castle tells of them and leads heroes there. He gives a +1 steed of a random common colour for each saddle. The saddle and the steed are bound.
+**Where lineage comes from.** Saddles. Bandits have stolen them and hide in Tiger Cave, behind the waterfall of Phoenix Castle. The Mount Officer in the castle says how many bandits the account can still catch. He leads heroes to the cave only while some remain, and takes saddles even after the last catch. He gives a +1 steed of a random common colour for each saddle. The saddle and the steed are bound.
 
 **The chase.** Each hero has their own thief, which nobody else sees or hits. An account can catch 3 a day, and up to 9 wait. Two heroes of one account in the cave have one thief between them.
 

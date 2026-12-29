@@ -81,7 +81,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | The first minute | 2026-12-29, the first weapon |
 | Levels 5 to 15, and the first promotion | 2026-12-29, first promotion and goodbye only |
 | Twin City and its keepers | 2026-12-29, tower count near the summit only |
-| Phoenix Castle, its city and keepers | 2026-12-28 |
+| Phoenix Castle, its city and keepers | 2026-12-29, Mount Officer and the way to Tiger Cave |
 | Ape City | 2026-12-28 |
 | Desert City and Mystic Castle | 2026-12-28 |
 | Bird Island | 2026-12-28, storekeeper stock |

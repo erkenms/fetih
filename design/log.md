@@ -2,6 +2,10 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: No empty trip to Tiger Cave
+
+The Mount Officer used to send a hero across Phoenix Castle even after the last catch. He now gives the account’s remaining count and offers the way only if a bandit is left. A scripted hero with two left followed him to Tiger Cave. Another with none left could still trade a saddle for a +1 steed. We saw both languages but did not catch a bandit on this trip.
+
 ## 2026-12-29: The king in sight
 
 The small map was empty at the door on floors 20 and 30. On 10 the king showed, but the walk through an empty hall took 62 steps. All three kings now wait in the first hall, 32 to 36 steps away.
@@ -51,13 +55,9 @@ With nine wins saved and only floor 50 ahead, the keeper promised nine floors. H
 - With a bow an archer was the slowest nearly everywhere: 20 to 28 plain monsters a minute where others kill 30 to 50, 19 seconds for a pack of seven, 56 for a boss. RapidFire now gives 190 to 310% (150 to 250% before), ScatterFire 110 to 190% (80 to 140%).
 - By scripts she kills 24 to 31 a minute, a pack in 17 seconds, a boss in 51, and wins 38 to 53% of duels where she won 28 to 44%. She stays the slowest beside the water taoist, and is hurt the least: that is her bargain.
 
-## 2026-12-29: Every class begins with its own weapon
-
-- New warriors, ninjas, monks and pirates began with a plain blade, and some of their keys, often the first, need a spear, two katanas, beads or a rapier. So whoever learned RadiantPalm first could not cast it before level 5 and a walk to the shop. Now they start with their first own weapon, and it can be worn from level 1 (from 5 before).
-- By scripts the four kill 30 to 50 plain monsters a minute at levels 1 to 4, 18 to 24 before, and at 5 to 9 up to a tenth fewer, for that weapon is a little weaker now. The trojan kills 46, the archer 26 with nobody ever reaching her. The next weapon is at level 10. Heroes made before this keep their blade.
-
 ## Older
 
+- 2026-12-29: Warriors, ninjas, monks and pirates start with their own weapons so they can use their first skills at level 1. Older heroes keep their blades.
 - 2026-12-29: Bosses and kings gain 60% life and matching experience per extra teammate who strikes them and can mark any nearby attacker. Tower fights stay solo.
 - 2026-12-29: Below half life, kings, bosses and elites mark blows in pairs so the first dodge sets up the second. Scripts won 79 of 80 boss fights.
 - 2026-12-29: Floors 41 to 50 add fires where enemies fall, so where you finish a fight matters. Level 40 scripts won in 11 to 70 seconds with their points spent.

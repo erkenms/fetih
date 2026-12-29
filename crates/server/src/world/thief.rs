@@ -106,8 +106,8 @@ impl World {
         p.thief_comes = now + COMES_MS;
         let map = p.hero.map;
         if self.spawns.iter().any(|s| s.map == map && s.kind.thief) {
-            self.tell_thieves(id);
             let p = &self.players[&id];
+            p.tell(Down::Notice(self.thieves_left(id)));
             if p.inv().free_spot(data::get().items["saddle"]).is_none() {
                 p.notice(super::BAG_FULL);
             }
@@ -121,12 +121,11 @@ impl World {
         }
     }
 
-    fn tell_thieves(&self, id: u32) {
-        let p = &self.players[&id];
-        p.tell(Down::Notice(match self.saddles[&p.account].left {
+    fn thieves_left(&self, id: u32) -> net::Line {
+        match self.saddles[&self.players[&id].account].left {
             0 => net::Line::new("thieves_over"),
             left => net::Line::new("thieves_left").with(net::Arg::Number(left)),
-        }));
+        }
     }
 
     fn thief_comes(&mut self, spawn: usize, hunter: u32, now: f64) {
@@ -390,11 +389,43 @@ impl World {
             hero.bag[slot] = Some(stack.into());
             true
         });
-        self.tell_thieves(id);
+        self.players[&id].tell(Down::Notice(self.thieves_left(id)));
+    }
+
+    pub(super) fn mount_officer(&mut self, id: u32, npc_id: u32, option: u8) {
+        let p = &self.players[&id];
+        let data = data::get();
+        let saddle = data.items["saddle"];
+        let has = (p.hero.bag.iter())
+            .flatten()
+            .any(|&[item, ..]| item == saddle);
+        if option == 1 && has {
+            return self.change_saddle(id, npc_id);
+        }
+        let hunting = self.saddles[&p.account].left > 0;
+        let mut dialog = npc::DialogBuilder::new();
+        if hunting || has {
+            dialog = dialog.text("saddle_story");
+        }
+        dialog = dialog.text(self.thieves_left(id));
+        if has {
+            dialog = dialog.option(1, "saddle_give");
+        }
+        if hunting && let Some(s) = data.spawns.iter().find(|s| data.monsters[&s.monster].thief) {
+            if option == 2 {
+                p.tell(Down::Lead(net::Way::Ground {
+                    map: s.map,
+                    monster: s.monster.clone(),
+                }));
+                return Self::close_npc(&self.npcs, self.players.get_mut(&id).unwrap());
+            }
+            dialog = dialog.option(2, "guide_lead");
+        }
+        self.npc_says(id, npc_id, dialog.close("understood").build());
     }
 
     /// Takes a saddle of hero `id` and gives a steed for it.
-    pub(super) fn change_saddle(&mut self, id: u32, npc_id: u32) {
+    fn change_saddle(&mut self, id: u32, npc_id: u32) {
         if self.players[&id].trade.is_some() {
             return self.npc_says(id, npc_id, npc::told("trade_first"));
         }

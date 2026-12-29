@@ -3332,7 +3332,7 @@ impl World {
             Reply::Climb => self.climb(conn),
             Reply::Highest => self.show_highest(conn, npc_id),
             Reply::LeaveTower => self.leave_tower(conn),
-            Reply::Saddle => self.change_saddle(conn, npc_id),
+            Reply::Saddles(option) => self.mount_officer(conn, npc_id, option),
             Reply::Found => {
                 let name = input.to_owned();
                 self.found_guild(conn, npc_id, &name);
