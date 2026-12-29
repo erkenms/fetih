@@ -135,11 +135,14 @@ impl<'a> Tally<'a> {
 pub fn push(store: &Store, root: &Path, names: &[String], delete: bool) -> Result<()> {
     for name in chosen(names)? {
         let dir = root.join("assets").join(name);
-        if !dir.exists() {
+        if !dir.try_exists()? {
             println!("{name}: none here");
             continue;
         }
         let files = walk(&dir)?;
+        for path in files.keys() {
+            ensure!(stays_inside(path), "bad name {name}/{path}");
+        }
         let held = store.list(&format!("{name}/"))?;
         let held: BTreeMap<&str, &Held> = held
             .iter()
