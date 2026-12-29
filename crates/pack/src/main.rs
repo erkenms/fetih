@@ -134,8 +134,12 @@ fn build(root: &Path) -> Result<()> {
         writeln!(index, "{}\t{at}\t{}", line.0, line.1)?;
         *at += data.len();
     }
+    for (file, index, _) in &mut blobs {
+        file.blob.flush()?;
+        std::fs::write(&file.places[1].0, index)?;
+    }
     for (blob, index, size) in blobs {
-        let place = blob.finish(&index)?;
+        let place = blob.finish()?;
         println!(
             "{} files, {} MB, in {}",
             index.lines().count(),
@@ -307,9 +311,8 @@ impl NewBlob {
         Ok(Self { blob, places })
     }
 
-    fn finish(self, index: &str) -> Result<PathBuf> {
-        self.blob.into_inner()?;
-        std::fs::write(&self.places[1].0, index)?;
+    fn finish(self) -> Result<PathBuf> {
+        drop(self.blob);
         for (new, place) in &self.places {
             std::fs::rename(new, place)?;
         }
