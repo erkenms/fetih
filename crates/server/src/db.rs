@@ -294,6 +294,11 @@ impl Db {
         Ok(())
     }
 
+    pub fn clear_status(&self) -> Result<()> {
+        self.0.execute("DELETE FROM game_status WHERE id = 1", [])?;
+        Ok(())
+    }
+
     /// The account hero `name` belongs to.
     pub fn account_of(&self, name: &str) -> Result<i64> {
         let mut find = (self.0).prepare_cached("SELECT account FROM hero WHERE name = ?")?;

@@ -1102,7 +1102,7 @@ impl World {
         if !self.save_all() {
             anyhow::ensure!(self.save_all(), "final save failed");
         }
-        Ok(())
+        self.db.clear_status()
     }
 
     /// What an account may do can change while its heroes play: the banned go at once.
