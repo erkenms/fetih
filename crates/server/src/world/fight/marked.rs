@@ -146,10 +146,24 @@ impl World {
     }
 
     /// Monster `id` fell: it marks the ground under it, if that is its trick, another of its room
-    /// still stands and none burns there yet.
+    /// still stands and none burns there yet. With the last of the room all such fires go out.
     pub(super) fn marks_fall(&mut self, id: u32, hero: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, at) = (m.map, m.cell.as_vec2());
+        let fire =
+            |what: &Pending| matches!(what, Pending::Marked(m) if m.map == map && m.blow.falls);
+        if self.pending.iter().any(|(_, what)| fire(what)) && !self.any_stands(map) {
+            let out: Vec<_> = self
+                .pending
+                .extract_if(.., |(_, what)| fire(what))
+                .collect();
+            for (_, what) in out {
+                if let Pending::Marked(m) = what {
+                    self.tell_ground(map, m.at, Down::Unmarked(m.monster));
+                }
+            }
+            return;
+        }
         let Some(n) = m.kind.blows.iter().position(|b| b.falls) else {
             return;
         };
@@ -184,10 +198,6 @@ impl World {
             Some(monster) => monster.marks.dared,
             None => return,
         };
-        // A won floor's fires are out.
-        if m.blow.falls && !self.any_stands(m.map) {
-            return;
-        }
         let near = self.player_blocks.near(m.map, m.at.as_ivec2(), VIEW);
         let inside: Vec<u32> = near
             .filter(|(_, cell)| geo::in_area(m.blow.area, m.at, m.toward, cell.as_vec2()))

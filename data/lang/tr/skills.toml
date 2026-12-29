@@ -302,7 +302,7 @@ about = "Işıktan bir kılıç {distance} adıma kadar uzaktaki bir düşmana i
 
 [pervade]
 name = "Yayılım"
-about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara saldırırsın. B-Saldırı: %{power}."
+about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara saldırırsın. B-Saldırı: %{power}; canavarlara bunun %{monsters} kadarı."
 
 [azure_shield]
 name = "GökmavisiKalkan"

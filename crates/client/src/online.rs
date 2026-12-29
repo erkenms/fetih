@@ -2059,7 +2059,10 @@ impl Game {
                     struck: 0,
                 });
             }
-            Down::Unmarked(id) => self.marks.retain(|m| m.monster != id || m.struck > 0),
+            Down::Unmarked(id) => {
+                self.marks
+                    .retain(|m| m.monster != id || m.struck > 0 && !m.blow.falls);
+            }
             Down::Flames { by, on, count } => {
                 self.flames
                     .retain(|f| (f.0, f.1) != (by, on) && now < f.3);
@@ -2281,10 +2284,6 @@ impl Game {
                     o.actor_pos(by, self.hero.pos)
                 };
                 let felt = self.monster_hurt(i, hp, from, mine, now);
-                // With the last of a floor its fires go out.
-                if hp == 0 && !self.monsters.iter().any(Monster::alive) {
-                    self.marks.retain(|m| !m.blow.falls);
-                }
                 if mine {
                     self.monster_credit(i, damage, (hp == 0, felt), fatal, now);
                 } else if fatal {

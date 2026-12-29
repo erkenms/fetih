@@ -591,11 +591,6 @@ impl Player {
         }
     }
 
-    /// So many percent of its magic attack: what its spells hurt, heal or shield.
-    pub(super) fn magic(&self, percent: u32) -> u32 {
-        scaled(self.stats().magic_attack, f64::from(percent) / 100.0).max(1)
-    }
-
     /// Gives it back so much life and mana, to its most.
     pub(super) fn restore(&mut self, hp: u32, mp: u32) {
         let hero = &mut self.hero;
@@ -1417,7 +1412,7 @@ impl World {
     fn magic_blow(&mut self, by: u32, power: u32, target: Target) -> Roll {
         let now = self.now();
         let p = &self.players[&by];
-        let damage = p.magic(power);
+        let damage = p.stats().magic(power);
         let damage = scaled(damage, f64::from(p.fight.status.might(now)) / 100.0);
         let damage = scaled(damage, f64::from(self.fury(by, target)) / 100.0);
         let p = &self.players[&by];
@@ -3822,11 +3817,11 @@ impl World {
             match target.filter(|&t| t != Target::Hero(by)) {
                 None if s.sort == HEAL => {
                     let spell = Some((sp.id, sp.level));
-                    let heal = SkillImpact::Heal(self.players[&by].magic(rank.power));
+                    let heal = SkillImpact::Heal(self.players[&by].stats().magic(rank.power));
                     self.impact_hero(by, by, spell, heal, now);
                 }
                 None if sp.id == TIDE => {
-                    let heal = SkillImpact::Heal(self.players[&by].magic(rank.close_share));
+                    let heal = SkillImpact::Heal(self.players[&by].stats().magic(rank.close_share));
                     self.impact_hero(by, by, Some((sp.id, sp.level)), heal, now);
                 }
                 None => {
@@ -3885,7 +3880,7 @@ impl World {
             STATUS if id == REFLECT_ID => st.reflect = share.map(|share| (share, now + step)),
             STATUS if id == AZURE_SHIELD => {
                 p.fight.cleanse();
-                let shield = p.helped(p.magic(rank.power), true, now);
+                let shield = p.helped(p.stats().magic(rank.power), true, now);
                 p.fight.status.shield(shield, now + step, true, now);
             }
             _ if id == PRAY => st.give_buff(PRAY, 0, now + step * scale),
@@ -3929,7 +3924,10 @@ impl World {
         {
             let p = &self.players[&by];
             let (spell, help) = match id {
-                TIDE => ((id, sp.level), SkillImpact::Heal(p.magic(rank.close_share))),
+                TIDE => (
+                    (id, sp.level),
+                    SkillImpact::Heal(p.stats().magic(rank.close_share)),
+                ),
                 _ => {
                     let s = p.stats();
                     let share = (s.min_attack + s.max_attack) / 2 * rank.close_share / 100;
@@ -3956,10 +3954,10 @@ impl World {
                 secs,
             },
             STATUS if !hero => return,
-            HEAL if hero => SkillImpact::Heal(self.players[&by].magic(power)),
+            HEAL if hero => SkillImpact::Heal(self.players[&by].stats().magic(power)),
             SERENITY if hero => SkillImpact::Cleanse,
             STATUS if id == AZURE_SHIELD => SkillImpact::Buff {
-                share: self.players[&by].magic(power),
+                share: self.players[&by].stats().magic(power),
                 secs,
             },
             _ if id == PRAY => SkillImpact::Buff { share: 0, secs },
@@ -3987,7 +3985,8 @@ impl World {
                             true => least.saturating_mul(MOST_WOUND),
                             false => u32::MAX,
                         };
-                        let share = u64::from(m.hp) * u64::from(share) / 100;
+                        let share = u64::from(rank.on_monsters.unwrap_or(share));
+                        let share = u64::from(m.hp) * share / 100;
                         Roll {
                             damage: (share as u32).clamp(least, most),
                             ..roll

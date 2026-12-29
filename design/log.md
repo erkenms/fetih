@@ -4,16 +4,16 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-29: Monk and ninja by their own ideas
 
-- A monk and a ninja won least in scripted duels, a quarter to a third. What sets them apart did little there: the blow after a throw a third more, the wound after a step through 12 to 20% of the life. Against a hero the blow after a throw now does four fifths more, and the wound takes 16 to 28%.
+- A monk and a ninja won least in scripted duels, a quarter to a third. What sets them apart did little there: the blow after a throw a third more, the wound after a step through 12 to 20% of the life. Against a hero the blow after a throw now does four fifths more, and the wound takes 16 to 28%; monsters lose as much as before.
 - MortalWound still won the assassin seven duels of ten: against heroes it gives 95 to 155%, 110 to 170% before.
 - Monks win 44, 33 and 52% at 40, 70 and 120 (39, 25 and 38% before), ninjas 44, 33 and 36% (39, 28 and 27%), assassins 73, 67 and 70% (75, 69 and 75%). Hunting is as it was.
 
 ## 2026-12-29: A taoist's spells grow with her
 
 - All the other classes' skills are a share of their attack, but hers were fixed numbers: HeavenBlade added 1,780 to a magic attack of 216 at level 40 and of 486 at 120. So her gear and her points in the tree hardly counted, a heal of 1,500 was a whole life at 40 and a third of one at 120, and water won 95% of scripted duels at 40 and 24% at 120.
-- Now everything she hurts, heals and shields is a share of her magic attack, set so that it is the same as before at level 70. Pervade begins higher, for the young have little else. The shield that a monk's FlyingKick gives a friend is a share of his attack. Two far nodes of the tree that turn mana and healing into magic give less, or they would have made half as much again.
-- Thunder does 280% against monsters in place of 200%. By scripts fire kills 28 to 34 plain monsters a minute from 47 to 102 and water 26 to 30, 22 to 30 and 20 to 24 before; at levels 12 to 30 as many or a few more. A boss lasts 40 and 52 seconds, 38 and 55 before.
-- Spells between heroes lose half at the end. Water wins 38, 44 and 77% of duels at 40, 70 and 120, fire 27, 59 and 62%, where fire won 59, 78 and 67.
+- Now everything she hurts, heals and shields is a share of her magic attack, set so that it is the same as before at level 70. Pervade does 170% against monsters, for the young have little else, and a wand has magic attack too now, for without it half of all she casts would be gone. The shield that a monk's FlyingKick gives a friend is a share of his attack. Two far nodes of the tree that turn mana and healing into magic give less, or they would have made half as much again.
+- Thunder does 280% against monsters in place of 200%. By scripts fire kills 28 to 34 plain monsters a minute from 47 to 102 and water 26 to 30, 22 to 30 and 20 to 24 before; from level 1 to 30 as many or a few more. A boss lasts 40 and 52 seconds, 38 and 55 before.
+- Spells between heroes lose half at the end. Water wins 36, 42 and 75% of duels at 40, 70 and 120, fire 22, 55 and 62%, where fire won 59, 78 and 67. A water taoist with all points on healing heals a team about half as much again at level 120 as before: nobody has measured such a team.
 - Her tips say percents now, as the others' do. A client before this shows the old words, so client and server go out together.
 
 ## 2026-12-29: A taoist's sword keeps up
@@ -61,138 +61,27 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - The three now come with SuperCyclone, at its level, and have no places in the tree. Who had spent points on them gets those back at login.
 - By scripts a boss now lasts him 23 seconds, and he wins 33 to 39% of duels where he won 8 to 16%. Nobody has seen in the real game that the keys change by themselves for one who never learned the three; they did for those who had.
 
-## 2026-12-29: An assassin and a monk no longer race ahead
-
-- By scripts, a boss of its own level fell to a monk in 13 seconds, to the others in 22 to 83. His ultimate and TripleAttack multiply each other: together they made him four times as strong against one enemy. Oblivion now gives 130 to 170% in place of 150 to 190%, TripleAttack comes 25 to 45% of the time in place of 40 to 60%. A boss lasts him 16 seconds.
-- An assassin cleared a pack of seven in 6 seconds, the others took 9 to 23. MortalWound, BlisteringWave and BladeFlurry each strike about a seventh less; a pack lasts her 7. She is still the fastest, and still wins four of five duels.
-
-## 2026-12-29: An archer's part of the tree keeps her alive
-
-- Near the archer the tree sold accuracy in nine places. Accuracy helps only against a hero who dodges, never against a monster, so while hunting she had paid for nothing; and there was hardly any life to buy. Seven of these places now give life, attack or a sharper blow, and two more nodes there give life too.
-- I let a script look for the best use of a hero's points. At level 40 they made an archer, an assassin or a monk 2.2 to 2.4 times as strong and the others 2.9 to 3.5 times. With this step and the one before, all nine are between 2.9 and 3.5; at 70 between 3.5 and 4.4.
-- An archer with a bow fells a pack of seven in 19 seconds, 22 before. Of scripted duels she wins 44% at 40, 34% at 70 and 23% at 120 (30%, 16% and 12% before). An assassin gains from it too, and she needed nothing: she wins most duels and is the fastest against packs.
-
-## 2026-12-29: A monk who can stand
-
-- Eight places near the monk in the tree sold healing power, from the days when he healed. He has no heal left, so they gave him nothing, and one of them stood among his own keys. These and seven more now give life, armor and attack. His beads reach one cell, the least of all, and also struck weakest; their attack goes from 20 to 26.
-- Of scripted duels against the eight others, each with its points spent as well as they can be, he won 6% at level 40, 14% at 70 and 33% at 120; now 20%, 28% and 66%. A pack of seven with its aide falls to him in 9 seconds, 12 before. At 40 he is still among the weakest alone.
-
-## 2026-12-29: A water taoist can be beaten
-
-- Cure gives up to 1,500 life every 12 seconds, AzureShield takes 1,400, rain and wave 1,600 more, and a hero of level 70 has 1,300 to 2,600. Alone against each other class she won all 96 scripted duels, most with nearly full life. Who met her could only leave.
-- Potions were already held back between heroes; skills were not. Now they heal and shield a third as much on the caster and half as much on a friend, while that one fights another hero. Against monsters nothing changes. The tips of the skills say so. The shield of a monk's kick is halved the same way.
-- She now wins 56% of duels at level 70 and about 40% at 120. At level 40 she still wins them all; that is written under "Weak" of her page. A healer behind friends was not measured: on a friend she still mends about what one attacker does.
-
-## 2026-12-29: No hero falls before it can answer
-
-- With points on strength alone, equals fell in 1.4 to 4 seconds: an assassin's first two keys were the whole fight. Whoever saw the other first had won, and the one who fell had learned nothing.
-- A hero now takes a quarter of its life from one other at once, and an eighth more each second; what goes beyond counts a third. A steady fight is nearly as long as before; the shortest is 3.3 seconds where it was 1.4. Each attacker has a quarter of its own, so a team that chooses one target still fells it.
-- 216 scripted fights against one who stands still, at levels 40, 70 and 120: 5 to 17 seconds with points spent well, 3.3 to 7.5 with all on strength. Poison and wounds that take a share of the life left stay outside. Ultimates do: a HeavenBlade that would take 60% takes 37%. Nobody has fought so by hand.
-
-## 2026-12-29: Six knives in one enemy no longer strike six times
-
-- An assassin's MortalWound leaves up to six knives under the enemy it strikes, and Recall then cut that one enemy with all six: 600% damage from a key that waits 8 seconds, more than any ultimate does to one. It felled an equal who stood still in 5 seconds, or in 1.4 if both had spent their points on strength.
-- The first knife cuts in full, each further one a third, so at most 267%. Knives that lie across many enemies cut as before, and that is the question of this class: where do your knives lie?
-- By scripts of level 70 the same enemies now live 6.8 and 2.1 seconds. Hunting is as quick as before: the pack is dead before the knives come back.
-
-## 2026-12-29: Dodge saves a hero from monsters too
-
-- The status window promised a chance to dodge, 29 places of the tree sell it, and no monster ever missed. It counted only for heroes' plain blows. So the light classes had bought nothing: near archer, ninja and monk the tree has dodge where trojan, pirate and warrior find life and defense. At level 40 good points made a trojan 3.2 times as strong and an archer, assassin or monk 1.5 to 1.7 times.
-- Now a monster's plain blow can miss, never a marked one or a guard's. With all points on dodge a hero could have reached 80% and more, and stood untouched among any number, so 60% is the most, against heroes too.
-- Scripts played the same fights before and after, at five levels. With points on strength, archer and monk end a hunt with 7 to 29% more life, the ninja with 13% more at best. Against an aide with six others the three won 43 of 48, before 36. The trojan is as before.
-
-## 2026-12-29: Every kind's leader has the trick of its kind
-
-- Only bandits, ratlings and fire spirits had aides and elites that fight with a trick. From the ghosts to the bats the other eleven kinds were one kind in eleven skins: a leader was a plain monster with three lives. Now each shows the mark its king has, smaller: ghosts slow, snakes poison, apes throw, sand pulls, rocks break twice, birds blow you away, robbers net. Who meets the king later knows him already.
-- An aide shows one mark in 6 to 7 seconds, so with its messenger there is one to step out of every other second, and never more than two at once.
-- Against aide, messenger and five others, scripts that step out won 343 of 351 fights, about as many as before and in 1 to 3 seconds more. Who stands in every mark now falls in 24 of 297 fights. The monk is the one who falls when he does not stand still. Nobody has seen these marks on the ground of the deserts and islands.
-
-## 2026-12-29: Monsters above level 46 grow as heroes do
-
-- The game grew easier with every level. A hero's blows grow with gear and points, near threefold from level 42 to 102, but a monster's life only by a third, and the macaques after the fire spirits had less than those. An aide with its messenger and five others fell in 9 seconds, who stood in every mark still won all 108 fights, and a trojan, an archer or a pirate who only struck won too. No trick can show itself in 9 seconds.
-- From the macaques to the bats all but kings and bosses have 1.1 to 1.8 times the life: one line from the fire spirits up, in place of a dip and a flat road. Their bite and what they pay are as before.
-- The same seven now last 12 to 14 seconds against well spent points, and who only strikes loses two fights of three. Three plain ones at a time fall at 17 to 41 a minute, not 22 to 57. Nobody lost to three or five plain ones, even with no point outside the six keys.
-- The tower's own floors keep the strength they had for ratlings, bandits, spirits and kings; other kinds there are up to 1.4 times as tough, as those always were. Every class still won every floor to 40, at level 40.
-- Measured with a new bench: the server's own code with scripted heroes in simulated time, on open ground, thousands of fights. It has no walls, no camps' ground, and no person.
-
-## 2026-12-29: Guilds on the website
-
-- Who thinks about joining looks at the website first, and there nobody saw that people hunt together. The rankings have a third order, Guilds: place, name, members, this week's kills, and who won last week. A hero's page names its guild.
-- Both sides count by one rule in `rules`, and last week's winner is written down, so the page and the GuildDirector agree but for the half minute until the server saves.
-- The pages were served from a test server's database in both languages and read as text. Nobody saw them in a browser.
-
-## 2026-12-29: Nobody can be called GMAli
-
-- A hero could be named GM, Admin or RüzgarUsta, and a guild too, and then ask others for their gear. That is the oldest fraud in this kind of game, and one who loses a sword to it doesn't come back.
-- Names that read like the team's, with digits or marks on the letters too, and the keepers' names in both languages are now refused with a line that says why. Badminton, Gmze, Berber and Demirci are free. The team's own accounts may have them.
-- Tried with 26 names against the server. Heroes that have such a name already keep it: look for them once the game is open.
-
-## 2026-12-29: One new thing for each of the first evenings
-
-- Tower, arena and the smith all opened at 40, on the third evening, and a hero has no use for refined gear at 40: it outgrows a piece every five levels. Now the smith waits for level 50, on the fourth evening or the fifth, when Ape City is new too. The three meteors that wait at first are still there.
-- The bandits who stole the saddles can be caught from the first level, and nobody told a young hero. Now the question before leaving names them, so the second evening has a new land and a chase in it, and a steed for whoever wins.
-- After 40 the same window says when meteors begin, and after 50 when the subclasses do.
-- The window was seen at level 24 in both languages. Whether a hero of 27 catches a bandit nobody tried.
-
-## 2026-12-29: The next land, and the road doubted
-
-- The question before leaving named a rank at 40 and what opens at 40 to a hero of 24, who is two evenings away from it. Now it names the next monster and its home first: "Ratling at level 37, Phoenix Castle". That is tomorrow. A first try named the next land, and the reviewer saw that this is often two evenings away too.
-- Tenth step: would we build this again? An evening of an old hero now holds 300 kills with a lesson inside them, three floors, five paid wins, a meteor for the smith and a thief: about 40 minutes, if all is done. Each waits for three days, so nobody must do all. That holds. But it is full: the next thing should replace one of these or live inside them, as the lesson and the guild's week do, and not be a seventh row.
-- The young hero's road is less good. All new things come at level 40 on the third evening, and none on the second. It stands in `next.md`.
-- Worked out from the tables, not played: evenings end near level 24, 33, 40 and 47. The goodbye was seen at 24 in Turkish and at 47 in English.
-
-## 2026-12-29: The guild of the week
-
-- A guild had a name and nothing to do. Now every kill that pays a member counts for it, and the guild that has the most when Sunday ends wears its name in gold for a week. Whoever hunts half an hour in the evening has done something for friends, and on Monday there is news.
-- Only the ten best of each guild count, so that ten friends need not fear thirty. Kills that pay are limited to 300 a day, three days of them wait, and nobody wins by never sleeping.
-- The reviewer saw that easy monsters would have counted in full, and that gold passed on in the middle of a week when a good hunter left. Both are mended.
-- Gold is all it gives. A prize in silver or power would make the strongest guild stronger.
-- Played by scripts with a faked clock: 11 kills by one hero in the last half minute of a Sunday, the news and the gold at midnight, the same gold after a restart on Wednesday, none a week later. The names and the GuildDirector's table were seen with stand-in art.
-- With few players on the server one guild may win every week. That is not measured.
-
-## 2026-12-29: 700,000 senseless orders
-
-- Eight heroes sent the server random orders of every kind for 40 seconds, in the market, by the smith, by the GuildDirector and at the booths, in nine runs: ids of things and heroes near them mixed with numbers that mean nothing. The server never stopped. No silver, meteor or dragon ball came from nothing: at the booths the end sum was the first one less the warehouse tabs they bought.
-- Read on the way: a divorce took its three meteors even when they lay in the hero's own open booth, and the buyer clicked on nothing. Now the stone waits until the booth is closed.
-- Random orders seldom finish a trade: six or so did. What two clever people do on purpose this doesn't show, nor fights and the tower.
-
-## 2026-12-29: The trader calls out, and the market sells what heals
-
-- The CaravanTrader's goods are new each day, but who walked past could not know. Now, once a minute, he calls "Today: MiaoRobe! Come and see." with the finest piece of the day over his head. Below level 50, where few can save 100,000 silver, he is silent.
-- The Pharmacist in the market sold the two weakest potions, 70 and 100 life, to heroes with thousands of silver in hand. Now he sells Ginseng, Vanilla and LifePotion.
-- The page said that a LifePotion makes all others needless. That was wrong: a hero of level 50 has some 1,000 life, and Ginseng heals it whole for 360 where the LifePotion costs 1,000. The page has the table now, and no price changed.
-- The call was seen in Turkish, with stand-in art.
-
-## 2026-12-29: Guilds
-
-- Friends are the first reason to come back to a game of this kind, and here they had no name to be friends under. Now a hero of level 40 founds a guild with the GuildDirector in Twin City for 500,000 silver. Its name stands over 30 heads at most, it talks in its own channel, and the Contacts window shows who is on.
-- Any member invites, so that a guild grows without its leader. Only the leader puts others out, and the lead goes to who has been in it longest. No ranks, funds or levels: they would be work before there is a reason for them.
-- It gives nothing in a fight, only that guildmates are spared where teammates are.
-- Played by three scripted heroes: bad and taken names refused without a cost, a no and a yes, an answer to a question nobody asked, the channel, a put-out member who was away, the lead passed on, the name free again after the last left, and all of it after a restart. In the team's fighting mode a stranger was struck and a guildmate not.
-- The reviewer saw that an invitation never ran out and blocked the next, and that a name with a Cyrillic letter could pass for another guild's. Both are mended, one may ask several friends at once, and who asks hears the answer.
-- Seen in the cloud with stand-in art: the names over heads, the list, the button to invite and the channel in the chat's menu, which the game's own window file doesn't know.
-- Nobody has been in one with real people, and the GuildDirector's look was not seen.
-
-## 2026-12-29: The last thing one sees is tomorrow
-
-- Whoever never opened the Quest window left without knowing what waits. Now it stands under "What would you like to do now?": the paid kills, "Tower floors 41 to 43", and what tomorrow's lesson asks. A hero below level 40 sees its next rank and what opens at 40. It names things to look forward to, not what was missed today.
-- The arena's row counts a team's wins too, for they pay honor of their own. "Go" is gone from the thieves' row while the hero is in the cave with one.
-- No sign marks a finished day: with six things in it few finish all, and each row has its tick.
-- This time the windows were seen. The client drew them in the cloud with empty models and grey buttons in place of the art, but true words and widths: the Quest window, the smith, the CaravanTrader with a tip and the question before buying, the ArenaGuard's looks and the goodbye, in English and Turkish. The smith's lines broke in two and are shorter now. So are the honor's.
-- What the art looks like around them nobody saw.
-
-## 2026-12-29: A lesson a day
-
-- Subclasses grew by themselves, 1,000 points with each level, and stopped for good at the last one. Now levels give none. From level 70 a hero learns a lesson a day for 500 points: 3 kills in 5 seconds; 15 kills without a marked blow that hits; 15 without a healing potion; or 5 messengers. Each comes back every fourth day, and three wait.
-- It costs no time beside the hunt but changes how one hunts: for an evening the potion is forbidden, or the messenger is the one to run for.
-- By experience a hero had about 600 points a day at level 70 and 270 near 140 before. Until about level 86 the lessons are slower, then faster, and they never end. Points already earned stay.
-- The reviewer saw that friends would race for the last blow, as they once did for meteors: now a kill teaches all who fight beside each other.
-- The masters explain the day's lesson, and the Quest window and the Sub-classes window show it with the kills made.
-- Played by scripts against hill monsters at level 72, on four faked days: a sip at 4 kills and four hits by messengers' lightning each sent the count back, and three of the lessons were learned in 11 to 64 seconds with a weapon far too strong. The fourth stood at 4 of 5 messengers when time was up.
-- Nobody has learned one as a player should: in shop gear, with six keys. Nobody saw the sixth row of the window.
-
 ## Older
 
+- 2026-12-29: An assassin's knives and a monk's Oblivion and TripleAttack are weaker: both cleared camps faster than all others.
+- 2026-12-29: The tree near the archer sells life and attack in place of most accuracy.
+- 2026-12-29: The tree near the monk sells life and attack in place of healing, and beads strike harder.
+- 2026-12-29: Between heroes a skill heals and shields oneself a third as much, a friend half as much.
+- 2026-12-29: A hero loses to one other at most a quarter of its life at once in full; the rest of a burst counts a third.
+- 2026-12-29: Recalled knives cut the same enemy again for only a third.
+- 2026-12-29: Dodge lets monsters' plain blows miss too, 60% at most.
+- 2026-12-29: Every aide and elite has the trick of its kind.
+- 2026-12-29: Monsters above level 46 have 1.1 to 1.8 times the life, as heroes' blows grow.
+- 2026-12-29: The website's rankings list guilds by the week's kills, and a hero's page names its guild.
+- 2026-12-29: No hero or guild can be named like the team or a keeper.
+- 2026-12-29: The smith waits for level 50, and young heroes hear of the saddle bandits.
+- 2026-12-29: The question before leaving names the next monster, rank and what opens next.
+- 2026-12-29: The guild that hunts the most in a week wears its name in gold for the next.
+- 2026-12-29: Random orders of two hostile clients in towns and at booths found one fault: a divorce could take meteors out of an open booth.
+- 2026-12-29: The trader calls out the day's finest piece, and the market sells potions that heal.
+- 2026-12-29: Heroes found guilds at the GuildDirector, invite friends, talk in a channel of their own and see who is on.
+- 2026-12-29: The question before leaving says what waits tomorrow.
+- 2026-12-29: From level 70 a lesson a day gives 500 study points for the subclasses; levels give none.
 - 2026-12-29: ArtisanWind in the market works a meteor a day into worn gear and raises it to the hero's level for silver; what he touches is bound.
 - 2026-12-29: A hero that another kills drops 10 to 30% of the silver it carries, from level 40; for ten minutes after it loses nothing more.
 - 2026-12-29: Honor is paid with each of a day's first five wins, 1,000 to 3,000 by arena points, and buys 13 looks from the ArenaGuard.

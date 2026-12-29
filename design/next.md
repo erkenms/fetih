@@ -4,6 +4,8 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 ## For the owner
 
+- Fight a boss with a friend, and climb to floor 41 if you can: scripts say both are fair, and nobody has seen them. Does the fire under a fallen enemy read as its own? Does it feel right that a boss's life grows when a friend joins?
+- Play a taoist at 40 and at 70. Everything she casts is now a share of her magic attack: does a better sword feel like one?
 - Look at the new people and their goods with the real art: the CaravanTrader (market, 195 180), ArtisanWind (market, 259 227), the GuildDirector (Twin City, 284 271), the arena's 13 looks, and the smith's and Quest windows. Agents saw them with grey stand-ins only.
 - Found a guild with a friend. Is it easy to find how to invite? And is 10% of the silver you carry a fair price for being killed?
 - When the game is published, look once for heroes that have a name like the team's already: they keep it.
@@ -19,14 +21,13 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 - New rooms from floor 41 on: 41 to 50 still stand on the blue ice of 31 to 40, for they were made where nobody could see the maps. The violet crypts (3 and 4) and the dark red ones (5 and 6) are free. Look at the burning too: is it plain that it comes from the body?
 - One new rule for floors 51 to 60: no jumps, or a floor that burns from the rim.
 - Floor 40 is hardest for the warrior and the water taoist: their scripts need 25 to 37 seconds now, and floor 50 takes them 52 to 58. Can a person?
-- An archer in the air is not reached by who fights at arm's length. See whether she can win floors so.
 
 ## 2. The skills: what is left (creative) [skills-rest]
 
 All classes have their six keys. Left:
 
 - The pirate's Q on an enemy within 2 paces is a thrust of the rapier: the same damage and chain, but it looks and sounds like steel (`classes/pirate.md`).
-- The assassin and the warrior win most duels of scripts (`systems/fighting.md`). Change such a thing against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
+- The assassin wins most duels of scripts (`systems/fighting.md`). Change such a thing against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
 - Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew.
 
 ## 3. The other grounds (creative, one agent for each map) [grounds-MAP]
@@ -57,11 +58,13 @@ Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them
 
 A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 102 were played with trojan, archer and fire taoist, one to three times each: with their skills all live through 35 seconds, except a fire taoist of 42 at the fire spirits, who fell twice of two. The archer ends nearly dead at 62 and 77. 
 
-Duels are measured too (`systems/fighting.md`). Left there: the assassin wins most, 67 to 73%, the ninja and the trojan least, 33 to 55%; at level 40 fire wins 22%. Hercules, DragonWhirl and BloodDebt win a scripted trojan nothing in a duel: see whether they do for a person.
+Duels are measured too (`systems/fighting.md`). Left there: the assassin wins most, 67 to 73%; at level 40 fire wins 22% and an archer 81%. Hercules, DragonWhirl and BloodDebt win a scripted trojan nothing in a duel: see whether they do for a person.
 
 Every class from level 47 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute: trojan 52-54, pirate, monk and ninja 39-44, assassin 34-38, warrior 30-32, fire taoist 28-34, water taoist 26-30, archer 24-31. The archer's fan only meets what stands before her, and scripts stand amid monsters: let a person line them up first.
 
 Every class was played alone against 36 bosses and kings of its level (`systems/monsters.md`), by scripts that see late as a person does: they won 319 of 324. An archer needs 44 seconds for one, a warrior 47 and a water taoist 51, a monk 18.
+
+Three pieces of level 100 in `items.toml`, phoenix_dress among them, have several times the defense of any other. Nobody sells or drops them; mend them before anybody does.
 
 ## 8. Pages before work (creative) [pages-TOPIC]
 

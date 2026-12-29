@@ -64,6 +64,6 @@ This is the best thing we have. Aimed skills, jumps and dashes stay the heart, a
 
 ## Weak
 
-- Of two scripts that meet at 8 paces, each with its points spent well, assassin and warrior win 59 to 81% of their duels with the eight others at levels 40, 70 and 120, fire taoist and archer 36 to 61%, all others 14 to 53% (a monk 62% at 120, a water taoist 89% at 40, 50% at 70 and 11% at 120). An archer falls to an assassin, a fire taoist or a pirate in 5 to 11 seconds. A script does not keep its distance as a person would, so watch people before you change more.
+- Of two scripts that meet at 8 paces, each with its points spent well, an assassin wins 67 to 73% of the duels with the eight others at levels 40, 70 and 120, warrior 47 to 52%, pirate 36 to 59%, trojan 34 to 55%, monk 33 to 52%, ninja 33 to 44%. Archer (81, 50 and 39%) fades with the levels, fire (22, 55 and 62%) and water taoist (36, 42 and 75%) grow. A script does not keep its distance as a person would, so watch people before you change more.
 
 The formulas and numbers here were only somewhere to start. Nobody has found out whether they are right.

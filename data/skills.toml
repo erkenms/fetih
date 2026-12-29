@@ -3,7 +3,7 @@
 # `type` is the client's magic type, which its art is still found by; `tree.toml` says where a
 # hero learns it. A `{field}` in its tip (`lang/*/skills.toml`) takes the number of the skill's
 # level: mana, power, share (% of a normal blow), bonus (share - 100), monsters (% of a blow on
-# a monster), close (% of a blow up close), distance, range, percent (a chance), secs, times,
+# a monster), close (% of a blow up close, or what a friend gets), distance, range, percent (a chance), secs, times,
 # cool (seconds).
 #
 # `key` is the key that casts it (q, w, e, r, d or f); a skill with none works by itself or has its
@@ -14,7 +14,7 @@
 # `weapon` (what it needs held, by item number / 1000, several packed in one), `represent`
 # (how it's thrown), `shake` (for a skill that shakes the view, ms from the cast: [when it
 # starts up, when it drops from the top, when it's at rest]) and its `levels`. Then a number, or
-# one for each level: mana, power (from 30000 on, 30000 + a share of a normal blow), monsters, close,
+# one for each level: mana, power (a spell's share of the magic attack; from 30000 on, 30000 + a share of a normal blow), monsters, close,
 # distance, range, percent, secs, times, and its timing in milliseconds: cooldown, intone, trace
 # (what flies: [speed, acceleration]), trace_delay, target_delay, wound_delay, lead. A number
 # left out is 0; `{ base = B, step = S }` is B at the first level and S more at each next.
@@ -757,6 +757,7 @@ weapon = 601511616
 represent = 1
 levels = 5
 power = { base = 30016, step = 3 }
+monsters = { base = 12, step = 2 }
 percent = 100
 cooldown = 500
 wound_delay = 300
@@ -1124,6 +1125,7 @@ represent = 1
 levels = 5
 mana = { base = 30, step = 8 }
 power = { base = 220, step = 10 }
+monsters = 170
 distance = { base = 7, step = 1 }
 range = 5
 percent = 100

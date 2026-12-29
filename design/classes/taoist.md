@@ -8,14 +8,14 @@ Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others a
 
 - The only class whose skills cost much mana. The young have 3 times the mana of others, fire and water 5 to 8 times, more with each rank.
 - Spells hit where they are aimed and nobody dodges them by chance; only magic defense helps.
-- **Every number of hers is a share of her magic attack**, what she hurts, heals and shields. So a better sword, a robe or a point in the tree is worth as much to her as to the others, and nothing she casts grows old.
+- **Every number of hers is a share of her magic attack**, what she hurts, heals and shields. So a better sword, a robe or a point in the tree is worth as much to her as to the others, and nothing she casts grows old. A wand gives a little less magic attack than a backsword, for its blows are harder.
 
 ## Skills of both
 
 | Key | Skill | What it does | Wait |
 |---|---|---|---|
 | Q | Thunder | Strike an enemy up to 9-14 paces away. 135-171% of her magic attack, 280% of that against monsters, and one that dies by it gives back 10% of her mana. | 2-1.55 s |
-| W | Pervade | Strike all enemies within 5 paces of a spot. 220-260%. | 5-4 s |
+| W | Pervade | Strike all enemies within 5 paces of a spot. 220-260%, 170% of that against monsters. | 5-4 s |
 | E | Invisibility | Enemies can't see or strike you for 3-7 seconds. Attacking or casting ends it. | 25-19 s |
 
 Both paths leave Pervade and Invisibility behind: at the promotion their points come back at once.

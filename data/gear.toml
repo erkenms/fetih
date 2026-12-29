@@ -93,6 +93,7 @@ spread = 25
 reach = 3
 attack = 38
 spread = 25
+magic_attack = 26
 [kinds.scythe]
 reach = 4
 attack = 38

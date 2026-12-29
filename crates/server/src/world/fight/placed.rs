@@ -209,7 +209,7 @@ impl World {
             let Some(by) = self.players.get(&rain.by) else {
                 continue;
             };
-            let (team, heal) = (by.team, by.magic(rank.power));
+            let (team, heal) = (by.team, by.stats().magic(rank.power));
             for (&id, p) in &self.players {
                 let ours = id == rain.by || team.is_some() && p.team == team;
                 if ours

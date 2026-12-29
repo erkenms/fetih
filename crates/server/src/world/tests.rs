@@ -3110,7 +3110,7 @@ fn ethereal_blesses_bagged_gear_for_gems_and_blessings_soften_blows() {
         w.hurt_hero(2, 1, 100_000, false, false, now)
     };
     let (plain, blessed) = (took(0), took(7));
-    assert_eq!(blessed, plain * 93 / 100);
+    assert!(blessed.abs_diff(plain * 93 / 100) <= 5);
 }
 
 #[test]

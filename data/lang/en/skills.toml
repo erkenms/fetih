@@ -303,7 +303,7 @@ about = "A sword of light strikes an enemy up to {distance} paces away. M-Attack
 
 [pervade]
 name = "Pervade"
-about = "Strike all enemies within {range} paces of a spot. M-Attack: {power}%."
+about = "Strike all enemies within {range} paces of a spot. M-Attack: {power}%, and {monsters}% of that against monsters."
 
 [azure_shield]
 name = "AzureShield"

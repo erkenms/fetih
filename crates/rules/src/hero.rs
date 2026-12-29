@@ -104,6 +104,13 @@ pub struct Stats {
     pub dodge: u32,
 }
 
+impl Stats {
+    /// So many percent of the magic attack: what a spell hurts, heals or shields.
+    pub fn magic(&self, percent: u32) -> u32 {
+        (u64::from(self.magic_attack) * u64::from(percent) / 100).max(1) as u32
+    }
+}
+
 /// What `subclasses` and `tree` give a hero wearing `worn`.
 pub fn gifts<'a>(
     subclasses: &Subclasses,
