@@ -9,7 +9,9 @@ use rodio::{Decoder, DeviceSinkBuilder, MixerDeviceSink, Player, Source};
 use tq::Vfs;
 
 const CLICK: &str = "sound/btnclick.wav";
-const MUSIC_VOL: f32 = 0.5;
+const TITLE_TRACK: &str = "sound/music.mp3";
+/// Integrated loudness (EBU R 128) of music at full slider, 8 dB under the effects ceiling.
+const MUSIC_LOUD: f32 = -23.0;
 const FADE_S: f64 = 5.0;
 /// In LUFS over a sound's loudest 400 ms, as `loudness` has it: no effect is louder.
 const LOUDEST: f32 = -15.0;
@@ -32,6 +34,7 @@ enum Track {
     Playing {
         start: f64,
         duration: f64,
+        scale: f32,
         /// `None` while playing `intro`, `Some(i)` for `tracks[i]`.
         index: Option<usize>,
     },
@@ -41,8 +44,26 @@ enum Track {
     },
 }
 
-/// The title's music, `selectCharacter.ini`'s 40.
-const TITLE_VOL: f32 = 0.4;
+/// Gain that brings a whole music piece to `MUSIC_LOUD` using its measured integrated LUFS
+/// (EBU R 128), so every map and the title play at one level while soft openings stay soft.
+fn music_scale(path: &str) -> f32 {
+    let lufs = match path.to_ascii_lowercase().as_str() {
+        "sound/music.mp3" => -12.6,
+        "sound/weddingmarch.mp3" => -13.8,
+        "sound/music03.mp3" => -14.8,
+        "sound/land-loop.mp3" => -16.1,
+        "sound/jianan.mp3" => -16.5,
+        "sound/mountain.mp3" => -17.1,
+        "sound/shore.mp3" => -17.3,
+        "sound/deadorhealth.mp3" => -17.6,
+        "sound/centralplains.mp3" => -18.1,
+        "sound/snow.mp3" => -19.0,
+        "sound/desert.mp3" => -19.7,
+        "sound/bigmap.mp3" => -20.6,
+        _ => -17.0,
+    };
+    gain_of(MUSIC_LOUD - lufs)
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Strike {
@@ -182,7 +203,7 @@ impl Sound {
     pub fn title(vfs: &Vfs) -> Self {
         let mut sound = Self::load(vfs, data::get().home().map, false);
         sound.levels(&Preferences::load());
-        sound.music = sound.looped(vfs, "sound/music.mp3", TITLE_VOL * sound.music_gain);
+        sound.music = sound.looped(vfs, TITLE_TRACK, music_scale(TITLE_TRACK) * sound.music_gain);
         sound
     }
 
@@ -206,9 +227,18 @@ impl Sound {
         for player in &self.playing {
             player.set_volume(self.effects_gain);
         }
-        // The title's; an area's goes by `update`.
-        if let Some(player) = self.music.as_ref().filter(|_| self.track.is_none()) {
-            player.set_volume(TITLE_VOL * self.music_gain);
+        if self.effects_gain == 0.0
+            && let Some((_, player)) = &self.wind
+        {
+            player.set_volume(0.0);
+        }
+        // The title's; an area's goes by `update` (mute immediately if silenced while away).
+        if let Some(player) = &self.music {
+            match self.track {
+                None => player.set_volume(music_scale(TITLE_TRACK) * self.music_gain),
+                Some(_) if self.music_gain == 0.0 => player.set_volume(0.0),
+                _ => {}
+            }
         }
     }
 
@@ -430,6 +460,7 @@ impl Sound {
             Some(Track::Playing {
                 start,
                 duration,
+                scale,
                 index,
             }) => {
                 let elapsed = (now_s - start).max(0.0);
@@ -444,7 +475,7 @@ impl Sound {
                 } else if let Some(player) = &self.music {
                     let fade_in = (elapsed / FADE_S).clamp(0.0, 1.0);
                     let fade_out = ((duration - elapsed) / FADE_S).clamp(0.0, 1.0);
-                    player.set_volume(self.music_gain * MUSIC_VOL * fade_in.min(fade_out) as f32);
+                    player.set_volume(self.music_gain * scale * fade_in.min(fade_out) as f32);
                 }
             }
             Some(Track::Waiting { until, next }) if now_s >= until => {
@@ -491,6 +522,7 @@ impl Sound {
         self.track = Some(Track::Playing {
             start,
             duration,
+            scale: music_scale(path),
             index,
         });
     }

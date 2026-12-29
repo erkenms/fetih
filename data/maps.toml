@@ -16,7 +16,6 @@ art = "nhouse04"
 peaceful = true
 
 [[training_hall.music]]
-areas = [[[8, 8], [117, 117]]]
 tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
@@ -34,19 +33,7 @@ exits = [
 ]
 
 [[desert_city.music]]
-areas = [[[451, 561], [977, 982]]]
-tracks = [
-    { track = "Desert", duration = 70 },
-    { track = "Desert", duration = 92 },
-]
-delay = 5
-
-[[desert_city.music]]
-areas = [[[114, 0], [1009, 549]]]
-tracks = [
-    { track = "Desert", duration = 70 },
-    { track = "Desert", duration = 78 },
-]
+tracks = [{ track = "Desert", duration = 78 }]
 delay = 5
 
 [[desert_city.titles]]
@@ -72,12 +59,7 @@ exits = [
 ]
 
 [[mystic_castle.music]]
-areas = [[[0, 0], [899, 899]]]
-tracks = [
-    { track = "Desert", duration = 60 },
-    { track = "Desert", duration = 70 },
-    { track = "Desert", duration = 83 },
-]
+tracks = [{ track = "Desert", duration = 78 }]
 delay = 5
 
 [[mystic_castle.titles]]
@@ -117,20 +99,6 @@ tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
 [[twin_city.music]]
-areas = [
-    [[406, 455], [745, 571]],
-    [[345, 210], [529, 452]],
-]
-tracks = [{ track = "Shore", duration = 67 }]
-delay = 5
-
-[[twin_city.music]]
-areas = [[[425, 650], [591, 949]]]
-tracks = [{ track = "Shore", duration = 92 }]
-delay = 5
-
-[[twin_city.music]]
-areas = [[[96, 277], [342, 756]]]
 tracks = [{ track = "Shore", duration = 78 }]
 delay = 5
 
@@ -162,7 +130,6 @@ exits = [
 ]
 
 [[job_center.music]]
-areas = [[[34, 36], [69, 68]]]
 tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
@@ -175,7 +142,6 @@ exits = [
 ]
 
 [[subclass_center.music]]
-areas = [[[34, 36], [69, 68]]]
 tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
@@ -183,7 +149,6 @@ delay = 5
 art = "arena"
 
 [[arena.music]]
-areas = [[[29, 32], [69, 68]]]
 tracks = [{ track = "Snow", duration = 83 }]
 delay = 5
 
@@ -195,7 +160,6 @@ exits = [
 ]
 
 [[stable.music]]
-areas = [[[0, 0], [49, 49]]]
 tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
@@ -203,7 +167,6 @@ delay = 5
 art = "smith"
 
 [[smithy.music]]
-areas = [[[8, 5], [31, 36]]]
 tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
@@ -212,7 +175,6 @@ art = "grocery"
 peaceful = true
 
 [[grocery.music]]
-areas = [[[6, 8], [32, 32]]]
 tracks = [{ track = "Centralplains", duration = 67 }]
 delay = 5
 
@@ -220,7 +182,6 @@ delay = 5
 art = "newbie"
 
 [[birth_village.music]]
-areas = [[[2, 3], [127, 122]]]
 tracks = [{ track = "Land-loop", duration = 67 }]
 delay = 5
 
@@ -245,27 +206,7 @@ exits = [
 ]
 
 [[phoenix_castle.music]]
-areas = [[[288, 80], [555, 149]]]
-tracks = [
-    { track = "Snow", duration = 67 },
-    { track = "Snow", duration = 83 },
-]
-delay = 5
-
-[[phoenix_castle.music]]
-areas = [[[116, 228], [634, 939]]]
-tracks = [
-    { track = "Snow", duration = 92 },
-    { track = "Snow", duration = 78 },
-]
-delay = 5
-
-[[phoenix_castle.music]]
-areas = [[[651, 296], [899, 625]]]
-tracks = [
-    { track = "Snow", duration = 78 },
-    { track = "Snow", duration = 92 },
-]
+tracks = [{ track = "Snow", duration = 83 }]
 delay = 5
 
 [[phoenix_castle.titles]]
@@ -287,7 +228,6 @@ exits = [
 ]
 
 [[tiger_cave.music]]
-areas = [[[11, 10], [93, 91]]]
 tracks = [{ track = "DeadorHealth", duration = 83 }]
 delay = 5
 
@@ -298,7 +238,6 @@ place = "tiger_cave"
 art = "dragon"
 
 [[dragon_cave.music]]
-areas = [[[12, 14], [163, 153]]]
 tracks = [{ track = "Mountain", duration = 92 }]
 delay = 5
 
@@ -315,32 +254,7 @@ exits = [
 ]
 
 [[bird_island.music]]
-areas = [[[600, 509], [984, 978]]]
-tracks = [
-    { track = "BigMap", duration = 83 },
-    { track = "BigMap", duration = 67 },
-]
-delay = 5
-
-[[bird_island.music]]
-areas = [[[25, 280], [593, 599]]]
-tracks = [
-    { track = "BigMap", duration = 92 },
-    { track = "BigMap", duration = 78 },
-]
-delay = 5
-
-[[bird_island.music]]
-areas = [[[248, 75], [381, 222]]]
-tracks = [
-    { track = "BigMap", duration = 83 },
-    { track = "BigMap", duration = 67 },
-]
-delay = 5
-
-[[bird_island.music]]
-areas = [[[164, 166], [235, 223]]]
-tracks = [{ track = "BigMap", duration = 67 }]
+tracks = [{ track = "BigMap", duration = 83 }]
 delay = 5
 
 [[bird_island.titles]]
@@ -354,7 +268,6 @@ place = "reed_island"
 art = "qiling"
 
 [[kylin_cave.music]]
-areas = [[[3, 7], [93, 92]]]
 tracks = [{ track = "Desert", duration = 60 }]
 delay = 5
 
@@ -371,35 +284,7 @@ exits = [
 ]
 
 [[ape_city.music]]
-areas = [[[74, 445], [503, 719]]]
-tracks = [
-    { track = "Mountain", duration = 60 },
-    { track = "Mountain", duration = 78 },
-]
-delay = 5
-
-[[ape_city.music]]
-areas = [[[64, 45], [352, 351]]]
-tracks = [
-    { track = "Mountain", duration = 92 },
-    { track = "Mountain", duration = 60 },
-]
-delay = 5
-
-[[ape_city.music]]
-areas = [[[402, 36], [871, 455]]]
-tracks = [
-    { track = "Mountain", duration = 60 },
-    { track = "Mountain", duration = 92 },
-]
-delay = 5
-
-[[ape_city.music]]
-areas = [[[536, 496], [929, 821]]]
-tracks = [
-    { track = "Mountain", duration = 78 },
-    { track = "Mountain", duration = 60 },
-]
+tracks = [{ track = "Mountain", duration = 78 }]
 delay = 5
 
 [[ape_city.titles]]
@@ -413,7 +298,6 @@ place = "love_canyon"
 art = "mine"
 
 [[mine.music]]
-areas = [[[9, 4], [85, 83]]]
 tracks = [{ track = "Snow", duration = 92 }]
 delay = 5
 
@@ -422,11 +306,7 @@ art = "street"
 peaceful = true
 
 [[market.music]]
-areas = [[[5, 6], [1004, 1005]]]
-tracks = [
-    { track = "Jianan", duration = 67 },
-    { track = "Jianan", duration = 83 },
-]
+tracks = [{ track = "Jianan", duration = 83 }]
 delay = 5
 
 [[market.titles]]
@@ -435,74 +315,161 @@ place = "market"
 [star_land]
 art = "star"
 
+[[star_land.music]]
+tracks = [{ track = "Shore", duration = 78 }]
+delay = 5
+
 [small_house]
 art = "house01"
+
+[[small_house.music]]
+tracks = [{ track = "Jianan", duration = 83 }]
+delay = 5
 
 [big_house]
 art = "house03"
 
+[[big_house.music]]
+tracks = [{ track = "Jianan", duration = 83 }]
+delay = 5
+
 [glacier]
 art = "jokul01"
+
+[[glacier.music]]
+tracks = [{ track = "Snow", duration = 83 }]
+delay = 5
 
 [ice_crypt_1]
 art = "icecrypt-lev1"
 
+[[ice_crypt_1.music]]
+tracks = [{ track = "Snow", duration = 83 }]
+delay = 5
+
 [ice_crypt_2]
 art = "icecrypt-lev2"
+
+[[ice_crypt_2.music]]
+tracks = [{ track = "Snow", duration = 83 }]
+delay = 5
 
 [ice_crypt_3]
 art = "icecrypt-lev3"
 
+[[ice_crypt_3.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
+
 [ice_crypt_4]
 art = "icecrypt-lev4"
+
+[[ice_crypt_4.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
 
 [ice_crypt_5]
 art = "icecrypt-lev5"
 
+[[ice_crypt_5.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
+
 [ice_crypt_6]
 art = "icecrypt-lev6"
+
+[[ice_crypt_6.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
 
 [flower_garden]
 art = "flower"
 
+[[flower_garden.music]]
+tracks = [{ track = "Jianan", duration = 83 }]
+delay = 5
+
 [maze_1]
 art = "maze01"
+
+[[maze_1.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
 
 [maze_2]
 art = "maze02"
 
+[[maze_2.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
+
 [maze_3]
 art = "maze03"
+
+[[maze_3.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
 
 [maze_4]
 art = "maze04"
 
+[[maze_4.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
+
 [maze_5]
 art = "maze05"
+
+[[maze_5.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
 
 [maze_6]
 art = "maze06"
 
+[[maze_6.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
+
 [maze_7]
 art = "maze07"
+
+[[maze_7.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
 
 [maze_8]
 art = "maze08"
 
+[[maze_8.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
+
 [maze_9]
 art = "maze09"
+
+[[maze_9.music]]
+tracks = [{ track = "DeadorHealth", duration = 83 }]
+delay = 5
 
 [mansion]
 art = "nhouse03"
 
+[[mansion.music]]
+tracks = [{ track = "Jianan", duration = 83 }]
+delay = 5
+
 [family_hall]
 art = "family"
+
+[[family_hall.music]]
+tracks = [{ track = "Jianan", duration = 83 }]
+delay = 5
 
 [jail]
 art = "prison"
 revive = { map = "jail", at = [29, 72] }
 
 [[jail.music]]
-areas = [[[5, 4], [164, 163]]]
 tracks = [{ track = "BigMap", duration = 60 }]
 delay = 5

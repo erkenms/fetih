@@ -42,10 +42,9 @@ The trojan is twice as quick in a camp as the archer and three times as quick as
 
 ## 5. What a player waits for, and hears (creative) [waits-sounds]
 
-Arrivals are short and effects have one ceiling (`systems/sounds.md`). Left:
+Arrivals are short, effects have one ceiling, and every map's music is leveled across its whole piece (`systems/sounds.md`). Left:
 
 - Play an ordinary evening and note each moment in which the player can only wait. Then mend them all by one thought, not one by one.
-- The music: its recordings differ by 20 decibels in their first seconds. Measure whole pieces before you change them, for some begin softly on purpose. Several maps (`ape_city`, `twin_city`, `phoenix_castle`, `bird_island`, `job_center`, `subclass_center`) also lack a map-wide music fallback, leaving portal landings and some keepers silent.
 - Which few moments deserve to be louder than all others?
 
 ## 6. The first evenings' tomorrow (creative) [day]
@@ -103,7 +102,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Steeds | 2026-12-28 |
 | Windows, buttons and keys | 2026-12-28, skill bindings and shop wheel |
 | Arrivals and effects | 2026-12-28, arrivals only |
-| Sounds and music | 2026-12-28, loudness of effects |
+| Sounds and music | 2026-12-29, map music coverage and whole-piece leveling |
 | Words, in English and Turkish | 2026-12-28, open shop tabs |
 | Quests, and what to do tomorrow | 2026-12-29, the goodbye and the first evenings |
 | What a bot or a cheat could do | 2026-12-29, random orders in towns and at booths |

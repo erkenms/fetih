@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Music on every map, leveled across whole pieces
+
+Twenty maps had boxed music areas that left 36 portals, landings and keepers (including every Job and Subclass master) in silence and restarted the same track mid-song whenever a hero crossed between rectangles; 22 maps — including all tower floors — had no music at all. Every map now carries a map-wide music fallback (with Twin City still separating its walls from its fields), tower mazes and burning crypts play `DeadorHealth` and blue ice crypts and the glacier play `Snow`. All twelve music pieces were measured across their full length with EBU R 128 and leveled to -23 LUFS at full slider (8 dB under the effects ceiling), preserving quiet openings while removing the 7 dB gap between the title, weddings and Bird Island.
+
+We audited every map, portal, landing, revive and keeper in `data/maps.toml` and verified live client entry into Twin City, Job Center, Ape City's portal and tower floors 1, 31 and 51. Headless runs have no audio device, so loudness was verified by EBU R 128 measurements rather than by ear.
+
 ## 2026-12-29: A pirate's Q thrusts with the rapier up close
 
 EagleEye now uses both of a pirate's weapons by distance: against an enemy within 2 paces while holding a rapier, Q is an immediate thrust of the rapier with steel animation, effects (`Rab_Est_att` and `Rab_Est_acc`) and sound (`WildSword.wav`), with the same damage and Black Spot reset. Farther away — or at a PowderKeg when holding a pistol — it fires the pistol as before. A pirate holding only a rapier can now cast Q too, walking up to 2 paces to thrust. Tooltips are updated in English and Turkish, and peers see the same close thrust.
@@ -50,12 +56,9 @@ A scripted GM entered all ten floors and saw red enemy marks from every entrance
 
 At level 15 the goodbye pointed straight to level 40 even if the first rank was still waiting. It now puts a ready promotion and its five points first. A scripted trojan saw level 15 at 14, the offer at 15 in both languages, then level 40 after taking the rank. At 40 the offer returned. At 70 it appeared only with an emerald. We did not play the other classes.
 
-## 2026-12-29: The team bonus
-
-Joining sounded like a promise of extra experience on every kill, even for a hero standing by. The message now gives the most this team can earn and includes healers. Two scripted heroes saw 10% when they teamed up in English and Turkish. We checked the message only. Rewards are unchanged.
-
 ## Older
 
+- 2026-12-29: The team bonus message gives the most this team can earn and includes healers.
 - 2026-12-29: TowerKeeper counts only remaining built floors, agreeing with the Quest window near the top.
 - 2026-12-29: Monk follow-up blows after a throw and ninja wounds after stepping through hit harder against heroes, while assassin's MortalWound hits less in PvP.
 - 2026-12-29: A taoist's spells, heals and shields now scale with her magic attack, wands gain magic attack, and tips show percents.

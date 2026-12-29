@@ -17,6 +17,25 @@ What a player hears, and what a scroll shows on landing in a city.
 
 What others cast is heard at a quarter of that. A new sound needs no number of its own, unless it should be quieter than the ceiling.
 
+**Music.** Every map plays through a map-wide fallback, with Twin City keeping its city walls (`music03` into `Centralplains`) distinct from its fields (`Shore`). Portals, landings, keepers, houses and every tower floor (mazes and burning crypts on `DeadorHealth`, blue ice and the glacier on `Snow`) now have music, and walking across a single-theme map no longer restarts the piece at old rectangle borders.
+
+Each of the twelve pieces is measured across its full length (EBU R 128) and leveled to -23 LUFS at a full music slider — 8 decibels under the effects ceiling — so quiet openings stay quiet while no map jumps out over another:
+
+| Piece | Used in | Whole piece (LUFS) | At old gain | Now |
+|---|---|---:|---:|---:|
+| `music` | Title and hero selection | -12.6 | -20.6 | -23.0 |
+| `WeddingMarch` | Weddings | -13.8 | -19.8 | -23.0 |
+| `music03` | Twin City intro | -14.8 | -20.8 | -23.0 |
+| `Land-loop` | Birth Village | -16.1 | -22.1 | -23.0 |
+| `Jianan` | Market, houses, garden | -16.5 | -22.5 | -23.0 |
+| `Mountain` | Ape City, Dragon Cave | -17.1 | -23.1 | -23.0 |
+| `Shore` | Twin City fields, Star Land | -17.3 | -23.3 | -23.0 |
+| `DeadorHealth` | Tiger Cave, mazes, burning crypts | -17.6 | -23.6 | -23.0 |
+| `Centralplains` | Twin City, halls | -18.1 | -24.1 | -23.0 |
+| `Snow` | Phoenix Castle, Arena, ice crypts, Glacier | -19.0 | -25.0 | -23.0 |
+| `Desert` | Desert City, Mystic Castle, Kylin Cave | -19.7 | -25.7 | -23.0 |
+| `BigMap` | Bird Island, Jail | -20.6 | -26.6 | -23.0 |
+
 **Arrivals.** A city scroll shows a flight; portals and guides do not. Each has one loud voice, within 2 decibels of the ceiling. The winds are recorded with a soft beginning, so they come in just before their loudest part. The hero can move all the while. When the last of it has passed, the city's name comes up, also after a flight within one map.
 
 | City | What passes | Voice | Ground lies open after |
@@ -35,5 +54,4 @@ What others cast is heard at a quarter of that. A new sound needs no number of i
 ## Weak
 
 - An ultimate is no louder than a main strike, for some classes even quieter.
-- The music's recordings differ too: in their first seconds Shore and the title are near -9, Twin City's fields -22 and Desert -30.
 - Nobody has listened to the whole of it yet; the numbers are measured, not heard.
