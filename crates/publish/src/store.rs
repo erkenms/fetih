@@ -68,7 +68,7 @@ impl Store {
     /// The bucket `name` at `R2_ENDPOINT`, with the token in `R2_KEY_ID` and `R2_SECRET`; or a
     /// folder, for a name with a `/`.
     pub fn open(name: &str) -> Result<Self> {
-        if name.contains('/') {
+        if name.contains('/') || name.contains(std::path::MAIN_SEPARATOR) {
             return Ok(Self::Folder(name.into()));
         }
         let var = |key: &str| std::env::var(key).with_context(|| format!("{key} isn't set"));
