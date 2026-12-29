@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: The last kill puts the fire out
+
+When the server was late it took all due blows out of the queue together. A kill could no longer cancel a fire in that handful. Blows now leave one at a time, in order, so a kill can still put out the fire before it hits.
+
+A scripted trojan cleared floor 41 twice. In the first run 11 deaths lit four circles. Deaths inside an existing fire need no new mark. With a 430 ms delay on the local server, the client received the final kill and the cancellation together. We did not reproduce the old timing fault or measure a crowded server.
+
 ## 2026-12-29: Where the fire began
 
 A circle alone could be any marked blow. A fallen enemy that lights the ground now bears one flame while its fire threatens the hero. On 41 a scripted trojan jumped clear and saw it on the ratling inside the ring. It was harder to read in the pack. We did not check the twins.
@@ -48,14 +54,9 @@ With nine wins saved and only floor 50 ahead, the keeper promised nine floors. H
 - Spells between heroes lose half at the end. Water wins 36, 42 and 75% of duels at 40, 70 and 120, fire 22, 55 and 62%, where fire won 59, 78 and 67. A water taoist with all points on healing heals a team about half as much again at level 120 as before: nobody has measured such a team.
 - Her tips say percents now, as the others' do. A client before this shows the old words, so client and server go out together.
 
-## 2026-12-29: A taoist's sword keeps up
-
-- A spell's power is a fixed number and only the magic attack of her gear grows, so while others kill more with every ten levels a taoist killed less: fire 28 plain monsters a minute at 47 and 22 at 100, water 25 and 18. A backsword's magic attack is now 32 where it was 20, and grows with its level like all gear.
-- By scripts of 47 to 120 fire kills 22 to 30 a minute and water 22 to 24; a boss lasts fire 49 seconds (60 before), water 73 (85).
-- Against heroes that would have been too much, so spells there lose two fifths at the end in place of a quarter. Fire wins 61, 59 and 36% of scripted duels at 40, 70 and 120 (69, 70 and 53% before), water 89, 50 and 11%.
-
 ## Older
 
+- 2026-12-29: A backsword’s magic attack now grows with its level so a taoist can keep up.
 - 2026-12-29: RapidFire and ScatterFire hit harder. Archers cleared a pack in 17 seconds and a boss in 51 in scripted play.
 - 2026-12-29: Warriors, ninjas, monks and pirates start with their own weapons so they can use their first skills at level 1. Older heroes keep their blades.
 - 2026-12-29: Bosses and kings gain 60% life and matching experience per extra teammate who strikes them and can mark any nearby attacker. Tower fights stay solo.

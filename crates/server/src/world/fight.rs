@@ -1041,7 +1041,9 @@ impl World {
     }
 
     pub(super) fn schedule(&mut self, at: f64, what: Pending) {
-        self.pending.push((at, what));
+        // Earliest last, with older blows first to land on a tie.
+        let i = self.pending.partition_point(|p| p.0 > at);
+        self.pending.insert(i, (at, what));
     }
 
     fn blow(&mut self, by: u32, share: u32, target: Target, now: f64) -> Roll {
@@ -4359,56 +4361,47 @@ impl World {
 
     /// How long until something is due to land.
     pub(super) fn next_blow(&self) -> Duration {
-        let due = self.pending.iter().map(|p| p.0).fold(f64::MAX, f64::min);
+        let due = self.pending.last().map_or(f64::MAX, |p| p.0);
         let wait = (due - self.now()).clamp(0.0, 1000.0);
         Duration::from_secs_f64(wait / 1000.0)
     }
 
     /// Lands what is due.
     pub(super) fn land_due(&mut self, now: f64) {
-        // A spell's pulses can be closer to each other than ticks are, so one may bring the next.
-        loop {
-            if !self.pending.iter().any(|p| p.0 <= now) {
-                break;
-            }
-            let mut due: Vec<_> = self.pending.extract_if(.., |p| p.0 <= now).collect();
-            if due.len() > 1 {
-                due.sort_by(|a, b| a.0.total_cmp(&b.0));
-            }
-            for (at, what) in due {
-                match what {
-                    Pending::Blow {
-                        by,
-                        target,
-                        damage,
-                        from,
-                        reach,
-                        knife,
-                    } => {
-                        self.land_blow(by, target, damage, from, reach, knife, false, now);
-                    }
-                    Pending::MonsterBlow { monster, target } => {
-                        self.land_monster_blow(monster, target, now)
-                    }
-                    Pending::Marked(m) => self.land_marked(m, at, now),
-                    Pending::King { king, map, cell } => self.king_comes(king, map, cell, now),
-                    Pending::Spell(spell) => self.land_spell(*spell, at, now),
-                    Pending::Throw(throw) => self.fly(throw, at, now),
-                    Pending::Crash {
-                        by,
-                        spell,
-                        thrown,
-                        into,
-                        damage,
-                    } => self.crash(by, spell, thrown, into, damage, now),
-                    Pending::Drag { by, target, to } => self.land_drag(by, target, to, now),
-                    Pending::Cast {
-                        by,
-                        skill,
-                        aim,
-                        from,
-                    } => self.cast(by, skill, aim, from),
+        // A blow can cancel another already due in the same tick.
+        while let Some((at, what)) = self.pending.pop_if(|p| p.0 <= now) {
+            match what {
+                Pending::Blow {
+                    by,
+                    target,
+                    damage,
+                    from,
+                    reach,
+                    knife,
+                } => {
+                    self.land_blow(by, target, damage, from, reach, knife, false, now);
                 }
+                Pending::MonsterBlow { monster, target } => {
+                    self.land_monster_blow(monster, target, now)
+                }
+                Pending::Marked(m) => self.land_marked(m, at, now),
+                Pending::King { king, map, cell } => self.king_comes(king, map, cell, now),
+                Pending::Spell(spell) => self.land_spell(*spell, at, now),
+                Pending::Throw(throw) => self.fly(throw, at, now),
+                Pending::Crash {
+                    by,
+                    spell,
+                    thrown,
+                    into,
+                    damage,
+                } => self.crash(by, spell, thrown, into, damage, now),
+                Pending::Drag { by, target, to } => self.land_drag(by, target, to, now),
+                Pending::Cast {
+                    by,
+                    skill,
+                    aim,
+                    from,
+                } => self.cast(by, skill, aim, from),
             }
         }
     }

@@ -6,6 +6,8 @@ What a hero does. For monsters, see `monsters.md`.
 
 **Keys.** Q is the main strike, W helps, E is a dash or a pull, R is the ultimate, D and F are one more each. The bar and its settings show these six slots. T is free to bind. Every skill has a cooldown; there is no stamina. A plain blow comes once a second. Jumps reach 16 cells and take 0.7 to 1.6 seconds, by their length. The server counts that time, so no script jumps faster than a player.
 
+When several blows are due together, the earliest lands first. For an exact tie the one scheduled first lands first. A kill or stun can still cancel a later blow even if the server has fallen behind.
+
 **A blow** (weapons and most skills):
 
 1. A random number between the hero's least and most attack, times the skill's percent.
