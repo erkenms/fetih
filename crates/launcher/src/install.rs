@@ -589,6 +589,13 @@ impl Home {
 
 /// Whether the file on disk is the one named.
 pub fn matches(path: &Path, file: &File) -> bool {
+    #[cfg(unix)]
+    if file.exec {
+        use std::os::unix::fs::PermissionsExt;
+        if !fs::metadata(path).is_ok_and(|m| m.permissions().mode() & 0o111 != 0) {
+            return false;
+        }
+    }
     let Ok(data) = fs::read(path) else {
         return false;
     };
