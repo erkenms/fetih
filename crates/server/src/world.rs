@@ -4081,6 +4081,10 @@ impl World {
                 f.guards = guards;
                 self.swing(conn, target, action, from);
             }
+            Up::ShootKeg(keg) => {
+                self.close_booth(conn);
+                self.shoot_keg(conn, keg);
+            }
             Up::Cast {
                 skill,
                 aim,

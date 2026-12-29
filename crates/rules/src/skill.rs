@@ -95,6 +95,8 @@ pub const WALL: u32 = 93;
 pub const OWN: u32 = 94;
 pub const SHADOW_STEP: u32 = 31010;
 pub const FLYING_KICK: u32 = 31011;
+/// Strikes harder the less life its target has left, and is ready again if that kills it.
+pub const DEATH_BLOW: u32 = 31021;
 pub const TUMBLE: u32 = 31012;
 pub const FLAME_STEP: u32 = 31013;
 const TORNADO: u32 = 1002;
@@ -129,6 +131,8 @@ pub const TIDE_PUSH: i32 = 4;
 pub const KEG_PUSH: i32 = 4;
 /// How near the caster's keg Gale Bomb throws enemies to it, not away, in cells.
 pub const KEG_PULL: i32 = 10;
+/// From one keg of a chain to the next.
+pub const FUSE_MS: f64 = 250.0;
 /// How near a keg a shot must land to set it off, in cells.
 pub const KEG_REACH: i32 = 1;
 /// How far ahead of its warrior the middle of a Shield Wall stands, and how far to either side it
@@ -190,7 +194,6 @@ pub const BLOODY_SCYTHE: u32 = 11170;
 pub const INVISIBILITY: u32 = 1075;
 pub const SUPERMAN: u32 = 1025;
 pub const SCENT_SWORD: u32 = 1046;
-pub const CYCLONE: u32 = 1110;
 pub const SUPER_CYCLONE: u32 = 11970;
 /// FatalCross, TwilightDance and MortalStrike, SuperCyclone's own.
 const CROSS_SABERS: [u32; 3] = [11980, 12070, 11990];

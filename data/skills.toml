@@ -64,17 +64,17 @@ percent = 100
 trace_delay = 231
 cooldown = { base = 3500, step = -250 }
 
-[cyclone]
-type = 1110
-market = true
+[death_blow]
+type = 31021
 key = "w"
-sort = 6
-target = 2
+sort = 91
+target = 0
 represent = 1
 levels = 5
+power = { base = 30120, step = 15 }
+distance = [5, 5, 6, 6, 7]
 percent = 100
-secs = { base = 6, step = 1 }
-cooldown = { base = 26000, step = -1500 }
+cooldown = { base = 10000, step = -500 }
 
 [dragon_whirl]
 type = 10315
@@ -1062,8 +1062,8 @@ power = { base = 30220, step = 20 }
 distance = 6
 range = 4
 percent = 100
-times = 15
-cooldown = { base = 12000, step = -750 }
+times = 25
+cooldown = { base = 8000, step = -500 }
 
 # Taoist.
 

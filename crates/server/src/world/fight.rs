@@ -141,6 +141,11 @@ pub(super) enum Pending {
         reach: i32,
         knife: bool,
     },
+    /// A round reaches the keg it was shot at.
+    Keg {
+        by: u32,
+        at: IVec2,
+    },
     /// A monster's swing, a guard's maybe at another monster.
     MonsterBlow {
         monster: u32,
@@ -247,6 +252,9 @@ pub(super) struct Fighter {
     pub status: Status,
     pub next_swing: f64,
     pub next_cast: f64,
+    cylinder: rules::gear::Cylinder,
+    /// Whom the chain of kegs going off has struck.
+    blasted: Vec<Target>,
     visible: net::Effects,
     /// Whom Fatal Strike flashed to of late, and when.
     pub struck: Vec<(Target, f64)>,
@@ -342,6 +350,8 @@ impl Fighter {
             status: Status::default(),
             next_swing: 0.0,
             next_cast: 0.0,
+            cylinder: Default::default(),
+            blasted: Vec::new(),
             struck: Vec::new(),
             vigor_at: now,
             winded_at: f64::NEG_INFINITY,
@@ -1073,6 +1083,15 @@ impl World {
             damage: damage.clamp(1, u64::from(u32::MAX)) as u32,
             critical,
         }
+    }
+
+    /// How much of its life `target` has left, in percent.
+    fn life_left(&self, target: Target) -> u32 {
+        let (hp, life) = match target {
+            Target::Hero(q) => (self.players[&q].hero.hp, self.players[&q].stats().max_hp),
+            Target::Monster(m) => (self.monsters[&m].hp, self.monsters[&m].life),
+        };
+        (u64::from(hp) * 100 / u64::from(life.max(1))).min(100) as u32
     }
 
     /// Distance scaling for bows, in percent: two-thirds up close (or within 1 s of a jump),
@@ -1909,6 +1928,7 @@ impl World {
     pub(super) fn cancel_pending(&mut self, id: u32) {
         self.pending.retain(|(_, what)| match what {
             Pending::Blow { by, .. }
+            | Pending::Keg { by, .. }
             | Pending::Crash { by, .. }
             | Pending::Drag { by, .. }
             | Pending::Cast { by, .. } => *by != id,
@@ -2458,7 +2478,11 @@ impl World {
         let mut inv = p.inv();
         let bow = inv.bow();
         let knife = inv.knife().filter(|_| bow.is_none());
-        let shoots = bow.or(knife).is_some();
+        let pistol = rules::gear::shoots_pistol(p.look.stance, action);
+        if pistol && p.fight.cylinder.rounds(now + SLACK_MS) == 0 {
+            return;
+        }
+        let shoots = pistol || bow.or(knife).is_some();
         if !shoots && self.flies(target, now) {
             return;
         }
@@ -2473,7 +2497,12 @@ impl World {
             knife
         };
         let weapon = bow.or(knife).or(inv.worn(Gear::Right));
-        let range = rules::gear::attack_range(weapon, ammo) + p.gifts().reach();
+        let range = if pistol {
+            rules::gear::PISTOL_RANGE
+        } else {
+            rules::gear::attack_range(weapon, ammo)
+        };
+        let range = range + p.gifts().reach();
         if !near(range) {
             return;
         }
@@ -2487,6 +2516,7 @@ impl World {
         let (hit, free) = match (bow, knife) {
             (Some(_), _) => shot(DRAW_MS),
             (_, Some(_)) => shot(THROW_MS),
+            _ if pistol => shot(rules::gear::PISTOL_MS),
             _ => {
                 let met = rules::stroke::of(p.look.stance, p.look.body, action).meet(far, gap);
                 (met.ms, met.free)
@@ -2499,6 +2529,7 @@ impl World {
         let p = self.player(id);
         p.gesture = 0;
         p.fight.swung(now, gap, free);
+        let last = pistol && p.fight.cylinder.fire(now, gap);
         self.expose(id, now);
         self.sight(id, now);
         if no_crop {
@@ -2517,6 +2548,9 @@ impl World {
         let damage = if shoots {
             let mut roll = self.blow(id, 100, target, now);
             roll.damage = scaled(roll.damage, scale);
+            if last {
+                roll.damage = roll.damage * rules::gear::LAST_ROUND / 100;
+            }
             Blow::Shot(roll)
         } else {
             Blow::Melee(scale)
@@ -2766,9 +2800,7 @@ impl World {
         self.after_blow(by, target, damage, now);
         self.arc(by, target, damage, damage, now);
         self.follow_up(by, target, damage, melee, now);
-        if melee {
-            self.try_black_spot(by, target, false, now);
-        }
+        self.try_black_spot(by, target, false, now);
         if knife {
             self.spark(by, target, damage, now);
         } else if !melee {
@@ -3099,7 +3131,6 @@ impl World {
                 st.strength = Some((share, until));
                 st.oblivion_until = until;
             }
-            (CYCLONE, _) => (st.haste_until, st.haste_scale) = (until, 1.5),
             (SUPER_CYCLONE, _) => {
                 (st.haste_until, st.haste_scale) = (until, 1.5);
                 st.strength = Some((share, until));
@@ -3502,6 +3533,7 @@ impl World {
                 .or(Some(Aim::Me)),
             STATUS if s.target == 0 => hostile(),
             STATUS => Some(Aim::Me),
+            LEAP_KICK if s.kind == DEATH_BLOW => hostile(),
             LEAP_KICK => hostile().or(friend),
             WAVE | LINE | CROSS | RADIANT_PALM | BLADE_TEMPEST | STEP | SKILL_SHOT | REAP
             | MORTAL_DRAG | WALL => hostile().or_else(ground),
@@ -3964,6 +3996,10 @@ impl World {
             self.impact_hero(by, q, Some(spell), help, now);
             return;
         }
+        let share = share.map(|share| match id {
+            DEATH_BLOW => share * (200 - self.life_left(target)) / 100,
+            _ => share,
+        });
         let hero = matches!(target, Target::Hero(_));
         let eaten = if eats_flames(id) {
             self.eaten(by, target)
@@ -4194,6 +4230,12 @@ impl World {
                     self.hold(by, target, (id, sp.level), PARRY_STUN_SECS, false, now);
                 }
             }
+            _ if id == DEATH_BLOW => {
+                if !self.alive(target) {
+                    self.player(by).fight.status.cool(DEATH_BLOW, 0.0);
+                    self.send_me(by);
+                }
+            }
             WHIRLWIND_KICK | LEAP_KICK | CRIPPLING_PALM => {
                 self.hurl(by, target, cell, (id, sp.level), s, now)
             }
@@ -4405,6 +4447,11 @@ impl World {
                     knife,
                 } => {
                     self.land_blow(by, target, damage, from, reach, knife, false, now);
+                }
+                Pending::Keg { by, at } => {
+                    if self.players.contains_key(&by) {
+                        self.light_kegs(by, at.as_vec2(), KEG_REACH, now);
+                    }
                 }
                 Pending::MonsterBlow { monster, target } => {
                     self.land_monster_blow(monster, target, now)

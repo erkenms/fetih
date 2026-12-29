@@ -39,7 +39,7 @@ pub const FATAL_DIGITS: [&str; 10] = [
 pub fn ult_effect(id: u32) -> Option<&'static str> {
     match id {
         SUPERMAN => Some("SuperSoldier"),
-        CYCLONE | SUPER_CYCLONE => Some("Tornado"),
+        SUPER_CYCLONE => Some("Tornado"),
         SHURIKEN_VORTEX => Some("cyclonehandcycle"),
         FATAL_STRIKE => Some("endurexpstate"),
         BLADE_FLURRY => Some("moveadding"),
@@ -48,7 +48,8 @@ pub fn ult_effect(id: u32) -> Option<&'static str> {
 }
 
 /// Pictures of skills no longer in the game, for those that shared one with another.
-pub const PICTURES: [(u32, &str); 19] = [
+pub const PICTURES: [(u32, &str); 20] = [
+    (DEATH_BLOW, "data/main/skill33.dds"),
     (BLOOD_DEBT, "data/main/xpskilltype3.dds"),
     (CHALLENGE, "data/main/magicskilltype12050.dds"),
     (SHIELD_WALL, "data/main/magicskilltype11160.dds"),
@@ -200,6 +201,7 @@ fn dress(id: u32, art: &mut Art) {
             "ws_hytxj_hit",
             "sound/boxing_h01.wav",
         ),
+        DEATH_BLOW => (403, "", "sound/jump.wav", "mangle-1", "sound/sunder.wav"),
         TUMBLE => (130, "", "sound/jump.wav", "Knifespin", "sound/bow2.wav"),
         FLAME_STEP => (903, "firemagic", "sound/fire.wav", "zf2-e001", ""),
         TIDE => (

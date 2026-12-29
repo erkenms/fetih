@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 24;
+const SCHEMA: i64 = 25;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -53,6 +53,9 @@ const STEPS: &[&str] = &[
      );
      UPDATE arena SET honor = honor + 1000 * min(today_wins, 5)
         WHERE day = (unixepoch() + 3 * 3600) / 86400;",
+    "UPDATE hero SET
+        tree = trim(replace(',' || tree, ',cyclone:', ',death_blow:'), ','),
+        skills = trim(replace(',' || skills, ',1110:', ',31021:'), ',')",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 

@@ -16,7 +16,7 @@ Two weapons, in the middle of everything, always moving.
 | Q | FastBlade | With a blade: strike all enemies in a line of 6-10 paces for 150-210% damage. | 4-3 s |
 | Q | ScentSword | With a sword: strike all enemies in a line of 6-10 paces for 150-210% damage. | 4-3 s |
 | Q | FatalCross | While SuperCyclone lasts: throw a Cross Saber that flies out and comes back to you. It strikes each enemy it touches for 160-240% damage, both ways. | 3.5-2.5 s |
-| W | Cyclone | You move and strike faster for 6-10 seconds. | 26-20 s |
+| W | DeathBlow | Leap up to 5-7 paces onto an enemy for 120-180% damage, up to twice that the less HP it has left. If it dies, DeathBlow is ready again. | 10-8 s |
 | E | DragonWhirl | Lunge up to 12 paces through your enemies, then spin. The lunge and each turn strike for 40-60% damage; the turns reach all enemies within 3-5 paces of you, wherever you walk. | 13-9 s |
 | R | SuperCyclone | For 30 seconds your weapons become Cross Sabers: you move and strike faster, for 120-140% damage. FatalCross, TwilightDance and MortalStrike come with it, at its level. | 120-90 s |
 | D | Hercules | Spin and strike all enemies within 3-6 paces for 160-240% damage. | 11-8 s |
@@ -44,7 +44,7 @@ He plays on six keys, risking his life inside the fight so BloodDebt pays it bac
 
 - He is still the weakest but one in scripted duels: 33 to 39% against the eight others at levels 40 to 120.
 
-Cyclone and SuperCyclone both give speed. FastBlade and ScentSword are twins, but they are the heart of this game for old players, and they stay.
+FastBlade and ScentSword are twins, but they are the heart of this game for old players, and they stay.
 
 He clears a camp of the bandits (an aide, an elite, a messenger and four more) in 19 to 21 seconds at level 32 in shop gear, where an archer needs 30 to 40 and a ninja 35 to 50. Without his ultimate, by a script.
 

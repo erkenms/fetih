@@ -747,6 +747,9 @@ struct Game {
     ground: Vec<GroundItem>,
     /// Where in the world the names of things on the ground lie, by their ids.
     ground_names: Vec<(u32, Vec2, Vec2)>,
+    cylinder: rules::gear::Cylinder,
+    /// The keg the hero was told to shoot.
+    keg_shot: Option<u32>,
     pickup: Option<u32>,
     /// What the pick-up key last went for.
     picked: Option<u32>,
@@ -1137,6 +1140,8 @@ impl Game {
             map_icons,
             ground: Vec::new(),
             ground_names: Vec::new(),
+            cylinder: Default::default(),
+            keg_shot: None,
             pickup: None,
             picked: None,
             pending_booth: None,
@@ -1442,9 +1447,17 @@ impl Game {
         self.landing_action = None;
         self.spell = None;
         self.foe = None;
+        self.keg_shot = None;
         if self.hero.dead() {
             self.target = None;
             return false;
+        }
+        if self.pistol()
+            && let Some(keg) = self.keg_at(p).map(|keg| keg.id)
+        {
+            self.leave_be();
+            self.keg_shot = Some(keg);
+            return true;
         }
         let meant = self.meant_guards;
         let unit = self.unit_at(p, |u| self.clickable(u, meant));
@@ -1978,7 +1991,7 @@ impl Game {
             self.attack_range(None, None, reach_bonus)
                 .max(MELEE_TARGET_RANGE)
         };
-        let shoots = self.shooter().is_some();
+        let shoots = self.shooter().is_some() || self.pistol();
         let monsters = (self.monsters.iter().enumerate())
             .filter(|(_, m)| m.alive() && self.may_attack_monster(m, self.meant_guards))
             .map(|(i, m)| (Target::Monster(i), m.cell));
@@ -2108,7 +2121,7 @@ impl Game {
                 })
                 .then_some(Aim::Hero),
             skill::ATTACK if id == skill::EAGLE_EYE && self.keg_at(p).is_some() => {
-                self.keg_at(p).map(|at| Aim::Ground(at.as_vec2()))
+                self.keg_at(p).map(|keg| Aim::Ground(keg.cell.as_vec2()))
             }
             skill::SPOOK_SORT => foe().filter(|&foe| self.rides(foe)).map(Aim::Role),
             skill::STATUS if magic.target != 0 => Some(Aim::Hero),
@@ -2120,6 +2133,7 @@ impl Game {
             skill::STATUS => foe().map(Aim::Role),
             _ if id == skill::SHADOW_STEP => Some(Aim::Ground(self.step_aim(p))),
             skill::MORTAL_DRAG | skill::STEP => Some(Aim::Ground(self.hook_aim(p))),
+            _ if id == skill::DEATH_BLOW => foe().map(Aim::Role),
             skill::LEAP_KICK => foe().map(Aim::Role).or_else(friend),
             sort if skill::directional(sort) || skill::placed(magic) => {
                 Some(Aim::Ground(self.world.cell_at(p)))
@@ -2563,7 +2577,7 @@ impl Game {
                 self.sound.play(&self.vfs, "sound/wuseng-ballline.wav");
                 Some(until)
             }
-            (skill::CYCLONE | skill::SUPER_CYCLONE, _) => {
+            (skill::SUPER_CYCLONE, _) => {
                 (self.hero.haste_until, self.hero.haste_scale) = (until, 1.5);
                 Some(until)
             }
@@ -3440,14 +3454,14 @@ impl Game {
     }
 
     /// The hero's keg under the mouse.
-    fn keg_at(&self, p: Vec2) -> Option<IVec2> {
+    fn keg_at(&self, p: Vec2) -> Option<&Placed> {
         let at = self.world.cell_at(p);
         let mut own = self.placed.iter().filter(|placed| {
             placed.skill == skill::POWDER_KEG
                 && placed.by == self.online.id
                 && rules::geo::within(placed.cell.as_vec2(), at, skill::KEG_REACH)
         });
-        own.next().map(|placed| placed.cell)
+        own.next()
     }
 
     /// A thing on the ground goes, by what it did if `spent`.
@@ -3556,6 +3570,11 @@ impl Game {
                 .is_some_and(|to| rules::geo::near(to, from, strike.range))
     }
 
+    /// Whether it holds a rapier and a pistol: it cuts who is near and shoots the others.
+    fn pistol(&self) -> bool {
+        self.model.stance() == rules::gear::PISTOL_STANCE
+    }
+
     fn fight(&mut self, now: f64, bow: Option<u32>, ammo: Option<Stack>, range: i32) {
         if self.hero.dead() {
             self.target = None;
@@ -3633,6 +3652,13 @@ impl Game {
         else {
             return;
         };
+        let speed = self.hero.tree.gifts(self.ui.worn_items());
+        let blade = self.attack_range(None, None, speed.reach());
+        let pistol = self.pistol()
+            && (self.flies(target, now) || !rules::geo::near(cell, self.hero.cell, blade));
+        if pistol && self.cylinder.rounds(now) == 0 {
+            return;
+        }
         if !self.target_alive(target)
             || !rules::geo::near(cell, self.hero.cell, range)
             || self.hero.busy()
@@ -3640,7 +3666,7 @@ impl Game {
             || now < self.next_swing
             || (self.spell.is_some() && now >= self.next_cast)
             || (bow.is_some() && ammo.is_none())
-            || (bow.is_none() && self.flies(target, now))
+            || (bow.is_none() && !pistol && self.flies(target, now))
         {
             return;
         }
@@ -3650,11 +3676,29 @@ impl Game {
         let speed = self.hero.tree.gifts(self.ui.worn_items()).swing_scale();
         let (gap, _) = skill::swing_timing(speed, now < self.hero.haste_until);
         let (model, rng) = (&mut self.model, &mut self.rng);
-        let (action, hit, free) = self.hero.attack(now, pos, gap, &self.db, model, rng);
+        let (action, hit, free) = self
+            .hero
+            .attack(now, pos, gap, &self.db, model, rng, pistol);
         self.send_swing(target, action);
         self.next_swing = now + gap;
         self.ui.fought_at = now;
         self.next_cast = self.next_cast.max(now + free);
+        if pistol {
+            self.cylinder.fire(now, gap);
+            let release = now + hit;
+            let origin = self.projectile_origin(release, false, action);
+            self.arrows.push(Arrow {
+                target,
+                art: self.pistol_art(),
+                from: self.hero.pos,
+                origin,
+                release,
+                launched: false,
+                knife: false,
+                action,
+            });
+            return;
+        }
         self.sound
             .action(&self.vfs, self.hero.body, self.model.stance(), action);
         if let Some((bow, ammo)) = bow.zip(ammo) {
@@ -3671,8 +3715,54 @@ impl Game {
                 at: now + hit,
                 target,
                 from: self.hero.pos,
-                range,
+                range: blade,
             });
+        }
+    }
+
+    /// Fires at the keg it was told to, as soon as it can.
+    fn shoot_keg(&mut self, now: f64) {
+        let Some(id) = self.keg_shot else { return };
+        let Some(cell) = self.placed.iter().find(|p| p.id == id).map(|p| p.cell) else {
+            self.keg_shot = None;
+            return;
+        };
+        let gifts = self.hero.tree.gifts(self.ui.worn_items());
+        let reach = rules::gear::PISTOL_RANGE + gifts.reach();
+        if !self.pistol() || self.hero.dead() || !rules::geo::near(cell, self.hero.cell, reach) {
+            self.keg_shot = None;
+            return;
+        }
+        if self.hero.busy()
+            || self.status.held(now)
+            || now < self.next_swing.max(self.next_cast)
+            || self.cylinder.rounds(now) == 0
+        {
+            return;
+        }
+        self.keg_shot = None;
+        let (gap, _) = skill::swing_timing(gifts.swing_scale(), now < self.hero.haste_until);
+        let at = self.world.cell_to_world(cell);
+        let (model, rng) = (&mut self.model, &mut self.rng);
+        let (_, hit, free) = self.hero.attack(now, at, gap, &self.db, model, rng, true);
+        self.send_synced(net::Up::ShootKeg(id));
+        self.next_swing = now + gap;
+        self.next_cast = self.next_cast.max(now + free);
+        self.cylinder.fire(now, gap);
+        let sound = self.pistol_art().sound;
+        if let Some(sound) = sound {
+            self.sound.impact(&self.vfs, &sound, now + hit);
+        }
+    }
+
+    /// A pistol's shot flies and sounds as EagleEye's.
+    fn pistol_art(&self) -> ArrowArt {
+        let art = &self.ui.magics[&skill::EAGLE_EYE].ranks[0].art;
+        ArrowArt {
+            model: String::new(),
+            trail: Some(art.trace_effect.clone()),
+            sound: Some(art.sound.clone()),
+            target_effect: None,
         }
     }
 
@@ -3787,11 +3877,16 @@ impl Game {
             _ => self.ui.inv.arrows(),
         };
         let mut range = self.attack_range(bow, ammo, gifts.reach());
+        self.ui.rounds = self.pistol().then(|| self.cylinder.rounds(now));
+        if self.ui.rounds.is_some() {
+            range = range.max(rules::gear::PISTOL_RANGE + gifts.reach());
+        }
         if let Some(Target::Monster(i)) = self.attack_target()
             && self.monsters[i].kind.thief
         {
             range = range.min(rules::saddle::DODGES - 2);
         }
+        self.shoot_keg(now);
         let mut chase = None;
         let mut onward = None;
         if let Some((id, aim)) = self.spell {
@@ -6833,7 +6928,7 @@ impl Game {
             skill::HEAL => peer(&|p| !p.hero.dead()),
             skill::SPOOK_SORT => (self.hostile_near(p, self.ctrl)).filter(|&foe| self.rides(foe)),
             skill::STATUS if skill::for_friends(id) => peer(&|p| !p.hero.dead()),
-            skill::LEAP_KICK => {
+            skill::LEAP_KICK if id != skill::DEATH_BLOW => {
                 (self.hostile_near(p, self.ctrl)).or_else(|| peer(&|p| !p.hero.dead()))
             }
             _ => self.hostile_near(p, self.ctrl),
@@ -6858,7 +6953,7 @@ impl Game {
     /// Where the one it would take stands, or the hero's own keg for Eagle Eye.
     fn picked_at(&self, id: u32, p: Vec2) -> Option<Vec2> {
         let keg = (id == skill::EAGLE_EYE).then(|| self.keg_at(p)).flatten();
-        keg.map(|cell| cell.as_vec2())
+        keg.map(|keg| keg.cell.as_vec2())
             .or_else(|| self.aim_point(Aim::Role(self.picked(id, p)?)))
     }
 
@@ -11078,7 +11173,7 @@ fn cyclone_quickens_jumps_too() {
         now - start
     };
     let plain = jump(&mut game, home + IVec2::new(7, 0), 2000.0);
-    assert!(game.aim_spell(skill::CYCLONE, game.hero.pos, 4500.0));
+    assert!(game.aim_spell(skill::SUPER_CYCLONE, game.hero.pos, 4500.0));
     game.update(4500.0);
     game.update(6000.0);
     let hasty = jump(&mut game, home, 6016.0);

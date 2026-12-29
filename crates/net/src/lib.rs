@@ -1028,6 +1028,8 @@ pub enum Up {
         from: Point,
         guards: bool,
     },
+    /// Shoots at the hero's own keg, as `Down::Placed` numbers it.
+    ShootKeg(u32),
     /// Breaks off the jump under way over this cell, for the dash cast next to start from there.
     CutJump(Cell),
     /// Casts skill `skill` (a magic type) at `aim`, standing at `from`; `guards` as for `Swing`.

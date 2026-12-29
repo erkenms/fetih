@@ -2836,8 +2836,8 @@ for = "intern_trojan"
 at = [2420, -657]
 links = ["trojan"]
 
-[cyclone]
-skill = "cyclone"
+[death_blow]
+skill = "death_blow"
 for = "intern_trojan"
 at = [2558, -831]
 links = ["fast_blade", "scent_sword"]
@@ -2882,13 +2882,13 @@ links = ["penetration"]
 skill = "dragon_whirl"
 for = "intern_trojan"
 at = [2687, -1035]
-links = ["cyclone"]
+links = ["death_blow"]
 
 [hercules]
 skill = "hercules"
 for = "intern_trojan"
 at = [2782, -742]
-links = ["cyclone"]
+links = ["death_blow"]
 
 [trojan_core]
 for = "intern_trojan"

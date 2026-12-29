@@ -2236,6 +2236,8 @@ pub struct Ui {
     pub(crate) hero_icon: Option<String>,
     dialog_bubble: Vec<String>,
     arrow_icon: Option<String>,
+    /// The rounds in a pistol, if the hero shoots one.
+    pub rounds: Option<u32>,
     /// The status cards shown, and the pictures in `ani/effect.ani`.
     cards: Vec<cards::Card>,
     /// When the Lucky Time card's knot comes to rest.
@@ -2606,6 +2608,7 @@ impl Ui {
             hero_icon: first(ani("ani/MiniMap.Ani").remove("hero")),
             dialog_bubble: common.remove("dialog").unwrap_or_default(),
             arrow_icon: first(common.remove("noarrow")),
+            rounds: None,
             cards: Vec::new(),
             lucky_rest: 0.0,
             emotions,
@@ -3801,6 +3804,19 @@ impl Ui {
             let (bar_at, bar) = (vigor_at - Vec2::Y, vigor + Vec2::Y * 3.0);
             self.touch("vigor", bar_at, bar, false);
             side_x += panel.x + bar::ORB_GAP;
+        }
+        if let Some(rounds) = self.rounds
+            && let Some(pistol) = self.inv.worn(Gear::Left)
+        {
+            let size = Vec2::splat(bar::STEED);
+            let pos = Vec2::new(side_x, self.screen.y - ROWS_BOTTOM - size.y);
+            self.icon_at(pen, pistol, pos, size, size.x);
+            let amount = rounds.to_string();
+            let width = self.title.width(&amount, PX);
+            let (_, bottom) = self.title.figures(PX);
+            let at = pos + Vec2::new(((size.x - width) / 2.0).round(), size.y - bottom - 2.0);
+            let color = if rounds > 0 { kit::CREAM } else { NONE_LEFT };
+            pen.edged(&self.title, &amount, at, PX, color, true);
         }
         if self.inv.worn(Gear::Right).is_some_and(rules::gear::is_bow)
             && let Some(icon) = &self.arrow_icon

@@ -1,8 +1,8 @@
 # The Turkish of `lang/en/skills.toml`. A line commented out has none yet: the game says its English.
 
-[cyclone]
-name = "Kasırga"
-about = "{secs} saniye boyunca daha hızlı hareket eder ve saldırırsın."
+[death_blow]
+name = "ÖlümDarbesi"
+about = "{distance} adıma kadar uzaktaki bir düşmanın üzerine atlayıp %{share} hasar verirsin; canı azaldıkça bu iki katına kadar çıkar. Düşman ölürse ÖlümDarbesi hemen yeniden hazır olur."
 
 [hercules]
 name = "Herkül"
@@ -394,7 +394,7 @@ about = "Nişan aldığın yerin {range} adım çevresindeki tüm düşmanlara {
 
 [powder_keg]
 name = "BarutFıçısı"
-about = "{times} saniyeliğine bir fıçı bırakır. KartalGözü ya da TopYağmuru ile vur: {range} adım içindeki tüm düşmanlara %{share} hasar verir ve onları savurur. KartalGözü hemen yeniden hazır olur."
+about = "{times} saniyeliğine bir fıçı bırakır; üçü birden durabilir. Vurduğunda {range} adım içindeki tüm düşmanlara %{share} hasar verir, onları savurur ve patlamasının değdiği fıçıları da ateşler. KartalGözü hemen yeniden hazır olur."
 
 [fire_of_hell]
 name = "CehennemAteşi"

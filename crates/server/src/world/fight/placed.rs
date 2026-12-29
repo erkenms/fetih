@@ -4,13 +4,12 @@ use super::*;
 use crate::world::{VIEW, far};
 
 /// How many traps and kegs of a hero may lie at once.
-const MOST_SET: usize = 2;
+const MOST_SNARES: usize = 2;
+const MOST_KEGS: usize = 3;
 /// A trap opens this long after it is set.
 const SNARE_OPENS_MS: f64 = 500.0;
 /// What each further knife does to an enemy that one called back has cut.
 const CUT_AGAIN: f64 = 1.0 / 3.0;
-/// The keg's fuse once lit.
-const FUSE_MS: f64 = 120.0;
 
 pub(in crate::world) struct Placed {
     id: u32,
@@ -26,6 +25,8 @@ pub(in crate::world) struct Placed {
     until: f64,
     /// When rain on the ground heals next.
     heals: f64,
+    /// When a keg goes off, once lit.
+    lit: Option<f64>,
     /// The heroes who were told of it.
     seen: Vec<u32>,
 }
@@ -66,6 +67,7 @@ impl World {
             since: now,
             until: now + ms,
             heals: now,
+            lit: None,
             seen: Vec::new(),
         });
         self.show_placed();
@@ -128,12 +130,15 @@ impl World {
         while i < self.placed.len() {
             let placed = &self.placed[i];
             let hero = self.players.get(&placed.by);
-            if now >= placed.until || hero.is_none_or(|p| p.dead() || p.hero.map != placed.map) {
+            if placed.lit.is_none() && now >= placed.until
+                || hero.is_none_or(|p| p.dead() || p.hero.map != placed.map)
+            {
                 self.lift(i, false);
             } else {
                 i += 1;
             }
         }
+        self.burn_kegs(now);
         let mut sprung = Vec::new();
         for placed in &self.placed {
             if placed.skill == SNARE && now >= placed.since + SNARE_OPENS_MS {
@@ -179,7 +184,12 @@ impl World {
             let Some(at) = (self.map(map)).map(|m| set_at(sp.from, aim, |c| m.walkable(c))) else {
                 return;
             };
-            self.place(what, (at, Vec2::ZERO, 0), ms, MOST_SET, now);
+            let most = if sp.id == POWDER_KEG {
+                MOST_KEGS
+            } else {
+                MOST_SNARES
+            };
+            self.place(what, (at, Vec2::ZERO, 0), ms, most, now);
         }
     }
 
@@ -349,27 +359,93 @@ impl World {
         }
     }
 
-    /// Hero `by`'s shot or bomb lands at `centre`: its kegs within `reach` go off, and those near
-    /// them. Returns whether any did.
+    /// Hero `by`'s shot or bomb lands at `centre`: its kegs within `reach` go off, and then those
+    /// whose blasts touch theirs. Returns whether any did.
     pub(super) fn light_kegs(&mut self, by: u32, centre: Vec2, reach: i32, now: f64) -> bool {
-        let (mut lit, mut at) = (vec![(centre, reach)], now);
+        let own = |p: &&Placed| p.by == by && p.skill == POWDER_KEG;
+        if !self.placed.iter().filter(own).any(|p| p.lit.is_some()) {
+            self.player(by).fight.blasted.clear();
+        }
+        let lit = self.light_near(by, centre, reach, now);
+        self.burn_kegs(now);
+        lit
+    }
+
+    /// Lights hero `by`'s kegs within `reach` of `centre`, to go off at `at`.
+    fn light_near(&mut self, by: u32, centre: Vec2, reach: i32, at: f64) -> bool {
         let mut any = false;
-        while let Some((centre, reach)) = lit.pop() {
-            while let Some(i) = self.placed.iter().position(|p| {
-                p.by == by && p.skill == POWDER_KEG && geo::within(p.at, centre, reach)
-            }) {
-                let keg = self.lift(i, true);
-                let sp = Self::spell_of(&keg);
-                let range = skill(POWDER_KEG).map_or(0, |s| s.ranks[keg.level].range);
-                for target in self.around(by, keg.at, range, geo::MOST, None, now) {
-                    self.schedule_hit(at, &sp, target, None);
-                }
-                lit.push((keg.at, range));
-                at += FUSE_MS;
-                any = true;
-            }
+        for keg in self.placed.iter_mut().filter(|p| {
+            p.by == by
+                && p.skill == POWDER_KEG
+                && p.lit.is_none()
+                && geo::within(p.at, centre, reach)
+        }) {
+            keg.lit = Some(at);
+            any = true;
         }
         any
+    }
+
+    /// Lit kegs go off when it is their turn. A chain of them strikes each enemy once.
+    fn burn_kegs(&mut self, now: f64) {
+        while let Some(i) = (self.placed.iter()).position(|p| p.lit.is_some_and(|at| now >= at)) {
+            let keg = self.lift(i, true);
+            let sp = Self::spell_of(&keg);
+            let range = skill(POWDER_KEG).map_or(0, |s| s.ranks[keg.level].range);
+            for target in self.around(keg.by, keg.at, range, geo::MOST, None, now) {
+                let blasted = &mut self.player(keg.by).fight.blasted;
+                if !blasted.contains(&target) {
+                    blasted.push(target);
+                    self.schedule_hit(now, &sp, target, None);
+                }
+            }
+            self.light_near(keg.by, keg.at, 2 * range, now + FUSE_MS);
+            self.player(keg.by).fight.status.cool(EAGLE_EYE, 0.0);
+        }
+    }
+
+    /// Hero `id` shoots its own keg with a round of its pistol.
+    pub(in crate::world) fn shoot_keg(&mut self, id: u32, keg: u32) {
+        let now = self.now();
+        let p = &self.players[&id];
+        let own = |q: &&Placed| q.id == keg && q.by == id && q.skill == POWDER_KEG;
+        let Some(at) = self.placed.iter().find(own).map(Placed::cell) else {
+            return;
+        };
+        let cell = p.cell();
+        if p.dead()
+            || p.fight.status.vortex(now)
+            || p.fight.status.held(now)
+            || p.look.stance != rules::gear::PISTOL_STANCE
+            || now + SLACK_MS < p.fight.next_swing
+            || p.fight.cylinder.rounds(now + SLACK_MS) == 0
+            || !geo::near(
+                at,
+                cell,
+                rules::gear::PISTOL_RANGE + p.gifts().reach() + SLACK_CELLS,
+            )
+        {
+            return;
+        }
+        let (gap, _) = swing_timing(p.gifts().swing_scale(), p.fight.status.hasted(now));
+        let hit = hit_ms(rules::gear::PISTOL_MS, gap);
+        let p = self.player(id);
+        p.gesture = 0;
+        p.fight.swung(now, gap, hit);
+        p.fight.cylinder.fire(now, gap);
+        self.expose(id, now);
+        self.tell_watchers(
+            id,
+            Down::Acted {
+                id,
+                action: rules::gear::PISTOL_CLIP,
+                facing: geo::facing(cell, at),
+                far: (at - cell).as_vec2().length(),
+                gap: gap as f32,
+            },
+        );
+        let flight = ARROW_MS_PER_PIXEL * f64::from(geo::pixels(cell, at));
+        self.schedule(now + hit + flight, Pending::Keg { by: id, at });
     }
 
     /// Hero `by`'s keg nearest to `cell`, if Gale Bomb throws an enemy there towards it.

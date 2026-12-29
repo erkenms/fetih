@@ -2,6 +2,8 @@
 
 Rapier and pistol: one skill makes the next one ready.
 
+His plain blows are the rapier's within its reach. Farther off he shoots, up to 9 paces: six rounds, the last for half as much again, then he loads for 2.5 seconds. Five seconds without a shot load it too.
+
 **Gear.** A rapier, a pistol, or both. Pirate armor and headgear, 12 and 7 defense at level 1.
 
 **What makes it special**
@@ -19,7 +21,7 @@ Rapier and pistol: one skill makes the next one ready.
 | R | CannonBarrage | With a rapier: cannons strike all enemies within 5 paces of a spot for 280-440% damage. | 80-60 s |
 | R | Blackbeard'sRage | With a pistol: a shot leaps between up to 3-5 enemies, for 220-340% damage each. | 70-50 s |
 | D | Kraken'sRevenge | Puts a Black Spot on all enemies within 5 paces of where you aim, for 8-12 seconds. | 18-14 s |
-| F | PowderKeg | Sets down a keg for 15 seconds. Hit it with EagleEye or CannonBarrage: it blasts all enemies within 4 paces for 220-300% damage and throws them back. EagleEye is then ready again. | 12-9 s |
+| F | PowderKeg | Sets down a keg for 25 seconds; three may stand. Shoot it: it blasts all enemies within 4 paces for 220-300% damage, throws them back and sets off the kegs its blast touches, a quarter second later. A chain strikes each enemy once. EagleEye is then ready again. | 8-6 s |
 
 **By themselves**
 

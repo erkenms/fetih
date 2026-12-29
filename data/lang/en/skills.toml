@@ -1,9 +1,9 @@
 # What every skill is called and its tip, by its key in `skills.toml`. A `{field}` in a tip takes the
 # number of the skill's level; `skills.toml` names the fields.
 
-[cyclone]
-name = "Cyclone"
-about = "You move and strike faster for {secs} seconds."
+[death_blow]
+name = "DeathBlow"
+about = "Leap up to {distance} paces onto an enemy for {share}% damage, up to twice that the less HP it has left. If it dies, DeathBlow is ready again."
 
 [hercules]
 name = "Hercules"
@@ -395,7 +395,7 @@ about = "Puts a Black Spot on all enemies within {range} paces of where you aim,
 
 [powder_keg]
 name = "PowderKeg"
-about = "Sets down a keg for {times} seconds. Hit it with EagleEye or CannonBarrage: it blasts all enemies within {range} paces for {share}% damage and throws them back. EagleEye is then ready again."
+about = "Sets down a keg for {times} seconds; three may stand. Shoot it: it blasts all enemies within {range} paces for {share}% damage, throws them back and sets off the kegs its blast touches. EagleEye is then ready again."
 
 [fire_of_hell]
 name = "FireofHell"

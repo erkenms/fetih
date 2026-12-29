@@ -1320,10 +1320,13 @@ impl Hero {
         db: &RoleDb,
         model: &mut Model,
         rng: &mut Rng,
+        pistol: bool,
     ) -> (u32, f64, f64) {
         let action = match self.last_attack {
+            _ if pistol => rules::gear::PISTOL_CLIP,
             Some((last, action)) if now - last < BATTLE_MS => match model.stance() {
-                500 | 511 | 674 | 676 | 677 => 401 + (action - 400) % 3,
+                500 | 511 | 676 | 677 => 401 + (action - 400) % 3,
+                rules::gear::PISTOL_STANCE => 401 + (action - 400) % 2,
                 // CRole::AdjustAtk chains prayer-bead attacks in groups of three.
                 610 | 673 if now - last <= 3000.0 && (action - 401) % 3 != 2 => action + 1,
                 610 | 673 => 401 + 3 * rng.below(3),
@@ -1417,6 +1420,10 @@ impl Hero {
                 rules::skill::THROW_MS as f32 / ATTACK_FRAME_MS,
                 rules::skill::THROW_MS,
             ),
+            stance if rules::gear::shoots_pistol(stance, action) => {
+                let stroke = rules::stroke::of(stance, model.look(), action);
+                shot(stroke.strike, rules::gear::PISTOL_MS)
+            }
             stance => {
                 let stroke = rules::stroke::of(stance, model.look(), action);
                 let met = stroke.meet(far, gap);

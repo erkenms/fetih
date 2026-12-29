@@ -1113,6 +1113,72 @@ pub fn potion(id: u32) -> Option<(u32, u32)> {
         .then_some((item.hp, item.mp))
 }
 
+/// The clip of a rapier and a pistol that fires the pistol; the others are the rapier's.
+pub const PISTOL_CLIP: u32 = 403;
+/// How a hero with a rapier and a pistol stands.
+pub const PISTOL_STANCE: u32 = 674;
+/// How far a pistol shoots, in cells.
+pub const PISTOL_RANGE: i32 = 9;
+/// How long after its trigger a pistol goes off.
+pub const PISTOL_MS: f64 = 220.0;
+/// What the last round of six does, in percent of the others.
+pub const LAST_ROUND: u32 = 150;
+
+/// Whether swinging clip `action` in `stance` shoots a pistol.
+pub fn shoots_pistol(stance: u32, action: u32) -> bool {
+    (stance, action) == (PISTOL_STANCE, PISTOL_CLIP)
+}
+
+/// The six rounds of a pistol. It is loaded again when empty, or when it has rested.
+#[derive(Clone, Copy, Debug)]
+pub struct Cylinder {
+    fired: u32,
+    shot_at: f64,
+    loaded_at: f64,
+}
+
+impl Default for Cylinder {
+    fn default() -> Self {
+        Self {
+            fired: 0,
+            shot_at: f64::NEG_INFINITY,
+            loaded_at: 0.0,
+        }
+    }
+}
+
+impl Cylinder {
+    pub const ROUNDS: u32 = 6;
+    pub const LOAD_MS: f64 = 2500.0;
+    const RESTED_MS: f64 = 5000.0;
+
+    /// How many rounds are in it.
+    pub fn rounds(&self, now: f64) -> u32 {
+        if now < self.loaded_at {
+            0
+        } else if now >= self.shot_at + Self::RESTED_MS {
+            Self::ROUNDS
+        } else {
+            Self::ROUNDS - self.fired
+        }
+    }
+
+    /// Fires a round, the next one `gap` ms off. Whether it was the last.
+    pub fn fire(&mut self, now: f64, gap: f64) -> bool {
+        if now >= self.shot_at + Self::RESTED_MS {
+            self.fired = 0;
+        }
+        self.shot_at = now;
+        self.fired += 1;
+        let last = self.fired >= Self::ROUNDS;
+        if last {
+            self.fired = 0;
+            self.loaded_at = now + gap + Self::LOAD_MS;
+        }
+        last
+    }
+}
+
 /// How far a hero holding `right` hits, or shoots with `ammo`.
 pub fn attack_range(right: Option<u32>, ammo: Option<u32>) -> i32 {
     let item = |id: Option<u32>| id.and_then(|id| data::get().item(id));
