@@ -350,6 +350,9 @@ pub struct Blow {
     /// It marks this only when it falls, where it falls.
     #[serde(default)]
     pub falls: bool,
+    /// Closes in around a hall's center while its pack stands, and goes out when the hall clears.
+    #[serde(default)]
+    pub rim: bool,
 }
 
 /// The ground a marked blow strikes, in cells.

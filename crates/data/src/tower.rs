@@ -45,6 +45,8 @@ fn first() -> usize {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawFloor {
+    #[serde(default)]
+    rim: bool,
     foes: Vec<RawFoe>,
 }
 
@@ -108,7 +110,7 @@ pub(crate) fn load(
             let file = format!("tower.toml: floor {}", i + 1);
             let base = (monsters.get(&foe.monster))
                 .ok_or_else(|| format!("{file}: no monster {}", foe.monster))?;
-            let blows = (foe.blows.iter())
+            let mut blows = (foe.blows.iter())
                 .map(|b| (raw.blows.get(b).copied()).ok_or_else(|| format!("{file}: no blow {b}")))
                 .collect::<Result<Vec<_>, _>>()?;
             let hall = (foe.hall.checked_sub(1))
@@ -123,6 +125,19 @@ pub(crate) fn load(
                 * (foe.strength).map_or(base.attack.0 as f32 / was_attack, |p| p as f32 / 100.0);
             if base.messenger && blows.is_empty() {
                 return Err(format!("{file}: a messenger without a blow"));
+            }
+            if floor.rim {
+                for name in ["rim_outer", "rim_mid", "rim_tight"] {
+                    let blow = raw
+                        .blows
+                        .get(name)
+                        .copied()
+                        .ok_or_else(|| format!("{file}: no blow {name}"))?;
+                    if !blow.rim {
+                        return Err(format!("{file}: blow {name} is not a rim blow"));
+                    }
+                    blows.push(blow);
+                }
             }
             if foe.twins && foe.amount < 2 {
                 return Err(format!("{file}: a twin alone"));

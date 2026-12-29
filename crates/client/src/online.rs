@@ -930,13 +930,26 @@ impl Game {
             }
             mark.struck += 1;
             let by = self.online.monsters.get(&mark.monster);
-            let bolt = by.is_some_and(|&i| self.monsters[i].kind.messenger);
+            let bolt = !mark.blow.rim && by.is_some_and(|&i| self.monsters[i].kind.messenger);
             if mark.at.distance(self.hero.cell.as_vec2()) <= HEARD {
                 let sound = if bolt { BOLT_SOUND } else { GROUND_SOUND };
                 self.sound.impact(&self.vfs, sound, now);
             }
             if bolt {
                 self.puffs.push((BOLT, self.world.point_at(mark.at), now));
+            } else if let data::Area::Ring { inner, .. } = mark.blow.area
+                && mark.blow.rim
+            {
+                let hero = self.hero.cell.as_vec2();
+                for cell in mark.cells() {
+                    if cell.as_vec2().distance(mark.at) <= (inner + 2) as f32
+                        && cell.as_vec2().distance(hero) <= 14.0
+                        && self.rng.below(3) == 0
+                        && self.world.walkable(cell)
+                    {
+                        self.spawn_dust_burst(self.world.cell_to_world(cell), 2, 8.0, now);
+                    }
+                }
             } else {
                 for cell in mark.cells() {
                     if self.rng.below(3) == 0 && self.world.walkable(cell) {
@@ -2045,10 +2058,12 @@ impl Game {
                     _ => at + toward,
                 };
                 let aim = self.world.point_at(aim);
-                m.strike(now, aim, blow.warn as f32, &self.vfs, &self.db);
-                if m.kind.messenger {
-                    self.hit_fx
-                        .push((Some(Target::Monster(i)), BOLT_CAST.into(), now));
+                if !blow.rim {
+                    m.strike(now, aim, blow.warn as f32, &self.vfs, &self.db);
+                    if m.kind.messenger {
+                        self.hit_fx
+                            .push((Some(Target::Monster(i)), BOLT_CAST.into(), now));
+                    }
                 }
                 self.marks.push(crate::reach::Mark {
                     monster: id,
@@ -2060,8 +2075,12 @@ impl Game {
                 });
             }
             Down::Unmarked(id) => {
-                self.marks
-                    .retain(|m| m.monster != id || m.struck > 0 && !m.blow.falls);
+                let alive = o.monster(id).is_some_and(|i| self.monsters[i].alive());
+                self.marks.retain(|m| {
+                    m.monster != id
+                        || (m.blow.rim && alive)
+                        || (m.struck > 0 && !m.blow.falls && !m.blow.rim)
+                });
             }
             Down::Flames { by, on, count } => {
                 self.flames

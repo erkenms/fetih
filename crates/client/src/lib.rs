@@ -8956,7 +8956,9 @@ fn headless(args: &Args, game: &mut Game) -> Result<String> {
                         // Nobody sees a mark at once.
                         let seen = |m: &&reach::Mark| !m.over() && now - m.since > 300.0;
                         let mut ahead = game.marks.iter().filter(seen);
-                        ahead.any(|m| m.cells().contains(&c))
+                        ahead.any(|m| {
+                            rules::geo::in_area(m.blow.area, m.at, m.toward, c.as_vec2())
+                        })
                     };
                     let frail = game.hero.profession.0 >= 100;
                     let crowd = if frail { 0 } else { 1 };

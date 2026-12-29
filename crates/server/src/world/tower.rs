@@ -92,6 +92,9 @@ impl World {
         for spawn in self.spawns.iter_mut().filter(|s| s.map == room) {
             spawn.amount = 0;
         }
+        self.pending
+            .retain(|(_, what)| !matches!(what, fight::Pending::Marked(m) if m.map == room));
+        self.rim_stage.retain(|&(m, _), _| m != room);
     }
 
     /// A monster fell to hero `id` in its room: the last one wins the floor.

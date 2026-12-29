@@ -794,7 +794,12 @@ impl Mark {
                     fill: (ink.fill.0 * trail, ink.fill.1),
                     ..ink
                 };
-                pen.band(at, inner, inner + (outer - inner) * part, ink);
+                let (from, to) = if self.blow.rim {
+                    (outer - (outer - inner) * part, outer)
+                } else {
+                    (inner, inner + (outer - inner) * part)
+                };
+                pen.band(at, from, to, ink);
             }
             data::Area::Line { length, width } => {
                 let middle = at + toward * length * part / 2.0;

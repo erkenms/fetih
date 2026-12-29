@@ -22,7 +22,7 @@ pub(in crate::world) struct Marked {
     blow: &'static data::Blow,
     /// Whom it was put for.
     hero: u32,
-    map: data::MapId,
+    pub(in crate::world) map: data::MapId,
     at: Vec2,
     toward: Vec2,
     from: IVec2,
@@ -61,8 +61,8 @@ impl World {
         }
         let marks = self.pending.iter().filter(|(_, what)| {
             matches!(what, Pending::Marked(m) if m.map == map
-                && (m.hero == hero && m.struck == 0 && !m.blow.falls
-                    || geo::in_area(m.blow.area, m.at, m.toward, to.as_vec2())))
+                && (m.hero == hero && m.struck == 0 && !m.blow.falls && !m.blow.rim
+                    || !m.blow.rim && geo::in_area(m.blow.area, m.at, m.toward, to.as_vec2())))
         });
         if marks.count() >= MOST_MARKS {
             return false;
@@ -71,6 +71,7 @@ impl World {
         let ready = kind.blows.iter().zip(&m.blows).position(|(blow, &at)| {
             now >= at
                 && !blow.falls
+                && !blow.rim
                 && match blow.area {
                     Area::Circle { .. } if kind.boss => far(from, to) <= BOSS_THROWS,
                     Area::Circle { .. } => far(from, to) <= kind.reach,
@@ -115,6 +116,33 @@ impl World {
         true
     }
 
+    /// Ignites the next stage of a hall's burning rim while its pack fights `hero`.
+    pub(in crate::world) fn marks_rim(&mut self, id: u32, hero: u32, now: f64) {
+        let m = &self.monsters[&id];
+        let (map, kind, hall) = (m.map, m.kind, self.spawns[m.spawn].at);
+        let rim_blows: Vec<usize> = kind
+            .blows
+            .iter()
+            .enumerate()
+            .filter_map(|(i, b)| b.rim.then_some(i))
+            .collect();
+        if rim_blows.is_empty() {
+            return;
+        }
+        let at = hall.as_vec2();
+        let active = self.pending.iter().any(|(_, what)| {
+            matches!(what, Pending::Marked(pm) if pm.map == map && pm.blow.rim && pm.at == at)
+        });
+        if active {
+            return;
+        }
+        let stage = self.rim_stage.entry((map, hall)).or_insert(0);
+        let n = rim_blows[(*stage).min(rim_blows.len() - 1)];
+        *stage = (*stage + 1).min(rim_blows.len() - 1);
+        let strikes = now + f64::from(kind.blows[n].warn);
+        self.puts(id, n, hero, (at, Vec2::X), strikes);
+    }
+
     /// Shows blow `n` of monster `id` on the ground, to strike there at `strikes`.
     fn puts(&mut self, id: u32, n: usize, hero: u32, (at, toward): (Vec2, Vec2), strikes: f64) {
         let m = &self.monsters[&id];
@@ -125,7 +153,13 @@ impl World {
             at: at.to_array(),
             toward: toward.to_array(),
         };
-        self.tell_ground(map, at, told);
+        if kind.blows[n].rim {
+            if let Some(p) = self.players.get(&hero) {
+                p.tell(told);
+            }
+        } else {
+            self.tell_ground(map, at, told);
+        }
         let marked = Marked {
             monster: id,
             kind,
@@ -145,11 +179,36 @@ impl World {
         self.monsters.values().any(|m| m.map == map && m.hp > 0)
     }
 
+    /// Whether any monster from the hall centered at `hall` on `map` still stands.
+    fn hall_stands(&self, map: data::MapId, hall: IVec2) -> bool {
+        self.monsters
+            .values()
+            .any(|m| m.map == map && m.hp > 0 && self.spawns[m.spawn].at == hall)
+    }
+
     /// Monster `id` fell: it marks the ground under it, if that is its trick, another of its room
     /// still stands and none burns there yet. With the last of the room all such fires go out.
     pub(super) fn marks_fall(&mut self, id: u32, hero: u32, now: f64) {
         let m = &self.monsters[&id];
-        let (map, at) = (m.map, m.cell.as_vec2());
+        let (map, at, hall) = (m.map, m.cell.as_vec2(), self.spawns[m.spawn].at);
+        if !self.hall_stands(map, hall) {
+            let hall_at = hall.as_vec2();
+            let rim = |what: &Pending| {
+                matches!(what, Pending::Marked(pm) if pm.map == map && pm.blow.rim && pm.at == hall_at)
+            };
+            let out: Vec<_> = self
+                .pending
+                .extract_if(.., |(_, what)| rim(what))
+                .collect();
+            for (_, what) in out {
+                if let Pending::Marked(pm) = what
+                    && let Some(p) = self.players.get(&hero)
+                {
+                    p.tell(Down::Unmarked(pm.monster));
+                }
+            }
+            self.rim_stage.remove(&(map, hall));
+        }
         let fire =
             |what: &Pending| matches!(what, Pending::Marked(m) if m.map == map && m.blow.falls);
         if self.pending.iter().any(|(_, what)| fire(what)) && !self.any_stands(map) {
@@ -186,7 +245,7 @@ impl World {
     pub(in crate::world) fn unmark(&mut self, id: u32) {
         let gone = self.pending.extract_if(
             ..,
-            |(_, what)| matches!(what, Pending::Marked(m) if m.monster == id && m.struck == 0),
+            |(_, what)| matches!(what, Pending::Marked(m) if m.monster == id && m.struck == 0 && !m.blow.rim),
         );
         if let Some((_, Pending::Marked(m))) = gone.last() {
             self.tell_ground(m.map, m.at, Down::Unmarked(id));
@@ -196,9 +255,17 @@ impl World {
     pub(super) fn land_marked(&mut self, mut m: Marked, due: f64, now: f64) {
         let dared = match self.monsters.get(&m.monster) {
             Some(monster) => monster.marks.dared,
+            None if m.blow.rim => None,
             None => return,
         };
-        let near = self.player_blocks.near(m.map, m.at.as_ivec2(), VIEW);
+        if m.blow.rim && !self.hall_stands(m.map, m.at.as_ivec2()) {
+            return;
+        }
+        let reach = match m.blow.area {
+            Area::Ring { outer, .. } if m.blow.rim => outer + 2,
+            _ => VIEW,
+        };
+        let near = self.player_blocks.near(m.map, m.at.as_ivec2(), reach);
         let inside: Vec<u32> = near
             .filter(|(_, cell)| geo::in_area(m.blow.area, m.at, m.toward, cell.as_vec2()))
             .map(|(id, _)| id)

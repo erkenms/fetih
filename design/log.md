@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Dark red crypts and closing rims for floors 51 to 60
+
+The tower now reaches floor 60 across ten distinct routes in the two dark red crypts (`ice_crypt_5` and `ice_crypt_6`), each with wide open halls 33 to 39 paces apart so the next fight always shows on the small map. Once a hall's pack wakes, a ring of fire closes inward from 22 paces out in three steps — leaving a safe eye of 10, then 8, then 6 paces — and goes out as soon as the last enemy in that hall falls. Floors 51 to 59 layer it with shoves, frost, fallen fires, hooks, waves and twins, and floor 60 pits the hero against ThunderApeKing inside the closing rim.
+
+A scripted level 46 trojan in shop gear (no tree points or potions) entered all ten floors and saw the first pack on the map, verified damage while standing in the rim, cleared floor 51 (6.3 and 12.5 seconds; rim went out cleanly after hall 1) and beat ThunderApeKing on floor 60 in 55.9 seconds with 53% life left, watching the ring tighten to 6 paces. We did not clear floors 52 to 59 or test other classes on 51 to 60.
+
 ## 2026-12-29: Complete shield stock across city armorers
 
 Ape City's Armorer skipped the level 55 OctagonalShield (47, then 62 and 70), forcing a warrior hunting there to go back to Phoenix Castle. The same gap hit shields in the other cities: Twin City lacked the level 40 SoftShield, Desert City's first Armorer missed levels 70, 92 and 100, and Bird Island missed levels 85 and 110. Every city Armorer now sells every shield in its level range, and Desert City's second Armorer groups its two shields together.
@@ -46,14 +52,9 @@ Joining sounded like a promise of extra experience on every kill, even for a her
 
 With nine wins saved and only floor 50 ahead, the keeper promised nine floors. He now agrees with the Quest window. A scripted GM with nine saved saw nine after floor 40, one after 49 and the summit after 50. We checked the English dialogue only.
 
-## 2026-12-29: Monk and ninja by their own ideas
-
-- A monk and a ninja won least in scripted duels, a quarter to a third. What sets them apart did little there: the blow after a throw a third more, the wound after a step through 12 to 20% of the life. Against a hero the blow after a throw now does four fifths more, and the wound takes 16 to 28%; monsters lose as much as before.
-- MortalWound still won the assassin seven duels of ten: against heroes it gives 95 to 155%, 110 to 170% before.
-- Monks win 44, 33 and 52% at 40, 70 and 120 (39, 25 and 38% before), ninjas 44, 33 and 36% (39, 28 and 27%), assassins 73, 67 and 70% (75, 69 and 75%). Hunting is as it was.
-
 ## Older
 
+- 2026-12-29: Monk follow-up blows after a throw and ninja wounds after stepping through hit harder against heroes, while assassin's MortalWound hits less in PvP.
 - 2026-12-29: A taoist's spells, heals and shields now scale with her magic attack, wands gain magic attack, and tips show percents.
 - 2026-12-29: A backsword’s magic attack now grows with its level so a taoist can keep up.
 - 2026-12-29: RapidFire and ScatterFire hit harder. Archers cleared a pack in 17 seconds and a boss in 51 in scripted play.

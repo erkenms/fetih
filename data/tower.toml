@@ -24,6 +24,10 @@ quake = { area = { circle = { radius = 4 } }, warn = 1200, every = 9000, harm = 
 wave = { area = { ring = { inner = 2, outer = 7 } }, warn = 1200, every = 9000, harm = 350 }
 # Where it falls: it burns 3 times, but where another burns already, or for the last of the floor.
 ember = { area = { circle = { radius = 3 } }, warn = 1000, every = 5000, harm = 200, times = 3, falls = true }
+# From a hall's rim: closes inward while its pack stands, and goes out when the hall is clear.
+rim_outer = { area = { ring = { inner = 10, outer = 22 } }, warn = 1500, every = 7000, harm = 180, times = 5, rim = true }
+rim_mid = { area = { ring = { inner = 8, outer = 22 } }, warn = 1500, every = 7000, harm = 200, times = 5, rim = true }
+rim_tight = { area = { ring = { inner = 6, outer = 22 } }, warn = 1500, every = 7000, harm = 220, times = 5, rim = true }
 
 [[rooms]]
 map = "maze_4"
@@ -156,6 +160,66 @@ from = 41
 start = [312, 489]
 halls = [[351, 493]]
 
+[[rooms]]
+map = "ice_crypt_5"
+from = 51
+start = [383, 511]
+halls = [[416, 512], [453, 536]]
+
+[[rooms]]
+map = "ice_crypt_6"
+from = 51
+start = [550, 362]
+halls = [[576, 400], [563, 434]]
+
+[[rooms]]
+map = "ice_crypt_5"
+from = 51
+start = [270, 228]
+halls = [[232, 216], [240, 182]]
+
+[[rooms]]
+map = "ice_crypt_6"
+from = 51
+start = [254, 327]
+halls = [[248, 360], [287, 377]]
+
+[[rooms]]
+map = "ice_crypt_5"
+from = 51
+start = [256, 332]
+halls = [[256, 368], [290, 378]]
+
+[[rooms]]
+map = "ice_crypt_6"
+from = 51
+start = [425, 622]
+halls = [[448, 584], [454, 550]]
+
+[[rooms]]
+map = "ice_crypt_5"
+from = 51
+start = [530, 378]
+halls = [[512, 416], [551, 425]]
+
+[[rooms]]
+map = "ice_crypt_6"
+from = 51
+start = [246, 225]
+halls = [[208, 216], [174, 193]]
+
+[[rooms]]
+map = "ice_crypt_5"
+from = 51
+start = [427, 619]
+halls = [[448, 584], [449, 550]]
+
+[[rooms]]
+map = "ice_crypt_6"
+from = 51
+start = [383, 516]
+halls = [[416, 512]]
+
 # One trick a floor.
 [[floors]]
 foes = [{ monster = "ratling", amount = 4, hall = 1 }, { monster = "ratling", amount = 5, hall = 2 }]
@@ -265,3 +329,35 @@ foes = [{ monster = "rock_monster", amount = 4, hall = 1, blows = ["quake", "emb
 foes = [{ monster = "snakeman_elite", amount = 2, hall = 1, twins = true, life = 200, blows = ["wave", "ember"] }, { monster = "snakeman_messenger", amount = 2, hall = 2, blows = ["frost"] }, { monster = "snakeman", amount = 6, hall = 2, blows = ["ember"] }]
 [[floors]]
 foes = [{ monster = "eidolon_king", amount = 1, hall = 1, life = 1000, strength = 125, blows = ["quake", "wave", "fire"] }, { monster = "fire_spirit", amount = 4, hall = 1, blows = ["ember"] }]
+
+# Dark red crypts: each hall burns inward from the rim until its pack falls.
+[[floors]]
+rim = true
+foes = [{ monster = "bandit", amount = 5, hall = 1 }, { monster = "bandit", amount = 6, hall = 2 }]
+[[floors]]
+rim = true
+foes = [{ monster = "giant_ape", amount = 4, hall = 1, blows = ["shove"] }, { monster = "giant_ape", amount = 5, hall = 2, blows = ["shove"] }]
+[[floors]]
+rim = true
+foes = [{ monster = "macaque", amount = 5, hall = 1 }, { monster = "macaque_messenger", amount = 3, hall = 2, blows = ["frost"] }, { monster = "macaque", amount = 4, hall = 2 }]
+[[floors]]
+rim = true
+foes = [{ monster = "fire_spirit", amount = 5, hall = 1, blows = ["ember"] }, { monster = "fire_spirit", amount = 6, hall = 2, blows = ["ember"] }]
+[[floors]]
+rim = true
+foes = [{ monster = "sand_monster", amount = 4, hall = 1, blows = ["hook"] }, { monster = "sand_monster_elite", amount = 1, hall = 2, blows = ["quake"] }, { monster = "sand_monster", amount = 4, hall = 2, blows = ["hook"] }]
+[[floors]]
+rim = true
+foes = [{ monster = "robber", amount = 5, hall = 1 }, { monster = "robber_elite", amount = 2, hall = 2, twins = true, life = 210, blows = ["lance"] }]
+[[floors]]
+rim = true
+foes = [{ monster = "thunder_ape", amount = 4, hall = 1, blows = ["shove"] }, { monster = "thunder_ape_elite", amount = 1, hall = 2, blows = ["wave"] }, { monster = "thunder_ape", amount = 4, hall = 2, blows = ["shove"] }]
+[[floors]]
+rim = true
+foes = [{ monster = "winged_snake", amount = 5, hall = 1 }, { monster = "winged_snake_messenger", amount = 2, hall = 2, blows = ["venom"] }, { monster = "blade_ghost", amount = 2, hall = 2, blows = ["sweep"] }]
+[[floors]]
+rim = true
+foes = [{ monster = "rock_monster", amount = 4, hall = 1, blows = ["quake", "ember"] }, { monster = "hill_monster_elite", amount = 2, hall = 2, twins = true, life = 210, blows = ["hook", "ember"] }]
+[[floors]]
+rim = true
+foes = [{ monster = "thunder_ape_king", amount = 1, hall = 1, life = 1050, strength = 125, blows = ["shove", "quake", "wave"] }]

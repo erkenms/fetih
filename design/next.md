@@ -14,13 +14,13 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 - At the next release, push the assets and tick the pack: Pray's green ring (`halo_mu_cyc/3.dds`) is new in it.
 - Play a pirate and a trojan for ten minutes each, with sound, and use a few city scrolls. Is anything too quiet now? Agents measured it and cannot hear it.
 
-## 1. The tower after floor 50 (creative) [tower]
+## 1. The tower after floor 60 (creative) [tower]
 
-`systems/tower.md` has the page. A hero reaches floor 50 in two and a half weeks, so this must not wait long. Blue ice and twins begin at 31. Violet crypts and enemies that burn where they fall begin at 41.
+`systems/tower.md` has the page. Blue ice and twins begin at 31, violet crypts and fallen fires at 41, dark red crypts and the closing rim at 51.
 
-- The dark red crypts (5 and 6) are free. Keep the first fight visible from the entrance. Put packs at most 44 paces away so even an enemy four paces beyond the center shows.
-- Some crowded shots on 41 show no circle. The full fight logged warnings and cancellations, but we have not seen every frame between them.
-- One new rule for floors 51 to 60: no jumps, or a floor that burns from the rim.
+- The glacier (`glacier`) is free for floors 61 to 70. Keep the first fight visible from the entrance, at most 42 paces away.
+- One new rule for floors 61 to 70: e.g. no jumps, or a hazard that tracks the hero's path.
+- Measure floors 51 to 60 across the slower classes (warrior, archer, water taoist): only a shop-geared trojan cleared 51 and 60 so far.
 - Floor 40 is hardest for the warrior and the water taoist: their scripts need 25 to 37 seconds now, and floor 50 takes them 52 to 58. Can a person?
 
 ## 2. The skills: what is left (creative) [skills-rest]

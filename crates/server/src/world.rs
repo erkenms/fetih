@@ -892,6 +892,8 @@ pub struct World {
     rng: u32,
     /// Blows and spells on their way, and when they land.
     pending: Vec<(f64, fight::Pending)>,
+    /// Next closing-rim stage for a tower hall `(map, hall_center)`.
+    rim_stage: HashMap<(MapId, IVec2), usize>,
     /// What skills left on the ground.
     placed: Vec<fight::Placed>,
     fires: Vec<fight::Fire>,
@@ -994,6 +996,7 @@ impl World {
             next_monster: 1,
             rng: 0x2537,
             pending: Vec::new(),
+            rim_stage: HashMap::new(),
             placed: Vec::new(),
             fires: Vec::new(),
             next_placed: 0,
@@ -2175,6 +2178,7 @@ impl World {
         let p = &self.players[&hero];
         let (at, flying) = (p.cell(), p.fight.status.flying(now));
         let (swings, steps) = (now >= m.next_swing, now >= m.next_step);
+        self.marks_rim(id, hero, now);
         if swings && self.marks_blow(id, hero, now) {
             if kind.messenger {
                 self.send_one(id, hero, now);
