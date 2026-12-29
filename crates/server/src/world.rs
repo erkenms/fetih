@@ -56,6 +56,8 @@ const RUN_CELL_MS: f64 = 100.0;
 const JUMP_FRAME_MS: f32 = 33.0;
 const AIR_SLACK_MS: f64 = 250.0;
 const MOVE_SAVINGS_MS: f64 = 3200.0;
+/// How long players have between the word that the server stops and its end.
+const CLOSES_MS: f64 = 60_000.0;
 /// How far from a portal a hero may be when it goes through, and land from where it leads.
 const LANDING: i32 = 3;
 /// How far from where it's put a hero coming into the world looks for a cell no one stands on.
@@ -864,6 +866,8 @@ pub struct World {
     players: IdMap<u32, Player>,
     /// The hunting pools of accounts seen since the start, and those not saved yet.
     hunts: HashMap<i64, rules::hunt::Pool>,
+    /// When the server stops, once it was told to.
+    closes: Option<f64>,
     hunted: HashSet<i64>,
     /// What each account seen since the start can still take from thieves, and the thieves.
     saddles: HashMap<i64, rules::saddle::Saddles>,
@@ -977,6 +981,7 @@ impl World {
             map_revives,
             maps: IdMap::default(),
             players: IdMap::default(),
+            closes: None,
             hunts: HashMap::new(),
             hunted: HashSet::new(),
             saddles: HashMap::new(),
@@ -1031,6 +1036,7 @@ impl World {
         let mut next_tick = Instant::now();
         let mut next_status = Instant::now();
         let mut next_save = self.now() + SAVE_MS;
+        let mut told = u32::MAX;
         loop {
             // Blows land as they are due, not at the next tick.
             let wake = next_tick.min(Instant::now() + self.next_blow());
@@ -1072,8 +1078,20 @@ impl World {
                     }
                 }
                 if crate::STOP.load(Ordering::Relaxed) {
-                    self.save_all();
-                    return Ok(());
+                    let end = *self.closes.get_or_insert(now + CLOSES_MS);
+                    let alone = !self.players.values().any(Player::online);
+                    if alone || now >= end || crate::AT_ONCE.load(Ordering::Relaxed) {
+                        self.save_all();
+                        return Ok(());
+                    }
+                    let left = ((end - now) / 1000.0).ceil() as u32;
+                    if left < told && (left <= 5 || [10, 30, 60].contains(&left)) {
+                        told = left;
+                        let line = Line::new("server_closes").with(Arg::Number(left));
+                        for p in self.players.values() {
+                            p.tell(Down::Notice(line.clone()));
+                        }
+                    }
                 }
             }
             self.players
@@ -1138,7 +1156,9 @@ impl World {
                 out,
                 stream,
             } => {
-                let allowed = if !replace && self.playing(&name, conn).is_some() {
+                let allowed = if self.closes.is_some() {
+                    Err("server_closing")
+                } else if !replace && self.playing(&name, conn).is_some() {
                     Err("hero_online")
                 } else if !matches!(self.db.owned(&name, account), Ok(Some(_))) {
                     Err("cant_load_hero")

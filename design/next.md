@@ -16,12 +16,10 @@
 
 ## Before opening
 
-1. **Many at once** [load]: a hundred scripted heroes that walk, fight and talk, on one server. Find what breaks first and mend it.
-2. **A warned restart** [restart]: the server counts down before it stops, and the game comes back by itself (issue 99).
-3. **The first two hours** [first-hours]: register, install, make a hero, reach the first promotion and the second city, as a stranger would. Mend what stops them, explain nothing.
-4. **Every class to 40** [classes]: each skill works, does what its words say, and none is far better than the rest.
-5. **The website** [web]: the download links, the first news, and rankings that do not read every hero on each visit (issue 97).
-6. **The launcher and a slow computer** [client]: how it runs on weak graphics, in a window and on a bad connection.
+1. **The first two hours** [first-hours]: register, install, make a hero, reach the first promotion and the second city, as a stranger would. Mend what stops them, explain nothing.
+2. **Every class to 40** [classes]: each skill works, does what its words say, and none is far better than the rest.
+3. **The website** [web]: the download links, the first news, and rankings that do not read every hero on each visit (issue 97).
+4. **The launcher and a slow computer** [client]: how it runs on weak graphics, in a window and on a bad connection.
 
 ## After opening
 

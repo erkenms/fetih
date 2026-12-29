@@ -45,12 +45,16 @@ const MAX_WAITING: usize = 128;
 static OPEN: Mutex<BTreeMap<IpAddr, usize>> = Mutex::new(BTreeMap::new());
 static WAITING: AtomicUsize = AtomicUsize::new(0);
 
-/// Set once the server is told to stop, by Ctrl-C or `kill`: the world saves its heroes first.
+/// Set once the server is told to stop: the world saves its heroes first. `kill` lets the players
+/// know and gives them `world::CLOSES_MS`; Ctrl-C, or a second `kill`, does not wait.
 static STOP: AtomicBool = AtomicBool::new(false);
+static AT_ONCE: AtomicBool = AtomicBool::new(false);
 
 #[cfg(unix)]
-extern "C" fn stop(_: libc::c_int) {
-    STOP.store(true, Ordering::Relaxed);
+extern "C" fn stop(signal: libc::c_int) {
+    if STOP.swap(true, Ordering::Relaxed) || signal == libc::SIGINT {
+        AT_ONCE.store(true, Ordering::Relaxed);
+    }
 }
 
 /// Counts a connection as waiting to log in until dropped.
@@ -147,7 +151,7 @@ fn main() -> Result<()> {
     });
     #[cfg(unix)]
     for signal in [libc::SIGINT, libc::SIGTERM] {
-        // SAFETY: the handler only stores to an atomic.
+        // SAFETY: the handler only stores to atomics.
         unsafe { libc::signal(signal, stop as *const () as libc::sighandler_t) };
     }
     world.run(rx)

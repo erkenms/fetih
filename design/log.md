@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Ready for a crowd
+
+A crowd of 256 scripted heroes fought on one meadow, all in sight of each other: 99 of 100 answers came within 5 ms, for a processor and a half. `cargo run --release -p server --example crowd` repeats it. An address may now hold 256 connections in place of 8, since Turkish providers put many homes behind one.
+
+A server told to stop warns the players for a minute, lets nobody new in, saves and ends; their games come back by themselves.
+
+The counter over the mana orb is the **hunting spirit**, and says so under the mouse. A common monster more than 10 levels below a hero neither pays nor costs. Thieves and twins stopped shouting.
+
 ## 2026-12-29: The world stops explaining itself
 
 The owner played, and found a phone game. Out went the captain who called to new heroes, all NPC bubbles, levels in shop names and over goods, portal names, the guards' chatter, minutes and rules in what NPCs say, floor and win lines, and the list of what waits tomorrow. The two boxes behind the inspect and broadcast buttons went too, and the inspect button stands left of the item bar. Guards no longer chase a black name that does nothing.

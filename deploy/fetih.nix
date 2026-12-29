@@ -130,9 +130,9 @@ in
 
   systemd.services.fetih-server = lib.recursiveUpdate service {
     description = "Fetih Online game server";
-    # Heroes are saved as it stops.
+    # Players are told, and have a minute; heroes are saved as it stops.
     serviceConfig.ExecStart = "${lib.getExe' server "server"} --db ${db}";
-    serviceConfig.TimeoutStopSec = 60;
+    serviceConfig.TimeoutStopSec = 120;
     serviceConfig.OOMScoreAdjust = -500;
   };
 
