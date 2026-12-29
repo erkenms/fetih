@@ -54,6 +54,10 @@ const FIGHT_MS: f64 = 10_000.0;
 const THUNDER_GIVES: u32 = 10;
 /// Percent that heroes take off each other's blows, so a duel leaves time to answer.
 const AMONG_HEROES: u32 = 25;
+/// Percent that a skill heals or shields less while its target fights another hero: a friend, and
+/// its caster, who else could not be felled alone.
+const HEALS_LESS: u32 = 50;
+const HEALS_SELF_LESS: u32 = 67;
 /// What one hero does to another beyond this percent of its full life in `SHOCK_MS` counts only
 /// `SHOCK_LEFT` percent: nobody falls before there is time to answer.
 const SHOCK: u32 = 25;
@@ -564,6 +568,20 @@ impl Player {
     /// `gift` as a share of 100: none below 0, all above 100.
     pub(super) fn share(&self, gift: data::Gift) -> u32 {
         self.gift(gift).clamp(0, 100) as u32
+    }
+
+    /// Whether it is in a fight with another hero, in the arena too.
+    fn among_heroes(&self, now: f64) -> bool {
+        now < self.fight.duels_until || self.bout.is_some()
+    }
+
+    /// What a skill's healing or shield of `amount` is to it now, `own` if it is its own.
+    fn helped(&self, amount: u32, own: bool, now: f64) -> u32 {
+        match own {
+            _ if !self.among_heroes(now) => amount,
+            true => reduce(amount, HEALS_SELF_LESS),
+            false => reduce(amount, HEALS_LESS),
+        }
     }
 
     /// Gives it back so much life and mana, to its most.
@@ -1873,6 +1891,11 @@ impl World {
                 let amount = (u64::from(amount) * (100 + power).max(0) as u64 / 100) as u32;
                 let overflow = self.players[&by].share(data::Gift::Overflow);
                 let q = self.player(id);
+                // A debt gives back only what its hero lost.
+                let amount = match spell {
+                    Some((BLOOD_DEBT, _)) => amount,
+                    _ => q.helped(amount, by == id, now),
+                };
                 let before = q.hero.hp;
                 q.restore(amount, 0);
                 let over = amount.saturating_sub(q.hero.hp.saturating_sub(before));
@@ -1931,9 +1954,10 @@ impl World {
                     self.player(id).fight.cleanse();
                     self.put_out(id);
                 }
+                let shield = self.players[&id].helped(share, by == id, now);
                 let st = &mut self.player(id).fight.status;
                 if skill == AZURE_SHIELD {
-                    st.shield(share, now + lasts * scale, by == id, now);
+                    st.shield(shield, now + lasts * scale, by == id, now);
                 } else {
                     st.give_buff(skill, share, now + lasts * scale);
                 }
@@ -3726,7 +3750,8 @@ impl World {
             STATUS if id == REFLECT_ID => st.reflect = share.map(|share| (share, now + step)),
             STATUS if id == AZURE_SHIELD => {
                 p.fight.cleanse();
-                p.fight.status.shield(rank.power, now + step, true, now);
+                let shield = p.helped(rank.power, true, now);
+                p.fight.status.shield(shield, now + step, true, now);
             }
             _ if id == PRAY => st.give_buff(PRAY, 0, now + step * scale),
             STATUS if id == INVISIBILITY => st.invisible_until = now + step,
@@ -4388,7 +4413,7 @@ impl World {
             }
         }
         let mut drunk = p.fight.tick_potions(now);
-        if now < p.fight.duels_until || p.bout.is_some() {
+        if p.among_heroes(now) {
             use rules::gear::{POTION_IN_DUEL, POTION_PARTS};
             let most = max.max_hp * POTION_IN_DUEL / 100 / POTION_PARTS;
             drunk[0] = drunk[0].min(most.max(1));

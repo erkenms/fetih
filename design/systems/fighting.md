@@ -26,6 +26,8 @@ What a hero does. For monsters, see `monsters.md`.
 
 **Potions** give their life in 10 parts over 5 seconds, one every 20 seconds. In a fight with another hero, one gives at most 30% of a life.
 
+**Heals and shields** from skills are a third as strong on oneself while one fights another hero, and half as strong on a friend who does. Against monsters they are whole. BloodDebt pays back in full, for it gives only what was lost.
+
 **Death.** A hero can rise after 23 seconds and cannot be hurt for 5 more. Death costs nothing else.
 
 ## Want

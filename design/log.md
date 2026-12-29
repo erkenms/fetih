@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: A water taoist can be beaten
+
+- Cure gives up to 1,500 life every 12 seconds, AzureShield takes 1,400, rain and wave 1,600 more, and a hero of level 70 has 1,300 to 2,600. Alone against each other class she won all 96 scripted duels, most with nearly full life. Who met her could only leave.
+- Potions were already held back between heroes; skills were not. Now they heal and shield a third as much on the caster and half as much on a friend, while that one fights another hero. Against monsters nothing changes. Her two tips say so.
+- She now wins 56% of duels at level 70 and about 40% at 120. At level 40 she still wins them all; that is written under "Weak" of her page. A healer behind friends was not measured: on a friend she still mends about what one attacker does.
+
 ## 2026-12-29: No hero falls before it can answer
 
 - With points on strength alone, equals fell in 1.4 to 4 seconds: an assassin's first two keys were the whole fight. Whoever saw the other first had won, and the one who fell had learned nothing.

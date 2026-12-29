@@ -88,7 +88,7 @@ Both paths leave Pervade and Invisibility behind: at the promotion their points 
 - **The same water heals her friends and carries her lightning.** So where she lays it is the whole question: under her team, or under the enemy. The numbers are under "Water" above.
 - **Thunder on Q, always.** Cure's last level looks as AdvancedCure did; with a short wait she could never die.
 - **Pray on the living** is her courage when alone.
-- The answer to water: fight on dry ground, make her choose whom to save, and wait out the green ring.
+- The answer to water: fight on dry ground, make her choose whom to save, and wait out the green ring. In a fight between heroes her heals and shields are weaker (`../systems/fighting.md`), or nobody could fell her alone.
 
 ## Weak
 
@@ -97,6 +97,8 @@ Fire's pictures look old in the wrong way. Tornado and FireofHell still ask litt
 A water taoist alone, level 40 in shop gear, against camps of seven bandits, a script at the keys: five of them fall in 30 seconds and one mana potion, where she used to kill none in 40. The leader and his messenger, who never stand close, take her 30 seconds more, and often a second potion. She keeps nearly all her life; fire is about as quick and loses near half. Nobody has seen a person play her.
 
 Against three plain monsters at a time a young taoist kills 34 to 58 a minute, like the others; before Thunder paid mana back she stood empty after ten spells and killed 14 to 28. Fire of 47 to 102 kills 34 to 46, water 22 to 28, near the archer. Those were scripts in shop gear with their points spent.
+
+At level 40 her heals, flat numbers, are still so large for so little life that no class of scripts beats her alone; from 70 on she wins about half.
 
 Pray costs 280 mana and she has 1,175 at level 40. The fights above were played when she had 705, so she should need fewer potions now.
 

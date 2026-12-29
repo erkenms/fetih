@@ -270,7 +270,7 @@ about = "{distance} adıma kadar uzaktaki bir düşmanı çarparsın. B-Saldır�
 
 [cure]
 name = "Şifa"
-about = "Senin ya da {distance} adım içindeki bir karakterin {power} HP'sini tazeler."
+about = "Senin ya da {distance} adım içindeki bir karakterin {power} HP'sini tazeler. Başka bir kahramanla dövüşürken sana bunun üçte biri, arkadaşına yarısı ulaşır."
 
 [invisibility]
 name = "Görünmezlik"
@@ -306,7 +306,7 @@ about = "Bir noktanın {range} adım çevresindeki tüm düşmanlara saldırırs
 
 [azure_shield]
 name = "GökmavisiKalkan"
-about = "Senin ya da başka bir karakterin üzerindeki kalkan {secs} saniye boyunca {power} hasarı önler. Zehir, afallama ve diğer tüm olumsuz etkileri de giderir; afallamışken de yapılabilir."
+about = "Senin ya da başka bir karakterin üzerindeki kalkan {secs} saniye boyunca {power} hasarı önler. Zehir, afallama ve diğer tüm olumsuz etkileri de giderir; afallamışken de yapılabilir. Başka bir kahramanla dövüşürken sana bunun üçte biri, arkadaşına yarısı ulaşır."
 
 [bless]
 name = "Kutsama"

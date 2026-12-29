@@ -271,7 +271,7 @@ about = "Strike an enemy up to {distance} paces away. M-Attack: +{power}. Twice 
 
 [cure]
 name = "Cure"
-about = "Restores {power} HP to you or another character within {distance} paces."
+about = "Restores {power} HP to you or another character within {distance} paces. In a fight with another hero it is a third of that for you, half for a friend."
 
 [invisibility]
 name = "Invisibility"
@@ -307,7 +307,7 @@ about = "Strike all enemies within {range} paces of a spot. M-Attack: +{power}."
 
 [azure_shield]
 name = "AzureShield"
-about = "A shield on you or another character takes {power} damage for {secs} seconds. It also clears poison, stun and all other ailments, and can be cast while stunned."
+about = "A shield on you or another character takes {power} damage for {secs} seconds. It also clears poison, stun and all other ailments, and can be cast while stunned. In a fight with another hero it is a third of that for you, half for a friend."
 
 [bless]
 name = "Bless"
