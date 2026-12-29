@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::Problem;
-use crate::install::{Home, ended, matches, remove_dir, write};
+use crate::install::{Home, ended, hash_name, install_name, matches, remove_dir, write};
 use crate::manifest::{Manifest, platform};
 use crate::net::{Progress, Source};
 
@@ -122,6 +122,10 @@ impl Home {
         let folder = self.root.join("launcher");
         for entry in fs::read_dir(&folder).into_iter().flatten().flatten() {
             let name = entry.file_name();
+            let Some(name) = name.to_str() else { continue };
+            if !hash_name(install_name(name), 16) {
+                continue;
+            }
             let kept = list.iter().map(|own| &own.id).chain([&id]);
             if entry.path().is_dir() && !kept.into_iter().any(|id| name == id.as_str()) {
                 let _ = remove_dir(&entry.path());

@@ -150,6 +150,16 @@ pub fn ended(child: &mut Child, time: Duration) -> std::io::Result<Option<ExitSt
     Ok(None)
 }
 
+pub(crate) fn install_name(name: &str) -> &str {
+    name.strip_suffix(".old")
+        .or_else(|| name.strip_suffix(".new"))
+        .unwrap_or(name)
+}
+
+pub(crate) fn hash_name(name: &str, len: usize) -> bool {
+    name.len() == len && name.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 impl Home {
     /// The player's own, where no administrator is needed.
     pub fn default_root() -> Option<PathBuf> {
@@ -528,10 +538,14 @@ impl Home {
         let mut kept: BTreeMap<u64, Manifest> = BTreeMap::new();
         let versions = self.root.join("versions");
         for name in names(&versions) {
-            let number = name.split('.').next().unwrap().parse::<u64>();
+            let base = install_name(&name);
+            let number = base.parse::<u64>();
             let Ok(version) = number else { continue };
+            if base != version.to_string() {
+                continue;
+            }
             let needed = [state.current, state.previous].contains(&Some(version));
-            if name != version.to_string() || !needed && !self.played(version) {
+            if name != base || !needed && !self.played(version) {
                 // One still in use on Windows goes another time.
                 let _ = remove_dir(&versions.join(&name));
             } else if let Some((_, manifest)) = self.installed(version) {
@@ -545,10 +559,14 @@ impl Home {
             .flat_map(|f| f.parts.iter().map(|p| p.0.as_str()))
             .collect();
         let folder = self.root.join("parts");
-        for ab in names(&folder).iter().filter(|n| n.len() == 2) {
+        for ab in names(&folder)
+            .iter()
+            .filter(|n| hash_name(n, 2) && !folder.join(n).is_symlink())
+        {
             for name in names(&folder.join(ab)) {
                 let part = name.strip_suffix(".tmp");
-                let ours = part.unwrap_or(&name).len() == 64;
+                let hash = part.unwrap_or(&name);
+                let ours = hash.starts_with(ab) && hash_name(hash, 64);
                 if ours && (part.is_some() || !used.contains(name.as_str())) {
                     let _ = fs::remove_file(folder.join(ab).join(name));
                 }
