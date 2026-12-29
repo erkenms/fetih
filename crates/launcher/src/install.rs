@@ -222,6 +222,9 @@ impl Home {
         let Ok(folders) = wanted(&manifest) else {
             return false;
         };
+        if !self.version(version).join("pack/lock").is_file() {
+            return false;
+        }
         let is_size = |path: PathBuf, size| fs::metadata(path).is_ok_and(|m| m.len() == size);
         folders.iter().all(|(folder, files)| {
             files.iter().all(|file| {
@@ -289,6 +292,9 @@ impl Home {
         progress: &Progress,
     ) -> Result<(), Problem> {
         let folders = wanted(manifest)?;
+        if self.played(manifest.version) {
+            return Err(Problem::Running);
+        }
         let dir = self.version(manifest.version);
         self.assembled(source, &dir, &folders, progress, |new| {
             write(&new.join("manifest"), sealed)?;
