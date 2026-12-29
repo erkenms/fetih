@@ -388,12 +388,12 @@ impl Db {
     /// goes to the first free one, and stays there.
     fn platforms(&self, account: i64) -> Result<Vec<(String, usize)>> {
         let sql = "SELECT name, platform FROM hero WHERE account = ? ORDER BY created, rowid";
-        let kept: Vec<(String, usize)> =
-            self.rows(sql, [account], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let kept: Vec<(String, i64)> = self.rows(sql, [account], |r| Ok((r.get(0)?, r.get(1)?)))?;
         let mut taken = [false; HEROES];
         let mut placed = Vec::new();
         let mut homeless = Vec::new();
         for (name, platform) in kept {
+            let platform = usize::try_from(platform).unwrap_or(HEROES);
             match taken.get_mut(platform) {
                 Some(t) if !*t => {
                     *t = true;
