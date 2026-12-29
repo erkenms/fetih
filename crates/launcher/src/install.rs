@@ -381,18 +381,23 @@ impl Home {
         })
     }
 
+    fn part_list(&self, dir: &Path, file: &File) -> String {
+        // From versions/12/pack, or wherever `dir` is in the folder.
+        let up = dir.strip_prefix(&self.root).unwrap().components().count();
+        let mut list = format!("{}parts\n", "../".repeat(up));
+        for Part(name, size, _) in &file.parts {
+            list += &format!("{}/{name} {size}\n", &name[..2]);
+        }
+        list
+    }
+
     /// Writes the files into `dir` from their parts; those that stay in them, as a list of them
     /// (`tq::vfs`).
     fn assemble(&self, dir: &Path, files: &[File]) -> Result<(), Problem> {
         for file in files {
             let path = dir.join(&file.path);
             if file.split {
-                // From versions/12/pack, or wherever `dir` is in the folder.
-                let up = dir.strip_prefix(&self.root).unwrap().components().count();
-                let mut list = format!("{}parts\n", "../".repeat(up));
-                for Part(name, size, _) in &file.parts {
-                    list += &format!("{}/{name} {size}\n", &name[..2]);
-                }
+                let list = self.part_list(dir, file);
                 write(&path.with_added_extension("parts"), list.as_bytes())?;
                 continue;
             }
@@ -455,10 +460,16 @@ impl Home {
         let right = damaged.is_empty()
             && state.current == Some(version)
             && folders.iter().all(|(folder, files)| {
-                files
-                    .iter()
-                    .filter(|f| !f.split)
-                    .all(|file| matches(&self.version(version).join(folder).join(&file.path), file))
+                let dir = self.version(version).join(folder);
+                files.iter().all(|file| {
+                    let path = dir.join(&file.path);
+                    if file.split {
+                        fs::read_to_string(path.with_added_extension("parts"))
+                            .is_ok_and(|list| list == self.part_list(&dir, file))
+                    } else {
+                        matches(&path, file)
+                    }
+                })
             })
             && self.whole(version);
         if right {
