@@ -4,6 +4,7 @@
 
 ## For the owner
 
+- Read `classes/rogue.md`, a new class with two daggers. Nothing of it is built until you say so.
 - Hunt for an evening: monsters leave finer gear now. Is a refined piece in 100 kills too rare, or too common?
 - Fight a boss with a friend: scripts say it is fair, and nobody has seen it. Does the fire under a fallen enemy read as its own? Does it feel right that a boss's life grows when a friend joins?
 - Play a taoist at 40 and at 70. Everything she casts is now a share of her magic attack: does a better sword feel like one?
