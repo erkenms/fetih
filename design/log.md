@@ -4,20 +4,20 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-29: A boss is a fight for five too
 
-- Five friends felled any boss in 8 seconds, three in 17, and only the one it went for ever had to move. Now a boss or king grows with each teammate who strikes it: 60% more life, and as much more experience. The share of life it has left stays the same, so a friend who comes late does no harm. Strangers do not make it grow, so nobody can spoil another's fight. In the tower nothing changes.
-- And it marks the ground for any who fight near it, by chance, so everybody has to watch.
-- By scripts that see late: two or three heroes now need 31 to 46 seconds and end with 44 to 98% of their life, five need 16 or 17. A client before this does not know the new message: client and server go out together.
+- Five friends felled any boss in 8 seconds, three in 17, and only the one it went for ever had to move. Now a boss or king grows with each teammate who strikes it: 60% more life, and experience for what was added. The share of life it has left stays the same, so a friend who comes late does no harm. Only the team of who struck first makes it grow, so strangers cannot spoil a fight, and when all leave it is as big as before. In the tower nothing changes.
+- And it marks the ground for any near who struck it, by chance, so everybody has to watch.
+- By scripts that see late: two or three heroes now need 30 to 48 seconds and end with 57 to 100% of their life, five need 16 or 17. A client before this does not know the new message: client and server go out together.
 
-## 2026-12-29: Who is hurt strikes twice
+## 2026-12-29: Who is hurt strikes in pairs
 
-- Kings, bosses and elites fought the same from their first moment to their last. Now, below half their life, their next marked blow is ready as soon as one lands: the circle, then at once the line. So the end of the fight asks more than its beginning: not only out of the mark, but out to where the next one will not find you.
-- Scripts that see late win as before, 77 of 80 fights with bosses of 35 to 102 (78 before); the warrior needs a quarter longer, because he walks more. A net still gives its 2 seconds, and nothing new is drawn. Nobody has felt it by hand.
+- Kings, bosses and elites fought the same from their first moment to their last. Now, below half their life, their marked blows come in pairs: as the circle lands the line is shown, and then they rest as before. So the end of the fight asks more than its beginning: not only out of the mark, but out to where the next one will not find you.
+- Scripts that see late win as before, 79 of 80 fights with bosses of 35 to 102 (78 before), in about the same time. A net still gives its 2 seconds, and nothing new is drawn. Nobody has felt it by hand.
 
 ## 2026-12-29: The tower goes on to floor 50, and what falls there burns
 
-- From floor 41 enemies burn the ground where they fall: a circle of 3 paces, a second after, four times, a second apart. So a fight has a new question, where do I fell it? Whom you fell beside its friends makes you leave them, and whom you felled first can bar your way. Kings' and rats' fires look the same, so everybody can read it.
+- From floor 41 enemies burn the ground where they fall: a circle of 3 paces, a second after, three times, a second apart. Where one burns already no other does. So a fight has a new question, where do I fell it? Whom you fell beside its friends makes you leave them, and whom you felled first can bar your way. Kings' and rats' fires look the same, so everybody can read it.
 - Ten floors mix it with what is known: slowing frost, hooks that pull into the fire, nets, twins that lie in their own fire. Floor 50 is the Eidolon King with four spirits.
-- Scripts of level 40 with their points spent won all floors in 12 to 58 seconds. When they stood in every mark, five classes still won all but one of 100 fights, with much less life left; with no points outside their six keys, they lost 26 of 50.
+- Scripts of level 40 with their points spent won all floors in 11 to 70 seconds. When they stood in every mark, five classes still won all 100 fights, with less life left; with no points outside their six keys, they lost 18 of 50.
 - Any monster can have the trick (`falls` in its blow). The floors stand on the ice of 31 to 40, for the maps were not at hand. Nobody has seen the fire under a body.
 
 ## 2026-12-29: SuperCyclone arms a trojan again

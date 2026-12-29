@@ -1365,32 +1365,45 @@ impl World {
 
     // ---- What happens to monsters ----
 
-    /// Hero `by` strikes monster `id`: a boss in the open grows with each of a team who does.
+    /// Hero `by` strikes monster `id`: a boss in the open grows with each who does of the team
+    /// that began.
     fn meets_team(&mut self, id: u32, by: u32) {
-        let m = &self.monsters[&id];
-        let Some(p) = self.players.get(&by) else {
-            return;
-        };
-        if !m.kind.boss || m.map.copy_of().is_some() {
+        let m = self.monsters.get_mut(&id).unwrap();
+        if !m.kind.boss || m.map.copy_of().is_some() || !self.players.contains_key(&by) {
             return;
         }
-        let team = p.team;
-        let m = self.monsters.get_mut(&id).unwrap();
         if !m.foes.contains(&by) {
             m.foes.push(by);
         }
-        let mate = |f: &&u32| team.is_some() && self.players.get(f).is_some_and(|p| p.team == team);
-        let more = m.foes.iter().filter(mate).count().saturating_sub(1) as u64;
+        let team = |f: &u32| self.players.get(f).and_then(|p| p.team);
+        let first = team(&m.foes[0]);
+        let mates = m
+            .foes
+            .iter()
+            .filter(|f| first.is_some() && team(f) == first);
+        let more = mates.count().saturating_sub(1) as u64;
         let life = u64::from(m.kind.life) * (100 + more * BOSS_GROWS) / 100;
         if life > u64::from(m.life) {
             // As much of it is left as before, so that nobody comes too late to help.
-            m.hp = (u64::from(m.hp) * life / u64::from(m.life)) as u32;
-            m.life = life as u32;
+            let hp = (u64::from(m.hp) * life / u64::from(m.life)) as u32;
+            m.worth += hp - m.hp;
+            (m.hp, m.life) = (hp, life as u32);
             self.tell_grew(id);
         }
     }
 
-    pub(super) fn tell_grew(&self, id: u32) {
+    /// Nobody fights monster `id` any more: it is as big as before.
+    pub(super) fn shrinks(&mut self, id: u32) {
+        let m = self.monster(id);
+        m.foes.clear();
+        if m.life > m.kind.life {
+            let hp = u64::from(m.hp) * u64::from(m.kind.life) / u64::from(m.life);
+            (m.hp, m.life, m.worth) = ((hp as u32).max(1), m.kind.life, m.kind.life);
+            self.tell_grew(id);
+        }
+    }
+
+    fn tell_grew(&self, id: u32) {
         let m = &self.monsters[&id];
         let (hp, life) = (m.hp, m.life);
         self.tell_monster_watchers(id, Down::MonsterGrew { id, hp, life });

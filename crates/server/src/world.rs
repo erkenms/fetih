@@ -441,8 +441,10 @@ struct Monster {
     kind: &'static data::Monster,
     life: u32,
     hp: u32,
-    /// The heroes who struck it, if it is a boss.
+    /// The heroes who struck it, if it is a boss, and the life they had to take: see
+    /// `World::meets_team`.
     foes: Vec<u32>,
+    worth: u32,
     home: IVec2,
     cell: IVec2,
     /// The cell it last stepped from, and when: its client draws it walking between them.
@@ -463,8 +465,9 @@ struct Monster {
     /// When it leaves, if no one fights it till then.
     leaves: f64,
     marks: fight::Marks,
-    /// When each of its marked blows is ready.
+    /// When each of its marked blows is ready, and whether the next is the second of a pair.
     blows: Vec<f64>,
+    pairs: bool,
     duty: guard::Duty,
     thief: Option<thief::Thief>,
 }
@@ -478,6 +481,7 @@ impl Monster {
             life: place.kind.life,
             hp: place.kind.life,
             foes: Vec::new(),
+            worth: place.kind.life,
             home,
             cell: home,
             left: home,
@@ -494,6 +498,7 @@ impl Monster {
             returning: false,
             leaves: f64::INFINITY,
             blows: vec![0.0; place.kind.blows.len()],
+            pairs: false,
             marks: fight::Marks::default(),
             duty: guard::Duty::facing(place.dir),
             thief: None,
@@ -2003,16 +2008,11 @@ impl World {
         let dir = self.spawns[spawn].dir;
         let home = self.spawn_cell(spawn).unwrap_or(old_home);
         let m = self.monster(id);
-        let grew = m.life != m.kind.life;
-        m.life = m.kind.life;
-        m.foes.clear();
         (m.hp, m.home, m.fought) = (m.life, home, None);
         m.duty = guard::Duty::facing(dir);
         m.next_wander = now + WANDER_MS.1 as f64;
         self.move_monster(id, home, Gait::Born);
-        if grew {
-            self.tell_grew(id);
-        }
+        self.shrinks(id);
     }
 
     /// Hunts: goes for the nearest hero it sees, swings when in reach, else steps closer.
@@ -2078,7 +2078,8 @@ impl World {
             let Some(q) = nearest else {
                 m.noticed = None;
                 m.returning = far(cell, home) > WANDER;
-                return m.returning;
+                self.shrinks(id);
+                return self.monsters[&id].returning;
             };
             let at = self.players[&q].cell();
             if m.noticed != Some(q) {
@@ -2456,7 +2457,7 @@ impl World {
     fn reward(&mut self, id: u32, killer: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, cell) = (m.map, m.cell);
-        let exp = u64::from(m.kind.exp) * u64::from(m.life) / u64::from(m.kind.life);
+        let exp = u64::from(m.kind.exp) * u64::from(m.worth) / u64::from(m.kind.life);
         let (level, exp) = (m.kind.level, exp as u32);
         let silver = level * KILL_SILVER;
         let top = data::get().top_ground();

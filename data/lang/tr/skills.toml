@@ -386,7 +386,7 @@ about = "Öldürdüğün düşman {secs} saniye boyunca hareket edemez ve canlan
 
 [flying_kick]
 name = "UçanTekme"
-about = "{distance} adıma kadar uzaktaki bir hedefe sıçrarsın. Düşman %{share} hasar alır, arkasındakilere ya da duvara çarpar: hepsi yaralanır, çarptıkları bir saniye yerde kalır. Yeni savurduğun düşman bir sonraki darbenden üçte bir fazla hasar alır. Başka bir karakter ise {secs} saniye boyunca {close} hasarı önleyen bir kalkan kazanır. Başka bir kahramanla dövüşen arkadaşında kalkan yarısı kadardır."
+about = "{distance} adıma kadar uzaktaki bir hedefe sıçrarsın. Düşman %{share} hasar alır, arkasındakilere ya da duvara çarpar: hepsi yaralanır, çarptıkları bir saniye yerde kalır. Yeni savurduğun düşman bir sonraki darbenden üçte bir fazla hasar alır. Başka bir karakter ise {secs} saniye boyunca {close} hasarı önleyen bir kalkan kazanır. Arkadaşın başka bir kahramanla dövüşüyorsa kalkan yarı güçtedir."
 
 [krakens_revenge]
 name = "Kraken'inİntikamı"

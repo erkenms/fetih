@@ -31,23 +31,19 @@ pub(in crate::world) struct Marked {
 }
 
 impl World {
-    /// Whom monster `id`, going for `hero`, puts its next mark for: a boss any who fights near it,
+    /// Whom monster `id`, going for `hero`, puts its next mark for: a boss any near who struck it,
     /// so that nobody only watches.
     fn marks_whom(&mut self, id: u32, hero: u32, now: f64) -> u32 {
         let m = &self.monsters[&id];
-        if !m.kind.boss {
-            return hero;
-        }
-        let near = self.player_blocks.near(m.map, m.cell, BOSS_THROWS);
-        let fights = |id: u32| {
-            let p = &self.players[&id];
-            !p.dead() && now < p.fight.fights_until
+        let near = |f: &u32| {
+            self.players.get(f).is_some_and(|p| {
+                let seen = p.hurtable(now) && now >= p.fight.status.invisible_until;
+                seen && p.hero.map == m.map && far(p.cell(), m.cell) <= BOSS_THROWS
+            })
         };
-        let all: Vec<u32> = near.map(|(id, _)| id).filter(|&id| fights(id)).collect();
-        match self.below(all.len() as u32) {
-            n if all.len() > 1 => all[n as usize],
-            _ => hero,
-        }
+        let all: Vec<u32> = m.foes.iter().copied().filter(near).collect();
+        let pick = self.below(all.len() as u32) as usize;
+        all.get(pick).copied().unwrap_or(hero)
     }
 
     /// Monster `id` marks the first of its blows that is ready and would reach `hero`, if any.
@@ -65,7 +61,7 @@ impl World {
         }
         let marks = self.pending.iter().filter(|(_, what)| {
             matches!(what, Pending::Marked(m) if m.map == map
-                && (m.hero == hero && m.struck == 0
+                && (m.hero == hero && m.struck == 0 && !m.blow.falls
                     || geo::in_area(m.blow.area, m.at, m.toward, to.as_vec2())))
         });
         if marks.count() >= MOST_MARKS {
@@ -95,8 +91,9 @@ impl World {
         };
         let strikes = now + f64::from(blow.warn);
         let m = self.monster(id);
-        // At half its life it no longer waits: its next blow follows this one.
-        if m.hp * 2 < m.life {
+        // Below half its life its blows come in pairs: the next follows this one.
+        m.pairs = m.hp * 2 < m.life && !m.pairs;
+        if m.pairs {
             for at in &mut m.blows {
                 *at = at.min(strikes);
             }
@@ -114,6 +111,14 @@ impl World {
         if to != from {
             m.duty.facing = geo::facing(from, to);
         }
+        self.puts(id, n, hero, (at, toward), strikes);
+        true
+    }
+
+    /// Shows blow `n` of monster `id` on the ground, to strike there at `strikes`.
+    fn puts(&mut self, id: u32, n: usize, hero: u32, (at, toward): (Vec2, Vec2), strikes: f64) {
+        let m = &self.monsters[&id];
+        let (kind, map, from) = (m.kind, m.map, m.cell);
         let told = Down::Marked {
             id,
             blow: n,
@@ -124,7 +129,7 @@ impl World {
         let marked = Marked {
             monster: id,
             kind,
-            blow,
+            blow: &kind.blows[n],
             hero,
             map,
             at,
@@ -133,40 +138,29 @@ impl World {
             struck: 0,
         };
         self.schedule(strikes, Pending::Marked(marked));
-        true
     }
 
-    /// Monster `id` fell: it marks the ground under it, if that is its trick and any other of its
-    /// room still stands.
+    /// Whether any monster on `map` still stands.
+    fn any_stands(&self, map: data::MapId) -> bool {
+        self.monsters.values().any(|m| m.map == map && m.hp > 0)
+    }
+
+    /// Monster `id` fell: it marks the ground under it, if that is its trick, another of its room
+    /// still stands and none burns there yet.
     pub(super) fn marks_fall(&mut self, id: u32, hero: u32, now: f64) {
         let m = &self.monsters[&id];
-        let (kind, map, from) = (m.kind, m.map, m.cell);
-        let Some(n) = kind.blows.iter().position(|b| b.falls) else {
+        let (map, at) = (m.map, m.cell.as_vec2());
+        let Some(n) = m.kind.blows.iter().position(|b| b.falls) else {
             return;
         };
-        if !self.monsters.values().any(|m| m.map == map && m.hp > 0) {
-            return;
+        let burns = self.pending.iter().any(|(_, what)| {
+            matches!(what, Pending::Marked(m) if m.map == map && m.blow.falls
+                && geo::in_area(m.blow.area, m.at, m.toward, at))
+        });
+        if !burns && self.any_stands(map) {
+            let strikes = now + f64::from(m.kind.blows[n].warn);
+            self.puts(id, n, hero, (at, Vec2::X), strikes);
         }
-        let (blow, at, toward) = (&kind.blows[n], from.as_vec2(), Vec2::X);
-        let told = Down::Marked {
-            id,
-            blow: n,
-            at: at.to_array(),
-            toward: toward.to_array(),
-        };
-        self.tell_ground(map, at, told);
-        let marked = Marked {
-            monster: id,
-            kind,
-            blow,
-            hero,
-            map,
-            at,
-            toward,
-            from,
-            struck: 0,
-        };
-        self.schedule(now + f64::from(blow.warn), Pending::Marked(marked));
     }
 
     fn tell_ground(&self, map: data::MapId, at: Vec2, told: Down) {
@@ -190,6 +184,10 @@ impl World {
             Some(monster) => monster.marks.dared,
             None => return,
         };
+        // A won floor's fires are out.
+        if m.blow.falls && !self.any_stands(m.map) {
+            return;
+        }
         let near = self.player_blocks.near(m.map, m.at.as_ivec2(), VIEW);
         let inside: Vec<u32> = near
             .filter(|(_, cell)| geo::in_area(m.blow.area, m.at, m.toward, cell.as_vec2()))

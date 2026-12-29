@@ -981,8 +981,13 @@ pub fn base(id: u32) -> u32 {
 pub fn lend(skills: &mut Vec<(u32, usize)>) {
     skills.retain(|(id, _)| !CROSS_SABERS.contains(id));
     if let Some(&(_, level)) = skills.iter().find(|&&(id, _)| id == SUPER_CYCLONE) {
-        skills.extend(CROSS_SABERS.map(|id| (id, level)));
+        skills.splice(0..0, CROSS_SABERS.map(|id| (id, level)));
     }
+}
+
+/// Whether skill `id` is there only while SuperCyclone lasts.
+pub fn lent(id: u32) -> bool {
+    CROSS_SABERS.contains(&id)
 }
 
 /// The ultimates' one wait, among the skills' own by magic type and the potions' 1 and 2.
