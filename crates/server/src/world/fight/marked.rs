@@ -23,6 +23,7 @@ pub(in crate::world) struct Marked {
     /// Whom it was put for.
     hero: u32,
     pub(in crate::world) map: data::MapId,
+    hall: IVec2,
     at: Vec2,
     toward: Vec2,
     from: IVec2,
@@ -146,7 +147,7 @@ impl World {
     /// Shows blow `n` of monster `id` on the ground, to strike there at `strikes`.
     fn puts(&mut self, id: u32, n: usize, hero: u32, (at, toward): (Vec2, Vec2), strikes: f64) {
         let m = &self.monsters[&id];
-        let (kind, map, from) = (m.kind, m.map, m.cell);
+        let (kind, map, from, hall) = (m.kind, m.map, m.cell, self.spawns[m.spawn].at);
         let told = Down::Marked {
             id,
             blow: n,
@@ -166,6 +167,7 @@ impl World {
             blow: &kind.blows[n],
             hero,
             map,
+            hall,
             at,
             toward,
             from,
@@ -186,41 +188,39 @@ impl World {
             .any(|m| m.map == map && m.hp > 0 && self.spawns[m.spawn].at == hall)
     }
 
-    /// Monster `id` fell: it marks the ground under it, if that is its trick, another of its room
-    /// still stands and none burns there yet. With the last of the room all such fires go out.
+    /// Monster `id` fell: it marks the ground under it, if that is its trick, another of its hall
+    /// still stands and none burns there yet. With the last of the hall all its fires go out.
     pub(super) fn marks_fall(&mut self, id: u32, hero: u32, now: f64) {
         let m = &self.monsters[&id];
         let (map, at, hall) = (m.map, m.cell.as_vec2(), self.spawns[m.spawn].at);
-        if !self.hall_stands(map, hall) {
-            let hall_at = hall.as_vec2();
-            let rim = |what: &Pending| {
-                matches!(what, Pending::Marked(pm) if pm.map == map && pm.blow.rim && pm.at == hall_at)
+        let stands = self.hall_stands(map, hall);
+        if !stands {
+            let room_empty = !self.any_stands(map);
+            let done = |what: &Pending| {
+                matches!(
+                    what,
+                    Pending::Marked(pm)
+                        if pm.map == map
+                            && (pm.blow.rim && pm.hall == hall
+                                || pm.blow.falls && (pm.hall == hall || room_empty))
+                )
             };
             let out: Vec<_> = self
                 .pending
-                .extract_if(.., |(_, what)| rim(what))
+                .extract_if(.., |(_, what)| done(what))
                 .collect();
             for (_, what) in out {
-                if let Pending::Marked(pm) = what
-                    && let Some(p) = self.players.get(&hero)
-                {
-                    p.tell(Down::Unmarked(pm.monster));
+                if let Pending::Marked(pm) = what {
+                    if pm.blow.rim {
+                        if let Some(p) = self.players.get(&hero) {
+                            p.tell(Down::Unmarked(pm.monster));
+                        }
+                    } else {
+                        self.tell_ground(map, pm.at, Down::Unmarked(pm.monster));
+                    }
                 }
             }
             self.rim_stage.remove(&(map, hall));
-        }
-        let fire =
-            |what: &Pending| matches!(what, Pending::Marked(m) if m.map == map && m.blow.falls);
-        if self.pending.iter().any(|(_, what)| fire(what)) && !self.any_stands(map) {
-            let out: Vec<_> = self
-                .pending
-                .extract_if(.., |(_, what)| fire(what))
-                .collect();
-            for (_, what) in out {
-                if let Pending::Marked(m) = what {
-                    self.tell_ground(map, m.at, Down::Unmarked(m.monster));
-                }
-            }
             return;
         }
         let Some(n) = m.kind.blows.iter().position(|b| b.falls) else {
@@ -230,7 +230,7 @@ impl World {
             matches!(what, Pending::Marked(m) if m.map == map && m.blow.falls
                 && geo::in_area(m.blow.area, m.at, m.toward, at))
         });
-        if !burns && self.any_stands(map) {
+        if !burns {
             let strikes = now + f64::from(m.kind.blows[n].warn);
             self.puts(id, n, hero, (at, Vec2::X), strikes);
         }
