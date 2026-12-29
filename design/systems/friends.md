@@ -6,6 +6,8 @@
 
 **Guilds** of 30. From level 40, for 500,000 silver, a hero founds one with the GuildDirector in Twin City and gives it a name of 3 to 15 letters. Any member invites whoever is in none, from the window that shows the other's gear, and only one's own yes puts one in. The name stands over every member's head. The guild has a channel, and the Contacts window shows who is on, their levels, and a click whispers. The member who is longest in it leads, and only the leader puts others out. A leader who leaves passes the lead on, and the guild ends with its last member. In the fighting mode that spares teammates, guildmates are spared too. It gives no power, so nobody has to be in one.
 
+**The guild of the week.** Each kill that pays a member counts for its guild, in a team its share. In each guild only the ten who hunted the most count, so ten friends can beat thirty. The guild with the most when Sunday ends in Istanbul wears its name in gold until the next Sunday; the others' are pale green. The GuildDirector tells anybody who leads this week and where their own guild stands. A day pays 300 kills and three days wait, so nobody wins it by never sleeping. Who leaves a guild takes its kills away, and brings none to the next.
+
 **Marriage** from level 20, before the matchmaker. A hero may propose to one person at a time. Proposals appear in the order they arrive. Each lasts 30 seconds from the first request, even if repeated. Marrying clears both partners’ other proposals. A divorce costs 3 meteors.
 
 **Nobility** for donated silver: Knight from 300,000, Baron from 1,000,000, Earl from 2,000,000. Above that, only by rank: the first 3 are Kings, to 15 Princes, to 50 Dukes. It is a title and a badge, without power.
@@ -23,6 +25,6 @@ A world in which people stay after the day's work is done: houses to furnish, ra
 ## Weak
 
 - A guild whose leader never comes back cannot put anybody out, so a full one stays full.
-- A guild has nothing to do together yet, and no place of its own. Nobody sees what guilds there are, except over heads.
+- A guild has no place of its own, and what it does together it does alone: each hunts for the week where they like.
 - A water taoist who only heals does not count as fighting. She must strike too.
 - Nothing in the world yet needs a team.

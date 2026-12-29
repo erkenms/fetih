@@ -6088,7 +6088,9 @@ impl Game {
             role_name(gfx, ui_frame, name, colors, top);
             if let Some(guild) = &hero.guild {
                 let over = top - Vec2::Y * snap((text::PX + 2.0) * dpi);
-                role_name(gfx, ui_frame, guild, [0xffa8e0b8, 0xff000000], over);
+                let first = self.online.guild_of_week.as_ref() == Some(guild);
+                let color = if first { 0xffffd24a } else { 0xffa8e0b8 };
+                role_name(gfx, ui_frame, guild, [color, 0xff000000], over);
             }
         };
         // Names are always on by default (like `CPlayer::s_bShowName`); reserve clear space for

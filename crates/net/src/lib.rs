@@ -1561,6 +1561,8 @@ pub enum Down {
     TeamRequestGone(u32),
     /// The hero's guild, as it is now.
     Guild(Option<Guild>),
+    /// The guild that hunted the most last week.
+    GuildOfWeek(Option<String>),
     /// Hero `id` seen is in this guild now.
     GuildOf {
         id: u32,

@@ -29,7 +29,7 @@ mod edit;
 mod fight;
 mod gift;
 mod grid;
-mod guild;
+pub mod guild;
 mod guard;
 mod sense;
 mod thief;
@@ -1639,6 +1639,7 @@ impl World {
         self.refresh(conn);
         self.enters_cave(conn);
         self.guild_sees(conn, true);
+        self.players[&conn].tell(Down::GuildOfWeek(self.guilds.first.clone()));
     }
 
     fn left(&mut self, conn: u32) {
@@ -1697,6 +1698,7 @@ impl World {
     }
 
     fn save_all(&mut self) {
+        self.save_guilds();
         let dirty = self.heroes_where(|p| p.dirty);
         if dirty.is_empty() && self.hunted.is_empty() {
             return;
@@ -1925,6 +1927,7 @@ impl World {
         self.tick_hunts(now);
         self.tick_tower(now);
         self.tick_days(now);
+        self.tick_guilds(now);
         self.tick_thieves(now);
         self.tick_arena(now);
         self.tick_teams(now);
@@ -2527,6 +2530,7 @@ impl World {
             let n = if free { paid.len() as u32 } else { payers };
             if !free {
                 self.spend_hunt(self.players[&hero].account, n);
+                self.guilds.hunted(&self.players[&hero].hero.name, n);
             }
             let p = self.player(hero);
             let silver = match shares {
@@ -3291,6 +3295,10 @@ impl World {
             Reply::Found => {
                 let name = input.to_owned();
                 self.found_guild(conn, npc_id, &name);
+            }
+            Reply::GuildWeek => {
+                let lines = self.guild_week(p.hero.guild.as_deref());
+                self.npc_says(conn, npc_id, npc::told_all(lines));
             }
             Reply::LeaveGuild => {
                 let name = p.hero.name.clone();

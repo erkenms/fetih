@@ -77,6 +77,11 @@ pub fn told(line: impl Into<Line>) -> NpcDialog {
     DialogBuilder::new().text(line).understood()
 }
 
+pub fn told_all(lines: Vec<Line>) -> NpcDialog {
+    let dialog = lines.into_iter().fold(DialogBuilder::new(), DialogBuilder::text);
+    dialog.understood()
+}
+
 /// What an NPC handler asks the world to do in response to a hero talking or picking an option.
 pub enum Reply {
     Show(NpcDialog),
@@ -109,6 +114,7 @@ pub enum Reply {
     /// Founds a guild of the name typed.
     Found,
     LeaveGuild,
+    GuildWeek,
     /// Puts a meteor into what the hero wears there, or raises it to the hero's level.
     Temper(usize),
     Raise(usize),
@@ -512,6 +518,10 @@ fn tower(hero: &Hero, option: u8) -> Reply {
 
 fn guild(hero: &Hero, option: u8) -> Reply {
     use rules::guild::{FROM_LEVEL, NAME, PRICE};
+    const WEEK: u8 = 4;
+    if option == WEEK {
+        return Reply::GuildWeek;
+    }
     if let Some(guild) = &hero.guild {
         let named = |key| Line::new(key).with(Arg::Name(guild.clone()));
         return match option {
@@ -524,6 +534,7 @@ fn guild(hero: &Hero, option: u8) -> Reply {
             2 => Reply::LeaveGuild,
             _ => Reply::Show(
                 (DialogBuilder::new().text(named("guild_yours")))
+                    .option(WEEK, "guild_week")
                     .option(1, "guild_leave")
                     .close("understood")
                     .build(),
@@ -533,7 +544,7 @@ fn guild(hero: &Hero, option: u8) -> Reply {
     let dialog = DialogBuilder::new().text("guild_story");
     if hero.level < FROM_LEVEL {
         let low = Line::new("promote_level").with(Arg::Number(FROM_LEVEL));
-        return Reply::Show(dialog.text(low).understood());
+        return Reply::Show(dialog.text(low).option(WEEK, "guild_week").understood());
     }
     match option {
         1 => Reply::Show(NpcDialog {
@@ -548,6 +559,7 @@ fn guild(hero: &Hero, option: u8) -> Reply {
         _ => Reply::Show(
             (dialog.text(Line::new("guild_price").with(Arg::Number(PRICE))))
                 .option(1, "guild_found")
+                .option(WEEK, "guild_week")
                 .close("not_yet")
                 .build(),
         ),

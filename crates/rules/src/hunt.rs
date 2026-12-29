@@ -7,7 +7,7 @@ pub const MOST: u32 = 900;
 pub const FROM_LEVEL: u32 = 40;
 
 /// What a kill takes, divisible among a team's five.
-const KILL: u32 = 60;
+pub const KILL: u32 = 60;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Pool {

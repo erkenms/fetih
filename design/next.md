@@ -61,7 +61,7 @@ Every class was played against 14 bosses and 2 kings of its level, alone (`syste
 
 ## 8. Pages before work (creative) [pages-TOPIC]
 
-Each needs its page thought through before anybody builds: houses, and what a guild does together (`systems/friends.md`).
+Each needs its page thought through before anybody builds: houses, for a hero and for a guild (`systems/friends.md`).
 
 ## Looked at [look-ROW]
 

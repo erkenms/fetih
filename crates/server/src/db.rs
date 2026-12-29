@@ -7,6 +7,7 @@ use std::fmt::Display;
 use std::path::Path;
 
 use crate::world::arena::{Face, Record};
+use crate::world::guild::Kills;
 
 /// Heroes an account may have.
 const HEROES: usize = 3;
@@ -102,6 +103,29 @@ impl Db {
                 Ok((r.get(0)?, member))
             },
         )
+    }
+
+    pub fn guild_kills(&self) -> Result<Vec<(String, Kills)>> {
+        self.rows(
+            "SELECT hero, week, kills, kills_before FROM guild_member",
+            [],
+            |r| {
+                let (week, now, before) = (r.get(1)?, r.get(2)?, r.get(3)?);
+                Ok((r.get(0)?, Kills { week, now, before }))
+            },
+        )
+    }
+
+    pub fn save_guild_kills(&mut self, kills: &[(&str, Kills)]) -> Result<()> {
+        let tx = self.0.transaction()?;
+        for (hero, Kills { week, now, before }) in kills {
+            tx.execute(
+                "UPDATE guild_member SET week = ?, kills = ?, kills_before = ? WHERE hero = ?",
+                params![week, now, before, hero],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
     }
 
     pub fn join_guild(&self, hero: &str, guild: &str) -> Result<()> {

@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: The guild of the week
+
+- A guild had a name and nothing to do. Now every kill that pays a member counts for it, and the guild that has the most when Sunday ends wears its name in gold for a week. Whoever hunts half an hour in the evening has done something for friends, and on Monday there is news.
+- Only the ten best of each guild count, so that ten friends need not fear thirty. Kills that pay are limited to 300 a day, three days of them wait, and nobody wins by never sleeping.
+- Gold is all it gives. A prize in silver or power would make the strongest guild stronger.
+- Played by scripts with a faked clock: 11 kills by one hero in the last half minute of a Sunday, the news and the gold at midnight, the same gold after a restart on Wednesday, none a week later. The names and the GuildDirector's table were seen with stand-in art.
+- With few players on the server one guild may win every week. That is not measured.
+
 ## 2026-12-29: 700,000 senseless orders
 
 - Eight heroes sent the server random orders of every kind for 40 seconds, in the market, by the smith, by the GuildDirector and at the booths, in nine runs: ids of things and heroes near them mixed with numbers that mean nothing. The server never stopped. No silver, meteor or dragon ball came from nothing: at the booths the end sum was the first one less the warehouse tabs they bought.

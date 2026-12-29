@@ -50,6 +50,7 @@ pub struct Online {
     /// Whether the hero was of the first rank's level when a guide last spoke to it; he calls
     /// until he has, and again when it is.
     guided: Option<bool>,
+    pub guild_of_week: Option<String>,
     /// For a game master: the map's NPCs (out of sight too), spawns, portals and spawn points.
     pub edit_npcs: Vec<(u32, net::NpcEdit, IVec2)>,
     pub spawns: Vec<(u32, net::SpawnArea)>,
@@ -546,6 +547,7 @@ impl Online {
             pinged: None,
             waiting: false,
             guided: None,
+            guild_of_week: None,
             heard: Instant::now(),
             ping: None,
         }
@@ -1433,6 +1435,7 @@ impl Game {
                 }
             }
             Down::Guild(guild) => self.ui.pm.guild = guild,
+            Down::GuildOfWeek(guild) => o.guild_of_week = guild,
             Down::GuildOf { id, guild } => {
                 if o.id == id {
                     self.hero.guild = guild;

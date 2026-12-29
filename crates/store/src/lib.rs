@@ -42,7 +42,10 @@ const STEPS: &[&str] = &[
      CREATE TABLE guild_member (
         place INTEGER PRIMARY KEY AUTOINCREMENT,
         hero TEXT NOT NULL UNIQUE REFERENCES hero (name) COLLATE NOCASE,
-        guild TEXT NOT NULL
+        guild TEXT NOT NULL,
+        week INTEGER NOT NULL DEFAULT 0,
+        kills INTEGER NOT NULL DEFAULT 0,
+        kills_before INTEGER NOT NULL DEFAULT 0
      );",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
@@ -208,11 +211,14 @@ CREATE TABLE item (
     PRIMARY KEY (hero, worn, slot)
 );
 CREATE INDEX hero_account ON hero(account);
-/* Longest in the guild first; the first leads. */
+/* Longest in the guild first; the first leads. Kills are of `week` and the one before it. */
 CREATE TABLE guild_member (
     place INTEGER PRIMARY KEY AUTOINCREMENT,
     hero TEXT NOT NULL UNIQUE REFERENCES hero (name) COLLATE NOCASE,
-    guild TEXT NOT NULL
+    guild TEXT NOT NULL,
+    week INTEGER NOT NULL DEFAULT 0,
+    kills INTEGER NOT NULL DEFAULT 0,
+    kills_before INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE game_status (
     id INTEGER PRIMARY KEY CHECK(id=1),
