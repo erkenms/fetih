@@ -79,10 +79,13 @@ pub fn walk(dir: &Path) -> Result<BTreeMap<String, PathBuf>> {
                 continue;
             }
             let path = entry.path();
-            if path.is_dir() {
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
                 add(&path, &format!("{under}{name}/"), out)?;
-            } else {
+            } else if kind.is_file() {
                 out.insert(format!("{under}{name}"), path);
+            } else {
+                bail!("not a regular file or folder: {}", path.display());
             }
         }
         Ok(())
