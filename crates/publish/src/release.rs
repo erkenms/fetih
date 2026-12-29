@@ -237,13 +237,13 @@ pub fn prune(
         versions.push((name.clone(), manifest.with_context(|| name)?));
     }
     versions.sort_by_key(|(_, m)| m.version);
-    if versions.last().map(|(_, m)| m.version) != Some(live.version) {
+    if versions.last().map(|(_, m)| m) != Some(&live) {
         bail!("the version published isn't among those kept");
     }
-    let since = now().saturating_sub(days * 24 * 3600);
+    let since = now().saturating_sub(days.saturating_mul(24 * 3600));
     let count = versions.len();
     let ends: Vec<u64> = versions.iter().skip(1).map(|(_, m)| m.time).collect();
-    let old = |i: usize| i + keep.max(1) < count && ends[i] < since;
+    let old = |i: usize| i < count.saturating_sub(keep.max(1)) && ends[i] < since;
     let mut used = HashSet::new();
     let mut gone = Vec::new();
     for (i, (name, manifest)) in versions.iter().enumerate() {
