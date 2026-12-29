@@ -451,7 +451,7 @@ target = 0
 weapon = 613
 represent = 96
 levels = 5
-power = { base = 30170, step = 25 }
+power = { base = 30150, step = 20 }
 distance = 15
 percent = 100
 cooldown = { base = 3500, step = -250 }
@@ -478,7 +478,7 @@ target = 4
 weapon = 613
 represent = 3
 levels = 5
-power = { base = 30140, step = 20 }
+power = { base = 30120, step = 15 }
 close = 45
 distance = 23
 percent = 100
@@ -536,7 +536,7 @@ target = 0
 weapon = 613
 represent = 1
 levels = 5
-power = { base = 30280, step = 40 }
+power = { base = 30240, step = 30 }
 close = 50
 distance = 20
 range = 12
@@ -847,7 +847,7 @@ key = "r"
 sort = 53
 target = 0
 levels = 5
-power = { base = 30150, step = 10 }
+power = { base = 30130, step = 10 }
 percent = 100
 secs = { base = 12, step = 1 }
 cooldown = { base = 110000, step = -7500 }
@@ -875,7 +875,7 @@ weapon = 610
 represent = 108
 levels = 5
 range = 30
-percent = { base = 40, step = 5 }
+percent = { base = 25, step = 5 }
 secs = 1000000
 trace_delay = 300
 

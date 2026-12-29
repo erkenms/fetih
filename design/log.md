@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: An assassin and a monk no longer race ahead
+
+- By scripts, a boss of its own level fell to a monk in 13 seconds, to the others in 22 to 83. His ultimate and TripleAttack multiply each other: together they made him four times as strong against one enemy. Oblivion now gives 130 to 170% in place of 150 to 190%, TripleAttack comes 25 to 45% of the time in place of 40 to 60%. A boss lasts him 16 seconds.
+- An assassin cleared a pack of seven in 6 seconds, the others took 9 to 23. MortalWound, BlisteringWave and BladeFlurry each strike about a seventh less; a pack lasts her 7. She is still the fastest, and still wins four of five duels.
+
 ## 2026-12-29: An archer's part of the tree keeps her alive
 
 - Near the archer the tree sold accuracy in nine places. Accuracy helps only against a hero who dodges, never against a monster, so while hunting she had paid for nothing; and there was hardly any life to buy. Seven of these places now give life, attack or a sharper blow, and two more nodes there give life too.
