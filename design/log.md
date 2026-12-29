@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: A taoist's sword keeps up
+
+- A spell's power is a fixed number and only the magic attack of her gear grows, so while others kill more with every ten levels a taoist killed less: fire 28 plain monsters a minute at 47 and 22 at 100, water 25 and 18. A backsword's magic attack is now 32 where it was 20, and grows with its level like all gear.
+- By scripts of 47 to 120 fire kills 22 to 30 a minute and water 22 to 24; a boss lasts fire 49 seconds (60 before), water 73 (85).
+- Against heroes that would have been too much, so spells there lose two fifths at the end in place of a quarter. Fire wins 61, 59 and 36% of scripted duels at 40, 70 and 120 (69, 70 and 53% before), water 89, 50 and 11%.
+
 ## 2026-12-29: A bow bites harder
 
 - With a bow an archer was the slowest nearly everywhere: 20 to 28 plain monsters a minute where others kill 30 to 50, 19 seconds for a pack of seven, 56 for a boss. RapidFire now gives 190 to 310% (150 to 250% before), ScatterFire 110 to 190% (80 to 140%).

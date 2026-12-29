@@ -54,6 +54,8 @@ const FIGHT_MS: f64 = 10_000.0;
 const THUNDER_GIVES: u32 = 10;
 /// Percent that heroes take off each other's blows, so a duel leaves time to answer.
 const AMONG_HEROES: u32 = 25;
+/// The same for spells, which nobody dodges or blocks.
+const SPELLS_AMONG_HEROES: u32 = 40;
 /// Percent that a skill heals or shields less while its target fights another hero: a friend, and
 /// its caster, who else could not be felled alone.
 const HEALS_LESS: u32 = 50;
@@ -1823,7 +1825,12 @@ impl World {
         };
         let damage = reduce(damage, self.players[&by].fight.status.tamed(id, now));
         let damage = reduce(damage, self.players[&id].worn().blessing());
-        let damage = reduce(damage, AMONG_HEROES);
+        let among = if physical {
+            AMONG_HEROES
+        } else {
+            SPELLS_AMONG_HEROES
+        };
+        let damage = reduce(damage, among);
         let damage = self.player(id).fight.shock(by, damage, stats.max_hp, now);
         self.take_blow(id, Target::Hero(by), damage, now);
         self.send_back(id, Target::Hero(by), damage, now);

@@ -12,7 +12,7 @@ What a hero does. For monsters, see `monsters.md`.
 2. A critical strike does 1.5 times. Lucky Time has a 5% chance to double it.
 3. The target's defense takes its part: **damage × 100 / (100 + defense)**. So 100 defense halves it and 300 leaves a quarter.
 4. A block halves what is left. Then blessed gear takes off its percent.
-5. Against another hero, a quarter is taken off at the end: of blows, spells, poison, bleeding and what takes a share of the life left.
+5. Against another hero, a quarter is taken off at the end: of blows, poison, bleeding and what takes a share of the life left; of spells, which nobody dodges or blocks, two fifths.
 
 **A spell** is magic attack plus the skill's own number. A critical one does 2 times. Magic defense works like defense.
 
@@ -64,6 +64,6 @@ This is the best thing we have. Aimed skills, jumps and dashes stay the heart, a
 
 ## Weak
 
-- Of two scripts that meet at 8 paces, each with its points spent well, assassin and warrior win 62 to 81% of their duels with the eight others at levels 40, 70 and 120, fire taoist 55 to 72%, all others 14 to 48% (a monk 64% at 120, a water taoist 95% at 40 and 16 to 56% later). An archer falls to an assassin, a fire taoist or a pirate in 5 to 11 seconds. A script does not keep its distance as a person would, so watch people before you change more.
+- Of two scripts that meet at 8 paces, each with its points spent well, assassin and warrior win 59 to 81% of their duels with the eight others at levels 40, 70 and 120, fire taoist and archer 36 to 61%, all others 14 to 53% (a monk 62% at 120, a water taoist 89% at 40, 50% at 70 and 11% at 120). An archer falls to an assassin, a fire taoist or a pirate in 5 to 11 seconds. A script does not keep its distance as a person would, so watch people before you change more.
 
 The formulas and numbers here were only somewhere to start. Nobody has found out whether they are right.

@@ -2,7 +2,7 @@
 
 Magic. At level 40 a taoist chooses fire, to destroy, or water, to keep others alive.
 
-**Gear.** A backsword, with 14 attack and 20 magic attack at level 1. Robe, cap, bag and bracelet add more magic. The weakest armor: 6 and 4 defense at level 1, but 7 against magic.
+**Gear.** A backsword, with 14 attack and 32 magic attack at level 1. Robe, cap, bag and bracelet add more magic. The weakest armor: 6 and 4 defense at level 1, but 7 against magic.
 
 **What makes it special**
 
@@ -96,7 +96,7 @@ Fire's pictures look old in the wrong way. Tornado and FireofHell still ask litt
 
 A water taoist alone, level 40 in shop gear, against camps of seven bandits, a script at the keys: five of them fall in 30 seconds and one mana potion, where she used to kill none in 40. The leader and his messenger, who never stand close, take her 30 seconds more, and often a second potion. She keeps nearly all her life; fire is about as quick and loses near half. Nobody has seen a person play her.
 
-Against three plain monsters at a time a young taoist kills 34 to 58 a minute, like the others; before Thunder paid mana back she stood empty after ten spells and killed 14 to 28. Fire of 47 to 102 kills 24 to 34, water 17 to 23, like the archer. Those were scripts in shop gear with their points spent.
+Against three plain monsters at a time a young taoist kills 34 to 58 a minute, like the others; before Thunder paid mana back she stood empty after ten spells and killed 14 to 28. Fire of 47 to 120 kills 22 to 30, water 22 to 24, like the archer. Those were scripts in shop gear with their points spent.
 
 At level 40 her heals, flat numbers, are still so large for so little life that no class of scripts beats her alone; from 70 on she wins half or less.
 

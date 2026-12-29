@@ -62,7 +62,7 @@ A script that measures the road: a hero in shop gear, with the points and the ma
 
 Duels are measured too (`systems/fighting.md`). Left there: the assassin and the warrior win most, the monk is weak at 40.
 
-Every class from level 47 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute: pirate 37-41, trojan, ninja, monk and assassin 30-37, fire taoist 24-34, warrior 23-28, archer and water taoist 17-23. Left: the monk is the one who bleeds (45-86% life at the end, others over 80), and the archer is slow and slowest while young. Tried and left out, because nothing changed: RapidFire a third stronger against monsters, ScatterFire half again stronger and nearly twice as often. A single hit of hers does what the others' do; her fan only meets what stands before her, and scripts stand amid monsters. Let a person line them up first.
+Every class from level 47 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute: trojan 52-54, pirate, monk and ninja 39-44, assassin 34-38, warrior 30-32, fire taoist, water taoist and archer 22-30. The archer's fan only meets what stands before her, and scripts stand amid monsters: let a person line them up first.
 
 Every class was played against 14 bosses and 2 kings of its level, alone (`systems/monsters.md`). They win 109 of 128. Left: archer and trojan lose or run out of time in 3 or 4 of 16, mostly where a mark lies about the boss for seconds, and the two taoists need 50 to 100 seconds from level 20 on. Look at them with a person at the keys.
 
@@ -78,7 +78,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 |---|---|
 | Website, account, first login | 2026-12-29, rankings; the first login itself not |
 | Making and choosing a hero | 2026-12-27 |
-| The first minute | 2026-12-28, empty skill slots |
+| The first minute | 2026-12-29, the first weapon |
 | Levels 5 to 15, and the first promotion | 2026-12-28 |
 | Twin City and its keepers | 2026-12-28 |
 | Phoenix Castle, its city and keepers | 2026-12-28 |
@@ -90,15 +90,15 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Shops and prices | 2026-12-28, gear levels |
 | Gear, its numbers and shops | 2026-12-28 |
 | Looks and garments | 2026-12-28, dye previews |
-| Each class alone, hunting | 2026-12-28 |
-| Each class against each | 2026-12-28, by scripts that stand still |
-| The tree and subclasses | 2026-12-28, skill shortcuts |
-| Monsters, kings and bosses | 2026-12-28 |
+| Each class alone, hunting | 2026-12-29, by scripts of level 1 to 120 |
+| Each class against each | 2026-12-29, by scripts |
+| The tree and subclasses | 2026-12-29, what each class can buy near its start; subclasses not |
+| Monsters, kings and bosses | 2026-12-29, by scripts |
 | Death, PK, guards and jail | 2026-12-28 |
 | The arena | 2026-12-28 |
 | Team invitations | 2026-12-28 |
 | Marriage | 2026-12-28 |
-| Team hunting, gifts, nobility | 2026-12-28 |
+| Team hunting, gifts, nobility | 2026-12-29, bosses in a team only |
 | Steeds | 2026-12-28 |
 | Windows, buttons and keys | 2026-12-28, skill bindings and shop wheel |
 | Arrivals and effects | 2026-12-28, arrivals only |
