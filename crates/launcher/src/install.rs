@@ -321,39 +321,31 @@ impl Home {
             dir.with_added_extension("old"),
         );
         let all = parts(folders.iter().flat_map(|(_, files)| *files));
-        // A part found damaged as it is put in place is gone, and downloaded again.
-        for _ in 0..3 {
-            remove_dir(&new)?;
-            self.fetch(source, &all, folders, progress)?;
-            let made = folders
-                .iter()
-                .try_for_each(|(folder, files)| self.assemble(&new.join(folder), files))
-                .and_then(|()| finish(&new));
-            match made {
-                Ok(()) => {
-                    remove_dir(&old)?;
-                    let replacing = dir.try_exists()?;
-                    if replacing {
-                        rename(dir, &old)?;
-                    }
-                    if let Err(error) = rename(&new, dir) {
-                        if replacing {
-                            rename(&old, dir)?;
-                        }
-                        return Err(error.into());
-                    }
-                    let _ = remove_dir(&old);
-                    return Ok(());
-                }
-                Err(e) => {
-                    let _ = remove_dir(&new);
-                    if !matches!(e, Problem::Damaged) {
-                        return Err(e);
-                    }
-                }
-            }
+        remove_dir(&new)?;
+        self.fetch(source, &all, folders, progress)?;
+        let made = folders
+            .iter()
+            .try_for_each(|(folder, files)| {
+                self.assemble(&new.join(folder), files, source, progress)
+            })
+            .and_then(|()| finish(&new));
+        if let Err(error) = made {
+            let _ = remove_dir(&new);
+            return Err(error);
         }
-        Err(Problem::Damaged)
+        remove_dir(&old)?;
+        let replacing = dir.try_exists()?;
+        if replacing {
+            rename(dir, &old)?;
+        }
+        if let Err(error) = rename(&new, dir) {
+            if replacing {
+                rename(&old, dir)?;
+            }
+            return Err(error.into());
+        }
+        let _ = remove_dir(&old);
+        Ok(())
     }
 
     /// Downloads those of the parts that aren't here.
@@ -409,7 +401,13 @@ impl Home {
 
     /// Writes the files into `dir` from their parts; those that stay in them, as a list of them
     /// (`tq::vfs`).
-    fn assemble(&self, dir: &Path, files: &[File]) -> Result<(), Problem> {
+    fn assemble(
+        &self,
+        dir: &Path,
+        files: &[File],
+        source: &Source,
+        progress: &Progress,
+    ) -> Result<(), Problem> {
         for file in files {
             let path = dir.join(&file.path);
             if file.split {
@@ -419,10 +417,12 @@ impl Home {
             }
             let mut whole = Vec::with_capacity(file.size() as usize);
             for part in &file.parts {
-                let data = fs::read(self.part(part))?;
+                let path = self.part(part);
+                let mut data = fs::read(&path)?;
                 if !is(part, &data) {
-                    fs::remove_file(self.part(part))?;
-                    return Err(Problem::Damaged);
+                    progress.total.fetch_add(u64::from(part.2), Relaxed);
+                    data = source.part(part, progress)?;
+                    write(&path, &data)?;
                 }
                 whole.extend(data);
             }
