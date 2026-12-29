@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Violet halls for the burning floors
+
+The change at 41 now shows at the door. Each floor through 50 has its own route in the violet crypts. The first draft left the king 90 paces away and invisible on the small map. Now each fight is 33 to 39 paces from the previous stop, including a direct approach to the king.
+
+A scripted GM entered all ten floors and saw red enemy marks from every entrance. We measured the walks on the maps and fought the first pack on 41. The ratlings crowded around the fallen one made it hard to see where the fire began. We did not clear all ten.
+
 ## 2026-12-29: A rank waiting at the master
 
 At level 15 the goodbye pointed straight to level 40 even if the first rank was still waiting. It now puts a ready promotion and its five points first. A scripted trojan saw level 15 at 14, the offer at 15 in both languages, then level 40 after taking the rank. At 40 the offer returned. At 70 it appeared only with an emerald. We did not play the other classes.
@@ -49,14 +55,9 @@ With nine wins saved and only floor 50 ahead, the keeper promised nine floors. H
 - MortalWound alone won an assassin her duels: scripts who left it out won 17 to 22% of them in place of 72 to 81%. Against heroes it now gives 110 to 170%, against monsters 150 to 230% as before.
 - She wins 70% at level 40, 69% at 70 and 72% at 120, and clears packs and bosses as quickly. Still the best duelist beside the warrior, who beats her every time.
 
-## 2026-12-29: A boss is a fight for five too
-
-- Five friends felled any boss in 8 seconds, three in 17, and only the one it went for ever had to move. Now a boss or king grows with each teammate who strikes it: 60% more life, and experience for what was added. The share of life it has left stays the same, so a friend who comes late does no harm. Only the team of who struck first makes it grow, so strangers cannot spoil a fight, and when all leave it is as big as before. In the tower nothing changes.
-- And it marks the ground for any near who struck it, by chance, so everybody has to watch.
-- By scripts that see late: two or three heroes now need 30 to 48 seconds and end with 57 to 100% of their life, five need 16 or 17. A client before this does not know the new message: client and server go out together.
-
 ## Older
 
+- 2026-12-29: Bosses and kings gain 60% life and matching experience per extra teammate who strikes them and can mark any nearby attacker. Tower fights stay solo.
 - 2026-12-29: Below half life, kings, bosses and elites mark blows in pairs so the first dodge sets up the second. Scripts won 79 of 80 boss fights.
 - 2026-12-29: Floors 41 to 50 add fires where enemies fall, so where you finish a fight matters. Level 40 scripts won in 11 to 70 seconds with their points spent.
 - 2026-12-29: SuperCyclone grants its three replacement skills at its own level and refunds their tree points on login. Without them a trojan was weaker during his ultimate.

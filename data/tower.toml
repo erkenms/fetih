@@ -96,6 +96,66 @@ from = 31
 start = [465, 292]
 halls = [[504, 326], [466, 330], [494, 365]]
 
+[[rooms]]
+map = "ice_crypt_3"
+from = 41
+start = [445, 680]
+halls = [[449, 645], [488, 645]]
+
+[[rooms]]
+map = "ice_crypt_4"
+from = 41
+start = [269, 272]
+halls = [[230, 247], [215, 282]]
+
+[[rooms]]
+map = "ice_crypt_3"
+from = 41
+start = [145, 345]
+halls = [[172, 380], [211, 399]]
+
+[[rooms]]
+map = "ice_crypt_4"
+from = 41
+start = [413, 229]
+halls = [[452, 229], [470, 264]]
+
+[[rooms]]
+map = "ice_crypt_3"
+from = 41
+start = [497, 296]
+halls = [[533, 286], [555, 322]]
+
+[[rooms]]
+map = "ice_crypt_4"
+from = 41
+start = [402, 398]
+halls = [[437, 386], [470, 400]]
+
+[[rooms]]
+map = "ice_crypt_3"
+from = 41
+start = [523, 543]
+halls = [[487, 570], [452, 602]]
+
+[[rooms]]
+map = "ice_crypt_4"
+from = 41
+start = [216, 331]
+halls = [[212, 296], [185, 261]]
+
+[[rooms]]
+map = "ice_crypt_3"
+from = 41
+start = [240, 358]
+halls = [[250, 393], [289, 432]]
+
+[[rooms]]
+map = "ice_crypt_4"
+from = 41
+start = [312, 489]
+halls = [[351, 493]]
+
 # One trick a floor.
 [[floors]]
 foes = [{ monster = "ratling", amount = 4, hall = 1 }, { monster = "ratling", amount = 5, hall = 2 }]
@@ -184,7 +244,7 @@ foes = [{ monster = "thunder_ape_elite", amount = 2, hall = 1, twins = true, lif
 [[floors]]
 foes = [{ monster = "snow_ape", amount = 2, hall = 2, twins = true, life = 700, strength = 120, blows = ["quake", "frost"] }]
 
-# Still on the ice, but what falls burns: where do you fell it, and who stands beside it?
+# What falls burns: where do you fell it, and who stands beside it?
 [[floors]]
 foes = [{ monster = "ratling", amount = 5, hall = 1, blows = ["ember"] }, { monster = "ratling", amount = 6, hall = 2, blows = ["ember"] }]
 [[floors]]
@@ -204,4 +264,4 @@ foes = [{ monster = "rock_monster", amount = 4, hall = 1, blows = ["quake", "emb
 [[floors]]
 foes = [{ monster = "snakeman_elite", amount = 2, hall = 1, twins = true, life = 200, blows = ["wave", "ember"] }, { monster = "snakeman_messenger", amount = 2, hall = 2, blows = ["frost"] }, { monster = "snakeman", amount = 6, hall = 2, blows = ["ember"] }]
 [[floors]]
-foes = [{ monster = "eidolon_king", amount = 1, hall = 2, life = 1000, strength = 125, blows = ["quake", "wave", "fire"] }, { monster = "fire_spirit", amount = 4, hall = 2, blows = ["ember"] }]
+foes = [{ monster = "eidolon_king", amount = 1, hall = 1, life = 1000, strength = 125, blows = ["quake", "wave", "fire"] }, { monster = "fire_spirit", amount = 4, hall = 1, blows = ["ember"] }]

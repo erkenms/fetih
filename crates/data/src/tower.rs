@@ -35,7 +35,7 @@ struct RawRoom {
     #[serde(default = "first")]
     from: usize,
     start: Cell,
-    halls: [Cell; 3],
+    halls: Vec<Cell>,
 }
 
 fn first() -> usize {
