@@ -232,17 +232,17 @@ impl Npc {
         }
     }
 
+    pub fn portrait(&self) -> Option<u16> {
+        self.assassin.then_some(ASSASSIN_FACE).or(self.face)
+    }
+
     pub fn talk(&self, hero: &Hero, option: u8, input: &str) -> Reply {
         if option == CLOSE_OPTION {
             return Reply::Close;
         }
         match (self.handler)(hero, option, input) {
             Reply::Show(mut dialog) => {
-                dialog.face = self
-                    .assassin
-                    .then_some(ASSASSIN_FACE)
-                    .or(self.face)
-                    .or(dialog.face);
+                dialog.face = self.portrait().or(dialog.face);
                 Reply::Show(dialog)
             }
             reply => reply,

@@ -1445,7 +1445,7 @@ impl World {
 
     /// NPC `npc_id` says `dialog` to hero `id`.
     fn npc_says(&self, id: u32, npc_id: u32, dialog: net::NpcDialog) {
-        let face = self.npcs[&npc_id].face;
+        let face = self.npcs[&npc_id].portrait();
         self.players[&id].tell(Down::NpcDialog(net::NpcDialog { face, ..dialog }));
     }
 
