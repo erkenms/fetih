@@ -62,44 +62,51 @@ fn make_key(file: &Path, public: &Path) -> Result<()> {
 }
 
 fn main() -> Result<()> {
-    let mut args: Vec<String> = std::env::args().skip(1).collect();
-    let mut value = |name: &str| -> Result<Option<String>> {
-        let Some(i) = args.iter().position(|a| a == name) else {
-            return Ok(None);
+    let mut args = std::env::args().skip(1);
+    let mut positional = Vec::new();
+    let (mut store, mut pack, mut start) = (None, None, None);
+    let (mut level, mut keep, mut days) = (None, None, None);
+    let (mut client, mut launcher) = (Vec::new(), Vec::new());
+    let (mut delete, mut force) = (false, false);
+    while let Some(flag) = args.next() {
+        let mut value = || {
+            args.next()
+                .filter(|v| flag == "--args" || !v.is_empty() && !v.starts_with("--"))
+                .with_context(|| format!("{flag} needs a value"))
         };
-        args.remove(i);
-        ensure!(i < args.len(), "{name} needs a value");
-        Ok(Some(args.remove(i)))
-    };
-    let store = value("--store")?;
-    let pack = value("--pack")?.map(PathBuf::from);
-    let start = value("--args")?;
-    let level = value("--level")?.map(|l| l.parse()).transpose()?;
-    let keep = value("--keep")?.map(|n| n.parse()).transpose()?;
-    let days = value("--days")?.map(|n| n.parse()).transpose()?;
-    let mut folders = |name: &str| -> Result<Vec<(String, PathBuf)>> {
-        std::iter::from_fn(|| value(name).transpose())
-            .map(|given| {
-                let given = given?;
+        match flag.as_str() {
+            "--store" if store.is_none() => store = Some(value()?),
+            "--pack" if pack.is_none() => pack = Some(PathBuf::from(value()?)),
+            "--args" if start.is_none() => start = Some(value()?),
+            "--level" if level.is_none() => level = Some(value()?.parse()?),
+            "--keep" if keep.is_none() => keep = Some(value()?.parse()?),
+            "--days" if days.is_none() => days = Some(value()?.parse()?),
+            "--delete" if !delete => delete = true,
+            "--force" if !force => force = true,
+            "--client" | "--launcher" => {
+                let given = value()?;
                 let (platform, dir) = given.split_once('=').context(USAGE)?;
-                Ok((platform.to_string(), dir.into()))
-            })
-            .collect()
-    };
-    let (client, launcher) = (folders("--client")?, folders("--launcher")?);
-    let mut has = |name: &str| {
-        let i = args.iter().position(|a| a == name);
-        i.map(|i| args.remove(i)).is_some()
-    };
-    let (delete, force) = (has("--delete"), has("--force"));
+                ensure!(!platform.is_empty() && !dir.is_empty(), USAGE);
+                let folders = if flag == "--client" {
+                    &mut client
+                } else {
+                    &mut launcher
+                };
+                ensure!(
+                    !folders.iter().any(|(p, _)| p == platform),
+                    "duplicate {flag} for {platform}"
+                );
+                folders.push((platform.to_string(), dir.into()));
+            }
+            other if other.starts_with("--") => bail!("unknown or repeated {flag}\n{USAGE}"),
+            _ => positional.push(flag),
+        }
+    }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let open = |bucket: &str| Store::open(store.as_deref().unwrap_or(bucket));
-    let Some((command, rest)) = args.split_first() else {
+    let Some((command, rest)) = positional.split_first() else {
         bail!(USAGE)
     };
-    if let Some(flag) = rest.iter().find(|a| a.starts_with("--")) {
-        bail!("unknown {flag}\n{USAGE}");
-    }
     let releasing = pack.is_some()
         || start.is_some()
         || level.is_some()
