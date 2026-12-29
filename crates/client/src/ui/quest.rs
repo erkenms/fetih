@@ -280,19 +280,26 @@ impl Ui {
     pub(super) fn tomorrow(&mut self, hero: &Hero) -> Vec<String> {
         use rules::{forge, hunt, lesson, saddle, tower};
         let number = |key, n: u32| data::text(key).replace("%s", &data::number(n));
-        let ranks = &data::get().promotions.ranks;
-        let next = ranks.iter().find(|rank| rank.level > hero.level);
+        let profession = hero.profession.0;
+        let promotions = &data::get().promotions;
         let [_, prey] = self.prey_of(hero.level);
         let prey = prey.map(|(map, prey)| {
             let line = number("tomorrow_prey", prey.level).replacen("%m", &prey.name, 1);
             line.replacen("%p", &map.get().name, 1)
         });
         let mut lines = Vec::new();
+        if promotion_ready(profession, hero.level, |item| self.carries(item)) {
+            lines.push(number("tomorrow_ready", promotions.points));
+        }
         if hero.level < hunt::FROM_LEVEL {
             lines.extend(prey);
             let thieves = (self.thieves + saddle::DAILY).min(saddle::MOST);
             lines.push(number("tomorrow_thieves", thieves));
-            lines.extend(next.map(|rank| number("tomorrow_rank", rank.level)));
+            if let Some(rank) = promotions.ranks.get(usize::from(profession % 10))
+                && hero.level < rank.level
+            {
+                lines.push(number("tomorrow_rank", rank.level));
+            }
             lines.push(number("tomorrow_opens", tower::FROM_LEVEL));
             return lines;
         }

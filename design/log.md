@@ -2,6 +2,10 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: A rank waiting at the master
+
+At level 15 the goodbye pointed straight to level 40 even if the first rank was still waiting. It now puts a ready promotion and its five points first. A scripted trojan saw level 15 at 14, the offer at 15 in both languages, then level 40 after taking the rank. At 40 the offer returned. At 70 it appeared only with an emerald. We did not play the other classes.
+
 ## 2026-12-29: The team bonus
 
 Joining sounded like a promise of extra experience on every kill, even for a hero standing by. The message now gives the most this team can earn and includes healers. Two scripted heroes saw 10% when they teamed up in English and Turkish. We checked the message only. Rewards are unchanged.
@@ -51,13 +55,9 @@ With nine wins saved and only floor 50 ahead, the keeper promised nine floors. H
 - And it marks the ground for any near who struck it, by chance, so everybody has to watch.
 - By scripts that see late: two or three heroes now need 30 to 48 seconds and end with 57 to 100% of their life, five need 16 or 17. A client before this does not know the new message: client and server go out together.
 
-## 2026-12-29: Who is hurt strikes in pairs
-
-- Kings, bosses and elites fought the same from their first moment to their last. Now, below half their life, their marked blows come in pairs: as the circle lands the line is shown, and then they rest as before. So the end of the fight asks more than its beginning: not only out of the mark, but out to where the next one will not find you.
-- Scripts that see late win as before, 79 of 80 fights with bosses of 35 to 102 (78 before), in about the same time. A net still gives its 2 seconds, and nothing new is drawn. Nobody has felt it by hand.
-
 ## Older
 
+- 2026-12-29: Below half life, kings, bosses and elites mark blows in pairs so the first dodge sets up the second. Scripts won 79 of 80 boss fights.
 - 2026-12-29: Floors 41 to 50 add fires where enemies fall, so where you finish a fight matters. Level 40 scripts won in 11 to 70 seconds with their points spent.
 - 2026-12-29: SuperCyclone grants its three replacement skills at its own level and refunds their tree points on login. Without them a trojan was weaker during his ultimate.
 - 2026-12-29: An assassin's knives and a monk's Oblivion and TripleAttack are weaker: both cleared camps faster than all others.
