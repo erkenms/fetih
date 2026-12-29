@@ -45,7 +45,7 @@ Arrivals are short and effects have one ceiling (`systems/sounds.md`). Left:
 
 ## 6. The first evenings' tomorrow (creative) [day]
 
-The Quest window and the question before leaving say what waits (`game.md`). Below level 40 that is only the next rank, and that the tower, the arena and the forge open at 40. What does a hero of level 20 look forward to tomorrow?
+By the kills that each level takes, at 35 a minute, the first evening of 40 minutes ends near level 24, the second near 33, the third at 40, the fourth near 47. The question before leaving names the next land and rank. But tower, arena, forge, guilds and what a robber takes all begin at 40: five new things on one evening, and none on the second. Which of them could come at 30, and which can wait for 50?
 
 ## 7. The right numbers (mechanical, judged by a creative one) [numbers]
 

@@ -277,8 +277,17 @@ impl Ui {
         let number = |key, n: u32| data::text(key).replace("%s", &data::number(n));
         let ranks = &data::get().promotions.ranks;
         let next = ranks.iter().find(|rank| rank.level > hero.level);
+        // The next map whose monsters are all still above the hero.
+        let hunts = data::get().hunts();
+        let known = |map| (hunts.iter()).any(|(m, prey)| *m == map && prey.level <= hero.level);
+        let land = hunts.iter().find(|(map, _)| !known(*map));
+        let land = land.map(|(map, prey)| {
+            let line = data::text("tomorrow_land").replacen("%s", &prey.level.to_string(), 1);
+            line.replacen("%s", &map.get().name, 1)
+        });
         let mut lines = Vec::new();
         if hero.level < hunt::FROM_LEVEL {
+            lines.extend(land);
             lines.extend(next.map(|rank| number("tomorrow_rank", rank.level)));
             lines.push(number("tomorrow_opens", tower::FROM_LEVEL));
             return lines;
@@ -303,6 +312,7 @@ impl Ui {
             let asks = data::text(&format!("lesson_{}", lesson.key()));
             lines.push(format!("{}: {asks}", data::text("quest_lesson")));
         }
+        lines.extend(land);
         lines
     }
 

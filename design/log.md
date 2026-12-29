@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: The next land, and the road doubted
+
+- The question before leaving named a rank at 40 and what opens at 40 to a hero of 24, who is two evenings away from it. Now it names the next land first: "From level 27: Phoenix Castle". That is tomorrow. Older heroes see the next land as well, until there is none.
+- Tenth step: would we build this again? An evening of an old hero now holds 300 kills with a lesson inside them, three floors, five paid wins, a meteor for the smith and a thief: about 40 minutes, if all is done. Each waits for three days, so nobody must do all. That holds. But it is full: the next thing should replace one of these or live inside them, as the lesson and the guild's week do, and not be a seventh row.
+- The young hero's road is less good. All new things come at level 40 on the third evening, and none on the second. It stands in `next.md`.
+- Worked out from the tables, not played: evenings end near level 24, 33, 40 and 47. The goodbye was seen at 24 in Turkish and at 47 in English.
+
 ## 2026-12-29: The guild of the week
 
 - A guild had a name and nothing to do. Now every kill that pays a member counts for it, and the guild that has the most when Sunday ends wears its name in gold for a week. Whoever hunts half an hour in the evening has done something for friends, and on Monday there is news.
