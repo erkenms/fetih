@@ -80,14 +80,16 @@ impl Source {
         let (mut tries, mut again, mut damaged) = (0, 0, false);
         let mut furthest = 0;
         loop {
-            progress.stopped()?;
-            if let Err(problem) = self.read(part, again, &mut packed, progress) {
+            let read = progress
+                .stopped()
+                .and_then(|()| self.read(part, again, &mut packed, progress));
+            if let Err(problem) = read {
                 if packed.len() > furthest {
                     furthest = packed.len();
                     tries = 0;
                 }
                 tries += 1;
-                if tries == TRIES || matches!(problem, Problem::Damaged) {
+                if tries == TRIES || matches!(problem, Problem::Damaged | Problem::Stopped) {
                     progress.done.fetch_sub(packed.len() as u64, Relaxed);
                     return Err(problem);
                 }
