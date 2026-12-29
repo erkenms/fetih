@@ -6095,6 +6095,17 @@ impl Ui {
         self.touch(key, at, size, true);
     }
 
+    /// The minimap frame's top left and outer size on screen.
+    fn minimap_outer(&self, world: &World) -> (Vec2, Vec2) {
+        let (_, bg_size) = world_rect(world);
+        let inner_size = (bg_size * (MINIMAP_MAX / bg_size.max_element()))
+            .round()
+            .clamp(Vec2::splat(64.0), Vec2::splat(MINIMAP_MAX));
+        let outer_size = inner_size + 2.0 * FRAME_EDGE;
+        let outer_pos = Vec2::new(self.screen.x - outer_size.x - MINIMAP_MARGIN, MINIMAP_MARGIN);
+        (outer_pos, outer_size)
+    }
+
     fn minimap(
         &mut self,
         pen: &mut Pen,
@@ -6104,13 +6115,9 @@ impl Ui {
         hero_route: &[Vec2],
     ) {
         let (bg_min, bg_size) = world_rect(world);
-        let inner_size = (bg_size * (MINIMAP_MAX / bg_size.max_element()))
-            .round()
-            .clamp(Vec2::splat(64.0), Vec2::splat(MINIMAP_MAX));
-        let outer_size = inner_size + 2.0 * FRAME_EDGE;
-        let outer_x = self.screen.x - outer_size.x - MINIMAP_MARGIN;
-        let outer_pos = Vec2::new(outer_x, MINIMAP_MARGIN);
+        let (outer_pos, outer_size) = self.minimap_outer(world);
         let inner_pos = outer_pos + FRAME_EDGE;
+        let inner_size = outer_size - 2.0 * FRAME_EDGE;
 
         // Walk/Run (Check40, 38 × 37) sits tightly beside the minimap when it's shown, and at the
         // top-right corner when M hides it.
@@ -6187,7 +6194,24 @@ impl Ui {
             let at = world.cell_to_world(cell.into());
             (name, color, at)
         });
-        let mut taken: Vec<(Vec2, Vec2)> = Vec::new();
+        // Keep landmark names clear of the minimap, Walk/Run and Pathfinding drawn over the map.
+        let (outer_pos, outer_size) = self.minimap_outer(world);
+        let right = if self.minimap_open {
+            outer_pos.x - 6.0
+        } else {
+            self.screen.x - MINIMAP_MARGIN
+        };
+        let mut taken: Vec<(Vec2, Vec2)> = vec![(
+            Vec2::new(right - 38.0, MINIMAP_MARGIN + 2.0),
+            Vec2::new(right, MINIMAP_MARGIN + 45.0),
+        )];
+        if self.path.anywhere {
+            let at = Vec2::new(right - path::BUTTON.x, MINIMAP_MARGIN + 43.0);
+            taken.push((at, at + path::BUTTON));
+        }
+        if self.minimap_open {
+            taken.push((outer_pos, outer_pos + outer_size));
+        }
         let mut pointed = None;
         let mut nearest = 8.0;
         for (name, color, at) in bosses.chain(places) {
@@ -6200,21 +6224,33 @@ impl Ui {
             let spot = view.to_screen(at).round();
             let size = Vec2::new(font.width(&name, px), px);
             let room = (view.at + view.size - size - 4.0).max(view.at + 4.0);
-            // Over its mark, or under or beside it where another name is.
-            let ways = [
-                Vec2::new(-size.x / 2.0, -size.y - 5.0),
-                Vec2::new(-size.x / 2.0, 4.0),
-                Vec2::new(6.0, -size.y / 2.0),
-                Vec2::new(-size.x - 6.0, -size.y / 2.0),
+            // Over its mark, or under or beside it where another name or HUD control is.
+            let mut ways = vec![
+                spot + Vec2::new(-size.x / 2.0, -size.y - 5.0),
+                spot + Vec2::new(-size.x / 2.0, 4.0),
+                spot + Vec2::new(6.0, -size.y / 2.0),
+                spot + Vec2::new(-size.x - 6.0, -size.y / 2.0),
+                spot + Vec2::new(-size.x - 6.0, 4.0),
+                spot + Vec2::new(-size.x - 6.0, -size.y - 5.0),
             ];
-            let ways = ways.map(|way| (spot + way).round().clamp(view.at + 4.0, room));
+            let hud_left = right - if self.path.anywhere { path::BUTTON.x } else { 38.0 };
+            if spot.x >= hud_left - 40.0 && spot.y <= outer_pos.y + outer_size.y + 20.0 {
+                ways.push(Vec2::new(right - 38.0 - size.x - 6.0, view.at.y + 4.0));
+                ways.push(Vec2::new(hud_left - size.x - 6.0, spot.y - size.y / 2.0));
+            }
+            let ways = ways
+                .into_iter()
+                .map(|way| way.round().clamp(view.at + 4.0, room));
             let bounds = |at: Vec2| (at - 2.0, at + size + Vec2::new(2.0, 3.0));
             let free = |at: &Vec2| {
                 let (from, to) = bounds(*at);
                 (taken.iter()).all(|&(a, b)| !(from.cmplt(b).all() && to.cmpgt(a).all()))
             };
+            let first = (spot + Vec2::new(-size.x / 2.0, -size.y - 5.0))
+                .round()
+                .clamp(view.at + 4.0, room);
             let Some(at) = ways.into_iter().find(free) else {
-                let at = ways[0];
+                let at = first;
                 if spot.distance(self.mouse) < nearest {
                     nearest = spot.distance(self.mouse);
                     pointed = Some((name, font, px, at, size, color));

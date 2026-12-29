@@ -13,7 +13,7 @@ use crate::gfx::{Frame, Gfx};
 use crate::kit::{BRASS, Pen};
 
 /// `path_auto`'s size, and its word's place in it.
-const BUTTON: Vec2 = Vec2::new(82.0, 27.0);
+pub(super) const BUTTON: Vec2 = Vec2::new(82.0, 27.0);
 /// `path_title`, `path_target` and `path_bottom` are this wide; a row and the title this tall.
 const WIDTH: f32 = 189.0;
 const ROW: f32 = 32.0;
@@ -80,7 +80,7 @@ pub(crate) struct PathUi {
     /// The button's place, the hero's map, and whether there's anywhere to go from it.
     at: Vec2,
     here: Option<MapId>,
-    anywhere: bool,
+    pub(super) anywhere: bool,
 }
 
 impl PathUi {

@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Big-map names stay clear of the top-right controls
+
+The big map (`Shift+M`) is drawn under the minimap, Walk/Run and Pathfinding buttons, so gate labels near a map's top-right corner — notably `Twin City` in Ape City and `Tiger Cave` in Phoenix Castle — could sit behind `Pathfinding`. Landmark placement now reserves the minimap frame, Walk/Run and Pathfinding rectangles and tries diagonal and HUD-edge fallbacks beside top-right marks so those labels remain readable.
+
+A scripted GM opened `Shift+M` in Ape City (English, Turkish, and with the minimap hidden via `M`), Phoenix Castle, Twin City, Desert City and Bird Island at 1280×800 and saw every gate and landmark label clear of the top-right controls. We did not test narrower window sizes or open the Pathfinding dropdown over the big map.
+
 ## 2026-12-29: Fairer assassin PvP damage and fixed monster shares
 
 Two server bugs skewed assassin damage: `BladeFlurry` never applied its 50% player cap and hit heroes for its full 240 to 360% monster share, while ranged throws (`MortalWound`, `ScatterFire`, `Tumble`) settled their blow before checking `monsters`, so `MortalWound` only dealt its 95 to 155% PvP share to monsters instead of 150 to 230%. `BladeFlurry` now uses `power = 30050` with `monsters = 240..360` so players actually take 50% (and `ChainLightning` splash onto nearby heroes scales down accordingly), ranged throws and `Tumble` now honor `monsters`, and `BlisteringWave` (90 to 130% vs players, 120 to 180% vs monsters) and `DaggerStorm` (40 to 60% vs players, 60 to 100% vs monsters) hit heroes less without changing hunting. English and Turkish tooltips show both shares.
@@ -52,14 +58,9 @@ The small map was empty at the door on floors 20 and 30. On 10 the king showed, 
 
 A scripted hero saw all three marks at the door and reached and fought the kings on 20 and 30. We checked distances between halls on all 50 floors, not the time to beat the kings.
 
-## 2026-12-29: Violet halls for the burning floors
-
-The change at 41 now shows at the door. Each floor through 50 has its own route in the violet crypts. The first draft left the king 90 paces away and invisible on the small map. Now each fight is 33 to 39 paces from the previous stop, including a direct approach to the king.
-
-A scripted GM entered all ten floors and saw red enemy marks from every entrance. We measured the walks on the maps and fought the first pack on 41. The ratlings crowded around the fallen one made it hard to see where the fire began. We did not clear all ten.
-
 ## Older
 
+- 2026-12-29: Floors 41 to 50 have distinct violet crypt routes with every fight 33 to 39 paces apart.
 - 2026-12-29: The goodbye puts an unclaimed promotion ahead of future ranks.
 - 2026-12-29: The team bonus message gives the most this team can earn and includes healers.
 - 2026-12-29: TowerKeeper counts only remaining built floors, agreeing with the Quest window near the top.

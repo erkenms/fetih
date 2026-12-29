@@ -74,7 +74,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Levels 5 to 15, and the first promotion | 2026-12-29, first promotion and goodbye only |
 | Twin City and its keepers | 2026-12-29, tower count near the summit only |
 | Phoenix Castle, its city and keepers | 2026-12-29, Mount Officer and the way to Tiger Cave |
-| Ape City | 2026-12-29, city keepers and shields; big map's Twin City label sits under Pathfinding |
+| Ape City | 2026-12-29, city keepers and shields |
 | Desert City and Mystic Castle | 2026-12-28 |
 | Bird Island | 2026-12-28, storekeeper stock |
 | Face-to-face trade requests | 2026-12-28 |
@@ -93,7 +93,7 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Marriage | 2026-12-29, divorce with an open booth |
 | Team hunting, gifts, nobility | 2026-12-29, bosses and the team bonus message |
 | Steeds | 2026-12-28 |
-| Windows, buttons and keys | 2026-12-28, skill bindings and shop wheel |
+| Windows, buttons and keys | 2026-12-29, big map labels around top-right HUD; skill bindings and shop wheel |
 | Arrivals and effects | 2026-12-28, arrivals only |
 | Sounds and music | 2026-12-29, map music coverage and whole-piece leveling |
 | Words, in English and Turkish | 2026-12-28, open shop tabs |
