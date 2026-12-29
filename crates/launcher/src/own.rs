@@ -184,10 +184,8 @@ fn checks_itself(program: &std::path::Path) -> bool {
         .stdin(Stdio::null())
         .spawn();
     let Ok(mut child) = child else { return false };
-    match ended(&mut child, PATIENCE) {
-        Ok(Some(status)) => return status.success(),
-        Err(_) => return false,
-        Ok(None) => {}
+    if let Ok(Some(status)) = ended(&mut child, PATIENCE) {
+        return status.success();
     }
     let _ = child.kill();
     let _ = child.wait();
