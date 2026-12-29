@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: The trader calls out, and the market sells what heals
+
+- The CaravanTrader's goods are new each day, but who walked past could not know. Now, once a minute, he calls "Only today: MiaoRobe! Come and see." with the finest piece of the day over his head. Below level 40, where nobody can save 100,000 silver, he is silent.
+- The Pharmacist in the market sold the two weakest potions, 70 and 100 life, to heroes with thousands of silver in hand. Now he sells Ginseng, Vanilla and LifePotion.
+- The page said that a LifePotion makes all others needless. That was wrong: a hero of level 50 has some 1,000 life, and Ginseng heals it whole for 360 where the LifePotion costs 1,000. The page has the table now, and no price changed.
+- The call was seen in Turkish, with stand-in art.
+
 ## 2026-12-29: Guilds
 
 - Friends are the first reason to come back to a game of this kind, and here they had no name to be friends under. Now a hero of level 40 founds a guild with the GuildDirector in Twin City for 500,000 silver. Its name stands over 30 heads at most, it talks in its own channel, and the Contacts window shows who is on.

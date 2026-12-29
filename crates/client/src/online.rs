@@ -884,6 +884,20 @@ impl Game {
                 n.hawk_at = now;
                 n.bubble = Some((data::text(if grown { "guide_call_grown" } else { "guide_call" }).into(), now));
             }
+            // A trader with other goods each day calls out the finest, to who can save for it.
+            if self.hero.forge.day > 0
+                && now - n.hawk_at >= 2.0 * CALL_EVERY_MS
+                && let Some(npc) = n.key.as_deref().and_then(|key| data::get().npc(key))
+                && let (Some(data::Job::Sells(goods)), Some(daily)) = (&npc.job, npc.daily)
+            {
+                let today = data::goods_of(goods, daily, self.hero.forge.day);
+                let today = today.iter().filter_map(|&id| data::get().item(id));
+                if let Some(finest) = today.rev().max_by_key(|item| item.price) {
+                    let call = data::text("trader_call").replace("%s", &finest.name);
+                    n.hawk_at = now;
+                    n.bubble = Some((call, now));
+                }
+            }
             if let Some((owner, hawk)) = &n.booth_sign
                 && !hawk.is_empty()
                 && now - n.hawk_at >= HAWK_EVERY_MS

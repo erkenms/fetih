@@ -143,6 +143,7 @@ promote_points = "You received %s skill points."
 promote_left = "Your path leaves some old spells behind: their %s points are back."
 
 # The captain who tells heroes what to hunt.
+trader_call = "Only today: %s! Come and see."
 guide_call = "You there! Are you new here? Come to me."
 guide_call_grown = "Look how you have grown! Come to me."
 guide_hunt = "You are a match for the %s now. Go and hunt!"

@@ -1524,8 +1524,8 @@ bird_island_accessories = [
 ]
 
 market_pharmacy = [
-    "stancher",
-    "resolutive",
+    "ginseng",
+    "vanilla",
     "life_potion",
     "endless_love",
     "my_wish",

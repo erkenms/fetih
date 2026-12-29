@@ -144,6 +144,7 @@ promote_points = "%s yetenek puanı kazandın."
 promote_left = "Yolun bazı eski büyüleri geride bıraktı: onlardan %s puan geri geldi."
 
 # The captain who tells heroes what to hunt.
+trader_call = "Yalnız bugün: %s! Gel de gör."
 guide_call = "Hey, sen! Buralarda yeni misin? Yanıma gel."
 guide_call_grown = "Ne kadar da güçlenmişsin! Yanıma gel."
 guide_hunt = "Şimdi avın: %s. Haydi, göster kendini!"
