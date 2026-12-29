@@ -30,7 +30,7 @@ They walk up and strike, and the blow lands 280 ms after it starts, so nobody ca
 | Robbers | A net that holds | A fan that throws you |
 | Bats | A circle that strikes 3 times | A ring that slows |
 
-- **Bosses and kings** mark a blow about every 4 seconds. One hit costs a tenth to a quarter of a life, up to half of an archer's who spent no points on life. Their plain blows cost little and reach 1 to 3 paces, but they put a circle under who is up to 10 paces away. After a net nothing marks until it lets go, an elite neither, and nobody is marked high in a jump. Fly is no shelter from marks. Who never leaves the mark dies in 15 to 70 seconds, nearly always; who dodges mostly wins alone at their level, in half a minute to a minute and a half. The four that burn the ground (both elves, the Rat King and the Eidolon King) are the hardest: scripts won 41 of 64, and most others came near. Each kind has its trick:
+- **Bosses and kings** mark a blow about every 4 seconds. One hit costs a tenth to a quarter of a life, up to half of an archer's who spent no points on life. Their plain blows cost little and reach 1 to 3 paces, but they put a circle under who is up to 10 paces away. **Below half its life it waits no more:** as one blow lands its next one is ready, so two come in a row, the circle and then the line, and one has to know where to go after the first. Elites do the same. After a net nothing marks until it lets go, an elite neither, and nobody is marked high in a jump. Fly is no shelter from marks. Who never leaves the mark dies in 15 to 70 seconds, nearly always; who dodges mostly wins alone at their level, in half a minute to a minute and a half. The four that burn the ground (both elves, the Rat King and the Eidolon King) are the hardest: scripts won 41 of 64, and most others came near. Each kind has its trick:
 
 | Kind | First mark | Second mark |
 |---|---|---|
@@ -75,7 +75,7 @@ A good marked blow:
 - **Plain ones** press and surround. Alone they are easy.
 - **The messenger** stands back. Its lightning is a marked circle under your feet, and each bolt sends one more monster after you, hit or not. You want to reach it first.
 - **The aide** leads. It is slow and heavy: a marked line or fan in front of it that stuns or throws. You want it to miss, and then you strike.
-- **Elites, kings and bosses** have two or three marked blows and change their order when they are hurt.
+- **Elites, kings and bosses** have two or three marked blows, and when they are hurt these come one on the other's heels.
 
 ### Each kind has one trick
 

@@ -2,6 +2,11 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Who is hurt strikes twice
+
+- Kings, bosses and elites fought the same from their first moment to their last. Now, below half their life, their next marked blow is ready as soon as one lands: the circle, then at once the line. So the end of the fight asks more than its beginning: not only out of the mark, but out to where the next one will not find you.
+- Scripts that see late win as before, 77 of 80 fights with bosses of 35 to 102 (78 before); the warrior needs a quarter longer, because he walks more. A net still gives its 2 seconds, and nothing new is drawn. Nobody has felt it by hand.
+
 ## 2026-12-29: The tower goes on to floor 50, and what falls there burns
 
 - From floor 41 enemies burn the ground where they fall: a circle of 3 paces, a second after, four times, a second apart. So a fight has a new question, where do I fell it? Whom you fell beside its friends makes you leave them, and whom you felled first can bar your way. Kings' and rats' fires look the same, so everybody can read it.

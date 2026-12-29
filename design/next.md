@@ -23,7 +23,7 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 All classes have their six keys. Left:
 
 - The pirate's Q on an enemy within 2 paces is a thrust of the rapier: the same damage and chain, but it looks and sounds like steel (`classes/pirate.md`).
-- Ninja and fire taoist are the quickest against heroes (`systems/fighting.md`): one cast of the ninja's fog takes near 30% of a life. Change such a thing against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
+- The assassin and the warrior win most duels of scripts (`systems/fighting.md`). Change such a thing against heroes only (`monsters` in `skills.toml` keeps the share against monsters), or the hunting changes too.
 - Taking a skill away: remove it from `skills.toml` and `tree.toml`, or heroes keep it and its points. Link the nodes behind it anew.
 
 ## 3. The other grounds (creative, one agent for each map) [grounds-MAP]
