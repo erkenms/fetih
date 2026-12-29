@@ -1639,6 +1639,12 @@ impl World {
         self.refresh(conn);
         self.enters_cave(conn);
         self.guild_sees(conn, true);
+        // Much to lose on the road, and the warehouse is free.
+        const MUCH: u32 = 500_000;
+        let hero = &self.players[&conn].hero;
+        if hero.level >= rules::pk::LOSES_FROM_LEVEL && hero.silver >= MUCH {
+            self.players[&conn].notice("carries_much");
+        }
         let (p, first) = (&self.players[&conn], &self.guilds.first);
         p.tell(Down::GuildOfWeek(first.clone()));
         if let Some(first) = first.clone().filter(|_| p.hero.guild == *first) {

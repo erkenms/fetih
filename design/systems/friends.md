@@ -25,7 +25,6 @@ A world in which people stay after the day's work is done: houses to furnish, ra
 ## Weak
 
 - A guild whose leader never comes back cannot put anybody out, so a full one stays full.
-- When the server starts again, last week's winner is counted anew from those still in their guilds, so the gold can pass on.
 - A guild has no place of its own, and what it does together it does alone: each hunts for the week where they like.
 - A water taoist who only heals does not count as fighting. She must strike too.
 - Nothing in the world yet needs a team.

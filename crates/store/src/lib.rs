@@ -46,7 +46,13 @@ const STEPS: &[&str] = &[
         week INTEGER NOT NULL DEFAULT 0,
         kills INTEGER NOT NULL DEFAULT 0,
         kills_before INTEGER NOT NULL DEFAULT 0
-     );",
+     );
+     CREATE TABLE guild_of_week (
+        week INTEGER PRIMARY KEY,
+        guild TEXT NOT NULL
+     );
+     UPDATE arena SET honor = honor + 1000 * min(today_wins, 5)
+        WHERE day = (unixepoch() + 3 * 3600) / 86400;",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -219,6 +225,11 @@ CREATE TABLE guild_member (
     week INTEGER NOT NULL DEFAULT 0,
     kills INTEGER NOT NULL DEFAULT 0,
     kills_before INTEGER NOT NULL DEFAULT 0
+);
+/* The guild that wears gold in each week, for the one before it. */
+CREATE TABLE guild_of_week (
+    week INTEGER PRIMARY KEY,
+    guild TEXT NOT NULL
 );
 CREATE TABLE game_status (
     id INTEGER PRIMARY KEY CHECK(id=1),

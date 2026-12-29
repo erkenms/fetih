@@ -5,14 +5,14 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 ## 2026-12-29: Guilds on the website
 
 - Who thinks about joining looks at the website first, and there nobody saw that people hunt together. The rankings have a third order, Guilds: place, name, members, this week's kills, and who won last week. A hero's page names its guild.
-- Both sides count by one rule in `rules`, so the page and the GuildDirector cannot disagree but for the half minute until the server saves.
+- Both sides count by one rule in `rules`, and last week's winner is written down, so the page and the GuildDirector agree but for the half minute until the server saves.
 - The pages were served from a test server's database in both languages and read as text. Nobody saw them in a browser.
 
 ## 2026-12-29: Nobody can be called GMAli
 
 - A hero could be named GM, Admin or RüzgarUsta, and a guild too, and then ask others for their gear. That is the oldest fraud in this kind of game, and one who loses a sword to it doesn't come back.
-- Names that begin or end like the team's, digits for letters included, and the keepers' names in both languages are now refused with a line that says why. Badminton and Gmze are still free. The team's own accounts may have them.
-- Tried with ten names against the server. Heroes that have such a name already keep it: look for them once the game is open.
+- Names that read like the team's, with digits or marks on the letters too, and the keepers' names in both languages are now refused with a line that says why. Badminton, Gmze, Berber and Demirci are free. The team's own accounts may have them.
+- Tried with 26 names against the server. Heroes that have such a name already keep it: look for them once the game is open.
 
 ## 2026-12-29: One new thing for each of the first evenings
 
@@ -78,24 +78,10 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 - Played by scripts against hill monsters at level 72, on four faked days: a sip at 4 kills and four hits by messengers' lightning each sent the count back, and three of the lessons were learned in 11 to 64 seconds with a weapon far too strong. The fourth stood at 4 of 5 messengers when time was up.
 - Nobody has learned one as a player should: in shop gear, with six keys. Nobody saw the sixth row of the window.
 
-## 2026-12-29: ArtisanWind is back, and a meteor has a use
-
-- Gear could only be bought. A meteor, the one good thing monsters drop, was worth nothing before level 100. Now ArtisanWind works one a day into a piece that the hero wears: 1 makes it refined, 2 more unique, then 3 elite and 4 super. He stands where he stood in the old market.
-- He never fails, and a day not used waits, up to three. A set takes 70 days at the least, so there is a step tomorrow for a long time. In old times he could break a weapon; nobody with 40 minutes an evening would forgive that.
-- For silver he raises a worn piece to the hero's level and keeps its grade, so nobody throws away what they worked on. Eight levels cost what the shop would take for a new piece. Gear for levels 122 to 140 was in the game and nobody sold it: it comes from him alone.
-- What he touches is bound: meteors stay free to trade, a finished sword is not.
-- Played by scripts at level 100 and 140: a blade went from normal to unique in three meteors, the second meteor of a day was refused, one more came after midnight, three after five days away, and the raised blade kept its grade, its two meteors and its bond over a restart.
-- Nobody saw him, the fifth row in the Quest window, or the line on a piece's tip.
-
-## 2026-12-29: The road has robbers
-
-- A killer got nothing and the dead lost nothing, so killing was only a nuisance. Now a hero of level 40 or more that another hero kills drops 10% of the silver it carries, 20% with a blue or red name, 30% with a black one, and red and black names also one unbound thing from the bag. For 20 seconds only the killer may pick it up.
-- So a full purse makes a road exciting, and the warehouse has a use. Gear, looks, bound things and the warehouse are never at risk, for that would be weeks. The reviewer saw that a strong hunter could empty who revives beside a camp: now one loses nothing more for 10 minutes.
-- Played by scripts with a million silver each: a white name dropped 100,000, a red one 200,000 and a meteor, a black one 300,000 and a potion before it went to jail, one of level 39 nothing. The killer picked all up.
-- The shares are a guess. Nobody has been robbed by a person, or seen the coins on the ground.
-
 ## Older
 
+- 2026-12-29: ArtisanWind in the market works a meteor a day into worn gear and raises it to the hero's level for silver; what he touches is bound.
+- 2026-12-29: A hero that another kills drops 10 to 30% of the silver it carries, from level 40; for ten minutes after it loses nothing more.
 - 2026-12-29: Honor is paid with each of a day's first five wins, 1,000 to 3,000 by arena points, and buys 13 looks from the ArenaGuard.
 - 2026-12-29: The CaravanTrader in the market sells 8 of 176 garments and weapon looks a day; each comes back after 22 days.
 - 2026-12-29: The website ranks heroes by their highest tower floor too.

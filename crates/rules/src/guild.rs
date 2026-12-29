@@ -50,7 +50,15 @@ fn a_guilds_name_is_words() {
     for name in ["Fetih", "Gece Kuşları", "7 Uyurlar"] {
         assert!(valid_name(name), "{name}");
     }
-    for name in ["ab", " Fetih", "Fe  tih", "Fe\ntih", "[GM]", "SixteenLettersXY", "F\u{435}tih"] {
+    for name in [
+        "ab",
+        " Fetih",
+        "Fe  tih",
+        "Fe\ntih",
+        "[GM]",
+        "SixteenLettersXY",
+        "F\u{435}tih",
+    ] {
         assert!(!valid_name(name), "{name}");
     }
 }

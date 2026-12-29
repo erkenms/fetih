@@ -116,6 +116,22 @@ impl Db {
         )
     }
 
+    pub fn guild_of_week(&self, week: i64) -> Result<Option<String>> {
+        let sql = "SELECT guild FROM guild_of_week WHERE week = ?1";
+        Ok(self.0.query_row(sql, [week], |r| r.get(0)).optional()?)
+    }
+
+    pub fn crown_guild(&self, week: i64, guild: Option<&str>) -> Result<()> {
+        match guild {
+            Some(guild) => self.0.execute(
+                "INSERT OR REPLACE INTO guild_of_week VALUES (?1, ?2)",
+                params![week, guild],
+            )?,
+            None => (self.0).execute("DELETE FROM guild_of_week WHERE week = ?1", [week])?,
+        };
+        Ok(())
+    }
+
     pub fn save_guild_kills(&mut self, kills: &[(&str, Kills)]) -> Result<()> {
         let tx = self.0.transaction()?;
         for (hero, Kills { week, now, before }) in kills {

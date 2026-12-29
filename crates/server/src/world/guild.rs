@@ -136,9 +136,9 @@ impl World {
         }
         self.guilds.kills.remove(name);
         self.guilds.unsaved.remove(name);
-        // Who leaves takes no gold away in the middle of the week, but the last one does.
+        // Another guild may take its name.
         if self.guilds.first.as_ref() == Some(&guild) && !self.guilds.all.contains_key(&guild) {
-            self.crown();
+            self.crown(None);
         }
         let line = Line::new("guild_left").with(Arg::Name(name.to_owned()));
         self.tell_guild(&guild, &Down::Notice(line));
@@ -179,17 +179,27 @@ impl World {
         }
         let started = self.guilds.week == 0;
         self.guilds.week = week;
-        self.crown();
-        if let Some(first) = self.guilds.first.clone().filter(|_| !started) {
+        let known = self.db.guild_of_week(week).unwrap_or_else(|e| {
+            eprintln!("the guild of the week: {e:#}");
+            None
+        });
+        let won = || {
+            let first = self.guilds.standings(|k| k.before);
+            first.first().map(|(_, guild)| (*guild).clone())
+        };
+        let first = known.or_else(won);
+        self.crown(first.clone());
+        if let Some(first) = first.filter(|_| !started) {
             let line = Line::new("guild_first").with(Arg::Name(first));
             self.tell_heroes(self.heroes_where(|_| true), Down::Notice(line));
         }
     }
 
-    /// Finds who hunted the most last week, among those still in their guilds.
-    fn crown(&mut self) {
-        let first = self.guilds.standings(|k| k.before);
-        let first = first.first().map(|(_, guild)| (*guild).clone());
+    /// `first` wears gold this week.
+    fn crown(&mut self, first: Option<String>) {
+        if let Err(e) = self.db.crown_guild(self.guilds.week, first.as_deref()) {
+            eprintln!("crowning {first:?}: {e:#}");
+        }
         if self.guilds.first != first {
             self.guilds.first.clone_from(&first);
             self.tell_heroes(self.heroes_where(|_| true), Down::GuildOfWeek(first));

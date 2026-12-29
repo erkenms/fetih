@@ -29,6 +29,9 @@ fn guilds(c: &Connection) -> Result<Vec<Value>> {
     let day = c.query_row("SELECT (unixepoch()+3*3600)/86400", [], |r| r.get(0))?;
     let week = week(day);
     let mut guilds = BTreeMap::<String, Vec<Kills>>::new();
+    let first: Option<String> = c
+        .query_row("SELECT guild FROM guild_of_week WHERE week=?", [week], |r| r.get(0))
+        .optional()?;
     let mut stmt = c.prepare("SELECT guild,week,kills,kills_before FROM guild_member")?;
     let mut rows = stmt.query([])?;
     while let Some(row) = rows.next()? {
@@ -36,15 +39,12 @@ fn guilds(c: &Connection) -> Result<Vec<Value>> {
         let kills = Kills { week: of, now, before }.in_week(week);
         guilds.entry(row.get(0)?).or_default().push(kills);
     }
-    let count = |all: &[Kills], of: fn(&Kills) -> u32| best(all.iter().map(of).collect());
     let mut guilds: Vec<_> = (guilds.iter())
-        .map(|(name, all)| (count(all, |k| k.now), count(all, |k| k.before), name, all.len()))
+        .map(|(name, all)| (best(all.iter().map(|k| k.now).collect()), name, all.len()))
         .collect();
-    guilds.sort_by_key(|&(now, _, name, _)| (Reverse(now), name));
-    let won = guilds.iter().map(|&(_, before, ..)| before).max().filter(|&n| n > 0);
-    let first = (guilds.iter()).filter(|g| Some(g.1) == won).map(|g| g.2).min();
-    let rows = guilds.iter().map(|&(kills, _, name, members)| {
-        context! { name, members, kills, gold => Some(name) == first }
+    guilds.sort_by_key(|&(kills, name, _)| (Reverse(kills), name));
+    let rows = guilds.iter().map(|&(kills, name, members)| {
+        context! { name, members, kills, gold => Some(name) == first.as_ref() }
     });
     Ok(rows.collect())
 }
