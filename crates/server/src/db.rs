@@ -466,7 +466,8 @@ impl Db {
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
                     subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day, market_from,
-                    tower, tower_left, tower_day, tower_at, honor_spent
+                    tower, tower_left, tower_day, tower_at, honor_spent,
+                    forge_left, forge_day
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -503,6 +504,10 @@ impl Db {
                         },
                         tower_at: r.get(33)?,
                         honor_spent: r.get(34)?,
+                        forge: net::Forge {
+                            left: r.get(35)?,
+                            day: r.get(36)?,
+                        },
                         market_from: net::MapId::by_key(&r.get::<_, String>(29)?),
                         died_at: r.get(10)?,
                         shackled_until: r.get(11)?,
@@ -652,7 +657,8 @@ impl Db {
                 died_at = ?10, shackled_until = ?26, protected_until = ?11, profession = ?12, skills = ?13,
                 pk_points = ?14, pk_mode = ?15, alt_on = ?16, subclasses = ?17,
                 study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25, market_from = ?27,
-                tower = ?28, tower_left = ?29, tower_day = ?30, tower_at = ?31, honor_spent = ?32 WHERE name = ?1",
+                tower = ?28, tower_left = ?29, tower_day = ?30, tower_at = ?31, honor_spent = ?32,
+                forge_left = ?33, forge_day = ?34 WHERE name = ?1",
         )?;
         update.execute(params![
             hero.name,
@@ -686,7 +692,9 @@ impl Db {
             hero.tower.left,
             hero.tower.day,
             hero.tower_at,
-            hero.honor_spent
+            hero.honor_spent,
+            hero.forge.left,
+            hero.forge.day
         ])?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {

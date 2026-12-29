@@ -509,6 +509,13 @@ dir = 0
 sells = "caravan"
 daily = 8
 
+[artisan_wind]
+look = 24
+map = "market"
+at = [259, 227]
+dir = 0
+forges = true
+
 [love_stone]
 look = 160
 map = "market"

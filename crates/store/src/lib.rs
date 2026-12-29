@@ -34,7 +34,9 @@ const STEPS: &[&str] = &[
      ALTER TABLE hero ADD COLUMN tower_left INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE hero ADD COLUMN tower_day INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE hero ADD COLUMN tower_at INTEGER NOT NULL DEFAULT 0",
-    "ALTER TABLE hero ADD COLUMN honor_spent INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE hero ADD COLUMN honor_spent INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE hero ADD COLUMN forge_left INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE hero ADD COLUMN forge_day INTEGER NOT NULL DEFAULT 0;",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -181,7 +183,9 @@ CREATE TABLE hero (
     tower_day INTEGER NOT NULL DEFAULT 0,
     tower_at INTEGER NOT NULL DEFAULT 0,
     -- Of the honor its arena rows say it earned.
-    honor_spent INTEGER NOT NULL DEFAULT 0
+    honor_spent INTEGER NOT NULL DEFAULT 0,
+    forge_left INTEGER NOT NULL DEFAULT 0,
+    forge_day INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE item (
     hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,

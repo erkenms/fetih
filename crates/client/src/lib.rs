@@ -1040,6 +1040,7 @@ impl Game {
         hero.subclasses = saved.subclasses.clone();
         hero.tree = saved.tree.clone();
         hero.tower = saved.tower;
+        hero.forge = saved.forge;
         hero.body = saved.body;
         hero.face = saved.face;
         hero.hair = saved.hair;
@@ -9618,6 +9619,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             gift_day: 0,
             tower: Default::default(),
             tower_at: 0,
+            forge: net::Forge::default(),
             honor_spent: 0,
             market_from: None,
             bank: Default::default(),

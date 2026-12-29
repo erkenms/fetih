@@ -2,6 +2,7 @@
 //! here draws or talks; it only says what follows from what.
 
 pub mod arena;
+pub mod forge;
 pub mod gear;
 pub mod geo;
 pub mod hero;

@@ -2450,7 +2450,7 @@ impl Ui {
             ("noble-amount", 0, (106., 161.), Vec2::new(105., 20.)),
             ("0-bank", 0, (32., 45.), Vec2::new(462., 524.)),
             (breed::WINDOW, 0, (190., 60.), breed::WINDOW_SIZE),
-            ("0-quest", 0, (292., 120.), Vec2::new(440., 516.)),
+            ("0-quest", 0, (292., 101.), Vec2::new(440., 554.)),
             ("bank-name", 0, (0., 0.), Vec2::new(103., 18.)),
             ("bank-silver", 0, (185., 0.), Vec2::new(119., 22.)),
             ("0-menu", 0, (0., 0.), row(MENU.len())),
@@ -7476,6 +7476,10 @@ impl Ui {
                 format!("+{}", rules::gear::crop_extra_vigor(id)),
             );
         }
+        if let Some((_, needed)) = rules::forge::next_grade(id).filter(|_| stack.progress > 0) {
+            let meteors = format!("{} / {needed}", stack.progress);
+            lines.push((says("tip_meteors", &meteors), WHITE, 0));
+        }
         if stack.bless > 0 {
             let cut = data::percent(stack.bless);
             lines.push((says("tip_bless", &cut), BLESS_TIP, 0));
@@ -8279,7 +8283,7 @@ impl Ui {
                 self.quest = false;
                 self.arena.show(net::ArenaMode::Solo);
             }
-            "quest-hunt" | "quest-tower" | "quest-thieves" => {
+            "quest-hunt" | "quest-tower" | "quest-thieves" | "quest-forge" => {
                 return self.day_goal(key).map_or(Hit::Handled, Hit::Travel);
             }
             "quest-go" => return self.quest_goal().map_or(Hit::Handled, Hit::Travel),

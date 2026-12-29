@@ -528,6 +528,8 @@ pub enum Job {
     Saddles,
     /// Takes heroes into the tower.
     Tower,
+    /// Makes gear finer for meteors, and raises its level.
+    Forges,
     Teleports(Teleporter),
 }
 
@@ -2113,6 +2115,8 @@ struct RawNpc {
     saddles: bool,
     #[serde(default)]
     tower: bool,
+    #[serde(default)]
+    forges: bool,
     booth: Option<u32>,
     promotes: Option<String>,
     face: Option<u16>,
@@ -2520,6 +2524,9 @@ fn load(lang: Lang) -> Result<Data, String> {
         }
         if n.tower {
             jobs.push(Job::Tower);
+        }
+        if n.forges {
+            jobs.push(Job::Forges);
         }
         if n.bank {
             jobs.push(Job::Bank);

@@ -37,9 +37,9 @@ When a player closes the game, they must already know what they will do tomorrow
 | Tower | 3 new floors | 8 min | Lasting power, floor by floor |
 | Arena | Until 5 wins | Beside the rest | Honor, for looks that nobody sells |
 | Saddle thieves | 3 thieves in Tiger Cave; later 9 in three caves | 2 min; later 5 | A finer steed |
-| Forge | Put one thing in, take one out | 2 min | Better gear |
+| Forge | 1 meteor | 2 min | Better gear |
 
-- The Quest window shows the day: the kills, floors and thieves left, how many there will be tomorrow, the solo wins in the arena, and the way to each. Hunting leads to the highest plain monster of the hero's level. Below level 40 kills are free, so none are counted; the tower and the arena say from when they open.
+- The Quest window shows the day: the kills, floors, thieves and meteors left, how many there will be tomorrow, the solo wins in the arena, and the way to each. Hunting leads to the highest plain monster of the hero's level. Below level 40 kills are free, so none are counted; the tower and the arena say from when they open.
 - The first 40 minutes give 70-80% of what a day can give.
 - The arena calls a hero from anywhere, so its queue runs while they hunt or travel. About 10 matches make 5 wins.
 - What is not used waits, up to 3 days' worth. A busy day costs nothing; a lost week costs something.
@@ -87,7 +87,7 @@ Trade and risk are half of this game; daily limits must not kill them. So we lim
 - What the tower gives is part of the hero and cannot be traded.
 - A killed hero may lose unbound things from its bag, never bound gear.
 
-This part is a direction. The upgrade system is not designed yet: do not build it from these lines. What death costs stands in `systems/pk.md`.
+The forge does this now (`systems/gear.md`), and `systems/pk.md` says what death costs.
 
 ## What we believe now
 

@@ -1486,6 +1486,9 @@ impl World {
         if hero.level >= rules::tower::FROM_LEVEL {
             hero.tower.fill(day);
         }
+        if hero.level >= rules::forge::FROM_LEVEL {
+            hero.forge.fill(day);
+        }
         if let Some(out) = Self::left_in_tower(hero.map) {
             (hero.map, hero.cell) = (out.map, out.at);
         }
@@ -1902,6 +1905,7 @@ impl World {
         self.tick_gifts(now);
         self.tick_hunts(now);
         self.tick_tower(now);
+        self.tick_forge(now);
         self.tick_thieves(now);
         self.tick_arena(now);
         self.tick_teams(now);
@@ -3268,6 +3272,8 @@ impl World {
             Reply::Highest => self.show_highest(conn, npc_id),
             Reply::LeaveTower => self.leave_tower(conn),
             Reply::Saddle => self.change_saddle(conn, npc_id),
+            Reply::Temper(gear) => self.forge(conn, npc_id, gear, false),
+            Reply::Raise(gear) => self.forge(conn, npc_id, gear, true),
             Reply::Promote { to, item } => self.promote(conn, npc_id, to, item),
             Reply::Join(sub) => self.join_subclass(conn, npc_id, sub),
             Reply::Teleport { map, cell, fare } => {
@@ -3336,6 +3342,64 @@ impl World {
         self.npc_says(conn, npc_id, npc::promoted(rank, left));
         self.tell_near(conn, Down::Rose(conn));
         self.send_me(conn);
+    }
+
+    /// Puts a meteor into what the hero wears in `gear`, or raises that to the hero's level.
+    fn forge(&mut self, conn: u32, npc_id: u32, gear: usize, raises: bool) {
+        let p = &self.players[&conn];
+        if p.trade.is_some() || p.booth.is_some() {
+            self.npc_says(conn, npc_id, npc::told("trade_first"));
+            return;
+        }
+        let Some(&Some(worn)) = p.hero.worn.get(gear).filter(|_| !p.dead()) else {
+            return;
+        };
+        let piece = worn.into();
+        let made = if raises {
+            rules::forge::raise(piece, p.profession(), p.hero.level)
+        } else {
+            (rules::forge::temper(piece).filter(|_| p.hero.forge.left > 0)).map(|made| (made, 0))
+        };
+        let Some((made, silver)) = made else {
+            return;
+        };
+        if p.hero.silver < silver {
+            p.notice("no_silver");
+            return;
+        }
+        let meteor = data::get().items["meteor"];
+        if !self.edit_items(conn, |hero| {
+            hero.worn[gear] = Some(made.into());
+            hero.silver -= silver;
+            if raises {
+                return true;
+            }
+            hero.forge.left -= 1;
+            take_items(&mut hero.bag, meteor, 1)
+        }) {
+            return;
+        }
+        let inv = self.players[&conn].inv();
+        self.dressed(conn, &inv);
+        let p = &self.players[&conn];
+        p.tell(Down::Forge(p.hero.forge));
+        self.npc_says(conn, npc_id, npc::forged(&p.hero, made, raises));
+        if !raises && made.progress == 0 {
+            self.tell_near(conn, Down::Rose(conn));
+        }
+    }
+
+    /// A new day lets each hero bring another meteor.
+    fn tick_forge(&mut self, now: f64) {
+        let day = npc::day(now);
+        for id in self.heroes_where(|p| {
+            p.hero.level >= rules::forge::FROM_LEVEL && p.hero.forge.day < day
+        }) {
+            let p = self.player(id);
+            p.hero.forge.fill(day);
+            p.dirty = true;
+            p.tell(Down::Forge(p.hero.forge));
+        }
     }
 
     /// Hero `id` gives back what of its tree its new profession leaves behind: how many points.

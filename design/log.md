@@ -2,6 +2,15 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: ArtisanWind is back, and a meteor has a use
+
+- Gear could only be bought. A meteor, the one good thing monsters drop, was worth nothing before level 100. Now ArtisanWind works one a day into a piece that the hero wears: 1 makes it refined, 2 more unique, then 3 elite and 4 super. He stands where he stood in the old market.
+- He never fails, and a day not used waits, up to three. A set takes 70 days at the least, so there is a step tomorrow for a long time. In old times he could break a weapon; nobody with 40 minutes an evening would forgive that.
+- For silver he raises a worn piece to the hero's level and keeps its grade, so nobody throws away what they worked on. A new level costs what the shop would take. Gear for levels 122 to 140 was in the game and nobody sold it: it comes from him alone.
+- What he touches is bound: meteors stay free to trade, a finished sword is not.
+- Played by scripts at level 100 and 140: a blade went from normal to unique in three meteors, the second meteor of a day was refused, one more came after midnight, three after five days away, and the raised blade kept its grade, its two meteors and its bond over a restart.
+- Nobody saw him, the fifth row in the Quest window, or the line on a piece's tip.
+
 ## 2026-12-29: The road has robbers
 
 - A killer got nothing and the dead lost nothing, so killing was only a nuisance. Now a hero of level 40 or more that another hero kills drops 10% of the silver it carries, 20% with a blue or red name, 30% with a black one, and red and black names also one unbound thing from the bag. For 20 seconds only the killer may pick it up.

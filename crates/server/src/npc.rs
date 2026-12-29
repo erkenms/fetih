@@ -104,6 +104,9 @@ pub enum Reply {
     LeaveTower,
     /// Shows the hero's client the way.
     Lead(net::Way),
+    /// Puts a meteor into what the hero wears there, or raises it to the hero's level.
+    Temper(usize),
+    Raise(usize),
     /// Makes the hero this profession, for one of `item`.
     Promote {
         to: u8,
@@ -284,6 +287,7 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Guides => guide(hero, option),
         Job::Saddles => saddles(hero, option),
         Job::Tower => tower(hero, option),
+        Job::Forges => forge(hero, option),
         Job::Teleports(spec) => teleport(spec, hero, option),
     })
 }
@@ -498,6 +502,97 @@ fn tower(hero: &Hero, option: u8) -> Reply {
         dialog = dialog.option(3, "tower_leave");
     }
     Reply::Show(dialog.close("not_yet").build())
+}
+
+/// What the smith does to a piece: options `TEMPER` and `RAISE` ask which, those past them do it.
+const TEMPER: u8 = 20;
+const RAISE: u8 = 40;
+
+fn forge(hero: &Hero, option: u8) -> Reply {
+    match option {
+        TEMPER => return Reply::Show(tempers(hero, DialogBuilder::new())),
+        RAISE => return Reply::Show(raises(hero, DialogBuilder::new())),
+        TEMPER..RAISE => return Reply::Temper(usize::from(option - TEMPER - 1)),
+        RAISE.. => return Reply::Raise(usize::from(option - RAISE - 1)),
+        _ => {}
+    }
+    let left = hero.forge.left;
+    let low = hero.level < rules::forge::FROM_LEVEL;
+    let from = Arg::Number(rules::forge::FROM_LEVEL);
+    let mut dialog = DialogBuilder::new().text("forge_story");
+    dialog = match left {
+        _ if low => dialog.text(Line::new("forge_low").with(from)),
+        0 => dialog.text("forge_tomorrow"),
+        _ => (dialog.text(Line::new("forge_left").with(Arg::Number(left))))
+            .option(TEMPER, "forge_temper"),
+    };
+    Reply::Show(dialog.option(RAISE, "forge_raise").close("not_yet").build())
+}
+
+/// The worn pieces, each by the option past `first` that picks it.
+fn pieces(hero: &Hero, first: u8) -> impl Iterator<Item = (u8, rules::gear::Stack)> + '_ {
+    (first + 1..)
+        .zip(&hero.worn)
+        .filter_map(|(option, worn)| Some((option, (*worn)?.into())))
+}
+
+fn tempers(hero: &Hero, mut dialog: DialogBuilder) -> NpcDialog {
+    let meteor = data::get().items["meteor"];
+    if hero.forge.left == 0 {
+        return dialog.text("forge_tomorrow").understood();
+    }
+    if !hero.bag.iter().flatten().any(|&[id, ..]| id == meteor) {
+        return dialog.text("forge_no_meteor").understood();
+    }
+    dialog = dialog.text("forge_which");
+    for (option, piece) in pieces(hero, TEMPER) {
+        let Some((next, needed)) = rules::forge::next_grade(piece.id) else {
+            continue;
+        };
+        let line = Line::new(&format!("forge_to_{}", next % 10))
+            .with(Arg::Item(piece.id))
+            .with(Arg::Number(piece.progress))
+            .with(Arg::Number(needed));
+        dialog = dialog.option(option, line);
+    }
+    dialog.close("not_yet").build()
+}
+
+fn raises(hero: &Hero, mut dialog: DialogBuilder) -> NpcDialog {
+    let profession = rules::hero::Profession(hero.profession);
+    let mut raised = pieces(hero, RAISE)
+        .filter_map(|(option, piece)| {
+            let (next, silver) = rules::forge::raise(piece, profession, hero.level)?;
+            let level = data::get().item(next.id)?.level;
+            let line = Line::new("forge_raise_to")
+                .with(Arg::Item(piece.id))
+                .with(Arg::Number(level))
+                .with(Arg::Number(silver));
+            Some((option, line))
+        })
+        .peekable();
+    if raised.peek().is_none() {
+        return dialog.text("forge_raised").understood();
+    }
+    dialog = dialog.text("forge_which");
+    for (option, line) in raised {
+        dialog = dialog.option(option, line);
+    }
+    dialog.close("not_yet").build()
+}
+
+/// What the smith says over the piece he `made`, and what he could do next.
+pub fn forged(hero: &Hero, made: rules::gear::Stack, raised: bool) -> NpcDialog {
+    let grade = format!("forge_now_{}", made.id % 10);
+    let line = match made.progress {
+        0 if !raised => Line::new(&grade).with(Arg::Item(made.id)),
+        _ => Line::new("forge_done").with(Arg::Item(made.id)),
+    };
+    let dialog = DialogBuilder::new().text(line);
+    match raised {
+        true => raises(hero, dialog),
+        false => tempers(hero, dialog),
+    }
 }
 
 /// Who is highest in the tower, and on which floor.

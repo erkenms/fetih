@@ -345,7 +345,8 @@ pub struct Stack {
     pub bound: bool,
     /// What a steed bred away from its breed's own colour has; else black.
     pub colour: [u8; 3],
-    /// How far a steed is on its way to the next lineage.
+    /// How far a steed is on its way to the next lineage, or how many meteors lie in a piece of
+    /// gear on its way to the next grade.
     pub progress: u32,
 }
 
@@ -384,8 +385,9 @@ impl From<[u32; 3]> for Stack {
             };
         }
         Self {
-            bless: bless & !BOUND,
+            bless: bless & (BOUND - 1),
             bound,
+            progress: bless >> 9,
             ..Self::new(id, amount)
         }
     }
@@ -394,8 +396,11 @@ impl From<[u32; 3]> for Stack {
 impl From<Stack> for [u32; 3] {
     fn from(s: Stack) -> Self {
         let [red, blue, green] = s.colour.map(u32::from);
-        let bless = s.bless | red | blue << 9 | green << 17;
         let bound = if s.bound { BOUND } else { 0 };
+        if !is_steed(s.id) {
+            return [s.id, s.amount, s.bless | bound | s.progress << 9];
+        }
+        let bless = red | blue << 9 | green << 17;
         [s.id, s.amount + s.progress, bless | bound]
     }
 }
@@ -436,7 +441,8 @@ pub fn epic_family(skill_id: u32) -> Option<u32> {
     }
 }
 
-/// A stack as it is sent and stored: its item, how many, and its blessing with `BOUND`.
+/// A stack as it is sent and stored: its item, how many, and its blessing with `BOUND`, above
+/// which lie its meteors.
 pub type Slot = Option<[u32; 3]>;
 
 impl Inventory {

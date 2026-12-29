@@ -17,7 +17,8 @@ const EDGE: f32 = 16.0;
 /// A heading's line, a thing of the day's row, and where the ranks' heading is.
 const HEAD: f32 = 22.0;
 const DAY: f32 = 38.0;
-const RANKS: f32 = TOP + HEAD + DAY * 4.0 + 8.0;
+const DAYS: f32 = 5.0;
+const RANKS: f32 = TOP + HEAD + DAY * DAYS + 8.0;
 const ROW: Vec2 = Vec2::new(408.0, 44.0);
 const ICON: f32 = 32.0;
 const LEVEL_X: f32 = 206.0;
@@ -161,11 +162,11 @@ impl Ui {
 
     /// What waits today, how much there will be tomorrow, and the way to each.
     fn day_rows(&mut self, pen: &mut Pen, hero: &Hero, at: Vec2) {
-        use rules::{arena, hunt, saddle, tower};
+        use rules::{arena, forge, hunt, saddle, tower};
         pen.text(&self.font, data::text("quest_today"), at, PX, GOLD);
         let list = at + Vec2::Y * HEAD;
         let size = Vec2::new(ROW.x, DAY);
-        pen.fill(list, Vec2::new(ROW.x, DAY * 4.0), CARD);
+        pen.fill(list, Vec2::new(ROW.x, DAY * DAYS), CARD);
         let thin = pen.f.hairline();
         if self.prey.is_none_or(|(level, _)| level != hero.level) {
             self.prey = Some((hero.level, prey(hero.level)));
@@ -187,11 +188,13 @@ impl Ui {
         };
         let climbs = waits(hero.tower.left, tower::DAILY, tower::MOST.min(floors));
         let thieves = waits(self.thieves, saddle::DAILY, saddle::MOST);
+        let meteors = waits(hero.forge.left, forge::DAILY, forge::MOST);
         let wins = Count::Won(self.arena_wins.min(arena::HONOR_WINS));
         for (i, (thing, about, count, level)) in [
             ("hunt", prey, hunts, 0),
             ("tower", &floor, climbs, tower::FROM_LEVEL),
             ("thieves", "", thieves, 0),
+            ("forge", "", meteors, forge::FROM_LEVEL),
             ("arena", "", wins, arena::LEVEL),
         ]
         .into_iter()
@@ -249,6 +252,7 @@ impl Ui {
         let (map, spot) = match key {
             "quest-hunt" => prey(self.level).map(|(map, m)| (map, Spot::Ground(&m.key))),
             "quest-tower" => to(|j| matches!(j, data::Job::Tower)),
+            "quest-forge" => to(|j| matches!(j, data::Job::Forges)),
             _ => to(|j| matches!(j, data::Job::Saddles)),
         }?;
         self.quest = false;
