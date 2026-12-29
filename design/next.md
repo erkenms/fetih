@@ -4,6 +4,7 @@
 
 ## For the owner
 
+- Hunt for an evening: monsters leave finer gear now. Is a refined piece in 100 kills too rare, or too common?
 - Fight a boss with a friend: scripts say it is fair, and nobody has seen it. Does the fire under a fallen enemy read as its own? Does it feel right that a boss's life grows when a friend joins?
 - Play a taoist at 40 and at 70. Everything she casts is now a share of her magic attack: does a better sword feel like one?
 - Look at the new people and their goods with the real art: the CaravanTrader (market, 195 180), ArtisanWind (market, 259 227), the GuildDirector (Twin City, 284 271), the arena's 13 looks, and the smith's and Quest windows. Agents saw them with grey stand-ins only.
@@ -17,9 +18,8 @@
 ## Before opening
 
 1. **The first two hours** [first-hours]: register, install, make a hero, reach the first promotion and the second city, as a stranger would. Mend what stops them, explain nothing.
-2. **Every class to 40** [classes]: each skill works, does what its words say, and none is far better than the rest.
-3. **The website** [web]: the download links, the first news, and rankings that do not read every hero on each visit (issue 97).
-4. **The launcher and a slow computer** [client]: how it runs on weak graphics, in a window and on a bad connection.
+2. **The website** [web]: the first news.
+3. **The launcher and a slow computer** [client]: how it runs on weak graphics, in a window and on a bad connection.
 
 ## After opening
 

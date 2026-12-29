@@ -10,9 +10,9 @@ Hunting gave silver, experience and a rare meteor, and never a thing to look at.
 
 A crowd of 256 scripted heroes fought on one meadow, all in sight of each other: 99 of 100 answers came within 5 ms, for a processor and a half. `cargo run --release -p server --example crowd` repeats it. An address may now hold 256 connections in place of 8, since Turkish providers put many homes behind one.
 
-A server told to stop warns the players for a minute, lets nobody new in, saves and ends; their games come back by themselves.
+A server told to stop warns the players for a minute, lets nobody new in, saves and ends. Their games come back to the choice of heroes by themselves.
 
-The counter over the mana orb is the **hunting spirit**, and says so under the mouse. A common monster more than 10 levels below a hero neither pays nor costs. Thieves and twins stopped shouting.
+The counter over the mana orb is the **hunting spirit**, and says so under the mouse. A common monster more than 10 levels below a hero neither pays nor costs. Thieves and twins stopped shouting. The website links to the game's downloads, and reads its rankings once a minute.
 
 ## 2026-12-29: The world stops explaining itself
 
