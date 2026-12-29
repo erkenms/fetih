@@ -38,16 +38,18 @@ impl Files {
             Vfs::default()
         });
         let mut all = DefaultHasher::new();
-        let lists = ["files.txt", "ui.txt", "roles.txt"].map(|name| dir.join(name));
         let scripts = ["profile.js", "sheet-worker.js"].map(|name| web.join(name));
-        for file in lists.iter().chain(&program(sheet)).chain(&scripts) {
+        for file in program(sheet).iter().chain(&scripts) {
             std::fs::read(file).unwrap_or_default().hash(&mut all);
         }
-        // `files/` and pictures put in another's place are in no list.
-        for blob in ["files", "ui.bc7", "roles.bc7"] {
+        for (blob, index) in [tq::vfs::FILES].into_iter().chain(tq::vfs::BLOBS) {
+            std::fs::read(dir.join(index))
+                .unwrap_or_default()
+                .hash(&mut all);
             let changed = std::fs::metadata(dir.join(blob)).and_then(|m| m.modified());
             changed.ok().hash(&mut all);
         }
+        hash_files(&dir.join("files"), &mut all);
         Self {
             pack,
             sheet: sheet.to_owned(),
@@ -126,6 +128,25 @@ impl Files {
                 .with_header(header("Content-Type", "image/png"))
                 .with_header(header("Cache-Control", "public, max-age=3600")),
         )
+    }
+}
+
+fn hash_files(dir: &Path, all: &mut DefaultHasher) {
+    let mut entries: Vec<_> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .collect();
+    entries.sort_by_key(|e| e.file_name());
+    entries.len().hash(all);
+    for entry in entries {
+        entry.file_name().hash(all);
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            hash_files(&entry.path(), all);
+        } else if let Ok(meta) = entry.metadata() {
+            meta.len().hash(all);
+            meta.modified().ok().hash(all);
+        }
     }
 }
 
