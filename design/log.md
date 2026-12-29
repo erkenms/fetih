@@ -2,67 +2,98 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
-## 2026-12-29: The website ranks the tower too
+## 2026-12-29: Guilds on the website
 
-- "I am on floor 39" could be said only inside the game: the website ranked levels alone, and a level says how long one has played, not how well. The rankings now have a second order, by the highest floor, and the table shows both numbers. Who has won no floor has a dash, and is not in the tower's order.
-- Looked at both orders with eight heroes, in English and Turkish, at 1280 pixels and at a phone's width; searched and filtered by class within the tower's order. The other pages were only looked at.
-- The TowerKeeper's list of the highest left moderators out, and the website counts them. Now both do.
+- Who thinks about joining looks at the website first, and there nobody saw that people hunt together. The rankings have a third order, Guilds: place, name, members, this week's kills, and who won last week. A hero's page names its guild.
+- Both sides count by one rule in `rules`, and last week's winner is written down, so the page and the GuildDirector agree but for the half minute until the server saves.
+- The pages were served from a test server's database in both languages and read as text. Nobody saw them in a browser.
 
-## 2026-12-29: Ten floors on the ice, and twins that fall only together
+## 2026-12-29: Nobody can be called GMAli
 
-- The tower ended after ten days, and its seven brown mazes looked alike. Floors 31 to 40 are in two blue ice crypts, wide and open.
-- They bring the first rule that is not a blow: of two twins, the one that falls stands up again after 8 seconds unless the other falls too. The other one calls it, so a player sees at once what is about to happen.
-- On every floor the small map now marks the enemies. The scripts knew the way, so only the reviewer saw that nothing on the wide ice showed where to go. The fallen twin also vanished after 3 seconds, so that the other called to nobody; now it lies there until it stands up.
-- Played with scripts at level 50, in shop gear, with the six keys learned and no other points. Each floor was won at least once. On floor 40, at its last strength, trojan, ninja, pirate and monk won in 11 to 47 seconds, and the pirate and the ninja also fell once. Warrior and water taoist did not finish it in 90 seconds. The fire taoist and the archer won only against other strengths. The script never changes its target, which is the wrong way to fight twins.
-- No person has played it.
+- A hero could be named GM, Admin or RüzgarUsta, and a guild too, and then ask others for their gear. That is the oldest fraud in this kind of game, and one who loses a sword to it doesn't come back.
+- Names that read like the team's, with digits or marks on the letters too, and the keepers' names in both languages are now refused with a line that says why. Badminton, Gmze, Berber and Demirci are free. The team's own accounts may have them.
+- Tried with 26 names against the server. Heroes that have such a name already keep it: look for them once the game is open.
 
-## 2026-12-29: The Quest window shows today and tomorrow
+## 2026-12-29: One new thing for each of the first evenings
 
-- What brings a player back was told in four places: kills over the mana orb, floors by the TowerKeeper, thieves only on entering the cave, arena wins in its own window. The Quest window showed ranks alone. It now begins with the day: what is left of each, how many there will be tomorrow, and a button that leads there or opens the arena. What is used up has a tick.
-- Nine thieves with "Tomorrow: 9" says by itself that a day not used is lost. No line of text explains it.
-- After midnight, or on reaching level 40, the game did not learn of its new floors until the next login or won floor. It does now.
-- The reviewer chose the new window blind, and saw that it called hunting closed below level 40, where kills are free. Now it names the monster and leads there.
-- Pressed all four buttons with a hero of level 72, and saw the window full, used up, with every floor won, at level 1 in Turkish, and right after reaching level 40. Nobody waited for midnight. The reviewer caught a thief and won a floor, and the counts were right. No win in the arena was played.
+- Tower, arena and the smith all opened at 40, on the third evening, and a hero has no use for refined gear at 40: it outgrows a piece every five levels. Now the smith waits for level 50, on the fourth evening or the fifth, when Ape City is new too. The three meteors that wait at first are still there.
+- The bandits who stole the saddles can be caught from the first level, and nobody told a young hero. Now the question before leaving names them, so the second evening has a new land and a chase in it, and a steed for whoever wins.
+- After 40 the same window says when meteors begin, and after 50 when the subclasses do.
+- The window was seen at level 24 in both languages. Whether a hero of 27 catches a bandit nobody tried.
 
-## 2026-12-28: No sound shouts, and no arrival makes you wait
+## 2026-12-29: The next land, and the road doubted
 
-- A pirate's EagleEye played 18 decibels louder than a trojan's FastBlade, over three times as loud to the ear, and Bird Island's birds were 23 louder than Desert City's sand. About 15 sounds had been set by ear and all others played as they were recorded. Now the game measures each sound and none passes the loudest of those set by ear. The five arrivals are within 2 decibels of each other, by calculation.
-- Phoenix Castle, Bird Island and Ape City took 1.5 to 1.9 seconds to show their ground, against 1.1 in Twin City. They now take 1.1 to 1.3. The pictures are the same, only quicker.
-- A city's name flashed for a moment over the place left behind, and in Ape City never came back. It now comes up once the new ground is there, and also after a scroll within one map, where it often did not.
-- Compared frames of the three changed arrivals before and after. The game's measure agrees with a real meter within 1.5 decibels on sounds of half a second and more, but for two monsters' cries that it takes for up to 3.4 louder. Nobody has listened to it, and no fight was heard.
+- The question before leaving named a rank at 40 and what opens at 40 to a hero of 24, who is two evenings away from it. Now it names the next monster and its home first: "Ratling at level 37, Phoenix Castle". That is tomorrow. A first try named the next land, and the reviewer saw that this is often two evenings away too.
+- Tenth step: would we build this again? An evening of an old hero now holds 300 kills with a lesson inside them, three floors, five paid wins, a meteor for the smith and a thief: about 40 minutes, if all is done. Each waits for three days, so nobody must do all. That holds. But it is full: the next thing should replace one of these or live inside them, as the lesson and the guild's week do, and not be a seventh row.
+- The young hero's road is less good. All new things come at level 40 on the third evening, and none on the second. It stands in `next.md`.
+- Worked out from the tables, not played: evenings end near level 24, 33, 40 and 47. The goodbye was seen at 24 in Turkish and at 47 in English.
 
-## 2026-12-28: Name the dye and firework shelves
+## 2026-12-29: The guild of the week
 
-- Two tabs called Others now say what they sell, Hair Dye or Fireworks. The Bird Island storekeeper no longer sells RicePaper. No quest takes it and there is no action for it. Existing copies stay in bags.
-- Counted seven dyes at each of five shops and two fireworks at the market. Compared the Bird Island and market windows before and after. Did not use a firework.
+- A guild had a name and nothing to do. Now every kill that pays a member counts for it, and the guild that has the most when Sunday ends wears its name in gold for a week. Whoever hunts half an hour in the evening has done something for friends, and on Monday there is news.
+- Only the ten best of each guild count, so that ten friends need not fear thirty. Kills that pay are limited to 300 a day, three days of them wait, and nobody wins by never sleeping.
+- The reviewer saw that easy monsters would have counted in full, and that gold passed on in the middle of a week when a good hunter left. Both are mended.
+- Gold is all it gives. A prize in silver or power would make the strongest guild stronger.
+- Played by scripts with a faked clock: 11 kills by one hero in the last half minute of a Sunday, the news and the gold at midnight, the same gold after a restart on Wednesday, none a week later. The names and the GuildDirector's table were seen with stand-in art.
+- With few players on the server one guild may win every week. That is not measured.
 
-## 2026-12-28: Try hair dye before buying
+## 2026-12-29: 700,000 senseless orders
 
-- The barber already showed a style on the hero. Storekeepers now let each shopper see a color the same way, without buying a bottle first. The preview is local. A dye already being confirmed wins over a bottle under the pointer.
-- With zero silver at the Twin City storekeeper, WhiteDye left the hair black before. Now it goes white, then black when the pointer leaves. Did not use a bottle or check every hairstyle.
+- Eight heroes sent the server random orders of every kind for 40 seconds, in the market, by the smith, by the GuildDirector and at the booths, in nine runs: ids of things and heroes near them mixed with numbers that mean nothing. The server never stopped. No silver, meteor or dragon ball came from nothing: at the booths the end sum was the first one less the warehouse tabs they bought.
+- Read on the way: a divorce took its three meteors even when they lay in the hero's own open booth, and the buyer clicked on nothing. Now the stone waits until the booth is closed.
+- Random orders seldom finish a trade: six or so did. What two clever people do on purpose this doesn't show, nor fights and the tower.
 
-## 2026-12-28: See the level on the shelf
+## 2026-12-29: The trader calls out, and the market sells what heals
 
-- A buyer used to hover over rows of similar weapons to find the next sword. Gear in shops now shows its level at the top left. Arrow bundles keep their count at the bottom right.
-- Compared the Twin City blacksmith before and after. The reviewer found both level 20 pieces at a glance. Checked three digits on Bird Island weapons at 1280×800 and jewelry at 1024×768. Did not try every interface size.
+- The CaravanTrader's goods are new each day, but who walked past could not know. Now, once a minute, he calls "Today: MiaoRobe! Come and see." with the finest piece of the day over his head. Below level 50, where few can save 100,000 silver, he is silent.
+- The Pharmacist in the market sold the two weakest potions, 70 and 100 life, to heroes with thousands of silver in hand. Now he sells Ginseng, Vanilla and LifePotion.
+- The page said that a LifePotion makes all others needless. That was wrong: a hero of level 50 has some 1,000 life, and Ginseng heals it whole for 360 where the LifePotion costs 1,000. The page has the table now, and no price changed.
+- The call was seen in Turkish, with stand-in art.
 
-## 2026-12-28: Turn shop pages under the pointer
+## 2026-12-29: Guilds
 
-- Wheel down for the next shelf, up for the previous one. A single wheel event turns at most one page. A swipe can send several events. The buttons still work. The shop consumes wheel input at both ends too.
-- At the Twin City blacksmith, one step on the first one-handed shelf stayed on page 1 before, now lands on 2. Four steps stopped on 4 of 4. Up from 2 returned to 1 and scrolling with a tab pressed stayed there. Scripted wheel events only, no physical trackpad.
+- Friends are the first reason to come back to a game of this kind, and here they had no name to be friends under. Now a hero of level 40 founds a guild with the GuildDirector in Twin City for 500,000 silver. Its name stands over 30 heads at most, it talks in its own channel, and the Contacts window shows who is on.
+- Any member invites, so that a guild grows without its leader. Only the leader puts others out, and the lead goes to who has been in it longest. No ranks, funds or levels: they would be work before there is a reason for them.
+- It gives nothing in a fight, only that guildmates are spared where teammates are.
+- Played by three scripted heroes: bad and taken names refused without a cost, a no and a yes, an answer to a question nobody asked, the channel, a put-out member who was away, the lead passed on, the name free again after the last left, and all of it after a restart. In the team's fighting mode a stranger was struck and a guildmate not.
+- The reviewer saw that an invitation never ran out and blocked the next, and that a name with a Cyrillic letter could pass for another guild's. Both are mended, one may ask several friends at once, and who asks hears the answer.
+- Seen in the cloud with stand-in art: the names over heads, the list, the button to invite and the channel in the chat's menu, which the game's own window file doesn't know.
+- Nobody has been in one with real people, and the GuildDirector's look was not seen.
 
-## 2026-12-28: Changing language keeps the shop stocked
+## 2026-12-29: The last thing one sees is tomorrow
 
-- At the Twin City blacksmith, switching to Turkish left the old English class tabs. Clicking Archer showed an empty grid. Class tabs now translate in place and still find the same goods.
-- Switched English to Turkish with the window open. Okçu showed weapons and arrows on page 1 of 2. Did not buy an item or check every shop.
+- Whoever never opened the Quest window left without knowing what waits. Now it stands under "What would you like to do now?": the paid kills, "Tower floors 41 to 43", and what tomorrow's lesson asks. A hero below level 40 sees its next rank and what opens at 40. It names things to look forward to, not what was missed today.
+- The arena's row counts a team's wins too, for they pay honor of their own. "Go" is gone from the thieves' row while the hero is in the cave with one.
+- No sign marks a finished day: with six things in it few finish all, and each row has its tick.
+- This time the windows were seen. The client drew them in the cloud with empty models and grey buttons in place of the art, but true words and widths: the Quest window, the smith, the CaravanTrader with a tip and the question before buying, the ArenaGuard's looks and the goodbye, in English and Turkish. The smith's lines broke in two and are shorter now. So are the honor's.
+- What the art looks like around them nobody saw.
 
-## 2026-12-28: An empty key points to its skills
+## 2026-12-29: A lesson a day
 
-- Clicking an empty slot now rings its skills in gold in the tree, using the same rings as search. The click replaces an old search, which could otherwise point to the wrong skill. A new search takes priority. Learning a skill for that slot clears the mark.
-- A new pirate saw both R choices at 1280×800 and 1024×768. Switched to Q and learned EagleEye. The bar filled, the rings cleared and 15 points became 14. Did not check every class or a manually panned view.
+- Subclasses grew by themselves, 1,000 points with each level, and stopped for good at the last one. Now levels give none. From level 70 a hero learns a lesson a day for 500 points: 3 kills in 5 seconds; 15 kills without a marked blow that hits; 15 without a healing potion; or 5 messengers. Each comes back every fourth day, and three wait.
+- It costs no time beside the hunt but changes how one hunts: for an evening the potion is forbidden, or the messenger is the one to run for.
+- By experience a hero had about 600 points a day at level 70 and 270 near 140 before. Until about level 86 the lessons are slower, then faster, and they never end. Points already earned stay.
+- The reviewer saw that friends would race for the last blow, as they once did for meteors: now a kill teaches all who fight beside each other.
+- The masters explain the day's lesson, and the Quest window and the Sub-classes window show it with the kills made.
+- Played by scripts against hill monsters at level 72, on four faked days: a sip at 4 kills and four hits by messengers' lightning each sent the count back, and three of the lessons were learned in 11 to 64 seconds with a weapon far too strong. The fourth stood at 4 of 5 messengers when time was up.
+- Nobody has learned one as a player should: in shop gear, with six keys. Nobody saw the sixth row of the window.
 
 ## Older
 
+- 2026-12-29: ArtisanWind in the market works a meteor a day into worn gear and raises it to the hero's level for silver; what he touches is bound.
+- 2026-12-29: A hero that another kills drops 10 to 30% of the silver it carries, from level 40; for ten minutes after it loses nothing more.
+- 2026-12-29: Honor is paid with each of a day's first five wins, 1,000 to 3,000 by arena points, and buys 13 looks from the ArenaGuard.
+- 2026-12-29: The CaravanTrader in the market sells 8 of 176 garments and weapon looks a day; each comes back after 22 days.
+- 2026-12-29: The website ranks heroes by their highest tower floor too.
+- 2026-12-29: Tower floors 31 to 40 stand on ice, and have twins that fall only together.
+- 2026-12-29: The Quest window begins with what is left of the day, how much there will be tomorrow, and the way to each.
+- 2026-12-28: The game measures each sound, none is louder than the loudest set by ear, and arrivals are short.
+- 2026-12-28: Shop tabs called Others say Hair Dye or Fireworks, and RicePaper is no longer sold.
+- 2026-12-28: Storekeepers show a dye on your own hair before you buy it.
+- 2026-12-28: Gear in shops shows its level at the top left.
+- 2026-12-28: The wheel turns a shop's pages under the pointer.
+- 2026-12-28: A change of language keeps the shop's tab and goods.
+- 2026-12-28: A click on an empty key rings its skills in gold in the tree.
 - 2026-12-28: The tree shows which key a skill will use before it is learned.
 - 2026-12-28: The skill bar does less work in each frame.
 - 2026-12-28: The empty T slot is gone: the bar has six keys, and D and F follow R.

@@ -66,13 +66,6 @@ pub struct Subclasses {
 impl Subclasses {
     /// A hero joins from this level on (`req_lv`).
     pub const LEVEL: u32 = 70;
-    /// The study points that reaching each level from `LEVEL` on gives.
-    pub const STUDY: u32 = 1000;
-
-    /// Study points still earnable from future levels up to [`MAX_LEVEL`].
-    pub fn study_left(level: u32) -> u32 {
-        MAX_LEVEL.saturating_sub(level.max(Self::LEVEL - 1)) * Self::STUDY
-    }
 
     pub fn get(&self, key: &str) -> Option<&Subclass> {
         self.joined.iter().find(|s| s.key == key)
@@ -429,6 +422,12 @@ pub fn effective_look(inv: &Inventory, body: u32, hair: u32, ghost: bool, mounte
         out.mount = Some(crate::gear::steed_mount_id(steed));
     }
     out
+}
+
+/// Whether a hero's name can have `c`: Latin letters only, and none that passes for another.
+pub fn in_name(c: char) -> bool {
+    c.is_ascii_alphanumeric()
+        || c.is_alphabetic() && ('À'..='ž').contains(&c) && !matches!(c, 'ĸ' | 'ŉ')
 }
 
 #[cfg(test)]

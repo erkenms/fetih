@@ -20,7 +20,16 @@ Taoists have 3 times this mana, fire and water 5 to 8 times, more with each rank
 
 **The tree.** 15 points at level 1, 1 more with each level until 40, then 1 with every 5th level, and 25 from ranks: 26 at level 12, 64 at 40, 99 at 140. The six keys of a class cost 30 to 37 at their last levels. What is left is a choice: at level 120 all 95 points on attack make a blow 5 to 9 times as strong, or all on life make a hero last 6 to 8 times as long, or both 3 to 4 times. Twice that many points made each of these more than 20 or 10 times, and nothing in the world could hurt a hero who had them. A hero whose tree costs more than its level gives gets every point back, and a line at login says so. Each class starts at its own place on a ring. Its skills are on its own branch; the middle is open to everybody. Every skill costs a point for each of its levels. Big nodes far from the starts trade one thing for another, such as +25% attack for -30% life.
 
-**Subclasses.** From level 70, each level gives 1,000 study points: 71,000 by level 140. A subclass has 9 levels.
+**Subclasses.** From level 70 on, a lesson each day gives 500 study points; three days wait. Levels give none. The lessons take turns and are learned while hunting, on monsters no more than 5 levels below the hero:
+
+| Lesson | What spoils it |
+|---|---|
+| 3 kills in 5 seconds | Time |
+| 15 kills without a marked blow that hits | One hit: begin anew |
+| 15 kills without a healing potion | One sip: begin anew |
+| 5 messengers | Nothing |
+
+A friend's kill beside the hero counts too, if both fight. Three wait on the day a hero reaches level 70, so that it can join its first subclass at once. Who leaves the game begins the count anew. The Quest window shows the day's, with the kills made. A subclass has 9 levels.
 
 | Subclass | At level 9 | All its study points |
 |---|---|---|
@@ -34,7 +43,7 @@ Taoists have 3 times this mana, fire and water 5 to 8 times, more with each rank
 
 ## Want
 
-**Study points come from studying.** Small daily tasks give them, not levels. A level already gives enough, and a hero at the last level must still have something to learn tomorrow. Different kinds of growth should come from different things to do.
+**Study points come from studying,** not from levels. A level already gives enough, and a hero at the last level must still have something to learn tomorrow. A lesson asks for no extra time, but for another way to do what one does anyway. All seven subclasses take 261,300 points: 523 lessons, so near a year and a half.
 
 ## Weak
 
@@ -42,4 +51,6 @@ Taoists have 3 times this mana, fire and water 5 to 8 times, more with each rank
 - Levels 1 to 6 pass in two minutes, faster than anybody can read the tree and spend the points.
 - From level 40 four levels of five give life and little else, so they do not feel like a gift.
 - The last point is still worth as much as the first: each 25 or so make a hero twice as strong. A taoist's life is worst, for her mana shields it.
+- Four lessons come back every fourth day. More are welcome, best one that needs a friend and one away from the hunt.
+- Nobody knows yet whether every class can learn each in a few minutes.
 - A subclass at level 9 is worth 7 to 20% of what it helps, and all in about the same way. None changes how a hero plays.

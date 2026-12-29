@@ -493,6 +493,15 @@ pub struct Npc {
     pub face: Option<u16>,
     /// None for one that only stands there.
     pub job: Option<Job>,
+    /// How many of its goods a shop shows each day, if not all.
+    pub daily: Option<usize>,
+}
+
+/// What a shop that shows only so many of its `goods` a day has on that day: all in turn.
+pub fn goods_of(goods: &[u32], daily: usize, day: i64) -> Vec<u32> {
+    let turn = day.rem_euclid(goods.len() as i64) as usize;
+    let first = turn * daily % goods.len();
+    goods.iter().cycle().skip(first).take(daily).copied().collect()
 }
 
 pub enum Job {
@@ -519,6 +528,10 @@ pub enum Job {
     Saddles,
     /// Takes heroes into the tower.
     Tower,
+    /// Makes gear finer for meteors, and raises its level.
+    Forges,
+    /// Founds guilds, and takes members out of them.
+    Guilds,
     Teleports(Teleporter),
 }
 
@@ -530,6 +543,8 @@ pub struct Teleporter {
     pub text: Vec<String>,
     pub destinations: Vec<(String, Place)>,
     pub leave: String,
+    /// What it gives for honor.
+    pub honors: Vec<u32>,
 }
 
 /// An item as one of its numbers has it: its grade's stats, and its text.
@@ -547,6 +562,8 @@ pub struct Item {
     /// Whom a garment is cut for; anyone if not said.
     pub sex: Option<Sex>,
     pub price: u32,
+    /// What it costs in honor, where that is what one pays; it is bound then.
+    pub honor: u32,
     /// How many one place in the bag holds; sold and given together.
     pub stack: u32,
     pub min_attack: u32,
@@ -724,6 +741,8 @@ struct RawItem {
     sex: Option<Sex>,
     #[serde(default)]
     price: u32,
+    #[serde(default)]
+    honor: u32,
     #[serde(default = "one")]
     stack: u32,
     attack: Option<Graded<[u32; 2]>>,
@@ -903,6 +922,7 @@ fn load_items(
                 sex: r.sex,
                 stack: r.stack,
                 price: r.price,
+                honor: r.honor,
                 min_attack,
                 max_attack,
                 defense: Graded::at(&r.defense, grade),
@@ -2076,6 +2096,7 @@ struct RawNpc {
     at: Cell,
     dir: u8,
     sells: Option<String>,
+    daily: Option<usize>,
     #[serde(default)]
     bank: bool,
     #[serde(default)]
@@ -2096,6 +2117,10 @@ struct RawNpc {
     saddles: bool,
     #[serde(default)]
     tower: bool,
+    #[serde(default)]
+    forges: bool,
+    #[serde(default)]
+    guilds: bool,
     booth: Option<u32>,
     promotes: Option<String>,
     face: Option<u16>,
@@ -2107,6 +2132,7 @@ struct RawNpc {
     #[serde(default)]
     destinations: Vec<RawDestination>,
     leave: Option<String>,
+    honors: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -2458,6 +2484,21 @@ fn load(lang: Lang) -> Result<Data, String> {
     let raw: BTreeMap<String, RawNpc> = parse("npcs.toml")?;
     let words = Words::load(lang, "npcs.toml")?;
     let mut npcs = Vec::new();
+    if let Some(free) = (stocks.values().flatten())
+        .find(|&i| {
+            let item = items.get(i).map(|id| &item_types[id]);
+            item.is_some_and(|i| i.price == 0 && i.honor == 0)
+        })
+    {
+        return Err(format!("shops.toml: {free} has no price"));
+    }
+    let stock = |file: &str, name: &str| {
+        let list = stocks
+            .get(name)
+            .ok_or_else(|| format!("{file}: no stock {name} in shops.toml"))?;
+        let sold = list.iter().map(|i| item("shops.toml", i));
+        sold.collect::<Result<Vec<_>, String>>()
+    };
     for (key, n) in raw {
         let file = format!("npcs.toml [{key}]");
         if let Some(line) = (n.text.iter().chain(&n.leave))
@@ -2488,6 +2529,12 @@ fn load(lang: Lang) -> Result<Data, String> {
         if n.tower {
             jobs.push(Job::Tower);
         }
+        if n.forges {
+            jobs.push(Job::Forges);
+        }
+        if n.guilds {
+            jobs.push(Job::Guilds);
+        }
         if n.bank {
             jobs.push(Job::Bank);
         }
@@ -2504,15 +2551,15 @@ fn load(lang: Lang) -> Result<Data, String> {
             jobs.push(Job::Marriage { divorce: true });
         }
         jobs.extend(n.booth.map(Job::Booth));
-        if let Some(stock) = n.sells {
+        if let Some(name) = n.sells {
             if n.face.is_some() {
                 return Err(format!("{file}: a shop has no `face`"));
             }
-            let list = stocks
-                .get(&stock)
-                .ok_or_else(|| format!("{file}: no stock {stock} in shops.toml"))?;
-            let sold = list.iter().map(|i| item("shops.toml", i));
-            jobs.push(Job::Sells(sold.collect::<Result<_, _>>()?));
+            let list = stock(&file, &name)?;
+            if n.daily.is_some_and(|daily| daily == 0 || daily > list.len()) {
+                return Err(format!("{file}: `daily` is 1 to {}", list.len()));
+            }
+            jobs.push(Job::Sells(list));
         }
         if !n.destinations.is_empty() {
             let to = n.destinations.into_iter().map(|d| {
@@ -2527,6 +2574,10 @@ fn load(lang: Lang) -> Result<Data, String> {
                 leave: n
                     .leave
                     .ok_or_else(|| format!("{file}: a teleporter needs `leave`"))?,
+                honors: match n.honors {
+                    Some(name) => stock(&file, &name)?,
+                    None => Vec::new(),
+                },
             }));
         }
         if jobs.len() > 1 {
@@ -2548,6 +2599,7 @@ fn load(lang: Lang) -> Result<Data, String> {
             dir: n.dir % 8,
             face: n.face,
             job: jobs.pop(),
+            daily: n.daily,
         });
     }
 

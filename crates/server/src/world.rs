@@ -11,8 +11,10 @@ use anyhow::Result;
 use data::Job;
 use glam::IVec2;
 use net::{Arg, Down, Line, Look, MapId, TeamAction, TeamRule, TeamRules, Up};
+use rules::gear::Gear;
 use rules::geo::{Ground, paces as far};
 use rules::hero::{GHOST_CELL_MS, GHOST_MS};
+use rules::lesson::Lesson;
 use tq::Vfs;
 use tq::map::DMap;
 
@@ -27,6 +29,7 @@ mod edit;
 mod fight;
 mod gift;
 mod grid;
+mod guild;
 mod guard;
 mod sense;
 mod thief;
@@ -565,6 +568,7 @@ enum Ask {
     Team,
     Marry,
     Trade,
+    Guild,
 }
 
 /// One hero's question to another.
@@ -648,13 +652,17 @@ struct Player {
     /// What a leader's team was last told of its members.
     team_states: Vec<net::TeamState>,
     /// What it asked another hero, by `Ask`.
-    requests: [Vec<Request>; 3],
+    requests: [Vec<Request>; 4],
     /// Candidates shown on the open marriage NPC dialog, matched by option index.
     marry_candidates: Vec<u32>,
     /// Until when what it said takes.
     said_until: f64,
     /// Its name is blue until then.
     crime_until: f64,
+    /// Until when it loses nothing if another kills it.
+    spared_until: f64,
+    /// When it made the kills that count for the day's lesson.
+    learning: Vec<f64>,
     /// When it next loses PK points.
     pk_decay_at: f64,
 }
@@ -825,6 +833,7 @@ pub struct World {
     donors: Vec<net::Donor>,
     broadcasts: broadcast::Broadcasts,
     gifts: gift::Board,
+    guilds: guild::Guilds,
     arena: arena::Arena,
     spawns: Vec<Spawn>,
     exits: IdMap<MapId, Vec<data::Exit>>,
@@ -930,6 +939,7 @@ impl World {
             vfs,
             donors: db.donors()?,
             broadcasts: broadcast::Broadcasts::load(db.broadcasts()?),
+            guilds: guild::Guilds::load(&db)?,
             gifts: gift::Board::load(&db, crate::npc::day(epoch_ms))?,
             arena: arena::Arena::load(db.arena()?, epoch_ms),
             db,
@@ -1317,6 +1327,7 @@ impl World {
             look: p.look,
             face: p.hero.face,
             spouse: p.hero.spouse.clone(),
+            guild: p.hero.guild.clone(),
             cell: p.hero.cell,
             gesture: p.gesture,
             dead: p.dead(),
@@ -1373,14 +1384,17 @@ impl World {
 
     fn close_npc(npcs: &IdMap<u32, Npc>, p: &mut Player) {
         if let Some(npc_id) = p.talking_npc.take() {
-            let is_shop = npcs.get(&npc_id).is_some_and(|n| {
+            let npc = npcs.get(&npc_id);
+            let is_shop = npc.is_some_and(|n| {
                 matches!(n.job, Some(Job::Bank | Job::Blesses | Job::Breeds)) || !n.shop.is_empty()
             });
-            p.tell(if is_shop {
-                Down::ShopClose
-            } else {
-                Down::NpcDialogClose
-            });
+            let honors = |n: &Npc| matches!(n.job, Some(Job::Teleports(t)) if !t.honors.is_empty());
+            if is_shop || npc.is_some_and(honors) {
+                p.tell(Down::ShopClose);
+            }
+            if !is_shop {
+                p.tell(Down::NpcDialogClose);
+            }
         }
     }
 
@@ -1473,6 +1487,7 @@ impl World {
                 }
             };
         }
+        hero.guild = self.guilds.of(&hero.name).cloned();
         let day = npc::day(self.now());
         let pool = self.hunts.get_mut(&account).unwrap();
         pool.fill(day);
@@ -1480,6 +1495,12 @@ impl World {
         self.saddles.get_mut(&account).unwrap().fill(day);
         if hero.level >= rules::tower::FROM_LEVEL {
             hero.tower.fill(day);
+        }
+        if hero.level >= rules::forge::FROM_LEVEL {
+            hero.forge.fill(day);
+        }
+        if hero.level >= rules::lesson::FROM_LEVEL {
+            hero.lessons.fill(day);
         }
         if let Some(out) = Self::left_in_tower(hero.map) {
             (hero.map, hero.cell) = (out.map, out.at);
@@ -1542,6 +1563,8 @@ impl World {
             marry_candidates: Vec::new(),
             said_until: 0.0,
             crime_until: 0.0,
+            spared_until: 0.0,
+            learning: Vec::new(),
             pk_decay_at: self.now() + rules::pk::DECAY_MS,
         };
         let own = &mut player.hero;
@@ -1604,7 +1627,8 @@ impl World {
         self.send_gifts(&player);
         player.tell(Down::Hunt(hunts));
         player.tell(Down::Thieves(self.saddles[&account].left));
-        player.tell(Down::ArenaWins(self.arena.solo_wins(&player.hero.name)));
+        player.tell(Down::ArenaWins(self.arena.wins(&player.hero.name)));
+        player.tell(Down::Honor(self.honor(&player)));
         player.tell(Down::FlowerMark(conn, self.gifts.mark(&player.hero)));
         self.send_last_broadcast(&player);
         if returned {
@@ -1614,6 +1638,18 @@ impl World {
         self.players.insert(conn, player);
         self.refresh(conn);
         self.enters_cave(conn);
+        self.guild_sees(conn, true);
+        // Much to lose on the road, and the warehouse is free.
+        const MUCH: u32 = 500_000;
+        let hero = &self.players[&conn].hero;
+        if hero.level >= rules::pk::LOSES_FROM_LEVEL && hero.silver >= MUCH {
+            self.players[&conn].notice("carries_much");
+        }
+        let (p, first) = (&self.players[&conn], &self.guilds.first);
+        p.tell(Down::GuildOfWeek(first.clone()));
+        if let Some(first) = first.clone().filter(|_| p.hero.guild == *first) {
+            p.tell(Down::Notice(Line::new("guild_first").with(Arg::Name(first))));
+        }
     }
 
     fn left(&mut self, conn: u32) {
@@ -1631,6 +1667,7 @@ impl World {
         self.clear_requests(conn, Ask::Marry);
         self.clear_requests(conn, Ask::Team);
         self.clear_requests(conn, Ask::Trade);
+        self.clear_requests(conn, Ask::Guild);
         let p = self.players.get_mut(&conn).unwrap();
         Self::close_npc(&self.npcs, p);
         p.editing = false;
@@ -1649,6 +1686,8 @@ impl World {
         self.clear_requests(conn, Ask::Marry);
         self.leave_team(conn, false);
         self.clear_requests(conn, Ask::Trade);
+        self.clear_requests(conn, Ask::Guild);
+        self.guild_sees(conn, false);
         let p = &self.players[&conn];
         eprintln!("{} left", p.hero.name);
         if let Err(e) = self.db.save(&p.hero) {
@@ -1669,6 +1708,7 @@ impl World {
     }
 
     fn save_all(&mut self) {
+        self.save_guilds();
         let dirty = self.heroes_where(|p| p.dirty);
         if dirty.is_empty() && self.hunted.is_empty() {
             return;
@@ -1695,6 +1735,7 @@ impl World {
             eprintln!("{name} is deleted");
             self.away.remove(name);
             self.arena.forget(name);
+            self.quit_guild(name);
             for id in self.heroes_where(|p| p.hero.spouse.as_ref() == Some(name)) {
                 self.wed(id, None);
             }
@@ -1895,13 +1936,15 @@ impl World {
         self.tick_gifts(now);
         self.tick_hunts(now);
         self.tick_tower(now);
+        self.tick_days(now);
+        self.tick_guilds(now);
         self.tick_thieves(now);
         self.tick_arena(now);
         self.tick_teams(now);
         for id in self.heroes_where(|p| p.invisible(now) || !p.unseen.is_empty()) {
             self.sight(id, now);
         }
-        for ask in [Ask::Team, Ask::Marry, Ask::Trade] {
+        for ask in [Ask::Team, Ask::Marry, Ask::Trade, Ask::Guild] {
             for id in self.heroes_where(|p| p.requests[ask as usize].iter().any(|r| now >= r.until))
             {
                 self.clear_matching(id, ask, |r| now >= r.until);
@@ -2410,6 +2453,23 @@ impl World {
             return;
         }
         let stack = item.stack;
+        if is_coins(stack) {
+            let Some(silver) = p.hero.silver.checked_add(stack[1]) else {
+                p.notice("silver_full");
+                return;
+            };
+            if !self.edit_items(id, |hero| {
+                hero.silver = silver;
+                true
+            }) {
+                return;
+            }
+            self.remove_ground(ground);
+            let found = Line::new("found_silver").with(Arg::Number(stack[1]));
+            self.players[&id].tell(Down::Notice(found));
+            self.players[&id].tell(Down::PickedUp);
+            return;
+        }
         let Some(cell) = p.inv().free_spot(stack[0]) else {
             p.bag_full(stack[0]);
             return;
@@ -2433,6 +2493,9 @@ impl World {
             return false;
         }
         let rules = self.players[&leader].team_rules;
+        if is_coins(stack) {
+            return rules.silver;
+        }
         let items = &data::get().items;
         let (dragon_ball, meteor) = (items["dragon_ball"], items["meteor"]);
         rules.items && stack[0] != dragon_ball && stack[0] != meteor
@@ -2471,20 +2534,16 @@ impl World {
             false => first,
         };
         let payers = paid.iter().filter(|(_, free)| !free).count() as u32;
-        // Company pays those who strike or heal in it; a second account that only stands there,
-        // struck or not, does not.
-        let fights = |hero: u32| {
-            let p = &self.players[&hero];
-            let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
-            near && !p.dead() && now < p.fight.strikes_until
-        };
-        let mates: Vec<u32> = team.map_or(Vec::new(), |leader| self.team_members(leader));
-        let mates: Vec<u32> = mates.into_iter().filter(|&hero| fights(hero)).collect();
+        let mates = self.fighting(killer, (map, cell), now);
         for &(hero, free) in &paid {
             // A low friend's share costs the others nothing.
             let n = if free { paid.len() as u32 } else { payers };
             if !free {
                 self.spend_hunt(self.players[&hero].account, n);
+                let hero = &self.players[&hero].hero;
+                if rules::hunt::exp_for(hero.level, top, level, 10) == 10 {
+                    self.guilds.hunted(&hero.name, n);
+                }
             }
             let p = self.player(hero);
             let silver = match shares {
@@ -2507,6 +2566,19 @@ impl World {
         }
         let (owner, _) = paid[self.below(paid.len() as u32) as usize];
         self.monster_loot(id, owner, now);
+    }
+
+    /// Those of the killer's team who strike or heal near where it killed: a second account that
+    /// only stands there, struck or not, is none of them.
+    fn fighting(&self, killer: u32, (map, cell): (MapId, IVec2), now: f64) -> Vec<u32> {
+        let team = self.players[&killer].team;
+        let mut mates = team.map_or(Vec::new(), |leader| self.team_members(leader));
+        mates.retain(|hero| {
+            let p = &self.players[hero];
+            let near = p.hero.map == map && far(p.cell(), cell) <= VIEW;
+            near && !p.dead() && now < p.fight.strikes_until
+        });
+        mates
     }
 
     fn spend_hunt(&mut self, account: i64, among: u32) {
@@ -2566,16 +2638,7 @@ impl World {
                 (p.hero.hp, p.hero.mp) = (max.max_hp, max.max_mp);
             }
             self.tell_watchers(id, Down::Leveled { id, level });
-            let studied = level.saturating_sub(was.max(net::Subclasses::LEVEL - 1));
-            if studied > 0 {
-                let points = studied * net::Subclasses::STUDY;
-                let p = &self.players[&id];
-                let mut s = p.hero.subclasses.clone();
-                s.study += u64::from(points);
-                let gained = net::Line::new("study_gained").with(net::Arg::Number(points));
-                p.tell(Down::Notice(gained));
-                self.set_subclasses(id, s);
-            }
+            self.guild_sees(id, true);
         }
         self.send_me(id);
     }
@@ -2876,6 +2939,7 @@ impl World {
                     Ask::Team => Down::TeamRequestGone(from),
                     Ask::Marry => Down::MarryRequestGone(from),
                     Ask::Trade => Down::TradeAskGone(from),
+                    Ask::Guild => Down::GuildAskGone(from),
                 });
             }
             false
@@ -3234,13 +3298,28 @@ impl World {
             Reply::ChangeHair(hair) => self.change_hair(conn, npc_id, hair),
             Reply::Marriage(option) => self.handle_marriage(conn, npc_id, option),
             Reply::OpenShop => {
-                let items = self.npcs[&npc_id].shop.clone();
+                let items = self.npcs[&npc_id].goods(npc::day(self.now()));
                 p.tell(Down::ShopOpen { npc: npc_id, items });
             }
             Reply::Climb => self.climb(conn),
             Reply::Highest => self.show_highest(conn, npc_id),
             Reply::LeaveTower => self.leave_tower(conn),
             Reply::Saddle => self.change_saddle(conn, npc_id),
+            Reply::Found => {
+                let name = input.to_owned();
+                self.found_guild(conn, npc_id, &name);
+            }
+            Reply::GuildWeek => {
+                let lines = self.guild_week(p.hero.guild.as_deref());
+                self.npc_says(conn, npc_id, npc::told_all(lines));
+            }
+            Reply::LeaveGuild => {
+                let name = p.hero.name.clone();
+                self.quit_guild(&name);
+                Self::close_npc(&self.npcs, self.players.get_mut(&conn).unwrap());
+            }
+            Reply::Temper(gear) => self.forge(conn, npc_id, gear, false),
+            Reply::Raise(gear) => self.forge(conn, npc_id, gear, true),
             Reply::Promote { to, item } => self.promote(conn, npc_id, to, item),
             Reply::Join(sub) => self.join_subclass(conn, npc_id, sub),
             Reply::Teleport { map, cell, fare } => {
@@ -3309,6 +3388,135 @@ impl World {
         self.npc_says(conn, npc_id, npc::promoted(rank, left));
         self.tell_near(conn, Down::Rose(conn));
         self.send_me(conn);
+    }
+
+    /// Puts a meteor into what the hero wears in `gear`, or raises that to the hero's level.
+    fn forge(&mut self, conn: u32, npc_id: u32, gear: usize, raises: bool) {
+        let p = &self.players[&conn];
+        if p.trade.is_some() || p.booth.is_some() {
+            self.npc_says(conn, npc_id, npc::told("trade_first"));
+            return;
+        }
+        let Some(&gear) = Gear::ALL.get(gear).filter(|_| !p.dead()) else {
+            return;
+        };
+        let from_alt = p.worn().worn_from_alt(gear);
+        let Some(piece) = p.worn().wearing(gear) else {
+            return;
+        };
+        let made = if raises {
+            rules::forge::raise(piece, p.profession(), p.hero.level)
+        } else {
+            (rules::forge::temper(piece).filter(|_| p.hero.forge.left > 0)).map(|made| (made, 0))
+        };
+        let Some((made, silver)) = made else {
+            return;
+        };
+        if p.hero.silver < silver {
+            p.notice("no_silver");
+            return;
+        }
+        let meteor = data::get().items["meteor"];
+        if !self.edit_items(conn, |hero| {
+            let set = if from_alt {
+                &mut hero.alt
+            } else {
+                &mut hero.worn
+            };
+            set[gear as usize] = Some(made.into());
+            hero.silver -= silver;
+            if raises {
+                return true;
+            }
+            hero.forge.left -= 1;
+            take_items(&mut hero.bag, meteor, 1)
+        }) {
+            return;
+        }
+        let inv = self.players[&conn].inv();
+        self.dressed(conn, &inv);
+        let p = &self.players[&conn];
+        p.tell(Down::Forge(p.hero.forge));
+        self.npc_says(conn, npc_id, npc::forged(made, raises));
+        if !raises && made.progress == 0 {
+            self.tell_near(conn, Down::Rose(conn));
+        }
+    }
+
+    /// Hero `id` begins the day's lesson anew.
+    fn unlearn(&mut self, id: u32) {
+        let p = self.player(id);
+        p.learning.clear();
+        p.tell(Down::Lessons(p.hero.lessons, 0));
+    }
+
+    /// The kill of `monster` counts for the day's lesson of `killer` and of who fights beside it.
+    fn teach(&mut self, monster: u32, killer: u32, now: f64) {
+        let m = &self.monsters[&monster];
+        let kind = m.kind;
+        let mut heroes = self.fighting(killer, (m.map, m.cell), now);
+        if !heroes.contains(&killer) {
+            heroes.push(killer);
+        }
+        for hero in heroes {
+            self.learn(hero, kind, now);
+        }
+    }
+
+    /// A kill of a monster of `kind` counts for hero `id`'s lesson, if that is not beneath it.
+    fn learn(&mut self, id: u32, kind: &data::Monster, now: f64) {
+        let top = data::get().top_ground();
+        let p = self.player(id);
+        let lesson = Lesson::of(p.hero.lessons.day);
+        if p.hero.lessons.left == 0
+            || rules::hunt::exp_for(p.hero.level, top, kind.level, 10) < 10
+            || lesson == Lesson::Messengers && !kind.messenger
+        {
+            return;
+        }
+        p.learning.retain(|&at| now - at < lesson.within_ms());
+        p.learning.push(now);
+        let kills = p.learning.len() as u32;
+        if kills < lesson.kills() {
+            p.tell(Down::Lessons(p.hero.lessons, kills));
+            return;
+        }
+        p.hero.lessons.left -= 1;
+        let learned = net::Line::new("lesson_learned");
+        p.tell(Down::Notice(learned.with(Arg::Number(rules::lesson::STUDY))));
+        let mut subclasses = p.hero.subclasses.clone();
+        subclasses.study += u64::from(rules::lesson::STUDY);
+        self.unlearn(id);
+        self.set_subclasses(id, subclasses);
+    }
+
+    /// Something that spoils `lesson` happened to hero `id`.
+    fn spoil(&mut self, id: u32, lesson: Lesson) {
+        let p = &self.players[&id];
+        if !p.learning.is_empty() && Lesson::of(p.hero.lessons.day) == lesson {
+            self.unlearn(id);
+        }
+    }
+
+    /// A new day brings another meteor to the forge and another lesson.
+    fn tick_days(&mut self, now: f64) {
+        let day = npc::day(now);
+        for id in self
+            .heroes_where(|p| p.hero.level >= rules::forge::FROM_LEVEL && p.hero.forge.day < day)
+        {
+            let p = self.player(id);
+            p.hero.forge.fill(day);
+            p.dirty = true;
+            p.tell(Down::Forge(p.hero.forge));
+        }
+        for id in self.heroes_where(|p| {
+            p.hero.level >= rules::lesson::FROM_LEVEL && p.hero.lessons.day < day
+        }) {
+            let p = self.player(id);
+            p.hero.lessons.fill(day);
+            p.dirty = true;
+            self.unlearn(id);
+        }
     }
 
     /// Hero `id` gives back what of its tree its new profession leaves behind: how many points.
@@ -3451,6 +3659,9 @@ impl World {
                 .close("divorce_no")
                 .option(OPT_DIVORCE_YES, "divorce_yes")
                 .build(),
+            (OPT_DIVORCE_YES, Some(_)) if divorce && p.booth.is_some() => {
+                npc::told("divorce_booth")
+            }
             (OPT_DIVORCE_YES, Some(_)) if divorce && p.trade.is_none() => {
                 let mut hero = p.hero.clone();
                 if take_items(&mut hero.bag, METEOR_ID, DIVORCE_METEORS) {
@@ -3528,7 +3739,7 @@ impl World {
                 leader.notice("team_invites_pending");
                 return false;
             }
-        } else {
+        } else if ask != Ask::Guild {
             self.clear_matching(from, ask, |_| true);
         }
         self.players[&to].tell(request);
@@ -3585,11 +3796,26 @@ impl World {
             return;
         };
         let p = &self.players[&conn];
-        if p.dead() || !npc.in_view(p.hero.map, p.cell()) || !npc.shop.contains(&type_id) {
+        if p.dead() || !npc.in_view(p.hero.map, p.cell()) {
             return;
         }
-        let price = data::get().item(type_id).map_or(0, |i| i.price);
-        if price == 0 {
+        let items = npc.goods(npc::day(self.now()));
+        if !items.contains(&type_id) {
+            // Yesterday's window, still open past midnight.
+            if npc.daily.is_some() {
+                p.tell(Down::ShopOpen { npc: npc_id, items });
+            }
+            return;
+        }
+        let Some(item) = data::get().item(type_id) else {
+            return;
+        };
+        let (price, honor) = (item.price, item.honor);
+        if honor > self.honor(p) {
+            p.notice("no_honor");
+            return;
+        }
+        if price == 0 && honor == 0 {
             return;
         }
         if p.purse() < price {
@@ -3600,8 +3826,15 @@ impl World {
             p.bag_full(type_id);
             return;
         };
-        let stack = [type_id, rules::gear::bundle(type_id), 0];
-        self.pay(conn, price, |hero| hero.bag[slot] = Some(stack));
+        let bound = if honor > 0 { rules::gear::BOUND } else { 0 };
+        let stack = [type_id, rules::gear::bundle(type_id), bound];
+        let paid = self.pay(conn, price, |hero| {
+            hero.honor_spent += honor;
+            hero.bag[slot] = Some(stack);
+        });
+        if paid && honor > 0 {
+            self.send_honor(conn);
+        }
     }
 
     fn shop_sell(&mut self, conn: u32, npc_id: u32, slot: usize) {
@@ -3609,7 +3842,8 @@ impl World {
             return;
         };
         let p = &self.players[&conn];
-        if p.dead() || npc.shop.is_empty() || !npc.in_view(p.hero.map, p.cell()) {
+        let sells = !npc.goods(npc::day(self.now())).is_empty();
+        if p.dead() || !sells || !npc.in_view(p.hero.map, p.cell()) {
             return;
         }
         if p.trade.is_some() {
@@ -3937,6 +4171,12 @@ impl World {
                             self.tell_heroes(members.filter(|&id| id != conn), said);
                         }
                     }
+                    net::GUILD_CHAT => {
+                        let mates = self.heroes_where(|q| {
+                            q.hero.guild.is_some() && q.hero.guild == p.hero.guild
+                        });
+                        self.tell_heroes(mates.into_iter().filter(|&id| id != conn), said);
+                    }
                     _ => {}
                 }
             }
@@ -4167,6 +4407,7 @@ impl World {
                     face: q.hero.face,
                     hair: q.hero.hair,
                     spouse: q.hero.spouse.clone(),
+                    guild: q.hero.guild.clone(),
                     donated: q.hero.donated,
                     floor: q.hero.tower.won,
                     worn,
@@ -4302,6 +4543,7 @@ impl World {
                 });
             }
             Up::Team(action) => self.team_action(conn, action),
+            Up::Guild(act) => self.guild_act(conn, act),
             Up::Arena(act) => self.arena_act(conn, act),
             Up::TradeAgree(revision) => {
                 let p = &self.players[&conn];
@@ -4477,6 +4719,9 @@ impl World {
             p.fight.status.cool(wait, ready);
             p.apply_inv(&inv);
             self.send_me(id);
+            if hp > 0 {
+                self.spoil(id, Lesson::Dry);
+            }
         } else {
             self.put_on(id, spot);
         }
@@ -4732,6 +4977,7 @@ impl World {
                 }
                 let level = p.hero.level;
                 self.tell_watchers(id, Down::Leveled { id, level });
+                self.guild_sees(id, true);
                 self.refresh_look(id);
                 self.send_me(id);
             }
@@ -4919,6 +5165,24 @@ fn bank_action(hero: &mut net::Hero, action: net::BankAction) -> bool {
         }
     }
     true
+}
+
+/// So much silver as it lies on the ground, if any: the more, the bigger the heap.
+fn coins(silver: u32) -> Option<net::Stack> {
+    let heap = match silver {
+        0 => return None,
+        1..1_000 => "silver_coins",
+        1_000..10_000 => "silver_handful",
+        10_000..50_000 => "silver_pile",
+        50_000..200_000 => "gold_coins",
+        200_000..1_000_000 => "gold_handful",
+        _ => "gold_pile",
+    };
+    Some([data::get().items[heap], silver, 0])
+}
+
+fn is_coins([id, ..]: net::Stack) -> bool {
+    matches!(id / 1000, 1090 | 1091)
 }
 
 /// Takes `count` of item `id` out of `bag`, bound copies first; false, and nothing taken, if it

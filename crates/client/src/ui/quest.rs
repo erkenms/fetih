@@ -17,7 +17,8 @@ const EDGE: f32 = 16.0;
 /// A heading's line, a thing of the day's row, and where the ranks' heading is.
 const HEAD: f32 = 22.0;
 const DAY: f32 = 38.0;
-const RANKS: f32 = TOP + HEAD + DAY * 4.0 + 8.0;
+const DAYS: f32 = 6.0;
+const RANKS: f32 = TOP + HEAD + DAY * DAYS + 8.0;
 const ROW: Vec2 = Vec2::new(408.0, 44.0);
 const ICON: f32 = 32.0;
 const LEVEL_X: f32 = 206.0;
@@ -65,14 +66,30 @@ enum Count {
         now: u32,
         tomorrow: u32,
     },
-    Won(u32),
+    /// Alone, and in a team.
+    Won([u32; 2]),
 }
 
-/// The highest plain monster a hero of `level` hunts, and where.
-fn prey(level: u32) -> Option<Prey> {
-    let mut kinds = data::get().hunts();
-    kinds.retain(|(_, m)| m.level <= level);
-    kinds.pop()
+/// What the day's lesson asks, and how many of its kills `hero` has made.
+pub(super) fn lesson(hero: &Hero) -> Option<String> {
+    use rules::lesson::Lesson;
+    let lesson = Lesson::of(hero.lessons.day);
+    let asks = data::text(&format!("lesson_{}", lesson.key()));
+    (hero.lessons.left > 0).then(|| match hero.learning {
+        // What a burst has made runs out by itself.
+        kills if kills == 0 || lesson == Lesson::Burst => asks.to_owned(),
+        kills => format!("{asks} ({kills} / {})", lesson.kills()),
+    })
+}
+
+/// The highest plain monster a hero of `level` hunts, the next one after it, and where.
+fn prey(level: u32) -> [Option<Prey>; 2] {
+    let kinds = data::get().hunts();
+    let next = kinds.partition_point(|(_, m)| m.level <= level);
+    [
+        next.checked_sub(1).map(|i| kinds[i]),
+        kinds.get(next).copied(),
+    ]
 }
 
 impl Ui {
@@ -159,21 +176,23 @@ impl Ui {
         }
     }
 
+    fn prey_of(&mut self, level: u32) -> [Option<Prey>; 2] {
+        match self.prey {
+            Some((of, prey)) if of == level => prey,
+            _ => self.prey.insert((level, prey(level))).1,
+        }
+    }
+
     /// What waits today, how much there will be tomorrow, and the way to each.
     fn day_rows(&mut self, pen: &mut Pen, hero: &Hero, at: Vec2) {
-        use rules::{arena, hunt, saddle, tower};
+        use rules::{arena, day, forge, hunt, saddle, tower};
         pen.text(&self.font, data::text("quest_today"), at, PX, GOLD);
         let list = at + Vec2::Y * HEAD;
         let size = Vec2::new(ROW.x, DAY);
-        pen.fill(list, Vec2::new(ROW.x, DAY * 4.0), CARD);
+        pen.fill(list, Vec2::new(ROW.x, DAY * DAYS), CARD);
         let thin = pen.f.hairline();
-        if self.prey.is_none_or(|(level, _)| level != hero.level) {
-            self.prey = Some((hero.level, prey(hero.level)));
-        }
-        let prey = self
-            .prey
-            .and_then(|(_, prey)| prey)
-            .map_or("", |(_, m)| &m.name);
+        let [prey, _] = self.prey_of(hero.level);
+        let prey = prey.map_or("", |(_, m)| &m.name);
         let built = data::get().tower.len() as u32;
         let floor = super::floor_name((hero.tower.won + 1).min(built));
         let floors = built.saturating_sub(hero.tower.won);
@@ -187,11 +206,16 @@ impl Ui {
         };
         let climbs = waits(hero.tower.left, tower::DAILY, tower::MOST.min(floors));
         let thieves = waits(self.thieves, saddle::DAILY, saddle::MOST);
-        let wins = Count::Won(self.arena_wins.min(arena::HONOR_WINS));
+        let meteors = waits(hero.forge.left, day::DAILY, day::MOST);
+        let lessons = waits(hero.lessons.left, day::DAILY, day::MOST);
+        let lesson = lesson(hero).unwrap_or_default();
+        let wins = Count::Won(self.arena_wins);
         for (i, (thing, about, count, level)) in [
             ("hunt", prey, hunts, 0),
             ("tower", &floor, climbs, tower::FROM_LEVEL),
             ("thieves", "", thieves, 0),
+            ("forge", "", meteors, forge::FROM_LEVEL),
+            ("lesson", &lesson, lessons, rules::lesson::FROM_LEVEL),
             ("arena", "", wins, arena::LEVEL),
         ]
         .into_iter()
@@ -212,7 +236,8 @@ impl Ui {
                 pen.text(&self.font, &level, middle, PX, GREY);
                 continue;
             }
-            pen.text(&self.font, about, row + Vec2::new(10.0, 19.0), PX, GREY);
+            let px = self.font.fit(about, LEVEL_X - 18.0, PX);
+            pen.text(&self.font, about, row + Vec2::new(10.0, 19.0), px, GREY);
             let (count, y, over) = match count {
                 Count::Free => (String::new(), 0.0, false),
                 // Every floor there is.
@@ -224,7 +249,11 @@ impl Ui {
                 }
                 Count::Won(wins) => {
                     let most = arena::HONOR_WINS;
-                    (format!("{wins} / {most}"), 12.0, wins == most)
+                    let [alone, team] = wins.map(|wins| format!("{} / {most}", wins.min(most)));
+                    let line = format!("{}: {team}", data::text("arena_team"));
+                    pen.text(&self.font, &line, row + Vec2::new(LEVEL_X, 19.0), PX, GREY);
+                    let line = format!("{}: {alone}", data::text("arena_solo"));
+                    (line, 3.0, wins.iter().all(|&wins| wins >= most))
                 }
             };
             let count_at = row + Vec2::new(LEVEL_X, y);
@@ -232,12 +261,65 @@ impl Ui {
             if over {
                 let tick = row + Vec2::new(ROW.x - SMALL.x / 2.0 - 10.0 - 8.0, 11.0);
                 Self::art(pen, "tick", tick, Vec2::splat(16.0));
-            } else {
+            } else if thing != "thieves" || !self.among_thieves() {
                 let go = row + size - Vec2::new(SMALL.x + 10.0, (DAY + SMALL.y) / 2.0);
                 let key = format!("quest-{thing}");
                 self.word_button(pen, &key, (go, SMALL), data::text("quest_go"), Look::Up);
             }
         }
+    }
+
+    /// Whether the hero is in a cave where a thief hides from it.
+    fn among_thieves(&self) -> bool {
+        let data = data::get();
+        let thief = |key: &str| data.monsters.get(key).is_some_and(|m| m.thief);
+        (data.spawns.iter()).any(|s| Some(s.map) == self.path.here() && thief(&s.monster))
+    }
+
+    /// What `hero` can look forward to when the player leaves the game.
+    pub(super) fn tomorrow(&mut self, hero: &Hero) -> Vec<String> {
+        use rules::{forge, hunt, lesson, saddle, tower};
+        let number = |key, n: u32| data::text(key).replace("%s", &data::number(n));
+        let ranks = &data::get().promotions.ranks;
+        let next = ranks.iter().find(|rank| rank.level > hero.level);
+        let [_, prey] = self.prey_of(hero.level);
+        let prey = prey.map(|(map, prey)| {
+            let line = number("tomorrow_prey", prey.level).replacen("%m", &prey.name, 1);
+            line.replacen("%p", &map.get().name, 1)
+        });
+        let mut lines = Vec::new();
+        if hero.level < hunt::FROM_LEVEL {
+            lines.extend(prey);
+            let thieves = (self.thieves + saddle::DAILY).min(saddle::MOST);
+            lines.push(number("tomorrow_thieves", thieves));
+            lines.extend(next.map(|rank| number("tomorrow_rank", rank.level)));
+            lines.push(number("tomorrow_opens", tower::FROM_LEVEL));
+            return lines;
+        }
+        lines.push(number(
+            "tomorrow_kills",
+            (self.hunts + hunt::DAILY).min(hunt::MOST),
+        ));
+        let first = hero.tower.won + 1;
+        let left = (hero.tower.left + tower::DAILY).min(tower::MOST);
+        let last = (hero.tower.won + left).min(data::get().tower.len() as u32);
+        if first == last {
+            lines.push(number("tomorrow_floor", first));
+        } else if first < last {
+            let line = data::text("tomorrow_floors").replacen("%s", &first.to_string(), 1);
+            lines.push(line.replacen("%s", &last.to_string(), 1));
+        }
+        if hero.level < forge::FROM_LEVEL {
+            lines.push(number("tomorrow_forge", forge::FROM_LEVEL));
+        } else if hero.level < lesson::FROM_LEVEL {
+            lines.push(number("tomorrow_studies", lesson::FROM_LEVEL));
+        } else {
+            let lesson = lesson::Lesson::of(hero.lessons.day + 1);
+            let asks = data::text(&format!("lesson_{}", lesson.key()));
+            lines.push(format!("{}: {asks}", data::text("quest_lesson")));
+        }
+        lines.extend(prey);
+        lines
     }
 
     /// The way to a thing of the day.
@@ -247,8 +329,11 @@ impl Ui {
             Some((npc.place.map, Spot::Npc(&npc.key)))
         };
         let (map, spot) = match key {
-            "quest-hunt" => prey(self.level).map(|(map, m)| (map, Spot::Ground(&m.key))),
+            "quest-hunt" | "quest-lesson" => {
+                prey(self.level)[0].map(|(map, m)| (map, Spot::Ground(&m.key)))
+            }
             "quest-tower" => to(|j| matches!(j, data::Job::Tower)),
+            "quest-forge" => to(|j| matches!(j, data::Job::Forges)),
             _ => to(|j| matches!(j, data::Job::Saddles)),
         }?;
         self.quest = false;

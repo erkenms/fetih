@@ -1445,15 +1445,17 @@ enum Channel {
     Team,
     Broadcast,
     World,
+    Guild,
 }
 
 /// `CMenuTalk` (window `174`) buttons.
-const CHANNELS: [(Channel, &str); 5] = [
+const CHANNELS: [(Channel, &str); 6] = [
     (Channel::Talk, "174-1182"),
     (Channel::Whisper, "174-1183"),
     (Channel::Team, "174-1184"),
     (Channel::Broadcast, "174-1549"),
     (Channel::World, "174-2444"),
+    (Channel::Guild, "174-guild"),
 ];
 
 impl Channel {
@@ -1466,6 +1468,7 @@ impl Channel {
             Channel::Team => ["channel_team", "tag_team"],
             Channel::Broadcast => ["channel_broadcast", "tag_broadcast"],
             Channel::World => ["channel_world", "tag_world"],
+            Channel::Guild => ["channel_guild", "tag_guild"],
         }
     }
 
@@ -1533,6 +1536,14 @@ impl ShopTab {
     }
 }
 
+/// Whether it is worn for its look alone.
+fn is_look(id: u32) -> bool {
+    matches!(
+        Gear::of(id),
+        Some(Gear::Garment | Gear::RightAccessory | Gear::LeftAccessory)
+    )
+}
+
 fn shop_category(id: u32) -> ShopTab {
     let item = data::get().item(id);
     if let Some(i) = item
@@ -1548,6 +1559,7 @@ fn shop_category(id: u32) -> ShopTab {
         Some(Gear::Ring | Gear::Neck) => "shop_jewelry",
         Some(Gear::Boots) => "kind_boots",
         Some(Gear::Steed | Gear::Crop) => "shop_mount",
+        Some(_) if is_look(id) => "shop_looks",
         _ => match item {
             Some(i) if i.teleport.is_some() => "shop_scroll",
             Some(i) if i.firework.is_some() => "shop_fireworks",
@@ -2207,10 +2219,12 @@ pub struct Ui {
     pub(crate) choice: [Option<u32>; QUICK],
     exp_shown: f32,
     pub(crate) hunts: u32,
+    /// The arena honor it can spend.
+    pub(crate) honor: u32,
     pub(crate) thieves: u32,
-    pub(crate) arena_wins: u32,
+    pub(crate) arena_wins: [u32; 2],
     /// What a hero of a level hunts, for the Quest window.
-    prey: Option<(u32, Option<quest::Prey>)>,
+    prey: Option<(u32, [Option<quest::Prey>; 2])>,
     /// Where the thief last showed, and when.
     pub(crate) glint: Option<(Vec2, f64)>,
     /// Whether several of the hero's spells share the slot's key.
@@ -2352,7 +2366,12 @@ pub struct Ui {
     losing: Option<(usize, Stack, Option<u32>)>,
     /// A dye about to be used.
     dyeing: Option<(usize, Stack)>,
+    /// The garment or weapon look it is asked about before it is bought, and the shop.
+    buying: Option<(u32, u32)>,
     pub marry_acts: Vec<(u32, bool)>,
+    pub guild_acts: Vec<net::GuildAct>,
+    /// Who wants the hero in its guild: their id, their name and the guild's.
+    guild_requests: Vec<(u32, String, String)>,
     pub(crate) pm: pm::PmUi,
     /// The hero's name and appearance, for its own whispers.
     pub me: String,
@@ -2437,7 +2456,7 @@ impl Ui {
             ("noble-amount", 0, (106., 161.), Vec2::new(105., 20.)),
             ("0-bank", 0, (32., 45.), Vec2::new(462., 524.)),
             (breed::WINDOW, 0, (190., 60.), breed::WINDOW_SIZE),
-            ("0-quest", 0, (292., 120.), Vec2::new(440., 516.)),
+            ("0-quest", 0, (292., 64.), Vec2::new(440., 592.)),
             ("bank-name", 0, (0., 0.), Vec2::new(103., 18.)),
             ("bank-silver", 0, (185., 0.), Vec2::new(119., 22.)),
             ("0-menu", 0, (0., 0.), row(MENU.len())),
@@ -2469,6 +2488,10 @@ impl Ui {
         // The chat's windows, bottom-left anchored (Base 8), placed in GUI.ini's 1024 × 768.
         let bar = Vec2::new(CHAT_X, 768.0 - kit::ORB_SHOWN.y - CHAT_ORB_GAP - CHAT_BAR.y);
         let slider = controls.get("0-357").map_or(0.0, |c| c.size.y);
+        // GUI.ini's menu has no guild chat.
+        if let Some(row) = controls.get("174-2444").cloned() {
+            controls.insert("174-guild".into(), row);
+        }
         let mut place = |key: &str, pos: Vec2, size: Option<Vec2>| {
             controls.entry(key.into()).and_modify(|c| {
                 c.pos = pos;
@@ -2568,8 +2591,9 @@ impl Ui {
             choice: [None; QUICK],
             exp_shown: 0.0,
             hunts: 0,
+            honor: 0,
             thieves: 0,
-            arena_wins: 0,
+            arena_wins: [0; 2],
             prey: None,
             glint: None,
             shared: [false; QUICK],
@@ -2684,7 +2708,10 @@ impl Ui {
             bank_locks: Vec::new(),
             losing: None,
             dyeing: None,
+            buying: None,
             marry_acts: Vec::new(),
+            guild_acts: Vec::new(),
+            guild_requests: Vec::new(),
             pm: pm::PmUi::new(),
             me: String::new(),
             me_body: 3,
@@ -3211,7 +3238,7 @@ impl Ui {
         self.layer(pen, "arena call", Self::arena_call);
         self.layer(pen, "arena result", Self::arena_result);
         self.layer(pen, "npc", Self::npc_dialog_window);
-        self.layer(pen, "0-594", Self::subclass_window);
+        self.layer(pen, "0-594", |ui, pen| ui.subclass_window(pen, hero));
         self.layer(pen, "0-quest", |ui, pen| ui.quest_window(pen, hero));
         self.layer(pen, "tree", |ui, pen| ui.tree_window(pen, hero));
         self.layer(pen, "pm", Self::pm_windows);
@@ -3219,14 +3246,14 @@ impl Ui {
         self.layer(pen, "0-heart", Self::heart_window);
         self.layer(pen, "booth start", Self::booth_start_window);
         self.stack_windows(pen.f, windows);
-        self.layer(pen, "exit", Self::exit_window);
+        self.layer(pen, "exit", |ui, pen| ui.exit_window(pen, hero));
         self.layer(pen, "chooser", |ui, pen| ui.chooser(pen, &hero.skills));
         self.layer(pen, "bar chooser", |ui, pen| {
             ui.bar_chooser(pen, &hero.skills)
         });
     }
 
-    fn exit_window(&mut self, pen: &mut Pen) {
+    fn exit_window(&mut self, pen: &mut Pen, hero: &Hero) {
         if !self.exit {
             return;
         }
@@ -3248,6 +3275,19 @@ impl Ui {
             ("454-1671", "exit_resume", Vec2::new(64., 83.)),
         ] {
             self.pill_at(pen, key, center + offset, width, data::text(label));
+        }
+        let foot = at + Vec2::Y * (size.y + 2.0);
+        let lines = self.tomorrow(hero);
+        let height = 42.0 + lines.len() as f32 * 20.0;
+        pen.fill(foot, Vec2::new(size.x, height), [0.0, 0.0, 0.0, 0.6]);
+        let mut line = |text: &str, y: f32, color| {
+            let px = self.font.fit(text, size.x - 24.0, 14.0);
+            let x = ((size.x - self.font.width(text, px)) * 0.5).round();
+            pen.shaded(&self.font, text, foot + Vec2::new(x, y), 1.0, px, color);
+        };
+        line(data::text("tomorrow"), 10.0, [1., 0.78, 0.32, 1.]);
+        for (i, text) in lines.iter().enumerate() {
+            line(text, 32.0 + i as f32 * 20.0, WHITE);
         }
     }
 
@@ -4029,8 +4069,10 @@ impl Ui {
         let losing = self.losing.as_ref().map(|&(slot, ..)| (0, slot as u32));
         losing
             .or_else(|| self.dyeing.as_ref().map(|&(slot, _)| (4, slot as u32)))
+            .or_else(|| self.buying.map(|(item, _)| (5, item)))
             .or_else(|| self.marry_requests.first().map(|r| (1, r.0)))
             .or_else(|| self.trade_requests.first().map(|r| (2, r.0)))
+            .or_else(|| self.guild_requests.first().map(|r| (6, r.0)))
             .or_else(|| self.team_requests.first().map(|r| (3, r.id)))
     }
 
@@ -4699,6 +4741,10 @@ impl Ui {
                 self.refuse("team_none");
                 return false;
             }
+            None if self.outgoing_channel() == Channel::Guild && self.pm.guild.is_none() => {
+                self.refuse("guild_none");
+                return false;
+            }
             None => (self.outgoing_channel(), String::new(), body.to_string(), 0),
         };
         self.chat_back = 0;
@@ -5339,16 +5385,28 @@ impl Ui {
         self.shop.as_ref()?.items.get(i).copied()
     }
 
+    /// What the shop sells under the mouse, unless something is dragged there.
+    fn hovered_goods(&self) -> Option<u32> {
+        self.shop.as_ref().filter(|_| !self.dragging())?;
+        self.shop_item(self.hit(self.mouse)?)
+    }
+
+    fn affords(&self, item: u32) -> bool {
+        (data::get().item(item))
+            .is_some_and(|i| self.honor >= i.honor && (i.honor > 0 || self.silver >= i.price))
+    }
+
+    /// The garment or weapon look under the mouse in a shop, to see on the hero of `body`.
+    pub fn tried_look(&self, body: u32) -> Option<(Gear, u32)> {
+        let asked = self.buying.map(|(item, _)| item);
+        let id = asked.or_else(|| self.hovered_goods())?;
+        (is_look(id) && rules::gear::cut_for(id, body)).then_some((Gear::of(id)?, id))
+    }
+
     /// A dye awaiting confirmation takes precedence over what the mouse passes over.
     pub fn tried_hair(&self, hair: u32) -> Option<u32> {
         let hair = rules::hero::Look::resolved_hair(hair);
-        let dye = self.dyeing.map(|(_, stack)| stack.id).or_else(|| {
-            self.shop.as_ref()?;
-            if self.dragging() {
-                return None;
-            }
-            self.shop_item(self.hit(self.mouse)?)
-        });
+        let dye = (self.dyeing.map(|(_, stack)| stack.id)).or_else(|| self.hovered_goods());
         if let Some(color) = dye.and_then(rules::hero::Look::dye_color) {
             return Some(color * 100 + hair % 100);
         }
@@ -5544,6 +5602,18 @@ impl Ui {
         }
     }
 
+    pub fn guild_request(&mut self, from: u32, name: String, guild: String) {
+        if !self.pm.is_blacklisted(&name) {
+            self.guild_request_gone(from);
+            self.guild_requests.push((from, name, guild));
+            self.calls = self.calls.or(Some(UserAttentionType::Informational));
+        }
+    }
+
+    pub fn guild_request_gone(&mut self, from: u32) {
+        self.guild_requests.retain(|&(id, ..)| id != from);
+    }
+
     pub fn trade_request_gone(&mut self, from: u32) {
         self.trade_requests.retain(|&(id, _)| id != from);
     }
@@ -5683,6 +5753,7 @@ impl Ui {
         });
         self.dyeing
             .take_if(|(slot, stack)| self.inv.bag[*slot] != Some(*stack));
+        self.buying.take_if(|(_, npc)| Some(*npc) != shop);
         let asked = if let Some((_, stack, shop)) = &self.losing {
             let ask = match shop {
                 Some(_) => "ask_sell",
@@ -5692,10 +5763,16 @@ impl Ui {
             Some((stack_name(*stack), ask))
         } else if let Some((_, stack)) = &self.dyeing {
             Some((stack_name(*stack), "ask_dye"))
+        } else if let Some((item, _)) = self.buying {
+            let honor = data::get().item(item).is_some_and(|i| i.honor > 0);
+            let ask = if honor { "ask_buy_honor" } else { "ask_buy" };
+            Some((stack_name(Stack::new(item, 1)), ask))
         } else if let Some((_, name)) = self.marry_requests.first() {
             Some((name.clone(), "marry_request"))
         } else if let Some((_, name)) = self.trade_requests.first() {
             Some((name.clone(), "trade_request"))
+        } else if let Some((_, name, _)) = self.guild_requests.first() {
+            Some((name.clone(), "guild_ask"))
         } else {
             let request = self.team_requests.first();
             request.map(|r| {
@@ -5710,7 +5787,13 @@ impl Ui {
             })
         };
         if let Some((name, key)) = asked {
-            self.ask(pen, &name, data::text(key));
+            let cost = self.buying.and_then(|(item, _)| data::get().item(item));
+            let of = match (cost, self.guild_requests.first()) {
+                (Some(item), _) => data::number(item.honor.max(item.price)),
+                (None, Some((_, _, guild))) => guild.clone(),
+                _ => String::new(),
+            };
+            self.ask(pen, &name, &data::text(key).replace("%s", &of));
         }
     }
 
@@ -7288,8 +7371,20 @@ impl Ui {
         } else if let Some(item) = self.quest_item_under_mouse() {
             ([item, 1, 0].into(), None)
         } else if let Some(item) = shop_item {
-            let stack = [item.id, item.stack, 0].into();
-            (stack, (item.price > 0).then(|| price(item.price)))
+            let stack = Stack {
+                bound: item.honor > 0,
+                ..Stack::new(item.id, item.stack)
+            };
+            let honor = || {
+                let color = if self.honor >= item.honor { MSG_BODY } else { RED };
+                let line = data::text("tip_honor").replacen("%s", &data::number(self.honor), 1);
+                (line.replacen("%s", &data::number(item.honor), 1), color)
+            };
+            let cost = match item.honor {
+                0 => (item.price > 0).then(|| price(item.price)),
+                _ => Some(honor()),
+            };
+            (stack, cost)
         } else {
             let Some(spot) = self.spot_at(self.mouse) else {
                 return;
@@ -7428,6 +7523,10 @@ impl Ui {
                 "tip_vigor",
                 format!("+{}", rules::gear::crop_extra_vigor(id)),
             );
+        }
+        if let Some((_, needed)) = rules::forge::next_grade(id).filter(|_| stack.progress > 0) {
+            let meteors = format!("{} / {needed}", stack.progress);
+            lines.push((says("tip_meteors", &meteors), WHITE, 0));
         }
         if stack.bless > 0 {
             let cut = data::percent(stack.bless);
@@ -7896,12 +7995,12 @@ impl Ui {
         };
         // What is bought next must not be sold by the click that takes it.
         shop.selling = false;
-        let item = shop.items.get(idx);
-        let buy = item.map(|&item| ShopAct::Buy {
-            npc: shop.npc,
-            item,
-        });
-        self.shop_acts.extend(buy);
+        let (npc, item) = (shop.npc, shop.items.get(idx).copied());
+        match item {
+            // Days of silver or weeks of honor: not by a slip of the hand.
+            Some(item) if is_look(item) && self.affords(item) => self.buying = Some((item, npc)),
+            _ => (self.shop_acts).extend(item.map(|item| ShopAct::Buy { npc, item })),
+        }
         item.is_some()
     }
 
@@ -8164,12 +8263,19 @@ impl Ui {
                     if yes {
                         self.item_acts.push(ItemAct::Use(Spot::Bag(slot)));
                     }
+                } else if let Some((item, npc)) = self.buying.take() {
+                    if yes {
+                        self.shop_acts.push(ShopAct::Buy { npc, item });
+                    }
                 } else if !self.marry_requests.is_empty() {
                     let (id, _) = self.marry_requests.remove(0);
                     self.marry_acts.push((id, yes));
                 } else if !self.trade_requests.is_empty() {
                     let (id, _) = self.trade_requests.remove(0);
                     self.trade_acts.push(TradeAct::Reply(id, yes));
+                } else if !self.guild_requests.is_empty() {
+                    let (from, ..) = self.guild_requests.remove(0);
+                    (self.guild_acts).push(net::GuildAct::Answer { from, accept: yes });
                 } else if !self.team_requests.is_empty() {
                     let id = self.team_requests.remove(0).id;
                     self.team_acts.push(match yes {
@@ -8185,6 +8291,7 @@ impl Ui {
                 }
                 self.shop_bag = false;
             }
+            view::INVITE_KEY => self.invite_viewed(),
             "145-1094" => self.chat_menu = !self.chat_menu,
             "579-4167" => return Hit::ToggleRun,
             "357-1198" => {
@@ -8228,7 +8335,7 @@ impl Ui {
                 self.quest = false;
                 self.arena.show(net::ArenaMode::Solo);
             }
-            "quest-hunt" | "quest-tower" | "quest-thieves" => {
+            "quest-hunt" | "quest-tower" | "quest-thieves" | "quest-forge" | "quest-lesson" => {
                 return self.day_goal(key).map_or(Hit::Handled, Hit::Travel);
             }
             "quest-go" => return self.quest_goal().map_or(Hit::Handled, Hit::Travel),

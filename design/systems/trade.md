@@ -16,11 +16,13 @@
 
 **Broadcasts** cost 10,000 silver, 30,000 for the top, one each minute.
 
+**Nobody passes for the team.** A new hero or guild cannot be called GMAli, AliGM, Adm1n or OyunYöneticisi, nor by the name of a keeper like RüzgarUsta. A trade, as Berber or Demirci, is a name like others. "I am from the team, give me your sword" is the oldest trick in this kind of game. Accounts with the role of a moderator or higher may have such names.
+
 ## Want
 
 Trade stays free. We limit what a hero can take in, not what may be sold: see "Trade" in `game.md`.
 
 ## Weak
 
-- Little is worth trading: shops sell all gear, and monsters drop almost only meteors, which nearly nothing uses.
-- Silver has no end once a hero has its gear. Houses and looks could take it.
+- Little is worth trading: shops sell all gear, and monsters drop almost only meteors. Every hero from level 50 can use one a day at the forge, and finds one in two days. The CaravanTrader's garments are gone the next day, so they may be.
+- Silver has no end once a hero has its gear, but for looks: all 176 from the CaravanTrader cost 24 million, 80 days of all that a hero of level 100 earns. Houses could take more.

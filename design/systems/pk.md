@@ -20,12 +20,21 @@ Twin City and some other places are peaceful: nobody can be hurt there. The aren
 
 **Pulling the plug** saves nobody. A hero whose player goes stays in the world while its name is blue, and for 10 seconds after a blow between it and another hero or a guard.
 
-**Death costs the dead nothing.**
+**Death by another hero costs silver**, from level 40, in the open world.
+
+| Name of the dead | Drops of the silver it carries | And from its bag |
+|---|---|---|
+| White | 10% | nothing |
+| Blue | 20% | nothing |
+| Red | 20% | one unbound thing that is not worn |
+| Black | 30% | the same |
+
+It lies where the hero fell. For 20 seconds only the killer may pick it up, then anyone. Gear and looks, what is bound and what lies in the warehouse is safe. Who lost something loses nothing more for 10 minutes, so nobody is emptied at the place where it revives. A monster or a guard takes nothing, nor does a death in the arena, a room or the jail.
 
 ## Want
 
-Danger on the road is part of what people remember. A killed hero may lose unbound things from its bag, never bound gear, and a red name loses more. Not designed yet.
+Danger on the road is part of what people remember. A long road with a full purse should make one's heart beat, and a warehouse on the way should be a relief. But who dies must never lose what took weeks: gear stays.
 
 ## Weak
 
-A killer gets nothing, and the dead lose nothing. So it is only a nuisance now.
+- The shares were chosen, not measured: nobody has yet been robbed by a person. If the strong live from the weak, lower the 10% before anything else.

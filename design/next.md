@@ -4,6 +4,9 @@ Best first. Take the first that nobody has a branch for, or do better: see "Iter
 
 ## For the owner
 
+- Look at the new people and their goods with the real art: the CaravanTrader (market, 195 180), ArtisanWind (market, 259 227), the GuildDirector (Twin City, 284 271), the arena's 13 looks, and the smith's and Quest windows. Agents saw them with grey stand-ins only.
+- Found a guild with a friend. Is it easy to find how to invite? And is 10% of the silver you carry a fair price for being killed?
+- When the game is published, look once for heroes that have a name like the team's already: they keep it.
 - Play the thief in Tiger Cave a few times (the Mount Officer in Phoenix Castle leads there). Is it fun? Only a person can say, and the two other caves wait for it.
 - Climb the first ten floors of the tower (TowerKeeper, in the middle of Twin City, from level 40). Would you come back tomorrow for three more? Where did it bore you?
 - At the next release, push the assets and tick the pack: Pray's green ring (`halo_mu_cyc/3.dds`) is new in it.
@@ -33,7 +36,7 @@ The trojan is twice as quick in a camp as the archer and three times as quick as
 
 ## 4. What the shops sell (creative) [shops]
 
-`systems/shops.md` has the page, and gear has its prices. Left: what is weak there. Look at potions and a keeper whose goods are worth a look every day.
+`systems/shops.md` has the page, and gear has its prices. The CaravanTrader has other looks each day. Left: what is weak there.
 
 ## 5. What a player waits for, and hears (creative) [waits-sounds]
 
@@ -43,15 +46,9 @@ Arrivals are short and effects have one ceiling (`systems/sounds.md`). Left:
 - The music: its recordings differ by 20 decibels in their first seconds. Measure whole pieces before you change them, for some begin softly on purpose.
 - Which few moments deserve to be louder than all others?
 
-## 6. The day, a second look (creative) [day]
+## 6. The first evenings' tomorrow (creative) [day]
 
-The Quest window shows what is left and what comes tomorrow (`game.md`). Left:
-
-- Who never opens it sees none of it. Would a player want it once, for example in the question that asks before leaving the game?
-- The arena row counts solo wins only, but a team's wins earn honor too.
-- "Go" for the thieves leads to the Mount Officer even from inside the cave.
-- Nothing marks the moment a day's work is done. A small one, without a reward, may be enough.
-- Below level 40 only hunting and the thieves are open. What does a hero of level 20 look forward to tomorrow?
+By the kills that each level takes, at 35 a minute, the first evening of 40 minutes ends near level 24, the second near 33, the third at 40, the fourth near 47. The question before leaving names the next monster, rank and what opens next. The second evening has a new land and the thieves, and then tower and arena begin at 40, the smith at 50, the subclasses at 70. Nobody has played these evenings: does a hero of 27 catch the thief?
 
 ## 7. The right numbers (mechanical, judged by a creative one) [numbers]
 
@@ -67,7 +64,7 @@ Every class was played against 14 bosses and 2 kings of its level, alone (`syste
 
 ## 8. Pages before work (creative) [pages-TOPIC]
 
-Each needs its page thought through before anybody builds: the daily tasks that give study points (`systems/hero.md`), the forge and what a meteor does (`systems/gear.md`), the arena's shop (`systems/arena.md`), what death costs (`systems/pk.md`), guilds and houses (`systems/friends.md`).
+Each needs its page thought through before anybody builds: houses, for a hero and for a guild (`systems/friends.md`).
 
 ## Looked at [look-ROW]
 
@@ -75,8 +72,8 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 
 | What | Last |
 |---|---|
-| Website, account, first login | 2026-12-29, rankings; the first login itself not |
-| Making and choosing a hero | 2026-12-27 |
+| Website, account, first login | 2026-12-29, guilds and rankings; the first login itself not |
+| Making and choosing a hero | 2026-12-29, names only |
 | The first minute | 2026-12-28, empty skill slots |
 | Levels 5 to 15, and the first promotion | 2026-12-28 |
 | Twin City and its keepers | 2026-12-28 |
@@ -85,24 +82,25 @@ So that the loop comes to everything. When nothing above waits, take the oldest 
 | Desert City and Mystic Castle | 2026-12-28 |
 | Bird Island | 2026-12-28, storekeeper stock |
 | Face-to-face trade requests | 2026-12-28 |
-| The market and booths | 2026-12-28 |
-| Shops and prices | 2026-12-28, gear levels |
-| Gear, its numbers and shops | 2026-12-28 |
-| Looks and garments | 2026-12-28, dye previews |
+| The market and booths | 2026-12-29, the trader, booths by random orders |
+| Shops and prices | 2026-12-29, potions and the trader |
+| Gear, its numbers and shops | 2026-12-29, the forge |
+| Looks and garments | 2026-12-29, the trader and the arena's looks |
 | Each class alone, hunting | 2026-12-28 |
 | Each class against each | 2026-12-28, by scripts that stand still |
-| The tree and subclasses | 2026-12-28, skill shortcuts |
+| The tree and subclasses | 2026-12-29, lessons |
 | Monsters, kings and bosses | 2026-12-28 |
-| Death, PK, guards and jail | 2026-12-28 |
-| The arena | 2026-12-28 |
+| Death, PK, guards and jail | 2026-12-29, what death costs |
+| The arena | 2026-12-29, honor and its shop |
 | Team invitations | 2026-12-28 |
-| Marriage | 2026-12-28 |
+| Guilds | 2026-12-29, by scripts |
+| Marriage | 2026-12-29, divorce with an open booth |
 | Team hunting, gifts, nobility | 2026-12-28 |
 | Steeds | 2026-12-28 |
 | Windows, buttons and keys | 2026-12-28, skill bindings and shop wheel |
 | Arrivals and effects | 2026-12-28, arrivals only |
 | Sounds and music | 2026-12-28, loudness of effects |
 | Words, in English and Turkish | 2026-12-28, open shop tabs |
-| Quests, and what to do tomorrow | 2026-12-29, the day in the Quest window |
-| What a bot or a cheat could do | 2026-12-28 |
+| Quests, and what to do tomorrow | 2026-12-29, the goodbye and the first evenings |
+| What a bot or a cheat could do | 2026-12-29, random orders in towns and at booths |
 | Speed, on an old computer | 2026-12-28, skill row scans only |

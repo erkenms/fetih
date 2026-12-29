@@ -768,6 +768,8 @@ struct Game {
     shake_blur: f32,
     /// The hair the hero tries on, a style of the barber's or a dye.
     tried_hair: Option<u32>,
+    /// What a shop sells to be seen in, as it tries that on.
+    tried_look: Option<(Gear, u32)>,
     /// How far the world has paled for the dead hero, and when that was so.
     pale: (f32, f64),
     /// Standalone one-shot hit effects (e.g. `hitstar`, `sou_swo_stb`, `RapidReplace`).
@@ -1038,10 +1040,13 @@ impl Game {
         hero.subclasses = saved.subclasses.clone();
         hero.tree = saved.tree.clone();
         hero.tower = saved.tower;
+        hero.forge = saved.forge;
+        hero.lessons = saved.lessons;
         hero.body = saved.body;
         hero.face = saved.face;
         hero.hair = saved.hair;
         hero.spouse = saved.spouse.clone();
+        hero.guild = saved.guild.clone();
         let stats = hero.stats(ui.worn_items());
         hero.name = saved.name.clone();
         hero.exp = saved.exp;
@@ -1145,6 +1150,7 @@ impl Game {
             shake: 0.0,
             shake_blur: 0.0,
             tried_hair: None,
+            tried_look: None,
             pale: (0.0, 0.0),
             hit_fx: Vec::new(),
             trip: None,
@@ -1727,7 +1733,8 @@ impl Game {
         self.pvp()
             && rules::pk::may_attack(
                 self.hero.pk_mode,
-                self.ui.teammate(peer.id),
+                self.ui.teammate(peer.id)
+                    || self.hero.guild.is_some() && self.hero.guild == peer.hero.guild,
                 peer.hero.infamy,
             )
     }
@@ -1879,8 +1886,12 @@ impl Game {
     }
 
     fn hero_look(&self) -> Look {
+        let mut inv = self.ui.inv;
+        if let Some((gear, id)) = self.tried_look {
+            inv.worn[gear as usize] = Some(Stack::new(id, 1));
+        }
         let mut look = rules::hero::effective_look(
-            &self.ui.inv,
+            &inv,
             self.hero.body,
             self.hero.hair,
             self.hero.ghost,
@@ -3695,8 +3706,9 @@ impl Game {
         }
         self.editor_tick(now);
         let hair = (self.ui.tried_hair(self.hero.hair)).filter(|_| !self.hero.dead());
-        if hair != self.tried_hair {
-            self.tried_hair = hair;
+        let look = (self.ui.tried_look(self.hero.body)).filter(|_| !self.hero.dead());
+        if (hair, look) != (self.tried_hair, self.tried_look) {
+            (self.tried_hair, self.tried_look) = (hair, look);
             self.refresh_model();
         }
         self.hero_numbers.retain(|n| !n.done(now));
@@ -6074,6 +6086,12 @@ impl Game {
                     .flower_mark(gfx, ui_frame, name, mark, top, left, dpi, now);
             }
             role_name(gfx, ui_frame, name, colors, top);
+            if let Some(guild) = &hero.guild {
+                let over = top - Vec2::Y * snap((text::PX + 2.0) * dpi);
+                let first = self.online.guild_of_week.as_ref() == Some(guild);
+                let color = if first { 0xffffd24a } else { 0xffa8e0b8 };
+                role_name(gfx, ui_frame, guild, [color, 0xff000000], over);
+            }
         };
         // Names are always on by default (like `CPlayer::s_bShowName`); reserve clear space for
         // the player's own bar+name and the hovered target's pair so crowded packs don't merge them.
@@ -6083,6 +6101,10 @@ impl Game {
             let hero_head = to_screen(self.hero.bubble_world_pos());
             let hero_box = on_screen(hero_head).then(|| {
                 let mut r = name_box(&self.hero.name, name_top(hero_head));
+                if let Some(guild) = &self.hero.guild {
+                    let over = Vec2::Y * snap((text::PX + 2.0) * dpi);
+                    r = join(r, name_box(guild, name_top(hero_head) - over));
+                }
                 if !self.hero.dead() {
                     let at = hung(hero_head);
                     let extra = if vigor_shown > 0.0 {
@@ -9610,6 +9632,9 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             gift_day: 0,
             tower: Default::default(),
             tower_at: 0,
+            forge: Default::default(),
+            lessons: Default::default(),
+            honor_spent: 0,
             market_from: None,
             bank: Default::default(),
             name: "Hero".into(),
@@ -9617,6 +9642,7 @@ fn test_server(then: Vec<net::Down>, close: bool) -> String {
             profession: 100,
             body: 3,
             spouse: None,
+            guild: None,
             level: 1,
             exp: 0,
             map: data::get().home().map,

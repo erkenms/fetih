@@ -83,6 +83,12 @@ pub(crate) struct PathUi {
     anywhere: bool,
 }
 
+impl PathUi {
+    pub(super) fn here(&self) -> Option<MapId> {
+        self.here
+    }
+}
+
 /// The maps portals lead to from `from`, nearest first, and the map each way goes to first.
 pub(crate) fn reachable(from: MapId) -> Vec<(MapId, MapId)> {
     let mut found: Vec<(MapId, MapId)> = Vec::new();

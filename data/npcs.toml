@@ -9,14 +9,15 @@
 # - `breeds`, breeds steeds;
 # - `matchmaker`, marries eligible couples;
 # - `love_stone`, marries eligible couples and divorces for 3 Meteors;
-# - `sells`, a stock in shops.toml (a shop has no face);
+# - `sells`, a stock in shops.toml (a shop has no face), all of it or `daily` things each day;
 # - `guides`, tells heroes what to hunt and leads them there;
 # - `saddles`, gives a steed for a saddle and leads heroes to the thieves;
 # - `tower`, takes heroes into the tower (tower.toml);
 # - `promotes`, the class whose heroes it raises in rank (`promotions.toml`);
 # - or takes heroes away: talking shows its `text` and a choice per destination, each for
 #   `fare` silver, and `leave` to say no; with `pk_below`, only for heroes with fewer PK points.
-#   What is said is named by its key in `text.toml`.
+#   What is said is named by its key in `text.toml`. It may also give a stock of shops.toml for
+#   arena honor (`honors`).
 # The game master panel's NPC tab moves and changes them here.
 
 [twin_city_conductor]
@@ -115,6 +116,7 @@ destinations = [
     { text = "arena_enter", map = "arena", at = [51, 71] },
 ]
 leave = "passing_by"
+honors = "honors"
 
 [arena_doorman]
 look = 26
@@ -127,6 +129,7 @@ destinations = [
     { text = "to_twin_city", map = "twin_city", at = [328, 194] },
 ]
 leave = "arena_remain"
+honors = "honors"
 
 [twin_city_captain]
 look = 174
@@ -497,6 +500,28 @@ map = "market"
 at = [190, 180]
 dir = 0
 sells = "florist"
+
+[caravan_trader]
+look = 993
+map = "market"
+at = [195, 180]
+dir = 0
+sells = "caravan"
+daily = 8
+
+[guild_director]
+look = 918
+map = "twin_city"
+at = [284, 271]
+dir = 0
+guilds = true
+
+[artisan_wind]
+look = 24
+map = "market"
+at = [259, 227]
+dir = 0
+forges = true
 
 [love_stone]
 look = 160

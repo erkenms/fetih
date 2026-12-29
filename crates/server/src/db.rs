@@ -7,6 +7,7 @@ use std::fmt::Display;
 use std::path::Path;
 
 use crate::world::arena::{Face, Record};
+use rules::guild::Kills;
 
 /// Heroes an account may have.
 const HEROES: usize = 3;
@@ -82,6 +83,76 @@ impl Db {
             params![to, hero.name, what.kind.key(), day, what.count],
         )?;
         tx.commit()?;
+        Ok(())
+    }
+
+    /// Everyone in a guild, with its name, those longest in it first.
+    pub fn guilds(&self) -> Result<Vec<(String, net::GuildMember)>> {
+        self.rows(
+            "SELECT guild, name, level, body, face FROM guild_member JOIN hero ON hero = name
+             ORDER BY place",
+            [],
+            |r| {
+                let member = net::GuildMember {
+                    name: r.get(1)?,
+                    level: r.get(2)?,
+                    body: r.get(3)?,
+                    face: r.get(4)?,
+                    online: false,
+                };
+                Ok((r.get(0)?, member))
+            },
+        )
+    }
+
+    pub fn guild_kills(&self) -> Result<Vec<(String, Kills)>> {
+        self.rows(
+            "SELECT hero, week, kills, kills_before FROM guild_member",
+            [],
+            |r| {
+                let (week, now, before) = (r.get(1)?, r.get(2)?, r.get(3)?);
+                Ok((r.get(0)?, Kills { week, now, before }))
+            },
+        )
+    }
+
+    pub fn guild_of_week(&self, week: i64) -> Result<Option<String>> {
+        let sql = "SELECT guild FROM guild_of_week WHERE week = ?1";
+        Ok(self.0.query_row(sql, [week], |r| r.get(0)).optional()?)
+    }
+
+    pub fn crown_guild(&self, week: i64, guild: Option<&str>) -> Result<()> {
+        match guild {
+            Some(guild) => self.0.execute(
+                "INSERT OR REPLACE INTO guild_of_week VALUES (?1, ?2)",
+                params![week, guild],
+            )?,
+            None => (self.0).execute("DELETE FROM guild_of_week WHERE week = ?1", [week])?,
+        };
+        Ok(())
+    }
+
+    pub fn save_guild_kills(&mut self, kills: &[(&str, Kills)]) -> Result<()> {
+        let tx = self.0.transaction()?;
+        for (hero, Kills { week, now, before }) in kills {
+            tx.execute(
+                "UPDATE guild_member SET week = ?, kills = ?, kills_before = ? WHERE hero = ?",
+                params![week, now, before, hero],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn join_guild(&self, hero: &str, guild: &str) -> Result<()> {
+        let sql = "INSERT INTO guild_member (hero, guild) VALUES (?1, ?2)";
+        self.0.execute(sql, [hero, guild])?;
+        Ok(())
+    }
+
+    pub fn leave_guild(&self, hero: &str) -> Result<()> {
+        let sql = "DELETE FROM guild_member WHERE hero = ?1";
+        self.0.execute(sql, [hero])?;
         Ok(())
     }
 
@@ -299,6 +370,7 @@ impl Db {
                 "DELETE FROM present WHERE sender = ?1 OR receiver = ?1",
                 "DELETE FROM item WHERE hero = ?1",
                 "DELETE FROM arena WHERE hero = ?1",
+                "DELETE FROM guild_member WHERE hero = ?1",
                 "UPDATE hero SET spouse = '' WHERE spouse = ?1",
                 "DELETE FROM hero WHERE name = ?1",
             ] {
@@ -387,6 +459,9 @@ impl Db {
         if !(2..=15).contains(&name.chars().count()) || !name.chars().all(net::in_name) {
             return Ok(Err("name_rules".into()));
         }
+        if crate::names::poses(name) && self.role(account)? < net::Role::Moderator {
+            return Ok(Err("name_reserved".into()));
+        }
         if !(1..=4).contains(&body) {
             bail!("no body {body}");
         }
@@ -466,7 +541,8 @@ impl Db {
                 "SELECT name, profession, level, exp, map, x, y, hp, mp, silver, died_at, shackled_until, protected_until,
                     (SELECT role FROM account WHERE id = hero.account), skills, pk_points, pk_mode, alt_on,
                     subclasses, study, (SELECT bank FROM account WHERE id = hero.account), body, tree, donated, face, hair, spouse, last_booth, gift_day, market_from,
-                    tower, tower_left, tower_day, tower_at
+                    tower, tower_left, tower_day, tower_at, honor_spent,
+                    forge_left, forge_day, lessons_left, lessons_day
                  FROM hero WHERE name = ?1",
                 [name],
                 |r| {
@@ -483,6 +559,7 @@ impl Db {
                         body: r.get(21)?,
                         face: r.get(24)?,
                         hair: r.get(25)?,
+                        guild: None,
                         spouse: {
                             let s: String = r.get(26)?;
                             (!s.is_empty()).then_some(s)
@@ -502,6 +579,15 @@ impl Db {
                             day: r.get(32)?,
                         },
                         tower_at: r.get(33)?,
+                        honor_spent: r.get(34)?,
+                        forge: net::Daily {
+                            left: r.get(35)?,
+                            day: r.get(36)?,
+                        },
+                        lessons: net::Daily {
+                            left: r.get(37)?,
+                            day: r.get(38)?,
+                        },
                         market_from: net::MapId::by_key(&r.get::<_, String>(29)?),
                         died_at: r.get(10)?,
                         shackled_until: r.get(11)?,
@@ -651,7 +737,8 @@ impl Db {
                 died_at = ?10, shackled_until = ?26, protected_until = ?11, profession = ?12, skills = ?13,
                 pk_points = ?14, pk_mode = ?15, alt_on = ?16, subclasses = ?17,
                 study = ?18, tree = ?19, donated = ?20, face = ?21, hair = ?22, spouse = ?23, last_booth = ?24, gift_day = ?25, market_from = ?27,
-                tower = ?28, tower_left = ?29, tower_day = ?30, tower_at = ?31 WHERE name = ?1",
+                tower = ?28, tower_left = ?29, tower_day = ?30, tower_at = ?31, honor_spent = ?32,
+                forge_left = ?33, forge_day = ?34, lessons_left = ?35, lessons_day = ?36 WHERE name = ?1",
         )?;
         update.execute(params![
             hero.name,
@@ -684,7 +771,12 @@ impl Db {
             hero.tower.won,
             hero.tower.left,
             hero.tower.day,
-            hero.tower_at
+            hero.tower_at,
+            hero.honor_spent,
+            hero.forge.left,
+            hero.forge.day,
+            hero.lessons.left,
+            hero.lessons.day
         ])?;
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {

@@ -18,6 +18,15 @@
 
 **Armor at level 1** (defense / magic defense): warrior, trojan and pirate 12 / 5-6, monk 11 / 6, ninja 10 / 5, archer 8 / 6, taoist 6 / 7 with 6 magic attack.
 
+**The forge.** ArtisanWind stands in the market, where he stood twenty years ago, and works on what a hero wears.
+
+| He takes | Gives | How often |
+|---|---|---|
+| Meteors: 1, then 2, 3 and 4 | The next grade, up to super | One meteor a day from level 50; three wait |
+| Silver: an eighth of the new piece's price for each level, at most all of it | The highest of its kind that the hero may wear, with its grade, blessing and meteors | Always |
+
+It never fails. The piece is bound from the first touch. A set of seven takes 70 meteors, so 70 days for who buys them, and near 140 for who finds 1 in 600 kills. Gear above level 121 comes only from here. The Quest window counts the meteors, and a piece's tip shows those already in it.
+
 **Blessing** takes a percent off all blows: 1, 3, 5 or 7 for each piece, for 14 Super Tortoise Gems in all.
 
 **Two sets.** A hero can carry a second set and change to it in a fight.
@@ -26,9 +35,12 @@
 
 ## Want
 
-Better gear is a long road with a step nearly every day: the forge in `game.md`. An upgrade binds the piece. A hero can use only so many meteors a day.
+Better gear is a long road with a step nearly every day, and a piece one has worn for a year has a history. No luck in it: a step that can fail is a day that can be lost.
 
 ## Weak
 
-- There is no way to raise a grade or a level, so nothing to do with gear but buy it.
-- I found no source for dragon balls or Super Tortoise Gems, and only one use for a meteor besides divorce: the promotion at level 100.
+- The first meteor makes a piece 5% better and the tenth makes it 20%: the tenth takes four days and feels like the first.
+- Who raises a piece at every level from 121 to 140 pays 2.4 times what one pays who waits till the end, and nothing says so.
+- After super there is no next step. That is 70 days away at the least.
+- Who only hunts finds a meteor every second day, so half of the days have no step unless they buy one.
+- I found no source for dragon balls or Super Tortoise Gems.

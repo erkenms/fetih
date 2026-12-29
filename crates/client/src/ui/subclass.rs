@@ -6,6 +6,7 @@ use net::{SubclassAct, Subclasses};
 use super::arena::{CARD_EDGE, GOLD, SMALL};
 use super::path::{Goal, Spot};
 use super::{LINE, MSG_BODY, Ui, WHITE};
+use crate::hero::Hero;
 use crate::kit::{Look, Pen};
 
 const PX: f32 = 13.0;
@@ -63,7 +64,7 @@ impl Ui {
             .quad(path, at, size, [from.x, from.y, to.x, to.y], tint);
     }
 
-    pub(super) fn subclass_window(&mut self, pen: &mut Pen) {
+    pub(super) fn subclass_window(&mut self, pen: &mut Pen, hero: &Hero) {
         if !self.subclass {
             return;
         }
@@ -80,7 +81,7 @@ impl Ui {
         Self::art(pen, "study", badge, Vec2::splat(24.0));
         let study_at = badge + Vec2::new(30.0, 5.0);
         pen.text(&self.font, &study, study_at, PX, MSG_BODY);
-        let budget = self.study_budget();
+        let budget = super::quest::lesson(hero).unwrap_or_default();
         let room = (PANEL.1.x - (32.0 + self.font.width(&study, PX) + 16.0)).max(80.0);
         let px = self.font.fit(&budget, room, PX);
         let budget_x = at.x + PANEL.0.x + PANEL.1.x - self.font.width(&budget, px);
@@ -137,16 +138,6 @@ impl Ui {
         self.raise_ask(pen);
     }
 
-    fn study_budget(&self) -> String {
-        let cap = rules::hero::MAX_LEVEL.to_string();
-        let left = Subclasses::study_left(self.level);
-        if left > 0 {
-            line("join_left", &[&cap, &data::number(left)])
-        } else {
-            line("join_cap", &[&cap])
-        }
-    }
-
     /// `msgbox.ini`'s `Default452` box, centred on the window, asking to spend the points.
     fn raise_ask(&mut self, pen: &mut Pen) {
         let Some(sub) = self.subclass_ask.and_then(|i| subclasses().get(i)) else {
@@ -155,7 +146,6 @@ impl Ui {
         let Some((cost, joined)) = self.raise_cost(sub).zip(self.subclasses.get(&sub.key)) else {
             return;
         };
-        let budget = self.study_budget();
         let ask = line(
             "subclass_raise_ask",
             &[
@@ -163,7 +153,6 @@ impl Ui {
                 &(joined.level + 1).to_string(),
                 &data::number(cost),
                 &data::number(self.subclasses.study),
-                &budget,
             ],
         );
         self.confirm(pen, "0-594", &ask, ["452-ok", "452-cancel"]);
