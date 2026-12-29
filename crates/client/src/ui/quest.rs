@@ -273,7 +273,7 @@ impl Ui {
 
     /// What `hero` can look forward to when the player leaves the game.
     pub(super) fn tomorrow(&self, hero: &Hero) -> Vec<String> {
-        use rules::{hunt, lesson, tower};
+        use rules::{forge, hunt, lesson, saddle, tower};
         let number = |key, n: u32| data::text(key).replace("%s", &data::number(n));
         let ranks = &data::get().promotions.ranks;
         let next = ranks.iter().find(|rank| rank.level > hero.level);
@@ -288,6 +288,8 @@ impl Ui {
         let mut lines = Vec::new();
         if hero.level < hunt::FROM_LEVEL {
             lines.extend(land);
+            let thieves = (self.thieves + saddle::DAILY).min(saddle::MOST);
+            lines.push(number("tomorrow_thieves", thieves));
             lines.extend(next.map(|rank| number("tomorrow_rank", rank.level)));
             lines.push(number("tomorrow_opens", tower::FROM_LEVEL));
             return lines;
@@ -305,7 +307,9 @@ impl Ui {
             let line = data::text("tomorrow_floors").replacen("%s", &first.to_string(), 1);
             lines.push(line.replacen("%s", &last.to_string(), 1));
         }
-        if hero.level < lesson::FROM_LEVEL {
+        if hero.level < forge::FROM_LEVEL {
+            lines.push(number("tomorrow_forge", forge::FROM_LEVEL));
+        } else if hero.level < lesson::FROM_LEVEL {
             lines.push(number("tomorrow_studies", lesson::FROM_LEVEL));
         } else {
             let lesson = lesson::Lesson::of(hero.lessons.day + 1);

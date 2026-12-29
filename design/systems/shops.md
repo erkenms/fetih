@@ -36,7 +36,7 @@ A hero has 300 life and 15 more with each level, before gear, tree and steed. Th
 
 The florist has flowers and presents up to 999,000. The stable and its trainer have steeds for 5,000.
 
-**The CaravanTrader** in the market, between the FlowerFairy and the Pharmacist, has 8 garments and weapon looks a day out of 176, and others after midnight in Istanbul. Each comes back after 22 days, always, so a missed one is never lost. The 134 plainer ones cost 100,000 each and the 42 finer ones 250,000: all the silver of a day at level 35, or at 85. They give no power, are not bound, and may be sold on in a booth. Rest the pointer on one to see your hero in it. Once a minute the trader calls out the finest of the day to who stands near and has level 40. A look is asked about before it is bought: it costs days.
+**The CaravanTrader** in the market, between the FlowerFairy and the Pharmacist, has 8 garments and weapon looks a day out of 176, and others after midnight in Istanbul. Each comes back after 22 days, always, so a missed one is never lost. The 134 plainer ones cost 100,000 each and the 42 finer ones 250,000: all the silver of a day at level 35, or at 85. They give no power, are not bound, and may be sold on in a booth. Rest the pointer on one to see your hero in it. Once a minute the trader calls out the finest of the day to who stands near and has level 50. A look is asked about before it is bought: it costs days.
 
 **What gear costs.** One rule for all gear from level 10 on: a share of the silver that five levels of hunting bring just before it.
 

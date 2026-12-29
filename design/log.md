@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: One new thing for each of the first evenings
+
+- Tower, arena and the smith all opened at 40, on the third evening, and a hero has no use for refined gear at 40: it outgrows a piece every five levels. Now the smith waits for level 50, on the fourth evening or the fifth, when Ape City is new too. The three meteors that wait at first are still there.
+- The bandits who stole the saddles can be caught from the first level, and nobody told a young hero. Now the question before leaving names them, so the second evening has a new land and a chase in it, and a steed for whoever wins.
+- After 40 the same window says when meteors begin, and after 50 when the subclasses do.
+- The window was seen at level 24 in both languages. Whether a hero of 27 catches a bandit nobody tried.
+
 ## 2026-12-29: The next land, and the road doubted
 
 - The question before leaving named a rank at 40 and what opens at 40 to a hero of 24, who is two evenings away from it. Now it names the next land first: "From level 27: Phoenix Castle". That is tomorrow. Older heroes see the next land as well, until there is none.
@@ -25,7 +32,7 @@ Newest first: the date, what changed for a player, and why. It tells what was kn
 
 ## 2026-12-29: The trader calls out, and the market sells what heals
 
-- The CaravanTrader's goods are new each day, but who walked past could not know. Now, once a minute, he calls "Only today: MiaoRobe! Come and see." with the finest piece of the day over his head. Below level 40, where nobody can save 100,000 silver, he is silent.
+- The CaravanTrader's goods are new each day, but who walked past could not know. Now, once a minute, he calls "Only today: MiaoRobe! Come and see." with the finest piece of the day over his head. Below level 50, where few can save 100,000 silver, he is silent.
 - The Pharmacist in the market sold the two weakest potions, 70 and 100 life, to heroes with thousands of silver in hand. Now he sells Ginseng, Vanilla and LifePotion.
 - The page said that a LifePotion makes all others needless. That was wrong: a hero of level 50 has some 1,000 life, and Ginseng heals it whole for 360 where the LifePotion costs 1,000. The page has the table now, and no price changed.
 - The call was seen in Turkish, with stand-in art.

@@ -4,7 +4,7 @@ use crate::gear::{Gear, Stack, can_bless, can_equip};
 use crate::hero::Profession;
 
 /// From here on a hero may bring one meteor a day.
-pub const FROM_LEVEL: u32 = 40;
+pub const FROM_LEVEL: u32 = 50;
 
 /// The meteors that make a piece refined, unique, elite and super.
 const METEORS: [u32; 4] = [1, 2, 3, 4];

@@ -22,7 +22,7 @@
 
 | He takes | Gives | How often |
 |---|---|---|
-| Meteors: 1, then 2, 3 and 4 | The next grade, up to super | One meteor a day from level 40; three wait |
+| Meteors: 1, then 2, 3 and 4 | The next grade, up to super | One meteor a day from level 50; three wait |
 | Silver: an eighth of the new piece's price for each level, at most all of it | The highest of its kind that the hero may wear, with its grade, blessing and meteors | Always |
 
 It never fails. The piece is bound from the first touch. A set of seven takes 70 meteors, so 70 days for who buys them, and near 140 for who finds 1 in 600 kills. Gear above level 121 comes only from here. The Quest window counts the meteors, and a piece's tip shows those already in it.

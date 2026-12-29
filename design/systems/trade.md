@@ -22,5 +22,5 @@ Trade stays free. We limit what a hero can take in, not what may be sold: see "T
 
 ## Weak
 
-- Little is worth trading: shops sell all gear, and monsters drop almost only meteors. Every hero from level 40 can use one a day at the forge, and finds one in two days. The CaravanTrader's garments are gone the next day, so they may be.
+- Little is worth trading: shops sell all gear, and monsters drop almost only meteors. Every hero from level 50 can use one a day at the forge, and finds one in two days. The CaravanTrader's garments are gone the next day, so they may be.
 - Silver has no end once a hero has its gear, but for looks: all 176 from the CaravanTrader cost 24 million, 80 days of all that a hero of level 100 earns. Houses could take more.

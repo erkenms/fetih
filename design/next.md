@@ -45,7 +45,7 @@ Arrivals are short and effects have one ceiling (`systems/sounds.md`). Left:
 
 ## 6. The first evenings' tomorrow (creative) [day]
 
-By the kills that each level takes, at 35 a minute, the first evening of 40 minutes ends near level 24, the second near 33, the third at 40, the fourth near 47. The question before leaving names the next land and rank. But tower, arena, forge, guilds and what a robber takes all begin at 40: five new things on one evening, and none on the second. Which of them could come at 30, and which can wait for 50?
+By the kills that each level takes, at 35 a minute, the first evening of 40 minutes ends near level 24, the second near 33, the third at 40, the fourth near 47. The question before leaving names the next land, rank and what opens next. The second evening has a new land and the thieves, and then tower and arena begin at 40, the smith at 50, the subclasses at 70. Nobody has played these evenings: does a hero of 27 catch the thief?
 
 ## 7. The right numbers (mechanical, judged by a creative one) [numbers]
 
