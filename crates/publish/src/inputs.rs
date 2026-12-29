@@ -193,17 +193,21 @@ pub fn pull(store: &Store, root: &Path, names: &[String], force: bool) -> Result
             ensure!(stays_inside(key), "bad name {key:?}");
             let path = dir.join(&key[name.len() + 1..]);
             let mut did = Did::New;
-            if let Ok(data) = std::fs::read(&path) {
-                if data.len() as u64 == held.size && md5(&data) == held.md5 {
-                    tally.add(Did::Same, held.size);
-                    return Ok(());
+            match std::fs::read(&path) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e).with_context(|| path.display().to_string()),
+                Ok(data) => {
+                    if data.len() as u64 == held.size && md5(&data) == held.md5 {
+                        tally.add(Did::Same, held.size);
+                        return Ok(());
+                    }
+                    if !force {
+                        tally.say(&format!("{} differs", path.display()));
+                        tally.add(Did::Kept, held.size);
+                        return Ok(());
+                    }
+                    did = Did::Changed;
                 }
-                if !force {
-                    tally.say(&format!("{} differs", path.display()));
-                    tally.add(Did::Kept, held.size);
-                    return Ok(());
-                }
-                did = Did::Changed;
             }
             let data = store.get(key)?.with_context(|| format!("no {key}"))?;
             ensure!(md5(&data) == held.md5, "{key} came damaged");
