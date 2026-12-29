@@ -430,7 +430,9 @@ impl App {
             }
         }
         window.pre_present_notify();
-        buffer.present().map_err(fail)
+        buffer.present().map_err(fail)?;
+        self.shared.home.alive();
+        Ok(())
     }
 }
 
@@ -477,10 +479,11 @@ impl ApplicationHandler<Told> for App {
     fn window_event(&mut self, el: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => el.exit(),
-            WindowEvent::RedrawRequested => match self.draw() {
-                Ok(()) => self.shared.home.alive(),
-                Err(e) => eprintln!("{e:#}"),
-            },
+            WindowEvent::RedrawRequested => {
+                if let Err(e) = self.draw() {
+                    eprintln!("{e:#}");
+                }
+            }
             WindowEvent::CursorMoved { position, .. } => {
                 let Some((window, _)) = &self.shown else {
                     return;
