@@ -18,7 +18,7 @@ about = "Kılıçla: {range} adımlık bir hattaki tüm düşmanlara %{share} ha
 
 [super_cyclone]
 name = "SüperKasırga"
-about = "{secs} saniye boyunca silahların Çapraz Pala'ya dönüşür: daha hızlı hareket eder ve saldırırsın, vuruşların %{share} hasar verir, ÖlümcülHaç ve AlacakaranlıkDansı kullanabilirsin."
+about = "{secs} saniye boyunca silahların Çapraz Pala'ya dönüşür: daha hızlı hareket eder ve saldırırsın, vuruşların %{share} hasar verir. ÖlümcülHaç, AlacakaranlıkDansı ve ÖlümcülDarbe onunla gelir ve onunla güçlenir."
 
 [fatal_cross]
 name = "ÖlümcülHaç"

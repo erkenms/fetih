@@ -2909,30 +2909,12 @@ for = "intern_trojan"
 at = [3086, -1003]
 links = ["trojan_core"]
 
-[fatal_cross]
-skill = "fatal_cross"
-for = "intern_trojan"
-at = [3140, -1257]
-links = ["super_cyclone"]
-
-[mortal_strike]
-skill = "mortal_strike"
-for = "intern_trojan"
-at = [3280, -1066]
-links = ["super_cyclone"]
-
-[twilight_dance]
-skill = "twilight_dance"
-for = "intern_trojan"
-at = [3279, -828]
-links = ["super_cyclone"]
-
 [trojan_beyond]
 for = "intern_trojan"
 kind = "keystone"
 give = { attack_speed = 15, physical_attack_percent = 15, defense_percent = -25, damage_reduction = -5 }
 at = [3473, -1129]
-links = ["mortal_strike"]
+links = ["super_cyclone"]
 
 [eagle_eye]
 skill = "eagle_eye"

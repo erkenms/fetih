@@ -19,7 +19,7 @@ about = "With a sword: strike all enemies in a line of {range} paces for {share}
 
 [super_cyclone]
 name = "SuperCyclone"
-about = "For {secs} seconds your weapons become Cross Sabers: you move and strike faster, for {share}% damage, and can cast FatalCross and TwilightDance."
+about = "For {secs} seconds your weapons become Cross Sabers: you move and strike faster, for {share}% damage. FatalCross, TwilightDance and MortalStrike come with it and grow with it."
 
 [fatal_cross]
 name = "FatalCross"

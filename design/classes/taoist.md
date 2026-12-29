@@ -98,7 +98,7 @@ A water taoist alone, level 40 in shop gear, against camps of seven bandits, a s
 
 Against three plain monsters at a time a young taoist kills 34 to 58 a minute, like the others; before Thunder paid mana back she stood empty after ten spells and killed 14 to 28. Fire of 47 to 102 kills 24 to 34, water 17 to 23, like the archer. Those were scripts in shop gear with their points spent.
 
-At level 40 her heals, flat numbers, are still so large for so little life that no class of scripts beats her alone; from 70 on she wins about half.
+At level 40 her heals, flat numbers, are still so large for so little life that no class of scripts beats her alone; from 70 on she wins half or less.
 
 Pray costs 280 mana and she has 1,175 at level 40. The fights above were played when she had 705, so she should need fewer potions now.
 

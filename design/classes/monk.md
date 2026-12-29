@@ -42,7 +42,7 @@ Kicks, palms, and help for a friend.
 
 - The kick needs somebody behind the one he kicks. In the middle of a ring he must jump out first, and nothing tells him so.
 - The pull seldom meets a body: he mostly pulls the nearest.
-- In a single duel the third more is all he has of his idea. Alone he wins a fifth of scripted duels at level 40, a quarter at 70 and two thirds at 120.
+- In a single duel the third more is all he has of his idea. Alone he wins a seventh of scripted duels at level 40, a quarter at 70 and two thirds at 120.
 
 ---
 

@@ -812,7 +812,8 @@ impl Player {
         matches!(spot, net::Spot::Bag(slot) if self.is_offered(slot))
     }
 
-    fn reset_skills(&mut self, skills: Vec<(u32, usize)>) {
+    fn reset_skills(&mut self, mut skills: Vec<(u32, usize)>) {
+        rules::skill::lend(&mut skills);
         self.hero.skills = skills;
         self.fight.status.reset();
         self.tell(Down::Skills(self.hero.skills.clone()));
@@ -4605,7 +4606,8 @@ impl World {
         }
     }
 
-    fn set_tree(&mut self, id: u32, tree: net::Tree, skills: Vec<(u32, usize)>) {
+    fn set_tree(&mut self, id: u32, tree: net::Tree, mut skills: Vec<(u32, usize)>) {
+        rules::skill::lend(&mut skills);
         let p = self.player(id);
         let mut inv = p.inv();
         if inv.perseveres

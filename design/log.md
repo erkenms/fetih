@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: SuperCyclone arms a trojan again
+
+- SuperCyclone puts Cross Sabers in a trojan's hands, so for 30 seconds FastBlade, Hercules and his sword's own passive are gone. What takes their place, FatalCross, TwilightDance and MortalStrike, cost 15 points more, and nothing said so. Who had not paid was weaker with his ultimate than without it: a boss lasted 43 seconds with it and 37 without.
+- The three now come with SuperCyclone, at its level, and have no places in the tree. Who had spent points on them gets those back at login.
+- By scripts a boss now lasts him 23 seconds, and he wins 33 to 39% of duels where he won 8 to 16%. Nobody has seen in the real game that the keys change by themselves for one who never learned the three; they did for those who had.
+
 ## 2026-12-29: An assassin and a monk no longer race ahead
 
 - By scripts, a boss of its own level fell to a monk in 13 seconds, to the others in 22 to 83. His ultimate and TripleAttack multiply each other: together they made him four times as strong against one enemy. Oblivion now gives 130 to 170% in place of 150 to 190%, TripleAttack comes 25 to 45% of the time in place of 40 to 60%. A boss lasts him 16 seconds.

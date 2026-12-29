@@ -59,7 +59,7 @@ Combat formulas, damage, life, cooldowns, drops, silver, experience: all of them
 
 A script that measures the road: a hero in shop gear, with the points and the main skill of its level, 45 seconds beside monsters of that level. Levels 37 to 102 were played with trojan, archer and fire taoist, one to three times each: with their skills all live through 35 seconds, except a fire taoist of 42 at the fire spirits, who fell twice of two. The archer ends nearly dead at 62 and 77. 
 
-Duels are measured too (`systems/fighting.md`). Left there: the archer, whom fire taoist and pirate beat in 5 to 6 seconds.
+Duels are measured too (`systems/fighting.md`). Left there: the assassin and the warrior win most, the monk is weak at 40.
 
 Every class from level 47 to 102 was played alone against three plain monsters at a time, with skills and passives, 40 seconds each. Kills a minute: pirate 37-41, trojan, ninja, monk and assassin 30-37, fire taoist 24-34, warrior 23-28, archer and water taoist 17-23. Left: the monk is the one who bleeds (45-86% life at the end, others over 80), and the archer is slow and slowest while young. Tried and left out, because nothing changed: RapidFire a third stronger against monsters, ScatterFire half again stronger and nearly twice as often. A single hit of hers does what the others' do; her fan only meets what stands before her, and scripts stand amid monsters. Let a person line them up first.
 

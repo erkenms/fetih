@@ -64,6 +64,6 @@ This is the best thing we have. Aimed skills, jumps and dashes stay the heart, a
 
 ## Weak
 
-- Of two scripts that meet at 8 paces, fire taoist and pirate beat an archer in 5 to 6 seconds, and keep half their life or more. Watch whether a person who keeps her distance does better, and else give the archer more to answer with.
+- Of two scripts that meet at 8 paces, each with its points spent well, assassin and warrior win 62 to 81% of their duels with the eight others at levels 40, 70 and 120, fire taoist 55 to 72%, all others 14 to 48% (a monk 64% at 120, a water taoist 95% at 40 and 16 to 56% later). An archer falls to an assassin, a fire taoist or a pirate in 5 to 11 seconds. A script does not keep its distance as a person would, so watch people before you change more.
 
 The formulas and numbers here were only somewhere to start. Nobody has found out whether they are right.

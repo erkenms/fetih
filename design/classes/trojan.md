@@ -18,7 +18,7 @@ Two weapons, in the middle of everything, always moving.
 | Q | FatalCross | While SuperCyclone lasts: throw a Cross Saber that flies out and comes back to you. It strikes each enemy it touches for 160-240% damage, both ways. | 3.5-2.5 s |
 | W | Cyclone | You move and strike faster for 6-10 seconds. | 26-20 s |
 | E | DragonWhirl | Lunge up to 12 paces through your enemies, then spin. The lunge and each turn strike for 40-60% damage; the turns reach all enemies within 3-5 paces of you, wherever you walk. | 13-9 s |
-| R | SuperCyclone | For 30 seconds your weapons become Cross Sabers: you move and strike faster, for 120-140% damage, and can cast FatalCross and TwilightDance. | 120-90 s |
+| R | SuperCyclone | For 30 seconds your weapons become Cross Sabers: you move and strike faster, for 120-140% damage. FatalCross, TwilightDance and MortalStrike come with it, at its level. | 120-90 s |
 | D | Hercules | Spin and strike all enemies within 3-6 paces for 160-240% damage. | 11-8 s |
 | D | TwilightDance | While SuperCyclone lasts: send 3 waves of blades up from the ground ahead of you, each stronger than the one before. They toss up each enemy once, and miss those right in front of you. | 9-7 s |
 | F | BloodDebt | For 4 seconds you remember the HP you lose. Then you strike all enemies within 5 paces for 100% damage plus 50-90% of that HP, and recover 20% of it for each enemy struck, up to 50-90%. | 18-14 s |
@@ -41,6 +41,8 @@ He plays on six keys, risking his life inside the fight so BloodDebt pays it bac
 - **The answer to him**: go away while he remembers, or kill him with one blow.
 
 ## Weak
+
+- He is still the weakest but one in scripted duels: 33 to 39% against the eight others at levels 40 to 120.
 
 Cyclone and SuperCyclone both give speed. FastBlade and ScentSword are twins, but they are the heart of this game for old players, and they stay.
 
