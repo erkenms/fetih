@@ -18,18 +18,21 @@ pub const NAMES: [&str; 2] = ["originals", "game"];
 const REQUESTS: usize = 32;
 
 fn chosen(names: &[String]) -> Result<Vec<&str>> {
-    for name in names {
-        let folder = name.split('/').next().unwrap();
-        ensure!(
-            NAMES.contains(&folder),
-            "no {name}; there are {}",
-            NAMES.join(", ")
-        );
-    }
     if names.is_empty() {
         return Ok(NAMES.to_vec());
     }
-    Ok(names.iter().map(String::as_str).collect())
+    let mut chosen = Vec::new();
+    for name in names {
+        let name = name.trim_end_matches('/');
+        let folder = name.split('/').next().unwrap();
+        ensure!(
+            NAMES.contains(&folder) && stays_inside(name),
+            "no {name}; there are {}",
+            NAMES.join(", ")
+        );
+        chosen.push(name);
+    }
+    Ok(chosen)
 }
 
 enum Did {
