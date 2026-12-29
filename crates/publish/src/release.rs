@@ -217,6 +217,10 @@ pub fn rollback(store: &Store, key: &SigningKey, version: u64) -> Result<Manifes
     let sealed = store.get(&version_key(version))?;
     let sealed = sealed.with_context(|| format!("no version {version}"))?;
     let mut manifest = open(&sealed, key)?;
+    ensure!(
+        manifest.version == version,
+        "wrong manifest for version {version}"
+    );
     // A launcher that works isn't taken back with the game.
     manifest.launcher = live.launcher;
     manifest.version = live.version + 1;
@@ -240,8 +244,12 @@ pub fn prune(
     for name in store.list("versions/")?.into_keys() {
         let sealed = store.get(&name)?.with_context(|| name.clone())?;
         // One that doesn't open stops it all: its parts can't be known.
-        let manifest = open(&sealed, key);
-        versions.push((name.clone(), manifest.with_context(|| name)?));
+        let manifest = open(&sealed, key).with_context(|| name.clone())?;
+        ensure!(
+            name == version_key(manifest.version),
+            "wrong manifest at {name}"
+        );
+        versions.push((name, manifest));
     }
     versions.sort_by_key(|(_, m)| m.version);
     if versions.last().map(|(_, m)| m) != Some(&live) {
