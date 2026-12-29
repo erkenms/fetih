@@ -127,7 +127,7 @@ jail_over = "Cezan doldu."
 # A class master. Its class; the hero's rank; the next rank, its level and item.
 promote_other = "Ben %s yetiştiririm. Senin ustan başkası."
 promote_top = "Sana öğretecek bir şeyim kalmadı."
-promote_next = "%s mı olmak istiyorsun?"
+promote_next = "%s olmak mı istiyorsun?"
 promote_path = "Su mu, ateş mi? İyi düşün, geri dönüşü yok."
 promote_level = "%s. seviyeye ulaşınca gel."
 promote_item = "Bana 1 %s getir."

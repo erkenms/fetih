@@ -126,7 +126,7 @@ jail_over = "You have served your time."
 # A class master. Its class; the hero's rank; the next rank, its level and item.
 promote_other = "I train only the %s. Your master is another."
 promote_top = "I have nothing left to teach you."
-promote_next = "You want to become a %s?"
+promote_next = "You seek the rank of %s?"
 promote_path = "Water or fire? Choose well: there is no way back."
 promote_level = "Come back at level %s."
 promote_item = "Bring me 1 %s."
