@@ -175,18 +175,6 @@ impl World {
         Self::save_player(&mut self.db, self.players.get_mut(&id).unwrap());
     }
 
-    /// Another of the twins calls the fallen one, `id`.
-    pub(super) fn twin_calls(&mut self, id: u32, now: f64) {
-        let m = &self.monsters[&id];
-        let stands = (self.monsters.iter())
-            .find(|(_, t)| m.kind.twins && t.hp > 0 && t.map == m.map && t.kind.key == m.kind.key)
-            .map(|(&t, _)| t);
-        if let Some(twin) = stands {
-            self.duty(twin).hushed = 0.0;
-            self.say(twin, "twin_calls", 100, now);
-        }
-    }
-
     /// The fallen `id` waits for its twin to have it up, and then rises where it lies.
     pub(super) fn twin_waits(&mut self, id: u32, now: f64) -> bool {
         let m = &self.monsters[&id];
@@ -199,8 +187,6 @@ impl World {
             let m = self.monster(id);
             (m.hp, m.home, m.fought) = (m.life, cell, None);
             self.move_monster(id, cell, Gait::Born);
-            self.duty(id).hushed = 0.0;
-            self.say(id, "twin_rises", 100, now);
         }
         true
     }

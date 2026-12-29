@@ -197,7 +197,6 @@ impl World {
                 if at != cell {
                     self.turn(id, geo::facing(cell, at));
                 }
-                self.say(id, "thief_seen", 100, now);
                 self.flees(id, now);
                 self.monster(id).next_step = now + STARTLE_MS;
             }
@@ -327,7 +326,6 @@ impl World {
         }
         if far(self.players[&by].cell(), m.cell) > DODGES {
             self.flees(id, now);
-            self.say(id, "thief_dodges", 100, now);
             return;
         }
         let width = self.map(m.map).map_or(0, |map| map.width);

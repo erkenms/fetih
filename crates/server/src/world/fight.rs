@@ -1566,7 +1566,6 @@ impl World {
             } else if !passive {
                 if self.monsters[&id].map.copy_of().is_some() {
                     self.floor_thins(by);
-                    self.twin_calls(id, now);
                 } else {
                     self.teach(id, by, now);
                     self.reward(id, by, now);
