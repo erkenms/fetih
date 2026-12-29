@@ -110,6 +110,9 @@ impl Files {
         let mut small = GzEncoder::new(Vec::new(), Compression::default());
         small.write_all(&bytes).ok()?;
         let small = small.finish().ok()?;
+        if small.len() > KEPT {
+            return Some(small);
+        }
         if packed.values().map(Vec::len).sum::<usize>() + small.len() > KEPT {
             packed.clear();
         }
