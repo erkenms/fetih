@@ -366,7 +366,7 @@ about = "Fırlatma bıçağıyla: {distance} adıma kadar takla atar, sonra {ran
 
 [recall]
 name = "GeriÇağır"
-about = "Fırlatma bıçağıyla: attığın son {times} bıçak {secs} saniye yerde kalır. Onları geri çağır: her biri yolundaki düşmanları %{share} hasarla keser."
+about = "Fırlatma bıçağıyla: attığın son {times} bıçak {secs} saniye yerde kalır. Onları geri çağır: her biri yolundaki düşmanları %{share} hasarla, zaten kesilmiş olanı bunun üçte biriyle keser."
 
 [path_of_shadow]
 name = "GölgeYolu"

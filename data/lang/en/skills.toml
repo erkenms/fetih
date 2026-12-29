@@ -367,7 +367,7 @@ about = "With a throwing knife: roll up to {distance} paces, then throw a knife 
 
 [recall]
 name = "Recall"
-about = "With a throwing knife: your last {times} thrown knives stay on the ground for {secs} seconds. Call them back: each cuts the enemies on its way for {share}% damage."
+about = "With a throwing knife: your last {times} thrown knives stay on the ground for {secs} seconds. Call them back: each cuts the enemies on its way for {share}% damage, one already cut for a third of that."
 
 [path_of_shadow]
 name = "PathOfShadow"

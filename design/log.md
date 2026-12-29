@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Six knives in one enemy no longer strike six times
+
+- An assassin's MortalWound leaves up to six knives under the enemy it strikes, and Recall then cut that one enemy with all six: 600% damage from a key that waits 8 seconds, more than any ultimate does to one. It felled an equal who stood still in 5 seconds, or in 1.4 if both had spent their points on strength.
+- The first knife cuts in full, each further one a third, so at most 267%. Knives that lie across many enemies cut as before, and that is the question of this class: where do your knives lie?
+- By scripts of level 70 the same enemies now live 6.8 and 2.1 seconds. Hunting is as quick as before: the pack is dead before the knives come back.
+
 ## 2026-12-29: Dodge saves a hero from monsters too
 
 - The status window promised a chance to dodge, 29 places of the tree sell it, and no monster ever missed. It counted only for heroes' plain blows. So the light classes had bought nothing: near archer, ninja and monk the tree has dodge where trojan, pirate and warrior find life and defense. At level 40 good points made a trojan 3.2 times as strong and an archer, assassin or monk 1.5 to 1.7 times.

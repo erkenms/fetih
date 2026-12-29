@@ -1990,6 +1990,7 @@ impl World {
         let aim = settled.map_or(sp.aim, |_| Aim::Role(target));
         let mut hit = Spell::new(sp.by, sp.id, sp.level, aim, sp.stood());
         (hit.targets, hit.settled) = (Some(vec![Some(target)]), settled);
+        hit.swing_scale = sp.swing_scale;
         self.schedule(at, Pending::Spell(Box::new(hit)));
     }
 

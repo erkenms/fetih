@@ -23,7 +23,7 @@ Far away and never still. With knives in hand, an assassin.
 | R | ArrowRain | With a bow: arrows rain on all enemies within 9 paces for 280-440% damage. | 80-60 s |
 | R | BladeFlurry | With a knife: for 10 seconds you move faster and blades fly out in all directions, for 280-440% damage to monsters and 50% to players. | 80-60 s |
 | D | Snare | With a bow: sets a trap that enemies do not see, for 30 seconds. It holds the first to step on it for 2 seconds and deals 120-200% damage. You can have 2. | 14-10 s |
-| D | Recall | With a throwing knife: your last 6 thrown knives stay on the ground for 6 seconds. Call them back: each cuts the enemies on its way for 60-100% damage. | 12-8 s |
+| D | Recall | With a throwing knife: your last 6 thrown knives stay on the ground for 6 seconds. Call them back: each cuts the enemies on its way for 60-100% damage, one already cut for a third of that. | 12-8 s |
 | F | Fly | With a bow: fly for 6-10 seconds without jumping. Plain blows can't reach you; arrows, knives, spells and marked blows can. | 45-35 s |
 | F | DaggerStorm | With a knife: daggers rain on a spot for 4 seconds and strike all enemies within 4 paces for 60-100% damage each time, leaving two knives in its middle. | 16-12 s |
 

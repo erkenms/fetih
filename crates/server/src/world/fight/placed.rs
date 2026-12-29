@@ -7,6 +7,8 @@ use crate::world::{VIEW, far};
 const MOST_SET: usize = 2;
 /// A trap opens this long after it is set.
 const SNARE_OPENS_MS: f64 = 500.0;
+/// What each further knife does to an enemy that one called back has cut.
+const CUT_AGAIN: f64 = 1.0 / 3.0;
 /// The keg's fuse once lit.
 const FUSE_MS: f64 = 120.0;
 
@@ -318,6 +320,9 @@ impl World {
     pub(super) fn call_knives(&mut self, sp: &Spell, now: f64) {
         let by = sp.by;
         let to = self.players[&by].cell();
+        let mut again = Spell::new(by, sp.id, sp.level, sp.aim, sp.stood());
+        again.swing_scale = CUT_AGAIN;
+        let mut cut = Vec::new();
         let mut i = 0;
         while i < self.placed.len() {
             if self.placed[i].by != by || self.placed[i].skill != RECALL {
@@ -331,6 +336,11 @@ impl World {
             let flight = ARROW_MS_PER_PIXEL * f64::from(geo::pixels(from, to));
             for (target, along) in self.in_line(by, knife.at, to.as_vec2(), long, STEP_REACH, now) {
                 let part = f64::from(along / long).min(1.0);
+                let first = !cut.contains(&target);
+                if first {
+                    cut.push(target);
+                }
+                let sp = if first { sp } else { &again };
                 self.schedule_hit(now + flight * part, sp, target, None);
             }
         }
