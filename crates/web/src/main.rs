@@ -356,10 +356,17 @@ impl Site {
                 text(500, &self.words[lang as usize]["server_error"])
             });
         let size = reply.data_length().filter(|&n| n > BIG).unwrap_or(0);
-        let reply = if self.sending.fetch_add(size, Ordering::Relaxed) + size > SENDING {
-            text(503, "")
+        let (reply, size) = if size > 0
+            && self
+                .sending
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |sent| {
+                    sent.checked_add(size).filter(|&total| total <= SENDING)
+                })
+                .is_err()
+        {
+            (text(503, ""), 0)
         } else {
-            reply
+            (reply, size)
         };
         let _ = catch_unwind(AssertUnwindSafe(|| request.respond(guarded(reply))));
         self.sending.fetch_sub(size, Ordering::Relaxed);
