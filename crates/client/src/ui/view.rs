@@ -13,7 +13,7 @@ pub(super) const CLOSE_AT: Vec2 = Vec2::new(239.0, 38.0);
 pub(super) const WINDOW_SIZE: Vec2 = Vec2::new(262.0, 550.0);
 /// `data/main/NpcEquip.dds` opaque bounds inside its 64 × 64 texture: (1, 0, 36, 33).
 const BTN_SIZE: Vec2 = Vec2::new(36.0, 34.0);
-const BTN_GAP: f32 = 4.0;
+const BTN_GAP: f32 = 8.0;
 const HEADER_W: f32 = 130.0;
 const NAME_COLOR: [f32; 4] = [1.0, 0.9, 0.55, 1.0];
 const SUB_COLOR: [f32; 4] = [0.85, 0.9, 0.95, 1.0];
@@ -102,21 +102,19 @@ impl Ui {
     pub(super) fn view_btn_at(&self) -> Vec2 {
         let bar = self.bar_at();
         Vec2::new(
-            bar.x + bar::SIZE.x - BTN_SIZE.x,
-            bar.y - BTN_SIZE.y - BTN_GAP,
+            bar.x - BTN_GAP - BTN_SIZE.x,
+            bar.y + bar::SIZE.y - BTN_SIZE.y,
         )
     }
 
     /// `CDlgViewData` (`580-4168`, `Button411`): magnifying-glass toggle button.
     pub(super) fn view_button(&mut self, pen: &mut Pen) {
         let at = self.view_btn_at();
-        let active = self.picking_view || self.held(BTN_KEY);
-        let path = if active {
+        let path = if self.picking_view || self.held(BTN_KEY) {
             "data/main/NpcEquipClick.dds"
         } else {
             "data/main/NpcEquip.dds"
         };
-        pen.fill(at, BTN_SIZE, kit::WELL);
         if let Some(tex) = pen.gfx.texture_size(path) {
             pen.f.quad(
                 path,
@@ -126,8 +124,6 @@ impl Ui {
                 WHITE,
             );
         }
-        let edge = if active { RIDING } else { kit::BRASS };
-        pen.outline(at, BTN_SIZE, edge);
         self.touch(BTN_KEY, at, BTN_SIZE, true);
     }
 

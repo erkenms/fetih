@@ -310,7 +310,6 @@ impl Ui {
         let at = self.broadcast_banner_at();
         let held = self.held("broadcast-query");
         let tex = if held { QUERY_CLICK_TEX } else { QUERY_TEX };
-        pen.fill(at, BANNER_BTN_SIZE, [0.0, 0.01, 0.03, 0.5]);
         Self::corner(pen, tex, at, BANNER_BTN_SIZE);
         self.touch("broadcast-query", at, BANNER_BTN_SIZE, true);
 
