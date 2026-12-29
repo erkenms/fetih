@@ -77,7 +77,7 @@ fn main() -> Result<()> {
         data::set_lang(lang);
     }
     let home = Home {
-        root: root.context("no home folder")?,
+        root: std::path::absolute(root.context("no home folder")?)?,
     };
     let source = Source::new(launcher::URL, launcher::manifest::keys(launcher::KEYS)?);
     if check {
