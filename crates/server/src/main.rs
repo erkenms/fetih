@@ -36,11 +36,11 @@ const PLAY_WAIT: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 60 })
 const MESSAGES: f64 = 60.0;
 const BURST: f64 = 240.0;
 
-/// Connections one address may hold: a household's players.
-const PER_ADDRESS: usize = 8;
+/// Connections one address may hold: providers put hundreds of homes behind one.
+const PER_ADDRESS: usize = 256;
 
 /// Connections not logged in yet, from all addresses, so idle ones can't pile up threads.
-const MAX_WAITING: usize = 32;
+const MAX_WAITING: usize = 128;
 
 static OPEN: Mutex<BTreeMap<IpAddr, usize>> = Mutex::new(BTreeMap::new());
 static WAITING: AtomicUsize = AtomicUsize::new(0);
