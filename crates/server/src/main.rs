@@ -316,6 +316,7 @@ fn serve(
             Err(why) => net::send(&mut writer, &Down::Refused(why.into()))?,
         }
     };
+    drop(db);
     stream.set_read_timeout(Some(PLAY_WAIT))?;
     thread::spawn(move || {
         let mut frames = Vec::new();
