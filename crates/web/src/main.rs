@@ -373,13 +373,16 @@ impl Site {
             return Ok(file);
         }
         // A slow body mustn't hold the database's files.
-        let mut body = String::new();
+        let mut body = Vec::new();
         if req.method() == &Method::Post {
-            req.as_reader().take(4097).read_to_string(&mut body)?;
+            req.as_reader().take(4097).read_to_end(&mut body)?;
             if body.len() > 4096 {
                 return Ok(text(413, ""));
             }
         }
+        let Ok(body) = std::str::from_utf8(&body) else {
+            return Ok(text(400, ""));
+        };
         let c = &store::connect(&self.db)?;
         let token = cookie_value(req, "session");
         let account = store::session(c, token)?;
@@ -393,7 +396,7 @@ impl Site {
                 }
                 Ok(reply)
             }
-            Method::Post => self.post(req, &body, c, &path, token, account),
+            Method::Post => self.post(req, body, c, &path, token, account),
             _ => Ok(text(405, "")),
         }
     }
