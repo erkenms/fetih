@@ -742,7 +742,7 @@ impl Db {
                 tower = ?28, tower_left = ?29, tower_day = ?30, tower_at = ?31, honor_spent = ?32,
                 forge_left = ?33, forge_day = ?34, lessons_left = ?35, lessons_day = ?36, horses = ?37 WHERE name = ?1",
         )?;
-        update.execute(params![
+        let saved = update.execute(params![
             hero.name,
             hero.level,
             hero.exp as i64,
@@ -781,6 +781,9 @@ impl Db {
             hero.lessons.day,
             hero.horses
         ])?;
+        if saved != 1 {
+            bail!("missing hero {}", hero.name);
+        }
         // A hero that has yet to say what it carries keeps what it had.
         if !hero.bag.is_empty() || !hero.worn.is_empty() || !hero.alt.is_empty() {
             tx.prepare_cached("DELETE FROM item WHERE hero = ?1")?
