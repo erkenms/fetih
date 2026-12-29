@@ -74,9 +74,9 @@ fn main() -> Result<()> {
     let store = value("--store")?;
     let pack = value("--pack")?.map(PathBuf::from);
     let start = value("--args")?;
-    let level = value("--level")?.map_or(Ok(19), |l| l.parse())?;
-    let keep = value("--keep")?.map_or(Ok(5), |n| n.parse())?;
-    let days = value("--days")?.map_or(Ok(14), |n| n.parse())?;
+    let level = value("--level")?.map(|l| l.parse()).transpose()?;
+    let keep = value("--keep")?.map(|n| n.parse()).transpose()?;
+    let days = value("--days")?.map(|n| n.parse()).transpose()?;
     let mut folders = |name: &str| -> Result<Vec<(String, PathBuf)>> {
         std::iter::from_fn(|| value(name).transpose())
             .map(|given| {
@@ -100,6 +100,21 @@ fn main() -> Result<()> {
     if let Some(flag) = rest.iter().find(|a| a.starts_with("--")) {
         bail!("unknown {flag}\n{USAGE}");
     }
+    let releasing = pack.is_some()
+        || start.is_some()
+        || level.is_some()
+        || !client.is_empty()
+        || !launcher.is_empty();
+    ensure!(!releasing || command == "release", USAGE);
+    ensure!(
+        keep.is_none() && days.is_none() || command == "prune",
+        USAGE
+    );
+    ensure!(
+        !delete || matches!(command.as_str(), "push" | "prune"),
+        USAGE
+    );
+    ensure!(!force || command == "pull", USAGE);
     match (command.as_str(), rest) {
         ("push", names) => inputs::push(&open(PRIVATE)?, &root, names, delete)?,
         ("pull", names) => inputs::pull(&open(PRIVATE)?, &root, names, force)?,
@@ -109,7 +124,7 @@ fn main() -> Result<()> {
                 client,
                 launcher,
                 args: start.map(|a| a.split_whitespace().map(String::from).collect()),
-                level,
+                level: level.unwrap_or(19),
             };
             let (manifest, sent) = release::release(&open(PUBLIC)?, &signing_key()?, &what)?;
             println!(
@@ -135,7 +150,13 @@ fn main() -> Result<()> {
             println!("version {version} published again as {}", manifest.version);
         }
         ("prune", []) => {
-            let gone = release::prune(&open(PUBLIC)?, &signing_key()?, keep, days, delete)?;
+            let gone = release::prune(
+                &open(PUBLIC)?,
+                &signing_key()?,
+                keep.unwrap_or(5),
+                days.unwrap_or(14),
+                delete,
+            )?;
             for name in &gone {
                 println!("{name}");
             }
