@@ -102,7 +102,7 @@ fn build(root: &Path) -> Result<()> {
     for names in [maps, ui, roles, tq::vfs::FILES] {
         blobs.push((NewBlob::create(&out, names)?, String::new(), 0));
     }
-    for (path, size) in paths {
+    for (path, _) in paths {
         let from = game.join(&path);
         let path = path.to_ascii_lowercase();
         if path == "icon.png" {
@@ -127,7 +127,7 @@ fn build(root: &Path) -> Result<()> {
                 let line = format!("{}\t{}\t{}\t{w}\t{h}", i.width, i.height, i.border);
                 (into, &data[dds::HEAD..], (path.to_string(), line))
             }
-            None => (3, &data[..], (path, size.to_string())),
+            None => (3, &data[..], (path, data.len().to_string())),
         };
         let (blob, index, at) = &mut blobs[into];
         blob.blob.write_all(data)?;
