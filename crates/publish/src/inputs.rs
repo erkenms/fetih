@@ -211,10 +211,7 @@ pub fn pull(store: &Store, root: &Path, names: &[String], force: bool) -> Result
             }
             let data = store.get(key)?.with_context(|| format!("no {key}"))?;
             ensure!(md5(&data) == held.md5, "{key} came damaged");
-            std::fs::create_dir_all(path.parent().unwrap())?;
-            let new = path.with_added_extension("tmp");
-            std::fs::write(&new, &data)?;
-            std::fs::rename(new, path)?;
+            crate::store::write(&path, &data)?;
             tally.add(did, held.size);
             Ok(())
         })?;

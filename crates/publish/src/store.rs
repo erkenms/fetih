@@ -1,7 +1,7 @@
 //! A bucket of R2 (or of anything else that speaks S3), or a folder that stands in for one.
 
 use std::collections::BTreeMap;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -36,6 +36,21 @@ pub const FRESH: &str = "no-cache";
 
 pub fn md5(data: &[u8]) -> String {
     launcher::manifest::hex(&Md5::digest(data))
+}
+
+pub(crate) fn write(path: &Path, data: &[u8]) -> Result<()> {
+    let dir = path.parent().context("missing destination directory")?;
+    std::fs::create_dir_all(dir)?;
+    let id = getrandom::u64().map_err(|e| anyhow::anyhow!("temporary filename: {e}"))?;
+    let new = dir.join(format!(".{id:016x}.tmp"));
+    let mut file = std::fs::File::create_new(&new)?;
+    let written = file.write_all(data);
+    drop(file);
+    if let Err(error) = written.and_then(|()| std::fs::rename(&new, path)) {
+        let _ = std::fs::remove_file(new);
+        return Err(error.into());
+    }
+    Ok(())
 }
 
 /// The files under a folder by their path in it, with `/`. Names with a dot in front are the
@@ -209,10 +224,7 @@ impl Store {
         match self {
             Self::Folder(dir) => {
                 let path = dir.join(key);
-                std::fs::create_dir_all(path.parent().unwrap())?;
-                let new = path.with_added_extension("tmp");
-                std::fs::write(&new, data)?;
-                std::fs::rename(new, path)?;
+                write(&path, data)?;
             }
             Self::Bucket {
                 bucket,
