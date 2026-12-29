@@ -124,7 +124,8 @@ pub fn rankings(
     }
     let mut ranks = Vec::new();
     let mut count = 0;
-    for hero in all(by_tower)?.iter() {
+    let heroes = guilds.is_none().then(|| all(by_tower)).transpose()?;
+    for hero in heroes.iter().flat_map(|list| list.iter()) {
         if !class.is_empty() && data.class(hero.profession).key != class {
             continue;
         }
