@@ -74,6 +74,25 @@ fn upload(
 ) -> Result<Vec<File>> {
     let files: Vec<(String, PathBuf)> = walk(dir)?.into_iter().collect();
     ensure!(!files.is_empty(), "{} is empty", dir.display());
+    let mut destinations = HashSet::new();
+    if pack {
+        destinations.insert("lock".to_string());
+        destinations.extend(SPLIT.map(|name| format!("{name}.parts")));
+    }
+    for (name, _) in &files {
+        ensure!(
+            destinations.insert(name.to_ascii_lowercase()),
+            "duplicate installation path for {name}"
+        );
+    }
+    for path in &destinations {
+        for (slash, _) in path.match_indices('/') {
+            ensure!(
+                !destinations.contains(&path[..slash]),
+                "file blocks directory in {path}"
+            );
+        }
+    }
     let parts = files.iter().enumerate().flat_map(|(i, (_, path))| {
         let (file, failed) = match std::fs::File::open(path) {
             Ok(file) => (Some(file), None),
