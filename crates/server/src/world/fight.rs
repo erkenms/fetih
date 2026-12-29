@@ -13,6 +13,7 @@ use net::{Aim, Displacement, Down, SkillImpact, Target};
 use rules::gear::{Gear, Inventory};
 use rules::geo::{self, paces};
 use rules::hero::{self, Look, Profession, Stats, mitigate};
+use rules::lesson::Lesson;
 use rules::skill::*;
 use rules::status::{Poison, Status, Ult};
 use rules::tree::Gifts;
@@ -780,7 +781,8 @@ impl World {
         }
         rules::pk::may_attack(
             p.hero.pk_mode,
-            p.team.is_some() && p.team == q.team,
+            p.team.is_some() && p.team == q.team
+                || p.hero.guild.is_some() && p.hero.guild == q.hero.guild,
             q.infamy(now),
         )
     }
@@ -823,7 +825,8 @@ impl World {
         if by == id || q.lawless() || q.room().is_some() {
             return;
         }
-        let black = q.infamy(now).black();
+        let infamy = q.infamy(now);
+        let black = infamy.black();
         let killed = q.hero.name.clone();
         if let Some(p) = self.players.get(&by) {
             let line = net::Line::new("killed_by").with(net::Arg::Name(p.hero.name.clone()));
@@ -843,8 +846,63 @@ impl World {
                 p.tell(Down::Notice(line));
             }
         }
+        self.despoil(by, id, infamy, now);
         if black {
             self.send_to_jail(id, now);
+        }
+    }
+
+    /// Hero `id`, whom `by` killed, drops some of the silver it carries, and with a red or black
+    /// name one unbound thing that nobody wears.
+    fn despoil(&mut self, by: u32, id: u32, infamy: rules::pk::Infamy, now: f64) {
+        let q = &self.players[&id];
+        if q.hero.level < rules::pk::LOSES_FROM_LEVEL || now < q.spared_until {
+            return;
+        }
+        let (map, at) = (q.hero.map, q.cell());
+        let lost = u64::from(q.hero.silver) * u64::from(rules::pk::silver_lost(infamy)) / 100;
+        let mut dropped = Vec::new();
+        if let Some(coins) = super::coins(lost as u32) {
+            dropped.push((None, coins));
+        }
+        if infamy.red() || infamy.black() {
+            let bag = q.hero.bag.iter().enumerate();
+            let loose: Vec<_> = bag
+                .filter_map(|(slot, stack)| Some((slot, (*stack)?)))
+                .filter(|&(_, stack)| !rules::gear::is_bound(stack))
+                .filter(|&(_, [id, ..])| rules::gear::Gear::of(id).is_none())
+                .collect();
+            if !loose.is_empty() {
+                let (slot, [id, _, blessing]) = loose[self.below(loose.len() as u32) as usize];
+                dropped.push((Some(slot), [id, 1, blessing]));
+            }
+        }
+        let owner = self.players.get(&by).map(|p| p.hero.name.clone());
+        for (slot, stack) in dropped {
+            let Some(cell) = self.ground_cell(map, at) else {
+                return;
+            };
+            let gone = self.edit_items(id, |hero| {
+                match slot {
+                    Some(slot) => {
+                        hero.bag[slot] = hero.bag[slot]
+                            .filter(|&[_, n, _]| n > 1)
+                            .map(|[id, n, blessing]| [id, n - 1, blessing]);
+                    }
+                    None => hero.silver -= stack[1],
+                }
+                true
+            });
+            if !gone {
+                return;
+            }
+            self.put_ground(map, cell, stack, owner.clone(), now);
+            let q = self.player(id);
+            q.spared_until = now + rules::pk::SPARED_MS;
+            q.tell(Down::Notice(match slot {
+                Some(_) => net::Line::new("lost_thing").with(net::Arg::Item(stack[0])),
+                None => net::Line::new("lost_silver").with(net::Arg::Number(stack[1])),
+            }));
         }
     }
 
@@ -1507,6 +1565,7 @@ impl World {
                     self.floor_thins(by);
                     self.twin_calls(id, now);
                 } else {
+                    self.teach(id, by, now);
                     self.reward(id, by, now);
                     self.mourn(id, now);
                 }
@@ -2849,6 +2908,9 @@ impl World {
         self.take_blow(id, by, damage, now);
         self.send_back(id, by, damage, now);
         self.strike_back(id, by, damage, now);
+        if marked {
+            self.spoil(id, Lesson::Unmarked);
+        }
         true
     }
 

@@ -5,6 +5,8 @@ use std::sync::Arc;
 use data::{Job, MapId};
 use glam::IVec2;
 use net::{Arg, Cell, DialogOption, Down, Hero, Line, NpcDialog, NpcEdit};
+use rules::gear::{Inventory, Stack};
+use rules::lesson::Lesson;
 
 /// Option ID that closes the dialog without another server step (Conquer's `NoOption`).
 pub use net::CLOSE_OPTION;
@@ -75,6 +77,11 @@ pub fn told(line: impl Into<Line>) -> NpcDialog {
     DialogBuilder::new().text(line).understood()
 }
 
+pub fn told_all(lines: Vec<Line>) -> NpcDialog {
+    let dialog = lines.into_iter().fold(DialogBuilder::new(), DialogBuilder::text);
+    dialog.understood()
+}
+
 /// What an NPC handler asks the world to do in response to a hero talking or picking an option.
 pub enum Reply {
     Show(NpcDialog),
@@ -104,6 +111,13 @@ pub enum Reply {
     LeaveTower,
     /// Shows the hero's client the way.
     Lead(net::Way),
+    /// Founds a guild of the name typed.
+    Found,
+    LeaveGuild,
+    GuildWeek,
+    /// Puts a meteor into what the hero wears there, or raises it to the hero's level.
+    Temper(usize),
+    Raise(usize),
     /// Makes the hero this profession, for one of `item`.
     Promote {
         to: u8,
@@ -128,6 +142,8 @@ pub struct Npc {
     pub map: MapId,
     pub cell: IVec2,
     pub shop: Vec<u32>,
+    /// How many of these it shows each day, if not all.
+    pub daily: Option<usize>,
     pub job: Option<&'static Job>,
     handler: Handler,
 }
@@ -166,8 +182,18 @@ impl Npc {
             map,
             cell,
             shop: Vec::new(),
+            daily: None,
             job: None,
             handler: Arc::new(handler),
+        }
+    }
+
+    /// What it sells on `day`, for silver or honor.
+    pub fn goods(&self, day: i64) -> Vec<u32> {
+        match (self.job, self.daily) {
+            (Some(Job::Teleports(spec)), _) => spec.honors.clone(),
+            (_, Some(daily)) => data::goods_of(&self.shop, daily, day),
+            _ => self.shop.clone(),
         }
     }
 
@@ -237,6 +263,7 @@ pub fn from_data() -> Vec<Npc> {
                 Some(Job::Sells(items)) => items.clone(),
                 _ => Vec::new(),
             },
+            daily: npc.daily,
             handler: handler(npc),
             ..Npc::new(
                 id,
@@ -271,6 +298,8 @@ fn handler(npc: &'static data::Npc) -> Handler {
         Job::Guides => guide(hero, option),
         Job::Saddles => saddles(hero, option),
         Job::Tower => tower(hero, option),
+        Job::Forges => forge(hero, option),
+        Job::Guilds => guild(hero, option),
         Job::Teleports(spec) => teleport(spec, hero, option),
     })
 }
@@ -298,10 +327,16 @@ fn teleport(spec: &data::Teleporter, hero: &Hero, option: u8) -> Reply {
         for (id, (to, _)) in (1..).zip(&spec.destinations) {
             dialog = dialog.option(id, to.as_str());
         }
+        if !spec.honors.is_empty() {
+            dialog = dialog.option(spec.destinations.len() as u8 + 1, "honors_show");
+        }
         return Reply::Show(dialog.close(spec.leave.as_str()).build());
     };
     let Some((_, to)) = spec.destinations.get(chosen) else {
-        return Reply::Close;
+        return match spec.honors.is_empty() {
+            true => Reply::Close,
+            false => Reply::OpenShop,
+        };
     };
     if let Some(limit) = limit {
         return Reply::Show(told(pk_too_high(hero, limit)));
@@ -481,6 +516,152 @@ fn tower(hero: &Hero, option: u8) -> Reply {
     Reply::Show(dialog.close("not_yet").build())
 }
 
+fn guild(hero: &Hero, option: u8) -> Reply {
+    use rules::guild::{FROM_LEVEL, NAME, PRICE};
+    const WEEK: u8 = 4;
+    if option == WEEK {
+        return Reply::GuildWeek;
+    }
+    if let Some(guild) = &hero.guild {
+        let named = |key| Line::new(key).with(Arg::Name(guild.clone()));
+        return match option {
+            1 => Reply::Show(
+                (DialogBuilder::new().text(named("guild_leave_sure")))
+                    .option(2, "guild_leave")
+                    .close("not_yet")
+                    .build(),
+            ),
+            2 => Reply::LeaveGuild,
+            _ => Reply::Show(
+                (DialogBuilder::new().text(named("guild_yours")))
+                    .option(WEEK, "guild_week")
+                    .option(1, "guild_leave")
+                    .close("understood")
+                    .build(),
+            ),
+        };
+    }
+    let dialog = DialogBuilder::new().text("guild_story");
+    if hero.level < FROM_LEVEL {
+        let low = Line::new("promote_level").with(Arg::Number(FROM_LEVEL));
+        return Reply::Show(dialog.text(low).option(WEEK, "guild_week").understood());
+    }
+    match option {
+        1 => Reply::Show(NpcDialog {
+            input: Some(net::DialogInput {
+                id: 3,
+                max_len: *NAME.end() as u16,
+                prompt: "guild_name".into(),
+            }),
+            ..DialogBuilder::new().text("guild_which").build()
+        }),
+        3 => Reply::Found,
+        _ => Reply::Show(
+            (dialog.text(Line::new("guild_price").with(Arg::Number(PRICE))))
+                .option(1, "guild_found")
+                .option(WEEK, "guild_week")
+                .close("not_yet")
+                .build(),
+        ),
+    }
+}
+
+/// What the smith does to a piece: options `TEMPER` and `RAISE` ask which, those past them do it.
+const TEMPER: u8 = 20;
+const RAISE: u8 = 40;
+
+fn forge(hero: &Hero, option: u8) -> Reply {
+    match option {
+        TEMPER => return Reply::Show(tempers(hero)),
+        RAISE => return Reply::Show(raises(hero)),
+        TEMPER..RAISE => return Reply::Temper(usize::from(option - TEMPER - 1)),
+        RAISE.. => return Reply::Raise(usize::from(option - RAISE - 1)),
+        _ => {}
+    }
+    let left = hero.forge.left;
+    let low = hero.level < rules::forge::FROM_LEVEL;
+    let from = Arg::Number(rules::forge::FROM_LEVEL);
+    let mut dialog = DialogBuilder::new().text("forge_story");
+    dialog = match left {
+        _ if low => dialog.text(Line::new("forge_low").with(from)),
+        0 => dialog.text("forge_tomorrow"),
+        _ => (dialog.text(Line::new("forge_left").with(Arg::Number(left))))
+            .option(TEMPER, "forge_temper"),
+    };
+    Reply::Show(dialog.option(RAISE, "forge_raise").close("not_yet").build())
+}
+
+/// The pieces the hero wears, each by the option past `first` that picks it.
+fn pieces(hero: &Hero, first: u8) -> impl Iterator<Item = (u8, Stack)> + use<> {
+    let sets = Inventory::from_stacks(&[], &hero.worn, &hero.alt, hero.alt_on);
+    (first + 1..)
+        .zip(sets.outfit())
+        .filter_map(|(option, worn)| Some((option, worn?)))
+}
+
+fn tempers(hero: &Hero) -> NpcDialog {
+    let mut dialog = DialogBuilder::new();
+    let meteor = data::get().items["meteor"];
+    if hero.forge.left == 0 {
+        return dialog.text("forge_tomorrow").understood();
+    }
+    if !hero.bag.iter().flatten().any(|&[id, ..]| id == meteor) {
+        return dialog.text("forge_no_meteor").understood();
+    }
+    dialog = dialog.text("forge_which");
+    for (option, piece) in pieces(hero, TEMPER) {
+        let Some((next, needed)) = rules::forge::next_grade(piece.id) else {
+            continue;
+        };
+        let line = Line::new(&format!("forge_to_{}", next % 10))
+            .with(Arg::Item(piece.id))
+            .with(Arg::Number(piece.progress))
+            .with(Arg::Number(needed));
+        dialog = dialog.option(option, line);
+    }
+    dialog.close("not_yet").build()
+}
+
+fn raises(hero: &Hero) -> NpcDialog {
+    let mut dialog = DialogBuilder::new();
+    let profession = rules::hero::Profession(hero.profession);
+    let mut raised = pieces(hero, RAISE)
+        .filter_map(|(option, piece)| {
+            let (next, silver) = rules::forge::raise(piece, profession, hero.level)?;
+            let level = data::get().item(next.id)?.level;
+            let line = Line::new("forge_raise_to")
+                .with(Arg::Item(piece.id))
+                .with(Arg::Number(level))
+                .with(Arg::Number(silver));
+            Some((option, line))
+        })
+        .peekable();
+    if raised.peek().is_none() {
+        return dialog.text("forge_raised").understood();
+    }
+    dialog = dialog.text("forge_price");
+    for (option, line) in raised {
+        dialog = dialog.option(option, line);
+    }
+    dialog.close("not_yet").build()
+}
+
+/// What the smith says over the piece he `made`. The others are a step away, or the second half
+/// of a double click would pay for one.
+pub fn forged(made: Stack, raised: bool) -> NpcDialog {
+    let grade = format!("forge_now_{}", made.id % 10);
+    let line = match made.progress {
+        0 if !raised => Line::new(&grade),
+        _ => Line::new("forge_done"),
+    };
+    let more = if raised { RAISE } else { TEMPER };
+    DialogBuilder::new()
+        .text(line.with(Arg::Item(made.id)))
+        .option(more, "forge_more")
+        .close("understood")
+        .build()
+}
+
 /// Who is highest in the tower, and on which floor.
 pub fn highest(heroes: Vec<(String, u32)>) -> NpcDialog {
     let mut dialog = DialogBuilder::new();
@@ -553,7 +734,7 @@ fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
         let line = line.with(Arg::Number(own.level.into()));
         let mut dialog = DialogBuilder::new().text(line);
         if own.level < data::SUBCLASS_TOP {
-            dialog = dialog.text("join_raise");
+            dialog = dialog.text("join_raise").text(teaches(hero));
         }
         return Reply::Show(dialog.understood());
     }
@@ -573,26 +754,20 @@ fn join(sub: &'static data::Subclass, hero: &Hero, option: u8) -> Reply {
     }
     let study = Line::new("join_study").with(number(cost));
     dialog = dialog.text(study.with(number(has)));
-    let left = net::Subclasses::study_left(hero.level);
-    let cap = Arg::Number(rules::hero::MAX_LEVEL);
+    dialog = dialog.text(teaches(hero));
     if has < cost {
-        if left > 0 {
-            let each = Arg::Number(net::Subclasses::STUDY);
-            dialog = dialog
-                .text(Line::new("join_earn").with(each))
-                .text(Line::new("join_left").with(cap).with(Arg::Number(left)));
-        } else {
-            dialog = dialog.text(Line::new("join_cap").with(cap));
-        }
         return Reply::Show(dialog.understood());
     }
-    dialog = dialog.text(if left > 0 {
-        Line::new("join_left").with(cap).with(Arg::Number(left))
-    } else {
-        Line::new("join_cap").with(cap)
-    });
     let dialog = dialog.option(1, "join_do");
     Reply::Show(dialog.close("promote_later").build())
+}
+
+/// The day's lesson.
+fn teaches(hero: &Hero) -> Line {
+    match hero.lessons.left {
+        0 => Line::new("teach_over"),
+        _ => Line::new(&format!("teach_{}", Lesson::of(hero.lessons.day).key())),
+    }
 }
 
 /// What a subclass master says to a hero it took on.

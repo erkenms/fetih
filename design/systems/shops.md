@@ -23,7 +23,20 @@ Shops group stock by class and kind. If there is a tab for your class, the shop 
 
 **Hair dye.** The Hair Dye tab at city storekeepers offers seven colors for 200 silver each. Rest the pointer on a bottle to see your own hair in that color without a helmet. Move away and the old look returns. Only using a bottle from the bag and confirming changes the color.
 
-The five pharmacists sell the same: potions from 5 to 2,300 silver, scrolls to the cities, the riding crop and three steeds. The one in the market sells three potions and two fireworks under Fireworks. The florist has flowers and presents up to 999,000. The stable and its trainer have steeds for 5,000.
+The five pharmacists sell the same: potions from 5 to 2,300 silver, scrolls to the cities, the riding crop and three steeds. The one in the market sells the three that heal most and two fireworks under Fireworks.
+
+A hero has 300 life and 15 more with each level, before gear, tree and steed. The dearer of two potions that heal it whole is wasted silver, so the one to buy changes as it grows:
+
+| Potion | Heals | Costs | Enough for a whole life to about level |
+|---|---|---|---|
+| Panacea | 800 | 240 | 30 |
+| Ginseng | 1,200 | 360 | 55 |
+| Vanilla | 2,000 | 600 | 100 |
+| LifePotion | 7,000 | 1,000 | always |
+
+The florist has flowers and presents up to 999,000. The stable and its trainer have steeds for 5,000.
+
+**The CaravanTrader** in the market, between the FlowerFairy and the Pharmacist, has 8 garments and weapon looks a day out of 176, and others after midnight in Istanbul. Each comes back after 22 days, always, so a missed one is never lost. The 134 plainer ones cost 100,000 each and the 42 finer ones 250,000: all the silver of a day at level 35, or at 85. They give no power, are not bound, and may be sold on in a booth. Rest the pointer on one to see your hero in it. Once a minute the trader calls out the finest of the day to who stands near and has level 50. A look is asked about before it is bought: it costs days.
 
 **What gear costs.** One rule for all gear from level 10 on: a share of the silver that five levels of hunting bring just before it.
 
@@ -56,5 +69,5 @@ When what a kill or a level pays changes, work the prices out again by the same 
 
 ## Weak
 
-- A LifePotion for 1,000 heals any hero whole. From level 50 that is two kills, so nobody needs a potion between it and the cheapest.
-- Nothing in a shop is ever special: no guest, no rare piece, no reason to look in tomorrow.
+- A weapon look is seen only over its own kind of weapon, so who holds a blade cannot try a bow's.
+- Only the CaravanTrader has something new each day, and who never comes to the market does not hear of it.

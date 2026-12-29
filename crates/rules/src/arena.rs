@@ -42,8 +42,10 @@ pub const READY_MS: f64 = 5_000.0;
 /// How long they stay once it's decided.
 pub const OVER_MS: f64 = 3_000.0;
 
-/// The wins of a day that earn honor, each a fifth of what the day's rank is worth.
+/// The wins of a day that earn honor.
 pub const HONOR_WINS: u32 = 5;
+/// What each of them earns a hero with `START_POINTS`.
+const HONOR_AT_START: u32 = 1000;
 /// How many wins of a day over the same account count, for points and honor.
 pub const WINS_OVER_ONE: u32 = 2;
 
@@ -96,34 +98,12 @@ pub fn stake(mine: u32, theirs: u32, won: bool) -> i32 {
     }
 }
 
-/// The honor a day in the arena earns at `rank` with so many `wins`.
-pub fn honor(mode: Mode, rank: u32, wins: u32) -> u32 {
-    most_honor(mode, rank) * wins.min(HONOR_WINS) / HONOR_WINS
-}
-
-/// The honor of a day with all its wins at `rank`, after `HonorRewards.ini`; half as much again
-/// for teams, as `TeamArenaHonorRewards.ini` has it.
-pub fn most_honor(mode: Mode, rank: u32) -> u32 {
-    const AT: [(u32, u32); 11] = [
-        (1, 15_000),
-        (2, 14_000),
-        (3, 13_000),
-        (5, 12_000),
-        (10, 10_700),
-        (20, 9_700),
-        (50, 8_500),
-        (100, 7_500),
-        (200, 6_000),
-        (500, 3_000),
-        (1000, 500),
-    ];
-    let solo = AT
-        .windows(2)
-        .find(|w| (w[0].0..=w[1].0).contains(&rank))
-        .map_or(0, |w| {
-            let ((from, high), (to, low)) = (w[0], w[1]);
-            high - (high - low) * (rank - from) / (to - from)
-        });
+/// The honor a win earns at so many arena `points`: by points and not by rank, or the last of ten
+/// would be paid as the tenth of thousands. Half as much again for teams, as the original has it.
+pub fn honor(mode: Mode, points: u32) -> u32 {
+    let solo = (2 * points)
+        .saturating_sub(2 * START_POINTS - HONOR_AT_START)
+        .clamp(500, 3000);
     match mode {
         Mode::Solo => solo,
         Mode::Team => solo * 3 / 2,
@@ -172,12 +152,8 @@ fn an_upset_is_worth_more_than_a_sure_win() {
 }
 
 #[test]
-fn honor_falls_with_rank_and_ends() {
-    let most = most_honor;
-    assert_eq!(most(Mode::Solo, 1), 15_000);
-    assert_eq!(most(Mode::Team, 1), 22_500);
-    assert_eq!(most(Mode::Solo, 1000), 500);
-    assert_eq!((most(Mode::Solo, 0), most(Mode::Solo, 1001)), (0, 0));
-    assert!((1..1000).all(|r| most(Mode::Solo, r) >= most(Mode::Solo, r + 1)));
-    assert_eq!([0, 1, 5, 9].map(|wins| honor(Mode::Solo, 1, wins)), [0, 3_000, 15_000, 15_000]);
+fn honor_grows_with_points() {
+    let solo = |points| honor(Mode::Solo, points);
+    assert_eq!([0, 1300, 1500, 1700, 9000].map(solo), [500, 600, 1000, 1400, 3000]);
+    assert_eq!(honor(Mode::Team, 1500), 1500);
 }

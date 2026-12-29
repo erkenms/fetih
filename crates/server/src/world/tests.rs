@@ -4249,7 +4249,7 @@ fn an_arena_match_is_called_fought_scored_and_left() {
     }
     assert_eq!(world.hero(1).hp, 7);
 
-    // The day's end ranks them and pays honor, and all of it is kept.
+    // The day's end ranks them, and all of it is kept with the honor.
     world.tick_arena(now + 86_400_000.0);
     let mut kept = world.db.arena().unwrap();
     kept.sort_by_key(|(_, _, r)| r.last_rank);
@@ -4257,7 +4257,7 @@ fn an_arena_match_is_called_fought_scored_and_left() {
         panic!("{kept:?}")
     };
     assert_eq!((name.as_str(), best.points), ("Fighter1", 1516));
-    assert_eq!(best.honor, rules::arena::honor(solo, 1, 1));
+    assert_eq!(best.honor, rules::arena::honor(solo, 1516));
     assert_eq!((next.last_rank, next.today_fights), (2, 0));
 }
 

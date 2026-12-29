@@ -52,7 +52,9 @@ pub use rules::arena::Mode as ArenaMode;
 pub use rules::gear::{Gear, Spot};
 pub use rules::hero::{Look, Subclass, Subclasses};
 pub use rules::pk::{Infamy, Mode as PkMode};
+pub use rules::hero::in_name;
 use rules::status::Status;
+pub use rules::day::Daily;
 pub use rules::tower::Tower;
 pub use rules::tree::Tree;
 
@@ -122,12 +124,6 @@ pub const BANK_SIDE: usize = 10;
 pub const BANK_TABS: usize = 8;
 pub const TAB_PRICE: u32 = 100_000;
 pub const TAB_NAME: usize = 10;
-
-/// Whether a hero's name can have `c`: Latin letters only, and none that passes for another.
-pub fn in_name(c: char) -> bool {
-    c.is_ascii_alphanumeric()
-        || c.is_alphabetic() && ('À'..='ž').contains(&c) && !matches!(c, 'ĸ' | 'ŉ')
-}
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Bank {
@@ -373,6 +369,7 @@ pub struct Hero {
     /// Hair style (`color * 100 + style`); 0 uses `rules::hero::HAIR`.
     pub hair: u32,
     pub spouse: Option<String>,
+    pub guild: Option<String>,
     pub level: u32,
     pub exp: u64,
     pub map: MapId,
@@ -385,9 +382,15 @@ pub struct Hero {
     /// The day it last sent its free flower or kiss.
     pub gift_day: i64,
     pub tower: Tower,
+    /// Meteors it may bring to the forge, and lessons it may learn.
+    pub forge: Daily,
+    pub lessons: Daily,
     /// When it won its highest floor, in Unix seconds: of two on one floor the first is higher.
     #[serde(skip)]
     pub tower_at: u64,
+    /// Of the honor it earned in the arena.
+    #[serde(skip)]
+    pub honor_spent: u32,
     /// The map it came to the market from.
     #[serde(skip)]
     pub market_from: Option<MapId>,
@@ -436,7 +439,8 @@ pub const WHISPER_CHAT: u8 = 1;
 pub const TEAM_CHAT: u8 = 2;
 pub const BROADCAST_CHAT: u8 = 3;
 pub const WORLD_CHAT: u8 = 4;
-pub const GHOST_CHAT: u8 = 5;
+pub const GUILD_CHAT: u8 = 5;
+pub const GHOST_CHAT: u8 = 6;
 /// `CDlgTalk`'s limit on a line.
 pub const SAY_LIMIT: usize = 88;
 /// Broadcast queue rules: silver costs, queue paging, length limit, and release interval.
@@ -482,6 +486,34 @@ pub enum TeamAction {
     Dismiss,
     Kick(u32),
     Toggle(TeamRule),
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub enum GuildAct {
+    /// Asks the hero so named to come in.
+    Invite(String),
+    Answer {
+        from: u32,
+        accept: bool,
+    },
+    /// The leader puts a member out.
+    Dismiss(String),
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct GuildMember {
+    pub name: String,
+    pub level: u32,
+    pub body: u32,
+    pub face: u16,
+    pub online: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Guild {
+    pub name: String,
+    /// The first leads.
+    pub members: Vec<GuildMember>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug)]
@@ -895,7 +927,7 @@ pub struct ArenaRow {
 pub struct ArenaToday {
     pub wins: u32,
     pub fights: u32,
-    /// All the honor it ever earned.
+    /// The honor it has left, of both modes.
     pub honor: u32,
 }
 
@@ -1071,6 +1103,7 @@ pub enum Up {
         near: Cell,
     },
     PickUp(u32),
+    Guild(GuildAct),
     Team(TeamAction),
     Arena(ArenaAct),
     TradeSilver(u32),
@@ -1248,6 +1281,7 @@ pub struct PeerEquip {
     pub face: u16,
     pub hair: u32,
     pub spouse: Option<String>,
+    pub guild: Option<String>,
     pub donated: u64,
     /// The highest floor of the tower it won.
     pub floor: u32,
@@ -1307,6 +1341,7 @@ pub enum Down {
         look: Look,
         face: u16,
         spouse: Option<String>,
+        guild: Option<String>,
         cell: Cell,
         gesture: u32,
         dead: bool,
@@ -1531,6 +1566,22 @@ pub enum Down {
         invite: bool,
     },
     TeamRequestGone(u32),
+    /// The hero's guild, as it is now.
+    Guild(Option<Guild>),
+    /// The guild that hunted the most last week.
+    GuildOfWeek(Option<String>),
+    /// Hero `id` seen is in this guild now.
+    GuildOf {
+        id: u32,
+        guild: Option<String>,
+    },
+    /// Hero `from` wants this one in its guild.
+    GuildAsk {
+        from: u32,
+        name: String,
+        guild: String,
+    },
+    GuildAskGone(u32),
     /// Hero `from` proposed marriage.
     MarryRequest {
         from: u32,
@@ -1629,10 +1680,15 @@ pub enum Down {
     Hunt(u32),
     /// How many more thieves the account can catch.
     Thieves(u32),
-    /// The hero's solo wins in the arena today.
-    ArenaWins(u32),
+    /// The hero's wins in the arena today, alone and in a team.
+    ArenaWins([u32; 2]),
+    /// The honor the hero has left to spend.
+    Honor(u32),
     /// The hero won a floor of the tower.
     Tower(Tower),
+    Forge(Daily),
+    /// The lessons left, and how many kills the hero has made for the day's.
+    Lessons(Daily, u32),
     /// Where the thief is, of whom only a glint is seen.
     Glint(Cell),
     /// A hero seen reached a new level.

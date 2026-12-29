@@ -12,7 +12,7 @@ use sha2::{Digest, Sha256};
 pub const DEFAULT_DB: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../state/fetih.db");
 
 /// The version of `TABLES`. The deploy script reads this line.
-const SCHEMA: i64 = 23;
+const SCHEMA: i64 = 24;
 
 /// The oldest version players' data may be in.
 const OLDEST: i64 = 14;
@@ -34,6 +34,25 @@ const STEPS: &[&str] = &[
      ALTER TABLE hero ADD COLUMN tower_left INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE hero ADD COLUMN tower_day INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE hero ADD COLUMN tower_at INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE hero ADD COLUMN honor_spent INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE hero ADD COLUMN forge_left INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE hero ADD COLUMN forge_day INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE hero ADD COLUMN lessons_left INTEGER NOT NULL DEFAULT 0;
+     ALTER TABLE hero ADD COLUMN lessons_day INTEGER NOT NULL DEFAULT 0;
+     CREATE TABLE guild_member (
+        place INTEGER PRIMARY KEY AUTOINCREMENT,
+        hero TEXT NOT NULL UNIQUE REFERENCES hero (name) COLLATE NOCASE,
+        guild TEXT NOT NULL,
+        week INTEGER NOT NULL DEFAULT 0,
+        kills INTEGER NOT NULL DEFAULT 0,
+        kills_before INTEGER NOT NULL DEFAULT 0
+     );
+     CREATE TABLE guild_of_week (
+        week INTEGER PRIMARY KEY,
+        guild TEXT NOT NULL
+     );
+     UPDATE arena SET honor = honor + 1000 * min(today_wins, 5)
+        WHERE day = (unixepoch() + 3 * 3600) / 86400;",
 ];
 const SHARE_BANKS: &str = "ALTER TABLE account ADD COLUMN bank BLOB";
 
@@ -178,7 +197,13 @@ CREATE TABLE hero (
     tower INTEGER NOT NULL DEFAULT 0,
     tower_left INTEGER NOT NULL DEFAULT 0,
     tower_day INTEGER NOT NULL DEFAULT 0,
-    tower_at INTEGER NOT NULL DEFAULT 0
+    tower_at INTEGER NOT NULL DEFAULT 0,
+    -- Of the honor its arena rows say it earned.
+    honor_spent INTEGER NOT NULL DEFAULT 0,
+    forge_left INTEGER NOT NULL DEFAULT 0,
+    forge_day INTEGER NOT NULL DEFAULT 0,
+    lessons_left INTEGER NOT NULL DEFAULT 0,
+    lessons_day INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE item (
     hero TEXT NOT NULL REFERENCES hero (name) COLLATE NOCASE,
@@ -192,6 +217,20 @@ CREATE TABLE item (
     PRIMARY KEY (hero, worn, slot)
 );
 CREATE INDEX hero_account ON hero(account);
+/* Longest in the guild first; the first leads. Kills are of `week` and the one before it. */
+CREATE TABLE guild_member (
+    place INTEGER PRIMARY KEY AUTOINCREMENT,
+    hero TEXT NOT NULL UNIQUE REFERENCES hero (name) COLLATE NOCASE,
+    guild TEXT NOT NULL,
+    week INTEGER NOT NULL DEFAULT 0,
+    kills INTEGER NOT NULL DEFAULT 0,
+    kills_before INTEGER NOT NULL DEFAULT 0
+);
+/* The guild that wears gold in each week, for the one before it. */
+CREATE TABLE guild_of_week (
+    week INTEGER PRIMARY KEY,
+    guild TEXT NOT NULL
+);
 CREATE TABLE game_status (
     id INTEGER PRIMARY KEY CHECK(id=1),
     online INTEGER NOT NULL,

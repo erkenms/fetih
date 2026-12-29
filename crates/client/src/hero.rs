@@ -427,6 +427,7 @@ pub struct Hero {
     /// Hair style (`color * 100 + style`); 0 uses `rules::hero::HAIR`.
     pub hair: u32,
     pub spouse: Option<String>,
+    pub guild: Option<String>,
     pub level: u32,
     pub hp: u32,
     pub mp: u32,
@@ -475,6 +476,10 @@ pub struct Hero {
     pub subclasses: net::Subclasses,
     pub tree: net::Tree,
     pub tower: net::Tower,
+    pub forge: net::Daily,
+    pub lessons: net::Daily,
+    /// Kills that count for the day's lesson so far.
+    pub learning: u32,
     /// When it died; none while it lives.
     pub died: Option<f64>,
     /// Dead and walking as a ghost.

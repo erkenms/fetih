@@ -50,6 +50,7 @@ pub struct Online {
     /// Whether the hero was of the first rank's level when a guide last spoke to it; he calls
     /// until he has, and again when it is.
     guided: Option<bool>,
+    pub guild_of_week: Option<String>,
     /// For a game master: the map's NPCs (out of sight too), spawns, portals and spawn points.
     pub edit_npcs: Vec<(u32, net::NpcEdit, IVec2)>,
     pub spawns: Vec<(u32, net::SpawnArea)>,
@@ -546,6 +547,7 @@ impl Online {
             pinged: None,
             waiting: false,
             guided: None,
+            guild_of_week: None,
             heard: Instant::now(),
             ping: None,
         }
@@ -872,6 +874,8 @@ impl Game {
         let called = self.hero.profession.0 % 10 == 0
             && !self.hero.dead()
             && self.online.guided != Some(grown);
+        let daily = |n: &&data::Npc| n.daily.is_some();
+        let traders: Vec<_> = data::get().npcs.iter().filter(daily).collect();
         for n in &mut self.online.npcs {
             let guides = |key: &String| {
                 let npc = data::get().npc(key);
@@ -883,6 +887,20 @@ impl Game {
             {
                 n.hawk_at = now;
                 n.bubble = Some((data::text(if grown { "guide_call_grown" } else { "guide_call" }).into(), now));
+            }
+            // A trader with other goods each day calls out the finest, to who can save for it.
+            if self.hero.forge.day > 0
+                && now - n.hawk_at >= 2.0 * CALL_EVERY_MS
+                && let Some(npc) = (traders.iter()).find(|npc| Some(&npc.key) == n.key.as_ref())
+                && let (Some(data::Job::Sells(goods)), Some(daily)) = (&npc.job, npc.daily)
+            {
+                let today = data::goods_of(goods, daily, self.hero.forge.day);
+                let today = today.iter().filter_map(|&id| data::get().item(id));
+                if let Some(finest) = today.rev().max_by_key(|item| item.price) {
+                    let call = data::text("trader_call").replace("%s", &finest.name);
+                    n.hawk_at = now;
+                    n.bubble = Some((call, now));
+                }
             }
             if let Some((owner, hawk)) = &n.booth_sign
                 && !hawk.is_empty()
@@ -1418,6 +1436,17 @@ impl Game {
                     p.spouse = spouse;
                 }
             }
+            Down::Guild(guild) => self.ui.pm.guild = guild,
+            Down::GuildOfWeek(guild) => o.guild_of_week = guild,
+            Down::GuildOf { id, guild } => {
+                if o.id == id {
+                    self.hero.guild = guild;
+                } else if let Some(p) = o.peer_mut(id) {
+                    p.hero.guild = guild;
+                }
+            }
+            Down::GuildAsk { from, name, guild } => self.ui.guild_request(from, name, guild),
+            Down::GuildAskGone(from) => self.ui.guild_request_gone(from),
             Down::MarryRequest { from, name } => self.ui.marry_request(from, name),
             Down::MarryRequestGone(from) => self.ui.marry_request_gone(from),
             Down::ShopOpen { npc, items } => {
@@ -1680,10 +1709,15 @@ impl Game {
                 }
             }
             Down::Thieves(left) => self.ui.thieves = left,
+            Down::Honor(left) => self.ui.honor = left,
             Down::ArenaWins(wins) => self.ui.arena_wins = wins,
             Down::Status(status) => self.apply_status(&status.shifted(now), now),
             Down::Tree(tree) => self.hero.tree = tree,
             Down::Tower(tower) => self.hero.tower = tower,
+            Down::Forge(forge) => self.hero.forge = forge,
+            Down::Lessons(lessons, kills) => {
+                (self.hero.lessons, self.hero.learning) = (lessons, kills);
+            }
             Down::Skills(skills) => {
                 let skills = skills
                     .into_iter()
@@ -1919,6 +1953,7 @@ impl Game {
                 look,
                 face,
                 spouse,
+                guild,
                 cell,
                 gesture,
                 dead,
@@ -1940,6 +1975,7 @@ impl Game {
                 hero.effects = effects;
                 hero.infamy = infamy;
                 hero.spouse = spouse.clone();
+                hero.guild = guild;
                 if effects.flying {
                     hero.already_flying();
                 }
@@ -2277,6 +2313,7 @@ impl Game {
         out.extend((ui.pm.detail_queries.drain(..)).map(|name| Up::WhisperDetails { name }));
         out.extend((ui.pm.equip_views.drain(..)).map(|hero| Up::ViewEquip { hero }));
         out.extend(ui.team_acts.drain(..).map(Up::Team));
+        out.extend(ui.guild_acts.drain(..).map(Up::Guild));
         out.extend((ui.marry_acts.drain(..)).map(|(from, accept)| Up::MarryReply { from, accept }));
         out.extend(ui.subclass_acts.drain(..).map(Up::Subclass));
         out.extend(ui.tree_acts.drain(..).map(Up::Tree));
@@ -2486,6 +2523,7 @@ mod tests {
                 look: game.hero_look(),
                 face: 0,
                 spouse: None,
+                guild: None,
                 cell: cell.to_array(),
                 gesture: 0,
                 dead: false,

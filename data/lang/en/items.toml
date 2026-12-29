@@ -5417,7 +5417,7 @@ about = "Take it to the Mount Officer in Phoenix Castle. He gives a steed for it
 
 [meteor]
 name = "Meteor"
-about = "Required for promotion at Level 100. Monsters from Level 40 up drop it. LoveStone in the Market takes 3 of them for a divorce."
+about = "ArtisanWind in the Market works it into gear. Required for promotion at Level 100. Monsters from Level 40 up drop it. LoveStone in the Market takes 3 of them for a divorce."
 
 [silver_coins]
 name = "Silver"
@@ -6021,7 +6021,7 @@ name = "SandRaider"
 
 [samurai_legacy]
 name = "SamuraiLegacy"
-about = "The legacy of the noble Samurai will endow you with both physical prowess AND good looks!"
+about = "What a noble samurai left to who would wear it with honor."
 
 [dusk_romance]
 name = "DuskRomance"
@@ -6059,7 +6059,7 @@ name = "FancyAzure"
 about = "Embroidered with traditional Chinese designs, this blue garment shows royal style."
 [flame_robe]
 name = "FlameRobe"
-about = "This red robe is covered with an aura of mystery. Put it on, and you will be protected by a mystic power."
+about = "A red robe that moves like a flame, even without wind."
 
 [charming_suit]
 name = "CharmingSuit"
@@ -6072,7 +6072,7 @@ name = "CaribbeanPirate"
 name = "FatalAllure"
 [evernight]
 name = "Evernight"
-about = "A garment specially designed for Halloween! Its unique design makes it the most trendy costume for Halloween!"
+about = "Dark cloth for a night that does not end."
 
 [punk_rocker]
 name = "PunkRocker"
@@ -6127,7 +6127,7 @@ about = "A beautiful Miao style garment."
 
 [warlock_robe]
 name = "WarlockRobe"
-about = "A robe of the western warlock with an aura of mystery. Put it on, and you will be protected by a mystic power."
+about = "A robe as the warlocks of the west wear it."
 
 [mongolian_dress]
 name = "MongolianDress"
@@ -6230,11 +6230,11 @@ about = "It is patterned on Monkey King's gown which was awarded by Heavenly Emp
 
 [golden_storm]
 name = "GoldenStorm"
-about = "Limited edition. This is the garment that the Handsome Monkey King obtained while wreaking havoc in the ocean palace."
+about = "This is the garment that the Handsome Monkey King obtained while wreaking havoc in the ocean palace."
 
 [featered_robe]
 name = "FeatheredRobe"
-about = "Limited edition. Woven from peacock feathers, this garment symbolizes courage and pride."
+about = "Woven from peacock feathers, this garment symbolizes courage and pride."
 
 [beach_suit_2]
 name = "BeachSuit"
@@ -6242,7 +6242,7 @@ about = "Wear it on the beach and enjoy the sunshine and beautiful sea."
 
 [pure_punk]
 name = "PurePunk"
-about = "Limited edition. This garment is made for those who have the courage to say NO."
+about = "This garment is made for those who have the courage to say NO."
 
 [armorof_holy_light]
 name = "ArmorofHolyLight"
@@ -6266,7 +6266,7 @@ name = "BloodThirst"
 about = "When wearing it, you'll feel a sense of elegance, charm and mystery."
 [anniversary_suit_female]
 name = "AnniversarySuit(Female)"
-about = "Limited edition. Specially made for the 9th anniversary."
+about = "Specially made for the 9th anniversary."
 
 [graceful_beauty]
 name = "GracefulBeauty"
@@ -6274,7 +6274,7 @@ about = "This garment can fully show a lady's grace."
 
 [anniversary_suit_female_2]
 name = "AnniversarySuit(Female)"
-about = "Limited edition. Specially made for the 9th anniversary."
+about = "Specially made for the 9th anniversary."
 
 [sober_dark]
 name = "SoberDark"
@@ -6434,7 +6434,7 @@ about = "A dark and neat uniform."
 
 [dream_garment]
 name = "DreamGarment"
-about = "Specially designed for you. Thank you for sharing CO with your friends."
+about = "A dress as light as a dream one does not want to wake from."
 
 [dancing_dress]
 name = "DancingDress"
@@ -6446,7 +6446,7 @@ about = "Perfectly tailored, this formal suit uses classical black to show off t
 
 [featered_robe_2]
 name = "FeatheredRobe"
-about = "Limited edition. Woven from peacock feathers, this garment symbolizes courage and pride."
+about = "Woven from peacock feathers, this garment symbolizes courage and pride."
 
 [nobody_suit_2]
 name = "NobodySuit"
@@ -6458,7 +6458,7 @@ about = "It reminds people of the years when the many families competed for cont
 
 [pure_punk_2]
 name = "PurePunk"
-about = "Limited edition. This garment is made for those who have the courage to say NO."
+about = "This garment is made for those who have the courage to say NO."
 
 [fairy_tale_2]
 name = "FairyTale"
@@ -6544,7 +6544,7 @@ about = "This rare garment was made from ancient fairy tales and the softest fab
 
 [anniversary_suit_male]
 name = "AnniversarySuit(Male)"
-about = "Limited edition. Specially made for the 9th anniversary."
+about = "Specially made for the 9th anniversary."
 
 [assassin_suit]
 name = "AssassinSuit"
@@ -6552,7 +6552,7 @@ about = "A cool garment that suits a merciless killer."
 
 [anniversary_suit_male_2]
 name = "AnniversarySuit(Male)"
-about = "Limited edition. Specially made for the 9th anniversary."
+about = "Specially made for the 9th anniversary."
 
 [beggars_rags]
 name = "Beggar'sRags"
@@ -6617,7 +6617,7 @@ about = "A neat suit with plaid pattern, which reminds you of the school days."
 
 [color_of_wind]
 name = "ColorOfWind"
-about = "It's a special garment made for the anniversary. Thank you for everything."
+about = "Thin cloth in the colors the wind has at dusk."
 
 [cogsofthe_heart]
 name = "CogsoftheHeart"

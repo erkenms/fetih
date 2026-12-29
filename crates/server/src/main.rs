@@ -2,6 +2,7 @@
 //! chooses or makes a hero, and the same connection then plays.
 
 mod db;
+mod names;
 mod npc;
 mod outbox;
 mod world;

@@ -231,9 +231,12 @@ pub(crate) struct PmSession {
 pub(crate) enum Removing {
     Friend(String),
     Log(String),
+    /// Out of the guild the hero leads.
+    Member(String),
 }
 
 pub(crate) struct PmUi {
+    pub guild: Option<net::Guild>,
     pub sessions: Vec<PmSession>,
     next_seq: u64,
     next_send_seq: u32,
@@ -271,6 +274,7 @@ pub(crate) struct PmUi {
 impl PmUi {
     pub fn new() -> Self {
         Self {
+            guild: None,
             sessions: Vec::new(),
             next_seq: 0,
             next_send_seq: 0,
@@ -928,6 +932,9 @@ impl Ui {
     pub(super) fn remove_asked(&mut self) {
         match self.pm.removing.take() {
             Some(Removing::Friend(name)) => self.pm.friends.remove(&name),
+            Some(Removing::Member(name)) => {
+                self.guild_acts.push(net::GuildAct::Dismiss(name));
+            }
             Some(Removing::Log(contact)) => {
                 self.pm.delete_log(&contact);
                 if self
@@ -948,6 +955,9 @@ impl Ui {
         let (window, ask, name) = match &self.pm.removing {
             Some(Removing::Friend(name)) if self.pm.list_open => {
                 (LIST_KEY, "friend_remove_ask", name)
+            }
+            Some(Removing::Member(name)) if self.pm.list_open => {
+                (LIST_KEY, "guild_dismiss_ask", name)
             }
             Some(Removing::Log(name)) if self.pm.history_open => {
                 (HISTORY_KEY, "pm_delete_ask", name)

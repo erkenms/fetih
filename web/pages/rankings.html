@@ -4,9 +4,24 @@
 {% block content %}
 {% call box(title, "rank") %}
 <div class="boards">
-  <a href="{{ board.by_level }}"{% if not board.by_tower %} aria-current="page"{% endif %}>{{ t.level }}</a>
+  <a href="{{ board.by_level }}"{% if not board.by_tower and board.guilds is none %} aria-current="page"{% endif %}>{{ t.level }}</a>
   <a href="{{ board.tower }}"{% if board.by_tower %} aria-current="page"{% endif %}>{{ t.tower }}</a>
+  <a href="/rankings?by=guild"{% if board.guilds is not none %} aria-current="page"{% endif %}>{{ t.guilds }}</a>
 </div>
+{% if board.guilds is not none %}
+{% if board.guilds %}
+<table class="ranks">
+  <thead><tr><th>{{ t.rank }}</th><th>{{ t.guild }}</th><th>{{ t.members }}</th><th>{{ t.week_kills }}</th></tr></thead>
+  <tbody>
+    {% for g in board.guilds %}
+    <tr><td>{{ loop.index }}</td><td>{{ g.name }}{% if g.gold %} · <b>{{ t.won_last_week }}</b>{% endif %}</td><td>{{ g.members }}</td><td>{{ g.kills }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">{{ t.no_guilds }}</p>
+{% endif %}
+{% else %}
 <form class="filters" action="/rankings">
   {% if board.by_tower %}<input type="hidden" name="by" value="tower">{% endif %}
   <input type="search" name="search" aria-label="{{ t.character_name }}" placeholder="{{ t.character_name }}" value="{{ board.search }}" maxlength="15">
@@ -51,6 +66,7 @@
   <span>{{ board.page }} / {{ board.pages }}</span>
   {% if board.page < board.pages %}<a href="{{ board.next }}">{{ t.next }} ›</a>{% endif %}
 </div>
+{% endif %}
 {% endif %}
 {% endcall %}
 {% endblock %}
