@@ -161,14 +161,19 @@ pub fn release(store: &Store, key: &SigningKey, release: &Release) -> Result<(Ma
         }
     }
     let programs = [
-        (&release.client, &mut manifest.client),
-        (&release.launcher, &mut manifest.launcher),
+        ("client", &release.client, &mut manifest.client),
+        ("launcher", &release.launcher, &mut manifest.launcher),
     ];
-    for (folders, published) in programs {
+    for (role, folders, published) in programs {
         for (platform, dir) in folders {
             let files = up(dir)?;
-            let programs = files.iter().filter(|f| f.exec).count();
-            ensure!(programs == 1, "{programs} programs in {}", dir.display());
+            let mut programs = files.iter().filter(|f| f.exec);
+            let name = programs.next().and_then(|f| Path::new(&f.path).file_stem());
+            ensure!(
+                name.is_some_and(|name| name == role) && programs.next().is_none(),
+                "expected only the {role} program in {}",
+                dir.display()
+            );
             published.insert(platform.clone(), files);
         }
     }
