@@ -62,26 +62,11 @@ Twenty maps had boxed music areas that left 36 portals, landings and keepers (in
 
 We audited every map, portal, landing, revive and keeper in `data/maps.toml` and verified live client entry into Twin City, Job Center, Ape City's portal and tower floors 1, 31 and 51. Headless runs have no audio device, so loudness was verified by EBU R 128 measurements rather than by ear.
 
-## 2026-12-29: A pirate's Q thrusts with the rapier up close
-
-EagleEye now uses both of a pirate's weapons by distance: against an enemy within 2 paces while holding a rapier, Q is an immediate thrust of the rapier with steel animation, effects (`Rab_Est_att` and `Rab_Est_acc`) and sound (`WildSword.wav`), with the same damage and Black Spot reset. Farther away — or at a PowderKeg when holding a pistol — it fires the pistol as before. A pirate holding only a rapier can now cast Q too, walking up to 2 paces to thrust. Tooltips are updated in English and Turkish, and peers see the same close thrust.
-
-A scripted pirate in Twin City cast Q on the TrainingBandit at 2 paces (captured the rapier thrust lunge and steel slash frames), at 6 paces (captured the pistol shot and smoke burst), chained D into two Q thrusts at 2 paces, and with a rapier alone walked from 5 paces to 2 paces to thrust. We did not test two clients observing each other or PvP peer impact playback live.
-
-## 2026-12-29: Dark red crypts and closing rims for floors 51 to 60
-
-The tower now reaches floor 60 across ten distinct routes in the two dark red crypts (`ice_crypt_5` and `ice_crypt_6`), each with wide open halls 33 to 39 paces apart so the next fight always shows on the small map. Once a hall's pack wakes, a ring of fire closes inward from 22 paces out in three steps — leaving a safe eye of 10, then 8, then 6 paces — and goes out as soon as the last enemy in that hall falls. Floors 51 to 59 layer it with shoves, frost, fallen fires, hooks, waves and twins, and floor 60 pits the hero against ThunderApeKing inside the closing rim.
-
-A scripted level 46 trojan in shop gear (no tree points or potions) entered all ten floors and saw the first pack on the map, verified damage while standing in the rim, cleared floor 51 (6.3 and 12.5 seconds; rim went out cleanly after hall 1) and beat ThunderApeKing on floor 60 in 55.9 seconds with 53% life left, watching the ring tighten to 6 paces. We did not clear floors 52 to 59 or test other classes on 51 to 60.
-
-## 2026-12-29: Complete shield stock across city armorers
-
-Ape City's Armorer skipped the level 55 OctagonalShield (47, then 62 and 70), forcing a warrior hunting there to go back to Phoenix Castle. The same gap hit shields in the other cities: Twin City lacked the level 40 SoftShield, Desert City's first Armorer missed levels 70, 92 and 100, and Bird Island missed levels 85 and 110. Every city Armorer now sells every shield in its level range, and Desert City's second Armorer groups its two shields together.
-
-A scripted warrior opened the Armorer in Ape City, Twin City, Desert City (first keeper) and Bird Island and saw the full shield line in order on the Warrior tab. We did not buy and equip each shield or check Desert City's second Armorer window directly.
-
 ## Older
 
+- 2026-12-29: A pirate's Q thrusts with the rapier up close.
+- 2026-12-29: Dark red crypts and closing rims for floors 51 to 60.
+- 2026-12-29: Complete shield stock across city armorers.
 - 2026-12-29: A last kill cancels the hall’s fire even when several blows are due together.
 - 2026-12-29: A flame marks the fallen enemy while its fire threatens the hero.
 - 2026-12-29: The Mount Officer gives the remaining bandit count and only sends a hero to Tiger Cave while a catch is left.
