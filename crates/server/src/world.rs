@@ -2414,6 +2414,23 @@ impl World {
             return;
         }
         let stack = item.stack;
+        if is_coins(stack) {
+            let Some(silver) = p.hero.silver.checked_add(stack[1]) else {
+                p.notice("silver_full");
+                return;
+            };
+            if !self.edit_items(id, |hero| {
+                hero.silver = silver;
+                true
+            }) {
+                return;
+            }
+            self.remove_ground(ground);
+            let found = Line::new("found_silver").with(Arg::Number(stack[1]));
+            self.players[&id].tell(Down::Notice(found));
+            self.players[&id].tell(Down::PickedUp);
+            return;
+        }
         let Some(cell) = p.inv().free_spot(stack[0]) else {
             p.bag_full(stack[0]);
             return;
@@ -4946,6 +4963,24 @@ fn bank_action(hero: &mut net::Hero, action: net::BankAction) -> bool {
         }
     }
     true
+}
+
+/// So much silver as it lies on the ground, if any: the more, the bigger the heap.
+fn coins(silver: u32) -> Option<net::Stack> {
+    let heap = match silver {
+        0 => return None,
+        1..1_000 => "silver_coins",
+        1_000..10_000 => "silver_handful",
+        10_000..50_000 => "silver_pile",
+        50_000..200_000 => "gold_coins",
+        200_000..1_000_000 => "gold_handful",
+        _ => "gold_pile",
+    };
+    Some([data::get().items[heap], silver, 0])
+}
+
+fn is_coins([id, ..]: net::Stack) -> bool {
+    matches!(id / 1000, 1090 | 1091)
 }
 
 /// Takes `count` of item `id` out of `bag`, bound copies first; false, and nothing taken, if it

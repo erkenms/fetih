@@ -44,6 +44,18 @@ pub const DECAY_MS: f64 = 6.0 * 60_000.0;
 pub const DECAY: u32 = 1;
 pub const JAIL_DECAY: u32 = 3;
 
+/// The level from which a hero that another kills loses something.
+pub const LOSES_FROM_LEVEL: u32 = 40;
+
+/// Percent of the silver a hero carries that it drops when another kills it, by its name then.
+pub fn silver_lost(infamy: Infamy) -> u32 {
+    match infamy {
+        _ if infamy.innocent() => 10,
+        _ if infamy.black() => 30,
+        _ => 20,
+    }
+}
+
 /// Minutes online until a hero with so many PK points has fewer than `limit`, in jail or out.
 pub fn minutes_below(points: u32, limit: u32, jailed: bool) -> u32 {
     let each = if jailed { JAIL_DECAY } else { DECAY };

@@ -87,7 +87,7 @@ Trade and risk are half of this game; daily limits must not kill them. So we lim
 - What the tower gives is part of the hero and cannot be traded.
 - A killed hero may lose unbound things from its bag, never bound gear.
 
-This part is a direction. The upgrade system and what death costs are not designed yet: do not build them from these lines.
+This part is a direction. The upgrade system is not designed yet: do not build it from these lines. What death costs stands in `systems/pk.md`.
 
 ## What we believe now
 

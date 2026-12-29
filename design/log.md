@@ -2,6 +2,13 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: The road has robbers
+
+- A killer got nothing and the dead lost nothing, so killing was only a nuisance. Now a hero of level 40 or more that another hero kills drops 10% of the silver it carries, 20% with a blue or red name, 30% with a black one, and with such a name also one unbound thing from its bag. For 20 seconds only the killer may pick it up.
+- So a full purse makes a road exciting, and the warehouse has a use. Gear on the body, bound things and the warehouse are never at risk, for that would be weeks.
+- Played by scripts with a million silver each: a white name dropped 100,000, a red one 200,000 and a meteor, a black one 300,000 and a potion before it went to jail, one of level 39 nothing. The killer picked all up.
+- The shares are a guess. Nobody has been robbed by a person, or seen the coins on the ground.
+
 ## 2026-12-29: Honor buys something
 
 - Honor was a number that nothing asked for, and with few players it was given away: of ten who fought, the last was paid as the tenth of thousands. Now each of a day's first five wins pays at once, by arena points: 1,000 at the start, up to 3,000 for the best.

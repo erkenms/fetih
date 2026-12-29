@@ -771,7 +771,8 @@ impl World {
         if by == id || q.lawless() || q.room().is_some() {
             return;
         }
-        let black = q.infamy(now).black();
+        let infamy = q.infamy(now);
+        let black = infamy.black();
         let killed = q.hero.name.clone();
         if let Some(p) = self.players.get(&by) {
             let line = net::Line::new("killed_by").with(net::Arg::Name(p.hero.name.clone()));
@@ -791,8 +792,57 @@ impl World {
                 p.tell(Down::Notice(line));
             }
         }
+        self.despoil(by, id, infamy, now);
         if black {
             self.send_to_jail(id, now);
+        }
+    }
+
+    /// Hero `id`, whom `by` killed, drops some of the silver it carries, and one unbound thing if
+    /// its name wasn't white.
+    fn despoil(&mut self, by: u32, id: u32, infamy: rules::pk::Infamy, now: f64) {
+        let q = &self.players[&id];
+        if q.hero.level < rules::pk::LOSES_FROM_LEVEL {
+            return;
+        }
+        let (map, at) = (q.hero.map, q.cell());
+        let lost = u64::from(q.hero.silver) * u64::from(rules::pk::silver_lost(infamy)) / 100;
+        let mut dropped = Vec::new();
+        if let Some(coins) = super::coins(lost as u32) {
+            dropped.push((None, coins));
+        }
+        if !infamy.innocent() {
+            let bag = q.hero.bag.iter().enumerate();
+            let loose: Vec<_> = bag
+                .filter_map(|(slot, stack)| Some((Some(slot), (*stack)?)))
+                .filter(|&(slot, stack)| {
+                    !rules::gear::is_bound(stack) && !slot.is_some_and(|slot| q.is_offered(slot))
+                })
+                .collect();
+            if !loose.is_empty() {
+                dropped.push(loose[self.below(loose.len() as u32) as usize]);
+            }
+        }
+        let owner = self.players.get(&by).map(|p| p.hero.name.clone());
+        for (slot, stack) in dropped {
+            let Some(cell) = self.ground_cell(map, at) else {
+                return;
+            };
+            let gone = self.edit_items(id, |hero| {
+                match slot {
+                    Some(slot) => hero.bag[slot] = None,
+                    None => hero.silver -= stack[1],
+                }
+                true
+            });
+            if !gone {
+                return;
+            }
+            self.put_ground(map, cell, stack, owner.clone(), now);
+            self.players[&id].tell(Down::Notice(match slot {
+                Some(_) => net::Line::new("lost_thing").with(net::Arg::Item(stack[0])),
+                None => net::Line::new("lost_silver").with(net::Arg::Number(stack[1])),
+            }));
         }
     }
 
