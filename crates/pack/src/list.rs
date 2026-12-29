@@ -242,6 +242,9 @@ pub fn find<'a>(vfs: &'a Vfs, client: &Path, root: &Path) -> Result<Need<'a>> {
     for dir in [client, &root.join("assets/game")] {
         walk(dir, dir, &mut there)?;
     }
+    for (path, _) in &mut there {
+        path.make_ascii_lowercase();
+    }
     let there = there.iter().map(|(path, _)| client_path(path));
     for path in names.plain.iter().map(String::as_str).chain(there) {
         // Ours, and a pattern that fits every mesh.
@@ -620,12 +623,24 @@ pub fn write(client: &Path, root: &Path) -> Result<()> {
     walk(&game, &game, &mut files)?;
     let mut lines: Vec<(&str, &str, u64, String)> = Vec::new();
     let mut used = HashSet::new();
+    let mut originals = Vec::new();
+    walk(client, client, &mut originals)?;
+    let by_name: HashMap<_, _> = originals
+        .iter()
+        .map(|(p, _)| (p.to_ascii_lowercase(), p))
+        .collect();
     for (path, size) in files {
         let data = std::fs::read(game.join(&path))?;
+        let path = path.to_ascii_lowercase();
         let state = match dds::info(&data) {
             Some(info) if info.ours => "ours",
             Some(_) => "upscaled",
-            None if std::fs::read(client.join(&path)).is_ok_and(|was| was == data) => "original",
+            None if by_name
+                .get(&path)
+                .is_some_and(|p| std::fs::read(client.join(p)).is_ok_and(|was| was == data)) =>
+            {
+                "original"
+            }
             None => "ours",
         };
         let path = client_path(&path).to_string();
@@ -639,9 +654,9 @@ pub fn write(client: &Path, root: &Path) -> Result<()> {
         lines.push((state, what, size, path.clone()));
         used.insert(path);
     }
-    let mut originals = Vec::new();
-    walk(client, client, &mut originals)?;
-    let unused = originals.into_iter().filter(|(p, _)| !used.contains(p));
+    let unused = originals
+        .into_iter()
+        .filter(|(p, _)| !used.contains(&p.to_ascii_lowercase()));
     lines.extend(unused.map(|(path, size)| ("unused", "-", size, path)));
     lines.sort();
 
@@ -681,7 +696,7 @@ pub fn walk(root: &Path, dir: &Path, out: &mut Vec<(String, u64)>) -> Result<()>
             let name = path
                 .strip_prefix(root)?
                 .to_string_lossy()
-                .to_ascii_lowercase();
+                .replace(std::path::MAIN_SEPARATOR, "/");
             out.push((name, entry.metadata()?.len()));
         }
     }

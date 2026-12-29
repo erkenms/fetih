@@ -81,7 +81,7 @@ fn build(root: &Path) -> Result<()> {
     let mut paths = Vec::new();
     list::walk(&game, &game, &mut paths)?;
     // What players download again is what moves in a file.
-    paths.sort();
+    paths.sort_by_cached_key(|(path, _)| path.to_ascii_lowercase());
     let loose = out.join("files");
     let _ = std::fs::remove_dir_all(&loose);
     for dir in ["art", "fonts"] {
@@ -99,6 +99,7 @@ fn build(root: &Path) -> Result<()> {
     }
     for (path, size) in paths {
         let from = game.join(&path);
+        let path = path.to_ascii_lowercase();
         if path == "icon.png" {
             std::fs::copy(from, out.join(path))?;
             continue;
