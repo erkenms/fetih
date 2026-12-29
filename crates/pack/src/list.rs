@@ -667,7 +667,9 @@ pub fn write(client: &Path, root: &Path) -> Result<()> {
         let sum = sums.entry((state, what)).or_default();
         *sum = (sum.0 + 1, sum.1 + size);
     }
-    let file = root.join("build/assets.tsv");
+    let build = root.join("build");
+    std::fs::create_dir_all(&build)?;
+    let file = build.join("assets.tsv");
     std::fs::write(&file, out)?;
     for ((state, what), (count, size)) in sums {
         let size = size as f64 / 1e6;
