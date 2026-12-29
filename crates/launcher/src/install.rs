@@ -332,10 +332,16 @@ impl Home {
             match made {
                 Ok(()) => {
                     remove_dir(&old)?;
-                    if dir.exists() {
+                    let replacing = dir.try_exists()?;
+                    if replacing {
                         rename(dir, &old)?;
                     }
-                    rename(&new, dir)?;
+                    if let Err(error) = rename(&new, dir) {
+                        if replacing {
+                            rename(&old, dir)?;
+                        }
+                        return Err(error.into());
+                    }
                     let _ = remove_dir(&old);
                     return Ok(());
                 }
