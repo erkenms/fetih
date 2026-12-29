@@ -2495,7 +2495,7 @@ links = ["taoist_monk_wild_w3"]
 
 [keystone_taoist_monk_wild_w]
 kind = "keystone"
-give = { mana_to_magic = 4, mana_percent = 40, life_percent = -15 }
+give = { mana_to_magic = 1, mana_percent = 40, life_percent = -15 }
 at = [-3197, 777]
 links = ["taoist_monk_wild_w4"]
 
@@ -2524,7 +2524,7 @@ links = ["taoist_monk_wild_e3"]
 
 [keystone_taoist_monk_wild_e]
 kind = "keystone"
-give = { healing_to_magic = 60, healing_power = 15, defense_percent = -15 }
+give = { healing_to_magic = 40, healing_power = 15, defense_percent = -15 }
 at = [-3289, -95]
 links = ["taoist_monk_wild_e4"]
 

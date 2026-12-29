@@ -16,7 +16,7 @@ Kicks, palms, and help for a friend.
 |---|---|---|---|
 | Q | RadiantPalm | With prayer beads: strike all enemies in a line of 6 paces for 140-200% damage. | 4-3 s |
 | W | Serenity | Frees you and the team within 6 paces from poison, stun and all other ailments, and keeps them off for 3 seconds. | 20-14 s |
-| E | FlyingKick | Leap to a target up to 8-10 paces away. An enemy takes 120-180% damage and flies up to 5 paces; a friend gets a shield that takes 150-550 damage for 4 seconds. | 10-6 s |
+| E | FlyingKick | Leap to a target up to 8-10 paces away. An enemy takes 120-180% damage and flies up to 5 paces; a friend gets a shield that takes 45-145% of his attack for 4 seconds. | 10-6 s |
 | R | Oblivion | For 12-16 seconds you move and strike faster, and your blows deal 130-170% damage. | 110-80 s |
 | D | CripplingPalm | With two prayer beads: pull an enemy up to 10 paces away to your side for 100-160% damage and stun it for 1 second. | 15-11 s |
 | F | WhirlwindKick | With prayer beads: kick all enemies within 5 paces into the air for 100-160% damage. | 12-9 s |

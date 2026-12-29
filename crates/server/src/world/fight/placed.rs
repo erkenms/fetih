@@ -206,7 +206,10 @@ impl World {
             let Some(rank) = skill(HEALING_RAIN).and_then(|s| s.ranks.get(rain.level)) else {
                 continue;
             };
-            let team = self.players.get(&rain.by).and_then(|p| p.team);
+            let Some(by) = self.players.get(&rain.by) else {
+                continue;
+            };
+            let (team, heal) = (by.team, by.magic(rank.power));
             for (&id, p) in &self.players {
                 let ours = id == rain.by || team.is_some() && p.team == team;
                 if ours
@@ -214,12 +217,12 @@ impl World {
                     && (p.hero.map, p.room()) == (rain.map, rain.room)
                     && geo::within(p.cell().as_vec2(), rain.at, rank.range)
                 {
-                    healed.push((rain.by, id, rank.power));
+                    healed.push((rain.by, id, heal));
                 }
             }
         }
-        for (by, id, power) in healed {
-            self.impact_hero(by, id, None, SkillImpact::Heal(power), now);
+        for (by, id, heal) in healed {
+            self.impact_hero(by, id, None, SkillImpact::Heal(heal), now);
         }
     }
 

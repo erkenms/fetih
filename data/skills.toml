@@ -907,7 +907,7 @@ target = 0
 represent = 1
 levels = 5
 power = { base = 30120, step = 15 }
-close = { base = 150, step = 100 }
+close = { base = 45, step = 25 }
 distance = [8, 8, 9, 9, 10]
 percent = 100
 secs = 4
@@ -1073,9 +1073,9 @@ target = 0
 represent = 1
 levels = 10
 mana = { base = 5, step = 3 }
-power = { base = 25, step = 20 }
+power = { base = 135, step = 4 }
 distance = [9, 10, 10, 11, 11, 12, 12, 13, 13, 14]
-monsters = 200
+monsters = 280
 percent = 100
 intone = 250
 lead = 66
@@ -1091,7 +1091,7 @@ target = 1
 represent = 1
 levels = 5
 mana = { base = 80, step = 25 }
-power = { base = 500, step = 250 }
+power = { base = 350, step = 60 }
 distance = 12
 percent = 100
 intone = 500
@@ -1107,7 +1107,7 @@ target = 4
 represent = 1
 levels = 5
 mana = { base = 50, step = 10 }
-power = { base = 50, step = 30 }
+power = { base = 39, step = 7 }
 distance = 9
 range = 5
 percent = 100
@@ -1123,7 +1123,7 @@ target = 4
 represent = 1
 levels = 5
 mana = { base = 30, step = 8 }
-power = { base = 110, step = 40 }
+power = { base = 220, step = 10 }
 distance = { base = 7, step = 1 }
 range = 5
 percent = 100
@@ -1138,7 +1138,7 @@ target = 4
 represent = 1
 levels = 5
 mana = { base = 25, step = 8 }
-power = { base = 180, step = 50 }
+power = { base = 175, step = 10 }
 distance = { base = 10, step = 1 }
 percent = 100
 intone = 300
@@ -1154,7 +1154,7 @@ target = 1
 represent = 1
 levels = 5
 mana = { base = 40, step = 20 }
-power = { base = 400, step = 250 }
+power = { base = 310, step = 60 }
 distance = 12
 percent = 100
 secs = { base = 5, step = 1 }
@@ -1196,7 +1196,7 @@ sort = 5
 target = 0
 represent = 1
 levels = 5
-power = { base = 500, step = 130 }
+power = { base = 310, step = 25 }
 distance = 12
 range = 9
 percent = 100
@@ -1211,7 +1211,7 @@ target = 0
 represent = 1
 levels = 5
 mana = { base = 120, step = 30 }
-power = { base = 900, step = 220 }
+power = { base = 480, step = 40 }
 distance = [10, 11, 12, 14, 15]
 percent = 100
 cooldown = { base = 80000, step = -5000 }
@@ -1226,7 +1226,7 @@ target = 0
 represent = 1
 levels = 5
 mana = { base = 60, step = 20 }
-power = { base = 420, step = 100 }
+power = { base = 270, step = 20 }
 distance = { base = 10, step = 1 }
 percent = 100
 cooldown = { base = 14000, step = -1000 }
@@ -1295,7 +1295,7 @@ target = 0
 represent = 1
 levels = 5
 mana = { base = 50, step = 15 }
-power = { base = 260, step = 70 }
+power = { base = 205, step = 15 }
 distance = [6, 7, 8, 8, 9]
 range = [4, 4, 5, 5, 6]
 percent = 100
@@ -1309,7 +1309,7 @@ target = 4
 represent = 1
 levels = 5
 mana = { base = 55, step = 15 }
-power = { base = 120, step = 35 }
+power = { base = 140, step = 10 }
 distance = 8
 range = 3
 percent = 100
@@ -1325,8 +1325,8 @@ target = 4
 represent = 1
 levels = 5
 mana = { base = 50, step = 15 }
-power = { base = 150, step = 45 }
-close = { base = 180, step = 110 }
+power = { base = 190, step = 10 }
+close = { base = 125, step = 30 }
 distance = 8
 range = 3
 percent = 100

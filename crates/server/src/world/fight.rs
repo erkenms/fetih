@@ -56,7 +56,7 @@ const THUNDER_GIVES: u32 = 10;
 /// Percent that heroes take off each other's blows, so a duel leaves time to answer.
 const AMONG_HEROES: u32 = 25;
 /// The same for spells, which no luck dodges and no armor softens much.
-const SPELLS_AMONG_HEROES: u32 = 40;
+const SPELLS_AMONG_HEROES: u32 = 50;
 /// Percent that a skill heals or shields less while its target fights another hero: a friend, and
 /// its caster, who else could not be felled alone.
 const HEALS_LESS: u32 = 50;
@@ -588,6 +588,11 @@ impl Player {
             true => reduce(amount, HEALS_SELF_LESS),
             false => reduce(amount, HEALS_LESS),
         }
+    }
+
+    /// So many percent of its magic attack: what its spells hurt, heal or shield.
+    pub(super) fn magic(&self, percent: u32) -> u32 {
+        scaled(self.stats().magic_attack, f64::from(percent) / 100.0).max(1)
     }
 
     /// Gives it back so much life and mana, to its most.
@@ -1411,7 +1416,7 @@ impl World {
     fn magic_blow(&mut self, by: u32, power: u32, target: Target) -> Roll {
         let now = self.now();
         let p = &self.players[&by];
-        let damage = p.stats().magic_attack.saturating_add(power).max(1);
+        let damage = p.magic(power);
         let damage = scaled(damage, f64::from(p.fight.status.might(now)) / 100.0);
         let damage = scaled(damage, f64::from(self.fury(by, target)) / 100.0);
         let p = &self.players[&by];
@@ -3816,10 +3821,11 @@ impl World {
             match target.filter(|&t| t != Target::Hero(by)) {
                 None if s.sort == HEAL => {
                     let spell = Some((sp.id, sp.level));
-                    self.impact_hero(by, by, spell, SkillImpact::Heal(rank.power), now);
+                    let heal = SkillImpact::Heal(self.players[&by].magic(rank.power));
+                    self.impact_hero(by, by, spell, heal, now);
                 }
                 None if sp.id == TIDE => {
-                    let heal = SkillImpact::Heal(rank.close_share);
+                    let heal = SkillImpact::Heal(self.players[&by].magic(rank.close_share));
                     self.impact_hero(by, by, Some((sp.id, sp.level)), heal, now);
                 }
                 None => {
@@ -3878,7 +3884,7 @@ impl World {
             STATUS if id == REFLECT_ID => st.reflect = share.map(|share| (share, now + step)),
             STATUS if id == AZURE_SHIELD => {
                 p.fight.cleanse();
-                let shield = p.helped(rank.power, true, now);
+                let shield = p.helped(p.magic(rank.power), true, now);
                 p.fight.status.shield(shield, now + step, true, now);
             }
             _ if id == PRAY => st.give_buff(PRAY, 0, now + step * scale),
@@ -3920,10 +3926,14 @@ impl World {
             && let Target::Hero(q) = target
             && !self.hostile(by, target, now)
         {
-            let share = rank.close_share;
+            let p = &self.players[&by];
             let (spell, help) = match id {
-                TIDE => ((id, sp.level), SkillImpact::Heal(share)),
-                _ => ((AZURE_SHIELD, 0), SkillImpact::Buff { share, secs }),
+                TIDE => ((id, sp.level), SkillImpact::Heal(p.magic(rank.close_share))),
+                _ => {
+                    let s = p.stats();
+                    let share = (s.min_attack + s.max_attack) / 2 * rank.close_share / 100;
+                    ((AZURE_SHIELD, 0), SkillImpact::Buff { share, secs })
+                }
             };
             self.impact_hero(by, q, Some(spell), help, now);
             return;
@@ -3945,9 +3955,12 @@ impl World {
                 secs,
             },
             STATUS if !hero => return,
-            HEAL if hero => SkillImpact::Heal(power),
+            HEAL if hero => SkillImpact::Heal(self.players[&by].magic(power)),
             SERENITY if hero => SkillImpact::Cleanse,
-            STATUS if id == AZURE_SHIELD => SkillImpact::Buff { share: power, secs },
+            STATUS if id == AZURE_SHIELD => SkillImpact::Buff {
+                share: self.players[&by].magic(power),
+                secs,
+            },
             _ if id == PRAY => SkillImpact::Buff { share: 0, secs },
             STATUS if buffs(id) => SkillImpact::Buff {
                 share: buff_share(rank),

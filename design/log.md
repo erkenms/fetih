@@ -2,6 +2,14 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: A taoist's spells grow with her
+
+- All the other classes' skills are a share of their attack, but hers were fixed numbers: HeavenBlade added 1,780 to a magic attack of 216 at level 40 and of 486 at 120. So her gear and her points in the tree hardly counted, a heal of 1,500 was a whole life at 40 and a third of one at 120, and water won 95% of scripted duels at 40 and 24% at 120.
+- Now everything she hurts, heals and shields is a share of her magic attack, set so that it is the same as before at level 70. Pervade begins higher, for the young have little else. The shield that a monk's FlyingKick gives a friend is a share of his attack. Two far nodes of the tree that turn mana and healing into magic give less, or they would have made half as much again.
+- Thunder does 280% against monsters in place of 200%. By scripts fire kills 28 to 34 plain monsters a minute from 47 to 102 and water 26 to 30, 22 to 30 and 20 to 24 before; at levels 12 to 30 as many or a few more. A boss lasts 40 and 52 seconds, 38 and 55 before.
+- Spells between heroes lose half at the end. Water wins 38, 44 and 77% of duels at 40, 70 and 120, fire 27, 59 and 62%, where fire won 59, 78 and 67.
+- Her tips say percents now, as the others' do. A client before this shows the old words, so client and server go out together.
+
 ## 2026-12-29: A taoist's sword keeps up
 
 - A spell's power is a fixed number and only the magic attack of her gear grows, so while others kill more with every ten levels a taoist killed less: fire 28 plain monsters a minute at 47 and 22 at 100, water 25 and 18. A backsword's magic attack is now 32 where it was 20, and grows with its level like all gear.

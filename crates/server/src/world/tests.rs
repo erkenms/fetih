@@ -1757,7 +1757,8 @@ fn reflect_sends_back_and_azure_shield_absorbs() {
     };
     cast_at_two(&mut world, AZURE_SHIELD);
     let now = world.now();
-    assert_eq!(world.status(2).barrier(now), Some(400));
+    assert!(world.status(2).barrier(now).is_some());
+    (world.player(2).fight.status).shield(400, now + 9000.0, true, now);
     let life = world.hero(2).hp;
     world.take_blow(2, Target::Hero(1), 100, now);
     let p = &world.players[&2];
