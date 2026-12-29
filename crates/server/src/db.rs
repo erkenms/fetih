@@ -7,7 +7,7 @@ use std::fmt::Display;
 use std::path::Path;
 
 use crate::world::arena::{Face, Record};
-use crate::world::guild::Kills;
+use rules::guild::Kills;
 
 /// Heroes an account may have.
 const HEROES: usize = 3;

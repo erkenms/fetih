@@ -2,6 +2,12 @@
 
 Newest first: the date, what changed for a player, and why. It tells what was known then. It does not decide what is right now.
 
+## 2026-12-29: Guilds on the website
+
+- Who thinks about joining looks at the website first, and there nobody saw that people hunt together. The rankings have a third order, Guilds: place, name, members, this week's kills, and who won last week. A hero's page names its guild.
+- Both sides count by one rule in `rules`, so the page and the GuildDirector cannot disagree but for the half minute until the server saves.
+- The pages were served from a test server's database in both languages and read as text. Nobody saw them in a browser.
+
 ## 2026-12-29: Nobody can be called GMAli
 
 - A hero could be named GM, Admin or RüzgarUsta, and a guild too, and then ask others for their gear. That is the oldest fraud in this kind of game, and one who loses a sword to it doesn't come back.

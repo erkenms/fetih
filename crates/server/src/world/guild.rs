@@ -4,31 +4,11 @@ use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 
 use net::{Arg, Down, GuildAct, Line};
-use rules::guild::{FROM_LEVEL, MEMBERS, PRICE, best, valid_name, week};
+use rules::guild::{FROM_LEVEL, Kills, MEMBERS, PRICE, best, valid_name, week};
 use rules::hunt::KILL;
 
 use super::{Ask, World};
 use crate::npc;
-
-/// What a member hunted in `week` and the one before it, in parts of a kill.
-#[derive(Clone, Copy, Default)]
-pub struct Kills {
-    pub week: i64,
-    pub now: u32,
-    pub before: u32,
-}
-
-impl Kills {
-    fn in_week(self, week: i64) -> Self {
-        let week = week.max(self.week);
-        let (now, before) = match week - self.week {
-            0 => (self.now, self.before),
-            1 => (0, self.now),
-            _ => (0, 0),
-        };
-        Self { week, now, before }
-    }
-}
 
 #[derive(Default)]
 pub(super) struct Guilds {
@@ -65,7 +45,7 @@ impl Guilds {
     fn standings(&self, count: fn(Kills) -> u32) -> Vec<(u32, &String)> {
         let kills = |m: &net::GuildMember| count(self.kills[&m.name].in_week(self.week));
         let guilds = self.all.iter();
-        let guilds = guilds.map(|(g, all)| (best(all.iter().map(kills).collect()) / KILL, g));
+        let guilds = guilds.map(|(g, all)| (best(all.iter().map(kills).collect()), g));
         let mut guilds: Vec<_> = guilds.filter(|&(kills, _)| kills > 0).collect();
         guilds.sort_unstable_by_key(|&(kills, guild)| (Reverse(kills), guild));
         guilds

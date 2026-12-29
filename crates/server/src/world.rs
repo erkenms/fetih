@@ -29,7 +29,7 @@ mod edit;
 mod fight;
 mod gift;
 mod grid;
-pub mod guild;
+mod guild;
 mod guard;
 mod sense;
 mod thief;
