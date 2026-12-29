@@ -557,6 +557,10 @@ impl Home {
     /// before it, `next`, nor one a game runs from. Touches only names this file writes.
     pub fn clean(&self, next: &Manifest) -> Result<(), Problem> {
         let state = self.state();
+        if state.current.is_none() {
+            // A missing or unreadable state file does not mean every version is obsolete.
+            return Ok(());
+        }
         let names = |dir: &Path| -> std::io::Result<Vec<String>> {
             let entries = fs::read_dir(dir)?;
             entries
