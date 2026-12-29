@@ -1,14 +1,24 @@
 //! `BUILD` in `lib.rs`: a number of all that the client and the server must share.
 
 use std::fs;
+use std::path::{Path, PathBuf};
+
+fn sources(dir: &Path, files: &mut Vec<PathBuf>) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let entry = entry.unwrap();
+        let path = entry.path();
+        if entry.file_type().unwrap().is_dir() {
+            sources(&path, files);
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            files.push(path);
+        }
+    }
+}
 
 fn main() {
-    let mut files: Vec<_> = fs::read_dir("src")
-        .unwrap()
-        .map(|f| f.unwrap().path())
-        .collect();
-    let rules = fs::read_dir("../rules/src").unwrap();
-    files.extend(rules.map(|f| f.unwrap().path()));
+    let mut files = Vec::new();
+    sources(Path::new("src"), &mut files);
+    sources(Path::new("../rules/src"), &mut files);
     files.sort();
     println!("cargo::rerun-if-changed=src");
     println!("cargo::rerun-if-changed=../rules/src");
