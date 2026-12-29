@@ -142,8 +142,19 @@ fn main() -> Result<()> {
     eprintln!("listening on {}", listener.local_addr()?);
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {
-        for (conn, stream) in (1..).zip(listener.incoming()) {
-            let Ok(stream) = stream else { continue };
+        let incoming = listener.incoming().filter_map(|result| {
+            if let Err(e) = &result
+                && !matches!(
+                    e.kind(),
+                    io::ErrorKind::Interrupted | io::ErrorKind::ConnectionAborted
+                )
+            {
+                eprintln!("accepting connections: {e}");
+                thread::sleep(Duration::from_millis(250));
+            }
+            result.ok()
+        });
+        for (conn, stream) in (1..).zip(incoming) {
             let Ok(ip) = stream.peer_addr().map(|a| a.ip()) else {
                 continue;
             };
